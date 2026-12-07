@@ -23,6 +23,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.18.0" />  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="src\*.cs" />
     <EmbeddedResource Include="lang\de.txt" LogicalName="lang.de.txt" />
     <EmbeddedResource Include="lang\en.txt" LogicalName="lang.en.txt" />

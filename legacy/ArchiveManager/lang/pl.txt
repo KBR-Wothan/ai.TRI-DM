@@ -699,8 +699,40 @@
 1010	Obsługa
 1011	Usuwaj trwale: wszędzie tam, gdzie usuwane są pliki lub foldery, można je usunąć trwale zamiast przenosić do kwarantanny (opcja „Usuwaj trwale”). Tego nie da się cofnąć.
 1012	Zapisana lista wyników: wynik wczytania jest zapisywany dla każdego folderu i po ponownym uruchomieniu jest od razu dostępny; zmiany są w nim na bieżąco uwzględniane.
-1013	Koło zębate: język, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje” oraz folder plików wyników.
 1014	Sprawdzanie dostępu (opcja przy „Sprawdź problemy archiwizacji”): próbnie otwiera każdy plik i folder i zgłasza, czego już nie ma, co jest w użyciu, czego nie można odczytać lub zmienić. Wolniejsze; zalecane przed większymi zmianami.
 1015	Sprawdzaj też dostęp do każdego pliku (wolniej)
 1017	Włączone: każdy plik i folder jest próbnie otwierany do odczytu, zmiany i usunięcia. Zgłaszane jest wszystko, czego już nie ma, co jest właśnie w użyciu (np. otwarte w Excelu), czego nie można odczytać, co jest tylko do odczytu lub czego nie można zmienić. Zalecane przed większymi zmianami nazw lub usuwaniem – takie pliki wychodzą wtedy na jaw wcześniej, a nie w trakcie przebiegu. Trwa znacznie dłużej, zwłaszcza na dyskach sieciowych.\nWyłączone: sprawdzane są tylko nazwy, rozmiary, ścieżki i struktura folderów.
 1018	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
+1019	Propozycja AI
+1039	Nie zapisano klucza API dla Claude. Wprowadź go pod kołem zębatym lub ustaw zmienną środowiskową ANTHROPIC_API_KEY.
+1040	Pytanie Claude o propozycje … {0} z {1}
+1041	Claude odrzucił klucz API. Sprawdź klucz pod kołem zębatym.
+1042	Klucz API nie ma uprawnień do tego modelu.
+1043	Claude zgłasza zbyt wiele zapytań. Spróbuj ponownie później.
+1044	Claude zgłasza błąd:
+1045	Brak połączenia z Claude:
+1046	Skracanie przez AI (Claude)
+1047	Klucz API:
+1048	Klucz do Claude API firmy Anthropic (zaczyna się od „sk-ant-”). Jest zapisywany w postaci zaszyfrowanej i można go odczytać tylko przy użyciu Twojego konta Windows na tym komputerze. Pozostaw puste, aby zachować dotychczasowy klucz.
+1049	Usuń klucz
+1050	Usuwa zapisany klucz przy zapisywaniu.
+1051	Model:
+1052	claude-opus-5-5: najlepsze propozycje (domyślnie).\nclaude-sonnet-5-5: szybszy i tańszy.\nclaude-haiku-5-5: najtańszy, dla bardzo wielu nazw.
+1053	Klucz można uzyskać w Claude Console (platform.claude.com) w sekcji „API Keys”.
+1054	Rozliczenie następuje przez Twoje konto Anthropic.
+1055	Nowy klucz zostanie zapisany w postaci zaszyfrowanej przy zapisywaniu.
+1056	Zapisany klucz zostanie usunięty – wtedy obowiązuje zmienna środowiskowa ANTHROPIC_API_KEY.
+1057	Zapisany klucz zostanie usunięty – skracanie przez AI nie będzie wtedy dostępne.
+1058	Klucz jest zapisany (zaszyfrowany dla Twojego konta Windows).
+1059	Używana jest zmienna środowiskowa ANTHROPIC_API_KEY.
+1060	Brak zapisanego klucza – skracanie przez AI nie jest dostępne.
+1061	Skracaj przez AI (Claude): nazwy, które reguły mogłyby skrócić tylko przez obcięcie, na życzenie skraca sensownie Claude firmy Anthropic. Po potwierdzeniu wysyłane są tylko nazwy i nazwa danego folderu; każda propozycja jest sprawdzana i oznaczana w podglądzie. Wymaga własnego klucza API (koło zębate).
+1062	Koło zębate: język, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje”, klucz API i model do skracania przez AI oraz folder plików wyników.
+1063	Skracaj przez AI (Claude)
+1065	Włączone: nazwy, których nie da się wystarczająco skrócić za pomocą listy skrótów, dat i wyrazów wypełniających, nie są po prostu obcinane, lecz sensownie skracane przez Claude (Anthropic).\nPrzed wysłaniem program pyta o zgodę. Wysyłane są tylko te nazwy i nazwa danego folderu – bez zawartości plików i bez pełnych ścieżek. Każda propozycja jest sprawdzana przez program i pojawia się w podglądzie z oznaczeniem „Propozycja AI”.\nWarunek: klucz API firmy Anthropic (koło zębate). Rozliczenie następuje przez to konto.
+1066	{0} nazw można skrócić regułami tylko przez obcięcie.
+1067	Aby uzyskać lepsze propozycje, te nazwy zostaną teraz wysłane do Claude (Anthropic, model {0}) – tylko nazwy i nazwa danego folderu, bez zawartości plików i bez pełnych ścieżek.
+1068	Tak = wyślij do Claude · Nie = dalej bez AI (nazwy zostaną obcięte)
+1069	Pytanie Claude o propozycje …
+1070	Używane są propozycje reguł.
+1071	{0} propozycji pochodzi od Claude (kolumna „Powód”: „Propozycja AI”) – sprawdź je szczególnie dokładnie.

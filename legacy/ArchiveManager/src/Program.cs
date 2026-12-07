@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
@@ -102,8 +103,28 @@ namespace ToxArchiv
                             quar, kv.ContainsKey("permanent"), p);
                         break;
                     case "repair": res = Engine.ExecRenames(Engine.PlanRepair(sc.Recs, p), p); break;
-                    case "names": res = Engine.ExecRenames(Engine.PlanShortNames(sc.Recs, o, abbr, p), p); break;
-                    case "paths": res = Engine.ExecRenames(Engine.PlanShortPaths(sc.Recs, o, abbr, p), p); break;
+                    case "names":
+                    case "paths":
+                        {
+                            // ai=1: Namen, die sonst abgeschnitten würden, von Claude kürzen lassen; plan=1: nur planen, nicht umbenennen
+                            AiNames ai = kv.ContainsKey("ai") ? new AiNames() : null;
+                            Func<List<Proposal>> plan = () => fn == "names" ? Engine.PlanShortNames(sc.Recs, o, abbr, p, ai) : Engine.PlanShortPaths(sc.Recs, o, abbr, p, ai);
+                            List<Proposal> props = plan();
+                            if (ai != null && ai.Pending.Count > 0)
+                            {
+                                string err = Claude.Shorten(ai, L.Current, p);
+                                if (err != null) { Console.Error.WriteLine(err); return 7; }
+                                ai.Collecting = false;
+                                props = plan();
+                            }
+                            if (kv.ContainsKey("plan"))
+                            {
+                                File.WriteAllLines(csv ?? Path.Combine(exeDir, "plan.txt"), props.Select(x => x.OldName + "\t" + x.NewName + "\t" + x.Reason));
+                                return 0;
+                            }
+                            res = Engine.ExecRenames(props, p);
+                            break;
+                        }
                     default: res = sc.Recs; break;
                 }
                 if (kv.ContainsKey("refs") && (fn == "repair" || fn == "names" || fn == "paths"))
