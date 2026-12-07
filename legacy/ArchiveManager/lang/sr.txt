@@ -34,7 +34,6 @@
 42	Čišćenje datoteka za arhiviranje i oblak
 43	Svrha i zadatak
 46	Funkcije
-47	Učitaj: učitava fasciklu i proverava da li svaka datoteka i fascikla postoji, može li se čitati i menjati. Ništa ne menja.
 49	Ukloni smeće: premešta datoteke zaključavanja, privremene i sistemske datoteke u karantin ili ih trajno briše.
 50	Popravi imena: zamenjuje nedozvoljene znakove, rešava rezervisana i dvostruka imena i ujednačava kodiranje slova sa dijakritičkim znacima.
 51	Skrati predugačke putanje: skraćuje imena fascikli i datoteka dok putanja ne stane u ograničenje odredišta arhive.
@@ -106,8 +105,6 @@
 148	Izaberi fasciklu…
 149	Izaberite fasciklu koja treba da se proveri i očisti
 150	Izaberite fasciklu za obradu u dijalogu.
-151	Učitaj
-152	Učitava fasciklu i za svaku fasciklu i datoteku proverava postojanje i prava za izmenu (dubinska provera). Ništa ne menja.
 153	Fascikla karantina:
 155	Izaberite fasciklu karantina u dijalogu ili napravite novu.
 158	OneDrive/SharePoint
@@ -415,7 +412,6 @@
 590	Briše i datoteke od 0 bajtova. Takve datoteke često nastaju pri prekinutom kopiranju ili čuvanju i tada su bezvredne. Oprez: neke su namerne, npr. datoteke-čuvari mesta kao .gitkeep ili datoteke-oznake programa.
 592	Pokreće izabranu funkciju:
 593	Prvo levo izaberite funkciju.
-594	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje izaberite „Učitaj“ ili „Proveri probleme arhiviranja“.
 595	Ovo je moguće samo u listi nalaza, ne u listi rezultata.\r\n\r\nPrvo pokrenite „Proveri probleme arhiviranja“.
 597	Fascikla koja se proverava i čisti, zajedno sa svim potfasciklama. Ukucajte je, nalepite, prevucite ovamo iz Explorera ili je izaberite dugmetom „Izaberi fasciklu…“. Moguće su i mrežne putanje (\\\\Server\\Deljenje). Strelica desno u polju nudi deset poslednje učitanih fascikli.
 598	Upoređivanje početka i kraja datoteka iste veličine … {0} od {1}
@@ -704,3 +700,7 @@
 1011	Briši trajno: svuda gde se uklanjaju datoteke ili fascikle, one se umesto premeštanja u karantin mogu trajno obrisati (opcija „Briši trajno“). To se ne može opozvati.
 1012	Sačuvana lista nalaza: rezultat učitavanja čuva se za svaku fasciklu i odmah je ponovo dostupan posle ponovnog pokretanja; izmene se u njoj ažuriraju.
 1013	Zupčanik: jezik, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“ i fascikla za datoteke rezultata.
+1014	Provera pristupa (opcija kod „Proveri probleme arhiviranja“): probno otvara svaku datoteku i fasciklu i prijavljuje šta više ne postoji, šta je u upotrebi, šta se ne može pročitati ili izmeniti. Sporije; preporučuje se pre većih izmena.
+1015	Proveri i pristup svakoj datoteci (sporije)
+1017	Uključeno: svaka datoteka i fascikla probno se otvara za čitanje, izmenu i brisanje. Prijavljuje se sve što više ne postoji, što je trenutno u upotrebi (npr. otvoreno u Excelu), što se ne može pročitati, što je samo za čitanje ili se ne može izmeniti. Preporučuje se pre većih preimenovanja ili brisanja – takve datoteke se tada otkriju unapred, a ne usred obrade. Traje znatno duže, naročito na mrežnim diskovima.\nIsključeno: proveravaju se samo imena, veličine, putanje i struktura fascikli.
+1018	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Proveri probleme arhiviranja“.

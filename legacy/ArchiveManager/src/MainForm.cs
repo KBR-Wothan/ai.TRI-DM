@@ -18,7 +18,7 @@ namespace ToxArchiv
         readonly CheckBox cbOne = new CheckBox(), cbDrop = new CheckBox(), cbGoogle = new CheckBox(), cbICloud = new CheckBox();
         readonly CheckBox cbWin = new CheckBox(), cbMac = new CheckBox(), cbLinux = new CheckBox(), cbFat = new CheckBox();
         readonly CheckBox cbImmediate =new CheckBox(), cbPermanent = new CheckBox(), cbZero = new CheckBox();
-        readonly CheckBox cbRefs = new CheckBox(), cbOnline = new CheckBox();
+        readonly CheckBox cbRefs = new CheckBox(), cbOnline = new CheckBox(), cbDeep = new CheckBox();
         readonly NumericUpDown numDepth = new NumericUpDown();
         readonly ComboBox cmbProfile = new ComboBox();
         bool applyingProfile;
@@ -107,9 +107,9 @@ namespace ToxArchiv
 
             // --- Bereich ①: Ordner ---
             var pathRow = new TableLayoutPanel();
-            pathRow.Dock = DockStyle.Fill; pathRow.AutoSize = true; pathRow.ColumnCount = 6; pathRow.RowCount = 1; pathRow.Margin = new Padding(0);
+            pathRow.Dock = DockStyle.Fill; pathRow.AutoSize = true; pathRow.ColumnCount = 5; pathRow.RowCount = 1; pathRow.Margin = new Padding(0);
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 5; i++) pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int i = 0; i < 4; i++) pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             pathRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var btnGear = UiUtil.Btn("⚙", delegate { OpenSettings(); });
             var btnInfo = UiUtil.Btn("ⓘ", delegate { using (var f = new InfoForm()) f.ShowDialog(this); });
@@ -142,12 +142,8 @@ namespace ToxArchiv
                     if (d.ShowDialog(this) == DialogResult.OK) txtPath.Text = d.SelectedPath;
                 }
             }), "Den zu bearbeitenden Ordner in einem Auswahlfenster wählen."), 2, 0);
-            var btnRead = UiUtil.Btn("Einlesen", delegate { Start(Fn.Deep); });
-            UiUtil.Hint(tip, btnRead, "Liest den Ordner ein und prüft dabei jeden Ordner und jede Datei auf Vorhandensein und Rechte zum Bearbeiten (Tiefenprüfung). Ändert nichts.");
-            fnButtons.Add(btnRead);
-            pathRow.Controls.Add(btnRead, 3, 0);
-            pathRow.Controls.Add(btnGear, 4, 0);
-            pathRow.Controls.Add(btnInfo, 5, 0);
+            pathRow.Controls.Add(btnGear, 3, 0);
+            pathRow.Controls.Add(btnInfo, 4, 0);
             foreach (Control c in pathRow.Controls) if (c is Button) c.Dock = DockStyle.Fill;
             root.Controls.Add(Section(step1, pathRow), 0, 0);
 
@@ -339,6 +335,10 @@ namespace ToxArchiv
             AddCheck(fnRow, cbOnline, "Auch nur online gespeicherte Dateien lesen", false,
                 "Aus: Dateien, die nur in der Cloud liegen (OneDrive-Platzhalter, Symbol Wolke), werden übersprungen und als „nicht geprüft“ gemeldet.\n" +
                 "An: Sie werden gelesen – dabei lädt Windows jede dieser Dateien herunter. Das kann sehr lange dauern und viel Speicherplatz belegen.");
+            AddCheck(fnRow, cbDeep, "Auch Zugriff auf jede Datei prüfen (langsamer)", Settings.GetBool("Zugriffspruefung", false),
+                "An: Jede Datei und jeder Ordner wird probeweise zum Lesen, Ändern und Löschen geöffnet. Gemeldet wird, was nicht mehr vorhanden, gerade in Benutzung (z. B. in Excel geöffnet), nicht lesbar, schreibgeschützt oder nicht änderbar ist. Empfehlenswert vor größeren Umbenennungen oder Löschungen – dann fallen solche Dateien vorher auf und nicht erst mitten im Lauf. Dauert deutlich länger, vor allem auf Netzlaufwerken.\n" +
+                "Aus: Geprüft werden nur Namen, Größen, Pfade und Ordnerstruktur.");
+            cbDeep.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("Zugriffspruefung", cbDeep.Checked); Settings.Save(); } };
             btnRun = UiUtil.Btn("Ausführen…", delegate { RunSelected(); });
             btnRun.Font = boldFont;
             btnRun.Margin = new Padding(12, 3, 3, 3);
@@ -945,6 +945,7 @@ namespace ToxArchiv
             cbPermanent.Visible = fn == Fn.Delete || fn == Fn.Big || fn == Fn.Dups || fn == Fn.Empty;
             cbZero.Visible = fn == Fn.Delete;
             cbOnline.Visible = IsContentFn(fn);
+            cbDeep.Visible = fn == Fn.Toxic;
             bool perm = cbPermanent.Visible && cbPermanent.Checked;
             bool backup = fn == Fn.Refs || (rename && cbRefs.Checked);
 
@@ -1336,7 +1337,7 @@ namespace ToxArchiv
             bool modifying = fn != Fn.Deep && fn != Fn.Toxic && fn != Fn.Content && fn != Fn.Manifest && fn != Fn.Verify;
             if (!EnsurePath(modifying)) return;
             Options opt = ReadOptions();
-            opt.Deep = fn == Fn.Deep;
+            opt.Deep = fn == Fn.Deep || (fn == Fn.Toxic && cbDeep.Checked);
             if (IsContentFn(fn)) { StartContent(fn, opt); return; }
             bool reuse = modifying && scan != null && !scanStale && scanKey == opt.Key();
             // Gespeicherte Liste passt erst jetzt (Grenzwerte wurden nach der Pfadeingabe eingestellt)?
@@ -1437,7 +1438,7 @@ namespace ToxArchiv
             }
             UseCached(cached);
             ShowRecs(scan.Recs, L.F("Gespeicherter Stand vom {0}", when) + " · " + ScanHeadline());
-            lblStatus.Text = L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Einlesen“ oder die Funktion „Prüfe auf Archivprobleme“ wählen.", when);
+            lblStatus.Text = L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.", when);
         }
 
         /// <summary>Der Datenbestand wurde verändert: Liste im Speicher und auf der Platte gilt nicht mehr.</summary>
@@ -1459,13 +1460,14 @@ namespace ToxArchiv
             switch (fn)
             {
                 case Fn.Deep:
+                case Fn.Toxic:
+                    if (opt.Deep)
                     {
                         int n = recs.Count(r => r.Cat == C.Access);
                         Finish(fn, recs, ScanHeadline() + " · " + (n == 0 ? L.T("Keine Zugriffsprobleme: alle Ordner und Dateien sind vorhanden und bearbeitbar.") : L.F("{0} Zugriffsprobleme", n.ToString("N0"))));
                         if (n > 0) SelectSummary(C.Access);
                         break;
                     }
-                case Fn.Toxic:
                     Finish(fn, recs, ScanHeadline());
                     break;
                 case Fn.Delete:

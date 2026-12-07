@@ -42,7 +42,6 @@
 42	Dateien für Archivierung und Cloud bereinigen
 43	Zweck und Aufgabe
 46	Funktionen
-47	Einlesen: liest den Ordner ein und prüft, ob jede Datei und jeder Ordner vorhanden, lesbar und änderbar ist. Ändert nichts.
 49	Entferne Datenmüll: verschiebt Sperr-, Temp- und Systemdateien in die Quarantäne oder löscht sie endgültig.
 50	Repariere Namen: ersetzt unzulässige Zeichen, löst reservierte und doppelte Namen auf und vereinheitlicht die Umlaut-Kodierung.
 51	Ändere überlange Pfade: kürzt Ordner- und Dateinamen, bis der Pfad zur Grenze des Archivziels passt.
@@ -139,8 +138,6 @@
 148	Ordner wählen…
 149	Ordner wählen, der geprüft und bereinigt werden soll
 150	Den zu bearbeitenden Ordner in einem Auswahlfenster wählen.
-151	Einlesen
-152	Liest den Ordner ein und prüft dabei jeden Ordner und jede Datei auf Vorhandensein und Rechte zum Bearbeiten (Tiefenprüfung). Ändert nichts.
 153	Quarantäne-Ordner:
 155	Den Quarantäne-Ordner in einem Auswahlfenster wählen oder neu anlegen.
 158	OneDrive/SharePoint
@@ -558,7 +555,6 @@
 591	QuarantaeneVerlauf
 592	Startet die gewählte Funktion:
 593	Zuerst links eine Funktion wählen.
-594	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Einlesen“ oder die Funktion „Prüfe auf Archivprobleme“ wählen.
 595	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst die Funktion „Prüfe auf Archivprobleme“ ausführen.
 596	OrdnerVerlauf
 597	Der Ordner, der geprüft und bereinigt wird, samt allen Unterordnern. Eintippen, einfügen, aus dem Explorer hierher ziehen oder über „Ordner wählen…“ auswählen. Auch Netzwerkpfade (\\\\Server\\Freigabe) sind möglich. Über den Pfeil rechts im Feld lassen sich die zuletzt eingelesenen zehn Ordner auswählen.
@@ -971,3 +967,8 @@
 1011	Endgültig löschen: Wo Dateien oder Ordner entfernt werden, können sie statt in die Quarantäne auch endgültig gelöscht werden (Option „Endgültig löschen“). Das lässt sich nicht zurücknehmen.
 1012	Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.
 1013	Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“ sowie der Ordner für die Ergebnisdateien.
+1014	Zugriffsprüfung (Option bei „Prüfe auf Archivprobleme“): öffnet jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.
+1015	Auch Zugriff auf jede Datei prüfen (langsamer)
+1016	Zugriffspruefung
+1017	An: Jede Datei und jeder Ordner wird probeweise zum Lesen, Ändern und Löschen geöffnet. Gemeldet wird, was nicht mehr vorhanden, gerade in Benutzung (z. B. in Excel geöffnet), nicht lesbar, schreibgeschützt oder nicht änderbar ist. Empfehlenswert vor größeren Umbenennungen oder Löschungen – dann fallen solche Dateien vorher auf und nicht erst mitten im Lauf. Dauert deutlich länger, vor allem auf Netzlaufwerken.\nAus: Geprüft werden nur Namen, Größen, Pfade und Ordnerstruktur.
+1018	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.
