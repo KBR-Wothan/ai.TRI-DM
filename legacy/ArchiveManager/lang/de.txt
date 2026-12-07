@@ -1,0 +1,973 @@
+1	Einstellungen
+2	Segoe UI
+3	Sprache
+4	Sprache der Oberfläche:
+5	Sprache aller Beschriftungen, Erklärungen, Meldungen und Ergebnisdateien. Beim Wechsel wird das Fenster neu aufgebaut; eine angezeigte Befundliste wird dabei geleert.
+6	Quarantäne
+7	Quarantaene
+8	Zentraler Ordner für alles, was in Quarantäne verschoben wird. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Relative Angaben gelten ab dem Programmordner.
+9	Ordner:
+10	Quarantäne-Ordner wählen
+11	Je Lauf einen eigenen Unterordner mit Datum und Uhrzeit anlegen
+12	QuarantaeneJeLauf
+13	An: Jeder Lauf legt seine Dateien unter …\\Quarantäne\\2026-01-31_14-05-09\\… ab. So bleibt erkennbar, was wann verschoben wurde, und ein einzelner Lauf lässt sich leicht prüfen oder endgültig löschen.\nAus: Alle Läufe teilen sich eine Ordnerstruktur; bei gleichem Namen wird „(2)“, „(3)“ … angehängt.
+14	Hinweisen, wenn der Quarantäne-Ordner auf einem anderen Laufwerk liegt als die Daten
+15	QuarantaeneHinweis
+16	Auf demselben Laufwerk wird nur der Verzeichniseintrag umgehängt – das geht sofort und braucht keinen Platz. Auf einem anderen Laufwerk wird jede Datei kopiert, per SHA-256-Prüfsumme verglichen und erst dann am Ursprung gelöscht. Der Hinweis erscheint in der Sicherheitsabfrage vor dem Verschieben.
+17	Leere Unterordner der Quarantäne nach „Rückgängig…“ entfernen
+18	QuarantaeneAufraeumen
+19	An: Nach dem Wiederherstellen werden leer gewordene Unterordner in der Quarantäne gelöscht. Der Quarantäne-Ordner selbst und alles außerhalb bleiben unberührt.
+20	Ergebnisdateien (CSV)
+21	Ergebnisordner
+22	Ordner, in dem die Ergebnisdateien (ArchiveManager-Ergebnis-….csv) gespeichert werden. Leer = Programmordner. Ist der Ordner nicht beschreibbar, wird in „Dokumente“ gespeichert.
+23	Ordner für die Ergebnisdateien wählen
+24	Leer lassen, um die Ergebnisdateien im Programmordner zu speichern.
+25	Abbrechen
+26	Speichern
+27	Speichert die Einstellungen in der Datei „CSS ArchiveManager.ini“ neben dem Programm.
+28	Schließt das Fenster, ohne etwas zu ändern.
+29	Wählen…
+30	Ordner in einem Auswahlfenster wählen oder neu anlegen.
+31	Öffnen
+32	explorer.exe
+33	Der Quarantäne-Ordner existiert noch nicht. Er wird angelegt, sobald zum ersten Mal etwas hineinverschoben wird:
+34	Quarantäne-Ordner
+35	Öffnet den Quarantäne-Ordner im Explorer, um nachzusehen, was dorthin verschoben wurde.
+36	Der Quarantäne-Ordner ist nicht korrekt angegeben.
+37	Der Ordner für die Ergebnisdateien ist nicht korrekt angegeben.
+38	Über CSS ArchiveManager
+39	Schließen
+40	CSS ArchiveManager
+41	Version {0}
+42	Dateien für Archivierung und Cloud bereinigen
+43	Zweck und Aufgabe
+46	Funktionen
+47	Einlesen: liest den Ordner ein und prüft, ob jede Datei und jeder Ordner vorhanden, lesbar und änderbar ist. Ändert nichts.
+49	Entferne Datenmüll: verschiebt Sperr-, Temp- und Systemdateien in die Quarantäne oder löscht sie endgültig.
+50	Repariere Namen: ersetzt unzulässige Zeichen, löst reservierte und doppelte Namen auf und vereinheitlicht die Umlaut-Kodierung.
+51	Ändere überlange Pfade: kürzt Ordner- und Dateinamen, bis der Pfad zur Grenze des Archivziels passt.
+52	Ändere überlange Dateinamen: kürzt Dateinamen sinnerhaltend auf die eingestellte Länge.
+53	Bearbeite übergroße Dateien: löscht oder verschiebt Dateien, die für das Archivziel zu groß sind.
+57	Autor
+58	cyberknud
+59	Nutzungsbedingungen
+60	Dieses Programm ist kostenlos (Freeware). Es darf privat und geschäftlich ohne Einschränkung genutzt und frei weitergegeben werden.
+61	Haftungsausschluss
+62	Das Programm wird unentgeltlich und ohne Mängelgewähr zur Verfügung gestellt, so wie es ist. Der Autor übernimmt keine Gewähr dafür, dass es fehlerfrei arbeitet, für einen bestimmten Zweck geeignet ist oder alle Probleme eines Datenbestands erkennt.
+63	Das Programm verändert, verschiebt und löscht Dateien. Die Nutzung erfolgt auf eigene Verantwortung. Legen Sie vor jeder Änderung eine vollständige, geprüfte Datensicherung an.
+64	Der Autor haftet nur bei Vorsatz und grober Fahrlässigkeit. Im Übrigen ist die Haftung – insbesondere für Datenverlust, Betriebsunterbrechung, entgangenen Gewinn und Folgeschäden – ausgeschlossen, soweit das gesetzlich zulässig ist. Zwingende gesetzliche Haftung, etwa für Schäden aus der Verletzung von Leben, Körper oder Gesundheit oder nach dem Produkthaftungsgesetz, bleibt unberührt.
+65	Maßgeblich ist die deutsche Fassung dieses Haftungsausschlusses; Übersetzungen dienen nur dem Verständnis.
+66	Genannte Produktnamen sind Marken ihrer jeweiligen Inhaber. Die im Programm angegebenen Grenzwerte beruhen auf Herstellerangaben zum Zeitpunkt der Erstellung und können sich ändern.
+67	#cancel
+68	Übersprungen
+69	Erzeuge Vorschläge …
+70	{0} ({1} → {2} Zeichen)
+71	Nicht automatisch kürzbar – bitte manuell anpassen
+72	Ordner gekürzt, um überlange Pfade darunter zu verkürzen
+73	Nicht automatisch kürzbar (noch {0} Zeichen) – bitte Ordnerstruktur manuell anpassen
+74	Umbenennen
+75	Abgebrochen
+76	Benenne um …
+77	{0} von {1}
+78	Manuell zu bearbeiten
+79	Keine Änderung
+80	Nicht bestätigt
+81	nicht mehr vorhanden
+82	Zielname inzwischen vergeben
+83	Umbenannt
+84	OK
+85	Fehler
+86	zu wenig Platz am Ziel (frei {0}, benötigt {1})
+87	Original unverändert
+88	kopiert und geprüft, aber Original konnte nicht gelöscht werden: {0}
+89	enthält eine Verknüpfung ({0}), die nicht über Laufwerksgrenzen verschoben werden kann
+90	Inhalt verschoben, aber der leere Ordner konnte nicht entfernt werden
+91	Löschen
+92	Lösche …
+93	Verschiebe in Quarantäne …
+94	Datei ist inzwischen nicht mehr leer
+95	Gelöscht
+96	Quarantäne-Ordner kann nicht angelegt werden
+97	Verschieben
+98	Verschiebe {0} …
+99	am Ziel existiert bereits eine Datei mit diesem Namen
+100	Zielordner kann nicht angelegt werden
+101	Verschoben
+102	Kopie per Prüfsumme bestätigt
+103	Kopiert und geprüft, aber Original konnte nicht gelöscht werden: {0}
+104	Kopiere {0} … {1} % ({2})
+105	Prüfe Kopie von {0} … {1} %
+106	Prüfsumme der Kopie stimmt nicht mit dem Original überein
+107	Die Datei ist leer.
+108	Alter Pfad
+109	Neuer Pfad
+110	Aktion
+111	Status
+112	Typ
+113	Größe (Bytes)
+114	Das ist keine Ergebnisdatei dieses Programms (Spalten fehlen).
+115	(Ordner)
+116	Rückgängig
+117	Mache rückgängig …
+118	am neuen Ort nicht mehr vorhanden
+119	ursprünglicher Ort ist inzwischen belegt
+120	{0} zurückgenommen
+121	Wiederhergestellt
+122	de
+123	en
+124	fr
+125	uk
+126	pl
+127	sr
+128	es
+129	it
+130	Deutsch
+131	English
+132	Français
+133	Українська
+134	Polski
+135	Srpski
+136	Español
+137	Italiano
+138	lang.
+139	.txt
+140	CSS ArchiveManager.ini
+141	ToxischesArchiv.ini
+142	CSS ArchiveManager – 
+143	Segoe UI Symbol
+145	Über dieses Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen und Haftungsausschluss.
+148	Ordner wählen…
+149	Ordner wählen, der geprüft und bereinigt werden soll
+150	Den zu bearbeitenden Ordner in einem Auswahlfenster wählen.
+151	Einlesen
+152	Liest den Ordner ein und prüft dabei jeden Ordner und jede Datei auf Vorhandensein und Rechte zum Bearbeiten (Tiefenprüfung). Ändert nichts.
+153	Quarantäne-Ordner:
+155	Den Quarantäne-Ordner in einem Auswahlfenster wählen oder neu anlegen.
+158	OneDrive/SharePoint
+159	OneDrive / SharePoint (Microsoft 365):\n• Datei höchstens 250 GB\n• Gesamter Pfad einschließlich Dateiname höchstens 400 Zeichen, jeder einzelne Ordner- oder Dateiname höchstens 255\n• Verbotene Zeichen: \" * : < > ? / \\ | sowie Leerzeichen am Anfang oder Ende des Namens\n• Gesperrte Namen: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ im Namen, ~$ am Anfang\n• SharePoint: Ab 5.000 Elementen in einem Ordner greift die Listenansichtsschwelle – Sortieren, Filtern und manche Ansichten funktionieren dann nicht mehr\nAchtung: Explorer und Office-Programme unter Windows kommen oft nur mit 260 Zeichen zurecht, auch wenn OneDrive 400 erlaubt.
+160	Dropbox
+161	Dropbox:\n• Datei höchstens 2 TB über die Desktop-App; im Browser sind Uploads über 375 GB unzuverlässig\n• Dropbox empfiehlt Pfade unter 260 Zeichen\n• Dateien mit < > : \" | ? * im Namen oder mit Leerzeichen bzw. Punkt am Namensende werden auf Windows-Rechnern nicht synchronisiert\n• Groß-/Kleinschreibung wird nicht unterschieden: Brief.txt und brief.txt gelten als Konflikt
+162	Google Drive
+163	Google Drive:\n• Datei höchstens 5 TB\n• Höchstens 750 GB Upload pro Tag und Nutzer – ein großes Archiv braucht daher mehrere Tage\n• Ein Ordner darf höchstens 500.000 Elemente direkt enthalten\n• Verschachtelung: höchstens 100 Ordnerebenen in „Meine Ablage“, in geteilten Ablagen nur 20\n• Geteilte Ablage insgesamt: je nach Stand der Google-Angaben 400.000 bis 500.000 Elemente\nTageslimit und Ebenentiefe prüft dieses Programm nicht.
+164	iCloud Drive
+165	iCloud Drive:\n• Datei höchstens 50 GB (beim Hochladen über iCloud.com im Browser nur 10 GB)\n• Namen mit Punkt am Anfang gelten als versteckt und werden nicht synchronisiert\n• Groß-/Kleinschreibung wird nicht unterschieden
+166	Windows (NTFS/exFAT)
+167	Windows mit NTFS oder exFAT:\n• Klassische Pfadgrenze MAX_PATH: 260 Zeichen einschließlich Laufwerk und Abschlusszeichen, nutzbar also 259. Längere Pfade (bis 32.767 Zeichen) funktionieren nur, wenn sie in Windows freigeschaltet sind und das jeweilige Programm sie unterstützt – der Explorer und viele Anwendungen tun das nicht.\n• Ordner- oder Dateiname höchstens 255 Zeichen\n• Verbotene Zeichen: \\ / : * ? \" < > | und Steuerzeichen; Namen dürfen nicht auf Leerzeichen oder Punkt enden\n• Reservierte Namen: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, auch mit Endung (CON.txt)\n• Dateigröße: NTFS 16 TB und mehr, exFAT praktisch unbegrenzt\nAnkreuzen setzt die Pfadgrenze auf 259. Die Namensregeln von Windows werden ohnehin immer geprüft.
+168	macOS (APFS)
+169	macOS mit APFS:\n• Name höchstens 255 Bytes in UTF-8. Umlaute und ß belegen 2 Bytes, viele Sonderzeichen 3, Emojis 4 – ein Name aus 130 Umlauten ist also schon zu lang.\n• Pfad höchstens 1.024 Bytes (PATH_MAX)\n• Groß-/Kleinschreibung wird standardmäßig nicht unterschieden\n• Der Doppelpunkt ist im Namen nicht erlaubt\n• Dateigröße praktisch unbegrenzt\nAnkreuzen schaltet die Prüfung „Name über 255 Bytes“ ein und begrenzt die Pfadlänge auf 1.024.
+170	Linux (ext4 u. a.)
+171	Linux mit ext4, XFS oder Btrfs:\n• Name höchstens 255 Bytes in UTF-8 (Umlaute zählen 2 Bytes)\n• Pfad höchstens 4.096 Bytes (PATH_MAX)\n• Verboten sind nur der Schrägstrich / und das Nullzeichen\n• Groß-/Kleinschreibung WIRD unterschieden: Brief.txt und brief.txt sind zwei verschiedene Dateien\n• Dateigröße bei ext4 bis 16 TB\n• Ältere Systeme mit ext3 (auch manche NAS): höchstens 31.998 Unterordner je Ordner\nAnkreuzen schaltet die Prüfung „Name über 255 Bytes“ ein.
+172	FAT32 (USB-Stick)
+173	FAT32 (ältere USB-Sticks, SD-Karten bis 32 GB, viele Geräte wie Fernseher, Kameras, Autoradios):\n• Datei höchstens 4 GB minus 1 Byte (4.294.967.295 Bytes) – eine größere Datei lässt sich gar nicht kopieren\n• Höchstens 65.534 Einträge je Ordner. Lange Dateinamen belegen mehrere Einträge (einer je 13 Zeichen plus einer für den Kurznamen); bei Namen mit 30 bis 50 Zeichen ist daher schon bei rund 13.000 bis 20.000 Dateien Schluss.\n• Name höchstens 255 Zeichen; Groß-/Kleinschreibung wird nicht unterschieden\nAnkreuzen setzt die Größengrenze auf 4 GB. exFAT hat diese Grenzen nicht.
+174	Max. Pfadlänge:
+176	Max. Dateiname:
+178	Max. Dateigröße (GB):
+180	Max. Elemente je Ordner:
+181	Wie viele Dateien und Unterordner direkt in einem Ordner liegen dürfen (Unterordner-Inhalte zählen nicht mit). Hintergrund:\n• SharePoint/OneDrive: Ab 5.000 Elementen greift die Listenansichtsschwelle – Sortieren, Filtern und manche Ansichten funktionieren nicht mehr\n• FAT32: höchstens 65.534 Einträge je Ordner, mit langen Dateinamen oft nur 13.000 bis 20.000 Dateien\n• ext3 (ältere Linux- und NAS-Systeme): höchstens 31.998 Unterordner je Ordner\n• Google Drive: höchstens 500.000 Elemente je Ordner\n• exFAT: rund 2,7 Mio., NTFS: über 4 Mrd. – der Explorer und Netzlaufwerke werden aber schon bei einigen zehntausend Elementen sehr träge\nDer Vorgabewert 9.999 hält Ordner auf allen Dateisystemen bedienbar. Für SharePoint empfiehlt sich 5.000.
+182	Ablageordner am Ziel:
+183	Ordner am Archivziel, in dem die Daten später liegen werden, z. B. Dokumente/Archiv/. Seine Länge wird bei jeder Datei zur Pfadlänge addiert, damit die Pfade auch am Ziel nicht zu lang werden. Leer lassen, wenn die Daten direkt in die oberste Ebene kommen. Es wird dadurch nichts verschoben oder umbenannt.
+186	Umbenennen ohne Einzelprüfung sofort ausführen
+187	Aus: Vorschläge werden angezeigt und müssen einzeln oder im Paket bestätigt werden.
+188	Endgültig löschen (ohne Quarantäne)
+189	Aus: gelöschte Dateien werden in den Quarantäne-Ordner verschoben und lassen sich wiederherstellen.
+190	Leere Dateien (0 Byte) mit löschen
+195	Entfernt Datenmüll, den Betriebssysteme und Programme nebenbei anlegen und der im Archiv nichts verloren hat:\n• Windows: Thumbs.db (Vorschaubilder), desktop.ini (Ordneransicht)\n• macOS: .DS_Store (Finder-Ansicht), ._Name (Begleitdateien mit Mac-Metadaten, entstehen auf Nicht-Mac-Laufwerken)\n• Office: ~$Name (Sperrdatei einer geöffneten Datei), .lock, .tmp/.temp\n• SharePoint/FrontPage: _vti_-Ordner\nOneDrive verweigert mehrere dieser Namen ganz. Die Dateien wandern in den Quarantäne-Ordner, außer „Endgültig löschen“ ist angekreuzt.
+197	Macht Namen für alle Ziele zulässig:\n• ersetzt die unter Windows und OneDrive verbotenen Zeichen \\ / : * ? \" < > |\n• entfernt Leerzeichen am Anfang sowie Leerzeichen und Punkte am Ende (Windows schneidet sie stillschweigend ab, die Datei ist dann nicht mehr ansprechbar)\n• benennt reservierte Namen wie CON, PRN, AUX, NUL, COM1, LPT1 um\n• wandelt Umlaute aus der Mac-Kodierung (NFD: „u“ plus Trema als zwei Zeichen) in die Windows-übliche Form (NFC: ein Zeichen) um – sonst sehen zwei Namen gleich aus, gelten aber als verschieden\n• löst Namen auf, die sich nur in Groß-/Kleinschreibung unterscheiden und unter Windows, macOS und OneDrive kollidieren\nJede Umbenennung wird in der CSV protokolliert und lässt sich zurücknehmen.
+199	Kürzt Ordner- und Dateinamen, bis der Gesamtpfad unter „Max. Pfadlänge“ liegt (z. B. 259 für Windows, 400 für OneDrive). Gekürzt wird sinnerhaltend über die Abkürzungsliste, Datumsangaben und das Weglassen von Füllwörtern; die Dateiendung bleibt erhalten. Wird ein Ordner gekürzt, verkürzt das alle Pfade darunter.
+201	Kürzt Dateinamen auf „Max. Dateiname“ Zeichen (ohne Endung). Gekürzt wird sinnerhaltend über die Abkürzungsliste, Datumsangaben und das Weglassen von Füllwörtern; die Dateiendung bleibt erhalten.
+203	Zeigt alle Dateien über „Max. Dateigröße“ (z. B. über 4 GB bei FAT32 oder 250 GB bei OneDrive) und lässt sie einzeln löschen oder an einen anderen Ort verschieben. Beim Verschieben auf ein anderes Laufwerk wird kopiert, per SHA-256-Prüfsumme verglichen und erst dann das Original entfernt.
+204	Rückgängig…
+206	Ergebnis des letzten Laufs: wie viele Dateien und Ordner geprüft und wie viele Befunde gefunden wurden.
+207	Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann eine Funktion starten.
+208	Kategorie
+209	Problem / Aktion
+210	Anzahl
+211	Größe
+212	Bereit
+213	Wird abgebrochen …
+214	Bricht den laufenden Vorgang ab. Bereits ausgeführte Änderungen bleiben bestehen und stehen in der CSV-Datei.
+215	Zeigt, was das Programm gerade tut, und nach einem Lauf, wo die Ergebnis-CSV gespeichert wurde.
+216	Art des Befunds
+217	Genaues Problem. Zeile anklicken, um rechts nur diese Befunde zu sehen.
+218	Anzahl der betroffenen Dateien und Ordner
+219	Gesamtgröße der betroffenen Dateien
+220	yyyy-MM-dd_HH-mm-ss
+221	Hinweis: Der Quarantäne-Ordner liegt auf einem anderen Laufwerk als die Daten. Jede Datei wird kopiert, per Prüfsumme verglichen und erst dann am Ursprung gelöscht – das dauert länger und braucht dort Speicherplatz.
+222	Der Quarantäne-Ordner darf nicht der zu bearbeitende Ordner selbst sein.
+223	Unter dem Namen des Quarantäne-Ordners existiert bereits eine Datei.
+224	Bitte das Feld „Quarantäne-Ordner“ korrigieren.
+225	Pfad wird geprüft …
+226	Pfad ist in Ordnung: vorhanden, lesbar und beschreibbar.
+227	Es gibt ein Problem mit diesem Pfad – anklicken für Details.
+228	Der Pfad konnte nicht geprüft werden: {0}
+229	Mit dem angegebenen Ordner gibt es folgende Probleme:
+230	Prüfen ist möglich, Ändern nicht.
+231	Solange das nicht behoben ist, kann der Ordner nicht geprüft werden.
+232	Pfadprüfung
+233	Bitte zuerst den zu bearbeitenden Ordner angeben.
+234	Ordner fehlt
+235	Der Vorgang wurde durch einen Fehler beendet:
+236	Einlesen (Tiefenprüfung)
+237	Prüfe auf Archivprobleme
+238	Entferne Datenmüll
+239	Repariere Namen
+240	Ändere überlange Pfade
+241	Ändere überlange Dateinamen
+242	Bearbeite übergroße Dateien
+243	Durchsuche {0} …
+244	Abgebrochen – es wurde nichts geändert.
+245	Geprüft: {0} Dateien, {1} Ordner, {2} · {3} Befunde
+246	Keine Zugriffsprobleme: alle Ordner und Dateien sind vorhanden und bearbeitbar.
+247	{0} Zugriffsprobleme
+248	Keinen Datenmüll gefunden.
+249	{0} Elemente Datenmüll gefunden ({1}) – noch nichts geändert.
+250	{0} Elemente werden ENDGÜLTIG gelöscht. Das kann nicht rückgängig gemacht werden.
+251	{0} Elemente werden in den Quarantäne-Ordner verschoben:
+252	Von dort lassen sie sich über „Rückgängig…“ wiederherstellen.
+253	Fortfahren?
+254	Keine reparaturbedürftigen Namen gefunden.
+255	Keine überlangen Dateinamen gefunden.
+256	Keine überlangen Pfade gefunden.
+257	{0} Umbenennungen werden ohne Einzelprüfung sofort ausgeführt.
+258	Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.
+259	Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere.
+260	Vorschläge prüfen
+261	Keine übergroßen Dateien gefunden.
+262	{0} übergroße Dateien gefunden ({1}) – noch nichts geändert.
+263	Bearbeite übergroße Dateien …
+264	Ergebnisdatei des Laufs wählen, der zurückgenommen werden soll
+265	Ergebnisdateien
+267	Alle CSV-Dateien
+268	|*.csv
+269	Alle erfolgreichen Umbenennungen, Verschiebungen und Quarantäne-Vorgänge aus\r\n{0}\r\nwerden zurückgenommen. Endgültig gelöschte Dateien können nicht wiederhergestellt werden.
+270	In dieser Datei gibt es nichts, was zurückgenommen werden kann.
+271	{0} erfolgreich, {1} Fehler, {2} übersprungen
+272	Die CSV-Datei konnte nicht geschrieben werden:
+273	CSV
+274	Fertig.
+275	Ergebnis gespeichert: {0}
+276	info
+277	Alle Einträge
+278	(alle)
+279	Endgültig löschen
+280	In Quarantäne verschieben
+281	{0} Datei(en)
+282	{0} Ordner SAMT INHALT
+283	ohne Ordnerinhalte
+284	Diese Elemente werden ENDGÜLTIG gelöscht. Das kann nicht rückgängig gemacht werden:
+285	Diese Elemente werden in den Quarantäne-Ordner verschoben:
+286	Achtung: {0} davon sind NICHT als Datenmüll eingestuft – das können Dateien mit echtem Inhalt sein.
+287	{0} Einträge konnten nicht gelöscht werden und stehen weiter in der Liste:
+288	{0} Einträge konnten nicht verschoben werden und stehen weiter in der Liste:
+290	Die Liste gehört zu einem anderen Ordner als dem oben eingetragenen.\r\n\r\nBitte zuerst neu prüfen.
+291	verbleibende Befunde: {0}
+292	Alle Details: {0}
+293	Namen reparieren
+294	Bei Umlaut-Kodierung sieht der neue Name gleich aus – geändert wird nur die unsichtbare Kodierung der Umlaute.
+295	Für die markierten Einträge gibt es nichts mehr zu reparieren – die Namen sind inzwischen in Ordnung.
+296	Dateinamen kürzen
+297	Gekürzt wird auf die oben eingestellte Länge „Max. Dateiname“ (ohne Dateiendung). Nicht automatisch kürzbare Namen sind nicht angehakt.
+298	Für die markierten Einträge gibt es nichts zu kürzen.
+299	Nichts zu ändern.
+300	Keiner der markierten Namen lässt sich automatisch ändern. Bitte die Option „Umbenennen ohne Einzelprüfung sofort ausführen“ abschalten und den neuen Namen im Vorschlagsdialog von Hand eintragen.
+301	Es wurde nichts geändert.
+302	{0} Einträge konnten nicht umbenannt werden und stehen weiter in der Liste:
+303	Der Pfad enthält Zeichen, die in Ordnerpfaden nicht erlaubt sind (< > | ? * \").
+304	Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\NAS\\Freigabe) beginnen.
+305	Der Pfad ist nicht korrekt geschrieben und kann nicht ausgewertet werden.
+306	Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\NAS\\Freigabe.
+307	Der Ordner wurde nicht gefunden. Bitte Schreibweise prüfen – oder das Laufwerk/NAS ist nicht verbunden.
+308	Der Netzwerkpfad ist nicht erreichbar. Ist das NAS eingeschaltet und im Netzwerk verbunden? Stimmt der Freigabename?
+309	Der Zugriff auf diesen Ordner wurde verweigert. Ihr Benutzerkonto hat dort keine Berechtigung.
+310	Die Anmeldung am Netzwerkspeicher ist fehlgeschlagen. Bitte die Freigabe einmal im Explorer öffnen und anmelden.
+311	Das Laufwerk ist nicht bereit (kein Datenträger eingelegt oder nicht verbunden).
+312	Der Ordner kann nicht geöffnet werden: {0}
+313	Der Pfad zeigt auf eine Datei, nicht auf einen Ordner. Bitte den Ordner angeben, der geprüft werden soll.
+314	Der Inhalt des Ordners kann nicht gelesen werden (Leserecht fehlt): {0}
+315	Ihr Benutzerkonto hat hier kein Schreibrecht.
+316	Der Datenträger ist schreibgeschützt.
+317	In diesem Ordner können keine Dateien angelegt oder geändert werden.
+318	Prüfen und Anzeigen ist möglich – Löschen, Umbenennen und Verschieben nicht.
+319	Dies ist ein Systembereich von Windows ({0}). Zum Schutz des Rechners sind hier nur Prüfen und Anzeigen erlaubt.
+320	Systemlaufwerk {0}
+321	KB
+322	MB
+323	GB
+324	TB
+325	PB
+326	Zeit
+327	Funktion
+328	Problem
+329	Ordner
+330	Name
+331	Detail
+332	ArchiveManager-Ergebnis-
+333	yyMMdd-HH-mm
+334	.tmp
+335	.csv
+336	ss
+337	yyyy-MM-dd HH:mm:ss
+338	{0} Dateien, {1} Ordner geprüft – {2}
+339	Ordner nicht lesbar
+340	{0} Elemente (Grenze {1})
+341	Verknüpfung (Symlink/Junction)
+342	Wird nicht verfolgt und nicht verändert
+343	Ordner samt Inhalt
+344	unterschiedliche Umlaut-Kodierung
+345	nur Groß-/Kleinschreibung verschieden
+346	Kollidiert mit „{0}“ ({1})
+347	Bitte prüfen – manche leeren Dateien sind Absicht
+348	{0} (Grenze {1})
+349	{0} Zeichen ohne Endung (Grenze {1})
+350	{0} Zeichen (Grenze {1})
+351	Name über 255 Bytes (macOS/Linux)
+352	{0} Bytes – Umlaute und Sonderzeichen zählen mehrfach; bitte Namen kürzen
+353	Beginnt mit Punkt (iCloud)
+354	iCloud Drive synchronisiert solche Elemente nicht
+355	Cloud-Platzhalter
+357	kernel32.dll
+358	user32.dll
+359	Nicht (mehr) vorhanden
+360	Zugriff verweigert (fehlende Berechtigung oder schreibgeschützt)
+361	Ziel liegt auf einem anderen Laufwerk
+362	Datenträger ist schreibgeschützt
+363	Wird gerade von einem anderen Programm oder Benutzer verwendet
+364	Netzwerkpfad nicht erreichbar
+365	Am Ziel existiert bereits ein Element mit diesem Namen
+366	Zu wenig freier Speicherplatz
+367	Name ist auf diesem Dateisystem nicht zulässig
+368	Ordner ist nicht leer
+369	Pfad ist zu lang
+370	Anmeldung fehlgeschlagen (Benutzername/Kennwort)
+371	 (Code 
+372	Nicht mehr vorhanden
+373	In Benutzung
+374	In Benutzung – wird gerade von einem anderen Programm oder Benutzer verwendet
+375	Nicht lesbar
+376	Ordner nicht lesbar – Leseberechtigung fehlt
+377	Datei nicht lesbar – Leseberechtigung fehlt
+378	Schreibgeschützt
+379	Schreibgeschützt (Attribut „Schreibgeschützt“ gesetzt)
+380	Nicht änderbar
+381	Nicht änderbar – Berechtigung zum Ändern/Löschen fehlt
+382	~toxcheck-
+383	.NETFramework,Version=v4.8
+384	.NET Framework 4.8
+385	--cli
+386	Unerwarteter Fehler:
+387	--shot
+388	csv
+389	lang
+390	quar
+391	undo
+392	maxpath
+393	maxname
+394	maxsize
+395	maxitems
+396	deep
+397	icloud
+398	delete
+399	zero
+400	permanent
+401	repair
+402	names
+403	paths
+404	Datenmüll
+405	Namensproblem
+406	Struktur
+407	Zugriff
+408	Hinweis
+409	Ergebnis: OK
+410	Ergebnis: Fehler
+411	Ergebnis: Übersprungen
+412	Überlanger Pfad
+413	Überlanger Dateiname
+414	Übergroße Datei
+415	Überkomplexer Ordner
+416	Leere Datei (0 Byte)
+417	Doppelter Name
+418	@eaDir
+419	#recycle
+420	#snapshot
+421	.@__thumb
+422	@Recycle
+423	@Recently-Snapshot
+424	.snapshot
+425	.snapshots
+426	$RECYCLE.BIN
+427	System Volume Information
+428	.Trash-1000
+429	lost+found
+430	.AppleDouble
+431	.Spotlight-V100
+432	.Trashes
+433	.fseventsd
+434	.TemporaryItems
+435	.DocumentRevisions-V100
+436	_Quarantaene-
+437	CON
+438	PRN
+439	AUX
+440	NUL
+441	COM
+442	LPT
+443	(ohne)
+444	_vti_
+445	_vti_ (FrontPage-/SharePoint-Rest)
+446	Mac-Systemordner
+447	Sperrdatei (~$)
+448	.ds_store
+449	.DS_Store
+450	desktop.ini
+451	thumbs.db
+452	ehthumbs.db
+453	Thumbs.db
+454	.lock
+455	Sperrdatei (.lock)
+456	.temp
+457	Temporäre Datei (.temp/.tmp)
+458	.part
+459	.crdownload
+460	Unvollständiger Download
+461	Mac-Begleitdatei (._)
+462	Icon\r
+463	Icon
+464	Mac-Ordnersymbol (Icon)
+465	Steuerzeichen
+466	Leerzeichen
+467	Unzulässige Zeichen
+468	Enthält: {0}
+469	Verstecktes Mac-Ersatzzeichen
+470	Endet mit Leerzeichen/Punkt
+471	Endet mit Leerzeichen
+472	Endet mit Punkt
+473	Beginnt mit Leerzeichen
+474	Reservierter Name
+475	Von Windows reserviert
+476	Von OneDrive blockierter Name
+477	Enthält _vti_
+478	Ordnername beginnt mit ~$
+479	Umlaut-Kodierung (Mac/NFD)
+480	Umlaute/Akzente sind zerlegt gespeichert
+481	-vti-
+482	unbenannt
+483	der
+484	die
+485	das
+486	den
+487	dem
+488	des
+489	und
+490	für
+491	von
+492	vom
+493	zur
+494	zum
+495	mit
+496	bei
+497	the
+498	of
+499	and
+500	for
+501	abkuerzungen.txt
+502	DoubleBuffered
+503	/select,\"
+504	Kategorie:
+505	Zeigt nur Befunde einer Kategorie: Datenmüll, Namensproblem, Struktur oder Hinweis.
+506	Problem:
+507	Zeigt nur Befunde mit genau diesem Problem, z. B. „Überlanger Dateiname“.
+508	Dateityp:
+509	Zeigt nur Befunde mit dieser Dateiendung.
+510	Pfad/Name enthält:
+511	Zeigt nur Befunde, deren Name oder Ordner diesen Text enthält. Groß-/Kleinschreibung spielt keine Rolle.
+512	Filter zurücksetzen
+513	Hebt alle Filter auf und zeigt wieder alle Befunde.
+514	Anzahl der Befunde, die mit den aktuellen Filtern angezeigt werden.
+515	Im Explorer anzeigen
+516	Pfad kopieren
+517	Dateinamen kürzen ({0} Einträge)
+518	Namen reparieren ({0} Einträge)
+519	{0} Einträge
+520	{0} von {1} Einträgen
+521	Zeigt nur Vorschläge, deren Name oder Ordner diesen Text enthält.
+522	Alle angezeigten markieren
+523	Setzt das Häkchen „Ausführen“ bei allen Vorschlägen, die gerade angezeigt werden.
+524	Markierung entfernen
+525	Entfernt das Häkchen „Ausführen“ bei allen Vorschlägen, die gerade angezeigt werden.
+526	So viele Vorschläge sind zum Ausführen markiert.
+527	Ausführen
+528	Alter Name
+529	Neuer Name (änderbar)
+530	Grund
+531	[Ordner]
+532	Dieser Name ist nicht zulässig (leer, unzulässige Zeichen wie \\ / : * ? \" < > |, reservierter Name oder Leerzeichen/Punkt am Ende).
+533	Neuer Name
+534	Markierte ausführen
+535	Es ist kein Vorschlag markiert.
+536	Benennt alle Einträge mit Häkchen um. Einträge ohne Häkchen bleiben unverändert. Jede Änderung wird in einer CSV-Datei protokolliert und lässt sich über „Rückgängig…“ zurücknehmen.
+537	Häkchen = dieser Vorschlag wird ausgeführt
+538	Vorgeschlagener neuer Name – per Doppelklick änderbar
+539	Warum der Name geändert werden soll
+540	{0} Vorschläge, {1} markiert
+541	({0} angezeigt)
+542	Übergroße Dateien bearbeiten
+543	Pro Datei „Löschen“ oder „Verschieben“ ankreuzen. Dateien ohne Häkchen bleiben unverändert.
+544	Löschen ist ENDGÜLTIG (Quarantäne ist ausgeschaltet).
+545	Gelöschte Dateien kommen in den Quarantäne-Ordner.
+546	Beim Verschieben auf ein anderes Laufwerk wird kopiert, per Prüfsumme verglichen und erst dann das Original entfernt.
+547	Kompletten Ursprungspfad am Ziel mit anlegen
+548	Standard-Zielordner:
+549	Ordner, in den übergroße Dateien verschoben werden, wenn in der Zeile kein eigener Zielordner steht.
+550	Durchsuchen…
+551	Zielordner für übergroße Dateien
+552	Standard-Zielordner in einem Auswahlfenster wählen.
+553	An: Am Ziel wird der ursprüngliche Ordnerpfad nachgebildet, damit erkennbar bleibt, woher die Datei stammt. Aus: Die Datei landet direkt im Zielordner.
+554	Alle verschieben (Standard übernehmen)
+555	Kreuzt bei allen Dateien „Verschieben“ an und trägt den Standard-Zielordner ein. Ausgeführt wird erst mit „Ausführen“.
+556	Zielordner (änderbar)
+557	Ursprungspfad anlegen
+558	Löscht bzw. verschiebt alle angekreuzten Dateien. Dateien ohne Häkchen bleiben unverändert.
+559	Bitte zuerst einen Standard-Zielordner angeben.
+560	Für „{0}“ fehlt ein vollständiger Zielordner (z. B. E:\\Auslagerung oder \\\\NAS\\Archiv).
+561	Der Zielordner „{0}“ ist nicht beschreibbar.
+562	Es ist keine Datei zum Löschen oder Verschieben markiert.
+563	{0} Datei(en) löschen und {1} Datei(en) verschieben?
+564	Befundlisten
+565	.scan
+566	*.scan
+567	LetzterOrdner
+568	Die Befundliste dieses Ordners wurde am {0} eingelesen und seitdem gespeichert.
+569	Ja = mit dem gespeicherten Stand weiterarbeiten (sofort). Dateien, die es inzwischen nicht mehr gibt, werden übersprungen; neu hinzugekommene fehlen in der Liste.
+570	Nein = den Ordner jetzt neu einlesen.
+571	Speichere Befundliste …
+572	Für diesen Ordner gibt es eine gespeicherte Befundliste vom {0}, aber mit anderen Grenzwerten oder Zielen – sie wird erst verwendet, wenn die Einstellungen wieder passen.
+573	Gespeicherter Stand vom {0}
+575	cached
+576	cachesave
+577	Schreibe Befundliste fort …
+578	Die Befundliste konnte nicht fortgeschrieben werden – der nächste Schritt liest den Ordner neu ein.
+579	Befundliste fortgeschrieben – der nächste Schritt braucht kein neues Einlesen.
+580	cache
+581	verify
+582	.diff
+583	Zentraler Ordner für alles, was in Quarantäne verschoben wird. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Liegt er auf demselben Laufwerk wie die Daten, wird nur der Verzeichniseintrag umgehängt – das geht sofort und braucht keinen zusätzlichen Platz. Liegt er auf einem anderen Laufwerk, wird jede Datei kopiert, per SHA-256-Prüfsumme verglichen und erst dann am Ursprung gelöscht. Die Einstellung wird gespeichert; weitere Optionen stehen unter dem Zahnrad. Über den Pfeil rechts im Feld lassen sich die zuletzt verwendeten zehn Ordner auswählen.
+584	Längster erlaubter Pfad in Zeichen. Technische Grenzen der Ziele:\n• Windows-Explorer und Office: 259 (MAX_PATH 260 abzüglich Abschlusszeichen)\n• Dropbox: Empfehlung unter 260\n• OneDrive/SharePoint: 400 einschließlich Dateiname\n• macOS: 1.024 Bytes, Linux: 4.096 Bytes\nGemessen wird ab dem zu bearbeitenden Ordner (ohne Laufwerk), dazu kommt die Länge von „Ablageordner am Ziel“. Längere Pfade werden als „Überlanger Pfad“ gemeldet; die Funktion „Ändere überlange Pfade“ kürzt auf diesen Wert.
+586	Größte erlaubte Datei in Gigabyte. Grenzen der Ziele:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2.048 GB)\n• Google Drive: 5 TB (5.120 GB), dazu 750 GB Upload pro Tag\n• NTFS, exFAT, APFS, ext4: 16 TB und mehr\nGrößere Dateien werden als „Übergroße Datei“ gemeldet und lassen sich mit der Funktion „Bearbeite übergroße Dateien“ löschen oder verschieben.
+589	– Funktion wählen –
+590	Löscht auch Dateien mit 0 Byte. Solche Dateien entstehen oft durch abgebrochene Kopier- oder Speichervorgänge und sind dann wertlos. Vorsicht: Manche sind Absicht, z. B. Platzhalter wie .gitkeep oder Markierungsdateien von Programmen.
+591	QuarantaeneVerlauf
+592	Startet die gewählte Funktion:
+593	Zuerst links eine Funktion wählen.
+594	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Einlesen“ oder die Funktion „Prüfe auf Archivprobleme“ wählen.
+595	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst die Funktion „Prüfe auf Archivprobleme“ ausführen.
+596	OrdnerVerlauf
+597	Der Ordner, der geprüft und bereinigt wird, samt allen Unterordnern. Eintippen, einfügen, aus dem Explorer hierher ziehen oder über „Ordner wählen…“ auswählen. Auch Netzwerkpfade (\\\\Server\\Freigabe) sind möglich. Über den Pfeil rechts im Feld lassen sich die zuletzt eingelesenen zehn Ordner auswählen.
+598	Vergleiche Anfang und Ende gleich großer Dateien … {0} von {1}
+599	Vergleiche vollständige Inhalte …
+600	Gruppe {0} · {1} gleiche Dateien · SHA-256 {2}…
+601	.docx
+602	.docm
+603	.dotx
+604	.dotm
+605	.xlsx
+606	.xlsm
+607	.xltx
+608	.xltm
+609	.xlsb
+610	.xlam
+611	.pptx
+612	.pptm
+613	.potx
+614	.potm
+615	.ppsx
+616	.ppsm
+617	.vsdx
+618	.vsdm
+619	.odt
+620	.ods
+621	.odp
+622	.odg
+623	.ott
+624	.ots
+625	.otp
+626	.doc
+627	.dot
+628	.xls
+629	.xlt
+630	.ppt
+631	.pps
+632	.pot
+633	.msg
+634	.vsd
+635	.pub
+636	.pdf
+637	%PDF
+638	.zip
+639	.rar
+640	Rar!
+641	.jpg
+642	.jpeg
+643	.png
+644	.gif
+645	GIF8
+646	.bmp
+647	BM
+648	.tif
+649	.tiff
+650	.rtf
+651	{\\rtf
+652	.mp4
+653	ftyp
+654	Typisch für abgebrochene Kopien oder defekte Datenträger – die Datei lässt sich meist nicht mehr öffnen
+655	/Encrypt
+656	Die PDF ist verschlüsselt: entweder mit Kennwort zum Öffnen oder mit Einschränkungen (Drucken, Kopieren). Für die Langzeitarchivierung ungeeignet (PDF/A verbietet Verschlüsselung)
+657	ZIP-Archiv mit Kennwort – ohne Kennwort ist der Inhalt später nicht mehr lesbar
+658	Office-Datei mit Kennwort zum Öffnen – ohne Kennwort ist der Inhalt später nicht mehr lesbar
+659	Altes Office-Format unter neuer Endung
+660	Erwartet wird ein ZIP-basiertes Office-Format
+661	[Content_Types].xml
+662	Pflichtbestandteil [Content_Types].xml fehlt
+663	META-INF/manifest.xml
+664	Pflichtbestandteil META-INF/manifest.xml fehlt
+665	encryption-data
+666	OpenDocument-Datei mit Kennwort – ohne Kennwort ist der Inhalt später nicht mehr lesbar
+667	ZIP-Struktur defekt
+668	Neues Office-Format (ZIP) unter alter Endung
+669	Erwartet wird das alte Office-Format (OLE)
+670	Die ersten Bytes passen nicht zum Format {0} – Datei beschädigt oder falsch benannt
+671	Prüfe Dateiinhalte … {0} von {1}
+672	Nicht in der Liste – Lesen hätte einen Download ausgelöst
+673	Berechne Prüfsummen …
+674	In der gewählten Datei stehen keine SHA-256-Prüfsummen.
+675	Steht in der Prüfsummenliste, ist im Ordner aber nicht vorhanden
+676	Lesen hätte einen Download ausgelöst
+677	Prüfe gegen Prüfsummenliste …
+678	Erwartet {0}…, gefunden {1}…
+679	Im Ordner vorhanden, aber nicht in der Prüfsummenliste (neu hinzugekommen oder umbenannt)
+680	Ordner ist inzwischen nicht mehr leer
+681	Durch das Entfernen leer geworden
+682	Vorgaben
+683	VorgabeDateiname
+684	Max. Dateiname beim Programmstart:
+685	Mit diesem Wert startet das Feld „Max. Dateiname“ (Zeichen ohne Dateiendung). Ab Werk 50. Ein geladenes Profil hat Vorrang.
+686	Prüfe auf geschützte oder beschädigte Dateien: findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Office-Dateien und Dateien, deren Inhalt nicht zur Endung passt. Ändert nichts.
+687	Prüfe Verweise auf Dateien: listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungen (.lnk, .url) auf und repariert auf Wunsch Verweise, die ins Leere zeigen.
+690	Erstelle Prüfsummenliste / Prüfe gegen Prüfsummenliste: weist nach, dass das Archiv am Ziel vollständig und unverändert angekommen ist.
+691	Verweise in Dokumenten mit anpassen: beim Umbenennen werden Verknüpfungen und Hyperlinks auf die neuen Namen umgestellt.
+693	Rückgängig: nimmt Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise eines früheren Laufs anhand der Ergebnisdatei zurück.
+695	Verweis angepasst
+696	Längster erlaubter Dateiname in Zeichen, ohne Dateiendung.\nTechnisch erlauben fast alle Systeme 255: NTFS, exFAT, FAT32 und OneDrive 255 Zeichen, macOS und Linux 255 Bytes (Umlaute zählen dort 2).\nDer Vorgabewert (ab Werk 50, änderbar unter dem Zahnrad) ist deshalb keine technische Grenze, sondern ein Praxiswert: Die Namen bleiben in Explorer und Dateidialogen vollständig lesbar, und bei vier Ordnerebenen mit je 40 Zeichen plus einem Dateinamen mit 50 Zeichen bleibt der Gesamtpfad unter 259 Zeichen.\nLängere Namen werden als „Überlanger Dateiname“ gemeldet; die Funktion „Ändere überlange Dateinamen“ kürzt auf diesen Wert.
+697	Max. Ordnertiefe:
+698	Wie viele Ordnerebenen unterhalb des zu bearbeitenden Ordners erlaubt sind. Hintergrund:\n• Google Drive: höchstens 100 Ebenen in „Meine Ablage“, in geteilten Ablagen nur 20 (Ankreuzen von Google Drive setzt 20)\n• Windows, OneDrive, Dropbox: keine eigene Grenze – tiefe Strukturen stoßen aber schnell an die Pfadlänge\nGemeldet wird der erste Ordner jenseits der Grenze als „Zu tief verschachtelt“; alles darunter liegt ebenfalls zu tief. Behoben wird das von Hand, indem Ebenen zusammengefasst werden.
+700	Profil:
+703	Verweise in Dokumenten mit anpassen
+704	VerweiseAnpassen
+705	Nach dem Umbenennen werden Excel-Verknüpfungen zwischen Arbeitsmappen, Hyperlinks in Word-, Excel- und PowerPoint-Dateien (.xlsx, .docx, .pptx usw.) sowie Verknüpfungen (.lnk, .url) im Ordner, die auf umbenannte Dateien oder Ordner zeigten, auf die neuen Namen umgestellt.\nJedes geänderte Dokument wird vorher unverändert in den Quarantäne-Ordner gesichert; „Rückgängig…“ holt es zurück.\nNicht erfasst: alte Formate (.xls, .doc), kennwortgeschützte Dateien und Verweise von außerhalb des Ordners.
+706	Auch nur online gespeicherte Dateien lesen
+707	Aus: Dateien, die nur in der Cloud liegen (OneDrive-Platzhalter, Symbol Wolke), werden übersprungen und als „nicht geprüft“ gemeldet.\nAn: Sie werden gelesen – dabei lädt Windows jede dieser Dateien herunter. Das kann sehr lange dauern und viel Speicherplatz belegen.
+708	Durchsucht den Ordner neu und zeigt alles, was am gewählten Archivziel Probleme macht: Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, nur online vorhandene Dateien. Ändert nichts.
+709	Prüfe auf geschützte oder beschädigte Dateien
+710	Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt:\n• Office-, OpenDocument- und ZIP-Dateien mit Kennwort\n• verschlüsselte PDFs (Kennwort oder Rechteschutz – PDF/A verbietet das)\n• beschädigte Office-Dateien und Dateien, die nur aus Nullbytes bestehen\n• Dateien, deren Inhalt nicht zur Endung passt (z. B. eine „PDF“, die keine ist)\nÄndert nichts. Nur online vorhandene Dateien werden übersprungen, außer die Option dazu ist angekreuzt.
+711	Prüfe Verweise auf Dateien
+712	Sucht in Office-Dateien (.xlsx, .docx, .pptx usw.) nach Excel-Verknüpfungen zwischen Arbeitsmappen, Hyperlinks und anderen Verweisen auf Dateien sowie in Verknüpfungen (.lnk, .url) und listet sie auf:\n• „Verweis ins Leere“: das Ziel existiert nicht mehr\n• „Verweis auf Datei im Ordner“: bricht, wenn das Ziel umbenannt oder verschoben wird\n• „Verweis außerhalb des Ordners“: zeigt aus dem Archiv heraus und funktioniert am Archivziel vermutlich nicht\nFür Verweise ins Leere schlägt das Programm ein neues Ziel vor, wenn im Ordner genau eine Datei gleichen Namens liegt; bestätigte Vorschläge werden ins Dokument geschrieben (Original vorher in die Quarantäne).
+713	Finde inhaltlich gleiche Dateien
+714	Findet Dateien mit genau gleichem Inhalt – unabhängig von Name, Datum und Ordner. Verglichen wird erst die Größe, dann Anfang und Ende, zuletzt die vollständige SHA-256-Prüfsumme; nur echte Doppel werden gemeldet.\nDanach öffnet sich eine Liste je Gruppe: Sie legen fest, welche Datei bleibt (oder lassen das Programm nach Regel wählen: älteste, neueste, kürzester Pfad). Die übrigen kommen in die Quarantäne oder werden – mit „Endgültig löschen“ – gelöscht. Je Gruppe bleibt immer mindestens eine Datei erhalten.
+715	Entferne leere Ordner
+716	Entfernt Ordner, die weder Dateien noch Unterordner enthalten. Wird dadurch der übergeordnete Ordner leer, wird er ebenfalls entfernt (nie der zu bearbeitende Ordner selbst). Die Ordner wandern in die Quarantäne, außer „Endgültig löschen“ ist angekreuzt.
+717	Erstelle Prüfsummenliste
+718	Berechnet für jede Datei die SHA-256-Prüfsumme und speichert die Liste als .sha256-Datei im Ordner für die Ergebnisdateien. Das ist der Nachweis, dass das Archiv vollständig und unverändert ist: Nach dem Hochladen oder Kopieren lässt sich damit prüfen, ob am Ziel jede Datei angekommen ist und kein Bit verändert wurde.\nDas Format („Prüfsumme *Pfad“) lesen auch andere Programme, z. B. 7-Zip oder sha256sum unter Linux und macOS.
+719	Prüfe gegen Prüfsummenliste
+720	Vergleicht den eingetragenen Ordner mit einer früher erstellten Prüfsummenliste (.sha256) – zum Beispiel die Kopie am Archivziel oder den synchronisierten Cloud-Ordner. Gemeldet werden fehlende Dateien, Dateien mit verändertem Inhalt und Dateien, die nicht in der Liste stehen. Ändert nichts.
+721	Nimmt Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise eines früheren Laufs anhand der CSV-Datei zurück.
+722	LetztesProfil
+723	Profil.
+724	Profil „{0}“ geladen.
+725	Profile
+726	Bitte zuerst im Feld „Profil“ einen Namen eintragen.
+727	Profil
+728	Profil „{0}“ gespeichert.
+729	Bitte zuerst ein gespeichertes Profil auswählen.
+730	Profil „{0}“ löschen?
+731	Keine leeren Ordner gefunden.
+732	{0} leere Ordner gefunden – noch nichts geändert.
+733	{0} leere Ordner werden ENDGÜLTIG gelöscht.
+734	{0} leere Ordner werden in den Quarantäne-Ordner verschoben:
+735	Werden übergeordnete Ordner dadurch leer, werden sie ebenfalls entfernt.
+736	Prüfsummenliste wählen
+737	Prüfsummenlisten
+738	 (*.sha256)|*.sha256|
+739	Alle Dateien
+740	Laufwerk
+741	ArchiveManager-Pruefsummen-
+742	yyMMdd-HHmm
+743	.sha256
+744	{0} nur online vorhandene Dateien nicht gelesen
+745	Dateiinhalte geprüft: {0} Dateien · {1} Auffälligkeiten
+746	Prüfsummenliste erstellt: {0} Dateien ({1})
+747	Prüfsummenliste gespeichert: {0}
+748	Die Prüfsummenliste wurde gespeichert:\r\n{0}
+749	Bewahren Sie sie zusammen mit dem Archiv auf. Später prüft die Funktion „Prüfe gegen Prüfsummenliste“ – oder z. B. 7-Zip bzw. sha256sum – ob alles vollständig und unverändert angekommen ist.
+750	{0} Dateien konnten nicht aufgenommen werden – sie stehen in der Liste.
+751	Abgleich mit {0}: {1} von {2} Dateien unverändert · {3} fehlen · {4} abweichend · {5} nicht in der Liste
+752	{0} Gruppen inhaltlich gleicher Dateien · {1} überzählige Kopien · {2} könnten frei werden
+753	Es wurde nichts geändert. Die Liste der Duplikate steht in der Ergebnisdatei.
+754	{0} Dateien werden ENDGÜLTIG gelöscht. Das kann nicht rückgängig gemacht werden.
+755	{0} Dateien werden in den Quarantäne-Ordner verschoben:
+756	Achtung: Verknüpfungen und Hyperlinks, die auf eine entfernte Kopie zeigen, funktionieren danach nicht mehr – im Zweifel vorher „Prüfe Verweise auf Dateien“ ausführen.
+757	{0} Verweise in {1} Dokumenten · {2} zeigen ins Leere
+758	{0} Verweise zeigen ins Leere. Für {1} davon liegt im Ordner genau eine Datei mit demselben Namen – vermutlich wurde sie verschoben.
+759	Vorschläge zum Anpassen der Verweise anzeigen?
+760	Markierte Verweise werden im jeweiligen Dokument auf das neue Ziel umgestellt. Das neue Ziel können Sie in der gelben Spalte ändern.
+761	Jedes geänderte Dokument wird vorher unverändert in den Quarantäne-Ordner gesichert und lässt sich über „Rückgängig…“ wiederherstellen.
+762	Bisheriges Ziel
+763	Neues Ziel (änderbar)
+764	Art
+765	Dokument
+766	Passe Verweise an …
+767	Enthält weder Dateien noch Unterordner
+768	Ebene {0} (Grenze {1}) – alles darunter liegt ebenfalls zu tief
+769	Nur online vorhanden – Prüfungen des Inhalts überspringen diese Datei, um keinen Download auszulösen
+770	maxdepth
+771	online
+772	dups
+773	remove
+774	locked
+775	refs
+776	fix
+777	manifest
+778	out
+779	empty
+780	^[A-Za-z][A-Za-z0-9+.-]+:
+781	file:
+782	file://
+783	file:///
+784	http://schemas.openxmlformats.org/package/2006/relationships
+785	externallinkpath
+786	xlexternallinkpath
+787	Excel-Verknüpfung
+788	/hyperlink
+789	Hyperlink
+790	/attachedtemplate
+791	Dokumentvorlage
+792	/oleobject
+793	Verknüpftes Objekt
+794	/image
+795	Verknüpftes Bild
+796	/subdocument
+797	Filialdokument
+798	Externer Verweis
+799	Kennwortgeschützt – Verweise nicht lesbar
+800	.rels
+801	Relationship
+802	TargetMode
+803	External
+804	Target
+805	Type
+806	Id
+807	URL=
+808	.lnk
+809	Verknüpfung (.lnk)
+810	.url
+811	Internetverknüpfung (.url)
+812	Altes Office-Format: Verknüpfungen und Hyperlinks darin werden nicht erkannt. Tipp: im neuen Format (.xlsx/.docx) speichern.
+813	Lese Verweise … {0} von {1}
+814	Nur online vorhanden – Lesen hätte einen Download ausgelöst
+815	Verweis anpassen
+816	Keine URL-Zeile gefunden
+817	WScript.Shell
+818	CreateShortcut
+819	TargetPath
+820	Save
+821	Teil {0} nicht gefunden
+822	Verweis {0} nicht mehr vorhanden
+823	Passe Verweise an … {0}
+824	Suche Verweise auf umbenannte Dateien …
+825	Dateiinhalt
+826	Duplikat
+827	Verweis
+828	Prüfsumme
+829	Leerer Ordner
+830	Zu tief verschachtelt
+831	Kennwortgeschützt oder verschlüsselt
+832	PDF mit Kennwort- oder Rechteschutz
+833	Beschädigt
+834	Inhalt passt nicht zur Endung
+835	Inhalt besteht nur aus Nullbytes
+836	Nicht geprüft (nur online)
+837	Inhaltlich gleiche Datei
+838	Verweis ins Leere
+839	Verweis auf Datei im Ordner
+840	Verweis außerhalb des Ordners
+841	Altes Format – Verweise nicht prüfbar
+842	Dokument nicht prüfbar
+843	Fehlt
+844	Inhalt abweichend
+845	Nicht in der Prüfsummenliste
+846	Bitte einen vollständigen Pfad zu einer vorhandenen Stelle angeben, z. B. D:\\Projekte\\Datei.xlsx.
+847	Stellt alle Verweise mit Häkchen auf das neue Ziel um. Verweise ohne Häkchen bleiben unverändert. Jede Änderung wird in einer CSV-Datei protokolliert und lässt sich über „Rückgängig…“ zurücknehmen.
+848	Inhaltlich gleiche Dateien
+849	Jede Gruppe enthält Dateien mit exakt gleichem Inhalt (SHA-256). Angehakt = bleibt erhalten. Je Gruppe muss mindestens eine Datei angehakt sein.
+850	Nicht angehakte Dateien werden ENDGÜLTIG gelöscht (Quarantäne ist ausgeschaltet).
+851	Nicht angehakte Dateien kommen in den Quarantäne-Ordner und lassen sich über „Rückgängig…“ wiederherstellen.
+852	Älteste Datei behalten
+853	Neueste Datei behalten
+854	Kürzesten Pfad behalten
+855	Erste in der Ordnerreihenfolge behalten
+856	Regel:
+857	Legt für alle Gruppen fest, welche Datei angehakt wird (erhalten bleibt). Danach lassen sich einzelne Häkchen von Hand ändern.
+858	Auf alle Gruppen anwenden
+859	Setzt die Häkchen in allen Gruppen nach der gewählten Regel neu. Ausgeführt wird erst mit „Nicht angehakte entfernen“.
+860	Alle behalten
+861	Hakt alle Dateien an – dann wird nichts entfernt. Praktisch, um nur einzelne Gruppen zu bearbeiten.
+862	So viele Dateien würden entfernt und so viel Speicherplatz würde frei.
+863	Gruppe
+864	Behalten
+865	Geändert
+866	Häkchen = diese Datei bleibt erhalten
+867	Doppelklick auf eine Zeile zeigt die Datei im Explorer
+868	Nicht angehakte entfernen
+869	Löscht alle nicht angehakten Dateien endgültig.
+870	Verschiebt alle nicht angehakten Dateien in den Quarantäne-Ordner.
+871	Schließt das Fenster, ohne etwas zu ändern. Die Liste der Duplikate bleibt in der Ergebnisdatei erhalten.
+872	{0} Gruppen · {1} Dateien zum Entfernen · {2} werden frei
+873	In Gruppe {0} ist keine Datei angehakt. Je Gruppe muss mindestens eine Datei erhalten bleiben.
+874	Alle Dateien sind angehakt – es gibt nichts zu entfernen.
+875	Entferne leere Ordner: verschiebt Ordner ohne Inhalt in die Quarantäne oder löscht sie endgültig.
+876	Befundliste: Markierte Dateien und Ordner lassen sich über die rechte Maustaste in Quarantäne verschieben (Entf), endgültig löschen (Umschalt+Entf), reparieren oder kürzen.
+877	Entf
+878	Umschalt+Entf
+879	In Quarantäne verschieben ({0} Einträge)
+880	Endgültig löschen ({0} Einträge)
+881	Alle Funktionen immer anzeigen
+882	AlleFunktionen
+883	Aus: Die Funktionsauswahl zeigt nur die häufig gebrauchten Funktionen; die übrigen erscheinen über „Weitere Funktionen anzeigen…“.\nAn: Alle Funktionen stehen immer in der Auswahl, nach Aufgaben gruppiert.
+884	Archivziele und ihre Grenzen
+885	Fett: Diesen Wert übernimmt das Programm beim Ankreuzen des Ziels als Grenzwert. Bei mehreren angekreuzten Zielen gilt jeweils der strengste Wert.
+886	Normal: nur zur Information – geprüft wird dann mit dem eingestellten Wert.
+887	Blau hinterlegt: derzeit angekreuzte Ziele.
+888	Archivziel
+889	Max. Pfadlänge
+890	Max. Dateigröße
+891	Max. Dateiname
+892	Max. Ordnertiefe
+893	Elemente je Ordner
+894	!250 GB
+895	{0} Zeichen
+896	{0} (Listenansichtsschwelle)
+897	unter {0} empfohlen
+898	!2 TB
+899	!5 TB
+900	{0} in geteilten Ablagen, sonst {1}
+901	!50 GB
+902	16 TB
+903	praktisch unbegrenzt
+904	{0} Bytes
+905	{0} Bytes (Umlaute zählen 2)
+906	{0} Unterordner (ext3)
+907	!4 GB
+908	ohne Ziel (Vorgabe)
+909	250 GB
+910	Zahnrad (ab Werk 50)
+911	Profile: Archivziele und Grenzwerte unter einem Namen speichern („⋯“) und durch Auswählen wieder laden.
+912	Grenzwerte: Neben jedem Wert steht, woher er kommt (← Archivziel, Vorgabe oder manuell). Von Hand geänderte Werte sind gelb markiert, ↺ stellt den berechneten Wert wieder her. „ⓘ Übersicht“ zeigt die Grenzen aller Archivziele.
+913	Funktionsauswahl: Zunächst stehen nur die häufig gebrauchten Funktionen da; „Weitere Funktionen anzeigen…“ blendet alle nach Aufgaben gruppiert ein (dauerhaft: Zahnrad). Neben dem Startknopf steht, ob die Funktion etwas ändert.
+914	Schnellaktion: Wird links in der Übersicht z. B. „Überlanger Dateiname“ gewählt, erscheint oben ein Knopf, der genau diese Befunde bearbeitet.
+915	① Ordner
+916	② Archivziel
+917	③ Funktion
+918	Einstellungen: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgaben und Ordner für die Ergebnisdateien.
+919	ⓘ Übersicht
+920	Zeigt in einer Tabelle, welche Grenzen jedes Archivziel hat und welche davon das Programm als Grenzwert übernimmt.
+921	Speichert die angekreuzten Archivziele und alle Grenzwerte unter einem Namen, z. B. „SharePoint-Projektablage“ oder „USB-Stick Kunde“. Namen eintippen und über „⋯“ speichern; ein gespeichertes Profil wird durch Auswählen sofort geladen. Das zuletzt geladene Profil gilt auch beim nächsten Programmstart.
+922	Unter dem eingetragenen Namen speichern
+923	Gewähltes Profil löschen
+924	Profil speichern oder löschen.
+925	Wohin die Daten später archiviert werden. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.
+926	Ausführen…
+927	Erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.
+928	Führt die passende Aktion für die links gewählten Befunde aus – mit Vorschau bzw. Rückfrage, genau wie über die rechte Maustaste in der Liste.
+929	So geht's:
+930	① Ordner wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“
+931	② Archivziel ankreuzen – die Grenzwerte ergeben sich daraus
+932	③ Funktion wählen, Optionen setzen und starten
+933	Tipp: Mit „Prüfe auf Archivprobleme“ beginnen – das ändert nichts.
+934	Setzt den Wert auf den zurück, der sich aus den angekreuzten Archivzielen ergibt.
+935	manuell
+936	Von Hand geändert. Aus den Archivzielen ergäbe sich {0}.
+937	↺ stellt diesen Wert wieder her.
+938	Keines der angekreuzten Archivziele begrenzt die Pfadlänge.
+939	 GB
+940	Keines der angekreuzten Archivziele begrenzt die Dateigröße.
+941	Keines der angekreuzten Archivziele begrenzt die Ordnertiefe (Google Drive: 20 Ebenen in geteilten Ablagen).
+942	Hängt von keinem Archivziel ab: Technisch erlauben fast alle Ziele 255 Zeichen. Der Wert ist ein Praxiswert für gut lesbare Namen und kurze Pfade; die Vorgabe lässt sich unter dem Zahnrad ändern.
+943	Hängt von keinem Archivziel ab. Die Vorgabe 9.999 hält Ordner auf allen Dateisystemen bedienbar; für SharePoint empfiehlt sich 5.000 (Listenansichtsschwelle).
+944	Angekreuzte Archivziele:
+945	Es gilt das strengste Ziel: {0}.
+946	Vorgabe
+947	Es gilt die Vorgabe {0}.
+948	Erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen erscheinen nur, wenn sie für die gewählte Funktion gelten.
+949	Weitere Funktionen anzeigen…
+950	Weniger Funktionen anzeigen
+951	Nimmt die Änderungen eines früheren Laufs anhand seiner Ergebnisdatei zurück.
+952	Liest den Ordner neu ein und zeigt alles, was am gewählten Archivziel Probleme macht.
+953	Findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Dateien und Dateien, deren Inhalt nicht zur Endung passt.
+954	Listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungsdateien auf und repariert auf Wunsch Verweise ins Leere.
+955	Findet Dateien mit genau gleichem Inhalt; Sie wählen, welche Kopie bleibt.
+956	Entfernt Ordner ohne Dateien und Unterordner.
+957	Entfernt Sperr-, Temp- und Systemdateien, die im Archiv nichts verloren haben.
+958	Ersetzt unzulässige Zeichen, löst reservierte und doppelte Namen auf und vereinheitlicht Umlaute.
+959	Kürzt Ordner- und Dateinamen, bis jeder Pfad unter „Max. Pfadlänge“ liegt.
+960	Kürzt Dateinamen sinnerhaltend auf „Max. Dateiname“ Zeichen.
+961	Zeigt Dateien über „Max. Dateigröße“ und lässt sie löschen oder verschieben.
+962	Speichert für jede Datei die SHA-256-Prüfsumme als Nachweis, dass das Archiv vollständig und unverändert ist.
+963	Vergleicht den Ordner mit einer früher erstellten Prüfsummenliste.
+964	Prüfen
+965	Bereinigen
+966	Nachweis
+967	Zurücknehmen
+968	Nicht gebraucht: „Endgültig löschen“ ist angekreuzt.
+969	Nimmt die Sicherungen der Dokumente auf, deren Verweise angepasst werden.
+970	Von hier werden verschobene Dateien zurückgeholt.
+971	Nimmt die Dateien auf, die gelöscht werden sollen.
+972	Entfernte Elemente lassen sich von hier mit „Rückgängig…“ zurückholen.
+973	ändert nichts
+974	Erstellen
+975	Liest nur. Gespeichert wird allein die Prüfsummenliste im Ordner für die Ergebnisdateien.
+976	Liest nur – im Ordner wird nichts verändert.
+977	benennt ohne Einzelprüfung um
+978	Nach einer einzigen Sammelrückfrage wird sofort umbenannt. Jede Umbenennung steht in der Ergebnisdatei und lässt sich mit „Rückgängig…“ zurücknehmen.
+979	löscht endgültig – nach Rückfrage
+980	Nach der Rückfrage wird endgültig gelöscht – das lässt sich nicht rückgängig machen.
+981	ändert erst nach Rückfrage
+982	Zeigt zuerst, was geändert würde, und fragt vor jeder Änderung nach. Alle Änderungen stehen in der Ergebnisdatei und lassen sich mit „Rückgängig…“ zurücknehmen (außer endgültig gelöschte Dateien).
+983	Erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Häufig gebrauchte Funktionen stehen oben; die übrigen öffnet „Weitere Funktionen anzeigen…“ (dauerhaft: Zahnrad → „Alle Funktionen immer anzeigen“).
+984	Für „{0}“ zählt der hervorgehobene Wert.
+985	Für „{0}“ spielen Archivziel und Grenzwerte keine Rolle.
+986	Für „{0}“ spielen die Grenzwerte keine Rolle.
+987	Diesen Dateinamen kürzen…
+988	Diese {0} Dateinamen kürzen…
+989	Diesen Namen reparieren…
+990	Diese {0} Namen reparieren…
+991	Diesen Eintrag in Quarantäne verschieben…
+992	Diese {0} Einträge in Quarantäne verschieben…
+993	Diesen leeren Ordner in Quarantäne verschieben…
+994	Diese {0} leeren Ordner in Quarantäne verschieben…
+995	fn:
+996	Undo
+997	perm
+998	now
+999	manual
+1000	win
+1001	quick
+1002	targets
+1003	CSS Archivschleuse
+1004	CSS Archivschleuse.ini
+1005	 (ArchiveManager-Ergebnis-*.csv)|ArchiveManager-Ergebnis-*.csv;Archivschleuse-Ergebnis-*.csv;toxic-File-Check-Result-*.csv|
+1006	CSS ArchiveManager bereitet Datenbestände auf die Archivierung vor – in der Cloud, auf einem NAS oder auf einem anderen Dateisystem. Über Jahre gewachsene Ordner enthalten Datenmüll, unzulässige Namen, überlange Pfade, übergroße und doppelte Dateien, leere oder zu tief verschachtelte Ordner, Dateien mit Kennwort oder Schäden und Verweise, die nach dem Umzug ins Leere zeigen. Beim Hochladen oder Kopieren führt das zu Fehlern, abgebrochenen Synchronisierungen oder unbemerkt fehlenden Dateien. Das Programm findet diese Probleme vorab, erklärt sie und behebt sie auf Wunsch. Mit einer Prüfsummenliste lässt sich anschließend nachweisen, dass das Archiv vollständig und unverändert am Ziel angekommen ist.
+1007	Grundsatz: erst prüfen, dann ändern. Jede Änderung wird in einer Ergebnisdatei (CSV) protokolliert. Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise lassen sich zurücknehmen – endgültig gelöschte Dateien und Ordner nicht.
+1008	Prüfe auf Archivprobleme: zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Ändert nichts.
+1009	Finde inhaltlich gleiche Dateien: findet Duplikate per SHA-256. Je Gruppe legen Sie fest, welche Datei bleibt – von Hand oder nach Regel (älteste, neueste, kürzester Pfad); die übrigen kommen in die Quarantäne oder werden endgültig gelöscht.
+1010	Bedienung
+1011	Endgültig löschen: Wo Dateien oder Ordner entfernt werden, können sie statt in die Quarantäne auch endgültig gelöscht werden (Option „Endgültig löschen“). Das lässt sich nicht zurücknehmen.
+1012	Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.
+1013	Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“ sowie der Ordner für die Ergebnisdateien.

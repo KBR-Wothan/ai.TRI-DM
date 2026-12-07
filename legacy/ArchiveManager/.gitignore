@@ -1,0 +1,13 @@
+# Erzeugte Programmdatei (wird mit build.cmd gebaut)
+*.exe
+*.pdb
+
+# Einstellungen und Laufzeitdaten – enthalten Pfade des eigenen Rechners
+*.ini
+*.csv
+*.sha256
+Quarantäne/
+Quarantaene/
+
+# Hilfsskripte, die nicht zum Programm gehören
+Umbenennen-Firmennamen.ps1
