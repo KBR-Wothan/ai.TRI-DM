@@ -1,0 +1,706 @@
+1	Ustawienia
+3	Język
+4	Język interfejsu:
+5	Język wszystkich etykiet, objaśnień, komunikatów i plików wyników. Po zmianie okno jest budowane od nowa, a wyświetlana lista znalezisk zostaje wyczyszczona.
+6	Kwarantanna
+8	Centralny folder na wszystko, co trafia do kwarantanny. Odtwarzana jest w nim pierwotna ścieżka, np. …\\Kwarantanna\\V\\Folder\\Plik. Ścieżki względne liczone są od folderu programu.
+9	Folder:
+10	Wybierz folder kwarantanny
+11	Dla każdego przebiegu twórz osobny podfolder z datą i godziną
+13	Włączone: każdy przebieg zapisuje pliki w …\\Kwarantanna\\2026-01-31_14-05-09\\…. Widać wtedy, co i kiedy przeniesiono, a pojedynczy przebieg łatwo sprawdzić lub trwale usunąć.\nWyłączone: wszystkie przebiegi korzystają z jednej struktury folderów; gdy nazwa już istnieje, dopisywane jest „(2)”, „(3)” …
+14	Informuj, gdy folder kwarantanny znajduje się na innym dysku niż dane
+16	Na tym samym dysku zmienia się tylko wpis w katalogu – trwa to chwilę i nie wymaga miejsca. Na innym dysku każdy plik jest kopiowany, porównywany sumą kontrolną SHA-256 i dopiero potem usuwany w miejscu źródłowym. Informacja pojawia się w pytaniu o potwierdzenie przed przeniesieniem.
+17	Usuwaj puste podfoldery kwarantanny po „Cofnij…”
+19	Włączone: po przywróceniu usuwane są podfoldery kwarantanny, które stały się puste. Sam folder kwarantanny i wszystko poza nim pozostają nietknięte.
+20	Pliki wyników (CSV)
+22	Folder, w którym zapisywane są pliki wyników (ArchiveManager-Ergebnis-….csv). Puste = folder programu. Jeśli w folderze nie można zapisywać, pliki trafiają do „Dokumentów”.
+23	Wybierz folder na pliki wyników
+24	Pozostaw puste, aby zapisywać pliki wyników w folderze programu.
+25	Anuluj
+26	Zapisz
+27	Zapisuje ustawienia w pliku „CSS ArchiveManager.ini” obok programu.
+28	Zamyka okno bez wprowadzania zmian.
+29	Wybierz…
+30	Wybierz folder w oknie dialogowym lub utwórz nowy.
+31	Otwórz
+33	Folder kwarantanny jeszcze nie istnieje. Zostanie utworzony, gdy tylko po raz pierwszy coś zostanie do niego przeniesione:
+34	Folder kwarantanny
+35	Otwiera folder kwarantanny w Eksploratorze, aby sprawdzić, co tam przeniesiono.
+36	Folder kwarantanny jest podany nieprawidłowo.
+37	Folder na pliki wyników jest podany nieprawidłowo.
+38	O programie CSS ArchiveManager
+39	Zamknij
+41	Wersja {0}
+42	Porządkowanie plików przed archiwizacją i chmurą
+43	Cel i zadanie
+46	Funkcje
+47	Wczytaj: wczytuje folder i sprawdza, czy każdy plik i folder istnieje, daje się odczytać i zmienić. Niczego nie zmienia.
+49	Usuń śmieci: przenosi pliki blokad, tymczasowe i systemowe do kwarantanny albo usuwa je trwale.
+50	Napraw nazwy: zastępuje niedozwolone znaki, rozwiązuje nazwy zastrzeżone i zdublowane oraz ujednolica kodowanie znaków diakrytycznych.
+51	Skróć zbyt długie ścieżki: skraca nazwy folderów i plików, aż ścieżka zmieści się w limicie miejsca docelowego.
+52	Skróć zbyt długie nazwy plików: skraca nazwy do ustawionej długości z zachowaniem sensu.
+53	Obsłuż zbyt duże pliki: usuwa lub przenosi pliki za duże dla miejsca docelowego archiwum.
+57	Autor
+59	Warunki korzystania
+60	Ten program jest bezpłatny (freeware). Można go używać prywatnie i komercyjnie bez ograniczeń oraz swobodnie rozpowszechniać.
+61	Wyłączenie odpowiedzialności
+62	Program jest udostępniany bezpłatnie, w stanie, w jakim jest, i bez gwarancji. Autor nie gwarantuje, że działa bezbłędnie, nadaje się do określonego celu ani że wykrywa wszystkie problemy w zbiorze danych.
+63	Program zmienia, przenosi i usuwa pliki. Korzystasz z niego na własną odpowiedzialność. Przed każdą zmianą wykonaj pełną, sprawdzoną kopię zapasową.
+64	Autor odpowiada wyłącznie za winę umyślną i rażące niedbalstwo. W pozostałym zakresie odpowiedzialność – w szczególności za utratę danych, przerwę w działalności, utracone korzyści i szkody następcze – jest wyłączona w zakresie dopuszczalnym przez prawo. Bezwzględnie obowiązująca odpowiedzialność ustawowa, na przykład za szkody na życiu, ciele lub zdrowiu albo wynikająca z przepisów o odpowiedzialności za produkt, pozostaje nienaruszona.
+65	Wiążąca jest niemiecka wersja tego wyłączenia odpowiedzialności; tłumaczenia służą jedynie zrozumieniu.
+66	Wymienione nazwy produktów są znakami towarowymi ich właścicieli. Limity podane w programie opierają się na informacjach producentów z chwili opracowania i mogą ulec zmianie.
+68	Pominięto
+69	Tworzenie propozycji …
+70	{0} ({1} → {2} znaków)
+71	Nie można skrócić automatycznie – dostosuj ręcznie
+72	Folder skrócony, aby skrócić zbyt długie ścieżki w jego wnętrzu
+73	Nie można skrócić automatycznie (pozostaje {0} znaków) – dostosuj ręcznie strukturę folderów
+74	Zmiana nazwy
+75	Przerwano
+76	Zmienianie nazw …
+77	{0} z {1}
+78	Do ręcznej obsługi
+79	Bez zmian
+80	Niepotwierdzone
+81	już nie istnieje
+82	nazwa docelowa została w międzyczasie zajęta
+83	Zmieniono nazwę
+85	Błąd
+86	za mało miejsca w miejscu docelowym (wolne {0}, potrzebne {1})
+87	oryginał bez zmian
+88	skopiowano i sprawdzono, ale nie udało się usunąć oryginału: {0}
+89	zawiera łącze ({0}), którego nie można przenieść między dyskami
+90	zawartość przeniesiono, ale nie udało się usunąć pustego folderu
+91	Usuwanie
+92	Usuwanie …
+93	Przenoszenie do kwarantanny …
+94	plik nie jest już pusty
+95	Usunięto
+96	Nie można utworzyć folderu kwarantanny
+97	Przenoszenie
+98	Przenoszenie {0} …
+99	w miejscu docelowym istnieje już plik o tej nazwie
+100	Nie można utworzyć folderu docelowego
+101	Przeniesiono
+102	Kopia potwierdzona sumą kontrolną
+103	Skopiowano i sprawdzono, ale nie udało się usunąć oryginału: {0}
+104	Kopiowanie {0} … {1} % ({2})
+105	Sprawdzanie kopii {0} … {1} %
+106	Suma kontrolna kopii nie zgadza się z oryginałem
+107	Plik jest pusty.
+108	Stara ścieżka
+109	Nowa ścieżka
+110	Akcja
+111	Stan
+112	Typ
+113	Rozmiar (bajty)
+114	To nie jest plik wyników tego programu (brakuje kolumn).
+115	(folder)
+116	Cofnięcie
+117	Cofanie …
+118	nie istnieje już w nowym miejscu
+119	pierwotne miejsce jest w międzyczasie zajęte
+120	Cofnięto: {0}
+121	Przywrócono
+145	O tym programie: cel, funkcje, autor, warunki korzystania i wyłączenie odpowiedzialności.
+148	Wybierz folder…
+149	Wybierz folder, który ma zostać sprawdzony i uporządkowany
+150	Wybierz folder do przetworzenia w oknie dialogowym.
+151	Wczytaj
+152	Wczytuje folder i sprawdza dla każdego folderu i pliku, czy istnieje i czy są uprawnienia do jego edycji (kontrola dogłębna). Niczego nie zmienia.
+153	Folder kwarantanny:
+155	Wybierz folder kwarantanny w oknie dialogowym lub utwórz nowy.
+158	OneDrive/SharePoint
+159	OneDrive / SharePoint (Microsoft 365):\n• Plik najwyżej 250 GB\n• Cała ścieżka wraz z nazwą pliku najwyżej 400 znaków, każda pojedyncza nazwa folderu lub pliku najwyżej 255\n• Znaki zabronione: \" * : < > ? / \\ | oraz spacje na początku lub końcu nazwy\n• Nazwy zablokowane: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ w nazwie, ~$ na początku\n• SharePoint: od 5000 elementów w jednym folderze działa próg widoku listy – sortowanie, filtrowanie i niektóre widoki przestają działać\nUwaga: Eksplorator i programy Office w systemie Windows często radzą sobie tylko z 260 znakami, mimo że OneDrive pozwala na 400.
+160	Dropbox
+161	Dropbox:\n• Plik najwyżej 2 TB przez aplikację komputerową; w przeglądarce wysyłanie powyżej 375 GB jest zawodne\n• Dropbox zaleca ścieżki krótsze niż 260 znaków\n• Pliki ze znakami < > : \" | ? * w nazwie albo ze spacją lub kropką na końcu nazwy nie są synchronizowane na komputerach z Windows\n• Wielkość liter nie jest rozróżniana: Brief.txt i brief.txt są traktowane jako konflikt
+162	Google Drive
+163	Google Drive:\n• Plik najwyżej 5 TB\n• Najwyżej 750 GB wysyłania dziennie na użytkownika – duże archiwum wymaga więc kilku dni\n• Folder może bezpośrednio zawierać najwyżej 500 000 elementów\n• Zagnieżdżenie: najwyżej 100 poziomów folderów w „Moim dysku”, na dyskach współdzielonych tylko 20\n• Dysk współdzielony łącznie: od 400 000 do 500 000 elementów, zależnie od wersji dokumentacji Google\nLimitu dziennego i głębokości zagnieżdżenia ten program nie sprawdza.
+164	iCloud Drive
+165	iCloud Drive:\n• Plik najwyżej 50 GB (przy wysyłaniu przez iCloud.com w przeglądarce tylko 10 GB)\n• Nazwy zaczynające się od kropki są uznawane za ukryte i nie są synchronizowane\n• Wielkość liter nie jest rozróżniana
+166	Windows (NTFS/exFAT)
+167	Windows z NTFS lub exFAT:\n• Klasyczny limit ścieżki MAX_PATH: 260 znaków łącznie z dyskiem i znakiem końca, czyli 259 użytecznych. Dłuższe ścieżki (do 32 767 znaków) działają tylko wtedy, gdy są włączone w Windows i obsługuje je dany program – Eksplorator i wiele aplikacji tego nie robi.\n• Nazwa folderu lub pliku najwyżej 255 znaków\n• Znaki zabronione: \\ / : * ? \" < > | oraz znaki sterujące; nazwy nie mogą kończyć się spacją ani kropką\n• Nazwy zastrzeżone: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, także z rozszerzeniem (CON.txt)\n• Rozmiar pliku: NTFS 16 TB i więcej, exFAT praktycznie bez ograniczeń\nZaznaczenie ustawia limit ścieżki na 259. Reguły nazw systemu Windows i tak są zawsze sprawdzane.
+168	macOS (APFS)
+169	macOS z APFS:\n• Nazwa najwyżej 255 bajtów w UTF-8. Litery takie jak ą, ę, ł zajmują 2 bajty, wiele znaków specjalnych 3, emoji 4 – nazwa ze 130 takich liter jest więc już za długa.\n• Ścieżka najwyżej 1024 bajty (PATH_MAX)\n• Wielkość liter domyślnie nie jest rozróżniana\n• Dwukropek w nazwie jest niedozwolony\n• Rozmiar pliku praktycznie bez ograniczeń\nZaznaczenie włącza kontrolę „Nazwa powyżej 255 bajtów” i ogranicza długość ścieżki do 1024.
+170	Linux (ext4 i in.)
+171	Linux z ext4, XFS lub Btrfs:\n• Nazwa najwyżej 255 bajtów w UTF-8 (litery ze znakami diakrytycznymi liczą się jako 2 bajty)\n• Ścieżka najwyżej 4096 bajtów (PATH_MAX)\n• Zabronione są tylko ukośnik / i znak zerowy\n• Wielkość liter JEST rozróżniana: Brief.txt i brief.txt to dwa różne pliki\n• Rozmiar pliku w ext4 do 16 TB\n• Starsze systemy z ext3 (także niektóre NAS): najwyżej 31 998 podfolderów w folderze\nZaznaczenie włącza kontrolę „Nazwa powyżej 255 bajtów”.
+172	FAT32 (pendrive)
+173	FAT32 (starsze pendrive'y, karty SD do 32 GB, wiele urządzeń, np. telewizory, aparaty, radia samochodowe):\n• Plik najwyżej 4 GB minus 1 bajt (4 294 967 295 bajtów) – większego pliku w ogóle nie da się skopiować\n• Najwyżej 65 534 wpisy w folderze. Długie nazwy zajmują kilka wpisów (jeden na każde 13 znaków plus jeden na nazwę krótką); przy nazwach o długości 30–50 znaków limit jest więc osiągany już przy około 13 000–20 000 plików.\n• Nazwa najwyżej 255 znaków; wielkość liter nie jest rozróżniana\nZaznaczenie ustawia limit rozmiaru na 4 GB. exFAT nie ma tych ograniczeń.
+174	Maks. długość ścieżki:
+176	Maks. nazwa pliku:
+178	Maks. rozmiar pliku (GB):
+180	Maks. elementów w folderze:
+181	Ile plików i podfolderów może znajdować się bezpośrednio w jednym folderze (zawartość podfolderów się nie liczy). Tło:\n• SharePoint/OneDrive: od 5000 elementów działa próg widoku listy – sortowanie, filtrowanie i niektóre widoki przestają działać\n• FAT32: najwyżej 65 534 wpisy w folderze, przy długich nazwach często tylko 13 000–20 000 plików\n• ext3 (starsze systemy Linux i NAS): najwyżej 31 998 podfolderów w folderze\n• Google Drive: najwyżej 500 000 elementów w folderze\n• exFAT: około 2,7 mln, NTFS: ponad 4 mld – ale Eksplorator i dyski sieciowe stają się bardzo powolne już przy kilkudziesięciu tysiącach elementów\nWartość domyślna 9999 utrzymuje foldery w stanie używalnym we wszystkich systemach plików. Dla SharePoint zalecane jest 5000.
+182	Folder składowania w miejscu docelowym:
+183	Folder w miejscu docelowym archiwum, w którym dane będą później leżeć, np. Dokumenty/Archiwum/. Jego długość jest doliczana do długości ścieżki każdego pliku, aby ścieżki nie były za długie także w miejscu docelowym. Pozostaw puste, jeśli dane trafiają bezpośrednio na najwyższy poziom. Niczego to nie przenosi ani nie zmienia nazw.
+186	Zmieniaj nazwy od razu, bez sprawdzania pojedynczo
+187	Wyłączone: propozycje są wyświetlane i trzeba je potwierdzić pojedynczo lub zbiorczo.
+188	Usuwaj trwale (bez kwarantanny)
+189	Wyłączone: usuwane pliki trafiają do folderu kwarantanny i można je przywrócić.
+190	Usuwaj też puste pliki (0 bajtów)
+195	Usuwa śmieci, które systemy operacyjne i programy tworzą przy okazji i które nie mają czego szukać w archiwum:\n• Windows: Thumbs.db (miniatury), desktop.ini (widok folderu)\n• macOS: .DS_Store (widok Findera), ._Nazwa (pliki towarzyszące z metadanymi Maca, powstają na dyskach innych niż Mac)\n• Office: ~$Nazwa (plik blokady otwartego dokumentu), .lock, .tmp/.temp\n• SharePoint/FrontPage: foldery _vti_\nOneDrive całkowicie odrzuca kilka z tych nazw. Pliki trafiają do folderu kwarantanny, chyba że zaznaczono „Usuwaj trwale”.
+197	Sprawia, że nazwy są dozwolone we wszystkich miejscach docelowych:\n• zastępuje znaki zabronione w Windows i OneDrive \\ / : * ? \" < > |\n• usuwa spacje na początku oraz spacje i kropki na końcu (Windows obcina je po cichu, po czym pliku nie da się już otworzyć)\n• zmienia nazwy zastrzeżone, takie jak CON, PRN, AUX, NUL, COM1, LPT1\n• przekształca litery ze znakami diakrytycznymi z kodowania Maca (NFD: „o” plus kreska jako dwa znaki) na postać zwykłą w Windows (NFC: jeden znak) – inaczej dwie nazwy wyglądają tak samo, ale są uznawane za różne\n• rozwiązuje nazwy, które różnią się tylko wielkością liter i kolidują w Windows, macOS i OneDrive\nKażda zmiana nazwy jest zapisywana w CSV i można ją cofnąć.
+199	Skraca nazwy folderów i plików, aż cała ścieżka będzie krótsza niż „Maks. długość ścieżki” (np. 259 dla Windows, 400 dla OneDrive). Skracanie zachowuje sens: lista skrótów, daty i pomijanie słów wypełniających; rozszerzenie pliku zostaje. Skrócenie folderu skraca wszystkie ścieżki w jego wnętrzu.
+201	Skraca nazwy plików do „Maks. nazwa pliku” znaków (bez rozszerzenia). Skracanie zachowuje sens: lista skrótów, daty i pomijanie słów wypełniających; rozszerzenie pliku zostaje.
+203	Pokazuje wszystkie pliki powyżej „Maks. rozmiar pliku” (np. ponad 4 GB dla FAT32 lub 250 GB dla OneDrive) i pozwala je pojedynczo usunąć albo przenieść w inne miejsce. Przy przenoszeniu na inny dysk plik jest kopiowany, porównywany sumą kontrolną SHA-256 i dopiero potem usuwany jest oryginał.
+204	Cofnij…
+206	Wynik ostatniego przebiegu: ile plików i folderów sprawdzono i ile było znalezisk.
+207	Wpisz, wklej lub przeciągnij tutaj folder albo wybierz go przyciskiem „Wybierz folder…” – potem uruchom funkcję.
+208	Kategoria
+209	Problem / akcja
+210	Liczba
+211	Rozmiar
+212	Gotowe
+213	Przerywanie …
+214	Przerywa trwającą operację. Wykonane już zmiany pozostają i są zapisane w pliku CSV.
+215	Pokazuje, co program właśnie robi, a po przebiegu – gdzie zapisano plik CSV z wynikami.
+216	Rodzaj znaleziska
+217	Dokładny problem. Kliknij wiersz, aby po prawej zobaczyć tylko te znaleziska.
+218	Liczba plików i folderów, których to dotyczy
+219	Łączny rozmiar plików, których to dotyczy
+221	Uwaga: folder kwarantanny znajduje się na innym dysku niż dane. Każdy plik jest kopiowany, porównywany sumą kontrolną i dopiero potem usuwany w miejscu źródłowym – trwa to dłużej i wymaga tam miejsca.
+222	Folder kwarantanny nie może być samym folderem do przetworzenia.
+223	Pod nazwą folderu kwarantanny istnieje już plik.
+224	Popraw pole „Folder kwarantanny”.
+225	Sprawdzanie ścieżki …
+226	Ścieżka jest w porządku: istnieje, można ją odczytać i w niej zapisywać.
+227	Z tą ścieżką jest problem – kliknij, aby zobaczyć szczegóły.
+228	Nie udało się sprawdzić ścieżki: {0}
+229	Z podanym folderem są następujące problemy:
+230	Sprawdzanie jest możliwe, zmienianie nie.
+231	Dopóki nie zostanie to naprawione, folderu nie można sprawdzić.
+232	Kontrola ścieżki
+233	Najpierw podaj folder do przetworzenia.
+234	Brak folderu
+235	Operacja została zakończona z powodu błędu:
+236	Wczytaj (kontrola dogłębna)
+237	Sprawdź problemy archiwizacji
+238	Usuń śmieci
+239	Napraw nazwy
+240	Skróć zbyt długie ścieżki
+241	Skróć zbyt długie nazwy plików
+242	Obsłuż zbyt duże pliki
+243	Przeszukiwanie {0} …
+244	Przerwano – niczego nie zmieniono.
+245	Sprawdzono: {0} plików, {1} folderów, {2} · {3} znalezisk
+246	Brak problemów z dostępem: wszystkie foldery i pliki istnieją i można je edytować.
+247	Problemy z dostępem: {0}
+248	Nie znaleziono śmieci.
+249	Znaleziono śmieci: {0} elementów ({1}) – jeszcze niczego nie zmieniono.
+250	Elementy ({0}) zostaną usunięte TRWALE. Tego nie można cofnąć.
+251	Elementy ({0}) zostaną przeniesione do folderu kwarantanny:
+252	Stamtąd można je przywrócić przyciskiem „Cofnij…”.
+253	Kontynuować?
+254	Nie znaleziono nazw wymagających naprawy.
+255	Nie znaleziono zbyt długich nazw plików.
+256	Nie znaleziono zbyt długich ścieżek.
+257	Zmiany nazw ({0}) zostaną wykonane od razu, bez sprawdzania pojedynczo.
+258	Zaznaczone propozycje zostaną wykonane. Nową nazwę można zmienić bezpośrednio w żółtej kolumnie.
+259	Uwaga: łącza do plików o zmienionej nazwie (np. w formułach Excela lub plikach skrótów) przestaną działać.
+260	Sprawdź propozycje
+261	Nie znaleziono zbyt dużych plików.
+262	Znaleziono zbyt duże pliki: {0} ({1}) – jeszcze niczego nie zmieniono.
+263	Obsługa zbyt dużych plików …
+264	Wybierz plik wyników przebiegu, który ma zostać cofnięty
+265	Pliki wyników
+267	Wszystkie pliki CSV
+269	Wszystkie udane zmiany nazw, przeniesienia i operacje kwarantanny z pliku\r\n{0}\r\nzostaną cofnięte. Plików usuniętych trwale nie można przywrócić.
+270	W tym pliku nie ma niczego, co można cofnąć.
+271	udane: {0}, błędy: {1}, pominięte: {2}
+272	Nie udało się zapisać pliku CSV:
+274	Gotowe.
+275	Wynik zapisano: {0}
+277	Wszystkie pozycje
+278	(wszystkie)
+279	Usuń trwale
+280	Przenieś do kwarantanny
+281	Pliki: {0}
+282	foldery: {0} WRAZ Z ZAWARTOŚCIĄ
+283	bez zawartości folderów
+284	Te elementy zostaną usunięte TRWALE. Tego nie można cofnąć:
+285	Te elementy zostaną przeniesione do folderu kwarantanny:
+286	Uwaga: {0} z nich NIE jest sklasyfikowanych jako śmieci – mogą to być pliki z rzeczywistą treścią.
+287	Nie udało się usunąć pozycji ({0}); pozostają one na liście:
+288	Nie udało się przenieść pozycji ({0}); pozostają one na liście:
+290	Lista należy do innego folderu niż wpisany powyżej.\r\n\r\nNajpierw sprawdź ponownie.
+291	pozostałe znaleziska: {0}
+292	Wszystkie szczegóły: {0}
+293	Napraw nazwy
+294	Przy kodowaniu znaków diakrytycznych nowa nazwa wygląda tak samo – zmienia się tylko niewidoczne kodowanie liter.
+295	Dla zaznaczonych pozycji nie ma już nic do naprawienia – nazwy są teraz w porządku.
+296	Skróć nazwy plików
+297	Skraca do ustawionej powyżej długości „Maks. nazwa pliku” (bez rozszerzenia). Nazwy, których nie da się skrócić automatycznie, nie są zaznaczone.
+298	Dla zaznaczonych pozycji nie ma nic do skrócenia.
+299	Nie ma nic do zmiany.
+300	Żadnej z zaznaczonych nazw nie da się zmienić automatycznie. Wyłącz opcję „Zmieniaj nazwy od razu, bez sprawdzania pojedynczo” i wpisz nową nazwę ręcznie w oknie propozycji.
+301	Niczego nie zmieniono.
+302	Nie udało się zmienić nazw pozycji ({0}); pozostają one na liście:
+303	Ścieżka zawiera znaki niedozwolone w ścieżkach folderów (< > | ? * \").
+304	Ścieżka jest niepełna. Musi zaczynać się literą dysku (np. D:\\Dane) lub ścieżką sieciową (np. \\\\NAS\\Udział).
+305	Ścieżka jest zapisana niepoprawnie i nie można jej zinterpretować.
+306	W ścieżce sieciowej brakuje udziału. Podaj serwer i udział, np. \\\\NAS\\Udział.
+307	Nie znaleziono folderu. Sprawdź pisownię – albo dysk/NAS nie jest podłączony.
+308	Ścieżka sieciowa jest nieosiągalna. Czy NAS jest włączony i podłączony do sieci? Czy nazwa udziału jest poprawna?
+309	Odmówiono dostępu do tego folderu. Twoje konto użytkownika nie ma tam uprawnień.
+310	Logowanie do magazynu sieciowego nie powiodło się. Otwórz udział raz w Eksploratorze i zaloguj się.
+311	Dysk nie jest gotowy (brak nośnika lub nie jest podłączony).
+312	Nie można otworzyć folderu: {0}
+313	Ścieżka wskazuje plik, a nie folder. Podaj folder, który ma zostać sprawdzony.
+314	Nie można odczytać zawartości folderu (brak prawa odczytu): {0}
+315	Twoje konto użytkownika nie ma tu prawa zapisu.
+316	Nośnik jest zabezpieczony przed zapisem.
+317	W tym folderze nie można tworzyć ani zmieniać plików.
+318	Sprawdzanie i wyświetlanie jest możliwe – usuwanie, zmiana nazw i przenoszenie nie.
+319	To obszar systemowy Windows ({0}). Dla ochrony komputera dozwolone jest tu tylko sprawdzanie i wyświetlanie.
+320	Dysk systemowy {0}
+326	Czas
+327	Funkcja
+328	Problem
+329	Folder
+330	Nazwa
+331	Szczegóły
+338	Sprawdzono plików: {0}, folderów: {1} – {2}
+339	Folder nie do odczytania
+340	Elementów: {0} (limit {1})
+341	Łącze (symlink/junction)
+342	Nie jest śledzone ani zmieniane
+343	Folder wraz z zawartością
+344	różne kodowanie znaków diakrytycznych
+345	różni się tylko wielkość liter
+346	Koliduje z „{0}” ({1})
+347	Sprawdź – niektóre puste pliki są celowe
+348	{0} (limit {1})
+349	Znaków bez rozszerzenia: {0} (limit {1})
+350	Znaków: {0} (limit {1})
+351	Nazwa powyżej 255 bajtów (macOS/Linux)
+352	Bajtów: {0} – litery ze znakami diakrytycznymi i znaki specjalne liczą się wielokrotnie; skróć nazwę
+353	Zaczyna się od kropki (iCloud)
+354	iCloud Drive nie synchronizuje takich elementów
+355	Symbol zastępczy chmury
+359	Nie istnieje (już)
+360	Odmowa dostępu (brak uprawnień lub zabezpieczenie przed zapisem)
+361	Miejsce docelowe jest na innym dysku
+362	Nośnik jest zabezpieczony przed zapisem
+363	Używane właśnie przez inny program lub użytkownika
+364	Ścieżka sieciowa nieosiągalna
+365	W miejscu docelowym istnieje już element o tej nazwie
+366	Za mało wolnego miejsca
+367	Nazwa niedozwolona w tym systemie plików
+368	Folder nie jest pusty
+369	Ścieżka jest za długa
+370	Logowanie nie powiodło się (nazwa użytkownika/hasło)
+372	Już nie istnieje
+373	W użyciu
+374	W użyciu – używane właśnie przez inny program lub użytkownika
+375	Nie do odczytania
+376	Folder nie do odczytania – brak uprawnienia do odczytu
+377	Plik nie do odczytania – brak uprawnienia do odczytu
+378	Tylko do odczytu
+379	Tylko do odczytu (ustawiony atrybut „Tylko do odczytu”)
+380	Nie do zmiany
+381	Nie do zmiany – brak uprawnienia do zmiany/usuwania
+386	Nieoczekiwany błąd:
+404	Śmieci
+405	Problem z nazwą
+406	Struktura
+407	Dostęp
+408	Wskazówka
+409	Wynik: OK
+410	Wynik: błąd
+411	Wynik: pominięto
+412	Zbyt długa ścieżka
+413	Zbyt długa nazwa pliku
+414	Zbyt duży plik
+415	Przepełniony folder
+416	Pusty plik (0 bajtów)
+417	Zdublowana nazwa
+443	(brak)
+445	_vti_ (pozostałość FrontPage/SharePoint)
+446	Folder systemowy Maca
+447	Plik blokady (~$)
+455	Plik blokady (.lock)
+457	Plik tymczasowy (.temp/.tmp)
+460	Niedokończone pobieranie
+461	Plik towarzyszący Maca (._)
+464	Ikona folderu Maca (Icon)
+465	znak sterujący
+466	spacja
+467	Niedozwolone znaki
+468	Zawiera: {0}
+469	Ukryty znak zastępczy Maca
+470	Kończy się spacją/kropką
+471	Kończy się spacją
+472	Kończy się kropką
+473	Zaczyna się od spacji
+474	Nazwa zastrzeżona
+475	Zastrzeżona przez Windows
+476	Nazwa blokowana przez OneDrive
+477	Zawiera _vti_
+478	Nazwa folderu zaczyna się od ~$
+479	Kodowanie znaków diakrytycznych (Mac/NFD)
+480	Litery ze znakami diakrytycznymi są zapisane w postaci rozłożonej
+504	Kategoria:
+505	Pokazuje tylko znaleziska z jednej kategorii: śmieci, problem z nazwą, struktura lub wskazówka.
+506	Problem:
+507	Pokazuje tylko znaleziska z dokładnie tym problemem, np. „Zbyt długa nazwa pliku”.
+508	Typ pliku:
+509	Pokazuje tylko znaleziska z tym rozszerzeniem.
+510	Ścieżka/nazwa zawiera:
+511	Pokazuje tylko znaleziska, których nazwa lub folder zawiera ten tekst. Wielkość liter nie ma znaczenia.
+512	Wyczyść filtry
+513	Usuwa wszystkie filtry i ponownie pokazuje wszystkie znaleziska.
+514	Liczba znalezisk wyświetlanych przy bieżących filtrach.
+515	Pokaż w Eksploratorze
+516	Kopiuj ścieżkę
+517	Skróć nazwy plików (pozycji: {0})
+518	Napraw nazwy (pozycji: {0})
+519	Pozycji: {0}
+520	Pozycji: {0} z {1}
+521	Pokazuje tylko propozycje, których nazwa lub folder zawiera ten tekst.
+522	Zaznacz wszystkie wyświetlane
+523	Zaznacza „Wykonaj” przy wszystkich aktualnie wyświetlanych propozycjach.
+524	Usuń zaznaczenie
+525	Usuwa zaznaczenie „Wykonaj” przy wszystkich aktualnie wyświetlanych propozycjach.
+526	Tyle propozycji jest zaznaczonych do wykonania.
+527	Wykonaj
+528	Stara nazwa
+529	Nowa nazwa (edytowalna)
+530	Powód
+531	[Folder]
+532	Ta nazwa jest niedozwolona (pusta, niedozwolone znaki, np. \\ / : * ? \" < > |, nazwa zastrzeżona albo spacja/kropka na końcu).
+533	Nowa nazwa
+534	Wykonaj zaznaczone
+535	Nie zaznaczono żadnej propozycji.
+536	Zmienia nazwy wszystkich zaznaczonych pozycji. Pozycje bez zaznaczenia pozostają bez zmian. Każda zmiana jest zapisywana w pliku CSV i można ją cofnąć przyciskiem „Cofnij…”.
+537	Zaznaczenie = ta propozycja zostanie wykonana
+538	Proponowana nowa nazwa – kliknij dwukrotnie, aby zmienić
+539	Dlaczego nazwa ma zostać zmieniona
+540	Propozycji: {0}, zaznaczonych: {1}
+541	(wyświetlanych: {0})
+542	Obsługa zbyt dużych plików
+543	Przy każdym pliku zaznacz „Usuwanie” lub „Przenoszenie”. Pliki bez zaznaczenia pozostają bez zmian.
+544	Usuwanie jest TRWAŁE (kwarantanna jest wyłączona).
+545	Usunięte pliki trafiają do folderu kwarantanny.
+546	Przy przenoszeniu na inny dysk plik jest kopiowany, porównywany sumą kontrolną i dopiero potem usuwany jest oryginał.
+547	Utwórz w miejscu docelowym pełną pierwotną ścieżkę
+548	Domyślny folder docelowy:
+549	Folder, do którego przenoszone są zbyt duże pliki, jeśli w wierszu nie podano własnego folderu docelowego.
+550	Przeglądaj…
+551	Folder docelowy dla zbyt dużych plików
+552	Wybierz domyślny folder docelowy w oknie dialogowym.
+553	Włączone: w miejscu docelowym odtwarzana jest pierwotna ścieżka folderów, aby było widać, skąd pochodzi plik. Wyłączone: plik trafia bezpośrednio do folderu docelowego.
+554	Przenieś wszystkie (zastosuj domyślny)
+555	Zaznacza „Przenoszenie” przy wszystkich plikach i wpisuje domyślny folder docelowy. Wykonanie następuje dopiero po kliknięciu „Wykonaj”.
+556	Folder docelowy (edytowalny)
+557	Utwórz pierwotną ścieżkę
+558	Usuwa lub przenosi wszystkie zaznaczone pliki. Pliki bez zaznaczenia pozostają bez zmian.
+559	Najpierw podaj domyślny folder docelowy.
+560	Dla „{0}” brakuje pełnego folderu docelowego (np. E:\\Odkładanie lub \\\\NAS\\Archiwum).
+561	W folderze docelowym „{0}” nie można zapisywać.
+562	Nie zaznaczono żadnego pliku do usunięcia ani przeniesienia.
+563	Usunąć pliki ({0}) i przenieść pliki ({1})?
+568	Lista znalezisk tego folderu została wczytana {0} i od tego czasu jest zapisana.
+569	Tak = pracuj dalej z zapisaną listą (natychmiast). Pliki, których już nie ma, zostaną pominięte; plików dodanych później nie ma na liście.
+570	Nie = wczytaj folder teraz ponownie.
+571	Zapisywanie listy znalezisk …
+572	Dla tego folderu istnieje zapisana lista znalezisk z {0}, ale z innymi limitami lub celami – zostanie użyta dopiero wtedy, gdy ustawienia znów będą zgodne.
+573	Zapisany stan z {0}
+577	Aktualizowanie listy znalezisk …
+578	Nie udało się zaktualizować listy znalezisk – następny krok wczyta folder ponownie.
+579	Lista znalezisk zaktualizowana – następny krok nie wymaga ponownego wczytywania.
+583	Centralny folder na wszystko, co trafia do kwarantanny. Odtwarzana jest w nim pierwotna ścieżka, np. …\\Kwarantanna\\V\\Folder\\Plik. Jeśli leży na tym samym dysku co dane, zmienia się tylko wpis w katalogu – trwa to chwilę i nie wymaga dodatkowego miejsca. Jeśli leży na innym dysku, każdy plik jest kopiowany, porównywany sumą kontrolną SHA-256 i dopiero potem usuwany w miejscu źródłowym. Ustawienie jest zapisywane; więcej opcji znajduje się pod kołem zębatym. Strzałka po prawej stronie pola oferuje dziesięć ostatnio używanych folderów.
+584	Najdłuższa dozwolona ścieżka w znakach. Limity techniczne miejsc docelowych:\n• Eksplorator Windows i Office: 259 (MAX_PATH 260 minus znak końca)\n• Dropbox: zalecenie poniżej 260\n• OneDrive/SharePoint: 400 łącznie z nazwą pliku\n• macOS: 1024 bajty, Linux: 4096 bajtów\nLiczy się od folderu do przetworzenia (bez dysku), do tego dochodzi długość pola „Folder składowania w miejscu docelowym”. Dłuższe ścieżki są zgłaszane jako „Zbyt długa ścieżka”; funkcja „Skróć zbyt długie ścieżki” skraca do tej wartości.
+586	Największy dozwolony plik w gigabajtach. Limity miejsc docelowych:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2048 GB)\n• Google Drive: 5 TB (5120 GB), do tego 750 GB wysyłania dziennie\n• NTFS, exFAT, APFS, ext4: 16 TB i więcej\nWiększe pliki są zgłaszane jako „Zbyt duży plik” i można je usunąć lub przenieść funkcją „Obsłuż zbyt duże pliki”.
+589	– Wybierz funkcję –
+590	Usuwa także pliki o rozmiarze 0 bajtów. Takie pliki często powstają przy przerwanym kopiowaniu lub zapisie i są wtedy bezwartościowe. Ostrożnie: niektóre są celowe, np. pliki zastępcze jak .gitkeep albo pliki znacznikowe programów.
+592	Uruchamia wybraną funkcję:
+593	Najpierw wybierz funkcję po lewej.
+594	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, wybierz „Wczytaj” lub „Sprawdź problemy archiwizacji”.
+595	Jest to możliwe tylko na liście znalezisk, nie na liście wyników.\r\n\r\nNajpierw uruchom „Sprawdź problemy archiwizacji”.
+597	Folder, który jest sprawdzany i porządkowany, wraz ze wszystkimi podfolderami. Wpisz go, wklej, przeciągnij tutaj z Eksploratora lub wybierz przyciskiem „Wybierz folder…”. Możliwe są też ścieżki sieciowe (\\\\Serwer\\Udział). Strzałka po prawej stronie pola oferuje dziesięć ostatnio wczytanych folderów.
+598	Porównywanie początku i końca plików o tej samej wielkości … {0} z {1}
+599	Porównywanie pełnej zawartości …
+600	Grupa {0} · {1} identycznych plików · SHA-256 {2}…
+654	Typowe dla przerwanych kopii lub uszkodzonych nośników – pliku zwykle nie da się już otworzyć
+656	PDF jest zaszyfrowany: hasłem do otwarcia albo ograniczeniami (drukowanie, kopiowanie). Nie nadaje się do archiwizacji długoterminowej (PDF/A zabrania szyfrowania)
+657	Archiwum ZIP z hasłem – bez hasła zawartość nie będzie później czytelna
+658	Plik Office z hasłem do otwarcia – bez hasła zawartość nie będzie później czytelna
+659	Stary format Office pod nowym rozszerzeniem
+660	Oczekiwany jest format Office oparty na ZIP
+662	Brak obowiązkowej części [Content_Types].xml
+664	Brak obowiązkowej części META-INF/manifest.xml
+666	Plik OpenDocument z hasłem – bez hasła zawartość nie będzie później czytelna
+667	Uszkodzona struktura ZIP
+668	Nowy format Office (ZIP) pod starym rozszerzeniem
+669	Oczekiwany jest stary format Office (OLE)
+670	Pierwsze bajty nie pasują do formatu {0} – plik uszkodzony lub błędnie nazwany
+671	Sprawdzanie zawartości plików … {0} z {1}
+672	Brak na liście – odczyt spowodowałby pobranie
+673	Obliczanie sum kontrolnych …
+674	Wybrany plik nie zawiera sum kontrolnych SHA-256.
+675	Jest na liście sum kontrolnych, ale nie ma go w folderze
+676	Odczyt spowodowałby pobranie
+677	Sprawdzanie z listą sum kontrolnych …
+678	Oczekiwano {0}…, znaleziono {1}…
+679	Jest w folderze, ale nie na liście sum kontrolnych (nowy lub o zmienionej nazwie)
+680	Folder nie jest już pusty
+681	Stał się pusty po usunięciu
+682	Ustawienia domyślne
+684	Maks. nazwa pliku przy uruchomieniu:
+685	Pole „Maks. nazwa pliku” startuje z tą wartością (znaki bez rozszerzenia). Ustawienie fabryczne 50. Wczytany profil ma pierwszeństwo.
+686	Sprawdź pliki chronione lub uszkodzone: znajduje pliki z hasłem, zaszyfrowane PDF, uszkodzone pliki Office i pliki, których zawartość nie pasuje do rozszerzenia. Niczego nie zmienia.
+687	Sprawdź odwołania do plików: wyświetla łącza Excel, hiperłącza i skróty (.lnk, .url) oraz na życzenie naprawia odwołania prowadzące donikąd.
+690	Utwórz listę sum kontrolnych / Sprawdź z listą sum kontrolnych: dowodzi, że archiwum dotarło do celu kompletne i niezmienione.
+691	Dostosuj też odwołania w dokumentach: przy zmianie nazw łącza i hiperłącza są przestawiane na nowe nazwy.
+693	Cofnij: cofa zmiany nazw, przeniesienia, kwarantannę i dostosowane odwołania z wcześniejszego przebiegu na podstawie pliku wyników.
+695	Odwołanie dostosowane
+696	Najdłuższa dozwolona nazwa pliku w znakach, bez rozszerzenia.\nTechnicznie prawie wszystkie systemy dopuszczają 255: NTFS, exFAT, FAT32 i OneDrive 255 znaków, macOS i Linux 255 bajtów (znaki diakrytyczne liczą się tam podwójnie).\nWartość domyślna (fabrycznie 50, do zmiany pod kołem zębatym) nie jest więc granicą techniczną, lecz wartością praktyczną: nazwy pozostają w pełni czytelne w Eksploratorze i oknach dialogowych, a przy czterech poziomach folderów po 40 znaków plus nazwie pliku z 50 znakami cała ścieżka pozostaje poniżej 259 znaków.\nDłuższe nazwy są zgłaszane jako „Zbyt długa nazwa pliku”; funkcja „Skróć zbyt długie nazwy plików” skraca do tej wartości.
+697	Maks. głębokość folderów:
+698	Ile poziomów folderów jest dozwolonych poniżej folderu do przetworzenia. Tło:\n• Google Drive: najwyżej 100 poziomów w „Mój dysk”, na dyskach współdzielonych tylko 20 (zaznaczenie Google Drive ustawia 20)\n• Windows, OneDrive, Dropbox: brak własnego limitu – ale głębokie struktury szybko trafiają na limit długości ścieżki\nPierwszy folder poza limitem jest zgłaszany jako „Zbyt głębokie zagnieżdżenie”; wszystko poniżej również jest za głęboko. Naprawia się to ręcznie, łącząc poziomy.
+700	Profil:
+703	Dostosuj też odwołania w dokumentach
+705	Po zmianie nazw łącza Excel między skoroszytami, hiperłącza w plikach Word, Excel i PowerPoint (.xlsx, .docx, .pptx itd.) oraz skróty (.lnk, .url) w folderze, które wskazywały na pliki lub foldery o zmienionej nazwie, są przestawiane na nowe nazwy.\nKażdy zmieniony dokument jest najpierw zapisywany bez zmian w folderze kwarantanny; „Cofnij…” go przywraca.\nNie obejmuje: starych formatów (.xls, .doc), plików chronionych hasłem i odwołań spoza folderu.
+706	Odczytuj też pliki przechowywane tylko online
+707	Wyłączone: pliki, które są tylko w chmurze (symbole zastępcze OneDrive, ikona chmury), są pomijane i zgłaszane jako „niesprawdzone”.\nWłączone: są odczytywane – Windows pobiera każdy z tych plików. Może to trwać bardzo długo i zająć dużo miejsca.
+708	Ponownie przeszukuje folder i pokazuje wszystko, co sprawia problemy w wybranym miejscu docelowym: śmieci, niedozwolone nazwy, zbyt długie ścieżki i nazwy, zbyt duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery, pliki dostępne tylko online. Niczego nie zmienia.
+709	Sprawdź pliki chronione lub uszkodzone
+710	Odczytuje początek (w PDF także koniec) każdego pliku i zgłasza, czego później w archiwum nie da się otworzyć:\n• pliki Office, OpenDocument i ZIP z hasłem\n• zaszyfrowane PDF (hasło lub ochrona uprawnień – PDF/A tego zabrania)\n• uszkodzone pliki Office i pliki składające się wyłącznie z bajtów zerowych\n• pliki, których zawartość nie pasuje do rozszerzenia (np. „PDF”, który nim nie jest)\nNiczego nie zmienia. Pliki dostępne tylko online są pomijane, chyba że zaznaczono odpowiednią opcję.
+711	Sprawdź odwołania do plików
+712	Wyszukuje w plikach Office (.xlsx, .docx, .pptx itd.) łącza Excel między skoroszytami, hiperłącza i inne odwołania do plików, a także skróty (.lnk, .url), i wyświetla je:\n• „Odwołanie donikąd”: cel już nie istnieje\n• „Odwołanie do pliku w folderze”: przestanie działać, gdy cel zostanie przemianowany lub przeniesiony\n• „Odwołanie poza folder”: prowadzi poza archiwum i w miejscu docelowym prawdopodobnie nie zadziała\nDla odwołań donikąd program proponuje nowy cel, jeśli w folderze jest dokładnie jeden plik o tej samej nazwie; potwierdzone propozycje są zapisywane w dokumencie (oryginał najpierw trafia do kwarantanny).
+713	Znajdź pliki o identycznej zawartości
+714	Znajduje pliki o dokładnie tej samej zawartości – niezależnie od nazwy, daty i folderu. Najpierw porównywana jest wielkość, potem początek i koniec, na końcu pełna suma kontrolna SHA-256; zgłaszane są tylko prawdziwe duplikaty.\nNastępnie otwiera się lista z grupami: decydujesz, który plik zostaje (albo program wybiera według reguły: najstarszy, najnowszy, najkrótsza ścieżka). Pozostałe trafiają do kwarantanny albo – z opcją „Usuwaj trwale” – są usuwane. W każdej grupie zawsze zostaje co najmniej jeden plik.
+715	Usuń puste foldery
+716	Usuwa foldery, które nie zawierają ani plików, ani podfolderów. Jeśli folder nadrzędny stanie się przez to pusty, również zostanie usunięty (nigdy sam folder do przetworzenia). Foldery trafiają do kwarantanny, chyba że zaznaczono „Usuwaj trwale”.
+717	Utwórz listę sum kontrolnych
+718	Oblicza sumę kontrolną SHA-256 każdego pliku i zapisuje listę jako plik .sha256 w folderze plików wyników. To dowód, że archiwum jest kompletne i niezmienione: po przesłaniu lub skopiowaniu można sprawdzić, czy każdy plik dotarł do celu i czy żaden bit się nie zmienił.\nFormat („suma *ścieżka”) odczytują też inne programy, np. 7-Zip lub sha256sum w systemach Linux i macOS.
+719	Sprawdź z listą sum kontrolnych
+720	Porównuje wpisany folder z wcześniej utworzoną listą sum kontrolnych (.sha256) – na przykład kopię w miejscu docelowym lub zsynchronizowany folder w chmurze. Zgłaszane są brakujące pliki, pliki o zmienionej zawartości i pliki spoza listy. Niczego nie zmienia.
+721	Cofa zmiany nazw, przeniesienia, kwarantannę i dostosowane odwołania z wcześniejszego przebiegu na podstawie pliku CSV.
+724	Profil „{0}” wczytany.
+726	Najpierw wpisz nazwę w polu „Profil”.
+727	Profil
+728	Profil „{0}” zapisany.
+729	Najpierw wybierz zapisany profil.
+730	Usunąć profil „{0}”?
+731	Nie znaleziono pustych folderów.
+732	Znaleziono pustych folderów: {0} – jeszcze nic nie zmieniono.
+733	Puste foldery ({0}) zostaną usunięte TRWALE.
+734	Puste foldery ({0}) zostaną przeniesione do folderu kwarantanny:
+735	Jeśli foldery nadrzędne staną się przez to puste, również zostaną usunięte.
+736	Wybierz listę sum kontrolnych
+737	Listy sum kontrolnych
+739	Wszystkie pliki
+744	Nie odczytano plików dostępnych tylko online: {0}
+745	Sprawdzono zawartość plików: {0} plików · {1} nieprawidłowości
+746	Utworzono listę sum kontrolnych: {0} plików ({1})
+747	Zapisano listę sum kontrolnych: {0}
+748	Lista sum kontrolnych została zapisana:\r\n{0}
+749	Przechowuj ją razem z archiwum. Później funkcja „Sprawdź z listą sum kontrolnych” – albo np. 7-Zip lub sha256sum – sprawdzi, czy wszystko dotarło kompletne i niezmienione.
+750	Nie udało się uwzględnić plików: {0} – są widoczne na liście.
+751	Porównanie z {0}: {1} z {2} plików bez zmian · {3} brakuje · {4} różnych · {5} spoza listy
+752	Grup plików o identycznej zawartości: {0} · zbędnych kopii: {1} · można zwolnić {2}
+753	Niczego nie zmieniono. Lista duplikatów znajduje się w pliku wyników.
+754	Pliki ({0}) zostaną usunięte TRWALE. Tego nie można cofnąć.
+755	Pliki ({0}) zostaną przeniesione do folderu kwarantanny:
+756	Uwaga: skróty i hiperłącza wskazujące na usuniętą kopię przestaną działać – w razie wątpliwości najpierw uruchom „Sprawdź odwołania do plików”.
+757	Odwołań: {0} w {1} dokumentach · {2} prowadzi donikąd
+758	Odwołań donikąd: {0}. Dla {1} z nich w folderze jest dokładnie jeden plik o tej samej nazwie – prawdopodobnie został przeniesiony.
+759	Pokazać propozycje dostosowania odwołań?
+760	Zaznaczone odwołania zostaną przestawione na nowy cel w danym dokumencie. Nowy cel można zmienić w żółtej kolumnie.
+761	Każdy zmieniony dokument jest najpierw zapisywany bez zmian w folderze kwarantanny i można go przywrócić przez „Cofnij…”.
+762	Dotychczasowy cel
+763	Nowy cel (do zmiany)
+764	Rodzaj
+765	Dokument
+766	Dostosowywanie odwołań …
+767	Nie zawiera ani plików, ani podfolderów
+768	Poziom {0} (limit {1}) – wszystko poniżej również jest za głęboko
+769	Dostępny tylko online – sprawdzanie zawartości pomija ten plik, aby nie wywołać pobierania
+787	Łącze Excel
+789	Hiperłącze
+791	Szablon dokumentu
+793	Połączony obiekt
+795	Połączony obraz
+797	Dokument podrzędny
+798	Odwołanie zewnętrzne
+799	Chroniony hasłem – nie można odczytać odwołań
+809	Skrót (.lnk)
+811	Skrót internetowy (.url)
+812	Stary format Office: łącza i hiperłącza w nim nie są rozpoznawane. Wskazówka: zapisz w nowym formacie (.xlsx/.docx).
+813	Odczytywanie odwołań … {0} z {1}
+814	Dostępny tylko online – odczyt spowodowałby pobranie
+815	Dostosuj odwołanie
+816	Nie znaleziono wiersza URL
+821	Nie znaleziono części {0}
+822	Odwołanie {0} już nie istnieje
+823	Dostosowywanie odwołań … {0}
+824	Wyszukiwanie odwołań do plików o zmienionej nazwie …
+825	Zawartość pliku
+826	Duplikat
+827	Odwołanie
+828	Suma kontrolna
+829	Pusty folder
+830	Zbyt głębokie zagnieżdżenie
+831	Chroniony hasłem lub zaszyfrowany
+832	PDF z hasłem lub ochroną uprawnień
+833	Uszkodzony
+834	Zawartość nie pasuje do rozszerzenia
+835	Zawartość składa się wyłącznie z bajtów zerowych
+836	Niesprawdzony (tylko online)
+837	Plik o identycznej zawartości
+838	Odwołanie donikąd
+839	Odwołanie do pliku w folderze
+840	Odwołanie poza folder
+841	Stary format – odwołań nie można sprawdzić
+842	Nie można sprawdzić dokumentu
+843	Brak
+844	Zawartość różna
+845	Brak na liście sum kontrolnych
+846	Podaj pełną ścieżkę do istniejącego miejsca, np. D:\\Projekty\\Plik.xlsx.
+847	Przestawia wszystkie zaznaczone odwołania na nowy cel. Odwołania bez zaznaczenia pozostają bez zmian. Każda zmiana jest zapisywana w pliku CSV i można ją cofnąć przez „Cofnij…”.
+848	Pliki o identycznej zawartości
+849	Każda grupa zawiera pliki o dokładnie tej samej zawartości (SHA-256). Zaznaczone = zostaje. W każdej grupie musi być zaznaczony co najmniej jeden plik.
+850	Niezaznaczone pliki zostaną usunięte TRWALE (kwarantanna jest wyłączona).
+851	Niezaznaczone pliki trafią do folderu kwarantanny i można je przywrócić przez „Cofnij…”.
+852	Zachowaj najstarszy plik
+853	Zachowaj najnowszy plik
+854	Zachowaj najkrótszą ścieżkę
+855	Zachowaj pierwszy w kolejności folderów
+856	Reguła:
+857	Określa dla wszystkich grup, który plik jest zaznaczony (zostaje). Pojedyncze zaznaczenia można potem zmienić ręcznie.
+858	Zastosuj do wszystkich grup
+859	Ustawia zaznaczenia we wszystkich grupach od nowa według wybranej reguły. Wykonanie następuje dopiero przyciskiem „Usuń niezaznaczone”.
+860	Zachowaj wszystkie
+861	Zaznacza wszystkie pliki – wtedy nic nie zostanie usunięte. Przydatne, by opracować tylko wybrane grupy.
+862	Tyle plików zostałoby usuniętych i tyle miejsca zostałoby zwolnione.
+863	Grupa
+864	Zachowaj
+865	Zmieniono
+866	Zaznaczenie = ten plik zostaje
+867	Dwukrotne kliknięcie wiersza pokazuje plik w Eksploratorze
+868	Usuń niezaznaczone
+869	Trwale usuwa wszystkie niezaznaczone pliki.
+870	Przenosi wszystkie niezaznaczone pliki do folderu kwarantanny.
+871	Zamyka okno bez wprowadzania zmian. Lista duplikatów pozostaje w pliku wyników.
+872	Grup: {0} · plików do usunięcia: {1} · zostanie zwolnione {2}
+873	W grupie {0} nie zaznaczono żadnego pliku. W każdej grupie musi zostać co najmniej jeden plik.
+874	Wszystkie pliki są zaznaczone – nie ma czego usuwać.
+875	Usuń puste foldery: przenosi foldery bez zawartości do kwarantanny lub usuwa je trwale.
+876	Lista znalezisk: zaznaczone pliki i foldery można prawym przyciskiem myszy przenieść do kwarantanny (Del), trwale usunąć (Shift+Del), naprawić lub skrócić.
+877	Del
+878	Shift+Del
+879	Przenieś do kwarantanny ({0} pozycji)
+880	Usuń trwale ({0} pozycji)
+881	Zawsze pokazuj wszystkie funkcje
+883	Wył.: lista funkcji pokazuje tylko często używane funkcje; pozostałe pojawiają się po wybraniu „Pokaż więcej funkcji…”.\nWł.: wszystkie funkcje są zawsze na liście, pogrupowane według zadań.
+884	Miejsca archiwizacji i ich limity
+885	Pogrubienie: tę wartość program przyjmuje jako limit po zaznaczeniu miejsca. Przy kilku zaznaczonych miejscach obowiązuje najostrzejsza wartość.
+886	Zwykły tekst: tylko informacyjnie – sprawdzanie używa wtedy ustawionej wartości.
+887	Niebieskie tło: obecnie zaznaczone miejsca.
+888	Miejsce archiwizacji
+889	Maks. długość ścieżki
+890	Maks. rozmiar pliku
+891	Maks. nazwa pliku
+892	Maks. głębokość folderów
+893	Elementów w folderze
+895	{0} znaków
+896	{0} (próg widoku listy)
+897	zalecane poniżej {0}
+900	{0} na dyskach współdzielonych, poza tym {1}
+903	praktycznie bez limitu
+904	{0} bajtów
+905	{0} bajtów (umlauty liczą się podwójnie)
+906	{0} podfolderów (ext3)
+908	bez miejsca (domyślnie)
+910	koło zębate (fabrycznie 50)
+911	Profile: zapisz miejsca archiwizacji i limity pod nazwą („⋯”) i wczytaj je ponownie, wybierając je.
+912	Limity: przy każdej wartości podano, skąd pochodzi (← miejsce archiwizacji, domyślna lub ręczna). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca wartość obliczoną. „ⓘ Przegląd” pokazuje limity wszystkich miejsc archiwizacji.
+913	Lista funkcji: początkowo widoczne są tylko często używane funkcje; „Pokaż więcej funkcji…” pokazuje wszystkie, pogrupowane według zadań (na stałe: koło zębate). Obok przycisku uruchamiania podano, czy funkcja coś zmienia.
+914	Szybka akcja: jeśli po lewej w przeglądzie wybierzesz np. „Zbyt długa nazwa pliku”, u góry pojawi się przycisk, który przetwarza dokładnie te znaleziska.
+915	① Folder
+916	② Miejsce archiwizacji
+917	③ Funkcja
+918	Ustawienia: język, folder kwarantanny i jego działanie, wartości domyślne i folder plików wynikowych.
+919	ⓘ Przegląd
+920	Pokazuje w tabeli, jakie limity ma każde miejsce archiwizacji i które z nich program przyjmuje jako limity.
+921	Zapisuje zaznaczone miejsca archiwizacji i wszystkie limity pod nazwą, np. „Repozytorium projektu SharePoint” lub „Pendrive klienta”. Wpisz nazwę i zapisz przez „⋯”; wybranie zapisanego profilu od razu go wczytuje. Ostatnio wczytany profil obowiązuje też przy następnym uruchomieniu.
+922	Zapisz pod wpisaną nazwą
+923	Usuń wybrany profil
+924	Zapisz lub usuń profil.
+925	Gdzie dane zostaną później zarchiwizowane. Każde zaznaczone miejsce wnosi swoje limity (rozmiar pliku, długość ścieżki, głębokość folderów); przy kilku miejscach obowiązuje najostrzejszy limit. Przy każdym limicie podano, skąd pochodzi (najedź myszą, aby zobaczyć obliczenie). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca wartość obliczoną.
+926	Wykonaj…
+927	Najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje i folder kwarantanny pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji. Pozostałe, rzadziej używane funkcje otwiera „Pokaż więcej funkcji…” na liście.
+928	Wykonuje odpowiednią akcję dla znalezisk wybranych po lewej – z podglądem lub potwierdzeniem, tak samo jak prawym przyciskiem myszy na liście.
+929	Jak to działa:
+930	① Wybierz folder – wpisz, przeciągnij tu z Eksploratora lub „Wybierz folder…”
+931	② Zaznacz miejsce archiwizacji – limity wynikają z niego
+932	③ Wybierz funkcję, ustaw opcje i uruchom
+933	Wskazówka: zacznij od „Sprawdź problemy archiwizacji” – to niczego nie zmienia.
+934	Przywraca wartość wynikającą z zaznaczonych miejsc archiwizacji.
+935	ręcznie
+936	Zmieniono ręcznie. Z miejsc archiwizacji wynikałoby {0}.
+937	↺ przywraca tę wartość.
+938	Żadne z zaznaczonych miejsc nie ogranicza długości ścieżki.
+940	Żadne z zaznaczonych miejsc nie ogranicza rozmiaru pliku.
+941	Żadne z zaznaczonych miejsc nie ogranicza głębokości folderów (Google Drive: 20 poziomów na dyskach współdzielonych).
+942	Nie zależy od miejsca archiwizacji: technicznie prawie wszystkie miejsca dopuszczają 255 znaków. To wartość praktyczna dla czytelnych nazw i krótkich ścieżek; wartość domyślną zmienisz pod kołem zębatym.
+943	Nie zależy od miejsca archiwizacji. Wartość domyślna 9 999 utrzymuje foldery w użyteczności na wszystkich systemach plików; dla SharePoint zalecane jest 5 000 (próg widoku listy).
+944	Zaznaczone miejsca archiwizacji:
+945	Obowiązuje najostrzejsze miejsce: {0}.
+946	domyślnie
+947	Obowiązuje wartość domyślna {0}.
+948	Najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji.
+949	Pokaż więcej funkcji…
+950	Pokaż mniej funkcji
+951	Cofa zmiany wcześniejszego przebiegu na podstawie jego pliku wynikowego.
+952	Ponownie wczytuje folder i pokazuje wszystko, co sprawia problemy w wybranym miejscu archiwizacji.
+953	Znajduje pliki z hasłem, zaszyfrowane pliki PDF, uszkodzone pliki i pliki, których zawartość nie pasuje do rozszerzenia.
+954	Wyświetla łącza Excela, hiperłącza i pliki skrótów oraz na życzenie naprawia odwołania prowadzące donikąd.
+955	Znajduje pliki o dokładnie takiej samej zawartości; ty wybierasz, która kopia zostaje.
+956	Usuwa foldery bez plików i podfolderów.
+957	Usuwa pliki blokad, tymczasowe i systemowe, którym nie miejsce w archiwum.
+958	Zastępuje niedozwolone znaki, rozwiązuje zarezerwowane i zdublowane nazwy oraz ujednolica umlauty.
+959	Skraca nazwy folderów i plików, aż każda ścieżka będzie poniżej „Maks. długość ścieżki”.
+960	Sensownie skraca nazwy plików do „Maks. nazwa pliku” znaków.
+961	Pokazuje pliki powyżej „Maks. rozmiar pliku” i pozwala je usunąć lub przenieść.
+962	Zapisuje sumę kontrolną SHA-256 każdego pliku jako dowód, że archiwum jest kompletne i niezmienione.
+963	Porównuje folder z wcześniej utworzoną listą sum kontrolnych.
+964	Sprawdź
+965	Porządkowanie
+966	Dowód
+967	Cofanie
+968	Niepotrzebny: zaznaczono „Usuwaj trwale”.
+969	Przechowuje kopie zapasowe dokumentów, w których dostosowywane są odwołania.
+970	Stąd przywracane są przeniesione pliki.
+971	Przyjmuje pliki, które mają zostać usunięte.
+972	Usunięte elementy można stąd przywrócić przez „Cofnij…”.
+973	niczego nie zmienia
+974	Utwórz
+975	Tylko odczyt. Zapisywana jest jedynie lista sum kontrolnych w folderze plików wynikowych.
+976	Tylko odczyt – w folderze nic się nie zmienia.
+977	zmienia nazwy bez pojedynczej kontroli
+978	Po jednym zbiorczym potwierdzeniu nazwy są od razu zmieniane. Każda zmiana nazwy trafia do pliku wynikowego i można ją cofnąć przez „Cofnij…”.
+979	usuwa trwale – po potwierdzeniu
+980	Po potwierdzeniu pliki są usuwane trwale – tego nie można cofnąć.
+981	zmienia dopiero po potwierdzeniu
+982	Najpierw pokazuje, co zostałoby zmienione, i pyta przed każdą zmianą. Wszystkie zmiany trafiają do pliku wynikowego i można je cofnąć przez „Cofnij…” (oprócz plików usuniętych trwale).
+983	Najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Często używane funkcje są u góry; pozostałe otwiera „Pokaż więcej funkcji…” (na stałe: koło zębate → „Zawsze pokazuj wszystkie funkcje”).
+984	Dla „{0}” liczy się wyróżniona wartość.
+985	Dla „{0}” miejsce archiwizacji i limity nie mają znaczenia.
+986	Dla „{0}” limity nie mają znaczenia.
+987	Skróć tę nazwę pliku…
+988	Skróć te nazwy plików ({0})…
+989	Napraw tę nazwę…
+990	Napraw te nazwy ({0})…
+991	Przenieś ten wpis do kwarantanny…
+992	Przenieś te wpisy ({0}) do kwarantanny…
+993	Przenieś ten pusty folder do kwarantanny…
+994	Przenieś te puste foldery ({0}) do kwarantanny…
+1006	CSS ArchiveManager przygotowuje zbiory danych do archiwizacji – w chmurze, na serwerze NAS lub w innym systemie plików. Foldery narastające latami zawierają śmieci, niedozwolone nazwy, zbyt długie ścieżki, zbyt duże i zduplikowane pliki, puste lub zbyt głęboko zagnieżdżone foldery, pliki chronione hasłem lub uszkodzone oraz odwołania, które po przeprowadzce prowadzą donikąd. Podczas wysyłania lub kopiowania prowadzi to do błędów, przerwanych synchronizacji albo niezauważonego braku plików. Program wykrywa te problemy z wyprzedzeniem, objaśnia je i na życzenie usuwa. Lista sum kontrolnych pozwala następnie udowodnić, że archiwum dotarło do celu kompletne i niezmienione.
+1007	Zasada: najpierw sprawdzić, potem zmieniać. Każda zmiana jest zapisywana w pliku wyników (CSV). Zmiany nazw, przeniesienia, kwarantannę i dostosowane odwołania można cofnąć – trwale usuniętych plików i folderów nie.
+1008	Sprawdź problemy archiwizacji: pokazuje wszystko, co sprawia problemy w wybranym miejscu docelowym archiwum – śmieci, niedozwolone nazwy, zbyt długie ścieżki i nazwy, zbyt duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery oraz pliki dostępne tylko online (np. symbole zastępcze OneDrive). Niczego nie zmienia.
+1009	Znajdź pliki o identycznej zawartości: znajduje duplikaty przez SHA-256. Dla każdej grupy decydujesz, który plik zostaje – ręcznie lub według reguły (najstarszy, najnowszy, najkrótsza ścieżka); pozostałe trafiają do kwarantanny lub są usuwane trwale.
+1010	Obsługa
+1011	Usuwaj trwale: wszędzie tam, gdzie usuwane są pliki lub foldery, można je usunąć trwale zamiast przenosić do kwarantanny (opcja „Usuwaj trwale”). Tego nie da się cofnąć.
+1012	Zapisana lista wyników: wynik wczytania jest zapisywany dla każdego folderu i po ponownym uruchomieniu jest od razu dostępny; zmiany są w nim na bieżąco uwzględniane.
+1013	Koło zębate: język, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje” oraz folder plików wyników.

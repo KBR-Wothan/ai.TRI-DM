@@ -1,0 +1,706 @@
+1	Podešavanja
+3	Jezik
+4	Jezik interfejsa:
+5	Jezik svih natpisa, objašnjenja, poruka i datoteka sa rezultatima. Pri promeni se prozor ponovo gradi, a prikazana lista nalaza se prazni.
+6	Karantin
+8	Centralna fascikla za sve što se premešta u karantin. U njoj se ponavlja prvobitna putanja, npr. …\\Karantin\\V\\Fascikla\\Datoteka. Relativne putanje računaju se od fascikle programa.
+9	Fascikla:
+10	Izaberite fasciklu karantina
+11	Za svako pokretanje napravi posebnu potfasciklu sa datumom i vremenom
+13	Uključeno: svako pokretanje smešta datoteke u …\\Karantin\\2026-01-31_14-05-09\\…. Tako se vidi šta je kada premešteno, a pojedinačno pokretanje se lako proverava ili trajno briše.\nIsključeno: sva pokretanja dele jednu strukturu fascikli; ako ime već postoji, dodaje se „(2)“, „(3)“ …
+14	Upozori kada je fascikla karantina na drugom disku od podataka
+16	Na istom disku menja se samo stavka u direktorijumu – to je trenutno i ne zauzima prostor. Na drugom disku svaka datoteka se kopira, upoređuje kontrolnim zbirom SHA-256 i tek onda briše na izvoru. Upozorenje se pojavljuje u pitanju za potvrdu pre premeštanja.
+17	Ukloni prazne potfascikle karantina posle „Opozovi…“
+19	Uključeno: posle vraćanja brišu se potfascikle karantina koje su ostale prazne. Sama fascikla karantina i sve izvan nje ostaju netaknuti.
+20	Datoteke sa rezultatima (CSV)
+22	Fascikla u koju se čuvaju datoteke sa rezultatima (ArchiveManager-Ergebnis-….csv). Prazno = fascikla programa. Ako u fasciklu nije moguće upisivati, čuva se u „Dokumenti“.
+23	Izaberite fasciklu za datoteke sa rezultatima
+24	Ostavite prazno da bi se datoteke sa rezultatima čuvale u fascikli programa.
+25	Otkaži
+26	Sačuvaj
+27	Čuva podešavanja u datoteci „CSS ArchiveManager.ini“ pored programa.
+28	Zatvara prozor bez ikakvih izmena.
+29	Izaberi…
+30	Izaberite fasciklu u dijalogu ili napravite novu.
+31	Otvori
+33	Fascikla karantina još ne postoji. Biće napravljena čim se u nju prvi put nešto premesti:
+34	Fascikla karantina
+35	Otvara fasciklu karantina u Exploreru da biste videli šta je tamo premešteno.
+36	Fascikla karantina nije ispravno navedena.
+37	Fascikla za datoteke sa rezultatima nije ispravno navedena.
+38	O programu CSS ArchiveManager
+39	Zatvori
+41	Verzija {0}
+42	Čišćenje datoteka za arhiviranje i oblak
+43	Svrha i zadatak
+46	Funkcije
+47	Učitaj: učitava fasciklu i proverava da li svaka datoteka i fascikla postoji, može li se čitati i menjati. Ništa ne menja.
+49	Ukloni smeće: premešta datoteke zaključavanja, privremene i sistemske datoteke u karantin ili ih trajno briše.
+50	Popravi imena: zamenjuje nedozvoljene znakove, rešava rezervisana i dvostruka imena i ujednačava kodiranje slova sa dijakritičkim znacima.
+51	Skrati predugačke putanje: skraćuje imena fascikli i datoteka dok putanja ne stane u ograničenje odredišta arhive.
+52	Skrati predugačka imena datoteka: skraćuje imena na podešenu dužinu uz očuvanje smisla.
+53	Obradi prevelike datoteke: briše ili premešta datoteke koje su prevelike za odredište arhive.
+57	Autor
+59	Uslovi korišćenja
+60	Ovaj program je besplatan (freeware). Može se koristiti privatno i poslovno bez ograničenja i slobodno dalje deliti.
+61	Isključenje odgovornosti
+62	Program se ustupa besplatno, takav kakav jeste i bez garancije. Autor ne garantuje da radi bez grešaka, da je pogodan za određenu svrhu niti da prepoznaje sve probleme u skupu podataka.
+63	Program menja, premešta i briše datoteke. Koristite ga na sopstvenu odgovornost. Pre svake izmene napravite potpunu, proverenu rezervnu kopiju.
+64	Autor odgovara samo za nameru i grubu nepažnju. U ostalom je odgovornost – naročito za gubitak podataka, prekid poslovanja, izgubljenu dobit i posledičnu štetu – isključena u meri u kojoj to zakon dozvoljava. Prinudna zakonska odgovornost, na primer za štetu po život, telo ili zdravlje ili po propisima o odgovornosti za proizvod, ostaje netaknuta.
+65	Merodavna je nemačka verzija ovog isključenja odgovornosti; prevodi služe samo razumevanju.
+66	Navedena imena proizvoda su žigovi njihovih vlasnika. Ograničenja navedena u programu zasnivaju se na podacima proizvođača u trenutku izrade i mogu se promeniti.
+68	Preskočeno
+69	Pravim predloge …
+70	{0} ({1} → {2} znakova)
+71	Ne može se automatski skratiti – prilagodite ručno
+72	Fascikla je skraćena da bi se skratile predugačke putanje ispod nje
+73	Ne može se automatski skratiti (ostaje {0} znakova) – ručno prilagodite strukturu fascikli
+74	Preimenovanje
+75	Prekinuto
+76	Preimenujem …
+77	{0} od {1}
+78	Za ručnu obradu
+79	Bez izmene
+80	Nije potvrđeno
+81	više ne postoji
+82	ciljno ime je u međuvremenu zauzeto
+83	Preimenovano
+85	Greška
+86	nema dovoljno prostora na odredištu (slobodno {0}, potrebno {1})
+87	original nepromenjen
+88	kopirano i provereno, ali original nije mogao da se obriše: {0}
+89	sadrži vezu ({0}) koja se ne može premestiti između diskova
+90	sadržaj je premešten, ali prazna fascikla nije mogla da se ukloni
+91	Brisanje
+92	Brišem …
+93	Premeštam u karantin …
+94	datoteka u međuvremenu više nije prazna
+95	Obrisano
+96	Fascikla karantina ne može da se napravi
+97	Premeštanje
+98	Premeštam {0} …
+99	na odredištu već postoji datoteka sa ovim imenom
+100	Ciljna fascikla ne može da se napravi
+101	Premešteno
+102	Kopija potvrđena kontrolnim zbirom
+103	Kopirano i provereno, ali original nije mogao da se obriše: {0}
+104	Kopiram {0} … {1} % ({2})
+105	Proveravam kopiju {0} … {1} %
+106	Kontrolni zbir kopije ne odgovara originalu
+107	Datoteka je prazna.
+108	Stara putanja
+109	Nova putanja
+110	Radnja
+111	Stanje
+112	Tip
+113	Veličina (bajtovi)
+114	Ovo nije datoteka sa rezultatima ovog programa (nedostaju kolone).
+115	(fascikla)
+116	Opoziv
+117	Opozivam …
+118	više ne postoji na novom mestu
+119	prvobitno mesto je u međuvremenu zauzeto
+120	Opozvano: {0}
+121	Vraćeno
+145	O ovom programu: svrha, funkcije, autor, uslovi korišćenja i isključenje odgovornosti.
+148	Izaberi fasciklu…
+149	Izaberite fasciklu koja treba da se proveri i očisti
+150	Izaberite fasciklu za obradu u dijalogu.
+151	Učitaj
+152	Učitava fasciklu i za svaku fasciklu i datoteku proverava postojanje i prava za izmenu (dubinska provera). Ništa ne menja.
+153	Fascikla karantina:
+155	Izaberite fasciklu karantina u dijalogu ili napravite novu.
+158	OneDrive/SharePoint
+159	OneDrive / SharePoint (Microsoft 365):\n• Datoteka najviše 250 GB\n• Cela putanja sa imenom datoteke najviše 400 znakova, svako pojedinačno ime fascikle ili datoteke najviše 255\n• Zabranjeni znakovi: \" * : < > ? / \\ | kao i razmaci na početku ili kraju imena\n• Blokirana imena: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ u imenu, ~$ na početku\n• SharePoint: od 5.000 stavki u jednoj fascikli važi prag prikaza liste – sortiranje, filtriranje i neki prikazi tada više ne rade\nPažnja: Explorer i Office programi na Windowsu često izlaze na kraj samo sa 260 znakova, iako OneDrive dozvoljava 400.
+160	Dropbox
+161	Dropbox:\n• Datoteka najviše 2 TB preko desktop aplikacije; u pregledaču su otpremanja preko 375 GB nepouzdana\n• Dropbox preporučuje putanje kraće od 260 znakova\n• Datoteke sa < > : \" | ? * u imenu ili sa razmakom, odnosno tačkom na kraju imena ne sinhronizuju se na Windows računarima\n• Velika i mala slova se ne razlikuju: Brief.txt i brief.txt smatraju se sukobom
+162	Google Drive
+163	Google Drive:\n• Datoteka najviše 5 TB\n• Najviše 750 GB otpremanja dnevno po korisniku – velikoj arhivi zato treba više dana\n• Fascikla može neposredno da sadrži najviše 500.000 stavki\n• Ugnežđivanje: najviše 100 nivoa fascikli u „Moj disk“, na deljenim diskovima samo 20\n• Deljeni disk ukupno: od 400.000 do 500.000 stavki, zavisno od verzije Google dokumentacije\nDnevno ograničenje i dubinu ugnežđivanja ovaj program ne proverava.
+164	iCloud Drive
+165	iCloud Drive:\n• Datoteka najviše 50 GB (pri otpremanju preko iCloud.com u pregledaču samo 10 GB)\n• Imena koja počinju tačkom smatraju se skrivenim i ne sinhronizuju se\n• Velika i mala slova se ne razlikuju
+166	Windows (NTFS/exFAT)
+167	Windows sa NTFS ili exFAT:\n• Klasično ograničenje putanje MAX_PATH: 260 znakova uključujući disk i završni znak, dakle 259 upotrebljivih. Duže putanje (do 32.767 znakova) rade samo ako su omogućene u Windowsu i ako ih dati program podržava – Explorer i mnoge aplikacije to ne rade.\n• Ime fascikle ili datoteke najviše 255 znakova\n• Zabranjeni znakovi: \\ / : * ? \" < > | i kontrolni znakovi; imena ne smeju da se završavaju razmakom ili tačkom\n• Rezervisana imena: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, i sa nastavkom (CON.txt)\n• Veličina datoteke: NTFS 16 TB i više, exFAT praktično neograničeno\nOznačavanjem se ograničenje putanje postavlja na 259. Pravila imenovanja Windowsa se ionako uvek proveravaju.
+168	macOS (APFS)
+169	macOS sa APFS:\n• Ime najviše 255 bajtova u UTF-8. Slova kao š, č, ž, ć, đ zauzimaju 2 bajta, mnogi specijalni znakovi 3, emodžiji 4 – ime od 130 takvih slova je dakle već predugačko.\n• Putanja najviše 1.024 bajta (PATH_MAX)\n• Velika i mala slova se podrazumevano ne razlikuju\n• Dvotačka nije dozvoljena u imenu\n• Veličina datoteke praktično neograničena\nOznačavanjem se uključuje provera „Ime preko 255 bajtova“ i dužina putanje se ograničava na 1.024.
+170	Linux (ext4 i dr.)
+171	Linux sa ext4, XFS ili Btrfs:\n• Ime najviše 255 bajtova u UTF-8 (slova sa dijakritičkim znacima računaju se kao 2 bajta)\n• Putanja najviše 4.096 bajtova (PATH_MAX)\n• Zabranjeni su samo kosa crta / i nulti znak\n• Velika i mala slova SE razlikuju: Brief.txt i brief.txt su dve različite datoteke\n• Veličina datoteke kod ext4 do 16 TB\n• Stariji sistemi sa ext3 (i neki NAS uređaji): najviše 31.998 potfascikli po fascikli\nOznačavanjem se uključuje provera „Ime preko 255 bajtova“.
+172	FAT32 (USB memorija)
+173	FAT32 (starije USB memorije, SD kartice do 32 GB, mnogi uređaji kao televizori, fotoaparati, auto-radio):\n• Datoteka najviše 4 GB minus 1 bajt (4.294.967.295 bajtova) – veća datoteka uopšte ne može da se kopira\n• Najviše 65.534 stavke po fascikli. Duga imena zauzimaju više stavki (jednu na svakih 13 znakova plus jednu za kratko ime); kod imena od 30 do 50 znakova ograničenje se zato dostiže već kod oko 13.000 do 20.000 datoteka.\n• Ime najviše 255 znakova; velika i mala slova se ne razlikuju\nOznačavanjem se ograničenje veličine postavlja na 4 GB. exFAT nema ova ograničenja.
+174	Maks. dužina putanje:
+176	Maks. ime datoteke:
+178	Maks. veličina datoteke (GB):
+180	Maks. stavki po fascikli:
+181	Koliko datoteka i potfascikli sme da se nalazi neposredno u jednoj fascikli (sadržaj potfascikli se ne računa). Pozadina:\n• SharePoint/OneDrive: od 5.000 stavki važi prag prikaza liste – sortiranje, filtriranje i neki prikazi više ne rade\n• FAT32: najviše 65.534 stavke po fascikli, sa dugim imenima često samo 13.000 do 20.000 datoteka\n• ext3 (stariji Linux i NAS sistemi): najviše 31.998 potfascikli po fascikli\n• Google Drive: najviše 500.000 stavki po fascikli\n• exFAT: oko 2,7 miliona, NTFS: preko 4 milijarde – ali Explorer i mrežni diskovi postaju veoma spori već kod nekoliko desetina hiljada stavki\nPodrazumevana vrednost 9.999 održava fascikle upotrebljivim na svim sistemima datoteka. Za SharePoint se preporučuje 5.000.
+182	Fascikla za odlaganje na odredištu:
+183	Fascikla na odredištu arhive u kojoj će podaci kasnije stajati, npr. Dokumenti/Arhiva/. Njena dužina se kod svake datoteke dodaje dužini putanje, da putanje ni na odredištu ne bi bile predugačke. Ostavite prazno ako podaci idu neposredno na najviši nivo. Time se ništa ne premešta i ne preimenuje.
+186	Preimenuj odmah, bez pojedinačne provere
+187	Isključeno: predlozi se prikazuju i moraju se potvrditi pojedinačno ili u paketu.
+188	Briši trajno (bez karantina)
+189	Isključeno: obrisane datoteke premeštaju se u fasciklu karantina i mogu se vratiti.
+190	Briši i prazne datoteke (0 bajtova)
+195	Uklanja smeće koje operativni sistemi i programi usput prave i kome nije mesto u arhivi:\n• Windows: Thumbs.db (sličice), desktop.ini (prikaz fascikle)\n• macOS: .DS_Store (prikaz Findera), ._Ime (prateće datoteke sa Mac metapodacima, nastaju na diskovima koji nisu Mac)\n• Office: ~$Ime (datoteka zaključavanja otvorenog dokumenta), .lock, .tmp/.temp\n• SharePoint/FrontPage: fascikle _vti_\nOneDrive više ovih imena potpuno odbija. Datoteke odlaze u fasciklu karantina, osim ako je označeno „Briši trajno“.
+197	Čini imena dozvoljenim za sva odredišta:\n• zamenjuje znakove zabranjene na Windowsu i OneDriveu \\ / : * ? \" < > |\n• uklanja razmake na početku, kao i razmake i tačke na kraju (Windows ih prećutno odseca, posle čega datoteci više ne može da se pristupi)\n• preimenuje rezervisana imena kao CON, PRN, AUX, NUL, COM1, LPT1\n• pretvara slova sa dijakritičkim znacima iz Mac kodiranja (NFD: „c“ plus kvačica kao dva znaka) u oblik uobičajen na Windowsu (NFC: jedan znak) – inače dva imena izgledaju isto, ali se smatraju različitim\n• rešava imena koja se razlikuju samo po velikim i malim slovima i sudaraju se na Windowsu, macOS-u i OneDriveu\nSvako preimenovanje beleži se u CSV i može se opozvati.
+199	Skraćuje imena fascikli i datoteka dok ukupna putanja ne bude ispod „Maks. dužina putanje“ (npr. 259 za Windows, 400 za OneDrive). Skraćuje se uz očuvanje smisla: lista skraćenica, datumi i izostavljanje reči-popuna; nastavak datoteke ostaje. Skraćivanje fascikle skraćuje sve putanje ispod nje.
+201	Skraćuje imena datoteka na „Maks. ime datoteke“ znakova (bez nastavka). Skraćuje se uz očuvanje smisla: lista skraćenica, datumi i izostavljanje reči-popuna; nastavak datoteke ostaje.
+203	Prikazuje sve datoteke iznad „Maks. veličina datoteke“ (npr. preko 4 GB kod FAT32 ili 250 GB kod OneDrivea) i omogućava da se pojedinačno obrišu ili premeste na drugo mesto. Pri premeštanju na drugi disk datoteka se kopira, upoređuje kontrolnim zbirom SHA-256 i tek onda se uklanja original.
+204	Opozovi…
+206	Rezultat poslednjeg pokretanja: koliko je datoteka i fascikli provereno i koliko je nalaza pronađeno.
+207	Ukucajte, nalepite ili prevucite fasciklu ovamo, ili je izaberite dugmetom „Izaberi fasciklu…“ – zatim pokrenite funkciju.
+208	Kategorija
+209	Problem / radnja
+210	Broj
+211	Veličina
+212	Spremno
+213	Prekidam …
+214	Prekida operaciju u toku. Već izvršene izmene ostaju i nalaze se u CSV datoteci.
+215	Prikazuje šta program trenutno radi, a posle pokretanja gde je sačuvan CSV sa rezultatima.
+216	Vrsta nalaza
+217	Tačan problem. Kliknite na red da biste desno videli samo te nalaze.
+218	Broj pogođenih datoteka i fascikli
+219	Ukupna veličina pogođenih datoteka
+221	Napomena: fascikla karantina je na drugom disku od podataka. Svaka datoteka se kopira, upoređuje kontrolnim zbirom i tek onda briše na izvoru – to traje duže i tamo zahteva prostor.
+222	Fascikla karantina ne sme biti sama fascikla za obradu.
+223	Pod imenom fascikle karantina već postoji datoteka.
+224	Ispravite polje „Fascikla karantina“.
+225	Proveravam putanju …
+226	Putanja je u redu: postoji, može se čitati i u nju se može upisivati.
+227	Postoji problem sa ovom putanjom – kliknite za detalje.
+228	Putanja nije mogla da se proveri: {0}
+229	Sa navedenom fasciklom postoje sledeći problemi:
+230	Provera je moguća, izmena nije.
+231	Dok se to ne otkloni, fascikla ne može da se proveri.
+232	Provera putanje
+233	Prvo navedite fasciklu za obradu.
+234	Nedostaje fascikla
+235	Operacija je završena zbog greške:
+236	Učitaj (dubinska provera)
+237	Proveri probleme arhiviranja
+238	Ukloni smeće
+239	Popravi imena
+240	Skrati predugačke putanje
+241	Skrati predugačka imena datoteka
+242	Obradi prevelike datoteke
+243	Pretražujem {0} …
+244	Prekinuto – ništa nije izmenjeno.
+245	Provereno: datoteka {0}, fascikli {1}, {2} · nalaza {3}
+246	Nema problema sa pristupom: sve fascikle i datoteke postoje i mogu se menjati.
+247	Problema sa pristupom: {0}
+248	Smeće nije pronađeno.
+249	Pronađeno stavki smeća: {0} ({1}) – još ništa nije izmenjeno.
+250	Stavke ({0}) biće TRAJNO obrisane. To se ne može opozvati.
+251	Stavke ({0}) biće premeštene u fasciklu karantina:
+252	Odatle se mogu vratiti pomoću „Opozovi…“.
+253	Nastaviti?
+254	Nisu pronađena imena koja treba popraviti.
+255	Nisu pronađena predugačka imena datoteka.
+256	Nisu pronađene predugačke putanje.
+257	Preimenovanja ({0}) biće izvršena odmah, bez pojedinačne provere.
+258	Označeni predlozi biće izvršeni. Novo ime možete da promenite neposredno u žutoj koloni.
+259	Pažnja: veze ka preimenovanim datotekama (npr. u Excel formulama ili prečicama) posle toga neće raditi.
+260	Proveri predloge
+261	Prevelike datoteke nisu pronađene.
+262	Pronađeno prevelikih datoteka: {0} ({1}) – još ništa nije izmenjeno.
+263	Obrađujem prevelike datoteke …
+264	Izaberite datoteku sa rezultatima pokretanja koje treba opozvati
+265	Datoteke sa rezultatima
+267	Sve CSV datoteke
+269	Sva uspešna preimenovanja, premeštanja i operacije karantina iz\r\n{0}\r\nbiće poništena. Trajno obrisane datoteke ne mogu se vratiti.
+270	U ovoj datoteci nema ničega što se može opozvati.
+271	uspešno: {0}, grešaka: {1}, preskočeno: {2}
+272	CSV datoteka nije mogla da se upiše:
+274	Gotovo.
+275	Rezultat sačuvan: {0}
+277	Sve stavke
+278	(sve)
+279	Obriši trajno
+280	Premesti u karantin
+281	Datoteka: {0}
+282	fascikli: {0} SA CELIM SADRŽAJEM
+283	bez sadržaja fascikli
+284	Ove stavke biće TRAJNO obrisane. To se ne može opozvati:
+285	Ove stavke biće premeštene u fasciklu karantina:
+286	Pažnja: {0} od njih NIJE svrstano u smeće – to mogu biti datoteke sa stvarnim sadržajem.
+287	Stavke ({0}) nisu mogle da se obrišu i ostaju na listi:
+288	Stavke ({0}) nisu mogle da se premeste i ostaju na listi:
+290	Lista pripada drugoj fascikli, a ne onoj upisanoj gore.\r\n\r\nPrvo ponovo proverite.
+291	preostalo nalaza: {0}
+292	Svi detalji: {0}
+293	Popravi imena
+294	Kod kodiranja dijakritičkih znakova novo ime izgleda isto – menja se samo nevidljivo kodiranje slova.
+295	Za označene stavke više nema šta da se popravi – imena su sada u redu.
+296	Skrati imena datoteka
+297	Skraćuje se na gore podešenu dužinu „Maks. ime datoteke“ (bez nastavka). Imena koja se ne mogu automatski skratiti nisu označena.
+298	Za označene stavke nema šta da se skrati.
+299	Nema šta da se menja.
+300	Nijedno od označenih imena ne može se automatski promeniti. Isključite opciju „Preimenuj odmah, bez pojedinačne provere“ i ručno unesite novo ime u dijalogu sa predlozima.
+301	Ništa nije izmenjeno.
+302	Stavke ({0}) nisu mogle da se preimenuju i ostaju na listi:
+303	Putanja sadrži znakove koji nisu dozvoljeni u putanjama fascikli (< > | ? * \").
+304	Putanja nije potpuna. Mora početi slovom diska (npr. D:\\Podaci) ili mrežnom putanjom (npr. \\\\NAS\\Deljenje).
+305	Putanja nije ispravno napisana i ne može se protumačiti.
+306	U mrežnoj putanji nedostaje deljenje. Navedite server i deljenje, npr. \\\\NAS\\Deljenje.
+307	Fascikla nije pronađena. Proverite kako je napisana – ili disk/NAS nije povezan.
+308	Mrežna putanja nije dostupna. Da li je NAS uključen i povezan na mrežu? Da li je ime deljenja tačno?
+309	Pristup ovoj fascikli je odbijen. Vaš korisnički nalog tamo nema dozvolu.
+310	Prijavljivanje na mrežno skladište nije uspelo. Otvorite deljenje jednom u Exploreru i prijavite se.
+311	Disk nije spreman (nema medijuma ili nije povezan).
+312	Fascikla ne može da se otvori: {0}
+313	Putanja pokazuje na datoteku, a ne na fasciklu. Navedite fasciklu koju treba proveriti.
+314	Sadržaj fascikle ne može da se pročita (nedostaje pravo čitanja): {0}
+315	Vaš korisnički nalog ovde nema pravo upisa.
+316	Medijum je zaštićen od upisa.
+317	U ovoj fascikli ne mogu se praviti ni menjati datoteke.
+318	Provera i prikaz su mogući – brisanje, preimenovanje i premeštanje nisu.
+319	Ovo je sistemsko područje Windowsa ({0}). Radi zaštite računara ovde su dozvoljeni samo provera i prikaz.
+320	Sistemski disk {0}
+326	Vreme
+327	Funkcija
+328	Problem
+329	Fascikla
+330	Ime
+331	Detalj
+338	Provereno datoteka: {0}, fascikli: {1} – {2}
+339	Fascikla nije čitljiva
+340	Stavki: {0} (ograničenje {1})
+341	Veza (symlink/junction)
+342	Ne prati se i ne menja se
+343	Fascikla sa celim sadržajem
+344	različito kodiranje dijakritičkih znakova
+345	razlikuju se samo velika i mala slova
+346	Sudara se sa „{0}“ ({1})
+347	Proverite – neke prazne datoteke su namerne
+348	{0} (ograničenje {1})
+349	Znakova bez nastavka: {0} (ograničenje {1})
+350	Znakova: {0} (ograničenje {1})
+351	Ime preko 255 bajtova (macOS/Linux)
+352	Bajtova: {0} – slova sa dijakritičkim znacima i specijalni znakovi računaju se višestruko; skratite ime
+353	Počinje tačkom (iCloud)
+354	iCloud Drive ne sinhronizuje takve stavke
+355	Čuvar mesta u oblaku
+359	Ne postoji (više)
+360	Pristup odbijen (nedostaje dozvola ili je zaštićeno od upisa)
+361	Odredište je na drugom disku
+362	Medijum je zaštićen od upisa
+363	Trenutno koristi drugi program ili korisnik
+364	Mrežna putanja nije dostupna
+365	Na odredištu već postoji stavka sa ovim imenom
+366	Nema dovoljno slobodnog prostora
+367	Ime nije dozvoljeno na ovom sistemu datoteka
+368	Fascikla nije prazna
+369	Putanja je predugačka
+370	Prijavljivanje nije uspelo (korisničko ime/lozinka)
+372	Više ne postoji
+373	U upotrebi
+374	U upotrebi – trenutno koristi drugi program ili korisnik
+375	Nije čitljivo
+376	Fascikla nije čitljiva – nedostaje dozvola za čitanje
+377	Datoteka nije čitljiva – nedostaje dozvola za čitanje
+378	Samo za čitanje
+379	Samo za čitanje (postavljen atribut „Samo za čitanje“)
+380	Ne može se menjati
+381	Ne može se menjati – nedostaje dozvola za izmenu/brisanje
+386	Neočekivana greška:
+404	Smeće
+405	Problem sa imenom
+406	Struktura
+407	Pristup
+408	Napomena
+409	Rezultat: OK
+410	Rezultat: greška
+411	Rezultat: preskočeno
+412	Predugačka putanja
+413	Predugačko ime datoteke
+414	Prevelika datoteka
+415	Prepuna fascikla
+416	Prazna datoteka (0 bajtova)
+417	Dvostruko ime
+443	(bez)
+445	_vti_ (ostatak FrontPage/SharePoint)
+446	Mac sistemska fascikla
+447	Datoteka zaključavanja (~$)
+455	Datoteka zaključavanja (.lock)
+457	Privremena datoteka (.temp/.tmp)
+460	Nedovršeno preuzimanje
+461	Mac prateća datoteka (._)
+464	Mac ikona fascikle (Icon)
+465	kontrolni znak
+466	razmak
+467	Nedozvoljeni znakovi
+468	Sadrži: {0}
+469	Skriveni Mac zamenski znak
+470	Završava se razmakom/tačkom
+471	Završava se razmakom
+472	Završava se tačkom
+473	Počinje razmakom
+474	Rezervisano ime
+475	Rezervisano u Windowsu
+476	Ime koje OneDrive blokira
+477	Sadrži _vti_
+478	Ime fascikle počinje sa ~$
+479	Kodiranje dijakritičkih znakova (Mac/NFD)
+480	Slova sa dijakritičkim znacima sačuvana su razloženo
+504	Kategorija:
+505	Prikazuje samo nalaze jedne kategorije: smeće, problem sa imenom, struktura ili napomena.
+506	Problem:
+507	Prikazuje samo nalaze sa upravo ovim problemom, npr. „Predugačko ime datoteke“.
+508	Tip datoteke:
+509	Prikazuje samo nalaze sa ovim nastavkom.
+510	Putanja/ime sadrži:
+511	Prikazuje samo nalaze čije ime ili fascikla sadrže ovaj tekst. Velika i mala slova nisu bitna.
+512	Poništi filtere
+513	Uklanja sve filtere i ponovo prikazuje sve nalaze.
+514	Broj nalaza prikazanih sa trenutnim filterima.
+515	Prikaži u Exploreru
+516	Kopiraj putanju
+517	Skrati imena datoteka (stavki: {0})
+518	Popravi imena (stavki: {0})
+519	Stavki: {0}
+520	Stavki: {0} od {1}
+521	Prikazuje samo predloge čije ime ili fascikla sadrže ovaj tekst.
+522	Označi sve prikazane
+523	Postavlja oznaku „Izvrši“ kod svih predloga koji su trenutno prikazani.
+524	Ukloni oznake
+525	Uklanja oznaku „Izvrši“ kod svih predloga koji su trenutno prikazani.
+526	Toliko predloga je označeno za izvršavanje.
+527	Izvrši
+528	Staro ime
+529	Novo ime (može se menjati)
+530	Razlog
+531	[Fascikla]
+532	Ovo ime nije dozvoljeno (prazno, nedozvoljeni znakovi kao \\ / : * ? \" < > |, rezervisano ime ili razmak/tačka na kraju).
+533	Novo ime
+534	Izvrši označene
+535	Nijedan predlog nije označen.
+536	Preimenuje sve označene stavke. Stavke bez oznake ostaju nepromenjene. Svaka izmena se beleži u CSV datoteci i može se poništiti pomoću „Opozovi…“.
+537	Oznaka = ovaj predlog će biti izvršen
+538	Predloženo novo ime – dvoklik za izmenu
+539	Zašto ime treba promeniti
+540	Predloga: {0}, označeno: {1}
+541	(prikazano: {0})
+542	Obrada prevelikih datoteka
+543	Za svaku datoteku označite „Brisanje“ ili „Premeštanje“. Datoteke bez oznake ostaju nepromenjene.
+544	Brisanje je TRAJNO (karantin je isključen).
+545	Obrisane datoteke odlaze u fasciklu karantina.
+546	Pri premeštanju na drugi disk datoteka se kopira, upoređuje kontrolnim zbirom i tek onda se uklanja original.
+547	Na odredištu napravi i celu prvobitnu putanju
+548	Podrazumevana ciljna fascikla:
+549	Fascikla u koju se premeštaju prevelike datoteke ako u redu nije navedena sopstvena ciljna fascikla.
+550	Pregledaj…
+551	Ciljna fascikla za prevelike datoteke
+552	Izaberite podrazumevanu ciljnu fasciklu u dijalogu.
+553	Uključeno: na odredištu se ponavlja prvobitna putanja fascikli da bi se videlo odakle datoteka potiče. Isključeno: datoteka odlazi neposredno u ciljnu fasciklu.
+554	Premesti sve (primeni podrazumevanu)
+555	Označava „Premeštanje“ kod svih datoteka i upisuje podrazumevanu ciljnu fasciklu. Izvršava se tek klikom na „Izvrši“.
+556	Ciljna fascikla (može se menjati)
+557	Napravi prvobitnu putanju
+558	Briše, odnosno premešta sve označene datoteke. Datoteke bez oznake ostaju nepromenjene.
+559	Prvo navedite podrazumevanu ciljnu fasciklu.
+560	Za „{0}“ nedostaje potpuna ciljna fascikla (npr. E:\\Izmeštanje ili \\\\NAS\\Arhiva).
+561	U ciljnu fasciklu „{0}“ nije moguće upisivati.
+562	Nijedna datoteka nije označena za brisanje ili premeštanje.
+563	Obrisati datoteke ({0}) i premestiti datoteke ({1})?
+568	Lista nalaza ove fascikle učitana je {0} i od tada je sačuvana.
+569	Da = nastavi sa sačuvanom listom (odmah). Datoteke koje više ne postoje biće preskočene; one dodate u međuvremenu nedostaju na listi.
+570	Ne = učitaj fasciklu sada ponovo.
+571	Čuvanje liste nalaza …
+572	Za ovu fasciklu postoji sačuvana lista nalaza od {0}, ali sa drugim ograničenjima ili ciljevima – koristiće se tek kada se podešavanja ponovo poklope.
+573	Sačuvano stanje od {0}
+577	Ažuriranje liste nalaza …
+578	Lista nalaza nije mogla da se ažurira – sledeći korak će ponovo učitati fasciklu.
+579	Lista nalaza je ažurirana – sledeći korak ne zahteva novo učitavanje.
+583	Centralna fascikla za sve što se premešta u karantin. U njoj se ponavlja prvobitna putanja, npr. …\\Karantin\\V\\Fascikla\\Datoteka. Ako je na istom disku kao podaci, menja se samo stavka u direktorijumu – to je trenutno i ne zauzima dodatni prostor. Ako je na drugom disku, svaka datoteka se kopira, upoređuje kontrolnim zbirom SHA-256 i tek onda briše na izvoru. Podešavanje se čuva; dodatne opcije su pod zupčanikom. Strelica desno u polju nudi deset poslednje korišćenih fascikli.
+584	Najduža dozvoljena putanja u znakovima. Tehnička ograničenja odredišta:\n• Windows Explorer i Office: 259 (MAX_PATH 260 minus završni znak)\n• Dropbox: preporuka ispod 260\n• OneDrive/SharePoint: 400 uključujući ime datoteke\n• macOS: 1.024 bajta, Linux: 4.096 bajtova\nMeri se od fascikle za obradu (bez diska), a dodaje se dužina polja „Fascikla za odlaganje na odredištu“. Duže putanje prijavljuju se kao „Predugačka putanja“; funkcija „Skrati predugačke putanje“ skraćuje na ovu vrednost.
+586	Najveća dozvoljena datoteka u gigabajtima. Ograničenja odredišta:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2.048 GB)\n• Google Drive: 5 TB (5.120 GB), uz to 750 GB otpremanja dnevno\n• NTFS, exFAT, APFS, ext4: 16 TB i više\nVeće datoteke prijavljuju se kao „Prevelika datoteka“ i mogu se obrisati ili premestiti funkcijom „Obradi prevelike datoteke“.
+589	– Izaberite funkciju –
+590	Briše i datoteke od 0 bajtova. Takve datoteke često nastaju pri prekinutom kopiranju ili čuvanju i tada su bezvredne. Oprez: neke su namerne, npr. datoteke-čuvari mesta kao .gitkeep ili datoteke-oznake programa.
+592	Pokreće izabranu funkciju:
+593	Prvo levo izaberite funkciju.
+594	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje izaberite „Učitaj“ ili „Proveri probleme arhiviranja“.
+595	Ovo je moguće samo u listi nalaza, ne u listi rezultata.\r\n\r\nPrvo pokrenite „Proveri probleme arhiviranja“.
+597	Fascikla koja se proverava i čisti, zajedno sa svim potfasciklama. Ukucajte je, nalepite, prevucite ovamo iz Explorera ili je izaberite dugmetom „Izaberi fasciklu…“. Moguće su i mrežne putanje (\\\\Server\\Deljenje). Strelica desno u polju nudi deset poslednje učitanih fascikli.
+598	Upoređivanje početka i kraja datoteka iste veličine … {0} od {1}
+599	Upoređivanje celokupnog sadržaja …
+600	Grupa {0} · {1} istih datoteka · SHA-256 {2}…
+654	Tipično za prekinute kopije ili neispravne nosače podataka – datoteka se obično više ne može otvoriti
+656	PDF je šifrovan: ili lozinkom za otvaranje ili ograničenjima (štampanje, kopiranje). Neprikladno za dugoročno arhiviranje (PDF/A zabranjuje šifrovanje)
+657	ZIP arhiva sa lozinkom – bez lozinke sadržaj kasnije neće biti čitljiv
+658	Office datoteka sa lozinkom za otvaranje – bez lozinke sadržaj kasnije neće biti čitljiv
+659	Stari Office format pod novim nastavkom
+660	Očekuje se Office format zasnovan na ZIP-u
+662	Nedostaje obavezni deo [Content_Types].xml
+664	Nedostaje obavezni deo META-INF/manifest.xml
+666	OpenDocument datoteka sa lozinkom – bez lozinke sadržaj kasnije neće biti čitljiv
+667	ZIP struktura je oštećena
+668	Novi Office format (ZIP) pod starim nastavkom
+669	Očekuje se stari Office format (OLE)
+670	Prvi bajtovi ne odgovaraju formatu {0} – datoteka je oštećena ili pogrešno imenovana
+671	Provera sadržaja datoteka … {0} od {1}
+672	Nije na listi – čitanje bi pokrenulo preuzimanje
+673	Računanje kontrolnih suma …
+674	Izabrana datoteka ne sadrži SHA-256 kontrolne sume.
+675	Nalazi se na listi kontrolnih suma, ali ne postoji u fascikli
+676	Čitanje bi pokrenulo preuzimanje
+677	Provera prema listi kontrolnih suma …
+678	Očekivano {0}…, pronađeno {1}…
+679	Postoji u fascikli, ali nije na listi kontrolnih suma (novo dodato ili preimenovano)
+680	Fascikla više nije prazna
+681	Postala prazna zbog uklanjanja
+682	Podrazumevane vrednosti
+684	Maks. ime datoteke pri pokretanju:
+685	Polje „Maks. ime datoteke“ počinje ovom vrednošću (znakovi bez nastavka). Fabrička vrednost 50. Učitani profil ima prednost.
+686	Proveri zaštićene ili oštećene datoteke: pronalazi datoteke sa lozinkom, šifrovane PDF-ove, oštećene Office datoteke i datoteke čiji sadržaj ne odgovara nastavku. Ništa ne menja.
+687	Proveri reference na datoteke: navodi Excel veze, hiperveze i prečice (.lnk, .url) i po želji popravlja reference koje vode u prazno.
+690	Napravi listu kontrolnih suma / Proveri prema listi kontrolnih suma: dokazuje da je arhiva stigla na odredište potpuna i nepromenjena.
+691	Prilagodi i reference u dokumentima: pri preimenovanju veze i hiperveze se prebacuju na nova imena.
+693	Opozovi: poništava preimenovanja, premeštanja, karantin i prilagođene reference ranijeg pokretanja na osnovu datoteke rezultata.
+695	Referenca prilagođena
+696	Najduže dozvoljeno ime datoteke u znakovima, bez nastavka.\nTehnički skoro svi sistemi dozvoljavaju 255: NTFS, exFAT, FAT32 i OneDrive 255 znakova, macOS i Linux 255 bajtova (slova sa dijakritikom tamo zauzimaju 2).\nPodrazumevana vrednost (fabrički 50, menja se pod zupčanikom) zato nije tehnička granica, već praktična vrednost: imena ostaju potpuno čitljiva u Exploreru i dijalozima za datoteke, a sa četiri nivoa fascikli od po 40 znakova plus imenom datoteke od 50 znakova cela putanja ostaje ispod 259 znakova.\nDuža imena prijavljuju se kao „Predugačko ime datoteke“; funkcija „Skrati predugačka imena datoteka“ skraćuje na ovu vrednost.
+697	Maks. dubina fascikli:
+698	Koliko nivoa fascikli je dozvoljeno ispod fascikle za obradu. Pozadina:\n• Google Drive: najviše 100 nivoa u „Moj disk“, u deljenim diskovima samo 20 (označavanje Google Drive postavlja 20)\n• Windows, OneDrive, Dropbox: nemaju sopstvenu granicu – ali duboke strukture brzo udaraju u dužinu putanje\nPrva fascikla iza granice prijavljuje se kao „Preduboko ugnežđeno“; sve ispod nje je takođe preduboko. Ispravlja se ručno spajanjem nivoa.
+700	Profil:
+703	Prilagodi i reference u dokumentima
+705	Posle preimenovanja, Excel veze između radnih svezaka, hiperveze u Word, Excel i PowerPoint datotekama (.xlsx, .docx, .pptx itd.) i prečice (.lnk, .url) u fascikli koje su ukazivale na preimenovane datoteke ili fascikle prebacuju se na nova imena.\nSvaki izmenjeni dokument se prethodno nepromenjen čuva u fascikli karantina; „Opozovi…“ ga vraća.\nNije obuhvaćeno: stari formati (.xls, .doc), datoteke zaštićene lozinkom i reference spolja.
+706	Čitaj i datoteke sačuvane samo onlajn
+707	Isključeno: datoteke koje postoje samo u oblaku (OneDrive čuvari mesta, ikona oblaka) se preskaču i prijavljuju kao „nije provereno“.\nUključeno: čitaju se – Windows pritom preuzima svaku takvu datoteku. To može trajati veoma dugo i zauzeti mnogo prostora.
+708	Ponovo pretražuje fasciklu i prikazuje sve što pravi probleme na izabranom odredištu: smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepune i preduboko ugnežđene fascikle, prazne fascikle, datoteke dostupne samo onlajn. Ništa ne menja.
+709	Proveri zaštićene ili oštećene datoteke
+710	Čita početak (kod PDF-a i kraj) svake datoteke i prijavljuje šta se kasnije u arhivi više neće moći otvoriti:\n• Office, OpenDocument i ZIP datoteke sa lozinkom\n• šifrovani PDF-ovi (lozinka ili zaštita prava – PDF/A to zabranjuje)\n• oštećene Office datoteke i datoteke koje se sastoje samo od nultih bajtova\n• datoteke čiji sadržaj ne odgovara nastavku (npr. „PDF“ koji to nije)\nNišta ne menja. Datoteke dostupne samo onlajn se preskaču, osim ako je označena odgovarajuća opcija.
+711	Proveri reference na datoteke
+712	Traži u Office datotekama (.xlsx, .docx, .pptx itd.) Excel veze između radnih svezaka, hiperveze i druge reference na datoteke, kao i u prečicama (.lnk, .url), i navodi ih:\n• „Referenca u prazno“: cilj više ne postoji\n• „Referenca na datoteku u fascikli“: prestaje da radi ako se cilj preimenuje ili premesti\n• „Referenca van fascikle“: vodi izvan arhive i na odredištu verovatno neće raditi\nZa reference u prazno program predlaže novi cilj ako u fascikli postoji tačno jedna datoteka istog imena; potvrđeni predlozi upisuju se u dokument (original prethodno ide u karantin).
+713	Pronađi datoteke istog sadržaja
+714	Pronalazi datoteke sa potpuno istim sadržajem – bez obzira na ime, datum i fasciklu. Prvo se poredi veličina, zatim početak i kraj, na kraju cela SHA-256 kontrolna suma; prijavljuju se samo pravi duplikati.\nZatim se otvara lista po grupama: vi odlučujete koja datoteka ostaje (ili program bira po pravilu: najstarija, najnovija, najkraća putanja). Ostale idu u karantin ili se – sa „Briši trajno“ – brišu. U svakoj grupi uvek ostaje bar jedna datoteka.
+715	Ukloni prazne fascikle
+716	Uklanja fascikle koje ne sadrže ni datoteke ni podfascikle. Ako nadređena fascikla zbog toga postane prazna, i ona se uklanja (nikad sama fascikla za obradu). Fascikle idu u karantin, osim ako je označeno „Briši trajno“.
+717	Napravi listu kontrolnih suma
+718	Računa SHA-256 kontrolnu sumu svake datoteke i čuva listu kao .sha256 datoteku u fascikli za datoteke rezultata. To je dokaz da je arhiva potpuna i nepromenjena: posle otpremanja ili kopiranja može se proveriti da li je svaka datoteka stigla na odredište i da se nijedan bit nije promenio.\nFormat („suma *putanja“) čitaju i drugi programi, npr. 7-Zip ili sha256sum na Linuxu i macOS-u.
+719	Proveri prema listi kontrolnih suma
+720	Upoređuje unetu fasciklu sa ranije napravljenom listom kontrolnih suma (.sha256) – na primer kopiju na odredištu ili sinhronizovanu fasciklu u oblaku. Prijavljuju se datoteke koje nedostaju, datoteke sa izmenjenim sadržajem i datoteke kojih nema na listi. Ništa ne menja.
+721	Poništava preimenovanja, premeštanja, karantin i prilagođene reference ranijeg pokretanja na osnovu CSV datoteke.
+724	Profil „{0}“ učitan.
+726	Prvo unesite ime u polje „Profil“.
+727	Profil
+728	Profil „{0}“ sačuvan.
+729	Prvo izaberite sačuvani profil.
+730	Obrisati profil „{0}“?
+731	Nisu pronađene prazne fascikle.
+732	Pronađeno praznih fascikli: {0} – još ništa nije promenjeno.
+733	Prazne fascikle ({0}) biće TRAJNO obrisane.
+734	Prazne fascikle ({0}) biće premeštene u fasciklu karantina:
+735	Ako nadređene fascikle zbog toga postanu prazne, i one se uklanjaju.
+736	Izaberite listu kontrolnih suma
+737	Liste kontrolnih suma
+739	Sve datoteke
+744	Nije pročitano datoteka dostupnih samo onlajn: {0}
+745	Sadržaj datoteka proveren: {0} datoteka · {1} odstupanja
+746	Lista kontrolnih suma napravljena: {0} datoteka ({1})
+747	Lista kontrolnih suma sačuvana: {0}
+748	Lista kontrolnih suma je sačuvana:\r\n{0}
+749	Čuvajte je zajedno sa arhivom. Kasnije funkcija „Proveri prema listi kontrolnih suma“ – ili npr. 7-Zip odnosno sha256sum – proverava da li je sve stiglo potpuno i nepromenjeno.
+750	Nije bilo moguće uključiti datoteka: {0} – prikazane su na listi.
+751	Poređenje sa {0}: {1} od {2} datoteka nepromenjeno · {3} nedostaje · {4} odstupa · {5} nije na listi
+752	Grupa datoteka istog sadržaja: {0} · suvišnih kopija: {1} · moglo bi da se oslobodi {2}
+753	Ništa nije promenjeno. Lista duplikata nalazi se u datoteci rezultata.
+754	Datoteke ({0}) biće TRAJNO obrisane. Ovo se ne može poništiti.
+755	Datoteke ({0}) biće premeštene u fasciklu karantina:
+756	Pažnja: prečice i hiperveze koje ukazuju na uklonjenu kopiju više neće raditi – u slučaju sumnje prvo pokrenite „Proveri reference na datoteke“.
+757	Referenci: {0} u {1} dokumenata · {2} vodi u prazno
+758	Referenci u prazno: {0}. Za {1} od njih u fascikli postoji tačno jedna datoteka istog imena – verovatno je premeštena.
+759	Prikazati predloge za prilagođavanje referenci?
+760	Označene reference prebacuju se na novi cilj u odgovarajućem dokumentu. Novi cilj možete promeniti u žutoj koloni.
+761	Svaki izmenjeni dokument se prethodno nepromenjen čuva u fascikli karantina i može se vratiti preko „Opozovi…“.
+762	Dosadašnji cilj
+763	Novi cilj (može se menjati)
+764	Vrsta
+765	Dokument
+766	Prilagođavanje referenci …
+767	Ne sadrži ni datoteke ni podfascikle
+768	Nivo {0} (granica {1}) – sve ispod je takođe preduboko
+769	Dostupno samo onlajn – provere sadržaja preskaču ovu datoteku da ne bi pokrenule preuzimanje
+787	Excel veza
+789	Hiperveza
+791	Šablon dokumenta
+793	Povezani objekat
+795	Povezana slika
+797	Poddokument
+798	Spoljna referenca
+799	Zaštićeno lozinkom – reference nisu čitljive
+809	Prečica (.lnk)
+811	Internet prečica (.url)
+812	Stari Office format: veze i hiperveze u njemu se ne prepoznaju. Savet: sačuvajte u novom formatu (.xlsx/.docx).
+813	Čitanje referenci … {0} od {1}
+814	Dostupno samo onlajn – čitanje bi pokrenulo preuzimanje
+815	Prilagodi referencu
+816	Nije pronađen red URL
+821	Deo {0} nije pronađen
+822	Referenca {0} više ne postoji
+823	Prilagođavanje referenci … {0}
+824	Traženje referenci na preimenovane datoteke …
+825	Sadržaj datoteke
+826	Duplikat
+827	Referenca
+828	Kontrolna suma
+829	Prazna fascikla
+830	Preduboko ugnežđeno
+831	Zaštićeno lozinkom ili šifrovano
+832	PDF sa lozinkom ili zaštitom prava
+833	Oštećeno
+834	Sadržaj ne odgovara nastavku
+835	Sadržaj se sastoji samo od nultih bajtova
+836	Nije provereno (samo onlajn)
+837	Datoteka istog sadržaja
+838	Referenca u prazno
+839	Referenca na datoteku u fascikli
+840	Referenca van fascikle
+841	Stari format – reference se ne mogu proveriti
+842	Dokument se ne može proveriti
+843	Nedostaje
+844	Sadržaj se razlikuje
+845	Nije na listi kontrolnih suma
+846	Unesite potpunu putanju do postojećeg mesta, npr. D:\\Projekti\\Datoteka.xlsx.
+847	Prebacuje sve označene reference na novi cilj. Reference bez oznake ostaju nepromenjene. Svaka promena se beleži u CSV datoteci i može se poništiti preko „Opozovi…“.
+848	Datoteke istog sadržaja
+849	Svaka grupa sadrži datoteke sa potpuno istim sadržajem (SHA-256). Označeno = ostaje. U svakoj grupi mora biti označena bar jedna datoteka.
+850	Neoznačene datoteke biće TRAJNO obrisane (karantin je isključen).
+851	Neoznačene datoteke idu u fasciklu karantina i mogu se vratiti preko „Opozovi…“.
+852	Zadrži najstariju datoteku
+853	Zadrži najnoviju datoteku
+854	Zadrži najkraću putanju
+855	Zadrži prvu po redosledu fascikli
+856	Pravilo:
+857	Određuje za sve grupe koja datoteka je označena (ostaje). Pojedinačne oznake se zatim mogu ručno menjati.
+858	Primeni na sve grupe
+859	Ponovo postavlja oznake u svim grupama prema izabranom pravilu. Izvršava se tek dugmetom „Ukloni neoznačene“.
+860	Zadrži sve
+861	Označava sve datoteke – tada se ništa ne uklanja. Korisno za obradu samo pojedinih grupa.
+862	Toliko datoteka bi bilo uklonjeno i toliko prostora oslobođeno.
+863	Grupa
+864	Zadrži
+865	Izmenjeno
+866	Oznaka = ova datoteka ostaje
+867	Dvostruki klik na red prikazuje datoteku u Exploreru
+868	Ukloni neoznačene
+869	Trajno briše sve neoznačene datoteke.
+870	Premešta sve neoznačene datoteke u fasciklu karantina.
+871	Zatvara prozor bez ikakvih promena. Lista duplikata ostaje u datoteci rezultata.
+872	Grupa: {0} · datoteka za uklanjanje: {1} · oslobodiće se {2}
+873	U grupi {0} nije označena nijedna datoteka. U svakoj grupi mora ostati bar jedna datoteka.
+874	Sve datoteke su označene – nema šta da se ukloni.
+875	Ukloni prazne fascikle: premešta fascikle bez sadržaja u karantin ili ih trajno briše.
+876	Lista nalaza: označene datoteke i fascikle mogu se desnim tasterom miša premestiti u karantin (Del), trajno obrisati (Shift+Del), popraviti ili skratiti.
+877	Del
+878	Shift+Del
+879	Premesti u karantin ({0} stavki)
+880	Trajno obriši ({0} stavki)
+881	Uvek prikaži sve funkcije
+883	Isključeno: lista funkcija prikazuje samo često korišćene funkcije; ostale se pojavljuju preko „Prikaži još funkcija…“.\nUključeno: sve funkcije su uvek na listi, grupisane po zadacima.
+884	Odredišta arhiviranja i njihova ograničenja
+885	Podebljano: ovu vrednost program preuzima kao ograničenje kada je odredište označeno. Kod više označenih odredišta važi najstroža vrednost.
+886	Obično: samo informativno – provera tada koristi podešenu vrednost.
+887	Plava pozadina: trenutno označena odredišta.
+888	Odredište arhiviranja
+889	Maks. dužina putanje
+890	Maks. veličina datoteke
+891	Maks. ime datoteke
+892	Maks. dubina fascikli
+893	Stavki po fascikli
+895	{0} znakova
+896	{0} (prag prikaza liste)
+897	preporučeno ispod {0}
+900	{0} u deljenim diskovima, inače {1}
+903	praktično neograničeno
+904	{0} bajtova
+905	{0} bajtova (umlauti se računaju kao 2)
+906	{0} potfascikli (ext3)
+908	bez odredišta (podrazumevano)
+910	zupčanik (fabrički 50)
+911	Profili: sačuvajte odredišta arhiviranja i ograničenja pod imenom („⋯“) i ponovo ih učitajte izborom.
+912	Ograničenja: pored svake vrednosti piše odakle potiče (← odredište arhiviranja, podrazumevano ili ručno). Ručno promenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost. „ⓘ Pregled“ prikazuje ograničenja svih odredišta arhiviranja.
+913	Lista funkcija: najpre su prikazane samo često korišćene funkcije; „Prikaži još funkcija…“ prikazuje sve, grupisane po zadacima (trajno: zupčanik). Pored dugmeta za pokretanje piše da li funkcija nešto menja.
+914	Brza radnja: ako levo u pregledu izaberete npr. „Predugačko ime datoteke“, gore se pojavljuje dugme koje obrađuje upravo te nalaze.
+915	① Fascikla
+916	② Odredište arhiviranja
+917	③ Funkcija
+918	Podešavanja: jezik, fascikla karantina i njeno ponašanje, podrazumevane vrednosti i fascikla za datoteke rezultata.
+919	ⓘ Pregled
+920	Prikazuje u tabeli koja ograničenja ima svako odredište arhiviranja i koja od njih program preuzima kao ograničenja.
+921	Čuva označena odredišta arhiviranja i sva ograničenja pod imenom, npr. „SharePoint skladište projekta“ ili „USB fleš klijenta“. Unesite ime i sačuvajte preko „⋯“; izbor sačuvanog profila ga odmah učitava. Poslednje učitani profil važi i pri sledećem pokretanju.
+922	Sačuvaj pod unetim imenom
+923	Obriši izabrani profil
+924	Sačuvaj ili obriši profil.
+925	Gde će podaci kasnije biti arhivirani. Svako označeno odredište donosi svoja ograničenja (veličina datoteke, dužina putanje, dubina fascikli); kod više odredišta važi najstrože ograničenje. Pored svakog ograničenja piše odakle potiče (zadržite pokazivač da vidite proračun). Ručno promenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost.
+926	Izvrši…
+927	Prvo izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije i fascikla karantina pojavljuju se samo ako važe za izabranu funkciju. Ostale, ređe korišćene funkcije otvara „Prikaži još funkcija…“ na listi.
+928	Izvršava odgovarajuću radnju za nalaze izabrane levo – sa pregledom ili potvrdom, isto kao preko desnog tastera miša na listi.
+929	Kako radi:
+930	① Izaberite fasciklu – unesite je, prevucite ovde iz Explorera ili „Izaberi fasciklu…“
+931	② Označite odredište arhiviranja – ograničenja proizlaze iz njega
+932	③ Izaberite funkciju, podesite opcije i pokrenite
+933	Savet: počnite sa „Proveri probleme arhiviranja“ – to ništa ne menja.
+934	Vraća vrednost koja proizlazi iz označenih odredišta arhiviranja.
+935	ručno
+936	Ručno promenjeno. Iz odredišta arhiviranja proizašlo bi {0}.
+937	↺ vraća ovu vrednost.
+938	Nijedno označeno odredište ne ograničava dužinu putanje.
+940	Nijedno označeno odredište ne ograničava veličinu datoteke.
+941	Nijedno označeno odredište ne ograničava dubinu fascikli (Google Drive: 20 nivoa u deljenim diskovima).
+942	Ne zavisi ni od jednog odredišta: tehnički gotovo sva odredišta dozvoljavaju 255 znakova. To je praktična vrednost za čitljiva imena i kratke putanje; podrazumevana vrednost se menja pod zupčanikom.
+943	Ne zavisi ni od jednog odredišta. Podrazumevana vrednost 9.999 održava fascikle upotrebljivim na svim sistemima datoteka; za SharePoint se preporučuje 5.000 (prag prikaza liste).
+944	Označena odredišta arhiviranja:
+945	Važi najstrože odredište: {0}.
+946	podrazumevano
+947	Važi podrazumevana vrednost {0}.
+948	Prvo izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije se pojavljuju samo ako važe za izabranu funkciju.
+949	Prikaži još funkcija…
+950	Prikaži manje funkcija
+951	Poništava izmene ranijeg pokretanja na osnovu njegove datoteke rezultata.
+952	Ponovo čita fasciklu i prikazuje sve što stvara probleme na izabranom odredištu arhiviranja.
+953	Pronalazi datoteke sa lozinkom, šifrovane PDF-ove, oštećene datoteke i datoteke čiji sadržaj ne odgovara ekstenziji.
+954	Navodi Excel veze, hiperveze i datoteke prečica i po želji popravlja reference koje vode nikuda.
+955	Pronalazi datoteke potpuno istog sadržaja; vi birate koja kopija ostaje.
+956	Uklanja fascikle bez datoteka i potfascikli.
+957	Uklanja datoteke zaključavanja, privremene i sistemske datoteke kojima nije mesto u arhivi.
+958	Zamenjuje nedozvoljene znakove, razrešava rezervisana i duplirana imena i ujednačava umlaute.
+959	Skraćuje imena fascikli i datoteka dok svaka putanja ne bude ispod „Maks. dužina putanje“.
+960	Smisleno skraćuje imena datoteka na „Maks. ime datoteke“ znakova.
+961	Prikazuje datoteke iznad „Maks. veličina datoteke“ i omogućava da se obrišu ili premeste.
+962	Čuva SHA-256 kontrolni zbir svake datoteke kao dokaz da je arhiva potpuna i nepromenjena.
+963	Upoređuje fasciklu sa ranije napravljenom listom kontrolnih suma.
+964	Proveri
+965	Čišćenje
+966	Dokaz
+967	Poništavanje
+968	Nije potrebna: označeno je „Briši trajno“.
+969	Prima rezervne kopije dokumenata čije se reference prilagođavaju.
+970	Odavde se vraćaju premeštene datoteke.
+971	Prima datoteke koje treba obrisati.
+972	Uklonjene stavke se odavde mogu vratiti preko „Opozovi…“.
+973	ništa ne menja
+974	Napravi
+975	Samo čita. Čuva se jedino lista kontrolnih suma u fascikli za datoteke rezultata.
+976	Samo čita – u fascikli se ništa ne menja.
+977	preimenuje bez pojedinačne provere
+978	Posle jedne zbirne potvrde preimenovanje se odmah izvršava. Svako preimenovanje se beleži u datoteci rezultata i može se poništiti preko „Opozovi…“.
+979	briše trajno – posle potvrde
+980	Posle potvrde datoteke se trajno brišu – to se ne može poništiti.
+981	menja tek posle potvrde
+982	Najpre prikazuje šta bi se promenilo i pita pre svake izmene. Sve izmene se beleže u datoteci rezultata i mogu se poništiti preko „Opozovi…“ (osim trajno obrisanih datoteka).
+983	Prvo izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Često korišćene funkcije su gore; ostale otvara „Prikaži još funkcija…“ (trajno: zupčanik → „Uvek prikaži sve funkcije“).
+984	Za „{0}“ važi istaknuta vrednost.
+985	Za „{0}“ odredište arhiviranja i ograničenja nisu bitni.
+986	Za „{0}“ ograničenja nisu bitna.
+987	Skrati ovo ime datoteke…
+988	Skrati ova imena datoteka ({0})…
+989	Popravi ovo ime…
+990	Popravi ova imena ({0})…
+991	Premesti ovu stavku u karantin…
+992	Premesti ove stavke ({0}) u karantin…
+993	Premesti ovu praznu fasciklu u karantin…
+994	Premesti ove prazne fascikle ({0}) u karantin…
+1006	CSS ArchiveManager priprema podatke za arhiviranje – u oblaku, na NAS uređaju ili na drugom sistemu datoteka. Fascikle koje su godinama rasle sadrže smeće, nedozvoljena imena, predugačke putanje, prevelike i duplirane datoteke, prazne ili preduboko ugnežđene fascikle, datoteke zaštićene lozinkom ili oštećene datoteke i veze koje posle preseljenja vode u prazno. Pri otpremanju ili kopiranju to dovodi do grešaka, prekinutih sinhronizacija ili datoteka koje neprimetno nedostaju. Program te probleme pronalazi unapred, objašnjava ih i po želji otklanja. Lista kontrolnih suma zatim dokazuje da je arhiva stigla na odredište potpuna i neizmenjena.
+1007	Načelo: prvo proveriti, pa menjati. Svaka izmena se beleži u datoteci sa rezultatima (CSV). Preimenovanja, premeštanja, karantin i prilagođene veze mogu se opozvati – trajno obrisane datoteke i fascikle ne mogu.
+1008	Proveri probleme arhiviranja: prikazuje sve što pravi probleme na izabranom odredištu arhive – smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepune i preduboko ugnežđene fascikle, prazne fascikle i datoteke koje postoje samo onlajn (npr. OneDrive čuvari mesta). Ništa ne menja.
+1009	Pronađi datoteke istog sadržaja: pronalazi duplikate pomoću SHA-256. Za svaku grupu određujete koja datoteka ostaje – ručno ili po pravilu (najstarija, najnovija, najkraća putanja); ostale idu u karantin ili se trajno brišu.
+1010	Rukovanje
+1011	Briši trajno: svuda gde se uklanjaju datoteke ili fascikle, one se umesto premeštanja u karantin mogu trajno obrisati (opcija „Briši trajno“). To se ne može opozvati.
+1012	Sačuvana lista nalaza: rezultat učitavanja čuva se za svaku fasciklu i odmah je ponovo dostupan posle ponovnog pokretanja; izmene se u njoj ažuriraju.
+1013	Zupčanik: jezik, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“ i fascikla za datoteke rezultata.
