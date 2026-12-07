@@ -1,11 +1,11 @@
 @echo off
-rem Baut "CSS ArchiveManager.exe" mit dem in Windows enthaltenen Compiler (.NET Framework 4.x) - keine Installation noetig.
+rem Baut "CSS ArchiveManager.exe" mit dem .NET SDK (ab Version 10) und legt sie in den Projektordner.
 rem Die Sprachdateien aus lang\ werden in die exe eingebettet. Nach Textaenderungen vorher tools\lang.ps1 ausfuehren.
+rem Zum Ausfuehren der exe braucht der Rechner die .NET 10 Desktop Runtime.
 setlocal
-set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
-set RES=
-for %%L in (de en fr uk pl sr es it) do if exist "%~dp0lang\%%L.txt" call set RES=%%RES%% "/resource:%~dp0lang\%%L.txt,lang.%%L.txt"
-"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /out:"%~dp0CSS ArchiveManager.exe" ^
-  /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Xml.dll /r:System.IO.Compression.dll %RES% "%~dp0src\*.cs"
+cd /d "%~dp0"
+dotnet publish "CSS ArchiveManager.csproj" -c Release -o publish -nologo
 if errorlevel 1 (echo BUILD FEHLGESCHLAGEN & exit /b 1)
+copy /y "publish\CSS ArchiveManager.exe" "CSS ArchiveManager.exe" >nul
+if errorlevel 1 (echo KOPIEREN FEHLGESCHLAGEN - laeuft das Programm noch? & exit /b 1)
 echo OK: %~dp0CSS ArchiveManager.exe

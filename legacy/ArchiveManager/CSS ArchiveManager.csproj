@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>CSS ArchiveManager</AssemblyName>
+    <RootNamespace>ToxArchiv</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Quelltext liegt nur in src\ – Ordner wie Quarantäne dürfen nicht mitkompiliert werden -->
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Product>CSS ArchiveManager</Product>
+    <AssemblyTitle>CSS ArchiveManager</AssemblyTitle>
+    <Version>1.1.0</Version>
+    <Authors>cyberknud</Authors>
+    <!-- Veröffentlichen als eine exe; braucht die .NET 10 Desktop Runtime -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SatelliteResourceLanguages>de;en;fr;uk;pl;sr;es;it</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\*.cs" />
+    <EmbeddedResource Include="lang\de.txt" LogicalName="lang.de.txt" />
+    <EmbeddedResource Include="lang\en.txt" LogicalName="lang.en.txt" />
+    <EmbeddedResource Include="lang\fr.txt" LogicalName="lang.fr.txt" />
+    <EmbeddedResource Include="lang\uk.txt" LogicalName="lang.uk.txt" />
+    <EmbeddedResource Include="lang\pl.txt" LogicalName="lang.pl.txt" />
+    <EmbeddedResource Include="lang\sr.txt" LogicalName="lang.sr.txt" />
+    <EmbeddedResource Include="lang\es.txt" LogicalName="lang.es.txt" />
+    <EmbeddedResource Include="lang\it.txt" LogicalName="lang.it.txt" />
+  </ItemGroup>
+
+</Project>

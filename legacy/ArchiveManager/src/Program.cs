@@ -4,11 +4,6 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyTitle("CSS ArchiveManager")]
-[assembly: AssemblyProduct("CSS ArchiveManager")]
-[assembly: AssemblyVersion("1.0.0.0")]
-
 namespace ToxArchiv
 {
     static class Program
@@ -18,7 +13,7 @@ namespace ToxArchiv
         {
             Settings.Load(Application.StartupPath);
             if (args.Length >= 3 && args[0] == "--cli") return Cli(args);
-            try { Native.SetProcessDPIAware(); } catch (Exception) { }
+            Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException += delegate (object s, System.Threading.ThreadExceptionEventArgs e)
