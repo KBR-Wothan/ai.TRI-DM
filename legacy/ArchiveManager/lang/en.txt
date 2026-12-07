@@ -34,7 +34,6 @@
 42	Clean up files for archiving and the cloud
 43	Purpose
 46	Functions
-47	Read in: reads the folder and checks whether every file and folder exists, is readable and can be changed. Changes nothing.
 49	Remove junk files: moves lock, temp and system files to quarantine or deletes them permanently.
 50	Repair names: replaces invalid characters, resolves reserved and duplicate names and unifies the encoding of accented characters.
 51	Shorten overlong paths: shortens folder and file names until the path fits the limit of the archive target.
@@ -106,8 +105,6 @@
 148	Choose folder…
 149	Choose the folder to be checked and cleaned up
 150	Choose the folder to process in a dialog.
-151	Read in
-152	Reads the folder and checks every folder and file for existence and for the rights to edit it (deep check). Changes nothing.
 153	Quarantine folder:
 155	Choose the quarantine folder in a dialog or create a new one.
 158	OneDrive/SharePoint
@@ -415,7 +412,6 @@
 590	Also deletes files with 0 bytes. Such files often result from aborted copy or save operations and are then worthless. Caution: some are intentional, e.g. placeholders such as .gitkeep or marker files of programs.
 592	Starts the chosen function:
 593	First choose a function on the left.
-594	Stored list of findings from {0} loaded – without reading again. To refresh, choose “Read in” or “Check for archive problems”.
 595	This is only possible in a list of findings, not in a list of results.\r\n\r\nPlease run “Check for archive problems” first.
 597	The folder that is checked and cleaned up, including all subfolders. Type it, paste it, drag it here from Explorer or pick it with “Choose folder…”. Network paths (\\\\Server\\Share) work too. The arrow at the right of the field offers the ten most recently read folders.
 598	Comparing start and end of files of equal size … {0} of {1}
@@ -704,3 +700,7 @@
 1011	Delete permanently: wherever files or folders are removed, they can be deleted permanently instead of being moved to quarantine (option “Delete permanently”). This cannot be undone.
 1012	Saved findings list: the result of reading in is saved per folder and is available again immediately after a restart; changes are recorded in it.
 1013	Gear: language, quarantine folder and its behaviour, default for “Max. file name”, “Always show all functions” and the folder for result files.
+1014	Access check (option for “Check for archive problems”): opens every file and folder on a trial basis and reports what no longer exists, is in use, cannot be read or cannot be changed. Slower; recommended before larger changes.
+1015	Also check access to every file (slower)
+1017	On: every file and folder is opened on a trial basis for reading, changing and deleting. Reported is whatever no longer exists, is currently in use (e.g. open in Excel), cannot be read, is read-only or cannot be changed. Recommended before larger renames or deletions – such files then show up beforehand and not halfway through the run. Takes considerably longer, especially on network drives.\nOff: only names, sizes, paths and folder structure are checked.
+1018	Stored list of findings from {0} loaded – without reading again. To refresh, run “Check for archive problems”.

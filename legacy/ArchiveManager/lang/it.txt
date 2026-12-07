@@ -34,7 +34,6 @@
 42	Ripulire i file per l'archiviazione e il cloud
 43	Scopo e compito
 46	Funzioni
-47	Leggi: legge la cartella e verifica che ogni file e ogni cartella esista, sia leggibile e modificabile. Non modifica nulla.
 49	Rimuovi i file spazzatura: sposta in quarantena i file di blocco, temporanei e di sistema oppure li elimina definitivamente.
 50	Ripara i nomi: sostituisce i caratteri non validi, risolve i nomi riservati e duplicati e uniforma la codifica delle lettere accentate.
 51	Accorcia i percorsi troppo lunghi: accorcia i nomi di cartelle e file finché il percorso rientra nel limite della destinazione di archiviazione.
@@ -106,8 +105,6 @@
 148	Scegli cartella…
 149	Scegli la cartella da controllare e ripulire
 150	Scegli la cartella da elaborare in una finestra di dialogo.
-151	Leggi
-152	Legge la cartella e verifica per ogni cartella e ogni file l'esistenza e i diritti di modifica (controllo approfondito). Non modifica nulla.
 153	Cartella di quarantena:
 155	Scegli la cartella di quarantena in una finestra di dialogo o creane una nuova.
 158	OneDrive/SharePoint
@@ -415,7 +412,6 @@
 590	Vengono eliminati anche i file di 0 byte. Questi file nascono spesso da copie o salvataggi interrotti e sono quindi privi di valore. Attenzione: alcuni sono voluti, ad es. segnaposto come .gitkeep o file marcatori di programmi.
 592	Avvia la funzione scelta:
 593	Scegliere prima una funzione a sinistra.
-594	Elenco dei rilievi salvato del {0} caricato – senza nuova lettura. Per aggiornare, scegliere «Leggi» o «Controlla i problemi di archiviazione».
 595	È possibile solo in un elenco di rilievi, non in un elenco di risultati.\r\n\r\nEseguire prima «Controlla i problemi di archiviazione».
 597	La cartella che viene controllata e ripulita, con tutte le sottocartelle. Digitatela, incollatela, trascinatela qui da Esplora file oppure sceglietela con «Scegli cartella…». Sono ammessi anche percorsi di rete (\\\\Server\\Condivisione). La freccia a destra del campo propone le dieci cartelle lette più di recente.
 598	Confronto di inizio e fine dei file della stessa dimensione … {0} di {1}
@@ -704,3 +700,7 @@
 1011	Elimina definitivamente: ovunque si rimuovano file o cartelle, è possibile eliminarli definitivamente anziché spostarli in quarantena (opzione «Elimina definitivamente»). L'operazione non si può annullare.
 1012	Elenco dei rilievi salvato: il risultato della lettura viene salvato per ogni cartella ed è di nuovo disponibile subito dopo un riavvio; le modifiche vi vengono aggiornate.
 1013	Ingranaggio: lingua, cartella di quarantena e suo comportamento, valore predefinito di «Nome file max.», «Mostra sempre tutte le funzioni» e cartella dei file dei risultati.
+1014	Controllo degli accessi (opzione di «Controlla i problemi di archiviazione»): apre in prova ogni file e cartella e segnala ciò che non esiste più, è in uso, non è leggibile o non è modificabile. Più lento; consigliato prima di modifiche importanti.
+1015	Controlla anche l'accesso a ogni file (più lento)
+1017	Attivato: ogni file e cartella viene aperto in prova per lettura, modifica ed eliminazione. Viene segnalato tutto ciò che non esiste più, è attualmente in uso (ad es. aperto in Excel), non è leggibile, è di sola lettura o non è modificabile. Consigliato prima di rinomine o eliminazioni importanti: così questi file emergono prima e non a metà dell'esecuzione. Richiede molto più tempo, soprattutto sulle unità di rete.\nDisattivato: vengono controllati solo nomi, dimensioni, percorsi e struttura delle cartelle.
+1018	Elenco dei rilievi salvato del {0} caricato – senza nuova lettura. Per aggiornare, eseguire «Controlla i problemi di archiviazione».

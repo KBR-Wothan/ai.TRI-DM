@@ -318,8 +318,8 @@ namespace ToxArchiv
 
             Head("Funktionen");
             Sub("Prüfen");
-            Bullet("Einlesen: liest den Ordner ein und prüft, ob jede Datei und jeder Ordner vorhanden, lesbar und änderbar ist. Ändert nichts.");
             Bullet("Prüfe auf Archivprobleme: zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Ändert nichts.");
+            Bullet("Zugriffsprüfung (Option bei „Prüfe auf Archivprobleme“): öffnet jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.");
             Bullet("Prüfe auf geschützte oder beschädigte Dateien: findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Office-Dateien und Dateien, deren Inhalt nicht zur Endung passt. Ändert nichts.");
             Bullet("Prüfe Verweise auf Dateien: listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungen (.lnk, .url) auf und repariert auf Wunsch Verweise, die ins Leere zeigen.");
             Sub("Bereinigen");

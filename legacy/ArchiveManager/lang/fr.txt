@@ -34,7 +34,6 @@
 42	Nettoyer les fichiers pour l'archivage et le cloud
 43	Objet et mission
 46	Fonctions
-47	Lire : lit le dossier et vérifie que chaque fichier et chaque dossier existe, est lisible et modifiable. Ne modifie rien.
 49	Supprimer les fichiers inutiles : déplace les fichiers de verrouillage, temporaires et système en quarantaine ou les supprime définitivement.
 50	Réparer les noms : remplace les caractères non valides, résout les noms réservés et en double et unifie le codage des caractères accentués.
 51	Raccourcir les chemins trop longs : raccourcit les noms de dossiers et de fichiers jusqu'à ce que le chemin respecte la limite de la cible d'archivage.
@@ -106,8 +105,6 @@
 148	Choisir un dossier…
 149	Choisir le dossier à vérifier et à nettoyer
 150	Choisir le dossier à traiter dans une boîte de dialogue.
-151	Lire
-152	Lit le dossier et vérifie pour chaque dossier et chaque fichier son existence et les droits de modification (vérification approfondie). Ne modifie rien.
 153	Dossier de quarantaine :
 155	Choisir le dossier de quarantaine dans une boîte de dialogue ou en créer un nouveau.
 158	OneDrive/SharePoint
@@ -415,7 +412,6 @@
 590	Supprime aussi les fichiers de 0 octet. Ces fichiers résultent souvent de copies ou d'enregistrements interrompus et sont alors sans valeur. Attention : certains sont voulus, p. ex. des fichiers de substitution comme .gitkeep ou des fichiers marqueurs de programmes.
 592	Lance la fonction choisie :
 593	Choisissez d'abord une fonction à gauche.
-594	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, choisir « Lire » ou « Vérifier les problèmes d'archivage ».
 595	Ce n'est possible que dans une liste de résultats d'analyse, pas dans une liste de résultats d'action.\r\n\r\nVeuillez d'abord exécuter « Vérifier les problèmes d'archivage ».
 597	Le dossier qui est vérifié et nettoyé, avec tous ses sous-dossiers. Saisissez-le, collez-le, faites-le glisser ici depuis l'Explorateur ou choisissez-le via « Choisir un dossier… ». Les chemins réseau (\\\\Serveur\\Partage) sont aussi possibles. La flèche à droite du champ propose les dix derniers dossiers lus.
 598	Comparaison du début et de la fin des fichiers de même taille … {0} sur {1}
@@ -704,3 +700,7 @@
 1011	Supprimer définitivement : partout où des fichiers ou dossiers sont retirés, ils peuvent être supprimés définitivement au lieu d'être mis en quarantaine (option « Supprimer définitivement »). Cette opération ne peut pas être annulée.
 1012	Liste des constats enregistrée : le résultat de la lecture est enregistré pour chaque dossier et est de nouveau disponible immédiatement après un redémarrage ; les modifications y sont reportées.
 1013	Roue dentée : langue, dossier de quarantaine et son comportement, valeur par défaut de « Nom de fichier max. », « Toujours afficher toutes les fonctions » ainsi que le dossier des fichiers de résultats.
+1014	Vérification des accès (option de « Vérifier les problèmes d'archivage ») : ouvre à titre d'essai chaque fichier et dossier et signale ce qui n'existe plus, est en cours d'utilisation, ne peut pas être lu ou ne peut pas être modifié. Plus lent ; recommandé avant des modifications importantes.
+1015	Vérifier aussi l'accès à chaque fichier (plus lent)
+1017	Activé : chaque fichier et dossier est ouvert à titre d'essai en lecture, modification et suppression. Est signalé tout ce qui n'existe plus, est en cours d'utilisation (p. ex. ouvert dans Excel), ne peut pas être lu, est en lecture seule ou ne peut pas être modifié. Recommandé avant des renommages ou suppressions importants – ces fichiers apparaissent alors à l'avance et non en plein traitement. Prend nettement plus de temps, surtout sur les lecteurs réseau.\nDésactivé : seuls les noms, tailles, chemins et la structure des dossiers sont vérifiés.
+1018	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Vérifier les problèmes d'archivage ».

@@ -34,7 +34,6 @@
 42	Porządkowanie plików przed archiwizacją i chmurą
 43	Cel i zadanie
 46	Funkcje
-47	Wczytaj: wczytuje folder i sprawdza, czy każdy plik i folder istnieje, daje się odczytać i zmienić. Niczego nie zmienia.
 49	Usuń śmieci: przenosi pliki blokad, tymczasowe i systemowe do kwarantanny albo usuwa je trwale.
 50	Napraw nazwy: zastępuje niedozwolone znaki, rozwiązuje nazwy zastrzeżone i zdublowane oraz ujednolica kodowanie znaków diakrytycznych.
 51	Skróć zbyt długie ścieżki: skraca nazwy folderów i plików, aż ścieżka zmieści się w limicie miejsca docelowego.
@@ -106,8 +105,6 @@
 148	Wybierz folder…
 149	Wybierz folder, który ma zostać sprawdzony i uporządkowany
 150	Wybierz folder do przetworzenia w oknie dialogowym.
-151	Wczytaj
-152	Wczytuje folder i sprawdza dla każdego folderu i pliku, czy istnieje i czy są uprawnienia do jego edycji (kontrola dogłębna). Niczego nie zmienia.
 153	Folder kwarantanny:
 155	Wybierz folder kwarantanny w oknie dialogowym lub utwórz nowy.
 158	OneDrive/SharePoint
@@ -415,7 +412,6 @@
 590	Usuwa także pliki o rozmiarze 0 bajtów. Takie pliki często powstają przy przerwanym kopiowaniu lub zapisie i są wtedy bezwartościowe. Ostrożnie: niektóre są celowe, np. pliki zastępcze jak .gitkeep albo pliki znacznikowe programów.
 592	Uruchamia wybraną funkcję:
 593	Najpierw wybierz funkcję po lewej.
-594	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, wybierz „Wczytaj” lub „Sprawdź problemy archiwizacji”.
 595	Jest to możliwe tylko na liście znalezisk, nie na liście wyników.\r\n\r\nNajpierw uruchom „Sprawdź problemy archiwizacji”.
 597	Folder, który jest sprawdzany i porządkowany, wraz ze wszystkimi podfolderami. Wpisz go, wklej, przeciągnij tutaj z Eksploratora lub wybierz przyciskiem „Wybierz folder…”. Możliwe są też ścieżki sieciowe (\\\\Serwer\\Udział). Strzałka po prawej stronie pola oferuje dziesięć ostatnio wczytanych folderów.
 598	Porównywanie początku i końca plików o tej samej wielkości … {0} z {1}
@@ -704,3 +700,7 @@
 1011	Usuwaj trwale: wszędzie tam, gdzie usuwane są pliki lub foldery, można je usunąć trwale zamiast przenosić do kwarantanny (opcja „Usuwaj trwale”). Tego nie da się cofnąć.
 1012	Zapisana lista wyników: wynik wczytania jest zapisywany dla każdego folderu i po ponownym uruchomieniu jest od razu dostępny; zmiany są w nim na bieżąco uwzględniane.
 1013	Koło zębate: język, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje” oraz folder plików wyników.
+1014	Sprawdzanie dostępu (opcja przy „Sprawdź problemy archiwizacji”): próbnie otwiera każdy plik i folder i zgłasza, czego już nie ma, co jest w użyciu, czego nie można odczytać lub zmienić. Wolniejsze; zalecane przed większymi zmianami.
+1015	Sprawdzaj też dostęp do każdego pliku (wolniej)
+1017	Włączone: każdy plik i folder jest próbnie otwierany do odczytu, zmiany i usunięcia. Zgłaszane jest wszystko, czego już nie ma, co jest właśnie w użyciu (np. otwarte w Excelu), czego nie można odczytać, co jest tylko do odczytu lub czego nie można zmienić. Zalecane przed większymi zmianami nazw lub usuwaniem – takie pliki wychodzą wtedy na jaw wcześniej, a nie w trakcie przebiegu. Trwa znacznie dłużej, zwłaszcza na dyskach sieciowych.\nWyłączone: sprawdzane są tylko nazwy, rozmiary, ścieżki i struktura folderów.
+1018	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
