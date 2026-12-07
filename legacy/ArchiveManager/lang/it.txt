@@ -337,11 +337,8 @@
 479	Codifica degli accenti (Mac/NFD)
 480	Le lettere accentate sono salvate in forma scomposta
 504	Categoria:
-505	Mostra solo i rilievi di una categoria: spazzatura, problema di nome, struttura o nota.
 506	Problema:
-507	Mostra solo i rilievi con esattamente questo problema, ad es. «Nome di file troppo lungo».
 508	Tipo di file:
-509	Mostra solo i rilievi con questa estensione.
 510	Percorso/nome contiene:
 511	Mostra solo i rilievi il cui nome o la cui cartella contiene questo testo. Maiuscole e minuscole non contano.
 512	Reimposta filtri
@@ -736,3 +733,7 @@
 1069	Richiesta di suggerimenti a Claude …
 1070	Vengono usati i suggerimenti delle regole.
 1071	{0} suggerimenti provengono da Claude (colonna «Motivo»: «Suggerimento dell'IA») – controllarli con particolare attenzione.
+1076	{0} selezionati
+1077	Mostra solo i rilievi delle categorie spuntate: spazzatura, problema di nome, struttura o nota. Sono possibili più spunte; «(tutti)» rimuove il filtro.
+1078	Mostra solo i rilievi con i problemi spuntati, ad es. «Nome di file troppo lungo» e «Percorso troppo lungo». Sono possibili più spunte; «(tutti)» rimuove il filtro.
+1079	Mostra solo i rilievi con le estensioni di file spuntate. Sono possibili più spunte; «(tutti)» rimuove il filtro.
