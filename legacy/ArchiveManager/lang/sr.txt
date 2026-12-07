@@ -737,3 +737,9 @@
 1077	Prikazuje samo nalaze označenih kategorija: smeće, problem sa imenom, struktura ili napomena. Moguće je više oznaka; „(sve)“ uklanja filter.
 1078	Prikazuje samo nalaze sa označenim problemima, npr. „Predugačko ime datoteke“ i „Predugačka putanja“. Moguće je više oznaka; „(sve)“ uklanja filter.
 1079	Prikazuje samo nalaze sa označenim ekstenzijama datoteka. Moguće je više oznaka; „(sve)“ uklanja filter.
+1080	Lista nalaza više ne odgovara ograničenjima – za osvežavanje pokrenite „Proveri probleme arhiviranja“.
+1081	Ponovna procena liste nalaza sa promenjenim ograničenjima …
+1082	ponovo procenjeno sa promenjenim ograničenjima
+1083	Ponovo procenjeno sa promenjenim ograničenjima – bez novog učitavanja: {0} → {1} nalaza.
+1084	Učitana je sačuvana lista nalaza od {0} i ponovo procenjena sa trenutnim ograničenjima – bez novog učitavanja. Za osvežavanje pokrenite „Proveri probleme arhiviranja“.
+1090	Naknadna promena ograničenja: kada se promene ograničenja, odredišta arhiviranja ili fascikla za čuvanje, program odmah ponovo procenjuje listu nalaza – bez ponovnog čitanja fascikle. Filteri i sortiranje ostaju sačuvani.

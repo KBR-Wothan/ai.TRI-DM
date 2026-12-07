@@ -737,3 +737,9 @@
 1077	N'affiche que les constats des catégories cochées : fichiers inutiles, problème de nom, structure ou remarque. Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
 1078	N'affiche que les constats présentant les problèmes cochés, p. ex. « Nom de fichier trop long » et « Chemin trop long ». Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
 1079	N'affiche que les constats avec les extensions de fichier cochées. Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
+1080	La liste des résultats ne correspond plus aux limites – pour l'actualiser, exécuter « Vérifier les problèmes d'archivage ».
+1081	Réévaluation de la liste des résultats avec les limites modifiées …
+1082	réévaluée avec les limites modifiées
+1083	Réévaluée avec les limites modifiées – sans nouvelle lecture : {0} → {1} constats.
+1084	Liste des résultats enregistrée le {0} chargée et réévaluée avec les limites actuelles – sans nouvelle lecture. Pour actualiser, exécuter « Vérifier les problèmes d'archivage ».
+1090	Modifier les limites après coup : si les limites, les cibles d'archivage ou le dossier de stockage sont modifiés, le programme réévalue immédiatement la liste des résultats – sans relire le dossier. Les filtres et le tri sont conservés.

@@ -55,6 +55,23 @@ namespace ToxArchiv
         public string Key() { return Root + "|" + MaxPath + "|" + MaxName + "|" + MaxItems + "|" + PrefixLen + "|" + MaxSize + "|" + ICloud + "|" + ByteNames + "|" + Exclude + "|" + MaxDepth; }
     }
 
+    /// <summary>
+    /// Kompaktes Verzeichnis aller eingelesenen Einträge. Damit lassen sich die Befunde, die von Grenzwerten und Archivzielen abhängen,
+    /// nach einer Änderung der Einstellungen ohne neues Einlesen neu berechnen (Scanner.Reevaluate).
+    /// </summary>
+    public sealed class MetaIndex
+    {
+        public struct Entry
+        {
+            public string Dir, Name;
+            public long Size;
+            public bool IsDir, Junk;
+        }
+        public List<Entry> Entries = new List<Entry>();
+        /// <summary>Anzahl der Elemente je gelesenem Ordner (für „Überkomplexer Ordner“).</summary>
+        public Dictionary<string, int> Counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Eine Datei des geprüften Ordners (für Inhaltsprüfungen, Duplikate, Verweise und Prüfsummen).</summary>
     public class FileItem
     {
@@ -272,6 +289,8 @@ namespace ToxArchiv
         /// <summary>true = zusätzlich alle Dateien in AllFiles sammeln (für die Prüfungen des Dateiinhalts).</summary>
         public bool Collect;
         public List<FileItem> AllFiles = new List<FileItem>();
+        /// <summary>Verzeichnis aller Einträge für die Neubewertung nach geänderten Grenzwerten; null = nicht vorhanden (alte gespeicherte Liste).</summary>
+        public MetaIndex Index;
         public Scanner(Options o, Progress p) { this.o = o; this.p = p; }
 
         /// <summary>Ergebnis eines einzelnen Ordners; wird von einem Strang allein gefüllt und danach gesammelt übergeben.</summary>
@@ -281,6 +300,8 @@ namespace ToxArchiv
             public List<Rec> Recs;
             public List<string> Sub;
             public List<FileItem> All;
+            public List<MetaIndex.Entry> Meta;
+            public int Count = -1;
             public long Files, Dirs, Bytes;
 
             public void Add(string cat, string problem, string dir, string name, bool isDir, long size, string detail)
@@ -350,6 +371,15 @@ namespace ToxArchiv
             Recs = new List<Rec>(total);
             foreach (Chunk c in chunks) if (c.Recs != null) Recs.AddRange(c.Recs);
             if (Collect) { AllFiles = new List<FileItem>(); foreach (Chunk c in chunks) if (c.All != null) AllFiles.AddRange(c.All); }
+            int entries = 0;
+            foreach (Chunk c in chunks) if (c.Meta != null) entries += c.Meta.Count;
+            Index = new MetaIndex();
+            Index.Entries = new List<MetaIndex.Entry>(entries);
+            foreach (Chunk c in chunks)
+            {
+                if (c.Meta != null) Index.Entries.AddRange(c.Meta);
+                if (c.Count > 0) Index.Counts[c.Dir] = c.Count;
+            }
             chunks.Clear();
             Duration = sw.Elapsed;
         }
@@ -382,6 +412,14 @@ namespace ToxArchiv
         /// </summary>
         public static List<Rec> Merge(List<Rec> old, List<Rec> changed, Options o, Progress p)
         {
+            MetaIndex unused;
+            return Merge(old, null, changed, o, p, out unused);
+        }
+
+        /// <summary>Wie Merge, schreibt zusätzlich das Verzeichnis aller Einträge fort (oldIdx = null: newIdx bleibt null).</summary>
+        public static List<Rec> Merge(List<Rec> old, MetaIndex oldIdx, List<Rec> changed, Options o, Progress p, out MetaIndex newIdx)
+        {
+            newIdx = null;
             var ci = StringComparer.OrdinalIgnoreCase;
             const StringComparison ic = StringComparison.OrdinalIgnoreCase;
             string root = o.Root, rootPrefix = root.EndsWith("\\") ? root : root + "\\";
@@ -429,6 +467,41 @@ namespace ToxArchiv
             var s2 = new Scanner(o, p); s2.RunRoots(levelList, false);
             if (p.Cancel) return null;
             keep.AddRange(s1.Recs); keep.AddRange(s2.Recs);
+
+            if (oldIdx != null)
+            {
+                // Verzeichnis nach denselben Regeln fortschreiben: neu gelesene Ebenen und entfallene Teilbäume ersetzen
+                var dirGone = new Dictionary<string, bool>(ci);
+                Func<string, bool> under = delegate (string d)
+                {
+                    bool v;
+                    if (!dirGone.TryGetValue(d, out v))
+                    {
+                        string t = d.TrimEnd('\\');
+                        v = gone.Contains(t) || (goneDirs && HasAncestorIn(t, gone, rootPrefix.Length));
+                        dirGone[d] = v;
+                    }
+                    return v;
+                };
+                var idx = new MetaIndex();
+                idx.Entries = new List<MetaIndex.Entry>(oldIdx.Entries.Count);
+                string lastDir = null; bool lastDrop = false;
+                foreach (MetaIndex.Entry e in oldIdx.Entries)
+                {
+                    if (!ReferenceEquals(e.Dir, lastDir)) { lastDir = e.Dir; lastDrop = levels.Contains(e.Dir) || under(e.Dir); }
+                    if (lastDrop || gone.Contains(Native.Join(e.Dir, e.Name))) continue;
+                    idx.Entries.Add(e);
+                }
+                foreach (var kv in oldIdx.Counts)
+                    if (!levels.Contains(kv.Key) && !under(kv.Key)) idx.Counts[kv.Key] = kv.Value;
+                foreach (Scanner s in new[] { s1, s2 })
+                {
+                    if (s.Index == null) continue;
+                    idx.Entries.AddRange(s.Index.Entries);
+                    foreach (var kv in s.Index.Counts) idx.Counts[kv.Key] = kv.Value;
+                }
+                newIdx = idx;
+            }
             // wieder in die Reihenfolge des Baums bringen (stabil: Befunde eines Ordners bleiben zusammen)
             return keep.OrderBy(r => IsSelf(r) ? r.FullPath : r.Dir, new TreeComparer()).ToList();
         }
@@ -459,7 +532,7 @@ namespace ToxArchiv
                     else
                     {
                         Files += c.Files; Dirs += c.Dirs; Bytes += c.Bytes;
-                        if (c.Recs != null || c.All != null) chunks.Add(c);
+                        if (c.Recs != null || c.All != null || c.Meta != null || c.Count > 0) chunks.Add(c);
                         if (recurse && c.Sub != null) foreach (string s in c.Sub) todo.Push(s);
                         p.Text = L.F("{0} Dateien, {1} Ordner geprüft – {2}", Files.ToString("N0"), Dirs.ToString("N0"), dir);
                     }
@@ -468,9 +541,77 @@ namespace ToxArchiv
             }
         }
 
+        // ---------- Befunde, die von Grenzwerten und Archivzielen abhängen ----------
+        public delegate void Adder(string cat, string problem, string dir, string name, bool isDir, long size, string detail);
+        public const string ByteName = "Name über 255 Bytes (macOS/Linux)";
+        public const string DotName = "Beginnt mit Punkt (iCloud)";
+        static readonly HashSet<string> LimitProblems = new HashSet<string>(StringComparer.Ordinal) { P.Many, P.Deep, P.Big, P.LongName, P.LongPath, ByteName, DotName };
+
+        /// <summary>true, wenn der Befund nur von Grenzwerten oder Archivzielen abhängt (und deshalb ohne neues Einlesen neu berechnet werden kann).</summary>
+        public static bool IsLimitProblem(string problem) { return LimitProblems.Contains(problem); }
+
+        static void CheckCount(Options o, string dir, int count, Adder add)
+        {
+            if (count > o.MaxItems)
+                add(C.Struct, P.Many, Native.ParentOf(dir) ?? "", Native.NameOf(dir), true, 0, L.F("{0} Elemente (Grenze {1})", count.ToString("N0"), o.MaxItems.ToString("N0")));
+        }
+
+        static void CheckDepth(Options o, string dir, bool dirIsRoot, string name, Adder add)
+        {
+            if (o.MaxDepth <= 0) return;
+            // Ebene des Ordners unterhalb des geprüften Ordners; gemeldet wird nur der erste Ordner jenseits der Grenze
+            int depth = 1;
+            if (!dirIsRoot) { depth++; for (int k = o.RootLen; k < dir.Length; k++) if (dir[k] == '\\') depth++; }
+            if (depth == o.MaxDepth + 1)
+                add(C.Struct, P.Deep, dir, name, true, 0, L.F("Ebene {0} (Grenze {1}) – alles darunter liegt ebenfalls zu tief", depth, o.MaxDepth));
+        }
+
+        static void CheckLimits(Options o, string dir, string name, bool isDir, long size, Adder add)
+        {
+            if (!isDir)
+            {
+                if (size > o.MaxSize) add(C.Struct, P.Big, dir, name, false, size, L.F("{0} (Grenze {1})", Fmt.Size(size), Fmt.Size(o.MaxSize)));
+                string stem, ext;
+                Rules.SplitExt(name, false, out stem, out ext);
+                if (stem.Length > o.MaxName) add(C.Struct, P.LongName, dir, name, false, size, L.F("{0} Zeichen ohne Endung (Grenze {1})", stem.Length, o.MaxName));
+            }
+            int plen = o.PrefixLen + (dir.Length + 1 + name.Length - o.RootLen);
+            if (dir.EndsWith("\\")) plen--;
+            if (plen > o.MaxPath) add(C.Struct, P.LongPath, dir, name, isDir, size, L.F("{0} Zeichen (Grenze {1})", plen, o.MaxPath));
+            if (o.ByteNames && name.Length > 85)
+            {
+                int bytes = Encoding.UTF8.GetByteCount(name);
+                if (bytes > 255) add(C.Struct, ByteName, dir, name, isDir, size, L.F("{0} Bytes – Umlaute und Sonderzeichen zählen mehrfach; bitte Namen kürzen", bytes));
+            }
+            if (o.ICloud && name.StartsWith(".")) add(C.Hint, DotName, dir, name, isDir, size, L.T("iCloud Drive synchronisiert solche Elemente nicht"));
+        }
+
+        /// <summary>
+        /// Berechnet die von Grenzwerten und Archivzielen abhängigen Befunde mit neuen Einstellungen neu – ohne den Ordner neu zu lesen.
+        /// Alle übrigen Befunde bleiben unverändert. o muss denselben Ordner (Root) und dieselbe Quarantäne (Exclude) haben wie beim Einlesen.
+        /// </summary>
+        public static List<Rec> Reevaluate(List<Rec> recs, MetaIndex idx, Options o)
+        {
+            var res = new List<Rec>(recs.Count);
+            foreach (Rec r in recs) if (!IsLimitProblem(r.Problem)) res.Add(r);
+            Adder add = delegate (string cat, string problem, string dir, string name, bool isDir, long size, string detail)
+            {
+                res.Add(new Rec { Cat = cat, Problem = problem, Dir = dir, Name = name, IsDir = isDir, Size = size, Detail = detail ?? "" });
+            };
+            foreach (var kv in idx.Counts) CheckCount(o, kv.Key, kv.Value, add);
+            string root = o.Root.TrimEnd('\\'), lastDir = null;
+            bool lastRoot = false;
+            foreach (MetaIndex.Entry e in idx.Entries)
+            {
+                if (!ReferenceEquals(e.Dir, lastDir)) { lastDir = e.Dir; lastRoot = string.Equals(e.Dir.TrimEnd('\\'), root, StringComparison.OrdinalIgnoreCase); }
+                if (e.IsDir) CheckDepth(o, e.Dir, lastRoot, e.Name, add);
+                if (!e.Junk) CheckLimits(o, e.Dir, e.Name, e.IsDir, e.Size, add);
+            }
+            return res.OrderBy(r => IsSelf(r) ? r.FullPath : r.Dir, new TreeComparer()).ToList();
+        }
+
         void ScanDir(string dir, Chunk c, List<KeyValuePair<string, string>> probs)
         {
-            int rootLen = o.RootLen;
             int err;
             List<FsEntry> list = Native.List(dir, out err);
             if (err != 0)
@@ -478,8 +619,9 @@ namespace ToxArchiv
                 c.Add(C.Access, Unreadable, Native.ParentOf(dir) ?? "", Native.NameOf(dir), true, 0, Native.ErrText(err));
                 if (list.Count == 0) return;
             }
-            if (list.Count > o.MaxItems)
-                c.Add(C.Struct, P.Many, Native.ParentOf(dir) ?? "", Native.NameOf(dir), true, 0, L.F("{0} Elemente (Grenze {1})", list.Count.ToString("N0"), o.MaxItems.ToString("N0")));
+            Adder add = c.Add;
+            if (list.Count > 0) c.Count = list.Count;
+            CheckCount(o, dir, list.Count, add);
             bool isRoot = string.Equals(dir.TrimEnd('\\'), o.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
             // leerer Ordner (der geprüfte Ordner selbst zählt nicht)
             if (err == 0 && list.Count == 0 && !isRoot)
@@ -524,15 +666,10 @@ namespace ToxArchiv
                     if (c.All == null) c.All = new List<FileItem>();
                     c.All.Add(new FileItem { Path = Native.Join(dir, name), Size = e.Size, WriteTime = e.WriteTime, Attr = e.Attr });
                 }
-                if (isDir && o.MaxDepth > 0)
-                {
-                    // Ebene des Ordners unterhalb des geprüften Ordners; gemeldet wird nur der erste Ordner jenseits der Grenze
-                    int depth = 1;
-                    if (!isRoot) { depth++; for (int k = rootLen; k < dir.Length; k++) if (dir[k] == '\\') depth++; }
-                    if (depth == o.MaxDepth + 1)
-                        c.Add(C.Struct, P.Deep, dir, name, true, 0, L.F("Ebene {0} (Grenze {1}) – alles darunter liegt ebenfalls zu tief", depth, o.MaxDepth));
-                }
+                if (isDir) CheckDepth(o, dir, isRoot, name, add);
                 string junk = Rules.JunkReason(name, isDir);
+                if (c.Meta == null) c.Meta = new List<MetaIndex.Entry>();
+                c.Meta.Add(new MetaIndex.Entry { Dir = dir, Name = name, Size = size, IsDir = isDir, Junk = junk != null });
                 if (junk != null)
                 {
                     c.Add(C.Junk, junk, dir, name, isDir, size, isDir ? L.T("Ordner samt Inhalt") : "");
@@ -558,23 +695,8 @@ namespace ToxArchiv
                     }
                 }
 
-                if (!isDir)
-                {
-                    if (e.Size == 0) c.Add(C.Hint, P.Zero, dir, name, false, 0, L.T("Bitte prüfen – manche leeren Dateien sind Absicht"));
-                    if (e.Size > o.MaxSize) c.Add(C.Struct, P.Big, dir, name, false, size, L.F("{0} (Grenze {1})", Fmt.Size(e.Size), Fmt.Size(o.MaxSize)));
-                    string stem, ext;
-                    Rules.SplitExt(name, false, out stem, out ext);
-                    if (stem.Length > o.MaxName) c.Add(C.Struct, P.LongName, dir, name, false, size, L.F("{0} Zeichen ohne Endung (Grenze {1})", stem.Length, o.MaxName));
-                }
-                int plen = o.PrefixLen + (dir.Length + 1 + name.Length - rootLen);
-                if (dir.EndsWith("\\")) plen--;
-                if (plen > o.MaxPath) c.Add(C.Struct, P.LongPath, dir, name, isDir, size, L.F("{0} Zeichen (Grenze {1})", plen, o.MaxPath));
-                if (o.ByteNames && name.Length > 85)
-                {
-                    int bytes = System.Text.Encoding.UTF8.GetByteCount(name);
-                    if (bytes > 255) c.Add(C.Struct, "Name über 255 Bytes (macOS/Linux)", dir, name, isDir, size, L.F("{0} Bytes – Umlaute und Sonderzeichen zählen mehrfach; bitte Namen kürzen", bytes));
-                }
-                if (o.ICloud && name.StartsWith(".")) c.Add(C.Hint, "Beginnt mit Punkt (iCloud)", dir, name, isDir, size, L.T("iCloud Drive synchronisiert solche Elemente nicht"));
+                if (!isDir && e.Size == 0) c.Add(C.Hint, P.Zero, dir, name, false, 0, L.T("Bitte prüfen – manche leeren Dateien sind Absicht"));
+                CheckLimits(o, dir, name, isDir, size, add);
 
                 if (!isDir && e.IsCloudPlaceholder)
                     c.Add(C.Hint, P.Online, dir, name, false, size, L.T("Nur online vorhanden – Prüfungen des Inhalts überspringen diese Datei, um keinen Download auszulösen"));

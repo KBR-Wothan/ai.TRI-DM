@@ -307,7 +307,14 @@ namespace ToxArchiv
             lims.Controls.Add(prefixPair);
             lblLimitNote.AutoSize = true; lblLimitNote.Margin = new Padding(12, 7, 3, 3); lblLimitNote.ForeColor = Color.FromArgb(0, 70, 140); lblLimitNote.Font = italicFont;
             lims.Controls.Add(lblLimitNote);
-            foreach (CheckBox c in TargetBoxes()) c.CheckedChanged += delegate { RecalcLimits(false); };
+            foreach (CheckBox c in TargetBoxes()) c.CheckedChanged += delegate { RecalcLimits(false); ScheduleReeval(); };
+            txtPrefix.TextChanged += delegate { ScheduleReeval(); };
+            reevalTimer.Tick += delegate
+            {
+                reevalTimer.Stop();
+                if (busy) { reevalTimer.Start(); return; }   // nach dem laufenden Vorgang nachholen
+                ReevaluateAsync();
+            };
             RecalcLimits(false);
             T(step2, "Wohin die Daten später archiviert werden. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. " +
                 "Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.");
@@ -551,7 +558,8 @@ namespace ToxArchiv
                 RecalcLimits(false);
                 BuildFnList();
                 Engine.CleanupQuarantine = Settings.GetBool("QuarantaeneAufraeumen", true);
-                scanStale = true; scanCached = false;
+                // nur ein anderer Quarantäne-Ordner verlangt neues Einlesen (er wird beim Einlesen übersprungen); Grenzwerte werden neu bewertet
+                if (scanOpt == null || !string.Equals(QuarDir(), scanOpt.Exclude, StringComparison.OrdinalIgnoreCase)) { scanStale = true; scanCached = false; }
                 if (f.LanguageChanged) { RestartRequested = true; Close(); }
             }
         }
@@ -678,6 +686,7 @@ namespace ToxArchiv
             lim.Reset.Visible = false; lim.Reset.Margin = new Padding(2, 3, 0, 3); lim.Reset.Padding = new Padding(1, 0, 1, 0);
             T(lim.Reset, "Setzt den Wert auf den zurück, der sich aus den angekreuzten Archivzielen ergibt.");
             UiUtil.Hint(tip, lim.Lbl, hint); UiUtil.Hint(tip, n, hint);
+            n.ValueChanged += delegate { ScheduleReeval(); };
             n.ValueChanged += delegate
             {
                 if (lim.Setting || applyingProfile) return;
@@ -1302,6 +1311,22 @@ namespace ToxArchiv
         {
             var o = new Options();
             o.Root = check.Path;
+            ReadLimits(o);
+            o.Exclude = QuarDir();
+            return o;
+        }
+
+        /// <summary>Einstellungen wie beim Einlesen von basis (Ordner, Quarantäne, Tiefenprüfung), aber mit den Grenzwerten und Archivzielen von jetzt.</summary>
+        Options LimitOptions(Options basis)
+        {
+            var o = new Options();
+            o.Root = basis.Root; o.Exclude = basis.Exclude; o.Deep = basis.Deep;
+            ReadLimits(o);
+            return o;
+        }
+
+        void ReadLimits(Options o)
+        {
             o.MaxPath = (int)numPath.Value; o.MaxName = (int)numName.Value; o.MaxItems = (int)numItems.Value; o.MaxDepth = (int)numDepth.Value;
             o.MaxSize = (long)numSize.Value << 30;
             o.PrefixLen = txtPrefix.Text.Trim().Length;
@@ -1310,8 +1335,82 @@ namespace ToxArchiv
             o.ByteNames = cbMac.Checked || cbLinux.Checked;
             // FAT32 fasst höchstens 4 GB minus 1 Byte je Datei
             if (cbFat.Checked && o.MaxSize >= (4L << 30)) o.MaxSize = (4L << 30) - 1;
-            o.Exclude = QuarDir();
-            return o;
+        }
+
+        // ---------- Neubewertung nach geänderten Grenzwerten oder Archivzielen ----------
+        readonly System.Windows.Forms.Timer reevalTimer = new System.Windows.Forms.Timer { Interval = 400 };
+        int reevalSeq;
+        /// <summary>true, wenn die Tabelle gerade die Befundliste des Einlesens zeigt (nicht eine Ergebnis- oder Teilliste).</summary>
+        bool shownScan;
+
+        void ScheduleReeval()
+        {
+            if (scan == null) return;
+            reevalTimer.Stop(); reevalTimer.Start();
+        }
+
+        bool CanReevaluate() { return scan != null && !scanStale && scan.Index != null && scanOpt != null && scanRoot != null; }
+
+        /// <summary>Rechnet die Befundliste im Hintergrund mit den aktuellen Grenzwerten neu, ohne den Ordner zu lesen.</summary>
+        void ReevaluateAsync()
+        {
+            if (scan == null || scanStale || scanOpt == null) return;
+            Options o = LimitOptions(scanOpt);
+            if (o.Key() == scanKey) return;
+            if (scan.Index == null)
+            {
+                lblStatus.Text = L.T("Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Prüfe auf Archivprobleme“ ausführen.");
+                return;
+            }
+            int seq = ++reevalSeq;
+            Scanner cur = scan;
+            lblStatus.Text = L.T("Bewerte die Befundliste mit den geänderten Grenzwerten neu …");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<Rec> recs;
+                try { recs = Scanner.Reevaluate(cur.Recs, cur.Index, o); }
+                catch (Exception) { return; }
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        if (seq != reevalSeq || busy || !ReferenceEquals(scan, cur) || IsDisposed) return;
+                        ApplyReeval(cur, recs, o);
+                    });
+                }
+                catch (Exception) { }
+            });
+        }
+
+        /// <summary>Vor einer Funktion: Befundliste sofort auf die aktuellen Grenzwerte bringen, statt neu einzulesen. true = passt jetzt.</summary>
+        bool ReevaluateNow(Options want)
+        {
+            if (scan == null || scanStale || !string.Equals(scanRoot, want.Root, StringComparison.OrdinalIgnoreCase)) return false;
+            if (scanKey == want.Key()) return true;
+            if (!CanReevaluate()) return false;
+            Options o = LimitOptions(scanOpt);
+            if (o.Key() != want.Key()) return false;   // anderer Ordner oder andere Quarantäne: neu einlesen
+            reevalSeq++; reevalTimer.Stop();
+            Cursor = Cursors.WaitCursor;
+            try { ApplyReeval(scan, Scanner.Reevaluate(scan.Recs, scan.Index, o), o); }
+            finally { Cursor = Cursors.Default; }
+            return true;
+        }
+
+        void ApplyReeval(Scanner cur, List<Rec> recs, Options o)
+        {
+            var n = new Scanner(o, null);
+            n.Recs = recs; n.Index = cur.Index; n.Files = cur.Files; n.Dirs = cur.Dirs; n.Bytes = cur.Bytes; n.Duration = cur.Duration;
+            int before = cur.Recs.Count;
+            scan = n; scanOpt = o; scanKey = o.Key(); cached = null;
+            DateTime time = scanTime;
+            ThreadPool.QueueUserWorkItem(delegate { ScanCache.Save(n, o, time); });
+            if (shownScan)
+            {
+                ShowRecs(recs, ScanHeadline() + " · " + L.T("mit geänderten Grenzwerten neu bewertet"), true);
+                shownScan = true;
+            }
+            lblStatus.Text = L.F("Mit den geänderten Grenzwerten neu bewertet – ohne neues Einlesen: {0} → {1} Befunde.", before.ToString("N0"), recs.Count.ToString("N0"));
         }
 
         static string FnName(Fn fn) { return L.T(FnKey(fn)); }
@@ -1345,13 +1444,15 @@ namespace ToxArchiv
             Options opt = ReadOptions();
             opt.Deep = fn == Fn.Deep || (fn == Fn.Toxic && cbDeep.Checked);
             if (IsContentFn(fn)) { StartContent(fn, opt); return; }
-            bool reuse = modifying && scan != null && !scanStale && scanKey == opt.Key();
-            // Gespeicherte Liste passt erst jetzt (Grenzwerte wurden nach der Pfadeingabe eingestellt)?
-            if (modifying && !reuse && cached != null && cached.Key == opt.Key() &&
-                string.Equals(cached.Root, opt.Root, StringComparison.OrdinalIgnoreCase))
+            reevalSeq++;   // eine noch laufende Neubewertung im Hintergrund nicht mehr übernehmen
+            // Grenzwerte geändert, aber derselbe Ordner: Liste neu bewerten statt neu einlesen
+            bool reuse = modifying && scan != null && !scanStale && (scanKey == opt.Key() || ReevaluateNow(opt));
+            // Gespeicherte Liste passt erst jetzt (Grenzwerte wurden nach der Pfadeingabe eingestellt) oder lässt sich passend neu bewerten?
+            if (modifying && !reuse && cached != null && string.Equals(cached.Root, opt.Root, StringComparison.OrdinalIgnoreCase) &&
+                (cached.Key == opt.Key() || (cached.Scan.Index != null && cached.Opt != null && LimitOptions(cached.Opt).Key() == opt.Key())))
             {
                 UseCached(cached);
-                reuse = true;
+                reuse = ReevaluateNow(opt);
             }
             if (reuse && scanCached)
             {
@@ -1387,7 +1488,8 @@ namespace ToxArchiv
         {
             scan = c.Scan; scanKey = c.Key; scanRoot = c.Root; scanStale = false; scanDeep = c.Deep;
             scanTime = c.Time; scanCached = true;
-            scanOpt = ReadOptions(); scanOpt.Deep = c.Deep;
+            if (c.Opt != null) scanOpt = c.Opt;
+            else { scanOpt = ReadOptions(); scanOpt.Deep = c.Deep; }
         }
 
         /// <summary>
@@ -1409,10 +1511,11 @@ namespace ToxArchiv
             {
                 try
                 {
-                    List<Rec> recs = Scanner.Merge(cur.Recs, changed, o, p);
+                    MetaIndex idx;
+                    List<Rec> recs = Scanner.Merge(cur.Recs, cur.Index, changed, o, p, out idx);
                     if (recs == null || p.Cancel) return;
                     var n = new Scanner(o, p);
-                    n.Recs = recs; n.Files = cur.Files; n.Dirs = cur.Dirs; n.Bytes = cur.Bytes;
+                    n.Recs = recs; n.Index = idx; n.Files = cur.Files; n.Dirs = cur.Dirs; n.Bytes = cur.Bytes;
                     ScanCache.Save(n, o, time);
                     next = n;
                 }
@@ -1437,14 +1540,19 @@ namespace ToxArchiv
             // Liste dieses Ordners ist schon da (gerade eingelesen oder bereits geladen)
             if (scan != null && !scanStale && string.Equals(scanRoot, check.Path, StringComparison.OrdinalIgnoreCase)) return;
             string when = cached.Time.ToString("g");
-            if (cached.Key != ReadOptions().Key())
+            Options want = ReadOptions();
+            bool reeval = cached.Key != want.Key();
+            if (reeval && (cached.Scan.Index == null || cached.Opt == null || LimitOptions(cached.Opt).Key() != want.Key()))
             {
                 lblStatus.Text = L.F("Für diesen Ordner gibt es eine gespeicherte Befundliste vom {0}, aber mit anderen Grenzwerten oder Zielen – sie wird erst verwendet, wenn die Einstellungen wieder passen.", when);
                 return;
             }
             UseCached(cached);
+            if (reeval) ReevaluateNow(want);
             ShowRecs(scan.Recs, L.F("Gespeicherter Stand vom {0}", when) + " · " + ScanHeadline());
-            lblStatus.Text = L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.", when);
+            lblStatus.Text = reeval
+                ? L.F("Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.", when)
+                : L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.", when);
         }
 
         /// <summary>Der Datenbestand wurde verändert: Liste im Speicher und auf der Platte gilt nicht mehr.</summary>
@@ -1837,6 +1945,18 @@ namespace ToxArchiv
                         Application.DoEvents();
                         SaveShot(this, ShotFile);
                     }
+                    else if (ShotDialog != null && ShotDialog.StartsWith("reeval:"))
+                    {
+                        // Testmodus: reeval:<Max. Dateiname>[+filter] – Grenzwert nach dem Einlesen ändern und die neu bewertete Liste fotografieren
+                        string[] parts = ShotDialog.Substring(7).Split('+');
+                        if (parts.Contains("filter")) view.SetFilter(C.Struct, P.LongName);
+                        numName.Value = int.Parse(parts[0]);
+                        var t4 = new System.Windows.Forms.Timer();
+                        t4.Interval = 2000;
+                        t4.Tick += delegate { t4.Stop(); SaveShot(this, ShotFile); Close(); };
+                        t4.Start();
+                        return;
+                    }
                     else if (ShotDialog == "filter")
                     {
                         // Testmodus: zwei Probleme anhaken, Liste aufklappen und den Bildschirm abfotografieren (DrawToBitmap zeigt die Liste nicht)
@@ -1907,6 +2027,7 @@ namespace ToxArchiv
             if (gridSum.Rows.Count > 0) gridSum.Rows[0].Selected = true;
             sumLoading = false;
             shown = recs;
+            shownScan = scan != null && ReferenceEquals(recs, scan.Recs);
             if (keepFilter) view.SetDataKeepFilter(recs); else view.SetData(recs);
         }
 
@@ -1994,6 +2115,7 @@ namespace ToxArchiv
             catch (Exception ex) { UiUtil.Box(this, L.T("Die CSV-Datei konnte nicht geschrieben werden:") + "\r\n" + ex.Message, "CSV", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             string head = ResultHeadline(title, res);
             ShowRecs(rest, head + " · " + L.F("verbleibende Befunde: {0}", rest.Count.ToString("N0")), true);
+            shownScan = true;   // Rest der Befundliste: bei geänderten Grenzwerten durch die neu bewertete Liste ersetzen
             lblStatus.Text = head + (csv != null ? " · " + L.F("Ergebnis gespeichert: {0}", csv) : "");
             string skipWord = L.T("Übersprungen"), cancelWord = L.T("Abgebrochen");
             var failed = res.Where(r => r.Cat == C.ResErr || (r.Cat == C.ResSkip && (r.Status.StartsWith(skipWord) || r.Status.StartsWith(cancelWord)))).ToList();
