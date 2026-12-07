@@ -445,7 +445,10 @@ namespace ToxArchiv
             string q = txt.Text; int sc = sortCol; bool sa = sortAsc;
             data = recs ?? new List<Rec>();
             loading = true;
-            FillAll();
+            // gewählte Werte bleiben wählbar, auch wenn sie gerade keine Einträge haben (z. B. nach dem Lockern eines Grenzwerts)
+            cbCat.SetItems(data.Select(r => r.Cat).Concat(cat).Distinct());
+            cbProb.SetItems(data.Select(r => r.Problem).Concat(prob).Distinct());
+            cbTyp.SetItems(data.Select(r => r.Typ).Concat(typ).Distinct());
             cbCat.SetSelected(cat); cbProb.SetSelected(prob); cbTyp.SetSelected(typ);
             txt.Text = q;
             timer.Stop();

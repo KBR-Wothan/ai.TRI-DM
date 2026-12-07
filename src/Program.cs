@@ -69,6 +69,41 @@ namespace ToxArchiv
                 var sc = new Scanner(o, p);
                 sc.Collect = true;
                 sc.Run();
+                // Test: reeval=maxname:60,maxpath:200,… berechnet die Befunde mit anderen Grenzwerten neu und vergleicht mit frischem Einlesen
+                // (Rückgabe 8 = Abweichung, Unterschiede in <csv>.diff)
+                if (kv.ContainsKey("reeval"))
+                {
+                    var o2 = new Options { Root = o.Root, MaxPath = o.MaxPath, MaxName = o.MaxName, MaxItems = o.MaxItems, MaxDepth = o.MaxDepth, MaxSize = o.MaxSize,
+                        PrefixLen = o.PrefixLen, ICloud = o.ICloud, ByteNames = o.ByteNames, Exclude = o.Exclude };
+                    foreach (string part in kv["reeval"].Split(','))
+                    {
+                        string[] x = part.Split(':');
+                        switch (x[0])
+                        {
+                            case "maxpath": o2.MaxPath = int.Parse(x[1]); break;
+                            case "maxname": o2.MaxName = int.Parse(x[1]); break;
+                            case "maxitems": o2.MaxItems = int.Parse(x[1]); break;
+                            case "maxdepth": o2.MaxDepth = int.Parse(x[1]); break;
+                            case "maxsize": o2.MaxSize = long.Parse(x[1]); break;
+                            case "prefix": o2.PrefixLen = int.Parse(x[1]); break;
+                            case "icloud": o2.ICloud = x[1] == "1"; break;
+                            case "bytes": o2.ByteNames = x[1] == "1"; break;
+                        }
+                    }
+                    Scanner basis = sc;
+                    if (kv.ContainsKey("viacache"))
+                    {
+                        // über die gespeicherte Befundliste: speichern, wieder laden und mit dem geladenen Verzeichnis neu bewerten
+                        ScanCache.Save(sc, o, DateTime.Now);
+                        CachedScan cs = ScanCache.Load(o.Root);
+                        if (cs == null || cs.Scan.Index == null || cs.Opt == null || cs.Opt.Key() != o.Key()) return 10;
+                        basis = cs.Scan;
+                    }
+                    List<Rec> re = Scanner.Reevaluate(basis.Recs, basis.Index, o2);
+                    var fresh2 = new Scanner(o2, new Progress()); fresh2.Run();
+                    Csv.Write("reeval", re, exeDir, csv);
+                    return SameRecs(re, fresh2.Recs, csv ?? Path.Combine(exeDir, "reeval")) ? 0 : 8;
+                }
                 var abbr = Rules.LoadAbbr(exeDir);
                 bool online = kv.ContainsKey("online");
                 var probs = new List<Rec>();
@@ -132,11 +167,14 @@ namespace ToxArchiv
                 // Test: verify=1 vergleicht die fortgeschriebene Befundliste mit einem vollständigen Neu-Einlesen (Rückgabe 5 = Abweichung, 6 = nicht fortschreibbar)
                 if (kv.ContainsKey("verify") && !object.ReferenceEquals(res, sc.Recs))
                 {
-                    List<Rec> merged = Scanner.Merge(sc.Recs, res.Where(r => r.Cat != C.ResSkip).ToList(), o, p);
+                    MetaIndex mergedIdx;
+                    List<Rec> merged = Scanner.Merge(sc.Recs, sc.Index, res.Where(r => r.Cat != C.ResSkip).ToList(), o, p, out mergedIdx);
                     var fresh = new Scanner(o, new Progress());
                     fresh.Run();
                     Csv.Write(fn, res, exeDir, csv);
                     if (merged == null) return 6;
+                    // das fortgeschriebene Verzeichnis muss dieselben Befunde ergeben wie frisches Einlesen (Rückgabe 9 = Abweichung)
+                    if (mergedIdx == null || !SameRecs(Scanner.Reevaluate(merged, mergedIdx, o), fresh.Recs, (csv ?? Path.Combine(exeDir, "verify")) + ".idx")) return 9;
                     Func<Rec, string> key = r => r.Cat + "\t" + r.Problem + "\t" + r.Dir + "\t" + r.Name + "\t" + r.IsDir + "\t" + r.Size + "\t" + r.Detail;
                     List<string> ma = merged.Select(key).ToList(), fb = fresh.Recs.Select(key).ToList();
                     if (!ma.SequenceEqual(fb))
@@ -151,6 +189,18 @@ namespace ToxArchiv
             }
             Csv.Write(fn, res, exeDir, csv);
             return 0;
+        }
+
+        /// <summary>Vergleicht zwei Befundlisten unabhängig von der Reihenfolge; Unterschiede landen in &lt;file&gt;.diff.</summary>
+        static bool SameRecs(List<Rec> a, List<Rec> b, string file)
+        {
+            Func<Rec, string> key = r => r.Cat + "\t" + r.Problem + "\t" + r.Dir + "\t" + r.Name + "\t" + r.IsDir + "\t" + r.Size + "\t" + r.Detail;
+            List<string> ka = a.Select(key).OrderBy(s => s, StringComparer.Ordinal).ToList(), kb = b.Select(key).OrderBy(s => s, StringComparer.Ordinal).ToList();
+            if (ka.SequenceEqual(kb)) return true;
+            var d = ka.Except(kb).Select(s => "- " + s).Concat(kb.Except(ka).Select(s => "+ " + s)).ToList();
+            d.Insert(0, ka.Count + " / " + kb.Count);
+            File.WriteAllLines(file + ".diff", d.ToArray());
+            return false;
         }
     }
 }

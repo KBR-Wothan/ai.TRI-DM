@@ -14,6 +14,8 @@ namespace ToxArchiv
         public bool Deep;
         public DateTime Time;
         public Scanner Scan;
+        /// <summary>Einstellungen beim Einlesen (für die Neubewertung mit anderen Grenzwerten).</summary>
+        public Options Opt;
     }
 
     /// <summary>
@@ -22,7 +24,7 @@ namespace ToxArchiv
     /// </summary>
     public static class ScanCache
     {
-        const int Magic = 0x32415343; // "CSA2" (ab hier: leere Ordner, Ordnertiefe, Cloud-Platzhalter auch ohne Tiefenprüfung)
+        const int Magic = 0x33415343; // "CSA3" (ab hier: Einstellungen und Verzeichnis aller Einträge für die Neubewertung)
 
         static string Folder()
         {
@@ -78,6 +80,27 @@ namespace ToxArchiv
                         if (!same) { w.Write(r.Dir); lastDir = r.Dir; }
                         w.Write(r.Cat); w.Write(r.Problem); w.Write(r.Name); w.Write(r.Detail); w.Write(r.Size);
                     }
+                    // Einstellungen beim Einlesen
+                    w.Write(o.MaxPath); w.Write(o.MaxName); w.Write(o.MaxItems); w.Write(o.MaxDepth); w.Write(o.PrefixLen); w.Write(o.MaxSize);
+                    w.Write(o.ICloud); w.Write(o.ByteNames); w.Write(o.Exclude ?? "");
+                    // Verzeichnis aller Einträge (fehlt es, ist keine Neubewertung möglich)
+                    MetaIndex idx = sc.Index;
+                    w.Write(idx != null);
+                    if (idx != null)
+                    {
+                        w.Write(idx.Entries.Count);
+                        lastDir = null;
+                        foreach (MetaIndex.Entry e in idx.Entries)
+                        {
+                            bool same = lastDir != null && ReferenceEquals(e.Dir, lastDir);
+                            w.Write((byte)((e.IsDir ? 1 : 0) | (same ? 2 : 0) | (e.Junk ? 4 : 0)));
+                            if (!same) { w.Write(e.Dir); lastDir = e.Dir; }
+                            w.Write(e.Name);
+                            if (!e.IsDir) w.Write(e.Size);
+                        }
+                        w.Write(idx.Counts.Count);
+                        foreach (var kv in idx.Counts) { w.Write(kv.Key); w.Write(kv.Value); }
+                    }
                 }
                 if (File.Exists(file)) File.Delete(file);
                 File.Move(tmp, file);
@@ -119,6 +142,32 @@ namespace ToxArchiv
                         r.Cat = Pool(pool, rd.ReadString()); r.Problem = Pool(pool, rd.ReadString());
                         r.Name = rd.ReadString(); r.Detail = Pool(pool, rd.ReadString()); r.Size = rd.ReadInt64();
                         sc.Recs.Add(r);
+                    }
+                    var o = new Options();
+                    o.Root = c.Root; o.Deep = c.Deep;
+                    o.MaxPath = rd.ReadInt32(); o.MaxName = rd.ReadInt32(); o.MaxItems = rd.ReadInt32(); o.MaxDepth = rd.ReadInt32(); o.PrefixLen = rd.ReadInt32(); o.MaxSize = rd.ReadInt64();
+                    o.ICloud = rd.ReadBoolean(); o.ByteNames = rd.ReadBoolean();
+                    string ex = rd.ReadString(); o.Exclude = ex.Length == 0 ? null : ex;
+                    c.Opt = o;
+                    if (rd.ReadBoolean())
+                    {
+                        int m = rd.ReadInt32();
+                        if (m < 0) return null;
+                        var idx = new MetaIndex();
+                        idx.Entries = new List<MetaIndex.Entry>(m);
+                        lastDir = "";
+                        for (int i = 0; i < m; i++)
+                        {
+                            byte f = rd.ReadByte();
+                            if ((f & 2) == 0) lastDir = rd.ReadString();
+                            var e = new MetaIndex.Entry { Dir = lastDir, IsDir = (f & 1) != 0, Junk = (f & 4) != 0 };
+                            e.Name = rd.ReadString();
+                            if (!e.IsDir) e.Size = rd.ReadInt64();
+                            idx.Entries.Add(e);
+                        }
+                        int k = rd.ReadInt32();
+                        for (int i = 0; i < k; i++) { string d = rd.ReadString(); idx.Counts[d] = rd.ReadInt32(); }
+                        sc.Index = idx;
                     }
                     c.Scan = sc;
                     return c;

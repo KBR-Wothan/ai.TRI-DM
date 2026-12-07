@@ -737,3 +737,9 @@
 1077	Pokazuje tylko znaleziska z zaznaczonych kategorii: śmieci, problem z nazwą, struktura lub wskazówka. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
 1078	Pokazuje tylko znaleziska z zaznaczonymi problemami, np. „Zbyt długa nazwa pliku” i „Zbyt długa ścieżka”. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
 1079	Pokazuje tylko znaleziska z zaznaczonymi rozszerzeniami plików. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
+1080	Lista znalezisk nie pasuje już do limitów – aby ją odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
+1081	Ponowna ocena listy znalezisk ze zmienionymi limitami …
+1082	ponownie oceniona ze zmienionymi limitami
+1083	Ponownie oceniono ze zmienionymi limitami – bez ponownego wczytywania: {0} → {1} znalezisk.
+1084	Wczytano zapisaną listę znalezisk z {0} i ponownie oceniono ją z bieżącymi limitami – bez ponownego wczytywania. Aby odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
+1090	Późniejsza zmiana limitów: po zmianie limitów, miejsc archiwizacji lub folderu docelowego program od razu ponownie ocenia listę znalezisk – bez ponownego wczytywania folderu. Filtry i sortowanie zostają zachowane.
