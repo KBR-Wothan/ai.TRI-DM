@@ -337,11 +337,8 @@
 479	Codage des accents (Mac/NFD)
 480	Les lettres accentuées sont enregistrées sous forme décomposée
 504	Catégorie :
-505	N'affiche que les résultats d'une catégorie : fichiers inutiles, problème de nom, structure ou remarque.
 506	Problème :
-507	N'affiche que les résultats présentant exactement ce problème, p. ex. « Nom de fichier trop long ».
 508	Type de fichier :
-509	N'affiche que les résultats ayant cette extension.
 510	Chemin/nom contient :
 511	N'affiche que les résultats dont le nom ou le dossier contient ce texte. La casse n'a pas d'importance.
 512	Réinitialiser les filtres
@@ -736,3 +733,7 @@
 1069	Demande de suggestions à Claude …
 1070	Les suggestions des règles sont utilisées.
 1071	{0} suggestions proviennent de Claude (colonne « Motif » : « Suggestion de l'IA ») – veuillez les vérifier avec une attention particulière.
+1076	{0} sélectionnés
+1077	N'affiche que les constats des catégories cochées : fichiers inutiles, problème de nom, structure ou remarque. Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
+1078	N'affiche que les constats présentant les problèmes cochés, p. ex. « Nom de fichier trop long » et « Chemin trop long ». Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
+1079	N'affiche que les constats avec les extensions de fichier cochées. Plusieurs coches sont possibles ; « (tous) » supprime le filtre.

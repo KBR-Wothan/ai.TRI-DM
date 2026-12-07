@@ -337,11 +337,8 @@
 479	Kodowanie znaków diakrytycznych (Mac/NFD)
 480	Litery ze znakami diakrytycznymi są zapisane w postaci rozłożonej
 504	Kategoria:
-505	Pokazuje tylko znaleziska z jednej kategorii: śmieci, problem z nazwą, struktura lub wskazówka.
 506	Problem:
-507	Pokazuje tylko znaleziska z dokładnie tym problemem, np. „Zbyt długa nazwa pliku”.
 508	Typ pliku:
-509	Pokazuje tylko znaleziska z tym rozszerzeniem.
 510	Ścieżka/nazwa zawiera:
 511	Pokazuje tylko znaleziska, których nazwa lub folder zawiera ten tekst. Wielkość liter nie ma znaczenia.
 512	Wyczyść filtry
@@ -736,3 +733,7 @@
 1069	Pytanie Claude o propozycje …
 1070	Używane są propozycje reguł.
 1071	{0} propozycji pochodzi od Claude (kolumna „Powód”: „Propozycja AI”) – sprawdź je szczególnie dokładnie.
+1076	Wybrano: {0}
+1077	Pokazuje tylko znaleziska z zaznaczonych kategorii: śmieci, problem z nazwą, struktura lub wskazówka. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
+1078	Pokazuje tylko znaleziska z zaznaczonymi problemami, np. „Zbyt długa nazwa pliku” i „Zbyt długa ścieżka”. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
+1079	Pokazuje tylko znaleziska z zaznaczonymi rozszerzeniami plików. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.

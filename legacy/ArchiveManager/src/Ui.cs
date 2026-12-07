@@ -136,23 +136,177 @@ namespace ToxArchiv
         }
     }
 
+    /// <summary>
+    /// Auswahlfeld mit Mehrfachauswahl: sieht aus wie ein Dropdown, klappt eine Liste mit Häkchen auf.
+    /// Keine Auswahl bedeutet „(alle)“. Schlüssel sind die deutschen Texte, angezeigt wird die Übersetzung.
+    /// </summary>
+    public sealed class MultiPick : Control
+    {
+        sealed class Item
+        {
+            public readonly string Key, Text;
+            public Item(string key) { Key = key; Text = key == null ? L.T("(alle)") : L.T(key); }
+            public override string ToString() { return Text; }
+        }
+
+        readonly List<Item> items = new List<Item>();
+        readonly HashSet<string> sel = new HashSet<string>(StringComparer.Ordinal);
+        ToolStripDropDown drop;
+        Font bold;
+        bool hot;
+        public int DropDownWidth;
+        /// <summary>Ausgelöst, wenn sich die Auswahl durch den Benutzer ändert.</summary>
+        public event EventHandler SelectionChanged;
+
+        public MultiPick()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            TabStop = true;
+            Height = PreferredHeight;
+        }
+
+        int PreferredHeight { get { return Font.Height + 10; } }
+        protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Height = PreferredHeight; }
+        protected override Size DefaultSize { get { return new Size(150, 23); } }
+
+        /// <summary>Gewählte Schlüssel; leer = alle.</summary>
+        public HashSet<string> Selected { get { return new HashSet<string>(sel, StringComparer.Ordinal); } }
+
+        public void SetItems(IEnumerable<string> keys)
+        {
+            items.Clear();
+            foreach (Item it in keys.Select(k => new Item(k)).OrderBy(i => i.Text, StringComparer.CurrentCultureIgnoreCase)) items.Add(it);
+            sel.RemoveWhere(k => !items.Any(i => i.Key == k));
+            UpdateText();
+        }
+
+        /// <summary>Setzt die Auswahl ohne SelectionChanged; null oder leer = alle. Unbekannte Schlüssel werden ignoriert.</summary>
+        public void SetSelected(IEnumerable<string> keys)
+        {
+            sel.Clear();
+            if (keys != null) foreach (string k in keys) if (k != null && items.Any(i => i.Key == k)) sel.Add(k);
+            if (sel.Count == items.Count && items.Count > 1) sel.Clear();
+            UpdateText();
+        }
+
+        public bool Matches(string key) { return sel.Count == 0 || sel.Contains(key); }
+
+        void UpdateText()
+        {
+            if (sel.Count == 0) Text = L.T("(alle)");
+            else if (sel.Count == 1) Text = items.First(i => sel.Contains(i.Key)).Text;
+            else
+            {
+                string joined = string.Join(", ", items.Where(i => sel.Contains(i.Key)).Select(i => i.Text));
+                Text = TextRenderer.MeasureText(joined, Font).Width <= Width - 26 ? joined : L.F("{0} ausgewählt", sel.Count);
+            }
+            Invalidate();
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); UpdateText(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var r = ClientRectangle;
+            var state = !Enabled ? System.Windows.Forms.VisualStyles.ComboBoxState.Disabled
+                : hot || (drop != null && drop.Visible) ? System.Windows.Forms.VisualStyles.ComboBoxState.Hot
+                : System.Windows.Forms.VisualStyles.ComboBoxState.Normal;
+            int bw = SystemInformation.VerticalScrollBarWidth;
+            if (ComboBoxRenderer.IsSupported)
+            {
+                ComboBoxRenderer.DrawTextBox(e.Graphics, r, state);
+                ComboBoxRenderer.DrawDropDownButton(e.Graphics, new Rectangle(r.Right - bw - 1, r.Top + 1, bw, r.Height - 2), state);
+            }
+            else
+            {
+                e.Graphics.FillRectangle(SystemBrushes.Window, r);
+                ControlPaint.DrawBorder3D(e.Graphics, r, Border3DStyle.Sunken);
+                ControlPaint.DrawComboButton(e.Graphics, new Rectangle(r.Right - bw - 2, r.Top + 2, bw, r.Height - 4), ButtonState.Normal);
+            }
+            var tr = new Rectangle(r.Left + 4, r.Top, r.Width - bw - 8, r.Height);
+            Color fc = !Enabled ? SystemColors.GrayText : sel.Count > 0 ? Color.FromArgb(0, 70, 140) : ForeColor;
+            if (bold == null || bold.Size != Font.Size) bold = new Font(Font, FontStyle.Bold);
+            TextRenderer.DrawText(e.Graphics, Text, sel.Count > 0 ? bold : Font, tr, fc,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, new Rectangle(r.Left + 2, r.Top + 3, r.Width - bw - 5, r.Height - 6));
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hot = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hot = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            Focus();
+            if (drop != null && drop.Visible) drop.Close(); else Open();
+        }
+
+        protected override bool IsInputKey(Keys k) { return k == Keys.Down || k == Keys.Space || k == Keys.F4 || base.IsInputKey(k); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.F4 || e.KeyCode == Keys.Space || (e.KeyCode == Keys.Down && e.Alt) || e.KeyCode == Keys.Down) { e.Handled = true; Open(); }
+        }
+
+        public void ShowList() { Open(); }
+
+        void Open()
+        {
+            if (!Enabled || items.Count == 0) return;
+            var list = new CheckedListBox();
+            list.CheckOnClick = true; list.BorderStyle = BorderStyle.None; list.IntegralHeight = false; list.Font = Font;
+            list.Items.Add(new Item(null), sel.Count == 0);
+            foreach (Item it in items) list.Items.Add(it, sel.Contains(it.Key));
+            int rows = Math.Min(list.Items.Count, 20);
+            int w = Math.Max(Width, DropDownWidth);
+            foreach (Item it in items) w = Math.Max(w, TextRenderer.MeasureText(it.Text, Font).Width + 40);
+            list.Size = new Size(Math.Min(w, 600), rows * list.ItemHeight + 4);
+            bool busy = false;
+            list.ItemCheck += delegate (object s, ItemCheckEventArgs e)
+            {
+                if (busy) return;
+                busy = true;
+                BeginInvoke((Action)delegate
+                {
+                    if (e.Index == 0)
+                    {
+                        // „(alle)“ angeklickt: alle Häkchen weg, „(alle)“ bleibt gesetzt
+                        for (int i = 1; i < list.Items.Count; i++) list.SetItemChecked(i, false);
+                        list.SetItemChecked(0, true);
+                        sel.Clear();
+                    }
+                    else
+                    {
+                        sel.Clear();
+                        for (int i = 1; i < list.Items.Count; i++) if (list.GetItemChecked(i)) sel.Add(((Item)list.Items[i]).Key);
+                        if (sel.Count == 0) for (int i = 1; i < list.Items.Count; i++) list.SetItemChecked(i, false);
+                        list.SetItemChecked(0, sel.Count == 0);
+                    }
+                    busy = false;
+                    UpdateText();
+                    if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
+                });
+            };
+            var host = new ToolStripControlHost(list);
+            host.Margin = Padding.Empty; host.Padding = Padding.Empty; host.AutoSize = false; host.Size = list.Size;
+            drop = new ToolStripDropDown();
+            drop.Padding = new Padding(1); drop.AutoClose = true; drop.Items.Add(host);
+            drop.Closed += delegate { Invalidate(); };
+            drop.Show(this, new Point(0, Height));
+            list.Focus();
+        }
+    }
+
     /// <summary>Filterbare, sortierbare Tabelle für Befunde und Ergebnisse.</summary>
     public class RecView : UserControl
     {
-        /// <summary>Filtereintrag: intern der deutsche Schlüssel, angezeigt wird die Übersetzung.</summary>
-        class Opt
-        {
-            public readonly string Key;
-            readonly string text;
-            public Opt(string key) { Key = key; text = key == null ? L.T("(alle)") : L.T(key); }
-            public override string ToString() { return text; }
-        }
-
-        static string KeyOf(ComboBox cb) { var o = cb.SelectedItem as Opt; return o == null ? null : o.Key; }
-
         List<Rec> data = new List<Rec>();
         List<Rec> view = new List<Rec>();
-        readonly ComboBox cbCat = new ComboBox(), cbProb = new ComboBox(), cbTyp = new ComboBox();
+        readonly MultiPick cbCat = new MultiPick(), cbProb = new MultiPick(), cbTyp = new MultiPick();
         readonly TextBox txt = new TextBox();
         readonly Label lblCount = UiUtil.Lbl("");
         readonly DataGridView grid;
@@ -170,13 +324,13 @@ namespace ToxArchiv
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             var bar = UiUtil.Flow();
-            foreach (ComboBox c in new[] { cbCat, cbProb, cbTyp }) { c.DropDownStyle = ComboBoxStyle.DropDownList; c.SelectedIndexChanged += delegate { if (!loading) Apply(); }; }
+            foreach (MultiPick c in new[] { cbCat, cbProb, cbTyp }) { c.Margin = new Padding(3, 3, 3, 3); c.SelectionChanged += delegate { if (!loading) Apply(); }; }
             cbCat.Width = 170; cbProb.Width = 240; cbTyp.Width = 110; txt.Width = 240;
             cbProb.DropDownWidth = 320;
             var tip = UiUtil.Tip();
-            bar.Controls.Add(UiUtil.Pair("Kategorie:", cbCat, tip, "Zeigt nur Befunde einer Kategorie: Datenmüll, Namensproblem, Struktur oder Hinweis."));
-            bar.Controls.Add(UiUtil.Pair("Problem:", cbProb, tip, "Zeigt nur Befunde mit genau diesem Problem, z. B. „Überlanger Dateiname“."));
-            bar.Controls.Add(UiUtil.Pair("Dateityp:", cbTyp, tip, "Zeigt nur Befunde mit dieser Dateiendung."));
+            bar.Controls.Add(UiUtil.Pair("Kategorie:", cbCat, tip, "Zeigt nur Befunde der angehakten Kategorien: Datenmüll, Namensproblem, Struktur oder Hinweis. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf."));
+            bar.Controls.Add(UiUtil.Pair("Problem:", cbProb, tip, "Zeigt nur Befunde mit den angehakten Problemen, z. B. „Überlanger Dateiname“ und „Überlanger Pfad“. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf."));
+            bar.Controls.Add(UiUtil.Pair("Dateityp:", cbTyp, tip, "Zeigt nur Befunde mit den angehakten Dateiendungen. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf."));
             bar.Controls.Add(UiUtil.Pair("Pfad/Name enthält:", txt, tip, "Zeigt nur Befunde, deren Name oder Ordner diesen Text enthält. Groß-/Kleinschreibung spielt keine Rolle."));
             var btnReset = UiUtil.Btn("Filter zurücksetzen", delegate { ResetFilter(); });
             UiUtil.Hint(tip, btnReset, "Hebt alle Filter auf und zeigt wieder alle Befunde.");
@@ -287,14 +441,12 @@ namespace ToxArchiv
         /// <summary>Tauscht die Daten aus und behält Filter und Sortierung bei, soweit sie noch passen.</summary>
         public void SetDataKeepFilter(List<Rec> recs)
         {
-            string cat = KeyOf(cbCat), prob = KeyOf(cbProb), typ = KeyOf(cbTyp);
+            HashSet<string> cat = cbCat.Selected, prob = cbProb.Selected, typ = cbTyp.Selected;
             string q = txt.Text; int sc = sortCol; bool sa = sortAsc;
             data = recs ?? new List<Rec>();
             loading = true;
-            Fill(cbCat, data.Select(r => r.Cat).Distinct().OrderBy(x => x));
-            Fill(cbProb, data.Select(r => r.Problem).Distinct().OrderBy(x => x));
-            Fill(cbTyp, data.Select(r => r.Typ).Distinct().OrderBy(x => x));
-            Select(cbCat, cat); Select(cbProb, prob); Select(cbTyp, typ);
+            FillAll();
+            cbCat.SetSelected(cat); cbProb.SetSelected(prob); cbTyp.SetSelected(typ);
             txt.Text = q;
             timer.Stop();
             sortCol = sc; sortAsc = sa;
@@ -302,23 +454,19 @@ namespace ToxArchiv
             Apply();
         }
 
-        static void Fill(ComboBox cb, IEnumerable<string> values)
+        void FillAll()
         {
-            cb.BeginUpdate();
-            cb.Items.Clear();
-            cb.Items.Add(new Opt(null));
-            foreach (Opt o in values.Select(v => new Opt(v)).OrderBy(o => o.ToString(), StringComparer.CurrentCultureIgnoreCase)) cb.Items.Add(o);
-            cb.SelectedIndex = 0;
-            cb.EndUpdate();
+            cbCat.SetItems(data.Select(r => r.Cat).Distinct());
+            cbProb.SetItems(data.Select(r => r.Problem).Distinct());
+            cbTyp.SetItems(data.Select(r => r.Typ).Distinct());
         }
 
         public void SetData(List<Rec> recs)
         {
             data = recs ?? new List<Rec>();
             loading = true;
-            Fill(cbCat, data.Select(r => r.Cat).Distinct().OrderBy(x => x));
-            Fill(cbProb, data.Select(r => r.Problem).Distinct().OrderBy(x => x));
-            Fill(cbTyp, data.Select(r => r.Typ).Distinct().OrderBy(x => x));
+            FillAll();
+            cbCat.SetSelected(null); cbProb.SetSelected(null); cbTyp.SetSelected(null);
             txt.Text = "";
             timer.Stop();
             sortCol = -1;
@@ -329,38 +477,40 @@ namespace ToxArchiv
         public void ResetFilter()
         {
             loading = true;
-            cbCat.SelectedIndex = 0; cbProb.SelectedIndex = 0; cbTyp.SelectedIndex = 0; txt.Text = "";
+            cbCat.SetSelected(null); cbProb.SetSelected(null); cbTyp.SetSelected(null); txt.Text = "";
             timer.Stop();
             loading = false;
             Apply();
         }
 
-        static void Select(ComboBox cb, string value)
+        /// <summary>Nur für den Bildschirmfoto-Testmodus: zwei Probleme anhaken und die Liste aufklappen.</summary>
+        public void TestMultiFilter()
         {
-            int i = 0;
-            if (value != null)
-                for (int k = 1; k < cb.Items.Count; k++) if (((Opt)cb.Items[k]).Key == value) { i = k; break; }
-            cb.SelectedIndex = i;
+            var keys = data.Select(r => r.Problem).Distinct().OrderBy(x => L.T(x), StringComparer.CurrentCultureIgnoreCase).Take(2).ToList();
+            loading = true; cbProb.SetSelected(keys); loading = false;
+            Apply();
+            cbProb.ShowList();
         }
 
+        /// <summary>Filtert auf genau eine Kategorie bzw. ein Problem (null = alle), z. B. beim Klick in die Übersicht.</summary>
         public void SetFilter(string cat, string problem)
         {
             loading = true;
-            Select(cbCat, cat); Select(cbProb, problem);
+            cbCat.SetSelected(cat == null ? null : new[] { cat });
+            cbProb.SetSelected(problem == null ? null : new[] { problem });
             loading = false;
             Apply();
         }
 
         void Apply()
         {
-            string cat = KeyOf(cbCat), prob = KeyOf(cbProb), typ = KeyOf(cbTyp);
             string q = txt.Text.Trim();
             var v = new List<Rec>();
             foreach (Rec r in data)
             {
-                if (cat != null && r.Cat != cat) continue;
-                if (prob != null && r.Problem != prob) continue;
-                if (typ != null && r.Typ != typ) continue;
+                if (!cbCat.Matches(r.Cat)) continue;
+                if (!cbProb.Matches(r.Problem)) continue;
+                if (!cbTyp.Matches(r.Typ)) continue;
                 if (q.Length > 0 && r.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0 && r.Dir.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 v.Add(r);
             }

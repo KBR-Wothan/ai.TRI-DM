@@ -337,11 +337,8 @@
 479	Codificación de acentos (Mac/NFD)
 480	Las letras acentuadas están guardadas descompuestas
 504	Categoría:
-505	Muestra solo los hallazgos de una categoría: basura, problema de nombre, estructura o aviso.
 506	Problema:
-507	Muestra solo los hallazgos con exactamente este problema, p. ej. «Nombre de archivo demasiado largo».
 508	Tipo de archivo:
-509	Muestra solo los hallazgos con esta extensión.
 510	Ruta/nombre contiene:
 511	Muestra solo los hallazgos cuyo nombre o carpeta contiene este texto. No importan mayúsculas ni minúsculas.
 512	Restablecer filtros
@@ -736,3 +733,7 @@
 1069	Pidiendo sugerencias a Claude …
 1070	Se usan las sugerencias de las reglas.
 1071	{0} sugerencias proceden de Claude (columna «Motivo»: «Sugerencia de la IA»); revíselas con especial atención.
+1076	{0} seleccionados
+1077	Muestra solo los hallazgos de las categorías marcadas: basura, problema de nombre, estructura o aviso. Se pueden marcar varias; «(todos)» quita el filtro.
+1078	Muestra solo los hallazgos con los problemas marcados, p. ej. «Nombre de archivo demasiado largo» y «Ruta demasiado larga». Se pueden marcar varios; «(todos)» quita el filtro.
+1079	Muestra solo los hallazgos con las extensiones de archivo marcadas. Se pueden marcar varias; «(todos)» quita el filtro.
