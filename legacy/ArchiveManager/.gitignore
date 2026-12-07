@@ -1,6 +1,9 @@
-# Erzeugte Programmdatei (wird mit build.cmd gebaut)
+# Erzeugte Programmdatei und Zwischenstände des Builds
 *.exe
 *.pdb
+bin/
+obj/
+publish/
 
 # Einstellungen und Laufzeitdaten – enthalten Pfade des eigenen Rechners
 *.ini
