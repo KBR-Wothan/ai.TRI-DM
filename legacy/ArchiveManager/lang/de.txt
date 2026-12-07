@@ -1027,3 +1027,15 @@
 1077	Zeigt nur Befunde der angehakten Kategorien: Datenmüll, Namensproblem, Struktur oder Hinweis. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
 1078	Zeigt nur Befunde mit den angehakten Problemen, z. B. „Überlanger Dateiname“ und „Überlanger Pfad“. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
 1079	Zeigt nur Befunde mit den angehakten Dateiendungen. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
+1080	Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Prüfe auf Archivprobleme“ ausführen.
+1081	Bewerte die Befundliste mit den geänderten Grenzwerten neu …
+1082	mit geänderten Grenzwerten neu bewertet
+1083	Mit den geänderten Grenzwerten neu bewertet – ohne neues Einlesen: {0} → {1} Befunde.
+1084	Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.
+1085	reeval:
+1086	reeval
+1087	prefix
+1088	bytes
+1089	.idx
+1090	Grenzwerte nachträglich ändern: Werden Grenzwerte, Archivziele oder der Ablageordner geändert, bewertet das Programm die Befundliste sofort neu – ohne den Ordner noch einmal zu lesen. Filter und Sortierung bleiben erhalten.
+1091	viacache

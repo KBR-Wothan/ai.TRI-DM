@@ -737,3 +737,9 @@
 1077	Muestra solo los hallazgos de las categorías marcadas: basura, problema de nombre, estructura o aviso. Se pueden marcar varias; «(todos)» quita el filtro.
 1078	Muestra solo los hallazgos con los problemas marcados, p. ej. «Nombre de archivo demasiado largo» y «Ruta demasiado larga». Se pueden marcar varios; «(todos)» quita el filtro.
 1079	Muestra solo los hallazgos con las extensiones de archivo marcadas. Se pueden marcar varias; «(todos)» quita el filtro.
+1080	La lista de hallazgos ya no coincide con los límites; para actualizarla, ejecute «Comprobar problemas de archivado».
+1081	Reevaluando la lista de hallazgos con los límites modificados …
+1082	reevaluada con los límites modificados
+1083	Reevaluada con los límites modificados, sin volver a leer: {0} → {1} hallazgos.
+1084	Lista de hallazgos guardada del {0} cargada y reevaluada con los límites actuales, sin volver a leer. Para actualizar, ejecute «Comprobar problemas de archivado».
+1090	Cambiar límites después: si se cambian los límites, los destinos de archivado o la carpeta de almacenamiento, el programa reevalúa de inmediato la lista de hallazgos, sin volver a leer la carpeta. Los filtros y el orden se conservan.

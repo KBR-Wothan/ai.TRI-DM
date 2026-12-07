@@ -737,3 +737,9 @@
 1077	Shows only findings of the ticked categories: junk, name problem, structure or note. Several ticks are possible; “(all)” removes the filter.
 1078	Shows only findings with the ticked problems, e.g. “Overlong file name” and “Overlong path”. Several ticks are possible; “(all)” removes the filter.
 1079	Shows only findings with the ticked file extensions. Several ticks are possible; “(all)” removes the filter.
+1080	The list of findings no longer matches the limits – to update it, run “Check for archive problems”.
+1081	Re-evaluating the list of findings with the changed limits …
+1082	re-evaluated with changed limits
+1083	Re-evaluated with the changed limits – without reading again: {0} → {1} findings.
+1084	Stored list of findings from {0} loaded and re-evaluated with the current limits – without reading again. To refresh, run “Check for archive problems”.
+1090	Changing limits afterwards: when limits, archive targets or the storage folder are changed, the program re-evaluates the list of findings immediately – without reading the folder again. Filters and sorting are kept.

@@ -397,6 +397,7 @@ namespace ToxArchiv
             Bullet("Schnellaktion: Wird links in der Übersicht z. B. „Überlanger Dateiname“ gewählt, erscheint oben ein Knopf, der genau diese Befunde bearbeitet.");
             Bullet("Befundliste: Markierte Dateien und Ordner lassen sich über die rechte Maustaste in Quarantäne verschieben (Entf), endgültig löschen (Umschalt+Entf), reparieren oder kürzen.");
             Bullet("Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.");
+            Bullet("Grenzwerte nachträglich ändern: Werden Grenzwerte, Archivziele oder der Ablageordner geändert, bewertet das Programm die Befundliste sofort neu – ohne den Ordner noch einmal zu lesen. Filter und Sortierung bleiben erhalten.");
             Bullet("Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.");
 
             Head("Autor");

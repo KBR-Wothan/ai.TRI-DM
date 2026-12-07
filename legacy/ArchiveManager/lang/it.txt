@@ -737,3 +737,9 @@
 1077	Mostra solo i rilievi delle categorie spuntate: spazzatura, problema di nome, struttura o nota. Sono possibili più spunte; «(tutti)» rimuove il filtro.
 1078	Mostra solo i rilievi con i problemi spuntati, ad es. «Nome di file troppo lungo» e «Percorso troppo lungo». Sono possibili più spunte; «(tutti)» rimuove il filtro.
 1079	Mostra solo i rilievi con le estensioni di file spuntate. Sono possibili più spunte; «(tutti)» rimuove il filtro.
+1080	L'elenco dei rilievi non corrisponde più ai limiti – per aggiornarlo, eseguire «Controlla i problemi di archiviazione».
+1081	Nuova valutazione dell'elenco dei rilievi con i limiti modificati …
+1082	rivalutato con i limiti modificati
+1083	Rivalutato con i limiti modificati – senza nuova lettura: {0} → {1} rilievi.
+1084	Elenco dei rilievi salvato del {0} caricato e rivalutato con i limiti attuali – senza nuova lettura. Per aggiornare, eseguire «Controlla i problemi di archiviazione».
+1090	Modificare i limiti in seguito: se si modificano limiti, destinazioni di archiviazione o cartella di archiviazione, il programma rivaluta subito l'elenco dei rilievi – senza rileggere la cartella. Filtri e ordinamento vengono mantenuti.
