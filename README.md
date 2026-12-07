@@ -6,21 +6,26 @@ Es findet vorab, was beim Hochladen oder Kopieren zu Fehlern führt, erklärt es
 
 - **Prüfen:** Archivprobleme (Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, OneDrive-Platzhalter), Dateien mit Kennwort oder Schäden, Verweise auf Dateien
 - **Bereinigen:** Datenmüll, leere Ordner, inhaltlich gleiche Dateien (SHA-256), übergroße Dateien
-- **Umbenennen:** Namen reparieren, überlange Pfade und Dateinamen sinnerhaltend kürzen – auf Wunsch mit Anpassung der Verweise in Office-Dokumenten
+- **Umbenennen:** Namen reparieren, überlange Pfade und Dateinamen sinnerhaltend kürzen – auf Wunsch mit Anpassung der Verweise in Office-Dokumenten und mit KI-Unterstützung (Claude von Anthropic) für Namen, die sich mit den Regeln nur durch Abschneiden kürzen ließen
 - **Nachweis:** Prüfsummenliste erstellen und gegen sie prüfen
 - **Zurücknehmen:** Jede Änderung wird in einer CSV-Datei protokolliert und lässt sich zurücknehmen (außer endgültig gelöschte Dateien)
 
 Oberfläche in Deutsch, Englisch, Französisch, Ukrainisch, Polnisch, Serbisch, Spanisch und Italienisch.
 
+## Voraussetzungen
+
+- Windows 10 oder 11 mit der **.NET 10 Desktop Runtime** (fehlt sie, weist Windows beim Start darauf hin)
+- Für die KI-Kürzung: ein eigener API-Schlüssel aus der Claude Console (platform.claude.com), einzutragen im Programm unter dem Zahnrad, oder die Umgebungsvariable `ANTHROPIC_API_KEY`. Vor jedem Senden fragt das Programm nach; übertragen werden nur die betroffenen Namen und der jeweilige Ordnername, keine Dateiinhalte und keine vollständigen Pfade.
+
 ## Bauen
 
-Keine Installation nötig – der C#-Compiler des .NET Framework 4.x ist in Windows enthalten:
+Mit dem .NET SDK ab Version 10:
 
 ```
 build.cmd
 ```
 
-Ergebnis: `CSS ArchiveManager.exe` im Projektordner.
+Ergebnis: `CSS ArchiveManager.exe` (eine Datei) im Projektordner.
 
 ## Sprachdateien
 

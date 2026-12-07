@@ -699,8 +699,40 @@
 1010	Uso
 1011	Eliminar definitivamente: allí donde se quitan archivos o carpetas, pueden eliminarse definitivamente en lugar de moverse a cuarentena (opción «Eliminar definitivamente»). No se puede deshacer.
 1012	Lista de hallazgos guardada: el resultado de la lectura se guarda por carpeta y vuelve a estar disponible de inmediato tras reiniciar; los cambios se van registrando en ella.
-1013	Engranaje: idioma, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones» y la carpeta de los archivos de resultados.
 1014	Comprobación de acceso (opción de «Comprobar problemas de archivado»): abre a modo de prueba cada archivo y carpeta e informa de lo que ya no existe, está en uso, no se puede leer o no se puede modificar. Más lenta; recomendable antes de cambios importantes.
 1015	Comprobar también el acceso a cada archivo (más lento)
 1017	Activado: cada archivo y carpeta se abre a modo de prueba para leer, modificar y eliminar. Se informa de todo lo que ya no existe, está en uso en ese momento (p. ej. abierto en Excel), no se puede leer, es de solo lectura o no se puede modificar. Recomendable antes de cambios de nombre o eliminaciones importantes: así esos archivos aparecen antes y no a mitad del proceso. Tarda bastante más, sobre todo en unidades de red.\nDesactivado: solo se comprueban nombres, tamaños, rutas y estructura de carpetas.
 1018	Lista de hallazgos guardada del {0} cargada – sin volver a leer. Para actualizar, ejecute «Comprobar problemas de archivado».
+1019	Sugerencia de la IA
+1039	No hay ninguna clave API de Claude guardada. Introdúzcala en la rueda dentada o defina la variable de entorno ANTHROPIC_API_KEY.
+1040	Pidiendo sugerencias a Claude … {0} de {1}
+1041	Claude ha rechazado la clave API. Compruebe la clave en la rueda dentada.
+1042	La clave API no tiene permiso para este modelo.
+1043	Claude informa de demasiadas solicitudes. Vuelva a intentarlo más tarde.
+1044	Claude informa de un error:
+1045	Sin conexión con Claude:
+1046	Acortamiento con IA (Claude)
+1047	Clave API:
+1048	Clave para la API de Claude de Anthropic (empieza por «sk-ant-»). Se guarda cifrada y solo puede volver a leerse con su cuenta de Windows en este equipo. Déjelo vacío para conservar la clave actual.
+1049	Quitar clave
+1050	Quita la clave guardada al guardar.
+1051	Modelo:
+1052	claude-opus-5-5: las mejores sugerencias (predeterminado).\nclaude-sonnet-5-5: más rápido y económico.\nclaude-haiku-5-5: el más económico, para muchísimos nombres.
+1053	La clave se obtiene en la Claude Console (platform.claude.com) en «API Keys».
+1054	La facturación se realiza a través de su cuenta de Anthropic.
+1055	La nueva clave se guardará cifrada al guardar.
+1056	Se quitará la clave guardada; después se aplicará la variable de entorno ANTHROPIC_API_KEY.
+1057	Se quitará la clave guardada; después el acortamiento con IA no estará disponible.
+1058	Hay una clave guardada (cifrada para su cuenta de Windows).
+1059	Se usa la variable de entorno ANTHROPIC_API_KEY.
+1060	No hay clave guardada; el acortamiento con IA no está disponible.
+1061	Acortar con IA (Claude): los nombres que las reglas solo podrían acortar cortándolos los acorta, si se desea, de forma coherente Claude de Anthropic. Tras la confirmación solo se envían los nombres y el nombre de la carpeta correspondiente; cada sugerencia se comprueba y se marca en la vista previa. Requiere una clave API propia (rueda dentada).
+1062	Engranaje: idioma, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones», clave API y modelo para el acortamiento con IA y la carpeta de los archivos de resultados.
+1063	Acortar con IA (Claude)
+1065	Activado: los nombres que no pueden acortarse lo suficiente con la lista de abreviaturas, las fechas y las palabras de relleno no se cortan sin más, sino que Claude (Anthropic) los acorta de forma coherente.\nAntes de enviar, el programa pide confirmación. Solo se envían esos nombres y el nombre de la carpeta correspondiente, sin contenido de archivos ni rutas completas. El programa comprueba cada sugerencia y la muestra en la vista previa con la nota «Sugerencia de la IA».\nRequisito: una clave API de Anthropic (rueda dentada). La facturación se realiza a través de esa cuenta.
+1066	{0} nombres solo pueden acortarse con las reglas cortándolos.
+1067	Para obtener mejores sugerencias, estos nombres se enviarán ahora a Claude (Anthropic, modelo {0}): solo los nombres y el nombre de la carpeta correspondiente, sin contenido de archivos ni rutas completas.
+1068	Sí = enviar a Claude · No = continuar sin IA (los nombres se cortarán)
+1069	Pidiendo sugerencias a Claude …
+1070	Se usan las sugerencias de las reglas.
+1071	{0} sugerencias proceden de Claude (columna «Motivo»: «Sugerencia de la IA»); revíselas con especial atención.

@@ -18,7 +18,7 @@ namespace ToxArchiv
         readonly CheckBox cbOne = new CheckBox(), cbDrop = new CheckBox(), cbGoogle = new CheckBox(), cbICloud = new CheckBox();
         readonly CheckBox cbWin = new CheckBox(), cbMac = new CheckBox(), cbLinux = new CheckBox(), cbFat = new CheckBox();
         readonly CheckBox cbImmediate =new CheckBox(), cbPermanent = new CheckBox(), cbZero = new CheckBox();
-        readonly CheckBox cbRefs = new CheckBox(), cbOnline = new CheckBox(), cbDeep = new CheckBox();
+        readonly CheckBox cbRefs = new CheckBox(), cbOnline = new CheckBox(), cbDeep = new CheckBox(), cbAi = new CheckBox();
         readonly NumericUpDown numDepth = new NumericUpDown();
         readonly ComboBox cmbProfile = new ComboBox();
         bool applyingProfile;
@@ -330,6 +330,11 @@ namespace ToxArchiv
                 "Jedes geänderte Dokument wird vorher unverändert in den Quarantäne-Ordner gesichert; „Rückgängig…“ holt es zurück.\n" +
                 "Nicht erfasst: alte Formate (.xls, .doc), kennwortgeschützte Dateien und Verweise von außerhalb des Ordners.");
             cbRefs.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("VerweiseAnpassen", cbRefs.Checked); Settings.Save(); } UpdateFnOptions(); };
+            AddCheck(fnRow, cbAi, "Mit KI kürzen (Claude)", Settings.GetBool("KIKuerzen", false),
+                "An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\n" +
+                "Vor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und erscheint in der Vorschau mit dem Hinweis „Vorschlag der KI“.\n" +
+                "Voraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.");
+            cbAi.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("KIKuerzen", cbAi.Checked); Settings.Save(); } };
             cbImmediate.CheckedChanged += delegate { UpdateFnOptions(); };
             cbPermanent.CheckedChanged += delegate { UpdateFnOptions(); };
             AddCheck(fnRow, cbOnline, "Auch nur online gespeicherte Dateien lesen", false,
@@ -942,6 +947,7 @@ namespace ToxArchiv
             bool rename = fn == Fn.Repair || fn == Fn.Paths || fn == Fn.Names;
             cbImmediate.Visible = rename;
             cbRefs.Visible = rename;
+            cbAi.Visible = fn == Fn.Paths || fn == Fn.Names;
             cbPermanent.Visible = fn == Fn.Delete || fn == Fn.Big || fn == Fn.Dups || fn == Fn.Empty;
             cbZero.Visible = fn == Fn.Delete;
             cbOnline.Visible = IsContentFn(fn);
@@ -1495,41 +1501,34 @@ namespace ToxArchiv
                 case Fn.Names:
                     {
                         List<Proposal> props = null;
-                        RunBg("Erzeuge Vorschläge …", delegate (Progress p)
+                        AiNames ai = fn != Fn.Repair && cbAi.Checked ? new AiNames() : null;
+                        Func<Progress, List<Proposal>> plan = delegate (Progress p)
                         {
-                            props = fn == Fn.Repair ? Engine.PlanRepair(recs, p) : fn == Fn.Names ? Engine.PlanShortNames(recs, opt, abbr, p) : Engine.PlanShortPaths(recs, opt, abbr, p);
-                        }, delegate
+                            return fn == Fn.Repair ? Engine.PlanRepair(recs, p) : fn == Fn.Names ? Engine.PlanShortNames(recs, opt, abbr, p, ai) : Engine.PlanShortPaths(recs, opt, abbr, p, ai);
+                        };
+                        RunBg("Erzeuge Vorschläge …", delegate (Progress p) { props = plan(p); }, delegate
                         {
                             if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
-                            if (props.Count == 0)
+                            if (ai == null || ai.Pending.Count == 0) { ShowRenameProposals(fn, title, opt, props, ai); return; }
+                            string ask = L.F("{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.", ai.Pending.Count.ToString("N0")) + "\r\n\r\n" +
+                                L.F("Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen und der Name des jeweiligen Ordners, keine Dateiinhalte und keine vollständigen Pfade.", Claude.Model) + "\r\n\r\n" +
+                                L.T("Ja = an Claude senden · Nein = ohne KI weiter (Namen werden abgeschnitten)");
+                            DialogResult dr = UiUtil.Box(this, ask, title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                            if (dr == DialogResult.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
+                            if (dr == DialogResult.No) { ai.Collecting = false; ShowRenameProposals(fn, title, opt, props, null); return; }
+                            string err = null;
+                            RunBg("Frage Claude nach Vorschlägen …", delegate (Progress p)
                             {
-                                Finish(fn, new List<Rec>(), ScanHeadline() + " · " + (fn == Fn.Repair ? L.T("Keine reparaturbedürftigen Namen gefunden.") : fn == Fn.Names ? L.T("Keine überlangen Dateinamen gefunden.") : L.T("Keine überlangen Pfade gefunden.")));
-                                return;
-                            }
-                            int doable = props.Count(x => x.Checked);
-                            if (cbImmediate.Checked)
+                                err = Claude.Shorten(ai, L.Current, p);
+                                ai.Collecting = false;
+                                if (!p.Cancel) { p.Text = L.T("Erzeuge Vorschläge …"); props = plan(p); }
+                            }, delegate
                             {
-                                if (doable == 0 || UiUtil.Box(this, L.F("{0} Umbenennungen werden ohne Einzelprüfung sofort ausgeführt.", doable.ToString("N0")) + "\r\n\r\n" + L.T("Fortfahren?"), title,
-                                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                                {
-                                    if (doable == 0) FinishAction(fn, Engine.ExecRenames(props, new Progress()));
-                                    else lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert.");
-                                    return;
-                                }
-                            }
-                            else
-                            {
-                                string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " +
-                                    L.T("Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere.");
-                                using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"), hint, props))
-                                {
-                                    if (f.ShowDialog(this) != DialogResult.OK) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
-                                }
-                            }
-                            List<Rec> res = null;
-                            string qRef;
-                            if (!RefQuar(opt.Root, out qRef)) return;
-                            RunBg("Benenne um …", delegate (Progress p) { res = RenameWithRefs(props, opt, qRef, p); }, delegate { FinishAction(fn, res); });
+                                if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
+                                if (err != null)
+                                    UiUtil.Box(this, err + "\r\n\r\n" + L.T("Es werden die Vorschläge der Regeln verwendet."), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                ShowRenameProposals(fn, title, opt, props, ai);
+                            });
                         });
                         break;
                     }
@@ -1571,6 +1570,42 @@ namespace ToxArchiv
                         break;
                     }
             }
+        }
+
+        /// <summary>Zeigt die Umbenennungsvorschläge (oder führt sie sofort aus) und benennt dann um.</summary>
+        void ShowRenameProposals(Fn fn, string title, Options opt, List<Proposal> props, AiNames ai)
+        {
+                            if (props.Count == 0)
+                            {
+                                Finish(fn, new List<Rec>(), ScanHeadline() + " · " + (fn == Fn.Repair ? L.T("Keine reparaturbedürftigen Namen gefunden.") : fn == Fn.Names ? L.T("Keine überlangen Dateinamen gefunden.") : L.T("Keine überlangen Pfade gefunden.")));
+                                return;
+                            }
+                            int doable = props.Count(x => x.Checked);
+                            if (cbImmediate.Checked)
+                            {
+                                if (doable == 0 || UiUtil.Box(this, L.F("{0} Umbenennungen werden ohne Einzelprüfung sofort ausgeführt.", doable.ToString("N0")) + "\r\n\r\n" + L.T("Fortfahren?"), title,
+                                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                                {
+                                    if (doable == 0) FinishAction(fn, Engine.ExecRenames(props, new Progress()));
+                                    else lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert.");
+                                    return;
+                                }
+                            }
+                            else
+                            {
+                                string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " +
+                                    L.T("Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere.");
+                                int fromAi = props.Count(x => x.Reason != null && x.Reason.Contains(L.T("Vorschlag der KI")));
+                                if (fromAi > 0) hint = L.F("{0} Vorschläge stammen von Claude (Spalte „Grund“: „Vorschlag der KI“) – bitte besonders genau prüfen.", fromAi.ToString("N0")) + " " + hint;
+                                using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"), hint, props))
+                                {
+                                    if (f.ShowDialog(this) != DialogResult.OK) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
+                                }
+                            }
+                            List<Rec> res = null;
+                            string qRef;
+                            if (!RefQuar(opt.Root, out qRef)) return;
+                            RunBg("Benenne um …", delegate (Progress p) { res = RenameWithRefs(props, opt, qRef, p); }, delegate { FinishAction(fn, res); });
         }
 
         // ---------- Verweise beim Umbenennen ----------

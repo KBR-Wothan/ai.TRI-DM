@@ -699,8 +699,40 @@
 1010	Utilisation
 1011	Supprimer définitivement : partout où des fichiers ou dossiers sont retirés, ils peuvent être supprimés définitivement au lieu d'être mis en quarantaine (option « Supprimer définitivement »). Cette opération ne peut pas être annulée.
 1012	Liste des constats enregistrée : le résultat de la lecture est enregistré pour chaque dossier et est de nouveau disponible immédiatement après un redémarrage ; les modifications y sont reportées.
-1013	Roue dentée : langue, dossier de quarantaine et son comportement, valeur par défaut de « Nom de fichier max. », « Toujours afficher toutes les fonctions » ainsi que le dossier des fichiers de résultats.
 1014	Vérification des accès (option de « Vérifier les problèmes d'archivage ») : ouvre à titre d'essai chaque fichier et dossier et signale ce qui n'existe plus, est en cours d'utilisation, ne peut pas être lu ou ne peut pas être modifié. Plus lent ; recommandé avant des modifications importantes.
 1015	Vérifier aussi l'accès à chaque fichier (plus lent)
 1017	Activé : chaque fichier et dossier est ouvert à titre d'essai en lecture, modification et suppression. Est signalé tout ce qui n'existe plus, est en cours d'utilisation (p. ex. ouvert dans Excel), ne peut pas être lu, est en lecture seule ou ne peut pas être modifié. Recommandé avant des renommages ou suppressions importants – ces fichiers apparaissent alors à l'avance et non en plein traitement. Prend nettement plus de temps, surtout sur les lecteurs réseau.\nDésactivé : seuls les noms, tailles, chemins et la structure des dossiers sont vérifiés.
 1018	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Vérifier les problèmes d'archivage ».
+1019	Suggestion de l'IA
+1039	Aucune clé API pour Claude n'est enregistrée. Veuillez la saisir sous la roue dentée ou définir la variable d'environnement ANTHROPIC_API_KEY.
+1040	Demande de suggestions à Claude … {0} sur {1}
+1041	Claude a refusé la clé API. Veuillez vérifier la clé sous la roue dentée.
+1042	La clé API n'a pas l'autorisation d'utiliser ce modèle.
+1043	Claude signale trop de requêtes. Veuillez réessayer plus tard.
+1044	Claude signale une erreur :
+1045	Pas de connexion à Claude :
+1046	Raccourcissement par IA (Claude)
+1047	Clé API :
+1048	Clé pour l'API Claude d'Anthropic (commence par « sk-ant- »). Elle est enregistrée chiffrée et ne peut être relue qu'avec votre compte Windows sur cet ordinateur. Laisser vide pour conserver la clé actuelle.
+1049	Supprimer la clé
+1050	Supprime la clé enregistrée lors de l'enregistrement.
+1051	Modèle :
+1052	claude-opus-5-5 : meilleures suggestions (par défaut).\nclaude-sonnet-5-5 : plus rapide et moins cher.\nclaude-haiku-5-5 : le moins cher, pour un très grand nombre de noms.
+1053	La clé s'obtient dans la Claude Console (platform.claude.com) sous « API Keys ».
+1054	La facturation passe par votre compte Anthropic.
+1055	La nouvelle clé sera enregistrée chiffrée lors de l'enregistrement.
+1056	La clé enregistrée sera supprimée – la variable d'environnement ANTHROPIC_API_KEY s'appliquera alors.
+1057	La clé enregistrée sera supprimée – le raccourcissement par IA ne sera alors plus disponible.
+1058	Une clé est enregistrée (chiffrée pour votre compte Windows).
+1059	La variable d'environnement ANTHROPIC_API_KEY est utilisée.
+1060	Aucune clé enregistrée – le raccourcissement par IA n'est pas disponible.
+1061	Raccourcir avec l'IA (Claude) : les noms que les règles ne pourraient raccourcir qu'en les tronquant sont, sur demande, raccourcis de manière pertinente par Claude d'Anthropic. Après confirmation, seuls les noms et le nom du dossier concerné sont envoyés ; chaque suggestion est vérifiée et signalée dans l'aperçu. Nécessite votre propre clé API (roue dentée).
+1062	Roue dentée : langue, dossier de quarantaine et son comportement, valeur par défaut de « Nom de fichier max. », « Toujours afficher toutes les fonctions », clé API et modèle pour le raccourcissement par IA ainsi que le dossier des fichiers de résultats.
+1063	Raccourcir avec l'IA (Claude)
+1065	Activé : les noms qui ne peuvent pas être assez raccourcis avec la liste d'abréviations, les dates et les mots de remplissage ne sont pas simplement tronqués, mais raccourcis de manière pertinente par Claude (Anthropic).\nLe programme demande confirmation avant l'envoi. Seuls ces noms et le nom du dossier concerné sont envoyés – aucun contenu de fichier, aucun chemin complet. Chaque suggestion est vérifiée par le programme et apparaît dans l'aperçu avec la mention « Suggestion de l'IA ».\nCondition : une clé API d'Anthropic (roue dentée). La facturation passe par ce compte.
+1066	{0} noms ne peuvent être raccourcis avec les règles qu'en les tronquant.
+1067	Pour de meilleures suggestions, ces noms vont maintenant être envoyés à Claude (Anthropic, modèle {0}) – uniquement les noms et le nom du dossier concerné, aucun contenu de fichier et aucun chemin complet.
+1068	Oui = envoyer à Claude · Non = continuer sans IA (les noms seront tronqués)
+1069	Demande de suggestions à Claude …
+1070	Les suggestions des règles sont utilisées.
+1071	{0} suggestions proviennent de Claude (colonne « Motif » : « Suggestion de l'IA ») – veuillez les vérifier avec une attention particulière.
