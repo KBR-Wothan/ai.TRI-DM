@@ -34,7 +34,6 @@
 42	Limpiar archivos para el archivado y la nube
 43	Finalidad y cometido
 46	Funciones
-47	Leer: lee la carpeta y comprueba que cada archivo y cada carpeta exista, se pueda leer y se pueda modificar. No cambia nada.
 49	Eliminar archivos basura: mueve a cuarentena los archivos de bloqueo, temporales y de sistema, o los elimina definitivamente.
 50	Reparar nombres: sustituye caracteres no válidos, resuelve nombres reservados y duplicados y unifica la codificación de las letras acentuadas.
 51	Acortar rutas demasiado largas: acorta nombres de carpetas y archivos hasta que la ruta cumpla el límite del destino de archivado.
@@ -106,8 +105,6 @@
 148	Elegir carpeta…
 149	Elegir la carpeta que se va a comprobar y limpiar
 150	Elegir la carpeta a procesar en un cuadro de diálogo.
-151	Leer
-152	Lee la carpeta y comprueba en cada carpeta y archivo su existencia y los permisos de modificación (comprobación a fondo). No cambia nada.
 153	Carpeta de cuarentena:
 155	Elegir la carpeta de cuarentena en un cuadro de diálogo o crear una nueva.
 158	OneDrive/SharePoint
@@ -415,7 +412,6 @@
 590	Se eliminan también los archivos de 0 bytes. Estos archivos suelen surgir de copias o guardados interrumpidos y entonces no tienen valor. Cuidado: algunos son intencionados, p. ej. marcadores de posición como .gitkeep o archivos de marca de programas.
 592	Inicia la función elegida:
 593	Primero elija una función a la izquierda.
-594	Lista de hallazgos guardada del {0} cargada – sin volver a leer. Para actualizar, elija «Leer» o «Comprobar problemas de archivado».
 595	Esto solo es posible en una lista de hallazgos, no en una lista de resultados.\r\n\r\nEjecute primero «Comprobar problemas de archivado».
 597	La carpeta que se comprueba y se limpia, con todas sus subcarpetas. Escríbala, péguela, arrástrela aquí desde el Explorador o elíjala con «Elegir carpeta…». También se admiten rutas de red (\\\\Servidor\\Recurso). La flecha a la derecha del campo ofrece las diez últimas carpetas leídas.
 598	Comparando inicio y final de archivos del mismo tamaño … {0} de {1}
@@ -704,3 +700,7 @@
 1011	Eliminar definitivamente: allí donde se quitan archivos o carpetas, pueden eliminarse definitivamente en lugar de moverse a cuarentena (opción «Eliminar definitivamente»). No se puede deshacer.
 1012	Lista de hallazgos guardada: el resultado de la lectura se guarda por carpeta y vuelve a estar disponible de inmediato tras reiniciar; los cambios se van registrando en ella.
 1013	Engranaje: idioma, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones» y la carpeta de los archivos de resultados.
+1014	Comprobación de acceso (opción de «Comprobar problemas de archivado»): abre a modo de prueba cada archivo y carpeta e informa de lo que ya no existe, está en uso, no se puede leer o no se puede modificar. Más lenta; recomendable antes de cambios importantes.
+1015	Comprobar también el acceso a cada archivo (más lento)
+1017	Activado: cada archivo y carpeta se abre a modo de prueba para leer, modificar y eliminar. Se informa de todo lo que ya no existe, está en uso en ese momento (p. ej. abierto en Excel), no se puede leer, es de solo lectura o no se puede modificar. Recomendable antes de cambios de nombre o eliminaciones importantes: así esos archivos aparecen antes y no a mitad del proceso. Tarda bastante más, sobre todo en unidades de red.\nDesactivado: solo se comprueban nombres, tamaños, rutas y estructura de carpetas.
+1018	Lista de hallazgos guardada del {0} cargada – sin volver a leer. Para actualizar, ejecute «Comprobar problemas de archivado».
