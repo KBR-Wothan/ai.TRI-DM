@@ -12,6 +12,10 @@ namespace ToxArchiv
         readonly TextBox txtQuar = new TextBox(), txtCsv = new TextBox();
         readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox();
         readonly NumericUpDown numName = new NumericUpDown();
+        readonly TextBox txtKey = new TextBox();
+        readonly Label lblKeyState = new Label();
+        readonly ComboBox cbModel = new ComboBox();
+        bool removeKey;
         readonly string exeDir;
         readonly ToolTip tip = UiUtil.Tip();
         /// <summary>true, wenn eine andere Sprache gewählt wurde – das Hauptfenster wird dann neu aufgebaut.</summary>
@@ -76,6 +80,37 @@ namespace ToxArchiv
                 "Aus: Die Funktionsauswahl zeigt nur die häufig gebrauchten Funktionen; die übrigen erscheinen über „Weitere Funktionen anzeigen…“.\nAn: Alle Funktionen stehen immer in der Auswahl, nach Aufgaben gruppiert.");
             root.Controls.Add(gDef);
 
+            // --- KI ---
+            var gAi = Group("KI-Kürzung (Claude)");
+            var tAi = Table(gAi, 3);
+            var lKey = UiUtil.Lbl("API-Schlüssel:");
+            txtKey.UseSystemPasswordChar = true; txtKey.Dock = DockStyle.Fill; txtKey.Margin = new Padding(6, 4, 3, 3);
+            string keyHint = "Schlüssel für die Claude-API von Anthropic (beginnt mit „sk-ant-“). Er wird verschlüsselt gespeichert und lässt sich nur mit Ihrem Windows-Konto auf diesem Rechner wieder lesen. Leer lassen, um den bisherigen Schlüssel zu behalten.";
+            UiUtil.Hint(tip, lKey, keyHint); UiUtil.Hint(tip, txtKey, keyHint);
+            var btnDelKey = UiUtil.Btn("Schlüssel entfernen", delegate { removeKey = true; txtKey.Text = ""; ShowKeyState(); });
+            UiUtil.Hint(tip, btnDelKey, "Entfernt den gespeicherten Schlüssel beim Speichern.");
+            tAi.Controls.Add(lKey, 0, 0); tAi.Controls.Add(txtKey, 1, 0); tAi.Controls.Add(btnDelKey, 2, 0);
+            lblKeyState.AutoSize = true; lblKeyState.Margin = new Padding(6, 0, 3, 4); lblKeyState.ForeColor = SystemColors.GrayText;
+            tAi.Controls.Add(lblKeyState, 1, 1); tAi.SetColumnSpan(lblKeyState, 2);
+            txtKey.TextChanged += delegate { if (txtKey.Text.Length > 0) removeKey = false; ShowKeyState(); };
+            var lModel = UiUtil.Lbl("Modell:");
+            cbModel.DropDownStyle = ComboBoxStyle.DropDownList; cbModel.Width = 220; cbModel.Margin = new Padding(6, 4, 3, 3);
+            foreach (string m in Claude.Models) cbModel.Items.Add(m);
+            cbModel.SelectedIndex = Math.Max(0, Array.IndexOf(Claude.Models, Claude.Model));
+            string modelHint = "claude-opus-5-5: beste Vorschläge (Vorgabe).\nclaude-sonnet-5-5: schneller und günstiger.\nclaude-haiku-5-5: am günstigsten, für sehr viele Namen.";
+            UiUtil.Hint(tip, lModel, modelHint); UiUtil.Hint(tip, cbModel, modelHint);
+            tAi.Controls.Add(lModel, 0, 2); tAi.Controls.Add(cbModel, 1, 2);
+            int row = 3;
+            foreach (string info in new[] { "Den Schlüssel gibt es in der Claude Console (platform.claude.com) unter „API Keys“.", "Abgerechnet wird über Ihr Anthropic-Konto." })
+            {
+                var lAiInfo = UiUtil.Lbl(info);
+                lAiInfo.ForeColor = SystemColors.GrayText; lAiInfo.Margin = new Padding(6, row == 3 ? 4 : 0, 3, 3);
+                tAi.Controls.Add(lAiInfo, 1, row); tAi.SetColumnSpan(lAiInfo, 2);
+                row++;
+            }
+            ShowKeyState();
+            root.Controls.Add(gAi);
+
             // --- Ergebnisdateien ---
             var gCsv = Group("Ergebnisdateien (CSV)");
             var tCsv = Table(gCsv, 4);
@@ -100,6 +135,19 @@ namespace ToxArchiv
 
             Controls.Add(root);
             AcceptButton = ok; CancelButton = cancel;
+        }
+
+        void ShowKeyState()
+        {
+            string s;
+            if (txtKey.Text.Trim().Length > 0) s = "Neuer Schlüssel wird beim Speichern verschlüsselt abgelegt.";
+            else if (removeKey) s = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") != null
+                ? "Gespeicherter Schlüssel wird entfernt – danach gilt die Umgebungsvariable ANTHROPIC_API_KEY."
+                : "Gespeicherter Schlüssel wird entfernt – die KI-Kürzung ist dann nicht nutzbar.";
+            else if (Settings.Get("KISchluessel", "").Length > 0) s = "Ein Schlüssel ist gespeichert (verschlüsselt für Ihr Windows-Konto).";
+            else if (Claude.KeyFromEnvironment) s = "Verwendet wird die Umgebungsvariable ANTHROPIC_API_KEY.";
+            else s = "Kein Schlüssel hinterlegt – die KI-Kürzung ist nicht nutzbar.";
+            lblKeyState.Text = L.T(s);
         }
 
         static GroupBox Group(string title)
@@ -187,6 +235,9 @@ namespace ToxArchiv
             NameChanged = numName.Value.ToString() != Settings.Get("VorgabeDateiname", "50");
             Settings.Set("VorgabeDateiname", numName.Value.ToString());
             Settings.Set("AlleFunktionen", cbAllFn.Checked);
+            Settings.Set("KIModell", Claude.Models[Math.Max(0, cbModel.SelectedIndex)]);
+            if (txtKey.Text.Trim().Length > 0) Claude.SaveKey(txtKey.Text);
+            else if (removeKey) Claude.SaveKey("");
             Settings.Save();
             DialogResult = DialogResult.OK;
         }
@@ -277,7 +328,7 @@ namespace ToxArchiv
     /// <summary>Informationen zum Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen, Haftungsausschluss.</summary>
     public class InfoForm : Form
     {
-        public const string Version = "1.0";
+        public const string Version = "1.1";
         readonly RichTextBox box = new RichTextBox();
         readonly Font fHead, fTitle, fSub;
 
@@ -332,6 +383,7 @@ namespace ToxArchiv
             Bullet("Ändere überlange Pfade: kürzt Ordner- und Dateinamen, bis der Pfad zur Grenze des Archivziels passt.");
             Bullet("Ändere überlange Dateinamen: kürzt Dateinamen sinnerhaltend auf die eingestellte Länge.");
             Bullet("Verweise in Dokumenten mit anpassen: beim Umbenennen werden Verknüpfungen und Hyperlinks auf die neuen Namen umgestellt.");
+            Bullet("Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).");
             Sub("Nachweis");
             Bullet("Erstelle Prüfsummenliste / Prüfe gegen Prüfsummenliste: weist nach, dass das Archiv am Ziel vollständig und unverändert angekommen ist.");
             Sub("Zurücknehmen");
@@ -345,7 +397,7 @@ namespace ToxArchiv
             Bullet("Schnellaktion: Wird links in der Übersicht z. B. „Überlanger Dateiname“ gewählt, erscheint oben ein Knopf, der genau diese Befunde bearbeitet.");
             Bullet("Befundliste: Markierte Dateien und Ordner lassen sich über die rechte Maustaste in Quarantäne verschieben (Entf), endgültig löschen (Umschalt+Entf), reparieren oder kürzen.");
             Bullet("Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.");
-            Bullet("Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“ sowie der Ordner für die Ergebnisdateien.");
+            Bullet("Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.");
 
             Head("Autor");
             Para("cyberknud");

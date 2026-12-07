@@ -84,6 +84,11 @@ namespace ToxArchiv
 
         public static List<Proposal> PlanShortNames(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p)
         {
+            return PlanShortNames(recs, o, abbr, p, null);
+        }
+
+        public static List<Proposal> PlanShortNames(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p, AiNames ai)
+        {
             var res = new List<Proposal>();
             var uniq = new Uniquer();
             int i = 0;
@@ -93,7 +98,9 @@ namespace ToxArchiv
                 if ((++i & 255) == 0) p.Text = L.T("Erzeuge Vorschläge …") + " " + i.ToString("N0");
                 string stem, ext;
                 Rules.SplitExt(r.Name, false, out stem, out ext);
-                string cand = Rules.Shorten(stem, o.MaxName, Native.NameOf(r.Dir), abbr) + ext;
+                if (ai != null) ai.Hit = null;
+                string cand = Rules.Shorten(stem, o.MaxName, Native.NameOf(r.Dir), abbr, true, ai) + ext;
+                string aiNote = ai != null ? ai.Hit : null;
                 string nn = uniq.Make(r.Dir, r.Name, cand, false);
                 if (nn.Length != cand.Length)
                 {
@@ -107,6 +114,7 @@ namespace ToxArchiv
                 var pr = new Proposal();
                 pr.Dir = r.Dir; pr.OldName = r.Name; pr.NewName = nn; pr.IsDir = false; pr.Size = r.Size;
                 pr.Reason = L.F("{0} ({1} → {2} Zeichen)", L.T(P.LongName), stem.Length, nn.Length - ext.Length);
+                if (aiNote != null) pr.Reason += " · " + AiNames.Tag(aiNote);
                 if (string.Equals(nn, r.Name, StringComparison.Ordinal)) { pr.Manual = true; pr.Checked = false; pr.Reason = L.T("Nicht automatisch kürzbar – bitte manuell anpassen"); }
                 res.Add(pr);
             }
@@ -114,6 +122,11 @@ namespace ToxArchiv
         }
 
         public static List<Proposal> PlanShortPaths(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p)
+        {
+            return PlanShortPaths(recs, o, abbr, p, null);
+        }
+
+        public static List<Proposal> PlanShortPaths(List<Rec> recs, Options o, List<KeyValuePair<string, string>> abbr, Progress p, AiNames ai)
         {
             var res = new List<Proposal>();
             var planned = new Dictionary<string, Proposal>(StringComparer.Ordinal);
@@ -159,7 +172,9 @@ namespace ToxArchiv
                     string stem, ext;
                     Rules.SplitExt(now[best], isDir, out stem, out ext);
                     int target = Math.Max(Floor, stem.Length - (len - o.MaxPath));
-                    string cand = Rules.Shorten(stem, target, best > 0 ? now[best - 1] : "", abbr, pass == 1) + ext;
+                    if (ai != null) ai.Hit = null;
+                    string cand = Rules.Shorten(stem, target, best > 0 ? now[best - 1] : "", abbr, pass == 1, ai) + ext;
+                    string aiNote = ai != null ? ai.Hit : null;
                     if (cand.Length >= now[best].Length) continue;
                     string parentDir = best == 0 ? o.Root : orig[best - 1];
                     cand = uniq.Make(parentDir, now[best], cand, isDir);
@@ -176,6 +191,7 @@ namespace ToxArchiv
                         res.Add(pr);
                     }
                     pr.NewName = cand;
+                    if (aiNote != null && pr.Reason.IndexOf(L.T("Vorschlag der KI"), StringComparison.Ordinal) < 0) pr.Reason += " · " + AiNames.Tag(aiNote);
                 }
                 }
                 if (len > o.MaxPath)

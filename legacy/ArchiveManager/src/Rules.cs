@@ -302,6 +302,12 @@ namespace ToxArchiv
         /// <param name="hard">false = nur sinnerhaltende Schritte (Abkürzungen, Datum, Füllwörter), nicht abschneiden</param>
         public static string Shorten(string stem, int max, string parent, List<KeyValuePair<string, string>> abbr, bool hard)
         {
+            return Shorten(stem, max, parent, abbr, hard, null);
+        }
+
+        /// <param name="ai">Optional: KI-Vorschläge – gefragt nur, wenn die Regeln den Namen sonst abschneiden müssten.</param>
+        public static string Shorten(string stem, int max, string parent, List<KeyValuePair<string, string>> abbr, bool hard, AiNames ai)
+        {
             if (max < 1) max = 1;
             string s = Collapse(stem);
             if (s.Length == 0) s = stem;
@@ -345,6 +351,11 @@ namespace ToxArchiv
             }
 
             if (s.Length == 0) s = start;
+            if (hard && s.Length > max && ai != null)
+            {
+                string a = ai.Get(stem, max, parent);
+                if (a != null) return a;
+            }
             return hard ? Truncate(s, max) : s;
         }
 

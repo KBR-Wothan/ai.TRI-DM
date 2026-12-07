@@ -348,8 +348,6 @@
 380	Nicht änderbar
 381	Nicht änderbar – Berechtigung zum Ändern/Löschen fehlt
 382	~toxcheck-
-383	.NETFramework,Version=v4.8
-384	.NET Framework 4.8
 385	--cli
 386	Unerwarteter Fehler:
 387	--shot
@@ -966,9 +964,64 @@
 1010	Bedienung
 1011	Endgültig löschen: Wo Dateien oder Ordner entfernt werden, können sie statt in die Quarantäne auch endgültig gelöscht werden (Option „Endgültig löschen“). Das lässt sich nicht zurücknehmen.
 1012	Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.
-1013	Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“ sowie der Ordner für die Ergebnisdateien.
 1014	Zugriffsprüfung (Option bei „Prüfe auf Archivprobleme“): öffnet jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.
 1015	Auch Zugriff auf jede Datei prüfen (langsamer)
 1016	Zugriffspruefung
 1017	An: Jede Datei und jeder Ordner wird probeweise zum Lesen, Ändern und Löschen geöffnet. Gemeldet wird, was nicht mehr vorhanden, gerade in Benutzung (z. B. in Excel geöffnet), nicht lesbar, schreibgeschützt oder nicht änderbar ist. Empfehlenswert vor größeren Umbenennungen oder Löschungen – dann fallen solche Dateien vorher auf und nicht erst mitten im Lauf. Dauert deutlich länger, vor allem auf Netzlaufwerken.\nAus: Geprüft werden nur Namen, Größen, Pfade und Ordnerstruktur.
 1018	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.
+1019	Vorschlag der KI
+1020	claude-opus-5-5
+1021	claude-sonnet-5-5
+1022	claude-haiku-5-5
+1023	KIModell
+1024	KISchluessel
+1025	ANTHROPIC_API_KEY
+1026	You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\nRules:\n- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n- Use the same abbreviation for the same word across all names in the request.\n- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input id.
+1027	type
+1028	object
+1029	properties
+1030	array
+1031	integer
+1032	string
+1033	id
+1034	name
+1035	note
+1036	required
+1037	items
+1038	additionalProperties
+1039	Kein API-Schlüssel für Claude hinterlegt. Bitte unter dem Zahnrad eintragen oder die Umgebungsvariable ANTHROPIC_API_KEY setzen.
+1040	Frage Claude nach Vorschlägen … {0} von {1}
+1041	Claude hat den API-Schlüssel abgelehnt. Bitte den Schlüssel unter dem Zahnrad prüfen.
+1042	Der API-Schlüssel hat keine Berechtigung für dieses Modell.
+1043	Claude meldet zu viele Anfragen. Bitte später erneut versuchen.
+1044	Claude meldet einen Fehler:
+1045	Keine Verbindung zu Claude:
+1046	KI-Kürzung (Claude)
+1047	API-Schlüssel:
+1048	Schlüssel für die Claude-API von Anthropic (beginnt mit „sk-ant-“). Er wird verschlüsselt gespeichert und lässt sich nur mit Ihrem Windows-Konto auf diesem Rechner wieder lesen. Leer lassen, um den bisherigen Schlüssel zu behalten.
+1049	Schlüssel entfernen
+1050	Entfernt den gespeicherten Schlüssel beim Speichern.
+1051	Modell:
+1052	claude-opus-5-5: beste Vorschläge (Vorgabe).\nclaude-sonnet-5-5: schneller und günstiger.\nclaude-haiku-5-5: am günstigsten, für sehr viele Namen.
+1053	Den Schlüssel gibt es in der Claude Console (platform.claude.com) unter „API Keys“.
+1054	Abgerechnet wird über Ihr Anthropic-Konto.
+1055	Neuer Schlüssel wird beim Speichern verschlüsselt abgelegt.
+1056	Gespeicherter Schlüssel wird entfernt – danach gilt die Umgebungsvariable ANTHROPIC_API_KEY.
+1057	Gespeicherter Schlüssel wird entfernt – die KI-Kürzung ist dann nicht nutzbar.
+1058	Ein Schlüssel ist gespeichert (verschlüsselt für Ihr Windows-Konto).
+1059	Verwendet wird die Umgebungsvariable ANTHROPIC_API_KEY.
+1060	Kein Schlüssel hinterlegt – die KI-Kürzung ist nicht nutzbar.
+1061	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
+1062	Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.
+1063	Mit KI kürzen (Claude)
+1064	KIKuerzen
+1065	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nVor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und erscheint in der Vorschau mit dem Hinweis „Vorschlag der KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
+1066	{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.
+1067	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen und der Name des jeweiligen Ordners, keine Dateiinhalte und keine vollständigen Pfade.
+1068	Ja = an Claude senden · Nein = ohne KI weiter (Namen werden abgeschnitten)
+1069	Frage Claude nach Vorschlägen …
+1070	Es werden die Vorschläge der Regeln verwendet.
+1071	{0} Vorschläge stammen von Claude (Spalte „Grund“: „Vorschlag der KI“) – bitte besonders genau prüfen.
+1072	ai
+1073	plan
+1074	plan.txt

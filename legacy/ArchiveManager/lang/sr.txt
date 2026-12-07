@@ -699,8 +699,40 @@
 1010	Rukovanje
 1011	Briši trajno: svuda gde se uklanjaju datoteke ili fascikle, one se umesto premeštanja u karantin mogu trajno obrisati (opcija „Briši trajno“). To se ne može opozvati.
 1012	Sačuvana lista nalaza: rezultat učitavanja čuva se za svaku fasciklu i odmah je ponovo dostupan posle ponovnog pokretanja; izmene se u njoj ažuriraju.
-1013	Zupčanik: jezik, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“ i fascikla za datoteke rezultata.
 1014	Provera pristupa (opcija kod „Proveri probleme arhiviranja“): probno otvara svaku datoteku i fasciklu i prijavljuje šta više ne postoji, šta je u upotrebi, šta se ne može pročitati ili izmeniti. Sporije; preporučuje se pre većih izmena.
 1015	Proveri i pristup svakoj datoteci (sporije)
 1017	Uključeno: svaka datoteka i fascikla probno se otvara za čitanje, izmenu i brisanje. Prijavljuje se sve što više ne postoji, što je trenutno u upotrebi (npr. otvoreno u Excelu), što se ne može pročitati, što je samo za čitanje ili se ne može izmeniti. Preporučuje se pre većih preimenovanja ili brisanja – takve datoteke se tada otkriju unapred, a ne usred obrade. Traje znatno duže, naročito na mrežnim diskovima.\nIsključeno: proveravaju se samo imena, veličine, putanje i struktura fascikli.
 1018	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Proveri probleme arhiviranja“.
+1019	Predlog veštačke inteligencije
+1039	Nije sačuvan API ključ za Claude. Unesite ga pod zupčanikom ili postavite promenljivu okruženja ANTHROPIC_API_KEY.
+1040	Traženje predloga od Claude … {0} od {1}
+1041	Claude je odbio API ključ. Proverite ključ pod zupčanikom.
+1042	API ključ nema dozvolu za ovaj model.
+1043	Claude prijavljuje previše zahteva. Pokušajte ponovo kasnije.
+1044	Claude prijavljuje grešku:
+1045	Nema veze sa Claude:
+1046	Skraćivanje pomoću VI (Claude)
+1047	API ključ:
+1048	Ključ za Claude API kompanije Anthropic (počinje sa „sk-ant-“). Čuva se šifrovan i može se ponovo pročitati samo sa vašim Windows nalogom na ovom računaru. Ostavite prazno da biste zadržali trenutni ključ.
+1049	Ukloni ključ
+1050	Uklanja sačuvani ključ pri čuvanju.
+1051	Model:
+1052	claude-opus-5-5: najbolji predlozi (podrazumevano).\nclaude-sonnet-5-5: brži i jeftiniji.\nclaude-haiku-5-5: najjeftiniji, za veoma mnogo imena.
+1053	Ključ se dobija u Claude Console (platform.claude.com) pod „API Keys“.
+1054	Naplata se vrši preko vašeg Anthropic naloga.
+1055	Novi ključ će pri čuvanju biti sačuvan šifrovan.
+1056	Sačuvani ključ biće uklonjen – tada važi promenljiva okruženja ANTHROPIC_API_KEY.
+1057	Sačuvani ključ biće uklonjen – skraćivanje pomoću VI tada neće biti dostupno.
+1058	Ključ je sačuvan (šifrovan za vaš Windows nalog).
+1059	Koristi se promenljiva okruženja ANTHROPIC_API_KEY.
+1060	Nije sačuvan ključ – skraćivanje pomoću VI nije dostupno.
+1061	Skrati pomoću VI (Claude): imena koja bi pravila mogla da skrate samo odsecanjem, na zahtev smisleno skraćuje Claude kompanije Anthropic. Posle potvrde šalju se samo imena i ime odgovarajuće fascikle; svaki predlog se proverava i označava u pregledu. Potreban je sopstveni API ključ (zupčanik).
+1062	Zupčanik: jezik, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“, API ključ i model za skraćivanje pomoću VI i fascikla za datoteke rezultata.
+1063	Skrati pomoću VI (Claude)
+1065	Uključeno: imena koja se ne mogu dovoljno skratiti pomoću liste skraćenica, datuma i reči-popuna ne odsecaju se jednostavno, već ih smisleno skraćuje Claude (Anthropic).\nPre slanja program traži potvrdu. Šalju se samo ta imena i ime odgovarajuće fascikle – bez sadržaja datoteka i bez punih putanja. Svaki predlog program proverava i prikazuje u pregledu sa napomenom „Predlog veštačke inteligencije“.\nUslov: API ključ kompanije Anthropic (zupčanik). Naplata se vrši preko tog naloga.
+1066	{0} imena se pravilima mogu skratiti samo odsecanjem.
+1067	Radi boljih predloga ova imena će sada biti poslata Claude (Anthropic, model {0}) – samo imena i ime odgovarajuće fascikle, bez sadržaja datoteka i bez punih putanja.
+1068	Da = pošalji Claude · Ne = nastavi bez VI (imena će biti odsečena)
+1069	Traženje predloga od Claude …
+1070	Koriste se predlozi pravila.
+1071	{0} predloga potiče od Claude (kolona „Razlog“: „Predlog veštačke inteligencije“) – proverite ih posebno pažljivo.

@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Anthropic;
+using Anthropic.Exceptions;
+using Anthropic.Models.Beta;
+using Anthropic.Models.Beta.Messages;
+
+namespace ToxArchiv
+{
+    /// <summary>
+    /// KI-Vorschläge für das Kürzen von Namen. Ablauf in zwei Durchgängen:
+    /// 1. Sammeln: Die Planung läuft mit Collecting = true; jeder Name, den die Regeln hart abschneiden müssten, landet in Pending.
+    /// 2. Nach dem Abruf (Claude.Shorten) läuft die Planung erneut; Get liefert dann den geprüften KI-Vorschlag.
+    /// </summary>
+    public sealed class AiNames
+    {
+        public sealed class Item { public int Id; public string Name, Folder; public int Max; }
+
+        public bool Collecting = true;
+        public readonly List<Item> Pending = new List<Item>();
+        readonly Dictionary<string, Item> byName = new Dictionary<string, Item>(StringComparer.Ordinal);
+        readonly Dictionary<string, KeyValuePair<string, string>> results = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal);
+        /// <summary>Nach Rules.Shorten: Begründung der KI, wenn ihr Vorschlag verwendet wurde, sonst null.</summary>
+        public string Hit;
+        public int Answered { get { return results.Count; } }
+
+        public static string Tag(string note)
+        {
+            return string.IsNullOrEmpty(note) ? L.T("Vorschlag der KI") : L.T("Vorschlag der KI") + ": " + note;
+        }
+
+        public string Get(string stem, int max, string parent)
+        {
+            if (Collecting)
+            {
+                Item it;
+                if (byName.TryGetValue(stem, out it)) { if (max < it.Max) it.Max = max; }
+                else
+                {
+                    it = new Item { Id = Pending.Count + 1, Name = stem, Max = max, Folder = parent ?? "" };
+                    byName[stem] = it;
+                    Pending.Add(it);
+                }
+                return null;
+            }
+            KeyValuePair<string, string> r;
+            if (!results.TryGetValue(stem, out r) || r.Key.Length > max) return null;
+            Hit = r.Value ?? "";
+            return r.Key;
+        }
+
+        /// <summary>Übernimmt eine Antwort nur, wenn sie als Name taugt; sonst bleibt es beim Ergebnis der Regeln.</summary>
+        internal void Set(int id, string name, string note)
+        {
+            Item it = Pending.FirstOrDefault(x => x.Id == id);
+            if (it == null || name == null) return;
+            name = name.Trim();
+            if (name.Length == 0 || name.Length > it.Max || name.Length >= it.Name.Length) return;
+            if (Rules.RepairName(name, true) != name) return;
+            results[it.Name] = new KeyValuePair<string, string>(name, (note ?? "").Trim());
+        }
+    }
+
+    /// <summary>Anbindung an Claude (Anthropic) über das offizielle SDK.</summary>
+    public static class Claude
+    {
+        public const string DefaultModel = "claude-opus-5-5";
+        public static readonly string[] Models = { "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5" };
+        const int BatchSize = 60;
+        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CSS ArchiveManager");
+
+        public static string Model { get { return Settings.Get("KIModell", DefaultModel); } }
+
+        /// <summary>Gespeicherter Schlüssel (verschlüsselt für den angemeldeten Windows-Benutzer), sonst ANTHROPIC_API_KEY.</summary>
+        public static string Key()
+        {
+            string enc = Settings.Get("KISchluessel", "");
+            if (enc.Length > 0)
+            {
+                try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(enc), Entropy, DataProtectionScope.CurrentUser)); }
+                catch (Exception) { }
+            }
+            string env = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+            return string.IsNullOrWhiteSpace(env) ? null : env.Trim();
+        }
+
+        public static bool KeyFromEnvironment { get { return Settings.Get("KISchluessel", "").Length == 0 && Key() != null; } }
+
+        public static void SaveKey(string key)
+        {
+            key = (key ?? "").Trim();
+            Settings.Set("KISchluessel", key.Length == 0 ? "" :
+                Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key), Entropy, DataProtectionScope.CurrentUser)));
+        }
+
+        const string Instructions =
+            "You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\n" +
+            "Rules:\n" +
+            "- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n" +
+            "- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n" +
+            "- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n" +
+            "- Use the same abbreviation for the same word across all names in the request.\n" +
+            "- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n" +
+            "- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\n" +
+            "Return one entry per input id.";
+
+        static readonly Dictionary<string, JsonElement> Schema = new Dictionary<string, JsonElement>
+        {
+            ["type"] = JsonSerializer.SerializeToElement("object"),
+            ["properties"] = JsonSerializer.SerializeToElement(new
+            {
+                items = new
+                {
+                    type = "array",
+                    items = new
+                    {
+                        type = "object",
+                        properties = new { id = new { type = "integer" }, name = new { type = "string" }, note = new { type = "string" } },
+                        required = new[] { "id", "name", "note" },
+                        additionalProperties = false,
+                    },
+                },
+            }),
+            ["required"] = JsonSerializer.SerializeToElement(new[] { "items" }),
+            ["additionalProperties"] = JsonSerializer.SerializeToElement(false),
+        };
+
+        /// <summary>Holt Vorschläge für alle gesammelten Namen. Liefert null bei Erfolg, sonst eine Fehlermeldung für den Benutzer.</summary>
+        public static string Shorten(AiNames ai, string noteLanguage, Progress p)
+        {
+            string key = Key();
+            if (key == null) return L.T("Kein API-Schlüssel für Claude hinterlegt. Bitte unter dem Zahnrad eintragen oder die Umgebungsvariable ANTHROPIC_API_KEY setzen.");
+            var client = new AnthropicClient { ApiKey = key };
+            int done = 0;
+            foreach (var batch in ai.Pending.Select((x, i) => new { x, i }).GroupBy(t => t.i / BatchSize, t => t.x))
+            {
+                if (p.Cancel) break;
+                p.Text = L.F("Frage Claude nach Vorschlägen … {0} von {1}", done.ToString("N0"), ai.Pending.Count.ToString("N0"));
+                string input = JsonSerializer.Serialize(new
+                {
+                    note_language = noteLanguage,
+                    names = batch.Select(x => new { id = x.Id, name = x.Name, max = x.Max, folder = x.Folder }),
+                });
+                try
+                {
+                    BetaMessage msg = client.Beta.Messages.Create(new MessageCreateParams
+                    {
+                        Model = Model,
+                        MaxTokens = 16000,
+                        Betas = [AnthropicBeta.ServerSideFallback2026_07_01],
+                        Fallbacks = new Default(),
+                        System = Instructions,
+                        OutputConfig = new BetaOutputConfig
+                        {
+                            Effort = Effort.Medium,
+                            Format = new BetaJsonOutputFormat { Schema = Schema },
+                        },
+                        Messages = [new BetaUserMessageParam { Content = input }],
+                    }).GetAwaiter().GetResult();
+                    if (msg.StopReason == BetaStopReason.Refusal) { done += batch.Count(); continue; }
+                    string json = string.Concat(msg.Content.Select(b => b.Value).OfType<BetaTextBlock>().Select(t => t.Text));
+                    using (JsonDocument doc = JsonDocument.Parse(json))
+                        foreach (JsonElement e in doc.RootElement.GetProperty("items").EnumerateArray())
+                            ai.Set(e.GetProperty("id").GetInt32(), e.GetProperty("name").GetString(), e.GetProperty("note").GetString());
+                }
+                catch (AnthropicUnauthorizedException) { return L.T("Claude hat den API-Schlüssel abgelehnt. Bitte den Schlüssel unter dem Zahnrad prüfen."); }
+                catch (AnthropicForbiddenException) { return L.T("Der API-Schlüssel hat keine Berechtigung für dieses Modell."); }
+                catch (AnthropicRateLimitException) { return L.T("Claude meldet zu viele Anfragen. Bitte später erneut versuchen."); }
+                catch (AnthropicApiException ex) { return L.T("Claude meldet einen Fehler:") + " " + ex.Message; }
+                catch (AnthropicIOException ex) { return L.T("Keine Verbindung zu Claude:") + " " + ex.Message; }
+                catch (JsonException) { /* unbrauchbare Antwort: für dieses Paket bleibt es bei den Regeln */ }
+                done += batch.Count();
+            }
+            return null;
+        }
+    }
+}
