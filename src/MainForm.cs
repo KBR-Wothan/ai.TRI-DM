@@ -1837,6 +1837,26 @@ namespace ToxArchiv
                         Application.DoEvents();
                         SaveShot(this, ShotFile);
                     }
+                    else if (ShotDialog == "filter")
+                    {
+                        // Testmodus: zwei Probleme anhaken, Liste aufklappen und den Bildschirm abfotografieren (DrawToBitmap zeigt die Liste nicht)
+                        view.TestMultiFilter();
+                        var t3 = new System.Windows.Forms.Timer();
+                        t3.Interval = 600;
+                        t3.Tick += delegate
+                        {
+                            t3.Stop();
+                            Rectangle b = Bounds;
+                            using (var bmp = new Bitmap(b.Width, b.Height))
+                            {
+                                using (Graphics g = Graphics.FromImage(bmp)) g.CopyFromScreen(b.Location, Point.Empty, b.Size);
+                                bmp.Save(ShotFile, System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            Close();
+                        };
+                        t3.Start();
+                        return;
+                    }
                     else if (ShotDialog != null)
                     {
                         CheckBox[] tb = TargetBoxes();

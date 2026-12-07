@@ -337,11 +337,8 @@
 479	Accent encoding (Mac/NFD)
 480	Accented letters are stored decomposed
 504	Category:
-505	Shows only findings of one category: junk, name problem, structure or note.
 506	Problem:
-507	Shows only findings with exactly this problem, e.g. “Overlong file name”.
 508	File type:
-509	Shows only findings with this file extension.
 510	Path/name contains:
 511	Shows only findings whose name or folder contains this text. Upper and lower case do not matter.
 512	Reset filters
@@ -736,3 +733,7 @@
 1069	Asking Claude for suggestions …
 1070	The suggestions of the rules are used.
 1071	{0} suggestions come from Claude (column “Reason”: “AI suggestion”) – please check them particularly carefully.
+1076	{0} selected
+1077	Shows only findings of the ticked categories: junk, name problem, structure or note. Several ticks are possible; “(all)” removes the filter.
+1078	Shows only findings with the ticked problems, e.g. “Overlong file name” and “Overlong path”. Several ticks are possible; “(all)” removes the filter.
+1079	Shows only findings with the ticked file extensions. Several ticks are possible; “(all)” removes the filter.

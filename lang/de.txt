@@ -468,11 +468,8 @@
 502	DoubleBuffered
 503	/select,\"
 504	Kategorie:
-505	Zeigt nur Befunde einer Kategorie: Datenmüll, Namensproblem, Struktur oder Hinweis.
 506	Problem:
-507	Zeigt nur Befunde mit genau diesem Problem, z. B. „Überlanger Dateiname“.
 508	Dateityp:
-509	Zeigt nur Befunde mit dieser Dateiendung.
 510	Pfad/Name enthält:
 511	Zeigt nur Befunde, deren Name oder Ordner diesen Text enthält. Groß-/Kleinschreibung spielt keine Rolle.
 512	Filter zurücksetzen
@@ -1025,3 +1022,8 @@
 1072	ai
 1073	plan
 1074	plan.txt
+1075	filter
+1076	{0} ausgewählt
+1077	Zeigt nur Befunde der angehakten Kategorien: Datenmüll, Namensproblem, Struktur oder Hinweis. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
+1078	Zeigt nur Befunde mit den angehakten Problemen, z. B. „Überlanger Dateiname“ und „Überlanger Pfad“. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
+1079	Zeigt nur Befunde mit den angehakten Dateiendungen. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.

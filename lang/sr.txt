@@ -337,11 +337,8 @@
 479	Kodiranje dijakritičkih znakova (Mac/NFD)
 480	Slova sa dijakritičkim znacima sačuvana su razloženo
 504	Kategorija:
-505	Prikazuje samo nalaze jedne kategorije: smeće, problem sa imenom, struktura ili napomena.
 506	Problem:
-507	Prikazuje samo nalaze sa upravo ovim problemom, npr. „Predugačko ime datoteke“.
 508	Tip datoteke:
-509	Prikazuje samo nalaze sa ovim nastavkom.
 510	Putanja/ime sadrži:
 511	Prikazuje samo nalaze čije ime ili fascikla sadrže ovaj tekst. Velika i mala slova nisu bitna.
 512	Poništi filtere
@@ -736,3 +733,7 @@
 1069	Traženje predloga od Claude …
 1070	Koriste se predlozi pravila.
 1071	{0} predloga potiče od Claude (kolona „Razlog“: „Predlog veštačke inteligencije“) – proverite ih posebno pažljivo.
+1076	Izabrano: {0}
+1077	Prikazuje samo nalaze označenih kategorija: smeće, problem sa imenom, struktura ili napomena. Moguće je više oznaka; „(sve)“ uklanja filter.
+1078	Prikazuje samo nalaze sa označenim problemima, npr. „Predugačko ime datoteke“ i „Predugačka putanja“. Moguće je više oznaka; „(sve)“ uklanja filter.
+1079	Prikazuje samo nalaze sa označenim ekstenzijama datoteka. Moguće je više oznaka; „(sve)“ uklanja filter.
