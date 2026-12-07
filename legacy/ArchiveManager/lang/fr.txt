@@ -1,0 +1,706 @@
+1	Paramètres
+3	Langue
+4	Langue de l'interface :
+5	Langue de tous les libellés, explications, messages et fichiers de résultats. Lors du changement, la fenêtre est reconstruite et la liste de résultats affichée est vidée.
+6	Quarantaine
+8	Dossier central pour tout ce qui est déplacé en quarantaine. Le chemin d'origine y est reproduit, p. ex. …\\Quarantaine\\V\\Dossier\\Fichier. Les chemins relatifs partent du dossier du programme.
+9	Dossier :
+10	Choisir le dossier de quarantaine
+11	Créer pour chaque exécution un sous-dossier avec date et heure
+13	Activé : chaque exécution range ses fichiers sous …\\Quarantaine\\2026-01-31_14-05-09\\…. On voit ainsi ce qui a été déplacé et quand, et une exécution isolée se vérifie ou se supprime facilement.\nDésactivé : toutes les exécutions partagent une même arborescence ; si le nom existe déjà, « (2) », « (3) » … est ajouté.
+14	Signaler quand le dossier de quarantaine se trouve sur un autre lecteur que les données
+16	Sur le même lecteur, seule l'entrée de répertoire est déplacée – c'est immédiat et sans espace supplémentaire. Sur un autre lecteur, chaque fichier est copié, comparé par somme de contrôle SHA-256, puis seulement supprimé à l'origine. L'avertissement apparaît dans la demande de confirmation avant le déplacement.
+17	Supprimer les sous-dossiers vides de la quarantaine après « Annuler… »
+19	Activé : après la restauration, les sous-dossiers de la quarantaine devenus vides sont supprimés. Le dossier de quarantaine lui-même et tout ce qui est en dehors restent intacts.
+20	Fichiers de résultats (CSV)
+22	Dossier où sont enregistrés les fichiers de résultats (ArchiveManager-Ergebnis-….csv). Vide = dossier du programme. Si le dossier n'est pas accessible en écriture, l'enregistrement se fait dans « Documents ».
+23	Choisir le dossier des fichiers de résultats
+24	Laisser vide pour enregistrer les fichiers de résultats dans le dossier du programme.
+25	Annuler
+26	Enregistrer
+27	Enregistre les paramètres dans le fichier « CSS ArchiveManager.ini » à côté du programme.
+28	Ferme la fenêtre sans rien modifier.
+29	Choisir…
+30	Choisir un dossier dans une boîte de dialogue ou en créer un nouveau.
+31	Ouvrir
+33	Le dossier de quarantaine n'existe pas encore. Il sera créé dès que quelque chose y sera déplacé pour la première fois :
+34	Dossier de quarantaine
+35	Ouvre le dossier de quarantaine dans l'Explorateur pour voir ce qui y a été déplacé.
+36	Le dossier de quarantaine n'est pas indiqué correctement.
+37	Le dossier des fichiers de résultats n'est pas indiqué correctement.
+38	À propos de CSS ArchiveManager
+39	Fermer
+41	Version {0}
+42	Nettoyer les fichiers pour l'archivage et le cloud
+43	Objet et mission
+46	Fonctions
+47	Lire : lit le dossier et vérifie que chaque fichier et chaque dossier existe, est lisible et modifiable. Ne modifie rien.
+49	Supprimer les fichiers inutiles : déplace les fichiers de verrouillage, temporaires et système en quarantaine ou les supprime définitivement.
+50	Réparer les noms : remplace les caractères non valides, résout les noms réservés et en double et unifie le codage des caractères accentués.
+51	Raccourcir les chemins trop longs : raccourcit les noms de dossiers et de fichiers jusqu'à ce que le chemin respecte la limite de la cible d'archivage.
+52	Raccourcir les noms de fichiers trop longs : raccourcit les noms à la longueur définie en préservant leur sens.
+53	Traiter les fichiers trop volumineux : supprime ou déplace les fichiers trop gros pour la cible d'archivage.
+57	Auteur
+59	Conditions d'utilisation
+60	Ce programme est gratuit (freeware). Il peut être utilisé à titre privé et professionnel sans restriction et redistribué librement.
+61	Exclusion de responsabilité
+62	Le programme est mis à disposition gratuitement, en l'état et sans garantie. L'auteur ne garantit pas qu'il fonctionne sans erreur, qu'il convienne à un usage particulier ni qu'il détecte tous les problèmes d'un ensemble de données.
+63	Le programme modifie, déplace et supprime des fichiers. Son utilisation se fait sous votre propre responsabilité. Avant toute modification, effectuez une sauvegarde complète et vérifiée.
+64	L'auteur ne répond que de la faute intentionnelle et de la négligence grave. Pour le reste, la responsabilité – notamment pour la perte de données, l'interruption d'activité, le manque à gagner et les dommages indirects – est exclue dans la mesure permise par la loi. La responsabilité légale impérative, par exemple en cas d'atteinte à la vie, à l'intégrité physique ou à la santé ou au titre de la responsabilité du fait des produits, n'est pas affectée.
+65	La version allemande de cette exclusion de responsabilité fait foi ; les traductions ne servent qu'à la compréhension.
+66	Les noms de produits cités sont des marques de leurs propriétaires respectifs. Les limites indiquées dans le programme reposent sur les informations des fabricants au moment de la rédaction et peuvent changer.
+68	Ignoré
+69	Création des propositions …
+70	{0} ({1} → {2} caractères)
+71	Raccourcissement automatique impossible – à adapter manuellement
+72	Dossier raccourci pour raccourcir les chemins trop longs qu'il contient
+73	Raccourcissement automatique impossible (encore {0} caractères) – adapter manuellement la structure des dossiers
+74	Renommer
+75	Annulé
+76	Renommage …
+77	{0} sur {1}
+78	À traiter manuellement
+79	Aucune modification
+80	Non confirmé
+81	n'existe plus
+82	le nom cible a été attribué entre-temps
+83	Renommé
+85	Erreur
+86	espace insuffisant à la destination (libre {0}, requis {1})
+87	original inchangé
+88	copié et vérifié, mais l'original n'a pas pu être supprimé : {0}
+89	contient un lien ({0}) qui ne peut pas être déplacé d'un lecteur à l'autre
+90	contenu déplacé, mais le dossier vide n'a pas pu être supprimé
+91	Supprimer
+92	Suppression …
+93	Déplacement en quarantaine …
+94	le fichier n'est plus vide entre-temps
+95	Supprimé
+96	Impossible de créer le dossier de quarantaine
+97	Déplacer
+98	Déplacement de {0} …
+99	un fichier portant ce nom existe déjà à la destination
+100	Impossible de créer le dossier cible
+101	Déplacé
+102	Copie confirmée par somme de contrôle
+103	Copié et vérifié, mais l'original n'a pas pu être supprimé : {0}
+104	Copie de {0} … {1} % ({2})
+105	Vérification de la copie de {0} … {1} %
+106	La somme de contrôle de la copie ne correspond pas à l'original
+107	Le fichier est vide.
+108	Ancien chemin
+109	Nouveau chemin
+110	Action
+111	État
+112	Type
+113	Taille (octets)
+114	Ce n'est pas un fichier de résultats de ce programme (colonnes manquantes).
+115	(dossier)
+116	Annulation
+117	Annulation en cours …
+118	n'existe plus au nouvel emplacement
+119	l'emplacement d'origine est occupé entre-temps
+120	{0} annulé
+121	Restauré
+145	À propos de ce programme : objet, fonctions, auteur, conditions d'utilisation et exclusion de responsabilité.
+148	Choisir un dossier…
+149	Choisir le dossier à vérifier et à nettoyer
+150	Choisir le dossier à traiter dans une boîte de dialogue.
+151	Lire
+152	Lit le dossier et vérifie pour chaque dossier et chaque fichier son existence et les droits de modification (vérification approfondie). Ne modifie rien.
+153	Dossier de quarantaine :
+155	Choisir le dossier de quarantaine dans une boîte de dialogue ou en créer un nouveau.
+158	OneDrive/SharePoint
+159	OneDrive / SharePoint (Microsoft 365) :\n• Fichier de 250 Go au maximum\n• Chemin complet, nom de fichier compris, de 400 caractères au maximum ; chaque nom de dossier ou de fichier de 255 au maximum\n• Caractères interdits : \" * : < > ? / \\ | ainsi que les espaces au début ou à la fin du nom\n• Noms bloqués : .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ dans le nom, ~$ au début\n• SharePoint : à partir de 5 000 éléments dans un dossier, le seuil d'affichage de liste s'applique – le tri, le filtrage et certains affichages ne fonctionnent plus\nAttention : l'Explorateur et les programmes Office sous Windows ne gèrent souvent que 260 caractères, même si OneDrive en autorise 400.
+160	Dropbox
+161	Dropbox :\n• Fichier de 2 To au maximum via l'application de bureau ; dans le navigateur, les envois de plus de 375 Go ne sont pas fiables\n• Dropbox recommande des chemins de moins de 260 caractères\n• Les fichiers dont le nom contient < > : \" | ? * ou se termine par un espace ou un point ne sont pas synchronisés sur les ordinateurs Windows\n• Majuscules et minuscules ne sont pas distinguées : Brief.txt et brief.txt sont considérés comme un conflit
+162	Google Drive
+163	Google Drive :\n• Fichier de 5 To au maximum\n• 750 Go d'envoi au maximum par jour et par utilisateur – une grande archive demande donc plusieurs jours\n• Un dossier peut contenir directement 500 000 éléments au maximum\n• Imbrication : 100 niveaux de dossiers au maximum dans « Mon Drive », seulement 20 dans les Drive partagés\n• Drive partagé au total : 400 000 à 500 000 éléments selon la version de la documentation Google\nCe programme ne vérifie ni la limite quotidienne ni la profondeur d'imbrication.
+164	iCloud Drive
+165	iCloud Drive :\n• Fichier de 50 Go au maximum (seulement 10 Go par envoi via iCloud.com dans le navigateur)\n• Les noms commençant par un point sont considérés comme masqués et ne sont pas synchronisés\n• Majuscules et minuscules ne sont pas distinguées
+166	Windows (NTFS/exFAT)
+167	Windows avec NTFS ou exFAT :\n• Limite de chemin classique MAX_PATH : 260 caractères, lecteur et caractère de fin compris, soit 259 utilisables. Les chemins plus longs (jusqu'à 32 767 caractères) ne fonctionnent que s'ils sont activés dans Windows et que le programme concerné les prend en charge – l'Explorateur et de nombreuses applications ne le font pas.\n• Nom de dossier ou de fichier de 255 caractères au maximum\n• Caractères interdits : \\ / : * ? \" < > | et caractères de contrôle ; les noms ne doivent pas se terminer par un espace ou un point\n• Noms réservés : CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, même avec une extension (CON.txt)\n• Taille de fichier : NTFS 16 To et plus, exFAT pratiquement illimitée\nCocher cette case fixe la limite de chemin à 259. Les règles de nommage de Windows sont de toute façon toujours vérifiées.
+168	macOS (APFS)
+169	macOS avec APFS :\n• Nom de 255 octets au maximum en UTF-8. Les lettres accentuées occupent 2 octets, beaucoup de caractères spéciaux 3, les émojis 4 – un nom de 130 lettres accentuées est donc déjà trop long.\n• Chemin de 1 024 octets au maximum (PATH_MAX)\n• Majuscules et minuscules ne sont pas distinguées par défaut\n• Les deux-points ne sont pas autorisés dans le nom\n• Taille de fichier pratiquement illimitée\nCocher cette case active la vérification « Nom de plus de 255 octets » et limite la longueur de chemin à 1 024.
+170	Linux (ext4, etc.)
+171	Linux avec ext4, XFS ou Btrfs :\n• Nom de 255 octets au maximum en UTF-8 (les lettres accentuées comptent 2 octets)\n• Chemin de 4 096 octets au maximum (PATH_MAX)\n• Seuls la barre oblique / et le caractère nul sont interdits\n• Majuscules et minuscules SONT distinguées : Brief.txt et brief.txt sont deux fichiers différents\n• Taille de fichier jusqu'à 16 To avec ext4\n• Systèmes plus anciens avec ext3 (certains NAS aussi) : 31 998 sous-dossiers au maximum par dossier\nCocher cette case active la vérification « Nom de plus de 255 octets ».
+172	FAT32 (clé USB)
+173	FAT32 (anciennes clés USB, cartes SD jusqu'à 32 Go, nombreux appareils comme téléviseurs, appareils photo, autoradios) :\n• Fichier de 4 Go moins 1 octet au maximum (4 294 967 295 octets) – un fichier plus gros ne peut pas être copié du tout\n• 65 534 entrées au maximum par dossier. Les noms longs occupent plusieurs entrées (une par tranche de 13 caractères plus une pour le nom court) ; avec des noms de 30 à 50 caractères, la limite est donc atteinte dès 13 000 à 20 000 fichiers environ.\n• Nom de 255 caractères au maximum ; majuscules et minuscules ne sont pas distinguées\nCocher cette case fixe la limite de taille à 4 Go. exFAT n'a pas ces limites.
+174	Longueur max. du chemin :
+176	Nom de fichier max. :
+178	Taille max. de fichier (Go) :
+180	Éléments max. par dossier :
+181	Combien de fichiers et de sous-dossiers peuvent se trouver directement dans un dossier (le contenu des sous-dossiers ne compte pas). Contexte :\n• SharePoint/OneDrive : à partir de 5 000 éléments, le seuil d'affichage de liste s'applique – le tri, le filtrage et certains affichages ne fonctionnent plus\n• FAT32 : 65 534 entrées au maximum par dossier, souvent seulement 13 000 à 20 000 fichiers avec des noms longs\n• ext3 (anciens systèmes Linux et NAS) : 31 998 sous-dossiers au maximum par dossier\n• Google Drive : 500 000 éléments au maximum par dossier\n• exFAT : environ 2,7 millions, NTFS : plus de 4 milliards – mais l'Explorateur et les lecteurs réseau deviennent déjà très lents avec quelques dizaines de milliers d'éléments\nLa valeur par défaut de 9 999 garde les dossiers utilisables sur tous les systèmes de fichiers. Pour SharePoint, 5 000 est recommandé.
+182	Dossier de dépôt à la cible :
+183	Dossier de la cible d'archivage où les données se trouveront plus tard, p. ex. Documents/Archive/. Sa longueur est ajoutée à la longueur de chemin de chaque fichier afin que les chemins ne soient pas trop longs à la cible non plus. Laisser vide si les données vont directement au niveau supérieur. Rien n'est déplacé ni renommé de ce fait.
+186	Renommer immédiatement sans vérification individuelle
+187	Désactivé : les propositions sont affichées et doivent être confirmées une à une ou en lot.
+188	Supprimer définitivement (sans quarantaine)
+189	Désactivé : les fichiers supprimés sont déplacés dans le dossier de quarantaine et peuvent être restaurés.
+190	Supprimer aussi les fichiers vides (0 octet)
+195	Supprime les fichiers inutiles que les systèmes d'exploitation et les programmes créent accessoirement et qui n'ont rien à faire dans une archive :\n• Windows : Thumbs.db (miniatures), desktop.ini (affichage du dossier)\n• macOS : .DS_Store (affichage du Finder), ._Nom (fichiers d'accompagnement avec métadonnées Mac, créés sur des lecteurs non Mac)\n• Office : ~$Nom (fichier de verrouillage d'un document ouvert), .lock, .tmp/.temp\n• SharePoint/FrontPage : dossiers _vti_\nOneDrive refuse totalement plusieurs de ces noms. Les fichiers vont dans le dossier de quarantaine, sauf si « Supprimer définitivement » est coché.
+197	Rend les noms valides pour toutes les cibles :\n• remplace les caractères interdits sous Windows et OneDrive \\ / : * ? \" < > |\n• supprime les espaces au début ainsi que les espaces et les points à la fin (Windows les coupe sans prévenir, le fichier n'est alors plus accessible)\n• renomme les noms réservés comme CON, PRN, AUX, NUL, COM1, LPT1\n• convertit les lettres accentuées du codage Mac (NFD : « e » plus accent en deux caractères) vers la forme habituelle sous Windows (NFC : un caractère) – sinon deux noms paraissent identiques mais sont considérés comme différents\n• résout les noms qui ne diffèrent que par la casse et entrent en conflit sous Windows, macOS et OneDrive\nChaque renommage est consigné dans le CSV et peut être annulé.
+199	Raccourcit les noms de dossiers et de fichiers jusqu'à ce que le chemin complet soit inférieur à « Longueur max. du chemin » (p. ex. 259 pour Windows, 400 pour OneDrive). Le raccourcissement préserve le sens : liste d'abréviations, dates et suppression des mots de remplissage ; l'extension est conservée. Raccourcir un dossier raccourcit tous les chemins qu'il contient.
+201	Raccourcit les noms de fichiers à « Nom de fichier max. » caractères (sans l'extension). Le raccourcissement préserve le sens : liste d'abréviations, dates et suppression des mots de remplissage ; l'extension est conservée.
+203	Affiche tous les fichiers dépassant « Taille max. de fichier » (p. ex. plus de 4 Go pour FAT32 ou 250 Go pour OneDrive) et permet de les supprimer un à un ou de les déplacer ailleurs. Lors d'un déplacement vers un autre lecteur, le fichier est copié, comparé par somme de contrôle SHA-256, puis seulement l'original est supprimé.
+204	Annuler…
+206	Résultat de la dernière exécution : nombre de fichiers et de dossiers vérifiés et nombre de problèmes trouvés.
+207	Saisissez, collez ou faites glisser un dossier ici, ou choisissez-le via « Choisir un dossier… » – puis lancez une fonction.
+208	Catégorie
+209	Problème / action
+210	Nombre
+211	Taille
+212	Prêt
+213	Annulation en cours …
+214	Interrompt l'opération en cours. Les modifications déjà effectuées restent et figurent dans le fichier CSV.
+215	Indique ce que fait le programme et, après une exécution, où le CSV de résultats a été enregistré.
+216	Nature du résultat
+217	Problème précis. Cliquez sur une ligne pour ne voir à droite que ces résultats.
+218	Nombre de fichiers et de dossiers concernés
+219	Taille totale des fichiers concernés
+221	Remarque : le dossier de quarantaine se trouve sur un autre lecteur que les données. Chaque fichier est copié, comparé par somme de contrôle, puis seulement supprimé à l'origine – cela prend plus de temps et nécessite de l'espace sur ce lecteur.
+222	Le dossier de quarantaine ne doit pas être le dossier à traiter lui-même.
+223	Un fichier existe déjà sous le nom du dossier de quarantaine.
+224	Veuillez corriger le champ « Dossier de quarantaine ».
+225	Vérification du chemin …
+226	Le chemin est correct : il existe, est lisible et accessible en écriture.
+227	Il y a un problème avec ce chemin – cliquez pour les détails.
+228	Le chemin n'a pas pu être vérifié : {0}
+229	Le dossier indiqué présente les problèmes suivants :
+230	La vérification est possible, la modification ne l'est pas.
+231	Tant que ce n'est pas corrigé, le dossier ne peut pas être vérifié.
+232	Vérification du chemin
+233	Veuillez d'abord indiquer le dossier à traiter.
+234	Dossier manquant
+235	L'opération a été interrompue par une erreur :
+236	Lire (vérification approfondie)
+237	Vérifier les problèmes d'archivage
+238	Supprimer les fichiers inutiles
+239	Réparer les noms
+240	Raccourcir les chemins trop longs
+241	Raccourcir les noms de fichiers trop longs
+242	Traiter les fichiers trop volumineux
+243	Analyse de {0} …
+244	Annulé – rien n'a été modifié.
+245	Vérifié : {0} fichiers, {1} dossiers, {2} · {3} résultats
+246	Aucun problème d'accès : tous les dossiers et fichiers existent et sont modifiables.
+247	{0} problèmes d'accès
+248	Aucun fichier inutile trouvé.
+249	{0} éléments inutiles trouvés ({1}) – rien n'a encore été modifié.
+250	{0} éléments seront supprimés DÉFINITIVEMENT. Cette action est irréversible.
+251	{0} éléments seront déplacés dans le dossier de quarantaine :
+252	De là, ils peuvent être restaurés via « Annuler… ».
+253	Continuer ?
+254	Aucun nom à réparer trouvé.
+255	Aucun nom de fichier trop long trouvé.
+256	Aucun chemin trop long trouvé.
+257	{0} renommages seront exécutés immédiatement sans vérification individuelle.
+258	Les propositions cochées seront exécutées. Vous pouvez modifier le nouveau nom directement dans la colonne jaune.
+259	Attention : les liens vers des fichiers renommés (p. ex. dans des formules Excel ou des raccourcis) ne mèneront plus nulle part.
+260	Vérifier les propositions
+261	Aucun fichier trop volumineux trouvé.
+262	{0} fichiers trop volumineux trouvés ({1}) – rien n'a encore été modifié.
+263	Traitement des fichiers trop volumineux …
+264	Choisir le fichier de résultats de l'exécution à annuler
+265	Fichiers de résultats
+267	Tous les fichiers CSV
+269	Tous les renommages, déplacements et mises en quarantaine réussis de\r\n{0}\r\nseront annulés. Les fichiers supprimés définitivement ne peuvent pas être restaurés.
+270	Ce fichier ne contient rien qui puisse être annulé.
+271	{0} réussis, {1} erreurs, {2} ignorés
+272	Le fichier CSV n'a pas pu être écrit :
+274	Terminé.
+275	Résultat enregistré : {0}
+277	Toutes les entrées
+278	(tous)
+279	Supprimer définitivement
+280	Déplacer en quarantaine
+281	{0} fichier(s)
+282	{0} dossier(s) AVEC LEUR CONTENU
+283	hors contenu des dossiers
+284	Ces éléments seront supprimés DÉFINITIVEMENT. Cette action est irréversible :
+285	Ces éléments seront déplacés dans le dossier de quarantaine :
+286	Attention : {0} d'entre eux ne sont PAS classés comme fichiers inutiles – il peut s'agir de fichiers au contenu réel.
+287	{0} entrées n'ont pas pu être supprimées et restent dans la liste :
+288	{0} entrées n'ont pas pu être déplacées et restent dans la liste :
+290	La liste appartient à un autre dossier que celui indiqué ci-dessus.\r\n\r\nVeuillez d'abord relancer la vérification.
+291	résultats restants : {0}
+292	Tous les détails : {0}
+293	Réparer les noms
+294	Pour le codage des accents, le nouveau nom paraît identique – seul le codage invisible des lettres accentuées est modifié.
+295	Il n'y a plus rien à réparer pour les entrées sélectionnées – les noms sont désormais corrects.
+296	Raccourcir les noms de fichiers
+297	Les noms sont raccourcis à la longueur « Nom de fichier max. » définie ci-dessus (sans l'extension). Les noms non raccourcissables automatiquement ne sont pas cochés.
+298	Il n'y a rien à raccourcir pour les entrées sélectionnées.
+299	Rien à modifier.
+300	Aucun des noms sélectionnés ne peut être modifié automatiquement. Veuillez désactiver l'option « Renommer immédiatement sans vérification individuelle » et saisir le nouveau nom à la main dans la boîte de dialogue des propositions.
+301	Rien n'a été modifié.
+302	{0} entrées n'ont pas pu être renommées et restent dans la liste :
+303	Le chemin contient des caractères non autorisés dans les chemins de dossiers (< > | ? * \").
+304	Le chemin est incomplet. Il doit commencer par une lettre de lecteur (p. ex. D:\\Données) ou un chemin réseau (p. ex. \\\\NAS\\Partage).
+305	Le chemin n'est pas écrit correctement et ne peut pas être interprété.
+306	Le partage manque dans le chemin réseau. Veuillez indiquer le serveur et le partage, p. ex. \\\\NAS\\Partage.
+307	Le dossier est introuvable. Vérifiez l'orthographe – ou le lecteur/NAS n'est pas connecté.
+308	Le chemin réseau est inaccessible. Le NAS est-il allumé et connecté au réseau ? Le nom du partage est-il correct ?
+309	L'accès à ce dossier a été refusé. Votre compte utilisateur n'y a aucune autorisation.
+310	La connexion au stockage réseau a échoué. Veuillez ouvrir une fois le partage dans l'Explorateur et vous connecter.
+311	Le lecteur n'est pas prêt (aucun support inséré ou non connecté).
+312	Le dossier ne peut pas être ouvert : {0}
+313	Le chemin désigne un fichier, pas un dossier. Veuillez indiquer le dossier à vérifier.
+314	Le contenu du dossier ne peut pas être lu (droit de lecture manquant) : {0}
+315	Votre compte utilisateur n'a pas de droit d'écriture ici.
+316	Le support est protégé en écriture.
+317	Aucun fichier ne peut être créé ou modifié dans ce dossier.
+318	Vérifier et afficher est possible – supprimer, renommer et déplacer ne l'est pas.
+319	Ceci est une zone système de Windows ({0}). Pour protéger l'ordinateur, seules la vérification et l'affichage y sont autorisés.
+320	Lecteur système {0}
+326	Heure
+327	Fonction
+328	Problème
+329	Dossier
+330	Nom
+331	Détail
+338	{0} fichiers, {1} dossiers vérifiés – {2}
+339	Dossier illisible
+340	{0} éléments (limite {1})
+341	Lien (symlink/jonction)
+342	N'est ni suivi ni modifié
+343	Dossier avec son contenu
+344	codage des accents différent
+345	seule la casse diffère
+346	En conflit avec « {0} » ({1})
+347	À vérifier – certains fichiers vides sont voulus
+348	{0} (limite {1})
+349	{0} caractères sans l'extension (limite {1})
+350	{0} caractères (limite {1})
+351	Nom de plus de 255 octets (macOS/Linux)
+352	{0} octets – les lettres accentuées et caractères spéciaux comptent plusieurs fois ; veuillez raccourcir le nom
+353	Commence par un point (iCloud)
+354	iCloud Drive ne synchronise pas ces éléments
+355	Espace réservé cloud
+359	N'existe pas (ou plus)
+360	Accès refusé (autorisation manquante ou protection en écriture)
+361	La destination se trouve sur un autre lecteur
+362	Le support est protégé en écriture
+363	En cours d'utilisation par un autre programme ou utilisateur
+364	Chemin réseau inaccessible
+365	Un élément portant ce nom existe déjà à la destination
+366	Espace libre insuffisant
+367	Nom non autorisé sur ce système de fichiers
+368	Le dossier n'est pas vide
+369	Le chemin est trop long
+370	Échec de la connexion (nom d'utilisateur/mot de passe)
+372	N'existe plus
+373	En cours d'utilisation
+374	En cours d'utilisation – utilisé par un autre programme ou utilisateur
+375	Illisible
+376	Dossier illisible – autorisation de lecture manquante
+377	Fichier illisible – autorisation de lecture manquante
+378	Lecture seule
+379	Lecture seule (attribut « Lecture seule » activé)
+380	Non modifiable
+381	Non modifiable – autorisation de modification/suppression manquante
+386	Erreur inattendue :
+404	Fichiers inutiles
+405	Problème de nom
+406	Structure
+407	Accès
+408	Remarque
+409	Résultat : OK
+410	Résultat : erreur
+411	Résultat : ignoré
+412	Chemin trop long
+413	Nom de fichier trop long
+414	Fichier trop volumineux
+415	Dossier surchargé
+416	Fichier vide (0 octet)
+417	Nom en double
+443	(sans)
+445	_vti_ (reste FrontPage/SharePoint)
+446	Dossier système Mac
+447	Fichier de verrouillage (~$)
+455	Fichier de verrouillage (.lock)
+457	Fichier temporaire (.temp/.tmp)
+460	Téléchargement incomplet
+461	Fichier d'accompagnement Mac (._)
+464	Icône de dossier Mac (Icon)
+465	caractère de contrôle
+466	espace
+467	Caractères non valides
+468	Contient : {0}
+469	Caractère de substitution Mac masqué
+470	Se termine par un espace/point
+471	Se termine par un espace
+472	Se termine par un point
+473	Commence par un espace
+474	Nom réservé
+475	Réservé par Windows
+476	Nom bloqué par OneDrive
+477	Contient _vti_
+478	Le nom du dossier commence par ~$
+479	Codage des accents (Mac/NFD)
+480	Les lettres accentuées sont enregistrées sous forme décomposée
+504	Catégorie :
+505	N'affiche que les résultats d'une catégorie : fichiers inutiles, problème de nom, structure ou remarque.
+506	Problème :
+507	N'affiche que les résultats présentant exactement ce problème, p. ex. « Nom de fichier trop long ».
+508	Type de fichier :
+509	N'affiche que les résultats ayant cette extension.
+510	Chemin/nom contient :
+511	N'affiche que les résultats dont le nom ou le dossier contient ce texte. La casse n'a pas d'importance.
+512	Réinitialiser les filtres
+513	Supprime tous les filtres et affiche de nouveau tous les résultats.
+514	Nombre de résultats affichés avec les filtres actuels.
+515	Afficher dans l'Explorateur
+516	Copier le chemin
+517	Raccourcir les noms de fichiers ({0} entrées)
+518	Réparer les noms ({0} entrées)
+519	{0} entrées
+520	{0} entrées sur {1}
+521	N'affiche que les propositions dont le nom ou le dossier contient ce texte.
+522	Cocher toutes les lignes affichées
+523	Coche « Exécuter » pour toutes les propositions actuellement affichées.
+524	Décocher
+525	Retire la coche « Exécuter » de toutes les propositions actuellement affichées.
+526	Nombre de propositions cochées pour exécution.
+527	Exécuter
+528	Ancien nom
+529	Nouveau nom (modifiable)
+530	Motif
+531	[Dossier]
+532	Ce nom n'est pas autorisé (vide, caractères non valides comme \\ / : * ? \" < > |, nom réservé ou espace/point à la fin).
+533	Nouveau nom
+534	Exécuter les lignes cochées
+535	Aucune proposition n'est cochée.
+536	Renomme toutes les entrées cochées. Les entrées non cochées restent inchangées. Chaque modification est consignée dans un fichier CSV et peut être annulée via « Annuler… ».
+537	Coche = cette proposition sera exécutée
+538	Nouveau nom proposé – double-clic pour modifier
+539	Pourquoi le nom doit être modifié
+540	{0} propositions, {1} cochées
+541	({0} affichées)
+542	Traiter les fichiers trop volumineux
+543	Cochez « Supprimer » ou « Déplacer » pour chaque fichier. Les fichiers non cochés restent inchangés.
+544	La suppression est DÉFINITIVE (la quarantaine est désactivée).
+545	Les fichiers supprimés vont dans le dossier de quarantaine.
+546	Lors d'un déplacement vers un autre lecteur, le fichier est copié, comparé par somme de contrôle, puis seulement l'original est supprimé.
+547	Recréer le chemin d'origine complet à la destination
+548	Dossier cible par défaut :
+549	Dossier vers lequel les fichiers trop volumineux sont déplacés si la ligne n'a pas son propre dossier cible.
+550	Parcourir…
+551	Dossier cible pour les fichiers trop volumineux
+552	Choisir le dossier cible par défaut dans une boîte de dialogue.
+553	Activé : le chemin de dossier d'origine est reproduit à la destination pour que l'on sache d'où vient le fichier. Désactivé : le fichier arrive directement dans le dossier cible.
+554	Tout déplacer (appliquer le dossier par défaut)
+555	Coche « Déplacer » pour tous les fichiers et saisit le dossier cible par défaut. Rien n'est exécuté avant de cliquer sur « Exécuter ».
+556	Dossier cible (modifiable)
+557	Recréer le chemin d'origine
+558	Supprime ou déplace tous les fichiers cochés. Les fichiers non cochés restent inchangés.
+559	Veuillez d'abord indiquer un dossier cible par défaut.
+560	Il manque un dossier cible complet pour « {0} » (p. ex. E:\\Externalisation ou \\\\NAS\\Archive).
+561	Le dossier cible « {0} » n'est pas accessible en écriture.
+562	Aucun fichier n'est coché pour suppression ou déplacement.
+563	Supprimer {0} fichier(s) et déplacer {1} fichier(s) ?
+568	La liste des résultats de ce dossier a été lue le {0} et conservée depuis.
+569	Oui = continuer avec la liste enregistrée (immédiatement). Les fichiers qui n'existent plus sont ignorés ; ceux ajoutés depuis ne figurent pas dans la liste.
+570	Non = relire le dossier maintenant.
+571	Enregistrement de la liste des résultats …
+572	Il existe pour ce dossier une liste des résultats enregistrée le {0}, mais avec d'autres limites ou destinations – elle ne sera utilisée que lorsque les réglages correspondront à nouveau.
+573	État enregistré du {0}
+577	Mise à jour de la liste des résultats …
+578	La liste des résultats n'a pas pu être mise à jour – l'étape suivante relira le dossier.
+579	Liste des résultats mise à jour – l'étape suivante ne nécessite pas de nouvelle lecture.
+583	Dossier central pour tout ce qui est déplacé en quarantaine. Le chemin d'origine y est reproduit, p. ex. …\\Quarantaine\\V\\Dossier\\Fichier. S'il se trouve sur le même lecteur que les données, seule l'entrée de répertoire est déplacée – c'est immédiat et sans espace supplémentaire. S'il se trouve sur un autre lecteur, chaque fichier est copié, comparé par somme de contrôle SHA-256, puis seulement supprimé à l'origine. Le réglage est enregistré ; d'autres options se trouvent sous la roue dentée. La flèche à droite du champ propose les dix derniers dossiers utilisés.
+584	Chemin le plus long autorisé, en caractères. Limites techniques des cibles :\n• Explorateur Windows et Office : 259 (MAX_PATH 260 moins le caractère de fin)\n• Dropbox : recommandation inférieure à 260\n• OneDrive/SharePoint : 400, nom de fichier compris\n• macOS : 1 024 octets, Linux : 4 096 octets\nLa mesure part du dossier à traiter (sans le lecteur), à quoi s'ajoute la longueur de « Dossier de dépôt à la cible ». Les chemins plus longs sont signalés comme « Chemin trop long » ; la fonction « Raccourcir les chemins trop longs » raccourcit à cette valeur.
+586	Plus gros fichier autorisé, en gigaoctets. Limites des cibles :\n• FAT32 : 4 Go\n• iCloud Drive : 50 Go\n• OneDrive/SharePoint : 250 Go\n• Dropbox : 2 To (2 048 Go)\n• Google Drive : 5 To (5 120 Go), plus 750 Go d'envoi par jour\n• NTFS, exFAT, APFS, ext4 : 16 To et plus\nLes fichiers plus gros sont signalés comme « Fichier trop volumineux » et peuvent être supprimés ou déplacés avec la fonction « Traiter les fichiers trop volumineux ».
+589	– Choisir une fonction –
+590	Supprime aussi les fichiers de 0 octet. Ces fichiers résultent souvent de copies ou d'enregistrements interrompus et sont alors sans valeur. Attention : certains sont voulus, p. ex. des fichiers de substitution comme .gitkeep ou des fichiers marqueurs de programmes.
+592	Lance la fonction choisie :
+593	Choisissez d'abord une fonction à gauche.
+594	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, choisir « Lire » ou « Vérifier les problèmes d'archivage ».
+595	Ce n'est possible que dans une liste de résultats d'analyse, pas dans une liste de résultats d'action.\r\n\r\nVeuillez d'abord exécuter « Vérifier les problèmes d'archivage ».
+597	Le dossier qui est vérifié et nettoyé, avec tous ses sous-dossiers. Saisissez-le, collez-le, faites-le glisser ici depuis l'Explorateur ou choisissez-le via « Choisir un dossier… ». Les chemins réseau (\\\\Serveur\\Partage) sont aussi possibles. La flèche à droite du champ propose les dix derniers dossiers lus.
+598	Comparaison du début et de la fin des fichiers de même taille … {0} sur {1}
+599	Comparaison des contenus complets …
+600	Groupe {0} · {1} fichiers identiques · SHA-256 {2}…
+654	Typique des copies interrompues ou des supports défectueux – le fichier ne peut généralement plus être ouvert
+656	Le PDF est chiffré : soit avec un mot de passe d'ouverture, soit avec des restrictions (impression, copie). Inadapté à l'archivage à long terme (PDF/A interdit le chiffrement)
+657	Archive ZIP protégée par mot de passe – sans le mot de passe, le contenu ne sera plus lisible plus tard
+658	Fichier Office avec mot de passe d'ouverture – sans le mot de passe, le contenu ne sera plus lisible plus tard
+659	Ancien format Office sous une nouvelle extension
+660	Un format Office basé sur ZIP est attendu
+662	L'élément obligatoire [Content_Types].xml manque
+664	L'élément obligatoire META-INF/manifest.xml manque
+666	Fichier OpenDocument protégé par mot de passe – sans le mot de passe, le contenu ne sera plus lisible plus tard
+667	Structure ZIP défectueuse
+668	Nouveau format Office (ZIP) sous une ancienne extension
+669	L'ancien format Office (OLE) est attendu
+670	Les premiers octets ne correspondent pas au format {0} – fichier endommagé ou mal nommé
+671	Vérification du contenu des fichiers … {0} sur {1}
+672	Absent de la liste – la lecture aurait déclenché un téléchargement
+673	Calcul des sommes de contrôle …
+674	Le fichier choisi ne contient aucune somme de contrôle SHA-256.
+675	Figure dans la liste des sommes de contrôle, mais n'existe pas dans le dossier
+676	La lecture aurait déclenché un téléchargement
+677	Vérification avec la liste des sommes de contrôle …
+678	Attendu {0}…, trouvé {1}…
+679	Présent dans le dossier, mais absent de la liste des sommes de contrôle (nouveau ou renommé)
+680	Le dossier n'est plus vide
+681	Devenu vide suite à la suppression
+682	Valeurs par défaut
+684	Nom de fichier max. au démarrage :
+685	Le champ « Nom de fichier max. » démarre avec cette valeur (caractères sans extension). Réglage d'usine 50. Un profil chargé est prioritaire.
+686	Vérifier les fichiers protégés ou endommagés : trouve les fichiers avec mot de passe, les PDF chiffrés, les fichiers Office endommagés et les fichiers dont le contenu ne correspond pas à l'extension. Ne modifie rien.
+687	Vérifier les références aux fichiers : liste les liaisons Excel, les liens hypertexte et les raccourcis (.lnk, .url) et répare sur demande les références qui pointent dans le vide.
+690	Créer une liste de sommes de contrôle / Vérifier avec la liste des sommes de contrôle : prouve que l'archive est arrivée complète et intacte à la cible.
+691	Adapter aussi les références dans les documents : lors du renommage, les liaisons et liens hypertexte sont adaptés aux nouveaux noms.
+693	Annuler : annule les renommages, déplacements, mises en quarantaine et références adaptées d'une exécution antérieure à l'aide du fichier de résultats.
+695	Référence adaptée
+696	Nom de fichier le plus long autorisé, en caractères, sans l'extension.\nTechniquement, presque tous les systèmes autorisent 255 : NTFS, exFAT, FAT32 et OneDrive 255 caractères, macOS et Linux 255 octets (les caractères accentués y comptent pour 2).\nLa valeur par défaut (50 en usine, modifiable sous la roue dentée) n'est donc pas une limite technique mais une valeur pratique : les noms restent entièrement lisibles dans l'Explorateur et les boîtes de dialogue, et avec quatre niveaux de dossiers de 40 caractères chacun plus un nom de fichier de 50 caractères, le chemin total reste sous 259 caractères.\nLes noms plus longs sont signalés comme « Nom de fichier trop long » ; la fonction « Raccourcir les noms de fichiers trop longs » raccourcit à cette valeur.
+697	Profondeur max. des dossiers :
+698	Nombre de niveaux de dossiers autorisés sous le dossier à traiter. Contexte :\n• Google Drive : 100 niveaux au maximum dans « Mon Drive », seulement 20 dans les Drive partagés (cocher Google Drive règle 20)\n• Windows, OneDrive, Dropbox : pas de limite propre – mais les structures profondes atteignent vite la longueur de chemin\nLe premier dossier au-delà de la limite est signalé comme « Imbrication trop profonde » ; tout ce qui se trouve en dessous est également trop profond. La correction se fait à la main en regroupant des niveaux.
+700	Profil :
+703	Adapter aussi les références dans les documents
+705	Après le renommage, les liaisons Excel entre classeurs, les liens hypertexte dans les fichiers Word, Excel et PowerPoint (.xlsx, .docx, .pptx, etc.) ainsi que les raccourcis (.lnk, .url) du dossier qui pointaient vers des fichiers ou dossiers renommés sont adaptés aux nouveaux noms.\nChaque document modifié est d'abord sauvegardé tel quel dans le dossier de quarantaine ; « Annuler… » le restaure.\nNon couverts : anciens formats (.xls, .doc), fichiers protégés par mot de passe et références provenant de l'extérieur du dossier.
+706	Lire aussi les fichiers stockés uniquement en ligne
+707	Désactivé : les fichiers présents uniquement dans le cloud (espaces réservés OneDrive, icône de nuage) sont ignorés et signalés comme « non vérifiés ».\nActivé : ils sont lus – Windows télécharge alors chacun de ces fichiers. Cela peut être très long et occuper beaucoup d'espace.
+708	Analyse à nouveau le dossier et affiche tout ce qui pose problème à la cible d'archivage choisie : fichiers inutiles, noms non autorisés, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop profondément imbriqués, dossiers vides, fichiers disponibles uniquement en ligne. Ne modifie rien.
+709	Vérifier les fichiers protégés ou endommagés
+710	Lit le début (pour les PDF aussi la fin) de chaque fichier et signale ce qui ne pourra plus être ouvert plus tard dans l'archive :\n• fichiers Office, OpenDocument et ZIP protégés par mot de passe\n• PDF chiffrés (mot de passe ou protection des droits – PDF/A l'interdit)\n• fichiers Office endommagés et fichiers composés uniquement d'octets nuls\n• fichiers dont le contenu ne correspond pas à l'extension (p. ex. un « PDF » qui n'en est pas un)\nNe modifie rien. Les fichiers disponibles uniquement en ligne sont ignorés, sauf si l'option correspondante est cochée.
+711	Vérifier les références aux fichiers
+712	Recherche dans les fichiers Office (.xlsx, .docx, .pptx, etc.) les liaisons Excel entre classeurs, les liens hypertexte et autres références à des fichiers, ainsi que dans les raccourcis (.lnk, .url), et les liste :\n• « Référence dans le vide » : la cible n'existe plus\n• « Référence à un fichier du dossier » : se brise si la cible est renommée ou déplacée\n• « Référence hors du dossier » : pointe hors de l'archive et ne fonctionnera probablement pas à la cible d'archivage\nPour les références dans le vide, le programme propose une nouvelle cible si le dossier contient exactement un fichier du même nom ; les propositions confirmées sont écrites dans le document (l'original va d'abord en quarantaine).
+713	Trouver les fichiers au contenu identique
+714	Trouve les fichiers ayant exactement le même contenu – indépendamment du nom, de la date et du dossier. Sont comparés d'abord la taille, puis le début et la fin, enfin la somme de contrôle SHA-256 complète ; seuls les vrais doublons sont signalés.\nEnsuite, une liste par groupe s'ouvre : vous décidez quel fichier reste (ou laissez le programme choisir selon une règle : le plus ancien, le plus récent, le chemin le plus court). Les autres vont en quarantaine ou – avec « Supprimer définitivement » – sont supprimés. Au moins un fichier par groupe est toujours conservé.
+715	Supprimer les dossiers vides
+716	Supprime les dossiers qui ne contiennent ni fichiers ni sous-dossiers. Si le dossier parent devient vide de ce fait, il est également supprimé (jamais le dossier à traiter lui-même). Les dossiers vont en quarantaine, sauf si « Supprimer définitivement » est coché.
+717	Créer une liste de sommes de contrôle
+718	Calcule la somme de contrôle SHA-256 de chaque fichier et enregistre la liste comme fichier .sha256 dans le dossier des fichiers de résultats. C'est la preuve que l'archive est complète et intacte : après le téléversement ou la copie, elle permet de vérifier que chaque fichier est arrivé à la cible sans qu'aucun bit n'ait changé.\nLe format (« somme *chemin ») est aussi lu par d'autres programmes, p. ex. 7-Zip ou sha256sum sous Linux et macOS.
+719	Vérifier avec la liste des sommes de contrôle
+720	Compare le dossier saisi avec une liste de sommes de contrôle créée auparavant (.sha256) – par exemple la copie à la cible d'archivage ou le dossier cloud synchronisé. Sont signalés les fichiers manquants, les fichiers au contenu modifié et les fichiers absents de la liste. Ne modifie rien.
+721	Annule les renommages, déplacements, mises en quarantaine et références adaptées d'une exécution antérieure à l'aide du fichier CSV.
+724	Profil « {0} » chargé.
+726	Veuillez d'abord saisir un nom dans le champ « Profil ».
+727	Profil
+728	Profil « {0} » enregistré.
+729	Veuillez d'abord choisir un profil enregistré.
+730	Supprimer le profil « {0} » ?
+731	Aucun dossier vide trouvé.
+732	{0} dossiers vides trouvés – rien n'a encore été modifié.
+733	{0} dossiers vides seront supprimés DÉFINITIVEMENT.
+734	{0} dossiers vides seront déplacés dans le dossier de quarantaine :
+735	Si des dossiers parents deviennent vides de ce fait, ils sont également supprimés.
+736	Choisir la liste des sommes de contrôle
+737	Listes de sommes de contrôle
+739	Tous les fichiers
+744	{0} fichiers disponibles uniquement en ligne non lus
+745	Contenu des fichiers vérifié : {0} fichiers · {1} anomalies
+746	Liste des sommes de contrôle créée : {0} fichiers ({1})
+747	Liste des sommes de contrôle enregistrée : {0}
+748	La liste des sommes de contrôle a été enregistrée :\r\n{0}
+749	Conservez-la avec l'archive. Plus tard, la fonction « Vérifier avec la liste des sommes de contrôle » – ou p. ex. 7-Zip ou sha256sum – vérifie que tout est arrivé complet et intact.
+750	{0} fichiers n'ont pas pu être inclus – ils figurent dans la liste.
+751	Comparaison avec {0} : {1} fichiers sur {2} inchangés · {3} manquants · {4} différents · {5} absents de la liste
+752	{0} groupes de fichiers au contenu identique · {1} copies en trop · {2} pourraient être libérés
+753	Rien n'a été modifié. La liste des doublons figure dans le fichier de résultats.
+754	{0} fichiers seront supprimés DÉFINITIVEMENT. Cette opération est irréversible.
+755	{0} fichiers seront déplacés dans le dossier de quarantaine :
+756	Attention : les raccourcis et liens hypertexte pointant vers une copie supprimée ne fonctionneront plus – en cas de doute, exécutez d'abord « Vérifier les références aux fichiers ».
+757	{0} références dans {1} documents · {2} pointent dans le vide
+758	{0} références pointent dans le vide. Pour {1} d'entre elles, le dossier contient exactement un fichier du même nom – il a probablement été déplacé.
+759	Afficher les propositions d'adaptation des références ?
+760	Les références cochées sont redirigées vers la nouvelle cible dans le document concerné. Vous pouvez modifier la nouvelle cible dans la colonne jaune.
+761	Chaque document modifié est d'abord sauvegardé tel quel dans le dossier de quarantaine et peut être restauré via « Annuler… ».
+762	Cible précédente
+763	Nouvelle cible (modifiable)
+764	Type
+765	Document
+766	Adaptation des références …
+767	Ne contient ni fichiers ni sous-dossiers
+768	Niveau {0} (limite {1}) – tout ce qui se trouve en dessous est également trop profond
+769	Disponible uniquement en ligne – les vérifications du contenu ignorent ce fichier pour ne pas déclencher de téléchargement
+787	Liaison Excel
+789	Lien hypertexte
+791	Modèle de document
+793	Objet lié
+795	Image liée
+797	Sous-document
+798	Référence externe
+799	Protégé par mot de passe – références illisibles
+809	Raccourci (.lnk)
+811	Raccourci Internet (.url)
+812	Ancien format Office : les liaisons et liens hypertexte qu'il contient ne sont pas détectés. Conseil : enregistrer au nouveau format (.xlsx/.docx).
+813	Lecture des références … {0} sur {1}
+814	Disponible uniquement en ligne – la lecture aurait déclenché un téléchargement
+815	Adapter la référence
+816	Aucune ligne URL trouvée
+821	Élément {0} introuvable
+822	Référence {0} n'existe plus
+823	Adaptation des références … {0}
+824	Recherche des références aux fichiers renommés …
+825	Contenu du fichier
+826	Doublon
+827	Référence
+828	Somme de contrôle
+829	Dossier vide
+830	Imbrication trop profonde
+831	Protégé par mot de passe ou chiffré
+832	PDF avec mot de passe ou protection des droits
+833	Endommagé
+834	Le contenu ne correspond pas à l'extension
+835	Le contenu ne se compose que d'octets nuls
+836	Non vérifié (uniquement en ligne)
+837	Fichier au contenu identique
+838	Référence dans le vide
+839	Référence à un fichier du dossier
+840	Référence hors du dossier
+841	Ancien format – références non vérifiables
+842	Document non vérifiable
+843	Manquant
+844	Contenu différent
+845	Absent de la liste des sommes de contrôle
+846	Veuillez indiquer un chemin complet vers un emplacement existant, p. ex. D:\\Projets\\Fichier.xlsx.
+847	Redirige toutes les références cochées vers la nouvelle cible. Les références non cochées restent inchangées. Chaque modification est consignée dans un fichier CSV et peut être annulée via « Annuler… ».
+848	Fichiers au contenu identique
+849	Chaque groupe contient des fichiers au contenu exactement identique (SHA-256). Coché = est conservé. Au moins un fichier par groupe doit être coché.
+850	Les fichiers non cochés seront supprimés DÉFINITIVEMENT (la quarantaine est désactivée).
+851	Les fichiers non cochés vont dans le dossier de quarantaine et peuvent être restaurés via « Annuler… ».
+852	Conserver le fichier le plus ancien
+853	Conserver le fichier le plus récent
+854	Conserver le chemin le plus court
+855	Conserver le premier dans l'ordre des dossiers
+856	Règle :
+857	Détermine pour tous les groupes quel fichier est coché (conservé). Les coches peuvent ensuite être modifiées à la main.
+858	Appliquer à tous les groupes
+859	Recoche tous les groupes selon la règle choisie. Rien n'est exécuté avant « Supprimer les non cochés ».
+860	Tout conserver
+861	Coche tous les fichiers – rien n'est alors supprimé. Pratique pour ne traiter que certains groupes.
+862	Nombre de fichiers qui seraient supprimés et espace qui serait libéré.
+863	Groupe
+864	Conserver
+865	Modifié
+866	Coché = ce fichier est conservé
+867	Un double-clic sur une ligne affiche le fichier dans l'Explorateur
+868	Supprimer les non cochés
+869	Supprime définitivement tous les fichiers non cochés.
+870	Déplace tous les fichiers non cochés dans le dossier de quarantaine.
+871	Ferme la fenêtre sans rien modifier. La liste des doublons reste dans le fichier de résultats.
+872	{0} groupes · {1} fichiers à supprimer · {2} seront libérés
+873	Aucun fichier n'est coché dans le groupe {0}. Au moins un fichier par groupe doit être conservé.
+874	Tous les fichiers sont cochés – il n'y a rien à supprimer.
+875	Supprimer les dossiers vides : déplace les dossiers sans contenu en quarantaine ou les supprime définitivement.
+876	Liste des résultats : par un clic droit, les fichiers et dossiers sélectionnés peuvent être mis en quarantaine (Suppr), supprimés définitivement (Maj+Suppr), réparés ou raccourcis.
+877	Suppr
+878	Maj+Suppr
+879	Mettre en quarantaine ({0} entrées)
+880	Supprimer définitivement ({0} entrées)
+881	Toujours afficher toutes les fonctions
+883	Désactivé : la liste n'affiche que les fonctions fréquemment utilisées ; les autres apparaissent via « Afficher plus de fonctions… ».\nActivé : toutes les fonctions sont toujours dans la liste, regroupées par tâche.
+884	Cibles d'archivage et leurs limites
+885	Gras : le programme reprend cette valeur comme limite lorsque la cible est cochée. Avec plusieurs cibles cochées, la valeur la plus stricte s'applique.
+886	Normal : pour information seulement – la vérification utilise alors la valeur réglée.
+887	Fond bleu : cibles actuellement cochées.
+888	Cible d'archivage
+889	Longueur max. du chemin
+890	Taille max. de fichier
+891	Nom de fichier max.
+892	Profondeur max. des dossiers
+893	Éléments par dossier
+895	{0} caractères
+896	{0} (seuil d'affichage de liste)
+897	moins de {0} recommandé
+900	{0} dans les lecteurs partagés, sinon {1}
+903	pratiquement illimitée
+904	{0} octets
+905	{0} octets (les umlauts comptent 2)
+906	{0} sous-dossiers (ext3)
+908	sans cible (par défaut)
+910	roue dentée (50 par défaut)
+911	Profils : enregistrer les cibles d'archivage et les limites sous un nom (« ⋯ ») et les recharger en les sélectionnant.
+912	Limites : à côté de chaque valeur figure son origine (← cible d'archivage, valeur par défaut ou manuelle). Les valeurs modifiées à la main sont surlignées en jaune ; ↺ rétablit la valeur calculée. « ⓘ Aperçu » montre les limites de toutes les cibles d'archivage.
+913	Liste des fonctions : seules les fonctions fréquentes sont d'abord affichées ; « Afficher plus de fonctions… » les affiche toutes, regroupées par tâche (durablement : roue dentée). À côté du bouton de démarrage figure si la fonction modifie quelque chose.
+914	Action rapide : si vous sélectionnez p. ex. « Nom de fichier trop long » dans l'aperçu à gauche, un bouton apparaît au-dessus pour traiter exactement ces résultats.
+915	① Dossier
+916	② Cible d'archivage
+917	③ Fonction
+918	Réglages : langue, dossier de quarantaine et son comportement, valeurs par défaut et dossier des fichiers de résultats.
+919	ⓘ Aperçu
+920	Montre dans un tableau les limites de chaque cible d'archivage et celles que le programme reprend comme limites.
+921	Enregistre les cibles d'archivage cochées et toutes les limites sous un nom, p. ex. « Dépôt projet SharePoint » ou « Clé USB client ». Saisir un nom et l'enregistrer via « ⋯ » ; sélectionner un profil enregistré le charge immédiatement. Le dernier profil chargé s'applique aussi au prochain démarrage.
+922	Enregistrer sous le nom saisi
+923	Supprimer le profil sélectionné
+924	Enregistrer ou supprimer le profil.
+925	Où les données seront archivées plus tard. Chaque cible cochée apporte ses limites (taille de fichier, longueur de chemin, profondeur des dossiers) ; avec plusieurs cibles, la limite la plus stricte s'applique. À côté de chaque limite figure son origine (survolez pour voir le calcul). Les valeurs modifiées à la main sont surlignées en jaune ; ↺ rétablit la valeur calculée.
+926	Exécuter…
+927	Choisissez d'abord la fonction, puis les options correspondantes, et lancez. Les options et le dossier de quarantaine n'apparaissent que s'ils s'appliquent à la fonction choisie. Les autres fonctions, moins fréquentes, s'ouvrent via « Afficher plus de fonctions… » dans la liste.
+928	Exécute l'action adaptée aux résultats sélectionnés à gauche – avec aperçu ou confirmation, exactement comme via le clic droit dans la liste.
+929	Mode d'emploi :
+930	① Choisir le dossier – le saisir, le glisser ici depuis l'Explorateur ou « Choisir un dossier… »
+931	② Cocher la cible d'archivage – les limites en découlent
+932	③ Choisir la fonction, régler les options et lancer
+933	Conseil : commencer par « Vérifier les problèmes d'archivage » – cela ne modifie rien.
+934	Rétablit la valeur qui découle des cibles d'archivage cochées.
+935	manuel
+936	Modifié à la main. Les cibles d'archivage donneraient {0}.
+937	↺ rétablit cette valeur.
+938	Aucune des cibles cochées ne limite la longueur du chemin.
+940	Aucune des cibles cochées ne limite la taille des fichiers.
+941	Aucune des cibles cochées ne limite la profondeur des dossiers (Google Drive : 20 niveaux dans les lecteurs partagés).
+942	Ne dépend d'aucune cible : techniquement, presque toutes les cibles autorisent 255 caractères. C'est une valeur pratique pour des noms lisibles et des chemins courts ; la valeur par défaut se règle sous la roue dentée.
+943	Ne dépend d'aucune cible. La valeur par défaut 9 999 garde les dossiers utilisables sur tous les systèmes de fichiers ; pour SharePoint, 5 000 est recommandé (seuil d'affichage de liste).
+944	Cibles d'archivage cochées :
+945	La cible la plus stricte s'applique : {0}.
+946	par défaut
+947	La valeur par défaut {0} s'applique.
+948	Choisissez d'abord la fonction, puis les options correspondantes, et lancez. Les options n'apparaissent que si elles s'appliquent à la fonction choisie.
+949	Afficher plus de fonctions…
+950	Afficher moins de fonctions
+951	Annule les modifications d'une exécution antérieure à l'aide de son fichier de résultats.
+952	Relit le dossier et montre tout ce qui pose problème pour la cible d'archivage choisie.
+953	Trouve les fichiers protégés par mot de passe, les PDF chiffrés, les fichiers endommagés et ceux dont le contenu ne correspond pas à l'extension.
+954	Liste les liaisons Excel, les liens hypertexte et les raccourcis, et répare sur demande les références qui ne mènent nulle part.
+955	Trouve les fichiers au contenu strictement identique ; vous choisissez quelle copie reste.
+956	Supprime les dossiers sans fichiers ni sous-dossiers.
+957	Supprime les fichiers de verrouillage, temporaires et système qui n'ont rien à faire dans l'archive.
+958	Remplace les caractères interdits, résout les noms réservés et en double et uniformise les umlauts.
+959	Raccourcit les noms de dossiers et de fichiers jusqu'à ce que chaque chemin soit sous « Longueur max. du chemin ».
+960	Raccourcit les noms de fichiers de façon sensée à « Nom de fichier max. » caractères.
+961	Montre les fichiers au-delà de « Taille max. de fichier » et permet de les supprimer ou de les déplacer.
+962	Enregistre la somme de contrôle SHA-256 de chaque fichier pour prouver que l'archive est complète et inchangée.
+963	Compare le dossier à une liste de sommes de contrôle créée auparavant.
+964	Vérifier
+965	Nettoyer
+966	Preuve
+967	Annuler
+968	Inutile : « Supprimer définitivement » est coché.
+969	Reçoit les sauvegardes des documents dont les références sont adaptées.
+970	Les fichiers déplacés sont récupérés d'ici.
+971	Reçoit les fichiers à supprimer.
+972	Les éléments supprimés peuvent être récupérés d'ici avec « Annuler… ».
+973	ne modifie rien
+974	Créer
+975	Lecture seule. Seule la liste des sommes de contrôle est enregistrée, dans le dossier des fichiers de résultats.
+976	Lecture seule – rien n'est modifié dans le dossier.
+977	renomme sans contrôle individuel
+978	Après une seule confirmation globale, le renommage a lieu immédiatement. Chaque renommage est consigné dans le fichier de résultats et peut être annulé avec « Annuler… ».
+979	supprime définitivement – après confirmation
+980	Après confirmation, la suppression est définitive – elle ne peut pas être annulée.
+981	ne modifie qu'après confirmation
+982	Montre d'abord ce qui serait modifié et demande avant chaque modification. Toutes les modifications sont consignées dans le fichier de résultats et peuvent être annulées avec « Annuler… » (sauf les fichiers supprimés définitivement).
+983	Choisissez d'abord la fonction, puis les options correspondantes, et lancez. Les fonctions fréquentes sont en haut ; les autres s'ouvrent via « Afficher plus de fonctions… » (durablement : roue dentée → « Toujours afficher toutes les fonctions »).
+984	Pour « {0} », c'est la valeur mise en évidence qui compte.
+985	Pour « {0} », la cible d'archivage et les limites ne jouent aucun rôle.
+986	Pour « {0} », les limites ne jouent aucun rôle.
+987	Raccourcir ce nom de fichier…
+988	Raccourcir ces {0} noms de fichiers…
+989	Réparer ce nom…
+990	Réparer ces {0} noms…
+991	Mettre cette entrée en quarantaine…
+992	Mettre ces {0} entrées en quarantaine…
+993	Mettre ce dossier vide en quarantaine…
+994	Mettre ces {0} dossiers vides en quarantaine…
+1006	CSS ArchiveManager prépare les données à l'archivage – dans le cloud, sur un NAS ou sur un autre système de fichiers. Les dossiers accumulés au fil des années contiennent des fichiers inutiles, des noms non valides, des chemins trop longs, des fichiers trop volumineux ou en double, des dossiers vides ou trop profondément imbriqués, des fichiers protégés par mot de passe ou endommagés et des liens qui ne mènent plus nulle part après le déménagement. Lors du téléversement ou de la copie, cela provoque des erreurs, des synchronisations interrompues ou des fichiers manquants sans qu'on s'en aperçoive. Le programme détecte ces problèmes à l'avance, les explique et les corrige sur demande. Une liste de sommes de contrôle permet ensuite de prouver que l'archive est arrivée à destination complète et inchangée.
+1007	Principe : vérifier d'abord, modifier ensuite. Chaque modification est consignée dans un fichier de résultats (CSV). Les renommages, déplacements, mises en quarantaine et liens adaptés peuvent être annulés – pas les fichiers et dossiers supprimés définitivement.
+1008	Vérifier les problèmes d'archivage : affiche tout ce qui pose problème pour la cible d'archivage choisie – fichiers inutiles, noms non valides, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop profondément imbriqués, dossiers vides et fichiers disponibles uniquement en ligne (p. ex. espaces réservés OneDrive). Ne modifie rien.
+1009	Trouver les fichiers au contenu identique : trouve les doublons via SHA-256. Pour chaque groupe, vous décidez quel fichier est conservé – à la main ou selon une règle (le plus ancien, le plus récent, le chemin le plus court) ; les autres vont en quarantaine ou sont supprimés définitivement.
+1010	Utilisation
+1011	Supprimer définitivement : partout où des fichiers ou dossiers sont retirés, ils peuvent être supprimés définitivement au lieu d'être mis en quarantaine (option « Supprimer définitivement »). Cette opération ne peut pas être annulée.
+1012	Liste des constats enregistrée : le résultat de la lecture est enregistré pour chaque dossier et est de nouveau disponible immédiatement après un redémarrage ; les modifications y sont reportées.
+1013	Roue dentée : langue, dossier de quarantaine et son comportement, valeur par défaut de « Nom de fichier max. », « Toujours afficher toutes les fonctions » ainsi que le dossier des fichiers de résultats.

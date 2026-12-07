@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace ToxArchiv
+{
+    /// <summary>Zuletzt eingelesene Befundliste eines Ordners, wie sie auf der Platte gespeichert wird.</summary>
+    public class CachedScan
+    {
+        public string Root, Key;
+        public bool Deep;
+        public DateTime Time;
+        public Scanner Scan;
+    }
+
+    /// <summary>
+    /// Merkt sich das Ergebnis des Einlesens je Ordner, damit es nach einem Programmstart sofort wieder da ist.
+    /// Ablage: %LOCALAPPDATA%\CSS ArchiveManager\Befundlisten, eine komprimierte Datei je geprüftem Ordner.
+    /// </summary>
+    public static class ScanCache
+    {
+        const int Magic = 0x32415343; // "CSA2" (ab hier: leere Ordner, Ordnertiefe, Cloud-Platzhalter auch ohne Tiefenprüfung)
+
+        static string Folder()
+        {
+            string app = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string dir = Path.Combine(app, "CSS ArchiveManager", "Befundlisten");
+            // Befundlisten aus der Zeit vor der Umbenennung einmalig übernehmen
+            string old = Path.Combine(app, "CSS Archivschleuse", "Befundlisten");
+            try
+            {
+                if (!Directory.Exists(dir) && Directory.Exists(old))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(dir));
+                    Directory.Move(old, dir);
+                }
+            }
+            catch (Exception) { }
+            return dir;
+        }
+
+        static string FileFor(string root)
+        {
+            string norm = root.TrimEnd('\\').ToUpperInvariant();
+            using (var sha = SHA1.Create())
+            {
+                byte[] h = sha.ComputeHash(Encoding.UTF8.GetBytes(norm));
+                var sb = new StringBuilder();
+                for (int i = 0; i < 10; i++) sb.Append(h[i].ToString("x2"));
+                return Path.Combine(Folder(), sb + ".scan");
+            }
+        }
+
+        public static void Save(Scanner sc, Options o, DateTime time)
+        {
+            if (Settings.ReadOnly) return;
+            try
+            {
+                Directory.CreateDirectory(Folder());
+                string file = FileFor(o.Root), tmp = file + ".tmp";
+                using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+                using (var gz = new GZipStream(fs, CompressionMode.Compress))
+                using (var w = new BinaryWriter(gz, Encoding.UTF8))
+                {
+                    w.Write(Magic);
+                    w.Write(o.Root); w.Write(o.Key()); w.Write(o.Deep); w.Write(time.Ticks);
+                    w.Write(sc.Files); w.Write(sc.Dirs); w.Write(sc.Bytes);
+                    w.Write(sc.Recs.Count);
+                    string lastDir = null;
+                    foreach (Rec r in sc.Recs)
+                    {
+                        // aufeinanderfolgende Befunde liegen meist im selben Ordner: den Ordner dann nicht wiederholen
+                        bool same = lastDir != null && string.Equals(r.Dir, lastDir, StringComparison.Ordinal);
+                        w.Write((byte)((r.IsDir ? 1 : 0) | (same ? 2 : 0)));
+                        if (!same) { w.Write(r.Dir); lastDir = r.Dir; }
+                        w.Write(r.Cat); w.Write(r.Problem); w.Write(r.Name); w.Write(r.Detail); w.Write(r.Size);
+                    }
+                }
+                if (File.Exists(file)) File.Delete(file);
+                File.Move(tmp, file);
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>Liefert die gespeicherte Befundliste des Ordners oder null (nichts gespeichert oder nicht lesbar).</summary>
+        public static CachedScan Load(string root)
+        {
+            if (Settings.ReadOnly) return null;
+            try
+            {
+                string file = FileFor(root);
+                if (!File.Exists(file)) return null;
+                using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var gz = new GZipStream(fs, CompressionMode.Decompress))
+                using (var rd = new BinaryReader(new BufferedStream(gz, 1 << 16), Encoding.UTF8))
+                {
+                    if (rd.ReadInt32() != Magic) return null;
+                    var c = new CachedScan();
+                    c.Root = rd.ReadString(); c.Key = rd.ReadString(); c.Deep = rd.ReadBoolean(); c.Time = new DateTime(rd.ReadInt64());
+                    if (!string.Equals(c.Root.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return null;
+                    var sc = new Scanner(null, null);
+                    sc.Files = rd.ReadInt64(); sc.Dirs = rd.ReadInt64(); sc.Bytes = rd.ReadInt64();
+                    int n = rd.ReadInt32();
+                    if (n < 0) return null;
+                    sc.Recs = new List<Rec>(n);
+                    // gleiche Texte (Kategorie, Problem, Detail) nur einmal im Speicher halten
+                    var pool = new Dictionary<string, string>(StringComparer.Ordinal);
+                    string lastDir = "";
+                    for (int i = 0; i < n; i++)
+                    {
+                        var r = new Rec();
+                        byte f = rd.ReadByte();
+                        r.IsDir = (f & 1) != 0;
+                        if ((f & 2) == 0) lastDir = rd.ReadString();
+                        r.Dir = lastDir;
+                        r.Cat = Pool(pool, rd.ReadString()); r.Problem = Pool(pool, rd.ReadString());
+                        r.Name = rd.ReadString(); r.Detail = Pool(pool, rd.ReadString()); r.Size = rd.ReadInt64();
+                        sc.Recs.Add(r);
+                    }
+                    c.Scan = sc;
+                    return c;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        static string Pool(Dictionary<string, string> pool, string s)
+        {
+            string v;
+            if (pool.TryGetValue(s, out v)) return v;
+            if (pool.Count < 50000) pool[s] = s;
+            return s;
+        }
+
+        /// <summary>Verwirft die gespeicherte Befundliste eines Ordners (nach Änderungen am Datenbestand).</summary>
+        public static void Drop(string root)
+        {
+            if (Settings.ReadOnly || string.IsNullOrEmpty(root)) return;
+            try { File.Delete(FileFor(root)); } catch (Exception) { }
+        }
+
+        /// <summary>Verwirft alle gespeicherten Befundlisten (z. B. nach „Rückgängig“, das beliebige Ordner betreffen kann).</summary>
+        public static void DropAll()
+        {
+            if (Settings.ReadOnly) return;
+            try { foreach (string f in Directory.GetFiles(Folder(), "*.scan")) { try { File.Delete(f); } catch (Exception) { } } }
+            catch (Exception) { }
+        }
+    }
+}

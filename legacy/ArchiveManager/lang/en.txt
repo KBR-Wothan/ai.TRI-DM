@@ -1,0 +1,706 @@
+1	Settings
+3	Language
+4	Interface language:
+5	Language of all labels, explanations, messages and result files. When you change it, the window is rebuilt and any list of findings on screen is cleared.
+6	Quarantine
+8	Central folder for everything moved to quarantine. The original path is recreated inside it, e.g. …\\Quarantine\\V\\Folder\\File. Relative paths start at the program folder.
+9	Folder:
+10	Choose quarantine folder
+11	Create a separate subfolder with date and time for each run
+13	On: each run stores its files under …\\Quarantine\\2026-01-31_14-05-09\\…. This shows what was moved when, and a single run is easy to check or delete for good.\nOff: all runs share one folder structure; if a name already exists, “(2)”, “(3)” … is appended.
+14	Tell me when the quarantine folder is on a different drive than the data
+16	On the same drive only the directory entry is moved – this is instant and needs no space. On a different drive every file is copied, compared by SHA-256 checksum and only then deleted at the source. The note appears in the confirmation prompt before moving.
+17	Remove empty quarantine subfolders after “Undo…”
+19	On: after restoring, subfolders in the quarantine that have become empty are deleted. The quarantine folder itself and everything outside it stay untouched.
+20	Result files (CSV)
+22	Folder where the result files (ArchiveManager-Ergebnis-….csv) are saved. Empty = program folder. If the folder is not writable, files are saved to “Documents”.
+23	Choose folder for the result files
+24	Leave empty to save the result files in the program folder.
+25	Cancel
+26	Save
+27	Saves the settings to the file “CSS ArchiveManager.ini” next to the program.
+28	Closes the window without changing anything.
+29	Choose…
+30	Choose a folder in a dialog or create a new one.
+31	Open
+33	The quarantine folder does not exist yet. It is created as soon as something is moved into it for the first time:
+34	Quarantine folder
+35	Opens the quarantine folder in Explorer so you can see what was moved there.
+36	The quarantine folder is not specified correctly.
+37	The folder for the result files is not specified correctly.
+38	About CSS ArchiveManager
+39	Close
+41	Version {0}
+42	Clean up files for archiving and the cloud
+43	Purpose
+46	Functions
+47	Read in: reads the folder and checks whether every file and folder exists, is readable and can be changed. Changes nothing.
+49	Remove junk files: moves lock, temp and system files to quarantine or deletes them permanently.
+50	Repair names: replaces invalid characters, resolves reserved and duplicate names and unifies the encoding of accented characters.
+51	Shorten overlong paths: shortens folder and file names until the path fits the limit of the archive target.
+52	Shorten overlong file names: shortens file names to the configured length while keeping their meaning.
+53	Handle oversized files: deletes or moves files that are too large for the archive target.
+57	Author
+59	Terms of use
+60	This program is free of charge (freeware). It may be used privately and commercially without restriction and may be freely redistributed.
+61	Disclaimer
+62	The program is provided free of charge, as is and without warranty. The author does not warrant that it works without errors, is fit for a particular purpose or detects every problem in a set of data.
+63	The program changes, moves and deletes files. You use it at your own risk. Make a complete, verified backup before every change.
+64	The author is liable only for intent and gross negligence. Otherwise liability – in particular for loss of data, business interruption, lost profit and consequential damage – is excluded to the extent permitted by law. Mandatory statutory liability, for example for injury to life, body or health or under product liability law, remains unaffected.
+65	The German version of this disclaimer is authoritative; translations are provided for convenience only.
+66	Product names mentioned are trademarks of their respective owners. The limits stated in the program are based on manufacturer information at the time of writing and may change.
+68	Skipped
+69	Creating suggestions …
+70	{0} ({1} → {2} characters)
+71	Cannot be shortened automatically – please adjust manually
+72	Folder shortened to shorten the overlong paths below it
+73	Cannot be shortened automatically ({0} characters remain) – please adjust the folder structure manually
+74	Rename
+75	Cancelled
+76	Renaming …
+77	{0} of {1}
+78	To be handled manually
+79	No change
+80	Not confirmed
+81	no longer exists
+82	target name has been taken in the meantime
+83	Renamed
+85	Error
+86	not enough space at the target (free {0}, required {1})
+87	original unchanged
+88	copied and verified, but the original could not be deleted: {0}
+89	contains a link ({0}) that cannot be moved across drives
+90	contents moved, but the empty folder could not be removed
+91	Delete
+92	Deleting …
+93	Moving to quarantine …
+94	file is no longer empty
+95	Deleted
+96	Quarantine folder cannot be created
+97	Move
+98	Moving {0} …
+99	a file with this name already exists at the target
+100	Target folder cannot be created
+101	Moved
+102	Copy confirmed by checksum
+103	Copied and verified, but the original could not be deleted: {0}
+104	Copying {0} … {1} % ({2})
+105	Verifying copy of {0} … {1} %
+106	Checksum of the copy does not match the original
+107	The file is empty.
+108	Old path
+109	New path
+110	Action
+111	Status
+112	Type
+113	Size (bytes)
+114	This is not a result file of this program (columns are missing).
+115	(folder)
+116	Undo
+117	Undoing …
+118	no longer exists at the new location
+119	original location is occupied in the meantime
+120	{0} reverted
+121	Restored
+145	About this program: purpose, functions, author, terms of use and disclaimer.
+148	Choose folder…
+149	Choose the folder to be checked and cleaned up
+150	Choose the folder to process in a dialog.
+151	Read in
+152	Reads the folder and checks every folder and file for existence and for the rights to edit it (deep check). Changes nothing.
+153	Quarantine folder:
+155	Choose the quarantine folder in a dialog or create a new one.
+158	OneDrive/SharePoint
+159	OneDrive / SharePoint (Microsoft 365):\n• File at most 250 GB\n• Whole path including file name at most 400 characters, each single folder or file name at most 255\n• Forbidden characters: \" * : < > ? / \\ | and spaces at the start or end of the name\n• Blocked names: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ in the name, ~$ at the start\n• SharePoint: from 5,000 items in one folder the list view threshold applies – sorting, filtering and some views then stop working\nNote: Explorer and Office programs on Windows often cope with only 260 characters, even though OneDrive allows 400.
+160	Dropbox
+161	Dropbox:\n• File at most 2 TB via the desktop app; in the browser, uploads above 375 GB are unreliable\n• Dropbox recommends paths below 260 characters\n• Files with < > : \" | ? * in the name or with a space or dot at the end of the name are not synchronised on Windows computers\n• Upper and lower case are not distinguished: Brief.txt and brief.txt count as a conflict
+162	Google Drive
+163	Google Drive:\n• File at most 5 TB\n• At most 750 GB upload per day and user – a large archive therefore takes several days\n• A folder may directly contain at most 500,000 items\n• Nesting: at most 100 folder levels in “My Drive”, only 20 in shared drives\n• Shared drive in total: 400,000 to 500,000 items, depending on the version of Google's documentation\nThis program does not check the daily limit or the nesting depth.
+164	iCloud Drive
+165	iCloud Drive:\n• File at most 50 GB (only 10 GB when uploading via iCloud.com in the browser)\n• Names starting with a dot count as hidden and are not synchronised\n• Upper and lower case are not distinguished
+166	Windows (NTFS/exFAT)
+167	Windows with NTFS or exFAT:\n• Classic path limit MAX_PATH: 260 characters including drive and terminator, so 259 usable. Longer paths (up to 32,767 characters) only work if they are enabled in Windows and the program in question supports them – Explorer and many applications do not.\n• Folder or file name at most 255 characters\n• Forbidden characters: \\ / : * ? \" < > | and control characters; names must not end with a space or dot\n• Reserved names: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9, also with an extension (CON.txt)\n• File size: NTFS 16 TB and more, exFAT practically unlimited\nTicking this sets the path limit to 259. The Windows naming rules are always checked anyway.
+168	macOS (APFS)
+169	macOS with APFS:\n• Name at most 255 bytes in UTF-8. Accented letters such as ä or é take 2 bytes, many special characters 3, emojis 4 – a name of 130 accented letters is already too long.\n• Path at most 1,024 bytes (PATH_MAX)\n• Upper and lower case are not distinguished by default\n• The colon is not allowed in names\n• File size practically unlimited\nTicking this switches on the check “Name over 255 bytes” and limits the path length to 1,024.
+170	Linux (ext4 etc.)
+171	Linux with ext4, XFS or Btrfs:\n• Name at most 255 bytes in UTF-8 (accented letters count 2 bytes)\n• Path at most 4,096 bytes (PATH_MAX)\n• Only the slash / and the null character are forbidden\n• Upper and lower case ARE distinguished: Brief.txt and brief.txt are two different files\n• File size up to 16 TB with ext4\n• Older systems with ext3 (also some NAS devices): at most 31,998 subfolders per folder\nTicking this switches on the check “Name over 255 bytes”.
+172	FAT32 (USB stick)
+173	FAT32 (older USB sticks, SD cards up to 32 GB, many devices such as TVs, cameras, car radios):\n• File at most 4 GB minus 1 byte (4,294,967,295 bytes) – a larger file cannot be copied at all\n• At most 65,534 entries per folder. Long file names take several entries (one per 13 characters plus one for the short name); with names of 30 to 50 characters the limit is therefore reached at about 13,000 to 20,000 files.\n• Name at most 255 characters; upper and lower case are not distinguished\nTicking this sets the size limit to 4 GB. exFAT does not have these limits.
+174	Max. path length:
+176	Max. file name:
+178	Max. file size (GB):
+180	Max. items per folder:
+181	How many files and subfolders may lie directly in one folder (the contents of subfolders do not count). Background:\n• SharePoint/OneDrive: from 5,000 items the list view threshold applies – sorting, filtering and some views stop working\n• FAT32: at most 65,534 entries per folder, with long file names often only 13,000 to 20,000 files\n• ext3 (older Linux and NAS systems): at most 31,998 subfolders per folder\n• Google Drive: at most 500,000 items per folder\n• exFAT: about 2.7 million, NTFS: over 4 billion – but Explorer and network drives already become very slow with a few tens of thousands of items\nThe default of 9,999 keeps folders usable on all file systems. For SharePoint, 5,000 is recommended.
+182	Storage folder at target:
+183	Folder at the archive target where the data will be stored later, e.g. Documents/Archive/. Its length is added to the path length of every file so that the paths do not become too long at the target either. Leave empty if the data goes directly to the top level. Nothing is moved or renamed by this.
+186	Rename immediately without individual review
+187	Off: suggestions are shown and must be confirmed one by one or as a batch.
+188	Delete permanently (no quarantine)
+189	Off: deleted files are moved to the quarantine folder and can be restored.
+190	Also delete empty files (0 bytes)
+195	Removes junk that operating systems and programs create on the side and that has no place in an archive:\n• Windows: Thumbs.db (thumbnails), desktop.ini (folder view)\n• macOS: .DS_Store (Finder view), ._Name (companion files with Mac metadata, created on non-Mac drives)\n• Office: ~$Name (lock file of an open document), .lock, .tmp/.temp\n• SharePoint/FrontPage: _vti_ folders\nOneDrive rejects several of these names entirely. The files go to the quarantine folder unless “Delete permanently” is ticked.
+197	Makes names valid for all targets:\n• replaces the characters forbidden on Windows and OneDrive \\ / : * ? \" < > |\n• removes spaces at the start and spaces and dots at the end (Windows silently cuts them off, after which the file can no longer be addressed)\n• renames reserved names such as CON, PRN, AUX, NUL, COM1, LPT1\n• converts accented letters from the Mac encoding (NFD: “u” plus diaeresis as two characters) into the form usual on Windows (NFC: one character) – otherwise two names look the same but count as different\n• resolves names that differ only in upper/lower case and collide on Windows, macOS and OneDrive\nEvery rename is logged in the CSV and can be undone.
+199	Shortens folder and file names until the whole path is below “Max. path length” (e.g. 259 for Windows, 400 for OneDrive). Shortening keeps the meaning: abbreviation list, dates and dropping filler words; the file extension is kept. Shortening a folder shortens all paths below it.
+201	Shortens file names to “Max. file name” characters (without the extension). Shortening keeps the meaning: abbreviation list, dates and dropping filler words; the file extension is kept.
+203	Shows all files above “Max. file size” (e.g. over 4 GB for FAT32 or 250 GB for OneDrive) and lets you delete each one or move it elsewhere. When moving to a different drive, the file is copied, compared by SHA-256 checksum and only then is the original removed.
+204	Undo…
+206	Result of the last run: how many files and folders were checked and how many findings there were.
+207	Type, paste or drag a folder here, or pick it with “Choose folder…” – then start a function.
+208	Category
+209	Problem / action
+210	Count
+211	Size
+212	Ready
+213	Cancelling …
+214	Cancels the running operation. Changes already made remain and are listed in the CSV file.
+215	Shows what the program is doing and, after a run, where the result CSV was saved.
+216	Kind of finding
+217	Exact problem. Click a row to see only these findings on the right.
+218	Number of affected files and folders
+219	Total size of the affected files
+221	Note: the quarantine folder is on a different drive than the data. Every file is copied, compared by checksum and only then deleted at the source – this takes longer and needs storage space there.
+222	The quarantine folder must not be the folder to process itself.
+223	A file already exists under the name of the quarantine folder.
+224	Please correct the field “Quarantine folder”.
+225	Checking path …
+226	Path is fine: it exists and is readable and writable.
+227	There is a problem with this path – click for details.
+228	The path could not be checked: {0}
+229	There are the following problems with the specified folder:
+230	Checking is possible, changing is not.
+231	Until this is fixed, the folder cannot be checked.
+232	Path check
+233	Please specify the folder to process first.
+234	Folder missing
+235	The operation was ended by an error:
+236	Read in (deep check)
+237	Check for archive problems
+238	Remove junk files
+239	Repair names
+240	Shorten overlong paths
+241	Shorten overlong file names
+242	Handle oversized files
+243	Scanning {0} …
+244	Cancelled – nothing was changed.
+245	Checked: {0} files, {1} folders, {2} · {3} findings
+246	No access problems: all folders and files exist and can be edited.
+247	{0} access problems
+248	No junk files found.
+249	{0} junk items found ({1}) – nothing changed yet.
+250	{0} items will be deleted PERMANENTLY. This cannot be undone.
+251	{0} items will be moved to the quarantine folder:
+252	From there they can be restored with “Undo…”.
+253	Continue?
+254	No names in need of repair found.
+255	No overlong file names found.
+256	No overlong paths found.
+257	{0} renames will be carried out immediately without individual review.
+258	Ticked suggestions will be carried out. You can change the new name directly in the yellow column.
+259	Caution: links to renamed files (e.g. in Excel formulas or shortcut files) will point to nothing afterwards.
+260	Review suggestions
+261	No oversized files found.
+262	{0} oversized files found ({1}) – nothing changed yet.
+263	Handling oversized files …
+264	Choose the result file of the run that is to be undone
+265	Result files
+267	All CSV files
+269	All successful renames, moves and quarantine operations from\r\n{0}\r\nwill be reverted. Permanently deleted files cannot be restored.
+270	There is nothing in this file that can be undone.
+271	{0} successful, {1} errors, {2} skipped
+272	The CSV file could not be written:
+274	Done.
+275	Result saved: {0}
+277	All entries
+278	(all)
+279	Delete permanently
+280	Move to quarantine
+281	{0} file(s)
+282	{0} folder(s) INCLUDING CONTENTS
+283	not counting folder contents
+284	These items will be deleted PERMANENTLY. This cannot be undone:
+285	These items will be moved to the quarantine folder:
+286	Caution: {0} of them are NOT classified as junk – they may be files with real content.
+287	{0} entries could not be deleted and remain in the list:
+288	{0} entries could not be moved and remain in the list:
+290	The list belongs to a different folder than the one entered above.\r\n\r\nPlease check again first.
+291	remaining findings: {0}
+292	All details: {0}
+293	Repair names
+294	With accent encoding the new name looks the same – only the invisible encoding of the accented letters is changed.
+295	There is nothing left to repair for the selected entries – the names are fine by now.
+296	Shorten file names
+297	Names are shortened to the length “Max. file name” set above (without the extension). Names that cannot be shortened automatically are not ticked.
+298	There is nothing to shorten for the selected entries.
+299	Nothing to change.
+300	None of the selected names can be changed automatically. Please switch off the option “Rename immediately without individual review” and enter the new name by hand in the suggestion dialog.
+301	Nothing was changed.
+302	{0} entries could not be renamed and remain in the list:
+303	The path contains characters that are not allowed in folder paths (< > | ? * \").
+304	The path is incomplete. It must start with a drive letter (e.g. D:\\Data) or a network path (e.g. \\\\NAS\\Share).
+305	The path is not written correctly and cannot be evaluated.
+306	The share is missing from the network path. Please specify server and share, e.g. \\\\NAS\\Share.
+307	The folder was not found. Please check the spelling – or the drive/NAS is not connected.
+308	The network path cannot be reached. Is the NAS switched on and connected to the network? Is the share name correct?
+309	Access to this folder was denied. Your user account has no permission there.
+310	Signing in to the network storage failed. Please open the share once in Explorer and sign in.
+311	The drive is not ready (no medium inserted or not connected).
+312	The folder cannot be opened: {0}
+313	The path points to a file, not to a folder. Please specify the folder to be checked.
+314	The contents of the folder cannot be read (read permission missing): {0}
+315	Your user account has no write permission here.
+316	The medium is write-protected.
+317	No files can be created or changed in this folder.
+318	Checking and viewing is possible – deleting, renaming and moving is not.
+319	This is a Windows system area ({0}). To protect the computer, only checking and viewing are allowed here.
+320	System drive {0}
+326	Time
+327	Function
+328	Problem
+329	Folder
+330	Name
+331	Detail
+338	{0} files, {1} folders checked – {2}
+339	Folder not readable
+340	{0} items (limit {1})
+341	Link (symlink/junction)
+342	Is not followed and not changed
+343	Folder including contents
+344	different accent encoding
+345	differs only in upper/lower case
+346	Collides with “{0}” ({1})
+347	Please check – some empty files are intentional
+348	{0} (limit {1})
+349	{0} characters without extension (limit {1})
+350	{0} characters (limit {1})
+351	Name over 255 bytes (macOS/Linux)
+352	{0} bytes – accented and special characters count several times; please shorten the name
+353	Starts with a dot (iCloud)
+354	iCloud Drive does not synchronise such items
+355	Cloud placeholder
+359	Does not exist (any more)
+360	Access denied (missing permission or write-protected)
+361	Target is on a different drive
+362	Medium is write-protected
+363	Currently in use by another program or user
+364	Network path not reachable
+365	An item with this name already exists at the target
+366	Not enough free space
+367	Name is not allowed on this file system
+368	Folder is not empty
+369	Path is too long
+370	Sign-in failed (user name/password)
+372	No longer exists
+373	In use
+374	In use – currently used by another program or user
+375	Not readable
+376	Folder not readable – read permission missing
+377	File not readable – read permission missing
+378	Read-only
+379	Read-only (attribute “Read-only” is set)
+380	Not changeable
+381	Not changeable – permission to change/delete is missing
+386	Unexpected error:
+404	Junk
+405	Name problem
+406	Structure
+407	Access
+408	Note
+409	Result: OK
+410	Result: error
+411	Result: skipped
+412	Overlong path
+413	Overlong file name
+414	Oversized file
+415	Overfilled folder
+416	Empty file (0 bytes)
+417	Duplicate name
+443	(none)
+445	_vti_ (FrontPage/SharePoint leftover)
+446	Mac system folder
+447	Lock file (~$)
+455	Lock file (.lock)
+457	Temporary file (.temp/.tmp)
+460	Incomplete download
+461	Mac companion file (._)
+464	Mac folder icon (Icon)
+465	control character
+466	space
+467	Invalid characters
+468	Contains: {0}
+469	Hidden Mac substitute character
+470	Ends with space/dot
+471	Ends with a space
+472	Ends with a dot
+473	Starts with a space
+474	Reserved name
+475	Reserved by Windows
+476	Name blocked by OneDrive
+477	Contains _vti_
+478	Folder name starts with ~$
+479	Accent encoding (Mac/NFD)
+480	Accented letters are stored decomposed
+504	Category:
+505	Shows only findings of one category: junk, name problem, structure or note.
+506	Problem:
+507	Shows only findings with exactly this problem, e.g. “Overlong file name”.
+508	File type:
+509	Shows only findings with this file extension.
+510	Path/name contains:
+511	Shows only findings whose name or folder contains this text. Upper and lower case do not matter.
+512	Reset filters
+513	Clears all filters and shows all findings again.
+514	Number of findings shown with the current filters.
+515	Show in Explorer
+516	Copy path
+517	Shorten file names ({0} entries)
+518	Repair names ({0} entries)
+519	{0} entries
+520	{0} of {1} entries
+521	Shows only suggestions whose name or folder contains this text.
+522	Tick all shown
+523	Ticks “Execute” for all suggestions currently shown.
+524	Clear ticks
+525	Removes the tick “Execute” from all suggestions currently shown.
+526	This many suggestions are ticked for execution.
+527	Execute
+528	Old name
+529	New name (editable)
+530	Reason
+531	[Folder]
+532	This name is not allowed (empty, invalid characters such as \\ / : * ? \" < > |, reserved name or space/dot at the end).
+533	New name
+534	Execute ticked
+535	No suggestion is ticked.
+536	Renames all ticked entries. Entries without a tick remain unchanged. Every change is logged in a CSV file and can be reverted with “Undo…”.
+537	Tick = this suggestion will be carried out
+538	Suggested new name – double-click to edit
+539	Why the name should be changed
+540	{0} suggestions, {1} ticked
+541	({0} shown)
+542	Handle oversized files
+543	Tick “Delete” or “Move” for each file. Files without a tick remain unchanged.
+544	Deleting is PERMANENT (quarantine is switched off).
+545	Deleted files go to the quarantine folder.
+546	When moving to a different drive, the file is copied, compared by checksum and only then is the original removed.
+547	Recreate the complete original path at the target
+548	Default target folder:
+549	Folder to which oversized files are moved if the row has no target folder of its own.
+550	Browse…
+551	Target folder for oversized files
+552	Choose the default target folder in a dialog.
+553	On: the original folder path is recreated at the target so that it stays clear where the file came from. Off: the file goes directly into the target folder.
+554	Move all (apply default)
+555	Ticks “Move” for all files and enters the default target folder. Nothing happens until you click “Execute”.
+556	Target folder (editable)
+557	Recreate original path
+558	Deletes or moves all ticked files. Files without a tick remain unchanged.
+559	Please specify a default target folder first.
+560	A complete target folder is missing for “{0}” (e.g. E:\\Offload or \\\\NAS\\Archive).
+561	The target folder “{0}” is not writable.
+562	No file is ticked for deleting or moving.
+563	Delete {0} file(s) and move {1} file(s)?
+568	The list of findings for this folder was read on {0} and has been stored since.
+569	Yes = continue with the stored list (immediately). Files that no longer exist are skipped; files added since then are missing from the list.
+570	No = read the folder again now.
+571	Saving list of findings …
+572	There is a stored list of findings for this folder from {0}, but with different limits or targets – it will only be used once the settings match again.
+573	Stored list from {0}
+577	Updating list of findings …
+578	The list of findings could not be updated – the next step will read the folder again.
+579	List of findings updated – the next step needs no new read.
+583	Central folder for everything moved to quarantine. The original path is recreated inside it, e.g. …\\Quarantine\\V\\Folder\\File. If it is on the same drive as the data, only the directory entry is moved – this is instant and needs no extra space. If it is on a different drive, every file is copied, compared by SHA-256 checksum and only then deleted at the source. The setting is saved; more options are under the gear. The arrow at the right of the field offers the ten most recently used folders.
+584	Longest allowed path in characters. Technical limits of the targets:\n• Windows Explorer and Office: 259 (MAX_PATH 260 minus the terminator)\n• Dropbox: recommendation below 260\n• OneDrive/SharePoint: 400 including the file name\n• macOS: 1,024 bytes, Linux: 4,096 bytes\nMeasured from the folder to process (without the drive), plus the length of “Storage folder at target”. Longer paths are reported as “Overlong path”; function “Shorten overlong paths” shortens to this value.
+586	Largest allowed file in gigabytes. Limits of the targets:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2,048 GB)\n• Google Drive: 5 TB (5,120 GB), plus 750 GB upload per day\n• NTFS, exFAT, APFS, ext4: 16 TB and more\nLarger files are reported as “Oversized file” and can be deleted or moved with function “Handle oversized files”.
+589	– Choose function –
+590	Also deletes files with 0 bytes. Such files often result from aborted copy or save operations and are then worthless. Caution: some are intentional, e.g. placeholders such as .gitkeep or marker files of programs.
+592	Starts the chosen function:
+593	First choose a function on the left.
+594	Stored list of findings from {0} loaded – without reading again. To refresh, choose “Read in” or “Check for archive problems”.
+595	This is only possible in a list of findings, not in a list of results.\r\n\r\nPlease run “Check for archive problems” first.
+597	The folder that is checked and cleaned up, including all subfolders. Type it, paste it, drag it here from Explorer or pick it with “Choose folder…”. Network paths (\\\\Server\\Share) work too. The arrow at the right of the field offers the ten most recently read folders.
+598	Comparing start and end of files of equal size … {0} of {1}
+599	Comparing complete contents …
+600	Group {0} · {1} identical files · SHA-256 {2}…
+654	Typical of aborted copies or defective storage media – the file usually can no longer be opened
+656	The PDF is encrypted: either with a password to open it or with restrictions (printing, copying). Unsuitable for long-term archiving (PDF/A forbids encryption)
+657	ZIP archive with password – without the password the content will not be readable later
+658	Office file with a password to open – without the password the content will not be readable later
+659	Old Office format under a new extension
+660	A ZIP-based Office format is expected
+662	Required part [Content_Types].xml is missing
+664	Required part META-INF/manifest.xml is missing
+666	OpenDocument file with password – without the password the content will not be readable later
+667	ZIP structure defective
+668	New Office format (ZIP) under an old extension
+669	The old Office format (OLE) is expected
+670	The first bytes do not match the format {0} – file damaged or misnamed
+671	Checking file contents … {0} of {1}
+672	Not in the list – reading would have triggered a download
+673	Calculating checksums …
+674	The selected file contains no SHA-256 checksums.
+675	Listed in the checksum list, but not present in the folder
+676	Reading would have triggered a download
+677	Checking against checksum list …
+678	Expected {0}…, found {1}…
+679	Present in the folder but not in the checksum list (newly added or renamed)
+680	Folder is no longer empty
+681	Became empty through the removal
+682	Defaults
+684	Max. file name at program start:
+685	The “Max. file name” field starts with this value (characters without extension). Factory setting 50. A loaded profile takes precedence.
+686	Check for protected or damaged files: finds files with passwords, encrypted PDFs, damaged Office files and files whose content does not match the extension. Changes nothing.
+687	Check references to files: lists Excel links, hyperlinks and shortcuts (.lnk, .url) and, on request, repairs references that point nowhere.
+690	Create checksum list / Check against checksum list: proves that the archive arrived at the target complete and unchanged.
+691	Also update references in documents: when renaming, links and hyperlinks are switched to the new names.
+693	Undo: reverses renames, moves, quarantine and updated references of an earlier run using the result file.
+695	Reference updated
+696	Longest allowed file name in characters, without the extension.\nTechnically almost all systems allow 255: NTFS, exFAT, FAT32 and OneDrive 255 characters, macOS and Linux 255 bytes (umlauts count as 2 there).\nThe default value (factory setting 50, changeable under the gear) is therefore not a technical limit but a practical value: names remain fully readable in Explorer and file dialogs, and with four folder levels of 40 characters each plus a file name of 50 characters the total path stays below 259 characters.\nLonger names are reported as “Overlong file name”; the function “Shorten overlong file names” shortens to this value.
+697	Max. folder depth:
+698	How many folder levels are allowed below the folder to process. Background:\n• Google Drive: at most 100 levels in “My Drive”, only 20 in shared drives (ticking Google Drive sets 20)\n• Windows, OneDrive, Dropbox: no limit of their own – but deep structures quickly hit the path length\nThe first folder beyond the limit is reported as “Nested too deeply”; everything below it is also too deep. Fix this by hand by merging levels.
+700	Profile:
+703	Also update references in documents
+705	After renaming, Excel links between workbooks, hyperlinks in Word, Excel and PowerPoint files (.xlsx, .docx, .pptx etc.) and shortcuts (.lnk, .url) in the folder that pointed to renamed files or folders are switched to the new names.\nEach changed document is first saved unchanged to the quarantine folder; “Undo…” restores it.\nNot covered: old formats (.xls, .doc), password-protected files and references from outside the folder.
+706	Also read files stored only online
+707	Off: files that are only in the cloud (OneDrive placeholders, cloud icon) are skipped and reported as “not checked”.\nOn: they are read – Windows downloads each of these files. This can take a very long time and use a lot of storage space.
+708	Searches the folder again and shows everything that causes problems at the chosen archive target: junk files, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders, files available only online. Changes nothing.
+709	Check for protected or damaged files
+710	Reads the beginning (for PDF also the end) of each file and reports what can no longer be opened in the archive later:\n• Office, OpenDocument and ZIP files with a password\n• encrypted PDFs (password or permission protection – PDF/A forbids this)\n• damaged Office files and files consisting only of null bytes\n• files whose content does not match the extension (e.g. a “PDF” that is not one)\nChanges nothing. Files available only online are skipped unless the corresponding option is ticked.
+711	Check references to files
+712	Searches Office files (.xlsx, .docx, .pptx etc.) for Excel links between workbooks, hyperlinks and other references to files, as well as shortcuts (.lnk, .url), and lists them:\n• “Reference points nowhere”: the target no longer exists\n• “Reference to file in folder”: breaks if the target is renamed or moved\n• “Reference outside the folder”: points out of the archive and probably will not work at the archive target\nFor references that point nowhere, the program suggests a new target if exactly one file of the same name is in the folder; confirmed suggestions are written into the document (the original first goes to quarantine).
+713	Find files with identical content
+714	Finds files with exactly the same content – regardless of name, date and folder. First the size is compared, then start and end, finally the complete SHA-256 checksum; only real duplicates are reported.\nThen a list per group opens: you decide which file stays (or let the program choose by rule: oldest, newest, shortest path). The others go to quarantine or – with “Delete permanently” – are deleted. At least one file per group is always kept.
+715	Remove empty folders
+716	Removes folders that contain neither files nor subfolders. If the parent folder becomes empty as a result, it is removed as well (never the folder to process itself). The folders go to quarantine unless “Delete permanently” is ticked.
+717	Create checksum list
+718	Calculates the SHA-256 checksum of every file and saves the list as a .sha256 file in the folder for result files. This is the proof that the archive is complete and unchanged: after uploading or copying, it lets you check whether every file arrived at the target and no bit was changed.\nThe format (“checksum *path”) can also be read by other programs, e.g. 7-Zip or sha256sum on Linux and macOS.
+719	Check against checksum list
+720	Compares the entered folder with a previously created checksum list (.sha256) – for example the copy at the archive target or the synchronised cloud folder. Missing files, files with changed content and files not in the list are reported. Changes nothing.
+721	Reverses renames, moves, quarantine and updated references of an earlier run using the CSV file.
+724	Profile “{0}” loaded.
+726	Please enter a name in the “Profile” field first.
+727	Profile
+728	Profile “{0}” saved.
+729	Please select a saved profile first.
+730	Delete profile “{0}”?
+731	No empty folders found.
+732	{0} empty folders found – nothing changed yet.
+733	{0} empty folders will be PERMANENTLY deleted.
+734	{0} empty folders will be moved to the quarantine folder:
+735	If parent folders become empty as a result, they are removed as well.
+736	Choose checksum list
+737	Checksum lists
+739	All files
+744	{0} files available only online were not read
+745	File contents checked: {0} files · {1} anomalies
+746	Checksum list created: {0} files ({1})
+747	Checksum list saved: {0}
+748	The checksum list has been saved:\r\n{0}
+749	Keep it together with the archive. Later, the function “Check against checksum list” – or e.g. 7-Zip or sha256sum – checks whether everything arrived complete and unchanged.
+750	{0} files could not be included – they are shown in the list.
+751	Comparison with {0}: {1} of {2} files unchanged · {3} missing · {4} differing · {5} not in the list
+752	{0} groups of files with identical content · {1} surplus copies · {2} could be freed
+753	Nothing was changed. The list of duplicates is in the result file.
+754	{0} files will be PERMANENTLY deleted. This cannot be undone.
+755	{0} files will be moved to the quarantine folder:
+756	Caution: links and hyperlinks pointing to a removed copy will no longer work – if in doubt, run “Check references to files” first.
+757	{0} references in {1} documents · {2} point nowhere
+758	{0} references point nowhere. For {1} of them there is exactly one file with the same name in the folder – it was probably moved.
+759	Show suggestions for updating the references?
+760	Marked references are switched to the new target in the respective document. You can change the new target in the yellow column.
+761	Each changed document is first saved unchanged to the quarantine folder and can be restored via “Undo…”.
+762	Previous target
+763	New target (editable)
+764	Type
+765	Document
+766	Updating references …
+767	Contains neither files nor subfolders
+768	Level {0} (limit {1}) – everything below is also too deep
+769	Available only online – content checks skip this file to avoid triggering a download
+787	Excel link
+789	Hyperlink
+791	Document template
+793	Linked object
+795	Linked image
+797	Subdocument
+798	External reference
+799	Password-protected – references not readable
+809	Shortcut (.lnk)
+811	Internet shortcut (.url)
+812	Old Office format: links and hyperlinks in it are not detected. Tip: save in the new format (.xlsx/.docx).
+813	Reading references … {0} of {1}
+814	Available only online – reading would have triggered a download
+815	Update reference
+816	No URL line found
+821	Part {0} not found
+822	Reference {0} no longer present
+823	Updating references … {0}
+824	Searching for references to renamed files …
+825	File content
+826	Duplicate
+827	Reference
+828	Checksum
+829	Empty folder
+830	Nested too deeply
+831	Password-protected or encrypted
+832	PDF with password or permission protection
+833	Damaged
+834	Content does not match the extension
+835	Content consists only of null bytes
+836	Not checked (online only)
+837	File with identical content
+838	Reference points nowhere
+839	Reference to file in folder
+840	Reference outside the folder
+841	Old format – references not checkable
+842	Document not checkable
+843	Missing
+844	Content differs
+845	Not in the checksum list
+846	Please enter a complete path to an existing location, e.g. D:\\Projects\\File.xlsx.
+847	Switches all ticked references to the new target. References without a tick remain unchanged. Every change is logged in a CSV file and can be reversed via “Undo…”.
+848	Files with identical content
+849	Each group contains files with exactly the same content (SHA-256). Ticked = is kept. At least one file per group must be ticked.
+850	Unticked files will be PERMANENTLY deleted (quarantine is switched off).
+851	Unticked files go to the quarantine folder and can be restored via “Undo…”.
+852	Keep oldest file
+853	Keep newest file
+854	Keep shortest path
+855	Keep first in folder order
+856	Rule:
+857	Determines for all groups which file is ticked (kept). Individual ticks can then be changed by hand.
+858	Apply to all groups
+859	Resets the ticks in all groups according to the chosen rule. Nothing is executed until “Remove unticked”.
+860	Keep all
+861	Ticks all files – then nothing is removed. Handy for editing only individual groups.
+862	This many files would be removed and this much storage space would be freed.
+863	Group
+864	Keep
+865	Modified
+866	Tick = this file is kept
+867	Double-clicking a row shows the file in Explorer
+868	Remove unticked
+869	Permanently deletes all unticked files.
+870	Moves all unticked files to the quarantine folder.
+871	Closes the window without changing anything. The list of duplicates remains in the result file.
+872	{0} groups · {1} files to remove · {2} will be freed
+873	No file is ticked in group {0}. At least one file per group must be kept.
+874	All files are ticked – there is nothing to remove.
+875	Remove empty folders: moves folders without content to quarantine or deletes them permanently.
+876	List of findings: selected files and folders can be moved to quarantine (Del), deleted permanently (Shift+Del), repaired or shortened with the right mouse button.
+877	Del
+878	Shift+Del
+879	Move to quarantine ({0} entries)
+880	Delete permanently ({0} entries)
+881	Always show all functions
+883	Off: the function list shows only the frequently used functions; the others appear via “Show more functions…”.\nOn: all functions are always in the list, grouped by task.
+884	Archive targets and their limits
+885	Bold: the program adopts this value as a limit when the target is ticked. With several ticked targets the strictest value applies.
+886	Normal: for information only – checks then use the value that is set.
+887	Blue background: currently ticked targets.
+888	Archive target
+889	Max. path length
+890	Max. file size
+891	Max. file name
+892	Max. folder depth
+893	Items per folder
+895	{0} characters
+896	{0} (list view threshold)
+897	under {0} recommended
+900	{0} in shared drives, otherwise {1}
+903	practically unlimited
+904	{0} bytes
+905	{0} bytes (umlauts count 2)
+906	{0} subfolders (ext3)
+908	no target (default)
+910	gear (factory setting 50)
+911	Profiles: save archive targets and limits under a name (“⋯”) and load them again by selecting them.
+912	Limits: next to each value it says where it comes from (← archive target, default or manual). Values changed by hand are marked yellow; ↺ restores the calculated value. “ⓘ Overview” shows the limits of all archive targets.
+913	Function list: at first only the frequently used functions are shown; “Show more functions…” shows all of them grouped by task (permanently: gear). Next to the start button it says whether the function changes anything.
+914	Quick action: if you select e.g. “Overlong file name” in the overview on the left, a button appears above that processes exactly these findings.
+915	① Folder
+916	② Archive target
+917	③ Function
+918	Settings: language, quarantine folder and its behaviour, defaults and folder for the result files.
+919	ⓘ Overview
+920	Shows in a table which limits each archive target has and which of them the program adopts as limits.
+921	Saves the ticked archive targets and all limits under a name, e.g. “SharePoint project storage” or “USB stick customer”. Type a name and save it via “⋯”; selecting a saved profile loads it immediately. The last loaded profile also applies at the next program start.
+922	Save under the entered name
+923	Delete selected profile
+924	Save or delete profile.
+925	Where the data will be archived later. Every ticked target brings its limits (file size, path length, folder depth); with several targets the strictest limit applies. Next to each limit it says where it comes from (hover to see the calculation). Values changed by hand are marked yellow; ↺ restores the calculated value.
+926	Execute…
+927	First choose the function, then set the matching options and start. The options and the quarantine folder only appear if they apply to the chosen function. Further, less frequently used functions are opened by “Show more functions…” in the list.
+928	Runs the matching action for the findings selected on the left – with preview or confirmation, exactly as via the right mouse button in the list.
+929	How it works:
+930	① Choose folder – type it, drag it here from Explorer or “Choose folder…”
+931	② Tick the archive target – the limits follow from it
+932	③ Choose function, set options and start
+933	Tip: start with “Check for archive problems” – it changes nothing.
+934	Resets the value to the one that follows from the ticked archive targets.
+935	manual
+936	Changed by hand. The archive targets would give {0}.
+937	↺ restores this value.
+938	None of the ticked archive targets limits the path length.
+940	None of the ticked archive targets limits the file size.
+941	None of the ticked archive targets limits the folder depth (Google Drive: 20 levels in shared drives).
+942	Does not depend on any archive target: technically almost all targets allow 255 characters. The value is a practical value for readable names and short paths; the default can be changed under the gear.
+943	Does not depend on any archive target. The default 9,999 keeps folders usable on all file systems; for SharePoint 5,000 is recommended (list view threshold).
+944	Ticked archive targets:
+945	The strictest target applies: {0}.
+946	default
+947	The default {0} applies.
+948	First choose the function, then set the matching options and start. The options only appear if they apply to the chosen function.
+949	Show more functions…
+950	Show fewer functions
+951	Reverts the changes of an earlier run using its result file.
+952	Rereads the folder and shows everything that causes problems at the chosen archive target.
+953	Finds password-protected files, encrypted PDFs, damaged files and files whose content does not match the extension.
+954	Lists Excel links, hyperlinks and shortcut files and, on request, repairs references that point nowhere.
+955	Finds files with exactly the same content; you choose which copy stays.
+956	Removes folders without files and subfolders.
+957	Removes lock, temp and system files that have no place in the archive.
+958	Replaces illegal characters, resolves reserved and duplicate names and unifies umlauts.
+959	Shortens folder and file names until every path is below “Max. path length”.
+960	Shortens file names meaningfully to “Max. file name” characters.
+961	Shows files above “Max. file size” and lets you delete or move them.
+962	Saves the SHA-256 checksum of every file as proof that the archive is complete and unchanged.
+963	Compares the folder with a previously created checksum list.
+964	Check
+965	Clean up
+966	Proof
+967	Revert
+968	Not needed: “Delete permanently” is ticked.
+969	Holds the backups of the documents whose references are updated.
+970	Moved files are brought back from here.
+971	Holds the files that are to be deleted.
+972	Removed items can be brought back from here with “Undo…”.
+973	changes nothing
+974	Create
+975	Read only. Only the checksum list is saved, in the folder for the result files.
+976	Read only – nothing in the folder is changed.
+977	renames without individual review
+978	After a single overall confirmation, renaming happens immediately. Every rename is recorded in the result file and can be reverted with “Undo…”.
+979	deletes permanently – after confirmation
+980	After the confirmation, files are deleted permanently – this cannot be undone.
+981	changes only after confirmation
+982	First shows what would be changed and asks before every change. All changes are recorded in the result file and can be reverted with “Undo…” (except permanently deleted files).
+983	First choose the function, then set the matching options and start. Frequently used functions are at the top; the others are opened by “Show more functions…” (permanently: gear → “Always show all functions”).
+984	For “{0}” the highlighted value counts.
+985	For “{0}” archive target and limits do not matter.
+986	For “{0}” the limits do not matter.
+987	Shorten this file name…
+988	Shorten these {0} file names…
+989	Repair this name…
+990	Repair these {0} names…
+991	Move this entry to quarantine…
+992	Move these {0} entries to quarantine…
+993	Move this empty folder to quarantine…
+994	Move these {0} empty folders to quarantine…
+1006	CSS ArchiveManager prepares data for archiving – in the cloud, on a NAS or on another file system. Folders that have grown over years contain junk files, invalid names, overlong paths, oversized and duplicate files, empty or too deeply nested folders, password-protected or damaged files, and links that point nowhere after the move. During upload or copying this causes errors, aborted synchronisation or files that go missing unnoticed. The program finds these problems in advance, explains them and fixes them if you want. A checksum list then proves that the archive arrived at the target complete and unchanged.
+1007	Principle: check first, change afterwards. Every change is logged in a result file (CSV). Renames, moves, quarantine and adjusted links can be undone – permanently deleted files and folders cannot.
+1008	Check for archive problems: shows everything that causes problems at the selected archive target – junk files, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders and files that exist only online (e.g. OneDrive placeholders). Changes nothing.
+1009	Find files with identical content: finds duplicates via SHA-256. For each group you decide which file stays – by hand or by rule (oldest, newest, shortest path); the others go to quarantine or are deleted permanently.
+1010	Using the program
+1011	Delete permanently: wherever files or folders are removed, they can be deleted permanently instead of being moved to quarantine (option “Delete permanently”). This cannot be undone.
+1012	Saved findings list: the result of reading in is saved per folder and is available again immediately after a restart; changes are recorded in it.
+1013	Gear: language, quarantine folder and its behaviour, default for “Max. file name”, “Always show all functions” and the folder for result files.
