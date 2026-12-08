@@ -22,7 +22,7 @@ Oberfläche in Deutsch und Englisch.
 
 Die Abkürzungsliste für das Kürzen überlanger Namen wird im Programm gepflegt (Link „Abkürzungen…“ neben der Funktion, Zahnrad oder Vorschlagsfenster) und in der Einstellungsdatei `CSS ArchiveManager.ini` neben der exe gespeichert. Sie enthält Abkürzungen (Langform → Kurzform) und Wörter, die beim Kürzen ersatzlos wegfallen dürfen (Art „weglassen“) – beides greift nur bei Namen, die zu lang sind. Import und Export nutzen eine Textdatei mit Zeilen `Langform=Kurzform` (leere Kurzform = weglassen, `#` = Kommentar). Eine `abkuerzungen.txt` aus Versionen vor 1.6 übernimmt das Programm beim ersten Start einmalig und benennt sie in `abkuerzungen (übernommen).txt` um.
 
-Der **Ideenspeicher** (Registerkarte „Ideen“) zählt nach jedem Einlesen die langen Wörter aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Daraus lassen sich Abkürzungen von Hand oder mit Vorschlägen von Claude übernehmen (an Claude gehen dabei nur die markierten Wörter). Die Zählungen liegen je Windows-Benutzer unter `%LOCALAPPDATA%\CSS ArchiveManager\Woerter`, nicht im Programmordner.
+Der **Ideenspeicher** (Registerkarte „Ideen“) zählt nach jedem Einlesen die langen Wörter aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Daraus lassen sich Abkürzungen von Hand oder mit Vorschlägen von Claude übernehmen (an Claude gehen dabei nur die markierten Wörter und die eingeschalteten Abkürzungen als Vorbild). Die Zählungen liegen je Windows-Benutzer unter `%LOCALAPPDATA%\CSS ArchiveManager\Woerter`, nicht im Programmordner.
 
 ## Bauen
 
