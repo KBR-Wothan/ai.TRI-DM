@@ -64,7 +64,8 @@ if (Test-Path $skipFile) { foreach ($l in [IO.File]::ReadAllLines($skipFile)) { 
 $de = Read-Lang $deFile
 $ph = [regex]'\{\d\}'
 $missingAny = @{}
-foreach ($code in 'en','fr','uk','pl','sr','es','it') {
+# seit Version 1.4 nur Deutsch und Englisch (lang\legacy.txt ist keine Sprachdatei, sondern nur fuer alte Ergebnisdateien)
+foreach ($code in 'en') {
     $file = Join-Path $langDir "$code.txt"
     $tr = Read-Lang $file
     $missing = @($de.Keys | Where-Object { -not $skip.ContainsKey($_) -and -not $tr.ContainsKey($_) })
