@@ -1235,3 +1235,43 @@
 1367	short
 1368	words
 1369	Frage Claude nach Abkürzungen … {0} von {1}
+1370	von Hand
+1371	Ideen
+1372	Lange Wörter (ab 8 Buchstaben) aus allen eingelesenen Ordnern – die Wörter, die am häufigsten in zu langen Namen stecken, stehen oben. Vorschlag eintragen oder von Claude holen und übernehmen, das Wort ganz weglassen oder verwerfen (z. B. Kunden- und Firmennamen). Übernommene Wörter landen in der Liste und gelten nach „Speichern“.
+1373	Zeigt nur Wörter, die diesen Text enthalten.
+1374	Verworfene anzeigen
+1375	Zeigt auch verworfene Wörter (grau). „Verwerfen“ auf einem verworfenen Wort lässt es wieder zu.
+1376	Übernimmt die markierten Wörter (ohne Markierung: die aktuelle Zeile) mit ihrem Vorschlag als Abkürzung in die Liste.
+1377	Weglassen
+1378	Übernimmt die markierten Wörter als „weglassen“: Sie dürfen beim Kürzen zu langer Namen ersatzlos wegfallen.
+1379	Verwerfen
+1380	Blendet die markierten Wörter dauerhaft aus (z. B. Kunden- und Firmennamen). Bei verworfenen Wörtern: wieder zulassen.
+1381	KI-Vorschläge für markierte…
+1382	Fragt Claude nach einer Abkürzung für die markierten Wörter. Gesendet werden nur die Wörter und die eingeschalteten Abkürzungen als Vorbild – keine Namen, keine Pfade.
+1383	Gezählte Ordner…
+1384	Zeigt, welche Ordner gezählt wurden; einzelne lassen sich herausnehmen.
+1385	Wort
+1386	Namen
+1387	davon zu lang
+1388	Vorschlag
+1389	Markierte Wörter bearbeiten die Knöpfe oben.
+1390	In so vielen Datei- und Ordnernamen kommt das Wort vor.
+1391	Davon so viele Namen, die beim letzten Einlesen als zu lang gemeldet wurden.
+1392	Kurzform für das Wort – selbst eintragen oder von Claude holen. Wird sofort gemerkt.
+1393	Woher der Vorschlag stammt: KI = Claude, von Hand = selbst eingetragen.
+1394	verworfen
+1395	{0} Wörter
+1396	{0} markiert
+1397	Bitte zuerst Wörter markieren.
+1398	kein Vorschlag eingetragen
+1399	{0} Wörter in die Liste übernommen – sie gelten nach „Speichern“.
+1400	Nicht übernommen:
+1401	{0} Wörter werden an Claude gesendet – nur die Wörter, keine Namen und keine Pfade.
+1402	{0} Vorschläge von Claude erhalten.
+1403	{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).
+1404	Gezählte Ordner
+1405	Gezählt wird nach jedem „Einlesen & Auditieren“. Liegt ein Ordner in einem anderen, zählt nur der größere. Herausgenommene Ordner werden beim nächsten Einlesen wieder gezählt.
+1406	Gezählt am
+1407	Herausnehmen
+1408	Nimmt die markierten Ordner aus der Zählung heraus. Ihre Wörter verschwinden aus den Ideen, bis der Ordner neu eingelesen wird.
+1409	Ideenspeicher (Registerkarte „Ideen“ im Fenster „Abkürzungen“): Nach jedem Einlesen zählt das Programm die langen Wörter (ab 8 Buchstaben) aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Vorschlag eintragen oder von Claude holen (gesendet werden nur die Wörter), dann übernehmen, weglassen oder verwerfen. Die Zählungen liegen je Windows-Benutzer im lokalen Anwendungsdatenordner; „Gezählte Ordner…“ zeigt sie und nimmt einzelne heraus.

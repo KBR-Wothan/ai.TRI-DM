@@ -225,6 +225,7 @@ namespace ToxArchiv
             txtTry.TextChanged += delegate { UpdateTry(); };
             numTry.ValueChanged += delegate { UpdateTry(); };
             page.Controls.Add(t);
+            BuildIdeas();
 
             // --- Speichern / Abbrechen ---
             var bottom = new FlowLayoutPanel();
@@ -487,6 +488,369 @@ namespace ToxArchiv
         internal string Dump()
         {
             return @"Zeilen: " + rows.Count + "\r\n" + @"Ergebnis: " + lastTry + "\r\n" + lastSteps + "\r\n";
+        }
+
+        // ---------- Registerkarte „Ideen“ (Ideenspeicher) ----------
+        TabPage pageIdeas;
+        DataGridView ideaGrid;
+        readonly TextBox txtIdeaSearch = new TextBox();
+        readonly CheckBox cbRejected = new CheckBox();
+        readonly Label lblIdeaCount = UiUtil.Lbl(""), lblIdeaStatus = new Label();
+        List<Idea> ideaView = new List<Idea>();
+        readonly HashSet<string> marked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, string> aiNotes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        readonly List<Control> ideaButtons = new List<Control>();
+        bool ideasLoaded;
+
+        static string IdeaOriginText(IdeaOrigin o)
+        {
+            return o == IdeaOrigin.Ai ? L.T("KI") : o == IdeaOrigin.Manual ? L.T("von Hand") : "";
+        }
+
+        void BuildIdeas()
+        {
+            pageIdeas = new TabPage(L.T("Ideen"));
+            Tabs.TabPages.Add(pageIdeas);
+            var t = new TableLayoutPanel();
+            t.Dock = DockStyle.Fill; t.ColumnCount = 1; t.RowCount = 4; t.Padding = new Padding(6);
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+            var intro = new Label();
+            intro.AutoSize = true; intro.MaximumSize = new Size(890, 0); intro.Margin = new Padding(3, 0, 3, 6);
+            intro.Text = L.T("Lange Wörter (ab 8 Buchstaben) aus allen eingelesenen Ordnern – die Wörter, die am häufigsten in zu langen Namen stecken, stehen oben. Vorschlag eintragen oder von Claude holen und übernehmen, das Wort ganz weglassen oder verwerfen (z. B. Kunden- und Firmennamen). Übernommene Wörter landen in der Liste und gelten nach „Speichern“.");
+            t.Controls.Add(intro, 0, 0);
+
+            var bar = UiUtil.Flow();
+            var ls = UiUtil.Lbl("Suchen:");
+            txtIdeaSearch.Width = 160; txtIdeaSearch.Margin = new Padding(3, 4, 3, 3);
+            UiUtil.Hint(tip, ls, "Zeigt nur Wörter, die diesen Text enthalten.");
+            UiUtil.Hint(tip, txtIdeaSearch, "Zeigt nur Wörter, die diesen Text enthalten.");
+            cbRejected.Text = L.T("Verworfene anzeigen"); cbRejected.AutoSize = true; cbRejected.Margin = new Padding(8, 6, 3, 3);
+            UiUtil.Hint(tip, cbRejected, "Zeigt auch verworfene Wörter (grau). „Verwerfen“ auf einem verworfenen Wort lässt es wieder zu.");
+            var bTake = UiUtil.Btn("Übernehmen", delegate { TakeIdeas(false); });
+            UiUtil.Hint(tip, bTake, "Übernimmt die markierten Wörter (ohne Markierung: die aktuelle Zeile) mit ihrem Vorschlag als Abkürzung in die Liste.");
+            var bOmit = UiUtil.Btn("Weglassen", delegate { TakeIdeas(true); });
+            UiUtil.Hint(tip, bOmit, "Übernimmt die markierten Wörter als „weglassen“: Sie dürfen beim Kürzen zu langer Namen ersatzlos wegfallen.");
+            var bReject = UiUtil.Btn("Verwerfen", delegate { RejectIdeas(); });
+            UiUtil.Hint(tip, bReject, "Blendet die markierten Wörter dauerhaft aus (z. B. Kunden- und Firmennamen). Bei verworfenen Wörtern: wieder zulassen.");
+            var bAi = UiUtil.Btn("KI-Vorschläge für markierte…", delegate { AskAi(); });
+            UiUtil.Hint(tip, bAi, "Fragt Claude nach einer Abkürzung für die markierten Wörter. Gesendet werden nur die Wörter und die eingeschalteten Abkürzungen als Vorbild – keine Namen, keine Pfade.");
+            var bFolders = UiUtil.Btn("Gezählte Ordner…", delegate { ShowFolders(); });
+            UiUtil.Hint(tip, bFolders, "Zeigt, welche Ordner gezählt wurden; einzelne lassen sich herausnehmen.");
+            lblIdeaCount.Margin = new Padding(12, 7, 3, 3); lblIdeaCount.ForeColor = SystemColors.GrayText;
+            bar.Controls.AddRange(new Control[] { ls, txtIdeaSearch, cbRejected, bTake, bOmit, bReject, bAi, bFolders, lblIdeaCount });
+            ideaButtons.AddRange(new Control[] { bTake, bOmit, bReject, bAi, bFolders });
+            t.Controls.Add(bar, 0, 1);
+
+            ideaGrid = UiUtil.Grid(true);
+            ideaGrid.SelectionMode = DataGridViewSelectionMode.CellSelect;
+            ideaGrid.Columns.Add(UiUtil.Chk("", 32));
+            ideaGrid.Columns.Add(UiUtil.Col("Wort", 260, true));
+            var cN = UiUtil.Col("Namen", 70, true); cN.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            var cT = UiUtil.Col("davon zu lang", 125, true); cT.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            ideaGrid.Columns.Add(cN); ideaGrid.Columns.Add(cT);
+            ideaGrid.Columns.Add(UiUtil.Col("Vorschlag", 150, false));
+            ideaGrid.Columns.Add(UiUtil.Col("Herkunft", 90, true));
+            ideaGrid.Columns[0].ToolTipText = L.T("Markierte Wörter bearbeiten die Knöpfe oben.");
+            ideaGrid.Columns[2].ToolTipText = L.T("In so vielen Datei- und Ordnernamen kommt das Wort vor.");
+            ideaGrid.Columns[3].ToolTipText = L.T("Davon so viele Namen, die beim letzten Einlesen als zu lang gemeldet wurden.");
+            ideaGrid.Columns[4].ToolTipText = L.T("Kurzform für das Wort – selbst eintragen oder von Claude holen. Wird sofort gemerkt.");
+            ideaGrid.Columns[5].ToolTipText = L.T("Woher der Vorschlag stammt: KI = Claude, von Hand = selbst eingetragen.");
+            ideaGrid.Columns[4].DefaultCellStyle.BackColor = Color.FromArgb(255, 253, 231);
+            ideaGrid.CellValueNeeded += delegate (object s, DataGridViewCellValueEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.RowIndex >= ideaView.Count) return;
+                Idea i = ideaView[e.RowIndex];
+                switch (e.ColumnIndex)
+                {
+                    case 0: e.Value = marked.Contains(i.Word); break;
+                    case 1: e.Value = i.Word; break;
+                    case 2: e.Value = i.Names.ToString("N0"); break;
+                    case 3: e.Value = i.TooLong.ToString("N0"); break;
+                    case 4: e.Value = i.Draft; break;
+                    case 5: e.Value = i.Rejected ? L.T("verworfen") : IdeaOriginText(i.Origin); break;
+                }
+            };
+            ideaGrid.CellValuePushed += delegate (object s, DataGridViewCellValueEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.RowIndex >= ideaView.Count) return;
+                Idea i = ideaView[e.RowIndex];
+                if (e.ColumnIndex == 0)
+                {
+                    if (e.Value is bool && (bool)e.Value) marked.Add(i.Word); else marked.Remove(i.Word);
+                }
+                else if (e.ColumnIndex == 4)
+                {
+                    string v = Convert.ToString(e.Value ?? "").Trim();
+                    if (v == i.Draft) return;
+                    i.Draft = v;
+                    i.Origin = v.Length == 0 ? IdeaOrigin.None : IdeaOrigin.Manual;
+                    aiNotes.Remove(i.Word);
+                    WordStats.SetDraft(i.Word, v, IdeaOrigin.Manual);
+                }
+                ideaGrid.InvalidateRow(e.RowIndex);
+                UpdateIdeaCount();
+            };
+            ideaGrid.CellFormatting += delegate (object s, DataGridViewCellFormattingEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.RowIndex >= ideaView.Count) return;
+                Idea i = ideaView[e.RowIndex];
+                if (e.ColumnIndex == 4) e.CellStyle.BackColor = Color.FromArgb(255, 253, 231);   // änderbar – auch in den abwechselnd gefärbten Zeilen
+                if (i.Rejected) e.CellStyle.ForeColor = SystemColors.GrayText;
+                else if (e.ColumnIndex == 5 && i.Origin == IdeaOrigin.Ai) e.CellStyle.ForeColor = Color.FromArgb(110, 40, 170);
+                if (e.ColumnIndex == 3 && i.TooLong > 0 && !i.Rejected) e.CellStyle.Font = new Font(ideaGrid.Font, FontStyle.Bold);
+            };
+            ideaGrid.CellToolTipTextNeeded += delegate (object s, DataGridViewCellToolTipTextNeededEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.RowIndex >= ideaView.Count || e.ColumnIndex != 5) return;
+                string note;
+                if (aiNotes.TryGetValue(ideaView[e.RowIndex].Word, out note) && note.Length > 0) e.ToolTipText = note;
+            };
+            ideaGrid.CurrentCellDirtyStateChanged += delegate
+            {
+                if (ideaGrid.IsCurrentCellDirty && ideaGrid.CurrentCell is DataGridViewCheckBoxCell) ideaGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+            t.Controls.Add(ideaGrid, 0, 2);
+
+            lblIdeaStatus.AutoSize = true; lblIdeaStatus.MaximumSize = new Size(890, 0); lblIdeaStatus.Margin = new Padding(3, 6, 3, 3);
+            lblIdeaStatus.ForeColor = Color.FromArgb(0, 70, 140);
+            t.Controls.Add(lblIdeaStatus, 0, 3);
+            pageIdeas.Controls.Add(t);
+
+            txtIdeaSearch.TextChanged += delegate { ApplyIdeaView(false); };
+            cbRejected.CheckedChanged += delegate { ApplyIdeaView(true); };
+            // bei jedem Wechsel neu: in der Liste gelöschte Wörter erscheinen wieder als Idee
+            Tabs.SelectedIndexChanged += delegate { if (Tabs.SelectedTab == pageIdeas) { if (ideasLoaded) ApplyIdeaView(true); else LoadIdeasOnce(); } };
+        }
+
+        /// <summary>Öffnet die Registerkarte „Ideen“.</summary>
+        internal void ShowIdeas()
+        {
+            Tabs.SelectedTab = pageIdeas;
+            LoadIdeasOnce();
+        }
+
+        void LoadIdeasOnce()
+        {
+            if (ideasLoaded) return;
+            ideasLoaded = true;
+            UseWaitCursor = true;
+            Cursor.Current = Cursors.WaitCursor;
+            try { WordStats.FillFromCaches(); }   // beim ersten Öffnen: vorhandene Befundlisten auswerten
+            finally { UseWaitCursor = false; Cursor.Current = Cursors.Default; }
+            ApplyIdeaView(true);
+        }
+
+        List<Idea> allIdeas = new List<Idea>();
+
+        // reload = neu aus dem Ideenspeicher holen; Wörter, die in der Arbeitskopie der Liste stehen, fehlen
+        void ApplyIdeaView(bool reload)
+        {
+            if (!ideasLoaded) return;
+            if (reload) allIdeas = WordStats.Ideas(rows.Select(r => r.E).ToList(), cbRejected.Checked);
+            string q = txtIdeaSearch.Text.Trim();
+            ideaView = q.Length == 0 ? allIdeas : allIdeas.Where(i => i.Word.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
+            ideaGrid.RowCount = 0;
+            ideaGrid.RowCount = ideaView.Count;
+            ideaGrid.Invalidate();
+            UpdateIdeaCount();
+        }
+
+        void UpdateIdeaCount()
+        {
+            int n = allIdeas.Count(i => marked.Contains(i.Word));
+            string s = L.F("{0} Wörter", allIdeas.Count.ToString("N0"));
+            if (ideaView.Count < allIdeas.Count) s += " · " + L.F("{0} angezeigt", ideaView.Count.ToString("N0"));
+            if (n > 0) s += " · " + L.F("{0} markiert", n.ToString("N0"));
+            lblIdeaCount.Text = s;
+        }
+
+        // markierte Wörter, sonst das Wort der aktuellen Zeile
+        List<Idea> Targets()
+        {
+            ideaGrid.EndEdit();
+            List<Idea> m = allIdeas.Where(i => marked.Contains(i.Word)).ToList();
+            if (m.Count == 0 && ideaGrid.CurrentCell != null && ideaGrid.CurrentCell.RowIndex >= 0 && ideaGrid.CurrentCell.RowIndex < ideaView.Count)
+                m.Add(ideaView[ideaGrid.CurrentCell.RowIndex]);
+            return m;
+        }
+
+        void TakeIdeas(bool omit)
+        {
+            List<Idea> targets = Targets();
+            if (targets.Count == 0) { UiUtil.Box(this, "Bitte zuerst Wörter markieren.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            var problems = new List<string>();
+            int taken = 0;
+            foreach (Idea i in targets)
+            {
+                string shrt = omit ? "" : (i.Draft ?? "").Trim();
+                if (!omit && shrt.Length == 0) { problems.Add(i.Word + ": " + L.T("kein Vorschlag eingetragen")); continue; }
+                var e = new AbbrEntry { Long = i.Word, Short = shrt, Source = AbbrSource.Idea };
+                string err = Abbr.Check(rows.Select(r => r.E).ToList(), e);
+                if (err != null) { problems.Add(i.Word + ": " + err); continue; }
+                rows.Add(new Row { E = e, Omit = omit });
+                marked.Remove(i.Word);
+                taken++;
+            }
+            if (taken > 0) { dirty = true; ApplyView(); UpdateTry(); ApplyIdeaView(true); }
+            lblIdeaStatus.Text = taken > 0 ? L.F("{0} Wörter in die Liste übernommen – sie gelten nach „Speichern“.", taken) : "";
+            if (problems.Count > 0)
+                UiUtil.Box(this, L.T("Nicht übernommen:") + "\r\n\r\n" + string.Join("\r\n", problems.Take(20)), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        void RejectIdeas()
+        {
+            List<Idea> targets = Targets();
+            if (targets.Count == 0) { UiUtil.Box(this, "Bitte zuerst Wörter markieren.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            foreach (Idea i in targets) { WordStats.Reject(i.Word, !i.Rejected); marked.Remove(i.Word); }
+            ApplyIdeaView(true);
+        }
+
+        void AskAi()
+        {
+            List<Idea> targets = Targets();
+            if (targets.Count == 0) { UiUtil.Box(this, "Bitte zuerst Wörter markieren.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            List<string> words = targets.Select(i => i.Word).ToList();
+            bool asked = Claude.AskFirst;
+            if (asked && UiUtil.Box(this, L.F("{0} Wörter werden an Claude gesendet – nur die Wörter, keine Namen und keine Pfade.", words.Count) + "\r\n\r\n" + L.T("Fortfahren?"),
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            foreach (Control c in ideaButtons) c.Enabled = false;
+            UseWaitCursor = true;
+            lblIdeaStatus.Text = L.F("Frage Claude nach Abkürzungen … {0} von {1}", 0, words.Count);
+            var p = new Progress();
+            string lang = L.Current;
+            System.Threading.Tasks.Task.Run(delegate
+            {
+                Dictionary<string, KeyValuePair<string, string>> res;
+                string err;
+                try { err = Claude.SuggestAbbr(words, lang, p, out res); }
+                catch (Exception ex) { err = ex.Message; res = new Dictionary<string, KeyValuePair<string, string>>(); }
+                if (IsDisposed || !IsHandleCreated) return;
+                // Vorschläge auch dann merken, wenn das Fenster inzwischen geschlossen wurde
+                try { BeginInvoke((Action)delegate { ShowAiResult(words, asked, res, err); }); }
+                catch (InvalidOperationException) { foreach (var kv in res) WordStats.SetDraft(kv.Key, kv.Value.Key, IdeaOrigin.Ai); }
+            });
+        }
+
+        void ShowAiResult(List<string> words, bool asked, Dictionary<string, KeyValuePair<string, string>> res, string err)
+        {
+            foreach (Control c in ideaButtons) c.Enabled = true;
+            UseWaitCursor = false;
+            foreach (var kv in res)
+            {
+                WordStats.SetDraft(kv.Key, kv.Value.Key, IdeaOrigin.Ai);
+                aiNotes[kv.Key] = kv.Value.Value;
+            }
+            string st = L.F("{0} Vorschläge von Claude erhalten.", res.Count);
+            if (!asked) st = L.F("{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", words.Count) + " " + st;
+            lblIdeaStatus.Text = st;
+            ApplyIdeaView(true);
+            if (err != null) UiUtil.Box(this, err, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        void ShowFolders()
+        {
+            using (var f = new CountedFoldersForm())
+            {
+                f.ShowDialog(this);
+                if (f.Changed) ApplyIdeaView(true);
+            }
+        }
+
+        /// <summary>Testmodus: ein Wort markieren und übernehmen (omit = „Weglassen“).</summary>
+        internal void TestTake(string word, bool omit)
+        {
+            marked.Clear();
+            marked.Add(word);
+            TakeIdeas(omit);
+        }
+
+        /// <summary>Testmodus: steht das Wort in den Ideen?</summary>
+        internal bool TestHasIdea(string word)
+        {
+            return allIdeas.Any(i => string.Equals(i.Word, word, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Testmodus: Zeile der Liste als „Kurzform|Herkunft|Art“, null = fehlt.</summary>
+        internal string TestRow(string lng)
+        {
+            Row r = rows.FirstOrDefault(x => string.Equals(x.E.Long, lng, StringComparison.OrdinalIgnoreCase));
+            return r == null ? null : r.E.Short + "|" + r.E.Source + "|" + (r.Omit ? @"weglassen" : @"abkürzen");
+        }
+
+        /// <summary>Testmodus: die ersten n Ideen als Text (Wort, Namen, davon zu lang).</summary>
+        internal string DumpIdeas(int n)
+        {
+            return string.Join("\r\n", allIdeas.Take(n).Select(i => i.Word + "\t" + i.Names + "\t" + i.TooLong)) + "\r\n";
+        }
+    }
+
+    /// <summary>Fenster „Gezählte Ordner“: welche Ordner der Ideenspeicher zählt; einzelne lassen sich herausnehmen.</summary>
+    public class CountedFoldersForm : Form
+    {
+        readonly ListView list = new ListView();
+        /// <summary>true, wenn ein Ordner herausgenommen wurde.</summary>
+        public bool Changed;
+
+        public CountedFoldersForm()
+        {
+            Text = L.T("Gezählte Ordner");
+            Font = new Font("Segoe UI", 9f);
+            StartPosition = FormStartPosition.CenterParent;
+            Size = new Size(820, 440); MinimumSize = new Size(500, 300);
+            MinimizeBox = false; ShowInTaskbar = false;
+            var tip = UiUtil.Tip();
+
+            var t = new TableLayoutPanel();
+            t.Dock = DockStyle.Fill; t.ColumnCount = 1; t.RowCount = 3; t.Padding = new Padding(8);
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var intro = new Label();
+            intro.AutoSize = true; intro.MaximumSize = new Size(780, 0); intro.Margin = new Padding(3, 0, 3, 6); intro.UseMnemonic = false;
+            intro.Text = L.T("Gezählt wird nach jedem „Einlesen & Auditieren“. Liegt ein Ordner in einem anderen, zählt nur der größere. Herausgenommene Ordner werden beim nächsten Einlesen wieder gezählt.");
+            t.Controls.Add(intro, 0, 0);
+
+            list.Dock = DockStyle.Fill; list.View = View.Details; list.FullRowSelect = true; list.MultiSelect = true; list.HideSelection = false;
+            list.Columns.Add(L.T("Ordner"), 480);
+            list.Columns.Add(L.T("Gezählt am"), 140);
+            var cn = list.Columns.Add(L.T("Namen"), 90); cn.TextAlign = HorizontalAlignment.Right;
+            t.Controls.Add(list, 0, 1);
+
+            var bottom = new FlowLayoutPanel();
+            bottom.FlowDirection = FlowDirection.RightToLeft; bottom.AutoSize = true; bottom.Dock = DockStyle.Fill;
+            var close = UiUtil.Btn("Schließen", null); close.DialogResult = DialogResult.OK;
+            var remove = UiUtil.Btn("Herausnehmen", delegate
+            {
+                if (list.SelectedItems.Count == 0) return;
+                foreach (ListViewItem it in list.SelectedItems) WordStats.Remove((string)it.Tag);
+                Changed = true;
+                Fill();
+            });
+            UiUtil.Hint(tip, remove, "Nimmt die markierten Ordner aus der Zählung heraus. Ihre Wörter verschwinden aus den Ideen, bis der Ordner neu eingelesen wird.");
+            bottom.Controls.Add(close); bottom.Controls.Add(remove);
+            t.Controls.Add(bottom, 0, 2);
+            Controls.Add(t);
+            AcceptButton = close; CancelButton = close;
+            Fill();
+        }
+
+        void Fill()
+        {
+            list.BeginUpdate();
+            list.Items.Clear();
+            foreach (FolderInfo f in WordStats.Folders())
+            {
+                var it = new ListViewItem(new[] { f.Root, f.Time.ToString("g"), f.Names.ToString("N0") });
+                it.Tag = f.Root;
+                list.Items.Add(it);
+            }
+            list.EndUpdate();
         }
     }
 

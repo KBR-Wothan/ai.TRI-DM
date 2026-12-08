@@ -182,6 +182,22 @@ namespace ToxArchiv
             WordStats.FillFromCaches();
             Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") != null, @"FillFromCaches: Wörter wieder da");
 
+            // Registerkarte „Ideen“: Übernehmen und Weglassen landen in der Arbeitskopie der Liste und verschwinden aus den Ideen
+            Settings.Load(Sub(tmp, @"ideenfenster"));
+            WordStats.SetDraft(@"Lohnsteuerbescheinigung", @"LStB", IdeaOrigin.Manual);
+            WordStats.Update(tmp + @"\Weg", Fake(En(tmp + @"\Weg", @"Nordniederlassung Bericht.txt", false)));
+            using (var af = new AbbrForm(50))
+            {
+                af.ShowIdeas();
+                Check(af.TestHasIdea(@"Lohnsteuerbescheinigung") && af.TestHasIdea(@"Nordniederlassung"), @"Ideen-Fenster: Wörter vorhanden");
+                af.TestTake(@"Lohnsteuerbescheinigung", false);
+                af.TestTake(@"Nordniederlassung", true);
+                Check(!af.TestHasIdea(@"Lohnsteuerbescheinigung") && !af.TestHasIdea(@"Nordniederlassung"), @"Ideen-Fenster: übernommene Wörter ausgeblendet");
+                Check(af.TestRow(@"Lohnsteuerbescheinigung") == @"LStB|Idea|abkürzen" && af.TestRow(@"Nordniederlassung") == @"|Idea|weglassen",
+                    @"Ideen-Fenster: in der Liste mit Herkunft Ideenspeicher (" + af.TestRow(@"Lohnsteuerbescheinigung") + @" / " + af.TestRow(@"Nordniederlassung") + @")");
+            }
+            Check(Find(Abbr.Load(), @"Lohnsteuerbescheinigung") == null, @"Ideen-Fenster: ohne Speichern bleibt die gespeicherte Liste unverändert");
+
             // Geschwindigkeit: 200.000 Einträge
             var big = new List<MetaIndex.Entry>(200000);
             for (int i = 0; i < 200000; i++)

@@ -898,3 +898,43 @@
 1357	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Claude from Anthropic. Sent are – asking first or not, depending on the setting (gear icon) – only the names, the respective folder name and the enabled abbreviations; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
 1358	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nWhether the program asks before sending can be set under the gear icon (default: yes). Only these names, the name of the respective folder and the enabled abbreviations are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1369	Asking Claude for abbreviations … {0} of {1}
+1370	manual
+1371	Ideas
+1372	Long words (8 letters or more) from all folders read so far – the words that occur most often in names that are too long are at the top. Enter a suggestion or get one from Claude and take it over, omit the word entirely or reject it (e.g. customer and company names). Words taken over go into the list and apply after “Save”.
+1373	Shows only words that contain this text.
+1374	Show rejected
+1375	Also shows rejected words (grey). “Reject” on a rejected word allows it again.
+1376	Takes the ticked words (without ticks: the current row) with their suggestion into the list as abbreviations.
+1377	Omit
+1378	Takes the ticked words into the list as “omit”: they may be dropped without replacement when shortening names that are too long.
+1379	Reject
+1380	Hides the ticked words permanently (e.g. customer and company names). For rejected words: allows them again.
+1381	AI suggestions for ticked…
+1382	Asks Claude for an abbreviation for the ticked words. Only the words and the enabled abbreviations (as examples) are sent – no names, no paths.
+1383	Counted folders…
+1384	Shows which folders were counted; individual ones can be removed.
+1385	Word
+1386	Names
+1387	of which too long
+1388	Suggestion
+1389	The buttons above act on the ticked words.
+1390	The number of file and folder names the word occurs in.
+1391	Of these, the number of names reported as too long at the last read.
+1392	Short form for the word – enter it yourself or get it from Claude. Remembered immediately.
+1393	Where the suggestion comes from: AI = Claude, manual = entered by you.
+1394	rejected
+1395	{0} words
+1396	{0} ticked
+1397	Please tick words first.
+1398	no suggestion entered
+1399	{0} words taken into the list – they apply after “Save”.
+1400	Not taken over:
+1401	{0} words will be sent to Claude – only the words, no names and no paths.
+1402	{0} suggestions received from Claude.
+1403	{0} words sent to Claude (without asking – can be changed under the gear icon).
+1404	Counted folders
+1405	Counting happens after every “Scan & audit”. If a folder lies inside another one, only the larger one counts. Removed folders are counted again the next time they are read.
+1406	Counted on
+1407	Remove
+1408	Removes the selected folders from the count. Their words disappear from the ideas until the folder is read again.
+1409	Idea store (tab “Ideas” in the “Abbreviations” window): after every read, the program counts the long words (8 letters or more) of all folders read so far and shows which ones occur most often in names that are too long. Enter a suggestion or get one from Claude (only the words are sent), then take it over, omit it or reject it. The counts are stored per Windows user in the local application data folder; “Counted folders…” shows them and removes individual ones.
