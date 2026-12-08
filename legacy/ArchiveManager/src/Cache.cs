@@ -29,12 +29,13 @@ namespace ToxArchiv
         static string Folder()
         {
             string app = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string dir = Path.Combine(app, "CSS ArchiveManager", "Befundlisten");
-            // Befundlisten aus der Zeit vor der Umbenennung einmalig übernehmen
+            string dir = Path.Combine(AppPaths.Data, "Befundlisten");
+            // Befundlisten aus der Zeit vor der Umbenennung einmalig übernehmen (nicht, wenn der Datenordner für Tests umgelenkt ist)
             string old = Path.Combine(app, "CSS Archivschleuse", "Befundlisten");
             try
             {
-                if (!Directory.Exists(dir) && Directory.Exists(old))
+                if (string.Equals(AppPaths.Data, Path.Combine(app, "CSS ArchiveManager"), StringComparison.OrdinalIgnoreCase)
+                    && !Directory.Exists(dir) && Directory.Exists(old))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(dir));
                     Directory.Move(old, dir);
@@ -44,7 +45,8 @@ namespace ToxArchiv
             return dir;
         }
 
-        static string FileFor(string root)
+        /// <summary>Kurzer, stabiler Dateiname je Ordner (auch für die Wortzählung des Ideenspeichers).</summary>
+        internal static string Hash(string root)
         {
             string norm = root.TrimEnd('\\').ToUpperInvariant();
             using (var sha = SHA1.Create())
@@ -52,8 +54,37 @@ namespace ToxArchiv
                 byte[] h = sha.ComputeHash(Encoding.UTF8.GetBytes(norm));
                 var sb = new StringBuilder();
                 for (int i = 0; i < 10; i++) sb.Append(h[i].ToString("x2"));
-                return Path.Combine(Folder(), sb + ".scan");
+                return sb.ToString();
             }
+        }
+
+        static string FileFor(string root) { return Path.Combine(Folder(), Hash(root) + ".scan"); }
+
+        /// <summary>Ordner aller gespeicherten Befundlisten (liest nur den Kopf jeder Datei).</summary>
+        public static List<string> Roots()
+        {
+            var r = new List<string>();
+            try
+            {
+                string dir = Folder();
+                if (!Directory.Exists(dir)) return r;
+                foreach (string f in Directory.GetFiles(dir, "*.scan"))
+                {
+                    try
+                    {
+                        using (var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read))
+                        using (var gz = new GZipStream(fs, CompressionMode.Decompress))
+                        using (var rd = new BinaryReader(gz, Encoding.UTF8))
+                        {
+                            if (rd.ReadInt32() != Magic) continue;
+                            r.Add(rd.ReadString());
+                        }
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+            return r;
         }
 
         public static void Save(Scanner sc, Options o, DateTime time)
@@ -105,13 +136,18 @@ namespace ToxArchiv
                 if (File.Exists(file)) File.Delete(file);
                 File.Move(tmp, file);
             }
-            catch (Exception) { }
+            catch (Exception) { return; }
+            // Ideenspeicher: Wörter dieses Ordners neu zählen (gleicher Stand wie die gespeicherte Befundliste)
+            try { WordStats.Update(o.Root, sc); } catch (Exception) { }
         }
 
         /// <summary>Liefert die gespeicherte Befundliste des Ordners oder null (nichts gespeichert oder nicht lesbar).</summary>
-        public static CachedScan Load(string root)
+        public static CachedScan Load(string root) { return Load(root, false); }
+
+        /// <param name="evenReadOnly">true = auch im Testlauf ohne Schreiben lesen (Ideenspeicher)</param>
+        public static CachedScan Load(string root, bool evenReadOnly)
         {
-            if (Settings.ReadOnly) return null;
+            if (Settings.ReadOnly && !evenReadOnly) return null;
             try
             {
                 string file = FileFor(root);
