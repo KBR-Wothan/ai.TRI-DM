@@ -11,7 +11,7 @@ Es findet vorab, was beim Hochladen oder Kopieren zu Fehlern führt, erklärt es
 - **Nachweis:** Prüfsummenliste erstellen und gegen sie prüfen
 - **Zurücknehmen:** Jede Änderung wird in einer CSV-Datei protokolliert und lässt sich zurücknehmen (außer endgültig gelöschte Dateien)
 
-Oberfläche in Deutsch, Englisch, Französisch, Ukrainisch, Polnisch, Serbisch, Spanisch und Italienisch.
+Oberfläche in Deutsch und Englisch.
 
 ## Voraussetzungen
 
@@ -36,7 +36,7 @@ Die Texte stehen in `lang\<Sprache>.txt` (Format `Nummer<TAB>Text`) und werden b
 powershell -ExecutionPolicy Bypass -File tools\lang.ps1
 ```
 
-Das schreibt `lang\de.txt` fort und meldet fehlende Übersetzungen. Technische Zeichenketten, die nicht übersetzt werden, stehen in `lang\skip.txt`.
+Das schreibt `lang\de.txt` fort und meldet fehlende englische Übersetzungen (`lang\en.txt`). Technische Zeichenketten, die nicht übersetzt werden, stehen in `lang\skip.txt`. `lang\legacy.txt` ist keine Sprachdatei: Sie enthält nur die Wörter der bis Version 1.3.1 angebotenen Sprachen, damit „Rückgängig“ ältere Ergebnisdateien weiter lesen kann.
 
 ## Autor und Nutzung
 

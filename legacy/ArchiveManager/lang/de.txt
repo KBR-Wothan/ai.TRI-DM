@@ -113,20 +113,8 @@
 121	Wiederhergestellt
 122	de
 123	en
-124	fr
-125	uk
-126	pl
-127	sr
-128	es
-129	it
 130	Deutsch
 131	English
-132	Français
-133	Українська
-134	Polski
-135	Srpski
-136	Español
-137	Italiano
 138	lang.
 139	.txt
 140	CSS ArchiveManager.ini
@@ -1131,3 +1119,4 @@
 1227	Auswahl aufheben
 1228	Pfade kopieren ({0} Einträge)
 1229	CSS ArchiveManager 
+1230	lang.legacy.txt
