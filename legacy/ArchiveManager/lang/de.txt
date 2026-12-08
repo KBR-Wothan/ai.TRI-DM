@@ -131,7 +131,6 @@
 139	.txt
 140	CSS ArchiveManager.ini
 141	ToxischesArchiv.ini
-142	CSS ArchiveManager – 
 143	Segoe UI Symbol
 145	Über dieses Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen und Haftungsausschluss.
 148	Ordner wählen…
@@ -1131,3 +1130,4 @@
 1226	Strg+A
 1227	Auswahl aufheben
 1228	Pfade kopieren ({0} Einträge)
+1229	CSS ArchiveManager 

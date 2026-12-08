@@ -466,7 +466,15 @@ namespace ToxArchiv
     /// <summary>Informationen zum Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen, Haftungsausschluss.</summary>
     public class InfoForm : Form
     {
-        public const string Version = "1.3";
+        /// <summary>Programmversion aus der csproj (&lt;Version&gt;), z. B. „1.3“ oder „1.3.1“ – eine Quelle für Titelleiste und Info-Fenster.</summary>
+        public static readonly string Version = AppVersion();
+
+        static string AppVersion()
+        {
+            var v = typeof(InfoForm).Assembly.GetName().Version;
+            if (v == null) return "";
+            return v.Build > 0 ? v.Major + "." + v.Minor + "." + v.Build : v.Major + "." + v.Minor;
+        }
         readonly RichTextBox box = new RichTextBox();
         readonly Font fHead, fTitle, fSub;
 
