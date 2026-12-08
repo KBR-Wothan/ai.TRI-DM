@@ -731,12 +731,9 @@
 1114	Nie udało się sprawdzić klucza API:
 1115	Zapisać mimo to?
 1116	Popraw klucz – lub wyczyść pole, aby zachować dotychczasowy.
-1117	Audyt (przycisk obok „Wybierz folder…”): pokazuje wszystko, co sprawia problemy w wybranym miejscu archiwizacji – śmieci, niedozwolone nazwy, za długie ścieżki i nazwy, za duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery oraz pliki dostępne tylko online (np. symbole zastępcze OneDrive). Najpierw rozwijają się kryteria audytu; start przyciskiem „OK – uruchom audyt”. Niczego nie zmienia.
 1118	Sprawdzanie dostępu (ustawienie w oknie koła zębatego): audyt dodatkowo próbnie otwiera każdy plik i folder i zgłasza, czego już nie ma, co jest w użyciu, czego nie można odczytać lub zmienić. Wolniejsze; zalecane przed większymi zmianami.
-1119	Kryteria audytu: miejsca archiwizacji, profil, limity i folder składowania są zwinięte; wiersz pokazuje tylko obowiązujące wartości. „Audyt” rozwija je do potwierdzenia, „Zmień…” do dostosowania bez nowego audytu; „Anuluj” przywraca poprzedni stan.
 1120	Zapisana lista znalezisk: wynik audytu jest zapisywany dla każdego folderu i po ponownym uruchomieniu jest od razu dostępny; zmiany są w niej uwzględniane.
 1121	Plik wyników: nazwa pliku na pasku stanu jest klikalna i otwiera plik; prawy przycisk myszy oferuje „Pokaż w folderze” i „Kopiuj ścieżkę”.
-1122	Koło zębate: język, sprawdzanie dostępu podczas audytu, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje”, klucz API (sprawdzany w Anthropic przy wprowadzaniu i zapisywaniu) i model do skracania przez AI oraz folder plików wyników.
 1123	① Dane archiwum
 1124	② Kryteria audytu
 1125	Ustawienia: język, sprawdzanie dostępu podczas audytu, folder kwarantanny i jego zachowanie, wartości domyślne, klucz AI i folder plików wyników.
@@ -751,9 +748,7 @@
 1134	Stosuje kryteria i zwija je. Wyświetlona lista znalezisk jest już dostosowana – bez ponownego wczytywania.
 1135	Przywraca kryteria do stanu z chwili rozwinięcia i zwija je.
 1136	Kryteria audytu: gdzie dane będą później archiwizowane i jakie limity tam obowiązują. Każde zaznaczone miejsce wnosi swoje limity (rozmiar pliku, długość ścieżki, głębokość folderów); przy kilku miejscach obowiązuje najostrzejszy limit. Obok każdego limitu podano, skąd pochodzi (wskaźnik myszy pokazuje obliczenie). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca obliczoną wartość.\n\nPo zwinięciu wiersz pokazuje tylko obowiązujące wartości; kliknij, aby go rozwinąć. Limity obowiązują też dla funkcji w ③.
-1138	Wpisz, wklej lub przeciągnij tu folder albo wybierz go przez „Wybierz folder…” – potem naciśnij „Audyt”.
 1139	① Wybierz dane archiwum – wpisz, przeciągnij z Eksploratora lub „Wybierz folder…”
-1140	② Naciśnij „Audyt”, sprawdź kryteria audytu i potwierdź przyciskiem „OK – uruchom audyt”
 1141	③ Usuń znalezione problemy za pomocą funkcji – lub prawym przyciskiem myszy na liście
 1142	Audyt niczego nie zmienia. Zmiany są możliwe tylko przez ③, i tam dopiero po potwierdzeniu.
 1143	Pokaż w folderze
@@ -775,11 +770,23 @@
 1159	Pokazuje, co program właśnie robi. Po uruchomieniu pojawia się tu nazwa pliku wyników: kliknięcie go otwiera, prawy przycisk myszy oferuje „Pokaż w folderze” i „Kopiuj ścieżkę”.
 1160	Ten plik już nie istnieje:\r\n{0}
 1161	Plik wyników
-1162	Lista znalezisk nie pasuje już do limitów – aby ją odświeżyć, uruchom „Audyt”.
-1163	Wczytano zapisaną listę znalezisk z {0} i ponownie oceniono ją z bieżącymi limitami – bez ponownego wczytywania. Aby odświeżyć, uruchom „Audyt”.
-1164	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Audyt”.
-1169	Jest to możliwe tylko na liście znalezisk, a nie na liście wyników.\r\n\r\nNajpierw przeprowadź „Audyt”.
 1172	Centralny folder na wszystko, co trafia do kwarantanny – z funkcji „Usuń śmieci”, „Usuń puste foldery”, „Znajdź pliki o identycznej zawartości”, „Obsłuż zbyt duże pliki” i z listy znalezisk – oraz na kopie zapasowe dokumentów, w których aktualizowane są odwołania. Odtwarzana jest w nim pierwotna ścieżka, np. …\\Kwarantanna\\V\\Folder\\Plik. Ścieżki względne liczone są od folderu programu. Strzałka po prawej stronie pola oferuje dziesięć ostatnio używanych folderów.
 1173	Wyłączone: usuwane pliki trafiają do folderu kwarantanny i można je przywrócić. Folder kwarantanny ustawia się pod kołem zębatym.
 1174	Usuń problemy znalezione przez audyt lub uruchom dalsze sprawdzenia: najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji; folder kwarantanny ustawia się pod kołem zębatym. Dalsze, rzadziej używane funkcje otwiera „Pokaż więcej funkcji…” na liście.
 1175	Folder kwarantanny ustawia się pod kołem zębatym (Ustawienia). Otworzyć teraz ustawienia?
+1176	Wczytaj i audytuj (przycisk pod „Wybierz folder…”): pokazuje wszystko, co sprawia problemy w wybranym miejscu archiwizacji – śmieci, niedozwolone nazwy, za długie ścieżki i nazwy, za duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery oraz pliki dostępne tylko online (np. symbole zastępcze OneDrive). Najpierw rozwijają się kryteria audytu; start przyciskiem „OK – uruchom audyt”. Niczego nie zmienia.
+1177	Kryteria audytu: miejsca archiwizacji, limity, folder składowania i profil są zwinięte; wiersz pokazuje tylko obowiązujące wartości. „Wczytaj i audytuj” rozwija je do potwierdzenia, „Zmień…” do dostosowania bez nowego audytu; „Anuluj” przywraca poprzedni stan.
+1178	Wybór na liście: pole przed „Nazwa” zaznacza wiersz lub usuwa zaznaczenie bez anulowania reszty wyboru (Shift: wszystkie wiersze do niego, spacja: bieżący wiersz). Pole w nagłówku zaznacza wszystkie wyświetlane wiersze lub usuwa ich zaznaczenie. Polecenia prawego przycisku myszy dotyczą zaznaczonych wierszy.
+1179	Koło zębate (u góry na pasku tytułu, obok ⓘ): język, sprawdzanie dostępu podczas audytu, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje”, klucz API (sprawdzany w Anthropic przy wprowadzaniu i zapisywaniu) i model do skracania przez AI oraz folder plików wyników.
+1185	Wczytaj i audytuj
+1186	Wpisz, wklej lub przeciągnij tu folder albo wybierz go przez „Wybierz folder…” – potem naciśnij „Wczytaj i audytuj”.
+1187	② Naciśnij „Wczytaj i audytuj”, sprawdź kryteria audytu i potwierdź przyciskiem „OK – uruchom audyt”
+1188	Lista znalezisk nie pasuje już do limitów – aby ją odświeżyć, uruchom „Wczytaj i audytuj”.
+1189	Wczytano zapisaną listę znalezisk z {0} i ponownie oceniono ją z bieżącymi limitami – bez ponownego wczytywania. Aby odświeżyć, uruchom „Wczytaj i audytuj”.
+1190	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Wczytaj i audytuj”.
+1223	Jest to możliwe tylko na liście znalezisk, a nie na liście wyników.\r\n\r\nNajpierw uruchom „Wczytaj i audytuj”.
+1224	Wybór: kliknięcie pola zaznacza wiersz lub usuwa zaznaczenie bez anulowania reszty wyboru (z Shift: wszystkie wiersze do niego). Pole w nagłówku zaznacza wszystkie wyświetlane wiersze lub usuwa ich zaznaczenie. Polecenia prawego przycisku myszy dotyczą zaznaczonych wierszy.
+1225	Zaznacz wszystkie wyświetlane
+1226	Ctrl+A
+1227	Usuń zaznaczenie
+1228	Kopiuj ścieżki ({0} wpisów)

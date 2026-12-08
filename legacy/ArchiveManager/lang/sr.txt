@@ -731,12 +731,9 @@
 1114	API ključ nije bilo moguće proveriti:
 1115	Ipak sačuvati?
 1116	Ispravite ključ – ili ispraznite polje da biste zadržali prethodni.
-1117	Audit (dugme pored „Izaberi fasciklu…“): prikazuje sve što pravi probleme na izabranom odredištu arhiviranja – smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepunjene i previše duboko ugnežđene fascikle, prazne fascikle i datoteke dostupne samo na mreži (npr. OneDrive čuvari mesta). Najpre se rasklapaju kriterijumi audita; pokreće se dugmetom „OK – pokreni audit“. Ništa ne menja.
 1118	Provera pristupa (podešavanje u prozoru zupčanika): audit dodatno probno otvara svaku datoteku i fasciklu i prijavljuje šta više ne postoji, šta je u upotrebi, šta se ne može pročitati ili izmeniti. Sporije; preporučuje se pre većih izmena.
-1119	Kriterijumi audita: odredišta arhiviranja, profil, ograničenja i fascikla za odlaganje su sklopljeni; red prikazuje samo važeće vrednosti. „Audit“ ih rasklapa radi potvrde, „Izmeni…“ radi prilagođavanja bez novog audita; „Otkaži“ vraća prethodno stanje.
 1120	Sačuvana lista nalaza: rezultat audita se čuva po fascikli i odmah je ponovo dostupan posle ponovnog pokretanja; izmene se u njoj ažuriraju.
 1121	Datoteka rezultata: ime datoteke u statusnoj traci može se kliknuti i otvara datoteku; desni taster miša nudi „Prikaži u fascikli“ i „Kopiraj putanju“.
-1122	Zupčanik: jezik, provera pristupa prilikom audita, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“, API ključ (proverava se kod Anthropic-a pri unosu i čuvanju) i model za skraćivanje pomoću VI, kao i fascikla za datoteke rezultata.
 1123	① Podaci za arhivu
 1124	② Kriterijumi audita
 1125	Podešavanja: jezik, provera pristupa prilikom audita, fascikla karantina i njeno ponašanje, podrazumevane vrednosti, VI ključ i fascikla za datoteke rezultata.
@@ -751,9 +748,7 @@
 1134	Primenjuje kriterijume i sklapa ih. Prikazana lista nalaza je već prilagođena – bez novog učitavanja.
 1135	Vraća kriterijume na stanje u trenutku rasklapanja i sklapa ih.
 1136	Kriterijumi audita: gde će podaci kasnije biti arhivirani i koja ograničenja tamo važe. Svako označeno odredište donosi svoja ograničenja (veličina datoteke, dužina putanje, dubina fascikli); kod više odredišta važi najstrože ograničenje. Pored svakog ograničenja piše odakle potiče (pokazivač miša prikazuje proračun). Ručno izmenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost.\n\nSklopljen, red prikazuje samo važeće vrednosti; kliknite da biste ga rasklopili. Ograničenja važe i za funkcije pod ③.
-1138	Unesite, nalepite ili prevucite fasciklu ovde ili je izaberite preko „Izaberi fasciklu…“ – zatim pritisnite „Audit“.
 1139	① Izaberite podatke za arhivu – unesite, prevucite iz Istraživača ili „Izaberi fasciklu…“
-1140	② Pritisnite „Audit“, proverite kriterijume audita i potvrdite sa „OK – pokreni audit“
 1141	③ Otklonite pronađene probleme pomoću funkcije – ili desnim tasterom miša na listi
 1142	Audit ništa ne menja. Izmene su moguće samo preko ③, i tamo tek nakon potvrde.
 1143	Prikaži u fascikli
@@ -775,11 +770,23 @@
 1159	Prikazuje šta program trenutno radi. Posle pokretanja ovde se pojavljuje ime datoteke rezultata: klik je otvara, desni taster miša nudi „Prikaži u fascikli“ i „Kopiraj putanju“.
 1160	Datoteka više ne postoji:\r\n{0}
 1161	Datoteka rezultata
-1162	Lista nalaza više ne odgovara ograničenjima – za osvežavanje pokrenite „Audit“.
-1163	Učitana je sačuvana lista nalaza od {0} i ponovo procenjena sa trenutnim ograničenjima – bez novog učitavanja. Za osvežavanje pokrenite „Audit“.
-1164	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Audit“.
-1169	To je moguće samo u listi nalaza, a ne u listi rezultata.\r\n\r\nNajpre sprovedite „Audit“.
 1172	Centralna fascikla za sve što se premešta u karantin – iz funkcija „Ukloni smeće“, „Ukloni prazne fascikle“, „Pronađi datoteke istog sadržaja“, „Obradi prevelike datoteke“ i iz liste nalaza – kao i za rezervne kopije dokumenata čije se reference ažuriraju. U njoj se ponavlja prvobitna putanja, npr. …\\Karantin\\V\\Fascikla\\Datoteka. Relativne putanje računaju se od fascikle programa. Strelica desno u polju nudi deset poslednje korišćenih fascikli.
 1173	Isključeno: obrisane datoteke premeštaju se u fasciklu karantina i mogu se vratiti. Fascikla karantina podešava se pod zupčanikom.
 1174	Otklonite probleme koje je audit pronašao ili pokrenite dodatne provere: najpre izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije se pojavljuju samo ako se odnose na izabranu funkciju; fascikla karantina podešava se pod zupčanikom. Dodatne, ređe korišćene funkcije otvara „Prikaži još funkcija…“ na listi.
 1175	Fascikla karantina podešava se pod zupčanikom (Podešavanja). Otvoriti podešavanja sada?
+1176	Učitaj i auditiraj (dugme ispod „Izaberi fasciklu…“): prikazuje sve što pravi probleme na izabranom odredištu arhiviranja – smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepunjene i previše duboko ugnežđene fascikle, prazne fascikle i datoteke dostupne samo na mreži (npr. OneDrive čuvari mesta). Najpre se rasklapaju kriterijumi audita; pokreće se dugmetom „OK – pokreni audit“. Ništa ne menja.
+1177	Kriterijumi audita: odredišta arhiviranja, ograničenja, fascikla za odlaganje i profil su sklopljeni; red prikazuje samo važeće vrednosti. „Učitaj i auditiraj“ ih rasklapa radi potvrde, „Izmeni…“ radi prilagođavanja bez novog audita; „Otkaži“ vraća prethodno stanje.
+1178	Izbor na listi: polje ispred „Ime“ bira red ili poništava izbor, a ostatak izbora ostaje (Shift: svi redovi do njega, razmaknica: trenutni red). Polje u zaglavlju bira sve prikazane redove ili poništava njihov izbor. Komande desnog tastera miša odnose se na izabrane redove.
+1179	Zupčanik (gore na naslovnoj traci, pored ⓘ): jezik, provera pristupa prilikom audita, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“, API ključ (proverava se kod Anthropic-a pri unosu i čuvanju) i model za skraćivanje pomoću VI, kao i fascikla za datoteke rezultata.
+1185	Učitaj i auditiraj
+1186	Unesite, nalepite ili prevucite fasciklu ovde ili je izaberite preko „Izaberi fasciklu…“ – zatim pritisnite „Učitaj i auditiraj“.
+1187	② Pritisnite „Učitaj i auditiraj“, proverite kriterijume audita i potvrdite sa „OK – pokreni audit“
+1188	Lista nalaza više ne odgovara ograničenjima – za osvežavanje pokrenite „Učitaj i auditiraj“.
+1189	Učitana je sačuvana lista nalaza od {0} i ponovo procenjena sa trenutnim ograničenjima – bez novog učitavanja. Za osvežavanje pokrenite „Učitaj i auditiraj“.
+1190	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Učitaj i auditiraj“.
+1223	To je moguće samo u listi nalaza, a ne u listi rezultata.\r\n\r\nNajpre pokrenite „Učitaj i auditiraj“.
+1224	Izbor: klik u polje bira red ili poništava izbor, a ostatak izbora ostaje (sa Shift: svi redovi do njega). Polje u zaglavlju bira sve prikazane redove ili poništava njihov izbor. Komande desnog tastera miša odnose se na izabrane redove.
+1225	Izaberi sve prikazane
+1226	Ctrl+A
+1227	Poništi izbor
+1228	Kopiraj putanje ({0} stavki)

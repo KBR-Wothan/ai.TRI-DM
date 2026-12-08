@@ -466,7 +466,7 @@ namespace ToxArchiv
     /// <summary>Informationen zum Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen, Haftungsausschluss.</summary>
     public class InfoForm : Form
     {
-        public const string Version = "1.2.1";
+        public const string Version = "1.3";
         readonly RichTextBox box = new RichTextBox();
         readonly Font fHead, fTitle, fSub;
 
@@ -507,7 +507,7 @@ namespace ToxArchiv
 
             Head("Funktionen");
             Sub("Prüfen");
-            Bullet("Audit (Knopf neben „Ordner wählen…“): zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Vorher klappen die Audit-Kriterien auf; gestartet wird mit „OK – Audit starten“. Ändert nichts.");
+            Bullet("Einlesen & Auditieren (Knopf unter „Ordner wählen…“): zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Vorher klappen die Audit-Kriterien auf; gestartet wird mit „OK – Audit starten“. Ändert nichts.");
             Bullet("Zugriffsprüfung (Einstellung im Zahnradfenster): Das Audit öffnet zusätzlich jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.");
             Bullet("Prüfe auf geschützte oder beschädigte Dateien: findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Office-Dateien und Dateien, deren Inhalt nicht zur Endung passt. Ändert nichts.");
             Bullet("Prüfe Verweise auf Dateien: listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungen (.lnk, .url) auf und repariert auf Wunsch Verweise, die ins Leere zeigen.");
@@ -528,17 +528,18 @@ namespace ToxArchiv
             Bullet("Rückgängig: nimmt Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise eines früheren Laufs anhand der Ergebnisdatei zurück.");
 
             Head("Bedienung");
-            Bullet("Audit-Kriterien: Archivziele, Profil, Grenzwerte und Ablageordner sind zugeklappt; die Zeile zeigt nur die geltenden Werte. „Audit“ klappt sie zur Bestätigung auf, „Ändern…“ zum Anpassen ohne neues Audit; „Abbrechen“ stellt den vorherigen Stand wieder her.");
+            Bullet("Audit-Kriterien: Archivziele, Grenzwerte, Ablageordner und Profil sind zugeklappt; die Zeile zeigt nur die geltenden Werte. „Einlesen & Auditieren“ klappt sie zur Bestätigung auf, „Ändern…“ zum Anpassen ohne neues Audit; „Abbrechen“ stellt den vorherigen Stand wieder her.");
             Bullet("Profile: Archivziele und Grenzwerte unter einem Namen speichern („⋯“) und durch Auswählen wieder laden.");
             Bullet("Grenzwerte: Neben jedem Wert steht, woher er kommt (← Archivziel, Vorgabe oder manuell). Von Hand geänderte Werte sind gelb markiert, ↺ stellt den berechneten Wert wieder her. „ⓘ Übersicht“ zeigt die Grenzen aller Archivziele.");
             Bullet("Funktionsauswahl: Zunächst stehen nur die häufig gebrauchten Funktionen da; „Weitere Funktionen anzeigen…“ blendet alle nach Aufgaben gruppiert ein (dauerhaft: Zahnrad). Neben dem Startknopf steht, ob die Funktion etwas ändert.");
             Bullet("Endgültig löschen: Wo Dateien oder Ordner entfernt werden, können sie statt in die Quarantäne auch endgültig gelöscht werden (Option „Endgültig löschen“). Das lässt sich nicht zurücknehmen.");
             Bullet("Schnellaktion: Wird links in der Übersicht z. B. „Überlanger Dateiname“ gewählt, erscheint oben ein Knopf, der genau diese Befunde bearbeitet.");
             Bullet("Befundliste: Markierte Dateien und Ordner lassen sich über die rechte Maustaste in Quarantäne verschieben (Entf), endgültig löschen (Umschalt+Entf), reparieren oder kürzen.");
+            Bullet("Auswahl in der Liste: Das Kästchen vor „Name“ wählt eine Zeile aus oder ab, ohne die übrige Auswahl aufzuheben (Umschalt: alle Zeilen bis dahin, Leertaste: aktuelle Zeile). Das Kästchen in der Überschrift wählt alle angezeigten Zeilen aus oder ab. Die Befehle der rechten Maustaste gelten für die ausgewählten Zeilen.");
             Bullet("Gespeicherte Befundliste: Das Ergebnis des Audits wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.");
             Bullet("Ergebnisdatei: Der Dateiname in der Statuszeile ist anklickbar und öffnet die Datei; die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.");
             Bullet("Grenzwerte nachträglich ändern: Werden Grenzwerte, Archivziele oder der Ablageordner geändert, bewertet das Programm die Befundliste sofort neu – ohne den Ordner noch einmal zu lesen. Filter und Sortierung bleiben erhalten.");
-            Bullet("Zahnrad: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel (wird beim Eingeben und Speichern bei Anthropic geprüft) und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.");
+            Bullet("Zahnrad (oben in der Titelleiste, neben ⓘ): Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel (wird beim Eingeben und Speichern bei Anthropic geprüft) und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.");
 
             Head("Autor");
             Para("cyberknud");

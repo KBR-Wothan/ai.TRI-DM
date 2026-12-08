@@ -731,12 +731,9 @@
 1114	La clé API n'a pas pu être vérifiée :
 1115	Enregistrer quand même ?
 1116	Veuillez corriger la clé – ou vider le champ pour conserver la précédente.
-1117	Audit (bouton à côté de « Choisir un dossier… ») : affiche tout ce qui pose problème à la cible d'archivage choisie – fichiers inutiles, noms non autorisés, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop imbriqués, dossiers vides ainsi que fichiers disponibles uniquement en ligne (p. ex. espaces réservés OneDrive). Les critères d'audit se déplient d'abord ; le lancement se fait avec « OK – lancer l'audit ». Ne modifie rien.
 1118	Vérification des accès (réglage dans la fenêtre de la roue dentée) : l'audit ouvre en plus à titre d'essai chaque fichier et dossier et signale ce qui n'existe plus, est en cours d'utilisation, ne peut pas être lu ou ne peut pas être modifié. Plus lent ; recommandé avant des modifications importantes.
-1119	Critères d'audit : cibles d'archivage, profil, limites et dossier de dépôt sont repliés ; la ligne n'affiche que les valeurs en vigueur. « Audit » les déplie pour confirmation, « Modifier… » pour les ajuster sans nouvel audit ; « Annuler » rétablit l'état précédent.
 1120	Liste des résultats enregistrée : le résultat de l'audit est enregistré par dossier et est de nouveau disponible immédiatement après un redémarrage ; les modifications y sont reportées.
 1121	Fichier de résultat : le nom du fichier dans la barre d'état est cliquable et ouvre le fichier ; le bouton droit de la souris propose « Afficher dans le dossier » et « Copier le chemin ».
-1122	Roue dentée : langue, vérification des accès lors de l'audit, dossier de quarantaine et son comportement, valeur par défaut pour « Nom de fichier max. », « Toujours afficher toutes les fonctions », clé API (vérifiée auprès d'Anthropic lors de la saisie et de l'enregistrement) et modèle pour le raccourcissement par IA ainsi que le dossier des fichiers de résultat.
 1123	① Données à archiver
 1124	② Critères d'audit
 1125	Paramètres : langue, vérification des accès lors de l'audit, dossier de quarantaine et son comportement, valeurs par défaut, clé IA et dossier des fichiers de résultat.
@@ -751,9 +748,7 @@
 1134	Applique les critères et les replie. Une liste des résultats affichée est déjà ajustée – sans nouvelle lecture.
 1135	Rétablit les critères tels qu'ils étaient au moment du dépliage et les replie.
 1136	Les critères de l'audit : où les données seront archivées plus tard et quelles limites s'y appliquent. Chaque cible cochée apporte ses limites (taille de fichier, longueur de chemin, profondeur de dossier) ; avec plusieurs cibles, la limite la plus stricte s'applique. À côté de chaque limite figure son origine (le pointeur de la souris affiche le calcul). Les valeurs modifiées à la main sont marquées en jaune ; ↺ rétablit la valeur calculée.\n\nRepliée, la ligne n'affiche que les valeurs en vigueur ; cliquer pour la déplier. Les limites s'appliquent aussi aux fonctions sous ③.
-1138	Saisir, coller ou faire glisser un dossier ici, ou le choisir via « Choisir un dossier… » – puis appuyer sur « Audit ».
 1139	① Choisir les données à archiver – saisir, faire glisser depuis l'Explorateur ou « Choisir un dossier… »
-1140	② Appuyer sur « Audit », vérifier les critères d'audit et confirmer avec « OK – lancer l'audit »
 1141	③ Corriger les problèmes trouvés avec une fonction – ou avec le bouton droit de la souris dans la liste
 1142	L'audit ne modifie rien. Les modifications se font uniquement via ③, et là aussi seulement après confirmation.
 1143	Afficher dans le dossier
@@ -775,11 +770,23 @@
 1159	Affiche ce que fait le programme. Après une exécution, le nom du fichier de résultat apparaît ici : un clic l'ouvre, le bouton droit de la souris propose « Afficher dans le dossier » et « Copier le chemin ».
 1160	Le fichier n'existe plus :\r\n{0}
 1161	Fichier de résultat
-1162	La liste des résultats ne correspond plus aux limites – pour l'actualiser, exécuter « Audit ».
-1163	Liste des résultats enregistrée le {0} chargée et réévaluée avec les limites actuelles – sans nouvelle lecture. Pour actualiser, exécuter « Audit ».
-1164	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Audit ».
-1169	Cela n'est possible que dans une liste des résultats, pas dans une liste de résultats d'exécution.\r\n\r\nVeuillez d'abord effectuer un « Audit ».
 1172	Dossier central pour tout ce qui est déplacé en quarantaine – par « Supprimer les fichiers inutiles », « Supprimer les dossiers vides », « Trouver les fichiers au contenu identique », « Traiter les fichiers trop volumineux » et la liste des résultats – ainsi que pour les sauvegardes des documents dont les références sont mises à jour. Le chemin d'origine y est reproduit, p. ex. …\\Quarantaine\\V\\Dossier\\Fichier. Les chemins relatifs partent du dossier du programme. La flèche à droite du champ propose les dix derniers dossiers utilisés.
 1173	Désactivé : les fichiers supprimés sont déplacés dans le dossier de quarantaine et peuvent être restaurés. Le dossier de quarantaine se définit sous la roue dentée.
 1174	Corriger les problèmes trouvés par l'audit ou lancer d'autres vérifications : choisir d'abord la fonction, puis définir les options correspondantes et lancer. Les options n'apparaissent que si elles s'appliquent à la fonction choisie ; le dossier de quarantaine se définit sous la roue dentée. D'autres fonctions, moins utilisées, s'ouvrent avec « Afficher plus de fonctions… » dans la liste.
 1175	Le dossier de quarantaine se définit sous la roue dentée (Paramètres). Ouvrir les paramètres maintenant ?
+1176	Lire et auditer (bouton sous « Choisir un dossier… ») : affiche tout ce qui pose problème à la cible d'archivage choisie – fichiers inutiles, noms non autorisés, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop imbriqués, dossiers vides ainsi que fichiers disponibles uniquement en ligne (p. ex. espaces réservés OneDrive). Les critères d'audit se déplient d'abord ; le lancement se fait avec « OK – lancer l'audit ». Ne modifie rien.
+1177	Critères d'audit : cibles d'archivage, limites, dossier de dépôt et profil sont repliés ; la ligne n'affiche que les valeurs en vigueur. « Lire et auditer » les déplie pour confirmation, « Modifier… » pour les ajuster sans nouvel audit ; « Annuler » rétablit l'état précédent.
+1178	Sélection dans la liste : la case devant « Nom » sélectionne ou désélectionne une ligne sans annuler le reste de la sélection (Maj : toutes les lignes jusqu'à celle-ci, Espace : ligne actuelle). La case de l'en-tête sélectionne ou désélectionne toutes les lignes affichées. Les commandes du clic droit s'appliquent aux lignes sélectionnées.
+1179	Roue dentée (en haut dans la barre de titre, à côté de ⓘ) : langue, vérification des accès lors de l'audit, dossier de quarantaine et son comportement, valeur par défaut pour « Nom de fichier max. », « Toujours afficher toutes les fonctions », clé API (vérifiée auprès d'Anthropic lors de la saisie et de l'enregistrement) et modèle pour le raccourcissement par IA ainsi que le dossier des fichiers de résultat.
+1185	Lire et auditer
+1186	Saisir, coller ou faire glisser un dossier ici, ou le choisir via « Choisir un dossier… » – puis appuyer sur « Lire et auditer ».
+1187	② Appuyer sur « Lire et auditer », vérifier les critères d'audit et confirmer avec « OK – lancer l'audit »
+1188	La liste des résultats ne correspond plus aux limites – pour l'actualiser, exécuter « Lire et auditer ».
+1189	Liste des résultats enregistrée le {0} chargée et réévaluée avec les limites actuelles – sans nouvelle lecture. Pour actualiser, exécuter « Lire et auditer ».
+1190	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Lire et auditer ».
+1223	Cela n'est possible que dans une liste des résultats, pas dans une liste de résultats d'exécution.\r\n\r\nVeuillez d'abord exécuter « Lire et auditer ».
+1224	Sélection : un clic dans la case sélectionne ou désélectionne la ligne sans annuler le reste de la sélection (avec Maj : toutes les lignes jusqu'à celle-ci). La case de l'en-tête sélectionne ou désélectionne toutes les lignes affichées. Les commandes du clic droit s'appliquent aux lignes sélectionnées.
+1225	Sélectionner toutes les lignes affichées
+1226	Ctrl+A
+1227	Annuler la sélection
+1228	Copier les chemins ({0} entrées)

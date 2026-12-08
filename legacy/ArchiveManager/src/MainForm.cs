@@ -10,7 +10,7 @@ namespace ToxArchiv
 {
     public enum Fn { Deep, Toxic, Delete, Repair, Paths, Names, Big, Content, Refs, Dups, Empty, Manifest, Verify }
 
-    public class MainForm : Form
+    public class MainForm : CaptionForm
     {
         /// <summary>Zu bearbeitender Ordner: frei eintippbar, die Liste bietet die zuletzt eingelesenen Ordner an.</summary>
         readonly ComboBox txtPath = new ComboBox();
@@ -29,7 +29,9 @@ namespace ToxArchiv
         internal const int HistMax = 10;
         internal const string QuarHistKey = "QuarantaeneVerlauf", PathHistKey = "OrdnerVerlauf";
         readonly NumericUpDown numPath = new NumericUpDown(), numName = new NumericUpDown(), numSize = new NumericUpDown(), numItems = new NumericUpDown();
-        readonly List<Button> fnButtons = new List<Button>();
+        readonly List<Control> fnButtons = new List<Control>();
+        /// <summary>„Ordner wählen…“ (Bereich ①) und „Einlesen &amp; Auditieren“ (Bereich ②) stehen bündig untereinander und sind gleich breit.</summary>
+        Button btnChoose;
         readonly Button btnCancel;
         readonly Label lblSummary = new Label();
         /// <summary>Statuszeile; der Name einer gerade gespeicherten Ergebnisdatei ist darin anklickbar.</summary>
@@ -85,11 +87,40 @@ namespace ToxArchiv
 
         static void SaveShot(Form f, string file)
         {
+            // Hauptfenster mit eigener Titelleiste: so aufnehmen, wie Windows es darstellt – nur dieses Fenster, nie der Bildschirm
+            if (f is CaptionForm && PrintOwnWindow(f, file)) return;
             using (var bmp = new Bitmap(f.ClientSize.Width, f.ClientSize.Height))
             {
                 f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.ClientSize));
                 bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
             }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, int flags);
+
+        static bool PrintOwnWindow(Form f, string file)
+        {
+            try
+            {
+                Rectangle b = f.Bounds;
+                using (var full = new Bitmap(b.Width, b.Height))
+                {
+                    using (Graphics g = Graphics.FromImage(full))
+                    {
+                        IntPtr hdc = g.GetHdc();
+                        bool ok;
+                        try { ok = PrintWindow(f.Handle, hdc, 2); }   // PW_RENDERFULLCONTENT
+                        finally { g.ReleaseHdc(hdc); }
+                        if (!ok) return false;
+                    }
+                    Point o = f.PointToScreen(Point.Empty);
+                    var crop = new Rectangle(o.X - b.X, o.Y - b.Y, f.ClientSize.Width, f.ClientSize.Height);
+                    using (Bitmap c = full.Clone(crop, full.PixelFormat)) c.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                }
+                return true;
+            }
+            catch (Exception) { return false; }
         }
 
         public MainForm()
@@ -117,24 +148,20 @@ namespace ToxArchiv
             int stepW = new[] { step1, step2, step3 }.Max(l => l.PreferredWidth) + 6;
             foreach (Label l in new[] { step1, step2, step3 }) l.MinimumSize = new Size(stepW, 0);
 
-            // --- Bereich ①: Archivdaten und Audit ---
-            var pathRow = new TableLayoutPanel();
-            pathRow.Dock = DockStyle.Fill; pathRow.AutoSize = true; pathRow.ColumnCount = 6; pathRow.RowCount = 1; pathRow.Margin = new Padding(0);
-            pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 5; i++) pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            pathRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var btnGear = UiUtil.Btn("⚙", delegate { OpenSettings(); });
-            var btnInfo = UiUtil.Btn("ⓘ", delegate { using (var f = new InfoForm()) f.ShowDialog(this); });
-            foreach (Button b in new[] { btnGear, btnInfo }) { b.Font = new Font("Segoe UI Symbol", 12f); b.Padding = new Padding(2, 0, 2, 0); b.Margin = new Padding(3, 2, 0, 2); }
+            // --- Titelleiste: Einstellungen und Info neben den Fensterknöpfen ---
+            var btnGear = Caption.AddButton(CaptionButton.Settings, delegate { OpenSettings(); });
+            var btnInfo = Caption.AddButton(CaptionButton.Info, delegate { using (var f = new InfoForm()) f.ShowDialog(this); });
             T(btnGear, "Einstellungen: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgaben, KI-Schlüssel und Ordner für die Ergebnisdateien.");
-            btnAudit = UiUtil.Btn("Audit", delegate { OnAuditClick(); });
-            btnAudit.Font = boldFont; btnAudit.Padding = new Padding(14, 2, 14, 2);
+            T(btnInfo, "Über dieses Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen und Haftungsausschluss.");
+            fnButtons.Add(btnGear);
+
+            // --- Bereich ①: Archivdaten ---
+            btnAudit = UiUtil.Btn("Einlesen & Auditieren", delegate { OnAuditClick(); });
+            btnAudit.Font = boldFont; btnAudit.UseMnemonic = false;
             T(btnAudit, "Liest den Ordner neu ein und zeigt alles, was am Archivziel Probleme macht: Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, nur online vorhandene Dateien. Ändert nichts.\n\n" +
                 "Zuerst klappen die Audit-Kriterien auf (Archivziele und Grenzwerte); mit „OK – Audit starten“ geht es los.");
             fnButtons.Add(btnAudit);
-            T(btnInfo, "Über dieses Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen und Haftungsausschluss.");
-            fnButtons.Add(btnGear);
-            txtPath.Dock = DockStyle.Fill; txtPath.Margin = new Padding(3, 4, 3, 3);
+            txtPath.Margin = new Padding(3, 4, 3, 3);
             txtPath.DropDownStyle = ComboBoxStyle.DropDown;
             txtPath.MaxDropDownItems = HistMax;
             LoadHistory(txtPath, PathHistKey, Settings.Get("LetzterOrdner", ""));
@@ -148,9 +175,7 @@ namespace ToxArchiv
             lblState.Click += delegate { ShowPathDetails(); };
             string pathHint = "Der Ordner, der geprüft und bereinigt wird, samt allen Unterordnern. Eintippen, einfügen, aus dem Explorer hierher ziehen oder über „Ordner wählen…“ auswählen. Auch Netzwerkpfade (\\\\Server\\Freigabe) sind möglich. Über den Pfeil rechts im Feld lassen sich die zuletzt eingelesenen zehn Ordner auswählen.";
             T(step1, pathHint); T(txtPath, pathHint);
-            pathRow.Controls.Add(txtPath, 0, 0);
-            pathRow.Controls.Add(lblState, 1, 0);
-            pathRow.Controls.Add(T(UiUtil.Btn("Ordner wählen…", delegate
+            btnChoose = UiUtil.Btn("Ordner wählen…", delegate
             {
                 using (var d = new FolderBrowserDialog())
                 {
@@ -158,17 +183,16 @@ namespace ToxArchiv
                     d.ShowNewFolderButton = false;
                     if (d.ShowDialog(this) == DialogResult.OK) txtPath.Text = d.SelectedPath;
                 }
-            }), "Den zu bearbeitenden Ordner in einem Auswahlfenster wählen."), 2, 0);
-            pathRow.Controls.Add(btnAudit, 3, 0);
-            pathRow.Controls.Add(btnGear, 4, 0);
-            pathRow.Controls.Add(btnInfo, 5, 0);
-            foreach (Control c in pathRow.Controls) if (c is Button) c.Dock = DockStyle.Fill;
-            root.Controls.Add(Section(step1, pathRow), 0, 0);
+            });
+            T(btnChoose, "Den zu bearbeitenden Ordner in einem Auswahlfenster wählen.");
+            var sec1 = Section(step1, txtPath);
+            sec1.SetSide(lblState, btnChoose, MidColW, SideColW);
+            root.Controls.Add(sec1, 0, 0);
 
             // Der Quarantäne-Ordner wird im Zahnradfenster (Einstellungen) festgelegt.
 
-            // --- Bereich ②: Archivziele, Profil und Grenzwerte ---
-            var targets = UiUtil.Flow();
+            // --- Bereich ②: Archivziele, Grenzwerte, Profil – bündig unter dem Pfadfeld, Knopf „Einlesen & Auditieren“ unter „Ordner wählen…“ ---
+            var targets = new CellFlow { Uniform = c => c is CheckBox };
             AddCheck(targets, cbOne, "OneDrive/SharePoint", true,
                 "OneDrive / SharePoint (Microsoft 365):\n" +
                 "• Datei höchstens 250 GB\n" +
@@ -227,26 +251,25 @@ namespace ToxArchiv
                 "• Höchstens 65.534 Einträge je Ordner. Lange Dateinamen belegen mehrere Einträge (einer je 13 Zeichen plus einer für den Kurznamen); bei Namen mit 30 bis 50 Zeichen ist daher schon bei rund 13.000 bis 20.000 Dateien Schluss.\n" +
                 "• Name höchstens 255 Zeichen; Groß-/Kleinschreibung wird nicht unterschieden\n" +
                 "Ankreuzen setzt die Größengrenze auf 4 GB. exFAT hat diese Grenzen nicht.");
+            foreach (CheckBox c in TargetBoxes()) c.Margin = new Padding(3, 5, 10, 3);
             var btnTargets = UiUtil.Btn("ⓘ Übersicht", delegate { ShowTargetInfo(); });
             T(btnTargets, "Zeigt in einer Tabelle, welche Grenzen jedes Archivziel hat und welche davon das Programm als Grenzwert übernimmt.");
             targets.Controls.Add(btnTargets);
-            // Profile: kleines Auswahlfeld, Speichern und Löschen im Menü daneben
-            cmbProfile.DropDownStyle = ComboBoxStyle.DropDown; cmbProfile.Width = 160;
+            // Profile: kleines Auswahlfeld, Speichern und Löschen im Menü daneben (steht bei den Knöpfen unter den Grenzwerten)
+            cmbProfile.DropDownStyle = ComboBoxStyle.DropDown; cmbProfile.Width = 180;
             string profHint = "Speichert die angekreuzten Archivziele und alle Grenzwerte unter einem Namen, z. B. „SharePoint-Projektablage“ oder „USB-Stick Kunde“. Namen eintippen und über „⋯“ speichern; ein gespeichertes Profil wird durch Auswählen sofort geladen. Das zuletzt geladene Profil gilt auch beim nächsten Programmstart.";
             var profPair = UiUtil.Pair("Profil:", cmbProfile, tip, profHint);
             profPair.Margin = new Padding(24, 0, 0, 0);
-            targets.Controls.Add(profPair);
             var profMenu = new ContextMenuStrip();
             profMenu.Items.Add(L.T("Unter dem eingetragenen Namen speichern"), null, delegate { SaveProfile(); });
             profMenu.Items.Add(L.T("Gewähltes Profil löschen"), null, delegate { DeleteProfile(); });
             var btnProf = UiUtil.Btn("⋯", null);
             btnProf.Click += delegate { profMenu.Show(btnProf, new Point(0, btnProf.Height)); };
             T(btnProf, "Profil speichern oder löschen.");
-            targets.Controls.Add(btnProf);
             cmbProfile.SelectionChangeCommitted += delegate { BeginInvoke((Action)delegate { LoadProfile(cmbProfile.Text); }); };
             FillProfiles();
 
-            var lims = UiUtil.Flow();
+            var lims = new FieldGrid();
             limPath = AddLimit(lims, "Max. Pfadlänge:", numPath, 50, 32000, 400,
                 "Längster erlaubter Pfad in Zeichen. Technische Grenzen der Ziele:\n" +
                 "• Windows-Explorer und Office: 259 (MAX_PATH 260 abzüglich Abschlusszeichen)\n" +
@@ -281,12 +304,20 @@ namespace ToxArchiv
                 "• Google Drive: höchstens 100 Ebenen in „Meine Ablage“, in geteilten Ablagen nur 20 (Ankreuzen von Google Drive setzt 20)\n" +
                 "• Windows, OneDrive, Dropbox: keine eigene Grenze – tiefe Strukturen stoßen aber schnell an die Pfadlänge\n" +
                 "Gemeldet wird der erste Ordner jenseits der Grenze als „Zu tief verschachtelt“; alles darunter liegt ebenfalls zu tief. Behoben wird das von Hand, indem Ebenen zusammengefasst werden.");
-            txtPrefix.Width = 150;
-            var prefixPair = UiUtil.Pair("Ablageordner am Ziel:", txtPrefix, tip, "Ordner am Archivziel, in dem die Daten später liegen werden, z. B. Dokumente/Archiv/. Seine Länge wird bei jeder Datei zur Pfadlänge addiert, damit die Pfade auch am Ziel nicht zu lang werden. Leer lassen, wenn die Daten direkt in die oberste Ebene kommen. Es wird dadurch nichts verschoben oder umbenannt.");
-            lblPrefix = (Label)prefixPair.Controls[0];
-            lims.Controls.Add(prefixPair);
-            lblLimitNote.AutoSize = true; lblLimitNote.Margin = new Padding(12, 7, 3, 3); lblLimitNote.ForeColor = Color.FromArgb(0, 70, 140); lblLimitNote.Font = italicFont;
-            lims.Controls.Add(lblLimitNote);
+            lblPrefix = UiUtil.Lbl("Ablageordner am Ziel:");
+            string prefixHint = "Ordner am Archivziel, in dem die Daten später liegen werden, z. B. Dokumente/Archiv/. Seine Länge wird bei jeder Datei zur Pfadlänge addiert, damit die Pfade auch am Ziel nicht zu lang werden. Leer lassen, wenn die Daten direkt in die oberste Ebene kommen. Es wird dadurch nichts verschoben oder umbenannt.";
+            UiUtil.Hint(tip, lblPrefix, prefixHint); UiUtil.Hint(tip, txtPrefix, prefixHint);
+            txtPrefix.Margin = new Padding(3, 4, 3, 3);
+            lims.Add(new FieldGrid.Field { Label = lblPrefix, Input = txtPrefix, Wide = true });
+            // gleich breite Spalten, auch wenn eine Beschriftung fett wird oder sich die Herkunft eines Werts ändert
+            lims.LabelWidth = () => Limits().Select(l => l.Lbl).Concat(new[] { lblPrefix }).Max(l => TextRenderer.MeasureText(l.Text, boldFont).Width + l.Margin.Horizontal);
+            lims.NoteWidth = () =>
+            {
+                Font f = limPath.Src.Font;
+                var texts = TargetBoxes().Select(c => "← " + c.Text).Concat(new[] { L.T("Vorgabe"), L.T("manuell") });
+                return texts.Max(t => TextRenderer.MeasureText(t, f).Width) + limPath.Src.Margin.Horizontal + 4;
+            };
+            lblLimitNote.AutoSize = true; lblLimitNote.Margin = new Padding(3, 0, 3, 4); lblLimitNote.ForeColor = Color.FromArgb(0, 70, 140); lblLimitNote.Font = italicFont;
             foreach (CheckBox c in TargetBoxes()) c.CheckedChanged += delegate { RecalcLimits(false); ScheduleReeval(); };
             txtPrefix.TextChanged += delegate { ScheduleReeval(); };
             reevalTimer.Tick += delegate
@@ -297,6 +328,7 @@ namespace ToxArchiv
             };
             // zugeklappt: eine Zeile mit den geltenden Kriterien, Klick klappt auf
             critSum = UiUtil.Flow();
+            critSum.Padding = new Padding(3, 0, 0, 0);
             string sumHint = "Kriterien, mit denen das Audit prüft. Anklicken, um sie anzusehen oder zu ändern.";
             AddSum(lblSumTargets, sumHint);
             foreach (Limit lim in Limits()) { lim.Sum = new Label(); AddSum(lim.Sum, null); }
@@ -321,7 +353,9 @@ namespace ToxArchiv
             var btnCritCancel = UiUtil.Btn("Abbrechen", delegate { CloseCrit(true); });
             T(btnCritCancel, "Stellt die Kriterien wieder so her, wie sie beim Aufklappen waren, und klappt sie zu.");
             lblCritNote.AutoSize = true; lblCritNote.Margin = new Padding(12, 8, 3, 3); lblCritNote.ForeColor = SystemColors.GrayText; lblCritNote.Font = italicFont;
-            critBtns.Controls.Add(btnCritOk); critBtns.Controls.Add(btnCritApply); critBtns.Controls.Add(btnCritCancel); critBtns.Controls.Add(lblCritNote);
+            critBtns.Controls.Add(btnCritOk); critBtns.Controls.Add(btnCritApply); critBtns.Controls.Add(btnCritCancel);
+            critBtns.Controls.Add(profPair); critBtns.Controls.Add(btnProf);
+            critBtns.Controls.Add(lblCritNote);
             critTargets = targets; critLims = lims;
             cmbProfile.TextChanged += delegate { UpdateCritSummary(); };
             txtPrefix.TextChanged += delegate { UpdateCritSummary(); };
@@ -332,7 +366,8 @@ namespace ToxArchiv
             T(step2, critHint);
             step2.Cursor = Cursors.Hand;
             step2.Click += delegate { if (critOpen) CloseCrit(false); else OpenCrit(false); };
-            sec2 = Section(step2, critSum, targets, lims, critBtns);
+            sec2 = Section(step2, critSum, targets, lims, lblLimitNote, critBtns);
+            sec2.SetSide(null, btnAudit, MidColW, SideColW);
             root.Controls.Add(sec2, 0, 1);
             ShowCrit(false);
 
@@ -385,7 +420,7 @@ namespace ToxArchiv
             lblSummary.AutoSize = true; lblSummary.Anchor = AnchorStyles.Left; lblSummary.Margin = new Padding(3, 4, 3, 6);
             lblSummary.Font = boldFont;
             T(lblSummary, "Ergebnis des letzten Laufs: wie viele Dateien und Ordner geprüft und wie viele Befunde gefunden wurden.");
-            lblSummary.Text = L.T("Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Audit“ drücken.");
+            lblSummary.Text = L.T("Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Einlesen & Auditieren“ drücken.");
             btnQuick = UiUtil.Btn("", delegate { RunQuick(); });
             btnQuick.Visible = false; btnQuick.Anchor = AnchorStyles.Left; btnQuick.Margin = new Padding(12, 0, 3, 3);
             T(btnQuick, "Führt die passende Aktion für die links gewählten Befunde aus – mit Vorschau bzw. Rückfrage, genau wie über die rechte Maustaste in der Liste.");
@@ -424,7 +459,7 @@ namespace ToxArchiv
             lblStart.Font = new Font("Segoe UI", 11f);
             lblStart.Text = L.T("So geht's:") + "\r\n\r\n" +
                 L.T("① Archivdaten wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“") + "\r\n" +
-                L.T("② „Audit“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen") + "\r\n" +
+                L.T("② „Einlesen & Auditieren“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen") + "\r\n" +
                 L.T("③ Gefundene Probleme mit einer Funktion beheben – oder mit der rechten Maustaste in der Liste") + "\r\n\r\n" +
                 L.T("Das Audit ändert nichts. Änderungen gibt es nur über ③, und auch dort erst nach Rückfrage.");
             split.Panel2.Controls.Add(lblStart);
@@ -597,7 +632,7 @@ namespace ToxArchiv
         }
 
         // ---------- Aufbau-Helfer ----------
-        void AddCheck(FlowLayoutPanel f, CheckBox c, string text, bool on, string hint)
+        void AddCheck(Control f, CheckBox c, string text, bool on, string hint)
         {
             c.Text = L.T(text); c.AutoSize = true; c.Checked = on; c.Margin = new Padding(6, 6, 3, 3);
             UiUtil.Hint(tip, c, hint);
@@ -623,6 +658,28 @@ namespace ToxArchiv
             readonly Label step;
             readonly Control[] rows;
             readonly HashSet<Control> hidden = new HashSet<Control>();
+            /// <summary>Rechte Spalten (Bereiche ① und ②): Mid = Statuszeichen, Side = Knopf. Die Zeilen enden davor, bündig mit dem Pfadfeld.</summary>
+            Control mid, side;
+            Func<int> midW, sideW;
+
+            public void SetSide(Control mid, Control side, Func<int> midW, Func<int> sideW)
+            {
+                this.mid = mid; this.side = side; this.midW = midW; this.sideW = sideW;
+                foreach (Control c in new[] { mid, side }) if (c != null) { c.Dock = DockStyle.None; c.Anchor = AnchorStyles.None; Controls.Add(c); }
+            }
+
+            int Reserve { get { return (midW != null ? midW() : 0) + (sideW != null ? sideW() : 0); } }
+
+            int SideHeight
+            {
+                get
+                {
+                    int h = 0;
+                    if (side != null) h = Math.Max(h, side.GetPreferredSize(Size.Empty).Height + side.Margin.Vertical);
+                    if (mid != null) h = Math.Max(h, mid.Height + mid.Margin.Vertical);
+                    return h;
+                }
+            }
 
             public SectionPanel(Label step, Control[] rows)
             {
@@ -643,7 +700,7 @@ namespace ToxArchiv
 
             int StepWidth { get { return step.MinimumSize.Width > 0 ? step.MinimumSize.Width : step.PreferredWidth; } }
 
-            int ContentWidth(int total) { return Math.Max(80, total - Padding.Horizontal - StepWidth); }
+            int ContentWidth(int total) { return Math.Max(80, total - Padding.Horizontal - StepWidth - Reserve); }
 
             public override Size GetPreferredSize(Size proposed)
             {
@@ -651,6 +708,7 @@ namespace ToxArchiv
                 int cw = ContentWidth(w), h = 0;
                 foreach (Control r in rows)
                     if (!hidden.Contains(r)) h += r.GetPreferredSize(new Size(cw - r.Margin.Horizontal, 0)).Height + r.Margin.Vertical;
+                h = Math.Max(h, SideHeight);
                 return new Size(w, Math.Max(h, step.PreferredHeight + step.Margin.Vertical) + Padding.Vertical);
             }
 
@@ -665,12 +723,26 @@ namespace ToxArchiv
                     r.SetBounds(x + r.Margin.Left, y + r.Margin.Top, cw - r.Margin.Horizontal, h);
                     y += h + r.Margin.Vertical;
                 }
+                int mw = midW != null ? midW() : 0, sw = sideW != null ? sideW() : 0;
+                if (mid != null) mid.SetBounds(x + cw + mid.Margin.Left, Padding.Top + mid.Margin.Top, mw - mid.Margin.Horizontal, mid.Height);
+                if (side != null) side.SetBounds(x + cw + mw + side.Margin.Left, Padding.Top + side.Margin.Top, sw - side.Margin.Horizontal, side.GetPreferredSize(Size.Empty).Height);
             }
         }
 
         SectionPanel sec3;
 
         static SectionPanel Section(Label step, params Control[] rows) { return new SectionPanel(step, rows); }
+
+        /// <summary>Breite der Spalte mit dem Statuszeichen hinter dem Pfadfeld.</summary>
+        int MidColW() { return lblState.Width + lblState.Margin.Horizontal; }
+
+        /// <summary>Breite der Knopfspalte: der breitere von „Ordner wählen…“ und „Einlesen &amp; Auditieren“.</summary>
+        int SideColW()
+        {
+            int w = 0;
+            foreach (Button b in new[] { btnChoose, btnAudit }) if (b != null) w = Math.Max(w, b.GetPreferredSize(Size.Empty).Width + b.Margin.Horizontal);
+            return w;
+        }
 
         // ---------- Bereich ② Audit-Kriterien: auf- und zuklappen ----------
         readonly Dictionary<Label, Label> sumSep = new Dictionary<Label, Label>();
@@ -703,6 +775,7 @@ namespace ToxArchiv
         {
             if (sec2 == null) return;
             sec2.Show(critSum, !open); sec2.Show(critTargets, open); sec2.Show(critLims, open); sec2.Show(critBtns, open);
+            sec2.Show(lblLimitNote, open && lblLimitNote.Text.Length > 0);
         }
 
         /// <summary>„Audit“: Kriterien aufklappen; gestartet wird erst mit „OK – Audit starten“.</summary>
@@ -838,13 +911,11 @@ namespace ToxArchiv
         Limit limPath, limName, limSize, limItems, limDepth;
         Limit[] Limits() { return new[] { limPath, limName, limSize, limItems, limDepth }; }
 
-        Limit AddLimit(FlowLayoutPanel f, string label, NumericUpDown n, int min, int max, int val, string hint)
+        Limit AddLimit(FieldGrid f, string label, NumericUpDown n, int min, int max, int val, string hint)
         {
-            n.Minimum = min; n.Maximum = max; n.Value = val; n.Width = 75; n.ThousandsSeparator = true;
+            n.Minimum = min; n.Maximum = max; n.Value = val; n.Width = 80; n.ThousandsSeparator = true; n.Margin = new Padding(3, 4, 3, 3);
             var lim = new Limit();
             lim.Num = n; lim.Auto = val;
-            var box = new FlowLayoutPanel();
-            box.AutoSize = true; box.AutoSizeMode = AutoSizeMode.GrowAndShrink; box.WrapContents = false; box.Margin = new Padding(0, 0, 10, 0);
             lim.Lbl = UiUtil.Lbl(label);
             lim.Src = new Label();
             lim.Src.AutoSize = true; lim.Src.Margin = new Padding(3, 8, 0, 3); lim.Src.ForeColor = SystemColors.GrayText; lim.Src.Cursor = Cursors.Help;
@@ -861,8 +932,7 @@ namespace ToxArchiv
                 ShowSrc(lim);
             };
             n.ValueChanged += delegate { UpdateCritSummary(); };
-            box.Controls.Add(lim.Lbl); box.Controls.Add(n); box.Controls.Add(lim.Src); box.Controls.Add(lim.Reset);
-            f.Controls.Add(box);
+            f.Add(new FieldGrid.Field { Label = lim.Lbl, Input = n, Note = lim.Src, Extra = lim.Reset });
             return lim;
         }
 
@@ -1201,6 +1271,7 @@ namespace ToxArchiv
                 : none ? L.F("Für „{0}“ spielen die Grenzwerte keine Rolle.", fnText)
                 : "";
             lblSumNote.Text = lblLimitNote.Text;
+            if (sec2 != null && critOpen) sec2.Show(lblLimitNote, lblLimitNote.Text.Length > 0);
         }
 
         void fnPanelSuspend(bool on)
@@ -1439,7 +1510,7 @@ namespace ToxArchiv
         void SetBusy(bool on)
         {
             busy = on;
-            foreach (Button b in fnButtons) b.Enabled = !on;
+            foreach (Control b in fnButtons) b.Enabled = !on;
             cmbFn.Enabled = !on;
             if (!on) UpdateFnOptions();
             txtPath.Enabled = !on;
@@ -1532,7 +1603,7 @@ namespace ToxArchiv
             if (o.Key() == scanKey) return;
             if (scan.Index == null)
             {
-                lblStatus.Text = L.T("Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Audit“ ausführen.");
+                lblStatus.Text = L.T("Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Einlesen & Auditieren“ ausführen.");
                 return;
             }
             int seq = ++reevalSeq;
@@ -1724,8 +1795,8 @@ namespace ToxArchiv
             if (reeval) ReevaluateNow(want);
             ShowRecs(scan.Recs, L.F("Gespeicherter Stand vom {0}", when) + " · " + ScanHeadline());
             lblStatus.Text = reeval
-                ? L.F("Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.", when)
-                : L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.", when);
+                ? L.F("Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren „Einlesen & Auditieren“ ausführen.", when)
+                : L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Einlesen & Auditieren“ ausführen.", when);
         }
 
         /// <summary>Der Datenbestand wurde verändert: Liste im Speicher und auf der Platte gilt nicht mehr.</summary>
@@ -2104,6 +2175,14 @@ namespace ToxArchiv
                 t.Tick += delegate
                 {
                     t.Stop();
+                    if (ShotDialog != null && ShotDialog.EndsWith("+max"))
+                    {
+                        // Testmodus …+max: vorher maximieren (Bildschirmbreite wie im Alltag)
+                        ShotDialog = ShotDialog.Substring(0, ShotDialog.Length - 4);
+                        if (ShotDialog.Length == 0) ShotDialog = null;
+                        WindowState = FormWindowState.Maximized;
+                        Application.DoEvents();
+                    }
                     if (ShotDialog != null && ShotDialog.StartsWith("fn:"))
                     {
                         // Testmodus: Funktion vorwählen (fn:Paths, fn:Delete+perm, fn:Names+quick …) und das Hauptfenster fotografieren
@@ -2177,6 +2256,42 @@ namespace ToxArchiv
                         t5.Start();
                         return;
                     }
+                    else if (ShotDialog == "checks")
+                    {
+                        // Testmodus: Kästchen per Mausnachricht anklicken (Zeile 0, Zeile 2, Umschalt+Zeile 4, dann Überschrift zweimal) und protokollieren
+                        var log = new System.Text.StringBuilder();
+                        view.TestClickBox(0, false); log.AppendLine("Zeile 0: " + view.SelectedCount);
+                        view.TestClickBox(2, false); log.AppendLine("Zeile 2: " + view.SelectedCount);
+                        view.TestClickBox(4, true); log.AppendLine("Umschalt Zeile 4: " + view.SelectedCount);
+                        view.TestClickBox(2, false); log.AppendLine("Zeile 2 ab: " + view.SelectedCount);
+                        view.TestClickBox(-1, false); log.AppendLine("Überschrift: " + view.SelectedCount);
+                        view.TestClickBox(-1, false); log.AppendLine("Überschrift erneut: " + view.SelectedCount);
+                        view.TestClickBox(1, false); view.TestClickBox(3, false); log.AppendLine("Zeilen 1 und 3: " + view.SelectedCount);
+                        File.WriteAllText(ShotFile + ".txt", log.ToString());
+                        Application.DoEvents();
+                        SaveShot(this, ShotFile);
+                    }
+                    else if (ShotDialog == "frame")
+                    {
+                        // Testmodus: Titelleiste – Trefferflächen, Maximieren, Wiederherstellen
+                        var log = new System.Text.StringBuilder();
+                        Func<Point, int> hit = pt => { Point s = PointToScreen(pt); return (int)SendMessage(Handle, 0x0084, IntPtr.Zero, (IntPtr)((s.Y << 16) | (s.X & 0xFFFF))); };
+                        Rectangle mx = RectangleToClient(Caption.RectangleToScreen(Caption.BtnMax.Bounds));
+                        log.AppendLine("Titel Mitte: " + hit(new Point(ClientSize.Width / 3, Caption.Height / 2)) + " (2 = Titelleiste)");
+                        log.AppendLine("Maximieren: " + hit(new Point(mx.Left + mx.Width / 2, mx.Top + mx.Height / 2)) + " (9 = Maximieren-Knopf)");
+                        log.AppendLine("Oberer Rand: " + hit(new Point(ClientSize.Width / 2, 1)) + " (12 = Größe oben)");
+                        log.AppendLine("Inhalt: " + hit(new Point(ClientSize.Width / 2, Caption.Height + 40)) + " (1 = Innenbereich)");
+                        log.AppendLine("Leiste selbst: " + (int)SendMessage(Caption.Handle, 0x0084, IntPtr.Zero, IntPtr.Zero) + ", Maximieren-Knopf selbst: " + (int)SendMessage(Caption.BtnMax.Handle, 0x0084, IntPtr.Zero, IntPtr.Zero) + " (-1 = durchlässig)");
+                        log.AppendLine("Fenster " + Bounds + ", Inhalt oben am Bildschirm " + PointToScreen(Point.Empty).Y + ", Leiste " + Caption.Bounds);
+                        ToggleMaximize(); Application.DoEvents();
+                        Rectangle wa = Screen.FromControl(this).WorkingArea;
+                        log.AppendLine("Maximiert: Inhalt oben " + PointToScreen(Point.Empty).Y + " / Arbeitsbereich oben " + wa.Top + ", Inhalt unten " + PointToScreen(new Point(0, ClientSize.Height)).Y + " / " + wa.Bottom + ", Knopf: " + (Caption.BtnMax.Glyph == CaptionButton.Restore ? "Wiederherstellen" : "Maximieren"));
+                        SaveShot(this, Path.ChangeExtension(ShotFile, null) + "_max.png");
+                        ToggleMaximize(); Application.DoEvents();
+                        log.AppendLine("Wiederhergestellt: " + Bounds + ", Knopf: " + (Caption.BtnMax.Glyph == CaptionButton.Restore ? "Wiederherstellen" : "Maximieren"));
+                        File.WriteAllText(ShotFile + ".txt", log.ToString());
+                        SaveShot(this, ShotFile);
+                    }
                     else if (ShotDialog == "crit" || ShotDialog == "critedit")
                     {
                         // Testmodus: Audit-Kriterien aufgeklappt (über „Audit“ bzw. über „Ändern…“)
@@ -2206,6 +2321,9 @@ namespace ToxArchiv
                 t.Start();
             }
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
         void ShowRecs(List<Rec> recs, string headline) { ShowRecs(recs, headline, false); }
 
@@ -2277,7 +2395,7 @@ namespace ToxArchiv
         {
             if (scan == null || scanRoot == null || sel.Any(r => r.Cat == C.ResOk || r.Cat == C.ResErr || r.Cat == C.ResSkip))
             {
-                UiUtil.Box(this, "Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst ein „Audit“ durchführen.",
+                UiUtil.Box(this, "Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst „Einlesen & Auditieren“ ausführen.",
                     title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
