@@ -814,3 +814,9 @@
 1255	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1260	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
 1261	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.
+1267	The long form is missing.
+1268	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
+1269	The short form must be shorter than the long form.
+1270	“{0}” is already in the list.
+1271	CSS ArchiveManager – abbreviations
+1272	Format: long form=short form; empty short form = word may be dropped when shortening

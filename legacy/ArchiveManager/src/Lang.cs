@@ -203,16 +203,18 @@ namespace ToxArchiv
         public static void Set(string key, bool value) { d[key] = value ? "1" : "0"; }
         public static void Remove(string key) { d.Remove(key); }
 
-        public static void Save()
+        /// <summary>Schreibt die ini. false = nicht geschrieben (Testlauf ohne Schreiben oder Datei nicht schreibbar).</summary>
+        public static bool Save()
         {
-            if (ReadOnly || file == null) return;
+            if (ReadOnly || file == null) return false;
             try
             {
                 var sb = new StringBuilder();
                 foreach (var kv in d) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
                 File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));
+                return true;
             }
-            catch (Exception) { }
+            catch (Exception) { return false; }
         }
 
         /// <summary>Ordnerangabe als vollständiger Pfad; relative Angaben gelten ab dem Programmordner. null = ungültig.</summary>

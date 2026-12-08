@@ -425,24 +425,6 @@
 480	Umlaute/Akzente sind zerlegt gespeichert
 481	-vti-
 482	unbenannt
-483	der
-484	die
-485	das
-486	den
-487	dem
-488	des
-489	und
-490	für
-491	von
-492	vom
-493	zur
-494	zum
-495	mit
-496	bei
-497	the
-498	of
-499	and
-500	for
 501	abkuerzungen.txt
 502	DoubleBuffered
 503	/select,\"
@@ -1149,3 +1131,15 @@
 1259	Von Hand gekürzt.txt
 1260	1 Name ließ sich mit den Regeln nicht weit genug kürzen und wurde am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.
 1261	1 Vorschlag stammt von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.
+1262	Abkuerzungen
+1263	AbkuerzungenAus
+1264	AbkuerzungenIdeen
+1265	AbkuerzungenGespeichert
+1266	abkuerzungen (übernommen{0}).txt
+1267	Die Langform fehlt.
+1268	Lang- und Kurzform dürfen keines dieser Zeichen enthalten: \\ / : * ? \" < > | =
+1269	Die Kurzform muss kürzer sein als die Langform.
+1270	„{0}“ steht schon in der Liste.
+1271	CSS ArchiveManager – Abkürzungen
+1272	Format: Langform=Kurzform; leere Kurzform = Wort darf beim Kürzen wegfallen
+1273	selftest
