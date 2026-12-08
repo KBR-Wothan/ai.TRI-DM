@@ -1230,3 +1230,8 @@
 1362	Woerter
 1363	*.words
 1364	.words
+1365	You suggest abbreviations for long words that occur in file and folder names. The abbreviations go into a list that is used to shorten names for archiving in the cloud or on a NAS.\nRules:\n- For each word in \"words\", give one short form that a person searching the archive later still understands, in the language of the word. Prefer common, widely understood abbreviations (for German e.g. Rg for Rechnung, Bespr for Besprechung, GF for Geschaeftsfuehrung).\n- The short form must be clearly shorter than the word. Do not use the characters \\ / : * ? \" < > | = and do not start or end it with a space.\n- If \"abbreviations\" are given, they are the existing list: follow their style and do not reuse one of their short forms for a different word.\n- \"note\": a very short explanation (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input word, with the word exactly as given.
+1366	word
+1367	short
+1368	words
+1369	Frage Claude nach Abkürzungen … {0} von {1}
