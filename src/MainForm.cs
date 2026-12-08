@@ -18,7 +18,7 @@ namespace ToxArchiv
         readonly CheckBox cbOne = new CheckBox(), cbDrop = new CheckBox(), cbGoogle = new CheckBox(), cbICloud = new CheckBox();
         readonly CheckBox cbWin = new CheckBox(), cbMac = new CheckBox(), cbLinux = new CheckBox(), cbFat = new CheckBox();
         readonly CheckBox cbImmediate =new CheckBox(), cbPermanent = new CheckBox(), cbZero = new CheckBox();
-        readonly CheckBox cbRefs = new CheckBox(), cbOnline = new CheckBox(), cbDeep = new CheckBox(), cbAi = new CheckBox();
+        readonly CheckBox cbRefs = new CheckBox(), cbOnline = new CheckBox(), cbAi = new CheckBox();
         readonly NumericUpDown numDepth = new NumericUpDown();
         readonly ComboBox cmbProfile = new ComboBox();
         bool applyingProfile;
@@ -33,7 +33,22 @@ namespace ToxArchiv
         readonly NumericUpDown numPath = new NumericUpDown(), numName = new NumericUpDown(), numSize = new NumericUpDown(), numItems = new NumericUpDown();
         readonly List<Button> fnButtons = new List<Button>();
         readonly Button btnCancel;
-        readonly Label lblSummary = new Label(), lblStatus = new Label();
+        readonly Label lblSummary = new Label();
+        /// <summary>Statuszeile; der Name einer gerade gespeicherten Ergebnisdatei ist darin anklickbar.</summary>
+        readonly LinkLabel lblStatus = new LinkLabel();
+        string statusFile, statusLinkName;
+        int statusLinkStart = -1;
+        bool settingStatus;
+        // Bereich ② Audit-Kriterien: zugeklappt nur eine Zusammenfassung, aufgeklappt Ziele, Grenzwerte und Bestätigung
+        SectionPanel sec2;
+        Control critTargets, critLims;
+        FlowLayoutPanel critSum, critBtns;
+        Button btnAudit, btnCritOk, btnCritApply;
+        readonly Label lblCritNote = new Label(), lblSumTargets = new Label(), lblSumPrefix = new Label(), lblSumProfile = new Label(), lblSumDeep = new Label(), lblSumNote = new Label();
+        LinkLabel lnkCritEdit;
+        /// <summary>critOpen: aufgeklappt. critAudit: über „Audit“ geöffnet (OK startet das Audit). critSnapshot: Stand beim Aufklappen für „Abbrechen“.</summary>
+        bool critOpen, critAudit;
+        string critSnapshot, critSnapshotProfile;
         readonly ProgressBar bar = new ProgressBar();
         readonly DataGridView gridSum;
         readonly RecView view = new RecView();
@@ -101,20 +116,25 @@ namespace ToxArchiv
             for (int i = 0; i < 6; i++) root.RowStyles.Add(i == 4 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
 
             // Schrittbeschriftungen links – gleich breit, damit die drei Bereiche bündig stehen
-            Label step1 = StepLabel("① Ordner"), step2 = StepLabel("② Archivziel"), step3 = StepLabel("③ Funktion");
+            Label step1 = StepLabel("① Archivdaten"), step2 = StepLabel("② Audit-Kriterien"), step3 = StepLabel("③ Funktion");
             int stepW = new[] { step1, step2, step3 }.Max(l => l.PreferredWidth) + 6;
             foreach (Label l in new[] { step1, step2, step3 }) l.MinimumSize = new Size(stepW, 0);
 
-            // --- Bereich ①: Ordner ---
+            // --- Bereich ①: Archivdaten und Audit ---
             var pathRow = new TableLayoutPanel();
-            pathRow.Dock = DockStyle.Fill; pathRow.AutoSize = true; pathRow.ColumnCount = 5; pathRow.RowCount = 1; pathRow.Margin = new Padding(0);
+            pathRow.Dock = DockStyle.Fill; pathRow.AutoSize = true; pathRow.ColumnCount = 6; pathRow.RowCount = 1; pathRow.Margin = new Padding(0);
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 4; i++) pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int i = 0; i < 5; i++) pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             pathRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var btnGear = UiUtil.Btn("⚙", delegate { OpenSettings(); });
             var btnInfo = UiUtil.Btn("ⓘ", delegate { using (var f = new InfoForm()) f.ShowDialog(this); });
             foreach (Button b in new[] { btnGear, btnInfo }) { b.Font = new Font("Segoe UI Symbol", 12f); b.Padding = new Padding(2, 0, 2, 0); b.Margin = new Padding(3, 2, 0, 2); }
-            T(btnGear, "Einstellungen: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgaben und Ordner für die Ergebnisdateien.");
+            T(btnGear, "Einstellungen: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgaben, KI-Schlüssel und Ordner für die Ergebnisdateien.");
+            btnAudit = UiUtil.Btn("Audit", delegate { OnAuditClick(); });
+            btnAudit.Font = boldFont; btnAudit.Padding = new Padding(14, 2, 14, 2);
+            T(btnAudit, "Liest den Ordner neu ein und zeigt alles, was am Archivziel Probleme macht: Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, nur online vorhandene Dateien. Ändert nichts.\n\n" +
+                "Zuerst klappen die Audit-Kriterien auf (Archivziele und Grenzwerte); mit „OK – Audit starten“ geht es los.");
+            fnButtons.Add(btnAudit);
             T(btnInfo, "Über dieses Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen und Haftungsausschluss.");
             fnButtons.Add(btnGear);
             txtPath.Dock = DockStyle.Fill; txtPath.Margin = new Padding(3, 4, 3, 3);
@@ -142,8 +162,9 @@ namespace ToxArchiv
                     if (d.ShowDialog(this) == DialogResult.OK) txtPath.Text = d.SelectedPath;
                 }
             }), "Den zu bearbeitenden Ordner in einem Auswahlfenster wählen."), 2, 0);
-            pathRow.Controls.Add(btnGear, 3, 0);
-            pathRow.Controls.Add(btnInfo, 4, 0);
+            pathRow.Controls.Add(btnAudit, 3, 0);
+            pathRow.Controls.Add(btnGear, 4, 0);
+            pathRow.Controls.Add(btnInfo, 5, 0);
             foreach (Control c in pathRow.Controls) if (c is Button) c.Dock = DockStyle.Fill;
             root.Controls.Add(Section(step1, pathRow), 0, 0);
 
@@ -315,10 +336,46 @@ namespace ToxArchiv
                 if (busy) { reevalTimer.Start(); return; }   // nach dem laufenden Vorgang nachholen
                 ReevaluateAsync();
             };
+            // zugeklappt: eine Zeile mit den geltenden Kriterien, Klick klappt auf
+            critSum = UiUtil.Flow();
+            string sumHint = "Kriterien, mit denen das Audit prüft. Anklicken, um sie anzusehen oder zu ändern.";
+            AddSum(lblSumTargets, sumHint);
+            foreach (Limit lim in Limits()) { lim.Sum = new Label(); AddSum(lim.Sum, null); }
+            foreach (Label l in new[] { lblSumPrefix, lblSumProfile, lblSumDeep }) AddSum(l, sumHint);
+            UiUtil.Hint(tip, lblSumDeep, "Beim Audit wird zusätzlich jede Datei probeweise geöffnet. Ein- und ausschalten unter dem Zahnrad.");
+            lnkCritEdit = new LinkLabel();
+            lnkCritEdit.Text = L.T("Ändern…"); lnkCritEdit.AutoSize = true; lnkCritEdit.Margin = new Padding(12, 6, 3, 3);
+            lnkCritEdit.LinkClicked += delegate { OpenCrit(false); };
+            T(lnkCritEdit, "Klappt die Audit-Kriterien auf. Änderungen wirken sofort auf die angezeigte Befundliste – ohne neues Einlesen.");
+            critSum.Controls.Add(lnkCritEdit);
+            lblSumNote.AutoSize = true; lblSumNote.Margin = new Padding(12, 6, 3, 3); lblSumNote.ForeColor = Color.FromArgb(0, 70, 140); lblSumNote.Font = italicFont;
+            critSum.Controls.Add(lblSumNote);
+            // aufgeklappt: Bestätigung unter den Grenzwerten
+            critBtns = UiUtil.Flow();
+            btnCritOk = UiUtil.Btn("OK – Audit starten", delegate { CritOk(); });
+            btnCritOk.Font = boldFont;
+            T(btnCritOk, "Übernimmt die Kriterien, klappt sie zu und startet das Audit. Das Audit liest den Ordner neu ein und ändert nichts.");
+            fnButtons.Add(btnCritOk);
+            btnCritApply = UiUtil.Btn("Übernehmen", delegate { CloseCrit(false); });
+            btnCritApply.Font = boldFont;
+            T(btnCritApply, "Übernimmt die Kriterien und klappt sie zu. Eine angezeigte Befundliste ist bereits angepasst – ohne neues Einlesen.");
+            var btnCritCancel = UiUtil.Btn("Abbrechen", delegate { CloseCrit(true); });
+            T(btnCritCancel, "Stellt die Kriterien wieder so her, wie sie beim Aufklappen waren, und klappt sie zu.");
+            lblCritNote.AutoSize = true; lblCritNote.Margin = new Padding(12, 8, 3, 3); lblCritNote.ForeColor = SystemColors.GrayText; lblCritNote.Font = italicFont;
+            critBtns.Controls.Add(btnCritOk); critBtns.Controls.Add(btnCritApply); critBtns.Controls.Add(btnCritCancel); critBtns.Controls.Add(lblCritNote);
+            critTargets = targets; critLims = lims;
+            cmbProfile.TextChanged += delegate { UpdateCritSummary(); };
+            txtPrefix.TextChanged += delegate { UpdateCritSummary(); };
             RecalcLimits(false);
-            T(step2, "Wohin die Daten später archiviert werden. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. " +
-                "Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.");
-            root.Controls.Add(Section(step2, targets, lims), 0, 1);
+            string critHint = "Die Kriterien des Audits: wohin die Daten später archiviert werden und welche Grenzen dort gelten. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. " +
+                "Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.\n\n" +
+                "Zugeklappt zeigt die Zeile nur die geltenden Werte; anklicken klappt sie auf. Die Grenzwerte gelten auch für die Funktionen unter ③.";
+            T(step2, critHint);
+            step2.Cursor = Cursors.Hand;
+            step2.Click += delegate { if (critOpen) CloseCrit(false); else OpenCrit(false); };
+            sec2 = Section(step2, critSum, targets, lims, critBtns);
+            root.Controls.Add(sec2, 0, 1);
+            ShowCrit(false);
 
             // --- Bereich ③: Funktion wählen → passende Optionen → Prüfen/Ausführen (von links nach rechts) ---
             var fnRow = UiUtil.Flow();
@@ -347,10 +404,6 @@ namespace ToxArchiv
             AddCheck(fnRow, cbOnline, "Auch nur online gespeicherte Dateien lesen", false,
                 "Aus: Dateien, die nur in der Cloud liegen (OneDrive-Platzhalter, Symbol Wolke), werden übersprungen und als „nicht geprüft“ gemeldet.\n" +
                 "An: Sie werden gelesen – dabei lädt Windows jede dieser Dateien herunter. Das kann sehr lange dauern und viel Speicherplatz belegen.");
-            AddCheck(fnRow, cbDeep, "Auch Zugriff auf jede Datei prüfen (langsamer)", Settings.GetBool("Zugriffspruefung", false),
-                "An: Jede Datei und jeder Ordner wird probeweise zum Lesen, Ändern und Löschen geöffnet. Gemeldet wird, was nicht mehr vorhanden, gerade in Benutzung (z. B. in Excel geöffnet), nicht lesbar, schreibgeschützt oder nicht änderbar ist. Empfehlenswert vor größeren Umbenennungen oder Löschungen – dann fallen solche Dateien vorher auf und nicht erst mitten im Lauf. Dauert deutlich länger, vor allem auf Netzlaufwerken.\n" +
-                "Aus: Geprüft werden nur Namen, Größen, Pfade und Ordnerstruktur.");
-            cbDeep.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("Zugriffspruefung", cbDeep.Checked); Settings.Save(); } };
             btnRun = UiUtil.Btn("Ausführen…", delegate { RunSelected(); });
             btnRun.Font = boldFont;
             btnRun.Margin = new Padding(12, 3, 3, 3);
@@ -362,7 +415,7 @@ namespace ToxArchiv
             DefineFns();
             cmbFn.SelectedIndexChanged += OnFnSelected;
             BuildFnList();
-            T(step3, "Erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.");
+            T(step3, "Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.");
             root.Controls.Add(sec3, 0, 2);
 
             // --- Zusammenfassung und Schnellaktion für die links gewählten Befunde ---
@@ -373,7 +426,7 @@ namespace ToxArchiv
             lblSummary.AutoSize = true; lblSummary.Anchor = AnchorStyles.Left; lblSummary.Margin = new Padding(3, 4, 3, 6);
             lblSummary.Font = boldFont;
             T(lblSummary, "Ergebnis des letzten Laufs: wie viele Dateien und Ordner geprüft und wie viele Befunde gefunden wurden.");
-            lblSummary.Text = L.T("Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann eine Funktion starten.");
+            lblSummary.Text = L.T("Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Audit“ drücken.");
             btnQuick = UiUtil.Btn("", delegate { RunQuick(); });
             btnQuick.Visible = false; btnQuick.Anchor = AnchorStyles.Left; btnQuick.Margin = new Padding(12, 0, 3, 3);
             T(btnQuick, "Führt die passende Aktion für die links gewählten Befunde aus – mit Vorschau bzw. Rückfrage, genau wie über die rechte Maustaste in der Liste.");
@@ -411,10 +464,10 @@ namespace ToxArchiv
             lblStart.BackColor = SystemColors.Window; lblStart.ForeColor = Color.FromArgb(70, 85, 105);
             lblStart.Font = new Font("Segoe UI", 11f);
             lblStart.Text = L.T("So geht's:") + "\r\n\r\n" +
-                L.T("① Ordner wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“") + "\r\n" +
-                L.T("② Archivziel ankreuzen – die Grenzwerte ergeben sich daraus") + "\r\n" +
-                L.T("③ Funktion wählen, Optionen setzen und starten") + "\r\n\r\n" +
-                L.T("Tipp: Mit „Prüfe auf Archivprobleme“ beginnen – das ändert nichts.");
+                L.T("① Archivdaten wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“") + "\r\n" +
+                L.T("② „Audit“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen") + "\r\n" +
+                L.T("③ Gefundene Probleme mit einer Funktion beheben – oder mit der rechten Maustaste in der Liste") + "\r\n\r\n" +
+                L.T("Das Audit ändert nichts. Änderungen gibt es nur über ③, und auch dort erst nach Rückfrage.");
             split.Panel2.Controls.Add(lblStart);
             lblStart.BringToFront();
             root.Controls.Add(split, 0, 4);
@@ -425,12 +478,23 @@ namespace ToxArchiv
             status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             status.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             status.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            lblStatus.Dock = DockStyle.Fill; lblStatus.AutoEllipsis = true; lblStatus.TextAlign = ContentAlignment.MiddleLeft; lblStatus.Text = L.T("Bereit");
+            lblStatus.Dock = DockStyle.Fill; lblStatus.AutoEllipsis = true; lblStatus.TextAlign = ContentAlignment.MiddleLeft;
+            lblStatus.LinkBehavior = LinkBehavior.HoverUnderline;
+            lblStatus.Links.Clear();
+            lblStatus.TextChanged += delegate { KeepStatusLink(); };
+            lblStatus.LinkClicked += delegate (object s, LinkLabelLinkClickedEventArgs e) { if (e.Button == MouseButtons.Left) OpenStatusFile(false); };
+            var statusMenu = new ContextMenuStrip();
+            statusMenu.Items.Add(L.T("Öffnen"), null, delegate { OpenStatusFile(false); });
+            statusMenu.Items.Add(L.T("Im Ordner anzeigen"), null, delegate { OpenStatusFile(true); });
+            statusMenu.Items.Add(L.T("Pfad kopieren"), null, delegate { try { Clipboard.SetText(statusFile); } catch (Exception) { } });
+            statusMenu.Opening += delegate (object s, System.ComponentModel.CancelEventArgs e) { e.Cancel = lblStatus.Links.Count == 0 || statusFile == null; };
+            lblStatus.ContextMenuStrip = statusMenu;
+            lblStatus.Text = L.T("Bereit");
             bar.Style = ProgressBarStyle.Marquee; bar.Width = 140; bar.Visible = false; bar.Margin = new Padding(3, 6, 3, 3); bar.Height = 16;
             btnCancel = UiUtil.Btn("Abbrechen", delegate { progress.Cancel = true; lblStatus.Text = L.T("Wird abgebrochen …"); });
             btnCancel.Enabled = false;
             T(btnCancel, "Bricht den laufenden Vorgang ab. Bereits ausgeführte Änderungen bleiben bestehen und stehen in der CSV-Datei.");
-            T(lblStatus, "Zeigt, was das Programm gerade tut, und nach einem Lauf, wo die Ergebnis-CSV gespeichert wurde.");
+            T(lblStatus, StatusHint);
             gridSum.Columns[0].ToolTipText = L.T("Art des Befunds");
             gridSum.Columns[1].ToolTipText = L.T("Genaues Problem. Zeile anklicken, um rechts nur diese Befunde zu sehen.");
             gridSum.Columns[2].ToolTipText = L.T("Anzahl der betroffenen Dateien und Ordner");
@@ -558,6 +622,8 @@ namespace ToxArchiv
                 RecalcLimits(false);
                 BuildFnList();
                 Engine.CleanupQuarantine = Settings.GetBool("QuarantaeneAufraeumen", true);
+                UpdateCritSummary();
+                if (critOpen) OpenCrit(critAudit);   // Hinweis zur Zugriffsprüfung auffrischen
                 // nur ein anderer Quarantäne-Ordner verlangt neues Einlesen (er wird beim Einlesen übersprungen); Grenzwerte werden neu bewertet
                 if (scanOpt == null || !string.Equals(QuarDir(), scanOpt.Exclude, StringComparison.OrdinalIgnoreCase)) { scanStale = true; scanCached = false; }
                 if (f.LanguageChanged) { RestartRequested = true; Close(); }
@@ -656,11 +722,162 @@ namespace ToxArchiv
 
         static SectionPanel Section(Label step, params Control[] rows) { return new SectionPanel(step, rows); }
 
+        // ---------- Bereich ② Audit-Kriterien: auf- und zuklappen ----------
+        readonly Dictionary<Label, Label> sumSep = new Dictionary<Label, Label>();
+
+        /// <summary>Fügt der Zusammenfassung einen Eintrag hinzu, ab dem zweiten mit einem Trennpunkt davor.</summary>
+        void AddSum(Label l, string hint)
+        {
+            if (critSum.Controls.Count > 0)
+            {
+                var sep = new Label();
+                sep.Text = "·"; sep.AutoSize = true; sep.Margin = new Padding(5, 6, 5, 3); sep.ForeColor = SystemColors.GrayText; sep.Cursor = Cursors.Hand;
+                sep.Click += delegate { OpenCrit(false); };
+                critSum.Controls.Add(sep);
+                sumSep[l] = sep;
+            }
+            l.AutoSize = true; l.Margin = new Padding(0, 6, 0, 3); l.Cursor = Cursors.Hand;
+            l.Click += delegate { OpenCrit(false); };
+            if (hint != null) UiUtil.Hint(tip, l, hint);
+            critSum.Controls.Add(l);
+        }
+
+        void SumVisible(Label l, bool on)
+        {
+            l.Visible = on;
+            Label sep;
+            if (sumSep.TryGetValue(l, out sep)) sep.Visible = on;
+        }
+
+        void ShowCrit(bool open)
+        {
+            if (sec2 == null) return;
+            sec2.Show(critSum, !open); sec2.Show(critTargets, open); sec2.Show(critLims, open); sec2.Show(critBtns, open);
+        }
+
+        /// <summary>„Audit“: Kriterien aufklappen; gestartet wird erst mit „OK – Audit starten“.</summary>
+        void OnAuditClick()
+        {
+            if (busy) return;
+            if (critOpen && critAudit) { btnCritOk.Focus(); return; }
+            OpenCrit(true);
+        }
+
+        /// <summary>Klappt die Kriterien auf. audit = über „Audit“ geöffnet: OK startet das Audit, sonst „Übernehmen“.</summary>
+        void OpenCrit(bool audit)
+        {
+            if (!critOpen) { critSnapshot = CritState(); critSnapshotProfile = cmbProfile.Text; }
+            critOpen = true; critAudit = audit;
+            btnCritOk.Visible = audit; btnCritApply.Visible = !audit;
+            lblCritNote.Text = audit
+                ? L.T("Das Audit liest den Ordner neu ein und ändert nichts.") + " " + (DeepOn() ? L.T("Zugriffsprüfung jeder Datei: an (Zahnrad).") : L.T("Zugriffsprüfung jeder Datei: aus (Zahnrad)."))
+                : L.T("Änderungen wirken sofort auf die angezeigte Befundliste – ohne neues Einlesen. „Abbrechen“ stellt den vorherigen Stand wieder her.");
+            ShowCrit(true);
+            if (audit) { if (btnCritOk.Enabled) btnCritOk.Focus(); }
+            else btnCritApply.Focus();
+        }
+
+        /// <summary>Klappt die Kriterien zu; revert = „Abbrechen“: Stand vom Aufklappen wiederherstellen.</summary>
+        void CloseCrit(bool revert)
+        {
+            if (!critOpen) return;
+            if (revert && critSnapshot != null)
+            {
+                if (critSnapshot != CritState()) ApplyCrit(critSnapshot);
+                cmbProfile.Text = critSnapshotProfile;
+            }
+            critOpen = false; critAudit = false; critSnapshot = null;
+            ShowCrit(false);
+            UpdateCritSummary();
+        }
+
+        void CritOk()
+        {
+            if (busy || !EnsurePath(false)) return;
+            CloseCrit(false);
+            Start(Fn.Toxic);
+        }
+
+        /// <summary>Zugriffsprüfung beim Audit (Einstellung im Zahnradfenster).</summary>
+        static bool DeepOn() { return Settings.GetBool("Zugriffspruefung", false); }
+
+        /// <summary>Zusammenfassung im zugeklappten Bereich ②: Archivziele, Grenzwerte, Ablageordner, Profil.</summary>
+        void UpdateCritSummary()
+        {
+            if (critSum == null || limPath == null || limPath.Sum == null) return;
+            string[] on = TargetBoxes().Where(c => c.Checked).Select(c => c.Text).ToArray();
+            lblSumTargets.Text = on.Length == 0 ? L.T("Kein Archivziel angekreuzt") : L.F("Archivziel: {0}", string.Join(", ", on));
+            SumLimit(limPath, L.F("Pfad {0}", numPath.Value.ToString("N0")));
+            SumLimit(limName, L.F("Name {0}", numName.Value.ToString("N0")));
+            SumLimit(limSize, L.F("Datei {0} GB", numSize.Value.ToString("N0")));
+            SumLimit(limItems, L.F("{0} je Ordner", numItems.Value.ToString("N0")));
+            SumLimit(limDepth, L.F("Tiefe {0}", numDepth.Value.ToString("N0")));
+            string prefix = txtPrefix.Text.Trim(), prof = cmbProfile.Text.Trim();
+            lblSumPrefix.Text = L.F("Ablageordner: {0}", prefix); SumVisible(lblSumPrefix, prefix.Length > 0);
+            lblSumProfile.Text = L.F("Profil: {0}", prof); SumVisible(lblSumProfile, prof.Length > 0);
+            lblSumDeep.Text = L.T("mit Zugriffsprüfung"); SumVisible(lblSumDeep, DeepOn());
+            if (!critOpen && sec2 != null && sec2.Parent != null) sec2.Parent.PerformLayout();
+        }
+
+        void SumLimit(Limit lim, string text)
+        {
+            lim.Sum.Text = text;
+            lim.Sum.BackColor = lim.Manual ? Color.FromArgb(255, 238, 170) : Color.Transparent;
+            UiUtil.Hint(tip, lim.Sum, lim.Lbl.Text + " " + lim.Num.Value.ToString("N0") + "  " + (lim.Manual ? L.T("manuell") : lim.Source) + "\n\n" + lim.Why + "\n\n" +
+                L.T("Anklicken, um die Kriterien anzusehen oder zu ändern."));
+        }
+
+        // ---------- Statuszeile mit anklickbarer Ergebnisdatei ----------
+        const string StatusHint = "Zeigt, was das Programm gerade tut. Nach einem Lauf steht hier der Name der Ergebnisdatei: Anklicken öffnet sie, die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.";
+
+        /// <summary>Setzt die Statuszeile; der Dateiname von file (er muss in text vorkommen) wird anklickbar.</summary>
+        void SetStatusFile(string text, string file)
+        {
+            statusFile = file; statusLinkName = Path.GetFileName(file);
+            statusLinkStart = text.LastIndexOf(statusLinkName, StringComparison.Ordinal);
+            lblStatus.Text = text;
+            KeepStatusLink();
+            UiUtil.Hint(tip, lblStatus, L.T(StatusHint) + "\n\n" + file);
+        }
+
+        /// <summary>Nach jeder Textänderung: Link nur behalten, solange der Dateiname noch an derselben Stelle steht (z. B. bei angehängtem Text).</summary>
+        void KeepStatusLink()
+        {
+            if (settingStatus) return;
+            settingStatus = true;
+            try
+            {
+                lblStatus.Links.Clear();
+                string t = lblStatus.Text;
+                if (statusFile != null && statusLinkStart >= 0 && statusLinkStart + statusLinkName.Length <= t.Length &&
+                    string.CompareOrdinal(t, statusLinkStart, statusLinkName, 0, statusLinkName.Length) == 0)
+                    lblStatus.Links.Add(statusLinkStart, statusLinkName.Length, statusFile);
+            }
+            finally { settingStatus = false; }
+        }
+
+        /// <summary>Öffnet die Datei aus der Statuszeile; ohne passendes Programm (oder auf Wunsch) im Explorer markiert.</summary>
+        void OpenStatusFile(bool inFolder)
+        {
+            string f = statusFile;
+            if (f == null) return;
+            if (!File.Exists(f))
+            {
+                UiUtil.Box(this, L.F("Die Datei gibt es nicht mehr:\r\n{0}", f), "Ergebnisdatei", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (!inFolder)
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f) { UseShellExecute = true }); return; }
+                catch (Exception) { }   // kein Programm für diesen Dateityp: im Explorer zeigen
+            try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + f + "\""); } catch (Exception) { }
+        }
+
         // ---------- Grenzwerte: Herkunft anzeigen, Handänderungen markieren ----------
         sealed class Limit
         {
             public NumericUpDown Num;
-            public Label Lbl, Src;
+            /// <summary>Sum: der Wert in der Zusammenfassung des zugeklappten Bereichs ②.</summary>
+            public Label Lbl, Src, Sum;
             public Button Reset;
             /// <summary>Manual: von Hand abweichend vom berechneten Wert. Setting: das Programm setzt gerade den Wert.</summary>
             public bool Manual, Setting;
@@ -693,6 +910,7 @@ namespace ToxArchiv
                 lim.Manual = n.Value != lim.Auto;
                 ShowSrc(lim);
             };
+            n.ValueChanged += delegate { UpdateCritSummary(); };
             box.Controls.Add(lim.Lbl); box.Controls.Add(n); box.Controls.Add(lim.Src); box.Controls.Add(lim.Reset);
             f.Controls.Add(box);
             return lim;
@@ -740,6 +958,7 @@ namespace ToxArchiv
                 Tuple.Create(cbGoogle, 20));
             Derive(limName, adopt, NameDefault(), "", L.T("Hängt von keinem Archivziel ab: Technisch erlauben fast alle Ziele 255 Zeichen. Der Wert ist ein Praxiswert für gut lesbare Namen und kurze Pfade; die Vorgabe lässt sich unter dem Zahnrad ändern."));
             Derive(limItems, adopt, 9999, "", L.T("Hängt von keinem Archivziel ab. Die Vorgabe 9.999 hält Ordner auf allen Dateisystemen bedienbar; für SharePoint empfiehlt sich 5.000 (Listenansichtsschwelle)."));
+            UpdateCritSummary();
         }
 
         void Derive(Limit lim, bool adopt, int fallback, string unit, string fallbackWhy, params Tuple<CheckBox, int>[] src)
@@ -790,7 +1009,8 @@ namespace ToxArchiv
         /// <summary>fnShowAll: in dieser Sitzung aufgeklappt. fnGrouped: Liste zeigt gerade alle Funktionen mit Überschriften.</summary>
         bool fnShowAll, fnGrouped, fnSwitching;
         int fnLastIndex;
-        static readonly Fn[] FnFrequent = { Fn.Toxic, Fn.Delete, Fn.Repair, Fn.Paths, Fn.Names };
+        /// <summary>Häufig gebrauchte Funktionen. Das Audit steht nicht in der Auswahl, sondern als eigener Knopf in Bereich ①.</summary>
+        static readonly Fn[] FnFrequent = { Fn.Delete, Fn.Repair, Fn.Paths, Fn.Names };
 
         void AddFn(string text, Fn fn, string shortText, string hint)
         {
@@ -806,8 +1026,6 @@ namespace ToxArchiv
             fnLess = new FnItem(L.T("Weniger Funktionen anzeigen"), null, "") { Less = true };
             fnUndo = new FnItem(L.T("Rückgängig…"), null, "Nimmt Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise eines früheren Laufs anhand der CSV-Datei zurück.") { Undo = true };
             fnUndo.Short = "Nimmt die Änderungen eines früheren Laufs anhand seiner Ergebnisdatei zurück.";
-            AddFn("Prüfe auf Archivprobleme", Fn.Toxic, "Liest den Ordner neu ein und zeigt alles, was am gewählten Archivziel Probleme macht.",
-                "Durchsucht den Ordner neu und zeigt alles, was am gewählten Archivziel Probleme macht: Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, nur online vorhandene Dateien. Ändert nichts.");
             AddFn("Prüfe auf geschützte oder beschädigte Dateien", Fn.Content, "Findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Dateien und Dateien, deren Inhalt nicht zur Endung passt.",
                 "Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt:\n" +
                 "• Office-, OpenDocument- und ZIP-Dateien mit Kennwort\n" +
@@ -881,7 +1099,7 @@ namespace ToxArchiv
             else
             {
                 cmbFn.Items.Add(FnHeader("Prüfen"));
-                foreach (Fn f in new[] { Fn.Toxic, Fn.Content, Fn.Refs }) cmbFn.Items.Add(fnDefs[f]);
+                foreach (Fn f in new[] { Fn.Content, Fn.Refs }) cmbFn.Items.Add(fnDefs[f]);
                 cmbFn.Items.Add(FnHeader("Bereinigen"));
                 foreach (Fn f in new[] { Fn.Delete, Fn.Empty, Fn.Dups, Fn.Big }) cmbFn.Items.Add(fnDefs[f]);
                 cmbFn.Items.Add(FnHeader("Umbenennen"));
@@ -960,7 +1178,6 @@ namespace ToxArchiv
             cbPermanent.Visible = fn == Fn.Delete || fn == Fn.Big || fn == Fn.Dups || fn == Fn.Empty;
             cbZero.Visible = fn == Fn.Delete;
             cbOnline.Visible = IsContentFn(fn);
-            cbDeep.Visible = fn == Fn.Toxic;
             bool perm = cbPermanent.Visible && cbPermanent.Checked;
             bool backup = fn == Fn.Refs || (rename && cbRefs.Checked);
 
@@ -1030,7 +1247,10 @@ namespace ToxArchiv
                 bool hi = rel != null && rel.Contains(l);
                 l.Lbl.Font = hi ? boldFont : Font;
                 l.Lbl.ForeColor = hi || (rel == null && !none) ? SystemColors.ControlText : SystemColors.GrayText;
+                if (l.Sum != null) { l.Sum.Font = l.Lbl.Font; l.Sum.ForeColor = l.Lbl.ForeColor; }
             }
+            lblSumTargets.ForeColor = noTargets ? SystemColors.GrayText : SystemColors.ControlText;
+            lblSumPrefix.ForeColor = fn == Fn.Paths || (rel == null && !none) ? SystemColors.ControlText : SystemColors.GrayText;
             bool prefixOn = fn == Fn.Paths || (rel == null && !none);
             lblPrefix.Font = fn == Fn.Paths ? boldFont : Font;
             lblPrefix.ForeColor = prefixOn ? SystemColors.ControlText : SystemColors.GrayText;
@@ -1040,6 +1260,7 @@ namespace ToxArchiv
                 : noTargets ? L.F("Für „{0}“ spielen Archivziel und Grenzwerte keine Rolle.", fnText)
                 : none ? L.F("Für „{0}“ spielen die Grenzwerte keine Rolle.", fnText)
                 : "";
+            lblSumNote.Text = lblLimitNote.Text;
         }
 
         void fnPanelSuspend(bool on)
@@ -1118,8 +1339,7 @@ namespace ToxArchiv
             string name = cmbProfile.Text.Trim().Replace("|", "").Replace("=", "");
             if (name.Length == 0) { UiUtil.Box(this, "Bitte zuerst im Feld „Profil“ einen Namen eintragen.", "Profil", MessageBoxButtons.OK, MessageBoxIcon.Information); cmbProfile.Focus(); return; }
             if (Settings.ReadOnly) return;
-            string v = string.Join("", TargetBoxes().Select(c => c.Checked ? "1" : "0").ToArray()) + "|" + numPath.Value + "|" + numName.Value + "|" + numSize.Value + "|" +
-                numItems.Value + "|" + numDepth.Value + "|" + txtPrefix.Text.Trim();
+            string v = CritState();
             var names = Settings.Get("Profile", "").Split('|').Where(s => s.Length > 0 && !string.Equals(s, name, StringComparison.OrdinalIgnoreCase)).ToList();
             names.Add(name);
             Settings.Set("Profile", string.Join("|", names.OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToArray()));
@@ -1133,9 +1353,24 @@ namespace ToxArchiv
 
         void LoadProfile(string name)
         {
-            string v = Settings.Get("Profil." + name, "");
-            string[] a = v.Split('|');
-            if (a.Length < 7 || a[0].Length != 8) return;
+            if (!ApplyCrit(Settings.Get("Profil." + name, ""))) return;
+            cmbProfile.Text = name;
+            if (!Settings.ReadOnly) { Settings.Set("LetztesProfil", name); Settings.Save(); }
+            lblStatus.Text = L.F("Profil „{0}“ geladen.", name);
+        }
+
+        /// <summary>Archivziele, Grenzwerte und Ablageordner als Zeichenkette – das Format der Profile.</summary>
+        string CritState()
+        {
+            return string.Join("", TargetBoxes().Select(c => c.Checked ? "1" : "0").ToArray()) + "|" + numPath.Value + "|" + numName.Value + "|" + numSize.Value + "|" +
+                numItems.Value + "|" + numDepth.Value + "|" + txtPrefix.Text.Trim();
+        }
+
+        /// <summary>Stellt einen mit CritState gespeicherten Stand wieder her (Profil laden, „Abbrechen“ bei den Kriterien).</summary>
+        bool ApplyCrit(string v)
+        {
+            string[] a = (v ?? "").Split('|');
+            if (a.Length < 7 || a[0].Length != 8) return false;
             applyingProfile = true;
             try
             {
@@ -1151,9 +1386,7 @@ namespace ToxArchiv
             }
             finally { applyingProfile = false; }
             RecalcLimits(true);
-            cmbProfile.Text = name;
-            if (!Settings.ReadOnly) { Settings.Set("LetztesProfil", name); Settings.Save(); }
-            lblStatus.Text = L.F("Profil „{0}“ geladen.", name);
+            return true;
         }
 
         void DeleteProfile()
@@ -1359,7 +1592,7 @@ namespace ToxArchiv
             if (o.Key() == scanKey) return;
             if (scan.Index == null)
             {
-                lblStatus.Text = L.T("Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Prüfe auf Archivprobleme“ ausführen.");
+                lblStatus.Text = L.T("Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Audit“ ausführen.");
                 return;
             }
             int seq = ++reevalSeq;
@@ -1420,7 +1653,7 @@ namespace ToxArchiv
             switch (fn)
             {
                 case Fn.Deep: return "Einlesen (Tiefenprüfung)";
-                case Fn.Toxic: return "Prüfe auf Archivprobleme";
+                case Fn.Toxic: return "Audit";
                 case Fn.Delete: return "Entferne Datenmüll";
                 case Fn.Repair: return "Repariere Namen";
                 case Fn.Paths: return "Ändere überlange Pfade";
@@ -1442,7 +1675,7 @@ namespace ToxArchiv
             bool modifying = fn != Fn.Deep && fn != Fn.Toxic && fn != Fn.Content && fn != Fn.Manifest && fn != Fn.Verify;
             if (!EnsurePath(modifying)) return;
             Options opt = ReadOptions();
-            opt.Deep = fn == Fn.Deep || (fn == Fn.Toxic && cbDeep.Checked);
+            opt.Deep = fn == Fn.Deep || (fn == Fn.Toxic && DeepOn());
             if (IsContentFn(fn)) { StartContent(fn, opt); return; }
             reevalSeq++;   // eine noch laufende Neubewertung im Hintergrund nicht mehr übernehmen
             // Grenzwerte geändert, aber derselbe Ordner: Liste neu bewerten statt neu einlesen
@@ -1551,8 +1784,8 @@ namespace ToxArchiv
             if (reeval) ReevaluateNow(want);
             ShowRecs(scan.Recs, L.F("Gespeicherter Stand vom {0}", when) + " · " + ScanHeadline());
             lblStatus.Text = reeval
-                ? L.F("Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.", when)
-                : L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.", when);
+                ? L.F("Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.", when)
+                : L.F("Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.", when);
         }
 
         /// <summary>Der Datenbestand wurde verändert: Liste im Speicher und auf der Platte gilt nicht mehr.</summary>
@@ -1800,7 +2033,7 @@ namespace ToxArchiv
                         break;
                     case Fn.Manifest:
                         Finish(fn, found, L.F("Prüfsummenliste erstellt: {0} Dateien ({1})", count.ToString("N0"), Fmt.Size(bytes)) + onlineNote);
-                        lblStatus.Text = L.F("Prüfsummenliste gespeichert: {0}", manifestOut);
+                        SetStatusFile(L.F("Prüfsummenliste gespeichert: {0}", Path.GetFileName(manifestOut)), manifestOut);
                         UiUtil.Box(this, L.F("Die Prüfsummenliste wurde gespeichert:\r\n{0}", manifestOut) + "\r\n\r\n" +
                             L.T("Bewahren Sie sie zusammen mit dem Archiv auf. Später prüft die Funktion „Prüfe gegen Prüfsummenliste“ – oder z. B. 7-Zip bzw. sha256sum – ob alles vollständig und unverändert angekommen ist.") +
                             (found.Count > 0 ? "\r\n\r\n" + L.F("{0} Dateien konnten nicht aufgenommen werden – sie stehen in der Liste.", found.Count.ToString("N0")) : ""),
@@ -1922,7 +2155,8 @@ namespace ToxArchiv
             try { csv = Csv.Write(function, recs, CsvDir(), null); lastCsv = csv; }
             catch (Exception ex) { UiUtil.Box(this, L.T("Die CSV-Datei konnte nicht geschrieben werden:") + "\r\n" + ex.Message, "CSV", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             ShowRecs(recs, headline);
-            lblStatus.Text = L.T("Fertig.") + (csv != null ? " " + L.F("Ergebnis gespeichert: {0}", csv) : "");
+            if (csv != null) SetStatusFile(L.T("Fertig.") + " " + L.F("Ergebnis gespeichert: {0}", Path.GetFileName(csv)), csv);
+            else lblStatus.Text = L.T("Fertig.");
             if (ShotFile != null)
             {
                 var t = new System.Windows.Forms.Timer();
@@ -1957,6 +2191,16 @@ namespace ToxArchiv
                         t4.Start();
                         return;
                     }
+                    else if (ShotDialog == "status")
+                    {
+                        // Testmodus: nur die Statuszeile zeichnen (im Bild des ganzen Fensters ist sie abgeschnitten)
+                        Control row = lblStatus.Parent;
+                        using (var bmp = new Bitmap(row.Width, row.Height))
+                        {
+                            row.DrawToBitmap(bmp, new Rectangle(Point.Empty, row.Size));
+                            bmp.Save(ShotFile, System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                    }
                     else if (ShotDialog == "filter")
                     {
                         // Testmodus: zwei Probleme anhaken, Liste aufklappen und den Bildschirm abfotografieren (DrawToBitmap zeigt die Liste nicht)
@@ -1976,6 +2220,29 @@ namespace ToxArchiv
                         };
                         t3.Start();
                         return;
+                    }
+                    else if (ShotDialog == "critcancel")
+                    {
+                        // Testmodus: Kriterien aufklappen, Max. Dateiname und Archivziel ändern, nach der Neubewertung „Abbrechen“ – danach muss alles wie vorher sein
+                        OpenCrit(false);
+                        numName.Value = 30; cbFat.Checked = true;
+                        var t5 = new System.Windows.Forms.Timer();
+                        t5.Interval = 2000;
+                        int step = 0;
+                        t5.Tick += delegate
+                        {
+                            if (step++ == 0) { CloseCrit(true); return; }
+                            t5.Stop(); SaveShot(this, ShotFile); Close();
+                        };
+                        t5.Start();
+                        return;
+                    }
+                    else if (ShotDialog == "crit" || ShotDialog == "critedit")
+                    {
+                        // Testmodus: Audit-Kriterien aufgeklappt (über „Audit“ bzw. über „Ändern…“)
+                        OpenCrit(ShotDialog == "crit");
+                        Application.DoEvents();
+                        SaveShot(this, ShotFile);
                     }
                     else if (ShotDialog != null)
                     {
@@ -2070,7 +2337,7 @@ namespace ToxArchiv
         {
             if (scan == null || scanRoot == null || sel.Any(r => r.Cat == C.ResOk || r.Cat == C.ResErr || r.Cat == C.ResSkip))
             {
-                UiUtil.Box(this, "Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst die Funktion „Prüfe auf Archivprobleme“ ausführen.",
+                UiUtil.Box(this, "Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst ein „Audit“ durchführen.",
                     title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
@@ -2116,7 +2383,8 @@ namespace ToxArchiv
             string head = ResultHeadline(title, res);
             ShowRecs(rest, head + " · " + L.F("verbleibende Befunde: {0}", rest.Count.ToString("N0")), true);
             shownScan = true;   // Rest der Befundliste: bei geänderten Grenzwerten durch die neu bewertete Liste ersetzen
-            lblStatus.Text = head + (csv != null ? " · " + L.F("Ergebnis gespeichert: {0}", csv) : "");
+            if (csv != null) SetStatusFile(head + " · " + L.F("Ergebnis gespeichert: {0}", Path.GetFileName(csv)), csv);
+            else lblStatus.Text = head;
             string skipWord = L.T("Übersprungen"), cancelWord = L.T("Abgebrochen");
             var failed = res.Where(r => r.Cat == C.ResErr || (r.Cat == C.ResSkip && (r.Status.StartsWith(skipWord) || r.Status.StartsWith(cancelWord)))).ToList();
             if (failed.Count > 0)

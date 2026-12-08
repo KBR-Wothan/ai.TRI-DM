@@ -21,7 +21,7 @@ namespace ToxArchiv
             {
                 MessageBox.Show(L.T("Unerwarteter Fehler:") + "\r\n\r\n" + e.Exception.Message, "CSS ArchiveManager", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
-            // Testmodus: --shot <Ordner> <png> [Sprache] [settings|info]  – speichert ein Bildschirmfoto und beendet sich
+            // Testmodus: --shot <Ordner> <png> [Sprache] [settings|info|crit|critedit|status|…]  – speichert ein Bildschirmfoto und beendet sich
             bool shot = args.Length >= 3 && args[0] == "--shot";
             // Dialog-Angabe "cachesave"/"cached": Test des Speicherns und Wiederladens der Befundliste (schreibt dann wirklich)
             if (shot && !(args.Length >= 5 && args[4].StartsWith("cache"))) Settings.ReadOnly = true;
@@ -47,6 +47,13 @@ namespace ToxArchiv
             foreach (string s in a.Skip(3)) { int i = s.IndexOf('='); if (i > 0) kv[s.Substring(0, i)] = s.Substring(i + 1); }
             string csv = kv.ContainsKey("csv") ? kv["csv"] : null;
             L.Init(kv.ContainsKey("lang") ? kv["lang"] : Settings.Get("Sprache", "de"));
+            // Test: --cli keycheck <Schlüssel> [model=…] [csv=Datei für die Meldung] – Rückgabe 0 = gültig, 11 = abgelehnt, 12 = nicht prüfbar
+            if (fn == "keycheck")
+            {
+                Claude.KeyCheck r = Claude.CheckKey(a[2], kv.ContainsKey("model") ? kv["model"] : Claude.Model);
+                if (csv != null) System.IO.File.WriteAllText(csv, r.Message);
+                return r.Ok ? 0 : r.Offline ? 12 : 11;
+            }
             var p = new Progress();
             string exeDir = Application.StartupPath;
             List<Rec> res;

@@ -13,7 +13,7 @@
     <EnableDefaultItems>false</EnableDefaultItems>
     <Product>CSS ArchiveManager</Product>
     <AssemblyTitle>CSS ArchiveManager</AssemblyTitle>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>cyberknud</Authors>
     <!-- Veröffentlichen als eine exe; braucht die .NET 10 Desktop Runtime -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -97,6 +97,46 @@ namespace ToxArchiv
                 Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key), Entropy, DataProtectionScope.CurrentUser)));
         }
 
+        /// <summary>Ergebnis einer Schlüsselprüfung. Offline: Anthropic war nicht erreichbar, der Schlüssel ist also weder bestätigt noch abgelehnt.</summary>
+        public sealed class KeyCheck
+        {
+            public bool Ok, Offline;
+            public string Message;
+        }
+
+        /// <summary>Prüft die Form des Schlüssels ohne Verbindung. final = vollständig eingegeben (beim Prüfen/Speichern). null = in Ordnung.</summary>
+        public static string FormatProblem(string key, bool final)
+        {
+            key = (key ?? "").Trim();
+            if (key.Length == 0) return final ? L.T("Kein API-Schlüssel eingegeben.") : null;
+            if (key.Any(char.IsWhiteSpace)) return L.T("Der Schlüssel enthält Leerzeichen oder Zeilenumbrüche – bitte nur den Schlüssel selbst einfügen.");
+            if (key.Length >= 7 && !key.StartsWith("sk-ant-", StringComparison.Ordinal))
+                return L.T("Das ist kein API-Schlüssel von Anthropic – er beginnt mit „sk-ant-“.");
+            if (key.StartsWith("sk-ant-admin", StringComparison.Ordinal))
+                return L.T("Das ist ein Admin-Schlüssel. Für die KI-Kürzung wird ein normaler API-Schlüssel gebraucht (beginnt mit „sk-ant-api“).");
+            if (final && key.Length < 40) return L.T("Der Schlüssel ist zu kurz – bitte vollständig einfügen.");
+            return null;
+        }
+
+        /// <summary>Prüft den Schlüssel bei Anthropic: Abruf der Angaben zum gewählten Modell (kostenlos, kein Text wird gesendet).</summary>
+        public static KeyCheck CheckKey(string key, string model)
+        {
+            string fmt = FormatProblem(key, true);
+            if (fmt != null) return new KeyCheck { Message = fmt };
+            try
+            {
+                var client = new AnthropicClient { ApiKey = key.Trim(), Timeout = TimeSpan.FromSeconds(20), MaxRetries = 1 };
+                client.Models.Retrieve(model).GetAwaiter().GetResult();
+                return new KeyCheck { Ok = true, Message = L.F("Schlüssel gültig – Modell {0} ist verfügbar.", model) };
+            }
+            catch (AnthropicUnauthorizedException) { return new KeyCheck { Message = L.T("Anthropic hat den Schlüssel abgelehnt – er ist ungültig, unvollständig oder wurde widerrufen.") }; }
+            catch (AnthropicForbiddenException) { return new KeyCheck { Message = L.F("Der Schlüssel hat keine Berechtigung für das Modell {0}.", model) }; }
+            catch (AnthropicNotFoundException) { return new KeyCheck { Message = L.F("Der Schlüssel ist gültig, aber das Modell {0} steht für dieses Konto nicht zur Verfügung. Bitte ein anderes Modell wählen.", model) }; }
+            catch (AnthropicRateLimitException) { return new KeyCheck { Ok = true, Message = L.T("Schlüssel gültig (Anthropic meldet gerade viele Anfragen).") }; }
+            catch (AnthropicApiException ex) { return new KeyCheck { Offline = true, Message = L.T("Anthropic meldet einen Fehler:") + " " + ex.Message }; }
+            catch (Exception ex) { return new KeyCheck { Offline = true, Message = L.T("Keine Verbindung zu Anthropic:") + " " + ex.Message }; }
+        }
+
         const string Instructions =
             "You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\n" +
             "Rules:\n" +

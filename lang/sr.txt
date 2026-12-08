@@ -142,7 +142,6 @@
 203	Prikazuje sve datoteke iznad „Maks. veličina datoteke“ (npr. preko 4 GB kod FAT32 ili 250 GB kod OneDrivea) i omogućava da se pojedinačno obrišu ili premeste na drugo mesto. Pri premeštanju na drugi disk datoteka se kopira, upoređuje kontrolnim zbirom SHA-256 i tek onda se uklanja original.
 204	Opozovi…
 206	Rezultat poslednjeg pokretanja: koliko je datoteka i fascikli provereno i koliko je nalaza pronađeno.
-207	Ukucajte, nalepite ili prevucite fasciklu ovamo, ili je izaberite dugmetom „Izaberi fasciklu…“ – zatim pokrenite funkciju.
 208	Kategorija
 209	Problem / radnja
 210	Broj
@@ -150,7 +149,6 @@
 212	Spremno
 213	Prekidam …
 214	Prekida operaciju u toku. Već izvršene izmene ostaju i nalaze se u CSV datoteci.
-215	Prikazuje šta program trenutno radi, a posle pokretanja gde je sačuvan CSV sa rezultatima.
 216	Vrsta nalaza
 217	Tačan problem. Kliknite na red da biste desno videli samo te nalaze.
 218	Broj pogođenih datoteka i fascikli
@@ -171,7 +169,6 @@
 234	Nedostaje fascikla
 235	Operacija je završena zbog greške:
 236	Učitaj (dubinska provera)
-237	Proveri probleme arhiviranja
 238	Ukloni smeće
 239	Popravi imena
 240	Skrati predugačke putanje
@@ -409,7 +406,6 @@
 590	Briše i datoteke od 0 bajtova. Takve datoteke često nastaju pri prekinutom kopiranju ili čuvanju i tada su bezvredne. Oprez: neke su namerne, npr. datoteke-čuvari mesta kao .gitkeep ili datoteke-oznake programa.
 592	Pokreće izabranu funkciju:
 593	Prvo levo izaberite funkciju.
-595	Ovo je moguće samo u listi nalaza, ne u listi rezultata.\r\n\r\nPrvo pokrenite „Proveri probleme arhiviranja“.
 597	Fascikla koja se proverava i čisti, zajedno sa svim potfasciklama. Ukucajte je, nalepite, prevucite ovamo iz Explorera ili je izaberite dugmetom „Izaberi fasciklu…“. Moguće su i mrežne putanje (\\\\Server\\Deljenje). Strelica desno u polju nudi deset poslednje učitanih fascikli.
 598	Upoređivanje početka i kraja datoteka iste veličine … {0} od {1}
 599	Upoređivanje celokupnog sadržaja …
@@ -455,7 +451,6 @@
 705	Posle preimenovanja, Excel veze između radnih svezaka, hiperveze u Word, Excel i PowerPoint datotekama (.xlsx, .docx, .pptx itd.) i prečice (.lnk, .url) u fascikli koje su ukazivale na preimenovane datoteke ili fascikle prebacuju se na nova imena.\nSvaki izmenjeni dokument se prethodno nepromenjen čuva u fascikli karantina; „Opozovi…“ ga vraća.\nNije obuhvaćeno: stari formati (.xls, .doc), datoteke zaštićene lozinkom i reference spolja.
 706	Čitaj i datoteke sačuvane samo onlajn
 707	Isključeno: datoteke koje postoje samo u oblaku (OneDrive čuvari mesta, ikona oblaka) se preskaču i prijavljuju kao „nije provereno“.\nUključeno: čitaju se – Windows pritom preuzima svaku takvu datoteku. To može trajati veoma dugo i zauzeti mnogo prostora.
-708	Ponovo pretražuje fasciklu i prikazuje sve što pravi probleme na izabranom odredištu: smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepune i preduboko ugnežđene fascikle, prazne fascikle, datoteke dostupne samo onlajn. Ništa ne menja.
 709	Proveri zaštićene ili oštećene datoteke
 710	Čita početak (kod PDF-a i kraj) svake datoteke i prijavljuje šta se kasnije u arhivi više neće moći otvoriti:\n• Office, OpenDocument i ZIP datoteke sa lozinkom\n• šifrovani PDF-ovi (lozinka ili zaštita prava – PDF/A to zabranjuje)\n• oštećene Office datoteke i datoteke koje se sastoje samo od nultih bajtova\n• datoteke čiji sadržaj ne odgovara nastavku (npr. „PDF“ koji to nije)\nNišta ne menja. Datoteke dostupne samo onlajn se preskaču, osim ako je označena odgovarajuća opcija.
 711	Proveri reference na datoteke
@@ -610,25 +605,16 @@
 912	Ograničenja: pored svake vrednosti piše odakle potiče (← odredište arhiviranja, podrazumevano ili ručno). Ručno promenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost. „ⓘ Pregled“ prikazuje ograničenja svih odredišta arhiviranja.
 913	Lista funkcija: najpre su prikazane samo često korišćene funkcije; „Prikaži još funkcija…“ prikazuje sve, grupisane po zadacima (trajno: zupčanik). Pored dugmeta za pokretanje piše da li funkcija nešto menja.
 914	Brza radnja: ako levo u pregledu izaberete npr. „Predugačko ime datoteke“, gore se pojavljuje dugme koje obrađuje upravo te nalaze.
-915	① Fascikla
-916	② Odredište arhiviranja
 917	③ Funkcija
-918	Podešavanja: jezik, fascikla karantina i njeno ponašanje, podrazumevane vrednosti i fascikla za datoteke rezultata.
 919	ⓘ Pregled
 920	Prikazuje u tabeli koja ograničenja ima svako odredište arhiviranja i koja od njih program preuzima kao ograničenja.
 921	Čuva označena odredišta arhiviranja i sva ograničenja pod imenom, npr. „SharePoint skladište projekta“ ili „USB fleš klijenta“. Unesite ime i sačuvajte preko „⋯“; izbor sačuvanog profila ga odmah učitava. Poslednje učitani profil važi i pri sledećem pokretanju.
 922	Sačuvaj pod unetim imenom
 923	Obriši izabrani profil
 924	Sačuvaj ili obriši profil.
-925	Gde će podaci kasnije biti arhivirani. Svako označeno odredište donosi svoja ograničenja (veličina datoteke, dužina putanje, dubina fascikli); kod više odredišta važi najstrože ograničenje. Pored svakog ograničenja piše odakle potiče (zadržite pokazivač da vidite proračun). Ručno promenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost.
 926	Izvrši…
-927	Prvo izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije i fascikla karantina pojavljuju se samo ako važe za izabranu funkciju. Ostale, ređe korišćene funkcije otvara „Prikaži još funkcija…“ na listi.
 928	Izvršava odgovarajuću radnju za nalaze izabrane levo – sa pregledom ili potvrdom, isto kao preko desnog tastera miša na listi.
 929	Kako radi:
-930	① Izaberite fasciklu – unesite je, prevucite ovde iz Explorera ili „Izaberi fasciklu…“
-931	② Označite odredište arhiviranja – ograničenja proizlaze iz njega
-932	③ Izaberite funkciju, podesite opcije i pokrenite
-933	Savet: počnite sa „Proveri probleme arhiviranja“ – to ništa ne menja.
 934	Vraća vrednost koja proizlazi iz označenih odredišta arhiviranja.
 935	ručno
 936	Ručno promenjeno. Iz odredišta arhiviranja proizašlo bi {0}.
@@ -646,7 +632,6 @@
 949	Prikaži još funkcija…
 950	Prikaži manje funkcija
 951	Poništava izmene ranijeg pokretanja na osnovu njegove datoteke rezultata.
-952	Ponovo čita fasciklu i prikazuje sve što stvara probleme na izabranom odredištu arhiviranja.
 953	Pronalazi datoteke sa lozinkom, šifrovane PDF-ove, oštećene datoteke i datoteke čiji sadržaj ne odgovara ekstenziji.
 954	Navodi Excel veze, hiperveze i datoteke prečica i po želji popravlja reference koje vode nikuda.
 955	Pronalazi datoteke potpuno istog sadržaja; vi birate koja kopija ostaje.
@@ -691,15 +676,10 @@
 994	Premesti ove prazne fascikle ({0}) u karantin…
 1006	CSS ArchiveManager priprema podatke za arhiviranje – u oblaku, na NAS uređaju ili na drugom sistemu datoteka. Fascikle koje su godinama rasle sadrže smeće, nedozvoljena imena, predugačke putanje, prevelike i duplirane datoteke, prazne ili preduboko ugnežđene fascikle, datoteke zaštićene lozinkom ili oštećene datoteke i veze koje posle preseljenja vode u prazno. Pri otpremanju ili kopiranju to dovodi do grešaka, prekinutih sinhronizacija ili datoteka koje neprimetno nedostaju. Program te probleme pronalazi unapred, objašnjava ih i po želji otklanja. Lista kontrolnih suma zatim dokazuje da je arhiva stigla na odredište potpuna i neizmenjena.
 1007	Načelo: prvo proveriti, pa menjati. Svaka izmena se beleži u datoteci sa rezultatima (CSV). Preimenovanja, premeštanja, karantin i prilagođene veze mogu se opozvati – trajno obrisane datoteke i fascikle ne mogu.
-1008	Proveri probleme arhiviranja: prikazuje sve što pravi probleme na izabranom odredištu arhive – smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepune i preduboko ugnežđene fascikle, prazne fascikle i datoteke koje postoje samo onlajn (npr. OneDrive čuvari mesta). Ništa ne menja.
 1009	Pronađi datoteke istog sadržaja: pronalazi duplikate pomoću SHA-256. Za svaku grupu određujete koja datoteka ostaje – ručno ili po pravilu (najstarija, najnovija, najkraća putanja); ostale idu u karantin ili se trajno brišu.
 1010	Rukovanje
 1011	Briši trajno: svuda gde se uklanjaju datoteke ili fascikle, one se umesto premeštanja u karantin mogu trajno obrisati (opcija „Briši trajno“). To se ne može opozvati.
-1012	Sačuvana lista nalaza: rezultat učitavanja čuva se za svaku fasciklu i odmah je ponovo dostupan posle ponovnog pokretanja; izmene se u njoj ažuriraju.
-1014	Provera pristupa (opcija kod „Proveri probleme arhiviranja“): probno otvara svaku datoteku i fasciklu i prijavljuje šta više ne postoji, šta je u upotrebi, šta se ne može pročitati ili izmeniti. Sporije; preporučuje se pre većih izmena.
-1015	Proveri i pristup svakoj datoteci (sporije)
 1017	Uključeno: svaka datoteka i fascikla probno se otvara za čitanje, izmenu i brisanje. Prijavljuje se sve što više ne postoji, što je trenutno u upotrebi (npr. otvoreno u Excelu), što se ne može pročitati, što je samo za čitanje ili se ne može izmeniti. Preporučuje se pre većih preimenovanja ili brisanja – takve datoteke se tada otkriju unapred, a ne usred obrade. Traje znatno duže, naročito na mrežnim diskovima.\nIsključeno: proveravaju se samo imena, veličine, putanje i struktura fascikli.
-1018	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Proveri probleme arhiviranja“.
 1019	Predlog veštačke inteligencije
 1039	Nije sačuvan API ključ za Claude. Unesite ga pod zupčanikom ili postavite promenljivu okruženja ANTHROPIC_API_KEY.
 1040	Traženje predloga od Claude … {0} od {1}
@@ -710,21 +690,18 @@
 1045	Nema veze sa Claude:
 1046	Skraćivanje pomoću VI (Claude)
 1047	API ključ:
-1048	Ključ za Claude API kompanije Anthropic (počinje sa „sk-ant-“). Čuva se šifrovan i može se ponovo pročitati samo sa vašim Windows nalogom na ovom računaru. Ostavite prazno da biste zadržali trenutni ključ.
 1049	Ukloni ključ
 1050	Uklanja sačuvani ključ pri čuvanju.
 1051	Model:
 1052	claude-opus-5-5: najbolji predlozi (podrazumevano).\nclaude-sonnet-5-5: brži i jeftiniji.\nclaude-haiku-5-5: najjeftiniji, za veoma mnogo imena.
 1053	Ključ se dobija u Claude Console (platform.claude.com) pod „API Keys“.
 1054	Naplata se vrši preko vašeg Anthropic naloga.
-1055	Novi ključ će pri čuvanju biti sačuvan šifrovan.
 1056	Sačuvani ključ biće uklonjen – tada važi promenljiva okruženja ANTHROPIC_API_KEY.
 1057	Sačuvani ključ biće uklonjen – skraćivanje pomoću VI tada neće biti dostupno.
 1058	Ključ je sačuvan (šifrovan za vaš Windows nalog).
 1059	Koristi se promenljiva okruženja ANTHROPIC_API_KEY.
 1060	Nije sačuvan ključ – skraćivanje pomoću VI nije dostupno.
 1061	Skrati pomoću VI (Claude): imena koja bi pravila mogla da skrate samo odsecanjem, na zahtev smisleno skraćuje Claude kompanije Anthropic. Posle potvrde šalju se samo imena i ime odgovarajuće fascikle; svaki predlog se proverava i označava u pregledu. Potreban je sopstveni API ključ (zupčanik).
-1062	Zupčanik: jezik, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“, API ključ i model za skraćivanje pomoću VI i fascikla za datoteke rezultata.
 1063	Skrati pomoću VI (Claude)
 1065	Uključeno: imena koja se ne mogu dovoljno skratiti pomoću liste skraćenica, datuma i reči-popuna ne odsecaju se jednostavno, već ih smisleno skraćuje Claude (Anthropic).\nPre slanja program traži potvrdu. Šalju se samo ta imena i ime odgovarajuće fascikle – bez sadržaja datoteka i bez punih putanja. Svaki predlog program proverava i prikazuje u pregledu sa napomenom „Predlog veštačke inteligencije“.\nUslov: API ključ kompanije Anthropic (zupčanik). Naplata se vrši preko tog naloga.
 1066	{0} imena se pravilima mogu skratiti samo odsecanjem.
@@ -737,9 +714,79 @@
 1077	Prikazuje samo nalaze označenih kategorija: smeće, problem sa imenom, struktura ili napomena. Moguće je više oznaka; „(sve)“ uklanja filter.
 1078	Prikazuje samo nalaze sa označenim problemima, npr. „Predugačko ime datoteke“ i „Predugačka putanja“. Moguće je više oznaka; „(sve)“ uklanja filter.
 1079	Prikazuje samo nalaze sa označenim ekstenzijama datoteka. Moguće je više oznaka; „(sve)“ uklanja filter.
-1080	Lista nalaza više ne odgovara ograničenjima – za osvežavanje pokrenite „Proveri probleme arhiviranja“.
 1081	Ponovna procena liste nalaza sa promenjenim ograničenjima …
 1082	ponovo procenjeno sa promenjenim ograničenjima
 1083	Ponovo procenjeno sa promenjenim ograničenjima – bez novog učitavanja: {0} → {1} nalaza.
-1084	Učitana je sačuvana lista nalaza od {0} i ponovo procenjena sa trenutnim ograničenjima – bez novog učitavanja. Za osvežavanje pokrenite „Proveri probleme arhiviranja“.
 1090	Naknadna promena ograničenja: kada se promene ograničenja, odredišta arhiviranja ili fascikla za čuvanje, program odmah ponovo procenjuje listu nalaza – bez ponovnog čitanja fascikle. Filteri i sortiranje ostaju sačuvani.
+1092	Nije unet API ključ.
+1093	Ključ sadrži razmake ili prelome reda – nalepite samo sam ključ.
+1095	Ovo nije Anthropic API ključ – on počinje sa „sk-ant-“.
+1097	Ovo je administratorski ključ. Za skraćivanje pomoću VI potreban je običan API ključ (počinje sa „sk-ant-api“).
+1098	Ključ je prekratak – nalepite ga u celosti.
+1099	Ključ je važeći – model {0} je dostupan.
+1100	Anthropic je odbio ključ – nevažeći je, nepotpun ili je opozvan.
+1101	Ključ nema dozvolu za model {0}.
+1102	Ključ je važeći, ali model {0} nije dostupan za ovaj nalog. Izaberite drugi model.
+1103	Ključ je važeći (Anthropic trenutno prijavljuje mnogo zahteva).
+1104	Anthropic prijavljuje grešku:
+1105	Nema veze sa Anthropic-om:
+1106	Audit
+1107	Prilikom audita proveri i pristup svakoj datoteci (sporije)
+1108	Ključ za Claude API kompanije Anthropic (počinje sa „sk-ant-“). Nakon unosa proverava se kod Anthropic-a, čuva se šifrovano i može se ponovo pročitati samo sa vašim Windows nalogom na ovom računaru. Ostavite prazno da biste zadržali prethodni ključ.
+1109	Proverava kod Anthropic-a da li je uneti ključ – ili, ako je polje prazno, sačuvani – važeći i sme li da koristi izabrani model. Ne šalje se nikakav tekst i nema troškova.
+1110	Ključ se proverava kod Anthropic-a …
+1111	Novi ključ se proverava nakon unosa i čuva šifrovano prilikom čuvanja.
+1112	API ključ nije sačuvan:
+1113	API ključ
+1114	API ključ nije bilo moguće proveriti:
+1115	Ipak sačuvati?
+1116	Ispravite ključ – ili ispraznite polje da biste zadržali prethodni.
+1117	Audit (dugme pored „Izaberi fasciklu…“): prikazuje sve što pravi probleme na izabranom odredištu arhiviranja – smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepunjene i previše duboko ugnežđene fascikle, prazne fascikle i datoteke dostupne samo na mreži (npr. OneDrive čuvari mesta). Najpre se rasklapaju kriterijumi audita; pokreće se dugmetom „OK – pokreni audit“. Ništa ne menja.
+1118	Provera pristupa (podešavanje u prozoru zupčanika): audit dodatno probno otvara svaku datoteku i fasciklu i prijavljuje šta više ne postoji, šta je u upotrebi, šta se ne može pročitati ili izmeniti. Sporije; preporučuje se pre većih izmena.
+1119	Kriterijumi audita: odredišta arhiviranja, profil, ograničenja i fascikla za odlaganje su sklopljeni; red prikazuje samo važeće vrednosti. „Audit“ ih rasklapa radi potvrde, „Izmeni…“ radi prilagođavanja bez novog audita; „Otkaži“ vraća prethodno stanje.
+1120	Sačuvana lista nalaza: rezultat audita se čuva po fascikli i odmah je ponovo dostupan posle ponovnog pokretanja; izmene se u njoj ažuriraju.
+1121	Datoteka rezultata: ime datoteke u statusnoj traci može se kliknuti i otvara datoteku; desni taster miša nudi „Prikaži u fascikli“ i „Kopiraj putanju“.
+1122	Zupčanik: jezik, provera pristupa prilikom audita, fascikla karantina i njeno ponašanje, podrazumevana vrednost za „Maks. ime datoteke“, „Uvek prikaži sve funkcije“, API ključ (proverava se kod Anthropic-a pri unosu i čuvanju) i model za skraćivanje pomoću VI, kao i fascikla za datoteke rezultata.
+1123	① Podaci za arhivu
+1124	② Kriterijumi audita
+1125	Podešavanja: jezik, provera pristupa prilikom audita, fascikla karantina i njeno ponašanje, podrazumevane vrednosti, VI ključ i fascikla za datoteke rezultata.
+1126	Ponovo učitava fasciklu i prikazuje sve što pravi probleme na odredištu arhiviranja: smeće, nedozvoljena imena, predugačke putanje i imena, prevelike datoteke, prepunjene i previše duboko ugnežđene fascikle, prazne fascikle, datoteke dostupne samo na mreži. Ništa ne menja.\n\nNajpre se rasklapaju kriterijumi audita (odredišta arhiviranja i ograničenja); „OK – pokreni audit“ ga pokreće.
+1127	Kriterijumi prema kojima audit proverava. Kliknite da biste ih videli ili izmenili.
+1128	Prilikom audita svaka datoteka se dodatno probno otvara. Uključivanje i isključivanje u prozoru zupčanika.
+1129	Izmeni…
+1130	Rasklapa kriterijume audita. Izmene odmah deluju na prikazanu listu nalaza – bez novog učitavanja.
+1131	OK – pokreni audit
+1132	Primenjuje kriterijume, sklapa ih i pokreće audit. Audit ponovo učitava fasciklu i ništa ne menja.
+1133	Primeni
+1134	Primenjuje kriterijume i sklapa ih. Prikazana lista nalaza je već prilagođena – bez novog učitavanja.
+1135	Vraća kriterijume na stanje u trenutku rasklapanja i sklapa ih.
+1136	Kriterijumi audita: gde će podaci kasnije biti arhivirani i koja ograničenja tamo važe. Svako označeno odredište donosi svoja ograničenja (veličina datoteke, dužina putanje, dubina fascikli); kod više odredišta važi najstrože ograničenje. Pored svakog ograničenja piše odakle potiče (pokazivač miša prikazuje proračun). Ručno izmenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost.\n\nSklopljen, red prikazuje samo važeće vrednosti; kliknite da biste ga rasklopili. Ograničenja važe i za funkcije pod ③.
+1137	Otklonite probleme koje je audit pronašao ili pokrenite dodatne provere: najpre izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije i fascikla karantina pojavljuju se samo ako se odnose na izabranu funkciju. Dodatne, ređe korišćene funkcije otvara „Prikaži još funkcija…“ na listi.
+1138	Unesite, nalepite ili prevucite fasciklu ovde ili je izaberite preko „Izaberi fasciklu…“ – zatim pritisnite „Audit“.
+1139	① Izaberite podatke za arhivu – unesite, prevucite iz Istraživača ili „Izaberi fasciklu…“
+1140	② Pritisnite „Audit“, proverite kriterijume audita i potvrdite sa „OK – pokreni audit“
+1141	③ Otklonite pronađene probleme pomoću funkcije – ili desnim tasterom miša na listi
+1142	Audit ništa ne menja. Izmene su moguće samo preko ③, i tamo tek nakon potvrde.
+1143	Prikaži u fascikli
+1144	Audit ponovo učitava fasciklu i ništa ne menja.
+1145	Provera pristupa svakoj datoteci: uključena (zupčanik).
+1146	Provera pristupa svakoj datoteci: isključena (zupčanik).
+1147	Izmene odmah deluju na prikazanu listu nalaza – bez novog učitavanja. „Otkaži“ vraća prethodno stanje.
+1148	Nije označeno nijedno odredište arhiviranja
+1149	Odredište arhiviranja: {0}
+1150	Putanja {0}
+1151	Ime {0}
+1152	Datoteka {0} GB
+1153	{0} po fascikli
+1154	Dubina {0}
+1155	Fascikla za odlaganje: {0}
+1156	Profil: {0}
+1157	sa proverom pristupa
+1158	Kliknite da biste videli ili izmenili kriterijume.
+1159	Prikazuje šta program trenutno radi. Posle pokretanja ovde se pojavljuje ime datoteke rezultata: klik je otvara, desni taster miša nudi „Prikaži u fascikli“ i „Kopiraj putanju“.
+1160	Datoteka više ne postoji:\r\n{0}
+1161	Datoteka rezultata
+1162	Lista nalaza više ne odgovara ograničenjima – za osvežavanje pokrenite „Audit“.
+1163	Učitana je sačuvana lista nalaza od {0} i ponovo procenjena sa trenutnim ograničenjima – bez novog učitavanja. Za osvežavanje pokrenite „Audit“.
+1164	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Audit“.
+1169	To je moguće samo u listi nalaza, a ne u listi rezultata.\r\n\r\nNajpre sprovedite „Audit“.
