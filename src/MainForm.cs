@@ -82,7 +82,6 @@ namespace ToxArchiv
         CachedScan cached;
         string lastCsv;
         readonly string exeDir = Application.StartupPath;
-        List<KeyValuePair<string, string>> abbr;
 
         public string AutoPath, ShotFile, ShotDialog;
 
@@ -526,7 +525,6 @@ namespace ToxArchiv
             valTimer.Tick += delegate { valTimer.Stop(); ValidateAsync(); };
             uiTimer.Interval = 150;
             uiTimer.Tick += delegate { if (busy) lblStatus.Text = progress.Text; };
-            abbr = Rules.LoadAbbr(exeDir);
         }
 
         // ---------- Einstellungen und Quarantäne-Ordner ----------
@@ -1873,6 +1871,8 @@ namespace ToxArchiv
                         AiNames ai = fn != Fn.Repair && cbAi.Checked ? new AiNames() : null;
                         Func<Progress, List<Proposal>> plan = delegate (Progress p)
                         {
+                            // Abkürzungsliste zum Zeitpunkt der Planung – Änderungen wirken ohne Neustart
+                            var abbr = Abbr.Active();
                             return fn == Fn.Repair ? Engine.PlanRepair(recs, p) : fn == Fn.Names ? Engine.PlanShortNames(recs, opt, abbr, p, ai) : Engine.PlanShortPaths(recs, opt, abbr, p, ai);
                         };
                         RunBg("Erzeuge Vorschläge …", delegate (Progress p) { props = plan(p); }, delegate
@@ -2320,7 +2320,7 @@ namespace ToxArchiv
                         if (ShotDialog.Length > 10) numName.Value = int.Parse(ShotDialog.Substring(10));
                         Options o = LimitOptions(scanOpt);
                         List<Rec> recs = Scanner.Reevaluate(scan.Recs, scan.Index, o);
-                        var abbr = Rules.LoadAbbr(exeDir);
+                        var abbr = Abbr.Active();
                         var ai = new AiNames();
                         Engine.PlanShortNames(recs, o, abbr, new Progress(), ai);
                         ai.Collecting = false;
@@ -2522,7 +2522,7 @@ namespace ToxArchiv
             Options opt = null;
             RenameSelected(sel, L.T("Dateinamen kürzen"), delegate (Progress p)
                 {
-                    return Engine.PlanShortNames(recs, opt, abbr, p);
+                    return Engine.PlanShortNames(recs, opt, Abbr.Active(), p);
                 },
                 "Gekürzt wird auf die oben eingestellte Länge „Max. Dateiname“ (ohne Dateiendung). Nicht automatisch kürzbare Namen sind nicht angehakt.",
                 "Für die markierten Einträge gibt es nichts zu kürzen.",
