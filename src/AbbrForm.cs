@@ -625,6 +625,7 @@ namespace ToxArchiv
             cbRejected.CheckedChanged += delegate { ApplyIdeaView(true); };
             // bei jedem Wechsel neu: in der Liste gelöschte Wörter erscheinen wieder als Idee
             Tabs.SelectedIndexChanged += delegate { if (Tabs.SelectedTab == pageIdeas) { if (ideasLoaded) ApplyIdeaView(true); else LoadIdeasOnce(); } };
+            FormClosed += delegate { if (aiProgress != null) aiProgress.Cancel = true; };
         }
 
         /// <summary>Öffnet die Registerkarte „Ideen“.</summary>
@@ -716,12 +717,13 @@ namespace ToxArchiv
             if (targets.Count == 0) { UiUtil.Box(this, "Bitte zuerst Wörter markieren.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             List<string> words = targets.Select(i => i.Word).ToList();
             bool asked = Claude.AskFirst;
-            if (asked && UiUtil.Box(this, L.F("{0} Wörter werden an Claude gesendet – nur die Wörter, keine Namen und keine Pfade.", words.Count) + "\r\n\r\n" + L.T("Fortfahren?"),
+            if (asked && UiUtil.Box(this, AiConsentText(words.Count) + "\r\n\r\n" + L.T("Fortfahren?"),
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             foreach (Control c in ideaButtons) c.Enabled = false;
             UseWaitCursor = true;
             lblIdeaStatus.Text = L.F("Frage Claude nach Abkürzungen … {0} von {1}", 0, words.Count);
             var p = new Progress();
+            aiProgress = p;
             string lang = L.Current;
             System.Threading.Tasks.Task.Run(delegate
             {
@@ -729,24 +731,32 @@ namespace ToxArchiv
                 string err;
                 try { err = Claude.SuggestAbbr(words, lang, p, out res); }
                 catch (Exception ex) { err = ex.Message; res = new Dictionary<string, KeyValuePair<string, string>>(); }
+                // bezahlte Vorschläge sofort merken – auch wenn das Fenster inzwischen geschlossen wurde
+                foreach (var kv in res) WordStats.SetDraft(kv.Key, kv.Value.Key, IdeaOrigin.Ai);
                 if (IsDisposed || !IsHandleCreated) return;
-                // Vorschläge auch dann merken, wenn das Fenster inzwischen geschlossen wurde
                 try { BeginInvoke((Action)delegate { ShowAiResult(words, asked, res, err); }); }
-                catch (InvalidOperationException) { foreach (var kv in res) WordStats.SetDraft(kv.Key, kv.Value.Key, IdeaOrigin.Ai); }
+                catch (InvalidOperationException) { }
             });
+        }
+
+        // laufende KI-Anfrage: beim Schließen des Fensters keine weiteren Pakete mehr senden
+        Progress aiProgress;
+
+        /// <summary>Text der Rückfrage vor dem Senden an Claude.</summary>
+        internal static string AiConsentText(int n)
+        {
+            return L.F("{0} Wörter werden an Claude gesendet – nur die Wörter und die eingeschalteten Abkürzungen als Vorbild, keine Namen und keine Pfade.", n);
         }
 
         void ShowAiResult(List<string> words, bool asked, Dictionary<string, KeyValuePair<string, string>> res, string err)
         {
             foreach (Control c in ideaButtons) c.Enabled = true;
             UseWaitCursor = false;
-            foreach (var kv in res)
-            {
-                WordStats.SetDraft(kv.Key, kv.Value.Key, IdeaOrigin.Ai);
-                aiNotes[kv.Key] = kv.Value.Value;
-            }
+            aiProgress = null;
+            foreach (var kv in res) aiNotes[kv.Key] = kv.Value.Value;
             string st = L.F("{0} Vorschläge von Claude erhalten.", res.Count);
-            if (!asked) st = L.F("{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", words.Count) + " " + st;
+            // „gesendet“ nur, wenn die Anfrage durchging (ohne Schlüssel oder bei Fehler im ersten Paket wurde nichts gesendet)
+            if (!asked && (err == null || res.Count > 0)) st = L.F("{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", words.Count) + " " + st;
             lblIdeaStatus.Text = st;
             ApplyIdeaView(true);
             if (err != null) UiUtil.Box(this, err, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);

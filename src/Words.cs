@@ -154,6 +154,57 @@ namespace ToxArchiv
                     }
             }
             catch (Exception) { }
+            // ein Ordner, der in einem anderen gezählten liegt, zählt nicht (z. B. Datei eines anderen Programmfensters oder fehlgeschlagenes Löschen)
+            foreach (Folder f in folders.Where(f => folders.Any(g => g != f && IsUnder(f.Info.Root, g.Info.Root))).ToList()) DeleteFolder(f);
+        }
+
+        // Stand der Platte neu lesen (andere Programmfenster schreiben in denselben Ordner) – im Testlauf ohne Schreiben gilt der Speicher
+        static void Fresh()
+        {
+            if (!Settings.ReadOnly) folders = null;
+            EnsureLoaded();
+        }
+
+        // herausgenommene Ordner: Wurzel TAB Zeitpunkt (Ticks); sie kommen erst durch neues Einlesen zurück
+        const string RemovedFile = "herausgenommen.txt";
+
+        static Dictionary<string, DateTime> ReadRemoved()
+        {
+            var r = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                string f = Path.Combine(Dir(), RemovedFile);
+                if (File.Exists(f))
+                    foreach (string line in File.ReadAllLines(f, Encoding.UTF8))
+                    {
+                        string[] p = line.Split('\t');
+                        long t;
+                        if (p.Length >= 2 && long.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out t)) r[Norm(p[0])] = new DateTime(t);
+                    }
+            }
+            catch (Exception) { }
+            return r;
+        }
+
+        static void WriteRemoved(Dictionary<string, DateTime> r)
+        {
+            if (Settings.ReadOnly) return;
+            try
+            {
+                Directory.CreateDirectory(Dir());
+                var sb = new StringBuilder();
+                foreach (var kv in r) sb.Append(kv.Key).Append('\t').Append(kv.Value.Ticks.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+                WriteAtomic(Path.Combine(Dir(), RemovedFile), sb.ToString());
+            }
+            catch (Exception) { }
+        }
+
+        static void WriteAtomic(string file, string text)
+        {
+            string tmp = file + ".tmp";
+            File.WriteAllText(tmp, text, new UTF8Encoding(false));
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(tmp, file);
         }
 
         // Kopfzeile: Wurzel TAB Zeit (Ticks) TAB Anzahl Namen; danach je Wort: Wort TAB Namen TAB davon zu lang
@@ -189,10 +240,7 @@ namespace ToxArchiv
                   .Append(fo.Info.Names.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
                 foreach (Idea i in fo.Words)
                     sb.Append(i.Word).Append('\t').Append(i.Names.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(i.TooLong.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
-                string tmp = fo.File + ".tmp";
-                File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
-                if (File.Exists(fo.File)) File.Delete(fo.File);
-                File.Move(tmp, fo.File);
+                WriteAtomic(fo.File, sb.ToString());
             }
             catch (Exception) { }
         }
@@ -204,10 +252,14 @@ namespace ToxArchiv
             try { File.Delete(fo.File); } catch (Exception) { }
         }
 
-        static Dictionary<string, Decision> Decisions()
+        /// <summary>In diesem Programm geänderte, noch nicht gespeicherte Entscheidungen (Wörter).</summary>
+        static readonly HashSet<string> pending = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // ok = false: Datei vorhanden, aber nicht lesbar – dann darf sie auch nicht überschrieben werden
+        static Dictionary<string, Decision> ReadDecisions(out bool ok)
         {
-            if (decisions != null) return decisions;
-            decisions = new Dictionary<string, Decision>(StringComparer.OrdinalIgnoreCase);
+            var r = new Dictionary<string, Decision>(StringComparer.OrdinalIgnoreCase);
+            ok = true;
             try
             {
                 string f = Path.Combine(Dir(), DecisionsFile);
@@ -218,10 +270,23 @@ namespace ToxArchiv
                         if (p.Length < 4 || p[0].Length == 0) continue;
                         int o;
                         int.TryParse(p[3], out o);
-                        decisions[p[0]] = new Decision { Rejected = p[1] == "1", Draft = p[2], Origin = (IdeaOrigin)o };
+                        r[p[0]] = new Decision { Rejected = p[1] == "1", Draft = p[2], Origin = (IdeaOrigin)o };
                     }
             }
-            catch (Exception) { }
+            catch (Exception) { ok = false; }
+            return r;
+        }
+
+        // Stand der Platte plus die eigenen, noch nicht gespeicherten Entscheidungen
+        static Dictionary<string, Decision> Decisions()
+        {
+            if (decisions != null && Settings.ReadOnly) return decisions;
+            bool ok;
+            Dictionary<string, Decision> disk = ReadDecisions(out ok);
+            if (!ok && decisions != null) return decisions;
+            if (decisions != null)
+                foreach (string w in pending) { Decision d; if (decisions.TryGetValue(w, out d)) disk[w] = d; }
+            decisions = disk;
             return decisions;
         }
 
@@ -230,13 +295,19 @@ namespace ToxArchiv
             if (Settings.ReadOnly) return;
             try
             {
+                bool ok;
+                Dictionary<string, Decision> disk = ReadDecisions(out ok);
+                if (!ok) return;   // nicht lesbar (z. B. gerade von einem anderen Fenster geöffnet): beim nächsten Speichern erneut
+                foreach (string w in pending) { Decision d; if (decisions.TryGetValue(w, out d)) disk[w] = d; }
                 Directory.CreateDirectory(Dir());
                 var sb = new StringBuilder();
-                foreach (var kv in decisions)
+                foreach (var kv in disk)
                     if (kv.Value.Rejected || kv.Value.Draft.Length > 0)
                         sb.Append(kv.Key).Append('\t').Append(kv.Value.Rejected ? "1" : "0").Append('\t').Append(kv.Value.Draft.Replace("\t", " "))
                           .Append('\t').Append(((int)kv.Value.Origin).ToString(CultureInfo.InvariantCulture)).Append("\r\n");
-                File.WriteAllText(Path.Combine(Dir(), DecisionsFile), sb.ToString(), new UTF8Encoding(false));
+                WriteAtomic(Path.Combine(Dir(), DecisionsFile), sb.ToString());
+                decisions = disk;
+                pending.Clear();
             }
             catch (Exception) { }
         }
@@ -253,10 +324,17 @@ namespace ToxArchiv
             int names = sc.Index != null ? sc.Index.Entries.Count(e => !e.Junk) : sc.Recs.Count;
             lock (sync)
             {
-                EnsureLoaded();
+                Fresh();
                 // liegt der Ordner in einem schon gezählten, bleibt es bei dessen Zahlen
                 if (folders.Any(f => IsUnder(root, f.Info.Root))) return;
                 foreach (Folder f in folders.Where(f => IsUnder(f.Info.Root, root) || Same(f.Info.Root, root)).ToList()) DeleteFolder(f);
+                // neu eingelesen: ein früheres „Herausnehmen“ dieses Ordners (und der Ordner darin) gilt nicht mehr
+                Dictionary<string, DateTime> removed = ReadRemoved();
+                if (removed.Keys.Any(k => Same(k, root) || IsUnder(k, root)))
+                {
+                    foreach (string k in removed.Keys.Where(k => Same(k, root) || IsUnder(k, root)).ToList()) removed.Remove(k);
+                    WriteRemoved(removed);
+                }
                 var fo = new Folder
                 {
                     Info = new FolderInfo { Root = Norm(root), Time = DateTime.Now, Names = names },
@@ -268,13 +346,16 @@ namespace ToxArchiv
             }
         }
 
-        /// <summary>Nimmt einen Ordner aus der Zählung heraus.</summary>
+        /// <summary>Nimmt einen Ordner aus der Zählung heraus – bis er neu eingelesen wird.</summary>
         public static void Remove(string root)
         {
             lock (sync)
             {
-                EnsureLoaded();
+                Fresh();
                 foreach (Folder f in folders.Where(f => Same(f.Info.Root, root)).ToList()) DeleteFolder(f);
+                Dictionary<string, DateTime> removed = ReadRemoved();
+                removed[Norm(root)] = DateTime.Now;
+                WriteRemoved(removed);
             }
         }
 
@@ -282,20 +363,28 @@ namespace ToxArchiv
         {
             lock (sync)
             {
-                EnsureLoaded();
+                Fresh();
                 return folders.Select(f => f.Info).OrderBy(i => i.Root, StringComparer.CurrentCultureIgnoreCase).ToList();
             }
         }
 
-        /// <summary>Wertet gespeicherte Befundlisten aus, für deren Ordner es noch keine Zählung gibt (z. B. aus der Zeit vor dem Ideenspeicher).</summary>
+        /// <summary>
+        /// Wertet gespeicherte Befundlisten aus, für deren Ordner es noch keine Zählung gibt (z. B. aus der Zeit vor dem Ideenspeicher).
+        /// Herausgenommene Ordner bleiben draußen, solange ihre Befundliste nicht neuer ist als das Herausnehmen.
+        /// </summary>
         public static void FillFromCaches()
         {
-            List<string> roots = ScanCache.Roots();
-            foreach (string root in roots)
+            List<KeyValuePair<string, DateTime>> roots = ScanCache.RootTimes();
+            Dictionary<string, DateTime> removed;
+            lock (sync) removed = ReadRemoved();
+            foreach (var rt in roots)
             {
+                string root = rt.Key;
+                DateTime when;
+                if (removed.TryGetValue(Norm(root), out when) && rt.Value <= when) continue;
                 lock (sync)
                 {
-                    EnsureLoaded();
+                    Fresh();
                     if (folders.Any(f => Same(f.Info.Root, root) || IsUnder(root, f.Info.Root))) continue;
                 }
                 CachedScan cs = ScanCache.Load(root, true);
@@ -311,7 +400,7 @@ namespace ToxArchiv
             var best = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             lock (sync)
             {
-                EnsureLoaded();
+                Fresh();
                 Dictionary<string, Decision> dec = Decisions();
                 foreach (Folder f in folders)
                     foreach (Idea w in f.Words)
@@ -342,6 +431,7 @@ namespace ToxArchiv
                 Decision d;
                 if (!Decisions().TryGetValue(word, out d)) decisions[word] = d = new Decision();
                 d.Rejected = on;
+                pending.Add(word);
                 SaveDecisions();
             }
         }
@@ -355,6 +445,7 @@ namespace ToxArchiv
                 if (!Decisions().TryGetValue(word, out d)) decisions[word] = d = new Decision();
                 d.Draft = (draft ?? "").Trim();
                 d.Origin = d.Draft.Length == 0 ? IdeaOrigin.None : origin;
+                pending.Add(word);
                 SaveDecisions();
             }
         }
@@ -362,7 +453,7 @@ namespace ToxArchiv
         /// <summary>Verwirft die zwischengespeicherten Daten; beim nächsten Zugriff wird neu gelesen.</summary>
         public static void Reload()
         {
-            lock (sync) { folders = null; decisions = null; }
+            lock (sync) { folders = null; decisions = null; pending.Clear(); }
         }
     }
 }
