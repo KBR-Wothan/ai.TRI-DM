@@ -1,56 +1,88 @@
-# Abkürzungsliste im Programm pflegen – Kurzbeschreibung
+# Abkürzungsliste und Ideenspeicher im Programm – Beschreibung
 
-Stand: 2026-12-08, zur Freigabe
+Stand: 2026-12-08, zur Freigabe. Umfang: Version 1.6, gebaut in zwei Schritten.
 
 ## Anlass und Ziel
 
-Heute steht die Abkürzungsliste in `abkuerzungen.txt` neben der exe (`Langform=Kurzform`, `#` = Kommentar). Das Programm liest sie nur beim Start, die Datei liegt im öffentlichen GitHub-Projekt, und die KI kennt sie nicht.
+Heute steht die Abkürzungsliste in `abkuerzungen.txt` neben der exe (`Langform=Kurzform`, `#` = Kommentar). Das Programm liest sie nur beim Start, die Datei liegt im öffentlichen GitHub-Projekt, und die KI kennt sie nicht. Welche Abkürzungen sich lohnen würden, sieht man nur zufällig beim Kürzen.
 
-Ziel (Wunsch des Users): Die Liste ist **zentral im Programm** einsehbar, erweiterbar und änderbar, und **beim Kürzen** lassen sich neue Abkürzungen direkt aus den Vorschlägen anlegen.
+Wünsche des Users:
+1. Die Liste ist **zentral im Programm** einsehbar, erweiterbar und änderbar.
+2. **Beim Kürzen** lassen sich neue Abkürzungen direkt aus den Vorschlägen anlegen.
+3. Ein **Ideenspeicher** sammelt die langen Wörter aus allen eingelesenen Ordnern mit ihrer Häufigkeit; daraus arbeitet man Abkürzungen von Hand ab oder gibt KI-Vorschläge frei bzw. passt sie an.
+4. Ob vor jeder Übertragung an die KI nachgefragt wird, ist **zentral einstellbar** (der User braucht die Rückfrage nicht, andere schon).
 
 ## Ziele, Nicht-Ziele, was nicht passieren darf
 
-- **Ziele:** Liste ansehen, suchen, anlegen, ändern, ein- und ausschalten, löschen; Abkürzung aus einem Vorschlag heraus anlegen; Änderungen wirken sofort, ohne Neustart.
-- **Nicht-Ziele (vorerst):** Lernen aus von Hand geänderten Namen; eigene Listen je Profil; frei einstellbare Reihenfolge (es bleibt: längste Langform zuerst).
-- **Darf nicht passieren:** Beim Neuberechnen gehen Häkchen oder von Hand geänderte Namen verloren; das Neuberechnen löst ungefragt einen KI-Abruf aus; eigene Kürzel landen im öffentlichen Projekt; die vorhandene Liste geht bei der Umstellung verloren.
+- **Ziele:** Liste ansehen, suchen, anlegen, ändern, ein- und ausschalten, löschen; Abkürzung aus einem Vorschlag heraus anlegen; Änderungen wirken sofort, ohne Neustart; Ideenspeicher zeigt, welche Abkürzungen am meisten bringen; Rückfrage vor dem Senden an die KI ein- und ausschaltbar.
+- **Nicht-Ziele (vorerst):** Lernen aus von Hand geänderten Namen; eigene Abkürzungslisten je Profil; frei einstellbare Reihenfolge (es bleibt: längste Langform zuerst).
+- **Darf nicht passieren:** Beim Neuberechnen gehen Häkchen oder von Hand geänderte Namen verloren; das Programm sendet ungefragt etwas an die KI, wenn die Rückfrage eingeschaltet ist; eigene Kürzel oder gezählte Wörter landen im öffentlichen Projekt; die vorhandene Liste geht bei der Umstellung verloren; ein Ordner zählt doppelt.
 
-## Varianten für „beim Kürzen hinzufügen“
+## Varianten
 
-1. Rechtsklick auf einen Vorschlag → „Abkürzung anlegen…“ (kleines Fenster, Wort aus dem alten Namen wählen, Kurzform eintippen).
-2. Lernen aus Handänderungen (Programm erkennt ersetzte Wörter und bietet sie an).
-3. Knopf „Abkürzungen…“ im Vorschlagsfenster, öffnet die zentrale Liste.
+**Beim Kürzen hinzufügen** (entschieden vom User: 1 und 3)
+1. Rechtsklick auf einen Vorschlag → „Abkürzung anlegen…“. **Gewählt.**
+2. Lernen aus Handänderungen. Später möglich.
+3. Knopf „Abkürzungen…“ im Vorschlagsfenster. **Gewählt.**
 
-**Gewählt: 1 und 3 zusammen** (User). 1 ist der schnelle Weg für ein einzelnes Wort, 3 der Weg zur ganzen Liste; beide nutzen dieselbe Neuberechnung. 2 kann später folgen.
+**Bestand für den Ideenspeicher** (entschieden vom User: B)
+- A: nur der gerade eingelesene Ordner – einfach, aber kein Gedächtnis.
+- B: alle je eingelesenen Ordner, je Ordner gespeichert und zusammengezählt. **Gewählt**, weil Abkürzungen über viele Archive hinweg lohnen sollen.
 
-## Festlegungen
+## Schritt 1: Abkürzungsliste
 
-**Zentrales Fenster „Abkürzungen“**, erreichbar über
+**Fenster „Abkürzungen“, Registerkarte „Liste“.** Erreichbar über
 - das Zahnrad (neue Gruppe „Abkürzungen“: Anzahl der Einträge, Knopf „Bearbeiten…“),
 - einen Link „Abkürzungen…“ in ③, wenn „Ändere überlange Dateinamen“ oder „Ändere überlange Pfade“ gewählt ist,
 - den Knopf „Abkürzungen…“ im Vorschlagsfenster (nur bei Namen und Pfaden, nicht bei „Repariere Namen“ oder Verweisen).
 
-Inhalt: Tabelle mit den Spalten An, Langform, Kurzform, spart (Zeichen), Herkunft („ab Werk“, „ab Werk, geändert“, „eigene“); Suchfeld; Neu, Löschen, Importieren…, Exportieren…; Feld „Ausprobieren“ (Testname, Länge vorbelegt mit „Max. Dateiname“ aus dem Hauptfenster, zeigt das Ergebnis und die angewendeten Regeln wie die Spalte „Herkunft“); „Abkürzungen ab Werk wiederherstellen“; Speichern, Abbrechen.
+Inhalt: Tabelle mit An, Langform, Kurzform, spart (Zeichen), Herkunft („ab Werk“, „ab Werk, geändert“, „eigene“, „aus Ideenspeicher“); Suchfeld; Neu, Löschen, Importieren…, Exportieren…; Feld „Ausprobieren“ (Testname, Länge vorbelegt mit „Max. Dateiname“ aus dem Hauptfenster; zeigt Ergebnis und angewendete Regeln wie die Spalte „Herkunft“); „Abkürzungen ab Werk wiederherstellen“; Speichern, Abbrechen.
 
 Prüfungen beim Eintragen: Kurzform kürzer als Langform (leere Kurzform = Wort weglassen); jede Langform nur einmal (Groß-/Kleinschreibung egal); keine in Dateinamen verbotenen Zeichen und kein `=` oder `|`.
 
-**Fenster „Abkürzung anlegen“** (Rechtsklick im Vorschlagsfenster): Auswahlfeld mit den Wörtern des alten Namens (längste zuerst, mehrere Wörter eintippbar), Feld Kurzform, Anzeige „spart n Zeichen · betrifft n weitere Vorschläge“. „Anlegen“ speichert in die Liste.
+**Fenster „Abkürzung anlegen“** (Rechtsklick im Vorschlagsfenster): Auswahlfeld mit den Wörtern des alten Namens (längste zuerst; mehrere Wörter eintippbar), Feld Kurzform, Anzeige „spart n Zeichen · betrifft n weitere Vorschläge“. „Anlegen“ speichert in die Liste.
 
-**Neuberechnung im Vorschlagsfenster** nach „Anlegen“ oder nach dem Schließen der zentralen Liste: alle Vorschläge neu planen; von Hand geänderte Namen und Häkchen bleiben erhalten. Kein neuer KI-Abruf: Vorhandene KI-Vorschläge werden weiterverwendet; passt ein Name dank der neuen Abkürzung ohne Abschneiden, gilt der Regel-Vorschlag.
+**Neuberechnung im Vorschlagsfenster** nach „Anlegen“ oder nach dem Schließen der zentralen Liste: alle Vorschläge neu planen; von Hand geänderte Namen und Häkchen bleiben erhalten. Kein neuer KI-Abruf: vorhandene KI-Vorschläge werden weiterverwendet; passt ein Name dank der neuen Abkürzung ohne Abschneiden, gilt der Regel-Vorschlag.
 
-**Speicherort:** in der Einstellungsdatei des Programms (ini). Beim ersten Start übernimmt das Programm eine vorhandene `abkuerzungen.txt` einmalig und benennt sie in `abkuerzungen (übernommen).txt` um, damit niemand mehr eine wirkungslose Datei bearbeitet. Ohne Datei gelten die Abkürzungen ab Werk aus dem Programm. Import und Export nutzen das bisherige Textformat. Die Datei wird aus dem GitHub-Projekt genommen und in `.gitignore` eingetragen.
+**Speicherort der Liste:** in der Einstellungsdatei des Programms (ini im Programmordner). Beim ersten Start übernimmt das Programm eine vorhandene `abkuerzungen.txt` einmalig – nur wenn die ini noch keine Liste enthält – und benennt sie in `abkuerzungen (übernommen).txt` um. Ohne Datei gelten die Abkürzungen ab Werk aus dem Programm. Import und Export nutzen das bisherige Textformat. Die Datei wird aus dem GitHub-Projekt genommen und in `.gitignore` eingetragen.
 
-**KI:** Die eingeschalteten Abkürzungen gehen bei der KI-Kürzung als eigenes Feld mit, und Claude soll sie verwenden. Die Anweisung an Claude bleibt fest (eine Zeile dazu). Texte, die beschreiben, was gesendet wird, werden angepasst: Rückfrage vor dem Senden, Hinweis bei „Mit KI kürzen“, Info-Fenster, README.
+**KI beim Kürzen:** Die eingeschalteten Abkürzungen gehen als eigenes Feld der Anfrage mit; Claude soll sie verwenden. Die feste Anweisung an Claude bekommt dafür eine Zeile.
 
-**Sonstiges:** Version 1.6; englische Übersetzungen; Info-Fenster um die Abkürzungsliste ergänzen.
+**Einstellung „Vor dem Senden an Claude nachfragen“** (Zahnrad, Gruppe „KI-Kürzung (Claude)“), ab Werk an. Gilt für jede Übertragung: Kürzen von Namen und KI-Vorschläge im Ideenspeicher. Aus: Das Programm sendet ohne Rückfrage und nennt in der Statuszeile, was gesendet wurde (z. B. „12 Namen an Claude gesendet“). Wie alle Einstellungen gilt sie für die Programminstallation: Wer das Programm aus demselben Ordner startet, teilt sie.
+
+Texte, die beschreiben, was gesendet wird und ob gefragt wird, werden angepasst: Rückfrage vor dem Senden, Hinweis bei „Mit KI kürzen“, Info-Fenster, README.
+
+## Schritt 2: Ideenspeicher
+
+**Fenster „Abkürzungen“, Registerkarte „Ideen“:** Tabelle mit Markierung, Wort, Namen (Anzahl Namen mit diesem Wort), davon zu lang, Vorschlag (änderbar), Herkunft des Vorschlags (KI / von Hand), Knöpfe Übernehmen und Verwerfen; Suchfeld; „Verworfene anzeigen“; „Gezählte Ordner…“; „KI-Vorschläge für markierte…“.
+
+- **Gezählt** werden Wörter ab 8 Buchstaben; reine Zahlen und Datumsangaben nicht. Jeder Name zählt je Wort einmal; Groß- und Kleinschreibung egal (angezeigt wird die häufigste Schreibweise). Datei- und Ordnernamen zählen beide.
+- **„davon zu lang“** = Namen, die in der jeweils letzten Befundliste des Ordners als „Überlanger Dateiname“ oder „Überlanger Pfad“ gemeldet sind (aktualisiert bei jedem Einlesen und jeder Neubewertung). Sortiert wird danach.
+- **Nicht angezeigt:** Wörter, die als Langform schon in der Abkürzungsliste stehen.
+- **Wann gezählt wird:** nach jedem „Einlesen & Auditieren“ automatisch; ein erneutes Einlesen ersetzt die Zahlen des Ordners. Beim ersten Öffnen werden alle vorhandenen Befundlisten ausgewertet, der Speicher ist also sofort gefüllt.
+- **Überlappende Ordner:** Liegt ein Ordner in einem schon gezählten (oder umgekehrt), zählt nur der größere. Wird ein Unterordner eines gezählten Ordners neu eingelesen, bleiben die Zahlen des größeren Ordners, bis dieser selbst neu eingelesen wird.
+- **Welche Namen bei „Überlanger Pfad“:** gezählt wird das Wort im Namen des gemeldeten Eintrags selbst (nicht in allen Ordnern darüber).
+- **„Gezählte Ordner…“:** Liste der Ordner mit Datum und Anzahl der Namen; einzelne Ordner lassen sich herausnehmen.
+- **KI-Vorschläge:** für die markierten Wörter. Gesendet werden nur diese Wörter (keine Namen, keine Pfade), mit Rückfrage gemäß der Einstellung oben. Eigene Anfrage mit eigener fester Anweisung (kurze, verständliche Abkürzung in der Sprache des Worts; vorhandene Abkürzungen der Liste als Vorbild), gleiches Modell und gleicher Schlüssel wie beim Kürzen.
+- **Übernehmen:** nur mit gültigem Vorschlag (gleiche Prüfungen wie in der Liste); das Wort wandert mit Herkunft „aus Ideenspeicher“ in die Liste und verschwindet aus den Ideen.
+- **Verwerfen:** blendet das Wort dauerhaft aus (z. B. Kunden- und Firmennamen); „Verworfene anzeigen“ holt es zurück.
+- **Speicherort:** Zählungen je Ordner und die Entscheidungen bei den Befundlisten unter `%LOCALAPPDATA%\CSS ArchiveManager`, also je Windows-Benutzer und nicht im Programmordner. Die übernommenen Abkürzungen selbst landen in der Liste der Installation.
+
+## Allgemein
+
+Version 1.6; englische Übersetzungen; Info-Fenster und README um Abkürzungsliste, Ideenspeicher und die neue Einstellung ergänzen.
 
 ## Dem Umsetzenden überlassen
 
-Genaues Layout der Fenster, Format der Einträge in der ini, Aufteilung des Namens in Wörter, Testmodi (Bildschirmfotos der neuen Fenster, Neuberechnung, Übernahme der alten Datei, KI-Anfrage mit Abkürzungen ohne echten Abruf).
+Genaues Layout der Fenster; Format der Einträge in der ini und der Zähldateien; Aufteilung der Namen in Wörter; Testmodi (Bildschirmfotos der neuen Fenster, Neuberechnung, Übernahme der alten Datei, Zählen und Überlappung, KI-Anfragen ohne echten Abruf).
 
 ## Festlegungen von Claude (nicht vom User entschieden)
 
-- Speicherort ini statt eigener Datei; Übernahme und Umbenennen der alten Datei; Herausnahme aus dem GitHub-Projekt.
-- KI bekommt die Liste mit (sendet mehr als heute: zusätzlich die Liste selbst).
+- Liste in der ini statt eigener Datei; Übernahme und Umbenennen der alten Datei; Herausnahme aus dem GitHub-Projekt.
+- KI bekommt beim Kürzen die Liste mit (sendet mehr als heute: zusätzlich die Liste selbst).
 - Abkürzungen ab Werk lassen sich ausschalten und löschen; „wiederherstellen“ holt fehlende und geänderte zurück.
 - Import ergänzt neue Einträge und überschreibt bei gleicher Langform die Kurzform; die Meldung nennt die Zahlen.
 - Leere Kurzform ist erlaubt und bedeutet „Wort weglassen“.
+- Rückfrage vor dem Senden ab Werk **an**; ohne Rückfrage nennt die Statuszeile, was gesendet wurde; die Einstellung gilt je Programminstallation.
+- Ideenspeicher: ab 8 Buchstaben, ohne Zahlen und Datumsangaben, Sortierung nach „davon zu lang“, Zählungen und Entscheidungen je Windows-Benutzer, KI nur auf Knopfdruck.
+- Reihenfolge: erst Schritt 1 (Liste, Anlegen beim Kürzen, Einstellung), dann Schritt 2 (Ideenspeicher).
