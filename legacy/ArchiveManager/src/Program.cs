@@ -159,7 +159,7 @@ namespace ToxArchiv
                             List<Proposal> props = plan();
                             if (ai != null && ai.Pending.Count > 0)
                             {
-                                string err = Claude.Shorten(ai, L.Current, p);
+                                string err = Claude.Shorten(ai, L.Current, abbr, p);
                                 if (err != null) { Console.Error.WriteLine(err); return 7; }
                                 ai.Collecting = false;
                                 props = plan();
