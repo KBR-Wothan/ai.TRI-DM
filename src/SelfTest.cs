@@ -298,6 +298,23 @@ namespace ToxArchiv
             Settings.Set(@"KIRueckfrage", true);
             Check(Claude.AskFirst, @"AskFirst: wieder an");
             Check(Claude.Instructions.Contains(@"""abbreviations"""), @"Anweisung nennt abbreviations");
+
+            // Ideenspeicher: KI-Vorschläge für einzelne Wörter (ohne echten Abruf)
+            string si = Claude.SuggestInput(new[] { @"Lohnsteuerbescheinigung" }, abbr, @"de");
+            Check(si.Contains(@"""words"":[""Lohnsteuerbescheinigung""]") && si.Contains(@"""abbreviations"":[{""long"":""Zusammenfassung"",""short"":""Zsfg""}]") && si.Contains(@"""note_language"":""de"""),
+                @"SuggestInput: Wörter, Abkürzungen als Vorbild (ohne Wörter zum Weglassen), Sprache (" + si + @")");
+            Check(Claude.SuggestInstructions.Contains(@"""words""") && Claude.SuggestInstructions.Contains(@"""note_language"""), @"Anweisung für Wortvorschläge");
+            string answer = @"{""items"":[" +
+                @"{""word"":""Lohnsteuerbescheinigung"",""short"":""LStB"",""note"":""übliche Abkürzung""}," +
+                @"{""word"":""Beitragsrechnung"",""short"":""Beitragsrechnungen"",""note"":""""}," +
+                @"{""word"":""Fremdwort"",""short"":""X"",""note"":""""}," +
+                @"{""word"":""Vertragsunterlagen"",""short"":""V/U"",""note"":""""}]}";
+            var asked = new[] { @"Lohnsteuerbescheinigung", @"Beitragsrechnung", @"Vertragsunterlagen" };
+            Dictionary<string, KeyValuePair<string, string>> res = Claude.ParseSuggestions(answer, asked, new List<AbbrEntry>());
+            Check(res.Count == 1 && res.ContainsKey(@"Lohnsteuerbescheinigung") && res[@"Lohnsteuerbescheinigung"].Key == @"LStB" && res[@"Lohnsteuerbescheinigung"].Value == @"übliche Abkürzung",
+                @"ParseSuggestions: nur gültige, angefragte Vorschläge (" + res.Count + @")");
+            Check(Claude.ParseSuggestions(answer, asked, new List<AbbrEntry> { E(@"lohnsteuerbescheinigung", @"Lst") }).Count == 0, @"ParseSuggestions: schon in der Liste → verworfen");
+            Check(Claude.ParseSuggestions(@"kein JSON", asked, new List<AbbrEntry>()).Count == 0, @"ParseSuggestions: unbrauchbare Antwort → nichts, keine Ausnahme");
         }
 
         // ---------- Bereich abbr: Abkürzungsliste in der ini ----------
