@@ -21,15 +21,18 @@ namespace ToxArchiv
     public static class SourceScan
     {
         public static List<IndexEntry> Scan(string sourceRoot, string sourceName, ExcludeRules rules,
-            bool downloadOnline, Progress p, List<string> warnings, List<string> skipped = null)
+            bool downloadOnline, Progress p, List<string> warnings, List<string> skipped = null,
+            List<string> unreadable = null)
         {
-            return Scan(sourceRoot, sourceName, rules, downloadOnline, p, warnings, skipped, null);
+            return Scan(sourceRoot, sourceName, rules, downloadOnline, p, warnings, skipped,
+                (Func<string, List<FsEntry>>)null, unreadable);
         }
 
-        // lister == null: echtes Dateisystem; Rückgabe null = Ordner nicht lesbar (Testhaken)
+        // lister == null: echtes Dateisystem; Rückgabe null = Ordner nicht lesbar (Testhaken).
+        // unreadable: nicht lesbare Ordner relativ zur Quelle, mit '/' am Ende ("" = die Quelle selbst).
         internal static List<IndexEntry> Scan(string sourceRoot, string sourceName, ExcludeRules rules,
             bool downloadOnline, Progress p, List<string> warnings, List<string> skipped,
-            Func<string, List<FsEntry>> lister)
+            Func<string, List<FsEntry>> lister, List<string> unreadable = null)
         {
             var result = new List<IndexEntry>();
             if (lister == null)
@@ -48,17 +51,21 @@ namespace ToxArchiv
                 };
             }
             int count = 0;
-            Walk(sourceRoot, "", sourceName, rules, p, warnings, skipped, lister, result, ref count);
+            Walk(sourceRoot, "", sourceName, rules, p, warnings, skipped, unreadable, lister, result, ref count);
             return result;
         }
 
         static void Walk(string dir, string relDir, string sourceName, ExcludeRules rules, Progress p,
-            List<string> warnings, List<string> skipped, Func<string, List<FsEntry>> lister,
+            List<string> warnings, List<string> skipped, List<string> unreadable, Func<string, List<FsEntry>> lister,
             List<IndexEntry> result, ref int count)
         {
             if (p != null && p.Cancel) throw new OperationCanceledException();
             var list = lister(dir);
-            if (list == null) return;
+            if (list == null)
+            {
+                if (unreadable != null) unreadable.Add(relDir.Length == 0 ? "" : relDir + "/");
+                return;
+            }
             foreach (var fe in list)
             {
                 if (p != null && p.Cancel) throw new OperationCanceledException();
@@ -77,7 +84,7 @@ namespace ToxArchiv
                 }
                 if (isDir)
                 {
-                    Walk(full, rel, sourceName, rules, p, warnings, skipped, lister, result, ref count);
+                    Walk(full, rel, sourceName, rules, p, warnings, skipped, unreadable, lister, result, ref count);
                     continue;
                 }
                 result.Add(new IndexEntry
@@ -141,7 +148,8 @@ namespace ToxArchiv
                 seen.Add(n.Rel);
                 if (n.Online) { IndexEntry ol; cs.Online.Add(lastCi.TryGetValue(n.Rel, out ol) ? ol : n); continue; }
                 IndexEntry o;
-                if (!lastCi.TryGetValue(n.Rel, out o)) cs.New.Add(n);
+                // auch neu: bisher nur als Cloud-Platzhalter bekannt – die Sicherung hatte nie eine Fassung
+                if (!lastCi.TryGetValue(n.Rel, out o) || o.Online) cs.New.Add(n);
                 else if (!string.Equals(o.Rel, n.Rel, StringComparison.Ordinal)
                     || o.Size != n.Size || o.WriteTime != n.WriteTime) cs.Changed.Add(n);
                 else cs.Unchanged.Add(n);
