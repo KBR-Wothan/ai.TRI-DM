@@ -447,4 +447,136 @@ namespace ToxArchiv
             return @"Zeilen: " + rows.Count + "\r\n" + @"Ergebnis: " + lastTry + "\r\n" + lastSteps + "\r\n";
         }
     }
+
+    /// <summary>Fenster „Abkürzung anlegen“ (Rechtsklick im Vorschlagsfenster): ein Wort des alten Namens abkürzen oder weglassen.</summary>
+    public class AbbrAddForm : Form
+    {
+        readonly ComboBox cbWord = new ComboBox();
+        readonly RadioButton rbShort = new RadioButton(), rbOmit = new RadioButton();
+        readonly TextBox txtShort = new TextBox();
+        readonly Label lblInfo = new Label(), lblErr = new Label();
+        readonly Proposal prop;
+        readonly List<Proposal> all;
+
+        /// <summary>Wörter eines Namens für die Auswahl: ab 3 Zeichen, mit mindestens einem Buchstaben, längste zuerst, ohne Dateiendung.</summary>
+        internal static List<string> Words(string name, bool isDir)
+        {
+            string stem = isDir ? name : Path.GetFileNameWithoutExtension(name);
+            var seen = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            return System.Text.RegularExpressions.Regex.Split(stem ?? "", @"[^\p{L}\p{N}]+")
+                .Where(w => w.Length >= 3 && w.Any(char.IsLetter) && seen.Add(w))
+                .Select((w, i) => new { w, i }).OrderByDescending(x => x.w.Length).ThenBy(x => x.i).Select(x => x.w).ToList();
+        }
+
+        /// <summary>Wie viele andere Vorschläge das Wort im alten Namen enthalten (ganze Wörter, Groß-/Kleinschreibung egal).</summary>
+        internal static int Affected(string word, List<Proposal> all, Proposal except)
+        {
+            word = (word ?? "").Trim();
+            if (word.Length == 0) return 0;
+            var re = new System.Text.RegularExpressions.Regex(Rules.W(word), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return all.Count(p => !ReferenceEquals(p, except) && re.IsMatch(p.OldName ?? ""));
+        }
+
+        /// <summary>Legt einen eigenen Eintrag an und speichert die Liste. Rückgabe: Fehlermeldung oder null. persisted = in der ini gespeichert.</summary>
+        internal static string Add(string word, string shortForm, out bool persisted)
+        {
+            persisted = false;
+            List<AbbrEntry> list = Abbr.Load();
+            var e = new AbbrEntry { Long = (word ?? "").Trim(), Short = (shortForm ?? "").Trim(), Source = AbbrSource.Own };
+            string err = Abbr.Check(list, e);
+            if (err != null) return err;
+            Abbr.Reclassify(e);
+            list.Add(e);
+            persisted = Abbr.Save(list);
+            return null;
+        }
+
+        public AbbrAddForm(Proposal p, List<Proposal> all)
+        {
+            prop = p; this.all = all;
+            Text = L.T("Abkürzung anlegen");
+            Font = new Font("Segoe UI", 9f);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            var tip = UiUtil.Tip();
+
+            var t = new TableLayoutPanel();
+            t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.ColumnCount = 2; t.Padding = new Padding(10);
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var lName = new Label();
+            lName.AutoSize = true; lName.MaximumSize = new Size(520, 0); lName.Margin = new Padding(3, 0, 3, 8);
+            lName.Text = L.T("Alter Name:") + " " + p.OldName;
+            t.Controls.Add(lName, 0, 0); t.SetColumnSpan(lName, 2);
+
+            var lw = UiUtil.Lbl("Wort:");
+            cbWord.DropDownStyle = ComboBoxStyle.DropDown; cbWord.Width = 300; cbWord.Margin = new Padding(3, 4, 3, 3);
+            foreach (string w in Words(p.OldName, p.IsDir)) cbWord.Items.Add(w);
+            if (cbWord.Items.Count > 0) cbWord.SelectedIndex = 0;
+            string wordHint = "Das Wort aus dem alten Namen, das abgekürzt oder weggelassen werden soll. Es lassen sich auch mehrere Wörter eintippen, z. B. „Kunde Nord“.";
+            UiUtil.Hint(tip, lw, wordHint); UiUtil.Hint(tip, cbWord, wordHint);
+            t.Controls.Add(lw, 0, 1); t.Controls.Add(cbWord, 1, 1);
+
+            var art = new FlowLayoutPanel();
+            art.AutoSize = true; art.WrapContents = false; art.Margin = new Padding(0);
+            rbShort.Text = L.T("abkürzen"); rbShort.AutoSize = true; rbShort.Checked = true; rbShort.Margin = new Padding(3, 5, 12, 3);
+            rbOmit.Text = L.T("weglassen"); rbOmit.AutoSize = true; rbOmit.Margin = new Padding(3, 5, 3, 3);
+            UiUtil.Hint(tip, rbShort, "Das Wort wird beim Kürzen zu langer Namen durch die Kurzform ersetzt.");
+            UiUtil.Hint(tip, rbOmit, "Das Wort fällt beim Kürzen zu langer Namen ersatzlos weg – nur solange der Name danach noch mindestens 6 Zeichen hat.");
+            art.Controls.Add(rbShort); art.Controls.Add(rbOmit);
+            t.Controls.Add(UiUtil.Lbl("Art:"), 0, 2); t.Controls.Add(art, 1, 2);
+
+            var lk = UiUtil.Lbl("Kurzform:");
+            txtShort.Width = 160; txtShort.Margin = new Padding(3, 4, 3, 3);
+            UiUtil.Hint(tip, lk, "Ersatz für das Wort; muss kürzer sein.");
+            UiUtil.Hint(tip, txtShort, "Ersatz für das Wort; muss kürzer sein.");
+            t.Controls.Add(lk, 0, 3); t.Controls.Add(txtShort, 1, 3);
+
+            lblInfo.AutoSize = true; lblInfo.Margin = new Padding(3, 8, 3, 3); lblInfo.ForeColor = SystemColors.GrayText;
+            t.Controls.Add(lblInfo, 0, 4); t.SetColumnSpan(lblInfo, 2);
+            lblErr.AutoSize = true; lblErr.MaximumSize = new Size(520, 0); lblErr.Margin = new Padding(3, 4, 3, 3); lblErr.ForeColor = Color.FromArgb(190, 30, 30);
+            t.Controls.Add(lblErr, 0, 5); t.SetColumnSpan(lblErr, 2);
+
+            var bottom = new FlowLayoutPanel();
+            bottom.FlowDirection = FlowDirection.RightToLeft; bottom.AutoSize = true; bottom.Dock = DockStyle.Fill; bottom.Margin = new Padding(0, 10, 0, 0);
+            var cancel = UiUtil.Btn("Abbrechen", null); cancel.DialogResult = DialogResult.Cancel;
+            var ok = UiUtil.Btn("Anlegen", delegate { Create(); });
+            ok.Font = new Font(Font, FontStyle.Bold);
+            UiUtil.Hint(tip, ok, "Speichert den Eintrag in der Abkürzungsliste und berechnet alle Vorschläge neu. Von Hand geänderte Namen und Häkchen bleiben.");
+            bottom.Controls.Add(cancel); bottom.Controls.Add(ok);
+            t.Controls.Add(bottom, 0, 6); t.SetColumnSpan(bottom, 2);
+            Controls.Add(t);
+            AcceptButton = ok; CancelButton = cancel;
+
+            cbWord.TextChanged += delegate { UpdateInfo(); };
+            txtShort.TextChanged += delegate { UpdateInfo(); };
+            rbOmit.CheckedChanged += delegate { txtShort.Enabled = !rbOmit.Checked; UpdateInfo(); };
+            Shown += delegate { txtShort.Focus(); };
+            UpdateInfo();
+        }
+
+        void UpdateInfo()
+        {
+            string w = cbWord.Text.Trim(), s = rbOmit.Checked ? "" : txtShort.Text.Trim();
+            int saves = Math.Max(0, w.Length - s.Length);
+            lblInfo.Text = L.F("spart {0} Zeichen · betrifft {1} weitere Vorschläge", saves, Affected(w, all, prop));
+            lblErr.Text = "";
+        }
+
+        void Create()
+        {
+            string w = cbWord.Text.Trim(), s = rbOmit.Checked ? "" : txtShort.Text.Trim();
+            if (!rbOmit.Checked && s.Length == 0) { lblErr.Text = L.T("Die Kurzform fehlt – oder als Art „weglassen“ wählen."); txtShort.Focus(); return; }
+            bool persisted;
+            string err = Add(w, s, out persisted);
+            if (err != null) { lblErr.Text = err; return; }
+            if (!persisted && !Settings.ReadOnly)
+                UiUtil.Box(this, L.T("Die Liste konnte nicht in der Einstellungsdatei im Programmordner gespeichert werden (keine Schreibrechte). Sie gilt nur bis zum Beenden des Programms."),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            DialogResult = DialogResult.OK;
+        }
+    }
 }
