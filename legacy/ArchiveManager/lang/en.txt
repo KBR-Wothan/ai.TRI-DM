@@ -882,3 +882,17 @@
 1339	{0} abbreviations and {1} words to omit enabled
 1340	Abbreviations…
 1341	Opens the abbreviation list – including the words that may be dropped when shortening. Changes apply the next time suggestions are generated.
+1342	Add abbreviation
+1343	Old name:
+1344	Word:
+1345	The word from the old name that should be abbreviated or omitted. You can also type several words, e.g. “Customer North”.
+1346	When shortening names that are too long, the word is replaced by the short form.
+1347	When shortening names that are too long, the word is dropped without replacement – only as long as the name still has at least 6 characters afterwards.
+1348	Type:
+1349	Short form:
+1350	Replacement for the word; must be shorter.
+1351	Add
+1352	Saves the entry in the abbreviation list and recalculates all suggestions. Manually changed names and checkmarks are kept.
+1353	saves {0} characters · affects {1} other suggestions
+1354	Opens the abbreviation list. After saving, all suggestions are recalculated; manually changed names and checkmarks are kept. Claude is not asked again.
+1355	Add abbreviation…

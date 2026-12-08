@@ -29,6 +29,7 @@ namespace ToxArchiv
                 {
                     case @"abbr": AbbrTests(tmp); break;
                     case @"ai": AiTests(); break;
+                    case @"merge": MergeTests(); break;
                     default: Check(false, @"unbekannter Bereich " + area); break;
                 }
             }
@@ -71,6 +72,60 @@ namespace ToxArchiv
         }
 
         static string Pairs(IEnumerable<AbbrEntry> list) { return string.Join(@"|", list.Select(e => e.Long + @"=" + e.Short)); }
+
+        // ---------- Bereich merge: Neuberechnung im Vorschlagsfenster ----------
+        static Proposal P(string old, string neu, Origin o, bool on)
+        {
+            return new Proposal { Dir = @"C:\Test", OldName = old, NewName = neu, Origin = o, Checked = on, Reason = @"Test" };
+        }
+
+        static void MergeTests()
+        {
+            var old = new List<Proposal>
+            {
+                P(@"A.txt", @"Hand.txt", Origin.Manual, true),
+                P(@"B.txt", @"b1.txt", Origin.Rules, false),
+                P(@"C.txt", @"c1.txt", Origin.Cut, true),
+                P(@"E.txt", @"e1.txt", Origin.Manual, true),
+            };
+            old[0].Suggested = @"a1.txt"; old[0].SuggestedOrigin = Origin.Rules;
+            var fresh = new List<Proposal>
+            {
+                P(@"A.txt", @"a2.txt", Origin.Rules, true),
+                P(@"B.txt", @"b2.txt", Origin.Rules, true),
+                P(@"C.txt", @"c2.txt", Origin.Rules, true),
+                P(@"D.txt", @"d2.txt", Origin.Rules, true),
+            };
+            List<Proposal> m = ProposalForm.Merge(old, fresh);
+            Func<string, Proposal> get = n => m.FirstOrDefault(x => x.OldName == n);
+            Check(m.Count == 5, @"Merge: 5 Zeilen (" + m.Count + @")");
+            Check(get(@"A.txt") != null && get(@"A.txt").NewName == @"Hand.txt" && get(@"A.txt").Origin == Origin.Manual && get(@"A.txt").Checked, @"Merge: Handänderung bleibt");
+            Check(get(@"A.txt") != null && get(@"A.txt").Suggested == @"a2.txt", @"Merge: Handzeile merkt sich den neuen Vorschlag");
+            Check(get(@"B.txt") != null && get(@"B.txt").NewName == @"b2.txt" && !get(@"B.txt").Checked, @"Merge: abgewähltes Häkchen bleibt aus");
+            Check(get(@"C.txt") != null && get(@"C.txt").NewName == @"c2.txt" && get(@"C.txt").Origin == Origin.Rules && get(@"C.txt").Checked, @"Merge: neuer Vorschlag mit Herkunft Regeln, Häkchen an");
+            Check(get(@"D.txt") != null, @"Merge: neue Zeile kommt dazu");
+            Check(get(@"E.txt") != null && get(@"E.txt").NewName == @"e1.txt" && get(@"E.txt").Origin == Origin.Manual, @"Merge: Handzeile ohne neue Planung bleibt");
+
+            var old2 = new List<Proposal> { P(@"F.txt", @"f1.txt", Origin.Rules, true), P(@"G.txt", @"G.txt", Origin.Cut, false) };
+            var fresh2 = new List<Proposal> { P(@"F.txt", @"F.txt", Origin.Rules, true), P(@"G.txt", @"g2.txt", Origin.Rules, true) };
+            List<Proposal> m2 = ProposalForm.Merge(old2, fresh2);
+            Check(!m2.First(x => x.OldName == @"F.txt").Checked, @"Merge: unveränderter Name ist aus, auch wenn vorher an");
+            Check(m2.First(x => x.OldName == @"G.txt").Checked, @"Merge: vorher nicht kürzbar, jetzt kürzbar → an");
+
+            List<string> w = AbbrAddForm.Words(@"Protokoll Abteilungsbesprechung Lagerverwaltung 2024.pdf", false);
+            Check(string.Join(@", ", w) == @"Abteilungsbesprechung, Lagerverwaltung, Protokoll", @"Words: längste zuerst, ohne Zahl und Endung (" + string.Join(@", ", w) + @")");
+            List<string> wd = AbbrAddForm.Words(@"Ablage.Archiv Rechnungen", true);
+            Check(wd.Contains(@"Archiv") && wd.Contains(@"Rechnungen"), @"Words: Ordnername ohne Endung abschneiden (" + string.Join(@", ", wd) + @")");
+
+            var all = new List<Proposal>
+            {
+                P(@"Protokoll Sitzung.txt", @"x.txt", Origin.Cut, true),
+                P(@"protokoll Nord.txt", @"y.txt", Origin.Cut, true),
+                P(@"Protokollführung.txt", @"z.txt", Origin.Cut, true),
+                P(@"Alt-Protokoll.txt", @"w.txt", Origin.Cut, true),
+            };
+            Check(AbbrAddForm.Affected(@"Protokoll", all, all[0]) == 2, @"Affected: ganze Wörter, ohne Groß-/Kleinschreibung, ohne eigene Zeile (" + AbbrAddForm.Affected(@"Protokoll", all, all[0]) + @")");
+        }
 
         // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------
         static void AiTests()

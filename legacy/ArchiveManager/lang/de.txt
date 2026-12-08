@@ -1209,3 +1209,17 @@
 1339	{0} Abkürzungen und {1} Wörter zum Weglassen eingeschaltet
 1340	Abkürzungen…
 1341	Öffnet die Abkürzungsliste – auch die Wörter, die beim Kürzen wegfallen dürfen. Änderungen gelten beim nächsten Erzeugen der Vorschläge.
+1342	Abkürzung anlegen
+1343	Alter Name:
+1344	Wort:
+1345	Das Wort aus dem alten Namen, das abgekürzt oder weggelassen werden soll. Es lassen sich auch mehrere Wörter eintippen, z. B. „Kunde Nord“.
+1346	Das Wort wird beim Kürzen zu langer Namen durch die Kurzform ersetzt.
+1347	Das Wort fällt beim Kürzen zu langer Namen ersatzlos weg – nur solange der Name danach noch mindestens 6 Zeichen hat.
+1348	Art:
+1349	Kurzform:
+1350	Ersatz für das Wort; muss kürzer sein.
+1351	Anlegen
+1352	Speichert den Eintrag in der Abkürzungsliste und berechnet alle Vorschläge neu. Von Hand geänderte Namen und Häkchen bleiben.
+1353	spart {0} Zeichen · betrifft {1} weitere Vorschläge
+1354	Öffnet die Abkürzungsliste. Nach dem Speichern werden alle Vorschläge neu berechnet; von Hand geänderte Namen und Häkchen bleiben. Claude wird dabei nicht erneut gefragt.
+1355	Abkürzung anlegen…
