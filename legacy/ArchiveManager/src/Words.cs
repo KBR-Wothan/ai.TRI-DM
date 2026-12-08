@@ -70,6 +70,46 @@ namespace ToxArchiv
 
         static List<Folder> folders;
         static Dictionary<string, Decision> decisions;
+        /// <summary>Anzahl gelesener Wortdateien (für den Selbsttest „nur Geänderte neu lesen“).</summary>
+        internal static int FilesRead;
+        /// <summary>Laufwerksbuchstabe („V:“) → Netzwerkpfad der Freigabe oder null; für Tests austauschbar.</summary>
+        internal static Func<string, string> DriveToUnc = NetworkDrive;
+
+        static readonly Dictionary<string, string> uncCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        [System.Runtime.InteropServices.DllImport("mpr.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int WNetGetConnection(string localName, StringBuilder remoteName, ref int length);
+
+        // verbundenes Netzlaufwerk → \\Server\Freigabe (je Programmlauf einmal nachgesehen)
+        static string NetworkDrive(string drive)
+        {
+            lock (uncCache)
+            {
+                string v;
+                if (uncCache.TryGetValue(drive, out v)) return v;
+                var sb = new StringBuilder(1024);
+                int len = sb.Capacity;
+                try { v = WNetGetConnection(drive, sb, ref len) == 0 ? sb.ToString() : null; }
+                catch (Exception) { v = null; }
+                uncCache[drive] = v;
+                return v;
+            }
+        }
+
+        // ein Ordner hat genau eine Schreibweise: Netzlaufwerk als \\Server\Freigabe\…, ohne \ am Ende
+        static string Canon(string root)
+        {
+            string r = Norm(root);
+            if (r.Length >= 2 && r[1] == ':' && char.IsLetter(r[0]) && (r.Length == 2 || r[2] == '\\'))
+            {
+                string unc = null;
+                try { unc = DriveToUnc(r.Substring(0, 2)); } catch (Exception) { }
+                if (!string.IsNullOrEmpty(unc)) r = Norm(unc) + r.Substring(2);
+            }
+            return r;
+        }
+        /// <summary>Meldung des letzten fehlgeschlagenen Schreibens in den Datenordner, null = zuletzt erfolgreich.</summary>
+        public static string LastWriteError { get; private set; }
 
         static string Dir() { return Path.Combine(AppPaths.Data, "Woerter"); }
 
@@ -80,12 +120,12 @@ namespace ToxArchiv
             return r;
         }
 
-        static bool Same(string a, string b) { return string.Equals(Norm(a), Norm(b), StringComparison.OrdinalIgnoreCase); }
+        static bool Same(string a, string b) { return string.Equals(Canon(a), Canon(b), StringComparison.OrdinalIgnoreCase); }
 
         // child liegt in parent (Vergleich immer mit abschließendem \, damit „Kunde“ nicht „Kunden“ enthält)
         static bool IsUnder(string child, string parent)
         {
-            return Norm(child).StartsWith(Norm(parent) + "\\", StringComparison.OrdinalIgnoreCase);
+            return Canon(child).StartsWith(Canon(parent) + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Lange Wörter eines Namens: ab 8 Buchstaben, ohne reine Zahlen und Datumsangaben, je Name jedes Wort einmal.</summary>
@@ -140,29 +180,65 @@ namespace ToxArchiv
         }
 
         // ---------- Ablage ----------
+        /// <summary>Stand jeder gelesenen Wortdatei (Änderungszeit und Größe) – neu gelesen wird nur, was sich geändert hat.</summary>
+        static readonly Dictionary<string, string> stamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        static string Stamp(string file)
+        {
+            var fi = new FileInfo(file);
+            return fi.Exists ? fi.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + "|" + fi.Length.ToString(CultureInfo.InvariantCulture) : "";
+        }
+
+        static string[] WordFiles() { return Directory.Exists(Dir()) ? Directory.GetFiles(Dir(), "*.words") : new string[0]; }
+
         static void EnsureLoaded()
         {
             if (folders != null) return;
             folders = new List<Folder>();
+            stamps.Clear();
             try
             {
-                if (Directory.Exists(Dir()))
-                    foreach (string f in Directory.GetFiles(Dir(), "*.words"))
-                    {
-                        Folder fo = ReadFolder(f);
-                        if (fo != null) folders.Add(fo);
-                    }
+                foreach (string f in WordFiles())
+                {
+                    string st = Stamp(f);
+                    Folder fo = ReadFolder(f);
+                    if (fo != null) { folders.Add(fo); stamps[f] = st; }
+                }
             }
             catch (Exception) { }
-            // ein Ordner, der in einem anderen gezählten liegt, zählt nicht (z. B. Datei eines anderen Programmfensters oder fehlgeschlagenes Löschen)
+            DropNested();
+        }
+
+        // ein Ordner, der in einem anderen gezählten liegt, zählt nicht (z. B. Datei eines anderen Programmfensters oder fehlgeschlagenes Löschen)
+        static void DropNested()
+        {
             foreach (Folder f in folders.Where(f => folders.Any(g => g != f && IsUnder(f.Info.Root, g.Info.Root))).ToList()) DeleteFolder(f);
         }
 
-        // Stand der Platte neu lesen (andere Programmfenster schreiben in denselben Ordner) – im Testlauf ohne Schreiben gilt der Speicher
+        // Stand der Platte nachziehen (andere Programmfenster schreiben in denselben Ordner): nur neue, geänderte und gelöschte Dateien.
+        // Im Testlauf ohne Schreiben gilt der Speicher.
         static void Fresh()
         {
-            if (!Settings.ReadOnly) folders = null;
-            EnsureLoaded();
+            if (Settings.ReadOnly || folders == null) { EnsureLoaded(); return; }
+            try
+            {
+                string[] files = WordFiles();
+                var present = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+                foreach (Folder f in folders.Where(f => !present.Contains(f.File)).ToList()) { folders.Remove(f); stamps.Remove(f.File); }
+                var byFile = folders.ToDictionary(f => f.File, StringComparer.OrdinalIgnoreCase);
+                foreach (string file in files)
+                {
+                    string st = Stamp(file), old;
+                    Folder cur;
+                    byFile.TryGetValue(file, out cur);
+                    if (cur != null && stamps.TryGetValue(file, out old) && old == st) continue;
+                    Folder fo = ReadFolder(file);
+                    if (cur != null) folders.Remove(cur);
+                    if (fo != null) { folders.Add(fo); stamps[file] = st; } else stamps.Remove(file);
+                }
+            }
+            catch (Exception) { folders = null; EnsureLoaded(); return; }
+            DropNested();
         }
 
         // herausgenommene Ordner: Wurzel TAB Zeitpunkt (Ticks); sie kommen erst durch neues Einlesen zurück
@@ -179,7 +255,7 @@ namespace ToxArchiv
                     {
                         string[] p = line.Split('\t');
                         long t;
-                        if (p.Length >= 2 && long.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out t)) r[Norm(p[0])] = new DateTime(t);
+                        if (p.Length >= 2 && long.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out t)) r[Canon(p[0])] = new DateTime(t);
                     }
             }
             catch (Exception) { }
@@ -195,8 +271,9 @@ namespace ToxArchiv
                 var sb = new StringBuilder();
                 foreach (var kv in r) sb.Append(kv.Key).Append('\t').Append(kv.Value.Ticks.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
                 WriteAtomic(Path.Combine(Dir(), RemovedFile), sb.ToString());
+                LastWriteError = null;
             }
-            catch (Exception) { }
+            catch (Exception ex) { LastWriteError = ex.Message; }
         }
 
         static void WriteAtomic(string file, string text)
@@ -212,6 +289,7 @@ namespace ToxArchiv
         {
             try
             {
+                FilesRead++;
                 string[] lines = File.ReadAllLines(file, Encoding.UTF8);
                 if (lines.Length == 0) return null;
                 string[] h = lines[0].Split('\t');
@@ -241,15 +319,19 @@ namespace ToxArchiv
                 foreach (Idea i in fo.Words)
                     sb.Append(i.Word).Append('\t').Append(i.Names.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(i.TooLong.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
                 WriteAtomic(fo.File, sb.ToString());
+                stamps[fo.File] = Stamp(fo.File);   // die eigene Datei muss nicht neu gelesen werden
+                LastWriteError = null;
             }
-            catch (Exception) { }
+            catch (Exception ex) { LastWriteError = ex.Message; }
         }
 
         static void DeleteFolder(Folder fo)
         {
             folders.Remove(fo);
+            stamps.Remove(fo.File);
             if (Settings.ReadOnly) return;
-            try { File.Delete(fo.File); } catch (Exception) { }
+            try { if (File.Exists(fo.File)) File.Delete(fo.File); }
+            catch (Exception ex) { LastWriteError = ex.Message; }
         }
 
         /// <summary>In diesem Programm geänderte, noch nicht gespeicherte Entscheidungen (Wörter).</summary>
@@ -308,8 +390,9 @@ namespace ToxArchiv
                 WriteAtomic(Path.Combine(Dir(), DecisionsFile), sb.ToString());
                 decisions = disk;
                 pending.Clear();
+                LastWriteError = null;
             }
-            catch (Exception) { }
+            catch (Exception ex) { LastWriteError = ex.Message; }
         }
 
         // ---------- öffentliche Schnittstelle ----------
@@ -318,10 +401,13 @@ namespace ToxArchiv
         public static void Update(string root, Scanner sc)
         {
             if (string.IsNullOrEmpty(root) || sc == null) return;
-            IEnumerable<MetaIndex.Entry> entries = sc.Index != null && sc.Index.Entries.Count > 0 ? sc.Index.Entries
-                : sc.Recs.Select(r => new MetaIndex.Entry { Dir = r.Dir, Name = r.Name, IsDir = r.IsDir });
+            bool indexed = sc.Index != null && sc.Index.Entries.Count > 0;
+            // ohne Verzeichnis ersatzweise die Befunde – je Name einmal, auch wenn er mehrere Befunde hat
+            List<MetaIndex.Entry> entries = indexed ? sc.Index.Entries
+                : sc.Recs.GroupBy(r => r.Dir + "\u0001" + r.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => new MetaIndex.Entry { Dir = g.First().Dir, Name = g.First().Name, IsDir = g.First().IsDir }).ToList();
             Dictionary<string, Idea> counted = Count(entries, sc.Recs);
-            int names = sc.Index != null ? sc.Index.Entries.Count(e => !e.Junk) : sc.Recs.Count;
+            int names = entries.Count(e => !e.Junk);
             lock (sync)
             {
                 Fresh();
@@ -337,8 +423,8 @@ namespace ToxArchiv
                 }
                 var fo = new Folder
                 {
-                    Info = new FolderInfo { Root = Norm(root), Time = DateTime.Now, Names = names },
-                    File = Path.Combine(Dir(), ScanCache.Hash(root) + ".words"),
+                    Info = new FolderInfo { Root = Canon(root), Time = DateTime.Now, Names = names },
+                    File = Path.Combine(Dir(), ScanCache.Hash(Canon(root)) + ".words"),
                     Words = counted.Values.OrderBy(i => i.Word, StringComparer.Ordinal).ToList(),
                 };
                 folders.Add(fo);
@@ -354,7 +440,7 @@ namespace ToxArchiv
                 Fresh();
                 foreach (Folder f in folders.Where(f => Same(f.Info.Root, root)).ToList()) DeleteFolder(f);
                 Dictionary<string, DateTime> removed = ReadRemoved();
-                removed[Norm(root)] = DateTime.Now;
+                removed[Canon(root)] = DateTime.Now;
                 WriteRemoved(removed);
             }
         }
@@ -381,7 +467,7 @@ namespace ToxArchiv
             {
                 string root = rt.Key;
                 DateTime when;
-                if (removed.TryGetValue(Norm(root), out when) && rt.Value <= when) continue;
+                if (removed.TryGetValue(Canon(root), out when) && rt.Value <= when) continue;
                 lock (sync)
                 {
                     Fresh();

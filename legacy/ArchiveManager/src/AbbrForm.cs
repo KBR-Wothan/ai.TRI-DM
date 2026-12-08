@@ -313,6 +313,9 @@ namespace ToxArchiv
             var sel = grid.SelectedCells.Cast<DataGridViewCell>().Select(c => c.RowIndex).Distinct()
                 .Where(i => i >= 0 && i < view.Count).Select(i => view[i]).ToList();
             if (sel.Count == 0) return;
+            string what = sel.Count == 1 ? L.F("„{0}“ wird aus der Liste entfernt.", sel[0].E.Long) : L.F("{0} Einträge werden aus der Liste entfernt.", sel.Count);
+            if (UiUtil.Box(this, what + " " + L.T("Übernommen wird das erst mit „Speichern“.") + "\r\n\r\n" + L.T("Fortfahren?"), Text,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             foreach (Row r in sel) rows.Remove(r);
             dirty = true;
             ApplyView();
@@ -531,7 +534,7 @@ namespace ToxArchiv
             UiUtil.Hint(tip, txtIdeaSearch, "Zeigt nur Wörter, die diesen Text enthalten.");
             cbRejected.Text = L.T("Verworfene anzeigen"); cbRejected.AutoSize = true; cbRejected.Margin = new Padding(8, 6, 3, 3);
             UiUtil.Hint(tip, cbRejected, "Zeigt auch verworfene Wörter (grau). „Verwerfen“ auf einem verworfenen Wort lässt es wieder zu.");
-            var bTake = UiUtil.Btn("Übernehmen", delegate { TakeIdeas(false); });
+            var bTake = UiUtil.Btn("In Liste übernehmen", delegate { TakeIdeas(false); });
             UiUtil.Hint(tip, bTake, "Übernimmt die markierten Wörter (ohne Markierung: die aktuelle Zeile) mit ihrem Vorschlag als Abkürzung in die Liste.");
             var bOmit = UiUtil.Btn("Weglassen", delegate { TakeIdeas(true); });
             UiUtil.Hint(tip, bOmit, "Übernimmt die markierten Wörter als „weglassen“: Sie dürfen beim Kürzen zu langer Namen ersatzlos wegfallen.");
@@ -591,10 +594,12 @@ namespace ToxArchiv
                     i.Origin = v.Length == 0 ? IdeaOrigin.None : IdeaOrigin.Manual;
                     aiNotes.Remove(i.Word);
                     WordStats.SetDraft(i.Word, v, IdeaOrigin.Manual);
+                    SetIdeaStatus("");
                 }
                 ideaGrid.InvalidateRow(e.RowIndex);
                 UpdateIdeaCount();
             };
+            Font bold = new Font(ideaGrid.Font, FontStyle.Bold);
             ideaGrid.CellFormatting += delegate (object s, DataGridViewCellFormattingEventArgs e)
             {
                 if (e.RowIndex < 0 || e.RowIndex >= ideaView.Count) return;
@@ -602,7 +607,7 @@ namespace ToxArchiv
                 if (e.ColumnIndex == 4) e.CellStyle.BackColor = Color.FromArgb(255, 253, 231);   // änderbar – auch in den abwechselnd gefärbten Zeilen
                 if (i.Rejected) e.CellStyle.ForeColor = SystemColors.GrayText;
                 else if (e.ColumnIndex == 5 && i.Origin == IdeaOrigin.Ai) e.CellStyle.ForeColor = Color.FromArgb(110, 40, 170);
-                if (e.ColumnIndex == 3 && i.TooLong > 0 && !i.Rejected) e.CellStyle.Font = new Font(ideaGrid.Font, FontStyle.Bold);
+                if (e.ColumnIndex == 3 && i.TooLong > 0 && !i.Rejected) e.CellStyle.Font = bold;
             };
             ideaGrid.CellToolTipTextNeeded += delegate (object s, DataGridViewCellToolTipTextNeededEventArgs e)
             {
@@ -639,11 +644,19 @@ namespace ToxArchiv
         {
             if (ideasLoaded) return;
             ideasLoaded = true;
-            UseWaitCursor = true;
-            Cursor.Current = Cursors.WaitCursor;
-            try { WordStats.FillFromCaches(); }   // beim ersten Öffnen: vorhandene Befundlisten auswerten
-            finally { UseWaitCursor = false; Cursor.Current = Cursors.Default; }
+            // beim ersten Öffnen: vorhandene Befundlisten auswerten – im Hintergrund, große Befundlisten brauchen etwas
+            lblIdeaStatus.Text = L.T("Werte die gespeicherten Befundlisten aus …");
+            UiUtil.Pumped(this, delegate { WordStats.FillFromCaches(); return true; });
+            SetIdeaStatus("");
             ApplyIdeaView(true);
+        }
+
+        // Statuszeile der Registerkarte; konnte der Ideenspeicher zuletzt nicht schreiben, steht das dahinter (rot)
+        void SetIdeaStatus(string text)
+        {
+            string err = WordStats.LastWriteError;
+            lblIdeaStatus.ForeColor = err == null ? Color.FromArgb(0, 70, 140) : Color.FromArgb(190, 30, 30);
+            lblIdeaStatus.Text = err == null ? text : (text.Length > 0 ? text + " " : "") + L.T("Der Ideenspeicher konnte nicht gespeichert werden:") + " " + err;
         }
 
         List<Idea> allIdeas = new List<Idea>();
@@ -698,7 +711,7 @@ namespace ToxArchiv
                 taken++;
             }
             if (taken > 0) { dirty = true; ApplyView(); UpdateTry(); ApplyIdeaView(true); }
-            lblIdeaStatus.Text = taken > 0 ? L.F("{0} Wörter in die Liste übernommen – sie gelten nach „Speichern“.", taken) : "";
+            SetIdeaStatus(taken > 0 ? L.F("{0} Wörter in die Liste übernommen – sie gelten nach „Speichern“.", taken) : "");
             if (problems.Count > 0)
                 UiUtil.Box(this, L.T("Nicht übernommen:") + "\r\n\r\n" + string.Join("\r\n", problems.Take(20)), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -709,6 +722,7 @@ namespace ToxArchiv
             if (targets.Count == 0) { UiUtil.Box(this, "Bitte zuerst Wörter markieren.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             foreach (Idea i in targets) { WordStats.Reject(i.Word, !i.Rejected); marked.Remove(i.Word); }
             ApplyIdeaView(true);
+            SetIdeaStatus("");
         }
 
         void AskAi()
@@ -757,7 +771,7 @@ namespace ToxArchiv
             string st = L.F("{0} Vorschläge von Claude erhalten.", res.Count);
             // „gesendet“ nur, wenn die Anfrage durchging (ohne Schlüssel oder bei Fehler im ersten Paket wurde nichts gesendet)
             if (!asked && (err == null || res.Count > 0)) st = L.F("{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", words.Count) + " " + st;
-            lblIdeaStatus.Text = st;
+            SetIdeaStatus(st);
             ApplyIdeaView(true);
             if (err != null) UiUtil.Box(this, err, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
@@ -767,7 +781,7 @@ namespace ToxArchiv
             using (var f = new CountedFoldersForm())
             {
                 f.ShowDialog(this);
-                if (f.Changed) ApplyIdeaView(true);
+                if (f.Changed) { ApplyIdeaView(true); SetIdeaStatus(""); }
             }
         }
 
@@ -893,13 +907,28 @@ namespace ToxArchiv
             return all.Count(p => !ReferenceEquals(p, except) && re.IsMatch(p.OldName ?? ""));
         }
 
-        /// <summary>Legt einen eigenen Eintrag an und speichert die Liste. Rückgabe: Fehlermeldung oder null. persisted = in der ini gespeichert.</summary>
+        /// <summary>
+        /// Legt einen eigenen Eintrag an und speichert die Liste. Steht das Wort schon ausgeschaltet in der Liste, wird es mit der neuen Kurzform
+        /// wieder eingeschaltet. Rückgabe: Fehlermeldung oder null. persisted = in der ini gespeichert.
+        /// </summary>
         internal static string Add(string word, string shortForm, out bool persisted)
         {
             persisted = false;
             Settings.Refresh();
             List<AbbrEntry> list = Abbr.Load();
             var e = new AbbrEntry { Long = (word ?? "").Trim(), Short = (shortForm ?? "").Trim(), Source = AbbrSource.Own };
+            AbbrEntry off = list.FirstOrDefault(x => !x.On && string.Equals(x.Long.Trim(), e.Long, StringComparison.OrdinalIgnoreCase));
+            if (off != null)
+            {
+                // die übrigen Prüfungen gegen die Liste ohne den ausgeschalteten Eintrag selbst
+                string err0 = Abbr.Check(list.Where(x => !ReferenceEquals(x, off)).ToList(), e);
+                if (err0 != null) return err0;
+                off.On = true;
+                off.Short = e.Short;
+                Abbr.Reclassify(off);
+                persisted = Abbr.Save(list);
+                return null;
+            }
             string err = Abbr.Check(list, e);
             if (err != null) return err;
             Abbr.Reclassify(e);

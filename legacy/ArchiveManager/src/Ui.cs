@@ -98,6 +98,24 @@ namespace ToxArchiv
             return f;
         }
 
+        /// <summary>
+        /// Führt eine längere Arbeit im Hintergrund aus und wartet darauf, ohne dass das Fenster einfriert („Keine Rückmeldung“):
+        /// das Fenster ist so lange gesperrt und zeigt den Wartecursor. Die Arbeit darf keine Steuerelemente anfassen.
+        /// </summary>
+        public static T Pumped<T>(Form f, Func<T> work)
+        {
+            bool was = f.Enabled;
+            f.UseWaitCursor = true;
+            f.Enabled = false;
+            try
+            {
+                System.Threading.Tasks.Task<T> t = System.Threading.Tasks.Task.Run(work);
+                while (!t.IsCompleted) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                return t.GetAwaiter().GetResult();
+            }
+            finally { f.Enabled = was; f.UseWaitCursor = false; }
+        }
+
         /// <summary>Tooltip, der lange genug stehen bleibt, um auch längere Erklärungen zu lesen.</summary>
         public static ToolTip Tip()
         {
@@ -936,11 +954,12 @@ namespace ToxArchiv
         {
             if (replan == null) return;
             grid.EndEdit();
+            string count = lblCount.Text;
+            lblCount.Text = L.T("Berechne die Vorschläge neu …");
             List<Proposal> fresh;
-            UseWaitCursor = true;
-            Cursor.Current = Cursors.WaitCursor;
-            try { fresh = replan(); }
-            finally { UseWaitCursor = false; Cursor.Current = Cursors.Default; }
+            // im Hintergrund, damit das Fenster bei vielen Vorschlägen nicht einfriert
+            try { fresh = UiUtil.Pumped(this, replan); }
+            finally { lblCount.Text = count; }
             List<Proposal> merged = Merge(all, fresh);
             all.Clear();
             all.AddRange(merged);

@@ -139,6 +139,8 @@ namespace ToxArchiv
         {
             string lng = (e.Long ?? "").Trim(), shrt = (e.Short ?? "").Trim();
             if (lng.Length == 0) return L.T("Die Langform fehlt.");
+            // # am Zeilenanfang kennzeichnet in der Textdatei einen Kommentar – so ein Eintrag ginge bei Export und Import verloren
+            if (lng.StartsWith("#")) return L.T("Die Langform darf nicht mit # beginnen.");
             if (lng.IndexOfAny(Forbidden) >= 0 || shrt.IndexOfAny(Forbidden) >= 0 || lng.Any(char.IsControl) || shrt.Any(char.IsControl))
                 return L.T("Lang- und Kurzform dürfen keines dieser Zeichen enthalten: \\ / : * ? \" < > | =");
             if (shrt.Length >= lng.Length) return L.T("Die Kurzform muss kürzer sein als die Langform.");

@@ -823,7 +823,20 @@ namespace ToxArchiv
         }
 
         /// <summary>Hinweis über dem Vorschlagsfenster: zuerst KI-Vorschläge und abgeschnittene Namen, dann die Bedienung. extra = deutscher Zusatztext.</summary>
-        static string RenameHint(List<Proposal> props, string extra)
+        /// <summary>Hinweis, dass Namen ohne Rückfrage an Claude gesendet wurden (Einstellung unter dem Zahnrad).</summary>
+        internal static string SentNote(int n)
+        {
+            return L.F("{0} Namen an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", n.ToString("N0"));
+        }
+
+        /// <param name="note">optional: zusätzlicher Hinweis ganz vorn (z. B. ohne Rückfrage an Claude gesendet)</param>
+        internal static string RenameHint(List<Proposal> props, string extra, string note)
+        {
+            string hint = RenameHint(props, extra);
+            return string.IsNullOrEmpty(note) ? hint : note + " " + hint;
+        }
+
+        internal static string RenameHint(List<Proposal> props, string extra)
         {
             string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " + L.T(extra);
             int fromAi = props.Count(x => x.Origin == Origin.Ai), cut = props.Count(x => x.Origin == Origin.Cut);
@@ -1904,11 +1917,16 @@ namespace ToxArchiv
                                 }, delegate
                                 {
                                     if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
+                                    string note = null;
                                     if (err != null)
                                         UiUtil.Box(this, err + "\r\n\r\n" + L.T("Es werden die Vorschläge der Regeln verwendet."), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                                     else if (!asked)
-                                        lblStatus.Text = L.F("{0} Namen an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", sent.ToString("N0"));
-                                    ShowRenameProposals(fn, title, opt, props, ai, replan);
+                                    {
+                                        // ohne Rückfrage gesendet: steht im Hinweis des Vorschlagsfensters und bleibt auch nach „Abbrechen“ in der Statuszeile
+                                        note = SentNote(sent);
+                                        lblStatus.Text = note;
+                                    }
+                                    ShowRenameProposals(fn, title, opt, props, ai, replan, note);
                                 });
                             };
                             // ohne Rückfrage (Einstellung unter dem Zahnrad): direkt senden, die Statuszeile nennt danach, was gesendet wurde
@@ -1965,8 +1983,10 @@ namespace ToxArchiv
 
         /// <summary>Zeigt die Umbenennungsvorschläge (oder führt sie sofort aus) und benennt dann um.</summary>
         /// <param name="replan">Neuberechnung mit der aktuellen Abkürzungsliste (null = Fenster ohne „Abkürzung anlegen…“)</param>
-        void ShowRenameProposals(Fn fn, string title, Options opt, List<Proposal> props, AiNames ai, Func<List<Proposal>> replan)
+        /// <param name="note">optional: Hinweis ganz vorn im Vorschlagsfenster und nach „Abbrechen“ in der Statuszeile (z. B. ohne Rückfrage an Claude gesendet)</param>
+        void ShowRenameProposals(Fn fn, string title, Options opt, List<Proposal> props, AiNames ai, Func<List<Proposal>> replan, string note = null)
         {
+            string cancelled = L.T("Abgebrochen – es wurde nichts geändert.") + (note == null ? "" : " · " + note);
                             if (props.Count == 0)
                             {
                                 Finish(fn, new List<Rec>(), ScanHeadline() + " · " + (fn == Fn.Repair ? L.T("Keine reparaturbedürftigen Namen gefunden.") : fn == Fn.Names ? L.T("Keine überlangen Dateinamen gefunden.") : L.T("Keine überlangen Pfade gefunden.")));
@@ -1979,19 +1999,19 @@ namespace ToxArchiv
                                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                                 {
                                     if (doable == 0) FinishAction(fn, Engine.ExecRenames(props, new Progress()));
-                                    else lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert.");
+                                    else lblStatus.Text = cancelled;
                                     return;
                                 }
                             }
                             else
                             {
                                 using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"),
-                                    RenameHint(props, "Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere."), props))
+                                    RenameHint(props, "Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere.", note), props))
                                 {
                                     f.Replan = replan;
                                     f.MaxName = (int)numName.Value;
-                                    f.HintText = delegate { return RenameHint(props, "Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere."); };
-                                    if (f.ShowDialog(this) != DialogResult.OK) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
+                                    f.HintText = delegate { return RenameHint(props, "Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere.", note); };
+                                    if (f.ShowDialog(this) != DialogResult.OK) { lblStatus.Text = cancelled; return; }
                                 }
                             }
                             List<Rec> res = null;
