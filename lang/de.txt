@@ -1149,3 +1149,63 @@
 1279	An: Vor jeder Übertragung an Claude fragt das Programm nach.\nAus: Es sendet ohne Rückfrage und nennt in der Statuszeile, was gesendet wurde.\nGilt für alle, die das Programm aus diesem Ordner starten.
 1280	{0} Namen an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).
 1281	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen, der Name des jeweiligen Ordners sowie die eingeschalteten Abkürzungen, keine Dateiinhalte und keine vollständigen Pfade.
+1282	weglassen
+1283	abkürzen
+1284	ab Werk
+1285	ab Werk, geändert
+1286	aus Ideenspeicher
+1287	eigene
+1288	Abkürzungen
+1289	Liste
+1290	Beim Kürzen zu langer Namen ersetzt das Programm jede Langform durch ihre Kurzform. Wörter der Art „weglassen“ fallen ersatzlos weg – nur bei zu langen Namen und nur, solange der Name danach noch mindestens 6 Zeichen hat. Die Liste gilt für alle, die das Programm aus diesem Ordner starten.
+1291	Suchen:
+1292	Zeigt nur Einträge, deren Lang- oder Kurzform diesen Text enthält.
+1293	Neu
+1294	Fügt eine Zeile hinzu: Langform eintragen, Art wählen und bei „abkürzen“ die Kurzform.
+1295	Entfernt die markierten Zeilen. Übernommen wird das erst mit „Speichern“.
+1296	Importieren…
+1297	Liest eine Textdatei mit Zeilen „Langform=Kurzform“ (leere Kurzform = weglassen, # = Kommentar). Neue Einträge kommen dazu; bei gleicher Langform wird die Kurzform übernommen.
+1298	Exportieren…
+1299	Speichert die eingeschalteten Einträge als Textdatei, z. B. zum Weitergeben an Kollegen.
+1300	Abkürzungen ab Werk wiederherstellen…
+1301	Holt gelöschte, geänderte und ausgeschaltete Einträge ab Werk zurück. Eigene Einträge bleiben, wie sie sind.
+1302	An
+1303	Langform
+1304	Kurzform
+1305	spart
+1306	Ausgeschaltete Einträge bleiben in der Liste, werden beim Kürzen aber nicht verwendet.
+1307	abkürzen = Langform wird durch die Kurzform ersetzt; weglassen = das Wort fällt ersatzlos weg (nur bei zu langen Namen, der Name behält mindestens 6 Zeichen).
+1308	Das Wort (oder die Wortfolge), das ersetzt wird – nur als ganzes Wort, Groß-/Kleinschreibung egal.
+1309	Ersatz für die Langform; muss kürzer sein. Bei „weglassen“ leer.
+1310	So viele Zeichen spart der Eintrag je Vorkommen.
+1311	ab Werk = mit dem Programm geliefert; eigene = selbst angelegt; aus Ideenspeicher = aus einem Vorschlag übernommen.
+1312	Ausprobieren
+1313	Name (ohne Endung):
+1314	Max. Länge:
+1315	Zeigt sofort, wie ein Name mit der Liste in diesem Fenster gekürzt würde – auch schon vor dem Speichern. Claude wird dabei nicht gefragt.
+1316	Prüft alle Zeilen und speichert die Liste. Sie gilt sofort – beim nächsten Erzeugen von Vorschlägen.
+1317	Schließt das Fenster, ohne die Liste zu ändern.
+1318	Die Änderungen an der Liste werden verworfen.
+1319	{0} Einträge · {1} eingeschaltet
+1320	{0} angezeigt
+1321	Textdateien
+1322	 (*.txt)|*.txt|
+1323	Abkürzungen importieren
+1324	Die Datei konnte nicht gelesen werden:
+1325	{0} neu, {1} geändert.
+1326	Abkürzungen exportieren
+1327	Die Datei konnte nicht gespeichert werden:
+1328	Gelöschte, geänderte und ausgeschaltete Einträge ab Werk werden zurückgeholt. Eigene Einträge bleiben, wie sie sind.
+1329	{0} Einträge ab Werk zurückgeholt.
+1330	Die Kurzform fehlt – oder als Art „weglassen“ wählen.
+1331	{0} Einträge sind ungültig und rot markiert. Der Mauszeiger auf der Zeile zeigt den Grund.
+1332	Die Liste konnte nicht in der Einstellungsdatei im Programmordner gespeichert werden (keine Schreibrechte). Sie gilt nur bis zum Beenden des Programms.
+1333	Einen Namen eintippen, um das Kürzen mit dieser Liste auszuprobieren.
+1334	Ergebnis: {0} ({1} Zeichen)
+1335	Am Ende abgeschnitten – die Liste reicht für diesen Namen nicht.
+1336	Keine Änderung nötig.
+1337	Bearbeiten…
+1338	Abkürzungen und Wörter, die beim Kürzen zu langer Namen wegfallen dürfen. „Bearbeiten…“ öffnet die Liste; sie wird dort gespeichert und gilt für alle, die das Programm aus diesem Ordner starten.
+1339	{0} Abkürzungen und {1} Wörter zum Weglassen eingeschaltet
+1340	Abkürzungen…
+1341	Öffnet die Abkürzungsliste – auch die Wörter, die beim Kürzen wegfallen dürfen. Änderungen gelten beim nächsten Erzeugen der Vorschläge.
