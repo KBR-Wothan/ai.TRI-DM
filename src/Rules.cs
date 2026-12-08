@@ -248,7 +248,7 @@ namespace ToxArchiv
         }
 
         // ---------- Kürzen ----------
-        static string W(string word)
+        internal static string W(string word)
         {
             return @"(?<![\p{L}\p{N}])" + Regex.Escape(word) + @"(?![\p{L}\p{N}])";
         }
