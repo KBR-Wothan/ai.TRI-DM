@@ -119,18 +119,27 @@ namespace ToxArchiv
         public List<IndexEntry> Deleted = new List<IndexEntry>();
         public List<IndexEntry> Online = new List<IndexEntry>();
         public List<IndexEntry> Unchanged = new List<IndexEntry>();
+        Dictionary<string, IndexEntry> lastCi = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Alter Eintrag (ohne Beachtung der Schreibweise) aus dem letzten Stand; null = keiner.</summary>
+        public IndexEntry LastOf(string rel)
+        {
+            IndexEntry o;
+            return rel != null && lastCi.TryGetValue(rel, out o) ? o : null;
+        }
 
         public static ChangeSet Diff(IReadOnlyDictionary<string, IndexEntry> last, List<IndexEntry> now)
         {
             var cs = new ChangeSet();
+            cs.lastCi = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var lastCi = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
+            var lastCi = cs.lastCi;
             if (last != null) foreach (var kv in last) lastCi[kv.Key] = kv.Value;
 
             foreach (var n in now)
             {
                 seen.Add(n.Rel);
-                if (n.Online) { cs.Online.Add(n); continue; }
+                if (n.Online) { IndexEntry ol; cs.Online.Add(lastCi.TryGetValue(n.Rel, out ol) ? ol : n); continue; }
                 IndexEntry o;
                 if (!lastCi.TryGetValue(n.Rel, out o)) cs.New.Add(n);
                 else if (!string.Equals(o.Rel, n.Rel, StringComparison.Ordinal)

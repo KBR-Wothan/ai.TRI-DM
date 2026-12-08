@@ -105,6 +105,8 @@ namespace ToxArchiv.Tests
             Assert.Empty(cs.New);
             Assert.Empty(cs.Deleted);
             Assert.Empty(cs.Unchanged);
+            Assert.Equal("Q/Rechnung.pdf", cs.LastOf("Q/rechnung.pdf").Rel);
+            Assert.Null(cs.LastOf("Q/none.pdf"));
         }
 
         [Fact]
@@ -114,9 +116,13 @@ namespace ToxArchiv.Tests
             {
                 ["Q/cloud.docx"] = E("Q/cloud.docx", 5, 10),
             };
-            var now = new List<IndexEntry> { E("Q/cloud.docx", 5, 99, true), E("Q/fresh.docx", 1, 1, true) };
+            var now = new List<IndexEntry> { E("Q/CLOUD.docx", 5, 99, true), E("Q/fresh.docx", 1, 1, true) };
             var cs = ChangeSet.Diff(last, now);
             Assert.Equal(2, cs.Online.Count);
+            var kept = cs.Online.Single(x => x.Rel == "Q/cloud.docx");
+            Assert.Same(last["Q/cloud.docx"], kept);
+            Assert.Equal(10, kept.WriteTime);
+            Assert.Equal("", kept.Hash);
             Assert.Empty(cs.Deleted);
             Assert.Empty(cs.New);
             Assert.Empty(cs.Changed);
