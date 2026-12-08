@@ -1029,12 +1029,9 @@
 1114	Der API-Schlüssel konnte nicht geprüft werden:
 1115	Trotzdem speichern?
 1116	Bitte den Schlüssel korrigieren – oder das Feld leeren, um den bisherigen zu behalten.
-1117	Audit (Knopf neben „Ordner wählen…“): zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Vorher klappen die Audit-Kriterien auf; gestartet wird mit „OK – Audit starten“. Ändert nichts.
 1118	Zugriffsprüfung (Einstellung im Zahnradfenster): Das Audit öffnet zusätzlich jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.
-1119	Audit-Kriterien: Archivziele, Profil, Grenzwerte und Ablageordner sind zugeklappt; die Zeile zeigt nur die geltenden Werte. „Audit“ klappt sie zur Bestätigung auf, „Ändern…“ zum Anpassen ohne neues Audit; „Abbrechen“ stellt den vorherigen Stand wieder her.
 1120	Gespeicherte Befundliste: Das Ergebnis des Audits wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.
 1121	Ergebnisdatei: Der Dateiname in der Statuszeile ist anklickbar und öffnet die Datei; die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.
-1122	Zahnrad: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel (wird beim Eingeben und Speichern bei Anthropic geprüft) und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.
 1123	① Archivdaten
 1124	② Audit-Kriterien
 1125	Einstellungen: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgaben, KI-Schlüssel und Ordner für die Ergebnisdateien.
@@ -1049,9 +1046,7 @@
 1134	Übernimmt die Kriterien und klappt sie zu. Eine angezeigte Befundliste ist bereits angepasst – ohne neues Einlesen.
 1135	Stellt die Kriterien wieder so her, wie sie beim Aufklappen waren, und klappt sie zu.
 1136	Die Kriterien des Audits: wohin die Daten später archiviert werden und welche Grenzen dort gelten. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.\n\nZugeklappt zeigt die Zeile nur die geltenden Werte; anklicken klappt sie auf. Die Grenzwerte gelten auch für die Funktionen unter ③.
-1138	Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Audit“ drücken.
 1139	① Archivdaten wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“
-1140	② „Audit“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen
 1141	③ Gefundene Probleme mit einer Funktion beheben – oder mit der rechten Maustaste in der Liste
 1142	Das Audit ändert nichts. Änderungen gibt es nur über ③, und auch dort erst nach Rückfrage.
 1143	Im Ordner anzeigen
@@ -1073,17 +1068,66 @@
 1159	Zeigt, was das Programm gerade tut. Nach einem Lauf steht hier der Name der Ergebnisdatei: Anklicken öffnet sie, die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.
 1160	Die Datei gibt es nicht mehr:\r\n{0}
 1161	Ergebnisdatei
-1162	Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Audit“ ausführen.
-1163	Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.
-1164	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.
 1165	status
 1166	critcancel
 1167	crit
 1168	critedit
-1169	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst ein „Audit“ durchführen.
 1170	keycheck
 1171	model
 1172	Zentraler Ordner für alles, was in Quarantäne verschoben wird – von „Entferne Datenmüll“, „Entferne leere Ordner“, „Finde inhaltlich gleiche Dateien“, „Bearbeite übergroße Dateien“ und der Befundliste sowie für die Sicherungen von Dokumenten, deren Verweise angepasst werden. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Relative Angaben gelten ab dem Programmordner. Über den Pfeil rechts im Feld lassen sich die zuletzt verwendeten zehn Ordner auswählen.
 1173	Aus: gelöschte Dateien werden in den Quarantäne-Ordner verschoben und lassen sich wiederherstellen. Den Quarantäne-Ordner legen Sie unter dem Zahnrad fest.
 1174	Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen erscheinen nur, wenn sie für die gewählte Funktion gelten; den Quarantäne-Ordner legen Sie unter dem Zahnrad fest. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.
 1175	Den Quarantäne-Ordner legen Sie unter dem Zahnrad (Einstellungen) fest. Einstellungen jetzt öffnen?
+1176	Einlesen & Auditieren (Knopf unter „Ordner wählen…“): zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Vorher klappen die Audit-Kriterien auf; gestartet wird mit „OK – Audit starten“. Ändert nichts.
+1177	Audit-Kriterien: Archivziele, Grenzwerte, Ablageordner und Profil sind zugeklappt; die Zeile zeigt nur die geltenden Werte. „Einlesen & Auditieren“ klappt sie zur Bestätigung auf, „Ändern…“ zum Anpassen ohne neues Audit; „Abbrechen“ stellt den vorherigen Stand wieder her.
+1178	Auswahl in der Liste: Das Kästchen vor „Name“ wählt eine Zeile aus oder ab, ohne die übrige Auswahl aufzuheben (Umschalt: alle Zeilen bis dahin, Leertaste: aktuelle Zeile). Das Kästchen in der Überschrift wählt alle angezeigten Zeilen aus oder ab. Die Befehle der rechten Maustaste gelten für die ausgewählten Zeilen.
+1179	Zahnrad (oben in der Titelleiste, neben ⓘ): Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel (wird beim Eingeben und Speichern bei Anthropic geprüft) und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.
+1180	shell32.dll
+1181	ColorPrevalence
+1182	AccentColor
+1183	Segoe Fluent Icons
+1184	Segoe MDL2 Assets
+1185	Einlesen & Auditieren
+1186	Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Einlesen & Auditieren“ drücken.
+1187	② „Einlesen & Auditieren“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen
+1188	Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Einlesen & Auditieren“ ausführen.
+1189	Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren „Einlesen & Auditieren“ ausführen.
+1190	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Einlesen & Auditieren“ ausführen.
+1191	+max
+1192	checks
+1193	Zeile 0: 
+1194	Zeile 2: 
+1195	Umschalt Zeile 4: 
+1196	Zeile 2 ab: 
+1197	Überschrift: 
+1198	Überschrift erneut: 
+1199	Zeilen 1 und 3: 
+1200	frame
+1201	Titel Mitte: 
+1202	 (2 = Titelleiste)
+1203	Maximieren: 
+1204	 (9 = Maximieren-Knopf)
+1205	Oberer Rand: 
+1206	 (12 = Größe oben)
+1207	Inhalt: 
+1208	 (1 = Innenbereich)
+1209	Leiste selbst: 
+1210	, Maximieren-Knopf selbst: 
+1211	 (-1 = durchlässig)
+1212	Fenster 
+1213	, Inhalt oben am Bildschirm 
+1214	, Leiste 
+1215	Maximiert: Inhalt oben 
+1216	 / Arbeitsbereich oben 
+1217	, Inhalt unten 
+1218	, Knopf: 
+1219	Wiederherstellen
+1220	Maximieren
+1221	_max.png
+1222	Wiederhergestellt: 
+1223	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst „Einlesen & Auditieren“ ausführen.
+1224	Auswahl: Ein Klick ins Kästchen wählt die Zeile aus oder ab, ohne die übrige Auswahl aufzuheben (mit Umschalt: alle Zeilen bis dahin). Das Kästchen in der Überschrift wählt alle angezeigten Zeilen aus oder ab. Die Befehle der rechten Maustaste gelten für die ausgewählten Zeilen.
+1225	Alle angezeigten auswählen
+1226	Strg+A
+1227	Auswahl aufheben
+1228	Pfade kopieren ({0} Einträge)

@@ -731,12 +731,9 @@
 1114	The API key could not be checked:
 1115	Save anyway?
 1116	Please correct the key – or clear the field to keep the previous one.
-1117	Audit (button next to “Choose folder…”): shows everything that causes problems at the selected archive target – junk, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders and online-only files (e.g. OneDrive placeholders). First the audit criteria expand; it starts with “OK – start audit”. Changes nothing.
 1118	Access check (setting in the gear window): the audit additionally opens every file and folder on a trial basis and reports what no longer exists, is in use, cannot be read or cannot be changed. Slower; recommended before larger changes.
-1119	Audit criteria: archive targets, profile, limits and storage folder are collapsed; the line shows only the values in effect. “Audit” expands them for confirmation, “Change…” for adjusting without a new audit; “Cancel” restores the previous state.
 1120	Stored list of findings: the result of the audit is stored per folder and is available again immediately after a restart; changes are carried forward in it.
 1121	Result file: the file name in the status bar can be clicked and opens the file; the right mouse button offers “Show in folder” and “Copy path”.
-1122	Gear: language, access check during the audit, quarantine folder and its behaviour, default for “Max. file name”, “Always show all functions”, API key (checked with Anthropic on entry and when saving) and model for AI shortening, and the folder for result files.
 1123	① Archive data
 1124	② Audit criteria
 1125	Settings: language, access check during the audit, quarantine folder and its behaviour, defaults, AI key and folder for result files.
@@ -751,9 +748,7 @@
 1134	Applies the criteria and collapses them. A displayed list of findings has already been adjusted – without reading again.
 1135	Restores the criteria to how they were when expanded, and collapses them.
 1136	The audit criteria: where the data will be archived later and which limits apply there. Each ticked target brings its limits (file size, path length, folder depth); with several targets the strictest limit applies. Next to each limit it says where it comes from (hover to see the calculation). Values changed by hand are marked yellow; ↺ restores the calculated value.\n\nCollapsed, the line shows only the values in effect; click to expand it. The limits also apply to the functions under ③.
-1138	Type, paste or drag a folder here, or select it via “Choose folder…” – then press “Audit”.
 1139	① Choose archive data – type it, drag it here from Explorer or “Choose folder…”
-1140	② Press “Audit”, check the audit criteria and confirm with “OK – start audit”
 1141	③ Fix the problems found with a function – or with the right mouse button in the list
 1142	The audit changes nothing. Changes are only made via ③, and there only after confirmation.
 1143	Show in folder
@@ -775,11 +770,23 @@
 1159	Shows what the program is doing. After a run the name of the result file appears here: clicking opens it, the right mouse button offers “Show in folder” and “Copy path”.
 1160	The file no longer exists:\r\n{0}
 1161	Result file
-1162	The list of findings no longer matches the limits – to update it, run “Audit”.
-1163	Stored list of findings from {0} loaded and re-evaluated with the current limits – without reading again. To refresh, run “Audit”.
-1164	Stored list of findings from {0} loaded – without reading again. To refresh, run “Audit”.
-1169	This is only possible in a list of findings, not in a result list.\r\n\r\nPlease run an “Audit” first.
 1172	Central folder for everything moved to quarantine – by “Remove junk files”, “Remove empty folders”, “Find files with identical content”, “Handle oversized files” and the list of findings – and for the backups of documents whose references are updated. The original path is recreated inside it, e.g. …\\Quarantine\\V\\Folder\\File. Relative paths start at the program folder. The arrow at the right of the field offers the ten most recently used folders.
 1173	Off: deleted files are moved to the quarantine folder and can be restored. The quarantine folder is set under the gear.
 1174	Fix problems found by the audit or start further checks: first choose the function, then set the matching options and start. The options only appear if they apply to the selected function; the quarantine folder is set under the gear. Further, less frequently used functions are opened by “Show more functions…” in the list.
 1175	The quarantine folder is set under the gear (Settings). Open the settings now?
+1176	Scan & audit (button below “Choose folder…”): shows everything that causes problems at the selected archive target – junk, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders and online-only files (e.g. OneDrive placeholders). First the audit criteria expand; it starts with “OK – start audit”. Changes nothing.
+1177	Audit criteria: archive targets, limits, storage folder and profile are collapsed; the line shows only the values in effect. “Scan & audit” expands them for confirmation, “Change…” for adjusting without a new audit; “Cancel” restores the previous state.
+1178	Selection in the list: the box in front of “Name” selects or deselects a row without clearing the rest of the selection (Shift: all rows up to it, Space: current row). The box in the header selects or deselects all displayed rows. The right-click commands apply to the selected rows.
+1179	Gear (at the top in the title bar, next to ⓘ): language, access check during the audit, quarantine folder and its behaviour, default for “Max. file name”, “Always show all functions”, API key (checked with Anthropic on entry and when saving) and model for AI shortening, and the folder for result files.
+1185	Scan & audit
+1186	Type, paste or drag a folder here, or select it via “Choose folder…” – then press “Scan & audit”.
+1187	② Press “Scan & audit”, check the audit criteria and confirm with “OK – start audit”
+1188	The list of findings no longer matches the limits – to update it, run “Scan & audit”.
+1189	Stored list of findings from {0} loaded and re-evaluated with the current limits – without reading again. To refresh, run “Scan & audit”.
+1190	Stored list of findings from {0} loaded – without reading again. To refresh, run “Scan & audit”.
+1223	This is only possible in a list of findings, not in a result list.\r\n\r\nPlease run “Scan & audit” first.
+1224	Selection: clicking the box selects or deselects the row without clearing the rest of the selection (with Shift: all rows up to it). The box in the header selects or deselects all displayed rows. The right-click commands apply to the selected rows.
+1225	Select all displayed
+1226	Ctrl+A
+1227	Clear selection
+1228	Copy paths ({0} entries)

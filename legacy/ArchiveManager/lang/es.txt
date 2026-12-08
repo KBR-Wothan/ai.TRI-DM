@@ -731,12 +731,9 @@
 1114	No se ha podido comprobar la clave API:
 1115	¿Guardar de todos modos?
 1116	Corrija la clave, o vacíe el campo para conservar la anterior.
-1117	Auditoría (botón junto a «Elegir carpeta…»): muestra todo lo que causa problemas en el destino de archivado elegido: basura, nombres no permitidos, rutas y nombres demasiado largos, archivos demasiado grandes, carpetas saturadas o anidadas demasiado profundamente, carpetas vacías y archivos disponibles solo en línea (p. ej., marcadores de posición de OneDrive). Primero se despliegan los criterios de auditoría; se inicia con «OK – iniciar auditoría». No cambia nada.
 1118	Comprobación de acceso (ajuste en la ventana de la rueda dentada): la auditoría abre además a modo de prueba cada archivo y carpeta e informa de lo que ya no existe, está en uso, no se puede leer o no se puede modificar. Más lenta; recomendable antes de cambios importantes.
-1119	Criterios de auditoría: destinos de archivado, perfil, límites y carpeta de depósito están plegados; la línea muestra solo los valores vigentes. «Auditoría» los despliega para confirmarlos, «Cambiar…» para ajustarlos sin nueva auditoría; «Cancelar» restablece el estado anterior.
 1120	Lista de hallazgos guardada: el resultado de la auditoría se guarda por carpeta y vuelve a estar disponible de inmediato tras reiniciar; los cambios se van incorporando a ella.
 1121	Archivo de resultados: el nombre del archivo en la barra de estado se puede pulsar y abre el archivo; el botón derecho del ratón ofrece «Mostrar en la carpeta» y «Copiar ruta».
-1122	Rueda dentada: idioma, comprobación de acceso en la auditoría, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones», clave API (se comprueba con Anthropic al introducirla y al guardar) y modelo para el acortamiento con IA, así como la carpeta de los archivos de resultados.
 1123	① Datos a archivar
 1124	② Criterios de auditoría
 1125	Configuración: idioma, comprobación de acceso en la auditoría, carpeta de cuarentena y su comportamiento, valores predeterminados, clave de IA y carpeta de los archivos de resultados.
@@ -751,9 +748,7 @@
 1134	Aplica los criterios y los pliega. Una lista de hallazgos mostrada ya está ajustada, sin volver a leer.
 1135	Restablece los criterios tal como estaban al desplegarlos y los pliega.
 1136	Los criterios de la auditoría: dónde se archivarán los datos más adelante y qué límites rigen allí. Cada destino marcado aporta sus límites (tamaño de archivo, longitud de ruta, profundidad de carpetas); con varios destinos rige el límite más estricto. Junto a cada límite se indica de dónde procede (el puntero del ratón muestra el cálculo). Los valores cambiados a mano se marcan en amarillo; ↺ restablece el valor calculado.\n\nPlegada, la línea muestra solo los valores vigentes; púlsela para desplegarla. Los límites rigen también para las funciones de ③.
-1138	Escriba, pegue o arrastre aquí una carpeta, o elíjala con «Elegir carpeta…»; luego pulse «Auditoría».
 1139	① Elegir los datos a archivar: escribir, arrastrar desde el Explorador o «Elegir carpeta…»
-1140	② Pulsar «Auditoría», revisar los criterios de auditoría y confirmar con «OK – iniciar auditoría»
 1141	③ Corregir los problemas encontrados con una función, o con el botón derecho del ratón en la lista
 1142	La auditoría no cambia nada. Los cambios solo se hacen mediante ③, y allí solo tras confirmación.
 1143	Mostrar en la carpeta
@@ -775,11 +770,23 @@
 1159	Muestra lo que está haciendo el programa. Tras una ejecución aparece aquí el nombre del archivo de resultados: al pulsarlo se abre; el botón derecho del ratón ofrece «Mostrar en la carpeta» y «Copiar ruta».
 1160	El archivo ya no existe:\r\n{0}
 1161	Archivo de resultados
-1162	La lista de hallazgos ya no coincide con los límites; para actualizarla, ejecute «Auditoría».
-1163	Lista de hallazgos guardada del {0} cargada y reevaluada con los límites actuales, sin volver a leer. Para actualizar, ejecute «Auditoría».
-1164	Lista de hallazgos guardada del {0} cargada, sin volver a leer. Para actualizar, ejecute «Auditoría».
-1169	Esto solo es posible en una lista de hallazgos, no en una lista de resultados.\r\n\r\nRealice primero una «Auditoría».
 1172	Carpeta central para todo lo que se mueve a cuarentena (con «Eliminar archivos basura», «Eliminar carpetas vacías», «Buscar archivos con contenido idéntico», «Tratar archivos demasiado grandes» y desde la lista de hallazgos) y para las copias de seguridad de los documentos cuyas referencias se actualizan. La ruta original se reproduce dentro, p. ej. …\\Cuarentena\\V\\Carpeta\\Archivo. Las rutas relativas parten de la carpeta del programa. La flecha a la derecha del campo ofrece las diez últimas carpetas utilizadas.
 1173	Desactivado: los archivos eliminados se mueven a la carpeta de cuarentena y se pueden restaurar. La carpeta de cuarentena se define en la rueda dentada.
 1174	Corregir los problemas encontrados por la auditoría o iniciar otras comprobaciones: primero elija la función, luego ajuste las opciones correspondientes e iníciela. Las opciones solo aparecen si se aplican a la función elegida; la carpeta de cuarentena se define en la rueda dentada. Otras funciones de uso menos frecuente se abren con «Mostrar más funciones…» en la lista.
 1175	La carpeta de cuarentena se define en la rueda dentada (Configuración). ¿Abrir la configuración ahora?
+1176	Leer y auditar (botón bajo «Elegir carpeta…»): muestra todo lo que causa problemas en el destino de archivado elegido: basura, nombres no permitidos, rutas y nombres demasiado largos, archivos demasiado grandes, carpetas saturadas o anidadas demasiado profundamente, carpetas vacías y archivos disponibles solo en línea (p. ej., marcadores de posición de OneDrive). Primero se despliegan los criterios de auditoría; se inicia con «OK – iniciar auditoría». No cambia nada.
+1177	Criterios de auditoría: destinos de archivado, límites, carpeta de depósito y perfil están plegados; la línea muestra solo los valores vigentes. «Leer y auditar» los despliega para confirmarlos, «Cambiar…» para ajustarlos sin nueva auditoría; «Cancelar» restablece el estado anterior.
+1178	Selección en la lista: la casilla delante de «Nombre» selecciona o deselecciona una fila sin anular el resto de la selección (Mayús: todas las filas hasta ella, barra espaciadora: fila actual). La casilla del encabezado selecciona o deselecciona todas las filas mostradas. Los comandos del botón derecho se aplican a las filas seleccionadas.
+1179	Rueda dentada (arriba en la barra de título, junto a ⓘ): idioma, comprobación de acceso en la auditoría, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones», clave API (se comprueba con Anthropic al introducirla y al guardar) y modelo para el acortamiento con IA, así como la carpeta de los archivos de resultados.
+1185	Leer y auditar
+1186	Escriba, pegue o arrastre aquí una carpeta, o elíjala con «Elegir carpeta…»; luego pulse «Leer y auditar».
+1187	② Pulsar «Leer y auditar», revisar los criterios de auditoría y confirmar con «OK – iniciar auditoría»
+1188	La lista de hallazgos ya no coincide con los límites; para actualizarla, ejecute «Leer y auditar».
+1189	Lista de hallazgos guardada del {0} cargada y reevaluada con los límites actuales, sin volver a leer. Para actualizar, ejecute «Leer y auditar».
+1190	Lista de hallazgos guardada del {0} cargada, sin volver a leer. Para actualizar, ejecute «Leer y auditar».
+1223	Esto solo es posible en una lista de hallazgos, no en una lista de resultados.\r\n\r\nEjecute primero «Leer y auditar».
+1224	Selección: un clic en la casilla selecciona o deselecciona la fila sin anular el resto de la selección (con Mayús: todas las filas hasta ella). La casilla del encabezado selecciona o deselecciona todas las filas mostradas. Los comandos del botón derecho se aplican a las filas seleccionadas.
+1225	Seleccionar todas las mostradas
+1226	Ctrl+A
+1227	Quitar selección
+1228	Copiar rutas ({0} entradas)

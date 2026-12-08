@@ -15,9 +15,10 @@ namespace ToxArchiv
             typeof(DataGridView).GetProperty("DoubleBuffered", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(g, true, null);
         }
 
-        public static DataGridView Grid(bool virtualMode)
+        public static DataGridView Grid(bool virtualMode) { return Grid(new DataGridView(), virtualMode); }
+
+        public static DataGridView Grid(DataGridView g, bool virtualMode)
         {
-            var g = new DataGridView();
             g.Dock = DockStyle.Fill;
             g.VirtualMode = virtualMode;
             g.AllowUserToAddRows = false;
@@ -301,6 +302,42 @@ namespace ToxArchiv
         }
     }
 
+    /// <summary>
+    /// Tabelle mit einer Kästchenspalte, die die Zeilenauswahl zeigt und ändert (wie die Kontrollkästchen im Explorer):
+    /// ein Klick ins Kästchen wählt die Zeile zusätzlich aus oder ab, ohne die übrige Auswahl aufzuheben;
+    /// das Kästchen in der Überschrift wählt alle angezeigten Zeilen aus oder ab.
+    /// </summary>
+    public sealed class CheckGrid : DataGridView
+    {
+        /// <summary>Spalte mit den Kästchen; -1 = keine.</summary>
+        public int CheckColumn = -1;
+        /// <summary>Klick ins Kästchen einer Zeile (Zeilennummer) oder der Überschrift (-1).</summary>
+        public event Action<int, Keys> CheckClicked;
+
+        protected override void WndProc(ref Message m)
+        {
+            if ((m.Msg == 0x0201 || m.Msg == 0x0203) && CheckColumn >= 0)   // WM_LBUTTONDOWN, WM_LBUTTONDBLCLK
+            {
+                long lp = m.LParam.ToInt64();
+                HitTestInfo h = HitTest((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
+                if (h.ColumnIndex == CheckColumn && (h.Type == DataGridViewHitTestType.Cell || h.Type == DataGridViewHitTestType.ColumnHeader))
+                {
+                    // die übliche Zeilenauswahl per Klick übergehen
+                    if (!Focused) Focus();
+                    long wp = m.WParam.ToInt64();
+                    Keys mods = ((wp & 0x4) != 0 ? Keys.Shift : Keys.None) | ((wp & 0x8) != 0 ? Keys.Control : Keys.None);   // MK_SHIFT, MK_CONTROL
+                    if (CheckClicked != null) CheckClicked(h.Type == DataGridViewHitTestType.ColumnHeader ? -1 : h.RowIndex, mods);
+                    return;
+                }
+            }
+            base.WndProc(ref m);
+        }
+
+        public int SelectedCount { get { return Rows.GetRowCount(DataGridViewElementStates.Selected); } }
+
+        public bool IsRowSelected(int i) { return i >= 0 && i < RowCount && (Rows.GetRowState(i) & DataGridViewElementStates.Selected) != 0; }
+    }
+
     /// <summary>Filterbare, sortierbare Tabelle für Befunde und Ergebnisse.</summary>
     public class RecView : UserControl
     {
@@ -309,7 +346,8 @@ namespace ToxArchiv
         readonly MultiPick cbCat = new MultiPick(), cbProb = new MultiPick(), cbTyp = new MultiPick();
         readonly TextBox txt = new TextBox();
         readonly Label lblCount = UiUtil.Lbl("");
-        readonly DataGridView grid;
+        readonly CheckGrid grid = new CheckGrid();
+        int chkCol, lastCheck = -1, menuRow = -1;
         readonly Timer timer = new Timer();
         bool loading;
         int sortCol = -1; bool sortAsc = true;
@@ -346,24 +384,57 @@ namespace ToxArchiv
                 r => L.T(r.Cat), r => L.T(r.Problem), r => r.Name, r => L.T(r.Typ), r => r.IsDir ? "" : Fmt.Size(r.Size),
                 r => r.Dir, r => r.Detail, r => r.Status, r => r.NewPath
             };
-            grid = UiUtil.Grid(true);
+            UiUtil.Grid(grid, true);
             grid.ReadOnly = true;
             string[] heads = { "Kategorie", "Problem", "Name", "Typ", "Größe", "Ordner", "Detail", "Status", "Neuer Pfad" };
             int[] widths = { 120, 190, 260, 70, 80, 330, 300, 200, 300 };
             for (int i = 0; i < heads.Length; i++) grid.Columns.Add(UiUtil.Col(heads[i], widths[i], true));
             grid.Columns[4].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            // Auswahlkästchen direkt vor „Name“
+            var chk = new DataGridViewCheckBoxColumn();
+            chk.HeaderText = ""; chk.Width = 30; chk.ReadOnly = true; chk.Resizable = DataGridViewTriState.False; chk.SortMode = DataGridViewColumnSortMode.NotSortable;
+            chk.ToolTipText = L.T("Auswahl: Ein Klick ins Kästchen wählt die Zeile aus oder ab, ohne die übrige Auswahl aufzuheben (mit Umschalt: alle Zeilen bis dahin). Das Kästchen in der Überschrift wählt alle angezeigten Zeilen aus oder ab. Die Befehle der rechten Maustaste gelten für die ausgewählten Zeilen.");
+            chkCol = grid.Columns.Add(chk);
+            chk.DisplayIndex = 2;
+            grid.CheckColumn = chkCol;
+            grid.CheckClicked += OnCheckClicked;
             grid.CellValueNeeded += delegate (object s, DataGridViewCellValueEventArgs e)
             {
-                if (e.RowIndex >= 0 && e.RowIndex < view.Count) e.Value = getters[e.ColumnIndex](view[e.RowIndex]);
+                if (e.RowIndex < 0 || e.RowIndex >= view.Count) return;
+                e.Value = e.ColumnIndex == chkCol ? (object)grid.IsRowSelected(e.RowIndex) : getters[e.ColumnIndex](view[e.RowIndex]);
             };
+            grid.CellPainting += delegate (object s, DataGridViewCellPaintingEventArgs e)
+            {
+                if (e.RowIndex != -1 || e.ColumnIndex != chkCol) return;
+                // Kästchen in der Überschrift: alle / einige / keine der angezeigten Zeilen ausgewählt
+                e.PaintBackground(e.CellBounds, false);
+                int n = grid.SelectedCount;
+                var st = n == 0 || grid.RowCount == 0 ? System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal
+                    : n >= grid.RowCount ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal
+                    : System.Windows.Forms.VisualStyles.CheckBoxState.MixedNormal;
+                Size cs = CheckBoxRenderer.GetGlyphSize(e.Graphics, st);
+                CheckBoxRenderer.DrawCheckBox(e.Graphics, new Point(e.CellBounds.Left + (e.CellBounds.Width - cs.Width) / 2, e.CellBounds.Top + (e.CellBounds.Height - cs.Height) / 2), st);
+                e.Handled = true;
+            };
+            grid.SelectionChanged += delegate { grid.InvalidateCell(chkCol, -1); UpdateCount(); };
             grid.ColumnHeaderMouseClick += delegate (object s, DataGridViewCellMouseEventArgs e)
             {
+                if (e.ColumnIndex == chkCol) return;
                 if (sortCol == e.ColumnIndex) sortAsc = !sortAsc; else { sortCol = e.ColumnIndex; sortAsc = true; }
                 Apply();
             };
             var menu = new ContextMenuStrip();
-            menu.Items.Add(L.T("Im Explorer anzeigen"), null, delegate { Rec r = Current(); if (r != null) UiUtil.ShowInExplorer(r.FullPath); });
-            menu.Items.Add(L.T("Pfad kopieren"), null, delegate { Rec r = Current(); if (r != null) try { Clipboard.SetText(r.FullPath); } catch (Exception) { } });
+            menu.Items.Add(L.T("Im Explorer anzeigen"), null, delegate { Rec r = MenuRec(); if (r != null) UiUtil.ShowInExplorer(r.FullPath); });
+            ToolStripItem miCopy = menu.Items.Add(L.T("Pfad kopieren"), null, delegate
+            {
+                var sel = Selected();
+                if (sel.Count == 0) { Rec r = MenuRec(); if (r != null) sel.Add(r); }
+                if (sel.Count > 0) try { Clipboard.SetText(string.Join("\r\n", sel.Select(r => r.FullPath))); } catch (Exception) { }
+            });
+            menu.Items.Add(new ToolStripSeparator());
+            ToolStripItem miAll = menu.Items.Add(L.T("Alle angezeigten auswählen"), null, delegate { grid.SelectAll(); });
+            ((ToolStripMenuItem)miAll).ShortcutKeyDisplayString = L.T("Strg+A");
+            ToolStripItem miNone = menu.Items.Add(L.T("Auswahl aufheben"), null, delegate { grid.ClearSelection(); });
             menu.Items.Add(new ToolStripSeparator());
             ToolStripItem miDel = menu.Items.Add(L.T("In Quarantäne verschieben") + "…", null, delegate { FireDelete(false); });
             ToolStripItem miKill = menu.Items.Add(L.T("Endgültig löschen") + "…", null, delegate { FireDelete(true); });
@@ -381,6 +452,10 @@ namespace ToxArchiv
             });
             menu.Opening += delegate
             {
+                int c = grid.SelectedCount;
+                miCopy.Text = c > 1 ? L.F("Pfade kopieren ({0} Einträge)", c.ToString("N0")) : L.T("Pfad kopieren");
+                miAll.Enabled = grid.RowCount > 0 && c < grid.RowCount;
+                miNone.Enabled = c > 0;
                 int k = Selected().Count(r => r.Problem == P.LongName);
                 miShort.Visible = k > 0;
                 miShort.Text = k == 1 ? L.T("Dateinamen kürzen") + "…" : L.F("Dateinamen kürzen ({0} Einträge)", k.ToString("N0")) + "…";
@@ -396,24 +471,62 @@ namespace ToxArchiv
             grid.CellMouseDown += delegate (object s, DataGridViewCellMouseEventArgs e)
             {
                 // Rechtsklick auf eine bereits markierte Zeile darf die Mehrfachauswahl nicht aufheben
-                if (e.Button == MouseButtons.Right && e.RowIndex >= 0 && !grid.Rows[e.RowIndex].Selected)
-                    grid.CurrentCell = grid.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
+                if (e.Button != MouseButtons.Right) return;
+                menuRow = e.RowIndex;
+                if (e.RowIndex >= 0 && !grid.IsRowSelected(e.RowIndex))
+                    grid.CurrentCell = grid.Rows[e.RowIndex].Cells[e.ColumnIndex >= 0 && e.ColumnIndex != chkCol ? e.ColumnIndex : 0];
             };
             grid.KeyDown += delegate (object s, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.Delete) { e.Handled = true; FireDelete(e.Shift); }
+                else if (e.KeyCode == Keys.Space && !e.Control && !e.Alt && grid.CurrentCell != null)
+                {
+                    // Leertaste: aktuelle Zeile aus- oder abwählen, die übrige Auswahl bleibt
+                    e.Handled = true;
+                    OnCheckClicked(grid.CurrentCell.RowIndex, e.Shift ? Keys.Shift : Keys.None);
+                }
             };
+            menu.Closed += delegate { BeginInvoke((Action)delegate { menuRow = -1; }); };
 
             layout.Controls.Add(bar, 0, 0);
             layout.Controls.Add(grid, 0, 1);
             Controls.Add(layout);
         }
 
-        Rec Current()
+        /// <summary>Die Zeile, auf die rechts geklickt wurde; sonst die aktuelle Zeile.</summary>
+        Rec MenuRec()
         {
-            if (grid.CurrentCell == null) return null;
-            int i = grid.CurrentCell.RowIndex;
+            int i = menuRow >= 0 ? menuRow : grid.CurrentCell != null ? grid.CurrentCell.RowIndex : -1;
             return i >= 0 && i < view.Count ? view[i] : null;
+        }
+
+        /// <summary>Kästchen angeklickt: Zeile aus- oder abwählen (mit Umschalt den Bereich bis zum letzten Klick), Überschrift: alle angezeigten.</summary>
+        void OnCheckClicked(int row, Keys mods)
+        {
+            if (grid.RowCount == 0) return;
+            if (row < 0)
+            {
+                if (grid.SelectedCount >= grid.RowCount) grid.ClearSelection(); else grid.SelectAll();
+                lastCheck = -1;
+                return;
+            }
+            if (row >= grid.RowCount) return;
+            bool on = !grid.IsRowSelected(row);
+            if ((mods & Keys.Shift) != 0 && lastCheck >= 0 && lastCheck < grid.RowCount)
+            {
+                on = grid.IsRowSelected(lastCheck);
+                for (int i = Math.Min(lastCheck, row); i <= Math.Max(lastCheck, row); i++) grid.Rows[i].Selected = on;
+            }
+            else grid.Rows[row].Selected = on;
+            lastCheck = row;
+        }
+
+        void UpdateCount()
+        {
+            string s = view.Count == data.Count ? L.F("{0} Einträge", view.Count.ToString("N0")) : L.F("{0} von {1} Einträgen", view.Count.ToString("N0"), data.Count.ToString("N0"));
+            int n = grid.SelectedCount;
+            if (n > 1) s += " · " + L.F("{0} ausgewählt", n.ToString("N0"));
+            lblCount.Text = s;
         }
 
         /// <summary>Wird ausgelöst, wenn die markierten Einträge entfernt werden sollen (true = endgültig löschen, false = in Quarantäne).</summary>
@@ -528,9 +641,33 @@ namespace ToxArchiv
             view = v;
             grid.RowCount = 0;
             grid.RowCount = v.Count;
+            grid.ClearSelection();   // nichts vorausgewählt: die Kästchen zeigen nur, was bewusst gewählt wurde
             grid.Invalidate();
-            lblCount.Text = v.Count == data.Count ? L.F("{0} Einträge", v.Count.ToString("N0")) : L.F("{0} von {1} Einträgen", v.Count.ToString("N0"), data.Count.ToString("N0"));
+            lastCheck = -1;
+            UpdateCount();
         }
+
+        /// <summary>Nur für den Bildschirmfoto-Testmodus: Kästchen anklicken wie mit der Maus (Zeilen bzw. -1 = Überschrift).</summary>
+        public void TestCheck(params int[] rows)
+        {
+            foreach (int r in rows) OnCheckClicked(r, Keys.None);
+        }
+
+        /// <summary>Nur für Tests: Klick ins Kästchen der Zeile row als echte Mausnachricht an die Tabelle schicken.</summary>
+        public void TestClickBox(int row, bool shift)
+        {
+            Rectangle r = row < 0 ? grid.GetCellDisplayRectangle(chkCol, -1, false) : grid.GetCellDisplayRectangle(chkCol, row, false);
+            IntPtr lp = (IntPtr)(((r.Top + r.Height / 2) << 16) | ((r.Left + r.Width / 2) & 0xFFFF));
+            IntPtr wp = (IntPtr)(1 | (shift ? 4 : 0));   // MK_LBUTTON, MK_SHIFT
+            SendMessage(grid.Handle, 0x0201, wp, lp);
+            SendMessage(grid.Handle, 0x0202, IntPtr.Zero, lp);
+        }
+
+        /// <summary>Nur für Tests: Anzahl ausgewählter Zeilen.</summary>
+        public int SelectedCount { get { return grid.SelectedCount; } }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
     }
 
     /// <summary>Vorschläge zum Umbenennen: einzeln oder im Paket bestätigen, neuen Namen bei Bedarf ändern.</summary>
