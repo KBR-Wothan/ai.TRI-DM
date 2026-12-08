@@ -437,8 +437,11 @@ namespace ToxArchiv
         {
             public Label Label;
             public Control Input, Note, Extra;
-            /// <summary>Wide: das Eingabefeld reicht über die Spalten von Hinweis und Zusatzknopf.</summary>
+            /// <summary>Wide: das Eingabefeld reicht über die Spalten von Hinweis und Zusatzknopf. Alle breiten Felder sind gleich
+            /// breit; hat eines einen Zusatzknopf, steht der am rechten Ende und alle breiten Felder enden bündig davor.</summary>
             public bool Wide;
+            /// <summary>Below: steht in derselben Spalte direkt unter dem vorigen Feld (Beschriftung und Kasten bündig).</summary>
+            public bool Below;
         }
 
         readonly List<Field> fields = new List<Field>();
@@ -459,31 +462,51 @@ namespace ToxArchiv
 
         int Arrange(int width, bool apply)
         {
-            int cl = LabelWidth != null ? LabelWidth() : 0, ci = 0, cn = NoteWidth != null ? NoteWidth() : 0, ce = 0;
+            int cl = LabelWidth != null ? LabelWidth() : 0, ci = 0, cn = NoteWidth != null ? NoteWidth() : 0, ce = 0, we = 0;
             foreach (Field f in fields)
             {
                 cl = Math.Max(cl, W(f.Label));
-                if (!f.Wide) { ci = Math.Max(ci, InW(f.Input)); cn = Math.Max(cn, W(f.Note)); }
-                ce = Math.Max(ce, W(f.Extra));
+                if (!f.Wide) { ci = Math.Max(ci, InW(f.Input)); cn = Math.Max(cn, W(f.Note)); ce = Math.Max(ce, W(f.Extra)); }
+                else we = Math.Max(we, W(f.Extra));
             }
+            ce = Math.Max(ce, we);
             int group = cl + ci + cn + ce + Gap;
             int perRow = Math.Max(1, (width + Gap) / Math.Max(1, group));
-            int y = 0, rowH = 0;
-            for (int i = 0; i < fields.Count; i++)
+            // Zeile und Spalte je Feld: der Reihe nach, Below-Felder direkt unter dem vorigen
+            int n = fields.Count, slot = 0, rows = 0;
+            var row = new int[n]; var col = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (fields[i].Below && i > 0) { row[i] = row[i - 1] + 1; col[i] = col[i - 1]; slot = Math.Max(slot, row[i] * perRow + col[i] + 1); }
+                else { row[i] = slot / perRow; col[i] = slot % perRow; slot++; }
+                rows = Math.Max(rows, row[i] + 1);
+            }
+            var rowH = new int[rows];
+            for (int i = 0; i < n; i++)
             {
                 Field f = fields[i];
-                int col = i % perRow;
-                if (col == 0 && i > 0) { y += rowH; rowH = 0; }
-                int x = col * group;
                 foreach (Control c in new[] { f.Label, f.Input, f.Note, f.Extra })
-                    if (c != null) rowH = Math.Max(rowH, (c == f.Input ? c.Height : c.GetPreferredSize(Size.Empty).Height) + c.Margin.Vertical);
-                if (!apply) continue;
+                    if (c != null) rowH[row[i]] = Math.Max(rowH[row[i]], (c == f.Input ? c.Height : c.GetPreferredSize(Size.Empty).Height) + c.Margin.Vertical);
+            }
+            var top = new int[rows + 1];
+            for (int r = 0; r < rows; r++) top[r + 1] = top[r] + rowH[r];
+            if (!apply) return top[rows];
+            for (int i = 0; i < n; i++)
+            {
+                Field f = fields[i];
+                int x = col[i] * group, y = top[row[i]];
                 Place(f.Label, x, y, -1);
-                Place(f.Input, x + cl, y, f.Wide ? ci + cn + ce - f.Input.Margin.Horizontal : f.Input.Width);
+                if (f.Wide)
+                {
+                    Place(f.Input, x + cl, y, ci + cn + ce - we - f.Input.Margin.Horizontal);
+                    if (f.Extra != null) Place(f.Extra, x + cl + ci + cn + ce - we, y, -1);
+                    continue;
+                }
+                Place(f.Input, x + cl, y, f.Input.Width);
                 if (f.Note != null) Place(f.Note, x + cl + ci, y, -1);
                 if (f.Extra != null) Place(f.Extra, x + cl + ci + cn, y, -1);
             }
-            return y + rowH;
+            return top[rows];
         }
 
         static void Place(Control c, int x, int y, int w)
