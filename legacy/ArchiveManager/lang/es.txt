@@ -3,7 +3,6 @@
 4	Idioma de la interfaz:
 5	Idioma de todos los rótulos, explicaciones, mensajes y archivos de resultados. Al cambiarlo, la ventana se reconstruye y la lista de hallazgos mostrada se vacía.
 6	Cuarentena
-8	Carpeta central para todo lo que se mueve a cuarentena. La ruta original se reproduce dentro, p. ej. …\\Cuarentena\\V\\Carpeta\\Archivo. Las rutas relativas parten de la carpeta del programa.
 9	Carpeta:
 10	Elegir carpeta de cuarentena
 11	Crear en cada ejecución una subcarpeta propia con fecha y hora
@@ -105,8 +104,6 @@
 148	Elegir carpeta…
 149	Elegir la carpeta que se va a comprobar y limpiar
 150	Elegir la carpeta a procesar en un cuadro de diálogo.
-153	Carpeta de cuarentena:
-155	Elegir la carpeta de cuarentena en un cuadro de diálogo o crear una nueva.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365):\n• Archivo de 250 GB como máximo\n• Ruta completa, incluido el nombre de archivo, de 400 caracteres como máximo; cada nombre de carpeta o archivo, 255 como máximo\n• Caracteres prohibidos: \" * : < > ? / \\ | y espacios al principio o al final del nombre\n• Nombres bloqueados: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ en el nombre, ~$ al principio\n• SharePoint: a partir de 5.000 elementos en una carpeta se aplica el umbral de vista de lista: ordenar, filtrar y algunas vistas dejan de funcionar\nAtención: el Explorador y los programas de Office en Windows a menudo solo admiten 260 caracteres, aunque OneDrive permita 400.
 160	Dropbox
@@ -133,7 +130,6 @@
 186	Cambiar nombres de inmediato sin revisión individual
 187	Desactivado: las propuestas se muestran y deben confirmarse una a una o en bloque.
 188	Eliminar definitivamente (sin cuarentena)
-189	Desactivado: los archivos eliminados se mueven a la carpeta de cuarentena y se pueden restaurar.
 190	Eliminar también los archivos vacíos (0 bytes)
 195	Elimina los archivos basura que los sistemas operativos y los programas crean de paso y que no pintan nada en un archivo:\n• Windows: Thumbs.db (miniaturas), desktop.ini (vista de carpeta)\n• macOS: .DS_Store (vista del Finder), ._Nombre (archivos acompañantes con metadatos de Mac, se crean en unidades que no son de Mac)\n• Office: ~$Nombre (archivo de bloqueo de un documento abierto), .lock, .tmp/.temp\n• SharePoint/FrontPage: carpetas _vti_\nOneDrive rechaza por completo varios de estos nombres. Los archivos van a la carpeta de cuarentena, salvo que esté marcado «Eliminar definitivamente».
 197	Hace que los nombres sean válidos para todos los destinos:\n• sustituye los caracteres prohibidos en Windows y OneDrive \\ / : * ? \" < > |\n• quita los espacios al principio y los espacios y puntos al final (Windows los recorta sin avisar y entonces el archivo deja de ser accesible)\n• cambia nombres reservados como CON, PRN, AUX, NUL, COM1, LPT1\n• convierte las letras acentuadas de la codificación de Mac (NFD: «a» más tilde como dos caracteres) a la forma habitual en Windows (NFC: un carácter); de lo contrario dos nombres parecen iguales pero se consideran distintos\n• resuelve nombres que solo se diferencian en mayúsculas y minúsculas y chocan en Windows, macOS y OneDrive\nCada cambio de nombre se registra en el CSV y se puede deshacer.
@@ -156,7 +152,6 @@
 221	Aviso: la carpeta de cuarentena está en una unidad distinta a la de los datos. Cada archivo se copia, se compara mediante suma de comprobación y solo entonces se elimina en el origen; esto tarda más y necesita espacio en esa unidad.
 222	La carpeta de cuarentena no puede ser la propia carpeta a procesar.
 223	Ya existe un archivo con el nombre de la carpeta de cuarentena.
-224	Corrija el campo «Carpeta de cuarentena».
 225	Comprobando la ruta …
 226	La ruta es correcta: existe y se puede leer y escribir en ella.
 227	Hay un problema con esta ruta: haga clic para ver los detalles.
@@ -399,7 +394,6 @@
 577	Actualizando la lista de hallazgos …
 578	No se pudo actualizar la lista de hallazgos – el siguiente paso volverá a leer la carpeta.
 579	Lista de hallazgos actualizada – el siguiente paso no necesita una nueva lectura.
-583	Carpeta central para todo lo que se mueve a cuarentena. La ruta original se reproduce dentro, p. ej. …\\Cuarentena\\V\\Carpeta\\Archivo. Si está en la misma unidad que los datos, solo se cambia la entrada de directorio: es inmediato y no ocupa espacio adicional. Si está en otra unidad, cada archivo se copia, se compara mediante suma de comprobación SHA-256 y solo entonces se elimina en el origen. El ajuste se guarda; hay más opciones en la rueda dentada. La flecha a la derecha del campo ofrece las diez últimas carpetas utilizadas.
 584	Ruta más larga permitida, en caracteres. Límites técnicos de los destinos:\n• Explorador de Windows y Office: 259 (MAX_PATH 260 menos el carácter final)\n• Dropbox: recomendación por debajo de 260\n• OneDrive/SharePoint: 400 incluido el nombre de archivo\n• macOS: 1.024 bytes, Linux: 4.096 bytes\nSe mide desde la carpeta a procesar (sin la unidad) y se suma la longitud de «Carpeta de depósito en el destino». Las rutas más largas se notifican como «Ruta demasiado larga»; la función «Acortar rutas demasiado largas» acorta hasta este valor.
 586	Archivo más grande permitido, en gigabytes. Límites de los destinos:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2.048 GB)\n• Google Drive: 5 TB (5.120 GB), además 750 GB de subida al día\n• NTFS, exFAT, APFS, ext4: 16 TB o más\nLos archivos mayores se notifican como «Archivo demasiado grande» y se pueden eliminar o mover con la función «Tratar archivos demasiado grandes».
 589	– Elegir función –
@@ -647,10 +641,6 @@
 965	Limpieza
 966	Prueba
 967	Deshacer
-968	No necesaria: «Eliminar definitivamente» está marcado.
-969	Recibe las copias de seguridad de los documentos cuyas referencias se ajustan.
-970	Desde aquí se recuperan los archivos movidos.
-971	Recibe los archivos que se van a eliminar.
 972	Los elementos eliminados pueden recuperarse desde aquí con «Deshacer…».
 973	no cambia nada
 974	Crear
@@ -761,7 +751,6 @@
 1134	Aplica los criterios y los pliega. Una lista de hallazgos mostrada ya está ajustada, sin volver a leer.
 1135	Restablece los criterios tal como estaban al desplegarlos y los pliega.
 1136	Los criterios de la auditoría: dónde se archivarán los datos más adelante y qué límites rigen allí. Cada destino marcado aporta sus límites (tamaño de archivo, longitud de ruta, profundidad de carpetas); con varios destinos rige el límite más estricto. Junto a cada límite se indica de dónde procede (el puntero del ratón muestra el cálculo). Los valores cambiados a mano se marcan en amarillo; ↺ restablece el valor calculado.\n\nPlegada, la línea muestra solo los valores vigentes; púlsela para desplegarla. Los límites rigen también para las funciones de ③.
-1137	Corregir los problemas encontrados por la auditoría o iniciar otras comprobaciones: primero elija la función, luego ajuste las opciones correspondientes e iníciela. Las opciones y la carpeta de cuarentena solo aparecen si se aplican a la función elegida. Otras funciones de uso menos frecuente se abren con «Mostrar más funciones…» en la lista.
 1138	Escriba, pegue o arrastre aquí una carpeta, o elíjala con «Elegir carpeta…»; luego pulse «Auditoría».
 1139	① Elegir los datos a archivar: escribir, arrastrar desde el Explorador o «Elegir carpeta…»
 1140	② Pulsar «Auditoría», revisar los criterios de auditoría y confirmar con «OK – iniciar auditoría»
@@ -790,3 +779,7 @@
 1163	Lista de hallazgos guardada del {0} cargada y reevaluada con los límites actuales, sin volver a leer. Para actualizar, ejecute «Auditoría».
 1164	Lista de hallazgos guardada del {0} cargada, sin volver a leer. Para actualizar, ejecute «Auditoría».
 1169	Esto solo es posible en una lista de hallazgos, no en una lista de resultados.\r\n\r\nRealice primero una «Auditoría».
+1172	Carpeta central para todo lo que se mueve a cuarentena (con «Eliminar archivos basura», «Eliminar carpetas vacías», «Buscar archivos con contenido idéntico», «Tratar archivos demasiado grandes» y desde la lista de hallazgos) y para las copias de seguridad de los documentos cuyas referencias se actualizan. La ruta original se reproduce dentro, p. ej. …\\Cuarentena\\V\\Carpeta\\Archivo. Las rutas relativas parten de la carpeta del programa. La flecha a la derecha del campo ofrece las diez últimas carpetas utilizadas.
+1173	Desactivado: los archivos eliminados se mueven a la carpeta de cuarentena y se pueden restaurar. La carpeta de cuarentena se define en la rueda dentada.
+1174	Corregir los problemas encontrados por la auditoría o iniciar otras comprobaciones: primero elija la función, luego ajuste las opciones correspondientes e iníciela. Las opciones solo aparecen si se aplican a la función elegida; la carpeta de cuarentena se define en la rueda dentada. Otras funciones de uso menos frecuente se abren con «Mostrar más funciones…» en la lista.
+1175	La carpeta de cuarentena se define en la rueda dentada (Configuración). ¿Abrir la configuración ahora?

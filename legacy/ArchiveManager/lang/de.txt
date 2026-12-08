@@ -5,7 +5,6 @@
 5	Sprache aller Beschriftungen, Erklärungen, Meldungen und Ergebnisdateien. Beim Wechsel wird das Fenster neu aufgebaut; eine angezeigte Befundliste wird dabei geleert.
 6	Quarantäne
 7	Quarantaene
-8	Zentraler Ordner für alles, was in Quarantäne verschoben wird. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Relative Angaben gelten ab dem Programmordner.
 9	Ordner:
 10	Quarantäne-Ordner wählen
 11	Je Lauf einen eigenen Unterordner mit Datum und Uhrzeit anlegen
@@ -138,8 +137,6 @@
 148	Ordner wählen…
 149	Ordner wählen, der geprüft und bereinigt werden soll
 150	Den zu bearbeitenden Ordner in einem Auswahlfenster wählen.
-153	Quarantäne-Ordner:
-155	Den Quarantäne-Ordner in einem Auswahlfenster wählen oder neu anlegen.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365):\n• Datei höchstens 250 GB\n• Gesamter Pfad einschließlich Dateiname höchstens 400 Zeichen, jeder einzelne Ordner- oder Dateiname höchstens 255\n• Verbotene Zeichen: \" * : < > ? / \\ | sowie Leerzeichen am Anfang oder Ende des Namens\n• Gesperrte Namen: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ im Namen, ~$ am Anfang\n• SharePoint: Ab 5.000 Elementen in einem Ordner greift die Listenansichtsschwelle – Sortieren, Filtern und manche Ansichten funktionieren dann nicht mehr\nAchtung: Explorer und Office-Programme unter Windows kommen oft nur mit 260 Zeichen zurecht, auch wenn OneDrive 400 erlaubt.
 160	Dropbox
@@ -166,7 +163,6 @@
 186	Umbenennen ohne Einzelprüfung sofort ausführen
 187	Aus: Vorschläge werden angezeigt und müssen einzeln oder im Paket bestätigt werden.
 188	Endgültig löschen (ohne Quarantäne)
-189	Aus: gelöschte Dateien werden in den Quarantäne-Ordner verschoben und lassen sich wiederherstellen.
 190	Leere Dateien (0 Byte) mit löschen
 195	Entfernt Datenmüll, den Betriebssysteme und Programme nebenbei anlegen und der im Archiv nichts verloren hat:\n• Windows: Thumbs.db (Vorschaubilder), desktop.ini (Ordneransicht)\n• macOS: .DS_Store (Finder-Ansicht), ._Name (Begleitdateien mit Mac-Metadaten, entstehen auf Nicht-Mac-Laufwerken)\n• Office: ~$Name (Sperrdatei einer geöffneten Datei), .lock, .tmp/.temp\n• SharePoint/FrontPage: _vti_-Ordner\nOneDrive verweigert mehrere dieser Namen ganz. Die Dateien wandern in den Quarantäne-Ordner, außer „Endgültig löschen“ ist angekreuzt.
 197	Macht Namen für alle Ziele zulässig:\n• ersetzt die unter Windows und OneDrive verbotenen Zeichen \\ / : * ? \" < > |\n• entfernt Leerzeichen am Anfang sowie Leerzeichen und Punkte am Ende (Windows schneidet sie stillschweigend ab, die Datei ist dann nicht mehr ansprechbar)\n• benennt reservierte Namen wie CON, PRN, AUX, NUL, COM1, LPT1 um\n• wandelt Umlaute aus der Mac-Kodierung (NFD: „u“ plus Trema als zwei Zeichen) in die Windows-übliche Form (NFC: ein Zeichen) um – sonst sehen zwei Namen gleich aus, gelten aber als verschieden\n• löst Namen auf, die sich nur in Groß-/Kleinschreibung unterscheiden und unter Windows, macOS und OneDrive kollidieren\nJede Umbenennung wird in der CSV protokolliert und lässt sich zurücknehmen.
@@ -190,7 +186,6 @@
 221	Hinweis: Der Quarantäne-Ordner liegt auf einem anderen Laufwerk als die Daten. Jede Datei wird kopiert, per Prüfsumme verglichen und erst dann am Ursprung gelöscht – das dauert länger und braucht dort Speicherplatz.
 222	Der Quarantäne-Ordner darf nicht der zu bearbeitende Ordner selbst sein.
 223	Unter dem Namen des Quarantäne-Ordners existiert bereits eine Datei.
-224	Bitte das Feld „Quarantäne-Ordner“ korrigieren.
 225	Pfad wird geprüft …
 226	Pfad ist in Ordnung: vorhanden, lesbar und beschreibbar.
 227	Es gibt ein Problem mit diesem Pfad – anklicken für Details.
@@ -539,7 +534,6 @@
 580	cache
 581	verify
 582	.diff
-583	Zentraler Ordner für alles, was in Quarantäne verschoben wird. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Liegt er auf demselben Laufwerk wie die Daten, wird nur der Verzeichniseintrag umgehängt – das geht sofort und braucht keinen zusätzlichen Platz. Liegt er auf einem anderen Laufwerk, wird jede Datei kopiert, per SHA-256-Prüfsumme verglichen und erst dann am Ursprung gelöscht. Die Einstellung wird gespeichert; weitere Optionen stehen unter dem Zahnrad. Über den Pfeil rechts im Feld lassen sich die zuletzt verwendeten zehn Ordner auswählen.
 584	Längster erlaubter Pfad in Zeichen. Technische Grenzen der Ziele:\n• Windows-Explorer und Office: 259 (MAX_PATH 260 abzüglich Abschlusszeichen)\n• Dropbox: Empfehlung unter 260\n• OneDrive/SharePoint: 400 einschließlich Dateiname\n• macOS: 1.024 Bytes, Linux: 4.096 Bytes\nGemessen wird ab dem zu bearbeitenden Ordner (ohne Laufwerk), dazu kommt die Länge von „Ablageordner am Ziel“. Längere Pfade werden als „Überlanger Pfad“ gemeldet; die Funktion „Ändere überlange Pfade“ kürzt auf diesen Wert.
 586	Größte erlaubte Datei in Gigabyte. Grenzen der Ziele:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2.048 GB)\n• Google Drive: 5 TB (5.120 GB), dazu 750 GB Upload pro Tag\n• NTFS, exFAT, APFS, ext4: 16 TB und mehr\nGrößere Dateien werden als „Übergroße Datei“ gemeldet und lassen sich mit der Funktion „Bearbeite übergroße Dateien“ löschen oder verschieben.
 589	– Funktion wählen –
@@ -901,10 +895,6 @@
 965	Bereinigen
 966	Nachweis
 967	Zurücknehmen
-968	Nicht gebraucht: „Endgültig löschen“ ist angekreuzt.
-969	Nimmt die Sicherungen der Dokumente auf, deren Verweise angepasst werden.
-970	Von hier werden verschobene Dateien zurückgeholt.
-971	Nimmt die Dateien auf, die gelöscht werden sollen.
 972	Entfernte Elemente lassen sich von hier mit „Rückgängig…“ zurückholen.
 973	ändert nichts
 974	Erstellen
@@ -1059,7 +1049,6 @@
 1134	Übernimmt die Kriterien und klappt sie zu. Eine angezeigte Befundliste ist bereits angepasst – ohne neues Einlesen.
 1135	Stellt die Kriterien wieder so her, wie sie beim Aufklappen waren, und klappt sie zu.
 1136	Die Kriterien des Audits: wohin die Daten später archiviert werden und welche Grenzen dort gelten. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.\n\nZugeklappt zeigt die Zeile nur die geltenden Werte; anklicken klappt sie auf. Die Grenzwerte gelten auch für die Funktionen unter ③.
-1137	Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.
 1138	Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Audit“ drücken.
 1139	① Archivdaten wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“
 1140	② „Audit“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen
@@ -1094,3 +1083,7 @@
 1169	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst ein „Audit“ durchführen.
 1170	keycheck
 1171	model
+1172	Zentraler Ordner für alles, was in Quarantäne verschoben wird – von „Entferne Datenmüll“, „Entferne leere Ordner“, „Finde inhaltlich gleiche Dateien“, „Bearbeite übergroße Dateien“ und der Befundliste sowie für die Sicherungen von Dokumenten, deren Verweise angepasst werden. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Relative Angaben gelten ab dem Programmordner. Über den Pfeil rechts im Feld lassen sich die zuletzt verwendeten zehn Ordner auswählen.
+1173	Aus: gelöschte Dateien werden in den Quarantäne-Ordner verschoben und lassen sich wiederherstellen. Den Quarantäne-Ordner legen Sie unter dem Zahnrad fest.
+1174	Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen erscheinen nur, wenn sie für die gewählte Funktion gelten; den Quarantäne-Ordner legen Sie unter dem Zahnrad fest. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.
+1175	Den Quarantäne-Ordner legen Sie unter dem Zahnrad (Einstellungen) fest. Einstellungen jetzt öffnen?
