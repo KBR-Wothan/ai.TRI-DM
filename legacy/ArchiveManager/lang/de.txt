@@ -944,7 +944,6 @@
 1058	Ein Schlüssel ist gespeichert (verschlüsselt für Ihr Windows-Konto).
 1059	Verwendet wird die Umgebungsvariable ANTHROPIC_API_KEY.
 1060	Kein Schlüssel hinterlegt – die KI-Kürzung ist nicht nutzbar.
-1061	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
 1063	Mit KI kürzen (Claude)
 1064	KIKuerzen
 1066	{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.
@@ -1122,7 +1121,6 @@
 1252	Füllwort weggelassen: {0}
 1253	Woher der neue Name stammt: KI = Vorschlag von Claude, Regeln = Abkürzungen, Datum, Füllwörter usw., Abgeschnitten = nach den Regeln noch zu lang und am Ende gekürzt, Von Hand = selbst geändert. Mauszeiger auf die Zelle zeigt die Einzelheiten.
 1254	Vorschläge prüfen: Die Spalte „Herkunft“ zeigt, woher jeder neue Name stammt – „KI“ (Claude), „Regeln“ (Abkürzungsliste, Datum, Füllwörter usw.), „Abgeschnitten“ (nach den Regeln noch zu lang) oder „Von Hand“. Der Mauszeiger auf der Zelle zeigt die Einzelheiten; die Herkunft steht auch in der Ergebnisdatei.
-1255	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nVor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
 1256	proposals
 1257	Protokoll
 1258	Test – simulierter KI-Vorschlag ohne Abruf
@@ -1223,3 +1221,6 @@
 1353	spart {0} Zeichen · betrifft {1} weitere Vorschläge
 1354	Öffnet die Abkürzungsliste. Nach dem Speichern werden alle Vorschläge neu berechnet; von Hand geänderte Namen und Häkchen bleiben. Claude wird dabei nicht erneut gefragt.
 1355	Abkürzung anlegen…
+1356	Abkürzungen (Link „Abkürzungen…“ neben der Funktion, Zahnrad oder Vorschlagsfenster): Liste der Abkürzungen und der Wörter, die beim Kürzen zu langer Namen ersatzlos wegfallen dürfen (Art „weglassen“, z. B. „der“, „und“ – der Name behält dabei mindestens 6 Zeichen). Ansehen, suchen, ändern, ein- und ausschalten, importieren, exportieren und ausprobieren. Im Vorschlagsfenster legt die rechte Maustaste auf einem Vorschlag direkt eine Abkürzung an; danach werden alle Vorschläge neu berechnet, von Hand geänderte Namen und Häkchen bleiben.
+1357	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden – je nach Einstellung mit Rückfrage (Zahnrad) – nur die Namen, der jeweilige Ordnername und die eingeschalteten Abkürzungen; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
+1358	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nOb das Programm vor dem Senden nachfragt, ist unter dem Zahnrad einstellbar (ab Werk: ja). Gesendet werden nur diese Namen, der Name des jeweiligen Ordners und die eingeschalteten Abkürzungen – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
