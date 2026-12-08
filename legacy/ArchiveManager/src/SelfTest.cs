@@ -30,6 +30,7 @@ namespace ToxArchiv
                     case @"abbr": AbbrTests(tmp); break;
                     case @"ai": AiTests(); break;
                     case @"merge": MergeTests(); break;
+                    case @"words": WordTests(tmp); break;
                     default: Check(false, @"unbekannter Bereich " + area); break;
                 }
             }
@@ -72,6 +73,125 @@ namespace ToxArchiv
         }
 
         static string Pairs(IEnumerable<AbbrEntry> list) { return string.Join(@"|", list.Select(e => e.Long + @"=" + e.Short)); }
+
+        // ---------- Bereich words: Ideenspeicher (Wörter zählen) ----------
+        static MetaIndex.Entry En(string dir, string name, bool isDir)
+        {
+            return new MetaIndex.Entry { Dir = dir, Name = name, IsDir = isDir };
+        }
+
+        static Scanner Fake(params MetaIndex.Entry[] entries)
+        {
+            var sc = new Scanner(null, null);
+            sc.Index = new MetaIndex();
+            sc.Index.Entries.AddRange(entries);
+            return sc;
+        }
+
+        static Idea IdeaOf(List<Idea> ideas, string w)
+        {
+            return ideas.FirstOrDefault(x => string.Equals(x.Word, w, StringComparison.OrdinalIgnoreCase));
+        }
+
+        static void WordTests(string tmp)
+        {
+            // eigener Datenordner, bevor irgendetwas AppPaths.Data liest
+            string data = Sub(tmp, @"daten");
+            Environment.SetEnvironmentVariable(@"CSSAM_DATA", data);
+            Check(string.Equals(AppPaths.Data, data, StringComparison.OrdinalIgnoreCase), @"AppPaths.Data folgt CSSAM_DATA");
+            WordStats.Reload();
+
+            List<string> t = WordStats.Tokens(@"Lohnsteuerbescheinigung 2024-02-21 Müller Beitragsrechnung.pdf", false);
+            Check(string.Join(@", ", t) == @"Lohnsteuerbescheinigung, Beitragsrechnung", @"Tokens: ab 8 Buchstaben, ohne Datum (" + string.Join(@", ", t) + @")");
+            Check(WordStats.Tokens(@"Rechnungen rechnungen RECHNUNGEN.txt", false).Count == 1, @"Tokens: je Name ein Wort, ohne Groß-/Kleinschreibung");
+            Check(WordStats.Tokens(@"20240221 123456789 Projektakte", false).SequenceEqual(new[] { @"Projektakte" }), @"Tokens: Zahlen nie");
+            Check(WordStats.Tokens(@"Unterlagen.Archiviert", true).Contains(@"Archiviert"), @"Tokens: Ordnername ohne Endung abschneiden");
+
+            // Zählen: Wort W zweimal in Name 1 (zählt einmal) und einmal in Name 2; Name 1 ist zu lang
+            const string dir = @"C:\Test";
+            var entries = new[]
+            {
+                En(dir, @"Wortbeispiel und Wortbeispiel eins.txt", false),
+                En(dir, @"Wortbeispiel zwei.txt", false),
+                En(dir, @"Anderes.txt", false),
+            };
+            var recs = new List<Rec> { new Rec { Dir = dir, Name = @"Wortbeispiel und Wortbeispiel eins.txt", Problem = ToxArchiv.P.LongName } };
+            Dictionary<string, Idea> c = WordStats.Count(entries, recs);
+            Idea w = c.ContainsKey(@"wortbeispiel") ? c[@"wortbeispiel"] : null;
+            Check(w != null && w.Names == 2 && w.TooLong == 1, @"Count: Names 2, TooLong 1 (" + (w == null ? @"fehlt" : w.Names + @"/" + w.TooLong) + @")");
+
+            // zweimal derselbe Ordner zählt nicht doppelt
+            string kunde = data + @"\Kunde", kunden = data + @"\Kunden";
+            Scanner s1 = Fake(En(kunde, @"Vertragsunterlagen Nord.pdf", false), En(kunde, @"Vertragsunterlagen Süd.pdf", false));
+            s1.Recs.Add(new Rec { Dir = kunde, Name = @"Vertragsunterlagen Nord.pdf", Problem = ToxArchiv.P.LongPath });
+            WordStats.Update(kunde, s1);
+            WordStats.Update(kunde, s1);
+            Idea v = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Vertragsunterlagen");
+            Check(v != null && v.Names == 2 && v.TooLong == 1, @"Update zweimal: nicht verdoppelt (" + (v == null ? @"fehlt" : v.Names + @"/" + v.TooLong) + @")");
+
+            // Überlappung: Kunde und Kunden sind verschieden; ein Unterordner ändert nichts; der Elternordner ersetzt beide
+            WordStats.Update(kunden, Fake(En(kunden, @"Kundenkorrespondenz.docx", false)));
+            Check(WordStats.Folders().Count == 2, @"Überlappung: Kunde und Kunden sind zwei Ordner (" + WordStats.Folders().Count + @")");
+            WordStats.Update(kunde + @"\Sub", Fake(En(kunde + @"\Sub", @"Unterordnerwort.txt", false)));
+            Check(WordStats.Folders().Count == 2 && IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Unterordnerwort") == null, @"Überlappung: Unterordner eines gezählten Ordners ändert nichts");
+            WordStats.Update(data, Fake(En(kunde, @"Vertragsunterlagen Nord.pdf", false), En(kunden, @"Kundenkorrespondenz.docx", false), En(data, @"Elternordnerwort.txt", false)));
+            List<FolderInfo> fo = WordStats.Folders();
+            Check(fo.Count == 1 && string.Equals(fo[0].Root, data, StringComparison.OrdinalIgnoreCase) && fo[0].Names == 3, @"Überlappung: Elternordner ersetzt beide (" + fo.Count + @")");
+
+            // Herausnehmen
+            WordStats.Update(tmp + @"\Anderer", Fake(En(tmp + @"\Anderer", @"Sonderwortliste.txt", false)));
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Sonderwortliste") != null, @"Remove: vorher vorhanden");
+            WordStats.Remove(tmp + @"\Anderer");
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Sonderwortliste") == null && IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Elternordnerwort") != null, @"Remove: nur Wörter dieses Ordners weg");
+
+            // Entscheidungen überstehen Reload; Liste und Verworfene werden ausgeblendet; Reihenfolge
+            Scanner sr = Fake(
+                En(tmp + @"\Reihe", @"Haeufigeswort A.txt", false), En(tmp + @"\Reihe", @"Haeufigeswort B.txt", false), En(tmp + @"\Reihe", @"Haeufigeswort C.txt", false),
+                En(tmp + @"\Reihe", @"Langnamewort A.txt", false), En(tmp + @"\Reihe", @"Verwerfenwort.txt", false), En(tmp + @"\Reihe", @"Zusammenfassung Teil.txt", false));
+            sr.Recs.Add(new Rec { Dir = tmp + @"\Reihe", Name = @"Langnamewort A.txt", Problem = ToxArchiv.P.LongName });
+            WordStats.Update(tmp + @"\Reihe", sr);
+            WordStats.Reject(@"verwerfenwort", true);
+            WordStats.SetDraft(@"Haeufigeswort", @"HW", IdeaOrigin.Ai);
+            WordStats.Reload();
+            var list = new List<AbbrEntry> { E(@"zusammenfassung", @"Zsfg") };
+            List<Idea> ideas = WordStats.Ideas(list, false);
+            Check(IdeaOf(ideas, @"Verwerfenwort") == null && IdeaOf(ideas, @"Zusammenfassung") == null, @"Ideas: ohne Verworfene und ohne Langformen der Liste");
+            Idea h = IdeaOf(ideas, @"Haeufigeswort");
+            Check(h != null && h.Draft == @"HW" && h.Origin == IdeaOrigin.Ai, @"Ideas: Entwurf übersteht Reload");
+            Idea rj = IdeaOf(WordStats.Ideas(list, true), @"Verwerfenwort");
+            Check(rj != null && rj.Rejected, @"Ideas: Verworfene anzeigen");
+            bool ordered = true;
+            for (int i = 1; i < ideas.Count; i++)
+                if (ideas[i].TooLong > ideas[i - 1].TooLong || (ideas[i].TooLong == ideas[i - 1].TooLong && ideas[i].Names > ideas[i - 1].Names)) ordered = false;
+            Check(ordered && ideas.Count > 0 && ideas[0].TooLong >= 1, @"Ideas: sortiert nach zu lang, dann Namen");
+
+            // Ende zu Ende: einlesen, Befundliste speichern → Wörter da; Wortdateien weg → FillFromCaches holt sie zurück
+            string root = Sub(tmp, @"echt");
+            File.WriteAllText(Path.Combine(root, @"Lohnsteuerbescheinigung Mitarbeiterin Nordniederlassung 2024.pdf"), @"x");
+            File.WriteAllText(Path.Combine(root, @"Lohnsteuerbescheinigung Kurz.pdf"), @"x");
+            var o = new Options { Root = root, MaxName = 30 };
+            var sc = new Scanner(o, new Progress());
+            sc.Run();
+            ScanCache.Save(sc, o, DateTime.Now);
+            Idea l = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung");
+            Check(l != null && l.Names == 2 && l.TooLong == 1, @"Ende zu Ende: Wörter nach dem Speichern der Befundliste (" + (l == null ? @"fehlt" : l.Names + @"/" + l.TooLong) + @")");
+            Check(ScanCache.Roots().Any(x => string.Equals(x, root, StringComparison.OrdinalIgnoreCase)), @"ScanCache.Roots kennt den Ordner");
+            foreach (string f in Directory.GetFiles(Path.Combine(data, @"Woerter"), @"*.words")) File.Delete(f);
+            WordStats.Reload();
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") == null, @"Ende zu Ende: ohne Wortdateien leer");
+            WordStats.FillFromCaches();
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") != null, @"FillFromCaches: Wörter wieder da");
+
+            // Geschwindigkeit: 200.000 Einträge
+            var big = new List<MetaIndex.Entry>(200000);
+            for (int i = 0; i < 200000; i++)
+                big.Add(En(@"C:\Gross\Ordner" + (i % 500), @"Lohnsteuerbescheinigung " + (i % 997) + @" Abteilungsbesprechung Quartalsbericht Nummer" + i + @".pdf", false));
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Dictionary<string, Idea> bc = WordStats.Count(big, new List<Rec>());
+            sw.Stop();
+            Check(sw.ElapsedMilliseconds < 3000 && bc.Count >= 3, @"Count: 200.000 Einträge in " + sw.ElapsedMilliseconds + @" ms");
+            Environment.SetEnvironmentVariable(@"CSSAM_DATA", null);
+        }
 
         // ---------- Bereich merge: Neuberechnung im Vorschlagsfenster ----------
         static Proposal P(string old, string neu, Origin o, bool on)

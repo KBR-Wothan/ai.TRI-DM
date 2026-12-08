@@ -1224,3 +1224,9 @@
 1356	Abkürzungen (Link „Abkürzungen…“ neben der Funktion, Zahnrad oder Vorschlagsfenster): Liste der Abkürzungen und der Wörter, die beim Kürzen zu langer Namen ersatzlos wegfallen dürfen (Art „weglassen“, z. B. „der“, „und“ – der Name behält dabei mindestens 6 Zeichen). Ansehen, suchen, ändern, ein- und ausschalten, importieren, exportieren und ausprobieren. Im Vorschlagsfenster legt die rechte Maustaste auf einem Vorschlag direkt eine Abkürzung an; danach werden alle Vorschläge neu berechnet, von Hand geänderte Namen und Häkchen bleiben.
 1357	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden – je nach Einstellung mit Rückfrage (Zahnrad) – nur die Namen, der jeweilige Ordnername und die eingeschalteten Abkürzungen; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
 1358	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nOb das Programm vor dem Senden nachfragt, ist unter dem Zahnrad einstellbar (ab Werk: ja). Gesendet werden nur diese Namen, der Name des jeweiligen Ordners und die eingeschalteten Abkürzungen – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
+1359	wordcount
+1360	CSSAM_DATA
+1361	entscheidungen.txt
+1362	Woerter
+1363	*.words
+1364	.words
