@@ -33,7 +33,7 @@ namespace ToxArchiv
                 var s = raw.Trim().Replace('\\', '/');
                 if (s.Length == 0) continue;
                 bool folder = s.EndsWith("/");
-                s = s.Trim('/');
+                s = Regex.Replace(s.Trim('/'), "[*]+", "*");   // '**' wie '*' behandeln
                 if (s.Length == 0) continue;
                 var parts = s.Split('/');
                 var p = new Pat { Text = s, FolderOnly = folder, Rooted = parts.Length > 1, Segs = new Regex[parts.Length] };
@@ -108,7 +108,18 @@ namespace ToxArchiv
         {
             var l = new List<string>();
             foreach (var p in pats)
-                l.Add("- " + (p.Rooted ? "/" : "") + p.Text + (p.FolderOnly ? "/**" : ""));
+            {
+                // [ ] { } und Backslash sind im Muster wörtlich gemeint; * und ? bleiben Platzhalter
+                var sb = new StringBuilder();
+                foreach (char c in p.Text)
+                {
+                    if ("\\[]{}".IndexOf(c) >= 0) sb.Append('\\');
+                    sb.Append(c);
+                }
+                string line = "- " + (p.Rooted ? "/" : "") + sb;
+                if (p.FolderOnly) l.Add(line + "/**");
+                else { l.Add(line); l.Add(line + "/**"); }   // auch alles unterhalb eines getroffenen Ordners
+            }
             if (exactRelPaths != null)
                 foreach (var r in exactRelPaths) l.Add("- /" + Escape(r));
             return l;
