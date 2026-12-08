@@ -125,6 +125,35 @@ namespace ToxArchiv
                 P(@"Alt-Protokoll.txt", @"w.txt", Origin.Cut, true),
             };
             Check(AbbrAddForm.Affected(@"Protokoll", all, all[0]) == 2, @"Affected: ganze Wörter, ohne Groß-/Kleinschreibung, ohne eigene Zeile (" + AbbrAddForm.Affected(@"Protokoll", all, all[0]) + @")");
+
+            // Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“ haben denselben Schlüssel – beide müssen bleiben
+            var old3 = new List<Proposal> { P(@"H", @"H1", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i1.txt", Origin.Rules, true) };
+            var fresh3 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i2.txt", Origin.Rules, true) };
+            List<Proposal> m3 = ProposalForm.Merge(old3, fresh3);
+            Check(m3.Count == 3 && m3.Count(x => x.OldName == @"H") == 2 && m3.Any(x => x.NewName == @"H2"), @"Merge: gleicher Schlüssel zweimal – beide Zeilen bleiben (" + m3.Count + @")");
+            var fresh4 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"H", @"H", Origin.None, false) };
+            Check(ProposalForm.Merge(new List<Proposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
+
+            // Handänderung auch dann merken, wenn die Spalte „Herkunft“ ausgeblendet ist (Vorschläge ohne Herkunft)
+            Proposal pe = P(@"J.txt", @"J.txt", Origin.None, false);
+            ProposalForm.ApplyEdit(pe, @"Eigener Name.txt", true);
+            Check(pe.Origin == Origin.Manual && pe.NewName == @"Eigener Name.txt" && pe.Checked, @"ApplyEdit: Handänderung gemerkt");
+            List<Proposal> m5 = ProposalForm.Merge(new List<Proposal> { pe }, new List<Proposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
+            Check(m5.Count == 1 && m5[0].NewName == @"Eigener Name.txt", @"Merge: Handänderung ohne Herkunftsspalte bleibt");
+            Proposal pr = P(@"K.txt", @"k1.txt", Origin.None, true);
+            ProposalForm.ApplyEdit(pr, @"k2.txt", false);
+            Check(pr.Origin == Origin.None && pr.NewName == @"k2.txt", @"ApplyEdit: ohne Herkunft (z. B. Repariere Namen) bleibt die Herkunft leer");
+
+            // Fenster „Abkürzungen“: Import und „ab Werk wiederherstellen“ ändern halbfertige Zeilen nicht
+            Settings.Load(Path.Combine(Path.GetTempPath(), @"cssam-selftest-merge-" + Guid.NewGuid().ToString(@"N").Substring(0, 8)));
+            using (var f = new AbbrForm(50))
+            {
+                f.TestNewRow(@"Halbfertig");
+                f.TestImport(new List<AbbrEntry> { E(@"Importiert", @"Imp") });
+                Check(f.TestOmit(@"Halbfertig") == false && f.TestOmit(@"Importiert") == false, @"Import: halbfertige Zeile bleibt „abkürzen“");
+                f.TestRestore();
+                Check(f.TestOmit(@"Halbfertig") == false && f.TestOmit(@"der") == true, @"Wiederherstellen: halbfertige Zeile bleibt „abkürzen“");
+            }
         }
 
         // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------
@@ -289,12 +318,37 @@ namespace ToxArchiv
             List<AbbrEntry> l5 = Abbr.Defaults();
             l5.Add(E(@"C++ Projekt", @"CPP"));
             l5.Add(E(@"Kostenstelle", @"$1"));
+            l5.Add(E(@"Angebot (neu)", @"AngN"));
             Abbr.Save(l5);
             List<KeyValuePair<string, string>> act5 = Abbr.Active();
             r = Rules.Shorten(@"Kosten C++ Projekt Übersicht", 20, @"", act5, true);
             Check(r.Contains(@"CPP"), @"Sonderzeichen: C++ Projekt → CPP (" + r + @")");
             r = Rules.Shorten(@"Kostenstelle Nord Süd West Ost", 20, @"", act5, true);
             Check(r.Contains(@"$1"), @"Sonderzeichen: Kostenstelle → $1 (" + r + @")");
+            r = Rules.Shorten(@"Kunde Angebot (neu) Nord Süd Ost", 20, @"", act5, true);
+            Check(r.Contains(@"AngN") && !r.Contains(@"("), @"Sonderzeichen: Angebot (neu) → AngN (" + r + @")");
+
+            // zwei Programmfenster aus demselben Ordner: Speichern überschreibt nicht, was das andere inzwischen gespeichert hat
+            string d7 = Sub(tmp, @"zwei");
+            string ini7 = Path.Combine(d7, iniName);
+            Settings.Load(d7);
+            Abbr.Init(d7);
+            Settings.Set(@"Sprache", @"de");
+            Check(Settings.Save(), @"zwei Fenster: erstes Speichern");
+            // das andere Fenster ergänzt die Liste und eine eigene Einstellung
+            string[] other = File.ReadAllLines(ini7, Encoding.UTF8)
+                .Select(x => x.StartsWith(@"Abkuerzungen=") ? x + @"|Zusatz=Z" : x).Concat(new[] { @"Fremd=1" }).ToArray();
+            File.WriteAllLines(ini7, other, new UTF8Encoding(true));
+            Settings.Set(@"Sprache", @"en");
+            Check(Settings.Save(), @"zwei Fenster: zweites Speichern");
+            string txt7 = File.ReadAllText(ini7, Encoding.UTF8);
+            Check(txt7.Contains(@"Zusatz=Z") && txt7.Contains(@"Fremd=1") && txt7.Contains(@"Sprache=en"), @"zwei Fenster: Änderungen des anderen bleiben erhalten");
+            Check(Find(Abbr.Load(), @"Zusatz") != null, @"zwei Fenster: nach dem Speichern gilt auch die Liste des anderen");
+            // Auffrischen: neue Werte von der Platte, eigene ungespeicherte Änderungen gehen vor
+            File.WriteAllText(ini7, File.ReadAllText(ini7, Encoding.UTF8).Replace(@"Fremd=1", @"Fremd=2") + @"Lokal=fremd" + "\r\n", new UTF8Encoding(true));
+            Settings.Set(@"Lokal", @"eigen");
+            Settings.Refresh();
+            Check(Settings.Get(@"Fremd", @"") == @"2" && Settings.Get(@"Lokal", @"") == @"eigen", @"Refresh: fremde Werte neu, eigene ungespeicherte bleiben");
         }
     }
 }

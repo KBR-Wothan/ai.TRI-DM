@@ -823,18 +823,8 @@ namespace ToxArchiv
                         UiUtil.Box(this, pathMode ? "Bitte einen vollständigen Pfad zu einer vorhandenen Stelle angeben, z. B. D:\\Projekte\\Datei.xlsx." : "Dieser Name ist nicht zulässig (leer, unzulässige Zeichen wie \\ / : * ? \" < > |, reservierter Name oder Leerzeichen/Punkt am Ende).", "Neuer Name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     else
                     {
-                        if (colOrigin.Visible && !string.Equals(v, p.NewName, StringComparison.Ordinal))
-                        {
-                            // von Hand geändert: ursprünglichen Vorschlag merken; wer ihn wieder einträgt, bekommt die alte Herkunft zurück
-                            if (p.Origin != Origin.Manual)
-                            {
-                                p.Suggested = string.Equals(p.NewName, p.OldName, StringComparison.Ordinal) ? null : p.NewName;
-                                p.SuggestedOrigin = p.Origin;
-                            }
-                            p.Origin = p.Suggested != null && string.Equals(v, p.Suggested, StringComparison.Ordinal) ? p.SuggestedOrigin : Origin.Manual;
-                        }
-                        p.NewName = v;
-                        p.Checked = !string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
+                        // bei möglicher Neuberechnung immer mitführen, sonst ginge ein von Hand eingetragener Name verloren
+                        ApplyEdit(p, v, colOrigin.Visible || replan != null);
                         grid.InvalidateRow(e.RowIndex);
                     }
                 }
@@ -882,6 +872,25 @@ namespace ToxArchiv
             grid.BeginEdit(true);
             if (grid.EditingControl != null) grid.EditingControl.Text = name;
             grid.EndEdit();
+        }
+
+        /// <summary>
+        /// Übernimmt einen von Hand eingetragenen Namen. track = Herkunft mitführen: der ursprüngliche Vorschlag wird gemerkt,
+        /// wer ihn wieder einträgt, bekommt die alte Herkunft zurück; sonst gilt „Von Hand“.
+        /// </summary>
+        internal static void ApplyEdit(Proposal p, string v, bool track)
+        {
+            if (track && !string.Equals(v, p.NewName, StringComparison.Ordinal))
+            {
+                if (p.Origin != Origin.Manual)
+                {
+                    p.Suggested = string.Equals(p.NewName, p.OldName, StringComparison.Ordinal) ? null : p.NewName;
+                    p.SuggestedOrigin = p.Origin;
+                }
+                p.Origin = p.Suggested != null && string.Equals(v, p.Suggested, StringComparison.Ordinal) ? p.SuggestedOrigin : Origin.Manual;
+            }
+            p.NewName = v;
+            p.Checked = !string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
         }
 
         /// <summary>Testmodus: Filter „Pfad/Name enthält“ setzen.</summary>
@@ -950,19 +959,27 @@ namespace ToxArchiv
         {
             Func<Proposal, string> key = p => (p.Dir ?? "") + "\\" + p.OldName;
             Func<Proposal, bool> same = p => string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
-            var byKey = new Dictionary<string, Proposal>(StringComparer.OrdinalIgnoreCase);
-            foreach (Proposal f in fresh) if (!byKey.ContainsKey(key(f))) byKey[key(f)] = f;
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // ein Schlüssel kann mehrfach vorkommen (Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“) –
+            // dann gehört die n-te alte Zeile zur n-ten neuen
+            var byKey = new Dictionary<string, Queue<Proposal>>(StringComparer.OrdinalIgnoreCase);
+            foreach (Proposal f in fresh)
+            {
+                Queue<Proposal> q;
+                if (!byKey.TryGetValue(key(f), out q)) byKey[key(f)] = q = new Queue<Proposal>();
+                q.Enqueue(f);
+            }
+            var used = new HashSet<Proposal>();
             var result = new List<Proposal>();
             foreach (Proposal o in old)
             {
-                string k = key(o);
-                Proposal f;
-                if (!byKey.TryGetValue(k, out f) || !used.Add(k))
+                Queue<Proposal> q;
+                Proposal f = byKey.TryGetValue(key(o), out q) && q.Count > 0 ? q.Dequeue() : null;
+                if (f == null)
                 {
                     if (o.Origin == Origin.Manual) result.Add(o);
                     continue;
                 }
+                used.Add(f);
                 if (o.Origin == Origin.Manual)
                 {
                     // eigener Name bleibt; wer den Vorschlag wieder einträgt, bekommt den neuen samt Herkunft
@@ -977,7 +994,7 @@ namespace ToxArchiv
             }
             foreach (Proposal f in fresh)
             {
-                if (!used.Add(key(f))) continue;
+                if (!used.Add(f)) continue;
                 if (same(f)) f.Checked = false;
                 result.Add(f);
             }
