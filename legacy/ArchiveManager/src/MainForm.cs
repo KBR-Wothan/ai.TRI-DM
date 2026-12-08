@@ -125,7 +125,7 @@ namespace ToxArchiv
 
         public MainForm()
         {
-            Text = "CSS ArchiveManager – " + L.T("Dateien für Archivierung und Cloud bereinigen");
+            Text = "CSS ArchiveManager " + InfoForm.Version + " – " + L.T("Dateien für Archivierung und Cloud bereinigen");
             Engine.CleanupQuarantine = Settings.GetBool("QuarantaeneAufraeumen", true);
             Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
