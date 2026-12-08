@@ -1,0 +1,399 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Xunit;
+
+namespace ToxArchiv.Tests
+{
+    [Collection("BackupPaths")]
+    public class RunTests : IDisposable
+    {
+        readonly TestDir dir = new TestDir();
+        readonly string src, dst, data;
+        readonly BackupTarget target;
+
+        public RunTests()
+        {
+            src = Path.Combine(dir.Path, "quelle", "Docs");
+            dst = Path.Combine(dir.Path, "ziel");
+            data = Path.Combine(dir.Path, "daten");
+            Directory.CreateDirectory(src);
+            Directory.CreateDirectory(dst);
+            BackupPaths.DataDirOverride = data;
+            BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+            target = new BackupTarget { Name = "Z", Path = dst };
+        }
+
+        public void Dispose()
+        {
+            BackupPaths.DataDirOverride = null;
+            BackupPaths.RcloneOverride = null;
+            dir.Dispose();
+        }
+
+        // ---------- Helfer ----------
+        static DateTime T(int n) { return new DateTime(2026, 3, 1, 10, 0, 0).AddSeconds(n); }
+        static string S(int n) { return T(n).ToString("yyyy-MM-dd_HHmmss"); }
+        static readonly DateTime M1 = new DateTime(2025, 1, 1, 12, 0, 0), M2 = new DateTime(2025, 2, 1, 12, 0, 0);
+
+        BackupJob Job(params string[] sources)
+        {
+            var j = new BackupJob { Name = "Test", Hash = true };
+            j.Sources.AddRange(sources.Length == 0 ? new[] { src } : sources);
+            j.Targets.Add(target);
+            return j;
+        }
+
+        RunReport Run(BackupJob job, int now, bool dry = false, string failAfter = null)
+        {
+            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), DryRun = dry, FailAfter = failAfter }, new Progress());
+        }
+
+        string Src(string rel, string content, DateTime mtime)
+        {
+            string full = Path.Combine(src, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            File.WriteAllText(full, content);
+            File.SetLastWriteTime(full, mtime);
+            return full;
+        }
+
+        string Akt(string rel) { return Path.Combine(dst, "aktuell", rel); }
+        string Ver(int stamp, string rel) { return Path.Combine(dst, "versionen", S(stamp), rel); }
+
+        StateIndex Stand(int stamp)
+        {
+            using (var f = File.OpenRead(Path.Combine(dst, "_archivemanager", "staende", S(stamp) + ".tsv.gz")))
+                return StateIndex.Read(f);
+        }
+
+        List<MoveRecord> Journal(int stamp)
+        {
+            using (var f = File.OpenRead(Path.Combine(dst, "_archivemanager", "verschoben", S(stamp) + ".tsv")))
+                return MoveJournal.Read(f);
+        }
+
+        string StateDir(BackupJob job) { return BackupPaths.TargetState(job.Id, target.Id); }
+
+        static string Sha(string content)
+        {
+            using (var sha = SHA256.Create())
+                return "sha256:" + string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(content)).Select(b => b.ToString("x2")));
+        }
+
+        static void AssertOk(RunReport r)
+        {
+            Assert.True(r.Result == RunResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+        }
+
+        // Alle Dateien unterhalb eines Ordners mit Inhalt (Pfad relativ, '/').
+        static SortedDictionary<string, string> Tree(string root)
+        {
+            var d = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            if (!Directory.Exists(root)) return d;
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                d[Path.GetRelativePath(root, f).Replace('\\', '/')] = File.ReadAllText(f);
+            return d;
+        }
+
+        // ---------- Tests ----------
+        [Fact]
+        public void FirstRun_CopiesAll_WritesIndexAndReadme()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+            var r = Run(job, 1);
+            AssertOk(r);
+            Assert.Equal(S(1), r.Stamp);
+            Assert.Equal(2, r.New);
+            Assert.Equal(0, r.Versioned);
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("zwei", File.ReadAllText(Akt(@"Docs\sub\b.txt")));
+
+            var st = Stand(1);
+            Assert.Equal(S(1), st.Stamp);
+            Assert.Equal(2, st.Files.Count);
+            Assert.Equal(Sha("eins"), st.Files["Docs/a.txt"].Hash);
+            Assert.Equal(Sha("zwei"), st.Files["Docs/sub/b.txt"].Hash);
+            Assert.Equal(4, st.Files["Docs/a.txt"].Size);
+
+            string readme = File.ReadAllText(Path.Combine(dst, "LIESMICH.txt"));
+            Assert.Contains("aktuell", readme);
+            Assert.Contains("versionen", readme);
+            Assert.Contains("_archivemanager", readme);
+            Assert.False(Directory.Exists(Path.Combine(dst, "_archivemanager", "verschoben")));
+            Assert.False(Directory.Exists(Path.Combine(dst, "versionen")));
+
+            Assert.True(File.Exists(Path.Combine(StateDir(job), "letzter.tsv.gz")));
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+            Assert.Empty(Directory.GetFiles(dst, "*.tmp", SearchOption.AllDirectories));
+        }
+
+        [Fact]
+        public void SecondRun_ChangedFile_IsVersioned()
+        {
+            Src("a.txt", "alt", M1);
+            Src("b.txt", "bleibt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "neuer Inhalt", M2);
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.Equal(1, r.Changed);
+            Assert.Equal(1, r.Versioned);
+            Assert.Equal("neuer Inhalt", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.Equal("bleibt", File.ReadAllText(Akt(@"Docs\b.txt")));
+
+            var j = Journal(2);
+            Assert.Single(j);
+            Assert.Equal("Docs/a.txt", j[0].Rel);
+            Assert.Equal(S(2), j[0].Stamp);
+            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", j));
+            Assert.Equal("aktuell/Docs/a.txt", TimeTravel.Locate(Stand(2), "Docs/a.txt", j));
+            // unveränderte Datei behält ihre Prüfsumme
+            Assert.Equal(Sha("bleibt"), Stand(2).Files["Docs/b.txt"].Hash);
+            Assert.Equal(Sha("neuer Inhalt"), Stand(2).Files["Docs/a.txt"].Hash);
+        }
+
+        [Fact]
+        public void DeletedFile_MovesToVersions()
+        {
+            Src("a.txt", "weg", M1);
+            Src("b.txt", "bleibt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.Delete(Path.Combine(src, "a.txt"));
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.Equal(1, r.Deleted);
+            Assert.Equal(1, r.Versioned);
+            Assert.False(File.Exists(Akt(@"Docs\a.txt")));
+            Assert.Equal("weg", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.False(Stand(2).Files.ContainsKey("Docs/a.txt"));
+            Assert.Single(Journal(2));
+            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+        }
+
+        [Fact]
+        public void TwoSources_GetOwnSubfolders()
+        {
+            string s1 = Path.Combine(dir.Path, "q1", "Daten");
+            string s2 = Path.Combine(dir.Path, "q2", "Daten");
+            string s3 = Path.Combine(dir.Path, "q3", "Bilder");
+            dir.Make(@"q1\Daten\x.txt", "eins");
+            dir.Make(@"q2\Daten\x.txt", "zwei");
+            dir.Make(@"q3\Bilder\y.txt", "drei");
+            var job = Job(s1, s2, s3);
+            AssertOk(Run(job, 1));
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Daten\x.txt")));
+            Assert.Equal("zwei", File.ReadAllText(Akt(@"Daten (2)\x.txt")));
+            Assert.Equal("drei", File.ReadAllText(Akt(@"Bilder\y.txt")));
+            var st = Stand(1);
+            Assert.True(st.Files.ContainsKey("Daten/x.txt"));
+            Assert.True(st.Files.ContainsKey("Daten (2)/x.txt"));
+            Assert.True(st.Files.ContainsKey("Bilder/y.txt"));
+
+            File.Delete(Path.Combine(s2, "x.txt"));
+            AssertOk(Run(job, 2));
+            Assert.Equal("zwei", File.ReadAllText(Ver(2, @"Daten (2)\x.txt")));
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Daten\x.txt")));
+        }
+
+        [Fact]
+        public void LongPath_And_SpecialChars_RoundTrip()
+        {
+            string deep = string.Join("\\", Enumerable.Range(1, 6).Select(i => "Ordner mit langem Namen Nummer " + i + " xxxxxxxxxxxxxxxxxxxx"));
+            string name = "a[1] {b} #ü😀 .pdf";
+            string relWin = deep + "\\" + name;
+            string full = Src(relWin, "version eins", M1);
+            Assert.True(full.Length > 300, "Pfad nur " + full.Length);
+            string rel = "Docs/" + relWin.Replace('\\', '/');
+
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Assert.Equal("version eins", File.ReadAllText(Akt("Docs\\" + relWin)));
+            Assert.True(Stand(1).Files.ContainsKey(rel));
+            Assert.Equal(rel, Stand(1).Files[rel].Rel);
+
+            Src(relWin, "version zwei, länger", M2);
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.Equal(1, r.Versioned);
+            Assert.Equal("version zwei, länger", File.ReadAllText(Akt("Docs\\" + relWin)));
+            Assert.Equal("version eins", File.ReadAllText(Ver(2, "Docs\\" + relWin)));
+            var j = Journal(2);
+            Assert.Single(j);
+            Assert.Equal(rel, j[0].Rel);
+            Assert.Equal(Sha("version zwei, länger"), Stand(2).Files[rel].Hash);
+        }
+
+        [Fact]
+        public void LockedSourceFile_KeepsOldEntry_Warns()
+        {
+            Src("a.txt", "alt", M1);
+            Src("ok.txt", "ok", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+
+            // a.txt geändert und gesperrt, neu.txt neu und gesperrt, frei.txt neu und frei
+            string a = Src("a.txt", "geändert", M2);
+            string n = Src("neu.txt", "neu", M2);
+            Src("frei.txt", "frei", M2);
+            RunReport r;
+            using (new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (new FileStream(n, FileMode.Open, FileAccess.Read, FileShare.None))
+                r = Run(job, 2);
+
+            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.Contains(r.Warnings, w => w.Contains("a.txt"));
+            Assert.Contains(r.Warnings, w => w.Contains("neu.txt"));
+            Assert.Equal("frei", File.ReadAllText(Akt(@"Docs\frei.txt")));
+            var st2 = Stand(2);
+            Assert.True(st2.Files.ContainsKey("Docs/frei.txt"));
+            Assert.True(st2.Files.ContainsKey("Docs/ok.txt"));
+            Assert.False(st2.Files.ContainsKey("Docs/neu.txt"));
+            // geänderte Datei: alte Fassung liegt in versionen, nicht mehr in aktuell → nicht im Index
+            Assert.False(st2.Files.ContainsKey("Docs/a.txt"));
+            Assert.Equal("alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+
+            // nächster Lauf ohne Sperre holt beide nach
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal("geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("neu", File.ReadAllText(Akt(@"Docs\neu.txt")));
+            var st3 = Stand(3);
+            Assert.True(st3.Files.ContainsKey("Docs/a.txt"));
+            Assert.True(st3.Files.ContainsKey("Docs/neu.txt"));
+            Assert.Equal(Sha("geändert"), st3.Files["Docs/a.txt"].Hash);
+        }
+
+        [Fact]
+        public void CaseOnlyRename_TargetGetsNewCase()
+        {
+            Src("Rechnung.pdf", "inhalt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string p = Path.Combine(src, "Rechnung.pdf");
+            File.Move(p, p + ".tmp");
+            File.Move(p + ".tmp", Path.Combine(src, "rechnung.pdf"));
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.Equal(new[] { "rechnung.pdf" }, Directory.GetFiles(Path.Combine(dst, "aktuell", "Docs")).Select(Path.GetFileName).ToArray());
+            Assert.Equal(new[] { "Rechnung.pdf" }, Directory.GetFiles(Path.Combine(dst, "versionen", S(2), "Docs")).Select(Path.GetFileName).ToArray());
+            Assert.Equal("Docs/rechnung.pdf", Stand(2).Files["Docs/rechnung.pdf"].Rel);
+            Assert.Equal("Docs/Rechnung.pdf", Journal(2).Single().Rel);
+        }
+
+        [Fact]
+        public void Abort_AfterMove_NextRunCompletes()
+        {
+            Src("a.txt", "a alt", M1);
+            Src("b.txt", "b weg", M1);
+            Src("c.txt", "c bleibt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "a neu", M2);
+            File.Delete(Path.Combine(src, "b.txt"));
+            Src("d.txt", "d neu", M2);
+
+            var r2 = Run(job, 2, failAfter: "move");
+            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.NotEmpty(r2.Errors);
+            Assert.True(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+            Assert.False(File.Exists(Path.Combine(dst, "_archivemanager", "staende", S(2) + ".tsv.gz")));
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal(S(2), r3.Stamp);       // Stempel des abgebrochenen Laufs übernommen
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));
+            Assert.Equal("a alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.Equal("b weg", File.ReadAllText(Ver(2, @"Docs\b.txt")));
+            var j = Journal(2);
+            Assert.Equal(2, j.Count);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/b.txt" }, j.Select(m => m.Rel).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(2, r3.Versioned);
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/c.txt", "Docs/d.txt" }, Stand(2).Files.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        }
+
+        [Fact]
+        public void Abort_AfterCopy_NextRunKeepsOldVersion()
+        {
+            // Abbruch, nachdem die neue Fassung schon in aktuell liegt: der nächste Lauf darf
+            // die alte Fassung in versionen nicht mit der neuen überschreiben.
+            Src("a.txt", "a alt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "a neu, länger", M2);
+            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Assert.Equal("a neu, länger", File.ReadAllText(Akt(@"Docs\a.txt")));
+
+            AssertOk(Run(job, 3));
+            Assert.Equal("a alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.Equal("a neu, länger", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Single(Journal(2));
+            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+        }
+
+        [Fact]
+        public void Abort_AfterMove_RevertedFile_IsCopiedAgain()
+        {
+            // Nach dem Abbruch wird die Datei auf den alten Stand zurückgesetzt: Sie ist dann
+            // gegenüber dem letzten Index unverändert, fehlt aber in aktuell.
+            Src("a.txt", "a alt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "a neu, länger", M2);
+            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "move").Result);
+            Src("a.txt", "a alt", M1);
+            AssertOk(Run(job, 3));
+            Assert.Equal("a alt", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("a alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.True(Stand(2).Files.ContainsKey("Docs/a.txt"));
+        }
+
+        [Fact]
+        public void DryRun_ChangesNothing()
+        {
+            var job = Job();
+            Src("a.txt", "eins", M1);
+            var r0 = Run(job, 1, dry: true);
+            Assert.Equal(1, r0.New);
+            Assert.True(r0.DryRun);
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+
+            AssertOk(Run(job, 2));
+            string letzter = Path.Combine(StateDir(job), "letzter.tsv.gz");
+            byte[] before = File.ReadAllBytes(letzter);
+            var treeBefore = Tree(dst);
+
+            Src("a.txt", "geändert", M2);
+            Src("b.txt", "neu", M2);
+            var r = Run(job, 3, dry: true);
+            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.Equal(1, r.New);
+            Assert.Equal(1, r.Changed);
+            Assert.Equal(1, r.Versioned);
+            Assert.Equal(treeBefore, Tree(dst));
+            Assert.Equal(before, File.ReadAllBytes(letzter));
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+        }
+
+        [Fact]
+        public void UnreachableTarget_TouchesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            var t = new BackupTarget { Name = "weg", Path = Path.Combine(dir.Path, "gibt-es-nicht", "ziel") };
+            var r = BackupRunner.Run(job, t, new RunOptions { Now = T(1) }, null);
+            Assert.Equal(RunResult.TargetUnreachable, r.Result);
+            Assert.False(Directory.Exists(t.Path));
+        }
+    }
+}

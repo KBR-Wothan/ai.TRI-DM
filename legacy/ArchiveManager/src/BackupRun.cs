@@ -1,0 +1,425 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace ToxArchiv
+{
+    /// <summary>Einstellungen eines Sicherungslaufs.</summary>
+    public sealed class RunOptions
+    {
+        public bool Full;
+        public bool DryRun;
+        public DateTime Now = DateTime.Now;
+        /// <summary>Nur für Tests: "move" bricht nach dem Versionieren ab, "copy" nach dem Kopieren.</summary>
+        public string FailAfter;
+    }
+
+    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable }
+
+    /// <summary>Bericht eines Sicherungslaufs.</summary>
+    public sealed class RunReport
+    {
+        public string JobName, TargetName, Stamp;
+        public DateTime Start, End;
+        public int New, Changed, Versioned, Deleted, Skipped, Online;
+        public long Bytes;
+        public List<string> Warnings = new List<string>();
+        public List<string> Errors = new List<string>();
+        /// <summary>Probelauf: geplante Änderungen ("+ " neu, "* " geändert, "- " gelöscht).</summary>
+        public List<string> Planned = new List<string>();
+        public bool Full, DryRun;
+        public RunResult Result;
+    }
+
+    /// <summary>Feste, sprachunabhängige Ordnernamen im Ziel.</summary>
+    public static class TargetLayout
+    {
+        public const string Current = "aktuell", Versions = "versionen", Meta = "_archivemanager";
+        public const string States = "staende", Moved = "verschoben", Readme = "LIESMICH.txt";
+    }
+
+    /// <summary>Führt einen Sicherungslauf ins normale Format aus (aktuell / versionen / _archivemanager).</summary>
+    public static class BackupRunner
+    {
+        const string LastFile = "letzter.tsv.gz", OpenFile = "offen.tsv", ListFile = "liste.txt";
+        const string StampFormat = "yyyy-MM-dd_HHmmss";
+
+        // Bewusst nicht übersetzt: muss unabhängig von der Sprache der Oberfläche gleich sein.
+        const string ReadmeText =
+"CSS ArchiveManager – Sicherung\r\n" +
+"==============================\r\n" +
+"\r\n" +
+"Aufbau dieses Ordners:\r\n" +
+"  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n" +
+"  versionen\\<Datum>\\<Quelle>\\…       ältere Fassungen geänderter und gelöschter Dateien;\r\n" +
+"                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n" +
+"  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n" +
+"  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n" +
+"\r\n" +
+"Wiederherstellen ohne Programm (z. B. im Explorer):\r\n" +
+"  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n" +
+"  Ältere Versionen liegen in „versionen\\<Datum>“: Eine Datei, die am Datum X geändert oder\r\n" +
+"  gelöscht wurde, findet sich dort in ihrer Fassung von vor diesem Lauf.\r\n" +
+"  Welche Datei zu welchem Stand gehörte, steht in „_archivemanager\\staende“.\r\n" +
+"\r\n" +
+"Bitte in diesem Ordner nichts von Hand ändern.\r\n" +
+"\r\n" +
+"\r\n" +
+"CSS ArchiveManager – Backup\r\n" +
+"===========================\r\n" +
+"\r\n" +
+"Layout of this folder:\r\n" +
+"  aktuell\\<source>\\…                 the current state of all backed-up files\r\n" +
+"  versionen\\<date>\\<source>\\…       older versions of changed and deleted files;\r\n" +
+"                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n" +
+"  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n" +
+"  _archivemanager\\verschoben         which files a run moved to versionen\r\n" +
+"\r\n" +
+"Restoring without the program (e.g. in Explorer):\r\n" +
+"  Simply copy the current state from \"aktuell\".\r\n" +
+"  Older versions are in \"versionen\\<date>\": a file that was changed or deleted on date X\r\n" +
+"  can be found there as it was before that run.\r\n" +
+"  Which file belonged to which state is listed in \"_archivemanager\\staende\".\r\n" +
+"\r\n" +
+"Please do not change anything in this folder by hand.\r\n";
+
+        /// <summary>Schwerer Fehler: Lauf endet mit Failed, nichts wird abgeschlossen.</summary>
+        sealed class RunFailed : Exception
+        {
+            public RunFailed(string msg) : base(msg) { }
+        }
+
+        sealed class Source
+        {
+            public string Root, Name;
+        }
+
+        public static RunReport Run(BackupJob job, BackupTarget target, RunOptions o, Progress p)
+        {
+            if (o == null) o = new RunOptions();
+            if (p == null) p = new Progress();
+            var rep = new RunReport
+            {
+                JobName = job.Name,
+                TargetName = target.Name,
+                Start = DateTime.Now,
+                Full = o.Full,
+                DryRun = o.DryRun,
+                Stamp = o.Now.ToString(StampFormat, CultureInfo.InvariantCulture),
+            };
+
+            // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
+            string root = null;
+            int err = 0;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(target.Path))
+                {
+                    root = Path.GetFullPath(target.Path);
+                    if (!Native.CanWriteDir(root, out err)) root = null;
+                }
+            }
+            catch (Exception) { root = null; }
+            if (root == null)
+            {
+                rep.Errors.Add(L.F("Ziel nicht erreichbar: {0} ({1})", target.Path, err != 0 ? Native.ErrText(err) : L.T("ungültiger Pfad")));
+                rep.Result = RunResult.TargetUnreachable;
+                rep.End = DateTime.Now;
+                return rep;
+            }
+
+            try
+            {
+                RunRegular(job, target, root, o, p, rep);
+            }
+            catch (RunFailed ex) { rep.Errors.Add(ex.Message); }
+            catch (OperationCanceledException) { rep.Errors.Add(L.T("Abgebrochen.")); }
+            catch (Exception ex) { rep.Errors.Add(ex.Message); }
+
+            rep.End = DateTime.Now;
+            rep.Result = rep.Errors.Count > 0 ? RunResult.Failed
+                : rep.Warnings.Count > 0 ? RunResult.Warnings : RunResult.Ok;
+            return rep;
+        }
+
+        // Regulärer Lauf. Fehler werfen eine Ausnahme; dann bleiben Ziel-Metadaten, letzter.tsv.gz
+        // und offen.tsv unberührt, so dass der nächste Lauf dort weitermacht.
+        static void RunRegular(BackupJob job, BackupTarget target, string root, RunOptions o, Progress p, RunReport rep)
+        {
+            string state = BackupPaths.TargetState(job.Id, target.Id);
+            string lastPath = Path.Combine(state, LastFile), openPath = Path.Combine(state, OpenFile);
+            string akt = Path.Combine(root, TargetLayout.Current);
+
+            // 2. letzter Stand. Fehlt er (erster Lauf), gilt hier alles als neu;
+            //    Task 8 leitet diesen Fall an dieser Stelle auf den Abgleichlauf um.
+            StateIndex last = null;
+            if (File.Exists(lastPath))
+                using (var f = File.OpenRead(lastPath)) last = StateIndex.Read(f);
+            var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
+
+            // 3. abgebrochener Lauf? Dessen Stempel und Verschiebeliste übernehmen.
+            List<MoveRecord> open = null;
+            if (File.Exists(openPath))
+            {
+                using (var f = File.OpenRead(openPath)) open = MoveJournal.Read(f);
+                // veraltet: leer, oder der Lauf wurde schon abgeschlossen (nur offen.tsv blieb liegen)
+                if (open.Count == 0 || (last != null && string.CompareOrdinal(open[0].Stamp, last.Stamp) <= 0)) open = null;
+                else rep.Stamp = open[0].Stamp;
+            }
+            var openRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (open != null) foreach (var m in open) openRels.Add(m.Rel);
+            string ver = Path.Combine(root, TargetLayout.Versions, rep.Stamp);
+
+            // 4. Quellen einlesen und mit dem letzten Stand vergleichen
+            p.Text = L.T("Lese Quelle …");
+            var sources = new List<Source>();
+            var taken = new List<string>();
+            foreach (var s in job.Sources)
+            {
+                var src = new Source { Root = Path.GetFullPath(s), Name = SourceScan.SourceName(s, taken) };
+                taken.Add(src.Name);
+                sources.Add(src);
+            }
+            var rules = new ExcludeRules(job.Excludes, job.ExcludeJunk, null);
+            var now = new List<IndexEntry>();
+            var skipped = new List<string>();
+            var lastForDiff = new Dictionary<string, IndexEntry>(lastFiles, StringComparer.OrdinalIgnoreCase);
+            var carried = new List<IndexEntry>();    // Einträge nicht lesbarer Quellen bleiben wie sie sind
+            foreach (var src in sources)
+            {
+                int e;
+                if (!Native.CanList(src.Root, out e))
+                {
+                    // Eine fehlende Quelle darf nicht als „alles gelöscht“ gelten.
+                    rep.Warnings.Add(L.F("Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})", src.Root, Native.ErrText(e)));
+                    string pre = src.Name + "/";
+                    foreach (var kv in lastFiles)
+                        if (kv.Key.StartsWith(pre, StringComparison.OrdinalIgnoreCase)) { carried.Add(kv.Value); lastForDiff.Remove(kv.Key); }
+                    continue;
+                }
+                now.AddRange(SourceScan.Scan(src.Root, src.Name, rules, job.DownloadOnline, p, rep.Warnings, skipped));
+            }
+            var cs = ChangeSet.Diff(lastForDiff, now);
+
+            // Nach einem Abbruch: unveränderte Dateien, deren Fassung schon verschoben wurde
+            // (z. B. weil die Quelle zurückgesetzt wurde), fehlen in aktuell und müssen neu kopiert werden.
+            var redo = new List<IndexEntry>();
+            if (open != null)
+                foreach (var n in cs.Unchanged)
+                    if (openRels.Contains(n.Rel) && !Native.Exists(Full(akt, n.Rel))) redo.Add(n);
+
+            // Verschiebeliste: Changed + Deleted in der alten Schreibweise, dazu die des abgebrochenen Laufs
+            var planned = new List<MoveRecord>();
+            var plannedRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<string, long, long> plan = (rel, size, wt) =>
+            {
+                if (plannedRels.Add(rel)) planned.Add(new MoveRecord { Stamp = rep.Stamp, Rel = rel, Size = size, WriteTime = wt });
+            };
+            if (open != null) foreach (var m in open) plan(m.Rel, m.Size, m.WriteTime);
+            foreach (var n in cs.Changed) { var old = cs.LastOf(n.Rel); plan(old.Rel, old.Size, old.WriteTime); }
+            foreach (var d in cs.Deleted) plan(d.Rel, d.Size, d.WriteTime);
+
+            rep.New = cs.New.Count;
+            rep.Changed = cs.Changed.Count;
+            rep.Deleted = cs.Deleted.Count;
+            rep.Online = cs.Online.Count;
+            rep.Skipped = skipped.Count;
+
+            // 9. Probelauf: nur berichten
+            if (o.DryRun)
+            {
+                rep.Versioned = planned.Count;
+                foreach (var n in cs.New) rep.Planned.Add("+ " + n.Rel);
+                foreach (var n in cs.Changed) rep.Planned.Add("* " + n.Rel);
+                foreach (var d in cs.Deleted) rep.Planned.Add("- " + d.Rel);
+                return;
+            }
+
+            var rc = new Rclone(BackupPaths.Rclone, Path.Combine(BackupPaths.DataDir, "rclone.conf"));
+            string listPath = Path.Combine(state, ListFile);
+
+            // 5. Verschiebeliste sichern, dann versionieren
+            if (planned.Count > 0) WriteAtomic(openPath, s => MoveJournal.Write(s, planned));
+            var journal = new List<MoveRecord>();
+            var moveFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
+            foreach (var grp in ByPrefix(planned, m => m.Rel))
+            {
+                var toMove = new List<MoveRecord>();
+                foreach (var m in grp.Value)
+                {
+                    string a = Full(akt, m.Rel), v = Full(ver, m.Rel);
+                    uint attr; long size, wt; int e;
+                    bool inAkt = Native.GetInfo(a, out attr, out size, out wt, out e);
+                    bool inVer = Native.Exists(v);
+                    if (inAkt && (!inVer || (size == m.Size && wt == m.WriteTime)))
+                        toMove.Add(m);       // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
+                    else if (inVer)
+                        journal.Add(m);      // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
+                    else
+                        rep.Warnings.Add(L.F("Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}", m.Rel));
+                }
+                if (toMove.Count == 0) continue;
+                var lines = new List<string>();
+                foreach (var m in toMove) lines.Add(Strip(m.Rel));
+                var r = RunRclone(rc, p, listPath, lines, "move",
+                    Path.Combine(akt, grp.Key), Path.Combine(ver, grp.Key), rep);
+                // Ergebnis am Dateisystem prüfen, nicht nur an der Meldung von rclone
+                foreach (var m in toMove)
+                {
+                    if (!Native.Exists(Full(akt, m.Rel)) && Native.Exists(Full(ver, m.Rel))) journal.Add(m);
+                    else
+                    {
+                        moveFailed.Add(m.Rel);
+                        rep.Warnings.Add(L.F("Bisherige Fassung nicht versioniert, sie bleibt in „aktuell“: {0}", m.Rel));
+                    }
+                }
+            }
+            rep.Versioned = journal.Count;
+            if (o.FailAfter == "move") throw new RunFailed("FailAfter=move");
+
+            // 6. Neue und geänderte Dateien kopieren
+            var newIdx = new StateIndex { Stamp = rep.Stamp };
+            var toCopy = new List<IndexEntry>();
+            toCopy.AddRange(cs.New);
+            foreach (var n in cs.Changed)
+            {
+                var old = cs.LastOf(n.Rel);
+                // Alte Fassung liegt noch in aktuell: nicht überschreiben, alter Eintrag bleibt gültig.
+                if (moveFailed.Contains(old.Rel)) newIdx.Files[old.Rel] = old;
+                else toCopy.Add(n);
+            }
+            toCopy.AddRange(redo);
+            var copied = new HashSet<IndexEntry>();
+            p.Text = L.T("Übertrage Dateien …");
+            foreach (var grp in ByPrefix(toCopy, n => n.Rel))
+            {
+                var src = sources.Find(x => x.Name == grp.Key);
+                var lines = new List<string>();
+                foreach (var n in grp.Value) lines.Add(Strip(n.Rel));
+                var r = RunRclone(rc, p, listPath, lines, "copy", src.Root, Path.Combine(akt, grp.Key), rep);
+                var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
+                foreach (var n in grp.Value)
+                {
+                    if (!failed.Contains(Strip(n.Rel)) && Native.Exists(Full(akt, n.Rel))) copied.Add(n);
+                    // Nicht übertragen: Eine neue Datei hatte nie einen Eintrag; bei einer geänderten
+                    // wurde die alte Fassung schon nach versionen verschoben und liegt nicht mehr in
+                    // aktuell. In beiden Fällen fehlt die Datei im neuen Stand; der nächste Lauf sieht
+                    // sie als neu und versucht es erneut.
+                    else rep.Warnings.Add(L.F("Datei nicht übertragen: {0}", n.Rel));
+                }
+                if (job.Hash)
+                {
+                    p.Text = L.T("Berechne Prüfsummen …");
+                    foreach (var n in grp.Value)
+                    {
+                        if (!copied.Contains(n)) continue;
+                        if (p.Cancel) throw new OperationCanceledException();
+                        try { n.Hash = "sha256:" + Engine.Sha256Hex(Full(src.Root, Strip(n.Rel))); }
+                        catch (Exception ex)
+                        {
+                            n.Hash = "";
+                            rep.Warnings.Add(L.F("Prüfsumme nicht berechnet: {0} ({1})", n.Rel, ex.Message));
+                        }
+                    }
+                }
+            }
+            if (o.FailAfter == "copy") throw new RunFailed("FailAfter=copy");
+
+            // 7. Neuer Stand
+            var redoSet = new HashSet<IndexEntry>(redo);
+            foreach (var n in cs.Unchanged)
+                if (!redoSet.Contains(n)) newIdx.Files[n.Rel] = cs.LastOf(n.Rel) ?? n;   // alter Eintrag mit Prüfsumme
+            foreach (var n in cs.Online) newIdx.Files[n.Rel] = n;
+            foreach (var c in carried) newIdx.Files[c.Rel] = c;
+            foreach (var d in cs.Deleted)
+                if (moveFailed.Contains(d.Rel)) newIdx.Files[d.Rel] = d;    // liegt noch in aktuell
+            foreach (var n in copied) newIdx.Files[n.Rel] = n;
+
+            // 8. Erst das Ziel, dann lokal abschließen
+            p.Text = L.T("Schreibe Stand …");
+            string meta = Path.Combine(root, TargetLayout.Meta);
+            WriteAtomic(Path.Combine(meta, TargetLayout.States, rep.Stamp + ".tsv.gz"), s => newIdx.Write(s));
+            if (journal.Count > 0)
+                WriteAtomic(Path.Combine(meta, TargetLayout.Moved, rep.Stamp + ".tsv"), s => MoveJournal.Write(s, journal));
+            string readme = Path.Combine(root, TargetLayout.Readme);
+            if (!File.Exists(readme))
+                WriteAtomic(readme, s => { var b = new UTF8Encoding(true).GetPreamble(); s.Write(b, 0, b.Length); var t = Encoding.UTF8.GetBytes(ReadmeText); s.Write(t, 0, t.Length); });
+            WriteAtomic(lastPath, s => newIdx.Write(s));
+            if (File.Exists(openPath)) File.Delete(openPath);
+        }
+
+        static readonly Regex AttemptLine = new Regex(@"^Attempt \d+/\d+ failed with \d+ errors", RegexOptions.CultureInvariant);
+
+        // Startet rclone mit einer Dateiliste. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf.
+        static RcloneResult RunRclone(Rclone rc, Progress p, string listPath, List<string> lines,
+            string verb, string from, string to, RunReport rep)
+        {
+            if (p.Cancel) throw new OperationCanceledException();
+            var sb = new StringBuilder();
+            foreach (var l in lines) sb.Append(l).Append('\n');
+            File.WriteAllText(listPath, sb.ToString(), new UTF8Encoding(false));
+            RcloneResult r;
+            try
+            {
+                r = rc.Run(new List<string> { verb, from, to, "--files-from-raw", listPath, "--no-traverse" }, p);
+            }
+            finally { try { File.Delete(listPath); } catch (Exception) { } }
+            rep.Bytes += r.Bytes;
+            if (r.ExitCode == -1) throw new OperationCanceledException();
+            if (r.ExitCode != 0)
+            {
+                // Fehler einzelner Dateien (object gesetzt) sind Warnungen; alles andere ist ein schwerer Fehler.
+                bool unexplained = r.FailedRel.Count == 0;
+                foreach (var e in r.Errors)
+                {
+                    if (AttemptLine.IsMatch(e)) continue;
+                    bool own = false;
+                    foreach (var f in r.FailedRel) if (e.StartsWith(f + ": ", StringComparison.Ordinal)) { own = true; break; }
+                    if (!own) { unexplained = true; break; }
+                }
+                if (unexplained)
+                    throw new RunFailed(L.F("rclone meldet einen Fehler ({0}): {1}", r.ExitCode,
+                        r.Errors.Count > 0 ? string.Join(" | ", r.Errors) : L.T("ohne Meldung")));
+            }
+            return r;
+        }
+
+        // Gruppiert nach Quellname (erstes Segment von Rel), Reihenfolge wie vorgefunden.
+        static List<KeyValuePair<string, List<T>>> ByPrefix<T>(IEnumerable<T> items, Func<T, string> rel)
+        {
+            var res = new List<KeyValuePair<string, List<T>>>();
+            var map = new Dictionary<string, List<T>>(StringComparer.Ordinal);
+            foreach (var it in items)
+            {
+                string r = rel(it);
+                string q = r.Substring(0, r.IndexOf('/'));
+                List<T> l;
+                if (!map.TryGetValue(q, out l)) { l = new List<T>(); map[q] = l; res.Add(new KeyValuePair<string, List<T>>(q, l)); }
+                l.Add(it);
+            }
+            return res;
+        }
+
+        // "Q/a/b.txt" → "a/b.txt"
+        static string Strip(string rel) { return rel.Substring(rel.IndexOf('/') + 1); }
+
+        static string Full(string dir, string rel) { return Native.Join(dir, rel.Replace('/', '\\')); }
+
+        // Schreibt über eine temporäre Datei im selben Ordner; die endgültige Datei ist nie halb geschrieben.
+        static void WriteAtomic(string path, Action<Stream> write)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string tmp = path + ".tmp";
+            using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                write(f);
+                f.Flush(true);
+            }
+            File.Move(tmp, path, true);
+        }
+    }
+}

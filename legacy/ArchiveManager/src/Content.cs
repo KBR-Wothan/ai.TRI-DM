@@ -57,6 +57,13 @@ namespace ToxArchiv
             }
         }
 
+        /// <summary>SHA-256 einer ganzen Datei als Hex in Kleinbuchstaben (ohne Fortschrittsanzeige).</summary>
+        public static string Sha256Hex(string path)
+        {
+            long done = 0;
+            return HashFile(path, new Progress(), ref done, 0, "");
+        }
+
         /// <summary>Schneller Vorab-Vergleich: SHA-256 über Anfang und Ende der Datei (je 64 KB).</summary>
         static string QuickHash(string path, long size)
         {
