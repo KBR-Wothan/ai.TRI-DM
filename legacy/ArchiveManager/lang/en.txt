@@ -823,3 +823,62 @@
 1279	On: the program asks before every transfer to Claude.\nOff: it sends without asking and states in the status bar what was sent.\nApplies to everyone who starts the program from this folder.
 1280	{0} names sent to Claude (without asking – can be changed under the gear icon).
 1281	For better suggestions, these names will now be sent to Claude (Anthropic, model {0}) – only the names, the name of the respective folder and the enabled abbreviations; no file contents and no full paths.
+1282	omit
+1283	abbreviate
+1284	built-in
+1285	built-in, changed
+1286	from idea store
+1287	own
+1288	Abbreviations
+1289	List
+1290	When shortening names that are too long, the program replaces each long form with its short form. Words of type “omit” are dropped without replacement – only for names that are too long, and only as long as the name still has at least 6 characters afterwards. The list applies to everyone who starts the program from this folder.
+1291	Search:
+1292	Shows only entries whose long or short form contains this text.
+1293	New
+1294	Adds a row: enter the long form, choose the type and, for “abbreviate”, the short form.
+1295	Removes the selected rows. This only takes effect with “Save”.
+1296	Import…
+1297	Reads a text file with lines “long form=short form” (empty short form = omit, # = comment). New entries are added; for an existing long form the short form is taken over.
+1298	Export…
+1299	Saves the enabled entries as a text file, e.g. to pass on to colleagues.
+1300	Restore built-in abbreviations…
+1301	Brings back deleted, changed and disabled built-in entries. Your own entries stay as they are.
+1302	On
+1303	Long form
+1304	Short form
+1305	saves
+1306	Disabled entries stay in the list but are not used when shortening.
+1307	abbreviate = the long form is replaced by the short form; omit = the word is dropped without replacement (only for names that are too long; the name keeps at least 6 characters).
+1308	The word (or sequence of words) that is replaced – whole words only, upper/lower case does not matter.
+1309	Replacement for the long form; must be shorter. Empty for “omit”.
+1310	How many characters the entry saves per occurrence.
+1311	built-in = supplied with the program; own = created by you; from idea store = taken over from a suggestion.
+1312	Try it out
+1313	Name (without extension):
+1314	Max. length:
+1315	Shows immediately how a name would be shortened with the list in this window – even before saving. Claude is not asked.
+1316	Checks all rows and saves the list. It applies immediately – the next time suggestions are generated.
+1317	Closes the window without changing the list.
+1318	The changes to the list will be discarded.
+1319	{0} entries · {1} enabled
+1320	{0} shown
+1321	Text files
+1323	Import abbreviations
+1324	The file could not be read:
+1325	{0} new, {1} changed.
+1326	Export abbreviations
+1327	The file could not be saved:
+1328	Deleted, changed and disabled built-in entries will be brought back. Your own entries stay as they are.
+1329	{0} built-in entries brought back.
+1330	The short form is missing – or choose the type “omit”.
+1331	{0} entries are invalid and marked red. Hovering over the row shows the reason.
+1332	The list could not be saved in the settings file in the program folder (no write permission). It only applies until the program is closed.
+1333	Type a name to try out shortening with this list.
+1334	Result: {0} ({1} characters)
+1335	Cut off at the end – the list is not enough for this name.
+1336	No change needed.
+1337	Edit…
+1338	Abbreviations and words that may be dropped when shortening names that are too long. “Edit…” opens the list; it is saved there and applies to everyone who starts the program from this folder.
+1339	{0} abbreviations and {1} words to omit enabled
+1340	Abbreviations…
+1341	Opens the abbreviation list – including the words that may be dropped when shortening. Changes apply the next time suggestions are generated.

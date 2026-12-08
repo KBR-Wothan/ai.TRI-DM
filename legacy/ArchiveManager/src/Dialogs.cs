@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace ToxArchiv
@@ -15,7 +17,7 @@ namespace ToxArchiv
         readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox(), cbAskAi = new CheckBox();
         readonly NumericUpDown numName = new NumericUpDown();
         readonly TextBox txtKey = new TextBox();
-        readonly Label lblKeyState = new Label();
+        readonly Label lblKeyState = new Label(), lblAbbrCount = UiUtil.Lbl("");
         readonly ComboBox cbModel = new ComboBox();
         bool removeKey;
         Button btnOk, btnCheckKey;
@@ -106,6 +108,19 @@ namespace ToxArchiv
             AddCheck(tDef, 1, cbAllFn, "Alle Funktionen immer anzeigen", Settings.GetBool("AlleFunktionen", false),
                 "Aus: Die Funktionsauswahl zeigt nur die häufig gebrauchten Funktionen; die übrigen erscheinen über „Weitere Funktionen anzeigen…“.\nAn: Alle Funktionen stehen immer in der Auswahl, nach Aufgaben gruppiert.");
             root.Controls.Add(gDef);
+
+            // --- Abkürzungen ---
+            var gAbbr = Group("Abkürzungen");
+            var tAbbr = Table(gAbbr, 2);
+            ShowAbbrCount();
+            var bAbbr = UiUtil.Btn("Bearbeiten…", delegate
+            {
+                using (var f = new AbbrForm((int)numName.Value)) { f.ShowDialog(this); if (f.Saved) ShowAbbrCount(); }
+            });
+            string abbrHint = "Abkürzungen und Wörter, die beim Kürzen zu langer Namen wegfallen dürfen. „Bearbeiten…“ öffnet die Liste; sie wird dort gespeichert und gilt für alle, die das Programm aus diesem Ordner starten.";
+            UiUtil.Hint(tip, lblAbbrCount, abbrHint); UiUtil.Hint(tip, bAbbr, abbrHint);
+            tAbbr.Controls.Add(lblAbbrCount, 0, 0); tAbbr.Controls.Add(bAbbr, 1, 0);
+            root.Controls.Add(gAbbr);
 
             // --- KI ---
             var gAi = Group("KI-Kürzung (Claude)");
@@ -311,6 +326,12 @@ namespace ToxArchiv
                 t.Controls.Add(open, 3, row);
             }
             else t.SetColumnSpan(browse, 2);
+        }
+
+        void ShowAbbrCount()
+        {
+            List<AbbrEntry> on = Abbr.Load().Where(e => e.On).ToList();
+            lblAbbrCount.Text = L.F("{0} Abkürzungen und {1} Wörter zum Weglassen eingeschaltet", on.Count(e => !e.Omit), on.Count(e => e.Omit));
         }
 
         void AddCheck(TableLayoutPanel t, int row, CheckBox c, string text, bool on, string hint)

@@ -60,6 +60,9 @@ namespace ToxArchiv
             else if (e.Source == AbbrSource.Factory || e.Source == AbbrSource.FactoryChanged) e.Source = AbbrSource.Own;
         }
 
+        /// <summary>Herkunft nach einer Änderung neu bestimmen (ab Werk / ab Werk, geändert / eigene).</summary>
+        internal static void Reclassify(AbbrEntry e) { Classify(e, Defaults()); }
+
         static HashSet<string> Names(string joined)
         {
             return new HashSet<string>(joined.Split('|').Select(s => s.Trim()).Where(s => s.Length > 0), StringComparer.OrdinalIgnoreCase);
