@@ -1266,7 +1266,6 @@
 1398	kein Vorschlag eingetragen
 1399	{0} Wörter in die Liste übernommen – sie gelten nach „Speichern“.
 1400	Nicht übernommen:
-1401	{0} Wörter werden an Claude gesendet – nur die Wörter, keine Namen und keine Pfade.
 1402	{0} Vorschläge von Claude erhalten.
 1403	{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).
 1404	Gezählte Ordner
@@ -1274,4 +1273,6 @@
 1406	Gezählt am
 1407	Herausnehmen
 1408	Nimmt die markierten Ordner aus der Zählung heraus. Ihre Wörter verschwinden aus den Ideen, bis der Ordner neu eingelesen wird.
-1409	Ideenspeicher (Registerkarte „Ideen“ im Fenster „Abkürzungen“): Nach jedem Einlesen zählt das Programm die langen Wörter (ab 8 Buchstaben) aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Vorschlag eintragen oder von Claude holen (gesendet werden nur die Wörter), dann übernehmen, weglassen oder verwerfen. Die Zählungen liegen je Windows-Benutzer im lokalen Anwendungsdatenordner; „Gezählte Ordner…“ zeigt sie und nimmt einzelne heraus.
+1410	{0} Wörter werden an Claude gesendet – nur die Wörter und die eingeschalteten Abkürzungen als Vorbild, keine Namen und keine Pfade.
+1411	Ideenspeicher (Registerkarte „Ideen“ im Fenster „Abkürzungen“): Nach jedem Einlesen zählt das Programm die langen Wörter (ab 8 Buchstaben) aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Vorschlag eintragen oder von Claude holen (gesendet werden nur die Wörter und die eingeschalteten Abkürzungen als Vorbild), dann übernehmen, weglassen oder verwerfen. Die Zählungen liegen je Windows-Benutzer im lokalen Anwendungsdatenordner; „Gezählte Ordner…“ zeigt sie und nimmt einzelne heraus.
+1412	herausgenommen.txt

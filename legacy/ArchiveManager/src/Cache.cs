@@ -64,6 +64,14 @@ namespace ToxArchiv
         public static List<string> Roots()
         {
             var r = new List<string>();
+            foreach (var kv in RootTimes()) r.Add(kv.Key);
+            return r;
+        }
+
+        /// <summary>Ordner und Zeitpunkt des Einlesens aller gespeicherten Befundlisten (liest nur den Kopf jeder Datei).</summary>
+        public static List<KeyValuePair<string, DateTime>> RootTimes()
+        {
+            var r = new List<KeyValuePair<string, DateTime>>();
             try
             {
                 string dir = Folder();
@@ -77,7 +85,9 @@ namespace ToxArchiv
                         using (var rd = new BinaryReader(gz, Encoding.UTF8))
                         {
                             if (rd.ReadInt32() != Magic) continue;
-                            r.Add(rd.ReadString());
+                            string root = rd.ReadString();
+                            rd.ReadString(); rd.ReadBoolean();   // Schlüssel der Einstellungen, Zugriffsprüfung
+                            r.Add(new KeyValuePair<string, DateTime>(root, new DateTime(rd.ReadInt64())));
                         }
                     }
                     catch (Exception) { }

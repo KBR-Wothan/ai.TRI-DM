@@ -182,6 +182,48 @@ namespace ToxArchiv
             WordStats.FillFromCaches();
             Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") != null, @"FillFromCaches: Wörter wieder da");
 
+            // „Herausnehmen“ hält, bis der Ordner neu eingelesen wird – auch über FillFromCaches und Neuladen hinweg
+            WordStats.Remove(root);
+            WordStats.FillFromCaches();
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") == null, @"Herausnehmen: bleibt draußen nach FillFromCaches");
+            WordStats.Reload();
+            WordStats.FillFromCaches();
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") == null, @"Herausnehmen: bleibt draußen nach Neuladen");
+            ScanCache.Save(sc, o, DateTime.Now);
+            Check(IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Lohnsteuerbescheinigung") != null, @"Herausnehmen: neues Einlesen zählt wieder");
+
+            // verschachtelte Wortdateien auf der Platte (anderes Programmfenster, fehlgeschlagenes Löschen) zählen nicht doppelt
+            string par = tmp + @"\Nest", kid = par + @"\Kind";
+            WordStats.Update(kid, Fake(En(kid, @"Kinderordnerwort.txt", false)));
+            string kidFile = Path.Combine(data, @"Woerter", ScanCache.Hash(kid) + @".words");
+            byte[] kidBytes = File.ReadAllBytes(kidFile);
+            WordStats.Update(par, Fake(En(kid, @"Kinderordnerwort.txt", false), En(par, @"Elternwortliste.txt", false)));
+            File.WriteAllBytes(kidFile, kidBytes);
+            WordStats.Reload();
+            Idea kw = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Kinderordnerwort");
+            Check(kw != null && kw.Names == 1 && !WordStats.Folders().Any(f => string.Equals(f.Root, kid, StringComparison.OrdinalIgnoreCase)),
+                @"Verschachtelt: Unterordner-Datei zählt nicht doppelt (" + (kw == null ? @"fehlt" : kw.Names.ToString()) + @")");
+            WordStats.Folders();
+            File.WriteAllBytes(kidFile, kidBytes);   // ein anderes Fenster legt sie nach dem Laden wieder an
+            WordStats.Update(par, Fake(En(kid, @"Kinderordnerwort.txt", false), En(par, @"Elternwortliste.txt", false)));
+            kw = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Kinderordnerwort");
+            Check(!File.Exists(kidFile) && kw != null && kw.Names == 1, @"Verschachtelt: Einlesen des Elternordners sieht die Datei des anderen Fensters");
+
+            // Entscheidungen: was ein anderes Fenster gespeichert hat, bleibt; eine gesperrte Datei wird nicht überschrieben
+            string decFile = Path.Combine(data, @"Woerter", @"entscheidungen.txt");
+            WordStats.Reject(@"Erstesverworfen", true);
+            File.AppendAllText(decFile, @"Fremdverworfen" + "\t1\t\t0\r\n");
+            WordStats.Reject(@"Drittesverworfen", true);
+            string dec = File.ReadAllText(decFile);
+            Check(dec.Contains(@"Erstesverworfen") && dec.Contains(@"Fremdverworfen") && dec.Contains(@"Drittesverworfen"), @"Entscheidungen: anderes Fenster bleibt erhalten");
+            using (new FileStream(decFile, FileMode.Open, FileAccess.Read, FileShare.None)) WordStats.Reject(@"Gesperrtwort", true);
+            WordStats.Reject(@"Nachherwort", true);
+            dec = File.ReadAllText(decFile);
+            Check(dec.Contains(@"Fremdverworfen") && dec.Contains(@"Gesperrtwort") && dec.Contains(@"Nachherwort"), @"Entscheidungen: nach gesperrter Datei geht nichts verloren");
+
+            // Rückfrage vor dem Senden nennt alles, was gesendet wird
+            Check(AbbrForm.AiConsentText(3).Contains(@"Abkürzungen"), @"Rückfrage nennt die mitgesendeten Abkürzungen");
+
             // Registerkarte „Ideen“: Übernehmen und Weglassen landen in der Arbeitskopie der Liste und verschwinden aus den Ideen
             Settings.Load(Sub(tmp, @"ideenfenster"));
             WordStats.SetDraft(@"Lohnsteuerbescheinigung", @"LStB", IdeaOrigin.Manual);
