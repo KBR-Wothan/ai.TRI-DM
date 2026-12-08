@@ -691,7 +691,6 @@
 1058	A key is stored (encrypted for your Windows account).
 1059	The environment variable ANTHROPIC_API_KEY is used.
 1060	No key stored – AI shortening is not available.
-1061	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Anthropic's Claude. After confirmation only the names and the respective folder name are sent; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
 1063	Shorten with AI (Claude)
 1066	{0} names can only be shortened with the rules by cutting them off.
 1068	Yes = send to Claude · No = continue without AI (names will be cut off)
@@ -810,7 +809,6 @@
 1252	Filler word left out: {0}
 1253	Where the new name comes from: AI = suggestion by Claude, Rules = abbreviations, dates, filler words etc., Truncated = still too long after the rules and cut off at the end, Manual = changed by you. Hover over the cell for details.
 1254	Check suggestions: the “Source” column shows where each new name comes from – “AI” (Claude), “Rules” (abbreviation list, dates, filler words etc.), “Truncated” (still too long after the rules) or “Manual”. Hovering over the cell shows the details; the source is also recorded in the result file.
-1255	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1260	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
 1261	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.
 1267	The long form is missing.
@@ -896,3 +894,6 @@
 1353	saves {0} characters · affects {1} other suggestions
 1354	Opens the abbreviation list. After saving, all suggestions are recalculated; manually changed names and checkmarks are kept. Claude is not asked again.
 1355	Add abbreviation…
+1356	Abbreviations (link “Abbreviations…” next to the function, gear icon or suggestion window): list of abbreviations and of the words that may be dropped without replacement when shortening names that are too long (type “omit”, e.g. “der”, “und” – the name always keeps at least 6 characters). View, search, change, enable and disable, import, export and try out. In the suggestion window, right-clicking a suggestion adds an abbreviation directly; all suggestions are then recalculated, manually changed names and checkmarks are kept.
+1357	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Claude from Anthropic. Sent are – asking first or not, depending on the setting (gear icon) – only the names, the respective folder name and the enabled abbreviations; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
+1358	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nWhether the program asks before sending can be set under the gear icon (default: yes). Only these names, the name of the respective folder and the enabled abbreviations are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.

@@ -394,7 +394,7 @@ namespace ToxArchiv
             cbRefs.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("VerweiseAnpassen", cbRefs.Checked); Settings.Save(); } UpdateFnOptions(); };
             AddCheck(fnRow, cbAi, "Mit KI kürzen (Claude)", Settings.GetBool("KIKuerzen", false),
                 "An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\n" +
-                "Vor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\n" +
+                "Ob das Programm vor dem Senden nachfragt, ist unter dem Zahnrad einstellbar (ab Werk: ja). Gesendet werden nur diese Namen, der Name des jeweiligen Ordners und die eingeschalteten Abkürzungen – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\n" +
                 "Voraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.");
             cbAi.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("KIKuerzen", cbAi.Checked); Settings.Save(); } };
             lnkAbbr.Text = L.T("Abkürzungen…"); lnkAbbr.AutoSize = true; lnkAbbr.Margin = new Padding(6, 7, 3, 3);
