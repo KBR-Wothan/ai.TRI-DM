@@ -1149,3 +1149,38 @@
 1259	Von Hand gekürzt.txt
 1260	1 Name ließ sich mit den Regeln nicht weit genug kürzen und wurde am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.
 1261	1 Vorschlag stammt von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.
+1262	#CSAM-STAND 1
+1263	Pfad mit Tab oder Zeilenumbruch: 
+1264	Kein Stand der Sicherung (Kopfzeile fehlt).
+1265	Ungültige Zeile im Stand: 
+1266	Ungültige Zahl im Stand: 
+1267	#CSAM-VERSCHOBEN 1
+1268	Kein Verschiebe-Journal (Kopfzeile fehlt).
+1269	Ungültige Zeile im Journal: 
+1270	Ungültige Zahl im Journal: 
+1271	aktuell/
+1272	versionen/
+1273	tools
+1274	rclone.exe
+1275	stand
+1276	jobs.json
+1277	ArchiveManager.Tests
+1278	Ordner nicht lesbar: {0} ({1})
+1279	Lese Quelle …
+1280	Quelle
+1281	--config
+1282	--use-json-log
+1283	--log-level
+1284	INFO
+1285	--stats
+1286	--stats-log-level
+1287	NOTICE
+1288	RCLONE_
+1289	RCLONE_CONFIG
+1290	level
+1291	error
+1292	msg
+1293	stats
+1294	transfers
+1295	totalBytes
+1296	{0} von {1} übertragen
