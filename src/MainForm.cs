@@ -1879,25 +1879,35 @@ namespace ToxArchiv
                         {
                             if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
                             if (ai == null || ai.Pending.Count == 0) { ShowRenameProposals(fn, title, opt, props, ai); return; }
-                            string ask = L.F("{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.", ai.Pending.Count.ToString("N0")) + "\r\n\r\n" +
-                                L.F("Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen und der Name des jeweiligen Ordners, keine Dateiinhalte und keine vollständigen Pfade.", Claude.Model) + "\r\n\r\n" +
+                            int sent = ai.Pending.Count;
+                            bool asked = Claude.AskFirst;
+                            Action send = delegate
+                            {
+                                string err = null;
+                                RunBg("Frage Claude nach Vorschlägen …", delegate (Progress p)
+                                {
+                                    err = Claude.Shorten(ai, L.Current, Abbr.Active(), p);
+                                    ai.Collecting = false;
+                                    if (!p.Cancel) { p.Text = L.T("Erzeuge Vorschläge …"); props = plan(p); }
+                                }, delegate
+                                {
+                                    if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
+                                    if (err != null)
+                                        UiUtil.Box(this, err + "\r\n\r\n" + L.T("Es werden die Vorschläge der Regeln verwendet."), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    else if (!asked)
+                                        lblStatus.Text = L.F("{0} Namen an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).", sent.ToString("N0"));
+                                    ShowRenameProposals(fn, title, opt, props, ai);
+                                });
+                            };
+                            // ohne Rückfrage (Einstellung unter dem Zahnrad): direkt senden, die Statuszeile nennt danach, was gesendet wurde
+                            if (!asked) { send(); return; }
+                            string ask = L.F("{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.", sent.ToString("N0")) + "\r\n\r\n" +
+                                L.F("Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen, der Name des jeweiligen Ordners sowie die eingeschalteten Abkürzungen, keine Dateiinhalte und keine vollständigen Pfade.", Claude.Model) + "\r\n\r\n" +
                                 L.T("Ja = an Claude senden · Nein = ohne KI weiter (Namen werden abgeschnitten)");
                             DialogResult dr = UiUtil.Box(this, ask, title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                             if (dr == DialogResult.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
                             if (dr == DialogResult.No) { ai.Collecting = false; ShowRenameProposals(fn, title, opt, props, null); return; }
-                            string err = null;
-                            RunBg("Frage Claude nach Vorschlägen …", delegate (Progress p)
-                            {
-                                err = Claude.Shorten(ai, L.Current, p);
-                                ai.Collecting = false;
-                                if (!p.Cancel) { p.Text = L.T("Erzeuge Vorschläge …"); props = plan(p); }
-                            }, delegate
-                            {
-                                if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
-                                if (err != null)
-                                    UiUtil.Box(this, err + "\r\n\r\n" + L.T("Es werden die Vorschläge der Regeln verwendet."), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                                ShowRenameProposals(fn, title, opt, props, ai);
-                            });
+                            send();
                         });
                         break;
                     }

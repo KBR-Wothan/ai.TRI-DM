@@ -28,6 +28,7 @@ namespace ToxArchiv
                 switch (area)
                 {
                     case @"abbr": AbbrTests(tmp); break;
+                    case @"ai": AiTests(); break;
                     default: Check(false, @"unbekannter Bereich " + area); break;
                 }
             }
@@ -70,6 +71,30 @@ namespace ToxArchiv
         }
 
         static string Pairs(IEnumerable<AbbrEntry> list) { return string.Join(@"|", list.Select(e => e.Long + @"=" + e.Short)); }
+
+        // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------
+        static void AiTests()
+        {
+            var items = new List<AiNames.Item> { new AiNames.Item { Id = 1, Name = @"Zusammenfassung der Sitzung", Max = 15, Folder = @"Ordner" } };
+            var abbr = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>(@"Zusammenfassung", @"Zsfg"),
+                new KeyValuePair<string, string>(@"GmbH", @""),
+            };
+            string json = Claude.ShortenInput(items, @"de", abbr);
+            Check(json.Contains(@"""abbreviations"":[{""long"":""Zusammenfassung"",""short"":""Zsfg""},{""long"":""GmbH"",""short"":""""}]"),
+                @"ShortenInput: Liste mit Abkürzung und Wort zum Weglassen (" + json + @")");
+            Check(json.Contains(@"""names"":[{""id"":1,") && json.Contains(@"""note_language"":""de"""), @"ShortenInput: Namen und Sprache wie bisher");
+            string json2 = Claude.ShortenInput(items, @"de", new List<KeyValuePair<string, string>>());
+            Check(!json2.Contains(@"abbreviations"), @"ShortenInput: ohne Liste kein Feld abbreviations (" + json2 + @")");
+            Check(!Claude.ShortenInput(items, @"de", null).Contains(@"abbreviations"), @"ShortenInput: null wie leere Liste");
+            Check(Claude.AskFirst, @"AskFirst: ab Werk an");
+            Settings.Set(@"KIRueckfrage", false);
+            Check(!Claude.AskFirst, @"AskFirst: aus nach KIRueckfrage=0");
+            Settings.Set(@"KIRueckfrage", true);
+            Check(Claude.AskFirst, @"AskFirst: wieder an");
+            Check(Claude.Instructions.Contains(@"""abbreviations"""), @"Anweisung nennt abbreviations");
+        }
 
         // ---------- Bereich abbr: Abkürzungsliste in der ini ----------
         static void AbbrTests(string tmp)
