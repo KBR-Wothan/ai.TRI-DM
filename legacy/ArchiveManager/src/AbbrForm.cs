@@ -52,6 +52,7 @@ namespace ToxArchiv
 
         public AbbrForm(int maxName)
         {
+            Settings.Refresh();   // was ein anderes Programmfenster aus diesem Ordner inzwischen gespeichert hat
             foreach (AbbrEntry e in Abbr.Load()) rows.Add(new Row { E = e, Omit = e.Omit });
             Text = L.T("Abkürzungen");
             Font = new Font("Segoe UI", 9f);
@@ -317,14 +318,16 @@ namespace ToxArchiv
             UpdateTry();
         }
 
-        // Ergebnis von Import oder „ab Werk wiederherstellen“ in die Zeilen übernehmen
-        void Sync(List<AbbrEntry> list)
+        // Ergebnis von Import oder „ab Werk wiederherstellen“ in die Zeilen übernehmen; unveränderte Zeilen behalten ihre Art
+        // (sonst würde eine neue Zeile ohne Kurzform still zu „weglassen“)
+        void Sync(List<AbbrEntry> list, Dictionary<AbbrEntry, string> before)
         {
             foreach (AbbrEntry e in list)
             {
                 Row r = rows.FirstOrDefault(x => ReferenceEquals(x.E, e));
+                string was;
                 if (r == null) rows.Add(new Row { E = e, Omit = e.Omit });
-                else { r.Omit = e.Omit; r.Error = null; }
+                else if (!before.TryGetValue(e, out was) || was != (e.On ? "1" : "0") + "|" + e.Short) { r.Omit = e.Omit; r.Error = null; }
             }
             ApplyView();
             UpdateTry();
@@ -342,13 +345,25 @@ namespace ToxArchiv
                 List<AbbrEntry> incoming;
                 try { incoming = Abbr.ParseText(File.ReadAllText(dlg.FileName, Encoding.UTF8)); }
                 catch (Exception ex) { UiUtil.Box(this, L.T("Die Datei konnte nicht gelesen werden:") + "\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-                List<AbbrEntry> list = rows.Select(r => r.E).ToList();
                 int added, changed;
-                Abbr.Import(list, incoming, out added, out changed);
-                if (added + changed > 0) dirty = true;
-                Sync(list);
+                ImportEntries(incoming, out added, out changed);
                 UiUtil.Box(this, L.F("{0} neu, {1} geändert.", added, changed), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+        }
+
+        void ImportEntries(List<AbbrEntry> incoming, out int added, out int changed)
+        {
+            List<AbbrEntry> list = rows.Select(r => r.E).ToList();
+            Dictionary<AbbrEntry, string> before = Snapshot();
+            Abbr.Import(list, incoming, out added, out changed);
+            if (added + changed > 0) dirty = true;
+            Sync(list, before);
+        }
+
+        // Kurzform und Schalter je Eintrag vor Import oder Wiederherstellen – nur geänderte Zeilen bekommen danach die Art des Eintrags
+        Dictionary<AbbrEntry, string> Snapshot()
+        {
+            return rows.ToDictionary(r => r.E, r => (r.E.On ? "1" : "0") + "|" + r.E.Short);
         }
 
         void ExportFile()
@@ -368,11 +383,38 @@ namespace ToxArchiv
             grid.EndEdit();
             if (UiUtil.Box(this, L.T("Gelöschte, geänderte und ausgeschaltete Einträge ab Werk werden zurückgeholt. Eigene Einträge bleiben, wie sie sind.") + "\r\n\r\n" + L.T("Fortfahren?"),
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            int n = RestoreEntries();
+            UiUtil.Box(this, L.F("{0} Einträge ab Werk zurückgeholt.", n), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        int RestoreEntries()
+        {
             List<AbbrEntry> list = rows.Select(r => r.E).ToList();
+            Dictionary<AbbrEntry, string> before = Snapshot();
             int n = Abbr.RestoreDefaults(list);
             if (n > 0) dirty = true;
-            Sync(list);
-            UiUtil.Box(this, L.F("{0} Einträge ab Werk zurückgeholt.", n), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Sync(list, before);
+            return n;
+        }
+
+        /// <summary>Testmodus: Zeile mit Langform, Art „abkürzen“ und noch ohne Kurzform (wie nach „Neu“ und Eintippen der Langform).</summary>
+        internal void TestNewRow(string lng)
+        {
+            rows.Add(new Row { E = new AbbrEntry { Long = lng, Short = "", Source = AbbrSource.Own }, Omit = false });
+            ApplyView();
+        }
+
+        /// <summary>Testmodus: Import ohne Dateiauswahl.</summary>
+        internal void TestImport(List<AbbrEntry> incoming) { int a, c; ImportEntries(incoming, out a, out c); }
+
+        /// <summary>Testmodus: „ab Werk wiederherstellen“ ohne Rückfrage.</summary>
+        internal void TestRestore() { RestoreEntries(); }
+
+        /// <summary>Testmodus: Art einer Zeile (true = weglassen), null = Zeile fehlt.</summary>
+        internal bool? TestOmit(string lng)
+        {
+            Row r = rows.FirstOrDefault(x => string.Equals(x.E.Long, lng, StringComparison.OrdinalIgnoreCase));
+            return r == null ? (bool?)null : r.Omit;
         }
 
         void SaveList()
@@ -481,6 +523,7 @@ namespace ToxArchiv
         internal static string Add(string word, string shortForm, out bool persisted)
         {
             persisted = false;
+            Settings.Refresh();
             List<AbbrEntry> list = Abbr.Load();
             var e = new AbbrEntry { Long = (word ?? "").Trim(), Short = (shortForm ?? "").Trim(), Source = AbbrSource.Own };
             string err = Abbr.Check(list, e);
