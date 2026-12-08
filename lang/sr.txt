@@ -3,7 +3,6 @@
 4	Jezik interfejsa:
 5	Jezik svih natpisa, objašnjenja, poruka i datoteka sa rezultatima. Pri promeni se prozor ponovo gradi, a prikazana lista nalaza se prazni.
 6	Karantin
-8	Centralna fascikla za sve što se premešta u karantin. U njoj se ponavlja prvobitna putanja, npr. …\\Karantin\\V\\Fascikla\\Datoteka. Relativne putanje računaju se od fascikle programa.
 9	Fascikla:
 10	Izaberite fasciklu karantina
 11	Za svako pokretanje napravi posebnu potfasciklu sa datumom i vremenom
@@ -105,8 +104,6 @@
 148	Izaberi fasciklu…
 149	Izaberite fasciklu koja treba da se proveri i očisti
 150	Izaberite fasciklu za obradu u dijalogu.
-153	Fascikla karantina:
-155	Izaberite fasciklu karantina u dijalogu ili napravite novu.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365):\n• Datoteka najviše 250 GB\n• Cela putanja sa imenom datoteke najviše 400 znakova, svako pojedinačno ime fascikle ili datoteke najviše 255\n• Zabranjeni znakovi: \" * : < > ? / \\ | kao i razmaci na početku ili kraju imena\n• Blokirana imena: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ u imenu, ~$ na početku\n• SharePoint: od 5.000 stavki u jednoj fascikli važi prag prikaza liste – sortiranje, filtriranje i neki prikazi tada više ne rade\nPažnja: Explorer i Office programi na Windowsu često izlaze na kraj samo sa 260 znakova, iako OneDrive dozvoljava 400.
 160	Dropbox
@@ -133,7 +130,6 @@
 186	Preimenuj odmah, bez pojedinačne provere
 187	Isključeno: predlozi se prikazuju i moraju se potvrditi pojedinačno ili u paketu.
 188	Briši trajno (bez karantina)
-189	Isključeno: obrisane datoteke premeštaju se u fasciklu karantina i mogu se vratiti.
 190	Briši i prazne datoteke (0 bajtova)
 195	Uklanja smeće koje operativni sistemi i programi usput prave i kome nije mesto u arhivi:\n• Windows: Thumbs.db (sličice), desktop.ini (prikaz fascikle)\n• macOS: .DS_Store (prikaz Findera), ._Ime (prateće datoteke sa Mac metapodacima, nastaju na diskovima koji nisu Mac)\n• Office: ~$Ime (datoteka zaključavanja otvorenog dokumenta), .lock, .tmp/.temp\n• SharePoint/FrontPage: fascikle _vti_\nOneDrive više ovih imena potpuno odbija. Datoteke odlaze u fasciklu karantina, osim ako je označeno „Briši trajno“.
 197	Čini imena dozvoljenim za sva odredišta:\n• zamenjuje znakove zabranjene na Windowsu i OneDriveu \\ / : * ? \" < > |\n• uklanja razmake na početku, kao i razmake i tačke na kraju (Windows ih prećutno odseca, posle čega datoteci više ne može da se pristupi)\n• preimenuje rezervisana imena kao CON, PRN, AUX, NUL, COM1, LPT1\n• pretvara slova sa dijakritičkim znacima iz Mac kodiranja (NFD: „c“ plus kvačica kao dva znaka) u oblik uobičajen na Windowsu (NFC: jedan znak) – inače dva imena izgledaju isto, ali se smatraju različitim\n• rešava imena koja se razlikuju samo po velikim i malim slovima i sudaraju se na Windowsu, macOS-u i OneDriveu\nSvako preimenovanje beleži se u CSV i može se opozvati.
@@ -156,7 +152,6 @@
 221	Napomena: fascikla karantina je na drugom disku od podataka. Svaka datoteka se kopira, upoređuje kontrolnim zbirom i tek onda briše na izvoru – to traje duže i tamo zahteva prostor.
 222	Fascikla karantina ne sme biti sama fascikla za obradu.
 223	Pod imenom fascikle karantina već postoji datoteka.
-224	Ispravite polje „Fascikla karantina“.
 225	Proveravam putanju …
 226	Putanja je u redu: postoji, može se čitati i u nju se može upisivati.
 227	Postoji problem sa ovom putanjom – kliknite za detalje.
@@ -399,7 +394,6 @@
 577	Ažuriranje liste nalaza …
 578	Lista nalaza nije mogla da se ažurira – sledeći korak će ponovo učitati fasciklu.
 579	Lista nalaza je ažurirana – sledeći korak ne zahteva novo učitavanje.
-583	Centralna fascikla za sve što se premešta u karantin. U njoj se ponavlja prvobitna putanja, npr. …\\Karantin\\V\\Fascikla\\Datoteka. Ako je na istom disku kao podaci, menja se samo stavka u direktorijumu – to je trenutno i ne zauzima dodatni prostor. Ako je na drugom disku, svaka datoteka se kopira, upoređuje kontrolnim zbirom SHA-256 i tek onda briše na izvoru. Podešavanje se čuva; dodatne opcije su pod zupčanikom. Strelica desno u polju nudi deset poslednje korišćenih fascikli.
 584	Najduža dozvoljena putanja u znakovima. Tehnička ograničenja odredišta:\n• Windows Explorer i Office: 259 (MAX_PATH 260 minus završni znak)\n• Dropbox: preporuka ispod 260\n• OneDrive/SharePoint: 400 uključujući ime datoteke\n• macOS: 1.024 bajta, Linux: 4.096 bajtova\nMeri se od fascikle za obradu (bez diska), a dodaje se dužina polja „Fascikla za odlaganje na odredištu“. Duže putanje prijavljuju se kao „Predugačka putanja“; funkcija „Skrati predugačke putanje“ skraćuje na ovu vrednost.
 586	Najveća dozvoljena datoteka u gigabajtima. Ograničenja odredišta:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2.048 GB)\n• Google Drive: 5 TB (5.120 GB), uz to 750 GB otpremanja dnevno\n• NTFS, exFAT, APFS, ext4: 16 TB i više\nVeće datoteke prijavljuju se kao „Prevelika datoteka“ i mogu se obrisati ili premestiti funkcijom „Obradi prevelike datoteke“.
 589	– Izaberite funkciju –
@@ -647,10 +641,6 @@
 965	Čišćenje
 966	Dokaz
 967	Poništavanje
-968	Nije potrebna: označeno je „Briši trajno“.
-969	Prima rezervne kopije dokumenata čije se reference prilagođavaju.
-970	Odavde se vraćaju premeštene datoteke.
-971	Prima datoteke koje treba obrisati.
 972	Uklonjene stavke se odavde mogu vratiti preko „Opozovi…“.
 973	ništa ne menja
 974	Napravi
@@ -761,7 +751,6 @@
 1134	Primenjuje kriterijume i sklapa ih. Prikazana lista nalaza je već prilagođena – bez novog učitavanja.
 1135	Vraća kriterijume na stanje u trenutku rasklapanja i sklapa ih.
 1136	Kriterijumi audita: gde će podaci kasnije biti arhivirani i koja ograničenja tamo važe. Svako označeno odredište donosi svoja ograničenja (veličina datoteke, dužina putanje, dubina fascikli); kod više odredišta važi najstrože ograničenje. Pored svakog ograničenja piše odakle potiče (pokazivač miša prikazuje proračun). Ručno izmenjene vrednosti su označene žuto; ↺ vraća izračunatu vrednost.\n\nSklopljen, red prikazuje samo važeće vrednosti; kliknite da biste ga rasklopili. Ograničenja važe i za funkcije pod ③.
-1137	Otklonite probleme koje je audit pronašao ili pokrenite dodatne provere: najpre izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije i fascikla karantina pojavljuju se samo ako se odnose na izabranu funkciju. Dodatne, ređe korišćene funkcije otvara „Prikaži još funkcija…“ na listi.
 1138	Unesite, nalepite ili prevucite fasciklu ovde ili je izaberite preko „Izaberi fasciklu…“ – zatim pritisnite „Audit“.
 1139	① Izaberite podatke za arhivu – unesite, prevucite iz Istraživača ili „Izaberi fasciklu…“
 1140	② Pritisnite „Audit“, proverite kriterijume audita i potvrdite sa „OK – pokreni audit“
@@ -790,3 +779,7 @@
 1163	Učitana je sačuvana lista nalaza od {0} i ponovo procenjena sa trenutnim ograničenjima – bez novog učitavanja. Za osvežavanje pokrenite „Audit“.
 1164	Učitana je sačuvana lista nalaza od {0} – bez novog učitavanja. Za osvežavanje pokrenite „Audit“.
 1169	To je moguće samo u listi nalaza, a ne u listi rezultata.\r\n\r\nNajpre sprovedite „Audit“.
+1172	Centralna fascikla za sve što se premešta u karantin – iz funkcija „Ukloni smeće“, „Ukloni prazne fascikle“, „Pronađi datoteke istog sadržaja“, „Obradi prevelike datoteke“ i iz liste nalaza – kao i za rezervne kopije dokumenata čije se reference ažuriraju. U njoj se ponavlja prvobitna putanja, npr. …\\Karantin\\V\\Fascikla\\Datoteka. Relativne putanje računaju se od fascikle programa. Strelica desno u polju nudi deset poslednje korišćenih fascikli.
+1173	Isključeno: obrisane datoteke premeštaju se u fasciklu karantina i mogu se vratiti. Fascikla karantina podešava se pod zupčanikom.
+1174	Otklonite probleme koje je audit pronašao ili pokrenite dodatne provere: najpre izaberite funkciju, zatim podesite odgovarajuće opcije i pokrenite. Opcije se pojavljuju samo ako se odnose na izabranu funkciju; fascikla karantina podešava se pod zupčanikom. Dodatne, ređe korišćene funkcije otvara „Prikaži još funkcija…“ na listi.
+1175	Fascikla karantina podešava se pod zupčanikom (Podešavanja). Otvoriti podešavanja sada?

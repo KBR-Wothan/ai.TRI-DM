@@ -9,7 +9,9 @@ namespace ToxArchiv
     public class SettingsForm : Form
     {
         readonly ComboBox cbLang = new ComboBox();
-        readonly TextBox txtQuar = new TextBox(), txtCsv = new TextBox();
+        /// <summary>Quarantäne-Ordner: frei eintippbar, die Liste bietet die zuletzt verwendeten Pfade an.</summary>
+        readonly ComboBox txtQuar = new ComboBox();
+        readonly TextBox txtCsv = new TextBox();
         readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox();
         readonly NumericUpDown numName = new NumericUpDown();
         readonly TextBox txtKey = new TextBox();
@@ -29,6 +31,8 @@ namespace ToxArchiv
         public bool LanguageChanged;
         /// <summary>true, wenn die Vorgabe für „Max. Dateiname“ geändert wurde.</summary>
         public bool NameChanged;
+        /// <summary>Beim Öffnen gleich ins Feld für den Quarantäne-Ordner springen (z. B. wenn er vor einer Aktion als ungültig erkannt wurde).</summary>
+        public bool FocusQuar;
 
         public SettingsForm(string exeDir)
         {
@@ -70,14 +74,22 @@ namespace ToxArchiv
             // --- Quarantäne ---
             var gQuar = Group("Quarantäne");
             var tQuar = Table(gQuar, 4);
+            txtQuar.DropDownStyle = ComboBoxStyle.DropDown;
+            txtQuar.MaxDropDownItems = MainForm.HistMax;
             txtQuar.Text = Settings.Get("Quarantaene", Path.Combine(exeDir, "Quarantäne"));
-            string quarHint = "Zentraler Ordner für alles, was in Quarantäne verschoben wird. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Relative Angaben gelten ab dem Programmordner.";
+            MainForm.LoadHistory(txtQuar, MainForm.QuarHistKey, txtQuar.Text.Trim());
+            string quarHint = "Zentraler Ordner für alles, was in Quarantäne verschoben wird – von „Entferne Datenmüll“, „Entferne leere Ordner“, „Finde inhaltlich gleiche Dateien“, „Bearbeite übergroße Dateien“ und der Befundliste sowie für die Sicherungen von Dokumenten, deren Verweise angepasst werden. " +
+                "Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. Relative Angaben gelten ab dem Programmordner. Über den Pfeil rechts im Feld lassen sich die zuletzt verwendeten zehn Ordner auswählen.";
             AddPathRow(tQuar, 0, "Ordner:", txtQuar, quarHint, "Quarantäne-Ordner wählen", true);
-            AddCheck(tQuar, 1, cbPerRun, "Je Lauf einen eigenen Unterordner mit Datum und Uhrzeit anlegen", Settings.GetBool("QuarantaeneJeLauf", false),
+            var lQuarNote = UiUtil.Lbl("Entfernte Elemente lassen sich von hier mit „Rückgängig…“ zurückholen.");
+            lQuarNote.ForeColor = SystemColors.GrayText; lQuarNote.Margin = new Padding(6, 0, 3, 3);
+            tQuar.Controls.Add(lQuarNote, 1, 1); tQuar.SetColumnSpan(lQuarNote, 3);
+            Shown += delegate { if (FocusQuar) { txtQuar.Focus(); txtQuar.SelectAll(); } };
+            AddCheck(tQuar, 2, cbPerRun, "Je Lauf einen eigenen Unterordner mit Datum und Uhrzeit anlegen", Settings.GetBool("QuarantaeneJeLauf", false),
                 "An: Jeder Lauf legt seine Dateien unter …\\Quarantäne\\2026-01-31_14-05-09\\… ab. So bleibt erkennbar, was wann verschoben wurde, und ein einzelner Lauf lässt sich leicht prüfen oder endgültig löschen.\nAus: Alle Läufe teilen sich eine Ordnerstruktur; bei gleichem Namen wird „(2)“, „(3)“ … angehängt.");
-            AddCheck(tQuar, 2, cbWarn, "Hinweisen, wenn der Quarantäne-Ordner auf einem anderen Laufwerk liegt als die Daten", Settings.GetBool("QuarantaeneHinweis", true),
+            AddCheck(tQuar, 3, cbWarn, "Hinweisen, wenn der Quarantäne-Ordner auf einem anderen Laufwerk liegt als die Daten", Settings.GetBool("QuarantaeneHinweis", true),
                 "Auf demselben Laufwerk wird nur der Verzeichniseintrag umgehängt – das geht sofort und braucht keinen Platz. Auf einem anderen Laufwerk wird jede Datei kopiert, per SHA-256-Prüfsumme verglichen und erst dann am Ursprung gelöscht. Der Hinweis erscheint in der Sicherheitsabfrage vor dem Verschieben.");
-            AddCheck(tQuar, 3, cbClean, "Leere Unterordner der Quarantäne nach „Rückgängig…“ entfernen", Settings.GetBool("QuarantaeneAufraeumen", true),
+            AddCheck(tQuar, 4, cbClean, "Leere Unterordner der Quarantäne nach „Rückgängig…“ entfernen", Settings.GetBool("QuarantaeneAufraeumen", true),
                 "An: Nach dem Wiederherstellen werden leer gewordene Unterordner in der Quarantäne gelöscht. Der Quarantäne-Ordner selbst und alles außerhalb bleiben unberührt.");
             root.Controls.Add(gQuar);
 
@@ -264,7 +276,7 @@ namespace ToxArchiv
             return t;
         }
 
-        void AddPathRow(TableLayoutPanel t, int row, string label, TextBox box, string hint, string browseTitle, bool withOpen)
+        void AddPathRow(TableLayoutPanel t, int row, string label, Control box, string hint, string browseTitle, bool withOpen)
         {
             var l = UiUtil.Lbl(label);
             box.Dock = DockStyle.Fill; box.Margin = new Padding(6, 4, 3, 3);
@@ -352,6 +364,7 @@ namespace ToxArchiv
             LanguageChanged = code != L.Current;
             Settings.Set("Sprache", code);
             Settings.Set("Quarantaene", txtQuar.Text.Trim());
+            MainForm.PushHistory(MainForm.QuarHistKey, txtQuar.Text.Trim());
             Settings.Set("QuarantaeneJeLauf", cbPerRun.Checked);
             Settings.Set("QuarantaeneHinweis", cbWarn.Checked);
             Settings.Set("QuarantaeneAufraeumen", cbClean.Checked);
@@ -453,7 +466,7 @@ namespace ToxArchiv
     /// <summary>Informationen zum Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen, Haftungsausschluss.</summary>
     public class InfoForm : Form
     {
-        public const string Version = "1.2";
+        public const string Version = "1.2.1";
         readonly RichTextBox box = new RichTextBox();
         readonly Font fHead, fTitle, fSub;
 

@@ -23,13 +23,11 @@ namespace ToxArchiv
         readonly ComboBox cmbProfile = new ComboBox();
         bool applyingProfile;
         readonly TextBox txtPrefix = new TextBox();
-        /// <summary>Quarantäne-Ordner: frei eintippbar, die Liste bietet die zuletzt verwendeten Pfade an.</summary>
-        readonly ComboBox txtQuar = new ComboBox();
         /// <summary>Funktionsauswahl, die je Funktion passenden Optionen und der Knopf „Ausführen“.</summary>
         readonly ComboBox cmbFn = new ComboBox();
         Button btnRun;
-        const int HistMax = 10;
-        const string QuarHistKey = "QuarantaeneVerlauf", PathHistKey = "OrdnerVerlauf";
+        internal const int HistMax = 10;
+        internal const string QuarHistKey = "QuarantaeneVerlauf", PathHistKey = "OrdnerVerlauf";
         readonly NumericUpDown numPath = new NumericUpDown(), numName = new NumericUpDown(), numSize = new NumericUpDown(), numItems = new NumericUpDown();
         readonly List<Button> fnButtons = new List<Button>();
         readonly Button btnCancel;
@@ -55,10 +53,9 @@ namespace ToxArchiv
         readonly System.Windows.Forms.Timer valTimer = new System.Windows.Forms.Timer(), uiTimer = new System.Windows.Forms.Timer();
         readonly ToolTip tip = UiUtil.Tip();
         Font boldFont, italicFont;
-        FlowLayoutPanel quarRow;
-        Label lblQuar, lblPrefix;
-        Button btnQuarChoose, btnQuick;
-        readonly Label lblQuarNote = new Label(), lblLimitNote = new Label(), lblBadge = new Label(), lblFnDesc = new Label(), lblStart = new Label();
+        Label lblPrefix;
+        Button btnQuick;
+        readonly Label lblLimitNote = new Label(), lblBadge = new Label(), lblFnDesc = new Label(), lblStart = new Label();
         List<Rec> quickRecs;
         int quickKind;
 
@@ -168,45 +165,7 @@ namespace ToxArchiv
             foreach (Control c in pathRow.Controls) if (c is Button) c.Dock = DockStyle.Fill;
             root.Controls.Add(Section(step1, pathRow), 0, 0);
 
-            // Quarantäne-Ordner: steht bei den Optionen der Funktionen, die etwas verschieben (Bereich ③)
-            quarRow = new FlowLayoutPanel();
-            quarRow.AutoSize = true; quarRow.AutoSizeMode = AutoSizeMode.GrowAndShrink; quarRow.WrapContents = false; quarRow.Margin = new Padding(0, 0, 0, 2);
-            txtQuar.Width = 520; txtQuar.Margin = new Padding(6, 4, 3, 3);
-            txtQuar.DropDownStyle = ComboBoxStyle.DropDown;
-            txtQuar.MaxDropDownItems = HistMax;
-            txtQuar.Text = Settings.Get("Quarantaene", Path.Combine(exeDir, "Quarantäne"));
-            savedQuar = txtQuar.Text.Trim();
-            LoadHistory(txtQuar, QuarHistKey, savedQuar);
-            txtQuar.Leave += delegate { SaveSettings(); };
-            txtQuar.SelectionChangeCommitted += delegate { BeginInvoke((Action)SaveSettings); };
-            lblQuar = UiUtil.Lbl("Quarantäne-Ordner:");
-            string quarHint = "Zentraler Ordner für alles, was in Quarantäne verschoben wird. Der ursprüngliche Pfad wird darin nachgebildet, z. B. …\\Quarantäne\\V\\Ordner\\Datei. " +
-                "Liegt er auf demselben Laufwerk wie die Daten, wird nur der Verzeichniseintrag umgehängt – das geht sofort und braucht keinen zusätzlichen Platz. " +
-                "Liegt er auf einem anderen Laufwerk, wird jede Datei kopiert, per SHA-256-Prüfsumme verglichen und erst dann am Ursprung gelöscht. Die Einstellung wird gespeichert; weitere Optionen stehen unter dem Zahnrad. Über den Pfeil rechts im Feld lassen sich die zuletzt verwendeten zehn Ordner auswählen.";
-            UiUtil.Hint(tip, lblQuar, quarHint); UiUtil.Hint(tip, txtQuar, quarHint);
-            btnQuarChoose = UiUtil.Btn("Wählen…", delegate
-            {
-                using (var d = new FolderBrowserDialog())
-                {
-                    d.Description = L.T("Quarantäne-Ordner wählen");
-                    d.ShowNewFolderButton = true;
-                    string cur = QuarDir();
-                    if (cur != null && Directory.Exists(cur)) d.SelectedPath = cur;
-                    if (d.ShowDialog(this) == DialogResult.OK) { txtQuar.Text = d.SelectedPath; SaveSettings(); }
-                }
-            });
-            T(btnQuarChoose, "Den Quarantäne-Ordner in einem Auswahlfenster wählen oder neu anlegen.");
-            var btnQuarOpen = UiUtil.Btn("Öffnen", delegate
-            {
-                string q = QuarDir();
-                if (q != null && Directory.Exists(q)) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + q + "\""); } catch (Exception) { }
-                else UiUtil.Box(this, L.T("Der Quarantäne-Ordner existiert noch nicht. Er wird angelegt, sobald zum ersten Mal etwas hineinverschoben wird:") + "\r\n\r\n" + (q ?? txtQuar.Text),
-                    "Quarantäne-Ordner", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            });
-            T(btnQuarOpen, "Öffnet den Quarantäne-Ordner im Explorer, um nachzusehen, was dorthin verschoben wurde.");
-            lblQuarNote.AutoSize = true; lblQuarNote.Margin = new Padding(6, 8, 3, 3); lblQuarNote.ForeColor = SystemColors.GrayText; lblQuarNote.Font = italicFont;
-            quarRow.Controls.Add(lblQuar); quarRow.Controls.Add(txtQuar); quarRow.Controls.Add(btnQuarChoose); quarRow.Controls.Add(btnQuarOpen); quarRow.Controls.Add(lblQuarNote);
-            FormClosing += delegate { SaveSettings(); };
+            // Der Quarantäne-Ordner wird im Zahnradfenster (Einstellungen) festgelegt.
 
             // --- Bereich ②: Archivziele, Profil und Grenzwerte ---
             var targets = UiUtil.Flow();
@@ -387,7 +346,7 @@ namespace ToxArchiv
             cmbFn.DrawItem += DrawFnItem;
             fnRow.Controls.Add(cmbFn);
             AddCheck(fnRow, cbImmediate, "Umbenennen ohne Einzelprüfung sofort ausführen", false, "Aus: Vorschläge werden angezeigt und müssen einzeln oder im Paket bestätigt werden.");
-            AddCheck(fnRow, cbPermanent, "Endgültig löschen (ohne Quarantäne)", false, "Aus: gelöschte Dateien werden in den Quarantäne-Ordner verschoben und lassen sich wiederherstellen.");
+            AddCheck(fnRow, cbPermanent, "Endgültig löschen (ohne Quarantäne)", false, "Aus: gelöschte Dateien werden in den Quarantäne-Ordner verschoben und lassen sich wiederherstellen. Den Quarantäne-Ordner legen Sie unter dem Zahnrad fest.");
             AddCheck(fnRow, cbZero, "Leere Dateien (0 Byte) mit löschen", false, "Löscht auch Dateien mit 0 Byte. Solche Dateien entstehen oft durch abgebrochene Kopier- oder Speichervorgänge und sind dann wertlos. Vorsicht: Manche sind Absicht, z. B. Platzhalter wie .gitkeep oder Markierungsdateien von Programmen.");
             AddCheck(fnRow, cbRefs, "Verweise in Dokumenten mit anpassen", Settings.GetBool("VerweiseAnpassen", true),
                 "Nach dem Umbenennen werden Excel-Verknüpfungen zwischen Arbeitsmappen, Hyperlinks in Word-, Excel- und PowerPoint-Dateien (.xlsx, .docx, .pptx usw.) sowie Verknüpfungen (.lnk, .url) im Ordner, die auf umbenannte Dateien oder Ordner zeigten, auf die neuen Namen umgestellt.\n" +
@@ -411,11 +370,11 @@ namespace ToxArchiv
             lblBadge.AutoSize = true; lblBadge.Margin = new Padding(6, 8, 3, 3); lblBadge.Font = boldFont;
             fnRow.Controls.Add(lblBadge);
             lblFnDesc.AutoSize = true; lblFnDesc.Margin = new Padding(6, 0, 3, 4); lblFnDesc.ForeColor = Color.FromArgb(60, 60, 60);
-            sec3 = Section(step3, fnRow, lblFnDesc, quarRow);
+            sec3 = Section(step3, fnRow, lblFnDesc);
             DefineFns();
             cmbFn.SelectedIndexChanged += OnFnSelected;
             BuildFnList();
-            T(step3, "Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.");
+            T(step3, "Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen erscheinen nur, wenn sie für die gewählte Funktion gelten; den Quarantäne-Ordner legen Sie unter dem Zahnrad fest. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.");
             root.Controls.Add(sec3, 0, 2);
 
             // --- Zusammenfassung und Schnellaktion für die links gewählten Befunde ---
@@ -535,23 +494,13 @@ namespace ToxArchiv
         /// <summary>true, wenn das Fenster nach dem Schließen neu aufgebaut werden soll (Sprache geändert).</summary>
         public bool RestartRequested;
 
-        string savedQuar;
-        void SaveSettings()
-        {
-            string v = txtQuar.Text.Trim();
-            if (v == savedQuar) return;
-            Settings.Set("Quarantaene", v);
-            savedQuar = v;
-            AddHistory(txtQuar, QuarHistKey, v);   // speichert auch
-        }
-
         static List<string> ReadHistory(string key)
         {
             return Settings.Get(key, "").Split('|').Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
         }
 
         /// <summary>Füllt die Liste eines Pfadfelds mit den zuletzt verwendeten Pfaden (neueste zuerst); der Feldinhalt bleibt.</summary>
-        static void LoadHistory(ComboBox box, string key, string current)
+        internal static void LoadHistory(ComboBox box, string key, string current)
         {
             var list = ReadHistory(key);
             if (!string.IsNullOrEmpty(current) && !list.Any(s => string.Equals(s, current, StringComparison.OrdinalIgnoreCase))) list.Insert(0, current);
@@ -566,21 +515,25 @@ namespace ToxArchiv
         /// <summary>Setzt einen Pfad an die Spitze des Verlaufs (höchstens zehn Einträge, keine Doppelten) und speichert.</summary>
         static void AddHistory(ComboBox box, string key, string v)
         {
-            v = (v ?? "").Trim();
-            if (!Settings.ReadOnly && v.Length > 0 && v.IndexOf('|') < 0)
-            {
-                var list = ReadHistory(key).Where(s => !string.Equals(s, v, StringComparison.OrdinalIgnoreCase)).ToList();
-                list.Insert(0, v);
-                Settings.Set(key, string.Join("|", list.Take(HistMax).ToArray()));
-            }
+            PushHistory(key, v);
             Settings.Save();
             LoadHistory(box, key, null);
         }
 
-        /// <summary>Quarantäne-Ordner als vollständiger Pfad; relative Angaben gelten ab dem Programmordner. null = ungültig.</summary>
+        /// <summary>Setzt einen Pfad an die Spitze des Verlaufs, ohne zu speichern.</summary>
+        internal static void PushHistory(string key, string v)
+        {
+            v = (v ?? "").Trim();
+            if (Settings.ReadOnly || v.Length == 0 || v.IndexOf('|') >= 0) return;
+            var list = ReadHistory(key).Where(s => !string.Equals(s, v, StringComparison.OrdinalIgnoreCase)).ToList();
+            list.Insert(0, v);
+            Settings.Set(key, string.Join("|", list.Take(HistMax).ToArray()));
+        }
+
+        /// <summary>Quarantäne-Ordner laut Einstellung (Zahnrad) als vollständiger Pfad; relative Angaben gelten ab dem Programmordner. null = ungültig.</summary>
         string QuarDir()
         {
-            return Settings.ResolveDir(txtQuar.Text, exeDir, "Quarantäne");
+            return Settings.ResolveDir(Settings.Get("Quarantaene", Path.Combine(exeDir, "Quarantäne")), exeDir, "Quarantäne");
         }
 
         /// <summary>Zielordner eines Laufs: der Quarantäne-Ordner selbst oder – je nach Einstellung – ein Unterordner mit Datum und Uhrzeit.</summary>
@@ -609,16 +562,13 @@ namespace ToxArchiv
             return d;
         }
 
-        void OpenSettings()
+        /// <summary>Öffnet das Zahnradfenster; focusQuar: gleich im Feld für den Quarantäne-Ordner.</summary>
+        void OpenSettings(bool focusQuar = false)
         {
             if (busy) return;
-            SaveSettings();
-            using (var f = new SettingsForm(exeDir))
+            using (var f = new SettingsForm(exeDir) { FocusQuar = focusQuar })
             {
                 if (f.ShowDialog(this) != DialogResult.OK) return;
-                txtQuar.Text = Settings.Get("Quarantaene", Path.Combine(exeDir, "Quarantäne"));
-                savedQuar = txtQuar.Text.Trim();
-                AddHistory(txtQuar, QuarHistKey, savedQuar);
                 RecalcLimits(false);
                 BuildFnList();
                 Engine.CleanupQuarantine = Settings.GetBool("QuarantaeneAufraeumen", true);
@@ -640,9 +590,9 @@ namespace ToxArchiv
             else if (string.Equals(q, root, StringComparison.OrdinalIgnoreCase)) problem = L.T("Der Quarantäne-Ordner darf nicht der zu bearbeitende Ordner selbst sein.");
             else if (File.Exists(q)) problem = L.T("Unter dem Namen des Quarantäne-Ordners existiert bereits eine Datei.");
             if (problem == null) return true;
-            sec3.Show(quarRow, true); txtQuar.Enabled = btnQuarChoose.Enabled = lblQuar.Enabled = true;
-            UiUtil.Box(this, problem + "\r\n\r\n" + L.T("Bitte das Feld „Quarantäne-Ordner“ korrigieren."), "Quarantäne-Ordner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            txtQuar.Focus();
+            if (UiUtil.Box(this, problem + "\r\n\r\n" + L.T("Den Quarantäne-Ordner legen Sie unter dem Zahnrad (Einstellungen) fest. Einstellungen jetzt öffnen?"),
+                "Quarantäne-Ordner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                BeginInvoke((Action)delegate { OpenSettings(true); });   // erst nach dem Abbruch der Aktion
             return false;
         }
 
@@ -1166,7 +1116,7 @@ namespace ToxArchiv
         /// </summary>
         void UpdateFnOptions()
         {
-            if (quarRow == null || sec3 == null) return;
+            if (sec3 == null) return;
             var it = cmbFn.SelectedItem as FnItem;
             Fn? fn = it == null ? null : it.Fn;
             bool undo = it != null && it.Undo, any = fn != null || undo;
@@ -1179,16 +1129,6 @@ namespace ToxArchiv
             cbZero.Visible = fn == Fn.Delete;
             cbOnline.Visible = IsContentFn(fn);
             bool perm = cbPermanent.Visible && cbPermanent.Checked;
-            bool backup = fn == Fn.Refs || (rename && cbRefs.Checked);
-
-            // Quarantäne-Ordner nur bei Funktionen, die etwas dorthin verschieben
-            sec3.Show(quarRow, undo || backup || cbPermanent.Visible);
-            lblQuar.Enabled = txtQuar.Enabled = btnQuarChoose.Enabled = !perm;
-            lblQuarNote.Text = perm ? L.T("Nicht gebraucht: „Endgültig löschen“ ist angekreuzt.")
-                : backup ? L.T("Nimmt die Sicherungen der Dokumente auf, deren Verweise angepasst werden.")
-                : undo ? L.T("Von hier werden verschobene Dateien zurückgeholt.")
-                : fn == Fn.Big ? L.T("Nimmt die Dateien auf, die gelöscht werden sollen.")
-                : L.T("Entfernte Elemente lassen sich von hier mit „Rückgängig…“ zurückholen.");
 
             sec3.Show(lblFnDesc, any);
             lblFnDesc.Text = any ? L.T(it.Short) : "";

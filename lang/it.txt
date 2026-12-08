@@ -3,7 +3,6 @@
 4	Lingua dell'interfaccia:
 5	Lingua di tutte le etichette, spiegazioni, messaggi e file dei risultati. Al cambio la finestra viene ricostruita e l'elenco dei rilievi visualizzato viene svuotato.
 6	Quarantena
-8	Cartella centrale per tutto ciò che viene spostato in quarantena. Al suo interno viene riprodotto il percorso originale, ad es. …\\Quarantena\\V\\Cartella\\File. I percorsi relativi partono dalla cartella del programma.
 9	Cartella:
 10	Scegli la cartella di quarantena
 11	Crea per ogni esecuzione una sottocartella con data e ora
@@ -105,8 +104,6 @@
 148	Scegli cartella…
 149	Scegli la cartella da controllare e ripulire
 150	Scegli la cartella da elaborare in una finestra di dialogo.
-153	Cartella di quarantena:
-155	Scegli la cartella di quarantena in una finestra di dialogo o creane una nuova.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365):\n• File di 250 GB al massimo\n• Percorso completo, nome del file incluso, di 400 caratteri al massimo; ogni singolo nome di cartella o file di 255 al massimo\n• Caratteri vietati: \" * : < > ? / \\ | e spazi all'inizio o alla fine del nome\n• Nomi bloccati: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ nel nome, ~$ all'inizio\n• SharePoint: da 5.000 elementi in una cartella scatta la soglia di visualizzazione elenco: ordinamento, filtri e alcune visualizzazioni non funzionano più\nAttenzione: Esplora file e i programmi Office in Windows spesso gestiscono solo 260 caratteri, anche se OneDrive ne consente 400.
 160	Dropbox
@@ -133,7 +130,6 @@
 186	Rinomina subito senza verifica singola
 187	Disattivo: le proposte vengono mostrate e devono essere confermate una per una o in blocco.
 188	Elimina definitivamente (senza quarantena)
-189	Disattivo: i file eliminati vengono spostati nella cartella di quarantena e si possono ripristinare.
 190	Elimina anche i file vuoti (0 byte)
 195	Rimuove i file spazzatura che sistemi operativi e programmi creano di passaggio e che non hanno nulla a che fare con un archivio:\n• Windows: Thumbs.db (anteprime), desktop.ini (visualizzazione della cartella)\n• macOS: .DS_Store (visualizzazione del Finder), ._Nome (file di accompagnamento con metadati Mac, creati su unità non Mac)\n• Office: ~$Nome (file di blocco di un documento aperto), .lock, .tmp/.temp\n• SharePoint/FrontPage: cartelle _vti_\nOneDrive rifiuta del tutto diversi di questi nomi. I file finiscono nella cartella di quarantena, a meno che non sia selezionato «Elimina definitivamente».
 197	Rende i nomi validi per tutte le destinazioni:\n• sostituisce i caratteri vietati in Windows e OneDrive \\ / : * ? \" < > |\n• rimuove gli spazi all'inizio e gli spazi e i punti alla fine (Windows li taglia senza avvisare e il file non è più raggiungibile)\n• rinomina i nomi riservati come CON, PRN, AUX, NUL, COM1, LPT1\n• converte le lettere accentate dalla codifica Mac (NFD: «e» più accento come due caratteri) nella forma usuale in Windows (NFC: un carattere); altrimenti due nomi sembrano uguali ma sono considerati diversi\n• risolve i nomi che differiscono solo per maiuscole/minuscole e che entrano in conflitto in Windows, macOS e OneDrive\nOgni rinomina viene registrata nel CSV e si può annullare.
@@ -156,7 +152,6 @@
 221	Nota: la cartella di quarantena si trova su un'unità diversa da quella dei dati. Ogni file viene copiato, confrontato tramite checksum e solo dopo eliminato all'origine: richiede più tempo e spazio su quell'unità.
 222	La cartella di quarantena non può essere la cartella da elaborare stessa.
 223	Esiste già un file con il nome della cartella di quarantena.
-224	Correggere il campo «Cartella di quarantena».
 225	Controllo del percorso …
 226	Il percorso è corretto: esiste ed è leggibile e scrivibile.
 227	C'è un problema con questo percorso: fate clic per i dettagli.
@@ -399,7 +394,6 @@
 577	Aggiornamento dell'elenco dei rilievi …
 578	Non è stato possibile aggiornare l'elenco dei rilievi – il passaggio successivo rileggerà la cartella.
 579	Elenco dei rilievi aggiornato – il passaggio successivo non richiede una nuova lettura.
-583	Cartella centrale per tutto ciò che viene spostato in quarantena. Al suo interno viene riprodotto il percorso originale, ad es. …\\Quarantena\\V\\Cartella\\File. Se si trova sulla stessa unità dei dati, viene spostata solo la voce di directory: è immediato e non occupa spazio aggiuntivo. Se si trova su un'altra unità, ogni file viene copiato, confrontato tramite checksum SHA-256 e solo dopo eliminato all'origine. L'impostazione viene salvata; altre opzioni si trovano sotto l'ingranaggio. La freccia a destra del campo propone le dieci cartelle usate più di recente.
 584	Percorso più lungo consentito, in caratteri. Limiti tecnici delle destinazioni:\n• Esplora file di Windows e Office: 259 (MAX_PATH 260 meno il carattere di terminazione)\n• Dropbox: consigliato sotto 260\n• OneDrive/SharePoint: 400 incluso il nome del file\n• macOS: 1.024 byte, Linux: 4.096 byte\nSi misura dalla cartella da elaborare (senza l'unità), a cui si aggiunge la lunghezza di «Cartella di deposito nella destinazione». I percorsi più lunghi vengono segnalati come «Percorso troppo lungo»; la funzione «Accorcia i percorsi troppo lunghi» accorcia a questo valore.
 586	File più grande consentito, in gigabyte. Limiti delle destinazioni:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2.048 GB)\n• Google Drive: 5 TB (5.120 GB), più 750 GB di caricamento al giorno\n• NTFS, exFAT, APFS, ext4: 16 TB e oltre\nI file più grandi vengono segnalati come «File troppo grande» e si possono eliminare o spostare con la funzione «Gestisci i file troppo grandi».
 589	– Scegli la funzione –
@@ -647,10 +641,6 @@
 965	Pulizia
 966	Prova
 967	Ripristino
-968	Non necessaria: «Elimina definitivamente» è spuntato.
-969	Accoglie le copie di sicurezza dei documenti i cui riferimenti vengono adattati.
-970	Da qui vengono recuperati i file spostati.
-971	Accoglie i file da eliminare.
 972	Gli elementi rimossi si possono recuperare da qui con «Annulla…».
 973	non modifica nulla
 974	Crea
@@ -761,7 +751,6 @@
 1134	Applica i criteri e li chiude. Un elenco dei rilievi visualizzato è già aggiornato – senza nuova lettura.
 1135	Ripristina i criteri com'erano al momento dell'apertura e li chiude.
 1136	I criteri dell'audit: dove i dati verranno archiviati in seguito e quali limiti valgono lì. Ogni destinazione selezionata porta i suoi limiti (dimensione file, lunghezza percorso, profondità cartelle); con più destinazioni vale il limite più restrittivo. Accanto a ogni limite è indicata la sua origine (il puntatore del mouse mostra il calcolo). I valori modificati a mano sono evidenziati in giallo; ↺ ripristina il valore calcolato.\n\nChiusa, la riga mostra solo i valori in vigore; fare clic per aprirla. I limiti valgono anche per le funzioni in ③.
-1137	Correggere i problemi trovati dall'audit o avviare altri controlli: scegliere prima la funzione, poi impostare le opzioni corrispondenti e avviare. Le opzioni e la cartella di quarantena compaiono solo se riguardano la funzione scelta. Altre funzioni, usate meno spesso, si aprono con «Mostra altre funzioni…» nell'elenco.
 1138	Digitare, incollare o trascinare qui una cartella, oppure sceglierla con «Scegli cartella…» – poi premere «Audit».
 1139	① Scegliere i dati da archiviare – digitarli, trascinarli da Esplora file o «Scegli cartella…»
 1140	② Premere «Audit», verificare i criteri dell'audit e confermare con «OK – avvia audit»
@@ -790,3 +779,7 @@
 1163	Elenco dei rilievi salvato del {0} caricato e rivalutato con i limiti attuali – senza nuova lettura. Per aggiornare, eseguire «Audit».
 1164	Elenco dei rilievi salvato del {0} caricato – senza nuova lettura. Per aggiornare, eseguire «Audit».
 1169	Questo è possibile solo in un elenco dei rilievi, non in un elenco dei risultati.\r\n\r\nEseguire prima un «Audit».
+1172	Cartella centrale per tutto ciò che viene spostato in quarantena – da «Rimuovi i file spazzatura», «Rimuovi le cartelle vuote», «Trova i file con contenuto identico», «Gestisci i file troppo grandi» e dall'elenco dei rilievi – e per le copie di sicurezza dei documenti i cui riferimenti vengono aggiornati. Al suo interno viene riprodotto il percorso originale, ad es. …\\Quarantena\\V\\Cartella\\File. I percorsi relativi partono dalla cartella del programma. La freccia a destra del campo propone le dieci cartelle usate più di recente.
+1173	Disattivo: i file eliminati vengono spostati nella cartella di quarantena e si possono ripristinare. La cartella di quarantena si imposta sotto l'ingranaggio.
+1174	Correggere i problemi trovati dall'audit o avviare altri controlli: scegliere prima la funzione, poi impostare le opzioni corrispondenti e avviare. Le opzioni compaiono solo se riguardano la funzione scelta; la cartella di quarantena si imposta sotto l'ingranaggio. Altre funzioni, usate meno spesso, si aprono con «Mostra altre funzioni…» nell'elenco.
+1175	La cartella di quarantena si imposta sotto l'ingranaggio (Impostazioni). Aprire ora le impostazioni?

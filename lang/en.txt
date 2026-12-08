@@ -3,7 +3,6 @@
 4	Interface language:
 5	Language of all labels, explanations, messages and result files. When you change it, the window is rebuilt and any list of findings on screen is cleared.
 6	Quarantine
-8	Central folder for everything moved to quarantine. The original path is recreated inside it, e.g. …\\Quarantine\\V\\Folder\\File. Relative paths start at the program folder.
 9	Folder:
 10	Choose quarantine folder
 11	Create a separate subfolder with date and time for each run
@@ -105,8 +104,6 @@
 148	Choose folder…
 149	Choose the folder to be checked and cleaned up
 150	Choose the folder to process in a dialog.
-153	Quarantine folder:
-155	Choose the quarantine folder in a dialog or create a new one.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365):\n• File at most 250 GB\n• Whole path including file name at most 400 characters, each single folder or file name at most 255\n• Forbidden characters: \" * : < > ? / \\ | and spaces at the start or end of the name\n• Blocked names: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ in the name, ~$ at the start\n• SharePoint: from 5,000 items in one folder the list view threshold applies – sorting, filtering and some views then stop working\nNote: Explorer and Office programs on Windows often cope with only 260 characters, even though OneDrive allows 400.
 160	Dropbox
@@ -133,7 +130,6 @@
 186	Rename immediately without individual review
 187	Off: suggestions are shown and must be confirmed one by one or as a batch.
 188	Delete permanently (no quarantine)
-189	Off: deleted files are moved to the quarantine folder and can be restored.
 190	Also delete empty files (0 bytes)
 195	Removes junk that operating systems and programs create on the side and that has no place in an archive:\n• Windows: Thumbs.db (thumbnails), desktop.ini (folder view)\n• macOS: .DS_Store (Finder view), ._Name (companion files with Mac metadata, created on non-Mac drives)\n• Office: ~$Name (lock file of an open document), .lock, .tmp/.temp\n• SharePoint/FrontPage: _vti_ folders\nOneDrive rejects several of these names entirely. The files go to the quarantine folder unless “Delete permanently” is ticked.
 197	Makes names valid for all targets:\n• replaces the characters forbidden on Windows and OneDrive \\ / : * ? \" < > |\n• removes spaces at the start and spaces and dots at the end (Windows silently cuts them off, after which the file can no longer be addressed)\n• renames reserved names such as CON, PRN, AUX, NUL, COM1, LPT1\n• converts accented letters from the Mac encoding (NFD: “u” plus diaeresis as two characters) into the form usual on Windows (NFC: one character) – otherwise two names look the same but count as different\n• resolves names that differ only in upper/lower case and collide on Windows, macOS and OneDrive\nEvery rename is logged in the CSV and can be undone.
@@ -156,7 +152,6 @@
 221	Note: the quarantine folder is on a different drive than the data. Every file is copied, compared by checksum and only then deleted at the source – this takes longer and needs storage space there.
 222	The quarantine folder must not be the folder to process itself.
 223	A file already exists under the name of the quarantine folder.
-224	Please correct the field “Quarantine folder”.
 225	Checking path …
 226	Path is fine: it exists and is readable and writable.
 227	There is a problem with this path – click for details.
@@ -399,7 +394,6 @@
 577	Updating list of findings …
 578	The list of findings could not be updated – the next step will read the folder again.
 579	List of findings updated – the next step needs no new read.
-583	Central folder for everything moved to quarantine. The original path is recreated inside it, e.g. …\\Quarantine\\V\\Folder\\File. If it is on the same drive as the data, only the directory entry is moved – this is instant and needs no extra space. If it is on a different drive, every file is copied, compared by SHA-256 checksum and only then deleted at the source. The setting is saved; more options are under the gear. The arrow at the right of the field offers the ten most recently used folders.
 584	Longest allowed path in characters. Technical limits of the targets:\n• Windows Explorer and Office: 259 (MAX_PATH 260 minus the terminator)\n• Dropbox: recommendation below 260\n• OneDrive/SharePoint: 400 including the file name\n• macOS: 1,024 bytes, Linux: 4,096 bytes\nMeasured from the folder to process (without the drive), plus the length of “Storage folder at target”. Longer paths are reported as “Overlong path”; function “Shorten overlong paths” shortens to this value.
 586	Largest allowed file in gigabytes. Limits of the targets:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2,048 GB)\n• Google Drive: 5 TB (5,120 GB), plus 750 GB upload per day\n• NTFS, exFAT, APFS, ext4: 16 TB and more\nLarger files are reported as “Oversized file” and can be deleted or moved with function “Handle oversized files”.
 589	– Choose function –
@@ -647,10 +641,6 @@
 965	Clean up
 966	Proof
 967	Revert
-968	Not needed: “Delete permanently” is ticked.
-969	Holds the backups of the documents whose references are updated.
-970	Moved files are brought back from here.
-971	Holds the files that are to be deleted.
 972	Removed items can be brought back from here with “Undo…”.
 973	changes nothing
 974	Create
@@ -761,7 +751,6 @@
 1134	Applies the criteria and collapses them. A displayed list of findings has already been adjusted – without reading again.
 1135	Restores the criteria to how they were when expanded, and collapses them.
 1136	The audit criteria: where the data will be archived later and which limits apply there. Each ticked target brings its limits (file size, path length, folder depth); with several targets the strictest limit applies. Next to each limit it says where it comes from (hover to see the calculation). Values changed by hand are marked yellow; ↺ restores the calculated value.\n\nCollapsed, the line shows only the values in effect; click to expand it. The limits also apply to the functions under ③.
-1137	Fix problems found by the audit or start further checks: first choose the function, then set the matching options and start. The options and the quarantine folder only appear if they apply to the selected function. Further, less frequently used functions are opened by “Show more functions…” in the list.
 1138	Type, paste or drag a folder here, or select it via “Choose folder…” – then press “Audit”.
 1139	① Choose archive data – type it, drag it here from Explorer or “Choose folder…”
 1140	② Press “Audit”, check the audit criteria and confirm with “OK – start audit”
@@ -790,3 +779,7 @@
 1163	Stored list of findings from {0} loaded and re-evaluated with the current limits – without reading again. To refresh, run “Audit”.
 1164	Stored list of findings from {0} loaded – without reading again. To refresh, run “Audit”.
 1169	This is only possible in a list of findings, not in a result list.\r\n\r\nPlease run an “Audit” first.
+1172	Central folder for everything moved to quarantine – by “Remove junk files”, “Remove empty folders”, “Find files with identical content”, “Handle oversized files” and the list of findings – and for the backups of documents whose references are updated. The original path is recreated inside it, e.g. …\\Quarantine\\V\\Folder\\File. Relative paths start at the program folder. The arrow at the right of the field offers the ten most recently used folders.
+1173	Off: deleted files are moved to the quarantine folder and can be restored. The quarantine folder is set under the gear.
+1174	Fix problems found by the audit or start further checks: first choose the function, then set the matching options and start. The options only appear if they apply to the selected function; the quarantine folder is set under the gear. Further, less frequently used functions are opened by “Show more functions…” in the list.
+1175	The quarantine folder is set under the gear (Settings). Open the settings now?
