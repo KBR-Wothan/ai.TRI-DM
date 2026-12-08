@@ -305,28 +305,59 @@ namespace ToxArchiv
             return Shorten(stem, max, parent, abbr, hard, null);
         }
 
+        /// <summary>Protokoll des Kürzens: welche Regeln gegriffen haben (übersetzt) und ob am Ende abgeschnitten wurde.</summary>
+        public sealed class ShortenLog
+        {
+            public readonly List<string> Steps = new List<string>();
+            public bool Cut;
+            internal void Add(string step) { if (!Steps.Contains(step)) Steps.Add(step); }
+        }
+
         /// <param name="ai">Optional: KI-Vorschläge – gefragt nur, wenn die Regeln den Namen sonst abschneiden müssten.</param>
         public static string Shorten(string stem, int max, string parent, List<KeyValuePair<string, string>> abbr, bool hard, AiNames ai)
+        {
+            return Shorten(stem, max, parent, abbr, hard, ai, null);
+        }
+
+        /// <param name="log">Optional: hält fest, welche Schritte gegriffen haben (für die Spalte „Herkunft“).</param>
+        public static string Shorten(string stem, int max, string parent, List<KeyValuePair<string, string>> abbr, bool hard, AiNames ai, ShortenLog log)
+        {
+            var lg = new ShortenLog();
+            string r = ShortenCore(stem, max, parent, abbr, hard, ai, lg);
+            if (log != null)
+            {
+                foreach (string s in lg.Steps) log.Add(s);
+                if (lg.Cut) log.Cut = true;
+            }
+            return r;
+        }
+
+        static string ShortenCore(string stem, int max, string parent, List<KeyValuePair<string, string>> abbr, bool hard, AiNames ai, ShortenLog log)
         {
             if (max < 1) max = 1;
             string s = Collapse(stem);
             if (s.Length == 0) s = stem;
+            if (s.Length < stem.Length) log.Add(L.T("Doppelte Leer- und Satzzeichen entfernt"));
             if (s.Length <= max) return s;
             string start = s;
 
-            s = Collapse(Dates(s));
+            string t = Collapse(Dates(s));
+            if (t != s) log.Add(L.T("Datum verkürzt (z. B. 21.02.2024 → 240221)"));
+            s = t;
             if (s.Length <= max) return s;
 
-            string t = Regex.Replace(s, @"^(Kopie von|Copy of)\s+|\s*-\s*(Kopie|Copy)(\s*\(\d+\))?", "", RegexOptions.IgnoreCase);
+            t = Regex.Replace(s, @"^(Kopie von|Copy of)\s+|\s*-\s*(Kopie|Copy)(\s*\(\d+\))?", "", RegexOptions.IgnoreCase);
             t = Collapse(t);
-            if (t.Length >= 3) s = t;
+            if (t.Length >= 3 && t != s) { s = t; log.Add(L.T("„Kopie“ entfernt")); }
             if (s.Length <= max) return s;
 
             if (abbr != null)
             {
                 foreach (var kv in abbr)
                 {
-                    s = Regex.Replace(s, W(kv.Key), kv.Value.Replace("$", "$$"), RegexOptions.IgnoreCase);
+                    t = Regex.Replace(s, W(kv.Key), kv.Value.Replace("$", "$$"), RegexOptions.IgnoreCase);
+                    if (t != s) log.Add(L.F("Abkürzung: {0} → {1}", kv.Key, kv.Value));
+                    s = t;
                     if (s.Length <= max) return Collapse(s);
                 }
                 s = Collapse(s);
@@ -338,7 +369,7 @@ namespace ToxArchiv
                 {
                     if (s.Length <= max) break;
                     t = Collapse(Regex.Replace(s, W(tok), "", RegexOptions.IgnoreCase));
-                    if (t.Length >= 6) s = t;
+                    if (t.Length >= 6 && t != s) { s = t; log.Add(L.F("Wort aus dem Ordnernamen weggelassen: {0}", tok)); }
                 }
                 if (s.Length <= max) return s;
             }
@@ -346,7 +377,7 @@ namespace ToxArchiv
             foreach (string f in Fillers)
             {
                 t = Collapse(Regex.Replace(s, W(f), "", RegexOptions.IgnoreCase));
-                if (t.Length >= 6) s = t;
+                if (t.Length >= 6 && t != s) { s = t; log.Add(L.F("Füllwort weggelassen: {0}", f)); }
                 if (s.Length <= max) return s;
             }
 
@@ -354,9 +385,11 @@ namespace ToxArchiv
             if (hard && s.Length > max && ai != null)
             {
                 string a = ai.Get(stem, max, parent);
-                if (a != null) return a;
+                // die KI bekommt den ursprünglichen Namen – die Regelschritte oben gelten für ihren Vorschlag nicht
+                if (a != null) { log.Steps.Clear(); return a; }
             }
-            return hard ? Truncate(s, max) : s;
+            if (hard && s.Length > max) { log.Cut = true; return Truncate(s, max); }
+            return s;
         }
 
         // ---------- Abkürzungstabelle ----------

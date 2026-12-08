@@ -530,6 +530,7 @@ namespace ToxArchiv
             Bullet("Ändere überlange Dateinamen: kürzt Dateinamen sinnerhaltend auf die eingestellte Länge.");
             Bullet("Verweise in Dokumenten mit anpassen: beim Umbenennen werden Verknüpfungen und Hyperlinks auf die neuen Namen umgestellt.");
             Bullet("Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).");
+            Bullet("Vorschläge prüfen: Die Spalte „Herkunft“ zeigt, woher jeder neue Name stammt – „KI“ (Claude), „Regeln“ (Abkürzungsliste, Datum, Füllwörter usw.), „Abgeschnitten“ (nach den Regeln noch zu lang) oder „Von Hand“. Der Mauszeiger auf der Zelle zeigt die Einzelheiten; die Herkunft steht auch in der Ergebnisdatei.");
             Sub("Nachweis");
             Bullet("Erstelle Prüfsummenliste / Prüfe gegen Prüfsummenliste: weist nach, dass das Archiv am Ziel vollständig und unverändert angekommen ist.");
             Sub("Zurücknehmen");

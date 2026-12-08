@@ -77,6 +77,9 @@ namespace ToxArchiv
                 var pr = new Proposal();
                 pr.Dir = r.Dir; pr.OldName = r.Name; pr.NewName = nn; pr.IsDir = r.IsDir; pr.Size = r.Size;
                 pr.Reason = string.Join(", ", g.Select(x => L.T(x.Problem)).Distinct());
+                pr.Origin = Origin.Rules;
+                pr.Steps.Add(L.T("Unzulässige Zeichen ersetzt (z. B. : → -, ? → _) bzw. Leerzeichen und Punkte am Rand entfernt"));
+                if (!string.Equals(nn, fixedName, StringComparison.Ordinal)) pr.Steps.Add(L.T("Zähler angehängt – der Name ist im Ordner schon vergeben"));
                 res.Add(pr);
             }
             return res;
@@ -99,9 +102,11 @@ namespace ToxArchiv
                 string stem, ext;
                 Rules.SplitExt(r.Name, false, out stem, out ext);
                 if (ai != null) ai.Hit = null;
-                string cand = Rules.Shorten(stem, o.MaxName, Native.NameOf(r.Dir), abbr, true, ai) + ext;
+                var log = new Rules.ShortenLog();
+                string cand = Rules.Shorten(stem, o.MaxName, Native.NameOf(r.Dir), abbr, true, ai, log) + ext;
                 string aiNote = ai != null ? ai.Hit : null;
                 string nn = uniq.Make(r.Dir, r.Name, cand, false);
+                bool counter = nn.Length != cand.Length;
                 if (nn.Length != cand.Length)
                 {
                     // Platz für den Zähler schaffen, damit die Grenze eingehalten bleibt
@@ -114,8 +119,11 @@ namespace ToxArchiv
                 var pr = new Proposal();
                 pr.Dir = r.Dir; pr.OldName = r.Name; pr.NewName = nn; pr.IsDir = false; pr.Size = r.Size;
                 pr.Reason = L.F("{0} ({1} → {2} Zeichen)", L.T(P.LongName), stem.Length, nn.Length - ext.Length);
-                if (aiNote != null) pr.Reason += " · " + AiNames.Tag(aiNote);
-                if (string.Equals(nn, r.Name, StringComparison.Ordinal)) { pr.Manual = true; pr.Checked = false; pr.Reason = L.T("Nicht automatisch kürzbar – bitte manuell anpassen"); }
+                pr.Origin = aiNote != null ? Origin.Ai : log.Cut ? Origin.Cut : Origin.Rules;
+                pr.AiNote = aiNote;
+                pr.Steps.AddRange(log.Steps);
+                if (counter) pr.Steps.Add(L.T("Zähler angehängt – der Name ist im Ordner schon vergeben"));
+                if (string.Equals(nn, r.Name, StringComparison.Ordinal)) { pr.Manual = true; pr.Checked = false; pr.Reason = L.T("Nicht automatisch kürzbar – bitte manuell anpassen"); pr.Origin = Origin.None; pr.Steps.Clear(); }
                 res.Add(pr);
             }
             return res;
@@ -173,11 +181,14 @@ namespace ToxArchiv
                     Rules.SplitExt(now[best], isDir, out stem, out ext);
                     int target = Math.Max(Floor, stem.Length - (len - o.MaxPath));
                     if (ai != null) ai.Hit = null;
-                    string cand = Rules.Shorten(stem, target, best > 0 ? now[best - 1] : "", abbr, pass == 1, ai) + ext;
+                    var log = new Rules.ShortenLog();
+                    string cand = Rules.Shorten(stem, target, best > 0 ? now[best - 1] : "", abbr, pass == 1, ai, log) + ext;
                     string aiNote = ai != null ? ai.Hit : null;
                     if (cand.Length >= now[best].Length) continue;
                     string parentDir = best == 0 ? o.Root : orig[best - 1];
-                    cand = uniq.Make(parentDir, now[best], cand, isDir);
+                    string unique = uniq.Make(parentDir, now[best], cand, isDir);
+                    if (!string.Equals(unique, cand, StringComparison.Ordinal)) log.Steps.Add(L.T("Zähler angehängt – der Name ist im Ordner schon vergeben"));
+                    cand = unique;
                     len -= now[best].Length - cand.Length;
                     now[best] = cand;
                     Proposal pr;
@@ -191,7 +202,11 @@ namespace ToxArchiv
                         res.Add(pr);
                     }
                     pr.NewName = cand;
-                    if (aiNote != null && pr.Reason.IndexOf(L.T("Vorschlag der KI"), StringComparison.Ordinal) < 0) pr.Reason += " · " + AiNames.Tag(aiNote);
+                    // ein Name kann mehrfach gekürzt werden: KI hat Vorrang, dann „abgeschnitten“, sonst Regeln
+                    if (aiNote != null) { pr.Origin = Origin.Ai; pr.AiNote = aiNote; }
+                    else if (log.Cut && pr.Origin != Origin.Ai) pr.Origin = Origin.Cut;
+                    else if (pr.Origin == Origin.None) pr.Origin = Origin.Rules;
+                    foreach (string st in log.Steps) if (!pr.Steps.Contains(st)) pr.Steps.Add(st);
                 }
                 }
                 if (len > o.MaxPath)
@@ -217,23 +232,25 @@ namespace ToxArchiv
             foreach (Proposal pr in props.OrderByDescending(x => Depth(x.Dir)))
             {
                 string src = Native.Join(pr.Dir, pr.OldName), dst = Native.Join(pr.Dir, pr.NewName);
-                if (p.Cancel) { res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, "", L.T("Abgebrochen"))); continue; }
+                // Ergebnisdatei: Grund und Herkunft des neuen Namens (KI, Regeln, abgeschnitten, von Hand)
+                string why = pr.Origin == Origin.None || string.Equals(pr.OldName, pr.NewName, StringComparison.Ordinal) ? pr.Reason : pr.Reason + " · " + pr.OriginShort();
+                if (p.Cancel) { res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, "", L.T("Abgebrochen"))); continue; }
                 if ((++i & 63) == 0) p.Text = L.T("Benenne um …") + " " + L.F("{0} von {1}", i.ToString("N0"), props.Count.ToString("N0"));
                 if (string.Equals(pr.OldName, pr.NewName, StringComparison.Ordinal))
                 {
-                    res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, "", pr.Manual ? L.T("Manuell zu bearbeiten") : L.T("Keine Änderung")));
+                    res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, "", pr.Manual ? L.T("Manuell zu bearbeiten") : L.T("Keine Änderung")));
                     continue;
                 }
-                if (!pr.Checked) { res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, dst, L.T("Nicht bestätigt"))); continue; }
-                if (!Native.Exists(src)) { res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, dst, Skip("nicht mehr vorhanden"))); continue; }
+                if (!pr.Checked) { res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, dst, L.T("Nicht bestätigt"))); continue; }
+                if (!Native.Exists(src)) { res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, dst, Skip("nicht mehr vorhanden"))); continue; }
                 if (Rules.Key(pr.OldName) != Rules.Key(pr.NewName) && Native.Exists(dst))
                 {
-                    res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, dst, Skip("Zielname inzwischen vergeben")));
+                    res.Add(Result(C.ResSkip, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, dst, Skip("Zielname inzwischen vergeben")));
                     continue;
                 }
                 int err;
-                if (Native.Move(src, dst, false, out err)) res.Add(Result(C.ResOk, "Umbenannt", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, dst, "OK"));
-                else res.Add(Result(C.ResErr, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, pr.Reason, dst, L.T("Fehler") + ": " + Native.ErrText(err)));
+                if (Native.Move(src, dst, false, out err)) res.Add(Result(C.ResOk, "Umbenannt", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, dst, "OK"));
+                else res.Add(Result(C.ResErr, "Umbenennen", pr.Dir, pr.OldName, pr.IsDir, pr.Size, why, dst, L.T("Fehler") + ": " + Native.ErrText(err)));
             }
             return res;
         }

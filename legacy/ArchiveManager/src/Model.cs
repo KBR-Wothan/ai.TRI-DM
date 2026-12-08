@@ -17,6 +17,9 @@ namespace ToxArchiv
         public string Typ { get { if (typ == null) typ = Rules.TypeOf(Name, IsDir); return typ; } }
     }
 
+    /// <summary>Woher ein neuer Name stammt (Spalte „Herkunft“ im Vorschlagsfenster).</summary>
+    public enum Origin { None, Rules, Cut, Ai, Manual }
+
     public class Proposal
     {
         public string Dir, OldName, NewName, Reason;
@@ -24,6 +27,55 @@ namespace ToxArchiv
         public long Size;
         /// <summary>Zusatzdaten (z. B. der Verweis, zu dem der Vorschlag gehört).</summary>
         public object Tag;
+        public Origin Origin;
+        /// <summary>Was die Regeln dabei getan haben (übersetzt), z. B. „Abkürzung: Zusammenfassung → Zsfg“.</summary>
+        public readonly List<string> Steps = new List<string>();
+        /// <summary>Begründung der KI, wenn ihr Vorschlag verwendet wurde.</summary>
+        public string AiNote;
+        /// <summary>Ursprünglicher Vorschlag und seine Herkunft, sobald der Name von Hand geändert wurde.</summary>
+        public string Suggested;
+        public Origin SuggestedOrigin;
+
+        public static string OriginText(Origin o)
+        {
+            switch (o)
+            {
+                case Origin.Ai: return L.T("KI");
+                case Origin.Rules: return L.T("Regeln");
+                case Origin.Cut: return L.T("Abgeschnitten");
+                case Origin.Manual: return L.T("Von Hand");
+                default: return "";
+            }
+        }
+
+        public string OriginText() { return OriginText(Origin); }
+
+        /// <summary>Einzelheiten zur Herkunft für Tooltip und Ergebnisdatei.</summary>
+        public string OriginDetail()
+        {
+            string main;
+            switch (Origin)
+            {
+                case Origin.Ai: main = AiNames.Tag(AiNote) + " " + L.T("– bitte besonders genau prüfen."); break;
+                case Origin.Rules: main = L.T("Nach festen Regeln, ohne KI."); break;
+                case Origin.Cut: main = L.T("Nach den Regeln noch zu lang – am Ende abgeschnitten. Bitte prüfen, ob der Name noch verständlich ist."); break;
+                case Origin.Manual:
+                    return Suggested == null || SuggestedOrigin == Origin.None ? L.T("Von Hand eingetragen.")
+                        : L.F("Von Hand geändert. Ursprünglicher Vorschlag ({0}): {1}", OriginText(SuggestedOrigin), Suggested);
+                default: return "";
+            }
+            return Steps.Count == 0 ? main : main + "\n" + string.Join("\n", Steps.Select(s => "• " + s));
+        }
+
+        /// <summary>Herkunft in einer Zeile für die Ergebnisdatei.</summary>
+        public string OriginShort()
+        {
+            if (Origin == Origin.None) return "";
+            string s = L.T("Herkunft") + ": " + OriginText();
+            if (Origin == Origin.Ai && !string.IsNullOrEmpty(AiNote)) s += " – " + AiNote;
+            if (Origin == Origin.Manual && Suggested != null && SuggestedOrigin != Origin.None) s += " (" + L.F("statt Vorschlag „{0}“", OriginText(SuggestedOrigin)) + ")";
+            return s;
+        }
     }
 
     public class BigItem

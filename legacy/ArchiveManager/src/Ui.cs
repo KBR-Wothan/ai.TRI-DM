@@ -728,6 +728,10 @@ namespace ToxArchiv
             grid.Columns.Add(UiUtil.Chk(heads[0], 70));
             grid.Columns.Add(UiUtil.Col(heads[1], pathMode ? 380 : 300, true));
             grid.Columns.Add(UiUtil.Col(heads[2], pathMode ? 380 : 300, false));
+            // Herkunft des neuen Namens (KI, Regeln, abgeschnitten, von Hand) – nur, wenn die Vorschläge eine haben
+            var colOrigin = UiUtil.Col("Herkunft", 105, true);
+            colOrigin.Visible = props.Any(x => x.Origin != Origin.None);
+            grid.Columns.Add(colOrigin);
             grid.Columns.Add(UiUtil.Col(heads[3], pathMode ? 140 : 230, true));
             grid.Columns.Add(UiUtil.Col(heads[4], 400, true));
             grid.Columns[2].DefaultCellStyle.BackColor = Color.FromArgb(255, 253, 231);
@@ -740,9 +744,27 @@ namespace ToxArchiv
                     case 0: e.Value = p.Checked; break;
                     case 1: e.Value = p.OldName; break;
                     case 2: e.Value = p.NewName; break;
-                    case 3: e.Value = (p.IsDir ? L.T("[Ordner]") + " " : "") + p.Reason; break;
-                    case 4: e.Value = p.Dir; break;
+                    case 3: e.Value = p.OriginText(); break;
+                    case 4: e.Value = (p.IsDir ? L.T("[Ordner]") + " " : "") + p.Reason; break;
+                    case 5: e.Value = p.Dir; break;
                 }
+            };
+            Font originBold = new Font(Font, FontStyle.Bold);
+            grid.CellFormatting += delegate (object s, DataGridViewCellFormattingEventArgs e)
+            {
+                if (e.ColumnIndex != 3 || e.RowIndex < 0 || e.RowIndex >= view.Count) return;
+                switch (view[e.RowIndex].Origin)
+                {
+                    case Origin.Ai: e.CellStyle.ForeColor = Color.FromArgb(110, 40, 170); e.CellStyle.Font = originBold; break;
+                    case Origin.Cut: e.CellStyle.ForeColor = Color.FromArgb(190, 105, 0); e.CellStyle.Font = originBold; break;
+                    case Origin.Manual: e.CellStyle.ForeColor = Color.FromArgb(0, 70, 140); break;
+                    default: e.CellStyle.ForeColor = SystemColors.GrayText; break;
+                }
+            };
+            grid.CellToolTipTextNeeded += delegate (object s, DataGridViewCellToolTipTextNeededEventArgs e)
+            {
+                if (e.ColumnIndex != 3 || e.RowIndex < 0 || e.RowIndex >= view.Count) return;
+                e.ToolTipText = view[e.RowIndex].OriginDetail();
             };
             grid.CellValuePushed += delegate (object s, DataGridViewCellValueEventArgs e)
             {
@@ -761,6 +783,16 @@ namespace ToxArchiv
                         UiUtil.Box(this, pathMode ? "Bitte einen vollständigen Pfad zu einer vorhandenen Stelle angeben, z. B. D:\\Projekte\\Datei.xlsx." : "Dieser Name ist nicht zulässig (leer, unzulässige Zeichen wie \\ / : * ? \" < > |, reservierter Name oder Leerzeichen/Punkt am Ende).", "Neuer Name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     else
                     {
+                        if (colOrigin.Visible && !string.Equals(v, p.NewName, StringComparison.Ordinal))
+                        {
+                            // von Hand geändert: ursprünglichen Vorschlag merken; wer ihn wieder einträgt, bekommt die alte Herkunft zurück
+                            if (p.Origin != Origin.Manual)
+                            {
+                                p.Suggested = string.Equals(p.NewName, p.OldName, StringComparison.Ordinal) ? null : p.NewName;
+                                p.SuggestedOrigin = p.Origin;
+                            }
+                            p.Origin = p.Suggested != null && string.Equals(v, p.Suggested, StringComparison.Ordinal) ? p.SuggestedOrigin : Origin.Manual;
+                        }
                         p.NewName = v;
                         p.Checked = !string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
                         grid.InvalidateRow(e.RowIndex);
@@ -790,7 +822,8 @@ namespace ToxArchiv
             UiUtil.Hint(tip, cancel, "Schließt das Fenster, ohne etwas zu ändern.");
             grid.Columns[0].ToolTipText = L.T("Häkchen = dieser Vorschlag wird ausgeführt");
             grid.Columns[2].ToolTipText = L.T("Vorgeschlagener neuer Name – per Doppelklick änderbar");
-            grid.Columns[3].ToolTipText = L.T("Warum der Name geändert werden soll");
+            grid.Columns[3].ToolTipText = L.T("Woher der neue Name stammt: KI = Vorschlag von Claude, Regeln = Abkürzungen, Datum, Füllwörter usw., Abgeschnitten = nach den Regeln noch zu lang und am Ende gekürzt, Von Hand = selbst geändert. Mauszeiger auf die Zelle zeigt die Einzelheiten.");
+            grid.Columns[4].ToolTipText = L.T("Warum der Name geändert werden soll");
             bottom.Controls.Add(cancel); bottom.Controls.Add(ok);
             layout.Controls.Add(bottom, 0, 3);
             Controls.Add(layout);
@@ -800,6 +833,15 @@ namespace ToxArchiv
             timer.Interval = 300;
             timer.Tick += delegate { timer.Stop(); Apply(); };
             Apply();
+        }
+
+        /// <summary>Testmodus: neuen Namen in Zeile row so eintragen, als hätte der Benutzer die gelbe Zelle bearbeitet.</summary>
+        internal void TestEdit(int row, string name)
+        {
+            grid.CurrentCell = grid[2, row];
+            grid.BeginEdit(true);
+            if (grid.EditingControl != null) grid.EditingControl.Text = name;
+            grid.EndEdit();
         }
 
         void Apply()
