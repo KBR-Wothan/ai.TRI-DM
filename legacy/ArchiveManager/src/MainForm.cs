@@ -47,6 +47,7 @@ namespace ToxArchiv
         Button btnAudit, btnCritOk, btnCritApply;
         readonly Label lblCritNote = new Label(), lblSumTargets = new Label(), lblSumPrefix = new Label(), lblSumProfile = new Label(), lblSumDeep = new Label(), lblSumNote = new Label();
         LinkLabel lnkCritEdit;
+        readonly LinkLabel lnkAbbr = new LinkLabel();
         /// <summary>critOpen: aufgeklappt. critAudit: über „Audit“ geöffnet (OK startet das Audit). critSnapshot: Stand beim Aufklappen für „Abbrechen“.</summary>
         bool critOpen, critAudit;
         string critSnapshot, critSnapshotProfile;
@@ -396,6 +397,10 @@ namespace ToxArchiv
                 "Vor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\n" +
                 "Voraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.");
             cbAi.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("KIKuerzen", cbAi.Checked); Settings.Save(); } };
+            lnkAbbr.Text = L.T("Abkürzungen…"); lnkAbbr.AutoSize = true; lnkAbbr.Margin = new Padding(6, 7, 3, 3);
+            lnkAbbr.LinkClicked += delegate { using (var f = new AbbrForm((int)numName.Value)) f.ShowDialog(this); };
+            T(lnkAbbr, "Öffnet die Abkürzungsliste – auch die Wörter, die beim Kürzen wegfallen dürfen. Änderungen gelten beim nächsten Erzeugen der Vorschläge.");
+            fnRow.Controls.Add(lnkAbbr);
             cbImmediate.CheckedChanged += delegate { UpdateFnOptions(); };
             cbPermanent.CheckedChanged += delegate { UpdateFnOptions(); };
             AddCheck(fnRow, cbOnline, "Auch nur online gespeicherte Dateien lesen", false,
@@ -1210,6 +1215,7 @@ namespace ToxArchiv
             cbImmediate.Visible = rename;
             cbRefs.Visible = rename;
             cbAi.Visible = fn == Fn.Paths || fn == Fn.Names;
+            lnkAbbr.Visible = fn == Fn.Paths || fn == Fn.Names;
             cbPermanent.Visible = fn == Fn.Delete || fn == Fn.Big || fn == Fn.Dups || fn == Fn.Empty;
             cbZero.Visible = fn == Fn.Delete;
             cbOnline.Visible = IsContentFn(fn);
@@ -2348,6 +2354,25 @@ namespace ToxArchiv
                             int row = props.FindLastIndex(x => x.Origin == Origin.Cut);
                             if (row >= 0) d.TestEdit(row, "Von Hand gekürzt.txt");
                             File.WriteAllLines(ShotFile + ".txt", props.Select(x => x.OldName + "\t" + x.NewName + "\t" + x.OriginText() + "\t" + x.OriginDetail().Replace("\n", " | ")));
+                            var t2 = new System.Windows.Forms.Timer();
+                            t2.Interval = 500;
+                            t2.Tick += delegate { t2.Stop(); SaveShot(d, ShotFile); d.Close(); };
+                            t2.Start();
+                        };
+                        d.ShowDialog(this);
+                        d.Dispose();
+                    }
+                    else if (ShotDialog == @"abbr" || ShotDialog == @"abbr-try")
+                    {
+                        // Testmodus: Fenster „Abkürzungen“ fotografieren; abbr-try probiert vorher einen Namen aus und schreibt das Ergebnis nach <png>.txt
+                        var d = new AbbrForm((int)numName.Value);
+                        d.Shown += delegate
+                        {
+                            if (ShotDialog == @"abbr-try")
+                            {
+                                d.TestTry(@"Zusammenfassung der Besprechung mit der Geschäftsführung", 20);
+                                File.WriteAllText(ShotFile + @".txt", d.Dump());
+                            }
                             var t2 = new System.Windows.Forms.Timer();
                             t2.Interval = 500;
                             t2.Tick += delegate { t2.Stop(); SaveShot(d, ShotFile); d.Close(); };
