@@ -94,8 +94,12 @@ namespace ToxArchiv
                 {
                     if (p != null && p.Cancel)
                     {
-                        cancelled = true;
-                        try { proc.Kill(true); } catch (Exception) { }
+                        // -1 nur, wenn der Abbruch einen noch laufenden Prozess traf
+                        try
+                        {
+                            if (!proc.HasExited) { proc.Kill(true); cancelled = true; }
+                        }
+                        catch (Exception) { cancelled = !proc.HasExited; }
                         break;
                     }
                 }
@@ -124,7 +128,7 @@ namespace ToxArchiv
                     var root = doc.RootElement;
                     if (root.ValueKind != JsonValueKind.Object) return false;
                     string level = Str(root, "level");
-                    if (level == "error")
+                    if (level == "error" || level == "critical" || level == "alert" || level == "emerg")
                     {
                         string msg = Str(root, "msg");
                         string obj = Str(root, "object");

@@ -39,6 +39,14 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void NonZeroExit_AlwaysHasErrors()
+        {
+            var r = Make().Run(new List<string> { "lsd", "nosuchremote:x" }, new Progress());
+            Assert.NotEqual(0, r.ExitCode);
+            Assert.NotEmpty(r.Errors);
+        }
+
+        [Fact]
         public void Cancel_KillsProcess()
         {
             string big = Path.Combine(dir.Path, "src", "big.bin");
