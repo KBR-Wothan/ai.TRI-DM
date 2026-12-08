@@ -142,7 +142,6 @@
 203	Affiche tous les fichiers dépassant « Taille max. de fichier » (p. ex. plus de 4 Go pour FAT32 ou 250 Go pour OneDrive) et permet de les supprimer un à un ou de les déplacer ailleurs. Lors d'un déplacement vers un autre lecteur, le fichier est copié, comparé par somme de contrôle SHA-256, puis seulement l'original est supprimé.
 204	Annuler…
 206	Résultat de la dernière exécution : nombre de fichiers et de dossiers vérifiés et nombre de problèmes trouvés.
-207	Saisissez, collez ou faites glisser un dossier ici, ou choisissez-le via « Choisir un dossier… » – puis lancez une fonction.
 208	Catégorie
 209	Problème / action
 210	Nombre
@@ -150,7 +149,6 @@
 212	Prêt
 213	Annulation en cours …
 214	Interrompt l'opération en cours. Les modifications déjà effectuées restent et figurent dans le fichier CSV.
-215	Indique ce que fait le programme et, après une exécution, où le CSV de résultats a été enregistré.
 216	Nature du résultat
 217	Problème précis. Cliquez sur une ligne pour ne voir à droite que ces résultats.
 218	Nombre de fichiers et de dossiers concernés
@@ -171,7 +169,6 @@
 234	Dossier manquant
 235	L'opération a été interrompue par une erreur :
 236	Lire (vérification approfondie)
-237	Vérifier les problèmes d'archivage
 238	Supprimer les fichiers inutiles
 239	Réparer les noms
 240	Raccourcir les chemins trop longs
@@ -409,7 +406,6 @@
 590	Supprime aussi les fichiers de 0 octet. Ces fichiers résultent souvent de copies ou d'enregistrements interrompus et sont alors sans valeur. Attention : certains sont voulus, p. ex. des fichiers de substitution comme .gitkeep ou des fichiers marqueurs de programmes.
 592	Lance la fonction choisie :
 593	Choisissez d'abord une fonction à gauche.
-595	Ce n'est possible que dans une liste de résultats d'analyse, pas dans une liste de résultats d'action.\r\n\r\nVeuillez d'abord exécuter « Vérifier les problèmes d'archivage ».
 597	Le dossier qui est vérifié et nettoyé, avec tous ses sous-dossiers. Saisissez-le, collez-le, faites-le glisser ici depuis l'Explorateur ou choisissez-le via « Choisir un dossier… ». Les chemins réseau (\\\\Serveur\\Partage) sont aussi possibles. La flèche à droite du champ propose les dix derniers dossiers lus.
 598	Comparaison du début et de la fin des fichiers de même taille … {0} sur {1}
 599	Comparaison des contenus complets …
@@ -455,7 +451,6 @@
 705	Après le renommage, les liaisons Excel entre classeurs, les liens hypertexte dans les fichiers Word, Excel et PowerPoint (.xlsx, .docx, .pptx, etc.) ainsi que les raccourcis (.lnk, .url) du dossier qui pointaient vers des fichiers ou dossiers renommés sont adaptés aux nouveaux noms.\nChaque document modifié est d'abord sauvegardé tel quel dans le dossier de quarantaine ; « Annuler… » le restaure.\nNon couverts : anciens formats (.xls, .doc), fichiers protégés par mot de passe et références provenant de l'extérieur du dossier.
 706	Lire aussi les fichiers stockés uniquement en ligne
 707	Désactivé : les fichiers présents uniquement dans le cloud (espaces réservés OneDrive, icône de nuage) sont ignorés et signalés comme « non vérifiés ».\nActivé : ils sont lus – Windows télécharge alors chacun de ces fichiers. Cela peut être très long et occuper beaucoup d'espace.
-708	Analyse à nouveau le dossier et affiche tout ce qui pose problème à la cible d'archivage choisie : fichiers inutiles, noms non autorisés, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop profondément imbriqués, dossiers vides, fichiers disponibles uniquement en ligne. Ne modifie rien.
 709	Vérifier les fichiers protégés ou endommagés
 710	Lit le début (pour les PDF aussi la fin) de chaque fichier et signale ce qui ne pourra plus être ouvert plus tard dans l'archive :\n• fichiers Office, OpenDocument et ZIP protégés par mot de passe\n• PDF chiffrés (mot de passe ou protection des droits – PDF/A l'interdit)\n• fichiers Office endommagés et fichiers composés uniquement d'octets nuls\n• fichiers dont le contenu ne correspond pas à l'extension (p. ex. un « PDF » qui n'en est pas un)\nNe modifie rien. Les fichiers disponibles uniquement en ligne sont ignorés, sauf si l'option correspondante est cochée.
 711	Vérifier les références aux fichiers
@@ -610,25 +605,16 @@
 912	Limites : à côté de chaque valeur figure son origine (← cible d'archivage, valeur par défaut ou manuelle). Les valeurs modifiées à la main sont surlignées en jaune ; ↺ rétablit la valeur calculée. « ⓘ Aperçu » montre les limites de toutes les cibles d'archivage.
 913	Liste des fonctions : seules les fonctions fréquentes sont d'abord affichées ; « Afficher plus de fonctions… » les affiche toutes, regroupées par tâche (durablement : roue dentée). À côté du bouton de démarrage figure si la fonction modifie quelque chose.
 914	Action rapide : si vous sélectionnez p. ex. « Nom de fichier trop long » dans l'aperçu à gauche, un bouton apparaît au-dessus pour traiter exactement ces résultats.
-915	① Dossier
-916	② Cible d'archivage
 917	③ Fonction
-918	Réglages : langue, dossier de quarantaine et son comportement, valeurs par défaut et dossier des fichiers de résultats.
 919	ⓘ Aperçu
 920	Montre dans un tableau les limites de chaque cible d'archivage et celles que le programme reprend comme limites.
 921	Enregistre les cibles d'archivage cochées et toutes les limites sous un nom, p. ex. « Dépôt projet SharePoint » ou « Clé USB client ». Saisir un nom et l'enregistrer via « ⋯ » ; sélectionner un profil enregistré le charge immédiatement. Le dernier profil chargé s'applique aussi au prochain démarrage.
 922	Enregistrer sous le nom saisi
 923	Supprimer le profil sélectionné
 924	Enregistrer ou supprimer le profil.
-925	Où les données seront archivées plus tard. Chaque cible cochée apporte ses limites (taille de fichier, longueur de chemin, profondeur des dossiers) ; avec plusieurs cibles, la limite la plus stricte s'applique. À côté de chaque limite figure son origine (survolez pour voir le calcul). Les valeurs modifiées à la main sont surlignées en jaune ; ↺ rétablit la valeur calculée.
 926	Exécuter…
-927	Choisissez d'abord la fonction, puis les options correspondantes, et lancez. Les options et le dossier de quarantaine n'apparaissent que s'ils s'appliquent à la fonction choisie. Les autres fonctions, moins fréquentes, s'ouvrent via « Afficher plus de fonctions… » dans la liste.
 928	Exécute l'action adaptée aux résultats sélectionnés à gauche – avec aperçu ou confirmation, exactement comme via le clic droit dans la liste.
 929	Mode d'emploi :
-930	① Choisir le dossier – le saisir, le glisser ici depuis l'Explorateur ou « Choisir un dossier… »
-931	② Cocher la cible d'archivage – les limites en découlent
-932	③ Choisir la fonction, régler les options et lancer
-933	Conseil : commencer par « Vérifier les problèmes d'archivage » – cela ne modifie rien.
 934	Rétablit la valeur qui découle des cibles d'archivage cochées.
 935	manuel
 936	Modifié à la main. Les cibles d'archivage donneraient {0}.
@@ -646,7 +632,6 @@
 949	Afficher plus de fonctions…
 950	Afficher moins de fonctions
 951	Annule les modifications d'une exécution antérieure à l'aide de son fichier de résultats.
-952	Relit le dossier et montre tout ce qui pose problème pour la cible d'archivage choisie.
 953	Trouve les fichiers protégés par mot de passe, les PDF chiffrés, les fichiers endommagés et ceux dont le contenu ne correspond pas à l'extension.
 954	Liste les liaisons Excel, les liens hypertexte et les raccourcis, et répare sur demande les références qui ne mènent nulle part.
 955	Trouve les fichiers au contenu strictement identique ; vous choisissez quelle copie reste.
@@ -691,15 +676,10 @@
 994	Mettre ces {0} dossiers vides en quarantaine…
 1006	CSS ArchiveManager prépare les données à l'archivage – dans le cloud, sur un NAS ou sur un autre système de fichiers. Les dossiers accumulés au fil des années contiennent des fichiers inutiles, des noms non valides, des chemins trop longs, des fichiers trop volumineux ou en double, des dossiers vides ou trop profondément imbriqués, des fichiers protégés par mot de passe ou endommagés et des liens qui ne mènent plus nulle part après le déménagement. Lors du téléversement ou de la copie, cela provoque des erreurs, des synchronisations interrompues ou des fichiers manquants sans qu'on s'en aperçoive. Le programme détecte ces problèmes à l'avance, les explique et les corrige sur demande. Une liste de sommes de contrôle permet ensuite de prouver que l'archive est arrivée à destination complète et inchangée.
 1007	Principe : vérifier d'abord, modifier ensuite. Chaque modification est consignée dans un fichier de résultats (CSV). Les renommages, déplacements, mises en quarantaine et liens adaptés peuvent être annulés – pas les fichiers et dossiers supprimés définitivement.
-1008	Vérifier les problèmes d'archivage : affiche tout ce qui pose problème pour la cible d'archivage choisie – fichiers inutiles, noms non valides, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop profondément imbriqués, dossiers vides et fichiers disponibles uniquement en ligne (p. ex. espaces réservés OneDrive). Ne modifie rien.
 1009	Trouver les fichiers au contenu identique : trouve les doublons via SHA-256. Pour chaque groupe, vous décidez quel fichier est conservé – à la main ou selon une règle (le plus ancien, le plus récent, le chemin le plus court) ; les autres vont en quarantaine ou sont supprimés définitivement.
 1010	Utilisation
 1011	Supprimer définitivement : partout où des fichiers ou dossiers sont retirés, ils peuvent être supprimés définitivement au lieu d'être mis en quarantaine (option « Supprimer définitivement »). Cette opération ne peut pas être annulée.
-1012	Liste des constats enregistrée : le résultat de la lecture est enregistré pour chaque dossier et est de nouveau disponible immédiatement après un redémarrage ; les modifications y sont reportées.
-1014	Vérification des accès (option de « Vérifier les problèmes d'archivage ») : ouvre à titre d'essai chaque fichier et dossier et signale ce qui n'existe plus, est en cours d'utilisation, ne peut pas être lu ou ne peut pas être modifié. Plus lent ; recommandé avant des modifications importantes.
-1015	Vérifier aussi l'accès à chaque fichier (plus lent)
 1017	Activé : chaque fichier et dossier est ouvert à titre d'essai en lecture, modification et suppression. Est signalé tout ce qui n'existe plus, est en cours d'utilisation (p. ex. ouvert dans Excel), ne peut pas être lu, est en lecture seule ou ne peut pas être modifié. Recommandé avant des renommages ou suppressions importants – ces fichiers apparaissent alors à l'avance et non en plein traitement. Prend nettement plus de temps, surtout sur les lecteurs réseau.\nDésactivé : seuls les noms, tailles, chemins et la structure des dossiers sont vérifiés.
-1018	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Vérifier les problèmes d'archivage ».
 1019	Suggestion de l'IA
 1039	Aucune clé API pour Claude n'est enregistrée. Veuillez la saisir sous la roue dentée ou définir la variable d'environnement ANTHROPIC_API_KEY.
 1040	Demande de suggestions à Claude … {0} sur {1}
@@ -710,21 +690,18 @@
 1045	Pas de connexion à Claude :
 1046	Raccourcissement par IA (Claude)
 1047	Clé API :
-1048	Clé pour l'API Claude d'Anthropic (commence par « sk-ant- »). Elle est enregistrée chiffrée et ne peut être relue qu'avec votre compte Windows sur cet ordinateur. Laisser vide pour conserver la clé actuelle.
 1049	Supprimer la clé
 1050	Supprime la clé enregistrée lors de l'enregistrement.
 1051	Modèle :
 1052	claude-opus-5-5 : meilleures suggestions (par défaut).\nclaude-sonnet-5-5 : plus rapide et moins cher.\nclaude-haiku-5-5 : le moins cher, pour un très grand nombre de noms.
 1053	La clé s'obtient dans la Claude Console (platform.claude.com) sous « API Keys ».
 1054	La facturation passe par votre compte Anthropic.
-1055	La nouvelle clé sera enregistrée chiffrée lors de l'enregistrement.
 1056	La clé enregistrée sera supprimée – la variable d'environnement ANTHROPIC_API_KEY s'appliquera alors.
 1057	La clé enregistrée sera supprimée – le raccourcissement par IA ne sera alors plus disponible.
 1058	Une clé est enregistrée (chiffrée pour votre compte Windows).
 1059	La variable d'environnement ANTHROPIC_API_KEY est utilisée.
 1060	Aucune clé enregistrée – le raccourcissement par IA n'est pas disponible.
 1061	Raccourcir avec l'IA (Claude) : les noms que les règles ne pourraient raccourcir qu'en les tronquant sont, sur demande, raccourcis de manière pertinente par Claude d'Anthropic. Après confirmation, seuls les noms et le nom du dossier concerné sont envoyés ; chaque suggestion est vérifiée et signalée dans l'aperçu. Nécessite votre propre clé API (roue dentée).
-1062	Roue dentée : langue, dossier de quarantaine et son comportement, valeur par défaut de « Nom de fichier max. », « Toujours afficher toutes les fonctions », clé API et modèle pour le raccourcissement par IA ainsi que le dossier des fichiers de résultats.
 1063	Raccourcir avec l'IA (Claude)
 1065	Activé : les noms qui ne peuvent pas être assez raccourcis avec la liste d'abréviations, les dates et les mots de remplissage ne sont pas simplement tronqués, mais raccourcis de manière pertinente par Claude (Anthropic).\nLe programme demande confirmation avant l'envoi. Seuls ces noms et le nom du dossier concerné sont envoyés – aucun contenu de fichier, aucun chemin complet. Chaque suggestion est vérifiée par le programme et apparaît dans l'aperçu avec la mention « Suggestion de l'IA ».\nCondition : une clé API d'Anthropic (roue dentée). La facturation passe par ce compte.
 1066	{0} noms ne peuvent être raccourcis avec les règles qu'en les tronquant.
@@ -737,9 +714,79 @@
 1077	N'affiche que les constats des catégories cochées : fichiers inutiles, problème de nom, structure ou remarque. Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
 1078	N'affiche que les constats présentant les problèmes cochés, p. ex. « Nom de fichier trop long » et « Chemin trop long ». Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
 1079	N'affiche que les constats avec les extensions de fichier cochées. Plusieurs coches sont possibles ; « (tous) » supprime le filtre.
-1080	La liste des résultats ne correspond plus aux limites – pour l'actualiser, exécuter « Vérifier les problèmes d'archivage ».
 1081	Réévaluation de la liste des résultats avec les limites modifiées …
 1082	réévaluée avec les limites modifiées
 1083	Réévaluée avec les limites modifiées – sans nouvelle lecture : {0} → {1} constats.
-1084	Liste des résultats enregistrée le {0} chargée et réévaluée avec les limites actuelles – sans nouvelle lecture. Pour actualiser, exécuter « Vérifier les problèmes d'archivage ».
 1090	Modifier les limites après coup : si les limites, les cibles d'archivage ou le dossier de stockage sont modifiés, le programme réévalue immédiatement la liste des résultats – sans relire le dossier. Les filtres et le tri sont conservés.
+1092	Aucune clé API saisie.
+1093	La clé contient des espaces ou des sauts de ligne – veuillez coller uniquement la clé elle-même.
+1095	Ce n'est pas une clé API d'Anthropic – elle commence par « sk-ant- ».
+1097	Il s'agit d'une clé d'administration. Le raccourcissement par IA nécessite une clé API normale (commençant par « sk-ant-api »).
+1098	La clé est trop courte – veuillez la coller en entier.
+1099	Clé valide – le modèle {0} est disponible.
+1100	Anthropic a refusé la clé – elle est invalide, incomplète ou a été révoquée.
+1101	La clé n'a pas l'autorisation d'utiliser le modèle {0}.
+1102	La clé est valide, mais le modèle {0} n'est pas disponible pour ce compte. Veuillez choisir un autre modèle.
+1103	Clé valide (Anthropic signale actuellement de nombreuses requêtes).
+1104	Anthropic signale une erreur :
+1105	Pas de connexion à Anthropic :
+1106	Audit
+1107	Lors de l'audit, vérifier aussi l'accès à chaque fichier (plus lent)
+1108	Clé pour l'API Claude d'Anthropic (commence par « sk-ant- »). Après la saisie, elle est vérifiée auprès d'Anthropic, enregistrée chiffrée et ne peut être relue qu'avec votre compte Windows sur cet ordinateur. Laisser vide pour conserver la clé précédente.
+1109	Vérifie auprès d'Anthropic si la clé saisie – ou, si le champ est vide, la clé enregistrée – est valide et peut utiliser le modèle choisi. Aucun texte n'est envoyé et cela ne coûte rien.
+1110	Vérification de la clé auprès d'Anthropic …
+1111	La nouvelle clé est vérifiée après la saisie et enregistrée chiffrée lors de l'enregistrement.
+1112	La clé API n'a pas été enregistrée :
+1113	Clé API
+1114	La clé API n'a pas pu être vérifiée :
+1115	Enregistrer quand même ?
+1116	Veuillez corriger la clé – ou vider le champ pour conserver la précédente.
+1117	Audit (bouton à côté de « Choisir un dossier… ») : affiche tout ce qui pose problème à la cible d'archivage choisie – fichiers inutiles, noms non autorisés, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop imbriqués, dossiers vides ainsi que fichiers disponibles uniquement en ligne (p. ex. espaces réservés OneDrive). Les critères d'audit se déplient d'abord ; le lancement se fait avec « OK – lancer l'audit ». Ne modifie rien.
+1118	Vérification des accès (réglage dans la fenêtre de la roue dentée) : l'audit ouvre en plus à titre d'essai chaque fichier et dossier et signale ce qui n'existe plus, est en cours d'utilisation, ne peut pas être lu ou ne peut pas être modifié. Plus lent ; recommandé avant des modifications importantes.
+1119	Critères d'audit : cibles d'archivage, profil, limites et dossier de dépôt sont repliés ; la ligne n'affiche que les valeurs en vigueur. « Audit » les déplie pour confirmation, « Modifier… » pour les ajuster sans nouvel audit ; « Annuler » rétablit l'état précédent.
+1120	Liste des résultats enregistrée : le résultat de l'audit est enregistré par dossier et est de nouveau disponible immédiatement après un redémarrage ; les modifications y sont reportées.
+1121	Fichier de résultat : le nom du fichier dans la barre d'état est cliquable et ouvre le fichier ; le bouton droit de la souris propose « Afficher dans le dossier » et « Copier le chemin ».
+1122	Roue dentée : langue, vérification des accès lors de l'audit, dossier de quarantaine et son comportement, valeur par défaut pour « Nom de fichier max. », « Toujours afficher toutes les fonctions », clé API (vérifiée auprès d'Anthropic lors de la saisie et de l'enregistrement) et modèle pour le raccourcissement par IA ainsi que le dossier des fichiers de résultat.
+1123	① Données à archiver
+1124	② Critères d'audit
+1125	Paramètres : langue, vérification des accès lors de l'audit, dossier de quarantaine et son comportement, valeurs par défaut, clé IA et dossier des fichiers de résultat.
+1126	Relit le dossier et affiche tout ce qui pose problème à la cible d'archivage : fichiers inutiles, noms non autorisés, chemins et noms trop longs, fichiers trop volumineux, dossiers surchargés ou trop imbriqués, dossiers vides, fichiers disponibles uniquement en ligne. Ne modifie rien.\n\nLes critères d'audit se déplient d'abord (cibles d'archivage et limites) ; « OK – lancer l'audit » le démarre.
+1127	Critères selon lesquels l'audit vérifie. Cliquer pour les afficher ou les modifier.
+1128	Lors de l'audit, chaque fichier est en plus ouvert à titre d'essai. Activer et désactiver dans la fenêtre de la roue dentée.
+1129	Modifier…
+1130	Déplie les critères d'audit. Les modifications s'appliquent immédiatement à la liste des résultats affichée – sans nouvelle lecture.
+1131	OK – lancer l'audit
+1132	Applique les critères, les replie et lance l'audit. L'audit relit le dossier et ne modifie rien.
+1133	Appliquer
+1134	Applique les critères et les replie. Une liste des résultats affichée est déjà ajustée – sans nouvelle lecture.
+1135	Rétablit les critères tels qu'ils étaient au moment du dépliage et les replie.
+1136	Les critères de l'audit : où les données seront archivées plus tard et quelles limites s'y appliquent. Chaque cible cochée apporte ses limites (taille de fichier, longueur de chemin, profondeur de dossier) ; avec plusieurs cibles, la limite la plus stricte s'applique. À côté de chaque limite figure son origine (le pointeur de la souris affiche le calcul). Les valeurs modifiées à la main sont marquées en jaune ; ↺ rétablit la valeur calculée.\n\nRepliée, la ligne n'affiche que les valeurs en vigueur ; cliquer pour la déplier. Les limites s'appliquent aussi aux fonctions sous ③.
+1137	Corriger les problèmes trouvés par l'audit ou lancer d'autres vérifications : choisir d'abord la fonction, puis définir les options correspondantes et lancer. Les options et le dossier de quarantaine n'apparaissent que s'ils s'appliquent à la fonction choisie. D'autres fonctions, moins utilisées, s'ouvrent avec « Afficher plus de fonctions… » dans la liste.
+1138	Saisir, coller ou faire glisser un dossier ici, ou le choisir via « Choisir un dossier… » – puis appuyer sur « Audit ».
+1139	① Choisir les données à archiver – saisir, faire glisser depuis l'Explorateur ou « Choisir un dossier… »
+1140	② Appuyer sur « Audit », vérifier les critères d'audit et confirmer avec « OK – lancer l'audit »
+1141	③ Corriger les problèmes trouvés avec une fonction – ou avec le bouton droit de la souris dans la liste
+1142	L'audit ne modifie rien. Les modifications se font uniquement via ③, et là aussi seulement après confirmation.
+1143	Afficher dans le dossier
+1144	L'audit relit le dossier et ne modifie rien.
+1145	Vérification des accès de chaque fichier : activée (roue dentée).
+1146	Vérification des accès de chaque fichier : désactivée (roue dentée).
+1147	Les modifications s'appliquent immédiatement à la liste des résultats affichée – sans nouvelle lecture. « Annuler » rétablit l'état précédent.
+1148	Aucune cible d'archivage cochée
+1149	Cible d'archivage : {0}
+1150	Chemin {0}
+1151	Nom {0}
+1152	Fichier {0} Go
+1153	{0} par dossier
+1154	Profondeur {0}
+1155	Dossier de dépôt : {0}
+1156	Profil : {0}
+1157	avec vérification des accès
+1158	Cliquer pour afficher ou modifier les critères.
+1159	Affiche ce que fait le programme. Après une exécution, le nom du fichier de résultat apparaît ici : un clic l'ouvre, le bouton droit de la souris propose « Afficher dans le dossier » et « Copier le chemin ».
+1160	Le fichier n'existe plus :\r\n{0}
+1161	Fichier de résultat
+1162	La liste des résultats ne correspond plus aux limites – pour l'actualiser, exécuter « Audit ».
+1163	Liste des résultats enregistrée le {0} chargée et réévaluée avec les limites actuelles – sans nouvelle lecture. Pour actualiser, exécuter « Audit ».
+1164	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Audit ».
+1169	Cela n'est possible que dans une liste des résultats, pas dans une liste de résultats d'exécution.\r\n\r\nVeuillez d'abord effectuer un « Audit ».

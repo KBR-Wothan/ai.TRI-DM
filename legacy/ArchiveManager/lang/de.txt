@@ -175,7 +175,6 @@
 203	Zeigt alle Dateien über „Max. Dateigröße“ (z. B. über 4 GB bei FAT32 oder 250 GB bei OneDrive) und lässt sie einzeln löschen oder an einen anderen Ort verschieben. Beim Verschieben auf ein anderes Laufwerk wird kopiert, per SHA-256-Prüfsumme verglichen und erst dann das Original entfernt.
 204	Rückgängig…
 206	Ergebnis des letzten Laufs: wie viele Dateien und Ordner geprüft und wie viele Befunde gefunden wurden.
-207	Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann eine Funktion starten.
 208	Kategorie
 209	Problem / Aktion
 210	Anzahl
@@ -183,7 +182,6 @@
 212	Bereit
 213	Wird abgebrochen …
 214	Bricht den laufenden Vorgang ab. Bereits ausgeführte Änderungen bleiben bestehen und stehen in der CSV-Datei.
-215	Zeigt, was das Programm gerade tut, und nach einem Lauf, wo die Ergebnis-CSV gespeichert wurde.
 216	Art des Befunds
 217	Genaues Problem. Zeile anklicken, um rechts nur diese Befunde zu sehen.
 218	Anzahl der betroffenen Dateien und Ordner
@@ -205,7 +203,6 @@
 234	Ordner fehlt
 235	Der Vorgang wurde durch einen Fehler beendet:
 236	Einlesen (Tiefenprüfung)
-237	Prüfe auf Archivprobleme
 238	Entferne Datenmüll
 239	Repariere Namen
 240	Ändere überlange Pfade
@@ -550,7 +547,6 @@
 591	QuarantaeneVerlauf
 592	Startet die gewählte Funktion:
 593	Zuerst links eine Funktion wählen.
-595	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst die Funktion „Prüfe auf Archivprobleme“ ausführen.
 596	OrdnerVerlauf
 597	Der Ordner, der geprüft und bereinigt wird, samt allen Unterordnern. Eintippen, einfügen, aus dem Explorer hierher ziehen oder über „Ordner wählen…“ auswählen. Auch Netzwerkpfade (\\\\Server\\Freigabe) sind möglich. Über den Pfeil rechts im Feld lassen sich die zuletzt eingelesenen zehn Ordner auswählen.
 598	Vergleiche Anfang und Ende gleich großer Dateien … {0} von {1}
@@ -656,7 +652,6 @@
 705	Nach dem Umbenennen werden Excel-Verknüpfungen zwischen Arbeitsmappen, Hyperlinks in Word-, Excel- und PowerPoint-Dateien (.xlsx, .docx, .pptx usw.) sowie Verknüpfungen (.lnk, .url) im Ordner, die auf umbenannte Dateien oder Ordner zeigten, auf die neuen Namen umgestellt.\nJedes geänderte Dokument wird vorher unverändert in den Quarantäne-Ordner gesichert; „Rückgängig…“ holt es zurück.\nNicht erfasst: alte Formate (.xls, .doc), kennwortgeschützte Dateien und Verweise von außerhalb des Ordners.
 706	Auch nur online gespeicherte Dateien lesen
 707	Aus: Dateien, die nur in der Cloud liegen (OneDrive-Platzhalter, Symbol Wolke), werden übersprungen und als „nicht geprüft“ gemeldet.\nAn: Sie werden gelesen – dabei lädt Windows jede dieser Dateien herunter. Das kann sehr lange dauern und viel Speicherplatz belegen.
-708	Durchsucht den Ordner neu und zeigt alles, was am gewählten Archivziel Probleme macht: Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, nur online vorhandene Dateien. Ändert nichts.
 709	Prüfe auf geschützte oder beschädigte Dateien
 710	Liest den Anfang (bei PDF auch das Ende) jeder Datei und meldet, was sich später im Archiv nicht mehr öffnen lässt:\n• Office-, OpenDocument- und ZIP-Dateien mit Kennwort\n• verschlüsselte PDFs (Kennwort oder Rechteschutz – PDF/A verbietet das)\n• beschädigte Office-Dateien und Dateien, die nur aus Nullbytes bestehen\n• Dateien, deren Inhalt nicht zur Endung passt (z. B. eine „PDF“, die keine ist)\nÄndert nichts. Nur online vorhandene Dateien werden übersprungen, außer die Option dazu ist angekreuzt.
 711	Prüfe Verweise auf Dateien
@@ -863,25 +858,16 @@
 912	Grenzwerte: Neben jedem Wert steht, woher er kommt (← Archivziel, Vorgabe oder manuell). Von Hand geänderte Werte sind gelb markiert, ↺ stellt den berechneten Wert wieder her. „ⓘ Übersicht“ zeigt die Grenzen aller Archivziele.
 913	Funktionsauswahl: Zunächst stehen nur die häufig gebrauchten Funktionen da; „Weitere Funktionen anzeigen…“ blendet alle nach Aufgaben gruppiert ein (dauerhaft: Zahnrad). Neben dem Startknopf steht, ob die Funktion etwas ändert.
 914	Schnellaktion: Wird links in der Übersicht z. B. „Überlanger Dateiname“ gewählt, erscheint oben ein Knopf, der genau diese Befunde bearbeitet.
-915	① Ordner
-916	② Archivziel
 917	③ Funktion
-918	Einstellungen: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgaben und Ordner für die Ergebnisdateien.
 919	ⓘ Übersicht
 920	Zeigt in einer Tabelle, welche Grenzen jedes Archivziel hat und welche davon das Programm als Grenzwert übernimmt.
 921	Speichert die angekreuzten Archivziele und alle Grenzwerte unter einem Namen, z. B. „SharePoint-Projektablage“ oder „USB-Stick Kunde“. Namen eintippen und über „⋯“ speichern; ein gespeichertes Profil wird durch Auswählen sofort geladen. Das zuletzt geladene Profil gilt auch beim nächsten Programmstart.
 922	Unter dem eingetragenen Namen speichern
 923	Gewähltes Profil löschen
 924	Profil speichern oder löschen.
-925	Wohin die Daten später archiviert werden. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.
 926	Ausführen…
-927	Erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.
 928	Führt die passende Aktion für die links gewählten Befunde aus – mit Vorschau bzw. Rückfrage, genau wie über die rechte Maustaste in der Liste.
 929	So geht's:
-930	① Ordner wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“
-931	② Archivziel ankreuzen – die Grenzwerte ergeben sich daraus
-932	③ Funktion wählen, Optionen setzen und starten
-933	Tipp: Mit „Prüfe auf Archivprobleme“ beginnen – das ändert nichts.
 934	Setzt den Wert auf den zurück, der sich aus den angekreuzten Archivzielen ergibt.
 935	manuell
 936	Von Hand geändert. Aus den Archivzielen ergäbe sich {0}.
@@ -900,7 +886,6 @@
 949	Weitere Funktionen anzeigen…
 950	Weniger Funktionen anzeigen
 951	Nimmt die Änderungen eines früheren Laufs anhand seiner Ergebnisdatei zurück.
-952	Liest den Ordner neu ein und zeigt alles, was am gewählten Archivziel Probleme macht.
 953	Findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Dateien und Dateien, deren Inhalt nicht zur Endung passt.
 954	Listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungsdateien auf und repariert auf Wunsch Verweise ins Leere.
 955	Findet Dateien mit genau gleichem Inhalt; Sie wählen, welche Kopie bleibt.
@@ -956,16 +941,11 @@
 1005	 (ArchiveManager-Ergebnis-*.csv)|ArchiveManager-Ergebnis-*.csv;Archivschleuse-Ergebnis-*.csv;toxic-File-Check-Result-*.csv|
 1006	CSS ArchiveManager bereitet Datenbestände auf die Archivierung vor – in der Cloud, auf einem NAS oder auf einem anderen Dateisystem. Über Jahre gewachsene Ordner enthalten Datenmüll, unzulässige Namen, überlange Pfade, übergroße und doppelte Dateien, leere oder zu tief verschachtelte Ordner, Dateien mit Kennwort oder Schäden und Verweise, die nach dem Umzug ins Leere zeigen. Beim Hochladen oder Kopieren führt das zu Fehlern, abgebrochenen Synchronisierungen oder unbemerkt fehlenden Dateien. Das Programm findet diese Probleme vorab, erklärt sie und behebt sie auf Wunsch. Mit einer Prüfsummenliste lässt sich anschließend nachweisen, dass das Archiv vollständig und unverändert am Ziel angekommen ist.
 1007	Grundsatz: erst prüfen, dann ändern. Jede Änderung wird in einer Ergebnisdatei (CSV) protokolliert. Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise lassen sich zurücknehmen – endgültig gelöschte Dateien und Ordner nicht.
-1008	Prüfe auf Archivprobleme: zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Ändert nichts.
 1009	Finde inhaltlich gleiche Dateien: findet Duplikate per SHA-256. Je Gruppe legen Sie fest, welche Datei bleibt – von Hand oder nach Regel (älteste, neueste, kürzester Pfad); die übrigen kommen in die Quarantäne oder werden endgültig gelöscht.
 1010	Bedienung
 1011	Endgültig löschen: Wo Dateien oder Ordner entfernt werden, können sie statt in die Quarantäne auch endgültig gelöscht werden (Option „Endgültig löschen“). Das lässt sich nicht zurücknehmen.
-1012	Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.
-1014	Zugriffsprüfung (Option bei „Prüfe auf Archivprobleme“): öffnet jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.
-1015	Auch Zugriff auf jede Datei prüfen (langsamer)
 1016	Zugriffspruefung
 1017	An: Jede Datei und jeder Ordner wird probeweise zum Lesen, Ändern und Löschen geöffnet. Gemeldet wird, was nicht mehr vorhanden, gerade in Benutzung (z. B. in Excel geöffnet), nicht lesbar, schreibgeschützt oder nicht änderbar ist. Empfehlenswert vor größeren Umbenennungen oder Löschungen – dann fallen solche Dateien vorher auf und nicht erst mitten im Lauf. Dauert deutlich länger, vor allem auf Netzlaufwerken.\nAus: Geprüft werden nur Namen, Größen, Pfade und Ordnerstruktur.
-1018	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.
 1019	Vorschlag der KI
 1020	claude-opus-5-5
 1021	claude-sonnet-5-5
@@ -995,21 +975,18 @@
 1045	Keine Verbindung zu Claude:
 1046	KI-Kürzung (Claude)
 1047	API-Schlüssel:
-1048	Schlüssel für die Claude-API von Anthropic (beginnt mit „sk-ant-“). Er wird verschlüsselt gespeichert und lässt sich nur mit Ihrem Windows-Konto auf diesem Rechner wieder lesen. Leer lassen, um den bisherigen Schlüssel zu behalten.
 1049	Schlüssel entfernen
 1050	Entfernt den gespeicherten Schlüssel beim Speichern.
 1051	Modell:
 1052	claude-opus-5-5: beste Vorschläge (Vorgabe).\nclaude-sonnet-5-5: schneller und günstiger.\nclaude-haiku-5-5: am günstigsten, für sehr viele Namen.
 1053	Den Schlüssel gibt es in der Claude Console (platform.claude.com) unter „API Keys“.
 1054	Abgerechnet wird über Ihr Anthropic-Konto.
-1055	Neuer Schlüssel wird beim Speichern verschlüsselt abgelegt.
 1056	Gespeicherter Schlüssel wird entfernt – danach gilt die Umgebungsvariable ANTHROPIC_API_KEY.
 1057	Gespeicherter Schlüssel wird entfernt – die KI-Kürzung ist dann nicht nutzbar.
 1058	Ein Schlüssel ist gespeichert (verschlüsselt für Ihr Windows-Konto).
 1059	Verwendet wird die Umgebungsvariable ANTHROPIC_API_KEY.
 1060	Kein Schlüssel hinterlegt – die KI-Kürzung ist nicht nutzbar.
 1061	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
-1062	Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.
 1063	Mit KI kürzen (Claude)
 1064	KIKuerzen
 1065	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nVor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und erscheint in der Vorschau mit dem Hinweis „Vorschlag der KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
@@ -1027,11 +1004,9 @@
 1077	Zeigt nur Befunde der angehakten Kategorien: Datenmüll, Namensproblem, Struktur oder Hinweis. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
 1078	Zeigt nur Befunde mit den angehakten Problemen, z. B. „Überlanger Dateiname“ und „Überlanger Pfad“. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
 1079	Zeigt nur Befunde mit den angehakten Dateiendungen. Mehrere Häkchen sind möglich; „(alle)“ hebt den Filter auf.
-1080	Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Prüfe auf Archivprobleme“ ausführen.
 1081	Bewerte die Befundliste mit den geänderten Grenzwerten neu …
 1082	mit geänderten Grenzwerten neu bewertet
 1083	Mit den geänderten Grenzwerten neu bewertet – ohne neues Einlesen: {0} → {1} Befunde.
-1084	Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren die Funktion „Prüfe auf Archivprobleme“ ausführen.
 1085	reeval:
 1086	reeval
 1087	prefix
@@ -1039,3 +1014,83 @@
 1089	.idx
 1090	Grenzwerte nachträglich ändern: Werden Grenzwerte, Archivziele oder der Ablageordner geändert, bewertet das Programm die Befundliste sofort neu – ohne den Ordner noch einmal zu lesen. Filter und Sortierung bleiben erhalten.
 1091	viacache
+1092	Kein API-Schlüssel eingegeben.
+1093	Der Schlüssel enthält Leerzeichen oder Zeilenumbrüche – bitte nur den Schlüssel selbst einfügen.
+1094	sk-ant-
+1095	Das ist kein API-Schlüssel von Anthropic – er beginnt mit „sk-ant-“.
+1096	sk-ant-admin
+1097	Das ist ein Admin-Schlüssel. Für die KI-Kürzung wird ein normaler API-Schlüssel gebraucht (beginnt mit „sk-ant-api“).
+1098	Der Schlüssel ist zu kurz – bitte vollständig einfügen.
+1099	Schlüssel gültig – Modell {0} ist verfügbar.
+1100	Anthropic hat den Schlüssel abgelehnt – er ist ungültig, unvollständig oder wurde widerrufen.
+1101	Der Schlüssel hat keine Berechtigung für das Modell {0}.
+1102	Der Schlüssel ist gültig, aber das Modell {0} steht für dieses Konto nicht zur Verfügung. Bitte ein anderes Modell wählen.
+1103	Schlüssel gültig (Anthropic meldet gerade viele Anfragen).
+1104	Anthropic meldet einen Fehler:
+1105	Keine Verbindung zu Anthropic:
+1106	Audit
+1107	Beim Audit auch Zugriff auf jede Datei prüfen (langsamer)
+1108	Schlüssel für die Claude-API von Anthropic (beginnt mit „sk-ant-“). Er wird nach dem Eingeben bei Anthropic geprüft, verschlüsselt gespeichert und lässt sich nur mit Ihrem Windows-Konto auf diesem Rechner wieder lesen. Leer lassen, um den bisherigen Schlüssel zu behalten.
+1109	Prüft bei Anthropic, ob der eingegebene – oder, bei leerem Feld, der gespeicherte – Schlüssel gültig ist und das gewählte Modell nutzen darf. Es wird kein Text gesendet, und es entstehen keine Kosten.
+1110	Schlüssel wird bei Anthropic geprüft …
+1111	Neuer Schlüssel wird nach dem Eingeben geprüft und beim Speichern verschlüsselt abgelegt.
+1112	Der API-Schlüssel wurde nicht gespeichert:
+1113	API-Schlüssel
+1114	Der API-Schlüssel konnte nicht geprüft werden:
+1115	Trotzdem speichern?
+1116	Bitte den Schlüssel korrigieren – oder das Feld leeren, um den bisherigen zu behalten.
+1117	Audit (Knopf neben „Ordner wählen…“): zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Vorher klappen die Audit-Kriterien auf; gestartet wird mit „OK – Audit starten“. Ändert nichts.
+1118	Zugriffsprüfung (Einstellung im Zahnradfenster): Das Audit öffnet zusätzlich jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.
+1119	Audit-Kriterien: Archivziele, Profil, Grenzwerte und Ablageordner sind zugeklappt; die Zeile zeigt nur die geltenden Werte. „Audit“ klappt sie zur Bestätigung auf, „Ändern…“ zum Anpassen ohne neues Audit; „Abbrechen“ stellt den vorherigen Stand wieder her.
+1120	Gespeicherte Befundliste: Das Ergebnis des Audits wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.
+1121	Ergebnisdatei: Der Dateiname in der Statuszeile ist anklickbar und öffnet die Datei; die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.
+1122	Zahnrad: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel (wird beim Eingeben und Speichern bei Anthropic geprüft) und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.
+1123	① Archivdaten
+1124	② Audit-Kriterien
+1125	Einstellungen: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgaben, KI-Schlüssel und Ordner für die Ergebnisdateien.
+1126	Liest den Ordner neu ein und zeigt alles, was am Archivziel Probleme macht: Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner, nur online vorhandene Dateien. Ändert nichts.\n\nZuerst klappen die Audit-Kriterien auf (Archivziele und Grenzwerte); mit „OK – Audit starten“ geht es los.
+1127	Kriterien, mit denen das Audit prüft. Anklicken, um sie anzusehen oder zu ändern.
+1128	Beim Audit wird zusätzlich jede Datei probeweise geöffnet. Ein- und ausschalten unter dem Zahnrad.
+1129	Ändern…
+1130	Klappt die Audit-Kriterien auf. Änderungen wirken sofort auf die angezeigte Befundliste – ohne neues Einlesen.
+1131	OK – Audit starten
+1132	Übernimmt die Kriterien, klappt sie zu und startet das Audit. Das Audit liest den Ordner neu ein und ändert nichts.
+1133	Übernehmen
+1134	Übernimmt die Kriterien und klappt sie zu. Eine angezeigte Befundliste ist bereits angepasst – ohne neues Einlesen.
+1135	Stellt die Kriterien wieder so her, wie sie beim Aufklappen waren, und klappt sie zu.
+1136	Die Kriterien des Audits: wohin die Daten später archiviert werden und welche Grenzen dort gelten. Jedes angekreuzte Ziel bringt seine Grenzen mit (Dateigröße, Pfadlänge, Ordnertiefe); bei mehreren Zielen gilt jeweils die strengste Grenze. Neben jedem Grenzwert steht, woher er kommt (Mauszeiger darauf zeigt die Berechnung). Von Hand geänderte Werte sind gelb markiert; ↺ stellt den berechneten Wert wieder her.\n\nZugeklappt zeigt die Zeile nur die geltenden Werte; anklicken klappt sie auf. Die Grenzwerte gelten auch für die Funktionen unter ③.
+1137	Probleme aus dem Audit beheben oder weitere Prüfungen starten: erst die Funktion wählen, dann die dazu passenden Optionen setzen und starten. Die Optionen und der Quarantäne-Ordner erscheinen nur, wenn sie für die gewählte Funktion gelten. Weitere, seltener gebrauchte Funktionen öffnet „Weitere Funktionen anzeigen…“ in der Auswahl.
+1138	Ordner eingeben, einfügen, hierher ziehen oder über „Ordner wählen…“ auswählen – dann „Audit“ drücken.
+1139	① Archivdaten wählen – eintippen, aus dem Explorer hierher ziehen oder „Ordner wählen…“
+1140	② „Audit“ drücken, die Audit-Kriterien prüfen und mit „OK – Audit starten“ bestätigen
+1141	③ Gefundene Probleme mit einer Funktion beheben – oder mit der rechten Maustaste in der Liste
+1142	Das Audit ändert nichts. Änderungen gibt es nur über ③, und auch dort erst nach Rückfrage.
+1143	Im Ordner anzeigen
+1144	Das Audit liest den Ordner neu ein und ändert nichts.
+1145	Zugriffsprüfung jeder Datei: an (Zahnrad).
+1146	Zugriffsprüfung jeder Datei: aus (Zahnrad).
+1147	Änderungen wirken sofort auf die angezeigte Befundliste – ohne neues Einlesen. „Abbrechen“ stellt den vorherigen Stand wieder her.
+1148	Kein Archivziel angekreuzt
+1149	Archivziel: {0}
+1150	Pfad {0}
+1151	Name {0}
+1152	Datei {0} GB
+1153	{0} je Ordner
+1154	Tiefe {0}
+1155	Ablageordner: {0}
+1156	Profil: {0}
+1157	mit Zugriffsprüfung
+1158	Anklicken, um die Kriterien anzusehen oder zu ändern.
+1159	Zeigt, was das Programm gerade tut. Nach einem Lauf steht hier der Name der Ergebnisdatei: Anklicken öffnet sie, die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.
+1160	Die Datei gibt es nicht mehr:\r\n{0}
+1161	Ergebnisdatei
+1162	Die Befundliste passt nicht mehr zu den Grenzwerten – zum Aktualisieren „Audit“ ausführen.
+1163	Gespeicherte Befundliste vom {0} geladen und mit den aktuellen Grenzwerten neu bewertet – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.
+1164	Gespeicherte Befundliste vom {0} geladen – ohne neues Einlesen. Zum Aktualisieren „Audit“ ausführen.
+1165	status
+1166	critcancel
+1167	crit
+1168	critedit
+1169	Das ist nur in einer Befundliste möglich, nicht in einer Ergebnisliste.\r\n\r\nBitte zuerst ein „Audit“ durchführen.
+1170	keycheck
+1171	model

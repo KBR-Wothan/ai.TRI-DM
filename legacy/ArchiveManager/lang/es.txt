@@ -142,7 +142,6 @@
 203	Muestra todos los archivos que superan «Tamaño máx. de archivo» (p. ej. más de 4 GB en FAT32 o 250 GB en OneDrive) y permite eliminarlos uno a uno o moverlos a otro lugar. Al mover a otra unidad, el archivo se copia, se compara mediante suma de comprobación SHA-256 y solo entonces se quita el original.
 204	Deshacer…
 206	Resultado de la última ejecución: cuántos archivos y carpetas se comprobaron y cuántos hallazgos hubo.
-207	Escriba, pegue o arrastre aquí una carpeta, o elíjala con «Elegir carpeta…»; después inicie una función.
 208	Categoría
 209	Problema / acción
 210	Cantidad
@@ -150,7 +149,6 @@
 212	Listo
 213	Cancelando …
 214	Cancela la operación en curso. Los cambios ya realizados se mantienen y figuran en el archivo CSV.
-215	Muestra lo que el programa está haciendo y, tras una ejecución, dónde se guardó el CSV de resultados.
 216	Tipo de hallazgo
 217	Problema exacto. Haga clic en una fila para ver a la derecha solo estos hallazgos.
 218	Número de archivos y carpetas afectados
@@ -171,7 +169,6 @@
 234	Falta la carpeta
 235	La operación terminó por un error:
 236	Leer (comprobación a fondo)
-237	Comprobar problemas de archivado
 238	Eliminar archivos basura
 239	Reparar nombres
 240	Acortar rutas demasiado largas
@@ -409,7 +406,6 @@
 590	Se eliminan también los archivos de 0 bytes. Estos archivos suelen surgir de copias o guardados interrumpidos y entonces no tienen valor. Cuidado: algunos son intencionados, p. ej. marcadores de posición como .gitkeep o archivos de marca de programas.
 592	Inicia la función elegida:
 593	Primero elija una función a la izquierda.
-595	Esto solo es posible en una lista de hallazgos, no en una lista de resultados.\r\n\r\nEjecute primero «Comprobar problemas de archivado».
 597	La carpeta que se comprueba y se limpia, con todas sus subcarpetas. Escríbala, péguela, arrástrela aquí desde el Explorador o elíjala con «Elegir carpeta…». También se admiten rutas de red (\\\\Servidor\\Recurso). La flecha a la derecha del campo ofrece las diez últimas carpetas leídas.
 598	Comparando inicio y final de archivos del mismo tamaño … {0} de {1}
 599	Comparando contenidos completos …
@@ -455,7 +451,6 @@
 705	Tras renombrar, los vínculos de Excel entre libros, los hipervínculos en archivos de Word, Excel y PowerPoint (.xlsx, .docx, .pptx, etc.) y los accesos directos (.lnk, .url) de la carpeta que apuntaban a archivos o carpetas renombrados se cambian a los nombres nuevos.\nCada documento modificado se guarda antes sin cambios en la carpeta de cuarentena; «Deshacer…» lo restaura.\nNo incluidos: formatos antiguos (.xls, .doc), archivos protegidos con contraseña y referencias desde fuera de la carpeta.
 706	Leer también archivos guardados solo en línea
 707	Desactivado: los archivos que solo están en la nube (marcadores de OneDrive, icono de nube) se omiten y se notifican como «no comprobados».\nActivado: se leen; Windows descarga cada uno de estos archivos. Esto puede tardar mucho y ocupar mucho espacio.
-708	Vuelve a examinar la carpeta y muestra todo lo que causa problemas en el destino de archivado elegido: archivos basura, nombres no permitidos, rutas y nombres demasiado largos, archivos demasiado grandes, carpetas sobrecargadas o anidadas en exceso, carpetas vacías, archivos disponibles solo en línea. No cambia nada.
 709	Comprobar archivos protegidos o dañados
 710	Lee el inicio (en PDF también el final) de cada archivo y notifica lo que más adelante no se podrá abrir en el archivo:\n• archivos de Office, OpenDocument y ZIP con contraseña\n• PDF cifrados (contraseña o protección de permisos; PDF/A lo prohíbe)\n• archivos de Office dañados y archivos compuestos solo por bytes nulos\n• archivos cuyo contenido no corresponde a la extensión (p. ej. un «PDF» que no lo es)\nNo cambia nada. Los archivos disponibles solo en línea se omiten, salvo que esté marcada la opción correspondiente.
 711	Comprobar referencias a archivos
@@ -610,25 +605,16 @@
 912	Límites: junto a cada valor se indica de dónde procede (← destino de archivado, predeterminado o manual). Los valores cambiados a mano se marcan en amarillo; ↺ restaura el valor calculado. «ⓘ Resumen» muestra los límites de todos los destinos de archivado.
 913	Lista de funciones: al principio solo se muestran las funciones de uso frecuente; «Mostrar más funciones…» las muestra todas agrupadas por tarea (de forma permanente: rueda dentada). Junto al botón de inicio se indica si la función cambia algo.
 914	Acción rápida: si a la izquierda en el resumen selecciona p. ej. «Nombre de archivo demasiado largo», arriba aparece un botón que procesa exactamente esos hallazgos.
-915	① Carpeta
-916	② Destino de archivado
 917	③ Función
-918	Ajustes: idioma, carpeta de cuarentena y su comportamiento, valores predeterminados y carpeta de los archivos de resultados.
 919	ⓘ Resumen
 920	Muestra en una tabla qué límites tiene cada destino de archivado y cuáles adopta el programa como límites.
 921	Guarda los destinos de archivado marcados y todos los límites con un nombre, p. ej. «Repositorio de proyecto SharePoint» o «Memoria USB cliente». Escriba un nombre y guárdelo con «⋯»; al seleccionar un perfil guardado se carga de inmediato. El último perfil cargado se aplica también en el próximo inicio.
 922	Guardar con el nombre introducido
 923	Eliminar el perfil seleccionado
 924	Guardar o eliminar perfil.
-925	Dónde se archivarán los datos más adelante. Cada destino marcado aporta sus límites (tamaño de archivo, longitud de ruta, profundidad de carpetas); con varios destinos se aplica el límite más estricto. Junto a cada límite se indica de dónde procede (pase el ratón por encima para ver el cálculo). Los valores cambiados a mano se marcan en amarillo; ↺ restaura el valor calculado.
 926	Ejecutar…
-927	Primero elija la función, luego ajuste las opciones correspondientes e inicie. Las opciones y la carpeta de cuarentena solo aparecen si se aplican a la función elegida. Las demás funciones, de uso menos frecuente, se abren con «Mostrar más funciones…» en la lista.
 928	Ejecuta la acción adecuada para los hallazgos seleccionados a la izquierda, con vista previa o confirmación, igual que con el botón derecho del ratón en la lista.
 929	Cómo funciona:
-930	① Elegir carpeta: escribirla, arrastrarla aquí desde el Explorador o «Elegir carpeta…»
-931	② Marcar el destino de archivado: los límites se derivan de él
-932	③ Elegir función, ajustar opciones e iniciar
-933	Consejo: empezar con «Comprobar problemas de archivado»; no cambia nada.
 934	Restablece el valor que resulta de los destinos de archivado marcados.
 935	manual
 936	Cambiado a mano. Los destinos de archivado darían {0}.
@@ -646,7 +632,6 @@
 949	Mostrar más funciones…
 950	Mostrar menos funciones
 951	Deshace los cambios de una ejecución anterior mediante su archivo de resultados.
-952	Vuelve a leer la carpeta y muestra todo lo que causa problemas en el destino de archivado elegido.
 953	Encuentra archivos con contraseña, PDF cifrados, archivos dañados y archivos cuyo contenido no coincide con la extensión.
 954	Enumera vínculos de Excel, hipervínculos y accesos directos y, si se desea, repara referencias que no llevan a ninguna parte.
 955	Encuentra archivos con exactamente el mismo contenido; usted elige qué copia se queda.
@@ -691,15 +676,10 @@
 994	Mover estas {0} carpetas vacías a cuarentena…
 1006	CSS ArchiveManager prepara los datos para su archivado: en la nube, en un NAS o en otro sistema de archivos. Las carpetas que han crecido durante años contienen archivos basura, nombres no válidos, rutas demasiado largas, archivos demasiado grandes o duplicados, carpetas vacías o anidadas a demasiada profundidad, archivos con contraseña o dañados y vínculos que tras el traslado no llevan a ninguna parte. Al subir o copiar, esto provoca errores, sincronizaciones interrumpidas o archivos que faltan sin que nadie lo note. El programa detecta estos problemas de antemano, los explica y los corrige si se desea. Después, una lista de sumas de comprobación demuestra que el archivo ha llegado al destino completo y sin cambios.
 1007	Principio: primero comprobar, después cambiar. Cada cambio se registra en un archivo de resultados (CSV). Los cambios de nombre, los movimientos, la cuarentena y los vínculos ajustados se pueden deshacer; los archivos y carpetas eliminados definitivamente, no.
-1008	Comprobar problemas de archivado: muestra todo lo que causa problemas en el destino de archivado elegido: archivos basura, nombres no válidos, rutas y nombres demasiado largos, archivos demasiado grandes, carpetas saturadas o anidadas a demasiada profundidad, carpetas vacías y archivos que solo existen en línea (p. ej. marcadores de posición de OneDrive). No cambia nada.
 1009	Buscar archivos con contenido idéntico: encuentra duplicados mediante SHA-256. En cada grupo usted decide qué archivo se queda, a mano o según una regla (el más antiguo, el más reciente, la ruta más corta); los demás van a cuarentena o se eliminan definitivamente.
 1010	Uso
 1011	Eliminar definitivamente: allí donde se quitan archivos o carpetas, pueden eliminarse definitivamente en lugar de moverse a cuarentena (opción «Eliminar definitivamente»). No se puede deshacer.
-1012	Lista de hallazgos guardada: el resultado de la lectura se guarda por carpeta y vuelve a estar disponible de inmediato tras reiniciar; los cambios se van registrando en ella.
-1014	Comprobación de acceso (opción de «Comprobar problemas de archivado»): abre a modo de prueba cada archivo y carpeta e informa de lo que ya no existe, está en uso, no se puede leer o no se puede modificar. Más lenta; recomendable antes de cambios importantes.
-1015	Comprobar también el acceso a cada archivo (más lento)
 1017	Activado: cada archivo y carpeta se abre a modo de prueba para leer, modificar y eliminar. Se informa de todo lo que ya no existe, está en uso en ese momento (p. ej. abierto en Excel), no se puede leer, es de solo lectura o no se puede modificar. Recomendable antes de cambios de nombre o eliminaciones importantes: así esos archivos aparecen antes y no a mitad del proceso. Tarda bastante más, sobre todo en unidades de red.\nDesactivado: solo se comprueban nombres, tamaños, rutas y estructura de carpetas.
-1018	Lista de hallazgos guardada del {0} cargada – sin volver a leer. Para actualizar, ejecute «Comprobar problemas de archivado».
 1019	Sugerencia de la IA
 1039	No hay ninguna clave API de Claude guardada. Introdúzcala en la rueda dentada o defina la variable de entorno ANTHROPIC_API_KEY.
 1040	Pidiendo sugerencias a Claude … {0} de {1}
@@ -710,21 +690,18 @@
 1045	Sin conexión con Claude:
 1046	Acortamiento con IA (Claude)
 1047	Clave API:
-1048	Clave para la API de Claude de Anthropic (empieza por «sk-ant-»). Se guarda cifrada y solo puede volver a leerse con su cuenta de Windows en este equipo. Déjelo vacío para conservar la clave actual.
 1049	Quitar clave
 1050	Quita la clave guardada al guardar.
 1051	Modelo:
 1052	claude-opus-5-5: las mejores sugerencias (predeterminado).\nclaude-sonnet-5-5: más rápido y económico.\nclaude-haiku-5-5: el más económico, para muchísimos nombres.
 1053	La clave se obtiene en la Claude Console (platform.claude.com) en «API Keys».
 1054	La facturación se realiza a través de su cuenta de Anthropic.
-1055	La nueva clave se guardará cifrada al guardar.
 1056	Se quitará la clave guardada; después se aplicará la variable de entorno ANTHROPIC_API_KEY.
 1057	Se quitará la clave guardada; después el acortamiento con IA no estará disponible.
 1058	Hay una clave guardada (cifrada para su cuenta de Windows).
 1059	Se usa la variable de entorno ANTHROPIC_API_KEY.
 1060	No hay clave guardada; el acortamiento con IA no está disponible.
 1061	Acortar con IA (Claude): los nombres que las reglas solo podrían acortar cortándolos los acorta, si se desea, de forma coherente Claude de Anthropic. Tras la confirmación solo se envían los nombres y el nombre de la carpeta correspondiente; cada sugerencia se comprueba y se marca en la vista previa. Requiere una clave API propia (rueda dentada).
-1062	Engranaje: idioma, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones», clave API y modelo para el acortamiento con IA y la carpeta de los archivos de resultados.
 1063	Acortar con IA (Claude)
 1065	Activado: los nombres que no pueden acortarse lo suficiente con la lista de abreviaturas, las fechas y las palabras de relleno no se cortan sin más, sino que Claude (Anthropic) los acorta de forma coherente.\nAntes de enviar, el programa pide confirmación. Solo se envían esos nombres y el nombre de la carpeta correspondiente, sin contenido de archivos ni rutas completas. El programa comprueba cada sugerencia y la muestra en la vista previa con la nota «Sugerencia de la IA».\nRequisito: una clave API de Anthropic (rueda dentada). La facturación se realiza a través de esa cuenta.
 1066	{0} nombres solo pueden acortarse con las reglas cortándolos.
@@ -737,9 +714,79 @@
 1077	Muestra solo los hallazgos de las categorías marcadas: basura, problema de nombre, estructura o aviso. Se pueden marcar varias; «(todos)» quita el filtro.
 1078	Muestra solo los hallazgos con los problemas marcados, p. ej. «Nombre de archivo demasiado largo» y «Ruta demasiado larga». Se pueden marcar varios; «(todos)» quita el filtro.
 1079	Muestra solo los hallazgos con las extensiones de archivo marcadas. Se pueden marcar varias; «(todos)» quita el filtro.
-1080	La lista de hallazgos ya no coincide con los límites; para actualizarla, ejecute «Comprobar problemas de archivado».
 1081	Reevaluando la lista de hallazgos con los límites modificados …
 1082	reevaluada con los límites modificados
 1083	Reevaluada con los límites modificados, sin volver a leer: {0} → {1} hallazgos.
-1084	Lista de hallazgos guardada del {0} cargada y reevaluada con los límites actuales, sin volver a leer. Para actualizar, ejecute «Comprobar problemas de archivado».
 1090	Cambiar límites después: si se cambian los límites, los destinos de archivado o la carpeta de almacenamiento, el programa reevalúa de inmediato la lista de hallazgos, sin volver a leer la carpeta. Los filtros y el orden se conservan.
+1092	No se ha introducido ninguna clave API.
+1093	La clave contiene espacios o saltos de línea; pegue solo la clave.
+1095	Esta no es una clave API de Anthropic; empieza por «sk-ant-».
+1097	Esta es una clave de administrador. Para el acortamiento con IA se necesita una clave API normal (empieza por «sk-ant-api»).
+1098	La clave es demasiado corta; péguela completa.
+1099	Clave válida: el modelo {0} está disponible.
+1100	Anthropic ha rechazado la clave: no es válida, está incompleta o ha sido revocada.
+1101	La clave no tiene permiso para el modelo {0}.
+1102	La clave es válida, pero el modelo {0} no está disponible para esta cuenta. Elija otro modelo.
+1103	Clave válida (Anthropic informa en este momento de muchas solicitudes).
+1104	Anthropic informa de un error:
+1105	Sin conexión con Anthropic:
+1106	Auditoría
+1107	En la auditoría, comprobar también el acceso a cada archivo (más lento)
+1108	Clave para la API de Claude de Anthropic (empieza por «sk-ant-»). Tras introducirla se comprueba con Anthropic, se guarda cifrada y solo puede volver a leerse con su cuenta de Windows en este equipo. Déjelo vacío para conservar la clave anterior.
+1109	Comprueba con Anthropic si la clave introducida –o, si el campo está vacío, la guardada– es válida y puede usar el modelo elegido. No se envía ningún texto y no genera costes.
+1110	Comprobando la clave con Anthropic …
+1111	La nueva clave se comprueba tras introducirla y se guarda cifrada al guardar.
+1112	La clave API no se ha guardado:
+1113	Clave API
+1114	No se ha podido comprobar la clave API:
+1115	¿Guardar de todos modos?
+1116	Corrija la clave, o vacíe el campo para conservar la anterior.
+1117	Auditoría (botón junto a «Elegir carpeta…»): muestra todo lo que causa problemas en el destino de archivado elegido: basura, nombres no permitidos, rutas y nombres demasiado largos, archivos demasiado grandes, carpetas saturadas o anidadas demasiado profundamente, carpetas vacías y archivos disponibles solo en línea (p. ej., marcadores de posición de OneDrive). Primero se despliegan los criterios de auditoría; se inicia con «OK – iniciar auditoría». No cambia nada.
+1118	Comprobación de acceso (ajuste en la ventana de la rueda dentada): la auditoría abre además a modo de prueba cada archivo y carpeta e informa de lo que ya no existe, está en uso, no se puede leer o no se puede modificar. Más lenta; recomendable antes de cambios importantes.
+1119	Criterios de auditoría: destinos de archivado, perfil, límites y carpeta de depósito están plegados; la línea muestra solo los valores vigentes. «Auditoría» los despliega para confirmarlos, «Cambiar…» para ajustarlos sin nueva auditoría; «Cancelar» restablece el estado anterior.
+1120	Lista de hallazgos guardada: el resultado de la auditoría se guarda por carpeta y vuelve a estar disponible de inmediato tras reiniciar; los cambios se van incorporando a ella.
+1121	Archivo de resultados: el nombre del archivo en la barra de estado se puede pulsar y abre el archivo; el botón derecho del ratón ofrece «Mostrar en la carpeta» y «Copiar ruta».
+1122	Rueda dentada: idioma, comprobación de acceso en la auditoría, carpeta de cuarentena y su comportamiento, valor predeterminado de «Nombre de archivo máx.», «Mostrar siempre todas las funciones», clave API (se comprueba con Anthropic al introducirla y al guardar) y modelo para el acortamiento con IA, así como la carpeta de los archivos de resultados.
+1123	① Datos a archivar
+1124	② Criterios de auditoría
+1125	Configuración: idioma, comprobación de acceso en la auditoría, carpeta de cuarentena y su comportamiento, valores predeterminados, clave de IA y carpeta de los archivos de resultados.
+1126	Vuelve a leer la carpeta y muestra todo lo que causa problemas en el destino de archivado: basura, nombres no permitidos, rutas y nombres demasiado largos, archivos demasiado grandes, carpetas saturadas o anidadas demasiado profundamente, carpetas vacías, archivos disponibles solo en línea. No cambia nada.\n\nPrimero se despliegan los criterios de auditoría (destinos de archivado y límites); «OK – iniciar auditoría» la inicia.
+1127	Criterios con los que comprueba la auditoría. Pulse para verlos o cambiarlos.
+1128	En la auditoría se abre además cada archivo a modo de prueba. Se activa y desactiva en la ventana de la rueda dentada.
+1129	Cambiar…
+1130	Despliega los criterios de auditoría. Los cambios se aplican de inmediato a la lista de hallazgos mostrada, sin volver a leer.
+1131	OK – iniciar auditoría
+1132	Aplica los criterios, los pliega e inicia la auditoría. La auditoría vuelve a leer la carpeta y no cambia nada.
+1133	Aplicar
+1134	Aplica los criterios y los pliega. Una lista de hallazgos mostrada ya está ajustada, sin volver a leer.
+1135	Restablece los criterios tal como estaban al desplegarlos y los pliega.
+1136	Los criterios de la auditoría: dónde se archivarán los datos más adelante y qué límites rigen allí. Cada destino marcado aporta sus límites (tamaño de archivo, longitud de ruta, profundidad de carpetas); con varios destinos rige el límite más estricto. Junto a cada límite se indica de dónde procede (el puntero del ratón muestra el cálculo). Los valores cambiados a mano se marcan en amarillo; ↺ restablece el valor calculado.\n\nPlegada, la línea muestra solo los valores vigentes; púlsela para desplegarla. Los límites rigen también para las funciones de ③.
+1137	Corregir los problemas encontrados por la auditoría o iniciar otras comprobaciones: primero elija la función, luego ajuste las opciones correspondientes e iníciela. Las opciones y la carpeta de cuarentena solo aparecen si se aplican a la función elegida. Otras funciones de uso menos frecuente se abren con «Mostrar más funciones…» en la lista.
+1138	Escriba, pegue o arrastre aquí una carpeta, o elíjala con «Elegir carpeta…»; luego pulse «Auditoría».
+1139	① Elegir los datos a archivar: escribir, arrastrar desde el Explorador o «Elegir carpeta…»
+1140	② Pulsar «Auditoría», revisar los criterios de auditoría y confirmar con «OK – iniciar auditoría»
+1141	③ Corregir los problemas encontrados con una función, o con el botón derecho del ratón en la lista
+1142	La auditoría no cambia nada. Los cambios solo se hacen mediante ③, y allí solo tras confirmación.
+1143	Mostrar en la carpeta
+1144	La auditoría vuelve a leer la carpeta y no cambia nada.
+1145	Comprobación de acceso de cada archivo: activada (rueda dentada).
+1146	Comprobación de acceso de cada archivo: desactivada (rueda dentada).
+1147	Los cambios se aplican de inmediato a la lista de hallazgos mostrada, sin volver a leer. «Cancelar» restablece el estado anterior.
+1148	Ningún destino de archivado marcado
+1149	Destino de archivado: {0}
+1150	Ruta {0}
+1151	Nombre {0}
+1152	Archivo {0} GB
+1153	{0} por carpeta
+1154	Profundidad {0}
+1155	Carpeta de depósito: {0}
+1156	Perfil: {0}
+1157	con comprobación de acceso
+1158	Pulse para ver o cambiar los criterios.
+1159	Muestra lo que está haciendo el programa. Tras una ejecución aparece aquí el nombre del archivo de resultados: al pulsarlo se abre; el botón derecho del ratón ofrece «Mostrar en la carpeta» y «Copiar ruta».
+1160	El archivo ya no existe:\r\n{0}
+1161	Archivo de resultados
+1162	La lista de hallazgos ya no coincide con los límites; para actualizarla, ejecute «Auditoría».
+1163	Lista de hallazgos guardada del {0} cargada y reevaluada con los límites actuales, sin volver a leer. Para actualizar, ejecute «Auditoría».
+1164	Lista de hallazgos guardada del {0} cargada, sin volver a leer. Para actualizar, ejecute «Auditoría».
+1169	Esto solo es posible en una lista de hallazgos, no en una lista de resultados.\r\n\r\nRealice primero una «Auditoría».

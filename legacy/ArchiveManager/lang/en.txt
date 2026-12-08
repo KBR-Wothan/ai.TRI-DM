@@ -142,7 +142,6 @@
 203	Shows all files above “Max. file size” (e.g. over 4 GB for FAT32 or 250 GB for OneDrive) and lets you delete each one or move it elsewhere. When moving to a different drive, the file is copied, compared by SHA-256 checksum and only then is the original removed.
 204	Undo…
 206	Result of the last run: how many files and folders were checked and how many findings there were.
-207	Type, paste or drag a folder here, or pick it with “Choose folder…” – then start a function.
 208	Category
 209	Problem / action
 210	Count
@@ -150,7 +149,6 @@
 212	Ready
 213	Cancelling …
 214	Cancels the running operation. Changes already made remain and are listed in the CSV file.
-215	Shows what the program is doing and, after a run, where the result CSV was saved.
 216	Kind of finding
 217	Exact problem. Click a row to see only these findings on the right.
 218	Number of affected files and folders
@@ -171,7 +169,6 @@
 234	Folder missing
 235	The operation was ended by an error:
 236	Read in (deep check)
-237	Check for archive problems
 238	Remove junk files
 239	Repair names
 240	Shorten overlong paths
@@ -409,7 +406,6 @@
 590	Also deletes files with 0 bytes. Such files often result from aborted copy or save operations and are then worthless. Caution: some are intentional, e.g. placeholders such as .gitkeep or marker files of programs.
 592	Starts the chosen function:
 593	First choose a function on the left.
-595	This is only possible in a list of findings, not in a list of results.\r\n\r\nPlease run “Check for archive problems” first.
 597	The folder that is checked and cleaned up, including all subfolders. Type it, paste it, drag it here from Explorer or pick it with “Choose folder…”. Network paths (\\\\Server\\Share) work too. The arrow at the right of the field offers the ten most recently read folders.
 598	Comparing start and end of files of equal size … {0} of {1}
 599	Comparing complete contents …
@@ -455,7 +451,6 @@
 705	After renaming, Excel links between workbooks, hyperlinks in Word, Excel and PowerPoint files (.xlsx, .docx, .pptx etc.) and shortcuts (.lnk, .url) in the folder that pointed to renamed files or folders are switched to the new names.\nEach changed document is first saved unchanged to the quarantine folder; “Undo…” restores it.\nNot covered: old formats (.xls, .doc), password-protected files and references from outside the folder.
 706	Also read files stored only online
 707	Off: files that are only in the cloud (OneDrive placeholders, cloud icon) are skipped and reported as “not checked”.\nOn: they are read – Windows downloads each of these files. This can take a very long time and use a lot of storage space.
-708	Searches the folder again and shows everything that causes problems at the chosen archive target: junk files, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders, files available only online. Changes nothing.
 709	Check for protected or damaged files
 710	Reads the beginning (for PDF also the end) of each file and reports what can no longer be opened in the archive later:\n• Office, OpenDocument and ZIP files with a password\n• encrypted PDFs (password or permission protection – PDF/A forbids this)\n• damaged Office files and files consisting only of null bytes\n• files whose content does not match the extension (e.g. a “PDF” that is not one)\nChanges nothing. Files available only online are skipped unless the corresponding option is ticked.
 711	Check references to files
@@ -610,25 +605,16 @@
 912	Limits: next to each value it says where it comes from (← archive target, default or manual). Values changed by hand are marked yellow; ↺ restores the calculated value. “ⓘ Overview” shows the limits of all archive targets.
 913	Function list: at first only the frequently used functions are shown; “Show more functions…” shows all of them grouped by task (permanently: gear). Next to the start button it says whether the function changes anything.
 914	Quick action: if you select e.g. “Overlong file name” in the overview on the left, a button appears above that processes exactly these findings.
-915	① Folder
-916	② Archive target
 917	③ Function
-918	Settings: language, quarantine folder and its behaviour, defaults and folder for the result files.
 919	ⓘ Overview
 920	Shows in a table which limits each archive target has and which of them the program adopts as limits.
 921	Saves the ticked archive targets and all limits under a name, e.g. “SharePoint project storage” or “USB stick customer”. Type a name and save it via “⋯”; selecting a saved profile loads it immediately. The last loaded profile also applies at the next program start.
 922	Save under the entered name
 923	Delete selected profile
 924	Save or delete profile.
-925	Where the data will be archived later. Every ticked target brings its limits (file size, path length, folder depth); with several targets the strictest limit applies. Next to each limit it says where it comes from (hover to see the calculation). Values changed by hand are marked yellow; ↺ restores the calculated value.
 926	Execute…
-927	First choose the function, then set the matching options and start. The options and the quarantine folder only appear if they apply to the chosen function. Further, less frequently used functions are opened by “Show more functions…” in the list.
 928	Runs the matching action for the findings selected on the left – with preview or confirmation, exactly as via the right mouse button in the list.
 929	How it works:
-930	① Choose folder – type it, drag it here from Explorer or “Choose folder…”
-931	② Tick the archive target – the limits follow from it
-932	③ Choose function, set options and start
-933	Tip: start with “Check for archive problems” – it changes nothing.
 934	Resets the value to the one that follows from the ticked archive targets.
 935	manual
 936	Changed by hand. The archive targets would give {0}.
@@ -646,7 +632,6 @@
 949	Show more functions…
 950	Show fewer functions
 951	Reverts the changes of an earlier run using its result file.
-952	Rereads the folder and shows everything that causes problems at the chosen archive target.
 953	Finds password-protected files, encrypted PDFs, damaged files and files whose content does not match the extension.
 954	Lists Excel links, hyperlinks and shortcut files and, on request, repairs references that point nowhere.
 955	Finds files with exactly the same content; you choose which copy stays.
@@ -691,15 +676,10 @@
 994	Move these {0} empty folders to quarantine…
 1006	CSS ArchiveManager prepares data for archiving – in the cloud, on a NAS or on another file system. Folders that have grown over years contain junk files, invalid names, overlong paths, oversized and duplicate files, empty or too deeply nested folders, password-protected or damaged files, and links that point nowhere after the move. During upload or copying this causes errors, aborted synchronisation or files that go missing unnoticed. The program finds these problems in advance, explains them and fixes them if you want. A checksum list then proves that the archive arrived at the target complete and unchanged.
 1007	Principle: check first, change afterwards. Every change is logged in a result file (CSV). Renames, moves, quarantine and adjusted links can be undone – permanently deleted files and folders cannot.
-1008	Check for archive problems: shows everything that causes problems at the selected archive target – junk files, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders and files that exist only online (e.g. OneDrive placeholders). Changes nothing.
 1009	Find files with identical content: finds duplicates via SHA-256. For each group you decide which file stays – by hand or by rule (oldest, newest, shortest path); the others go to quarantine or are deleted permanently.
 1010	Using the program
 1011	Delete permanently: wherever files or folders are removed, they can be deleted permanently instead of being moved to quarantine (option “Delete permanently”). This cannot be undone.
-1012	Saved findings list: the result of reading in is saved per folder and is available again immediately after a restart; changes are recorded in it.
-1014	Access check (option for “Check for archive problems”): opens every file and folder on a trial basis and reports what no longer exists, is in use, cannot be read or cannot be changed. Slower; recommended before larger changes.
-1015	Also check access to every file (slower)
 1017	On: every file and folder is opened on a trial basis for reading, changing and deleting. Reported is whatever no longer exists, is currently in use (e.g. open in Excel), cannot be read, is read-only or cannot be changed. Recommended before larger renames or deletions – such files then show up beforehand and not halfway through the run. Takes considerably longer, especially on network drives.\nOff: only names, sizes, paths and folder structure are checked.
-1018	Stored list of findings from {0} loaded – without reading again. To refresh, run “Check for archive problems”.
 1019	AI suggestion
 1039	No API key for Claude stored. Please enter it under the gear icon or set the environment variable ANTHROPIC_API_KEY.
 1040	Asking Claude for suggestions … {0} of {1}
@@ -710,21 +690,18 @@
 1045	No connection to Claude:
 1046	AI shortening (Claude)
 1047	API key:
-1048	Key for Anthropic's Claude API (starts with “sk-ant-”). It is stored encrypted and can only be read again with your Windows account on this computer. Leave empty to keep the current key.
 1049	Remove key
 1050	Removes the stored key when saving.
 1051	Model:
 1052	claude-opus-5-5: best suggestions (default).\nclaude-sonnet-5-5: faster and cheaper.\nclaude-haiku-5-5: cheapest, for very many names.
 1053	You get the key in the Claude Console (platform.claude.com) under “API Keys”.
 1054	Billing is through your Anthropic account.
-1055	The new key will be stored encrypted when saving.
 1056	The stored key will be removed – the environment variable ANTHROPIC_API_KEY then applies.
 1057	The stored key will be removed – AI shortening is then not available.
 1058	A key is stored (encrypted for your Windows account).
 1059	The environment variable ANTHROPIC_API_KEY is used.
 1060	No key stored – AI shortening is not available.
 1061	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Anthropic's Claude. After confirmation only the names and the respective folder name are sent; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
-1062	Gear: language, quarantine folder and its behaviour, default for “Max. file name”, “Always show all functions”, API key and model for AI shortening, and the folder for result files.
 1063	Shorten with AI (Claude)
 1065	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and shown in the preview with the note “AI suggestion”.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1066	{0} names can only be shortened with the rules by cutting them off.
@@ -737,9 +714,79 @@
 1077	Shows only findings of the ticked categories: junk, name problem, structure or note. Several ticks are possible; “(all)” removes the filter.
 1078	Shows only findings with the ticked problems, e.g. “Overlong file name” and “Overlong path”. Several ticks are possible; “(all)” removes the filter.
 1079	Shows only findings with the ticked file extensions. Several ticks are possible; “(all)” removes the filter.
-1080	The list of findings no longer matches the limits – to update it, run “Check for archive problems”.
 1081	Re-evaluating the list of findings with the changed limits …
 1082	re-evaluated with changed limits
 1083	Re-evaluated with the changed limits – without reading again: {0} → {1} findings.
-1084	Stored list of findings from {0} loaded and re-evaluated with the current limits – without reading again. To refresh, run “Check for archive problems”.
 1090	Changing limits afterwards: when limits, archive targets or the storage folder are changed, the program re-evaluates the list of findings immediately – without reading the folder again. Filters and sorting are kept.
+1092	No API key entered.
+1093	The key contains spaces or line breaks – please paste only the key itself.
+1095	This is not an Anthropic API key – it starts with “sk-ant-”.
+1097	This is an admin key. AI shortening needs a regular API key (starts with “sk-ant-api”).
+1098	The key is too short – please paste it completely.
+1099	Key valid – model {0} is available.
+1100	Anthropic rejected the key – it is invalid, incomplete or has been revoked.
+1101	The key has no permission for model {0}.
+1102	The key is valid, but model {0} is not available for this account. Please choose another model.
+1103	Key valid (Anthropic currently reports many requests).
+1104	Anthropic reports an error:
+1105	No connection to Anthropic:
+1106	Audit
+1107	Also check access to every file during the audit (slower)
+1108	Key for Anthropic's Claude API (starts with “sk-ant-”). After entry it is checked with Anthropic, stored encrypted and can only be read again with your Windows account on this computer. Leave empty to keep the previous key.
+1109	Checks with Anthropic whether the entered key – or, if the field is empty, the stored key – is valid and may use the selected model. No text is sent and there are no costs.
+1110	Checking the key with Anthropic …
+1111	The new key is checked after entry and stored encrypted when saving.
+1112	The API key was not saved:
+1113	API key
+1114	The API key could not be checked:
+1115	Save anyway?
+1116	Please correct the key – or clear the field to keep the previous one.
+1117	Audit (button next to “Choose folder…”): shows everything that causes problems at the selected archive target – junk, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders and online-only files (e.g. OneDrive placeholders). First the audit criteria expand; it starts with “OK – start audit”. Changes nothing.
+1118	Access check (setting in the gear window): the audit additionally opens every file and folder on a trial basis and reports what no longer exists, is in use, cannot be read or cannot be changed. Slower; recommended before larger changes.
+1119	Audit criteria: archive targets, profile, limits and storage folder are collapsed; the line shows only the values in effect. “Audit” expands them for confirmation, “Change…” for adjusting without a new audit; “Cancel” restores the previous state.
+1120	Stored list of findings: the result of the audit is stored per folder and is available again immediately after a restart; changes are carried forward in it.
+1121	Result file: the file name in the status bar can be clicked and opens the file; the right mouse button offers “Show in folder” and “Copy path”.
+1122	Gear: language, access check during the audit, quarantine folder and its behaviour, default for “Max. file name”, “Always show all functions”, API key (checked with Anthropic on entry and when saving) and model for AI shortening, and the folder for result files.
+1123	① Archive data
+1124	② Audit criteria
+1125	Settings: language, access check during the audit, quarantine folder and its behaviour, defaults, AI key and folder for result files.
+1126	Reads the folder again and shows everything that causes problems at the archive target: junk, invalid names, overlong paths and names, oversized files, overfull and too deeply nested folders, empty folders, online-only files. Changes nothing.\n\nFirst the audit criteria expand (archive targets and limits); “OK – start audit” starts it.
+1127	Criteria the audit checks against. Click to view or change them.
+1128	During the audit every file is also opened on a trial basis. Switch on and off in the gear window.
+1129	Change…
+1130	Expands the audit criteria. Changes take effect immediately on the displayed list of findings – without reading again.
+1131	OK – start audit
+1132	Applies the criteria, collapses them and starts the audit. The audit reads the folder again and changes nothing.
+1133	Apply
+1134	Applies the criteria and collapses them. A displayed list of findings has already been adjusted – without reading again.
+1135	Restores the criteria to how they were when expanded, and collapses them.
+1136	The audit criteria: where the data will be archived later and which limits apply there. Each ticked target brings its limits (file size, path length, folder depth); with several targets the strictest limit applies. Next to each limit it says where it comes from (hover to see the calculation). Values changed by hand are marked yellow; ↺ restores the calculated value.\n\nCollapsed, the line shows only the values in effect; click to expand it. The limits also apply to the functions under ③.
+1137	Fix problems found by the audit or start further checks: first choose the function, then set the matching options and start. The options and the quarantine folder only appear if they apply to the selected function. Further, less frequently used functions are opened by “Show more functions…” in the list.
+1138	Type, paste or drag a folder here, or select it via “Choose folder…” – then press “Audit”.
+1139	① Choose archive data – type it, drag it here from Explorer or “Choose folder…”
+1140	② Press “Audit”, check the audit criteria and confirm with “OK – start audit”
+1141	③ Fix the problems found with a function – or with the right mouse button in the list
+1142	The audit changes nothing. Changes are only made via ③, and there only after confirmation.
+1143	Show in folder
+1144	The audit reads the folder again and changes nothing.
+1145	Access check of every file: on (gear).
+1146	Access check of every file: off (gear).
+1147	Changes take effect immediately on the displayed list of findings – without reading again. “Cancel” restores the previous state.
+1148	No archive target ticked
+1149	Archive target: {0}
+1150	Path {0}
+1151	Name {0}
+1152	File {0} GB
+1153	{0} per folder
+1154	Depth {0}
+1155	Storage folder: {0}
+1156	Profile: {0}
+1157	with access check
+1158	Click to view or change the criteria.
+1159	Shows what the program is doing. After a run the name of the result file appears here: clicking opens it, the right mouse button offers “Show in folder” and “Copy path”.
+1160	The file no longer exists:\r\n{0}
+1161	Result file
+1162	The list of findings no longer matches the limits – to update it, run “Audit”.
+1163	Stored list of findings from {0} loaded and re-evaluated with the current limits – without reading again. To refresh, run “Audit”.
+1164	Stored list of findings from {0} loaded – without reading again. To refresh, run “Audit”.
+1169	This is only possible in a list of findings, not in a result list.\r\n\r\nPlease run an “Audit” first.

@@ -10,12 +10,19 @@ namespace ToxArchiv
     {
         readonly ComboBox cbLang = new ComboBox();
         readonly TextBox txtQuar = new TextBox(), txtCsv = new TextBox();
-        readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox();
+        readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox();
         readonly NumericUpDown numName = new NumericUpDown();
         readonly TextBox txtKey = new TextBox();
         readonly Label lblKeyState = new Label();
         readonly ComboBox cbModel = new ComboBox();
         bool removeKey;
+        Button btnOk, btnCheckKey;
+        /// <summary>Prüfung des API-Schlüssels: nach dem Eintippen (kurz verzögert), über „Prüfen“ und beim Speichern.</summary>
+        readonly System.Windows.Forms.Timer keyTimer = new System.Windows.Forms.Timer { Interval = 900 };
+        int keySeq;
+        bool keyChecking;
+        string checkedKey, checkedModel;
+        Claude.KeyCheck checkedResult;
         readonly string exeDir;
         readonly ToolTip tip = UiUtil.Tip();
         /// <summary>true, wenn eine andere Sprache gewählt wurde – das Hauptfenster wird dann neu aufgebaut.</summary>
@@ -52,6 +59,14 @@ namespace ToxArchiv
             tLang.Controls.Add(cbLang, 1, 0);
             root.Controls.Add(gLang);
 
+            // --- Audit ---
+            var gAudit = Group("Audit");
+            var tAudit = Table(gAudit, 2);
+            AddCheck(tAudit, 0, cbDeep, "Beim Audit auch Zugriff auf jede Datei prüfen (langsamer)", Settings.GetBool("Zugriffspruefung", false),
+                "An: Jede Datei und jeder Ordner wird probeweise zum Lesen, Ändern und Löschen geöffnet. Gemeldet wird, was nicht mehr vorhanden, gerade in Benutzung (z. B. in Excel geöffnet), nicht lesbar, schreibgeschützt oder nicht änderbar ist. Empfehlenswert vor größeren Umbenennungen oder Löschungen – dann fallen solche Dateien vorher auf und nicht erst mitten im Lauf. Dauert deutlich länger, vor allem auf Netzlaufwerken.\n" +
+                "Aus: Geprüft werden nur Namen, Größen, Pfade und Ordnerstruktur.");
+            root.Controls.Add(gAudit);
+
             // --- Quarantäne ---
             var gQuar = Group("Quarantäne");
             var tQuar = Table(gQuar, 4);
@@ -82,21 +97,34 @@ namespace ToxArchiv
 
             // --- KI ---
             var gAi = Group("KI-Kürzung (Claude)");
-            var tAi = Table(gAi, 3);
+            var tAi = Table(gAi, 4);
             var lKey = UiUtil.Lbl("API-Schlüssel:");
             txtKey.UseSystemPasswordChar = true; txtKey.Dock = DockStyle.Fill; txtKey.Margin = new Padding(6, 4, 3, 3);
-            string keyHint = "Schlüssel für die Claude-API von Anthropic (beginnt mit „sk-ant-“). Er wird verschlüsselt gespeichert und lässt sich nur mit Ihrem Windows-Konto auf diesem Rechner wieder lesen. Leer lassen, um den bisherigen Schlüssel zu behalten.";
+            string keyHint = "Schlüssel für die Claude-API von Anthropic (beginnt mit „sk-ant-“). Er wird nach dem Eingeben bei Anthropic geprüft, verschlüsselt gespeichert und lässt sich nur mit Ihrem Windows-Konto auf diesem Rechner wieder lesen. Leer lassen, um den bisherigen Schlüssel zu behalten.";
             UiUtil.Hint(tip, lKey, keyHint); UiUtil.Hint(tip, txtKey, keyHint);
+            btnCheckKey = UiUtil.Btn("Prüfen", delegate { CheckKeyNow(); });
+            UiUtil.Hint(tip, btnCheckKey, "Prüft bei Anthropic, ob der eingegebene – oder, bei leerem Feld, der gespeicherte – Schlüssel gültig ist und das gewählte Modell nutzen darf. Es wird kein Text gesendet, und es entstehen keine Kosten.");
             var btnDelKey = UiUtil.Btn("Schlüssel entfernen", delegate { removeKey = true; txtKey.Text = ""; ShowKeyState(); });
             UiUtil.Hint(tip, btnDelKey, "Entfernt den gespeicherten Schlüssel beim Speichern.");
-            tAi.Controls.Add(lKey, 0, 0); tAi.Controls.Add(txtKey, 1, 0); tAi.Controls.Add(btnDelKey, 2, 0);
+            tAi.Controls.Add(lKey, 0, 0); tAi.Controls.Add(txtKey, 1, 0); tAi.Controls.Add(btnCheckKey, 2, 0); tAi.Controls.Add(btnDelKey, 3, 0);
             lblKeyState.AutoSize = true; lblKeyState.Margin = new Padding(6, 0, 3, 4); lblKeyState.ForeColor = SystemColors.GrayText;
-            tAi.Controls.Add(lblKeyState, 1, 1); tAi.SetColumnSpan(lblKeyState, 2);
-            txtKey.TextChanged += delegate { if (txtKey.Text.Length > 0) removeKey = false; ShowKeyState(); };
+            lblKeyState.MaximumSize = new Size(560, 0);
+            tAi.Controls.Add(lblKeyState, 1, 1); tAi.SetColumnSpan(lblKeyState, 3);
+            txtKey.TextChanged += delegate
+            {
+                if (txtKey.Text.Length > 0) removeKey = false;
+                keySeq++; keyChecking = false;   // eine laufende Prüfung gilt dem alten Text
+                if (btnOk != null) { btnOk.Enabled = true; UseWaitCursor = false; }   // auch ein wartendes Speichern entfällt
+                ShowKeyState();
+                keyTimer.Stop(); keyTimer.Start();
+            };
+            keyTimer.Tick += delegate { keyTimer.Stop(); CheckTypedKey(); };
+            FormClosed += delegate { keyTimer.Stop(); keySeq++; };
             var lModel = UiUtil.Lbl("Modell:");
             cbModel.DropDownStyle = ComboBoxStyle.DropDownList; cbModel.Width = 220; cbModel.Margin = new Padding(6, 4, 3, 3);
             foreach (string m in Claude.Models) cbModel.Items.Add(m);
             cbModel.SelectedIndex = Math.Max(0, Array.IndexOf(Claude.Models, Claude.Model));
+            cbModel.SelectedIndexChanged += delegate { ShowKeyState(); if (txtKey.Text.Trim().Length > 0) { keyTimer.Stop(); keyTimer.Start(); } };
             string modelHint = "claude-opus-5-5: beste Vorschläge (Vorgabe).\nclaude-sonnet-5-5: schneller und günstiger.\nclaude-haiku-5-5: am günstigsten, für sehr viele Namen.";
             UiUtil.Hint(tip, lModel, modelHint); UiUtil.Hint(tip, cbModel, modelHint);
             tAi.Controls.Add(lModel, 0, 2); tAi.Controls.Add(cbModel, 1, 2);
@@ -105,7 +133,7 @@ namespace ToxArchiv
             {
                 var lAiInfo = UiUtil.Lbl(info);
                 lAiInfo.ForeColor = SystemColors.GrayText; lAiInfo.Margin = new Padding(6, row == 3 ? 4 : 0, 3, 3);
-                tAi.Controls.Add(lAiInfo, 1, row); tAi.SetColumnSpan(lAiInfo, 2);
+                tAi.Controls.Add(lAiInfo, 1, row); tAi.SetColumnSpan(lAiInfo, 3);
                 row++;
             }
             ShowKeyState();
@@ -128,6 +156,7 @@ namespace ToxArchiv
             var cancel = UiUtil.Btn("Abbrechen", null); cancel.DialogResult = DialogResult.Cancel;
             var ok = UiUtil.Btn("Speichern", delegate { Apply(); });
             ok.Font = new Font(Font, FontStyle.Bold);
+            btnOk = ok;
             UiUtil.Hint(tip, ok, "Speichert die Einstellungen in der Datei „CSS ArchiveManager.ini“ neben dem Programm.");
             UiUtil.Hint(tip, cancel, "Schließt das Fenster, ohne etwas zu ändern.");
             bottom.Controls.Add(cancel); bottom.Controls.Add(ok);
@@ -137,10 +166,76 @@ namespace ToxArchiv
             AcceptButton = ok; CancelButton = cancel;
         }
 
+        string CurModel() { return Claude.Models[Math.Max(0, cbModel.SelectedIndex)]; }
+
+        /// <summary>Schlüssel, der geprüft würde: der eingegebene, sonst der gespeicherte bzw. ANTHROPIC_API_KEY.</summary>
+        string CandidateKey()
+        {
+            string k = txtKey.Text.Trim();
+            if (k.Length > 0) return k;
+            return removeKey ? null : Claude.Key();
+        }
+
+        /// <summary>Nach dem Eintippen oder Einfügen: vollständig aussehende Schlüssel gleich prüfen.</summary>
+        void CheckTypedKey()
+        {
+            string k = txtKey.Text.Trim();
+            if (k.Length < 40 || Claude.FormatProblem(k, true) != null) return;
+            if (checkedResult != null && k == checkedKey && CurModel() == checkedModel) return;
+            CheckKeyAsync(k, null);
+        }
+
+        void CheckKeyNow()
+        {
+            keyTimer.Stop();
+            string k = CandidateKey();
+            if (k == null) { ShowKeyState(); return; }
+            CheckKeyAsync(k, null);
+        }
+
+        /// <summary>Prüft im Hintergrund; then läuft danach im Fenster-Thread, sofern inzwischen nichts anderes eingegeben wurde.</summary>
+        void CheckKeyAsync(string key, Action then)
+        {
+            int seq = ++keySeq;
+            string model = CurModel();
+            keyChecking = true;
+            btnCheckKey.Enabled = false;
+            ShowKeyState();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                Claude.KeyCheck r = Claude.CheckKey(key, model);
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        if (IsDisposed || seq != keySeq) return;
+                        keyChecking = false;
+                        btnCheckKey.Enabled = true;
+                        checkedKey = key.Trim(); checkedModel = model; checkedResult = r;
+                        ShowKeyState();
+                        if (then != null) then();
+                    });
+                }
+                catch (Exception) { }
+            });
+        }
+
         void ShowKeyState()
         {
+            if (btnCheckKey != null && !keyChecking) btnCheckKey.Enabled = true;
+            lblKeyState.ForeColor = SystemColors.GrayText;
+            if (keyChecking) { lblKeyState.Text = L.T("Schlüssel wird bei Anthropic geprüft …"); return; }
+            string typed = txtKey.Text.Trim(), cand = CandidateKey();
+            if (cand != null && checkedResult != null && cand == checkedKey && CurModel() == checkedModel)
+            {
+                lblKeyState.Text = (checkedResult.Ok ? "✔ " : checkedResult.Offline ? "⚠ " : "✖ ") + checkedResult.Message;
+                lblKeyState.ForeColor = checkedResult.Ok ? Color.FromArgb(20, 125, 45) : checkedResult.Offline ? Color.FromArgb(190, 105, 0) : Color.FromArgb(185, 30, 30);
+                return;
+            }
+            string fmt = typed.Length > 0 ? Claude.FormatProblem(typed, false) : null;
+            if (fmt != null) { lblKeyState.Text = "✖ " + fmt; lblKeyState.ForeColor = Color.FromArgb(185, 30, 30); return; }
             string s;
-            if (txtKey.Text.Trim().Length > 0) s = "Neuer Schlüssel wird beim Speichern verschlüsselt abgelegt.";
+            if (typed.Length > 0) s = "Neuer Schlüssel wird nach dem Eingeben geprüft und beim Speichern verschlüsselt abgelegt.";
             else if (removeKey) s = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") != null
                 ? "Gespeicherter Schlüssel wird entfernt – danach gilt die Umgebungsvariable ANTHROPIC_API_KEY."
                 : "Gespeicherter Schlüssel wird entfernt – die KI-Kürzung ist dann nicht nutzbar.";
@@ -224,6 +319,35 @@ namespace ToxArchiv
                 UiUtil.Box(this, "Der Ordner für die Ergebnisdateien ist nicht korrekt angegeben.", "Ergebnisdateien (CSV)", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtCsv.Focus(); return;
             }
+            // neuer Schlüssel: erst prüfen, dann speichern
+            string newKey = txtKey.Text.Trim();
+            if (newKey.Length > 0)
+            {
+                string fmt = Claude.FormatProblem(newKey, true);
+                if (fmt != null)
+                {
+                    UiUtil.Box(this, L.T("Der API-Schlüssel wurde nicht gespeichert:") + "\r\n\r\n" + fmt, "API-Schlüssel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtKey.Focus(); txtKey.SelectAll(); return;
+                }
+                if (checkedResult == null || newKey != checkedKey || CurModel() != checkedModel)
+                {
+                    keyTimer.Stop();
+                    btnOk.Enabled = false; UseWaitCursor = true;
+                    CheckKeyAsync(newKey, delegate { btnOk.Enabled = true; UseWaitCursor = false; Apply(); });
+                    return;
+                }
+                if (!checkedResult.Ok && checkedResult.Offline)
+                {
+                    if (UiUtil.Box(this, L.T("Der API-Schlüssel konnte nicht geprüft werden:") + "\r\n\r\n" + checkedResult.Message + "\r\n\r\n" + L.T("Trotzdem speichern?"),
+                        "API-Schlüssel", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                }
+                else if (!checkedResult.Ok)
+                {
+                    UiUtil.Box(this, L.T("Der API-Schlüssel wurde nicht gespeichert:") + "\r\n\r\n" + checkedResult.Message + "\r\n\r\n" +
+                        L.T("Bitte den Schlüssel korrigieren – oder das Feld leeren, um den bisherigen zu behalten."), "API-Schlüssel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    txtKey.Focus(); txtKey.SelectAll(); return;
+                }
+            }
             string code = L.Codes[Math.Max(0, cbLang.SelectedIndex)];
             LanguageChanged = code != L.Current;
             Settings.Set("Sprache", code);
@@ -235,6 +359,7 @@ namespace ToxArchiv
             NameChanged = numName.Value.ToString() != Settings.Get("VorgabeDateiname", "50");
             Settings.Set("VorgabeDateiname", numName.Value.ToString());
             Settings.Set("AlleFunktionen", cbAllFn.Checked);
+            Settings.Set("Zugriffspruefung", cbDeep.Checked);
             Settings.Set("KIModell", Claude.Models[Math.Max(0, cbModel.SelectedIndex)]);
             if (txtKey.Text.Trim().Length > 0) Claude.SaveKey(txtKey.Text);
             else if (removeKey) Claude.SaveKey("");
@@ -328,7 +453,7 @@ namespace ToxArchiv
     /// <summary>Informationen zum Programm: Zweck, Funktionen, Autor, Nutzungsbedingungen, Haftungsausschluss.</summary>
     public class InfoForm : Form
     {
-        public const string Version = "1.1";
+        public const string Version = "1.2";
         readonly RichTextBox box = new RichTextBox();
         readonly Font fHead, fTitle, fSub;
 
@@ -369,8 +494,8 @@ namespace ToxArchiv
 
             Head("Funktionen");
             Sub("Prüfen");
-            Bullet("Prüfe auf Archivprobleme: zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Ändert nichts.");
-            Bullet("Zugriffsprüfung (Option bei „Prüfe auf Archivprobleme“): öffnet jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.");
+            Bullet("Audit (Knopf neben „Ordner wählen…“): zeigt alles, was am gewählten Archivziel Probleme macht – Datenmüll, unzulässige Namen, überlange Pfade und Namen, übergroße Dateien, überfüllte und zu tief verschachtelte Ordner, leere Ordner sowie nur online vorhandene Dateien (z. B. OneDrive-Platzhalter). Vorher klappen die Audit-Kriterien auf; gestartet wird mit „OK – Audit starten“. Ändert nichts.");
+            Bullet("Zugriffsprüfung (Einstellung im Zahnradfenster): Das Audit öffnet zusätzlich jede Datei und jeden Ordner probeweise und meldet, was nicht mehr vorhanden, in Benutzung, nicht lesbar oder nicht änderbar ist. Langsamer; empfehlenswert vor größeren Änderungen.");
             Bullet("Prüfe auf geschützte oder beschädigte Dateien: findet Dateien mit Kennwort, verschlüsselte PDFs, beschädigte Office-Dateien und Dateien, deren Inhalt nicht zur Endung passt. Ändert nichts.");
             Bullet("Prüfe Verweise auf Dateien: listet Excel-Verknüpfungen, Hyperlinks und Verknüpfungen (.lnk, .url) auf und repariert auf Wunsch Verweise, die ins Leere zeigen.");
             Sub("Bereinigen");
@@ -390,15 +515,17 @@ namespace ToxArchiv
             Bullet("Rückgängig: nimmt Umbenennungen, Verschiebungen, Quarantäne und angepasste Verweise eines früheren Laufs anhand der Ergebnisdatei zurück.");
 
             Head("Bedienung");
+            Bullet("Audit-Kriterien: Archivziele, Profil, Grenzwerte und Ablageordner sind zugeklappt; die Zeile zeigt nur die geltenden Werte. „Audit“ klappt sie zur Bestätigung auf, „Ändern…“ zum Anpassen ohne neues Audit; „Abbrechen“ stellt den vorherigen Stand wieder her.");
             Bullet("Profile: Archivziele und Grenzwerte unter einem Namen speichern („⋯“) und durch Auswählen wieder laden.");
             Bullet("Grenzwerte: Neben jedem Wert steht, woher er kommt (← Archivziel, Vorgabe oder manuell). Von Hand geänderte Werte sind gelb markiert, ↺ stellt den berechneten Wert wieder her. „ⓘ Übersicht“ zeigt die Grenzen aller Archivziele.");
             Bullet("Funktionsauswahl: Zunächst stehen nur die häufig gebrauchten Funktionen da; „Weitere Funktionen anzeigen…“ blendet alle nach Aufgaben gruppiert ein (dauerhaft: Zahnrad). Neben dem Startknopf steht, ob die Funktion etwas ändert.");
             Bullet("Endgültig löschen: Wo Dateien oder Ordner entfernt werden, können sie statt in die Quarantäne auch endgültig gelöscht werden (Option „Endgültig löschen“). Das lässt sich nicht zurücknehmen.");
             Bullet("Schnellaktion: Wird links in der Übersicht z. B. „Überlanger Dateiname“ gewählt, erscheint oben ein Knopf, der genau diese Befunde bearbeitet.");
             Bullet("Befundliste: Markierte Dateien und Ordner lassen sich über die rechte Maustaste in Quarantäne verschieben (Entf), endgültig löschen (Umschalt+Entf), reparieren oder kürzen.");
-            Bullet("Gespeicherte Befundliste: Das Ergebnis des Einlesens wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.");
+            Bullet("Gespeicherte Befundliste: Das Ergebnis des Audits wird je Ordner gespeichert und ist nach einem Neustart sofort wieder da; Änderungen werden darin fortgeschrieben.");
+            Bullet("Ergebnisdatei: Der Dateiname in der Statuszeile ist anklickbar und öffnet die Datei; die rechte Maustaste bietet „Im Ordner anzeigen“ und „Pfad kopieren“.");
             Bullet("Grenzwerte nachträglich ändern: Werden Grenzwerte, Archivziele oder der Ablageordner geändert, bewertet das Programm die Befundliste sofort neu – ohne den Ordner noch einmal zu lesen. Filter und Sortierung bleiben erhalten.");
-            Bullet("Zahnrad: Sprache, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.");
+            Bullet("Zahnrad: Sprache, Zugriffsprüfung beim Audit, Quarantäne-Ordner und sein Verhalten, Vorgabe für „Max. Dateiname“, „Alle Funktionen immer anzeigen“, API-Schlüssel (wird beim Eingeben und Speichern bei Anthropic geprüft) und Modell für die KI-Kürzung sowie der Ordner für die Ergebnisdateien.");
 
             Head("Autor");
             Para("cyberknud");
