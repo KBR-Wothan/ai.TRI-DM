@@ -938,3 +938,11 @@
 1408	Removes the selected folders from the count. Their words disappear from the ideas until the folder is read again.
 1410	{0} words will be sent to Claude – only the words and the enabled abbreviations as examples, no names and no paths.
 1411	Idea store (tab “Ideas” in the “Abbreviations” window): after every read, the program counts the long words (8 letters or more) of all folders read so far and shows which ones occur most often in names that are too long. Enter a suggestion or get one from Claude (only the words and the enabled abbreviations as examples are sent), then take it over, omit it or reject it. The counts are stored per Windows user in the local application data folder; “Counted folders…” shows them and removes individual ones.
+1413	The long form must not start with #.
+1414	“{0}” will be removed from the list.
+1415	{0} entries will be removed from the list.
+1416	This only takes effect with “Save”.
+1417	Add to list
+1418	Evaluating the saved scan results …
+1419	The idea store could not be saved:
+1420	Recalculating the suggestions …
