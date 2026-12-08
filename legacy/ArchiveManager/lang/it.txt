@@ -142,7 +142,6 @@
 203	Mostra tutti i file che superano «Dimensione max. file» (ad es. oltre 4 GB per FAT32 o 250 GB per OneDrive) e consente di eliminarli singolarmente o di spostarli altrove. Nello spostamento su un'altra unità il file viene copiato, confrontato tramite checksum SHA-256 e solo dopo viene rimosso l'originale.
 204	Annulla…
 206	Risultato dell'ultima esecuzione: quanti file e cartelle sono stati controllati e quanti rilievi sono stati trovati.
-207	Digitate, incollate o trascinate qui una cartella oppure sceglietela con «Scegli cartella…», poi avviate una funzione.
 208	Categoria
 209	Problema / azione
 210	Numero
@@ -150,7 +149,6 @@
 212	Pronto
 213	Interruzione in corso …
 214	Interrompe l'operazione in corso. Le modifiche già eseguite restano e sono riportate nel file CSV.
-215	Mostra che cosa sta facendo il programma e, dopo un'esecuzione, dove è stato salvato il CSV dei risultati.
 216	Tipo di rilievo
 217	Problema preciso. Fate clic su una riga per vedere a destra solo questi rilievi.
 218	Numero di file e cartelle interessati
@@ -171,7 +169,6 @@
 234	Cartella mancante
 235	L'operazione è terminata a causa di un errore:
 236	Leggi (controllo approfondito)
-237	Controlla i problemi di archiviazione
 238	Rimuovi i file spazzatura
 239	Ripara i nomi
 240	Accorcia i percorsi troppo lunghi
@@ -409,7 +406,6 @@
 590	Vengono eliminati anche i file di 0 byte. Questi file nascono spesso da copie o salvataggi interrotti e sono quindi privi di valore. Attenzione: alcuni sono voluti, ad es. segnaposto come .gitkeep o file marcatori di programmi.
 592	Avvia la funzione scelta:
 593	Scegliere prima una funzione a sinistra.
-595	È possibile solo in un elenco di rilievi, non in un elenco di risultati.\r\n\r\nEseguire prima «Controlla i problemi di archiviazione».
 597	La cartella che viene controllata e ripulita, con tutte le sottocartelle. Digitatela, incollatela, trascinatela qui da Esplora file oppure sceglietela con «Scegli cartella…». Sono ammessi anche percorsi di rete (\\\\Server\\Condivisione). La freccia a destra del campo propone le dieci cartelle lette più di recente.
 598	Confronto di inizio e fine dei file della stessa dimensione … {0} di {1}
 599	Confronto dei contenuti completi …
@@ -455,7 +451,6 @@
 705	Dopo la rinomina, i collegamenti Excel tra cartelle di lavoro, i collegamenti ipertestuali nei file Word, Excel e PowerPoint (.xlsx, .docx, .pptx ecc.) e i collegamenti (.lnk, .url) nella cartella che puntavano a file o cartelle rinominati vengono aggiornati ai nuovi nomi.\nOgni documento modificato viene prima salvato invariato nella cartella di quarantena; «Annulla…» lo ripristina.\nNon inclusi: formati vecchi (.xls, .doc), file protetti da password e riferimenti dall'esterno della cartella.
 706	Leggi anche i file salvati solo online
 707	Disattivato: i file presenti solo nel cloud (segnaposto OneDrive, icona a nuvola) vengono saltati e segnalati come «non controllati».\nAttivato: vengono letti; Windows scarica ciascuno di questi file. Può richiedere molto tempo e molto spazio.
-708	Analizza di nuovo la cartella e mostra tutto ciò che crea problemi nella destinazione scelta: file spazzatura, nomi non consentiti, percorsi e nomi troppo lunghi, file troppo grandi, cartelle sovraffollate o annidate troppo in profondità, cartelle vuote, file disponibili solo online. Non modifica nulla.
 709	Controlla i file protetti o danneggiati
 710	Legge l'inizio (per i PDF anche la fine) di ogni file e segnala ciò che in futuro non si potrà più aprire nell'archivio:\n• file Office, OpenDocument e ZIP con password\n• PDF crittografati (password o protezione dei diritti; PDF/A lo vieta)\n• file Office danneggiati e file composti solo da byte nulli\n• file il cui contenuto non corrisponde all'estensione (ad es. un «PDF» che non lo è)\nNon modifica nulla. I file disponibili solo online vengono saltati, a meno che sia selezionata l'opzione corrispondente.
 711	Controlla i riferimenti ai file
@@ -610,25 +605,16 @@
 912	Limiti: accanto a ogni valore è indicata la sua origine (← destinazione di archiviazione, predefinito o manuale). I valori modificati a mano sono evidenziati in giallo; ↺ ripristina il valore calcolato. «ⓘ Panoramica» mostra i limiti di tutte le destinazioni di archiviazione.
 913	Elenco delle funzioni: all'inizio sono mostrate solo le funzioni usate spesso; «Mostra altre funzioni…» le mostra tutte, raggruppate per attività (in modo permanente: ingranaggio). Accanto al pulsante di avvio è indicato se la funzione modifica qualcosa.
 914	Azione rapida: se a sinistra nella panoramica si seleziona ad es. «Nome di file troppo lungo», in alto compare un pulsante che elabora esattamente questi rilievi.
-915	① Cartella
-916	② Destinazione
 917	③ Funzione
-918	Impostazioni: lingua, cartella di quarantena e suo comportamento, valori predefiniti e cartella dei file di risultato.
 919	ⓘ Panoramica
 920	Mostra in una tabella quali limiti ha ogni destinazione di archiviazione e quali il programma adotta come limiti.
 921	Salva le destinazioni di archiviazione spuntate e tutti i limiti con un nome, ad es. «Archivio progetto SharePoint» o «Chiavetta USB cliente». Digitare un nome e salvarlo con «⋯»; selezionando un profilo salvato lo si carica subito. L'ultimo profilo caricato vale anche al prossimo avvio.
 922	Salva con il nome inserito
 923	Elimina il profilo selezionato
 924	Salva o elimina il profilo.
-925	Dove i dati verranno archiviati in seguito. Ogni destinazione spuntata porta i suoi limiti (dimensione file, lunghezza percorso, profondità cartelle); con più destinazioni vale il limite più restrittivo. Accanto a ogni limite è indicata la sua origine (passare il mouse per vedere il calcolo). I valori modificati a mano sono evidenziati in giallo; ↺ ripristina il valore calcolato.
 926	Esegui…
-927	Scegliere prima la funzione, poi impostare le opzioni corrispondenti e avviare. Le opzioni e la cartella di quarantena compaiono solo se valgono per la funzione scelta. Le altre funzioni, usate più di rado, si aprono con «Mostra altre funzioni…» nell'elenco.
 928	Esegue l'azione adatta per i rilievi selezionati a sinistra – con anteprima o conferma, esattamente come con il tasto destro del mouse nell'elenco.
 929	Come funziona:
-930	① Scegliere la cartella – digitarla, trascinarla qui da Esplora risorse o «Scegli cartella…»
-931	② Spuntare la destinazione di archiviazione – i limiti ne derivano
-932	③ Scegliere la funzione, impostare le opzioni e avviare
-933	Suggerimento: iniziare con «Controlla i problemi di archiviazione» – non modifica nulla.
 934	Ripristina il valore che deriva dalle destinazioni di archiviazione spuntate.
 935	manuale
 936	Modificato a mano. Dalle destinazioni di archiviazione risulterebbe {0}.
@@ -646,7 +632,6 @@
 949	Mostra altre funzioni…
 950	Mostra meno funzioni
 951	Annulla le modifiche di un'esecuzione precedente in base al suo file di risultato.
-952	Rilegge la cartella e mostra tutto ciò che crea problemi nella destinazione di archiviazione scelta.
 953	Trova file con password, PDF cifrati, file danneggiati e file il cui contenuto non corrisponde all'estensione.
 954	Elenca collegamenti di Excel, collegamenti ipertestuali e file di collegamento e, su richiesta, ripara i riferimenti che non portano da nessuna parte.
 955	Trova file con contenuto esattamente identico; si sceglie quale copia resta.
@@ -691,15 +676,10 @@
 994	Sposta queste {0} cartelle vuote in quarantena…
 1006	CSS ArchiveManager prepara i dati all'archiviazione: nel cloud, su un NAS o su un altro file system. Le cartelle cresciute negli anni contengono file spazzatura, nomi non validi, percorsi troppo lunghi, file troppo grandi o duplicati, cartelle vuote o annidate troppo in profondità, file protetti da password o danneggiati e collegamenti che dopo il trasferimento non portano da nessuna parte. Durante il caricamento o la copia ciò provoca errori, sincronizzazioni interrotte o file mancanti senza che nessuno se ne accorga. Il programma individua questi problemi in anticipo, li spiega e, se lo si desidera, li corregge. Un elenco di checksum dimostra poi che l'archivio è arrivato a destinazione completo e invariato.
 1007	Principio: prima controllare, poi modificare. Ogni modifica viene registrata in un file dei risultati (CSV). Rinomine, spostamenti, quarantena e collegamenti adattati si possono annullare – i file e le cartelle eliminati definitivamente no.
-1008	Controlla i problemi di archiviazione: mostra tutto ciò che crea problemi sulla destinazione di archiviazione scelta – file spazzatura, nomi non validi, percorsi e nomi troppo lunghi, file troppo grandi, cartelle sovraffollate o annidate troppo in profondità, cartelle vuote e file presenti solo online (ad es. segnaposto di OneDrive). Non modifica nulla.
 1009	Trova i file con contenuto identico: trova i duplicati tramite SHA-256. Per ogni gruppo si decide quale file resta – a mano o secondo una regola (il più vecchio, il più recente, il percorso più breve); gli altri vanno in quarantena o vengono eliminati definitivamente.
 1010	Uso
 1011	Elimina definitivamente: ovunque si rimuovano file o cartelle, è possibile eliminarli definitivamente anziché spostarli in quarantena (opzione «Elimina definitivamente»). L'operazione non si può annullare.
-1012	Elenco dei rilievi salvato: il risultato della lettura viene salvato per ogni cartella ed è di nuovo disponibile subito dopo un riavvio; le modifiche vi vengono aggiornate.
-1014	Controllo degli accessi (opzione di «Controlla i problemi di archiviazione»): apre in prova ogni file e cartella e segnala ciò che non esiste più, è in uso, non è leggibile o non è modificabile. Più lento; consigliato prima di modifiche importanti.
-1015	Controlla anche l'accesso a ogni file (più lento)
 1017	Attivato: ogni file e cartella viene aperto in prova per lettura, modifica ed eliminazione. Viene segnalato tutto ciò che non esiste più, è attualmente in uso (ad es. aperto in Excel), non è leggibile, è di sola lettura o non è modificabile. Consigliato prima di rinomine o eliminazioni importanti: così questi file emergono prima e non a metà dell'esecuzione. Richiede molto più tempo, soprattutto sulle unità di rete.\nDisattivato: vengono controllati solo nomi, dimensioni, percorsi e struttura delle cartelle.
-1018	Elenco dei rilievi salvato del {0} caricato – senza nuova lettura. Per aggiornare, eseguire «Controlla i problemi di archiviazione».
 1019	Suggerimento dell'IA
 1039	Nessuna chiave API per Claude memorizzata. Inserirla sotto l'ingranaggio o impostare la variabile d'ambiente ANTHROPIC_API_KEY.
 1040	Richiesta di suggerimenti a Claude … {0} di {1}
@@ -710,21 +690,18 @@
 1045	Nessuna connessione a Claude:
 1046	Accorciamento con IA (Claude)
 1047	Chiave API:
-1048	Chiave per l'API Claude di Anthropic (inizia con «sk-ant-»). Viene salvata cifrata e può essere riletta solo con il proprio account Windows su questo computer. Lasciare vuoto per mantenere la chiave attuale.
 1049	Rimuovi chiave
 1050	Rimuove la chiave salvata al momento del salvataggio.
 1051	Modello:
 1052	claude-opus-5-5: suggerimenti migliori (predefinito).\nclaude-sonnet-5-5: più veloce ed economico.\nclaude-haiku-5-5: il più economico, per moltissimi nomi.
 1053	La chiave si ottiene nella Claude Console (platform.claude.com) alla voce «API Keys».
 1054	La fatturazione avviene tramite il proprio account Anthropic.
-1055	La nuova chiave verrà salvata cifrata al momento del salvataggio.
 1056	La chiave salvata verrà rimossa – varrà poi la variabile d'ambiente ANTHROPIC_API_KEY.
 1057	La chiave salvata verrà rimossa – l'accorciamento con IA non sarà poi disponibile.
 1058	È salvata una chiave (cifrata per il proprio account Windows).
 1059	Viene usata la variabile d'ambiente ANTHROPIC_API_KEY.
 1060	Nessuna chiave salvata – l'accorciamento con IA non è disponibile.
 1061	Accorcia con IA (Claude): i nomi che le regole potrebbero accorciare solo troncandoli vengono, su richiesta, accorciati in modo sensato da Claude di Anthropic. Dopo la conferma vengono inviati solo i nomi e il nome della relativa cartella; ogni suggerimento viene controllato e contrassegnato nell'anteprima. Richiede una propria chiave API (ingranaggio).
-1062	Ingranaggio: lingua, cartella di quarantena e suo comportamento, valore predefinito di «Nome file max.», «Mostra sempre tutte le funzioni», chiave API e modello per l'accorciamento con IA e cartella dei file dei risultati.
 1063	Accorcia con IA (Claude)
 1065	Attivato: i nomi che non si possono accorciare abbastanza con l'elenco delle abbreviazioni, le date e le parole riempitive non vengono semplicemente troncati, ma accorciati in modo sensato da Claude (Anthropic).\nPrima dell'invio il programma chiede conferma. Vengono inviati solo questi nomi e il nome della relativa cartella – nessun contenuto dei file, nessun percorso completo. Ogni suggerimento viene controllato dal programma e compare nell'anteprima con l'indicazione «Suggerimento dell'IA».\nRequisito: una chiave API di Anthropic (ingranaggio). La fatturazione avviene tramite tale account.
 1066	{0} nomi possono essere accorciati con le regole solo troncandoli.
@@ -737,9 +714,79 @@
 1077	Mostra solo i rilievi delle categorie spuntate: spazzatura, problema di nome, struttura o nota. Sono possibili più spunte; «(tutti)» rimuove il filtro.
 1078	Mostra solo i rilievi con i problemi spuntati, ad es. «Nome di file troppo lungo» e «Percorso troppo lungo». Sono possibili più spunte; «(tutti)» rimuove il filtro.
 1079	Mostra solo i rilievi con le estensioni di file spuntate. Sono possibili più spunte; «(tutti)» rimuove il filtro.
-1080	L'elenco dei rilievi non corrisponde più ai limiti – per aggiornarlo, eseguire «Controlla i problemi di archiviazione».
 1081	Nuova valutazione dell'elenco dei rilievi con i limiti modificati …
 1082	rivalutato con i limiti modificati
 1083	Rivalutato con i limiti modificati – senza nuova lettura: {0} → {1} rilievi.
-1084	Elenco dei rilievi salvato del {0} caricato e rivalutato con i limiti attuali – senza nuova lettura. Per aggiornare, eseguire «Controlla i problemi di archiviazione».
 1090	Modificare i limiti in seguito: se si modificano limiti, destinazioni di archiviazione o cartella di archiviazione, il programma rivaluta subito l'elenco dei rilievi – senza rileggere la cartella. Filtri e ordinamento vengono mantenuti.
+1092	Nessuna chiave API inserita.
+1093	La chiave contiene spazi o a capo – incollare solo la chiave stessa.
+1095	Questa non è una chiave API di Anthropic – inizia con «sk-ant-».
+1097	Questa è una chiave di amministrazione. Per l'accorciamento con IA serve una normale chiave API (inizia con «sk-ant-api»).
+1098	La chiave è troppo corta – incollarla per intero.
+1099	Chiave valida – il modello {0} è disponibile.
+1100	Anthropic ha rifiutato la chiave – non è valida, è incompleta o è stata revocata.
+1101	La chiave non ha l'autorizzazione per il modello {0}.
+1102	La chiave è valida, ma il modello {0} non è disponibile per questo account. Scegliere un altro modello.
+1103	Chiave valida (Anthropic segnala al momento molte richieste).
+1104	Anthropic segnala un errore:
+1105	Nessuna connessione ad Anthropic:
+1106	Audit
+1107	Durante l'audit controlla anche l'accesso a ogni file (più lento)
+1108	Chiave per l'API Claude di Anthropic (inizia con «sk-ant-»). Dopo l'inserimento viene verificata presso Anthropic, salvata in forma cifrata e può essere riletta solo con il proprio account Windows su questo computer. Lasciare vuoto per mantenere la chiave precedente.
+1109	Verifica presso Anthropic se la chiave inserita – o, se il campo è vuoto, quella salvata – è valida e può usare il modello scelto. Non viene inviato alcun testo e non ci sono costi.
+1110	Verifica della chiave presso Anthropic …
+1111	La nuova chiave viene verificata dopo l'inserimento e salvata in forma cifrata al salvataggio.
+1112	La chiave API non è stata salvata:
+1113	Chiave API
+1114	Non è stato possibile verificare la chiave API:
+1115	Salvare comunque?
+1116	Correggere la chiave – oppure svuotare il campo per mantenere quella precedente.
+1117	Audit (pulsante accanto a «Scegli cartella…»): mostra tutto ciò che causa problemi nella destinazione di archiviazione scelta – spazzatura, nomi non consentiti, percorsi e nomi troppo lunghi, file troppo grandi, cartelle sovraffollate e annidate troppo in profondità, cartelle vuote e file disponibili solo online (ad es. segnaposto di OneDrive). Prima si aprono i criteri dell'audit; si avvia con «OK – avvia audit». Non modifica nulla.
+1118	Controllo degli accessi (impostazione nella finestra dell'ingranaggio): l'audit apre inoltre in prova ogni file e cartella e segnala ciò che non esiste più, è in uso, non è leggibile o non è modificabile. Più lento; consigliato prima di modifiche importanti.
+1119	Criteri dell'audit: destinazioni di archiviazione, profilo, limiti e cartella di deposito sono chiusi; la riga mostra solo i valori in vigore. «Audit» li apre per la conferma, «Modifica…» per regolarli senza un nuovo audit; «Annulla» ripristina lo stato precedente.
+1120	Elenco dei rilievi salvato: il risultato dell'audit viene salvato per ogni cartella ed è di nuovo disponibile subito dopo un riavvio; le modifiche vi vengono riportate.
+1121	File dei risultati: il nome del file nella barra di stato è cliccabile e apre il file; il tasto destro del mouse offre «Mostra nella cartella» e «Copia percorso».
+1122	Ingranaggio: lingua, controllo degli accessi durante l'audit, cartella di quarantena e suo comportamento, valore predefinito per «Nome file max.», «Mostra sempre tutte le funzioni», chiave API (verificata presso Anthropic all'inserimento e al salvataggio) e modello per l'accorciamento con IA, nonché la cartella per i file dei risultati.
+1123	① Dati da archiviare
+1124	② Criteri dell'audit
+1125	Impostazioni: lingua, controllo degli accessi durante l'audit, cartella di quarantena e suo comportamento, valori predefiniti, chiave IA e cartella per i file dei risultati.
+1126	Rilegge la cartella e mostra tutto ciò che causa problemi nella destinazione di archiviazione: spazzatura, nomi non consentiti, percorsi e nomi troppo lunghi, file troppo grandi, cartelle sovraffollate e annidate troppo in profondità, cartelle vuote, file disponibili solo online. Non modifica nulla.\n\nPrima si aprono i criteri dell'audit (destinazioni di archiviazione e limiti); «OK – avvia audit» lo avvia.
+1127	Criteri con cui l'audit verifica. Fare clic per visualizzarli o modificarli.
+1128	Durante l'audit ogni file viene inoltre aperto in prova. Si attiva e disattiva nella finestra dell'ingranaggio.
+1129	Modifica…
+1130	Apre i criteri dell'audit. Le modifiche si applicano subito all'elenco dei rilievi visualizzato – senza nuova lettura.
+1131	OK – avvia audit
+1132	Applica i criteri, li chiude e avvia l'audit. L'audit rilegge la cartella e non modifica nulla.
+1133	Applica
+1134	Applica i criteri e li chiude. Un elenco dei rilievi visualizzato è già aggiornato – senza nuova lettura.
+1135	Ripristina i criteri com'erano al momento dell'apertura e li chiude.
+1136	I criteri dell'audit: dove i dati verranno archiviati in seguito e quali limiti valgono lì. Ogni destinazione selezionata porta i suoi limiti (dimensione file, lunghezza percorso, profondità cartelle); con più destinazioni vale il limite più restrittivo. Accanto a ogni limite è indicata la sua origine (il puntatore del mouse mostra il calcolo). I valori modificati a mano sono evidenziati in giallo; ↺ ripristina il valore calcolato.\n\nChiusa, la riga mostra solo i valori in vigore; fare clic per aprirla. I limiti valgono anche per le funzioni in ③.
+1137	Correggere i problemi trovati dall'audit o avviare altri controlli: scegliere prima la funzione, poi impostare le opzioni corrispondenti e avviare. Le opzioni e la cartella di quarantena compaiono solo se riguardano la funzione scelta. Altre funzioni, usate meno spesso, si aprono con «Mostra altre funzioni…» nell'elenco.
+1138	Digitare, incollare o trascinare qui una cartella, oppure sceglierla con «Scegli cartella…» – poi premere «Audit».
+1139	① Scegliere i dati da archiviare – digitarli, trascinarli da Esplora file o «Scegli cartella…»
+1140	② Premere «Audit», verificare i criteri dell'audit e confermare con «OK – avvia audit»
+1141	③ Correggere i problemi trovati con una funzione – oppure con il tasto destro del mouse nell'elenco
+1142	L'audit non modifica nulla. Le modifiche avvengono solo tramite ③, e anche lì solo dopo conferma.
+1143	Mostra nella cartella
+1144	L'audit rilegge la cartella e non modifica nulla.
+1145	Controllo degli accessi di ogni file: attivo (ingranaggio).
+1146	Controllo degli accessi di ogni file: disattivo (ingranaggio).
+1147	Le modifiche si applicano subito all'elenco dei rilievi visualizzato – senza nuova lettura. «Annulla» ripristina lo stato precedente.
+1148	Nessuna destinazione di archiviazione selezionata
+1149	Destinazione di archiviazione: {0}
+1150	Percorso {0}
+1151	Nome {0}
+1152	File {0} GB
+1153	{0} per cartella
+1154	Profondità {0}
+1155	Cartella di deposito: {0}
+1156	Profilo: {0}
+1157	con controllo degli accessi
+1158	Fare clic per visualizzare o modificare i criteri.
+1159	Mostra cosa sta facendo il programma. Dopo un'esecuzione qui compare il nome del file dei risultati: un clic lo apre, il tasto destro del mouse offre «Mostra nella cartella» e «Copia percorso».
+1160	Il file non esiste più:\r\n{0}
+1161	File dei risultati
+1162	L'elenco dei rilievi non corrisponde più ai limiti – per aggiornarlo, eseguire «Audit».
+1163	Elenco dei rilievi salvato del {0} caricato e rivalutato con i limiti attuali – senza nuova lettura. Per aggiornare, eseguire «Audit».
+1164	Elenco dei rilievi salvato del {0} caricato – senza nuova lettura. Per aggiornare, eseguire «Audit».
+1169	Questo è possibile solo in un elenco dei rilievi, non in un elenco dei risultati.\r\n\r\nEseguire prima un «Audit».

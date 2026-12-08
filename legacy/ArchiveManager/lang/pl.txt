@@ -142,7 +142,6 @@
 203	Pokazuje wszystkie pliki powyżej „Maks. rozmiar pliku” (np. ponad 4 GB dla FAT32 lub 250 GB dla OneDrive) i pozwala je pojedynczo usunąć albo przenieść w inne miejsce. Przy przenoszeniu na inny dysk plik jest kopiowany, porównywany sumą kontrolną SHA-256 i dopiero potem usuwany jest oryginał.
 204	Cofnij…
 206	Wynik ostatniego przebiegu: ile plików i folderów sprawdzono i ile było znalezisk.
-207	Wpisz, wklej lub przeciągnij tutaj folder albo wybierz go przyciskiem „Wybierz folder…” – potem uruchom funkcję.
 208	Kategoria
 209	Problem / akcja
 210	Liczba
@@ -150,7 +149,6 @@
 212	Gotowe
 213	Przerywanie …
 214	Przerywa trwającą operację. Wykonane już zmiany pozostają i są zapisane w pliku CSV.
-215	Pokazuje, co program właśnie robi, a po przebiegu – gdzie zapisano plik CSV z wynikami.
 216	Rodzaj znaleziska
 217	Dokładny problem. Kliknij wiersz, aby po prawej zobaczyć tylko te znaleziska.
 218	Liczba plików i folderów, których to dotyczy
@@ -171,7 +169,6 @@
 234	Brak folderu
 235	Operacja została zakończona z powodu błędu:
 236	Wczytaj (kontrola dogłębna)
-237	Sprawdź problemy archiwizacji
 238	Usuń śmieci
 239	Napraw nazwy
 240	Skróć zbyt długie ścieżki
@@ -409,7 +406,6 @@
 590	Usuwa także pliki o rozmiarze 0 bajtów. Takie pliki często powstają przy przerwanym kopiowaniu lub zapisie i są wtedy bezwartościowe. Ostrożnie: niektóre są celowe, np. pliki zastępcze jak .gitkeep albo pliki znacznikowe programów.
 592	Uruchamia wybraną funkcję:
 593	Najpierw wybierz funkcję po lewej.
-595	Jest to możliwe tylko na liście znalezisk, nie na liście wyników.\r\n\r\nNajpierw uruchom „Sprawdź problemy archiwizacji”.
 597	Folder, który jest sprawdzany i porządkowany, wraz ze wszystkimi podfolderami. Wpisz go, wklej, przeciągnij tutaj z Eksploratora lub wybierz przyciskiem „Wybierz folder…”. Możliwe są też ścieżki sieciowe (\\\\Serwer\\Udział). Strzałka po prawej stronie pola oferuje dziesięć ostatnio wczytanych folderów.
 598	Porównywanie początku i końca plików o tej samej wielkości … {0} z {1}
 599	Porównywanie pełnej zawartości …
@@ -455,7 +451,6 @@
 705	Po zmianie nazw łącza Excel między skoroszytami, hiperłącza w plikach Word, Excel i PowerPoint (.xlsx, .docx, .pptx itd.) oraz skróty (.lnk, .url) w folderze, które wskazywały na pliki lub foldery o zmienionej nazwie, są przestawiane na nowe nazwy.\nKażdy zmieniony dokument jest najpierw zapisywany bez zmian w folderze kwarantanny; „Cofnij…” go przywraca.\nNie obejmuje: starych formatów (.xls, .doc), plików chronionych hasłem i odwołań spoza folderu.
 706	Odczytuj też pliki przechowywane tylko online
 707	Wyłączone: pliki, które są tylko w chmurze (symbole zastępcze OneDrive, ikona chmury), są pomijane i zgłaszane jako „niesprawdzone”.\nWłączone: są odczytywane – Windows pobiera każdy z tych plików. Może to trwać bardzo długo i zająć dużo miejsca.
-708	Ponownie przeszukuje folder i pokazuje wszystko, co sprawia problemy w wybranym miejscu docelowym: śmieci, niedozwolone nazwy, zbyt długie ścieżki i nazwy, zbyt duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery, pliki dostępne tylko online. Niczego nie zmienia.
 709	Sprawdź pliki chronione lub uszkodzone
 710	Odczytuje początek (w PDF także koniec) każdego pliku i zgłasza, czego później w archiwum nie da się otworzyć:\n• pliki Office, OpenDocument i ZIP z hasłem\n• zaszyfrowane PDF (hasło lub ochrona uprawnień – PDF/A tego zabrania)\n• uszkodzone pliki Office i pliki składające się wyłącznie z bajtów zerowych\n• pliki, których zawartość nie pasuje do rozszerzenia (np. „PDF”, który nim nie jest)\nNiczego nie zmienia. Pliki dostępne tylko online są pomijane, chyba że zaznaczono odpowiednią opcję.
 711	Sprawdź odwołania do plików
@@ -610,25 +605,16 @@
 912	Limity: przy każdej wartości podano, skąd pochodzi (← miejsce archiwizacji, domyślna lub ręczna). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca wartość obliczoną. „ⓘ Przegląd” pokazuje limity wszystkich miejsc archiwizacji.
 913	Lista funkcji: początkowo widoczne są tylko często używane funkcje; „Pokaż więcej funkcji…” pokazuje wszystkie, pogrupowane według zadań (na stałe: koło zębate). Obok przycisku uruchamiania podano, czy funkcja coś zmienia.
 914	Szybka akcja: jeśli po lewej w przeglądzie wybierzesz np. „Zbyt długa nazwa pliku”, u góry pojawi się przycisk, który przetwarza dokładnie te znaleziska.
-915	① Folder
-916	② Miejsce archiwizacji
 917	③ Funkcja
-918	Ustawienia: język, folder kwarantanny i jego działanie, wartości domyślne i folder plików wynikowych.
 919	ⓘ Przegląd
 920	Pokazuje w tabeli, jakie limity ma każde miejsce archiwizacji i które z nich program przyjmuje jako limity.
 921	Zapisuje zaznaczone miejsca archiwizacji i wszystkie limity pod nazwą, np. „Repozytorium projektu SharePoint” lub „Pendrive klienta”. Wpisz nazwę i zapisz przez „⋯”; wybranie zapisanego profilu od razu go wczytuje. Ostatnio wczytany profil obowiązuje też przy następnym uruchomieniu.
 922	Zapisz pod wpisaną nazwą
 923	Usuń wybrany profil
 924	Zapisz lub usuń profil.
-925	Gdzie dane zostaną później zarchiwizowane. Każde zaznaczone miejsce wnosi swoje limity (rozmiar pliku, długość ścieżki, głębokość folderów); przy kilku miejscach obowiązuje najostrzejszy limit. Przy każdym limicie podano, skąd pochodzi (najedź myszą, aby zobaczyć obliczenie). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca wartość obliczoną.
 926	Wykonaj…
-927	Najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje i folder kwarantanny pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji. Pozostałe, rzadziej używane funkcje otwiera „Pokaż więcej funkcji…” na liście.
 928	Wykonuje odpowiednią akcję dla znalezisk wybranych po lewej – z podglądem lub potwierdzeniem, tak samo jak prawym przyciskiem myszy na liście.
 929	Jak to działa:
-930	① Wybierz folder – wpisz, przeciągnij tu z Eksploratora lub „Wybierz folder…”
-931	② Zaznacz miejsce archiwizacji – limity wynikają z niego
-932	③ Wybierz funkcję, ustaw opcje i uruchom
-933	Wskazówka: zacznij od „Sprawdź problemy archiwizacji” – to niczego nie zmienia.
 934	Przywraca wartość wynikającą z zaznaczonych miejsc archiwizacji.
 935	ręcznie
 936	Zmieniono ręcznie. Z miejsc archiwizacji wynikałoby {0}.
@@ -646,7 +632,6 @@
 949	Pokaż więcej funkcji…
 950	Pokaż mniej funkcji
 951	Cofa zmiany wcześniejszego przebiegu na podstawie jego pliku wynikowego.
-952	Ponownie wczytuje folder i pokazuje wszystko, co sprawia problemy w wybranym miejscu archiwizacji.
 953	Znajduje pliki z hasłem, zaszyfrowane pliki PDF, uszkodzone pliki i pliki, których zawartość nie pasuje do rozszerzenia.
 954	Wyświetla łącza Excela, hiperłącza i pliki skrótów oraz na życzenie naprawia odwołania prowadzące donikąd.
 955	Znajduje pliki o dokładnie takiej samej zawartości; ty wybierasz, która kopia zostaje.
@@ -691,15 +676,10 @@
 994	Przenieś te puste foldery ({0}) do kwarantanny…
 1006	CSS ArchiveManager przygotowuje zbiory danych do archiwizacji – w chmurze, na serwerze NAS lub w innym systemie plików. Foldery narastające latami zawierają śmieci, niedozwolone nazwy, zbyt długie ścieżki, zbyt duże i zduplikowane pliki, puste lub zbyt głęboko zagnieżdżone foldery, pliki chronione hasłem lub uszkodzone oraz odwołania, które po przeprowadzce prowadzą donikąd. Podczas wysyłania lub kopiowania prowadzi to do błędów, przerwanych synchronizacji albo niezauważonego braku plików. Program wykrywa te problemy z wyprzedzeniem, objaśnia je i na życzenie usuwa. Lista sum kontrolnych pozwala następnie udowodnić, że archiwum dotarło do celu kompletne i niezmienione.
 1007	Zasada: najpierw sprawdzić, potem zmieniać. Każda zmiana jest zapisywana w pliku wyników (CSV). Zmiany nazw, przeniesienia, kwarantannę i dostosowane odwołania można cofnąć – trwale usuniętych plików i folderów nie.
-1008	Sprawdź problemy archiwizacji: pokazuje wszystko, co sprawia problemy w wybranym miejscu docelowym archiwum – śmieci, niedozwolone nazwy, zbyt długie ścieżki i nazwy, zbyt duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery oraz pliki dostępne tylko online (np. symbole zastępcze OneDrive). Niczego nie zmienia.
 1009	Znajdź pliki o identycznej zawartości: znajduje duplikaty przez SHA-256. Dla każdej grupy decydujesz, który plik zostaje – ręcznie lub według reguły (najstarszy, najnowszy, najkrótsza ścieżka); pozostałe trafiają do kwarantanny lub są usuwane trwale.
 1010	Obsługa
 1011	Usuwaj trwale: wszędzie tam, gdzie usuwane są pliki lub foldery, można je usunąć trwale zamiast przenosić do kwarantanny (opcja „Usuwaj trwale”). Tego nie da się cofnąć.
-1012	Zapisana lista wyników: wynik wczytania jest zapisywany dla każdego folderu i po ponownym uruchomieniu jest od razu dostępny; zmiany są w nim na bieżąco uwzględniane.
-1014	Sprawdzanie dostępu (opcja przy „Sprawdź problemy archiwizacji”): próbnie otwiera każdy plik i folder i zgłasza, czego już nie ma, co jest w użyciu, czego nie można odczytać lub zmienić. Wolniejsze; zalecane przed większymi zmianami.
-1015	Sprawdzaj też dostęp do każdego pliku (wolniej)
 1017	Włączone: każdy plik i folder jest próbnie otwierany do odczytu, zmiany i usunięcia. Zgłaszane jest wszystko, czego już nie ma, co jest właśnie w użyciu (np. otwarte w Excelu), czego nie można odczytać, co jest tylko do odczytu lub czego nie można zmienić. Zalecane przed większymi zmianami nazw lub usuwaniem – takie pliki wychodzą wtedy na jaw wcześniej, a nie w trakcie przebiegu. Trwa znacznie dłużej, zwłaszcza na dyskach sieciowych.\nWyłączone: sprawdzane są tylko nazwy, rozmiary, ścieżki i struktura folderów.
-1018	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
 1019	Propozycja AI
 1039	Nie zapisano klucza API dla Claude. Wprowadź go pod kołem zębatym lub ustaw zmienną środowiskową ANTHROPIC_API_KEY.
 1040	Pytanie Claude o propozycje … {0} z {1}
@@ -710,21 +690,18 @@
 1045	Brak połączenia z Claude:
 1046	Skracanie przez AI (Claude)
 1047	Klucz API:
-1048	Klucz do Claude API firmy Anthropic (zaczyna się od „sk-ant-”). Jest zapisywany w postaci zaszyfrowanej i można go odczytać tylko przy użyciu Twojego konta Windows na tym komputerze. Pozostaw puste, aby zachować dotychczasowy klucz.
 1049	Usuń klucz
 1050	Usuwa zapisany klucz przy zapisywaniu.
 1051	Model:
 1052	claude-opus-5-5: najlepsze propozycje (domyślnie).\nclaude-sonnet-5-5: szybszy i tańszy.\nclaude-haiku-5-5: najtańszy, dla bardzo wielu nazw.
 1053	Klucz można uzyskać w Claude Console (platform.claude.com) w sekcji „API Keys”.
 1054	Rozliczenie następuje przez Twoje konto Anthropic.
-1055	Nowy klucz zostanie zapisany w postaci zaszyfrowanej przy zapisywaniu.
 1056	Zapisany klucz zostanie usunięty – wtedy obowiązuje zmienna środowiskowa ANTHROPIC_API_KEY.
 1057	Zapisany klucz zostanie usunięty – skracanie przez AI nie będzie wtedy dostępne.
 1058	Klucz jest zapisany (zaszyfrowany dla Twojego konta Windows).
 1059	Używana jest zmienna środowiskowa ANTHROPIC_API_KEY.
 1060	Brak zapisanego klucza – skracanie przez AI nie jest dostępne.
 1061	Skracaj przez AI (Claude): nazwy, które reguły mogłyby skrócić tylko przez obcięcie, na życzenie skraca sensownie Claude firmy Anthropic. Po potwierdzeniu wysyłane są tylko nazwy i nazwa danego folderu; każda propozycja jest sprawdzana i oznaczana w podglądzie. Wymaga własnego klucza API (koło zębate).
-1062	Koło zębate: język, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje”, klucz API i model do skracania przez AI oraz folder plików wyników.
 1063	Skracaj przez AI (Claude)
 1065	Włączone: nazwy, których nie da się wystarczająco skrócić za pomocą listy skrótów, dat i wyrazów wypełniających, nie są po prostu obcinane, lecz sensownie skracane przez Claude (Anthropic).\nPrzed wysłaniem program pyta o zgodę. Wysyłane są tylko te nazwy i nazwa danego folderu – bez zawartości plików i bez pełnych ścieżek. Każda propozycja jest sprawdzana przez program i pojawia się w podglądzie z oznaczeniem „Propozycja AI”.\nWarunek: klucz API firmy Anthropic (koło zębate). Rozliczenie następuje przez to konto.
 1066	{0} nazw można skrócić regułami tylko przez obcięcie.
@@ -737,9 +714,79 @@
 1077	Pokazuje tylko znaleziska z zaznaczonych kategorii: śmieci, problem z nazwą, struktura lub wskazówka. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
 1078	Pokazuje tylko znaleziska z zaznaczonymi problemami, np. „Zbyt długa nazwa pliku” i „Zbyt długa ścieżka”. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
 1079	Pokazuje tylko znaleziska z zaznaczonymi rozszerzeniami plików. Można zaznaczyć kilka pozycji; „(wszystkie)” usuwa filtr.
-1080	Lista znalezisk nie pasuje już do limitów – aby ją odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
 1081	Ponowna ocena listy znalezisk ze zmienionymi limitami …
 1082	ponownie oceniona ze zmienionymi limitami
 1083	Ponownie oceniono ze zmienionymi limitami – bez ponownego wczytywania: {0} → {1} znalezisk.
-1084	Wczytano zapisaną listę znalezisk z {0} i ponownie oceniono ją z bieżącymi limitami – bez ponownego wczytywania. Aby odświeżyć, uruchom „Sprawdź problemy archiwizacji”.
 1090	Późniejsza zmiana limitów: po zmianie limitów, miejsc archiwizacji lub folderu docelowego program od razu ponownie ocenia listę znalezisk – bez ponownego wczytywania folderu. Filtry i sortowanie zostają zachowane.
+1092	Nie wprowadzono klucza API.
+1093	Klucz zawiera spacje lub podziały wiersza – wklej tylko sam klucz.
+1095	To nie jest klucz API firmy Anthropic – zaczyna się od „sk-ant-”.
+1097	To jest klucz administratora. Do skracania przez AI potrzebny jest zwykły klucz API (zaczyna się od „sk-ant-api”).
+1098	Klucz jest za krótki – wklej go w całości.
+1099	Klucz prawidłowy – model {0} jest dostępny.
+1100	Anthropic odrzucił klucz – jest nieprawidłowy, niekompletny lub został unieważniony.
+1101	Klucz nie ma uprawnień do modelu {0}.
+1102	Klucz jest prawidłowy, ale model {0} nie jest dostępny dla tego konta. Wybierz inny model.
+1103	Klucz prawidłowy (Anthropic zgłasza obecnie wiele żądań).
+1104	Anthropic zgłasza błąd:
+1105	Brak połączenia z Anthropic:
+1106	Audyt
+1107	Podczas audytu sprawdzaj też dostęp do każdego pliku (wolniej)
+1108	Klucz do Claude API firmy Anthropic (zaczyna się od „sk-ant-”). Po wprowadzeniu jest sprawdzany w Anthropic, zapisywany w postaci zaszyfrowanej i można go odczytać tylko z Twoim kontem Windows na tym komputerze. Pozostaw puste, aby zachować dotychczasowy klucz.
+1109	Sprawdza w Anthropic, czy wprowadzony klucz – lub, gdy pole jest puste, zapisany – jest prawidłowy i może używać wybranego modelu. Żaden tekst nie jest wysyłany i nie powstają żadne koszty.
+1110	Klucz jest sprawdzany w Anthropic …
+1111	Nowy klucz zostanie sprawdzony po wprowadzeniu i zapisany w postaci zaszyfrowanej przy zapisywaniu.
+1112	Klucz API nie został zapisany:
+1113	Klucz API
+1114	Nie udało się sprawdzić klucza API:
+1115	Zapisać mimo to?
+1116	Popraw klucz – lub wyczyść pole, aby zachować dotychczasowy.
+1117	Audyt (przycisk obok „Wybierz folder…”): pokazuje wszystko, co sprawia problemy w wybranym miejscu archiwizacji – śmieci, niedozwolone nazwy, za długie ścieżki i nazwy, za duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery oraz pliki dostępne tylko online (np. symbole zastępcze OneDrive). Najpierw rozwijają się kryteria audytu; start przyciskiem „OK – uruchom audyt”. Niczego nie zmienia.
+1118	Sprawdzanie dostępu (ustawienie w oknie koła zębatego): audyt dodatkowo próbnie otwiera każdy plik i folder i zgłasza, czego już nie ma, co jest w użyciu, czego nie można odczytać lub zmienić. Wolniejsze; zalecane przed większymi zmianami.
+1119	Kryteria audytu: miejsca archiwizacji, profil, limity i folder składowania są zwinięte; wiersz pokazuje tylko obowiązujące wartości. „Audyt” rozwija je do potwierdzenia, „Zmień…” do dostosowania bez nowego audytu; „Anuluj” przywraca poprzedni stan.
+1120	Zapisana lista znalezisk: wynik audytu jest zapisywany dla każdego folderu i po ponownym uruchomieniu jest od razu dostępny; zmiany są w niej uwzględniane.
+1121	Plik wyników: nazwa pliku na pasku stanu jest klikalna i otwiera plik; prawy przycisk myszy oferuje „Pokaż w folderze” i „Kopiuj ścieżkę”.
+1122	Koło zębate: język, sprawdzanie dostępu podczas audytu, folder kwarantanny i jego zachowanie, wartość domyślna „Maks. nazwa pliku”, „Zawsze pokazuj wszystkie funkcje”, klucz API (sprawdzany w Anthropic przy wprowadzaniu i zapisywaniu) i model do skracania przez AI oraz folder plików wyników.
+1123	① Dane archiwum
+1124	② Kryteria audytu
+1125	Ustawienia: język, sprawdzanie dostępu podczas audytu, folder kwarantanny i jego zachowanie, wartości domyślne, klucz AI i folder plików wyników.
+1126	Wczytuje folder ponownie i pokazuje wszystko, co sprawia problemy w miejscu archiwizacji: śmieci, niedozwolone nazwy, za długie ścieżki i nazwy, za duże pliki, przepełnione i zbyt głęboko zagnieżdżone foldery, puste foldery, pliki dostępne tylko online. Niczego nie zmienia.\n\nNajpierw rozwijają się kryteria audytu (miejsca archiwizacji i limity); „OK – uruchom audyt” go uruchamia.
+1127	Kryteria, według których sprawdza audyt. Kliknij, aby je wyświetlić lub zmienić.
+1128	Podczas audytu każdy plik jest dodatkowo próbnie otwierany. Włączanie i wyłączanie w oknie koła zębatego.
+1129	Zmień…
+1130	Rozwija kryteria audytu. Zmiany działają od razu na wyświetloną listę znalezisk – bez ponownego wczytywania.
+1131	OK – uruchom audyt
+1132	Stosuje kryteria, zwija je i uruchamia audyt. Audyt wczytuje folder ponownie i niczego nie zmienia.
+1133	Zastosuj
+1134	Stosuje kryteria i zwija je. Wyświetlona lista znalezisk jest już dostosowana – bez ponownego wczytywania.
+1135	Przywraca kryteria do stanu z chwili rozwinięcia i zwija je.
+1136	Kryteria audytu: gdzie dane będą później archiwizowane i jakie limity tam obowiązują. Każde zaznaczone miejsce wnosi swoje limity (rozmiar pliku, długość ścieżki, głębokość folderów); przy kilku miejscach obowiązuje najostrzejszy limit. Obok każdego limitu podano, skąd pochodzi (wskaźnik myszy pokazuje obliczenie). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca obliczoną wartość.\n\nPo zwinięciu wiersz pokazuje tylko obowiązujące wartości; kliknij, aby go rozwinąć. Limity obowiązują też dla funkcji w ③.
+1137	Usuń problemy znalezione przez audyt lub uruchom dalsze sprawdzenia: najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje i folder kwarantanny pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji. Dalsze, rzadziej używane funkcje otwiera „Pokaż więcej funkcji…” na liście.
+1138	Wpisz, wklej lub przeciągnij tu folder albo wybierz go przez „Wybierz folder…” – potem naciśnij „Audyt”.
+1139	① Wybierz dane archiwum – wpisz, przeciągnij z Eksploratora lub „Wybierz folder…”
+1140	② Naciśnij „Audyt”, sprawdź kryteria audytu i potwierdź przyciskiem „OK – uruchom audyt”
+1141	③ Usuń znalezione problemy za pomocą funkcji – lub prawym przyciskiem myszy na liście
+1142	Audyt niczego nie zmienia. Zmiany są możliwe tylko przez ③, i tam dopiero po potwierdzeniu.
+1143	Pokaż w folderze
+1144	Audyt wczytuje folder ponownie i niczego nie zmienia.
+1145	Sprawdzanie dostępu do każdego pliku: włączone (koło zębate).
+1146	Sprawdzanie dostępu do każdego pliku: wyłączone (koło zębate).
+1147	Zmiany działają od razu na wyświetloną listę znalezisk – bez ponownego wczytywania. „Anuluj” przywraca poprzedni stan.
+1148	Nie zaznaczono miejsca archiwizacji
+1149	Miejsce archiwizacji: {0}
+1150	Ścieżka {0}
+1151	Nazwa {0}
+1152	Plik {0} GB
+1153	{0} na folder
+1154	Głębokość {0}
+1155	Folder składowania: {0}
+1156	Profil: {0}
+1157	ze sprawdzaniem dostępu
+1158	Kliknij, aby wyświetlić lub zmienić kryteria.
+1159	Pokazuje, co program właśnie robi. Po uruchomieniu pojawia się tu nazwa pliku wyników: kliknięcie go otwiera, prawy przycisk myszy oferuje „Pokaż w folderze” i „Kopiuj ścieżkę”.
+1160	Ten plik już nie istnieje:\r\n{0}
+1161	Plik wyników
+1162	Lista znalezisk nie pasuje już do limitów – aby ją odświeżyć, uruchom „Audyt”.
+1163	Wczytano zapisaną listę znalezisk z {0} i ponownie oceniono ją z bieżącymi limitami – bez ponownego wczytywania. Aby odświeżyć, uruchom „Audyt”.
+1164	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Audyt”.
+1169	Jest to możliwe tylko na liście znalezisk, a nie na liście wyników.\r\n\r\nNajpierw przeprowadź „Audyt”.
