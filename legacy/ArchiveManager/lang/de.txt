@@ -1120,3 +1120,4 @@
 1228	Pfade kopieren ({0} Einträge)
 1229	CSS ArchiveManager 
 1230	lang.legacy.txt
+1231	AblageVerlauf

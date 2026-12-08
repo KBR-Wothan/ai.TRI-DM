@@ -22,12 +22,13 @@ namespace ToxArchiv
         readonly NumericUpDown numDepth = new NumericUpDown();
         readonly ComboBox cmbProfile = new ComboBox();
         bool applyingProfile;
-        readonly TextBox txtPrefix = new TextBox();
+        /// <summary>Ablageordner am Ziel – Auswahlfeld wie „Profil“ (gleicher Kasten), Liste = zuletzt verwendete Ablageordner.</summary>
+        readonly ComboBox txtPrefix = new ComboBox();
         /// <summary>Funktionsauswahl, die je Funktion passenden Optionen und der Knopf „Ausführen“.</summary>
         readonly ComboBox cmbFn = new ComboBox();
         Button btnRun;
         internal const int HistMax = 10;
-        internal const string QuarHistKey = "QuarantaeneVerlauf", PathHistKey = "OrdnerVerlauf";
+        internal const string QuarHistKey = "QuarantaeneVerlauf", PathHistKey = "OrdnerVerlauf", PrefixHistKey = "AblageVerlauf";
         readonly NumericUpDown numPath = new NumericUpDown(), numName = new NumericUpDown(), numSize = new NumericUpDown(), numItems = new NumericUpDown();
         readonly List<Control> fnButtons = new List<Control>();
         /// <summary>„Ordner wählen…“ (Bereich ①) und „Einlesen &amp; Auditieren“ (Bereich ②) stehen bündig untereinander und sind gleich breit.</summary>
@@ -255,15 +256,16 @@ namespace ToxArchiv
             var btnTargets = UiUtil.Btn("ⓘ Übersicht", delegate { ShowTargetInfo(); });
             T(btnTargets, "Zeigt in einer Tabelle, welche Grenzen jedes Archivziel hat und welche davon das Programm als Grenzwert übernimmt.");
             targets.Controls.Add(btnTargets);
-            // Profile: kleines Auswahlfeld, Speichern und Löschen im Menü daneben (steht bei den Knöpfen unter den Grenzwerten)
-            cmbProfile.DropDownStyle = ComboBoxStyle.DropDown; cmbProfile.Width = 180;
+            // Profile: Auswahlfeld direkt unter „Ablageordner am Ziel“ (gleiche Spalten, gleicher Kasten), Speichern und Löschen im Menü daneben
+            cmbProfile.DropDownStyle = ComboBoxStyle.DropDown; cmbProfile.Margin = new Padding(3, 4, 3, 3);
             string profHint = "Speichert die angekreuzten Archivziele und alle Grenzwerte unter einem Namen, z. B. „SharePoint-Projektablage“ oder „USB-Stick Kunde“. Namen eintippen und über „⋯“ speichern; ein gespeichertes Profil wird durch Auswählen sofort geladen. Das zuletzt geladene Profil gilt auch beim nächsten Programmstart.";
-            var profPair = UiUtil.Pair("Profil:", cmbProfile, tip, profHint);
-            profPair.Margin = new Padding(24, 0, 0, 0);
+            var lblProfile = UiUtil.Lbl("Profil:");
+            UiUtil.Hint(tip, lblProfile, profHint); UiUtil.Hint(tip, cmbProfile, profHint);
             var profMenu = new ContextMenuStrip();
             profMenu.Items.Add(L.T("Unter dem eingetragenen Namen speichern"), null, delegate { SaveProfile(); });
             profMenu.Items.Add(L.T("Gewähltes Profil löschen"), null, delegate { DeleteProfile(); });
             var btnProf = UiUtil.Btn("⋯", null);
+            btnProf.Margin = new Padding(2, 3, 0, 3); btnProf.Padding = new Padding(1, 0, 1, 0);
             btnProf.Click += delegate { profMenu.Show(btnProf, new Point(0, btnProf.Height)); };
             T(btnProf, "Profil speichern oder löschen.");
             cmbProfile.SelectionChangeCommitted += delegate { BeginInvoke((Action)delegate { LoadProfile(cmbProfile.Text); }); };
@@ -307,10 +309,13 @@ namespace ToxArchiv
             lblPrefix = UiUtil.Lbl("Ablageordner am Ziel:");
             string prefixHint = "Ordner am Archivziel, in dem die Daten später liegen werden, z. B. Dokumente/Archiv/. Seine Länge wird bei jeder Datei zur Pfadlänge addiert, damit die Pfade auch am Ziel nicht zu lang werden. Leer lassen, wenn die Daten direkt in die oberste Ebene kommen. Es wird dadurch nichts verschoben oder umbenannt.";
             UiUtil.Hint(tip, lblPrefix, prefixHint); UiUtil.Hint(tip, txtPrefix, prefixHint);
+            txtPrefix.DropDownStyle = ComboBoxStyle.DropDown; txtPrefix.MaxDropDownItems = HistMax;
             txtPrefix.Margin = new Padding(3, 4, 3, 3);
+            LoadHistory(txtPrefix, PrefixHistKey, null);
             lims.Add(new FieldGrid.Field { Label = lblPrefix, Input = txtPrefix, Wide = true });
+            lims.Add(new FieldGrid.Field { Label = lblProfile, Input = cmbProfile, Extra = btnProf, Wide = true, Below = true });
             // gleich breite Spalten, auch wenn eine Beschriftung fett wird oder sich die Herkunft eines Werts ändert
-            lims.LabelWidth = () => Limits().Select(l => l.Lbl).Concat(new[] { lblPrefix }).Max(l => TextRenderer.MeasureText(l.Text, boldFont).Width + l.Margin.Horizontal);
+            lims.LabelWidth = () => Limits().Select(l => l.Lbl).Concat(new[] { lblPrefix, lblProfile }).Max(l => TextRenderer.MeasureText(l.Text, boldFont).Width + l.Margin.Horizontal);
             lims.NoteWidth = () =>
             {
                 Font f = limPath.Src.Font;
@@ -354,7 +359,6 @@ namespace ToxArchiv
             T(btnCritCancel, "Stellt die Kriterien wieder so her, wie sie beim Aufklappen waren, und klappt sie zu.");
             lblCritNote.AutoSize = true; lblCritNote.Margin = new Padding(12, 8, 3, 3); lblCritNote.ForeColor = SystemColors.GrayText; lblCritNote.Font = italicFont;
             critBtns.Controls.Add(btnCritOk); critBtns.Controls.Add(btnCritApply); critBtns.Controls.Add(btnCritCancel);
-            critBtns.Controls.Add(profPair); critBtns.Controls.Add(btnProf);
             critBtns.Controls.Add(lblCritNote);
             critTargets = targets; critLims = lims;
             cmbProfile.TextChanged += delegate { UpdateCritSummary(); };
@@ -810,6 +814,7 @@ namespace ToxArchiv
                 cmbProfile.Text = critSnapshotProfile;
             }
             critOpen = false; critAudit = false; critSnapshot = null;
+            if (!revert && !Settings.ReadOnly && txtPrefix.Text.Trim().Length > 0) AddHistory(txtPrefix, PrefixHistKey, txtPrefix.Text);
             ShowCrit(false);
             UpdateCritSummary();
         }
@@ -1722,7 +1727,7 @@ namespace ToxArchiv
                 if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
                 scan = sc; scanKey = opt.Key(); scanRoot = opt.Root; scanStale = false; scanDeep = opt.Deep;
                 scanTime = when; scanCached = false; cached = null; scanOpt = opt;
-                if (!Settings.ReadOnly) { Settings.Set("LetzterOrdner", opt.Root); AddHistory(txtPath, PathHistKey, opt.Root); }
+                if (!Settings.ReadOnly) { Settings.Set("LetzterOrdner", opt.Root); AddHistory(txtPath, PathHistKey, opt.Root); if (opt.PrefixLen > 0) AddHistory(txtPrefix, PrefixHistKey, txtPrefix.Text); }
                 AfterScan(fn, opt);
             });
         }
@@ -2032,7 +2037,7 @@ namespace ToxArchiv
                 {
                     scan = sc; scanKey = opt.Key(); scanRoot = opt.Root; scanStale = false; scanDeep = false;
                     scanTime = when; scanCached = false; cached = null; scanOpt = opt;
-                    if (!Settings.ReadOnly) { Settings.Set("LetzterOrdner", opt.Root); AddHistory(txtPath, PathHistKey, opt.Root); }
+                    if (!Settings.ReadOnly) { Settings.Set("LetzterOrdner", opt.Root); AddHistory(txtPath, PathHistKey, opt.Root); if (opt.PrefixLen > 0) AddHistory(txtPrefix, PrefixHistKey, txtPrefix.Text); }
                 }
                 if (progress.Cancel) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
                 int online0 = sc.AllFiles.Count(f => f.Online);
