@@ -3,7 +3,6 @@
 4	Langue de l'interface :
 5	Langue de tous les libellés, explications, messages et fichiers de résultats. Lors du changement, la fenêtre est reconstruite et la liste de résultats affichée est vidée.
 6	Quarantaine
-8	Dossier central pour tout ce qui est déplacé en quarantaine. Le chemin d'origine y est reproduit, p. ex. …\\Quarantaine\\V\\Dossier\\Fichier. Les chemins relatifs partent du dossier du programme.
 9	Dossier :
 10	Choisir le dossier de quarantaine
 11	Créer pour chaque exécution un sous-dossier avec date et heure
@@ -105,8 +104,6 @@
 148	Choisir un dossier…
 149	Choisir le dossier à vérifier et à nettoyer
 150	Choisir le dossier à traiter dans une boîte de dialogue.
-153	Dossier de quarantaine :
-155	Choisir le dossier de quarantaine dans une boîte de dialogue ou en créer un nouveau.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365) :\n• Fichier de 250 Go au maximum\n• Chemin complet, nom de fichier compris, de 400 caractères au maximum ; chaque nom de dossier ou de fichier de 255 au maximum\n• Caractères interdits : \" * : < > ? / \\ | ainsi que les espaces au début ou à la fin du nom\n• Noms bloqués : .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ dans le nom, ~$ au début\n• SharePoint : à partir de 5 000 éléments dans un dossier, le seuil d'affichage de liste s'applique – le tri, le filtrage et certains affichages ne fonctionnent plus\nAttention : l'Explorateur et les programmes Office sous Windows ne gèrent souvent que 260 caractères, même si OneDrive en autorise 400.
 160	Dropbox
@@ -133,7 +130,6 @@
 186	Renommer immédiatement sans vérification individuelle
 187	Désactivé : les propositions sont affichées et doivent être confirmées une à une ou en lot.
 188	Supprimer définitivement (sans quarantaine)
-189	Désactivé : les fichiers supprimés sont déplacés dans le dossier de quarantaine et peuvent être restaurés.
 190	Supprimer aussi les fichiers vides (0 octet)
 195	Supprime les fichiers inutiles que les systèmes d'exploitation et les programmes créent accessoirement et qui n'ont rien à faire dans une archive :\n• Windows : Thumbs.db (miniatures), desktop.ini (affichage du dossier)\n• macOS : .DS_Store (affichage du Finder), ._Nom (fichiers d'accompagnement avec métadonnées Mac, créés sur des lecteurs non Mac)\n• Office : ~$Nom (fichier de verrouillage d'un document ouvert), .lock, .tmp/.temp\n• SharePoint/FrontPage : dossiers _vti_\nOneDrive refuse totalement plusieurs de ces noms. Les fichiers vont dans le dossier de quarantaine, sauf si « Supprimer définitivement » est coché.
 197	Rend les noms valides pour toutes les cibles :\n• remplace les caractères interdits sous Windows et OneDrive \\ / : * ? \" < > |\n• supprime les espaces au début ainsi que les espaces et les points à la fin (Windows les coupe sans prévenir, le fichier n'est alors plus accessible)\n• renomme les noms réservés comme CON, PRN, AUX, NUL, COM1, LPT1\n• convertit les lettres accentuées du codage Mac (NFD : « e » plus accent en deux caractères) vers la forme habituelle sous Windows (NFC : un caractère) – sinon deux noms paraissent identiques mais sont considérés comme différents\n• résout les noms qui ne diffèrent que par la casse et entrent en conflit sous Windows, macOS et OneDrive\nChaque renommage est consigné dans le CSV et peut être annulé.
@@ -156,7 +152,6 @@
 221	Remarque : le dossier de quarantaine se trouve sur un autre lecteur que les données. Chaque fichier est copié, comparé par somme de contrôle, puis seulement supprimé à l'origine – cela prend plus de temps et nécessite de l'espace sur ce lecteur.
 222	Le dossier de quarantaine ne doit pas être le dossier à traiter lui-même.
 223	Un fichier existe déjà sous le nom du dossier de quarantaine.
-224	Veuillez corriger le champ « Dossier de quarantaine ».
 225	Vérification du chemin …
 226	Le chemin est correct : il existe, est lisible et accessible en écriture.
 227	Il y a un problème avec ce chemin – cliquez pour les détails.
@@ -399,7 +394,6 @@
 577	Mise à jour de la liste des résultats …
 578	La liste des résultats n'a pas pu être mise à jour – l'étape suivante relira le dossier.
 579	Liste des résultats mise à jour – l'étape suivante ne nécessite pas de nouvelle lecture.
-583	Dossier central pour tout ce qui est déplacé en quarantaine. Le chemin d'origine y est reproduit, p. ex. …\\Quarantaine\\V\\Dossier\\Fichier. S'il se trouve sur le même lecteur que les données, seule l'entrée de répertoire est déplacée – c'est immédiat et sans espace supplémentaire. S'il se trouve sur un autre lecteur, chaque fichier est copié, comparé par somme de contrôle SHA-256, puis seulement supprimé à l'origine. Le réglage est enregistré ; d'autres options se trouvent sous la roue dentée. La flèche à droite du champ propose les dix derniers dossiers utilisés.
 584	Chemin le plus long autorisé, en caractères. Limites techniques des cibles :\n• Explorateur Windows et Office : 259 (MAX_PATH 260 moins le caractère de fin)\n• Dropbox : recommandation inférieure à 260\n• OneDrive/SharePoint : 400, nom de fichier compris\n• macOS : 1 024 octets, Linux : 4 096 octets\nLa mesure part du dossier à traiter (sans le lecteur), à quoi s'ajoute la longueur de « Dossier de dépôt à la cible ». Les chemins plus longs sont signalés comme « Chemin trop long » ; la fonction « Raccourcir les chemins trop longs » raccourcit à cette valeur.
 586	Plus gros fichier autorisé, en gigaoctets. Limites des cibles :\n• FAT32 : 4 Go\n• iCloud Drive : 50 Go\n• OneDrive/SharePoint : 250 Go\n• Dropbox : 2 To (2 048 Go)\n• Google Drive : 5 To (5 120 Go), plus 750 Go d'envoi par jour\n• NTFS, exFAT, APFS, ext4 : 16 To et plus\nLes fichiers plus gros sont signalés comme « Fichier trop volumineux » et peuvent être supprimés ou déplacés avec la fonction « Traiter les fichiers trop volumineux ».
 589	– Choisir une fonction –
@@ -647,10 +641,6 @@
 965	Nettoyer
 966	Preuve
 967	Annuler
-968	Inutile : « Supprimer définitivement » est coché.
-969	Reçoit les sauvegardes des documents dont les références sont adaptées.
-970	Les fichiers déplacés sont récupérés d'ici.
-971	Reçoit les fichiers à supprimer.
 972	Les éléments supprimés peuvent être récupérés d'ici avec « Annuler… ».
 973	ne modifie rien
 974	Créer
@@ -761,7 +751,6 @@
 1134	Applique les critères et les replie. Une liste des résultats affichée est déjà ajustée – sans nouvelle lecture.
 1135	Rétablit les critères tels qu'ils étaient au moment du dépliage et les replie.
 1136	Les critères de l'audit : où les données seront archivées plus tard et quelles limites s'y appliquent. Chaque cible cochée apporte ses limites (taille de fichier, longueur de chemin, profondeur de dossier) ; avec plusieurs cibles, la limite la plus stricte s'applique. À côté de chaque limite figure son origine (le pointeur de la souris affiche le calcul). Les valeurs modifiées à la main sont marquées en jaune ; ↺ rétablit la valeur calculée.\n\nRepliée, la ligne n'affiche que les valeurs en vigueur ; cliquer pour la déplier. Les limites s'appliquent aussi aux fonctions sous ③.
-1137	Corriger les problèmes trouvés par l'audit ou lancer d'autres vérifications : choisir d'abord la fonction, puis définir les options correspondantes et lancer. Les options et le dossier de quarantaine n'apparaissent que s'ils s'appliquent à la fonction choisie. D'autres fonctions, moins utilisées, s'ouvrent avec « Afficher plus de fonctions… » dans la liste.
 1138	Saisir, coller ou faire glisser un dossier ici, ou le choisir via « Choisir un dossier… » – puis appuyer sur « Audit ».
 1139	① Choisir les données à archiver – saisir, faire glisser depuis l'Explorateur ou « Choisir un dossier… »
 1140	② Appuyer sur « Audit », vérifier les critères d'audit et confirmer avec « OK – lancer l'audit »
@@ -790,3 +779,7 @@
 1163	Liste des résultats enregistrée le {0} chargée et réévaluée avec les limites actuelles – sans nouvelle lecture. Pour actualiser, exécuter « Audit ».
 1164	Liste des résultats enregistrée le {0} chargée – sans nouvelle lecture. Pour actualiser, exécuter « Audit ».
 1169	Cela n'est possible que dans une liste des résultats, pas dans une liste de résultats d'exécution.\r\n\r\nVeuillez d'abord effectuer un « Audit ».
+1172	Dossier central pour tout ce qui est déplacé en quarantaine – par « Supprimer les fichiers inutiles », « Supprimer les dossiers vides », « Trouver les fichiers au contenu identique », « Traiter les fichiers trop volumineux » et la liste des résultats – ainsi que pour les sauvegardes des documents dont les références sont mises à jour. Le chemin d'origine y est reproduit, p. ex. …\\Quarantaine\\V\\Dossier\\Fichier. Les chemins relatifs partent du dossier du programme. La flèche à droite du champ propose les dix derniers dossiers utilisés.
+1173	Désactivé : les fichiers supprimés sont déplacés dans le dossier de quarantaine et peuvent être restaurés. Le dossier de quarantaine se définit sous la roue dentée.
+1174	Corriger les problèmes trouvés par l'audit ou lancer d'autres vérifications : choisir d'abord la fonction, puis définir les options correspondantes et lancer. Les options n'apparaissent que si elles s'appliquent à la fonction choisie ; le dossier de quarantaine se définit sous la roue dentée. D'autres fonctions, moins utilisées, s'ouvrent avec « Afficher plus de fonctions… » dans la liste.
+1175	Le dossier de quarantaine se définit sous la roue dentée (Paramètres). Ouvrir les paramètres maintenant ?

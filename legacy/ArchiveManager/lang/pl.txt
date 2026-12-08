@@ -3,7 +3,6 @@
 4	Język interfejsu:
 5	Język wszystkich etykiet, objaśnień, komunikatów i plików wyników. Po zmianie okno jest budowane od nowa, a wyświetlana lista znalezisk zostaje wyczyszczona.
 6	Kwarantanna
-8	Centralny folder na wszystko, co trafia do kwarantanny. Odtwarzana jest w nim pierwotna ścieżka, np. …\\Kwarantanna\\V\\Folder\\Plik. Ścieżki względne liczone są od folderu programu.
 9	Folder:
 10	Wybierz folder kwarantanny
 11	Dla każdego przebiegu twórz osobny podfolder z datą i godziną
@@ -105,8 +104,6 @@
 148	Wybierz folder…
 149	Wybierz folder, który ma zostać sprawdzony i uporządkowany
 150	Wybierz folder do przetworzenia w oknie dialogowym.
-153	Folder kwarantanny:
-155	Wybierz folder kwarantanny w oknie dialogowym lub utwórz nowy.
 158	OneDrive/SharePoint
 159	OneDrive / SharePoint (Microsoft 365):\n• Plik najwyżej 250 GB\n• Cała ścieżka wraz z nazwą pliku najwyżej 400 znaków, każda pojedyncza nazwa folderu lub pliku najwyżej 255\n• Znaki zabronione: \" * : < > ? / \\ | oraz spacje na początku lub końcu nazwy\n• Nazwy zablokowane: .lock, CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9, desktop.ini, _vti_ w nazwie, ~$ na początku\n• SharePoint: od 5000 elementów w jednym folderze działa próg widoku listy – sortowanie, filtrowanie i niektóre widoki przestają działać\nUwaga: Eksplorator i programy Office w systemie Windows często radzą sobie tylko z 260 znakami, mimo że OneDrive pozwala na 400.
 160	Dropbox
@@ -133,7 +130,6 @@
 186	Zmieniaj nazwy od razu, bez sprawdzania pojedynczo
 187	Wyłączone: propozycje są wyświetlane i trzeba je potwierdzić pojedynczo lub zbiorczo.
 188	Usuwaj trwale (bez kwarantanny)
-189	Wyłączone: usuwane pliki trafiają do folderu kwarantanny i można je przywrócić.
 190	Usuwaj też puste pliki (0 bajtów)
 195	Usuwa śmieci, które systemy operacyjne i programy tworzą przy okazji i które nie mają czego szukać w archiwum:\n• Windows: Thumbs.db (miniatury), desktop.ini (widok folderu)\n• macOS: .DS_Store (widok Findera), ._Nazwa (pliki towarzyszące z metadanymi Maca, powstają na dyskach innych niż Mac)\n• Office: ~$Nazwa (plik blokady otwartego dokumentu), .lock, .tmp/.temp\n• SharePoint/FrontPage: foldery _vti_\nOneDrive całkowicie odrzuca kilka z tych nazw. Pliki trafiają do folderu kwarantanny, chyba że zaznaczono „Usuwaj trwale”.
 197	Sprawia, że nazwy są dozwolone we wszystkich miejscach docelowych:\n• zastępuje znaki zabronione w Windows i OneDrive \\ / : * ? \" < > |\n• usuwa spacje na początku oraz spacje i kropki na końcu (Windows obcina je po cichu, po czym pliku nie da się już otworzyć)\n• zmienia nazwy zastrzeżone, takie jak CON, PRN, AUX, NUL, COM1, LPT1\n• przekształca litery ze znakami diakrytycznymi z kodowania Maca (NFD: „o” plus kreska jako dwa znaki) na postać zwykłą w Windows (NFC: jeden znak) – inaczej dwie nazwy wyglądają tak samo, ale są uznawane za różne\n• rozwiązuje nazwy, które różnią się tylko wielkością liter i kolidują w Windows, macOS i OneDrive\nKażda zmiana nazwy jest zapisywana w CSV i można ją cofnąć.
@@ -156,7 +152,6 @@
 221	Uwaga: folder kwarantanny znajduje się na innym dysku niż dane. Każdy plik jest kopiowany, porównywany sumą kontrolną i dopiero potem usuwany w miejscu źródłowym – trwa to dłużej i wymaga tam miejsca.
 222	Folder kwarantanny nie może być samym folderem do przetworzenia.
 223	Pod nazwą folderu kwarantanny istnieje już plik.
-224	Popraw pole „Folder kwarantanny”.
 225	Sprawdzanie ścieżki …
 226	Ścieżka jest w porządku: istnieje, można ją odczytać i w niej zapisywać.
 227	Z tą ścieżką jest problem – kliknij, aby zobaczyć szczegóły.
@@ -399,7 +394,6 @@
 577	Aktualizowanie listy znalezisk …
 578	Nie udało się zaktualizować listy znalezisk – następny krok wczyta folder ponownie.
 579	Lista znalezisk zaktualizowana – następny krok nie wymaga ponownego wczytywania.
-583	Centralny folder na wszystko, co trafia do kwarantanny. Odtwarzana jest w nim pierwotna ścieżka, np. …\\Kwarantanna\\V\\Folder\\Plik. Jeśli leży na tym samym dysku co dane, zmienia się tylko wpis w katalogu – trwa to chwilę i nie wymaga dodatkowego miejsca. Jeśli leży na innym dysku, każdy plik jest kopiowany, porównywany sumą kontrolną SHA-256 i dopiero potem usuwany w miejscu źródłowym. Ustawienie jest zapisywane; więcej opcji znajduje się pod kołem zębatym. Strzałka po prawej stronie pola oferuje dziesięć ostatnio używanych folderów.
 584	Najdłuższa dozwolona ścieżka w znakach. Limity techniczne miejsc docelowych:\n• Eksplorator Windows i Office: 259 (MAX_PATH 260 minus znak końca)\n• Dropbox: zalecenie poniżej 260\n• OneDrive/SharePoint: 400 łącznie z nazwą pliku\n• macOS: 1024 bajty, Linux: 4096 bajtów\nLiczy się od folderu do przetworzenia (bez dysku), do tego dochodzi długość pola „Folder składowania w miejscu docelowym”. Dłuższe ścieżki są zgłaszane jako „Zbyt długa ścieżka”; funkcja „Skróć zbyt długie ścieżki” skraca do tej wartości.
 586	Największy dozwolony plik w gigabajtach. Limity miejsc docelowych:\n• FAT32: 4 GB\n• iCloud Drive: 50 GB\n• OneDrive/SharePoint: 250 GB\n• Dropbox: 2 TB (2048 GB)\n• Google Drive: 5 TB (5120 GB), do tego 750 GB wysyłania dziennie\n• NTFS, exFAT, APFS, ext4: 16 TB i więcej\nWiększe pliki są zgłaszane jako „Zbyt duży plik” i można je usunąć lub przenieść funkcją „Obsłuż zbyt duże pliki”.
 589	– Wybierz funkcję –
@@ -647,10 +641,6 @@
 965	Porządkowanie
 966	Dowód
 967	Cofanie
-968	Niepotrzebny: zaznaczono „Usuwaj trwale”.
-969	Przechowuje kopie zapasowe dokumentów, w których dostosowywane są odwołania.
-970	Stąd przywracane są przeniesione pliki.
-971	Przyjmuje pliki, które mają zostać usunięte.
 972	Usunięte elementy można stąd przywrócić przez „Cofnij…”.
 973	niczego nie zmienia
 974	Utwórz
@@ -761,7 +751,6 @@
 1134	Stosuje kryteria i zwija je. Wyświetlona lista znalezisk jest już dostosowana – bez ponownego wczytywania.
 1135	Przywraca kryteria do stanu z chwili rozwinięcia i zwija je.
 1136	Kryteria audytu: gdzie dane będą później archiwizowane i jakie limity tam obowiązują. Każde zaznaczone miejsce wnosi swoje limity (rozmiar pliku, długość ścieżki, głębokość folderów); przy kilku miejscach obowiązuje najostrzejszy limit. Obok każdego limitu podano, skąd pochodzi (wskaźnik myszy pokazuje obliczenie). Wartości zmienione ręcznie są oznaczone na żółto; ↺ przywraca obliczoną wartość.\n\nPo zwinięciu wiersz pokazuje tylko obowiązujące wartości; kliknij, aby go rozwinąć. Limity obowiązują też dla funkcji w ③.
-1137	Usuń problemy znalezione przez audyt lub uruchom dalsze sprawdzenia: najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje i folder kwarantanny pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji. Dalsze, rzadziej używane funkcje otwiera „Pokaż więcej funkcji…” na liście.
 1138	Wpisz, wklej lub przeciągnij tu folder albo wybierz go przez „Wybierz folder…” – potem naciśnij „Audyt”.
 1139	① Wybierz dane archiwum – wpisz, przeciągnij z Eksploratora lub „Wybierz folder…”
 1140	② Naciśnij „Audyt”, sprawdź kryteria audytu i potwierdź przyciskiem „OK – uruchom audyt”
@@ -790,3 +779,7 @@
 1163	Wczytano zapisaną listę znalezisk z {0} i ponownie oceniono ją z bieżącymi limitami – bez ponownego wczytywania. Aby odświeżyć, uruchom „Audyt”.
 1164	Wczytano zapisaną listę znalezisk z {0} – bez ponownego wczytywania. Aby odświeżyć, uruchom „Audyt”.
 1169	Jest to możliwe tylko na liście znalezisk, a nie na liście wyników.\r\n\r\nNajpierw przeprowadź „Audyt”.
+1172	Centralny folder na wszystko, co trafia do kwarantanny – z funkcji „Usuń śmieci”, „Usuń puste foldery”, „Znajdź pliki o identycznej zawartości”, „Obsłuż zbyt duże pliki” i z listy znalezisk – oraz na kopie zapasowe dokumentów, w których aktualizowane są odwołania. Odtwarzana jest w nim pierwotna ścieżka, np. …\\Kwarantanna\\V\\Folder\\Plik. Ścieżki względne liczone są od folderu programu. Strzałka po prawej stronie pola oferuje dziesięć ostatnio używanych folderów.
+1173	Wyłączone: usuwane pliki trafiają do folderu kwarantanny i można je przywrócić. Folder kwarantanny ustawia się pod kołem zębatym.
+1174	Usuń problemy znalezione przez audyt lub uruchom dalsze sprawdzenia: najpierw wybierz funkcję, potem ustaw pasujące opcje i uruchom. Opcje pojawiają się tylko wtedy, gdy dotyczą wybranej funkcji; folder kwarantanny ustawia się pod kołem zębatym. Dalsze, rzadziej używane funkcje otwiera „Pokaż więcej funkcji…” na liście.
+1175	Folder kwarantanny ustawia się pod kołem zębatym (Ustawienia). Otworzyć teraz ustawienia?
