@@ -966,13 +966,11 @@
 1061	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
 1063	Mit KI kürzen (Claude)
 1064	KIKuerzen
-1065	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nVor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und erscheint in der Vorschau mit dem Hinweis „Vorschlag der KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
 1066	{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.
 1067	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen und der Name des jeweiligen Ordners, keine Dateiinhalte und keine vollständigen Pfade.
 1068	Ja = an Claude senden · Nein = ohne KI weiter (Namen werden abgeschnitten)
 1069	Frage Claude nach Vorschlägen …
 1070	Es werden die Vorschläge der Regeln verwendet.
-1071	{0} Vorschläge stammen von Claude (Spalte „Grund“: „Vorschlag der KI“) – bitte besonders genau prüfen.
 1072	ai
 1073	plan
 1074	plan.txt
@@ -1121,3 +1119,33 @@
 1229	CSS ArchiveManager 
 1230	lang.legacy.txt
 1231	AblageVerlauf
+1232	Unzulässige Zeichen ersetzt (z. B. : → -, ? → _) bzw. Leerzeichen und Punkte am Rand entfernt
+1233	Zähler angehängt – der Name ist im Ordner schon vergeben
+1234	{0} Namen ließen sich mit den Regeln nicht weit genug kürzen und wurden am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.
+1235	{0} Vorschläge stammen von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.
+1236	KI
+1237	Regeln
+1238	Abgeschnitten
+1239	Von Hand
+1240	– bitte besonders genau prüfen.
+1241	Nach festen Regeln, ohne KI.
+1242	Nach den Regeln noch zu lang – am Ende abgeschnitten. Bitte prüfen, ob der Name noch verständlich ist.
+1243	Von Hand eingetragen.
+1244	Von Hand geändert. Ursprünglicher Vorschlag ({0}): {1}
+1245	Herkunft
+1246	statt Vorschlag „{0}“
+1247	Doppelte Leer- und Satzzeichen entfernt
+1248	Datum verkürzt (z. B. 21.02.2024 → 240221)
+1249	„Kopie“ entfernt
+1250	Abkürzung: {0} → {1}
+1251	Wort aus dem Ordnernamen weggelassen: {0}
+1252	Füllwort weggelassen: {0}
+1253	Woher der neue Name stammt: KI = Vorschlag von Claude, Regeln = Abkürzungen, Datum, Füllwörter usw., Abgeschnitten = nach den Regeln noch zu lang und am Ende gekürzt, Von Hand = selbst geändert. Mauszeiger auf die Zelle zeigt die Einzelheiten.
+1254	Vorschläge prüfen: Die Spalte „Herkunft“ zeigt, woher jeder neue Name stammt – „KI“ (Claude), „Regeln“ (Abkürzungsliste, Datum, Füllwörter usw.), „Abgeschnitten“ (nach den Regeln noch zu lang) oder „Von Hand“. Der Mauszeiger auf der Zelle zeigt die Einzelheiten; die Herkunft steht auch in der Ergebnisdatei.
+1255	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nVor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
+1256	proposals
+1257	Protokoll
+1258	Test – simulierter KI-Vorschlag ohne Abruf
+1259	Von Hand gekürzt.txt
+1260	1 Name ließ sich mit den Regeln nicht weit genug kürzen und wurde am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.
+1261	1 Vorschlag stammt von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.
