@@ -240,6 +240,47 @@ namespace ToxArchiv
             }
             Check(Find(Abbr.Load(), @"Lohnsteuerbescheinigung") == null, @"Ideen-Fenster: ohne Speichern bleibt die gespeicherte Liste unverändert");
 
+            // nur geänderte Wortdateien werden neu gelesen
+            WordStats.Folders();
+            int read0 = WordStats.FilesRead;
+            WordStats.Folders();
+            WordStats.Ideas(new List<AbbrEntry>(), false);
+            Check(WordStats.FilesRead == read0, @"Neu lesen: unveränderte Dateien nicht erneut (" + (WordStats.FilesRead - read0) + @")");
+            string wf = Directory.GetFiles(Path.Combine(data, @"Woerter"), @"*.words")[0];
+            File.AppendAllText(wf, @"Nachgetragenwort" + "\t1\t0\r\n");
+            File.SetLastWriteTimeUtc(wf, DateTime.UtcNow.AddMinutes(1));
+            WordStats.Folders();
+            Check(WordStats.FilesRead == read0 + 1 && IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Nachgetragenwort") != null, @"Neu lesen: genau die geänderte Datei (" + (WordStats.FilesRead - read0) + @")");
+
+            // Ersatzweg ohne Verzeichnis: ein Name mit mehreren Befunden zählt einmal
+            var noIdx = new Scanner(null, null);
+            noIdx.Recs.Add(new Rec { Dir = tmp + @"\OhneIndex", Name = @"Mehrfachbefund Datei.txt", Problem = ToxArchiv.P.LongName });
+            noIdx.Recs.Add(new Rec { Dir = tmp + @"\OhneIndex", Name = @"Mehrfachbefund Datei.txt", Problem = ToxArchiv.P.LongPath });
+            WordStats.Update(tmp + @"\OhneIndex", noIdx);
+            Idea mb = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Mehrfachbefund");
+            Check(mb != null && mb.Names == 1 && mb.TooLong == 1, @"Ohne Verzeichnis: Name mit zwei Befunden zählt einmal (" + (mb == null ? @"fehlt" : mb.Names + @"/" + mb.TooLong) + @")");
+
+            // derselbe Ordner über Laufwerksbuchstabe und Netzwerkpfad zählt einmal
+            Func<string, string> oldResolver = WordStats.DriveToUnc;
+            WordStats.DriveToUnc = d => string.Equals(d, @"Q:", StringComparison.OrdinalIgnoreCase) ? @"\\server\freigabe" : null;
+            WordStats.Update(@"Q:\Archiv", Fake(En(@"Q:\Archiv", @"Laufwerksbuchstabe.txt", false)));
+            WordStats.Update(@"\\server\freigabe\Archiv", Fake(En(@"\\server\freigabe\Archiv", @"Laufwerksbuchstabe.txt", false)));
+            Idea lw = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Laufwerksbuchstabe");
+            Check(lw != null && lw.Names == 1 && WordStats.Folders().Count(f => f.Root.EndsWith(@"\Archiv")) == 1, @"Laufwerk und UNC: ein Ordner (" + (lw == null ? @"fehlt" : lw.Names.ToString()) + @")");
+            WordStats.DriveToUnc = oldResolver;
+
+            // Schreibfehler im Datenordner werden gemeldet
+            string bad = Sub(tmp, @"kaputt");
+            File.WriteAllText(Path.Combine(bad, @"Woerter"), @"keine Ordner");
+            Environment.SetEnvironmentVariable(@"CSSAM_DATA", bad);
+            WordStats.Reload();
+            WordStats.Reject(@"Schreibfehlerwort", true);
+            Check(WordStats.LastWriteError != null, @"Schreibfehler: gemeldet");
+            Environment.SetEnvironmentVariable(@"CSSAM_DATA", data);
+            WordStats.Reload();
+            WordStats.Reject(@"Schreibfehlerwort", false);
+            Check(WordStats.LastWriteError == null, @"Schreibfehler: nach erfolgreichem Schreiben zurückgesetzt");
+
             // Geschwindigkeit: 200.000 Einträge
             var big = new List<MetaIndex.Entry>(200000);
             for (int i = 0; i < 200000; i++)
@@ -332,6 +373,11 @@ namespace ToxArchiv
                 f.TestRestore();
                 Check(f.TestOmit(@"Halbfertig") == false && f.TestOmit(@"der") == true, @"Wiederherstellen: halbfertige Zeile bleibt „abkürzen“");
             }
+
+            // Vorschlagsfenster: ohne Rückfrage an Claude gesendet → steht im Hinweis oben (bleibt sichtbar, solange das Fenster offen ist)
+            string hint = MainForm.RenameHint(new List<Proposal>(), @"Zusatz.", MainForm.SentNote(12));
+            Check(hint.Contains(MainForm.SentNote(12)) && MainForm.SentNote(12).Contains(@"12"), @"Hinweis nennt die ohne Rückfrage gesendeten Namen");
+            Check(!MainForm.RenameHint(new List<Proposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
         }
 
         // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------
@@ -544,6 +590,22 @@ namespace ToxArchiv
             Settings.Set(@"Lokal", @"eigen");
             Settings.Refresh();
             Check(Settings.Get(@"Fremd", @"") == @"2" && Settings.Get(@"Lokal", @"") == @"eigen", @"Refresh: fremde Werte neu, eigene ungespeicherte bleiben");
+
+            // eine Langform mit # am Anfang ginge bei Export/Import als Kommentar verloren
+            Check(Abbr.Check(new List<AbbrEntry>(), E(@"#Projekt", @"P")) != null, @"Check: Langform mit # am Anfang ungültig");
+            Check(Abbr.Check(new List<AbbrEntry>(), E(@"Projekt#1", @"P1")) == null, @"Check: # in der Mitte gültig");
+
+            // „Abkürzung anlegen“ schaltet einen ausgeschalteten Eintrag wieder ein (statt „steht schon in der Liste“)
+            string d8 = Sub(tmp, @"einschalten");
+            Settings.Load(d8);
+            List<AbbrEntry> l8 = Abbr.Defaults();
+            Find(l8, @"Bericht").On = false;
+            Abbr.Save(l8);
+            bool pers8;
+            string err8 = AbbrAddForm.Add(@"bericht", @"Bt", out pers8);
+            AbbrEntry b8 = Find(Abbr.Load(), @"Bericht");
+            Check(err8 == null && b8 != null && b8.On && b8.Short == @"Bt" && Abbr.Load().Count == 53, @"Anlegen: ausgeschalteter Eintrag wird eingeschaltet und übernimmt die Kurzform");
+            Check(AbbrAddForm.Add(@"Bericht", @"Bx", out pers8) != null, @"Anlegen: eingeschalteter Eintrag meldet weiterhin „steht schon in der Liste“");
         }
     }
 }
