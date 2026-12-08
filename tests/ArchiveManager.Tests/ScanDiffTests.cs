@@ -110,6 +110,48 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void Diff_LastOnline_NowLocal_IsNew()
+        {
+            // Die Sicherung kannte die Datei nur als Platzhalter, hatte also nie eine Fassung.
+            var last = new Dictionary<string, IndexEntry>(System.StringComparer.OrdinalIgnoreCase)
+            {
+                ["Q/cloud.docx"] = E("Q/cloud.docx", 5, 10, true),
+            };
+            var cs = ChangeSet.Diff(last, new List<IndexEntry> { E("Q/cloud.docx", 5, 10) });
+            Assert.Equal(new[] { "Q/cloud.docx" }, cs.New.Select(x => x.Rel).ToArray());
+            Assert.Empty(cs.Unchanged);
+            Assert.Empty(cs.Changed);
+            Assert.Empty(cs.Deleted);
+        }
+
+        [Fact]
+        public void Scan_UnreadableSubfolder_IsReported()
+        {
+            var lister = new System.Func<string, List<FsEntry>>(dir =>
+            {
+                if (dir == @"C:\fake") return new List<FsEntry>
+                {
+                    new FsEntry { Name = "a.txt", Attr = 0x20, Size = 1, WriteTime = 1 },
+                    new FsEntry { Name = "gesperrt", Attr = 0x10 },
+                    new FsEntry { Name = "ok", Attr = 0x10 },
+                };
+                if (dir == @"C:\fake\ok") return new List<FsEntry>
+                {
+                    new FsEntry { Name = "zu", Attr = 0x10 },
+                };
+                return null;    // gesperrt und ok\zu nicht lesbar
+            });
+            var unreadable = new List<string>();
+            var r = SourceScan.Scan(@"C:\fake", "Q", NoRules(), false, null, new List<string>(), null, lister, unreadable);
+            Assert.Equal(new[] { "Q/a.txt" }, r.Select(x => x.Rel).ToArray());
+            Assert.Equal(new[] { "gesperrt/", "ok/zu/" }, unreadable.OrderBy(x => x, System.StringComparer.Ordinal).ToArray());
+
+            var rootFail = new List<string>();
+            SourceScan.Scan(@"C:\fake", "Q", NoRules(), false, null, new List<string>(), null, d => null, rootFail);
+            Assert.Equal(new[] { "" }, rootFail.ToArray());
+        }
+
+        [Fact]
         public void Diff_Online_KeepsLastEntry_NotDeleted()
         {
             var last = new Dictionary<string, IndexEntry>(System.StringComparer.OrdinalIgnoreCase)

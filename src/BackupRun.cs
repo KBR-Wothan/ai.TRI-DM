@@ -169,6 +169,7 @@ namespace ToxArchiv
                 if (open.Count == 0 || (last != null && string.CompareOrdinal(open[0].Stamp, last.Stamp) <= 0)) open = null;
                 else rep.Stamp = open[0].Stamp;
             }
+            if (open == null) rep.Stamp = NextStamp(o.Now, last, root);
             var openRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (open != null) foreach (var m in open) openRels.Add(m.Rel);
             string ver = Path.Combine(root, TargetLayout.Versions, rep.Stamp);
@@ -187,29 +188,36 @@ namespace ToxArchiv
             var now = new List<IndexEntry>();
             var skipped = new List<string>();
             var lastForDiff = new Dictionary<string, IndexEntry>(lastFiles, StringComparer.OrdinalIgnoreCase);
-            var carried = new List<IndexEntry>();    // Einträge nicht lesbarer Quellen bleiben wie sie sind
+            // Einträge nicht lesbarer Quellen und Ordner bleiben wie sie sind – sie dürfen nicht
+            // als „gelöscht“ gelten und aus aktuell verschoben werden.
+            var carried = new List<IndexEntry>();
+            Action<string> carry = pre =>
+            {
+                foreach (var kv in lastFiles)
+                    if (kv.Key.StartsWith(pre, StringComparison.OrdinalIgnoreCase) && lastForDiff.Remove(kv.Key)) carried.Add(kv.Value);
+            };
             foreach (var src in sources)
             {
                 int e;
                 if (!Native.CanList(src.Root, out e))
                 {
-                    // Eine fehlende Quelle darf nicht als „alles gelöscht“ gelten.
                     rep.Warnings.Add(L.F("Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})", src.Root, Native.ErrText(e)));
-                    string pre = src.Name + "/";
-                    foreach (var kv in lastFiles)
-                        if (kv.Key.StartsWith(pre, StringComparison.OrdinalIgnoreCase)) { carried.Add(kv.Value); lastForDiff.Remove(kv.Key); }
+                    carry(src.Name + "/");
                     continue;
                 }
-                now.AddRange(SourceScan.Scan(src.Root, src.Name, rules, job.DownloadOnline, p, rep.Warnings, skipped));
+                var unreadable = new List<string>();
+                now.AddRange(SourceScan.Scan(src.Root, src.Name, rules, job.DownloadOnline, p, rep.Warnings, skipped, TestLister, unreadable));
+                foreach (var u in unreadable) carry(src.Name + "/" + u);
             }
             var cs = ChangeSet.Diff(lastForDiff, now);
 
-            // Nach einem Abbruch: unveränderte Dateien, deren Fassung schon verschoben wurde
-            // (z. B. weil die Quelle zurückgesetzt wurde), fehlen in aktuell und müssen neu kopiert werden.
+            // Nach einem Abbruch: unveränderte Dateien (z. B. Quelle zurückgesetzt), deren Fassung schon
+            // verschoben wurde, fehlen in aktuell oder dort liegt die neuere Fassung des abgebrochenen
+            // Laufs. Sie müssen neu kopiert werden.
             var redo = new List<IndexEntry>();
             if (open != null)
                 foreach (var n in cs.Unchanged)
-                    if (openRels.Contains(n.Rel) && !Native.Exists(Full(akt, n.Rel))) redo.Add(n);
+                    if (openRels.Contains(n.Rel) && !Matches(Full(akt, n.Rel), n.Size, n.WriteTime)) redo.Add(n);
 
             // Verschiebeliste: Changed + Deleted in der alten Schreibweise, dazu die des abgebrochenen Laufs
             var planned = new List<MoveRecord>();
@@ -220,7 +228,8 @@ namespace ToxArchiv
             };
             if (open != null) foreach (var m in open) plan(m.Rel, m.Size, m.WriteTime);
             foreach (var n in cs.Changed) { var old = cs.LastOf(n.Rel); plan(old.Rel, old.Size, old.WriteTime); }
-            foreach (var d in cs.Deleted) plan(d.Rel, d.Size, d.WriteTime);
+            foreach (var d in cs.Deleted)
+                if (!d.Online) plan(d.Rel, d.Size, d.WriteTime);   // Platzhalter lag nie in aktuell
 
             rep.New = cs.New.Count;
             rep.Changed = cs.Changed.Count;
@@ -304,7 +313,8 @@ namespace ToxArchiv
                 var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
                 foreach (var n in grp.Value)
                 {
-                    if (!failed.Contains(Strip(n.Rel)) && Native.Exists(Full(akt, n.Rel))) copied.Add(n);
+                    // Erfolg nur, wenn in aktuell genau die erwartete Fassung liegt (Größe und Zeit)
+                    if (!failed.Contains(Strip(n.Rel)) && Matches(Full(akt, n.Rel), n.Size, n.WriteTime)) copied.Add(n);
                     // Nicht übertragen: Eine neue Datei hatte nie einen Eintrag; bei einer geänderten
                     // wurde die alte Fassung schon nach versionen verschoben und liegt nicht mehr in
                     // aktuell. In beiden Fällen fehlt die Datei im neuen Stand; der nächste Lauf sieht
@@ -333,8 +343,17 @@ namespace ToxArchiv
             var redoSet = new HashSet<IndexEntry>(redo);
             foreach (var n in cs.Unchanged)
                 if (!redoSet.Contains(n)) newIdx.Files[n.Rel] = cs.LastOf(n.Rel) ?? n;   // alter Eintrag mit Prüfsumme
-            foreach (var n in cs.Online) newIdx.Files[n.Rel] = n;
-            foreach (var c in carried) newIdx.Files[c.Rel] = c;
+            foreach (var n in cs.Online)
+            {
+                // Nur aufnehmen, wenn die Sicherung eine echte Fassung in aktuell hat; ein Platzhalter
+                // ohne solche wird nur gezählt (sonst gälte er nach dem Herunterladen als unverändert).
+                var lo = cs.LastOf(n.Rel);
+                if (lo != null && !lo.Online) newIdx.Files[lo.Rel] = lo;
+            }
+            var journalRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in journal) journalRels.Add(m.Rel);
+            foreach (var c in carried)
+                if (!journalRels.Contains(c.Rel)) newIdx.Files[c.Rel] = c;   // schon verschoben: nicht mehr in aktuell
             foreach (var d in cs.Deleted)
                 if (moveFailed.Contains(d.Rel)) newIdx.Files[d.Rel] = d;    // liegt noch in aktuell
             foreach (var n in copied) newIdx.Files[n.Rel] = n;
@@ -402,6 +421,35 @@ namespace ToxArchiv
                 l.Add(it);
             }
             return res;
+        }
+
+        /// <summary>Nur für Tests: ersetzt das Auflisten der Quellordner (null = Dateisystem).</summary>
+        internal static Func<string, List<FsEntry>> TestLister;
+
+        // Stempel eines neuen Laufs: nie gleich oder kleiner als der letzte (zwei Läufe in derselben
+        // Sekunde, Uhr zurückgestellt) und nie einer, den das Ziel schon kennt – sonst würden
+        // versionen/<Stempel>, staende und verschoben eines früheren Laufs überschrieben.
+        static string NextStamp(DateTime now, StateIndex last, string root)
+        {
+            var t = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second);
+            DateTime lt;
+            if (last != null && DateTime.TryParseExact(last.Stamp, StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out lt)
+                && t <= lt) t = lt.AddSeconds(1);
+            string states = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
+            string versions = Path.Combine(root, TargetLayout.Versions);
+            while (true)
+            {
+                string s = t.ToString(StampFormat, CultureInfo.InvariantCulture);
+                if (!File.Exists(Path.Combine(states, s + ".tsv.gz")) && !Directory.Exists(Path.Combine(versions, s))) return s;
+                t = t.AddSeconds(1);
+            }
+        }
+
+        // Liegt unter path eine Datei mit genau dieser Größe und Änderungszeit (FILETIME)?
+        static bool Matches(string path, long size, long writeTime)
+        {
+            uint attr; long s, wt; int e;
+            return Native.GetInfo(path, out attr, out s, out wt, out e) && (attr & 0x10) == 0 && s == size && wt == writeTime;
         }
 
         // "Q/a/b.txt" → "a/b.txt"
