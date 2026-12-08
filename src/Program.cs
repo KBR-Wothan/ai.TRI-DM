@@ -81,6 +81,8 @@ namespace ToxArchiv
                 var sc = new Scanner(o, p);
                 sc.Collect = true;
                 sc.Run();
+                // Ideenspeicher: --cli wordcount <Ordner> [maxname=N] – Wörter des Ordners zählen (wie nach dem Speichern einer Befundliste)
+                if (fn == "wordcount") { WordStats.Update(o.Root, sc); return 0; }
                 // Test: reeval=maxname:60,maxpath:200,… berechnet die Befunde mit anderen Grenzwerten neu und vergleicht mit frischem Einlesen
                 // (Rückgabe 8 = Abweichung, Unterschiede in <csv>.diff)
                 if (kv.ContainsKey("reeval"))
