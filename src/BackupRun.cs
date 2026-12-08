@@ -264,7 +264,7 @@ namespace ToxArchiv
                     uint attr; long size, wt; int e;
                     bool inAkt = Native.GetInfo(a, out attr, out size, out wt, out e);
                     bool inVer = Native.Exists(v);
-                    if (inAkt && (!inVer || (size == m.Size && wt == m.WriteTime)))
+                    if (inAkt && (!inVer || SameVersion(size, wt, m.Size, m.WriteTime)))
                         toMove.Add(m);       // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
                     else if (inVer)
                         journal.Add(m);      // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
@@ -343,15 +343,17 @@ namespace ToxArchiv
             var redoSet = new HashSet<IndexEntry>(redo);
             foreach (var n in cs.Unchanged)
                 if (!redoSet.Contains(n)) newIdx.Files[n.Rel] = cs.LastOf(n.Rel) ?? n;   // alter Eintrag mit Prüfsumme
+            var journalRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in journal) journalRels.Add(m.Rel);
             foreach (var n in cs.Online)
             {
                 // Nur aufnehmen, wenn die Sicherung eine echte Fassung in aktuell hat; ein Platzhalter
                 // ohne solche wird nur gezählt (sonst gälte er nach dem Herunterladen als unverändert).
+                // Hat dieser Lauf (bzw. der fortgesetzte) die Fassung schon verschoben, liegt sie
+                // nicht mehr in aktuell.
                 var lo = cs.LastOf(n.Rel);
-                if (lo != null && !lo.Online) newIdx.Files[lo.Rel] = lo;
+                if (lo != null && !lo.Online && !journalRels.Contains(lo.Rel)) newIdx.Files[lo.Rel] = lo;
             }
-            var journalRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var m in journal) journalRels.Add(m.Rel);
             foreach (var c in carried)
                 if (!journalRels.Contains(c.Rel)) newIdx.Files[c.Rel] = c;   // schon verschoben: nicht mehr in aktuell
             foreach (var d in cs.Deleted)
@@ -423,7 +425,8 @@ namespace ToxArchiv
             return res;
         }
 
-        /// <summary>Nur für Tests: ersetzt das Auflisten der Quellordner (null = Dateisystem).</summary>
+        /// <summary>Nur für Tests: ersetzt das Auflisten der Quellordner (null = Dateisystem).
+        /// Statisch: Tests, die BackupRunner.Run aufrufen, müssen zur xUnit-Collection "BackupPaths" gehören.</summary>
         internal static Func<string, List<FsEntry>> TestLister;
 
         // Stempel eines neuen Laufs: nie gleich oder kleiner als der letzte (zwei Läufe in derselben
@@ -445,11 +448,21 @@ namespace ToxArchiv
             }
         }
 
-        // Liegt unter path eine Datei mit genau dieser Größe und Änderungszeit (FILETIME)?
+        // Zulässige Abweichung der Änderungszeit im Ziel (FILETIME, 100 ns): FAT32 speichert nur
+        // 2-Sekunden-Schritte, manche NAS/SMB-Freigaben runden ähnlich grob. Die Größe muss genau stimmen.
+        const long TimeTolerance = 2 * 10000000L;
+
+        // Gleiche Fassung? Größe genau, Zeit bis auf TimeTolerance.
+        internal static bool SameVersion(long sizeA, long timeA, long sizeB, long timeB)
+        {
+            return sizeA == sizeB && Math.Abs(timeA - timeB) <= TimeTolerance;
+        }
+
+        // Liegt unter path eine Datei mit dieser Größe und (bis auf TimeTolerance) dieser Änderungszeit?
         static bool Matches(string path, long size, long writeTime)
         {
             uint attr; long s, wt; int e;
-            return Native.GetInfo(path, out attr, out s, out wt, out e) && (attr & 0x10) == 0 && s == size && wt == writeTime;
+            return Native.GetInfo(path, out attr, out s, out wt, out e) && (attr & 0x10) == 0 && SameVersion(s, wt, size, writeTime);
         }
 
         // "Q/a/b.txt" → "a/b.txt"
