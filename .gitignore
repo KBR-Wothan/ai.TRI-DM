@@ -14,3 +14,9 @@ Quarantaene/
 
 # Hilfsskripte, die nicht zum Programm gehören
 Umbenennen-Firmennamen.ps1
+
+# Von tools\get-tools.ps1 geladen (rclone) und Testausgaben
+tools/*.exe
+tools/licenses/
+tests/**/bin/
+tests/**/obj/

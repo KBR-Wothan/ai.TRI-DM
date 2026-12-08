@@ -4,6 +4,8 @@ rem Die Sprachdateien aus lang\ werden in die exe eingebettet. Nach Textaenderun
 rem Zum Ausfuehren der exe braucht der Rechner die .NET 10 Desktop Runtime.
 setlocal
 cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\get-tools.ps1"
+if errorlevel 1 (echo RCLONE-BEREITSTELLUNG FEHLGESCHLAGEN & exit /b 1)
 dotnet publish "CSS ArchiveManager.csproj" -c Release -o publish -nologo
 if errorlevel 1 (echo BUILD FEHLGESCHLAGEN & exit /b 1)
 copy /y "publish\CSS ArchiveManager.exe" "CSS ArchiveManager.exe" >nul
