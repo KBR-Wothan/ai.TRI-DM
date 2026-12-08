@@ -575,6 +575,50 @@ namespace ToxArchiv.Tests
             Assert.Equal(2, Journal(2).Count);
         }
 
+        // ---------- Fix-Runde 2 ----------
+        [Fact]
+        public void SameVersion_AllowsTwoSecondsTimeTolerance()
+        {
+            const long s = 10000000L;   // eine Sekunde in FILETIME-Einheiten
+            long t = new DateTime(2025, 1, 1, 12, 0, 1, DateTimeKind.Utc).ToFileTimeUtc();
+            Assert.True(BackupRunner.SameVersion(10, t, 10, t));
+            Assert.True(BackupRunner.SameVersion(10, t + 19 * s / 10, 10, t));    // 1,9 s
+            Assert.True(BackupRunner.SameVersion(10, t - 19 * s / 10, 10, t));
+            Assert.True(BackupRunner.SameVersion(10, t + 2 * s, 10, t));          // genau 2 s (FAT32-Schritt)
+            Assert.False(BackupRunner.SameVersion(10, t + 21 * s / 10, 10, t));   // 2,1 s
+            Assert.False(BackupRunner.SameVersion(10, t - 21 * s / 10, 10, t));
+            Assert.False(BackupRunner.SameVersion(11, t, 10, t));                 // Größe genau
+        }
+
+        [Fact]
+        public void Resume_ChangedFileBecameOnline_NotIndexed()
+        {
+            Src("a.txt", "a alt", M1);
+            Src("b.txt", "b", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string a = Src("a.txt", "a neu, länger", M2);
+            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "move").Result);
+            File.SetAttributes(a, File.GetAttributes(a) | FileAttributes.Offline);   // jetzt Platzhalter
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal(S(2), r3.Stamp);
+            Assert.Equal(1, r3.Online);
+            var st = Stand(2);
+            Assert.False(st.Files.ContainsKey("Docs/a.txt"));      // alte Fassung liegt nur noch in versionen
+            Assert.Null(TimeTravel.Locate(st, "Docs/a.txt", Journal(2)));
+            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+            Assert.Equal("a alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.True(st.Files.ContainsKey("Docs/b.txt"));
+
+            File.SetAttributes(a, File.GetAttributes(a) & ~FileAttributes.Offline);  // heruntergeladen
+            var r4 = Run(job, 4);
+            AssertOk(r4);
+            Assert.Equal(1, r4.New);
+            Assert.Equal("a neu, länger", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.True(Stand(4).Files.ContainsKey("Docs/a.txt"));
+        }
+
         [Fact]
         public void UnreachableTarget_TouchesNothing()
         {
