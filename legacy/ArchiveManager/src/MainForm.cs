@@ -2419,6 +2419,37 @@ namespace ToxArchiv
                         d.ShowDialog(this);
                         d.Dispose();
                     }
+                    else if (ShotDialog == @"abbr-ideas" || ShotDialog == @"abbr-folders")
+                    {
+                        // Testmodus: Registerkarte „Ideen“ (bzw. „Gezählte Ordner…“) fotografieren; die ersten 10 Ideen nach <png>.txt
+                        var d = new AbbrForm((int)numName.Value);
+                        d.Shown += delegate
+                        {
+                            d.ShowIdeas();
+                            File.WriteAllText(ShotFile + @".txt", d.DumpIdeas(10));
+                            if (ShotDialog == @"abbr-folders")
+                            {
+                                var cf = new CountedFoldersForm();
+                                cf.Shown += delegate
+                                {
+                                    var t3 = new System.Windows.Forms.Timer();
+                                    t3.Interval = 500;
+                                    t3.Tick += delegate { t3.Stop(); SaveShot(cf, ShotFile); cf.Close(); };
+                                    t3.Start();
+                                };
+                                cf.ShowDialog(d);
+                                cf.Dispose();
+                                d.Close();
+                                return;
+                            }
+                            var t2 = new System.Windows.Forms.Timer();
+                            t2.Interval = 700;
+                            t2.Tick += delegate { t2.Stop(); SaveShot(d, ShotFile); d.Close(); };
+                            t2.Start();
+                        };
+                        d.ShowDialog(this);
+                        d.Dispose();
+                    }
                     else if (ShotDialog != null)
                     {
                         CheckBox[] tb = TargetBoxes();
