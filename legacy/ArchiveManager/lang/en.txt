@@ -694,7 +694,6 @@
 1061	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Anthropic's Claude. After confirmation only the names and the respective folder name are sent; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
 1063	Shorten with AI (Claude)
 1066	{0} names can only be shortened with the rules by cutting them off.
-1067	For better suggestions these names will now be sent to Claude (Anthropic, model {0}) – only the names and the name of the respective folder, no file contents and no full paths.
 1068	Yes = send to Claude · No = continue without AI (names will be cut off)
 1069	Asking Claude for suggestions …
 1070	The suggestions of the rules are used.
@@ -820,3 +819,7 @@
 1270	“{0}” is already in the list.
 1271	CSS ArchiveManager – abbreviations
 1272	Format: long form=short form; empty short form = word may be dropped when shortening
+1278	Ask before sending to Claude
+1279	On: the program asks before every transfer to Claude.\nOff: it sends without asking and states in the status bar what was sent.\nApplies to everyone who starts the program from this folder.
+1280	{0} names sent to Claude (without asking – can be changed under the gear icon).
+1281	For better suggestions, these names will now be sent to Claude (Anthropic, model {0}) – only the names, the name of the respective folder and the enabled abbreviations; no file contents and no full paths.

@@ -12,7 +12,7 @@ namespace ToxArchiv
         /// <summary>Quarantäne-Ordner: frei eintippbar, die Liste bietet die zuletzt verwendeten Pfade an.</summary>
         readonly ComboBox txtQuar = new ComboBox();
         readonly TextBox txtCsv = new TextBox();
-        readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox();
+        readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox(), cbAskAi = new CheckBox();
         readonly NumericUpDown numName = new NumericUpDown();
         readonly TextBox txtKey = new TextBox();
         readonly Label lblKeyState = new Label();
@@ -140,11 +140,13 @@ namespace ToxArchiv
             string modelHint = "claude-opus-5-5: beste Vorschläge (Vorgabe).\nclaude-sonnet-5-5: schneller und günstiger.\nclaude-haiku-5-5: am günstigsten, für sehr viele Namen.";
             UiUtil.Hint(tip, lModel, modelHint); UiUtil.Hint(tip, cbModel, modelHint);
             tAi.Controls.Add(lModel, 0, 2); tAi.Controls.Add(cbModel, 1, 2);
-            int row = 3;
+            AddCheck(tAi, 3, cbAskAi, "Vor dem Senden an Claude nachfragen", Claude.AskFirst,
+                "An: Vor jeder Übertragung an Claude fragt das Programm nach.\nAus: Es sendet ohne Rückfrage und nennt in der Statuszeile, was gesendet wurde.\nGilt für alle, die das Programm aus diesem Ordner starten.");
+            int row = 4;
             foreach (string info in new[] { "Den Schlüssel gibt es in der Claude Console (platform.claude.com) unter „API Keys“.", "Abgerechnet wird über Ihr Anthropic-Konto." })
             {
                 var lAiInfo = UiUtil.Lbl(info);
-                lAiInfo.ForeColor = SystemColors.GrayText; lAiInfo.Margin = new Padding(6, row == 3 ? 4 : 0, 3, 3);
+                lAiInfo.ForeColor = SystemColors.GrayText; lAiInfo.Margin = new Padding(6, row == 4 ? 4 : 0, 3, 3);
                 tAi.Controls.Add(lAiInfo, 1, row); tAi.SetColumnSpan(lAiInfo, 3);
                 row++;
             }
@@ -374,6 +376,7 @@ namespace ToxArchiv
             Settings.Set("AlleFunktionen", cbAllFn.Checked);
             Settings.Set("Zugriffspruefung", cbDeep.Checked);
             Settings.Set("KIModell", Claude.Models[Math.Max(0, cbModel.SelectedIndex)]);
+            Settings.Set("KIRueckfrage", cbAskAi.Checked);
             if (txtKey.Text.Trim().Length > 0) Claude.SaveKey(txtKey.Text);
             else if (removeKey) Claude.SaveKey("");
             Settings.Save();

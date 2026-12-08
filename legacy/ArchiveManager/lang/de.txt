@@ -912,7 +912,6 @@
 1023	KIModell
 1024	KISchluessel
 1025	ANTHROPIC_API_KEY
-1026	You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\nRules:\n- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n- Use the same abbreviation for the same word across all names in the request.\n- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input id.
 1027	type
 1028	object
 1029	properties
@@ -949,7 +948,6 @@
 1063	Mit KI kürzen (Claude)
 1064	KIKuerzen
 1066	{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.
-1067	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen und der Name des jeweiligen Ordners, keine Dateiinhalte und keine vollständigen Pfade.
 1068	Ja = an Claude senden · Nein = ohne KI weiter (Namen werden abgeschnitten)
 1069	Frage Claude nach Vorschlägen …
 1070	Es werden die Vorschläge der Regeln verwendet.
@@ -1143,3 +1141,11 @@
 1271	CSS ArchiveManager – Abkürzungen
 1272	Format: Langform=Kurzform; leere Kurzform = Wort darf beim Kürzen wegfallen
 1273	selftest
+1274	KIRueckfrage
+1275	You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\nRules:\n- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n- Use the same abbreviation for the same word across all names in the request.\n- If \"abbreviations\" are given, use exactly these short forms for these words wherever they occur; an empty short form means the word may be dropped.\n- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input id.
+1276	note_language
+1277	abbreviations
+1278	Vor dem Senden an Claude nachfragen
+1279	An: Vor jeder Übertragung an Claude fragt das Programm nach.\nAus: Es sendet ohne Rückfrage und nennt in der Statuszeile, was gesendet wurde.\nGilt für alle, die das Programm aus diesem Ordner starten.
+1280	{0} Namen an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).
+1281	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen, der Name des jeweiligen Ordners sowie die eingeschalteten Abkürzungen, keine Dateiinhalte und keine vollständigen Pfade.
