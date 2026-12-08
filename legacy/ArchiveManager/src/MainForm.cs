@@ -394,7 +394,7 @@ namespace ToxArchiv
             cbRefs.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("VerweiseAnpassen", cbRefs.Checked); Settings.Save(); } UpdateFnOptions(); };
             AddCheck(fnRow, cbAi, "Mit KI kürzen (Claude)", Settings.GetBool("KIKuerzen", false),
                 "An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\n" +
-                "Vor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und erscheint in der Vorschau mit dem Hinweis „Vorschlag der KI“.\n" +
+                "Vor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\n" +
                 "Voraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.");
             cbAi.CheckedChanged += delegate { if (!Settings.ReadOnly) { Settings.Set("KIKuerzen", cbAi.Checked); Settings.Save(); } };
             cbImmediate.CheckedChanged += delegate { UpdateFnOptions(); };
@@ -817,6 +817,18 @@ namespace ToxArchiv
             if (!revert && !Settings.ReadOnly && txtPrefix.Text.Trim().Length > 0) AddHistory(txtPrefix, PrefixHistKey, txtPrefix.Text);
             ShowCrit(false);
             UpdateCritSummary();
+        }
+
+        /// <summary>Hinweis über dem Vorschlagsfenster: zuerst KI-Vorschläge und abgeschnittene Namen, dann die Bedienung. extra = deutscher Zusatztext.</summary>
+        static string RenameHint(List<Proposal> props, string extra)
+        {
+            string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " + L.T(extra);
+            int fromAi = props.Count(x => x.Origin == Origin.Ai), cut = props.Count(x => x.Origin == Origin.Cut);
+            if (cut == 1) hint = L.T("1 Name ließ sich mit den Regeln nicht weit genug kürzen und wurde am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.") + " " + hint;
+            else if (cut > 1) hint = L.F("{0} Namen ließen sich mit den Regeln nicht weit genug kürzen und wurden am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.", cut.ToString("N0")) + " " + hint;
+            if (fromAi == 1) hint = L.T("1 Vorschlag stammt von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.") + " " + hint;
+            else if (fromAi > 1) hint = L.F("{0} Vorschläge stammen von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.", fromAi.ToString("N0")) + " " + hint;
+            return hint;
         }
 
         void CritOk()
@@ -1950,11 +1962,8 @@ namespace ToxArchiv
                             }
                             else
                             {
-                                string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " +
-                                    L.T("Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere.");
-                                int fromAi = props.Count(x => x.Reason != null && x.Reason.Contains(L.T("Vorschlag der KI")));
-                                if (fromAi > 0) hint = L.F("{0} Vorschläge stammen von Claude (Spalte „Grund“: „Vorschlag der KI“) – bitte besonders genau prüfen.", fromAi.ToString("N0")) + " " + hint;
-                                using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"), hint, props))
+                                using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"),
+                                    RenameHint(props, "Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere."), props))
                                 {
                                     if (f.ShowDialog(this) != DialogResult.OK) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
                                 }
@@ -2304,6 +2313,39 @@ namespace ToxArchiv
                         Application.DoEvents();
                         SaveShot(this, ShotFile);
                     }
+                    else if (ShotDialog != null && ShotDialog.StartsWith("proposals"))
+                    {
+                        // Testmodus: proposals[:<Max. Dateiname>] – Vorschlagsfenster „Ändere überlange Dateinamen“ mit allen Herkunftsarten.
+                        // Der KI-Vorschlag ist nur simuliert (kein Abruf); „Von Hand“ entsteht über die echte Bearbeitung der Zelle.
+                        if (ShotDialog.Length > 10) numName.Value = int.Parse(ShotDialog.Substring(10));
+                        Options o = LimitOptions(scanOpt);
+                        List<Rec> recs = Scanner.Reevaluate(scan.Recs, scan.Index, o);
+                        var abbr = Rules.LoadAbbr(exeDir);
+                        var ai = new AiNames();
+                        Engine.PlanShortNames(recs, o, abbr, new Progress(), ai);
+                        ai.Collecting = false;
+                        AiNames.Item it = ai.Pending.FirstOrDefault(x => x.Name.StartsWith("Protokoll")) ?? ai.Pending.FirstOrDefault();
+                        if (it != null)
+                        {
+                            string fake = string.Join(" ", it.Name.Split(' ').Where(w => w.Length > 0).Select(w => w.Length > 5 ? w.Substring(0, 5) : w));
+                            ai.Set(it.Id, fake.Length > it.Max ? fake.Substring(0, it.Max).TrimEnd() : fake, "Test – simulierter KI-Vorschlag ohne Abruf");
+                        }
+                        List<Proposal> props = Engine.PlanShortNames(recs, o, abbr, new Progress(), ai);
+                        var d = new ProposalForm(FnName(Fn.Names) + " – " + L.T("Vorschläge prüfen"),
+                            RenameHint(props, "Achtung: Verknüpfungen auf umbenannte Dateien (z. B. in Excel-Formeln oder Verknüpfungsdateien) zeigen danach ins Leere."), props);
+                        d.Shown += delegate
+                        {
+                            int row = props.FindLastIndex(x => x.Origin == Origin.Cut);
+                            if (row >= 0) d.TestEdit(row, "Von Hand gekürzt.txt");
+                            File.WriteAllLines(ShotFile + ".txt", props.Select(x => x.OldName + "\t" + x.NewName + "\t" + x.OriginText() + "\t" + x.OriginDetail().Replace("\n", " | ")));
+                            var t2 = new System.Windows.Forms.Timer();
+                            t2.Interval = 500;
+                            t2.Tick += delegate { t2.Stop(); SaveShot(d, ShotFile); d.Close(); };
+                            t2.Start();
+                        };
+                        d.ShowDialog(this);
+                        d.Dispose();
+                    }
                     else if (ShotDialog != null)
                     {
                         CheckBox[] tb = TargetBoxes();
@@ -2523,8 +2565,7 @@ namespace ToxArchiv
                 }
                 else
                 {
-                    string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " + L.T(extraHint);
-                    using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"), hint, props))
+                    using (var f = new ProposalForm(title + " – " + L.T("Vorschläge prüfen"), RenameHint(props, extraHint), props))
                     {
                         if (f.ShowDialog(this) != DialogResult.OK) { lblStatus.Text = L.T("Abgebrochen – es wurde nichts geändert."); return; }
                     }

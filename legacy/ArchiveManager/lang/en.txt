@@ -693,13 +693,11 @@
 1060	No key stored – AI shortening is not available.
 1061	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Anthropic's Claude. After confirmation only the names and the respective folder name are sent; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
 1063	Shorten with AI (Claude)
-1065	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and shown in the preview with the note “AI suggestion”.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1066	{0} names can only be shortened with the rules by cutting them off.
 1067	For better suggestions these names will now be sent to Claude (Anthropic, model {0}) – only the names and the name of the respective folder, no file contents and no full paths.
 1068	Yes = send to Claude · No = continue without AI (names will be cut off)
 1069	Asking Claude for suggestions …
 1070	The suggestions of the rules are used.
-1071	{0} suggestions come from Claude (column “Reason”: “AI suggestion”) – please check them particularly carefully.
 1076	{0} selected
 1077	Shows only findings of the ticked categories: junk, name problem, structure or note. Several ticks are possible; “(all)” removes the filter.
 1078	Shows only findings with the ticked problems, e.g. “Overlong file name” and “Overlong path”. Several ticks are possible; “(all)” removes the filter.
@@ -790,3 +788,29 @@
 1226	Ctrl+A
 1227	Clear selection
 1228	Copy paths ({0} entries)
+1232	Invalid characters replaced (e.g. : → -, ? → _) or spaces and dots at the edges removed
+1233	Counter added – the name is already taken in this folder
+1234	{0} names could not be shortened enough with the rules and were cut off at the end (column “Source”: “Truncated”) – please check them.
+1235	{0} suggestions come from Claude (column “Source”: “AI”) – please check them particularly carefully.
+1236	AI
+1237	Rules
+1238	Truncated
+1239	Manual
+1240	– please check it particularly carefully.
+1241	By fixed rules, without AI.
+1242	Still too long after applying the rules – cut off at the end. Please check whether the name is still understandable.
+1243	Entered manually.
+1244	Changed manually. Original suggestion ({0}): {1}
+1245	Source
+1246	instead of the “{0}” suggestion
+1247	Duplicate spaces and punctuation removed
+1248	Date shortened (e.g. 21.02.2024 → 240221)
+1249	“Copy” removed
+1250	Abbreviation: {0} → {1}
+1251	Word from the folder name left out: {0}
+1252	Filler word left out: {0}
+1253	Where the new name comes from: AI = suggestion by Claude, Rules = abbreviations, dates, filler words etc., Truncated = still too long after the rules and cut off at the end, Manual = changed by you. Hover over the cell for details.
+1254	Check suggestions: the “Source” column shows where each new name comes from – “AI” (Claude), “Rules” (abbreviation list, dates, filler words etc.), “Truncated” (still too long after the rules) or “Manual”. Hovering over the cell shows the details; the source is also recorded in the result file.
+1255	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
+1260	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
+1261	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.

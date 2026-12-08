@@ -161,7 +161,7 @@ namespace ToxArchiv
                             }
                             if (kv.ContainsKey("plan"))
                             {
-                                File.WriteAllLines(csv ?? Path.Combine(exeDir, "plan.txt"), props.Select(x => x.OldName + "\t" + x.NewName + "\t" + x.Reason));
+                                File.WriteAllLines(csv ?? Path.Combine(exeDir, "plan.txt"), props.Select(x => x.OldName + "\t" + x.NewName + "\t" + x.Reason + "\t" + x.OriginText() + "\t" + x.OriginDetail().Replace("\n", " | ")));
                                 return 0;
                             }
                             res = Engine.ExecRenames(props, p);
