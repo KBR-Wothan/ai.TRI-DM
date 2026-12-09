@@ -113,7 +113,24 @@ namespace Aitri.Core.Tests
             Assert.DoesNotContain(s.All, x => x.Path == @"C:\d\1");   // ältester unter den gleich Schwachen
         }
 
+
         [Fact]
+        public void Rank_CaseSensitiveComparer_KeepsCaseVariantsApart()
+        {
+            var v = new VisitStore(StringComparer.Ordinal);
+            v.Record(@"C:\a\Foo", Now);
+            v.Record(@"C:\a\foo", Now);
+            Assert.Equal(2, v.All.Count);
+            var f = new Favorites(StringComparer.Ordinal);
+            f.Items.Add(new Favorite("F", @"C:\a\foo", null));
+            var hits = QuickJump.Rank("foo", v, f, Now);
+            Assert.Equal(2, hits.Count);
+            Assert.True(hits.Single(h => h.Path == @"C:\a\foo").IsFavorite);
+            Assert.False(hits.Single(h => h.Path == @"C:\a\Foo").IsFavorite);
+            Assert.NotNull(f.ByPath(@"C:\a\foo"));
+            Assert.Null(f.ByPath(@"C:\a\FOO"));
+            Assert.NotNull(new Favorites { Items = { new Favorite("F", @"C:\a\foo", null) } }.ByPath(@"c:\A\FOO"));
+        }        [Fact]
         public void Favorites_ByKey()
         {
             var f = new Favorites();

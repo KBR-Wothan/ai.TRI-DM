@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Aitri
 {
@@ -16,6 +17,9 @@ namespace Aitri
         public VisitStore() : this(StringComparer.OrdinalIgnoreCase) { }
 
         public VisitStore(StringComparer comparer) { _cmp = comparer; }
+
+        /// <summary>Vergleich der Pfade (bei Windows ohne Groß-/Kleinschreibung); nicht Teil der gespeicherten Daten.</summary>
+        [JsonIgnore] public StringComparer Comparer => _cmp;
 
         /// <summary>Die gespeicherten Besuche (für das Speichern und Laden als JSON).</summary>
         public List<Visit> Items { get; set; } = new();

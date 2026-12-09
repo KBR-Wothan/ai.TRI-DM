@@ -25,7 +25,7 @@ namespace Aitri
             string[] tokens = (query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
             // je Pfad ein Eintrag: Besuch und Favorit zum selben Pfad ergeben einen Treffer
-            var cmp = StringComparer.OrdinalIgnoreCase;
+            var cmp = v.Comparer;
             var byPath = new Dictionary<string, (string Path, double Basis, bool Fav)>(cmp);
             foreach (var visit in v.All)
             {
