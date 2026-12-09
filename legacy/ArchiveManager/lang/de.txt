@@ -1558,3 +1558,7 @@
 1701	claim
 1702	FailAfter=claim
 1703	Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.
+1704	Verlauf nicht geschrieben: {0}
+1705	BackupQueue
+1706	#CSAM-VERLAUF 1
+1707	verlauf.tsv
