@@ -39,6 +39,8 @@ namespace ToxArchiv
     {
         public const string Current = "aktuell", Versions = "versionen", Meta = "_archivemanager";
         public const string States = "staende", Moved = "verschoben", Readme = "LIESMICH.txt", Logs = "protokolle";
+        /// <summary>In _archivemanager: zu welchem Job der Zielordner gehört.</summary>
+        public const string JobMarker = "job.txt";
     }
 
     /// <summary>Führt einen Sicherungslauf ins normale Format aus (aktuell / versionen / _archivemanager).</summary>
@@ -48,6 +50,8 @@ namespace ToxArchiv
         // FullMark: Stempel eines begonnenen, noch nicht abgeschlossenen Abgleichlaufs
         const string FullMark = "abgleich.txt", FilterFile = "filter.txt", LockFile = "lauf.lock";
         const string StampFormat = "yyyy-MM-dd_HHmmss";
+        // Erste Zeile von _archivemanager/job.txt (Format, Version)
+        const string JobMarkerHeader = "#CSAM-JOB 1";
 
         // Bewusst nicht übersetzt: muss unabhängig von der Sprache der Oberfläche gleich sein.
         const string ReadmeText =
@@ -60,6 +64,7 @@ namespace ToxArchiv
 "                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n" +
 "  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n" +
 "  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n" +
+"  _archivemanager\\job.txt            zu welchem Job dieser Ordner gehört; jeder Job braucht einen eigenen Zielordner\r\n" +
 "\r\n" +
 "Wiederherstellen ohne Programm (z. B. im Explorer):\r\n" +
 "  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n" +
@@ -79,6 +84,7 @@ namespace ToxArchiv
 "                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n" +
 "  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n" +
 "  _archivemanager\\verschoben         which files a run moved to versionen\r\n" +
+"  _archivemanager\\job.txt            which job this folder belongs to; each job needs its own target folder\r\n" +
 "\r\n" +
 "Restoring without the program (e.g. in Explorer):\r\n" +
 "  Simply copy the current state from \"aktuell\".\r\n" +
@@ -158,6 +164,13 @@ namespace ToxArchiv
                 // Nur ein Lauf je Auftrag und Ziel: liste.txt, filter.txt, offen.tsv und abgleich.txt
                 // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs.
                 runLock = LockRun(state);
+
+                // Gehört der Zielordner diesem Job? Vor jedem Blick auf die Stände und vor jeder Änderung.
+                // Scheitert die Prüfung, bleibt der Stempel leer: dann schreibt auch das Protokoll nichts ins Ziel.
+                string stamp = rep.Stamp;
+                rep.Stamp = null;
+                CheckOwner(job, root, state, o.DryRun);
+                rep.Stamp = stamp;
 
                 StateIndex last = ReadLast(Path.Combine(state, LastFile));
                 // Abgleichlauf: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert)
@@ -812,6 +825,43 @@ namespace ToxArchiv
                 }
             }
             return null;
+        }
+
+        // Gehört der Zielordner diesem Job (_archivemanager/job.txt)? Sonst RunFailed, ohne etwas zu ändern.
+        // Fehlt die Kennung, wird sie geschrieben (nicht im Probelauf): bei einem neuen Ziel (noch kein
+        // Stand) und bei einem Ziel aus der Zeit vor der Kennung, wenn der lokale Stand dort liegt.
+        static void CheckOwner(BackupJob job, string root, string state, bool dryRun)
+        {
+            string path = Path.Combine(root, TargetLayout.Meta, TargetLayout.JobMarker);
+            if (File.Exists(path))
+            {
+                string[] lines;
+                try { lines = File.ReadAllText(path, Encoding.UTF8).Replace("\r", "").Split('\n'); }
+                catch (Exception ex)
+                {
+                    throw new RunFailed(L.F("Die Job-Kennung im Zielordner ist nicht lesbar: {0} ({1})", path, ex.Message));
+                }
+                // Nie überschreiben: eine kaputte Kennung muss der Benutzer ansehen
+                if (lines.Length < 2 || lines[0].Trim() != JobMarkerHeader || lines[1].Trim().Length == 0)
+                    throw new RunFailed(L.F("Die Job-Kennung im Zielordner ist nicht lesbar: {0} ({1})", path, L.T("unbekanntes Format")));
+                string id = lines[1].Trim();
+                if (id == job.Id) return;
+                string name = lines.Length > 2 ? lines[2].Trim() : "";
+                throw new RunFailed(L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", name, id));
+            }
+
+            var stands = TargetStands(root);
+            if (stands.Count > 0)
+            {
+                // Ziel aus der Zeit vor der Kennung: Beweis, dass es diesem Job gehört, ist sein lokaler Stand im Ziel
+                StateIndex last = ReadLast(Path.Combine(state, LastFile));
+                if (last == null || !stands.Contains(last.Stamp))
+                    throw new RunFailed(L.T("Im Zielordner liegt eine Sicherung ohne Job-Kennung – bitte einen eigenen Zielordner wählen."));
+            }
+            if (dryRun) return;
+            // Name nur zur Information (eine Zeile)
+            string text = JobMarkerHeader + "\r\n" + job.Id + "\r\n" + (job.Name ?? "").Replace('\r', ' ').Replace('\n', ' ') + "\r\n";
+            WriteAtomic(path, s => { var b = new UTF8Encoding(false).GetBytes(text); s.Write(b, 0, b.Length); });
         }
 
         // Sperrt den Zustandsordner für die Dauer des Laufs; ein zweiter Lauf scheitert sofort.

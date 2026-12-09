@@ -1011,3 +1011,7 @@
 1549	File locked, the previous version stays backed up: {0}
 1551	A different version than expected was in “aktuell”; this one was versioned: {0}
 1552	Run already in progress
+1558	The job marker in the target folder is not readable: {0} ({1})
+1559	unknown format
+1560	The target folder belongs to job “{0}” ({1}) – please choose a separate target folder.
+1561	The target folder contains a backup without a job marker – please choose a separate target folder.
