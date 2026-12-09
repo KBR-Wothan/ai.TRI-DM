@@ -1,1 +1,19 @@
 8	Copy
+10	Not found (any more)
+11	Access denied (missing permission or read-only)
+12	The destination is on a different drive
+13	The volume is write-protected
+14	In use by another program or user
+15	Network path not reachable
+16	An item with this name already exists at the destination
+17	Not enough free space
+18	This name is not allowed on this file system
+19	The folder is not empty
+20	The path is too long
+21	Sign-in failed (user name/password)
+30	The name must not be empty
+31	The name is too long (255 characters at most)
+32	The name must not contain control characters
+33	The name must not contain the character {0}
+34	The name must not end with a space or a period
+35	\"{0}\" is a reserved Windows name

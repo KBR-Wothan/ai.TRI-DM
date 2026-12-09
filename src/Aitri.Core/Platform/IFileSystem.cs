@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+
+namespace Aitri
+{
+    public enum DriveKind { Fixed, Removable, Network, Optical, Other }
+
+    /// <summary>Ein Laufwerk. Free/Total sind 0, wenn kein Datenträger bereit ist.</summary>
+    public sealed record DriveEntry(string Root, string Label, DriveKind Kind, long Free, long Total);
+
+    /// <summary>
+    /// Alles, was der Dateimanager vom Dateisystem braucht. Fehler werden als <see cref="FsException"/> gemeldet.
+    /// Pfade sind vollständig (Laufwerk oder UNC); Namen werden unverändert behandelt (auch mit Leerzeichen oder
+    /// Punkt am Ende, auch überlange Pfade).
+    /// </summary>
+    public interface IFileSystem
+    {
+        /// <summary>Vergleich von Namen und Pfaden (unter Windows ohne Beachtung der Groß-/Kleinschreibung).</summary>
+        StringComparer NameComparer { get; }
+
+        /// <summary>Einträge eines Ordners ohne "." und "..", träge gelesen. Fehler (auch ein fehlender Ordner) treten beim Aufzählen auf.</summary>
+        IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct);
+
+        /// <summary>Null, wenn es den Eintrag nicht gibt.</summary>
+        FileEntry? Stat(string path);
+
+        /// <summary>Legt genau einen Ordner an (der übergeordnete muss existieren); scheitert bei vorhandenem Namen mit AlreadyExists.</summary>
+        void CreateDirectory(string path);
+
+        /// <summary>Legt eine leere Datei an; scheitert bei vorhandenem Namen mit AlreadyExists.</summary>
+        void CreateFile(string path);
+
+        /// <summary>Benennt innerhalb eines Laufwerks um (auch nur Groß-/Kleinschreibung). Mit replace wird eine vorhandene Datei ersetzt.</summary>
+        void Rename(string from, string to, bool replace);
+
+        void DeleteFile(string path);
+        void DeleteEmptyDirectory(string path);
+
+        Stream OpenRead(string path);
+
+        /// <summary>Legt eine Datei zum Schreiben an; ohne overwrite scheitert sie bei vorhandenem Namen mit AlreadyExists.</summary>
+        Stream Create(string path, bool overwrite);
+
+        /// <summary>Setzt Zeiten (UTC) und, wenn angegeben, die änderbaren Attribute (Schreibschutz, Versteckt, System, Archiv).</summary>
+        void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes);
+
+        /// <summary>Freier Platz des Laufwerks in Byte, -1 wenn unbekannt.</summary>
+        long FreeSpace(string dir);
+
+        bool SameVolume(string a, string b);
+        bool IsNetwork(string path);
+        IReadOnlyList<DriveEntry> Drives();
+
+        /// <summary>Null = Name gültig, sonst die übersetzte Meldung, warum nicht.</summary>
+        string? ValidateName(string name);
+    }
+}

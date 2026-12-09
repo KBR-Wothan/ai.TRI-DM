@@ -6,3 +6,30 @@
 6	lang.
 7	.txt
 8	Kopieren
+9	windows
+10	Nicht (mehr) vorhanden
+11	Zugriff verweigert (fehlende Berechtigung oder schreibgeschützt)
+12	Ziel liegt auf einem anderen Laufwerk
+13	Datenträger ist schreibgeschützt
+14	Wird gerade von einem anderen Programm oder Benutzer verwendet
+15	Netzwerkpfad nicht erreichbar
+16	Am Ziel existiert bereits ein Element mit diesem Namen
+17	Zu wenig freier Speicherplatz
+18	Name ist auf diesem Dateisystem nicht zulässig
+19	Ordner ist nicht leer
+20	Pfad ist zu lang
+21	Anmeldung fehlgeschlagen (Benutzername/Kennwort)
+22	 (Code 
+23	kernel32.dll
+24	CON
+25	PRN
+26	AUX
+27	NUL
+28	COM
+29	LPT
+30	Der Name darf nicht leer sein
+31	Der Name ist zu lang (höchstens 255 Zeichen)
+32	Der Name darf keine Steuerzeichen enthalten
+33	Der Name darf das Zeichen {0} nicht enthalten
+34	Der Name darf nicht mit einem Leerzeichen oder Punkt enden
+35	„{0}“ ist ein reservierter Name von Windows
