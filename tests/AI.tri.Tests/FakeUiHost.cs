@@ -1,0 +1,36 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace Aitri.Tests
+{
+    /// <summary>Oberfläche für Tests der Tastenweiterleitung: zählt Aufrufe, alle Dialoge brechen ab.</summary>
+    sealed class FakeUiHost : IUiHost
+    {
+        public List<string> Calls { get; } = new();
+
+        public int Count(string call) => Calls.FindAll(c => c == call).Count;
+
+        Task Done(string call) { Calls.Add(call); return Task.CompletedTask; }
+
+        Task<T?> None<T>(string call) { Calls.Add(call); return Task.FromResult<T?>(default); }
+
+        public Task ShowPaletteAsync() => Done(nameof(ShowPaletteAsync));
+        public Task<string?> PickQuickJumpAsync() => None<string>(nameof(PickQuickJumpAsync));
+        public Task EditFavoritesAsync() => Done(nameof(EditFavoritesAsync));
+        public Task<string?> PickDriveAsync(Side side) => None<string>(nameof(PickDriveAsync));
+        public Task<string?> AskPatternAsync(bool mark) => None<string>(nameof(AskPatternAsync));
+        public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
+        public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
+        public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
+        public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
+        public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
+        public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) => None<CopyRequest>(nameof(AskCopyAsync));
+        public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle) { Calls.Add(nameof(ConfirmDeleteAsync)); return Task.FromResult(false); }
+        public Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate) => None<string>(nameof(AskNameAsync));
+        public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
+        public Task QuitAsync() => Done(nameof(QuitAsync));
+        public void Notify(string message, bool error = false) => Calls.Add(nameof(Notify) + ": " + message);
+    }
+}

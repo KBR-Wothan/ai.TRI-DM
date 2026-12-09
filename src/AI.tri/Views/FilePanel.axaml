@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aitri.Views.FilePanel">
+  <UserControl.Styles>
+    <Style Selector="Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriPanelBorderBrush}" />
+    </Style>
+    <Style Selector="Border#Frame.active">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
+    </Style>
+    <Style Selector="TextBlock#StateText.error">
+      <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+    </Style>
+    <Style Selector="ListBox#List ListBoxItem">
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Einfache Ansicht des aktiven Tabs: Pfad, Einträge, Lade-/Fehler-/Filterzeile -->
+  <Border x:Name="Frame" BorderThickness="2" CornerRadius="4" Background="{DynamicResource AitriPanelBackground}">
+    <DockPanel>
+      <TextBlock x:Name="PathText" DockPanel.Dock="Top" Margin="8,6" FontWeight="SemiBold"
+                 TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
+      <TextBlock x:Name="StateText" DockPanel.Dock="Bottom" Margin="8,4" IsVisible="False"
+                 TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriMutedForeground}" />
+      <ListBox x:Name="List" IsTextSearchEnabled="False" Background="Transparent" SelectionMode="Single" />
+    </DockPanel>
+  </Border>
+</UserControl>

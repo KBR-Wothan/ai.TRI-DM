@@ -297,3 +297,29 @@
 299	Ein Ordner kann nicht in sich selbst verschoben werden.
 300	Quelle und Ziel sind derselbe Ordner.
 301	Ziel und Quelle sind dieselbe Datei – die Quelle bleibt erhalten.
+302	Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte). Änderungen daran werden in dieser Sitzung nicht gespeichert.
+303	Speichern von 
+304	 scheiterte: 
+305	KeyRouter: 
+306	error
+307	Aufträge laufen – abbrechen und beenden?
+308	Abbrechen und _beenden
+309	_Weiterlaufen lassen
+310	Aufträge werden abgebrochen …
+311	Beenden: 
+312	--selftest
+313	start
+314	Unbekannter Selbsttest: {0}
+315	out
+316	limit
+317	Unbekannte Angabe: {0}
+318	{0}={1}ms {2}ms {3}
+319	ok
+320	ZU LANGSAM
+321	Dieses Betriebssystem wird noch nicht unterstützt.
+322	active
+323	Wird gelesen …
+324	Filter: {0}
+325	Linkes Panel
+326	Rechtes Panel
+327	Meldungen

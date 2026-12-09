@@ -1,13 +1,273 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Aitri.Views;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aitri
 {
+    /// <summary>
+    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels, Meldungszeile. Tasten und Text gehen
+    /// über den <see cref="KeyRouter"/>. Beim Schließen wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen,
+    /// Favoriten und Verlauf gespeichert.
+    /// </summary>
     public partial class MainWindow : Window
     {
+        const string ErrorClass = "error";
+        const string OpenCommand = "nav.open";
+        static readonly TimeSpan InfoDuration = TimeSpan.FromSeconds(6), ErrorDuration = TimeSpan.FromSeconds(20);
+        /// <summary>So lange wartet das Beenden höchstens darauf, dass abgebrochene Aufträge aufräumen (Teildateien löschen).</summary>
+        static readonly TimeSpan CancelWait = TimeSpan.FromSeconds(5);
+
+        readonly AppRuntime? _rt;
+        readonly UiHost? _ui;
+        readonly KeyRouter? _router;
+        readonly HashSet<PanelTab> _watched = new();
+        readonly DispatcherTimer _messageTimer = new();
+        WindowPlacement _normal;     // Lage und Größe im Zustand "normal" (nicht maximiert)
+        bool _wasMaximized, _syncPosted, _closeAllowed, _askingToClose;
+
+        /// <summary>Nur für den XAML-Lader und den Designer (ohne Laufzeit, Panels leer). Das Programm benutzt <see cref="MainWindow(AppRuntime)"/>.</summary>
         public MainWindow()
         {
             InitializeComponent();
             Title = AppInfo.Title;
+            TitleText.Text = Title;
+            _messageTimer.Tick += (_, _) =>
+            {
+                _messageTimer.Stop();
+                MessageBar.IsVisible = false;
+            };
+        }
+
+        public MainWindow(AppRuntime rt) : this()
+        {
+            _rt = rt;
+            _ui = new UiHost(this);
+            _router = new KeyRouter(rt.Commands, rt.Services.Keys, NewContext) { IsBypassed = () => !PanelAreaHasKeyboard() };
+            _router.Acted += SyncPanels;
+            AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+            AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
+            LeftPanel.Activated += () => OnPanelFocused(Side.Left);
+            RightPanel.Activated += () => OnPanelFocused(Side.Right);
+            LeftPanel.ItemActivated += () => _router.Execute(OpenCommand);
+            RightPanel.ItemActivated += () => _router.Execute(OpenCommand);
+            ApplyPlacement(rt);
+            PositionChanged += (_, _) => RememberNormalLater();
+            Opened += OnOpened;
+            Closing += OnClosing;
+            Closed += (_, _) => rt.Dispose();
+            SyncPanels();
+        }
+
+        /// <summary>Das erste Bild ist gezeichnet und der Rest des Starts erledigt (Verlauf geladen, Hinweise gezeigt).</summary>
+        public event Action? FirstFrameRendered;
+
+        /// <summary>Lage und Größe für die Sitzung; beim maximierten Fenster die Werte vor dem Maximieren.</summary>
+        public WindowPlacement Placement
+        {
+            get
+            {
+                RememberNormal();
+                bool max = WindowState == WindowState.Maximized || (WindowState == WindowState.Minimized && _wasMaximized);
+                return _normal with { Maximized = max };
+            }
+        }
+
+        /// <summary>Meldung in der Zeile unter den Panels; verschwindet nach einigen Sekunden (Fehler später).</summary>
+        public void ShowMessage(string text, bool error)
+        {
+            MessageText.Text = text;
+            MessageText.Classes.Set(ErrorClass, error);
+            MessageBar.IsVisible = true;
+            _messageTimer.Stop();
+            _messageTimer.Interval = error ? ErrorDuration : InfoDuration;
+            _messageTimer.Start();
+        }
+
+        CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };
+
+        // ---- Start ----
+
+        void OnOpened(object? sender, EventArgs e)
+        {
+            ActivePanel.FocusList();
+            // vor dem nächsten Bild angemeldet, danach (niedrigere Priorität als das Zeichnen) ausgeführt
+            RequestAnimationFrame(_ => Dispatcher.UIThread.Post(OnFirstFrame, DispatcherPriority.Background));
+        }
+
+        void OnFirstFrame()
+        {
+            IReadOnlyList<string> notices = _rt!.CompleteStartup(Startup.SinceProcessStart());
+            if (notices.Count > 0) _ui!.Notify(string.Join(" ", notices), error: true);
+            FirstFrameRendered?.Invoke();
+        }
+
+        // ---- Tasten ----
+
+        void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (!e.Handled && _router!.HandleKeyDown(e)) e.Handled = true;
+        }
+
+        void OnPreviewTextInput(object? sender, TextInputEventArgs e)
+        {
+            if (!e.Handled && e.Text is { } text && _router!.HandleTextInput(text)) e.Handled = true;
+        }
+
+        /// <summary>Hat die Panelfläche die Tastatur (oder niemand)? Ein Textfeld – auch eines in einem Panel – und alles außerhalb nicht.</summary>
+        bool PanelAreaHasKeyboard()
+        {
+            if (FocusManager?.GetFocusedElement() is not { } focused || ReferenceEquals(focused, this)) return true;
+            for (Visual? v = focused as Visual; v != null; v = v.GetVisualParent())
+            {
+                if (v is TextBox) return false;
+                if (ReferenceEquals(v, PanelArea)) return true;
+            }
+            return false;
+        }
+
+        // ---- Panels ----
+
+        FilePanel ActivePanel => _rt!.Ws.ActiveSide == Side.Left ? LeftPanel : RightPanel;
+
+        /// <summary>Klick oder Fokus in einer Liste macht deren Seite aktiv; nur der Rahmen ändert sich, der Klick setzt danach den Cursor.</summary>
+        void OnPanelFocused(Side side)
+        {
+            if (_rt!.Ws.ActiveSide == side) return;
+            _rt.Ws.ActiveSide = side;
+            LeftPanel.SetActive(side == Side.Left);
+            RightPanel.SetActive(side == Side.Right);
+        }
+
+        /// <summary>Ein Tab meldet Änderungen (Laden, Überwachung): einmal je Durchlauf des Dispatchers neu zeigen, nicht je Block.</summary>
+        void ScheduleSync()
+        {
+            if (_syncPosted) return;
+            _syncPosted = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _syncPosted = false;
+                SyncPanels();
+            }, DispatcherPriority.Background);
+        }
+
+        /// <summary>Zeigt den aktiven Tab beider Seiten. Hatte die Panelfläche die Tastatur, folgt sie dem aktiven Panel.</summary>
+        void SyncPanels()
+        {
+            if (_rt == null) return;
+            Workspace ws = _rt.Ws;
+            WatchTabs(ws);
+            LeftPanel.Show(ws.Left.Active, ws.ActiveSide == Side.Left);
+            RightPanel.Show(ws.Right.Active, ws.ActiveSide == Side.Right);
+            if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
+        }
+
+        /// <summary>Abonniert neue Tabs (auch per Befehl angelegte) und gibt geschlossene frei.</summary>
+        void WatchTabs(Workspace ws)
+        {
+            var now = new HashSet<PanelTab>(ws.Left.Tabs.Concat(ws.Right.Tabs));
+            foreach (PanelTab t in now)
+                if (_watched.Add(t)) t.Changed += ScheduleSync;
+            _watched.RemoveWhere(t =>
+            {
+                if (now.Contains(t)) return false;
+                t.Changed -= ScheduleSync;
+                return true;
+            });
+        }
+
+        // ---- Schließen ----
+
+        void OnClosing(object? sender, WindowClosingEventArgs e)
+        {
+            if (!_closeAllowed && _rt!.Services.Queue is { } q && q.Jobs.Any(j => !j.IsFinished))
+            {
+                e.Cancel = true;
+                if (!_askingToClose) _ = AskToCloseAsync(q);
+                return;
+            }
+            _rt!.SaveAll(this);
+        }
+
+        /// <summary>Aufträge laufen: nachfragen; bei Ja abbrechen, kurz auf ihr Aufräumen warten, dann schließen.</summary>
+        async Task AskToCloseAsync(JobQueue q)
+        {
+            _askingToClose = true;
+            try
+            {
+                bool quit = await _ui!.ConfirmAsync(L.T("Aufträge laufen – abbrechen und beenden?"),
+                    L.T("Abbrechen und _beenden"), L.T("_Weiterlaufen lassen"), yesIsDefault: false);
+                if (!quit) return;
+                ShowMessage(L.T("Aufträge werden abgebrochen …"), error: false);
+                List<Task> running = q.Jobs.Where(j => !j.IsFinished).Select(j => j.Completion).ToList();
+                q.Cancel(null);
+                await Task.WhenAny(Task.WhenAll(running), Task.Delay(CancelWait));
+                _closeAllowed = true;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("Beenden: " + ex);
+            }
+            finally
+            {
+                _askingToClose = false;
+            }
+        }
+
+        // ---- Lage und Größe ----
+
+        void ApplyPlacement(AppRuntime rt)
+        {
+            SessionState s = rt.Session, d = new();
+            double w = double.IsFinite(s.Width) && s.Width >= MinWidth ? s.Width : d.Width;
+            double h = double.IsFinite(s.Height) && s.Height >= MinHeight ? s.Height : d.Height;
+            Width = w;
+            Height = h;
+            if (rt.HasSavedSession && IsOnScreen(s.X, s.Y))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Position = new PixelPoint((int)s.X, (int)s.Y);
+            }
+            else WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            if (s.Maximized) WindowState = WindowState.Maximized;
+            _normal = new WindowPlacement(s.X, s.Y, w, h, false);
+            _wasMaximized = s.Maximized;
+        }
+
+        /// <summary>Liegt der obere Rand (zum Greifen) auf einem Bildschirm? Sonst öffnet das Fenster mittig.</summary>
+        bool IsOnScreen(double x, double y)
+        {
+            if (!double.IsFinite(x) || !double.IsFinite(y) || Math.Abs(x) > 1e6 || Math.Abs(y) > 1e6) return false;
+            var top = new PixelRect((int)x, (int)y, 160, 32);
+            return Screens.All.Any(sc => sc.WorkingArea.Intersects(top));
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == WindowStateProperty && WindowState != WindowState.Minimized) _wasMaximized = WindowState == WindowState.Maximized;
+            else if (change.Property == ClientSizeProperty) RememberNormalLater();
+        }
+
+        /// <summary>
+        /// Erst nach dem laufenden Fensterereignis merken: beim Maximieren ändern sich Größe und Lage, bevor der Zustand "maximiert"
+        /// gemeldet ist – sonst würde die maximierte Größe als normale gespeichert.
+        /// </summary>
+        void RememberNormalLater() => Dispatcher.UIThread.Post(RememberNormal, DispatcherPriority.Background);
+
+        void RememberNormal()
+        {
+            if (WindowState == WindowState.Normal && ClientSize.Width > 0 && ClientSize.Height > 0)
+                _normal = new WindowPlacement(Position.X, Position.Y, ClientSize.Width, ClientSize.Height, false);
         }
     }
 }

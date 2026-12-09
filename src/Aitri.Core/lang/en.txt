@@ -133,3 +133,16 @@
 299	A folder cannot be moved into itself.
 300	Source and target are the same folder.
 301	Target and source are the same file – the source is kept.
+302	The settings file {0} cannot be read (locked or no permission). Changes to it will not be saved in this session.
+307	Jobs are running – cancel them and quit?
+308	Cancel and _quit
+309	_Keep running
+310	Cancelling jobs …
+314	Unknown self-test: {0}
+317	Unknown option: {0}
+321	This operating system is not supported yet.
+323	Reading …
+324	Filter: {0}
+325	Left panel
+326	Right panel
+327	Messages
