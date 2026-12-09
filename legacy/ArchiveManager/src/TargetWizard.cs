@@ -18,6 +18,10 @@ namespace ToxArchiv
         readonly BackupJob job;
         /// <summary>Das neue Ziel nach „Speichern“, sonst null.</summary>
         public BackupTarget Result;
+        /// <summary>Die Warteschlange des Bereichs „Sichern“: Ordnerbaum, „Neuer Ordner“, Verbindungstest und „Neu anmelden“ mit
+        /// einem Konto starten nicht, solange eine Sicherung läuft (M5, BackupStatus.BackupRunning – rclone erneuerte sonst
+        /// dieselbe Anmeldung gleichzeitig). null = nur die Sperre anderer Prozesse.</summary>
+        public BackupQueue Queue;
 
         // Zustand
         TargetKind kind = TargetKind.Local;
@@ -245,7 +249,12 @@ namespace ToxArchiv
             btnNewFolder = UiUtil.Btn("Neuer Ordner …", delegate { NewFolder(); });
             btnNewFolder.Margin = new Padding(0, 3, 6, 3);
             btnRefresh = UiUtil.Btn("Aktualisieren", delegate { BuildTree(true); });
-            btnRelogin = UiUtil.Btn("Neu anmelden …", delegate { if (account != null && LoginForm.Relogin(this, account)) BuildTree(true); });
+            btnRelogin = UiUtil.Btn("Neu anmelden …", delegate
+            {
+                if (account == null) return;
+                if (BackupStatus.BackupRunning(Queue)) { BackupView.ShowBackupRunning(this, "Neu anmelden"); return; }
+                if (LoginForm.Relogin(this, account)) BuildTree(true);
+            });
             btnRelogin.Visible = false;
             row.Controls.Add(btnNewFolder); row.Controls.Add(btnRefresh); row.Controls.Add(btnRelogin);
             t.Controls.Add(row);
@@ -566,10 +575,18 @@ namespace ToxArchiv
             string rel = node.Tag as string ?? "";
             var t = AccountRoot();
             var p = work;
-            Background(() => TargetSetup.Folders(t, rel, p), (list, err) =>
+            var q = Queue;
+            Background(() => { BackupStatus.RequireNoBackup(q); return TargetSetup.Folders(t, rel, p); }, (list, err) =>
             {
                 loading.Remove(node);
                 if (node.TreeView == null) return;   // Baum inzwischen neu aufgebaut
+                if (err is BackupRunningException)
+                {
+                    // nichts gelesen: zuklappen, beim nächsten Aufklappen erneut
+                    node.Collapse();
+                    BackupView.ShowBackupRunning(this, "Ziel hinzufügen");
+                    return;
+                }
                 node.Nodes.Clear();
                 if (err != null)
                 {
@@ -623,8 +640,10 @@ namespace ToxArchiv
             string rel = parent.Length == 0 ? name : parent + "/" + name;
             var t = AccountRoot();
             var p = work;
-            Background(() => { TargetSetup.MakeFolder(t, rel, p); return true; }, (ok, ex) =>
+            var q = Queue;
+            Background(() => { BackupStatus.RequireNoBackup(q); TargetSetup.MakeFolder(t, rel, p); return true; }, (ok, ex) =>
             {
+                if (ex is BackupRunningException) BackupView.ShowBackupRunning(this, "Neuer Ordner");
                 if (ex != null) { lblFolderError.Text = Message(ex); return; }
                 if (node.TreeView == null) return;
                 if (node.Nodes.Count == 1 && node.Nodes[0].Tag == null) node.Nodes.Clear();   // noch nicht geladen: jetzt nur den neuen zeigen
@@ -709,10 +728,13 @@ namespace ToxArchiv
             var t = Current();
             string key = Key();
             var p = work;
-            Background(() => TargetSetup.Test(t, p), (r, ex) =>
+            var q = Queue;
+            // mit einem Konto (Cloud): nicht, solange eine Sicherung läuft (M5); lokal/Netz braucht keine Anmeldung
+            Background(() => { if (t.IsCloud) BackupStatus.RequireNoBackup(q); return TargetSetup.Test(t, p); }, (r, ex) =>
             {
                 ShowTestResult(ex == null && r.Ok, ex != null ? Message(ex) : r.Message, key);
                 UpdateNext();
+                if (ex is BackupRunningException) BackupView.ShowBackupRunning(this, "Verbindungstest");
             });
         }
 

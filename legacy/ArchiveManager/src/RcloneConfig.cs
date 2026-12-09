@@ -111,8 +111,9 @@ namespace ToxArchiv
 
         /// <summary>Das Konfigurationskennwort (32 Zufallsbytes, Base64, mit DPAPI für den Benutzer geschützt in rclone.pass).
         /// Erzeugt wird es nur, solange rclone.conf nicht verschlüsselt ist (dabei ersetzt es eine unlesbare rclone.pass).
-        /// null, wenn die Konfiguration verschlüsselt ist und das Kennwort fehlt oder nicht lesbar ist (PasswordLost);
-        /// nichts wird dann angelegt oder überschrieben.</summary>
+        /// null, wenn die Konfiguration verschlüsselt ist und das Kennwort fehlt oder sich nicht entschlüsseln lässt
+        /// (PasswordLost); nichts wird dann angelegt oder überschrieben. Lässt sich rclone.pass gerade nicht lesen (gesperrt,
+        /// Zugriff verweigert), wirft es (IOException, UnauthorizedAccessException) – ohne etwas zu ersetzen.</summary>
         public static string Password()
         {
             string pw = ReadPassword();
@@ -134,32 +135,43 @@ namespace ToxArchiv
             }
         }
 
-        // Das gespeicherte Kennwort; null, wenn rclone.pass fehlt oder sich nicht entschlüsseln lässt.
+        // Das gespeicherte Kennwort; null, wenn rclone.pass fehlt oder sich nicht entschlüsseln lässt (kein Base64, DPAPI
+        // lehnt ab: anderer Benutzer oder Rechner) – nur das heißt „verloren“. Ein Lesefehler (Datei gerade gesperrt,
+        // Zugriff verweigert …) geht als Ausnahme an den Aufrufer (M2): Als „verloren“ gelesen, setzte „Neu anmelden“ die
+        // Konfiguration zurück, und die Anmeldungen aller anderen Konten wären dahin.
         static string ReadPassword()
         {
             string f = PassFile;
             if (!File.Exists(f)) return null;
+            string text;
+            try { text = File.ReadAllText(f); }
+            catch (FileNotFoundException) { return null; }   // eben entfernt: fehlt
             try
             {
-                return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(File.ReadAllText(f).Trim()), Entropy, DataProtectionScope.CurrentUser));
+                return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(text.Trim()), Entropy, DataProtectionScope.CurrentUser));
             }
-            catch (Exception) { return null; }
+            catch (CryptographicException) { return null; }
+            catch (FormatException) { return null; }
         }
 
         /// <summary>Die Konfiguration ist verschlüsselt und es gibt kein brauchbares Kennwort dazu (rclone.pass fehlt oder
-        /// ist nicht lesbar: anderer Benutzer oder Rechner). Lokale und Netzziele laufen trotzdem (Rclone.ForLocal).</summary>
+        /// lässt sich nicht entschlüsseln: anderer Benutzer oder Rechner). Lokale und Netzziele laufen trotzdem
+        /// (Rclone.ForLocal). Lässt sich rclone.pass gerade nicht lesen (IOException, UnauthorizedAccessException), wirft es –
+        /// das ist kein Verlust.</summary>
         public static bool PasswordLost()
         {
             return IsEncrypted() && ReadPassword() == null;
         }
 
-        /// <summary>Für „Neu anmelden“ bei verlorenem Kennwort: die unlesbare Konfiguration wird beiseite gelegt
-        /// (rclone.conf.verloren-&lt;Zeitstempel&gt;), rclone.pass gelöscht. Danach beginnt die Kontenliste leer.</summary>
+        /// <summary>Für „Neu anmelden“ bei verlorenem Kennwort: die unlesbare Konfiguration und das Kennwort werden beiseite
+        /// gelegt (rclone.conf.verloren-&lt;Zeitstempel&gt;, rclone.pass.verloren-&lt;Zeitstempel&gt;) – nichts wird gelöscht.
+        /// Danach beginnt die Kontenliste leer.</summary>
         public static void ResetLost()
         {
+            string stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss");
             string f = FilePath;
-            if (File.Exists(f)) File.Move(f, f + ".verloren-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
-            if (File.Exists(PassFile)) File.Delete(PassFile);
+            if (File.Exists(f)) File.Move(f, f + ".verloren-" + stamp);
+            if (File.Exists(PassFile)) File.Move(PassFile, PassFile + ".verloren-" + stamp);
         }
 
         /// <summary>Pfad der leeren Konfiguration für lokale und Netzziele.</summary>

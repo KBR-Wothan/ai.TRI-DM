@@ -71,10 +71,13 @@ namespace ToxArchiv
 
         /// <summary>
         /// M10 – zweite Verteidigungslinie im Lauf (auch für --cli job und von Hand geschriebene jobs.json): Darf target des
-        /// Auftrags job laufen? Rückgabe: die erste Meldung wie beim Speichern (Ziel in einer Quelle oder eine Quelle im Ziel;
-        /// Ziel doppelt bzw. ineinander mit einem anderen Ziel des Auftrags; Ziel gleich oder ineinander mit einem Ziel eines
-        /// anderen Auftrags) oder null. others: die gespeicherten Aufträge (der mit derselben Id gilt als der Auftrag selbst
-        /// und wird übergangen; null = nicht bekannt, dann nur der Auftrag selbst).
+        /// Auftrags job laufen? Rückgabe: die erste Meldung wie beim Speichern oder null – Ziel in einer Quelle oder eine
+        /// Quelle im Ziel; Ziel doppelt bzw. ineinander mit einem anderen Ziel desselben Auftrags (die Bindung job.txt bzw.
+        /// Verwaltungsdatei nennt nur den Auftrag und unterscheidet seine Ziele nicht); Ziel ineinander mit einem Ziel eines
+        /// anderen Auftrags (I1: dessen Abgleich löschte bzw. versionierte diese Sicherung oder umgekehrt). Derselbe Ordner wie
+        /// das Ziel eines anderen Auftrags hält den Lauf hier nicht auf: Das regelt die Bindung, der Besitzer läuft weiter,
+        /// der andere scheitert dort ohne Änderung. others: die gespeicherten Aufträge (der mit derselben Id gilt als der
+        /// Auftrag selbst und wird übergangen; null = nicht bekannt, dann nur der Auftrag selbst).
         /// </summary>
         public static string RunConflict(BackupJob job, BackupTarget target, IEnumerable<BackupJob> others)
         {
@@ -88,11 +91,25 @@ namespace ToxArchiv
                 m = OwnTargetConflict(target, t);
                 if (m != null) return m;
             }
-            var otherJobs = new List<BackupJob>();
             if (others != null)
                 foreach (var o in others)
-                    if (o != null && !string.Equals(o.Id, job.Id, StringComparison.OrdinalIgnoreCase)) otherJobs.Add(o);
-            return OtherJobConflict(target, otherJobs);
+                {
+                    if (o == null || string.Equals(o.Id, job.Id, StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (var ot in o.Targets)
+                        if (Overlap(ot, target) && !SameFolder(ot, target))
+                            return L.F("Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.", TargetName(target), TargetName(ot), o.Name);
+                }
+            return null;
+        }
+
+        // Derselbe Ordner (kanonisch, ohne Groß-/Kleinschreibung; Cloud: dasselbe Remote)?
+        static bool SameFolder(BackupTarget a, BackupTarget b)
+        {
+            if (a.IsCloud != b.IsCloud) return false;
+            if (a.IsCloud)
+                return string.Equals((a.Remote ?? "").Trim(), (b.Remote ?? "").Trim(), StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(CloudDir(a.Path), CloudDir(b.Path), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(Canon(a.Path), Canon(b.Path), StringComparison.OrdinalIgnoreCase);
         }
 
         static string TargetName(BackupTarget t)

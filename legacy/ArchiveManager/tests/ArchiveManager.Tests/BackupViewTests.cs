@@ -109,6 +109,58 @@ namespace ToxArchiv.Tests
             Assert.False(running); Assert.False(waiting);
         }
 
+        // M3 (Spec 5.2): Anmeldedaten verloren – alle Cloud-Ziele zeigen sofort „Anmeldung fehlt“ (mit „Neu anmelden“), nicht
+        // erst nach dem nächsten Lauf; lokale und Netz-Ziele bleiben, wie sie sind; was läuft oder wartet, zeigt das
+        [Fact]
+        public void Status_PasswordLost_CloudTargetsShowAuthMissing()
+        {
+            var cloud = new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Archiv" };
+            var local = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Sicherung" };
+            var ok = new RunEntry { Result = RunResult.Ok };
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(cloud, ok, false, false, false));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, ok, false, false, true));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, null, false, false, true));
+            Assert.True(BackupStatus.NeedsLogin(BackupStatus.Of(cloud, ok, false, false, true)));
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(local, ok, false, false, true));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(cloud, ok, true, false, true));
+            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(cloud, ok, false, true, true));
+
+            // LoginLost liest den Zustand der Konfiguration (ohne rclone-Aufruf)
+            Assert.False(BackupStatus.LoginLost());
+            var s = RcloneConfig.Begin("t1", "alias", new Dictionary<string, string> { { "remote", dir.Path } }, new Progress());
+            Assert.True(s.Done && !s.Failed, s.Error);
+            RcloneConfig.EnsureEncrypted();
+            Assert.False(BackupStatus.LoginLost());
+            File.Delete(Path.Combine(data, "rclone.pass"));
+            Assert.True(BackupStatus.LoginLost());
+        }
+
+        // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: die Warteschlange ist
+        // beschäftigt oder ein anderer Prozess hält die Sperre
+        [Fact]
+        public void BackupRunning_QueueBusyOrLockHeld()
+        {
+            Assert.False(BackupStatus.BackupRunning(null));
+            Assert.False(BackupStatus.BackupRunning(new BackupQueue()));
+            BackupStatus.RequireNoBackup(null);
+            using (RunLock.TryAcquire())
+            {
+                Assert.True(BackupStatus.BackupRunning(null));
+                Assert.Equal(BackupStatus.BackupRunningText, Assert.Throws<BackupRunningException>(() => BackupStatus.RequireNoBackup(null)).Message);
+
+                // Warteschlange mit einem Eintrag, der auf die fremde Sperre wartet
+                var q = new BackupQueue();
+                var job = new BackupJob { Name = "J" };
+                job.Targets.Add(new BackupTarget { Name = "Z", Path = Path.Combine(dir.Path, "z") });
+                q.Enqueue(job, null, RunKind.Regular);
+                Assert.True(q.Busy);
+                Assert.True(BackupStatus.BackupRunning(q));
+                q.CancelAll();
+                Assert.True(System.Threading.SpinWait.SpinUntil(() => !q.Busy, 10000));
+            }
+            Assert.False(BackupStatus.BackupRunning(null));
+        }
+
         [Fact]
         public void Worst_FailedBeatsUnreachableBeatsWarnings()
         {

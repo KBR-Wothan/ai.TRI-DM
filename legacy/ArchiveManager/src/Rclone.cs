@@ -19,7 +19,8 @@ namespace ToxArchiv
         public long Bytes;
         public long Transfers;
         public string StdOut = "";                             // vollständige Standardausgabe (z. B. für lsjson)
-        /// <summary>Info-Zeilen mit Objekt: (Objekt, Meldung), z. B. ("a.txt", "Copied (new)") oder ("a.txt", "Deleted").</summary>
+        /// <summary>Info-Zeilen mit Objekt: (Objekt, Meldung), z. B. ("a.txt", "Copied (new)") oder ("a.txt", "Deleted"). Nur,
+        /// wenn der Aufruf sie anfordert (Rclone.Run mit actions = true) – sonst leer (M11: je Datei ein Eintrag).</summary>
         public List<KeyValuePair<string, string>> Actions = new List<KeyValuePair<string, string>>();
         /// <summary>Die Argumente des Aufrufs wie in CallLog (ohne die festen Zusätze --config, --use-json-log …).</summary>
         public List<string> Args = new List<string>();
@@ -76,12 +77,19 @@ namespace ToxArchiv
 
         public RcloneResult Run(IList<string> args, Progress p)
         {
-            var res = RunProcess(args, p);
+            return Run(args, p, false);
+        }
+
+        /// <summary>Wie Run(args, p); actions: die Info-Zeilen mit Objekt in RcloneResult.Actions sammeln (nur auf Anforderung –
+        /// der Abgleich eines Spiegels braucht sie, jeder andere Aufruf nicht; bei großen Läufen wäre es je Datei ein Eintrag).</summary>
+        public RcloneResult Run(IList<string> args, Progress p, bool actions)
+        {
+            var res = RunProcess(args, p, actions);
             var hook = AfterRun;
             return hook != null ? hook(res) ?? res : res;
         }
 
-        RcloneResult RunProcess(IList<string> args, Progress p)
+        RcloneResult RunProcess(IList<string> args, Progress p, bool actions)
         {
             var res = new RcloneResult();
             res.Args.AddRange(args);
@@ -106,8 +114,8 @@ namespace ToxArchiv
             // Dateinamen unverändert übernehmen. Die Standardkodierung unter Windows scheitert an Namen mit
             // Leerzeichen oder Punkt am Ende (ein solcher Fehler verhindert im Abgleich alle Löschungen) und
             // übergeht Namen mit Vollbreite-Zeichen (＊ ？ ＜) in Dateilisten und Filtern stillschweigend.
-            // Gilt nur, solange alle Quellen und Ziele lokal oder UNC sind: Cloud-Ziele (Stufe 3)
-            // brauchen ihre eigene Kodierung.
+            // --local-encoding wirkt nur auf rclones lokales Backend (Quellen sowie lokale und UNC-Ziele);
+            // Cloud-Ziele (Dropbox, OneDrive, Google Drive) behalten die Standardkodierung ihres Backends.
             psi.ArgumentList.Add("--local-encoding"); psi.ArgumentList.Add("None");
 
             // Fremde rclone-Einstellungen des Benutzers dürfen nie hineinwirken.
@@ -142,7 +150,7 @@ namespace ToxArchiv
                         while ((line = proc.StandardError.ReadLine()) != null)
                         {
                             if (line.Length == 0) continue;
-                            if (!HandleLine(line, res, p, ref total)) other.Add(line);
+                            if (!HandleLine(line, res, p, ref total, actions)) other.Add(line);
                         }
                     }
                     catch (Exception) { }
@@ -181,8 +189,8 @@ namespace ToxArchiv
             System.Threading.Tasks.Task.WaitAll(new[] { a, b }, 5000);
         }
 
-        // Wertet eine Protokollzeile aus; false, wenn sie kein JSON-Objekt war.
-        internal static bool HandleLine(string line, RcloneResult res, Progress p, ref long total)
+        // Wertet eine Protokollzeile aus; false, wenn sie kein JSON-Objekt war. actions: Info-Zeilen mit Objekt sammeln.
+        internal static bool HandleLine(string line, RcloneResult res, Progress p, ref long total, bool actions = false)
         {
             try
             {
@@ -191,7 +199,7 @@ namespace ToxArchiv
                     var root = doc.RootElement;
                     if (root.ValueKind != JsonValueKind.Object) return false;
                     string level = Str(root, "level");
-                    if (level == "info" && !root.TryGetProperty("stats", out _))
+                    if (actions && level == "info" && !root.TryGetProperty("stats", out _))
                     {
                         string aobj = Str(root, "object");
                         if (!string.IsNullOrEmpty(aobj)) res.Actions.Add(new KeyValuePair<string, string>(aobj, Str(root, "msg")));

@@ -814,6 +814,57 @@ namespace ToxArchiv.Tests
             Assert.Contains("\r\nquellen=Docs|Daten\r\n", File.ReadAllText(Marker));
         }
 
+        // ---------- I5: halbe Dateien (*.csam-partial) bei lokalen Zielen ----------
+
+        // Abbruch mitten in der Übertragung (copy im regulären Lauf, sync im Abgleich): rclone hinterlässt eine halbe Datei; der
+        // Lauf räumt sie sofort weg, Spiegel-Leser sehen keinen Müll. Endet der Prozess hart (Aufräumen scheitert ebenso),
+        // räumt der nächste Lauf zuerst auf. Cloud-Adressform: kein --partial-suffix (rclone lädt dort atomar hoch).
+        [Theory]
+        [InlineData("copy", false)]
+        [InlineData("copy", true)]
+        [InlineData("sync", false)]
+        [InlineData("sync", true)]
+        public void TransferCancelled_PartialFileRemoved(string verb, bool hardKill)
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src(@"neu\tief\gross.bin", "groß", M2);
+            var seen = new List<string>();
+            string partial = Ziel(@"Docs\neu\tief\gross.bin.5eab9d55.csam-partial");
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (hardKill && res.Args.Count > 0 && res.Args[0] == "delete" && string.Join(" ", res.Args).Contains("--filter-from"))
+                {
+                    File.WriteAllText(partial, "halb");                                 // Aufräumen scheitert: Datei bleibt
+                    return new RcloneResult { ExitCode = 1, Args = res.Args };
+                }
+                if (res.Args.Count < 3 || res.Args[0] != verb || !res.Args[2].EndsWith("Docs")) return res;
+                seen.AddRange(res.Args);
+                if (!remote)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(partial));
+                    File.WriteAllText(partial, "halb");
+                }
+                return new RcloneResult { ExitCode = -1, Args = res.Args };
+            };
+            RunReport r2;
+            try { r2 = Run(job, 2, full: verb == "sync"); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.True(r2.Cancelled);
+            Assert.NotEmpty(seen);
+            Assert.Equal(!remote, seen.Contains("--partial-suffix"));
+            Assert.Equal(hardKill && !remote, File.Exists(partial));
+            if (hardKill && !remote) Assert.True(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Empty(Directory.GetFiles(zielDir, "*.csam-partial", SearchOption.AllDirectories));
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+            Assert.Equal(0, r3.Corrected);
+        }
+
         // I2: Google Drive erlaubt zwei Ordner, deren Namen sich nur in der Schreibweise unterscheiden. Lieferte die Auflistung
         // der Zielwurzel zuerst ein leeres „docs“ und dann das fremde, nicht leere „Docs“, galt der Name als frei – rclone
         // glich danach in das fremde „Docs“ ab und löschte dessen Inhalt. Mehrfach vorhanden gilt der Name als belegt: Der

@@ -53,6 +53,8 @@ namespace ToxArchiv
         bool filling;
         /// <summary>Die Liste wird gezeigt (nicht der Hinweis statt der Liste).</summary>
         bool listShown;
+        /// <summary>Anmeldedaten der Cloud-Ziele verloren (BackupStatus.LoginLost, beim Zeigen des Bereichs gelesen).</summary>
+        bool loginLost;
 
         // Spalten der Auftragsliste
         const int CName = 0, CKind = 1, CWhere = 2, CMode = 3, CState = 4, CLast = 5, CDur = 6, CAction = 7;
@@ -269,6 +271,7 @@ namespace ToxArchiv
                 return;
             }
             try { accounts = AccountStore.Load(); } catch (Exception) { accounts = new List<Account>(); }
+            loginLost = BackupStatus.LoginLost();
             last.Clear();
             foreach (var j in jobs)
                 foreach (var t in j.Targets)
@@ -373,7 +376,7 @@ namespace ToxArchiv
                     bool running, waiting;
                     BackupStatus.QueueFlags(items, r.Job.Id, t.Id, out running, out waiting);
                     var e = Last(r.Job, t);
-                    states.Add(BackupStatus.Of(e, running, waiting));
+                    states.Add(BackupStatus.Of(t, e, running, waiting, loginLost));
                     lasts.Add(e);
                     if (e != null && (newest == null || e.Start > newest.Value)) newest = e.Start;
                 }
@@ -395,7 +398,7 @@ namespace ToxArchiv
                 bool running, waiting;
                 BackupStatus.QueueFlags(items, r.Job.Id, t.Id, out running, out waiting);
                 var e = Last(r.Job, t);
-                r.Status = BackupStatus.Of(e, running, waiting);
+                r.Status = BackupStatus.Of(t, e, running, waiting, loginLost);
                 gr.Cells[CName].Value = t.Name;
                 gr.Cells[CKind].Value = BackupStatus.KindShort(t.Kind);
                 gr.Cells[CWhere].Value = TargetSetup.Where(t, AccountName(t));
@@ -637,7 +640,7 @@ namespace ToxArchiv
 
         void NewJob()
         {
-            using (var f = new JobForm(null))
+            using (var f = new JobForm(null) { Queue = queue })
             {
                 if (f.ShowDialog(FindForm()) != DialogResult.OK || f.Result == null) return;
                 Activate();
@@ -650,12 +653,13 @@ namespace ToxArchiv
             var r = Selected();
             if (r == null) return;
             string keepTarget = r.Target != null ? r.Target.Id : null;
-            using (var f = new JobForm(r.Job))
+            using (var f = new JobForm(r.Job) { Queue = queue })
             {
                 if (f.ShowDialog(FindForm()) != DialogResult.OK) return;
                 Activate();
                 FillGrid(r.Job.Id, keepTarget);
             }
+            CompareJobChanged(r.Job.Id);
         }
 
         void DeleteJob()
@@ -684,6 +688,7 @@ namespace ToxArchiv
                     return;
                 }
             string err = BackupStatus.DeleteJob(j.Id);
+            CompareJobChanged(j.Id);
             Activate();
             if (err != null)
             {
@@ -749,7 +754,7 @@ namespace ToxArchiv
         void OpenAccounts()
         {
             // eine Anmeldung, die gerade ein Lauf erneuert, nicht gleichzeitig ändern
-            if (queue.Busy) { ShowBackupRunning(FindForm(), "Verbundene Konten"); return; }
+            if (BackupStatus.BackupRunning(queue)) { ShowBackupRunning(FindForm(), "Verbundene Konten"); return; }
             using (var f = new AccountsForm()) f.ShowDialog(FindForm());
             Activate();
         }
@@ -760,7 +765,7 @@ namespace ToxArchiv
             if (e.ColumnIndex != CAction) return;
             var r = RowAt(e.RowIndex);
             if (r == null || r.Target == null || !r.Target.IsCloud || !BackupStatus.NeedsLogin(r.Status)) return;
-            if (queue.Busy) { ShowBackupRunning(FindForm(), "Neu anmelden"); return; }
+            if (BackupStatus.BackupRunning(queue)) { ShowBackupRunning(FindForm(), "Neu anmelden"); return; }
             var t = r.Target;
             if (!Relogin(FindForm(), t)) return;
             Activate();
@@ -795,11 +800,19 @@ namespace ToxArchiv
                 open.Activate();
                 return;
             }
-            if (queue.Busy || RunLock.IsHeld()) { ShowBackupRunning(FindForm(), "Vergleichen"); return; }
+            if (BackupStatus.BackupRunning(queue)) { ShowBackupRunning(FindForm(), "Vergleichen"); return; }
             var f = new CompareForm(r.Job, r.Target, queue) { CheckBusy = CheckBusy };
             compares[key] = f;
             f.FormClosed += delegate { CompareForm c; if (compares.TryGetValue(key, out c) && c == f) compares.Remove(key); };
             ShowWindow(f);
+        }
+
+        /// <summary>I3: Ein Auftrag wurde bearbeitet oder gelöscht – seine offenen Vergleichsansichten schlagen ihn neu nach
+        /// (Auftrag oder Ziel weg: sie schließen sich; sonst lesen sie neu ein).</summary>
+        void CompareJobChanged(string jobId)
+        {
+            foreach (var kv in new List<KeyValuePair<string, CompareForm>>(compares))
+                if (kv.Key.StartsWith(jobId + "|", StringComparison.OrdinalIgnoreCase) && !kv.Value.IsDisposed) kv.Value.JobChanged();
         }
 
         // ---------- Testhaken (Bildschirmfotos, Testlauf über die Oberfläche) ----------
