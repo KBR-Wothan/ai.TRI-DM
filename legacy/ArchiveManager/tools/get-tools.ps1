@@ -21,13 +21,18 @@ try {
     Write-Host "Lade rclone v$RcloneVersion ..."
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
     Invoke-WebRequest -Uri "https://downloads.rclone.org/v$RcloneVersion/$name.zip" -OutFile $zip -UseBasicParsing
-    $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    # Ohne Get-FileHash: aus PowerShell 7 heraus gestartet findet Windows PowerShell das Cmdlet nicht
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $fs = [IO.File]::OpenRead($zip)
+    try { $hash = -join ($sha.ComputeHash($fs) | ForEach-Object { $_.ToString('x2') }) } finally { $fs.Dispose(); $sha.Dispose() }
     if ($hash -ne $RcloneZipSha256) {
         Write-Host "PRUEFSUMME FALSCH: erwartet $RcloneZipSha256, erhalten $hash"
         exit 1
     }
     $out = Join-Path $tmp 'entpackt'
-    Expand-Archive -Path $zip -DestinationPath $out
+    # Ohne Expand-Archive: aus PowerShell 7 heraus gestartet laedt Windows PowerShell sonst die falsche Modulversion
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $out)
     $dir = Join-Path $out $name
     New-Item -ItemType Directory -Force -Path (Join-Path $tools 'licenses') | Out-Null
     Copy-Item (Join-Path $dir 'rclone.exe') $exe -Force
