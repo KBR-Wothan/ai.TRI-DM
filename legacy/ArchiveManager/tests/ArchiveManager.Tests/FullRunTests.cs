@@ -494,6 +494,135 @@ namespace ToxArchiv.Tests
             Assert.Equal(new[] { "Docs/a.txt" }, Keys(Stand(2)));
         }
 
+        // ---------- Fix-Runde 1 ----------
+        List<MoveRecord> AllJournals()
+        {
+            var l = new List<MoveRecord>();
+            string d = Path.Combine(dst, "_archivemanager", "verschoben");
+            if (Directory.Exists(d))
+                foreach (var f in Directory.GetFiles(d, "*.tsv"))
+                    using (var s = File.OpenRead(f)) l.AddRange(MoveJournal.Read(s));
+            return l;
+        }
+
+        [Fact]
+        public void Full_IoError_PendingDeletion_StaysInStand_LaterVersioned()
+        {
+            Src("a.txt", "a", M1);
+            Src("d.txt", "d alt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.Delete(Path.Combine(src, "d.txt"));
+            string n = Src("neu.txt", "neu", M2);
+            RunReport r2;
+            using (new FileStream(n, FileMode.Open, FileAccess.Read, FileShare.None))
+                r2 = Run(job, 2, full: true);                // rclone löscht nach dem Dateifehler nichts
+            Assert.Equal(RunResult.Warnings, r2.Result);
+            Assert.Equal("d alt", File.ReadAllText(Akt(@"Docs\d.txt")));
+            Assert.True(Stand(2).Files.ContainsKey("Docs/d.txt"));
+            Assert.Contains(r2.Warnings, w => w.Contains("Docs/d.txt"));
+
+            Src("d.txt", "d neu, länger", M2);               // gleicher Pfad, neuer Inhalt
+            AssertOk(Run(job, 3));
+            Assert.Equal("d neu, länger", File.ReadAllText(Akt(@"Docs\d.txt")));
+            string loc = TimeTravel.Locate(Stand(1), "Docs/d.txt", AllJournals());
+            Assert.StartsWith("versionen/", loc);
+            Assert.Equal("d alt", File.ReadAllText(Path.Combine(dst, loc)));
+        }
+
+        [Fact]
+        public void Full_RemovedSource_IsVersioned()
+        {
+            string s2 = Path.Combine(dir.Path, "q2", "Extra");
+            dir.Make(@"q2\Extra\e.txt", "extra");
+            dir.Make(@"q2\Extra\u\f.txt", "f");
+            Src("a.txt", "a", M1);
+            var job = Job();
+            job.Sources.Add(s2);
+            AssertOk(Run(job, 1));
+            Assert.Equal("extra", File.ReadAllText(Akt(@"Extra\e.txt")));
+
+            job.Sources.Remove(s2);
+            var r = Run(job, 2, full: true);
+            AssertOk(r);
+            Assert.False(File.Exists(Akt(@"Extra\e.txt")));
+            Assert.Equal("extra", File.ReadAllText(Ver(2, @"Extra\e.txt")));
+            Assert.Equal("f", File.ReadAllText(Ver(2, @"Extra\u\f.txt")));
+            Assert.Equal(new[] { "Extra/e.txt", "Extra/u/f.txt" }, Journal(2).Select(m => m.Rel).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(new[] { "Docs/a.txt" }, Keys(Stand(2)));
+            Assert.Equal("versionen/" + S(2) + "/Extra/e.txt", TimeTravel.Locate(Stand(1), "Extra/e.txt", Journal(2)));
+        }
+
+        [Fact]
+        public void Regular_NewFile_OverOccupant_VersionsOccupant()
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.WriteAllText(Akt(@"Docs\x.txt"), "fremd");    // Pfad in aktuell schon belegt
+            Src("x.txt", "neu, länger", M2);
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal("neu, länger", File.ReadAllText(Akt(@"Docs\x.txt")));
+            Assert.Equal("fremd", File.ReadAllText(Ver(2, @"Docs\x.txt")));
+            Assert.Equal(new[] { "Docs/x.txt" }, Journal(2).Select(m => m.Rel).ToArray());
+        }
+
+        [Fact]
+        public void Full_WithoutLocalIndex_UsesTargetStand()
+        {
+            Src("a.txt", "a alt", M1);
+            Src("b.txt", "b", M1);
+            var job = Job();
+            AssertOk(Run(job, 10));
+            // Stand im Ziel so, wie ihn ein Ziel mit grober Zeitauflösung zeigt (Zeit 1 s neben der Datei),
+            // dazu eine erkennbare Prüfsumme für die unveränderte Datei
+            string stPath = Path.Combine(dst, "_archivemanager", "staende", S(10) + ".tsv.gz");
+            var st = Stand(10);
+            st.Files["Docs/a.txt"].WriteTime += 10000000L;
+            st.Files["Docs/b.txt"].Hash = "sha256:aus-dem-ziel";
+            using (var f = File.Create(stPath)) st.Write(f);
+            Src("a.txt", "a neu, länger", M2);
+            Directory.Delete(data, true);
+
+            var r = Run(job, 5);                              // Uhr geht nach
+            AssertOk(r);
+            Assert.True(r.Full);
+            Assert.Equal(S(11), r.Stamp);
+            Assert.Equal(1, r.Changed);
+            Assert.Equal(0, r.New);
+            Assert.Equal("sha256:aus-dem-ziel", Stand(11).Files["Docs/b.txt"].Hash);
+            var j = Journal(11);
+            Assert.Equal(st.Files["Docs/a.txt"].WriteTime, j.Single().WriteTime);
+            Assert.Equal("versionen/" + S(11) + "/Docs/a.txt", TimeTravel.Locate(Stand(10), "Docs/a.txt", j));
+        }
+
+        [Fact]
+        public void Full_Resume_UnreadableFolder_KeepsItsCopy()
+        {
+            Src("a.txt", "a", M1);
+            Src(@"sub\b.txt", "b alt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src(@"sub\b.txt", "b neu, länger", M2);
+            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            string sub = Path.Combine(src, "sub");
+            BackupRunner.TestLister = d =>
+            {
+                if (string.Equals(d, sub, StringComparison.OrdinalIgnoreCase)) return null;
+                int e;
+                return Native.List(d, out e);
+            };
+            RunReport r;
+            try { r = Run(job, 3, full: true); }
+            finally { BackupRunner.TestLister = null; }
+            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.Equal(S(2), r.Stamp);
+            Assert.Equal("b neu, länger", File.ReadAllText(Akt(@"Docs\sub\b.txt")));   // einzige Kopie bleibt
+            Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\sub\b.txt")));
+        }
+
         [Fact]
         public void Full_DryRun_ChangesNothing()
         {
