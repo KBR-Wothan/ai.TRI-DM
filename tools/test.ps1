@@ -10,6 +10,7 @@ foreach ($d in 'src', 'lang', 'tests', 'tools') {
     if ($LASTEXITCODE -ge 8) { Write-Host "robocopy $d fehlgeschlagen ($LASTEXITCODE)"; exit 1 }
 }
 Copy-Item (Join-Path $root 'CSS ArchiveManager.csproj') $dst -Force
+Copy-Item (Join-Path $root 'README.md') $dst -Force
 
 Push-Location $dst
 try {
