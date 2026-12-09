@@ -224,6 +224,29 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public void Apply_Renamed_CursorFollowsItemToNewPosition()
+        {
+            var v = Make(false, F("a"), F("b"), F("c"));
+            v.Cursor = 0; // a
+            v.Apply(new[] { new DirChange(DirChangeKind.Renamed, "z", "a") }, n => n == "z" ? F("z") : null);
+            Assert.Equal(new[] { "b", "c", "z" }, Names(v));
+            Assert.Equal("z", v.Current!.Entry.Name);
+            Assert.Equal(2, v.Cursor);
+        }
+
+        [Fact]
+        public void AddEntries_ExistingNameWithNewSize_KeepsSortedAndMark()
+        {
+            var v = Make(false, F("a", 1), F("b", 2), F("c", 3));
+            v.SetSort(SortKey.Size);
+            v.Cursor = 0; v.ToggleMark(); // a marked
+            v.AddEntries(new[] { F("a", 10), F("d", 5) });
+            Assert.Equal(new[] { "b", "c", "d", "a" }, Names(v));
+            Assert.True(v.Visible[3].Marked);
+            Assert.Equal("a", v.Current!.Entry.Name);
+        }
+
+        [Fact]
         public void Hidden_OnlyWithShowHidden()
         {
             var sys = F("sys"); sys.IsSystem = true;

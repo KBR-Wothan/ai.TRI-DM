@@ -85,7 +85,14 @@ namespace Aitri
             var add = new List<FileItem>(chunk.Count);
             foreach (var e in chunk)
             {
-                if (_byName.TryGetValue(e.Name, out var existing)) { existing.SetEntry(e); continue; }
+                if (_byName.TryGetValue(e.Name, out var existing))
+                {
+                    int ei = _all.IndexOf(existing);
+                    if (ei >= 0) _all.RemoveAt(ei);
+                    existing.SetEntry(e);
+                    add.Add(existing);
+                    continue;
+                }
                 var item = new FileItem(e);
                 _byName[e.Name] = item;
                 add.Add(item);
@@ -128,6 +135,7 @@ namespace Aitri
                         any |= Upsert(ch.Name, false, stat);
                         break;
                     case DirChangeKind.Renamed:
+                        if (keepName != null && ch.OldName != null && _cmp.Equals(keepName, ch.OldName)) keepName = ch.Name;
                         var old = ch.OldName == null ? null : Remove(ch.OldName);
                         any |= Upsert(ch.Name, old?.Marked ?? false, stat) | old != null;
                         break;
