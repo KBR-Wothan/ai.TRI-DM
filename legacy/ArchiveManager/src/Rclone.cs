@@ -17,6 +17,8 @@ namespace ToxArchiv
         public long Bytes;
         public long Transfers;
         public string StdOut = "";                             // vollständige Standardausgabe (z. B. für lsjson)
+        /// <summary>Info-Zeilen mit Objekt: (Objekt, Meldung), z. B. ("a.txt", "Copied (new)") oder ("a.txt", "Deleted").</summary>
+        public List<KeyValuePair<string, string>> Actions = new List<KeyValuePair<string, string>>();
     }
 
     /// <summary>Startet rclone.exe mit eigener, leerer Konfiguration und wertet das JSON-Protokoll aus.</summary>
@@ -24,11 +26,29 @@ namespace ToxArchiv
     {
         readonly string exe;
         readonly string configFile;
+        readonly string configPass;
+        readonly object logLock = new object();
 
-        public Rclone(string exe, string configFile)
+        /// <summary>Zusätzliche Umgebungsvariablen nur für den rclone-Kindprozess (z. B. ein Kennwort für --password-command).</summary>
+        public readonly Dictionary<string, string> ExtraEnv = new Dictionary<string, string>();
+
+        /// <summary>Für Tests: je Aufruf eine Zeile, die Argumente des Aufrufers mit Leerzeichen verbunden.</summary>
+        public readonly List<string> CallLog = new List<string>();
+        public int Calls { get { lock (logLock) return CallLog.Count; } }
+
+        /// <summary>rclone mit der Konfiguration des angemeldeten Benutzers (verschlüsselt, Kennwort aus DPAPI).</summary>
+        public static Rclone ForUser()
+        {
+            return new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, RcloneConfig.Password());
+        }
+
+        /// <summary>configPass: Kennwort einer verschlüsselten Konfiguration; es geht nur als Umgebungsvariable
+        /// RCLONE_CONFIG_PASS an den Prozess, nie als Argument.</summary>
+        public Rclone(string exe, string configFile, string configPass = null)
         {
             this.exe = exe;
             this.configFile = configFile;
+            this.configPass = string.IsNullOrEmpty(configPass) ? null : configPass;
             string d = Path.GetDirectoryName(configFile);
             if (!string.IsNullOrEmpty(d)) Directory.CreateDirectory(d);
             if (!File.Exists(configFile)) File.WriteAllText(configFile, "");
@@ -46,8 +66,11 @@ namespace ToxArchiv
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8,
             };
+            lock (logLock) CallLog.Add(string.Join(" ", args));
             foreach (string a in args) psi.ArgumentList.Add(a);
             psi.ArgumentList.Add("--config"); psi.ArgumentList.Add(configFile);
+            // nie nach einem Kennwort fragen (kein Warten auf Eingabe): fehlt es, scheitert der Aufruf
+            psi.ArgumentList.Add("--ask-password=false");
             psi.ArgumentList.Add("--use-json-log");
             psi.ArgumentList.Add("--log-level"); psi.ArgumentList.Add("INFO");
             psi.ArgumentList.Add("--stats"); psi.ArgumentList.Add("2s");
@@ -69,6 +92,8 @@ namespace ToxArchiv
             }
             foreach (string k in drop) env.Remove(k);
             env["RCLONE_CONFIG"] = configFile;
+            if (configPass != null) env["RCLONE_CONFIG_PASS"] = configPass;
+            foreach (var kv in ExtraEnv) env[kv.Key] = kv.Value;
 
             var other = new List<string>();      // Zeilen, die kein JSON waren
             var sb = new StringBuilder();
@@ -134,6 +159,11 @@ namespace ToxArchiv
                     var root = doc.RootElement;
                     if (root.ValueKind != JsonValueKind.Object) return false;
                     string level = Str(root, "level");
+                    if (level == "info" && !root.TryGetProperty("stats", out _))
+                    {
+                        string aobj = Str(root, "object");
+                        if (!string.IsNullOrEmpty(aobj)) res.Actions.Add(new KeyValuePair<string, string>(aobj, Str(root, "msg")));
+                    }
                     if (level == "error" || level == "critical" || level == "alert" || level == "emerg")
                     {
                         string msg = Str(root, "msg");

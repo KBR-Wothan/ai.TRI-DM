@@ -1,0 +1,52 @@
+{
+	"State": "choose_type_done",
+	"Option": {
+		"Name": "config_type",
+		"FieldName": "",
+		"Help": "Type of connection",
+		"Default": "onedrive",
+		"Value": null,
+		"Examples": [
+			{
+				"Value": "onedrive",
+				"Help": "OneDrive Personal or Business"
+			},
+			{
+				"Value": "sharepoint",
+				"Help": "Root Sharepoint site"
+			},
+			{
+				"Value": "url",
+				"Help": "Sharepoint site name or URL\nE.g. mysite or https://contoso.sharepoint.com/sites/mysite"
+			},
+			{
+				"Value": "search",
+				"Help": "Search for a Sharepoint site"
+			},
+			{
+				"Value": "driveid",
+				"Help": "Type in driveID (advanced)"
+			},
+			{
+				"Value": "siteid",
+				"Help": "Type in SiteID (advanced)"
+			},
+			{
+				"Value": "path",
+				"Help": "Sharepoint server-relative path (advanced)\nE.g. /teams/hr"
+			}
+		],
+		"Hide": 0,
+		"Required": false,
+		"IsPassword": false,
+		"NoPrefix": false,
+		"Advanced": false,
+		"Exclusive": true,
+		"Sensitive": false,
+		"DefaultStr": "onedrive",
+		"ValueStr": "onedrive",
+		"Type": "string"
+	},
+	"Error": "",
+	"Result": ""
+}
