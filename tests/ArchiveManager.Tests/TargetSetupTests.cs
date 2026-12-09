@@ -520,7 +520,7 @@ namespace ToxArchiv.Tests
             // späterer Umzug in das gemeinsame Programm: Kernklassen ohne Oberflächenbezug
             string src = Path.Combine(TestEnv.RepoRoot, "src");
             var files = new List<string>();
-            foreach (var pattern in new[] { "Backup*.cs", "Rclone*.cs", "TargetFs.cs", "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs" })
+            foreach (var pattern in new[] { "Backup*.cs", "Rclone*.cs", "TargetFs.cs", "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs" })
                 files.AddRange(Directory.GetFiles(src, pattern));
             Assert.True(files.Count >= 15, "zu wenige Kerndateien gefunden: " + files.Count);
             Assert.Contains(files, f => f.EndsWith("RcloneErrors.cs"));

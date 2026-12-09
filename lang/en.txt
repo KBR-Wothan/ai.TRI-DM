@@ -1173,3 +1173,58 @@
 1831	Storage mode: {0}
 1832	with time travel
 1833	Another target of this job already has this name.
+1834	Please enter a name for the job.
+1835	The name "{0}" is already used by another job.
+1836	The job needs at least one source.
+1837	The job needs at least one target.
+1838	The source "{0}" does not exist.
+1839	The source "{0}" is listed twice.
+1840	The target "{0}" is listed twice in this job.
+1841	The target "{0}" is inside a source of this job. The backup would back itself up there - please choose a folder outside the sources.
+1842	A source of this job is inside the target "{0}". Please choose a different target folder.
+1843	The target "{0}" is already used by the job "{1}". A target folder belongs to exactly one job.
+1844	New job
+1845	Edit job
+1846	Name:
+1847	The name of the job in the list. It may change later; the backups at the targets are not affected.
+1848	Sources
+1849	Folder at target
+1850	Add ...
+1851	Adds a folder as a source. At the target it is stored as a folder with the same name.
+1852	Remove
+1853	Takes the selected source out of the job. What then happens to its files at the target is explained in the confirmation.
+1854	Targets
+1855	Location
+1856	Storage mode
+1857	Add target ...
+1858	Starts the wizard for a new target: hard disk, network folder, Dropbox, OneDrive or Google Drive.
+1859	Takes the selected target out of the job. The files at the target itself are kept.
+1860	Rename ...
+1861	Changes the displayed name only. The location and storage mode of a saved target cannot be changed - a different location is a new target (remove and add).
+1862	No target with time travel: the job keeps no older versions. Whatever is deleted or damaged in the source is also like that at the target after the next run.
+1863	Exclusions (one pattern per line, * and ?):
+1864	Files and folders that are not backed up. One pattern per line; * stands for any number of characters, ? for one character, for example *.tmp.
+1865	Skip system junk (Thumbs.db, desktop.ini, ~$ files ...)
+1866	Skips files that Windows and Office only cache and nobody needs.
+1867	Download and back up online-only files
+1868	can take a lot of space and time
+1869	Files that a cloud folder (e.g. OneDrive) only keeps as placeholders are downloaded first. Without the tick they are skipped and not deleted at the target.
+1870	Calculate checksums
+1871	Also detects changes where size and time stayed the same. Costs some time when reading.
+1872	Provider can read
+1873	Choose source folder
+1874	The folder "{0}" is already a source of this job.
+1875	Add source
+1876	Remove the source "{0}" from the job?
+1877	Remove source
+1878	Your files will be moved to "versionen" at the target on the next run and kept there.
+1879	Your folder will be removed from the mirror on the next run.
+1880	Remove the target "{0}" from the job?
+1881	The files at the target itself are kept.
+1882	Remove target
+1883	Rename target
+1884	New name of the target:
+1885	The jobs cannot be read - nothing will be saved:
+1886	Save job
+1887	The job cannot be saved like this:
+1888	The job could not be saved:

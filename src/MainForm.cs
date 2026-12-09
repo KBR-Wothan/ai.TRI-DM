@@ -2481,11 +2481,12 @@ namespace ToxArchiv
                         d.ShowDialog(this);
                         d.Dispose();
                     }
-                    else if (ShotDialog != null && (ShotDialog == @"ziel" || ShotDialog.StartsWith(@"ziel:") || ShotDialog == @"konten"))
+                    else if (ShotDialog != null && (ShotDialog == @"ziel" || ShotDialog.StartsWith(@"ziel:") || ShotDialog == @"konten" || ShotDialog == @"auftrag" || ShotDialog == @"auftrag:neu"))
                     {
                         // Testmodus (nur mit data=<Testordner>, siehe Program): Zielassistent (ziel, ziel:ort|konto|ordner|ablage|test|name),
                         // Anmeldefenster im Wartezustand bzw. mit Frage (ziel:login, ziel:frage) – ohne rclone-Aufruf –, Verbundene Konten
-                        Form d = ShotDialog == @"konten" ? new AccountsForm() : TargetWizard.ForShot(ShotDialog);
+                        Form d = ShotDialog == @"konten" ? new AccountsForm()
+                            : ShotDialog.StartsWith(@"auftrag") ? JobForm.ForShot(ShotDialog) : TargetWizard.ForShot(ShotDialog);
                         d.Shown += delegate
                         {
                             var t2 = new System.Windows.Forms.Timer();
