@@ -17,4 +17,29 @@
     <Setter Property="Background" Value="{DynamicResource AitriHeaderBackground}" />
     <Setter Property="SeparatorBrush" Value="{DynamicResource AitriSeparatorBrush}" />
   </Style>
+
+  <!-- Überlagerungen (Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage) und ihre Auswahllisten -->
+  <Style Selector="Border.overlay">
+    <Setter Property="Background" Value="{DynamicResource AitriPanelBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriPanelBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BoxShadow" Value="0 6 24 0 #59000000" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AitriForeground}" />
+  </Style>
+  <Style Selector="Border.pickrow, Border.pickinfo">
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.pickrow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource AitriTabBackground}" />
+  </Style>
+  <Style Selector="Border.pickrow.selected">
+    <Setter Property="Background" Value="{DynamicResource AitriCursorBackground}" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+  </Style>
 </Styles>

@@ -161,3 +161,30 @@
 359	Keep waiting
 360	Cancel
 361	Not responding
+365	not ready
+366	Network drives
+367	(no drives)
+368	Favorites
+372	No folders visited yet
+373	No matches
+375	The favorites could not be saved: {0}
+376	Mark by pattern
+377	Unmark by pattern
+381	Search commands …
+382	Search commands
+383	No matching command
+384	Choose drive
+385	_Add current folder
+386	_Remove
+387	Move _up
+388	Move _down
+389	_Name:
+390	_Path:
+391	_Key:
+392	OK
+393	Pattern
+394	Separate several patterns with ;, e.g. *.pdf;*.docx. Enter: apply · Esc: cancel
+395	Type parts of the folder name …
+396	Search folders
+397	Enter: go there · Del: remove from history · Esc: close
+398	Function key bar

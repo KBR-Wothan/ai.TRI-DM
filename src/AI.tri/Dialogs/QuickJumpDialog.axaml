@@ -1,0 +1,19 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.QuickJumpDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="680"
+           AutomationProperties.Name="{l:Tr 'Schnellsprung'}">
+  <!-- wie die Befehlspalette: Suchfeld, darunter die Ordner aus Verlauf und Favoriten (★) -->
+  <Border Classes="overlay" Padding="6">
+    <DockPanel>
+      <TextBox x:Name="Query" DockPanel.Dock="Top" PlaceholderText="{l:Tr 'Teile des Ordnernamens tippen …'}"
+               AutomationProperties.Name="{l:Tr 'Ordner suchen'}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="10,6,10,2" FontSize="12"
+                 Text="{l:Tr 'Eingabe: wechseln · Entf: aus dem Verlauf entfernen · Esc: schließen'}" />
+      <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Classes="muted" Margin="10,8,10,4" IsVisible="False" />
+      <d:PickList x:Name="List" Margin="0,6,0,0" MaxHeight="440" />
+    </DockPanel>
+  </Border>
+</d:Overlay>

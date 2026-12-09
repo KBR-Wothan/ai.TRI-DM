@@ -3,6 +3,7 @@
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:l="using:Aitri"
         xmlns:views="using:Aitri.Views"
+        xmlns:dialogs="using:Aitri.Dialogs"
         x:Class="Aitri.MainWindow"
         Width="1200" Height="760" MinWidth="640" MinHeight="400"
         ExtendClientAreaToDecorationsHint="True"
@@ -17,7 +18,7 @@
       <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
     </Style>
   </Window.Styles>
-  <Grid RowDefinitions="32,Auto,*,Auto">
+  <Grid RowDefinitions="32,Auto,*,Auto,Auto,Auto">
     <!-- eigene Titelleiste (zum Ziehen des Fensters); die Fensterknöpfe liegen rechts darüber -->
     <Border x:Name="TitleBar" Grid.Row="0" Background="{DynamicResource AitriTitleBarBackground}"
             chrome:WindowDecorationProperties.ElementRole="TitleBar">
@@ -37,5 +38,10 @@
             Background="{DynamicResource AitriTitleBarBackground}">
       <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
     </Border>
+    <!-- Befehlszeile (Strg+K) und F-Tasten-Leiste -->
+    <views:CommandLine x:Name="CmdLine" Grid.Row="4" />
+    <views:FKeyBar x:Name="FKeys" Grid.Row="5" />
+    <!-- Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage: über allem unter der Titelleiste -->
+    <dialogs:OverlayHost x:Name="Overlays" Grid.Row="1" Grid.RowSpan="5" />
   </Grid>
 </Window>

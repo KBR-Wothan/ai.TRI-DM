@@ -15,9 +15,9 @@ using Avalonia.VisualTree;
 namespace Aitri
 {
     /// <summary>
-    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels, Meldungszeile. Tasten und Text gehen
-    /// über den <see cref="KeyRouter"/>. Beim Schließen wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen,
-    /// Favoriten und Verlauf gespeichert.
+    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels, Meldungszeile, Befehlszeile, F-Tasten-Leiste
+    /// und die Fläche für Überlagerungen (MainWindow.Bars.cs). Tasten und Text gehen über den <see cref="KeyRouter"/>. Beim Schließen
+    /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Favoriten und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
     {
@@ -52,11 +52,12 @@ namespace Aitri
         public MainWindow(AppRuntime rt) : this()
         {
             _rt = rt;
-            _ui = new UiHost(this);
+            _ui = new UiHost(this, rt);
             _router = new KeyRouter(rt.Commands, rt.Services.Keys, NewContext) { IsBypassed = () => !PanelAreaHasKeyboard() };
             _router.Acted += SyncPanels;
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
+            InitBars(rt, _router);
             // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
             var icons = new IconCache(rt.Platform.Shell, a => Dispatcher.UIThread.Post(a, DispatcherPriority.Background));
@@ -110,7 +111,8 @@ namespace Aitri
             _messageTimer.Start();
         }
 
-        CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };
+        /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
+        internal CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };
 
         // ---- Start ----
 
@@ -185,19 +187,21 @@ namespace Aitri
             WatchTabs(ws);
             LeftPanel.Show(ws.Left, ws.ActiveSide == Side.Left);
             RightPanel.Show(ws.Right, ws.ActiveSide == Side.Right);
+            CmdLine.SetPrompt(ws.Active.Active.Path);
             if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
         }
 
         /// <summary>Strg+L: die Pfadleiste des aktiven Panels wird zur Texteingabe.</summary>
         public void EditPath() => ActivePanel.BeginPathEdit();
 
-        /// <summary>Nach geänderten Einstellungen (Spalten, Schrift, Zeilenhöhe, Sprache): beide Listen neu aufbauen.</summary>
+        /// <summary>Nach geänderten Einstellungen (Spalten, Schrift, Zeilenhöhe, Sprache): beide Listen und die F-Tasten-Leiste neu aufbauen.</summary>
         public void ApplyListSettings()
         {
             if (_rt == null) return;
             _columns?.SetVisible(_rt.Services.Settings.Columns);
             LeftPanel.ApplySettings(_rt.Services.Settings);
             RightPanel.ApplySettings(_rt.Services.Settings);
+            FKeys.Rebuild();
             SyncPanels();
         }
 

@@ -356,3 +356,40 @@
 359	Weiter warten
 360	Abbrechen
 361	Antwortet nicht
+362	*,Auto,Auto
+363	muted
+364	DriveMenu: 
+365	nicht bereit
+366	Netzlaufwerke
+367	(keine Laufwerke)
+368	Favoriten
+369	*,Auto
+370	pickrow
+371	pickinfo
+372	Noch keine Ordner besucht
+373	Keine Treffer
+374	22,*,Auto
+375	Die Favoriten konnten nicht gespeichert werden: {0}
+376	Markieren nach Muster
+377	Markierung nach Muster aufheben
+378	CommandLine: 
+379	key
+380	fkey
+381	Befehl suchen …
+382	Befehl suchen
+383	Kein passender Befehl
+384	Laufwerk wählen
+385	_Aktuellen Ordner hinzufügen
+386	_Entfernen
+387	Nach _oben
+388	Nach _unten
+389	_Name:
+390	_Pfad:
+391	_Taste:
+392	OK
+393	Muster
+394	Mehrere Muster mit ; trennen, z. B. *.pdf;*.docx. Eingabe: anwenden · Esc: abbrechen
+395	Teile des Ordnernamens tippen …
+396	Ordner suchen
+397	Eingabe: wechseln · Entf: aus dem Verlauf entfernen · Esc: schließen
+398	F-Tasten-Leiste

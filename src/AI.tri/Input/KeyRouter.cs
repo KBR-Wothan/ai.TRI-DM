@@ -13,7 +13,8 @@ namespace Aitri
     /// <para>
     /// Jede Taste wirkt genau einmal: Leertaste und Ziffernblock + - * kommen als Tastendruck und danach noch als Text. Hat ein
     /// Tastendruck, der Text erzeugt, etwas bewirkt (auch eine belegte Taste, deren Befehl gerade nicht verfügbar ist), wird der Text
-    /// derselben Taste verschluckt. Der nächste Tastendruck hebt das wieder auf; Tasten ohne Text (Tab, F-Tasten, Strg+…) verschlucken nichts.
+    /// derselben Taste verschluckt – auch wenn der Befehl inzwischen ein Textfeld geöffnet hat (Num+ → Musterabfrage). Der nächste
+    /// Tastendruck hebt das wieder auf; Tasten ohne Text (Tab, F-Tasten, Strg+…) verschlucken nichts.
     /// </para>
     /// </summary>
     public sealed class KeyRouter
@@ -75,18 +76,21 @@ namespace Aitri
         {
             Mods mods = _textMods;
             _textMods = Mods.None;
-            if (Bypassed || string.IsNullOrEmpty(text)) return false;
+            if (string.IsNullOrEmpty(text)) return false;
+            // vor der Prüfung auf ein Textfeld: öffnet der Befehl eines Tastendrucks ein Textfeld (Num+ → Musterabfrage), gehört der
+            // Text derselben Taste nicht hinein
             if (_swallowText)
             {
                 _swallowText = false;
                 return true;
             }
+            if (Bypassed) return false;
             if (TypeAhead.Handle(_ctx().Ws.Active.Active.View, new KeyChord(mods, ""), text) == TypeAheadResult.None) return false;
             Acted?.Invoke();
             return true;
         }
 
-        /// <summary>Führt einen Befehl aus, den die Oberfläche selbst auslöst (Doppelklick, später F-Tasten-Leiste).</summary>
+        /// <summary>Führt einen Befehl aus, den die Oberfläche selbst auslöst (Doppelklick, F-Tasten-Leiste, Befehlspalette, Befehlszeile).</summary>
         public void Execute(string id) => Run(id, _ctx());
 
         bool Bypassed => IsBypassed?.Invoke() == true;
