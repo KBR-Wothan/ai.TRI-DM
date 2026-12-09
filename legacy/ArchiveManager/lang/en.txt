@@ -1021,3 +1021,13 @@
 1597	rclone failed.
 1607	The encrypted rclone configuration could not be read with the stored password.
 1608	The account could not be removed from the rclone configuration.
+1610	Login expired
+1611	Not signed in
+1612	Storage full
+1613	Blocked by the organization
+1635	Sign-in to {0} has expired - please sign in again.
+1636	The storage at {0} is full.
+1637	{0} is blocked by your organization or needs approval from an administrator.
+1638	{0} is not reachable.
+1640	Network drive
+1641	Target
