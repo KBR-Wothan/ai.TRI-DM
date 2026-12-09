@@ -70,6 +70,11 @@ namespace ToxArchiv
                 case RunResult.Ok: return L.T("Fehlerfrei");
                 case RunResult.Warnings: return L.T("Mit Warnungen");
                 case RunResult.TargetUnreachable: return L.T("Ziel nicht erreichbar");
+                case RunResult.AuthExpired: return L.T("Anmeldung abgelaufen");
+                case RunResult.AuthMissing: return L.T("Nicht angemeldet");
+                case RunResult.QuotaFull: return L.T("Speicher voll");
+                case RunResult.Blocked: return L.T("Vom Unternehmen gesperrt");
+                case RunResult.AlreadyRunning: return L.T("Lauf läuft bereits");
                 default: return L.T("Fehlgeschlagen");
             }
         }
@@ -116,7 +121,7 @@ namespace ToxArchiv
         }
     }
 
-    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 13 / 14 / 3 / 4 / 5.</summary>
+    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 3 / 4 / 5 / 13-18 (siehe ExitCode).</summary>
     public static class BackupCli
     {
         public static int Run(string jobName, IDictionary<string, string> kv)
@@ -158,7 +163,7 @@ namespace ToxArchiv
             }
 
             bool full = get("full") == "1", dry = get("dryrun") == "1";
-            int code = 0;
+            var results = new List<RunResult>();
             foreach (var t in targets)
             {
                 var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress());
@@ -173,10 +178,33 @@ namespace ToxArchiv
                 if (local != null) Console.WriteLine(local);
                 if (remote != null) Console.WriteLine(remote);
 
-                if (rep.Result == RunResult.TargetUnreachable) code = 14;
-                else if (rep.Result != RunResult.Ok && code != 14) code = 13;
+                results.Add(rep.Result);
             }
-            return code;
+            return ExitCode(results);
+        }
+
+        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>
+        public static int ExitCode(IEnumerable<RunResult> results)
+        {
+            bool auth = false, quota = false, blocked = false, unreach = false, running = false, other = false;
+            foreach (var r in results)
+                switch (r)
+                {
+                    case RunResult.Ok: break;
+                    case RunResult.AuthExpired:
+                    case RunResult.AuthMissing: auth = true; break;
+                    case RunResult.QuotaFull: quota = true; break;
+                    case RunResult.Blocked: blocked = true; break;
+                    case RunResult.TargetUnreachable: unreach = true; break;
+                    case RunResult.AlreadyRunning: running = true; break;
+                    default: other = true; break;
+                }
+            if (auth) return 16;
+            if (quota) return 17;
+            if (blocked) return 18;
+            if (unreach) return 14;
+            if (running) return 15;
+            return other ? 13 : 0;
         }
     }
 }
