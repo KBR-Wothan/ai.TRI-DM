@@ -120,6 +120,47 @@ namespace ToxArchiv.Tests
             Assert.NotNull(RcloneConfig.Password());
         }
 
+        // M2: ResetLost löscht nichts – auch das (unlesbare) Kennwort wird nur beiseitegelegt
+        [Fact]
+        public void ResetLost_MovesUnreadablePasswordAside()
+        {
+            MakeEncryptedAliasConfig();
+            File.WriteAllText(Path.Combine(data, "rclone.pass"), "das ist kein DPAPI-Inhalt");
+            Assert.True(RcloneConfig.PasswordLost());
+            RcloneConfig.ResetLost();
+            Assert.False(File.Exists(Path.Combine(data, "rclone.pass")));
+            var kept = Directory.GetFiles(data, "rclone.pass.verloren-*");
+            Assert.Single(kept);
+            Assert.Equal("das ist kein DPAPI-Inhalt", File.ReadAllText(kept[0]));
+            Assert.Single(Directory.GetFiles(data, "rclone.conf.verloren-*"));
+        }
+
+        // M2: Ein Lesefehler (rclone.pass gerade gesperrt) ist kein Verlust: PasswordLost meldet ihn als Fehler, „Neu anmelden“
+        // setzt nichts zurück – Konfiguration und Kennwort bleiben, wie sie sind
+        [Fact]
+        public void PasswordFileLocked_IsNotLost_ReloginResetsNothing()
+        {
+            MakeEncryptedAliasConfig();
+            string pass = Path.Combine(data, "rclone.pass");
+            string conf = File.ReadAllText(RcloneConfig.FilePath), pw = File.ReadAllText(pass);
+            var a = new Account { Remote = "t", Name = "Test", Kind = TargetKind.Dropbox };
+            using (new FileStream(pass, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.ThrowsAny<IOException>(() => RcloneConfig.PasswordLost());
+                bool isNew;
+                Assert.ThrowsAny<IOException>(() => TargetSetup.StartLogin(a, true, null, new Progress(), out isNew));
+                var login = new CloudLogin(a, true, null, null);
+                login.Start();
+                Assert.Equal(LoginPhase.Failed, login.Phase);
+                Assert.False(login.IsNew);
+            }
+            Assert.Equal(conf, File.ReadAllText(RcloneConfig.FilePath));
+            Assert.Equal(pw, File.ReadAllText(pass));
+            Assert.Empty(Directory.GetFiles(data, "*.verloren-*"));
+            Assert.False(RcloneConfig.PasswordLost());
+            Assert.Contains("t", RcloneConfig.Remotes());
+        }
+
         [Fact]
         public void Begin_CloudType_EncryptsConfigBeforeFirstWrite()
         {
@@ -280,14 +321,22 @@ namespace ToxArchiv.Tests
             Assert.Contains("od-test", RcloneConfig.Remotes());
         }
 
+        // M11: Aktionen je Datei nur auf Anforderung (der Abgleich eines Spiegels); sonst bliebe bei großen Läufen je Datei ein
+        // Eintrag im Speicher
         [Fact]
-        public void Rclone_Actions_CollectObjectAndMessage()
+        public void Rclone_Actions_CollectObjectAndMessage_OnlyWhenRequested()
         {
             dir.Make(@"src\a.txt", "eins");
+            dir.Make(@"src\b.txt", "zwei");
             var rc = new Rclone(BackupPaths.Rclone, Path.Combine(dir.Path, "x.conf"));
-            var r = rc.Run(new List<string> { "copy", Path.Combine(dir.Path, "src"), Path.Combine(dir.Path, "dst") }, new Progress());
+            var r = rc.Run(new List<string> { "copy", Path.Combine(dir.Path, "src"), Path.Combine(dir.Path, "dst") }, new Progress(), true);
             Assert.Equal(0, r.ExitCode);
             Assert.Contains(new KeyValuePair<string, string>("a.txt", "Copied (new)"), r.Actions);
+
+            var plain = rc.Run(new List<string> { "copy", Path.Combine(dir.Path, "src"), Path.Combine(dir.Path, "dst2") }, new Progress());
+            Assert.Equal(0, plain.ExitCode);
+            Assert.Empty(plain.Actions);
+            Assert.True(File.Exists(Path.Combine(dir.Path, "dst2", "b.txt")));
         }
 
         [Fact]

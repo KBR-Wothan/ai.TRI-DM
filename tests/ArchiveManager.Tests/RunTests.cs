@@ -286,6 +286,103 @@ namespace ToxArchiv.Tests
             Assert.False(Directory.Exists(inner.Path));
         }
 
+        // ---------- I5: halbe Dateien (*.csam-partial) bei lokalen Zielen ----------
+
+        string[] Partials() { return Directory.GetFiles(dst, "*.csam-partial", SearchOption.AllDirectories); }
+
+        // Wie rclone beim Abbruch mitten im Kopieren: eine halbe Datei im Zielordner der Übertragung, Prozess beendet (-1)
+        Func<RcloneResult, RcloneResult> CancelCopyLeavingPartial(string partialRel, List<string> copyArgs)
+        {
+            return res =>
+            {
+                if (res.Args.Count < 3 || res.Args[0] != "copy" || !res.Args[2].EndsWith(@"aktuell\Docs", StringComparison.OrdinalIgnoreCase)) return res;
+                copyArgs.AddRange(res.Args);
+                string full = Path.Combine(dst, partialRel);
+                Directory.CreateDirectory(Path.GetDirectoryName(full));
+                File.WriteAllText(full, "halb");
+                return new RcloneResult { ExitCode = -1, Args = res.Args };
+            };
+        }
+
+        [Fact]
+        public void CopyCancelled_PartialFileRemoved_RunsOnCleanly()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src(@"neu\gross.bin", "groß", M2);
+            Src("echt.partial", "eine echte Datei", M2);
+            var copyArgs = new List<string>();
+            BackupRunner.TestAfterCall = CancelCopyLeavingPartial(@"aktuell\Docs\neu\gross.bin.5eab9d55.csam-partial", copyArgs);
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.True(r.Cancelled);
+            Assert.Contains("--partial-suffix", copyArgs);
+            Assert.Equal(".csam-partial", copyArgs[copyArgs.IndexOf("--partial-suffix") + 1]);
+            Assert.Empty(Partials());                                                  // sofort aufgeräumt
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));          // „echt.partial“ ist eine echte Datei
+            Assert.Empty(Partials());
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+        }
+
+        // Endet der Prozess hart (hier: das Aufräumen scheitert ebenso), bleibt die Notiz im lokalen Zustand – der nächste Lauf
+        // räumt zuerst auf; ein Abgleich verschiebt halbe Dateien nie nach versionen
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HardKill_NextRunRemovesPartialFile(bool full)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src(@"neu\gross.bin", "groß", M2);
+            var copyArgs = new List<string>();
+            const string partial = @"aktuell\Docs\neu\gross.bin.5eab9d55.csam-partial";
+            var cancel = CancelCopyLeavingPartial(partial, copyArgs);
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count > 0 && res.Args[0] == "delete" && string.Join(" ", res.Args).Contains("--filter-from"))
+                {
+                    File.WriteAllText(Path.Combine(dst, partial), "halb");              // Aufräumen scheitert: Datei bleibt
+                    return new RcloneResult { ExitCode = 1, Args = res.Args };
+                }
+                return cancel(res);
+            };
+            try { Assert.True(Run(job, 2).Cancelled); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Single(Partials());
+            Assert.Contains("/aktuell/Docs/neu/*.csam-partial", File.ReadAllText(Path.Combine(StateDir(job), "teildateien.txt")));
+
+            var r3 = BackupRunner.Run(job, target, new RunOptions { Now = T(3), Full = full }, new Progress());
+            AssertOk(r3);
+            Assert.Empty(Partials());
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));
+            Assert.False(Directory.Exists(Path.Combine(dst, "versionen")) && Directory.GetFiles(Path.Combine(dst, "versionen"), "*", SearchOption.AllDirectories).Length > 0);
+        }
+
+        // Eine halbe Datei ohne Notiz (z. B. lokaler Zustand verloren): Der Abgleich übergeht sie – weder nach versionen noch
+        // ins Journal, kein Fehler
+        [Fact]
+        public void FullRun_IgnoresStrayPartialFile()
+        {
+            Src(@"sub\a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string stray = Akt(@"Docs\sub\a.txt.0badf00d.csam-partial");
+            File.WriteAllText(stray, "halb");
+            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(2), Full = true }, new Progress());
+            AssertOk(r);
+            Assert.Equal(0, r.Versioned);
+            Assert.False(Directory.Exists(Path.Combine(dst, "versionen", S(2))));
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\sub\a.txt")));
+        }
+
         // M10: Sind die anderen Aufträge nicht lesbar, läuft der Lauf trotzdem – mit Warnung
         [Fact]
         public void OtherJobsUnreadable_RunsWithWarning()

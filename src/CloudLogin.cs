@@ -87,7 +87,9 @@ namespace ToxArchiv
             {
                 s = ConfigStep.Fail(ex.Message);
             }
-            IsNew = fresh;
+            // auch bei einer unerwarteten Ausnahme (sie geht an den Aufrufer weiter): Ist das Remote schon neu angelegt worden
+            // (StartLogin setzt fresh vor Begin), muss CleanUp es beim Abbruch löschen
+            finally { IsNew = fresh; }
             Evaluate(s);
         }
 
@@ -116,7 +118,8 @@ namespace ToxArchiv
             RcloneConfig.Delete(Account.Remote);
         }
 
-        void Evaluate(ConfigStep s)
+        /// <summary>Wertet rclones Antwort aus (intern statt privat: für Tests mit aufgezeichneten Fragen).</summary>
+        internal void Evaluate(ConfigStep s)
         {
             Step = s;
             AutoAnswer = null;
@@ -133,7 +136,10 @@ namespace ToxArchiv
                 Phase = LoginPhase.Done;
                 return;
             }
-            AutoAnswer = TargetSetup.Answer(Account.Kind, s, clientId, clientSecret);
+            // I4: Stellt rclone eine Frage mit Fehlermeldung (Error), hat es die letzte Antwort zurückgewiesen – oft die
+            // automatische. Dieselbe Antwort noch einmal ergäbe eine Endlosschleife (bei config_is_local mit immer neuem
+            // Browserfenster): Die Frage samt Meldung geht an den Nutzer.
+            if (string.IsNullOrEmpty(s.Error)) AutoAnswer = TargetSetup.Answer(Account.Kind, s, clientId, clientSecret);
             Phase = AutoAnswer != null ? LoginPhase.Auto : LoginPhase.Ask;
         }
 

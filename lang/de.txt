@@ -1956,3 +1956,11 @@
 2100	Hole Dateien vom Ziel …
 2101	Die Datei lässt sich nicht ablegen: {0} ({1})
 2102	Quelle: {0}
+2103	Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}
+2104	Vergleich
+2105	Die Aufträge sind nicht lesbar:
+2106	Diesen Auftrag oder dieses Ziel gibt es nicht mehr – die Vergleichsansicht wird geschlossen.
+2107	„Kopie holen“ ist unterwegs gescheitert. {0} Datei(en) liegen schon vollständig in {1}; die übrigen fehlen.
+2108	Die Ziele „{0}“ und „{1}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.
+2109	Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.
+2110	Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.

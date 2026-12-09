@@ -372,6 +372,8 @@ namespace ToxArchiv
             // Scheitert die Prüfung, bleibt der Stempel leer: dann schreibt auch das Protokoll nichts ins Ziel.
             CheckOwner(job, d, state, o.DryRun);
             rep.Stamp = stamp;
+            // Halbe Dateien eines hart beendeten Laufs (I5) – vor allem anderen, nicht im Probelauf
+            if (!o.DryRun) CleanPartial(d, state);
 
             StateIndex last = ReadLast(Path.Combine(state, LastFile));
             // Abgleichlauf: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert)
@@ -561,7 +563,10 @@ namespace ToxArchiv
                 var src = sources.Find(x => x.Name == grp.Key);
                 var lines = new List<string>();
                 foreach (var n in grp.Value) lines.Add(Strip(n.Rel));
-                var r = RunRclone(d, p, listPath, lines, "copy", src.Root, d.Fs.Address(akt + "/" + grp.Key), rep);
+                string dest = akt + "/" + grp.Key;
+                var args = new List<string> { "copy", src.Root, d.Fs.Address(dest) };
+                args.AddRange(PartialArgs(d));
+                var r = Transfer(d, state, PartialRules(dest, lines), () => RunWithList(d, p, listPath, lines, args, rep));
                 var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
                 // Erfolg nur, wenn in aktuell genau die erwartete Fassung liegt (Größe und Zeit; eine Abfrage je Quelle)
                 var sent = new List<string>();
@@ -750,15 +755,18 @@ namespace ToxArchiv
             {
                 // Nicht lesbare Quelle: kein Abgleich, sonst gälte ihr ganzer Inhalt als gelöscht
                 if (!src.Readable || src.Unreadable.Contains("")) continue;
-                File.WriteAllText(filterPath, SyncFilter(sc, src), new UTF8Encoding(false));
+                File.WriteAllText(filterPath, SyncFilter(sc, src, d.Fs.IsLocal), new UTF8Encoding(false));
                 RcloneResult r;
                 try
                 {
                     // --retries 1: ein Dateifehler wiederholte sonst den ganzen Abgleich dreimal; der
                     // nächste Lauf versucht es ohnehin erneut
-                    r = Call(d, p, new List<string> { "sync", src.Root, d.Fs.Address(akt + "/" + src.Name),
+                    string dest = akt + "/" + src.Name;
+                    var args = new List<string> { "sync", src.Root, d.Fs.Address(dest),
                         "--backup-dir", d.Fs.Address(ver + "/" + src.Name), "--filter-from", filterPath,
-                        "--ignore-case", "--fix-case", "--retries", "1" }, rep);
+                        "--ignore-case", "--fix-case", "--retries", "1" };
+                    args.AddRange(PartialArgs(d));
+                    r = Transfer(d, state, PartialRules(dest, null), () => Call(d, p, args, rep));
                 }
                 finally { try { File.Delete(filterPath); } catch (Exception) { } }
                 foreach (var f in r.FailedRel) failed.Add(src.Name + "/" + f);
@@ -975,8 +983,10 @@ namespace ToxArchiv
         }
 
         // Filterdatei für den Abgleich einer Quelle: die Muster, dazu genau ausgeschlossen (bleibt am Ziel unberührt, da
-        // ohne --delete-excluded): Platzhalter, beim Einlesen übersprungene Dateien/Ordner und nicht lesbare Ordner.
-        internal static string SyncFilter(Scanned sc, Source src)
+        // ohne --delete-excluded): Platzhalter, beim Einlesen übersprungene Dateien/Ordner und nicht lesbare Ordner. Bei
+        // lokalen und Netz-Zielen (local) zuerst die halben Dateien abgebrochener Übertragungen (I5): Der Abgleich verschiebt
+        // sie weder nach versionen noch löscht er sie – das Aufräumen (CleanPartial) entfernt sie.
+        internal static string SyncFilter(Scanned sc, Source src, bool local)
         {
             var exact = new List<string>();
             foreach (var n in sc.Now)
@@ -984,6 +994,7 @@ namespace ToxArchiv
             exact.AddRange(src.Skipped);
             exact.AddRange(src.Unreadable);
             var sb = new StringBuilder();
+            if (local) sb.Append(@"- *").Append(PartialSuffix).Append('\n');
             foreach (var l in sc.Rules.ToRcloneFilter(exact)) sb.Append(l).Append('\n');
             return sb.ToString();
         }
@@ -1216,11 +1227,12 @@ namespace ToxArchiv
         }
 
         // Startet rclone. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf; eine dabei erkannte Fehlerart
-        // (Anmeldung abgelaufen, Speicher voll, gesperrt, nicht erreichbar) bestimmt das Ergebnis.
-        internal static RcloneResult Call(Dest d, Progress p, List<string> args, RunReport rep)
+        // (Anmeldung abgelaufen, Speicher voll, gesperrt, nicht erreichbar) bestimmt das Ergebnis. actions: rclones
+        // Aktionen je Datei sammeln (RcloneResult.Actions, nur auf Anforderung).
+        internal static RcloneResult Call(Dest d, Progress p, List<string> args, RunReport rep, bool actions = false)
         {
             if (p.Cancel) throw new OperationCanceledException();
-            var r = d.Rc.Run(args, p);
+            var r = d.Rc.Run(args, p, actions);
             rep.Bytes += r.Bytes;
             if (r.ExitCode == -1) throw new OperationCanceledException();
             if (r.ExitCode != 0)
@@ -1243,6 +1255,100 @@ namespace ToxArchiv
                     throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem, r);
             }
             return r;
+        }
+
+        // ---------- Halbe Dateien bei lokalen und Netz-Zielen (I5) ----------
+
+        /// <summary>Suffix halber Dateien einer Übertragung an ein lokales oder Netz-Ziel (rclone --partial-suffix). Mit rclone
+        /// 1.76.0 geprüft: Ein abgebrochenes copy hinterlässt sonst z. B. „big.bin.ce85cd40.partial“, mit dem Suffix
+        /// „big.bin.5eab9d55.csam-partial“. Eindeutig: Eine Quelldatei „x.partial“ fasst die Aufräumung nie an. Der Abgleich
+        /// (SyncFilter) und die Vergleichsansicht übergehen solche Dateien.</summary>
+        internal const string PartialSuffix = @".csam-partial";
+
+        // Im lokalen Zustand: die Filterregeln der Ordner, in denen eine laufende Übertragung halbe Dateien hinterlassen kann
+        // (eine Regel je Zeile). Liegt die Datei bei Beginn eines Laufs da, endete ein früherer Lauf hart (oder das Aufräumen
+        // scheiterte): dann räumt dieser Lauf dort zuerst auf.
+        const string PartialFile = @"teildateien.txt";
+
+        // Ab so vielen Ordnern deckt eine einzige Regel den ganzen Zielordner der Übertragung ab: rclone prüft jede Regel an
+        // jedem Eintrag der Ordner, die es betritt.
+        const int PartialDirsMax = 100;
+
+        // Zusätzliche Argumente einer Übertragung (copy/sync) ans Ziel: bei lokalen und Netz-Zielen das eigene Suffix
+        internal static List<string> PartialArgs(Dest d)
+        {
+            return d.Fs.IsLocal ? new List<string> { @"--partial-suffix", PartialSuffix } : new List<string>();
+        }
+
+        // Regeln für das Aufräumen einer Übertragung nach dest (relativ zur Zielwurzel): je Ordner der Dateiliste (rels relativ
+        // zu dest, '/') "+ /<dest>/<Ordner>/*.csam-partial"; ohne Dateiliste (Abgleich: rclone schreibt überall in dest) oder
+        // bei mehr als PartialDirsMax Ordnern eine Regel für dest samt allem darunter.
+        internal static List<string> PartialRules(string dest, IEnumerable<string> rels)
+        {
+            var dirs = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool all = rels == null;
+            if (!all)
+                foreach (var r in rels)
+                {
+                    int k = r.LastIndexOf('/');
+                    string dir = k < 0 ? "" : r.Substring(0, k);
+                    if (seen.Add(dir)) dirs.Add(dir);
+                    if (dirs.Count > PartialDirsMax) { all = true; break; }
+                }
+            var rules = new List<string>();
+            if (all) rules.Add(@"+ /" + TargetFs.Glob(dest) + @"/**" + PartialSuffix);
+            else foreach (var dir in dirs) rules.Add(@"+ /" + TargetFs.Glob(dir.Length == 0 ? dest : dest + "/" + dir) + @"/*" + PartialSuffix);
+            return rules;
+        }
+
+        // Übertragung (copy/sync) an ein lokales oder Netz-Ziel: Vor dem Aufruf notiert der Lauf die Regeln ihrer Ordner im
+        // lokalen Zustand (endet der Prozess hart, räumt der nächste Lauf auf). Endet rclone nicht sauber (Abbruch, Fehler,
+        // Ausnahme), räumt der Lauf sofort auf; sonst gibt es keine halben Dateien, und die Notiz entfällt (außer sie enthielt
+        // noch Regeln eines früheren, nicht aufgeräumten Laufs). Cloud-Ziele: nur run.
+        internal static RcloneResult Transfer(Dest d, string state, List<string> rules, Func<RcloneResult> run)
+        {
+            if (!d.Fs.IsLocal) return run();
+            string mark = Path.Combine(state, PartialFile);
+            bool earlier = File.Exists(mark);
+            var all = new List<string>();
+            if (earlier) foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (l.Length > 0 && !all.Contains(l)) all.Add(l);
+            foreach (var l in rules) if (!all.Contains(l)) all.Add(l);
+            WriteLocalAtomic(mark, s => { var b = new UTF8Encoding(false).GetBytes(string.Join("\n", all) + "\n"); s.Write(b, 0, b.Length); });
+            RcloneResult r;
+            try { r = run(); }
+            catch (Exception)
+            {
+                CleanPartial(d, state);
+                throw;
+            }
+            if (r.ExitCode != 0) CleanPartial(d, state);
+            else if (!earlier) { try { File.Delete(mark); } catch (Exception) { } }
+            return r;
+        }
+
+        // Entfernt halbe Dateien (*.csam-partial) in den notierten Ordnern: ein rclone delete von der Zielwurzel mit Filter –
+        // rclone betritt nur Ordner, in denen eine Regel treffen kann (kein Auflisten des ganzen Ziels; mit 1.76.0 geprüft).
+        // Mit eigenem Fortschritt: Ein Abbruch des Laufs bricht das Aufräumen nicht mit ab. Gelingt es, entfällt die Notiz;
+        // sonst bleibt sie für den nächsten Lauf. Ändert das Ergebnis des Laufs nie. Nur lokale und Netz-Ziele.
+        internal static void CleanPartial(Dest d, string state)
+        {
+            if (!d.Fs.IsLocal) return;
+            string mark = Path.Combine(state, PartialFile);
+            try
+            {
+                if (!File.Exists(mark)) return;
+                var rules = new List<string>();
+                foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (l.Length > 0) rules.Add(l);
+                if (rules.Count > 0)
+                {
+                    rules.Add(@"- **");
+                    var r = TargetFs.WithList(rules, f => d.Rc.Run(new List<string> { @"delete", d.Fs.Address(""), @"--filter-from", f, @"--ignore-case" }, new Progress()));
+                    if (r.ExitCode != 0) return;
+                }
+                File.Delete(mark);
+            }
+            catch (Exception) { }   // der nächste Lauf versucht es erneut
         }
 
         // Gruppiert nach Quellname (erstes Segment von Rel), Reihenfolge wie vorgefunden.

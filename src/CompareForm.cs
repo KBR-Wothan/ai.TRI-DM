@@ -20,8 +20,10 @@ namespace ToxArchiv
     /// </summary>
     public sealed class CompareForm : Form
     {
-        readonly BackupJob job;
-        readonly BackupTarget target;
+        // Auftrag und Ziel, wie zuletzt nachgeschlagen (I3: vor jedem Einlesen, Holen und Einreihen neu über die Ids)
+        BackupJob job;
+        BackupTarget target;
+        readonly string jobId, targetId;
         readonly BackupQueue queue;
         /// <summary>Läuft im Bereich „Prüfen“ etwas? Dann wird kein Abgleichlauf eingereiht (wie bei den Knöpfen im Bereich „Sichern“).</summary>
         public Func<bool> CheckBusy;
@@ -62,7 +64,9 @@ namespace ToxArchiv
 
         public CompareForm(BackupJob job, BackupTarget t, BackupQueue q)
         {
-            // auf einer Kopie: Bearbeiten des Auftrags ändert nichts an einer offenen Ansicht
+            // auf einer Kopie; vor jeder Aktion schlägt die Ansicht den gespeicherten Auftrag neu nach (Lookup)
+            jobId = job.Id;
+            targetId = t.Id;
             this.job = job.Clone();
             target = this.job.Targets.Find(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
             if (target == null)
@@ -494,6 +498,7 @@ namespace ToxArchiv
         void Reload()
         {
             if (progress != null || IsDisposed) return;
+            if (!Lookup("Vergleich")) return;
             var p = progress = new Progress();
             overlayText = L.T("Lese Quellen und Ziel …");
             ShowOverlay(overlayText, SystemColors.ControlText, btnCancel);
@@ -564,11 +569,51 @@ namespace ToxArchiv
             catch (InvalidOperationException) { }   // Fenster wird gerade geschlossen
         }
 
+        // I3: Die Ansicht ist nicht modal – vor jedem Einlesen, Holen und Einreihen Auftrag und Ziel per Id neu nachschlagen
+        // (TargetCompare.Stored): eine inzwischen hinzugefügte Quelle zählt, ein gelöschter Auftrag wird nicht wiederbelebt.
+        // Gibt es sie nicht mehr: Hinweis, Fenster schließen. false = nicht weitermachen.
+        bool Lookup(string caption)
+        {
+            BackupJob j;
+            BackupTarget t;
+            try { j = TargetCompare.Stored(jobId, targetId, out t); }
+            catch (Exception ex)
+            {
+                UiUtil.Box(this, L.T("Die Aufträge sind nicht lesbar:") + "\r\n\r\n" + ex.Message, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            if (j == null)
+            {
+                UiUtil.Box(this, L.T("Diesen Auftrag oder dieses Ziel gibt es nicht mehr – die Vergleichsansicht wird geschlossen."), caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Close();
+                return false;
+            }
+            job = j;
+            target = t;
+            ShowHead();
+            return true;
+        }
+
+        /// <summary>I3: Der Auftrag wurde im Bereich „Sichern“ bearbeitet oder gelöscht. Gibt es ihn oder dieses Ziel nicht mehr,
+        /// schließt die Ansicht ohne Rückfrage; sonst liest sie neu ein (läuft gerade etwas, schlägt die nächste Aktion den
+        /// Auftrag ohnehin neu nach).</summary>
+        internal void JobChanged()
+        {
+            if (IsDisposed) return;
+            BackupJob j;
+            BackupTarget t;
+            try { j = TargetCompare.Stored(jobId, targetId, out t); }
+            catch (Exception) { return; }   // nicht lesbar: meldet die nächste Aktion
+            if (j == null) { Close(); return; }
+            if (progress == null) Reload();
+        }
+
         // ---------- Kopie holen ----------
 
         void Fetch()
         {
             if (result == null || progress != null) return;
+            if (!Lookup("Kopie holen")) return;
             var names = new List<string>();
             foreach (var e in result.Dir(cur)) if (marked.Contains(e.Rel)) names.Add(e.Name);
             if (names.Count == 0)
@@ -643,6 +688,15 @@ namespace ToxArchiv
                     if (UiUtil.Box(this, err.Message + "\r\n\r\n" + L.T("Jetzt neu anmelden?"), "Kopie holen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes) Relogin();
                     return;
                 }
+                // M1: Scheiterte erst das lokale Ablegen, liegen schon Dateien dort – das sagen, nicht „nichts abgelegt“
+                var part = err as FetchIncompleteException;
+                if (part != null && part.Placed > 0)
+                {
+                    lastFetchDir = dir;
+                    UiUtil.Box(this, L.F("„Kopie holen“ ist unterwegs gescheitert. {0} Datei(en) liegen schon vollständig in {1}; die übrigen fehlen.", part.Placed.ToString("N0"), dir)
+                        + "\r\n\r\n" + err.Message, "Kopie holen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
                 UiUtil.Box(this, L.T("„Kopie holen“ ist gescheitert – es wurde nichts abgelegt.") + "\r\n\r\n" + err.Message, "Kopie holen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -667,6 +721,8 @@ namespace ToxArchiv
                 UiUtil.Box(this, BackupStatus.CheckRunningText, "Abgleichlauf", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            // der gespeicherte Auftrag, nicht der vom Öffnen (I3); gelöscht: nichts einreihen
+            if (!Lookup("Abgleichlauf")) return;
             // Kopie einreihen: späteres Bearbeiten ändert keinen wartenden Lauf
             var copy = job.Clone();
             var t = copy.Targets.Find(x => string.Equals(x.Id, target.Id, StringComparison.OrdinalIgnoreCase));
@@ -679,7 +735,7 @@ namespace ToxArchiv
 
         void Relogin()
         {
-            if (queue.Busy) { BackupView.ShowBackupRunning(this, "Neu anmelden"); return; }
+            if (BackupStatus.BackupRunning(queue)) { BackupView.ShowBackupRunning(this, "Neu anmelden"); return; }
             if (BackupView.Relogin(this, target)) Reload();
         }
 

@@ -4,6 +4,12 @@ using System.IO;
 
 namespace ToxArchiv
 {
+    /// <summary>Eine Sicherung läuft (BackupStatus.BackupRunning); Message ist BackupStatus.BackupRunningText.</summary>
+    public sealed class BackupRunningException : InvalidOperationException
+    {
+        public BackupRunningException() : base(BackupStatus.BackupRunningText) { }
+    }
+
     /// <summary>Zustand eines Ziels in der Auftragsliste: aus dem letzten echten Lauf (Verlauf) und der Warteschlange.</summary>
     public enum TargetStatus { Never, Ok, Warnings, Failed, AuthExpired, AuthMissing, QuotaFull, Blocked, Unreachable, Running, Waiting }
 
@@ -25,6 +31,25 @@ namespace ToxArchiv
             if (waiting) return TargetStatus.Waiting;
             if (lastReal == null) return TargetStatus.Never;
             return OfResult(lastReal.Result, lastReal.Cancelled);
+        }
+
+        /// <summary>Zustand einer Zielzeile: wie Of(lastReal, running, waiting), dazu Spec 5.2 „Anmeldedaten verloren“ (M3): Ist
+        /// das Kennwort der Cloud-Konfiguration verloren (passwordLost, siehe LoginLost), zeigt jedes Cloud-Ziel sofort
+        /// „Anmeldung fehlt“ (mit „Neu anmelden“) – nicht erst nach dem nächsten Lauf. Läuft oder wartet es, gilt das.</summary>
+        public static TargetStatus Of(BackupTarget t, RunEntry lastReal, bool running, bool waiting, bool passwordLost)
+        {
+            var s = Of(lastReal, running, waiting);
+            if (passwordLost && t != null && t.IsCloud && s != TargetStatus.Running && s != TargetStatus.Waiting) return TargetStatus.AuthMissing;
+            return s;
+        }
+
+        /// <summary>Sind die Anmeldedaten der Cloud-Ziele verloren (RcloneConfig.PasswordLost: Konfiguration verschlüsselt,
+        /// Kennwort fehlt oder ist nicht entschlüsselbar)? Ohne rclone-Aufruf. Für die Anzeige gilt ein Lesefehler nicht als
+        /// Verlust – den meldet der nächste Lauf.</summary>
+        public static bool LoginLost()
+        {
+            try { return RcloneConfig.PasswordLost(); }
+            catch (Exception) { return false; }
         }
 
         static TargetStatus OfResult(RunResult r, bool cancelled)
@@ -338,6 +363,22 @@ namespace ToxArchiv
 
         /// <summary>Meldung, wenn ein Lauf starten soll, während im Bereich „Prüfen“ etwas läuft.</summary>
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
+
+        /// <summary>M5: Läuft eine Sicherung – in dieser Warteschlange (laufend oder wartend) oder in einem anderen Prozess
+        /// (RunLock gehalten, z. B. --cli job)? Die eine Prüfung vor allem, was eine Anmeldung erneuern kann (Verbundene Konten,
+        /// Neu anmelden, Vergleichen, Ordnerbaum und Verbindungstest des Zielassistenten mit einem Konto): Zwei rclone-Prozesse
+        /// dürfen dieselbe Anmeldung nicht gleichzeitig erneuern (Spec 5.1). queue null: nur die Sperre. Öffnet die Sperrdatei
+        /// im Datenordner kurz (lokal ein Augenblick; im Zielassistenten im Hintergrund-Thread).</summary>
+        public static bool BackupRunning(BackupQueue queue)
+        {
+            return queue != null && queue.Busy || RunLock.IsHeld();
+        }
+
+        /// <summary>Wie BackupRunning, als Ausnahme (BackupRunningException) für Arbeit im Hintergrund.</summary>
+        public static void RequireNoBackup(BackupQueue queue)
+        {
+            if (BackupRunning(queue)) throw new BackupRunningException();
+        }
 
         // ---------- Ziel öffnen ----------
 
