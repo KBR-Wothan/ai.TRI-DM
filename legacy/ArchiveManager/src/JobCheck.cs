@@ -100,7 +100,8 @@ namespace ToxArchiv
         }
 
         // Kanonischer Ordnerpfad zum Vergleichen: Netzlaufwerk als UNC, vollständig aufgelöst, ohne abschließenden Trenner
-        static string Canon(string path)
+        // (auch für TargetCompare.CheckFetchDir)
+        internal static string Canon(string path)
         {
             string p = (path ?? "").Trim().Replace('/', '\\');
             if (p.Length == 0) return "";
@@ -110,7 +111,7 @@ namespace ToxArchiv
         }
 
         // Liegt dir (kanonisch) in oder auf parent? Mit abschließendem Trenner verglichen: „Daten2“ liegt nicht in „Daten“.
-        static bool Inside(string dir, string parent)
+        internal static bool Inside(string dir, string parent)
         {
             string d = dir.TrimEnd('\\') + "\\", p = parent.TrimEnd('\\') + "\\";
             return d.StartsWith(p, StringComparison.OrdinalIgnoreCase);

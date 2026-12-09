@@ -526,6 +526,7 @@ namespace ToxArchiv.Tests
                 "BackupExclude.cs", "BackupIndex.cs", "BackupJob.cs", "BackupLog.cs", "BackupQueue.cs", "BackupRun.cs",
                 "BackupScan.cs", "BackupStatus.cs", "Rclone.cs", "RcloneConfig.cs", "RcloneErrors.cs", "TargetFs.cs",
                 "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs",
+                "TargetCompare.cs",
             })
                 files.Add(Path.Combine(src, name));
             foreach (var f in files)

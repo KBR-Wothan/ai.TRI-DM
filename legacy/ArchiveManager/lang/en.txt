@@ -1360,3 +1360,75 @@
 2028	nothing to transfer
 2029	nothing was changed.
 2030	The cancelled run has not finished yet. Exit right away? The next run continues from there.
+2031	Compare …
+2032	Shows the sources and the current state at the selected target side by side: what is the same, what is missing, what differs. Fetches individual files from the target into a folder of your own if needed. Only on a target row; changes nothing.
+2033	Compare
+2034	Comparison: {0} → {1}
+2035	Read again  (Ctrl+R)
+2036	Reads the sources and the target again. The result is a snapshot; its time is shown to the left.
+2037	Read again
+2038	Differences only
+2039	All
+2040	Shows only what does not match (plus excluded and online-only files), and folders with differences below them.
+2041	Shows all files and folders, including identical ones.
+2042	Fetch copy …  (F5)
+2043	Copies the marked files and folders (otherwise the selected row) from the target into a folder of your choice – not into a source and not into the target. The folder structure below the current folder is kept; existing files are never overwritten.
+2044	Queue sync run
+2045	The view changes nothing. To bring the target in line with the source, queue a sync run for this target here.
+2046	(the job's sources)
+2047	No entries – the sources are empty and there is nothing at the target.
+2048	No differences – the target matches the source.
+2049	Space/Insert marks several entries.
+2050	1 entry marked
+2051	{0} entries marked
+2052	As of {0}
+2053	Reading sources and target …
+2054	Reading cancelled – the previous state is still shown.
+2055	Reading cancelled.
+2056	Please select a file or folder first (Space or Insert marks several).
+2057	Fetch copy
+2058	None of it is at the target. “Fetch copy” only fetches files that exist at the target.
+2059	Fetching 1 file ({0}) to {1} …
+2060	Fetching {0} files ({1}) to {2} …
+2061	Choose a folder for the copy (1 file, {0})
+2062	Choose a folder for the copies ({0} files, {1})
+2063	not in a source and not in the target
+2064	“Fetch copy” cancelled – nothing was stored.
+2065	Sign in again now?
+2066	“Fetch copy” failed – nothing was stored.
+2067	Sync run queued. Once it has finished, “Read again” shows the new state.
+2068	None of it could be found at the target (any more) – nothing was stored.
+2069	1 file fetched from the target to:
+2070	{0} files fetched from the target to:
+2071	Existing files were not overwritten: copies whose name was already taken have “ (2)”, “ (3)” … in their name.
+2072	Show in Explorer
+2073	Checking the target …
+2074	Source not readable: {0} ({1})
+2075	Reading target: {0} …
+2076	→ source only
+2077	← target only
+2078	⊘ excluded
+2079	☁ online only
+2080	⚠ source not readable
+2081	≠ different
+2082	= same
+2083	⚠ 1 difference
+2084	⚠ {0} differences
+2085	{0} same
+2086	{0} source only
+2087	{0} target only
+2088	{0} different
+2089	{0} excluded
+2090	{0} online only
+2091	{0} not read
+2092	Please choose a complete folder path.
+2093	The folder is inside the source “{0}”. Copies from the target do not belong in a source – please choose a folder outside the sources and the target.
+2094	The folder contains the source “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+2095	The folder is inside the target “{0}”. Please choose a folder outside the sources and the target.
+2096	The folder contains the target “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+2097	Invalid path: {0}
+2098	This folder does not exist in the job: {0}
+2099	The folder cannot be created: {0} ({1})
+2100	Fetching files from the target …
+2101	The file cannot be stored: {0} ({1})
+2102	Source: {0}
