@@ -1432,3 +1432,11 @@
 2100	Fetching files from the target …
 2101	The file cannot be stored: {0} ({1})
 2102	Source: {0}
+2103	The jobs cannot be read – it was not checked whether a target of another job lies within this target: {0}
+2104	Comparison
+2105	The jobs cannot be read:
+2106	This job or this target no longer exists – the comparison view will be closed.
+2107	“Fetch copy” failed part-way. {0} file(s) are already stored completely in {1}; the others are missing.
+2108	The targets “{0}” and “{1}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+2109	The target “{0}” and the target “{1}” of the job “{2}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+2110	The target folder contains several folders with the name of a source, differing only in upper/lower case: {0} – please merge them or choose another target folder.

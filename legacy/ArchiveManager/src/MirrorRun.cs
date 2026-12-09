@@ -72,6 +72,8 @@ namespace ToxArchiv
             // bzw. ändert sich erst, wenn der Lauf einen Quellordner beansprucht, und am Ende.)
             var m = CheckOwner(job, d);
             string stand = m.Stand;
+            // Halbe Dateien eines hart beendeten Laufs (I5) – vor allem anderen, nicht im Probelauf
+            if (!o.DryRun) BackupRunner.CleanPartial(d, state);
 
             // 2. Abgleich: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert) oder ein abgebrochener
             // Abgleich wartet. Der reguläre Lauf vertraut dem lokalen Stand und schaut nicht ins Ziel – trägt die
@@ -123,7 +125,7 @@ namespace ToxArchiv
             // 2. Neue und geänderte Dateien kopieren, Erfolg am Ziel prüfen
             var files = new List<IndexEntry>(cs.New);
             files.AddRange(cs.Changed);
-            var at = Copy(d, p, listPath, sc, files, rep);
+            var at = Copy(d, p, state, sc, files, rep);
             if (o.FailAfter == "copy") throw new BackupRunner.RunFailed("FailAfter=copy");
 
             // 3. Neuer Stand
@@ -199,14 +201,16 @@ namespace ToxArchiv
             {
                 // Nicht lesbare Quelle: kein Abgleich, sonst gälte ihr ganzer Inhalt als gelöscht
                 if (!src.Readable || src.Unreadable.Contains("")) continue;
-                File.WriteAllText(filterPath, BackupRunner.SyncFilter(sc, src), new UTF8Encoding(false));
+                File.WriteAllText(filterPath, BackupRunner.SyncFilter(sc, src, d.Fs.IsLocal), new UTF8Encoding(false));
                 RcloneResult r;
                 try
                 {
                     // --retries 1: ein Dateifehler wiederholte sonst den ganzen Abgleich dreimal; der nächste Lauf versucht
-                    // es ohnehin erneut
-                    r = BackupRunner.Call(d, p, new List<string> { "sync", src.Root, d.Fs.Address(src.Name),
-                        "--filter-from", filterPath, "--ignore-case", "--fix-case", "--retries", "1" }, rep);
+                    // es ohnehin erneut. Die Aktionen von rclone (je Datei) braucht nur dieser Abgleich (Corrections).
+                    var args = new List<string> { "sync", src.Root, d.Fs.Address(src.Name),
+                        "--filter-from", filterPath, "--ignore-case", "--fix-case", "--retries", "1" };
+                    args.AddRange(BackupRunner.PartialArgs(d));
+                    r = BackupRunner.Transfer(d, state, BackupRunner.PartialRules(src.Name, null), () => BackupRunner.Call(d, p, args, rep, true));
                 }
                 catch (BackupRunner.RunFailed ex) when (ex.Result != null)
                 {
@@ -330,8 +334,9 @@ namespace ToxArchiv
         // der Lauf ohne Änderung: Der Ordner gehört jemand anderem – das Kopieren überschriebe dort gleichnamige Dateien, der
         // Abgleich löschte alles andere. Beanspruchte Ordner prüft kein Lauf mehr; deshalb lehnt ein Lauf nach einem Abbruch
         // den eigenen, halb gefüllten Ordner nie ab. Ältere Verwaltungsdatei ohne "quellen=": Ordner, die es schon gibt,
-        // gelten als beansprucht. Nur lesbare Quellen (in andere schreibt dieser Lauf nicht); andere Namen in der Zielwurzel
-        // fasst der Spiegel nie an. Probelauf: nur prüfen. Kosten nur bei noch nicht beanspruchten Quellen: eine Auflistung
+        // gelten als beansprucht. Liefert die Auflistung den Namen mehrfach (Google Drive, I2), scheitert der Lauf ebenso. Nur
+        // lesbare Quellen (in andere schreibt dieser Lauf nicht); andere Namen in der Zielwurzel fasst der Spiegel nie an.
+        // Probelauf: nur prüfen. Kosten nur bei noch nicht beanspruchten Quellen: eine Auflistung
         // der Zielwurzel ohne Unterordner, je gleichnamigem Ordner eine seiner obersten Ebene, das Schreiben der Datei.
         static void Claim(BackupJob job, BackupRunner.Dest d, BackupRunner.Scanned sc, Marker m, RunOptions o)
         {
@@ -495,18 +500,22 @@ namespace ToxArchiv
             }
         }
 
-        // Kopiert Dateien in den Ordner ihrer Quelle am Ziel (je Quelle ein rclone copy mit Dateiliste) und holt danach Größe
-        // und Zeit aller dieser Pfade am Ziel (eine Abfrage). Fehler einzelner Dateien zeigt das Ergebnis der Abfrage.
-        static Dictionary<string, TargetEntry> Copy(BackupRunner.Dest d, Progress p, string listPath, BackupRunner.Scanned sc,
+        // Kopiert Dateien in den Ordner ihrer Quelle am Ziel (je Quelle ein rclone copy mit Dateiliste; lokal/Netz mit Aufräumen
+        // halber Dateien, I5) und holt danach Größe und Zeit aller dieser Pfade am Ziel (eine Abfrage). Fehler einzelner Dateien
+        // zeigt das Ergebnis der Abfrage.
+        static Dictionary<string, TargetEntry> Copy(BackupRunner.Dest d, Progress p, string state, BackupRunner.Scanned sc,
             List<IndexEntry> files, RunReport rep)
         {
             if (files.Count == 0) return new Dictionary<string, TargetEntry>(StringComparer.OrdinalIgnoreCase);
+            string listPath = Path.Combine(state, BackupRunner.ListFile);
             p.Text = L.T("Übertrage Dateien …");
             foreach (var grp in BackupRunner.ByPrefix(files, n => n.Rel))
             {
                 var src = sc.Sources.Find(x => x.Name == grp.Key);
                 var lines = grp.Value.ConvertAll(n => BackupRunner.Strip(n.Rel));
-                BackupRunner.RunWithList(d, p, listPath, lines, new List<string> { "copy", src.Root, d.Fs.Address(src.Name) }, rep);
+                var args = new List<string> { "copy", src.Root, d.Fs.Address(src.Name) };
+                args.AddRange(BackupRunner.PartialArgs(d));
+                BackupRunner.Transfer(d, state, BackupRunner.PartialRules(src.Name, lines), () => BackupRunner.RunWithList(d, p, listPath, lines, args, rep));
             }
             return d.Stat("", files.ConvertAll(n => n.Rel));
         }

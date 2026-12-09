@@ -501,6 +501,46 @@ namespace ToxArchiv.Tests
             Assert.Single(AccountStore.Load());
         }
 
+        // I4: Weist rclone eine Antwort zurück und stellt dieselbe Frage mit Fehlermeldung erneut, antwortet das Programm nicht
+        // noch einmal automatisch (sonst Endlosschleife, bei config_is_local mit immer neuem Browserfenster) – der Nutzer sieht
+        // die Frage samt Meldung
+        [Fact]
+        public void CloudLogin_QuestionWithError_GoesToUser_NoAutoAnswer()
+        {
+            var login = CloudLogin.New(TargetKind.Dropbox, "Dropbox", null, null);
+            login.Evaluate(Recorded("dropbox-config_is_local.json"));
+            Assert.Equal(LoginPhase.Auto, login.Phase);
+            Assert.Equal("true", login.AutoAnswer);
+
+            var again = Recorded("dropbox-config_is_local-error.json");
+            Assert.Equal("config_is_local", again.Name);
+            Assert.False(string.IsNullOrEmpty(again.Error));
+            login.Evaluate(again);
+            Assert.Equal(LoginPhase.Ask, login.Phase);
+            Assert.Null(login.AutoAnswer);
+            Assert.False(login.OpensBrowser);
+            Assert.Same(again, login.Step);
+
+            // ebenso die Antworten aus der eigenen Client-ID
+            var own = CloudLogin.New(TargetKind.GoogleDrive, "Google", "meine-id", "geheim");
+            own.Evaluate(new ConfigStep { State = "*all-set,0,false", Name = "client_id" });
+            Assert.Equal(LoginPhase.Auto, own.Phase);
+            own.Evaluate(new ConfigStep { State = "*all-set,0,false", Name = "client_id", Error = "invalid client_id" });
+            Assert.Equal(LoginPhase.Ask, own.Phase);
+            Assert.Null(own.AutoAnswer);
+        }
+
+        // I4 (T8): Wirft der Beginn unerwartet (hier: rclone lässt sich nicht starten), steht IsNew trotzdem – ein schon
+        // angelegtes Remote würde beim Abbruch gelöscht
+        [Fact]
+        public void CloudLogin_Start_UnexpectedException_StillSetsIsNew()
+        {
+            var login = CloudLogin.New(TargetKind.Dropbox, "Dropbox", null, null);
+            BackupPaths.RcloneOverride = Path.Combine(dir.Path, "gibt-es-nicht", "rclone.exe");
+            Assert.ThrowsAny<Exception>(() => login.Start());
+            Assert.True(login.IsNew);
+        }
+
         [Fact]
         public void CloudLogin_QuestionTexts()
         {

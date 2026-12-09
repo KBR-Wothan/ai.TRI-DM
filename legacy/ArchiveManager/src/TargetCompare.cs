@@ -39,6 +39,14 @@ namespace ToxArchiv
         public int Diffs;
     }
 
+    /// <summary>„Kopie holen“: rclone ist fertig, aber das lokale Ablegen ist gescheitert, nachdem schon Placed Dateien abgelegt
+    /// waren – jede vollständig (M1: die Meldung darf dann nicht „nichts abgelegt“ sagen).</summary>
+    public sealed class FetchIncompleteException : IOException
+    {
+        public int Placed { get; }
+        public FetchIncompleteException(string message, int placed, Exception inner) : base(message, inner) { Placed = placed; }
+    }
+
     /// <summary>Ergebnis eines Vergleichs: eine Momentaufnahme. Zähler zählen Dateien.</summary>
     public sealed class CompareResult
     {
@@ -171,13 +179,16 @@ namespace ToxArchiv
                 var online = new List<string>();
                 foreach (var n in src) if (n.Online) online.Add(n.Rel);
 
-                // Ziel: je Quelle genau eine rekursive Auflistung ihres Teils
+                // Ziel: je Quelle genau eine rekursive Auflistung ihres Teils. Halbe Dateien eines abgebrochenen Laufs
+                // (*.csam-partial, I5) sind kein Inhalt des Ziels; der nächste Lauf räumt sie weg.
                 var dst = new Dictionary<string, TargetEntry>(StringComparer.OrdinalIgnoreCase);
                 foreach (var s in job.Sources)
                 {
                     string dir = TargetDir(t, s);
                     p.Text = L.F("Lese Ziel: {0} …", fs.Display(dir));
-                    foreach (var kv in fs.List(dir, true)) dst[s.Name + "/" + kv.Key] = kv.Value;
+                    foreach (var kv in fs.List(dir, true))
+                        if (kv.Value.IsDir || !kv.Key.EndsWith(BackupRunner.PartialSuffix, StringComparison.OrdinalIgnoreCase))
+                            dst[s.Name + "/" + kv.Key] = kv.Value;
                     foreach (var d in fs.Duplicates) warnings.Add(L.F("Am Ziel gibt es diesen Namen mehrfach: {0}", dir + "/" + d));
                 }
 
@@ -207,6 +218,22 @@ namespace ToxArchiv
             var rc = Rclone.For(t);
             rc.AfterRun = BackupRunner.TestAfterCall;
             return new TargetFs(t, rc) { Progress = p };
+        }
+
+        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind (JobStore), per Id. Die Vergleichsansicht ist nicht modal
+        /// – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
+        /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die
+        /// Aufträge nicht lesbar, die Ausnahme von JobStore.Load.</summary>
+        public static BackupJob Stored(string jobId, string targetId, out BackupTarget target)
+        {
+            target = null;
+            foreach (var j in JobStore.Load())
+            {
+                if (!string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) continue;
+                target = j.Targets.Find(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
+                return target == null ? null : j;
+            }
+            return null;
         }
 
         // Quelle ohne Namen (von Hand angelegter Auftrag): Namen wie beim Laden vergeben, an einer Kopie
@@ -563,8 +590,8 @@ namespace ToxArchiv
         /// fertig ist, werden die Dateien lokal an ihren Platz verschoben (gleiches Laufwerk: Umbenennen). Vorhandenes wird nie
         /// überschrieben: Datei „a.txt“ → „a (2).txt“ (3, …), Ordner, an dessen Stelle eine Datei liegt → „y (2)“; vorhandene
         /// Ordner werden zusammengeführt. Abbruch oder Fehler von rclone: nichts wird abgelegt. Der temporäre Ordner (samt
-        /// .partial halber Übertragungen) wird in jedem Fall entfernt; scheitert erst das lokale Ablegen (IOException), bleiben
-        /// die schon abgelegten Dateien – jede vollständig – liegen.
+        /// .partial halber Übertragungen) wird in jedem Fall entfernt; scheitert erst das lokale Ablegen, bleiben die schon
+        /// abgelegten Dateien – jede vollständig – liegen (FetchIncompleteException mit ihrer Zahl).
         /// </summary>
         public static int Fetch(BackupJob job, BackupTarget t, string baseRel, IEnumerable<string> rels, string localDir, Progress p)
         {
@@ -636,6 +663,7 @@ namespace ToxArchiv
         }
 
         // Verschiebt die vollständig geholten Dateien aus tmp an ihren Platz unter root (Struktur ab baseRel). Zahl der Dateien.
+        // Scheitert das Ablegen (IOException), meldet FetchIncompleteException, wie viele schon abgelegt sind (M1).
         static int PutAll(BackupJob job, BackupTarget t, string tmp, string root, string baseRel)
         {
             // Pfad ab der Zielwurzel → Ansichtspfad: je Quelle ihr Teil am Ziel
@@ -643,23 +671,27 @@ namespace ToxArchiv
             foreach (var s in job.Sources) prefixes.Add(new KeyValuePair<string, string>(TargetDir(t, s) + "/", s.Name + "/"));
             var dirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "", root } };
             int n = 0;
-            var files = new List<string>();
-            Walk(tmp, "", files);
-            foreach (var rel in files)
+            try
             {
-                string view = null;
-                foreach (var pf in prefixes)
-                    if (rel.StartsWith(pf.Key, StringComparison.OrdinalIgnoreCase)) { view = pf.Value + rel.Substring(pf.Key.Length); break; }
-                if (view == null) continue;
-                string local;
-                if (baseRel.Length == 0) local = view;
-                else if (view.StartsWith(baseRel + "/", StringComparison.OrdinalIgnoreCase)) local = view.Substring(baseRel.Length + 1);
-                else continue;
-                int k = local.LastIndexOf('/');
-                string dir = LocalDir(k < 0 ? "" : local.Substring(0, k), dirs);
-                PutFile(Native.Join(tmp, rel.Replace('/', '\\')), dir, local.Substring(k + 1));
-                n++;
+                var files = new List<string>();
+                Walk(tmp, "", files);
+                foreach (var rel in files)
+                {
+                    string view = null;
+                    foreach (var pf in prefixes)
+                        if (rel.StartsWith(pf.Key, StringComparison.OrdinalIgnoreCase)) { view = pf.Value + rel.Substring(pf.Key.Length); break; }
+                    if (view == null) continue;
+                    string local;
+                    if (baseRel.Length == 0) local = view;
+                    else if (view.StartsWith(baseRel + "/", StringComparison.OrdinalIgnoreCase)) local = view.Substring(baseRel.Length + 1);
+                    else continue;
+                    int k = local.LastIndexOf('/');
+                    string dir = LocalDir(k < 0 ? "" : local.Substring(0, k), dirs);
+                    PutFile(Native.Join(tmp, rel.Replace('/', '\\')), dir, local.Substring(k + 1));
+                    n++;
+                }
             }
+            catch (IOException ex) { throw new FetchIncompleteException(ex.Message, n, ex); }
             return n;
         }
 

@@ -129,6 +129,8 @@ namespace ToxArchiv
         {
             var a = Selected();
             if (a == null) return;
+            // während das Fenster offen ist, kann ein anderer Prozess (--cli job) begonnen haben (M5)
+            if (BackupStatus.BackupRunning(null)) { BackupView.ShowBackupRunning(this, "Neu anmelden"); return; }
             if (LoginForm.Relogin(this, a)) Fill(a.Remote);
         }
 

@@ -133,21 +133,24 @@ In der Quelle (je Anbieter) anlegen, soweit Windows es zulässt (ggf. per Eingab
 
 ## J. Google Drive: Namen, die sich nur in der Schreibweise unterscheiden
 
-Google Drive erlaubt doppelte und nur in der Schreibweise unterschiedliche Namen im selben Ordner. Nach dem Konzept ist das beim Lauf eine **Warnung**, der Lauf geht weiter. Ein Sonderfall beim Spiegel (Fall 2) wird in der Schlussprüfung dieser Stufe noch nachgebessert; er wird trotzdem mit Version 1.8.0 so geprüft, wie sie ausgeliefert wurde.
+Google Drive erlaubt doppelte und nur in der Schreibweise unterschiedliche Namen im selben Ordner. Ein regulärer Lauf („Jetzt sichern“) listet das Ziel nicht auf und sieht solche Namen deshalb nicht; erst ein **Abgleichlauf** liest das Ziel ganz (Fall 1). Doppelte Namen in den gesicherten Daten sind dann eine **Warnung**, der Lauf geht weiter. Liegt dagegen der Name einer Quelle selbst mehrfach im Zielordner eines Spiegels, verweigert der Lauf (Fall 2; in der Schlussprüfung dieser Stufe nachgebessert, gilt für Version 1.8.0).
 
 **Fall 1: gleichnamige Einträge in den gesicherten Daten am Ziel** (Zeitreise und Spiegel)
 
 1. ☐ Zuerst einen Lauf machen, damit das Ziel Dateien enthält. Dann im Google-Drive-Webportal im Zielordner (bei Zeitreise: `aktuell\<Quellname>\2025`, bei Spiegel: `<Quellname>\2025`) einen Ordner `Alt` anlegen und daneben einen zweiten Ordner `alt` (Rechtsklick → Neuer Ordner; Google erlaubt beides). In jeden eine kleine Datei hochladen, z. B. `eins.txt` in `Alt`, `zwei.txt` in `alt`. In der Quelle denselben Ordner `Alt` mit einer neuen Datei `neu.txt` anlegen.
-2. ☐ **Jetzt sichern**.
+2. ☐ **Abgleichlauf** (nicht „Jetzt sichern“ – der reguläre Lauf sieht die doppelten Namen nicht).
    Erwartet: Im Protokoll steht die Warnung „Am Ziel gibt es diesen Namen mehrfach: …“ mit dem Namen; der Lauf geht weiter und endet als Warnung, nicht als Fehler.
-3. ☐ Im Webportal nachsehen, in welchen der beiden Ordner `neu.txt` geschrieben wurde, und ob in `Alt` und `alt` etwas verschwunden ist.
-   Erwartet: Das Programm nimmt einen der beiden Einträge; es löscht dort nichts Fremdes. Wurde in den **fremden** Ordner geschrieben oder gelöscht, als Befund melden (Meldungstext, Ordner, Datei).
+3. ☐ Im Webportal nachsehen, wo `neu.txt` liegt und was aus `eins.txt` und `zwei.txt` geworden ist.
+   Erwartet: Der Abgleich bringt das Ziel auf den Stand der Quelle (Konzept 5.2a). `neu.txt` liegt in einem der beiden Ordner. Dateien am Ziel, die es in der Quelle nicht gibt (`eins.txt`, `zwei.txt`), nimmt der Abgleich aus dem gesicherten Stand: **bei Zeitreise** verschiebt er sie nach `versionen\<Stempel>\<Quellname>\2025\…` (nichts geht verloren), **beim Spiegel** löscht er sie und führt sie im Protokoll unter „am Ziel korrigiert“ auf. Was rclone wegen des doppelten Namens übergeht, bleibt unverändert liegen. Als Befund melden (Meldungstext, Ordner, Datei): eine Datei, die verschwunden ist, ohne bei Zeitreise in `versionen` zu liegen bzw. beim Spiegel als „am Ziel korrigiert“ im Protokoll zu stehen, oder ein Lauf, der mit Fehler endet.
 
-**Fall 2: fremder, nicht leerer Ordner am Ziel (nur Spiegel)**
+**Fall 2: der Name einer Quelle mehrfach im Zielordner (nur Spiegel)**
 
-1. ☐ Beim Anbieter im Zielordner des Spiegels einen Ordner anlegen, dessen Name sich nur in der Schreibweise vom Namen einer Quelle unterscheidet (Quelle `Fotos` → am Ziel `fotos`), und eine Datei hineinlegen. Dann im Auftrag die Quelle `Fotos` neu hinzufügen (neue Quelle für diesen Spiegel, die am Ziel noch nicht belegt ist).
+1. ☐ Beim Anbieter im Zielordner des Spiegels zwei Ordner anlegen, deren Namen sich nur in der Schreibweise unterscheiden und dem Namen einer neuen Quelle entsprechen: `fotos` (leer) und `Fotos` mit einer Datei darin. Dann im Auftrag die Quelle `Fotos` neu hinzufügen (neue Quelle für diesen Spiegel).
 2. ☐ **Jetzt sichern**.
-   Erwartet: Der Lauf **verweigert** ohne Änderung mit einer Meldung „nicht leer …“ (bitte leeren oder anderen Zielordner wählen). Die fremde Datei bleibt unangetastet, nichts wird gelöscht oder hineingeschrieben. Wird stattdessen in den Ordner `fotos` geschrieben oder dort gelöscht, als Befund melden.
+   Erwartet: Der Lauf **verweigert** ohne Änderung mit der Meldung „Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: Fotos – bitte sie zusammenführen oder einen anderen Zielordner wählen.“ Die Datei in `Fotos` bleibt unangetastet, nichts wird gelöscht oder hineingeschrieben. Wird stattdessen in einen der Ordner geschrieben oder dort gelöscht, als Befund melden.
+3. ☐ Den leeren Ordner `fotos` löschen, sodass nur `Fotos` mit der Datei bleibt, und **Jetzt sichern**.
+   Erwartet: Der Lauf verweigert weiter ohne Änderung, jetzt mit der Meldung „… nicht leer …“ (bitte leeren oder anderen Zielordner wählen). Erst wenn auch dieser Ordner leer ist oder fehlt, sichert der Lauf in ihn.
+
 ## K. Spiegel auf einem Cloud-Ziel
 
 1. ☐ Spiegel-Ziel wählen, **Probelauf**, dann **Jetzt sichern**.

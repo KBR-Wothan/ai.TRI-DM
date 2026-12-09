@@ -19,6 +19,9 @@ namespace ToxArchiv
         readonly bool isNew;
         /// <summary>Der gespeicherte Auftrag nach „Speichern“, sonst null.</summary>
         public BackupJob Result;
+        /// <summary>Die Warteschlange des Bereichs „Sichern“ (für die Prüfung „Sicherung läuft?“ im Zielassistenten, M5); null
+        /// = nur die Sperre anderer Prozesse.</summary>
+        public BackupQueue Queue;
 
         readonly TextBox txtName = new TextBox(), txtExcl = new TextBox();
         readonly DataGridView gridSrc = UiUtil.Grid(false), gridTgt = UiUtil.Grid(false);
@@ -263,7 +266,7 @@ namespace ToxArchiv
         void AddTarget()
         {
             ReadFields();   // der Assistent prüft Namen gegen die Ziele dieser Kopie
-            using (var w = new TargetWizard(work))
+            using (var w = new TargetWizard(work) { Queue = Queue })
             {
                 if (w.ShowDialog(this) != DialogResult.OK || w.Result == null) return;
                 try { accounts = AccountStore.Load(); } catch (Exception) { }

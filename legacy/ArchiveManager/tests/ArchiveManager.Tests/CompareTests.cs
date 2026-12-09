@@ -599,5 +599,95 @@ namespace ToxArchiv.Tests
             Assert.Equal(vorher, Bytes(holen));    // kein temporärer Ordner, keine (halben) Dateien
             Assert.False(RunLock.IsHeld());
         }
+
+        // M1: Scheitert erst das lokale Ablegen, nachdem schon Dateien abgelegt sind, nennt die Ausnahme deren Zahl (die
+        // Meldung „es wurde nichts abgelegt“ wäre falsch). Hier: in den Unterordner „sub“ darf nicht geschrieben werden.
+        [Fact]
+        public void Fetch_PutFailsAfterSomeFiles_ExceptionNamesPlacedCount()
+        {
+            var t = Target(false, StoreMode.TimeTravel);
+            var job = Job(t);
+            Make(src, "a.txt", "a", M1);
+            Make(src, @"sub\b.txt", "b", M1);
+            Backup(job, t, 1);
+            string locked = Path.Combine(holen, "sub");
+            Directory.CreateDirectory(locked);
+            var di = new DirectoryInfo(locked);
+            var me = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            var deny = new System.Security.AccessControl.FileSystemAccessRule(me,
+                System.Security.AccessControl.FileSystemRights.CreateFiles | System.Security.AccessControl.FileSystemRights.CreateDirectories,
+                System.Security.AccessControl.AccessControlType.Deny);
+            var acl = di.GetAccessControl();
+            acl.AddAccessRule(deny);
+            di.SetAccessControl(acl);
+            try
+            {
+                var ex = Assert.Throws<FetchIncompleteException>(() => TargetCompare.Fetch(job, t, "Docs", new[] { "a.txt", "sub" }, holen, new Progress()));
+                Assert.Equal(1, ex.Placed);
+                Assert.Equal("a", File.ReadAllText(Path.Combine(holen, "a.txt")));
+                Assert.IsAssignableFrom<IOException>(ex);
+            }
+            finally
+            {
+                acl = di.GetAccessControl();
+                acl.RemoveAccessRule(deny);
+                di.SetAccessControl(acl);
+            }
+            Assert.Empty(Directory.GetDirectories(holen, TargetCompare.TempPrefix + "*"));
+        }
+
+        // I5: Halbe Dateien eines abgebrochenen Laufs (*.csam-partial) zeigt die Vergleichsansicht nicht als „nur Ziel“
+        [Theory]
+        [InlineData(StoreMode.TimeTravel)]
+        [InlineData(StoreMode.Mirror)]
+        public void Run_IgnoresPartialFiles(StoreMode mode)
+        {
+            var t = Target(false, mode);
+            var job = Job(t);
+            Make(src, @"sub\a.txt", "a", M1);
+            Backup(job, t, 1);
+            string inner = mode == StoreMode.Mirror ? Path.Combine(zielDir, "Docs", "sub") : Path.Combine(zielDir, "aktuell", "Docs", "sub");
+            File.WriteAllText(Path.Combine(inner, "gross.bin.5eab9d55.csam-partial"), "halb");
+            var r = TargetCompare.Run(job, t, new Progress());
+            Assert.Equal(0, r.Diffs);
+            Assert.Null(r.Find("Docs/sub/gross.bin.5eab9d55.csam-partial"));
+        }
+
+        // I3: Die Vergleichsansicht ist nicht modal – vor jedem Einlesen, Holen und Einreihen schlägt sie Auftrag und Ziel per
+        // Id neu nach; fehlen sie, schließt sie
+        [Fact]
+        public void Stored_LooksUpJobAndTargetById_NullWhenGone()
+        {
+            var t = Target(false, StoreMode.TimeTravel);
+            var job = Job(t);
+            var t2 = new BackupTarget { Name = "Zwei", Path = Path.Combine(dir.Path, "ziel2") };
+            job.Targets.Add(t2);
+            JobStore.Save(new List<BackupJob> { job });
+
+            job.AddSource(src2);   // nur in der offenen Kopie: zählt nicht
+            BackupTarget found;
+            var stored = TargetCompare.Stored(job.Id, t.Id.ToUpperInvariant(), out found);
+            Assert.NotNull(stored);
+            Assert.Equal(t.Id, found.Id);
+            Assert.Single(stored.Sources);
+            Assert.Contains(found, stored.Targets);
+
+            // nach dem Bearbeiten: neue Quelle sichtbar
+            var jobs = JobStore.Load();
+            jobs[0].AddSource(src2);
+            JobStore.Save(jobs);
+            Assert.Equal(2, TargetCompare.Stored(job.Id, t.Id, out found).Sources.Count);
+
+            // Ziel entfernt
+            jobs[0].Targets.RemoveAll(x => x.Id == t.Id);
+            JobStore.Save(jobs);
+            Assert.Null(TargetCompare.Stored(job.Id, t.Id, out found));
+            Assert.Null(found);
+            Assert.NotNull(TargetCompare.Stored(job.Id, t2.Id, out found));
+
+            // Auftrag gelöscht
+            Assert.Null(BackupStatus.DeleteJob(job.Id));
+            Assert.Null(TargetCompare.Stored(job.Id, t2.Id, out found));
+        }
     }
 }

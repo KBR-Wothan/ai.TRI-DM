@@ -297,6 +297,11 @@ namespace ToxArchiv.Tests
             Assert.NotNull(JobCheck.RunConflict(j, t, new[] { other }));
             other.Id = j.Id;                                      // der Auftrag selbst (gespeicherte Fassung) zählt nicht als fremd
             Assert.Null(JobCheck.RunConflict(j, t, new[] { other }));
+            // derselbe Ordner wie ein fremdes Ziel: regelt im Lauf die Bindung (job.txt) – der Besitzer läuft weiter
+            var same = new BackupJob { Name = "Gleich" };
+            same.Targets.Add(new BackupTarget { Name = "G", Kind = TargetKind.Local, Path = t.Path.ToUpperInvariant() + "\\" });
+            Assert.Null(JobCheck.RunConflict(j, t, new[] { same }));
+            Assert.NotEmpty(JobCheck.Validate(j, new[] { same }));   // beim Speichern aber abgelehnt
 
             j.Targets.Add(new BackupTarget { Name = "Gleich", Kind = TargetKind.Local, Path = t.Path });
             Assert.NotNull(JobCheck.RunConflict(j, t, None()));
