@@ -14,7 +14,7 @@ namespace Aitri.Platform.Windows
 
         public bool CanRecycle(string path) => WinRecycleBin.CanRecycle(path);
 
-        public void Recycle(IReadOnlyList<string> paths) => WinRecycleBin.Recycle(paths);
+        public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => WinRecycleBin.Recycle(paths);
 
         public void OpenWithDefault(string path) => Start(new ProcessStartInfo(path) { UseShellExecute = true }, path);
 
@@ -30,7 +30,7 @@ namespace Aitri.Platform.Windows
             bool hasCmd = !string.IsNullOrWhiteSpace(command);
             if (wtPath != null)
             {
-                // wt trennt Befehle an ';'
+                // wt trennt Befehle an ';'\'
                 string args = "-d " + Quote(workingDir) + (hasCmd ? " cmd /k " + Quote(command!.Replace(";", "\\;")) : "");
                 return new ProcessStartInfo(wtPath, args) { UseShellExecute = true, WorkingDirectory = workingDir };
             }
@@ -38,7 +38,21 @@ namespace Aitri.Platform.Windows
             return new ProcessStartInfo("cmd.exe", hasCmd ? "/k \"" + command + "\"" : "/k") { UseShellExecute = true, WorkingDirectory = workingDir };
         }
 
-        static string Quote(string s) => "\"" + s.Replace("\"", "\\\"") + "\"";
+        /// <summary>Argument im Stil von CommandLineToArgvW: Backslashes vor einem Anführungszeichen (auch dem schließenden) werden verdoppelt.</summary>
+        internal static string Quote(string s)
+        {
+            var sb = new System.Text.StringBuilder("\"");
+            int slashes = 0;
+            foreach (char c in s)
+            {
+                if (c == '\\') { slashes++; continue; }
+                if (c == '"') sb.Append('\\', slashes * 2 + 1); else sb.Append('\\', slashes);
+                slashes = 0;
+                sb.Append(c);
+            }
+            sb.Append('\\', slashes * 2).Append('"');
+            return sb.ToString();
+        }
 
         static void Start(ProcessStartInfo psi, string path)
         {

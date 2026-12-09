@@ -19,24 +19,70 @@ namespace Aitri.Platform.Windows.Tests
             // Landet im echten Papierkorb des Benutzers; der Name macht die Testdatei dort erkennbar.
             string f = t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllText(f, "x");
-            shell.Recycle(new[] { f });
+            Assert.Empty(shell.Recycle(new[] { f }));
             Assert.False(File.Exists(f));
         }
 
         [Fact]
-        public void Recycle_MissingFile_ThrowsNotFound()
+        public void Recycle_MissingFile_CountsAsDone()
         {
             using var t = new TempDir();
-            var ex = Assert.Throws<FsException>(() => shell.Recycle(new[] { t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt") }));
-            Assert.Equal(FsError.NotFound, ex.Error);
+            Assert.Empty(shell.Recycle(new[] { t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt") }));
         }
 
         [Fact]
-        public void Recycle_NotRecyclable_ThrowsInsteadOfDeleting()
+        public void Recycle_BlockWithLockedFile_ReportsOnlyThatFile_AndRetryIsHarmless()
         {
-            string longPath = Path.Combine(Path.GetTempPath(), new string('a', 300));
-            Assert.Throws<FsException>(() => shell.Recycle(new[] { longPath }));
+            using var t = new TempDir();
+            string ok = t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt");
+            string locked = t.P("locked-" + Guid.NewGuid().ToString("N") + ".txt");
+            string missing = t.P("missing.txt");
+            File.WriteAllText(ok, "x");
+            using (var hold = new FileStream(locked, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            {
+                var block = new[] { ok, locked, missing };
+                var failures = shell.Recycle(block);
+                var f = Assert.Single(failures);
+                Assert.Equal(locked, f.Path);
+                Assert.Equal(FsError.InUse, f.Error);
+                Assert.False(string.IsNullOrEmpty(f.Message));
+                Assert.False(File.Exists(ok));
+                Assert.True(File.Exists(locked));
+                // Wiederholung des ganzen Blocks: das schon Erledigte macht keinen Fehler
+                var again = Assert.Single(shell.Recycle(block));
+                Assert.Equal(locked, again.Path);
+            }
         }
+
+        [Fact]
+        public void Recycle_NotRecyclable_IsReportedAndLeftInPlace()
+        {
+            using var t = new TempDir();
+            string dir = t.Path;
+            while (Path.Combine(dir, "x").Length <= 270) dir = Path.Combine(dir, new string('d', 50));
+            string file = Path.Combine(dir, "aitri-test-lang.txt");
+            Directory.CreateDirectory(TempDir.Raw(dir));
+            File.WriteAllText(TempDir.Raw(file), "x");
+            var f = Assert.Single(shell.Recycle(new[] { file }));
+            Assert.Equal(FsError.PathTooLong, f.Error);
+            Assert.True(File.Exists(TempDir.Raw(file)));
+        }
+
+        [Theory]
+        [InlineData(null, false, false)]
+        [InlineData(0u, false, false)]
+        [InlineData(1u, false, true)]
+        [InlineData(null, true, true)]
+        public void IsDisabled_FollowsNukeOnDeleteAndPolicy(uint? nuke, bool policy, bool expected)
+            => Assert.Equal(expected, WinRecycleBin.IsDisabled(nuke, policy));
+
+        [Theory]
+        [InlineData(0L, 1u, true)]
+        [InlineData(1048576L, 1u, true)]
+        [InlineData(1048577L, 1u, false)]
+        [InlineData(long.MaxValue, null, true)]
+        public void FitsBin_ComparesSizeWithCapacity(long size, uint? maxMb, bool expected)
+            => Assert.Equal(expected, WinRecycleBin.FitsBin(size, maxMb));
 
         [Fact]
         public void CanRecycle_LocalFile_True()
@@ -195,6 +241,68 @@ namespace Aitri.Platform.Windows.Tests
         {
             Assert.Equal("/k", WinShell.BuildTerminalStart(null, @"C:\Work", null).Arguments);
             Assert.Equal("-d \"C:\\Work\"", WinShell.BuildTerminalStart(" ", @"C:\Work", @"C:\wt.exe").Arguments);
+        }
+
+        [Fact]
+        public void BuildTerminalStart_DriveRoot_KeepsClosingQuote()
+        {
+            Assert.Equal("\"C:\\\\\"", WinShell.Quote(@"C:\"));
+            Assert.Equal(@"""C:\Dir\\""", WinShell.Quote(@"C:\Dir\"));
+            Assert.Equal("\"a\\\\\\\"b\"", WinShell.Quote("a\\\"b"));
+            Assert.Equal("-d \"C:\\\\\"", WinShell.BuildTerminalStart(null, @"C:\", @"C:\wt.exe").Arguments);
+        }
+
+        [Fact]
+        public void Watch_SlowHandler_NeverOverlaps_AndKeepsOrder()
+        {
+            using var t = new TempDir();
+            using var w = shell.Watch(t.Path);
+            int running = 0, maxRunning = 0;
+            var order = new List<string>();
+            w.Changed += list =>
+            {
+                int r = Interlocked.Increment(ref running);
+                lock (order) { maxRunning = Math.Max(maxRunning, r); order.AddRange(list.Where(c => c.Kind == DirChangeKind.Created).Select(c => c.Name)); }
+                Thread.Sleep(350);   // länger als der Takt
+                Interlocked.Decrement(ref running);
+            };
+            for (int i = 0; i < 10; i++) { File.WriteAllText(t.P("f" + i + ".txt"), "x"); Thread.Sleep(120); }
+            Thread.Sleep(1500);
+            lock (order)
+            {
+                Assert.Equal(1, maxRunning);
+                Assert.Equal(Enumerable.Range(0, 10).Select(i => "f" + i + ".txt"), order);
+            }
+        }
+
+        [Fact]
+        public void Watch_HandlerThrows_LaterHandlersAndBatchesStillArrive()
+        {
+            using var t = new TempDir();
+            using var w = shell.Watch(t.Path);
+            int good = 0;
+            w.Changed += _ => throw new InvalidOperationException("Abonnent kaputt");
+            w.Changed += _ => Interlocked.Increment(ref good);
+            File.WriteAllText(t.P("a.txt"), "x");
+            Thread.Sleep(700);
+            File.WriteAllText(t.P("b.txt"), "x");
+            Thread.Sleep(700);
+            Assert.True(good >= 2, "gut=" + good);
+        }
+
+        [Fact]
+        public void Watch_DisposedInsideHandler_NoFurtherDelivery()
+        {
+            using var t = new TempDir();
+            var w = shell.Watch(t.Path);
+            int later = 0;
+            w.Changed += _ => w.Dispose();
+            w.Changed += _ => Interlocked.Increment(ref later);
+            File.WriteAllText(t.P("a.txt"), "x");
+            Thread.Sleep(600);
+            File.WriteAllText(t.P("b.txt"), "x");
+            Thread.Sleep(600);
+            Assert.Equal(0, later);
         }
     }
 }

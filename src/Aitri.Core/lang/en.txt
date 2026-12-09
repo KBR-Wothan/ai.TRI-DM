@@ -19,3 +19,4 @@
 35	\"{0}\" is a reserved Windows name
 50	There is no Recycle Bin for this location
 51	Could not be moved to the Recycle Bin
+58	Does not fit in the Recycle Bin – delete permanently if you really want to.

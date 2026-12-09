@@ -8,6 +8,9 @@ namespace Aitri
     /// <summary>Eine Änderung in einem überwachten Ordner. <c>Name</c> ist relativ zum Ordner, <c>OldName</c> nur bei Renamed gesetzt.</summary>
     public sealed record DirChange(DirChangeKind Kind, string Name, string? OldName);
 
+    /// <summary>Ein Pfad, der nicht in den Papierkorb kam (er liegt unverändert dort, wo er war). Message ist bereits übersetzt.</summary>
+    public sealed record RecycleFailure(string Path, FsError Error, string Message);
+
     /// <summary>Überwacht einen Ordner. Änderungen kommen gebündelt (höchstens alle 200 ms) auf einem Hintergrundthread.</summary>
     public interface IDirWatcher : IDisposable
     {
@@ -20,8 +23,12 @@ namespace Aitri
         /// <summary>False bei Netzlaufwerk, Wechseldatenträger ohne Papierkorb oder Pfad &gt; 260 Zeichen.</summary>
         bool CanRecycle(string path);
 
-        /// <summary>Verschiebt in den Papierkorb, ohne Rückfragen der Shell. Wirft <see cref="FsException"/>; nicht Recycelbares wird nie endgültig gelöscht.</summary>
-        void Recycle(IReadOnlyList<string> paths);
+        /// <summary>
+        /// Verschiebt in den Papierkorb, ohne Rückfragen der Shell, und löscht nie endgültig. Leere Liste = alles liegt im Papierkorb;
+        /// schon fehlende Pfade gelten als erledigt. Was nicht in den Papierkorb kam, bleibt liegen und steht mit eigener Ursache in der Liste.
+        /// Nur Fehler ohne Datei (z. B. Shell nicht startbar) werden als <see cref="FsException"/> geworfen.
+        /// </summary>
+        IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths);
 
         void OpenWithDefault(string path);
 

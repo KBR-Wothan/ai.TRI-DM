@@ -54,3 +54,8 @@
 54	wt.exe
 55	 cmd /k 
 56	cmd.exe
+57	DirWatcher: Handler warf 
+58	Passt nicht in den Papierkorb – bitte endgültig löschen, wenn gewollt.
+59	NukeOnDelete
+60	MaxCapacity
+61	NoRecycleFiles

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.Versioning;
 using System.Threading;
@@ -61,15 +62,30 @@ namespace Aitri.Platform.Windows
 
         void Flush()
         {
+            // timerArmed bleibt während der Auslieferung gesetzt: so läuft nie ein zweiter Flush gleichzeitig,
+            // und Stapel kommen in der Reihenfolge ihres Entstehens an.
             DirChange[] batch;
             lock (gate)
             {
                 if (disposed) return;
                 batch = pending.ToArray();
                 pending.Clear();
-                timerArmed = false;
             }
-            if (batch.Length > 0) Changed(batch);
+            if (batch.Length > 0)
+            {
+                foreach (Action<IReadOnlyList<DirChange>> h in Changed.GetInvocationList())
+                {
+                    if (Volatile.Read(ref disposed)) break;   // nach Dispose nichts mehr ausliefern (eine schon laufende Auslieferung ausgenommen)
+                    try { h(batch); }
+                    catch (Exception ex) { Trace.TraceError("DirWatcher: Handler warf " + ex.GetType().Name + ": " + ex.Message); }   // ein Abonnent darf weder den Prozess noch spätere Stapel gefährden
+                }
+            }
+            lock (gate)
+            {
+                if (disposed) return;
+                if (pending.Count > 0) timer.Change(BatchMs, Timeout.Infinite);
+                else timerArmed = false;
+            }
         }
 
         public void Dispose()
