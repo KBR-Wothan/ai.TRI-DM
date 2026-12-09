@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace ToxArchiv
 {
@@ -50,6 +51,37 @@ namespace ToxArchiv
             foreach (var p in patterns)
                 if (m.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0) return true;
             return false;
+        }
+
+        // rclones Zusammenfassung "Attempt 1/3 failed with 2 errors and: …" wiederholt nur eine andere Meldung
+        static readonly Regex AttemptLine = new Regex(@"^Attempt \d+/\d+ failed with \d+ errors", RegexOptions.CultureInvariant);
+
+        /// <summary>Ist die Meldung rclones Zusammenfassung "Attempt n/m failed with k errors …" (ohne eigenen Inhalt)?</summary>
+        public static bool IsAttemptLine(string message)
+        {
+            return message != null && AttemptLine.IsMatch(message);
+        }
+
+        /// <summary>Die Fehlermeldungen eines Aufrufs (Errors) ohne die Attempt-Zeilen, mit " | " verbunden; keine: „ohne Meldung“.</summary>
+        public static string Detail(RcloneResult r)
+        {
+            var msgs = new List<string>();
+            if (r != null) foreach (var e in r.Errors) if (!IsAttemptLine(e)) msgs.Add(e);
+            return msgs.Count > 0 ? string.Join(" | ", msgs) : L.T("ohne Meldung");
+        }
+
+        /// <summary>Meldung zu einem gescheiterten Aufruf: „rclone meldet einen Fehler (Rückgabewert): …“, bei einer erkannten
+        /// Fehlerart deren Text vorneweg. Gemeinsam für TargetFs und BackupRunner.</summary>
+        public static string Describe(RcloneResult r, RcloneProblem p, TargetKind k)
+        {
+            string msg = L.F("rclone meldet einen Fehler ({0}): {1}", r.ExitCode, Detail(r));
+            return p == RcloneProblem.None ? msg : Text(p, k) + " " + msg;
+        }
+
+        /// <summary>Text für ein Cloud-Ziel, dessen Anmeldedaten nicht lesbar sind (RunResult.AuthMissing).</summary>
+        public static string MissingText(TargetKind k)
+        {
+            return L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", Provider(k));
         }
 
         public static string Text(RcloneProblem p, TargetKind k)

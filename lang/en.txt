@@ -1033,3 +1033,5 @@
 1641	Target
 1643	Target folder is missing or not reachable: {0}
 1670	Management name at the target must not end with a space or period: {0}
+1671	This name exists more than once at the target: {0}
+1672	Sign-in to {0} is missing – please sign in again.

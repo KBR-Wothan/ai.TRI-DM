@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace ToxArchiv
 {
@@ -104,7 +103,17 @@ namespace ToxArchiv
         }
 
         // Für Meldungen: lokaler Pfad bzw. Ordner beim Anbieter
-        string Shown { get { return IsLocal ? Root : "/" + (target.Path ?? "").Trim('/'); } }
+        string Shown { get { return Display(""); } }
+
+        /// <summary>rel für Meldungen und Protokolle: lokal der volle Pfad, bei Cloud-Zielen der Ordner beim Anbieter
+        /// ("/pfad/rel") – ohne Remote-Namen, der in geteilten Texten nicht erscheinen soll. Ruft rclone nie auf.</summary>
+        public string Display(string rel)
+        {
+            rel = Norm(rel);
+            if (IsLocal) return rel.Length == 0 ? Root : Native.Join(Root, rel.Replace('/', '\\'));
+            string dir = "/" + (target.Path ?? "").Trim('/');
+            return rel.Length == 0 ? dir : dir.TrimEnd('/') + "/" + rel;
+        }
 
         string InvalidMessage { get { return L.F("Ziel nicht erreichbar: {0} ({1})", Shown, L.T("ungültiger Pfad")); } }
 
@@ -136,7 +145,7 @@ namespace ToxArchiv
             string missing = L.F("Zielordner fehlt oder ist nicht erreichbar: {0}", Shown);
             var r = Call(new List<string> { "lsjson", "--stat", "--no-mimetype", Root });
             if (r.ExitCode == 3 || r.ExitCode == 4) return NotOk(RcloneProblem.Unreachable, missing);
-            if (r.ExitCode != 0) return NotOk(r, L.F("Ziel nicht erreichbar: {0} ({1})", Shown, Detail(r)));
+            if (r.ExitCode != 0) return NotOk(r, L.F("Ziel nicht erreichbar: {0} ({1})", Shown, RcloneErrors.Detail(r)));
             List<TargetEntry> root;
             try { root = ParseLsjson(r.StdOut, null); }
             catch (TargetException ex) { return NotOk(RcloneProblem.Unreachable, ex.Message); }
@@ -624,18 +633,7 @@ namespace ToxArchiv
         TargetException Fail(RcloneResult r)
         {
             var p = RcloneErrors.Classify(r);
-            string msg = L.F("rclone meldet einen Fehler ({0}): {1}", r.ExitCode, Detail(r));
-            if (p != RcloneProblem.None) msg = RcloneErrors.Text(p, target.Kind) + " " + msg;
-            return new TargetException(msg, p);
-        }
-
-        static readonly Regex AttemptLine = new Regex(@"^Attempt \d+/\d+ failed with \d+ errors", RegexOptions.CultureInvariant);
-
-        static string Detail(RcloneResult r)
-        {
-            var msgs = new List<string>();
-            foreach (var e in r.Errors) if (!AttemptLine.IsMatch(e)) msgs.Add(e);
-            return msgs.Count > 0 ? string.Join(" | ", msgs) : L.T("ohne Meldung");
+            return new TargetException(RcloneErrors.Describe(r, p, target.Kind), p);
         }
 
         // Dateiliste für --files-from-raw (UTF-8 ohne BOM, eine Zeile je Pfad, unverändert)
