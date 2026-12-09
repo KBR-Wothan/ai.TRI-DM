@@ -18,7 +18,7 @@ namespace ToxArchiv
         internal static void CheckRel(string rel)
         {
             if (rel == null || rel.IndexOfAny(new[] { '\t', '\r', '\n' }) >= 0)
-                throw new InvalidDataException("Pfad mit Tab oder Zeilenumbruch: " + rel);
+                throw new InvalidDataException(L.F("Pfad mit Tab oder Zeilenumbruch: {0}", rel));
         }
 
         /// <summary>Schreibt den Stand; der Stream des Aufrufers bleibt offen.</summary>
@@ -49,18 +49,18 @@ namespace ToxArchiv
             {
                 var first = r.ReadLine();
                 if (first == null || !first.StartsWith(Header + "\t", StringComparison.Ordinal))
-                    throw new InvalidDataException("Kein Stand der Sicherung (Kopfzeile fehlt).");
+                    throw new InvalidDataException(L.T("Kein Stand der Sicherung (Kopfzeile fehlt)."));
                 var idx = new StateIndex { Stamp = first.Substring(Header.Length + 1) };
                 string line;
                 while ((line = r.ReadLine()) != null)
                 {
                     if (line.Length == 0) continue;
                     var p = line.Split('\t');
-                    if (p.Length != 5) throw new InvalidDataException("Ungültige Zeile im Stand: " + line);
+                    if (p.Length != 5) throw new InvalidDataException(L.F("Ungültige Zeile im Stand: {0}", line));
                     long size, wt;
                     if (!long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out size)
                         || !long.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out wt))
-                        throw new InvalidDataException("Ungültige Zahl im Stand: " + line);
+                        throw new InvalidDataException(L.F("Ungültige Zahl im Stand: {0}", line));
                     idx.Files[p[0]] = new IndexEntry { Rel = p[0], Size = size, WriteTime = wt, Hash = p[3], Online = p[4] == "1" };
                 }
                 return idx;
@@ -105,18 +105,18 @@ namespace ToxArchiv
             {
                 var first = r.ReadLine();
                 if (first == null || first != Header)
-                    throw new InvalidDataException("Kein Verschiebe-Journal (Kopfzeile fehlt).");
+                    throw new InvalidDataException(L.T("Kein Verschiebe-Journal (Kopfzeile fehlt)."));
                 var list = new List<MoveRecord>();
                 string line;
                 while ((line = r.ReadLine()) != null)
                 {
                     if (line.Length == 0) continue;
                     var p = line.Split('\t');
-                    if (p.Length != 4) throw new InvalidDataException("Ungültige Zeile im Journal: " + line);
+                    if (p.Length != 4) throw new InvalidDataException(L.F("Ungültige Zeile im Journal: {0}", line));
                     long size, wt;
                     if (!long.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out size)
                         || !long.TryParse(p[3], NumberStyles.None, CultureInfo.InvariantCulture, out wt))
-                        throw new InvalidDataException("Ungültige Zahl im Journal: " + line);
+                        throw new InvalidDataException(L.F("Ungültige Zahl im Journal: {0}", line));
                     list.Add(new MoveRecord { Stamp = p[0], Rel = p[1], Size = size, WriteTime = wt });
                 }
                 return list;
