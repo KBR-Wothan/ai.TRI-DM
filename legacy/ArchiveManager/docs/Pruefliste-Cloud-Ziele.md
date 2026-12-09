@@ -11,7 +11,7 @@ Hinweise vorab
 - Das Programm muss lokal laufen (nicht vom Netzlaufwerk), `tools\rclone.exe` liegt neben der exe.
 
 Anbieter: ☐ Dropbox   ☐ OneDrive privat   ☐ OneDrive geschäftlich   ☐ Google Drive
-Programmversion in der Titelleiste: 1.8.0 ☐
+Programmversion in der Titelleiste: 1.8 ☐
 
 ---
 
@@ -131,14 +131,23 @@ In der Quelle (je Anbieter) anlegen, soweit Windows es zulässt (ggf. per Eingab
    Erwartet: **0 neu, 0 geändert** (keine Datei wird immer wieder neu übertragen); im Protokoll steht der Originalname.
 3. ☐ Im Browser des Anbieters ansehen, wie die Namen dort erscheinen; über **Vergleichen …** prüfen, dass die Dateien als „gleich“ gelten.
 
-## J. Google Drive: Ordner mit Namen, die sich nur in der Schreibweise unterscheiden
+## J. Google Drive: Namen, die sich nur in der Schreibweise unterscheiden
 
-Google Drive erlaubt doppelte und nur in der Schreibweise unterschiedliche Ordnernamen. Bekanntes Thema, das noch bearbeitet wird; geprüft werden soll nur das Verhalten.
+Google Drive erlaubt doppelte und nur in der Schreibweise unterschiedliche Namen im selben Ordner. Nach dem Konzept ist das beim Lauf eine **Warnung**, der Lauf geht weiter. Ein Sonderfall beim Spiegel (Fall 2) wird in der Schlussprüfung dieser Stufe noch nachgebessert; er wird trotzdem mit Version 1.8.0 so geprüft, wie sie ausgeliefert wurde.
 
-1. ☐ Beim Anbieter im Zielordner von Hand zwei Ordner anlegen, die sich nur in der Groß-/Kleinschreibung unterscheiden (z. B. `Pruefung` und `pruefung`), einmal als Zielordner wählen und einmal zusätzlich einen Quellnamen so benennen.
-2. ☐ Lauf starten.
-   Erwartet: Das Programm **verweigert** den Lauf bzw. warnt mit klarer Meldung und Dateinamen im Protokoll. Es schreibt **nicht** in einen fremden, gleichnamigen Ordner und löscht dort nichts. Beobachtung notieren (Meldungstext, was am Ziel geschehen ist).
+**Fall 1: gleichnamige Einträge in den gesicherten Daten am Ziel** (Zeitreise und Spiegel)
 
+1. ☐ Zuerst einen Lauf machen, damit das Ziel Dateien enthält. Dann im Google-Drive-Webportal im Zielordner (bei Zeitreise: `aktuell\<Quellname>\2025`, bei Spiegel: `<Quellname>\2025`) einen Ordner `Alt` anlegen und daneben einen zweiten Ordner `alt` (Rechtsklick → Neuer Ordner; Google erlaubt beides). In jeden eine kleine Datei hochladen, z. B. `eins.txt` in `Alt`, `zwei.txt` in `alt`. In der Quelle denselben Ordner `Alt` mit einer neuen Datei `neu.txt` anlegen.
+2. ☐ **Jetzt sichern**.
+   Erwartet: Im Protokoll steht die Warnung „Am Ziel gibt es diesen Namen mehrfach: …“ mit dem Namen; der Lauf geht weiter und endet als Warnung, nicht als Fehler.
+3. ☐ Im Webportal nachsehen, in welchen der beiden Ordner `neu.txt` geschrieben wurde, und ob in `Alt` und `alt` etwas verschwunden ist.
+   Erwartet: Das Programm nimmt einen der beiden Einträge; es löscht dort nichts Fremdes. Wurde in den **fremden** Ordner geschrieben oder gelöscht, als Befund melden (Meldungstext, Ordner, Datei).
+
+**Fall 2: fremder, nicht leerer Ordner am Ziel (nur Spiegel)**
+
+1. ☐ Beim Anbieter im Zielordner des Spiegels einen Ordner anlegen, dessen Name sich nur in der Schreibweise vom Namen einer Quelle unterscheidet (Quelle `Fotos` → am Ziel `fotos`), und eine Datei hineinlegen. Dann im Auftrag die Quelle `Fotos` neu hinzufügen (neue Quelle für diesen Spiegel, die am Ziel noch nicht belegt ist).
+2. ☐ **Jetzt sichern**.
+   Erwartet: Der Lauf **verweigert** ohne Änderung mit einer Meldung „nicht leer …“ (bitte leeren oder anderen Zielordner wählen). Die fremde Datei bleibt unangetastet, nichts wird gelöscht oder hineingeschrieben. Wird stattdessen in den Ordner `fotos` geschrieben oder dort gelöscht, als Befund melden.
 ## K. Spiegel auf einem Cloud-Ziel
 
 1. ☐ Spiegel-Ziel wählen, **Probelauf**, dann **Jetzt sichern**.
