@@ -22,7 +22,7 @@ namespace ToxArchiv.Tests
 
         public void Dispose()
         {
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }

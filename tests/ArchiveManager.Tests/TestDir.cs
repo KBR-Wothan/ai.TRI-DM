@@ -2,9 +2,32 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 
 namespace ToxArchiv.Tests
 {
+    /// <summary>
+    /// Sicherheitsnetz: Bevor irgendein Test läuft, zeigt BackupPaths.DataDirOverride auf einen eigenen Temp-Ordner – kein
+    /// Test berührt je den echten Datenordner (%APPDATA%\CSS ArchiveManager), auch nicht einer, der vergisst, einen eigenen
+    /// zu setzen. Tests mit eigenem Ordner setzen danach Default zurück (nie null). Der Ordner wird am Ende entfernt.
+    /// </summary>
+    public static class TestData
+    {
+        public static readonly string Default = Path.Combine(Path.GetTempPath(), "cssam-tests", "standard-" + Guid.NewGuid().ToString("N"));
+
+#pragma warning disable CA2255   // Modulinitialisierer im Testprojekt gewollt
+        [ModuleInitializer]
+        internal static void Init()
+        {
+            BackupPaths.DataDirOverride = Default;
+            AppDomain.CurrentDomain.ProcessExit += delegate
+            {
+                try { if (Directory.Exists(Default)) Directory.Delete(@"\\?\" + Default, true); } catch { }
+            };
+        }
+#pragma warning restore CA2255
+    }
+
     /// <summary>
     /// rclone-Remotes für Tests im Datenordner der Tests (BackupPaths.DataDirOverride und RcloneOverride müssen gesetzt
     /// sein; solche Tests gehören zur Collection "BackupPaths"). Namen mit mehreren Buchstaben: rclone hält unter

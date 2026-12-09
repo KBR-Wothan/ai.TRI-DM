@@ -281,6 +281,17 @@ namespace ToxArchiv
             // Jeder Quellname muss ein einzelner Ordnername sein (R26), vor jedem Zugriff aufs Ziel
             string bad = InvalidSourceName(job);
             if (bad != null) return Stop(rep, RunResult.Failed, bad);
+            // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand geschriebene jobs.json): Ziel
+            // in einer Quelle oder eine Quelle darin, Ziele ineinander – auch mit denen anderer gespeicherter Aufträge (I1: deren
+            // Abgleich löschte bzw. versionierte diese Sicherung). Sind die Aufträge nicht lesbar, läuft der Lauf mit Warnung.
+            List<BackupJob> others = null;
+            try { others = JobStore.Load(); }
+            catch (Exception ex)
+            {
+                rep.Warnings.Add(L.F("Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}", ex.Message));
+            }
+            bad = JobCheck.RunConflict(job, target, others);
+            if (bad != null) return Stop(rep, RunResult.Failed, bad);
 
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
             Dest d;
@@ -335,6 +346,8 @@ namespace ToxArchiv
         // SourceScan.SourceName vergibt solche Namen nie. '|' trennt die Namen in der Verwaltungsdatei des Spiegels.)
         // R27: ebenso zwei Quellen mit demselben Namen (ohne Groß-/Kleinschreibung): Sie teilten sich einen Ordner am Ziel, und
         // jeder Abgleich löschte die Dateien der anderen (AddSource vergibt nie doppelte Namen).
+        // M9: auch ein Name mit Leerzeichen oder Punkt am Ende – als Wurzel einer Übertragung (Address) kürzt rclone ihn bei
+        // lokalen Zielen, die Übertragung ginge in einen anderen Ordner.
         internal static string InvalidSourceName(BackupJob job)
         {
             var invalid = Path.GetInvalidFileNameChars();
@@ -342,7 +355,7 @@ namespace ToxArchiv
             foreach (var s in job.Sources)
             {
                 string n = s.Name ?? "";
-                if (n.Trim().Trim('.').Length == 0 || n.IndexOfAny(invalid) >= 0
+                if (n.Trim().Trim('.').Length == 0 || n.IndexOfAny(invalid) >= 0 || n.EndsWith(" ", StringComparison.Ordinal) || n.EndsWith(".", StringComparison.Ordinal)
                     || string.Equals(n, TargetLayout.MirrorMarker, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(n, TargetLayout.MirrorMarker + ".tmp", StringComparison.OrdinalIgnoreCase))
                     return L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", n);

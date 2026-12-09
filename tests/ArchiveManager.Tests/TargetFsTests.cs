@@ -33,7 +33,7 @@ namespace ToxArchiv.Tests
         public void Dispose()
         {
             TargetFs.NoTraverseMax = NoTraverseMaxDefault;
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }
