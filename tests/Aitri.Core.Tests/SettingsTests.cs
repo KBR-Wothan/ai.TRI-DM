@@ -217,6 +217,40 @@ namespace Aitri.Core.Tests
             Assert.Equal(home, new TabState { Path = "" }.Resolve(Exists, home));
         }
 
+        [Fact]
+        public void Load_LockedFile_ReturnsDefaults_ListsUnreadable_SaveKeepsOriginal()
+        {
+            string dir = Sub("cfg");
+            string path = Path.Combine(dir, "settings.json");
+            File.WriteAllText(path, "{ \"FontSize\": 21 }");
+            byte[] original = File.ReadAllBytes(path);
+            var s = new SettingsStore(Place(dir));
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.Equal(13, s.Load<AppSettings>("settings.json").FontSize);
+                Assert.Contains("settings.json", s.Unreadable);
+                s.Save("settings.json", new AppSettings());
+                s.SaveKeys(KeyMap.FromTemplate("commander"));   // andere Datei bleibt speicherbar
+            }
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+            Assert.Equal(21, s.Load<AppSettings>("settings.json").FontSize);   // später lesbar: wieder frei
+            Assert.DoesNotContain("settings.json", s.Unreadable);
+            s.Save("settings.json", new AppSettings { FontSize = 15 });
+            Assert.Equal(15, s.Load<AppSettings>("settings.json").FontSize);
+        }
+
+        [Fact]
+        public void Load_Missing_NotUnreadable_SaveWrites()
+        {
+            string dir = Sub("cfg");
+            var s = new SettingsStore(Place(dir));
+            s.Load<AppSettings>("settings.json");
+            Assert.Empty(s.Unreadable);
+            s.Save("settings.json", new AppSettings { FontSize = 16 });
+            Assert.Equal(16, s.Load<AppSettings>("settings.json").FontSize);
+        }
+
         // ---- Besuche, Favoriten, Tasten ----
 
         [Fact]

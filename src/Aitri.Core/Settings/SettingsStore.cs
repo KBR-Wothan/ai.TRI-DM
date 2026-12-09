@@ -22,10 +22,14 @@ namespace Aitri
         };
 
         readonly SettingsPlace _place;
+        readonly System.Collections.Generic.HashSet<string> _unreadable = new(StringComparer.OrdinalIgnoreCase);
 
         public SettingsStore(SettingsPlace place) { _place = place; }
 
         public SettingsPlace Place => _place;
+
+        /// <summary>Dateien, die vorhanden, aber nicht lesbar waren (gesperrt, kein Zugriff). Load lieferte dafür Standardwerte; Save lässt sie in dieser Sitzung unangetastet.</summary>
+        public System.Collections.Generic.IReadOnlyCollection<string> Unreadable => _unreadable;
 
         string PathOf(string file) => Path.Combine(_place.Dir, file);
 
@@ -66,14 +70,19 @@ namespace Aitri
         string? ReadText(string file)
         {
             string path = PathOf(file);
-            try { return File.Exists(path) ? File.ReadAllText(path) : null; }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
+            try
+            {
+                string? text = File.Exists(path) ? File.ReadAllText(path) : null;
+                _unreadable.Remove(file);
+                return text;
+            }
+            catch (IOException) { _unreadable.Add(file); return null; }
+            catch (UnauthorizedAccessException) { _unreadable.Add(file); return null; }
         }
 
         void WriteText(string file, string text)
         {
-            if (!_place.CanSave) return;
+            if (!_place.CanSave || _unreadable.Contains(file)) return;
             Directory.CreateDirectory(_place.Dir);
             string target = PathOf(file), tmp = target + ".tmp";
             try
