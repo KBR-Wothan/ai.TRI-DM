@@ -1688,3 +1688,64 @@
 1831	Ablageart: {0}
 1832	mit Zeitreise
 1833	Diesen Namen hat schon ein anderes Ziel des Auftrags.
+1834	Bitte einen Namen für den Auftrag eingeben.
+1835	Der Name „{0}“ ist schon für einen anderen Auftrag vergeben.
+1836	Der Auftrag braucht mindestens eine Quelle.
+1837	Der Auftrag braucht mindestens ein Ziel.
+1838	Die Quelle „{0}“ gibt es nicht.
+1839	Die Quelle „{0}“ ist doppelt eingetragen.
+1840	Das Ziel „{0}“ ist im Auftrag doppelt eingetragen.
+1841	Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.
+1842	Eine Quelle des Auftrags liegt im Ziel „{0}“. Bitte einen anderen Zielordner wählen.
+1843	Das Ziel „{0}“ wird schon vom Auftrag „{1}“ verwendet. Ein Zielordner gehört genau einem Auftrag.
+1844	Neuer Auftrag
+1845	Auftrag bearbeiten
+1846	Name:
+1847	Der Name des Auftrags in der Liste. Er darf sich später ändern; die Sicherungen am Ziel bleiben dabei unberührt.
+1848	Quellen
+1849	Ordner am Ziel
+1850	Hinzufügen …
+1851	Fügt einen Ordner als Quelle hinzu. Er liegt am Ziel als Ordner mit demselben Namen.
+1852	Entfernen
+1853	Nimmt die gewählte Quelle aus dem Auftrag. Was dann am Ziel mit ihren Dateien geschieht, sagt die Rückfrage.
+1854	Ziele
+1855	Ort
+1856	Ablageart
+1857	Ziel hinzufügen …
+1858	Startet den Assistenten für ein neues Ziel: Festplatte, Netzordner, Dropbox, OneDrive oder Google Drive.
+1859	Nimmt das gewählte Ziel aus dem Auftrag. Die Dateien am Ziel selbst bleiben erhalten.
+1860	Umbenennen …
+1861	Ändert nur den angezeigten Namen. Ort und Ablageart eines gespeicherten Ziels lassen sich nicht ändern – ein anderer Ort ist ein neues Ziel (entfernen und hinzufügen).
+1862	Kein Ziel mit Zeitreise: Der Auftrag hält keine älteren Fassungen vor. Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch am Ziel so.
+1863	Ausschlüsse (ein Muster je Zeile, * und ?):
+1864	Dateien und Ordner, die nicht gesichert werden. Ein Muster je Zeile; * steht für beliebig viele, ? für ein Zeichen, zum Beispiel *.tmp.
+1865	Systemmüll auslassen (Thumbs.db, desktop.ini, ~$-Dateien …)
+1866	Lässt Dateien aus, die Windows und Office nur zwischenspeichern und die niemand braucht.
+1867	Nur-online-Dateien herunterladen und sichern
+1868	kann viel Platz und Zeit kosten
+1869	Dateien, die ein Cloud-Ordner (z. B. OneDrive) nur als Platzhalter vorhält, werden dafür erst heruntergeladen. Ohne Haken werden sie übersprungen und am Ziel nicht gelöscht.
+1870	Prüfsummen berechnen
+1871	Erkennt auch Änderungen, bei denen Größe und Zeit gleich geblieben sind. Kostet beim Lesen etwas Zeit.
+1872	Anbieter kann lesen
+1873	Quellordner wählen
+1874	Der Ordner „{0}“ ist schon eine Quelle dieses Auftrags.
+1875	Quelle hinzufügen
+1876	Quelle „{0}“ aus dem Auftrag entfernen?
+1877	Quelle entfernen
+1878	Ihre Dateien werden beim nächsten Lauf am Ziel nach „versionen“ verschoben und bleiben dort erhalten.
+1879	Ihr Ordner wird beim nächsten Lauf aus dem Spiegel entfernt.
+1880	Ziel „{0}“ aus dem Auftrag entfernen?
+1881	Die Dateien am Ziel selbst bleiben erhalten.
+1882	Ziel entfernen
+1883	Ziel umbenennen
+1884	Neuer Name des Ziels:
+1885	Die Aufträge sind nicht lesbar – gespeichert wird nichts:
+1886	Auftrag speichern
+1887	Der Auftrag lässt sich so nicht speichern:
+1888	Der Auftrag konnte nicht gespeichert werden:
+1889	Archiv
+1890	NAS
+1891	dropbox-shot
+1892	Team-Dropbox
+1893	Lesekopie
+1894	*.tmp
