@@ -568,9 +568,9 @@ namespace Aitri.Tests
             Assert.Equal(Side.Left, rt.Ws.ActiveSide);
 
             // Klick auf die zweite Zeile der rechten Liste: Seite wird aktiv, Cursor steht dort
-            var list = w.FindControl<Control>("RightPanel")!.FindControl<ListBox>("List")!;
-            var row = Assert.IsAssignableFrom<Control>(list.ContainerFromIndex(1));
-            var at = row.TranslatePoint(new Point(10, row.Bounds.Height / 2), w)!.Value;
+            var list = w.FindControl<Control>("RightPanel")!.FindControl<Aitri.Controls.FileListControl>("List")!;
+            var row = list.RowRect(1)!.Value;
+            var at = list.TranslatePoint(new Point(10, row.Center.Y), w)!.Value;
             w.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
             w.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
             Pump.Until(() => true);

@@ -1,0 +1,120 @@
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using Aitri.Controls;
+using Avalonia.Controls;
+
+namespace Aitri.Views
+{
+    /// <summary>
+    /// Statuszeile eines Panels: Filter (falls gesetzt), „{0} von {1} markiert, {2}“ (bzw. „Wird gelesen …“), freier Platz des
+    /// Laufwerks; darüber bei Bedarf der Fehler des letzten Ladens und – wenn der Ordner nicht antwortet – der Hinweis mit „Weiter
+    /// warten“ (blendet ihn für dieses Laden aus) und „Abbrechen“ (<see cref="CancelRequested"/>).
+    /// <para>
+    /// Freier Platz: <see cref="IFileSystem.FreeSpace"/> läuft nie auf dem UI-Thread und höchstens einmal gleichzeitig (ein hängendes
+    /// Laufwerk staut nichts auf). Abgefragt wird nach einem Ordnerwechsel, auf Wunsch (<see cref="RefreshFreeSpace"/>, z. B. nach
+    /// einem Auftrag) und sonst höchstens alle 5 s.
+    /// </para>
+    /// </summary>
+    public partial class PanelStatus : UserControl
+    {
+        const long FreeSpaceIntervalMs = 5000;
+
+        IFileSystem? _fs;
+        PanelTab? _tab;
+        PanelTab? _waitDismissed;     // "Weiter warten" für diesen Tab, solange er nicht antwortet
+        string? _wantPath;            // Ordner, dessen freier Platz gezeigt werden soll
+        string? _shownFor;            // Ordner, für den FreeText gilt
+        bool _busy, _again;
+        long _lastQuery = long.MinValue / 2;
+
+        public PanelStatus()
+        {
+            InitializeComponent();
+            WaitButton.Click += (_, _) =>
+            {
+                _waitDismissed = _tab;
+                SlowNotice.IsVisible = false;
+            };
+            CancelButton.Click += (_, _) => CancelRequested?.Invoke();
+        }
+
+        /// <summary>„Abbrechen“ im Hinweis.</summary>
+        public event Action? CancelRequested;
+
+        public void Init(IFileSystem fs) => _fs = fs;
+
+        /// <summary>Zeigt den Zustand des Tabs (UI-Thread; billig, darf bei jeder Änderung laufen).</summary>
+        public void Update(PanelTab tab)
+        {
+            _tab = tab;
+            DirectoryView v = tab.View;
+            bool loading = tab.State is LoadState.Loading or LoadState.Slow;
+            if (tab.State != LoadState.Slow && ReferenceEquals(_waitDismissed, tab)) _waitDismissed = null;
+            SlowNotice.IsVisible = tab.State == LoadState.Slow && !ReferenceEquals(_waitDismissed, tab);
+
+            bool failed = tab.State == LoadState.Failed && !string.IsNullOrEmpty(tab.Error);
+            ErrorText.IsVisible = failed;
+            ErrorText.Text = failed ? tab.Error : null;
+
+            FilterText.IsVisible = v.Filter.Length > 0;
+            FilterText.Text = v.Filter.Length > 0 ? L.F("Filter: {0}", v.Filter) : null;
+
+            if (loading) SummaryText.Text = L.T("Wird gelesen …");
+            else
+            {
+                SelectionSummary s = v.Summary();
+                SummaryText.Text = L.F("{0} von {1} markiert, {2}", s.Marked, s.Total, Format.Size(s.MarkedBytes, FileColumns.Culture));
+            }
+            RequestFreeSpace(tab.Path, force: false);
+        }
+
+        /// <summary>Freien Platz neu abfragen (z. B. nachdem ein Auftrag fertig ist).</summary>
+        public void RefreshFreeSpace()
+        {
+            if (_tab != null) RequestFreeSpace(_tab.Path, force: true);
+        }
+
+        void RequestFreeSpace(string path, bool force)
+        {
+            if (_fs == null || string.IsNullOrEmpty(path)) return;
+            bool changed = _wantPath == null || !_fs.NameComparer.Equals(path, _wantPath);
+            if (!changed && !force && Environment.TickCount64 - _lastQuery < FreeSpaceIntervalMs) return;
+            if (changed && (_shownFor == null || !_fs.NameComparer.Equals(FsPath.Root(path), FsPath.Root(_shownFor))))
+                FreeText.Text = "";   // anderes Laufwerk: den alten Wert nicht stehen lassen
+            _wantPath = path;
+            if (_busy)
+            {
+                _again = true;
+                return;
+            }
+            _ = QueryAsync(path);
+        }
+
+        async Task QueryAsync(string path)
+        {
+            _busy = true;
+            _lastQuery = Environment.TickCount64;
+            IFileSystem fs = _fs!;
+            long bytes;
+            try { bytes = await Task.Run(() => fs.FreeSpace(path)); }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: die Statuszeile zeigt dann einfach keinen freien Platz
+                Trace.TraceWarning("PanelStatus: FreeSpace(" + path + "): " + ex.GetType().Name + ": " + ex.Message);
+                bytes = -1;
+            }
+            _busy = false;
+            if (_wantPath != null && _fs!.NameComparer.Equals(path, _wantPath))
+            {
+                FreeText.Text = bytes >= 0 ? L.F("{0} frei", Format.Size(bytes, FileColumns.Culture)) : "";
+                _shownFor = path;
+            }
+            if (_again || (_wantPath != null && !_fs!.NameComparer.Equals(path, _wantPath)))
+            {
+                _again = false;
+                if (_wantPath != null) _ = QueryAsync(_wantPath);
+            }
+        }
+    }
+}

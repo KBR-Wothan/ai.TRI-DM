@@ -324,3 +324,35 @@
 326	Rechtes Panel
 327	Meldungen
 328	Startup: Prüfung von 
+329	created
+330	attributes
+331	Name
+332	Endung
+333	Größe
+334	Geändert
+335	Erstellt
+336	Attribute
+337	<Ordner>
+338	exe
+339	lnk
+340	ico
+341	IconCache: 
+342	IconCache: Bild von 
+343	 nicht lesbar: 
+344	{0} von {1} markiert, {2}
+345	PanelStatus: FreeSpace(
+346	{0} frei
+347	selected
+348	segment
+349	drop
+350	Ordner auf dieser Ebene
+351	PathBar: 
+353	… und {0} weitere
+354	(keine Ordner)
+355	PathBar: Vorschläge für 
+356	completion
+357	tab
+358	panelActive
+359	Weiter warten
+360	Abbrechen
+361	Antwortet nicht

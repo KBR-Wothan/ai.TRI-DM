@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             x:Class="Aitri.Views.PanelStatus">
+  <UserControl.Styles>
+    <Style Selector="Border#SlowNotice Button">
+      <Setter Property="Padding" Value="10,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel>
+    <!-- Hinweis, wenn der Ordner nicht antwortet: weiter warten oder abbrechen (Abbrechen auch mit Esc in der Liste) -->
+    <Border x:Name="SlowNotice" IsVisible="False" Padding="8,3" Background="{DynamicResource AitriNoticeBackground}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <Button x:Name="WaitButton" Content="{l:Tr 'Weiter warten'}" Focusable="False" />
+          <Button x:Name="CancelButton" Content="{l:Tr 'Abbrechen'}" Focusable="False" ToolTip.Tip="Esc" />
+        </StackPanel>
+        <TextBlock x:Name="SlowText" Text="{l:Tr 'Antwortet nicht'}" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
+      </DockPanel>
+    </Border>
+    <TextBlock x:Name="ErrorText" IsVisible="False" Margin="8,3,8,0" TextWrapping="Wrap"
+               Foreground="{DynamicResource AitriErrorForeground}" />
+    <!-- Filter, markiert/gesamt mit Größe der Markierung, freier Platz des Laufwerks -->
+    <DockPanel Margin="8,3,8,4">
+      <TextBlock x:Name="FreeText" DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource AitriMutedForeground}" />
+      <TextBlock x:Name="FilterText" DockPanel.Dock="Left" Margin="0,0,12,0" IsVisible="False" FontWeight="SemiBold"
+                 Foreground="{DynamicResource AitriForeground}" />
+      <TextBlock x:Name="SummaryText" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
+    </DockPanel>
+  </StackPanel>
+</UserControl>

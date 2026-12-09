@@ -1,100 +1,179 @@
 using System;
-using System.Linq;
+using Aitri.Controls;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace Aitri.Views
 {
     /// <summary>
-    /// Eine Seite des Hauptfensters: Pfad, Einträge und Zustand des aktiven Tabs. Einfache Liste; Tasten, die Befehle sind,
-    /// leitet das Hauptfenster vorher ab – hier bleiben nur Pfeile, Bild↑/↓, Pos1/Ende für den Cursor.
+    /// Eine Seite des Hauptfensters: Tab-Leiste, Pfadleiste, Spaltenkopf, Dateiliste und Statuszeile für den aktiven Tab einer
+    /// <see cref="PanelSide"/>. Befehle (Strg+T …) kommen über die Tastenweiterleitung des Hauptfensters; was das Panel selbst
+    /// auslöst (Klick auf "+"), meldet es über <see cref="CommandRequested"/>. Läuft auf dem UI-Thread; Dateisystem und Shell nur über
+    /// die Hintergrund-Helfer von Pfadleiste, Statuszeile und Symbolspeicher.
     /// </summary>
     public partial class FilePanel : UserControl
     {
-        const string ActiveClass = "active", ErrorClass = "error";
+        const string ActiveClass = "active";
+        const string NewTabCommand = "tab.new";
+
+        PanelSide? _side;
         PanelTab? _tab;
-        bool _showing;   // die Liste wird gerade aus der Ansicht gesetzt: deren Auswahlwechsel ist kein Cursorwechsel
+        string? _shownPath;
 
         public FilePanel()
         {
             InitializeComponent();
-            // beim Freigeben eines Containers kommt null
-            List.ItemTemplate = new FuncDataTemplate<FileItem?>((item, _) => new TextBlock { Text = item == null ? "" : RowText(item) }, supportsRecycling: false);
-            List.SelectionChanged += (_, _) => OnSelectionChanged();
             List.GotFocus += (_, _) => Activated?.Invoke();
-            List.DoubleTapped += (_, _) => ItemActivated?.Invoke();
+            List.ItemActivated += _ => ItemActivated?.Invoke();
+            List.MarksChanged += UpdateStatus;
+            Header.Pressed += FocusList;
+            Header.SortRequested += OnSortRequested;
+            TabBar.TabClicked += OnTabClicked;
+            TabBar.TabCloseRequested += OnTabCloseRequested;
+            TabBar.NewTabRequested += () =>
+            {
+                FocusList();   // macht das Panel aktiv; der Befehl wirkt auf die aktive Seite
+                CommandRequested?.Invoke(NewTabCommand);
+            };
+            PathLine.NavigateRequested += OnNavigateRequested;
+            PathLine.EditEnded += FocusList;
+            PathLine.Pressed += FocusList;
+            Status.CancelRequested += () => _tab?.CancelLoad();
+            AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
 
         /// <summary>Das Panel hat den Fokus bekommen (Klick oder Tastatur).</summary>
         public event Action? Activated;
 
-        /// <summary>Doppelklick auf einen Eintrag.</summary>
+        /// <summary>Doppelklick auf einen Eintrag (der Cursor steht darauf).</summary>
         public event Action? ItemActivated;
 
-        public bool ListHasFocus => List.IsKeyboardFocusWithin;
+        /// <summary>Das Panel möchte einen Befehl auf seiner (dann aktiven) Seite ausführen.</summary>
+        public event Action<string>? CommandRequested;
 
-        /// <summary>Zeigt den Tab: Pfad, Lade-, Fehler- oder Filterzeile, Einträge und Cursor; <paramref name="isActive"/> hebt den Rahmen hervor.</summary>
-        public void Show(PanelTab tab, bool isActive)
-        {
-            _showing = true;
-            try
-            {
-                _tab = tab;
-                DirectoryView v = tab.View;
-                SetActive(isActive);
-                PathText.Text = tab.Path;
-                string? state = tab.State switch
-                {
-                    LoadState.Loading or LoadState.Slow => L.T("Wird gelesen …"),
-                    LoadState.Failed => tab.Error,
-                    _ => v.Filter.Length > 0 ? L.F("Filter: {0}", v.Filter) : null,
-                };
-                StateText.Text = state;
-                StateText.IsVisible = state != null;
-                StateText.Classes.Set(ErrorClass, tab.State == LoadState.Failed);
-                // eine Momentaufnahme: die Ansicht ändert ihre Liste an Ort und Stelle
-                List.ItemsSource = v.Visible.ToArray();
-                List.SelectedIndex = v.Visible.Count == 0 ? -1 : v.Cursor;
-            }
-            finally { _showing = false; }
-        }
+        /// <summary>Tabs wurden per Maus gewechselt oder geschlossen; das Hauptfenster zeigt neu.</summary>
+        public event Action? TabsChanged;
 
-        /// <summary>Hebt den Rahmen hervor, ohne die Liste neu aufzubauen (ein laufender Klick in die Liste bleibt gültig).</summary>
-        public void SetActive(bool isActive) => Frame.Classes.Set(ActiveClass, isActive);
+        public bool ListHasFocus => List.IsFocused;
 
         /// <summary>
-        /// Fokus auf den Eintrag unter dem Cursor (die Zeile wird dafür erzeugt und sichtbar gemacht). Ohne Zeilen bekommt die Liste
-        /// selbst den Fokus, aber nur, wenn der Ordner fertig geladen (leer) oder gescheitert ist – während des Ladens folgt der Fokus
-        /// der ersten Zeile; die leere Liste vorher zu fokussieren hielte das erste Bild beim Start spürbar auf.
+        /// Verbindet das Panel mit Dateisystem, Einstellungen, den gemeinsamen Spalten und dem Symbolspeicher (einmal, vor dem ersten
+        /// <see cref="Show"/>).
         /// </summary>
-        public void FocusList()
+        public void Init(IFileSystem fs, AppSettings settings, FileColumns columns, IconCache? icons)
         {
-            int i = List.SelectedIndex;
-            if (i >= 0)
-            {
-                List.ScrollIntoView(i);
-                if (List.ContainerFromIndex(i) is Control row)
-                {
-                    row.Focus(NavigationMethod.Directional);
-                    return;
-                }
-            }
-            if (_tab != null && List.ItemCount == 0 && (_tab.State == LoadState.Failed || (_tab.State == LoadState.Idle && _tab.History.Count > 0)))
-            {
-                List.Focusable = true;   // eine Liste ohne Zeilen ist sonst nicht fokussierbar
-                List.Focus(NavigationMethod.Directional);
-            }
+            List.Columns = columns;
+            Header.Columns = columns;
+            List.Icons = icons;
+            PathLine.Init(fs);
+            Status.Init(fs);
+            ApplySettings(settings);
         }
 
-        void OnSelectionChanged()
+        /// <summary>Schrift, Zeilenhöhe, Sprache neu anwenden (Einstellungen geändert).</summary>
+        public void ApplySettings(AppSettings settings)
         {
-            if (_showing || _tab == null || List.SelectedIndex < 0) return;
-            _tab.View.Cursor = List.SelectedIndex;
+            List.Compact = settings.Compact;
+            if (settings.FontSize is > 4 and < 100)
+            {
+                List.FontSize = settings.FontSize;
+                Header.FontSize = settings.FontSize;
+            }
+            if (!string.IsNullOrWhiteSpace(settings.FontFamily))
+            {
+                List.FontFamily = new FontFamily(settings.FontFamily);
+                Header.FontFamily = List.FontFamily;
+            }
+            else
+            {
+                List.ClearValue(FileListControl.FontFamilyProperty);
+                Header.ClearValue(ColumnHeader.FontFamilyProperty);
+            }
+            List.InvalidateTexts();
+            Header.InvalidateTexts();
         }
 
-        /// <summary>"■ " markiert, "▸ " Ordner.</summary>
-        static string RowText(FileItem item)
-            => (item.Marked ? "■ " : "") + (item.Entry.IsDir && !item.IsParent ? "▸ " : "") + item.Entry.Name;
+        /// <summary>Zeigt den aktiven Tab der Seite; <paramref name="isActive"/> hebt das Panel hervor. Billig genug für jede Änderung.</summary>
+        public void Show(PanelSide side, bool isActive)
+        {
+            _side = side;
+            PanelTab tab = side.Active;
+            bool sameTab = ReferenceEquals(tab, _tab);
+            _tab = tab;
+            SetActive(isActive);
+            TabBar.Show(side, isActive);
+            PathLine.SetPath(tab.Path, tab.View.ShowHidden);
+            List.Folder = tab.Path;
+            if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;
+            else if (sameTab && _shownPath != tab.Path) List.ResetScroll();   // anderer Ordner im selben Tab: von oben
+            else List.Refresh();
+            _shownPath = tab.Path;
+            Header.SetSort(tab.View.Sort, tab.View.Descending);
+            Status.Update(tab);
+        }
+
+        /// <summary>Hebt Rahmen, Cursor und aktiven Tab hervor, ohne sonst etwas neu aufzubauen.</summary>
+        public void SetActive(bool isActive)
+        {
+            Frame.Classes.Set(ActiveClass, isActive);
+            List.IsActivePanel = isActive;
+            if (_side != null) TabBar.Show(_side, isActive);
+        }
+
+        /// <summary>Tastaturfokus in die Liste (macht das Panel aktiv).</summary>
+        public void FocusList() => List.Focus();
+
+        /// <summary>Strg+L: Pfadleiste wird zur Texteingabe.</summary>
+        public void BeginPathEdit() => PathLine.BeginEdit();
+
+        /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
+        public void RefreshFreeSpace() => Status.RefreshFreeSpace();
+
+        void UpdateStatus()
+        {
+            if (_tab != null) Status.Update(_tab);
+        }
+
+        void OnSortRequested(SortKey key)
+        {
+            if (_tab == null) return;
+            _tab.View.SetSort(key);
+            Header.SetSort(_tab.View.Sort, _tab.View.Descending);
+            List.Refresh();
+            UpdateStatus();
+        }
+
+        void OnTabClicked(int index)
+        {
+            if (_side == null || index < 0 || index >= _side.Tabs.Count) return;
+            _side.ActiveIndex = index;
+            FocusList();
+            TabsChanged?.Invoke();
+        }
+
+        void OnTabCloseRequested(int index)
+        {
+            if (_side == null) return;
+            _side.CloseTab(index);
+            TabsChanged?.Invoke();
+        }
+
+        void OnNavigateRequested(string path)
+        {
+            if (_tab == null) return;
+            FocusList();
+            _ = _tab.NavigateAsync(path);
+        }
+
+        /// <summary>Esc in der Liste, während der Ordner noch gelesen wird: Laden abbrechen (der alte Inhalt bleibt).</summary>
+        void OnKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
+            if (_tab is not { State: LoadState.Loading or LoadState.Slow } || !List.IsFocused) return;
+            _tab.CancelLoad();
+            e.Handled = true;
+        }
     }
 }

@@ -15,4 +15,8 @@
     <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
     <ProjectReference Include="..\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Testhaken der Oberfläche (Zeichenzähler der Liste, Vorschläge der Pfadleiste) -->
+    <InternalsVisibleTo Include="AI.tri.Tests" />
+  </ItemGroup>
 </Project>

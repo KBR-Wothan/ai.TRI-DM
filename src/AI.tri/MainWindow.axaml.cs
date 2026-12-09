@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using Aitri.Controls;
 using Aitri.Views;
 using Avalonia;
 using Avalonia.Controls;
@@ -30,6 +31,7 @@ namespace Aitri
         readonly UiHost? _ui;
         readonly KeyRouter? _router;
         readonly HashSet<PanelTab> _watched = new();
+        readonly FileColumns? _columns;
         readonly DispatcherTimer _messageTimer = new();
         WindowPlacement _normal;     // Lage und Größe im Zustand "normal" (nicht maximiert)
         bool _wasMaximized, _syncPosted, _closeAllowed, _askingToClose;
@@ -55,10 +57,26 @@ namespace Aitri
             _router.Acted += SyncPanels;
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
-            LeftPanel.Activated += () => OnPanelFocused(Side.Left);
-            RightPanel.Activated += () => OnPanelFocused(Side.Right);
-            LeftPanel.ItemActivated += () => _router.Execute(OpenCommand);
-            RightPanel.ItemActivated += () => _router.Execute(OpenCommand);
+            // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
+            _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
+            var icons = new IconCache(rt.Platform.Shell, a => Dispatcher.UIThread.Post(a, DispatcherPriority.Background));
+            foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
+            {
+                panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, icons);
+                panel.Activated += () => OnPanelFocused(side);
+                panel.ItemActivated += () => _router.Execute(OpenCommand);
+                panel.CommandRequested += id =>
+                {
+                    OnPanelFocused(side);
+                    _router.Execute(id);
+                };
+                panel.TabsChanged += SyncPanels;
+            }
+            if (rt.Services.Queue is { } queue)
+            {
+                queue.Changed += OnJobChanged;
+                Closed += (_, _) => queue.Changed -= OnJobChanged;
+            }
             ApplyPlacement(rt);
             PositionChanged += (_, _) => RememberNormalLater();
             Opened += OnOpened;
@@ -165,9 +183,33 @@ namespace Aitri
             if (_rt == null) return;
             Workspace ws = _rt.Ws;
             WatchTabs(ws);
-            LeftPanel.Show(ws.Left.Active, ws.ActiveSide == Side.Left);
-            RightPanel.Show(ws.Right.Active, ws.ActiveSide == Side.Right);
+            LeftPanel.Show(ws.Left, ws.ActiveSide == Side.Left);
+            RightPanel.Show(ws.Right, ws.ActiveSide == Side.Right);
             if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
+        }
+
+        /// <summary>Strg+L: die Pfadleiste des aktiven Panels wird zur Texteingabe.</summary>
+        public void EditPath() => ActivePanel.BeginPathEdit();
+
+        /// <summary>Nach geänderten Einstellungen (Spalten, Schrift, Zeilenhöhe, Sprache): beide Listen neu aufbauen.</summary>
+        public void ApplyListSettings()
+        {
+            if (_rt == null) return;
+            _columns?.SetVisible(_rt.Services.Settings.Columns);
+            LeftPanel.ApplySettings(_rt.Services.Settings);
+            RightPanel.ApplySettings(_rt.Services.Settings);
+            SyncPanels();
+        }
+
+        /// <summary>Hintergrund (Warteschlange): ist ein Auftrag fertig, zeigen beide Panels den freien Platz neu.</summary>
+        void OnJobChanged(Job job)
+        {
+            if (!job.IsFinished) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                LeftPanel.RefreshFreeSpace();
+                RightPanel.RefreshFreeSpace();
+            }, DispatcherPriority.Background);
         }
 
         /// <summary>Abonniert neue Tabs (auch per Befehl angelegte) und gibt geschlossene frei.</summary>

@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             xmlns:views="using:Aitri.Views"
+             x:Class="Aitri.Views.PathBar">
+  <UserControl.Styles>
+    <Style Selector="Button.segment, Button.drop">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+    <Style Selector="Button.segment">
+      <Setter Property="Padding" Value="4,2,2,2" />
+    </Style>
+    <Style Selector="Button.drop">
+      <Setter Property="Padding" Value="2,2,4,2" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+    </Style>
+    <Style Selector="Border.completion">
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.completion.selected">
+      <Setter Property="Background" Value="{DynamicResource AitriCursorBackground}" />
+    </Style>
+    <Style Selector="Border.completion TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid Margin="4,2,4,2" MinHeight="26">
+    <!-- Segmente: Klick wechselt dorthin, ▾ zeigt die Geschwisterordner; zu lange Pfade bleiben rechts sichtbar -->
+    <views:TailPanel x:Name="Segments" ClipToBounds="True">
+      <StackPanel x:Name="SegmentHost" Orientation="Horizontal" />
+    </views:TailPanel>
+    <!-- Strg+L: Texteingabe mit Vervollständigung (Enter wechselt, Esc stellt die Segmente wieder her) -->
+    <TextBox x:Name="Edit" IsVisible="False" MinHeight="0" Padding="6,3"
+             AutomationProperties.Name="{l:Tr 'Pfad eingeben'}" />
+    <Popup x:Name="CompletionPopup" Placement="BottomEdgeAlignedLeft"
+           IsLightDismissEnabled="False">
+      <Border Background="{DynamicResource AitriPanelBackground}" BorderBrush="{DynamicResource AitriPanelBorderBrush}"
+              BorderThickness="1" MinWidth="200" MaxHeight="320">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="CompletionHost" />
+        </ScrollViewer>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

@@ -146,3 +146,18 @@
 325	Left panel
 326	Right panel
 327	Messages
+331	Name
+332	Ext
+333	Size
+334	Modified
+335	Created
+336	Attributes
+337	<Folder>
+344	{0} of {1} marked, {2}
+346	{0} free
+350	Folders on this level
+353	… and {0} more
+354	(no folders)
+359	Keep waiting
+360	Cancel
+361	Not responding

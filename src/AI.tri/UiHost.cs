@@ -6,9 +6,9 @@ using Avalonia.Threading;
 namespace Aitri
 {
     /// <summary>
-    /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>). Meldungen, Beenden und die Rückfrage beim Beenden sind fertig;
-    /// die Dialoge für Palette, Schnellsprung, Favoriten, Laufwerke, Muster, Dateioperationen, Einstellungen, Tastenbelegung,
-    /// Aufträge und Spalten sowie Pfadleiste und Befehlszeile kommen nach und nach dazu. Bis dahin antworten diese Mitglieder
+    /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>). Meldungen, Beenden, die Rückfrage beim Beenden und die
+    /// Pfadeingabe sind fertig; die Dialoge für Palette, Schnellsprung, Favoriten, Laufwerke, Muster, Dateioperationen, Einstellungen,
+    /// Tastenbelegung, Aufträge und Spalten sowie die Befehlszeile kommen nach und nach dazu. Bis dahin antworten diese Mitglieder
     /// wie ein abgebrochener Dialog (null bzw. false) – der Befehl tut dann nichts.
     /// </summary>
     public sealed class UiHost : IUiHost
@@ -24,7 +24,6 @@ namespace Aitri
         public Task EditFavoritesAsync() => Task.CompletedTask;
         public Task<string?> PickDriveAsync(Side side) => Task.FromResult<string?>(null);
         public Task<string?> AskPatternAsync(bool mark) => Task.FromResult<string?>(null);
-        public Task FocusPathEditAsync() => Task.CompletedTask;
         public Task FocusCommandLineAsync(string? insert) => Task.CompletedTask;
         public Task ShowSettingsAsync() => Task.CompletedTask;
         public Task ShowKeyMapAsync() => Task.CompletedTask;
@@ -36,6 +35,13 @@ namespace Aitri
         public Task BeginInlineRenameAsync() => Task.CompletedTask;
 
         // ---- fertig ----
+
+        /// <summary>Strg+L: Pfadleiste des aktiven Panels als Texteingabe (Enter wechselt, Esc bricht ab); wartet nicht auf die Eingabe.</summary>
+        public Task FocusPathEditAsync()
+        {
+            _window.EditPath();
+            return Task.CompletedTask;
+        }
 
         /// <summary>Schließt das Hauptfenster; laufen noch Aufträge, fragt das Fenster vorher nach.</summary>
         public Task QuitAsync()

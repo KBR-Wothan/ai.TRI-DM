@@ -9,16 +9,16 @@ namespace Aitri.Tests
 {
     /// <summary>
     /// Die Windows-Plattform, bei der alles unter <c>hungRoot</c> hängt wie ein nicht erreichbares Netzlaufwerk: Stat, Aufzählen und
-    /// Überwachen warten, bis <c>gate</c> geöffnet wird; danach antwortet das echte Dateisystem.
+    /// (mit <c>watchHangs</c>) Überwachen warten, bis <c>gate</c> geöffnet wird; danach antwortet das echte Dateisystem.
     /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class HangingPlatform : IPlatform
     {
-        public HangingPlatform(string hungRoot, ManualResetEventSlim gate)
+        public HangingPlatform(string hungRoot, ManualResetEventSlim gate, bool watchHangs = true)
         {
             var inner = new WindowsPlatform();
             Fs = new HangingFs(inner.Fs, this, hungRoot, gate);
-            Shell = new HangingShell(inner.Shell, hungRoot, gate);
+            Shell = new HangingShell(inner.Shell, hungRoot, gate, watchHangs);
         }
 
         public IFileSystem Fs { get; }
@@ -68,11 +68,11 @@ namespace Aitri.Tests
             public string? ValidateName(string name) => inner.ValidateName(name);
         }
 
-        sealed class HangingShell(IShell inner, string root, ManualResetEventSlim gate) : IShell
+        sealed class HangingShell(IShell inner, string root, ManualResetEventSlim gate, bool watchHangs) : IShell
         {
             public IDirWatcher Watch(string dir)
             {
-                if (Hangs(root, dir)) gate.Wait();
+                if (watchHangs && Hangs(root, dir)) gate.Wait();
                 return inner.Watch(dir);
             }
 
