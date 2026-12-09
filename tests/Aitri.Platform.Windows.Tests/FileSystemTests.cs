@@ -193,6 +193,70 @@ namespace Aitri.Platform.Windows.Tests
         }
 
         [Fact]
+        public void Rename_Durable_Works_WithAndWithoutReplace()
+        {
+            using var t = new TempDir();
+            File.WriteAllText(t.P("a.txt"), "eins");
+            File.WriteAllText(t.P("b.txt"), "zwei");
+            fs.Rename(t.P("a.txt"), t.P("c.txt"), replace: false, durable: true);
+            Assert.Equal("eins", File.ReadAllText(t.P("c.txt")));
+            var ex = Assert.Throws<FsException>(() => fs.Rename(t.P("c.txt"), t.P("b.txt"), replace: false, durable: true));
+            Assert.Equal(FsError.AlreadyExists, ex.Error);
+            fs.Rename(t.P("c.txt"), t.P("b.txt"), replace: true, durable: true);
+            Assert.Equal("eins", File.ReadAllText(t.P("b.txt")));
+            Assert.Equal(new[] { "b.txt" }, fs.Enumerate(t.Path, Ct).Select(e => e.Name));
+        }
+
+        /// <summary>Ordnerverzweigung (Junction) – geht ohne Administratorrechte.</summary>
+        static void Junction(string link, string target)
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + target + "\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+            p.WaitForExit();
+            Assert.True(p.ExitCode == 0 && Directory.Exists(link), "mklink /J fehlgeschlagen: " + output);
+        }
+
+        [Fact]
+        public void IsSameFile_AliasAndCase_True_DistinctOrMissing_False()
+        {
+            using var t = new TempDir();
+            Directory.CreateDirectory(t.P("echt"));
+            File.WriteAllText(t.P("echt\\x.txt"), "x");
+            File.WriteAllText(t.P("echt\\y.txt"), "x");      // gleicher Inhalt, andere Datei
+            Junction(t.P("alias"), t.P("echt"));
+            try
+            {
+                Assert.True(fs.IsSameFile(t.P("echt\\x.txt"), t.P("alias\\x.txt")));      // über die Verzweigung
+                Assert.True(fs.IsSameFile(t.P("echt"), t.P("alias")));                     // Ordner ebenso
+                Assert.True(fs.IsSameFile(t.P("echt\\x.txt"), t.P("ECHT\\X.TXT")));        // andere Schreibweise
+                Assert.True(fs.IsSameFile(t.P("echt\\x.txt"), t.P("echt\\x.txt")));
+                Assert.False(fs.IsSameFile(t.P("echt\\x.txt"), t.P("echt\\y.txt")));
+                Assert.False(fs.IsSameFile(t.P("echt"), t.P("echt\\x.txt")));
+                Assert.False(fs.IsSameFile(t.P("echt\\x.txt"), t.P("fehlt.txt")));
+                Assert.False(fs.IsSameFile(t.P("fehlt.txt"), t.P("echt\\x.txt")));
+                Assert.False(fs.IsSameFile(t.P("fehlt\\tief.txt"), t.P("fehlt\\tief.txt")));
+                using (new FileStream(t.P("echt\\x.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    // auch eine gerade gesperrte Datei lässt sich vergleichen (nur Attribute, alles geteilt)
+                    Assert.True(fs.IsSameFile(t.P("echt\\x.txt"), t.P("alias\\x.txt")));
+                }
+            }
+            finally
+            {
+                // die Verzweigung selbst entfernen (das rekursive Aufräumen über \\?\ kann sie nicht)
+                fs.DeleteEmptyDirectory(t.P("alias"));
+            }
+            Assert.True(File.Exists(t.P("echt\\x.txt")));
+        }
+
+        [Fact]
         public void Rename_Missing_ThrowsNotFound()
         {
             using var t = new TempDir();

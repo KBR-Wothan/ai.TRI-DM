@@ -32,8 +32,19 @@ namespace Aitri
         /// <summary>Legt eine leere Datei an; scheitert bei vorhandenem Namen mit AlreadyExists.</summary>
         void CreateFile(string path);
 
-        /// <summary>Benennt innerhalb eines Laufwerks um (auch nur Groß-/Kleinschreibung). Mit replace wird eine vorhandene Datei ersetzt.</summary>
-        void Rename(string from, string to, bool replace);
+        /// <summary>
+        /// Benennt innerhalb eines Laufwerks um (auch nur Groß-/Kleinschreibung). Mit replace wird eine vorhandene Datei ersetzt.
+        /// Mit durable kehrt der Aufruf erst zurück, wenn die Umbenennung auf dem Datenträger steht (Windows: MOVEFILE_WRITE_THROUGH) –
+        /// Verschieben braucht das, bevor es die Quelle löscht.
+        /// </summary>
+        void Rename(string from, string to, bool replace, bool durable = false);
+
+        /// <summary>
+        /// Bezeichnen beide Pfade dieselbe Datei bzw. denselben Ordner auf dem Datenträger – auch über verschiedene Wege (Netzlaufwerk
+        /// und UNC-Pfad, Verzweigung, subst, andere Groß-/Kleinschreibung)? Verknüpfungen werden dabei verfolgt. Fehlt einer der Pfade:
+        /// false. Andere Fehler als <see cref="FsException"/>.
+        /// </summary>
+        bool IsSameFile(string a, string b);
 
         void DeleteFile(string path);
         void DeleteEmptyDirectory(string path);

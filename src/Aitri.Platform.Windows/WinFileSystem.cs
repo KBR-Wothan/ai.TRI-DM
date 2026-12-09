@@ -85,8 +85,26 @@ namespace Aitri.Platform.Windows
         static extern bool GetVolumeInformationW(string root, StringBuilder label, int labelLen, IntPtr serial, IntPtr maxComp, IntPtr flags, IntPtr fsName, int fsNameLen);
         [DllImport(K32, SetLastError = true)]
         static extern bool SetThreadErrorMode(uint mode, out uint old);
+        [DllImport(K32, SetLastError = true)]
+        static extern bool GetFileInformationByHandle(SafeFileHandle h, out BY_HANDLE_FILE_INFORMATION info);
 
-        const uint GENERIC_READ = 0x80000000, GENERIC_WRITE = 0x40000000, DELETE = 0x10000, FILE_WRITE_ATTRIBUTES = 0x100;
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        struct BY_HANDLE_FILE_INFORMATION
+        {
+            public uint dwFileAttributes;
+            public long ftCreationTime;
+            public long ftLastAccessTime;
+            public long ftLastWriteTime;
+            public uint dwVolumeSerialNumber;
+            public uint nFileSizeHigh;
+            public uint nFileSizeLow;
+            public uint nNumberOfLinks;
+            public uint nFileIndexHigh;
+            public uint nFileIndexLow;
+        }
+
+        const uint GENERIC_READ = 0x80000000, GENERIC_WRITE = 0x40000000, DELETE = 0x10000, FILE_WRITE_ATTRIBUTES = 0x100, FILE_READ_ATTRIBUTES = 0x80;
+        const uint MOVEFILE_REPLACE_EXISTING = 0x1, MOVEFILE_WRITE_THROUGH = 0x8;
         const uint FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, FILE_SHARE_DELETE = 4;
         const uint CREATE_NEW = 1, CREATE_ALWAYS = 2, OPEN_EXISTING = 3;
         const uint FILE_FLAG_SEQUENTIAL_SCAN = 0x08000000, FILE_FLAG_BACKUP_SEMANTICS = 0x02000000, FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
@@ -216,10 +234,37 @@ namespace Aitri.Platform.Windows
             return new FileStream(h, FileAccess.Write, 4096);
         }
 
-        public void Rename(string from, string to, bool replace)
+        public void Rename(string from, string to, bool replace, bool durable = false)
         {
             // ohne MOVEFILE_COPY_ALLOWED: über Laufwerksgrenzen scheitert es (Fehler 17), kopiert wird nie heimlich
-            if (!MoveFileExW(Lp(from), Lp(to), replace ? 1u : 0u)) throw WinErrors.Make(Err(), from);
+            uint flags = (replace ? MOVEFILE_REPLACE_EXISTING : 0) | (durable ? MOVEFILE_WRITE_THROUGH : 0);
+            if (!MoveFileExW(Lp(from), Lp(to), flags)) throw WinErrors.Make(Err(), from);
+        }
+
+        public bool IsSameFile(string a, string b)
+        {
+            var ia = Identity(a);
+            if (ia == null) return false;
+            var ib = Identity(b);
+            return ib != null && ia.Value == ib.Value;
+        }
+
+        /// <summary>
+        /// Laufwerksnummer und Dateinummer (Verknüpfungen verfolgt; Ordner über Backup-Semantik, nur Attribute gelesen, alles geteilt).
+        /// Null, wenn es den Pfad nicht gibt.
+        /// </summary>
+        static (uint Volume, ulong Index)? Identity(string path)
+        {
+            using SafeFileHandle h = CreateFileW(Lp(path), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+            if (h.IsInvalid)
+            {
+                int e = Err();
+                if (e == 2 || e == 3 || e == 123) return null;
+                throw WinErrors.Make(e, path);
+            }
+            if (!GetFileInformationByHandle(h, out BY_HANDLE_FILE_INFORMATION info)) throw WinErrors.Make(Err(), path);
+            return (info.dwVolumeSerialNumber, ((ulong)info.nFileIndexHigh << 32) | info.nFileIndexLow);
         }
 
         public void DeleteFile(string path) => Delete(path, DeleteFileW);

@@ -296,3 +296,4 @@
 298	Ein Laufwerk kann nicht als Ganzes verschoben werden.
 299	Ein Ordner kann nicht in sich selbst verschoben werden.
 300	Quelle und Ziel sind derselbe Ordner.
+301	Ziel und Quelle sind dieselbe Datei – die Quelle bleibt erhalten.

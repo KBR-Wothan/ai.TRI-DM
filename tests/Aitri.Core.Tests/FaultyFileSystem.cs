@@ -65,7 +65,26 @@ namespace Aitri.Core.Tests
         public FileEntry? Stat(string path) { Hit(nameof(Stat), path); return inner.Stat(path); }
         public void CreateDirectory(string path) { Hit(nameof(CreateDirectory), path); inner.CreateDirectory(path); }
         public void CreateFile(string path) { Hit(nameof(CreateFile), path); inner.CreateFile(path); }
-        public void Rename(string from, string to, bool replace) { Hit(nameof(Rename), from); inner.Rename(from, to, replace); }
+        public void Rename(string from, string to, bool replace, bool durable = false)
+        {
+            lock (_lock) _renames.Add((from, to, replace, durable));
+            Hit(nameof(Rename), from);
+            inner.Rename(from, to, replace, durable);
+        }
+
+        /// <summary>Alle Umbenennungen (auch gescheiterte) mit ihren Schaltern.</summary>
+        public IReadOnlyList<(string From, string To, bool Replace, bool Durable)> Renames { get { lock (_lock) return _renames.ToArray(); } }
+        readonly List<(string From, string To, bool Replace, bool Durable)> _renames = new();
+
+        /// <summary>Ersetzt die Antwort von <see cref="IsSameFile"/>: bekommt beide Pfade und die echte Antwort.</summary>
+        public Func<string, string, bool, bool>? IsSameFileHook { get; set; }
+
+        public bool IsSameFile(string a, string b)
+        {
+            Hit(nameof(IsSameFile), a);
+            bool real = inner.IsSameFile(a, b);
+            return IsSameFileHook != null ? IsSameFileHook(a, b, real) : real;
+        }
         public void DeleteFile(string path) { Hit(nameof(DeleteFile), path); inner.DeleteFile(path); }
         public void DeleteEmptyDirectory(string path) { Hit(nameof(DeleteEmptyDirectory), path); inner.DeleteEmptyDirectory(path); }
         public Stream OpenRead(string path) { Hit(nameof(OpenRead), path); return inner.OpenRead(path); }

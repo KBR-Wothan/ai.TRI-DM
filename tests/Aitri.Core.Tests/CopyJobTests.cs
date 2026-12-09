@@ -519,6 +519,10 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "a.txt:6" }, TempTree.Snapshot(ziel));
             var pr = job.Progress;
             Assert.Equal(pr.BytesTotal, pr.BytesDone);
+            // Kopieren lässt die Quelle stehen: weder Schreiben bis auf den Datenträger noch dauerhafte Umbenennung nötig
+            Assert.Equal(2, fs.Renames.Count);
+            Assert.DoesNotContain(fs.Renames, r => r.Durable);
+            Assert.Equal(0, fs.Calls("Flush"));
         }
 
         [Fact]

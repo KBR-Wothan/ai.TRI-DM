@@ -16,6 +16,9 @@ namespace Aitri
     /// Quelle seit dem Planen geändert, bleibt sie. Am Ende werden geleerte Quellordner entfernt, nur wenn sie leer sind (nie rekursiv).
     /// Ausgewählte Ordnerverknüpfungen werden über Laufwerke nicht verschoben.</item>
     /// </list>
+    /// Ist das Ziel über einen anderen Weg die Quelle selbst (<see cref="IFileSystem.IsSameFile"/>: Netzlaufwerk und UNC-Pfad,
+    /// Verzweigung, subst), gilt es wie „Kopie in den eigenen Ordner“: nie überschreiben, nie mit sich selbst zusammenführen, und die
+    /// Quelle wird nicht gelöscht.
     /// Was nicht verschoben wurde (übersprungen, Fehler, Abbruch), bleibt an der Quelle unberührt.
     /// </summary>
     public sealed class MoveJob : Job
@@ -43,7 +46,7 @@ namespace Aitri
                 throw new JobAbortedException();
             }
             var errors = new JobErrors(this, ctx, _platform.Shell);
-            var copier = new FileCopier(fs, this, ctx, errors, Request.Options, durable: true);
+            var copier = new FileCopier(fs, this, ctx, errors, Request.Options, move: true);
             await new Mover(this, fs, ctx, errors, copier, Request.TargetDir).RunAsync(Request.Sources).ConfigureAwait(false);
         }
 
@@ -87,33 +90,38 @@ namespace Aitri
             }
 
             /// <summary>
-            /// Läuft nach jeder fertig kopierten Datei: die Kopie liegt unter ihrem endgültigen Namen und auf dem Datenträger (FileCopier
-            /// mit durable). Gelöscht wird die Quelle nur, wenn die Kopie vollständig ist und die Quelle seit dem Planen unverändert.
+            /// Läuft nach jeder fertig kopierten Datei: die Kopie liegt unter ihrem endgültigen Namen, Daten und Umbenennung stehen auf dem
+            /// Datenträger (FileCopier mit move). Gelöscht wird die Quelle nur, wenn die Kopie eine andere Datei ist als die Quelle, vollständig
+            /// ist und die Quelle seit dem Planen unverändert.
             /// </summary>
             async Task DeleteSourceAsync(PlanItem item, FileCopyResult copy)
             {
                 string src = item.SourcePath;
                 var (ok, check) = await errors.TryAsync(src, () => Check(item, copy)).ConfigureAwait(false);
-                if (!ok || !check.Delete) return;          // Prüfung übersprungen bzw. Quelle schon weg: nichts löschen
-                if (check.Problem != null)
+                if (!ok) return;                           // Prüfung übersprungen (steht in den Issues): Quelle bleibt
+                if (check.Keep)
                 {
-                    job.AddIssue(new JobIssue(src, check.Problem));
+                    if (check.Issue != null) job.AddIssue(new JobIssue(src, check.Issue));
                     return;
                 }
                 // scheitert das Löschen, bleiben Kopie und Quelle (Rückfrage; übersprungen steht in den Issues)
                 await errors.TryAsync(src, () => { JobErrors.IfPresent(src, () => fs.DeleteFile(src)); return true; }).ConfigureAwait(false);
             }
 
-            (bool Delete, string? Problem) Check(PlanItem item, FileCopyResult copy)
+            /// <summary>Keep: Quelle nicht löschen (mit Grund als Issue; ohne Grund, wenn sie schon weg ist).</summary>
+            (bool Keep, string? Issue) Check(PlanItem item, FileCopyResult copy)
             {
+                // über einen anderen Weg dieselbe Datei (Netzlaufwerk/UNC, Verzweigung …): die „Kopie“ ist die Quelle selbst
+                if (fs.IsSameFile(item.SourcePath, copy.TargetPath))
+                    return (true, L.T("Ziel und Quelle sind dieselbe Datei – die Quelle bleibt erhalten."));
                 FileEntry? done = fs.Stat(copy.TargetPath);
                 if (done == null || done.IsDir || done.Size != copy.BytesWritten)
                     return (true, L.T("Die Kopie am Ziel ist nicht vollständig – die Quelle bleibt erhalten."));
                 FileEntry? now = fs.Stat(item.SourcePath);
-                if (now == null) return (false, null);
+                if (now == null) return (true, null);
                 if (now.IsDir || now.Size != copy.BytesWritten || now.ModifiedUtc != item.Entry.ModifiedUtc)
                     return (true, L.T("Die Quelle hat sich während des Verschiebens geändert – sie bleibt erhalten."));
-                return (true, null);
+                return (false, null);
             }
 
             /// <summary>Entfernt einen Quellordner, wenn er leer ist. Nicht leer (Übersprungenes, neu Hinzugekommenes) oder schon weg: bleibt still.</summary>
@@ -173,8 +181,14 @@ namespace Aitri
                     appeared = false;
                     if (entry.IsDir && !entry.IsLink && existing.IsDir)
                     {
-                        await MergeAsync(src, dest).ConfigureAwait(false);
-                        return;
+                        // nie mit sich selbst zusammenführen (derselbe Ordner über einen anderen Weg): dann wie ein Konflikt mit sich selbst
+                        bool? same = await copier.IsSameAsync(src, dest).ConfigureAwait(false);
+                        if (same == null) return;
+                        if (same == false)
+                        {
+                            await MergeAsync(src, dest).ConfigureAwait(false);
+                            return;
+                        }
                     }
                     ConflictDecision d = await copier.ResolveConflictAsync(src, entry, targetDir, name, existing, entry.IsDir).ConfigureAwait(false);
                     if (d.Action == ConflictAction.Skip) return;

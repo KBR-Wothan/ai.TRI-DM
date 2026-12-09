@@ -22,8 +22,10 @@ namespace Aitri
     /// <item>Ein vorhandenes Ziel wird nur nach der Antwort Überschreiben bzw. „nur wenn neuer“ ersetzt; sonst benennt der Auftrag mit
     /// <c>replace: false</c> um – entsteht das Ziel währenddessen, wird nichts überschrieben, sondern neu gefragt.</item>
     /// <item>Quelle und Ziel sind nie dieselbe geöffnete Datei: bei gleichem Pfad wird Überschreiben zu Umbenennen.</item>
-    /// <item>Mit <c>durable</c> (Verschieben) wird die Teildatei vor dem Umbenennen auf den Datenträger geschrieben (nicht nur in den
-    /// Zwischenspeicher des Systems): die Quelle verschwindet danach.</item>
+    /// <item>Mit <c>move</c> (Verschieben – die Quelle verschwindet danach): die Teildatei wird vor dem Umbenennen auf den Datenträger
+    /// geschrieben (nicht nur in den Zwischenspeicher des Systems), die Umbenennung selbst ebenso (<c>durable</c>); und „dieselbe Datei“
+    /// heißt auch: über einen anderen Weg (<see cref="IFileSystem.IsSameFile"/> – Netzlaufwerk/UNC, Verzweigung, subst), damit nie die
+    /// Quelle selbst überschrieben und danach gelöscht wird.</item>
     /// </list>
     /// </summary>
     internal sealed class FileCopier
@@ -37,18 +39,18 @@ namespace Aitri
         readonly JobContext _ctx;
         readonly JobErrors _errors;
         readonly CopyDefaults _opt;
-        readonly bool _durable;
+        readonly bool _move;
         readonly byte[] _buffer = new byte[BufferSize];
         ConflictAnswer? _forAll;
 
-        public FileCopier(IFileSystem fs, Job job, JobContext ctx, JobErrors errors, CopyDefaults options, bool durable = false)
+        public FileCopier(IFileSystem fs, Job job, JobContext ctx, JobErrors errors, CopyDefaults options, bool move = false)
         {
             _fs = fs;
             _job = job;
             _ctx = ctx;
             _errors = errors;
             _opt = options;
-            _durable = durable;
+            _move = move;
             // Option „nur neuere überschreiben“ beantwortet alle Konflikte im Voraus
             if (options.OnlyNewer) _forAll = new ConflictAnswer(ConflictChoice.OverwriteIfNewer, true);
         }
@@ -56,6 +58,18 @@ namespace Aitri
         public static string PartPath(string targetDir, string name) => FsPath.Combine(targetDir, "." + name + PartSuffix);
 
         bool SamePath(string a, string b) => _fs.NameComparer.Equals(FsPath.Normalize(a), FsPath.Normalize(b));
+
+        /// <summary>
+        /// Ist <paramref name="target"/> die Quelle selbst? Gleicher Pfad, beim Verschieben auch dieselbe Datei bzw. derselbe Ordner über einen
+        /// anderen Weg. Fehler beim Nachsehen: Rückfrage; null = übersprungen (steht in den Issues).
+        /// </summary>
+        internal async Task<bool?> IsSameAsync(string src, string target)
+        {
+            if (SamePath(target, src)) return true;
+            if (!_move) return false;
+            var (ok, same) = await _errors.TryAsync(target, () => _fs.IsSameFile(src, target)).ConfigureAwait(false);
+            return ok ? same : null;
+        }
 
         // ---------- ganzer Plan ----------
 
@@ -127,10 +141,13 @@ namespace Aitri
         async Task CreateDirAsync(PlanItem it, string parent)
         {
             string name = it.Name;
-            // Ordner in seinen eigenen übergeordneten Ordner: nie mit sich selbst zusammenführen, sondern wie eine Datei neu benennen
-            // (so lange, bis der Name nicht mehr die Quelle selbst ist)
-            while (SamePath(FsPath.Combine(parent, name), it.SourcePath))
+            // Ordner in seinen eigenen übergeordneten Ordner (beim Verschieben auch über einen anderen Weg): nie mit sich selbst
+            // zusammenführen, sondern wie eine Datei neu benennen (so lange, bis der Name nicht mehr die Quelle selbst ist)
+            while (true)
             {
+                bool? same = await IsSameAsync(it.SourcePath, FsPath.Combine(parent, name)).ConfigureAwait(false);
+                if (same == null) return;
+                if (same == false) break;
                 ConflictDecision d = await ResolveConflictAsync(it.SourcePath, it.Entry, parent, name, it.Entry, isDir: true).ConfigureAwait(false);
                 if (d.Action != ConflictAction.UseName) return;
                 name = d.Name;
@@ -163,13 +180,15 @@ namespace Aitri
 
         /// <summary>
         /// Ziel <paramref name="name"/> in <paramref name="targetDir"/> existiert (<paramref name="existing"/>): fragt, sofern keine Antwort
-        /// „für alle“ gilt. Bei gleichem Pfad wie die Quelle wird Überschreiben zu Umbenennen. Ein neuer Name ist gültig, aber noch nicht
-        /// auf Freiheit geprüft (außer beim Vorschlag).
+        /// „für alle“ gilt. Ist das Ziel die Quelle selbst (<see cref="IsSameAsync"/>), wird Überschreiben zu Umbenennen. Ein neuer Name
+        /// ist gültig, aber noch nicht auf Freiheit geprüft (außer beim Vorschlag).
         /// </summary>
         internal async Task<ConflictDecision> ResolveConflictAsync(string src, FileEntry srcEntry, string targetDir, string name, FileEntry existing, bool isDir)
         {
             string target = FsPath.Combine(targetDir, name);
-            bool same = SamePath(target, src);
+            bool? isSame = await IsSameAsync(src, target).ConfigureAwait(false);
+            if (isSame == null) return new ConflictDecision(ConflictAction.Skip);
+            bool same = isSame.Value;
             while (true)
             {
                 ConflictAnswer answer;
@@ -320,7 +339,7 @@ namespace Aitri
                     _ctx.Report(p => p.BytesDone += n);
                 }
                 sourceHash = hash?.GetHashAndReset();
-                if (_durable) FlushToDisk(output);
+                if (_move) FlushToDisk(output);
             }
             if (sourceHash != null)
             {
@@ -333,7 +352,8 @@ namespace Aitri
                 _opt.KeepTimes ? srcEntry.CreatedUtc : startedUtc,
                 _opt.KeepAttributes ? srcEntry.Attributes : FileAttributes.Archive);
             a.Renaming = true;
-            _fs.Rename(part, target, overwrite);
+            // beim Verschieben auch die Umbenennung bis auf den Datenträger: danach wird die Quelle gelöscht
+            _fs.Rename(part, target, overwrite, durable: _move);
             return written;
         }
 

@@ -98,7 +98,8 @@ namespace Aitri.Core.Tests
 
         public void CreateDirectory(string path) => throw new NotSupportedException();
         public void CreateFile(string path) => throw new NotSupportedException();
-        public void Rename(string from, string to, bool replace) => throw new NotSupportedException();
+        public void Rename(string from, string to, bool replace, bool durable = false) => throw new NotSupportedException();
+        public bool IsSameFile(string a, string b) => Stat(a) != null && NameComparer.Equals(FsPath.Normalize(a), FsPath.Normalize(b));
         public void DeleteFile(string path) => throw new NotSupportedException();
         public void DeleteEmptyDirectory(string path) => throw new NotSupportedException();
         public Stream OpenRead(string path) => throw new NotSupportedException();

@@ -132,3 +132,4 @@
 298	A drive cannot be moved as a whole.
 299	A folder cannot be moved into itself.
 300	Source and target are the same folder.
+301	Target and source are the same file – the source is kept.

@@ -225,6 +225,81 @@ namespace Aitri.Core.Tests
             var pr = job.Progress;
             Assert.Equal(files.Count, pr.FilesDone);
             Assert.Equal(pr.BytesTotal, pr.BytesDone);
+            // auch die Umbenennung unter den endgültigen Namen steht auf dem Datenträger, bevor die Quelle gelöscht wird
+            var renames = r.Fs.Renames;
+            Assert.Equal(files.Count, renames.Count);
+            Assert.All(renames, x => Assert.True(x.Durable, x.To));
+        }
+
+        /// <summary>
+        /// Ziel ist über einen anderen Weg die Quelle selbst (hier eine Verzweigung auf den Quellordner; ebenso Netzlaufwerk und UNC-Pfad):
+        /// „Überschreiben“ darf nie die Quelle durch sich selbst ersetzen und sie danach löschen.
+        /// </summary>
+        [Fact]
+        public async Task Move_CrossVolume_TargetIsAliasOfSourceFolder_NeverOverwritesOrDeletesTheOnlyCopy()
+        {
+            using var t = new TempTree("aitri-move-");
+            string a = t.File("quelle/a.txt", "einzige Kopie");
+            string alias = t.P("alias");
+            Junction(alias, t.P("quelle"));
+            var r = new Recorder(sameVolume: false);      // wie Z:\x und \\server\freigabe\x: Pfade verschieden, Laufwerk „anders“
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite);
+
+            var job = await Run(new MoveJob(r.P, Req([a], alias)), prompt);
+
+            var c = Assert.Single(prompt.Conflicts);
+            Assert.True(c.SameFile);                       // Oberfläche bietet Überschreiben gar nicht an
+            Assert.Equal(JobState.Done, job.State);
+            // Überschreiben wurde zu Umbenennen: der Inhalt steht unter neuem Namen im selben Ordner, nichts ging verloren
+            Assert.Equal(new[] { "a (2).txt:13" }, TempTree.Snapshot(t.P("quelle")));
+            Assert.Equal("einzige Kopie", Text(t.P("quelle/a (2).txt")));
+            Assert.DoesNotContain(r.Fs.Renames, x => x.Replace);
+        }
+
+        [Fact]
+        public async Task Move_CrossVolume_FolderIntoAliasOfItsParent_Skip_NothingTouched()
+        {
+            using var t = new TempTree("aitri-move-");
+            string d = t.Dir("quelle/D");
+            t.File("quelle/D/x.txt", "x");
+            string alias = t.P("alias");
+            Junction(alias, t.P("quelle"));
+            var r = new Recorder(sameVolume: false);
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Skip);
+
+            var job = await Run(new MoveJob(r.P, Req([d], alias)), prompt);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.True(Assert.Single(prompt.Conflicts).SameFile);   // der Ordner selbst, nicht zusammengeführt
+            Assert.Equal(new[] { "D/", "D\\x.txt:1" }, TempTree.Snapshot(t.P("quelle")));
+            Assert.Equal(0, r.Fs.Calls(nameof(IFileSystem.DeleteFile)));
+            Assert.Equal(0, r.Fs.Calls(nameof(IFileSystem.DeleteEmptyDirectory)));
+            Assert.Equal(0, r.Fs.Calls(nameof(IFileSystem.Create)));
+        }
+
+        [Fact]
+        public async Task Move_CrossVolume_CopyLandedOnSourceItself_SourceNotDeleted()
+        {
+            using var t = new TempTree("aitri-move-");
+            string a = t.File("quelle/a.txt", "einzige Kopie");
+            string alias = t.P("alias");
+            Junction(alias, t.P("quelle"));
+            var r = new Recorder(sameVolume: false);
+            // der Weg wird bei der Konfliktfrage nicht erkannt (erste Prüfung „verschieden“), erst danach wieder richtig
+            int asked = 0;
+            r.Fs.IsSameFileHook = (_, _, real) => Interlocked.Increment(ref asked) == 1 ? false : real;
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite);
+
+            var job = await Run(new MoveJob(r.P, Req([a], alias)), prompt);
+
+            Assert.Equal(JobState.DoneWithIssues, job.State);
+            Assert.False(Assert.Single(prompt.Conflicts).SameFile);
+            var issue = Assert.Single(job.Issues);
+            Assert.Equal(a, issue.Path, StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(L.T("Ziel und Quelle sind dieselbe Datei – die Quelle bleibt erhalten."), issue.Message);
+            Assert.Equal("einzige Kopie", Text(a));
+            Assert.Equal(0, r.Fs.Calls(nameof(IFileSystem.DeleteFile)));
+            Assert.Equal(new[] { "a.txt:13" }, TempTree.Snapshot(t.P("quelle")));
         }
 
         [Fact]
