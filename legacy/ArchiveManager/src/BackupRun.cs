@@ -212,6 +212,21 @@ namespace ToxArchiv
             foreach (var d in cs.Deleted)
                 if (!d.Online) plan(d.Rel, d.Size, d.WriteTime);   // Platzhalter lag nie in aktuell
 
+            // Neue Datei, deren Pfad in aktuell schon belegt ist (Löschung eines Abgleichs ausstehend,
+            // Datei von Hand abgelegt …): die vorhandene Datei erst versionieren, nie überschreiben –
+            // sonst zeigte ein älterer Stand auf einmal auf den neuen Inhalt.
+            var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var n in cs.New)
+            {
+                uint attr; long size, wt; int e;
+                if (plannedRels.Contains(n.Rel)) continue;
+                if (!Native.GetInfo(Full(akt, n.Rel), out attr, out size, out wt, out e) || (attr & 0x10) != 0) continue;
+                if (SameVersion(size, wt, n.Size, n.WriteTime)) continue;   // genau diese Fassung liegt schon dort
+                // Platz in versionen/<Stempel> schon belegt (fortgesetzter Lauf): diesmal nicht kopieren
+                if (Native.Exists(Full(ver, n.Rel))) { blocked.Add(n.Rel); continue; }
+                plan(n.Rel, size, wt);
+            }
+
             Count(cs, sc, rep);
 
             // 9. Probelauf: nur berichten
@@ -227,48 +242,21 @@ namespace ToxArchiv
 
             // 5. Verschiebeliste sichern, dann versionieren
             if (planned.Count > 0) WriteAtomic(openPath, s => MoveJournal.Write(s, planned));
-            var journal = new List<MoveRecord>();
             var moveFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
-            foreach (var grp in ByPrefix(planned, m => m.Rel))
-            {
-                var toMove = new List<MoveRecord>();
-                foreach (var m in grp.Value)
-                {
-                    string a = Full(akt, m.Rel), v = Full(ver, m.Rel);
-                    uint attr; long size, wt; int e;
-                    bool inAkt = Native.GetInfo(a, out attr, out size, out wt, out e);
-                    bool inVer = Native.Exists(v);
-                    if (inAkt && (!inVer || SameVersion(size, wt, m.Size, m.WriteTime)))
-                        toMove.Add(m);       // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
-                    else if (inVer)
-                        journal.Add(m);      // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
-                    else
-                        rep.Warnings.Add(L.F("Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}", m.Rel));
-                }
-                if (toMove.Count == 0) continue;
-                var lines = new List<string>();
-                foreach (var m in toMove) lines.Add(Strip(m.Rel));
-                var r = RunRclone(rc, p, listPath, lines, "move",
-                    Path.Combine(akt, grp.Key), Path.Combine(ver, grp.Key), rep);
-                // Ergebnis am Dateisystem prüfen, nicht nur an der Meldung von rclone
-                foreach (var m in toMove)
-                {
-                    if (!Native.Exists(Full(akt, m.Rel)) && Native.Exists(Full(ver, m.Rel))) journal.Add(m);
-                    else
-                    {
-                        moveFailed.Add(m.Rel);
-                        rep.Warnings.Add(L.F("Bisherige Fassung nicht versioniert, sie bleibt in „aktuell“: {0}", m.Rel));
-                    }
-                }
-            }
+            var journal = MoveToVersions(rc, p, listPath, akt, ver, planned, moveFailed, rep);
             rep.Versioned = journal.Count;
             if (o.FailAfter == "move") throw new RunFailed("FailAfter=move");
 
             // 6. Neue und geänderte Dateien kopieren
             var newIdx = new StateIndex { Stamp = rep.Stamp };
             var toCopy = new List<IndexEntry>();
-            toCopy.AddRange(cs.New);
+            foreach (var n in cs.New)
+            {
+                // Pfad noch von einer nicht versionierten Datei belegt: nicht überschreiben, nächster Lauf
+                if (blocked.Contains(n.Rel)) rep.Warnings.Add(L.F("Datei nicht übertragen: {0}", n.Rel));
+                else if (!moveFailed.Contains(n.Rel)) toCopy.Add(n);
+            }
             foreach (var n in cs.Changed)
             {
                 var old = cs.LastOf(n.Rel);
@@ -350,8 +338,9 @@ namespace ToxArchiv
             string markPath = Path.Combine(state, FullMark);
             string akt = Path.Combine(root, TargetLayout.Current);
 
-            // letzter Stand; fehlt er (erster Lauf, Datenordner geleert), ist alles neu
-            StateIndex last = ReadLast(lastPath);
+            // letzter Stand; fehlt er lokal (Datenordner geleert), gilt der neueste Stand im Ziel – für die
+            // Untergrenze des Stempels, Prüfsummen, Journalzeiten und Zählung. Fehlt auch der: erster Lauf.
+            StateIndex last = ReadLast(lastPath) ?? ReadNewestTargetStand(root, rep);
             var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
 
             // Stempel: abgebrochener Abgleichlauf, sonst abgebrochener regulärer Lauf (dessen schon
@@ -389,13 +378,39 @@ namespace ToxArchiv
             WriteAtomic(markPath, s => { var b = Encoding.UTF8.GetBytes(rep.Stamp); s.Write(b, 0, b.Length); });
 
             var nowFiles = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach (var n in sc.Now) if (!n.Online) nowFiles[n.Rel] = n;
+            var nowAll = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var n in sc.Now)
+            {
+                nowAll.Add(n.Rel);
+                if (!n.Online) nowFiles[n.Rel] = n;
+            }
+
+            // Fasst der Abgleich diesen Pfad in aktuell an? Nein bei Quellen ohne Abgleich und bei allem,
+            // was die Filterdatei ausschließt: Muster (Datenmüll steht dort nicht als Muster), Platzhalter,
+            // übersprungene Dateien/Ordner und nicht lesbare Ordner.
+            var synced = new Dictionary<string, Source>(StringComparer.OrdinalIgnoreCase);
+            foreach (var src in sc.Sources) if (src.Readable && !src.Unreadable.Contains("")) synced[src.Name] = src;
+            var patterns = new ExcludeRules(job.Excludes, false, null);
+            Func<string, bool> touchedBySync = rel =>
+            {
+                Source src;
+                if (!synced.TryGetValue(Prefix(rel), out src)) return false;
+                if (nowAll.Contains(rel) && !nowFiles.ContainsKey(rel)) return false;    // Platzhalter
+                string r = Strip(rel);
+                if (patterns.Matches(r, false, null)) return false;
+                foreach (var x in src.Skipped)
+                    if (x.EndsWith("/") ? r.StartsWith(x, StringComparison.OrdinalIgnoreCase) : string.Equals(r, x, StringComparison.OrdinalIgnoreCase)) return false;
+                foreach (var x in src.Unreadable)
+                    if (r.StartsWith(x, StringComparison.OrdinalIgnoreCase)) return false;
+                return true;
+            };
 
             // Fortsetzung: Was schon in versionen/<Stempel> liegt, ist die gesicherte Fassung des
             // letzten Stands. Liegt unter demselben Pfad in aktuell eine andere Datei (Fassung des
-            // abgebrochenen Laufs, nie in einem Stand), würde rclone sie beim Abgleich auf die gesicherte
-            // Fassung verschieben und diese überschreiben. Solche Dateien vorher entfernen; bleiben darf
-            // nur, was genau der jetzigen Quelle entspricht (rclone fasst es dann nicht an).
+            // abgebrochenen Laufs, nie in einem Stand) und fasst der Abgleich sie an, würde rclone sie auf
+            // die gesicherte Fassung verschieben und diese überschreiben. Nur solche Dateien vorher
+            // entfernen; was genau der jetzigen Quelle entspricht oder vom Abgleich ausgenommen ist
+            // (Platzhalter, nicht lesbarer Ordner …), bleibt – es kann die einzige lesbare Kopie sein.
             if (Native.Exists(ver))
                 foreach (var v in ListFiles(ver))
                 {
@@ -404,12 +419,30 @@ namespace ToxArchiv
                     if (!Native.GetInfo(a, out attr, out size, out wt, out e) || (attr & 0x10) != 0) continue;
                     IndexEntry n;
                     if (nowFiles.TryGetValue(v.Key, out n) && n.Size == size && n.WriteTime == wt) continue;
+                    if (!touchedBySync(v.Key)) continue;
                     if (!Native.DeleteFile(a, out e))
                         throw new RunFailed(L.F("Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})", v.Key, Native.ErrText(e)));
                 }
 
-            // Abgleich je Quelle
             var rc = new Rclone(BackupPaths.Rclone, Path.Combine(BackupPaths.DataDir, "rclone.conf"));
+
+            // Quellen, die nicht mehr zum Auftrag gehören: ihre Fassungen wie gelöschte Dateien versionieren
+            // (der Abgleich fasst aktuell/<Q> solcher Quellen nicht an)
+            var removed = new List<MoveRecord>();
+            foreach (var lo in lastFiles.Values)
+            {
+                bool known = false;
+                foreach (var src in sc.Sources) if (string.Equals(src.Name, Prefix(lo.Rel), StringComparison.OrdinalIgnoreCase)) { known = true; break; }
+                if (!known && !lo.Online) removed.Add(new MoveRecord { Stamp = rep.Stamp, Rel = lo.Rel, Size = lo.Size, WriteTime = lo.WriteTime });
+            }
+            if (removed.Count > 0)
+            {
+                p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
+                // Ergebnis zählt über das Auflisten von versionen/<Stempel> unten; Fehlschläge bleiben in aktuell
+                MoveToVersions(rc, p, Path.Combine(state, ListFile), akt, ver, removed, new HashSet<string>(StringComparer.OrdinalIgnoreCase), rep);
+            }
+
+            // Abgleich je Quelle
             string filterPath = Path.Combine(state, FilterFile);
             var failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Gleiche Ziel mit der Quelle ab …");
@@ -482,10 +515,9 @@ namespace ToxArchiv
 
             // Erfolg am Dateisystem prüfen: Im Stand steht nur, was genau so in aktuell liegt
             var dirs = new Dictionary<string, Dictionary<string, FsEntry>>(StringComparer.OrdinalIgnoreCase);
-            var newIdx = new StateIndex { Stamp = rep.Stamp };
-            foreach (var c in cand)
+            // Liegt genau diese Fassung in aktuell? (Native.List je Ordner, zwischengespeichert)
+            Func<IndexEntry, bool> inAkt = c =>
             {
-                if (p.Cancel) throw new OperationCanceledException();
                 int i = c.Rel.LastIndexOf('/');
                 string d = c.Rel.Substring(0, i), name = c.Rel.Substring(i + 1);
                 Dictionary<string, FsEntry> map;
@@ -497,10 +529,29 @@ namespace ToxArchiv
                     dirs[d] = map;
                 }
                 FsEntry a;
-                if (map.TryGetValue(name, out a) && !a.IsDir && SameVersion(a.Size, a.WriteTime, c.Size, c.WriteTime))
-                    newIdx.Files[c.Rel] = c;
+                return map.TryGetValue(name, out a) && !a.IsDir && SameVersion(a.Size, a.WriteTime, c.Size, c.WriteTime);
+            };
+            var newIdx = new StateIndex { Stamp = rep.Stamp };
+            foreach (var c in cand)
+            {
+                if (p.Cancel) throw new OperationCanceledException();
+                if (inAkt(c)) newIdx.Files[c.Rel] = c;
                 else if (!failed.Contains(c.Rel))
                     rep.Warnings.Add(L.F("In „aktuell“ fehlt die erwartete Fassung, sie steht nicht im Stand: {0}", c.Rel));
+            }
+
+            // Fassungen des letzten Stands, die dieser Lauf weder ersetzt noch versioniert hat, die aber
+            // noch genau so in aktuell liegen (rclone löscht nach einem Dateifehler gar nichts; nicht
+            // verschiebbare Dateien entfernter Quellen; geänderte Datei, deren Übertragung scheiterte):
+            // bleiben im Stand, wie die nicht verschobenen im regulären Lauf. Sonst zeigte kein Stand mehr
+            // auf sie, und eine spätere neue Datei unter demselben Pfad überschriebe sie unversioniert.
+            // Der nächste Lauf versioniert sie.
+            foreach (var lo in lastFiles.Values)
+            {
+                if (lo.Online || newIdx.Files.ContainsKey(lo.Rel) || journalRels.Contains(lo.Rel) || !inAkt(lo)) continue;
+                newIdx.Files[lo.Rel] = lo;
+                if (!nowAll.Contains(lo.Rel))
+                    rep.Warnings.Add(L.F("Löschung steht aus, die Datei bleibt bis zum nächsten Lauf in „aktuell“: {0}", lo.Rel));
             }
 
             // Prüfsummen: aus dem letzten Stand, wenn Größe und Zeit gleich sind, sonst aus der Quelle
@@ -601,6 +652,76 @@ namespace ToxArchiv
             foreach (var n in cs.New) rep.Planned.Add("+ " + n.Rel);
             foreach (var n in cs.Changed) rep.Planned.Add("* " + n.Rel);
             foreach (var d in cs.Deleted) rep.Planned.Add("- " + d.Rel);
+        }
+
+        // Verschiebt die geplanten Fassungen aus aktuell nach versionen/<Stempel> (je Quelle ein
+        // rclone move) und prüft das Ergebnis am Dateisystem. Rückgabe: tatsächlich verschoben
+        // (auch schon von einem abgebrochenen Lauf); nicht verschobene stehen in moveFailed.
+        static List<MoveRecord> MoveToVersions(Rclone rc, Progress p, string listPath, string akt, string ver,
+            List<MoveRecord> planned, HashSet<string> moveFailed, RunReport rep)
+        {
+            var journal = new List<MoveRecord>();
+            foreach (var grp in ByPrefix(planned, m => m.Rel))
+            {
+                var toMove = new List<MoveRecord>();
+                foreach (var m in grp.Value)
+                {
+                    string a = Full(akt, m.Rel), v = Full(ver, m.Rel);
+                    uint attr; long size, wt; int e;
+                    bool inAkt = Native.GetInfo(a, out attr, out size, out wt, out e);
+                    bool inVer = Native.Exists(v);
+                    if (inAkt && (!inVer || SameVersion(size, wt, m.Size, m.WriteTime)))
+                        toMove.Add(m);       // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
+                    else if (inVer)
+                        journal.Add(m);      // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
+                    else
+                        rep.Warnings.Add(L.F("Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}", m.Rel));
+                }
+                if (toMove.Count == 0) continue;
+                var lines = new List<string>();
+                foreach (var m in toMove) lines.Add(Strip(m.Rel));
+                RunRclone(rc, p, listPath, lines, "move", Path.Combine(akt, grp.Key), Path.Combine(ver, grp.Key), rep);
+                // Ergebnis am Dateisystem prüfen, nicht nur an der Meldung von rclone
+                foreach (var m in toMove)
+                {
+                    if (!Native.Exists(Full(akt, m.Rel)) && Native.Exists(Full(ver, m.Rel))) journal.Add(m);
+                    else
+                    {
+                        moveFailed.Add(m.Rel);
+                        rep.Warnings.Add(L.F("Bisherige Fassung nicht versioniert, sie bleibt in „aktuell“: {0}", m.Rel));
+                    }
+                }
+            }
+            return journal;
+        }
+
+        // Neuester Stand im Ziel (_archivemanager/staende); null = keiner lesbar.
+        static StateIndex ReadNewestTargetStand(string root, RunReport rep)
+        {
+            string dir = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
+            if (!Directory.Exists(dir)) return null;
+            var names = new List<string>();
+            foreach (var f in Directory.GetFiles(dir))
+            {
+                string n = Path.GetFileName(f);
+                DateTime dt;
+                if (n.EndsWith(".tsv.gz", StringComparison.OrdinalIgnoreCase)
+                    && DateTime.TryParseExact(n.Substring(0, n.Length - 7), StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                    names.Add(n);
+            }
+            names.Sort(StringComparer.Ordinal);
+            for (int i = names.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    using (var f = File.OpenRead(Path.Combine(dir, names[i]))) return StateIndex.Read(f);
+                }
+                catch (Exception ex)
+                {
+                    rep.Warnings.Add(L.F("Stand im Ziel nicht lesbar: {0} ({1})", names[i], ex.Message));
+                }
+            }
+            return null;
         }
 
         // Abschluss: erst das Ziel (Stand, Journal, LIESMICH), dann lokal (letzter.tsv.gz, offen.tsv)
