@@ -34,20 +34,37 @@ build.cmd
 
 Ergebnis: `CSS ArchiveManager.exe` (eine Datei) im Projektordner.
 
-## Sichern (Vorschau, Kommandozeile)
+## Sichern
 
-Vorschau auf die Sicherung: Noch ohne Oberfläche, nur über die Kommandozeile. Sie kopiert Quellordner mit Hilfe von [rclone](https://rclone.org) in ein Ziel und hebt dabei ältere Fassungen geänderter und gelöschter Dateien auf. rclone wird von `build.cmd` (bzw. `tools\get-tools.ps1`) geladen, per Prüfsumme geprüft und als `tools\rclone.exe` neben die exe gelegt; es ist nicht Teil des Repositorys.
+Der Bereich **Sichern** (Umschaltung `Prüfen | Sichern` oben im Hauptfenster) kopiert Quellordner mit Hilfe von [rclone](https://rclone.org) in ein oder mehrere Ziele. rclone wird von `build.cmd` (bzw. `tools\get-tools.ps1`) geladen, per Prüfsumme geprüft und als `tools\rclone.exe` neben die exe gelegt; es ist nicht Teil des Repositorys. Alles lässt sich über die Oberfläche bedienen, die Kommandozeile (siehe unten) ist ein zweiter Weg zu denselben Aufträgen.
 
-Die Aufträge stehen in `jobs.json` im Datenordner `%APPDATA%\CSS ArchiveManager` (mit `data=<Ordner>` lässt sich ein anderer Ordner nehmen). Beispiel mit Platzhalterpfaden:
+**Bedienung**
+
+- **Neu …** legt einen Auftrag an: Name, Quellen, Ziele, Ausschlüsse, Optionen. **Ziel hinzufügen** öffnet den Assistenten (Art, Ort, Ablageart, Verbindungstest, Name). Ein Ziel lässt sich nach dem Speichern nicht umbiegen; ein anderer Ort ist ein neues Ziel.
+- Die Auftragsliste zeigt je Ziel den Zustand (in Ordnung, Warnungen, Fehler, Anmeldung abgelaufen, Ziel nicht erreichbar, läuft, wartet, noch nie gesichert). **Jetzt sichern**, **Probelauf** (zeigt die geplanten Änderungen, schreibt nichts) und **Abgleichlauf** (Ziel vollständig mit der Quelle abgleichen) wirken auf die Auswahl; Läufe laufen nacheinander (Warteschlange), je Windows-Benutzer nur einer zugleich, auch zusammen mit `--cli job`. Abbrechen ist gefahrlos, der nächste Lauf setzt fort.
+- **Verlauf** und Protokolle je Ziel, **Ziel öffnen** (Explorer bzw. Webseite des Anbieters), **Verbundene Konten …** (Cloud-Konten neu anmelden oder abmelden).
+- Löschen eines Auftrags löscht nie Daten an den Zielen.
+
+**Zielarten:** lokaler Ordner, Netzlaufwerk (ein Laufwerksbuchstabe wird in den UNC-Pfad umgeschrieben), Dropbox, OneDrive (privat und geschäftlich) und Google Drive. Cloud-Ziele melden sich im Browser an; für Google Drive führt der Assistent durch das Anlegen einer eigenen Client-ID (empfohlen, weil rclones gemeinsame ID 2026 eingestellt wird). Die Anmeldedaten liegen verschlüsselt im Datenordner (Kennwort zufällig, per Windows-Benutzerschutz abgelegt). Es gibt keine Verschlüsselung der Dateien selbst: Bei Cloud-Zielen kann der Anbieter sie lesen.
+
+**Ablagearten** (je Ziel wählbar)
+
+- **mit Zeitreise:** das Ziel hält den aktuellen Stand und hebt ältere Fassungen geänderter und gelöschter Dateien auf (Aufbau unten).
+- **Spiegel:** das Ziel ist eine genaue Lesekopie: `<Ziel>\<Quellname>\…`, dazu nur die Datei `_ArchiveManager-Spiegel.txt`. In der Quelle Gelöschtes wird am Ziel gelöscht, es gibt keine Versionen. **Ein Spiegel ist keine Sicherung:** Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch im Spiegel so. Für Cloud-Spiegel den Ordner beim Anbieter nur mit Leserechten teilen. Ein Auftrag ohne Ziel mit Zeitreise zeigt dazu einen Hinweis.
+
+**Vergleichsansicht:** „Vergleichen …“ auf einer Zielzeile zeigt Quelle und aktuellen Stand am Ziel nebeneinander (gleich, nur Quelle, nur Ziel, verschieden; Größe und Zeit mit 2 s Toleranz, kein Inhaltsvergleich). Die Ansicht liest nur. **Kopie holen** (F5) kopiert markierte Dateien oder Ordner vom Ziel in einen wählbaren lokalen Ordner, der nicht in einer Quelle und nicht im Ziel liegen darf; vorhandene Dateien werden nie überschrieben (neuer Name mit „ (2)“).
+
+**Datenordner:** `%APPDATA%\CSS ArchiveManager` (mit `data=<Ordner>` lässt sich ein anderer nehmen) enthält `jobs.json` (Aufträge), `konten.json` (Cloud-Konten ohne Anmeldedaten), `rclone.conf` und `rclone.pass` (Cloud-Anmeldungen, verschlüsselt), `rclone-lokal.conf`, den lokalen Stand je Ziel (`stand\`) und die Protokolle (`protokolle\<Auftrags-Id>\`). Aufträge lassen sich in der Oberfläche anlegen; die Datei kann auch von Hand geschrieben werden. Beispiel mit Platzhalterpfaden (`Kind`: `Local`, `Network`, `Dropbox`, `OneDrive`, `GoogleDrive`; `Mode`: `TimeTravel` oder `Mirror`; bei Cloud-Zielen ist `Remote` der Name des Kontos in der Konfiguration und `Path` der Ordner beim Anbieter, die Anmeldung selbst gehört in den Assistenten):
 
 ```json
 [
   {
     "Id": "a1b2c3d4",
     "Name": "Archiv",
-    "Sources": [ "D:\\Archiv" ],
-    "Targets": [ { "Id": "e5f6a7b8", "Name": "USB", "Path": "E:\\Sicherung" } ],
-    "Format": "Files",
+    "Sources": [ { "Path": "D:\\Archiv", "Name": "Archiv" } ],
+    "Targets": [
+      { "Id": "e5f6a7b8", "Name": "USB", "Path": "E:\\Sicherung", "Kind": "Local", "Remote": "", "Mode": "TimeTravel" }
+    ],
     "Direction": "OneWay",
     "Excludes": [],
     "ExcludeJunk": true,
@@ -58,7 +75,9 @@ Die Aufträge stehen in `jobs.json` im Datenordner `%APPDATA%\CSS ArchiveManager
 ]
 ```
 
-Aufruf:
+Dateien aus Version 1.7 (Quellen als Pfadtexte, Ziele ohne `Kind`) liest das Programm weiter.
+
+**Kommandozeile**
 
 ```
 "CSS ArchiveManager.exe" --cli job <Name|Id> [ziel=<Name|Id>] [full=1] [dryrun=1] [data=<Ordner>] [lang=de|en]
@@ -68,7 +87,7 @@ Aufruf:
 - `dryrun=1`: Probelauf, es wird nichts geschrieben; das Protokoll listet die geplanten Änderungen.
 - `full=1`: Abgleichlauf (Ziel wird mit der Quelle abgeglichen). Ein Abgleich läuft auch von selbst, wenn noch kein lokaler Stand existiert oder ein abgebrochener Abgleich fortgesetzt wird.
 - Die Pfade der Protokolle werden auf stdout ausgegeben.
-- Jeder Auftrag braucht einen eigenen Zielordner: `_archivemanager\job.txt` hält fest, zu welchem Auftrag ein Ziel gehört; ein anderer Auftrag bricht dort ab (Rückgabewert 13), ohne etwas zu verändern.
+- Jeder Auftrag braucht einen eigenen Zielordner: `_archivemanager\job.txt` (Spiegel: `_ArchiveManager-Spiegel.txt`) hält fest, zu welchem Auftrag ein Ziel gehört; ein anderer Auftrag bricht dort ab (Rückgabewert 13), ohne etwas zu verändern.
 
 Rückgabewerte:
 
@@ -79,9 +98,15 @@ Rückgabewerte:
 | 4 | `tools\rclone.exe` fehlt |
 | 5 | `jobs.json` ist nicht lesbar |
 | 13 | mindestens ein Ziel mit Warnungen oder Fehlern |
-| 14 | mindestens ein Ziel nicht erreichbar (hat Vorrang vor 13); dann wird nichts verändert |
+| 14 | mindestens ein Ziel nicht erreichbar |
+| 15 | es läuft bereits ein Lauf (Oberfläche oder Kommandozeile) |
+| 16 | Anmeldung abgelaufen oder fehlt (z. B. anderer Windows-Benutzer): in der Oberfläche „Neu anmelden“ |
+| 17 | Speicher beim Anbieter voll |
+| 18 | vom Unternehmen gesperrt (Firmenkonto) |
 
-Aufbau des Ziels (die Ordnernamen sind immer deutsch):
+Bei mehreren Zielen gilt der wichtigste Wert in der Reihenfolge 16 > 17 > 18 > 14 > 15 > 13 > 0; ein nicht erreichbares oder gesperrtes Ziel wird nicht verändert.
+
+Aufbau des Ziels mit Zeitreise (die Ordnernamen sind immer deutsch):
 
 ```
 <Ziel>\aktuell\<Quelle>\…               aktueller Stand
@@ -93,8 +118,7 @@ Aufbau des Ziels (die Ordnernamen sind immer deutsch):
 <Ziel>\LIESMICH.txt                     Erklärung zum Wiederherstellen ohne Programm
 ```
 
-Protokolle liegen außerdem lokal unter `<Datenordner>\protokolle\<Auftrags-Id>\`.
-
+Protokolle liegen außerdem lokal unter `<Datenordner>\protokolle\<Auftrags-Id>\`; bei Spiegeln nur dort. Eine Anleitung zum Prüfen mit echten Cloud-Konten steht in `docs\Pruefliste-Cloud-Ziele.md`.
 ## Sprachdateien
 
 Die Texte stehen in `lang\<Sprache>.txt` (Format `Nummer<TAB>Text`) und werden beim Bauen in die exe eingebettet. Nach Änderungen an deutschen Texten im Quelltext:
