@@ -58,6 +58,21 @@ namespace ToxArchiv
             Sources.Add(src);
             return src;
         }
+
+        /// <summary>Tiefe Kopie mit denselben Ids und Namen (Quellnamen bleiben stabil): Das Auftragsfenster arbeitet auf der
+        /// Kopie, damit ein wartender Lauf, der das lebende Objekt hält, nichts Halbfertiges sieht.</summary>
+        public BackupJob Clone()
+        {
+            var c = new BackupJob
+            {
+                Id = Id, Name = Name, Direction = Direction, Excludes = new List<string>(Excludes),
+                ExcludeJunk = ExcludeJunk, DownloadOnline = DownloadOnline, Hash = Hash, Active = Active,
+            };
+            foreach (var s in Sources) c.Sources.Add(new BackupSource { Path = s.Path, Name = s.Name });
+            foreach (var t in Targets)
+                c.Targets.Add(new BackupTarget { Id = t.Id, Name = t.Name, Path = t.Path, Kind = t.Kind, Remote = t.Remote, Mode = t.Mode });
+            return c;
+        }
     }
 
     /// <summary>Liest Quellen als Objekte oder (alte Dateien) als einfache Pfadtexte.</summary>
