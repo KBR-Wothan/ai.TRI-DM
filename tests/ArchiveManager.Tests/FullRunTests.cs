@@ -50,7 +50,7 @@ namespace ToxArchiv.Tests
         BackupJob Job()
         {
             var j = new BackupJob { Name = "Test", Hash = true };
-            j.Sources.Add(src);
+            j.AddSource(src);
             j.Targets.Add(target);
             return j;
         }
@@ -538,11 +538,11 @@ namespace ToxArchiv.Tests
             dir.Make(@"q2\Extra\u\f.txt", "f");
             Src("a.txt", "a", M1);
             var job = Job();
-            job.Sources.Add(s2);
+            job.AddSource(s2);
             AssertOk(Run(job, 1));
             Assert.Equal("extra", File.ReadAllText(Akt(@"Extra\e.txt")));
 
-            job.Sources.Remove(s2);
+            job.Sources.RemoveAll(x => x.Path == s2);
             var r = Run(job, 2, full: true);
             AssertOk(r);
             Assert.False(File.Exists(Akt(@"Extra\e.txt")));

@@ -43,7 +43,7 @@ namespace ToxArchiv.Tests
         BackupJob Job(params string[] sources)
         {
             var j = new BackupJob { Name = "Test", Hash = true };
-            j.Sources.AddRange(sources.Length == 0 ? new[] { src } : sources);
+            foreach (string s in sources.Length == 0 ? new[] { src } : sources) j.AddSource(s);
             j.Targets.Add(target);
             return j;
         }
@@ -178,6 +178,17 @@ namespace ToxArchiv.Tests
             Assert.False(Stand(2).Files.ContainsKey("Docs/a.txt"));
             Assert.Single(Journal(2));
             Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+        }
+
+        [Fact]
+        public void Run_UsesStoredSourceName()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            job.Sources[0].Name = "Eigen";
+            AssertOk(Run(job, 1));
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Eigen\a.txt")));
+            Assert.False(Directory.Exists(Akt("Docs")));
         }
 
         [Fact]
@@ -827,7 +838,7 @@ namespace ToxArchiv.Tests
             File.SetLastWriteTime(Path.Combine(src2, "x.txt"), M1);
             t = new BackupTarget { Name = "Z", Path = dst };
             var j = new BackupJob { Name = "Fremd", Hash = true };
-            j.Sources.Add(src2);
+            j.AddSource(src2);
             j.Targets.Add(t);
             return j;
         }
