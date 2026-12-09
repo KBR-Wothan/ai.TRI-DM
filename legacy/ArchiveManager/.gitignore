@@ -9,6 +9,9 @@ publish/
 *.ini
 *.csv
 *.sha256
+abkuerzungen*.txt
+Abkürzungen*.txt
+Abbreviations*.txt
 Quarantäne/
 Quarantaene/
 
