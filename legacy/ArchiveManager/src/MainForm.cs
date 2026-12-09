@@ -97,6 +97,17 @@ namespace ToxArchiv
             }
         }
 
+        /// <summary>Dialog mit Windows-Titelleiste vollständig aufnehmen: DrawToBitmap zeichnet den Rahmen mit, daher ein Bild
+        /// in Fenstergröße (mit ClientSize fehlte unten die Knopfleiste). Nur dieses Fenster, nie der Bildschirm.</summary>
+        static void SaveDialogShot(Form f, string file)
+        {
+            using (var bmp = new Bitmap(f.Width, f.Height))
+            {
+                f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.Size));
+                bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, int flags);
 
@@ -2465,6 +2476,21 @@ namespace ToxArchiv
                             var t2 = new System.Windows.Forms.Timer();
                             t2.Interval = 700;
                             t2.Tick += delegate { t2.Stop(); SaveShot(d, ShotFile); d.Close(); };
+                            t2.Start();
+                        };
+                        d.ShowDialog(this);
+                        d.Dispose();
+                    }
+                    else if (ShotDialog != null && (ShotDialog == @"ziel" || ShotDialog.StartsWith(@"ziel:") || ShotDialog == @"konten"))
+                    {
+                        // Testmodus (nur mit data=<Testordner>, siehe Program): Zielassistent (ziel, ziel:ort|konto|ordner|ablage|test|name),
+                        // Anmeldefenster im Wartezustand bzw. mit Frage (ziel:login, ziel:frage) – ohne rclone-Aufruf –, Verbundene Konten
+                        Form d = ShotDialog == @"konten" ? new AccountsForm() : TargetWizard.ForShot(ShotDialog);
+                        d.Shown += delegate
+                        {
+                            var t2 = new System.Windows.Forms.Timer();
+                            t2.Interval = 700;
+                            t2.Tick += delegate { t2.Stop(); SaveDialogShot(d, ShotFile); d.Close(); };
                             t2.Start();
                         };
                         d.ShowDialog(this);

@@ -1048,3 +1048,128 @@
 1700	The target folder contains a backup with time travel ({0}) – please choose a separate target folder.
 1703	Two sources have the same name “{0}” – please remove one of them from the job and add it again.
 1704	History not written: {0}
+1708	Connected accounts
+1709	Each account is a stored sign-in with a provider and can be used for several targets. Removing a target or deleting a job keeps the sign-in.
+1710	Account
+1711	Provider
+1712	Used by
+1713	“Sign out” deletes the sign-in stored on this computer. Also revoke the access at the provider: in your account settings under connected apps (rclone).
+1714	Sign in again …
+1715	Signs the selected account in again in the browser, e.g. when the sign-in has expired or was revoked. Targets and backups stay unchanged.
+1716	Sign out
+1717	Deletes the stored sign-in of the selected account. Only for accounts that no target uses any more.
+1718	The account list is not readable:
+1719	The jobs are not readable – signing out is therefore not possible:
+1720	no target
+1721	No account connected yet. An account is created when adding a target at Dropbox, OneDrive or Google Drive.
+1722	“{0}” is not used by any target and can be signed out.
+1723	“{0}” is used by {1} target(s). To sign out, first remove these targets from their jobs.
+1724	Sign out account “{0}” ({1})?
+1725	The stored sign-in will be deleted. You can also revoke the access at the provider.
+1726	The account could not be signed out:
+1727	The account list could not be saved:
+1728	Sign in again
+1729	Sign in account
+1730	Sign-in to {0}
+1731	Next
+1732	rclone asks (original text):
+1733	The sign-in did not succeed.
+1734	Removing the started sign-in …
+1735	The started sign-in could not be removed:
+1736	Please sign in in the browser …
+1737	Please wait …
+1738	The browser shows the sign-in page of {0}. After signing in and granting access to rclone, this continues by itself.
+1739	If no browser opens or the sign-in was aborted there, choose “Cancel” here and try again.
+1740	rclone is preparing the sign-in.
+1741	rclone reports:
+1742	Yes
+1743	No
+1744	rclone's shared client ID will be retired in 2026; sign-ins with it are throttled and may then stop working.
+1745	“Yes”: continue with the shared client ID anyway. “No”: enter your own client ID and client secret here.
+1746	Your own client ID (created at the provider).
+1747	The client secret of your own client ID. It is stored encrypted.
+1748	Please choose the drive to back up to (e.g. personal or business).
+1749	rclone found this drive. Is it the right one?
+1750	rclone needs one more detail for the sign-in.
+1752	The test file could not be read back unchanged: {0}
+1753	Connection test cancelled.
+1754	Please enter a name.
+1755	The name must not contain / or \\ and must not be . or ..
+1756	The rclone configuration is not readable.
+1757	Local drive or folder
+1758	Add target
+1759	Next >
+1760	< Back
+1761	A hard disk, a USB drive or a folder on this computer.
+1762	A share on the network (NAS, server) – as a UNC path or a mapped drive.
+1763	Sign in in the browser, then choose a folder in Dropbox.
+1764	Personal or business: sign in in the browser, then choose a folder.
+1765	Sign in in the browser, then choose a folder. Your own client ID is strongly recommended.
+1766	Browse …
+1767	Sign in a new account
+1768	Account name:
+1769	The account appears under this name in the list “Connected accounts” and for further targets.
+1770	Detailed guide (English):
+1771	Advanced: use your own client ID
+1772	Only needed if you registered your own app with the provider. Otherwise rclone signs in with its built-in ID.
+1773	Client ID:
+1774	Client secret:
+1775	Stored only encrypted and never passed on a command line.
+1776	Sign in …
+1777	Continue without your own client ID anyway …
+1778	New folder …
+1779	Refresh
+1780	With time travel (recommended)
+1781	Mirror
+1782	The target always holds the current state under “aktuell”. Changed and deleted files are kept under “versionen” – older versions can be retrieved as well.
+1783	An exact read-only copy: each source is a folder directly in the target folder. Whatever is deleted in the source is deleted at the target too; there are no older versions.
+1784	A mirror is not a backup: whatever is deleted or damaged in the source will be the same in the mirror after the next run.
+1785	Tip:
+1786	Share the folder at the provider with read permission only.
+1787	The program cannot enforce read-only access at the target.
+1788	The test creates the target folder if it is missing, writes a small test file, reads it back and deletes it again. Otherwise it changes nothing at the target.
+1789	Test again
+1790	Target name:
+1791	The target appears under this name in the job, in the list and in the logs.
+1792	The provider can read the files.
+1793	Step {0} of {1}
+1794	What kind of target?
+1795	How should the files be stored at the target?
+1796	This target already belongs to this job.
+1797	Which network share?
+1798	Which folder?
+1799	Type a UNC path (e.g. \\\\nas\\backup) or choose a folder on a network drive. A drive letter is saved as a UNC path because it is not always connected.
+1800	A folder on a hard disk or USB drive. If it is missing, the connection test creates it.
+1801	Choose target folder
+1802	Saved as: {0}
+1803	Please enter a complete path, e.g. E:\\Backup or \\\\nas\\backup.
+1804	Which account at {0}?
+1805	Choose an existing account or sign in a new one.
+1806	Google: rclone's shared client ID will be retired in 2026 and is throttled. With your own client ID (once, about 10 minutes):
+1807	Create a project in the Google Cloud Console.
+1808	Enable the “Google Drive API”.
+1809	Set up the OAuth consent screen: user type “External”.
+1810	Set the publishing status to “In production” – in the status “Testing”, sign-ins silently expire after 7 days.
+1811	Under “Credentials”, create an OAuth client ID of type “Desktop app”; enter the client ID and client secret here.
+1812	No account at {0} connected yet.
+1813	Please enter a name for the account.
+1814	Please enter your own client ID – or choose “Continue without your own client ID anyway …”.
+1815	Please enter your own client ID or switch off “Advanced”.
+1816	Which folder at {0}?
+1817	Account “{0}”: choose a folder or create one with “New folder …”. The folder should be used only for this backup.
+1818	Loading …
+1819	(not readable)
+1820	Please choose a folder below the top level.
+1821	Selected folder: /{0}
+1822	New folder
+1823	Name of the new folder in /{0}:
+1824	Connection test
+1825	Testing the connection …
+1826	Connection OK.
+1827	Target folder present, test file written, read and deleted again.
+1828	The connection test failed.
+1829	Target name
+1830	Location: {0}
+1831	Storage mode: {0}
+1832	with time travel
+1833	Another target of this job already has this name.
