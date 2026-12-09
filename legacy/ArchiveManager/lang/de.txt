@@ -1562,3 +1562,129 @@
 1705	BackupQueue
 1706	#CSAM-VERLAUF 1
 1707	verlauf.tsv
+1708	Verbundene Konten
+1709	Jedes Konto ist eine gespeicherte Anmeldung bei einem Anbieter und lässt sich für mehrere Ziele nutzen. Entfernt man ein Ziel oder löscht einen Auftrag, bleibt die Anmeldung erhalten.
+1710	Konto
+1711	Anbieter
+1712	Genutzt von
+1713	„Abmelden“ löscht die auf diesem Rechner gespeicherte Anmeldung. Den Zugriff zusätzlich beim Anbieter entziehen: in den Einstellungen Ihres Kontos unter den verbundenen Apps (rclone).
+1714	Neu anmelden …
+1715	Meldet das gewählte Konto im Browser erneut an, z. B. wenn die Anmeldung abgelaufen ist oder entzogen wurde. Ziele und Sicherungen bleiben unverändert.
+1716	Abmelden
+1717	Löscht die gespeicherte Anmeldung des gewählten Kontos. Nur für Konten, die kein Ziel mehr nutzt.
+1718	Die Kontenliste ist nicht lesbar:
+1719	Die Aufträge sind nicht lesbar – abmelden ist deshalb nicht möglich:
+1720	kein Ziel
+1721	Noch kein Konto verbunden. Ein Konto entsteht beim Hinzufügen eines Ziels bei Dropbox, OneDrive oder Google Drive.
+1722	„{0}“ nutzt kein Ziel und lässt sich abmelden.
+1723	„{0}“ wird von {1} Ziel(en) genutzt. Zum Abmelden erst diese Ziele aus ihren Aufträgen entfernen.
+1724	Konto „{0}“ ({1}) abmelden?
+1725	Die gespeicherte Anmeldung wird gelöscht. Den Zugriff können Sie zusätzlich beim Anbieter entziehen.
+1726	Das Konto ließ sich nicht abmelden:
+1727	Die Kontenliste ließ sich nicht speichern:
+1728	Neu anmelden
+1729	Konto anmelden
+1730	Anmeldung bei {0}
+1731	Weiter
+1732	rclone fragt (Originaltext):
+1733	Die Anmeldung ist nicht gelungen.
+1734	Die angefangene Anmeldung wird entfernt …
+1735	Die angefangene Anmeldung ließ sich nicht entfernen:
+1736	Bitte im Browser anmelden …
+1737	Bitte warten …
+1738	Der Browser zeigt die Anmeldeseite von {0}. Nach der Anmeldung und der Freigabe für rclone geht es hier von selbst weiter.
+1739	Öffnet sich kein Browser oder ist die Anmeldung dort abgebrochen, hier „Abbrechen“ wählen und es erneut versuchen.
+1740	rclone bereitet die Anmeldung vor.
+1741	rclone meldet:
+1742	Ja
+1743	Nein
+1744	Die gemeinsame Client-ID von rclone wird 2026 eingestellt; Anmeldungen damit werden gedrosselt und können dann aufhören zu funktionieren.
+1745	„Ja“: trotzdem mit der gemeinsamen Client-ID weiter. „Nein“: hier die eigene Client-ID und das Client-Geheimnis eintragen.
+1746	Die eigene Client-ID (beim Anbieter erzeugt).
+1747	Das Client-Geheimnis zur eigenen Client-ID. Es wird verschlüsselt gespeichert.
+1748	Bitte das Laufwerk wählen, auf dem gesichert werden soll (z. B. privat oder geschäftlich).
+1749	rclone hat dieses Laufwerk gefunden. Ist es das richtige?
+1750	rclone braucht für die Anmeldung noch eine Angabe.
+1751	--all
+1752	Die Testdatei ließ sich nicht unverändert zurücklesen: {0}
+1753	Verbindungstest abgebrochen.
+1754	Bitte einen Namen eingeben.
+1755	Der Name darf weder / noch \\ enthalten und nicht . oder .. sein.
+1756	Die rclone-Konfiguration ist nicht lesbar.
+1757	Lokales Laufwerk oder Ordner
+1758	Ziel hinzufügen
+1759	Weiter >
+1760	< Zurück
+1761	Eine Festplatte, ein USB-Laufwerk oder ein Ordner auf diesem Rechner.
+1762	Eine Freigabe im Netz (NAS, Server) – als UNC-Pfad oder verbundenes Laufwerk.
+1763	Anmeldung im Browser, dann einen Ordner in der Dropbox wählen.
+1764	Privat oder geschäftlich: Anmeldung im Browser, dann einen Ordner wählen.
+1765	Anmeldung im Browser, dann einen Ordner wählen. Eine eigene Client-ID wird dringend empfohlen.
+1766	Durchsuchen …
+1767	Neues Konto anmelden
+1768	Name des Kontos:
+1769	Unter diesem Namen erscheint das Konto in der Liste „Verbundene Konten“ und bei weiteren Zielen.
+1770	Ausführliche Anleitung (englisch):
+1771	Erweitert: eigene Client-ID verwenden
+1772	Nur nötig, wenn Sie beim Anbieter eine eigene App angelegt haben. Sonst meldet sich rclone mit seiner eingebauten Kennung an.
+1773	Client-ID:
+1774	Client-Geheimnis:
+1775	Wird nur verschlüsselt gespeichert und nie auf einer Kommandozeile übergeben.
+1776	Anmelden …
+1777	Trotzdem ohne eigene Client-ID weiter …
+1778	Neuer Ordner …
+1779	Aktualisieren
+1780	Mit Zeitreise (empfohlen)
+1781	Spiegel
+1782	Am Ziel liegt immer der aktuelle Stand unter „aktuell“. Geänderte und gelöschte Dateien bleiben unter „versionen“ erhalten – auch ältere Fassungen lassen sich zurückholen.
+1783	Eine genaue Lesekopie: Jede Quelle liegt als Ordner direkt im Zielordner. Was in der Quelle gelöscht wird, wird auch am Ziel gelöscht; ältere Fassungen gibt es nicht.
+1784	Ein Spiegel ist keine Sicherung: Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch im Spiegel so.
+1785	Tipp:
+1786	Den Ordner beim Anbieter nur mit Leserechten teilen.
+1787	Das Programm kann das Nur-Lesen am Ziel nicht erzwingen.
+1788	Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts.
+1789	Erneut testen
+1790	Name des Ziels:
+1791	Unter diesem Namen erscheint das Ziel im Auftrag, in der Liste und in den Protokollen.
+1792	Der Anbieter kann die Dateien lesen.
+1793	Schritt {0} von {1}
+1794	Welche Art von Ziel?
+1795	Wie soll am Ziel abgelegt werden?
+1796	Dieses Ziel gehört schon zu diesem Auftrag.
+1797	Welche Freigabe im Netz?
+1798	Welcher Ordner?
+1799	Einen UNC-Pfad eintippen (z. B. \\\\nas\\sicherung) oder einen Ordner auf einem Netzlaufwerk wählen. Ein Laufwerksbuchstabe wird als UNC-Pfad gespeichert, weil er nicht immer verbunden ist.
+1800	Ein Ordner auf einer Festplatte oder einem USB-Laufwerk. Fehlt er, legt ihn der Verbindungstest an.
+1801	Zielordner wählen
+1802	Gespeichert wird: {0}
+1803	Bitte einen vollständigen Pfad eingeben, z. B. E:\\Sicherung oder \\\\nas\\sicherung.
+1804	Mit welchem Konto bei {0}?
+1805	Vorhandenes Konto wählen oder ein neues anmelden.
+1806	Google: Die gemeinsame Client-ID von rclone wird 2026 eingestellt und ist gedrosselt. Mit einer eigenen Client-ID (einmalig, etwa 10 Minuten):
+1807	In der Google Cloud Console ein Projekt anlegen.
+1808	Die „Google Drive API“ aktivieren.
+1809	Den OAuth-Zustimmungsbildschirm einrichten: Nutzertyp „Extern“.
+1810	Den Status auf „In Produktion“ setzen – im Status „Testen“ laufen Anmeldungen nach 7 Tagen still ab.
+1811	Unter „Anmeldedaten“ eine OAuth-Client-ID vom Typ „Desktop-App“ erstellen; Client-ID und Clientschlüssel (Client-Geheimnis) hier eintragen.
+1812	Noch kein Konto bei {0} verbunden.
+1813	Bitte einen Namen für das Konto eingeben.
+1814	Bitte die eigene Client-ID eintragen – oder „Trotzdem ohne eigene Client-ID weiter …“ wählen.
+1815	Bitte die eigene Client-ID eintragen oder „Erweitert“ ausschalten.
+1816	Welcher Ordner bei {0}?
+1817	Konto „{0}“: einen Ordner wählen oder mit „Neuer Ordner …“ anlegen. Der Ordner sollte nur für diese Sicherung da sein.
+1818	Wird geladen …
+1819	(nicht lesbar)
+1820	Bitte einen Ordner unterhalb der obersten Ebene wählen.
+1821	Gewählter Ordner: /{0}
+1822	Neuer Ordner
+1823	Name des neuen Ordners in /{0}:
+1824	Verbindungstest
+1825	Verbindung wird getestet …
+1826	Verbindung in Ordnung.
+1827	Zielordner vorhanden, Testdatei geschrieben, gelesen und wieder gelöscht.
+1828	Der Verbindungstest ist fehlgeschlagen.
+1829	Name des Ziels
+1830	Ort: {0}
+1831	Ablageart: {0}
+1832	mit Zeitreise
+1833	Diesen Namen hat schon ein anderes Ziel des Auftrags.

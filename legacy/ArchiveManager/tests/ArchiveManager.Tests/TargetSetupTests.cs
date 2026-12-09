@@ -1,0 +1,548 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Xunit;
+
+namespace ToxArchiv.Tests
+{
+    /// <summary>Testbare Logik des Zielassistenten: Verbindungstest, UNC-Umschreibung, Antworten auf rclones Fragen,
+    /// Webadresse des Ziels, Anmeldung (neu / neu anmelden), Namensvorschläge.</summary>
+    [Collection("BackupPaths")]
+    public class TargetSetupTests : IDisposable
+    {
+        readonly TestDir dir = new TestDir();
+        readonly string data;
+        readonly Func<string, string> oldResolver = NetPath.DriveToUnc;
+
+        public TargetSetupTests()
+        {
+            data = Path.Combine(dir.Path, "daten");
+            BackupPaths.DataDirOverride = data;
+            BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+        }
+
+        public void Dispose()
+        {
+            TargetSetup.TestAfterCall = null;
+            NetPath.DriveToUnc = oldResolver;
+            BackupPaths.DataDirOverride = null;
+            BackupPaths.RcloneOverride = null;
+            dir.Dispose();
+        }
+
+        static ConfigStep Recorded(string name)
+        {
+            return ConfigStep.Parse(File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "tests", "ArchiveManager.Tests", "Data", name)));
+        }
+
+        // Alles, was unterhalb von root liegt (Dateien und Ordner), relativ und mit '\'
+        static List<string> Entries(string root)
+        {
+            return Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+                .Select(e => e.Substring(root.Length + 1)).ToList();
+        }
+
+        // ---------- Verbindungstest ----------
+
+        [Fact]
+        public void Test_LocalAndAlias_CreatesFolder_LeavesNoTestFile_NoJobMarker()
+        {
+            // lokal: Zielordner (samt Elternordner) fehlt noch
+            string local = Path.Combine(dir.Path, "lokal", "Sicherung", "neu");
+            var r = TargetSetup.Test(new BackupTarget { Name = "Lokal", Kind = TargetKind.Local, Path = local });
+            Assert.True(r.Ok, r.Message);
+            Assert.True(Directory.Exists(local));
+            Assert.Empty(Entries(local));   // keine Testdatei, kein job.txt, kein _archivemanager
+
+            // Cloud-Adressform über ein alias-Remote auf einen Testordner
+            string aliasRoot = Path.Combine(dir.Path, "remote");
+            Directory.CreateDirectory(aliasRoot);
+            var t = TestRemote.Create(aliasRoot, "Archiv/Ä b");
+            var r2 = TargetSetup.Test(t);
+            Assert.True(r2.Ok, r2.Message);
+            string made = Path.Combine(aliasRoot, "Archiv", "Ä b");
+            Assert.True(Directory.Exists(made));
+            Assert.Empty(Entries(made));
+
+            // ein zweiter Test auf den vorhandenen Ordner geht ebenso und hinterlässt nichts
+            Assert.True(TargetSetup.Test(t).Ok);
+            Assert.Empty(Entries(made));
+        }
+
+        [Fact]
+        public void Test_MissingDrive_NotOk_Unreachable()
+        {
+            var used = new HashSet<char>(DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])));
+            char free = "QRSTUVWXYZJKLMNOP".First(c => !used.Contains(c));
+            var r = TargetSetup.Test(new BackupTarget { Name = "Weg", Kind = TargetKind.Local, Path = free + @":\Sicherung" });
+            Assert.False(r.Ok);
+            Assert.Equal(RcloneProblem.Unreachable, r.Problem);
+            Assert.False(string.IsNullOrEmpty(r.Message));
+        }
+
+        [Fact]
+        public void Test_ReadFails_ProbeIsDeletedAnyway()
+        {
+            string local = Path.Combine(dir.Path, "ziel");
+            Directory.CreateDirectory(local);
+            bool fired = false;
+            TargetSetup.TestAfterCall = res =>
+            {
+                if (res.Args.Count == 0 || res.Args[0] != "copy") return res;   // Read der Testdatei
+                fired = true;
+                var f = new RcloneResult { ExitCode = 1 };
+                f.Errors.Add("simulierter Lesefehler");
+                f.ErrorEntries.Add(new KeyValuePair<string, string>("", "simulierter Lesefehler"));
+                return f;
+            };
+            var r = TargetSetup.Test(new BackupTarget { Name = "Lokal", Kind = TargetKind.Local, Path = local });
+            Assert.True(fired);
+            Assert.False(r.Ok);
+            Assert.Contains("simulierter Lesefehler", r.Message);
+            Assert.Empty(Entries(local));
+        }
+
+        [Fact]
+        public void Test_Cancelled_ProbeIsDeletedAnyway()
+        {
+            string local = Path.Combine(dir.Path, "ziel");
+            Directory.CreateDirectory(local);
+            var p = new Progress();
+            TargetSetup.TestAfterCall = res =>
+            {
+                if (res.Args.Count == 0 || res.Args[0] != "copy") return res;
+                p.Cancel = true;                                // Abbruch, während die Testdatei gelesen wird
+                return new RcloneResult { ExitCode = -1 };
+            };
+            var r = TargetSetup.Test(new BackupTarget { Name = "Lokal", Kind = TargetKind.Local, Path = local }, p);
+            Assert.False(r.Ok);
+            Assert.Empty(Entries(local));
+        }
+
+        // ---------- Ordner beim Anbieter ----------
+
+        [Fact]
+        public void Folders_OnlyFolders_MakeFolderCreates()
+        {
+            string aliasRoot = Path.Combine(dir.Path, "remote");
+            Directory.CreateDirectory(Path.Combine(aliasRoot, "B-Ordner", "Unter"));
+            Directory.CreateDirectory(Path.Combine(aliasRoot, "a-Ordner"));
+            File.WriteAllText(Path.Combine(aliasRoot, "datei.txt"), "x");
+            var root = TestRemote.Create(aliasRoot, "");
+            Assert.Equal(new[] { "a-Ordner", "B-Ordner" }, TargetSetup.Folders(root, "", new Progress()).ToArray());
+            Assert.Equal(new[] { "Unter" }, TargetSetup.Folders(root, "B-Ordner", new Progress()).ToArray());
+            TargetSetup.MakeFolder(root, "B-Ordner/Neu Ä", new Progress());
+            Assert.True(Directory.Exists(Path.Combine(aliasRoot, "B-Ordner", "Neu Ä")));
+            Assert.Null(TargetSetup.FolderNameError("Neu"));
+            Assert.NotNull(TargetSetup.FolderNameError(" "));
+            Assert.NotNull(TargetSetup.FolderNameError("a/b"));
+            Assert.NotNull(TargetSetup.FolderNameError(".."));
+        }
+
+        [Fact]
+        public void ConfigStep_TextAroundJson_ObjectIsUsed()
+        {
+            string json = File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "tests", "ArchiveManager.Tests", "Data", "dropbox-config_is_local.json"));
+            var s = ConfigStep.Parse("Hinweis vorab\n" + json + "\nnoch eine Zeile");
+            Assert.False(s.Failed, s.Error);
+            Assert.Equal("config_is_local", s.Name);
+            Assert.True(ConfigStep.Parse("kein JSON").Failed);
+        }
+
+        // ---------- UNC ----------
+
+        [Fact]
+        public void ToUnc_LocalPath_Unchanged()
+        {
+            string sys = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            Assert.Equal(sys, NetPath.ToUnc(sys));
+            Assert.Equal(@"C:\", NetPath.ToUnc(@"C:\"));
+            Assert.Equal("", NetPath.ToUnc(""));
+            Assert.Null(NetPath.ToUnc(null));
+        }
+
+        [Fact]
+        public void ToUnc_UncPath_Unchanged()
+        {
+            Assert.Equal(@"\\server\freigabe\Sicherung", NetPath.ToUnc(@"\\server\freigabe\Sicherung"));
+        }
+
+        [Fact]
+        public void ToUnc_NetworkDrive_RewrittenToShare()
+        {
+            NetPath.DriveToUnc = d => string.Equals(d, "Q:", StringComparison.OrdinalIgnoreCase) ? @"\\server\freigabe" : null;
+            Assert.Equal(@"\\server\freigabe\Sicherung\Archiv", NetPath.ToUnc(@"Q:\Sicherung\Archiv"));
+            Assert.Equal(@"\\server\freigabe\Sicherung", NetPath.ToUnc(@"q:\Sicherung"));
+            Assert.Equal(@"\\server\freigabe", NetPath.ToUnc(@"Q:\"));
+            Assert.Equal(@"R:\Sicherung", NetPath.ToUnc(@"R:\Sicherung"));
+        }
+
+        // ---------- Antworten auf rclones Fragen ----------
+
+        [Fact]
+        public void AutoAnswer_ConfigIsLocal_True()
+        {
+            var s = Recorded("dropbox-config_is_local.json");
+            Assert.Equal("config_is_local", s.Name);
+            Assert.Equal("true", TargetSetup.AutoAnswer(TargetKind.Dropbox, s));
+            Assert.True(TargetSetup.OpensBrowser(s, "true"));
+            Assert.False(TargetSetup.OpensBrowser(s, "false"));
+        }
+
+        [Fact]
+        public void AutoAnswer_OneDriveConfigType_Onedrive()
+        {
+            var s = Recorded("onedrive-config_type.json");
+            Assert.Equal("config_type", s.Name);
+            Assert.Equal("onedrive", TargetSetup.AutoAnswer(TargetKind.OneDrive, s));
+            Assert.Null(TargetSetup.AutoAnswer(TargetKind.Dropbox, s));   // nur bei OneDrive
+        }
+
+        [Fact]
+        public void AutoAnswer_UnknownQuestion_Null()
+        {
+            // Google: „gemeinsame Client-ID wird eingestellt – trotzdem weiter?“ beantwortet nur der Nutzer (R6)
+            var s = Recorded("drive-client_id_warning.json");
+            Assert.Equal("config_shared_client_id", s.Name);
+            Assert.Null(TargetSetup.AutoAnswer(TargetKind.GoogleDrive, s));
+            Assert.Null(TargetSetup.Answer(TargetKind.GoogleDrive, s, null, null));
+            Assert.Null(TargetSetup.AutoAnswer(TargetKind.Dropbox, new ConfigStep { State = "x", Name = "irgendwas" }));
+        }
+
+        [Fact]
+        public void AutoAnswer_DriveTeamDrive_False_Scope_Drive()
+        {
+            var s = Recorded("drive-config_change_team_drive.json");
+            Assert.Equal("config_change_team_drive", s.Name);
+            Assert.Equal("false", TargetSetup.AutoAnswer(TargetKind.GoogleDrive, s));
+            var scope = new ConfigStep { State = "*all-set,6,false", Name = "scope", Default = "" };
+            Assert.Equal("drive", TargetSetup.AutoAnswer(TargetKind.GoogleDrive, scope));
+        }
+
+        [Fact]
+        public void Answer_OwnClient_SecretOnlyFromCaller_OtherOptionsDefault()
+        {
+            var secret = new ConfigStep { State = "*all-set,1,false", Name = "client_secret", Default = "" };
+            Assert.Null(TargetSetup.AutoAnswer(TargetKind.Dropbox, secret));
+            Assert.Equal("geheim", TargetSetup.Answer(TargetKind.Dropbox, secret, "id", "geheim"));
+            Assert.True(TargetSetup.IsSecret(secret));
+            var id = new ConfigStep { State = "client_id_set", Name = "client_id", Default = "" };
+            Assert.Null(TargetSetup.AutoAnswer(TargetKind.GoogleDrive, id));
+            Assert.Equal("id", TargetSetup.Answer(TargetKind.GoogleDrive, id, "id", "geheim"));
+            Assert.False(TargetSetup.IsSecret(id));
+            // weitere Optionen, die rclone nur wegen der eigenen Client-ID (--all) fragt: Vorgabe
+            var region = new ConfigStep { State = "*all-set,6,false", Name = "region", Default = "global" };
+            Assert.Equal("global", TargetSetup.AutoAnswer(TargetKind.OneDrive, region));
+            var adv = new ConfigStep { State = "*all-advanced", Name = "config_fs_advanced", Default = "false" };
+            Assert.Equal("false", TargetSetup.AutoAnswer(TargetKind.OneDrive, adv));
+        }
+
+        // ---------- Webadresse ----------
+
+        [Fact]
+        public void WebUrl_Dropbox_EncodesSegments()
+        {
+            var t = new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Archiv/Ä b" };
+            Assert.Equal("https://www.dropbox.com/home/Archiv/%C3%84%20b", TargetSetup.WebUrl(t));
+        }
+
+        [Fact]
+        public void WebUrl_LocalNull_OthersStartPage()
+        {
+            Assert.Null(TargetSetup.WebUrl(new BackupTarget { Kind = TargetKind.Local, Path = @"C:\x" }));
+            Assert.Null(TargetSetup.WebUrl(new BackupTarget { Kind = TargetKind.Network, Path = @"\\s\f" }));
+            Assert.Equal("https://onedrive.live.com/", TargetSetup.WebUrl(new BackupTarget { Kind = TargetKind.OneDrive, Path = "a/b" }));
+            Assert.Equal("https://drive.google.com/drive/my-drive", TargetSetup.WebUrl(new BackupTarget { Kind = TargetKind.GoogleDrive, Path = "a" }));
+            Assert.Equal("https://www.dropbox.com/home", TargetSetup.WebUrl(new BackupTarget { Kind = TargetKind.Dropbox, Path = "" }));
+        }
+
+        // ---------- Anmeldung ----------
+
+        [Fact]
+        public void StartLogin_OwnClientId_SecretAskedByRclone_OnlyViaContinue()
+        {
+            var a = new Account { Remote = "dropbox-eigen", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            var p = new Progress();
+            var s = TargetSetup.StartLogin(a, false, "meine-client-id", p, out bool isNew);
+            Assert.True(isNew);
+            Assert.False(s.Failed, s.Error);
+            Assert.Equal("client_secret", s.Name);
+            Assert.Equal("GEHEIM-0815", TargetSetup.Answer(a.Kind, s, "meine-client-id", "GEHEIM-0815"));
+            var calls = new List<string>(RcloneConfig.LastStepCalls);
+            s = RcloneConfig.Continue(a.Remote, s, "GEHEIM-0815", p);
+            calls.AddRange(RcloneConfig.LastStepCalls);
+            for (int i = 0; i < 5 && !s.Done && !TargetSetup.OpensBrowser(s, "true"); i++)
+            {
+                string ans = TargetSetup.Answer(a.Kind, s, "meine-client-id", "GEHEIM-0815");
+                Assert.True(ans != null, "unbeantwortete Frage " + s.Name);
+                s = RcloneConfig.Continue(a.Remote, s, ans, p);
+                calls.AddRange(RcloneConfig.LastStepCalls);
+            }
+            Assert.Equal("config_is_local", s.Name);      // weiter ginge es mit der Browser-Anmeldung (hier nicht)
+            Assert.All(calls, c => Assert.DoesNotContain("GEHEIM", c));
+            var show = Rclone.ForUser().Run(new List<string> { "config", "show", a.Remote }, new Progress());
+            Assert.Contains("client_secret = GEHEIM-0815", show.StdOut);
+            Assert.Contains("client_id = meine-client-id", show.StdOut);
+            RcloneConfig.Delete(a.Remote);
+        }
+
+        [Fact]
+        public void StartLogin_Relogin_ExistingRemote_Reconnects_NotNew()
+        {
+            RcloneConfig.Begin("dropbox-da", "dropbox", null, new Progress());
+            var a = new Account { Remote = "dropbox-da", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            var s = TargetSetup.StartLogin(a, true, null, new Progress(), out bool isNew);
+            Assert.False(isNew);
+            Assert.False(s.Failed, s.Error);
+            Assert.Contains(RcloneConfig.LastStepCalls, c => c.Contains("config_refresh_token=true"));
+            Assert.Contains("dropbox-da", RcloneConfig.Remotes());
+            Assert.Empty(Directory.GetFiles(data, "rclone.conf.verloren-*"));
+        }
+
+        [Fact]
+        public void StartLogin_Relogin_PasswordLost_ResetsOnce_BeginsSameRemote()
+        {
+            RcloneConfig.Begin("dropbox-alt", "dropbox", null, new Progress());
+            RcloneConfig.Begin("drive-alt", "drive", null, new Progress());
+            File.Delete(Path.Combine(data, "rclone.pass"));
+            Assert.True(RcloneConfig.PasswordLost());
+
+            var a = new Account { Remote = "dropbox-alt", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            var s = TargetSetup.StartLogin(a, true, null, new Progress(), out bool isNew);
+            Assert.True(isNew);                                  // Abbruch → Delete
+            Assert.False(s.Failed, s.Error);
+            Assert.Equal("config_is_local", s.Name);
+            Assert.Single(Directory.GetFiles(data, "rclone.conf.verloren-*"));
+            Assert.False(RcloneConfig.PasswordLost());
+            Assert.Equal(new[] { "dropbox-alt" }, RcloneConfig.Remotes().ToArray());
+
+            // zweites Konto: kein zweites Beiseitelegen, dasselbe Remote neu
+            var b = new Account { Remote = "drive-alt", Name = "Google Drive", Kind = TargetKind.GoogleDrive };
+            var s2 = TargetSetup.StartLogin(b, true, null, new Progress(), out bool isNew2);
+            Assert.True(isNew2);
+            Assert.Equal("config_shared_client_id", s2.Name);
+            Assert.Single(Directory.GetFiles(data, "rclone.conf.verloren-*"));
+            Assert.Contains("drive-alt", RcloneConfig.Remotes());
+        }
+
+        // ---------- Namen ----------
+
+        [Fact]
+        public void AccountName_Numbered_PerProvider()
+        {
+            var list = new List<Account>();
+            Assert.Equal("Dropbox", TargetSetup.AccountName(TargetKind.Dropbox, list));
+            list.Add(new Account { Name = "Dropbox", Kind = TargetKind.Dropbox });
+            Assert.Equal("Dropbox 2", TargetSetup.AccountName(TargetKind.Dropbox, list));
+            list.Add(new Account { Name = "dropbox 2", Kind = TargetKind.Dropbox });
+            Assert.Equal("Dropbox 3", TargetSetup.AccountName(TargetKind.Dropbox, list));
+            Assert.Equal("OneDrive", TargetSetup.AccountName(TargetKind.OneDrive, list));
+            Assert.Equal("Google Drive", TargetSetup.AccountName(TargetKind.GoogleDrive, list));
+        }
+
+        [Fact]
+        public void SuggestName_FromPathOrAccount_UniqueInJob()
+        {
+            var taken = new List<string> { "Archiv" };
+            Assert.Equal("Archiv 2", TargetSetup.SuggestName(new BackupTarget { Kind = TargetKind.Local, Path = @"D:\Sicherung\Archiv" }, null, taken));
+            Assert.Equal("E:", TargetSetup.SuggestName(new BackupTarget { Kind = TargetKind.Local, Path = @"E:\" }, null, taken));
+            Assert.Equal("backup", TargetSetup.SuggestName(new BackupTarget { Kind = TargetKind.Network, Path = @"\\nas\backup" }, null, taken));
+            Assert.Equal("Dropbox 2", TargetSetup.SuggestName(new BackupTarget { Kind = TargetKind.Dropbox, Path = "Archiv" }, "Dropbox 2", taken));
+        }
+
+        [Fact]
+        public void SameTarget_CaseInsensitive_LocalViaUnc_CloudByRemoteAndPath()
+        {
+            NetPath.DriveToUnc = d => string.Equals(d, "Q:", StringComparison.OrdinalIgnoreCase) ? @"\\server\freigabe" : null;
+            var a = new BackupTarget { Kind = TargetKind.Network, Path = @"\\Server\Freigabe\Sich" };
+            Assert.True(TargetSetup.SameTarget(a, new BackupTarget { Kind = TargetKind.Network, Path = @"q:\sich\" }));
+            Assert.False(TargetSetup.SameTarget(a, new BackupTarget { Kind = TargetKind.Network, Path = @"\\Server\Freigabe\Sich2" }));
+            var c = new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "archiv/x" };
+            Assert.True(TargetSetup.SameTarget(c, new BackupTarget { Kind = TargetKind.Dropbox, Remote = "DROPBOX-1", Path = "/Archiv/X/" }));
+            Assert.False(TargetSetup.SameTarget(c, new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-2", Path = "archiv/x" }));
+            Assert.False(TargetSetup.SameTarget(c, new BackupTarget { Kind = TargetKind.Local, Path = "archiv/x" }));
+        }
+
+        [Fact]
+        public void LocalPlace_FullPathOnly_NetworkDriveAsUnc()
+        {
+            NetPath.DriveToUnc = d => string.Equals(d, "Q:", StringComparison.OrdinalIgnoreCase) ? @"\\server\freigabe" : null;
+            Assert.Null(TargetSetup.LocalPlace("", out _));
+            Assert.Null(TargetSetup.LocalPlace(@"Sicherung\Archiv", out _));
+            Assert.Null(TargetSetup.LocalPlace(@"C:Sicherung", out _));
+            Assert.Equal(@"\\server\freigabe\Sich", TargetSetup.LocalPlace(@" q:\Sich\ ", out var k1));
+            Assert.Equal(TargetKind.Network, k1);
+            Assert.Equal(@"\\nas\backup", TargetSetup.LocalPlace(@"\\nas\backup\", out var k2));
+            Assert.Equal(TargetKind.Network, k2);
+            string sys = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            Assert.Equal(sys, TargetSetup.LocalPlace(sys + @"\", out var k3));
+            Assert.Equal(TargetKind.Local, k3);
+            Assert.Equal(@"C:\", TargetSetup.LocalPlace(@"C:\", out _));
+        }
+
+        [Fact]
+        public void TargetNameError_EmptyOrTakenInJob()
+        {
+            var job = new BackupJob { Name = "A" };
+            job.Targets.Add(new BackupTarget { Name = "NAS", Kind = TargetKind.Network, Path = @"\\nas\b" });
+            Assert.NotNull(TargetSetup.TargetNameError("  ", job));
+            Assert.NotNull(TargetSetup.TargetNameError("nas", job));
+            Assert.Null(TargetSetup.TargetNameError("Dropbox", job));
+            Assert.True(TargetSetup.InJob(job, new BackupTarget { Kind = TargetKind.Network, Path = @"\\NAS\b\" }));
+            Assert.False(TargetSetup.InJob(job, new BackupTarget { Kind = TargetKind.Network, Path = @"\\nas\c" }));
+        }
+
+        [Fact]
+        public void Where_LocalPath_CloudProviderAndAccount()
+        {
+            Assert.Equal(@"E:\Sich", TargetSetup.Where(new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Sich" }, null));
+            Assert.Equal("Dropbox: /Archiv/2026", TargetSetup.Where(new BackupTarget { Kind = TargetKind.Dropbox, Path = "Archiv/2026" }, "Dropbox"));
+            Assert.Equal("Dropbox (Team): /Archiv", TargetSetup.Where(new BackupTarget { Kind = TargetKind.Dropbox, Path = "Archiv" }, "Team"));
+        }
+
+        [Fact]
+        public void SignOut_OnlyWithoutTargets_DeletesRemoteAndAccount()
+        {
+            RcloneConfig.Begin("dropbox-frei", "dropbox", null, new Progress());
+            RcloneConfig.Begin("dropbox-belegt", "dropbox", null, new Progress());
+            var frei = new Account { Remote = "dropbox-frei", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            var belegt = new Account { Remote = "dropbox-belegt", Name = "Dropbox 2", Kind = TargetKind.Dropbox };
+            AccountStore.Save(new List<Account> { frei, belegt });
+            var job = new BackupJob { Name = "Archiv" };
+            job.Targets.Add(new BackupTarget { Name = "D", Kind = TargetKind.Dropbox, Remote = "dropbox-belegt", Path = "x" });
+
+            Assert.Throws<InvalidOperationException>(() => TargetSetup.SignOut(belegt, new[] { job }));
+            Assert.Contains("dropbox-belegt", RcloneConfig.Remotes());
+
+            TargetSetup.SignOut(frei, new[] { job });
+            Assert.DoesNotContain("dropbox-frei", RcloneConfig.Remotes());
+            Assert.Equal(new[] { "dropbox-belegt" }, AccountStore.Load().Select(a => a.Remote).ToArray());
+        }
+
+        [Fact]
+        public void SignOut_PasswordLost_RemovesAccountOnly()
+        {
+            RcloneConfig.Begin("dropbox-weg", "dropbox", null, new Progress());
+            var a = new Account { Remote = "dropbox-weg", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            AccountStore.Save(new List<Account> { a });
+            File.Delete(Path.Combine(data, "rclone.pass"));
+            string conf = File.ReadAllText(RcloneConfig.FilePath);
+            TargetSetup.SignOut(a, new BackupJob[0]);
+            Assert.Empty(AccountStore.Load());
+            Assert.Equal(conf, File.ReadAllText(RcloneConfig.FilePath));   // unlesbare Konfiguration bleibt unangetastet
+        }
+
+        // ---------- Anmeldeablauf (CloudLogin) ----------
+
+        [Fact]
+        public void CloudLogin_New_CancelBeforeBrowser_RemoteDeleted_NoAccount()
+        {
+            var login = CloudLogin.New(TargetKind.Dropbox, "Dropbox", null, null);
+            login.Start();
+            Assert.True(login.IsNew);
+            Assert.Equal(LoginPhase.Auto, login.Phase);
+            Assert.True(login.OpensBrowser);                       // nächster Schritt wäre die Browser-Anmeldung (hier nicht)
+            Assert.Contains(login.Account.Remote, RcloneConfig.Remotes());
+            login.Cancel();
+            Assert.Equal(LoginPhase.Cancelled, login.Phase);
+            login.CleanUp();
+            Assert.DoesNotContain(login.Account.Remote, RcloneConfig.Remotes());
+            Assert.Empty(AccountStore.Load());
+        }
+
+        [Fact]
+        public void CloudLogin_TokenWithoutBrowser_Done_AccountSaved_TokenNotOnCommandLine()
+        {
+            var login = CloudLogin.New(TargetKind.Dropbox, "Meine Dropbox", null, null);
+            login.Start();
+            login.Send("false");                                    // ohne Browser: rclone fragt nach dem Token
+            Assert.Equal(LoginPhase.Ask, login.Phase);
+            Assert.Equal("config_token", login.Step.Name);
+            Assert.True(TargetSetup.IsSecret(login.Step));
+            login.Send("{\"access_token\":\"GEHEIM-TOKEN\",\"token_type\":\"bearer\",\"expiry\":\"2099-01-01T00:00:00Z\"}");
+            Assert.Equal(LoginPhase.Done, login.Phase);
+            Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("GEHEIM", c));
+            var saved = AccountStore.Load();
+            Assert.Single(saved);
+            Assert.Equal(login.Account.Remote, saved[0].Remote);
+            Assert.Equal("Meine Dropbox", saved[0].Name);
+            login.CleanUp();                                        // nach Erfolg: nichts löschen
+            Assert.Contains(login.Account.Remote, RcloneConfig.Remotes());
+        }
+
+        [Fact]
+        public void CloudLogin_New_Failure_CleanUpDeletesRemote()
+        {
+            var login = CloudLogin.New(TargetKind.Dropbox, "Dropbox", null, null);
+            login.Start();
+            login.Send("false");
+            login.Send("kein gültiges Token");
+            Assert.Equal(LoginPhase.Failed, login.Phase);
+            Assert.False(string.IsNullOrEmpty(login.Error));
+            login.CleanUp();
+            Assert.DoesNotContain(login.Account.Remote, RcloneConfig.Remotes());
+            Assert.Empty(AccountStore.Load());
+        }
+
+        [Fact]
+        public void CloudLogin_Relogin_Existing_CancelNeverDeletes()
+        {
+            RcloneConfig.Begin("dropbox-da", "dropbox", null, new Progress());
+            var a = new Account { Remote = "dropbox-da", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            AccountStore.Save(new List<Account> { a });
+            var login = new CloudLogin(a, true, null, null);
+            login.Start();
+            Assert.False(login.IsNew);
+            Assert.Equal("config_is_local", login.Step.Name);
+            login.Cancel();
+            login.CleanUp();
+            Assert.Contains("dropbox-da", RcloneConfig.Remotes());
+            Assert.Single(AccountStore.Load());
+        }
+
+        [Fact]
+        public void CloudLogin_QuestionTexts()
+        {
+            var s = Recorded("drive-client_id_warning.json");
+            var c = CloudLogin.Choices(s);
+            Assert.Equal(new[] { "true", "false" }, c.Select(x => x.Key).ToArray());
+            Assert.Equal(new[] { L.T("Ja"), L.T("Nein") }, c.Select(x => x.Value).ToArray());
+            Assert.False(string.IsNullOrEmpty(CloudLogin.Hint(s)));
+            var t = CloudLogin.Choices(Recorded("onedrive-config_type.json"));
+            Assert.Equal("OneDrive Personal or Business (onedrive)", t[0].Value);
+            Assert.Equal("Sharepoint site name or URL (url)", t[2].Value);
+        }
+
+        [Fact]
+        public void CoreFiles_DoNotUseWindowsForms()
+        {
+            // späterer Umzug in das gemeinsame Programm: Kernklassen ohne Oberflächenbezug
+            string src = Path.Combine(TestEnv.RepoRoot, "src");
+            var files = new List<string>();
+            foreach (var pattern in new[] { "Backup*.cs", "Rclone*.cs", "TargetFs.cs", "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs" })
+                files.AddRange(Directory.GetFiles(src, pattern));
+            Assert.True(files.Count >= 15, "zu wenige Kerndateien gefunden: " + files.Count);
+            Assert.Contains(files, f => f.EndsWith("RcloneErrors.cs"));
+            foreach (var f in files)
+            {
+                string text = File.ReadAllText(f);
+                Assert.True(!text.Contains("System.Windows.Forms") && !text.Contains("System.Drawing"), Path.GetFileName(f) + " nutzt die Oberfläche");
+            }
+        }
+
+        [Fact]
+        public void UsedBy_ListsTargetsOfAllJobs()
+        {
+            var a = new Account { Remote = "dropbox-1", Name = "Dropbox", Kind = TargetKind.Dropbox };
+            var j1 = new BackupJob { Name = "Archiv" };
+            j1.Targets.Add(new BackupTarget { Name = "Dropbox", Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Archiv" });
+            j1.Targets.Add(new BackupTarget { Name = "NAS", Kind = TargetKind.Network, Path = @"\\nas\b" });
+            var j2 = new BackupJob { Name = "Fotos" };
+            j2.Targets.Add(new BackupTarget { Name = "Lesekopie", Kind = TargetKind.Dropbox, Remote = "DROPBOX-1", Path = "Lese" });
+            j2.Targets.Add(new BackupTarget { Name = "Anderes", Kind = TargetKind.Dropbox, Remote = "dropbox-2", Path = "x" });
+            Assert.Equal(new[] { "Archiv → Dropbox", "Fotos → Lesekopie" }, TargetSetup.UsedBy(a, new[] { j1, j2 }).ToArray());
+            Assert.Empty(TargetSetup.UsedBy(new Account { Remote = "dropbox-9", Kind = TargetKind.Dropbox }, new[] { j1, j2 }));
+        }
+    }
+}

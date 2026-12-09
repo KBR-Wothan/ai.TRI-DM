@@ -1,0 +1,408 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ToxArchiv
+{
+    /// <summary>
+    /// Logik des Zielassistenten und der Kontoanmeldung ohne Oberfläche: Verbindungstest, Antworten auf rclones
+    /// Einrichtungsfragen, Beginn einer Anmeldung (neu oder „Neu anmelden“), Ordner beim Anbieter, Webadresse, Namen.
+    /// Die Fenster (TargetWizard, LoginForm, AccountsForm) stellen nur dar und leiten weiter.
+    /// </summary>
+    public static class TargetSetup
+    {
+        const string ProbePrefix = @"_csam-test-";
+
+        /// <summary>Nur für Tests: wird auf das Ergebnis jedes rclone-Aufrufs von Test angewendet (wie BackupRunner.TestAfterCall).</summary>
+        internal static Func<RcloneResult, RcloneResult> TestAfterCall;
+
+        // ---------- Verbindungstest ----------
+
+        /// <summary>Verbindungstest wie Test(t, p) ohne Abbruchmöglichkeit.</summary>
+        public static TargetCheck Test(BackupTarget t)
+        {
+            return Test(t, new Progress());
+        }
+
+        /// <summary>
+        /// Verbindungstest des Assistenten (R12 – der einzige Schreibtest; TargetFs.Check schreibt nie): Zielordner anlegen,
+        /// falls er fehlt; eine Testdatei „_csam-test-&lt;guid&gt;.tmp“ atomar schreiben (hochladen und umbenennen, wie die
+        /// Verwaltungsdateien), zurücklesen und löschen. Gelöscht wird im finally auch nach Fehler oder Abbruch (p.Cancel),
+        /// dann mit eigenem Fortschritt. Kein job.txt – die Bindung an den Auftrag entsteht erst beim ersten echten Lauf.
+        /// Ok nur, wenn alles geklappt hat, auch das Löschen.
+        /// </summary>
+        public static TargetCheck Test(BackupTarget t, Progress p)
+        {
+            var rc = Rclone.For(t);
+            rc.AfterRun = TestAfterCall;
+            var fs = new TargetFs(t, rc) { Progress = p ?? new Progress() };
+            string probe = ProbePrefix + Guid.NewGuid().ToString("N") + @".tmp";
+            string[] probeFiles = { probe, probe + @".tmp" };   // .tmp: Zwischenstand von WriteAtomic
+            bool written = false, deleted = false;
+            try
+            {
+                var c = fs.Check();
+                if (!c.Ok)
+                {
+                    // fehlt der Ordner, wird er angelegt; Anmelde-, Speicher- und Sperrfehler bleiben, wie sie sind
+                    if (c.Problem != RcloneProblem.Unreachable) return c;
+                    try { fs.Mkdir(""); }
+                    catch (TargetException ex)
+                    {
+                        string msg = ex.Message == c.Message ? c.Message : c.Message + " " + ex.Message;
+                        return NotOk(ex.Problem == RcloneProblem.None ? RcloneProblem.Unreachable : ex.Problem, msg);
+                    }
+                    c = fs.Check();
+                    if (!c.Ok) return c;
+                }
+                byte[] data = Encoding.UTF8.GetBytes(@"CSS ArchiveManager " + DateTime.UtcNow.ToString("o") + " " + probe);
+                written = true;   // ab hier aufräumen, auch nach einem abgebrochenen Hochladen
+                fs.WriteAtomic(probe, data);
+                byte[] back = fs.Read(probe);
+                if (back == null || !back.SequenceEqual(data))
+                    return NotOk(RcloneProblem.None, L.F("Die Testdatei ließ sich nicht unverändert zurücklesen: {0}", fs.Display(probe)));
+                fs.Delete(probeFiles);
+                deleted = true;
+                return new TargetCheck { Ok = true, Problem = RcloneProblem.None, Message = "" };
+            }
+            catch (OperationCanceledException) { return NotOk(RcloneProblem.None, L.T("Verbindungstest abgebrochen.")); }
+            catch (TargetException ex) { return NotOk(ex.Problem, ex.Message); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException)
+            {
+                return NotOk(RcloneProblem.None, ex.Message);
+            }
+            finally
+            {
+                if (written && !deleted)
+                {
+                    // eigener Fortschritt: ein Abbruch soll das Aufräumen nicht mit abbrechen
+                    fs.Progress = new Progress();
+                    try { fs.Delete(probeFiles); } catch (Exception) { }
+                }
+            }
+        }
+
+        static TargetCheck NotOk(RcloneProblem p, string msg)
+        {
+            return new TargetCheck { Ok = false, Problem = p, Message = msg ?? "" };
+        }
+
+        // ---------- Ordner beim Anbieter ----------
+
+        /// <summary>Namen der Unterordner von rel (relativ zur Zielwurzel von t, '/' als Trenner), sortiert. Ein rclone-Aufruf;
+        /// Fehler als TargetException, Abbruch über p.Cancel als OperationCanceledException.</summary>
+        public static List<string> Folders(BackupTarget t, string rel, Progress p)
+        {
+            var fs = new TargetFs(t, Rclone.For(t)) { Progress = p ?? new Progress() };
+            var l = new List<string>();
+            foreach (var e in fs.List(rel, false).Values)
+                if (e.IsDir && e.Rel.IndexOf('/') < 0) l.Add(e.Rel);
+            l.Sort(StringComparer.CurrentCultureIgnoreCase);
+            return l;
+        }
+
+        /// <summary>Legt den Ordner rel unterhalb der Zielwurzel von t an (samt fehlender übergeordneter).</summary>
+        public static void MakeFolder(BackupTarget t, string rel, Progress p)
+        {
+            var fs = new TargetFs(t, Rclone.For(t)) { Progress = p ?? new Progress() };
+            fs.Mkdir(rel);
+        }
+
+        /// <summary>Fehlermeldung zu einem neuen Ordnernamen oder null, wenn er passt.</summary>
+        public static string FolderNameError(string name)
+        {
+            string n = (name ?? "").Trim();
+            if (n.Length == 0) return L.T("Bitte einen Namen eingeben.");
+            if (n == "." || n == ".." || n.IndexOfAny(new[] { '/', '\\' }) >= 0) return L.T("Der Name darf weder / noch \\ enthalten und nicht . oder .. sein.");
+            return null;
+        }
+
+        // ---------- Antworten auf rclones Einrichtungsfragen ----------
+
+        /// <summary>
+        /// Antwort, die das Programm selbst gibt, oder null (= den Nutzer fragen): config_is_local → true (Anmeldung im
+        /// Browser dieses Rechners); OneDrive config_type → onedrive; Google scope → drive (voller Zugriff: drive.file sähe
+        /// nur Dateien, die über dieselbe Client-ID angelegt wurden – vorhandene Ordner nicht, nach einem Wechsel der
+        /// Client-ID die eigene Sicherung nicht mehr); Google Team-Drive-Fragen → false; config_fs_advanced → false.
+        /// Optionen, die rclone nur wegen der eigenen Client-ID fragt (Begin mit --all, Zustand „*all-set…“), bekommen ihre
+        /// Vorgabe – außer client_id und client_secret, die nur der Aufrufer kennt (siehe Answer). Die Frage nach der
+        /// gemeinsamen Client-ID bei Google (config_shared_client_id) beantwortet nie das Programm (R6).
+        /// </summary>
+        public static string AutoAnswer(TargetKind k, ConfigStep s)
+        {
+            if (s == null || s.Done || string.IsNullOrEmpty(s.Name)) return null;
+            string n = s.Name;
+            if (n == @"config_is_local") return @"true";
+            if (n == @"config_type" && k == TargetKind.OneDrive) return @"onedrive";
+            if (k == TargetKind.GoogleDrive && n == @"scope") return @"drive";
+            if (k == TargetKind.GoogleDrive && n.IndexOf(@"team_drive", StringComparison.OrdinalIgnoreCase) >= 0 && HasExample(s, @"false")) return @"false";
+            if (n == @"config_fs_advanced") return @"false";
+            if (n == @"client_id" || n == @"client_secret" || n == @"config_shared_client_id") return null;
+            if ((s.State ?? "").StartsWith(@"*all-set", StringComparison.Ordinal)) return s.Default ?? "";
+            return null;
+        }
+
+        /// <summary>Wie AutoAnswer, nur beantwortet eine eigene Client-ID (clientId nicht leer) auch die Fragen client_id und
+        /// client_secret. Das Geheimnis geht danach nur über RcloneConfig.Continue an rclone (Umgebung, nie Kommandozeile).</summary>
+        public static string Answer(TargetKind k, ConfigStep s, string clientId, string clientSecret)
+        {
+            if (s != null && !s.Done && !string.IsNullOrWhiteSpace(clientId))
+            {
+                if (s.Name == @"client_id") return clientId.Trim();
+                if (s.Name == @"client_secret") return (clientSecret ?? "").Trim();
+            }
+            return AutoAnswer(k, s);
+        }
+
+        static bool HasExample(ConfigStep s, string value)
+        {
+            foreach (var e in s.Examples) if (e.Key == value) return true;
+            return false;
+        }
+
+        /// <summary>Startet rclone mit dieser Antwort die Anmeldung im Browser (und wartet, bis sie fertig ist)?</summary>
+        public static bool OpensBrowser(ConfigStep s, string answer)
+        {
+            return s != null && s.Name == @"config_is_local" && answer == @"true";
+        }
+
+        /// <summary>Ist die Antwort auf diese Frage geheim (verdeckte Eingabe)?</summary>
+        public static bool IsSecret(ConfigStep s)
+        {
+            if (s == null) return false;
+            if (s.IsPassword) return true;
+            string n = s.Name ?? "";
+            foreach (var w in new[] { @"secret", @"password", @"token" })
+                if (n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
+        // ---------- Anmeldung ----------
+
+        /// <summary>
+        /// Beginnt die Anmeldung eines Kontos und liefert rclones erste Frage. Neues Konto (relogin false): Begin mit
+        /// a.Remote und dem Typ der Art; mit eigener Client-ID als Preset client_id und mit --all, damit rclone das
+        /// Geheimnis als Frage stellt (R8). „Neu anmelden“ (relogin true): Ist das Kennwort der Konfiguration verloren,
+        /// wird sie einmal beiseitegelegt (ResetLost; danach ist es nicht mehr verloren). Fehlt das Remote in der
+        /// Konfiguration, beginnt eine neue Einrichtung mit demselben Remote-Namen und derselben Art; sonst Reconnect.
+        /// isNew: Das Remote entsteht neu – bei Abbruch oder Fehler RcloneConfig.Delete (R5); bei Reconnect nie.
+        /// Ruft rclone auf: nicht im Oberflächen-Thread.
+        /// </summary>
+        public static ConfigStep StartLogin(Account a, bool relogin, string clientId, Progress p, out bool isNew)
+        {
+            isNew = false;
+            string type = RcloneType(a.Kind);
+            if (relogin)
+            {
+                if (RcloneConfig.PasswordLost()) RcloneConfig.ResetLost();
+                var remotes = RcloneConfig.TryRemotes();
+                if (remotes == null) return ConfigStep.Fail(L.T("Die rclone-Konfiguration ist nicht lesbar."));
+                if (remotes.Contains(a.Remote, StringComparer.OrdinalIgnoreCase)) return RcloneConfig.Reconnect(a.Remote, p);
+            }
+            isNew = true;
+            bool own = !string.IsNullOrWhiteSpace(clientId);
+            var preset = own ? new Dictionary<string, string> { { @"client_id", clientId.Trim() } } : null;
+            return RcloneConfig.Begin(a.Remote, type, preset, p, own);
+        }
+
+        /// <summary>rclone-Typ einer Cloud-Art.</summary>
+        public static string RcloneType(TargetKind k)
+        {
+            switch (k)
+            {
+                case TargetKind.Dropbox: return @"dropbox";
+                case TargetKind.OneDrive: return @"onedrive";
+                case TargetKind.GoogleDrive: return @"drive";
+                default: throw new ArgumentException("Kein Cloud-Ziel: " + k);
+            }
+        }
+
+        public static bool IsCloud(TargetKind k)
+        {
+            return k == TargetKind.Dropbox || k == TargetKind.OneDrive || k == TargetKind.GoogleDrive;
+        }
+
+        /// <summary>Anzeigename einer Art: „Lokales Laufwerk oder Ordner“, „Netzlaufwerk“, „Dropbox“, „OneDrive“, „Google Drive“.</summary>
+        public static string KindText(TargetKind k)
+        {
+            switch (k)
+            {
+                case TargetKind.Network: return L.T("Netzlaufwerk");
+                case TargetKind.Dropbox: return "Dropbox";
+                case TargetKind.OneDrive: return "OneDrive";
+                case TargetKind.GoogleDrive: return "Google Drive";
+                default: return L.T("Lokales Laufwerk oder Ordner");
+            }
+        }
+
+        // ---------- Webadresse ----------
+
+        /// <summary>Adresse für „Ziel öffnen“ im Browser: lokal/Netz null (Explorer); Dropbox der Ordner
+        /// (https://www.dropbox.com/home/… je Pfadteil URL-kodiert); OneDrive und Google Drive die Startseite.</summary>
+        public static string WebUrl(BackupTarget t)
+        {
+            if (t == null) return null;
+            switch (t.Kind)
+            {
+                case TargetKind.Dropbox:
+                    var sb = new StringBuilder(@"https://www.dropbox.com/home");
+                    foreach (var seg in (t.Path ?? "").Replace('\\', '/').Split('/'))
+                        if (seg.Length > 0) sb.Append('/').Append(Uri.EscapeDataString(seg));
+                    return sb.ToString();
+                case TargetKind.OneDrive: return @"https://onedrive.live.com/";
+                case TargetKind.GoogleDrive: return @"https://drive.google.com/drive/my-drive";
+                default: return null;
+            }
+        }
+
+        // ---------- Namen und Konten ----------
+
+        /// <summary>Vorschlag für den Namen eines neuen Kontos: der Anbieter, bei Bedarf mit Nummer („Dropbox“, „OneDrive 2“).</summary>
+        public static string AccountName(TargetKind k, IEnumerable<Account> existing)
+        {
+            var taken = new List<string>();
+            if (existing != null) foreach (var a in existing) taken.Add(a.Name);
+            return UniqueName(KindText(k), taken);
+        }
+
+        /// <summary>Vorschlag für den Namen eines Ziels: Cloud der Kontoname, sonst der letzte Ordnername (bzw. „E:“ für ein
+        /// Laufwerk); eindeutig gegenüber taken (ohne Groß-/Kleinschreibung).</summary>
+        public static string SuggestName(BackupTarget t, string accountName, IEnumerable<string> taken)
+        {
+            string name;
+            if (t.IsCloud) name = string.IsNullOrWhiteSpace(accountName) ? KindText(t.Kind) : accountName.Trim();
+            else
+            {
+                string p = (t.Path ?? "").TrimEnd('\\', '/');
+                int i = p.LastIndexOfAny(new[] { '\\', '/' });
+                name = i >= 0 ? p.Substring(i + 1) : p;
+                if (name.Length == 0) name = KindText(t.Kind);
+            }
+            return UniqueName(name, taken);
+        }
+
+        /// <summary>wanted, sonst „wanted 2“, „wanted 3“ … – der erste Name, der nicht in taken steht (ohne Groß-/Kleinschreibung).</summary>
+        public static string UniqueName(string wanted, IEnumerable<string> taken)
+        {
+            var set = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            if (taken != null) foreach (var s in taken) if (s != null) set.Add(s.Trim());
+            if (!set.Contains(wanted)) return wanted;
+            for (int n = 2; ; n++)
+            {
+                string c = wanted + " " + n;
+                if (!set.Contains(c)) return c;
+            }
+        }
+
+        /// <summary>Dieselbe Zieladresse? Lokal/Netz: Pfade über NetPath.ToUnc, ohne abschließenden Trenner; Cloud: gleiche
+        /// Art, gleiches Remote, gleicher Ordner (ohne „/“ außen). Ohne Groß-/Kleinschreibung.</summary>
+        public static bool SameTarget(BackupTarget a, BackupTarget b)
+        {
+            if (a == null || b == null || a.IsCloud != b.IsCloud) return false;
+            if (a.IsCloud)
+                return a.Kind == b.Kind && string.Equals(a.Remote ?? "", b.Remote ?? "", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(CloudDir(a.Path), CloudDir(b.Path), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(LocalDir(a.Path), LocalDir(b.Path), StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string CloudDir(string p) { return (p ?? "").Replace('\\', '/').Trim('/'); }
+
+        static string LocalDir(string p)
+        {
+            string s = NetPath.ToUnc((p ?? "").Trim().Replace('/', '\\'));
+            return s.Length > 3 ? s.TrimEnd('\\') : s;
+        }
+
+        // ---------- Angaben im Assistenten ----------
+
+        /// <summary>Lokaler oder Netzpfad, wie ein neues Ziel ihn speichert: vollständiger Pfad, Netzlaufwerk-Buchstabe als
+        /// UNC-Pfad (NetPath.ToUnc), ohne abschließenden Trenner (außer „E:\“); null, wenn der Pfad unvollständig ist.
+        /// kind: Netz bei UNC-Pfad oder Netzlaufwerk, sonst Lokal – die Art folgt dem Pfad.</summary>
+        public static string LocalPlace(string typed, out TargetKind kind)
+        {
+            kind = TargetKind.Local;
+            string p = (typed ?? "").Trim().Replace('/', '\\');
+            if (p.Length == 0) return null;
+            bool full;
+            try { full = Path.IsPathFullyQualified(p); } catch (ArgumentException) { full = false; }
+            if (!full) return null;
+            p = NetPath.ToUnc(p);
+            if (p.Length > 3) p = p.TrimEnd('\\');
+            kind = NetPath.IsNetwork(p) ? TargetKind.Network : TargetKind.Local;
+            return p;
+        }
+
+        /// <summary>Gehört ein Ziel mit derselben Adresse (SameTarget) schon zum Auftrag?</summary>
+        public static bool InJob(BackupJob job, BackupTarget t)
+        {
+            if (job == null) return false;
+            foreach (var x in job.Targets) if (SameTarget(x, t)) return true;
+            return false;
+        }
+
+        /// <summary>Fehlermeldung zum Namen eines neuen Ziels (leer oder im Auftrag schon vergeben, ohne Groß-/Kleinschreibung)
+        /// oder null.</summary>
+        public static string TargetNameError(string name, BackupJob job)
+        {
+            string n = (name ?? "").Trim();
+            if (n.Length == 0) return L.T("Bitte einen Namen eingeben.");
+            if (job != null)
+                foreach (var x in job.Targets)
+                    if (string.Equals((x.Name ?? "").Trim(), n, StringComparison.CurrentCultureIgnoreCase)) return L.T("Diesen Namen hat schon ein anderes Ziel des Auftrags.");
+            return null;
+        }
+
+        /// <summary>Ort eines Ziels für Anzeigen: lokal/Netz der Pfad; Cloud „Dropbox: /Ordner“, mit anderem Kontonamen
+        /// „Dropbox (Konto): /Ordner“ – ohne Remote-Namen.</summary>
+        public static string Where(BackupTarget t, string accountName)
+        {
+            if (!t.IsCloud) return t.Path ?? "";
+            string prov = KindText(t.Kind);
+            string acc = string.IsNullOrWhiteSpace(accountName) || accountName.Trim() == prov ? prov : prov + " (" + accountName.Trim() + ")";
+            return acc + ": /" + CloudDir(t.Path);
+        }
+
+        /// <summary>Kurzanleitung für eine eigene Google-Client-ID (übersetzt), Zeilen mit CRLF.</summary>
+        public static string GoogleGuide()
+        {
+            return L.T("Google: Die gemeinsame Client-ID von rclone wird 2026 eingestellt und ist gedrosselt. Mit einer eigenen Client-ID (einmalig, etwa 10 Minuten):") + "\r\n" +
+                "1. " + L.T("In der Google Cloud Console ein Projekt anlegen.") + "\r\n" +
+                "2. " + L.T("Die „Google Drive API“ aktivieren.") + "\r\n" +
+                "3. " + L.T("Den OAuth-Zustimmungsbildschirm einrichten: Nutzertyp „Extern“.") + "\r\n" +
+                "4. " + L.T("Den Status auf „In Produktion“ setzen – im Status „Testen“ laufen Anmeldungen nach 7 Tagen still ab.") + "\r\n" +
+                "5. " + L.T("Unter „Anmeldedaten“ eine OAuth-Client-ID vom Typ „Desktop-App“ erstellen; Client-ID und Clientschlüssel (Client-Geheimnis) hier eintragen.");
+        }
+
+        /// <summary>Ausführliche englische Anleitung von rclone zur eigenen Google-Client-ID.</summary>
+        public const string GoogleGuideUrl = @"https://rclone.org/drive/#making-your-own-client-id";
+
+        /// <summary>
+        /// „Abmelden“ eines Kontos: nur, wenn kein Ziel es nutzt (sonst InvalidOperationException, nichts geändert). Löscht das
+        /// Remote samt Anmeldedaten (RcloneConfig.Delete) und dann den Eintrag in konten.json. Ist die Konfiguration nicht
+        /// mehr lesbar (Kennwort verloren), ist auch die Anmeldung darin nicht nutzbar: dann nur der Eintrag. Ruft rclone auf.
+        /// </summary>
+        public static void SignOut(Account a, IEnumerable<BackupJob> jobs)
+        {
+            if (jobs == null) throw new ArgumentNullException(@"jobs");
+            int n = UsedBy(a, jobs).Count;
+            if (n > 0) throw new InvalidOperationException(L.F("„{0}“ wird von {1} Ziel(en) genutzt. Zum Abmelden erst diese Ziele aus ihren Aufträgen entfernen.", a.Name, n));
+            if (!RcloneConfig.PasswordLost()) RcloneConfig.Delete(a.Remote);
+            var list = AccountStore.Load();
+            list.RemoveAll(x => string.Equals(x.Remote, a.Remote, StringComparison.OrdinalIgnoreCase));
+            AccountStore.Save(list);
+        }
+
+        /// <summary>Ziele, die das Konto nutzen, über alle Aufträge: „Auftrag → Ziel“.</summary>
+        public static List<string> UsedBy(Account a, IEnumerable<BackupJob> jobs)
+        {
+            var l = new List<string>();
+            if (a == null || jobs == null) return l;
+            foreach (var j in jobs)
+                foreach (var t in j.Targets)
+                    if (t.IsCloud && string.Equals(t.Remote, a.Remote, StringComparison.OrdinalIgnoreCase)) l.Add(j.Name + " → " + t.Name);
+            return l;
+        }
+    }
+}
