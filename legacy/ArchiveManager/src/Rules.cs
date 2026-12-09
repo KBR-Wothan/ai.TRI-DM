@@ -248,9 +248,7 @@ namespace ToxArchiv
         }
 
         // ---------- Kürzen ----------
-        static readonly string[] Fillers = { "der", "die", "das", "den", "dem", "des", "und", "für", "von", "vom", "zur", "zum", "mit", "bei", "the", "of", "and", "for" };
-
-        static string W(string word)
+        internal static string W(string word)
         {
             return @"(?<![\p{L}\p{N}])" + Regex.Escape(word) + @"(?![\p{L}\p{N}])";
         }
@@ -351,10 +349,12 @@ namespace ToxArchiv
             if (t.Length >= 3 && t != s) { s = t; log.Add(L.T("„Kopie“ entfernt")); }
             if (s.Length <= max) return s;
 
+            // abbr enthält beide Arten der Abkürzungsliste: Abkürzungen hier, Wörter zum Weglassen (leerer Wert) erst ganz am Ende
             if (abbr != null)
             {
                 foreach (var kv in abbr)
                 {
+                    if (kv.Value.Length == 0) continue;
                     t = Regex.Replace(s, W(kv.Key), kv.Value.Replace("$", "$$"), RegexOptions.IgnoreCase);
                     if (t != s) log.Add(L.F("Abkürzung: {0} → {1}", kv.Key, kv.Value));
                     s = t;
@@ -374,11 +374,15 @@ namespace ToxArchiv
                 if (s.Length <= max) return s;
             }
 
-            foreach (string f in Fillers)
+            if (abbr != null)
             {
-                t = Collapse(Regex.Replace(s, W(f), "", RegexOptions.IgnoreCase));
-                if (t.Length >= 6 && t != s) { s = t; log.Add(L.F("Füllwort weggelassen: {0}", f)); }
-                if (s.Length <= max) return s;
+                foreach (var kv in abbr)
+                {
+                    if (kv.Value.Length > 0) continue;
+                    t = Collapse(Regex.Replace(s, W(kv.Key), "", RegexOptions.IgnoreCase));
+                    if (t.Length >= 6 && t != s) { s = t; log.Add(L.F("Füllwort weggelassen: {0}", kv.Key)); }
+                    if (s.Length <= max) return s;
+                }
             }
 
             if (s.Length == 0) s = start;
@@ -392,8 +396,8 @@ namespace ToxArchiv
             return s;
         }
 
-        // ---------- Abkürzungstabelle ----------
-        const string DefaultAbbr =
+        // ---------- Abkürzungstabelle ab Werk (gepflegt wird die Liste in Abbr; hier nur die Einträge ab Werk) ----------
+        internal const string DefaultAbbr =
 @"# Abkürzungstabelle für das intelligente Kürzen.
 # Format: Langform=Kurzform   (eine Zeile pro Eintrag, Groß-/Kleinschreibung egal)
 Auftragsbestätigung=AB
@@ -431,29 +435,25 @@ Document=Doc
 Meeting=Mtg
 Invoice=Inv
 Report=Rpt
+# Wörter, die beim Kürzen zu langer Namen ersatzlos wegfallen dürfen (leere Kurzform)
+der=
+die=
+das=
+den=
+dem=
+des=
+und=
+für=
+von=
+vom=
+zur=
+zum=
+mit=
+bei=
+the=
+of=
+and=
+for=
 ";
-
-        public static List<KeyValuePair<string, string>> LoadAbbr(string exeDir)
-        {
-            string text = DefaultAbbr;
-            try
-            {
-                string f = Path.Combine(exeDir, "abkuerzungen.txt");
-                if (File.Exists(f)) text = File.ReadAllText(f, Encoding.UTF8);
-                else File.WriteAllText(f, DefaultAbbr, new UTF8Encoding(true));
-            }
-            catch (Exception) { }
-            var list = new List<KeyValuePair<string, string>>();
-            foreach (string line0 in text.Split('\n'))
-            {
-                string line = line0.Trim();
-                if (line.Length == 0 || line.StartsWith("#")) continue;
-                int i = line.IndexOf('=');
-                if (i <= 0) continue;
-                string k = line.Substring(0, i).Trim(), v = line.Substring(i + 1).Trim();
-                if (k.Length > 0 && v.Length < k.Length) list.Add(new KeyValuePair<string, string>(k, v));
-            }
-            return list.OrderByDescending(x => x.Key.Length).ToList();
-        }
     }
 }

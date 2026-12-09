@@ -137,13 +137,17 @@ namespace ToxArchiv
             catch (Exception ex) { return new KeyCheck { Offline = true, Message = L.T("Keine Verbindung zu Anthropic:") + " " + ex.Message }; }
         }
 
-        const string Instructions =
+        /// <summary>Vor jeder Übertragung an Claude nachfragen (Einstellung je Programminstallation, ab Werk an).</summary>
+        public static bool AskFirst { get { return Settings.GetBool("KIRueckfrage", true); } }
+
+        internal const string Instructions =
             "You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\n" +
             "Rules:\n" +
             "- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n" +
             "- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n" +
             "- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n" +
             "- Use the same abbreviation for the same word across all names in the request.\n" +
+            "- If \"abbreviations\" are given, use exactly these short forms for these words wherever they occur; an empty short form means the word may be dropped.\n" +
             "- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n" +
             "- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\n" +
             "Return one entry per input id.";
@@ -169,8 +173,19 @@ namespace ToxArchiv
             ["additionalProperties"] = JsonSerializer.SerializeToElement(false),
         };
 
+        /// <summary>Inhalt einer Anfrage: Sprache der Notizen, eingeschaltete Abkürzungsliste (falls vorhanden) und die Namen.</summary>
+        internal static string ShortenInput(IEnumerable<AiNames.Item> items, string noteLanguage, List<KeyValuePair<string, string>> abbr)
+        {
+            var o = new Dictionary<string, object>();
+            o["note_language"] = noteLanguage;
+            if (abbr != null && abbr.Count > 0) o["abbreviations"] = abbr.Select(kv => new { @long = kv.Key, @short = kv.Value }).ToList();
+            o["names"] = items.Select(x => new { id = x.Id, name = x.Name, max = x.Max, folder = x.Folder }).ToList();
+            return JsonSerializer.Serialize(o);
+        }
+
         /// <summary>Holt Vorschläge für alle gesammelten Namen. Liefert null bei Erfolg, sonst eine Fehlermeldung für den Benutzer.</summary>
-        public static string Shorten(AiNames ai, string noteLanguage, Progress p)
+        /// <param name="abbr">eingeschaltete Einträge der Abkürzungsliste (Wörter zum Weglassen mit leerem Wert); Claude soll sie verwenden</param>
+        public static string Shorten(AiNames ai, string noteLanguage, List<KeyValuePair<string, string>> abbr, Progress p)
         {
             string key = Key();
             if (key == null) return L.T("Kein API-Schlüssel für Claude hinterlegt. Bitte unter dem Zahnrad eintragen oder die Umgebungsvariable ANTHROPIC_API_KEY setzen.");
@@ -180,11 +195,7 @@ namespace ToxArchiv
             {
                 if (p.Cancel) break;
                 p.Text = L.F("Frage Claude nach Vorschlägen … {0} von {1}", done.ToString("N0"), ai.Pending.Count.ToString("N0"));
-                string input = JsonSerializer.Serialize(new
-                {
-                    note_language = noteLanguage,
-                    names = batch.Select(x => new { id = x.Id, name = x.Name, max = x.Max, folder = x.Folder }),
-                });
+                string input = ShortenInput(batch, noteLanguage, abbr);
                 try
                 {
                     BetaMessage msg = client.Beta.Messages.Create(new MessageCreateParams
@@ -214,6 +225,124 @@ namespace ToxArchiv
                 catch (AnthropicIOException ex) { return L.T("Keine Verbindung zu Claude:") + " " + ex.Message; }
                 catch (JsonException) { /* unbrauchbare Antwort: für dieses Paket bleibt es bei den Regeln */ }
                 done += batch.Count();
+            }
+            return null;
+        }
+
+        // ---------- Ideenspeicher: Abkürzungen für einzelne Wörter vorschlagen ----------
+
+        internal const string SuggestInstructions =
+            "You suggest abbreviations for long words that occur in file and folder names. The abbreviations go into a list that is used to shorten names for archiving in the cloud or on a NAS.\n" +
+            "Rules:\n" +
+            "- For each word in \"words\", give one short form that a person searching the archive later still understands, in the language of the word. Prefer common, widely understood abbreviations (for German e.g. Rg for Rechnung, Bespr for Besprechung, GF for Geschaeftsfuehrung).\n" +
+            "- The short form must be clearly shorter than the word. Do not use the characters \\ / : * ? \" < > | = and do not start or end it with a space.\n" +
+            "- If \"abbreviations\" are given, they are the existing list: follow their style and do not reuse one of their short forms for a different word.\n" +
+            "- \"note\": a very short explanation (at most 60 characters), written in the language given as \"note_language\".\n" +
+            "Return one entry per input word, with the word exactly as given.";
+
+        static readonly Dictionary<string, JsonElement> SuggestSchema = new Dictionary<string, JsonElement>
+        {
+            ["type"] = JsonSerializer.SerializeToElement("object"),
+            ["properties"] = JsonSerializer.SerializeToElement(new
+            {
+                items = new
+                {
+                    type = "array",
+                    items = new
+                    {
+                        type = "object",
+                        properties = new { word = new { type = "string" }, @short = new { type = "string" }, note = new { type = "string" } },
+                        required = new[] { "word", "short", "note" },
+                        additionalProperties = false,
+                    },
+                },
+            }),
+            ["required"] = JsonSerializer.SerializeToElement(new[] { "items" }),
+            ["additionalProperties"] = JsonSerializer.SerializeToElement(false),
+        };
+
+        /// <summary>Inhalt einer Anfrage: nur die Wörter (keine Namen, keine Pfade), die vorhandenen Abkürzungen als Vorbild, Sprache der Notizen.</summary>
+        internal static string SuggestInput(IEnumerable<string> words, List<KeyValuePair<string, string>> abbr, string noteLanguage)
+        {
+            var o = new Dictionary<string, object>();
+            o["note_language"] = noteLanguage;
+            List<KeyValuePair<string, string>> style = (abbr ?? new List<KeyValuePair<string, string>>()).Where(kv => kv.Value.Length > 0).ToList();
+            if (style.Count > 0) o["abbreviations"] = style.Select(kv => new { @long = kv.Key, @short = kv.Value }).ToList();
+            o["words"] = words.ToList();
+            return JsonSerializer.Serialize(o);
+        }
+
+        /// <summary>Wertet eine Antwort aus: nur angefragte Wörter mit gültiger Kurzform (Prüfung wie in der Liste). Wort → (Kurzform, Notiz).</summary>
+        internal static Dictionary<string, KeyValuePair<string, string>> ParseSuggestions(string json, ICollection<string> words, List<AbbrEntry> list)
+        {
+            var result = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.OrdinalIgnoreCase);
+            var asked = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string w in words) asked[w] = w;
+            try
+            {
+                using (JsonDocument doc = JsonDocument.Parse(json))
+                    foreach (JsonElement e in doc.RootElement.GetProperty("items").EnumerateArray())
+                    {
+                        string word = e.GetProperty("word").GetString() ?? "", shrt = (e.GetProperty("short").GetString() ?? "").Trim();
+                        string note = e.TryGetProperty("note", out JsonElement n) ? n.GetString() ?? "" : "";
+                        string key;
+                        if (!asked.TryGetValue(word.Trim(), out key) || result.ContainsKey(key) || shrt.Length == 0) continue;
+                        if (Abbr.Check(list, new AbbrEntry { Long = key, Short = shrt }) != null) continue;
+                        result[key] = new KeyValuePair<string, string>(shrt, note.Trim());
+                    }
+            }
+            catch (JsonException) { }
+            catch (InvalidOperationException) { }
+            catch (KeyNotFoundException) { }
+            return result;
+        }
+
+        /// <summary>
+        /// Fragt Claude nach Abkürzungen für die Wörter (in Paketen wie beim Kürzen). Gesendet werden nur die Wörter und die eingeschalteten Abkürzungen.
+        /// Liefert null bei Erfolg, sonst eine Fehlermeldung für den Benutzer; result enthält die gültigen Vorschläge.
+        /// </summary>
+        public static string SuggestAbbr(List<string> words, string noteLanguage, Progress p, out Dictionary<string, KeyValuePair<string, string>> result)
+        {
+            result = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.OrdinalIgnoreCase);
+            string key = Key();
+            if (key == null) return L.T("Kein API-Schlüssel für Claude hinterlegt. Bitte unter dem Zahnrad eintragen oder die Umgebungsvariable ANTHROPIC_API_KEY setzen.");
+            var client = new AnthropicClient { ApiKey = key };
+            List<KeyValuePair<string, string>> abbr = Abbr.Active();
+            List<AbbrEntry> list = Abbr.Load();
+            int done = 0;
+            foreach (var batch in words.Select((x, i) => new { x, i }).GroupBy(t => t.i / BatchSize, t => t.x))
+            {
+                if (p.Cancel) break;
+                p.Text = L.F("Frage Claude nach Abkürzungen … {0} von {1}", done.ToString("N0"), words.Count.ToString("N0"));
+                List<string> part = batch.ToList();
+                try
+                {
+                    BetaMessage msg = client.Beta.Messages.Create(new MessageCreateParams
+                    {
+                        Model = Model,
+                        MaxTokens = 16000,
+                        Betas = [AnthropicBeta.ServerSideFallback2026_07_01],
+                        Fallbacks = new Default(),
+                        System = SuggestInstructions,
+                        OutputConfig = new BetaOutputConfig
+                        {
+                            Effort = Effort.Medium,
+                            Format = new BetaJsonOutputFormat { Schema = SuggestSchema },
+                        },
+                        Messages = [new BetaUserMessageParam { Content = SuggestInput(part, abbr, noteLanguage) }],
+                    }).GetAwaiter().GetResult();
+                    if (msg.StopReason != BetaStopReason.Refusal)
+                    {
+                        string json = string.Concat(msg.Content.Select(b => b.Value).OfType<BetaTextBlock>().Select(t => t.Text));
+                        foreach (var kv in ParseSuggestions(json, part, list)) result[kv.Key] = kv.Value;
+                    }
+                }
+                catch (AnthropicUnauthorizedException) { return L.T("Claude hat den API-Schlüssel abgelehnt. Bitte den Schlüssel unter dem Zahnrad prüfen."); }
+                catch (AnthropicForbiddenException) { return L.T("Der API-Schlüssel hat keine Berechtigung für dieses Modell."); }
+                catch (AnthropicRateLimitException) { return L.T("Claude meldet zu viele Anfragen. Bitte später erneut versuchen."); }
+                catch (AnthropicApiException ex) { return L.T("Claude meldet einen Fehler:") + " " + ex.Message; }
+                catch (AnthropicIOException ex) { return L.T("Keine Verbindung zu Claude:") + " " + ex.Message; }
+                done += part.Count;
             }
             return null;
         }

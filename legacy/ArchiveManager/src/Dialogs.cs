@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace ToxArchiv
@@ -12,10 +14,10 @@ namespace ToxArchiv
         /// <summary>Quarantäne-Ordner: frei eintippbar, die Liste bietet die zuletzt verwendeten Pfade an.</summary>
         readonly ComboBox txtQuar = new ComboBox();
         readonly TextBox txtCsv = new TextBox();
-        readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox();
+        readonly CheckBox cbPerRun = new CheckBox(), cbWarn = new CheckBox(), cbClean = new CheckBox(), cbAllFn = new CheckBox(), cbDeep = new CheckBox(), cbAskAi = new CheckBox();
         readonly NumericUpDown numName = new NumericUpDown();
         readonly TextBox txtKey = new TextBox();
-        readonly Label lblKeyState = new Label();
+        readonly Label lblKeyState = new Label(), lblAbbrCount = UiUtil.Lbl("");
         readonly ComboBox cbModel = new ComboBox();
         bool removeKey;
         Button btnOk, btnCheckKey;
@@ -107,6 +109,19 @@ namespace ToxArchiv
                 "Aus: Die Funktionsauswahl zeigt nur die häufig gebrauchten Funktionen; die übrigen erscheinen über „Weitere Funktionen anzeigen…“.\nAn: Alle Funktionen stehen immer in der Auswahl, nach Aufgaben gruppiert.");
             root.Controls.Add(gDef);
 
+            // --- Abkürzungen ---
+            var gAbbr = Group("Abkürzungen");
+            var tAbbr = Table(gAbbr, 2);
+            ShowAbbrCount();
+            var bAbbr = UiUtil.Btn("Bearbeiten…", delegate
+            {
+                using (var f = new AbbrForm((int)numName.Value)) { f.ShowDialog(this); if (f.Saved) ShowAbbrCount(); }
+            });
+            string abbrHint = "Abkürzungen und Wörter, die beim Kürzen zu langer Namen wegfallen dürfen. „Bearbeiten…“ öffnet die Liste; sie wird dort gespeichert und gilt für alle, die das Programm aus diesem Ordner starten.";
+            UiUtil.Hint(tip, lblAbbrCount, abbrHint); UiUtil.Hint(tip, bAbbr, abbrHint);
+            tAbbr.Controls.Add(lblAbbrCount, 0, 0); tAbbr.Controls.Add(bAbbr, 1, 0);
+            root.Controls.Add(gAbbr);
+
             // --- KI ---
             var gAi = Group("KI-Kürzung (Claude)");
             var tAi = Table(gAi, 4);
@@ -140,11 +155,13 @@ namespace ToxArchiv
             string modelHint = "claude-opus-5-5: beste Vorschläge (Vorgabe).\nclaude-sonnet-5-5: schneller und günstiger.\nclaude-haiku-5-5: am günstigsten, für sehr viele Namen.";
             UiUtil.Hint(tip, lModel, modelHint); UiUtil.Hint(tip, cbModel, modelHint);
             tAi.Controls.Add(lModel, 0, 2); tAi.Controls.Add(cbModel, 1, 2);
-            int row = 3;
+            AddCheck(tAi, 3, cbAskAi, "Vor dem Senden an Claude nachfragen", Claude.AskFirst,
+                "An: Vor jeder Übertragung an Claude fragt das Programm nach.\nAus: Es sendet ohne Rückfrage und nennt in der Statuszeile, was gesendet wurde.\nGilt für alle, die das Programm aus diesem Ordner starten.");
+            int row = 4;
             foreach (string info in new[] { "Den Schlüssel gibt es in der Claude Console (platform.claude.com) unter „API Keys“.", "Abgerechnet wird über Ihr Anthropic-Konto." })
             {
                 var lAiInfo = UiUtil.Lbl(info);
-                lAiInfo.ForeColor = SystemColors.GrayText; lAiInfo.Margin = new Padding(6, row == 3 ? 4 : 0, 3, 3);
+                lAiInfo.ForeColor = SystemColors.GrayText; lAiInfo.Margin = new Padding(6, row == 4 ? 4 : 0, 3, 3);
                 tAi.Controls.Add(lAiInfo, 1, row); tAi.SetColumnSpan(lAiInfo, 3);
                 row++;
             }
@@ -311,6 +328,12 @@ namespace ToxArchiv
             else t.SetColumnSpan(browse, 2);
         }
 
+        void ShowAbbrCount()
+        {
+            List<AbbrEntry> on = Abbr.Load().Where(e => e.On).ToList();
+            lblAbbrCount.Text = L.F("{0} Abkürzungen und {1} Wörter zum Weglassen eingeschaltet", on.Count(e => !e.Omit), on.Count(e => e.Omit));
+        }
+
         void AddCheck(TableLayoutPanel t, int row, CheckBox c, string text, bool on, string hint)
         {
             c.Text = L.T(text); c.AutoSize = true; c.Checked = on; c.Margin = new Padding(6, 6, 3, 3);
@@ -374,6 +397,7 @@ namespace ToxArchiv
             Settings.Set("AlleFunktionen", cbAllFn.Checked);
             Settings.Set("Zugriffspruefung", cbDeep.Checked);
             Settings.Set("KIModell", Claude.Models[Math.Max(0, cbModel.SelectedIndex)]);
+            Settings.Set("KIRueckfrage", cbAskAi.Checked);
             if (txtKey.Text.Trim().Length > 0) Claude.SaveKey(txtKey.Text);
             else if (removeKey) Claude.SaveKey("");
             Settings.Save();
@@ -528,8 +552,10 @@ namespace ToxArchiv
             Bullet("Repariere Namen: ersetzt unzulässige Zeichen, löst reservierte und doppelte Namen auf und vereinheitlicht die Umlaut-Kodierung.");
             Bullet("Ändere überlange Pfade: kürzt Ordner- und Dateinamen, bis der Pfad zur Grenze des Archivziels passt.");
             Bullet("Ändere überlange Dateinamen: kürzt Dateinamen sinnerhaltend auf die eingestellte Länge.");
+            Bullet("Abkürzungen (Link „Abkürzungen…“ neben der Funktion, Zahnrad oder Vorschlagsfenster): Liste der Abkürzungen und der Wörter, die beim Kürzen zu langer Namen ersatzlos wegfallen dürfen (Art „weglassen“, z. B. „der“, „und“ – der Name behält dabei mindestens 6 Zeichen). Ansehen, suchen, ändern, ein- und ausschalten, importieren, exportieren und ausprobieren. Im Vorschlagsfenster legt die rechte Maustaste auf einem Vorschlag direkt eine Abkürzung an; danach werden alle Vorschläge neu berechnet, von Hand geänderte Namen und Häkchen bleiben.");
+            Bullet("Ideenspeicher (Registerkarte „Ideen“ im Fenster „Abkürzungen“): Nach jedem Einlesen zählt das Programm die langen Wörter (ab 8 Buchstaben) aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Vorschlag eintragen oder von Claude holen (gesendet werden nur die Wörter und die eingeschalteten Abkürzungen als Vorbild), dann übernehmen, weglassen oder verwerfen. Die Zählungen liegen je Windows-Benutzer im lokalen Anwendungsdatenordner; „Gezählte Ordner…“ zeigt sie und nimmt einzelne heraus.");
             Bullet("Verweise in Dokumenten mit anpassen: beim Umbenennen werden Verknüpfungen und Hyperlinks auf die neuen Namen umgestellt.");
-            Bullet("Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).");
+            Bullet("Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden – je nach Einstellung mit Rückfrage (Zahnrad) – nur die Namen, der jeweilige Ordnername und die eingeschalteten Abkürzungen; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).");
             Bullet("Vorschläge prüfen: Die Spalte „Herkunft“ zeigt, woher jeder neue Name stammt – „KI“ (Claude), „Regeln“ (Abkürzungsliste, Datum, Füllwörter usw.), „Abgeschnitten“ (nach den Regeln noch zu lang) oder „Von Hand“. Der Mauszeiger auf der Zelle zeigt die Einzelheiten; die Herkunft steht auch in der Ergebnisdatei.");
             Sub("Nachweis");
             Bullet("Erstelle Prüfsummenliste / Prüfe gegen Prüfsummenliste: weist nach, dass das Archiv am Ziel vollständig und unverändert angekommen ist.");

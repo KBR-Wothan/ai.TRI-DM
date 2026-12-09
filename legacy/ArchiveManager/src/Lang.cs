@@ -159,32 +159,59 @@ namespace ToxArchiv
         }
     }
 
-    /// <summary>Einstellungen in der ini-Datei neben dem Programm (Schlüssel=Wert je Zeile).</summary>
+    /// <summary>
+    /// Einstellungen in der ini-Datei neben dem Programm (Schlüssel=Wert je Zeile). Mehrere Programmfenster aus demselben Ordner
+    /// teilen sich die Datei: Speichern trägt nur die in diesem Fenster geänderten Schlüssel in den aktuellen Stand der Datei ein.
+    /// Die Werte liegen in einem Wörterbuch, das bei jeder Änderung ersetzt wird – Lesen aus Hintergrund-Threads ist damit sicher.
+    /// </summary>
     public static class Settings
     {
-        static readonly Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Seit dem letzten Speichern in diesem Programm gesetzte oder entfernte Schlüssel.</summary>
+        static readonly HashSet<string> changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static readonly object sync = new object();
         static string file;
         /// <summary>true = nichts auf die Platte schreiben (automatische Testläufe).</summary>
         public static bool ReadOnly;
 
+        static Dictionary<string, string> Read(string f)
+        {
+            var r = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in File.ReadAllLines(f, Encoding.UTF8))
+            {
+                int i = line.IndexOf('=');
+                if (i > 0) r[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+            }
+            return r;
+        }
+
         public static void Load(string exeDir)
         {
-            file = Path.Combine(exeDir, "CSS ArchiveManager.ini");
-            d.Clear();
-            try
+            lock (sync)
             {
-                // Einstellungen aus der Zeit vor der Umbenennung werden beim ersten Start übernommen
-                string f = file;
-                if (!File.Exists(f)) f = Path.Combine(exeDir, "CSS Archivschleuse.ini");
-                if (!File.Exists(f)) f = Path.Combine(exeDir, "ToxischesArchiv.ini");
-                if (!File.Exists(f)) return;
-                foreach (string line in File.ReadAllLines(f, Encoding.UTF8))
+                file = Path.Combine(exeDir, "CSS ArchiveManager.ini");
+                changed.Clear();
+                d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
                 {
-                    int i = line.IndexOf('=');
-                    if (i > 0) d[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                    // Einstellungen aus der Zeit vor der Umbenennung werden beim ersten Start übernommen
+                    string f = file;
+                    if (!File.Exists(f)) f = Path.Combine(exeDir, "CSS Archivschleuse.ini");
+                    if (!File.Exists(f)) f = Path.Combine(exeDir, "ToxischesArchiv.ini");
+                    if (File.Exists(f)) d = Read(f);
                 }
+                catch (Exception) { }
             }
-            catch (Exception) { }
+        }
+
+        // eigene, noch nicht gespeicherte Änderungen auf einen Stand von der Platte anwenden
+        static void ApplyPending(Dictionary<string, string> target)
+        {
+            foreach (string k in changed)
+            {
+                string v;
+                if (d.TryGetValue(k, out v)) target[k] = v; else target.Remove(k);
+            }
         }
 
         public static string Get(string key, string fallback)
@@ -199,20 +226,69 @@ namespace ToxArchiv
             return v == null ? fallback : v == "1";
         }
 
-        public static void Set(string key, string value) { d[key] = value ?? ""; }
-        public static void Set(string key, bool value) { d[key] = value ? "1" : "0"; }
-        public static void Remove(string key) { d.Remove(key); }
-
-        public static void Save()
+        public static void Set(string key, string value)
         {
-            if (ReadOnly || file == null) return;
-            try
+            lock (sync)
             {
-                var sb = new StringBuilder();
-                foreach (var kv in d) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
-                File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));
+                var n = new Dictionary<string, string>(d, StringComparer.OrdinalIgnoreCase);
+                n[key] = value ?? "";
+                d = n;
+                changed.Add(key);
             }
-            catch (Exception) { }
+        }
+
+        public static void Set(string key, bool value) { Set(key, value ? "1" : "0"); }
+
+        public static void Remove(string key)
+        {
+            lock (sync)
+            {
+                var n = new Dictionary<string, string>(d, StringComparer.OrdinalIgnoreCase);
+                n.Remove(key);
+                d = n;
+                changed.Add(key);
+            }
+        }
+
+        /// <summary>Liest die ini neu (z. B. was ein anderes Programmfenster inzwischen gespeichert hat); eigene ungespeicherte Änderungen gehen vor.</summary>
+        public static void Refresh()
+        {
+            lock (sync)
+            {
+                try
+                {
+                    if (file == null || !File.Exists(file)) return;
+                    Dictionary<string, string> disk = Read(file);
+                    ApplyPending(disk);
+                    d = disk;
+                }
+                catch (Exception) { }
+            }
+        }
+
+        /// <summary>
+        /// Schreibt die ini: der aktuelle Stand der Datei plus die in diesem Programm geänderten Schlüssel.
+        /// false = nicht geschrieben (Testlauf ohne Schreiben oder Datei nicht schreibbar).
+        /// </summary>
+        public static bool Save()
+        {
+            if (ReadOnly || file == null) return false;
+            lock (sync)
+            {
+                try
+                {
+                    // gibt es die Datei noch nicht (erster Start, alte ini übernommen), wird alles geschrieben
+                    Dictionary<string, string> disk = File.Exists(file) ? Read(file) : new Dictionary<string, string>(d, StringComparer.OrdinalIgnoreCase);
+                    ApplyPending(disk);
+                    var sb = new StringBuilder();
+                    foreach (var kv in disk) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
+                    File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));
+                    d = disk;
+                    changed.Clear();
+                    return true;
+                }
+                catch (Exception) { return false; }
+            }
         }
 
         /// <summary>Ordnerangabe als vollständiger Pfad; relative Angaben gelten ab dem Programmordner. null = ungültig.</summary>
