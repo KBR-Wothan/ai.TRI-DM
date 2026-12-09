@@ -12,17 +12,16 @@ namespace Aitri
     /// <summary>
     /// Programmstart: Einstellungsort bestimmen, Einstellungen, Sitzung, Tastenbelegung und Favoriten laden, Sprache setzen,
     /// Plattform anlegen, Befehle registrieren, Tabs der Sitzung wiederherstellen. Der Besuchsverlauf kommt erst nach dem ersten
-    /// Bild (<see cref="AppRuntime.CompleteStartup"/>). Läuft auf dem UI-Thread, bevor das Fenster erscheint.
+    /// Bild (<see cref="AppRuntime.CompleteStartup"/>). Läuft auf dem UI-Thread, bevor das Fenster erscheint; auf einen Ordner der
+    /// Sitzung (z. B. ein hängendes Netzlaufwerk) wartet er nie.
     /// </summary>
     public static class Startup
     {
-        /// <summary>So lange darf die Prüfung der Sitzungsordner den Start höchstens aufhalten (hängendes Netzlaufwerk).</summary>
-        static readonly TimeSpan ResolveTimeout = TimeSpan.FromMilliseconds(300);
-
         /// <summary>Fortschritt der Aufträge erreicht die Oberfläche höchstens zehnmal je Sekunde.</summary>
         static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
 
-        public static AppRuntime Create(string exeDir)
+        /// <param name="platform">Nur für Tests; null = die Plattform dieses Betriebssystems.</param>
+        public static AppRuntime Create(string exeDir, IPlatform? platform = null)
         {
             string systemLanguage = L.Detect();
             L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
@@ -38,11 +37,10 @@ namespace Aitri
 
             SessionState session = Repair(store.Load<SessionState>(SettingsStore.SessionFile));
             bool hasSession = File.Exists(Path.Combine(place.Dir, SettingsStore.SessionFile));
-            IPlatform platform = CreatePlatform();
+            platform ??= CreatePlatform();
             string home = Home(platform);
             List<TabState> left = session.LeftTabs.Count > 0 ? session.LeftTabs : [new TabState()];
             List<TabState> right = session.RightTabs.Count > 0 ? session.RightTabs : [new TabState()];
-            Task<string>[] checks = StartResolve(platform.Fs, left.Concat(right).ToList(), home);   // läuft, während der Rest lädt
 
             KeyMap keys = store.LoadKeys();
             var favorites = new Favorites(platform.Fs.NameComparer)
@@ -61,8 +59,9 @@ namespace Aitri
                 Queue = new JobQueue(new UiJobPrompt(), ProgressInterval),
             };
 
-            string[] paths = FinishResolve(checks, left.Concat(right).ToList(), home);
-            Workspace ws = Restore(platform, session, left, right, paths, settings.ShowHidden);
+            Action<Action> post = a => Dispatcher.UIThread.Post(a);
+            Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
+            CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
             return new AppRuntime(ws, commands, services, store, platform, session, hasSession, warning);
         }
 
@@ -75,14 +74,17 @@ namespace Aitri
 
         // ---- Tabs der Sitzung ----
 
-        static Workspace Restore(IPlatform platform, SessionState s, List<TabState> left, List<TabState> right, string[] paths, bool showHidden)
+        /// <summary>
+        /// Öffnet die gespeicherten Ordner ungeprüft – das Laden läuft im Hintergrund und zeigt selbst „wird gelesen“, „antwortet nicht“
+        /// oder den Fehler. Jede Seite lädt nur ihre eigenen Ordner.
+        /// </summary>
+        static Workspace Restore(IPlatform platform, SessionState s, List<TabState> left, List<TabState> right, string home, bool showHidden,
+            Action<Action> post)
         {
-            string[] lp = paths[..left.Count], rp = paths[left.Count..];
             // ändert die Ansichten nur hier auf dem UI-Thread, bevor ein Laden Ergebnisse liefert (die kommen über den Dispatcher)
-            var ws = new Workspace(platform, lp[0], a => Dispatcher.UIThread.Post(a));
-            if (!platform.Fs.NameComparer.Equals(lp[0], rp[0])) _ = ws.Right.Active.NavigateAsync(rp[0]);
-            for (int i = 1; i < lp.Length; i++) ws.Left.NewTab(lp[i]);
-            for (int i = 1; i < rp.Length; i++) ws.Right.NewTab(rp[i]);
+            var ws = new Workspace(platform, Unchecked(left[0], home), Unchecked(right[0], home), post);
+            for (int i = 1; i < left.Count; i++) ws.Left.NewTab(Unchecked(left[i], home));
+            for (int i = 1; i < right.Count; i++) ws.Right.NewTab(Unchecked(right[i], home));
             Apply(ws.Left, left, s.LeftActive, showHidden);
             Apply(ws.Right, right, s.RightActive, showHidden);
             ws.ActiveSide = s.ActiveSide == Side.Right ? Side.Right : Side.Left;
@@ -105,23 +107,41 @@ namespace Aitri
             side.ActiveIndex = Math.Clamp(active, 0, side.Tabs.Count - 1);
         }
 
-        /// <summary>Prüft die gespeicherten Ordner auf dem Thread-Pool (ein Netzlaufwerk kann lange hängen).</summary>
-        static Task<string>[] StartResolve(IFileSystem fs, List<TabState> tabs, string home)
-            => tabs.Select(t => Task.Run(() => t.Resolve(p => DirExists(fs, p), home))).ToArray();
+        static string Unchecked(TabState t, string home) => string.IsNullOrWhiteSpace(t.Path) ? home : FsPath.Normalize(t.Path);
 
         /// <summary>
-        /// Wartet höchstens <see cref="ResolveTimeout"/>. Was bis dahin nicht geprüft ist, öffnet ungeprüft – das Panel zeigt dann selbst
-        /// „antwortet nicht“ bzw. den Fehler, statt den Start aufzuhalten.
+        /// Prüft die gespeicherten Ordner auf dem Thread-Pool (<see cref="TabState.Resolve"/>; ein Netzlaufwerk kann lange hängen). Gibt es
+        /// einen nicht mehr, wechselt sein Tab über den Dispatcher zum nächsten vorhandenen Elternordner (sonst ins Benutzerverzeichnis) –
+        /// nur, wenn der Tab bis dahin nichts angezeigt hat und noch auf dem gespeicherten Ordner steht (der Nutzer hat ihn nicht schon
+        /// woandershin geschickt).
         /// </summary>
-        static string[] FinishResolve(Task<string>[] checks, List<TabState> tabs, string home)
+        static void CorrectMissingFolders(IFileSystem fs, Workspace ws, List<TabState> left, List<TabState> right, string home, Action<Action> post)
         {
-            try { Task.WaitAll(checks, ResolveTimeout); }
-            catch (AggregateException) { }   // eine gescheiterte Prüfung fällt unten auf den gespeicherten Pfad zurück
-            var r = new string[checks.Length];
-            for (int i = 0; i < checks.Length; i++)
-                r[i] = checks[i].IsCompletedSuccessfully ? checks[i].Result
-                    : string.IsNullOrWhiteSpace(tabs[i].Path) ? home : FsPath.Normalize(tabs[i].Path);
-            return r;
+            foreach ((PanelSide side, List<TabState> states) in new[] { (ws.Left, left), (ws.Right, right) })
+            {
+                for (int i = 0; i < states.Count; i++)
+                {
+                    PanelTab tab = side.Tabs[i];
+                    TabState state = states[i];
+                    string opened = tab.Path;
+                    _ = Task.Run(() =>
+                    {
+                        string target;
+                        try { target = state.Resolve(p => DirExists(fs, p), home); }
+                        catch (Exception ex)
+                        {
+                            // ungewöhnlicher Pfad: das Laden des Tabs zeigt den Fehler
+                            Trace.TraceError("Startup: Prüfung von " + opened + " warf " + ex.GetType().Name + ": " + ex.Message);
+                            return;
+                        }
+                        if (fs.NameComparer.Equals(target, opened)) return;
+                        post(() =>
+                        {
+                            if (tab.History.Count == 0 && fs.NameComparer.Equals(tab.Path, opened)) _ = tab.NavigateAsync(target);
+                        });
+                    });
+                }
+            }
         }
 
         static bool DirExists(IFileSystem fs, string path)

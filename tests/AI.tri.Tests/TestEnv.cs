@@ -48,11 +48,14 @@ namespace Aitri.Tests
                 ActiveSide = active,
             });
 
-        /// <summary>Startet wie das Programm. Ohne gespeicherte Sitzung zeigen beide Seiten <see cref="Data"/> (nie das echte Benutzerverzeichnis).</summary>
-        public AppRuntime Start()
+        /// <summary>
+        /// Startet wie das Programm (ohne <paramref name="platform"/> mit der echten). Ohne gespeicherte Sitzung zeigen beide Seiten
+        /// <see cref="Data"/> (nie das echte Benutzerverzeichnis).
+        /// </summary>
+        public AppRuntime Start(IPlatform? platform = null)
         {
             if (!File.Exists(Path.Combine(SettingsDir, SettingsStore.SessionFile))) Session(Data, Data);
-            var rt = Startup.Create(ExeDir);
+            var rt = Startup.Create(ExeDir, platform);
             _runtimes.Add(rt);
             return rt;
         }

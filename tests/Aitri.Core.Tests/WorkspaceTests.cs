@@ -403,6 +403,22 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public async Task TwoStartPaths_EachSideOpensOnlyItsOwnFolder()
+        {
+            var fs = new FakeFileSystem().AddDir(P("L"), F("l1")).AddDir(P("R"), F("r1"));
+            var p = new FakePlatform(fs);
+            var ws = new Workspace(p, P("L"), P("R"));
+
+            await WaitFor(() => ws.Left.Active.State == LoadState.Idle && Names(ws.Left.Active).SequenceEqual(new[] { "l1" })
+                && ws.Right.Active.State == LoadState.Idle && Names(ws.Right.Active).SequenceEqual(new[] { "r1" }));
+            Assert.Equal(P("L"), ws.Left.Active.Path);
+            Assert.Equal(P("R"), ws.Right.Active.Path);
+            // keine Seite hat den Ordner der anderen auch nur angefangen zu laden
+            Assert.Single(p.FakeShellImpl.For(P("L")));
+            Assert.Single(p.FakeShellImpl.For(P("R")));
+        }
+
+        [Fact]
         public async Task Tabs_CloseLast_KeepsOne()
         {
             var (ws, _, _) = MakeWorkspace();

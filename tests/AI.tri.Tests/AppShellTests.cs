@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
@@ -135,6 +137,47 @@ namespace Aitri.Tests
             Assert.Equal(new[] { c, env.Data }, rt.Ws.Right.Tabs.Select(t => t.Path));
             Assert.Equal(1, rt.Ws.Right.ActiveIndex);
             Assert.Equal(Side.Right, rt.Ws.ActiveSide);
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Startup_HungSessionFolder_DelaysNeitherStartNorOtherSide()
+        {
+            using (var warm = new TestEnv()) warm.Start();   // erste Aufrufe (JIT) nicht mitmessen
+            using var env = new TestEnv();
+            string netz = Path.Combine(env.Data, "netz"), hung = Path.Combine(netz, "freigabe");
+            string b = env.Folder("b", "zwei.txt");
+            env.Session(hung, b);
+            var gate = new ManualResetEventSlim(false);
+            var platform = new HangingPlatform(netz, gate);
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                var rt = env.Start(platform);
+                long createMs = sw.ElapsedMilliseconds;
+                var w = App.CreateMainWindow(rt);
+                w.Show();
+                Pump.Until(() => rt.StartupTime > TimeSpan.Zero);   // erstes Bild, während die Prüfung des Ordners hängt
+
+                Assert.True(createMs < 200, $"Startup.Create dauerte {createMs} ms");
+                Assert.True(platform.StatBlocked.Wait(2000));      // die Prüfung läuft und hängt noch
+                Assert.False(gate.IsSet);
+                Assert.Equal(hung, rt.Ws.Left.Active.Path);         // ungeprüft geöffnet
+
+                // die andere Seite ist sofort bedienbar
+                Pump.Until(() => rt.Ws.Right.Active.State == LoadState.Idle && rt.Ws.Right.Active.View.Visible.Count > 0);
+                w.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                w.KeyPress(Key.Z, RawInputModifiers.None, PhysicalKey.Z, null);
+                w.KeyTextInput("z");
+                Pump.Until(() => true);
+                Assert.Equal("z", rt.Ws.Right.Active.View.Filter);
+
+                // die Prüfung kehrt zurück: den Ordner gibt es nicht, die Seite wechselt zum nächsten vorhandenen Elternordner
+                gate.Set();
+                Pump.Until(() => rt.Ws.Left.Active.Path == env.Data && rt.Ws.Left.Active.State == LoadState.Idle);
+                w.Close();
+            }
+            finally { gate.Set(); }
         }
 
         [AvaloniaFact]
@@ -460,6 +503,56 @@ namespace Aitri.Tests
             Assert.Equal("d", rt.Ws.Right.Active.View.Filter);
             Assert.Equal("", rt.Ws.Left.Active.View.Filter);
             w.Close();
+        }
+
+        [AvaloniaFact]
+        public void MainWindow_TextBoxWithFocus_GetsKeys_PanelUntouched()
+        {
+            using var env = new TestEnv();
+            string sub = env.Folder(Path.Combine("a", "sub"), "eins.txt", "zwei.txt");
+            env.Session(sub, sub);
+            var rt = env.Start();
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Loaded(rt);
+            var view = rt.Ws.Left.Active.View;
+            int cursor = view.Cursor;
+
+            // ein Textfeld in der Panelfläche (wie später die Pfadleiste) und eines außerhalb (wie später die Befehlszeile)
+            var inPanel = new TextBox();
+            w.FindControl<Grid>("PanelArea")!.Children.Add(inPanel);
+            var outside = new TextBox();
+            Grid.SetRow(outside, 3);
+            ((Grid)w.Content!).Children.Add(outside);
+            Pump.Until(() => true);
+
+            foreach (var box in new[] { inPanel, outside })
+            {
+                box.Focus();
+                Pump.Until(() => box.IsFocused);
+                Type(w, PhysicalKey.X, "x");
+                Type(w, PhysicalKey.Space, " ");
+                Type(w, PhysicalKey.Y, "y");
+                Type(w, PhysicalKey.Backspace, null);
+                Type(w, PhysicalKey.NumPadAdd, "+");
+                Pump.Until(() => true);
+                Assert.Equal("x +", box.Text);
+            }
+
+            Assert.Equal("", view.Filter);
+            Assert.DoesNotContain(view.Visible, i => i.Marked);
+            Assert.Equal(cursor, view.Cursor);
+            Assert.Equal(sub, rt.Ws.Left.Active.Path);      // Rücktaste ging nicht an das Panel
+            Assert.Equal(Side.Left, rt.Ws.ActiveSide);
+            w.Close();
+        }
+
+        /// <summary>Wie eine echte Taste: Tastendruck, dann (falls die Taste Text erzeugt) der Text.</summary>
+        static void Type(Window w, PhysicalKey key, string? text)
+        {
+            w.KeyPressQwerty(key, RawInputModifiers.None);
+            if (text != null) w.KeyTextInput(text);
+            w.KeyReleaseQwerty(key, RawInputModifiers.None);
         }
 
         [AvaloniaFact]

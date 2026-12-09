@@ -13,6 +13,13 @@ namespace Aitri
             Right = new PanelSide(platform, start, post, OnVisited);
         }
 
+        /// <summary>Jede Seite mit eigenem Startordner (Wiederherstellen der Sitzung); jede Seite lädt nur ihren.</summary>
+        public Workspace(IPlatform platform, string leftStart, string rightStart, Action<Action>? post = null)
+        {
+            Left = new PanelSide(platform, leftStart, post, OnVisited);
+            Right = new PanelSide(platform, rightStart, post, OnVisited);
+        }
+
         public PanelSide Left { get; private set; }
         public PanelSide Right { get; private set; }
         public Side ActiveSide { get; set; } = Side.Left;
