@@ -184,8 +184,8 @@ namespace ToxArchiv
                     rep.Warnings.Add(L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf"));
                     rep.Full = true;
                 }
-                if (rep.Full) RunFull(job, root, state, last, o, p, rep);
-                else RunRegular(job, root, state, last, o, p, rep);
+                if (rep.Full) RunFull(job, target, root, state, last, o, p, rep);
+                else RunRegular(job, target, root, state, last, o, p, rep);
             }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); }
             catch (OperationCanceledException) { rep.Errors.Add(L.T("Abgebrochen.")); }
@@ -200,7 +200,7 @@ namespace ToxArchiv
 
         // Regulärer Lauf. Fehler werfen eine Ausnahme; dann bleiben Ziel-Metadaten, letzter.tsv.gz
         // und offen.tsv unberührt, so dass der nächste Lauf dort weitermacht.
-        static void RunRegular(BackupJob job, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
+        static void RunRegular(BackupJob job, BackupTarget target, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
         {
             string openPath = Path.Combine(state, OpenFile);
             string akt = Path.Combine(root, TargetLayout.Current);
@@ -283,7 +283,7 @@ namespace ToxArchiv
                 return;
             }
 
-            var rc = Rclone.ForUser();
+            var rc = Rclone.For(target);
             string listPath = Path.Combine(state, ListFile);
 
             // 5. Verschiebeliste sichern, dann versionieren
@@ -386,7 +386,7 @@ namespace ToxArchiv
         // geändert), die der reguläre Lauf nicht sieht. Fehler werfen eine Ausnahme; dann bleiben
         // Ziel-Metadaten und letzter.tsv.gz unberührt, abgleich.txt bleibt liegen und der nächste
         // Lauf setzt den Abgleich mit demselben Stempel fort.
-        static void RunFull(BackupJob job, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
+        static void RunFull(BackupJob job, BackupTarget target, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
         {
             string openPath = Path.Combine(state, OpenFile);
             string markPath = Path.Combine(state, FullMark);
@@ -487,7 +487,7 @@ namespace ToxArchiv
                         throw new RunFailed(L.F("Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})", v.Key, Native.ErrText(e)));
                 }
 
-            var rc = Rclone.ForUser();
+            var rc = Rclone.For(target);
 
             // Quellen, die nicht mehr zum Auftrag gehören: ihre Fassungen wie gelöschte Dateien versionieren
             // (der Abgleich fasst aktuell/<Q> solcher Quellen nicht an)

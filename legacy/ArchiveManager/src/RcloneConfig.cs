@@ -97,21 +97,36 @@ namespace ToxArchiv
         public static string FilePath { get { return Path.Combine(BackupPaths.DataDir, "rclone.conf"); } }
         static string PassFile { get { return Path.Combine(BackupPaths.DataDir, "rclone.pass"); } }
 
-        /// <summary>Das Konfigurationskennwort. Beim ersten Aufruf: 32 Zufallsbytes (Base64), mit DPAPI für den
-        /// Benutzer geschützt in rclone.pass. null, wenn rclone.pass da ist, aber nicht entschlüsselt werden kann
-        /// (anderer Benutzer oder Rechner); die Datei bleibt dann unangetastet.</summary>
+        /// <summary>Das Konfigurationskennwort (32 Zufallsbytes, Base64, mit DPAPI für den Benutzer geschützt in rclone.pass).
+        /// Erzeugt wird es nur, solange rclone.conf nicht verschlüsselt ist (dabei ersetzt es eine unlesbare rclone.pass).
+        /// null, wenn die Konfiguration verschlüsselt ist und das Kennwort fehlt oder nicht lesbar ist (PasswordLost);
+        /// nichts wird dann angelegt oder überschrieben.</summary>
         public static string Password()
         {
+            string pw = ReadPassword();
+            if (pw != null) return pw;
+            // Ist die Konfiguration schon verschlüsselt, passt ein neues Kennwort nie: nichts erzeugen, nichts überschreiben.
+            if (IsEncrypted()) return null;
+
+            // Konfiguration im Klartext (oder leer): neues Kennwort; eine unlesbare rclone.pass ersetzt es.
             string f = PassFile;
-            if (!File.Exists(f))
+            pw = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            string enc = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(pw), Entropy, DataProtectionScope.CurrentUser));
+            string tmp = f + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(tmp, enc, new UTF8Encoding(false));
+            try { File.Move(tmp, f, File.Exists(f)); return pw; }
+            catch (IOException)
             {
-                string pw = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-                string enc = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(pw), Entropy, DataProtectionScope.CurrentUser));
-                string tmp = f + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                File.WriteAllText(tmp, enc, new UTF8Encoding(false));
-                try { File.Move(tmp, f); }
-                catch (IOException) { try { File.Delete(tmp); } catch (Exception) { } }   // ein anderer Prozess war schneller: dessen Kennwort gilt
+                try { File.Delete(tmp); } catch (Exception) { }
+                return ReadPassword();   // ein anderer Prozess war schneller: dessen Kennwort gilt
             }
+        }
+
+        // Das gespeicherte Kennwort; null, wenn rclone.pass fehlt oder sich nicht entschlüsseln lässt.
+        static string ReadPassword()
+        {
+            string f = PassFile;
+            if (!File.Exists(f)) return null;
             try
             {
                 return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(File.ReadAllText(f).Trim()), Entropy, DataProtectionScope.CurrentUser));
@@ -119,11 +134,24 @@ namespace ToxArchiv
             catch (Exception) { return null; }
         }
 
-        /// <summary>rclone.pass ist da, lässt sich aber nicht entschlüsseln: die verschlüsselte Konfiguration ist nicht mehr lesbar.</summary>
+        /// <summary>Die Konfiguration ist verschlüsselt und es gibt kein brauchbares Kennwort dazu (rclone.pass fehlt oder
+        /// ist nicht lesbar: anderer Benutzer oder Rechner). Lokale und Netzziele laufen trotzdem (Rclone.ForLocal).</summary>
         public static bool PasswordLost()
         {
-            return File.Exists(PassFile) && Password() == null;
+            return IsEncrypted() && ReadPassword() == null;
         }
+
+        /// <summary>Für „Neu anmelden“ bei verlorenem Kennwort: die unlesbare Konfiguration wird beiseite gelegt
+        /// (rclone.conf.verloren-&lt;Zeitstempel&gt;), rclone.pass gelöscht. Danach beginnt die Kontenliste leer.</summary>
+        public static void ResetLost()
+        {
+            string f = FilePath;
+            if (File.Exists(f)) File.Move(f, f + ".verloren-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+            if (File.Exists(PassFile)) File.Delete(PassFile);
+        }
+
+        /// <summary>Pfad der leeren Konfiguration für lokale und Netzziele.</summary>
+        public static string LocalFilePath { get { return Path.Combine(BackupPaths.DataDir, "rclone-lokal.conf"); } }
 
         public static bool IsEncrypted()
         {
@@ -157,15 +185,23 @@ namespace ToxArchiv
             //    Kennwort und scheitert bei --ask-password=false ohne Eingabe (EOF).
             //  - Als Argument kommt es nicht in Frage (sichtbar in der Prozessliste).
             //  - --password-command liefert es: rclone startet den Befehl und liest das Kennwort von dessen
-            //    Standardausgabe. Der Befehl "cmd /c echo %CSSAM_RCLONE_NEWPASS%" liest es aus einer Umgebungsvariable,
-            //    die nur der rclone-Kindprozess (und dessen cmd-Kind) hat. Das Kennwort ist Base64 (A-Z a-z 0-9 + / =),
+            //    Standardausgabe. Der Befehl "cmd.exe /d /c echo %CSSAM_RCLONE_NEWPASS%" liest es aus einer Umgebungsvariable,
+            //    die nur der rclone-Kindprozess (und dessen cmd-Kind) hat. /d: keine AutoRun-Befehle aus der Registry
+            //    (deren Ausgabe würde Teil des Kennworts). Das Kennwort ist Base64 (A-Z a-z 0-9 + / =),
             //    cmd verändert es nicht; das Zeilenende kürzt rclone.
+            // Danach wird die Konfiguration mit dem gespeicherten Kennwort gelesen: nur so ist sicher, dass rclone
+            // dasselbe Kennwort verwendet hat und die Konfiguration nicht unlesbar abgeschlossen wurde.
+            string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            if (cmd.IndexOf(' ') >= 0) cmd = "\"" + cmd + "\"";
             var rc = new Rclone(BackupPaths.Rclone, FilePath, null);
             rc.ExtraEnv[PassEnv] = pw;
-            var r = rc.Run(new List<string> { "config", "encryption", "set", "--password-command", "cmd /c echo %" + PassEnv + "%" }, new Progress());
+            var r = rc.Run(new List<string> { "config", "encryption", "set", "--password-command", cmd + " /d /c echo %" + PassEnv + "%" }, new Progress());
             if (r.ExitCode != 0 || !IsEncrypted())
                 throw new InvalidOperationException(L.T("Die rclone-Konfiguration ließ sich nicht verschlüsseln.") +
                     (r.Errors.Count > 0 ? " " + r.Errors[0] : ""));
+            var check = new Rclone(BackupPaths.Rclone, FilePath, pw).Run(new List<string> { "listremotes" }, new Progress());
+            if (check.ExitCode != 0)
+                throw new InvalidOperationException(L.T("Die verschlüsselte rclone-Konfiguration ließ sich mit dem gespeicherten Kennwort nicht lesen."));
         }
 
         /// <summary>Namen aller Remotes der Konfiguration (leer, wenn sie nicht lesbar ist).</summary>
@@ -187,23 +223,39 @@ namespace ToxArchiv
         /// rclone legt das Remote schon bei der ersten Frage an).</summary>
         public static void Delete(string remote)
         {
-            Rclone.ForUser().Run(new List<string> { "config", "delete", remote }, new Progress());
+            var r = Rclone.ForUser().Run(new List<string> { "config", "delete", remote }, new Progress());
+            if (r.ExitCode != 0)
+                throw new InvalidOperationException(L.T("Das Konto ließ sich nicht aus der rclone-Konfiguration entfernen.") +
+                    (r.Errors.Count > 0 ? " " + r.Errors[0] : ""));
         }
 
-        /// <summary>Beginnt die Einrichtung (rclone config create … --non-interactive) und liefert die erste Frage.</summary>
+        static bool IsCloudType(string type)
+        {
+            return type == "dropbox" || type == "onedrive" || type == "drive";
+        }
+
+        /// <summary>Beginnt die Einrichtung (rclone config create … --non-interactive) und liefert die erste Frage.
+        /// preset nur für Werte ohne Geheimnis (sie stehen auf der Kommandozeile); Geheimes geht über Continue.
+        /// Bei Cloud-Typen wird die Konfiguration vorher verschlüsselt, damit nie ein Token im Klartext auf die Platte kommt.</summary>
         public static ConfigStep Begin(string remote, string type, IDictionary<string, string> preset, Progress p)
         {
+            if (IsCloudType(type))
+            {
+                try { EnsureEncrypted(); }
+                catch (InvalidOperationException ex) { return ConfigStep.Fail(ex.Message); }
+            }
             var args = new List<string> { "config", "create", remote, type };
             if (preset != null) foreach (var kv in preset) args.Add(kv.Key + "=" + kv.Value);
             args.Add("--non-interactive");
-            return Step(args, p);
+            return Step(args, p, null);
         }
 
-        /// <summary>Beantwortet die letzte Frage. Bei der Anmeldefrage startet rclone den Browser und blockiert bis zum Ende
-        /// der Anmeldung; p.Cancel beendet den Prozess (Failed, Error leer).</summary>
+        /// <summary>Beantwortet die letzte Frage. Die Antwort geht über die Umgebungsvariable RCLONE_RESULT an rclone,
+        /// nie als Argument (kann ein Geheimnis sein: Client-Secret, Token). Bei der Anmeldefrage startet rclone den
+        /// Browser und blockiert bis zum Ende der Anmeldung; p.Cancel beendet den Prozess (Failed, Error leer).</summary>
         public static ConfigStep Continue(string remote, ConfigStep last, string result, Progress p)
         {
-            return Step(new List<string> { "config", "update", remote, "--non-interactive", "--continue", "--state", last.State ?? "", "--result", result ?? "" }, p);
+            return Step(new List<string> { "config", "update", remote, "--non-interactive", "--continue", "--state", last.State ?? "" }, p, result ?? "");
         }
 
         /// <summary>Meldet ein vorhandenes Remote neu an. Mechanismus (mit rclone 1.76.0 bis zur ersten Frage geprüft):
@@ -213,12 +265,18 @@ namespace ToxArchiv
         /// hier nie Delete aufrufen.</summary>
         public static ConfigStep Reconnect(string remote, Progress p)
         {
-            return Step(new List<string> { "config", "update", remote, "config_refresh_token=true", "--non-interactive" }, p);
+            return Step(new List<string> { "config", "update", remote, "config_refresh_token=true", "--non-interactive" }, p, null);
         }
 
-        static ConfigStep Step(List<string> args, Progress p)
+        /// <summary>Für Tests: die Argumente des letzten Einrichtungsaufrufs (Begin/Continue/Reconnect).</summary>
+        public static List<string> LastStepCalls = new List<string>();
+
+        static ConfigStep Step(List<string> args, Progress p, string result)
         {
-            var r = Rclone.ForUser().Run(args, p);
+            var rc = Rclone.ForUser();
+            if (result != null) rc.ExtraEnv["RCLONE_RESULT"] = result;
+            var r = rc.Run(args, p);
+            LastStepCalls = rc.CallLog;
             if (r.ExitCode == -1) return ConfigStep.Fail("");
             if (r.ExitCode != 0)
                 return ConfigStep.Fail(r.Errors.Count > 0 ? string.Join(" ", r.Errors) : L.T("rclone ist fehlgeschlagen."));

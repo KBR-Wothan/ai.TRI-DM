@@ -1019,3 +1019,5 @@
 1582	The password of the rclone configuration is not readable.
 1588	The rclone configuration could not be encrypted.
 1597	rclone failed.
+1607	The encrypted rclone configuration could not be read with the stored password.
+1608	The account could not be removed from the rclone configuration.

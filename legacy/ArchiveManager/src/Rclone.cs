@@ -42,6 +42,18 @@ namespace ToxArchiv
             return new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, RcloneConfig.Password());
         }
 
+        /// <summary>rclone für lokale und Netzziele: leere, unverschlüsselte Konfiguration ohne Kennwort. Läuft daher
+        /// auch, wenn die verschlüsselte Cloud-Konfiguration nicht mehr lesbar ist.</summary>
+        public static Rclone ForLocal()
+        {
+            return new Rclone(BackupPaths.Rclone, RcloneConfig.LocalFilePath, null);
+        }
+
+        public static Rclone For(BackupTarget t)
+        {
+            return t != null && t.IsCloud ? ForUser() : ForLocal();
+        }
+
         /// <summary>configPass: Kennwort einer verschlüsselten Konfiguration; es geht nur als Umgebungsvariable
         /// RCLONE_CONFIG_PASS an den Prozess, nie als Argument.</summary>
         public Rclone(string exe, string configFile, string configPass = null)
