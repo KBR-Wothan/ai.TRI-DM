@@ -84,6 +84,19 @@ namespace ToxArchiv
         string lastCsv;
         readonly string exeDir = Application.StartupPath;
 
+        /// <summary>Sicherung: Warteschlange (ein Lauf zur Zeit), Bereich „Sichern“ und die Umschaltung [ Prüfen | Sichern ].
+        /// Die Statuszeile ist gemeinsam: Läuft oder wartet eine Sicherung, zeigt sie deren Fortschritt, und „Abbrechen“ bricht
+        /// den laufenden Lauf ab. Prüf-Funktionen und Läufe schließen sich gegenseitig aus (Meldung statt stiller Sperre).</summary>
+        readonly BackupQueue backupQueue = new BackupQueue();
+        readonly BackupView backupView;
+        readonly ViewSwitch viewSwitch;
+        readonly Control checkPanel, mainPanel;
+        /// <summary>backupShown: die Statuszeile zeigt gerade die Sicherung. closeAfterBackup: Fenster schließen, sobald der
+        /// abgebrochene Lauf zu Ende ist. backupCancelled: für diesen Eintrag wurde „Abbrechen“ gedrückt.</summary>
+        bool backupShown, closeAfterBackup;
+        QueueItem backupCancelled;
+        string backupResult;
+
         public string AutoPath, ShotFile, ShotDialog;
 
         static void SaveShot(Form f, string file)
@@ -150,10 +163,18 @@ namespace ToxArchiv
 
             boldFont = new Font(Font, FontStyle.Bold);
             italicFont = new Font(Font, FontStyle.Italic);
+            // Oben die Umschaltung [ Prüfen | Sichern ], darunter der gewählte Bereich, unten die gemeinsame Statuszeile.
+            // „Prüfen“ (root) enthält die bisherigen Zeilen unverändert: ①②③, Zusammenfassung, Übersicht und Ergebnisliste.
+            var outer = new TableLayoutPanel();
+            outer.Dock = DockStyle.Fill; outer.ColumnCount = 1; outer.RowCount = 3; outer.Padding = new Padding(8);
+            outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var root = new TableLayoutPanel();
-            root.Dock = DockStyle.Fill; root.ColumnCount = 1; root.RowCount = 6; root.Padding = new Padding(8);
+            root.Dock = DockStyle.Fill; root.ColumnCount = 1; root.RowCount = 5; root.Padding = new Padding(0); root.Margin = new Padding(0);
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            for (int i = 0; i < 6; i++) root.RowStyles.Add(i == 4 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < 5; i++) root.RowStyles.Add(i == 4 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
 
             // Schrittbeschriftungen links – gleich breit, damit die drei Bereiche bündig stehen
             Label step1 = StepLabel("① Archivdaten"), step2 = StepLabel("② Audit-Kriterien"), step3 = StepLabel("③ Funktion");
@@ -504,7 +525,7 @@ namespace ToxArchiv
             lblStatus.ContextMenuStrip = statusMenu;
             lblStatus.Text = L.T("Bereit");
             bar.Style = ProgressBarStyle.Marquee; bar.Width = 140; bar.Visible = false; bar.Margin = new Padding(3, 6, 3, 3); bar.Height = 16;
-            btnCancel = UiUtil.Btn("Abbrechen", delegate { progress.Cancel = true; lblStatus.Text = L.T("Wird abgebrochen …"); });
+            btnCancel = UiUtil.Btn("Abbrechen", delegate { CancelClicked(); });
             btnCancel.Enabled = false;
             T(btnCancel, "Bricht den laufenden Vorgang ab. Bereits ausgeführte Änderungen bleiben bestehen und stehen in der CSV-Datei.");
             T(lblStatus, StatusHint);
@@ -513,12 +534,40 @@ namespace ToxArchiv
             gridSum.Columns[2].ToolTipText = L.T("Anzahl der betroffenen Dateien und Ordner");
             gridSum.Columns[3].ToolTipText = L.T("Gesamtgröße der betroffenen Dateien");
             status.Controls.Add(lblStatus, 0, 0); status.Controls.Add(bar, 1, 0); status.Controls.Add(btnCancel, 2, 0);
-            root.Controls.Add(status, 0, 5);
+            outer.Controls.Add(status, 0, 2);
 
-            Controls.Add(root);
+            // --- Umschaltung und Bereich „Sichern“ (liest seine Daten erst, wenn er gezeigt wird) ---
+            viewSwitch = new ViewSwitch(tip);
+            viewSwitch.Switched += delegate (bool backup) { ShowView(backup, true); };
+            backupView = new BackupView(backupQueue) { Visible = false };
+            backupView.CheckBusy = () => busy;
+            backupView.Status += delegate (string text)
+            {
+                backupResult = text;
+                if (!busy && !backupShown) lblStatus.Text = text;
+            };
+            // Ereignis aus dem Hintergrund-Thread der Warteschlange: auf den Oberflächen-Thread wechseln
+            backupQueue.Changed += delegate
+            {
+                try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)UpdateBackupStatus); }
+                catch (InvalidOperationException) { }
+            };
+            checkPanel = root;
+            var host = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            host.Controls.Add(root);
+            host.Controls.Add(backupView);
+            mainPanel = host;
+            outer.Controls.Add(viewSwitch, 0, 0);
+            outer.Controls.Add(host, 0, 1);
+            // Tab-Reihenfolge wie bisher: erst die Bereiche, dann die Statuszeile, die Umschaltung zuletzt
+            host.TabIndex = 0; status.TabIndex = 1; viewSwitch.TabIndex = 2;
+
+            Controls.Add(outer);
             Shown += delegate
             {
                 split.SplitterDistance = Math.Min(500, Math.Max(200, split.Width / 3));
+                // gemerkte Ansicht; Bildschirmfotos beginnen immer mit „Prüfen“ (die Modi „sichern…“ schalten selbst um)
+                if (ShotFile == null && Settings.Get(@"Ansicht", @"pruefen") == @"sichern") ShowView(true, false);
                 if (AutoPath != null && ShotDialog == "cached")
                 {
                     // Testmodus: nur den Ordner eintragen und zeigen, was aus dem Speicher kommt
@@ -540,7 +589,7 @@ namespace ToxArchiv
             valTimer.Interval = 600;
             valTimer.Tick += delegate { valTimer.Stop(); ValidateAsync(); };
             uiTimer.Interval = 150;
-            uiTimer.Tick += delegate { if (busy) lblStatus.Text = progress.Text; };
+            uiTimer.Tick += delegate { if (busy) lblStatus.Text = progress.Text; else if (backupShown) lblStatus.Text = BackupProgressText(); };
         }
 
         // ---------- Einstellungen und Quarantäne-Ordner ----------
@@ -618,7 +667,7 @@ namespace ToxArchiv
         /// <summary>Öffnet das Zahnradfenster; focusQuar: gleich im Feld für den Quarantäne-Ordner.</summary>
         void OpenSettings(bool focusQuar = false)
         {
-            if (busy) return;
+            if (busy || BackupBlocks()) return;   // ein Sprachwechsel baut das Fenster neu auf
             using (var f = new SettingsForm(exeDir) { FocusQuar = focusQuar })
             {
                 if (f.ShowDialog(this) != DialogResult.OK) return;
@@ -799,7 +848,7 @@ namespace ToxArchiv
         /// <summary>„Audit“: Kriterien aufklappen; gestartet wird erst mit „OK – Audit starten“.</summary>
         void OnAuditClick()
         {
-            if (busy) return;
+            if (busy || BackupBlocks()) return;
             if (critOpen && critAudit) { btnCritOk.Focus(); return; }
             OpenCrit(true);
         }
@@ -860,7 +909,7 @@ namespace ToxArchiv
 
         void CritOk()
         {
-            if (busy || !EnsurePath(false)) return;
+            if (busy || BackupBlocks() || !EnsurePath(false)) return;
             CloseCrit(false);
             Start(Fn.Toxic);
         }
@@ -1328,7 +1377,7 @@ namespace ToxArchiv
         void RunSelected()
         {
             var it = cmbFn.SelectedItem as FnItem;
-            if (it == null || busy) return;
+            if (it == null || busy || BackupBlocks()) return;
             if (it.Undo) StartUndo();
             else if (it.Fn != null) Start(it.Fn.Value);
         }
@@ -1356,7 +1405,7 @@ namespace ToxArchiv
 
         void RunQuick()
         {
-            if (busy || quickRecs == null) return;
+            if (busy || quickRecs == null || BackupBlocks()) return;
             var sel = quickRecs;
             switch (quickKind)
             {
@@ -1551,6 +1600,109 @@ namespace ToxArchiv
             return true;
         }
 
+        // ---------- Sicherung: Umschaltung, gemeinsame Statuszeile, gegenseitiger Ausschluss ----------
+
+        /// <summary>„Prüfen“ oder „Sichern“ zeigen; remember: die Wahl in der ini merken (Ansicht). Den Bereich „Sichern“ zu
+        /// zeigen, liest Aufträge und Verlauf neu.</summary>
+        void ShowView(bool backup, bool remember)
+        {
+            viewSwitch.Backup = backup;
+            checkPanel.Visible = !backup;
+            backupView.Visible = backup;
+            if (backup) backupView.Activate();
+            if (remember && !Settings.ReadOnly)
+            {
+                Settings.Set(@"Ansicht", backup ? @"sichern" : @"pruefen");
+                Settings.Save();
+            }
+        }
+
+        /// <summary>Läuft oder wartet eine Sicherung? Dann startet keine Prüf-Funktion – mit Meldung statt stiller Sperre.</summary>
+        bool BackupBlocks()
+        {
+            if (!backupQueue.Busy) return false;
+            UiUtil.Box(this, "Eine Sicherung läuft – bitte warten oder abbrechen.", "Prüfen", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return true;
+        }
+
+        void CancelClicked()
+        {
+            if (busy) { progress.Cancel = true; lblStatus.Text = L.T("Wird abgebrochen …"); return; }
+            var cur = backupQueue.Current;
+            if (cur == null) return;
+            backupCancelled = cur;
+            backupQueue.CancelCurrent();
+            lblStatus.Text = L.T("Wird abgebrochen …");
+        }
+
+        /// <summary>Statuszeile, Balken und „Abbrechen“ dem Zustand der Warteschlange anpassen (Oberflächen-Thread). Ist sie
+        /// leer, bleibt das Ergebnis des letzten Laufs stehen; wartet das Schließen auf das Ende des Laufs, schließt das Fenster.</summary>
+        void UpdateBackupStatus()
+        {
+            if (IsDisposed || busy) return;
+            if (backupQueue.Busy)
+            {
+                if (!backupShown)
+                {
+                    backupShown = true;
+                    T(btnCancel, "Bricht den laufenden Sicherungslauf ab – gefahrlos: Der nächste Lauf setzt dort fort. Wartende Läufe bleiben in der Warteschlange.");
+                }
+                bar.Visible = true;
+                btnCancel.Enabled = backupQueue.Current != null && !closeAfterBackup;
+                lblStatus.Text = BackupProgressText();
+                uiTimer.Start();
+                return;
+            }
+            if (!backupShown) { if (closeAfterBackup) Close(); return; }
+            backupShown = false;
+            backupCancelled = null;
+            bar.Visible = false; btnCancel.Enabled = false;
+            uiTimer.Stop();
+            T(btnCancel, "Bricht den laufenden Vorgang ab. Bereits ausgeführte Änderungen bleiben bestehen und stehen in der CSV-Datei.");
+            lblStatus.Text = backupResult ?? L.T("Bereit");
+            if (closeAfterBackup) Close();
+        }
+
+        string BackupProgressText()
+        {
+            if (closeAfterBackup) return L.T("Sicherung wird abgebrochen – danach wird das Programm beendet …");
+            var items = backupQueue.Items;
+            var cur = backupQueue.Current;
+            if (cur != null && ReferenceEquals(cur, backupCancelled)) return L.T("Wird abgebrochen …");
+            if (cur == null) return items.Count == 0 ? "" : BackupStatus.Progress(items[0], null, items.Count - 1);
+            var p = backupQueue.Progress;
+            return BackupStatus.Progress(cur, p != null ? p.Text : null, items.Count(i => !ReferenceEquals(i, cur)));
+        }
+
+        /// <summary>Fenster schließen während einer Sicherung: Rückfrage; bei Ja den Lauf abbrechen, die Warteschlange leeren und
+        /// schließen, sobald der Lauf zu Ende ist (die Oberfläche bleibt dabei bedienbar, nur der Inhalt ist gesperrt).</summary>
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (backupQueue.Busy)
+            {
+                // Windows fährt herunter: nicht warten (der nächste Lauf setzt fort)
+                bool force = e.CloseReason == CloseReason.WindowsShutDown || e.CloseReason == CloseReason.TaskManagerClosing;
+                if (!closeAfterBackup && !force)
+                {
+                    // Bildschirmfotos fragen nicht
+                    if (ShotFile == null && UiUtil.Box(this, "Sicherung läuft – abbrechen und beenden?", "Beenden", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        e.Cancel = true;
+                        return;
+                    }
+                    closeAfterBackup = true;
+                    backupView.Closing = true;
+                    mainPanel.Enabled = false; viewSwitch.Enabled = false; btnCancel.Enabled = false;
+                    backupQueue.CancelAll();
+                    lblStatus.Text = BackupProgressText();
+                }
+                if (force) backupQueue.CancelAll();
+                else { e.Cancel = true; return; }   // UpdateBackupStatus schließt, sobald die Warteschlange leer ist
+            }
+            base.OnFormClosing(e);
+        }
+
         // ---------- Hintergrundarbeit ----------
         void SetBusy(bool on)
         {
@@ -1566,6 +1718,8 @@ namespace ToxArchiv
 
         void RunBg(string what, Action<Progress> work, Action done)
         {
+            // eine Statuszeile, ein Vorgang: während einer Sicherung startet keine Prüfung (auch kein späterer Schritt)
+            if (BackupBlocks()) return;
             progress = new Progress();
             what = L.T(what);
             progress.Text = what;
@@ -1727,7 +1881,7 @@ namespace ToxArchiv
         // ---------- Ablauf ----------
         void Start(Fn fn)
         {
-            if (busy) return;
+            if (busy || BackupBlocks()) return;
             bool modifying = fn != Fn.Deep && fn != Fn.Toxic && fn != Fn.Content && fn != Fn.Manifest && fn != Fn.Verify;
             if (!EnsurePath(modifying)) return;
             Options opt = ReadOptions();
@@ -2190,7 +2344,7 @@ namespace ToxArchiv
 
         void StartUndo()
         {
-            if (busy) return;
+            if (busy || BackupBlocks()) return;
             string file;
             using (var d = new OpenFileDialog())
             {
@@ -2481,6 +2635,12 @@ namespace ToxArchiv
                         d.ShowDialog(this);
                         d.Dispose();
                     }
+                    else if (ShotDialog != null && (ShotDialog == @"sichern" || ShotDialog.StartsWith(@"sichern:")))
+                    {
+                        // Testmodi des Bereichs „Sichern“ (nur mit data=<Testordner>, siehe Program): schließen selbst
+                        ShotBackup(ShotDialog);
+                        return;
+                    }
                     else if (ShotDialog != null && (ShotDialog == @"ziel" || ShotDialog.StartsWith(@"ziel:") || ShotDialog == @"konten" || ShotDialog == @"auftrag" || ShotDialog == @"auftrag:neu"))
                     {
                         // Testmodus (nur mit data=<Testordner>, siehe Program): Zielassistent (ziel, ziel:ort|konto|ordner|ablage|test|name),
@@ -2520,6 +2680,185 @@ namespace ToxArchiv
             }
         }
 
+        // ---------- Testmodi des Bereichs „Sichern“ ----------
+
+        /// <summary>
+        /// Testmodi des Bereichs „Sichern“, nur mit data=&lt;Testordner&gt; (Program.IsBackupShot):
+        ///   sichern           – Liste mit allen Zuständen aus dem vorbereiteten Verlauf. Damit auch „wartet“ zu sehen ist, hält der
+        ///                       Testmodus die Benutzersperre (wie ein anderer Prozess) und reiht Probeläufe des letzten Auftrags
+        ///                       mit mehreren Zielen ein; danach wird alles wieder abgebrochen (ohne Verlaufszeile).
+        ///   sichern:probelauf – echter Probelauf des ersten Auftrags mit nur lokalen, vorhandenen Zielen; fotografiert das Fenster.
+        ///   sichern:protokoll – öffnet das neueste Protokoll im Verlauf des ersten Ziels, das eines hat.
+        ///   sichern:lauf      – Lauf über die Oberfläche mit diesem Auftrag: Probelauf, „Jetzt sichern“ mit „Abbrechen“ in der
+        ///                       Statuszeile beim Übertragen, „Jetzt sichern“ (setzt fort), „Abgleichlauf“. Ergebnisse nach
+        ///                       &lt;png&gt;.txt; Fotos &lt;png&gt; (am Ende) sowie …_probe.png, …_abgebrochen.png, …_laeuft.png.
+        /// </summary>
+        void ShotBackup(string mode)
+        {
+            ShowView(true, false);
+            string stem = Path.ChangeExtension(ShotFile, null);
+            Action<int, Action> after = (ms, a) =>
+            {
+                var tm = new System.Windows.Forms.Timer { Interval = ms };
+                tm.Tick += delegate { tm.Stop(); tm.Dispose(); a(); };
+                tm.Start();
+            };
+            Action finish = null;
+            finish = delegate
+            {
+                if (IsDisposed) return;
+                if (backupQueue.Busy) { backupQueue.CancelAll(); after(300, finish); return; }
+                Close();
+            };
+            BackupJob local = backupView.TestJobs.FirstOrDefault(j => j.Targets.Count > 0 && j.Targets.All(x => x.Kind == TargetKind.Local && Directory.Exists(x.Path)));
+            switch (mode)
+            {
+                case @"sichern":
+                    {
+                        IDisposable held = null;
+                        try { held = RunLock.TryAcquire(); } catch (Exception) { }
+                        // letzter Auftrag mit mehreren Zielen: für sein erstes Ziel Probelauf und Lauf einreihen (wartet auf die
+                        // Sperre bzw. wartet), die übrigen Ziele behalten ihren Zustand
+                        BackupJob waiting = backupView.TestJobs.LastOrDefault(j => j.Targets.Count > 1);
+                        if (waiting != null && backupView.TestSelect(waiting.Name, waiting.Targets[0].Name))
+                        {
+                            backupView.TestRun(RunKind.DryRun);
+                            backupView.TestRun(RunKind.Regular);
+                        }
+                        // ein Ziel mit Verlauf wählen (am liebsten eines mit Anmeldefehler), damit unten der Verlauf zu sehen ist
+                        var withHistory = backupView.TestJobs.SelectMany(j => j.Targets.Select(x => new { j, x, h = RunHistory.Read(j.Id, x.Id) }))
+                            .Where(a => a.h.Count > 1).ToList();
+                        var pickT = withHistory.FirstOrDefault(a => a.h[a.h.Count - 1].Result == RunResult.AuthExpired) ?? withHistory.FirstOrDefault();
+                        if (pickT != null) backupView.TestSelect(pickT.j.Name, pickT.x.Name);
+                        after(1500, delegate
+                        {
+                            SaveShot(this, ShotFile);
+                            backupQueue.CancelAll();
+                            after(500, delegate { if (held != null) held.Dispose(); finish(); });
+                        });
+                        return;
+                    }
+                case @"sichern:probelauf":
+                    if (local == null) { File.WriteAllText(ShotFile + @".txt", @"kein Auftrag mit nur lokalen, vorhandenen Zielen"); finish(); return; }
+                    backupView.WindowOpened += f => { if (f is ProbeForm) after(800, delegate { SaveDialogShot(f, ShotFile); f.Close(); finish(); }); };
+                    backupView.TestSelect(local.Name, null);
+                    backupView.TestRun(RunKind.DryRun);
+                    return;
+                case @"sichern:protokoll":
+                    backupView.WindowOpened += f => { if (f is LogForm) after(700, delegate { SaveDialogShot(f, ShotFile); f.Close(); finish(); }); };
+                    foreach (var j in backupView.TestJobs)
+                        foreach (var tg in j.Targets)
+                            if (RunHistory.Read(j.Id, tg.Id).Any(e => e.LogPath != null && File.Exists(e.LogPath)) && backupView.TestSelect(j.Name, tg.Name) && backupView.TestOpenNewestLog())
+                                return;
+                    File.WriteAllText(ShotFile + @".txt", @"kein Protokoll im Verlauf des Testordners");
+                    finish();
+                    return;
+                case @"sichern:lauf":
+                    ShotBackupRun(local, stem, after, finish);
+                    return;
+                default:
+                    File.WriteAllText(ShotFile + @".txt", @"unbekannter Modus: " + mode);
+                    finish();
+                    return;
+            }
+        }
+
+        /// <summary>sichern:lauf – siehe ShotBackup. Jeder Schritt startet über denselben Weg wie der Knopf (BackupView.TestRun)
+        /// und geht weiter, wenn die Warteschlange leer ist und ihre Ereignisse verarbeitet sind.</summary>
+        void ShotBackupRun(BackupJob local, string stem, Action<int, Action> after, Action finish)
+        {
+            var log = new System.Text.StringBuilder();
+            Action<string> say = s => log.AppendLine(DateTime.Now.ToString(@"HH:mm:ss.fff") + @"  " + s);
+            Action write = () => File.WriteAllText(ShotFile + @".txt", log.ToString());
+            if (local == null) { say(@"kein Auftrag mit nur lokalen, vorhandenen Zielen"); write(); finish(); return; }
+            string jn = local.Name, tn = local.Targets[0].Name, target = local.Targets[0].Path;
+            Func<string> files = () =>
+            {
+                int src = local.Sources.Sum(s => Directory.Exists(s.Path) ? Directory.EnumerateFiles(s.Path, @"*", SearchOption.AllDirectories).Count() : 0);
+                string cur = Path.Combine(target, TargetLayout.Current);
+                int dst = Directory.Exists(cur) ? Directory.EnumerateFiles(cur, @"*", SearchOption.AllDirectories).Count() : 0;
+                return @"Quelle " + src + @" Dateien, Ziel/aktuell " + dst + @" Dateien";
+            };
+            RunReport rep = null;
+            backupQueue.Finished += (it, r) => rep = r;   // Hintergrund-Thread; gelesen erst, wenn die Warteschlange leer ist
+            Form probe = null;
+            backupView.WindowOpened += f => { if (f is ProbeForm) probe = f; };
+            Action<RunKind, Action, Action> step = (kind, onRunning, then) =>
+            {
+                rep = null;
+                backupView.TestSelect(jn, null);
+                say(@"Knopf: " + BackupStatus.KindText(kind));
+                backupView.TestRun(kind);
+                bool seen = false;
+                var poll = new System.Windows.Forms.Timer { Interval = 50 };
+                poll.Tick += delegate
+                {
+                    var cur = backupQueue.Current;
+                    if (!seen && cur != null && cur.State == QueueState.Running) { seen = true; if (onRunning != null) onRunning(); }
+                    if (backupQueue.Busy || rep == null) return;
+                    poll.Stop(); poll.Dispose();
+                    var r = rep;
+                    // erst die schon eingereihten Ereignisse der Warteschlange verarbeiten lassen (Liste, Verlauf, Fenster)
+                    BeginInvoke((Action)delegate
+                    {
+                        say(@"  Ergebnis " + r.Result + (r.Cancelled ? @" (abgebrochen)" : @"") + @", neu " + r.New + @", geändert " + r.Changed +
+                            @", gelöscht " + r.Deleted + @", geplant " + r.Planned.Count + @", Fehler: " + string.Join(@" | ", r.Errors));
+                        say(@"  Zustand in der Liste: Ziel " + backupView.TestStateText(jn, tn) + @" / Auftrag " + backupView.TestStateText(jn, null));
+                        say(@"  Statuszeile: " + lblStatus.Text);
+                        say(@"  " + files());
+                        then();
+                    });
+                };
+                poll.Start();
+            };
+            after(30 * 60 * 1000, delegate { say(@"Zeitüberschreitung"); write(); finish(); });
+            say(@"Start: " + files());
+            // 1. Probelauf: Fenster mit den geplanten Änderungen
+            step(RunKind.DryRun, null, delegate
+            {
+                if (probe != null) { SaveDialogShot(probe, stem + @"_probe.png"); probe.Close(); say(@"  Fenster Probelauf fotografiert"); }
+                else say(@"  FEHLER: kein Fenster Probelauf");
+                // 2. Jetzt sichern, beim Übertragen „Abbrechen“ in der Statuszeile
+                step(RunKind.Regular, delegate
+                {
+                    var item = backupQueue.Current;
+                    // beim Übertragen zeigt rclone „… von … übertragen“
+                    string sent = L.F("{0} von {1} übertragen", @"", @"").Trim();
+                    sent = sent.Substring(sent.LastIndexOf(' ') + 1);
+                    var w = new System.Windows.Forms.Timer { Interval = 20 };
+                    int ticks = 0;
+                    w.Tick += delegate
+                    {
+                        var p = backupQueue.Progress;
+                        string text = p != null ? p.Text : null;
+                        if (backupQueue.Current == null || !ReferenceEquals(backupQueue.Current, item)) { w.Stop(); w.Dispose(); say(@"  Lauf endete vor dem Abbrechen"); return; }
+                        // mitten im Übertragen: sobald die ersten Dateien im Testziel unter „aktuell“ liegen
+                        bool copying = text != null && text.EndsWith(sent);
+                        string akt = Path.Combine(target, TargetLayout.Current);
+                        bool some = copying && Directory.Exists(akt) && Directory.EnumerateFiles(akt, @"*", SearchOption.AllDirectories).Any();
+                        if (!some && ++ticks < 1500) return;
+                        w.Stop(); w.Dispose();
+                        say(@"  Abbrechen (Statuszeile) bei: " + text + @" – Knopf aktiv: " + btnCancel.Enabled);
+                        btnCancel.PerformClick();
+                    };
+                    w.Start();
+                }, delegate
+                {
+                    SaveShot(this, stem + @"_abgebrochen.png");
+                    // 3. Jetzt sichern: setzt fort
+                    step(RunKind.Regular, delegate { after(300, delegate { SaveShot(this, stem + @"_laeuft.png"); say(@"  Foto während des Laufs"); }); }, delegate
+                    {
+                        // 4. Abgleichlauf
+                        step(RunKind.Full, null, delegate
+                        {
+                            backupView.TestSelect(jn, tn);
+                            after(500, delegate { SaveShot(this, ShotFile); write(); finish(); });
+                        });
+                    });
+                });
+            });
+        }
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
@@ -2557,7 +2896,7 @@ namespace ToxArchiv
         // ---------- Markierte Einträge löschen ----------
         void DeleteSelected(List<Rec> sel, bool perm)
         {
-            if (busy || sel.Count == 0) return;
+            if (busy || sel.Count == 0 || BackupBlocks()) return;
             string title = perm ? L.T("Endgültig löschen") : L.T("In Quarantäne verschieben");
             if (!CheckSelection(sel, title)) return;
             string root = scanRoot;
@@ -2655,7 +2994,7 @@ namespace ToxArchiv
         // ---------- Namen der markierten Einträge reparieren ----------
         void RepairSelected(List<Rec> sel)
         {
-            if (busy || sel.Count == 0) return;
+            if (busy || sel.Count == 0 || BackupBlocks()) return;
             List<Rec> before = shown ?? new List<Rec>();
             // alle Namensbefunde zu den markierten Pfaden einbeziehen, damit der Grund vollständig ist
             var paths = new HashSet<string>(sel.Select(r => r.FullPath), StringComparer.Ordinal);
@@ -2667,7 +3006,7 @@ namespace ToxArchiv
 
         void ShortenSelected(List<Rec> sel)
         {
-            if (busy || sel.Count == 0) return;
+            if (busy || sel.Count == 0 || BackupBlocks()) return;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var recs = sel.Where(r => r.Problem == P.LongName && seen.Add(r.FullPath)).ToList();
             Options opt = null;

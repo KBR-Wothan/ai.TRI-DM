@@ -182,6 +182,14 @@ namespace ToxArchiv
             }
         }
 
+        /// <summary>Abgebrochen, bevor der Lauf begonnen hat (Warten auf die Sperre).</summary>
+        static RunReport Cancelled(QueueItem it)
+        {
+            var rep = Failed(it, L.T("Abgebrochen."));
+            rep.Cancelled = true;
+            return rep;
+        }
+
         static RunReport Failed(QueueItem it, string msg)
         {
             var now = DateTime.Now;
@@ -215,7 +223,7 @@ namespace ToxArchiv
                     lock (gate)
                     {
                         if (removed) return null;
-                        if (cancelled) return Failed(it, L.T("Abgebrochen."));
+                        if (cancelled) return Cancelled(it);
                         p = progress;
                     }
                     if (!RunLock.IsHeld())
@@ -227,7 +235,7 @@ namespace ToxArchiv
                             lock (gate)
                             {
                                 if (removed) return null;
-                                if (cancelled) return Failed(it, L.T("Abgebrochen."));
+                                if (cancelled) return Cancelled(it);
                                 it.State = QueueState.Running;
                             }
                             RaiseChanged();

@@ -320,6 +320,11 @@ namespace ToxArchiv.Tests
             w.WaitAll();
             Assert.Equal(RunResult.Failed, w.Done[0].Value.Result);
             Assert.Contains(L.T("Abgebrochen."), w.Done[0].Value.Errors);
+            // als abgebrochen erkennbar, auch im Verlauf (die Oberfläche zeigt es nicht als Fehler)
+            Assert.True(w.Done[0].Value.Cancelled);
+            Assert.True(RunHistory.LastReal(a.Id, a.Targets[0].Id).Cancelled);
+            Assert.False(w.Done[1].Value.Cancelled);
+            Assert.False(RunHistory.LastReal(b.Id, b.Targets[0].Id).Cancelled);
             Assert.Equal(RunResult.Ok, w.Done[1].Value.Result);
             Assert.Equal(b.Id, w.Done[1].Key.JobId);
             Assert.False(RunLock.IsHeld());

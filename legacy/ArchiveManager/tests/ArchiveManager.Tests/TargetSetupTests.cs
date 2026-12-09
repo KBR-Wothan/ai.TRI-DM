@@ -518,14 +518,19 @@ namespace ToxArchiv.Tests
         public void CoreFiles_DoNotUseWindowsForms()
         {
             // späterer Umzug in das gemeinsame Programm: Kernklassen ohne Oberflächenbezug
+            // ausdrückliche Liste: Fenster wie BackupView.cs (Name beginnt auch mit „Backup“) gehören nicht dazu
             string src = Path.Combine(TestEnv.RepoRoot, "src");
             var files = new List<string>();
-            foreach (var pattern in new[] { "Backup*.cs", "Rclone*.cs", "TargetFs.cs", "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs" })
-                files.AddRange(Directory.GetFiles(src, pattern));
-            Assert.True(files.Count >= 15, "zu wenige Kerndateien gefunden: " + files.Count);
-            Assert.Contains(files, f => f.EndsWith("RcloneErrors.cs"));
+            foreach (var name in new[]
+            {
+                "BackupExclude.cs", "BackupIndex.cs", "BackupJob.cs", "BackupLog.cs", "BackupQueue.cs", "BackupRun.cs",
+                "BackupScan.cs", "BackupStatus.cs", "Rclone.cs", "RcloneConfig.cs", "RcloneErrors.cs", "TargetFs.cs",
+                "RunLock.cs", "RunHistory.cs", "MirrorRun.cs", "TargetSetup.cs", "NetPath.cs", "CloudLogin.cs", "JobCheck.cs",
+            })
+                files.Add(Path.Combine(src, name));
             foreach (var f in files)
             {
+                Assert.True(File.Exists(f), "Kerndatei fehlt: " + Path.GetFileName(f));
                 string text = File.ReadAllText(f);
                 Assert.True(!text.Contains("System.Windows.Forms") && !text.Contains("System.Drawing"), Path.GetFileName(f) + " nutzt die Oberfläche");
             }
