@@ -72,6 +72,11 @@ namespace ToxArchiv
         public string Root { get; }
         /// <summary>Lokales oder Netzziel (rclones lokales Backend, --local-encoding None).</summary>
         public bool IsLocal { get; }
+        /// <summary>Art des Ziels (für Fehlertexte wie „Anmeldung bei Dropbox abgelaufen“).</summary>
+        public TargetKind Kind { get { return target.Kind; } }
+        /// <summary>Das rclone dieses Zugriffs – für Übertragungen mit Address() als Wurzel (copy, sync), mit derselben
+        /// Konfiguration und demselben Testhaken wie die Zugriffe hier.</summary>
+        internal Rclone Rc { get { return rc; } }
 
         /// <summary>rc: von Rclone.For(t) – die Konfiguration wählt der Aufrufer.</summary>
         public TargetFs(BackupTarget t, Rclone rc)
