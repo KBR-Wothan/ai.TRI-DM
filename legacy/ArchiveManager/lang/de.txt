@@ -1551,3 +1551,9 @@
 1694	Deleted
 1695	Updated modification time
 1696	Fixed case
+1697	Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.
+1698	Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.
+1699	quellen=
+1700	Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.
+1701	claim
+1702	FailAfter=claim

@@ -95,6 +95,24 @@ namespace ToxArchiv.Tests
             Assert.False(l.Targets[0].IsCloud);
         }
 
+        // R26: ein Pfad, der auf "." oder ".." endet, ergibt den Namen des Ordners, auf den er zeigt – nie "." oder ".."
+        [Fact]
+        public void AddSource_PathEndingInDotOrDotDot_UsesRealFolderName()
+        {
+            var j = new BackupJob();
+            Assert.Equal("Fotos", j.AddSource(@"D:\Daten\Fotos\.").Name);
+            Assert.Equal("Daten", j.AddSource(@"D:\Daten\Fotos\..").Name);
+            Assert.Equal("D", j.AddSource(@"D:\Fotos\..").Name);
+            Assert.Equal("Fotos (2)", j.AddSource(@"E:\Fotos\...\").Name);
+            Assert.Equal("Bilder", j.AddSource(@"\\server\freigabe\Bilder\.\").Name);
+
+            // ebenso beim Laden alter Aufträge (Normalize vergibt fehlende Namen)
+            var old = new BackupJob();
+            old.Sources.Add(new BackupSource { Path = @"D:\Daten\Fotos\.." });
+            JobStore.Normalize(old);
+            Assert.Equal("Daten", old.Sources[0].Name);
+        }
+
         [Fact]
         public void AddSource_AfterRemovingOther_KeepsExistingNames()
         {
