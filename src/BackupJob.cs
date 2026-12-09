@@ -9,10 +9,10 @@ namespace ToxArchiv
 {
     public enum BackupDirection { OneWay }
     public enum TargetKind { Local, Network, Dropbox, OneDrive, GoogleDrive }
-    /// <summary>Ablageart am Ziel (Stufe 3 ergÃ¤nzt Encrypted).</summary>
+    /// <summary>Ablageart am Ziel (Stufe 3 ergänzt Encrypted).</summary>
     public enum StoreMode { TimeTravel, Mirror }
 
-    /// <summary>Eine Quelle mit festem Namen (Unterordner am Ziel); der Name Ã¤ndert sich nie von selbst.</summary>
+    /// <summary>Eine Quelle mit festem Namen (Unterordner am Ziel); der Name ändert sich nie von selbst.</summary>
     public class BackupSource
     {
         public string Path = "";
@@ -24,7 +24,7 @@ namespace ToxArchiv
     {
         public string Id = Guid.NewGuid().ToString("N").Substring(0, 8);
         public string Name = "";
-        /// <summary>Absoluter lokaler/UNC-Pfad; bei Cloud der Ordner beim Anbieter mit "/", ohne fÃ¼hrendes "/".</summary>
+        /// <summary>Absoluter lokaler/UNC-Pfad; bei Cloud der Ordner beim Anbieter mit "/", ohne führendes "/".</summary>
         public string Path = "";
         public TargetKind Kind = TargetKind.Local;
         /// <summary>Name des rclone-Remotes (nur Cloud).</summary>
@@ -49,7 +49,7 @@ namespace ToxArchiv
         public bool Hash = true;
         public bool Active = true;
 
-        /// <summary>FÃ¼gt eine Quelle hinzu; der Name folgt dem Ordnernamen, vorhandene Namen bleiben unverÃ¤ndert.</summary>
+        /// <summary>Fügt eine Quelle hinzu; der Name folgt dem Ordnernamen, vorhandene Namen bleiben unverändert.</summary>
         public BackupSource AddSource(string path)
         {
             var taken = new List<string>();
@@ -142,7 +142,7 @@ namespace ToxArchiv
         }
 
         /// <summary>Hebt alte Dateien auf den heutigen Stand: fehlende Quellnamen (wie Stufe 1 zur Laufzeit, in
-        /// Listenreihenfolge) und Netzziele (UNC oder Netzlaufwerk). Pfade und Ids bleiben unverÃ¤ndert.</summary>
+        /// Listenreihenfolge) und Netzziele (UNC oder Netzlaufwerk). Pfade und Ids bleiben unverändert.</summary>
         public static void Normalize(BackupJob job)
         {
             var taken = new List<string>();
