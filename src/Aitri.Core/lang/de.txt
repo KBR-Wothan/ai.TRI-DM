@@ -1,0 +1,8 @@
+1	AI.tri datamanager
+2	de
+3	en
+4	Deutsch
+5	English
+6	lang.
+7	.txt
+8	Kopieren

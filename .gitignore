@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+*.exe
+!publish/**/*.exe
+Einstellungen/
+.superpowers/
+.vs/
+*.user
