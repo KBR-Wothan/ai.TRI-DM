@@ -1,0 +1,771 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Xunit;
+
+namespace ToxArchiv.Tests
+{
+    /// <summary>Ablageart „Spiegel“ auf ein lokales Ziel.</summary>
+    [Collection("BackupPaths")]
+    public class MirrorTests : MirrorTestsBase
+    {
+        public MirrorTests() : base(false) { }
+    }
+
+    /// <summary>Ablageart „Spiegel“ auf ein Ziel in Cloud-Adressform: alias-Remote "test:ziel" auf einen lokalen Ordner
+    /// (Art Dropbox) – jeder Zugriff aufs Ziel geht über rclone.</summary>
+    [Collection("BackupPaths")]
+    public class MirrorRemoteTests : MirrorTestsBase
+    {
+        public MirrorRemoteTests() : base(true) { }
+    }
+
+    /// <summary>
+    /// Spiegel (Spec 5.2a): jede Quelle als Ordner direkt im Zielordner, genau eine Verwaltungsdatei
+    /// _ArchiveManager-Spiegel.txt, keine Versionen, keine Stände und keine Protokolle am Ziel. Dieselben Tests laufen für
+    /// ein lokales Ziel und für ein alias-Remote; beide liegen im selben lokalen Ordner zielDir.
+    /// </summary>
+    public abstract class MirrorTestsBase : IDisposable
+    {
+        const string MarkerName = "_ArchiveManager-Spiegel.txt";
+
+        readonly TestDir dir = new TestDir();
+        readonly string src, zielDir, data;
+        readonly bool remote;
+        readonly BackupTarget target;
+
+        protected MirrorTestsBase(bool remote)
+        {
+            this.remote = remote;
+            src = Path.Combine(dir.Path, "quelle", "Docs");
+            zielDir = Path.Combine(dir.Path, "ziel");
+            data = Path.Combine(dir.Path, "daten");
+            Directory.CreateDirectory(src);
+            Directory.CreateDirectory(zielDir);
+            BackupPaths.DataDirOverride = data;
+            BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+            target = remote ? TestRemote.Create(dir.Path, "ziel") : new BackupTarget { Name = "Lokal", Path = zielDir };
+            target.Mode = StoreMode.Mirror;
+        }
+
+        public void Dispose()
+        {
+            BackupRunner.TestAfterCall = null;
+            BackupRunner.TestLister = null;
+            BackupPaths.DataDirOverride = null;
+            BackupPaths.RcloneOverride = null;
+            dir.Dispose();
+        }
+
+        // ---------- Helfer ----------
+        static DateTime T(int n) { return new DateTime(2026, 6, 1, 10, 0, 0).AddSeconds(n); }
+        static string S(int n) { return T(n).ToString("yyyy-MM-dd_HHmmss"); }
+        static readonly DateTime M1 = new DateTime(2025, 1, 1, 12, 0, 0), M2 = new DateTime(2025, 2, 1, 12, 0, 0);
+
+        BackupJob Job()
+        {
+            var j = new BackupJob { Name = "Test", Hash = true };
+            j.AddSource(src);
+            j.Targets.Add(target);
+            return j;
+        }
+
+        // Ein weiteres Ziel auf denselben Zielordner (gleiche Zugriffsart, andere Id)
+        BackupTarget SameFolder()
+        {
+            return remote
+                ? new BackupTarget { Name = "Z2", Kind = TargetKind.Dropbox, Remote = TestRemote.Name, Path = "ziel", Mode = StoreMode.Mirror }
+                : new BackupTarget { Name = "Z2", Path = zielDir, Mode = StoreMode.Mirror };
+        }
+
+        RunReport Run(BackupJob job, int now, bool full = false, bool dry = false, string failAfter = null)
+        {
+            return BackupRunner.Run(job, target, new RunOptions { Now = T(now), Full = full, DryRun = dry, FailAfter = failAfter }, new Progress());
+        }
+
+        string Src(string rel, string content, DateTime mtime)
+        {
+            string full = Path.Combine(src, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            File.WriteAllText(full, content);
+            File.SetLastWriteTime(full, mtime);
+            return full;
+        }
+
+        string Ziel(string rel) { return Path.Combine(zielDir, rel); }
+        string Marker { get { return Ziel(MarkerName); } }
+        string StateDir(BackupJob job) { return BackupPaths.TargetState(job.Id, target.Id); }
+
+        StateIndex Letzter(BackupJob job)
+        {
+            using (var f = File.OpenRead(Path.Combine(StateDir(job), "letzter.tsv.gz"))) return StateIndex.Read(f);
+        }
+
+        static string Sha(string content)
+        {
+            using (var sha = SHA256.Create())
+                return "sha256:" + string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(content)).Select(b => b.ToString("x2")));
+        }
+
+        static void AssertOk(RunReport r)
+        {
+            Assert.True(r.Result == RunResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+        }
+
+        static string[] Keys(StateIndex st) { return st.Files.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray(); }
+
+        static string[] Sorted(IEnumerable<string> l) { return l.OrderBy(x => x, StringComparer.Ordinal).ToArray(); }
+
+        // Alle Dateien unterhalb eines Ordners mit Inhalt (Pfad relativ, '/')
+        static SortedDictionary<string, string> Tree(string root)
+        {
+            var d = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            if (!Directory.Exists(root)) return d;
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                d[Path.GetRelativePath(root, f).Replace('\\', '/')] = File.ReadAllText(f);
+            return d;
+        }
+
+        // Alle Dateien und Ordner unterhalb eines Ordners, Dateien byteweise mit Zeit (Pfad relativ, '/')
+        static List<string> Bytes(string root)
+        {
+            var l = new List<string>();
+            if (!Directory.Exists(root)) return l;
+            foreach (var d in Directory.GetDirectories(root, "*", SearchOption.AllDirectories))
+                l.Add(Path.GetRelativePath(root, d).Replace('\\', '/') + "/");
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                l.Add(Path.GetRelativePath(root, f).Replace('\\', '/') + ":" + File.GetLastWriteTimeUtc(f).Ticks + ":" + Convert.ToBase64String(File.ReadAllBytes(f)));
+            l.Sort(StringComparer.Ordinal);
+            return l;
+        }
+
+        // Namen direkt im Zielordner, Ordner mit '/'
+        string[] RootEntries()
+        {
+            return Sorted(Directory.GetFileSystemEntries(zielDir).Select(e => Path.GetFileName(e) + (Directory.Exists(e) ? "/" : "")));
+        }
+
+        // Argumente aller rclone-Aufrufe des Laufs (auch der über TargetFs)
+        static List<string> Calls(Func<RunReport> run, out RunReport r)
+        {
+            var l = new List<string>();
+            BackupRunner.TestAfterCall = res => { lock (l) l.Add(string.Join(" ", res.Args)); return res; };
+            try { r = run(); }
+            finally { BackupRunner.TestAfterCall = null; }
+            return l;
+        }
+
+        string MarkerText(BackupJob job, int stamp)
+        {
+            return "#CSAM-MIRROR 1\r\n" + job.Id + "\r\n" + job.Name + "\r\nstand=" + S(stamp) + "\r\n\r\n"
+                + "Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „" + job.Name + "“), Stand " + T(stamp).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
+                + ". Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.\r\n\r\n"
+                + "Automatically created copy (CSS ArchiveManager, job \"" + job.Name + "\"), as of " + T(stamp).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                + ". Read only – changes in this folder are overwritten by the next full run.\r\n";
+        }
+
+        static void SetOffline(string path, bool on)
+        {
+            var a = File.GetAttributes(path);
+            File.SetAttributes(path, on ? a | FileAttributes.Offline : a & ~FileAttributes.Offline);
+        }
+
+        // ---------- Tests aus dem Plan ----------
+
+        [Fact]
+        public void FirstRun_CopiesSourcesAsFolders_WritesMarker_NoVersions()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+            job.Name = "Mein Job";
+            var r = Run(job, 1);
+            AssertOk(r);
+            Assert.True(r.Full);                                    // erster Lauf: Abgleich
+            Assert.Equal(S(1), r.Stamp);
+            Assert.Equal(2, r.New);
+            Assert.Equal(0, r.Versioned);
+            Assert.Equal(0, r.Corrected);
+            Assert.Empty(r.CorrectedRels);
+
+            // <Ziel>\<Quellname>\…, genau eine Verwaltungsdatei – kein aktuell, versionen, _archivemanager, LIESMICH
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+            Assert.Equal(new[] { "Docs/", MarkerName }, RootEntries());
+            Assert.Empty(Directory.GetFiles(zielDir, "*.tmp", SearchOption.AllDirectories));
+
+            // Verwaltungsdatei: UTF-8 mit BOM (Leser im Editor), CRLF, Bindung, Stempel, Lesetext Deutsch und Englisch
+            byte[] raw = File.ReadAllBytes(Marker);
+            Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, raw.Take(3).ToArray());
+            Assert.Equal(MarkerText(job, 1), Encoding.UTF8.GetString(raw, 3, raw.Length - 3));
+
+            // lokaler Stand wie bei der Zeitreise (mit Prüfsummen)
+            var st = Letzter(job);
+            Assert.Equal(S(1), st.Stamp);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/sub/b.txt" }, Keys(st));
+            Assert.Equal(Sha("eins"), st.Files["Docs/a.txt"].Hash);
+            Assert.Equal(new FileInfo(Path.Combine(src, "a.txt")).LastWriteTimeUtc.ToFileTimeUtc(), st.Files["Docs/a.txt"].WriteTime);
+
+            // Protokoll nur lokal: nichts am Ziel
+            Assert.Null(BackupLog.WriteTarget(r, target));
+            Assert.Equal(new[] { "Docs/", MarkerName }, RootEntries());
+
+            // zweiter Lauf ohne Änderung: regulär, nichts übertragen, neuer Stempel in der Verwaltungsdatei
+            var r2 = Run(job, 2);
+            AssertOk(r2);
+            Assert.False(r2.Full);
+            Assert.Equal(0, r2.New);
+            Assert.Equal(0, r2.Changed);
+            Assert.Equal(0, r2.Deleted);
+            Assert.Equal(MarkerText(job, 2), File.ReadAllText(Marker));
+            Assert.Equal(S(2), Letzter(job).Stamp);
+            Assert.Equal(new[] { "Docs/", MarkerName }, RootEntries());
+        }
+
+        [Fact]
+        public void Regular_NewChangedDeleted_DeletedIsRemovedAtTarget()
+        {
+            Src("a.txt", "alt", M1);
+            Src("b.txt", "weg", M1);
+            Src("c.txt", "bleibt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.WriteAllText(Ziel("fremd.txt"), "fremd");         // fremde Datei in der Zielwurzel
+            Src("a.txt", "neu und länger", M2);
+            File.Delete(Path.Combine(src, "b.txt"));
+            Src(@"sub\d.txt", "dazu", M2);
+
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal(1, r.New);
+            Assert.Equal(1, r.Changed);
+            Assert.Equal(1, r.Deleted);
+            Assert.Equal(0, r.Versioned);
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));            // b.txt am Ziel gelöscht, nicht versioniert
+            Assert.Equal(new[] { "Docs/", MarkerName, "fremd.txt" }, RootEntries());
+            Assert.Equal("fremd", File.ReadAllText(Ziel("fremd.txt")));
+
+            var st = Letzter(job);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/c.txt", "Docs/sub/d.txt" }, Keys(st));
+            Assert.Equal(Sha("neu und länger"), st.Files["Docs/a.txt"].Hash);
+            Assert.Equal(Sha("bleibt"), st.Files["Docs/c.txt"].Hash);
+            Assert.Contains("stand=" + S(2) + "\r\n", File.ReadAllText(Marker));
+        }
+
+        [Fact]
+        public void Regular_DoesNotListWholeTarget()
+        {
+            for (int i = 0; i < 30; i++) Src("f" + i + ".txt", "v1 " + i, M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+
+            // wenige Änderungen
+            Src("f0.txt", "v2, länger 0", M2);
+            Src("neu0.txt", "neu", M2);
+            File.Delete(Path.Combine(src, "f1.txt"));
+            RunReport r2, r3;
+            var few = Calls(() => Run(job, 2), out r2);
+            AssertOk(r2);
+            Assert.False(r2.Full);
+
+            // viele Änderungen: gleich viele rclone-Aufrufe (keine Aufrufe je Datei)
+            for (int i = 2; i < 22; i++) Src("f" + i + ".txt", "v2, länger " + i, M2);
+            for (int i = 1; i < 21; i++) Src("neu" + i + ".txt", "neu " + i, M2);
+            for (int i = 22; i < 27; i++) File.Delete(Path.Combine(src, "f" + i + ".txt"));
+            var many = Calls(() => Run(job, 3), out r3);
+            AssertOk(r3);
+            Assert.False(r3.Full);
+            Assert.Equal(20, r3.Changed);
+            Assert.Equal(20, r3.New);
+            Assert.Equal(5, r3.Deleted);
+            Assert.Equal(few.Count, many.Count);
+
+            // nie das ganze Ziel: rekursiv nur einzeln nachgeschlagen oder gefiltert, kein Abgleich
+            foreach (var c in few.Concat(many))
+            {
+                if (c.StartsWith("lsjson ") && c.Contains(" -R"))
+                    Assert.True(c.Contains("--no-traverse") || c.Contains("--filter-from"), c);
+                Assert.False(c.StartsWith("sync "), c);
+            }
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+        }
+
+        [Fact]
+        public void Full_CorrectsChangedDeletedAndAddedFilesAtTarget_ReportsCorrected()
+        {
+            Src("a.txt", "a", M1);
+            Src("b.txt", "b", M1);
+            Src("c.txt", "c", M1);
+            Src(@"sub\d.txt", "d alt", M1);
+            Src("e.txt", "e", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+
+            // am Ziel von Hand: geändert, gelöscht, hinzugefügt (auch in einem neuen Ordner), nur die Zeit geändert
+            File.WriteAllText(Ziel(@"Docs\a.txt"), "von Hand geändert, länger");
+            File.Delete(Ziel(@"Docs\b.txt"));
+            File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
+            Directory.CreateDirectory(Ziel(@"Docs\neu"));
+            File.WriteAllText(Ziel(@"Docs\neu\y.txt"), "von Hand dazu");
+            File.SetLastWriteTime(Ziel(@"Docs\c.txt"), M2);
+            // in der Quelle: erwartete Änderungen, keine Korrekturen
+            Src(@"sub\d.txt", "d neu, länger", M2);
+            Src("n.txt", "neu", M2);
+            File.Delete(Path.Combine(src, "e.txt"));
+
+            var r = Run(job, 2, full: true);
+            AssertOk(r);
+            Assert.True(r.Full);
+            Assert.Equal(1, r.New);
+            Assert.Equal(1, r.Changed);
+            Assert.Equal(1, r.Deleted);
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+            Assert.False(Directory.Exists(Ziel(@"Docs\neu")));
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/b.txt", "Docs/c.txt", "Docs/neu/y.txt", "Docs/x.txt" }, Sorted(r.CorrectedRels));
+            Assert.Equal(5, r.Corrected);
+            Assert.Equal(M1.ToUniversalTime(), File.GetLastWriteTimeUtc(Ziel(@"Docs\c.txt")));
+
+            // im Protokoll als „am Ziel korrigiert“
+            string log = BackupLog.Format(r);
+            Assert.Contains(L.F("am Ziel korrigiert: {0}", 5), log);
+            Assert.Contains(L.T("Am Ziel korrigiert:") + "\r\n  Docs/a.txt\r\n", log);
+            Assert.Contains("\r\n  Docs/x.txt\r\n", log);
+
+            var st = Letzter(job);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/b.txt", "Docs/c.txt", "Docs/n.txt", "Docs/sub/d.txt" }, Keys(st));
+            Assert.Equal(Sha("d neu, länger"), st.Files["Docs/sub/d.txt"].Hash);
+            Assert.Equal(Sha("a"), st.Files["Docs/a.txt"].Hash);
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "abgleich.txt")));
+
+            // nichts mehr abweichend: der nächste Abgleich korrigiert nichts
+            var r3 = Run(job, 3, full: true);
+            AssertOk(r3);
+            Assert.Equal(0, r3.Corrected);
+            Assert.DoesNotContain(L.F("am Ziel korrigiert: {0}", 0), BackupLog.Format(r3));
+        }
+
+        [Fact]
+        public void Marker_OtherJob_Fails_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            var a = Job();
+            a.Name = "Erster";
+            AssertOk(Run(a, 1));
+
+            string src2 = Path.Combine(dir.Path, "quelle2", "Andere");
+            dir.Make(@"quelle2\Andere\x.txt", "fremd");
+            var tb = SameFolder();
+            var b = new BackupJob { Name = "Fremd", Hash = true };
+            b.AddSource(src2);
+            b.Targets.Add(tb);
+            var ziel = Bytes(zielDir);
+            var lokal = Bytes(Path.Combine(data, "stand", a.Id));
+
+            foreach (bool full in new[] { false, true })
+            {
+                var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2), Full = full }, new Progress());
+                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(new[] { L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", "Erster", a.Id) }, r.Errors.ToArray());
+                Assert.True(string.IsNullOrEmpty(r.Stamp));
+                Assert.Null(BackupLog.WriteTarget(r, tb));
+                Assert.Equal(ziel, Bytes(zielDir));
+                Assert.Equal(lokal, Bytes(Path.Combine(data, "stand", a.Id)));
+                Assert.False(File.Exists(Path.Combine(BackupPaths.TargetState(b.Id, tb.Id), "letzter.tsv.gz")));
+            }
+
+            // der eigene Auftrag arbeitet danach normal weiter
+            Src("a.txt", "eins, geändert", M2);
+            var r3 = Run(a, 3);
+            AssertOk(r3);
+            Assert.False(r3.Full);
+            Assert.Equal(new[] { "Docs/", MarkerName }, RootEntries());
+            Assert.Equal("eins, geändert", File.ReadAllText(Ziel(@"Docs\a.txt")));
+        }
+
+        [Fact]
+        public void Marker_Unreadable_Fails_IsNeverOverwritten()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            File.WriteAllText(Marker, "irgendwas\r\nanderes\r\n");
+            var ziel = Bytes(zielDir);
+
+            var r = Run(job, 2, full: true);
+            Assert.Equal(RunResult.Failed, r.Result);
+            string shown = remote ? "/ziel/" + MarkerName : Marker;
+            Assert.Equal(new[] { L.F("Die Verwaltungsdatei im Zielordner ist nicht lesbar: {0} ({1})", shown, L.T("unbekanntes Format")) }, r.Errors.ToArray());
+            Assert.True(string.IsNullOrEmpty(r.Stamp));
+            Assert.Equal(ziel, Bytes(zielDir));
+            Assert.Equal(S(1), Letzter(job).Stamp);
+        }
+
+        [Fact]
+        public void Marker_StampMismatch_FallsBackToFullRun()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string last = Path.Combine(StateDir(job), "letzter.tsv.gz");
+            byte[] old = File.ReadAllBytes(last);
+            Src("b.txt", "zwei", M2);
+            AssertOk(Run(job, 2));
+
+            // lokaler Stand von Lauf 1 (Datenordner aus einer alten Sicherung), am Ziel steht Lauf 2
+            File.WriteAllBytes(last, old);
+            File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
+            var r = Run(job, 3);
+            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.True(r.Full);
+            Assert.Equal(new[] { L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf") }, r.Warnings.ToArray());
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));            // Abgleich: x.txt entfernt
+            Assert.Equal(S(3), Letzter(job).Stamp);
+            Assert.Contains("stand=" + S(3) + "\r\n", File.ReadAllText(Marker));
+
+            // Stempel in der Verwaltungsdatei leer (z. B. abgebrochener erster Lauf): ebenso Abgleich
+            File.WriteAllText(Marker, File.ReadAllText(Marker).Replace("stand=" + S(3), "stand="), new UTF8Encoding(true));
+            var r4 = Run(job, 4);
+            Assert.True(r4.Full);
+            Assert.Equal(new[] { L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf") }, r4.Warnings.ToArray());
+            Assert.Contains("stand=" + S(4) + "\r\n", File.ReadAllText(Marker));
+
+            // passt wieder: regulär
+            var r5 = Run(job, 5);
+            AssertOk(r5);
+            Assert.False(r5.Full);
+        }
+
+        [Fact]
+        public void DryRun_WritesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+
+            // leeres Ziel: keine Verwaltungsdatei, keine Ordner, kein lokaler Stand
+            var r = Run(job, 1, dry: true);
+            AssertOk(r);
+            Assert.True(r.DryRun);
+            Assert.True(r.Full);
+            Assert.Equal(2, r.New);
+            Assert.Equal(new[] { "+ Docs/a.txt", "+ Docs/sub/b.txt" }, Sorted(r.Planned));
+            Assert.Empty(Directory.GetFileSystemEntries(zielDir));
+            Assert.Null(BackupLog.WriteTarget(r, target));
+            Assert.Empty(Directory.GetFileSystemEntries(zielDir));
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "letzter.tsv.gz")));
+
+            // gebundenes Ziel: regulärer und Abgleich-Probelauf ändern nichts, auch nicht von Hand Abweichendes
+            AssertOk(Run(job, 2));
+            Src("a.txt", "eins, geändert", M2);
+            File.Delete(Path.Combine(src, @"sub\b.txt"));
+            Src("c.txt", "neu", M2);
+            File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
+            var ziel = Bytes(zielDir);
+            var lokal = Bytes(Path.Combine(data, "stand"));
+            foreach (bool full in new[] { false, true })
+            {
+                var rd = Run(job, 3, full: full, dry: true);
+                AssertOk(rd);
+                Assert.Equal(full, rd.Full);
+                Assert.Equal(new[] { "* Docs/a.txt", "+ Docs/c.txt", "- Docs/sub/b.txt" }, Sorted(rd.Planned));
+                Assert.Equal(ziel, Bytes(zielDir));
+                Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
+            }
+        }
+
+        [Fact]
+        public void SecondSourceAddedLater_NoRearrangement()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            var docs = Bytes(Ziel("Docs"));
+
+            string s2 = Path.Combine(dir.Path, "q2", "Extra");
+            dir.Make(@"q2\Extra\e.txt", "extra");
+            dir.Make(@"q2\Extra\u\f.txt", "f");
+            job.AddSource(s2);
+            RunReport r;
+            var calls = Calls(() => Run(job, 2), out r);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal(2, r.New);
+            Assert.Equal(new[] { "Docs/", "Extra/", MarkerName }, RootEntries());
+            Assert.Equal(docs, Bytes(Ziel("Docs")));                // am Ziel nichts umgeräumt
+            Assert.Equal(Tree(s2), Tree(Ziel("Extra")));
+            // Docs wurde nicht erneut übertragen
+            Assert.DoesNotContain(calls, c => (c.StartsWith("copy ") || c.StartsWith("sync ")) && c.Contains(src));
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/sub/b.txt", "Extra/e.txt", "Extra/u/f.txt" }, Keys(Letzter(job)));
+
+            // Abgleich danach: nichts zu korrigieren
+            var r3 = Run(job, 3, full: true);
+            AssertOk(r3);
+            Assert.Equal(0, r3.Corrected);
+            Assert.Equal(docs, Bytes(Ziel("Docs")));
+        }
+
+        [Fact]
+        public void RemovedSource_FolderIsRemovedFromMirror()
+        {
+            Src("a.txt", "a", M1);
+            string s2 = Path.Combine(dir.Path, "q2", "Extra");
+            dir.Make(@"q2\Extra\e.txt", "extra");
+            dir.Make(@"q2\Extra\u\v\f.txt", "f");
+            string s3 = Path.Combine(dir.Path, "q3", "Drei");
+            dir.Make(@"q3\Drei\g.txt", "g");
+            dir.Make(@"q3\Drei\w\h.txt", "h");
+            var job = Job();
+            job.AddSource(s2);
+            job.AddSource(s3);
+            AssertOk(Run(job, 1));
+            // fremde Dateien: in der Zielwurzel, in einem fremden Ordner und im Ordner einer Quelle
+            File.WriteAllText(Ziel("fremd.txt"), "fremd");
+            Directory.CreateDirectory(Ziel("Andere"));
+            File.WriteAllText(Ziel(@"Andere\y.txt"), "fremd");
+            File.WriteAllText(Ziel(@"Drei\w\fremd-drin.txt"), "fremd");
+
+            // regulärer Lauf: Ordner der entfernten Quelle verschwindet ganz
+            job.Sources.RemoveAll(x => x.Path == s2);
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal(2, r.Deleted);
+            Assert.False(Directory.Exists(Ziel("Extra")));
+            Assert.Equal(new[] { "Andere/", "Docs/", "Drei/", MarkerName, "fremd.txt" }, RootEntries());
+            Assert.Equal(new[] { "Docs/a.txt", "Drei/g.txt", "Drei/w/h.txt" }, Keys(Letzter(job)));
+
+            // Abgleich: nur die Dateien aus dem letzten Stand – die fremde Datei im Ordner bleibt
+            job.Sources.RemoveAll(x => x.Path == s3);
+            var r3 = Run(job, 3, full: true);
+            AssertOk(r3);
+            Assert.Equal(2, r3.Deleted);
+            Assert.Equal(0, r3.Corrected);
+            Assert.Equal(new Dictionary<string, string> { { "w/fremd-drin.txt", "fremd" } }, Tree(Ziel("Drei")));
+            Assert.Equal(new[] { "Andere/", "Docs/", "Drei/", MarkerName, "fremd.txt" }, RootEntries());
+            Assert.Equal("fremd", File.ReadAllText(Ziel("fremd.txt")));
+            Assert.Equal("fremd", File.ReadAllText(Ziel(@"Andere\y.txt")));
+            Assert.Equal(new[] { "Docs/a.txt" }, Keys(Letzter(job)));
+        }
+
+        [Fact]
+        public void ExcludedAndOnlineFiles_NotDeletedAtTarget()
+        {
+            Src("a.txt", "a", M1);
+            Src("b.log", "protokoll", M1);
+            string c = Src("cloud.txt", "gesichert", M1);
+            Src("Thumbs.db", "quelle", M1);                         // Datenmüll: nie übertragen
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Assert.False(File.Exists(Ziel(@"Docs\Thumbs.db")));
+            File.WriteAllText(Ziel(@"Docs\Thumbs.db"), "ziel");     // liegt am Ziel (z. B. von früher)
+
+            // b.log jetzt ausgeschlossen, cloud.txt nur noch Platzhalter (die Cloud-Fassung ist inzwischen eine andere)
+            job.Excludes.Add("*.log");
+            Src("cloud.txt", "in der Cloud geändert", M2);
+            SetOffline(c, true);
+
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.Equal(0, r.Deleted);
+            Assert.Equal(1, r.Online);
+            var r3 = Run(job, 3, full: true);
+            AssertOk(r3);
+            Assert.Equal(0, r3.Deleted);
+            Assert.Equal(0, r3.Corrected);
+
+            Assert.Equal("protokoll", File.ReadAllText(Ziel(@"Docs\b.log")));
+            Assert.Equal("gesichert", File.ReadAllText(Ziel(@"Docs\cloud.txt")));
+            Assert.Equal("ziel", File.ReadAllText(Ziel(@"Docs\Thumbs.db")));
+            var st = Letzter(job);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/b.log", "Docs/cloud.txt" }, Keys(st));
+            Assert.False(st.Files["Docs/cloud.txt"].Online);
+            Assert.Equal(Sha("gesichert"), st.Files["Docs/cloud.txt"].Hash);
+
+            // in der Quelle gelöscht, aber weiter ausgeschlossen: bleibt auch dann (wie beim Abgleich über die Filterdatei)
+            File.Delete(Path.Combine(src, "b.log"));
+            AssertOk(Run(job, 4));
+            Assert.Equal("protokoll", File.ReadAllText(Ziel(@"Docs\b.log")));
+        }
+
+        // ---------- zusätzliche Tests (Rulings R13, R23 und Randfälle) ----------
+
+        // R23: erster Lauf (keine Verwaltungsdatei), am Ziel liegt schon ein nicht leerer Ordner mit dem Namen einer Quelle
+        [Fact]
+        public void FirstRun_SourceNamedFolderNotEmpty_Fails_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            Directory.CreateDirectory(Ziel(@"Docs\leer"));
+            File.WriteAllText(Ziel(@"Docs\leer\fremd.txt"), "fremd");
+            File.WriteAllText(Ziel("anderes.txt"), "anderes");
+            var job = Job();
+            var ziel = Bytes(zielDir);
+
+            foreach (bool dry in new[] { false, true })
+            {
+                var r = Run(job, 1, dry: dry);
+                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(new[] { L.F("Im Zielordner gibt es schon einen Ordner mit dem Namen einer Quelle, und er ist nicht leer: {0} – bitte ihn leeren oder einen anderen Zielordner wählen.", "Docs") }, r.Errors.ToArray());
+                Assert.True(string.IsNullOrEmpty(r.Stamp));
+                Assert.Equal(ziel, Bytes(zielDir));
+                Assert.False(File.Exists(Path.Combine(StateDir(job), "letzter.tsv.gz")));
+            }
+
+            // auch ein leerer Unterordner zählt als Inhalt; erst der leere Ordner ist frei
+            File.Delete(Ziel(@"Docs\leer\fremd.txt"));
+            Assert.Equal(RunResult.Failed, Run(job, 2).Result);
+            Directory.Delete(Ziel(@"Docs\leer"));
+            Assert.Equal(new[] { "Docs/", "anderes.txt" }, RootEntries());
+
+            // andere Namen in der Zielwurzel bleiben unberührt
+            var r2 = Run(job, 3);
+            AssertOk(r2);
+            Assert.Equal("eins", File.ReadAllText(Ziel(@"Docs\a.txt")));
+            Assert.Equal("anderes", File.ReadAllText(Ziel("anderes.txt")));
+            Assert.True(File.Exists(Marker));
+        }
+
+        // R13: Abbruch beim Ersetzen der Verwaltungsdatei (gelöscht, .tmp noch nicht umbenannt) – die Bindung gilt weiter
+        [Fact]
+        public void Marker_OnlyTmpAfterCrash_BindingRecognised_RunProceeds()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.Move(Marker, Marker + ".tmp");
+            Src("a.txt", "eins, geändert", M2);
+
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.False(r.Full);                                   // Stempel aus der .tmp passt zum lokalen Stand
+            Assert.Equal("eins, geändert", File.ReadAllText(Ziel(@"Docs\a.txt")));
+            Assert.Equal(MarkerText(job, 2), File.ReadAllText(Marker));
+            Assert.False(File.Exists(Marker + ".tmp"));
+            Assert.Equal(new[] { "Docs/", MarkerName }, RootEntries());
+        }
+
+        [Fact]
+        public void Regular_CaseOnlyRename_TargetGetsNewName()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            File.Move(Path.Combine(src, "a.txt"), Path.Combine(src, "zw.txt"));
+            File.Move(Path.Combine(src, "zw.txt"), Path.Combine(src, "A.txt"));
+
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal(1, r.Changed);
+            Assert.Equal(new[] { "A.txt", "sub" }, Sorted(Directory.GetFileSystemEntries(Ziel("Docs")).Select(Path.GetFileName)));
+            Assert.Equal("eins", File.ReadAllText(Ziel(@"Docs\A.txt")));
+            Assert.Equal(new[] { "Docs/A.txt", "Docs/sub/b.txt" }, Keys(Letzter(job)));
+            Assert.Equal("Docs/A.txt", Letzter(job).Files["docs/a.txt"].Rel);
+        }
+
+        // Geänderte Datei in der Quelle gesperrt: Warnung, am Ziel bleibt die bisherige Fassung, der nächste Lauf holt es nach
+        [Fact]
+        public void Regular_LockedChangedFile_KeepsOldVersion_NextRunCopies()
+        {
+            Src("a.txt", "alt", M1);
+            Src("b.txt", "weg", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            var alt = Letzter(job).Files["Docs/a.txt"];
+            string a = Src("a.txt", "neu und länger", M2);
+            File.Delete(Path.Combine(src, "b.txt"));
+            Src("c.txt", "neu", M2);
+
+            RunReport r;
+            using (new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.None)) r = Run(job, 2);
+            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.Equal(new[] { L.F("Datei nicht übertragen: {0}", "Docs/a.txt") }, r.Warnings.ToArray());
+            Assert.Equal("alt", File.ReadAllText(Ziel(@"Docs\a.txt")));
+            Assert.False(File.Exists(Ziel(@"Docs\b.txt")));
+            Assert.Equal("neu", File.ReadAllText(Ziel(@"Docs\c.txt")));
+            var st = Letzter(job);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/c.txt" }, Keys(st));
+            Assert.Equal(alt.Size, st.Files["Docs/a.txt"].Size);    // bisherige Fassung bleibt im Stand
+            Assert.Equal(alt.WriteTime, st.Files["Docs/a.txt"].WriteTime);
+            Assert.Equal(alt.Hash, st.Files["Docs/a.txt"].Hash);
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal(1, r3.Changed);
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+            Assert.Equal(Sha("neu und länger"), Letzter(job).Files["Docs/a.txt"].Hash);
+        }
+
+        // R16: Anmeldung abgelaufen, von rclone einer Datei zugeordnet (über den gemeinsamen Call) – der Lauf endet sofort mit
+        // dieser Fehlerart, nichts wird abgeschlossen; der nächste Lauf holt alles nach
+        [Fact]
+        public void Regular_AccountErrorOnFile_EndsRun_NextRunCompletes()
+        {
+            Src("a.txt", "a alt", M1);
+            Src("b.txt", "b weg", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "a neu, länger", M2);
+            File.Delete(Path.Combine(src, "b.txt"));
+
+            const string msg = "couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with \"rclone config reconnect test:\"";
+            int hits = 0;
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count < 3 || res.Args[0] != "copy" || !res.Args[2].EndsWith("Docs")) return res;
+                hits++;
+                var f = new RcloneResult { ExitCode = 1 };
+                f.FailedRel.Add("a.txt");
+                f.Errors.Add("a.txt: " + msg);
+                f.ErrorEntries.Add(new KeyValuePair<string, string>("a.txt", msg));
+                return f;
+            };
+            RunReport r2;
+            try { r2 = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(1, hits);
+            Assert.Equal(RunResult.AuthExpired, r2.Result);
+            Assert.Single(r2.Errors);
+            Assert.StartsWith(RcloneErrors.Text(RcloneProblem.AuthExpired, target.Kind), r2.Errors[0]);
+            Assert.Contains("invalid_grant", r2.Errors[0]);
+            Assert.Contains("stand=" + S(1) + "\r\n", File.ReadAllText(Marker));   // nichts abgeschlossen
+            Assert.Equal(S(1), Letzter(job).Stamp);
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.False(r3.Full);
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+            Assert.Equal(new[] { "Docs/a.txt" }, Keys(Letzter(job)));
+        }
+
+        // Abgebrochener Abgleich: der nächste Lauf ist wieder ein Abgleich, die Verwaltungsdatei behält den alten Stempel
+        [Fact]
+        public void Full_Aborted_NextRunIsFullAgain()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            File.WriteAllText(Ziel(@"Docs\x.txt"), "von Hand dazu");
+
+            var r2 = Run(job, 2, full: true, failAfter: "sync");
+            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.True(File.Exists(Path.Combine(StateDir(job), "abgleich.txt")));
+            Assert.Equal(S(1), Letzter(job).Stamp);
+            Assert.Contains("stand=" + S(1) + "\r\n", File.ReadAllText(Marker));
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.True(r3.Full);
+            Assert.Equal(Tree(src), Tree(Ziel("Docs")));
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "abgleich.txt")));
+            Assert.Equal(S(3), Letzter(job).Stamp);
+        }
+    }
+}

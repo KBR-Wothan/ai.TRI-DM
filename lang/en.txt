@@ -1035,3 +1035,11 @@
 1670	Management name at the target must not end with a space or period: {0}
 1671	This name exists more than once at the target: {0}
 1672	Sign-in to {0} is missing – please sign in again.
+1677	corrected at target: {0}
+1678	Corrected at target:
+1684	Deletion pending, the file stays at the target until the next run: {0}
+1685	The management file in the target folder is not readable: {0} ({1})
+1686	The target folder already contains a folder with the name of a source, and it is not empty: {0} – please empty it or choose another target folder.
+1689	Removing deleted files at the target …
+1690	File not deleted at the target: {0}
+1692	Folder not removed at the target: {0} ({1})

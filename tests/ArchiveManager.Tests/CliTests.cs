@@ -201,6 +201,31 @@ namespace ToxArchiv.Tests
             Assert.Empty(Directory.GetFileSystemEntries(z));
         }
 
+        // Spiegel: am Ziel Korrigiertes steht im Protokoll (beide Sprachen); das Protokoll bleibt lokal
+        [Fact]
+        public void Log_Corrected_Listed_MirrorWritesNoTargetCopy()
+        {
+            var r = SampleReport();
+            Assert.DoesNotContain("korrigiert", BackupLog.Format(r));
+            r.Corrected = 2;
+            r.CorrectedRels.AddRange(new[] { "Docs/a.txt", "Docs/x.txt" });
+            string de = BackupLog.Format(r);
+            Assert.Contains("am Ziel korrigiert: 2\r\n", de);
+            Assert.Contains("Am Ziel korrigiert:\r\n  Docs/a.txt\r\n  Docs/x.txt\r\n", de);
+
+            L.Init("en");
+            string en = BackupLog.Format(r);
+            Assert.Contains("corrected at target: 2\r\n", en);
+            Assert.Contains("Corrected at target:\r\n  Docs/a.txt\r\n  Docs/x.txt\r\n", en);
+
+            string z = Path.Combine(dir.Path, "spiegel");
+            Directory.CreateDirectory(z);
+            var t = new BackupTarget { Name = "S", Path = z, Mode = StoreMode.Mirror };
+            r.Result = RunResult.Ok;
+            Assert.Null(BackupLog.WriteTarget(r, t));
+            Assert.Empty(Directory.GetFileSystemEntries(z));
+        }
+
         [Fact]
         public void Readme_JobsJsonExample_Deserializes()
         {
