@@ -1528,3 +1528,5 @@
 1671	Am Ziel gibt es diesen Namen mehrfach: {0}
 1672	Anmeldung bei {0} fehlt – bitte neu anmelden.
 1673	sicherung.lock
+1674	is a directory
+1675	not found

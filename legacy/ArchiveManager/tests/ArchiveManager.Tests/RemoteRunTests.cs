@@ -127,6 +127,23 @@ namespace ToxArchiv.Tests
         // Lokaler Zustand aller Aufträge (Stände, offene Listen, Sperren je Auftrag und Ziel)
         string LocalState { get { return Path.Combine(data, "stand"); } }
 
+        // --cli job mit den gespeicherten Aufträgen; Rückgabewert
+        static int Cli(string name, params string[] kv)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string s in kv) { int i = s.IndexOf('='); d[s.Substring(0, i)] = s.Substring(i + 1); }
+            var old = Console.Out;
+            Console.SetOut(new StringWriter());
+            try { return BackupCli.Run(name, d); }
+            finally { Console.SetOut(old); }
+        }
+
+        // Stempel des lokalen Stands
+        string LastStamp(BackupJob job)
+        {
+            using (var f = File.OpenRead(Path.Combine(StateDir(job), "letzter.tsv.gz"))) return StateIndex.Read(f).Stamp;
+        }
+
         // ---------- Tests ----------
 
         [Fact]
@@ -396,6 +413,131 @@ namespace ToxArchiv.Tests
             Assert.Equal(new[] { "Docs/a.txt", "Docs/c.txt", "Docs/d.txt" }, Keys(Stand(2)));
             Assert.Equal(Sha("a neu, länger"), Stand(2).Files["Docs/a.txt"].Hash);
             Assert.False(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+        }
+
+        // R16: Anmeldung abgelaufen bzw. Speicher voll, von rclone einer Datei zugeordnet (realistische Form: object gesetzt,
+        // relativ zur Quelle des copy) – der Lauf endet sofort mit dieser Fehlerart, nichts wird abgeschlossen.
+        [Theory]
+        [InlineData("couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with \"rclone config reconnect test:\"", RunResult.AuthExpired)]
+        [InlineData("upload failed: path/insufficient_space/..", RunResult.QuotaFull)]
+        public void AccountErrorOnFile_AfterMove_EndsRun_NextRunResumes(string msg, RunResult expected)
+        {
+            Src("a.txt", "a alt", M1);
+            Src("b.txt", "b weg", M1);
+            Src("c.txt", "c bleibt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "a neu, länger", M2);
+            File.Delete(Path.Combine(src, "b.txt"));
+            Src("d.txt", "d neu", M2);
+
+            int hits = 0;
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count < 3 || res.Args[0] != "copy" || !res.Args[2].EndsWith("/aktuell/Docs")) return res;
+                hits++;
+                var f = new RcloneResult { ExitCode = 1 };
+                f.FailedRel.Add("a.txt");
+                f.Errors.Add("a.txt: " + msg);
+                f.ErrorEntries.Add(new KeyValuePair<string, string>("a.txt", msg));
+                return f;
+            };
+            RunReport r2;
+            try { r2 = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(1, hits);                                                  // endet beim ersten solchen Fehler
+            Assert.Equal(expected, r2.Result);
+            Assert.Single(r2.Errors);
+            var problem = expected == RunResult.AuthExpired ? RcloneProblem.AuthExpired : RcloneProblem.QuotaFull;
+            Assert.StartsWith(RcloneErrors.Text(problem, TargetKind.Dropbox), r2.Errors[0]);
+            Assert.Contains(msg, r2.Errors[0]);
+            // nichts abgeschlossen: kein Stand, lokaler Stand unverändert, Verschiebeliste wartet
+            Assert.False(File.Exists(StandPath(2)));
+            Assert.Equal(S(1), LastStamp(job));
+            Assert.True(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+            Assert.Equal("a alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            Assert.Equal("b weg", File.ReadAllText(Ver(2, @"Docs\b.txt")));
+            Assert.Null(BackupLog.WriteTarget(r2, target));
+
+            // nächster Lauf ohne den Fehler: setzt mit demselben Stempel fort, nichts verloren
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal(S(2), r3.Stamp);
+            Assert.Equal(Tree(src), Tree(Path.Combine(zielDir, "aktuell", "Docs")));
+            var j = Journal(2);
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/b.txt" }, Rels(j));
+            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", j));
+            Assert.Equal("versionen/" + S(2) + "/Docs/b.txt", TimeTravel.Locate(Stand(1), "Docs/b.txt", j));
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/c.txt", "Docs/d.txt" }, Keys(Stand(2)));
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
+        }
+
+        // R17: Endet der Lauf vor oder während der Prüfung von Ziel und Kennung, schreibt auch das Protokoll nichts ins Ziel.
+        [Fact]
+        public void RunEndsBeforeOwnerCheck_NoLogIntoTarget()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            var ziel = Bytes(zielDir);
+            string logs = Path.Combine(zielDir, "_archivemanager", "protokolle");
+
+            // abgebrochen während der Prüfung des Ziels
+            var r1 = BackupRunner.Run(job, target, new RunOptions { Now = T(2) }, new Progress { Cancel = true });
+            Assert.Equal(RunResult.Failed, r1.Result);
+            Assert.Equal(new[] { L.T("Abgebrochen.") }, r1.Errors.ToArray());
+            Assert.Null(r1.Stamp);
+            Assert.Null(BackupLog.WriteTarget(r1, target));
+
+            // Zustand dieses Auftrags gesperrt (lauf.lock, z. B. älteres Programm): endet vor der Prüfung der Kennung
+            RunReport r2;
+            using (new FileStream(Path.Combine(StateDir(job), "lauf.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                r2 = Run(job, 3);
+            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(new[] { L.T("Lauf läuft bereits") }, r2.Errors.ToArray());
+            Assert.Null(r2.Stamp);
+            Assert.Null(BackupLog.WriteTarget(r2, target));
+            Assert.Equal(ziel, Bytes(zielDir));
+
+            // fremder Auftrag über --cli job: Kennung passt nicht – Ziel unberührt, kein Protokoll dort
+            string src2 = Path.Combine(dir.Path, "quelle2", "Andere");
+            dir.Make(@"quelle2\Andere\x.txt", "fremd");
+            var b = new BackupJob { Name = "Fremd" };
+            b.AddSource(src2);
+            b.Targets.Add(new BackupTarget { Name = "Z", Kind = TargetKind.Dropbox, Remote = TestRemote.Name, Path = "ziel" });
+            JobStore.Save(new List<BackupJob> { job, b });
+            Assert.Equal(13, Cli("Fremd"));
+            Assert.Equal(ziel, Bytes(zielDir));
+            Assert.False(Directory.Exists(logs));
+            Assert.Single(Directory.GetFiles(Path.Combine(data, "protokolle", b.Id), "*.txt"));   // lokal schon
+        }
+
+        // R19: Das Konto (Remote) fehlt in der Konfiguration, das Kennwort ist in Ordnung → Anmeldung fehlt, nicht „nicht erreichbar“.
+        [Fact]
+        public void CloudTarget_RemoteMissingInConfig_ResultAuthMissing_Exit16()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            var gone = new BackupTarget { Name = "Weg", Kind = TargetKind.Dropbox, Remote = "fehlt", Path = "ziel" };
+            job.Targets.Add(gone);
+            Assert.False(RcloneConfig.PasswordLost());
+            var ziel = Bytes(zielDir);
+            var lokal = Bytes(LocalState);
+
+            var r = BackupRunner.Run(job, gone, new RunOptions { Now = T(2) }, new Progress());
+            Assert.Equal(RunResult.AuthMissing, r.Result);
+            Assert.Equal(new[] { L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", "Dropbox") }, r.Errors.ToArray());
+            Assert.Null(BackupLog.WriteTarget(r, gone));
+            Assert.Equal(ziel, Bytes(zielDir));
+            Assert.Equal(lokal, Bytes(LocalState));
+
+            JobStore.Save(new List<BackupJob> { job });
+            Assert.Equal(16, Cli(job.Name, "ziel=Weg"));
+            Assert.Equal(ziel, Bytes(zielDir));
+            // das vorhandene Konto läuft weiter
+            Assert.Equal(0, Cli(job.Name, "ziel=Remote"));
         }
 
         [Fact]
