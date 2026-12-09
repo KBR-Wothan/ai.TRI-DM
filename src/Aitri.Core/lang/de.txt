@@ -59,3 +59,11 @@
 59	NukeOnDelete
 60	MaxCapacity
 61	NoRecycleFiles
+62	KB
+63	MB
+64	GB
+65	TB
+66	PB
+67	EB
+68	dd.MM.yyyy HH:mm
+69	yyyy-MM-dd HH:mm
