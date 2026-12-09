@@ -13,7 +13,15 @@ namespace ToxArchiv
         static int Main(string[] args)
         {
             Settings.Load(Application.StartupPath);
-            if (args.Length >= 3 && args[0] == "--cli") return Cli(args);
+            // Testmodus: --shot <Ordner> <png> [Sprache] [settings|info|crit|critedit|status|…]  – speichert ein Bildschirmfoto und beendet sich
+            bool shot = args.Length >= 3 && args[0] == "--shot";
+            // Dialog-Angabe "cachesave"/"cached": Test des Speicherns und Wiederladens der Befundliste (schreibt dann wirklich)
+            if (shot && !(args.Length >= 5 && args[4].StartsWith("cache"))) Settings.ReadOnly = true;
+            bool cli = args.Length >= 3 && args[0] == "--cli";
+            // Abkürzungsliste anlegen bzw. alte abkuerzungen.txt übernehmen (erst nach ReadOnly; die Selbsttests nutzen eigene Ordner,
+            // die Sicherung braucht keine Abkürzungen und schreibt die ini nicht)
+            if (!(cli && (args[1] == "selftest" || args[1] == "job"))) Abbr.Init(Application.StartupPath);
+            if (cli) return Cli(args);
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -21,10 +29,6 @@ namespace ToxArchiv
             {
                 MessageBox.Show(L.T("Unerwarteter Fehler:") + "\r\n\r\n" + e.Exception.Message, "CSS ArchiveManager", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
-            // Testmodus: --shot <Ordner> <png> [Sprache] [settings|info|crit|critedit|status|…]  – speichert ein Bildschirmfoto und beendet sich
-            bool shot = args.Length >= 3 && args[0] == "--shot";
-            // Dialog-Angabe "cachesave"/"cached": Test des Speicherns und Wiederladens der Befundliste (schreibt dann wirklich)
-            if (shot && !(args.Length >= 5 && args[4].StartsWith("cache"))) Settings.ReadOnly = true;
             string forced = shot && args.Length >= 4 ? args[3] : null;
             MainForm f;
             do
@@ -47,6 +51,8 @@ namespace ToxArchiv
             foreach (string s in a.Skip(3)) { int i = s.IndexOf('='); if (i > 0) kv[s.Substring(0, i)] = s.Substring(i + 1); }
             string csv = kv.ContainsKey("csv") ? kv["csv"] : null;
             L.Init(kv.ContainsKey("lang") ? kv["lang"] : Settings.Get("Sprache", "de"));
+            // Test: --cli selftest <Bereich> [csv=Ausgabedatei] – Rückgabe = Anzahl der Fehler
+            if (fn == "selftest") return SelfTest.Run(a[2], csv);
             // Test: --cli keycheck <Schlüssel> [model=…] [csv=Datei für die Meldung] – Rückgabe 0 = gültig, 11 = abgelehnt, 12 = nicht prüfbar
             if (fn == "keycheck")
             {
@@ -78,6 +84,8 @@ namespace ToxArchiv
                 var sc = new Scanner(o, p);
                 sc.Collect = true;
                 sc.Run();
+                // Ideenspeicher: --cli wordcount <Ordner> [maxname=N] – Wörter des Ordners zählen (wie nach dem Speichern einer Befundliste)
+                if (fn == "wordcount") { WordStats.Update(o.Root, sc); return 0; }
                 // Test: reeval=maxname:60,maxpath:200,… berechnet die Befunde mit anderen Grenzwerten neu und vergleicht mit frischem Einlesen
                 // (Rückgabe 8 = Abweichung, Unterschiede in <csv>.diff)
                 if (kv.ContainsKey("reeval"))
@@ -113,7 +121,7 @@ namespace ToxArchiv
                     Csv.Write("reeval", re, exeDir, csv);
                     return SameRecs(re, fresh2.Recs, csv ?? Path.Combine(exeDir, "reeval")) ? 0 : 8;
                 }
-                var abbr = Rules.LoadAbbr(exeDir);
+                var abbr = Abbr.Active();
                 bool online = kv.ContainsKey("online");
                 var probs = new List<Rec>();
                 switch (fn)
@@ -156,7 +164,7 @@ namespace ToxArchiv
                             List<Proposal> props = plan();
                             if (ai != null && ai.Pending.Count > 0)
                             {
-                                string err = Claude.Shorten(ai, L.Current, p);
+                                string err = Claude.Shorten(ai, L.Current, abbr, p);
                                 if (err != null) { Console.Error.WriteLine(err); return 7; }
                                 ai.Collecting = false;
                                 props = plan();

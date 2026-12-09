@@ -425,24 +425,6 @@
 480	Umlaute/Akzente sind zerlegt gespeichert
 481	-vti-
 482	unbenannt
-483	der
-484	die
-485	das
-486	den
-487	dem
-488	des
-489	und
-490	für
-491	von
-492	vom
-493	zur
-494	zum
-495	mit
-496	bei
-497	the
-498	of
-499	and
-500	for
 501	abkuerzungen.txt
 502	DoubleBuffered
 503	/select,\"
@@ -930,7 +912,6 @@
 1023	KIModell
 1024	KISchluessel
 1025	ANTHROPIC_API_KEY
-1026	You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\nRules:\n- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n- Use the same abbreviation for the same word across all names in the request.\n- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input id.
 1027	type
 1028	object
 1029	properties
@@ -963,11 +944,9 @@
 1058	Ein Schlüssel ist gespeichert (verschlüsselt für Ihr Windows-Konto).
 1059	Verwendet wird die Umgebungsvariable ANTHROPIC_API_KEY.
 1060	Kein Schlüssel hinterlegt – die KI-Kürzung ist nicht nutzbar.
-1061	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden nach Rückfrage nur die Namen und der jeweilige Ordnername; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
 1063	Mit KI kürzen (Claude)
 1064	KIKuerzen
 1066	{0} Namen lassen sich mit den Regeln nur kürzen, indem sie abgeschnitten werden.
-1067	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen und der Name des jeweiligen Ordners, keine Dateiinhalte und keine vollständigen Pfade.
 1068	Ja = an Claude senden · Nein = ohne KI weiter (Namen werden abgeschnitten)
 1069	Frage Claude nach Vorschlägen …
 1070	Es werden die Vorschläge der Regeln verwendet.
@@ -1142,135 +1121,292 @@
 1252	Füllwort weggelassen: {0}
 1253	Woher der neue Name stammt: KI = Vorschlag von Claude, Regeln = Abkürzungen, Datum, Füllwörter usw., Abgeschnitten = nach den Regeln noch zu lang und am Ende gekürzt, Von Hand = selbst geändert. Mauszeiger auf die Zelle zeigt die Einzelheiten.
 1254	Vorschläge prüfen: Die Spalte „Herkunft“ zeigt, woher jeder neue Name stammt – „KI“ (Claude), „Regeln“ (Abkürzungsliste, Datum, Füllwörter usw.), „Abgeschnitten“ (nach den Regeln noch zu lang) oder „Von Hand“. Der Mauszeiger auf der Zelle zeigt die Einzelheiten; die Herkunft steht auch in der Ergebnisdatei.
-1255	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nVor dem Senden fragt das Programm nach. Gesendet werden nur diese Namen und der Name des jeweiligen Ordners – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
 1256	proposals
 1257	Protokoll
 1258	Test – simulierter KI-Vorschlag ohne Abruf
 1259	Von Hand gekürzt.txt
 1260	1 Name ließ sich mit den Regeln nicht weit genug kürzen und wurde am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.
 1261	1 Vorschlag stammt von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.
-1262	#CSAM-STAND 1
-1264	Kein Stand der Sicherung (Kopfzeile fehlt).
-1267	#CSAM-VERSCHOBEN 1
-1268	Kein Verschiebe-Journal (Kopfzeile fehlt).
-1271	aktuell/
-1272	versionen/
-1273	tools
-1274	rclone.exe
-1275	stand
-1276	jobs.json
-1277	ArchiveManager.Tests
-1278	Ordner nicht lesbar: {0} ({1})
-1279	Lese Quelle …
-1280	Quelle
-1281	--config
-1282	--use-json-log
-1283	--log-level
-1284	INFO
-1285	--stats
-1286	--stats-log-level
-1287	NOTICE
-1288	RCLONE_
-1289	RCLONE_CONFIG
-1290	level
-1291	error
-1292	msg
-1293	stats
-1294	transfers
-1295	totalBytes
-1296	{0} von {1} übertragen
-1297	Abgleich
-1298	regulär
-1299	Probelauf
-1300	CSS ArchiveManager – Sicherungsprotokoll
-1301	Job: {0}
-1302	Ziel: {0}
-1303	Beginn: {0}
-1304	Ende: {0}
-1305	Dauer: {0}
-1306	\\:mm\\:ss
-1307	Art: {0}
-1308	neu: {0}
-1309	geändert: {0}
-1310	versioniert: {0}
-1311	gelöscht: {0}
-1312	übersprungen: {0}
-1313	nur online: {0}
-1314	Datenmenge: {0}
-1315	Geplante Änderungen:
-1316	  … und {0} weitere
-1317	Warnungen ({0}):
-1318	Fehler ({0}):
-1319	Ergebnis: {0}
-1320	Fehlerfrei
-1321	Mit Warnungen
-1322	Ziel nicht erreichbar
-1323	Fehlgeschlagen
-1324	protokolle
-1325	job
-1326	yyyy-MM-dd_HHmmss
-1327	data
-1328	Die Jobdatei ist nicht lesbar: {0} ({1})
-1329	Job nicht gefunden: {0}
-1330	ziel
-1331	Ziel nicht gefunden: {0}
-1332	rclone fehlt: {0}
-1333	full
-1334	dryrun
-1335	Protokoll nicht geschrieben: {0}
-1336	Protokoll am Ziel nicht geschrieben: {0}
-1337	aktuell
-1338	versionen
-1339	_archivemanager
-1340	staende
-1341	verschoben
-1342	LIESMICH.txt
-1343	letzter.tsv.gz
-1344	offen.tsv
-1345	liste.txt
-1346	abgleich.txt
-1347	filter.txt
-1348	CSS ArchiveManager – Sicherung\r\n==============================\r\n\r\nAufbau dieses Ordners:\r\n  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n  versionen\\<Datum>\\<Quelle>\\…       ältere Fassungen geänderter und gelöschter Dateien;\r\n                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n\r\nWiederherstellen ohne Programm (z. B. im Explorer):\r\n  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n  Ältere Versionen liegen in „versionen\\<Datum>“: Eine Datei, die am Datum X geändert oder\r\n  gelöscht wurde, findet sich dort in ihrer Fassung von vor diesem Lauf.\r\n  Welche Datei zu welchem Stand gehörte, steht in „_archivemanager\\staende“.\r\n\r\nBitte in diesem Ordner nichts von Hand ändern.\r\n\r\n\r\nCSS ArchiveManager – Backup\r\n===========================\r\n\r\nLayout of this folder:\r\n  aktuell\\<source>\\…                 the current state of all backed-up files\r\n  versionen\\<date>\\<source>\\…       older versions of changed and deleted files;\r\n                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n  _archivemanager\\verschoben         which files a run moved to versionen\r\n\r\nRestoring without the program (e.g. in Explorer):\r\n  Simply copy the current state from \"aktuell\".\r\n  Older versions are in \"versionen\\<date>\": a file that was changed or deleted on date X\r\n  can be found there as it was before that run.\r\n  Which file belonged to which state is listed in \"_archivemanager\\staende\".\r\n\r\nPlease do not change anything in this folder by hand.\r\n
-1349	Ziel nicht erreichbar: {0} ({1})
-1350	ungültiger Pfad
-1351	Abgebrochen.
-1352	rclone.conf
-1353	Versioniere geänderte und gelöschte Dateien …
-1354	move
-1355	FailAfter=move
-1356	Datei nicht übertragen: {0}
-1357	Übertrage Dateien …
-1358	copy
-1359	sha256:
-1360	Prüfsumme nicht berechnet: {0} ({1})
-1361	FailAfter=copy
-1362	Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})
-1363	Gleiche Ziel mit der Quelle ab …
-1364	sync
-1365	--backup-dir
-1366	--filter-from
-1367	--ignore-case
-1368	--fix-case
-1369	rclone meldet Fehler beim Abgleich von „{0}“: {1}
-1370	FailAfter=sync
-1371	In „aktuell“ fehlt die erwartete Fassung, sie steht nicht im Stand: {0}
-1372	Löschung steht aus, die Datei bleibt bis zum nächsten Lauf in „aktuell“: {0}
-1373	Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})
-1374	Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}
-1375	Bisherige Fassung nicht versioniert, sie bleibt in „aktuell“: {0}
-1376	.tsv.gz
-1377	Stand im Ziel nicht lesbar: {0} ({1})
-1378	Schreibe Stand …
-1379	.tsv
-1380	--files-from-raw
-1381	--no-traverse
-1382	rclone meldet einen Fehler ({0}): {1}
-1383	ohne Meldung
-1384	critical
-1385	alert
-1386	emerg
-1387	Pfad mit Tab oder Zeilenumbruch: {0}
-1388	Ungültige Zeile im Stand: {0}
-1389	Ungültige Zahl im Stand: {0}
-1390	Ungültige Zeile im Journal: {0}
-1391	Ungültige Zahl im Journal: {0}
+1262	Abkuerzungen
+1263	AbkuerzungenAus
+1264	AbkuerzungenIdeen
+1265	AbkuerzungenGespeichert
+1266	abkuerzungen (übernommen{0}).txt
+1267	Die Langform fehlt.
+1268	Lang- und Kurzform dürfen keines dieser Zeichen enthalten: \\ / : * ? \" < > | =
+1269	Die Kurzform muss kürzer sein als die Langform.
+1270	„{0}“ steht schon in der Liste.
+1271	CSS ArchiveManager – Abkürzungen
+1272	Format: Langform=Kurzform; leere Kurzform = Wort darf beim Kürzen wegfallen
+1273	selftest
+1274	KIRueckfrage
+1275	You shorten file and folder names so that they fit a maximum length, for archiving in the cloud or on a NAS.\nRules:\n- Each new name must have at most \"max\" characters. The names are given without file extension; do not add one.\n- Keep the meaning recognisable for a person searching the archive later. Keep dates, years, numbers, versions, customer, project and document identifiers.\n- Keep the language of the name. Use common, widely understood abbreviations of that language (for German e.g. AB, Rg, Ang, Prot, Bespr, GF, MA, Doku). Drop filler words, articles and redundant words, especially words already contained in the folder name.\n- Use the same abbreviation for the same word across all names in the request.\n- If \"abbreviations\" are given, use exactly these short forms for these words wherever they occur; an empty short form means the word may be dropped.\n- Do not invent content. Do not use the characters \\ / : * ? \" < > |, and do not end a name with a space or a dot.\n- \"note\": a very short explanation of what you changed (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input id.
+1276	note_language
+1277	abbreviations
+1278	Vor dem Senden an Claude nachfragen
+1279	An: Vor jeder Übertragung an Claude fragt das Programm nach.\nAus: Es sendet ohne Rückfrage und nennt in der Statuszeile, was gesendet wurde.\nGilt für alle, die das Programm aus diesem Ordner starten.
+1280	{0} Namen an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).
+1281	Für bessere Vorschläge werden diese Namen jetzt an Claude (Anthropic, Modell {0}) gesendet – nur die Namen, der Name des jeweiligen Ordners sowie die eingeschalteten Abkürzungen, keine Dateiinhalte und keine vollständigen Pfade.
+1282	weglassen
+1283	abkürzen
+1284	ab Werk
+1285	ab Werk, geändert
+1286	aus Ideenspeicher
+1287	eigene
+1288	Abkürzungen
+1289	Liste
+1290	Beim Kürzen zu langer Namen ersetzt das Programm jede Langform durch ihre Kurzform. Wörter der Art „weglassen“ fallen ersatzlos weg – nur bei zu langen Namen und nur, solange der Name danach noch mindestens 6 Zeichen hat. Die Liste gilt für alle, die das Programm aus diesem Ordner starten.
+1291	Suchen:
+1292	Zeigt nur Einträge, deren Lang- oder Kurzform diesen Text enthält.
+1293	Neu
+1294	Fügt eine Zeile hinzu: Langform eintragen, Art wählen und bei „abkürzen“ die Kurzform.
+1295	Entfernt die markierten Zeilen. Übernommen wird das erst mit „Speichern“.
+1296	Importieren…
+1297	Liest eine Textdatei mit Zeilen „Langform=Kurzform“ (leere Kurzform = weglassen, # = Kommentar). Neue Einträge kommen dazu; bei gleicher Langform wird die Kurzform übernommen.
+1298	Exportieren…
+1299	Speichert die eingeschalteten Einträge als Textdatei, z. B. zum Weitergeben an Kollegen.
+1300	Abkürzungen ab Werk wiederherstellen…
+1301	Holt gelöschte, geänderte und ausgeschaltete Einträge ab Werk zurück. Eigene Einträge bleiben, wie sie sind.
+1302	An
+1303	Langform
+1304	Kurzform
+1305	spart
+1306	Ausgeschaltete Einträge bleiben in der Liste, werden beim Kürzen aber nicht verwendet.
+1307	abkürzen = Langform wird durch die Kurzform ersetzt; weglassen = das Wort fällt ersatzlos weg (nur bei zu langen Namen, der Name behält mindestens 6 Zeichen).
+1308	Das Wort (oder die Wortfolge), das ersetzt wird – nur als ganzes Wort, Groß-/Kleinschreibung egal.
+1309	Ersatz für die Langform; muss kürzer sein. Bei „weglassen“ leer.
+1310	So viele Zeichen spart der Eintrag je Vorkommen.
+1311	ab Werk = mit dem Programm geliefert; eigene = selbst angelegt; aus Ideenspeicher = aus einem Vorschlag übernommen.
+1312	Ausprobieren
+1313	Name (ohne Endung):
+1314	Max. Länge:
+1315	Zeigt sofort, wie ein Name mit der Liste in diesem Fenster gekürzt würde – auch schon vor dem Speichern. Claude wird dabei nicht gefragt.
+1316	Prüft alle Zeilen und speichert die Liste. Sie gilt sofort – beim nächsten Erzeugen von Vorschlägen.
+1317	Schließt das Fenster, ohne die Liste zu ändern.
+1318	Die Änderungen an der Liste werden verworfen.
+1319	{0} Einträge · {1} eingeschaltet
+1320	{0} angezeigt
+1321	Textdateien
+1322	 (*.txt)|*.txt|
+1323	Abkürzungen importieren
+1324	Die Datei konnte nicht gelesen werden:
+1325	{0} neu, {1} geändert.
+1326	Abkürzungen exportieren
+1327	Die Datei konnte nicht gespeichert werden:
+1328	Gelöschte, geänderte und ausgeschaltete Einträge ab Werk werden zurückgeholt. Eigene Einträge bleiben, wie sie sind.
+1329	{0} Einträge ab Werk zurückgeholt.
+1330	Die Kurzform fehlt – oder als Art „weglassen“ wählen.
+1331	{0} Einträge sind ungültig und rot markiert. Der Mauszeiger auf der Zeile zeigt den Grund.
+1332	Die Liste konnte nicht in der Einstellungsdatei im Programmordner gespeichert werden (keine Schreibrechte). Sie gilt nur bis zum Beenden des Programms.
+1333	Einen Namen eintippen, um das Kürzen mit dieser Liste auszuprobieren.
+1334	Ergebnis: {0} ({1} Zeichen)
+1335	Am Ende abgeschnitten – die Liste reicht für diesen Namen nicht.
+1336	Keine Änderung nötig.
+1337	Bearbeiten…
+1338	Abkürzungen und Wörter, die beim Kürzen zu langer Namen wegfallen dürfen. „Bearbeiten…“ öffnet die Liste; sie wird dort gespeichert und gilt für alle, die das Programm aus diesem Ordner starten.
+1339	{0} Abkürzungen und {1} Wörter zum Weglassen eingeschaltet
+1340	Abkürzungen…
+1341	Öffnet die Abkürzungsliste – auch die Wörter, die beim Kürzen wegfallen dürfen. Änderungen gelten beim nächsten Erzeugen der Vorschläge.
+1342	Abkürzung anlegen
+1343	Alter Name:
+1344	Wort:
+1345	Das Wort aus dem alten Namen, das abgekürzt oder weggelassen werden soll. Es lassen sich auch mehrere Wörter eintippen, z. B. „Kunde Nord“.
+1346	Das Wort wird beim Kürzen zu langer Namen durch die Kurzform ersetzt.
+1347	Das Wort fällt beim Kürzen zu langer Namen ersatzlos weg – nur solange der Name danach noch mindestens 6 Zeichen hat.
+1348	Art:
+1349	Kurzform:
+1350	Ersatz für das Wort; muss kürzer sein.
+1351	Anlegen
+1352	Speichert den Eintrag in der Abkürzungsliste und berechnet alle Vorschläge neu. Von Hand geänderte Namen und Häkchen bleiben.
+1353	spart {0} Zeichen · betrifft {1} weitere Vorschläge
+1354	Öffnet die Abkürzungsliste. Nach dem Speichern werden alle Vorschläge neu berechnet; von Hand geänderte Namen und Häkchen bleiben. Claude wird dabei nicht erneut gefragt.
+1355	Abkürzung anlegen…
+1356	Abkürzungen (Link „Abkürzungen…“ neben der Funktion, Zahnrad oder Vorschlagsfenster): Liste der Abkürzungen und der Wörter, die beim Kürzen zu langer Namen ersatzlos wegfallen dürfen (Art „weglassen“, z. B. „der“, „und“ – der Name behält dabei mindestens 6 Zeichen). Ansehen, suchen, ändern, ein- und ausschalten, importieren, exportieren und ausprobieren. Im Vorschlagsfenster legt die rechte Maustaste auf einem Vorschlag direkt eine Abkürzung an; danach werden alle Vorschläge neu berechnet, von Hand geänderte Namen und Häkchen bleiben.
+1357	Mit KI kürzen (Claude): Namen, die die Regeln nur durch Abschneiden kürzen könnten, kürzt auf Wunsch Claude von Anthropic sinnerhaltend. Gesendet werden – je nach Einstellung mit Rückfrage (Zahnrad) – nur die Namen, der jeweilige Ordnername und die eingeschalteten Abkürzungen; jeder Vorschlag wird geprüft und in der Vorschau gekennzeichnet. Benötigt einen eigenen API-Schlüssel (Zahnrad).
+1358	An: Namen, die sich mit Abkürzungsliste, Datumsangaben und Füllwörtern nicht ausreichend kürzen lassen, werden nicht einfach abgeschnitten, sondern von Claude (Anthropic) sinnerhaltend gekürzt.\nOb das Programm vor dem Senden nachfragt, ist unter dem Zahnrad einstellbar (ab Werk: ja). Gesendet werden nur diese Namen, der Name des jeweiligen Ordners und die eingeschalteten Abkürzungen – keine Dateiinhalte, keine vollständigen Pfade. Jeder Vorschlag wird vom Programm geprüft und steht in der Vorschau in der Spalte „Herkunft“ als „KI“.\nVoraussetzung: ein API-Schlüssel von Anthropic (Zahnrad). Die Abrechnung erfolgt über dieses Konto.
+1359	wordcount
+1360	CSSAM_DATA
+1361	entscheidungen.txt
+1362	Woerter
+1363	*.words
+1364	.words
+1365	You suggest abbreviations for long words that occur in file and folder names. The abbreviations go into a list that is used to shorten names for archiving in the cloud or on a NAS.\nRules:\n- For each word in \"words\", give one short form that a person searching the archive later still understands, in the language of the word. Prefer common, widely understood abbreviations (for German e.g. Rg for Rechnung, Bespr for Besprechung, GF for Geschaeftsfuehrung).\n- The short form must be clearly shorter than the word. Do not use the characters \\ / : * ? \" < > | = and do not start or end it with a space.\n- If \"abbreviations\" are given, they are the existing list: follow their style and do not reuse one of their short forms for a different word.\n- \"note\": a very short explanation (at most 60 characters), written in the language given as \"note_language\".\nReturn one entry per input word, with the word exactly as given.
+1366	word
+1367	short
+1368	words
+1369	Frage Claude nach Abkürzungen … {0} von {1}
+1370	von Hand
+1371	Ideen
+1372	Lange Wörter (ab 8 Buchstaben) aus allen eingelesenen Ordnern – die Wörter, die am häufigsten in zu langen Namen stecken, stehen oben. Vorschlag eintragen oder von Claude holen und übernehmen, das Wort ganz weglassen oder verwerfen (z. B. Kunden- und Firmennamen). Übernommene Wörter landen in der Liste und gelten nach „Speichern“.
+1373	Zeigt nur Wörter, die diesen Text enthalten.
+1374	Verworfene anzeigen
+1375	Zeigt auch verworfene Wörter (grau). „Verwerfen“ auf einem verworfenen Wort lässt es wieder zu.
+1376	Übernimmt die markierten Wörter (ohne Markierung: die aktuelle Zeile) mit ihrem Vorschlag als Abkürzung in die Liste.
+1377	Weglassen
+1378	Übernimmt die markierten Wörter als „weglassen“: Sie dürfen beim Kürzen zu langer Namen ersatzlos wegfallen.
+1379	Verwerfen
+1380	Blendet die markierten Wörter dauerhaft aus (z. B. Kunden- und Firmennamen). Bei verworfenen Wörtern: wieder zulassen.
+1381	KI-Vorschläge für markierte…
+1382	Fragt Claude nach einer Abkürzung für die markierten Wörter. Gesendet werden nur die Wörter und die eingeschalteten Abkürzungen als Vorbild – keine Namen, keine Pfade.
+1383	Gezählte Ordner…
+1384	Zeigt, welche Ordner gezählt wurden; einzelne lassen sich herausnehmen.
+1385	Wort
+1386	Namen
+1387	davon zu lang
+1388	Vorschlag
+1389	Markierte Wörter bearbeiten die Knöpfe oben.
+1390	In so vielen Datei- und Ordnernamen kommt das Wort vor.
+1391	Davon so viele Namen, die beim letzten Einlesen als zu lang gemeldet wurden.
+1392	Kurzform für das Wort – selbst eintragen oder von Claude holen. Wird sofort gemerkt.
+1393	Woher der Vorschlag stammt: KI = Claude, von Hand = selbst eingetragen.
+1394	verworfen
+1395	{0} Wörter
+1396	{0} markiert
+1397	Bitte zuerst Wörter markieren.
+1398	kein Vorschlag eingetragen
+1399	{0} Wörter in die Liste übernommen – sie gelten nach „Speichern“.
+1400	Nicht übernommen:
+1402	{0} Vorschläge von Claude erhalten.
+1403	{0} Wörter an Claude gesendet (ohne Rückfrage, einstellbar unter dem Zahnrad).
+1404	Gezählte Ordner
+1405	Gezählt wird nach jedem „Einlesen & Auditieren“. Liegt ein Ordner in einem anderen, zählt nur der größere. Herausgenommene Ordner werden beim nächsten Einlesen wieder gezählt.
+1406	Gezählt am
+1407	Herausnehmen
+1408	Nimmt die markierten Ordner aus der Zählung heraus. Ihre Wörter verschwinden aus den Ideen, bis der Ordner neu eingelesen wird.
+1410	{0} Wörter werden an Claude gesendet – nur die Wörter und die eingeschalteten Abkürzungen als Vorbild, keine Namen und keine Pfade.
+1411	Ideenspeicher (Registerkarte „Ideen“ im Fenster „Abkürzungen“): Nach jedem Einlesen zählt das Programm die langen Wörter (ab 8 Buchstaben) aller eingelesenen Ordner und zeigt, welche am häufigsten in zu langen Namen stecken. Vorschlag eintragen oder von Claude holen (gesendet werden nur die Wörter und die eingeschalteten Abkürzungen als Vorbild), dann übernehmen, weglassen oder verwerfen. Die Zählungen liegen je Windows-Benutzer im lokalen Anwendungsdatenordner; „Gezählte Ordner…“ zeigt sie und nimmt einzelne heraus.
+1412	herausgenommen.txt
+1413	Die Langform darf nicht mit # beginnen.
+1414	„{0}“ wird aus der Liste entfernt.
+1415	{0} Einträge werden aus der Liste entfernt.
+1416	Übernommen wird das erst mit „Speichern“.
+1417	In Liste übernehmen
+1418	Werte die gespeicherten Befundlisten aus …
+1419	Der Ideenspeicher konnte nicht gespeichert werden:
+1420	Berechne die Vorschläge neu …
+1421	mpr.dll
+1422	#CSAM-STAND 1
+1423	Kein Stand der Sicherung (Kopfzeile fehlt).
+1424	#CSAM-VERSCHOBEN 1
+1425	Kein Verschiebe-Journal (Kopfzeile fehlt).
+1426	aktuell/
+1427	versionen/
+1428	tools
+1429	rclone.exe
+1430	stand
+1431	jobs.json
+1432	ArchiveManager.Tests
+1433	Ordner nicht lesbar: {0} ({1})
+1434	Lese Quelle …
+1435	Quelle
+1436	--config
+1437	--use-json-log
+1438	--log-level
+1439	INFO
+1440	--stats
+1441	--stats-log-level
+1442	NOTICE
+1443	RCLONE_
+1444	RCLONE_CONFIG
+1445	level
+1446	error
+1447	msg
+1448	stats
+1449	transfers
+1450	totalBytes
+1451	{0} von {1} übertragen
+1452	Abgleich
+1453	regulär
+1454	Probelauf
+1455	CSS ArchiveManager – Sicherungsprotokoll
+1456	Job: {0}
+1457	Ziel: {0}
+1458	Beginn: {0}
+1459	Ende: {0}
+1460	Dauer: {0}
+1461	\\:mm\\:ss
+1462	Art: {0}
+1463	neu: {0}
+1464	geändert: {0}
+1465	versioniert: {0}
+1466	gelöscht: {0}
+1467	übersprungen: {0}
+1468	nur online: {0}
+1469	Datenmenge: {0}
+1470	Geplante Änderungen:
+1471	  … und {0} weitere
+1472	Warnungen ({0}):
+1473	Fehler ({0}):
+1474	Ergebnis: {0}
+1475	Fehlerfrei
+1476	Mit Warnungen
+1477	Ziel nicht erreichbar
+1478	Fehlgeschlagen
+1479	protokolle
+1480	job
+1481	yyyy-MM-dd_HHmmss
+1482	data
+1483	Die Jobdatei ist nicht lesbar: {0} ({1})
+1484	Job nicht gefunden: {0}
+1485	ziel
+1486	Ziel nicht gefunden: {0}
+1487	rclone fehlt: {0}
+1488	full
+1489	dryrun
+1490	Protokoll nicht geschrieben: {0}
+1491	Protokoll am Ziel nicht geschrieben: {0}
+1492	aktuell
+1493	versionen
+1494	_archivemanager
+1495	staende
+1496	verschoben
+1497	LIESMICH.txt
+1498	letzter.tsv.gz
+1499	offen.tsv
+1500	liste.txt
+1501	abgleich.txt
+1502	filter.txt
+1503	CSS ArchiveManager – Sicherung\r\n==============================\r\n\r\nAufbau dieses Ordners:\r\n  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n  versionen\\<Datum>\\<Quelle>\\…       ältere Fassungen geänderter und gelöschter Dateien;\r\n                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n\r\nWiederherstellen ohne Programm (z. B. im Explorer):\r\n  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n  Ältere Versionen liegen in „versionen\\<Datum>“: Eine Datei, die am Datum X geändert oder\r\n  gelöscht wurde, findet sich dort in ihrer Fassung von vor diesem Lauf.\r\n  Welche Datei zu welchem Stand gehörte, steht in „_archivemanager\\staende“.\r\n\r\nBitte in diesem Ordner nichts von Hand ändern.\r\n\r\n\r\nCSS ArchiveManager – Backup\r\n===========================\r\n\r\nLayout of this folder:\r\n  aktuell\\<source>\\…                 the current state of all backed-up files\r\n  versionen\\<date>\\<source>\\…       older versions of changed and deleted files;\r\n                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n  _archivemanager\\verschoben         which files a run moved to versionen\r\n\r\nRestoring without the program (e.g. in Explorer):\r\n  Simply copy the current state from \"aktuell\".\r\n  Older versions are in \"versionen\\<date>\": a file that was changed or deleted on date X\r\n  can be found there as it was before that run.\r\n  Which file belonged to which state is listed in \"_archivemanager\\staende\".\r\n\r\nPlease do not change anything in this folder by hand.\r\n
+1504	Ziel nicht erreichbar: {0} ({1})
+1505	ungültiger Pfad
+1506	Abgebrochen.
+1507	rclone.conf
+1508	Versioniere geänderte und gelöschte Dateien …
+1509	move
+1510	FailAfter=move
+1511	Datei nicht übertragen: {0}
+1512	Übertrage Dateien …
+1513	copy
+1514	sha256:
+1515	Prüfsumme nicht berechnet: {0} ({1})
+1516	FailAfter=copy
+1517	Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})
+1518	Gleiche Ziel mit der Quelle ab …
+1519	sync
+1520	--backup-dir
+1521	--filter-from
+1522	--ignore-case
+1523	--fix-case
+1524	rclone meldet Fehler beim Abgleich von „{0}“: {1}
+1525	FailAfter=sync
+1526	In „aktuell“ fehlt die erwartete Fassung, sie steht nicht im Stand: {0}
+1527	Löschung steht aus, die Datei bleibt bis zum nächsten Lauf in „aktuell“: {0}
+1528	Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})
+1529	Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}
+1530	Bisherige Fassung nicht versioniert, sie bleibt in „aktuell“: {0}
+1531	.tsv.gz
+1532	Stand im Ziel nicht lesbar: {0} ({1})
+1533	Schreibe Stand …
+1534	.tsv
+1535	--files-from-raw
+1536	--no-traverse
+1537	rclone meldet einen Fehler ({0}): {1}
+1538	ohne Meldung
+1539	critical
+1540	alert
+1541	emerg
+1542	Pfad mit Tab oder Zeilenumbruch: {0}
+1543	Ungültige Zeile im Stand: {0}
+1544	Ungültige Zahl im Stand: {0}
+1545	Ungültige Zeile im Journal: {0}
+1546	Ungültige Zahl im Journal: {0}

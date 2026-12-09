@@ -691,10 +691,8 @@
 1058	A key is stored (encrypted for your Windows account).
 1059	The environment variable ANTHROPIC_API_KEY is used.
 1060	No key stored – AI shortening is not available.
-1061	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Anthropic's Claude. After confirmation only the names and the respective folder name are sent; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
 1063	Shorten with AI (Claude)
 1066	{0} names can only be shortened with the rules by cutting them off.
-1067	For better suggestions these names will now be sent to Claude (Anthropic, model {0}) – only the names and the name of the respective folder, no file contents and no full paths.
 1068	Yes = send to Claude · No = continue without AI (names will be cut off)
 1069	Asking Claude for suggestions …
 1070	The suggestions of the rules are used.
@@ -811,67 +809,201 @@
 1252	Filler word left out: {0}
 1253	Where the new name comes from: AI = suggestion by Claude, Rules = abbreviations, dates, filler words etc., Truncated = still too long after the rules and cut off at the end, Manual = changed by you. Hover over the cell for details.
 1254	Check suggestions: the “Source” column shows where each new name comes from – “AI” (Claude), “Rules” (abbreviation list, dates, filler words etc.), “Truncated” (still too long after the rules) or “Manual”. Hovering over the cell shows the details; the source is also recorded in the result file.
-1255	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1260	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
 1261	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.
-1278	Folder not readable: {0} ({1})
-1279	Reading source …
-1296	{0} of {1} transferred
-1297	Sync
-1298	regular
-1299	Dry run
-1300	CSS ArchiveManager – Backup log
-1301	Job: {0}
-1302	Target: {0}
-1303	Start: {0}
-1304	End: {0}
-1305	Duration: {0}
-1307	Type: {0}
-1308	new: {0}
-1309	changed: {0}
-1310	versioned: {0}
-1311	deleted: {0}
-1312	skipped: {0}
-1313	online only: {0}
-1314	Data volume: {0}
-1315	Planned changes:
-1316	  … and {0} more
-1317	Warnings ({0}):
-1318	Errors ({0}):
-1319	Result: {0}
-1320	No problems
-1321	With warnings
-1322	Target not reachable
-1323	Failed
-1328	The job file cannot be read: {0} ({1})
-1329	Job not found: {0}
-1331	Target not found: {0}
-1332	rclone is missing: {0}
-1335	Log not written: {0}
-1336	Log not written at the target: {0}
-1349	Target not reachable: {0} ({1})
-1350	invalid path
-1351	Cancelled.
-1353	Moving changed and deleted files to versions …
-1356	File not transferred: {0}
-1357	Transferring files …
-1362	File in “aktuell” cannot be removed, sync cancelled: {0} ({1})
-1363	Making the target match the source …
-1369	rclone reports errors while syncing “{0}”: {1}
-1371	The expected version is missing in “aktuell” and is not in the state: {0}
-1372	Deletion pending, the file stays in “aktuell” until the next run: {0}
-1373	Source not readable, its previous state is kept: {0} ({1})
-1374	The previous version is missing at the target and cannot be versioned: {0}
-1375	Previous version not versioned, it stays in “aktuell”: {0}
-1377	State at the target not readable: {0} ({1})
-1378	Writing state …
-1382	rclone reports an error ({0}): {1}
-1383	no message
-1264	No backup state (header line missing).
-1268	No move journal (header line missing).
-1360	Checksum not calculated: {0} ({1})
-1387	Path contains a tab or line break: {0}
-1388	Invalid line in state: {0}
-1389	Invalid number in state: {0}
-1390	Invalid line in journal: {0}
-1391	Invalid number in journal: {0}
+1267	The long form is missing.
+1268	Long and short form must not contain any of these characters: \\ / : * ? \" < > | =
+1269	The short form must be shorter than the long form.
+1270	“{0}” is already in the list.
+1271	CSS ArchiveManager – abbreviations
+1272	Format: long form=short form; empty short form = word may be dropped when shortening
+1278	Ask before sending to Claude
+1279	On: the program asks before every transfer to Claude.\nOff: it sends without asking and states in the status bar what was sent.\nApplies to everyone who starts the program from this folder.
+1280	{0} names sent to Claude (without asking – can be changed under the gear icon).
+1281	For better suggestions, these names will now be sent to Claude (Anthropic, model {0}) – only the names, the name of the respective folder and the enabled abbreviations; no file contents and no full paths.
+1282	omit
+1283	abbreviate
+1284	built-in
+1285	built-in, changed
+1286	from idea store
+1287	own
+1288	Abbreviations
+1289	List
+1290	When shortening names that are too long, the program replaces each long form with its short form. Words of type “omit” are dropped without replacement – only for names that are too long, and only as long as the name still has at least 6 characters afterwards. The list applies to everyone who starts the program from this folder.
+1291	Search:
+1292	Shows only entries whose long or short form contains this text.
+1293	New
+1294	Adds a row: enter the long form, choose the type and, for “abbreviate”, the short form.
+1295	Removes the selected rows. This only takes effect with “Save”.
+1296	Import…
+1297	Reads a text file with lines “long form=short form” (empty short form = omit, # = comment). New entries are added; for an existing long form the short form is taken over.
+1298	Export…
+1299	Saves the enabled entries as a text file, e.g. to pass on to colleagues.
+1300	Restore built-in abbreviations…
+1301	Brings back deleted, changed and disabled built-in entries. Your own entries stay as they are.
+1302	On
+1303	Long form
+1304	Short form
+1305	saves
+1306	Disabled entries stay in the list but are not used when shortening.
+1307	abbreviate = the long form is replaced by the short form; omit = the word is dropped without replacement (only for names that are too long; the name keeps at least 6 characters).
+1308	The word (or sequence of words) that is replaced – whole words only, upper/lower case does not matter.
+1309	Replacement for the long form; must be shorter. Empty for “omit”.
+1310	How many characters the entry saves per occurrence.
+1311	built-in = supplied with the program; own = created by you; from idea store = taken over from a suggestion.
+1312	Try it out
+1313	Name (without extension):
+1314	Max. length:
+1315	Shows immediately how a name would be shortened with the list in this window – even before saving. Claude is not asked.
+1316	Checks all rows and saves the list. It applies immediately – the next time suggestions are generated.
+1317	Closes the window without changing the list.
+1318	The changes to the list will be discarded.
+1319	{0} entries · {1} enabled
+1320	{0} shown
+1321	Text files
+1323	Import abbreviations
+1324	The file could not be read:
+1325	{0} new, {1} changed.
+1326	Export abbreviations
+1327	The file could not be saved:
+1328	Deleted, changed and disabled built-in entries will be brought back. Your own entries stay as they are.
+1329	{0} built-in entries brought back.
+1330	The short form is missing – or choose the type “omit”.
+1331	{0} entries are invalid and marked red. Hovering over the row shows the reason.
+1332	The list could not be saved in the settings file in the program folder (no write permission). It only applies until the program is closed.
+1333	Type a name to try out shortening with this list.
+1334	Result: {0} ({1} characters)
+1335	Cut off at the end – the list is not enough for this name.
+1336	No change needed.
+1337	Edit…
+1338	Abbreviations and words that may be dropped when shortening names that are too long. “Edit…” opens the list; it is saved there and applies to everyone who starts the program from this folder.
+1339	{0} abbreviations and {1} words to omit enabled
+1340	Abbreviations…
+1341	Opens the abbreviation list – including the words that may be dropped when shortening. Changes apply the next time suggestions are generated.
+1342	Add abbreviation
+1343	Old name:
+1344	Word:
+1345	The word from the old name that should be abbreviated or omitted. You can also type several words, e.g. “Customer North”.
+1346	When shortening names that are too long, the word is replaced by the short form.
+1347	When shortening names that are too long, the word is dropped without replacement – only as long as the name still has at least 6 characters afterwards.
+1348	Type:
+1349	Short form:
+1350	Replacement for the word; must be shorter.
+1351	Add
+1352	Saves the entry in the abbreviation list and recalculates all suggestions. Manually changed names and checkmarks are kept.
+1353	saves {0} characters · affects {1} other suggestions
+1354	Opens the abbreviation list. After saving, all suggestions are recalculated; manually changed names and checkmarks are kept. Claude is not asked again.
+1355	Add abbreviation…
+1356	Abbreviations (link “Abbreviations…” next to the function, gear icon or suggestion window): list of abbreviations and of the words that may be dropped without replacement when shortening names that are too long (type “omit”, e.g. “der”, “und” – the name always keeps at least 6 characters). View, search, change, enable and disable, import, export and try out. In the suggestion window, right-clicking a suggestion adds an abbreviation directly; all suggestions are then recalculated, manually changed names and checkmarks are kept.
+1357	Shorten with AI (Claude): names that the rules could only shorten by cutting them off are, on request, shortened meaningfully by Claude from Anthropic. Sent are – asking first or not, depending on the setting (gear icon) – only the names, the respective folder name and the enabled abbreviations; every suggestion is checked and marked in the preview. Requires your own API key (gear icon).
+1358	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nWhether the program asks before sending can be set under the gear icon (default: yes). Only these names, the name of the respective folder and the enabled abbreviations are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
+1369	Asking Claude for abbreviations … {0} of {1}
+1370	manual
+1371	Ideas
+1372	Long words (8 letters or more) from all folders read so far – the words that occur most often in names that are too long are at the top. Enter a suggestion or get one from Claude and take it over, omit the word entirely or reject it (e.g. customer and company names). Words taken over go into the list and apply after “Save”.
+1373	Shows only words that contain this text.
+1374	Show rejected
+1375	Also shows rejected words (grey). “Reject” on a rejected word allows it again.
+1376	Takes the ticked words (without ticks: the current row) with their suggestion into the list as abbreviations.
+1377	Omit
+1378	Takes the ticked words into the list as “omit”: they may be dropped without replacement when shortening names that are too long.
+1379	Reject
+1380	Hides the ticked words permanently (e.g. customer and company names). For rejected words: allows them again.
+1381	AI suggestions for ticked…
+1382	Asks Claude for an abbreviation for the ticked words. Only the words and the enabled abbreviations (as examples) are sent – no names, no paths.
+1383	Counted folders…
+1384	Shows which folders were counted; individual ones can be removed.
+1385	Word
+1386	Names
+1387	of which too long
+1388	Suggestion
+1389	The buttons above act on the ticked words.
+1390	The number of file and folder names the word occurs in.
+1391	Of these, the number of names reported as too long at the last read.
+1392	Short form for the word – enter it yourself or get it from Claude. Remembered immediately.
+1393	Where the suggestion comes from: AI = Claude, manual = entered by you.
+1394	rejected
+1395	{0} words
+1396	{0} ticked
+1397	Please tick words first.
+1398	no suggestion entered
+1399	{0} words taken into the list – they apply after “Save”.
+1400	Not taken over:
+1402	{0} suggestions received from Claude.
+1403	{0} words sent to Claude (without asking – can be changed under the gear icon).
+1404	Counted folders
+1405	Counting happens after every “Scan & audit”. If a folder lies inside another one, only the larger one counts. Removed folders are counted again the next time they are read.
+1406	Counted on
+1407	Remove
+1408	Removes the selected folders from the count. Their words disappear from the ideas until the folder is read again.
+1410	{0} words will be sent to Claude – only the words and the enabled abbreviations as examples, no names and no paths.
+1411	Idea store (tab “Ideas” in the “Abbreviations” window): after every read, the program counts the long words (8 letters or more) of all folders read so far and shows which ones occur most often in names that are too long. Enter a suggestion or get one from Claude (only the words and the enabled abbreviations as examples are sent), then take it over, omit it or reject it. The counts are stored per Windows user in the local application data folder; “Counted folders…” shows them and removes individual ones.
+1413	The long form must not start with #.
+1414	“{0}” will be removed from the list.
+1415	{0} entries will be removed from the list.
+1416	This only takes effect with “Save”.
+1417	Add to list
+1418	Evaluating the saved scan results …
+1419	The idea store could not be saved:
+1420	Recalculating the suggestions …
+1423	No backup state (header line missing).
+1425	No move journal (header line missing).
+1433	Folder not readable: {0} ({1})
+1434	Reading source …
+1451	{0} of {1} transferred
+1452	Sync
+1453	regular
+1454	Dry run
+1455	CSS ArchiveManager – Backup log
+1456	Job: {0}
+1457	Target: {0}
+1458	Start: {0}
+1459	End: {0}
+1460	Duration: {0}
+1462	Type: {0}
+1463	new: {0}
+1464	changed: {0}
+1465	versioned: {0}
+1466	deleted: {0}
+1467	skipped: {0}
+1468	online only: {0}
+1469	Data volume: {0}
+1470	Planned changes:
+1471	  … and {0} more
+1472	Warnings ({0}):
+1473	Errors ({0}):
+1474	Result: {0}
+1475	No problems
+1476	With warnings
+1477	Target not reachable
+1478	Failed
+1483	The job file cannot be read: {0} ({1})
+1484	Job not found: {0}
+1486	Target not found: {0}
+1487	rclone is missing: {0}
+1490	Log not written: {0}
+1491	Log not written at the target: {0}
+1504	Target not reachable: {0} ({1})
+1505	invalid path
+1506	Cancelled.
+1508	Moving changed and deleted files to versions …
+1511	File not transferred: {0}
+1512	Transferring files …
+1515	Checksum not calculated: {0} ({1})
+1517	File in “aktuell” cannot be removed, sync cancelled: {0} ({1})
+1518	Making the target match the source …
+1524	rclone reports errors while syncing “{0}”: {1}
+1526	The expected version is missing in “aktuell” and is not in the state: {0}
+1527	Deletion pending, the file stays in “aktuell” until the next run: {0}
+1528	Source not readable, its previous state is kept: {0} ({1})
+1529	The previous version is missing at the target and cannot be versioned: {0}
+1530	Previous version not versioned, it stays in “aktuell”: {0}
+1532	State at the target not readable: {0} ({1})
+1533	Writing state …
+1537	rclone reports an error ({0}): {1}
+1538	no message
+1542	Path contains a tab or line break: {0}
+1543	Invalid line in state: {0}
+1544	Invalid number in state: {0}
+1545	Invalid line in journal: {0}
+1546	Invalid number in journal: {0}

@@ -98,6 +98,24 @@ namespace ToxArchiv
             return f;
         }
 
+        /// <summary>
+        /// Führt eine längere Arbeit im Hintergrund aus und wartet darauf, ohne dass das Fenster einfriert („Keine Rückmeldung“):
+        /// das Fenster ist so lange gesperrt und zeigt den Wartecursor. Die Arbeit darf keine Steuerelemente anfassen.
+        /// </summary>
+        public static T Pumped<T>(Form f, Func<T> work)
+        {
+            bool was = f.Enabled;
+            f.UseWaitCursor = true;
+            f.Enabled = false;
+            try
+            {
+                System.Threading.Tasks.Task<T> t = System.Threading.Tasks.Task.Run(work);
+                while (!t.IsCompleted) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                return t.GetAwaiter().GetResult();
+            }
+            finally { f.Enabled = was; f.UseWaitCursor = false; }
+        }
+
         /// <summary>Tooltip, der lange genug stehen bleibt, um auch längere Erklärungen zu lesen.</summary>
         public static ToolTip Tip()
         {
@@ -681,6 +699,26 @@ namespace ToxArchiv
         readonly Timer timer = new Timer();
 
         readonly bool pathMode;
+        readonly DataGridViewTextBoxColumn colOrigin;
+        readonly Button btnAbbr;
+        readonly ContextMenuStrip menu = new ContextMenuStrip();
+        Func<List<Proposal>> replan;
+        /// <summary>Vorbelegung für „Ausprobieren“ im Fenster „Abkürzungen“.</summary>
+        public int MaxName = 50;
+        /// <summary>Optional: Hinweistext neu bilden, wenn sich die Vorschläge durch eine Neuberechnung geändert haben.</summary>
+        public Func<string> HintText;
+        readonly Label lblHint = new Label();
+
+        /// <summary>
+        /// Neue Planung mit der aktuellen Abkürzungsliste (ohne neuen KI-Abruf). null = kein Menüpunkt „Abkürzung anlegen…“ und kein Knopf „Abkürzungen…“
+        /// (z. B. bei „Repariere Namen“ und Verweisen).
+        /// </summary>
+        [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public Func<List<Proposal>> Replan
+        {
+            get { return replan; }
+            set { replan = value; btnAbbr.Visible = value != null; grid.ContextMenuStrip = value != null ? menu : null; }
+        }
 
         public ProposalForm(string title, string hint, List<Proposal> props) : this(title, hint, props, null, false) { }
 
@@ -703,7 +741,7 @@ namespace ToxArchiv
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            var lh = new Label();
+            var lh = lblHint;
             lh.Text = hint; lh.AutoSize = true; lh.MaximumSize = new Size(1100, 0); lh.Margin = new Padding(3, 0, 3, 6);
             layout.Controls.Add(lh, 0, 0);
 
@@ -719,6 +757,11 @@ namespace ToxArchiv
             var bNone = UiUtil.Btn("Markierung entfernen", delegate { SetAll(false); });
             UiUtil.Hint(tip, bNone, "Entfernt das Häkchen „Ausführen“ bei allen Vorschlägen, die gerade angezeigt werden.");
             bar.Controls.Add(bAll); bar.Controls.Add(bNone);
+            // Abkürzungsliste: nur, wenn der Aufrufer eine Neuberechnung liefert (Replan)
+            btnAbbr = UiUtil.Btn("Abkürzungen…", delegate { OpenAbbr(); });
+            btnAbbr.Visible = false;
+            UiUtil.Hint(tip, btnAbbr, "Öffnet die Abkürzungsliste. Nach dem Speichern werden alle Vorschläge neu berechnet; von Hand geänderte Namen und Häkchen bleiben. Claude wird dabei nicht erneut gefragt.");
+            bar.Controls.Add(btnAbbr);
             UiUtil.Hint(tip, lblCount, "So viele Vorschläge sind zum Ausführen markiert.");
             bar.Controls.Add(lblCount);
             layout.Controls.Add(bar, 0, 1);
@@ -728,8 +771,23 @@ namespace ToxArchiv
             grid.Columns.Add(UiUtil.Chk(heads[0], 70));
             grid.Columns.Add(UiUtil.Col(heads[1], pathMode ? 380 : 300, true));
             grid.Columns.Add(UiUtil.Col(heads[2], pathMode ? 380 : 300, false));
+            // Rechtsklick auf einen Vorschlag: Abkürzung aus einem Wort des alten Namens anlegen
+            ToolStripItem miAdd = menu.Items.Add(L.T("Abkürzung anlegen…"));
+            miAdd.Click += delegate { AddAbbr(); };
+            menu.Opening += delegate (object s, System.ComponentModel.CancelEventArgs e)
+            {
+                if (grid.CurrentCell == null || grid.CurrentCell.RowIndex < 0 || grid.CurrentCell.RowIndex >= view.Count) e.Cancel = true;
+            };
+            grid.CellMouseDown += delegate (object s, DataGridViewCellMouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Right && e.RowIndex >= 0 && e.RowIndex < view.Count)
+                {
+                    grid.EndEdit();
+                    grid.CurrentCell = grid[e.ColumnIndex >= 0 ? e.ColumnIndex : 1, e.RowIndex];
+                }
+            };
             // Herkunft des neuen Namens (KI, Regeln, abgeschnitten, von Hand) – nur, wenn die Vorschläge eine haben
-            var colOrigin = UiUtil.Col("Herkunft", 105, true);
+            colOrigin = UiUtil.Col("Herkunft", 105, true);
             colOrigin.Visible = props.Any(x => x.Origin != Origin.None);
             grid.Columns.Add(colOrigin);
             grid.Columns.Add(UiUtil.Col(heads[3], pathMode ? 140 : 230, true));
@@ -783,18 +841,8 @@ namespace ToxArchiv
                         UiUtil.Box(this, pathMode ? "Bitte einen vollständigen Pfad zu einer vorhandenen Stelle angeben, z. B. D:\\Projekte\\Datei.xlsx." : "Dieser Name ist nicht zulässig (leer, unzulässige Zeichen wie \\ / : * ? \" < > |, reservierter Name oder Leerzeichen/Punkt am Ende).", "Neuer Name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     else
                     {
-                        if (colOrigin.Visible && !string.Equals(v, p.NewName, StringComparison.Ordinal))
-                        {
-                            // von Hand geändert: ursprünglichen Vorschlag merken; wer ihn wieder einträgt, bekommt die alte Herkunft zurück
-                            if (p.Origin != Origin.Manual)
-                            {
-                                p.Suggested = string.Equals(p.NewName, p.OldName, StringComparison.Ordinal) ? null : p.NewName;
-                                p.SuggestedOrigin = p.Origin;
-                            }
-                            p.Origin = p.Suggested != null && string.Equals(v, p.Suggested, StringComparison.Ordinal) ? p.SuggestedOrigin : Origin.Manual;
-                        }
-                        p.NewName = v;
-                        p.Checked = !string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
+                        // bei möglicher Neuberechnung immer mitführen, sonst ginge ein von Hand eingetragener Name verloren
+                        ApplyEdit(p, v, colOrigin.Visible || replan != null);
                         grid.InvalidateRow(e.RowIndex);
                     }
                 }
@@ -842,6 +890,134 @@ namespace ToxArchiv
             grid.BeginEdit(true);
             if (grid.EditingControl != null) grid.EditingControl.Text = name;
             grid.EndEdit();
+        }
+
+        /// <summary>
+        /// Übernimmt einen von Hand eingetragenen Namen. track = Herkunft mitführen: der ursprüngliche Vorschlag wird gemerkt,
+        /// wer ihn wieder einträgt, bekommt die alte Herkunft zurück; sonst gilt „Von Hand“.
+        /// </summary>
+        internal static void ApplyEdit(Proposal p, string v, bool track)
+        {
+            if (track && !string.Equals(v, p.NewName, StringComparison.Ordinal))
+            {
+                if (p.Origin != Origin.Manual)
+                {
+                    p.Suggested = string.Equals(p.NewName, p.OldName, StringComparison.Ordinal) ? null : p.NewName;
+                    p.SuggestedOrigin = p.Origin;
+                }
+                p.Origin = p.Suggested != null && string.Equals(v, p.Suggested, StringComparison.Ordinal) ? p.SuggestedOrigin : Origin.Manual;
+            }
+            p.NewName = v;
+            p.Checked = !string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
+        }
+
+        /// <summary>Testmodus: Filter „Pfad/Name enthält“ setzen.</summary>
+        internal void TestFilter(string q)
+        {
+            txt.Text = q;
+            timer.Stop();
+            Apply();
+        }
+
+        /// <summary>Testmodus: Eintrag anlegen wie über „Abkürzung anlegen…“ (leere Kurzform = weglassen) und neu berechnen.</summary>
+        internal void TestAddAbbr(string word, string shortForm)
+        {
+            bool persisted;
+            if (AbbrAddForm.Add(word, shortForm, out persisted) == null) Recalc();
+        }
+
+        void AddAbbr()
+        {
+            grid.EndEdit();
+            if (replan == null || grid.CurrentCell == null) return;
+            int i = grid.CurrentCell.RowIndex;
+            if (i < 0 || i >= view.Count) return;
+            using (var f = new AbbrAddForm(view[i], all))
+                if (f.ShowDialog(this) == DialogResult.OK) Recalc();
+        }
+
+        void OpenAbbr()
+        {
+            grid.EndEdit();
+            using (var f = new AbbrForm(MaxName))
+            {
+                f.ShowDialog(this);
+                if (f.Saved) Recalc();
+            }
+        }
+
+        /// <summary>
+        /// Alle Vorschläge mit der aktuellen Abkürzungsliste neu berechnen – auch die gerade ausgefilterten.
+        /// Das Ergebnis kommt in dieselbe Liste, damit der Aufrufer genau diese Vorschläge ausführt.
+        /// </summary>
+        void Recalc()
+        {
+            if (replan == null) return;
+            grid.EndEdit();
+            string count = lblCount.Text;
+            lblCount.Text = L.T("Berechne die Vorschläge neu …");
+            List<Proposal> fresh;
+            // im Hintergrund, damit das Fenster bei vielen Vorschlägen nicht einfriert
+            try { fresh = UiUtil.Pumped(this, replan); }
+            finally { lblCount.Text = count; }
+            List<Proposal> merged = Merge(all, fresh);
+            all.Clear();
+            all.AddRange(merged);
+            colOrigin.Visible = all.Any(x => x.Origin != Origin.None);
+            if (HintText != null) lblHint.Text = HintText();
+            Apply();
+            grid.Invalidate();
+        }
+
+        /// <summary>
+        /// Führt alte und neu berechnete Vorschläge zusammen (Schlüssel: Ordner + alter Name). Von Hand geänderte Zeilen bleiben, wie sie sind
+        /// (auch wenn die neue Planung sie nicht mehr enthält); bei den übrigen gilt der neue Vorschlag mit dem bisherigen Häkchen.
+        /// Ein Name, der unverändert bliebe, ist nie angehakt.
+        /// </summary>
+        internal static List<Proposal> Merge(List<Proposal> old, List<Proposal> fresh)
+        {
+            Func<Proposal, string> key = p => (p.Dir ?? "") + "\\" + p.OldName;
+            Func<Proposal, bool> same = p => string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
+            // ein Schlüssel kann mehrfach vorkommen (Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“) –
+            // dann gehört die n-te alte Zeile zur n-ten neuen
+            var byKey = new Dictionary<string, Queue<Proposal>>(StringComparer.OrdinalIgnoreCase);
+            foreach (Proposal f in fresh)
+            {
+                Queue<Proposal> q;
+                if (!byKey.TryGetValue(key(f), out q)) byKey[key(f)] = q = new Queue<Proposal>();
+                q.Enqueue(f);
+            }
+            var used = new HashSet<Proposal>();
+            var result = new List<Proposal>();
+            foreach (Proposal o in old)
+            {
+                Queue<Proposal> q;
+                Proposal f = byKey.TryGetValue(key(o), out q) && q.Count > 0 ? q.Dequeue() : null;
+                if (f == null)
+                {
+                    if (o.Origin == Origin.Manual) result.Add(o);
+                    continue;
+                }
+                used.Add(f);
+                if (o.Origin == Origin.Manual)
+                {
+                    // eigener Name bleibt; wer den Vorschlag wieder einträgt, bekommt den neuen samt Herkunft
+                    o.Suggested = same(f) ? null : f.NewName;
+                    o.SuggestedOrigin = f.Origin;
+                    result.Add(o);
+                    continue;
+                }
+                // war der Name vorher nicht kürzbar, hat niemand das Häkchen bewusst gesetzt oder entfernt
+                f.Checked = !same(f) && (same(o) ? f.Checked : o.Checked);
+                result.Add(f);
+            }
+            foreach (Proposal f in fresh)
+            {
+                if (!used.Add(f)) continue;
+                if (same(f)) f.Checked = false;
+                result.Add(f);
+            }
+            return result;
         }
 
         void Apply()
