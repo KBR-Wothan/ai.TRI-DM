@@ -39,7 +39,7 @@ namespace ToxArchiv
         }
 
         // Automatischer Modus ohne Oberfläche (für Tests und Skripte):
-        //   --cli <toxic|deep|delete|repair|paths|names|undo> <Ordner bzw. CSV> [csv=Datei] [maxpath=N] [maxname=N] [maxsize=Bytes] [maxitems=N] [permanent=1] [zero=1]
+        //   --cli <toxic|deep|delete|repair|paths|names|undo|job> <Ordner bzw. CSV> [csv=Datei] [maxpath=N] [maxname=N] [maxsize=Bytes] [maxitems=N] [permanent=1] [zero=1]
         static int Cli(string[] a)
         {
             string fn = a[1];
@@ -54,6 +54,8 @@ namespace ToxArchiv
                 if (csv != null) System.IO.File.WriteAllText(csv, r.Message);
                 return r.Ok ? 0 : r.Offline ? 12 : 11;
             }
+            // Sicherung: --cli job <Name|Id> [ziel=<Name|Id>] [full=1] [dryrun=1] [data=<Ordner>] [lang=de|en]
+            if (fn == "job") return BackupCli.Run(a[2], kv);
             var p = new Progress();
             string exeDir = Application.StartupPath;
             List<Rec> res;
