@@ -1015,3 +1015,7 @@
 1559	unknown format
 1560	The target folder belongs to job “{0}” ({1}) – please choose a separate target folder.
 1561	The target folder contains a backup without a job marker – please choose a separate target folder.
+1575	rclone returned an unintelligible response.
+1582	The password of the rclone configuration is not readable.
+1588	The rclone configuration could not be encrypted.
+1597	rclone failed.

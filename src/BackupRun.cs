@@ -283,7 +283,7 @@ namespace ToxArchiv
                 return;
             }
 
-            var rc = new Rclone(BackupPaths.Rclone, Path.Combine(BackupPaths.DataDir, "rclone.conf"));
+            var rc = Rclone.ForUser();
             string listPath = Path.Combine(state, ListFile);
 
             // 5. Verschiebeliste sichern, dann versionieren
@@ -487,7 +487,7 @@ namespace ToxArchiv
                         throw new RunFailed(L.F("Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})", v.Key, Native.ErrText(e)));
                 }
 
-            var rc = new Rclone(BackupPaths.Rclone, Path.Combine(BackupPaths.DataDir, "rclone.conf"));
+            var rc = Rclone.ForUser();
 
             // Quellen, die nicht mehr zum Auftrag gehören: ihre Fassungen wie gelöschte Dateien versionieren
             // (der Abgleich fasst aktuell/<Q> solcher Quellen nicht an)
