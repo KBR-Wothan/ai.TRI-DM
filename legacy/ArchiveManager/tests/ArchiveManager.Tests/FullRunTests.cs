@@ -664,5 +664,115 @@ namespace ToxArchiv.Tests
             Assert.Equal("neu", File.ReadAllText(Akt(@"Docs\neu.txt")));
             Assert.True(Stand(3).Files.ContainsKey("Docs/neu.txt"));
         }
+
+        // ---------- Abschlussprüfung des Zweigs ----------
+        // Datei mit beliebigem Namen anlegen (auch Leerzeichen oder Punkt am Ende: nur mit \\?\)
+        string SrcRaw(string rel, string content, DateTime mtime)
+        {
+            string full = Raw(Path.Combine(src, rel));
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            File.WriteAllText(full, content);
+            File.SetLastWriteTime(full, mtime);
+            return full;
+        }
+
+        static string Raw(string path) { return @"\\?\" + path; }
+        static string ReadRaw(string path) { return File.ReadAllText(Raw(path)); }
+        static bool ExistsRaw(string path) { return File.Exists(Raw(path)); }
+
+        [Fact]
+        public void Full_SpecialNames_SyncVersionsAndExcludes()
+        {
+            var names = new[] { "leer.txt ", "punkt.txt.", "voll＊breit？＜.txt", @"sub\Ende " };
+            var clouds = new[] { "wolke＊？.txt", "wolke punkt.", "wolke leer " };
+            foreach (var n in names) SrcRaw(n, "eins " + n, M1);
+            SrcRaw("weg.txt ", "weg", M1);
+            var cloudPaths = clouds.Select(n => SrcRaw(n, "gesichert " + n, M1)).ToArray();
+            var job = Job();
+            var r1 = Run(job, 1);                                  // erster Lauf: Abgleich
+            AssertOk(r1);
+            Assert.True(r1.Full);
+            foreach (var n in names.Concat(clouds)) Assert.True(ExistsRaw(Akt("Docs\\" + n)), n);
+
+            // geändert, gelöscht, und Platzhalter, deren Cloud-Fassung inzwischen eine andere ist
+            foreach (var n in names) SrcRaw(n, "zwei, länger " + n, M2);
+            File.Delete(Raw(Path.Combine(src, "weg.txt ")));
+            for (int i = 0; i < clouds.Length; i++)
+            {
+                SrcRaw(clouds[i], "in der Cloud geändert " + clouds[i], M2);
+                SetOffline(cloudPaths[i], true);
+            }
+
+            var r = Run(job, 2, full: true);
+            AssertOk(r);
+            Assert.Equal(clouds.Length, r.Online);
+            foreach (var n in names)
+            {
+                Assert.Equal("zwei, länger " + n, ReadRaw(Akt("Docs\\" + n)));
+                Assert.Equal("eins " + n, ReadRaw(Ver(2, "Docs\\" + n)));
+            }
+            Assert.False(ExistsRaw(Akt(@"Docs\weg.txt ")));
+            Assert.Equal("weg", ReadRaw(Ver(2, @"Docs\weg.txt ")));
+            var st = Stand(2);
+            foreach (var n in clouds)
+            {
+                // vom Abgleich ausgenommen: bleibt im Ziel, nicht heruntergeladen, nicht versioniert
+                Assert.Equal("gesichert " + n, ReadRaw(Akt("Docs\\" + n)));
+                Assert.False(ExistsRaw(Ver(2, "Docs\\" + n)), n);
+                Assert.Equal(Stand(1).Files["Docs/" + n].WriteTime, st.Files["Docs/" + n].WriteTime);
+            }
+            var j = Journal(2);
+            Assert.Equal(names.Length + 1, j.Count);
+            foreach (var n in names)
+            {
+                string rel = "Docs/" + n.Replace('\\', '/');
+                Assert.Equal("versionen/" + S(2) + "/" + rel, TimeTravel.Locate(Stand(1), rel, j));
+            }
+        }
+
+        [Fact]
+        public void Full_Resume_CopyInAktuellWithinTolerance_KeepsSavedVersion()
+        {
+            // abgebrochener regulärer Lauf: versionen/<Stempel> hat die gesicherte Fassung, aktuell die
+            // neue – aber mit einer Zeit, die nur bis auf die Toleranz stimmt
+            Src("a.txt", "a", M1);
+            Src("b.txt", "b alt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("b.txt", "b neu, länger", M2);
+            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\b.txt")));
+            File.SetLastWriteTime(Akt(@"Docs\b.txt"), M2.AddSeconds(1));
+
+            var r = Run(job, 3, full: true);
+            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.Equal(S(2), r.Stamp);
+            Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\b.txt")));        // gesicherte Fassung bleibt
+            Assert.Equal("b neu, länger", File.ReadAllText(Akt(@"Docs\b.txt")));
+            Assert.Equal("versionen/" + S(2) + "/Docs/b.txt", TimeTravel.Locate(Stand(1), "Docs/b.txt", Journal(2)));
+            // die Kopie in aktuell blieb liegen: nicht entfernt und neu übertragen
+            Assert.Equal(0, r.Bytes);
+        }
+
+        [Fact]
+        public void Full_Resume_OtherContentWithinTolerance_KeepsSavedVersion()
+        {
+            // wie oben, aber in aktuell liegt eine andere Fassung gleicher Größe, deren Zeit nur bis auf die
+            // Toleranz stimmt: rclone ersetzt sie und schöbe sie über die gesicherte Fassung in versionen
+            Src("a.txt", "a", M1);
+            Src("b.txt", "b alt", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("b.txt", "b neu, länger", M2);
+            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Src("b.txt", "B NEU, LÄNGER", M2.AddSeconds(1));      // gleiche Größe, eine Sekunde später
+
+            var r = Run(job, 3, full: true);
+            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.Equal(S(2), r.Stamp);
+            Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\b.txt")));        // gesicherte Fassung bleibt
+            Assert.Equal("B NEU, LÄNGER", File.ReadAllText(Akt(@"Docs\b.txt")));
+            Assert.Equal("versionen/" + S(2) + "/Docs/b.txt", TimeTravel.Locate(Stand(1), "Docs/b.txt", Journal(2)));
+        }
     }
 }

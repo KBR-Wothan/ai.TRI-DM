@@ -226,5 +226,20 @@ namespace ToxArchiv.Tests
             r.Warnings.Add("Warnung A");
             return r;
         }
+
+        [Fact]
+        public void Cli_RunAlreadyRunning_Returns13()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(z1);
+            string o;
+            Assert.Equal(0, Cli("Test", out o));
+            string state = BackupPaths.TargetState(job.Id, job.Targets[0].Id);
+            using (new FileStream(Path.Combine(state, "lauf.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                Assert.Equal(13, Cli("Test", out o));
+            Assert.Equal(0, Cli("Test", out o));
+        }
     }
 }
