@@ -27,6 +27,7 @@
 - Tests und exe nie vom Netzlaufwerk starten: `tools\test.ps1`, exe vorher in einen lokalen Ordner kopieren.
 - Zeilenenden beibehalten: `MainForm.cs`, `Dialogs.cs`, `lang\*.txt` sind CRLF (nur mit Edit/PowerShell ändern, nie `sed -i`); `src\Backup*.cs`, neue `.cs`-Dateien und Tests LF.
 - Version am Ende in der csproj auf `1.8.0` (einzige Quelle der Versionsnummer).
+- **Späterer Umzug in das gemeinsame Programm** (Avalonia, siehe Konzept des gemeinsamen Programms „AI.tri datamanager“, `docs/superpowers/specs/2026-12-09-dateimanager-design.md` im Projekt des Dateimanagers, Abschnitt 6): Alle neuen Kernklassen (Tasks 1–7 sowie `TargetSetup`, `JobCheck`, `BackupStatus`, `TargetCompare`) in eigenen Dateien ohne `System.Windows.Forms`-Bezug; Fenster (`TargetWizard`, `AccountsForm`, `JobForm`, `BackupView`, `RunViews`, `CompareForm`) enthalten nur Darstellung und Weiterleitung. Windows-Aufrufe nur über `Native.cs`/`NetPath`; DPAPI nur in `RcloneConfig.Password()` (und wie bisher in `Ai.cs`). Prüfen: `grep -l "System.Windows.Forms" src/<Kernklassen>` findet nichts.
 - Arbeiten im Worktree `%USERPROFILE%\cssam-worktrees\sicherung-stufe-2` (Zweig `sicherung-stufe-2`), git dort mit `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=<pfad>`; globale Git-Konfiguration nicht ändern. Commits mit `git commit -F <Datei>`, Schlusszeile `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Kein Push und kein Merge ohne ausdrückliches OK des Users.
 
 ## Review Focus
@@ -268,7 +269,7 @@
 ### Task 10: Bereich „Sichern“ im Hauptfenster
 
 **Files:**
-- Create: `src/BackupView.cs` (Bereich), `src/RunViews.cs` (Fenster „Probelauf“ und Protokoll-Lesefenster)
+- Create: `src/BackupStatus.cs` (`TargetStatus`, `BackupStatus`, ohne WinForms), `src/BackupView.cs` (Bereich), `src/RunViews.cs` (Fenster „Probelauf“ und Protokoll-Lesefenster)
 - Modify: `src/MainForm.cs` (Umschaltung, Einbettung, gemeinsame Statuszeile, gegenseitiger Ausschluss, Schließen-Rückfrage, Shot-Modi), `src/Program.cs` (Shot-Argument `data=<Ordner>` → `BackupPaths.DataDirOverride`)
 - Test: `tests/ArchiveManager.Tests/BackupViewTests.cs` (nur die reinen Funktionen)
 
