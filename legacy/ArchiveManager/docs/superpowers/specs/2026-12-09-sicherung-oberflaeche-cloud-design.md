@@ -2,6 +2,7 @@
 
 Stand: 2026-12-09 · Status: **Entwurf zur Freigabe**
 Grundlage: `docs/superpowers/specs/2026-12-08-sicherung-und-synchronisation-design.md` (Anforderungskatalog, im Folgenden „Katalog“, Kennungen AN-xx). Dieses Konzept ändert den Katalog an den in Abschnitt 9 genannten Stellen.
+Ergänzung 2026-12-09: Vergleichsansicht Quelle ↔ Ziel (Ziel 11, Abschnitt 5.7).
 
 ## 1. Absicht und Anlass
 
@@ -28,12 +29,13 @@ Verschlüsselung: **für jetzt unverschlüsselt** (normales Format, mit Hinweis 
 8. Datenmodell: **Ablageart je Ziel** (statt Format je Auftrag) und **feste Quellnamen** je Quelle (siehe 5.4).
 9. **Ablageart „Spiegel“** (5.2a): Das Ziel ist eine genaue Lesekopie der Quellen, ohne Versionen.
 10. `--cli job` funktioniert weiter, auch mit Cloud-Zielen und Spiegeln.
+11. **Vergleichsansicht** (5.7): Quelle und Ziel nebeneinander in zwei Panels, mit den Unterschieden je Datei und Ordner und mit „Kopie holen“ für einzelne Dateien vom Ziel.
 
 **Nicht-Ziele dieser Stufe** (kommen später, jeweils mit ihrer Oberfläche)
 - Verschlüsselung (nächste Stufe: je Ziel wählbar, Sicherungsformat restic, Notfallblatt).
 - Zeitplan, Infobereich, Nachholen, Erkennen von Wechsellaufwerken bei geändertem Buchstaben (AN-04, AN-30 ff.). Bis dahin werden auch Spiegel nur auf Knopfdruck (oder per `--cli job`) aktualisiert.
 - Synchronisation in beide Richtungen (Katalog §8) und Schutz von Änderungen, die jemand am Spiegel macht.
-- Wiederherstellen mit Zeitleiste (AN-70), Ersatzziele (AN-50 ff.), Massenänderungsschutz (AN-60), regelmäßige Prüfung (AN-61), E-Mail (AN-83), Audit-Vorprüfung (AN-07), Bandbreite (AN-37).
+- Wiederherstellen mit Zeitleiste (AN-70: ältere Fassungen, Zurückschreiben an den Originalort; die Vergleichsansicht 5.7 holt nur den aktuellen Stand in einen eigenen Ordner), Ersatzziele (AN-50 ff.), Massenänderungsschutz (AN-60), regelmäßige Prüfung (AN-61), E-Mail (AN-83), Audit-Vorprüfung (AN-07), Bandbreite (AN-37).
 - SharePoint-Bibliotheken, S3/B2/Hetzner (WORM), „Erweitert: rclone-Remote“.
 - **Keine ausgegrauten Knöpfe oder Platzhalter** für Funktionen, die es noch nicht gibt.
 
@@ -155,7 +157,7 @@ Zweck: eine zentrale Quelle als **genaue Lesekopie** an beliebig viele Orte vert
 │     OneDrive  /Projekte     ✖ Anmeldung abgelaufen  [Neu anmelden]       │
 │     USB-Platte  E:\Sich     – noch nie gesichert                          │
 └───────────────────────────────────────────────────────────────────────┘
-[Neu …] [Bearbeiten …] [Löschen]      [Jetzt sichern] [Probelauf] [Abgleichlauf]
+[Neu …] [Bearbeiten …] [Löschen]      [Jetzt sichern] [Probelauf] [Abgleichlauf] [Vergleichen …]
 ┌ Verlauf: Archiv → Dropbox ──────────────────────────────────────────────┐
 │ 09.12. 14:05  ⚠  128 neu, 3 geändert, 1 gelöscht, 2 Warnungen  [Protokoll]│
 │ 08.12. 20:11  ✔  12 neu                                       [Protokoll]│
@@ -196,11 +198,42 @@ Ausschlüsse: [*.tmp                                  ]  (ein Muster je Zeile, *
 - Testmodi für Bildschirmfotos der neuen Fenster nach vorhandenem Muster (`--shot …`), **nur DrawToBitmap/PrintWindow auf eigene Fenster, nie CopyFromScreen**.
 - `--cli job` bleibt mit den bisherigen Rückgabewerten; neue für die eigenen Fehlerarten aus 5.1a, für „Anmeldung fehlt“ (5.3) und für „Lauf läuft bereits“ (5.1).
 
+### 5.7 Vergleichsansicht (Quelle ↔ Ziel)
+
+Zweck: auf einen Blick sehen, ob ein Ziel zur Quelle passt, und einzelne Dateien vom Ziel zurückholen, ohne Explorer oder Webseite des Anbieters. Zwei Panels im Stil eines Dateimanagers mit zwei Fenstern. Die Ansicht **liest nur**; sie ist kein allgemeiner Dateimanager.
+
+```
+┌ Vergleich: Archiv → Dropbox  (Stand 09.12. 14:20)  [Neu einlesen] ──────────────┐
+│ Quelle  \Archiv\Verträge                │ Ziel  /Archiv/aktuell/Archiv/Verträge  │
+│   ..                                    │   ..                                   │
+│ ▸ 2025            ⚠ 3 Unterschiede      │ ▸ 2025                                 │
+│   Miete.pdf       ≠ verschieden  1,2 MB │   Miete.pdf               1,1 MB       │
+│   Neu.docx        → nur Quelle   45 KB  │                                        │
+│                                         │   Alt.docx    ← nur Ziel   30 KB       │
+│   temp.tmp                              │   temp.tmp    ⊘ ausgeschlossen         │
+└─────────────────────────────────────────┴────────────────────────────────────────┘
+(•) Nur Unterschiede  ( ) Alle      120 gleich · 1 nur Quelle · 1 nur Ziel · 4 verschieden
+[Kopie holen … F5]  [Abgleichlauf einreihen]                               [Schließen]
+```
+
+- **Aufruf**: „Vergleichen …“ auf einer Zielzeile im Bereich „Sichern“ (nicht auf der Auftragszeile).
+- **Was verglichen wird**: links die Quellen des Auftrags, jede als Ordner mit ihrem festen Namen (5.4); rechts der passende Teil am Ziel – bei Zeitreise `aktuell\<Quellname>`, bei Spiegel `<Ziel>\<Quellname>`. `versionen`, `_archivemanager` und `_ArchiveManager-Spiegel.txt` bleiben außen vor (ältere Fassungen = AN-70).
+- **Wie verglichen wird**: nach Größe und Änderungszeit mit der Toleranz des Laufs (2 s); Ausschlüsse und Systemmüll des Auftrags gelten wie beim Lauf. Kein Inhaltsvergleich.
+- **Zustände je Datei**: gleich · nur in der Quelle · nur am Ziel · verschieden · ausgeschlossen (nur am Ziel und von einer Regel ausgeschlossen – bleibt nach AN-06 dort, zählt nicht als Unterschied) · nur online (Nur-online-Platzhalter der Quelle, nicht gelesen – zählt nicht als Unterschied). Ordner zeigen die Zahl der Unterschiede darunter.
+- **Einlesen**: Quelle wie beim Lauf (`SourceScan`), Ziel mit **einer rekursiven Auflistung je Quelle** über die Zielzugriffs-Schicht (5.1). Fortschritt und Abbrechen im Fenster; die Oberfläche friert nicht ein. Das Ergebnis ist eine Momentaufnahme: Zeit im Titel, „Neu einlesen“.
+- **Bedienung**: Beide Panels zeigen denselben Ordner und wechseln gemeinsam. Tastatur: Pfeile, Enter öffnet einen Ordner, Rücktaste geht eine Ebene höher, Tab wechselt das Panel, Leertaste/Einfg markiert, F5 „Kopie holen“, Strg+R neu einlesen. Mit der Maus gleichwertig (Doppelklick, Knöpfe). Filter „Nur Unterschiede“ (Vorgabe) oder „Alle“. Unten die Zähler. Leere Liste bei „Nur Unterschiede“: „Keine Unterschiede – das Ziel passt zur Quelle.“
+- **Kopie holen**: markierte Dateien oder Ordner der Zielseite in einen wählbaren lokalen Ordner kopieren (ein rclone-Aufruf mit Dateiliste, Ordnerstruktur ab dem aktuellen Ordner bleibt erhalten). Der gewählte Ordner darf **nicht in einer Quelle des Auftrags und nicht im Ziel** liegen. Vorhandene Dateien dort werden **nie überschrieben** (neuer Name mit „ (2)“). Danach Meldung mit Anzahl und „Im Explorer zeigen“.
+- **Nur lesen**: kein Löschen, kein Überschreiben, kein Angleichen in der Ansicht. Wer angleichen will, nutzt den Abgleichlauf; der Knopf „Abgleichlauf einreihen“ reiht ihn für dieses Ziel in die Warteschlange ein.
+- **Sperre**: Einlesen und „Kopie holen“ halten die Benutzersperre (5.1), solange rclone läuft – keine gleichzeitige Erneuerung derselben Anmeldung. Während einer Sicherung lässt sich die Ansicht nicht öffnen („Eine Sicherung läuft – bitte warten oder abbrechen.“). Wartende Läufe der Warteschlange warten, bis das Einlesen fertig ist; `--cli job` endet in dieser Zeit mit „Lauf läuft bereits“.
+- **Fehler**: dieselben Fehlerarten wie beim Lauf (5.1a), im Fenster angezeigt, bei Anmeldefehlern mit „Neu anmelden“. Nicht lesbare Ordner der Quelle werden genannt; ihre Einträge am Ziel gelten nicht als „nur am Ziel“.
+- Große Bestände: Jedes Panel zeigt nur einen Ordner; die Liste wird virtuell gefüllt.
+
 ## 6. Prüfung und Tests
 - Die vorhandenen xUnit-Tests (Stufe 1) laufen über die neue Zielzugriffs-Schicht weiter.
 - Der Weg über `remote:pfad` wird ohne Cloud-Konto getestet: rclone-Remote vom Typ `alias` (oder `local`) auf einen Testordner. Damit sind Pfadbildung, atomares Schreiben, Auflisten und Zielbindung für Remotes abgedeckt.
 - Eigene Tests für: Umwandeln alter `jobs.json` (Quellnamen wie bisher, Art aus dem Pfad), Stabilität der Quellnamen beim Umsortieren/Entfernen, lange Pfade und ungewöhnliche Namen über die neue Schicht (5.1), Einteilung der Fehlerarten (5.1a) an aufgezeichneten rclone-Ausgaben, Auswerten der rclone-Einrichtungsfragen an aufgezeichnetem JSON, Prüfungen im Auftragsfenster (Ziel in Quelle usw.), Sperre (nie zwei Läufe gleichzeitig, auch nicht Oberfläche + Kommandozeile), Probelauf schreibt nichts ans Ziel.
 - Spiegel: regulärer Lauf (neu, geändert, in der Quelle gelöscht → am Ziel gelöscht, keine Versionen), Abgleichlauf korrigiert am Ziel geänderte/gelöschte/hinzugefügte Dateien und protokolliert sie, Verwaltungsdatei (Bindung an fremden Auftrag → Lauf scheitert; Stempel passt nicht → Abgleichlauf), Hinweis „kein Ziel mit Zeitreise“, zweite Quelle später hinzufügen ohne Umräumen.
+- Vergleichsansicht: Einteilung der Zustände (gleich, nur Quelle, nur Ziel, verschieden, Zeittoleranz 2 s, ausgeschlossen, nur online), richtiger Teil am Ziel je Ablageart (Zeitreise `aktuell\<Quellname>`, Spiegel `<Quellname>`; `versionen` und Verwaltungsdateien nie), eine Auflistung je Quelle, nicht lesbarer Quellordner erzeugt kein „nur am Ziel“, „Kopie holen“ überschreibt nichts und lehnt Ordner in Quelle oder Ziel ab, Sperre wird gehalten und während einer Sicherung nicht gestartet.
 - Ein nachgebautes rclone zum Erzeugen von Fehlern ist nicht vorgesehen; Fehlerpfade werden über aufgezeichnete Ausgaben getestet, Drosselung und Anbieter-Eigenheiten in den echten Cloud-Läufen.
 - **Echte Cloud-Läufe** (Dropbox, OneDrive, Google Drive) prüft der Autor selbst: Die Anmeldung im Browser macht nur er. Vorher schreibt der Umsetzer eine kurze Prüfliste (einrichten, erster Lauf, zweiter Lauf mit Änderungen, Probelauf, Abgleichlauf, Abbrechen und Fortsetzen, Anmeldung entziehen → „Neu anmelden“).
 
@@ -219,4 +252,5 @@ Verschlüsselung **je Ziel wählbar** im Auftragsfenster als dritte Ablageart �
 - **AN-01 / 5.2**: Die Ablageart wird **je Ziel** gewählt, nicht je Auftrag: mit Zeitreise (normales Format), Spiegel (neu, 5.2a) und – ab der nächsten Stufe – verschlüsselt (Sicherungsformat). Ein Auftrag kann sie mischen.
 - **Neu – Spiegel**: einseitiges Synchronhalten als genaue Lesekopie (5.2a). Die Ausbaustufe „Synchronisation in beide Richtungen“ (§8) bleibt unverändert später.
 - **§7 Reihenfolge**: Jede Stufe liefert ihre Funktionen mit Oberfläche. Neue Reihenfolge: 1 Kern (erledigt) → **2 Oberfläche + Cloud-Ziele (dieses Konzept)** → 3 Verschlüsselung je Ziel → danach wie im Katalog (Infobereich/Zeitplan, Wiederherstellen, Prüfung/Schutz/Ersatzziel, E-Mail).
+- **AN-70 (Vorstufe)**: Die Vergleichsansicht (5.7) zeigt Unterschiede zwischen Quelle und aktuellem Stand am Ziel und holt Dateien in einen eigenen Ordner. Wiederherstellen mit Zeitleiste, älteren Fassungen und Zurückschreiben an den Originalort bleibt AN-70.
 - **AN-35**: In dieser Stufe läuft je Windows-Benutzer nur ein Lauf gleichzeitig (Oberfläche und Kommandozeile zusammen).
