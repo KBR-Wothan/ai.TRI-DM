@@ -2648,9 +2648,9 @@ namespace ToxArchiv
                         d.ShowDialog(this);
                         d.Dispose();
                     }
-                    else if (ShotDialog != null && (ShotDialog == @"sichern" || ShotDialog.StartsWith(@"sichern:")))
+                    else if (ShotDialog != null && (ShotDialog == @"sichern" || ShotDialog.StartsWith(@"sichern:") || ShotDialog == @"vergleich" || ShotDialog.StartsWith(@"vergleich:")))
                     {
-                        // Testmodi des Bereichs „Sichern“ (nur mit data=<Testordner>, siehe Program): schließen selbst
+                        // Testmodi des Bereichs „Sichern“ und der Vergleichsansicht (nur mit data=<Testordner>, siehe Program): schließen selbst
                         ShotBackup(ShotDialog);
                         return;
                     }

@@ -13,7 +13,8 @@ namespace ToxArchiv
     /// Bereich „Sichern“ im Hauptfenster: Auftragsliste zweistufig (Auftrag, darunter seine Ziele mit Art, Ort, Ablageart,
     /// Zustand, letztem Lauf und Dauer), Knöpfe für Aufträge und Läufe, Verlauf des gewählten Ziels mit „Protokoll“ und die
     /// Warteschlange (wartende Läufe entfernbar). Nur Darstellung und Weiterleitung: Zustände und Texte kommen aus
-    /// BackupStatus, Läufe aus BackupQueue, Aufträge aus JobStore/JobForm, Anmeldungen aus LoginForm/AccountsForm.
+    /// BackupStatus, Läufe aus BackupQueue, Aufträge aus JobStore/JobForm, Anmeldungen aus LoginForm/AccountsForm, die
+    /// Vergleichsansicht einer Zielzeile aus CompareForm.
     ///
     /// Threads: Die Warteschlange meldet Changed und Finished aus ihrem Hintergrund-Thread; beide werden hier mit
     /// BeginInvoke auf den Oberflächen-Thread gebracht. Eingereiht wird immer eine Kopie des Auftrags (BackupJob.Clone):
@@ -39,7 +40,9 @@ namespace ToxArchiv
         readonly SplitContainer body = new SplitContainer();
         readonly TableLayoutPanel hintPanel = new TableLayoutPanel();
         readonly ToolTip tip = UiUtil.Tip();
-        Button btnNew, btnEdit, btnDelete, btnRun, btnDry, btnFull, btnOpen, btnAccounts, btnRemove;
+        Button btnNew, btnEdit, btnDelete, btnRun, btnDry, btnFull, btnOpen, btnCompare, btnAccounts, btnRemove;
+        /// <summary>Offene Vergleichsansichten je Auftrag|Ziel (ein zweites „Vergleichen …“ holt sie nach vorn).</summary>
+        readonly Dictionary<string, CompareForm> compares = new Dictionary<string, CompareForm>(StringComparer.OrdinalIgnoreCase);
         readonly Font bold;
 
         List<BackupJob> jobs = new List<BackupJob>();
@@ -128,6 +131,7 @@ namespace ToxArchiv
             btnFull = Btn(left, "Abgleichlauf", delegate { Run(RunKind.Full); }, "Vergleicht das Ziel vollständig mit der Quelle und bringt Abweichungen am Ziel in Ordnung. Dauert länger als ein normaler Lauf.");
             AddGap(left);
             btnOpen = Btn(left, "Ziel öffnen", OpenTarget, "Lokale und Netz-Ziele im Explorer (mit Zeitreise im Ordner „aktuell“), Cloud-Ziele auf der Webseite des Anbieters.");
+            btnCompare = Btn(left, "Vergleichen …", Compare, "Zeigt Quelle und aktuellen Stand am gewählten Ziel nebeneinander: was gleich ist, was fehlt, was abweicht. Holt bei Bedarf einzelne Dateien vom Ziel in einen eigenen Ordner. Nur auf einer Zielzeile; ändert nichts.");
             var right = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
             btnAccounts = Btn(right, "Verbundene Konten …", OpenAccounts, "Zeigt die Cloud-Konten mit den Zielen, die sie nutzen: neu anmelden oder abmelden.");
             buttons.Controls.Add(left, 0, 0); buttons.Controls.Add(right, 1, 0);
@@ -465,6 +469,7 @@ namespace ToxArchiv
             btnEdit.Enabled = btnDelete.Enabled = r != null;
             btnRun.Enabled = btnDry.Enabled = btnFull.Enabled = r != null && r.Job.Targets.Count > 0;
             btnOpen.Enabled = OpenableTarget(r) != null;
+            btnCompare.Enabled = r != null && r.Target != null;   // nur auf einer Zielzeile (Spec 5.7)
             var q = qgrid.SelectedRows.Count > 0 ? qgrid.SelectedRows[0].Tag as QueueItem : null;
             btnRemove.Enabled = q != null && q.State != QueueState.Running;
         }
@@ -528,7 +533,7 @@ namespace ToxArchiv
             ShowWindow(new LogForm(title, h.Entry.LogPath));
         }
 
-        /// <summary>Fenster ohne Sperre des Hauptfensters (Probelauf, Protokoll): man kann daneben weiterarbeiten.</summary>
+        /// <summary>Fenster ohne Sperre des Hauptfensters (Probelauf, Protokoll, Vergleich): man kann daneben weiterarbeiten.</summary>
         void ShowWindow(Form f)
         {
             if (Closing) { f.Dispose(); return; }
@@ -757,14 +762,44 @@ namespace ToxArchiv
             if (r == null || r.Target == null || !r.Target.IsCloud || !BackupStatus.NeedsLogin(r.Status)) return;
             if (queue.Busy) { ShowBackupRunning(FindForm(), "Neu anmelden"); return; }
             var t = r.Target;
+            if (!Relogin(FindForm(), t)) return;
+            Activate();
+            var h = Status;
+            if (h != null) h(L.F("Bei {0} neu angemeldet. Der nächste Lauf nutzt die neue Anmeldung.", TargetSetup.KindText(t.Kind)));
+        }
+
+        /// <summary>„Neu anmelden“ für das Konto eines Cloud-Ziels (Liste und Vergleichsansicht): Konto über target.Remote aus
+        /// der Kontenliste, sonst aus dem Ziel gebildet. true nach erfolgreicher Anmeldung.</summary>
+        internal static bool Relogin(IWin32Window owner, BackupTarget t)
+        {
             Account a = null;
             try { a = AccountStore.Load().Find(x => string.Equals(x.Remote, t.Remote, StringComparison.OrdinalIgnoreCase)); } catch (Exception) { }
             // ohne Eintrag in der Kontenliste (z. B. Datenordner teilweise zurückgesetzt): aus dem Ziel bilden
             if (a == null) a = new Account { Remote = t.Remote, Kind = t.Kind, Name = string.IsNullOrWhiteSpace(t.Name) ? TargetSetup.KindText(t.Kind) : t.Name };
-            if (!LoginForm.Relogin(FindForm(), a)) return;
-            Activate();
-            var h = Status;
-            if (h != null) h(L.F("Bei {0} neu angemeldet. Der nächste Lauf nutzt die neue Anmeldung.", TargetSetup.KindText(t.Kind)));
+            return LoginForm.Relogin(owner, a);
+        }
+
+        // ---------- Vergleichen ----------
+
+        /// <summary>„Vergleichen …“ auf einer Zielzeile: öffnet die Vergleichsansicht (nicht modal). Während einer Sicherung – auch
+        /// einer wartenden oder einer über die Kommandozeile – die Meldung statt des Fensters.</summary>
+        void Compare()
+        {
+            var r = Selected();
+            if (r == null || r.Target == null || Closing) return;
+            string key = Key(r.Job.Id, r.Target.Id);
+            CompareForm open;
+            if (compares.TryGetValue(key, out open) && !open.IsDisposed)
+            {
+                if (open.WindowState == FormWindowState.Minimized) open.WindowState = FormWindowState.Normal;
+                open.Activate();
+                return;
+            }
+            if (queue.Busy || RunLock.IsHeld()) { ShowBackupRunning(FindForm(), "Vergleichen"); return; }
+            var f = new CompareForm(r.Job, r.Target, queue) { CheckBusy = CheckBusy };
+            compares[key] = f;
+            f.FormClosed += delegate { CompareForm c; if (compares.TryGetValue(key, out c) && c == f) compares.Remove(key); };
+            ShowWindow(f);
         }
 
         // ---------- Testhaken (Bildschirmfotos, Testlauf über die Oberfläche) ----------
@@ -790,6 +825,9 @@ namespace ToxArchiv
 
         /// <summary>Wie ein Klick auf „Jetzt sichern“, „Probelauf“ bzw. „Abgleichlauf“.</summary>
         internal void TestRun(RunKind kind) { Run(kind); }
+
+        /// <summary>Wie ein Klick auf „Vergleichen …“.</summary>
+        internal void TestCompare() { Compare(); }
 
         /// <summary>Öffnet das Protokoll des neuesten Laufs im Verlauf, der eines hat; false, wenn keiner.</summary>
         internal bool TestOpenNewestLog()
