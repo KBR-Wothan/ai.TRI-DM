@@ -1530,3 +1530,4 @@
 1673	sicherung.lock
 1674	is a directory
 1675	not found
+1676	AADSTS

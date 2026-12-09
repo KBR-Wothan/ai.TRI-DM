@@ -12,17 +12,42 @@ namespace ToxArchiv
         // Technische Muster (nicht übersetzen), Groß-/Kleinschreibung egal.
         static readonly string[] Auth = { "invalid_grant", "token expired", "expired_access_token", "invalid_access_token", "couldn't fetch token", "InvalidAuthenticationToken" };
         static readonly string[] Quota = { "insufficient_space", "insufficientStorage", "storageQuotaExceeded", "quotaLimitReached" };
-        static readonly string[] Block = { "AADSTS65001", "AADSTS50105", "AADSTS53003", "admin consent", "admin_consent" };
+        // Gesperrt: nur Fehlercodes von Microsoft Entra (AADSTS…); „admin consent“ allein kann in einem Dateinamen stehen
+        static readonly string[] Block = { "AADSTS65001", "AADSTS50105", "AADSTS53003" };
+        static readonly string[] Consent = { "admin consent", "admin_consent" };
         static readonly string[] Unreach = { "no such host", "connection refused", "network is unreachable", "i/o timeout" };
 
         /// <summary>
-        /// Die Meldungen sind reine rclone-Meldungen (ohne Objektpfad, siehe RcloneResult.ErrorEntries); sie werden
-        /// vollständig durchsucht. Mehrere Fehlerarten: AuthExpired vor QuotaFull vor Blocked vor Unreachable.
+        /// Die Meldungen aus RcloneResult.ErrorEntries (Objekt getrennt, R9) werden vollständig durchsucht. Gehört ein Fehler
+        /// zu einer Datei, kommen vorher alle Namen aus ihrem Pfad aus der Meldung (ganzer Pfad, jeder Ordner- und
+        /// Dateiname; rclone schreibt z. B. "open \\?\C:\…\Docs\token expired.docx: …"), ebenso die Namen der lokalen
+        /// Pfade aus den Argumenten des Aufrufs (Quellordner); bei rclones Zusammenfassung "Attempt n/m failed … and: …"
+        /// (ohne Objekt, wiederholt eine Meldung) die Namen aller Dateien des Aufrufs. Sonst machte eine Datei namens
+        /// „token expired.docx“ aus einem Lesefehler „Anmeldung abgelaufen“. Mehrere Fehlerarten: AuthExpired vor
+        /// QuotaFull vor Blocked vor Unreachable.
         /// </summary>
         public static RcloneProblem Classify(RcloneResult r)
         {
             var msgs = new List<string>();
-            if (r != null) foreach (var e in r.ErrorEntries) msgs.Add(e.Value);
+            if (r != null)
+            {
+                List<string> local = null, all = null;
+                foreach (var e in r.ErrorEntries)
+                {
+                    string obj = e.Key ?? "", msg = e.Value ?? "";
+                    if (obj.Length > 0 || IsAttemptLine(msg))
+                    {
+                        if (local == null)
+                        {
+                            local = LocalNames(r.Args);
+                            all = new List<string>();
+                            foreach (var o in r.ErrorEntries) if (!string.IsNullOrEmpty(o.Key)) all.Add(o.Key);
+                        }
+                        msg = WithoutNames(msg, obj.Length > 0 ? new List<string> { obj } : all, local);
+                    }
+                    msgs.Add(msg);
+                }
+            }
             return Classify(msgs);
         }
 
@@ -36,7 +61,7 @@ namespace ToxArchiv
                     string m = raw;
                     if (Has(m, Auth)) auth = true;
                     if (Has(m, Quota)) quota = true;
-                    if (Has(m, Block)) block = true;
+                    if (Has(m, Block) || Has(m, Consent) && m.IndexOf("AADSTS", StringComparison.OrdinalIgnoreCase) >= 0) block = true;
                     if (Has(m, Unreach)) unreach = true;
                 }
             if (auth) return RcloneProblem.AuthExpired;
@@ -51,6 +76,46 @@ namespace ToxArchiv
             foreach (var p in patterns)
                 if (m.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0) return true;
             return false;
+        }
+
+        /// <summary>Die Meldung ohne die Namen aus den Objektpfaden (ganzer Pfad mit '/' und mit '\', jeder Ordner- und
+        /// Dateiname) und ohne die weiteren Namen extra – jedes Vorkommen, ohne Groß-/Kleinschreibung, ersetzt durch "*".
+        /// Nur ganze Namen: Ein Name, der Teil eines längeren Worts ist (Buchstabe, Ziffer oder '_' daneben), bleibt – sonst
+        /// zerstörte eine Datei „e“ jede Meldung.</summary>
+        internal static string WithoutNames(string msg, IEnumerable<string> objects, IEnumerable<string> extra)
+        {
+            var names = new List<string>();
+            foreach (var obj in objects)
+            {
+                string o = (obj ?? "").Replace('\\', '/').Trim('/');
+                if (o.Length == 0) continue;
+                names.Add(o);
+                names.Add(o.Replace('/', '\\'));
+                foreach (var s in o.Split('/')) if (s.Length > 0) names.Add(s);
+            }
+            if (extra != null) names.AddRange(extra);
+            // längere zuerst: der ganze Pfad vor seinen Teilen
+            names.Sort((a, b) => b.Length.CompareTo(a.Length));
+            foreach (var n in names)
+                msg = Regex.Replace(msg, @"(?<!\w)" + Regex.Escape(n) + @"(?!\w)", "*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return msg;
+        }
+
+        // Ordner- und Dateinamen der lokalen Pfade unter den Argumenten eines Aufrufs (Quelle, Dateilisten …)
+        static List<string> LocalNames(IEnumerable<string> args)
+        {
+            var l = new List<string>();
+            if (args == null) return l;
+            foreach (var a in args)
+            {
+                if (string.IsNullOrEmpty(a) || a.StartsWith("-")) continue;
+                bool local;
+                try { local = System.IO.Path.IsPathFullyQualified(a); }
+                catch (ArgumentException) { local = false; }
+                if (!local) continue;
+                foreach (var s in a.Split('\\', '/')) if (s.Length > 0 && s != "?" && s != ".") l.Add(s);
+            }
+            return l;
         }
 
         // rclones Zusammenfassung "Attempt 1/3 failed with 2 errors and: …" wiederholt nur eine andere Meldung

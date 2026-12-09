@@ -31,7 +31,75 @@ namespace ToxArchiv.Tests
         public void Classify_Blocked()
         {
             Assert.Equal(RcloneProblem.Blocked, C("Failed to create file system: AADSTS65001: The user has not consented"));
-            Assert.Equal(RcloneProblem.Blocked, C("error: Need admin consent"));
+            Assert.Equal(RcloneProblem.Blocked, C("error: AADSTS65001: The user or administrator has not consented – admin consent required"));
+            // R22: „admin consent“ zählt nur zusammen mit einem Entra-Code (AADSTS…) in derselben Meldung
+            Assert.Equal(RcloneProblem.Blocked, C("AADSTS90094: Need admin consent"));
+            Assert.Equal(RcloneProblem.None, C("error: Need admin consent"));
+            Assert.Equal(RcloneProblem.None, C("admin consent required"));
+            Assert.Equal(RcloneProblem.None, C("admin_consent"));
+        }
+
+        // ---------- R22: Namen aus Dateipfaden machen keine Fehlerart ----------
+
+        static RcloneResult Entry(string obj, string msg, params string[] args)
+        {
+            var r = new RcloneResult { ExitCode = 1 };
+            r.Args.AddRange(args);
+            r.ErrorEntries.Add(new KeyValuePair<string, string>(obj, msg));
+            r.Errors.Add(obj.Length > 0 ? obj + ": " + msg : msg);
+            if (obj.Length > 0) r.FailedRel.Add(obj);
+            return r;
+        }
+
+        const string Locked = ": The process cannot access the file because it is being used by another process.";
+
+        [Fact]
+        public void Classify_FileNameInMessage_IsNone()
+        {
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("Docs/Admin consent.pdf", @"open \\?\C:\q\Docs\Admin consent.pdf" + Locked)));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("Docs/token expired.docx", @"open \\?\C:\q\Docs\token expired.docx" + Locked)));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("Docs/TOKEN EXPIRED.docx", @"open C:/q/Docs/token expired.docx" + Locked)));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("Docs/invalid_grant.txt", "failed to open source object: open Docs/invalid_grant.txt: Access is denied.")));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("Docs/insufficient_space", @"read \\?\C:\q\Docs\insufficient_space: I/O error")));
+        }
+
+        [Fact]
+        public void Classify_FolderNameInMessage_IsNone()
+        {
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("admin consent/x.txt", @"open \\?\C:\q\admin consent\x.txt" + Locked)));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("token expired/x.txt", @"open \\?\C:\q\Token Expired\x.txt" + Locked)));
+            // der Quellordner selbst steht nicht im Objekt, aber in den Argumenten des Aufrufs
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(Entry("x.txt", @"open \\?\C:\q\token expired\Docs\x.txt" + Locked,
+                "copy", @"C:\q\token expired\Docs", "test:ziel/aktuell/Docs", "--files-from-raw", @"C:\daten\liste.txt")));
+        }
+
+        [Fact]
+        public void Classify_AttemptLineRepeatingFileMessage_NamesRemoved()
+        {
+            var r = Entry("Docs/token expired.docx", @"open \\?\C:\q\Docs\token expired.docx" + Locked);
+            r.ErrorEntries.Add(new KeyValuePair<string, string>("", @"Attempt 1/1 failed with 1 errors and: open \\?\C:\q\Docs\token expired.docx" + Locked));
+            Assert.Equal(RcloneProblem.None, RcloneErrors.Classify(r));
+        }
+
+        [Fact]
+        public void Classify_RealAccountErrorOnFile_StillRecognized()
+        {
+            Assert.Equal(RcloneProblem.AuthExpired, RcloneErrors.Classify(Entry("Docs/a.txt", "couldn't fetch token: invalid_grant")));
+            Assert.Equal(RcloneProblem.QuotaFull, RcloneErrors.Classify(Entry("Docs/a.txt", "upload failed: path/insufficient_space/..")));
+            Assert.Equal(RcloneProblem.Blocked, RcloneErrors.Classify(Entry("Docs/a.txt", "AADSTS65001: The user or administrator has not consented")));
+            // Namen werden nur ganz entfernt: eine Datei „e“ oder ein Ordner „grant“ zerstören die Meldung nicht
+            Assert.Equal(RcloneProblem.AuthExpired, RcloneErrors.Classify(Entry("Docs/e", "couldn't fetch token: invalid_grant: maybe token expired?")));
+            Assert.Equal(RcloneProblem.AuthExpired, RcloneErrors.Classify(Entry("grant/x.txt", "oauth2: invalid_grant")));
+            // Fehler ohne Objekt: unverändert
+            Assert.Equal(RcloneProblem.AuthExpired, RcloneErrors.Classify(Entry("", "couldn't fetch token: invalid_grant")));
+        }
+
+        [Fact]
+        public void WithoutNames_RemovesWholePathAndEachName()
+        {
+            Assert.Equal(@"open \\?\C:\q\*: x", RcloneErrors.WithoutNames(@"open \\?\C:\q\Docs\Admin consent.pdf: x", new[] { "Docs/Admin consent.pdf" }, null));
+            Assert.Equal("open *: x", RcloneErrors.WithoutNames("open Docs/Admin consent.pdf: x", new[] { "Docs/Admin consent.pdf" }, null));
+            Assert.Equal("tokens: *", RcloneErrors.WithoutNames("tokens: Token", new[] { "token" }, null));
         }
 
         [Fact]
