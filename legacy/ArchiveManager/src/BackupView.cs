@@ -36,7 +36,8 @@ namespace ToxArchiv
         readonly DataGridView grid = UiUtil.Grid(false), hist = UiUtil.Grid(false), qgrid = UiUtil.Grid(false);
         readonly GroupBox gbJobs = new GroupBox(), gbHist = new GroupBox(), gbQueue = new GroupBox();
         readonly Label lblHistEmpty = new Label(), lblQueueEmpty = new Label(), lblHint = new Label();
-        readonly TableLayoutPanel body = new TableLayoutPanel(), hintPanel = new TableLayoutPanel();
+        readonly SplitContainer body = new SplitContainer();
+        readonly TableLayoutPanel hintPanel = new TableLayoutPanel();
         readonly ToolTip tip = UiUtil.Tip();
         Button btnNew, btnEdit, btnDelete, btnRun, btnDry, btnFull, btnOpen, btnAccounts, btnRemove;
         readonly Font bold;
@@ -76,11 +77,16 @@ namespace ToxArchiv
             Dock = DockStyle.Fill;
             Margin = Padding.Empty;
 
-            body.Dock = DockStyle.Fill; body.ColumnCount = 1; body.RowCount = 3; body.Margin = Padding.Empty; body.Padding = Padding.Empty;
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            body.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
-            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            body.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
+            // Oben Aufträge und Knöpfe, unten Verlauf und Warteschlange; die Trennlinie lässt sich ziehen. Die Auftragsliste
+            // bekommt anfangs gut zwei Drittel der Höhe, damit auch viele Ziele zu sehen sind.
+            body.Dock = DockStyle.Fill; body.Orientation = Orientation.Horizontal; body.Margin = Padding.Empty;
+            body.SplitterWidth = 6; body.FixedPanel = FixedPanel.None;
+            body.SizeChanged += delegate { InitSplit(); };
+            var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty, Padding = Padding.Empty };
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            top.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            body.Panel1.Controls.Add(top);
 
             // --- Aufträge und Ziele ---
             gbJobs.Text = L.T("Aufträge"); gbJobs.Dock = DockStyle.Fill; gbJobs.Padding = new Padding(6, 4, 6, 6); gbJobs.Margin = new Padding(0, 0, 0, 4);
@@ -104,10 +110,10 @@ namespace ToxArchiv
             grid.CellDoubleClick += delegate (object s, DataGridViewCellEventArgs e) { var r = RowAt(e.RowIndex); if (r != null && r.Target == null) Toggle(r.Job); };
             grid.KeyDown += OnGridKey;
             gbJobs.Controls.Add(grid);
-            body.Controls.Add(gbJobs, 0, 0);
+            top.Controls.Add(gbJobs, 0, 0);
 
             // --- Knöpfe ---
-            var buttons = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 4) };
+            var buttons = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 0) };
             buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             // ohne Umbruch: ein umbrechendes FlowLayoutPanel meldet in einer Zeile mit automatischer Höhe zu viel Höhe
@@ -125,7 +131,7 @@ namespace ToxArchiv
             var right = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
             btnAccounts = Btn(right, "Verbundene Konten …", OpenAccounts, "Zeigt die Cloud-Konten mit den Zielen, die sie nutzen: neu anmelden oder abmelden.");
             buttons.Controls.Add(left, 0, 0); buttons.Controls.Add(right, 1, 0);
-            body.Controls.Add(buttons, 0, 1);
+            top.Controls.Add(buttons, 0, 1);
 
             // --- Verlauf und Warteschlange ---
             var bottom = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = Padding.Empty };
@@ -169,7 +175,7 @@ namespace ToxArchiv
             qbox.Controls.Add(qbtn, 0, 1);
             gbQueue.Controls.Add(qbox);
             bottom.Controls.Add(gbQueue, 1, 0);
-            body.Controls.Add(bottom, 0, 2);
+            body.Panel2.Controls.Add(bottom);
 
             // --- Hinweis statt Liste (rclone fehlt, Aufträge nicht lesbar) ---
             hintPanel.Dock = DockStyle.Fill; hintPanel.ColumnCount = 1; hintPanel.Padding = new Padding(24, 30, 24, 24); hintPanel.Visible = false;
@@ -198,6 +204,23 @@ namespace ToxArchiv
             UiUtil.Hint(tip, b, hint);
             parent.Controls.Add(b);
             return b;
+        }
+
+        bool splitSet;
+
+        // Erste Aufteilung, sobald der Bereich eine Höhe hat (vorher ließen sich Mindestgrößen nicht setzen)
+        void InitSplit()
+        {
+            if (splitSet || body.Height < 300) return;
+            splitSet = true;
+            try
+            {
+                body.Panel1MinSize = 160;
+                body.Panel2MinSize = 120;
+                body.SplitterDistance = Math.Max(160, Math.Min(body.Height - 120 - body.SplitterWidth, (int)(body.Height * 0.66)));
+            }
+            catch (InvalidOperationException) { }
+            catch (ArgumentException) { }
         }
 
         static void AddGap(Control parent)
@@ -338,24 +361,24 @@ namespace ToxArchiv
             {
                 var r = gr.Tag as Row;
                 if (r == null || r.Target != null) continue;
-                var list = new List<TargetStatus>();
+                var states = new List<TargetStatus>();
+                var lasts = new List<RunEntry>();
                 DateTime? newest = null;
-                bool onlyCancelled = true;   // alle Warnungen stammen von abgebrochenen Läufen
                 foreach (var t in r.Job.Targets)
                 {
                     bool running, waiting;
                     BackupStatus.QueueFlags(items, r.Job.Id, t.Id, out running, out waiting);
                     var e = Last(r.Job, t);
-                    var s = BackupStatus.Of(e, running, waiting);
-                    list.Add(s);
-                    if (s == TargetStatus.Warnings && !e.Cancelled) onlyCancelled = false;
+                    states.Add(BackupStatus.Of(e, running, waiting));
+                    lasts.Add(e);
                     if (e != null && (newest == null || e.Start > newest.Value)) newest = e.Start;
                 }
-                r.Status = BackupStatus.Worst(list);
+                string text;
+                r.Status = BackupStatus.JobState(states, lasts, out text);
                 string glyph = r.Job.Targets.Count == 0 ? "   " : collapsed.Contains(r.Job.Id) ? "▸ " : "▾ ";
                 gr.Cells[CName].Value = glyph + r.Job.Name;
                 gr.Cells[CWhere].Value = r.Job.Targets.Count == 0 ? L.T("noch kein Ziel") : r.Job.Targets.Count == 1 ? L.T("1 Ziel") : L.F("{0} Ziele", r.Job.Targets.Count);
-                SetState(gr, r.Status, r.Status == TargetStatus.Warnings && onlyCancelled ? BackupStatus.CancelledText : BackupStatus.JobText(r.Status));
+                SetState(gr, r.Status, text);
                 gr.Cells[CLast].Value = newest.HasValue ? newest.Value.ToString("g") : "";
                 gr.Cells[CDur].Value = "";
                 gr.Cells[CAction].Value = null;
@@ -476,14 +499,11 @@ namespace ToxArchiv
             foreach (var h in rows)
             {
                 var e = h.Entry;
-                var st = e.Result == RunResult.AlreadyRunning ? TargetStatus.Never : BackupStatus.Of(e, false, false);
-                string res = e.Result == RunResult.AlreadyRunning ? BackupLog.ResultText(e.Result) : BackupStatus.TargetText(st, e);
-                int i = hist.Rows.Add(e.Start.ToString("g"), h.Target.Name, BackupStatus.KindText(e.Kind),
-                    BackupStatus.Symbol(st) + "  " + res, BackupStatus.Counts(e),
-                    e.End >= e.Start ? BackupStatus.Duration(e.End - e.Start) : "",
-                    string.IsNullOrEmpty(e.LogPath) ? null : L.T("Protokoll …"));
+                var line = BackupStatus.History(e);
+                int i = hist.Rows.Add(e.Start.ToString("g"), h.Target.Name, line.Kind, BackupStatus.Symbol(line.State) + "  " + line.Result,
+                    line.Changes, line.Duration, string.IsNullOrEmpty(e.LogPath) ? null : L.T("Protokoll …"));
                 hist.Rows[i].Tag = h;
-                hist.Rows[i].Cells[HResult].Style.ForeColor = StateColor(st);
+                hist.Rows[i].Cells[HResult].Style.ForeColor = StateColor(line.State);
                 hist.Rows[i].Cells[HResult].Style.SelectionForeColor = SystemColors.HighlightText;
                 if (e.Kind == RunKind.DryRun) hist.Rows[i].DefaultCellStyle.ForeColor = SystemColors.GrayText;
             }
@@ -588,7 +608,7 @@ namespace ToxArchiv
             if (r == null) return;
             if (CheckBusy != null && CheckBusy())
             {
-                UiUtil.Box(FindForm(), "Eine Prüfung läuft – bitte warten oder abbrechen.", "Sichern", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiUtil.Box(FindForm(), BackupStatus.CheckRunningText, "Sichern", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (r.Job.Targets.Count == 0)
@@ -638,33 +658,24 @@ namespace ToxArchiv
             var r = Selected();
             if (r == null) return;
             var j = r.Job;
-            // Ein Lauf dieses Auftrags läuft gerade: nicht löschen (sein Zustand ist in Gebrauch)
-            if (queue.Items.Any(i => SameJob(i, j) && i.State == QueueState.Running))
-            {
-                UiUtil.Box(FindForm(), L.F("Ein Lauf des Auftrags „{0}“ läuft gerade. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.", j.Name),
-                    "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            // Ein anderer Prozess (z. B. --cli job) hält die Sperre, während hier kein Lauf läuft (sonst ist es unsere)
-            var cur = queue.Current;
-            if ((cur == null || cur.State != QueueState.Running) && RunLock.IsHeld())
-            {
-                UiUtil.Box(FindForm(), "Gerade läuft eine Sicherung außerhalb dieses Fensters (z. B. über die Kommandozeile). Bitte später erneut versuchen.",
-                    "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+            // Läuft ein Lauf des Auftrags oder hält ein anderer Prozess die Sperre? (Entscheidung in BackupStatus)
+            string block = BackupStatus.DeleteBlocker(queue.Items, queue.Current, j, RunLock.IsHeld);
+            if (block != null) { UiUtil.Box(FindForm(), block, "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             string where = Places(j);
             string ask = L.F("Auftrag „{0}“ löschen?", j.Name) + "\r\n\r\n" +
                 (j.Targets.Count == 0 ? L.T("Der Auftrag hat kein Ziel.") : L.T("Seine Ziele:") + "\r\n" + where) + "\r\n\r\n" +
                 L.T("Gelöscht werden nur der Auftrag und sein lokaler Zustand (Stände und Verlauf). Die Sicherungen an den Zielen bleiben erhalten.");
             if (UiUtil.Box(FindForm(), ask, "Auftrag löschen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
-            // wartende Läufe dieses Auftrags zuerst aus der Warteschlange nehmen
-            foreach (var i in queue.Items.Where(x => SameJob(x, j)).ToList())
+            // während der Rückfrage kann ein Lauf begonnen haben: nach „Ja“ erneut prüfen
+            block = BackupStatus.DeleteBlocker(queue.Items, queue.Current, j, RunLock.IsHeld);
+            if (block != null) { UiUtil.Box(FindForm(), block, "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            // wartende Läufe dieses Auftrags zuerst aus der Warteschlange nehmen (beginnt einer genau jetzt, gilt dieselbe Meldung)
+            foreach (var i in BackupStatus.QueuedOf(queue.Items, j.Id))
                 if (!queue.Remove(i))
                 {
-                    UiUtil.Box(FindForm(), L.F("Ein Lauf des Auftrags „{0}“ hat gerade begonnen. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.", j.Name),
-                        "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    block = BackupStatus.DeleteBlocker(queue.Items, queue.Current, j, RunLock.IsHeld);
+                    UiUtil.Box(FindForm(), block ?? BackupStatus.BackupRunningText, "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
             string err = BackupStatus.DeleteJob(j.Id);
@@ -681,11 +692,15 @@ namespace ToxArchiv
                 "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        static bool SameJob(QueueItem i, BackupJob j) { return string.Equals(i.JobId, j.Id, StringComparison.OrdinalIgnoreCase); }
-
         string Places(BackupJob j)
         {
             return string.Join("\r\n", j.Targets.Select(t => "• " + t.Name + " – " + TargetSetup.Where(t, AccountName(t))));
+        }
+
+        /// <summary>Die eine Meldung „Eine Sicherung läuft – bitte warten oder abbrechen.“ (Prüfen, Konten, Neu anmelden).</summary>
+        internal static void ShowBackupRunning(IWin32Window owner, string caption)
+        {
+            UiUtil.Box(owner, BackupStatus.BackupRunningText, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // ---------- Ziel öffnen, Konten ----------
@@ -694,38 +709,33 @@ namespace ToxArchiv
         {
             var t = OpenableTarget(Selected());
             if (t == null) return;
-            if (t.IsCloud)
-            {
-                string url = TargetSetup.WebUrl(t);
-                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-                catch (Exception ex) { UiUtil.Box(FindForm(), L.T("Die Webseite des Anbieters ließ sich nicht öffnen:") + "\r\n" + url + "\r\n\r\n" + ex.Message, "Ziel öffnen", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                return;
-            }
-            // Zeitreise: „aktuell“ zeigen (daneben „versionen“); Spiegel: der Zielordner, darin die erste Quelle
-            string root = t.Path ?? "";
             var job = Selected().Job;
-            string inner = t.Mode == StoreMode.Mirror
-                ? (job.Sources.Count > 0 ? Path.Combine(root, job.Sources[0].Name ?? "") : root)
-                : Path.Combine(root, TargetLayout.Current);
+            string root = t.Path ?? "";
             var status = Status;
-            if (status != null) status(L.F("Öffne {0} …", root));
-            // ein nicht verbundenes Netzlaufwerk kann lange brauchen: nicht im Oberflächen-Thread prüfen
+            if (!t.IsCloud && status != null) status(L.F("Öffne {0} …", root));
+            // was geöffnet wird, entscheidet BackupStatus.OpenTarget; die Ordnerabfrage (ein nicht verbundenes Netzlaufwerk kann
+            // lange brauchen) läuft nicht im Oberflächen-Thread
             Task.Run(() =>
             {
-                string open = null;
-                try { open = Directory.Exists(inner) ? inner : Directory.Exists(root) ? root : null; } catch (Exception) { }
+                var plan = BackupStatus.OpenTarget(job, t, Directory.Exists);
                 Post(() =>
                 {
-                    if (open == null)
+                    if (plan.Url != null)
+                    {
+                        try { Process.Start(new ProcessStartInfo(plan.Url) { UseShellExecute = true }); }
+                        catch (Exception ex) { UiUtil.Box(FindForm(), L.T("Die Webseite des Anbieters ließ sich nicht öffnen:") + "\r\n" + plan.Url + "\r\n\r\n" + ex.Message, "Ziel öffnen", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                        return;
+                    }
+                    if (plan.Path == null)
                     {
                         UiUtil.Box(FindForm(), L.F("Der Zielordner ist nicht erreichbar oder noch nicht angelegt: {0}", root), "Ziel öffnen", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    if (open == root)
+                    if (plan.Select) UiUtil.ShowInExplorer(plan.Path);
+                    else
                     {
-                        try { Process.Start(new ProcessStartInfo(@"explorer.exe", "\"" + root + "\"") { UseShellExecute = false }); } catch (Exception) { }
+                        try { Process.Start(new ProcessStartInfo(@"explorer.exe", "\"" + plan.Path + "\"") { UseShellExecute = false }); } catch (Exception) { }
                     }
-                    else UiUtil.ShowInExplorer(open);
                     if (status != null) status(L.T("Bereit"));
                 });
             });
@@ -734,11 +744,7 @@ namespace ToxArchiv
         void OpenAccounts()
         {
             // eine Anmeldung, die gerade ein Lauf erneuert, nicht gleichzeitig ändern
-            if (queue.Busy)
-            {
-                UiUtil.Box(FindForm(), "Eine Sicherung läuft – bitte warten oder abbrechen.", "Verbundene Konten", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+            if (queue.Busy) { ShowBackupRunning(FindForm(), "Verbundene Konten"); return; }
             using (var f = new AccountsForm()) f.ShowDialog(FindForm());
             Activate();
         }
@@ -749,11 +755,7 @@ namespace ToxArchiv
             if (e.ColumnIndex != CAction) return;
             var r = RowAt(e.RowIndex);
             if (r == null || r.Target == null || !r.Target.IsCloud || !BackupStatus.NeedsLogin(r.Status)) return;
-            if (queue.Busy)
-            {
-                UiUtil.Box(FindForm(), "Eine Sicherung läuft – bitte warten oder abbrechen.", "Neu anmelden", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+            if (queue.Busy) { ShowBackupRunning(FindForm(), "Neu anmelden"); return; }
             var t = r.Target;
             Account a = null;
             try { a = AccountStore.Load().Find(x => string.Equals(x.Remote, t.Remote, StringComparison.OrdinalIgnoreCase)); } catch (Exception) { }
@@ -812,62 +814,6 @@ namespace ToxArchiv
                     return Convert.ToString(grid.Rows[i].Cells[CState].Value);
             }
             return null;
-        }
-    }
-
-    /// <summary>Umschaltung [ Prüfen | Sichern ] oben im Hauptfenster (zwei gleich breite Schaltflächen).</summary>
-    internal sealed class ViewSwitch : FlowLayoutPanel
-    {
-        readonly RadioButton check = new RadioButton(), backup = new RadioButton();
-        static readonly Color Blue = Color.FromArgb(0, 70, 140);
-        /// <summary>Vom Nutzer umgeschaltet; true = „Sichern“.</summary>
-        public event Action<bool> Switched;
-        bool setting;
-
-        public ViewSwitch(ToolTip tip)
-        {
-            AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; WrapContents = false;
-            Margin = new Padding(0, 0, 0, 6); Padding = Padding.Empty;
-            var f = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            check.Text = L.T("Prüfen"); backup.Text = L.T("Sichern");
-            int w = Math.Max(TextRenderer.MeasureText(check.Text, f).Width, TextRenderer.MeasureText(backup.Text, f).Width) + 44;
-            foreach (var rb in new[] { check, backup })
-            {
-                rb.Appearance = Appearance.Button;
-                rb.FlatStyle = FlatStyle.Flat;
-                rb.FlatAppearance.BorderColor = Blue;
-                rb.FlatAppearance.CheckedBackColor = Blue;
-                rb.FlatAppearance.MouseOverBackColor = Color.FromArgb(220, 232, 245);
-                rb.Font = f;
-                rb.AutoSize = false;
-                rb.Size = new Size(w, f.Height + 12);
-                rb.TextAlign = ContentAlignment.MiddleCenter;
-                rb.Margin = Padding.Empty;
-                rb.Cursor = Cursors.Hand;
-                rb.CheckedChanged += delegate { Recolor(); if (!setting && rb.Checked) { var h = Switched; if (h != null) h(rb == backup); } };
-                Controls.Add(rb);
-            }
-            UiUtil.Hint(tip, check, "Ordner auf Archivprobleme prüfen und bereinigen – die bisherigen Bereiche ① bis ③.");
-            UiUtil.Hint(tip, backup, "Aufträge sichern: Ziele, Läufe, Verlauf und Warteschlange.");
-            check.Checked = true;
-            Recolor();
-        }
-
-        /// <summary>Ist „Sichern“ gewählt? Setzen löst Switched nicht aus.</summary>
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public bool Backup
-        {
-            get { return backup.Checked; }
-            set { setting = true; try { (value ? backup : check).Checked = true; } finally { setting = false; } Recolor(); }
-        }
-
-        void Recolor()
-        {
-            foreach (var rb in new[] { check, backup })
-            {
-                rb.ForeColor = rb.Checked ? Color.White : Blue;
-                rb.BackColor = rb.Checked ? Blue : Color.White;
-            }
         }
     }
 }

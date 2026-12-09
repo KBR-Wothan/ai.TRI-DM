@@ -1325,7 +1325,6 @@
 1992	The job has no target.
 1993	Its targets:
 1994	Only the job and its local state (snapshots and history) are deleted. The backups at the targets are kept.
-1995	A run of the job “{0}” has just started. Please wait or cancel it in the status bar, then delete again.
 1996	The job “{0}” is deleted.
 1997	The backups are kept at the targets:
 1998	These target folders stay bound to the deleted job. For a new job, please choose a new folder of its own for each target.
@@ -1351,3 +1350,13 @@
 2018	The log cannot be read:
 2019	Show in folder
 2020	Log …
+2021	not completed – the next run continues
+2022	planned:
+2023	1 file would be transferred as new
+2024	{0} would be transferred as new
+2025	1 changed file would be transferred
+2026	{0} changed files would be transferred
+2027	{0} deleted in the source
+2028	nothing to transfer
+2029	nothing was changed.
+2030	The cancelled run has not finished yet. Exit right away? The next run continues from there.

@@ -98,12 +98,13 @@ namespace ToxArchiv
         /// <summary>Kopie am Ziel (_archivemanager/protokolle/&lt;Stempel&gt;.txt) über den Zielzugriff (rclone). Null, wenn nichts
         /// zu schreiben ist: Spiegel (Protokolle nur lokal, damit der Spiegel eine genaue Kopie bleibt), Probelauf, kein
         /// Stempel (z. B. fremder Zielordner) oder ein Ergebnis, bei dem das Ziel nicht nutzbar ist (nicht erreichbar,
-        /// Anmeldung abgelaufen oder fehlt, Speicher voll, gesperrt, Lauf läuft bereits).
+        /// Anmeldung abgelaufen oder fehlt, Speicher voll, gesperrt, Lauf läuft bereits). Ebenso bei einem abgebrochenen
+        /// Lauf: Abbrechen soll sofort wirken, dieser rclone-Aufruf ließe sich nicht abbrechen (das Protokoll liegt lokal).
         /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
         public static string WriteTarget(RunReport r, BackupTarget t)
         {
             if (t.Mode == StoreMode.Mirror) return null;
-            if (r.DryRun || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
+            if (r.DryRun || r.Cancelled || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
             var fs = new TargetFs(t, Rclone.For(t));
             const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;
             // Ein früheres Protokoll gleichen Stempels (fortgesetzter Lauf, zwei Ziele) wird nie überschrieben.
