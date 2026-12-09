@@ -34,7 +34,7 @@ namespace ToxArchiv.Tests
         BackupJob MakeJob(params string[] targets)
         {
             var j = new BackupJob { Name = "Test" };
-            j.Sources.Add(src);
+            j.AddSource(src);
             int n = 0;
             foreach (string t in targets) j.Targets.Add(new BackupTarget { Name = "Z" + (++n), Path = t });
             JobStore.Save(new List<BackupJob> { j });
@@ -210,7 +210,7 @@ namespace ToxArchiv.Tests
             File.WriteAllText(Path.Combine(data, "jobs.json"), json);
             var jobs = JobStore.Load();
             Assert.Single(jobs);
-            Assert.Equal(@"D:\Archiv", jobs[0].Sources[0]);
+            Assert.Equal(@"D:\Archiv", jobs[0].Sources[0].Path);
             Assert.Equal(@"E:\Sicherung", jobs[0].Targets[0].Path);
         }
 
@@ -254,7 +254,7 @@ namespace ToxArchiv.Tests
             Assert.Equal(0, Cli("Test", out o));
 
             var b = new BackupJob { Name = "Zweiter" };
-            b.Sources.Add(Path.Combine(dir.Path, "quelle2", "Andere"));
+            b.AddSource(Path.Combine(dir.Path, "quelle2", "Andere"));
             b.Targets.Add(new BackupTarget { Name = "Z1", Path = z1 });
             JobStore.Save(new List<BackupJob> { a, b });
             var before = Directory.GetFiles(z1, "*", SearchOption.AllDirectories)

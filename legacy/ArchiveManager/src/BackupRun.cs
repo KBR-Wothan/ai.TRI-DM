@@ -673,13 +673,8 @@ namespace ToxArchiv
                 Rules = new ExcludeRules(job.Excludes, job.ExcludeJunk, null),
                 LastForDiff = new Dictionary<string, IndexEntry>(lastFiles, StringComparer.OrdinalIgnoreCase),
             };
-            var taken = new List<string>();
             foreach (var s in job.Sources)
-            {
-                var src = new Source { Root = Path.GetFullPath(s), Name = SourceScan.SourceName(s, taken) };
-                taken.Add(src.Name);
-                sc.Sources.Add(src);
-            }
+                sc.Sources.Add(new Source { Root = Path.GetFullPath(s.Path), Name = s.Name });
             Action<string> carry = pre =>
             {
                 foreach (var kv in lastFiles)
