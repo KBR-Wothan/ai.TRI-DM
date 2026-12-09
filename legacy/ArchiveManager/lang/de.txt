@@ -1500,3 +1500,31 @@
 1640	Netzlaufwerk
 1641	Ziel
 1642	quotaLimitReached
+1643	Zielordner fehlt oder ist nicht erreichbar: {0}
+1644	lsjson
+1645	--stat
+1646	--no-mimetype
+1647	~cssam-schreibtest-
+1648	copyto
+1649	deletefile
+1650	Zielordner ist nicht beschreibbar: {0} ({1})
+1651	--include
+1652	--max-depth
+1653	--files-only
+1654	--hash
+1655	--hash-type
+1656	sha256
+1657	--ignore-times
+1658	moveto
+1659	mkdir
+1660	sha1
+1661	md5
+1662	quickxor
+1663	hashsum
+1664	Path
+1665	Size
+1666	ModTime
+1667	IsDir
+1668	Hashes
+1669	cssam-
+1670	Verwaltungsname am Ziel darf nicht mit Leerzeichen oder Punkt enden: {0}
