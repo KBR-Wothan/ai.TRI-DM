@@ -103,7 +103,8 @@ namespace ToxArchiv
             return false;
         }
 
-        /// <summary>rclone-Filterzeilen: Muster, danach exakte Pfade; alles andere ist eingeschlossen.</summary>
+        /// <summary>rclone-Filterzeilen: Muster, danach exakte Pfade (Ordner mit '/' am Ende);
+        /// alles andere ist eingeschlossen.</summary>
         public List<string> ToRcloneFilter(IEnumerable<string> exactRelPaths)
         {
             var l = new List<string>();
@@ -121,7 +122,17 @@ namespace ToxArchiv
                 else { l.Add(line); l.Add(line + "/**"); }   // auch alles unterhalb eines getroffenen Ordners
             }
             if (exactRelPaths != null)
-                foreach (var r in exactRelPaths) l.Add("- /" + Escape(r));
+                foreach (var r in exactRelPaths)
+                {
+                    // Ordner (mit '/' am Ende): der Ordner samt allem darunter
+                    if (r.EndsWith("/")) { l.Add("- /" + Escape(r) + "**"); continue; }
+                    // rclone entfernt Leerraum am Zeilenende; als Zeichenklasse bleibt er Teil des Namens
+                    int end = r.Length;
+                    while (end > 0 && char.IsWhiteSpace(r[end - 1])) end--;
+                    var sb = new StringBuilder("- /").Append(Escape(r.Substring(0, end)));
+                    for (int i = end; i < r.Length; i++) sb.Append('[').Append(r[i]).Append(']');
+                    l.Add(sb.ToString());
+                }
             return l;
         }
 
