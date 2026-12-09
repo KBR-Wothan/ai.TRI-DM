@@ -68,6 +68,7 @@ Aufruf:
 - `dryrun=1`: Probelauf, es wird nichts geschrieben; das Protokoll listet die geplanten Änderungen.
 - `full=1`: Abgleichlauf (Ziel wird mit der Quelle abgeglichen). Ein Abgleich läuft auch von selbst, wenn noch kein lokaler Stand existiert oder ein abgebrochener Abgleich fortgesetzt wird.
 - Die Pfade der Protokolle werden auf stdout ausgegeben.
+- Jeder Auftrag braucht einen eigenen Zielordner: `_archivemanager\job.txt` hält fest, zu welchem Auftrag ein Ziel gehört; ein anderer Auftrag bricht dort ab (Rückgabewert 13), ohne etwas zu verändern.
 
 Rückgabewerte:
 
@@ -88,6 +89,7 @@ Aufbau des Ziels (die Ordnernamen sind immer deutsch):
 <Ziel>\_archivemanager\staende\         Stand je Lauf (welche Datei zu welchem Stand gehörte)
 <Ziel>\_archivemanager\verschoben\      was ein Lauf nach versionen verschoben hat
 <Ziel>\_archivemanager\protokolle\      Protokoll je Lauf
+<Ziel>\_archivemanager\job.txt          zu welchem Auftrag das Ziel gehört
 <Ziel>\LIESMICH.txt                     Erklärung zum Wiederherstellen ohne Programm
 ```
 
