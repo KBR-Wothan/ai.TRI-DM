@@ -251,19 +251,25 @@ namespace ToxArchiv
             }
             var r = WithList(list, f => { args.Add(f); return Call(args); });
             if (r.ExitCode == 3) return NewMap();   // Wurzel fehlt (beim Auflisten der Ordner)
-            // Fehler, die rclone einer gesuchten Datei zuordnet (z. B. dort liegt ein Ordner: "is a directory not a
-            // file"), heißen: keine lesbare Datei – sie fehlt im Ergebnis. Erkannte Fehlerarten (Anmeldung …) und Fehler
-            // ohne Dateibezug sind ein Fehler des ganzen Aufrufs.
-            if (r.ExitCode != 0 && (RcloneErrors.Classify(r) != RcloneProblem.None || !Attributed(r, asked))) throw Fail(r);
+            if (r.ExitCode != 0 && !OnlyNoFile(r, asked)) throw Fail(r);
             return ToMap(r.StdOut, prefix);
         }
 
-        // Hat rclone jeden Fehler einer der gefragten Dateien zugeordnet?
-        static bool Attributed(RcloneResult r, HashSet<string> asked)
+        /// <summary>Heißen alle Fehler eines Stat-Aufrufs nur „dort liegt keine Datei“? Das gilt, wenn rclone jeden Fehler
+        /// einer gesuchten Datei zuordnet und die Meldung „fehlt“ oder „ist ein Ordner“ bedeutet (lokal z. B.
+        /// "--files-from failed to read file: is a directory not a file") – dann fehlt sie im Ergebnis. Jeder andere Fehler
+        /// (keine Berechtigung, Drosselung, Anmeldung …) ist ein Fehler des ganzen Aufrufs: Als „fehlt“ gelesen, würde
+        /// sonst eine Fassung am Ziel nicht versioniert, sondern überschrieben.</summary>
+        internal static bool OnlyNoFile(RcloneResult r, ICollection<string> asked)
         {
-            if (r.ErrorEntries.Count == 0) return false;
+            if (r.ErrorEntries.Count == 0 || RcloneErrors.Classify(r) != RcloneProblem.None) return false;
             foreach (var e in r.ErrorEntries)
+            {
+                string msg = e.Value ?? "";
                 if (!asked.Contains(e.Key ?? "")) return false;
+                if (msg.IndexOf("is a directory", StringComparison.OrdinalIgnoreCase) < 0
+                    && msg.IndexOf("not found", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            }
             return true;
         }
 

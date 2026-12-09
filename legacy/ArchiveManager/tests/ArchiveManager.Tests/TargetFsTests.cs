@@ -249,6 +249,40 @@ namespace ToxArchiv.Tests
             Assert.Equal(new[] { "x.txt" }, Sorted(fs.Stat("sub", new[] { "tief", "x.txt" }).Keys));
         }
 
+        // R20: Ein Fehler, den rclone einer gesuchten Datei zuordnet, heißt nur dann „fehlt“, wenn die Meldung „fehlt“ oder
+        // „ist ein Ordner“ bedeutet; jeder andere (Berechtigung, Drosselung …) ist ein Fehler des Aufrufs – sonst würde
+        // eine Fassung am Ziel überschrieben statt versioniert. Fehlerzeile synthetisch über den Testhaken von Rclone.
+        [Theory]
+        [InlineData("sub", "--files-from failed to read file: is a directory not a file", false)]
+        [InlineData("fehlt.txt", "object not found", false)]
+        [InlineData("x.txt", "permission denied", true)]
+        [InlineData("x.txt", "too_many_requests/..: Too many requests or write operations.", true)]
+        [InlineData("andere.txt", "object not found", true)]                    // Datei wurde nicht gesucht
+        [InlineData("", "failed to read directory entry", true)]               // ohne Dateibezug
+        public void Stat_ErrorAttributedToFile_OnlyNoFileCountsAsMissing(string obj, string msg, bool fails)
+        {
+            Make("x.txt", "x");
+            Make("sub/y.txt", "y");
+            var fs = Fs(true, out var rc);
+            rc.AfterRun = res =>
+            {
+                if (res.Args.Count == 0 || res.Args[0] != "lsjson") return res;
+                var f = new RcloneResult { ExitCode = 1, StdOut = res.StdOut };
+                f.Errors.Add(obj.Length > 0 ? obj + ": " + msg : msg);
+                f.ErrorEntries.Add(new KeyValuePair<string, string>(obj, msg));
+                if (obj.Length > 0) f.FailedRel.Add(obj);
+                return f;
+            };
+            var asked = new[] { "x.txt", "sub", "fehlt.txt" };
+            if (fails)
+            {
+                var ex = Assert.Throws<TargetException>(() => fs.Stat("", asked));
+                Assert.Equal(RcloneProblem.None, ex.Problem);
+                Assert.Contains(msg, ex.Message);
+            }
+            else Assert.Equal(new[] { "x.txt" }, Sorted(fs.Stat("", asked).Keys));
+        }
+
         [Fact]
         public void Stat_ManyFiles_Cloud_ListsOnlyTheirFolders_SameResult()
         {

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 
 namespace ToxArchiv
 {
@@ -11,27 +12,46 @@ namespace ToxArchiv
     /// </summary>
     public static class RunLock
     {
+        /// <summary>IsHeld öffnet die Datei zum Prüfen für einen Augenblick. Damit ein Lauf, der genau dann beginnt, nicht
+        /// fälschlich „läuft bereits“ meldet, versucht TryAcquire es so oft erneut, im Abstand von RetryDelayMs.
+        /// (Gemessen: Eine Prüfschleife ohne Pause ließ 9 von 2000 einzelnen Versuchen scheitern.)</summary>
+        internal static int Retries = 3, RetryDelayMs = 100;
+
         static string FilePath { get { return Path.Combine(BackupPaths.DataDir, "sicherung.lock"); } }
 
         /// <summary>Holt die Sperre; Dispose gibt sie wieder frei. null, wenn ein anderer Lauf sie hält – auch einer im
-        /// selben Prozess.</summary>
+        /// selben Prozess. Legt den Datenordner an, falls er fehlt.</summary>
         public static IDisposable TryAcquire()
         {
-            try
+            for (int i = 0; ; i++)
             {
-                return new FileStream(FilePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            }
-            catch (IOException ex) when ((ex.HResult & 0xFFFF) == 32 || (ex.HResult & 0xFFFF) == 33)
-            {
-                // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: ein anderer Lauf hält die Sperre
-                return null;
+                var f = TryOpen();
+                if (f != null || i >= Retries) return f;
+                Thread.Sleep(RetryDelayMs);
             }
         }
 
-        /// <summary>Hält gerade ein Lauf die Sperre? (Nur eine Momentaufnahme: Wer laufen will, nimmt TryAcquire.)</summary>
+        /// <summary>Hält gerade ein Lauf die Sperre? Nur eine Momentaufnahme mit einem einzigen Versuch: Prüfen zwei
+        /// gleichzeitig, kann eine Prüfung kurz „gehalten“ sehen (dann wartet der Aufrufer nur länger). Wer laufen will,
+        /// nimmt TryAcquire.</summary>
         public static bool IsHeld()
         {
-            using (var l = TryAcquire()) return l == null;
+            using (var f = TryOpen()) return f == null;
+        }
+
+        static FileStream TryOpen()
+        {
+            string path = FilePath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException ex) when ((ex.HResult & 0xFFFF) == 32 || (ex.HResult & 0xFFFF) == 33)
+            {
+                // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: ein anderer Lauf (oder eine Prüfung) hält sie
+                return null;
+            }
         }
     }
 }
