@@ -814,3 +814,56 @@
 1255	On: names that cannot be shortened enough with the abbreviation list, dates and filler words are not simply cut off but shortened meaningfully by Claude (Anthropic).\nThe program asks before sending. Only these names and the name of the respective folder are sent – no file contents, no full paths. Every suggestion is checked by the program and appears in the preview with “AI” in the “Source” column.\nRequirement: an API key from Anthropic (gear icon). Billing is through that account.
 1260	1 name could not be shortened enough with the rules and was cut off at the end (column “Source”: “Truncated”) – please check it.
 1261	1 suggestion comes from Claude (column “Source”: “AI”) – please check it particularly carefully.
+1278	Folder not readable: {0} ({1})
+1279	Reading source …
+1296	{0} of {1} transferred
+1297	Sync
+1298	regular
+1299	Dry run
+1300	CSS ArchiveManager – Backup log
+1301	Job: {0}
+1302	Target: {0}
+1303	Start: {0}
+1304	End: {0}
+1305	Duration: {0}
+1307	Type: {0}
+1308	new: {0}
+1309	changed: {0}
+1310	versioned: {0}
+1311	deleted: {0}
+1312	skipped: {0}
+1313	online only: {0}
+1314	Data volume: {0}
+1315	Planned changes:
+1316	  … and {0} more
+1317	Warnings ({0}):
+1318	Errors ({0}):
+1319	Result: {0}
+1320	No problems
+1321	With warnings
+1322	Target not reachable
+1323	Failed
+1328	The job file cannot be read: {0} ({1})
+1329	Job not found: {0}
+1331	Target not found: {0}
+1332	rclone is missing: {0}
+1335	Log not written: {0}
+1336	Log not written at the target: {0}
+1349	Target not reachable: {0} ({1})
+1350	invalid path
+1351	Cancelled.
+1353	Moving changed and deleted files to versions …
+1356	File not transferred: {0}
+1357	Transferring files …
+1362	File in “aktuell” cannot be removed, sync cancelled: {0} ({1})
+1363	Making the target match the source …
+1369	rclone reports errors while syncing “{0}”: {1}
+1371	The expected version is missing in “aktuell” and is not in the state: {0}
+1372	Deletion pending, the file stays in “aktuell” until the next run: {0}
+1373	Source not readable, its previous state is kept: {0} ({1})
+1374	The previous version is missing at the target and cannot be versioned: {0}
+1375	Previous version not versioned, it stays in “aktuell”: {0}
+1377	State at the target not readable: {0} ({1})
+1378	Writing state …
+1382	rclone reports an error ({0}): {1}
+1383	no message

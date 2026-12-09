@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ToxArchiv
+{
+    /// <summary>Protokoll eines Sicherungslaufs: Text, lokale Ablage und Kopie am Ziel.</summary>
+    public static class BackupLog
+    {
+        const int MaxPlanned = 1000;
+        // Mit Byte-Order-Mark, damit der Editor von Windows die Umlaute sicher erkennt
+        static readonly Encoding Utf8 = new UTF8Encoding(true);
+
+        /// <summary>Der Protokolltext in der aktuellen Sprache der Oberfläche.</summary>
+        public static string Format(RunReport r)
+        {
+            var sb = new StringBuilder();
+            Action<string> line = s => sb.Append(s).Append("\r\n");
+            string kind = r.Full ? L.T("Abgleich") : L.T("regulär");
+            if (r.DryRun) kind = L.T("Probelauf") + " (" + kind + ")";
+            TimeSpan dur = r.End >= r.Start ? r.End - r.Start : TimeSpan.Zero;
+
+            line(L.T("CSS ArchiveManager – Sicherungsprotokoll"));
+            line(L.F("Job: {0}", r.JobName));
+            line(L.F("Ziel: {0}", r.TargetName));
+            line(L.F("Beginn: {0}", r.Start.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
+            line(L.F("Ende: {0}", r.End.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
+            line(L.F("Dauer: {0}", ((int)dur.TotalHours).ToString("00") + dur.ToString("\\:mm\\:ss")));
+            line(L.F("Art: {0}", kind));
+            line("");
+            line(L.F("neu: {0}", r.New));
+            line(L.F("geändert: {0}", r.Changed));
+            line(L.F("versioniert: {0}", r.Versioned));
+            line(L.F("gelöscht: {0}", r.Deleted));
+            line(L.F("übersprungen: {0}", r.Skipped));
+            line(L.F("nur online: {0}", r.Online));
+            line(L.F("Datenmenge: {0}", Fmt.Size(r.Bytes)));
+
+            if (r.Planned.Count > 0)
+            {
+                line("");
+                line(L.T("Geplante Änderungen:"));
+                foreach (string s in r.Planned.Take(MaxPlanned)) line("  " + s);
+                if (r.Planned.Count > MaxPlanned) line(L.F("  … und {0} weitere", r.Planned.Count - MaxPlanned));
+            }
+            if (r.Warnings.Count > 0)
+            {
+                line("");
+                line(L.F("Warnungen ({0}):", r.Warnings.Count));
+                foreach (string s in r.Warnings) line("  " + s);
+            }
+            if (r.Errors.Count > 0)
+            {
+                line("");
+                line(L.F("Fehler ({0}):", r.Errors.Count));
+                foreach (string s in r.Errors) line("  " + s);
+            }
+            line("");
+            line(L.F("Ergebnis: {0}", ResultText(r.Result)));
+            return sb.ToString();
+        }
+
+        public static string ResultText(RunResult res)
+        {
+            switch (res)
+            {
+                case RunResult.Ok: return L.T("Fehlerfrei");
+                case RunResult.Warnings: return L.T("Mit Warnungen");
+                case RunResult.TargetUnreachable: return L.T("Ziel nicht erreichbar");
+                default: return L.T("Fehlgeschlagen");
+            }
+        }
+
+        /// <summary>Schreibt das Protokoll nach &lt;DataDir&gt;\protokolle\&lt;jobId&gt;\&lt;Stempel&gt;.txt und gibt den Pfad zurück.</summary>
+        public static string WriteLocal(RunReport r)
+        {
+            string dir = Path.Combine(BackupPaths.DataDir, "protokolle", Safe(r.JobId, "job"));
+            return Write(dir, StampOf(r), r);
+        }
+
+        /// <summary>Kopie am Ziel (&lt;Ziel&gt;\_archivemanager\protokolle\&lt;Stempel&gt;.txt). Null, wenn nichts zu schreiben ist
+        /// (Probelauf, Ziel nicht erreichbar, kein Stempel).</summary>
+        public static string WriteTarget(RunReport r, string targetPath)
+        {
+            if (r.DryRun || r.Result == RunResult.TargetUnreachable || string.IsNullOrEmpty(r.Stamp)) return null;
+            string dir = Path.Combine(Path.GetFullPath(targetPath), TargetLayout.Meta, TargetLayout.Logs);
+            return Write(dir, r.Stamp, r);
+        }
+
+        static string StampOf(RunReport r)
+        {
+            return string.IsNullOrEmpty(r.Stamp) ? r.Start.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture) : r.Stamp;
+        }
+
+        // Dateiname ohne Pfadzeichen
+        static string Safe(string s, string fallback)
+        {
+            if (string.IsNullOrEmpty(s)) return fallback;
+            foreach (char c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+            return s;
+        }
+
+        // Ein früheres Protokoll gleichen Stempels (fortgesetzter Lauf, zwei Ziele) wird nie überschrieben.
+        static string Write(string dir, string stamp, RunReport r)
+        {
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, stamp + ".txt");
+            for (int n = 2; File.Exists(path); n++) path = Path.Combine(dir, stamp + "_" + n + ".txt");
+            string tmp = path + ".tmp";
+            File.WriteAllText(tmp, Format(r), Utf8);
+            File.Move(tmp, path);
+            return path;
+        }
+    }
+
+    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 13 / 14 / 3 / 4 / 5.</summary>
+    public static class BackupCli
+    {
+        public static int Run(string jobName, IDictionary<string, string> kv)
+        {
+            Func<string, string> get = k => { string v; return kv.TryGetValue(k, out v) ? v : null; };
+            string data = get("data");
+            if (!string.IsNullOrEmpty(data)) BackupPaths.DataDirOverride = data;
+
+            BackupJob job;
+            try { job = JobStore.Find(jobName); }
+            catch (Exception ex)
+            {
+                // kaputte jobs.json (JsonException u. a.) verständlich melden
+                Console.Error.WriteLine(L.F("Die Jobdatei ist nicht lesbar: {0} ({1})", Path.Combine(BackupPaths.DataDir, "jobs.json"), ex.Message));
+                return 5;
+            }
+            if (job == null)
+            {
+                Console.Error.WriteLine(L.F("Job nicht gefunden: {0}", jobName));
+                return 3;
+            }
+
+            var targets = job.Targets;
+            string only = get("ziel");
+            if (!string.IsNullOrEmpty(only))
+            {
+                targets = job.Targets.Where(t => string.Equals(t.Id, only, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(t.Name, only, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (targets.Count == 0)
+                {
+                    Console.Error.WriteLine(L.F("Ziel nicht gefunden: {0}", only));
+                    return 3;
+                }
+            }
+            if (!File.Exists(BackupPaths.Rclone))
+            {
+                Console.Error.WriteLine(L.F("rclone fehlt: {0}", BackupPaths.Rclone));
+                return 4;
+            }
+
+            bool full = get("full") == "1", dry = get("dryrun") == "1";
+            int code = 0;
+            foreach (var t in targets)
+            {
+                var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress());
+                string local = null;
+                try { local = BackupLog.WriteLocal(rep); }
+                catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
+                string remote = null;
+                try { remote = BackupLog.WriteTarget(rep, t.Path); }
+                catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
+
+                Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
+                if (local != null) Console.WriteLine(local);
+                if (remote != null) Console.WriteLine(remote);
+
+                if (rep.Result == RunResult.TargetUnreachable) code = 14;
+                else if (rep.Result != RunResult.Ok && code != 14) code = 13;
+            }
+            return code;
+        }
+    }
+}
