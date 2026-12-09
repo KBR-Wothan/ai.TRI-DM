@@ -1504,10 +1504,7 @@
 1644	lsjson
 1645	--stat
 1646	--no-mimetype
-1647	~cssam-schreibtest-
 1648	copyto
-1649	deletefile
-1650	Zielordner ist nicht beschreibbar: {0} ({1})
 1651	--include
 1652	--max-depth
 1653	--files-only
