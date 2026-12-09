@@ -72,29 +72,9 @@ namespace ToxArchiv
         static Dictionary<string, Decision> decisions;
         /// <summary>Anzahl gelesener Wortdateien (für den Selbsttest „nur Geänderte neu lesen“).</summary>
         internal static int FilesRead;
-        /// <summary>Laufwerksbuchstabe („V:“) → Netzwerkpfad der Freigabe oder null; für Tests austauschbar.</summary>
-        internal static Func<string, string> DriveToUnc = NetworkDrive;
-
-        static readonly Dictionary<string, string> uncCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        [System.Runtime.InteropServices.DllImport("mpr.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        static extern int WNetGetConnection(string localName, StringBuilder remoteName, ref int length);
-
-        // verbundenes Netzlaufwerk → \\Server\Freigabe (je Programmlauf einmal nachgesehen)
-        static string NetworkDrive(string drive)
-        {
-            lock (uncCache)
-            {
-                string v;
-                if (uncCache.TryGetValue(drive, out v)) return v;
-                var sb = new StringBuilder(1024);
-                int len = sb.Capacity;
-                try { v = WNetGetConnection(drive, sb, ref len) == 0 ? sb.ToString() : null; }
-                catch (Exception) { v = null; }
-                uncCache[drive] = v;
-                return v;
-            }
-        }
+        /// <summary>Laufwerksbuchstabe („V:“) → Netzwerkpfad der Freigabe oder null (nur verbundene Laufwerke, je Programmlauf
+        /// einmal nachgesehen, siehe NetPath); für Tests austauschbar.</summary>
+        internal static Func<string, string> DriveToUnc = NetPath.CachedDrive;
 
         // ein Ordner hat genau eine Schreibweise: Netzlaufwerk als \\Server\Freigabe\…, ohne \ am Ende
         static string Canon(string root)

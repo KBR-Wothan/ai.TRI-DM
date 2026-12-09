@@ -13,7 +13,7 @@ namespace ToxArchiv
         static int Main(string[] args)
         {
             Settings.Load(Application.StartupPath);
-            // Testmodus: --shot <Ordner> <png> [Sprache] [settings|info|crit|critedit|status|…]  – speichert ein Bildschirmfoto und beendet sich
+            // Testmodus: --shot <Ordner> <png> [Sprache] [settings|info|crit|critedit|status|…] [data=<Testordner>]  – speichert ein Bildschirmfoto und beendet sich
             bool shot = args.Length >= 3 && args[0] == "--shot";
             // Dialog-Angabe "cachesave"/"cached": Test des Speicherns und Wiederladens der Befundliste (schreibt dann wirklich)
             if (shot && !(args.Length >= 5 && args[4].StartsWith("cache"))) Settings.ReadOnly = true;
@@ -30,16 +30,41 @@ namespace ToxArchiv
                 MessageBox.Show(L.T("Unerwarteter Fehler:") + "\r\n\r\n" + e.Exception.Message, "CSS ArchiveManager", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
             string forced = shot && args.Length >= 4 ? args[3] : null;
+            string shotMode = shot && args.Length >= 5 && !args[4].StartsWith(@"data=", StringComparison.OrdinalIgnoreCase) ? args[4] : null;
+            if (shot)
+            {
+                // Testdatenordner der Sicherung: data=<Ordner> (Aufträge, Konten, rclone-Konfiguration nur von dort)
+                string data = null;
+                for (int i = 3; i < args.Length; i++)
+                    if (args[i].StartsWith(@"data=", StringComparison.OrdinalIgnoreCase)) data = args[i].Substring(5);
+                if (!string.IsNullOrWhiteSpace(data)) BackupPaths.DataDirOverride = Path.GetFullPath(data);
+                else if (IsBackupShot(shotMode))
+                {
+                    // nie die echten Konten oder Aufträge des Benutzers in einem Bildschirmfoto
+                    Console.Error.WriteLine(@"--shot " + shotMode + @": data=<Testordner> fehlt");
+                    return 2;
+                }
+            }
             MainForm f;
             do
             {
                 // Sprache: gespeicherte Einstellung, sonst die Sprache von Windows
                 L.Init(forced ?? Settings.Get("Sprache", L.Detect()));
                 f = new MainForm();
-                if (shot) { f.AutoPath = args[1]; f.ShotFile = args[2]; f.ShotDialog = args.Length >= 5 ? args[4] : null; }
+                if (shot) { f.AutoPath = args[1]; f.ShotFile = args[2]; f.ShotDialog = shotMode; }
                 Application.Run(f);
             } while (f.RestartRequested);
             return 0;
+        }
+
+        /// <summary>Shot-Modi der Sicherung (Zielassistent, Konten, Auftragsfenster, Bereich „Sichern“, Vergleich): laufen nur
+        /// mit data=&lt;Testordner&gt;, damit ein Bildschirmfoto nie die echten Konten oder Aufträge des Benutzers zeigt.</summary>
+        internal static bool IsBackupShot(string mode)
+        {
+            if (string.IsNullOrEmpty(mode)) return false;
+            foreach (string m in new[] { @"ziel", @"konten", @"auftrag", @"sichern", @"vergleich" })
+                if (mode == m || mode.StartsWith(m + ":", StringComparison.Ordinal)) return true;
+            return false;
         }
 
         // Automatischer Modus ohne Oberfläche (für Tests und Skripte):

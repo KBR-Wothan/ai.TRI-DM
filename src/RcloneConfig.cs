@@ -28,7 +28,7 @@ namespace ToxArchiv
             var s = new ConfigStep();
             try
             {
-                using (var doc = JsonDocument.Parse((json ?? "").Trim()))
+                using (var doc = FirstObject(json))
                 {
                     var root = doc.RootElement;
                     if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
@@ -56,6 +56,18 @@ namespace ToxArchiv
             {
                 return Fail(L.T("rclone hat eine unverständliche Antwort geliefert."));
             }
+        }
+
+        // Das JSON-Objekt der Ausgabe. Nach einer Browser-Anmeldung (nicht automatisch prüfbar) könnte rclone davor oder
+        // danach eine Textzeile ausgeben: dann gilt das erste Objekt, das am Zeilenanfang beginnt; Text danach zählt nicht.
+        static JsonDocument FirstObject(string json)
+        {
+            string t = (json ?? "").Trim();
+            int i = t.StartsWith("{", StringComparison.Ordinal) ? 0 : t.IndexOf("\n{", StringComparison.Ordinal);
+            if (i < 0) return JsonDocument.Parse(t);   // kein Objekt: Fehler wie bisher (oder anderer JSON-Wert)
+            if (i > 0) i++;
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(t.Substring(i)));
+            return JsonDocument.ParseValue(ref reader);
         }
 
         internal static ConfigStep Fail(string error)
@@ -207,9 +219,15 @@ namespace ToxArchiv
         /// <summary>Namen aller Remotes der Konfiguration (leer, wenn sie nicht lesbar ist).</summary>
         public static List<string> Remotes()
         {
+            return TryRemotes() ?? new List<string>();
+        }
+
+        /// <summary>Wie Remotes, aber null, wenn rclone die Konfiguration nicht lesen konnte (keine Konten ≠ Fehler).</summary>
+        public static List<string> TryRemotes()
+        {
             var l = new List<string>();
             var r = Rclone.ForUser().Run(new List<string> { "listremotes" }, new Progress());
-            if (r.ExitCode != 0) return l;
+            if (r.ExitCode != 0) return null;
             foreach (string line in r.StdOut.Split('\n'))
             {
                 string t = line.Trim();
@@ -236,8 +254,12 @@ namespace ToxArchiv
 
         /// <summary>Beginnt die Einrichtung (rclone config create … --non-interactive) und liefert die erste Frage.
         /// preset nur für Werte ohne Geheimnis (sie stehen auf der Kommandozeile); Geheimes geht über Continue.
-        /// Bei Cloud-Typen wird die Konfiguration vorher verschlüsselt, damit nie ein Token im Klartext auf die Platte kommt.</summary>
-        public static ConfigStep Begin(string remote, string type, IDictionary<string, string> preset, Progress p)
+        /// Bei Cloud-Typen wird die Konfiguration vorher verschlüsselt, damit nie ein Token im Klartext auf die Platte kommt.
+        /// all (--all): rclone fragt zuerst die Optionen des Typs ab, die nicht in preset stehen – so kommt ein eigenes
+        /// Client-Geheimnis als Frage („client_secret“) und damit über Continue statt über die Kommandozeile (mit rclone
+        /// 1.76.0 geprüft: ohne --all fragt rclone es nie, bei Google nur nach „nein“ auf die Client-ID-Warnung). Danach
+        /// folgen die übrigen Optionen des Typs (z. B. region, scope), „config_fs_advanced“ und die gewohnten Fragen.</summary>
+        public static ConfigStep Begin(string remote, string type, IDictionary<string, string> preset, Progress p, bool all = false)
         {
             if (IsCloudType(type))
             {
@@ -246,6 +268,7 @@ namespace ToxArchiv
             }
             var args = new List<string> { "config", "create", remote, type };
             if (preset != null) foreach (var kv in preset) args.Add(kv.Key + "=" + kv.Value);
+            if (all) args.Add("--all");
             args.Add("--non-interactive");
             return Step(args, p, null);
         }

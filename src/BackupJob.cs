@@ -107,7 +107,8 @@ namespace ToxArchiv
             get
             {
                 if (!string.IsNullOrEmpty(RcloneOverride)) return RcloneOverride;
-                return System.IO.Path.Combine(System.Windows.Forms.Application.StartupPath, "tools", "rclone.exe");
+                // Ordner der exe (auch bei der veröffentlichten Einzeldatei), ohne Bezug zur Oberfläche
+                return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "rclone.exe");
             }
         }
 
