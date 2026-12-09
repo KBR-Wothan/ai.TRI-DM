@@ -1424,3 +1424,44 @@
 1559	unbekanntes Format
 1560	Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.
 1561	Im Zielordner liegt eine Sicherung ohne Job-Kennung – bitte einen eigenen Zielordner wählen.
+1562	--ask-password=false
+1563	RCLONE_CONFIG_PASS
+1564	State
+1565	Error
+1566	Option
+1567	Help
+1568	DefaultStr
+1569	Default
+1570	Exclusive
+1571	IsPassword
+1572	Required
+1573	Examples
+1574	Value
+1575	rclone hat eine unverständliche Antwort geliefert.
+1576	true
+1577	false
+1578	CSS ArchiveManager rclone
+1579	RCLONE_ENCRYPT_V0:
+1580	CSSAM_RCLONE_NEWPASS
+1581	rclone.pass
+1582	Das Kennwort der rclone-Konfiguration ist nicht lesbar.
+1583	config
+1584	encryption
+1585	set
+1586	--password-command
+1587	cmd /c echo %
+1588	Die rclone-Konfiguration ließ sich nicht verschlüsseln.
+1589	listremotes
+1590	create
+1591	--non-interactive
+1592	update
+1593	--continue
+1594	--state
+1595	--result
+1596	config_refresh_token=true
+1597	rclone ist fehlgeschlagen.
+1598	konten.json
+1599	dropbox
+1600	onedrive
+1601	drive
+1602	Kein Cloud-Ziel: 
