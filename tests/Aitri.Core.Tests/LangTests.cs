@@ -3,6 +3,14 @@ using Xunit;
 
 namespace Aitri.Core.Tests
 {
+    /// <summary>Tests, die die eingestellte Sprache (<see cref="L"/>, global) ändern oder von ihr abhängen, laufen nacheinander.</summary>
+    [CollectionDefinition(Name)]
+    public sealed class LanguageCollection
+    {
+        public const string Name = "Sprache";
+    }
+
+    [Collection(LanguageCollection.Name)]
     public class LangTests
     {
         [Fact]

@@ -20,3 +20,76 @@
 50	There is no Recycle Bin for this location
 51	Could not be moved to the Recycle Bin
 58	Does not fit in the Recycle Bin – delete permanently if you really want to.
+70	Command {0} is already registered.
+74	Navigation
+75	Panel
+76	Tabs
+77	View
+78	Selection
+79	Command line
+80	Application
+81	Favorite 1
+82	Favorite 2
+83	Favorite 3
+84	Favorite 4
+85	Favorite 5
+86	Favorite 6
+87	Favorite 7
+88	Favorite 8
+89	Favorite 9
+91	Open
+93	Parent folder
+95	Go to root
+97	Back
+99	Forward
+101	Refresh
+103	Drive left
+105	Drive right
+107	Quick jump
+109	Edit favorites
+112	Open in left panel
+114	Open in right panel
+116	Enter path
+118	Clear visit history
+119	Visit history cleared
+121	Switch panel
+123	Swap sides
+125	New tab
+127	Close tab
+129	Next tab
+131	Previous tab
+133	Show/hide hidden files
+135	Sort by name
+137	Sort by extension
+139	Sort by date
+141	Sort by size
+143	Choose columns
+145	Mark
+147	Mark by pattern
+151	Invert marks
+153	Mark all
+155	Unmark all
+158	Name to command line
+160	Path to command line
+162	Command palette
+164	Settings
+166	Key bindings
+168	Show jobs
+170	Exit
+175	Invalid key: {0}
+177	Ctrl
+178	Shift
+180	Empty key
+181	{0} is reserved for switching areas.
+184	The key bindings are not a JSON object.
+187	Unknown key binding template: {0}
+189	Enter
+191	Backspace
+194	Space
+196	Ins
+199	Del
+205	PgUp
+207	PgDn
+209	Home
+211	End
+230	Unmark by pattern

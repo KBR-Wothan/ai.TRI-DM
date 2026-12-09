@@ -67,3 +67,163 @@
 67	EB
 68	dd.MM.yyyy HH:mm
 69	yyyy-MM-dd HH:mm
+70	Befehl {0} ist schon registriert.
+71	Befehl 
+72	: Prüfung warf 
+73	 warf 
+74	Navigation
+75	Panel
+76	Tabs
+77	Ansicht
+78	Markierung
+79	Befehlszeile
+80	Programm
+81	Favorit 1
+82	Favorit 2
+83	Favorit 3
+84	Favorit 4
+85	Favorit 5
+86	Favorit 6
+87	Favorit 7
+88	Favorit 8
+89	Favorit 9
+90	nav.open
+91	Öffnen
+92	nav.parent
+93	Übergeordneter Ordner
+94	nav.root
+95	Zur Wurzel
+96	nav.back
+97	Zurück
+98	nav.forward
+99	Vor
+100	nav.refresh
+101	Neu laden
+102	nav.drivesLeft
+103	Laufwerk links
+104	nav.drivesRight
+105	Laufwerk rechts
+106	nav.quickJump
+107	Schnellsprung
+108	nav.favorites
+109	Favoriten bearbeiten
+110	nav.favorite
+111	nav.openInLeft
+112	Im linken Panel öffnen
+113	nav.openInRight
+114	Im rechten Panel öffnen
+115	nav.editPath
+116	Pfad eingeben
+117	history.clear
+118	Besuchsverlauf löschen
+119	Besuchsverlauf gelöscht
+120	panel.switch
+121	Panel wechseln
+122	panel.swap
+123	Seiten tauschen
+124	tab.new
+125	Neuer Tab
+126	tab.close
+127	Tab schließen
+128	tab.next
+129	Nächster Tab
+130	tab.prev
+131	Voriger Tab
+132	view.hidden
+133	Versteckte Dateien ein/aus
+134	view.sortName
+135	Nach Name sortieren
+136	view.sortExt
+137	Nach Endung sortieren
+138	view.sortDate
+139	Nach Datum sortieren
+140	view.sortSize
+141	Nach Größe sortieren
+142	view.columns
+143	Spalten wählen
+144	sel.toggle
+145	Markieren
+146	sel.pattern
+147	Nach Muster markieren
+148	sel.unpattern
+150	sel.invert
+151	Markierung umkehren
+152	sel.all
+153	Alles markieren
+154	sel.none
+155	Nichts markieren
+156	cmdline.focus
+157	cmdline.insertName
+158	Namen in Befehlszeile
+159	cmdline.insertPath
+160	Pfad in Befehlszeile
+161	app.palette
+162	Befehlspalette
+163	app.settings
+164	Einstellungen
+165	app.keymap
+166	Tastenbelegung
+167	app.queue
+168	Aufträge anzeigen
+169	app.quit
+170	Beenden
+171	Ctrl
+172	Alt
+173	Shift
+174	Meta
+175	Ungültige Tastenangabe: {0}
+176	Cmd
+177	Strg
+178	Umschalt
+179	Win
+180	Leere Taste
+181	{0} ist für die Bereichsumschaltung reserviert.
+182	template
+183	overrides
+184	Die Tastenbelegung ist kein JSON-Objekt.
+185	commander
+186	mac
+187	Unbekannte Vorlage für die Tastenbelegung: {0}
+188	Enter
+189	Eingabe
+190	Back
+191	Rücktaste
+192	Tab
+193	Space
+194	Leertaste
+195	Insert
+196	Einfg
+197	Ins
+198	Delete
+199	Entf
+200	Left
+201	Right
+202	Up
+203	Down
+204	PageUp
+205	Bild↑
+206	PageDown
+207	Bild↓
+208	Home
+209	Pos1
+210	End
+211	Ende
+212	Add
+213	Num +
+214	Subtract
+215	Num -
+216	Multiply
+217	Num *
+218	OemPipe
+219	OemComma
+220	OemPeriod
+221	OemPlus
+222	OemMinus
+223	OemOpenBrackets
+224	OemCloseBrackets
+225	Escape
+226	Esc
+227	PanelTab: Visited-Handler warf 
+228	PanelTab: Ordnerüberwachung warf 
+229	PanelTab: Changed-Handler warf 
+230	Markierung aufheben

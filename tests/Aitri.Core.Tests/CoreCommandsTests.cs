@@ -1,0 +1,515 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Aitri.Core.Tests
+{
+    public class CoreCommandsTests
+    {
+        static readonly string Root = Path.Combine(Path.GetTempPath(), "aitri-fake-cmd");
+        static string P(params string[] parts) => parts.Aggregate(Root, FsPath.Combine);
+        static FileEntry F(string n) => FakeFileSystem.File(n);
+        static FileEntry D(string n) => FakeFileSystem.Dir(n);
+        static KeyChord K(string s) => KeyChord.Parse(s);
+
+        static string[] Names(PanelTab t) => t.View.Visible.Where(i => !i.IsParent).Select(i => i.Entry.Name).ToArray();
+
+        sealed class Env
+        {
+            public required Workspace Ws;
+            public required CommandRegistry R;
+            public required CommandContext C;
+            public required FakeUiHost Ui;
+            public required AppServices S;
+            public PanelTab Left => Ws.Left.Active;
+            public PanelTab Right => Ws.Right.Active;
+            public Task<bool> Run(string id) => R.ExecuteAsync(id, C);
+        }
+
+        /// <summary>Links P("L") (Ordner "sub", Dateien "a.txt", "b.txt"), rechts P("R"); beide fertig geladen, links aktiv.</summary>
+        static async Task<Env> Setup(Action<FakeFileSystem>? more = null)
+        {
+            var fs = new FakeFileSystem()
+                .AddDir(P("L"), D("sub"), F("a.txt"), F("b.txt"))
+                .AddDir(P("L", "sub"), F("s1"), F("s2"))
+                .AddDir(P("R"), F("r1"))
+                .AddDir(P("Leer"));
+            more?.Invoke(fs);
+            var p = new FakePlatform(fs);
+            var ws = new Workspace(p, P("L"));
+            await ws.Left.Active.NavigateAsync(P("L"));
+            await ws.Right.Active.NavigateAsync(P("R"));
+            var ui = new FakeUiHost();
+            var s = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = KeyMap.FromTemplate("commander") };
+            var r = new CommandRegistry();
+            CoreCommands.Register(r);
+            return new Env { Ws = ws, R = r, Ui = ui, S = s, C = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = s } };
+        }
+
+        /// <summary>Wartet, bis kein Tab mehr lädt (neue Tabs laden im Hintergrund).</summary>
+        static async Task Settle(Env e)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (e.Ws.Left.Tabs.Concat(e.Ws.Right.Tabs).Any(t => t.State is LoadState.Loading or LoadState.Slow))
+            {
+                if (sw.ElapsedMilliseconds > 10000) throw new TimeoutException("Tabs laden noch");
+                await Task.Delay(5, TestContext.Current.CancellationToken);
+            }
+        }
+
+        // ---- Navigation ----
+
+        [Fact]
+        public async Task NavOpen_OnFile_OpensWithDefaultProgram()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            Assert.True(await e.Run("nav.open"));
+            Assert.Equal(new[] { P("L", "a.txt") }, ((FakeShell)e.C.Platform.Shell).Opened);
+            Assert.Equal(P("L"), e.Left.Path);
+        }
+
+        [Fact]
+        public async Task NavOpen_OnFolder_Navigates()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("sub"));
+            Assert.True(await e.Run("nav.open"));
+            Assert.Equal(P("L", "sub"), e.Left.Path);
+            Assert.Equal(new[] { "s1", "s2" }, Names(e.Left));
+            Assert.Empty(e.Ui.Notes);
+        }
+
+        [Fact]
+        public async Task NavOpen_OnParentRow_GoesUp_CursorOnLeftFolder()
+        {
+            var e = await Setup();
+            await e.Left.NavigateAsync(P("L", "sub"));
+            e.Left.View.Cursor = 0;
+            Assert.True(e.Left.View.Current!.IsParent);
+            Assert.True(await e.Run("nav.open"));
+            Assert.Equal(P("L"), e.Left.Path);
+            Assert.Equal("sub", e.Left.View.Current!.Entry.Name);
+        }
+
+        [Fact]
+        public async Task NavParent_WithFilter_DeletesFilterCharFirst()
+        {
+            var e = await Setup();
+            await e.Left.NavigateAsync(P("L", "sub"));
+            var back = K("Back");
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(e.Left.View, default, "s"));
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(e.Left.View, default, "1"));
+            Assert.Equal("s1", e.Left.View.Filter);
+
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(e.Left.View, back, null));
+            Assert.Equal("s", e.Left.View.Filter);
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(e.Left.View, back, null));
+            Assert.Equal("", e.Left.View.Filter);
+            Assert.Equal(P("L", "sub"), e.Left.Path);
+
+            Assert.Equal(TypeAheadResult.GoParent, TypeAhead.Handle(e.Left.View, back, null));
+            Assert.Equal("nav.parent", e.S.Keys.Lookup(back));
+            Assert.True(await e.Run("nav.parent"));
+            Assert.Equal(P("L"), e.Left.Path);
+            Assert.Equal("sub", e.Left.View.Current!.Entry.Name);
+        }
+
+        [Fact]
+        public async Task NavParent_AtRoot_NotAvailable()
+        {
+            string root = FsPath.Root(P("L"));
+            var e = await Setup(fs => fs.AddDir(root, D("x")));
+            await e.Left.NavigateAsync(root);
+            Assert.Equal(root, e.Left.Path);
+            Assert.False(e.R.CanExecute("nav.parent", e.C));
+            Assert.False(await e.Run("nav.parent"));
+            Assert.False(e.R.CanExecute("nav.root", e.C));
+        }
+
+        [Fact]
+        public async Task NavRoot_GoesToRoot()
+        {
+            var e = await Setup(fs => fs.AddDir(FsPath.Root(P("L")), D("x")));
+            Assert.True(await e.Run("nav.root"));
+            Assert.Equal(FsPath.Root(P("L")), e.Left.Path);
+        }
+
+        [Fact]
+        public async Task NavBackForward_FollowHistory()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("sub"));
+            await e.Run("nav.open");
+            Assert.True(await e.Run("nav.back"));
+            Assert.Equal(P("L"), e.Left.Path);
+            Assert.True(await e.Run("nav.forward"));
+            Assert.Equal(P("L", "sub"), e.Left.Path);
+            Assert.False(e.R.CanExecute("nav.forward", e.C));
+        }
+
+        [Fact]
+        public async Task Favorite3_NavigatesToItsPath()
+        {
+            var e = await Setup();
+            e.S.Favorites.Items.Add(new Favorite("Rechts", P("R"), 3));
+            e.S.Favorites.Items.Add(new Favorite("Ohne Taste", P("L", "sub"), null));
+            Assert.True(await e.Run("nav.favorite3"));
+            Assert.Equal(P("R"), e.Left.Path);
+            Assert.Equal(new[] { "r1" }, Names(e.Left));
+            Assert.False(e.R.CanExecute("nav.favorite4", e.C));
+            Assert.False(await e.Run("nav.favorite4"));
+        }
+
+        [Fact]
+        public async Task QuickJump_PickedPath_NavigatesAndRecordsVisit()
+        {
+            var e = await Setup();
+            var now = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
+            VisitWiring.Attach(e.Ws, e.S.Visits, () => now);
+            e.Ui.QuickJumpResult = P("L", "sub");
+
+            Assert.True(await e.Run("nav.quickJump"));
+
+            Assert.Equal(1, e.Ui.Count(nameof(IUiHost.PickQuickJumpAsync)));
+            Assert.Equal(P("L", "sub"), e.Left.Path);
+            var v = Assert.Single(e.S.Visits.All);
+            Assert.Equal(P("L", "sub"), v.Path);
+            Assert.Equal(1, v.Count);
+            Assert.Equal(now, v.LastUtc);
+        }
+
+        [Fact]
+        public async Task QuickJump_Cancelled_StaysPut()
+        {
+            var e = await Setup();
+            e.Ui.QuickJumpResult = null;
+            Assert.True(await e.Run("nav.quickJump"));
+            Assert.Equal(P("L"), e.Left.Path);
+        }
+
+        [Fact]
+        public async Task DrivesRight_PicksForRightSide_NavigatesRightAndActivatesIt()
+        {
+            var e = await Setup();
+            e.Ui.DriveResult = P("L", "sub");
+            Assert.True(await e.Run("nav.drivesRight"));
+            Assert.Equal(new[] { Side.Right }, e.Ui.DriveSides);
+            Assert.Equal(P("L", "sub"), e.Right.Path);
+            Assert.Equal(P("L"), e.Left.Path);
+            Assert.Equal(Side.Right, e.Ws.ActiveSide);
+        }
+
+        [Fact]
+        public async Task OpenInRight_OpensCursorFolderInRightPanel()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("sub"));
+            Assert.True(await e.Run("nav.openInRight"));
+            Assert.Equal(P("L", "sub"), e.Right.Path);
+            Assert.Equal(new[] { "s1", "s2" }, Names(e.Right));
+            Assert.Equal(P("L"), e.Left.Path);
+            Assert.Equal(Side.Left, e.Ws.ActiveSide);
+
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            Assert.False(e.R.CanExecute("nav.openInRight", e.C));
+        }
+
+        // ---- Panels und Tabs ----
+
+        [Fact]
+        public async Task PanelSwitch_And_Swap()
+        {
+            var e = await Setup();
+            var left = e.Left;
+            Assert.True(await e.Run("panel.switch"));
+            Assert.Equal(Side.Right, e.Ws.ActiveSide);
+            Assert.True(await e.Run("panel.swap"));
+            Assert.Same(left, e.Right);
+        }
+
+        [Fact]
+        public async Task Tabs_NewCloseNextPrev()
+        {
+            var e = await Setup();
+            Assert.False(e.R.CanExecute("tab.close", e.C));
+            Assert.False(e.R.CanExecute("tab.next", e.C));
+            Assert.True(await e.Run("tab.new"));
+            await Settle(e);
+            Assert.Equal(2, e.Ws.Left.Tabs.Count);
+            Assert.Equal(1, e.Ws.Left.ActiveIndex);
+            Assert.Equal(P("L"), e.Left.Path);
+            Assert.True(await e.Run("tab.next"));
+            Assert.Equal(0, e.Ws.Left.ActiveIndex);
+            Assert.True(await e.Run("tab.prev"));
+            Assert.Equal(1, e.Ws.Left.ActiveIndex);
+            Assert.True(await e.Run("tab.close"));
+            Assert.Single(e.Ws.Left.Tabs);
+        }
+
+        [Fact]
+        public async Task ViewHidden_TogglesAllTabsOfBothSides()
+        {
+            var e = await Setup(fs => fs.Add(P("L"), new FileEntry { Name = "geheim", Kind = EntryKind.File, IsHidden = true }));
+            await e.Left.RefreshAsync();
+            Assert.DoesNotContain("geheim", Names(e.Left));
+            Assert.True(await e.Run("view.hidden"));
+            Assert.Contains("geheim", Names(e.Left));
+            Assert.True(e.Right.View.ShowHidden);
+            Assert.True(await e.Run("view.hidden"));
+            Assert.False(e.Left.View.ShowHidden);
+            Assert.False(e.Right.View.ShowHidden);
+        }
+
+        [Fact]
+        public async Task ViewSort_SetsKey_RepeatReverses()
+        {
+            var e = await Setup();
+            Assert.True(await e.Run("view.sortSize"));
+            Assert.Equal(SortKey.Size, e.Left.View.Sort);
+            Assert.False(e.Left.View.Descending);
+            Assert.True(await e.Run("view.sortSize"));
+            Assert.True(e.Left.View.Descending);
+            Assert.True(await e.Run("view.sortDate"));
+            Assert.Equal(SortKey.Modified, e.Left.View.Sort);
+            Assert.True(await e.Run("view.sortExt"));
+            Assert.Equal(SortKey.Ext, e.Left.View.Sort);
+            Assert.True(await e.Run("view.sortName"));
+            Assert.Equal(SortKey.Name, e.Left.View.Sort);
+        }
+
+        // ---- Markieren und Lostippen ----
+
+        [Fact]
+        public async Task SelToggle_MarksAndMovesDown()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            int at = e.Left.View.Cursor;
+            Assert.True(await e.Run("sel.toggle"));
+            Assert.True(e.Left.View.Visible[at].Marked);
+            Assert.Equal(at + 1, e.Left.View.Cursor);
+            Assert.Equal("b.txt", e.Left.View.Current!.Entry.Name);
+        }
+
+        [Fact]
+        public async Task Space_EmptyFilter_Marks_NonEmptyFilter_Appends()
+        {
+            var e = await Setup();
+            var v = e.Left.View;
+            Assert.True(v.TrySelect("a.txt"));
+            Assert.Equal(TypeAheadResult.Marked, TypeAhead.Handle(v, K("Space"), null));
+            Assert.Contains(v.Visible, i => i.Entry.Name == "a.txt" && i.Marked);
+            Assert.Equal("b.txt", v.Current!.Entry.Name);
+            Assert.Equal("", v.Filter);
+
+            // als Texteingabe kommt die Leertaste ebenso an
+            Assert.Equal(TypeAheadResult.Marked, TypeAhead.Handle(v, default, " "));
+            Assert.Contains(v.Visible, i => i.Entry.Name == "b.txt" && i.Marked);
+
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, default, "a"));
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, K("Space"), null));
+            Assert.Equal("a ", v.Filter);
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, default, " "));
+            Assert.Equal("a  ", v.Filter);
+        }
+
+        [Fact]
+        public async Task TypeAhead_Printable_Filters_Escape_Clears_CommandModifiersIgnored()
+        {
+            var e = await Setup();
+            var v = e.Left.View;
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, K("Shift+A"), "A"));
+            Assert.Equal(new[] { "a.txt" }, Names(e.Left));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Ctrl+A"), "a"));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Meta+A"), "a"));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, default, "\t"));
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, K("Ctrl+Alt+Q"), "@"));   // AltGr ist Text
+            Assert.Equal("A@", v.Filter);
+            Assert.Equal(TypeAheadResult.FilterChanged, TypeAhead.Handle(v, K("Escape"), null));
+            Assert.Equal("", v.Filter);
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Escape"), null));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Ctrl+P"), null));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Alt+D3"), null));   // Favoriten-Taste bleibt Befehl
+        }
+
+        [Fact]
+        public async Task TypeAhead_AltLetter_JumpsToNextMatch_WithoutFiltering()
+        {
+            var e = await Setup(fs => fs.Add(P("L"), F("b2.txt")));
+            await e.Left.RefreshAsync();
+            var v = e.Left.View;
+            v.Cursor = 0;
+            Assert.Equal(TypeAheadResult.Jumped, TypeAhead.Handle(v, K("Alt+B"), null));
+            string first = v.Current!.Entry.Name;
+            Assert.StartsWith("b", first);
+            Assert.Equal(TypeAheadResult.Jumped, TypeAhead.Handle(v, K("Alt+B"), null));
+            string second = v.Current!.Entry.Name;
+            Assert.StartsWith("b", second);
+            Assert.NotEqual(first, second);
+            Assert.Equal(TypeAheadResult.Jumped, TypeAhead.Handle(v, K("Alt+B"), null));   // am Ende wieder von vorn
+            Assert.Equal(first, v.Current!.Entry.Name);
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(v, K("Alt+Z"), null));
+            Assert.Equal("", v.Filter);
+        }
+
+        [Fact]
+        public async Task SelPattern_AsksAndMarks_Unpattern_Unmarks()
+        {
+            var e = await Setup();
+            e.Ui.PatternResult = "*.txt";
+            Assert.True(await e.Run("sel.pattern"));
+            Assert.Equal(new[] { true }, e.Ui.PatternModes);
+            Assert.Equal(new[] { "a.txt", "b.txt" }, e.Left.View.Visible.Where(i => i.Marked).Select(i => i.Entry.Name));
+            e.Ui.PatternResult = "b*";
+            Assert.True(await e.Run("sel.unpattern"));
+            Assert.Equal(new[] { "a.txt" }, e.Left.View.Visible.Where(i => i.Marked).Select(i => i.Entry.Name));
+            e.Ui.PatternResult = null;      // abgebrochen
+            Assert.True(await e.Run("sel.unpattern"));
+            Assert.Equal(new[] { "a.txt" }, e.Left.View.Visible.Where(i => i.Marked).Select(i => i.Entry.Name));
+        }
+
+        [Fact]
+        public async Task SelAllInvertNone()
+        {
+            var e = await Setup();
+            Assert.True(await e.Run("sel.all"));
+            Assert.Equal(3, e.Left.View.Visible.Count(i => i.Marked));
+            Assert.True(await e.Run("sel.invert"));
+            Assert.Equal(0, e.Left.View.Visible.Count(i => i.Marked));
+            Assert.True(await e.Run("sel.invert"));
+            Assert.True(await e.Run("sel.none"));
+            Assert.Equal(0, e.Left.View.Visible.Count(i => i.Marked));
+        }
+
+        [Fact]
+        public async Task EmptyFolder_SelectionAndCursorCommands_NotAvailable_NoThrow()
+        {
+            var e = await Setup();
+            await e.Left.NavigateAsync(P("Leer"));
+            e.Left.View.Cursor = 0;   // nur ".."
+            foreach (var id in new[] { "sel.toggle", "sel.all", "sel.none", "sel.invert", "sel.pattern", "sel.unpattern",
+                                       "cmdline.insertName", "cmdline.insertPath" })
+            {
+                Assert.False(e.R.CanExecute(id, e.C), id);
+                Assert.False(await e.Run(id), id);
+            }
+            Assert.Empty(e.Ui.Notes);
+
+            // gar keine Zeile (Wurzel ohne Einträge)
+            var view = new DirectoryView(StringComparer.OrdinalIgnoreCase);
+            Assert.Null(view.Current);
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(view, K("Space"), null));
+            Assert.Equal(TypeAheadResult.None, TypeAhead.Handle(view, K("Alt+A"), null));
+        }
+
+        // ---- Befehlszeile, Oberfläche ----
+
+        [Fact]
+        public async Task CmdlineInsert_NameAndPath_QuotedWhenNeeded()
+        {
+            var e = await Setup(fs => fs.Add(P("L"), F("mit leer.txt")));
+            await e.Left.RefreshAsync();
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            Assert.True(await e.Run("cmdline.insertName"));
+            Assert.True(e.Left.View.TrySelect("mit leer.txt"));
+            Assert.True(await e.Run("cmdline.insertName"));
+            Assert.True(await e.Run("cmdline.insertPath"));
+            Assert.True(await e.Run("cmdline.focus"));
+            Assert.Equal(new[] { "a.txt ", "\"mit leer.txt\" ", "\"" + P("L", "mit leer.txt") + "\" ", null }, e.Ui.CommandLineInserts);
+        }
+
+        [Theory]
+        [InlineData("app.palette", nameof(IUiHost.ShowPaletteAsync))]
+        [InlineData("app.settings", nameof(IUiHost.ShowSettingsAsync))]
+        [InlineData("app.keymap", nameof(IUiHost.ShowKeyMapAsync))]
+        [InlineData("app.queue", nameof(IUiHost.ShowQueueAsync))]
+        [InlineData("app.quit", nameof(IUiHost.QuitAsync))]
+        [InlineData("view.columns", nameof(IUiHost.ShowColumnsAsync))]
+        [InlineData("nav.favorites", nameof(IUiHost.EditFavoritesAsync))]
+        [InlineData("nav.editPath", nameof(IUiHost.FocusPathEditAsync))]
+        public async Task UiCommands_CallTheirHostMethod(string id, string call)
+        {
+            var e = await Setup();
+            Assert.True(await e.Run(id));
+            Assert.Equal(new[] { call }, e.Ui.Calls);
+        }
+
+        [Fact]
+        public async Task HistoryClear_ClearsVisits()
+        {
+            var e = await Setup();
+            Assert.False(e.R.CanExecute("history.clear", e.C));
+            e.S.Visits.Record(P("R"), DateTime.UtcNow);
+            Assert.True(await e.Run("history.clear"));
+            Assert.Empty(e.S.Visits.All);
+            Assert.Single(e.Ui.Notes);
+        }
+
+        // ---- Register ----
+
+        [Fact]
+        public async Task Recent_TracksLastExecuted()
+        {
+            var e = await Setup();
+            Assert.Empty(e.R.Recent);
+            await e.Run("panel.switch");
+            await e.Run("nav.refresh");
+            await e.Run("panel.switch");
+            Assert.Equal(new[] { "panel.switch", "nav.refresh" }, e.R.Recent);
+
+            Assert.False(await e.Run("tab.close"));            // nicht verfügbar: zählt nicht
+            Assert.False(await e.Run("gibt.es.nicht"));
+            Assert.True(await e.Run("app.palette"));            // nicht in der Palette: zählt nicht
+            Assert.Equal(new[] { "panel.switch", "nav.refresh" }, e.R.Recent);
+
+            string[] many = { "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.hidden", "view.columns",
+                              "app.settings", "app.keymap", "app.queue", "cmdline.focus", "nav.editPath" };
+            foreach (var id in many) Assert.True(await e.Run(id), id);
+            Assert.Equal(CommandRegistry.MaxRecent, e.R.Recent.Count);
+            Assert.Equal(many.Reverse().Take(CommandRegistry.MaxRecent), e.R.Recent);
+        }
+
+        [Fact]
+        public async Task Registry_Add_DuplicateId_Throws()
+        {
+            await Task.CompletedTask;
+            var r = new CommandRegistry();
+            r.Add(new CommandDef("x.y", "Test", "Test"), _ => true, _ => Task.CompletedTask);
+            Assert.Throws<ArgumentException>(() => r.Add(new CommandDef("x.y", "Test", "Test"), _ => true, _ => Task.CompletedTask));
+            Assert.Single(r.All);
+        }
+
+        [Fact]
+        public async Task Registry_ThrowingCommand_NotifiesError()
+        {
+            var e = await Setup();
+            e.R.Add(new CommandDef("test.boom", "Test", "Test"), _ => true, _ => throw new InvalidOperationException("kaputt"));
+            e.R.Add(new CommandDef("test.boomAsync", "Test", "Test"), _ => true, async _ => { await Task.Yield(); throw new InvalidOperationException("auch kaputt"); });
+            e.R.Add(new CommandDef("test.badCheck", "Test", "Test"), _ => throw new InvalidOperationException("Prüfung kaputt"), _ => Task.CompletedTask);
+            Assert.True(await e.Run("test.boom"));
+            Assert.True(await e.Run("test.boomAsync"));
+            Assert.False(e.R.CanExecute("test.badCheck", e.C));
+            Assert.Equal(new[] { ("kaputt", true), ("auch kaputt", true) }, e.Ui.Notes);
+        }
+
+        [Fact]
+        public async Task EveryCommand_ExecutesWithoutError_InLoadedFolder()
+        {
+            var e = await Setup();
+            e.S.Favorites.Items.Add(new Favorite("R", P("R"), 1));
+            int ran = 0;
+            foreach (var d in e.R.All)
+            {
+                if (!e.R.CanExecute(d.Id, e.C)) continue;
+                await e.Run(d.Id).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                await Settle(e);
+                ran++;
+            }
+            Assert.True(ran > 30, ran.ToString());
+            Assert.DoesNotContain(e.Ui.Notes, n => n.Error);
+        }
+    }
+}

@@ -141,7 +141,9 @@ namespace Aitri.Core.Tests
 
         public bool CanRecycle(string path) => false;
         public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
-        public void OpenWithDefault(string path) => throw new NotSupportedException();
+        /// <summary>Mit dem Standardprogramm geöffnete Pfade.</summary>
+        public List<string> Opened { get; } = new();
+        public void OpenWithDefault(string path) { lock (Opened) Opened.Add(path); }
         public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
         public byte[]? IconPng(string path, bool isDir, int size) => null;
         public IReadOnlyList<string> WhoLocks(string path) => Array.Empty<string>();
