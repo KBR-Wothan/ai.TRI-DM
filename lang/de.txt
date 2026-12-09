@@ -1884,3 +1884,75 @@
 2028	nichts zu übertragen
 2029	nichts wurde verändert.
 2030	Der abgebrochene Lauf ist noch nicht zu Ende. Sofort beenden? Der nächste Lauf setzt dort fort.
+2031	Vergleichen …
+2032	Zeigt Quelle und aktuellen Stand am gewählten Ziel nebeneinander: was gleich ist, was fehlt, was abweicht. Holt bei Bedarf einzelne Dateien vom Ziel in einen eigenen Ordner. Nur auf einer Zielzeile; ändert nichts.
+2033	Vergleichen
+2034	Vergleich: {0} → {1}
+2035	Neu einlesen  (Strg+R)
+2036	Liest Quellen und Ziel neu ein. Das Ergebnis ist eine Momentaufnahme; die Zeit steht links daneben.
+2037	Neu einlesen
+2038	Nur Unterschiede
+2039	Alle
+2040	Zeigt nur, was nicht übereinstimmt (dazu Ausgeschlossenes und Nur-online-Dateien), und Ordner mit Unterschieden darunter.
+2041	Zeigt alle Dateien und Ordner, auch die gleichen.
+2042	Kopie holen …  (F5)
+2043	Kopiert die markierten Dateien und Ordner (sonst die gewählte Zeile) vom Ziel in einen Ordner Ihrer Wahl – nicht in eine Quelle und nicht ins Ziel. Die Ordnerstruktur ab dem aktuellen Ordner bleibt erhalten; vorhandene Dateien werden nie überschrieben.
+2044	Abgleichlauf einreihen
+2045	Die Ansicht ändert nichts. Wer das Ziel an die Quelle angleichen will, reiht hier einen Abgleichlauf für dieses Ziel in die Warteschlange ein.
+2046	(die Quellen des Auftrags)
+2047	Keine Einträge – die Quellen sind leer und am Ziel liegt nichts.
+2048	Keine Unterschiede – das Ziel passt zur Quelle.
+2049	Leertaste/Einfg markiert mehrere Einträge.
+2050	1 Eintrag markiert
+2051	{0} Einträge markiert
+2052	Stand {0}
+2053	Lese Quellen und Ziel …
+2054	Einlesen abgebrochen – gezeigt wird weiter der vorige Stand.
+2055	Einlesen abgebrochen.
+2056	Bitte zuerst eine Datei oder einen Ordner wählen (Leertaste oder Einfg markiert mehrere).
+2057	Kopie holen
+2058	Davon liegt nichts am Ziel. „Kopie holen“ holt nur Dateien, die es am Ziel gibt.
+2059	Hole 1 Datei ({0}) nach {1} …
+2060	Hole {0} Dateien ({1}) nach {2} …
+2061	Ordner für die Kopie wählen (1 Datei, {0})
+2062	Ordner für die Kopien wählen ({0} Dateien, {1})
+2063	nicht in einer Quelle und nicht im Ziel
+2064	„Kopie holen“ abgebrochen – es wurde nichts abgelegt.
+2065	Jetzt neu anmelden?
+2066	„Kopie holen“ ist gescheitert – es wurde nichts abgelegt.
+2067	Abgleichlauf eingereiht. Ist er fertig, zeigt „Neu einlesen“ den neuen Stand.
+2068	Am Ziel war davon nichts (mehr) zu finden – es wurde nichts abgelegt.
+2069	1 Datei vom Ziel geholt nach:
+2070	{0} Dateien vom Ziel geholt nach:
+2071	Vorhandene Dateien wurden nicht überschrieben: Kopien mit schon vergebenem Namen tragen „ (2)“, „ (3)“ … im Namen.
+2072	Im Explorer zeigen
+2073	Prüfe das Ziel …
+2074	Quelle nicht lesbar: {0} ({1})
+2075	Lese Ziel: {0} …
+2076	→ nur Quelle
+2077	← nur Ziel
+2078	⊘ ausgeschlossen
+2079	☁ nur online
+2080	⚠ Quelle nicht lesbar
+2081	≠ verschieden
+2082	= gleich
+2083	⚠ 1 Unterschied
+2084	⚠ {0} Unterschiede
+2085	{0} gleich
+2086	{0} nur Quelle
+2087	{0} nur Ziel
+2088	{0} verschieden
+2089	{0} ausgeschlossen
+2090	{0} nur online
+2091	{0} nicht gelesen
+2092	Bitte einen vollständigen Ordnerpfad wählen.
+2093	Der Ordner liegt in der Quelle „{0}“. Kopien vom Ziel gehören nicht in eine Quelle – bitte einen Ordner außerhalb der Quellen und des Ziels wählen.
+2094	Der Ordner enthält die Quelle „{0}“. Bitte einen Ordner außerhalb der Quellen und des Ziels wählen, am besten einen neuen, leeren Ordner.
+2095	Der Ordner liegt im Ziel „{0}“. Bitte einen Ordner außerhalb der Quellen und des Ziels wählen.
+2096	Der Ordner enthält das Ziel „{0}“. Bitte einen Ordner außerhalb der Quellen und des Ziels wählen, am besten einen neuen, leeren Ordner.
+2097	Ungültiger Pfad: {0}
+2098	Diesen Ordner gibt es im Auftrag nicht: {0}
+2099	Der Ordner lässt sich nicht anlegen: {0} ({1})
+2100	Hole Dateien vom Ziel …
+2101	Die Datei lässt sich nicht ablegen: {0} ({1})
+2102	Quelle: {0}

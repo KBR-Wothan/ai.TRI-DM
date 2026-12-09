@@ -647,8 +647,9 @@ namespace ToxArchiv
             return new TargetException(RcloneErrors.Describe(r, p, target.Kind), p);
         }
 
-        // Dateiliste für --files-from-raw (UTF-8 ohne BOM, eine Zeile je Pfad, unverändert)
-        static T WithList<T>(IEnumerable<string> lines, Func<string, T> use)
+        // Dateiliste für --files-from-raw bzw. Filterdatei (UTF-8 ohne BOM, eine Zeile je Pfad, unverändert); auch für
+        // TargetCompare.Fetch
+        internal static T WithList<T>(IEnumerable<string> lines, Func<string, T> use)
         {
             string file = TempPath(".txt");
             var sb = new StringBuilder();
@@ -689,7 +690,7 @@ namespace ToxArchiv
 
         // Muster für rclone-Filter: Zeichen mit Bedeutung mit \ schützen. Ein Leerraum-Zeichen am Ende steht in [ ]:
         // rclone entfernt Leerraum am Zeilenende einer Filterdatei (mit 1.76.0 geprüft: "+ /flat/ENDE[ ]" findet "Ende ").
-        static string Glob(string s)
+        internal static string Glob(string s)
         {
             var sb = new StringBuilder();
             for (int i = 0; i < s.Length; i++)

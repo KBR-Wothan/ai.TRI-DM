@@ -5,7 +5,8 @@ using System.Windows.Forms;
 
 namespace ToxArchiv
 {
-    /// <summary>Hauptfenster, Teil: Testmodi (Bildschirmfotos) des Bereichs „Sichern“ – nur mit data=&lt;Testordner&gt;.</summary>
+    /// <summary>Hauptfenster, Teil: Testmodi (Bildschirmfotos) des Bereichs „Sichern“ und der Vergleichsansicht – nur mit
+    /// data=&lt;Testordner&gt;.</summary>
     public partial class MainForm
     {
         // ---------- Testmodi des Bereichs „Sichern“ ----------
@@ -20,6 +21,14 @@ namespace ToxArchiv
         ///   sichern:lauf      – Lauf über die Oberfläche mit diesem Auftrag: Probelauf, „Jetzt sichern“ mit „Abbrechen“ in der
         ///                       Statuszeile beim Übertragen, „Jetzt sichern“ (setzt fort), „Abgleichlauf“. Ergebnisse nach
         ///                       &lt;png&gt;.txt; Fotos &lt;png&gt; (am Ende) sowie …_probe.png, …_abgebrochen.png, …_laeuft.png.
+        ///   vergleich         – „Vergleichen …“ auf dem ersten Ziel dieses Auftrags: nach dem Einlesen ein Foto der Wurzel
+        ///                       (…_wurzel.png), dann hinein bis zum Ordner mit einer abweichenden Datei („Nur Unterschiede“).
+        ///   vergleich:alle    – ebenso mit dem Filter „Alle“.
+        ///   vergleich:tasten  – Bedienung mit den Tasten der Ansicht (Enter, Einfg, F5, Rücktaste, Tab, Strg+R; die Zeile wird
+        ///                       wie mit den Pfeiltasten gewählt): holt die abweichende Datei in &lt;png&gt;-holen, wo schon eine
+        ///                       gleichnamige liegt. Protokoll nach &lt;png&gt;.txt; Fotos &lt;png&gt;, …_markiert.png und
+        ///                       …_geholt.png (Meldung).
+        ///   vergleich:fehler  – „Vergleichen …“ auf dem ersten Cloud-Ziel (im Testordner ohne Anmeldung): Fehler im Fenster.
         /// </summary>
         void ShotBackup(string mode)
         {
@@ -84,6 +93,18 @@ namespace ToxArchiv
                 case @"sichern:lauf":
                     ShotBackupRun(local, stem, after, finish);
                     return;
+                case @"vergleich":
+                case @"vergleich:alle":
+                case @"vergleich:tasten":
+                    ShotCompare(mode, local, local != null ? local.Targets[0] : null, stem, after, finish);
+                    return;
+                case @"vergleich:fehler":
+                    {
+                        // erstes Cloud-Ziel: im Testordner ohne Anmeldung → Fehler im Fenster mit „Neu anmelden …“
+                        var cloud = backupView.TestJobs.SelectMany(j => j.Targets.Where(x => x.IsCloud).Select(x => new { j, x })).FirstOrDefault();
+                        ShotCompare(mode, cloud != null ? cloud.j : null, cloud != null ? cloud.x : null, stem, after, finish);
+                        return;
+                    }
                 default:
                     File.WriteAllText(ShotFile + @".txt", @"unbekannter Modus: " + mode);
                     finish();
@@ -185,6 +206,107 @@ namespace ToxArchiv
                     });
                 });
             });
+        }
+
+        /// <summary>vergleich, vergleich:alle, vergleich:tasten, vergleich:fehler – siehe ShotBackup. Öffnet die Ansicht über
+        /// denselben Weg wie der Knopf (BackupView.TestCompare) auf dem Ziel tg des Auftrags local.</summary>
+        void ShotCompare(string mode, BackupJob local, BackupTarget tg, string stem, Action<int, Action> after, Action finish)
+        {
+            var log = new System.Text.StringBuilder();
+            Action<string> say = s => log.AppendLine(DateTime.Now.ToString(@"HH:mm:ss.fff") + @"  " + s);
+            CompareForm cf = null;
+            bool over = false;
+            Action done = () =>
+            {
+                if (over) return;
+                over = true;
+                File.WriteAllText(ShotFile + @".txt", log.ToString());
+                if (cf != null && !cf.IsDisposed) cf.Close();
+                finish();
+            };
+            if (local == null || tg == null) { say(mode == @"vergleich:fehler" ? @"kein Cloud-Ziel im Testordner" : @"kein Auftrag mit nur lokalen, vorhandenen Zielen"); done(); return; }
+            after(10 * 60 * 1000, delegate { say(@"Zeitüberschreitung"); done(); });
+            backupView.WindowOpened += f =>
+            {
+                if (!(f is CompareForm) || cf != null) return;
+                cf = (CompareForm)f;
+                say(@"Fenster offen: " + cf.Text);
+                bool first = true;
+                cf.Loaded += delegate
+                {
+                    if (!first) return;
+                    first = false;
+                    say(@"Eingelesen: " + cf.TestState());
+                    after(500, delegate
+                    {
+                        if (mode == @"vergleich:tasten") { ShotCompareKeys(cf, stem, say, after, done); return; }
+                        if (mode == @"vergleich:fehler") { SaveDialogShot(cf, ShotFile); done(); return; }
+                        if (mode == @"vergleich") SaveDialogShot(cf, stem + @"_wurzel.png");
+                        if (mode == @"vergleich:alle") cf.TestShowAll(true);
+                        cf.TestOpenDiffFolder();
+                        say(@"Ordner mit Unterschied: " + cf.TestState());
+                        after(500, delegate { SaveDialogShot(cf, ShotFile); done(); });
+                    });
+                };
+            };
+            if (!backupView.TestSelect(local.Name, tg.Name)) { say(@"Zielzeile nicht gefunden"); done(); return; }
+            say(@"Knopf: Vergleichen …");
+            backupView.TestCompare();
+            if (cf == null) { say(@"FEHLER: kein Fenster geöffnet"); done(); }
+        }
+
+        /// <summary>vergleich:tasten: Ordner mit Enter öffnen bis zur abweichenden Datei, Einfg markiert sie, F5 holt sie in einen
+        /// Ordner mit gleichnamiger Datei (Meldung fotografiert), Rücktaste, Tab, Strg+R liest neu ein.</summary>
+        void ShotCompareKeys(CompareForm cf, string stem, Action<string> say, Action<int, Action> after, Action done)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                if (cf.TestMoveTo(e => !e.IsDir && e.State == CompareState.Different)) break;
+                if (!cf.TestMoveTo(e => e.IsDir && e.Diffs > 0)) break;
+                say(@"Pfeiltasten: " + cf.TestState());
+                cf.TestKey(Keys.Enter);
+                say(@"Enter: " + cf.TestState());
+            }
+            var file = cf.TestCurrent;
+            if (file == null || file.IsDir) { say(@"FEHLER: keine abweichende Datei gefunden"); done(); return; }
+            say(@"Pfeiltasten: " + cf.TestState());
+            string holen = stem + @"-holen";
+            if (Directory.Exists(holen)) Directory.Delete(holen, true);
+            Directory.CreateDirectory(holen);
+            File.WriteAllText(Path.Combine(holen, file.Name), @"liegt schon da");
+            cf.TestKey(Keys.Insert);
+            say(@"Einfg: " + cf.TestState());
+            SaveDialogShot(cf, stem + @"_markiert.png");
+            cf.TestFetchDir = holen;
+            cf.FetchDone += (n, err) =>
+            {
+                say(@"F5 geholt: " + n + (err != null ? @" – Fehler: " + err.Message : @""));
+                foreach (var f in Directory.GetFiles(holen, @"*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+                    say(@"  " + Path.GetFileName(f) + @" = " + new FileInfo(f).Length + @" Bytes" + (File.ReadAllText(f) == @"liegt schon da" ? @" (unverändert, lag schon da)" : @""));
+                say(@"  Temporäre Ordner übrig: " + Directory.GetDirectories(holen).Length);
+                if (err != null) after(300, done);
+            };
+            cf.DialogOpened += d =>
+            {
+                d.Shown += delegate { after(600, delegate { SaveDialogShot(d, stem + @"_geholt.png"); say(@"  Meldung fotografiert"); d.Close(); }); };
+                d.FormClosed += delegate
+                {
+                    after(400, delegate
+                    {
+                        cf.TestKey(Keys.Back);
+                        say(@"Rücktaste: " + cf.TestState());
+                        cf.TestKey(Keys.Tab);
+                        say(@"Tab: " + cf.TestState());
+                        cf.Loaded += delegate
+                        {
+                            say(@"Strg+R eingelesen: " + cf.TestState());
+                            after(500, delegate { SaveDialogShot(cf, ShotFile); done(); });
+                        };
+                        cf.TestKey(Keys.Control | Keys.R);
+                    });
+                };
+            };
+            cf.TestKey(Keys.F5);
         }
     }
 }
