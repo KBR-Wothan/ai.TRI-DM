@@ -244,3 +244,14 @@
 245	null
 246	.tmp
 247	.defekt.json
+248	Kopieren nach {0}
+249	Ordnerverknüpfung wird nicht mitkopiert
+250	.aitri-part
+251	Prüfsumme stimmt nicht
+252	Unvollständige Kopie konnte nicht entfernt werden: {0}
+253	JobErrors: WhoLocks warf 
+254	Der Auftrag wurde schon eingereiht.
+255	JobQueue: Changed-Handler warf 
+257	Ein Laufwerk kann nicht als Ganzes kopiert werden.
+258	Ein Ordner kann nicht in sich selbst kopiert werden.
+259	Quelle und Ziel müssen vollständige Pfade sein.

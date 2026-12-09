@@ -32,6 +32,12 @@ namespace Aitri
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
 
+        /// <summary>
+        /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);
+        /// liefert die bestätigte, ggf. geänderte Anfrage.
+        /// </summary>
+        Task<CopyRequest?> AskCopyAsync(CopyRequest proposal);
+
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();
 

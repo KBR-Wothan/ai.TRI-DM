@@ -95,3 +95,11 @@
 230	Unmark by pattern
 238	The program folder is not writable (portable.txt is present). Settings will not be saved: {0}
 239	The settings folder is not writable. Settings will not be saved: {0}
+248	Copy to {0}
+249	Folder link is not copied
+251	Checksum does not match
+252	Incomplete copy could not be removed: {0}
+254	The job has already been queued.
+257	A drive cannot be copied as a whole.
+258	A folder cannot be copied into itself.
+259	Source and target must be full paths.

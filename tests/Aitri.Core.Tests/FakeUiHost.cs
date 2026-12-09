@@ -11,10 +11,13 @@ namespace Aitri.Core.Tests
         public List<string?> CommandLineInserts { get; } = new();
         public List<Side> DriveSides { get; } = new();
         public List<bool> PatternModes { get; } = new();
+        public List<CopyRequest> CopyProposals { get; } = new();
 
         public string? QuickJumpResult { get; set; }
         public string? DriveResult { get; set; }
         public string? PatternResult { get; set; }
+        /// <summary>Antwort des Kopierdialogs auf den Vorschlag; Standard: unverändert bestätigen. Null = abgebrochen.</summary>
+        public System.Func<CopyRequest, CopyRequest?> CopyAnswer { get; set; } = p => p;
 
         public int Count(string call) => Calls.FindAll(c => c == call).Count;
 
@@ -31,6 +34,7 @@ namespace Aitri.Core.Tests
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
+        public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) { Calls.Add(nameof(AskCopyAsync)); CopyProposals.Add(proposal); return Task.FromResult(CopyAnswer(proposal)); }
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
     }
