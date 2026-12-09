@@ -186,6 +186,34 @@ namespace ToxArchiv.Tests
             Assert.DoesNotContain("geändert", en);
         }
 
+        [Fact]
+        public void WriteTarget_Unreachable_ReturnsNull_CreatesNothing()
+        {
+            string z = Path.Combine(dir.Path, "leer");
+            Directory.CreateDirectory(z);
+            var r = SampleReport();
+            r.Result = RunResult.TargetUnreachable;
+            Assert.Null(BackupLog.WriteTarget(r, z));
+            Assert.Empty(Directory.GetFileSystemEntries(z));
+            r.Result = RunResult.Ok; r.DryRun = true;
+            Assert.Null(BackupLog.WriteTarget(r, z));
+            Assert.Empty(Directory.GetFileSystemEntries(z));
+        }
+
+        [Fact]
+        public void Readme_JobsJsonExample_Deserializes()
+        {
+            string md = File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "README.md"));
+            int a = md.IndexOf("```json"), b = md.IndexOf("```", a + 7);
+            string json = md.Substring(a + 7, b - a - 7);
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(data, "jobs.json"), json);
+            var jobs = JobStore.Load();
+            Assert.Single(jobs);
+            Assert.Equal(@"D:\Archiv", jobs[0].Sources[0]);
+            Assert.Equal(@"E:\Sicherung", jobs[0].Targets[0].Path);
+        }
+
         static RunReport SampleReport()
         {
             var r = new RunReport
