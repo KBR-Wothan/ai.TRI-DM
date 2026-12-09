@@ -38,6 +38,7 @@ namespace ToxArchiv
             line(L.F("übersprungen: {0}", r.Skipped));
             line(L.F("nur online: {0}", r.Online));
             line(L.F("Datenmenge: {0}", Fmt.Size(r.Bytes)));
+            if (r.Corrected > 0) line(L.F("am Ziel korrigiert: {0}", r.Corrected));
 
             if (r.Planned.Count > 0)
             {
@@ -45,6 +46,14 @@ namespace ToxArchiv
                 line(L.T("Geplante Änderungen:"));
                 foreach (string s in r.Planned.Take(MaxPlanned)) line("  " + s);
                 if (r.Planned.Count > MaxPlanned) line(L.F("  … und {0} weitere", r.Planned.Count - MaxPlanned));
+            }
+            // Spiegel, Abgleichlauf: was am Ziel vom letzten Stand abwich und auf den Stand der Quelle gebracht wurde
+            if (r.CorrectedRels.Count > 0)
+            {
+                line("");
+                line(L.T("Am Ziel korrigiert:"));
+                foreach (string s in r.CorrectedRels.Take(MaxPlanned)) line("  " + s);
+                if (r.CorrectedRels.Count > MaxPlanned) line(L.F("  … und {0} weitere", r.CorrectedRels.Count - MaxPlanned));
             }
             if (r.Warnings.Count > 0)
             {
@@ -87,11 +96,13 @@ namespace ToxArchiv
         }
 
         /// <summary>Kopie am Ziel (_archivemanager/protokolle/&lt;Stempel&gt;.txt) über den Zielzugriff (rclone). Null, wenn nichts
-        /// zu schreiben ist: Probelauf, kein Stempel (z. B. fremder Zielordner) oder ein Ergebnis, bei dem das Ziel nicht
-        /// nutzbar ist (nicht erreichbar, Anmeldung abgelaufen oder fehlt, Speicher voll, gesperrt, Lauf läuft bereits).
+        /// zu schreiben ist: Spiegel (Protokolle nur lokal, damit der Spiegel eine genaue Kopie bleibt), Probelauf, kein
+        /// Stempel (z. B. fremder Zielordner) oder ein Ergebnis, bei dem das Ziel nicht nutzbar ist (nicht erreichbar,
+        /// Anmeldung abgelaufen oder fehlt, Speicher voll, gesperrt, Lauf läuft bereits).
         /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
         public static string WriteTarget(RunReport r, BackupTarget t)
         {
+            if (t.Mode == StoreMode.Mirror) return null;
             if (r.DryRun || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
             var fs = new TargetFs(t, Rclone.For(t));
             const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;

@@ -1531,3 +1531,23 @@
 1674	is a directory
 1675	not found
 1676	AADSTS
+1677	am Ziel korrigiert: {0}
+1678	Am Ziel korrigiert:
+1679	_ArchiveManager-Spiegel.txt
+1680	#CSAM-MIRROR 1
+1681	stand=
+1682	Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.
+1683	Automatically created copy (CSS ArchiveManager, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.
+1684	Löschung steht aus, die Datei bleibt bis zum nächsten Lauf am Ziel: {0}
+1685	Die Verwaltungsdatei im Zielordner ist nicht lesbar: {0} ({1})
+1686	Im Zielordner gibt es schon einen Ordner mit dem Namen einer Quelle, und er ist nicht leer: {0} – bitte ihn leeren oder einen anderen Zielordner wählen.
+1687	dd.MM.yyyy HH:mm
+1688	yyyy-MM-dd HH:mm
+1689	Entferne gelöschte Dateien am Ziel …
+1690	Datei am Ziel nicht gelöscht: {0}
+1691	rmdirs
+1692	Ordner am Ziel nicht entfernt: {0} ({1})
+1693	Copied
+1694	Deleted
+1695	Updated modification time
+1696	Fixed case
