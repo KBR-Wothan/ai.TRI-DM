@@ -227,3 +227,20 @@
 228	PanelTab: Ordnerüberwachung warf 
 229	PanelTab: Changed-Handler warf 
 230	Markierung aufheben
+231	name
+232	ext
+233	size
+234	modified
+235	files
+236	AI.tri
+237	portable.txt
+238	Der Programmordner ist nicht beschreibbar (portable.txt ist vorhanden). Einstellungen werden nicht gespeichert: {0}
+239	Der Einstellungsordner ist nicht beschreibbar. Einstellungen werden nicht gespeichert: {0}
+240	settings.json
+241	session.json
+242	keys.json
+243	favorites.json
+244	visits.json
+245	null
+246	.tmp
+247	.defekt.json

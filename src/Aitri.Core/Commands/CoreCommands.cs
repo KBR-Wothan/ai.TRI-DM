@@ -137,6 +137,7 @@ namespace Aitri
                 bool show = !View(c).ShowHidden;
                 foreach (var t in c.Ws.Left.Tabs) t.View.ShowHidden = show;
                 foreach (var t in c.Ws.Right.Tabs) t.View.ShowHidden = show;
+                c.Services.Settings.ShowHidden = show;
             }));
             Add(r, "view.sortName", "Nach Name sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Name)));
             Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)));

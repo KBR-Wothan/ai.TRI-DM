@@ -93,3 +93,5 @@
 209	Home
 211	End
 230	Unmark by pattern
+238	The program folder is not writable (portable.txt is present). Settings will not be saved: {0}
+239	The settings folder is not writable. Settings will not be saved: {0}

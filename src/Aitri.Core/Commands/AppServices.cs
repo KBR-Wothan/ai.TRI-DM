@@ -6,5 +6,6 @@ namespace Aitri
         public required VisitStore Visits;
         public required Favorites Favorites;
         public required KeyMap Keys;
+        public AppSettings Settings = new();
     }
 }

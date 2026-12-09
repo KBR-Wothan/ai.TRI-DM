@@ -24,7 +24,7 @@ namespace Aitri
         /// <summary>Die gespeicherten Besuche (für das Speichern und Laden als JSON).</summary>
         public List<Visit> Items { get; set; } = new();
 
-        public IReadOnlyList<Visit> All => Items;
+        [JsonIgnore] public IReadOnlyList<Visit> All => Items;
 
         public void Record(string path, DateTime nowUtc)
         {

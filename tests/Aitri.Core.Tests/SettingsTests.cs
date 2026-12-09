@@ -1,0 +1,301 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Aitri.Core.Tests
+{
+    public class SettingsTests : IDisposable
+    {
+        readonly string _tmp = Path.Combine(Path.GetTempPath(), "aitri-settings-" + Guid.NewGuid().ToString("N"));
+
+        public SettingsTests() => Directory.CreateDirectory(_tmp);
+
+        public void Dispose() { try { Directory.Delete(_tmp, true); } catch (IOException) { } }
+
+        string Sub(string name) { var d = Path.Combine(_tmp, name); Directory.CreateDirectory(d); return d; }
+
+        static SettingsPlace Place(string dir, bool canSave = true) => new(dir, false, canSave, null);
+
+        // ---- Ort ----
+
+        [Fact]
+        public void Resolve_ExeDirWritable_PortableEinstellungen()
+        {
+            string exe = Sub("exe"), data = Sub("appdata");
+            var p = SettingsLocation.Resolve(exe, data, _ => true);
+            Assert.Equal(Path.Combine(exe, "Einstellungen"), p.Dir);
+            Assert.True(p.Portable);
+            Assert.True(p.CanSave);
+            Assert.Null(p.Warning);
+        }
+
+        [Fact]
+        public void Resolve_ExeDirReadOnly_UsesAppDataAitri()
+        {
+            string exe = Sub("exe"), data = Sub("appdata");
+            string portableDir = Path.Combine(exe, "Einstellungen");
+            var p = SettingsLocation.Resolve(exe, data, dir => dir != portableDir);
+            Assert.Equal(Path.Combine(data, "AI.tri"), p.Dir);
+            Assert.False(p.Portable);
+            Assert.True(p.CanSave);
+            Assert.Null(p.Warning);
+        }
+
+        [Fact]
+        public void Resolve_PortableTxt_ReadOnly_WarnsAndCannotSave()
+        {
+            string exe = Sub("exe"), data = Sub("appdata");
+            File.WriteAllText(Path.Combine(exe, "portable.txt"), "");
+            var checkedDirs = new System.Collections.Generic.List<string>();
+            var p = SettingsLocation.Resolve(exe, data, d => { checkedDirs.Add(d); return false; });
+            Assert.Equal(Path.Combine(exe, "Einstellungen"), p.Dir);
+            Assert.True(p.Portable);
+            Assert.False(p.CanSave);
+            Assert.False(string.IsNullOrWhiteSpace(p.Warning));
+            Assert.DoesNotContain(Path.Combine(data, "AI.tri"), checkedDirs);   // AppData wird bei portable.txt nie angefasst
+        }
+
+        [Fact]
+        public void Resolve_PortableTxt_Writable_IsPortableWithoutWarning()
+        {
+            string exe = Sub("exe"), data = Sub("appdata");
+            File.WriteAllText(Path.Combine(exe, "portable.txt"), "");
+            var p = SettingsLocation.Resolve(exe, data, _ => true);
+            Assert.True(p.Portable);
+            Assert.True(p.CanSave);
+            Assert.Null(p.Warning);
+        }
+
+        [Fact]
+        public void Resolve_NothingWritable_CannotSaveWithWarning()
+        {
+            string exe = Sub("exe"), data = Sub("appdata");
+            var p = SettingsLocation.Resolve(exe, data, _ => false);
+            Assert.Equal(Path.Combine(data, "AI.tri"), p.Dir);
+            Assert.False(p.CanSave);
+            Assert.False(string.IsNullOrWhiteSpace(p.Warning));
+        }
+
+        // ---- Laden / Speichern ----
+
+        [Fact]
+        public void Load_Missing_ReturnsDefaults()
+        {
+            var s = new SettingsStore(Place(Path.Combine(_tmp, "gibtsnicht")));
+            var a = s.Load<AppSettings>("settings.json");
+            Assert.Equal("", a.Language);
+            Assert.Equal(13, a.FontSize);
+            Assert.True(a.ConfirmRecycle);
+            Assert.Equal(new[] { "name", "ext", "size", "modified" }, a.Columns);
+            Assert.True(a.Copy.KeepTimes);
+        }
+
+        [Fact]
+        public void Load_Corrupt_KeepsCopyAndReturnsDefaults()
+        {
+            string dir = Sub("cfg");
+            File.WriteAllText(Path.Combine(dir, "settings.json"), "{ das ist kein json");
+            var s = new SettingsStore(Place(dir));
+            var a = s.Load<AppSettings>("settings.json");
+            Assert.Equal(13, a.FontSize);
+            Assert.Equal("{ das ist kein json", File.ReadAllText(Path.Combine(dir, "settings.defekt.json")));
+        }
+
+        [Fact]
+        public void Load_Corrupt_CannotSave_DoesNotWriteCopy()
+        {
+            string dir = Sub("cfg");
+            File.WriteAllText(Path.Combine(dir, "settings.json"), "kaputt");
+            var s = new SettingsStore(Place(dir, canSave: false));
+            Assert.Equal(13, s.Load<AppSettings>("settings.json").FontSize);
+            Assert.False(File.Exists(Path.Combine(dir, "settings.defekt.json")));
+        }
+
+        [Fact]
+        public void Save_IsAtomic_NoTmpLeft()
+        {
+            string dir = Path.Combine(_tmp, "neu");   // wird beim Speichern angelegt
+            var s = new SettingsStore(Place(dir));
+            s.Save("settings.json", new AppSettings { FontSize = 17 });
+            s.Save("settings.json", new AppSettings { FontSize = 19, Theme = ThemeMode.Dark });
+            Assert.Equal(new[] { "settings.json" }, Directory.GetFiles(dir).Select(Path.GetFileName).ToArray());
+            var back = s.Load<AppSettings>("settings.json");
+            Assert.Equal(19, back.FontSize);
+            Assert.Equal(ThemeMode.Dark, back.Theme);
+        }
+
+        [Fact]
+        public void Save_Failure_LeavesNoTmpAndKeepsNothingBroken()
+        {
+            string dir = Sub("cfg");
+            Directory.CreateDirectory(Path.Combine(dir, "settings.json"));   // Ziel ist ein Ordner: Ersetzen schlägt fehl
+            var s = new SettingsStore(Place(dir));
+            Assert.ThrowsAny<Exception>(() => s.Save("settings.json", new AppSettings()));
+            Assert.Empty(Directory.GetFiles(dir));
+        }
+
+        [Fact]
+        public void Save_WhenCannotSave_WritesNothing()
+        {
+            string dir = Path.Combine(_tmp, "nein");
+            var s = new SettingsStore(Place(dir, canSave: false));
+            s.Save("settings.json", new AppSettings());
+            Assert.False(Directory.Exists(dir));
+        }
+
+        [Fact]
+        public void Save_IsHumanReadable_EnumsAsText_FieldsIncluded()
+        {
+            string dir = Sub("cfg");
+            new SettingsStore(Place(dir)).Save("settings.json", new AppSettings { Theme = ThemeMode.Dark });
+            string text = File.ReadAllText(Path.Combine(dir, "settings.json"));
+            Assert.Contains("\"Theme\": \"Dark\"", text);
+            Assert.Contains("\"FontSize\": 13", text);
+            Assert.Contains("\n", text);
+        }
+
+        // ---- Sitzung ----
+
+        [Fact]
+        public void Session_RoundTrip()
+        {
+            string dir = Sub("cfg");
+            var s = new SettingsStore(Place(dir));
+            var sess = new SessionState
+            {
+                X = 10, Y = 20, Width = 900, Height = 600, Maximized = true,
+                LeftTabs = { new TabState { Path = "A", Sort = SortKey.Size, Descending = true }, new TabState { Path = "B" } },
+                RightTabs = { new TabState { Path = "C", Sort = SortKey.Modified } },
+                LeftActive = 1, RightActive = 0, ActiveSide = Side.Right,
+                ColumnWidths = { ["name"] = 321.5 }, Area = "files",
+            };
+            s.Save("session.json", sess);
+            var back = s.Load<SessionState>("session.json");
+            Assert.Equal(10, back.X);
+            Assert.Equal(900, back.Width);
+            Assert.True(back.Maximized);
+            Assert.Equal(new[] { "A", "B" }, back.LeftTabs.Select(t => t.Path));
+            Assert.Equal(SortKey.Size, back.LeftTabs[0].Sort);
+            Assert.True(back.LeftTabs[0].Descending);
+            Assert.Equal(SortKey.Modified, back.RightTabs[0].Sort);
+            Assert.Equal(1, back.LeftActive);
+            Assert.Equal(Side.Right, back.ActiveSide);
+            Assert.Equal(321.5, back.ColumnWidths["name"]);
+            Assert.Equal("files", back.Area);
+            Assert.Contains("\"ActiveSide\": \"Right\"", File.ReadAllText(Path.Combine(dir, "session.json")));
+        }
+
+        [Fact]
+        public void Session_Defaults()
+        {
+            var d = new SessionState();
+            Assert.Equal(1200, d.Width);
+            Assert.Equal(760, d.Height);
+            Assert.Equal("files", d.Area);
+            Assert.Empty(d.LeftTabs);
+        }
+
+        [Fact]
+        public void Session_MissingTabPath_FallsBackToParent()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aitri-sess-root");
+            string home = Path.Combine(Path.GetTempPath(), "aitri-sess-home");
+            string alive = FsPath.Combine(root, "daten");
+            bool Exists(string p) => FsPath.Normalize(p) == FsPath.Normalize(alive) || FsPath.Normalize(p) == FsPath.Normalize(home);
+
+            var t = new TabState { Path = FsPath.Combine(FsPath.Combine(alive, "weg"), "auch weg") };
+            Assert.Equal(FsPath.Normalize(alive), t.Resolve(Exists, home));
+
+            var present = new TabState { Path = alive };
+            Assert.Equal(alive, present.Resolve(Exists, home));
+
+            var nowhere = new TabState { Path = FsPath.Combine(FsPath.Combine(root, "x"), "y") };
+            Assert.Equal(home, nowhere.Resolve(Exists, home));
+
+            Assert.Equal(home, new TabState { Path = "" }.Resolve(Exists, home));
+        }
+
+        // ---- Besuche, Favoriten, Tasten ----
+
+        [Fact]
+        public void Visits_RoundTrip_EachEntryOnce()
+        {
+            string dir = Sub("cfg");
+            var s = new SettingsStore(Place(dir));
+            var v = new VisitStore();
+            var now = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            v.Record(FsPath.Combine(Path.GetTempPath(), "a"), now);
+            v.Record(FsPath.Combine(Path.GetTempPath(), "a"), now.AddDays(1));
+            v.Record(FsPath.Combine(Path.GetTempPath(), "b"), now);
+            s.Save("visits.json", v);
+            string text = File.ReadAllText(Path.Combine(dir, "visits.json"));
+            Assert.Equal(2, text.Split("\"Count\"").Length - 1);   // je Eintrag einmal
+            var back = s.Load<VisitStore>("visits.json");
+            Assert.Equal(2, back.All.Count);
+            Assert.Equal(2, back.Items.First(i => i.Path.EndsWith("a")).Count);
+            Assert.Equal(now.AddDays(1), back.Items.First(i => i.Path.EndsWith("a")).LastUtc);
+        }
+
+        [Fact]
+        public void Favorites_RoundTrip()
+        {
+            var s = new SettingsStore(Place(Sub("cfg")));
+            var f = new Favorites();
+            f.Items.Add(new Favorite("Daten", FsPath.Combine(Path.GetTempPath(), "d"), 1));
+            f.Items.Add(new Favorite("Ohne Taste", FsPath.Combine(Path.GetTempPath(), "e"), null));
+            s.Save("favorites.json", f);
+            var back = s.Load<Favorites>("favorites.json");
+            Assert.Equal(2, back.Items.Count);
+            Assert.Equal(1, back.ByKey(1)?.Key);
+            Assert.Equal("Ohne Taste", back.Items[1].Name);
+            Assert.Null(back.Items[1].Key);
+        }
+
+        [Fact]
+        public void Keys_RoundTrip_OnlyOverrides()
+        {
+            string dir = Sub("cfg");
+            var s = new SettingsStore(Place(dir));
+            var k = KeyMap.FromTemplate("commander");
+            k.Set("nav.refresh", new[] { KeyChord.Parse("F9") });
+            s.SaveKeys(k);
+            Assert.Contains("\"overrides\"", File.ReadAllText(Path.Combine(dir, "keys.json")));
+            var back = s.LoadKeys();
+            Assert.Equal("commander", back.Template);
+            Assert.Equal(new[] { KeyChord.Parse("F9") }, back.For("nav.refresh"));
+        }
+
+        [Fact]
+        public void Keys_MissingOrCorrupt_FallBackToCommander()
+        {
+            string dir = Sub("cfg");
+            var s = new SettingsStore(Place(dir));
+            Assert.Equal("commander", s.LoadKeys().Template);
+            File.WriteAllText(Path.Combine(dir, "keys.json"), "[1,2");
+            Assert.Equal("commander", s.LoadKeys().Template);
+            Assert.True(File.Exists(Path.Combine(dir, "keys.defekt.json")));
+        }
+
+        // ---- view.hidden hält die Einstellung synchron ----
+
+        [Fact]
+        public async Task ViewHidden_KeepsSettingsShowHiddenInSync()
+        {
+            var fs = new FakeFileSystem().AddDir(Path.Combine(Path.GetTempPath(), "aitri-set-h"));
+            var p = new FakePlatform(fs);
+            var ws = new Workspace(p, Path.Combine(Path.GetTempPath(), "aitri-set-h"));
+            var ui = new FakeUiHost();
+            var services = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = KeyMap.FromTemplate("commander") };
+            var r = new CommandRegistry();
+            CoreCommands.Register(r);
+            var c = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = services };
+            Assert.False(services.Settings.ShowHidden);
+            Assert.True(await r.ExecuteAsync("view.hidden", c));
+            Assert.True(services.Settings.ShowHidden);
+            Assert.True(await r.ExecuteAsync("view.hidden", c));
+            Assert.False(services.Settings.ShowHidden);
+        }
+    }
+}
