@@ -5,10 +5,10 @@ namespace Aitri
 {
     /// <summary>
     /// Die mitgelieferten Tastenbelegungen. "commander": Standard unter Windows (F-Tasten, Strg). "mac": Cmd-Kürzel, keine F-Tasten,
-    /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar.
+    /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
+    /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
-    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+Umschalt+C/M/N, Cmd+Alt+N, Cmd+R,
-    /// Enter (Umbenennen), Cmd+Rücktaste, Cmd+Alt+Rücktaste, Cmd+Y/E/F/Z, Cmd+Alt+Y, Cmd+Umschalt+R.
+    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+Y/E/F/Z, Cmd+Alt+Y, Cmd+Umschalt+R.
     /// </para>
     /// </summary>
     public static class KeyMapTemplates
@@ -66,6 +66,13 @@ app.palette         Ctrl+P
 app.settings        Ctrl+OemComma
 app.queue           Ctrl+J
 app.quit            Alt+F4
+file.copy           F5
+file.move           F6
+file.delete         F8, Delete
+file.deletePermanent Shift+F8, Shift+Delete
+file.mkdir          F7
+file.newFile        Shift+F4
+file.rename         F2, Shift+F6
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -117,6 +124,13 @@ app.palette         Meta+Shift+P
 app.settings        Meta+OemComma
 app.queue           Meta+J
 app.quit            Meta+Q
+file.copy           Meta+Shift+C
+file.move           Meta+Shift+M
+file.delete         Meta+Back
+file.deletePermanent Meta+Alt+Back
+file.mkdir          Meta+Shift+N
+file.newFile        Meta+Alt+N
+file.rename         Enter, Meta+R
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

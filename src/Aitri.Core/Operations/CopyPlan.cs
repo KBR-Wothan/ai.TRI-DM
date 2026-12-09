@@ -26,22 +26,31 @@ namespace Aitri
     /// <summary>
     /// Alles, was ein Kopier- oder Verschiebeauftrag anfassen wird: rekursiv aufgelöste Quellen mit Gesamtgröße und -anzahl.
     /// Ordnerverknüpfungen innerhalb der Quellen werden nicht verfolgt (keine Endlosschleifen), sondern als Issue vermerkt.
+    /// Beim Verschieben (<c>move</c>) kommt auch eine ausgewählte Ordnerverknüpfung nicht in den Plan: sonst würde der Inhalt ihres
+    /// Ziels kopiert und danach an seinem eigentlichen Ort gelöscht.
     /// </summary>
     internal sealed class CopyPlan
     {
+        bool _move;
+
         public List<PlanItem> Items { get; } = new();
         public long BytesTotal { get; private set; }
         public int FilesTotal { get; private set; }
 
-        public static async Task<CopyPlan> BuildAsync(IFileSystem fs, JobContext ctx, JobErrors errors, Job job, IReadOnlyList<string> sources)
+        public static async Task<CopyPlan> BuildAsync(IFileSystem fs, JobContext ctx, JobErrors errors, Job job, IReadOnlyList<string> sources, bool move = false)
         {
-            var plan = new CopyPlan();
+            var plan = new CopyPlan { _move = move };
             var pending = new Stack<int>();
             foreach (string src in sources)
             {
                 await ctx.WaitIfPausedAsync().ConfigureAwait(false);
                 var (ok, entry) = await errors.TryAsync(src, () => fs.Stat(src) ?? throw JobErrors.NotFound(src)).ConfigureAwait(false);
                 if (!ok) continue;
+                if (move && entry!.IsDir && entry.IsLink)
+                {
+                    job.AddIssue(new JobIssue(src, L.T("Ordnerverknüpfung wird über Laufwerke nicht verschoben")));
+                    continue;
+                }
                 int idx = plan.Add(new PlanItem { SourcePath = src, Entry = entry!, Name = FsPath.Name(src) });
                 if (entry!.IsDir) pending.Push(idx);
                 while (pending.Count > 0) await plan.ListAsync(fs, ctx, errors, job, pending.Pop(), pending).ConfigureAwait(false);
@@ -78,7 +87,7 @@ namespace Aitri
                 string path = FsPath.Combine(dir.SourcePath, c.Name);
                 if (c.IsDir && c.IsLink)
                 {
-                    job.AddIssue(new JobIssue(path, L.T("Ordnerverknüpfung wird nicht mitkopiert")));
+                    job.AddIssue(new JobIssue(path, _move ? L.T("Ordnerverknüpfung wird nicht mitverschoben") : L.T("Ordnerverknüpfung wird nicht mitkopiert")));
                     continue;
                 }
                 int i = Add(new PlanItem { SourcePath = path, Entry = c, Name = c.Name, Parent = dirIndex });

@@ -73,7 +73,7 @@ namespace Aitri.Core.Tests
         public Stream Create(string path, bool overwrite)
         {
             Hit(nameof(Create), path);
-            return new WriteTap(this, inner.Create(path, overwrite));
+            return new WriteTap(this, path, inner.Create(path, overwrite));
         }
 
         public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes)
@@ -99,14 +99,22 @@ namespace Aitri.Core.Tests
             return copy;
         }
 
-        sealed class WriteTap(FaultyFileSystem owner, Stream inner) : Stream
+        /// <summary>Schreibstrom mit Haken; <see cref="Flush"/> zählt als Aufruf „Flush“ und schreibt wie ein FileStream bis auf den Datenträger.</summary>
+        sealed class WriteTap(FaultyFileSystem owner, string path, Stream inner) : Stream
         {
             public override bool CanRead => false;
             public override bool CanSeek => inner.CanSeek;
             public override bool CanWrite => true;
             public override long Length => inner.Length;
             public override long Position { get => inner.Position; set => inner.Position = value; }
-            public override void Flush() => inner.Flush();
+
+            public override void Flush()
+            {
+                owner.Hit("Flush", path);
+                if (inner is FileStream f) f.Flush(flushToDisk: true);
+                else inner.Flush();
+            }
+
             public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
             public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
             public override void SetLength(long value) => inner.SetLength(value);

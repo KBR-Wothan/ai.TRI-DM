@@ -19,6 +19,17 @@ namespace Aitri.Core.Tests
         /// <summary>Antwort des Kopierdialogs auf den Vorschlag; Standard: unverändert bestätigen. Null = abgebrochen.</summary>
         public System.Func<CopyRequest, CopyRequest?> CopyAnswer { get; set; } = p => p;
 
+        /// <summary>Rückfragen vor dem Löschen (Zusammenfassung, endgültig, ohne Papierkorb).</summary>
+        public List<(DeleteSummary Summary, bool Permanent, bool NoRecycle)> DeleteConfirms { get; } = new();
+        /// <summary>Antwort auf die Löschrückfrage; Standard: ja.</summary>
+        public bool ConfirmDeleteResult { get; set; } = true;
+
+        /// <summary>Namensabfragen (Titel, Vorbelegung); die Prüfung der letzten Abfrage steht in <see cref="NameValidator"/>.</summary>
+        public List<(string Title, string Initial)> NameAsks { get; } = new();
+        public System.Func<string, string?>? NameValidator { get; private set; }
+        /// <summary>Eingegebener Name; null = abgebrochen.</summary>
+        public string? NameResult { get; set; }
+
         public int Count(string call) => Calls.FindAll(c => c == call).Count;
 
         Task Done(string call) { Calls.Add(call); return Task.CompletedTask; }
@@ -35,6 +46,23 @@ namespace Aitri.Core.Tests
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) { Calls.Add(nameof(AskCopyAsync)); CopyProposals.Add(proposal); return Task.FromResult(CopyAnswer(proposal)); }
+
+        public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle)
+        {
+            Calls.Add(nameof(ConfirmDeleteAsync));
+            DeleteConfirms.Add((s, permanent, noRecycle));
+            return Task.FromResult(ConfirmDeleteResult);
+        }
+
+        public Task<string?> AskNameAsync(string title, string initial, System.Func<string, string?> validate)
+        {
+            Calls.Add(nameof(AskNameAsync));
+            NameAsks.Add((title, initial));
+            NameValidator = validate;
+            return Task.FromResult(NameResult);
+        }
+
+        public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
     }

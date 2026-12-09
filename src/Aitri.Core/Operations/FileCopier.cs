@@ -22,6 +22,8 @@ namespace Aitri
     /// <item>Ein vorhandenes Ziel wird nur nach der Antwort Überschreiben bzw. „nur wenn neuer“ ersetzt; sonst benennt der Auftrag mit
     /// <c>replace: false</c> um – entsteht das Ziel währenddessen, wird nichts überschrieben, sondern neu gefragt.</item>
     /// <item>Quelle und Ziel sind nie dieselbe geöffnete Datei: bei gleichem Pfad wird Überschreiben zu Umbenennen.</item>
+    /// <item>Mit <c>durable</c> (Verschieben) wird die Teildatei vor dem Umbenennen auf den Datenträger geschrieben (nicht nur in den
+    /// Zwischenspeicher des Systems): die Quelle verschwindet danach.</item>
     /// </list>
     /// </summary>
     internal sealed class FileCopier
@@ -35,16 +37,18 @@ namespace Aitri
         readonly JobContext _ctx;
         readonly JobErrors _errors;
         readonly CopyDefaults _opt;
+        readonly bool _durable;
         readonly byte[] _buffer = new byte[BufferSize];
         ConflictAnswer? _forAll;
 
-        public FileCopier(IFileSystem fs, Job job, JobContext ctx, JobErrors errors, CopyDefaults options)
+        public FileCopier(IFileSystem fs, Job job, JobContext ctx, JobErrors errors, CopyDefaults options, bool durable = false)
         {
             _fs = fs;
             _job = job;
             _ctx = ctx;
             _errors = errors;
             _opt = options;
+            _durable = durable;
             // Option „nur neuere überschreiben“ beantwortet alle Konflikte im Voraus
             if (options.OnlyNewer) _forAll = new ConflictAnswer(ConflictChoice.OverwriteIfNewer, true);
         }
@@ -92,7 +96,7 @@ namespace Aitri
         }
 
         /// <summary>Legt einen Ordner samt fehlender übergeordneter an; ein vorhandener Ordner ist in Ordnung, eine Datei gleichen Namens nicht.</summary>
-        void EnsureTree(string dir)
+        internal void EnsureTree(string dir)
         {
             FileEntry? e = _fs.Stat(dir);
             if (e != null)
@@ -316,6 +320,7 @@ namespace Aitri
                     _ctx.Report(p => p.BytesDone += n);
                 }
                 sourceHash = hash?.GetHashAndReset();
+                if (_durable) FlushToDisk(output);
             }
             if (sourceHash != null)
             {
@@ -330,6 +335,17 @@ namespace Aitri
             a.Renaming = true;
             _fs.Rename(part, target, overwrite);
             return written;
+        }
+
+        /// <summary>
+        /// Schreibt die Daten bis auf den Datenträger (FlushFileBuffers bzw. fsync), nicht nur in den Zwischenspeicher des Systems.
+        /// <see cref="IFileSystem.Create"/> liefert dafür einen FileStream; ein anderer Strom muss mit Flush() selbst bis auf den
+        /// Datenträger schreiben (siehe dort).
+        /// </summary>
+        static void FlushToDisk(Stream s)
+        {
+            if (s is FileStream f) f.Flush(flushToDisk: true);
+            else s.Flush();
         }
 
         /// <summary>Neue Teildatei; eine vorhandene ist der Rest eines früheren Abbruchs und wird ersetzt.</summary>

@@ -255,3 +255,44 @@
 257	Ein Laufwerk kann nicht als Ganzes kopiert werden.
 258	Ein Ordner kann nicht in sich selbst kopiert werden.
 259	Quelle und Ziel müssen vollständige Pfade sein.
+260	Dateien
+261	Aufträge
+262	file.copy
+263	file.move
+264	Verschieben
+265	file.delete
+266	In den Papierkorb
+267	file.deletePermanent
+268	Endgültig löschen
+269	file.mkdir
+270	Neuer Ordner
+271	file.newFile
+272	Neue Datei
+273	file.rename
+274	Umbenennen
+275	file.openDefault
+276	Mit Standardprogramm öffnen
+277	queue.pauseAll
+278	Alle anhalten
+279	queue.resumeAll
+280	Alle fortsetzen
+281	queue.cancelAll
+282	Alle abbrechen
+283	cmdline.run
+284	Befehl ausführen
+285	Ordnerverknüpfung wird über Laufwerke nicht verschoben
+286	Ordnerverknüpfung wird nicht mitverschoben
+287	{0} Elemente
+288	Endgültig löschen: {0}
+289	In den Papierkorb: {0}
+290	Zu löschende Pfade müssen vollständig sein.
+291	Ein Laufwerk kann nicht als Ganzes gelöscht werden.
+292	Ein Laufwerk kann nicht umbenannt werden.
+293	Bitte nur einen Namen angeben, keinen Pfad.
+294	„{0}“ gibt es hier schon.
+295	Verschieben nach {0}
+296	Die Kopie am Ziel ist nicht vollständig – die Quelle bleibt erhalten.
+297	Die Quelle hat sich während des Verschiebens geändert – sie bleibt erhalten.
+298	Ein Laufwerk kann nicht als Ganzes verschoben werden.
+299	Ein Ordner kann nicht in sich selbst verschoben werden.
+300	Quelle und Ziel sind derselbe Ordner.

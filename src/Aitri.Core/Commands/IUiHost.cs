@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -37,6 +38,30 @@ namespace Aitri
         /// liefert die bestätigte, ggf. geänderte Anfrage.
         /// </summary>
         Task<CopyRequest?> AskCopyAsync(CopyRequest proposal);
+
+        /// <summary>
+        /// Rückfrage vor dem Löschen; true = löschen, false = nichts löschen.
+        /// <list type="bullet">
+        /// <item><paramref name="permanent"/>: endgültiges Löschen (Umschalt+F8); <paramref name="s"/> ist vollständig gezählt (samt Ordnerinhalt).</item>
+        /// <item><paramref name="noRecycle"/>: für einen Teil der Auswahl (oder alles) gibt es keinen Papierkorb, z. B. Netzlaufwerk. Diese Einträge
+        /// würden <b>endgültig</b> gelöscht – <paramref name="s"/> zählt genau sie (vollständig); die übrigen kommen in den Papierkorb.</item>
+        /// <item>sonst: Bestätigung für den Papierkorb (nur bei <see cref="AppSettings.ConfirmRecycle"/>); <paramref name="s"/> zählt nur die
+        /// gewählten Einträge, Ordner werden nicht durchgezählt (Bytes = Größe der gewählten Dateien).</item>
+        /// </list>
+        /// </summary>
+        Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle);
+
+        /// <summary>
+        /// Fragt einen Namen ab (Neuer Ordner, Neue Datei). <paramref name="validate"/> liefert null für einen gültigen Namen, sonst die übersetzte
+        /// Meldung (reine Textprüfung, ohne Dateisystem, darf bei jedem Tastendruck laufen); der Dialog übernimmt nur gültige Namen.
+        /// </summary>
+        Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
+
+        /// <summary>
+        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit <see cref="FileOps.Rename"/>
+        /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen.
+        /// </summary>
+        Task BeginInlineRenameAsync();
 
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();

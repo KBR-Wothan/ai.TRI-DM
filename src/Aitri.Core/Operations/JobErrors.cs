@@ -19,6 +19,13 @@ namespace Aitri
 
         public static FsException AlreadyExists(string path) => new(FsError.AlreadyExists, path, L.T("Am Ziel existiert bereits ein Element mit diesem Namen"));
 
+        /// <summary>Führt eine Löschaktion aus; ist der Pfad schon weg, gilt sie als erledigt (andere Fehler gehen weiter).</summary>
+        public static void IfPresent(string path, Action delete)
+        {
+            try { delete(); }
+            catch (Exception e) when (Classify(e, path)?.Error == FsError.NotFound) { }
+        }
+
         /// <summary>
         /// Ausnahmen des Dateisystems als <see cref="FsException"/> (die Meldung des Systems bleibt erhalten); null für alles andere
         /// (Abbruch, Programmfehler) – das wird nicht als Dateifehler behandelt, sondern beendet den Auftrag.

@@ -384,9 +384,24 @@ namespace Aitri.Core.Tests
             await Task.Delay(100, TestContext.Current.CancellationToken);     // der Auftrag wartet jetzt im Anhalten, Teildatei offen
             Assert.Single(TempTree.PartFiles(ziel));
 
-            int me = Environment.CurrentManagedThreadId;
-            queue.Cancel(job);
+            // Abbrechen von einem eigenen Thread wie dem der Oberfläche, der bis zum Ende des Auftrags lebt (ein Pool-Thread würde nach
+            // dem Aufruf frei und könnte das Aufräumen danach regulär übernehmen – der Vergleich der Thread-Nummern wäre dann Zufall)
+            int me = 0;
+            using var cancelled = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var caller = new Thread(() =>
+            {
+                me = Environment.CurrentManagedThreadId;
+                queue.Cancel(job);
+                cancelled.Set();
+                release.Wait();
+            });
+            caller.IsBackground = true;          // hängt nie den Testlauf auf, falls eine Prüfung vorher scheitert
+            caller.Start();
+            cancelled.Wait(TestContext.Current.CancellationToken);
             await job.Completion.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            release.Set();
+            caller.Join();
 
             Assert.Equal(JobState.Cancelled, job.State);
             Assert.Empty(TempTree.Snapshot(ziel));                               // weder Teildatei noch Ziel

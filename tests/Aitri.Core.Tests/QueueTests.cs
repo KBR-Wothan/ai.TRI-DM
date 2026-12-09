@@ -298,11 +298,27 @@ namespace Aitri.Core.Tests
             q.Pause(a);
             await Task.Delay(100, Ct);               // A wartet jetzt im Anhalten
 
-            int me = Environment.CurrentManagedThreadId;
-            var sw = Stopwatch.StartNew();
-            q.Cancel(a);
-            long ms = sw.ElapsedMilliseconds;
+            // Abbrechen von einem eigenen Thread wie dem der Oberfläche, der bis zum Ende des Auftrags lebt: ein Pool-Thread würde nach
+            // dem Aufruf frei und könnte das Aufräumen danach regulär übernehmen – dann wäre der Vergleich der Thread-Nummern Zufall
+            int me = 0;
+            long ms = 0;
+            using var cancelled = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var caller = new Thread(() =>
+            {
+                me = Environment.CurrentManagedThreadId;
+                var sw = Stopwatch.StartNew();
+                q.Cancel(a);
+                ms = sw.ElapsedMilliseconds;
+                cancelled.Set();
+                release.Wait();
+            });
+            caller.IsBackground = true;          // hängt nie den Testlauf auf, falls eine Prüfung vorher scheitert
+            caller.Start();
+            cancelled.Wait(Ct);
             await a.Completion.WaitAsync(Timeout, Ct);
+            release.Set();
+            caller.Join();
 
             Assert.True(ms < 100, "Cancel dauerte " + ms + " ms");
             Assert.NotEqual(me, cleanupThread);

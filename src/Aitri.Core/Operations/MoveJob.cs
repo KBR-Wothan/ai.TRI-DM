@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Verschiebt Dateien und Ordner in einen Zielordner (<see cref="CopyRequest.Move"/> wird nicht ausgewertet – dieser Auftrag verschiebt immer).
+    /// <list type="bullet">
+    /// <item><b>Selbes Laufwerk</b> (<see cref="IFileSystem.SameVolume"/>): Umbenennen je oberstem Eintrag, sofort, nichts wird kopiert.
+    /// Konflikte wie beim Kopieren; ein Ordner, den es am Ziel schon gibt, wird zusammengeführt (sein Inhalt nach denselben Regeln
+    /// verschoben, der geleerte Quellordner entfernt), nie ersetzt.</item>
+    /// <item><b>Über Laufwerke</b>: je Datei kopieren wie <see cref="CopyJob"/> (Teildatei, Konflikte, Prüfsumme), die Kopie auf den
+    /// Datenträger schreiben und unter dem endgültigen Namen ablegen, Größe prüfen – <b>erst dann</b> die Quelle löschen. Hat sich die
+    /// Quelle seit dem Planen geändert, bleibt sie. Am Ende werden geleerte Quellordner entfernt, nur wenn sie leer sind (nie rekursiv).
+    /// Ausgewählte Ordnerverknüpfungen werden über Laufwerke nicht verschoben.</item>
+    /// </list>
+    /// Was nicht verschoben wurde (übersprungen, Fehler, Abbruch), bleibt an der Quelle unberührt.
+    /// </summary>
+    public sealed class MoveJob : Job
+    {
+        readonly IPlatform _platform;
+
+        public MoveJob(IPlatform p, CopyRequest r)
+        {
+            _platform = p;
+            Request = r;
+        }
+
+        public CopyRequest Request { get; }
+
+        public override string Title => L.F("Verschieben nach {0}", Request.TargetDir);
+
+        protected internal override async Task RunAsync(JobContext ctx)
+        {
+            IFileSystem fs = _platform.Fs;
+            // auch hier, nicht nur im Befehl: ein ungültiger Auftrag fasst nichts an
+            string? invalid = OpChecks.Validate(Request.Sources, Request.TargetDir, fs.NameComparer, move: true);
+            if (invalid != null)
+            {
+                AddIssue(new JobIssue(Request.TargetDir, invalid));
+                throw new JobAbortedException();
+            }
+            var errors = new JobErrors(this, ctx, _platform.Shell);
+            var copier = new FileCopier(fs, this, ctx, errors, Request.Options, durable: true);
+            await new Mover(this, fs, ctx, errors, copier, Request.TargetDir).RunAsync(Request.Sources).ConfigureAwait(false);
+        }
+
+        /// <summary>Der eigentliche Ablauf eines Laufs.</summary>
+        sealed class Mover(MoveJob job, IFileSystem fs, JobContext ctx, JobErrors errors, FileCopier copier, string target)
+        {
+            enum RenameOutcome { Moved, Skipped, TargetAppeared }
+
+            public async Task RunAsync(IReadOnlyList<string> sources)
+            {
+                var (ok, _) = await errors.TryAsync(target, () => { copier.EnsureTree(target); return true; }).ConfigureAwait(false);
+                if (!ok) return;          // ohne Zielordner wird nichts verschoben; die Ursache steht in den Issues
+                var across = new List<string>();
+                var within = new List<string>();
+                foreach (string s in sources)
+                {
+                    var (known, same) = await errors.TryAsync(s, () => fs.SameVolume(s, target)).ConfigureAwait(false);
+                    if (known) (same ? within : across).Add(s);
+                }
+                // über Laufwerke zuerst: der Plan setzt den Fortschritt, das Umbenennen zählt danach nur noch dazu
+                if (across.Count > 0) await MoveAcrossAsync(across).ConfigureAwait(false);
+                if (within.Count > 0) await MoveWithinAsync(within).ConfigureAwait(false);
+            }
+
+            // ---------- über Laufwerke: kopieren, prüfen, dann Quelle löschen ----------
+
+            async Task MoveAcrossAsync(List<string> sources)
+            {
+                CopyPlan plan = await CopyPlan.BuildAsync(fs, ctx, errors, job, sources, move: true).ConfigureAwait(false);
+                if (!await plan.ConfirmSpaceAsync(fs, ctx, job, target).ConfigureAwait(false)) ctx.CancelSelf();
+                await copier.ExecuteAsync(plan, target, DeleteSourceAsync).ConfigureAwait(false);
+                // geleerte Quellordner von innen nach außen (im Plan stehen übergeordnete vor ihrem Inhalt)
+                for (int i = plan.Items.Count - 1; i >= 0; i--)
+                {
+                    PlanItem it = plan.Items[i];
+                    // nicht gelesen oder am Ziel nicht angelegt: der Inhalt ist nicht verschoben, der Ordner bleibt
+                    if (!it.Entry.IsDir || it.Unreadable || it.TargetPath == null) continue;
+                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
+                    await RemoveIfEmptyAsync(it.SourcePath).ConfigureAwait(false);
+                }
+            }
+
+            /// <summary>
+            /// Läuft nach jeder fertig kopierten Datei: die Kopie liegt unter ihrem endgültigen Namen und auf dem Datenträger (FileCopier
+            /// mit durable). Gelöscht wird die Quelle nur, wenn die Kopie vollständig ist und die Quelle seit dem Planen unverändert.
+            /// </summary>
+            async Task DeleteSourceAsync(PlanItem item, FileCopyResult copy)
+            {
+                string src = item.SourcePath;
+                var (ok, check) = await errors.TryAsync(src, () => Check(item, copy)).ConfigureAwait(false);
+                if (!ok || !check.Delete) return;          // Prüfung übersprungen bzw. Quelle schon weg: nichts löschen
+                if (check.Problem != null)
+                {
+                    job.AddIssue(new JobIssue(src, check.Problem));
+                    return;
+                }
+                // scheitert das Löschen, bleiben Kopie und Quelle (Rückfrage; übersprungen steht in den Issues)
+                await errors.TryAsync(src, () => { JobErrors.IfPresent(src, () => fs.DeleteFile(src)); return true; }).ConfigureAwait(false);
+            }
+
+            (bool Delete, string? Problem) Check(PlanItem item, FileCopyResult copy)
+            {
+                FileEntry? done = fs.Stat(copy.TargetPath);
+                if (done == null || done.IsDir || done.Size != copy.BytesWritten)
+                    return (true, L.T("Die Kopie am Ziel ist nicht vollständig – die Quelle bleibt erhalten."));
+                FileEntry? now = fs.Stat(item.SourcePath);
+                if (now == null) return (false, null);
+                if (now.IsDir || now.Size != copy.BytesWritten || now.ModifiedUtc != item.Entry.ModifiedUtc)
+                    return (true, L.T("Die Quelle hat sich während des Verschiebens geändert – sie bleibt erhalten."));
+                return (true, null);
+            }
+
+            /// <summary>Entfernt einen Quellordner, wenn er leer ist. Nicht leer (Übersprungenes, neu Hinzugekommenes) oder schon weg: bleibt still.</summary>
+            async Task RemoveIfEmptyAsync(string dir)
+            {
+                while (true)
+                {
+                    ctx.Token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        fs.DeleteEmptyDirectory(dir);
+                        return;
+                    }
+                    catch (Exception e) when (JobErrors.Classify(e, dir) is { } fe)
+                    {
+                        if (fe.Error is FsError.NotEmpty or FsError.NotFound) return;
+                        if (!await errors.HandleAsync(dir, fe).ConfigureAwait(false)) return;
+                    }
+                }
+            }
+
+            // ---------- selbes Laufwerk: umbenennen ----------
+
+            async Task MoveWithinAsync(List<string> sources)
+            {
+                ctx.Report(p => p.FilesTotal += sources.Count);
+                foreach (string src in sources)
+                {
+                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
+                    var (ok, entry) = await errors.TryAsync(src, () => fs.Stat(src) ?? throw JobErrors.NotFound(src)).ConfigureAwait(false);
+                    if (ok) await MoveItemAsync(src, entry!, target).ConfigureAwait(false);
+                    ctx.Report(p => p.FilesDone++);
+                }
+            }
+
+            /// <summary>Verschiebt einen Eintrag per Umbenennen nach <paramref name="targetDir"/> (Konflikte, Zusammenführen, Fehler eingeschlossen).</summary>
+            async Task MoveItemAsync(string src, FileEntry entry, string targetDir)
+            {
+                ctx.Report(p => p.CurrentFile = src);
+                string name = FsPath.Name(src);
+                bool appeared = false;
+                while (true)
+                {
+                    ctx.Token.ThrowIfCancellationRequested();
+                    string dest = FsPath.Combine(targetDir, name);
+                    var (ok, existing) = await errors.TryAsync(dest, () => fs.Stat(dest)).ConfigureAwait(false);
+                    if (!ok) return;
+                    if (existing == null)
+                    {
+                        // das Umbenennen meldete eben „existiert“, Stat sieht nichts: als Fehler fragen statt endlos zu wiederholen
+                        if (appeared && !await errors.HandleAsync(dest, JobErrors.AlreadyExists(dest)).ConfigureAwait(false)) return;
+                        RenameOutcome r = await RenameAsync(src, dest, replace: false).ConfigureAwait(false);
+                        if (r != RenameOutcome.TargetAppeared) return;
+                        appeared = true;            // Ziel ist eben entstanden: nichts ersetzen, neu entscheiden
+                        continue;
+                    }
+                    appeared = false;
+                    if (entry.IsDir && !entry.IsLink && existing.IsDir)
+                    {
+                        await MergeAsync(src, dest).ConfigureAwait(false);
+                        return;
+                    }
+                    ConflictDecision d = await copier.ResolveConflictAsync(src, entry, targetDir, name, existing, entry.IsDir).ConfigureAwait(false);
+                    if (d.Action == ConflictAction.Skip) return;
+                    if (d.Action == ConflictAction.UseName)
+                    {
+                        name = d.Name;
+                        continue;
+                    }
+                    // Überschreiben: nur eine Datei durch eine Datei; einen Ordner ersetzt Verschieben nie
+                    if (!entry.IsDir && !existing.IsDir)
+                    {
+                        await RenameAsync(src, dest, replace: true).ConfigureAwait(false);
+                        return;
+                    }
+                    if (!await errors.HandleAsync(dest, JobErrors.AlreadyExists(dest)).ConfigureAwait(false)) return;
+                }
+            }
+
+            /// <summary>Ordner gibt es am Ziel schon: seinen Inhalt hinein verschieben, danach den geleerten Quellordner entfernen.</summary>
+            async Task MergeAsync(string srcDir, string destDir)
+            {
+                var (ok, children) = await errors.TryAsync(srcDir, () => fs.Enumerate(srcDir, ctx.Token).ToList()).ConfigureAwait(false);
+                if (!ok) return;
+                ctx.Report(p => p.FilesTotal += children!.Count);
+                foreach (FileEntry c in children!)
+                {
+                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
+                    await MoveItemAsync(FsPath.Combine(srcDir, c.Name), c, destDir).ConfigureAwait(false);
+                    ctx.Report(p => p.FilesDone++);
+                }
+                await RemoveIfEmptyAsync(srcDir).ConfigureAwait(false);
+            }
+
+            async Task<RenameOutcome> RenameAsync(string src, string dest, bool replace)
+            {
+                while (true)
+                {
+                    ctx.Token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        fs.Rename(src, dest, replace);
+                        return RenameOutcome.Moved;
+                    }
+                    catch (Exception e) when (JobErrors.Classify(e, src) is { } fe)
+                    {
+                        if (!replace && fe.Error == FsError.AlreadyExists) return RenameOutcome.TargetAppeared;
+                        if (!await errors.HandleAsync(src, fe).ConfigureAwait(false)) return RenameOutcome.Skipped;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -9,13 +9,21 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class KeyMapTests
     {
-        /// <summary>Alle Befehle des Programms. Spätere Registrierungen (Dateibefehle) kommen hier hinzu.</summary>
+        /// <summary>Alle Befehle des Programms (Kern- und Dateibefehle).</summary>
         internal static CommandRegistry AllCommands()
         {
             var r = new CommandRegistry();
             CoreCommands.Register(r);
+            FileCommands.Register(r);
             return r;
         }
+
+        /// <summary>
+        /// Befehle, die nur die Oberfläche selbst auslöst und die deshalb weder eine Taste der Vorlagen noch einen Platz in der Palette
+        /// brauchen: cmdline.run läuft über Enter in der Befehlszeile (<see cref="FileCommands.RunCommandLine"/>, braucht deren Text).
+        /// Jede weitere Ausnahme muss hier ausdrücklich eingetragen und begründet werden.
+        /// </summary>
+        static readonly string[] UiOnly = { "cmdline.run" };
 
         static KeyChord K(string s) => KeyChord.Parse(s);
 
@@ -147,6 +155,18 @@ namespace Aitri.Core.Tests
                 ["app.queue"] = "Ctrl+J",
                 ["app.quit"] = "Alt+F4",
                 ["history.clear"] = "",
+                ["file.copy"] = "F5",
+                ["file.move"] = "F6",
+                ["file.delete"] = "F8, Delete",
+                ["file.deletePermanent"] = "Shift+F8, Shift+Delete",
+                ["file.mkdir"] = "F7",
+                ["file.newFile"] = "Shift+F4",
+                ["file.rename"] = "F2, Shift+F6",
+                ["file.openDefault"] = "",
+                ["queue.pauseAll"] = "",
+                ["queue.resumeAll"] = "",
+                ["queue.cancelAll"] = "",
+                ["cmdline.run"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -163,6 +183,18 @@ namespace Aitri.Core.Tests
             Assert.Equal("mac", m.Template);
             Assert.Contains(K("Meta+Shift+P"), m.For("app.palette"));
             Assert.Contains(K("Meta+G"), m.For("nav.quickJump"));
+            // Dateibefehle nach Konzept 5.3 (Mac-Spalte)
+            var files = new Dictionary<string, string>
+            {
+                ["file.copy"] = "Shift+Meta+C",
+                ["file.move"] = "Shift+Meta+M",
+                ["file.rename"] = "Enter, Meta+R",
+                ["file.mkdir"] = "Shift+Meta+N",
+                ["file.newFile"] = "Alt+Meta+N",
+                ["file.delete"] = "Meta+Back",
+                ["file.deletePermanent"] = "Alt+Meta+Back",
+            };
+            foreach (var (id, keys) in files) Assert.True(keys == Keys(m, id), $"{id}: erwartet \"{keys}\", ist \"{Keys(m, id)}\"");
             foreach (var d in AllCommands().All)
             {
                 var keys = m.For(d.Id);
@@ -217,7 +249,7 @@ namespace Aitri.Core.Tests
         public void Templates_EveryPaletteLessCommandHasKey(string template)
         {
             var m = KeyMap.FromTemplate(template);
-            var paletteLess = AllCommands().All.Where(d => !d.InPalette).ToList();
+            var paletteLess = AllCommands().All.Where(d => !d.InPalette && !UiOnly.Contains(d.Id)).ToList();
             Assert.NotEmpty(paletteLess);
             foreach (var d in paletteLess) Assert.True(m.For(d.Id).Count > 0, d.Id);
         }
@@ -230,7 +262,23 @@ namespace Aitri.Core.Tests
             foreach (var template in KeyMapTemplates.Names)
             {
                 var m = KeyMap.FromTemplate(template);
-                foreach (var d in all) Assert.True(d.InPalette || m.For(d.Id).Count > 0, $"{template}: {d.Id}");
+                foreach (var d in all)
+                {
+                    if (UiOnly.Contains(d.Id)) continue;     // begründete Ausnahmen, siehe UiOnly
+                    Assert.True(d.InPalette || m.For(d.Id).Count > 0, $"{template}: {d.Id}");
+                }
+            }
+        }
+
+        [Fact]
+        public void UiOnlyCommands_AreRegistered_HiddenFromPalette_WithoutTemplateKeys()
+        {
+            var all = AllCommands().All;
+            foreach (string id in UiOnly)
+            {
+                var d = Assert.Single(all, x => x.Id == id);
+                Assert.False(d.InPalette, id);
+                foreach (var template in KeyMapTemplates.Names) Assert.Empty(KeyMap.FromTemplate(template).For(id));
             }
         }
 

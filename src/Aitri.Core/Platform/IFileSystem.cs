@@ -40,7 +40,11 @@ namespace Aitri
 
         Stream OpenRead(string path);
 
-        /// <summary>Legt eine Datei zum Schreiben an; ohne overwrite scheitert sie bei vorhandenem Namen mit AlreadyExists.</summary>
+        /// <summary>
+        /// Legt eine Datei zum Schreiben an; ohne overwrite scheitert sie bei vorhandenem Namen mit AlreadyExists. Erwartet wird ein
+        /// <see cref="FileStream"/> (Verschieben schreibt mit Flush(true) bis auf den Datenträger, bevor es die Quelle löscht); ein
+        /// anderer Strom muss schon mit Flush() bis auf den Datenträger schreiben.
+        /// </summary>
         Stream Create(string path, bool overwrite);
 
         /// <summary>Setzt Zeiten (UTC) und, wenn angegeben, die änderbaren Attribute (Schreibschutz, Versteckt, System, Archiv).</summary>

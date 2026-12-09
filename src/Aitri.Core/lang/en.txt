@@ -103,3 +103,32 @@
 257	A drive cannot be copied as a whole.
 258	A folder cannot be copied into itself.
 259	Source and target must be full paths.
+260	Files
+261	Jobs
+264	Move
+266	Move to Recycle Bin
+268	Delete permanently
+270	New folder
+272	New file
+274	Rename
+276	Open with default program
+278	Pause all
+280	Resume all
+282	Cancel all
+284	Run command
+285	Folder link is not moved across drives
+286	Folder link is not moved along
+287	{0} items
+288	Delete permanently: {0}
+289	To Recycle Bin: {0}
+290	Paths to delete must be full paths.
+291	A drive cannot be deleted as a whole.
+292	A drive cannot be renamed.
+293	Please enter a single name, not a path.
+294	“{0}” already exists here.
+295	Move to {0}
+296	The copy at the target is incomplete – the source is kept.
+297	The source changed during the move – it is kept.
+298	A drive cannot be moved as a whole.
+299	A folder cannot be moved into itself.
+300	Source and target are the same folder.
