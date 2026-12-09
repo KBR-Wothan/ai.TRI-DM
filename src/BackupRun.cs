@@ -218,6 +218,13 @@ namespace ToxArchiv
 
         public static RunReport Run(BackupJob job, BackupTarget target, RunOptions o, Progress p)
         {
+            return Run(job, target, o, p, null);
+        }
+
+        /// <summary>heldLock: die Sperre von RunLock.TryAcquire, die der Aufrufer schon hält (z. B. --cli job, das danach
+        /// unter derselben Sperre die Protokolle schreibt); null = Run holt sie selbst und gibt sie am Ende frei.</summary>
+        internal static RunReport Run(BackupJob job, BackupTarget target, RunOptions o, Progress p, IDisposable heldLock)
+        {
             if (o == null) o = new RunOptions();
             if (p == null) p = new Progress();
             var rep = new RunReport
@@ -233,6 +240,7 @@ namespace ToxArchiv
             };
 
             // 0. Nur ein Lauf je Windows-Benutzer (Oberfläche und --cli job zusammen) – sonst nichts anfassen
+            if (heldLock != null) return RunLocked(job, target, o, p, rep);
             IDisposable userLock;
             try { userLock = RunLock.TryAcquire(); }
             catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
@@ -242,6 +250,11 @@ namespace ToxArchiv
 
         static RunReport RunLocked(BackupJob job, BackupTarget target, RunOptions o, Progress p, RunReport rep)
         {
+            // Bis feststeht, dass der Zielordner erreichbar ist und diesem Job gehört, bleibt der Stempel leer: Endet der
+            // Lauf vorher, schreibt auch das Protokoll nichts ins Ziel (nie in einen ungeprüften oder fremden Ordner).
+            string stamp = rep.Stamp;
+            rep.Stamp = null;
+
             // Quelle ohne Namen (von Hand angelegt statt über AddSource): ihre Dateien lägen sonst direkt in aktuell.
             // Namen vergeben wie beim Laden einer alten Auftragsdatei.
             if (job.Sources.Exists(s => string.IsNullOrEmpty(s.Name))) JobStore.Normalize(job);
@@ -250,7 +263,9 @@ namespace ToxArchiv
             Dest d;
             try
             {
-                if (target.IsCloud && RcloneConfig.PasswordLost())
+                // Cloud-Ziel ohne nutzbare Anmeldung: Kennwort der Konfiguration nicht lesbar, oder das Konto (Remote) fehlt
+                // in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration)
+                if (target.IsCloud && (RcloneConfig.PasswordLost() || !RcloneConfig.Remotes().Contains(target.Remote ?? "")))
                     return Stop(rep, RunResult.AuthMissing, RcloneErrors.MissingText(target.Kind));
                 var rc = Rclone.For(target);
                 rc.AfterRun = TestAfterCall;
@@ -268,13 +283,12 @@ namespace ToxArchiv
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
                 // Nur ein Lauf je Auftrag und Ziel: liste.txt, filter.txt, offen.tsv und abgleich.txt
-                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs.
+                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs. Seit RunLock (ein Lauf je Benutzer) greift
+                // sie nur noch, wenn ein älteres Programm (Stufe 1, ohne RunLock) gleichzeitig läuft – deshalb bleibt sie.
                 runLock = LockRun(state);
 
                 // Gehört der Zielordner diesem Job? Vor jedem Blick auf die Stände und vor jeder Änderung.
                 // Scheitert die Prüfung, bleibt der Stempel leer: dann schreibt auch das Protokoll nichts ins Ziel.
-                string stamp = rep.Stamp;
-                rep.Stamp = null;
                 CheckOwner(job, d, state, o.DryRun);
                 rep.Stamp = stamp;
 
@@ -305,9 +319,10 @@ namespace ToxArchiv
             return rep;
         }
 
-        // Lauf endet, bevor er etwas anfasst
+        // Lauf endet, bevor er etwas anfasst. Ohne Stempel schreibt auch das Protokoll nichts ins Ziel.
         static RunReport Stop(RunReport rep, RunResult result, string message)
         {
+            rep.Stamp = null;
             rep.Errors.Add(message);
             rep.End = DateTime.Now;
             rep.Result = result;
@@ -1118,11 +1133,13 @@ namespace ToxArchiv
                     foreach (var f in r.FailedRel) if (e.StartsWith(f + ": ", StringComparison.Ordinal)) { own = true; break; }
                     if (!own) { unexplained = true; break; }
                 }
-                if (unexplained)
-                {
-                    var problem = RcloneErrors.Classify(r);
+                // Anmeldung abgelaufen, Speicher voll, vom Unternehmen gesperrt: gilt für den ganzen Lauf, auch wenn rclone
+                // den Fehler einer Datei zuordnet (geprüft werden nur die Meldungen, nicht die Dateinamen). Der Lauf endet
+                // sofort, ohne abzuschließen; der nächste setzt fort.
+                var problem = RcloneErrors.Classify(r);
+                bool account = problem == RcloneProblem.AuthExpired || problem == RcloneProblem.QuotaFull || problem == RcloneProblem.Blocked;
+                if (unexplained || account)
                     throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem);
-                }
             }
             return r;
         }

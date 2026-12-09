@@ -192,22 +192,31 @@ namespace ToxArchiv
 
             bool full = get("full") == "1", dry = get("dryrun") == "1";
             var results = new List<RunResult>();
-            foreach (var t in targets)
+            // Läufe und Protokolle unter einer Sperre (ein Lauf je Benutzer): Kein anderer Lauf schreibt dazwischen ins
+            // Ziel. Hält sie ein anderer, holt Run sie selbst erneut und meldet „Lauf läuft bereits“.
+            IDisposable held = null;
+            try { held = RunLock.TryAcquire(); }
+            catch (Exception) { }   // Run meldet den Fehler beim eigenen Versuch
+            try
             {
-                var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress());
-                string local = null;
-                try { local = BackupLog.WriteLocal(rep); }
-                catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
-                string remote = null;
-                try { remote = BackupLog.WriteTarget(rep, t); }
-                catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
+                foreach (var t in targets)
+                {
+                    var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress(), held);
+                    string local = null;
+                    try { local = BackupLog.WriteLocal(rep); }
+                    catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
+                    string remote = null;
+                    try { remote = BackupLog.WriteTarget(rep, t); }
+                    catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
 
-                Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
-                if (local != null) Console.WriteLine(local);
-                if (remote != null) Console.WriteLine(remote);
+                    Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
+                    if (local != null) Console.WriteLine(local);
+                    if (remote != null) Console.WriteLine(remote);
 
-                results.Add(rep.Result);
+                    results.Add(rep.Result);
+                }
             }
+            finally { if (held != null) held.Dispose(); }
             return ExitCode(results);
         }
 
