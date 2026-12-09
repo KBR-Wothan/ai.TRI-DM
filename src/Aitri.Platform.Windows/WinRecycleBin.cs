@@ -66,8 +66,25 @@ namespace Aitri.Platform.Windows
         /// <summary>Papierkorb des Laufwerks abgeschaltet ("Dateien sofort löschen") oder per Richtlinie verboten.</summary>
         internal static bool IsDisabled(uint? nukeOnDelete, bool policyForbids) => policyForbids || nukeOnDelete == 1;
 
-        /// <summary>Passt ein Element dieser Größe in den Papierkorb? Ohne bekannte Höchstgröße: ja.</summary>
-        internal static bool FitsBin(long size, uint? maxCapacityMb) => maxCapacityMb is null || size <= (long)maxCapacityMb.Value * 1024 * 1024;
+        /// <summary>
+        /// Fassungsvermögen des Papierkorbs in Byte: der eingestellte Wert (MB), sonst vorsichtig 5 % des Laufwerks (weniger als
+        /// der Windows-Vorgabewert, es wird also höchstens zu viel verweigert). Null = unbekannt, dann wird verweigert.
+        /// </summary>
+        internal static long? CapacityBytes(uint? maxCapacityMb, long? volumeTotalBytes)
+            => maxCapacityMb is not null ? (long)maxCapacityMb.Value * 1024 * 1024
+             : volumeTotalBytes is > 0 ? volumeTotalBytes.Value / 20
+             : null;
+
+        /// <summary>Passt ein Element dieser Größe in den Papierkorb? Ohne bekanntes Fassungsvermögen: nein.</summary>
+        internal static bool FitsBin(long size, long? capacityBytes) => capacityBytes is not null && size <= capacityBytes.Value;
+
+        /// <summary>"{GUID}" aus \?\Volume{GUID}\; null, wenn der Name nicht so aussieht.</summary>
+        internal static string? ParseVolumeGuid(string? volumeName)
+        {
+            if (volumeName == null) return null;
+            int a = volumeName.IndexOf('{'), b = volumeName.IndexOf('}');
+            return a >= 0 && b > a + 1 ? volumeName.Substring(a, b - a + 1) : null;
+        }
 
         public static IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths)
         {
@@ -117,21 +134,19 @@ namespace Aitri.Platform.Windows
             try
             {
                 string root = Path.GetPathRoot(p)!;
-                var guid = new StringBuilder(64);
+                var vol = new StringBuilder(64);
+                // Ohne Laufwerkskennung sind die Einstellungen des Papierkorbs unbekannt: nicht riskieren
+                string? guid = GetVolumeNameForVolumeMountPointW(root, vol, vol.Capacity) ? ParseVolumeGuid(vol.ToString()) : null;
+                if (guid == null) return new RecycleFailure(p, FsError.Other, tooBig);
                 uint? nuke = null, max = null;
-                if (GetVolumeNameForVolumeMountPointW(root, guid, guid.Capacity))
+                using (var k = Registry.CurrentUser.OpenSubKey(BitBucketKey + @"\Volume\" + guid))
                 {
-                    string name = guid.ToString();   // \\?\Volume{GUID}\
-                    int a = name.IndexOf('{'), b = name.IndexOf('}');
-                    if (a >= 0 && b > a)
-                    {
-                        using var k = Registry.CurrentUser.OpenSubKey(BitBucketKey + @"\Volume\" + name.Substring(a, b - a + 1));
-                        nuke = (k?.GetValue("NukeOnDelete") as int?) is int n ? (uint)n : null;
-                        max = (k?.GetValue("MaxCapacity") as int?) is int m && m > 0 ? (uint)m : null;
-                    }
+                    nuke = (k?.GetValue("NukeOnDelete") as int?) is int n ? (uint)n : null;
+                    max = (k?.GetValue("MaxCapacity") as int?) is int m && m > 0 ? (uint)m : null;
                 }
                 if (IsDisabled(nuke, PolicyForbidsRecycling())) return new RecycleFailure(p, FsError.Other, tooBig);
-                if (max != null && !FitsBin(SizeUpTo(p, (long)max.Value * 1024 * 1024 + 1), max)) return new RecycleFailure(p, FsError.Other, tooBig);
+                long? capacity = CapacityBytes(max, new DriveInfo(root).TotalSize);
+                if (capacity == null || !FitsBin(SizeUpTo(p, capacity.Value + 1), capacity)) return new RecycleFailure(p, FsError.Other, tooBig);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {

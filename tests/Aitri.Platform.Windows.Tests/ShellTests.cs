@@ -75,14 +75,27 @@ namespace Aitri.Platform.Windows.Tests
         [InlineData(null, true, true)]
         public void IsDisabled_FollowsNukeOnDeleteAndPolicy(uint? nuke, bool policy, bool expected)
             => Assert.Equal(expected, WinRecycleBin.IsDisabled(nuke, policy));
+        // Mit eingestelltem Höchstwert (MB) zählt dieser, ohne Wert 5 % des Laufwerks; ohne beides wird verweigert.
+        [Theory]
+        [InlineData(0L, 1u, null, true)]
+        [InlineData(1048576L, 1u, null, true)]
+        [InlineData(1048577L, 1u, null, false)]
+        [InlineData(100L, null, 2000L, true)]        // 5 % von 2000 = 100: genau passend
+        [InlineData(101L, null, 2000L, false)]       // darüber: verweigern
+        [InlineData(long.MaxValue, null, 2000L, false)]
+        [InlineData(0L, null, null, false)]          // Laufwerksgröße unbekannt: verweigern, nicht durchlassen
+        [InlineData(0L, null, 0L, false)]
+        public void FitsBin_UsesConfiguredOrFivePercentCapacity(long size, uint? maxMb, long? volumeTotal, bool expected)
+            => Assert.Equal(expected, WinRecycleBin.FitsBin(size, WinRecycleBin.CapacityBytes(maxMb, volumeTotal)));
 
         [Theory]
-        [InlineData(0L, 1u, true)]
-        [InlineData(1048576L, 1u, true)]
-        [InlineData(1048577L, 1u, false)]
-        [InlineData(long.MaxValue, null, true)]
-        public void FitsBin_ComparesSizeWithCapacity(long size, uint? maxMb, bool expected)
-            => Assert.Equal(expected, WinRecycleBin.FitsBin(size, maxMb));
+        [InlineData(@"\?\Volume{12345678-1234-1234-1234-123456789abc}\", "{12345678-1234-1234-1234-123456789abc}")]
+        [InlineData(null, null)]
+        [InlineData("", null)]
+        [InlineData(@"\?\Volume\", null)]
+        [InlineData("{}", null)]
+        public void ParseVolumeGuid_UnresolvableName_IsNull(string? name, string? expected)
+            => Assert.Equal(expected, WinRecycleBin.ParseVolumeGuid(name));
 
         [Fact]
         public void CanRecycle_LocalFile_True()
