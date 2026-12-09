@@ -1483,8 +1483,6 @@
 1620	insufficient_space
 1621	insufficientStorage
 1622	storageQuotaExceeded
-1623	quotaExceeded
-1624	quota exceeded
 1625	AADSTS65001
 1626	AADSTS50105
 1627	AADSTS53003
@@ -1494,7 +1492,6 @@
 1631	connection refused
 1632	network is unreachable
 1633	i/o timeout
-1634	directory not found
 1635	Anmeldung bei {0} abgelaufen – bitte neu anmelden.
 1636	Der Speicher bei {0} ist voll.
 1637	{0} ist vom Unternehmen gesperrt oder braucht die Freigabe durch einen Administrator.
@@ -1502,3 +1499,4 @@
 1639	OneDrive
 1640	Netzlaufwerk
 1641	Ziel
+1642	quotaLimitReached

@@ -10,16 +10,21 @@ namespace ToxArchiv
     {
         // Technische Muster (nicht übersetzen), Groß-/Kleinschreibung egal.
         static readonly string[] Auth = { "invalid_grant", "token expired", "expired_access_token", "invalid_access_token", "couldn't fetch token", "InvalidAuthenticationToken" };
-        static readonly string[] Quota = { "insufficient_space", "insufficientStorage", "storageQuotaExceeded", "quotaExceeded", "quota exceeded" };
+        static readonly string[] Quota = { "insufficient_space", "insufficientStorage", "storageQuotaExceeded", "quotaLimitReached" };
         static readonly string[] Block = { "AADSTS65001", "AADSTS50105", "AADSTS53003", "admin consent", "admin_consent" };
-        static readonly string[] Unreach = { "no such host", "connection refused", "network is unreachable", "i/o timeout", "directory not found" };
+        static readonly string[] Unreach = { "no such host", "connection refused", "network is unreachable", "i/o timeout" };
 
         /// <summary>
-        /// Die Meldungen sind die Strings aus RcloneResult.Errors ("&lt;Objekt&gt;: &lt;Meldung&gt;" oder "&lt;Meldung&gt;").
-        /// Es wird nur der Teil nach dem ersten ": " geprüft, damit Dateinamen (z. B. "401.pdf") nichts auslösen.
-        /// Enthält ein Objektpfad selbst ": " (unter Windows kaum möglich), bleibt dessen Rest im geprüften Teil.
-        /// Mehrere Fehlerarten: AuthExpired vor QuotaFull vor Blocked vor Unreachable.
+        /// Die Meldungen sind reine rclone-Meldungen (ohne Objektpfad, siehe RcloneResult.ErrorEntries); sie werden
+        /// vollständig durchsucht. Mehrere Fehlerarten: AuthExpired vor QuotaFull vor Blocked vor Unreachable.
         /// </summary>
+        public static RcloneProblem Classify(RcloneResult r)
+        {
+            var msgs = new List<string>();
+            if (r != null) foreach (var e in r.ErrorEntries) msgs.Add(e.Value);
+            return Classify(msgs);
+        }
+
         public static RcloneProblem Classify(IEnumerable<string> messages)
         {
             bool auth = false, quota = false, block = false, unreach = false;
@@ -27,8 +32,7 @@ namespace ToxArchiv
                 foreach (var raw in messages)
                 {
                     if (string.IsNullOrEmpty(raw)) continue;
-                    int i = raw.IndexOf(": ", StringComparison.Ordinal);
-                    string m = i >= 0 ? raw.Substring(i + 2) : raw;
+                    string m = raw;
                     if (Has(m, Auth)) auth = true;
                     if (Has(m, Quota)) quota = true;
                     if (Has(m, Block)) block = true;
