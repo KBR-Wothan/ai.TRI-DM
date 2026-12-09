@@ -50,6 +50,7 @@ namespace Aitri.Core.Tests
 
         public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
         {
+            EnumerateThreads.Add(Environment.CurrentManagedThreadId);
             List<FileEntry> snapshot;
             int delay;
             FsException? error;
@@ -73,8 +74,18 @@ namespace Aitri.Core.Tests
             }
         }
 
+        public System.Collections.Concurrent.ConcurrentBag<int> StatThreads { get; } = new();
+        public System.Collections.Concurrent.ConcurrentBag<int> EnumerateThreads { get; } = new();
+        /// <summary>Stat dieses Namens (letzter Pfadteil) wirft AccessDenied.</summary>
+        public string? StatThrowsFor { get; set; }
+        /// <summary>Stat wartet, bis das Gate geöffnet wird.</summary>
+        public ManualResetEventSlim? StatGate { get; set; }
+
         public FileEntry? Stat(string path)
         {
+            StatThreads.Add(Environment.CurrentManagedThreadId);
+            StatGate?.Wait();
+            if (StatThrowsFor != null && NameComparer.Equals(FsPath.Name(path), StatThrowsFor)) throw new FsException(FsError.AccessDenied, path, "Zugriff verweigert");
             lock (_lock)
             {
                 if (_dirs.ContainsKey(path)) return Dir(FsPath.Name(path));
@@ -116,8 +127,13 @@ namespace Aitri.Core.Tests
         public FakeDirWatcher? Last => Watchers.Count == 0 ? null : Watchers[^1];
         public FakeDirWatcher[] For(string dir) => Watchers.Where(w => w.Dir == dir).ToArray();
 
+        public System.Collections.Concurrent.ConcurrentBag<int> WatchThreads { get; } = new();
+        public ManualResetEventSlim? WatchGate { get; set; }
+
         public IDirWatcher Watch(string dir)
         {
+            WatchThreads.Add(Environment.CurrentManagedThreadId);
+            WatchGate?.Wait();
             var w = new FakeDirWatcher(dir);
             lock (Watchers) Watchers.Add(w);
             return w;
@@ -183,6 +199,8 @@ namespace Aitri.Core.Tests
             _thread = new Thread(() => { foreach (var a in _q.GetConsumingEnumerable()) a(); }) { IsBackground = true, Name = "TestDispatcher" };
             _thread.Start();
         }
+
+        public int ThreadId => _thread.ManagedThreadId;
 
         public void Post(Action a) => _q.Add(a);
 

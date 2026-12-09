@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,10 +14,17 @@ namespace Aitri
     /// Threads: Laden und Ordnerüberwachung laufen im Hintergrund. Jede Änderung an <see cref="View"/>, am Zustand und jedes
     /// <see cref="Changed"/> geht durch den Dispatcher <c>post</c> (Oberfläche: deren UI-Thread; Standard: sofort, unter einer Sperre).
     /// <c>NavigateAsync</c>, <c>GoUpAsync</c>, <c>RefreshAsync</c>, <c>CancelLoad</c> und <c>Dispose</c> ruft man vom Dispatcher-Thread aus auf.
+    /// In einer über <c>post</c> ausgeführten Aktion läuft nie ein Aufruf ins Dateisystem oder in die Shell (Stat, Watch, Aufzählen):
+    /// das geschieht auf dem Thread-Pool bzw. dem Thread der Ordnerüberwachung, der Dispatcher bekommt nur fertige Ergebnisse.
     /// </para>
     /// </summary>
     public sealed class PanelTab : IDisposable
     {
+        /// <summary>Ab so vielen geänderten Namen in einem Stapel wird neu gelesen, statt jeden einzeln zu prüfen.</summary>
+        const int MaxStatPerBatch = 500;
+
+        enum HistoryStep { None, Add, Back, Forward }
+
         readonly IFileSystem _fs;
         readonly IShell _shell;
         readonly Action<Action> _post;
@@ -31,6 +39,7 @@ namespace Aitri
         IDirWatcher? _pending;        // beobachtet das Ziel eines laufenden Ladevorgangs
         bool _dirty;                  // beim Laden kamen Änderungen, die der Lauf eventuell verpasst hat
         bool _disposed;
+        volatile LoadState _state = LoadState.Idle;
 
         public PanelTab(IPlatform platform, string path, Action<Action>? post = null, DirectoryLoader? loader = null)
         {
@@ -46,7 +55,7 @@ namespace Aitri
         public string Path => _path;
         public DirectoryView View { get; }
         public NavHistory History { get; }
-        public LoadState State { get; private set; } = LoadState.Idle;
+        public LoadState State { get => _state; private set => _state = value; }
         /// <summary>Übersetzte Meldung des letzten Fehlers; null, wenn <see cref="State"/> nicht Failed ist.</summary>
         public string? Error { get; private set; }
 
@@ -57,16 +66,30 @@ namespace Aitri
         // ---- Befehle ----
 
         /// <summary>Öffnet einen Ordner; ein laufendes Laden wird abgebrochen. Bei einem Fehler bleibt der alte Inhalt stehen und <see cref="State"/> ist Failed.</summary>
-        public Task NavigateAsync(string path, bool addToHistory = true) => StartLoad(path, addToHistory, null);
+        public Task NavigateAsync(string path, bool addToHistory = true)
+            => StartLoad(path, addToHistory ? HistoryStep.Add : HistoryStep.None, null);
 
         /// <summary>Geht in den übergeordneten Ordner; der Cursor steht dann auf dem verlassenen Ordner.</summary>
         public Task GoUpAsync()
         {
             string? parent = FsPath.Parent(_path);
-            return parent == null ? Task.CompletedTask : StartLoad(parent, true, FsPath.Name(_path));
+            return parent == null ? Task.CompletedTask : StartLoad(parent, HistoryStep.Add, FsPath.Name(_path));
         }
 
-        public Task RefreshAsync() => StartLoad(_path, false, null);
+        /// <summary>Einen Schritt im Verlauf zurück; der Verlauf rückt erst weiter, wenn der Ordner wirklich angezeigt wird.</summary>
+        public Task GoBackAsync()
+        {
+            string? p = History.PeekBack();
+            return p == null ? Task.CompletedTask : StartLoad(p, HistoryStep.Back, null);
+        }
+
+        public Task GoForwardAsync()
+        {
+            string? p = History.PeekForward();
+            return p == null ? Task.CompletedTask : StartLoad(p, HistoryStep.Forward, null);
+        }
+
+        public Task RefreshAsync() => StartLoad(_path, HistoryStep.None, null);
 
         public void CancelLoad()
         {
@@ -89,11 +112,10 @@ namespace Aitri
 
         // ---- Laden ----
 
-        Task StartLoad(string target, bool addToHistory, string? selectName)
+        Task StartLoad(string target, HistoryStep step, string? selectName)
         {
             int gen;
             CancellationTokenSource cts;
-            IDirWatcher? pending = null;
             bool sameDir;
             lock (_gate)
             {
@@ -105,9 +127,8 @@ namespace Aitri
                 cts = _cts = new CancellationTokenSource();
                 _dirty = false;
                 sameDir = _loaded && _fs.NameComparer.Equals(target, _path);
-                if (!sameDir) _pending = pending = TryWatch(target);
             }
-            return RunLoad(gen, cts, target, addToHistory, selectName, sameDir, pending);
+            return RunLoad(gen, cts, target, step, selectName, sameDir);
         }
 
         IDirWatcher? TryWatch(string dir)
@@ -119,7 +140,7 @@ namespace Aitri
             return w;
         }
 
-        async Task RunLoad(int gen, CancellationTokenSource cts, string target, bool addToHistory, string? selectName, bool sameDir, IDirWatcher? pendingWatcher)
+        async Task RunLoad(int gen, CancellationTokenSource cts, string target, HistoryStep step, string? selectName, bool sameDir)
         {
             bool Stale() => gen != _gen || cts.IsCancellationRequested;
             // Beim Aktualisieren desselben Ordners bleibt die alte Ansicht stehen, bis alles gelesen ist; dann ersetzt ein einziges
@@ -129,6 +150,7 @@ namespace Aitri
             string? autoCursor = null;    // Name, auf den wir den Cursor selbst gesetzt haben (solange der Nutzer ihn nicht bewegt)
             bool selected = selectName == null;
             bool hasParent = FsPath.Parent(target) != null;
+            IDirWatcher? pendingWatcher = null;
 
             Post(() =>
             {
@@ -138,6 +160,18 @@ namespace Aitri
                 Raise();
             });
 
+            // Die Überwachung des Ziels wird vor dem Lesen geöffnet (so geht keine Änderung dazwischen verloren), aber nicht auf dem Dispatcher.
+            if (!sameDir)
+            {
+                var w = await Task.Run(() => TryWatch(target)).ConfigureAwait(false);
+                lock (_gate)
+                {
+                    if (_disposed || gen != _gen) { w?.Dispose(); w = null; }
+                    else _pending = w;
+                }
+                pendingWatcher = w;
+            }
+
             void OnChunk(IReadOnlyList<FileEntry> chunk) => Post(() =>
             {
                 if (Stale()) return;
@@ -146,9 +180,10 @@ namespace Aitri
                 {
                     committed = true;
                     View.UnmarkAll();
+                    if (View.Filter.Length > 0) View.SetFilter("");   // anderer Ordner: der alte Filter gilt nicht mehr
                     View.SetEntries(chunk, hasParent);
                     View.Cursor = 0;
-                    CommitPath(target, addToHistory, pendingWatcher);
+                    CommitPath(target, step, pendingWatcher);
                 }
                 else View.AddEntries(chunk);
                 if (!selected) selected = View.TrySelect(selectName!);
@@ -173,6 +208,11 @@ namespace Aitri
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { failure = new OperationCanceledException(); }
             catch (Exception ex) { failure = ex; }
 
+            // Der angezeigte Ordner ist weg: den nächsten vorhandenen Elternordner suchen (Dateisystemzugriffe, daher hier und nicht im Dispatcher)
+            string? upTarget = null, upChild = null;
+            if (sameDir && failure is FsException { Error: FsError.NotFound })
+                upTarget = FindExistingParent(target, out upChild);
+
             Task? follow = await PostAsync(() =>
             {
                 if (_disposed || gen != _gen) return null;   // ein neuerer Ladevorgang hat übernommen
@@ -187,8 +227,8 @@ namespace Aitri
                 if (failure != null)
                 {
                     if (!committed) DropPending(pendingWatcher);
-                    if (sameDir && failure is FsException { Error: FsError.NotFound })
-                        return GoToExistingParent();      // der angezeigte Ordner ist weg
+                    if (sameDir && failure is FsException { Error: FsError.NotFound } && upTarget != null)
+                        return StartLoad(upTarget, HistoryStep.Add, upChild);
                     State = LoadState.Failed;
                     Error = failure.Message;
                     Raise();
@@ -202,45 +242,47 @@ namespace Aitri
                 State = LoadState.Idle;
                 Error = null;
                 Raise();
-                if (_dirty) { _dirty = false; _ = StartLoad(_path, false, null); }
+                if (_dirty) { _dirty = false; _ = StartLoad(_path, HistoryStep.None, null); }
                 return null;
             }).ConfigureAwait(false);
             if (follow != null) await follow.ConfigureAwait(false);
         }
 
         /// <summary>Übernimmt den neuen Ordner (läuft im Dispatcher-Kontext, beim ersten Block).</summary>
-        void CommitPath(string target, bool addToHistory, IDirWatcher? pendingWatcher)
+        void CommitPath(string target, HistoryStep step, IDirWatcher? pendingWatcher)
         {
-            _watcher?.Dispose();
-            _watcher = pendingWatcher;
-            if (ReferenceEquals(_pending, pendingWatcher)) _pending = null;
+            lock (_gate)
+            {
+                _watcher?.Dispose();
+                _watcher = pendingWatcher;
+                if (ReferenceEquals(_pending, pendingWatcher)) _pending = null;
+            }
             _path = target;
             _loaded = true;
-            if (addToHistory) History.Visit(target);
-            Visited?.Invoke(target);
+            switch (step)
+            {
+                case HistoryStep.Add: History.Visit(target); break;
+                case HistoryStep.Back: History.Back(); break;
+                case HistoryStep.Forward: History.Forward(); break;
+            }
+            try { Visited?.Invoke(target); }
+            catch (Exception ex) { Trace.TraceError("PanelTab: Visited-Handler warf " + ex.GetType().Name + ": " + ex.Message); }
         }
 
         void DropPending(IDirWatcher? w)
         {
             if (w == null) return;
-            if (ReferenceEquals(_pending, w)) _pending = null;
+            lock (_gate) { if (ReferenceEquals(_pending, w)) _pending = null; }
             w.Dispose();
         }
 
-        /// <summary>Der angezeigte Ordner existiert nicht mehr: zum nächsten vorhandenen Elternordner wechseln.</summary>
-        Task? GoToExistingParent()
+        /// <summary>Nächster vorhandener Elternordner (null, wenn keiner); <paramref name="child"/> ist der zuletzt verlassene Name. Nicht im Dispatcher aufrufen.</summary>
+        string? FindExistingParent(string path, out string child)
         {
-            string child = FsPath.Name(_path);
-            string? p = FsPath.Parent(_path);
+            child = FsPath.Name(path);
+            string? p = FsPath.Parent(path);
             while (p != null && !Exists(p)) { child = FsPath.Name(p); p = FsPath.Parent(p); }
-            if (p == null)
-            {
-                State = LoadState.Failed;
-                Error = new FsException(FsError.NotFound, _path, "").Message;
-                Raise();
-                return null;
-            }
-            return StartLoad(p, true, child);
+            return p;
         }
 
         bool Exists(string path)
@@ -251,23 +293,55 @@ namespace Aitri
 
         // ---- Ordnerüberwachung ----
 
-        void OnWatched(IDirWatcher w, IReadOnlyList<DirChange> changes) => Post(() =>
+        /// <summary>Läuft auf dem Thread der Ordnerüberwachung. Alle Dateisystemzugriffe geschehen hier; der Dispatcher bekommt nur das Ergebnis.</summary>
+        void OnWatched(IDirWatcher w, IReadOnlyList<DirChange> changes)
         {
-            if (_disposed) return;
-            bool isPending = ReferenceEquals(w, _pending);
-            if (!isPending && !ReferenceEquals(w, _watcher)) return;   // veraltet (auch eine nach Dispose noch laufende Auslieferung)
-            if (isPending || State is LoadState.Loading or LoadState.Slow) { _dirty = true; return; }
-            bool overflow = false;
-            foreach (var c in changes) if (c.Kind == DirChangeKind.Overflow) overflow = true;
-            if (overflow || !Exists(_path))
+            try
             {
-                _ = StartLoad(_path, false, null);   // neu lesen; ist der Ordner weg, wechselt das Laden zum Elternordner
-                return;
+                string dir;
+                lock (_gate)
+                {
+                    if (_disposed) return;
+                    bool isPending = ReferenceEquals(w, _pending);
+                    if (!isPending && !ReferenceEquals(w, _watcher)) return;   // veraltet (auch eine nach Dispose noch laufende Auslieferung)
+                    if (isPending || State is LoadState.Loading or LoadState.Slow) { _dirty = true; return; }
+                    dir = _path;
+                }
+
+                bool refresh = false;
+                foreach (var c in changes) if (c.Kind == DirChangeKind.Overflow) refresh = true;
+                if (!refresh && !Exists(dir)) refresh = true;   // neu lesen; ist der Ordner weg, wechselt das Laden zum Elternordner
+
+                Dictionary<string, FileEntry?>? stats = null;
+                if (!refresh)
+                {
+                    stats = new Dictionary<string, FileEntry?>(_fs.NameComparer);
+                    try
+                    {
+                        foreach (var c in changes)
+                        {
+                            if (c.Kind is DirChangeKind.Deleted || stats.ContainsKey(c.Name)) continue;
+                            if (stats.Count >= MaxStatPerBatch) { refresh = true; break; }
+                            stats[c.Name] = _fs.Stat(FsPath.Combine(dir, c.Name));
+                        }
+                    }
+                    catch (Exception) { refresh = true; }   // nicht lesbarer Eintrag: lieber den ganzen Ordner neu lesen
+                }
+
+                Post(() =>
+                {
+                    if (_disposed || !ReferenceEquals(w, _watcher)) return;
+                    if (State is LoadState.Loading or LoadState.Slow) { _dirty = true; return; }
+                    if (refresh || stats == null) { _ = StartLoad(_path, HistoryStep.None, null); return; }
+                    View.Apply(changes, n => stats.TryGetValue(n, out var e) ? e : null);
+                    Raise();
+                });
             }
-            string dir = _path;
-            View.Apply(changes, name => _fs.Stat(FsPath.Combine(dir, name)));
-            Raise();
-        });
+            catch (Exception ex)
+            {
+                Trace.TraceError("PanelTab: Ordnerüberwachung warf " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
 
         // ---- Dispatcher ----
 
@@ -284,6 +358,11 @@ namespace Aitri
             return tcs.Task;
         }
 
-        void Raise() => Changed?.Invoke();
+        /// <summary>Ein Fehler in einem Abonnenten darf weder den Dispatcher noch ein Laden stören.</summary>
+        void Raise()
+        {
+            try { Changed?.Invoke(); }
+            catch (Exception ex) { Trace.TraceError("PanelTab: Changed-Handler warf " + ex.GetType().Name + ": " + ex.Message); }
+        }
     }
 }

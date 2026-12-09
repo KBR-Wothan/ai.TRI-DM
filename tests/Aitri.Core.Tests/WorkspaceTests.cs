@@ -521,5 +521,151 @@ namespace Aitri.Core.Tests
             await ws.Right.Active.NavigateAsync(P("L"));
             Assert.Equal(new[] { P("L", "sub"), P("L") }, seen);
         }
+
+        // ---- Fix-Runde 1 ----
+
+        [Fact]
+        public async Task Navigate_DifferentFolder_ClearsFilter_RefreshKeepsIt()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("apfel"), F("birne"), D("sub")).AddDir(P("sub"), F("kiwi"), F("mango"));
+            var p = new FakePlatform(fs);
+            using var tab = await Loaded(p, P());
+            tab.View.SetFilter("apf");
+            Assert.Equal(new[] { "apfel" }, Names(tab));
+
+            await tab.RefreshAsync();
+            Assert.Equal("apf", tab.View.Filter);
+            Assert.Equal(new[] { "apfel" }, Names(tab));
+
+            await tab.NavigateAsync(P("sub"));
+            Assert.Equal("", tab.View.Filter);
+            Assert.Equal(new[] { "kiwi", "mango" }, Names(tab));
+
+            tab.View.SetFilter("zzz");
+            await tab.GoUpAsync();
+            Assert.Equal("", tab.View.Filter);
+            Assert.Equal("sub", tab.View.Current!.Entry.Name);   // GoUp-Ziel nicht vom alten Filter versteckt
+        }
+
+        [Fact]
+        public async Task NoFileSystemOrShellCall_RunsOnDispatcherThread()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("a"), D("mitte")).AddDir(P("mitte"), D("tief")).AddDir(P("mitte", "tief"), F("y"));
+            var p = new FakePlatform(fs);
+            using var disp = new ThreadDispatcher();
+            using var tab = new PanelTab(p, P("mitte", "tief"), disp.Post);
+
+            await disp.Invoke(() => tab.NavigateAsync(P("mitte", "tief")));
+            fs.Add(P("mitte", "tief"), F("z"));
+            p.FakeShellImpl.Last!.Raise(new DirChange(DirChangeKind.Created, "z", null));    // Stapel der Überwachung
+            await WaitFor(() => disp.Invoke(() => Names(tab).Contains("z")));
+            await disp.Invoke(() => tab.GoUpAsync());
+            // Ordner verschwindet: Aktualisieren findet den vorhandenen Elternordner
+            fs.RemoveDir(P("mitte"));
+            fs.Add(P(), F("zz"));
+            await disp.Invoke(() => tab.RefreshAsync());
+            await WaitFor(() => disp.Invoke(() => tab.Path == P() && tab.State == LoadState.Idle));
+
+            Assert.NotEmpty(fs.StatThreads);
+            Assert.NotEmpty(p.FakeShellImpl.WatchThreads);
+            Assert.DoesNotContain(disp.ThreadId, fs.StatThreads);
+            Assert.DoesNotContain(disp.ThreadId, fs.EnumerateThreads);
+            Assert.DoesNotContain(disp.ThreadId, p.FakeShellImpl.WatchThreads);
+        }
+
+        [Fact]
+        public async Task StalledStatOrWatch_DoesNotBlockDispatcher()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("a")).AddDir(P("B"), F("b"));
+            var p = new FakePlatform(fs);
+            using var disp = new ThreadDispatcher();
+            using var tab = new PanelTab(p, P(), disp.Post);
+            await disp.Invoke(() => tab.NavigateAsync(P()));
+
+            // Beobachtung des Ziels hängt (Netzlaufwerk): die Oberfläche bleibt bedienbar
+            var watchGate = new ManualResetEventSlim();
+            p.FakeShellImpl.WatchGate = watchGate;
+            Task nav = disp.Invoke(() => tab.NavigateAsync(P("B")));
+            Assert.Equal(7, await Task.Run(() => disp.Invoke(() => 7)).WaitAsync(TimeSpan.FromSeconds(2), Ct));
+            Assert.False(nav.IsCompleted);
+            watchGate.Set();
+            await nav.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            p.FakeShellImpl.WatchGate = null;
+
+            // Stat hängt (Stapel der Überwachung): ebenso
+            var statGate = new ManualResetEventSlim();
+            fs.StatGate = statGate;
+            fs.Add(P("B"), F("neu"));
+            var w = p.FakeShellImpl.Last!;
+            var batch = Task.Run(() => w.Raise(new DirChange(DirChangeKind.Created, "neu", null)), Ct);   // blockiert den Überwachungsthread, nicht den Dispatcher
+            await Task.Delay(100, Ct);
+            Assert.False(batch.IsCompleted);
+            Assert.Equal(8, await Task.Run(() => disp.Invoke(() => 8)).WaitAsync(TimeSpan.FromSeconds(2), Ct));
+            statGate.Set();
+            await batch.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            await WaitFor(() => disp.Invoke(() => Names(tab).Contains("neu")));
+        }
+
+        [Fact]
+        public async Task Watcher_StatThrowsForOneEntry_NoExceptionAndFolderIsReloaded()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("gut"), F("kaputt"));
+            var p = new FakePlatform(fs);
+            using var disp = new ThreadDispatcher();
+            using var tab = new PanelTab(p, P(), disp.Post);
+            await disp.Invoke(() => tab.NavigateAsync(P()));
+            fs.Add(P(), F("neu"));
+            fs.StatThrowsFor = "kaputt";
+
+            p.FakeShellImpl.Last!.Raise(
+                new DirChange(DirChangeKind.Created, "neu", null),
+                new DirChange(DirChangeKind.Changed, "kaputt", null));     // wirft nicht bis hierher
+
+            await WaitFor(() => disp.Invoke(() => Names(tab).Contains("neu") && tab.State == LoadState.Idle));
+            Assert.Equal(new[] { "gut", "kaputt", "neu" }, disp.Invoke(() => Names(tab)));
+        }
+
+        [Fact]
+        public async Task ThrowingChangedHandler_DoesNotBreakLoadOrFaultTask()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("a")).AddDir(P("B"), F("b"));
+            var p = new FakePlatform(fs);
+            using var tab = await Loaded(p, P());
+            tab.Changed += () => throw new InvalidOperationException("Abonnent kaputt");
+            tab.Visited += _ => throw new InvalidOperationException("Abonnent kaputt");
+
+            await tab.NavigateAsync(P("B"));      // wirft nicht
+
+            Assert.Equal(new[] { "b" }, Names(tab));
+            Assert.Equal(LoadState.Idle, tab.State);
+        }
+
+        [Fact]
+        public async Task GoBack_Failed_DoesNotMoveHistory()
+        {
+            var fs = new FakeFileSystem().AddDir(P("a"), F("a1")).AddDir(P("b"), F("b1")).AddDir(P("c"), F("c1"));
+            var p = new FakePlatform(fs);
+            using var tab = await Loaded(p, P("a"));
+            await tab.NavigateAsync(P("b"));
+            await tab.NavigateAsync(P("c"));
+            fs.RemoveDir(P("b"));                 // Ziel des Zurück-Schritts ist weg
+
+            await tab.GoBackAsync();
+
+            Assert.Equal(LoadState.Failed, tab.State);
+            Assert.Equal(P("c"), tab.Path);
+            Assert.Equal(new[] { "c1" }, Names(tab));
+            Assert.Equal(P("b"), tab.History.PeekBack());      // Verlauf unverändert
+            Assert.False(tab.History.CanForward);
+
+            fs.AddDir(P("b"), F("b1"));            // wieder da: derselbe Schritt klappt und überspringt nichts
+            await tab.GoBackAsync();
+            Assert.Equal(P("b"), tab.Path);
+            Assert.Equal(P("a"), tab.History.PeekBack());
+            Assert.Equal(P("c"), tab.History.PeekForward());
+            await tab.GoForwardAsync();
+            Assert.Equal(P("c"), tab.Path);
+            Assert.False(tab.History.CanForward);
+        }
     }
 }

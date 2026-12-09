@@ -32,5 +32,10 @@ namespace Aitri
         public string? Back() => CanBack ? _items[--_index] : null;
 
         public string? Forward() => CanForward ? _items[++_index] : null;
+
+        /// <summary>Der Pfad, den <see cref="Back"/> liefern würde, ohne den Verlauf zu bewegen.</summary>
+        public string? PeekBack() => CanBack ? _items[_index - 1] : null;
+
+        public string? PeekForward() => CanForward ? _items[_index + 1] : null;
     }
 }
