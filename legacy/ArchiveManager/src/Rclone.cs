@@ -13,6 +13,8 @@ namespace ToxArchiv
     {
         public int ExitCode;
         public List<string> Errors = new List<string>();
+        /// <summary>Fehler getrennt als (Objekt, Meldung); Objekt leer, wenn es keines gibt. Für RcloneErrors.Classify.</summary>
+        public List<KeyValuePair<string, string>> ErrorEntries = new List<KeyValuePair<string, string>>();
         public List<string> FailedRel = new List<string>();   // Pfade (object-Feld) der fehlgeschlagenen Dateien
         public long Bytes;
         public long Transfers;
@@ -152,7 +154,11 @@ namespace ToxArchiv
                 res.ExitCode = cancelled ? -1 : proc.ExitCode;
             }
             res.StdOut = sb.ToString();
-            if (res.ExitCode != 0) res.Errors.AddRange(other);
+            if (res.ExitCode != 0)
+            {
+                res.Errors.AddRange(other);
+                foreach (var o in other) res.ErrorEntries.Add(new KeyValuePair<string, string>("", o));
+            }
             return res;
         }
 
@@ -162,7 +168,7 @@ namespace ToxArchiv
         }
 
         // Wertet eine Protokollzeile aus; false, wenn sie kein JSON-Objekt war.
-        static bool HandleLine(string line, RcloneResult res, Progress p, ref long total)
+        internal static bool HandleLine(string line, RcloneResult res, Progress p, ref long total)
         {
             try
             {
@@ -181,6 +187,7 @@ namespace ToxArchiv
                         string msg = Str(root, "msg");
                         string obj = Str(root, "object");
                         res.Errors.Add(string.IsNullOrEmpty(obj) ? msg : obj + ": " + msg);
+                        res.ErrorEntries.Add(new KeyValuePair<string, string>(obj ?? "", msg ?? ""));
                         if (!string.IsNullOrEmpty(obj)) res.FailedRel.Add(obj);
                     }
                     if (root.TryGetProperty("stats", out var st) && st.ValueKind == JsonValueKind.Object)
