@@ -86,13 +86,41 @@ namespace ToxArchiv
             return Write(dir, StampOf(r), r);
         }
 
-        /// <summary>Kopie am Ziel (&lt;Ziel&gt;\_archivemanager\protokolle\&lt;Stempel&gt;.txt). Null, wenn nichts zu schreiben ist
-        /// (Probelauf, Ziel nicht erreichbar, kein Stempel).</summary>
-        public static string WriteTarget(RunReport r, string targetPath)
+        /// <summary>Kopie am Ziel (_archivemanager/protokolle/&lt;Stempel&gt;.txt) über den Zielzugriff (rclone). Null, wenn nichts
+        /// zu schreiben ist: Probelauf, kein Stempel (z. B. fremder Zielordner) oder ein Ergebnis, bei dem das Ziel nicht
+        /// nutzbar ist (nicht erreichbar, Anmeldung abgelaufen oder fehlt, Speicher voll, gesperrt, Lauf läuft bereits).
+        /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
+        public static string WriteTarget(RunReport r, BackupTarget t)
         {
-            if (r.DryRun || r.Result == RunResult.TargetUnreachable || string.IsNullOrEmpty(r.Stamp)) return null;
-            string dir = Path.Combine(Path.GetFullPath(targetPath), TargetLayout.Meta, TargetLayout.Logs);
-            return Write(dir, r.Stamp, r);
+            if (r.DryRun || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
+            var fs = new TargetFs(t, Rclone.For(t));
+            const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;
+            // Ein früheres Protokoll gleichen Stempels (fortgesetzter Lauf, zwei Ziele) wird nie überschrieben.
+            var taken = fs.List(dir, false);
+            string name = r.Stamp + ".txt";
+            for (int n = 2; taken.ContainsKey(name); n++) name = r.Stamp + "_" + n + ".txt";
+            byte[] data;
+            using (var m = new MemoryStream())
+            {
+                using (var w = new StreamWriter(m, Utf8)) w.Write(Format(r));
+                data = m.ToArray();
+            }
+            fs.WriteAtomic(dir + "/" + name, data);
+            return fs.Display(dir + "/" + name);
+        }
+
+        static bool TargetUsable(RunResult res)
+        {
+            switch (res)
+            {
+                case RunResult.TargetUnreachable:
+                case RunResult.AuthExpired:
+                case RunResult.AuthMissing:
+                case RunResult.QuotaFull:
+                case RunResult.Blocked:
+                case RunResult.AlreadyRunning: return false;
+                default: return true;
+            }
         }
 
         static string StampOf(RunReport r)
@@ -171,7 +199,7 @@ namespace ToxArchiv
                 try { local = BackupLog.WriteLocal(rep); }
                 catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
                 string remote = null;
-                try { remote = BackupLog.WriteTarget(rep, t.Path); }
+                try { remote = BackupLog.WriteTarget(rep, t); }
                 catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
 
                 Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));

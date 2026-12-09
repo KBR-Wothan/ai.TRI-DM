@@ -21,6 +21,8 @@ namespace ToxArchiv
         public string StdOut = "";                             // vollständige Standardausgabe (z. B. für lsjson)
         /// <summary>Info-Zeilen mit Objekt: (Objekt, Meldung), z. B. ("a.txt", "Copied (new)") oder ("a.txt", "Deleted").</summary>
         public List<KeyValuePair<string, string>> Actions = new List<KeyValuePair<string, string>>();
+        /// <summary>Die Argumente des Aufrufs wie in CallLog (ohne die festen Zusätze --config, --use-json-log …).</summary>
+        public List<string> Args = new List<string>();
     }
 
     /// <summary>Startet rclone.exe mit eigener, leerer Konfiguration und wertet das JSON-Protokoll aus.</summary>
@@ -37,6 +39,10 @@ namespace ToxArchiv
         /// <summary>Für Tests: je Aufruf eine Zeile, die Argumente des Aufrufers mit Leerzeichen verbunden.</summary>
         public readonly List<string> CallLog = new List<string>();
         public int Calls { get { lock (logLock) return CallLog.Count; } }
+
+        /// <summary>Nur für Tests: wird auf das Ergebnis jedes Aufrufs angewendet und darf es ersetzen
+        /// (BackupRunner setzt hier BackupRunner.TestAfterCall ein).</summary>
+        internal Func<RcloneResult, RcloneResult> AfterRun;
 
         /// <summary>rclone mit der Konfiguration des angemeldeten Benutzers (verschlüsselt, Kennwort aus DPAPI).</summary>
         public static Rclone ForUser()
@@ -70,7 +76,15 @@ namespace ToxArchiv
 
         public RcloneResult Run(IList<string> args, Progress p)
         {
+            var res = RunProcess(args, p);
+            var hook = AfterRun;
+            return hook != null ? hook(res) ?? res : res;
+        }
+
+        RcloneResult RunProcess(IList<string> args, Progress p)
+        {
             var res = new RcloneResult();
+            res.Args.AddRange(args);
             var psi = new ProcessStartInfo(exe)
             {
                 UseShellExecute = false,
