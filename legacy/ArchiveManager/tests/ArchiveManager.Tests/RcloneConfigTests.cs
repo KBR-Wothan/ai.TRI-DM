@@ -46,14 +46,108 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
-        public void Password_Undecryptable_ReturnsNull_PasswordLost()
+        public void Password_EncryptedConfig_Undecryptable_ReturnsNull_PasswordLost()
         {
-            Assert.NotNull(RcloneConfig.Password());
+            MakeEncryptedAliasConfig();
             string file = Path.Combine(data, "rclone.pass");
             File.WriteAllText(file, "das ist kein DPAPI-Inhalt");
+            string conf = File.ReadAllText(RcloneConfig.FilePath);
             Assert.Null(RcloneConfig.Password());
             Assert.True(RcloneConfig.PasswordLost());
             Assert.Equal("das ist kein DPAPI-Inhalt", File.ReadAllText(file));   // unlesbare Datei bleibt unangetastet
+            Assert.Equal(conf, File.ReadAllText(RcloneConfig.FilePath));
+        }
+
+        [Fact]
+        public void Password_EncryptedConfig_FileDeleted_ReturnsNull_PasswordLost_WritesNothing()
+        {
+            MakeEncryptedAliasConfig();
+            string file = Path.Combine(data, "rclone.pass");
+            File.Delete(file);
+            Assert.Null(RcloneConfig.Password());
+            Assert.True(RcloneConfig.PasswordLost());
+            Assert.False(File.Exists(file));
+        }
+
+        [Fact]
+        public void Password_PlainConfig_Undecryptable_IsReplaced_NotLost()
+        {
+            RcloneConfig.Begin("t", "alias", new Dictionary<string, string> { { "remote", dir.Path } }, new Progress());
+            File.WriteAllText(Path.Combine(data, "rclone.pass"), "das ist kein DPAPI-Inhalt");
+            Assert.False(RcloneConfig.PasswordLost());
+            string pw = RcloneConfig.Password();
+            Assert.False(string.IsNullOrEmpty(pw));
+            Assert.Equal(pw, RcloneConfig.Password());
+            RcloneConfig.EnsureEncrypted();   // geht wieder
+            Assert.True(RcloneConfig.IsEncrypted());
+        }
+
+        void MakeEncryptedAliasConfig()
+        {
+            var s = RcloneConfig.Begin("t", "alias", new Dictionary<string, string> { { "remote", dir.Path } }, new Progress());
+            Assert.True(s.Done && !s.Failed, s.Error);
+            RcloneConfig.EnsureEncrypted();
+            Assert.True(RcloneConfig.IsEncrypted());
+        }
+
+        [Fact]
+        public void ForLocal_Works_WhileCloudConfigIsEncrypted_AndPasswordLost()
+        {
+            MakeEncryptedAliasConfig();
+            File.Delete(Path.Combine(data, "rclone.pass"));
+            Assert.True(RcloneConfig.PasswordLost());
+            dir.Make(@"src\a.txt", "eins");
+            var rc = Rclone.ForLocal();
+            var r = rc.Run(new List<string> { "lsjson", Path.Combine(dir.Path, "src") }, new Progress());
+            Assert.Equal(0, r.ExitCode);
+            Assert.Contains("a.txt", r.StdOut);
+            Assert.Equal(RcloneConfig.LocalFilePath, Path.Combine(data, "rclone-lokal.conf"));
+            // und For(Ziel) wählt die richtige Konfiguration
+            Assert.NotEqual(0, Rclone.For(new BackupTarget { Kind = TargetKind.Dropbox }).Run(new List<string> { "listremotes" }, new Progress()).ExitCode);
+            Assert.Equal(0, Rclone.For(new BackupTarget { Kind = TargetKind.Network }).Run(new List<string> { "listremotes" }, new Progress()).ExitCode);
+        }
+
+        [Fact]
+        public void ResetLost_MovesConfig_AndRemovesPassword()
+        {
+            MakeEncryptedAliasConfig();
+            File.Delete(Path.Combine(data, "rclone.pass"));
+            RcloneConfig.ResetLost();
+            Assert.False(File.Exists(Path.Combine(data, "rclone.pass")));
+            Assert.False(File.Exists(RcloneConfig.FilePath));
+            Assert.Single(Directory.GetFiles(data, "rclone.conf.verloren-*"));
+            Assert.False(RcloneConfig.PasswordLost());
+            Assert.NotNull(RcloneConfig.Password());
+        }
+
+        [Fact]
+        public void Begin_CloudType_EncryptsConfigBeforeFirstWrite()
+        {
+            var s = RcloneConfig.Begin("dropbox-test", "dropbox", null, new Progress());
+            Assert.Equal("config_is_local", s.Name);
+            Assert.Contains("RCLONE_ENCRYPT_V0", File.ReadAllText(RcloneConfig.FilePath));
+            Assert.DoesNotContain("dropbox", File.ReadAllText(RcloneConfig.FilePath));
+            Assert.Contains("dropbox-test", RcloneConfig.Remotes());
+        }
+
+        [Fact]
+        public void Continue_Answer_IsNotOnCommandLine()
+        {
+            var s1 = RcloneConfig.Begin("od-test", "onedrive", null, new Progress());
+            RcloneConfig.Continue("od-test", s1, "false", new Progress());
+            var s = RcloneConfig.Continue("od-test", new ConfigStep { State = "*oauth-authorize,choose_type,," }, "GEHEIMES-TOKEN-4711", new Progress());
+            Assert.NotEmpty(RcloneConfig.LastStepCalls);
+            Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("GEHEIMES", c));
+            Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("--result", c));
+        }
+
+        [Fact]
+        public void Delete_Failure_IsReported()
+        {
+            RcloneConfig.Begin("t", "alias", new Dictionary<string, string> { { "remote", dir.Path } }, new Progress());
+            RcloneConfig.EnsureEncrypted();
+            File.Delete(Path.Combine(data, "rclone.pass"));   // Konfiguration unlesbar: config delete scheitert
+            Assert.Throws<InvalidOperationException>(() => RcloneConfig.Delete("t"));
         }
 
         [Fact]
@@ -68,7 +162,8 @@ namespace ToxArchiv.Tests
         {
             var p = new Progress();
             var step = RcloneConfig.Begin("t", "alias", new Dictionary<string, string> { { "remote", dir.Path } }, p);
-            Assert.True(step.Done, step.Error);
+            Assert.True(step.Done && !step.Failed, step.Error);
+            Assert.False(step.Failed);
             Assert.False(RcloneConfig.IsEncrypted());
             Assert.Contains("alias", File.ReadAllText(RcloneConfig.FilePath));
 
@@ -97,14 +192,14 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
-        public void EnsureEncrypted_PasswordLost_Throws_AndKeepsConfig()
+        public void EnsureEncrypted_AlreadyEncrypted_PasswordLost_ChangesNothing()
         {
-            RcloneConfig.Begin("t", "alias", new Dictionary<string, string> { { "remote", dir.Path } }, new Progress());
-            Assert.NotNull(RcloneConfig.Password());
-            File.WriteAllText(Path.Combine(data, "rclone.pass"), "kaputt");
-            Assert.Throws<InvalidOperationException>(() => RcloneConfig.EnsureEncrypted());
-            Assert.False(RcloneConfig.IsEncrypted());
-            Assert.Contains("alias", File.ReadAllText(RcloneConfig.FilePath));
+            MakeEncryptedAliasConfig();
+            File.Delete(Path.Combine(data, "rclone.pass"));
+            string conf = File.ReadAllText(RcloneConfig.FilePath);
+            RcloneConfig.EnsureEncrypted();
+            Assert.Equal(conf, File.ReadAllText(RcloneConfig.FilePath));
+            Assert.False(File.Exists(Path.Combine(data, "rclone.pass")));
         }
 
         [Fact]

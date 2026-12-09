@@ -1449,7 +1449,6 @@
 1584	encryption
 1585	set
 1586	--password-command
-1587	cmd /c echo %
 1588	Die rclone-Konfiguration ließ sich nicht verschlüsseln.
 1589	listremotes
 1590	create
@@ -1457,7 +1456,6 @@
 1592	update
 1593	--continue
 1594	--state
-1595	--result
 1596	config_refresh_token=true
 1597	rclone ist fehlgeschlagen.
 1598	konten.json
@@ -1465,3 +1463,10 @@
 1600	onedrive
 1601	drive
 1602	Kein Cloud-Ziel: 
+1603	.verloren-
+1604	rclone-lokal.conf
+1605	cmd.exe
+1606	 /d /c echo %
+1607	Die verschlüsselte rclone-Konfiguration ließ sich mit dem gespeicherten Kennwort nicht lesen.
+1608	Das Konto ließ sich nicht aus der rclone-Konfiguration entfernen.
+1609	RCLONE_RESULT
