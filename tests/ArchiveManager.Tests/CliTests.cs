@@ -241,5 +241,34 @@ namespace ToxArchiv.Tests
                 Assert.Equal(13, Cli("Test", out o));
             Assert.Equal(0, Cli("Test", out o));
         }
+
+        [Fact]
+        public void Cli_SecondJobSameTarget_Returns13_ChangesNothing()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            dir.Make(Path.Combine("quelle2", "Andere", "x.txt"), "fremd");
+            var a = MakeJob(z1);
+            string o;
+            Assert.Equal(0, Cli("Test", out o));
+
+            var b = new BackupJob { Name = "Zweiter" };
+            b.Sources.Add(Path.Combine(dir.Path, "quelle2", "Andere"));
+            b.Targets.Add(new BackupTarget { Name = "Z1", Path = z1 });
+            JobStore.Save(new List<BackupJob> { a, b });
+            var before = Directory.GetFiles(z1, "*", SearchOption.AllDirectories)
+                .Select(f => f + ":" + Convert.ToBase64String(File.ReadAllBytes(f))).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+
+            Assert.Equal(13, Cli("Zweiter", out o));
+            var after = Directory.GetFiles(z1, "*", SearchOption.AllDirectories)
+                .Select(f => f + ":" + Convert.ToBase64String(File.ReadAllBytes(f))).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Assert.Equal(before, after);
+            string log = File.ReadAllText(Directory.GetFiles(Path.Combine(data, "protokolle", b.Id), "*.txt", SearchOption.AllDirectories).Single());
+            Assert.Contains(L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", "Test", a.Id), log);
+
+            // Job A läuft weiter fehlerfrei
+            Assert.Equal(0, Cli("Test", out o));
+        }
     }
 }

@@ -803,5 +803,164 @@ namespace ToxArchiv.Tests
                 Assert.Equal("versionen/" + S(3) + "/" + rel, TimeTravel.Locate(st2, rel, j));
             }
         }
+
+        // ---------- Zielordner gehört genau einem Job ----------
+        string Marker { get { return Path.Combine(dst, "_archivemanager", "job.txt"); } }
+
+        // Alle Dateien unterhalb eines Ordners, byteweise (Pfad relativ, '/')
+        static List<string> Bytes(string root)
+        {
+            var l = new List<string>();
+            if (!Directory.Exists(root)) return l;
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                l.Add(Path.GetRelativePath(root, f).Replace('\\', '/') + ":" + Convert.ToBase64String(File.ReadAllBytes(f)));
+            l.Sort(StringComparer.Ordinal);
+            return l;
+        }
+
+        // Zweiter Job mit eigener Quelle und eigenem Ziel-Eintrag, aber demselben Zielordner
+        BackupJob OtherJob(out BackupTarget t)
+        {
+            string src2 = Path.Combine(dir.Path, "quelle2", "Andere");
+            Directory.CreateDirectory(src2);
+            File.WriteAllText(Path.Combine(src2, "x.txt"), "fremd");
+            File.SetLastWriteTime(Path.Combine(src2, "x.txt"), M1);
+            t = new BackupTarget { Name = "Z", Path = dst };
+            var j = new BackupJob { Name = "Fremd", Hash = true };
+            j.Sources.Add(src2);
+            j.Targets.Add(t);
+            return j;
+        }
+
+        string ForeignMsg(BackupJob owner) { return L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", owner.Name, owner.Id); }
+
+        [Fact]
+        public void TwoJobs_SameTarget_SecondFails_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var a = Job();
+            AssertOk(Run(a, 1));
+            BackupTarget tb;
+            var b = OtherJob(out tb);
+            var ziel = Bytes(dst);
+            string aState = Path.Combine(data, "stand", a.Id);
+            var lokal = Bytes(aState);
+
+            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
+            Assert.True(string.IsNullOrEmpty(r.Stamp));
+            Assert.Null(BackupLog.WriteTarget(r, dst));           // auch kein Protokoll im Ziel
+            Assert.Equal(ziel, Bytes(dst));
+            Assert.Equal(lokal, Bytes(aState));
+            // B hat keinen Stand angelegt
+            Assert.False(File.Exists(Path.Combine(BackupPaths.TargetState(b.Id, tb.Id), "letzter.tsv.gz")));
+
+            // Job A arbeitet danach ganz normal weiter: regulärer Lauf, nichts versioniert
+            var r3 = Run(a, 3);
+            AssertOk(r3);
+            Assert.False(r3.Full);
+            Assert.Equal(0, r3.Versioned);
+            Assert.False(Directory.Exists(Path.Combine(dst, "versionen")));
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));
+            Assert.Equal(new[] { "Docs" }, Directory.GetDirectories(Path.Combine(dst, "aktuell")).Select(Path.GetFileName).ToArray());
+        }
+
+        [Fact]
+        public void Marker_WrittenOnFirstRun_NotInDryRun()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            job.Name = "Mein Job";
+            var r0 = Run(job, 11, dry: true);
+            AssertOk(r0);
+            Assert.Empty(Directory.GetFileSystemEntries(dst));    // Probelauf schreibt nichts
+
+            AssertOk(Run(job, 12));
+            byte[] raw = File.ReadAllBytes(Marker);
+            Assert.NotEqual(0xEF, raw[0]);                         // ohne BOM
+            var lines = Encoding.UTF8.GetString(raw).Replace("\r", "").TrimEnd('\n').Split('\n');
+            Assert.Equal(new[] { "#CSAM-JOB 1", job.Id, "Mein Job" }, lines);
+            Assert.Empty(Directory.GetFiles(dst, "*.tmp", SearchOption.AllDirectories));
+
+            // auch der Probelauf eines fremden Jobs scheitert an der Kennung
+            BackupTarget tb;
+            var b = OtherJob(out tb);
+            var ziel = Bytes(dst);
+            var rb = BackupRunner.Run(b, tb, new RunOptions { Now = T(13), DryRun = true }, new Progress());
+            Assert.Equal(RunResult.Failed, rb.Result);
+            Assert.Equal(new[] { ForeignMsg(job) }, rb.Errors.ToArray());
+            Assert.Empty(rb.Planned);
+            Assert.Equal(ziel, Bytes(dst));
+        }
+
+        [Fact]
+        public void ExistingTargetWithoutMarker_AdoptedWhenLocalStandMatches()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 21));
+            File.Delete(Marker);                                   // Ziel aus der Zeit vor der Kennung
+
+            // Probelauf: übernimmt, schreibt aber nichts
+            var ziel = Bytes(dst);
+            AssertOk(Run(job, 22, dry: true));
+            Assert.Equal(ziel, Bytes(dst));
+
+            Src("a.txt", "eins, geändert", M2);
+            var r = Run(job, 23);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal(1, r.Versioned);
+            Assert.Equal("#CSAM-JOB 1\r\n" + job.Id + "\r\n" + job.Name + "\r\n", File.ReadAllText(Marker));
+        }
+
+        [Fact]
+        public void ExistingTargetWithoutMarker_ForeignOrUnknown_Fails()
+        {
+            Src("a.txt", "eins", M1);
+            var a = Job();
+            AssertOk(Run(a, 31));
+            File.Delete(Marker);
+            var ziel = Bytes(dst);
+            string msg = L.T("Im Zielordner liegt eine Sicherung ohne Job-Kennung – bitte einen eigenen Zielordner wählen.");
+
+            // fremder Job ohne lokalen Stand
+            BackupTarget tb;
+            var b = OtherJob(out tb);
+            var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(32) }, new Progress());
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { msg }, r.Errors.ToArray());
+            Assert.Null(BackupLog.WriteTarget(r, dst));
+            Assert.Equal(ziel, Bytes(dst));
+
+            // eigener Job, aber lokaler Stand fehlt (Datenordner geleert): kein Beweis, also auch nicht
+            string state = StateDir(a);
+            File.Delete(Path.Combine(state, "letzter.tsv.gz"));
+            var r2 = Run(a, 33);
+            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(new[] { msg }, r2.Errors.ToArray());
+            Assert.Equal(ziel, Bytes(dst));
+            Assert.False(File.Exists(Path.Combine(state, "letzter.tsv.gz")));
+            Assert.False(File.Exists(Path.Combine(state, "abgleich.txt")));
+        }
+
+        [Fact]
+        public void Marker_Unreadable_Fails_NotOverwritten()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 41));
+            File.WriteAllText(Marker, "irgendwas\r\n" + job.Id + "\r\n");
+            var ziel = Bytes(dst);
+            Src("a.txt", "eins, geändert", M2);
+
+            var r = Run(job, 42);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Single(r.Errors);
+            Assert.Contains("job.txt", r.Errors[0]);
+            Assert.Equal(ziel, Bytes(dst));
+        }
     }
 }
