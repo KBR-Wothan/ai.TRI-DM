@@ -191,12 +191,13 @@ namespace ToxArchiv.Tests
         {
             string z = Path.Combine(dir.Path, "leer");
             Directory.CreateDirectory(z);
+            var t = new BackupTarget { Name = "Z", Path = z };
             var r = SampleReport();
             r.Result = RunResult.TargetUnreachable;
-            Assert.Null(BackupLog.WriteTarget(r, z));
+            Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
             r.Result = RunResult.Ok; r.DryRun = true;
-            Assert.Null(BackupLog.WriteTarget(r, z));
+            Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
         }
 
@@ -228,17 +229,17 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
-        public void Cli_RunAlreadyRunning_Returns13()
+        public void Cli_RunAlreadyRunning_Returns15()
         {
             string z1 = Path.Combine(dir.Path, "z1");
             Directory.CreateDirectory(z1);
             dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
-            var job = MakeJob(z1);
+            MakeJob(z1);
             string o;
             Assert.Equal(0, Cli("Test", out o));
-            string state = BackupPaths.TargetState(job.Id, job.Targets[0].Id);
-            using (new FileStream(Path.Combine(state, "lauf.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
-                Assert.Equal(13, Cli("Test", out o));
+            // ein anderer Lauf desselben Benutzers (Oberfläche oder zweites --cli job) hält die Sperre
+            using (RunLock.TryAcquire())
+                Assert.Equal(15, Cli("Test", out o));
             Assert.Equal(0, Cli("Test", out o));
         }
 

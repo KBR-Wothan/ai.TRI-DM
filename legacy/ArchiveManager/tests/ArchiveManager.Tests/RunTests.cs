@@ -862,7 +862,7 @@ namespace ToxArchiv.Tests
             Assert.Equal(RunResult.Failed, r.Result);
             Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
-            Assert.Null(BackupLog.WriteTarget(r, dst));           // auch kein Protokoll im Ziel
+            Assert.Null(BackupLog.WriteTarget(r, tb));            // auch kein Protokoll im Ziel
             Assert.Equal(ziel, Bytes(dst));
             Assert.Equal(lokal, Bytes(aState));
             // B hat keinen Stand angelegt
@@ -943,7 +943,7 @@ namespace ToxArchiv.Tests
             var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(32) }, new Progress());
             Assert.Equal(RunResult.Failed, r.Result);
             Assert.Equal(new[] { msg }, r.Errors.ToArray());
-            Assert.Null(BackupLog.WriteTarget(r, dst));
+            Assert.Null(BackupLog.WriteTarget(r, tb));
             Assert.Equal(ziel, Bytes(dst));
 
             // eigener Job, aber lokaler Stand fehlt (Datenordner geleert): kein Beweis, also auch nicht
@@ -972,6 +972,21 @@ namespace ToxArchiv.Tests
             Assert.Single(r.Errors);
             Assert.Contains("job.txt", r.Errors[0]);
             Assert.Equal(ziel, Bytes(dst));
+        }
+
+        // ---------- Stufe 2 ----------
+        [Fact]
+        public void SourceWithoutName_IsNamedLikeItsFolder_NotMixedIntoTargetRoot()
+        {
+            Src("a.txt", "eins", M1);
+            var job = new BackupJob { Name = "Test", Hash = true };
+            job.Sources.Add(new BackupSource { Path = src });     // von Hand angelegt, ohne AddSource: kein Name
+            job.Targets.Add(target);
+            AssertOk(Run(job, 1));
+            Assert.Equal("Docs", job.Sources[0].Name);
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal(new[] { "Docs" }, Directory.GetFileSystemEntries(Path.Combine(dst, "aktuell")).Select(Path.GetFileName).ToArray());
+            Assert.Equal(new[] { "Docs/a.txt" }, Stand(1).Files.Keys.ToArray());
         }
     }
 }

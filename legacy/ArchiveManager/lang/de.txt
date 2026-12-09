@@ -1525,3 +1525,6 @@
 1668	Hashes
 1669	cssam-
 1670	Verwaltungsname am Ziel darf nicht mit Leerzeichen oder Punkt enden: {0}
+1671	Am Ziel gibt es diesen Namen mehrfach: {0}
+1672	Anmeldung bei {0} fehlt – bitte neu anmelden.
+1673	sicherung.lock
