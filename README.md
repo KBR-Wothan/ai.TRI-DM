@@ -39,8 +39,8 @@ Die Aufträge stehen in `jobs.json` im Datenordner `%APPDATA%\CSS ArchiveManager
   {
     "Id": "a1b2c3d4",
     "Name": "Archiv",
-    "Sources": [ "D:\Archiv" ],
-    "Targets": [ { "Id": "e5f6a7b8", "Name": "USB", "Path": "E:\Sicherung" } ],
+    "Sources": [ "D:\\Archiv" ],
+    "Targets": [ { "Id": "e5f6a7b8", "Name": "USB", "Path": "E:\\Sicherung" } ],
     "Format": "Files",
     "Direction": "OneWay",
     "Excludes": [],

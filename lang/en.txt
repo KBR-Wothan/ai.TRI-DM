@@ -867,3 +867,11 @@
 1378	Writing state …
 1382	rclone reports an error ({0}): {1}
 1383	no message
+1264	No backup state (header line missing).
+1268	No move journal (header line missing).
+1360	Checksum not calculated: {0} ({1})
+1387	Path contains a tab or line break: {0}
+1388	Invalid line in state: {0}
+1389	Invalid number in state: {0}
+1390	Invalid line in journal: {0}
+1391	Invalid number in journal: {0}

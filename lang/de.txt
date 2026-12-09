@@ -1150,14 +1150,9 @@
 1260	1 Name ließ sich mit den Regeln nicht weit genug kürzen und wurde am Ende abgeschnitten (Spalte „Herkunft“: „Abgeschnitten“) – bitte prüfen.
 1261	1 Vorschlag stammt von Claude (Spalte „Herkunft“: „KI“) – bitte besonders genau prüfen.
 1262	#CSAM-STAND 1
-1263	Pfad mit Tab oder Zeilenumbruch: 
 1264	Kein Stand der Sicherung (Kopfzeile fehlt).
-1265	Ungültige Zeile im Stand: 
-1266	Ungültige Zahl im Stand: 
 1267	#CSAM-VERSCHOBEN 1
 1268	Kein Verschiebe-Journal (Kopfzeile fehlt).
-1269	Ungültige Zeile im Journal: 
-1270	Ungültige Zahl im Journal: 
 1271	aktuell/
 1272	versionen/
 1273	tools
@@ -1274,3 +1269,8 @@
 1384	critical
 1385	alert
 1386	emerg
+1387	Pfad mit Tab oder Zeilenumbruch: {0}
+1388	Ungültige Zeile im Stand: {0}
+1389	Ungültige Zahl im Stand: {0}
+1390	Ungültige Zeile im Journal: {0}
+1391	Ungültige Zahl im Journal: {0}
