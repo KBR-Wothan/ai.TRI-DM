@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Aufträge lassen sich vollständig über die Oberfläche anlegen, bearbeiten, ausführen und verfolgen; Ziele dürfen lokal, Netz, Dropbox, OneDrive oder Google Drive sein, jeweils mit Ablageart „mit Zeitreise“ oder „Spiegel“.
+**Goal:** Aufträge lassen sich vollständig über die Oberfläche anlegen, bearbeiten, ausführen und verfolgen; Ziele dürfen lokal, Netz, Dropbox, OneDrive oder Google Drive sein, jeweils mit Ablageart „mit Zeitreise“ oder „Spiegel“. Eine Vergleichsansicht zeigt Quelle und Ziel nebeneinander und holt einzelne Dateien vom Ziel.
 
 **Architecture:** Der Sicherungskern aus Stufe 1 greift nur noch über eine Zielzugriffs-Schicht (`TargetFs`, alles über rclone) aufs Ziel zu; Cloud-Konten sind rclone-Remotes in einer verschlüsselten `rclone.conf`. Ein Spiegel-Lauf (`MirrorRunner`) ergänzt den Zeitreise-Lauf. Die Oberfläche (Bereich „Sichern“, Auftragsfenster, Zielassistent) startet Läufe über eine Warteschlange, die je Windows-Benutzer immer nur einen Lauf ausführt.
 
@@ -36,6 +36,7 @@
 3. **Netzlaufwerk-Buchstabe nicht verbunden bzw. Ziel abgezogen**: klare Meldung „Ziel nicht erreichbar“, lokaler Stand unverändert, neue Ziele werden als UNC gespeichert → Test in Task 8 (UNC-Umschreibung) und vorhandener Stufe-1-Test (nicht erreichbar).
 4. **Ziel liegt in einer Quelle** (Quelle `D:\Daten`, Ziel `D:\Daten\Sicherung`) oder dasselbe Ziel in zwei Aufträgen: Speichern wird abgelehnt → Test in Task 9.
 5. **Cloud-Anmeldung abgebrochen** (Browser geschlossen, Fenster abgebrochen): rclone-Prozess beendet, kein halbes Remote in der Konfiguration, kein Konto in `konten.json` → Test in Task 2.
+6. **„Kopie holen“ in einen heiklen Ordner** (in einer Quelle, im Ziel, Ordner mit gleichnamigen Dateien): abgelehnt bzw. neue Namen mit „ (2)“, nichts überschrieben, Quelle und Ziel unverändert → Test in Task 11.
 
 ---
 
@@ -294,14 +295,47 @@
 - [ ] **Step 4:** `tools\test.ps1` → grün; exe lokal bauen und kopieren, Shot-Modi `sichern`, `sichern:probelauf`, `sichern:protokoll`, dazu bestehende Modi `frame` und ohne Modus (Ansicht „Prüfen“ unverändert) fotografieren und ansehen. Ein echter Lauf über die Oberfläche auf einen lokalen Testordner (Testdatenordner, Shot-freier Start der lokalen Kopie) durch den Umsetzer: anlegen, sichern, Probelauf, Abgleichlauf, Abbrechen und Fortsetzen.
 - [ ] **Step 5:** Commit „Sicherung: Bereich Sichern im Hauptfenster“.
 
-### Task 11: Sprachen, Anleitung, Prüfliste, Version
+### Task 11: Vergleichsansicht Quelle ↔ Ziel
+
+**Files:**
+- Create: `src/TargetCompare.cs` (testbare Logik), `src/CompareForm.cs` (Fenster mit zwei Panels)
+- Modify: `src/BackupView.cs` (Knopf „Vergleichen …“ auf Zielzeilen), `src/MainForm.cs` (nur Shot-Modi `vergleich`, `vergleich:alle`)
+- Test: `tests/ArchiveManager.Tests/CompareTests.cs`
+
+**Interfaces:**
+- Consumes: `TargetFs`, `TargetEntry`, `TargetException` (Task 4), `SourceScan.Scan`, `ExcludeRules` (wie `BackupRunner.ScanSources`), `RunLock` (Task 5), `BackupQueue.Enqueue` (Task 7), `RcloneConfig.Reconnect` (Task 2), `BackupSource`/`StoreMode` (Task 1).
+- Produces:
+  - `public enum CompareState { Same, OnlySource, OnlyTarget, Different, Excluded, OnlineOnly }`
+  - `public sealed class CompareEntry { public string Name; public bool IsDir; public CompareState State; public long SrcSize, SrcTime, DstSize, DstTime; public int Diffs; /* Ordner: Unterschiede darunter */ }`
+  - `public sealed class CompareResult { public DateTime Taken; public int Same, OnlySource, OnlyTarget, Different; public List<string> Warnings; public List<CompareEntry> Dir(string rel); /* Einträge eines Ordners, rel mit '/', "" = Wurzel mit den Quellordnern */ }`
+  - `public static class TargetCompare { public static CompareResult Run(BackupJob job, BackupTarget t, Progress p); internal static CompareResult Build(List<IndexEntry> src, List<string> online, List<string> unreadable, Dictionary<string,TargetEntry> dst, ExcludeRules rules); public static string TargetDir(BackupTarget t, BackupSource s); /* Zeitreise "aktuell/<Name>", Spiegel "<Name>" */ public static string CheckFetchDir(BackupJob job, BackupTarget t, string localDir); /* Fehlermeldung oder null */ public static int Fetch(BackupJob job, BackupTarget t, string baseRel, IEnumerable<string> rels, string localDir, Progress p); }`
+  - `Run` und `Fetch` holen zuerst `RunLock.TryAcquire()` (sonst `TargetException` mit eigenem Text „Eine Sicherung läuft …“), halten die Sperre bis zum Ende, je Quelle genau **ein** `TargetFs.List(TargetDir(…), true)`.
+  - `Fetch`: Dateiliste ab `baseRel`, **ein** rclone-Aufruf (`copy --files-from-raw` in einen temporären Unterordner von `localDir`, danach lokal umbenennen/verschieben mit „ (2)“ bei vorhandenen Namen; nie überschreiben). Rückgabe = Anzahl geholter Dateien.
+  - `public sealed class CompareForm : Form { public CompareForm(BackupJob job, BackupTarget t, BackupQueue q); }` – Layout und Tasten wie Spec 5.7; Einlesen in eigenem Thread mit Fortschritt und „Abbrechen“; Liste je Panel im virtuellen Modus.
+
+- [ ] **Step 1: Failing tests** in `CompareTests.cs`:
+  - `Build_ClassifiesSameOnlySourceOnlyTargetDifferent` (Größe ungleich → Different; Zeit +1 s → Same; Zeit +3 s → Different).
+  - `Build_FolderCountsDiffsBelow` (Ordner `a` mit Unterschied in `a/b/c.txt` → `Diffs == 1` auf `a` und `a/b`).
+  - `Build_TargetOnlyExcludedFile_IsExcluded_NotCounted`, `Build_OnlinePlaceholder_IsOnlineOnly_NotCounted`.
+  - `Build_UnreadableSourceFolder_TargetEntriesNotOnlyTarget`.
+  - `Run_TimeTravel_ComparesAktuell_IgnoresVersionenAndAdmin` und `Run_Mirror_ComparesSourceFolder_IgnoresMarkerFile` (lokales Ziel und alias-Remote `t:` nach einem echten Lauf aus Task 5/6, danach Datei in Quelle ändern → genau 1 Different).
+  - `Run_OneListingPerSource` (`rc.Calls` je Quelle +1 für die Zielseite).
+  - `Run_WhileLockHeld_Throws_ChangesNothing`, `Run_HoldsLockDuringListing` (über `TestAfterCall`: `RunLock.IsHeld()` während des Aufrufs).
+  - `CheckFetchDir_InsideSource_Rejected`, `CheckFetchDir_InsideTarget_Rejected`, `CheckFetchDir_Other_Ok`.
+  - `Fetch_ExistingName_GetsSuffix2_NothingOverwritten`, `Fetch_KeepsFolderStructureBelowBase`, `Fetch_SourceAndTargetUnchanged` (Review Focus 6).
+- [ ] **Step 2:** `tools\test.ps1` → scheitern.
+- [ ] **Step 3:** `TargetCompare` umsetzen; `CompareForm` im vorhandenen Stil (`CaptionForm`, `UiUtil`), beide Panels synchron, Filter „Nur Unterschiede“ (Vorgabe) / „Alle“, Zähler unten, „Kopie holen … F5“ (Ordnerauswahl, `CheckFetchDir`, danach Meldung mit „Im Explorer zeigen“), „Abgleichlauf einreihen“ (`BackupQueue.Enqueue(job, t, RunKind.Full)`), Anmeldefehler mit „Neu anmelden“. `BackupView`: „Vergleichen …“ nur auf Zielzeilen; während einer Sicherung die Meldung aus Task 10 statt Öffnen. Shot-Modi (mit `data=<Testordner>` und vorbereitetem lokalem Ziel): `vergleich` (Unterschiede), `vergleich:alle`.
+- [ ] **Step 4:** `tools\test.ps1` → grün; Bildschirmfotos ansehen (beide Panels, Zustände und Zähler vollständig lesbar). Von Hand an der lokalen Kopie: vergleichen, Ordner öffnen/zurück mit Tastatur, Datei holen in einen Ordner mit gleichnamiger Datei.
+- [ ] **Step 5:** Commit „Sicherung: Vergleichsansicht Quelle ↔ Ziel“.
+
+### Task 12: Sprachen, Anleitung, Prüfliste, Version
 
 **Files:**
 - Modify: `lang\en.txt`, `lang\skip.txt` (über `tools\lang.ps1`), `README.md`, `CSS ArchiveManager.csproj` (`<Version>1.8.0</Version>`)
 - Create: `docs/Pruefliste-Cloud-Ziele.md`
 
 - [ ] **Step 1:** `tools\lang.ps1` ausführen; alle neuen Nummern in `lang\en.txt` übersetzen; technische Zeichenketten (rclone-Argumente, Dateinamen, Remote-Typen, URLs) nach `lang\skip.txt`; erneut `lang.ps1` → keine offenen Nummern.
-- [ ] **Step 2:** README: Abschnitt „Sichern“ (Bedienung über die Oberfläche, Zielarten, Ablagearten, Hinweis „Spiegel ist keine Sicherung“, Datenordner, Kommandozeile mit Rückgabewerten 0–18). Das Beispiel `jobs.json` im neuen Format (Test `Readme_JobsJsonExample_Deserializes` bleibt grün).
-- [ ] **Step 3:** `docs/Pruefliste-Cloud-Ziele.md` für den User, je Dropbox/OneDrive/Google Drive: Konto verbinden, Ziel mit Zeitreise und Spiegel einrichten, erster Lauf, Datei ändern/löschen + zweiter Lauf, Probelauf, Abgleichlauf, Abbrechen und Fortsetzen, Zugriff beim Anbieter entziehen → „Anmeldung abgelaufen“ → „Neu anmelden“ → Lauf läuft wieder; „Ziel öffnen“; Konto abmelden.
-- [ ] **Step 4:** Version 1.8.0; `tools\test.ps1` → alle grün; `build.cmd` (aus lokaler Kopie) → exe; Titelleiste zeigt 1.8.0 (Shot `frame`); Shot-Modi `--shot … en sichern data=…` (englische Oberfläche vollständig übersetzt).
+- [ ] **Step 2:** README: Abschnitt „Sichern“ (Bedienung über die Oberfläche, Zielarten, Ablagearten, Hinweis „Spiegel ist keine Sicherung“, Vergleichsansicht mit „Kopie holen“, Datenordner, Kommandozeile mit Rückgabewerten 0–18). Das Beispiel `jobs.json` im neuen Format (Test `Readme_JobsJsonExample_Deserializes` bleibt grün).
+- [ ] **Step 3:** `docs/Pruefliste-Cloud-Ziele.md` für den User, je Dropbox/OneDrive/Google Drive: Konto verbinden, Ziel mit Zeitreise und Spiegel einrichten, erster Lauf, Datei ändern/löschen + zweiter Lauf, Probelauf, Abgleichlauf, Abbrechen und Fortsetzen, Zugriff beim Anbieter entziehen → „Anmeldung abgelaufen“ → „Neu anmelden“ → Lauf läuft wieder; „Ziel öffnen“; „Vergleichen …“ (Unterschiede nach Änderung in der Quelle, eine Datei holen); Konto abmelden.
+- [ ] **Step 4:** Version 1.8.0; `tools\test.ps1` → alle grün; `build.cmd` (aus lokaler Kopie) → exe; Titelleiste zeigt 1.8.0 (Shot `frame`); Shot-Modi `--shot … en sichern data=…` und `--shot … en vergleich data=…` (englische Oberfläche vollständig übersetzt).
 - [ ] **Step 5:** Commit „Sicherung Stufe 2: Sprachen, Anleitung, Prüfliste, Version 1.8.0“.
