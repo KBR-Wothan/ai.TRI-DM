@@ -258,20 +258,28 @@ namespace ToxArchiv.Tests
             Assert.True(st2.Files.ContainsKey("Docs/frei.txt"));
             Assert.True(st2.Files.ContainsKey("Docs/ok.txt"));
             Assert.False(st2.Files.ContainsKey("Docs/neu.txt"));
-            // geänderte Datei: alte Fassung liegt in versionen, nicht mehr in aktuell → nicht im Index
-            Assert.False(st2.Files.ContainsKey("Docs/a.txt"));
-            Assert.Equal("alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
-            Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+            // geänderte gesperrte Datei: weder versioniert noch kopiert – alte Fassung bleibt in aktuell
+            // und der alte Eintrag im Stand
+            Assert.Contains(L.F("Datei gesperrt, die bisherige Fassung bleibt gesichert: {0}", "Docs/a.txt"), r.Warnings);
+            Assert.Equal("alt", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.False(File.Exists(Ver(2, @"Docs\a.txt")));
+            Assert.False(File.Exists(Path.Combine(dst, "_archivemanager", "verschoben", S(2) + ".tsv")));
+            Assert.Equal(Stand(1).Files["Docs/a.txt"].WriteTime, st2.Files["Docs/a.txt"].WriteTime);
+            Assert.Equal(Stand(1).Files["Docs/a.txt"].Size, st2.Files["Docs/a.txt"].Size);
+            Assert.Equal(Sha("alt"), st2.Files["Docs/a.txt"].Hash);
 
-            // nächster Lauf ohne Sperre holt beide nach
+            // nächster Lauf ohne Sperre versioniert und kopiert
             var r3 = Run(job, 3);
             AssertOk(r3);
+            Assert.Equal(1, r3.Changed);
             Assert.Equal("geändert", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("alt", File.ReadAllText(Ver(3, @"Docs\a.txt")));
             Assert.Equal("neu", File.ReadAllText(Akt(@"Docs\neu.txt")));
             var st3 = Stand(3);
             Assert.True(st3.Files.ContainsKey("Docs/a.txt"));
             Assert.True(st3.Files.ContainsKey("Docs/neu.txt"));
             Assert.Equal(Sha("geändert"), st3.Files["Docs/a.txt"].Hash);
+            Assert.Equal("versionen/" + S(3) + "/Docs/a.txt", TimeTravel.Locate(st2, "Docs/a.txt", Journal(3)));
         }
 
         [Fact]
@@ -628,6 +636,172 @@ namespace ToxArchiv.Tests
             var r = BackupRunner.Run(job, t, new RunOptions { Now = T(1) }, null);
             Assert.Equal(RunResult.TargetUnreachable, r.Result);
             Assert.False(Directory.Exists(t.Path));
+        }
+
+        // ---------- Abschlussprüfung des Zweigs ----------
+        static readonly DateTime M3 = new DateTime(2025, 3, 1, 12, 0, 0);
+
+        // Datei mit beliebigem Namen anlegen (auch Leerzeichen oder Punkt am Ende: nur mit \\?\)
+        string SrcRaw(string rel, string content, DateTime mtime)
+        {
+            string full = @"\\?\" + Path.Combine(src, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            File.WriteAllText(full, content);
+            File.SetLastWriteTime(full, mtime);
+            return full;
+        }
+
+        static string ReadRaw(string path) { return File.ReadAllText(@"\\?\" + path); }
+
+        [Fact]
+        public void TargetEmptied_ForcesFullRun_RestoresAktuell()
+        {
+            Src("a.txt", "eins", M1);
+            Src(@"sub\b.txt", "zwei", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            // Ziel geleert (neu aufgebaut, anderer Datenträger unter demselben Laufwerksbuchstaben …)
+            Directory.Delete(dst, true);
+            Directory.CreateDirectory(dst);
+
+            var r = Run(job, 2);
+            Assert.True(r.Full);
+            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.Equal(new[] { L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf") }, r.Warnings.ToArray());
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/sub/b.txt" }, Stand(2).Files.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            Assert.Equal(Sha("eins"), Stand(2).Files["Docs/a.txt"].Hash);
+
+            // danach passt alles wieder zusammen: regulärer Lauf ohne Warnung
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.False(r3.Full);
+        }
+
+        [Fact]
+        public void TargetHasNewerStand_ForcesFullRun_UsesTargetStand()
+        {
+            Src("a.txt", "a1", M1);
+            Src("b.txt", "b", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string lastPath = Path.Combine(StateDir(job), "letzter.tsv.gz");
+            byte[] alt = File.ReadAllBytes(lastPath);
+            Src("a.txt", "a2 länger", M2);
+            AssertOk(Run(job, 2));
+            // erkennbare Prüfsumme im Stand des Ziels für die unveränderte Datei
+            var st2 = Stand(2);
+            st2.Files["Docs/b.txt"].Hash = "sha256:aus-dem-ziel";
+            using (var f = File.Create(Path.Combine(dst, "_archivemanager", "staende", S(2) + ".tsv.gz"))) st2.Write(f);
+            // lokaler Datenordner aus einer alten Sicherung zurückgespielt
+            File.WriteAllBytes(lastPath, alt);
+            Src("a.txt", "a3, noch länger", M3);
+
+            var r = Run(job, 3);
+            Assert.True(r.Full);
+            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.Equal(new[] { L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf") }, r.Warnings.ToArray());
+            Assert.Equal(1, r.Changed);
+            Assert.Equal("a3, noch länger", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("a2 länger", File.ReadAllText(Ver(3, @"Docs\a.txt")));
+            var j = Journal(3).Single();
+            Assert.Equal(st2.Files["Docs/a.txt"].Size, j.Size);
+            Assert.Equal(st2.Files["Docs/a.txt"].WriteTime, j.WriteTime);
+            Assert.Equal("versionen/" + S(3) + "/Docs/a.txt", TimeTravel.Locate(Stand(2), "Docs/a.txt", Journal(3)));
+            Assert.Equal("sha256:aus-dem-ziel", Stand(3).Files["Docs/b.txt"].Hash);
+        }
+
+        [Fact]
+        public void UnexpectedFileInAktuell_JournalsWhatWasMoved()
+        {
+            Src("a.txt", "v1", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            // in aktuell liegt eine andere Fassung als im Stand (von Hand ersetzt)
+            File.WriteAllText(Akt(@"Docs\a.txt"), "fremd, anders");
+            File.SetLastWriteTime(Akt(@"Docs\a.txt"), M3);
+            long fremdTime = File.GetLastWriteTimeUtc(Akt(@"Docs\a.txt")).ToFileTimeUtc();
+            Src("a.txt", "v2 neu", M2);
+
+            var r = Run(job, 2);
+            Assert.False(r.Full);
+            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.Contains(L.F("In „aktuell“ lag eine andere Fassung als erwartet; versioniert wurde diese: {0}", "Docs/a.txt"), r.Warnings);
+            Assert.Equal("v2 neu", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal("fremd, anders", File.ReadAllText(Ver(2, @"Docs\a.txt")));
+            var j = Journal(2).Single();
+            Assert.Equal("Docs/a.txt", j.Rel);
+            Assert.Equal(Encoding.UTF8.GetByteCount("fremd, anders"), (int)j.Size);
+            Assert.Equal(fremdTime, j.WriteTime);
+            // Stand 1 zeigt nicht auf die fremde Datei
+            Assert.NotEqual("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+        }
+
+        [Fact]
+        public void RunLockHeld_Fails_ChangesNothing()
+        {
+            Src("a.txt", "v1", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "v2 länger", M2);
+            Src("b.txt", "neu", M2);
+            string state = StateDir(job);
+            byte[] letzter = File.ReadAllBytes(Path.Combine(state, "letzter.tsv.gz"));
+            var before = Tree(dst);
+            RunReport r;
+            using (new FileStream(Path.Combine(state, "lauf.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                r = Run(job, 2);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.T("Lauf läuft bereits") }, r.Errors.ToArray());
+            Assert.Equal(before, Tree(dst));
+            Assert.Equal(letzter, File.ReadAllBytes(Path.Combine(state, "letzter.tsv.gz")));
+            Assert.Equal(new[] { "lauf.lock", "letzter.tsv.gz" }, Directory.GetFiles(state).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+
+            // Sperre frei: der nächste Lauf arbeitet normal (auch die Sperre des eigenen Laufs ist wieder frei)
+            AssertOk(Run(job, 3));
+            AssertOk(Run(job, 4));
+            Assert.Equal("v2 länger", File.ReadAllText(Akt(@"Docs\a.txt")));
+        }
+
+        [Fact]
+        public void SpecialNames_RegularRun_NewAndChanged()
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));                     // erster Lauf ist ein Abgleich
+
+            // neu im zweiten (regulären) Lauf: Leerzeichen am Ende, Punkt am Ende, Vollbreite-Zeichen,
+            // dazu ein langer Pfad (> 260) mit Sonderzeichen
+            string deep = string.Join("\\", Enumerable.Range(1, 6).Select(i => "Ordner mit langem Namen Nummer " + i + " xxxxxxxxxxxxxxxxxxxx"));
+            var names = new[] { "leer.txt ", "punkt.txt.", "voll＊breit？＜.txt", @"sub\Ende ", deep + "\\lang＊ [1] {x} #ü😀 ." };
+            foreach (var n in names) SrcRaw(n, "eins " + n, M1);
+            Assert.True(Path.Combine(src, names[4]).Length > 300);
+            var r2 = Run(job, 2);
+            AssertOk(r2);
+            Assert.False(r2.Full);
+            Assert.Equal(names.Length, r2.New);
+            var st2 = Stand(2);
+            foreach (var n in names)
+            {
+                Assert.Equal("eins " + n, ReadRaw(Akt("Docs\\" + n)));
+                Assert.True(st2.Files.ContainsKey("Docs/" + n.Replace('\\', '/')), n);
+            }
+
+            // geändert im dritten Lauf: alte Fassung nach versionen, neue nach aktuell
+            foreach (var n in names) SrcRaw(n, "zwei, länger " + n, M2);
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.False(r3.Full);
+            Assert.Equal(names.Length, r3.Changed);
+            Assert.Equal(names.Length, r3.Versioned);
+            var j = Journal(3);
+            foreach (var n in names)
+            {
+                Assert.Equal("zwei, länger " + n, ReadRaw(Akt("Docs\\" + n)));
+                Assert.Equal("eins " + n, ReadRaw(Ver(3, "Docs\\" + n)));
+                string rel = "Docs/" + n.Replace('\\', '/');
+                Assert.Equal("versionen/" + S(3) + "/" + rel, TimeTravel.Locate(st2, rel, j));
+            }
         }
     }
 }

@@ -1410,3 +1410,11 @@
 1544	Ungültige Zahl im Stand: {0}
 1545	Ungültige Zeile im Journal: {0}
 1546	Ungültige Zahl im Journal: {0}
+1547	lauf.lock
+1548	Ziel passt nicht zum lokalen Stand – Abgleichlauf
+1549	Datei gesperrt, die bisherige Fassung bleibt gesichert: {0}
+1550	--retries
+1551	In „aktuell“ lag eine andere Fassung als erwartet; versioniert wurde diese: {0}
+1552	Lauf läuft bereits
+1553	--local-encoding
+1554	None

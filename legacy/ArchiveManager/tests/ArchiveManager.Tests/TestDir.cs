@@ -41,7 +41,8 @@ namespace ToxArchiv.Tests
 
         public void Dispose()
         {
-            try { Directory.Delete(Path, true); } catch { }
+            // mit \\?\ auch Namen mit Leerzeichen oder Punkt am Ende
+            try { Directory.Delete(@"\\?\" + Path, true); } catch { }
         }
 
         public static (int ExitCode, string StdOut, string StdErr) RunProcess(string exe, string args)

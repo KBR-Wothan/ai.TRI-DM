@@ -46,7 +46,7 @@ namespace ToxArchiv
     {
         const string LastFile = "letzter.tsv.gz", OpenFile = "offen.tsv", ListFile = "liste.txt";
         // FullMark: Stempel eines begonnenen, noch nicht abgeschlossenen Abgleichlaufs
-        const string FullMark = "abgleich.txt", FilterFile = "filter.txt";
+        const string FullMark = "abgleich.txt", FilterFile = "filter.txt", LockFile = "lauf.lock";
         const string StampFormat = "yyyy-MM-dd_HHmmss";
 
         // Bewusst nicht übersetzt: muss unabhängig von der Sprache der Oberfläche gleich sein.
@@ -151,18 +151,33 @@ namespace ToxArchiv
                 return rep;
             }
 
+            FileStream runLock = null;
             try
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
+                // Nur ein Lauf je Auftrag und Ziel: liste.txt, filter.txt, offen.tsv und abgleich.txt
+                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs.
+                runLock = LockRun(state);
+
+                StateIndex last = ReadLast(Path.Combine(state, LastFile));
                 // Abgleichlauf: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert)
                 // oder ein abgebrochener Abgleichlauf wartet auf seine Fortsetzung.
-                rep.Full = o.Full || !File.Exists(Path.Combine(state, LastFile)) || File.Exists(Path.Combine(state, FullMark));
-                if (rep.Full) RunFull(job, root, state, o, p, rep);
-                else RunRegular(job, root, state, o, p, rep);
+                rep.Full = o.Full || last == null || File.Exists(Path.Combine(state, FullMark));
+                // Der reguläre Lauf vertraut dem lokalen Stand und schaut nicht ins Ziel. Kennt das Ziel
+                // diesen Stand nicht (geleert, neu aufgebaut, anderer Datenträger) oder hat es einen
+                // neueren (lokaler Datenordner aus einer alten Sicherung), passt beides nicht zusammen.
+                if (last != null && !TargetKnows(root, last.Stamp))
+                {
+                    rep.Warnings.Add(L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf"));
+                    rep.Full = true;
+                }
+                if (rep.Full) RunFull(job, root, state, last, o, p, rep);
+                else RunRegular(job, root, state, last, o, p, rep);
             }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); }
             catch (OperationCanceledException) { rep.Errors.Add(L.T("Abgebrochen.")); }
             catch (Exception ex) { rep.Errors.Add(ex.Message); }
+            finally { if (runLock != null) runLock.Dispose(); }
 
             rep.End = DateTime.Now;
             rep.Result = rep.Errors.Count > 0 ? RunResult.Failed
@@ -172,13 +187,12 @@ namespace ToxArchiv
 
         // Regulärer Lauf. Fehler werfen eine Ausnahme; dann bleiben Ziel-Metadaten, letzter.tsv.gz
         // und offen.tsv unberührt, so dass der nächste Lauf dort weitermacht.
-        static void RunRegular(BackupJob job, string root, string state, RunOptions o, Progress p, RunReport rep)
+        static void RunRegular(BackupJob job, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
         {
-            string lastPath = Path.Combine(state, LastFile), openPath = Path.Combine(state, OpenFile);
+            string openPath = Path.Combine(state, OpenFile);
             string akt = Path.Combine(root, TargetLayout.Current);
 
             // 2. letzter Stand (fehlt er, ist Run schon auf den Abgleichlauf ausgewichen)
-            StateIndex last = ReadLast(lastPath);
             var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
 
             // 3. abgebrochener Lauf? Dessen Stempel und Verschiebeliste übernehmen.
@@ -193,6 +207,18 @@ namespace ToxArchiv
             var sources = sc.Sources;
             var carried = sc.Carried;
             var cs = ChangeSet.Diff(sc.LastForDiff, sc.Now);
+
+            // Geänderte Datei, die in der Quelle gesperrt ist: Würde die alte Fassung verschoben und das
+            // Kopieren scheiterte, fehlte die Datei in aktuell, solange die Sperre dauert. Deshalb weder
+            // verschieben noch kopieren; der alte Eintrag bleibt gültig, der nächste Lauf holt es nach.
+            var locked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var n in cs.Changed)
+            {
+                var src = sources.Find(x => x.Name == Prefix(n.Rel));
+                if (CanOpen(Full(src.Root, Strip(n.Rel)))) continue;
+                locked.Add(n.Rel);
+                rep.Warnings.Add(L.F("Datei gesperrt, die bisherige Fassung bleibt gesichert: {0}", n.Rel));
+            }
 
             // Nach einem Abbruch: unveränderte Dateien (z. B. Quelle zurückgesetzt), deren Fassung schon
             // verschoben wurde, fehlen in aktuell oder dort liegt die neuere Fassung des abgebrochenen
@@ -210,7 +236,12 @@ namespace ToxArchiv
                 if (plannedRels.Add(rel)) planned.Add(new MoveRecord { Stamp = rep.Stamp, Rel = rel, Size = size, WriteTime = wt });
             };
             if (open != null) foreach (var m in open) plan(m.Rel, m.Size, m.WriteTime);
-            foreach (var n in cs.Changed) { var old = cs.LastOf(n.Rel); plan(old.Rel, old.Size, old.WriteTime); }
+            foreach (var n in cs.Changed)
+            {
+                if (locked.Contains(n.Rel)) continue;
+                var old = cs.LastOf(n.Rel);
+                plan(old.Rel, old.Size, old.WriteTime);
+            }
             foreach (var d in cs.Deleted)
                 if (!d.Online) plan(d.Rel, d.Size, d.WriteTime);   // Platzhalter lag nie in aktuell
 
@@ -262,8 +293,16 @@ namespace ToxArchiv
             foreach (var n in cs.Changed)
             {
                 var old = cs.LastOf(n.Rel);
+                if (locked.Contains(n.Rel))
+                {
+                    // Gesperrt: nicht kopiert. Alter Eintrag bleibt, solange die alte Fassung noch in
+                    // aktuell liegt – hat ein abgebrochener Lauf sie schon verschoben, fehlt die Datei
+                    // im neuen Stand und der nächste Lauf sieht sie als neu.
+                    if (!plannedRels.Contains(old.Rel) || moveFailed.Contains(old.Rel)) newIdx.Files[old.Rel] = old;
+                    else rep.Warnings.Add(L.F("Datei nicht übertragen: {0}", n.Rel));
+                }
                 // Alte Fassung liegt noch in aktuell: nicht überschreiben, alter Eintrag bleibt gültig.
-                if (moveFailed.Contains(old.Rel)) newIdx.Files[old.Rel] = old;
+                else if (moveFailed.Contains(old.Rel)) newIdx.Files[old.Rel] = old;
                 else toCopy.Add(n);
             }
             toCopy.AddRange(redo);
@@ -334,15 +373,18 @@ namespace ToxArchiv
         // geändert), die der reguläre Lauf nicht sieht. Fehler werfen eine Ausnahme; dann bleiben
         // Ziel-Metadaten und letzter.tsv.gz unberührt, abgleich.txt bleibt liegen und der nächste
         // Lauf setzt den Abgleich mit demselben Stempel fort.
-        static void RunFull(BackupJob job, string root, string state, RunOptions o, Progress p, RunReport rep)
+        static void RunFull(BackupJob job, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
         {
-            string lastPath = Path.Combine(state, LastFile), openPath = Path.Combine(state, OpenFile);
+            string openPath = Path.Combine(state, OpenFile);
             string markPath = Path.Combine(state, FullMark);
             string akt = Path.Combine(root, TargetLayout.Current);
 
-            // letzter Stand; fehlt er lokal (Datenordner geleert), gilt der neueste Stand im Ziel – für die
-            // Untergrenze des Stempels, Prüfsummen, Journalzeiten und Zählung. Fehlt auch der: erster Lauf.
-            StateIndex last = ReadLast(lastPath) ?? ReadNewestTargetStand(root, rep);
+            // letzter Stand: der neuere aus lokalem Stand und neuestem Stand im Ziel – für die Untergrenze
+            // des Stempels, Prüfsummen, Journalzeiten und Zählung. Fehlt er lokal (Datenordner geleert)
+            // oder ist er älter (lokaler Datenordner aus einer alten Sicherung), gilt der im Ziel.
+            // Fehlen beide: erster Lauf.
+            StateIndex inTarget = ReadNewestTargetStand(root, rep);
+            if (inTarget != null && (last == null || string.CompareOrdinal(inTarget.Stamp, last.Stamp) > 0)) last = inTarget;
             var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
 
             // Stempel: abgebrochener Abgleichlauf, sonst abgebrochener regulärer Lauf (dessen schon
@@ -420,7 +462,13 @@ namespace ToxArchiv
                     uint attr; long size, wt; int e;
                     if (!Native.GetInfo(a, out attr, out size, out wt, out e) || (attr & 0x10) != 0) continue;
                     IndexEntry n;
-                    if (nowFiles.TryGetValue(v.Key, out n) && n.Size == size && n.WriteTime == wt) continue;
+                    // Gleiche Fassung wie die Quelle: Zeit genau gleich, oder nur bis auf TimeTolerance (Ziel mit
+                    // grober Zeitauflösung) – dann aber nur bei gleichem Inhalt. Eine andere Datei gleicher
+                    // Größe und fast gleicher Zeit ersetzte rclone sonst und schöbe sie dabei über die
+                    // gesicherte Fassung.
+                    if (nowFiles.TryGetValue(v.Key, out n) && (n.Size == size && n.WriteTime == wt
+                        || SameVersion(n.Size, n.WriteTime, size, wt) && SameContent(a, Full(sc.Sources.Find(x => x.Name == Prefix(n.Rel)).Root, Strip(n.Rel)))))
+                        continue;
                     if (!touchedBySync(v.Key)) continue;
                     if (!Native.DeleteFile(a, out e))
                         throw new RunFailed(L.F("Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})", v.Key, Native.ErrText(e)));
@@ -465,9 +513,11 @@ namespace ToxArchiv
                 RcloneResult r;
                 try
                 {
+                    // --retries 1: ein Dateifehler wiederholte sonst den ganzen Abgleich dreimal; der
+                    // nächste Lauf versucht es ohnehin erneut
                     r = Call(rc, p, new List<string> { "sync", src.Root, Path.Combine(akt, src.Name),
                         "--backup-dir", Path.Combine(ver, src.Name), "--filter-from", filterPath,
-                        "--ignore-case", "--fix-case" }, rep);
+                        "--ignore-case", "--fix-case", "--retries", "1" }, rep);
                 }
                 finally { try { File.Delete(filterPath); } catch (Exception) { } }
                 foreach (var f in r.FailedRel) failed.Add(src.Name + "/" + f);
@@ -663,30 +713,44 @@ namespace ToxArchiv
             List<MoveRecord> planned, HashSet<string> moveFailed, RunReport rep)
         {
             var journal = new List<MoveRecord>();
+            // Ins Journal kommt die Fassung, die wirklich verschoben wurde. Lag in aktuell eine andere als
+            // erwartet (Ziel von Hand geändert …), fände die Zeitreise sonst unter dem Eintrag des Stands, der
+            // wirklich auf diese Datei zeigte, nichts – und unter dem erwarteten die falsche Fassung.
+            Action<MoveRecord, MoveRecord> add = (m, rec) =>
+            {
+                journal.Add(rec);
+                if (!ReferenceEquals(rec, m))
+                    rep.Warnings.Add(L.F("In „aktuell“ lag eine andere Fassung als erwartet; versioniert wurde diese: {0}", m.Rel));
+            };
             foreach (var grp in ByPrefix(planned, m => m.Rel))
             {
-                var toMove = new List<MoveRecord>();
+                // geplanter Eintrag → tatsächlich vorgefundene Fassung (Größe, Zeit)
+                var toMove = new List<KeyValuePair<MoveRecord, MoveRecord>>();
                 foreach (var m in grp.Value)
                 {
                     string a = Full(akt, m.Rel), v = Full(ver, m.Rel);
                     uint attr; long size, wt; int e;
                     bool inAkt = Native.GetInfo(a, out attr, out size, out wt, out e);
-                    bool inVer = Native.Exists(v);
+                    uint vattr; long vsize, vwt;
+                    bool inVer = Native.GetInfo(v, out vattr, out vsize, out vwt, out e);
                     if (inAkt && (!inVer || SameVersion(size, wt, m.Size, m.WriteTime)))
-                        toMove.Add(m);       // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
+                        // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
+                        toMove.Add(new KeyValuePair<MoveRecord, MoveRecord>(m, Actual(m, size, wt)));
                     else if (inVer)
-                        journal.Add(m);      // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
+                        // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
+                        add(m, Actual(m, vsize, vwt));
                     else
                         rep.Warnings.Add(L.F("Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}", m.Rel));
                 }
                 if (toMove.Count == 0) continue;
                 var lines = new List<string>();
-                foreach (var m in toMove) lines.Add(Strip(m.Rel));
+                foreach (var kv in toMove) lines.Add(Strip(kv.Key.Rel));
                 RunRclone(rc, p, listPath, lines, "move", Path.Combine(akt, grp.Key), Path.Combine(ver, grp.Key), rep);
                 // Ergebnis am Dateisystem prüfen, nicht nur an der Meldung von rclone
-                foreach (var m in toMove)
+                foreach (var kv in toMove)
                 {
-                    if (!Native.Exists(Full(akt, m.Rel)) && Native.Exists(Full(ver, m.Rel))) journal.Add(m);
+                    var m = kv.Key;
+                    if (!Native.Exists(Full(akt, m.Rel)) && Native.Exists(Full(ver, m.Rel))) add(m, kv.Value);
                     else
                     {
                         moveFailed.Add(m.Rel);
@@ -697,43 +761,123 @@ namespace ToxArchiv
             return journal;
         }
 
-        // Neuester Stand im Ziel (_archivemanager/staende); null = keiner lesbar.
-        static StateIndex ReadNewestTargetStand(string root, RunReport rep)
+        // Eintrag für die tatsächlich vorgefundene Fassung: m selbst, wenn sie die erwartete ist (Zeit bis auf
+        // TimeTolerance – dann zählt die Zeit des Stands, damit die Zeitreise sie findet), sonst ein neuer.
+        static MoveRecord Actual(MoveRecord m, long size, long writeTime)
+        {
+            if (SameVersion(size, writeTime, m.Size, m.WriteTime)) return m;
+            return new MoveRecord { Stamp = m.Stamp, Rel = m.Rel, Size = size, WriteTime = writeTime };
+        }
+
+        // Stempel der Stände im Ziel (_archivemanager/staende), aufsteigend.
+        static List<string> TargetStands(string root)
         {
             string dir = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
-            if (!Directory.Exists(dir)) return null;
-            var names = new List<string>();
+            var stamps = new List<string>();
+            if (!Directory.Exists(dir)) return stamps;
             foreach (var f in Directory.GetFiles(dir))
             {
                 string n = Path.GetFileName(f);
                 DateTime dt;
                 if (n.EndsWith(".tsv.gz", StringComparison.OrdinalIgnoreCase)
                     && DateTime.TryParseExact(n.Substring(0, n.Length - 7), StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
-                    names.Add(n);
+                    stamps.Add(n.Substring(0, n.Length - 7));
             }
-            names.Sort(StringComparer.Ordinal);
-            for (int i = names.Count - 1; i >= 0; i--)
+            stamps.Sort(StringComparer.Ordinal);
+            return stamps;
+        }
+
+        // Passt das Ziel zum lokalen Stand? Ja, wenn es genau diesen Stand hat und keinen neueren.
+        static bool TargetKnows(string root, string stamp)
+        {
+            var stamps = TargetStands(root);
+            return stamps.Count > 0 && stamps[stamps.Count - 1] == stamp;
+        }
+
+        // Neuester Stand im Ziel (_archivemanager/staende); null = keiner lesbar.
+        static StateIndex ReadNewestTargetStand(string root, RunReport rep)
+        {
+            string dir = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
+            var stamps = TargetStands(root);
+            for (int i = stamps.Count - 1; i >= 0; i--)
             {
+                string name = stamps[i] + ".tsv.gz";
                 try
                 {
-                    using (var f = File.OpenRead(Path.Combine(dir, names[i]))) return StateIndex.Read(f);
+                    using (var f = File.OpenRead(Path.Combine(dir, name))) return StateIndex.Read(f);
                 }
                 catch (Exception ex)
                 {
-                    rep.Warnings.Add(L.F("Stand im Ziel nicht lesbar: {0} ({1})", names[i], ex.Message));
+                    rep.Warnings.Add(L.F("Stand im Ziel nicht lesbar: {0} ({1})", name, ex.Message));
                 }
             }
             return null;
         }
 
-        // Abschluss: erst das Ziel (Stand, Journal, LIESMICH), dann lokal (letzter.tsv.gz, offen.tsv)
+        // Sperrt den Zustandsordner für die Dauer des Laufs; ein zweiter Lauf scheitert sofort.
+        static FileStream LockRun(string state)
+        {
+            try
+            {
+                return new FileStream(Path.Combine(state, LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException ex) when ((ex.HResult & 0xFFFF) == 32 || (ex.HResult & 0xFFFF) == 33)
+            {
+                // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: ein anderer Lauf hält die Sperre
+                throw new RunFailed(L.T("Lauf läuft bereits"));
+            }
+        }
+
+        // Lässt sich die Quelldatei jetzt lesen (nicht von einem anderen Programm gesperrt)?
+        static bool CanOpen(string path)
+        {
+            try
+            {
+                using (new FileStream(Native.Lp(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1)) return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        // Gleicher Inhalt (byteweise)? Nicht lesbar zählt als verschieden.
+        static bool SameContent(string a, string b)
+        {
+            try
+            {
+                using (var fa = Native.OpenRead(a))
+                using (var fb = Native.OpenRead(b))
+                {
+                    var ba = new byte[1 << 16];
+                    var bb = new byte[1 << 16];
+                    while (true)
+                    {
+                        int na = ReadFull(fa, ba), nb = ReadFull(fb, bb);
+                        if (na != nb) return false;
+                        if (na == 0) return true;
+                        if (!ba.AsSpan(0, na).SequenceEqual(bb.AsSpan(0, na))) return false;
+                    }
+                }
+            }
+            catch (Exception) { return false; }
+        }
+
+        static int ReadFull(Stream s, byte[] buf)
+        {
+            int n = 0, r;
+            while (n < buf.Length && (r = s.Read(buf, n, buf.Length - n)) > 0) n += r;
+            return n;
+        }
+
+        // Abschluss: erst das Ziel (Journal, Stand, LIESMICH), dann lokal (letzter.tsv.gz, offen.tsv).
+        // Das Journal vor dem Stand: Gibt es im Ziel einen Stand, gibt es auch sein Journal – ein Abbruch
+        // dazwischen ließe sonst verschobene Fassungen ohne Eintrag zurück (der nächste Lauf vergibt nach
+        // einem schon geschriebenen Stand einen neuen Stempel und schriebe das Journal nicht nach).
         static void Finish(string root, string state, StateIndex newIdx, List<MoveRecord> journal, Progress p, RunReport rep)
         {
             p.Text = L.T("Schreibe Stand …");
             string meta = Path.Combine(root, TargetLayout.Meta);
-            WriteAtomic(Path.Combine(meta, TargetLayout.States, rep.Stamp + ".tsv.gz"), s => newIdx.Write(s));
             if (journal.Count > 0)
                 WriteAtomic(Path.Combine(meta, TargetLayout.Moved, rep.Stamp + ".tsv"), s => MoveJournal.Write(s, journal));
+            WriteAtomic(Path.Combine(meta, TargetLayout.States, rep.Stamp + ".tsv.gz"), s => newIdx.Write(s));
             string readme = Path.Combine(root, TargetLayout.Readme);
             if (!File.Exists(readme))
                 WriteAtomic(readme, s => { var b = new UTF8Encoding(true).GetPreamble(); s.Write(b, 0, b.Length); var t = Encoding.UTF8.GetBytes(ReadmeText); s.Write(t, 0, t.Length); });
