@@ -11,5 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Aitri.Core\Aitri.Core.csproj" />
+    <!-- nur für die Tests der Ordnerüberwachung am echten Dateisystem -->
+    <ProjectReference Include="..\..\src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
   </ItemGroup>
 </Project>

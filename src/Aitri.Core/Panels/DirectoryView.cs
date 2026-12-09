@@ -42,6 +42,14 @@ namespace Aitri
 
         public FileItem? Current => _visible.Count == 0 ? null : _visible[_cursor];
 
+        /// <summary>Setzt den Cursor auf den sichtbaren Eintrag mit diesem Namen; false (Cursor bleibt), wenn es ihn nicht gibt oder er ausgeblendet ist.</summary>
+        public bool TrySelect(string name)
+        {
+            for (int k = 0; k < _visible.Count; k++)
+                if (!_visible[k].IsParent && _cmp.Equals(_visible[k].Entry.Name, name)) { _cursor = k; return true; }
+            return false;
+        }
+
         public bool ShowHidden
         {
             get => _showHidden;
