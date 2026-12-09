@@ -1,9 +1,38 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 
 namespace ToxArchiv.Tests
 {
+    /// <summary>
+    /// rclone-Remotes für Tests im Datenordner der Tests (BackupPaths.DataDirOverride und RcloneOverride müssen gesetzt
+    /// sein; solche Tests gehören zur Collection "BackupPaths"). Namen mit mehreren Buchstaben: rclone hält unter
+    /// Windows einen einbuchstabigen Namen ("t:") für einen Laufwerksbuchstaben.
+    /// </summary>
+    public static class TestRemote
+    {
+        public const string Name = "test";
+
+        /// <summary>Kodierung, die rclone 1.76.0 für OneDrive verwendet (rclone help backend onedrive).</summary>
+        public const string OneDriveEncoding = "Slash,LtGt,DoubleQuote,Colon,Question,Asterisk,Pipe,BackSlash,Del,Ctl,LeftSpace,LeftTilde,RightSpace,RightPeriod,InvalidUtf8,Dot";
+
+        /// <summary>Legt das alias-Remote "test" auf dir an und liefert ein Ziel darauf mit Pfad path. Art Dropbox:
+        /// Cloud-Adressform "test:pfad/…", Rclone.For → ForUser (Konfiguration im Datenordner der Tests).</summary>
+        public static BackupTarget Create(string dir, string path)
+        {
+            Add(Name, dir);
+            return new BackupTarget { Name = "Remote", Kind = TargetKind.Dropbox, Remote = Name, Path = path };
+        }
+
+        /// <summary>Legt ein alias-Remote auf remote an (Ordner oder rclone-Adresse, z. B. ":local,encoding=…:C:\…").</summary>
+        public static void Add(string name, string remote)
+        {
+            var step = RcloneConfig.Begin(name, "alias", new Dictionary<string, string> { { "remote", remote } }, new Progress());
+            if (step.Failed || !step.Done) throw new InvalidOperationException("alias-Remote nicht angelegt: " + step.Error);
+        }
+    }
+
     /// <summary>Findet den Wurzelordner des Repos (dort liegt "CSS ArchiveManager.csproj").</summary>
     public static class TestEnv
     {
