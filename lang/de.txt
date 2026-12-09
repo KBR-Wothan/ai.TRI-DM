@@ -1557,3 +1557,4 @@
 1700	Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.
 1701	claim
 1702	FailAfter=claim
+1703	Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.

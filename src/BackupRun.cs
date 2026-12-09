@@ -330,9 +330,12 @@ namespace ToxArchiv
         // darüber oder in einen fremden Unterordner; der Name der Verwaltungsdatei eines Spiegels ist ebenso tabu. Rückgabe:
         // Fehlermeldung für den ersten solchen Namen, sonst null. (Nur von Hand bearbeitete Aufträge können so etwas enthalten;
         // SourceScan.SourceName vergibt solche Namen nie. '|' trennt die Namen in der Verwaltungsdatei des Spiegels.)
+        // R27: ebenso zwei Quellen mit demselben Namen (ohne Groß-/Kleinschreibung): Sie teilten sich einen Ordner am Ziel, und
+        // jeder Abgleich löschte die Dateien der anderen (AddSource vergibt nie doppelte Namen).
         internal static string InvalidSourceName(BackupJob job)
         {
             var invalid = Path.GetInvalidFileNameChars();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var s in job.Sources)
             {
                 string n = s.Name ?? "";
@@ -340,6 +343,8 @@ namespace ToxArchiv
                     || string.Equals(n, TargetLayout.MirrorMarker, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(n, TargetLayout.MirrorMarker + ".tmp", StringComparison.OrdinalIgnoreCase))
                     return L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", n);
+                if (!seen.Add(n))
+                    return L.F("Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.", n);
             }
             return null;
         }
