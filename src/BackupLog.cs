@@ -220,6 +220,9 @@ namespace ToxArchiv
                     try { remote = BackupLog.WriteTarget(rep, t); }
                     catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
 
+                    try { RunHistory.Append(job.Id, t.Id, dry ? RunKind.DryRun : full ? RunKind.Full : RunKind.Regular, rep, local); }
+                    catch (Exception ex) { Console.Error.WriteLine(L.F("Verlauf nicht geschrieben: {0}", ex.Message)); }
+
                     Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
                     if (local != null) Console.WriteLine(local);
                     if (remote != null) Console.WriteLine(remote);
