@@ -75,6 +75,17 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void Filter_ExactDirs_GetStarStar_TrailingSpaceKept()
+        {
+            // Ordner (mit '/' am Ende) samt Inhalt; Leerraum am Zeilenende entfernte rclone sonst
+            var r = R(false, null);
+            Assert.Equal(new List<string>
+            {
+                "- /sub/dir/**", @"- /x\[1\]/**", "- /a b[ ]", "- /c[ ][ ]", "- /d e"
+            }, r.ToRcloneFilter(new[] { "sub/dir/", "x[1]/", "a b ", "c  ", "d e" }));
+        }
+
+        [Fact]
         public void Filter_Escapes_Brackets_And_Collapses_Stars()
         {
             var r = R(false, null, "Bericht[1].pdf", "a**b");
