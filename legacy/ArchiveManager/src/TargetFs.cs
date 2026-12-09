@@ -38,20 +38,24 @@ namespace ToxArchiv
 
     /// <summary>
     /// Zugriff aufs Ziel – lokal, UNC oder Cloud – ausschließlich über rclone. rel ist relativ zur Zielwurzel, mit '/'.
-    /// Keine rclone-Aufrufe je Datei: Stat und Delete erledigen beliebig viele Dateien in einem Aufruf.
+    /// Keine rclone-Aufrufe je Datei: Stat, Delete und SameContent erledigen beliebig viele Dateien auf einmal.
     ///
     /// Namen mit Leerzeichen oder Punkt am Ende (mit rclone 1.76.0 geprüft): Einen lokalen Pfad, der rclone als
     /// Wurzel übergeben wird, kürzt rclone um solche Zeichen ("C:\…\Ende " oder "C:\…\Ordner.\x" findet es nicht,
     /// auch nicht mit \\?\). Innerhalb einer Wurzel – in Auflistungen, Dateilisten (--files-from-raw) und Filtern –
-    /// bleiben sie unverändert. Deshalb gehen Stat, Delete, Read und SameContent immer von der Zielwurzel aus über eine
-    /// Dateiliste, List und Exists bei solchen Namen über einen Filter bzw. den übergeordneten Ordner. WriteAtomic und
-    /// Mkdir sind für Verwaltungsdateien und -ordner mit festen Namen gedacht und lehnen solche Namen bei lokalen Zielen
-    /// ab. Address(rel) als Wurzel für copy/move/sync taugt ebenso nur für feste Namen (aktuell/&lt;Quelle&gt; …).
+    /// bleiben sie unverändert. Deshalb gehen Stat, Exists, Delete, Read und SameContent immer von der Zielwurzel aus
+    /// über eine Dateiliste bzw. einen Filter, List bei solchen Ordnern über einen Filter. WriteAtomic und Mkdir sind für
+    /// Verwaltungsdateien und -ordner mit festen Namen gedacht und lehnen solche Namen bei lokalen Zielen ab.
+    /// Address(rel) als Wurzel für copy/move/sync taugt ebenso nur für feste Namen (aktuell/&lt;Quelle&gt; …).
+    ///
+    /// Eine ungültige Zieladresse (lokal leer oder nicht vollständig, Cloud ohne Remote-Namen) ruft rclone nie auf:
+    /// jede Methode wirft dann TargetException (Unreachable), Check liefert Ok = false.
     /// </summary>
     public sealed class TargetFs
     {
         readonly BackupTarget target;
         readonly Rclone rc;
+        readonly bool valid;
 
         /// <summary>Bis zu so vielen Dateien schlägt Stat bei Cloud-Zielen jede einzeln nach (lsjson --no-traverse: je
         /// Datei eine Anfrage, keine Auflistung). Bei mehr listet rclone nur die Ordner auf dem Weg zu den gesuchten
@@ -79,16 +83,41 @@ namespace ToxArchiv
             if (IsLocal)
             {
                 string p = t.Path ?? "";
-                try { p = Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)); }
-                catch (Exception) { }   // ungültig oder leer: Check meldet es
                 Root = p;
+                // nur vollständige Pfade: ein leerer oder relativer hinge vom Arbeitsordner ab
+                try
+                {
+                    if (p.Trim().Length > 0 && Path.IsPathFullyQualified(p))
+                    {
+                        Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(p));
+                        valid = true;
+                    }
+                }
+                catch (Exception) { }
             }
-            else Root = (t.Remote ?? "") + ":" + (t.Path ?? "").Trim('/');
+            else
+            {
+                string remote = t.Remote ?? "";
+                Root = remote + ":" + (t.Path ?? "").Trim('/');
+                valid = remote.Trim().Length > 0 && remote.IndexOfAny(new[] { ':', '/', '\\' }) < 0;
+            }
+        }
+
+        // Für Meldungen: lokaler Pfad bzw. Ordner beim Anbieter
+        string Shown { get { return IsLocal ? Root : "/" + (target.Path ?? "").Trim('/'); } }
+
+        string InvalidMessage { get { return L.F("Ziel nicht erreichbar: {0} ({1})", Shown, L.T("ungültiger Pfad")); } }
+
+        // Ungültige Zieladresse: nie rclone aufrufen (z. B. "delete" mit leerer Wurzel wirkte im Arbeitsordner)
+        void RequireValid()
+        {
+            if (!valid) throw new TargetException(InvalidMessage, RcloneProblem.Unreachable);
         }
 
         /// <summary>rclone-Adresse von rel: lokal mit '\' an die Wurzel gehängt, Cloud "remote:pfad/rel".</summary>
         public string Address(string rel)
         {
+            RequireValid();
             rel = Norm(rel);
             if (rel.Length == 0) return Root;
             if (IsLocal) return Native.Join(Root, rel.Replace('/', '\\'));
@@ -97,35 +126,21 @@ namespace ToxArchiv
 
         // ---------- Prüfen ----------
 
-        /// <summary>Gibt es die Zielwurzel als Ordner, und ist sie beschreibbar? Legt nichts an: der Schreibtest entfernt
-        /// seine Datei wieder. Fehlt die Wurzel (rclone: Rückgabewert 3 "directory not found" – lokal auch bei nicht
-        /// erreichbarer Freigabe), ist das Unreachable. Drei rclone-Aufrufe.</summary>
+        /// <summary>Gibt es die Zielwurzel als Ordner? Schreibt nichts (R12) – ob geschrieben werden darf, zeigt der Lauf.
+        /// Fehlt die Wurzel (rclone: Rückgabewert 3 "directory not found" – lokal auch bei nicht erreichbarer Freigabe),
+        /// ist das Unreachable; andere Fehler nach RcloneErrors.Classify, sonst Unreachable. Ein rclone-Aufruf
+        /// (lsjson --stat); bei ungültiger Zieladresse keiner.</summary>
         public TargetCheck Check()
         {
-            string shown = IsLocal ? Root : "/" + (target.Path ?? "").Trim('/');
-            string missing = L.F("Zielordner fehlt oder ist nicht erreichbar: {0}", shown);
-            if (Root.Length == 0 || (!IsLocal && string.IsNullOrEmpty(target.Remote)))
-                return NotOk(RcloneProblem.Unreachable, missing);
-
+            if (!valid) return NotOk(RcloneProblem.Unreachable, InvalidMessage);
+            string missing = L.F("Zielordner fehlt oder ist nicht erreichbar: {0}", Shown);
             var r = Call(new List<string> { "lsjson", "--stat", "--no-mimetype", Root });
             if (r.ExitCode == 3 || r.ExitCode == 4) return NotOk(RcloneProblem.Unreachable, missing);
-            if (r.ExitCode != 0) return NotOk(r, L.F("Ziel nicht erreichbar: {0} ({1})", shown, Detail(r)));
+            if (r.ExitCode != 0) return NotOk(r, L.F("Ziel nicht erreichbar: {0} ({1})", Shown, Detail(r)));
             List<TargetEntry> root;
             try { root = ParseLsjson(r.StdOut, null); }
             catch (TargetException ex) { return NotOk(RcloneProblem.Unreachable, ex.Message); }
             if (root.Count == 0 || !root[0].IsDir) return NotOk(RcloneProblem.Unreachable, missing);
-
-            // Schreibtest: leere Datei mit eigenem Namen anlegen und wieder entfernen
-            string probe = Address("~cssam-schreibtest-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
-            string local = TempPath(".tmp");
-            try
-            {
-                File.WriteAllBytes(local, new byte[0]);
-                r = Call(new List<string> { "copyto", local, probe });
-            }
-            finally { TryDelete(local); }
-            if (r.ExitCode == 0) r = Call(new List<string> { "deletefile", probe });
-            if (r.ExitCode != 0) return NotOk(r, L.F("Zielordner ist nicht beschreibbar: {0} ({1})", shown, Detail(r)));
             return new TargetCheck { Ok = true, Problem = RcloneProblem.None, Message = "" };
         }
 
@@ -148,6 +163,7 @@ namespace ToxArchiv
         /// '/' als Trenner, ohne Groß-/Kleinschreibung. Fehlt der Ordner, ist das Ergebnis leer. Ein rclone-Aufruf.</summary>
         public Dictionary<string, TargetEntry> List(string relDir, bool recursive)
         {
+            RequireValid();
             relDir = Norm(relDir);
             var args = new List<string> { "lsjson", "--no-mimetype" };
             string prefix = "";
@@ -177,16 +193,22 @@ namespace ToxArchiv
             return ToMap(r.StdOut, prefix);
         }
 
-        /// <summary>Größe und Zeit der genannten Dateien (rels relativ zu relDir) in einem rclone-Aufruf. Fehlende Dateien –
-        /// auch Ordner unter einem der Namen – fehlen im Ergebnis. Lokal und bis NoTraverseMax Dateien schlägt rclone jede
-        /// einzeln nach (--no-traverse); sonst listet es nur die Ordner auf dem Weg zu den gesuchten Dateien.</summary>
+        /// <summary>Größe und Zeit der genannten Dateien (rels relativ zu relDir) in einem rclone-Aufruf, ohne
+        /// Groß-/Kleinschreibung (einzeln nachgeschlagen so wie das Ziel: nur Google Drive unterscheidet). Fehlende Dateien – auch Ordner unter einem der Namen – fehlen im Ergebnis. Lokal und bis
+        /// NoTraverseMax Dateien schlägt rclone jede einzeln nach (--no-traverse); sonst listet es nur die Ordner auf dem
+        /// Weg zu den gesuchten Dateien (Filter mit einer Regel je Datei).</summary>
         public Dictionary<string, TargetEntry> Stat(string relDir, IEnumerable<string> rels)
         {
+            RequireValid();
             return StatFiles(relDir, rels, false);
         }
 
         // Stat, mit hash auch die Prüfsummen (lokal nur SHA-256: sonst berechnete rclone alle Arten aus der Datei).
-        // Ausgangspunkt ist immer die Zielwurzel, die Dateien stehen in einer Dateiliste (Namen mit Leerzeichen/Punkt am Ende).
+        // Ausgangspunkt ist immer die Zielwurzel (Namen mit Leerzeichen/Punkt am Ende).
+        //  - einzeln (--no-traverse, Dateiliste): Groß-/Kleinschreibung wie das Ziel (Windows, Dropbox, OneDrive: egal)
+        //  - Ordner auflisten: eine Dateiliste vergliche genau (--ignore-case wirkt darauf nicht, mit 1.76.0 geprüft),
+        //    deshalb ein Filter "+ /<pfad>" je Datei, "- **" und --ignore-case. rclone betritt nur Ordner, in denen eine
+        //    Regel treffen kann.
         Dictionary<string, TargetEntry> StatFiles(string relDir, IEnumerable<string> rels, bool hash)
         {
             relDir = Norm(relDir);
@@ -201,15 +223,24 @@ namespace ToxArchiv
             Duplicates = new List<string>();
             if (lines.Count == 0) return NewMap();
 
-            var args = new List<string> { "lsjson", Root, "-R", "--files-only", "--no-mimetype" };
             // einzeln nachschlagen geht nur mit -R (ohne liefert lsjson nichts aus Unterordnern)
-            if (IsLocal || lines.Count <= NoTraverseMax) args.Add("--no-traverse");
+            var args = new List<string> { "lsjson", Root, "-R", "--files-only", "--no-mimetype" };
             if (hash)
             {
                 args.Add("--hash");
                 if (IsLocal) { args.Add("--hash-type"); args.Add("sha256"); }
             }
-            var r = WithList(lines, f => { args.Add("--files-from-raw"); args.Add(f); return Call(args); });
+            bool single = IsLocal || lines.Count <= NoTraverseMax;
+            var list = lines;
+            if (single) args.AddRange(new[] { "--no-traverse", "--files-from-raw" });
+            else
+            {
+                list = new List<string>();
+                foreach (var l in lines) list.Add("+ /" + Glob(l));
+                list.Add("- **");
+                args.AddRange(new[] { "--ignore-case", "--filter-from" });
+            }
+            var r = WithList(list, f => { args.Add(f); return Call(args); });
             if (r.ExitCode == 3) return NewMap();   // Wurzel fehlt (beim Auflisten der Ordner)
             // Fehler, die rclone einer gesuchten Datei zuordnet (z. B. dort liegt ein Ordner: "is a directory not a
             // file"), heißen: keine lesbare Datei – sie fehlt im Ergebnis. Erkannte Fehlerarten (Anmeldung …) und Fehler
@@ -227,35 +258,51 @@ namespace ToxArchiv
             return true;
         }
 
-        /// <summary>Gibt es rel (Datei oder Ordner)? Ein rclone-Aufruf.</summary>
+        /// <summary>Gibt es rel (Datei oder Ordner, ohne Groß-/Kleinschreibung)? Fehlt rel, aber liegt die Datei
+        /// "&lt;rel&gt;.tmp" von WriteAtomic da (Abbruch zwischen Löschen und Umbenennen, R13), gilt rel als vorhanden.
+        /// Ein rclone-Aufruf: lsjson von der Zielwurzel aus mit Filter auf rel, rel.tmp und rel als Ordner, nur bis zur
+        /// Tiefe von rel (rclone liest nur die Ordner auf dem Weg dorthin). Für viele Dateien: Stat oder List.</summary>
         public bool Exists(string rel)
         {
+            RequireValid();
             rel = Norm(rel);
-            if (Odd(rel))
+            if (rel.Length == 0)
             {
-                // als Adresse würde rclone den Namen kürzen: im übergeordneten Ordner nachsehen
-                int i = rel.LastIndexOf('/');
-                return List(i < 0 ? "" : rel.Substring(0, i), false).ContainsKey(rel.Substring(i + 1));
+                var s = Call(new List<string> { "lsjson", "--stat", "--no-mimetype", Root });
+                if (s.ExitCode == 0) return true;
+                if (s.ExitCode == 3 || s.ExitCode == 4) return false;
+                throw Fail(s);
             }
-            var r = Call(new List<string> { "lsjson", "--stat", "--no-mimetype", Address(rel) });
-            if (r.ExitCode == 0) return true;
-            if (r.ExitCode == 3 || r.ExitCode == 4) return false;
-            throw Fail(r);
+            string tmp = rel + ".tmp";
+            var rules = new[] { "+ /" + Glob(rel), "+ /" + Glob(tmp), "+ /" + Glob(rel) + "/**", "- **" };
+            string depth = rel.Split('/').Length.ToString(CultureInfo.InvariantCulture);
+            var r = WithList(rules, f => Call(new List<string> { "lsjson", Root, "-R", "--no-mimetype", "--ignore-case",
+                "--max-depth", depth, "--filter-from", f }));
+            if (r.ExitCode == 3) return false;   // Wurzel fehlt
+            if (r.ExitCode != 0) throw Fail(r);
+            foreach (var e in ParseLsjson(r.StdOut, null))
+                if (string.Equals(e.Rel, rel, StringComparison.OrdinalIgnoreCase)
+                    || !e.IsDir && string.Equals(e.Rel, tmp, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         // ---------- Lesen und Schreiben ----------
 
-        /// <summary>Inhalt einer (kleinen) Datei; null, wenn es sie nicht gibt. Ein rclone-Aufruf: copy über eine
-        /// Dateiliste in einen temporären Ordner (Bytes unverändert; rclone cat ginge über die Textausgabe).</summary>
+        /// <summary>Inhalt einer (kleinen) Datei; null, wenn es sie nicht gibt. Fehlt rel, aber liegt "&lt;rel&gt;.tmp" von
+        /// WriteAtomic da (Abbruch zwischen Löschen und Umbenennen; die .tmp ist immer vollständig), gilt deren Inhalt
+        /// (R13); liegen beide da, gilt rel. Ein rclone-Aufruf: copy beider Namen über eine Dateiliste in einen
+        /// temporären Ordner (Bytes unverändert; rclone cat ginge über die Textausgabe).</summary>
         public byte[] Read(string rel)
         {
+            RequireValid();
             rel = Norm(rel);
             string tmp = TempPath("");
             try
             {
-                var r = WithList(new[] { rel }, f => Call(new List<string> { "copy", Root, tmp, "--files-from-raw", f, "--no-traverse" }));
+                var r = WithList(new[] { rel, rel + ".tmp" }, f => Call(new List<string> { "copy", Root, tmp, "--files-from-raw", f, "--no-traverse" }));
                 if (r.ExitCode != 0) throw Fail(r);
                 string local = Native.Join(tmp, rel.Replace('/', '\\'));
+                if (!Native.Exists(local)) local += ".tmp";
                 if (!Native.Exists(local)) return null;
                 using (var s = Native.OpenRead(local))
                 using (var m = new MemoryStream())
@@ -276,10 +323,12 @@ namespace ToxArchiv
         /// --ignore-times bei beiden: rclone übergeht sonst eine Datei gleicher Größe und Zeit stillschweigend – moveto
         /// löschte dann die neue temporäre Datei und ließe die alte stehen (mit rclone 1.76.0 geprüft; bei Cloud-Zielen
         /// mit Zeit in ganzen Sekunden möglich). Gibt es rel schon, entfernt moveto sie unmittelbar vor dem Umbenennen
-        /// (kein atomares Ersetzen): bricht es genau dazwischen ab, fehlt rel, und rel.tmp ist vollständig.
+        /// (kein atomares Ersetzen): bricht es genau dazwischen ab, fehlt rel, und rel.tmp ist vollständig – Read und
+        /// Exists greifen dann auf rel.tmp zurück (R13), der nächste WriteAtomic überschreibt sie.
         /// </summary>
         public void WriteAtomic(string rel, byte[] data)
         {
+            RequireValid();
             rel = Norm(rel);
             RequireFixedName(rel);
             string tmp = Address(rel + ".tmp"), local = TempPath(".tmp");
@@ -304,6 +353,7 @@ namespace ToxArchiv
         /// angesprochen, keine Auflistung); fehlende werden übergangen.</summary>
         public void Delete(IEnumerable<string> rels)
         {
+            RequireValid();
             var lines = new List<string>();
             foreach (var rel in rels)
             {
@@ -318,6 +368,7 @@ namespace ToxArchiv
         /// <summary>Legt einen (Verwaltungs-)Ordner samt fehlender übergeordneter an.</summary>
         public void Mkdir(string rel)
         {
+            RequireValid();
             rel = Norm(rel);
             RequireFixedName(rel);
             var r = Call(new List<string> { "mkdir", Address(rel) });
@@ -329,39 +380,92 @@ namespace ToxArchiv
         // Bevorzugte gemeinsame Prüfsummenart; danach jede andere, die der Anbieter liefert (rclone hashsum kennt alle).
         static readonly string[] HashOrder = { "sha256", "sha1", "md5", "quickxor", "dropbox" };
 
-        /// <summary>
-        /// Hat die Zieldatei rel denselben Inhalt wie localFile (absoluter lokaler Pfad, z. B. die Quelldatei)? Ohne
-        /// Herunterladen: Größe und Prüfsumme am Ziel (lsjson --hash; lokal/UNC berechnet rclone SHA-256 aus der Datei –
-        /// exakt; Cloud liefert die gespeicherten des Anbieters) gegen dieselbe Prüfsummenart von localFile (rclone
-        /// hashsum). Keine gemeinsame Prüfsummenart, Datei fehlt oder ist nicht lesbar: false („verschieden“ ist sicher –
-        /// die Fassung wird versioniert statt verworfen). Erkannte Fehlerarten (Anmeldung …) werfen TargetException.
-        /// Zwei rclone-Aufrufe (einer, wenn schon die Größe abweicht).
-        /// </summary>
+        /// <summary>Wie SameContent für viele Paare, hier für eines.</summary>
         public bool SameContent(string rel, string localFile)
         {
-            TargetEntry e;
-            try
+            return SameContent(new[] { new KeyValuePair<string, string>(rel, localFile) }).TryGetValue(Norm(rel), out bool same) && same;
+        }
+
+        /// <summary>
+        /// Haben die Zieldateien (Schlüssel: rel) denselben Inhalt wie die lokalen Dateien (Wert: absoluter Pfad, z. B. die
+        /// Quelldatei)? Ohne Herunterladen: Größe und Prüfsumme am Ziel (lsjson --hash in einem Aufruf für alle;
+        /// lokal/UNC berechnet rclone SHA-256 aus der Datei – mit SHA-256 der lokalen Datei gilt das als exakt; Cloud
+        /// liefert die gespeicherten des Anbieters) gegen dieselbe Prüfsummenart der lokalen Dateien (rclone hashsum,
+        /// ein Aufruf je Laufwerk bzw. Freigabe und Prüfsummenart, also höchstens einer je Quellordner). Keine gemeinsame
+        /// Prüfsummenart, Datei fehlt, Größe weicht ab oder nicht lesbar: false („verschieden“ ist sicher – die Fassung
+        /// wird versioniert statt verworfen). Erkannte Fehlerarten (Anmeldung …) werfen TargetException.
+        /// </summary>
+        public Dictionary<string, bool> SameContent(IEnumerable<KeyValuePair<string, string>> relToLocal)
+        {
+            RequireValid();
+            var res = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            var pairs = new List<KeyValuePair<string, string>>();
+            foreach (var kv in relToLocal)
             {
-                if (!StatFiles("", new[] { rel }, true).TryGetValue(Norm(rel), out e)) return false;
+                string rel = Norm(kv.Key);
+                if (rel.Length == 0) continue;
+                res[rel] = false;
+                pairs.Add(new KeyValuePair<string, string>(rel, kv.Value));
             }
-            catch (TargetException ex) when (ex.Problem == RcloneProblem.None) { return false; }
-            string type = e.Hashes != null ? HashType(e.Hashes) : null;
-            if (type == null) return false;
+            if (pairs.Count == 0) return res;
 
-            string file = Plain(localFile);
-            uint attr; long size, wt; int err;
-            if (!Native.GetInfo(file, out attr, out size, out wt, out err) || (attr & 0x10) != 0 || size != e.Size) return false;
+            Dictionary<string, TargetEntry> at;
+            try { at = StatFiles("", pairs.ConvertAll(p => p.Key), true); }
+            catch (TargetException ex) when (ex.Problem == RcloneProblem.None) { return res; }
 
-            // Wurzel = Laufwerk bzw. Freigabe, der Rest über die Dateiliste (Namen mit Leerzeichen/Punkt am Ende)
-            string vol = Native.VolumeRoot(file);
-            string rest = file.Substring(vol.Length).TrimStart('\\').Replace('\\', '/');
-            var r = WithList(new[] { rest }, f => Call(new List<string> { "hashsum", type, vol, "--files-from-raw", f, "--no-traverse" }));
-            if (r.ExitCode != 0) return false;
-            // Ausgabe: "<prüfsumme>  <pfad>"
-            string line = r.StdOut.TrimStart();
-            int sp = line.IndexOfAny(new[] { ' ', '\n', '\r' });
-            string h = sp < 0 ? line : line.Substring(0, sp);
-            return h.Length > 0 && string.Equals(h, e.Hashes[type], StringComparison.OrdinalIgnoreCase);
+            // je Laufwerk/Freigabe und Prüfsummenart: lokaler Restpfad → (rel, erwartete Prüfsumme)
+            var groups = new Dictionary<string, Dictionary<string, List<KeyValuePair<string, string>>>>(StringComparer.OrdinalIgnoreCase);
+            var groupArgs = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in pairs)
+            {
+                TargetEntry e;
+                if (!at.TryGetValue(p.Key, out e) || e.Hashes == null) continue;
+                string type = HashType(e.Hashes);
+                string file = Plain(p.Value ?? "");
+                uint attr; long size, wt; int err;
+                if (type == null || !Path.IsPathFullyQualified(file)
+                    || !Native.GetInfo(file, out attr, out size, out wt, out err) || (attr & 0x10) != 0 || size != e.Size) continue;
+                // Wurzel = Laufwerk bzw. Freigabe, der Rest über die Dateiliste (Namen mit Leerzeichen/Punkt am Ende)
+                string vol = Native.VolumeRoot(file);
+                string rest = file.Substring(vol.Length).TrimStart('\\').Replace('\\', '/');
+                string key = type + "|" + vol;
+                if (!groups.TryGetValue(key, out var g))
+                {
+                    g = new Dictionary<string, List<KeyValuePair<string, string>>>(StringComparer.OrdinalIgnoreCase);
+                    groups[key] = g;
+                    groupArgs[key] = new[] { type, vol };
+                }
+                if (!g.TryGetValue(rest, out var l)) { l = new List<KeyValuePair<string, string>>(); g[rest] = l; }
+                l.Add(new KeyValuePair<string, string>(p.Key, e.Hashes[type]));
+            }
+            foreach (var kv in groups)
+            {
+                string type = groupArgs[kv.Key][0], vol = groupArgs[kv.Key][1];
+                var r = WithList(kv.Value.Keys, f => Call(new List<string> { "hashsum", type, vol, "--files-from-raw", f, "--no-traverse" }));
+                // auch bei Fehlern auswerten: was rclone nicht berechnen konnte, fehlt in der Ausgabe und bleibt false
+                var got = ParseHashsum(r.StdOut);
+                foreach (var file in kv.Value)
+                {
+                    string h;
+                    if (!got.TryGetValue(file.Key, out h) || h.Length == 0) continue;
+                    foreach (var want in file.Value)
+                        if (string.Equals(h, want.Value, StringComparison.OrdinalIgnoreCase)) res[want.Key] = true;
+                }
+            }
+            return res;
+        }
+
+        // Ausgabe von rclone hashsum: je Zeile "<prüfsumme>  <pfad>" (Pfad unverändert, auch mit Leerzeichen am Ende)
+        static Dictionary<string, string> ParseHashsum(string stdout)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in (stdout ?? "").Split('\n'))
+            {
+                string line = raw.EndsWith("\r") ? raw.Substring(0, raw.Length - 1) : raw;
+                int i = line.IndexOf("  ", StringComparison.Ordinal);
+                if (i > 0) d[line.Substring(i + 2)] = line.Substring(0, i);
+            }
+            return d;
         }
 
         static string HashType(Dictionary<string, string> hashes)
@@ -574,14 +678,17 @@ namespace ToxArchiv
                 throw new ArgumentException(L.F("Verwaltungsname am Ziel darf nicht mit Leerzeichen oder Punkt enden: {0}", rel));
         }
 
-        // Muster für rclone-Filter: Zeichen mit Bedeutung mit \ schützen
+        // Muster für rclone-Filter: Zeichen mit Bedeutung mit \ schützen. Ein Leerraum-Zeichen am Ende steht in [ ]:
+        // rclone entfernt Leerraum am Zeilenende einer Filterdatei (mit 1.76.0 geprüft: "+ /flat/ENDE[ ]" findet "Ende ").
         static string Glob(string s)
         {
             var sb = new StringBuilder();
-            foreach (char c in s)
+            for (int i = 0; i < s.Length; i++)
             {
-                if (c == '\\' || c == '*' || c == '?' || c == '[' || c == ']' || c == '{' || c == '}') sb.Append('\\');
-                sb.Append(c);
+                char c = s[i];
+                if (c == '\\' || c == '*' || c == '?' || c == '[' || c == ']' || c == '{' || c == '}') sb.Append('\\').Append(c);
+                else if (i == s.Length - 1 && char.IsWhiteSpace(c)) sb.Append('[').Append(c).Append(']');
+                else sb.Append(c);
             }
             return sb.ToString();
         }

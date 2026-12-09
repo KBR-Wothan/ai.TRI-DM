@@ -268,6 +268,33 @@ namespace ToxArchiv.Tests
             Assert.Equal(3, s["tief/y.txt"].Size);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Stat_CaseVariant_IsFound(bool remote)
+        {
+            // Schreibweise im Index weicht von der am Ziel ab; dazu Leerzeichen am Ende und Zeichen mit Bedeutung in Mustern
+            Make("sub/x.txt", "xx", Winter);
+            Make("sub/tief/y.txt", "yyy", Summer);
+            Make("sub/ende ", "e", Summer);
+            Make("sub/[1] {a}.txt", "kl", Winter);
+            Make("sub/[1] {a}.txt2", "nicht gefragt");
+            TargetFs.NoTraverseMax = 1;                                 // Cloud: Ordner auflisten (Filter), lokal ohnehin einzeln
+            var fs = Fs(remote, out var rc);
+
+            int before = rc.Calls;
+            var s = fs.Stat("SUB", new[] { "X.TXT", "TIEF/Y.txt", "ENDE ", "[1] {A}.TXT", "fehlt.txt" });
+            Assert.Equal(before + 1, rc.Calls);
+            if (remote) Assert.DoesNotContain("--no-traverse", rc.CallLog.Last());
+            Assert.Equal(4, s.Count);
+            Assert.Equal(2, s["X.TXT"].Size);
+            Assert.Equal(Winter.ToFileTimeUtc(), s["X.TXT"].WriteTime);
+            Assert.Equal(3, s["TIEF/Y.txt"].Size);
+            Assert.Equal(1, s["ENDE "].Size);
+            Assert.Equal(2, s["[1] {A}.TXT"].Size);
+            Assert.False(s.ContainsKey("ENDE"));
+        }
+
         // ---------- Inhaltsvergleich ----------
 
         [Theory]
@@ -292,6 +319,37 @@ namespace ToxArchiv.Tests
             Assert.False(fs.SameContent("gleich.txt", Path.Combine(quelle, "fehlt.txt")));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SameContent_Batch_ThreePairs_BoundedCalls(bool remote)
+        {
+            // zwei Quellordner; je Ordner höchstens ein hashsum, am Ziel ein lsjson für alle
+            string q1 = Path.Combine(dir.Path, "quelle1"), q2 = Path.Combine(dir.Path, "quelle2");
+            MakeIn(q1, "a.txt", "Inhalt-1", Winter);
+            MakeIn(q1, "b.txt", "Inhalt-2", Winter);
+            MakeIn(q2, "Ende ", "Inhalt-4", Winter);
+            Make("aktuell/gleich.txt", "Inhalt-1", Summer);             // gleicher Inhalt, andere Zeit
+            Make("aktuell/anders.txt", "Inhalt-3", Winter);             // gleiche Größe, anderer Inhalt
+            Make("aktuell/odd/Punkt.", "Inhalt-4", Summer);
+            var fs = Fs(remote, out var rc);
+
+            int before = rc.Calls;
+            var r = fs.SameContent(new[]
+            {
+                new KeyValuePair<string, string>("aktuell/gleich.txt", Path.Combine(q1, "a.txt")),
+                new KeyValuePair<string, string>("aktuell/anders.txt", Path.Combine(q1, "b.txt")),
+                new KeyValuePair<string, string>("aktuell/fehlt.txt", Path.Combine(q1, "a.txt")),
+                new KeyValuePair<string, string>("aktuell/odd/Punkt.", Path.Combine(q2, "Ende ")),
+            });
+            Assert.True(rc.Calls - before <= 1 + 2, string.Join("\n", rc.CallLog.Skip(before)));
+            Assert.Equal(4, r.Count);
+            Assert.True(r["aktuell/gleich.txt"]);
+            Assert.False(r["aktuell/anders.txt"]);
+            Assert.False(r["aktuell/fehlt.txt"]);
+            Assert.True(r["aktuell/odd/Punkt."]);
+        }
+
         // ---------- Zielprüfung ----------
 
         [Theory]
@@ -313,11 +371,111 @@ namespace ToxArchiv.Tests
             Fs(remote, out _, "fehlt").Check();
             Assert.False(Directory.Exists(Path.Combine(dir.Path, "fehlt")));
 
-            // vorhandene Wurzel: in Ordnung, der Schreibtest hinterlässt nichts
             var c = Fs(remote).Check();
             Assert.True(c.Ok, c.Message);
             Assert.Equal(RcloneProblem.None, c.Problem);
             Assert.Empty(Directory.GetFileSystemEntries(ziel));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Check_WritesNothing(bool remote)
+        {
+            Make("a.txt", "a", Winter);
+            Make("sub/b.txt", "b", Summer);
+            var stamp = new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+            Directory.SetLastWriteTimeUtc(ziel, stamp);
+            Func<string> snapshot = () => string.Join("\n", Directory.GetFileSystemEntries(ziel, "*", SearchOption.AllDirectories)
+                .OrderBy(f => f, StringComparer.Ordinal)
+                .Select(f => f + "|" + (File.Exists(f) ? new FileInfo(f).Length : -1) + "|" + File.GetLastWriteTimeUtc(f).Ticks));
+            string vorher = snapshot();
+            var fs = Fs(remote, out var rc);
+
+            int before = rc.Calls;
+            var c = fs.Check();
+            Assert.True(c.Ok, c.Message);
+            Assert.Equal(before + 1, rc.Calls);                         // nur nachsehen, nichts schreiben
+            Assert.StartsWith("lsjson --stat ", rc.CallLog.Last());
+            Assert.Equal(vorher, snapshot());
+            Assert.Equal(stamp, Directory.GetLastWriteTimeUtc(ziel));   // auch keine Datei angelegt und wieder gelöscht
+        }
+
+        // ---------- Abbruch zwischen Löschen und Umbenennen (WriteAtomic) ----------
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReadExists_OnlyTmpLeftByCrash_FallBackToTmp_RelWins(bool remote)
+        {
+            // Zustand nach einem Abbruch in moveto: alte Datei schon gelöscht, die vollständige .tmp noch da
+            Make("_archivemanager/job.txt.tmp", "neu");
+            var fs = Fs(remote, out var rc);
+
+            int before = rc.Calls;
+            Assert.Equal(Encoding.UTF8.GetBytes("neu"), fs.Read("_archivemanager/job.txt"));
+            Assert.Equal(before + 1, rc.Calls);
+            Assert.True(fs.Exists("_archivemanager/job.txt"));
+            Assert.Equal(before + 2, rc.Calls);
+            Assert.True(fs.Exists("_archivemanager"));
+            Assert.False(fs.Exists("_archivemanager/fehlt.txt"));
+            Assert.False(fs.Exists("_archivemanager/job"));
+
+            // beide da: rel gilt
+            Make("_archivemanager/job.txt", "alt!");
+            Assert.Equal(Encoding.UTF8.GetBytes("alt!"), fs.Read("_archivemanager/job.txt"));
+            Assert.True(fs.Exists("_archivemanager/job.txt"));
+
+            // der nächste WriteAtomic räumt auf
+            fs.WriteAtomic("_archivemanager/job.txt", Encoding.UTF8.GetBytes("ganz neu"));
+            Assert.Equal("ganz neu", File.ReadAllText(Path.Combine(ziel, "_archivemanager", "job.txt")));
+            Assert.False(File.Exists(Path.Combine(ziel, "_archivemanager", "job.txt.tmp")));
+        }
+
+        // ---------- Ungültige Zieladresse ----------
+
+        [Fact]
+        public void InvalidRoot_EveryOperationThrows_WithoutCallingRclone()
+        {
+            var targets = new[]
+            {
+                new BackupTarget { Kind = TargetKind.Local, Path = "" },
+                new BackupTarget { Kind = TargetKind.Local, Path = "   " },
+                new BackupTarget { Kind = TargetKind.Local, Path = "ziel" },          // relativ: hinge vom Arbeitsordner ab
+                new BackupTarget { Kind = TargetKind.Network, Path = @"C:ziel" },
+                new BackupTarget { Kind = TargetKind.Dropbox, Remote = "", Path = "x" },
+                new BackupTarget { Kind = TargetKind.OneDrive, Remote = ":local", Path = "x" },
+            };
+            foreach (var t in targets)
+            {
+                var rc = Rclone.For(t);
+                var fs = new TargetFs(t, rc);
+                var ops = new Action[]
+                {
+                    () => fs.Address("a.txt"),
+                    () => fs.List("", true),
+                    () => fs.Stat("", new[] { "a.txt" }),
+                    () => fs.Stat("", new string[0]),
+                    () => fs.Exists("a.txt"),
+                    () => fs.Exists(""),
+                    () => fs.Read("a.txt"),
+                    () => fs.WriteAtomic("a.txt", new byte[1]),
+                    () => fs.Delete("a.txt"),
+                    () => fs.Delete(new[] { "a.txt" }),
+                    () => fs.Mkdir("a"),
+                    () => fs.SameContent("a.txt", Path.Combine(dir.Path, "x.txt")),
+                    () => fs.SameContent(new[] { new KeyValuePair<string, string>("a.txt", Path.Combine(dir.Path, "x.txt")) }),
+                };
+                foreach (var op in ops)
+                {
+                    var ex = Assert.Throws<TargetException>(op);
+                    Assert.Equal(RcloneProblem.Unreachable, ex.Problem);
+                }
+                var c = fs.Check();
+                Assert.False(c.Ok);
+                Assert.Equal(RcloneProblem.Unreachable, c.Problem);
+                Assert.Equal(0, rc.Calls);
+            }
         }
 
         [Fact]
