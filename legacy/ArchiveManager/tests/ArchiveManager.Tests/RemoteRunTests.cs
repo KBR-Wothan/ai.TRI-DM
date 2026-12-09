@@ -472,6 +472,41 @@ namespace ToxArchiv.Tests
             Assert.False(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
         }
 
+        // R22: Eine gesperrte Quelldatei, deren Name wie eine Fehlerart klingt, ist eine Warnung – kein „Anmeldung
+        // abgelaufen“/„gesperrt“, und alle anderen Dateien werden gesichert (regulärer Lauf und Abgleich).
+        [Fact]
+        public void LockedFileNamedLikeAccountError_IsWarning_OthersBackedUp()
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string t = Src("token expired.docx", "gesperrt 1", M2);
+            string c = Src("Admin consent.pdf", "gesperrt 2", M2);
+            Src("b.txt", "frei", M2);
+            RunReport r2, r3;
+            using (new FileStream(t, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (new FileStream(c, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                r2 = Run(job, 2);
+                r3 = Run(job, 3, full: true);
+            }
+            foreach (var r in new[] { r2, r3 })
+            {
+                Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+                Assert.Empty(r.Errors);
+                Assert.Contains(L.F("Datei nicht übertragen: {0}", "Docs/token expired.docx"), r.Warnings);
+                Assert.Contains(L.F("Datei nicht übertragen: {0}", "Docs/Admin consent.pdf"), r.Warnings);
+            }
+            Assert.False(r2.Full);
+            Assert.Equal("frei", File.ReadAllText(Akt(@"Docs\b.txt")));
+            Assert.Equal(new[] { "Docs/a.txt", "Docs/b.txt" }, Keys(Stand(3)));
+
+            // Sperre weg: der nächste Lauf holt beide nach
+            AssertOk(Run(job, 4));
+            Assert.Equal("gesperrt 1", File.ReadAllText(Akt(@"Docs\token expired.docx")));
+            Assert.Equal("gesperrt 2", File.ReadAllText(Akt(@"Docs\Admin consent.pdf")));
+        }
+
         // R17: Endet der Lauf vor oder während der Prüfung von Ziel und Kennung, schreibt auch das Protokoll nichts ins Ziel.
         [Fact]
         public void RunEndsBeforeOwnerCheck_NoLogIntoTarget()
