@@ -56,7 +56,7 @@ namespace ToxArchiv.Tests
         {
             BackupRunner.TestAfterCall = null;
             BackupRunner.TestLister = null;
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }
@@ -812,6 +812,50 @@ namespace ToxArchiv.Tests
             Assert.Equal("aus der Quelle", File.ReadAllText(Ziel(@"Daten\fremd.txt")));
             Assert.Equal("a geändert", File.ReadAllText(Ziel(@"Docs\a.txt")));
             Assert.Contains("\r\nquellen=Docs|Daten\r\n", File.ReadAllText(Marker));
+        }
+
+        // I2: Google Drive erlaubt zwei Ordner, deren Namen sich nur in der Schreibweise unterscheiden. Lieferte die Auflistung
+        // der Zielwurzel zuerst ein leeres „docs“ und dann das fremde, nicht leere „Docs“, galt der Name als frei – rclone
+        // glich danach in das fremde „Docs“ ab und löschte dessen Inhalt. Mehrfach vorhanden gilt der Name als belegt: Der
+        // Lauf scheitert ohne Änderung. (Auflistung der Zielwurzel als aufgezeichnetes Muster wie lsjson-drive-doppelt.json.)
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Claim_SourceNameTwiceAtTarget_Fails_ChangesNothing(bool laterSource)
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            string q = "Docs";
+            if (laterSource)
+            {
+                AssertOk(Run(job, 1));
+                string s2 = Path.Combine(dir.Path, "q2", "Daten");
+                dir.Make(@"q2\Daten\d.txt", "d");
+                job.AddSource(s2);
+                q = "Daten";
+            }
+            string json = File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "tests", "ArchiveManager.Tests", "Data", "lsjson-drive-doppelter-ordner.json"))
+                .Replace("docs", q.ToLowerInvariant()).Replace("Docs", q);
+            int hits = 0;
+            BackupRunner.TestAfterCall = res =>
+            {
+                // die Auflistung der Zielwurzel ohne Unterordner (Claim)
+                if (res.Args.Count != 3 || res.Args[0] != "lsjson" || res.Args[1] != "--no-mimetype" || !res.Args[2].EndsWith("ziel")) return res;
+                hits++;
+                return new RcloneResult { ExitCode = 0, StdOut = json, Args = res.Args };
+            };
+            var ziel = Bytes(zielDir);
+            var lokal = Bytes(Path.Combine(data, "stand"));
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(1, hits);
+            Assert.True(r.Result == RunResult.Failed, r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.Equal(new[] { L.F("Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.", q) }, r.Errors.ToArray());
+            Assert.True(string.IsNullOrEmpty(r.Stamp));
+            Assert.Equal(ziel, Bytes(zielDir));
+            if (laterSource) Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
+            else Assert.False(File.Exists(Path.Combine(StateDir(job), "letzter.tsv.gz")));
         }
 
         // R24: Abbruch nach dem Beanspruchen (vor bzw. nach dem Kopieren) – der eigene, halb gefüllte Ordner führt nie zu einer

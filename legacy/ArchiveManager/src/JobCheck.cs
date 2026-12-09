@@ -8,7 +8,8 @@ namespace ToxArchiv
     /// <summary>
     /// Prüfungen beim Speichern eines Sicherungsauftrags – reine Logik ohne Oberflächenbezug (Meldungen übersetzt, Pfade
     /// kanonisch über NetPath.ToUnc, ohne Groß-/Kleinschreibung). Die Namensregeln der Quellen (R26/R27) kommen aus
-    /// BackupRunner.InvalidSourceName, damit Speichern und Lauf dieselbe Regel anwenden.
+    /// BackupRunner.InvalidSourceName, damit Speichern und Lauf dieselbe Regel anwenden; die Regeln für Ziele prüft der
+    /// Lauf vor jedem Zugriff aufs Ziel noch einmal (RunConflict).
     /// </summary>
     public static class JobCheck
     {
@@ -49,47 +50,120 @@ namespace ToxArchiv
             string bad = BackupRunner.InvalidSourceName(job);
             if (bad != null) m.Add(bad);
 
-            // Ziele: nicht doppelt im Auftrag, nicht in/über einer Quelle, nicht schon in einem anderen Auftrag
+            // Ziele: nicht doppelt im Auftrag, nicht in/über einer Quelle, nicht schon in einem anderen Auftrag, und kein Ziel
+            // liegt in einem anderen oder enthält eines (I1: ein Spiegel- oder Zeitreise-Abgleich des äußeren löschte bzw.
+            // versionierte die Sicherung des inneren)
             for (int i = 0; i < job.Targets.Count; i++)
             {
                 var t = job.Targets[i];
-                string tname = string.IsNullOrWhiteSpace(t.Name) ? (t.Path ?? "") : t.Name;
                 for (int k = 0; k < i; k++)
-                    if (TargetSetup.SameTarget(job.Targets[k], t))
-                    {
-                        m.Add(L.F("Das Ziel „{0}“ ist im Auftrag doppelt eingetragen.", tname));
-                        break;
-                    }
-                if (!t.IsCloud)
                 {
-                    string td = Canon(t.Path);
-                    foreach (var sd in srcDirs)
-                    {
-                        if (sd.Length == 0 || td.Length == 0) continue;
-                        if (Inside(td, sd))
-                        {
-                            m.Add(L.F("Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.", tname));
-                            break;
-                        }
-                        if (Inside(sd, td))
-                        {
-                            m.Add(L.F("Eine Quelle des Auftrags liegt im Ziel „{0}“. Bitte einen anderen Zielordner wählen.", tname));
-                            break;
-                        }
-                    }
+                    string own = OwnTargetConflict(t, job.Targets[k]);
+                    if (own != null) { m.Add(own); break; }
                 }
-                foreach (var o in otherJobs)
-                {
-                    bool hit = false;
-                    foreach (var ot in o.Targets) if (TargetSetup.SameTarget(ot, t)) { hit = true; break; }
-                    if (hit)
-                    {
-                        m.Add(L.F("Das Ziel „{0}“ wird schon vom Auftrag „{1}“ verwendet. Ein Zielordner gehört genau einem Auftrag.", tname, o.Name));
-                        break;
-                    }
-                }
+                string src = SourceConflict(t, srcDirs);
+                if (src != null) m.Add(src);
+                string other = OtherJobConflict(t, otherJobs);
+                if (other != null) m.Add(other);
             }
             return m;
+        }
+
+        /// <summary>
+        /// M10 – zweite Verteidigungslinie im Lauf (auch für --cli job und von Hand geschriebene jobs.json): Darf target des
+        /// Auftrags job laufen? Rückgabe: die erste Meldung wie beim Speichern (Ziel in einer Quelle oder eine Quelle im Ziel;
+        /// Ziel doppelt bzw. ineinander mit einem anderen Ziel des Auftrags; Ziel gleich oder ineinander mit einem Ziel eines
+        /// anderen Auftrags) oder null. others: die gespeicherten Aufträge (der mit derselben Id gilt als der Auftrag selbst
+        /// und wird übergangen; null = nicht bekannt, dann nur der Auftrag selbst).
+        /// </summary>
+        public static string RunConflict(BackupJob job, BackupTarget target, IEnumerable<BackupJob> others)
+        {
+            var srcDirs = new List<string>();
+            foreach (var s in job.Sources) srcDirs.Add(Canon(s.Path));
+            string m = SourceConflict(target, srcDirs);
+            if (m != null) return m;
+            foreach (var t in job.Targets)
+            {
+                if (ReferenceEquals(t, target) || string.Equals(t.Id, target.Id, StringComparison.OrdinalIgnoreCase)) continue;
+                m = OwnTargetConflict(target, t);
+                if (m != null) return m;
+            }
+            var otherJobs = new List<BackupJob>();
+            if (others != null)
+                foreach (var o in others)
+                    if (o != null && !string.Equals(o.Id, job.Id, StringComparison.OrdinalIgnoreCase)) otherJobs.Add(o);
+            return OtherJobConflict(target, otherJobs);
+        }
+
+        static string TargetName(BackupTarget t)
+        {
+            return string.IsNullOrWhiteSpace(t.Name) ? (t.Path ?? "") : t.Name;
+        }
+
+        // Lokales/Netz-Ziel in einer Quelle des Auftrags oder eine Quelle darin (srcDirs kanonisch)
+        static string SourceConflict(BackupTarget t, List<string> srcDirs)
+        {
+            if (t.IsCloud) return null;
+            string td = Canon(t.Path);
+            if (td.Length == 0) return null;
+            foreach (var sd in srcDirs)
+            {
+                if (sd.Length == 0) continue;
+                if (Inside(td, sd))
+                    return L.F("Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.", TargetName(t));
+                if (Inside(sd, td))
+                    return L.F("Eine Quelle des Auftrags liegt im Ziel „{0}“. Bitte einen anderen Zielordner wählen.", TargetName(t));
+            }
+            return null;
+        }
+
+        // Ein anderes Ziel desselben Auftrags: dieselbe Adresse oder ineinander
+        static string OwnTargetConflict(BackupTarget t, BackupTarget o)
+        {
+            if (TargetSetup.SameTarget(o, t)) return L.F("Das Ziel „{0}“ ist im Auftrag doppelt eingetragen.", TargetName(t));
+            if (Overlap(o, t))
+                return L.F("Die Ziele „{0}“ und „{1}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.", TargetName(t), TargetName(o));
+            return null;
+        }
+
+        // Ein Ziel eines anderen Auftrags: dieselbe Adresse oder ineinander (erster Treffer)
+        static string OtherJobConflict(BackupTarget t, List<BackupJob> otherJobs)
+        {
+            foreach (var o in otherJobs)
+                foreach (var ot in o.Targets)
+                    if (TargetSetup.SameTarget(ot, t))
+                        return L.F("Das Ziel „{0}“ wird schon vom Auftrag „{1}“ verwendet. Ein Zielordner gehört genau einem Auftrag.", TargetName(t), o.Name);
+            foreach (var o in otherJobs)
+                foreach (var ot in o.Targets)
+                    if (Overlap(ot, t))
+                        return L.F("Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.", TargetName(t), TargetName(ot), o.Name);
+            return null;
+        }
+
+        /// <summary>Liegen zwei Ziele ineinander (auch: gleich)? Lokal/Netz: kanonische Pfade (Canon/Inside), ein Ordner im
+        /// anderen. Cloud: dasselbe Remote und ein Ordner beim Anbieter ist – ordnerweise, ohne Groß-/Kleinschreibung – Anfang
+        /// des anderen (die Wurzel "" enthält alles). Lokal und Cloud liegen nie ineinander.</summary>
+        internal static bool Overlap(BackupTarget a, BackupTarget b)
+        {
+            if (a == null || b == null || a.IsCloud != b.IsCloud) return false;
+            if (a.IsCloud)
+            {
+                if (!string.Equals((a.Remote ?? "").Trim(), (b.Remote ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+                string pa = CloudDir(a.Path), pb = CloudDir(b.Path);
+                return CloudInside(pa, pb) || CloudInside(pb, pa);
+            }
+            string da = Canon(a.Path), db = Canon(b.Path);
+            if (da.Length == 0 || db.Length == 0) return false;
+            return Inside(da, db) || Inside(db, da);
+        }
+
+        static string CloudDir(string p) { return (p ?? "").Trim().Replace('\\', '/').Trim('/'); }
+
+        // Liegt der Ordner dir beim Anbieter in parent oder ist er es? ("" = Wurzel)
+        static bool CloudInside(string dir, string parent)
+        {
+            if (parent.Length == 0) return true;
+            return (dir + "/").StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Gibt es mindestens ein Ziel mit Zeitreise? Sonst hält der Auftrag keine älteren Fassungen vor.</summary>
