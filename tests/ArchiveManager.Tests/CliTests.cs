@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Xunit;
+
+namespace ToxArchiv.Tests
+{
+    /// <summary>Protokoll und Kommandozeile der Sicherung.</summary>
+    [Collection("BackupPaths")]
+    public class CliTests : IDisposable
+    {
+        readonly TestDir dir = new TestDir();
+        readonly string src, data, lang;
+
+        public CliTests()
+        {
+            src = Path.Combine(dir.Path, "quelle", "Docs");
+            data = Path.Combine(dir.Path, "daten");
+            Directory.CreateDirectory(src);
+            BackupPaths.DataDirOverride = data;
+            BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+            lang = L.Current;
+        }
+
+        public void Dispose()
+        {
+            L.Init(lang);
+            BackupPaths.DataDirOverride = null;
+            BackupPaths.RcloneOverride = null;
+            dir.Dispose();
+        }
+
+        BackupJob MakeJob(params string[] targets)
+        {
+            var j = new BackupJob { Name = "Test" };
+            j.Sources.Add(src);
+            int n = 0;
+            foreach (string t in targets) j.Targets.Add(new BackupTarget { Name = "Z" + (++n), Path = t });
+            JobStore.Save(new List<BackupJob> { j });
+            return j;
+        }
+
+        int Cli(string name, out string output, params string[] kv)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string s in kv) { int i = s.IndexOf('='); d[s.Substring(0, i)] = s.Substring(i + 1); }
+            var old = Console.Out;
+            var sw = new StringWriter();
+            Console.SetOut(sw);
+            try { return BackupCli.Run(name, d); }
+            finally { Console.SetOut(old); output = sw.ToString(); }
+        }
+
+        [Fact]
+        public void Cli_UnknownJob_Returns3()
+        {
+            MakeJob(Path.Combine(dir.Path, "z"));
+            string o;
+            Assert.Equal(3, Cli("Gibtsnicht", out o));
+        }
+
+        [Fact]
+        public void Cli_CorruptJobFile_Returns5()
+        {
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(data, "jobs.json"), "{ kaputt");
+            string o;
+            Assert.Equal(5, Cli("Test", out o));
+        }
+
+        [Fact]
+        public void Cli_RunsAllTargets_Returns0_WritesLogs()
+        {
+            string z1 = Path.Combine(dir.Path, "z1"), z2 = Path.Combine(dir.Path, "z2");
+            Directory.CreateDirectory(z1); Directory.CreateDirectory(z2);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(z1, z2);
+            string o;
+            Assert.Equal(0, Cli("Test", out o));
+            Assert.True(File.Exists(Path.Combine(z1, "aktuell", "Docs", "a.txt")));
+            Assert.True(File.Exists(Path.Combine(z2, "aktuell", "Docs", "a.txt")));
+            // lokale Protokolle: eins je Ziel
+            string[] local = Directory.GetFiles(Path.Combine(data, "protokolle", job.Id), "*.txt", SearchOption.AllDirectories);
+            Assert.Equal(2, local.Length);
+            // Kopie am Ziel
+            foreach (string z in new[] { z1, z2 })
+                Assert.Single(Directory.GetFiles(Path.Combine(z, "_archivemanager", "protokolle"), "*.txt"));
+            // Pfade auf stdout
+            foreach (string f in local) Assert.Contains(f, o);
+            Assert.Contains("Ergebnis", File.ReadAllText(local[0]));
+        }
+
+        [Fact]
+        public void Cli_ZielParameter_RunsOnlyThatTarget()
+        {
+            string z1 = Path.Combine(dir.Path, "z1"), z2 = Path.Combine(dir.Path, "z2");
+            Directory.CreateDirectory(z1); Directory.CreateDirectory(z2);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            MakeJob(z1, z2);
+            string o;
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z2"));
+            Assert.False(Directory.Exists(Path.Combine(z1, "aktuell")));
+            Assert.True(File.Exists(Path.Combine(z2, "aktuell", "Docs", "a.txt")));
+            Assert.Equal(3, Cli("Test", out o, "ziel=Nix"));
+        }
+
+        [Fact]
+        public void Cli_DryRun_WritesNothingAtTarget()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(z1);
+            string o;
+            Assert.Equal(0, Cli("Test", out o, "dryrun=1"));
+            Assert.Empty(Directory.GetFileSystemEntries(z1));
+            Assert.Contains("Probelauf", File.ReadAllText(Directory.GetFiles(Path.Combine(data, "protokolle", job.Id), "*.txt", SearchOption.AllDirectories).Single()));
+        }
+
+        [Fact]
+        public void Cli_RcloneMissing_Returns4()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            MakeJob(z1);
+            BackupPaths.RcloneOverride = Path.Combine(dir.Path, "gibtsnicht", "rclone.exe");
+            string o;
+            Assert.Equal(4, Cli("Test", out o));
+        }
+
+        [Fact]
+        public void Cli_UnreachableTarget_Returns14_IndexUnchanged()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(z1);
+            string o;
+            Assert.Equal(0, Cli("Test", out o));
+            string state = BackupPaths.TargetState(job.Id, job.Targets[0].Id);
+            string last = Path.Combine(state, "letzter.tsv.gz");
+            byte[] before = File.ReadAllBytes(last);
+            string[] filesBefore = Directory.GetFiles(state).Select(Path.GetFileName).OrderBy(x => x).ToArray();
+
+            // Ziel verschwindet (Pfad unterhalb einer Datei ist nie erreichbar)
+            string blocker = dir.Make("blocker.txt", "x");
+            job.Targets[0].Path = Path.Combine(blocker, "ziel");
+            JobStore.Save(new List<BackupJob> { job });
+            File.AppendAllText(Path.Combine(src, "b.txt"), "neu");
+
+            Assert.Equal(14, Cli("Test", out o));
+            Assert.Equal(before, File.ReadAllBytes(last));
+            Assert.Equal(filesBefore, Directory.GetFiles(state).Select(Path.GetFileName).OrderBy(x => x).ToArray());
+            Assert.False(Directory.Exists(Path.Combine(job.Targets[0].Path, "_archivemanager")));
+            // lokal steht trotzdem ein verständliches Protokoll
+            string log = string.Join("\n", Directory.GetFiles(Path.Combine(data, "protokolle", job.Id), "*.txt", SearchOption.AllDirectories).Select(File.ReadAllText));
+            Assert.Contains("nicht erreichbar", log);
+        }
+
+        [Fact]
+        public void Log_ContainsCounts()
+        {
+            var r = SampleReport();
+            string de = BackupLog.Format(r);
+            Assert.Contains("Job: Test", de);
+            Assert.Contains("neu: 3", de);
+            Assert.Contains("geändert: 2", de);
+            Assert.Contains("versioniert: 4", de);
+            Assert.Contains("gelöscht: 1", de);
+            Assert.Contains("übersprungen: 5", de);
+            Assert.Contains("nur online: 6", de);
+            Assert.Contains("Warnung A", de);
+            Assert.Contains("Mit Warnungen", de);
+
+            L.Init("en");
+            string en = BackupLog.Format(r);
+            Assert.Contains("Job: Test", en);
+            Assert.Contains("new: 3", en);
+            Assert.Contains("changed: 2", en);
+            Assert.Contains("versioned: 4", en);
+            Assert.Contains("deleted: 1", en);
+            Assert.Contains("skipped: 5", en);
+            Assert.Contains("online only: 6", en);
+            Assert.Contains("With warnings", en);
+            Assert.DoesNotContain("geändert", en);
+        }
+
+        static RunReport SampleReport()
+        {
+            var r = new RunReport
+            {
+                JobId = "j1", JobName = "Test", TargetId = "t1", TargetName = "Z1", Stamp = "2026-04-01_100000",
+                Start = new DateTime(2026, 4, 1, 10, 0, 0), End = new DateTime(2026, 4, 1, 10, 0, 7),
+                New = 3, Changed = 2, Versioned = 4, Deleted = 1, Skipped = 5, Online = 6, Bytes = 2048,
+                Result = RunResult.Warnings,
+            };
+            r.Warnings.Add("Warnung A");
+            return r;
+        }
+    }
+}

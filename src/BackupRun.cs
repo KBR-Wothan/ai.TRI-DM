@@ -22,7 +22,7 @@ namespace ToxArchiv
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
     {
-        public string JobName, TargetName, Stamp;
+        public string JobId, JobName, TargetId, TargetName, Stamp;
         public DateTime Start, End;
         public int New, Changed, Versioned, Deleted, Skipped, Online;
         public long Bytes;
@@ -38,7 +38,7 @@ namespace ToxArchiv
     public static class TargetLayout
     {
         public const string Current = "aktuell", Versions = "versionen", Meta = "_archivemanager";
-        public const string States = "staende", Moved = "verschoben", Readme = "LIESMICH.txt";
+        public const string States = "staende", Moved = "verschoben", Readme = "LIESMICH.txt", Logs = "protokolle";
     }
 
     /// <summary>Führt einen Sicherungslauf ins normale Format aus (aktuell / versionen / _archivemanager).</summary>
@@ -121,7 +121,9 @@ namespace ToxArchiv
             if (p == null) p = new Progress();
             var rep = new RunReport
             {
+                JobId = job.Id,
                 JobName = job.Name,
+                TargetId = target.Id,
                 TargetName = target.Name,
                 Start = DateTime.Now,
                 Full = o.Full,

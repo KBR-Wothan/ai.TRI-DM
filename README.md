@@ -28,6 +28,65 @@ build.cmd
 
 Ergebnis: `CSS ArchiveManager.exe` (eine Datei) im Projektordner.
 
+## Sichern (Vorschau, Kommandozeile)
+
+Vorschau auf die Sicherung: Noch ohne Oberfläche, nur über die Kommandozeile. Sie kopiert Quellordner mit Hilfe von [rclone](https://rclone.org) in ein Ziel und hebt dabei ältere Fassungen geänderter und gelöschter Dateien auf. rclone wird von `build.cmd` (bzw. `tools\get-tools.ps1`) geladen, per Prüfsumme geprüft und als `tools\rclone.exe` neben die exe gelegt; es ist nicht Teil des Repositorys.
+
+Die Aufträge stehen in `jobs.json` im Datenordner `%APPDATA%\CSS ArchiveManager` (mit `data=<Ordner>` lässt sich ein anderer Ordner nehmen). Beispiel mit Platzhalterpfaden:
+
+```json
+[
+  {
+    "Id": "a1b2c3d4",
+    "Name": "Archiv",
+    "Sources": [ "D:\Archiv" ],
+    "Targets": [ { "Id": "e5f6a7b8", "Name": "USB", "Path": "E:\Sicherung" } ],
+    "Format": "Files",
+    "Direction": "OneWay",
+    "Excludes": [],
+    "ExcludeJunk": true,
+    "DownloadOnline": false,
+    "Hash": true,
+    "Active": true
+  }
+]
+```
+
+Aufruf:
+
+```
+"CSS ArchiveManager.exe" --cli job <Name|Id> [ziel=<Name|Id>] [full=1] [dryrun=1] [data=<Ordner>] [lang=de|en]
+```
+
+- Ohne `ziel=` werden alle Ziele des Auftrags nacheinander gesichert.
+- `dryrun=1`: Probelauf, es wird nichts geschrieben; das Protokoll listet die geplanten Änderungen.
+- `full=1`: Abgleichlauf (Ziel wird mit der Quelle abgeglichen). Ein Abgleich läuft auch von selbst, wenn noch kein lokaler Stand existiert oder ein abgebrochener Abgleich fortgesetzt wird.
+- Die Pfade der Protokolle werden auf stdout ausgegeben.
+
+Rückgabewerte:
+
+| Wert | Bedeutung |
+|------|-----------|
+| 0 | alle Ziele ohne Beanstandung gesichert |
+| 3 | Auftrag (oder Ziel) nicht gefunden |
+| 4 | `tools\rclone.exe` fehlt |
+| 5 | `jobs.json` ist nicht lesbar |
+| 13 | mindestens ein Ziel mit Warnungen oder Fehlern |
+| 14 | mindestens ein Ziel nicht erreichbar (hat Vorrang vor 13); dann wird nichts verändert |
+
+Aufbau des Ziels (die Ordnernamen sind immer deutsch):
+
+```
+<Ziel>\aktuell\<Quelle>\…               aktueller Stand
+<Ziel>\versionen\<JJJJ-MM-TT_HHMMSS>\<Quelle>\…   ältere Fassungen, nach Lauf geordnet
+<Ziel>\_archivemanager\staende\         Stand je Lauf (welche Datei zu welchem Stand gehörte)
+<Ziel>\_archivemanager\verschoben\      was ein Lauf nach versionen verschoben hat
+<Ziel>\_archivemanager\protokolle\      Protokoll je Lauf
+<Ziel>\LIESMICH.txt                     Erklärung zum Wiederherstellen ohne Programm
+```
+
+Protokolle liegen außerdem lokal unter `<Datenordner>\protokolle\<Auftrags-Id>\`.
+
 ## Sprachdateien
 
 Die Texte stehen in `lang\<Sprache>.txt` (Format `Nummer<TAB>Text`) und werden beim Bauen in die exe eingebettet. Nach Änderungen an deutschen Texten im Quelltext:

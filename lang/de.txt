@@ -1184,3 +1184,93 @@
 1294	transfers
 1295	totalBytes
 1296	{0} von {1} übertragen
+1297	Abgleich
+1298	regulär
+1299	Probelauf
+1300	CSS ArchiveManager – Sicherungsprotokoll
+1301	Job: {0}
+1302	Ziel: {0}
+1303	Beginn: {0}
+1304	Ende: {0}
+1305	Dauer: {0}
+1306	\\:mm\\:ss
+1307	Art: {0}
+1308	neu: {0}
+1309	geändert: {0}
+1310	versioniert: {0}
+1311	gelöscht: {0}
+1312	übersprungen: {0}
+1313	nur online: {0}
+1314	Datenmenge: {0}
+1315	Geplante Änderungen:
+1316	  … und {0} weitere
+1317	Warnungen ({0}):
+1318	Fehler ({0}):
+1319	Ergebnis: {0}
+1320	Fehlerfrei
+1321	Mit Warnungen
+1322	Ziel nicht erreichbar
+1323	Fehlgeschlagen
+1324	protokolle
+1325	job
+1326	yyyy-MM-dd_HHmmss
+1327	data
+1328	Die Jobdatei ist nicht lesbar: {0} ({1})
+1329	Job nicht gefunden: {0}
+1330	ziel
+1331	Ziel nicht gefunden: {0}
+1332	rclone fehlt: {0}
+1333	full
+1334	dryrun
+1335	Protokoll nicht geschrieben: {0}
+1336	Protokoll am Ziel nicht geschrieben: {0}
+1337	aktuell
+1338	versionen
+1339	_archivemanager
+1340	staende
+1341	verschoben
+1342	LIESMICH.txt
+1343	letzter.tsv.gz
+1344	offen.tsv
+1345	liste.txt
+1346	abgleich.txt
+1347	filter.txt
+1348	CSS ArchiveManager – Sicherung\r\n==============================\r\n\r\nAufbau dieses Ordners:\r\n  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n  versionen\\<Datum>\\<Quelle>\\…       ältere Fassungen geänderter und gelöschter Dateien;\r\n                                     <Datum> (JJJJ-MM-TT_HHMMSS) ist der Lauf, der sie dorthin verschoben hat\r\n  _archivemanager\\staende            welche Datei zu welchem Stand gehörte (eine Liste je Lauf)\r\n  _archivemanager\\verschoben         welche Dateien ein Lauf nach versionen verschoben hat\r\n\r\nWiederherstellen ohne Programm (z. B. im Explorer):\r\n  Den aktuellen Stand einfach aus „aktuell“ kopieren.\r\n  Ältere Versionen liegen in „versionen\\<Datum>“: Eine Datei, die am Datum X geändert oder\r\n  gelöscht wurde, findet sich dort in ihrer Fassung von vor diesem Lauf.\r\n  Welche Datei zu welchem Stand gehörte, steht in „_archivemanager\\staende“.\r\n\r\nBitte in diesem Ordner nichts von Hand ändern.\r\n\r\n\r\nCSS ArchiveManager – Backup\r\n===========================\r\n\r\nLayout of this folder:\r\n  aktuell\\<source>\\…                 the current state of all backed-up files\r\n  versionen\\<date>\\<source>\\…       older versions of changed and deleted files;\r\n                                     <date> (YYYY-MM-DD_HHMMSS) is the run that moved them there\r\n  _archivemanager\\staende            which file belonged to which state (one list per run)\r\n  _archivemanager\\verschoben         which files a run moved to versionen\r\n\r\nRestoring without the program (e.g. in Explorer):\r\n  Simply copy the current state from \"aktuell\".\r\n  Older versions are in \"versionen\\<date>\": a file that was changed or deleted on date X\r\n  can be found there as it was before that run.\r\n  Which file belonged to which state is listed in \"_archivemanager\\staende\".\r\n\r\nPlease do not change anything in this folder by hand.\r\n
+1349	Ziel nicht erreichbar: {0} ({1})
+1350	ungültiger Pfad
+1351	Abgebrochen.
+1352	rclone.conf
+1353	Versioniere geänderte und gelöschte Dateien …
+1354	move
+1355	FailAfter=move
+1356	Datei nicht übertragen: {0}
+1357	Übertrage Dateien …
+1358	copy
+1359	sha256:
+1360	Prüfsumme nicht berechnet: {0} ({1})
+1361	FailAfter=copy
+1362	Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})
+1363	Gleiche Ziel mit der Quelle ab …
+1364	sync
+1365	--backup-dir
+1366	--filter-from
+1367	--ignore-case
+1368	--fix-case
+1369	rclone meldet Fehler beim Abgleich von „{0}“: {1}
+1370	FailAfter=sync
+1371	In „aktuell“ fehlt die erwartete Fassung, sie steht nicht im Stand: {0}
+1372	Löschung steht aus, die Datei bleibt bis zum nächsten Lauf in „aktuell“: {0}
+1373	Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})
+1374	Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}
+1375	Bisherige Fassung nicht versioniert, sie bleibt in „aktuell“: {0}
+1376	.tsv.gz
+1377	Stand im Ziel nicht lesbar: {0} ({1})
+1378	Schreibe Stand …
+1379	.tsv
+1380	--files-from-raw
+1381	--no-traverse
+1382	rclone meldet einen Fehler ({0}): {1}
+1383	ohne Meldung
+1384	critical
+1385	alert
+1386	emerg
