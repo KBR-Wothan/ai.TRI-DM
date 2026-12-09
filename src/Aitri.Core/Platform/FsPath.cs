@@ -50,6 +50,9 @@ namespace Aitri
             return root + body;
         }
 
+        /// <summary>Einheitliche Schreibweise für Vergleiche: ein Trennzeichen, keins am Ende (außer bei der Wurzel).</summary>
+        public static string Normalize(string path) => Trim(path, out _);
+
         /// <summary>Übergeordneter Ordner; null bei einer Wurzel (und bei einem einfachen Namen).</summary>
         public static string? Parent(string path)
         {
