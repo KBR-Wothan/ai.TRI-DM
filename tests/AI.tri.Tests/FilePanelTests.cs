@@ -304,7 +304,7 @@ namespace Aitri.Tests
             var gate = new ManualResetEventSlim(false);
             try
             {
-                var (w, rt) = Open(env, a, a, new HangingPlatform(netz, gate, watchHangs: false));
+                var (w, rt) = Open(env, a, a, new HangingPlatform(netz, gate));   // Überwachen und Lesen hängen
                 var status = PanelOf(w, "LeftPanel").FindControl<PanelStatus>("Status")!;
                 var notice = status.FindControl<Control>("SlowNotice")!;
                 var tab = rt.Ws.Left.Active;

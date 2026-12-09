@@ -30,6 +30,9 @@ namespace Aitri
             _chunkSize = Math.Max(1, chunkSize);
         }
 
+        /// <summary>Nach dieser Zeit ohne Ende gilt ein Ordner als „antwortet nicht“ (auch PanelTab nutzt sie für das Öffnen der Überwachung).</summary>
+        public TimeSpan SlowAfter => _slowAfter;
+
         public Task LoadAsync(string dir, Action<IReadOnlyList<FileEntry>> onChunk, Action onSlow, CancellationToken ct)
             => Task.Run(() => Run(dir, onChunk, onSlow, ct), ct);
 

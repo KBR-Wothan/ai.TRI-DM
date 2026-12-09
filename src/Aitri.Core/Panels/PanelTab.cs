@@ -161,9 +161,23 @@ namespace Aitri
             });
 
             // Die Überwachung des Ziels wird vor dem Lesen geöffnet (so geht keine Änderung dazwischen verloren), aber nicht auf dem Dispatcher.
+            // Auch sie kann hängen (getrenntes Netzlaufwerk): dann meldet dieselbe Wartezeit wie beim Lesen "antwortet nicht", und
+            // Abbrechen wartet nicht auf sie – kommt sie später doch zurück, wird sie gleich wieder freigegeben.
+            Exception? failure = null;
             if (!sameDir)
             {
-                var w = await Task.Run(() => TryWatch(target)).ConfigureAwait(false);
+                Task<IDirWatcher?> watching = Task.Run(() => TryWatch(target));
+                IDirWatcher? w = null;
+                using (new Timer(_ => OnSlow(), null, _loader.SlowAfter, Timeout.InfiniteTimeSpan))
+                {
+                    try { w = await watching.WaitAsync(cts.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (cts.IsCancellationRequested)
+                    {
+                        failure = new OperationCanceledException();
+                        _ = watching.ContinueWith(t => t.Result?.Dispose(), CancellationToken.None,
+                            TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+                    }
+                }
                 lock (_gate)
                 {
                     if (_disposed || gen != _gen) { w?.Dispose(); w = null; }
@@ -203,10 +217,12 @@ namespace Aitri
                 Raise();
             });
 
-            Exception? failure = null;
-            try { await _loader.LoadAsync(target, OnChunk, OnSlow, cts.Token).ConfigureAwait(false); }
-            catch (OperationCanceledException) when (cts.IsCancellationRequested) { failure = new OperationCanceledException(); }
-            catch (Exception ex) { failure = ex; }
+            if (failure == null)
+            {
+                try { await _loader.LoadAsync(target, OnChunk, OnSlow, cts.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (cts.IsCancellationRequested) { failure = new OperationCanceledException(); }
+                catch (Exception ex) { failure = ex; }
+            }
 
             // Der angezeigte Ordner ist weg: den nächsten vorhandenen Elternordner suchen (Dateisystemzugriffe, daher hier und nicht im Dispatcher)
             string? upTarget = null, upChild = null;

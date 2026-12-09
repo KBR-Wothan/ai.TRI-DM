@@ -246,6 +246,62 @@ namespace Aitri.Core.Tests
             Assert.Equal(LoadState.Idle, tab.State);
         }
 
+        static FakeDirWatcher[] WatchersOf(FakePlatform p, string dir)
+        {
+            lock (p.FakeShellImpl.Watchers) return p.FakeShellImpl.For(dir);
+        }
+
+        [Fact]
+        public async Task SlowWatch_HungWatcher_ReportsSlow_ThenLoadsWhenItReturns()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("alt")).AddDir(P("A"), F("a"));
+            var p = new FakePlatform(fs);
+            using var tab = new PanelTab(p, P(), null, new DirectoryLoader(fs, TimeSpan.FromMilliseconds(100), 2000));
+            await tab.NavigateAsync(P());
+            using var gate = new ManualResetEventSlim(false);
+            p.FakeShellImpl.WatchGate = gate;   // schon das Öffnen der Überwachung hängt (getrenntes Netzlaufwerk)
+
+            var t = tab.NavigateAsync(P("A"));
+            await WaitFor(() => tab.State == LoadState.Slow);
+            Assert.Equal(P(), tab.Path);
+            Assert.Equal(new[] { "alt" }, Names(tab));
+
+            // die Überwachung kommt zurück: es wird gelesen, und sie gilt für den neuen Ordner
+            gate.Set();
+            await t.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.Equal(P("A"), tab.Path);
+            Assert.Equal(new[] { "a" }, Names(tab));
+            Assert.False(Assert.Single(WatchersOf(p, P("A"))).Disposed);
+        }
+
+        [Fact]
+        public async Task SlowWatch_CancelWhileHung_KeepsOldContent_WatcherDisposedWhenItReturns()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("alt")).AddDir(P("A"), F("a"));
+            var p = new FakePlatform(fs);
+            using var tab = new PanelTab(p, P(), null, new DirectoryLoader(fs, TimeSpan.FromMilliseconds(100), 2000));
+            await tab.NavigateAsync(P());
+            using var gate = new ManualResetEventSlim(false);
+            p.FakeShellImpl.WatchGate = gate;
+
+            var t = tab.NavigateAsync(P("A"));
+            await WaitFor(() => tab.State == LoadState.Slow);
+            tab.CancelLoad();
+            await t.WaitAsync(TimeSpan.FromSeconds(5), Ct);   // wartet nicht auf die hängende Überwachung
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.Equal(P(), tab.Path);
+            Assert.Equal(new[] { "alt" }, Names(tab));
+            Assert.Empty(WatchersOf(p, P("A")));
+
+            // kommt sie später doch zurück, wird sie sofort freigegeben; die Überwachung des alten Ordners bleibt
+            gate.Set();
+            await WaitFor(() => WatchersOf(p, P("A")) is [{ Disposed: true }]);
+            Assert.False(Assert.Single(WatchersOf(p, P())).Disposed);
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.Equal(P(), tab.Path);
+        }
+
         // ---- Ordnerüberwachung ----
 
         [Fact]
