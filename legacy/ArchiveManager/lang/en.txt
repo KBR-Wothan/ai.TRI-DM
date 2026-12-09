@@ -1046,3 +1046,4 @@
 1697	The source name “{0}” is not allowed as a folder name at the target – please remove the source from the job and add it again.
 1698	The target folder is a mirror ({0}) – please choose a separate target folder.
 1700	The target folder contains a backup with time travel ({0}) – please choose a separate target folder.
+1703	Two sources have the same name “{0}” – please remove one of them from the job and add it again.
