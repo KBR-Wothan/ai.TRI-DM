@@ -88,6 +88,16 @@ namespace Aitri.Platform.Windows.Tests
         }
 
         [Fact]
+        public void IsEmptyListing_Decision()
+        {
+            Assert.True(WinFileSystem.IsEmptyListing(2, () => true));     // vorhanden, leer (z. B. Wurzel eines leeren Laufwerks)
+            Assert.False(WinFileSystem.IsEmptyListing(2, () => false));   // fehlt
+            Assert.True(WinFileSystem.IsEmptyListing(18, () => false));   // keine Einträge
+            Assert.False(WinFileSystem.IsEmptyListing(3, () => true));    // Pfad nicht gefunden bleibt Fehler
+            Assert.False(WinFileSystem.IsEmptyListing(5, () => true));
+        }
+
+        [Fact]
         public void Enumerate_Cancelled_Throws()
         {
             using var t = new TempDir();

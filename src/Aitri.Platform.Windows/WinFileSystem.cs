@@ -145,7 +145,12 @@ namespace Aitri.Platform.Windows
         public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
         {
             using SafeFindHandle h = FindFirstFileExW(Lp(FsPath.Combine(dir, "*")), FindExInfoBasic, out WIN32_FIND_DATA d, FindExSearchNameMatch, IntPtr.Zero, FIND_FIRST_EX_LARGE_FETCH);
-            if (h.IsInvalid) throw WinErrors.Make(Err(), dir);
+            if (h.IsInvalid)
+            {
+                int first = Err();
+                if (IsEmptyListing(first, () => GetFileAttributesExW(Lp(dir), 0, out _))) yield break;
+                throw WinErrors.Make(first, dir);
+            }
             do
             {
                 ct.ThrowIfCancellationRequested();
@@ -156,6 +161,13 @@ namespace Aitri.Platform.Windows
             int e = Err();
             if (e != ERROR_NO_MORE_FILES && e != 0) throw WinErrors.Make(e, dir);
         }
+
+        /// <summary>
+        /// Fehler beim ersten Suchaufruf: 18 heißt leer; 2 (keine Datei zum Muster) heißt leer, wenn der Ordner existiert
+        /// (z. B. Wurzel eines leeren Laufwerks oder einer Freigabe). Ein fehlender Ordner liefert 3 und bleibt ein Fehler.
+        /// </summary>
+        internal static bool IsEmptyListing(int firstError, Func<bool> dirExists)
+            => firstError == ERROR_NO_MORE_FILES || (firstError == 2 && dirExists());
 
         public FileEntry? Stat(string path)
         {
