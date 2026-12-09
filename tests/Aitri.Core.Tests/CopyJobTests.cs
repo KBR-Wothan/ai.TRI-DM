@@ -365,6 +365,36 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public async Task Cancel_WhilePausedMidFile_PartFileRemoved_NotOnCancellingThread()
+        {
+            using var t = new TempTree();
+            string big = t.File("quelle/gross.bin", TempTree.Random(8 * 1024 * 1024, 8));
+            string ziel = t.Dir("ziel");
+            var (fs, p) = Faulty();
+            var prompt = new ScriptedPrompt();
+            var queue = new JobQueue(prompt, TimeSpan.FromMilliseconds(100));
+            var job = new CopyJob(p, Req([big], ziel));
+            int writes = 0, deleteThread = 0;
+            fs.OnWrite = n => { if (n == 2) queue.Pause(job); Volatile.Write(ref writes, n); };
+            fs.BeforeCall = (method, _) => { if (method == nameof(IFileSystem.DeleteFile)) Volatile.Write(ref deleteThread, Environment.CurrentManagedThreadId); };
+
+            queue.Enqueue(job);
+            var sw = Stopwatch.StartNew();
+            while (Volatile.Read(ref writes) < 2 && sw.Elapsed < Timeout) await Task.Delay(5, TestContext.Current.CancellationToken);
+            await Task.Delay(100, TestContext.Current.CancellationToken);     // der Auftrag wartet jetzt im Anhalten, Teildatei offen
+            Assert.Single(TempTree.PartFiles(ziel));
+
+            int me = Environment.CurrentManagedThreadId;
+            queue.Cancel(job);
+            await job.Completion.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+
+            Assert.Equal(JobState.Cancelled, job.State);
+            Assert.Empty(TempTree.Snapshot(ziel));                               // weder Teildatei noch Ziel
+            Assert.NotEqual(0, deleteThread);
+            Assert.NotEqual(me, deleteThread);                                    // Aufräumen nicht im Thread des Aufrufers (Oberfläche)
+        }
+
+        [Fact]
         public async Task Pause_MidFile_StopsAtBufferBoundary_ResumeCompletes()
         {
             using var t = new TempTree();

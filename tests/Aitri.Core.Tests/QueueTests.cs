@@ -15,7 +15,7 @@ namespace Aitri.Core.Tests
     public sealed class TestJob(string title, Func<JobContext, Task> body) : Job
     {
         public override string Title => title;
-        protected override Task RunAsync(JobContext ctx) => body(ctx);
+        protected internal override Task RunAsync(JobContext ctx) => body(ctx);
     }
 
     public class QueueTests
@@ -183,7 +183,7 @@ namespace Aitri.Core.Tests
         sealed class IssueJob : Job
         {
             public override string Title => "issue";
-            protected override Task RunAsync(JobContext ctx)
+            protected internal override Task RunAsync(JobContext ctx)
             {
                 AddIssue(new JobIssue("p", "m"));
                 return Task.CompletedTask;
@@ -252,6 +252,111 @@ namespace Aitri.Core.Tests
             q.Cancel(null);
             await a.Completion.WaitAsync(Timeout, Ct);
             Assert.Equal(JobState.Cancelled, a.State);
+        }
+
+        [Fact]
+        public async Task Cancel_JobJustChosenByPump_QueueKeepsRunning()
+        {
+            // Abbrechen genau zwischen „als Nächster gewählt“ und „gestartet“ (z. B. „alle abbrechen“, während ein Auftrag endet)
+            var q = NewQueue();
+            var b = new TestJob("B", _ => Task.CompletedTask);
+            var c = new TestJob("C", _ => Task.CompletedTask);
+            q.BeforeLaunch = j => { if (j == b) q.Cancel(null); };
+
+            q.Enqueue(b);
+            await b.Completion.WaitAsync(Timeout, Ct);
+            q.Enqueue(c);
+            await c.Completion.WaitAsync(Timeout, Ct);
+
+            Assert.Equal(JobState.Cancelled, b.State);
+            Assert.Equal(JobState.Done, c.State);
+        }
+
+        [Fact]
+        public async Task Cancel_PausedJob_ReturnsAtOnce_CleanupOffCallerThread()
+        {
+            var q = NewQueue();
+            int cleanupThread = 0;
+            var a = new TestJob("A", async ctx =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        await ctx.WaitIfPausedAsync();
+                        await Task.Delay(2, ctx.Token);
+                    }
+                }
+                finally
+                {
+                    cleanupThread = Environment.CurrentManagedThreadId;
+                    Thread.Sleep(300);              // langsames Aufräumen, z. B. Netzlaufwerk
+                }
+            });
+            q.Enqueue(a);
+            await WaitFor(() => a.State == JobState.Running, "A läuft");
+            q.Pause(a);
+            await Task.Delay(100, Ct);               // A wartet jetzt im Anhalten
+
+            int me = Environment.CurrentManagedThreadId;
+            var sw = Stopwatch.StartNew();
+            q.Cancel(a);
+            long ms = sw.ElapsedMilliseconds;
+            await a.Completion.WaitAsync(Timeout, Ct);
+
+            Assert.True(ms < 100, "Cancel dauerte " + ms + " ms");
+            Assert.NotEqual(me, cleanupThread);
+            Assert.Equal(JobState.Cancelled, a.State);
+        }
+
+        [Fact]
+        public async Task Cancel_PromptingJob_ReturnsAtOnce()
+        {
+            var prompt = new ScriptedPrompt { OnError = _ => new TaskCompletionSource<ErrorAnswer>().Task };   // antwortet nie
+            var q = NewQueue(prompt);
+            var a = new TestJob("A", async ctx =>
+            {
+                try
+                {
+                    await ctx.Prompt.AskErrorAsync(null!, new ErrorInfo("x", FsError.InUse, "m", []));
+                    ctx.Token.ThrowIfCancellationRequested();
+                }
+                finally { Thread.Sleep(300); }
+            });
+            q.Enqueue(a);
+            await WaitFor(() => a.State == JobState.WaitingForAnswer, "A fragt");
+
+            var sw = Stopwatch.StartNew();
+            q.Cancel(a);
+            long ms = sw.ElapsedMilliseconds;
+            await a.Completion.WaitAsync(Timeout, Ct);
+
+            Assert.True(ms < 100, "Cancel dauerte " + ms + " ms");
+            Assert.Equal(JobState.Cancelled, a.State);
+        }
+
+        [Fact]
+        public async Task Answer_JobContinuesOffTheAnsweringThread()
+        {
+            // eine Oberfläche beantwortet auf ihrem Thread, oft über eine TaskCompletionSource ohne RunContinuationsAsynchronously
+            var answer = new TaskCompletionSource<ConflictAnswer>();
+            var prompt = new ScriptedPrompt { OnConflict = _ => answer.Task };
+            var q = NewQueue(prompt);
+            var a = new TestJob("A", async ctx =>
+            {
+                await ctx.Prompt.AskConflictAsync(null!, SomeConflict());
+                Thread.Sleep(300);                  // weiterarbeiten
+            });
+            q.Enqueue(a);
+            await WaitFor(() => a.State == JobState.WaitingForAnswer, "A fragt");
+
+            var sw = Stopwatch.StartNew();
+            answer.SetResult(new ConflictAnswer(ConflictChoice.Skip, false));
+            long ms = sw.ElapsedMilliseconds;
+            await a.Completion.WaitAsync(Timeout, Ct);
+
+            Assert.True(ms < 100, "Antworten dauerte " + ms + " ms");
+            Assert.Equal(JobState.Done, a.State);
         }
 
         [Fact]

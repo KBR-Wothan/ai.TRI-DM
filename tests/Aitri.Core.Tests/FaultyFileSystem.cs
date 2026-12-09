@@ -25,6 +25,9 @@ namespace Aitri.Core.Tests
         /// <summary>Wird vor jedem Schreibaufruf mit dessen Nummer (ab 1) aufgerufen – auf dem Thread des Auftrags.</summary>
         public Action<int>? OnWrite { get; set; }
 
+        /// <summary>Wird vor jedem durchgereichten Aufruf mit Methodenname und Pfad aufgerufen – auf dem aufrufenden Thread.</summary>
+        public Action<string, string>? BeforeCall { get; set; }
+
         public bool? SameVolumeResult { get; set; }
         public long? FreeSpaceResult { get; set; }
 
@@ -42,6 +45,7 @@ namespace Aitri.Core.Tests
 
         void Hit(string method, string path)
         {
+            BeforeCall?.Invoke(method, path);
             FsError? error = null;
             lock (_lock)
             {

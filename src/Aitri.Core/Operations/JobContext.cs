@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -43,9 +44,23 @@ namespace Aitri
         {
             Task? resume = _queue.EnterPause(_job);
             if (resume == null) return;
-            await resume.WaitAsync(Token).ConfigureAwait(false);
+            try
+            {
+                await resume.WaitAsync(Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                await ToThreadPool();
+            }
             ResetRate();
         }
+
+        /// <summary>
+        /// Wechselt auf den Thread-Pool. Nach einer Wartestelle, die ein fremder Thread beendet (die Oberfläche beim Fortsetzen,
+        /// Antworten oder Abbrechen), liefe der Auftrag sonst in diesem Thread weiter – samt Kopieren oder Aufräumen bis zur nächsten
+        /// echten Wartestelle. ForceYielding auf einer fertigen Aufgabe plant ohne Synchronisationskontext auf dem Pool ein.
+        /// </summary>
+        static ConfiguredTaskAwaitable ToThreadPool() => Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
 
         /// <summary>Ändert den Fortschritt; Geschwindigkeit und Restzeit rechnet der Kontext selbst. Benachrichtigt gedrosselt.</summary>
         public void Report(Action<JobProgress> update)
@@ -116,6 +131,8 @@ namespace Aitri
                 }
                 finally
                 {
+                    // die Oberfläche beantwortet auf ihrem Thread: Auftrag (auch das Melden des Zustands) auf dem Pool fortsetzen
+                    await ToThreadPool();
                     ctx._queue.LeaveWaitingForAnswer(ctx._job);
                     ctx.ResetRate();
                 }

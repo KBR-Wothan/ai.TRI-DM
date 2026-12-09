@@ -49,8 +49,18 @@ namespace Aitri
                 _jobs.Add(j);
             }
             Raise(j);
-            if (parallel) Start(j);
-            else Pump();
+            if (!parallel)
+            {
+                Pump();
+                return;
+            }
+            bool running;
+            lock (_lock)
+            {
+                if (j.Started) return;           // inzwischen abgebrochen
+                running = Claim(j);
+            }
+            Launch(j, running);
         }
 
         /// <summary>Hält einen Auftrag an (null = alle). Laufende halten an der nächsten Puffergrenze; wartende starten erst nach Resume.</summary>
@@ -93,7 +103,10 @@ namespace Aitri
             Pump();
         }
 
-        /// <summary>Bricht ab (null = alle). Wartende enden sofort, laufende an der nächsten Puffergrenze oder Rückfrage.</summary>
+        /// <summary>
+        /// Bricht ab (null = alle). Wartende enden sofort, laufende an der nächsten Puffergrenze oder Rückfrage. Kehrt sofort zurück:
+        /// das Aufräumen des Auftrags (Dateien schließen, Teildatei löschen) läuft nie im Thread des Aufrufers (Oberfläche).
+        /// </summary>
         public void Cancel(Job? j)
         {
             foreach (Job job in Targets(j))
@@ -109,7 +122,8 @@ namespace Aitri
                         job.SetState(JobState.Cancelled);
                     }
                 }
-                job.Cts.Cancel();
+                // CancelAsync: Abbruch-Rückrufe (und damit wartende Fortsetzungen des Auftrags) laufen auf dem Thread-Pool
+                _ = job.Cts.CancelAsync();
                 if (notStarted)
                 {
                     RaiseState(job);
@@ -140,6 +154,7 @@ namespace Aitri
         void Pump()
         {
             Job? next = null;
+            bool running;
             lock (_lock)
             {
                 if (_sequentialBusy) return;
@@ -150,22 +165,31 @@ namespace Aitri
                     break;
                 }
                 if (next == null) return;
+                // im selben Sperrbereich wie _sequentialBusy belegen: ein Cancel danach trifft einen gestarteten Auftrag,
+                // der über das normale Ende (RunAsync) als Cancelled endet und die Reihe wieder freigibt
                 _sequentialBusy = true;
+                running = Claim(next);
             }
-            Start(next);
+            BeforeLaunch?.Invoke(next);
+            Launch(next, running);
         }
 
-        void Start(Job j)
+        /// <summary>Nur für Tests: läuft, nachdem Pump den nächsten Auftrag der Reihe gewählt hat und bevor er gestartet wird.</summary>
+        internal Action<Job>? BeforeLaunch;
+
+        /// <summary>Nur unter _lock: als gestartet markieren. True = Zustand ist jetzt Running (sonst bleibt er Paused).</summary>
+        static bool Claim(Job j)
         {
-            bool changed;
-            lock (_lock)
-            {
-                if (j.Started) return;           // inzwischen abgebrochen
-                j.Started = true;
-                changed = !j.PauseRequested;
-                if (changed) j.SetState(JobState.Running);
-            }
-            if (changed) RaiseState(j);
+            j.Started = true;
+            if (j.PauseRequested) return false;
+            j.SetState(JobState.Running);
+            return true;
+        }
+
+        /// <summary>Außerhalb der Sperre: Zustandswechsel melden und den belegten Auftrag auf dem Thread-Pool ausführen.</summary>
+        void Launch(Job j, bool running)
+        {
+            if (running) RaiseState(j);
             _ = Task.Run(() => RunAsync(j));
         }
 
