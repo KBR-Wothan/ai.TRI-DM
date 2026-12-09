@@ -21,9 +21,9 @@ namespace ToxArchiv
     /// Führt Sicherungsläufe nacheinander auf einem eigenen Hintergrund-Thread aus (ein Lauf je Windows-Benutzer, siehe RunLock).
     /// Vor jedem Lauf wartet sie, solange ein anderer Prozess (z. B. --cli job) die Sperre hält (Zustand WaitingForOther), hält die
     /// Sperre dann selbst über Lauf, Protokolle und Verlauf und gibt sie danach frei.
-    /// Threads: Enqueue, Remove, CancelCurrent, Items usw. dürfen von jedem Thread aus aufgerufen werden. Die Ereignisse
-    /// Changed und Finished kommen vom Hintergrund-Thread (nie unter der internen Sperre) – Abonnenten der Oberfläche müssen
-    /// selbst auf den UI-Thread wechseln (Control.BeginInvoke).
+    /// Threads: Enqueue, Remove, CancelCurrent, Items usw. dürfen von jedem Thread aus aufgerufen werden. Changed kommt vom
+    /// Hintergrund-Thread, bei Enqueue/Remove auch vom aufrufenden Thread; Finished kommt vom Hintergrund-Thread. Beide nie unter
+    /// der internen Sperre – Abonnenten der Oberfläche müssen selbst auf den UI-Thread wechseln (Control.BeginInvoke).
     /// </summary>
     public sealed class BackupQueue
     {
@@ -34,11 +34,12 @@ namespace ToxArchiv
         readonly List<QueueItem> items = new List<QueueItem>();   // wartende und der aktuelle Eintrag, in Reihenfolge
         QueueItem current;
         Progress progress;
-        bool cancelled, worker;
+        bool cancelled, removed, worker;
 
-        /// <summary>Ein Eintrag hat sich geändert (neu, Zustand, entfernt). Vom Hintergrund-Thread bzw. vom Aufrufer von Enqueue/Remove.</summary>
+        /// <summary>Ein Eintrag hat sich geändert (neu, Zustand, entfernt). Threads siehe Klassenbeschreibung.</summary>
         public event Action Changed;
-        /// <summary>Ein Eintrag ist fertig (auch abgebrochen oder gescheitert); der Bericht ist nie null. Vom Hintergrund-Thread.</summary>
+        /// <summary>Ein Eintrag ist fertig (auch abgebrochen oder gescheitert); der Bericht ist nie null. Vom Hintergrund-Thread.
+        /// Nicht bei einem Eintrag, der per Remove aus der Liste genommen wurde.</summary>
         public event Action<QueueItem, RunReport> Finished;
 
         /// <summary>Momentaufnahme: wartende Einträge und der aktuelle (zuerst).</summary>
@@ -78,19 +79,27 @@ namespace ToxArchiv
             if (added) RaiseChanged();
         }
 
-        /// <summary>Entfernt einen wartenden Eintrag; der laufende (oder auf die Sperre wartende) bleibt – dafür CancelCurrent.</summary>
+        /// <summary>Nimmt einen Eintrag aus der Liste, solange sein Lauf noch nicht begonnen hat – also wartend oder wartend auf
+        /// die Sperre eines anderen Prozesses (dann endet das Warten, ohne Finished). Einen laufenden Eintrag bricht man mit
+        /// CancelCurrent ab; hier gibt es false.</summary>
         public bool Remove(QueueItem item)
         {
-            bool ok;
+            bool ok = false;
             lock (gate)
             {
-                ok = item != null && item != current && item.State == QueueState.Waiting && items.Remove(item);
+                if (item != null && item.State != QueueState.Running && items.Contains(item))
+                {
+                    items.Remove(item);
+                    if (item == current) { removed = true; Monitor.PulseAll(gate); }
+                    ok = true;
+                }
             }
             if (ok) RaiseChanged();
             return ok;
         }
 
-        /// <summary>Bricht den aktuellen Lauf ab (oder das Warten auf die Sperre); der nächste Eintrag beginnt danach.</summary>
+        /// <summary>Bricht den aktuellen Lauf ab (oder das Warten auf die Sperre); der nächste Eintrag beginnt danach. Ohne
+        /// aktuellen Eintrag (z. B. unmittelbar nach Enqueue, bevor der Hintergrund-Thread ihn aufgenommen hat) passiert nichts.</summary>
         public void CancelCurrent()
         {
             lock (gate)
@@ -100,6 +109,25 @@ namespace ToxArchiv
                 if (progress != null) progress.Cancel = true;
                 Monitor.PulseAll(gate);
             }
+        }
+
+        /// <summary>Leert die Warteschlange und bricht den aktuellen Lauf ab (z. B. beim Beenden des Programms). Anders als
+        /// CancelCurrent geht dabei nichts verloren: die wartenden Einträge sind sofort weg.</summary>
+        public void CancelAll()
+        {
+            bool any;
+            lock (gate)
+            {
+                any = items.Count > 0;
+                items.RemoveAll(i => i != current);
+                if (current != null)
+                {
+                    cancelled = true;
+                    if (progress != null) progress.Cancel = true;
+                }
+                Monitor.PulseAll(gate);
+            }
+            if (any) RaiseChanged();
         }
 
         void RaiseChanged()
@@ -135,6 +163,7 @@ namespace ToxArchiv
                     current = it;
                     progress = new Progress();
                     cancelled = false;
+                    removed = false;
                 }
                 RaiseChanged();
                 RunReport rep;
@@ -146,9 +175,10 @@ namespace ToxArchiv
                     current = null;
                     progress = null;
                     cancelled = false;
+                    removed = false;
                 }
                 RaiseChanged();
-                RaiseFinished(it, rep);
+                if (rep != null) RaiseFinished(it, rep);
             }
         }
 
@@ -165,6 +195,14 @@ namespace ToxArchiv
             return rep;
         }
 
+        /// <summary>Warnung am Bericht: Der Lauf selbst ist in Ordnung, Protokoll oder Verlauf nicht – die Oberfläche soll das zeigen.</summary>
+        static void Warn(RunReport rep, string msg)
+        {
+            rep.Warnings.Add(msg);
+            if (rep.Result == RunResult.Ok) rep.Result = RunResult.Warnings;
+        }
+
+        /// <summary>null = der Eintrag wurde per Remove aus der Liste genommen (kein Finished).</summary>
         RunReport Process(QueueItem it)
         {
             Progress p;
@@ -174,24 +212,42 @@ namespace ToxArchiv
                 // 1. Warten, bis kein anderer Prozess läuft; dann die Sperre selbst nehmen
                 while (true)
                 {
-                    lock (gate) { if (cancelled) return Failed(it, L.T("Abgebrochen.")); p = progress; }
+                    lock (gate)
+                    {
+                        if (removed) return null;
+                        if (cancelled) return Failed(it, L.T("Abgebrochen."));
+                        p = progress;
+                    }
                     if (!RunLock.IsHeld())
                     {
                         held = RunLock.TryAcquire();
-                        if (held != null) break;   // null: ein anderer war schneller – wieder warten, nicht „läuft bereits“
+                        if (held != null)
+                        {
+                            // Zustand Running nur setzen, wenn weder Remove noch Abbruch dazwischengekommen sind
+                            lock (gate)
+                            {
+                                if (removed) return null;
+                                if (cancelled) return Failed(it, L.T("Abgebrochen."));
+                                it.State = QueueState.Running;
+                            }
+                            RaiseChanged();
+                            break;
+                        }
                     }
                     SetState(it, QueueState.WaitingForOther);
-                    lock (gate) { if (!cancelled) Monitor.Wait(gate, PollMs); }
+                    lock (gate) { if (!cancelled && !removed) Monitor.Wait(gate, PollMs); }
                 }
-                SetState(it, QueueState.Running);
 
                 // 2. Lauf, Protokolle und Verlauf unter derselben Sperre
                 var o = new RunOptions { Full = it.Kind == RunKind.Full, DryRun = it.Kind == RunKind.DryRun };
                 var rep = BackupRunner.Run(it.Job, it.Target, o, p, held);
                 string local = null;
-                try { local = BackupLog.WriteLocal(rep); } catch (Exception) { }
-                try { BackupLog.WriteTarget(rep, it.Target); } catch (Exception) { }
-                try { RunHistory.Append(it.JobId, it.TargetId, it.Kind, rep, local); } catch (Exception) { }
+                try { local = BackupLog.WriteLocal(rep); }
+                catch (Exception ex) { Warn(rep, L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
+                try { BackupLog.WriteTarget(rep, it.Target); }
+                catch (Exception ex) { Warn(rep, L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
+                try { RunHistory.Append(it.JobId, it.TargetId, it.Kind, rep, local); }
+                catch (Exception ex) { Warn(rep, L.F("Verlauf nicht geschrieben: {0}", ex.Message)); }
                 return rep;
             }
             finally { if (held != null) held.Dispose(); }

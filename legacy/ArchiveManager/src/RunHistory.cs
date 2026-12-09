@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Text;
 
 namespace ToxArchiv
@@ -29,17 +30,31 @@ namespace ToxArchiv
         const string Header = "#CSAM-VERLAUF 1";
         static readonly object Gate = new object();
 
-        static string FilePath(string jobId, string targetId)
+        static string StateDir(string jobId, string targetId)
         {
-            return Path.Combine(BackupPaths.TargetState(jobId, targetId), "verlauf.tsv");
+            // nicht BackupPaths.TargetState: das legt den Ordner an – nur Append darf das
+            return Path.Combine(BackupPaths.DataDir, "stand", jobId, targetId);
         }
 
         static string Iso(DateTime d) { return d.ToString("o", CultureInfo.InvariantCulture); }
         static string Num(int n) { return n.ToString(CultureInfo.InvariantCulture); }
 
+        /// <summary>Öffnet die Datei mit FileShare.ReadWrite (ein anderer Prozess darf sie gleichzeitig lesen oder anhängen) und
+        /// versucht es bei einer Sperrverletzung kurz erneut, wie RunLock.</summary>
+        static FileStream Open(string path, FileMode mode, FileAccess access)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { return new FileStream(path, mode, access, FileShare.ReadWrite); }
+                catch (IOException ex) when (i < 5 && ((ex.HResult & 0xFFFF) == 32 || (ex.HResult & 0xFFFF) == 33))
+                {
+                    Thread.Sleep(100);
+                }
+            }
+        }
+
         public static void Append(string jobId, string targetId, RunKind kind, RunReport r, string logPath)
         {
-            var sb = new StringBuilder();
             string[] f =
             {
                 Iso(r.Start), Iso(r.End), kind.ToString(), r.Result.ToString(),
@@ -47,36 +62,52 @@ namespace ToxArchiv
                 Num(r.Warnings == null ? 0 : r.Warnings.Count), Num(r.Errors == null ? 0 : r.Errors.Count),
                 (logPath ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '),
             };
-            string path = FilePath(jobId, targetId);
+            string dir = StateDir(jobId, targetId);
             lock (Gate)
             {
-                bool fresh = !File.Exists(path) || new FileInfo(path).Length == 0;
-                if (fresh) sb.Append(Header).Append('\n');
-                sb.Append(string.Join("\t", f)).Append('\n');
-                File.AppendAllText(path, sb.ToString(), new UTF8Encoding(false));
+                Directory.CreateDirectory(dir);
+                using (var fs = Open(Path.Combine(dir, "verlauf.tsv"), FileMode.OpenOrCreate, FileAccess.ReadWrite))
+                {
+                    var sb = new StringBuilder();
+                    long len = fs.Length;
+                    if (len == 0) sb.Append(Header).Append('\n');
+                    else
+                    {
+                        // abgerissene letzte Zeile (Absturz mitten im Schreiben): nicht mit dem neuen Eintrag verschmelzen
+                        fs.Seek(len - 1, SeekOrigin.Begin);
+                        if (fs.ReadByte() != '\n') sb.Append('\n');
+                    }
+                    sb.Append(string.Join("\t", f)).Append('\n');
+                    byte[] b = new UTF8Encoding(false).GetBytes(sb.ToString());
+                    fs.Seek(0, SeekOrigin.End);
+                    fs.Write(b, 0, b.Length);
+                }
             }
         }
 
-        /// <summary>Alle Läufe, ältester zuerst. Fehlende Datei = leere Liste; unlesbare Zeilen werden übersprungen.</summary>
+        /// <summary>Alle Läufe, ältester zuerst. Fehlende Datei = leere Liste (und kein Ordner wird angelegt); unlesbare Zeilen
+        /// werden übersprungen.</summary>
         public static List<RunEntry> Read(string jobId, string targetId)
         {
             var res = new List<RunEntry>();
-            string[] lines;
+            string text;
             try
             {
+                string path = Path.Combine(StateDir(jobId, targetId), "verlauf.tsv");
                 lock (Gate)
                 {
-                    string path = FilePath(jobId, targetId);
                     if (!File.Exists(path)) return res;
-                    lines = File.ReadAllLines(path, Encoding.UTF8);
+                    using (var fs = Open(path, FileMode.Open, FileAccess.Read))
+                    using (var sr = new StreamReader(fs, Encoding.UTF8)) text = sr.ReadToEnd();
                 }
             }
             catch (IOException) { return res; }
             catch (UnauthorizedAccessException) { return res; }
-            foreach (string line in lines)
+            foreach (string line in text.Split('\n'))
             {
-                if (line.Length == 0 || line[0] == '#') continue;
-                var e = Parse(line);
+                string l = line.TrimEnd('\r');
+                if (l.Length == 0 || l[0] == '#') continue;
+                var e = Parse(l);
                 if (e != null) res.Add(e);
             }
             return res;
