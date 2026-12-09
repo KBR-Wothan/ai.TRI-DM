@@ -52,6 +52,12 @@ namespace ToxArchiv
             psi.ArgumentList.Add("--log-level"); psi.ArgumentList.Add("INFO");
             psi.ArgumentList.Add("--stats"); psi.ArgumentList.Add("2s");
             psi.ArgumentList.Add("--stats-log-level"); psi.ArgumentList.Add("NOTICE");
+            // Dateinamen unverändert übernehmen. Die Standardkodierung unter Windows scheitert an Namen mit
+            // Leerzeichen oder Punkt am Ende (ein solcher Fehler verhindert im Abgleich alle Löschungen) und
+            // übergeht Namen mit Vollbreite-Zeichen (＊ ？ ＜) in Dateilisten und Filtern stillschweigend.
+            // Gilt nur, solange alle Quellen und Ziele lokal oder UNC sind: Cloud-Ziele (Stufe 3)
+            // brauchen ihre eigene Kodierung.
+            psi.ArgumentList.Add("--local-encoding"); psi.ArgumentList.Add("None");
 
             // Fremde rclone-Einstellungen des Benutzers dürfen nie hineinwirken.
             var env = psi.Environment;

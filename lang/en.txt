@@ -1007,3 +1007,7 @@
 1544	Invalid number in state: {0}
 1545	Invalid line in journal: {0}
 1546	Invalid number in journal: {0}
+1548	Target does not match the local state – full sync run
+1549	File locked, the previous version stays backed up: {0}
+1551	A different version than expected was in “aktuell”; this one was versioned: {0}
+1552	Run already in progress
