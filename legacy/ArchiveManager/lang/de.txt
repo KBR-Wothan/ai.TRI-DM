@@ -1849,7 +1849,6 @@
 1992	Der Auftrag hat kein Ziel.
 1993	Seine Ziele:
 1994	Gelöscht werden nur der Auftrag und sein lokaler Zustand (Stände und Verlauf). Die Sicherungen an den Zielen bleiben erhalten.
-1995	Ein Lauf des Auftrags „{0}“ hat gerade begonnen. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.
 1996	Der Auftrag „{0}“ ist gelöscht.
 1997	Die Sicherungen bleiben an den Zielen erhalten:
 1998	Diese Zielordner bleiben an den gelöschten Auftrag gebunden. Für einen neuen Auftrag bitte jeweils einen eigenen, neuen Zielordner wählen.
@@ -1875,3 +1874,13 @@
 2018	Das Protokoll ist nicht lesbar:
 2019	Im Ordner zeigen
 2020	Protokoll …
+2021	nicht abgeschlossen – der nächste Lauf setzt fort
+2022	geplant:
+2023	1 Datei würde neu übertragen
+2024	{0} würden neu übertragen
+2025	1 geänderte würde übertragen
+2026	{0} geänderte würden übertragen
+2027	{0} in der Quelle gelöscht
+2028	nichts zu übertragen
+2029	nichts wurde verändert.
+2030	Der abgebrochene Lauf ist noch nicht zu Ende. Sofort beenden? Der nächste Lauf setzt dort fort.

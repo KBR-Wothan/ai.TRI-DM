@@ -120,8 +120,11 @@ namespace ToxArchiv
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var where = new Label { AutoSize = true, AutoEllipsis = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6), ForeColor = SystemColors.GrayText };
+            // feste Höhe, Breite der Spalte: ein langer Pfad endet mit „…“ statt das Fenster zu sprengen (ganz im Tooltip)
+            var where = new Label { AutoSize = false, AutoEllipsis = true, Dock = DockStyle.Fill, Height = Font.Height + 4, Margin = new Padding(0, 0, 0, 6), ForeColor = SystemColors.GrayText };
             where.Text = path ?? "";
+            var tip = UiUtil.Tip();
+            tip.SetToolTip(where, path ?? "");
             root.Controls.Add(where, 0, 0);
 
             var box = new TextBox { ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill };

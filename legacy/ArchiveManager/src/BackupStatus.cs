@@ -158,6 +158,49 @@ namespace ToxArchiv
             return Text(worst);
         }
 
+        /// <summary>Zustand und Text einer Auftragszeile aus den Zuständen ihrer Ziele (states[i] gehört zu lastReal[i]): der
+        /// schlechteste Zustand (Worst), Text wie JobText – aber „abgebrochen“, wenn alle Warnungen von abgebrochenen Läufen
+        /// stammen. Ohne Ziele „noch nie gesichert“.</summary>
+        public static TargetStatus JobState(IList<TargetStatus> states, IList<RunEntry> lastReal, out string text)
+        {
+            var worst = Worst(states);
+            bool onlyCancelled = true;
+            for (int i = 0; i < states.Count; i++)
+            {
+                var e = lastReal != null && i < lastReal.Count ? lastReal[i] : null;
+                if (states[i] == TargetStatus.Warnings && (e == null || !e.Cancelled)) onlyCancelled = false;
+            }
+            text = worst == TargetStatus.Warnings && onlyCancelled ? CancelledText : JobText(worst);
+            return worst;
+        }
+
+        /// <summary>Eine Zeile des Verlaufs, fertig zum Anzeigen.</summary>
+        public sealed class HistoryLine
+        {
+            public TargetStatus State;
+            public string Result, Changes, Kind, Duration;
+        }
+
+        /// <summary>Verlaufszeile eines Laufs: „läuft bereits“ ohne eigenen Zustand (Text aus dem Protokoll); ein abgebrochener
+        /// Lauf „abgebrochen“ ohne Zähler (sie wären nur geplant, nicht erledigt); ein Probelauf mit „geplant:“ vor den Zählern.</summary>
+        public static HistoryLine History(RunEntry e)
+        {
+            var h = new HistoryLine { Kind = KindText(e.Kind), Duration = e.End >= e.Start ? Duration(e.End - e.Start) : "" };
+            if (e.Result == RunResult.AlreadyRunning)
+            {
+                h.State = TargetStatus.Never;
+                h.Result = BackupLog.ResultText(e.Result);
+                h.Changes = "";
+                return h;
+            }
+            h.State = Of(e, false, false);
+            h.Result = TargetText(h.State, e);
+            if (e.Cancelled) h.Changes = L.T("nicht abgeschlossen – der nächste Lauf setzt fort");
+            else if (e.Kind == RunKind.DryRun) h.Changes = L.T("geplant:") + @" " + Counts(e);
+            else h.Changes = Counts(e);
+            return h;
+        }
+
         public static string KindText(RunKind k)
         {
             switch (k)
@@ -182,18 +225,30 @@ namespace ToxArchiv
         public static string ModeText(StoreMode m) { return m == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise"); }
 
         /// <summary>Zähler eines Laufs, nur die von null verschiedenen: „128 neu, 3 geändert, 1 gelöscht, 2 Warnungen“; ohne
-        /// Änderungen „keine Änderungen“. Ein abgebrochener Lauf zählt „Abgebrochen.“ nicht als Fehler.</summary>
+        /// Änderungen „keine Änderungen“. Für abgebrochene Läufe nicht verwenden (History, Finished): ihre Zähler sind geplant.</summary>
         public static string Counts(RunEntry e)
         {
             if (e == null) return "";
-            return Counts(e.New, e.Changed, e.Deleted, e.Corrected, e.Skipped, e.Warnings, e.Cancelled ? Math.Max(0, e.Errors - 1) : e.Errors);
+            return Counts(e.New, e.Changed, e.Deleted, e.Corrected, e.Skipped, e.Warnings, e.Errors);
         }
 
         public static string Counts(RunReport r)
         {
             if (r == null) return "";
-            int errors = r.Errors == null ? 0 : r.Errors.Count;
-            return Counts(r.New, r.Changed, r.Deleted, r.Corrected, r.Skipped, r.Warnings == null ? 0 : r.Warnings.Count, r.Cancelled ? Math.Max(0, errors - 1) : errors);
+            return Counts(r.New, r.Changed, r.Deleted, r.Corrected, r.Skipped, r.Warnings == null ? 0 : r.Warnings.Count, r.Errors == null ? 0 : r.Errors.Count);
+        }
+
+        /// <summary>Was ein Probelauf vorhat (nichts davon ist geschehen): „3.000 würden neu übertragen, 2 geänderte würden
+        /// übertragen, 1 in der Quelle gelöscht“; ohne Änderungen „nichts zu übertragen“.</summary>
+        public static string PlanText(int @new, int changed, int deleted)
+        {
+            var parts = new List<string>();
+            if (@new == 1) parts.Add(L.T("1 Datei würde neu übertragen"));
+            else if (@new > 1) parts.Add(L.F("{0} würden neu übertragen", @new.ToString("N0")));
+            if (changed == 1) parts.Add(L.T("1 geänderte würde übertragen"));
+            else if (changed > 1) parts.Add(L.F("{0} geänderte würden übertragen", changed.ToString("N0")));
+            if (deleted > 0) parts.Add(L.F("{0} in der Quelle gelöscht", deleted.ToString("N0")));
+            return parts.Count == 0 ? L.T("nichts zu übertragen") : string.Join(@", ", parts);
         }
 
         static string Counts(int @new, int changed, int deleted, int corrected, int skipped, int warnings, int errors)
@@ -250,6 +305,13 @@ namespace ToxArchiv
                 : KindText(kind) + @" " + L.F("{0} → {1}", r.JobName, r.TargetName);
             if (r.Cancelled) return head + @": " + L.T("abgebrochen – der nächste Lauf setzt dort fort.");
             var s = OfResult(r.Result, false);
+            // Probelauf: sagen, was geschähe – nicht „in Ordnung (3.000 neu)“, als wäre es übertragen
+            if (kind == RunKind.DryRun && (r.Result == RunResult.Ok || r.Result == RunResult.Warnings))
+            {
+                int w = r.Warnings == null ? 0 : r.Warnings.Count;
+                string warn = w == 0 ? "" : @" · " + (w == 1 ? L.T("1 Warnung") : L.F("{0} Warnungen", w.ToString("N0")));
+                return head + @": " + PlanText(r.New, r.Changed, r.Deleted) + warn + @" – " + L.T("nichts wurde verändert.");
+            }
             string text = s == TargetStatus.Never ? BackupLog.ResultText(r.Result) : Text(s);
             string first = r.Errors != null && r.Errors.Count > 0 && IsError(s) ? @" – " + r.Errors[0] : "";
             return head + @": " + Symbol(s) + @" " + text + first + @" (" + Counts(r) + @")";
@@ -269,7 +331,69 @@ namespace ToxArchiv
             }
         }
 
+        // ---------- Gegenseitiger Ausschluss ----------
+
+        /// <summary>Meldung, wenn eine Prüf-Funktion (oder Konten, Neu anmelden) während einer Sicherung starten soll.</summary>
+        public static string BackupRunningText { get { return L.T("Eine Sicherung läuft – bitte warten oder abbrechen."); } }
+
+        /// <summary>Meldung, wenn ein Lauf starten soll, während im Bereich „Prüfen“ etwas läuft.</summary>
+        public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
+
+        // ---------- Ziel öffnen ----------
+
+        /// <summary>Was „Ziel öffnen“ tut: Url (Cloud, Webseite des Anbieters) oder Path im Explorer – Select: darin markieren
+        /// (Zeitreise „aktuell“, Spiegel der erste Quellordner) statt den Ordner selbst zu öffnen. Beides null: der
+        /// Zielordner ist nicht erreichbar oder fehlt.</summary>
+        public sealed class OpenPlan
+        {
+            public string Url, Path;
+            public bool Select;
+        }
+
+        /// <summary>Entscheidet „Ziel öffnen“. dirExists fragt den Ordner ab – bei Netzpfaden langsam, also nicht im
+        /// Oberflächen-Thread aufrufen (für Cloud-Ziele wird es nicht gefragt).</summary>
+        public static OpenPlan OpenTarget(BackupJob job, BackupTarget t, Func<string, bool> dirExists)
+        {
+            var plan = new OpenPlan();
+            if (t.IsCloud) { plan.Url = TargetSetup.WebUrl(t); return plan; }
+            string root = t.Path ?? "";
+            if (root.Length == 0) return plan;
+            string inner = t.Mode == StoreMode.Mirror
+                ? (job != null && job.Sources.Count > 0 && !string.IsNullOrEmpty(job.Sources[0].Name) ? Path.Combine(root, job.Sources[0].Name) : null)
+                : Path.Combine(root, TargetLayout.Current);
+            Func<string, bool> exists = p => { try { return dirExists(p); } catch (Exception) { return false; } };
+            if (inner != null && exists(inner)) { plan.Path = inner; plan.Select = true; }
+            else if (exists(root)) plan.Path = root;
+            return plan;
+        }
+
         // ---------- Auftrag löschen ----------
+
+        /// <summary>Darf der Auftrag jetzt gelöscht werden? null = ja, sonst die Meldung. Nein, solange ein Lauf des Auftrags
+        /// läuft, oder wenn ein anderer Prozess (z. B. --cli job) die Sperre hält, während in dieser Warteschlange kein Lauf
+        /// läuft (lockHeld wird nur dann gefragt). Vor der Rückfrage und nach „Ja“ erneut aufrufen.</summary>
+        public static string DeleteBlocker(IEnumerable<QueueItem> items, QueueItem current, BackupJob job, Func<bool> lockHeld)
+        {
+            if (items != null)
+                foreach (var i in items)
+                    if (i.State == QueueState.Running && string.Equals(i.JobId, job.Id, StringComparison.OrdinalIgnoreCase))
+                        return L.F("Ein Lauf des Auftrags „{0}“ läuft gerade. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.", job.Name);
+            bool oursRunning = current != null && current.State == QueueState.Running;
+            if (!oursRunning && lockHeld != null && lockHeld())
+                return L.T("Gerade läuft eine Sicherung außerhalb dieses Fensters (z. B. über die Kommandozeile). Bitte später erneut versuchen.");
+            return null;
+        }
+
+        /// <summary>Die Einträge der Warteschlange, die vor dem Löschen des Auftrags heraus müssen (alle des Auftrags; ein
+        /// laufender lässt sich nicht entfernen – dann gilt DeleteBlocker).</summary>
+        public static List<QueueItem> QueuedOf(IEnumerable<QueueItem> items, string jobId)
+        {
+            var l = new List<QueueItem>();
+            if (items != null)
+                foreach (var i in items)
+                    if (string.Equals(i.JobId, jobId, StringComparison.OrdinalIgnoreCase)) l.Add(i);
+            return l;
+        }
 
         /// <summary>
         /// Löscht einen Auftrag: aus jobs.json und seinen lokalen Zustand &lt;DataDir&gt;\stand\&lt;Id&gt; (Stände, Verlauf). Nichts
