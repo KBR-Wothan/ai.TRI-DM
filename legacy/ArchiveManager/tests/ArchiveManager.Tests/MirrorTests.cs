@@ -955,6 +955,28 @@ namespace ToxArchiv.Tests
             Assert.Equal(oben, Sorted(Directory.GetFileSystemEntries(dir.Path).Select(Path.GetFileName)));
         }
 
+        // R27: zwei Quellen mit demselben Namen (ohne Groß-/Kleinschreibung) teilten sich einen Ordner am Ziel – jeder Abgleich
+        // löschte die Dateien der anderen. Der Lauf scheitert vor jedem Zugriff aufs Ziel.
+        [Fact]
+        public void DuplicateSourceNames_FailBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            dir.Make(@"q2\Andere\b.txt", "zwei");
+            job.AddSource(Path.Combine(dir.Path, "q2", "Andere")).Name = "docs";
+            var ziel = Bytes(zielDir);
+            var lokal = Bytes(Path.Combine(data, "stand"));
+            RunReport r;
+            var calls = Calls(() => Run(job, 2, full: true), out r);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.", "docs") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.True(string.IsNullOrEmpty(r.Stamp));
+            Assert.Equal(ziel, Bytes(zielDir));
+            Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
+        }
+
         // Korrekturen gehen bei einem Abbruch nicht verloren: Der Abgleich der zweiten Quelle scheitert – die Korrekturen der
         // ersten und die, die rclone bei der zweiten bis zum Fehler schon gemacht hat, stehen im Bericht dieses Laufs
         [Fact]

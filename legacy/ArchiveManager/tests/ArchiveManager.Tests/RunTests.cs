@@ -218,6 +218,29 @@ namespace ToxArchiv.Tests
             Assert.Equal(before, Tree(dst));
         }
 
+        // R27: zwei Quellen mit demselben Namen (ohne Groß-/Kleinschreibung) teilten sich aktuell/<Name> – der Lauf scheitert
+        // vor jedem Zugriff aufs Ziel
+        [Fact]
+        public void DuplicateSourceNames_FailBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            dir.Make(@"q2\Andere\b.txt", "zwei");
+            job.AddSource(Path.Combine(dir.Path, "q2", "Andere")).Name = "docs";
+            var before = Tree(dst);
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.", "docs") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.Null(r.Stamp);
+            Assert.Equal(before, Tree(dst));
+        }
+
         [Fact]
         public void TwoSources_GetOwnSubfolders()
         {
