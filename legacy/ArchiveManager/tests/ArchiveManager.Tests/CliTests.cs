@@ -26,7 +26,7 @@ namespace ToxArchiv.Tests
         public void Dispose()
         {
             L.Init(lang);
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }

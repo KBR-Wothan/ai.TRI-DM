@@ -12,7 +12,7 @@ namespace ToxArchiv.Tests
     {
         readonly TestDir dir = new TestDir();
         public JobStoreTests() { BackupPaths.DataDirOverride = dir.Path; }
-        public void Dispose() { BackupPaths.DataDirOverride = null; dir.Dispose(); }
+        public void Dispose() { BackupPaths.DataDirOverride = TestData.Default; dir.Dispose(); }
 
         static BackupJob Sample()
         {

@@ -54,7 +54,7 @@ namespace ToxArchiv.Tests
                 q.CancelAll();
                 SpinWait.SpinUntil(() => !q.Busy, Wait);
             }
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestAfterCall = null;
             BackupQueue.PollMs = 1500;

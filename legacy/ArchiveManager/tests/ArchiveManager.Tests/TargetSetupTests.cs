@@ -26,7 +26,7 @@ namespace ToxArchiv.Tests
         {
             TargetSetup.TestAfterCall = null;
             NetPath.DriveToUnc = oldResolver;
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }

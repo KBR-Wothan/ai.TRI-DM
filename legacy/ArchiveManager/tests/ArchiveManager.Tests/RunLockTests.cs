@@ -19,7 +19,7 @@ namespace ToxArchiv.Tests
 
         public void Dispose()
         {
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             dir.Dispose();
         }
 

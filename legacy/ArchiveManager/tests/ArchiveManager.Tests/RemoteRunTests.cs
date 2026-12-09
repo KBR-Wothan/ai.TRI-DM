@@ -37,7 +37,7 @@ namespace ToxArchiv.Tests
         {
             BackupRunner.TestAfterCall = null;
             BackupRunner.TestLister = null;
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }

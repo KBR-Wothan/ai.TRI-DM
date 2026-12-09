@@ -29,7 +29,7 @@ namespace ToxArchiv.Tests
 
         public void Dispose()
         {
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestLister = null;
             dir.Dispose();
@@ -198,6 +198,8 @@ namespace ToxArchiv.Tests
         [InlineData(".")]
         [InlineData("a/b")]
         [InlineData("_ArchiveManager-Spiegel.txt")]
+        [InlineData("Docs ")]
+        [InlineData("Docs.")]
         public void InvalidSourceName_FailsBeforeAnyTargetAccess(string name)
         {
             Src("a.txt", "eins", M1);
@@ -239,6 +241,63 @@ namespace ToxArchiv.Tests
             Assert.Empty(calls);
             Assert.Null(r.Stamp);
             Assert.Equal(before, Tree(dst));
+        }
+
+        // I1/M10: Das Ziel liegt in einem Ziel eines anderen gespeicherten Auftrags (dessen Spiegel löschte es beim nächsten
+        // Abgleich) – auch über --cli job oder eine von Hand geschriebene jobs.json scheitert der Lauf vor jedem Zugriff aufs Ziel
+        [Fact]
+        public void TargetNestedInTargetOfOtherJob_FailsBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            var other = new BackupJob { Name = "Spiegel" };
+            other.AddSource(src);
+            other.Targets.Add(new BackupTarget { Name = "Oben", Path = dir.Path.ToUpperInvariant(), Mode = StoreMode.Mirror });
+            JobStore.Save(new List<BackupJob> { other, job });
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = Run(job, 1); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.", "Z", "Oben", "Spiegel") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.Null(r.Stamp);
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+        }
+
+        // M10: Ziel in einer Quelle (Auftrag ohne Prüfung gespeichert): scheitert vor jedem Zugriff aufs Ziel
+        [Fact]
+        public void TargetInsideSource_FailsBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var inner = new BackupTarget { Name = "Innen", Path = Path.Combine(src, "Sicherung") };
+            var job = new BackupJob { Name = "Test" };
+            job.AddSource(src);
+            job.Targets.Add(inner);
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = BackupRunner.Run(job, inner, new RunOptions { Now = T(1) }, new Progress()); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.", "Innen") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.False(Directory.Exists(inner.Path));
+        }
+
+        // M10: Sind die anderen Aufträge nicht lesbar, läuft der Lauf trotzdem – mit Warnung
+        [Fact]
+        public void OtherJobsUnreadable_RunsWithWarning()
+        {
+            Src("a.txt", "eins", M1);
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(data, "jobs.json"), "{ kaputt");
+            var r = Run(Job(), 1);
+            Assert.Equal(RunResult.Warnings, r.Result);
+            Assert.Single(r.Warnings);
+            Assert.StartsWith(L.F("Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}", ""), r.Warnings[0]);
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\a.txt")));
         }
 
         [Fact]

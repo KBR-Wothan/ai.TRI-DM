@@ -341,6 +341,15 @@ namespace ToxArchiv
                     todo.Add(src.Name);
             if (todo.Count == 0) return;
             var root = d.List("", false);
+            // I2: Liefert die Auflistung einen Namen mehrfach (Google Drive: auch nur in der Schreibweise verschieden), gilt nur
+            // der erste Eintrag – wäre das ein leerer Ordner, gälte der Name als frei, und rclone gliche danach in den anderen,
+            // fremden ab. Ein solcher Name ist deshalb belegt (vor jedem weiteren Aufruf festhalten: der überschreibt Duplicates).
+            var twice = new List<string>();
+            foreach (var q in todo)
+                foreach (var dup in d.Fs.Duplicates)
+                    if (string.Equals(dup, q, StringComparison.OrdinalIgnoreCase)) { twice.Add(q); break; }
+            if (twice.Count > 0)
+                throw new BackupRunner.RunFailed(L.F("Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.", string.Join(", ", twice)));
             var taken = new List<string>();
             foreach (var q in todo)
             {
