@@ -1043,3 +1043,6 @@
 1689	Removing deleted files at the target …
 1690	File not deleted at the target: {0}
 1692	Folder not removed at the target: {0} ({1})
+1697	The source name “{0}” is not allowed as a folder name at the target – please remove the source from the job and add it again.
+1698	The target folder is a mirror ({0}) – please choose a separate target folder.
+1700	The target folder contains a backup with time travel ({0}) – please choose a separate target folder.

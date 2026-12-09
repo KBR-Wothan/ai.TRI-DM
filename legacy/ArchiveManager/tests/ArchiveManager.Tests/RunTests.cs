@@ -191,6 +191,33 @@ namespace ToxArchiv.Tests
             Assert.False(Directory.Exists(Akt("Docs")));
         }
 
+        // R26: ein Quellname, der kein einzelner Ordnername ist, scheitert vor jedem Zugriff aufs Ziel (aktuell/.. wäre die
+        // Zielwurzel, aktuell/a/b ein fremder Unterordner)
+        [Theory]
+        [InlineData("..")]
+        [InlineData(".")]
+        [InlineData("a/b")]
+        [InlineData("_ArchiveManager-Spiegel.txt")]
+        public void InvalidSourceName_FailsBeforeAnyTargetAccess(string name)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            job.Sources[0].Name = name;
+            var before = Tree(dst);
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", name) }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.Null(r.Stamp);
+            Assert.Equal(before, Tree(dst));
+        }
+
         [Fact]
         public void TwoSources_GetOwnSubfolders()
         {

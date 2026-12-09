@@ -159,9 +159,11 @@ namespace ToxArchiv.Tests
             return l;
         }
 
+        // Verwaltungsdatei: Format des Plans, dazu (R24) "quellen=" mit den beanspruchten Quellordnern direkt nach "stand="
         string MarkerText(BackupJob job, int stamp)
         {
-            return "#CSAM-MIRROR 1\r\n" + job.Id + "\r\n" + job.Name + "\r\nstand=" + S(stamp) + "\r\n\r\n"
+            return "#CSAM-MIRROR 1\r\n" + job.Id + "\r\n" + job.Name + "\r\nstand=" + S(stamp) + "\r\n"
+                + "quellen=" + string.Join("|", job.Sources.Select(s => s.Name)) + "\r\n\r\n"
                 + "Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „" + job.Name + "“), Stand " + T(stamp).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
                 + ". Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.\r\n\r\n"
                 + "Automatically created copy (CSS ArchiveManager, job \"" + job.Name + "\"), as of " + T(stamp).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
@@ -502,6 +504,7 @@ namespace ToxArchiv.Tests
             // Docs wurde nicht erneut übertragen
             Assert.DoesNotContain(calls, c => (c.StartsWith("copy ") || c.StartsWith("sync ")) && c.Contains(src));
             Assert.Equal(new[] { "Docs/a.txt", "Docs/sub/b.txt", "Extra/e.txt", "Extra/u/f.txt" }, Keys(Letzter(job)));
+            Assert.Contains("\r\nquellen=Docs|Extra\r\n", File.ReadAllText(Marker));    // R24: beansprucht
 
             // Abgleich danach: nichts zu korrigieren
             var r3 = Run(job, 3, full: true);
@@ -524,6 +527,7 @@ namespace ToxArchiv.Tests
             job.AddSource(s2);
             job.AddSource(s3);
             AssertOk(Run(job, 1));
+            Assert.Contains("\r\nquellen=Docs|Extra|Drei\r\n", File.ReadAllText(Marker));
             // fremde Dateien: in der Zielwurzel, in einem fremden Ordner und im Ordner einer Quelle
             File.WriteAllText(Ziel("fremd.txt"), "fremd");
             Directory.CreateDirectory(Ziel("Andere"));
@@ -539,6 +543,7 @@ namespace ToxArchiv.Tests
             Assert.False(Directory.Exists(Ziel("Extra")));
             Assert.Equal(new[] { "Andere/", "Docs/", "Drei/", MarkerName, "fremd.txt" }, RootEntries());
             Assert.Equal(new[] { "Docs/a.txt", "Drei/g.txt", "Drei/w/h.txt" }, Keys(Letzter(job)));
+            Assert.Contains("\r\nquellen=Docs|Drei\r\n", File.ReadAllText(Marker));     // entfernte Quelle nicht mehr beansprucht
 
             // Abgleich: nur die Dateien aus dem letzten Stand – die fremde Datei im Ordner bleibt
             job.Sources.RemoveAll(x => x.Path == s3);
@@ -551,6 +556,7 @@ namespace ToxArchiv.Tests
             Assert.Equal("fremd", File.ReadAllText(Ziel("fremd.txt")));
             Assert.Equal("fremd", File.ReadAllText(Ziel(@"Andere\y.txt")));
             Assert.Equal(new[] { "Docs/a.txt" }, Keys(Letzter(job)));
+            Assert.Contains("\r\nquellen=Docs\r\n", File.ReadAllText(Marker));
         }
 
         [Fact]
@@ -766,6 +772,229 @@ namespace ToxArchiv.Tests
             Assert.Equal(Tree(src), Tree(Ziel("Docs")));
             Assert.False(File.Exists(Path.Combine(StateDir(job), "abgleich.txt")));
             Assert.Equal(S(3), Letzter(job).Stamp);
+        }
+
+        // ---------- Fix-Runde 1 (R24, R25, R26, Korrekturen bei Abbruch) ----------
+
+        const string ClaimedMsg = "Im Zielordner gibt es schon einen Ordner mit dem Namen einer Quelle, und er ist nicht leer: {0} – bitte ihn leeren oder einen anderen Zielordner wählen.";
+
+        // R24: später hinzugefügte Quelle, am Ziel liegt schon ein fremder, nicht leerer Ordner gleichen Namens (auch nur in
+        // anderer Schreibweise) – der Lauf scheitert ohne Änderung; leer geräumt wird er beansprucht und gefüllt
+        [Theory]
+        [InlineData("Daten")]
+        [InlineData("daten")]
+        public void SourceAddedLater_ForeignFolderSameName_Fails_ChangesNothing(string foreign)
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Directory.CreateDirectory(Ziel(foreign));
+            File.WriteAllText(Path.Combine(Ziel(foreign), "fremd.txt"), "fremd");
+            string s2 = Path.Combine(dir.Path, "q2", "Daten");
+            dir.Make(@"q2\Daten\fremd.txt", "aus der Quelle");     // gleichnamige Datei: würde überschrieben
+            job.AddSource(s2);
+            Src("a.txt", "a geändert", M2);
+            var ziel = Bytes(zielDir);
+            var lokal = Bytes(Path.Combine(data, "stand"));
+
+            foreach (bool full in new[] { false, true })
+            {
+                var r = Run(job, 2, full: full);
+                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(new[] { L.F(ClaimedMsg, "Daten") }, r.Errors.ToArray());
+                Assert.Equal(ziel, Bytes(zielDir));
+                Assert.Equal(lokal, Bytes(Path.Combine(data, "stand")));
+            }
+
+            Directory.Delete(Ziel(foreign), true);
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal("aus der Quelle", File.ReadAllText(Ziel(@"Daten\fremd.txt")));
+            Assert.Equal("a geändert", File.ReadAllText(Ziel(@"Docs\a.txt")));
+            Assert.Contains("\r\nquellen=Docs|Daten\r\n", File.ReadAllText(Marker));
+        }
+
+        // R24: Abbruch nach dem Beanspruchen (vor bzw. nach dem Kopieren) – der eigene, halb gefüllte Ordner führt nie zu einer
+        // falschen Ablehnung
+        [Fact]
+        public void SourceAddedLater_CrashAfterClaim_NextRunsProceed()
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string s2 = Path.Combine(dir.Path, "q2", "Extra");
+            dir.Make(@"q2\Extra\e.txt", "extra");
+            dir.Make(@"q2\Extra\u\f.txt", "f");
+            job.AddSource(s2);
+
+            var r2 = Run(job, 2, failAfter: "claim");
+            Assert.Equal(RunResult.Failed, r2.Result);
+            string m = File.ReadAllText(Marker);
+            Assert.Contains("\r\nstand=" + S(1) + "\r\nquellen=Docs|Extra\r\n", m);  // beansprucht, Lauf nicht abgeschlossen
+            Assert.False(Directory.Exists(Ziel("Extra")));
+
+            var r3 = Run(job, 3, failAfter: "copy");
+            Assert.Equal(new[] { "FailAfter=copy" }, r3.Errors.ToArray());
+            Assert.Equal(Tree(s2), Tree(Ziel("Extra")));             // eigener Ordner, Lauf nicht abgeschlossen
+
+            var r4 = Run(job, 4);
+            AssertOk(r4);
+            Assert.False(r4.Full);
+            Assert.Equal(Tree(s2), Tree(Ziel("Extra")));
+            Assert.Equal(new[] { "Docs/a.txt", "Extra/e.txt", "Extra/u/f.txt" }, Keys(Letzter(job)));
+            Assert.Equal(MarkerText(job, 4), File.ReadAllText(Marker));
+        }
+
+        // R24: ältere Verwaltungsdatei ohne "quellen=": vorhandene Ordner gelten als beansprucht
+        [Fact]
+        public void OlderMarkerWithoutSources_ExistingFoldersCountAsClaimed()
+        {
+            Src("a.txt", "a", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string old = string.Join("\r\n", File.ReadAllText(Marker).Split("\r\n").Where(l => !l.StartsWith("quellen=")));
+            File.WriteAllText(Marker, old, new UTF8Encoding(true));
+            Directory.CreateDirectory(Ziel("Extra"));
+            File.WriteAllText(Ziel(@"Extra\alt.txt"), "schon da");
+            string s2 = Path.Combine(dir.Path, "q2", "Extra");
+            dir.Make(@"q2\Extra\e.txt", "extra");
+            job.AddSource(s2);
+            Src("a.txt", "a geändert", M2);
+
+            var r = Run(job, 2);
+            AssertOk(r);
+            Assert.False(r.Full);
+            Assert.Equal("extra", File.ReadAllText(Ziel(@"Extra\e.txt")));
+            Assert.Equal("a geändert", File.ReadAllText(Ziel(@"Docs\a.txt")));
+            Assert.Equal(MarkerText(job, 2), File.ReadAllText(Marker));
+        }
+
+        // R25: ein Zielordner mit der Bindung einer Sicherung mit Zeitreise ist für einen Spiegel tabu (auch nur die .tmp)
+        [Fact]
+        public void TimeTravelBinding_MirrorFails_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            dir.Make(@"quelle2\Andere\x.txt", "andere");
+            var tt = SameFolder();
+            tt.Mode = StoreMode.TimeTravel;
+            var b = new BackupJob { Name = "Zeitreise" };
+            b.AddSource(Path.Combine(dir.Path, "quelle2", "Andere"));
+            b.Targets.Add(tt);
+            AssertOk(BackupRunner.Run(b, tt, new RunOptions { Now = T(1) }, new Progress()));
+
+            var job = Job();
+            string jobTxt = Ziel(@"_archivemanager\job.txt");
+            string shown = remote ? "/ziel/_archivemanager/job.txt" : jobTxt;
+            foreach (bool tmp in new[] { false, true })
+            {
+                if (tmp) File.Move(jobTxt, jobTxt + ".tmp");
+                var ziel = Bytes(zielDir);
+                var r = Run(job, 2);
+                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(new[] { L.F("Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
+                Assert.True(string.IsNullOrEmpty(r.Stamp));
+                Assert.Equal(ziel, Bytes(zielDir));
+                Assert.False(File.Exists(Marker));
+            }
+        }
+
+        // R25: ein Spiegel-Ordner ist für eine Sicherung mit Zeitreise tabu (auch nur die .tmp der Verwaltungsdatei)
+        [Fact]
+        public void MirrorBinding_TimeTravelFails_ChangesNothing()
+        {
+            Src("a.txt", "eins", M1);
+            AssertOk(Run(Job(), 1));
+            dir.Make(@"quelle2\Andere\x.txt", "andere");
+            var tt = SameFolder();
+            tt.Mode = StoreMode.TimeTravel;
+            var b = new BackupJob { Name = "Zeitreise" };
+            b.AddSource(Path.Combine(dir.Path, "quelle2", "Andere"));
+            b.Targets.Add(tt);
+            string shown = remote ? "/ziel/" + MarkerName : Marker;
+            foreach (bool tmp in new[] { false, true })
+            {
+                if (tmp) File.Move(Marker, Marker + ".tmp");
+                var ziel = Bytes(zielDir);
+                var r = BackupRunner.Run(b, tt, new RunOptions { Now = T(2) }, new Progress());
+                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.Equal(new[] { L.F("Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
+                Assert.Null(BackupLog.WriteTarget(r, tt));
+                Assert.Equal(ziel, Bytes(zielDir));
+            }
+        }
+
+        // R26: ein Quellname, der kein einzelner Ordnername ist, scheitert vor jedem Zugriff aufs Ziel (sonst ginge der
+        // Abgleich in die Zielwurzel oder darüber)
+        [Theory]
+        [InlineData("..")]
+        [InlineData(".")]
+        [InlineData("a/b")]
+        [InlineData(@"a\b")]
+        [InlineData(" ")]
+        [InlineData("_ArchiveManager-Spiegel.txt")]
+        [InlineData("_archivemanager-spiegel.txt.TMP")]
+        public void InvalidSourceName_FailsBeforeAnyTargetAccess(string name)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            job.Sources[0].Name = name;
+            var ziel = Bytes(zielDir);
+            var quelle = Bytes(Path.Combine(dir.Path, "quelle"));
+            var oben = Sorted(Directory.GetFileSystemEntries(dir.Path).Select(Path.GetFileName));
+            RunReport r;
+            var calls = Calls(() => Run(job, 2), out r);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", name) }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.True(string.IsNullOrEmpty(r.Stamp));
+            Assert.Equal(ziel, Bytes(zielDir));
+            // auch nichts neben dem Zielordner (dessen Elternordner enthält hier die Quelle)
+            Assert.Equal(quelle, Bytes(Path.Combine(dir.Path, "quelle")));
+            Assert.Equal(oben, Sorted(Directory.GetFileSystemEntries(dir.Path).Select(Path.GetFileName)));
+        }
+
+        // Korrekturen gehen bei einem Abbruch nicht verloren: Der Abgleich der zweiten Quelle scheitert – die Korrekturen der
+        // ersten und die, die rclone bei der zweiten bis zum Fehler schon gemacht hat, stehen im Bericht dieses Laufs
+        [Fact]
+        public void Full_SecondSourceSyncFails_CorrectionsAreReported()
+        {
+            Src("a.txt", "a", M1);
+            string s2 = Path.Combine(dir.Path, "q2", "Extra");
+            dir.Make(@"q2\Extra\e.txt", "extra");
+            var job = Job();
+            job.AddSource(s2);
+            AssertOk(Run(job, 1));
+            File.WriteAllText(Ziel(@"Docs\a.txt"), "von Hand geändert, länger");
+            File.WriteAllText(Ziel(@"Extra\x.txt"), "von Hand dazu");
+
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count < 3 || res.Args[0] != "sync" || !res.Args[2].EndsWith("Extra")) return res;
+                var f = new RcloneResult { ExitCode = 1 };
+                f.Errors.Add("Verbindung unterbrochen");
+                f.ErrorEntries.Add(new KeyValuePair<string, string>("", "Verbindung unterbrochen"));
+                f.Actions.AddRange(res.Actions);                     // was rclone bis zum Fehler getan hat
+                return f;
+            };
+            RunReport r;
+            try { r = Run(job, 2, full: true); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { "Docs/a.txt", "Extra/x.txt" }, Sorted(r.CorrectedRels));
+            Assert.Equal(2, r.Corrected);
+            string log = BackupLog.Format(r);
+            Assert.Contains(L.F("am Ziel korrigiert: {0}", 2), log);
+            Assert.Contains("\r\n  Docs/a.txt\r\n", log);
+            Assert.Contains("\r\n  Extra/x.txt\r\n", log);
+            Assert.Contains("stand=" + S(1) + "\r\n", File.ReadAllText(Marker));
+
+            // der nächste Lauf gleicht ab und findet nichts mehr
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.True(r3.Full);
+            Assert.Equal(0, r3.Corrected);
         }
     }
 }

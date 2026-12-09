@@ -25,25 +25,53 @@ namespace ToxArchiv
     /// Der Stand (letzter.tsv.gz) führt, was nach dem Wissen des Laufs am Ziel liegt. Konnte eine Datei nicht übertragen
     /// werden, steht dort die Fassung, die tatsächlich am Ziel liegt (oder keine): Der nächste Lauf überträgt sie erneut,
     /// und verschwindet sie in der Quelle, löscht er sie auch am Ziel.
+    ///
+    /// Verwaltungsdatei (UTF-8 mit BOM, CRLF; Format des Plans, dazu nach R24 die Zeile "quellen="):
+    /// <code>
+    /// #CSAM-MIRROR 1
+    /// &lt;jobId&gt;
+    /// &lt;Auftragsname&gt;
+    /// stand=&lt;Stempel des letzten abgeschlossenen Laufs oder leer&gt;
+    /// quellen=&lt;Name&gt;|&lt;Name&gt;   (beanspruchte Quellordner; fehlt die Zeile: ältere Datei)
+    ///
+    /// &lt;Lesetext Deutsch&gt;
+    ///
+    /// &lt;Lesetext Englisch&gt;
+    /// </code>
+    /// Zielbindung: fremder Auftrag oder unlesbare Datei → Lauf scheitert ohne Änderung; eine Sicherung mit Zeitreise im
+    /// selben Ordner (_archivemanager/job.txt) ebenso (R25). In den Ordner einer Quelle schreibt der Lauf erst, wenn er ihn
+    /// beansprucht hat (R24, siehe Claim).
     /// </summary>
     internal static class MirrorRunner
     {
-        // Erste Zeile der Verwaltungsdatei (Format, Version) und Schlüssel der Stempelzeile
-        const string Header = "#CSAM-MIRROR 1", StandKey = "stand=";
+        // Erste Zeile der Verwaltungsdatei (Format, Version) und Schlüssel der Stempel- und der Quellenzeile
+        const string Header = "#CSAM-MIRROR 1", StandKey = "stand=", SourcesKey = "quellen=";
 
         // Lesetext, fest und bewusst nicht übersetzt (jeder Leser am Ziel sieht dasselbe). {0} Auftrag, {1} Stand
         const string ReaderDe = "Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.";
         const string ReaderEn = "Automatically created copy (CSS ArchiveManager, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.";
 
-        /// <summary>Führt den Lauf aus, nachdem BackupRunner das Ziel geprüft (Check) und die Sperren geholt hat. Fehler
-        /// werfen eine Ausnahme (BackupRunner.RunFailed, TargetException …), die BackupRunner auswertet. rep.Stamp bleibt
-        /// leer, bis die Bindung geprüft ist.</summary>
+        // Was die Verwaltungsdatei über das Ziel sagt
+        sealed class Marker
+        {
+            // Stempel aus "stand=": null = es gibt keine Verwaltungsdatei, "" = noch kein Lauf abgeschlossen
+            public string Stand;
+            // beanspruchte Quellordner (ohne Groß-/Kleinschreibung); null = ältere Datei ohne "quellen=": dann gelten
+            // Ordner, die es am Ziel schon gibt, als beansprucht
+            public HashSet<string> Sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Führt den Lauf aus, nachdem BackupRunner Quellnamen (R26) und Ziel geprüft (Check) und die Sperren
+        /// geholt hat. Fehler werfen eine Ausnahme (BackupRunner.RunFailed, TargetException …), die BackupRunner auswertet.
+        /// rep.Stamp bleibt leer, bis die Bindung geprüft ist.</summary>
         internal static void Run(BackupJob job, TargetFs fs, string state, RunOptions o, Progress p, RunReport rep)
         {
             var d = new BackupRunner.Dest(fs, fs.Rc, fs.Kind, rep);
 
-            // 1. Gehört der Zielordner diesem Auftrag? Vor jeder Änderung.
-            string stand = CheckOwner(job, d, o);
+            // 1. Gehört der Zielordner diesem Auftrag? Vor jeder Änderung. (Schreibt nichts; die Verwaltungsdatei entsteht
+            // bzw. ändert sich erst, wenn der Lauf einen Quellordner beansprucht, und am Ende.)
+            var m = CheckOwner(job, d);
+            string stand = m.Stand;
 
             // 2. Abgleich: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert) oder ein abgebrochener
             // Abgleich wartet. Der reguläre Lauf vertraut dem lokalen Stand und schaut nicht ins Ziel – trägt die
@@ -56,19 +84,22 @@ namespace ToxArchiv
                 rep.Warnings.Add(L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf"));
                 rep.Full = true;
             }
-            rep.Stamp = NextStamp(o.Now, last, stand);
-            if (rep.Full) RunFull(job, d, state, last, o, p, rep);
-            else RunRegular(job, d, state, last, o, p, rep);
+            // Den Stempel setzen RunRegular/RunFull erst, wenn auch die Quellordner beansprucht sind (Claim gehört zur Bindung)
+            string stamp = NextStamp(o.Now, last, stand);
+            if (rep.Full) RunFull(job, d, state, last, m, stamp, o, p, rep);
+            else RunRegular(job, d, state, last, m, stamp, o, p, rep);
         }
 
         // Regulärer Lauf. Fehler werfen eine Ausnahme; dann bleiben Verwaltungsdatei und letzter.tsv.gz unverändert, und der
         // nächste Lauf wiederholt, was fehlt (Kopieren und Löschen lassen sich gefahrlos wiederholen).
-        static void RunRegular(BackupJob job, BackupRunner.Dest d, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
+        static void RunRegular(BackupJob job, BackupRunner.Dest d, string state, StateIndex last, Marker m, string stamp, RunOptions o, Progress p, RunReport rep)
         {
             var sc = BackupRunner.ScanSources(job, last.Files, p, rep);
             var cs = ChangeSet.Diff(sc.LastForDiff, sc.Now);
             var kept = KeepExcluded(cs, sc, BackupRunner.SyncScope(job, sc));
             BackupRunner.Count(cs, sc, rep);
+            Claim(job, d, sc, m, o);
+            rep.Stamp = stamp;
             if (o.DryRun)
             {
                 BackupRunner.Plan(cs, rep);
@@ -112,19 +143,21 @@ namespace ToxArchiv
             Hash(job, sc, sent, last.Files, p, rep);
 
             // 4. Erst das Ziel, dann lokal abschließen
-            Finish(d, job, state, newIdx, p, rep);
+            Finish(d, job, state, newIdx, m, p, rep);
         }
 
         // Abgleichlauf: rclone sync je Quelle in ihren Ordner am Ziel, ohne Versionsordner. Fehler werfen eine Ausnahme;
         // dann bleiben Verwaltungsdatei und letzter.tsv.gz unverändert, abgleich.txt bleibt liegen, und der nächste Lauf ist
         // wieder ein Abgleich.
-        static void RunFull(BackupJob job, BackupRunner.Dest d, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
+        static void RunFull(BackupJob job, BackupRunner.Dest d, string state, StateIndex last, Marker m, string stamp, RunOptions o, Progress p, RunReport rep)
         {
             var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
             var sc = BackupRunner.ScanSources(job, lastFiles, p, rep);
             var cs = ChangeSet.Diff(sc.LastForDiff, sc.Now);
             var kept = KeepExcluded(cs, sc, BackupRunner.SyncScope(job, sc));
             BackupRunner.Count(cs, sc, rep);
+            Claim(job, d, sc, m, o);
+            rep.Stamp = stamp;
             if (o.DryRun)
             {
                 BackupRunner.Plan(cs, rep);
@@ -154,11 +187,13 @@ namespace ToxArchiv
             }
             foreach (var lo in cs.Deleted) expected.Add(lo.Rel);
 
-            // Abgleich je Quelle
+            // Abgleich je Quelle. Die Korrekturen kommen je Quelle sofort in den Bericht: Scheitert eine spätere Quelle, stehen
+            // die schon gemachten trotzdem im Protokoll dieses Laufs (der nächste Abgleich sähe sie nicht mehr). Scheitert der
+            // Abgleich einer Quelle selbst, bringt RunFailed das Ergebnis des Aufrufs mit – auch dessen Korrekturen bis zum
+            // Fehler zählen. Nur bei einem Abbruch durch den Benutzer (rclone beendet) gehen die Korrekturen dieser einen
+            // Quelle verloren: Call meldet dann nur OperationCanceledException.
             string filterPath = Path.Combine(state, BackupRunner.FilterFile);
             var synced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var corrected = new List<string>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Gleiche Ziel mit der Quelle ab …");
             foreach (var src in sc.Sources)
             {
@@ -173,20 +208,18 @@ namespace ToxArchiv
                     r = BackupRunner.Call(d, p, new List<string> { "sync", src.Root, d.Fs.Address(src.Name),
                         "--filter-from", filterPath, "--ignore-case", "--fix-case", "--retries", "1" }, rep);
                 }
+                catch (BackupRunner.RunFailed ex) when (ex.Result != null)
+                {
+                    Corrections(src.Name, ex.Result, expected, rep);
+                    throw;
+                }
                 finally { try { File.Delete(filterPath); } catch (Exception) { } }
                 synced.Add(src.Name);
+                Corrections(src.Name, r, expected, rep);
                 // z. B. „not deleting files as there were IO errors“: Löschungen holt der nächste Lauf nach
                 if (r.ExitCode != 0)
                     rep.Warnings.Add(L.F("rclone meldet Fehler beim Abgleich von „{0}“: {1}", src.Name, RcloneErrors.Detail(r)));
-                foreach (var a in r.Actions)
-                {
-                    string rel = src.Name + "/" + a.Key;
-                    if (IsFileAction(a.Value) && !expected.Contains(rel) && seen.Add(rel)) corrected.Add(rel);
-                }
             }
-            corrected.Sort(StringComparer.Ordinal);
-            rep.CorrectedRels.AddRange(corrected);
-            rep.Corrected = corrected.Count;
             if (o.FailAfter == "sync") throw new BackupRunner.RunFailed("FailAfter=sync");
 
             // Neuer Stand, am Ziel geprüft: je abgeglichener Quelle eine Auflistung ihres Ordners (der Abgleich hat ihn
@@ -229,16 +262,36 @@ namespace ToxArchiv
             var sent = Settle(files, cs, at, newIdx, rep);
             Hash(job, sc, sent, lastFiles, p, rep);
 
-            Finish(d, job, state, newIdx, p, rep);
+            Finish(d, job, state, newIdx, m, p, rep);
             if (File.Exists(markPath)) File.Delete(markPath);
         }
 
-        // Gehört der Zielordner diesem Auftrag (Verwaltungsdatei)? Rückgabe: Stempel aus "stand=" ("" = noch kein Lauf
-        // abgeschlossen); null = es gab keine Verwaltungsdatei – dann ist sie jetzt geschrieben (Probelauf: das Ziel gilt
-        // als frei). Sonst RunFailed, ohne etwas zu ändern: fremder Auftrag; nicht lesbare Datei (nie überschreiben – der
-        // Benutzer muss sie ansehen); beim ersten Lauf ein nicht leerer Ordner mit dem Namen einer Quelle (R23).
-        static string CheckOwner(BackupJob job, BackupRunner.Dest d, RunOptions o)
+        // Korrekturen eines Abgleichs (einer Quelle) in den Bericht: Dateien, die rclone ändert, obwohl sie laut lokalem Stand
+        // gleich geblieben sind (expected: alles, was sich geändert hat). Je Quelle sortiert, ohne Doppelte.
+        static void Corrections(string source, RcloneResult r, HashSet<string> expected, RunReport rep)
         {
+            var seen = new HashSet<string>(rep.CorrectedRels, StringComparer.OrdinalIgnoreCase);
+            var add = new List<string>();
+            foreach (var a in r.Actions)
+            {
+                string rel = source + "/" + a.Key;
+                if (IsFileAction(a.Value) && !expected.Contains(rel) && seen.Add(rel)) add.Add(rel);
+            }
+            add.Sort(StringComparer.Ordinal);
+            rep.CorrectedRels.AddRange(add);
+            rep.Corrected = rep.CorrectedRels.Count;
+        }
+
+        // Gehört der Zielordner diesem Auftrag? Liest nur. RunFailed, ohne etwas zu ändern: Sicherung mit Zeitreise im selben
+        // Ordner (_archivemanager/job.txt oder ihre .tmp, R25), Verwaltungsdatei eines fremden Auftrags, nicht lesbare
+        // Verwaltungsdatei (nie überschreiben – der Benutzer muss sie ansehen). Rückgabe: was die Verwaltungsdatei sagt; gibt
+        // es keine, ist Stand null und kein Quellordner beansprucht (der Lauf schreibt sie mit dem ersten Beanspruchen).
+        static Marker CheckOwner(BackupJob job, BackupRunner.Dest d)
+        {
+            const string jobTxt = TargetLayout.Meta + "/" + TargetLayout.JobMarker;
+            if (d.Fs.Exists(jobTxt))
+                throw new BackupRunner.RunFailed(L.F("Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.", d.Fs.Display(jobTxt)));
+
             const string rel = TargetLayout.MirrorMarker;
             string path = d.Fs.Display(rel);
             byte[] raw;
@@ -258,34 +311,71 @@ namespace ToxArchiv
                 string id = lines[1].Trim();
                 if (id != job.Id)
                     throw new BackupRunner.RunFailed(L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", lines[2].Trim(), id));
-                return lines[3].Trim().Substring(StandKey.Length).Trim();
+                var m = new Marker { Stand = lines[3].Trim().Substring(StandKey.Length).Trim() };
+                // "quellen=" direkt nach "stand="; fehlt die Zeile, ist es eine ältere Datei
+                if (lines.Length > 4 && lines[4].StartsWith(SourcesKey, StringComparison.Ordinal))
+                {
+                    foreach (var q in lines[4].Substring(SourcesKey.Length).Split('|'))
+                        if (q.Length > 0) m.Sources.Add(q);
+                }
+                else m.Sources = null;
+                return m;
             }
+            return new Marker();
+        }
 
-            // Erster Lauf auf dieses Ziel (R23): Ein Ordner mit dem Namen einer Quelle, in dem schon etwas liegt, gehört
-            // jemand anderem – der Abgleich löschte dort alles, was nicht in der Quelle ist. Andere Namen in der Zielwurzel
-            // fasst der Spiegel nie an. (Eine Auflistung der Zielwurzel ohne Unterordner, je gleichnamigem Ordner eine
-            // seiner obersten Ebene.)
+        // R24 (schließt R23 ein): Bevor der Lauf zum ersten Mal in den Ordner einer Quelle schreibt, beansprucht er ihn in der
+        // Verwaltungsdatei ("quellen="). Liegt am Ziel unter dem Namen (ohne Groß-/Kleinschreibung) nichts oder ein leerer
+        // Ordner, wird der Name eingetragen – vor jeder Änderung am Ziel (WriteAtomic, Stempel unverändert). Sonst scheitert
+        // der Lauf ohne Änderung: Der Ordner gehört jemand anderem – das Kopieren überschriebe dort gleichnamige Dateien, der
+        // Abgleich löschte alles andere. Beanspruchte Ordner prüft kein Lauf mehr; deshalb lehnt ein Lauf nach einem Abbruch
+        // den eigenen, halb gefüllten Ordner nie ab. Ältere Verwaltungsdatei ohne "quellen=": Ordner, die es schon gibt,
+        // gelten als beansprucht. Nur lesbare Quellen (in andere schreibt dieser Lauf nicht); andere Namen in der Zielwurzel
+        // fasst der Spiegel nie an. Probelauf: nur prüfen. Kosten nur bei noch nicht beanspruchten Quellen: eine Auflistung
+        // der Zielwurzel ohne Unterordner, je gleichnamigem Ordner eine seiner obersten Ebene, das Schreiben der Datei.
+        static void Claim(BackupJob job, BackupRunner.Dest d, BackupRunner.Scanned sc, Marker m, RunOptions o)
+        {
+            var todo = new List<string>();
+            foreach (var src in sc.Sources)
+                if (src.Readable && !src.Unreadable.Contains("") && (m.Sources == null || !m.Sources.Contains(src.Name)))
+                    todo.Add(src.Name);
+            if (todo.Count == 0) return;
             var root = d.List("", false);
             var taken = new List<string>();
-            foreach (var s in job.Sources)
+            foreach (var q in todo)
             {
                 TargetEntry e;
-                if (root.TryGetValue(s.Name, out e) && e.IsDir && d.List(s.Name, false).Count > 0) taken.Add(s.Name);
+                if (!root.TryGetValue(q, out e)) continue;                          // fehlt
+                // älter: vorhanden genügt; sonst leer (unter dem Namen, den das Ziel nennt – Google Drive unterscheidet)
+                if (e.IsDir && (m.Sources == null || d.List(string.IsNullOrEmpty(e.Rel) ? q : e.Rel, false).Count == 0)) continue;
+                taken.Add(q);
             }
             if (taken.Count > 0)
                 throw new BackupRunner.RunFailed(L.F("Im Zielordner gibt es schon einen Ordner mit dem Namen einer Quelle, und er ist nicht leer: {0} – bitte ihn leeren oder einen anderen Zielordner wählen.", string.Join(", ", taken)));
-            if (!o.DryRun) WriteMarker(d, job, "", o.Now);
-            return null;
+            if (o.DryRun) return;
+            if (m.Sources == null) m.Sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var q in todo) m.Sources.Add(q);
+            WriteMarker(d, job, m.Stand ?? "", o.Now, m.Sources);
+            if (o.FailAfter == "claim") throw new BackupRunner.RunFailed("FailAfter=claim");
         }
 
         // Schreibt die Verwaltungsdatei (UTF-8 mit BOM wie LIESMICH.txt, damit der Editor von Windows die Umlaute des
         // Lesetexts sicher erkennt; gelesen wird mit und ohne BOM; CRLF). stand: Stempel des abgeschlossenen Laufs oder "".
-        static void WriteMarker(BackupRunner.Dest d, BackupJob job, string stand, DateTime asOf)
+        // sources: beanspruchte Quellordner – eingetragen in der Reihenfolge der Quellen des Auftrags, entfernte Quellen
+        // fallen weg; null = ältere Datei ohne "quellen=" (bleibt so, bis der Lauf etwas beansprucht).
+        static void WriteMarker(BackupRunner.Dest d, BackupJob job, string stand, DateTime asOf, HashSet<string> sources)
         {
             // Name nur zur Information (eine Zeile)
             string name = (job.Name ?? "").Replace('\r', ' ').Replace('\n', ' ');
             const string nl = "\r\n";
-            string text = Header + nl + job.Id + nl + name + nl + StandKey + stand + nl + nl
+            string text = Header + nl + job.Id + nl + name + nl + StandKey + stand + nl;
+            if (sources != null)
+            {
+                var names = new List<string>();
+                foreach (var s in job.Sources) if (sources.Contains(s.Name)) names.Add(s.Name);
+                text += SourcesKey + string.Join("|", names) + nl;
+            }
+            text += nl
                 + string.Format(CultureInfo.InvariantCulture, ReaderDe, name, asOf.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)) + nl + nl
                 + string.Format(CultureInfo.InvariantCulture, ReaderEn, name, asOf.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)) + nl;
             var enc = new UTF8Encoding(true);
@@ -300,11 +390,11 @@ namespace ToxArchiv
 
         // Abschluss: erst die Verwaltungsdatei am Ziel (neuer Stempel), dann lokal letzter.tsv.gz. Bricht es dazwischen ab,
         // passen beide nicht zusammen, und der nächste Lauf gleicht ab.
-        static void Finish(BackupRunner.Dest d, BackupJob job, string state, StateIndex newIdx, Progress p, RunReport rep)
+        static void Finish(BackupRunner.Dest d, BackupJob job, string state, StateIndex newIdx, Marker m, Progress p, RunReport rep)
         {
             p.Text = L.T("Schreibe Stand …");
             DateTime asOf = DateTime.ParseExact(rep.Stamp, BackupRunner.StampFormat, CultureInfo.InvariantCulture);
-            WriteMarker(d, job, rep.Stamp, asOf);
+            WriteMarker(d, job, rep.Stamp, asOf, m.Sources);
             BackupRunner.WriteLocalAtomic(Path.Combine(state, BackupRunner.LastFile), s => newIdx.Write(s));
         }
 
