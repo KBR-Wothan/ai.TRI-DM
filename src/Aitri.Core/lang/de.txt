@@ -33,3 +33,24 @@
 33	Der Name darf das Zeichen {0} nicht enthalten
 34	Der Name darf nicht mit einem Leerzeichen oder Punkt enden
 35	„{0}“ ist ein reservierter Name von Windows
+36	Bilddaten passen nicht zur Größe
+37	IHDR
+38	IDAT
+39	IEND
+40	43826d1e-e718-42ee-bc55-a1e261c37bfe
+41	shell32.dll
+42	bcc18b79-ba16-442f-80c4-8a59c30c463b
+43	gdi32.dll
+44	.exe
+45	.lnk
+46	.ico
+47	rstrtmgr.dll
+48	947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8
+49	3AD05575-8857-4850-9277-11B85BDB8E09
+50	Für diesen Ort gibt es keinen Papierkorb
+51	Konnte nicht in den Papierkorb verschoben werden
+52	Microsoft
+53	WindowsApps
+54	wt.exe
+55	 cmd /k 
+56	cmd.exe

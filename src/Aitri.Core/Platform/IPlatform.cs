@@ -4,5 +4,6 @@ namespace Aitri
     public interface IPlatform
     {
         IFileSystem Fs { get; }
+        IShell Shell { get; }
     }
 }

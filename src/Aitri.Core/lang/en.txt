@@ -17,3 +17,5 @@
 33	The name must not contain the character {0}
 34	The name must not end with a space or a period
 35	\"{0}\" is a reserved Windows name
+50	There is no Recycle Bin for this location
+51	Could not be moved to the Recycle Bin
