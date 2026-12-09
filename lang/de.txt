@@ -1470,3 +1470,35 @@
 1607	Die verschlüsselte rclone-Konfiguration ließ sich mit dem gespeicherten Kennwort nicht lesen.
 1608	Das Konto ließ sich nicht aus der rclone-Konfiguration entfernen.
 1609	RCLONE_RESULT
+1610	Anmeldung abgelaufen
+1611	Nicht angemeldet
+1612	Speicher voll
+1613	Vom Unternehmen gesperrt
+1614	invalid_grant
+1615	token expired
+1616	expired_access_token
+1617	invalid_access_token
+1618	couldn't fetch token
+1619	InvalidAuthenticationToken
+1620	insufficient_space
+1621	insufficientStorage
+1622	storageQuotaExceeded
+1623	quotaExceeded
+1624	quota exceeded
+1625	AADSTS65001
+1626	AADSTS50105
+1627	AADSTS53003
+1628	admin consent
+1629	admin_consent
+1630	no such host
+1631	connection refused
+1632	network is unreachable
+1633	i/o timeout
+1634	directory not found
+1635	Anmeldung bei {0} abgelaufen – bitte neu anmelden.
+1636	Der Speicher bei {0} ist voll.
+1637	{0} ist vom Unternehmen gesperrt oder braucht die Freigabe durch einen Administrator.
+1638	{0} ist nicht erreichbar.
+1639	OneDrive
+1640	Netzlaufwerk
+1641	Ziel

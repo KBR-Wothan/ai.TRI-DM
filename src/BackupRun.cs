@@ -17,7 +17,7 @@ namespace ToxArchiv
         public string FailAfter;
     }
 
-    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable }
+    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
 
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
