@@ -1228,3 +1228,126 @@
 1886	Save job
 1887	The job cannot be saved like this:
 1888	The job could not be saved:
+1895	Never backed up
+1896	OK
+1897	Warnings
+1898	Login missing
+1899	Provider storage full
+1900	Blocked by the organization
+1901	Running
+1902	Waiting
+1903	Cancelled
+1904	1 warning
+1905	{0} warnings
+1906	Sync run
+1907	Network
+1908	Local
+1909	{0} new
+1910	{0} changed
+1911	{0} deleted
+1912	{0} corrected at the target
+1913	{0} skipped
+1914	1 error
+1915	{0} errors
+1916	no changes
+1920	{0} → {1}: waiting for another run (e.g. from the command line) …
+1921	{0} → {1}: waiting …
+1922	Dry run {0} → {1}: {2}
+1923	Sync run {0} → {1}: {2}
+1924	Backing up {0} → {1}: {2}
+1925	{0} more in the queue
+1926	cancelled – the next run continues from there.
+1927	new
+1928	changed
+1929	deleted
+1930	The job ID is invalid – nothing is deleted.
+1931	The jobs cannot be read – nothing is deleted:
+1932	This job no longer exists.
+1933	The job could not be deleted:
+1934	The job is deleted, but its local state only partly: {0} ({1})
+1935	Jobs
+1936	Job / target
+1937	State
+1938	Last run
+1939	Duration
+1940	Jobs with their targets. The triangle in front of a job collapses or expands its targets.
+1941	Result of the last run (dry runs not counted) or “running”/“waiting”. The job row shows the worst state of its targets.
+1942	New …
+1943	Creates a new job: sources, targets, exclusions.
+1944	Edit …
+1945	Opens the selected job for editing (for a target row, its job).
+1946	Deletes the selected job (for a target row, its whole job) together with its local state. The backups at the targets are kept.
+1947	Back up now
+1948	Backs up now: on a job row all targets one after the other, on a target row only this target. The run is added to the queue.
+1949	Shows what a run would change – new, changed, deleted – without changing anything.
+1950	Compares the target completely with the source and fixes differences at the target. Takes longer than a regular run.
+1951	Open target
+1952	Local and network targets in Explorer (with time travel in the folder “aktuell”), cloud targets on the provider’s website.
+1953	Connected accounts …
+1954	Shows the cloud accounts with the targets that use them: sign in again or sign out.
+1955	History
+1956	Result
+1957	Changes
+1958	Queue
+1959	Job → target
+1960	Remove from queue
+1961	Removes the selected waiting run from the queue. The running one is stopped with “Cancel” in the status bar.
+1962	Check again
+1963	Reads jobs and history again and checks again whether rclone is present.
+1964	rclone, which backups need, is missing.
+1965	The program transfers all files with rclone and expects it here: {0}
+1966	Please unpack the complete program package – the folder “tools” with rclone.exe belongs next to the program. The functions under “Check” work without rclone.
+1967	The jobs cannot be read.
+1968	As long as the file cannot be read, the program neither shows nor changes jobs. A backup copy of the file helps.
+1969	Jobs – none created yet: “New …”
+1970	No target yet
+1971	1 target
+1972	{0} targets
+1973	Select a target to see its runs.
+1974	History: {0} → {1}
+1975	History: {0} (all targets)
+1976	The job has no target yet.
+1977	No runs yet.
+1978	There is no log for this run any more.
+1979	Log: {0} → {1}
+1980	Waiting for another run
+1981	No runs in the queue.
+1982	Queue ({0})
+1983	This run has already started. It can be stopped with “Cancel” in the status bar.
+1984	A check is running – please wait or cancel it.
+1985	Back up
+1986	The job has no target yet. Add targets with “Edit …”.
+1987	This run is already running or waiting in the queue.
+1988	A run of the job “{0}” is in progress. Please wait or cancel it in the status bar, then delete again.
+1989	Delete job
+1990	A backup is running outside this window (e.g. from the command line). Please try again later.
+1991	Delete job “{0}”?
+1992	The job has no target.
+1993	Its targets:
+1994	Only the job and its local state (snapshots and history) are deleted. The backups at the targets are kept.
+1995	A run of the job “{0}” has just started. Please wait or cancel it in the status bar, then delete again.
+1996	The job “{0}” is deleted.
+1997	The backups are kept at the targets:
+1998	These target folders stay bound to the deleted job. For a new job, please choose a new folder of its own for each target.
+1999	The provider’s website could not be opened:
+2000	Opening {0} …
+2001	The target folder is not reachable or does not exist yet: {0}
+2002	A backup is running – please wait or cancel it.
+2003	Signed in to {0} again. The next run uses the new login.
+2004	Check folders for archive problems and clean them up – the areas ① to ③.
+2005	Back up jobs: targets, runs, history and queue.
+2006	Cancels the running backup – safely: the next run continues from there. Waiting runs stay in the queue.
+2007	Cancelling the backup – the program closes afterwards …
+2008	Backup running – cancel and exit?
+2009	Exit
+2010	Dry run: {0} → {1}
+2011	The dry run was cancelled.
+2012	The dry run failed:
+2013	The dry run changed nothing – neither at the target nor in the local state. “Back up now” carries out these changes.
+2014	Change
+2015	File
+2016	No planned changes determined.
+2017	No changes – the target is up to date with the source.
+2018	The log cannot be read:
+2019	Show in folder
+2020	Log …

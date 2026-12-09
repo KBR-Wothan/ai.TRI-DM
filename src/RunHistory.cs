@@ -18,16 +18,22 @@ namespace ToxArchiv
         public RunResult Result;
         public int New, Changed, Versioned, Deleted, Skipped, Corrected, Warnings, Errors;
         public string LogPath;
+        /// <summary>Der Lauf wurde abgebrochen (RunReport.Cancelled).</summary>
+        public bool Cancelled;
     }
 
     /// <summary>
     /// Verlauf je Auftrag und Ziel: &lt;DataDir&gt;\stand\&lt;Auftrag&gt;\&lt;Ziel&gt;\verlauf.tsv. Erste Zeile „#CSAM-VERLAUF 1“, danach
-    /// je Lauf eine Tab-getrennte Zeile (Start, Ende als ISO 8601, Art und Ergebnis als Namen, die acht Zähler, Protokollpfad).
+    /// je Lauf eine Tab-getrennte Zeile (Start, Ende als ISO 8601, Art und Ergebnis als Namen, die acht Zähler, Protokollpfad,
+    /// danach „abgebrochen“ oder leer). Das letzte Feld kam nachträglich dazu: Zeilen ohne es gelten als nicht abgebrochen,
+    /// und ältere Programme lesen nur die ersten 13 Felder.
     /// Angehängt wird unter der Sperre „ein Lauf je Benutzer“; trotzdem sind Zugriffe innerhalb des Prozesses gesperrt.
     /// </summary>
     public static class RunHistory
     {
         const string Header = "#CSAM-VERLAUF 1";
+        // sprachunabhängig, wie Art und Ergebnis
+        const string CancelledMark = @"abgebrochen";
         static readonly object Gate = new object();
 
         static string StateDir(string jobId, string targetId)
@@ -61,6 +67,7 @@ namespace ToxArchiv
                 Num(r.New), Num(r.Changed), Num(r.Versioned), Num(r.Deleted), Num(r.Skipped), Num(r.Corrected),
                 Num(r.Warnings == null ? 0 : r.Warnings.Count), Num(r.Errors == null ? 0 : r.Errors.Count),
                 (logPath ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '),
+                r.Cancelled ? CancelledMark : "",
             };
             string dir = StateDir(jobId, targetId);
             lock (Gate)
@@ -140,6 +147,7 @@ namespace ToxArchiv
             e.New = n[0]; e.Changed = n[1]; e.Versioned = n[2]; e.Deleted = n[3];
             e.Skipped = n[4]; e.Corrected = n[5]; e.Warnings = n[6]; e.Errors = n[7];
             e.LogPath = f.Length > 12 && f[12].Length > 0 ? f[12] : null;
+            e.Cancelled = f.Length > 13 && f[13] == CancelledMark;
             return e;
         }
     }

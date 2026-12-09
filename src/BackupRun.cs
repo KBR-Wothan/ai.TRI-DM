@@ -35,6 +35,9 @@ namespace ToxArchiv
         public List<string> CorrectedRels = new List<string>();
         public bool Full, DryRun;
         public RunResult Result;
+        /// <summary>Der Lauf wurde abgebrochen (Ergebnis Failed mit „Abgebrochen.“): gefahrlos, der nächste Lauf setzt fort –
+        /// die Oberfläche zeigt das nicht als Fehler.</summary>
+        public bool Cancelled;
     }
 
     /// <summary>Feste, sprachunabhängige Ordnernamen im Ziel.</summary>
@@ -294,7 +297,7 @@ namespace ToxArchiv
                 if (!check.Ok) return Stop(rep, ResultOf(check.Problem), check.Message);
                 d = new Dest(fs, rc, target.Kind, rep);
             }
-            catch (OperationCanceledException) { return Stop(rep, RunResult.Failed, L.T("Abgebrochen.")); }
+            catch (OperationCanceledException) { rep.Cancelled = true; return Stop(rep, RunResult.Failed, L.T("Abgebrochen.")); }
             catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
 
             FileStream runLock = null;
@@ -315,7 +318,7 @@ namespace ToxArchiv
             }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
-            catch (OperationCanceledException) { rep.Errors.Add(L.T("Abgebrochen.")); }
+            catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
             catch (Exception ex) { rep.Errors.Add(ex.Message); }
             finally { if (runLock != null) runLock.Dispose(); }
 

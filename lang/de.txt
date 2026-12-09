@@ -1749,3 +1749,129 @@
 1892	Team-Dropbox
 1893	Lesekopie
 1894	*.tmp
+1895	noch nie gesichert
+1896	in Ordnung
+1897	Warnungen
+1898	Anmeldung fehlt
+1899	Speicher beim Anbieter voll
+1900	vom Unternehmen gesperrt
+1901	läuft
+1902	wartet
+1903	abgebrochen
+1904	1 Warnung
+1905	{0} Warnungen
+1906	Abgleichlauf
+1907	Netz
+1908	Lokal
+1909	{0} neu
+1910	{0} geändert
+1911	{0} gelöscht
+1912	{0} am Ziel korrigiert
+1913	{0} übersprungen
+1914	1 Fehler
+1915	{0} Fehler
+1916	keine Änderungen
+1917	< 1 min
+1918	{0} min
+1919	{0} h {1} min
+1920	{0} → {1}: wartet auf einen anderen Lauf (z. B. über die Kommandozeile) …
+1921	{0} → {1}: wartet …
+1922	Probelauf {0} → {1}: {2}
+1923	Abgleichlauf {0} → {1}: {2}
+1924	Sichere {0} → {1}: {2}
+1925	{0} weitere in der Warteschlange
+1926	abgebrochen – der nächste Lauf setzt dort fort.
+1927	neu
+1928	geändert
+1929	gelöscht
+1930	Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.
+1931	Die Aufträge sind nicht lesbar – gelöscht wird nichts:
+1932	Diesen Auftrag gibt es nicht mehr.
+1933	Der Auftrag konnte nicht gelöscht werden:
+1934	Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})
+1935	Aufträge
+1936	Auftrag / Ziel
+1937	Zustand
+1938	Letzter Lauf
+1939	Dauer
+1940	Aufträge mit ihren Zielen. Das Dreieck vor einem Auftrag klappt seine Ziele zu oder auf.
+1941	Ergebnis des letzten Laufs (ohne Probeläufe) oder „läuft“/„wartet“. Die Auftragszeile zeigt den schlechtesten Zustand ihrer Ziele.
+1942	Neu …
+1943	Legt einen neuen Auftrag an: Quellen, Ziele, Ausschlüsse.
+1944	Bearbeiten …
+1945	Öffnet den gewählten Auftrag zum Bearbeiten (bei einer Zielzeile ihren Auftrag).
+1946	Löscht den gewählten Auftrag (bei einer Zielzeile ihren ganzen Auftrag) samt seinem lokalen Zustand. Die Sicherungen an den Zielen bleiben erhalten.
+1947	Jetzt sichern
+1948	Sichert jetzt: auf einer Auftragszeile alle Ziele nacheinander, auf einer Zielzeile nur dieses Ziel. Der Lauf kommt in die Warteschlange.
+1949	Zeigt, was ein Lauf ändern würde – neu, geändert, gelöscht –, ohne etwas zu ändern.
+1950	Vergleicht das Ziel vollständig mit der Quelle und bringt Abweichungen am Ziel in Ordnung. Dauert länger als ein normaler Lauf.
+1951	Ziel öffnen
+1952	Lokale und Netz-Ziele im Explorer (mit Zeitreise im Ordner „aktuell“), Cloud-Ziele auf der Webseite des Anbieters.
+1953	Verbundene Konten …
+1954	Zeigt die Cloud-Konten mit den Zielen, die sie nutzen: neu anmelden oder abmelden.
+1955	Verlauf
+1956	Ergebnis
+1957	Änderungen
+1958	Warteschlange
+1959	Auftrag → Ziel
+1960	Aus der Warteschlange nehmen
+1961	Nimmt den gewählten wartenden Lauf aus der Warteschlange. Den laufenden bricht „Abbrechen“ in der Statuszeile ab.
+1962	Erneut prüfen
+1963	Liest Aufträge und Verlauf neu ein und prüft wieder, ob rclone vorhanden ist.
+1964	Für die Sicherung fehlt rclone.
+1965	Das Programm überträgt alle Dateien mit rclone und erwartet es hier: {0}
+1966	Bitte das Programmpaket vollständig entpacken – der Ordner „tools“ mit rclone.exe gehört neben das Programm. Die Prüf-Funktionen unter „Prüfen“ arbeiten ohne rclone.
+1967	Die Aufträge sind nicht lesbar.
+1968	Solange die Datei nicht lesbar ist, zeigt und ändert das Programm keine Aufträge. Eine Sicherungskopie der Datei hilft weiter.
+1969	Aufträge – noch keiner angelegt: „Neu …“
+1970	noch kein Ziel
+1971	1 Ziel
+1972	{0} Ziele
+1973	Ein Ziel wählen, um seine Läufe zu sehen.
+1974	Verlauf: {0} → {1}
+1975	Verlauf: {0} (alle Ziele)
+1976	Der Auftrag hat noch kein Ziel.
+1977	Noch keine Läufe.
+1978	Zu diesem Lauf gibt es kein Protokoll mehr.
+1979	Protokoll: {0} → {1}
+1980	wartet auf anderen Lauf
+1981	Keine Läufe in der Warteschlange.
+1982	Warteschlange ({0})
+1983	Dieser Lauf hat schon begonnen. Abbrechen lässt er sich mit „Abbrechen“ in der Statuszeile.
+1984	Eine Prüfung läuft – bitte warten oder abbrechen.
+1985	Sichern
+1986	Der Auftrag hat noch kein Ziel. Ziele fügt „Bearbeiten …“ hinzu.
+1987	Dieser Lauf läuft schon oder wartet bereits in der Warteschlange.
+1988	Ein Lauf des Auftrags „{0}“ läuft gerade. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.
+1989	Auftrag löschen
+1990	Gerade läuft eine Sicherung außerhalb dieses Fensters (z. B. über die Kommandozeile). Bitte später erneut versuchen.
+1991	Auftrag „{0}“ löschen?
+1992	Der Auftrag hat kein Ziel.
+1993	Seine Ziele:
+1994	Gelöscht werden nur der Auftrag und sein lokaler Zustand (Stände und Verlauf). Die Sicherungen an den Zielen bleiben erhalten.
+1995	Ein Lauf des Auftrags „{0}“ hat gerade begonnen. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.
+1996	Der Auftrag „{0}“ ist gelöscht.
+1997	Die Sicherungen bleiben an den Zielen erhalten:
+1998	Diese Zielordner bleiben an den gelöschten Auftrag gebunden. Für einen neuen Auftrag bitte jeweils einen eigenen, neuen Zielordner wählen.
+1999	Die Webseite des Anbieters ließ sich nicht öffnen:
+2000	Öffne {0} …
+2001	Der Zielordner ist nicht erreichbar oder noch nicht angelegt: {0}
+2002	Eine Sicherung läuft – bitte warten oder abbrechen.
+2003	Bei {0} neu angemeldet. Der nächste Lauf nutzt die neue Anmeldung.
+2004	Ordner auf Archivprobleme prüfen und bereinigen – die bisherigen Bereiche ① bis ③.
+2005	Aufträge sichern: Ziele, Läufe, Verlauf und Warteschlange.
+2006	Bricht den laufenden Sicherungslauf ab – gefahrlos: Der nächste Lauf setzt dort fort. Wartende Läufe bleiben in der Warteschlange.
+2007	Sicherung wird abgebrochen – danach wird das Programm beendet …
+2008	Sicherung läuft – abbrechen und beenden?
+2009	Beenden
+2010	Probelauf: {0} → {1}
+2011	Der Probelauf wurde abgebrochen.
+2012	Der Probelauf ist gescheitert:
+2013	Der Probelauf hat nichts verändert – weder am Ziel noch im lokalen Stand. „Jetzt sichern“ führt diese Änderungen aus.
+2014	Änderung
+2015	Datei
+2016	Keine geplanten Änderungen ermittelt.
+2017	Keine Änderungen – das Ziel ist auf dem Stand der Quelle.
+2018	Das Protokoll ist nicht lesbar:
+2019	Im Ordner zeigen
+2020	Protokoll …
