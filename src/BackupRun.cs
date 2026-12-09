@@ -119,7 +119,14 @@ namespace ToxArchiv
         internal sealed class RunFailed : Exception
         {
             public RcloneProblem Problem { get; }
-            public RunFailed(string msg, RcloneProblem problem = RcloneProblem.None) : base(msg) { Problem = problem; }
+            /// <summary>Der rclone-Aufruf, an dem der Lauf scheiterte (aus Call), sonst null – z. B. für die Aktionen, die
+            /// rclone bis zum Fehler schon ausgeführt hat.</summary>
+            public RcloneResult Result { get; }
+            public RunFailed(string msg, RcloneProblem problem = RcloneProblem.None, RcloneResult result = null) : base(msg)
+            {
+                Problem = problem;
+                Result = result;
+            }
         }
 
         internal sealed class Source
@@ -268,6 +275,9 @@ namespace ToxArchiv
             // Quelle ohne Namen (von Hand angelegt statt über AddSource): ihre Dateien lägen sonst direkt in aktuell.
             // Namen vergeben wie beim Laden einer alten Auftragsdatei.
             if (job.Sources.Exists(s => string.IsNullOrEmpty(s.Name))) JobStore.Normalize(job);
+            // Jeder Quellname muss ein einzelner Ordnername sein (R26), vor jedem Zugriff aufs Ziel
+            string bad = InvalidSourceName(job);
+            if (bad != null) return Stop(rep, RunResult.Failed, bad);
 
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
             Dest d;
@@ -313,6 +323,25 @@ namespace ToxArchiv
             rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
                 : rep.Warnings.Count > 0 ? RunResult.Warnings : RunResult.Ok;
             return rep;
+        }
+
+        // R26: Der Name einer Quelle ist ihr Ordner am Ziel (aktuell/<Name> bzw. <Ziel>/<Name>) und muss deshalb ein einzelner,
+        // gewöhnlicher Ordnername sein. ".", ".." oder ein Pfad schickten Abgleich, Kopieren und Löschen in die Zielwurzel,
+        // darüber oder in einen fremden Unterordner; der Name der Verwaltungsdatei eines Spiegels ist ebenso tabu. Rückgabe:
+        // Fehlermeldung für den ersten solchen Namen, sonst null. (Nur von Hand bearbeitete Aufträge können so etwas enthalten;
+        // SourceScan.SourceName vergibt solche Namen nie. '|' trennt die Namen in der Verwaltungsdatei des Spiegels.)
+        internal static string InvalidSourceName(BackupJob job)
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            foreach (var s in job.Sources)
+            {
+                string n = s.Name ?? "";
+                if (n.Trim().Trim('.').Length == 0 || n.IndexOfAny(invalid) >= 0
+                    || string.Equals(n, TargetLayout.MirrorMarker, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(n, TargetLayout.MirrorMarker + ".tmp", StringComparison.OrdinalIgnoreCase))
+                    return L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", n);
+            }
+            return null;
         }
 
         // Lauf mit Zeitreise (aktuell / versionen / _archivemanager); stamp: Stempel aus RunOptions.Now.
@@ -1053,6 +1082,10 @@ namespace ToxArchiv
         // Stand) und bei einem Ziel aus der Zeit vor der Kennung, wenn der lokale Stand dort liegt.
         static void CheckOwner(BackupJob job, Dest d, string state, bool dryRun)
         {
+            // Ein Spiegel (Verwaltungsdatei oder ihre .tmp, R13) im selben Ordner: nie mischen (R25)
+            if (d.Fs.Exists(TargetLayout.MirrorMarker))
+                throw new RunFailed(L.F("Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.", d.Fs.Display(TargetLayout.MirrorMarker)));
+
             const string rel = TargetLayout.Meta + "/" + TargetLayout.JobMarker;
             string path = d.Fs.Display(rel);
             byte[] raw;
@@ -1186,7 +1219,7 @@ namespace ToxArchiv
                 var problem = RcloneErrors.Classify(r);
                 bool account = problem == RcloneProblem.AuthExpired || problem == RcloneProblem.QuotaFull || problem == RcloneProblem.Blocked;
                 if (unexplained || account)
-                    throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem);
+                    throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem, r);
             }
             return r;
         }
