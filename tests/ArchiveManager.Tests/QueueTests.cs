@@ -23,8 +23,37 @@ namespace ToxArchiv.Tests
             BackupQueue.PollMs = 50;
         }
 
+        readonly List<BackupQueue> queues = new List<BackupQueue>();
+
+        /// <summary>Jede Warteschlange der Tests kommt hierher: Dispose leert und beendet sie, bevor die Überschreibungen
+        /// zurückgesetzt werden – ein übrig gebliebener Hintergrund-Thread schriebe sonst in den echten Datenordner.</summary>
+        BackupQueue NewQueue()
+        {
+            var q = new BackupQueue();
+            queues.Add(q);
+            return q;
+        }
+
+        static void WaitFor(Func<bool> cond, string what)
+        {
+            Assert.True(SpinWait.SpinUntil(cond, Wait), what);
+        }
+
+        /// <summary>Wartet, bis ein anderer Eintrag als skip an der Reihe ist und auf die fremde Sperre wartet.</summary>
+        static QueueItem WaitUntilWaitingForOther(BackupQueue q, QueueItem skip = null)
+        {
+            WaitFor(() => { var c = q.Current; return c != null && c != skip && c.State == QueueState.WaitingForOther; },
+                "Zustand WaitingForOther nicht erreicht");
+            return q.Current;
+        }
+
         public void Dispose()
         {
+            foreach (var q in queues)
+            {
+                q.CancelAll();
+                SpinWait.SpinUntil(() => !q.Busy, Wait);
+            }
             BackupPaths.DataDirOverride = null;
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestAfterCall = null;
@@ -135,7 +164,7 @@ namespace ToxArchiv.Tests
         public void Queue_TwoJobs_RunOneAfterAnother_NeverOverlap()
         {
             var a = MakeJob("A"); var b = MakeJob("B", 2);
-            var q = new BackupQueue();
+            var q = NewQueue();
             var w = new Watch(q, 3);
             q.Enqueue(a, null, RunKind.Regular);
             q.Enqueue(b, null, RunKind.Regular);   // zwei Ziele -> zwei Einträge
@@ -164,16 +193,19 @@ namespace ToxArchiv.Tests
             var a = MakeJob("A");
             using (var held = RunLock.TryAcquire())       // hält alles an, damit Einträge stehen bleiben
             {
-                var q = new BackupQueue();
+                var q = NewQueue();
                 q.Enqueue(a, a.Targets[0], RunKind.Regular);
                 q.Enqueue(a, a.Targets[0], RunKind.Regular);   // doppelt (läuft schon/wartet) -> ignoriert
                 q.Enqueue(a, a.Targets[0], RunKind.DryRun);    // andere Art -> neu
                 Assert.Equal(2, q.Items.Count);
                 Assert.True(q.Busy);
+                // CancelCurrent erst, wenn der Eintrag wirklich an der Reihe ist und wartet (sonst ginge der Abbruch verloren)
+                var first = WaitUntilWaitingForOther(q);
                 q.CancelCurrent();
-                Assert.True(SpinWait.SpinUntil(() => q.Items.Count == 1, Wait));
+                WaitUntilWaitingForOther(q, first);
+                Assert.Single(q.Items);
                 q.CancelCurrent();
-                Assert.True(SpinWait.SpinUntil(() => !q.Busy, Wait));
+                WaitFor(() => !q.Busy, "Warteschlange nicht leer");
             }
         }
 
@@ -183,31 +215,99 @@ namespace ToxArchiv.Tests
             var a = MakeJob("A"); var b = MakeJob("B");
             using (var held = RunLock.TryAcquire())
             {
-                var q = new BackupQueue();
+                var q = NewQueue();
                 var w = new Watch(q, 1);
                 q.Enqueue(a, null, RunKind.Regular);
                 q.Enqueue(b, null, RunKind.Regular);
-                Assert.True(w.Waiting.WaitOne(Wait));
-                var cur = q.Current;
+                var cur = WaitUntilWaitingForOther(q);
                 var waiting = q.Items.Single(i => i.JobId == b.Id);
-                Assert.False(q.Remove(cur));               // der laufende bzw. wartende-auf-Sperre Eintrag bleibt
-                Assert.Equal(2, q.Items.Count);
                 Assert.True(q.Remove(waiting));
                 Assert.False(q.Remove(waiting));           // schon weg
                 Assert.Single(q.Items);
-                q.CancelCurrent();
-                w.WaitAll();
-                Assert.Equal(a.Id, w.Done.Single().Key.JobId);
-                Assert.Equal(RunResult.Failed, w.Done[0].Value.Result);   // abgebrochen, nichts gelaufen
+                // auch der auf die fremde Sperre wartende Eintrag lässt sich entfernen: das Warten endet, kein Finished
+                Assert.True(q.Remove(cur));
+                WaitFor(() => !q.Busy, "Warteschlange nicht leer");
+                Assert.Empty(q.Items);
+                Assert.Empty(w.Done);
             }
+            Assert.Empty(RunHistory.Read(a.Id, a.Targets[0].Id));
             Assert.Empty(RunHistory.Read(b.Id, b.Targets[0].Id));
+        }
+
+        [Fact]
+        public void Queue_RemoveRunning_Refused()
+        {
+            var a = MakeJob("A");
+            var q = NewQueue();
+            var w = new Watch(q, 1);
+            bool? removedWhileRunning = null;
+            BackupRunner.TestAfterCall = r =>
+            {
+                if (removedWhileRunning == null) removedWhileRunning = q.Remove(q.Current);   // mitten im Lauf
+                return r;
+            };
+            q.Enqueue(a, a.Targets[0], RunKind.Regular);
+            w.WaitAll();
+            Assert.False(removedWhileRunning);
+            Assert.Equal(RunResult.Ok, w.Done[0].Value.Result);
+        }
+
+        [Fact]
+        public void Queue_HistoryWriteFails_ReportedAsWarning()
+        {
+            var a = MakeJob("A");
+            // verlauf.tsv als Ordner: Anhängen scheitert
+            Directory.CreateDirectory(Path.Combine(BackupPaths.TargetState(a.Id, a.Targets[0].Id), "verlauf.tsv"));
+            var q = NewQueue();
+            var w = new Watch(q, 1);
+            q.Enqueue(a, a.Targets[0], RunKind.Regular);
+            w.WaitAll();
+            var rep = w.Done[0].Value;
+            Assert.Equal(RunResult.Warnings, rep.Result);
+            Assert.Contains(rep.Warnings, s => s.Contains(L.F("Verlauf nicht geschrieben: {0}", "").TrimEnd()));
+            Assert.False(RunLock.IsHeld());
+        }
+
+        [Fact]
+        public void History_TornLastLine_NextAppendIsOwnEntry()
+        {
+            var t0 = new DateTime(2026, 3, 1, 10, 0, 0);
+            RunHistory.Append("j3", "t3", RunKind.Regular, Report(RunResult.Ok, t0), "a.txt");
+            string file = Path.Combine(BackupPaths.TargetState("j3", "t3"), "verlauf.tsv");
+            File.AppendAllText(file, "2026-03-02T10:00:00.0000000\t2026-03-02T10:", new System.Text.UTF8Encoding(false));   // ohne Zeilenende
+            RunHistory.Append("j3", "t3", RunKind.Full, Report(RunResult.Ok, t0.AddDays(5)), "b.txt");
+            var all = RunHistory.Read("j3", "t3");
+            Assert.Equal(2, all.Count);
+            Assert.Equal(RunKind.Full, all[1].Kind);
+            Assert.Equal("b.txt", all[1].LogPath);
+        }
+
+        [Fact]
+        public void History_Read_NeverRunTarget_CreatesNoFolder()
+        {
+            Assert.Empty(RunHistory.Read("jx", "tx"));
+            Assert.Null(RunHistory.LastReal("jx", "tx"));
+            Assert.False(Directory.Exists(Path.Combine(data, "stand", "jx")));
+        }
+
+        [Fact]
+        public void History_ReadWhileOtherHandleOpen_Works()
+        {
+            RunHistory.Append("j4", "t4", RunKind.Regular, Report(RunResult.Ok, DateTime.Now), "a.txt");
+            string file = Path.Combine(BackupPaths.TargetState("j4", "t4"), "verlauf.tsv");
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+            {
+                Assert.Single(RunHistory.Read("j4", "t4"));
+                RunHistory.Append("j4", "t4", RunKind.Regular, Report(RunResult.Ok, DateTime.Now), "b.txt");
+            }
+            Assert.Equal(2, RunHistory.Read("j4", "t4").Count);
         }
 
         [Fact]
         public void Queue_CancelCurrent_ReportsCancelled_NextItemRuns()
         {
             var a = MakeJob("A"); var b = MakeJob("B");
-            var q = new BackupQueue();
+            var q = NewQueue();
             var w = new Watch(q, 2);
             int calls = 0;
             BackupRunner.TestAfterCall = r =>
@@ -229,7 +329,7 @@ namespace ToxArchiv.Tests
         public void Queue_WaitsWhileOtherProcessHoldsLock()
         {
             var a = MakeJob("A");
-            var q = new BackupQueue();
+            var q = NewQueue();
             var w = new Watch(q, 1);
             var held = RunLock.TryAcquire();
             Assert.NotNull(held);
@@ -251,7 +351,7 @@ namespace ToxArchiv.Tests
         public void Queue_ExceptionInRun_ItemFailed_NextContinues()
         {
             var a = MakeJob("A"); var b = MakeJob("B");
-            var q = new BackupQueue();
+            var q = NewQueue();
             var w = new Watch(q, 2);
             int calls = 0;
             BackupRunner.TestAfterCall = r =>
