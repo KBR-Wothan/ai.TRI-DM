@@ -119,6 +119,31 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void Cli_Job_AppendsHistoryLine()
+        {
+            string z1 = Path.Combine(dir.Path, "z1"), z2 = Path.Combine(dir.Path, "z2");
+            Directory.CreateDirectory(z1); Directory.CreateDirectory(z2);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(z1, z2);
+            string o;
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z1"));
+            var h = RunHistory.Read(job.Id, job.Targets[0].Id);
+            Assert.Single(h);
+            Assert.Equal(RunKind.Regular, h[0].Kind);
+            Assert.Equal(RunResult.Ok, h[0].Result);
+            Assert.Equal(1, h[0].New);
+            Assert.True(File.Exists(h[0].LogPath));
+            Assert.Contains(h[0].LogPath, o);
+            Assert.Empty(RunHistory.Read(job.Id, job.Targets[1].Id));   // Z2 lief nicht
+
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z1", "dryrun=1"));
+            Assert.Equal(new[] { RunKind.Regular, RunKind.DryRun }, RunHistory.Read(job.Id, job.Targets[0].Id).Select(e => e.Kind).ToArray());
+            Assert.Equal(RunKind.Regular, RunHistory.LastReal(job.Id, job.Targets[0].Id).Kind);
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z1", "full=1"));
+            Assert.Equal(RunKind.Full, RunHistory.LastReal(job.Id, job.Targets[0].Id).Kind);
+        }
+
+        [Fact]
         public void Cli_RcloneMissing_Returns4()
         {
             string z1 = Path.Combine(dir.Path, "z1");
