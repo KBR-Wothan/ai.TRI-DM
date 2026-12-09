@@ -119,6 +119,7 @@ Aufbau des Ziels mit Zeitreise (die Ordnernamen sind immer deutsch):
 ```
 
 Protokolle liegen außerdem lokal unter `<Datenordner>\protokolle\<Auftrags-Id>\`; bei Spiegeln nur dort. Eine Anleitung zum Prüfen mit echten Cloud-Konten steht in `docs\Pruefliste-Cloud-Ziele.md`.
+
 ## Sprachdateien
 
 Die Texte stehen in `lang\<Sprache>.txt` (Format `Nummer<TAB>Text`) und werden beim Bauen in die exe eingebettet. Nach Änderungen an deutschen Texten im Quelltext:
