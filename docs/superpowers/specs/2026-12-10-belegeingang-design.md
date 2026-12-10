@@ -146,6 +146,13 @@ Je PDF im Eingangsordner (nicht rekursiv; die Unterordner `Transfer`, `Fehler`, 
 3. **Lesbar?** Die PDF lässt sich mit der PDF-Bibliothek öffnen, hat mindestens eine Seite, jede Seite lässt sich als Bild darstellen. Sonst: Fehlerordner („beschädigt: …“).
 4. **Kennwortgeschützt?** Braucht die PDF ein Kennwort zum Öffnen: Fehlerordner („kennwortgeschützt“). Hat sie nur einen **Rechteschutz** (Öffnen ohne Kennwort, aber Drucken/Kopieren/Ändern gesperrt, häufig bei Rechnungen aus E-Mails), wird sie angenommen; beim Schreiben der Textebene wird sie ohne Rechteschutz gespeichert, und die Vorschlagsliste markiert „Rechteschutz entfernt“ (Festlegung des Konzeptautors: es sind die eigenen Belege des Autors, und das spätere „Prüfen“ würde den Rechteschutz im Archiv ohnehin bemängeln).
 5. **Unbedenklich?** Enthält die PDF JavaScript, eingebettete Dateien, Start-Aktionen (`/Launch`) oder automatische Aktionen beim Öffnen (`/OpenAction` mit Skript), geht sie in den Fehlerordner („enthält aktive Inhalte: …“). Von einem Scanner kommt so etwas nicht; landet eine PDF aus einer E-Mail im Eingang, ist das ein Warnsignal.
+   **Ausnahme E-Rechnung** (Festlegung des Konzeptautors, 2026-12-10): Eine eingebettete Rechnungs-XML nach ZUGFeRD bzw. Factur-X gilt als unbedenklich, wenn
+   - sie die **einzige** eingebettete Datei ist,
+   - `factur-x.xml`, `zugferd-invoice.xml` oder `xrechnung.xml` heißt (Groß-/Kleinschreibung egal),
+   - höchstens 10 MB groß ist und
+   - sich vollständig als XML mit dem Wurzelelement einer Rechnung lesen lässt (`CrossIndustryInvoice`, bei ZUGFeRD 1.0 `CrossIndustryDocument`).
+
+   Die XML wird nur gelesen; DTDs und Verweise auf externe Dateien werden nicht aufgelöst, eine XML mit DTD gilt als nicht lesbar. Weitere eingebettete Dateien, eine anders benannte oder nicht lesbare XML sowie JavaScript und Aktionen führen weiterhin in den Fehlerordner. Angenommene E-Rechnungen markiert die Vorschlagsliste mit „E-Rechnung“; die Markierung verhindert „sicher“ nicht.
 6. **Grenzen:** über 100 MB oder über 200 Seiten → Fehlerordner („zu groß für den Belegeingang“); beide Werte im Job änderbar.
 7. **Doppelt?** Gleicher SHA-256 wie eine Datei, die dieser Job schon verarbeitet hat (Liste im Job-Ordner): Fehlerordner („bereits verarbeitet am … als …“).
 
@@ -175,6 +182,7 @@ Archiv\…               ← Ziel (Archivordner-Wurzel)
 - Seiten mit der PDF-Bibliothek in Bilder wandeln (Auflösung aus dem Job), Tesseract je Seite aufrufen, Ergebnis mit Wortpositionen (hOCR oder Tesseract-PDF-Ausgabe), daraus eine **unsichtbare Textebene** über die **unveränderten** Originalseiten legen. Das Scanbild wird nicht neu komprimiert.
 - **Ausrichtung:** Tesseract erkennt die Lage der Seite (OSD); um 90/180/270° gedrehte Seiten werden in der PDF gedreht (Seitendrehung, nicht das Bild neu berechnet). Leichte Schräglage gleicht nur die Erkennung aus, das Bild bleibt.
 - **Vorhandene Textebene** (z. B. PDF aus einer E-Mail): Ist auf jeder Seite schon Text, entfällt die Texterkennung; vorhandener Text wird für Schritt 4 benutzt.
+- **E-Rechnungen** (5.2 Nr. 5) werden nie neu geschrieben, damit die eingebettete XML und das PDF/A-3-Format unverändert bleiben: Sie gehen Byte für Byte in den Transferordner. Fehlt auf einer Seite Text, entfällt die Texterkennung; ein Rechteschutz bleibt in diesem Fall bestehen (Ausnahme zu 5.2 Nr. 4).
 - **Sprachen:** im Job, Vorgabe `deu+eng`.
 - Der erkannte Text wird für Schritt 4 im Job-Ordner zwischengespeichert, bis die Datei abgelegt ist, und dann gelöscht.
 - Schlägt die Texterkennung fehl (Tesseract fehlt, Absturz, Zeitlimit je Seite überschritten), bleibt die Datei im Eingang und der Lauf meldet den Fehler; nach drei Fehlversuchen geht sie in den Fehlerordner.
