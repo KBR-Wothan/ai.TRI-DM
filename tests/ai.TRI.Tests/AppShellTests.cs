@@ -29,7 +29,7 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             var w = App.CreateMainWindow(env.Start());
 
-            Assert.Matches(@"^AI\.tri datamanager \d+\.\d+\.\d+$", w.Title);
+            Assert.Matches(@"^ai\.TRI DATAmanager \d+\.\d+\.\d+$", w.Title);
             // eigene Titelleiste zeigt denselben Text; die Zeile der Bereichsumschaltung gibt es, sichtbar ist sie in Stand 1 nicht
             Assert.Equal(w.Title, w.FindControl<TextBlock>("TitleText")!.Text);
             Assert.False(w.FindControl<Control>("AreaBar")!.IsVisible);

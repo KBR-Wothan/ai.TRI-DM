@@ -9,11 +9,11 @@ namespace Aitri
     public static class SettingsLocation
     {
         public const string PortableFolder = "Einstellungen";
-        public const string AppFolder = "AI.tri";
+        public const string AppFolder = "ai.TRI";
         public const string PortableMarker = "portable.txt";
 
         /// <summary>
-        /// Bestimmt den Einstellungsordner: "&lt;exe-Ordner&gt;\Einstellungen", wenn dort geschrieben werden kann, sonst "&lt;appDataRoot&gt;\AI.tri".
+        /// Bestimmt den Einstellungsordner: "&lt;exe-Ordner&gt;\Einstellungen", wenn dort geschrieben werden kann, sonst "&lt;appDataRoot&gt;\ai.TRI".
         /// Liegt portable.txt neben der exe, gilt nur der exe-Ordner; ist er nicht beschreibbar, wird nicht gespeichert (mit Hinweis).
         /// <paramref name="canWrite"/> bekommt den Ordner, in dem gespeichert werden soll, und prüft, ob man ihn anlegen/beschreiben kann.
         /// </summary>

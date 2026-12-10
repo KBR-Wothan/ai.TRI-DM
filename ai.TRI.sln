@@ -9,7 +9,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Core", "src\Aitri.Cor
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Platform.Windows", "src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj", "{69A9767E-3D7F-4C6F-A93E-D84564133F4E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AI.tri", "src\AI.tri\AI.tri.csproj", "{FC2B3C3E-B415-4612-AC90-7EF64B6E1A80}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ai.TRI", "src\ai.TRI\ai.TRI.csproj", "{FC2B3C3E-B415-4612-AC90-7EF64B6E1A80}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
@@ -17,7 +17,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Core.Tests", "tests\A
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aitri.Platform.Windows.Tests", "tests\Aitri.Platform.Windows.Tests\Aitri.Platform.Windows.Tests.csproj", "{6AC30305-4B75-4D75-A14C-AD26345688A5}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AI.tri.Tests", "tests\AI.tri.Tests\AI.tri.Tests.csproj", "{9372E3B7-D38C-47C3-986E-66CA01205F34}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ai.TRI.Tests", "tests\ai.TRI.Tests\ai.TRI.Tests.csproj", "{9372E3B7-D38C-47C3-986E-66CA01205F34}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

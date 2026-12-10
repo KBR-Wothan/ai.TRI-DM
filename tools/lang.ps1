@@ -1,4 +1,4 @@
-# Sprachwerkzeug fuer AI.tri datamanager.
+# Sprachwerkzeug fuer ai.TRI DATAmanager.
 #   tools\lang.ps1            sammelt alle Texte aus src\**\*.cs und {l:Tr '...'} aus src\**\*.axaml nach
 #                             src\Aitri.Core\lang\de.txt (Nummern bleiben stabil) und prueft die Sprachdateien
 #   tools\lang.ps1 -List      zeigt zusaetzlich alle Nummern, die in mindestens einer Sprache noch fehlen

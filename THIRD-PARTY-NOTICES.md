@@ -1,6 +1,6 @@
 # Third-party notices
 
-AI.tri datamanager uses the following open-source libraries, all under the MIT license.
+ai.TRI DATAmanager uses the following open-source libraries, all under the MIT license.
 
 | Library | License | Source |
 |---|---|---|

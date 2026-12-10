@@ -15,7 +15,7 @@ namespace Aitri
     /// Ziehen und Ablegen zwischen den Panels und mit anderen Programmen (Avalonia-Datenübergabe, Dateipfade).
     /// <list type="bullet">
     /// <item>Ablegen auf einem Panel = Kopieren in dessen Ordner (auf einer Ordnerzeile: in diesen Ordner), mit Umschalt = Verschieben;
-    /// Alt (Verknüpfung, kommt mit Stand 4) gilt bis dahin als Kopieren. Ohne Dialog direkt in die Warteschlange, mit den Kopiervorgaben
+    /// Alt (Verknüpfung, kommt mit Stand 5) gilt bis dahin als Kopieren. Ohne Dialog direkt in die Warteschlange, mit den Kopiervorgaben
     /// der Einstellungen. Nie in denselben Ordner und nie in sich selbst (<see cref="OpChecks.Validate"/>) – das wird gemeldet.</item>
     /// <item>Ziehen aus einer Liste: die markierten Einträge (bzw. der gezogene) – für die Panels als Pfadliste, für andere Programme als
     /// Dateien. Die Datei-Objekte holt <see cref="ResolveFilesAsync"/> nicht auf dem UI-Thread (sie prüfen, ob es den Pfad gibt).</item>
