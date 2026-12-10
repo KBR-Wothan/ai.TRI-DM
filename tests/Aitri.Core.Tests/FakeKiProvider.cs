@@ -74,7 +74,12 @@ namespace Aitri.Testing
             return next(r, AnswerModel ?? model);
         }
 
-        public Task<string?> TestAsync(string model, CancellationToken ct) => Task.FromResult(TestReply);
+        /// <summary>Antwortet mit <see cref="TestReply"/> und meldet dabei <see cref="DefaultUsage"/> als Verbrauch der Probe.</summary>
+        public Task<string?> TestAsync(string model, CancellationToken ct, Action<string, KiUsage>? answered = null)
+        {
+            answered?.Invoke(AnswerModel ?? model, DefaultUsage);
+            return Task.FromResult(TestReply);
+        }
 
         static JsonElement Parse(string json)
         {

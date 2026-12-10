@@ -55,13 +55,15 @@ namespace Aitri
         /// <summary>
         /// <see cref="IKiProvider.TestAsync"/> für beide Anbieter, nachdem sie den Schlüssel geprüft haben: null nur, wenn die Antwort ein
         /// Objekt mit <c>ok</c> als Wahrheitswert ist (nach Schema); sonst die übersetzte Meldung (Anmeldung, Netz, Ablehnung, unbrauchbare
-        /// Antwort). Ein Abbruch durch den Aufrufer bleibt eine Ausnahme.
+        /// Antwort). Ein Abbruch durch den Aufrufer bleibt eine Ausnahme. Jede Antwort (auch Ablehnung oder unbrauchbares JSON) meldet ihren
+        /// Verbrauch an <paramref name="answered"/> – wie beim Senden über den <see cref="KiService"/> wird gebucht, was der Anbieter berechnet.
         /// </summary>
-        public static async Task<string?> TestAsync(IKiProvider p, string model, CancellationToken ct)
+        public static async Task<string?> TestAsync(IKiProvider p, string model, CancellationToken ct, Action<string, KiUsage>? answered)
         {
             try
             {
                 KiResult r = await p.SendAsync(TestRequest(), model, @"low", ct).ConfigureAwait(false);
+                answered?.Invoke(string.IsNullOrEmpty(r.Model) ? model : r.Model, r.Usage ?? new KiUsage(0, 0, 0));
                 bool ok = r.Json is { ValueKind: JsonValueKind.Object } j && j.TryGetProperty(@"ok", out JsonElement v)
                     && v.ValueKind is JsonValueKind.True or JsonValueKind.False;
                 if (ok) return null;

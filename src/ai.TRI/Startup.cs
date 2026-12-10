@@ -75,8 +75,11 @@ namespace Aitri
                 Undo = place.CanSave ? new UndoJournal(place.Dir) : null,
             };
             Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
-            services.Ki = CreateKi(store, platform.Secrets, providers);
-            KiConnectionTest kiTest = (provider, secrets, model, ct) => providers(provider, secrets).TestAsync(model, ct);
+            KiService ki = CreateKi(store, platform.Secrets, providers);
+            services.Ki = ki;
+            // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem
+            KiConnectionTest kiTest = (provider, secrets, model, ct)
+                => providers(provider, secrets).TestAsync(model, ct, (answeredBy, usage) => ki.BookTest(provider.Id, answeredBy, usage));
 
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
