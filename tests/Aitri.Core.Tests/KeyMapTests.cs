@@ -390,5 +390,103 @@ namespace Aitri.Core.Tests
             Assert.Equal("commander", m.Template);
             Assert.False(m.HasOverrides);
         }
+
+        // ---- Lostippen (Ruling R30), Erreichbarkeit, Import ----
+
+        [Theory]
+        [InlineData("Q", true)]
+        [InlineData("Shift+Q", true)]
+        [InlineData("D5", true)]
+        [InlineData("OemComma", true)]
+        [InlineData("OemMinus", true)]
+        [InlineData("Add", true)]
+        [InlineData("Space", true)]
+        [InlineData("Shift+Space", true)]
+        [InlineData("Back", true)]
+        [InlineData("Escape", true)]
+        [InlineData("Ctrl+Q", false)]
+        [InlineData("Alt+Q", false)]
+        [InlineData("Meta+D1", false)]
+        [InlineData("Ctrl+Space", false)]
+        [InlineData("Alt+Back", false)]
+        [InlineData("Enter", false)]
+        [InlineData("Tab", false)]
+        [InlineData("Shift+Tab", false)]
+        [InlineData("F5", false)]
+        [InlineData("Shift+F8", false)]
+        [InlineData("Left", false)]
+        [InlineData("Down", false)]
+        [InlineData("Insert", false)]
+        [InlineData("Delete", false)]
+        [InlineData("Home", false)]
+        [InlineData("End", false)]
+        [InlineData("PageUp", false)]
+        [InlineData("PageDown", false)]
+        public void KeyChord_IsTyping(string chord, bool typing) => Assert.Equal(typing, K(chord).IsTyping);
+
+        /// <summary>Befehle, die nicht in der Palette stehen – nur per Taste erreichbar.</summary>
+        static string[] KeyOnly() => AllCommands().All.Where(d => !d.InPalette).Select(d => d.Id).ToArray();
+
+        [Fact]
+        public void KeyMap_IsReachable_OwnKeyThatNoOtherCommandShadows()
+        {
+            var m = KeyMap.FromTemplate("commander");
+            Assert.True(m.IsReachable("app.palette"));
+            Assert.False(m.IsReachable("cmdline.run"));                     // hat nie eine Taste
+            m.Set("tab.new", new[] { K("Ctrl+T"), K("Ctrl+P") });          // eigene Änderung geht beim Drücken vor
+            Assert.False(m.IsReachable("app.palette"));
+            m.Set("tab.new", new[] { K("Ctrl+T") });
+            Assert.True(m.IsReachable("app.palette"));
+            m.Set("app.palette", Array.Empty<KeyChord>());
+            Assert.False(m.IsReachable("app.palette"));
+        }
+
+        [Fact]
+        public void KeyMap_EnsureReachable_RestoresTemplateKey_RemovesShadow()
+        {
+            var noKey = KeyMap.FromJson("{\"template\":\"commander\",\"overrides\":{\"app.palette\":[],\"nav.refresh\":[\"F9\"]}}");
+            Assert.Equal(new[] { "app.palette" }, noKey.EnsureReachable(KeyOnly()));
+            Assert.Equal("Ctrl+P", Keys(noKey, "app.palette"));
+            Assert.Equal("F9", Keys(noKey, "nav.refresh"));                  // anderes bleibt
+
+            var shadowed = KeyMap.FromJson("{\"template\":\"commander\",\"overrides\":{\"tab.new\":[\"Ctrl+T\",\"Ctrl+P\"]}}");
+            Assert.Equal(new[] { "app.palette" }, shadowed.EnsureReachable(KeyOnly()));
+            Assert.Equal("app.palette", shadowed.Lookup(K("Ctrl+P")));
+            Assert.Equal("Ctrl+T", Keys(shadowed, "tab.new"));
+            Assert.False(shadowed.HasOverrides);
+
+            foreach (string t in KeyMapTemplates.Names)
+                Assert.Empty(KeyMap.FromTemplate(t).EnsureReachable(KeyOnly()));   // cmdline.run hat auch in der Vorlage keine Taste
+        }
+
+        [Theory]
+        [InlineData("{}")]
+        [InlineData("[1,2]")]
+        [InlineData("kein json")]
+        [InlineData("")]
+        [InlineData("{\"template\":\"emacs\"}")]
+        [InlineData("{\"overrides\":[\"F9\"]}")]
+        [InlineData("{\"Language\":\"de\",\"Theme\":\"Dark\",\"Columns\":[\"name\",\"ext\"]}")]   // eine settings.json
+        public void KeyMap_TryImport_RejectsWhatIsNoKeyMap(string json)
+        {
+            Assert.False(KeyMap.TryImport(json, out KeyMap? m));
+            Assert.Null(m);
+        }
+
+        [Fact]
+        public void KeyMap_TryImport_AcceptsKeyFiles()
+        {
+            var own = KeyMap.FromTemplate("mac");
+            own.Set("nav.refresh", new[] { K("F9") });
+            Assert.True(KeyMap.TryImport(own.ToJson(), out KeyMap? back));
+            Assert.Equal("mac", back!.Template);
+            Assert.Equal("F9", Keys(back, "nav.refresh"));
+
+            Assert.True(KeyMap.TryImport("{\"overrides\":{\"nav.refresh\":[\"F9\"]}}", out back));
+            Assert.Equal("commander", back!.Template);
+            Assert.Equal("F9", Keys(back, "nav.refresh"));
+            Assert.True(KeyMap.TryImport("{\"template\":\"commander\"}", out back));
+            Assert.False(back!.HasOverrides);
+        }
     }
 }

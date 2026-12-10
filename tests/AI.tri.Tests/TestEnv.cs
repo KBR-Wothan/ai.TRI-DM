@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -30,6 +32,34 @@ namespace Aitri.Tests
 
         /// <summary>Schreibt Einstellungsdateien so, wie das Programm sie liest.</summary>
         public SettingsStore Store => new(new SettingsPlace(SettingsDir, true, true, null));
+
+        static readonly JsonSerializerOptions PeekOptions = new() { IncludeFields = true, Converters = { new JsonStringEnumConverter() } };
+
+        /// <summary>
+        /// Text einer Einstellungsdatei zum wiederholten Nachsehen, während das Programm im Hintergrund speichert: gelesen wird nur, wenn
+        /// gerade kein Speichern läuft oder wartet (<see cref="SettingsSaver.Pending"/>) – ein Leser hielte sonst die Datei offen, und das
+        /// atomare Ersetzen des Programms scheiterte („Zugriff verweigert“). Sonst, oder wenn sie fehlt: "".
+        /// </summary>
+        public string PeekText(string file)
+        {
+            foreach (AppRuntime rt in _runtimes)
+                if (rt.Saver.Pending > 0) return "";   // beim nächsten Nachsehen wieder
+            try
+            {
+                using var fs = new FileStream(Path.Combine(SettingsDir, file), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var r = new StreamReader(fs);
+                return r.ReadToEnd();
+            }
+            catch (IOException) { return ""; }   // fehlt (oder ausnahmsweise nicht lesbar): beim nächsten Nachsehen wieder
+        }
+
+        /// <summary>Wie <see cref="PeekText"/>, gelesen wie das Programm es tut; fehlt die Datei oder ist sie kein JSON: neues T.</summary>
+        public T Peek<T>(string file) where T : new()
+        {
+            string text = PeekText(file);
+            try { return text.Length == 0 ? new T() : JsonSerializer.Deserialize<T>(text, PeekOptions) ?? new T(); }
+            catch (JsonException) { return new T(); }
+        }
 
         /// <summary>Legt einen Ordner unter <see cref="Data"/> mit leeren Dateien an und liefert seinen Pfad.</summary>
         public string Folder(string name, params string[] files)

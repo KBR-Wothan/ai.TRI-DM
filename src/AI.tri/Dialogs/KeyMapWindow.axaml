@@ -19,6 +19,15 @@
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource AitriActivePanelBrush}" />
     </Style>
+    <!-- die Liste nimmt hier den Fokus (Tab vom Suchfeld, Klick): sichtbar am Rahmen -->
+    <Style Selector="d|PickList">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="d|PickList:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
+    </Style>
   </d:Overlay.Styles>
   <!-- oben in der Fenstermitte: Suchfeld, Liste Befehl → Taste (je Taste eine Zeile), Hinweiszeile, darunter Vorlage, Export/Import
        und „Schließen“ (Tab-Reihenfolge wie gezeigt) -->
