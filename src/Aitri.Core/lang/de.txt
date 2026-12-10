@@ -404,7 +404,6 @@
 408	Ordner
 409	newer
 410	„{0}“ ({1}) nach:
-411	{0} Dateien/Ordner ({1}) nach:
 412	CopyDialog: Größe: 
 413	Bitte einen Zielordner angeben.
 414	CopyDialog: Vorschläge für 
@@ -471,10 +470,6 @@
 479	Trotzdem _beginnen
 480	_Nicht beginnen
 481	Eingabe: nicht beginnen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
-482	{0} und {1} ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.
-483	{0} und {1} ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
-484	1 Element in den Papierkorb verschieben?
-485	{0} Elemente in den Papierkorb verschieben?
 486	1 Datei
 487	{0} Dateien
 488	1 Ordner
@@ -1149,3 +1144,12 @@
 1171	Ordnerpfad kopieren
 1172	nav.recentFolders
 1173	verlauf zuletzt besucht
+1174	{0} markierte Elemente ({1}) nach:
+1175	aus {0}
+1176	Endgültig löschen? Das lässt sich nicht rückgängig machen.
+1177	Diese Einträge können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
+1178	In den Papierkorb verschieben?
+1179	1 Element: {0}
+1180	{0} markierte Elemente
+1181	{0} und 1 weiteres
+1182	{0} und {1} weitere
