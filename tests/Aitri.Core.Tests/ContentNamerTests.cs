@@ -273,6 +273,14 @@ namespace Aitri.Core.Tests
             Assert.True(d.Uncertain);
             Assert.Equal(new[] { "Absender „Unbekannt GmbH“ steht nicht in der Absenderliste." }, d.Notes);
 
+            // eine Vorlage ohne {Absender}: kein Hinweis zum Absender, kein neuer Absender für die Liste
+            var withoutSender = new NamingProfile { Template = "{Betreff} - {Datum:yyMMdd}" };
+            NamingProposal n = ContentNamer.Propose(Fields("Neue Versicherung", "Neue Versicherung AG"), withoutSender, Senders());
+            Assert.Equal(("Bescheid - 231013", false), (n.Name, n.Uncertain));
+            Assert.Null(n.NewSender);
+            Assert.Empty(n.Notes);
+            Assert.Empty(ContentNamer.Propose(Fields("Unbekannt GmbH"), withoutSender, Senders()).Notes);
+
             // Datum fehlt bzw. nur Jahr; niedrige Sicherheit nur bei Bausteinen der Vorlage
             NamingProposal e = ContentNamer.Propose(Fields(date: null, precision: "unknown"), p, Senders());
             Assert.Equal(("FA Musterstadt - Bescheid", true), (e.Name, e.Uncertain));

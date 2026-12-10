@@ -23,6 +23,7 @@ namespace Aitri
         readonly MainWindow _window;
         readonly AppRuntime _rt;
         string _lastPattern = DefaultPattern;   // nur für diese Sitzung
+        Task _namingSaved = Task.CompletedTask; // das zuletzt angestoßene Speichern von naming.json (UI-Thread; wirft nie)
 
         public UiHost(MainWindow window, AppRuntime rt)
         {
@@ -63,7 +64,9 @@ namespace Aitri
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
         /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Mit eingerichteter KI auch
         /// Muster aus Sprache im Suchfeld, Umbenennen nach Beispiel und Namen aus dem Inhalt (Dokumentleser, naming.json – gelesen und
-        /// gespeichert im Hintergrund, Speichern der Reihe nach über <see cref="SettingsSaver"/>). Liefert die bestätigte Vorschau ohne Konflikte.
+        /// gespeichert im Hintergrund, Speichern der Reihe nach über <see cref="SettingsSaver"/>; gelesen wird erst, wenn ein angestoßenes
+        /// Speichern – etwa der eben übernommene Absender des vorigen Dialogs – geschrieben ist, damit nie ein älterer Stand zurückkommt).
+        /// Liefert die bestätigte Vorschau ohne Konflikte.
         /// </summary>
         public async Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
         {
@@ -77,11 +80,18 @@ namespace Aitri
             if (_rt.Services.Documents is { } documents)
             {
                 var naming = new NamingStore(_rt.Store);
-                content = new ContentNaming(documents, naming.Load,
-                    (profile, senders) => _ = _rt.Saver.SaveAsync(NamingStore.FileName, () => naming.Save(profile, senders)));
+                content = new ContentNaming(documents, () => LoadNamingAsync(naming),
+                    (profile, senders) => _namingSaved = _rt.Saver.SaveAsync(NamingStore.FileName, () => naming.Save(profile, senders)));
             }
             var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store), Ki, content);
             return await _window.ShowOverlayAsync(dialog) as IReadOnlyList<RenameRow>;
+        }
+
+        /// <summary>naming.json lesen (im Hintergrund), sobald das zuletzt angestoßene Speichern geschrieben ist. Vom UI-Thread aufrufen.</summary>
+        async Task<(NamingProfile Profile, SenderList Senders)> LoadNamingAsync(NamingStore naming)
+        {
+            await _namingSaved;   // der neueste angestoßene Stand (SettingsSaver.SaveAsync wirft nie)
+            return await Task.Run(naming.Load);
         }
 
         /// <summary>

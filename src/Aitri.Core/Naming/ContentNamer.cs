@@ -249,29 +249,33 @@ Never use path separators (/ or \) or "".."" in any field.";
         /// Der Vorschlag aus den Feldern: ein Absender, der in der Liste steht (als Lang- oder Kurzform, auch als „neu“ gemeldet), wird zur
         /// Kurzform der Liste; ein neuer (mit Langform) wird vorgeschlagen; einer, der weder in der Liste steht noch als neu gemeldet ist,
         /// bleibt, wird aber genannt. Dann der Name nach der Vorlage (ohne Endung) und die Hinweise: neuer bzw. unbekannter Absender,
-        /// fehlende Bausteine („Datum fehlt“), nur das Jahr, niedrige Sicherheit eines Bausteins der Vorlage. Jeder Hinweis macht den
-        /// Vorschlag zu einem, der zu prüfen ist. Eine fehlerhafte Vorlage wirft <see cref="FormatException"/>.
+        /// fehlende Bausteine („Datum fehlt“), nur das Jahr, niedrige Sicherheit eines Bausteins der Vorlage – Hinweise und neuer Absender nur
+        /// zu Bausteinen, die die Vorlage benutzt. Jeder Hinweis macht den Vorschlag zu einem, der zu prüfen ist. Eine fehlerhafte Vorlage wirft
+        /// <see cref="FormatException"/>.
         /// </summary>
         public static NamingProposal Propose(NamingFields f, NamingProfile p, SenderList s)
         {
             ArgumentNullException.ThrowIfNull(f);
             ArgumentNullException.ThrowIfNull(p);
             ArgumentNullException.ThrowIfNull(s);
+            IReadOnlyList<string> used = NamingTemplate.UsedFields(p.Template);
             var notes = new List<string>();
             (string Long, string Short)? newSender = null;
             string? sender = f.Sender;
             string? listed = (sender != null ? s.ShortFor(sender) : null) ?? (f.NewSenderLong != null ? s.ShortFor(f.NewSenderLong) : null);
             if (listed != null) sender = listed;
-            else if (sender != null && f.NewSenderLong != null)
+            else if (sender != null && used.Contains(Sender))   // nennt die Vorlage keinen Absender: nichts zu prüfen, nichts in die Liste
             {
-                newSender = (f.NewSenderLong, sender);
-                notes.Add(L.F("Neuer Absender: {0} → {1}", f.NewSenderLong, sender));
+                if (f.NewSenderLong != null)
+                {
+                    newSender = (f.NewSenderLong, sender);
+                    notes.Add(L.F("Neuer Absender: {0} → {1}", f.NewSenderLong, sender));
+                }
+                else notes.Add(L.F("Absender „{0}“ steht nicht in der Absenderliste.", sender));
             }
-            else if (sender != null) notes.Add(L.F("Absender „{0}“ steht nicht in der Absenderliste.", sender));
 
             string name = NamingTemplate.Render(p.Template, f with { Sender = sender }, out IReadOnlyList<string> missing);
             foreach (string token in missing) notes.Add(L.F("{0} fehlt", TokenName(token)));
-            IReadOnlyList<string> used = NamingTemplate.UsedFields(p.Template);
             if (f.DatePrecision == @"year" && used.Contains(Date)) notes.Add(L.T("Datum: nur das Jahr erkannt"));
             string[] low = used.Where(k => f.Certainty.TryGetValue(k, out Certainty c) && c == Certainty.Low)
                 .Select(k => TokenName(NamingTemplate.Tokens.First(t => t.Field == k).Token)).ToArray();

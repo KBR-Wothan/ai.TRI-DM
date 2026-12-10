@@ -1075,3 +1075,5 @@
 1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
 1090	Holen anhalten
 1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.
+1092	Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}
+1093	Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.
