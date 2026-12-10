@@ -148,6 +148,24 @@ namespace Aitri.Core.Tests
             Assert.Equal(RenameState.Unchanged, Assert.Single(Build(new RenameOptions { Search = "([a-z", Replace = "x" }, [F("a.txt")])).State);
         }
 
+        /// <summary>Trefferzahl des Suchfelds (Muster aus Sprache): Zeilen der Regel, deren Name nach den Vorlagen einen Treffer enthält.</summary>
+        [Fact]
+        public void SearchHits_CountRowsOfTheRule()
+        {
+            RenameItem[] items = [F("Scan_2025.pdf"), F("scan_2024.PDF"), F("Notiz.txt"), D("Scans")];
+            Assert.Equal((2, 4), RenamePreview.SearchHits(items, new RenameOptions { Search = ".pdf" }));
+            Assert.Equal((1, 4), RenamePreview.SearchHits(items, new RenameOptions { Search = ".pdf", MatchCase = true }));
+            Assert.Equal((3, 4), RenamePreview.SearchHits(items, new RenameOptions { Search = @"^scan", UseRegex = true }));
+            // nach den Vorlagen: „[N]-x“ macht aus jedem Namen einen mit „-x“
+            Assert.Equal((4, 4), RenamePreview.SearchHits(items, new RenameOptions { NameTemplate = "[N]-x", Search = "-X" }));
+            // Zeilen von Hand zählen nicht mit
+            Assert.Equal((1, 3), RenamePreview.SearchHits(items, new RenameOptions { Search = ".pdf" }, Manual(("Scan_2025.pdf", "egal.pdf"))));
+            // kein Suchtext, fehlerhafte Vorlage oder ungültiger Ausdruck: keine Zahl
+            Assert.Null(RenamePreview.SearchHits(items, new RenameOptions { Search = "" }));
+            Assert.Null(RenamePreview.SearchHits(items, new RenameOptions { Search = "a", NameTemplate = "[X]" }));
+            Assert.Null(RenamePreview.SearchHits(items, new RenameOptions { Search = "([a-z", UseRegex = true }));
+        }
+
         // ---------- Groß-/Kleinschreibung ----------
 
         [Fact]

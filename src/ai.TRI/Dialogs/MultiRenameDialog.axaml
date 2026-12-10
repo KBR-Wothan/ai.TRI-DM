@@ -13,7 +13,8 @@
   </d:Overlay.Styles>
   <!-- Strg+M: Regel (Namen- und Endungsvorlage, Zähler, Suchen/Ersetzen, Schreibweise, gespeicherte Vorlagen) oben, darunter die Vorschau
        Alt → Neu → Zustand; Konflikte rot; „Neu“ lässt sich je Zeile von Hand ändern (F2). Die Regel steht in „RuleFields“, die Knöpfe
-       der Vorlagen in „TemplateButtons“: dort können später weitere Quellen und Knöpfe dazukommen. -->
+       der Vorlagen in „TemplateButtons“: dort können später weitere Quellen und Knöpfe dazukommen. Mit eingerichteter KI: „Beschreiben (KI)“
+       unter dem Suchfeld (Muster aus Sprache, mit Erklärung und Trefferzahl) und „Regel ableiten (KI)“ unten (Umbenennen nach Beispiel). -->
   <Border Classes="overlay" Padding="14,12">
     <StackPanel Spacing="8">
       <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Mehrfach-Umbenennen'}" />
@@ -49,6 +50,13 @@
           <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Ersetzen durch:'}" />
           <TextBox x:Name="ReplaceInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Ersetzen durch'}" />
         </Grid>
+        <Grid x:Name="DescribeRow" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="False">
+          <CheckBox x:Name="DescribeToggle" Content="{l:Tr '_Beschreiben (KI)'}" />
+          <TextBox x:Name="DescribeInput" Grid.Column="1" IsVisible="False" AutomationProperties.Name="{l:Tr 'Beschreibung des Suchmusters'}"
+                   PlaceholderText="{l:Tr 'Was soll gesucht werden? z. B. Datum am Anfang des Namens – Eingabe: Muster erzeugen'}" />
+        </Grid>
+        <TextBlock x:Name="PatternNote" IsVisible="False" TextWrapping="Wrap" />
+        <TextBlock x:Name="PatternHits" IsVisible="False" Classes="muted" />
         <StackPanel Orientation="Horizontal" Spacing="16">
           <CheckBox x:Name="RegexBox" Content="{l:Tr 'Regulärer _Ausdruck'}" />
           <CheckBox x:Name="MatchCaseBox" Content="{l:Tr '_Groß/Klein beachten'}" />
@@ -75,7 +83,10 @@
       </Grid>
       <ListBox x:Name="PreviewList" Height="200" AutomationProperties.Name="{l:Tr 'Vorschau'}" />
       <TextBlock x:Name="StatusBlock" TextWrapping="Wrap" MinHeight="18" />
+      <TextBlock x:Name="RuleNote" IsVisible="False" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="DeriveButton" IsVisible="False" IsEnabled="False" Margin="0,0,16,0" Content="{l:Tr 'Regel ab_leiten (KI)'}"
+                ToolTip.Tip="{l:Tr 'Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet'}" />
         <Button x:Name="ExecuteButton" MinWidth="130" IsDefault="True" Content="{l:Tr 'Umbenennen'}" />
         <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
       </StackPanel>

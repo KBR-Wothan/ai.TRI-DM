@@ -4,11 +4,17 @@
            xmlns:d="using:Aitri.Dialogs"
            x:Class="Aitri.Dialogs.PatternPrompt"
            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="440">
-  <!-- Num+ / Num−: Muster abfragen; Enter wendet an, Esc bricht ab -->
+  <!-- Num+ / Num−: Muster abfragen; Enter wendet an, Esc bricht ab. Mit eingerichteter KI zusätzlich „Beschreiben (KI)“: Beschreibung,
+       Enter erzeugt das Muster (bearbeitbar im Musterfeld), darunter Wartehinweis bzw. Meldung oder Erklärung und Trefferzahl -->
   <Border Classes="overlay" Padding="12,10">
     <StackPanel Spacing="8">
       <TextBlock x:Name="Heading" FontWeight="SemiBold" />
+      <CheckBox x:Name="DescribeToggle" IsVisible="False" Content="{l:Tr '_Beschreiben (KI)'}" />
+      <TextBox x:Name="DescribeInput" IsVisible="False" AutomationProperties.Name="{l:Tr 'Beschreibung'}"
+               PlaceholderText="{l:Tr 'Welche Dateien? z. B. alle Rechnungen von 2024 – Eingabe: Muster erzeugen'}" />
       <TextBox x:Name="Pattern" AutomationProperties.Name="{l:Tr 'Muster'}" />
+      <TextBlock x:Name="KiNote" IsVisible="False" TextWrapping="Wrap" />
+      <TextBlock x:Name="HitsBlock" IsVisible="False" Classes="muted" />
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Mehrere Muster mit ; trennen, z. B. *.pdf;*.docx. Eingabe: anwenden · Esc: abbrechen'}" />
     </StackPanel>

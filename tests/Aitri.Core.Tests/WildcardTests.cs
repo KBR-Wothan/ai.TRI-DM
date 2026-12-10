@@ -25,5 +25,18 @@ namespace Aitri.Core.Tests
             Assert.False(WildcardPattern.IsMatch("README", "*.txt"));
             Assert.False(WildcardPattern.IsMatch("README", "?*.*?"));
         }
+
+        // für das Suchfeld des Mehrfach-Umbenennens: dieselben Treffer als regulärer Ausdruck (ganzer Name)
+        [Fact]
+        public void ToRegex_MatchesTheSameNames()
+        {
+            string[] names = { "a.pdf", "A.PDF", "b.docx", "README", ".gitignore", "x.pdf.bak", "ab.txt", "a.txt", "(1)+.pdf", "a.pdf\n" };
+            foreach (string p in new[] { "*.pdf;*.DOCX", "?.txt", "*.*", "readme", "(1)+*", "*.pdf.*", " ; " })
+            {
+                var re = new System.Text.RegularExpressions.Regex(WildcardPattern.ToRegex(p),
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                foreach (string n in names) Assert.True(WildcardPattern.IsMatch(n, p) == re.IsMatch(n), p + " / " + n);
+            }
+        }
     }
 }

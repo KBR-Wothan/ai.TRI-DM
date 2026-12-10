@@ -61,8 +61,8 @@ namespace Aitri
 
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
-        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Liefert die bestätigte
-        /// Vorschau ohne Konflikte.
+        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Mit eingerichteter KI auch
+        /// Muster aus Sprache im Suchfeld und Umbenennen nach Beispiel. Liefert die bestätigte Vorschau ohne Konflikte.
         /// </summary>
         public async Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
         {
@@ -72,7 +72,7 @@ namespace Aitri
             var names = new HashSet<string>(_rt.Ws.Active.Active.View.AllNames(), fs.NameComparer);
             bool Exists(string target)
                 => FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
-            var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store));
+            var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store), Ki);
             return await _window.ShowOverlayAsync(dialog) as IReadOnlyList<RenameRow>;
         }
 
@@ -178,11 +178,15 @@ namespace Aitri
             return await _window.ShowOverlayAsync(menu) as string;
         }
 
-        /// <summary>Num+ / Num−: Muster abfragen; Vorgabe ist das zuletzt benutzte (anfangs "*.*").</summary>
+        /// <summary>
+        /// Num+ / Num−: Muster abfragen; Vorgabe ist das zuletzt benutzte (anfangs "*.*"). Mit eingerichteter KI auch aus einer Beschreibung
+        /// (<see cref="PatternPrompt"/>); Beispiele und Trefferzahl aus den sichtbaren Dateinamen des aktiven Panels (aus dem Speicher).
+        /// </summary>
         public async Task<string?> AskPatternAsync(bool mark)
         {
             string title = mark ? L.T("Markieren nach Muster") : L.T("Markierung nach Muster aufheben");
-            if (await _window.ShowOverlayAsync(new PatternPrompt(title, _lastPattern)) is not string pattern || string.IsNullOrWhiteSpace(pattern))
+            string[] files = _rt.Ws.Active.Active.View.Visible.Where(i => !i.IsParent && !i.Entry.IsDir).Select(i => i.Entry.Name).ToArray();
+            if (await _window.ShowOverlayAsync(new PatternPrompt(title, _lastPattern, files, Ki)) is not string pattern || string.IsNullOrWhiteSpace(pattern))
                 return null;
             _lastPattern = pattern.Trim();
             return _lastPattern;

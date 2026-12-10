@@ -650,3 +650,25 @@
 971	The AI suggests {0}. Run it now?
 972	{0} entries
 973	The AI's answer is contradictory: “{0}” does not belong to the action “{1}”.
+974	Matches in the preview: {0} of {1} names
+975	Rule applied – it reproduces all {0} examples. The rows changed by hand stay as they are until they are reset (F2, clear the field).
+976	{0} of {1} files in the panel match
+977	The value “{0}” in the AI's answer is too long.
+978	The AI's pattern is too long.
+979	The AI suggests a regular expression – only wildcards (* ? ;) are possible here.
+980	The AI found no suitable pattern: {0}
+981	The AI did not suggest a pattern.
+982	The AI's pattern is invalid: only names with * and ?, several separated by ; – no paths.
+983	Without examples the rule cannot be checked.
+984	The AI's rule is unusable: “{0}” contains a path separator.
+985	The AI's template is invalid: {0}
+986	The AI's rule is unusable: it cannot know date and time ([D], [T]).
+987	“{0}” → expected “{1}”, got “{2}”
+988	The AI's rule does not reproduce all examples – not applied:
+989	Descri_be (AI)
+990	Description of the search pattern
+991	What should be found? e.g. date at the start of the name – Enter: create pattern
+992	Derive ru_le (AI)
+993	Derive the rule from at least 2 rows changed by hand (F2) – it is only applied if it reproduces all examples
+994	Description
+995	Which files? e.g. all invoices from 2024 – Enter: create pattern

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using static Aitri.KiAnswer;
 
 namespace Aitri
 {
@@ -49,7 +50,7 @@ namespace Aitri
         /// <summary>Höchstens so viele Aktionen in einem Plan.</summary>
         public const int MaxActions = 10;
 
-        const int MaxExtensionLength = 32, MaxNameLength = 255, MaxShownLength = 60;
+        const int MaxExtensionLength = 32, MaxNameLength = 255;
 
         const string Filter = @"filter", Mark = @"mark", Unmark = @"unmark", Sort = @"sort", Command = @"command";
 
@@ -137,23 +138,12 @@ If the sentence cannot be expressed with these actions, return an empty ""action
                 problem = null;
                 return plan;
             }
-            catch (BadAnswerException e)
+            catch (KiAnswerException e)
             {
                 problem = e.Message;
                 return null;
             }
         }
-
-        /// <summary>Die Antwort taugt nicht; die Meldung ist übersetzt und für den Nutzer bestimmt.</summary>
-        sealed class BadAnswerException(string message) : Exception(message);
-
-        static BadAnswerException Malformed() => new(L.T("Die Antwort der KI hat nicht das erwartete Format."));
-
-        static BadAnswerException Missing(string field) => new(L.F("In der Antwort der KI fehlt die Angabe „{0}“.", field));
-
-        static BadAnswerException Invalid(string field) => new(L.F("Die Angabe „{0}“ in der Antwort der KI ist ungültig.", field));
-
-        static BadAnswerException Implausible(string why) => new(L.F("Die Antwort der KI ist unplausibel: {0}", why));
 
         static PalettePlan ParsePlan(JsonElement json, CommandRegistry registry, CultureInfo c)
         {
@@ -166,7 +156,7 @@ If the sentence cannot be expressed with these actions, return an empty ""action
             if (list.ValueKind != JsonValueKind.Array) throw Invalid(@"actions");
             int count = list.GetArrayLength();
             if (count == 0)
-                throw new BadAnswerException(summary.Length > 0
+                throw new KiAnswerException(summary.Length > 0
                     ? L.F("Die KI hat keine passende Aktion gefunden: {0}", summary)
                     : L.T("Die KI hat keine Aktion vorgeschlagen."));
             if (count > MaxActions) throw Implausible(L.F("{0} Aktionen (höchstens {1}).", count, MaxActions));
@@ -193,11 +183,11 @@ If the sentence cannot be expressed with these actions, return an empty ""action
                 Filter or Mark or Unmark => [@"criteria"],
                 Sort => [@"sortKey", @"descending"],
                 Command => [@"commandId"],
-                _ => throw new BadAnswerException(L.F("Die KI schlägt eine unbekannte Aktion vor: {0}", Shown(type))),
+                _ => throw new KiAnswerException(L.F("Die KI schlägt eine unbekannte Aktion vor: {0}", Shown(type))),
             };
             foreach (JsonProperty p in a.EnumerateObject())
                 if (p.Name != @"type" && !own.Contains(p.Name) && p.Value.ValueKind != JsonValueKind.Null)
-                    throw new BadAnswerException(L.F("Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.", p.Name, type));
+                    throw new KiAnswerException(L.F("Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.", p.Name, type));
             switch (type)
             {
                 case Filter:
@@ -208,13 +198,13 @@ If the sentence cannot be expressed with these actions, return an empty ""action
                     string key = RequiredString(a, @"sortKey");
                     foreach (var k in SortKeys)
                         if (k.Key == key) return new SortAction(k.Sort, OptionalBool(a, @"descending") ?? false);
-                    throw new BadAnswerException(L.F("Die KI schlägt eine unbekannte Sortierung vor: {0}", Shown(key)));
+                    throw new KiAnswerException(L.F("Die KI schlägt eine unbekannte Sortierung vor: {0}", Shown(key)));
                 case Command:
                     string id = RequiredString(a, @"commandId");
-                    if (Find(registry, id) == null) throw new BadAnswerException(L.F("Die KI schlägt einen unbekannten Befehl vor: {0}", Shown(id)));
+                    if (Find(registry, id) == null) throw new KiAnswerException(L.F("Die KI schlägt einen unbekannten Befehl vor: {0}", Shown(id)));
                     return new CommandAction(id);
                 default:
-                    throw new BadAnswerException(L.F("Die KI schlägt eine unbekannte Aktion vor: {0}", Shown(type)));
+                    throw new KiAnswerException(L.F("Die KI schlägt eine unbekannte Aktion vor: {0}", Shown(type)));
             }
         }
 
@@ -264,45 +254,6 @@ If the sentence cannot be expressed with these actions, return an empty ""action
             return list.Count == 0 ? null : list;
         }
 
-        /// <summary>Jedes Feld nur einmal und nur aus <paramref name="allowed"/>.</summary>
-        static void CheckFields(JsonElement o, string[] allowed)
-        {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (JsonProperty p in o.EnumerateObject())
-            {
-                if (!allowed.Contains(p.Name)) throw new BadAnswerException(L.F("Die Antwort der KI enthält ein unbekanntes Feld: {0}", Shown(p.Name)));
-                if (!seen.Add(p.Name)) throw Invalid(p.Name);
-            }
-        }
-
-        static JsonElement Required(JsonElement o, string name)
-            => o.TryGetProperty(name, out JsonElement v) && v.ValueKind != JsonValueKind.Null ? v : throw Missing(name);
-
-        static string RequiredString(JsonElement o, string name)
-        {
-            JsonElement v = Required(o, name);
-            if (v.ValueKind != JsonValueKind.String) throw Invalid(name);
-            string s = v.GetString()!;
-            return s.Length == 0 ? throw Missing(name) : s;
-        }
-
-        static string? OptionalString(JsonElement o, string name)
-        {
-            if (!o.TryGetProperty(name, out JsonElement v) || v.ValueKind == JsonValueKind.Null) return null;
-            return v.ValueKind == JsonValueKind.String ? v.GetString() : throw Invalid(name);
-        }
-
-        static bool? OptionalBool(JsonElement o, string name)
-        {
-            if (!o.TryGetProperty(name, out JsonElement v) || v.ValueKind == JsonValueKind.Null) return null;
-            return v.ValueKind switch
-            {
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                _ => throw Invalid(name),
-            };
-        }
-
         /// <summary>Ganze Zahl ≥ 0 (Byte).</summary>
         static long? OptionalSize(JsonElement o, string name)
         {
@@ -317,19 +268,6 @@ If the sentence cannot be expressed with these actions, return an empty ""action
             string? s = OptionalString(o, name);
             if (s == null) return null;
             return DateTime.TryParseExact(s, @"yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d) ? d : throw Invalid(name);
-        }
-
-        /// <summary>Text aus der Antwort für eine Meldung: einzeilig, ohne Steuerzeichen, gekürzt.</summary>
-        static string Shown(string? s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            var sb = new StringBuilder(Math.Min(s.Length, MaxShownLength + 1));
-            foreach (char ch in s)
-            {
-                if (sb.Length == MaxShownLength) return sb.ToString().TrimEnd() + @"…";
-                sb.Append(char.IsControl(ch) ? ' ' : ch);
-            }
-            return sb.ToString().Trim();
         }
 
         // ---- Zusammenfassung ----
@@ -362,20 +300,11 @@ If the sentence cannot be expressed with these actions, return an empty ""action
         /// </summary>
         static JsonElement BuildSchema()
         {
-            static JsonObject Obj(JsonObject properties) => new()
-            {
-                [@"type"] = @"object",
-                [@"additionalProperties"] = false,
-                [@"required"] = new JsonArray(properties.Select(p => (JsonNode?)JsonValue.Create(p.Key)).ToArray()),
-                [@"properties"] = properties,
-            };
             static JsonObject OrNull(JsonObject schema, string description) => new()
             {
                 [@"anyOf"] = new JsonArray(schema, new JsonObject { [@"type"] = @"null" }),
                 [@"description"] = description,
             };
-            static JsonObject Type(string type) => new() { [@"type"] = type };
-            static JsonArray Strings(IEnumerable<string> values) => new(values.Select(v => (JsonNode?)JsonValue.Create(v)).ToArray());
 
             JsonObject criteria = Obj(new JsonObject
             {
@@ -400,8 +329,7 @@ If the sentence cannot be expressed with these actions, return an empty ""action
                 [@"summary"] = new JsonObject { [@"type"] = @"string", [@"description"] = @"One short sentence describing the plan." },
                 [@"actions"] = new JsonObject { [@"type"] = @"array", [@"items"] = action },
             });
-            using var doc = JsonDocument.Parse(root.ToJsonString());
-            return doc.RootElement.Clone();
+            return Freeze(root);
         }
     }
 }

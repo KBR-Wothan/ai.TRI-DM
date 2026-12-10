@@ -29,6 +29,9 @@ namespace Aitri
 
         RenameTemplate(Part[] parts) => _parts = parts;
 
+        /// <summary>Enthält die Vorlage Datum oder Zeit (<c>[D]</c>, <c>[T]</c>)?</summary>
+        public bool UsesDateOrTime => Array.Exists(_parts, p => p.Kind is Kind.Date or Kind.Time);
+
         /// <summary>Zerlegt die Vorlage; unbekannter Baustein oder „[“ ohne „]“ → <see cref="FormatException"/> mit übersetzter Meldung.</summary>
         public static RenameTemplate Parse(string template)
         {
