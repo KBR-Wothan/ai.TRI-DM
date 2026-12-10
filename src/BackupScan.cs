@@ -100,17 +100,25 @@ namespace ToxArchiv
             }
         }
 
-        /// <summary>Letzter Ordnername; bei Kollision "Name (2)", "Name (3)" …</summary>
+        /// <summary>Letzter Ordnername; bei Kollision "Name (2)", "Name (3)" … Nie "." oder ".." (R26).</summary>
         public static string SourceName(string sourceRoot, IEnumerable<string> taken)
         {
             string root = (sourceRoot ?? "").TrimEnd('\\', '/');
             string name = Path.GetFileName(root);
+            // "D:\Daten\Fotos\." oder "…\Fotos\..": der Name des Ordners, auf den der Pfad zeigt. Sonst zeigte der Ordner
+            // der Quelle am Ziel auf die Zielwurzel oder darüber.
+            if (name.Length > 0 && name.Trim().Trim('.').Length == 0)
+            {
+                try { root = Path.GetFullPath(root).TrimEnd('\\', '/'); }
+                catch (Exception) { root = ""; }
+                name = Path.GetFileName(root);
+            }
             if (string.IsNullOrEmpty(name))
             {
                 // Laufwerkswurzel "D:" oder Freigabe ohne Namen
                 name = Regex.Replace(root, "[\\\\/:?*\"<>|]+", "").Trim();
-                if (name.Length == 0) name = "Quelle";
             }
+            if (name.Trim().Trim('.').Length == 0) name = "Quelle";
             var set = new HashSet<string>(taken ?? new string[0], StringComparer.OrdinalIgnoreCase);
             string cand = name;
             for (int i = 2; set.Contains(cand); i++) cand = name + " (" + i + ")";
