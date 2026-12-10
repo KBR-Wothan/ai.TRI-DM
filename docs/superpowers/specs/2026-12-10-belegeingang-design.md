@@ -273,7 +273,7 @@ Zusätzlich hat der Job ein Feld **„Hinweise für die KI“** (Freitext), z. B
 ### 5.9 Datenschutz und Kosten
 
 - **Was gesendet wird**, zeigt das Job-Fenster dauerhaft und die Nachfrage vor dem ersten Lauf: „An *Anbieter* gehen: Text der gescannten Dokumente (höchstens N Seiten) bzw. Seitenbilder, die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.“
-- Der Anbieter ist je Job wählbar (KI-Grundlage). Mit einem **lokalen Modell** verlässt nichts den Rechner; das Job-Fenster sagt das dann so.
+- Der Anbieter ist je Job wählbar (KI-Grundlage). Mit einem **lokalen Modell** (als „lokal“ eingerichtet und mit einer Adresse im eigenen Rechner bzw. Netz) bleiben die Daten im eigenen Rechner bzw. Netz; das Job-Fenster sagt das dann so. Eine Zustimmung gilt nur für das Ziel des Anbieters (Art und Adresse), für das sie gegeben wurde.
 - Vollständige Pfade der Archivwurzel (Laufwerk, Benutzerordner) gehen nicht mit, nur Pfade relativ zur Wurzel.
 - **Kosten:** Verbrauch je Lauf im Protokoll und in der Verbrauchsanzeige der KI-Grundlage. Ist das Monatslimit erreicht, stoppt der Lauf vor Schritt 4; die Dateien bleiben texterkannt im Transferordner, die Meldung am Infobereich-Symbol sagt es.
 - Ohne KI (kein Schlüssel, kein Netz, Limit): Schritte 2 und 3 laufen weiter, die Dateien warten im Transferordner; in der Vorschlagsliste lassen sie sich von Hand benennen und ablegen (mit Ordnerauswahl und der Absenderliste als Hilfe).
