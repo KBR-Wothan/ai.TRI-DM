@@ -86,18 +86,117 @@ namespace Aitri.Documents.Tests
                 Ascii(Helvetica),
             }, "");
 
-        /// <summary>Seitenbaum mit <paramref name="kids"/> Verweisen auf dieselbe Seite.</summary>
-        public static byte[] ManyPages(int kids)
+        /// <summary>
+        /// Seitenbaum mit <paramref name="kids"/> Verweisen auf dieselbe Seite; /Count wie angegeben (sonst ehrlich). Mit
+        /// <paramref name="indirect"/> steht das Kids-Feld in einem eigenen Objekt (/Kids 4 0 R).
+        /// </summary>
+        public static byte[] ManyPages(int kids, int? count = null, bool indirect = false)
         {
-            var sb = new StringBuilder("<< /Type /Pages /Kids [", kids * 6 + 64);
-            for (int i = 0; i < kids; i++) sb.Append("3 0 R ");
-            sb.Append($"] /Count {kids} >>");
-            return Build(new[]
+            var array = new StringBuilder("[", kids * 6 + 8);
+            for (int i = 0; i < kids; i++) array.Append("3 0 R ");
+            array.Append(']');
+            var objects = new List<byte[]>
             {
                 Ascii("<< /Type /Catalog /Pages 2 0 R >>"),
-                Ascii(sb.ToString()),
+                Ascii($"<< /Type /Pages /Kids {(indirect ? "4 0 R" : array.ToString())} /Count {count ?? kids} >>"),
                 Ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"),
+            };
+            if (indirect) objects.Add(Ascii(array.ToString()));
+            return Build(objects, "");
+        }
+
+        /// <summary>
+        /// Seitenbaum in einem Objektstrom (mit Querverweis-Strom): Objekt 3 (Seiten, <paramref name="kids"/> Verweise, /Count 1) und 4
+        /// (Seite) stehen im Objektstrom 2, komprimiert oder ohne Filter.
+        /// </summary>
+        public static byte[] PageTreeInObjectStream(int kids, bool compressed)
+        {
+            var pages = new StringBuilder("<< /Type /Pages /Kids [", kids * 6 + 64);
+            for (int i = 0; i < kids; i++) pages.Append("4 0 R ");
+            pages.Append("] /Count 1 >>");
+            string page = "<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] >>";
+            string header = $"3 0 4 {pages.Length + 1} ";
+            byte[] data = Ascii(header + pages + "\n" + page);
+            byte[] stored = compressed ? Flate(data, 1) : data;
+            var ms = new MemoryStream();
+            void Put(string s) => ms.Write(Ascii(s));
+            Put("%PDF-1.5\n");
+            long o1 = ms.Length;
+            Put("1 0 obj\n<< /Type /Catalog /Pages 3 0 R >>\nendobj\n");
+            long o2 = ms.Length;
+            Put($"2 0 obj\n<< /Type /ObjStm /N 2 /First {header.Length} {(compressed ? "/Filter /FlateDecode " : "")}/Length {stored.Length} >>\nstream\n");
+            ms.Write(stored);
+            Put("\nendstream\nendobj\n");
+            long o5 = ms.Length;
+            // Querverweis-Strom: Typ (1 Byte), Feld 2 (4 Byte), Feld 3 (2 Byte)
+            var rows = new MemoryStream();
+            void Row(int type, long f2, int f3)
+            {
+                rows.WriteByte((byte)type);
+                for (int k = 3; k >= 0; k--) rows.WriteByte((byte)(f2 >> (8 * k)));
+                rows.WriteByte((byte)(f3 >> 8));
+                rows.WriteByte((byte)f3);
+            }
+            Row(0, 0, 65535);
+            Row(1, o1, 0);
+            Row(1, o2, 0);
+            Row(2, 2, 0);
+            Row(2, 2, 1);
+            Row(1, o5, 0);
+            byte[] xref = rows.ToArray();
+            Put($"5 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 1 0 R /Length {xref.Length} >>\nstream\n");
+            ms.Write(xref);
+            Put($"\nendstream\nendobj\nstartxref\n{o5}\n%%EOF\n");
+            return ms.ToArray();
+        }
+
+        /// <summary>
+        /// Eine Seite mit dem Inhalt <paramref name="pageContent"/> und Formularen (Fm1, Fm2, … als Objekte 6, 7, …), die sich gegenseitig
+        /// aufrufen können; Schrift F1 (Objekt 5) ist Helvetica.
+        /// </summary>
+        public static byte[] Forms(string pageContent, params string[] forms)
+        {
+            string xobjects = string.Join(" ", forms.Select((_, k) => $"/Fm{k + 1} {6 + k} 0 R"));
+            string resources = $"<< /Font << /F1 5 0 R >> /XObject << {xobjects} >> >>";
+            var objects = new List<byte[]>
+            {
+                Ascii("<< /Type /Catalog /Pages 2 0 R >>"),
+                Ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+                Ascii($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources {resources} /Contents 4 0 R >>"),
+                Stream("", Encoding.Latin1.GetBytes(pageContent)),
+                Ascii(Helvetica),
+            };
+            foreach (string form in forms)
+                objects.Add(Stream($"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources {resources}", Encoding.Latin1.GetBytes(form)));
+            return Build(objects, "");
+        }
+
+        /// <summary>Eine Seite mit Text in einer TrueType-Schrift, deren Programm (FontFile2) LZW-kodiert ist: <paramref name="codes"/> Einzelzeichen.</summary>
+        public static byte[] LzwFont(int codes)
+            => Build(new[]
+            {
+                Ascii("<< /Type /Catalog /Pages 2 0 R >>"),
+                Ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+                Ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"),
+                Stream("", Ascii("BT /F1 12 Tf 40 780 Td (Hallo Welt, das ist ein Test mit genug Zeichen fuer die Textebene) Tj ET")),
+                Ascii("<< /Type /Font /Subtype /TrueType /BaseFont /Foo /FirstChar 32 /LastChar 32 /Widths [500] /FontDescriptor 6 0 R >>"),
+                Ascii("<< /Type /FontDescriptor /FontName /Foo /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 7 0 R >>"),
+                Stream($"/Length1 {codes} /Filter /LZWDecode", LzwLiterals(codes)),
             }, "");
+
+        /// <summary>LZW (EarlyChange 1) aus <paramref name="n"/> Einzelzeichen-Codes: jeder gibt ein Byte aus und legt (ab dem zweiten) einen Eintrag an.</summary>
+        public static byte[] LzwLiterals(int n)
+        {
+            var bits = new BitWriter();
+            int count = 258, codeBits = 9;
+            for (int i = 0; i < n; i++)
+            {
+                bits.Write('a' + i % 26, codeBits);
+                if (i > 0) count++;
+                codeBits = count >= 2047 ? 12 : count >= 1023 ? 11 : count >= 511 ? 10 : 9;
+            }
+            bits.Write(257, codeBits);
+            return bits.ToArray();
         }
 
         /// <summary>Zlib-Daten (wie FlateDecode) von <paramref name="count"/> Wiederholungen von <paramref name="chunk"/>, ohne alles im Speicher zu halten.</summary>

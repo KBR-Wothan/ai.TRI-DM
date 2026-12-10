@@ -86,6 +86,27 @@ namespace Aitri.Documents.Tests
 
             var e = await Assert.ThrowsAsync<FsException>(() => Read(path, maxChars: 100));
             Assert.Equal(FsError.Other, e.Error);
+            Assert.Equal(TooMuchData, e.Message);
+        }
+
+        [Fact]
+        public async Task Docx_Emoji_FallbackReadWhenChoiceHasNoText()
+        {
+            // wie Word 2016+: Emoji als Symbol (mc:Choice ohne Text) und als Zeichen in der Ersatzfassung
+            string path = P("emoji.docx");
+            using (var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document))
+            {
+                MainDocumentPart main = doc.AddMainDocumentPart();
+                using var w = new StreamWriter(main.GetStream(FileMode.Create), new UTF8Encoding(false));
+                w.Write("""
+                    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                      xmlns:w16se="http://schemas.microsoft.com/office/word/2015/wordml/symex" mc:Ignorable="w16se">
+                    <w:body><w:p><w:r><w:t xml:space="preserve">Danke </w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="w16se"><w16se:symEx w16se:font="Segoe UI Emoji" w16se:char="1F600"/></mc:Choice><mc:Fallback><w:t>😀</w:t></mc:Fallback></mc:AlternateContent></w:r><w:r><w:t xml:space="preserve"> und Gruss</w:t></w:r></w:p></w:body></w:document>
+                    """);
+            }
+
+            Assert.Equal("Danke 😀 und Gruss", (await Read(path)).Text);
         }
 
         [Fact]
@@ -268,7 +289,155 @@ namespace Aitri.Documents.Tests
             Assert.Equal(2, m.PagesTotal);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Pdf_FakeCount_HugePageTree_ClearError(bool indirect)
+        {
+            // 1 Mio. Verweise, /Count behauptet 1 (PDFium glaubt /Count); das Kids-Feld direkt oder als eigenes Objekt
+            string path = Write("count.pdf", TestPdfs.ManyPages(1_000_000, count: 1, indirect: indirect));
+
+            Measured m = await Measure(path);
+
+            Assert.Equal(TooMuchData, m.Error?.Message);
+            AssertBounded(m);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Pdf_PageTreeInObjectStream_ClearError(bool compressed)
+        {
+            // ein ordentlicher Seitenbaum im Objektstrom wird gelesen …
+            DocumentContent small = await Read(Write("objstm-klein.pdf", TestPdfs.PageTreeInObjectStream(3, compressed)));
+            Assert.Equal(3, small.PagesTotal);
+
+            // … einer mit 1 Mio. Verweisen nicht
+            Measured m = await Measure(Write("objstm.pdf", TestPdfs.PageTreeInObjectStream(1_000_000, compressed)));
+
+            Assert.Equal(TooMuchData, m.Error?.Message);
+            AssertBounded(m);
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public async Task Pdf_FormCalledManyTimes_ClearError(int levels)
+        {
+            // ein Formular mit 1.000 Zeichen 2.000-mal aufgerufen; verschachtelt: 100 × 100 Aufrufe eines Formulars mit 200 Zeichen
+            byte[] pdf = levels == 1
+                ? TestPdfs.Forms(Repeat("q /Fm1 Do Q\n", 2_000), Text(1_000))
+                : TestPdfs.Forms(Repeat("q /Fm1 Do Q\n", 100), Repeat("q /Fm2 Do Q\n", 100), Text(200));
+            Measured m = await Measure(Write("formular.pdf", pdf));
+
+            Assert.Equal(TooMuchData, m.Error?.Message);
+            AssertBounded(m);
+
+            // ein Formular, das ein paar Mal aufgerufen wird, liefert seinen Text
+            DocumentContent ok = await Read(Write("formular-ok.pdf", TestPdfs.Forms(Repeat("q /Fm1 Do Q\n", 3), Text(60))));
+            Assert.Contains(new string('a', 60), ok.Text);
+        }
+
+        static string Repeat(string s, int n) => string.Concat(Enumerable.Repeat(s, n));
+
+        static string Text(int letters) => $"BT /F1 1 Tf 0 0 Td ({new string('a', letters)}) Tj ET";
+
+        [Fact]
+        public async Task Pdf_LzwFontProgram_BoundedMemory()
+        {
+            // Schriftprogramm aus 4 Mio. LZW-Einzelzeichen (6 MB): PdfPigs eigene Tabelle legte je Code einen Eintrag an
+            Measured m = await Measure(Write("lzw-schrift.pdf", TestPdfs.LzwFont(4_000_000)));
+
+            AssertBounded(m);
+        }
+
+        [Fact]
+        public void Lzw_SameOutputAsPdfPig()
+        {
+            var empty = new UglyToad.PdfPig.Tokens.DictionaryToken(
+                new System.Collections.Generic.Dictionary<UglyToad.PdfPig.Tokens.NameToken, UglyToad.PdfPig.Tokens.IToken>());
+            foreach (byte[] input in new[] { TestPdfs.LzwBomb(1_000), TestPdfs.LzwLiterals(10_000), TestPdfs.LzwBomb(10) })
+            {
+                byte[] expected = new UglyToad.PdfPig.Filters.LzwFilter().Decode(input.ToArray(), empty, UglyToad.PdfPig.Filters.DefaultFilterProvider.Instance, 0).ToArray();
+                Assert.Equal(expected, Lzw.Decode(input, null, long.MaxValue));
+            }
+            Assert.Null(Lzw.Decode(TestPdfs.LzwBomb(1_000), null, 1_000));   // Grenze
+        }
+
+        [Fact]
+        public async Task Pdf_OnePageOverBudget_OtherPagesRead()
+        {
+            // Seite 1 eine Rechnung, Seite 2 mit 2,2 MB Pfaden (über dem Budget einer Seite)
+            string paths = Repeat("10 10 m 20 20 l S\n", 2_200_000 / 18);
+            string path = Write("zwei.pdf", TestPdfs.Pages(
+                ("BT /F1 12 Tf 40 780 Td (Rechnung der Muster GmbH vom 3. Mai 2026 ueber 120 Euro, zahlbar bis Ende Mai) Tj ET", "/Font << /F1 3 0 R >>"),
+                (paths, "")));
+
+            Measured m = await Measure(path, maxChars: IDocumentReader.DefaultMaxChars);
+
+            Assert.Null(m.Error);
+            Assert.Contains("Rechnung der Muster GmbH", m.Content!.Text);
+            Assert.False(m.Content.TextLayerMissing);
+            Assert.Equal(2, m.Content.PagesTotal);
+            AssertBounded(m);
+        }
+
+        [Fact]
+        public async Task Pdf_PdfiumMissing_TextRead_ImagesClearError()
+        {
+            var reader = new DocumentReader(_fs) { SimulateMissingPdfium = true };
+            Task<DocumentContent> ReadWithout(string path) => reader.ReadAsync(path, 5, IDocumentReader.DefaultMaxChars, true, TestContext.Current.CancellationToken);
+
+            // Text kommt weiter über PdfPig
+            string text = Write("ohne-pdfium.pdf", TestPdfs.Pages(
+                ("BT /F1 12 Tf 40 780 Td (Rechnung der Muster GmbH vom 3. Mai 2026 ueber 120 Euro, zahlbar bis Ende Mai) Tj ET", "/Font << /F1 3 0 R >>")));
+            DocumentContent c = await ReadWithout(text);
+            Assert.Contains("Rechnung der Muster GmbH", c.Text);
+            Assert.Equal(1, c.PagesTotal);
+
+            // Seitenbilder wären nötig: klare Meldung statt „beschädigt“
+            string scan = Write("ohne-pdfium-scan.pdf", TestPdfs.OnePage("0 0 0 rg 0 700 595 142 re f", ""));
+            var e = await Assert.ThrowsAsync<FsException>(() => ReadWithout(scan));
+            Assert.Equal("Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.", e.Message);
+
+            // die Seitenzahl begrenzt auch ohne PDFium-Vorprüfung
+            string tree = Write("ohne-pdfium-baum.pdf", TestPdfs.ManyPages(1_000_000, count: 1));
+            Assert.Equal(TooMuchData, (await Assert.ThrowsAsync<FsException>(() => ReadWithout(tree))).Message);
+        }
+
         // ---------- Bilder ----------
+
+        [Fact]
+        public async Task Image_LargeJpeg_DecodedScaledDown()
+        {
+            // Kopf eines Kamerafotos mit 8000 × 7000 (56 Mio. Bildpunkte): verkleinert dekodiert (1/4) liegt es unter der Grenze
+            byte[] jpeg = Jpeg(Bitmap(64, 56, (c, w, h) => c.DrawRect(0, 0, w, h / 2f, Black)));
+            string path = Write("kamera.jpg", WithJpegSize(jpeg, 8000, 7000));
+
+            using SKBitmap bmp = DecodePng(Assert.Single((await Read(path)).PageImages));
+
+            Assert.Equal(1600, bmp.Width);
+            Assert.Equal(1400, bmp.Height);
+        }
+
+        /// <summary>Setzt Breite und Höhe im SOF-Kopf (Daten bleiben die eines kleinen Bildes: das Dekodieren endet „unvollständig“).</summary>
+        static byte[] WithJpegSize(byte[] jpeg, int width, int height)
+        {
+            byte[] b = (byte[])jpeg.Clone();
+            for (int i = 2; i + 9 < b.Length;)
+            {
+                if (b[i] != 0xFF) break;
+                int marker = b[i + 1], length = b[i + 2] << 8 | b[i + 3];
+                if (marker is 0xC0 or 0xC1 or 0xC2)
+                {
+                    b[i + 5] = (byte)(height >> 8); b[i + 6] = (byte)height;
+                    b[i + 7] = (byte)(width >> 8); b[i + 8] = (byte)width;
+                    return b;
+                }
+                i += 2 + length;
+            }
+            throw new InvalidOperationException("kein SOF");
+        }
 
         [Fact]
         public async Task Image_TooManyPixels_ClearError()

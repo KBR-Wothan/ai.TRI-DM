@@ -13,27 +13,39 @@ using UglyToad.PdfPig.Exceptions;
 
 namespace Aitri
 {
+    /// <summary>Seitenbilder wären nötig, aber die native PDFium-Bibliothek fehlt.</summary>
+    sealed class PdfiumMissingException() : Exception(@"pdfium missing");
+
     public sealed partial class DocumentReader
     {
         /// <summary>PDFs mit mehr Seiten werden abgelehnt (PdfPig legt beim Öffnen den ganzen Seitenbaum an).</summary>
         public const int MaxPdfPages = 50_000;
 
+        /// <summary>Testhaken: PDFium verhält sich, als fehle die native Bibliothek (wie in einem Bau ohne sie).</summary>
+        internal bool SimulateMissingPdfium { get; init; }
+
         /// <summary>PDFium (Seitenbilder, Seitenzahl vorab) gibt es für Windows, macOS und Linux (native Dateien aus bblanchon.PDFium.*).</summary>
         [SupportedOSPlatformGuard(@"windows"), SupportedOSPlatformGuard(@"macos"), SupportedOSPlatformGuard(@"linux")]
         static bool HasPdfium => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
 
+        enum PageState { Read, Failed, Unchecked, OverBudget }
+
         /// <summary>
-        /// Text der ersten <paramref name="maxPages"/> Seiten mit PdfPig, Datenströme begrenzt (<see cref="PdfBudget"/>). Eine Seite, die PdfPig
-        /// nicht lesen kann, fällt weg; kann PdfPig die ganze Datei nicht lesen, PDFium aber schon, kommen (auf Wunsch) nur Seitenbilder.
+        /// Text der ersten <paramref name="maxPages"/> Seiten mit PdfPig, begrenzt durch <see cref="PdfBudget"/>. Eine Seite über dem Budget
+        /// oder mit einem Fehler von PdfPig fällt weg, der Text der übrigen bleibt. Seitenbilder (auf Wunsch, wenn Text fehlt) nur von Seiten,
+        /// deren Inhalt die Prüfung bestanden hat. Kann PdfPig die ganze Datei nicht lesen, PDFium aber schon, kommen nur Seitenbilder.
         /// </summary>
-        static DocumentContent ReadPdf(byte[] data, int maxPages, int maxChars, bool images, CancellationToken ct)
+        DocumentContent ReadPdf(byte[] data, int maxPages, int maxChars, bool images, CancellationToken ct)
         {
-            // Seitenzahl vorab mit PDFium: ein riesiger Seitenbaum kostet dort kaum Speicher, in PdfPig sehr viel
-            int? counted = HasPdfium ? PdfiumPageCount(data) : null;
+            var pdfium = new PdfiumAccess(!SimulateMissingPdfium && HasPdfium);
+            // Seitenzahl vorab mit PDFium (nach /Count) und der Seitenbaum nach der Zahl seiner Verweise, bevor PdfPig ihn anlegt
+            int? counted = pdfium.PageCount(data);
             if (counted > MaxPdfPages) throw new DocumentLimitException();
             var budget = new PdfBudget();
+            budget.PageTree.ScanFile(data);
             var sb = new StringBuilder();
-            int letters = 0, total, pages;
+            var states = new List<PageState>();
+            int letters = 0, total;
             try
             {
                 var options = new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, FilterProvider = new LimitedFilterProvider(budget) };
@@ -42,61 +54,104 @@ namespace Aitri
                 doc.AddPageFactory<PageCheck>(new PageCheckFactory(doc.Structure, budget));
                 total = doc.NumberOfPages;
                 if (total > MaxPdfPages) throw new DocumentLimitException();
-                pages = Math.Min(maxPages, total);
-                for (int i = 1; i <= pages; i++)
+                for (int i = 1; i <= Math.Min(maxPages, total); i++)
                 {
                     // genug Text: die übrigen Seiten werden nicht mehr gebraucht
                     if (sb.Length >= maxChars && letters >= MinTextChars) break;
                     ct.ThrowIfCancellationRequested();
-                    budget.StartPage();
-                    string text;
-                    try
-                    {
-                        doc.GetPage<PageCheck>(i);
-                        text = ContentOrderTextExtractor.GetText(doc.GetPage(i)).Trim();
-                    }
-                    catch (Exception e) when (Skippable(e, budget)) { continue; }   // diese Seite nicht, die übrigen schon
-                    if (budget.Exceeded) budget.Fail();
+                    (PageState state, string text) = ReadPage(doc, i, budget);
+                    if (budget.Exceeded) budget.FailDocument();
+                    states.Add(state);
                     if (text.Length == 0) continue;
                     if (sb.Length > 0) sb.Append("\n\n");
                     sb.Append(text);
                     foreach (char c in text) if (!char.IsWhiteSpace(c)) letters++;
                 }
             }
-            catch (Exception e) when (Skippable(e, budget) && images && HasPdfium && counted > 0)
+            catch (Exception e) when (Skippable(e, budget) && images && pdfium.Available && counted > 0)
             {
-                return new DocumentContent("", RenderPages(data, Math.Min(maxPages, counted.Value), ct), counted.Value, true);
+                // PdfPig kann die Datei nicht lesen, PDFium schon: nur Seitenbilder (ohne Prüfung des Inhalts – PdfPig fehlt dafür)
+                var first = new List<int>();
+                for (int i = 0; i < Math.Min(MaxPageImages, Math.Min(maxPages, counted.Value)); i++) first.Add(i);
+                List<byte[]> only = pdfium.Render(data, first, ct);
+                if (only.Count == 0) throw new InvalidDataException();
+                return new DocumentContent("", only, counted.Value, true);
             }
-            if (budget.Exceeded) budget.Fail();
+            if (budget.Exceeded) budget.FailDocument();
             bool missing = letters < MinTextChars;
-            IReadOnlyList<byte[]> pageImages = missing && images && HasPdfium ? RenderPages(data, pages, ct) : [];
+            var renderable = new List<int>();
+            for (int i = 0; i < states.Count && renderable.Count < MaxPageImages; i++)
+            {
+                // nur geprüfte Seiten; PDFium kennt nur so viele Seiten, wie /Count angibt
+                if (states[i] is PageState.Read or PageState.Failed && i < (counted ?? int.MaxValue)) renderable.Add(i);
+            }
+            IReadOnlyList<byte[]> pageImages = missing && images && renderable.Count > 0 ? pdfium.Render(data, renderable, ct) : [];
+            // nichts Brauchbares und mindestens eine Seite zu groß: das sagen, statt ein leeres Ergebnis zu liefern
+            if (letters == 0 && pageImages.Count == 0 && states.Contains(PageState.OverBudget)) throw new DocumentLimitException();
             return new DocumentContent(Truncate(sb.ToString(), maxChars), pageImages, total, missing);
         }
 
-        /// <summary>Ein Fehler von PdfPig, nach dem der Weg über PDFium (oder die nächste Seite) offen bleibt – nicht bei Grenzen und Kennwort.</summary>
-        static bool Skippable(Exception e, PdfBudget budget)
-            => !budget.Exceeded && e is not (OperationCanceledException or DocumentLimitException or OutOfMemoryException or PdfDocumentEncryptedException);
-
-        /// <summary>Seitenzahl nach PDFium; null, wenn PDFium die Datei nicht öffnen kann (dann entscheidet PdfPig). Kennwort → Ausnahme.</summary>
-        [SupportedOSPlatform(@"windows"), SupportedOSPlatform(@"macos"), SupportedOSPlatform(@"linux")]
-        static int? PdfiumPageCount(byte[] pdf)
+        /// <summary>Eine Seite: erst die Prüfung des Inhalts (Budget), dann der Text. Fehler und Grenzen betreffen nur diese Seite.</summary>
+        static (PageState, string) ReadPage(PdfDocument doc, int number, PdfBudget budget)
         {
-            try { return Conversion.GetPageCount(pdf); }
-            catch (PdfPasswordProtectedException) { throw; }
-            catch (PdfException) { return null; }
+            budget.StartPage();
+            try { doc.GetPage<PageCheck>(number); }
+            catch (Exception e) when (e is PageLimitException || (budget.PageExceeded && Skippable(e, budget))) { return (PageState.OverBudget, ""); }
+            catch (Exception e) when (Skippable(e, budget)) { return (PageState.Unchecked, ""); }   // ungeprüft: weder Text noch Bild
+            if (budget.PageExceeded) return (PageState.OverBudget, "");
+            try
+            {
+                string text = ContentOrderTextExtractor.GetText(doc.GetPage(number)).Trim();
+                return budget.PageExceeded ? (PageState.OverBudget, "") : (PageState.Read, text);
+            }
+            catch (Exception e) when (e is PageLimitException || (budget.PageExceeded && Skippable(e, budget))) { return (PageState.OverBudget, ""); }
+            catch (Exception e) when (Skippable(e, budget)) { return (PageState.Failed, ""); }   // geprüft, nur PdfPig scheitert: Bild möglich
         }
 
-        /// <summary>Die ersten Seiten (höchstens <see cref="MaxPageImages"/> und <paramref name="pages"/>) als PNG.</summary>
-        [SupportedOSPlatform(@"windows"), SupportedOSPlatform(@"macos"), SupportedOSPlatform(@"linux")]
-        static List<byte[]> RenderPages(byte[] pdf, int pages, CancellationToken ct)
+        /// <summary>Ein Fehler von PdfPig, nach dem der Weg über PDFium (oder die nächste Seite) offen bleibt – nicht bei Grenzen der Datei und Kennwort.</summary>
+        static bool Skippable(Exception e, PdfBudget budget)
+            => !budget.Exceeded && e is not (OperationCanceledException or DocumentLimitException or OutOfMemoryException
+                or PdfDocumentEncryptedException or PdfiumMissingException);
+
+        /// <summary>
+        /// Zugriff auf PDFium. Fehlt die native Bibliothek (anderer Bau, anderes System), gilt PDFium als nicht vorhanden: die Seitenzahl kommt
+        /// dann nur von PdfPig, Seitenbilder enden mit <see cref="PdfiumMissingException"/>.
+        /// </summary>
+        sealed class PdfiumAccess(bool available)
         {
-            var list = new List<byte[]>();
-            for (int i = 0; i < Math.Min(MaxPageImages, pages); i++)
+            [SupportedOSPlatformGuard(@"windows"), SupportedOSPlatformGuard(@"macos"), SupportedOSPlatformGuard(@"linux")]
+            public bool Available { get; private set; } = available && HasPdfium;
+
+            /// <summary>Seitenzahl nach PDFium; null ohne PDFium oder wenn PDFium die Datei nicht öffnen kann. Kennwort → Ausnahme.</summary>
+            public int? PageCount(byte[] pdf)
             {
-                ct.ThrowIfCancellationRequested();
-                list.Add(RenderPage(pdf, i));
+                if (!Available) return null;
+                try { return Conversion.GetPageCount(pdf); }
+                catch (PdfPasswordProtectedException) { throw; }
+                catch (PdfException) { return null; }
+                catch (Exception e) when (IsMissing(e)) { Available = false; return null; }
             }
-            return list;
+
+            /// <summary>Die Seiten <paramref name="indexes"/> (ab 0) als PNG.</summary>
+            public List<byte[]> Render(byte[] pdf, List<int> indexes, CancellationToken ct)
+            {
+                if (!Available) throw new PdfiumMissingException();
+                var list = new List<byte[]>();
+                try
+                {
+                    foreach (int i in indexes)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        try { list.Add(RenderPage(pdf, i)); }
+                        catch (PdfException) { }   // diese Seite kann PDFium nicht darstellen: ohne ihr Bild
+                    }
+                }
+                catch (Exception e) when (IsMissing(e)) { Available = false; throw new PdfiumMissingException(); }
+                return list;
+            }
+
+            static bool IsMissing(Exception e) => e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
+                || (e is TypeInitializationException t && t.InnerException is { } inner && IsMissing(inner));
         }
 
         /// <summary>
