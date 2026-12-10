@@ -215,7 +215,7 @@ namespace Aitri.Core.Tests
                 Assert.Equal(kv.Value, File.ReadAllBytes(dst));
                 Assert.False(File.Exists(src), src);
                 // je Datei: Teildatei auf den Datenträger geschrieben, dann unter dem endgültigen Namen, erst danach die Quelle gelöscht
-                string part = FileCopier.PartPath(Path.GetDirectoryName(dst)!, Path.GetFileName(dst));
+                string part = FileCopier.PartPath(Path.GetDirectoryName(dst)!, Path.GetFileName(dst), job.Id);
                 int flush = r.IndexOf("Flush", part), rename = r.IndexOf(nameof(IFileSystem.Rename), part), delete = r.IndexOf(nameof(IFileSystem.DeleteFile), src);
                 Assert.True(flush >= 0 && flush < rename && rename < delete, $"{kv.Key}: Flush {flush}, Rename {rename}, Löschen {delete}");
             }

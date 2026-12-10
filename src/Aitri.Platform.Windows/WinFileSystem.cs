@@ -87,6 +87,8 @@ namespace Aitri.Platform.Windows
         static extern bool SetThreadErrorMode(uint mode, out uint old);
         [DllImport(K32, SetLastError = true)]
         static extern bool GetFileInformationByHandle(SafeFileHandle h, out BY_HANDLE_FILE_INFORMATION info);
+        [DllImport(K32, SetLastError = true)]
+        static extern bool FlushFileBuffers(SafeFileHandle h);
 
         [StructLayout(LayoutKind.Sequential, Pack = 4)]
         struct BY_HANDLE_FILE_INFORMATION
@@ -239,6 +241,22 @@ namespace Aitri.Platform.Windows
             // ohne MOVEFILE_COPY_ALLOWED: über Laufwerksgrenzen scheitert es (Fehler 17), kopiert wird nie heimlich
             uint flags = (replace ? MOVEFILE_REPLACE_EXISTING : 0) | (durable ? MOVEFILE_WRITE_THROUGH : 0);
             if (!MoveFileExW(Lp(from), Lp(to), flags)) throw WinErrors.Make(Err(), from);
+            // MOVEFILE_WRITE_THROUGH sichert eine reine Umbenennung nicht überall zu (SMB/Samba: Sache des Servers): Ordner nachschieben
+            if (durable && FsPath.Parent(to) is { } dir) FlushDirectory(dir);
+        }
+
+        /// <summary>
+        /// Schreibt die Einträge eines Ordners (z. B. eine eben erfolgte Umbenennung) bestmöglich auf den Datenträger: Ordner mit
+        /// Backup-Semantik öffnen, FlushFileBuffers. Scheitert das (nicht unterstützt, keine Rechte, kein Ordner), bleibt es still bei dem,
+        /// was das Umbenennen schon zugesichert hat. True = geleert.
+        /// </summary>
+        internal static bool FlushDirectory(string dir)
+        {
+            using SafeFileHandle h = CreateFileW(Lp(dir), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero,
+                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+            if (h.IsInvalid) return false;
+            if (!GetFileInformationByHandle(h, out BY_HANDLE_FILE_INFORMATION info) || (info.dwFileAttributes & ATTR_DIRECTORY) == 0) return false;
+            return FlushFileBuffers(h);
         }
 
         public bool IsSameFile(string a, string b)

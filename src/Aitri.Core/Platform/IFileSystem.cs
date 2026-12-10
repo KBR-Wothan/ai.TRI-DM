@@ -34,8 +34,10 @@ namespace Aitri
 
         /// <summary>
         /// Benennt innerhalb eines Laufwerks um (auch nur Groß-/Kleinschreibung). Mit replace wird eine vorhandene Datei ersetzt.
-        /// Mit durable kehrt der Aufruf erst zurück, wenn die Umbenennung auf dem Datenträger steht (Windows: MOVEFILE_WRITE_THROUGH) –
-        /// Verschieben braucht das, bevor es die Quelle löscht.
+        /// Mit durable wird die Umbenennung mit Durchschreiben angefordert und danach der Zielordner bestmöglich auf den Datenträger
+        /// geschrieben (Windows: MOVEFILE_WRITE_THROUGH, dann FlushFileBuffers auf den Ordner) – Verschieben verlangt das, bevor es die
+        /// Quelle löscht. Zugesichert ist es nur so weit, wie das Dateisystem es unterstützt: lokal (NTFS) ja, auf einem Netzlaufwerk
+        /// (SMB/Samba) entscheidet der Server. Deshalb löscht das Programm nie eine Teildatei, die es nicht selbst angelegt hat.
         /// </summary>
         void Rename(string from, string to, bool replace, bool durable = false);
 

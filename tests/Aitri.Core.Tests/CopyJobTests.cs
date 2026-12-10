@@ -326,19 +326,19 @@ namespace Aitri.Core.Tests
         // ---------- Teildatei, Abbruch ----------
 
         [Fact]
-        public async Task PartFile_IsHiddenWhileWriting_StalePartIsReplaced()
+        public async Task PartFile_NamedPerJob_IsHiddenWhileWriting()
         {
             using var t = new TempTree();
             string a = t.File("quelle/a.bin", TempTree.Random(2_200_000, 3));
             string ziel = t.Dir("ziel");
-            string part = Path.Combine(ziel, ".a.bin.aitri-part");
-            File.WriteAllText(part, "Rest eines Absturzes");
-            File.SetAttributes(part, FileAttributes.Hidden);
             var (fs, p) = Faulty();
+            var job = new CopyJob(p, Req([a], ziel));
+            string part = FileCopier.PartPath(ziel, "a.bin", job.Id);
+            Assert.Equal(Path.Combine(ziel, ".a.bin." + job.Id.ToString("N").Substring(0, 8) + ".aitri-part"), part);
             FileAttributes? seen = null;
             fs.OnWrite = n => { if (n == 1) seen = File.GetAttributes(part); };
 
-            var job = await Run(new CopyJob(p, Req([a], ziel)), new ScriptedPrompt());
+            await Run(job, new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.NotNull(seen);
@@ -346,6 +346,61 @@ namespace Aitri.Core.Tests
             Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(Path.Combine(ziel, "a.bin")));
             Assert.False(File.GetAttributes(Path.Combine(ziel, "a.bin")).HasFlag(FileAttributes.Hidden));
             Assert.Empty(TempTree.PartFiles(ziel));
+        }
+
+        /// <summary>
+        /// Teildateien, die dieser Auftrag nicht angelegt hat, bleiben unangetastet – sie können das einzige Exemplar sein (NAS verliert nach
+        /// einem Verschieben den Strom, bevor die Umbenennung auf der Platte steht). Das gilt für das alte Namensschema, für einen anderen
+        /// Auftrag und sogar für dieselbe Kennung: die Kopie nimmt dann einen eigenen Namen.
+        /// </summary>
+        [Fact]
+        public async Task PartFile_ForeignLeftoverOfSameName_SurvivesCopy()
+        {
+            using var t = new TempTree();
+            string a = t.File("quelle/a.bin", TempTree.Random(2_200_000, 3));
+            string ziel = t.Dir("ziel");
+            var (fs, p) = Faulty();
+            var job = new CopyJob(p, Req([a], ziel));
+            byte[] onlyCopy = TempTree.Random(1000, 9);
+            string[] leftovers =
+            {
+                Path.Combine(ziel, ".a.bin.aitri-part"),                    // altes Schema
+                FileCopier.PartPath(ziel, "a.bin", Guid.NewGuid()),         // anderer Auftrag
+                FileCopier.PartPath(ziel, "a.bin", job.Id),                 // gleiche Kennung, aber nicht von diesem Auftrag angelegt
+            };
+            foreach (string f in leftovers)
+            {
+                File.WriteAllBytes(f, onlyCopy);
+                File.SetAttributes(f, FileAttributes.Hidden);
+            }
+
+            await Run(job, new ScriptedPrompt());
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(Path.Combine(ziel, "a.bin")));
+            foreach (string f in leftovers) Assert.Equal(onlyCopy, File.ReadAllBytes(f));
+            Assert.Equal(leftovers.Order(StringComparer.OrdinalIgnoreCase), TempTree.PartFiles(ziel).Order(StringComparer.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Die eigene Teildatei eines gescheiterten Versuchs ließ sich nicht entfernen: beim Wiederholen im selben Auftrag wird sie ersetzt.</summary>
+        [Fact]
+        public async Task PartFile_OwnLeftoverFromFailedAttempt_ReplacedOnRetry()
+        {
+            using var t = new TempTree();
+            byte[] data = TempTree.Random(2_200_000, 5);
+            string a = t.File("quelle/a.bin", data);
+            string ziel = t.Dir("ziel");
+            var (fs, p) = Faulty();
+            fs.OnWrite = n => { if (n == 1) throw new FsException(FsError.NetworkUnreachable, a, "Netz weg"); };
+            fs.FailAt(nameof(IFileSystem.DeleteFile), 1, FsError.InUse);       // die eigene Teildatei bleibt nach dem Fehler liegen
+            var prompt = new ScriptedPrompt().Error(ErrorAnswer.Retry);
+
+            var job = await Run(new CopyJob(p, Req([a], ziel)), prompt);
+
+            Assert.Equal(data, File.ReadAllBytes(Path.Combine(ziel, "a.bin")));
+            Assert.Empty(TempTree.PartFiles(ziel));
+            Assert.Equal(2, fs.Calls(nameof(IFileSystem.DeleteFile)));             // gescheitertes Aufräumen, dann Ersetzen beim Wiederholen
+            Assert.Equal(JobState.DoneWithIssues, job.State);                      // Hinweis aus dem gescheiterten Aufräumen
         }
 
         [Fact]
