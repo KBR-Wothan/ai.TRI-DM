@@ -26,7 +26,7 @@ namespace ToxArchiv.Tests
         public void Dispose()
         {
             L.Init(lang);
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             dir.Dispose();
         }
@@ -34,7 +34,7 @@ namespace ToxArchiv.Tests
         BackupJob MakeJob(params string[] targets)
         {
             var j = new BackupJob { Name = "Test" };
-            j.Sources.Add(src);
+            j.AddSource(src);
             int n = 0;
             foreach (string t in targets) j.Targets.Add(new BackupTarget { Name = "Z" + (++n), Path = t });
             JobStore.Save(new List<BackupJob> { j });
@@ -119,6 +119,31 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void Cli_Job_AppendsHistoryLine()
+        {
+            string z1 = Path.Combine(dir.Path, "z1"), z2 = Path.Combine(dir.Path, "z2");
+            Directory.CreateDirectory(z1); Directory.CreateDirectory(z2);
+            dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
+            var job = MakeJob(z1, z2);
+            string o;
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z1"));
+            var h = RunHistory.Read(job.Id, job.Targets[0].Id);
+            Assert.Single(h);
+            Assert.Equal(RunKind.Regular, h[0].Kind);
+            Assert.Equal(RunResult.Ok, h[0].Result);
+            Assert.Equal(1, h[0].New);
+            Assert.True(File.Exists(h[0].LogPath));
+            Assert.Contains(h[0].LogPath, o);
+            Assert.Empty(RunHistory.Read(job.Id, job.Targets[1].Id));   // Z2 lief nicht
+
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z1", "dryrun=1"));
+            Assert.Equal(new[] { RunKind.Regular, RunKind.DryRun }, RunHistory.Read(job.Id, job.Targets[0].Id).Select(e => e.Kind).ToArray());
+            Assert.Equal(RunKind.Regular, RunHistory.LastReal(job.Id, job.Targets[0].Id).Kind);
+            Assert.Equal(0, Cli("Test", out o, "ziel=Z1", "full=1"));
+            Assert.Equal(RunKind.Full, RunHistory.LastReal(job.Id, job.Targets[0].Id).Kind);
+        }
+
+        [Fact]
         public void Cli_RcloneMissing_Returns4()
         {
             string z1 = Path.Combine(dir.Path, "z1");
@@ -191,12 +216,38 @@ namespace ToxArchiv.Tests
         {
             string z = Path.Combine(dir.Path, "leer");
             Directory.CreateDirectory(z);
+            var t = new BackupTarget { Name = "Z", Path = z };
             var r = SampleReport();
             r.Result = RunResult.TargetUnreachable;
-            Assert.Null(BackupLog.WriteTarget(r, z));
+            Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
             r.Result = RunResult.Ok; r.DryRun = true;
-            Assert.Null(BackupLog.WriteTarget(r, z));
+            Assert.Null(BackupLog.WriteTarget(r, t));
+            Assert.Empty(Directory.GetFileSystemEntries(z));
+        }
+
+        // Spiegel: am Ziel Korrigiertes steht im Protokoll (beide Sprachen); das Protokoll bleibt lokal
+        [Fact]
+        public void Log_Corrected_Listed_MirrorWritesNoTargetCopy()
+        {
+            var r = SampleReport();
+            Assert.DoesNotContain("korrigiert", BackupLog.Format(r));
+            r.Corrected = 2;
+            r.CorrectedRels.AddRange(new[] { "Docs/a.txt", "Docs/x.txt" });
+            string de = BackupLog.Format(r);
+            Assert.Contains("am Ziel korrigiert: 2\r\n", de);
+            Assert.Contains("Am Ziel korrigiert:\r\n  Docs/a.txt\r\n  Docs/x.txt\r\n", de);
+
+            L.Init("en");
+            string en = BackupLog.Format(r);
+            Assert.Contains("corrected at target: 2\r\n", en);
+            Assert.Contains("Corrected at target:\r\n  Docs/a.txt\r\n  Docs/x.txt\r\n", en);
+
+            string z = Path.Combine(dir.Path, "spiegel");
+            Directory.CreateDirectory(z);
+            var t = new BackupTarget { Name = "S", Path = z, Mode = StoreMode.Mirror };
+            r.Result = RunResult.Ok;
+            Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.Empty(Directory.GetFileSystemEntries(z));
         }
 
@@ -210,7 +261,7 @@ namespace ToxArchiv.Tests
             File.WriteAllText(Path.Combine(data, "jobs.json"), json);
             var jobs = JobStore.Load();
             Assert.Single(jobs);
-            Assert.Equal(@"D:\Archiv", jobs[0].Sources[0]);
+            Assert.Equal(@"D:\Archiv", jobs[0].Sources[0].Path);
             Assert.Equal(@"E:\Sicherung", jobs[0].Targets[0].Path);
         }
 
@@ -228,17 +279,17 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
-        public void Cli_RunAlreadyRunning_Returns13()
+        public void Cli_RunAlreadyRunning_Returns15()
         {
             string z1 = Path.Combine(dir.Path, "z1");
             Directory.CreateDirectory(z1);
             dir.Make(Path.Combine("quelle", "Docs", "a.txt"), "hallo");
-            var job = MakeJob(z1);
+            MakeJob(z1);
             string o;
             Assert.Equal(0, Cli("Test", out o));
-            string state = BackupPaths.TargetState(job.Id, job.Targets[0].Id);
-            using (new FileStream(Path.Combine(state, "lauf.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
-                Assert.Equal(13, Cli("Test", out o));
+            // ein anderer Lauf desselben Benutzers (Oberfläche oder zweites --cli job) hält die Sperre
+            using (RunLock.TryAcquire())
+                Assert.Equal(15, Cli("Test", out o));
             Assert.Equal(0, Cli("Test", out o));
         }
 
@@ -254,7 +305,7 @@ namespace ToxArchiv.Tests
             Assert.Equal(0, Cli("Test", out o));
 
             var b = new BackupJob { Name = "Zweiter" };
-            b.Sources.Add(Path.Combine(dir.Path, "quelle2", "Andere"));
+            b.AddSource(Path.Combine(dir.Path, "quelle2", "Andere"));
             b.Targets.Add(new BackupTarget { Name = "Z1", Path = z1 });
             JobStore.Save(new List<BackupJob> { a, b });
             var before = Directory.GetFiles(z1, "*", SearchOption.AllDirectories)

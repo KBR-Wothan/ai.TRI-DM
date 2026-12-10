@@ -1,0 +1,7 @@
+[
+{"Path":"Docs","Name":"Docs","Size":-1,"MimeType":"inode/directory","ModTime":"2026-11-30T09:12:44.512Z","IsDir":true,"ID":"1q2W3e4R5t6Y7u8I9o0PaSdFgHjKlZxCv"},
+{"Path":"Docs/a.pdf","Name":"a.pdf","Size":48213,"MimeType":"application/pdf","ModTime":"2026-11-30T09:13:02.117Z","IsDir":false,"Hashes":{"md5":"5d41402abc4b2a76b9719d911017c592","sha1":"aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d","sha256":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"},"ID":"1AbCdEfGhIjKlMnOpQrStUvWxYz012345"},
+{"Path":"Docs/a.pdf","Name":"a.pdf","Size":51022,"MimeType":"application/pdf","ModTime":"2026-12-01T16:40:55.903Z","IsDir":false,"Hashes":{"md5":"7d793037a0760186574b0282f2f435e7","sha1":"7c211433f02071597741e6ff5a8ea34789abbf43","sha256":"486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7"},"ID":"1ZyXwVuTsRqPoNmLkJiHgFeDcBa987654"},
+{"Path":"Docs/b.txt","Name":"b.txt","Size":12,"MimeType":"text/plain","ModTime":"2026-12-02T08:00:00Z","IsDir":false,"Hashes":{"md5":"6f5902ac237024bdd0c176cb93063dc4","sha1":"22596363b3de40b06f981fb85d82312e8c0ed511","sha256":"a948904f2f0f479b8f8197694b30184b0d2ed1c1cd2a1ec0fb85d299a192a447"},"ID":"1MnBvCxZaSdFgHjKlPoIuYtReWq135792"},
+{"Path":"Docs/a.pdf","Name":"a.pdf","Size":48213,"MimeType":"application/pdf","ModTime":"2026-11-30T09:13:02.117Z","IsDir":false,"Hashes":{"md5":"5d41402abc4b2a76b9719d911017c592","sha1":"aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d","sha256":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"},"ID":"1PlOkMiJnUhBygVtfCrdXeszWaq246801"}
+]

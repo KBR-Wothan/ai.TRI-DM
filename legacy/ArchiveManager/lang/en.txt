@@ -1015,3 +1015,428 @@
 1559	unknown format
 1560	The target folder belongs to job “{0}” ({1}) – please choose a separate target folder.
 1561	The target folder contains a backup without a job marker – please choose a separate target folder.
+1575	rclone returned an unintelligible response.
+1582	The password of the rclone configuration is not readable.
+1588	The rclone configuration could not be encrypted.
+1597	rclone failed.
+1607	The encrypted rclone configuration could not be read with the stored password.
+1608	The account could not be removed from the rclone configuration.
+1610	Login expired
+1611	Not signed in
+1612	Storage full
+1613	Blocked by the organization
+1635	Sign-in to {0} has expired - please sign in again.
+1636	The storage at {0} is full.
+1637	{0} is blocked by your organization or needs approval from an administrator.
+1638	{0} is not reachable.
+1640	Network drive
+1641	Target
+1643	Target folder is missing or not reachable: {0}
+1670	Management name at the target must not end with a space or period: {0}
+1671	This name exists more than once at the target: {0}
+1672	Sign-in to {0} is missing – please sign in again.
+1677	corrected at target: {0}
+1678	Corrected at target:
+1684	Deletion pending, the file stays at the target until the next run: {0}
+1685	The management file in the target folder is not readable: {0} ({1})
+1686	The target folder already contains a folder with the name of a source, and it is not empty: {0} – please empty it or choose another target folder.
+1689	Removing deleted files at the target …
+1690	File not deleted at the target: {0}
+1692	Folder not removed at the target: {0} ({1})
+1697	The source name “{0}” is not allowed as a folder name at the target – please remove the source from the job and add it again.
+1698	The target folder is a mirror ({0}) – please choose a separate target folder.
+1700	The target folder contains a backup with time travel ({0}) – please choose a separate target folder.
+1703	Two sources have the same name “{0}” – please remove one of them from the job and add it again.
+1704	History not written: {0}
+1708	Connected accounts
+1709	Each account is a stored sign-in with a provider and can be used for several targets. Removing a target or deleting a job keeps the sign-in.
+1710	Account
+1711	Provider
+1712	Used by
+1713	“Sign out” deletes the sign-in stored on this computer. Also revoke the access at the provider: in your account settings under connected apps (rclone).
+1714	Sign in again …
+1715	Signs the selected account in again in the browser, e.g. when the sign-in has expired or was revoked. Targets and backups stay unchanged.
+1716	Sign out
+1717	Deletes the stored sign-in of the selected account. Only for accounts that no target uses any more.
+1718	The account list is not readable:
+1719	The jobs are not readable – signing out is therefore not possible:
+1720	no target
+1721	No account connected yet. An account is created when adding a target at Dropbox, OneDrive or Google Drive.
+1722	“{0}” is not used by any target and can be signed out.
+1723	“{0}” is used by {1} target(s). To sign out, first remove these targets from their jobs.
+1724	Sign out account “{0}” ({1})?
+1725	The stored sign-in will be deleted. You can also revoke the access at the provider.
+1726	The account could not be signed out:
+1727	The account list could not be saved:
+1728	Sign in again
+1729	Sign in account
+1730	Sign-in to {0}
+1731	Next
+1732	rclone asks (original text):
+1733	The sign-in did not succeed.
+1734	Removing the started sign-in …
+1735	The started sign-in could not be removed:
+1736	Please sign in in the browser …
+1737	Please wait …
+1738	The browser shows the sign-in page of {0}. After signing in and granting access to rclone, this continues by itself.
+1739	If no browser opens or the sign-in was aborted there, choose “Cancel” here and try again.
+1740	rclone is preparing the sign-in.
+1741	rclone reports:
+1742	Yes
+1743	No
+1744	rclone's shared client ID will be retired in 2026; sign-ins with it are throttled and may then stop working.
+1745	“Yes”: continue with the shared client ID anyway. “No”: enter your own client ID and client secret here.
+1746	Your own client ID (created at the provider).
+1747	The client secret of your own client ID. It is stored encrypted.
+1748	Please choose the drive to back up to (e.g. personal or business).
+1749	rclone found this drive. Is it the right one?
+1750	rclone needs one more detail for the sign-in.
+1752	The test file could not be read back unchanged: {0}
+1753	Connection test cancelled.
+1754	Please enter a name.
+1755	The name must not contain / or \\ and must not be . or ..
+1756	The rclone configuration is not readable.
+1757	Local drive or folder
+1758	Add target
+1759	Next >
+1760	< Back
+1761	A hard disk, a USB drive or a folder on this computer.
+1762	A share on the network (NAS, server) – as a UNC path or a mapped drive.
+1763	Sign in in the browser, then choose a folder in Dropbox.
+1764	Personal or business: sign in in the browser, then choose a folder.
+1765	Sign in in the browser, then choose a folder. Your own client ID is strongly recommended.
+1766	Browse …
+1767	Sign in a new account
+1768	Account name:
+1769	The account appears under this name in the list “Connected accounts” and for further targets.
+1770	Detailed guide (English):
+1771	Advanced: use your own client ID
+1772	Only needed if you registered your own app with the provider. Otherwise rclone signs in with its built-in ID.
+1773	Client ID:
+1774	Client secret:
+1775	Stored only encrypted and never passed on a command line.
+1776	Sign in …
+1777	Continue without your own client ID anyway …
+1778	New folder …
+1779	Refresh
+1780	With time travel (recommended)
+1781	Mirror
+1782	The target always holds the current state under “aktuell”. Changed and deleted files are kept under “versionen” – older versions can be retrieved as well.
+1783	An exact read-only copy: each source is a folder directly in the target folder. Whatever is deleted in the source is deleted at the target too; there are no older versions.
+1784	A mirror is not a backup: whatever is deleted or damaged in the source will be the same in the mirror after the next run.
+1785	Tip:
+1786	Share the folder at the provider with read permission only.
+1787	The program cannot enforce read-only access at the target.
+1788	The test creates the target folder if it is missing, writes a small test file, reads it back and deletes it again. Otherwise it changes nothing at the target.
+1789	Test again
+1790	Target name:
+1791	The target appears under this name in the job, in the list and in the logs.
+1792	The provider can read the files.
+1793	Step {0} of {1}
+1794	What kind of target?
+1795	How should the files be stored at the target?
+1796	This target already belongs to this job.
+1797	Which network share?
+1798	Which folder?
+1799	Type a UNC path (e.g. \\\\nas\\backup) or choose a folder on a network drive. A drive letter is saved as a UNC path because it is not always connected.
+1800	A folder on a hard disk or USB drive. If it is missing, the connection test creates it.
+1801	Choose target folder
+1802	Saved as: {0}
+1803	Please enter a complete path, e.g. E:\\Backup or \\\\nas\\backup.
+1804	Which account at {0}?
+1805	Choose an existing account or sign in a new one.
+1806	Google: rclone's shared client ID will be retired in 2026 and is throttled. With your own client ID (once, about 10 minutes):
+1807	Create a project in the Google Cloud Console.
+1808	Enable the “Google Drive API”.
+1809	Set up the OAuth consent screen: user type “External”.
+1810	Set the publishing status to “In production” – in the status “Testing”, sign-ins silently expire after 7 days.
+1811	Under “Credentials”, create an OAuth client ID of type “Desktop app”; enter the client ID and client secret here.
+1812	No account at {0} connected yet.
+1813	Please enter a name for the account.
+1814	Please enter your own client ID – or choose “Continue without your own client ID anyway …”.
+1815	Please enter your own client ID or switch off “Advanced”.
+1816	Which folder at {0}?
+1817	Account “{0}”: choose a folder or create one with “New folder …”. The folder should be used only for this backup.
+1818	Loading …
+1819	(not readable)
+1820	Please choose a folder below the top level.
+1821	Selected folder: /{0}
+1822	New folder
+1823	Name of the new folder in /{0}:
+1824	Connection test
+1825	Testing the connection …
+1826	Connection OK.
+1827	Target folder present, test file written, read and deleted again.
+1828	The connection test failed.
+1829	Target name
+1830	Location: {0}
+1831	Storage mode: {0}
+1832	with time travel
+1833	Another target of this job already has this name.
+1834	Please enter a name for the job.
+1835	The name "{0}" is already used by another job.
+1836	The job needs at least one source.
+1837	The job needs at least one target.
+1838	The source "{0}" does not exist.
+1839	The source "{0}" is listed twice.
+1840	The target "{0}" is listed twice in this job.
+1841	The target "{0}" is inside a source of this job. The backup would back itself up there - please choose a folder outside the sources.
+1842	A source of this job is inside the target "{0}". Please choose a different target folder.
+1843	The target "{0}" is already used by the job "{1}". A target folder belongs to exactly one job.
+1844	New job
+1845	Edit job
+1846	Name:
+1847	The name of the job in the list. It may change later; the backups at the targets are not affected.
+1848	Sources
+1849	Folder at target
+1850	Add ...
+1851	Adds a folder as a source. At the target it is stored as a folder with the same name.
+1852	Remove
+1853	Takes the selected source out of the job. What then happens to its files at the target is explained in the confirmation.
+1854	Targets
+1855	Location
+1856	Storage mode
+1857	Add target ...
+1858	Starts the wizard for a new target: hard disk, network folder, Dropbox, OneDrive or Google Drive.
+1859	Takes the selected target out of the job. The files at the target itself are kept.
+1860	Rename ...
+1861	Changes the displayed name only. The location and storage mode of a saved target cannot be changed - a different location is a new target (remove and add).
+1862	No target with time travel: the job keeps no older versions. Whatever is deleted or damaged in the source is also like that at the target after the next run.
+1863	Exclusions (one pattern per line, * and ?):
+1864	Files and folders that are not backed up. One pattern per line; * stands for any number of characters, ? for one character, for example *.tmp.
+1865	Skip system junk (Thumbs.db, desktop.ini, ~$ files ...)
+1866	Skips files that Windows and Office only cache and nobody needs.
+1867	Download and back up online-only files
+1868	can take a lot of space and time
+1869	Files that a cloud folder (e.g. OneDrive) only keeps as placeholders are downloaded first. Without the tick they are skipped and not deleted at the target.
+1870	Calculate checksums
+1871	Also detects changes where size and time stayed the same. Costs some time when reading.
+1872	Provider can read
+1873	Choose source folder
+1874	The folder "{0}" is already a source of this job.
+1875	Add source
+1876	Remove the source "{0}" from the job?
+1877	Remove source
+1878	Your files will be moved to "versionen" at the target on the next run and kept there.
+1879	Your folder will be removed from the mirror on the next run.
+1880	Remove the target "{0}" from the job?
+1881	The files at the target itself are kept.
+1882	Remove target
+1883	Rename target
+1884	New name of the target:
+1885	The jobs cannot be read - nothing will be saved:
+1886	Save job
+1887	The job cannot be saved like this:
+1888	The job could not be saved:
+1895	Never backed up
+1896	OK
+1897	Warnings
+1898	Login missing
+1899	Provider storage full
+1900	Blocked by the organization
+1901	Running
+1902	Waiting
+1903	Cancelled
+1904	1 warning
+1905	{0} warnings
+1906	Sync run
+1907	Network
+1908	Local
+1909	{0} new
+1910	{0} changed
+1911	{0} deleted
+1912	{0} corrected at the target
+1913	{0} skipped
+1914	1 error
+1915	{0} errors
+1916	no changes
+1920	{0} → {1}: waiting for another run (e.g. from the command line) …
+1921	{0} → {1}: waiting …
+1922	Dry run {0} → {1}: {2}
+1923	Sync run {0} → {1}: {2}
+1924	Backing up {0} → {1}: {2}
+1925	{0} more in the queue
+1926	cancelled – the next run continues from there.
+1927	new
+1928	changed
+1929	deleted
+1930	The job ID is invalid – nothing is deleted.
+1931	The jobs cannot be read – nothing is deleted:
+1932	This job no longer exists.
+1933	The job could not be deleted:
+1934	The job is deleted, but its local state only partly: {0} ({1})
+1935	Jobs
+1936	Job / target
+1937	State
+1938	Last run
+1939	Duration
+1940	Jobs with their targets. The triangle in front of a job collapses or expands its targets.
+1941	Result of the last run (dry runs not counted) or “running”/“waiting”. The job row shows the worst state of its targets.
+1942	New …
+1943	Creates a new job: sources, targets, exclusions.
+1944	Edit …
+1945	Opens the selected job for editing (for a target row, its job).
+1946	Deletes the selected job (for a target row, its whole job) together with its local state. The backups at the targets are kept.
+1947	Back up now
+1948	Backs up now: on a job row all targets one after the other, on a target row only this target. The run is added to the queue.
+1949	Shows what a run would change – new, changed, deleted – without changing anything.
+1950	Compares the target completely with the source and fixes differences at the target. Takes longer than a regular run.
+1951	Open target
+1952	Local and network targets in Explorer (with time travel in the folder “aktuell”), cloud targets on the provider’s website.
+1953	Connected accounts …
+1954	Shows the cloud accounts with the targets that use them: sign in again or sign out.
+1955	History
+1956	Result
+1957	Changes
+1958	Queue
+1959	Job → target
+1960	Remove from queue
+1961	Removes the selected waiting run from the queue. The running one is stopped with “Cancel” in the status bar.
+1962	Check again
+1963	Reads jobs and history again and checks again whether rclone is present.
+1964	rclone, which backups need, is missing.
+1965	The program transfers all files with rclone and expects it here: {0}
+1966	Please unpack the complete program package – the folder “tools” with rclone.exe belongs next to the program. The functions under “Check” work without rclone.
+1967	The jobs cannot be read.
+1968	As long as the file cannot be read, the program neither shows nor changes jobs. A backup copy of the file helps.
+1969	Jobs – none created yet: “New …”
+1970	No target yet
+1971	1 target
+1972	{0} targets
+1973	Select a target to see its runs.
+1974	History: {0} → {1}
+1975	History: {0} (all targets)
+1976	The job has no target yet.
+1977	No runs yet.
+1978	There is no log for this run any more.
+1979	Log: {0} → {1}
+1980	Waiting for another run
+1981	No runs in the queue.
+1982	Queue ({0})
+1983	This run has already started. It can be stopped with “Cancel” in the status bar.
+1984	A check is running – please wait or cancel it.
+1985	Back up
+1986	The job has no target yet. Add targets with “Edit …”.
+1987	This run is already running or waiting in the queue.
+1988	A run of the job “{0}” is in progress. Please wait or cancel it in the status bar, then delete again.
+1989	Delete job
+1990	A backup is running outside this window (e.g. from the command line). Please try again later.
+1991	Delete job “{0}”?
+1992	The job has no target.
+1993	Its targets:
+1994	Only the job and its local state (snapshots and history) are deleted. The backups at the targets are kept.
+1996	The job “{0}” is deleted.
+1997	The backups are kept at the targets:
+1998	These target folders stay bound to the deleted job. For a new job, please choose a new folder of its own for each target.
+1999	The provider’s website could not be opened:
+2000	Opening {0} …
+2001	The target folder is not reachable or does not exist yet: {0}
+2002	A backup is running – please wait or cancel it.
+2003	Signed in to {0} again. The next run uses the new login.
+2004	Check folders for archive problems and clean them up – the areas ① to ③.
+2005	Back up jobs: targets, runs, history and queue.
+2006	Cancels the running backup – safely: the next run continues from there. Waiting runs stay in the queue.
+2007	Cancelling the backup – the program closes afterwards …
+2008	Backup running – cancel and exit?
+2009	Exit
+2010	Dry run: {0} → {1}
+2011	The dry run was cancelled.
+2012	The dry run failed:
+2013	The dry run changed nothing – neither at the target nor in the local state. “Back up now” carries out these changes.
+2014	Change
+2015	File
+2016	No planned changes determined.
+2017	No changes – the target is up to date with the source.
+2018	The log cannot be read:
+2019	Show in folder
+2020	Log …
+2021	not completed – the next run continues
+2022	planned:
+2023	1 file would be transferred as new
+2024	{0} would be transferred as new
+2025	1 changed file would be transferred
+2026	{0} changed files would be transferred
+2027	{0} deleted in the source
+2028	nothing to transfer
+2029	nothing was changed.
+2030	The cancelled run has not finished yet. Exit right away? The next run continues from there.
+2031	Compare …
+2032	Shows the sources and the current state at the selected target side by side: what is the same, what is missing, what differs. Fetches individual files from the target into a folder of your own if needed. Only on a target row; changes nothing.
+2033	Compare
+2034	Comparison: {0} → {1}
+2035	Read again  (Ctrl+R)
+2036	Reads the sources and the target again. The result is a snapshot; its time is shown to the left.
+2037	Read again
+2038	Differences only
+2039	All
+2040	Shows only what does not match (plus excluded and online-only files), and folders with differences below them.
+2041	Shows all files and folders, including identical ones.
+2042	Fetch copy …  (F5)
+2043	Copies the marked files and folders (otherwise the selected row) from the target into a folder of your choice – not into a source and not into the target. The folder structure below the current folder is kept; existing files are never overwritten.
+2044	Queue sync run
+2045	The view changes nothing. To bring the target in line with the source, queue a sync run for this target here.
+2046	(the job's sources)
+2047	No entries – the sources are empty and there is nothing at the target.
+2048	No differences – the target matches the source.
+2049	Space/Insert marks several entries.
+2050	1 entry marked
+2051	{0} entries marked
+2052	As of {0}
+2053	Reading sources and target …
+2054	Reading cancelled – the previous state is still shown.
+2055	Reading cancelled.
+2056	Please select a file or folder first (Space or Insert marks several).
+2057	Fetch copy
+2058	None of it is at the target. “Fetch copy” only fetches files that exist at the target.
+2059	Fetching 1 file ({0}) to {1} …
+2060	Fetching {0} files ({1}) to {2} …
+2061	Choose a folder for the copy (1 file, {0})
+2062	Choose a folder for the copies ({0} files, {1})
+2063	not in a source and not in the target
+2064	“Fetch copy” cancelled – nothing was stored.
+2065	Sign in again now?
+2066	“Fetch copy” failed – nothing was stored.
+2067	Sync run queued. Once it has finished, “Read again” shows the new state.
+2068	None of it could be found at the target (any more) – nothing was stored.
+2069	1 file fetched from the target to:
+2070	{0} files fetched from the target to:
+2071	Existing files were not overwritten: copies whose name was already taken have “ (2)”, “ (3)” … in their name.
+2072	Show in Explorer
+2073	Checking the target …
+2074	Source not readable: {0} ({1})
+2075	Reading target: {0} …
+2076	→ source only
+2077	← target only
+2078	⊘ excluded
+2079	☁ online only
+2080	⚠ source not readable
+2081	≠ different
+2082	= same
+2083	⚠ 1 difference
+2084	⚠ {0} differences
+2085	{0} same
+2086	{0} source only
+2087	{0} target only
+2088	{0} different
+2089	{0} excluded
+2090	{0} online only
+2091	{0} not read
+2092	Please choose a complete folder path.
+2093	The folder is inside the source “{0}”. Copies from the target do not belong in a source – please choose a folder outside the sources and the target.
+2094	The folder contains the source “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+2095	The folder is inside the target “{0}”. Please choose a folder outside the sources and the target.
+2096	The folder contains the target “{0}”. Please choose a folder outside the sources and the target, ideally a new, empty folder.
+2097	Invalid path: {0}
+2098	This folder does not exist in the job: {0}
+2099	The folder cannot be created: {0} ({1})
+2100	Fetching files from the target …
+2101	The file cannot be stored: {0} ({1})
+2102	Source: {0}
+2103	The jobs cannot be read – it was not checked whether a target of another job lies within this target: {0}
+2104	Comparison
+2105	The jobs cannot be read:
+2106	This job or this target no longer exists – the comparison view will be closed.
+2107	“Fetch copy” failed part-way. {0} file(s) are already stored completely in {1}; the others are missing.
+2108	The targets “{0}” and “{1}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+2109	The target “{0}” and the target “{1}” of the job “{2}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
+2110	The target folder contains several folders with the name of a source, differing only in upper/lower case: {0} – please merge them or choose another target folder.
