@@ -231,7 +231,7 @@ namespace Aitri.Dialogs
         {
             if (!_ready) return;
             _wantExecute = false;
-            CancelDerive();   // eine laufende Regel-Anfrage überschriebe die Änderung
+            CancelKi();   // eine laufende KI-Anfrage überschriebe die Änderung (R20)
             if (ReadOptions() != null) _preview.Schedule();   // eine ungültige Zahl: nicht rechnen, nicht ausführbar, Meldung
             else _preview.Invalidate();
             RefreshStatus();
@@ -273,10 +273,13 @@ namespace Aitri.Dialogs
             TryExecute();
         }
 
-        /// <summary>Zeigt den Stand der Vorschau (Fehler der Zahlen, Konflikte, Anzahl) und schaltet „Umbenennen“ entsprechend.</summary>
+        /// <summary>
+        /// Zeigt den Stand der Vorschau (Fehler der Zahlen, Konflikte, Anzahl) und schaltet „Umbenennen“ entsprechend – gesperrt auch, solange
+        /// auf die KI gewartet wird.
+        /// </summary>
         void RefreshStatus()
         {
-            ExecuteButton.IsEnabled = _inputError == null && _conflicts == 0 && _changed > 0;
+            ExecuteButton.IsEnabled = _inputError == null && _conflicts == 0 && _changed > 0 && !IsKiWaiting;
             if (_inputError != null) SetStatus(_inputError, error: true);
             else if (_rows.Count == 0) SetStatus("", error: false);
             else if (_conflicts > 0)
@@ -310,6 +313,7 @@ namespace Aitri.Dialogs
 
         void BeginEdit(RenameRowVm vm)
         {
+            CancelKi();   // eine späte Antwort nähme dem Bearbeiten Fokus oder Text (R20)
             if (_editing != null && !ReferenceEquals(_editing, vm)) CommitEdit(_editing, _editing.EditBox?.Text ?? "", refocus: false);
             _editing = vm;
             vm.Editing = true;
@@ -340,7 +344,7 @@ namespace Aitri.Dialogs
             vm.EditBox = null;
             if (refocus) FocusList();
             _wantExecute = false;
-            CancelDerive();   // die Beispiele haben sich geändert
+            CancelKi();   // die Beispiele haben sich geändert; ein Muster der KI überschriebe die Eingaben
             UpdateDeriveEnabled();
             if (ReadOptions() != null) _preview.Schedule();
             else _preview.Invalidate();

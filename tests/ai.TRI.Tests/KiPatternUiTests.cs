@@ -293,6 +293,8 @@ namespace Aitri.Tests
             var toggle = Ctl<CheckBox>(d, "DescribeToggle");
             var describe = Ctl<TextBox>(d, "DescribeInput");
             var search = Ctl<TextBox>(d, "SearchInput");
+            var matchCase = Ctl<CheckBox>(d, "MatchCaseBox");
+            matchCase.IsChecked = true;                                                                 // die KI meint ihr Muster ohne Groß/Klein
 
             toggle.IsChecked = true;
             Pump.Until(() => describe.IsVisible && describe.IsFocused);
@@ -306,8 +308,9 @@ namespace Aitri.Tests
             Assert.Contains("Notiz.txt", Sent(req));
             Assert.DoesNotContain(a, Sent(req), StringComparison.OrdinalIgnoreCase);
 
-            // als regulärer Ausdruck, mit Erklärung und Trefferzahl der Vorschau; die Vorschau zeigt die Wirkung
+            // als regulärer Ausdruck ohne Groß/Klein, mit Erklärung und Trefferzahl der Vorschau; die Vorschau zeigt die Wirkung
             Assert.True(Ctl<CheckBox>(d, "RegexBox").IsChecked);
+            Assert.False(matchCase.IsChecked);
             Assert.Equal("Das Datum am Anfang des Namens.", d.PatternNoteText);
             Pump.Until(() => d.PreviewCurrent && d.PatternHitsText == "Treffer in der Vorschau: 2 von 3 Namen");
             Assert.Equal(new[] { "Angebot.pdf", "Rechnung.pdf", "Notiz.txt" }, d.NewNames);                    // Panelreihenfolge (nach Name)
@@ -324,10 +327,95 @@ namespace Aitri.Tests
             Pump.Until(() => search.Text == WildcardPattern.ToRegex("*.txt"));
             Pump.Until(() => d.PreviewCurrent && d.PatternHitsText == "Treffer in der Vorschau: 1 von 3 Namen");
 
+            // Umschalter per Tastatur aus, während die Beschreibung den Fokus hat: der Fokus geht ins Suchfeld, nicht verloren
+            describe.Focus(NavigationMethod.Tab);
+            Pump.Until(() => describe.IsFocused);
+            Press(w, Key.B, PhysicalKey.B, RawInputModifiers.Alt, "b");
+            Pump.Until(() => toggle.IsChecked == false && !describe.IsVisible);
+            Pump.Until(() => search.IsFocused);
+
             // nichts umbenannt, bis der Nutzer ausführt
             Press(w, Key.Escape, PhysicalKey.Escape);
             WaitClosed(w);
             Assert.Equal(new[] { "2023-12-24 Angebot.pdf", "2024-01-05 Rechnung.pdf", "Notiz.txt" }, Files(a));
+            w.Close();
+        }
+
+        /// <summary>
+        /// R20: Während auf ein Muster gewartet wird, bricht jede Eingabe in der Regel (Feld, Kästchen) und das Bearbeiten einer Zeile von Hand
+        /// die Anfrage ab – danach überschreibt nichts das Getippte, Suchfeld und Kästchen bleiben, der Fokus bleibt, wo er ist.
+        /// </summary>
+        [AvaloniaFact]
+        public void MultiRename_PatternWhileEditing_OverwritesNothing()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+            Mark(rt, "eins.txt", "zwei.txt");
+            var d = OpenRename(w);
+            var describe = Ctl<TextBox>(d, "DescribeInput");
+            var search = Ctl<TextBox>(d, "SearchInput");
+            var regex = Ctl<CheckBox>(d, "RegexBox");
+            var name = Ctl<TextBox>(d, "NameInput");
+            Ctl<CheckBox>(d, "DescribeToggle").IsChecked = true;
+            Pump.Until(() => describe.IsVisible && describe.IsFocused);
+            w.KeyTextInput("Zahlen im Namen");
+
+            // Enter in der Beschreibung; die Anfrage wartet auf „gate“
+            void Ask(TaskCompletionSource gate, int call)
+            {
+                fake.WaitBefore = gate.Task;
+                describe.Focus(NavigationMethod.Tab);
+                Pump.Until(() => describe.IsFocused);
+                Press(w, Key.Enter, PhysicalKey.Enter);
+                Pump.Until(() => fake.Calls.Count == call && d.IsKiWaiting);
+            }
+
+            // Tippen im Namensfeld: abgebrochen; das Freigeben danach ändert weder Suchfeld noch Kästchen noch Fokus
+            var gate1 = new TaskCompletionSource();
+            Ask(gate1, 1);
+            name.Focus(NavigationMethod.Tab);
+            Pump.Until(() => name.IsFocused);
+            name.SelectionStart = name.SelectionEnd = name.CaretIndex = (name.Text ?? "").Length;
+            w.KeyTextInput("-neu");
+            Pump.Until(() => !d.IsKiWaiting && fake.Calls[0].Token.IsCancellationRequested);
+            gate1.SetResult();
+            for (int i = 0; i < 20; i++) Pump.Until(() => true);
+            Assert.Equal("[N]-neu", name.Text);
+            Assert.True(name.IsFocused);
+            Assert.Equal("", search.Text ?? "");
+            Assert.False(regex.IsChecked);
+            Assert.Null(d.PatternNoteText);
+            Pump.Until(() => d.PreviewCurrent && d.NewNames.SequenceEqual(new[] { "eins-neu.txt", "zwei-neu.txt" }));
+
+            // ein Kästchen der Regel umgeschaltet: ebenso
+            var gate2 = new TaskCompletionSource();
+            Ask(gate2, 2);
+            regex.IsChecked = true;
+            Pump.Until(() => !d.IsKiWaiting && fake.Calls[1].Token.IsCancellationRequested);
+            regex.IsChecked = false;
+            gate2.SetResult();
+            for (int i = 0; i < 20; i++) Pump.Until(() => true);
+            Assert.Equal("", search.Text ?? "");
+            Assert.False(regex.IsChecked);
+
+            // eine Zeile von Hand bearbeitet (F2): ebenso – der Name von Hand gilt, nichts landet im Suchfeld
+            var gate3 = new TaskCompletionSource();
+            Ask(gate3, 3);
+            Ctl<ListBox>(d, "PreviewList").SelectedIndex = 1;
+            d.FocusList();
+            Press(w, Key.F2, PhysicalKey.F2);
+            Pump.Until(() => !d.IsKiWaiting && fake.Calls[2].Token.IsCancellationRequested);
+            Pump.Until(() => d.EditBox is { IsFocused: true });
+            d.EditBox!.Text = "Sonder.txt";
+            gate3.SetResult();
+            for (int i = 0; i < 20; i++) Pump.Until(() => true);
+            Assert.True(d.EditBox is { IsFocused: true });
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => d.PreviewCurrent && d.NewNames.SequenceEqual(new[] { "eins-neu.txt", "Sonder.txt" }));
+            Assert.Equal("", search.Text ?? "");
+            Assert.Same(d, Overlays(w).Current);
             w.Close();
         }
 
@@ -353,12 +441,15 @@ namespace Aitri.Tests
             Assert.False(derive.IsEnabled);
             SetByHand(w, d, 2, "Urlaub-03.jpg");
             Pump.Until(() => derive.IsEnabled);
+            var execute = Ctl<Button>(d, "ExecuteButton");
+            Assert.True(execute.IsEnabled);
 
-            // Anfrage: nur die Paare (mit ihrer Stelle) und die übrigen Namen; Wartehinweis; Esc bricht ab, der Dialog bleibt
+            // Anfrage: nur die Paare (mit ihrer Stelle) und die übrigen Namen; Wartehinweis, „Umbenennen“ gesperrt; Esc bricht ab, der Dialog bleibt
             fake.Reply(Rule("Urlaub-[C]", digits: 2));
             Click(derive);
             Pump.Until(() => fake.Calls.Count == 1 && d.IsKiWaiting);
             Assert.Equal("Warte auf die KI … – Esc bricht ab", d.RuleNoteText);
+            Assert.False(execute.IsEnabled);
             KiRequest req = fake.Calls[0].Request;
             Assert.Equal((KiFeature.RenameByExample, KiData.Names), (req.Feature, req.Sends));
             string sent = Sent(req);
@@ -369,6 +460,7 @@ namespace Aitri.Tests
             Press(w, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !d.IsKiWaiting && fake.Calls[0].Token.IsCancellationRequested);
             Assert.Same(d, Overlays(w).Current);
+            Assert.True(execute.IsEnabled);
             gate.SetResult();                                                                           // eine späte Antwort ändert nichts
             for (int i = 0; i < 20; i++) Pump.Until(() => true);
             Assert.Equal("[N]", Ctl<TextBox>(d, "NameInput").Text);
