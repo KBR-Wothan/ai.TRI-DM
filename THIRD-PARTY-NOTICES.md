@@ -71,6 +71,34 @@ FreeType: `libSkiaSharp.dll` and `pdfium.dll` both contain the FreeType font eng
 named above). This software is based in part on the work of the FreeType Team (https://freetype.org). Portions of this software are
 copyright © 1996-2025 The FreeType Project (https://freetype.org). All rights reserved.
 
+## Tesseract OCR (tools/tesseract)
+
+The tool folder `tools/tesseract` of the program folder is used by the inbox function to read text from scans and photos. It is
+not built from this repository: it is the package `tesseract-5.5.5-win-x64.zip` of the tools release `tools-tesseract-5.5.5-r2`
+(https://github.com/KBR-Wothan/ai.TRI-DM/releases/tag/tools-tesseract-5.5.5-r2), built by the workflow
+`.github/workflows/build-tesseract.yml` with vcpkg as one static `tesseract.exe` (Visual C++ runtime linked statically, no
+further DLLs) from the ports listed below, plus the language data. `tools/tesseract/VERSION.txt` states the exact versions, the
+vcpkg commit and the commits of the language data. The license text of every part is part of the program folder; each file of
+the folder is named here with its full path.
+
+| Part (version) | Files in the program folder | License | License file | Source |
+|---|---|---|---|---|
+| Tesseract OCR (5.5.5) | tools/tesseract/tesseract.exe | Apache-2.0 | tools/tesseract/licenses/tesseract-copyright.txt | https://github.com/tesseract-ocr/tesseract |
+| Leptonica (1.87.0) | statically contained in tools/tesseract/tesseract.exe | BSD-2-Clause | tools/tesseract/licenses/leptonica-copyright.txt | https://github.com/DanBloomberg/leptonica |
+| libtiff (4.7.2) | statically contained in tools/tesseract/tesseract.exe | libtiff license (BSD-style) | tools/tesseract/licenses/tiff-copyright.txt | https://libtiff.gitlab.io/libtiff/ |
+| libpng (1.6.59) | statically contained in tools/tesseract/tesseract.exe | libpng-2.0 (PNG Reference Library License version 2) | tools/tesseract/licenses/libpng-copyright.txt | https://www.libpng.org/pub/png/libpng.html |
+| zlib (1.4) | statically contained in tools/tesseract/tesseract.exe | Zlib | tools/tesseract/licenses/zlib-copyright.txt | https://zlib.net |
+| libjpeg-turbo (3.2.1) | statically contained in tools/tesseract/tesseract.exe | BSD-3-Clause AND IJG | tools/tesseract/licenses/libjpeg-turbo-copyright.txt | https://libjpeg-turbo.org |
+| giflib (6.1.3) | statically contained in tools/tesseract/tesseract.exe | MIT | tools/tesseract/licenses/giflib-copyright.txt | https://giflib.sourceforge.net |
+| libwebp (1.6.0) | statically contained in tools/tesseract/tesseract.exe | BSD-3-Clause (the file also contains Google's patent grant) | tools/tesseract/licenses/libwebp-copyright.txt | https://chromium.googlesource.com/webm/libwebp |
+| OpenJPEG (2.5.4) | statically contained in tools/tesseract/tesseract.exe | BSD-2-Clause | tools/tesseract/licenses/openjpeg-copyright.txt | https://www.openjpeg.org |
+| Tesseract language data `deu`, `eng` (tessdata_best) | tools/tesseract/tessdata/deu.traineddata, tools/tesseract/tessdata/eng.traineddata | Apache-2.0 | tools/tesseract/licenses/tessdata_best-LICENSE.txt | https://github.com/tesseract-ocr/tessdata_best |
+| Tesseract orientation data `osd` (tessdata) | tools/tesseract/tessdata/osd.traineddata | Apache-2.0 | tools/tesseract/licenses/tessdata-LICENSE.txt | https://github.com/tesseract-ocr/tessdata |
+
+The version file of the package is `tools/tesseract/VERSION.txt`. Its folder `tools/tesseract/licenses` holds the license files named
+in the table, the Apache License 2.0 of Tesseract and of the language data among them. The copyright notices are those of the
+license files. The Tesseract package built for ai.TRI contains no code licensed under the GPL or LGPL.
+
 ## MIT License
 
 Applies to the packages marked "MIT" above, each with its own copyright line from the table.
