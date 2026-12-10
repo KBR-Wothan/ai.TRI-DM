@@ -80,6 +80,54 @@ namespace Aitri.Core.Tests
             s.Providers.RemoveAll(p => p.Id == "ollama");
             Assert.False(ki.IsAvailable(KiFeature.Palette));
             Assert.Equal(KiGateResult.NotConfigured, ki.Check(KiFeature.Palette, KiData.Sentence, true, null));
+
+            // kein Modell: weder in der Route noch beim Anbieter, und nicht Anthropic (keine Vorgabe) → nicht eingerichtet, nichts gesendet
+            s.Providers.Add(new KiProviderConfig { Id = "lmstudio", Name = "LM Studio", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "http://localhost:1234/v1", IsLocal = true });
+            s.Routes[KiFeature.Palette] = new KiRoute { ProviderId = "lmstudio" };
+            new KiGate(s, Store(), Ledger()).Confirm(Consent(KiFeature.Palette, KiData.Sentence, provider: "lmstudio"));
+            Assert.False(ki.IsAvailable(KiFeature.Palette));
+            Assert.Equal(KiGateResult.NotConfigured, ki.Check(KiFeature.Palette, KiData.Sentence, true, null));
+            e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendAsync(Request(KiFeature.Palette, KiData.Sentence), true, null, true, TestContext.Current.CancellationToken));
+            Assert.Equal(KiGateResult.NotConfigured, e.Result);
+            Assert.Empty(_fake.Calls);
+            s.Routes[KiFeature.Palette].Model = "qwen3";
+            Assert.True(ki.IsAvailable(KiFeature.Palette));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Palette, KiData.Sentence, true, null));
+        }
+
+        /// <summary>
+        /// Ändert sich die Route, während eine Anfrage geprüft wird, geht die Anfrage trotzdem an genau den Anbieter, der geprüft wurde – Prüfung und
+        /// Senden benutzen dasselbe einmal aufgelöste Paar aus Route und Anbieter (auch mit „eben bestätigt“).
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Service_OneProviderPerRequest_RouteChangedDuringCheck(bool confirmedNow)
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            _secrets.Set(KiService.KeyName("other"), "sk-other");
+            var s = Settings();
+            s.Providers.Add(new KiProviderConfig { Id = "other", Name = "Anderer Dienst", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "https://example.invalid/v1", DefaultModel = "fremd" });
+            s.MonthlyLimitUsd = 100m;
+            // die Uhr des Zählers wird bei der Limitprüfung gefragt – genau dann stellt „die Oberfläche“ die Route um
+            bool switched = false;
+            var ledger = new KiUsageLedger(_dir, () =>
+            {
+                if (!switched) { switched = true; s.Routes[KiFeature.Pattern].ProviderId = "other"; }
+                return DateTime.UtcNow;
+            });
+            var gate = new KiGate(s, Store(), ledger);
+            if (!confirmedNow) gate.Confirm(Consent(KiFeature.Pattern, KiData.Names | KiData.Sentence));
+            var used = new System.Collections.Generic.List<string>();
+            var ki = new KiService(s, gate, ledger, p => { lock (used) used.Add(p.Id); return _fake; }, _secrets);
+
+            _fake.Reply("{}");
+            await ki.SendAsync(Request(), true, null, confirmedNow, TestContext.Current.CancellationToken);
+
+            Assert.True(switched);
+            Assert.Equal(new[] { "claude" }, used);
+            Assert.Equal("claude-opus-5-5", Assert.Single(_fake.Calls).Model);
+            Assert.Equal("claude", Assert.Single(Ledger().Month(DateTime.UtcNow)).Provider);
         }
 
         [Fact]
