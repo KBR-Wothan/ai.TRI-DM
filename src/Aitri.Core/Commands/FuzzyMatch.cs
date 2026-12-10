@@ -35,6 +35,12 @@ namespace Aitri
             return total;
         }
 
+        /// <summary>
+        /// Ist die Wertung mindestens so gut wie ein Präfixtreffer je Suchwort? Sonst gilt der Treffer als schwach (die Palette bietet dann
+        /// zusätzlich die KI an).
+        /// </summary>
+        public static bool IsStrong(int score, string query) => score >= Prefix * Math.Max(1, Words(query).Count);
+
         static int WordScore(string q, string w, bool first)
         {
             if (w.StartsWith(q, StringComparison.Ordinal))

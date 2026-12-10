@@ -11,7 +11,8 @@ namespace Aitri
     /// <list type="bullet">
     /// <item>Druckbarer Text ohne Strg/Alt/Cmd (AltGr = Strg+Alt zählt als Text) kommt in den Filter.</item>
     /// <item>Leertaste: bei leerem Filter markieren und eine Zeile weiter (wie <c>sel.toggle</c>), sonst ein Leerzeichen in den Filter.</item>
-    /// <item>Rücktaste: bei Filter ein Zeichen löschen, sonst <see cref="TypeAheadResult.GoParent"/>. Esc leert den Filter.</item>
+    /// <item>Rücktaste: bei Filter ein Zeichen löschen, sonst <see cref="TypeAheadResult.GoParent"/>. Esc leert den Filter und den
+    /// Kriterienfilter (<see cref="DirectoryView.Criteria"/>).</item>
     /// <item>Alt+Buchstabe springt zum nächsten Eintrag mit diesem Anfangsbuchstaben, ohne zu filtern.</item>
     /// </list>
     /// Eine Taste kann als Tastendruck (<paramref name="text"/> null) und danach noch als Text ankommen (Leertaste, Num +):
@@ -32,8 +33,8 @@ namespace Aitri
                     v.SetFilter(v.Filter.Substring(0, v.Filter.Length - 1));
                     return TypeAheadResult.FilterChanged;
                 case (Mods.None, "Escape"):
-                    if (v.Filter.Length == 0) return TypeAheadResult.None;
-                    v.SetFilter("");
+                    if (v.Filter.Length == 0 && v.Criteria == null) return TypeAheadResult.None;
+                    v.ClearFilters();
                     return TypeAheadResult.FilterChanged;
             }
 

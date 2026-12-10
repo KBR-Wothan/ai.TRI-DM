@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             xmlns:v="using:Aitri.Viewer"
+             x:Class="Aitri.Views.QuickView"
+             IsVisible="False">
+  <!-- Schnellansicht: die Darstellung des Betrachters für eine Datei, bei Ordnern und leerem Cursor ein Hinweis -->
+  <Grid>
+    <v:ViewerView x:Name="Viewer" AutomationProperties.Name="{l:Tr 'Schnellansicht'}" />
+    <StackPanel x:Name="Info" IsVisible="False" Margin="16" Spacing="6" VerticalAlignment="Top"
+                AutomationProperties.Name="{l:Tr 'Schnellansicht'}">
+      <TextBlock x:Name="InfoTitleText" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource AitriForeground}" />
+      <TextBlock x:Name="InfoDetailText" TextWrapping="Wrap" Foreground="{DynamicResource AitriForeground}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

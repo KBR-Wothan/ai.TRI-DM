@@ -2,9 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Aitri
 {
+    /// <summary>
+    /// Verbindungstest eines KI-Anbieters (<see cref="IKiProvider.TestAsync"/>): nur auf ausdrückliche Nutzeraktion, umgeht den
+    /// <see cref="KiService"/> absichtlich und schickt keine Daten des Nutzers. Liefert null (in Ordnung) oder die übersetzte Meldung.
+    /// </summary>
+    public delegate Task<string?> KiConnectionTest(KiProviderConfig provider, ISecretStore secrets, string model, CancellationToken ct);
+
     /// <summary>Lage und Größe des Hauptfensters für die Sitzung: Position in Bildpunkten, Größe in geräteunabhängigen Einheiten.</summary>
     public readonly record struct WindowPlacement(double X, double Y, double Width, double Height, bool Maximized);
 
@@ -23,7 +31,7 @@ namespace Aitri
 
         /// <param name="startNotices">Hinweise aus dem Start (Einstellungsort, Tastenbelegung), übersetzt.</param>
         internal AppRuntime(Workspace ws, CommandRegistry commands, AppServices services, SettingsStore store, IPlatform platform,
-            SessionState session, bool hasSavedSession, IReadOnlyList<string> startNotices, UiJobPrompt jobPrompt)
+            SessionState session, bool hasSavedSession, IReadOnlyList<string> startNotices, UiJobPrompt jobPrompt, KiConnectionTest kiTest)
         {
             Ws = ws;
             Commands = commands;
@@ -34,6 +42,7 @@ namespace Aitri
             HasSavedSession = hasSavedSession;
             _startNotices = startNotices;
             JobPrompt = jobPrompt;
+            KiTest = kiTest;
         }
 
         public Workspace Ws { get; }
@@ -47,6 +56,9 @@ namespace Aitri
 
         /// <summary>Rückfragen der Aufträge (Konflikt, Fehler, Platz); das Hauptfenster zeigt sie als Dialoge.</summary>
         public UiJobPrompt JobPrompt { get; }
+
+        /// <summary>„Verbindung testen“ in den KI-Einstellungen (die Anbieter zum Senden bekommt nur der <see cref="KiService"/>).</summary>
+        public KiConnectionTest KiTest { get; }
 
         /// <summary>Die geladene Sitzung (Fenster, Spaltenbreiten, Bereich); die Tabs stehen danach im Arbeitsbereich.</summary>
         public SessionState Session { get; }

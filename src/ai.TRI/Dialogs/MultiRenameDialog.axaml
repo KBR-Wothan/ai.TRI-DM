@@ -1,0 +1,137 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.MultiRenameDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="900"
+           AutomationProperties.Name="{l:Tr 'Mehrfach-Umbenennen'}">
+  <d:Overlay.Styles>
+    <Style Selector="ListBox#PreviewList ListBoxItem">
+      <Setter Property="Padding" Value="14,2" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Strg+M: Regel (Namen- und Endungsvorlage, Zähler, Suchen/Ersetzen, Schreibweise, gespeicherte Vorlagen) oben, darunter die Vorschau
+       Alt → Neu → Zustand; Konflikte rot; „Neu“ lässt sich je Zeile von Hand ändern (F2). Die Regel steht in „RuleFields“, die Knöpfe
+       der Vorlagen in „TemplateButtons“: dort können später weitere Quellen und Knöpfe dazukommen. Mit eingerichteter KI: „Beschreiben (KI)“
+       unter dem Suchfeld (Muster aus Sprache, mit Erklärung und Trefferzahl) und „Regel ableiten (KI)“ unten (Umbenennen nach Beispiel);
+       mit „Namen aus dem Inhalt“ die Quelle (Vorlage | Aus dem Inhalt) und statt der Regel „ContentFields“: Vorlage der Benennung, Hinweise,
+       Absenderliste, Vorschläge holen/anhalten mit Fortschritt; die Zeilen dann mit Kästchen (abwählbar) und die Begründung unter der Liste. -->
+  <!-- Oben die Regel, in der Mitte die Vorschau, unten Zustand und Knöpfe: ist das Fenster niedrig, wird zuerst die Vorschau kürzer
+       (höchstens 200, mindestens 96 Pixel), dann der Regelteil (er lässt sich blättern, FitRules) – Knöpfe und Hilfe bleiben sichtbar. -->
+  <Border x:Name="Frame" Classes="overlay" Padding="14,12">
+    <Grid x:Name="LayoutGrid" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+      <ScrollViewer x:Name="RuleScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="8">
+        <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Mehrfach-Umbenennen'}" />
+        <TextBlock x:Name="SummaryBlock" Classes="muted" TextTrimming="CharacterEllipsis" />
+        <StackPanel x:Name="SourceRow" Orientation="Horizontal" Spacing="16" IsVisible="False">
+          <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Quelle:'}" />
+          <RadioButton x:Name="SourceRuleRadio" GroupName="RenameSource" IsChecked="True" Content="{l:Tr '_Vorlage'}" />
+          <RadioButton x:Name="SourceContentRadio" GroupName="RenameSource" Content="{l:Tr 'Aus dem Inhalt (_KI)'}" />
+        </StackPanel>
+
+        <StackPanel x:Name="RuleFields" Spacing="8">
+          <Grid ColumnDefinitions="Auto,*,Auto,160" ColumnSpacing="8">
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Name:'}" />
+            <TextBox x:Name="NameInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Namen-Vorlage'}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Endung:'}" />
+            <TextBox x:Name="ExtInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Endungs-Vorlage'}" />
+          </Grid>
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="{l:Tr 'Bausteine:'}" />
+            <Button x:Name="TokenNameButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Name [N]'}" />
+            <Button x:Name="TokenPartButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Teilname [N1-3]'}" />
+            <Button x:Name="TokenExtButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Endung [E]'}" />
+            <Button x:Name="TokenCounterButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Zähler [C]'}" />
+            <Button x:Name="TokenDateButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Datum [D]'}" />
+            <Button x:Name="TokenTimeButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr 'Ze_it [T]'}" />
+          </WrapPanel>
+          <Grid ColumnDefinitions="Auto,90,Auto,90,Auto,90,*" ColumnSpacing="8">
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Zähler: Start'}" />
+            <TextBox x:Name="StartInput" Grid.Column="1" MaxLength="9" AutomationProperties.Name="{l:Tr 'Zähler Start'}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Schritt'}" />
+            <TextBox x:Name="StepInput" Grid.Column="3" MaxLength="7" AutomationProperties.Name="{l:Tr 'Zähler Schritt'}" />
+            <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{l:Tr 'Stellen'}" />
+            <TextBox x:Name="DigitsInput" Grid.Column="5" MaxLength="2" AutomationProperties.Name="{l:Tr 'Zähler Stellen'}" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Suchen:'}" />
+            <TextBox x:Name="SearchInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Suchen'}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Ersetzen durch:'}" />
+            <TextBox x:Name="ReplaceInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Ersetzen durch'}" />
+          </Grid>
+          <Grid x:Name="DescribeRow" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="False">
+            <CheckBox x:Name="DescribeToggle" Content="{l:Tr '_Beschreiben (KI)'}" />
+            <TextBox x:Name="DescribeInput" Grid.Column="1" IsVisible="False" AutomationProperties.Name="{l:Tr 'Beschreibung des Suchmusters'}"
+                     PlaceholderText="{l:Tr 'Was soll gesucht werden? z. B. Datum am Anfang des Namens – Eingabe: Muster erzeugen'}" />
+          </Grid>
+          <TextBlock x:Name="PatternNote" IsVisible="False" TextWrapping="Wrap" />
+          <TextBlock x:Name="PatternHits" IsVisible="False" Classes="muted" />
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <CheckBox x:Name="RegexBox" Content="{l:Tr 'Regulärer _Ausdruck'}" />
+            <CheckBox x:Name="MatchCaseBox" Content="{l:Tr '_Groß/Klein beachten'}" />
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Schreibweise:'}" />
+            <ComboBox x:Name="CaseBox" MinWidth="200" AutomationProperties.Name="{l:Tr 'Schreibweise'}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,200,200,Auto" ColumnSpacing="8">
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Vorlage:'}" />
+            <ComboBox x:Name="TemplateBox" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Gespeicherte Vorlagen'}" />
+            <TextBox x:Name="TemplateNameInput" Grid.Column="2" AutomationProperties.Name="{l:Tr 'Name der Vorlage'}"
+                     PlaceholderText="{l:Tr 'Name der Vorlage'}" />
+            <StackPanel x:Name="TemplateButtons" Grid.Column="3" Orientation="Horizontal" Spacing="6">
+              <Button x:Name="LoadButton" Content="{l:Tr 'Laden'}" />
+              <Button x:Name="SaveButton" Content="{l:Tr 'Speichern'}" />
+              <Button x:Name="DeleteButton" Content="{l:Tr 'Löschen'}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="ContentFields" Spacing="8" IsVisible="False">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Vorlage:'}" />
+            <TextBox x:Name="ContentTemplateInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Vorlage der Benennung'}" />
+          </Grid>
+          <TextBlock x:Name="ContentTokensText" Classes="muted" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <TextBlock VerticalAlignment="Top" Margin="0,6,0,0" Text="{l:Tr 'Hinweise:'}" />
+            <TextBox x:Name="HintsInput" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" Height="56"
+                     AutomationProperties.Name="{l:Tr 'Hinweise für die KI'}"
+                     PlaceholderText="{l:Tr 'Hinweise für die KI, z. B. Personenkürzel: MM = Max Mustermann; Objekte: Wohnhaus, Gartenhaus'}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="SenderListButton" IsEnabled="False" Content="{l:Tr 'Ab_senderliste …'}" />
+            <Button x:Name="FetchButton" IsEnabled="False" Content="{l:Tr 'Vorschläge _holen'}"
+                    ToolTip.Tip="{l:Tr 'Liest jede Datei im Hintergrund und fragt die KI je Datei nach einem Namen – nacheinander; Esc hält an, erhaltene Vorschläge bleiben'}" />
+            <Button x:Name="StopButton" IsVisible="False" Content="{l:Tr 'Holen anhalten'}" />
+            <TextBlock x:Name="FetchProgress" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock x:Name="ContentNote" IsVisible="False" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+      </ScrollViewer>
+      <!-- Spaltenköpfe gehören zur Vorschau (sie blättern nicht mit dem Regelteil weg) -->
+      <DockPanel Grid.Row="1">
+        <Grid x:Name="HeaderRow" DockPanel.Dock="Top" ColumnDefinitions="*,*,240" Margin="14,4,14,8">
+          <TextBlock Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Bisheriger Name'}" />
+          <TextBlock Grid.Column="1" Classes="muted" FontWeight="SemiBold" Text="{l:Tr '→ Neuer Name'}" />
+          <TextBlock Grid.Column="2" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Zustand'}" />
+        </Grid>
+        <ListBox x:Name="PreviewList" MinHeight="96" MaxHeight="200" AutomationProperties.Name="{l:Tr 'Vorschau'}" />
+      </DockPanel>
+      <StackPanel x:Name="BottomPanel" Grid.Row="2" Spacing="8">
+        <TextBlock x:Name="ReasonBlock" IsVisible="False" Classes="muted" TextWrapping="Wrap" />
+        <TextBlock x:Name="StatusBlock" TextWrapping="Wrap" MinHeight="18" />
+        <TextBlock x:Name="RuleNote" IsVisible="False" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button x:Name="DeriveButton" IsVisible="False" IsEnabled="False" Margin="0,0,16,0" Content="{l:Tr 'Regel ab_leiten (KI)'}"
+                  ToolTip.Tip="{l:Tr 'Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet'}" />
+          <Button x:Name="ExecuteButton" MinWidth="130" IsDefault="True" Content="{l:Tr 'Umbenennen'}" />
+          <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+        </StackPanel>
+        <TextBlock x:Name="HelpText" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                   Text="{l:Tr 'Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen'}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</d:Overlay>

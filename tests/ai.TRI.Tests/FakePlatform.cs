@@ -13,20 +13,34 @@ namespace Aitri.Tests
     /// Die Windows-Plattform mit Ersatzstellen: <see cref="IFileSystem.Drives"/> liefert <see cref="DriveList"/> (und wartet auf
     /// <see cref="DrivesGate"/>, wie ein getrenntes Netzlaufwerk), <see cref="IShell.RunInTerminal"/> merkt sich nur den Aufruf – Tests
     /// öffnen nie ein echtes Fenster. <see cref="IShell.Recycle"/> merkt sich nur die Pfade (nichts landet im echten Papierkorb);
-    /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems.
+    /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems. Zurückholen
+    /// aus dem Papierkorb gibt es hier nicht; externe Programme und Bearbeiten werden nur aufgezeichnet (<see cref="OpenWithCalls"/>,
+    /// <see cref="Edited"/>); geschützte Werte liegen nur im Speicher.
     /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class FakePlatform : IPlatform
     {
         public FakePlatform()
         {
-            var inner = new WindowsPlatform();
-            Fs = new DrivesFs(inner.Fs, this);
-            Shell = new RecordingShell(inner.Shell, this);
+            Fs = new DrivesFs(new WinFileSystem(), this);
+            Shell = new RecordingShell(new WinShell(), this);
         }
+
+        /// <summary>
+        /// Der UI-Thread des Tests, beim Anlegen festgehalten. Die Prüfungen „auf dem UI-Thread?“ laufen auf Hintergrundthreads, auch noch
+        /// kurz nach dem Ende eines Tests (Laden, Überwachung); Dispatcher.UIThread legte dort – zwischen zwei Tests gibt es keinen – einen neuen
+        /// Dispatcher auf dem Hintergrundthread an, und das Anlegen der kopflosen Anwendung des nächsten Tests scheiterte („different thread
+        /// owns it“).
+        /// </summary>
+        internal Dispatcher Ui { get; } = Dispatcher.UIThread;
 
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
+        public ISecretStore Secrets => Memory;
+        public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+
+        /// <summary>Die geschützten Werte (nur im Speicher).</summary>
+        public MemorySecretStore Memory { get; } = new();
 
         public IReadOnlyList<DriveEntry> DriveList { get; set; } = Array.Empty<DriveEntry>();
 
@@ -50,25 +64,71 @@ namespace Aitri.Tests
         /// <summary>Gesetzt: freier Platz jedes Ordners in Byte.</summary>
         public long? FreeSpaceResult { get; set; }
 
+        /// <summary>Aufrufe externer Programme (es startet nichts).</summary>
+        public ConcurrentQueue<(string Program, string Arguments, string Path, string WorkingDir)> OpenWithCalls { get; } = new();
+
+        /// <summary>Zum Bearbeiten „geöffnete“ Pfade (es startet nichts).</summary>
+        public ConcurrentQueue<string> Edited { get; } = new();
+
+        /// <summary>Aufrufe von Enumerate, Stat und OpenRead auf dem UI-Thread ("Methode Pfad"); das Dateisystem gehört nie dorthin.</summary>
+        public ConcurrentQueue<string> FsUiThreadCalls { get; } = new();
+
+        void NoteUiThread(string method, string path)
+        {
+            if (Ui.CheckAccess()) FsUiThreadCalls.Enqueue(method + " " + path);
+        }
+
+        /// <summary>Wurde je eine Datei auf dem UI-Thread zum Lesen geöffnet?</summary>
+        public bool ReadOnUiThread { get; private set; }
+
+        /// <summary>Gesetzt: OpenRead wartet darauf (höchstens 10 s), wie eine Datei auf einem hängenden Netzlaufwerk.</summary>
+        public ManualResetEventSlim? OpenGate { get; set; }
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
             {
-                if (Dispatcher.UIThread.CheckAccess()) owner.DrivesOnUiThread = true;
+                if (owner.Ui.CheckAccess()) owner.DrivesOnUiThread = true;
                 owner.DrivesGate?.Wait(10000);
                 return owner.DriveList;
             }
 
             public StringComparer NameComparer => inner.NameComparer;
-            public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct) => inner.Enumerate(dir, ct);
-            public FileEntry? Stat(string path) => inner.Stat(path);
+            public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
+            {
+                owner.NoteUiThread("Enumerate", dir);
+                return Checked(inner.Enumerate(dir, ct), dir);
+            }
+
+            IEnumerable<FileEntry> Checked(IEnumerable<FileEntry> entries, string dir)
+            {
+                foreach (FileEntry e in entries)
+                {
+                    owner.NoteUiThread("Enumerate", dir);
+                    yield return e;
+                }
+            }
+
+            public FileEntry? Stat(string path)
+            {
+                owner.NoteUiThread("Stat", path);
+                return inner.Stat(path);
+            }
+
             public void CreateDirectory(string path) => inner.CreateDirectory(path);
             public void CreateFile(string path) => inner.CreateFile(path);
             public void Rename(string from, string to, bool replace, bool durable = false) => inner.Rename(from, to, replace, durable);
             public bool IsSameFile(string a, string b) => inner.IsSameFile(a, b);
             public void DeleteFile(string path) => inner.DeleteFile(path);
             public void DeleteEmptyDirectory(string path) => inner.DeleteEmptyDirectory(path);
-            public Stream OpenRead(string path) => inner.OpenRead(path);
+            public Stream OpenRead(string path)
+            {
+                if (owner.Ui.CheckAccess()) owner.ReadOnUiThread = true;
+                owner.NoteUiThread("OpenRead", path);
+                owner.OpenGate?.Wait(10000);
+                return inner.OpenRead(path);
+            }
+
             public Stream Create(string path, bool overwrite) => inner.Create(path, overwrite);
             public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes)
                 => inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
@@ -90,10 +150,61 @@ namespace Aitri.Tests
                 return Array.Empty<RecycleFailure>();
             }
 
+            public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
+                => throw new NotSupportedException("hier landet nichts im echten Papierkorb");
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
+
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public bool EditWithDefault(string path)
+            {
+                owner.Edited.Enqueue(path);
+                return true;
+            }
+            public void OpenWith(string program, string arguments, string path, string workingDir) => owner.OpenWithCalls.Enqueue((program, arguments, path, workingDir));
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);
             public IDirWatcher Watch(string dir) => inner.Watch(dir);
+        }
+    }
+
+    /// <summary>
+    /// Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat). Merkt sich, ob je auf dem UI-Thread gelesen oder geschrieben
+    /// wurde – die echte Ablage liest und schreibt eine Datei, das gehört nie dorthin.
+    /// </summary>
+    sealed class MemorySecretStore : ISecretStore
+    {
+        readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+        readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
+
+        /// <summary>Wurde Get oder Set je auf dem UI-Thread gerufen?</summary>
+        public bool UsedOnUiThread { get; private set; }
+
+        /// <summary>Für die Vorbereitung eines Tests: setzt einen Wert, ohne als Zugriff des Programms zu zählen.</summary>
+        public void Seed(string name, string value)
+        {
+            lock (_values) _values[name] = value;
+        }
+
+        /// <summary>Für Prüfungen eines Tests: liest einen Wert, ohne als Zugriff des Programms zu zählen.</summary>
+        public string? Peek(string name)
+        {
+            lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
+        }
+
+        public string? Get(string name)
+        {
+            if (_ui.CheckAccess()) UsedOnUiThread = true;
+            lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
+        }
+
+        public void Set(string name, string? value)
+        {
+            if (_ui.CheckAccess()) UsedOnUiThread = true;
+            lock (_values)
+            {
+                if (value == null) _values.Remove(name);
+                else _values[name] = value;
+            }
         }
     }
 }

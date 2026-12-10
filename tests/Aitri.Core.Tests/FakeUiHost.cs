@@ -74,6 +74,64 @@ namespace Aitri.Core.Tests
             return Task.FromResult(ConfirmResult);
         }
 
+        /// <summary>Rückfragen vor dem Rückgängigmachen (Aktion, Ergebnis der Vorprüfung).</summary>
+        public List<(UndoAction Action, UndoCheck Check)> UndoConfirms { get; } = new();
+        /// <summary>Antwort auf die Rückfrage vor dem Rückgängigmachen (gilt nur, wenn die Vorprüfung nichts fand); Standard: ja.</summary>
+        public bool ConfirmUndoResult { get; set; } = true;
+
+        public Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check)
+        {
+            Calls.Add(nameof(ConfirmUndoAsync));
+            UndoConfirms.Add((a, check));
+            return Task.FromResult(ConfirmUndoResult && check.CanUndo);
+        }
+
+        /// <summary>Gezeigte Verläufe (neueste zuerst).</summary>
+        public List<IReadOnlyList<(UndoAction Action, bool Undone)>> UndoPicks { get; } = new();
+        /// <summary>Im Verlauf gewählte Aktion; null = abgebrochen.</summary>
+        public UndoAction? PickUndoResult { get; set; }
+
+        public Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent)
+        {
+            Calls.Add(nameof(PickUndoAsync));
+            UndoPicks.Add(recent);
+            return Task.FromResult(PickUndoResult);
+        }
+
+        /// <summary>Gefragte Einträge des Mehrfach-Umbenennens.</summary>
+        public List<IReadOnlyList<RenameItem>> MultiRenameAsks { get; } = new();
+        /// <summary>Antwort des Mehrfach-Umbenennens auf die Einträge; Standard: abgebrochen.</summary>
+        public System.Func<IReadOnlyList<RenameItem>, IReadOnlyList<RenameRow>?> MultiRenameAnswer { get; set; } = _ => null;
+
+        public Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
+        {
+            Calls.Add(nameof(AskMultiRenameAsync));
+            MultiRenameAsks.Add(items);
+            return Task.FromResult(MultiRenameAnswer(items));
+        }
+
+        /// <summary>Geöffnete eingebaute Betrachter (Dateien des Panels, Index der gezeigten).</summary>
+        public List<(IReadOnlyList<string> Files, int Index)> ViewerOpens { get; } = new();
+
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        {
+            Calls.Add(nameof(OpenViewerAsync));
+            ViewerOpens.Add((panelFiles, index));
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Rückfragen vor dem Senden an die KI (Funktion, Datenarten, Satz, erreichtes Limit, „nicht mehr fragen“ möglich).</summary>
+        public List<(KiFeature Feature, KiData Sends, string Description, KiLimit? Limit, bool CanRemember)> KiConfirms { get; } = new();
+        /// <summary>Antwort auf die Rückfrage vor dem Senden; Standard: abbrechen.</summary>
+        public KiConsentChoice KiChoice { get; set; } = KiConsentChoice.Cancel;
+
+        public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
+        {
+            Calls.Add(nameof(ConfirmKiSendAsync));
+            KiConfirms.Add((f, sends, description, limitReached, canRemember));
+            return Task.FromResult(KiChoice);
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));

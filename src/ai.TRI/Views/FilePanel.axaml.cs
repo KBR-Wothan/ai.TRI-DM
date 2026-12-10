@@ -30,6 +30,8 @@ namespace Aitri.Views
             List.GotFocus += (_, _) => Activated?.Invoke();
             List.ItemActivated += _ => ItemActivated?.Invoke();
             List.MarksChanged += UpdateStatus;
+            List.CursorMoved += () => CursorMoved?.Invoke();
+            QuickPane.AddHandler(PointerPressedEvent, (_, _) => FocusList(), RoutingStrategies.Tunnel);
             List.DragRequested += (press, items) => DragRequested?.Invoke(press, items);
             Header.Pressed += FocusList;
             Header.SortRequested += OnSortRequested;
@@ -62,7 +64,13 @@ namespace Aitri.Views
         /// <summary>Einträge der Liste werden gezogen (siehe <see cref="FileListControl.DragRequested"/>).</summary>
         public event Action<PointerPressedEventArgs, IReadOnlyList<FileItem>>? DragRequested;
 
+        /// <summary>Der Cursor der Liste steht auf einem anderen Eintrag (Tasten, Maus, Befehle).</summary>
+        public event Action? CursorMoved;
+
         public bool ListHasFocus => List.IsFocused;
+
+        /// <summary>Die Schnellansicht dieses Panels (sichtbar nur, solange sie die Liste ersetzt).</summary>
+        public QuickView Quick => QuickPane;
 
         /// <summary>Die Dateiliste (Ziel beim Ablegen, Lage der Zeilen).</summary>
         public FileListControl FileList => List;
@@ -89,6 +97,7 @@ namespace Aitri.Views
             Header.Columns = columns;
             List.Icons = icons;
             PathLine.Init(fs);
+            QuickPane.Init(fs);
             Status.Init(fs);
             ApplySettings(settings);
         }
@@ -151,7 +160,25 @@ namespace Aitri.Views
         }
 
         /// <summary>Tastaturfokus in die Liste (macht das Panel aktiv).</summary>
-        public void FocusList() => List.Focus();
+        public void FocusList()
+        {
+            // zeigt das Panel die Schnellansicht, ist es inaktiv: Klick oder Fokuswunsch aktiviert es, und die Schnellansicht endet
+            if (QuickPane.IsVisible) Activated?.Invoke();
+            List.Focus();
+        }
+
+        /// <summary>
+        /// Schaltet die Schnellansicht dieses Panels ein oder aus: an ersetzt sie Spaltenkopf und Liste, aus gibt sie die gezeigte Datei
+        /// frei und zeigt die Liste unverändert wieder (Pfad, Cursor und Markierung gehören dem Tab).
+        /// </summary>
+        public void SetQuick(bool on)
+        {
+            if (QuickPane.IsVisible == on) return;
+            QuickPane.IsVisible = on;
+            List.IsVisible = !on;
+            Header.IsVisible = !on;
+            if (!on) QuickPane.Stop();
+        }
 
         /// <summary>Strg+L: Pfadleiste wird zur Texteingabe.</summary>
         public void BeginPathEdit() => PathLine.BeginEdit();

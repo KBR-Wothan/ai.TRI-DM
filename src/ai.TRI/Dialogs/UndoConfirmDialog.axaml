@@ -1,0 +1,28 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.UndoConfirmDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="620">
+  <!-- Rückfrage vor dem Rückgängigmachen: Aktion, Schritte, Zeit, Herkunft; mit Problemen der Vorprüfung nur „Schließen“,
+       die Problemliste blättern ↑/↓, Bild↑/Bild↓, Pos1/Ende (der Fokus bleibt auf „Schließen“) -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="HeadingBlock" FontWeight="SemiBold" />
+      <TextBlock x:Name="TitleBlock" TextWrapping="Wrap" />
+      <TextBlock x:Name="DetailBlock" Classes="muted" TextWrapping="Wrap" />
+      <!-- Hinweise der Vorprüfung, die die Rücknahme nicht verhindern (z. B. wie viele Einträge mit einem Ordner in den Papierkorb wandern) -->
+      <TextBlock x:Name="NoteBlock" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel x:Name="ProblemPanel" Spacing="6" IsVisible="False">
+        <TextBlock x:Name="ProblemIntroBlock" TextWrapping="Wrap" Text="{l:Tr 'Diese Aktion lässt sich nicht zurücknehmen:'}" />
+        <ScrollViewer x:Name="ProblemScroll" MaxHeight="220">
+          <TextBlock x:Name="ProblemBlock" Classes="error" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="UndoButtonCtl" MinWidth="140" IsDefault="True" Content="{l:Tr '_Rückgängig machen'}" />
+        <Button x:Name="CloseButtonCtl" MinWidth="120" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>

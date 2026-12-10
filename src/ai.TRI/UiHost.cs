@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Avalonia.Threading;
@@ -11,8 +12,8 @@ namespace Aitri
     /// <summary>
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
-    /// Umbenennen in der Liste und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
-    /// stehen in UiHost.Settings.cs.
+    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
+    /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
     {
@@ -21,13 +22,18 @@ namespace Aitri
 
         readonly MainWindow _window;
         readonly AppRuntime _rt;
+        // beim Anlegen (UI-Thread) festgehalten: Notify kommt auch aus dem Hintergrund (siehe Startup)
+        readonly Dispatcher _dispatcher = Dispatcher.UIThread;
         string _lastPattern = DefaultPattern;   // nur für diese Sitzung
+        Task _namingSaved = Task.CompletedTask; // das zuletzt angestoßene Speichern von naming.json (UI-Thread; wirft nie)
 
         public UiHost(MainWindow window, AppRuntime rt)
         {
             _window = window;
             _rt = rt;
             _rt.Saver.Failed += OnSaveFailed;   // Speichern im Hintergrund gescheitert: Meldung
+            Ki = new KiUi(rt.Services.Ki, this, window.ShowBusy);
+            _ = Ki.RefreshAvailabilityAsync();   // im Hintergrund; bis dahin zeigt keine Funktion einen KI-Eintrag
         }
 
         // ---- Dateioperationen ----
@@ -57,22 +63,82 @@ namespace Aitri
             => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate)) as string;
 
         /// <summary>
-        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename"/> auf dem Thread-Pool; danach wird der Ordner neu
-        /// gelesen und der Cursor auf den neuen Namen gesetzt (wenn das Panel noch dort steht).
+        /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
+        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Mit eingerichteter KI auch
+        /// Muster aus Sprache im Suchfeld, Umbenennen nach Beispiel und Namen aus dem Inhalt (Dokumentleser, naming.json – gelesen und
+        /// gespeichert im Hintergrund, Speichern der Reihe nach über <see cref="SettingsSaver"/>; gelesen wird erst, wenn ein angestoßenes
+        /// Speichern – etwa der eben übernommene Absender des vorigen Dialogs – geschrieben ist, damit nie ein älterer Stand zurückkommt).
+        /// Liefert die bestätigte Vorschau ohne Konflikte.
+        /// </summary>
+        public async Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
+        {
+            if (items.Count == 0) return null;
+            IFileSystem fs = _rt.Platform.Fs;
+            string dir = FsPath.Normalize(FsPath.Parent(items[0].Path) ?? items[0].Path);
+            var names = new HashSet<string>(_rt.Ws.Active.Active.View.AllNames(), fs.NameComparer);
+            bool Exists(string target)
+                => FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
+            ContentNaming? content = null;
+            if (_rt.Services.Documents is { } documents)
+            {
+                var naming = new NamingStore(_rt.Store);
+                content = new ContentNaming(documents, () => LoadNamingAsync(naming),
+                    (profile, senders) => _namingSaved = _rt.Saver.SaveAsync(NamingStore.FileName, () => naming.Save(profile, senders)));
+            }
+            var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store), Ki, content);
+            return await _window.ShowOverlayAsync(dialog) as IReadOnlyList<RenameRow>;
+        }
+
+        /// <summary>naming.json lesen (im Hintergrund), sobald das zuletzt angestoßene Speichern geschrieben ist. Vom UI-Thread aufrufen.</summary>
+        async Task<(NamingProfile Profile, SenderList Senders)> LoadNamingAsync(NamingStore naming)
+        {
+            await _namingSaved;   // der neueste angestoßene Stand (SettingsSaver.SaveAsync wirft nie)
+            return await Task.Run(naming.Load);
+        }
+
+        /// <summary>
+        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/>
+        /// auf dem Thread-Pool (aufgezeichnet im Rückgängig-Journal); danach wird der Ordner neu gelesen und der Cursor auf den neuen Namen
+        /// gesetzt (wenn das Panel noch dort steht). Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).
         /// </summary>
         public async Task BeginInlineRenameAsync()
         {
             PanelTab tab = _rt.Ws.Active.Active;
             if (tab.View.Current is not { IsParent: false } item) return;
             IFileSystem fs = _rt.Platform.Fs;
+            UndoJournal? undo = _rt.Services.Undo;
             string dir = tab.Path, path = FsPath.Combine(dir, item.Entry.Name);
+            string? undoFailed = null;
             var editor = new Controls.InlineRename(item.Entry.Name, item.Entry.IsDir, fs.ValidateName,
-                name => Task.Run(() => FileOps.Rename(fs, path, name)));
+                name => Task.Run(() => FileOps.Rename(fs, path, name, undo, m => undoFailed = m)));
             _window.AnchorToCursor(editor);
             if (await _window.ShowOverlayAsync(editor) is not string newName) return;
+            if (undoFailed != null) Notify(undoFailed, error: true);
             if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
             await tab.RefreshAsync();
             tab.View.TrySelect(newName);
+        }
+
+        /// <summary>
+        /// Strg+Z bzw. Wahl im Verlauf: Rückfrage mit Titel, Schritten, Zeit und Herkunft (<see cref="UndoConfirmDialog"/>); mit Problemen der
+        /// Vorprüfung nur „Schließen“. True = zurücknehmen.
+        /// </summary>
+        public async Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check)
+            => await _window.ShowOverlayAsync(new UndoConfirmDialog(a, check)) is true && check.CanUndo;
+
+        /// <summary>Rückgängig-Verlauf (<see cref="UndoHistoryDialog"/>); liefert die gewählte offene Aktion.</summary>
+        public async Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent)
+            => await _window.ShowOverlayAsync(new UndoHistoryDialog(recent)) as UndoAction;
+
+        /// <summary>
+        /// F3 / Umschalt+F3: Betrachterfenster (<see cref="Viewer.ViewerWindow"/>) über dem Hauptfenster, in Lage und Größe des letzten;
+        /// wartet nicht, bis es geschlossen ist. Mehrere dürfen gleichzeitig offen sein.
+        /// </summary>
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        {
+            if (panelFiles.Count == 0) return Task.CompletedTask;
+            new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session).Show(_window);
+            return Task.CompletedTask;
         }
 
         /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
@@ -84,7 +150,11 @@ namespace Aitri
 
         // ---- Palette, Navigation, Eingaben ----
 
-        /// <summary>Strg+P: Palette mit den jetzt ausführbaren Befehlen; der gewählte läuft danach über die Registry.</summary>
+        /// <summary>
+        /// Strg+P: Palette mit den jetzt ausführbaren Befehlen; der gewählte läuft danach über die Registry. Ist die Befehlspalette in
+        /// Alltagssprache eingerichtet, bietet die Palette zusätzlich „Mit KI: …“ an; einen in der Vorschau bestätigten Plan führt
+        /// <see cref="RunPalettePlanAsync"/> aus (UiHost.Ki.cs).
+        /// </summary>
         public async Task ShowPaletteAsync()
         {
             CommandContext c = _window.NewContext();
@@ -93,7 +163,16 @@ namespace Aitri
                 .Where(d => d.InPalette && _rt.Commands.CanExecute(d.Id, c))
                 .Select(d => new PaletteItem(d.Id, L.T(d.Name), L.T(d.Category), KeyDisplay.Of(keys, d.Id)))
                 .ToList();
-            if (await _window.ShowOverlayAsync(new CommandPalette(items, _rt.Commands.Recent.ToList())) is string id) _window.Execute(id);
+            Func<string, CancellationToken, Task<PaletteKiAnswer>>? ki = Ki.IsAvailable(KiFeature.Palette) ? AskPaletteKiAsync : null;
+            switch (await _window.ShowOverlayAsync(new CommandPalette(items, _rt.Commands.Recent.ToList(), ki)))
+            {
+                case string id:
+                    _window.Execute(id);
+                    break;
+                case PalettePlan plan:
+                    await RunPalettePlanAsync(plan);
+                    break;
+            }
         }
 
         /// <summary>Strg+G: Ordner aus Verlauf und Favoriten; Entf im Dialog entfernt Besuche.</summary>
@@ -119,11 +198,15 @@ namespace Aitri
             return await _window.ShowOverlayAsync(menu) as string;
         }
 
-        /// <summary>Num+ / Num−: Muster abfragen; Vorgabe ist das zuletzt benutzte (anfangs "*.*").</summary>
+        /// <summary>
+        /// Num+ / Num−: Muster abfragen; Vorgabe ist das zuletzt benutzte (anfangs "*.*"). Mit eingerichteter KI auch aus einer Beschreibung
+        /// (<see cref="PatternPrompt"/>); Beispiele und Trefferzahl aus den sichtbaren Dateinamen des aktiven Panels (aus dem Speicher).
+        /// </summary>
         public async Task<string?> AskPatternAsync(bool mark)
         {
             string title = mark ? L.T("Markieren nach Muster") : L.T("Markierung nach Muster aufheben");
-            if (await _window.ShowOverlayAsync(new PatternPrompt(title, _lastPattern)) is not string pattern || string.IsNullOrWhiteSpace(pattern))
+            string[] files = _rt.Ws.Active.Active.View.Visible.Where(i => !i.IsParent && !i.Entry.IsDir).Select(i => i.Entry.Name).ToArray();
+            if (await _window.ShowOverlayAsync(new PatternPrompt(title, _lastPattern, files, Ki)) is not string pattern || string.IsNullOrWhiteSpace(pattern))
                 return null;
             _lastPattern = pattern.Trim();
             return _lastPattern;
@@ -152,8 +235,8 @@ namespace Aitri
 
         public void Notify(string message, bool error = false)
         {
-            if (Dispatcher.UIThread.CheckAccess()) _window.ShowMessage(message, error);
-            else Dispatcher.UIThread.Post(() => _window.ShowMessage(message, error));
+            if (_dispatcher.CheckAccess()) _window.ShowMessage(message, error);
+            else _dispatcher.Post(() => _window.ShowMessage(message, error));
         }
 
         /// <summary>Ja/Nein-Frage als Dialog über dem Hauptfenster; true = <paramref name="yes"/> gewählt.</summary>

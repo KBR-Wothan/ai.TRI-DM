@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Aitri"
+        xmlns:v="using:Aitri.Viewer"
+        x:Class="Aitri.Viewer.ViewerWindow"
+        Width="900" Height="640" MinWidth="360" MinHeight="240"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AitriWindowBackground}">
+  <!-- Kopf: Pfad, Hinweise (nicht gefunden, letzte Datei), Position in den Dateien des Panels; darunter die Darstellung,
+       die Suchzeile (F7) und die Tastenhilfe -->
+  <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <Border Padding="10,4" Background="{DynamicResource AitriTitleBarBackground}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <TextBlock x:Name="FileText" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
+        <TextBlock x:Name="InfoText" Grid.Column="1" Classes="muted" />
+        <TextBlock x:Name="PositionText" Grid.Column="2" Classes="muted" />
+      </Grid>
+    </Border>
+    <v:ViewerView x:Name="View" Grid.Row="1" />
+    <Border x:Name="SearchBar" Grid.Row="2" IsVisible="False" Padding="10,4">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Label x:Name="SearchLabel" VerticalAlignment="Center" Padding="0" Foreground="{DynamicResource AitriForeground}"
+               Content="{l:Tr '_Suchen:'}" />
+        <TextBox x:Name="SearchBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Suchtext'}" />
+      </Grid>
+    </Border>
+    <TextBlock x:Name="HintText" Grid.Row="3" Classes="muted" FontSize="12" Margin="10,3" TextWrapping="Wrap" />
+  </Grid>
+</Window>

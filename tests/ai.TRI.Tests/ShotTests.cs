@@ -2,14 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Text;
+using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
+using Aitri.Dialogs;
 using Aitri.Platform.Windows;
+using Aitri.Testing;
+using Aitri.Viewer;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Xunit;
@@ -17,10 +26,12 @@ using Xunit;
 namespace Aitri.Tests
 {
     /// <summary>
-    /// Bildschirmfotos des Hauptfensters – hell/dunkel, deutsch/englisch – über das kopflose Rendern (nie eine Bildschirmaufnahme).
-    /// PNGs entstehen nur, wenn <see cref="Variable"/> auf einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt
-    /// über Skia (<see cref="TestAppBuilder"/>). Ohne die Variable läuft derselbe Aufbau ohne Bilder, und die englischen Fenster werden
-    /// auf deutsche Texte geprüft. Gezeigt werden neutrale Beispielordner unter „D:\“ (<see cref="MappedPlatform"/>), nie echte Pfade.
+    /// Bildschirmfotos – hell/dunkel, deutsch/englisch – über das kopflose Rendern (nie eine Bildschirmaufnahme): das Hauptfenster und die
+    /// Ansichten aus Stand 2 (Betrachter mit Text, Hex und Bild; Mehrfach-Umbenennen mit Konflikten und KI-Muster; Namen aus dem Inhalt;
+    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf). PNGs entstehen nur, wenn <see cref="Variable"/> auf
+    /// einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über Skia (<see cref="TestAppBuilder"/>). Ohne die
+    /// Variable läuft derselbe Aufbau ohne Bilder, und die englischen Fenster werden auf deutsche Texte geprüft. Gezeigt werden neutrale
+    /// Beispielordner unter „D:\“ (<see cref="MappedPlatform"/>), nie echte Pfade; die KI ist ein Ersatz-Anbieter (nie ein Netzaufruf).
     /// </summary>
     public class ShotTests
     {
@@ -30,7 +41,14 @@ namespace Aitri.Tests
 
         [AvaloniaFact]
         [SupportedOSPlatform("windows")]
-        public void Shots_RenderMainWindowLightDarkDeEn()
+        public void Shots_RenderMainWindowLightDarkDeEn() => Variants("main", 20_000, Render);
+
+        /// <summary>
+        /// Eine Ansicht in allen vier Fassungen (deutsch/englisch, hell/dunkel); mit <see cref="Variable"/> als
+        /// <c>&lt;name&gt;-&lt;light|dark&gt;-&lt;de|en&gt;.png</c>, jede eine PNG-Datei mit mindestens <paramref name="minBytes"/> Byte.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void Variants(string name, int minBytes, Action<string, ThemeMode, string?> render)
         {
             string? dir = ShotsDir;
             if (dir != null) Directory.CreateDirectory(dir);
@@ -41,8 +59,8 @@ namespace Aitri.Tests
                 {
                     foreach (ThemeMode theme in new[] { ThemeMode.Light, ThemeMode.Dark })
                     {
-                        string? file = dir == null ? null : Path.Combine(dir, $"main-{(theme == ThemeMode.Light ? "light" : "dark")}-{lang}.png");
-                        Render(lang, theme, file);
+                        string? file = dir == null ? null : Path.Combine(dir, $"{name}-{(theme == ThemeMode.Light ? "light" : "dark")}-{lang}.png");
+                        render(lang, theme, file);
                         if (file != null) written.Add(file);
                     }
                 }
@@ -61,8 +79,20 @@ namespace Aitri.Tests
                 var head = new byte[8];
                 Assert.Equal(8, png.Read(head));
                 Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, head);   // PNG-Signatur
-                Assert.True(png.Length > 20_000, f + " ist verdächtig klein");
+                Assert.True(png.Length > minBytes, f + " ist verdächtig klein");
             }
+        }
+
+        /// <summary>Wartet, bis gezeichnet ist (Symbole und Bilder kommen im Hintergrund; nur im Bild zu sehen), prüft im Englischen die Texte und speichert.</summary>
+        static void Shoot(Window w, string lang, string? file)
+        {
+            var sw = Stopwatch.StartNew();
+            Pump.Until(() => sw.ElapsedMilliseconds > (file != null ? 1200 : 50));
+            if (lang == "en") AssertNoGermanTexts(w);
+            if (file == null) return;
+            var frame = w.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+            frame.Save(file, PngBitmapEncoderOptions.Default);
         }
 
         /// <summary>Ein Fenster mit Beispielordnern in Sprache und Thema; mit <paramref name="file"/> als PNG gespeichert.</summary>
@@ -93,13 +123,7 @@ namespace Aitri.Tests
             Pump.Until(() => sw.ElapsedMilliseconds > (file != null ? 1500 : 100));   // Symbole kommen im Hintergrund (nur im Bild zu sehen)
             Assert.Equal(2, rt.Ws.Left.Active.View.Visible.Count(i => i.Marked));
 
-            if (lang == "en") AssertNoGermanTexts(w);
-            if (file != null)
-            {
-                var frame = w.CaptureRenderedFrame();
-                Assert.NotNull(frame);
-                frame.Save(file, PngBitmapEncoderOptions.Default);
-            }
+            Shoot(w, lang, file);
             w.Close();
         }
 
@@ -153,6 +177,625 @@ namespace Aitri.Tests
                 Folder(Path.Combine(data, Left, LeftFolders[1]), [], LeftFiles.Take(3).ToArray(), LeftSizes);
             }
         }
+
+        // ==== Stand 2: Betrachter, Mehrfach-Umbenennen, KI, Rückgängig ====
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_Viewer_TextHexImage()
+        {
+            foreach (ViewerKind kind in new[] { ViewerKind.Text, ViewerKind.Hex, ViewerKind.Image })
+                Variants("viewer-" + kind.ToString().ToLowerInvariant(), 10_000, (lang, theme, file) => RenderViewer(kind, lang, theme, file));
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_MultiRename_ConflictsAndKiPattern() => Variants("rename", 20_000, RenderMultiRename);
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_NameFromContent_AndSenderList()
+        {
+            Variants("rename-content", 20_000, (lang, theme, file) => RenderNameFromContent(lang, theme, file, null));
+            Variants("senders", 5_000, (lang, theme, file) => RenderNameFromContent(lang, theme, null, file));
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_KiSettings()
+        {
+            Variants("ki-settings", 20_000, (lang, theme, file) => RenderKiSettings(lang, theme, file, usage: false));
+            Variants("ki-usage", 20_000, (lang, theme, file) => RenderKiSettings(lang, theme, file, usage: true));
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_KiConsent() => Variants("ki-consent", 5_000, RenderKiConsent);
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_UndoHistory() => Variants("undo-history", 20_000, RenderUndoHistory);
+
+        /// <summary>
+        /// Startet das Hauptfenster in Sprache und Thema mit je einem Tab links und rechts (Pfade unter „D:\“); <paramref name="ki"/> beantwortet
+        /// KI-Anfragen (ohne: jede Anfrage scheitert – Bildschirmfotos senden nur, was die Szene vorgibt). Wartet, bis geladen ist und die
+        /// KI-Verfügbarkeit feststeht.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static (MainWindow W, AppRuntime Rt) StartMain(TestEnv env, MappedPlatform platform, string lang, ThemeMode theme, string left, string right,
+            int height = 720, FakeKiProvider? ki = null)
+        {
+            env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = lang, Theme = theme });
+            env.Store.Save(SettingsStore.SessionFile, new SessionState
+            {
+                Width = 1180, Height = height,
+                LeftTabs = [new TabState { Path = left }],
+                RightTabs = [new TabState { Path = right }],
+            });
+            var rt = env.Start(platform, null, (_, _) => ki ?? throw new InvalidOperationException("Bildschirmfotos senden nichts"));
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
+            Pump.Loaded(rt);
+            Pump.Until(() => w.Ki.AvailabilityKnown);
+            return (w, rt);
+        }
+
+        /// <summary>
+        /// ki.json mit „Claude“ (Anthropic, Schlüssel nur im Speicher), auf Wunsch einem lokalen „Ollama“ und einem OpenAI-kompatiblen Dienst;
+        /// alle vier Funktionen auf Claude, außer <paramref name="routes"/> gibt andere vor.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void SeedKi(TestEnv env, MappedPlatform platform, bool more = false, Action<KiSettings>? routes = null)
+        {
+            var s = new KiSettings();
+            s.Providers.Add(new KiProviderConfig { Id = "claude", Name = "Claude", Kind = KiProviderKind.Anthropic });
+            platform.Memory.Seed(KiService.KeyName("claude"), "sk-ant-beispiel-0123456789");
+            if (more)
+            {
+                s.Providers.Add(new KiProviderConfig
+                {
+                    Id = "ollama", Name = "Ollama", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "http://localhost:11434/v1", IsLocal = true,
+                    DefaultModel = "llama3.2",
+                });
+                s.Providers.Add(new KiProviderConfig
+                {
+                    Id = "cloud", Name = "Cloud API", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "https://api.example.com/v1",
+                    DefaultModel = "model-x",
+                });
+                platform.Memory.Seed(KiService.KeyName("cloud"), "beispiel-0123456789");
+            }
+            foreach (KiFeature f in Enum.GetValues<KiFeature>()) s.Routes[f] = new KiRoute { ProviderId = "claude" };
+            routes?.Invoke(s);
+            env.Store.Save(KiSettings.FileName, s);
+        }
+
+        /// <summary>
+        /// Taste drücken und loslassen, danach auch die Umschalttasten (sonst zeigte die F-Tasten-Leiste im Bild weiter die Belegung mit Strg
+        /// bzw. Alt).
+        /// </summary>
+        static void Press(TopLevel w, Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None, string? symbol = null)
+        {
+            w.KeyPress(key, mods, physical, symbol);
+            if (w.IsVisible) w.KeyRelease(key, mods, physical, symbol);
+            if (w.IsVisible && mods.HasFlag(RawInputModifiers.Control)) w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            if (w.IsVisible && mods.HasFlag(RawInputModifiers.Alt)) w.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            Pump.Until(() => true);
+        }
+
+        static void Click(Button b)
+        {
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump.Until(() => true);
+        }
+
+        static OverlayHost Overlays(Window w) => w.FindControl<OverlayHost>("Overlays")!;
+
+        static T WaitForOverlay<T>(Window w) where T : Overlay
+        {
+            T? o = null;
+            Pump.Until(() => (o = Overlays(w).Current as T) != null);
+            return o!;
+        }
+
+        static (OverlayWindow Window, T Dialog) WaitForDialog<T>(Window owner) where T : Overlay
+        {
+            OverlayWindow? d = null;
+            Pump.Until(() => (d = owner.OwnedWindows.OfType<OverlayWindow>().FirstOrDefault(x => x.IsVisible && x.Overlay is T)) != null);
+            return (d!, (T)d!.Overlay);
+        }
+
+        static T Ctl<T>(Control c, string name) where T : Control => c.FindControl<T>(name)!;
+
+        /// <summary>Markiert Einträge des linken Panels wie von Hand (Cursor darauf, Einfg) – so zählt auch die Statuszeile mit.</summary>
+        static void Mark(Window w, AppRuntime rt, params string[] names)
+        {
+            foreach (string n in names)
+            {
+                Assert.True(rt.Ws.Left.Active.View.TrySelect(n), n);
+                Press(w, Key.Insert, PhysicalKey.Insert);
+            }
+            Assert.Equal(names.Length, rt.Ws.Left.Active.View.Visible.Count(i => i.Marked));
+        }
+
+        /// <summary>Strg+M; wartet auf den Dialog, die Eingabesperre und die erste fertige Vorschau.</summary>
+        static MultiRenameDialog OpenMultiRename(Window w)
+        {
+            Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Control);
+            MultiRenameDialog d = WaitForOverlay<MultiRenameDialog>(w);
+            Pump.Until(() => d.GuardOver && d.PreviewCurrent);
+            return d;
+        }
+
+        // ---- Betrachter ----
+
+        const string NotesDe = """
+            Projekt Gartenhaus – Notizen
+            ============================
+
+            Stand: 3. November 2026
+
+            1. Fundament
+               - Streifenfundament 30 × 80 cm, frostfrei gegründet
+               - Beton C25/30, Lieferung in Kalenderwoche 46
+               - Bewehrung vor dem Betonieren abnehmen lassen
+
+            2. Holzbau
+               - Konstruktionsvollholz 10 × 12 cm, Fichte
+               - Dachneigung 15°, Eindeckung mit Trapezblech
+               - Regenrinne und Fallrohr auf der Nordseite
+
+            3. Offene Punkte
+               - Angebot Elektro: zwei Steckdosen außen, Licht innen
+               - Grenzabstand von 3 m prüfen (Lageplan liegt bei)
+               - Farbe der Fassade: Schwedenrot oder Lichtgrau
+
+            Kosten (Schätzung)
+               Fundament        1.850 €
+               Holz             4.200 €
+               Dach               960 €
+               Summe            7.010 €
+            """;
+
+        const string NotesEn = """
+            Garden shed project – notes
+            ===========================
+
+            As of: 3 November 2026
+
+            1. Foundation
+               - Strip foundation 30 × 80 cm, below frost line
+               - Concrete C25/30, delivery in calendar week 46
+               - Have the reinforcement inspected before pouring
+
+            2. Timber frame
+               - Structural timber 10 × 12 cm, spruce
+               - Roof pitch 15°, trapezoidal sheet roofing
+               - Gutter and downpipe on the north side
+
+            3. Open points
+               - Electrical quote: two outdoor sockets, indoor light
+               - Check the 3 m boundary distance (site plan attached)
+               - Facade colour: Falu red or light grey
+
+            Costs (estimate)
+               Foundation       € 1,850
+               Timber           € 4,200
+               Roof               € 960
+               Total            € 7,010
+            """;
+
+        /// <summary>Betrachter (F3) über dem Hauptfenster: Notizen als Text, ein Bild als Bild und als Hex (Taste 2).</summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderViewer(ViewerKind kind, string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            Sample s = de ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            string dir = Path.Combine(env.Data, s.Left);
+            string notes = de ? "Notizen.txt" : "Notes.txt", picture = de ? "Titelbild.png" : "Cover.png";
+            File.WriteAllText(Path.Combine(dir, notes), (de ? NotesDe : NotesEn).Replace("\n", "\r\n"), new UTF8Encoding(false));
+            File.WriteAllBytes(Path.Combine(dir, picture), Landscape(640, 400));
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + s.Left, @"D:\" + s.Right);
+            rt.Session.Viewer = new WindowBox { X = 40, Y = 30, Width = 900, Height = 600 };
+            Assert.True(rt.Ws.Left.Active.View.TrySelect(kind == ViewerKind.Text ? notes : picture));
+
+            Press(w, Key.F3, PhysicalKey.F3);
+            ViewerWindow? v = null;
+            Pump.Until(() => (v = w.OwnedWindows.OfType<ViewerWindow>().FirstOrDefault(x => x.IsVisible)) != null);
+            if (kind == ViewerKind.Text)
+                Pump.Until(() => v!.View.Mode == ViewerKind.Text && v.View.IndexComplete && v.View.TextView.VisibleLines().Count > 0);
+            else
+            {
+                Pump.Until(() => v!.View.Mode == ViewerKind.Image && v.View.HasImage);
+                if (kind == ViewerKind.Hex)
+                {
+                    Press(v!, Key.D2, PhysicalKey.Digit2);
+                    Pump.Until(() => v!.View.Mode == ViewerKind.Hex && v.View.TextView.VisibleLines().Count > 0);
+                }
+            }
+            Shoot(v!, lang, file);
+            v!.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Ein PNG (RGB, 8 Bit) mit einer berechneten Landschaft – Himmel im Verlauf, Sonne, Berge, Wiese; keine fremde Bilddatei. Geschrieben
+        /// von Hand (IHDR, IDAT mit zlib, IEND), damit es ohne Grafikbibliothek entsteht.
+        /// </summary>
+        static byte[] Landscape(int width, int height)
+        {
+            var raw = new byte[height * (width * 3 + 1)];
+            double sunX = width * 0.74, sunY = height * 0.26, sunR = height * 0.075;
+            for (int y = 0; y < height; y++)
+            {
+                int row = y * (width * 3 + 1);
+                raw[row] = 0;                                                                    // Filter: keiner
+                for (int x = 0; x < width; x++)
+                {
+                    double t = (double)y / height;
+                    double ridge = height * (0.50 + 0.07 * Math.Sin(x * 0.013) + 0.05 * Math.Sin(x * 0.037 + 1.3) + 0.02 * Math.Sin(x * 0.11));
+                    double hill = height * (0.70 + 0.035 * Math.Sin(x * 0.008 + 2.1) + 0.015 * Math.Sin(x * 0.029));
+                    double r, g, b;
+                    if (y >= hill)
+                    {
+                        double k = (y - hill) / (height - hill + 1);
+                        (r, g, b) = (96 - 40 * k, 156 - 50 * k, 78 - 30 * k);                     // Wiese, unten dunkler
+                    }
+                    else if (y >= ridge)
+                    {
+                        double k = (y - ridge) / (hill - ridge + 1);
+                        bool snow = y < ridge + 6 && ridge < height * 0.48;
+                        (r, g, b) = snow ? (236, 240, 246) : (104 + 20 * k, 118 + 22 * k, 146 + 6 * k);   // Berge, Gipfel weiß
+                    }
+                    else
+                    {
+                        (r, g, b) = (72 + 140 * t, 128 + 100 * t, 200 + 48 * t);                  // Himmel, zum Horizont heller
+                        double d = Math.Sqrt((x - sunX) * (x - sunX) + (y - sunY) * (y - sunY));
+                        double glow = Math.Clamp(1.0 - (d - sunR) / (sunR * 2.5), 0, 1);
+                        if (d <= sunR) (r, g, b) = (255, 238, 176);
+                        else (r, g, b) = (r + (255 - r) * glow * 0.45, g + (238 - g) * glow * 0.45, b + (176 - b) * glow * 0.45);
+                    }
+                    int p = row + 1 + x * 3;
+                    raw[p] = (byte)Math.Clamp(r, 0, 255);
+                    raw[p + 1] = (byte)Math.Clamp(g, 0, 255);
+                    raw[p + 2] = (byte)Math.Clamp(b, 0, 255);
+                }
+            }
+
+            using var png = new MemoryStream();
+            png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+            var header = new byte[13];
+            WriteBigEndian(header, 0, (uint)width);
+            WriteBigEndian(header, 4, (uint)height);
+            header[8] = 8;                                                                       // 8 Bit je Kanal
+            header[9] = 2;                                                                       // RGB
+            Chunk(png, "IHDR", header);
+            using (var packed = new MemoryStream())
+            {
+                using (var z = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true)) z.Write(raw);
+                Chunk(png, "IDAT", packed.ToArray());
+            }
+            Chunk(png, "IEND", []);
+            return png.ToArray();
+        }
+
+        static void WriteBigEndian(byte[] b, int at, uint v)
+        {
+            b[at] = (byte)(v >> 24);
+            b[at + 1] = (byte)(v >> 16);
+            b[at + 2] = (byte)(v >> 8);
+            b[at + 3] = (byte)v;
+        }
+
+        static void Chunk(Stream s, string type, byte[] data)
+        {
+            var len = new byte[4];
+            WriteBigEndian(len, 0, (uint)data.Length);
+            s.Write(len);
+            byte[] typeAndData = [.. Encoding.ASCII.GetBytes(type), .. data];
+            s.Write(typeAndData);
+            var crc = new byte[4];
+            WriteBigEndian(crc, 0, Crc32(typeAndData));
+            s.Write(crc);
+        }
+
+        static uint Crc32(byte[] data)
+        {
+            uint c = 0xFFFFFFFF;
+            foreach (byte b in data)
+            {
+                c ^= b;
+                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+            }
+            return c ^ 0xFFFFFFFF;
+        }
+
+        // ---- Mehrfach-Umbenennen ----
+
+        /// <summary>
+        /// Strg+M auf Fotos: Muster aus Sprache (Beschreiben (KI)) füllt das Suchfeld mit einem regulären Ausdruck, ersetzt wird durch „Sommer “;
+        /// ein Zielname ist schon belegt (rot), eine Zeile ist von Hand geändert, eine bleibt unverändert. Nichts wird umbenannt.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderMultiRename(string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            Sample s = de ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            string season = de ? "Sommer " : "Summer ";
+            File.WriteAllBytes(Path.Combine(env.Data, s.Right, season + "103.jpg"), new byte[2_965_504]);   // belegt: Konflikt
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            SeedKi(env, platform);
+            var fake = new FakeKiProvider();
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + s.Right, @"D:\" + s.Left, height: 760, ki: fake);
+            rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.Pattern, "claude", KiData.Sentence | KiData.Names, DateTime.UtcNow, null));
+            Mark(w, rt, "IMG_0101.jpg", "IMG_0102.jpg", "IMG_0103.jpg", "IMG_0147.jpg", "IMG_0148.jpg", "Panorama.jpg", s.RightFiles[^1]);
+
+            MultiRenameDialog d = OpenMultiRename(w);
+            var toggle = Ctl<CheckBox>(d, "DescribeToggle");
+            var describe = Ctl<TextBox>(d, "DescribeInput");
+            var search = Ctl<TextBox>(d, "SearchInput");
+            Assert.True(Ctl<Control>(d, "DescribeRow").IsVisible);
+            toggle.IsChecked = true;
+            Pump.Until(() => describe.IsVisible && describe.IsFocused);
+            fake.Reply(JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["pattern"] = "^IMG_0*", ["isRegex"] = true,
+                ["explanation"] = de ? "„IMG_“ am Anfang des Namens samt führender Nullen der Nummer." : "“IMG_” at the start of the name, including leading zeros of the number.",
+            }));
+            describe.Text = de ? "IMG_ mit den Nullen davor" : "IMG_ with the zeros in front";
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => search.Text == "^IMG_0*");
+            Ctl<TextBox>(d, "ReplaceInput").Text = season;
+            Pump.Until(() => d.PreviewCurrent && d.ConflictCount == 1);
+
+            // die Panoramazeile von Hand (F2): bleibt beim Muster außen vor
+            int row = d.Rows.Select(r => r.Item.Path).ToList().FindIndex(p => p.EndsWith("Panorama.jpg", StringComparison.Ordinal));
+            Ctl<ListBox>(d, "PreviewList").SelectedIndex = row;
+            d.FocusList();
+            Pump.Until(() => Ctl<ListBox>(d, "PreviewList").IsKeyboardFocusWithin);
+            Press(w, Key.F2, PhysicalKey.F2);
+            Pump.Until(() => d.EditBox is { IsFocused: true });
+            string byHand = season + (de ? "Bergsee-Panorama.jpg" : "lake panorama.jpg");
+            d.EditBox!.Text = byHand;
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => d.PreviewCurrent && d.NewNames[row] == byHand);
+            Assert.Equal(1, d.ConflictCount);
+            Assert.NotNull(d.PatternNoteText);
+            Assert.Single(fake.Calls);
+
+            Shoot(w, lang, file);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
+        // ---- Namen aus dem Inhalt, Absenderliste ----
+
+        /// <summary>Dokumentleser für Bildschirmfotos: liefert je Datei einen festen Text, liest nichts vom Datenträger.</summary>
+        sealed class FixedDocuments(Dictionary<string, string> texts) : IDocumentReader
+        {
+            public Task<DocumentContent> ReadAsync(string path, int maxPages, int maxChars, bool imagesIfNoText, CancellationToken ct)
+                => Task.FromResult(new DocumentContent(texts.GetValueOrDefault(Path.GetFileName(path)) ?? "", [], 1, false));
+        }
+
+        static string Answer(string sender, string newLong, string subject, string date, string precision, string subjectCertainty, string reason)
+            => JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["absender"] = sender, ["neuerAbsenderLang"] = newLong, ["betreff"] = subject, ["datum"] = date, ["datumGenauigkeit"] = precision,
+                ["person"] = "", ["objekt"] = "", ["nummer"] = "",
+                ["sicherheit"] = new Dictionary<string, string>
+                {
+                    ["absender"] = "high", ["betreff"] = subjectCertainty, ["datum"] = "high", ["person"] = "high", ["objekt"] = "high", ["nummer"] = "high",
+                },
+                ["begruendung"] = reason,
+            });
+
+        /// <summary>
+        /// Mehrfach-Umbenennen mit der Quelle „Aus dem Inhalt (KI)“ nach dem Holen der Vorschläge (eine Zeile unsicher, ein neuer Absender,
+        /// die Begründung der ersten Zeile unter der Liste) – mit <paramref name="contentFile"/> gespeichert; danach die Absenderliste – mit
+        /// <paramref name="sendersFile"/>. Gelesen wird über einen Ersatz-Dokumentleser, geantwortet vom Ersatz-Anbieter.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderNameFromContent(string lang, ThemeMode theme, string? contentFile, string? sendersFile)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            Sample s = de ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            string inbox = de ? "Posteingang" : "Inbox";
+            string[] scans = ["Scan_0001.pdf", "Scan_0002.pdf", "Scan_0003.pdf", "Scan_0004.pdf"];
+            string dir = Directory.CreateDirectory(Path.Combine(env.Data, inbox)).FullName;
+            foreach (string f in scans) File.WriteAllBytes(Path.Combine(dir, f), new byte[184_320]);
+            env.Store.Save(NamingStore.FileName, new NamingFile
+            {
+                Profile = new NamingProfile { Hints = de ? "Objekte: Wohnhaus, Gartenhaus" : "Properties: main house, garden shed" },
+                Senders = (de
+                    ? new[] { ("Finanzamt Musterstadt", "FA Musterstadt"), ("Musterbank AG", "Musterbank"), ("Hausverwaltung Beispiel GmbH", "Hausverwaltung"),
+                              ("Allgemeine Beispiel-Versicherung", "Versicherung") }
+                    : new[] { ("Example City Tax Office", "Tax Office"), ("Example Bank plc", "Example Bank"), ("Example Property Management Ltd", "Property Mgmt"),
+                              ("General Example Insurance", "Insurance") })
+                    .Select(p => new SenderEntry { Long = p.Item1, Short = p.Item2 }).ToList(),
+            });
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            SeedKi(env, platform);
+            var fake = new FakeKiProvider();
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + inbox, @"D:\" + s.Left, height: 760, ki: fake);
+            rt.Services.Documents = new FixedDocuments(scans.ToDictionary(f => f, f => "…"));
+            rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.NameFromContent, "claude",
+                KiData.Content | KiData.Hints | KiData.Names | KiData.Images, DateTime.UtcNow, null));
+            Mark(w, rt, scans);
+
+            MultiRenameDialog d = OpenMultiRename(w);
+            Ctl<RadioButton>(d, "SourceContentRadio").IsChecked = true;
+            Pump.Until(() => Ctl<Control>(d, "ContentFields").IsVisible && d.NamingLoaded && d.PreviewCurrent);
+            if (de)
+            {
+                fake.Reply(Answer("FA Musterstadt", "", "Grundsteuerbescheid", "2026-10-13", "full", "high", "Briefkopf des Finanzamts, Datum des Bescheids oben rechts."));
+                fake.Reply(Answer("Stadtwerke", "Stadtwerke Musterstadt GmbH", "Jahresabrechnung Strom", "2026-10-28", "full", "high",
+                    "Absender nicht in der Liste: Briefkopf der Stadtwerke; Rechnungsdatum unter der Anschrift."));
+                fake.Reply(Answer("Musterbank", "", "Kontoauszug", "2026-10-31", "full", "low", "Kontoauszug Nr. 10, Betreff nur aus der Tabellenüberschrift."));
+                fake.Reply(Answer("Hausverwaltung", "", "Nebenkostenabrechnung 2025", "2026", "year", "high", "Abrechnungszeitraum 2025, nur das Jahr ist angegeben."));
+            }
+            else
+            {
+                fake.Reply(Answer("Tax Office", "", "Property tax assessment", "2026-10-13", "full", "high", "Tax office letterhead, date of the notice at the top right."));
+                fake.Reply(Answer("Utilities", "Example City Utilities Ltd", "Annual electricity bill", "2026-10-28", "full", "high",
+                    "Sender not in the list: utility company letterhead; invoice date below the address."));
+                fake.Reply(Answer("Example Bank", "", "Account statement", "2026-10-31", "full", "low", "Statement no. 10, subject taken only from the table heading."));
+                fake.Reply(Answer("Property Mgmt", "", "Service charge statement 2025", "2026", "year", "high", "Billing period 2025, only the year is given."));
+            }
+            var fetch = Ctl<Button>(d, "FetchButton");
+            Pump.Until(() => fetch.IsEnabled);
+            Click(fetch);
+            Pump.Until(() => !d.IsKiWaiting && d.PreviewCurrent && fake.Calls.Count == scans.Length);
+            Ctl<ListBox>(d, "PreviewList").SelectedIndex = 0;
+            d.FocusList();
+            Pump.Until(() => d.ReasonText != null);
+            Assert.Equal(0, d.ConflictCount);
+            Assert.Contains(true, d.YellowRows);
+
+            if (sendersFile == null) Shoot(w, lang, contentFile);
+            else
+            {
+                Click(Ctl<Button>(d, "SenderListButton"));
+                var (dw, list) = WaitForDialog<SenderListDialog>(w);
+                Pump.Until(() => list.Lines.Length == 4);
+                Shoot(dw, lang, sendersFile);
+                dw.Close();
+                Pump.Until(() => !dw.IsVisible);
+            }
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
+        // ---- KI-Einstellungen, Rückfrage ----
+
+        /// <summary>
+        /// Einstellungen (Strg+,) bei der Gruppe „KI“: drei Anbieter (Claude, lokal Ollama, ein OpenAI-kompatibler Dienst), die Funktionen auf
+        /// verschiedene Anbieter geleitet, eine mit „jedes Mal fragen“; mit <paramref name="usage"/> bis hinunter zu Monatslimit und Verbrauch
+        /// des Monats (der Speicherort darunter mit dem echten Testpfad bleibt außerhalb des Bildes).
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderKiSettings(string lang, ThemeMode theme, string? file, bool usage)
+        {
+            using var env = new TestEnv();
+            Sample s = lang == "de" ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            SeedKi(env, platform, more: true, routes: k =>
+            {
+                k.Routes[KiFeature.RenameByExample] = new KiRoute { ProviderId = "ollama" };
+                k.Routes[KiFeature.Pattern] = new KiRoute { ProviderId = "cloud" };
+                k.Routes[KiFeature.NameFromContent] = new KiRoute { ProviderId = "claude", AskEveryTime = true };
+                k.MonthlyLimitUsd = 20m;
+            });
+            var ledger = new KiUsageLedger(env.SettingsDir);
+            for (int i = 0; i < 37; i++) ledger.Add("claude", "claude-opus-5-5", new KiUsage(1_830 + 17 * i, 240 + 3 * i, 0), 0.0122m);
+            for (int i = 0; i < 12; i++) ledger.Add("claude", "claude-opus-5-5", new KiUsage(6_200, 410, 0), 0.0330m);
+            for (int i = 0; i < 9; i++) ledger.Add("ollama", "llama3.2", new KiUsage(640, 90, 0), null);
+            for (int i = 0; i < 5; i++) ledger.Add("cloud", "model-x", new KiUsage(1_120, 130, 0), null);
+            var (w, _) = StartMain(env, platform, lang, theme, @"D:\" + s.Left, @"D:\" + s.Right, height: 900);
+
+            w.Execute("app.settings");
+            SettingsWindow sw = WaitForOverlay<SettingsWindow>(w);
+            Pump.Until(() => Ctl<Control>(sw, "KiGroup").IsVisible && sw.KiUsageRows.Count == 4 && sw.KiRouteRows.Count == 4);
+            var group = Ctl<Control>(sw, "KiGroup");
+            var usageSection = Ctl<Control>(sw, "KiUsageSection");
+            var scroll = group.FindAncestorOfType<ScrollViewer>()!;
+            Pump.Until(() => group.Bounds.Height > 0 && usageSection.Bounds.Height > 0);
+            var content = (Visual)scroll.Content!;
+            double y = usage
+                ? usageSection.TranslatePoint(new Point(0, usageSection.Bounds.Height + 6), content)!.Value.Y - scroll.Viewport.Height
+                : group.TranslatePoint(new Point(0, 0), content)!.Value.Y;
+            scroll.Offset = new Vector(0, y);
+            Pump.Until(() => Math.Abs(scroll.Offset.Y - Math.Min(y, scroll.Extent.Height - scroll.Viewport.Height)) < 1);
+
+            Shoot(w, lang, file);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            w.Close();
+        }
+
+        /// <summary>Rückfrage vor dem ersten Senden von „Namen aus dem Inhalt“ an Claude (eigenes Fenster); abgebrochen – nichts wird gesendet.</summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderKiConsent(string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            Sample s = lang == "de" ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            SeedKi(env, platform);
+            var fake = new FakeKiProvider();
+            var (w, _) = StartMain(env, platform, lang, theme, @"D:\" + s.Left, @"D:\" + s.Right, ki: fake);
+
+            var request = new KiRequest(KiFeature.NameFromContent, "System", [new KiText("…")], ContentNamer.Schema(false),
+                KiData.Content | KiData.Hints | KiData.Names);
+            Task<KiResult?> sent = w.Ki.SendAsync(request, TestContext.Current.CancellationToken);
+            var (dw, d) = WaitForDialog<KiConsentDialog>(w);
+            Pump.Until(() => d.AcceptsInput);
+
+            Shoot(dw, lang, file);
+            Click(Ctl<Button>(d, "CancelButton"));
+            Pump.Until(() => sent.IsCompleted);
+            Assert.Null(sent.Result);
+            Assert.Empty(fake.Calls);
+            w.Close();
+        }
+
+        // ---- Rückgängig-Verlauf ----
+
+        /// <summary>
+        /// Rückgängig-Verlauf (Befehlspalette → „Rückgängig-Verlauf …“) mit sechs Aktionen in der Sprache der Oberfläche: offene, eine teilweise
+        /// und zwei ganz zurückgenommene (grau). Das Journal wird vor dem Start geschrieben; zurückgenommen wird nichts.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderUndoHistory(string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            L.Init(lang);   // die Titel stehen in der Sprache, in der die Aktionen liefen
+            bool de = lang == "de";
+            Sample s = de ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = lang, Theme = theme });   // legt den Einstellungsordner an
+            string left = @"D:\" + s.Left, photos = @"D:\" + s.Right;
+            var journal = new UndoJournal(env.SettingsDir);
+            var at = new DateTime(2026, 11, 3, 8, 2, 0, DateTimeKind.Utc);
+            UndoAction Add(int minutes, string title, UndoStepKind kind, params string[] names)
+            {
+                var a = new UndoAction(Guid.NewGuid(), at.AddMinutes(minutes), title, UndoRecorder.UserOrigin,
+                    names.Select(n => new UndoStep(kind, kind == UndoStepKind.Created ? "" : left + @"\" + n, left + @"\" + n, null)).ToList());
+                journal.Append(a);
+                return a;
+            }
+
+            UndoAction folder = Add(0, L.F("Neuer Ordner: {0}", s.LeftFolders[2]), UndoStepKind.Created, s.LeftFolders[2]);
+            Add(8, L.F("Kopieren nach {0}", left + @"\" + s.LeftFolders[1]), UndoStepKind.Copied, s.LeftFiles[0], s.LeftFiles[1], s.LeftFiles[2]);
+            UndoAction one = Add(19, L.F("Umbenennen: {0} → {1}", de ? "Notiz.txt" : "Note.txt", s.LeftFiles[3]), UndoStepKind.Renamed, s.LeftFiles[3]);
+            UndoAction moved = Add(33, L.F("Verschieben nach {0}", photos + @"\" + s.RightFolders[0]), UndoStepKind.Moved,
+                s.RightFiles[0], s.RightFiles[1], s.RightFiles[2], s.RightFiles[3]);
+            Add(46, L.F("In den Papierkorb: {0}", L.F("{0} Elemente", 2)), UndoStepKind.Recycled, s.LeftFiles[5], s.LeftFiles[6]);
+            Add(63, L.F("Mehrfach-Umbenennen ({0})", 5), UndoStepKind.Renamed, s.RightFiles.Take(5).ToArray());
+            journal.MarkUndone(folder.Id);
+            journal.MarkUndone(one.Id);
+            journal.MarkStepsUndone(moved.Id, [0, 1]);
+
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            var (w, _) = StartMain(env, platform, lang, theme, left, photos);
+            w.Execute("undo.history");
+            UndoHistoryDialog d = WaitForOverlay<UndoHistoryDialog>(w);
+            Pump.Until(() => d.Items.Count == 6);
+            Assert.True(d.IsMuted(3) && d.IsMuted(5) && !d.IsMuted(2));
+
+            Shoot(w, lang, file);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
     }
 
     /// <summary>
@@ -169,13 +812,17 @@ namespace Aitri.Tests
         {
             _virtual = virtualRoot;
             _real = realRoot;
-            var inner = new WindowsPlatform();
-            Fs = new MappedFs(inner.Fs, this, new DriveEntry(virtualRoot, label, DriveKind.Fixed, Free, Total));
-            Shell = new MappedShell(inner.Shell, this);
+            Fs = new MappedFs(new WinFileSystem(), this, new DriveEntry(virtualRoot, label, DriveKind.Fixed, Free, Total));
+            Shell = new MappedShell(new WinShell(), this);
         }
 
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
+        public ISecretStore Secrets => Memory;
+        public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+
+        /// <summary>Die geschützten Werte (nur im Speicher, z. B. ein Beispielschlüssel für die KI-Ansichten).</summary>
+        public MemorySecretStore Memory { get; } = new();
 
         string Real(string path)
         {
@@ -210,7 +857,11 @@ namespace Aitri.Tests
         {
             public bool CanRecycle(string path) => inner.CanRecycle(map.Real(path));
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
+            public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public bool EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(map.Real(path));

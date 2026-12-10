@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Aitri
 {
@@ -19,6 +22,25 @@ namespace Aitri
                 if (p.Length > 0 && Match(name, p)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Dieselben Muster als regulärer Ausdruck über den ganzen Namen (für das Suchfeld des Mehrfach-Umbenennens): trifft genau die Namen,
+        /// die <see cref="IsMatch"/> trifft, wenn er ohne Beachtung der Groß-/Kleinschreibung benutzt wird. Ohne Muster trifft er nichts.
+        /// </summary>
+        public static string ToRegex(string patterns)
+        {
+            var parts = new List<string>();
+            foreach (var raw in patterns.Split(';'))
+            {
+                var p = raw.Trim();
+                if (p == AllFiles) return @"(?s)^.*\z";
+                if (p.Length == 0) continue;
+                var sb = new StringBuilder();
+                foreach (char c in p) sb.Append(c switch { '*' => @".*", '?' => @".", _ => Regex.Escape(c.ToString()) });
+                parts.Add(sb.ToString());
+            }
+            return parts.Count == 0 ? @"(?!)" : @"(?s)^(?:" + string.Join(@"|", parts) + @")\z";
         }
 
         static bool Match(string s, string p)

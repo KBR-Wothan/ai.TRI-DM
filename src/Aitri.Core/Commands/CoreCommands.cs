@@ -38,28 +38,29 @@ namespace Aitri
 
         static void RegisterNavigation(CommandRegistry r)
         {
+            // „Öffnen“ startet bei einer Datei ein Programm: nicht direkt für die KI-Palette (kiDirect), die übrigen bleiben in der App
             Add(r, "nav.open", "Öffnen", Nav, c => View(c).Current != null, OpenCurrentAsync);
-            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => FsPath.Parent(Tab(c).Path) != null, c => Tab(c).GoUpAsync());
+            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => FsPath.Parent(Tab(c).Path) != null, c => Tab(c).GoUpAsync(), kiDirect: true);
             Add(r, "nav.root", "Zur Wurzel", Nav,
                 c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
-                c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)));
-            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync());
-            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync());
-            Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync());
-            Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left));
-            Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right));
-            Add(r, "nav.quickJump", "Schnellsprung", Nav, Always, QuickJumpAsync);
+                c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)), kiDirect: true);
+            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync(), kiDirect: true);
+            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true);
+            Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync(), kiDirect: true);
+            Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left), kiDirect: true);
+            Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right), kiDirect: true);
+            Add(r, "nav.quickJump", "Schnellsprung", Nav, Always, QuickJumpAsync, kiDirect: true);
             Add(r, "nav.favorites", "Favoriten bearbeiten", Nav, Always, c => c.Ui.EditFavoritesAsync());
             for (int n = 1; n <= 9; n++)
             {
                 int key = n;
                 Add(r, "nav.favorite" + key, FavoriteNames[key - 1], Nav,
                     c => FavoritePath(c, key) != null,
-                    c => Tab(c).NavigateAsync(FavoritePath(c, key)!));
+                    c => Tab(c).NavigateAsync(FavoritePath(c, key)!), kiDirect: true);
             }
-            Add(r, "nav.openInLeft", "Im linken Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Left));
-            Add(r, "nav.openInRight", "Im rechten Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Right));
-            Add(r, "nav.editPath", "Pfad eingeben", Nav, Always, c => c.Ui.FocusPathEditAsync());
+            Add(r, "nav.openInLeft", "Im linken Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Left), kiDirect: true);
+            Add(r, "nav.openInRight", "Im rechten Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Right), kiDirect: true);
+            Add(r, "nav.editPath", "Pfad eingeben", Nav, Always, c => c.Ui.FocusPathEditAsync(), kiDirect: true);
             Add(r, "history.clear", "Besuchsverlauf löschen", Nav, c => c.Services.Visits.All.Count > 0, c => Sync(() =>
             {
                 c.Services.Visits.Clear();
@@ -114,17 +115,17 @@ namespace Aitri
 
         static void RegisterPanelsAndTabs(CommandRegistry r)
         {
-            Add(r, "panel.switch", "Panel wechseln", PanelCat, Always, c => Sync(c.Ws.Switch));
-            Add(r, "panel.swap", "Seiten tauschen", PanelCat, Always, c => Sync(c.Ws.SwapSides));
+            Add(r, "panel.switch", "Panel wechseln", PanelCat, Always, c => Sync(c.Ws.Switch), kiDirect: true);
+            Add(r, "panel.swap", "Seiten tauschen", PanelCat, Always, c => Sync(c.Ws.SwapSides), kiDirect: true);
             Add(r, "tab.new", "Neuer Tab", TabsCat, Always, c => Sync(() =>
             {
                 bool hidden = View(c).ShowHidden;
                 var tab = c.Ws.Active.NewTab();
                 if (hidden) tab.View.ShowHidden = true;   // wie der Tab, aus dem er kommt
-            }));
+            }), kiDirect: true);
             Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)));
-            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)));
-            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)));
+            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true);
+            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true);
         }
 
         static bool MoreThanOneTab(CommandContext c) => c.Ws.Active.Tabs.Count > 1;
@@ -140,12 +141,12 @@ namespace Aitri
                 foreach (var t in c.Ws.Left.Tabs) t.View.ShowHidden = show;
                 foreach (var t in c.Ws.Right.Tabs) t.View.ShowHidden = show;
                 c.Services.Settings.ShowHidden = show;
-            }));
-            Add(r, "view.sortName", "Nach Name sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Name)));
-            Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)));
-            Add(r, "view.sortDate", "Nach Datum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Modified)));
-            Add(r, "view.sortSize", "Nach Größe sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Size)));
-            Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync());
+            }), kiDirect: true);
+            Add(r, "view.sortName", "Nach Name sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Name)), kiDirect: true);
+            Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)), kiDirect: true);
+            Add(r, "view.sortDate", "Nach Datum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Modified)), kiDirect: true);
+            Add(r, "view.sortSize", "Nach Größe sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Size)), kiDirect: true);
+            Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync(), kiDirect: true);
         }
 
         // ---- Markieren ----
@@ -153,12 +154,12 @@ namespace Aitri
         static void RegisterSelection(CommandRegistry r)
         {
             Add(r, "sel.toggle", "Markieren", SelCat, c => View(c).Current != null && HasEntries(c),
-                c => Sync(() => TypeAhead.ToggleMarkAndAdvance(View(c))));
-            Add(r, "sel.pattern", "Nach Muster markieren", SelCat, HasEntries, c => MarkPatternAsync(c, true));
-            Add(r, "sel.unpattern", "Markierung aufheben", SelCat, HasEntries, c => MarkPatternAsync(c, false));
-            Add(r, "sel.invert", "Markierung umkehren", SelCat, HasEntries, c => Sync(View(c).InvertMarks));
-            Add(r, "sel.all", "Alles markieren", SelCat, HasEntries, c => Sync(View(c).MarkAll));
-            Add(r, "sel.none", "Nichts markieren", SelCat, HasEntries, c => Sync(View(c).UnmarkAll));
+                c => Sync(() => TypeAhead.ToggleMarkAndAdvance(View(c))), kiDirect: true);
+            Add(r, "sel.pattern", "Nach Muster markieren", SelCat, HasEntries, c => MarkPatternAsync(c, true), kiDirect: true);
+            Add(r, "sel.unpattern", "Markierung aufheben", SelCat, HasEntries, c => MarkPatternAsync(c, false), kiDirect: true);
+            Add(r, "sel.invert", "Markierung umkehren", SelCat, HasEntries, c => Sync(View(c).InvertMarks), kiDirect: true);
+            Add(r, "sel.all", "Alles markieren", SelCat, HasEntries, c => Sync(View(c).MarkAll), kiDirect: true);
+            Add(r, "sel.none", "Nichts markieren", SelCat, HasEntries, c => Sync(View(c).UnmarkAll), kiDirect: true);
         }
 
         static async Task MarkPatternAsync(CommandContext c, bool mark)
@@ -191,15 +192,15 @@ namespace Aitri
             Add(r, "app.palette", "Befehlspalette", AppCat, Always, c => c.Ui.ShowPaletteAsync(), inPalette: false);
             Add(r, "app.settings", "Einstellungen", AppCat, Always, c => c.Ui.ShowSettingsAsync());
             Add(r, "app.keymap", "Tastenbelegung", AppCat, Always, c => c.Ui.ShowKeyMapAsync());
-            Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync());
+            Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
             Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync());
         }
 
         // ---- Hilfen ----
 
         static void Add(CommandRegistry r, string id, string name, string category,
-            Func<CommandContext, bool> canExecute, Func<CommandContext, Task> execute, bool inPalette = true)
-            => r.Add(new CommandDef(id, name, category, InPalette: inPalette), canExecute, execute);
+            Func<CommandContext, bool> canExecute, Func<CommandContext, Task> execute, bool inPalette = true, bool kiDirect = false)
+            => r.Add(new CommandDef(id, name, category, InPalette: inPalette, KiDirect: kiDirect), canExecute, execute);
 
         static bool Always(CommandContext c) => true;
 

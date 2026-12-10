@@ -9,5 +9,14 @@ namespace Aitri
         public AppSettings Settings = new();
         /// <summary>Warteschlange der Dateiaufträge; null, solange die Oberfläche keine angelegt hat (z. B. in Befehlstests).</summary>
         public JobQueue? Queue;
+        /// <summary>Rückgängig-Journal (undo.jsonl im Einstellungsordner); null = nichts aufzeichnen (Einstellungen nur lesen, Befehlstests).</summary>
+        public UndoJournal? Undo;
+        /// <summary>
+        /// Der einzige Weg zur KI (Zustimmung, Limit, Verbrauch); null in Befehlstests ohne KI. Ob eine Funktion eingerichtet ist, sagt er nur im
+        /// Hintergrund (liest Dateien) – die Oberfläche fragt ihren Zwischenspeicher.
+        /// </summary>
+        public KiService? Ki;
+        /// <summary>Liest Text und Seitenbilder für „Namen aus dem Inhalt“ (nie auf dem UI-Thread); null = ohne (z. B. in Befehlstests).</summary>
+        public IDocumentReader? Documents;
     }
 }
