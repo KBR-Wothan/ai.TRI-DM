@@ -165,7 +165,7 @@ namespace Aitri
             KeyMap keys = _window.Keys;
             var items = _rt.Commands.All
                 .Where(d => d.InPalette && _rt.Commands.CanExecute(d.Id, c))
-                .Select(d => new PaletteItem(d.Id, L.T(d.Name), L.T(d.Category), KeyDisplay.Of(keys, d.Id)))
+                .Select(d => new PaletteItem(d.Id, L.T(d.Name), L.T(d.Category), KeyDisplay.Of(keys, d.Id), L.T(d.Keywords), d.Dangerous))
                 .ToList();
             Func<string, CancellationToken, Task<PaletteKiAnswer>>? ki = Ki.IsAvailable(KiFeature.Palette) ? AskPaletteKiAsync : null;
             switch (await _window.ShowOverlayAsync(new CommandPalette(items, _rt.Commands.Recent.ToList(), ki)))

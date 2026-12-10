@@ -19,7 +19,7 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
-            r.Add(new CommandDef("undo.last", "Rückgängig", FilesCat, ModifiesFiles: true), Always, UndoLastAsync);
+            r.Add(new CommandDef("undo.last", "Rückgängig", FilesCat, ModifiesFiles: true, Keywords: "zurück widerrufen"), Always, UndoLastAsync);
             r.Add(new CommandDef("undo.history", "Rückgängig-Verlauf …", FilesCat, ModifiesFiles: true), Always, HistoryAsync);
         }
 

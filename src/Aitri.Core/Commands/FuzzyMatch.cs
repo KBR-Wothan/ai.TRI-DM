@@ -17,18 +17,30 @@ namespace Aitri
         const int Substring = 60;
         const int Approximate = 30;
         const int MinApproxLength = 4;
+        // Treffer in den Suchwörtern (nicht im Namen): etwas weniger wert, ein Präfixtreffer gilt aber noch als guter Treffer
+        const int KeywordPrefix = 90;
+        const int KeywordSubstring = 50;
+        const int KeywordApproximate = 25;
 
         /// <summary>Wertung (größer = besser) oder null, wenn der Text nicht passt. Ein leerer Suchtext passt mit 0.</summary>
-        public static int? Score(string query, string text)
+        public static int? Score(string query, string text) => Score(query, text, null);
+
+        /// <summary>
+        /// Wie <see cref="Score(string, string)"/>, aber jedes Suchwort darf auch in den <paramref name="keywords"/> (durch Leerzeichen
+        /// getrennte Wörter) treffen; solche Treffer zählen etwas weniger als im Text, ein Präfixtreffer gilt trotzdem als guter Treffer.
+        /// </summary>
+        public static int? Score(string query, string text, string? keywords)
         {
             var q = Words(query);
             if (q.Count == 0) return 0;
             var t = Words(text);
+            var k = Words(keywords);
             int total = 0;
             foreach (string qw in q)
             {
                 int best = 0;
                 for (int i = 0; i < t.Count; i++) best = Math.Max(best, WordScore(qw, t[i], i == 0));
+                foreach (string kw in k) best = Math.Max(best, KeywordScore(qw, kw));
                 if (best == 0) return null;
                 total += best;
             }
@@ -39,7 +51,15 @@ namespace Aitri
         /// Ist die Wertung mindestens so gut wie ein Präfixtreffer je Suchwort? Sonst gilt der Treffer als schwach (die Palette bietet dann
         /// zusätzlich die KI an).
         /// </summary>
-        public static bool IsStrong(int score, string query) => score >= Prefix * Math.Max(1, Words(query).Count);
+        public static bool IsStrong(int score, string query) => score >= KeywordPrefix * Math.Max(1, Words(query).Count);
+
+        static int KeywordScore(string q, string w)
+        {
+            if (w.StartsWith(q, StringComparison.Ordinal)) return KeywordPrefix;
+            if (w.Contains(q, StringComparison.Ordinal)) return KeywordSubstring;
+            if (q.Length >= MinApproxLength && NearPrefix(q, w)) return KeywordApproximate;
+            return 0;
+        }
 
         static int WordScore(string q, string w, bool first)
         {

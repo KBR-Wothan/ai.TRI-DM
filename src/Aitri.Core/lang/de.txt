@@ -1131,3 +1131,18 @@
 1150	(kein Verlauf)
 1151	nav.copyPath
 1152	{0} Pfade kopiert
+1153	hoch nach oben übergeordnet
+1154	adresse pfad kopieren
+1155	versteckt verborgen
+1156	optionen konfiguration
+1157	tasten tastatur kürzel shortcut
+1158	schließen ende exit
+1159	über version lizenz hilfe
+1160	duplizieren kopie
+1161	ausschneiden bewegen
+1164	ordner anlegen erstellen verzeichnis
+1165	datei anlegen erstellen
+1167	zurück widerrufen
+1168	löschen entfernen wegwerfen papierkorb
+1169	löschen entfernen endgültig vernichten
+1170	name ändern
