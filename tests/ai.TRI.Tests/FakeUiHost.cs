@@ -21,6 +21,7 @@ namespace Aitri.Tests
         public Task<string?> PickDriveAsync(Side side) => None<string>(nameof(PickDriveAsync));
         public Task<string?> AskPatternAsync(bool mark) => None<string>(nameof(AskPatternAsync));
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
+        public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
         public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
