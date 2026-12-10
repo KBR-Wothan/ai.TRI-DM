@@ -37,13 +37,28 @@ namespace Aitri
         /// <summary>Name des Schlüssels eines Anbieters im <see cref="ISecretStore"/>: ki.&lt;Id&gt;.</summary>
         public static string KeyName(string providerId) => @"ki." + providerId;
 
-        /// <summary>Die Funktion hat eine Route zu einem vorhandenen Anbieter, und der ist lokal oder hat einen Schlüssel.</summary>
-        public bool IsAvailable(KiFeature f)
-            => _settings.Resolve(f) is { } r && (r.Provider.IsLocal || !string.IsNullOrEmpty(_secrets.Get(KeyName(r.Provider.Id))));
+        /// <summary>
+        /// Die Funktion hat eine Route zu einem vorhandenen Anbieter, ein Modell ergibt sich (Route, Anbieter oder Vorgabe für Anthropic), und der
+        /// Anbieter ist lokal oder hat einen Schlüssel.
+        /// </summary>
+        public bool IsAvailable(KiFeature f) => _settings.Resolve(f) is { } r && Usable(r.Provider, r.Route);
 
-        /// <summary>Wie <see cref="KiGate.Check"/>, zusätzlich NotConfigured ohne Schlüssel (<see cref="IsAvailable"/>).</summary>
+        /// <summary>Wie <see cref="KiGate.Check(KiFeature, KiData, bool, string?)"/>, zusätzlich NotConfigured, wenn nicht <see cref="IsAvailable"/>.</summary>
         public KiGateResult Check(KiFeature f, KiData sends, bool interactive, string? jobId)
-            => IsAvailable(f) ? _gate.Check(f, sends, interactive, jobId) : KiGateResult.NotConfigured;
+            => _settings.Resolve(f) is { } r ? Check(f, r.Provider, r.Route, sends, interactive, jobId) : KiGateResult.NotConfigured;
+
+        /// <summary>Prüfung für genau dieses (einmal aufgelöste) Paar aus Anbieter und Route.</summary>
+        KiGateResult Check(KiFeature f, KiProviderConfig provider, KiRoute route, KiData sends, bool interactive, string? jobId)
+            => Usable(provider, route) ? _gate.Check(f, provider, route, sends, interactive, jobId) : KiGateResult.NotConfigured;
+
+        bool Usable(KiProviderConfig provider, KiRoute route)
+            => ModelFor(provider, route).Length > 0 && (provider.IsLocal || !string.IsNullOrEmpty(_secrets.Get(KeyName(provider.Id))));
+
+        /// <summary>Modell der Route, sonst des Anbieters, sonst bei Anthropic claude-opus-5-5; sonst leer (nicht eingerichtet).</summary>
+        static string ModelFor(KiProviderConfig provider, KiRoute route)
+            => !string.IsNullOrWhiteSpace(route.Model) ? route.Model
+                : !string.IsNullOrWhiteSpace(provider.DefaultModel) ? provider.DefaultModel
+                : provider.Kind == KiProviderKind.Anthropic ? DefaultAnthropicModel : "";
 
         /// <summary>
         /// Satz für die Rückfrage: welche Datenarten an welchen Anbieter gehen, z. B. „An Claude (Anthropic) gehen: Dateinamen, eingegebener Satz“;
@@ -88,15 +103,14 @@ namespace Aitri
 
         async Task<KiResult> SendCoreAsync(KiRequest r, bool interactive, string? jobId, bool confirmedNow, CancellationToken ct)
         {
-            KiGateResult g = Check(r.Feature, r.Sends, interactive, jobId);
-            bool askedNow = interactive && confirmedNow && (g is KiGateResult.NeedsConsent or KiGateResult.LimitReached);
-            if (g != KiGateResult.Allowed && !askedNow) throw new KiBlockedException(g);
+            // einmal auflösen (Momentaufnahme): geprüft und gesendet wird mit genau diesem Anbieter und dieser Route
             if (_settings.Resolve(r.Feature) is not { } resolved) throw new KiBlockedException(KiGateResult.NotConfigured);
             var (provider, route) = resolved;
+            KiGateResult g = Check(r.Feature, provider, route, r.Sends, interactive, jobId);
+            bool askedNow = interactive && confirmedNow && (g is KiGateResult.NeedsConsent or KiGateResult.LimitReached);
+            if (g != KiGateResult.Allowed && !askedNow) throw new KiBlockedException(g);
 
-            string model = !string.IsNullOrWhiteSpace(route.Model) ? route.Model
-                : !string.IsNullOrWhiteSpace(provider.DefaultModel) ? provider.DefaultModel
-                : provider.Kind == KiProviderKind.Anthropic ? DefaultAnthropicModel : "";
+            string model = ModelFor(provider, route);
             string effort = !string.IsNullOrWhiteSpace(route.Effort) ? route.Effort
                 : r.Feature == KiFeature.NameFromContent ? EffortMedium : EffortLow;
 

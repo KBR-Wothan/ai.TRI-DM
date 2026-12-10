@@ -97,11 +97,19 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Gate_AskEveryTime()
         {
-            var g = Gate(Settings(askEveryTime: true));
+            var s = Settings(askEveryTime: true);
+            var g = Gate(s);
             Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
             g.Confirm(Consent(KiData.Names));
             Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
             Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+
+            // R23: auch ohne Fenster – trotz gespeicherter Job-Zustimmung wird nichts gesendet
+            g.Confirm(Consent(KiData.Names, job: "job-a"));
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, "job-a"));
+            s.Routes[KiFeature.Pattern].AskEveryTime = false;
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
         }
 
         [Fact]
@@ -122,7 +130,7 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Gate_NonInteractive_WithJobConsent_Allowed()
         {
-            var s = Settings(askEveryTime: true);   // „jedes Mal fragen“ gilt im Fenster; der Auftrag ist ausdrücklich vorab erlaubt
+            var s = Settings();
             var g = Gate(s);
             g.Confirm(Consent(KiData.Content | KiData.Hints, job: "job-a"));
             Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Content | KiData.Hints, false, "job-a"));
@@ -191,14 +199,54 @@ namespace Aitri.Core.Tests
             Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
         }
 
+        /// <summary>Kann nicht gespeichert werden: Zustimmen und Widerrufen melden das (IOException), statt nur für diese Sitzung zu gelten.</summary>
         [Fact]
-        public void Gate_CannotSave_KeepsConsentForSession_WritesNothing()
+        public void Gate_CannotSave_ConfirmRevokeThrow_NothingChanged()
         {
-            var place = new SettingsPlace(_dir, false, false, null);
-            var g = new KiGate(Settings(), new SettingsStore(place), Ledger());
+            // eine früher gespeicherte Zustimmung liegt vor; der Ort ist jetzt nicht mehr beschreibbar
+            Gate(Settings()).Confirm(Consent(KiData.Names));
+            string file = Path.Combine(_dir, KiGate.ConsentFile);
+            string before = File.ReadAllText(file);
+
+            var g = new KiGate(Settings(), new SettingsStore(new SettingsPlace(_dir, false, false, null)), Ledger());
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));   // lesen geht
+            Assert.ThrowsAny<IOException>(() => g.Revoke(KiFeature.Pattern, null));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));   // nicht nur scheinbar widerrufen
+            Assert.ThrowsAny<IOException>(() => g.Confirm(Consent(KiData.Content)));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Content, true, null));
+            Assert.Equal(before, File.ReadAllText(file));
+        }
+
+        /// <summary>
+        /// ki-consent.json ist vorhanden, aber nicht lesbar (gesperrt): Zustimmen und Widerrufen werfen, statt still nichts zu speichern bzw. eine leere
+        /// Liste zu speichern; geprüft wird in der Zeit vorsichtig (nichts gesendet). Danach gilt der alte Stand unverändert.
+        /// </summary>
+        [Fact]
+        public void Gate_ConsentFileUnreadable_ConfirmRevokeThrow_NothingLost()
+        {
+            var s = Settings();
+            var g = Gate(s);
             g.Confirm(Consent(KiData.Names));
+            g.Confirm(Consent(KiData.Names, job: "job-a"));
+            string file = Path.Combine(_dir, KiGate.ConsentFile);
+            string before = File.ReadAllText(file);
+
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.ThrowsAny<IOException>(() => g.Revoke(KiFeature.Pattern, "job-a"));
+                Assert.ThrowsAny<IOException>(() => g.Confirm(Consent(KiData.Content)));
+                Assert.ThrowsAny<IOException>(() => Gate(s).Revoke(KiFeature.Pattern, null));
+                Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+                Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            }
+
+            Assert.Equal(before, File.ReadAllText(file));
             Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
-            Assert.False(File.Exists(Path.Combine(_dir, KiGate.ConsentFile)));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Content, true, null));
+            // wieder lesbar: Widerrufen wirkt und ist gespeichert
+            g.Revoke(KiFeature.Pattern, "job-a");
+            Assert.Equal(KiGateResult.Denied, Gate(s).Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
         }
     }
 }
