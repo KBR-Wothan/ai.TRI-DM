@@ -147,6 +147,35 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "a.txt", "b.txt", "sub" }, Directory.EnumerateFileSystemEntries(e.T.P("L")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         }
 
+        /// <summary>Anlegen, Kopieren, Verschieben und Papierkorb zeichnen über das Journal der Dienste auf (je Befehl eine Aktion).</summary>
+        [Fact]
+        public async Task FileCommands_RecordUndo_InServicesJournal()
+        {
+            using var e = await Setup();
+            var journal = new UndoJournal(e.T.P("einst"));
+            e.S.Undo = journal;
+
+            e.Ui.NameResult = "Neu";
+            Assert.True(await e.Run("file.mkdir"));
+            e.Ui.NameResult = "neu.txt";
+            Assert.True(await e.Run("file.newFile"));
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            Assert.True(await e.Run("file.copy"));
+            await e.AllJobsDone();
+            Assert.True(e.Left.View.TrySelect("b.txt"));
+            Assert.True(await e.Run("file.move"));
+            await e.AllJobsDone();
+            Assert.True(e.Left.View.TrySelect("sub"));
+            Assert.True(await e.Run("file.delete"));
+            await e.AllJobsDone();
+
+            var recent = journal.Recent();
+            Assert.Equal(new[] { UndoStepKind.Created, UndoStepKind.Created, UndoStepKind.Copied, UndoStepKind.Moved, UndoStepKind.Recycled },
+                recent.Reverse().Select(x => Assert.Single(x.Action.Steps).Kind));
+            Assert.All(recent, x => Assert.Equal(L.T("Benutzer"), x.Action.Origin));
+            Assert.Empty(e.Ui.Notes);
+        }
+
         // ---------- unvollständige Liste ----------
 
         /// <summary>Liefert den ersten Eintrag, nach einer Pause (der erste Block wird angezeigt) den zweiten, dann scheitert das Lesen.</summary>

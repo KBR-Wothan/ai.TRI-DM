@@ -67,6 +67,8 @@ namespace Aitri
                 Keys = keys,
                 Settings = settings,
                 Queue = new JobQueue(prompt, ProgressInterval),
+                // undo.jsonl neben den Einstellungen; wo nicht gespeichert werden darf (Selbsttest, schreibgeschützt), wird nichts aufgezeichnet
+                Undo = place.CanSave ? new UndoJournal(place.Dir) : null,
             };
 
             Action<Action> post = a => Dispatcher.UIThread.Post(a);

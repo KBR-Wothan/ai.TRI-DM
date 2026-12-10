@@ -602,3 +602,9 @@
 612	Der Wert ließ sich nicht geschützt speichern
 613	ai.TRI:
 614	edit
+615	Neuer Ordner: {0}
+616	Neue Datei: {0}
+617	Umbenennen: {0} → {1}
+618	Benutzer
+619	Überschreiben lässt sich nicht rückgängig machen
+620	Rückgängig konnte nicht aufgezeichnet werden: {0}

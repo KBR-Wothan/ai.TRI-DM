@@ -58,7 +58,8 @@ namespace Aitri
         Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
 
         /// <summary>
-        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit <see cref="FileOps.Rename"/>
+        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit
+        /// <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> und dem Rückgängig-Journal der Dienste
         /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen.
         /// </summary>
         Task BeginInlineRenameAsync();

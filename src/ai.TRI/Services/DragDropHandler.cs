@@ -129,7 +129,8 @@ namespace Aitri
                 return false;
             }
             var request = new CopyRequest(paths.ToList(), target, _rt.Services.Settings.Copy.Clone(), move, StartNow: false);
-            queue.Enqueue(move ? new MoveJob(_rt.Platform, request) : new CopyJob(_rt.Platform, request));
+            UndoJournal? undo = _rt.Services.Undo;
+            queue.Enqueue(move ? new MoveJob(_rt.Platform, request, undo) : new CopyJob(_rt.Platform, request, undo));
             return true;
         }
 

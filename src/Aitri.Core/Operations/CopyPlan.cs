@@ -59,6 +59,21 @@ namespace Aitri
             return plan;
         }
 
+        /// <summary>
+        /// Die obersten Einträge, für die <paramref name="isNew"/> gilt: keiner der Ordner, in denen sie liegen, erfüllt es selbst
+        /// (für das Rückgängig-Journal – ein neuer Ordner steht für alles darin). Reihenfolge wie im Plan.
+        /// </summary>
+        public IEnumerable<PlanItem> Topmost(Func<PlanItem, bool> isNew)
+        {
+            foreach (PlanItem it in Items)
+            {
+                if (!isNew(it)) continue;
+                bool covered = false;
+                for (int p = it.Parent; p >= 0 && !covered; p = Items[p].Parent) covered = isNew(Items[p]);
+                if (!covered) yield return it;
+            }
+        }
+
         int Add(PlanItem item)
         {
             Items.Add(item);

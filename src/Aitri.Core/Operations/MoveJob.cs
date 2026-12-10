@@ -20,14 +20,18 @@ namespace Aitri
     /// Verzweigung, subst), gilt es wie „Kopie in den eigenen Ordner“: nie überschreiben, nie mit sich selbst zusammenführen, und die
     /// Quelle wird nicht gelöscht.
     /// Was nicht verschoben wurde (übersprungen, Fehler, Abbruch), bleibt an der Quelle unberührt.
+    /// Mit Journal (und <see cref="CopyRequest.RecordUndo"/>) wird der Lauf als eine Rückgängig-Aktion aufgezeichnet (je oberstem
+    /// vollständig verschobenen Eintrag ein Schritt, auch nach Abbruch für das bis dahin Verschobene).
     /// </summary>
     public sealed class MoveJob : Job
     {
         readonly IPlatform _platform;
+        readonly UndoJournal? _undo;
 
-        public MoveJob(IPlatform p, CopyRequest r)
+        public MoveJob(IPlatform p, CopyRequest r, UndoJournal? undo = null)
         {
             _platform = p;
+            _undo = undo;
             Request = r;
         }
 
@@ -47,13 +51,50 @@ namespace Aitri
             }
             var errors = new JobErrors(this, ctx, _platform.Shell);
             var copier = new FileCopier(fs, this, ctx, errors, Request.Options, move: true);
-            await new Mover(this, fs, ctx, errors, copier, Request.TargetDir).RunAsync(Request.Sources).ConfigureAwait(false);
+            var undo = new UndoRecorder(Request.RecordUndo ? _undo : null, Title, UndoRecorder.UserOrigin);
+            var mover = new Mover(this, fs, ctx, errors, copier, Request.TargetDir, undo);
+            try
+            {
+                await mover.RunAsync(Request.Sources).ConfigureAwait(false);
+            }
+            finally
+            {
+                // auch nach Abbruch oder Fehler: was bis dahin verschoben ist
+                mover.Record();
+                undo.Commit();
+                if (undo.Failure != null) AddIssue(new JobIssue(Request.TargetDir, undo.Failure));
+            }
         }
 
         /// <summary>Der eigentliche Ablauf eines Laufs.</summary>
-        sealed class Mover(MoveJob job, IFileSystem fs, JobContext ctx, JobErrors errors, FileCopier copier, string target)
+        sealed class Mover(MoveJob job, IFileSystem fs, JobContext ctx, JobErrors errors, FileCopier copier, string target, UndoRecorder undo)
         {
             enum RenameOutcome { Moved, Skipped, TargetAppeared }
+
+            // für das Rückgängig-Journal: über Laufwerke der Plan, die verschobenen Dateien (Quelle gelöscht) und die danach entfernten
+            // Quellordner; auf demselben Laufwerk die Umbenennungen
+            CopyPlan? _plan;
+            readonly HashSet<PlanItem> _movedFiles = new();
+            readonly HashSet<PlanItem> _emptied = new();
+            readonly List<(string From, string To)> _renamed = new();
+
+            /// <summary>
+            /// Schritte <see cref="UndoStepKind.Moved"/> je oberstem vollständig verschobenen Eintrag: über Laufwerke ein neu angelegter Zielordner,
+            /// dessen Quellordner danach entfernt wurde, für alles darin, sonst je verschobene Datei bzw. vollständig verschobener Unterordner;
+            /// auf demselben Laufwerk je Umbenennung (beim Zusammenführen je Eintrag darin). Ersetzte Ziele bekommen keinen Schritt, nur den
+            /// Hinweis im Titel. Ein neu angelegter Zielordner selbst wird nicht aufgezeichnet: die Rücknahme würde sonst, wenn ein Eintrag
+            /// nicht zurück kann, ihn samt diesem Eintrag in den Papierkorb legen. Stempel nach dem Lauf.
+            /// </summary>
+            public void Record()
+            {
+                if (_plan != null)
+                {
+                    foreach (PlanItem it in _plan.Topmost(x => x.TargetPath != null
+                        && (x.Entry.IsDir ? x.Created && _emptied.Contains(x) : _movedFiles.Contains(x))))
+                        undo.AddAt(fs, UndoStepKind.Moved, it.SourcePath, it.TargetPath!);
+                }
+                foreach (var (from, to) in _renamed) undo.AddAt(fs, UndoStepKind.Moved, from, to);
+            }
 
             public async Task RunAsync(IReadOnlyList<string> sources)
             {
@@ -76,6 +117,7 @@ namespace Aitri
             async Task MoveAcrossAsync(List<string> sources)
             {
                 CopyPlan plan = await CopyPlan.BuildAsync(fs, ctx, errors, job, sources, move: true).ConfigureAwait(false);
+                _plan = plan;
                 if (!await plan.ConfirmSpaceAsync(fs, ctx, job, target).ConfigureAwait(false)) ctx.CancelSelf();
                 await copier.ExecuteAsync(plan, target, DeleteSourceAsync).ConfigureAwait(false);
                 // geleerte Quellordner von innen nach außen (im Plan stehen übergeordnete vor ihrem Inhalt)
@@ -85,7 +127,7 @@ namespace Aitri
                     // nicht gelesen oder am Ziel nicht angelegt: der Inhalt ist nicht verschoben, der Ordner bleibt
                     if (!it.Entry.IsDir || it.Unreadable || it.TargetPath == null) continue;
                     await ctx.WaitIfPausedAsync().ConfigureAwait(false);
-                    await RemoveIfEmptyAsync(it.SourcePath).ConfigureAwait(false);
+                    if (await RemoveIfEmptyAsync(it.SourcePath).ConfigureAwait(false)) _emptied.Add(it);
                 }
             }
 
@@ -96,16 +138,20 @@ namespace Aitri
             /// </summary>
             async Task DeleteSourceAsync(PlanItem item, FileCopyResult copy)
             {
+                // ein ersetztes Ziel lässt sich nicht zurücknehmen: kein Schritt, nur der Hinweis im Titel
+                if (copy.Replaced) undo.NoteOverwritten();
                 string src = item.SourcePath;
                 var (ok, check) = await errors.TryAsync(src, () => Check(item, copy)).ConfigureAwait(false);
                 if (!ok) return;                           // Prüfung übersprungen (steht in den Issues): Quelle bleibt
                 if (check.Keep)
                 {
                     if (check.Issue != null) job.AddIssue(new JobIssue(src, check.Issue));
+                    else if (!copy.Replaced) _movedFiles.Add(item);     // Quelle schon weg: die Kopie am Ziel ist jetzt der Eintrag
                     return;
                 }
                 // scheitert das Löschen, bleiben Kopie und Quelle (Rückfrage; übersprungen steht in den Issues)
-                await errors.TryAsync(src, () => { JobErrors.IfPresent(src, () => fs.DeleteFile(src)); return true; }).ConfigureAwait(false);
+                var (deleted, _) = await errors.TryAsync(src, () => { JobErrors.IfPresent(src, () => fs.DeleteFile(src)); return true; }).ConfigureAwait(false);
+                if (deleted && !copy.Replaced) _movedFiles.Add(item);
             }
 
             /// <summary>Keep: Quelle nicht löschen (mit Grund als Issue; ohne Grund, wenn sie schon weg ist).</summary>
@@ -124,8 +170,11 @@ namespace Aitri
                 return (false, null);
             }
 
-            /// <summary>Entfernt einen Quellordner, wenn er leer ist. Nicht leer (Übersprungenes, neu Hinzugekommenes) oder schon weg: bleibt still.</summary>
-            async Task RemoveIfEmptyAsync(string dir)
+            /// <summary>
+            /// Entfernt einen Quellordner, wenn er leer ist. Nicht leer (Übersprungenes, neu Hinzugekommenes) oder schon weg: bleibt still.
+            /// True = der Quellordner ist nicht mehr da (entfernt oder schon vorher weg).
+            /// </summary>
+            async Task<bool> RemoveIfEmptyAsync(string dir)
             {
                 while (true)
                 {
@@ -133,12 +182,13 @@ namespace Aitri
                     try
                     {
                         fs.DeleteEmptyDirectory(dir);
-                        return;
+                        return true;
                     }
                     catch (Exception e) when (JobErrors.Classify(e, dir) is { } fe)
                     {
-                        if (fe.Error is FsError.NotEmpty or FsError.NotFound) return;
-                        if (!await errors.HandleAsync(dir, fe).ConfigureAwait(false)) return;
+                        if (fe.Error == FsError.NotFound) return true;
+                        if (fe.Error == FsError.NotEmpty) return false;
+                        if (!await errors.HandleAsync(dir, fe).ConfigureAwait(false)) return false;
                     }
                 }
             }
@@ -174,6 +224,7 @@ namespace Aitri
                         // das Umbenennen meldete eben „existiert“, Stat sieht nichts: als Fehler fragen statt endlos zu wiederholen
                         if (appeared && !await errors.HandleAsync(dest, JobErrors.AlreadyExists(dest)).ConfigureAwait(false)) return;
                         RenameOutcome r = await RenameAsync(src, dest, replace: false).ConfigureAwait(false);
+                        if (r == RenameOutcome.Moved) _renamed.Add((src, dest));
                         if (r != RenameOutcome.TargetAppeared) return;
                         appeared = true;            // Ziel ist eben entstanden: nichts ersetzen, neu entscheiden
                         continue;
@@ -200,7 +251,8 @@ namespace Aitri
                     // Überschreiben: nur eine Datei durch eine Datei; einen Ordner ersetzt Verschieben nie
                     if (!entry.IsDir && !existing.IsDir)
                     {
-                        await RenameAsync(src, dest, replace: true).ConfigureAwait(false);
+                        // ersetzt: lässt sich nicht zurücknehmen – kein Schritt, nur der Hinweis im Titel
+                        if (await RenameAsync(src, dest, replace: true).ConfigureAwait(false) == RenameOutcome.Moved) undo.NoteOverwritten();
                         return;
                     }
                     if (!await errors.HandleAsync(dest, JobErrors.AlreadyExists(dest)).ConfigureAwait(false)) return;
