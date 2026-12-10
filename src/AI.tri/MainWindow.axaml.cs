@@ -15,9 +15,11 @@ using Avalonia.VisualTree;
 namespace Aitri
 {
     /// <summary>
-    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels, Meldungszeile, Befehlszeile, F-Tasten-Leiste
-    /// und die Fläche für Überlagerungen (MainWindow.Bars.cs). Tasten und Text gehen über den <see cref="KeyRouter"/>. Beim Schließen
-    /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Favoriten und Verlauf gespeichert.
+    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
+    /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
+    /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
+    /// <see cref="KeyRouter"/>. Beim Schließen wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Favoriten
+    /// und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
     {
@@ -61,6 +63,7 @@ namespace Aitri
             // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
             var icons = new IconCache(rt.Platform.Shell, a => Dispatcher.UIThread.Post(a, DispatcherPriority.Background));
+            var dragDrop = new DragDropHandler(rt, _ui);
             foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
             {
                 panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, icons);
@@ -72,11 +75,21 @@ namespace Aitri
                     _router.Execute(id);
                 };
                 panel.TabsChanged += SyncPanels;
+                dragDrop.Attach(panel, side);
             }
+            Queue.FocusReturnRequested += () => ActivePanel.FocusList();
             if (rt.Services.Queue is { } queue)
             {
+                // Auftragsanzeige und Rückfragen der Aufträge (als Dialoge über dem Fenster)
                 queue.Changed += OnJobChanged;
-                Closed += (_, _) => queue.Changed -= OnJobChanged;
+                Queue.Init(queue, rt.JobPrompt);
+                rt.JobPrompt.Attach(Overlays, queue);
+                Closed += (_, _) =>
+                {
+                    queue.Changed -= OnJobChanged;
+                    Queue.Detach();
+                    rt.JobPrompt.Detach();
+                };
             }
             ApplyPlacement(rt);
             PositionChanged += (_, _) => RememberNormalLater();

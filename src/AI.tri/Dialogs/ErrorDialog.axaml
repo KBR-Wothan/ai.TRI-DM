@@ -1,0 +1,24 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.ErrorDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="600">
+  <!-- Rückfrage eines Auftrags: eine Datei ging nicht. Datei, Grund, sperrende Programme; Wiederholen ist Standard -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="PathBlock" TextWrapping="Wrap" />
+      <TextBlock x:Name="ReasonBlock" Classes="error" TextWrapping="Wrap" />
+      <TextBlock x:Name="LockedByBlock" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="RetryButton" MinWidth="110" IsDefault="True" Content="{l:Tr '_Wiederholen'}" />
+        <Button x:Name="SkipButton" MinWidth="110" Content="{l:Tr 'Über_springen'}" />
+        <Button x:Name="SkipAllButton" MinWidth="110" Content="{l:Tr '_Alle überspringen'}" />
+        <Button x:Name="AbortButton" MinWidth="110" Content="{l:Tr 'Auftrag a_bbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: wiederholen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

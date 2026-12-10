@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Aitri.Controls;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -28,6 +30,7 @@ namespace Aitri.Views
             List.GotFocus += (_, _) => Activated?.Invoke();
             List.ItemActivated += _ => ItemActivated?.Invoke();
             List.MarksChanged += UpdateStatus;
+            List.DragRequested += (press, items) => DragRequested?.Invoke(press, items);
             Header.Pressed += FocusList;
             Header.SortRequested += OnSortRequested;
             TabBar.TabClicked += OnTabClicked;
@@ -56,7 +59,25 @@ namespace Aitri.Views
         /// <summary>Tabs wurden per Maus gewechselt oder geschlossen; das Hauptfenster zeigt neu.</summary>
         public event Action? TabsChanged;
 
+        /// <summary>Einträge der Liste werden gezogen (siehe <see cref="FileListControl.DragRequested"/>).</summary>
+        public event Action<PointerPressedEventArgs, IReadOnlyList<FileItem>>? DragRequested;
+
         public bool ListHasFocus => List.IsFocused;
+
+        /// <summary>Die Dateiliste (Ziel beim Ablegen, Lage der Zeilen).</summary>
+        public FileListControl FileList => List;
+
+        /// <summary>
+        /// Rand des Namens der Cursorzeile in Koordinaten von <paramref name="relativeTo"/> (die Zeile wird dafür sichtbar gemacht); null,
+        /// wenn die Liste nicht angeordnet ist.
+        /// </summary>
+        public Rect? CursorNameRect(Visual relativeTo)
+        {
+            if (List.View is not { } view) return null;
+            List.EnsureCursorVisible();
+            if (List.NameCellRect(view.Cursor) is not { } cell) return null;
+            return List.TranslatePoint(cell.TopLeft, relativeTo) is { } at ? new Rect(at, cell.Size) : null;
+        }
 
         /// <summary>
         /// Verbindet das Panel mit Dateisystem, Einstellungen, den gemeinsamen Spalten und dem Symbolspeicher (einmal, vor dem ersten

@@ -10,9 +10,10 @@ using Avalonia.Threading;
 namespace Aitri.Tests
 {
     /// <summary>
-    /// Die Windows-Plattform mit zwei Ersatzstellen: <see cref="IFileSystem.Drives"/> liefert <see cref="DriveList"/> (und wartet auf
+    /// Die Windows-Plattform mit Ersatzstellen: <see cref="IFileSystem.Drives"/> liefert <see cref="DriveList"/> (und wartet auf
     /// <see cref="DrivesGate"/>, wie ein getrenntes Netzlaufwerk), <see cref="IShell.RunInTerminal"/> merkt sich nur den Aufruf – Tests
-    /// öffnen nie ein echtes Fenster.
+    /// öffnen nie ein echtes Fenster. <see cref="IShell.Recycle"/> merkt sich nur die Pfade (nichts landet im echten Papierkorb);
+    /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems.
     /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class FakePlatform : IPlatform
@@ -37,6 +38,18 @@ namespace Aitri.Tests
 
         public ConcurrentQueue<(string? Command, string Dir)> TerminalRuns { get; } = new();
 
+        /// <summary>Pfade, die in den Papierkorb sollten (sie bleiben liegen).</summary>
+        public ConcurrentQueue<string> Recycled { get; } = new();
+
+        /// <summary>Gesetzt: Antwort von CanRecycle für jeden Pfad.</summary>
+        public bool? CanRecycleResult { get; set; }
+
+        /// <summary>Gesetzt: Programme, die angeblich jede Datei sperren.</summary>
+        public IReadOnlyList<string>? WhoLocksResult { get; set; }
+
+        /// <summary>Gesetzt: freier Platz jedes Ordners in Byte.</summary>
+        public long? FreeSpaceResult { get; set; }
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
@@ -59,7 +72,7 @@ namespace Aitri.Tests
             public Stream Create(string path, bool overwrite) => inner.Create(path, overwrite);
             public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes)
                 => inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
-            public long FreeSpace(string dir) => inner.FreeSpace(dir);
+            public long FreeSpace(string dir) => owner.FreeSpaceResult ?? inner.FreeSpace(dir);
             public bool SameVolume(string a, string b) => inner.SameVolume(a, b);
             public bool IsNetwork(string path) => inner.IsNetwork(path);
             public string? ValidateName(string name) => inner.ValidateName(name);
@@ -69,11 +82,17 @@ namespace Aitri.Tests
         {
             public void RunInTerminal(string? command, string workingDir) => owner.TerminalRuns.Enqueue((command, workingDir));
 
-            public bool CanRecycle(string path) => inner.CanRecycle(path);
-            public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => inner.Recycle(paths);
+            public bool CanRecycle(string path) => owner.CanRecycleResult ?? inner.CanRecycle(path);
+
+            public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths)
+            {
+                foreach (string p in paths) owner.Recycled.Enqueue(p);
+                return Array.Empty<RecycleFailure>();
+            }
+
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
-            public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(path);
+            public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);
             public IDirWatcher Watch(string dir) => inner.Watch(dir);
         }
     }

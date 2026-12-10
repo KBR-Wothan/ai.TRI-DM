@@ -42,4 +42,26 @@
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
   </Style>
+
+  <!-- Dialoge der Dateioperationen: Fehler und Warnungen rot, ungültige Eingaben mit rotem Rahmen, die neuere Seite eines Konflikts
+       hervorgehoben, gefährliche Knöpfe (endgültig löschen) in Fehlerfarbe -->
+  <Style Selector="TextBlock.error, TextBlock.warning">
+    <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="TextBlock.newer">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AitriActivePanelBrush}" />
+  </Style>
+  <Style Selector="TextBox.invalid">
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="TextBox.invalid:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="Button.danger">
+    <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="TextBox.inlinerename">
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
 </Styles>

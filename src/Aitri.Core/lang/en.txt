@@ -188,3 +188,72 @@
 396	Search folders
 397	Enter: go there · Del: remove from history · Esc: close
 398	Function key bar
+401	New name
+404	leave empty: a free name like “Name (2)”
+405	{0}: conflict
+406	Source and target are the same file – it cannot be overwritten, only skipped or copied under a new name.
+407	“{0}” already exists at the target.
+408	Folder
+410	“{0}” ({1}) to:
+411	{0} files/folders ({1}) to:
+413	Please enter a target folder.
+415	No recycle bin
+416	Permanently delete {0} files and {1} folders ({2})? This cannot be undone.
+417	{0} files and {1} folders ({2}) cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone.
+418	No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
+419	_Delete permanently
+420	_Yes, delete permanently
+422	_No
+423	Move {0} items to the recycle bin?
+424	To the _recycle bin
+425	{0}: error
+426	Used by: {0}
+427	{0}: not enough space
+428	The target is short of {0}. Start anyway?
+429	No jobs.
+433	The settings could not be saved: {0}
+435	{0} jobs finished
+436	{0} with problems
+437	{0} jobs
+438	{0} left
+439	waiting for an answer
+440	paused
+441	Waiting
+442	Running
+443	Paused
+444	Done
+445	Done with problems
+446	Failed
+447	Cancelled
+448	Answer
+449	Pause
+450	Hide
+453	Resume
+454	{0} of {1} files · {2} of {3}
+455	Source:
+456	newer
+457	Target:
+458	Overwriting cannot be undone.
+459	For _all remaining in this job
+460	_Rename
+461	_Overwrite
+462	Only if _newer
+463	_Skip
+464	Enter: skip · Esc: answer later (the job waits, see the job list)
+465	Target folder
+466	_Checksum
+467	Compare source and copy after copying (slower)
+468	Keep _times
+469	Keep _attributes
+470	Overwrite only _newer
+471	Add to _queue
+472	_Start now (parallel)
+473	Enter: add to queue · Alt+S: start now in parallel · ↓/Tab: folder suggestions · Esc: cancel
+474	_Don't ask again
+475	_Retry
+476	Skip _all
+477	Cancel the _job
+478	Enter: retry · Esc: answer later (the job waits, see the job list)
+479	_Start anyway
+480	Do_n't start
+481	Enter: don't start · Esc: answer later (the job waits, see the job list)

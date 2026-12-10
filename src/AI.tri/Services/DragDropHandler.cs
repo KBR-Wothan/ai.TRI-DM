@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Aitri.Controls;
+using Aitri.Views;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Ziehen und Ablegen zwischen den Panels und mit anderen Programmen (Avalonia-Datenübergabe, Dateipfade).
+    /// <list type="bullet">
+    /// <item>Ablegen auf einem Panel = Kopieren in dessen Ordner (auf einer Ordnerzeile: in diesen Ordner), mit Umschalt = Verschieben;
+    /// Alt (Verknüpfung, kommt mit Stand 4) gilt bis dahin als Kopieren. Ohne Dialog direkt in die Warteschlange, mit den Kopiervorgaben
+    /// der Einstellungen. Nie in denselben Ordner und nie in sich selbst (<see cref="OpChecks.Validate"/>) – das wird gemeldet.</item>
+    /// <item>Ziehen aus einer Liste: die markierten Einträge (bzw. der gezogene) – für die Panels als Pfadliste, für andere Programme als
+    /// Dateien. Die Datei-Objekte holt <see cref="ResolveFilesAsync"/> nicht auf dem UI-Thread (sie prüfen, ob es den Pfad gibt).</item>
+    /// </list>
+    /// </summary>
+    public sealed class DragDropHandler
+    {
+        /// <summary>Pfadliste für Ziehen innerhalb des Programms (kein Dateisystemzugriff beim Ablegen).</summary>
+        static readonly DataFormat<string[]> PanelPaths = DataFormat.CreateInProcessFormat<string[]>("aitri-panel-paths");
+
+        readonly AppRuntime _rt;
+        readonly IUiHost _ui;
+        bool _dragging;
+
+        public DragDropHandler(AppRuntime rt, IUiHost ui)
+        {
+            _rt = rt;
+            _ui = ui;
+        }
+
+        /// <summary>Macht ein Panel zum Ziel und zur Quelle.</summary>
+        public void Attach(FilePanel panel, Side side)
+        {
+            DragDrop.SetAllowDrop(panel, true);
+            panel.AddHandler(DragDrop.DragOverEvent, (_, e) => OnDragOver(e));
+            panel.AddHandler(DragDrop.DropEvent, (_, e) => OnDrop(panel, side, e));
+            panel.DragRequested += (press, items) => _ = StartDragAsync(panel, side, press, items);
+        }
+
+        /// <summary>Daten zum Ziehen: die Pfade (für die Panels) und, falls angegeben, die Dateien (für andere Programme).</summary>
+        public static DataTransfer CreateData(IReadOnlyList<string> paths, IReadOnlyList<IStorageItem>? files = null)
+        {
+            var data = new DataTransfer();
+            var first = new DataTransferItem();
+            first.Set(PanelPaths, paths.ToArray());
+            if (files is { Count: > 0 }) first.SetFile(files[0]);
+            data.Add(first);
+            for (int i = 1; i < (files?.Count ?? 0); i++) data.Add(DataTransferItem.CreateFile(files![i]));
+            return data;
+        }
+
+        /// <summary>Die abgelegten Pfade: die Pfadliste eines Panels, sonst die lokalen Pfade der Dateien (andere Programme).</summary>
+        public static IReadOnlyList<string> ReadPaths(IDataTransfer data)
+        {
+            if (data.TryGetValue(PanelPaths) is { Length: > 0 } own) return own;
+            IStorageItem[]? files = data.TryGetFiles();
+            return files == null ? Array.Empty<string>() : files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        }
+
+        /// <summary>Datei-Objekte für andere Programme; prüft die Pfade auf dem Thread-Pool. Fehlende Pfade entfallen.</summary>
+        public static Task<IReadOnlyList<IStorageItem>> ResolveFilesAsync(IStorageProvider sp, IReadOnlyList<(string Path, bool IsDir)> items)
+            => Task.Run<IReadOnlyList<IStorageItem>>(() =>
+            {
+                var result = new List<IStorageItem>();
+                foreach ((string path, bool isDir) in items)
+                {
+                    IStorageItem? item = isDir
+                        ? sp.TryGetFolderFromPathAsync(path).GetAwaiter().GetResult()
+                        : sp.TryGetFileFromPathAsync(path).GetAwaiter().GetResult();
+                    if (item != null) result.Add(item);
+                }
+                return result;
+            });
+
+        // ---- Ziel ----
+
+        static bool CanAccept(IDataTransfer data) => data.Contains(PanelPaths) || data.Contains(DataFormat.File);
+
+        static bool IsMove(KeyModifiers m) => (m & KeyModifiers.Shift) != 0;
+
+        void OnDragOver(DragEventArgs e)
+        {
+            if (!CanAccept(e.DataTransfer) || _rt.Services.Queue == null) e.DragEffects = DragDropEffects.None;
+            else e.DragEffects &= IsMove(e.KeyModifiers) ? DragDropEffects.Move : DragDropEffects.Copy;
+            e.Handled = true;
+        }
+
+        void OnDrop(FilePanel panel, Side side, DragEventArgs e)
+        {
+            e.Handled = true;
+            if (!CanAccept(e.DataTransfer)) return;
+            // Dateien anderer Programme: Avalonia liefert sie erst nach einer Prüfung je Pfad (wenige, vom Nutzer gezogene Einträge)
+            IReadOnlyList<string> paths = ReadPaths(e.DataTransfer);
+            if (paths.Count == 0) return;
+            bool move = IsMove(e.KeyModifiers);
+            string target = TargetOf(panel, side, e);
+            e.DragEffects = Enqueue(paths, target, move) ? (move ? DragDropEffects.Move : DragDropEffects.Copy) : DragDropEffects.None;
+        }
+
+        /// <summary>Ordner unter dem Mauszeiger (eine Ordnerzeile der Liste), sonst der Ordner des Panels.</summary>
+        string TargetOf(FilePanel panel, Side side, DragEventArgs e)
+        {
+            string dir = (side == Side.Left ? _rt.Ws.Left : _rt.Ws.Right).Active.Path;
+            FileListControl list = panel.FileList;
+            if (list.ItemAt(e.GetPosition(list)) is { IsParent: false, Entry.IsDir: true } folder) return FsPath.Combine(dir, folder.Entry.Name);
+            return dir;
+        }
+
+        /// <summary>Prüft und reiht ein; false (mit Meldung), wenn es nicht geht.</summary>
+        bool Enqueue(IReadOnlyList<string> paths, string target, bool move)
+        {
+            JobQueue? queue = _rt.Services.Queue;
+            if (queue == null) return false;
+            StringComparer cmp = _rt.Platform.Fs.NameComparer;
+            string? invalid = OpChecks.Validate(paths, target, cmp, move);
+            if (invalid == null && paths.Any(p => FsPath.Parent(p) is { } parent && cmp.Equals(FsPath.Normalize(parent), FsPath.Normalize(target))))
+                invalid = L.T("Quelle und Ziel sind derselbe Ordner.");
+            if (invalid != null)
+            {
+                _ui.Notify(invalid, error: true);
+                return false;
+            }
+            var request = new CopyRequest(paths.ToList(), target, _rt.Services.Settings.Copy.Clone(), move, StartNow: false);
+            queue.Enqueue(move ? new MoveJob(_rt.Platform, request) : new CopyJob(_rt.Platform, request));
+            return true;
+        }
+
+        // ---- Quelle ----
+
+        async Task StartDragAsync(FilePanel panel, Side side, PointerPressedEventArgs press, IReadOnlyList<FileItem> items)
+        {
+            if (_dragging || items.Count == 0) return;
+            _dragging = true;
+            try
+            {
+                string dir = (side == Side.Left ? _rt.Ws.Left : _rt.Ws.Right).Active.Path;
+                var entries = items.Select(i => (FsPath.Combine(dir, i.Entry.Name), i.Entry.IsDir)).ToList();
+                IReadOnlyList<IStorageItem> files = TopLevel.GetTopLevel(panel)?.StorageProvider is { } sp
+                    ? await ResolveFilesAsync(sp, entries)
+                    : Array.Empty<IStorageItem>();
+                // inzwischen losgelassen: nicht mehr ziehen (sonst würde dort abgelegt, wo der Zeiger gerade steht)
+                if (!panel.FileList.IsDragButtonDown) return;
+                await DragDrop.DoDragDropAsync(press, CreateData(entries.Select(x => x.Item1).ToList(), files),
+                    DragDropEffects.Copy | DragDropEffects.Move);
+            }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: ein gescheitertes Ziehen ändert nichts und darf die Oberfläche nicht beenden
+                Trace.TraceWarning("DragDropHandler: " + ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                _dragging = false;
+            }
+        }
+    }
+}

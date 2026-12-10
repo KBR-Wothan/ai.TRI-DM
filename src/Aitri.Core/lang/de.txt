@@ -393,3 +393,86 @@
 396	Ordner suchen
 397	Eingabe: wechseln · Entf: aus dem Verlauf entfernen · Esc: schließen
 398	F-Tasten-Leiste
+399	invalid
+400	inlinerename
+401	Neuer Name
+402	overlay
+403	InlineRename: 
+404	leer lassen: freier Name wie „Name (2)“
+405	{0}: Konflikt
+406	Quelle und Ziel sind dieselbe Datei – überschreiben geht nicht, nur überspringen oder unter neuem Namen kopieren.
+407	„{0}“ gibt es am Ziel schon.
+408	Ordner
+409	newer
+410	„{0}“ ({1}) nach:
+411	{0} Dateien/Ordner ({1}) nach:
+412	CopyDialog: Größe: 
+413	Bitte einen Zielordner angeben.
+414	CopyDialog: Vorschläge für 
+415	Kein Papierkorb
+416	{0} Dateien und {1} Ordner ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.
+417	{0} Dateien und {1} Ordner ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen.
+418	Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
+419	_Endgültig löschen
+420	_Ja, endgültig löschen
+421	danger
+422	_Nein
+423	{0} Elemente in den Papierkorb?
+424	In den _Papierkorb
+425	{0}: Fehler
+426	Verwendet von: {0}
+427	{0}: zu wenig Platz
+428	Am Ziel fehlen {0}. Trotzdem beginnen?
+429	Keine Aufträge.
+430	aitri-panel-paths
+431	DragDropHandler: 
+432	UiJobPrompt: 
+433	Die Einstellungen konnten nicht gespeichert werden: {0}
+434	QueueBar: 
+435	{0} Aufträge beendet
+436	{0} mit Problemen
+437	{0} Aufträge
+438	noch {0}
+439	wartet auf Antwort
+440	angehalten
+441	Wartet
+442	Läuft
+443	Angehalten
+444	Fertig
+445	Fertig mit Problemen
+446	Fehlgeschlagen
+447	Abgebrochen
+448	Antworten
+449	Anhalten
+450	Ausblenden
+451	Auto,*
+452	jobrow
+453	Fortsetzen
+454	{0} von {1} Dateien · {2} von {3}
+455	Quelle:
+456	neuer
+457	Ziel:
+458	Überschreiben lässt sich nicht rückgängig machen.
+459	Für _alle weiteren dieses Auftrags
+460	Umbenennen (_R)
+461	Überschreiben (_O)
+462	_Nur wenn neuer
+463	Über_springen
+464	Eingabe: überspringen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+465	Zielordner
+466	_Prüfsumme
+467	Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)
+468	_Zeiten übernehmen
+469	_Attribute übernehmen
+470	Nur _neuere überschreiben
+471	In _Warteschlange
+472	_Sofort parallel
+473	Eingabe: in die Warteschlange · Alt+S: sofort parallel · ↓/Tab: Ordnervorschläge · Esc: abbrechen
+474	_Nicht mehr fragen
+475	_Wiederholen
+476	_Alle überspringen
+477	Auftrag a_bbrechen
+478	Eingabe: wiederholen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+479	Trotzdem _beginnen
+480	_Nicht beginnen
+481	Eingabe: nicht beginnen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)

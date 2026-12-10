@@ -243,6 +243,23 @@ namespace Aitri.Controls
             return new Rect(0, (index - _top) * rh, Bounds.Width, rh);
         }
 
+        /// <summary>
+        /// Rand des Namens einer Zeile (rechts vom Symbol, bis zum Ende der Namensspalte) in Koordinaten der Liste – dort liegt das Feld zum
+        /// Umbenennen. Null, wenn die Zeile nicht sichtbar ist.
+        /// </summary>
+        public Rect? NameCellRect(int index)
+        {
+            if (RowRect(index) is not { } row) return null;
+            EnsureSlots(Bounds.Width);
+            foreach (ColumnSlot s in _slots)
+            {
+                if (s.Id != FileColumns.Name) continue;
+                double x = s.X + CellPadding + IconSize + IconGap - 4;   // das Feld hat selbst etwas Innenabstand
+                return new Rect(x, row.Y, Math.Max(80, s.X + s.Width - x), row.Height);
+            }
+            return row;
+        }
+
         void SetTop(int top, bool fromScrollBar = false)
         {
             top = Math.Clamp(top, 0, MaxTop);

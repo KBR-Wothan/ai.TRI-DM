@@ -11,9 +11,9 @@ namespace Aitri
 {
     /// <summary>
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>). Fertig: Meldungen, Beenden mit Rückfrage, Pfadeingabe,
-    /// Befehlspalette, Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage und Befehlszeile. Die Dialoge für Dateioperationen,
-    /// Einstellungen, Tastenbelegung, Aufträge und Spalten kommen noch; bis dahin antworten diese Mitglieder wie ein abgebrochener Dialog
-    /// (null bzw. false) – der Befehl tut dann nichts.
+    /// Befehlspalette, Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren,
+    /// Löschen, Name), Umbenennen in der Liste und die Auftragsanzeige. Einstellungen, Tastenbelegung und Spalten kommen noch; bis dahin
+    /// tun diese Mitglieder nichts (wie ein abgebrochener Dialog).
     /// </summary>
     public sealed class UiHost : IUiHost
     {
@@ -34,12 +34,74 @@ namespace Aitri
 
         public Task ShowSettingsAsync() => Task.CompletedTask;
         public Task ShowKeyMapAsync() => Task.CompletedTask;
-        public Task ShowQueueAsync() => Task.CompletedTask;
         public Task ShowColumnsAsync() => Task.CompletedTask;
-        public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) => Task.FromResult<CopyRequest?>(null);
-        public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle) => Task.FromResult(false);
-        public Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate) => Task.FromResult<string?>(null);
-        public Task BeginInlineRenameAsync() => Task.CompletedTask;
+
+        // ---- Dateioperationen ----
+
+        /// <summary>F5/F6: Kopierdialog mit dem Vorschlag; liefert die bestätigte (ggf. geänderte) Anfrage.</summary>
+        public async Task<CopyRequest?> AskCopyAsync(CopyRequest proposal)
+            => await _window.ShowOverlayAsync(new CopyDialog(proposal, _rt.Platform.Fs, _rt.Services.Settings.ShowHidden)) as CopyRequest;
+
+        /// <summary>
+        /// F8 / Umschalt+F8: Rückfrage vor dem Löschen (Wortlaut und Standardknopf siehe <see cref="DeleteDialog"/>). „Nicht mehr fragen“
+        /// (nur beim Papierkorb, nur mit Ja) schaltet <see cref="AppSettings.ConfirmRecycle"/> ab und speichert gleich (nicht auf dem UI-Thread).
+        /// </summary>
+        public async Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle)
+        {
+            var dialog = new DeleteDialog(s, permanent, noRecycle);
+            if (await _window.ShowOverlayAsync(dialog) is not true) return false;
+            if (dialog.DontAskAgain && _rt.Services.Settings.ConfirmRecycle)
+            {
+                _rt.Services.Settings.ConfirmRecycle = false;
+                await SaveSettingsAsync();
+            }
+            return true;
+        }
+
+        /// <summary>F7 / Umschalt+F4: Name abfragen; nur gültige Namen (Prüfung bei jedem Tastendruck).</summary>
+        public async Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate)
+            => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate)) as string;
+
+        /// <summary>
+        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename"/> auf dem Thread-Pool; danach wird der Ordner neu
+        /// gelesen und der Cursor auf den neuen Namen gesetzt (wenn das Panel noch dort steht).
+        /// </summary>
+        public async Task BeginInlineRenameAsync()
+        {
+            PanelTab tab = _rt.Ws.Active.Active;
+            if (tab.View.Current is not { IsParent: false } item) return;
+            IFileSystem fs = _rt.Platform.Fs;
+            string dir = tab.Path, path = FsPath.Combine(dir, item.Entry.Name);
+            var editor = new Controls.InlineRename(item.Entry.Name, item.Entry.IsDir, fs.ValidateName,
+                name => Task.Run(() => FileOps.Rename(fs, path, name)));
+            _window.AnchorToCursor(editor);
+            if (await _window.ShowOverlayAsync(editor) is not string newName) return;
+            if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
+            await tab.RefreshAsync();
+            tab.View.TrySelect(newName);
+        }
+
+        /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
+        public Task ShowQueueAsync()
+        {
+            _window.ShowQueue();
+            return Task.CompletedTask;
+        }
+
+        async Task SaveSettingsAsync()
+        {
+            SettingsStore store = _rt.Store;
+            AppSettings settings = _rt.Services.Settings.Clone();   // Schnappschuss: die Oberfläche ändert weiter
+            try
+            {
+                await Task.Run(() => store.Save(SettingsStore.SettingsFile, settings));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // beim Beenden wird noch einmal gespeichert
+                Notify(L.F("Die Einstellungen konnten nicht gespeichert werden: {0}", ex.Message), error: true);
+            }
+        }
 
         // ---- fertig ----
 

@@ -20,7 +20,7 @@ namespace Aitri
         bool _visitsLoaded;     // erst dann darf visits.json geschrieben werden (sonst ginge der gespeicherte Verlauf verloren)
 
         internal AppRuntime(Workspace ws, CommandRegistry commands, AppServices services, SettingsStore store, IPlatform platform,
-            SessionState session, bool hasSavedSession, string? placeWarning)
+            SessionState session, bool hasSavedSession, string? placeWarning, UiJobPrompt jobPrompt)
         {
             Ws = ws;
             Commands = commands;
@@ -30,6 +30,7 @@ namespace Aitri
             Session = session;
             HasSavedSession = hasSavedSession;
             _placeWarning = placeWarning;
+            JobPrompt = jobPrompt;
         }
 
         public Workspace Ws { get; }
@@ -37,6 +38,9 @@ namespace Aitri
         public AppServices Services { get; }
         public SettingsStore Store { get; }
         public IPlatform Platform { get; }
+
+        /// <summary>Rückfragen der Aufträge (Konflikt, Fehler, Platz); das Hauptfenster zeigt sie als Dialoge.</summary>
+        public UiJobPrompt JobPrompt { get; }
 
         /// <summary>Die geladene Sitzung (Fenster, Spaltenbreiten, Bereich); die Tabs stehen danach im Arbeitsbereich.</summary>
         public SessionState Session { get; }

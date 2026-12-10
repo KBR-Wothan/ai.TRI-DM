@@ -26,10 +26,13 @@ namespace Aitri.Dialogs
         /// <summary>Die Überlagerung ist zu und keine neue offen (das Hauptfenster gibt der Liste den Fokus zurück).</summary>
         public event Action? Closed;
 
-        /// <summary>Zeigt die Überlagerung (eine schon offene wird abgebrochen) und liefert ihr Ergebnis, sobald sie geschlossen ist.</summary>
+        /// <summary>
+        /// Zeigt die Überlagerung (eine schon offene wird verdrängt, siehe <see cref="Overlay.WasDisplaced"/>) und liefert ihr Ergebnis,
+        /// sobald sie geschlossen ist.
+        /// </summary>
         public async Task<object?> ShowAsync(Overlay overlay)
         {
-            Current?.Cancel();
+            Current?.Displace();
             Current = overlay;
             Children.Add(overlay);
             IsHitTestVisible = true;
@@ -54,7 +57,7 @@ namespace Aitri.Dialogs
         {
             base.OnPointerPressed(e);
             if (Current == null || !ReferenceEquals(e.Source, this)) return;
-            Current.Cancel();
+            Current.RequestCancel();
             e.Handled = true;
         }
     }

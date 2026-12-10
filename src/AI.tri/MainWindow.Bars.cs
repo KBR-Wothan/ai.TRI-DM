@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Aitri.Controls;
 using Aitri.Dialogs;
 using Aitri.Views;
 using Avalonia;
@@ -13,8 +14,8 @@ namespace Aitri
 {
     /// <summary>
     /// Hauptfenster, zweiter Teil: Befehlszeile, F-Tasten-Leiste (folgt den gedrückten Umschalttasten und der Verfügbarkeit der Befehle)
-    /// und Überlagerungen (Palette, Schnellsprung, Laufwerksmenü, Musterabfrage; solange eine offen ist, gehört ihr die Tastatur) –
-    /// samt dem, was <see cref="UiHost"/> davon braucht.
+    /// und Überlagerungen (Palette, Schnellsprung, Laufwerksmenü, Musterabfrage, Dialoge der Dateioperationen, Umbenennen in der Liste;
+    /// solange eine offen ist, gehört ihr die Tastatur) – samt dem, was <see cref="UiHost"/> davon braucht.
     /// </summary>
     public partial class MainWindow
     {
@@ -47,7 +48,7 @@ namespace Aitri
         void OnOverlayGuard(object? sender, KeyEventArgs e)
         {
             if (Overlays.Current is not { } overlay || overlay.IsKeyboardFocusWithin) return;
-            if (e.Key == Key.Escape) overlay.Cancel();
+            if (e.Key == Key.Escape) overlay.RequestCancel();
             else overlay.FocusInitial();
             e.Handled = true;
         }
@@ -87,6 +88,25 @@ namespace Aitri
             c.Margin = new Thickness(at.X, at.Y, 0, 0);
             c.Width = Math.Clamp(panel.Bounds.Width - 2 * inset, 260, 480);
             c.MaxHeight = Math.Max(160, panel.Bounds.Height - 2 * inset);
+        }
+
+        /// <summary>Legt das Feld zum Umbenennen über den Namen der Cursorzeile des aktiven Panels (sonst oben in dessen Liste).</summary>
+        internal void AnchorToCursor(InlineRename editor)
+        {
+            FilePanel panel = ActivePanel;
+            UpdateLayout();
+            Rect at = panel.CursorNameRect(Overlays)
+                ?? new Rect(panel.TranslatePoint(new Point(8, 8), Overlays) ?? new Point(8, 8), new Size(Math.Max(200, panel.Bounds.Width - 16), 24));
+            editor.Margin = new Thickness(at.X, at.Y, 0, 0);
+            editor.Width = Math.Max(160, at.Width);
+            editor.RowHeight = at.Height;
+            editor.SetFont(panel.FileList.FontFamily, panel.FileList.FontSize);
+        }
+
+        /// <summary>app.queue: Liste der Aufträge ausklappen und fokussieren; ohne Aufträge nur eine Meldung.</summary>
+        internal void ShowQueue()
+        {
+            if (!Queue.ShowList()) ShowMessage(L.T("Keine Aufträge."), error: false);
         }
 
         /// <summary>Enter in der Befehlszeile: nicht auf dem UI-Thread – das Starten im Ordner eines Netzlaufwerks kann hängen.</summary>

@@ -66,7 +66,7 @@ namespace Aitri
             List<string> sources = SelectedPaths(c);
             if (queue == null || sources.Count == 0) return;
             // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
-            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, Clone(c.Services.Settings.Copy), move, StartNow: false);
+            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false);
             CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
             if (req == null) return;
             string? invalid = OpChecks.Validate(req.Sources, req.TargetDir, c.Platform.Fs.NameComparer, req.Move);
@@ -79,9 +79,6 @@ namespace Aitri
             if (req.StartNow) queue.StartNow(job);
             else queue.Enqueue(job);
         }
-
-        static CopyDefaults Clone(CopyDefaults o)
-            => new() { Verify = o.Verify, KeepTimes = o.KeepTimes, KeepAttributes = o.KeepAttributes, OnlyNewer = o.OnlyNewer };
 
         // ---- Löschen ----
 

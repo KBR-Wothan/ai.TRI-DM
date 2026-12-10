@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -6,14 +8,37 @@ using Avalonia.VisualTree;
 namespace Aitri.Controls
 {
     // Tastatur und Maus der Dateiliste. Nur Bewegen und Markieren beim Bewegen gehören der Liste; alle anderen Tasten bleiben
-    // unbehandelt und erreichen über die Tastenweiterleitung die Befehle.
+    // unbehandelt und erreichen über die Tastenweiterleitung die Befehle. Ziehen mit der linken Taste meldet die Liste nur
+    // (DragRequested); Daten und Ablegen regelt der DragDropHandler.
     public sealed partial class FileListControl
     {
         const double WheelRows = 3;
+        /// <summary>So weit muss die Maus mit gedrückter linker Taste wandern, bis Ziehen beginnt.</summary>
+        const double DragDistance = 5;
 
         bool? _shiftMark;   // Umschalt+Bewegen: markieren (true) oder entmarkieren, festgelegt beim ersten Schritt
         bool? _rightMark;   // Ziehen mit der rechten Taste: markieren oder entmarkieren
         double _wheel;      // angefangene Zeilen des Mausrads
+        PointerPressedEventArgs? _dragPress;   // linke Taste auf einem Eintrag gedrückt: Ziehen möglich
+        Point _dragOrigin;
+        FileItem? _dragItem;
+
+        /// <summary>
+        /// Mit gedrückter linker Taste von einem Eintrag weggezogen: die Einträge zum Ziehen (die markierten, wenn der gezogene markiert
+        /// ist, sonst nur er) und das Drücken, mit dem das Ziehen beginnen muss.
+        /// </summary>
+        public event Action<PointerPressedEventArgs, IReadOnlyList<FileItem>>? DragRequested;
+
+        /// <summary>Die linke Taste ist seit dem Drücken in der Liste noch nicht losgelassen.</summary>
+        public bool IsDragButtonDown { get; private set; }
+
+        /// <summary>Eintrag an einem Punkt der Liste; null außerhalb der Einträge.</summary>
+        public FileItem? ItemAt(Point p)
+        {
+            if (_view == null || p.X < 0 || p.X > Bounds.Width) return null;
+            int row = RowAt(p.Y);
+            return row >= 0 ? _view.Visible[row] : null;
+        }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -95,9 +120,11 @@ namespace Aitri.Controls
             if (e.Handled || IsInScrollBar(e.Source)) return;
             Focus(NavigationMethod.Pointer);
             _shiftMark = null;
+            _dragPress = null;
             e.Handled = true;
-            if (_view == null) return;
             PointerPoint pt = e.GetCurrentPoint(this);
+            IsDragButtonDown = pt.Properties.IsLeftButtonPressed;
+            if (_view == null) return;
             int row = RowAt(pt.Position.Y);
             if (row < 0) return;
             DirectoryView v = _view;
@@ -112,6 +139,13 @@ namespace Aitri.Controls
                     EnsureCursorVisible();
                     ItemActivated?.Invoke(item);
                     return;
+                }
+                if (m == KeyModifiers.None && !item.IsParent)
+                {
+                    // Ziehen beginnt erst, wenn die Maus ein Stück wandert
+                    _dragPress = e;
+                    _dragOrigin = pt.Position;
+                    _dragItem = item;
                 }
                 marked = (m & (KeyModifiers.Control | KeyModifiers.Shift)) != 0;
                 if ((m & KeyModifiers.Control) != 0) SetMark(item, !item.Marked);
@@ -137,6 +171,7 @@ namespace Aitri.Controls
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
+            if (_dragPress != null && TryStartDrag(e)) return;
             if (_rightMark is not bool state || _view == null) return;
             if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
             {
@@ -157,9 +192,36 @@ namespace Aitri.Controls
             MarksChanged?.Invoke();
         }
 
+        /// <summary>Linke Taste gedrückt und weit genug gewandert: Ziehen anfordern. True = angefordert.</summary>
+        bool TryStartDrag(PointerEventArgs e)
+        {
+            PointerPoint p = e.GetCurrentPoint(this);
+            if (!p.Properties.IsLeftButtonPressed || _view == null || _dragItem == null)
+            {
+                _dragPress = null;
+                return false;
+            }
+            Vector d = p.Position - _dragOrigin;
+            if (Math.Abs(d.X) < DragDistance && Math.Abs(d.Y) < DragDistance) return false;
+            PointerPressedEventArgs press = _dragPress!;
+            FileItem item = _dragItem;
+            _dragPress = null;
+            _dragItem = null;
+            IReadOnlyList<FileItem> items = item.Marked
+                ? _view.Visible.Where(i => i.Marked && !i.IsParent).ToList()
+                : new List<FileItem> { item };
+            DragRequested?.Invoke(press, items);
+            return true;
+        }
+
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
+            if (e.InitialPressMouseButton == MouseButton.Left)
+            {
+                _dragPress = null;
+                IsDragButtonDown = false;
+            }
             if (e.InitialPressMouseButton != MouseButton.Right || _rightMark == null) return;
             _rightMark = null;
             e.Pointer.Capture(null);
@@ -169,6 +231,8 @@ namespace Aitri.Controls
         {
             base.OnPointerCaptureLost(e);
             _rightMark = null;
+            _dragPress = null;
+            IsDragButtonDown = false;
         }
 
         /// <summary>Das Mausrad rollt (drei Zeilen je Raste); der Cursor bleibt, wo er ist.</summary>

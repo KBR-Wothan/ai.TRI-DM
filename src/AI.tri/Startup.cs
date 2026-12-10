@@ -50,19 +50,20 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
+            var prompt = new UiJobPrompt(platform.Fs);
             var services = new AppServices
             {
                 Visits = new VisitStore(platform.Fs.NameComparer),
                 Favorites = favorites,
                 Keys = keys,
                 Settings = settings,
-                Queue = new JobQueue(new UiJobPrompt(), ProgressInterval),
+                Queue = new JobQueue(prompt, ProgressInterval),
             };
 
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
-            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, warning);
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, warning, prompt);
         }
 
         /// <summary>Zeit seit dem Start des Prozesses.</summary>

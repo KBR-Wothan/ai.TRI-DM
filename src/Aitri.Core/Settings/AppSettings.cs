@@ -10,6 +10,9 @@ namespace Aitri
         public bool KeepTimes = true;
         public bool KeepAttributes = true;
         public bool OnlyNewer;
+
+        /// <summary>Eigene Kopie (ein Auftrag oder Dialog darf sie ändern, ohne die Einstellungen zu ändern).</summary>
+        public CopyDefaults Clone() => (CopyDefaults)MemberwiseClone();
     }
 
     /// <summary>settings.json.</summary>
@@ -26,5 +29,14 @@ namespace Aitri
         public bool ConfirmRecycle = true;
         public List<string> Columns = ["name", "ext", "size", "modified"];
         public CopyDefaults Copy = new();
+
+        /// <summary>Unabhängige Kopie (z. B. zum Speichern im Hintergrund, während die Oberfläche weiter ändert).</summary>
+        public AppSettings Clone()
+        {
+            var c = (AppSettings)MemberwiseClone();
+            c.Columns = new List<string>(Columns);
+            c.Copy = Copy.Clone();
+            return c;
+        }
     }
 }

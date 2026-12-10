@@ -18,7 +18,7 @@
       <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
     </Style>
   </Window.Styles>
-  <Grid RowDefinitions="32,Auto,*,Auto,Auto,Auto">
+  <Grid RowDefinitions="32,Auto,*,Auto,Auto,Auto,Auto">
     <!-- eigene Titelleiste (zum Ziehen des Fensters); die Fensterknöpfe liegen rechts darüber -->
     <Border x:Name="TitleBar" Grid.Row="0" Background="{DynamicResource AitriTitleBarBackground}"
             chrome:WindowDecorationProperties.ElementRole="TitleBar">
@@ -32,16 +32,18 @@
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" Focusable="False" />
       <views:FilePanel x:Name="RightPanel" Grid.Column="2" AutomationProperties.Name="{l:Tr 'Rechtes Panel'}" />
     </Grid>
+    <!-- Aufträge: schmaler Balken, Klick oder Strg+J klappt die Liste aus (unsichtbar ohne Aufträge) -->
+    <views:QueueBar x:Name="Queue" Grid.Row="3" />
     <!-- Meldungen (IUiHost.Notify) -->
-    <Border x:Name="MessageBar" Grid.Row="3" IsVisible="False" Padding="12,4"
+    <Border x:Name="MessageBar" Grid.Row="4" IsVisible="False" Padding="12,4"
             AutomationProperties.Name="{l:Tr 'Meldungen'}"
             Background="{DynamicResource AitriTitleBarBackground}">
       <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
     </Border>
     <!-- Befehlszeile (Strg+K) und F-Tasten-Leiste -->
-    <views:CommandLine x:Name="CmdLine" Grid.Row="4" />
-    <views:FKeyBar x:Name="FKeys" Grid.Row="5" />
-    <!-- Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage: über allem unter der Titelleiste -->
-    <dialogs:OverlayHost x:Name="Overlays" Grid.Row="1" Grid.RowSpan="5" />
+    <views:CommandLine x:Name="CmdLine" Grid.Row="5" />
+    <views:FKeyBar x:Name="FKeys" Grid.Row="6" />
+    <!-- Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage, Dialoge: über allem unter der Titelleiste -->
+    <dialogs:OverlayHost x:Name="Overlays" Grid.Row="1" Grid.RowSpan="6" />
   </Grid>
 </Window>

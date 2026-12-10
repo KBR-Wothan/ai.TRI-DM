@@ -98,8 +98,11 @@ namespace Aitri.Tests
             Assert.Equal("", view.Filter);            // getippt wurde in die Palette, nicht in die Liste
 
             Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitForOverlay<CopyDialog>(w);                                         // über die Registry ausgeführt: der Kopierdialog
+            Assert.Equal("file.copy", rt.Commands.Recent.FirstOrDefault());
+            Press(w, Key.Escape, PhysicalKey.Escape);
             WaitClosed(w);
-            Pump.Until(() => rt.Commands.Recent.FirstOrDefault() == "file.copy");   // über die Registry ausgeführt
+            Assert.Empty(rt.Services.Queue!.Jobs);
             Pump.Until(() => ListOf(w, "LeftPanel").IsFocused);
             w.Close();
         }

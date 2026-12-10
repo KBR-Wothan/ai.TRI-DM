@@ -192,8 +192,11 @@ namespace Aitri.Views
         static (List<(string, string)>, int) Drives(IFileSystem fs)
             => (fs.Drives().Select(d => (d.Label.Length > 0 ? d.Root + "  " + d.Label : d.Root, d.Root)).ToList(), 0);
 
-        /// <summary>Hintergrund: Namen der Unterordner, die mit <paramref name="prefix"/> beginnen (ohne Groß-/Kleinschreibung).</summary>
-        static List<string> SubFolders(IFileSystem fs, string dir, bool hidden, string prefix, CancellationToken ct)
+        /// <summary>
+        /// Hintergrund: Namen der Unterordner, die mit <paramref name="prefix"/> beginnen (ohne Groß-/Kleinschreibung). Auch für den
+        /// Kopierdialog; nie auf dem UI-Thread aufrufen.
+        /// </summary>
+        internal static List<string> SubFolders(IFileSystem fs, string dir, bool hidden, string prefix, CancellationToken ct)
         {
             var names = new List<string>();
             foreach (FileEntry e in fs.Enumerate(dir, ct))
@@ -312,28 +315,35 @@ namespace Aitri.Views
 
         // ---- Vorschläge ----
 
-        /// <summary>Nach jedem Tastendruck: bricht die vorige Suche ab und sucht neu, sobald das Tippen <see cref="CompletionDelay"/> ruht.</summary>
-        void StartCompletion()
+        /// <summary>
+        /// Getippter Pfad → Ordner, in dem gesucht wird, und Anfang des gesuchten Namens ("C:\Da" → "C:\", "Da"; "C:\Daten\" → "C:\Daten", "").
+        /// False ohne vollständigen Pfad (dann keine Vorschläge). Reine Textarbeit; auch für den Kopierdialog.
+        /// </summary>
+        internal static bool CompletionQuery(string input, out string dir, out string prefix)
         {
-            if (!IsEditing || _fs == null) return;
-            string text = Environment.ExpandEnvironmentVariables((Edit.Text ?? "").Trim().Trim('"'));
+            string text = Environment.ExpandEnvironmentVariables(input.Trim().Trim('"'));
             string root = FsPath.Root(text);
-            if (root.Length == 0)
-            {
-                CloseCompletion();
-                return;
-            }
+            dir = prefix = "";
+            if (root.Length == 0) return false;
             char last = text[^1];
-            string dir, prefix;
             if (text.Length <= root.Length || last == Path.DirectorySeparatorChar || last == Path.AltDirectorySeparatorChar)
-            {
                 dir = FsPath.Normalize(text);
-                prefix = "";
-            }
             else
             {
                 dir = FsPath.Parent(text) ?? root;
                 prefix = FsPath.Name(text);
+            }
+            return true;
+        }
+
+        /// <summary>Nach jedem Tastendruck: bricht die vorige Suche ab und sucht neu, sobald das Tippen <see cref="CompletionDelay"/> ruht.</summary>
+        void StartCompletion()
+        {
+            if (!IsEditing || _fs == null) return;
+            if (!CompletionQuery(Edit.Text ?? "", out string dir, out string prefix))
+            {
+                CloseCompletion();
+                return;
             }
             _completionCts?.Cancel();
             var cts = _completionCts = new CancellationTokenSource();
