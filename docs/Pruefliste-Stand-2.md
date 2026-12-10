@@ -19,7 +19,7 @@ Modell: [Ollama](https://ollama.com) installieren, `ollama pull llama3.2` (oder 
 - [ ] **Startzeit:** nach dem Hochfahren `ai.TRI.exe --selftest start out=start.txt limit=2000`, danach zweimal mit `limit=1000` –
       jeweils `ok`, Exit 0. Die Einstellungsdateien haben danach dieselbe Änderungszeit wie vorher.
 - [ ] **Leistung:** `ai.TRI.exe --selftest perf dir=<leerer lokaler Ordner> out=perf.txt` – alle Zeilen `ok`, Exit 0, Ordner danach
-      leer.
+      leer. (Bekannt: gab es neben `ai.TRI.exe` noch keinen Ordner `Einstellungen`, liegt danach ein leerer da – harmlos.)
 - [ ] Mit einer Einstellung aus Stand 1 (Ordner `Einstellungen` von 0.1.0 daneben) starten: alles wie vorher, neue Dateien
       (`undo.jsonl`, `ki.json` …) entstehen erst bei Gebrauch.
 
@@ -72,8 +72,10 @@ Jede Operationsart einmal ausführen, dann **Strg+Z** (Rückfrage, Eingabe), dan
       Zwischennamen übrig.
 - [ ] Eine Datei der Liste ist gesperrt (in Word geöffnet): der Lauf setzt alle schon geänderten Namen zurück und fragt nach;
       „Wiederholen“ nach dem Schließen von Word benennt alle um.
-- [ ] Der Dialog im kleinen Fenster (Fenster auf etwa 1.000 × 600 verkleinern): die Vorschau wird kürzer, Knöpfe und Hilfe bleiben
-      sichtbar. Alles per Tastatur bedienbar (Tab-Reihenfolge, Esc, Alt+Buchstaben).
+- [ ] Der Dialog im kleinen Fenster (Fenster auf etwa 1.000 × 600 und noch niedriger verkleinern): zuerst wird die Vorschau kürzer,
+      dann lässt sich der Regelteil oben blättern (Mausrad; Tab springt auch zu verdeckten Feldern und blättert sie herein); Knöpfe und
+      Hilfe bleiben sichtbar – auch mit „Beschreiben (KI)“ und mit der Quelle „Aus dem Inhalt (KI)“. Alles per Tastatur bedienbar
+      (Tab-Reihenfolge, Esc, Alt+Buchstaben).
 
 ## D. Ansehen, Bearbeiten, Schnellansicht
 
@@ -131,11 +133,17 @@ $bmp.Save("$PWD\gross.png"); $bmp.Save("$PWD\gross.jpg", [Drawing.Imaging.ImageF
 - [ ] Falscher Schlüssel: Verbindungstest scheitert mit verständlicher Meldung, ohne den Schlüssel zu zeigen.
 - [ ] **OpenAI-kompatibler Dienst** (z. B. `https://api.openai.com/v1`, ein Modell, Schlüssel): Verbindungstest in Ordnung.
 - [ ] **Ollama lokal:** Art OpenAI-kompatibel, Adresse `http://localhost:11434/v1`, Modell `llama3.2`, Häkchen **„Lokal“**, kein
-      Schlüssel: Verbindungstest in Ordnung; die Liste sagt „lokal – verlässt den Rechner nicht“.
+      Schlüssel: Verbindungstest in Ordnung; die Liste sagt „lokal – bleibt im eigenen Rechner bzw. Netz“.
 - [ ] **„Lokal“ nur bei lokaler Adresse:** bei einer entfernten Adresse (z. B. `https://api.openai.com/v1`) ist das Häkchen „Lokal“
       gesperrt, mit Hinweis warum; mit `http://localhost:…` oder `http://192.168.…` lässt es sich setzen. Zusätzlich in `ki.json` bei
-      einem entfernten Anbieter von Hand `"IsLocal": true` eintragen und neu starten: die Rückfrage sagt trotzdem **nicht** „verlässt den
-      Rechner nicht“, das Monatslimit gilt für ihn.
+      einem entfernten Anbieter von Hand `"IsLocal": true` eintragen und neu starten: die Rückfrage sagt trotzdem **nicht** „bleibt im
+      eigenen Rechner bzw. Netz“, das Monatslimit gilt für ihn.
+- [ ] **Unverschlüsselt:** im Anbieterdialog `http://api.openai.com/v1` (ohne s) eintippen → roter Hinweis „Unverschlüsselt (http://) an
+      eine Adresse außerhalb des eigenen Netzes …“; bei `https://…`, `http://localhost:…` und `http://192.168.…` kein Hinweis.
+- [ ] **Schlüssel fehlt:** einen Anthropic-Anbieter einrichten, einer Funktion zuweisen (z. B. Palette), dann im Anbieterdialog
+      „Schlüssel entfernen“ und übernehmen → die Liste sagt „Schlüssel fehlt“, die Funktion ist nicht mehr benutzbar (keine Zeile „Mit
+      KI: …“ in der Palette, statt still nichts zu tun); „Verbindung testen“ meldet „Für … ist kein Schlüssel gespeichert.“ – gesendet
+      wird nichts.
 - [ ] Je Funktion einen Anbieter wählen (Palette → Claude, Muster → Ollama, Beispiel → OpenAI-kompatibel, Namen aus dem Inhalt →
       Claude), Modell leer lassen (Vorgabe) bzw. eins eintragen.
 - [ ] **Umgebungsvariable:** in einer Konsole `$env:ANTHROPIC_BASE_URL = 'http://127.0.0.1:9'`, ai.TRI von dort starten, eine
@@ -151,7 +159,8 @@ $bmp.Save("$PWD\gross.png"); $bmp.Save("$PWD\gross.jpg", [Drawing.Imaging.ImageF
 - [ ] **Erstes Senden** jeder Funktion: Rückfrage mit Funktion, Anbieter und Datenarten; **Eingabe = Abbrechen** (nichts gesendet,
       Verbrauch unverändert). „Senden“ ohne Häkchen: beim nächsten Mal wird wieder gefragt. Mit „Für diese Funktion nicht mehr fragen“:
       danach ohne Rückfrage.
-- [ ] Bei Ollama sagt die Rückfrage „– verlässt den Rechner nicht“.
+- [ ] Bei Ollama sagt die Rückfrage „– bleibt im eigenen Rechner bzw. Netz“.
+- [ ] Bei „Namen aus dem Inhalt“ nennt die Rückfrage „Hinweise und Absenderliste“ unter den Datenarten.
 - [ ] „Zustimmung zurücknehmen“ in den Einstellungen → beim nächsten Senden wird wieder gefragt. Anbieter einer Funktion wechseln →
       ebenso.
 - [ ] „Jedes Mal fragen“: Rückfrage vor jedem Senden, ohne Häkchen „nicht mehr fragen“.
@@ -179,6 +188,8 @@ $bmp.Save("$PWD\gross.png"); $bmp.Save("$PWD\gross.jpg", [Drawing.Imaging.ImageF
       „Jedes Mal fragen“ nicht je Datei.
 - [ ] Fortschritt während des Holens; **Esc hält an**, erhaltene Vorschläge bleiben. **Während des Holens eine noch nicht gelesene Zeile
       abwählen** (Leertaste): sie wird weder gelesen noch gesendet (Verbrauch: eine Anfrage weniger).
+- [ ] **Netz weg beim Holen:** mehrere Dateien, WLAN aus, „Vorschläge holen“ → nach der ersten Datei „Angehalten nach 1 von n: Keine
+      Verbindung …“, **eine** Meldung statt einer je Datei.
 - [ ] Absenderliste (Alt+S): hinzufügen, ändern, löschen, Import und Export; ein Absender aus der Liste erscheint als Kurzform. Unsichere
       Vorschläge gelb, Begründung unter der Liste; F2 und Leertaste je Zeile. „Umbenennen“ → eine Rückgängig-Aktion; neue Absender
       stehen danach in der Liste (`naming.json`).
@@ -186,7 +197,8 @@ $bmp.Save("$PWD\gross.png"); $bmp.Save("$PWD\gross.jpg", [Drawing.Imaging.ImageF
   - [ ] eine kaputte PDF (`[IO.File]::WriteAllBytes("C:\aitri-test\kaputt.pdf", [byte[]](1..2000 | % { $_ % 256 }))`),
   - [ ] eine kennwortgeschützte PDF,
   - [ ] eine leere `.docx` (0 Byte) und eine umbenannte `.txt` als `.pdf`,
-  - [ ] eine Datei über 256 MB („Datei zu groß zum Lesen“).
+  - [ ] eine PDF bzw. docx über 256 MB („Datei zu groß zum Lesen“; z. B. eine große PDF mit vielen Scans – eine große Textdatei
+        dagegen wird gelesen, nur ihr Anfang).
   Im Task-Manager erscheint je Datei kurz `aitri-docreader.exe`; der Speicher von `ai.TRI.exe` bleibt klein.
 - [ ] In einer Kopie des Programmordners `pdfium.dll` löschen: PDF mit Text wird weiter gelesen; die gescannte PDF meldet „Seitenbilder
       sind nicht möglich: die PDF-Bibliothek PDFium fehlt.“
@@ -225,6 +237,9 @@ Zur Kenntnis, kein Fehler dieses Stands:
   länger (der ganze Baum wird gelesen). Aktionen, die vor dieser Prüfung aufgezeichnet wurden, prüfen nur den Ordner selbst; die
   Rückfrage nennt dann die Zahl der Einträge, die mit in den Papierkorb wandern.
 - Im Mehrfach-Umbenennen gelten Namen, die nur aus Punkt und Endung bestehen (z. B. `.env`), als leer – außer der Eintrag hieß schon so.
+- Stürzt ai.TRI (oder der Rechner) mitten im Mehrfach-Umbenennen ab, können Zwischennamen `.<Name>.<8 Zeichen>.aitri-ren` liegen
+  bleiben. Verloren ist nichts; von Hand zurückbenennen (der alte Name steht zwischen dem ersten Punkt und dem Kennzeichen).
+- Der Leistungs-Selbsttest (`--selftest perf`) legt neben `ai.TRI.exe` einen leeren Ordner `Einstellungen` an, wenn es noch keinen gibt.
 - Palette in Alltagssprache: „größer als“ wird als „mindestens“ umgesetzt (die Vorschau zeigt ≥). Filter und Markierungen eines Plans
   werden vor der Rückfrage zu einem Befehl gesetzt und bleiben bei „Nein“ stehen (Esc bzw. Strg+Umschalt+A heben sie auf).
 - Namen aus dem Inhalt: eine präparierte Datei kann den Leseprozess bis zu 60 Sekunden beschäftigen; jede Datei startet einen kurzen

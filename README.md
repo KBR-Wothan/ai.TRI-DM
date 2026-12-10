@@ -101,7 +101,8 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 Daneben können `*.lock`-Dateien liegen (`undo.jsonl.lock`, `ki-usage-<jjjj-MM>.json.lock`, `secrets.dat.lock`): Sperrdateien, mit
 denen sich mehrere laufende Programme beim Schreiben abwechseln. Sie bleiben liegen und sind harmlos. Eine unlesbar gewordene
 Datei wird nicht still ersetzt, sondern als Sicherung aufbewahrt (`<Name>.defekt.json`, bei `secrets.dat` und den
-Verbrauchsdateien `<Name>.defekt-<Zeitstempel>`).
+Verbrauchsdateien `<Name>.defekt-<Zeitstempel>`). Ausnahme `undo.jsonl`: dort werden einzelne unlesbare Zeilen übergangen (sie
+bleiben stehen), alle übrigen Aktionen gelten weiter.
 
 `secrets.dat` lässt sich nur unter demselben Windows-Benutzer auf demselben Rechner entschlüsseln: Wer den Ordner auf einen anderen
 Rechner mitnimmt (USB-Stick), gibt die Schlüssel dort neu ein. Die Schlüssel stehen nie im Klartext auf der Platte, in keiner anderen
@@ -175,7 +176,9 @@ Name → Zustand**:
   leere Namen. Solange es Konflikte gibt, wird nichts umbenannt.
 - **Tauschen** (a → b, b → a), **Ringe** (a → b → c → a) und reine Änderungen der Groß-/Kleinschreibung gehen über kurzzeitige
   Zwischennamen; scheitert dabei etwas oder wird abgebrochen, werden alle Namen zurückgesetzt – kein Name geht verloren. Der ganze Lauf
-  ist **eine** Rückgängig-Aktion.
+  ist **eine** Rückgängig-Aktion. Stürzt ai.TRI (oder der Rechner) mitten in einem solchen Lauf ab, können Zwischennamen der Form
+  `.<Name>.<8 Zeichen>.aitri-ren` liegen bleiben: verloren ist nichts – die Datei einfach von Hand zurückbenennen (der alte Name steht
+  zwischen dem ersten Punkt und dem Kennzeichen).
 
 ### Ansehen, Bearbeiten, Schnellansicht
 
@@ -209,9 +212,11 @@ Einstellungen (Strg+,) → Gruppe **KI** → **Anbieter hinzufügen …**:
 - **OpenAI-kompatibel**: jeder Dienst mit OpenAI-kompatibler Schnittstelle – Adresse (z. B. `https://…/v1`), Modell und, falls nötig,
   Schlüssel.
 - **Lokal**, z. B. **Ollama** oder LM Studio: OpenAI-kompatibel mit lokaler Adresse (z. B. `http://localhost:11434/v1`), Modell (z. B.
-  `llama3`), Häkchen **„Lokal – die Daten verlassen den Rechner nicht“**, kein Schlüssel. Das Häkchen lässt sich nur bei einer Adresse
-  in diesem Rechner oder im eigenen Netz setzen (localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7, Namen auf `.local`). Für
-  Rückfrage und Monatslimit bleibt ein Dienst mit anderer Adresse entfernt, auch wenn `ki.json` von Hand anders sagt.
+  `llama3`), Häkchen **„Lokal – die Daten bleiben im eigenen Rechner bzw. Netz“**, kein Schlüssel. Das Häkchen lässt sich nur bei einer
+  Adresse in diesem Rechner oder im eigenen Netz setzen (localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7, Namen auf `.local`).
+  Für Rückfrage und Monatslimit bleibt ein Dienst mit anderer Adresse entfernt, auch wenn `ki.json` von Hand anders sagt.
+- Eine `http://`-Adresse **außerhalb** des eigenen Netzes ist unverschlüsselt: der Dialog warnt dann, weil Schlüssel und Inhalte
+  unterwegs lesbar wären (übernehmen lässt sie sich trotzdem).
 
 **Verbindung testen** im selben Dialog schickt eine kleine Probeanfrage. Der Schlüssel wird nach dem Speichern nie wieder angezeigt.
 Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ein anderes Modell, **„Jedes Mal fragen“** und
@@ -227,16 +232,17 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
 
   | Funktion | Gesendet wird |
   |---|---|
-  | Befehlspalette in Alltagssprache | der eingegebene Satz (dazu die Namen der Befehle und das heutige Datum) |
+  | Befehlspalette in Alltagssprache | der eingegebene Satz (dazu feste Programmtexte: die Namen der Befehle, die Sortierschlüssel mit ihren Spaltennamen und das heutige Datum) |
   | Muster aus Sprache | die Beschreibung und bis zu 20 Namen aus dem Ordner bzw. der Vorschau als Beispiele |
   | Umbenennen nach Beispiel | die von Hand geänderten Zeilen (Name vorher und nachher) und eine Auswahl der übrigen Namen |
   | Namen aus dem Inhalt | je Datei ihr Name, der gelesene Text (höchstens 20.000 Zeichen der ersten 5 Seiten), die Hinweise und die Absenderliste; bei Scans ohne Text und bei Bilddateien Seitenbilder (höchstens 2 je Datei, längste Seite 1.600 Bildpunkte) |
 
-- Ein **lokaler** Anbieter ist in der Rückfrage als „verlässt den Rechner nicht“ gekennzeichnet; seine Daten bleiben im eigenen
-  Rechner bzw. Netz.
+- Ein **lokaler** Anbieter ist in der Rückfrage als „bleibt im eigenen Rechner bzw. Netz“ gekennzeichnet.
 - **Schlüssel** liegen nur in `secrets.dat`, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt – nie im Klartext, nie
   in `ki.json`, nie in einem Export. Die Umgebungsvariable `ANTHROPIC_BASE_URL` wird nicht beachtet: Anfragen an Anthropic gehen immer an
   die eingestellte Adresse (leer: `https://api.anthropic.com`).
+- KI-Anfragen gehen über den **Proxy des Systems** (Windows-Einstellungen), wie bei anderen Programmen auch. **Umleitungen** auf eine
+  andere Adresse befolgt ai.TRI nie (Schlüssel und Inhalte gingen sonst mit dorthin); stattdessen kommt eine Meldung.
 
 ### Kosten, Verbrauch, Monatslimit
 
@@ -244,7 +250,7 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   (Einstellungen → KI → „Verbrauch in diesem Monat“). Mehrere laufende Programme zählen gemeinsam.
 - Preise (USD je 1 Mio. Tokens Eingabe/Ausgabe, Stand 2026-11): `claude-opus-5-5` 4/20, `claude-sonnet-5-5` 2/10,
   `claude-haiku-5-5` 0,10/0,50, `claude-fable-5-2` 8/40. Sie stehen in `ki.json` und lassen sich dort ändern; für Modelle ohne Preis
-  zeigt ai.TRI nur die Tokens.
+  zeigt ai.TRI nur die Tokens – sie zählen deshalb nicht zum Monatslimit.
 - **Monatslimit (USD)**: ist es erreicht, fragt ai.TRI vor jedem weiteren Senden nach (leer = kein Limit). Lokale Anbieter zählen nicht
   zum Limit.
 
@@ -264,8 +270,9 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   `{Absender} - {Betreff} - {Datum:yyMMdd}`, weitere Bausteine `{Person}`, `{Objekt}`, `{Nummer}`; fehlende fallen samt Trennzeichen
   weg, die Endung bleibt). **Hinweise** (z. B. Kürzel) und die **Absenderliste** (Langform → Kurzform, mit Import und Export) helfen
   der KI. Unsichere Vorschläge sind gelb, unbrauchbare rot; die Begründung der KI steht unter der Liste. Jede Zeile lässt sich ändern
-  (F2) oder abwählen (Leertaste); Esc hält das Holen an, erhaltene Vorschläge bleiben. Umbenannt wird erst mit „Umbenennen“ – als eine
-  Rückgängig-Aktion; neue Absender kommen dann in die Liste.
+  (F2) oder abwählen (Leertaste); Esc hält das Holen an, erhaltene Vorschläge bleiben. Scheitert eine Anfrage am Netz oder an der
+  Anmeldung, hält das Holen von selbst an („Angehalten nach n von m: …“), statt denselben Fehler für jede Datei zu melden. Umbenannt
+  wird erst mit „Umbenennen“ – als eine Rückgängig-Aktion; neue Absender kommen dann in die Liste.
 
 Bei allen Funktionen gilt: erst die Vorschau, dann das Ausführen über die Warteschlange, alles rückgängig machbar. Unbrauchbare
 Antworten (Pfadtrenner, `..`, doppelte oder reservierte Namen, zu lange Namen, leere Antwort, Ablehnung durch das Modell) werden
@@ -275,8 +282,8 @@ markiert und nie ausgeführt.
 
 „Namen aus dem Inhalt“ liest PDF (Text; bei gescannten Seiten ohne Text die Seitenbilder), Word, Excel und PowerPoint (docx, xlsx,
 pptx), Textdateien (txt, md, csv) und Bilder (png, jpg). Gelesen wird nur, nie geändert – und zwar in einem **eigenen Leseprozess**
-(`aitri-docreader.exe` im Programmordner) mit höchstens 768 MB Speicher und 60 Sekunden je Datei; Dateien über 256 MB werden nicht
-gelesen. Eine kaputte, kennwortgeschützte oder präparierte Datei kann so das Programm nicht anhalten oder zum Absturz bringen: ai.TRI
+(`aitri-docreader.exe` im Programmordner) mit höchstens 768 MB Speicher und 60 Sekunden je Datei; Office-Dateien, PDF und Bilder über
+256 MB werden nicht gelesen (von Textdateien liest ai.TRI ohnehin nur den Anfang). Eine kaputte, kennwortgeschützte oder präparierte Datei kann so das Programm nicht anhalten oder zum Absturz bringen: ai.TRI
 meldet sie in ihrer Zeile und macht mit den übrigen weiter.
 
 ## Tastenübersicht (Vorlage „Commander“)
@@ -378,7 +385,8 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   das Programm. Exit 0, sonst 1 (Grenze überschritten). Die Einstellungen werden dabei gelesen, aber nie geschrieben.
 - `ai.TRI.exe --selftest perf dir=<leerer Ordner> out=<Datei>` – legt dort 100.000 leere Dateien an, misst die ersten Einträge
   (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms) und räumt wieder auf.
-  Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen.
+  Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen. (Bekannt: der Selbsttest legt neben `ai.TRI.exe` einen leeren
+  Ordner `Einstellungen` an, falls es dort noch keinen gibt – harmlos, er darf gelöscht werden.)
 
 Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüflisten für den Test von Hand:
 [docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md) und [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md).
