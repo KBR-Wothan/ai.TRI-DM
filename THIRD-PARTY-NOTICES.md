@@ -66,6 +66,10 @@ material (Abseil, Anti-Grain Geometry, fast_float, FreeType, ICU, libjpeg-turbo,
 [`licenses/PDFium-LICENSES.txt`](licenses/PDFium-LICENSES.txt) (which also states where they were taken from), which is also part
 of the program folder. This software is based in part on the work of the Independent JPEG Group.
 
+FreeType: `libSkiaSharp.dll` and `pdfium.dll` both contain the FreeType font engine (FreeType License, see the two license files
+named above). This software is based in part on the work of the FreeType Team (https://freetype.org). Portions of this software are
+copyright © 1996-2025 The FreeType Project (https://freetype.org). All rights reserved.
+
 ## MIT License
 
 Applies to the packages marked "MIT" above, each with its own copyright line from the table.

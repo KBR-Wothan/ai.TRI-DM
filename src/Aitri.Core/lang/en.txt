@@ -677,3 +677,4 @@
 998	The file is damaged or does not have the format its extension suggests.
 999	File too large to read (over {0})
 1000	Image too large to read ({0} × {1} pixels)
+1001	The file contains too much data to be read.

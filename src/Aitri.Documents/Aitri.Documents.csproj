@@ -17,4 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Testhaken: Bildgröße einer Seite (DocumentReader.RenderSize), Zähler der PDF-Grenzen -->
+    <InternalsVisibleTo Include="Aitri.Documents.Tests" />
+  </ItemGroup>
 </Project>
