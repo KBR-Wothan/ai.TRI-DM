@@ -1,0 +1,11 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='9 9 46 42' width='460' height='420'>
+<defs><mask id='gap' maskUnits='userSpaceOnUse' x='0' y='0' width='64' height='64'>
+ <rect width='64' height='64' fill='#fff'/>
+ <path d='M32 37 L32 5 M32 37 L60 53 M32 37 L4 53' stroke='#000' stroke-width='2.6'/>
+</mask></defs>
+<g mask='url(#gap)'>
+ <path d='M32 11 L53 49 L32 37 Z' fill='#17A2A0'/>
+ <path d='M53 49 L11 49 L32 37 Z' fill='#3C7FE0'/>
+ <path d='M11 49 L32 11 L32 37 Z' fill='#F2A33A'/>
+</g>
+</svg>
