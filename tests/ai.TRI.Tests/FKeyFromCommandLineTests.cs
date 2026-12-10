@@ -168,5 +168,58 @@ namespace Aitri.Tests
             Assert.Null(Overlays(w).Current);
             w.Close();
         }
+
+        /// <summary>Ruling R4: eine Kombination mit Strg, deren Befehl nicht verfügbar ist, nennt den Grund.</summary>
+        [AvaloniaFact]
+        public void CtrlChord_UnavailableCommand_ShowsReason()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, _) = Open(env, a, a);
+
+            Press(w, Key.W, PhysicalKey.W, RawInputModifiers.Control);   // Tab schließen, aber es gibt nur einen
+            Pump.Until(() => MessageShown(w));
+            Assert.Equal("Es ist nur ein Tab offen.", MessageOf(w));
+            w.Close();
+        }
+
+        /// <summary>
+        /// Ruling R4: einfache Tasten ohne Strg/Alt/Cmd bleiben still, wenn ihr Befehl nicht verfügbar ist – Leertaste und Einfg ohne Einträge,
+        /// Enter in einer leeren Liste, Rücktaste an der Laufwerkswurzel (Lostippen → übergeordneter Ordner).
+        /// </summary>
+        [AvaloniaFact]
+        public void SimpleKeys_UnavailableCommand_NoMessage()
+        {
+            using var env = new TestEnv();
+            string empty = env.Folder("leer"), root = Path.GetPathRoot(env.Data)!;
+            var (w, rt) = Open(env, empty, root);
+            var view = rt.Ws.Left.Active.View;
+            Assert.DoesNotContain(view.Visible, i => !i.IsParent);
+
+            Press(w, Key.Space, PhysicalKey.Space);
+            Press(w, Key.Insert, PhysicalKey.Insert);
+            Assert.False(rt.Commands.CanExecute("sel.toggle", w.NewContext()));
+            Assert.False(MessageShown(w));
+
+            // rechts die Laufwerkswurzel (ohne ".."): ein Filter, zu dem nichts passt, ergibt eine leere Liste
+            Press(w, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => rt.Ws.ActiveSide == Side.Right);
+            Assert.Equal(root, rt.Ws.Right.Active.Path);
+            var rootView = rt.Ws.Right.Active.View;
+            w.KeyTextInput("zqzqzq");
+            Pump.Until(() => rootView.Filter == "zqzqzq");
+            Assert.Null(rootView.Current);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Assert.False(MessageShown(w));
+
+            // Rücktaste an der Wurzel (Filter erst leeren) führt nirgends hin
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => rootView.Filter.Length == 0);
+            Press(w, Key.Back, PhysicalKey.Backspace);
+            Pump.Until(() => true);
+            Assert.Equal(root, rt.Ws.Right.Active.Path);
+            Assert.False(MessageShown(w));
+            w.Close();
+        }
     }
 }

@@ -8,9 +8,10 @@ namespace Aitri
     /// <summary>
     /// Leitet Tastendrücke und Texteingaben des Hauptfensters weiter. Reihenfolge: hat ein Dialog oder eine Texteingabe die
     /// Tastatur (<see cref="IsBypassed"/>), bleibt alles unangetastet; sonst zuerst das Lostippen (<see cref="TypeAhead"/>),
-    /// dann die Tastenbelegung (<see cref="KeyMap.Lookup"/> → <see cref="CommandRunner"/>; ist der Befehl nicht verfügbar, meldet dieser den
-    /// Grund). Der <see cref="CommandContext"/> wird je Tastendruck frisch erzeugt. Läuft auf dem UI-Thread. Die Tasten der Befehlszeile
-    /// reicht diese selbst weiter (<see cref="Views.CommandLine"/>, <see cref="TextFieldKeys"/>).
+    /// dann die Tastenbelegung (<see cref="KeyMap.Lookup"/> → <see cref="CommandRunner"/>). Ist der Befehl nicht verfügbar, meldet dieser den
+    /// Grund bei F-Tasten, Kombinationen mit Strg/Alt/Cmd und Aufrufen der Oberfläche (<see cref="Execute"/>); einfache Tasten (Leertaste,
+    /// Rücktaste, Enter …) bleiben still (Ruling R4). Der <see cref="CommandContext"/> wird je Tastendruck frisch erzeugt. Läuft auf dem
+    /// UI-Thread. Die Tasten der Befehlszeile reicht diese selbst weiter (<see cref="Views.CommandLine"/>, <see cref="TextFieldKeys"/>).
     /// <para>
     /// Jede Taste wirkt genau einmal: Leertaste und Ziffernblock + - * kommen als Tastendruck und danach noch als Text. Hat ein
     /// Tastendruck, der Text erzeugt, etwas bewirkt (auch eine belegte Taste, deren Befehl gerade nicht verfügbar ist), wird der Text
@@ -56,7 +57,7 @@ namespace Aitri
                 case TypeAheadResult.None:
                     break;
                 case TypeAheadResult.GoParent:
-                    Run(ParentCommand, c);
+                    Run(ParentCommand, c, reportReason: false);   // Rücktaste: an der Wurzel still
                     return Consumed(text);
                 default:
                     Acted?.Invoke();
@@ -66,7 +67,7 @@ namespace Aitri
             string? id = Keys.Lookup(chord);
             if (id == null) return false;
             // die Taste gehört dem Befehl, auch wenn er gerade nicht verfügbar ist (sonst landete z. B. Num + im Filter)
-            Run(id, c);
+            Run(id, c, ReportsReason(chord));
             return Consumed(text);
         }
 
@@ -93,9 +94,13 @@ namespace Aitri
         /// Führt einen Befehl aus, den die Oberfläche selbst auslöst (Doppelklick, F-Tasten-Leiste, Befehlspalette, Befehlszeile); ist er nicht
         /// verfügbar, erscheint der Grund als Meldung.
         /// </summary>
-        public void Execute(string id) => Run(id, _runner.NewContext());
+        public void Execute(string id) => Run(id, _runner.NewContext(), reportReason: true);
 
         bool Bypassed => IsBypassed?.Invoke() == true;
+
+        /// <summary>Ruling R4: den Grund eines nicht verfügbaren Befehls nur bei F-Tasten und Kombinationen mit Strg, Alt oder Cmd melden.</summary>
+        static bool ReportsReason(KeyChord chord)
+            => TextFieldKeys.IsFunctionKey(chord.Key) || (chord.Mods & (Mods.Ctrl | Mods.Alt | Mods.Meta)) != 0;
 
         bool Consumed(bool producesText)
         {
@@ -119,13 +124,13 @@ namespace Aitri
                 or Key.OemPipe or Key.OemComma or Key.OemPeriod or Key.OemPlus or Key.OemMinus or Key.OemOpenBrackets or Key.OemCloseBrackets;
         }
 
-        void Run(string id, CommandContext c) => _ = RunAsync(id, c);
+        void Run(string id, CommandContext c, bool reportReason) => _ = RunAsync(id, c, reportReason);
 
-        async Task RunAsync(string id, CommandContext c)
+        async Task RunAsync(string id, CommandContext c, bool reportReason)
         {
             try
             {
-                await _runner.RunAsync(id, c);
+                await _runner.RunAsync(id, c, reportReason);
                 Acted?.Invoke();
             }
             catch (Exception ex)

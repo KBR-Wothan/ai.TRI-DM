@@ -28,8 +28,9 @@ namespace Aitri
                 nothingSelected: NoSelection);
             Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true);
             Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true);
-            Add(r, "file.rename", "Umbenennen", FilesCat, c => View(c).Current is { IsParent: false }, c => c.Ui.BeginInlineRenameAsync(), modifies: true,
-                nothingSelected: NoEntry);
+            // Umbenennen nimmt nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren
+            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true), c => View(c).Current is { IsParent: false },
+                c => c.Ui.BeginInlineRenameAsync(), c => L.F("„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", L.T("Umbenennen")));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
             Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync, nothingSelected: NoEntry);
             Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
