@@ -386,3 +386,61 @@
 669	partly undone – {0} of {1} steps open
 670	This action cannot be undone:
 671	The name before the extension is empty
+672	Unchanged
+673	UPPERCASE
+674	lowercase
+675	First letter uppercase
+676	1 item in {0}
+677	{0} items in {1}
+678	Counter: start, step and digits must be whole numbers (digits 1–20).
+680	The preview could not be calculated: {0}
+681	1 conflict – fix it first
+682	{0} conflicts – fix them first
+683	Nothing to change
+684	To be renamed: {0} of {1}
+685	unchanged
+686	changed by hand
+687	will be renamed
+688	The templates could not be read: {0}
+689	Template “{0}” saved.
+690	There is no such template.
+691	Template “{0}” deleted.
+692	The template could not be saved: {0}
+693	Please choose a template first.
+695	Multi-rename
+696	Nothing to rename – mark some items first.
+697	Name:
+698	Name template
+699	Extension:
+700	Extension template
+701	Tokens:
+702	_Name [N]
+703	_Part of name [N1-3]
+704	_Extension [E]
+705	_Counter [C]
+706	_Date [D]
+707	T_ime [T]
+708	Counter: start
+709	Counter start
+710	Step
+711	Counter step
+712	Digits
+713	Counter digits
+714	Search:
+715	Search
+716	Replace with:
+717	Replace with
+718	_Regular expression
+719	Match _case
+720	Letter case:
+721	Letter case
+722	Template:
+723	Saved templates
+724	Template name
+725	Load
+726	Save
+727	Delete
+728	→ New
+729	State
+730	Preview
+731	Enter: rename · F2: change the row’s new name by hand (empty = back to the template) · Alt+letter: insert token · Esc: cancel

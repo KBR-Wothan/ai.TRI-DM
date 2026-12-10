@@ -507,6 +507,49 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public async Task FileCommands_MultiRename_AsksWithMarked_InPanelOrder_EnqueuesJob()
+        {
+            using var e = await Setup();
+            e.Select("b.txt", "a.txt");
+            e.Ui.MultiRenameAnswer = items => RenamePreview.Build(items, new RenameOptions { NameTemplate = "x[C]", CounterDigits = 2 }, e.Fs, _ => false);
+
+            Assert.True(await e.Run("file.multiRename"));
+
+            Assert.Equal(new[] { e.T.P("L/a.txt"), e.T.P("L/b.txt") }, Assert.Single(e.Ui.MultiRenameAsks).Select(i => i.Path));
+            var job = Assert.IsType<RenameJob>(Assert.Single(e.Queue.Jobs));
+            await job.Completion.WaitAsync(Timeout, Ct);
+            Assert.Equal(JobState.Done, job.State);
+            Assert.True(File.Exists(e.T.P("L/x01.txt")) && File.Exists(e.T.P("L/x02.txt")));
+        }
+
+        [Fact]
+        public async Task FileCommands_MultiRename_NothingToRename_HintInsteadOfDialog()
+        {
+            using var e = await Setup();
+            e.Left.View.Cursor = 0;                           // ".."
+            Assert.True(e.Left.View.Current!.IsParent);
+
+            Assert.True(await e.Run("file.multiRename"));
+
+            Assert.Empty(e.Ui.MultiRenameAsks);
+            Assert.Equal((L.T("Nichts zum Umbenennen – erst Einträge markieren."), false), Assert.Single(e.Ui.Notes));
+            Assert.Empty(e.Queue.Jobs);
+        }
+
+        [Fact]
+        public async Task FileCommands_MultiRename_Cancelled_NoJob()
+        {
+            using var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+
+            Assert.True(await e.Run("file.multiRename"));
+
+            Assert.Single(e.Ui.MultiRenameAsks);
+            Assert.Empty(e.Queue.Jobs);
+            Assert.Empty(e.Ui.Notes);
+        }
+
+        [Fact]
         public async Task FileCommands_OpenDefault_OnFileOnly()
         {
             using var e = await Setup();

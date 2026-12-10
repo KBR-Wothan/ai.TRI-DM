@@ -1,0 +1,86 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.MultiRenameDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="900"
+           AutomationProperties.Name="{l:Tr 'Mehrfach-Umbenennen'}">
+  <d:Overlay.Styles>
+    <Style Selector="ListBox#PreviewList ListBoxItem">
+      <Setter Property="Padding" Value="14,2" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Strg+M: Regel (Namen- und Endungsvorlage, Zähler, Suchen/Ersetzen, Schreibweise, gespeicherte Vorlagen) oben, darunter die Vorschau
+       Alt → Neu → Zustand; Konflikte rot; „Neu“ lässt sich je Zeile von Hand ändern (F2). Die Regel steht in „RuleFields“, die Knöpfe
+       der Vorlagen in „TemplateButtons“: dort können später weitere Quellen und Knöpfe dazukommen. -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Mehrfach-Umbenennen'}" />
+      <TextBlock x:Name="SummaryBlock" Classes="muted" TextTrimming="CharacterEllipsis" />
+
+      <StackPanel x:Name="RuleFields" Spacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto,160" ColumnSpacing="8">
+          <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Name:'}" />
+          <TextBox x:Name="NameInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Namen-Vorlage'}" />
+          <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Endung:'}" />
+          <TextBox x:Name="ExtInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Endungs-Vorlage'}" />
+        </Grid>
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="{l:Tr 'Bausteine:'}" />
+          <Button x:Name="TokenNameButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Name [N]'}" />
+          <Button x:Name="TokenPartButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Teilname [N1-3]'}" />
+          <Button x:Name="TokenExtButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Endung [E]'}" />
+          <Button x:Name="TokenCounterButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Zähler [C]'}" />
+          <Button x:Name="TokenDateButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr '_Datum [D]'}" />
+          <Button x:Name="TokenTimeButton" IsTabStop="False" Margin="0,0,6,0" Content="{l:Tr 'Ze_it [T]'}" />
+        </WrapPanel>
+        <Grid ColumnDefinitions="Auto,90,Auto,90,Auto,90,*" ColumnSpacing="8">
+          <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Zähler: Start'}" />
+          <TextBox x:Name="StartInput" Grid.Column="1" MaxLength="9" AutomationProperties.Name="{l:Tr 'Zähler Start'}" />
+          <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Schritt'}" />
+          <TextBox x:Name="StepInput" Grid.Column="3" MaxLength="7" AutomationProperties.Name="{l:Tr 'Zähler Schritt'}" />
+          <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{l:Tr 'Stellen'}" />
+          <TextBox x:Name="DigitsInput" Grid.Column="5" MaxLength="2" AutomationProperties.Name="{l:Tr 'Zähler Stellen'}" />
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+          <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Suchen:'}" />
+          <TextBox x:Name="SearchInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Suchen'}" />
+          <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Ersetzen durch:'}" />
+          <TextBox x:Name="ReplaceInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Ersetzen durch'}" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <CheckBox x:Name="RegexBox" Content="{l:Tr 'Regulärer _Ausdruck'}" />
+          <CheckBox x:Name="MatchCaseBox" Content="{l:Tr '_Groß/Klein beachten'}" />
+          <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Schreibweise:'}" />
+          <ComboBox x:Name="CaseBox" MinWidth="200" AutomationProperties.Name="{l:Tr 'Schreibweise'}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,200,200,Auto" ColumnSpacing="8">
+          <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Vorlage:'}" />
+          <ComboBox x:Name="TemplateBox" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Gespeicherte Vorlagen'}" />
+          <TextBox x:Name="TemplateNameInput" Grid.Column="2" AutomationProperties.Name="{l:Tr 'Name der Vorlage'}"
+                   PlaceholderText="{l:Tr 'Name der Vorlage'}" />
+          <StackPanel x:Name="TemplateButtons" Grid.Column="3" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="LoadButton" Content="{l:Tr 'Laden'}" />
+            <Button x:Name="SaveButton" Content="{l:Tr 'Speichern'}" />
+            <Button x:Name="DeleteButton" Content="{l:Tr 'Löschen'}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+
+      <Grid x:Name="HeaderRow" ColumnDefinitions="*,*,240" Margin="14,4,14,0">
+        <TextBlock Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Alt'}" />
+        <TextBlock Grid.Column="1" Classes="muted" FontWeight="SemiBold" Text="{l:Tr '→ Neu'}" />
+        <TextBlock Grid.Column="2" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Zustand'}" />
+      </Grid>
+      <ListBox x:Name="PreviewList" Height="200" AutomationProperties.Name="{l:Tr 'Vorschau'}" />
+      <TextBlock x:Name="StatusBlock" TextWrapping="Wrap" MinHeight="18" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ExecuteButton" MinWidth="130" IsDefault="True" Content="{l:Tr 'Umbenennen'}" />
+        <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

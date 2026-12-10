@@ -73,6 +73,7 @@ file.deletePermanent Shift+F8, Shift+Delete
 file.mkdir          F7
 file.newFile        Shift+F4
 file.rename         F2, Shift+F6
+file.multiRename    Ctrl+M
 undo.last           Ctrl+Z
 ";
 
@@ -132,6 +133,7 @@ file.deletePermanent Meta+Alt+Back
 file.mkdir          Meta+Shift+N
 file.newFile        Meta+Alt+N
 file.rename         Enter, Meta+R
+file.multiRename    Meta+Shift+R
 undo.last           Meta+Z
 ";
 
