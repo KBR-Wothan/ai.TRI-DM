@@ -61,6 +61,7 @@ namespace Aitri
             Add(r, "nav.openInLeft", "Im linken Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Left), kiDirect: true);
             Add(r, "nav.openInRight", "Im rechten Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Right), kiDirect: true);
             Add(r, "nav.editPath", "Pfad eingeben", Nav, Always, c => c.Ui.FocusPathEditAsync(), kiDirect: true);
+            Add(r, "nav.copyPath", "Pfad kopieren", Nav, Always, CopyPathAsync, kiDirect: true);
             Add(r, "history.clear", "Besuchsverlauf löschen", Nav, c => c.Services.Visits.All.Count > 0, c => Sync(() =>
             {
                 c.Services.Visits.Clear();
@@ -90,6 +91,17 @@ namespace Aitri
             if (string.IsNullOrEmpty(path)) return;
             c.Ws.ActiveSide = side;
             await c.Ws.Active.Active.NavigateAsync(path);
+        }
+
+        /// <summary>
+        /// Legt die vollständigen Pfade der markierten Einträge (sonst der Cursorzeile, sonst des Ordners) in die Zwischenablage, einen je
+        /// Zeile; die Meldung nennt die Zahl. Gelesen wird nur, was die Ansicht schon kennt (<see cref="PathText"/>).
+        /// </summary>
+        static async Task CopyPathAsync(CommandContext c)
+        {
+            var paths = PathText.Paths(Tab(c));
+            await c.Ui.CopyTextAsync(string.Join(Environment.NewLine, paths));
+            c.Ui.Notify(paths.Count == 1 ? L.T("Pfad kopiert") : L.F("{0} Pfade kopiert", paths.Count));
         }
 
         static async Task QuickJumpAsync(CommandContext c)

@@ -84,6 +84,12 @@ namespace Aitri
                     _router.Execute(id);
                 };
                 panel.TabsChanged += SyncPanels;
+                panel.RecentFolders = () => RecentFolders(rt, side);
+                panel.CopyTextRequested += text =>
+                {
+                    OnPanelFocused(side);
+                    _ = CopyTextAsync(ui, text);
+                };
                 panel.CursorMoved += () =>
                 {
                     if (rt.Ws.ActiveSide == side) UpdateQuickView();   // nur der Cursor des aktiven Panels wird gefolgt
@@ -209,6 +215,36 @@ namespace Aitri
         // ---- Panels ----
 
         FilePanel ActivePanel => _rt!.Ws.ActiveSide == Side.Left ? LeftPanel : RightPanel;
+
+        const int MaxRecentFolders = 15;
+
+        /// <summary>Die zuletzt besuchten Ordner (Verlauf des Schnellsprungs, neueste zuerst) für "▾" der Pfadleiste, ohne den gerade offenen Ordner der Seite.</summary>
+        static IReadOnlyList<string> RecentFolders(AppRuntime rt, Side side)
+        {
+            VisitStore visits = rt.Services.Visits;
+            string current = FsPath.Normalize((side == Side.Left ? rt.Ws.Left : rt.Ws.Right).Active.Path);
+            return visits.All
+                .OrderByDescending(v => v.LastUtc)
+                .Select(v => v.Path)
+                .Where(p => !visits.Comparer.Equals(FsPath.Normalize(p), current))
+                .Take(MaxRecentFolders)
+                .ToList();
+        }
+
+        /// <summary>Rechtsklickmenü der Pfadleiste: Ordnerpfad in die Zwischenablage, mit Meldung (auch bei einem Fehler).</summary>
+        static async Task CopyTextAsync(UiHost ui, string text)
+        {
+            try
+            {
+                await ui.CopyTextAsync(text);
+                ui.Notify(L.T("Pfad kopiert"));
+            }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: die Zwischenablage kann von einem anderen Programm gesperrt sein; der Grund kommt in die Meldungszeile
+                ui.Notify(ex.Message, error: true);
+            }
+        }
 
         /// <summary>Klick oder Fokus in einer Liste macht deren Seite aktiv; nur der Rahmen ändert sich, der Klick setzt danach den Cursor.</summary>
         void OnPanelFocused(Side side)

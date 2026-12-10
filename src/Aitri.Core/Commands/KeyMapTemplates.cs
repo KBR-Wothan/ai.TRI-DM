@@ -42,6 +42,7 @@ nav.favorite9       Alt+D9
 nav.openInLeft      Ctrl+Left
 nav.openInRight     Ctrl+Right
 nav.editPath        Ctrl+L
+nav.copyPath        Ctrl+Shift+C
 panel.switch        Tab
 panel.swap          Ctrl+U
 tab.new             Ctrl+T
@@ -106,6 +107,7 @@ nav.favorite9       Meta+Alt+D9
 nav.openInLeft      Meta+Left
 nav.openInRight     Meta+Right
 nav.editPath        Meta+L
+nav.copyPath        Meta+Alt+C
 panel.switch        Tab
 panel.swap          Meta+U
 tab.new             Meta+T
