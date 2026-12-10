@@ -424,6 +424,28 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { e.T.P("L/a.txt") }, e.Shell.Opened);
         }
 
+        /// <summary>Standardprogramm für eine Datei eines hängenden Netzlaufwerks: der Befehl blockiert den Aufrufer (UI-Thread) nicht.</summary>
+        [Fact]
+        public async Task FileCommands_OpenDefault_HangingShell_DoesNotBlockCaller_ErrorIsNotified()
+        {
+            using var e = await Setup();
+            using var gate = new ManualResetEventSlim(false);
+            e.Shell.OpenGate = gate;
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Task<bool> run = e.Run("file.openDefault");
+            Assert.True(sw.ElapsedMilliseconds < 2000, $"file.openDefault blockierte {sw.ElapsedMilliseconds} ms");
+            Assert.False(run.IsCompleted);
+            gate.Set();
+            Assert.True(await run.WaitAsync(Timeout, Ct));
+            Assert.Equal(new[] { e.T.P("L/a.txt") }, e.Shell.Opened);
+
+            e.Shell.OpenThrows = new FsException(FsError.NetworkUnreachable, e.T.P("L/a.txt"), "Netzwerkpfad nicht erreichbar");
+            Assert.True(await e.Run("file.openDefault"));
+            Assert.Equal(("Netzwerkpfad nicht erreichbar", true), Assert.Single(e.Ui.Notes));
+        }
+
         [Fact]
         public async Task FileCommands_QueuePauseResumeCancelAll()
         {

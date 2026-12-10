@@ -36,7 +36,17 @@ namespace Aitri.Core.Tests
         /// <summary>Mit dem Standardprogramm „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
         public List<string> Opened { get; } = new();
 
-        public void OpenWithDefault(string path) { lock (_lock) Opened.Add(path); }
+        /// <summary>Gesetzt: das Öffnen wartet darauf (höchstens 5 s) – wie ShellExecute bei einer Datei auf einem hängenden Netzlaufwerk.</summary>
+        public System.Threading.ManualResetEventSlim? OpenGate { get; set; }
+        /// <summary>Gesetzt: das Öffnen scheitert mit diesem Fehler (nach dem Warten).</summary>
+        public Exception? OpenThrows { get; set; }
+
+        public void OpenWithDefault(string path)
+        {
+            OpenGate?.Wait(TimeSpan.FromSeconds(5));
+            if (OpenThrows != null) throw OpenThrows;
+            lock (_lock) Opened.Add(path);
+        }
 
         public void RunInTerminal(string? command, string workingDir)
         {

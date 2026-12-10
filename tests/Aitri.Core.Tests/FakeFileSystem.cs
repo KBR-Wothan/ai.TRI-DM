@@ -144,7 +144,17 @@ namespace Aitri.Core.Tests
         public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
         /// <summary>Mit dem Standardprogramm geöffnete Pfade.</summary>
         public List<string> Opened { get; } = new();
-        public void OpenWithDefault(string path) { lock (Opened) Opened.Add(path); }
+        /// <summary>Gesetzt: das Öffnen wartet darauf (höchstens 5 s) – wie ShellExecute bei einer Datei auf einem hängenden Netzlaufwerk.</summary>
+        public ManualResetEventSlim? OpenGate { get; set; }
+        /// <summary>Gesetzt: das Öffnen scheitert mit diesem Fehler (nach dem Warten).</summary>
+        public Exception? OpenThrows { get; set; }
+
+        public void OpenWithDefault(string path)
+        {
+            OpenGate?.Wait(TimeSpan.FromSeconds(5));
+            if (OpenThrows != null) throw OpenThrows;
+            lock (Opened) Opened.Add(path);
+        }
         public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
         public byte[]? IconPng(string path, bool isDir, int size) => null;
         public IReadOnlyList<string> WhoLocks(string path) => Array.Empty<string>();

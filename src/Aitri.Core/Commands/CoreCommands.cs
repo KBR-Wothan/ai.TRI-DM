@@ -67,7 +67,10 @@ namespace Aitri
             }));
         }
 
-        /// <summary>Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); Datei: mit dem Standardprogramm öffnen.</summary>
+        /// <summary>
+        /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread,
+        /// siehe <see cref="FileCommands.OpenWithDefaultAsync"/>).
+        /// </summary>
         static Task OpenCurrentAsync(CommandContext c)
         {
             var tab = Tab(c);
@@ -76,8 +79,7 @@ namespace Aitri
             if (cur.IsParent) return tab.GoUpAsync();
             string path = FsPath.Combine(tab.Path, cur.Entry.Name);
             if (cur.Entry.IsDir) return tab.NavigateAsync(path);
-            c.Platform.Shell.OpenWithDefault(path);
-            return Task.CompletedTask;
+            return FileCommands.OpenWithDefaultAsync(c, path);
         }
 
         /// <summary>Laufwerksmenü der Seite; die gewählte Seite wird aktiv und zeigt den Ordner.</summary>

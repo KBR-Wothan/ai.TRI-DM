@@ -71,6 +71,34 @@ namespace Aitri.Core.Tests
             Assert.Equal(P("L"), e.Left.Path);
         }
 
+        /// <summary>
+        /// Enter auf einer Datei eines hängenden Netzlaufwerks: ShellExecute hängt, der Befehl kehrt trotzdem sofort zurück (der Aufrufer
+        /// ist der UI-Thread); geöffnet wird, sobald die Shell antwortet. Ein Fehler der Shell wird gemeldet.
+        /// </summary>
+        [Fact]
+        public async Task NavOpen_OnFile_HangingShell_DoesNotBlockCaller_ErrorIsNotified()
+        {
+            var e = await Setup();
+            var shell = (FakeShell)e.C.Platform.Shell;
+            using var gate = new System.Threading.ManualResetEventSlim(false);
+            shell.OpenGate = gate;
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Task<bool> run = e.Run("nav.open");
+            Assert.True(sw.ElapsedMilliseconds < 2000, $"nav.open blockierte {sw.ElapsedMilliseconds} ms");
+            Assert.False(run.IsCompleted);
+            Assert.Empty(shell.Opened);
+            gate.Set();
+            Assert.True(await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            Assert.Equal(new[] { P("L", "a.txt") }, shell.Opened);
+            Assert.Empty(e.Ui.Notes);
+
+            shell.OpenThrows = new FsException(FsError.NetworkUnreachable, P("L", "a.txt"), "Netzwerkpfad nicht erreichbar");
+            Assert.True(await e.Run("nav.open"));
+            Assert.Equal(("Netzwerkpfad nicht erreichbar", true), Assert.Single(e.Ui.Notes));
+        }
+
         [Fact]
         public async Task NavOpen_OnFolder_Navigates()
         {
