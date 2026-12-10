@@ -3,7 +3,7 @@
 #   2. dotnet publish wie build.cmd, aber ohne Debug-Dateien, deterministisch, Quellpfade neutral (PathMap -> C:\src)
 #   3. Lizenzen und Anleitung in den Ordner (Links der Anleitung auf Dateien, die nur im Repository liegen, -> GitHub),
 #      Debug-Dateien der Fremdbibliotheken (*.pdb) entfernen; jede Datei muss eine eigene sein oder in THIRD-PARTY-NOTICES.md stehen
-#   4. jede Datei auf Benutzername und Build-Pfade pruefen - ein Fund bricht ab (ohne Zip)
+#   4. jede Datei auf Benutzername, Rechnername, Build-Pfade und UNC-Pfade pruefen - ein Fund bricht ab (ohne Zip)
 #   5. Zip publish\ai.TRI-<Version>-win-x64.zip (Ordner ai.TRI, Zeitstempel = Zeit des Commits) und SHA-256
 # Liegt das Repository auf einem Laufwerk eines anderen Besitzers (Netzlaufwerk), verlangt git safe.directory: dann mit
 # GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=<Pfad> aufrufen (die Einstellung bleibt nur fuer diesen Lauf).
@@ -84,7 +84,7 @@ if ($unlisted.Count -gt 0) {
 }
 Write-Host "Inhalt: $(@(Get-ChildItem $out -Recurse -File).Count) Dateien, alle eigene oder in THIRD-PARTY-NOTICES.md genannt."
 
-# --- 4. Pruefung auf Benutzername und Build-Pfade ---
+# --- 4. Pruefung auf Benutzername, Rechnername, Build- und UNC-Pfade ---
 # Jede Datei als Bytes; gesucht wird in UTF-8/ASCII und UTF-16LE, ohne Gross-/Kleinschreibung. Ausgegeben wird nie der Name selbst.
 $latin1 = [Text.Encoding]::GetEncoding(28591)
 function Get-Variants([string]$text) {
@@ -96,6 +96,8 @@ function Add-Needle([string]$label, [string]$text) {
 }
 if ($env:USERNAME.Length -lt 3) { Stop-Release 'Der Benutzername ist zu kurz fuer eine sinnvolle Pruefung - bitte von Hand pruefen.' }
 Add-Needle 'Benutzername' $env:USERNAME
+if ($env:COMPUTERNAME.Length -lt 3) { Stop-Release 'Der Rechnername ist zu kurz fuer eine sinnvolle Pruefung - bitte von Hand pruefen.' }
+Add-Needle 'Rechnername' $env:COMPUTERNAME
 Add-Needle 'C:\Users\' 'C:\Users\'
 Add-Needle 'C:/Users/' 'C:/Users/'
 Add-Needle 'Repository-Pfad' $root
@@ -106,6 +108,12 @@ $vPatterns = @(
     [regex]'(?<![a-z0-9])v:[\\/][a-z0-9 _.\-]{3}',
     [regex]'(?<![a-z0-9]\x00)v\x00:\x00[\\/]\x00(?:[a-z0-9 _.\-]\x00){3}'
 )
+# UNC-Pfad irgendeines Rechners (\\Rechner\Freigabe, z. B. ein Build vom Netzlaufwerk ohne Laufwerksbuchstaben): zwei Backslashes,
+# ein Rechnername, ein Backslash, mindestens zwei Zeichen der Freigabe; nicht \\?\ und \\.\ (je Kodierung)
+$uncPatterns = @(
+    [regex]'(?<![\\a-z0-9])\\\\[a-z0-9][a-z0-9_\-]{0,62}\\[a-z0-9 _.$\-]{2}',
+    [regex]'(?<!(?:[\\a-z0-9])\x00)\\\x00\\\x00[a-z0-9]\x00(?:[a-z0-9_\-]\x00){0,62}\\\x00(?:[a-z0-9 _.$\-]\x00){2}'
+)
 $files = @(Get-ChildItem $out -Recurse -File)
 $hits = 0
 foreach ($file in $files) {
@@ -113,10 +121,11 @@ foreach ($file in $files) {
     $rel = $file.FullName.Substring($out.Length + 1)
     $found = @($needles | Where-Object { $hay.Contains($_.Text) } | ForEach-Object { $_.Label })
     if ($vPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'V:\' }
+    if ($uncPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'UNC-Pfad' }
     foreach ($label in ($found | Sort-Object -Unique)) { Write-Host "  FUND: $label in $rel"; $hits++ }
 }
-if ($hits -gt 0) { Stop-Release "$hits Fund(e) von Benutzername oder Build-Pfaden im Paket." }
-Write-Host "Pruefung: $($files.Count) Dateien ohne Benutzername und Build-Pfade."
+if ($hits -gt 0) { Stop-Release "$hits Fund(e) von Benutzername, Rechnername oder Build-Pfaden im Paket." }
+Write-Host "Pruefung: $($files.Count) Dateien ohne Benutzername, Rechnername, Build- und UNC-Pfade."
 
 # --- 5. Zip und SHA-256 ---
 Add-Type -AssemblyName System.IO.Compression
