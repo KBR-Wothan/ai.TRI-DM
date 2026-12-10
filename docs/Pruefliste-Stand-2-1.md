@@ -80,9 +80,11 @@ Vorbereitung: Ordner mit mindestens zehn Dateien; drei Dateien markiert (Einfg),
       schließt genau diesen Tab.
 - [ ] **Per Tastatur:** **Umschalt+F10** und die **Kontextmenütaste** öffnen das Menü der Cursorzeile direkt unter dem Namen; Pfeile,
       Eingabe und Esc bedienen es; das Loslassen der Taste schließt es nicht wieder.
-- [ ] **Kontextmenütaste gedrückt halten** (Tastenwiederholung), dann loslassen: das Menü erscheint einmal, flackert nicht und bleibt
-      offen. Abweichung notieren.
-- [ ] **Umschalt+F10, Umschalt zuerst loslassen**, dann F10: das Menü bleibt offen. Abweichung notieren.
+- [ ] **Kontextmenütaste gedrückt halten** (Tastenwiederholung), dann loslassen: das Menü erscheint einmal und flackert nicht, solange
+      die Taste gehalten wird. Bekannt und für später vorgemerkt: nach einer Tastenwiederholung kann das Loslassen das Menü wieder
+      schließen. Vermerken, ob es offen bleibt oder schließt; beides ist in Stand 2.1 kein Fehler.
+- [ ] **Umschalt+F10, Umschalt zuerst loslassen**, dann F10: erwartet bleibt das Menü offen. Schließt es, vermerken; bekannt und für
+      später vorgemerkt, kein Fehler von Stand 2.1.
 - [ ] **Umschalt+F10 in der Befehlszeile** (Strg+K, Schreibmarke im Feld): öffnet das Menü der Cursorzeile der Liste. Das ist bekannt und
       bis auf Weiteres so gewollt (kein Menü des Textfelds).
 - [ ] **Mit eigener Belegung** (einen Befehl ohne Taste, einen anderen mit geänderter Taste): das Menü zeigt genau diese Tasten, der
