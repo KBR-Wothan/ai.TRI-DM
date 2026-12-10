@@ -598,7 +598,7 @@ namespace Aitri.Tests
             WaitFinished(WaitForJob(rt));
             Assert.Equal(new[] { item }, platform.Recycled.ToArray());
             Assert.False(rt.Services.Settings.ConfirmRecycle);
-            Pump.Until(() => !env.Store.Load<AppSettings>(SettingsStore.SettingsFile).ConfirmRecycle);   // gleich gespeichert
+            Pump.Until(() => env.Peek<AppSettings>(SettingsStore.SettingsFile) is { ConfirmRecycle: false });   // gleich gespeichert (nur gelesen, wenn nicht gerade gespeichert wird)
 
             Press(w, Key.F8, PhysicalKey.F8);                                  // jetzt ohne Rückfrage
             WaitFinished(WaitForJob(rt, 2));

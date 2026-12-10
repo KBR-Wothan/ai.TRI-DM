@@ -478,11 +478,28 @@ namespace Aitri.Tests
             Assert.Contains("Lostippen", k.HintText);
             Type(w, PhysicalKey.Space, " ");
             Assert.True(k.IsRecording);
+            w.KeyPress(Key.OemPlus, RawInputModifiers.None, PhysicalKey.Equal, "+");   // „+“ der Haupttastatur: Text, abgelehnt
+            w.KeyTextInput("+");
+            w.KeyRelease(Key.OemPlus, RawInputModifiers.None, PhysicalKey.Equal, "+");
+            Pump.Until(() => true);
+            Assert.True(k.IsRecording);
+            Assert.True(k.HintIsError);
             Assert.Equal("neuer tab", k.SearchBox.Text);
             Press(w, Key.Escape, PhysicalKey.Escape);
             Assert.False(k.IsRecording);
             Assert.Equal(new[] { Chord("Ctrl+T") }, w.Keys.For("tab.new"));
             Assert.False(w.Keys.HasOverrides);
+
+            // Ziffernblock + ist eine benannte Taste (wie in den Vorlagen für „Nach Muster markieren“): aufgenommen, ihr Text nirgends
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Type(w, PhysicalKey.NumPadAdd, "+");
+            Pump.Until(() => !k.IsRecording);
+            Assert.Equal(new[] { Chord("Ctrl+T"), Chord("Add") }, w.Keys.For("tab.new"));
+            Assert.Equal("neuer tab", k.SearchBox.Text);
+            Assert.Contains("Nach Muster markieren", k.Rows[k.SelectedIndex].Conflict);
+            Press(w, Key.Delete, PhysicalKey.Delete, RawInputModifiers.Control);
+            Pump.Until(() => !w.Keys.HasOverrides);
+            Assert.Equal(new[] { Chord("Ctrl+T") }, w.Keys.For("tab.new"));
 
             // Strg+Q dagegen schon. Entf im Suchfeld bearbeitet nur den Text; Strg+Entf entfernt die gewählte Taste
             Press(w, Key.Enter, PhysicalKey.Enter);
