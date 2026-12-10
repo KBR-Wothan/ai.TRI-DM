@@ -8,19 +8,22 @@ namespace ToxArchiv
 {
     /// <summary>
     /// Assistent „Ziel hinzufügen“: Art → Ort (lokal/Netz: Ordner; Cloud: Konto, dann Ordner beim Anbieter) → Ablageart →
-    /// Verbindungstest → Name. Speichern erst nach bestandenem Test; Result ist dann das neue Ziel (noch nicht im Auftrag –
-    /// das übernimmt der Aufrufer). Die Logik steckt in TargetSetup, NetPath und LoginForm; rclone läuft im Hintergrund.
+    /// Verbindungstest, dort „Speichern“. Speichern erst nach bestandenem Test; Result ist dann das neue Ziel (noch nicht im
+    /// Auftrag – das übernimmt der Aufrufer). Den Namen vergibt der Assistent selbst (Kontoname bzw. letzter Ordnername,
+    /// eindeutig im Auftrag); umbenennen lässt er sich im Auftragsfenster. Die Logik steckt in TargetSetup, NetPath und
+    /// LoginForm; rclone läuft im Hintergrund.
     /// </summary>
     public sealed class TargetWizard : Form
     {
-        enum Page { Kind, Place, Account, Folder, Mode, Test, Name }
+        enum Page { Kind, Place, Account, Folder, Mode, Test }
 
         readonly BackupJob job;
         /// <summary>Das neue Ziel nach „Speichern“, sonst null.</summary>
         public BackupTarget Result;
-        /// <summary>Die Warteschlange des Bereichs „Sichern“: Ordnerbaum, „Neuer Ordner“, Verbindungstest und „Neu anmelden“ mit
-        /// einem Konto starten nicht, solange eine Sicherung läuft (M5, BackupStatus.BackupRunning – rclone erneuerte sonst
-        /// dieselbe Anmeldung gleichzeitig). null = nur die Sperre anderer Prozesse.</summary>
+        /// <summary>Die Warteschlange des Bereichs „Sichern“: Ein neues Konto anmelden und „Neu anmelden“ gehen nicht, solange
+        /// eine Sicherung läuft (BackupStatus.BackupRunning) – beide schreiben die gemeinsame rclone.conf, die die Sicherung
+        /// gerade benutzt. Ordnerbaum, „Neuer Ordner“ und Verbindungstest arbeiten auf einer Kopie der Konfiguration
+        /// (TargetSetup, RcloneConfig.TempCopy) und gehen auch während einer Sicherung. null = nur die Sperre anderer Prozesse.</summary>
         public BackupQueue Queue;
 
         // Zustand
@@ -47,7 +50,7 @@ namespace ToxArchiv
         readonly TextBox txtPath = new TextBox();
         readonly Label lblPlaceInfo = new Label(), lblPlaceSaved = new Label(), lblPlaceError = new Label();
         // Konto
-        readonly Label lblAccHead = new Label(), lblNoAccount = new Label(), lblAccError = new Label(), lblGuide = new Label();
+        readonly Label lblAccHead = new Label(), lblNoAccount = new Label(), lblAccError = new Label(), lblGuide = new Label(), lblRcloneHint = new Label();
         readonly ListBox lstAccounts = new ListBox();
         readonly TextBox txtAccName = new TextBox(), txtClientId = new TextBox(), txtClientSecret = new TextBox();
         readonly CheckBox cbOwnClient = new CheckBox();
@@ -61,13 +64,11 @@ namespace ToxArchiv
         // Ablageart
         readonly RadioButton rbTime = new RadioButton(), rbMirror = new RadioButton();
         readonly Label lblMirrorWarn = new Label(), lblMirrorTip = new Label();
-        // Verbindungstest
+        // Verbindungstest (letzter Schritt, dort „Speichern“)
         readonly Label lblTestTarget = new Label(), lblTestState = new Label(), lblTestDetail = new Label();
+        readonly Label lblSummary = new Label(), lblReadable = new Label(), lblSaveError = new Label();
         readonly ProgressBar testBar = new ProgressBar();
         Button btnRetest;
-        // Name
-        readonly TextBox txtName = new TextBox();
-        readonly Label lblSummary = new Label(), lblReadable = new Label(), lblNameError = new Label();
 
         const int TextWidth = 640;
 
@@ -96,7 +97,7 @@ namespace ToxArchiv
 
             host.Dock = DockStyle.Fill; host.Margin = Padding.Empty;
             root.Controls.Add(host, 0, 1);
-            BuildKind(); BuildPlace(); BuildAccount(); BuildFolder(); BuildMode(); BuildTest(); BuildName();
+            BuildKind(); BuildPlace(); BuildAccount(); BuildFolder(); BuildMode(); BuildTest();
             foreach (var p in pages.Values) { p.Dock = DockStyle.Fill; p.Visible = false; p.AutoScroll = true; host.Controls.Add(p); }
 
             var bottom = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
@@ -208,7 +209,7 @@ namespace ToxArchiv
             gt.Controls.Add(lnkGuide);
 
             cbOwnClient.AutoSize = true; cbOwnClient.Text = L.T("Erweitert: eigene Client-ID verwenden"); cbOwnClient.Margin = new Padding(0, 6, 0, 2);
-            cbOwnClient.CheckedChanged += delegate { pnlClient.Visible = cbOwnClient.Checked || kind == TargetKind.GoogleDrive; };
+            cbOwnClient.CheckedChanged += delegate { pnlClient.Visible = cbOwnClient.Checked || kind == TargetKind.GoogleDrive; ShowRcloneHint(); };
             UiUtil.Hint(tip, cbOwnClient, "Nur nötig, wenn Sie beim Anbieter eine eigene App angelegt haben. Sonst meldet sich rclone mit seiner eingebauten Kennung an.");
             gt.Controls.Add(cbOwnClient);
 
@@ -223,6 +224,10 @@ namespace ToxArchiv
             pnlClient.Controls.Add(lId, 0, 0); pnlClient.Controls.Add(txtClientId, 1, 0);
             pnlClient.Controls.Add(lSecret, 0, 1); pnlClient.Controls.Add(txtClientSecret, 1, 1);
             gt.Controls.Add(pnlClient);
+
+            // warum der Anbieter im Browser nach „rclone“ fragt (Rückmeldungen 1.8.0, Punkt 1)
+            Txt(lblRcloneHint, "", true, 6, 2);
+            gt.Controls.Add(lblRcloneHint);
 
             var btnRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
             btnLogin = UiUtil.Btn("Anmelden …", delegate { Login(false); });
@@ -252,7 +257,7 @@ namespace ToxArchiv
             btnRelogin = UiUtil.Btn("Neu anmelden …", delegate
             {
                 if (account == null) return;
-                if (BackupStatus.BackupRunning(Queue)) { BackupView.ShowBackupRunning(this, "Neu anmelden"); return; }
+                if (BackupStatus.BackupRunning(Queue)) { ShowLoginBlocked("Neu anmelden"); return; }
                 if (LoginForm.Relogin(this, account)) BuildTree(true);
             });
             btnRelogin.Visible = false;
@@ -286,7 +291,11 @@ namespace ToxArchiv
         void BuildTest()
         {
             NewPage(Page.Test, out var t);
-            t.Controls.Add(Txt(lblTestTarget, ""));
+            t.Controls.Add(Txt(lblTestTarget, "", false, 0, 2));
+            t.Controls.Add(Txt(lblSummary, "", false, 0, 6));
+            Txt(lblReadable, "ⓘ " + L.T("Der Anbieter kann die Dateien lesen."), false, 0, 8);
+            lblReadable.ForeColor = Color.FromArgb(0, 84, 153);
+            t.Controls.Add(lblReadable);
             t.Controls.Add(Txt(new Label(), L.T("Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts."), true, 0, 12));
             lblTestState.Font = new Font(Font, FontStyle.Bold);
             t.Controls.Add(Txt(lblTestState, ""));
@@ -296,20 +305,7 @@ namespace ToxArchiv
             btnRetest = UiUtil.Btn("Erneut testen", delegate { RunTest(); });
             btnRetest.Margin = new Padding(0, 3, 0, 3);
             t.Controls.Add(btnRetest);
-        }
-
-        void BuildName()
-        {
-            NewPage(Page.Name, out var t);
-            t.Controls.Add(UiUtil.Lbl("Name des Ziels:"));
-            txtName.Width = 320; txtName.Margin = new Padding(0, 4, 0, 3);
-            UiUtil.Hint(tip, txtName, "Unter diesem Namen erscheint das Ziel im Auftrag, in der Liste und in den Protokollen.");
-            t.Controls.Add(txtName);
-            t.Controls.Add(Txt(lblSummary, "", false, 12, 6));
-            Txt(lblReadable, "ⓘ " + L.T("Der Anbieter kann die Dateien lesen."), false, 6, 6);
-            lblReadable.ForeColor = Color.FromArgb(0, 84, 153);
-            t.Controls.Add(lblReadable);
-            t.Controls.Add(Error(lblNameError));
+            t.Controls.Add(Error(lblSaveError));
         }
 
         // ---------- Navigation ----------
@@ -317,8 +313,8 @@ namespace ToxArchiv
         List<Page> Sequence()
         {
             return TargetSetup.IsCloud(kind)
-                ? new List<Page> { Page.Kind, Page.Account, Page.Folder, Page.Mode, Page.Test, Page.Name }
-                : new List<Page> { Page.Kind, Page.Place, Page.Mode, Page.Test, Page.Name };
+                ? new List<Page> { Page.Kind, Page.Account, Page.Folder, Page.Mode, Page.Test }
+                : new List<Page> { Page.Kind, Page.Place, Page.Mode, Page.Test };
         }
 
         void GoTo(Page p)
@@ -328,7 +324,7 @@ namespace ToxArchiv
             var seq = Sequence();
             lblStep.Text = L.F("Schritt {0} von {1}", seq.IndexOf(p) + 1, seq.Count);
             btnBack.Enabled = p != Page.Kind;
-            btnNext.Text = p == Page.Name ? L.T("Speichern") : L.T("Weiter >");
+            btnNext.Text = p == Page.Test ? L.T("Speichern") : L.T("Weiter >");
             switch (p)
             {
                 case Page.Kind: lblHead.Text = L.T("Welche Art von Ziel?"); break;
@@ -337,7 +333,6 @@ namespace ToxArchiv
                 case Page.Folder: EnterFolder(); break;
                 case Page.Mode: lblHead.Text = L.T("Wie soll am Ziel abgelegt werden?"); ShowModeHints(); break;
                 case Page.Test: EnterTest(); break;
-                case Page.Name: EnterName(); break;
             }
             UpdateNext();
         }
@@ -383,7 +378,7 @@ namespace ToxArchiv
                 case Page.Mode:
                     mode = rbMirror.Checked ? StoreMode.Mirror : StoreMode.TimeTravel;
                     break;
-                case Page.Name:
+                case Page.Test:
                     Save();
                     return;
             }
@@ -470,7 +465,17 @@ namespace ToxArchiv
             lblGuide.Visible = lnkGuide.Visible = lnkShared.Visible = google;
             lblGuide.Text = google ? TargetSetup.GoogleGuide() : "";
             lblAccError.Text = "";
+            ShowRcloneHint();
             FillAccounts(account != null ? account.Remote : null);
+        }
+
+        // Nur Dropbox und OneDrive mit der eingebauten Kennung: Dann fragt der Anbieter im Browser nach „rclone“. Mit eigener
+        // Client-ID nennt er den Namen der eigenen App; Google Drive bleibt unverändert (Rückmeldungen 1.8.0, Punkt 7).
+        void ShowRcloneHint()
+        {
+            bool show = (kind == TargetKind.Dropbox || kind == TargetKind.OneDrive) && !cbOwnClient.Checked;
+            lblRcloneHint.Visible = show;
+            lblRcloneHint.Text = show ? "ⓘ " + TargetSetup.RcloneHint(kind) : "";
         }
 
         void FillAccounts(string select)
@@ -497,9 +502,16 @@ namespace ToxArchiv
 
         void AccountChanged(object sender, EventArgs e) { UpdateNext(); }
 
+        // Anmelden schreibt die gemeinsame rclone.conf: nicht, solange eine Sicherung läuft – mit Grund und Ausweg
+        void ShowLoginBlocked(string caption)
+        {
+            BackupView.ShowLoginBlocked(this, caption, L.T("Ihre Eingaben bleiben erhalten. Ziele mit einem schon verbundenen Konto, lokale Ziele und Netzlaufwerke lassen sich auch jetzt einrichten."));
+        }
+
         void Login(bool shared)
         {
             lblAccError.Text = "";
+            if (BackupStatus.BackupRunning(Queue)) { ShowLoginBlocked("Anmelden"); return; }
             string name = txtAccName.Text.Trim();
             if (name.Length == 0) { lblAccError.Text = L.T("Bitte einen Namen für das Konto eingeben."); return; }
             string id = null, secret = null;
@@ -575,35 +587,42 @@ namespace ToxArchiv
             string rel = node.Tag as string ?? "";
             var t = AccountRoot();
             var p = work;
-            var q = Queue;
-            Background(() => { BackupStatus.RequireNoBackup(q); return TargetSetup.Folders(t, rel, p); }, (list, err) =>
+            // auch während einer Sicherung: TargetSetup arbeitet auf einer Kopie der Konfiguration
+            Background(() => TargetSetup.Folders(t, rel, p), (list, err) =>
             {
                 loading.Remove(node);
                 if (node.TreeView == null) return;   // Baum inzwischen neu aufgebaut
-                if (err is BackupRunningException)
-                {
-                    // nichts gelesen: zuklappen, beim nächsten Aufklappen erneut
-                    node.Collapse();
-                    BackupView.ShowBackupRunning(this, "Ziel hinzufügen");
-                    return;
-                }
-                node.Nodes.Clear();
                 if (err != null)
                 {
+                    node.Nodes.Clear();
                     var n = new TreeNode(L.T("(nicht lesbar)")) { Tag = null, ForeColor = SystemColors.GrayText };
                     node.Nodes.Add(n);
                     lblFolderError.Text = Message(err);
                     btnRelogin.Visible = !(err is OperationCanceledException);
                     return;
                 }
-                foreach (string name in list)
-                {
-                    var c = new TreeNode(name) { Tag = rel.Length == 0 ? name : rel + "/" + name };
-                    c.Nodes.Add(Loading());
-                    node.Nodes.Add(c);
-                }
+                FillChildren(node, list);
                 SelectPending(node);
             });
+        }
+
+        // Die Unterordner von node nach der Liste des Anbieters; schon vorhandene Knoten (samt aufgeklappter Zweige) bleiben.
+        void FillChildren(TreeNode node, List<string> names)
+        {
+            string rel = node.Tag as string ?? "";
+            var old = new Dictionary<string, TreeNode>(StringComparer.Ordinal);
+            foreach (TreeNode c in node.Nodes) if (c.Tag is string s) old[s] = c;
+            node.Nodes.Clear();
+            foreach (string name in names)
+            {
+                string tag = rel.Length == 0 ? name : rel + "/" + name;
+                if (!old.TryGetValue(tag, out var c))
+                {
+                    c = new TreeNode(name) { Tag = tag };
+                    c.Nodes.Add(Loading());
+                }
+                node.Nodes.Add(c);
+            }
         }
 
         // Ein früher gewählter Ordner: die Zweige auf dem Weg dorthin aufklappen
@@ -632,30 +651,39 @@ namespace ToxArchiv
             var node = tree.SelectedNode;
             string parent = node?.Tag as string;
             if (parent == null) return;
-            string name = Ask(L.T("Neuer Ordner"), L.F("Name des neuen Ordners in /{0}:", parent), "");
-            if (name == null) return;
-            string err = TargetSetup.FolderNameError(name);
-            if (err != null) { lblFolderError.Text = err; return; }
+            // Name prüfen (Zeichen, reservierte Namen, Länge); bei einem Fehler erneut fragen, der Name bleibt stehen
+            string name = "", err = null;
+            while (true)
+            {
+                name = Ask(L.T("Neuer Ordner"), L.F("Name des neuen Ordners in /{0}:", parent), name, err);
+                if (name == null) return;
+                err = TargetSetup.FolderNameError(name);
+                if (err == null) break;
+            }
             name = name.Trim();
-            string rel = parent.Length == 0 ? name : parent + "/" + name;
             var t = AccountRoot();
             var p = work;
-            var q = Queue;
-            Background(() => { BackupStatus.RequireNoBackup(q); TargetSetup.MakeFolder(t, rel, p); return true; }, (ok, ex) =>
+            lblFolderError.Text = "";
+            // Erst die Unterordner beim Anbieter lesen: einen vorhandenen Namen nicht noch einmal „anlegen“; danach den echten
+            // Stand zeigen statt einen Knoten anzuhängen
+            string created = null;
+            bool existed = false;
+            Background(() => TargetSetup.NewFolder(t, parent, name, p, out created, out existed), (list, ex) =>
             {
-                if (ex is BackupRunningException) BackupView.ShowBackupRunning(this, "Neuer Ordner");
                 if (ex != null) { lblFolderError.Text = Message(ex); return; }
-                if (node.TreeView == null) return;
-                if (node.Nodes.Count == 1 && node.Nodes[0].Tag == null) node.Nodes.Clear();   // noch nicht geladen: jetzt nur den neuen zeigen
-                var c = new TreeNode(name) { Tag = rel };
-                node.Nodes.Add(c);
+                if (node.TreeView == null) return;   // Baum inzwischen neu aufgebaut
+                loading.Remove(node);
+                FillChildren(node, list);
                 node.Expand();
-                tree.SelectedNode = c;
+                string tag = parent.Length == 0 ? created : parent + "/" + created;
+                foreach (TreeNode c in node.Nodes)
+                    if (c.Tag as string == tag) { tree.SelectedNode = c; break; }
+                if (existed) lblFolderError.Text = L.F("Einen Ordner „{0}“ gibt es hier schon – er ist jetzt ausgewählt.", created);
             });
         }
 
-        // kleines Eingabefenster
-        string Ask(string title, string label, string value)
+        // kleines Eingabefenster; error: Hinweis zum zuletzt eingegebenen Wert (rot)
+        string Ask(string title, string label, string value, string error = null)
         {
             using (var f = new Form())
             {
@@ -669,7 +697,16 @@ namespace ToxArchiv
                 var cancel = UiUtil.Btn("Abbrechen", null); cancel.DialogResult = DialogResult.Cancel;
                 var ok = UiUtil.Btn("OK", null); ok.DialogResult = DialogResult.OK;
                 row.Controls.Add(cancel); row.Controls.Add(ok);
-                t.Controls.Add(l); t.Controls.Add(box); t.Controls.Add(row);
+                t.Controls.Add(l); t.Controls.Add(box);
+                if (!string.IsNullOrEmpty(error))
+                {
+                    var e = Error(new Label());
+                    e.MaximumSize = new Size(360, 0);
+                    e.Margin = new Padding(0, 0, 0, 8);
+                    e.Text = error;
+                    t.Controls.Add(e);
+                }
+                t.Controls.Add(row);
                 f.Controls.Add(t);
                 f.AcceptButton = ok; f.CancelButton = cancel;
                 return f.ShowDialog(this) == DialogResult.OK ? box.Text : null;
@@ -712,8 +749,20 @@ namespace ToxArchiv
         {
             lblHead.Text = L.T("Verbindungstest");
             lblTestTarget.Text = L.F("Ziel: {0}", Where());
+            lblSummary.Text = L.F("Ablageart: {0}", mode == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise")) + "\r\n" +
+                L.F("Name im Auftrag: {0} (später änderbar mit „Umbenennen …“)", NewName());
+            lblReadable.Visible = TargetSetup.IsCloud(kind);
+            lblSaveError.Text = "";
             if (testedKey == Key()) return;   // für diesen Ort schon bestanden
             RunTest();
+        }
+
+        // Name des neuen Ziels: Kontoname (Cloud) bzw. letzter Ordnername, eindeutig im Auftrag (z. B. „Dropbox 2“)
+        string NewName()
+        {
+            var taken = new List<string>();
+            foreach (var x in job.Targets) taken.Add(x.Name);
+            return TargetSetup.SuggestName(Current(), account?.Name, taken);
         }
 
         void RunTest()
@@ -725,16 +774,17 @@ namespace ToxArchiv
             lblTestDetail.Text = "";
             testBar.Visible = true;
             btnRetest.Visible = false;
+            lblSaveError.Text = "";
             var t = Current();
             string key = Key();
             var p = work;
-            var q = Queue;
-            // mit einem Konto (Cloud): nicht, solange eine Sicherung läuft (M5); lokal/Netz braucht keine Anmeldung
-            Background(() => { if (t.IsCloud) BackupStatus.RequireNoBackup(q); return TargetSetup.Test(t, p); }, (r, ex) =>
+            // auch während einer Sicherung: mit einem Konto auf einer Kopie der Konfiguration (TargetSetup)
+            Background(() => TargetSetup.Test(t, p), (r, ex) =>
             {
                 ShowTestResult(ex == null && r.Ok, ex != null ? Message(ex) : r.Message, key);
                 UpdateNext();
-                if (ex is BackupRunningException) BackupView.ShowBackupRunning(this, "Verbindungstest");
+                // bestanden: Enter speichert (während des Tests war „Speichern“ gesperrt, der Fokus lag woanders)
+                if (page == Page.Test && btnNext.Enabled) btnNext.Focus();
             });
         }
 
@@ -757,32 +807,14 @@ namespace ToxArchiv
             }
         }
 
-        // ---------- Name ----------
-
-        void EnterName()
-        {
-            lblHead.Text = L.T("Name des Ziels");
-            var taken = new List<string>();
-            foreach (var x in job.Targets) taken.Add(x.Name);
-            if (txtName.Text.Trim().Length == 0 || txtName.Tag as string != Key())
-            {
-                txtName.Text = TargetSetup.SuggestName(Current(), account?.Name, taken);
-                txtName.Tag = Key();
-            }
-            lblSummary.Text = L.F("Art: {0}", TargetSetup.KindText(kind)) + "\r\n" + L.F("Ort: {0}", Where()) + "\r\n" +
-                L.F("Ablageart: {0}", mode == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise"));
-            lblReadable.Visible = TargetSetup.IsCloud(kind);
-            lblNameError.Text = "";
-            txtName.Focus();
-            txtName.SelectAll();
-        }
+        // ---------- Speichern ----------
 
         void Save()
         {
-            string name = txtName.Text.Trim();
+            if (testedKey != Key()) return;   // nur nach bestandenem Test
+            string name = NewName();
             string err = TargetSetup.TargetNameError(name, job);
-            if (err != null) { lblNameError.Text = err; return; }
-            if (testedKey != Key()) { GoTo(Page.Test); return; }   // nur nach bestandenem Test
+            if (err != null) { lblSaveError.Text = err; return; }
             var t = Current();
             t.Name = name;
             Result = t;
@@ -843,7 +875,8 @@ namespace ToxArchiv
 
         /// <summary>Nur für Bildschirmfotos (--shot … ziel[:seite] data=&lt;Testordner&gt;): der Assistent auf einer Seite, ohne
         /// rclone-Aufruf. Seiten: art (Vorgabe), ort (Netz), konto (Google mit Anleitung), ordner (Baum ohne Abruf),
-        /// ablage (Spiegel bei Cloud), test (bestanden), name (Cloud); login/frage: Anmeldefenster.</summary>
+        /// ablage (Spiegel bei Cloud), test (bestanden), name (Verbindungstest mit Spiegel, wie früher der Schritt „Name“);
+        /// login/frage: Anmeldefenster.</summary>
         internal static Form ForShot(string mode)
         {
             string sub = mode.Contains(":") ? mode.Substring(mode.IndexOf(':') + 1) : @"art";
@@ -853,6 +886,14 @@ namespace ToxArchiv
             try { var jobs = JobStore.Load(); if (jobs.Count > 0) job = jobs[0]; } catch (Exception) { }
             var w = new TargetWizard(job);
             if (sub == @"art") return w;
+            if (sub == @"dropbox")
+            {
+                // Konto-Schritt bei Dropbox: mit dem Hinweis, warum der Anbieter nach „rclone“ fragt
+                w.kind = TargetKind.Dropbox;
+                w.rbKind[TargetKind.Dropbox].Checked = true;
+                w.GoTo(Page.Account);
+                return w;
+            }
             if (sub == @"ort")
             {
                 w.kind = TargetKind.Network;
@@ -901,9 +942,14 @@ namespace ToxArchiv
             }
             if (sub == @"name")
             {
+                // früher eigener Schritt „Name“; heute der Verbindungstest mit Spiegel und Namen in der Zusammenfassung
                 w.mode = StoreMode.Mirror;
+                w.rbMirror.Checked = true;
+                w.GoTo(Page.Mode);
                 w.testedKey = w.Key();
-                w.GoTo(Page.Name);
+                w.GoTo(Page.Test);
+                w.ShowTestResult(true, "", w.testedKey);
+                w.UpdateNext();
                 return w;
             }
             return w;

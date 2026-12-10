@@ -35,7 +35,22 @@ namespace ToxArchiv
         /// </summary>
         public static TargetCheck Test(BackupTarget t, Progress p)
         {
-            var rc = Rclone.For(t);
+            return WithRclone(t, rc => Test(t, p, rc));
+        }
+
+        /// <summary>
+        /// rclone für die Arbeit des Zielassistenten (Verbindungstest, Ordner auflisten und anlegen): mit einem Konto auf einer
+        /// vorübergehenden Kopie der Konfiguration (RcloneConfig.TempCopy) – so schreibt der Assistent nie in die gemeinsame
+        /// rclone.conf und darf auch arbeiten, während eine Sicherung läuft. Lokal und Netz wie bisher (Rclone.ForLocal).
+        /// </summary>
+        static T WithRclone<T>(BackupTarget t, Func<Rclone, T> work)
+        {
+            if (!t.IsCloud) return work(Rclone.ForLocal());
+            using (var c = RcloneConfig.TempCopy()) return work(c.Rclone);
+        }
+
+        static TargetCheck Test(BackupTarget t, Progress p, Rclone rc)
+        {
             rc.AfterRun = TestAfterCall;
             var fs = new TargetFs(t, rc) { Progress = p ?? new Progress() };
             string probe = ProbePrefix + Guid.NewGuid().ToString("N") + @".tmp";
@@ -95,7 +110,12 @@ namespace ToxArchiv
         /// Fehler als TargetException, Abbruch über p.Cancel als OperationCanceledException.</summary>
         public static List<string> Folders(BackupTarget t, string rel, Progress p)
         {
-            var fs = new TargetFs(t, Rclone.For(t)) { Progress = p ?? new Progress() };
+            return WithRclone(t, rc => Folders(t, rel, p, rc));
+        }
+
+        static List<string> Folders(BackupTarget t, string rel, Progress p, Rclone rc)
+        {
+            var fs = new TargetFs(t, rc) { Progress = p ?? new Progress() };
             var l = new List<string>();
             foreach (var e in fs.List(rel, false).Values)
                 if (e.IsDir && e.Rel.IndexOf('/') < 0) l.Add(e.Rel);
@@ -106,16 +126,74 @@ namespace ToxArchiv
         /// <summary>Legt den Ordner rel unterhalb der Zielwurzel von t an (samt fehlender übergeordneter).</summary>
         public static void MakeFolder(BackupTarget t, string rel, Progress p)
         {
-            var fs = new TargetFs(t, Rclone.For(t)) { Progress = p ?? new Progress() };
-            fs.Mkdir(rel);
+            WithRclone(t, rc => { new TargetFs(t, rc) { Progress = p ?? new Progress() }.Mkdir(rel); return true; });
         }
 
-        /// <summary>Fehlermeldung zu einem neuen Ordnernamen oder null, wenn er passt.</summary>
+        /// <summary>
+        /// „Neuer Ordner …“ im Ordnerbaum: Liest zuerst die Unterordner von parent beim Anbieter. Gibt es name dort schon
+        /// (ohne Groß-/Kleinschreibung, Umlaute gleich kodiert), wird nichts angelegt: existed = true, created ist der
+        /// vorhandene Name. Sonst wird der Ordner angelegt und parent neu gelesen – die Liste zeigt dann den echten Stand beim
+        /// Anbieter (fehlt der neue Ordner darin noch, wird er ergänzt). Liefert die Unterordner von parent, sortiert wie Folders.
+        /// name muss FolderNameError bestanden haben. Fehler als TargetException, Abbruch als OperationCanceledException.
+        /// </summary>
+        public static List<string> NewFolder(BackupTarget t, string parent, string name, Progress p, out string created, out bool existed)
+        {
+            string n = (name ?? "").Trim();
+            parent = parent ?? "";
+            string made = null;
+            bool had = false;
+            var list = WithRclone(t, rc =>
+            {
+                var before = Folders(t, parent, p, rc);
+                made = FindName(before, n);
+                if (made != null) { had = true; return before; }
+                new TargetFs(t, rc) { Progress = p ?? new Progress() }.Mkdir(parent.Length == 0 ? n : parent + "/" + n);
+                var after = Folders(t, parent, p, rc);
+                made = FindName(after, n);
+                if (made == null)
+                {
+                    after.Add(n);
+                    after.Sort(StringComparer.CurrentCultureIgnoreCase);
+                    made = n;
+                }
+                return after;
+            });
+            created = made;
+            existed = had;
+            return list;
+        }
+
+        /// <summary>Der Name aus names, der name entspricht (ohne Groß-/Kleinschreibung, Umlaute gleich kodiert), oder null.</summary>
+        public static string FindName(IEnumerable<string> names, string name)
+        {
+            string k = Rules.Key((name ?? "").Trim());
+            if (names != null)
+                foreach (string s in names)
+                    if (s != null && Rules.Key(s) == k) return s;
+            return null;
+        }
+
+        /// <summary>Höchstlänge eines neuen Ordnernamens beim Anbieter (Dropbox, OneDrive und Google Drive erlauben je 255 Zeichen).</summary>
+        public const int MaxFolderName = 255;
+
+        /// <summary>Fehlermeldung zu einem neuen Ordnernamen oder null, wenn er passt. Geprüft wird nach den Regeln des Audits
+        /// (Rules.NameProblems): unzulässige Zeichen (" * : &lt; &gt; ? / \ |, Steuerzeichen), Punkt am Ende, von Windows
+        /// reservierte Namen (CON, NUL, COM1 …) und von OneDrive blockierte Namen – so lässt sich der Ordner bei jedem Anbieter
+        /// anlegen und später auf einen Windows-Rechner zurückholen. Dazu die Länge (MaxFolderName).</summary>
         public static string FolderNameError(string name)
         {
             string n = (name ?? "").Trim();
             if (n.Length == 0) return L.T("Bitte einen Namen eingeben.");
             if (n == "." || n == ".." || n.IndexOfAny(new[] { '/', '\\' }) >= 0) return L.T("Der Name darf weder / noch \\ enthalten und nicht . oder .. sein.");
+            if (n.Length > MaxFolderName) return L.F("Der Name ist zu lang: {0} Zeichen, erlaubt sind höchstens {1}.", n.Length, MaxFolderName);
+            var problems = new List<KeyValuePair<string, string>>();
+            Rules.NameProblems(n, true, problems);
+            foreach (var pr in problems)
+            {
+                if (pr.Key == "Umlaut-Kodierung (Mac/NFD)") continue;   // getippte Namen sind gleich kodiert; rclone legt sie richtig an
+                string detail = string.IsNullOrEmpty(pr.Value) ? "" : " (" + L.T(pr.Value) + ")";
+                return L.F("Dieser Name ist nicht zulässig: {0}", L.T(pr.Key) + detail);
+            }
             return null;
         }
 
@@ -362,6 +440,13 @@ namespace ToxArchiv
             string prov = KindText(t.Kind);
             string acc = string.IsNullOrWhiteSpace(accountName) || accountName.Trim() == prov ? prov : prov + " (" + accountName.Trim() + ")";
             return acc + ": /" + CloudDir(t.Path);
+        }
+
+        /// <summary>Hinweis vor der Anmeldung (Dropbox, OneDrive mit der eingebauten Kennung): warum der Anbieter im Browser
+        /// fragt, ob „rclone“ zugreifen darf.</summary>
+        public static string RcloneHint(TargetKind k)
+        {
+            return L.F("Im Browser fragt {0}, ob „rclone“ auf Ihre Dateien zugreifen darf. rclone ist das Übertragungsprogramm, das CSS ArchiveManager für Cloud-Ziele mitbringt – die Freigabe gilt also diesem Programm. Die Anmeldedaten bleiben verschlüsselt auf diesem Rechner. Den Zugriff können Sie jederzeit in den Kontoeinstellungen von {0} widerrufen.", KindText(k));
         }
 
         /// <summary>Kurzanleitung für eine eigene Google-Client-ID (übersetzt), Zeilen mit CRLF.</summary>

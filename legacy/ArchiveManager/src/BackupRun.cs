@@ -247,6 +247,8 @@ namespace ToxArchiv
         {
             if (o == null) o = new RunOptions();
             if (p == null) p = new Progress();
+            // Mengen plant der Lauf selbst (Gesamtmenge vor der Übertragung, über alle rclone-Aufrufe zusammengezählt)
+            p.Planned = true;
             var rep = new RunReport
             {
                 JobId = job.Id,
@@ -331,7 +333,11 @@ namespace ToxArchiv
             catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
             catch (Exception ex) { rep.Errors.Add(ex.Message); }
-            finally { if (runLock != null) runLock.Dispose(); }
+            finally
+            {
+                if (runLock != null) runLock.Dispose();
+                p.EndAmounts();    // auch nach einem Fehler mitten in der Übertragung: keine Mengenangabe mehr
+            }
 
             rep.End = DateTime.Now;
             rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
@@ -558,6 +564,8 @@ namespace ToxArchiv
             toCopy.AddRange(redo);
             var copied = new HashSet<IndexEntry>();
             p.Text = L.T("Übertrage Dateien …");
+            // Gesamtmenge vor der ersten Übertragung: genau die Dateien, die als Listen an rclone gehen (je Quelle ein Aufruf)
+            p.BeginAmounts(SizeOf(toCopy));
             foreach (var grp in ByPrefix(toCopy, n => n.Rel))
             {
                 var src = sources.Find(x => x.Name == grp.Key);
@@ -566,7 +574,7 @@ namespace ToxArchiv
                 string dest = akt + "/" + grp.Key;
                 var args = new List<string> { "copy", src.Root, d.Fs.Address(dest) };
                 args.AddRange(PartialArgs(d));
-                var r = Transfer(d, state, PartialRules(dest, lines), () => RunWithList(d, p, listPath, lines, args, rep));
+                var r = Transfer(d, state, PartialRules(dest, lines), () => Counted(p, SizeOf(grp.Value), false, () => RunWithList(d, p, listPath, lines, args, rep)));
                 var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
                 // Erfolg nur, wenn in aktuell genau die erwartete Fassung liegt (Größe und Zeit; eine Abfrage je Quelle)
                 var sent = new List<string>();
@@ -597,6 +605,7 @@ namespace ToxArchiv
                     }
                 }
             }
+            p.EndAmounts(L.T("Schreibe Stand …"));
             if (o.FailAfter == "copy") throw new RunFailed("FailAfter=copy");
 
             // 7. Neuer Stand
@@ -751,6 +760,12 @@ namespace ToxArchiv
             string filterPath = Path.Combine(state, FilterFile);
             var failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Gleiche Ziel mit der Quelle ab …");
+            // Gesamtmenge vor dem ersten Abgleich, je Quelle geschätzt (SyncEstimate); rclone prüft mit --check-first erst
+            // alles und überträgt dann – ab da gilt je Quelle seine feste Summe
+            var estimate = SyncEstimate(sc, cs);
+            long planned = 0;
+            foreach (var kv in estimate) planned += kv.Value;
+            p.BeginAmounts(planned);
             foreach (var src in sc.Sources)
             {
                 // Nicht lesbare Quelle: kein Abgleich, sonst gälte ihr ganzer Inhalt als gelöscht
@@ -760,13 +775,14 @@ namespace ToxArchiv
                 try
                 {
                     // --retries 1: ein Dateifehler wiederholte sonst den ganzen Abgleich dreimal; der
-                    // nächste Lauf versucht es ohnehin erneut
+                    // nächste Lauf versucht es ohnehin erneut. --check-first: erst alle Prüfungen, dann die Übertragung –
+                    // sonst wüchse rclones Gesamtmenge während der Übertragung (Fortschrittsanzeige)
                     string dest = akt + "/" + src.Name;
                     var args = new List<string> { "sync", src.Root, d.Fs.Address(dest),
                         "--backup-dir", d.Fs.Address(ver + "/" + src.Name), "--filter-from", filterPath,
-                        "--ignore-case", "--fix-case", "--retries", "1" };
+                        "--ignore-case", "--fix-case", "--retries", "1", "--check-first" };
                     args.AddRange(PartialArgs(d));
-                    r = Transfer(d, state, PartialRules(dest, null), () => Call(d, p, args, rep));
+                    r = Transfer(d, state, PartialRules(dest, null), () => Counted(p, estimate[src.Name], true, () => Call(d, p, args, rep)));
                 }
                 finally { try { File.Delete(filterPath); } catch (Exception) { } }
                 foreach (var f in r.FailedRel) failed.Add(src.Name + "/" + f);
@@ -774,6 +790,7 @@ namespace ToxArchiv
                 if (r.ExitCode != 0)
                     rep.Warnings.Add(L.F("rclone meldet Fehler beim Abgleich von „{0}“: {1}", src.Name, RcloneErrors.Detail(r)));
             }
+            p.EndAmounts(L.T("Lese den Stand am Ziel …"));
             if (o.FailAfter == "sync") throw new RunFailed("FailAfter=sync");
 
             // Journal: alles, was jetzt in versionen/<Stempel> liegt (eine Auflistung; Namen und Änderungszeiten
@@ -1224,6 +1241,44 @@ namespace ToxArchiv
                 return Call(d, p, args, rep);
             }
             finally { try { File.Delete(listPath); } catch (Exception) { } }
+        }
+
+        // ---------- Fortschritt: Mengen ----------
+
+        // Übertragung mit Mengenangabe: meldet den rclone-Aufruf mit seinem Anteil an der Gesamtmenge an (planned; checkFirst:
+        // Aufruf mit --check-first – sobald er überträgt, gilt rclones feste Summe) und zählt ihn danach ganz als erledigt.
+        internal static RcloneResult Counted(Progress p, long planned, bool checkFirst, Func<RcloneResult> run)
+        {
+            p.BeginCall(planned, checkFirst);
+            var r = run();
+            p.EndCall();
+            return r;
+        }
+
+        // Summe der Größen
+        internal static long SizeOf(IEnumerable<IndexEntry> files)
+        {
+            long s = 0;
+            foreach (var n in files) s += n.Size;
+            return s;
+        }
+
+        // Geschätzte Menge des Abgleichs je Quelle (Name → Bytes), für jede Quelle, die abgeglichen wird (lesbar, nicht als
+        // Ganzes unlesbar): neue und geänderte Dateien laut letztem Stand. Beim ersten Lauf in einen leeren Zielordner ist das
+        // genau die Menge; weicht das Ziel ab (fortgesetzter Abgleich, Änderungen von Hand), ersetzt rclones Summe nach den
+        // Prüfungen (--check-first) die Schätzung dieser Quelle.
+        internal static Dictionary<string, long> SyncEstimate(Scanned sc, ChangeSet cs)
+        {
+            var est = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            foreach (var src in sc.Sources)
+                if (src.Readable && !src.Unreadable.Contains("")) est[src.Name] = 0;
+            foreach (var list in new[] { cs.New, cs.Changed })
+                foreach (var n in list)
+                {
+                    string q = Prefix(n.Rel);
+                    if (!n.Online && est.ContainsKey(q)) est[q] += n.Size;
+                }
+            return est;
         }
 
         // Startet rclone. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf; eine dabei erkannte Fehlerart

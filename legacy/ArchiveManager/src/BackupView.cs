@@ -37,7 +37,7 @@ namespace ToxArchiv
         readonly DataGridView grid = UiUtil.Grid(false), hist = UiUtil.Grid(false), qgrid = UiUtil.Grid(false);
         readonly GroupBox gbJobs = new GroupBox(), gbHist = new GroupBox(), gbQueue = new GroupBox();
         readonly Label lblHistEmpty = new Label(), lblQueueEmpty = new Label(), lblHint = new Label();
-        readonly SplitContainer body = new SplitContainer();
+        readonly SafeSplit body = new SafeSplit();   // wirft beim Verkleinern nicht (Fehler aus 1.8.0)
         readonly TableLayoutPanel hintPanel = new TableLayoutPanel();
         readonly ToolTip tip = UiUtil.Tip();
         Button btnNew, btnEdit, btnDelete, btnRun, btnDry, btnFull, btnOpen, btnCompare, btnAccounts, btnRemove;
@@ -214,19 +214,15 @@ namespace ToxArchiv
 
         bool splitSet;
 
-        // Erste Aufteilung, sobald der Bereich eine Höhe hat (vorher ließen sich Mindestgrößen nicht setzen)
+        // Erste Aufteilung, sobald der Bereich eine Höhe hat. Die Mindestgrößen sind weich (SafeSplit): Wird der Bereich
+        // später kleiner (Minimieren, Verkleinern, DPI-Wechsel), gelten sie vorübergehend nicht – keine Ausnahme mehr.
         void InitSplit()
         {
             if (splitSet || body.Height < 300) return;
             splitSet = true;
-            try
-            {
-                body.Panel1MinSize = 160;
-                body.Panel2MinSize = 120;
-                body.SplitterDistance = Math.Max(160, Math.Min(body.Height - 120 - body.SplitterWidth, (int)(body.Height * 0.66)));
-            }
-            catch (InvalidOperationException) { }
-            catch (ArgumentException) { }
+            body.MinSize1 = 160;
+            body.MinSize2 = 120;
+            body.SetDistance((int)(body.Height * 0.66));
         }
 
         static void AddGap(Control parent)
@@ -713,6 +709,13 @@ namespace ToxArchiv
             UiUtil.Box(owner, BackupStatus.BackupRunningText, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        /// <summary>Anmelden (neu oder „Neu anmelden“) während einer Sicherung: Meldung mit Grund; extra wird angehängt.</summary>
+        internal static void ShowLoginBlocked(IWin32Window owner, string caption, string extra = null)
+        {
+            string text = BackupStatus.LoginBlockedText + (string.IsNullOrEmpty(extra) ? "" : "\r\n\r\n" + extra);
+            UiUtil.Box(owner, text, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         // ---------- Ziel öffnen, Konten ----------
 
         void OpenTarget()
@@ -765,7 +768,7 @@ namespace ToxArchiv
             if (e.ColumnIndex != CAction) return;
             var r = RowAt(e.RowIndex);
             if (r == null || r.Target == null || !r.Target.IsCloud || !BackupStatus.NeedsLogin(r.Status)) return;
-            if (BackupStatus.BackupRunning(queue)) { ShowBackupRunning(FindForm(), "Neu anmelden"); return; }
+            if (BackupStatus.BackupRunning(queue)) { ShowLoginBlocked(FindForm(), "Neu anmelden"); return; }
             var t = r.Target;
             if (!Relogin(FindForm(), t)) return;
             Activate();

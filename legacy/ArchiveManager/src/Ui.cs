@@ -321,6 +321,75 @@ namespace ToxArchiv
     }
 
     /// <summary>
+    /// SplitContainer, der beim Verkleinern nie wirft. Der eingebaute wirft in seinem eigenen OnResize „Die SplitterDistance
+    /// muss zwischen Panel1MinSize und Width - Panel2MinSize liegen“, sobald er kleiner wird als beide Mindestgrößen plus
+    /// Trennlinie – etwa beim Minimieren, beim Verkleinern des Fensters oder nach einem DPI-Wechsel (Fehler aus 1.8.0 im
+    /// Bereich „Sichern“). Hier sind die Mindestgrößen weich (MinSize1, MinSize2): Reicht der Platz nicht, gelten vorübergehend
+    /// 0; ist er wieder da, gelten sie wieder. SetDistance setzt die Trennlinie ohne Ausnahme.
+    /// </summary>
+    public class SafeSplit : SplitContainer
+    {
+        int min1 = 25, min2 = 25;   // wie die Vorgabe des SplitContainer: kein Bereich klappt ganz zu, solange Platz ist
+
+        /// <summary>Gewünschte Mindestgröße des oberen bzw. linken Bereichs (nur, solange der Platz reicht).</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public int MinSize1 { get { return min1; } set { min1 = Math.Max(0, value); ApplyMins(); } }
+
+        /// <summary>Gewünschte Mindestgröße des unteren bzw. rechten Bereichs (nur, solange der Platz reicht).</summary>
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public int MinSize2 { get { return min2; } set { min2 = Math.Max(0, value); ApplyMins(); } }
+
+        int Extent { get { return Orientation == Orientation.Horizontal ? Height : Width; } }
+
+        void ApplyMins() { ApplyMins(Extent); }
+
+        // extent: Höhe (waagerecht) bzw. Breite, für die die Mindestgrößen gelten sollen
+        void ApplyMins(int extent)
+        {
+            bool fits = extent - SplitterWidth >= min1 + min2;
+            int want1 = fits ? min1 : 0, want2 = fits ? min2 : 0;
+            try
+            {
+                // erst verkleinern, dann vergrößern – so ist jeder Zwischenstand zulässig
+                if (Panel1MinSize > want1) Panel1MinSize = want1;
+                if (Panel2MinSize > want2) Panel2MinSize = want2;
+                if (Panel1MinSize < want1) Panel1MinSize = want1;
+                if (Panel2MinSize < want2) Panel2MinSize = want2;
+            }
+            catch (InvalidOperationException) { }
+            catch (ArgumentException) { }
+        }
+
+        // Vor dem Verkleinern die Mindestgrößen senken (der eingebaute SplitContainer passt die Trennlinie schon beim Setzen
+        // der Größe an und wirft dort); nach dem Vergrößern (OnResize) wieder anheben.
+        protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
+        {
+            ApplyMins(Orientation == Orientation.Horizontal ? height : width);
+            try { base.SetBoundsCore(x, y, width, height, specified); }
+            catch (InvalidOperationException) { }   // Sicherheitsnetz: zu klein, beim nächsten Vergrößern wieder richtig
+            catch (ArgumentException) { }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            ApplyMins();
+            try { base.OnResize(e); }
+            catch (InvalidOperationException) { }
+            catch (ArgumentException) { }
+        }
+
+        /// <summary>Trennlinie auf distance setzen, in den zulässigen Bereich geklemmt; false, wenn es gerade nicht geht.</summary>
+        public bool SetDistance(int distance)
+        {
+            int max = Extent - SplitterWidth - Panel2MinSize;
+            if (max < Panel1MinSize) return false;
+            try { SplitterDistance = Math.Max(Panel1MinSize, Math.Min(max, distance)); return true; }
+            catch (InvalidOperationException) { return false; }
+            catch (ArgumentException) { return false; }
+        }
+    }
+
+    /// <summary>
     /// Tabelle mit einer Kästchenspalte, die die Zeilenauswahl zeigt und ändert (wie die Kontrollkästchen im Explorer):
     /// ein Klick ins Kästchen wählt die Zeile zusätzlich aus oder ab, ohne die übrige Auswahl aufzuheben;
     /// das Kästchen in der Überschrift wählt alle angezeigten Zeilen aus oder ab.

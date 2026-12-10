@@ -40,7 +40,7 @@ Der Bereich **Sichern** (Umschaltung `Prüfen | Sichern` oben im Hauptfenster) k
 
 **Bedienung**
 
-- **Neu …** legt einen Auftrag an: Name, Quellen, Ziele, Ausschlüsse, Optionen. **Ziel hinzufügen** öffnet den Assistenten (Art, Ort, Ablageart, Verbindungstest, Name). Ein Ziel lässt sich nach dem Speichern nicht umbiegen; ein anderer Ort ist ein neues Ziel.
+- **Neu …** legt einen Auftrag an: Name, Quellen, Ziele, Ausschlüsse, Optionen. **Ziel hinzufügen** öffnet den Assistenten (Art, Ort, Ablageart, Verbindungstest, Speichern). Das Ziel heißt danach wie das Konto bzw. der Zielordner; **Umbenennen …** im Auftragsfenster ändert den Namen. Ein Ziel lässt sich nach dem Speichern nicht umbiegen; ein anderer Ort ist ein neues Ziel. Ordner wählen, anlegen und den Verbindungstest gibt es auch, während eine Sicherung läuft; nur das Anmelden eines Kontos wartet, bis sie fertig ist.
 - Die Auftragsliste zeigt je Ziel den Zustand (in Ordnung, Warnungen, Fehler, Anmeldung abgelaufen, Ziel nicht erreichbar, läuft, wartet, noch nie gesichert). **Jetzt sichern**, **Probelauf** (zeigt die geplanten Änderungen, schreibt nichts) und **Abgleichlauf** (Ziel vollständig mit der Quelle abgleichen) wirken auf die Auswahl; Läufe laufen nacheinander (Warteschlange), je Windows-Benutzer nur einer zugleich, auch zusammen mit `--cli job`. Abbrechen ist gefahrlos, der nächste Lauf setzt fort.
 - **Verlauf** und Protokolle je Ziel, **Ziel öffnen** (Explorer bzw. Webseite des Anbieters), **Verbundene Konten …** (Cloud-Konten neu anmelden oder abmelden).
 - Löschen eines Auftrags löscht nie Daten an den Zielen.
