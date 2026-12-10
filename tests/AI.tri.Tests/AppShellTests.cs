@@ -262,7 +262,7 @@ namespace Aitri.Tests
             Assert.Equal(new[] { b, c }, s.RightTabs.Select(t => t.Path));
             Assert.Equal(1, s.RightActive);
             Assert.Equal(Side.Right, s.ActiveSide);
-            Assert.True(env.Store.Load<AppSettings>(SettingsStore.SettingsFile).ShowHidden);
+            Assert.True(env.Peek<AppSettings>(SettingsStore.SettingsFile).ShowHidden);
         }
 
         [AvaloniaFact]
@@ -284,7 +284,7 @@ namespace Aitri.Tests
             }
 
             Assert.Equal(before, File.ReadAllBytes(session));
-            Assert.False(env.Store.Load<AppSettings>(SettingsStore.SettingsFile).ConfirmRecycle);
+            Assert.False(env.Peek<AppSettings>(SettingsStore.SettingsFile).ConfirmRecycle);
             Assert.Empty(Directory.GetFiles(env.SettingsDir, "*.tmp"));
         }
 

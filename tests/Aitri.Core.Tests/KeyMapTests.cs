@@ -399,7 +399,11 @@ namespace Aitri.Core.Tests
         [InlineData("D5", true)]
         [InlineData("OemComma", true)]
         [InlineData("OemMinus", true)]
-        [InlineData("Add", true)]
+        [InlineData("OemPlus", true)]                  // „+“ der Haupttastatur ist Text …
+        [InlineData("Add", false)]                     // … Ziffernblock + - * sind benannte Tasten (Muster markieren)
+        [InlineData("Subtract", false)]
+        [InlineData("Multiply", false)]
+        [InlineData("Shift+Add", false)]
         [InlineData("Space", true)]
         [InlineData("Shift+Space", true)]
         [InlineData("Back", true)]
