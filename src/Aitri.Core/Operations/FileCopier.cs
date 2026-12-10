@@ -7,8 +7,11 @@ using System.Threading.Tasks;
 
 namespace Aitri
 {
-    /// <summary>Ergebnis einer kopierten Datei: endgültiger Zielpfad und tatsächlich geschriebene Byte.</summary>
-    internal sealed record FileCopyResult(string TargetPath, long BytesWritten);
+    /// <summary>
+    /// Ergebnis einer kopierten Datei: endgültiger Zielpfad, tatsächlich geschriebene Byte und ob dabei ein vorhandenes Ziel ersetzt wurde
+    /// (nach der Antwort Überschreiben bzw. „nur wenn neuer“).
+    /// </summary>
+    internal sealed record FileCopyResult(string TargetPath, long BytesWritten, bool Replaced);
 
     internal enum ConflictAction { Skip, Overwrite, UseName }
 
@@ -94,14 +97,18 @@ namespace Aitri
 
         // ---------- ganzer Plan ----------
 
+        /// <summary>Nach <see cref="ExecuteAsync"/>: oberster Ordner, den das Anlegen des Zielordners neu angelegt hat; null = es gab ihn schon.</summary>
+        public string? CreatedTargetRoot { get; private set; }
+
         /// <summary>
         /// Führt den Plan aus: Zielordner (samt fehlender übergeordneter) anlegen, Ordner vor ihrem Inhalt anlegen oder in vorhandene
         /// hineinkopieren, Dateien kopieren; zuletzt Zeiten/Attribute der selbst angelegten Ordner (von innen nach außen).
         /// <paramref name="onFileCopied"/> läuft nach jeder erfolgreich kopierten Datei (Verschieben löscht dort die Quelle).
+        /// Rückmeldung der Ziele: <see cref="PlanItem.TargetPath"/> und <see cref="PlanItem.Created"/>, <see cref="CreatedTargetRoot"/>.
         /// </summary>
         public async Task ExecuteAsync(CopyPlan plan, string targetDir, Func<PlanItem, FileCopyResult, Task>? onFileCopied = null)
         {
-            var (ok, _) = await _errors.TryAsync(targetDir, () => { EnsureTree(targetDir); return true; }).ConfigureAwait(false);
+            var (ok, _) = await _errors.TryAsync(targetDir, () => { CreatedTargetRoot ??= EnsureTree(targetDir); return true; }).ConfigureAwait(false);
             foreach (PlanItem it in plan.Items)
             {
                 _ctx.Token.ThrowIfCancellationRequested();
@@ -130,18 +137,21 @@ namespace Aitri
             }
         }
 
-        /// <summary>Legt einen Ordner samt fehlender übergeordneter an; ein vorhandener Ordner ist in Ordnung, eine Datei gleichen Namens nicht.</summary>
-        internal void EnsureTree(string dir)
+        /// <summary>
+        /// Legt einen Ordner samt fehlender übergeordneter an; ein vorhandener Ordner ist in Ordnung, eine Datei gleichen Namens nicht.
+        /// Liefert den obersten neu angelegten Ordner (null = es gab den Ordner schon).
+        /// </summary>
+        internal string? EnsureTree(string dir)
         {
             FileEntry? e = _fs.Stat(dir);
             if (e != null)
             {
-                if (e.IsDir) return;
+                if (e.IsDir) return null;
                 throw JobErrors.AlreadyExists(dir);
             }
             string? parent = FsPath.Parent(dir);
-            if (parent != null) EnsureTree(parent);
-            CreateOrMerge(dir);
+            string? top = parent != null ? EnsureTree(parent) : null;
+            return CreateOrMerge(dir) ? top ?? dir : top;
         }
 
         /// <summary>True = neu angelegt, false = Ordner war schon da (hineinkopieren).</summary>
@@ -314,7 +324,7 @@ namespace Aitri
                 {
                     long written = await CopyOnceAsync(src, srcEntry, targetDir, target, overwrite, a).ConfigureAwait(false);
                     FileFinished(srcEntry.Size, a.Reported);
-                    return (Outcome.Copied, new FileCopyResult(target, written));
+                    return (Outcome.Copied, new FileCopyResult(target, written, overwrite));
                 }
                 catch (Exception e) when (JobErrors.Classify(e, target) is { } fe)
                 {

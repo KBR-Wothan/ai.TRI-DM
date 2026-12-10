@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -58,16 +59,51 @@ namespace Aitri
         Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
 
         /// <summary>
-        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit <see cref="FileOps.Rename"/>
+        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit
+        /// <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> und dem Rückgängig-Journal der Dienste
         /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen.
         /// </summary>
         Task BeginInlineRenameAsync();
+
+        /// <summary>
+        /// Rückfrage vor dem Rückgängigmachen: Titel der Aktion, Anzahl der Schritte, Zeit und Herkunft. Fand die Vorprüfung
+        /// (<paramref name="check"/>) Probleme, nennt sie sie, und es gibt nur „Schließen“. True = zurücknehmen (nur ohne Probleme).
+        /// </summary>
+        Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check);
+
+        /// <summary>
+        /// Mehrfach-Umbenennen (Strg+M): Dialog mit Vorlage, Zähler, Suchen/Ersetzen und Vorschau für die Einträge (alle im selben Ordner, in
+        /// Panelreihenfolge). Liefert die bestätigte Vorschau ohne Konflikte (<see cref="RenameJob"/> setzt sie um), null = abgebrochen.
+        /// </summary>
+        Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items);
+
+        /// <summary>
+        /// Rückgängig-Verlauf (<paramref name="recent"/>: neueste zuerst); schon zurückgenommene sind grau und nicht wählbar. Liefert die
+        /// gewählte offene Aktion.
+        /// </summary>
+        Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent);
 
         /// <summary>
         /// Ja/Nein-Frage über dem Hauptfenster; true = <paramref name="yes"/> gewählt. Texte sind bereits übersetzt ("_" vor der
         /// Zugriffstaste); <paramref name="yesIsDefault"/>: welcher Knopf auf Enter reagiert. Esc heißt Nein.
         /// </summary>
         Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault);
+
+        /// <summary>
+        /// Eingebauter Betrachter (F3, Umschalt+F3) in einem eigenen Fenster für <c>panelFiles[index]</c>; N/P blättern darin durch die
+        /// Dateien des Panels (<paramref name="panelFiles"/>: vollständige Pfade in Panelreihenfolge, ohne Ordner). Fertig, sobald das
+        /// Fenster offen ist – gelesen wird danach im Hintergrund.
+        /// </summary>
+        Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index);
+
+        /// <summary>
+        /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend"/>:
+        /// welche Datenarten an welchen Anbieter gehen) – immer, auch wenn nur das Monatslimit der Grund ist – und bei erreichtem Limit
+        /// (<paramref name="limitReached"/> nicht null) zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen „Für diese
+        /// Funktion nicht mehr fragen“ gibt es nur mit <paramref name="canRemember"/> (nicht bei „jedes Mal fragen“). Standard ist Abbrechen;
+        /// Eingaben gleich nach dem Erscheinen zählen nicht. Liefert die Wahl; Abbrechen heißt: nichts senden.
+        /// </summary>
+        Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember);
 
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();

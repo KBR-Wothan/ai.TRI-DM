@@ -25,7 +25,7 @@ namespace Aitri
         }
     }
 
-    /// <summary>session.json: Fenster, Tabs beider Seiten, aktive Seite, Spaltenbreiten, Bereich.</summary>
+    /// <summary>session.json: Fenster, Tabs beider Seiten, aktive Seite, Spaltenbreiten, Bereich, Betrachterfenster.</summary>
     public sealed class SessionState
     {
         public double X, Y, Width = 1200, Height = 760;
@@ -35,5 +35,14 @@ namespace Aitri
         public Side ActiveSide;
         public Dictionary<string, double> ColumnWidths = new();
         public string Area = "files";
+        /// <summary>Betrachterfenster (F3); null = noch nie geöffnet (dann mittig über dem Hauptfenster).</summary>
+        public WindowBox? Viewer;
+    }
+
+    /// <summary>Lage und Größe eines weiteren Fensters: Position in Bildpunkten, Größe in geräteunabhängigen Einheiten (wie beim Hauptfenster).</summary>
+    public sealed class WindowBox
+    {
+        public double X, Y, Width, Height;
+        public bool Maximized;
     }
 }

@@ -9,12 +9,14 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class KeyMapTests
     {
-        /// <summary>Alle Befehle des Programms (Kern- und Dateibefehle).</summary>
+        /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig- und Betrachterbefehle).</summary>
         internal static CommandRegistry AllCommands()
         {
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
+            UndoCommands.Register(r);
+            ViewCommands.Register(r);
             return r;
         }
 
@@ -162,11 +164,18 @@ namespace Aitri.Core.Tests
                 ["file.mkdir"] = "F7",
                 ["file.newFile"] = "Shift+F4",
                 ["file.rename"] = "F2, Shift+F6",
+                ["file.multiRename"] = "Ctrl+M",
                 ["file.openDefault"] = "",
                 ["queue.pauseAll"] = "",
                 ["queue.resumeAll"] = "",
                 ["queue.cancelAll"] = "",
                 ["cmdline.run"] = "",
+                ["undo.last"] = "Ctrl+Z",
+                ["undo.history"] = "",
+                ["view.file"] = "F3",
+                ["view.fileBuiltin"] = "Shift+F3",
+                ["view.quick"] = "Ctrl+Q",
+                ["edit.file"] = "F4",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -189,10 +198,16 @@ namespace Aitri.Core.Tests
                 ["file.copy"] = "Shift+Meta+C",
                 ["file.move"] = "Shift+Meta+M",
                 ["file.rename"] = "Enter, Meta+R",
+                ["file.multiRename"] = "Shift+Meta+R",
                 ["file.mkdir"] = "Shift+Meta+N",
                 ["file.newFile"] = "Alt+Meta+N",
                 ["file.delete"] = "Meta+Back",
                 ["file.deletePermanent"] = "Alt+Meta+Back",
+                ["undo.last"] = "Meta+Z",
+                ["view.file"] = "Meta+Y",
+                ["view.fileBuiltin"] = "Shift+Meta+Y",
+                ["view.quick"] = "Alt+Meta+Y",
+                ["edit.file"] = "Meta+E",
             };
             foreach (var (id, keys) in files) Assert.True(keys == Keys(m, id), $"{id}: erwartet \"{keys}\", ist \"{Keys(m, id)}\"");
             foreach (var d in AllCommands().All)
@@ -303,7 +318,8 @@ namespace Aitri.Core.Tests
             Assert.Equal("app.palette", m.Lookup(K("Ctrl+P")));
             Assert.Equal("nav.favorite3", m.Lookup(K("Alt+D3")));
             Assert.Equal("nav.parent", m.Lookup(K("Back")));
-            Assert.Null(m.Lookup(K("Ctrl+Q")));
+            Assert.Equal("view.quick", m.Lookup(K("Ctrl+Q")));
+            Assert.Null(m.Lookup(K("Ctrl+Shift+Q")));
             Assert.Null(m.Lookup(default));
         }
 

@@ -31,6 +31,8 @@ namespace Aitri.Views
         static readonly long Interval = Stopwatch.Frequency / 10;
 
         readonly Dictionary<Job, JobRow> _rows = new();
+        // beim Anlegen (UI-Thread) festgehalten: Aufträge melden sich aus dem Hintergrund (siehe Startup)
+        readonly Dispatcher _uiDispatcher = Dispatcher.UIThread;
         JobQueue? _queue;
         UiJobPrompt? _prompt;
         int _posted;                   // 1 = eine Aktualisierung ist eingeplant (jeder Thread)
@@ -137,7 +139,7 @@ namespace Aitri.Views
         void OnJobChanged(Job j)
         {
             if (Interlocked.Exchange(ref _posted, 1) == 1) return;
-            Dispatcher.UIThread.Post(Flush, DispatcherPriority.Background);
+            _uiDispatcher.Post(Flush, DispatcherPriority.Background);
         }
 
         void Flush()

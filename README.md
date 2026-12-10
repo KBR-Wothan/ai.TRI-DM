@@ -6,9 +6,10 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 1 (Version 0.1.0) liegt vor:** der Commander mit Panels, Tastatur, Befehlspalette und Dateioperationen (Einzelheiten unten). Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
+**Stand 2 (Version 0.2.0) liegt vor:** zum Commander aus Stand 1 kommen Rückgängig, Mehrfach-Umbenennen, Betrachter,
+Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen (Einzelheiten unten). Jeder weitere
+Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
-2. Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editor. **KI-Grundlage** (Anbieter, Nachfrage, Verbrauch) mit Befehlspalette in Alltagssprache, Muster aus Sprache, Umbenennen nach Beispiel und Namen aus dem Inhalt.
 3. **Belegeingang:** Scans aus einem Eingangsordner prüfen, durchsuchbar machen, von der KI benennen und dem Archiv zuordnen lassen; dazu Jobs mit Zeitplan und Infobereich-Betrieb.
 4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären.
 5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Kontextmenü, Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
@@ -20,6 +21,7 @@ Im Repository liegen in `docs/superpowers/`:
 - [Konzept ai.TRI DATAmanager](docs/superpowers/specs/2026-12-09-dateimanager-design.md) – Gesamtkonzept mit den geplanten Zwischenständen
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
 - [Bauplan Stand 1](docs/superpowers/plans/2026-12-09-aitri-stand-1.md)
+- [Bauplan Stand 2](docs/superpowers/plans/2026-12-10-aitri-stand-2.md)
 
 Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen [CSS ArchiveManager](https://github.com/KBR-Wothan/CSS-ArchiveManager), der danach in ai.TRI aufgeht.
 
@@ -27,15 +29,27 @@ Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Siche
 
 Windows 10/11 zuerst, so gebaut, dass eine spätere macOS-Fassung einfach möglich ist: .NET 10, Avalonia, portabler Ordner ohne Installation, Deutsch und Englisch.
 
-## Stand 1 (Version 0.1.0)
+## Was enthalten ist
 
-Der Commander: zwei Panels mit Tabs, Filter durch Lostippen, Schnellsprung zu besuchten Ordnern, Favoriten, Befehlspalette,
-Befehlszeile, Kopieren/Verschieben/Löschen als Aufträge mit Warteschlange, Ziehen und Ablegen, Einstellungen und frei belegbare
-Tasten. Oberfläche hell oder dunkel, Deutsch oder Englisch.
+**Stand 1 (Version 0.1.0) – der Commander:** zwei Panels mit Tabs, Filter durch Lostippen, Schnellsprung zu besuchten Ordnern,
+Favoriten, Befehlspalette, Befehlszeile, Kopieren/Verschieben/Löschen als Aufträge mit Warteschlange, Ziehen und Ablegen,
+Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch oder Englisch.
 
-Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Rückgängig, Mehrfach-Umbenennen, Betrachter und
-KI (Stand 2), Belegeingang (Stand 3), Suche, flache Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl,
-Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem Archiv öffnet es mit dem Standardprogramm.
+**Stand 2 (Version 0.2.0):**
+
+- **Rückgängig** (Strg+Z) für Kopieren, Verschieben, Löschen in den Papierkorb, Umbenennen, Mehrfach-Umbenennen und neue Ordner und
+  Dateien – auch nach einem Neustart, mit **Verlauf** und Fortsetzen einer nur teilweise gelungenen Rücknahme.
+- **Mehrfach-Umbenennen** (Strg+M) mit Bausteinen, Zähler, Suchen/Ersetzen (auch reguläre Ausdrücke), Schreibweise, gespeicherten
+  Vorlagen und einer Vorschau, die jeden Konflikt zeigt; Tauschen und Ringe von Namen gehen sicher.
+- **Ansehen** (F3) im eingebauten **Betrachter** (Text, Hex, Bild – auch sehr große Dateien) oder in einem eigenen Programm je Dateityp,
+  **Bearbeiten** (F4) mit einem Editor je Dateityp oder dem Programm des Systems, **Schnellansicht** (Strg+Q) im anderen Panel.
+- **KI** – nur, wenn man sie einrichtet: Anbieter Anthropic (Claude), OpenAI-kompatible Dienste oder ein lokales Modell (z. B. Ollama);
+  Rückfrage vor dem ersten Senden, Verbrauch und Monatslimit. Vier Funktionen: **Befehlspalette in Alltagssprache**, **Muster aus
+  Sprache**, **Umbenennen nach Beispiel** und **Namen aus dem Inhalt** von Dokumenten.
+
+Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Belegeingang und Jobs (Stand 3), Suche, flache
+Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem
+Archiv öffnet es mit dem Standardprogramm.
 
 ## Voraussetzung
 
@@ -43,11 +57,12 @@ Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem Archiv öffnet es 
 - **.NET 10 Runtime (x64)** – die „.NET Runtime“ genügt, die „.NET Desktop Runtime“ enthält sie ebenfalls:
   <https://dotnet.microsoft.com/download/dotnet/10.0>
 - Zum Bauen: .NET 10 SDK
+- Für die KI (freiwillig): ein Schlüssel eines Anbieters (z. B. Anthropic) oder ein lokal laufendes Modell (z. B. Ollama)
 
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.1.0-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.2.0-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry.
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
 
@@ -67,8 +82,32 @@ Die Einstellungen liegen dort, wo das Programm schreiben darf:
 | Programmordner schreibgeschützt (z. B. unter `C:\Program Files`) | `%APPDATA%\ai.TRI` |
 | Datei `portable.txt` neben `ai.TRI.exe` | immer `<Programmordner>\Einstellungen`; ist er nicht beschreibbar, werden die Einstellungen nicht gespeichert (Hinweis beim Start) |
 
-Dateien: `settings.json` (Einstellungen), `session.json` (Fenster und Tabs), `keys.json` (eigene Tastenbelegung),
-`favorites.json` und `visits.json` (besuchte Ordner für den Schnellsprung). Den Ort zeigt auch das Einstellungsfenster (Strg+,).
+Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
+
+| Datei | Inhalt |
+|---|---|
+| `settings.json` | Einstellungen (auch die Betrachter- und Editorregeln) |
+| `session.json` | Fenster, Tabs und das Betrachterfenster |
+| `keys.json` | eigene Tastenbelegung |
+| `favorites.json`, `visits.json` | Favoriten und besuchte Ordner für den Schnellsprung |
+| `undo.jsonl` | Rückgängig-Journal (die letzten Aktionen; wird ab 1.000 Einträgen auf die neuesten 200 gekürzt) |
+| `rename-templates.json` | gespeicherte Vorlagen des Mehrfach-Umbenennens |
+| `naming.json` | Benennung für „Namen aus dem Inhalt“: Vorlage, Hinweise, Absenderliste, höchstens gelesene Seiten (5) und Länge des Namens (120) |
+| `ki.json` | KI-Anbieter (ohne Schlüssel), Zuordnung der Funktionen, Monatslimit und die Preise je Modell |
+| `ki-consent.json` | gemerkte Zustimmungen („für diese Funktion nicht mehr fragen“) |
+| `ki-usage-<jjjj-MM>.json` | Verbrauch je Monat: Anfragen, Tokens und geschätzte Kosten je Anbieter und Modell |
+| `secrets.dat` | die Schlüssel der KI-Anbieter, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt |
+
+Daneben können `*.lock`-Dateien liegen (`undo.jsonl.lock`, `ki-usage-<jjjj-MM>.json.lock`, `secrets.dat.lock`): Sperrdateien, mit
+denen sich mehrere laufende Programme beim Schreiben abwechseln. Sie bleiben liegen und sind harmlos (ebenso eine nach einem Absturz
+liegengebliebene `*.lock.wait`, mit der ein wartendes Programm um Vortritt bittet). Eine unlesbar gewordene
+Datei wird nicht still ersetzt, sondern als Sicherung aufbewahrt (`<Name>.defekt.json`, bei `secrets.dat` und den
+Verbrauchsdateien `<Name>.defekt-<Zeitstempel>`). Ausnahme `undo.jsonl`: dort werden einzelne unlesbare Zeilen übergangen (sie
+bleiben stehen), alle übrigen Aktionen gelten weiter.
+
+`secrets.dat` lässt sich nur unter demselben Windows-Benutzer auf demselben Rechner entschlüsseln: Wer den Ordner auf einen anderen
+Rechner mitnimmt (USB-Stick), gibt die Schlüssel dort neu ein. Die Schlüssel stehen nie im Klartext auf der Platte, in keiner anderen
+Datei und in keinem Export.
 
 ## Bedienung
 
@@ -78,7 +117,8 @@ Dateien: `settings.json` (Einstellungen), `session.json` (Fenster und Tabs), `ke
   Alt+Buchstabe springt zum nächsten Eintrag mit diesem Anfangsbuchstaben, ohne zu filtern.
 - **Markieren** mit Einfg oder Leertaste (der Cursor rückt weiter), nach Muster mit Num + / Num -, umkehren mit Num *.
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
-- **Befehlspalette Strg+P**: jeden Befehl per Name finden und ausführen; daneben steht seine Taste.
+- **Befehlspalette Strg+P**: jeden Befehl per Name finden und ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht
+  sie auch ganze Sätze (siehe *KI*).
 - **Schnellsprung Strg+G** zu häufig und zuletzt besuchten Ordnern; **Favoriten** bearbeiten mit Strg+D, aufrufen mit
   Alt+1 … Alt+9.
 - **Kopieren F5 / Verschieben F6** in das andere Panel: Ziel und Optionen im Dialog, dann mit Eingabe in die Warteschlange oder mit
@@ -97,14 +137,161 @@ Dateien: `settings.json` (Einstellungen), `session.json` (Fenster und Tabs), `ke
   sind, bleiben sie stehen und die Statuszeile sagt „Unvollständig – Strg+R lädt neu“; Kopieren, Verschieben und Löschen fragen
   dann vorher nach.
 - **Einstellungen Strg+,**: Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
-  Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben. Spalten wählt der Befehl „Spalten wählen“.
+  Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI. Spalten wählt der Befehl
+  „Spalten wählen“.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
   Import als JSON.
+
+### Rückgängig
+
+- **Strg+Z** nimmt die neueste noch offene Aktion zurück, der **Rückgängig-Verlauf** (Befehlspalette → „Rückgängig-Verlauf …“) zeigt
+  die letzten 100 mit Zeit, Titel, Zahl der Schritte und Herkunft; schon zurückgenommene sind grau. Vor dem Zurücknehmen kommt eine
+  Rückfrage; die Rücknahme läuft dann als Auftrag in der Warteschlange.
+- Aufgezeichnet werden Kopieren und Verschieben (auch per Ziehen und Ablegen), Löschen in den Papierkorb, Umbenennen (F2),
+  Mehrfach-Umbenennen (ein Lauf ist eine Aktion) sowie neue Ordner und Dateien. **Nicht** zurücknehmen lassen sich endgültiges Löschen
+  und überschriebene Dateien (der Titel der Aktion sagt dann „Überschreiben lässt sich nicht rückgängig machen“).
+- Zurückgenommen wird so: Kopien und neue Einträge wandern in den Papierkorb, Verschobenes und Umbenanntes zurück an den alten Ort,
+  Gelöschtes kommt aus dem Papierkorb zurück.
+- Das Journal bleibt über einen **Neustart** erhalten. Hat sich seit der Aktion etwas geändert – eine Datei bearbeitet, umbenannt oder
+  gelöscht, der alte Ort inzwischen belegt, das Element nicht mehr im Papierkorb, kein Papierkorb vorhanden –, nimmt ai.TRI **nichts**
+  zurück und nennt jeden Grund.
+- Bei einem kopierten, neu angelegten oder verschobenen **Ordner** merkt sich ai.TRI auch seinen Inhalt (Zahl der Dateien und
+  Unterordner, Gesamtgröße, jüngste Änderungszeit). Wurde darin seither etwas geändert – auch tief in einem Unterordner –, gilt der
+  Ordner als „seither verändert“, und nichts wird zurückgenommen; neue Arbeit wandert so nie unbemerkt mit in den Papierkorb oder an den
+  alten Ort. (Eine Änderung, die all diese Werte gleich lässt, bleibt unbemerkt.)
+- Scheitert eine Rücknahme mittendrin (z. B. eine Datei ist gesperrt), bleibt der Rest offen: der Verlauf zeigt „teilweise
+  zurückgenommen – n von m Schritten offen“, ein weiteres Strg+Z nimmt den Rest zurück.
+
+### Mehrfach-Umbenennen (Strg+M)
+
+Wirkt auf die markierten Einträge (sonst auf den unter dem Cursor). Oben die Regel, darunter die Vorschau **Bisheriger Name → Neuer
+Name → Zustand**:
+
+- Vorlagen für **Name** und **Endung** mit Bausteinen (Alt+Buchstabe fügt sie ein): `[N]` Name, `[N1-3]` Teil des Namens (Zeichen 1
+  bis 3), `[E]` Endung, `[C]` Zähler (Start, Schritt, Stellen), `[D]` Datum und `[T]` Zeit der letzten Änderung. Ordner haben keine
+  Endung.
+- **Suchen/Ersetzen** über den ganzen Namen (auch die Endung, z. B. `.jpeg` → `.jpg`), wahlweise als regulärer Ausdruck und mit
+  Groß-/Kleinschreibung; **Schreibweise** (unverändert, klein, GROSS, erster Buchstabe groß).
+- **F2** ändert den neuen Namen einer Zeile von Hand. **Vorlagen** lassen sich unter einem Namen speichern, laden und löschen.
+- Die Vorschau zeigt jeden Konflikt rot: doppelte Zielnamen, ein Name, den es im Ordner schon gibt, ungültige Zeichen, zu lange oder
+  leere Namen. Solange es Konflikte gibt, wird nichts umbenannt.
+- **Tauschen** (a → b, b → a), **Ringe** (a → b → c → a) und reine Änderungen der Groß-/Kleinschreibung gehen über kurzzeitige
+  Zwischennamen; scheitert dabei etwas oder wird abgebrochen, werden alle Namen zurückgesetzt – kein Name geht verloren. Der ganze Lauf
+  ist **eine** Rückgängig-Aktion. Stürzt ai.TRI (oder der Rechner) mitten in einem solchen Lauf ab, können Zwischennamen der Form
+  `.<Name>.<8 Zeichen>.aitri-ren` liegen bleiben: verloren ist nichts – die Datei einfach von Hand zurückbenennen (der alte Name steht
+  zwischen dem ersten Punkt und dem Kennzeichen).
+
+### Ansehen, Bearbeiten, Schnellansicht
+
+- **F3 Ansehen**: gibt es in den Einstellungen (Gruppe „Programme“) einen Betrachter für den Dateityp, startet er, sonst der eingebaute
+  Betrachter. **Umschalt+F3** öffnet immer den eingebauten.
+- Der **eingebaute Betrachter** ist ein eigenes Fenster: **1 / 2 / 3** Text / Hex / Bild, **W** Zeilenumbruch, **F7** Suchen (darin
+  Eingabe: weiter), **Umschalt+F7** weitersuchen, **N / P** nächste / vorige Datei des Panels, **+ / − / 0** Zoom bzw. einpassen (auch
+  Strg+Mausrad), **Esc** schließt. Texte werden in UTF-8, UTF-16 und Windows-1252 erkannt. Er liest nur die sichtbaren Teile – auch
+  Dateien mit mehreren Gigabyte oder ohne Zeilenumbrüche öffnen sofort, der Speicher bleibt begrenzt; gesperrte oder fehlende Dateien
+  und kaputte Bilder melden sich mit einem Hinweis. Sehr große Bilder (über 150 Millionen Bildpunkte oder 256 MB) zeigt er nicht.
+- **F4 Bearbeiten**: Editor je Dateityp aus den Einstellungen, sonst das Bearbeiten-Programm des Systems (hat ein Dateityp keins,
+  öffnet ihn sein Standardprogramm). Programme, Installationspakete, Skripte, Verknüpfungen und ähnliche ausführbare Dateien (z. B.
+  `.exe`, `.msi`, `.bat`, `.ps1`, `.vbs`, `.lnk`, `.reg`) startet F4 nie: hat ihr Typ kein Bearbeiten-Programm, sagt ai.TRI das nur.
+  Eine eigene Editorregel (z. B. ein Hex-Editor für `exe`) gilt auch für sie.
+- Regeln für Betrachter und Editoren: Endungen durch `;` getrennt (z. B. `pdf` → SumatraPDF), Programm eintippen oder mit „…“
+  wählen, Argumente mit `%1` für die Datei (fehlt es, wird die Datei angehängt).
+- **Strg+Q Schnellansicht**: das inaktive Panel zeigt laufend die Datei unter dem Cursor (Text oder Bild) bzw. eine Übersicht des
+  Ordners; nochmals Strg+Q beendet sie.
+
+## KI
+
+Alle KI-Funktionen sind freiwillig. **Ohne eingerichteten Anbieter ist das Programm voll nutzbar**; die KI-Teile der Dialoge sind dann
+ausgeblendet. Ohne Netz oder ohne gültigen Schlüssel kommt eine klare Meldung, der Rest läuft weiter.
+
+### Einrichten
+
+Einstellungen (Strg+,) → Gruppe **KI** → **Anbieter hinzufügen …**:
+
+- **Anthropic (Claude)**: Name, Schlüssel (von der Anthropic-Konsole), Adresse leer lassen. Standardmodell aller Funktionen ist
+  `claude-opus-5-5`.
+- **OpenAI-kompatibel**: jeder Dienst mit OpenAI-kompatibler Schnittstelle – Adresse (z. B. `https://…/v1`), Modell und, falls nötig,
+  Schlüssel.
+- **Lokal**, z. B. **Ollama** oder LM Studio: OpenAI-kompatibel mit lokaler Adresse (z. B. `http://localhost:11434/v1`), Modell (z. B.
+  `llama3`), Häkchen **„Lokal – die Daten bleiben im eigenen Rechner bzw. Netz“**, kein Schlüssel. Das Häkchen lässt sich nur bei einer
+  Adresse in diesem Rechner oder im eigenen Netz setzen (localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7, Namen auf `.local`).
+  Für Rückfrage und Monatslimit bleibt ein Dienst mit anderer Adresse entfernt, auch wenn `ki.json` von Hand anders sagt.
+- Eine `http://`-Adresse **außerhalb** des eigenen Netzes ist unverschlüsselt: der Dialog warnt dann, weil Schlüssel und Inhalte
+  unterwegs lesbar wären (übernehmen lässt sie sich trotzdem).
+
+**Verbindung testen** im selben Dialog schickt eine kleine Probeanfrage. Der Schlüssel wird nach dem Speichern nie wieder angezeigt.
+Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ein anderes Modell, **„Jedes Mal fragen“** und
+**„Zustimmung zurücknehmen“**.
+
+### Datenschutz
+
+- **Nichts wird still gesendet.** Vor dem ersten Senden einer Funktion fragt ai.TRI, welche Datenarten an welchen Anbieter gehen
+  (z. B. „An Claude gehen: Dateinamen, eingegebener Satz“); Standard ist **Abbrechen**. „Für diese Funktion nicht mehr fragen“ merkt
+  sich die Zustimmung (in `ki-consent.json`); kommt eine Datenart dazu oder wechselt der Anbieter, wird wieder gefragt. Mit „Jedes Mal
+  fragen“ kommt die Rückfrage vor jedem Senden.
+- **Nur das Nötigste**: gesendet werden Dateinamen, **keine vollständigen Pfade**. Was jede Funktion schickt:
+
+  | Funktion | Gesendet wird |
+  |---|---|
+  | Befehlspalette in Alltagssprache | der eingegebene Satz (dazu feste Programmtexte: die Namen der Befehle, die Sortierschlüssel mit ihren Spaltennamen und das heutige Datum) |
+  | Muster aus Sprache | die Beschreibung und bis zu 20 Namen aus dem Ordner bzw. der Vorschau als Beispiele |
+  | Umbenennen nach Beispiel | die von Hand geänderten Zeilen (Name vorher und nachher) und eine Auswahl der übrigen Namen |
+  | Namen aus dem Inhalt | je Datei ihr Name, der gelesene Text (höchstens 20.000 Zeichen der ersten 5 Seiten), die Hinweise und die Absenderliste; bei Scans ohne Text und bei Bilddateien Seitenbilder (höchstens 2 je Datei, längste Seite 1.600 Bildpunkte) |
+
+- Ein **lokaler** Anbieter ist in der Rückfrage als „bleibt im eigenen Rechner bzw. Netz“ gekennzeichnet.
+- **Schlüssel** liegen nur in `secrets.dat`, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt – nie im Klartext, nie
+  in `ki.json`, nie in einem Export. Die Umgebungsvariable `ANTHROPIC_BASE_URL` wird nicht beachtet: Anfragen an Anthropic gehen immer an
+  die eingestellte Adresse (leer: `https://api.anthropic.com`).
+- KI-Anfragen gehen über den **Proxy des Systems** (Windows-Einstellungen), wie bei anderen Programmen auch. **Umleitungen** auf eine
+  andere Adresse befolgt ai.TRI nie (Schlüssel und Inhalte gingen sonst mit dorthin); stattdessen kommt eine Meldung.
+
+### Kosten, Verbrauch, Monatslimit
+
+- Jede Antwort wird im Verbrauch des Monats gezählt: Anfragen, Tokens und **geschätzte Kosten** je Anbieter und Modell
+  (Einstellungen → KI → „Verbrauch in diesem Monat“). Mehrere laufende Programme zählen gemeinsam.
+- Preise (USD je 1 Mio. Tokens Eingabe/Ausgabe, Stand 2026-11): `claude-opus-5-5` 4/20, `claude-sonnet-5-5` 2/10,
+  `claude-haiku-5-5` 0,10/0,50, `claude-fable-5-2` 8/40. Sie stehen in `ki.json` und lassen sich dort ändern; für Modelle ohne Preis
+  zeigt ai.TRI nur die Tokens – sie zählen deshalb nicht zum Monatslimit.
+- **Monatslimit (USD)**: ist es erreicht, fragt ai.TRI vor jedem weiteren Senden nach (leer = kein Limit). Lokale Anbieter zählen nicht
+  zum Limit.
+
+### Die vier Funktionen
+
+- **Befehlspalette in Alltagssprache** (Strg+P): einen Satz tippen, z. B. „zeige nur PDFs von letzter Woche, die größten zuerst“.
+  Findet sich kein passender Befehl, erscheint die Zeile „Mit KI: …“ (ein `?` am Anfang fragt immer die KI). Eingabe sendet; die
+  Antwort kommt als **Vorschau** dessen, was geschehen soll, und erst eine weitere Eingabe führt es aus. Befehle, die Dateien ändern
+  oder Programme starten, fragen vorher noch einmal nach. Esc bricht das Warten ab.
+- **Muster aus Sprache**: in „Nach Muster markieren“ (Num +) und im Suchfeld des Mehrfach-Umbenennens das Kästchen **„Beschreiben
+  (KI)“** (Alt+B) – z. B. „alle Rechnungen von 2024“. Die KI liefert ein Muster (Platzhalter oder regulärer Ausdruck) mit Erklärung und
+  Trefferzahl; es steht bearbeitbar im Feld.
+- **Umbenennen nach Beispiel**: im Mehrfach-Umbenennen mindestens zwei Zeilen von Hand ändern (F2), dann **„Regel ableiten (KI)“**
+  (Alt+L). Übernommen wird die Regel nur, wenn sie alle Beispiele genau nachbildet.
+- **Namen aus dem Inhalt**: im Mehrfach-Umbenennen die Quelle **„Aus dem Inhalt (KI)“** (Alt+K), dann **„Vorschläge holen“** (Alt+H).
+  ai.TRI liest jede Datei, die KI schlägt je Datei Absender, Betreff und Datum vor, die **Vorlage** macht daraus den Namen (Vorgabe
+  `{Absender} - {Betreff} - {Datum:yyMMdd}`, weitere Bausteine `{Person}`, `{Objekt}`, `{Nummer}`; fehlende fallen samt Trennzeichen
+  weg, die Endung bleibt). **Hinweise** (z. B. Kürzel) und die **Absenderliste** (Langform → Kurzform, mit Import und Export) helfen
+  der KI. Unsichere Vorschläge sind gelb, unbrauchbare rot; die Begründung der KI steht unter der Liste. Jede Zeile lässt sich ändern
+  (F2) oder abwählen (Leertaste); Esc hält das Holen an, erhaltene Vorschläge bleiben. Scheitert eine Anfrage am Netz oder an der
+  Anmeldung, hält das Holen von selbst an („Angehalten nach n von m: …“), statt denselben Fehler für jede Datei zu melden. Umbenannt
+  wird erst mit „Umbenennen“ – als eine Rückgängig-Aktion; neue Absender kommen dann in die Liste.
+
+Bei allen Funktionen gilt: erst die Vorschau, dann das Ausführen über die Warteschlange, alles rückgängig machbar. Unbrauchbare
+Antworten (Pfadtrenner, `..`, doppelte oder reservierte Namen, zu lange Namen, leere Antwort, Ablehnung durch das Modell) werden
+markiert und nie ausgeführt.
+
+### Lesen der Dokumente
+
+„Namen aus dem Inhalt“ liest PDF (Text; bei gescannten Seiten ohne Text die Seitenbilder), Word, Excel und PowerPoint (docx, xlsx,
+pptx), Textdateien (txt, md, csv) und Bilder (png, jpg). Gelesen wird nur, nie geändert – und zwar in einem **eigenen Leseprozess**
+(`aitri-docreader.exe` im Programmordner) mit höchstens 768 MB Speicher und 60 Sekunden je Datei; Office-Dateien, PDF und Bilder über
+256 MB werden nicht gelesen (von Textdateien liest ai.TRI ohnehin nur den Anfang). Eine kaputte, kennwortgeschützte oder präparierte Datei kann so das Programm nicht anhalten oder zum Absturz bringen: ai.TRI
+meldet sie in ihrer Zeile und macht mit den übrigen weiter.
 
 ## Tastenübersicht (Vorlage „Commander“)
 
 Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1, Strg+2 und Strg+3 sind für die späteren Bereiche
-reserviert.
+reserviert. In der Vorlage „Mac-tauglich“ sind die Tasten von Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y,
+Bearbeiten Cmd+E, Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
 
 | Befehl | Taste |
 |---|---|
@@ -133,13 +320,20 @@ reserviert.
 | Alles / nichts markieren | Strg+A / Strg+Umschalt+A |
 | Befehlszeile | Strg+K |
 | Namen / Pfad in Befehlszeile | Strg+Eingabe / Strg+Umschalt+Eingabe |
+| Ansehen | F3 |
+| Eingebauter Betrachter | Umschalt+F3 |
+| Bearbeiten | F4 |
+| Schnellansicht ein/aus | Strg+Q |
 | Kopieren | F5 |
 | Verschieben | F6 |
 | Neuer Ordner | F7 |
 | Neue Datei | Umschalt+F4 |
 | Umbenennen | F2, Umschalt+F6 |
+| Mehrfach-Umbenennen | Strg+M |
 | In den Papierkorb | F8, Entf |
 | Endgültig löschen | Umschalt+F8, Umschalt+Entf |
+| Rückgängig | Strg+Z |
+| Rückgängig-Verlauf | – |
 | Mit Standardprogramm öffnen | – (Eingabe auf einer Datei tut dasselbe) |
 | Aufträge anzeigen | Strg+J |
 | Alle Aufträge anhalten / fortsetzen / abbrechen | – |
@@ -147,6 +341,11 @@ reserviert.
 | Einstellungen | Strg+, |
 | Tastenbelegung | – |
 | Beenden | Alt+F4 |
+
+Im **Betrachter**: 1 / 2 / 3 Text / Hex / Bild, W Umbruch, F7 Suchen, Umschalt+F7 weitersuchen, N / P nächste / vorige Datei,
++ / − / 0 Zoom, Esc schließen. Im **Mehrfach-Umbenennen**: Alt+Buchstabe fügt einen Baustein ein, F2 ändert eine Zeile, Leertaste wählt
+eine Zeile ab (bei „Aus dem Inhalt“), Alt+B Beschreiben (KI), Alt+L Regel ableiten (KI), Alt+K Aus dem Inhalt (KI), Alt+H Vorschläge
+holen, Alt+S Absenderliste.
 
 ## Bauen
 
@@ -164,15 +363,18 @@ build.cmd release
 
 baut das Release-Paket – nur aus dem eingecheckten Stand (sonst Abbruch): ohne Debug-Dateien, deterministisch, mit neutralen
 Quellpfaden und mit Lizenzen und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository liegen, zeigen dort auf
-GitHub). Jede ausgelieferte Datei muss eine eigene sein oder in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
-Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis:
-`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
+GitHub). Jede ausgelieferte Datei muss eine eigene sein (auch der Leseprozess `aitri-docreader.exe`) oder in
+`THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade
+durchsucht; sonst bricht der Bau ab. Ergebnis: `publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als
+`.sha256`-Datei).
 
 Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File …`):
 
-- `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk).
-- `tools\shots.ps1` – Bildschirmfotos des Hauptfensters (hell/dunkel, Deutsch/Englisch) über das kopflose Rendern, nach
-  `%TEMP%\aitri-shots`.
+- `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk). Die Tests
+  schicken nie eine echte Anfrage an einen KI-Anbieter.
+- `tools\shots.ps1` – Bildschirmfotos über das kopflose Rendern (hell/dunkel, Deutsch/Englisch) nach `%TEMP%\aitri-shots`: das
+  Hauptfenster, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte, Muster aus Sprache, Namen aus dem Inhalt), die
+  Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem Senden und der Rückgängig-Verlauf.
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
 
@@ -184,10 +386,11 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   das Programm. Exit 0, sonst 1 (Grenze überschritten). Die Einstellungen werden dabei gelesen, aber nie geschrieben.
 - `ai.TRI.exe --selftest perf dir=<leerer Ordner> out=<Datei>` – legt dort 100.000 leere Dateien an, misst die ersten Einträge
   (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms) und räumt wieder auf.
-  Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen.
+  Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen. (Bekannt: der Selbsttest legt neben `ai.TRI.exe` einen leeren
+  Ordner `Einstellungen` an, falls es dort noch keinen gibt – harmlos, er darf gelöscht werden.)
 
-Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüfliste für den Test von Hand:
-[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md).
+Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüflisten für den Test von Hand:
+[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md) und [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md).
 
 ## Lizenz
 

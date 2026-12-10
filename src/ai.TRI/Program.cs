@@ -22,7 +22,8 @@ namespace Aitri
                     Console.Error.WriteLine(error);
                     return SelfTest.ErrorExit;
                 }
-                if (selfTest!.Kind == SelfTest.Perf) return SelfTest.RunPerf(selfTest, Startup.CreatePlatform());
+                if (selfTest!.Kind == SelfTest.Perf)
+                    return SelfTest.RunPerf(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
             }
             return BuildAvaloniaApp(selfTest).StartWithClassicDesktopLifetime(args);
         }

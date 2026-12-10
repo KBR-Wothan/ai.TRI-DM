@@ -336,3 +336,433 @@
 599	The list is incomplete – not all entries of this folder were read. Continue with only the entries shown?
 600	_Continue anyway
 601	The settings file {0} cannot be read (locked or no permission), or it is damaged and could not be backed up. Changes to it will not be saved in this session.
+605	Could not obtain the lock: 
+608	Not in the Recycle Bin (any more)
+609	Could not be restored from the Recycle Bin
+612	The value could not be saved in protected form
+615	New folder: {0}
+616	New file: {0}
+617	Rename: {0} → {1}
+618	User
+619	Overwriting cannot be undone
+620	Undo could not be recorded: {0}
+624	Undo
+625	Cannot be undone
+626	1 step
+627	{0} steps
+630	Undo
+632	Undo history …
+633	Nothing to undo
+634	This action is already being undone.
+635	Undo is not available – the settings location is not writable.
+636	The undo history could not be read: {0}
+637	Undo: {0}
+638	Not undone
+639	Undone, but not marked in the history: {0}
+640	The undo helper folder remains – it contains what could not be put back.
+641	Original location is occupied
+642	No recycle bin – would be deleted permanently
+643	Cannot be checked (time of deletion missing)
+644	No longer in the recycle bin
+645	Cannot be checked (was not readable when recorded)
+646	No longer exists
+647	Changed since
+648	Not readable ({0})
+650	_Undo
+651	Undo history
+652	Enter: undo · Esc: close · grey: already undone
+653	All actions have already been undone.
+654	The preview has conflicts: {0} – {1}
+655	Multi-rename ({0})
+657	Could not be renamed back – original name: {0}
+660	Invalid date or time format: {0}
+661	The regular expression takes too long
+662	Same new name as in another row
+663	Invalid regular expression: {0}
+664	Placeholder without \"]\": {0}
+665	Unknown placeholder: {0}
+667	Please enter a name for the template.
+668	… and 1 more
+669	partly undone – {0} of {1} steps open
+670	This action cannot be undone:
+671	The name before the extension is empty
+672	Unchanged
+673	UPPERCASE
+674	lowercase
+675	First letter uppercase
+676	1 item in {0}
+677	{0} items in {1}
+678	Counter: start, step and digits must be whole numbers (digits 1–20).
+680	The preview could not be calculated: {0}
+681	1 conflict – fix it first
+682	{0} conflicts – fix them first
+683	Nothing to change
+684	To be renamed: {0} of {1}
+685	unchanged
+686	changed by hand
+687	will be renamed
+688	The templates could not be read: {0}
+689	Template “{0}” saved.
+690	There is no such template.
+691	Template “{0}” deleted.
+692	The template could not be saved: {0}
+693	Please choose a template first.
+695	Multi-rename
+696	Nothing to rename – mark some items first.
+697	Name:
+698	Name template
+699	Extension:
+700	Extension template
+701	Tokens:
+702	_Name [N]
+703	_Part of name [N1-3]
+704	_Extension [E]
+705	_Counter [C]
+706	_Date [D]
+707	T_ime [T]
+708	Counter: start
+709	Counter start
+710	Step
+711	Counter step
+712	Digits
+713	Counter digits
+714	Search:
+715	Search
+716	Replace with:
+717	Replace with
+718	_Regular expression
+719	_Match case
+720	Letter case:
+721	Letter case
+722	Template:
+723	Saved templates
+724	Template name
+725	Load
+726	Save
+727	Delete
+729	State
+730	Preview
+731	Enter: rename · F2: change the row’s new name by hand (empty = back to the template) · Alt+letter: insert token · Esc: cancel
+732	Index already running
+733	Line not indexed yet
+740	Index not available
+744	Extensions
+745	Remove
+746	Choose program …
+747	Arguments
+748	Remove rule
+749	Extensions separated by ;, e.g. jpg;png
+750	Arguments; %1 stands for the file
+753	Choose program
+754	Programs
+761	Search works only in the text view (1).
+762	“{0}” not found
+763	Search not possible: {0}
+765	{0} cannot be shown: {1}
+766	Text
+767	{0} lines
+768	Index: {0} lines …
+769	{0} lines (index incomplete)
+770	Hex
+771	{0} bytes
+772	Image
+773	Wrap
+778	1 / 2 / 3: text / hex / image · W: wrap · {0}: find · {1}: find next · N / P: next / previous file · + / − / 0: zoom · Esc: close
+779	{0} – Viewer
+780	Last file
+781	First file
+782	Searching …
+785	View
+787	Built-in viewer
+789	Edit
+790	Folders cannot be viewed.
+791	{0} cannot be edited: {1}
+792	{0} could not be started: {1}
+798	Viewers per file type (F3)
+799	Add _viewer
+800	Editors per file type (F4)
+801	Add e_ditor
+802	Separate extensions with ; (e.g. jpg;png). In the arguments, %1 stands for the file; without %1 the file is appended. Without a matching rule: built-in viewer, or editing with the system's program.
+803	File content
+804	_Find:
+805	Search text
+807	Nothing to show.
+808	Measuring …
+809	Files: at least {0}, folders: at least {1}, size: at least {2} (not everything readable)
+810	Files: {0}, folders: {1}, size: {2}
+811	Not readable: {0}
+813	Quick view
+814	Unsupported image format
+815	Image too large to show ({0} × {1} pixels)
+816	Image too large to show (over {0})
+817	No AI provider is set up for this function.
+818	Nothing is sent to the AI without consent.
+819	The monthly limit for AI requests has been reached.
+820	No consent is stored for this job – nothing was sent.
+821	Will be sent to {0}: {1}
+823	file names
+824	file list
+825	file content (text)
+826	page images
+827	entered sentence
+829	no data
+830	The broken usage file could not be backed up: 
+831	The AI did not return a valid answer in the required format.
+832	The AI declined the request.
+833	The AI declined the request (category: {0}).
+834	The key for {0} was rejected – please check it in the AI settings.
+835	The key for {0} is not permitted to make this request.
+836	{0} does not know the model “{1}”, or the address is wrong.
+837	{0} reports too many requests – please try again a little later.
+838	{0} is currently unavailable or overloaded – please try again later.
+839	{0} rejected the request (status {1}).
+840	{0} rejected the request: {1}
+841	No connection to {0} – is the service running at {1}?
+842	No connection to {0} – please check the network connection.
+843	{0} did not answer in time.
+844	The address of {0} is invalid: “{1}” – please check it in the AI settings.
+845	The answer from {0} could not be read.
+846	The consent could not be saved: 
+847	No key is stored for {0}.
+848	Function: {0}
+849	Limit reached: {0} USD of {1} USD – send anyway?
+850	Anthropic (Claude)
+851	OpenAI-compatible (OpenAI, Ollama, LM Studio …)
+852	Add AI provider
+853	Edit AI provider
+854	Claude (Anthropic)
+855	OpenAI-compatible
+856	empty: {0}
+857	e.g. llama3
+858	New key – saved when you apply
+859	Key will be removed when you apply
+860	Key stored
+861	Local: no key needed
+862	No key stored
+863	stored – enter a new one to change it
+864	Please enter a name.
+865	Please enter the address of the service.
+866	The address must start with http:// or https://.
+867	Please enter a model.
+868	Testing the connection …
+869	The connection test failed: {0}
+870	Connection OK.
+872	(off)
+873	Ask every time
+874	Revoke consent
+875	Provider for {0}
+876	Model for {0}
+877	Empty: the provider’s model
+878	Ask before every send – runs without a window then send nothing
+879	Forget the remembered consent: you will be asked again before the next send
+881	Checking key …
+882	Key missing
+883	Model
+884	{0} was changed: you will be asked again before the next send.
+885	Remove provider “{0}”? Its key will be deleted; functions using it will be switched off.
+886	Consent for “{0}” revoked: you will be asked again before the next send.
+887	The usage could not be read: {0}
+888	{0}: no AI requests yet.
+889	{0} – estimated costs in USD
+890	Provider
+891	Requests
+892	Tokens in
+893	Tokens out
+894	Cost
+895	Total
+896	Command palette in plain language
+897	Pattern from a description
+898	Rename by example
+899	Names from the content
+900	Waiting for the AI …
+901	The AI request failed: {0}
+902	The key could not be deleted: {0}
+903	The key could not be saved: {0}
+905	Send data to the AI?
+906	Do _not ask again for this function
+907	_Send
+908	AI providers
+909	_Type
+910	_Name
+911	A_ddress
+912	_Model
+914	_Key
+915	Key
+916	_Remove key
+917	Test _connection
+918	The key is stored only in protected form for this user and is never shown again. Leave empty to keep the stored one.
+919	Apply
+920	AI
+921	The settings folder is not writable: the AI settings can only be viewed, and keys are not saved.
+922	No provider set up yet – without a provider, all AI functions stay hidden.
+923	Add _provider …
+924	Ed_it provider …
+925	Remove provider
+926	Functions with AI: provider, model, ask every time
+927	_Monthly limit (USD)
+928	no limit
+929	Please enter an amount in USD, e.g. 20 or 12.50 – empty means no limit.
+930	Usage this month
+931	Models without a price count tokens only; their cost is missing from the total.
+932	Waiting for the AI … – Esc cancels
+933	With AI: “{0}”
+934	Preview: {0}
+935	Enter: run, with confirmation
+936	Enter: run
+938	_Run
+939	“{0}” cannot run right now.
+940	The AI's answer does not have the expected format.
+941	The AI's answer is missing “{0}”.
+942	“{0}” in the AI's answer is invalid.
+943	The AI's answer is implausible: {0}
+944	The AI found no suitable action: {0}
+945	The AI did not suggest any action.
+946	{0} actions (at most {1}).
+947	at most one command, and only as the last action.
+948	The AI suggests an unknown sort order: {0}
+949	The AI suggests an unknown command: {0}
+950	The AI suggests an unknown action: {0}
+951	the minimum size is above the maximum size.
+952	the from date is after the to date.
+953	folders have neither size nor extension.
+954	criteria without any condition.
+955	The AI's answer contains an unknown field: {0}
+956	negative size in “{0}”.
+957	Mark: {0}
+958	Unmark: {0}
+959	Sort: {0} descending
+960	Sort: {0} ascending
+961	Command: {0}
+962	folders only
+963	files only
+964	name contains “{0}”
+965	from {0}
+966	until {0}
+967	The AI settings could not be saved: {0} – restrictions (function off, ask every time, limit, provider removed) apply anyway; everything else only once saved.
+968	“Local” is only possible with an address on this computer or in your own network: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 or a name ending in .local.
+969	“{0}” for {1}
+970	The AI suggests {0} – this changes files. Run it now?
+971	The AI suggests {0}. Run it now?
+972	{0} entries
+973	The AI's answer is contradictory: “{0}” does not belong to the action “{1}”.
+974	Matches in the preview: {0} of {1} names
+975	Rule applied – it reproduces all {0} examples. The rows changed by hand stay as they are until they are reset (F2, clear the field).
+976	{0} of {1} files in the panel match
+977	The value “{0}” in the AI's answer is too long.
+978	The AI's pattern is too long.
+979	The AI suggests a regular expression – only wildcards (* ? ;) are possible here.
+980	The AI found no suitable pattern: {0}
+981	The AI did not suggest a pattern.
+982	The AI's pattern is invalid: only names with * and ?, several separated by ; – no paths.
+983	Without examples the rule cannot be checked.
+984	The AI's rule is unusable: “{0}” contains a path separator.
+985	The AI's template is invalid: {0}
+986	The AI's rule is unusable: it cannot know date and time ([D], [T]).
+987	“{0}” → expected “{1}”, got “{2}”
+988	The AI's rule does not reproduce all examples – not applied:
+989	Descri_be (AI)
+990	Description of the search pattern
+991	What should be found? e.g. date at the start of the name – Enter: create pattern
+992	Derive ru_le (AI)
+993	Derive the rule from at least 2 rows changed by hand (F2) – it is only applied if it reproduces all examples
+994	Description
+995	Which files? e.g. all invoices from 2024 – Enter: create pattern
+996	File type “{0}” is not supported for reading the content.
+997	The PDF is password-protected.
+998	The file is damaged or does not have the format its extension suggests.
+999	File too large to read (over {0})
+1000	Image too large to read ({0} × {1} pixels)
+1001	The file contains too much data to be read.
+1002	Placeholders: {0} – missing ones are left out together with their separator; the extension stays.
+1003	Enter: rename · F2: change the row’s new name by hand (empty = back to the suggestion) · Space: deselect or select the row (a deselected row keeps its name) · Esc: stop the suggestions or cancel
+1004	The naming settings could not be read: {0}
+1005	Naming template: {0}
+1006	Suggestion {0} of {1} …
+1007	Stopped after {0} of {1} files – suggestions received so far stay.
+1008	Done: {0} suggestions, {1} without a suggestion
+1009	No readable content – nothing sent.
+1010	Reason given by the AI: {0}
+1011	deselected – name stays
+1012	Suggested by the AI
+1013	Folder – no content to read
+1016	Added: {0} → {1}
+1017	Please select an entry first.
+1018	Entry changed.
+1019	Deleted: {0}
+1020	{0} entries added, {1} lines skipped
+1021	The file is too large for a sender list (at most 1 MB).
+1022	Sender list saved: {0}
+1023	The sender list could not be saved: {0}
+1024	Sender list (text)
+1027	Export sender list
+1028	Sender list
+1029	Import sender list
+1030	The naming settings (template, hints, sender list) could not be saved: {0}
+1037	A page image is too large to send.
+1040	Date \"{0}\" does not match the precision \"{1}\".
+1041	new sender without a short form.
+1042	The AI’s value for \"{0}\" is unusable: path separator, \"..\" or a reserved name.
+1043	The AI’s value for \"{0}\" is unusable: not a path below the archive root.
+1044	New sender: {0} → {1}
+1045	Sender \"{0}\" is not in the sender list.
+1046	{0} missing
+1047	Date: only the year was found
+1048	Uncertain: {0}
+1049	Sender
+1050	Subject
+1051	Date
+1052	Person
+1053	Object
+1054	Number
+1055	Name too long: {0} characters, at most {1}
+1059	Placeholder without \"}}\": {0}
+1060	Invalid date format: {0}
+1061	The long form is missing.
+1062	The short form is missing.
+1063	The long form is too long (at most {0} characters).
+1064	The short form is too long (at most {0} characters).
+1065	Long and short form must not contain line breaks or control characters.
+1066	The long form must not contain \"=\".
+1067	The short form must not contain a path separator.
+1068	Long and short form need at least one letter or digit.
+1069	Line {0}: no \"=\" – expected \"long form=short form\".
+1070	Line {0}: {1}
+1071	Line {0}: \"{1}\" already appeared in line {2} – the later line applies.
+1072	From the content (_AI)
+1073	Naming template
+1074	Hints:
+1075	Hints for the AI
+1076	Hints for the AI, e.g. person initials: MM = Max Mustermann; objects: house, garden house
+1077	_Sender list …
+1078	_Get suggestions
+1079	Reads each file in the background and asks the AI for a name per file – one after another; Esc stops, suggestions received so far stay
+1080	Long form (also several variants) → short form. If a sender is in the list, the AI uses its short form; a new sender it proposes with long and short form.
+1081	Entries of the sender list
+1082	Long form:
+1083	Long form
+1084	Short form:
+1085	Short form
+1086	_Add
+1087	_Change
+1088	_Delete
+1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
+1090	Stop fetching
+1091	Page images are not possible: the PDF library PDFium is missing.
+1092	Sender list saved – the naming template was not, it is invalid: {0}
+1093	Applies to this run: {0} files, one request per file.
+1094	The document reading program ({0}) cannot be started: {1}
+1095	The file cannot be read: reading it needs too much memory (over {0}).
+1096	The file cannot be read: reading it takes too long (over {0} s).
+1097	The file cannot be read: too large, too complex or damaged.
+1098	Old name
+1099	→ New name
+1100	Folder “{0}” with 1 entry goes to the Recycle Bin.
+1101	Folder “{0}” with {1} entries goes to the Recycle Bin.
+1102	No editing program is set up for this file type.
+1103	local – stays on this computer or local network
+1104	stays on this computer or local network
+1105	hints and sender list
+1106	{0} redirects the request to a different address (status {1}) – ai.TRI does not follow it. Please check the address in the AI settings.
+1107	Unencrypted (http://) to an address outside your own network – the key and content could be read in transit.
+1108	_Local – the data stays on this computer or local network
+1109	Stopped after {0} of {1}: {2}
