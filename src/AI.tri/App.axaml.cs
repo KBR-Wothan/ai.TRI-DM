@@ -18,7 +18,7 @@ namespace Aitri
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                AppRuntime rt = Startup.Create(AppContext.BaseDirectory);
+                AppRuntime rt = CreateRuntime(AppContext.BaseDirectory, SelfTest);
                 desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
                 MainWindow w = CreateMainWindow(rt);
                 if (SelfTest is { } st)
@@ -28,6 +28,13 @@ namespace Aitri
             else L.Init(L.Detect());   // ohne Fenster (Tests): Sprache wie beim ersten Start
             base.OnFrameworkInitializationCompleted();
         }
+
+        /// <summary>
+        /// Laufzeit für den Programmstart (<paramref name="platform"/> nur für Tests). Ein Selbsttest liest die Einstellungen wie ein normaler
+        /// Start, schreibt aber keine Einstellungsdatei – weder bei Änderungen noch beim Beenden: er verändert die Einstellungen des Nutzers nicht.
+        /// </summary>
+        public static AppRuntime CreateRuntime(string exeDir, SelfTestRequest? selfTest, IPlatform? platform = null)
+            => Startup.Create(exeDir, platform, readOnlySettings: selfTest != null);
 
         /// <summary>Hauptfenster zur Laufzeit, im Thema aus den Einstellungen.</summary>
         public static MainWindow CreateMainWindow(AppRuntime rt)
