@@ -803,3 +803,17 @@
 814	Kein unterstütztes Bildformat
 815	Bild zu groß zum Anzeigen ({0} × {1} Bildpunkte)
 816	Bild zu groß zum Anzeigen (über {0})
+817	Für diese Funktion ist kein KI-Anbieter eingerichtet.
+818	Ohne Zustimmung wird nichts an die KI gesendet.
+819	Das Monatslimit für KI-Anfragen ist erreicht.
+820	Für diesen Auftrag ist keine Zustimmung gespeichert – es wurde nichts gesendet.
+821	An {0} gehen: {1}
+822	verlässt den Rechner nicht
+823	Dateinamen
+824	Dateiliste
+825	Dateiinhalt (Text)
+826	Seitenbilder
+827	eingegebener Satz
+828	Hinweise zur Benennung
+829	keine Daten
+830	Die kaputte Verbrauchsdatei ließ sich nicht sichern: 
