@@ -2,35 +2,37 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace Aitri.Views
 {
-    /// <summary>Eine Taste der Leiste: "F5", der Befehl darauf und sein (übersetzter) Name.</summary>
-    public sealed record FKeyItem(string Key, string Id, string Label);
-
     /// <summary>
-    /// F-Tasten-Leiste ganz unten: zeigt für F1–F12 die Befehle der gerade gedrückten Umschalttasten (<see cref="Modifiers"/>; Strg,
-    /// Umschalt, Alt geben andere Belegungen). Nur Tasten, deren Befehl jetzt verfügbar ist (<see cref="CommandRegistry.CanExecute"/> im
-    /// aktuellen Kontext) – Befehle späterer Stände gibt es nicht, also auch keine Platzhalter. Neu geprüft wird bei jeder Änderung der
-    /// Umschalttasten und über <see cref="Refresh"/> (das Hauptfenster ruft es nach Navigation, Befehlen und Eingaben in der Liste).
-    /// Ein Klick führt den Befehl wie die Taste aus (über den <see cref="CommandRunner"/>: ist er inzwischen nicht verfügbar, erscheint der
-    /// Grund); die Knöpfe nehmen den Fokus nicht. Hat die Tastenbelegung gar keine F-Tasten (Mac-Vorlage), ist die Leiste ausgeblendet –
-    /// sonst bleibt sie stehen, auch wenn gerade keine Taste verfügbar ist.
+    /// F-Tasten-Leiste ganz unten (A5): zeigt alle wichtigen Belegungen auf einmal, in festen Plätzen (<see cref="FKeyBarLayout"/>), mit der
+    /// Taste aus der geltenden Belegung. Ein Platz, dessen Befehl jetzt nicht verfügbar ist (<see cref="CommandRegistry.CanExecute"/> im
+    /// aktuellen Kontext), wird blass (Deckkraft 0,45) statt ausgeblendet; ein Klick führt den Befehl wie die Taste aus (über den
+    /// <see cref="CommandRunner"/>: ist er nicht verfügbar, erscheint der Grund). Plätze mit mehreren Befehlen (Sortieren, Laufwerke)
+    /// öffnen bei Klick eine kleine Auswahl. Wird eine Umschalttaste gehalten (<see cref="Modifiers"/>), sind die zugehörigen Plätze
+    /// hervorgehoben; die Plätze bleiben stehen. Neu geprüft wird bei jeder Änderung der Umschalttasten und über <see cref="Refresh"/>
+    /// (das Hauptfenster ruft es nach Navigation, Befehlen und Eingaben in der Liste). Die Knöpfe nehmen den Fokus nicht.
     /// </summary>
     public partial class FKeyBar : UserControl
     {
-        static readonly Mods[] States = { Mods.None, Mods.Shift, Mods.Ctrl, Mods.Alt };
+        /// <summary>Deckkraft eines nicht verfügbaren Platzes.</summary>
+        public const double FadedOpacity = 0.45;
 
         readonly Dictionary<string, CommandDef> _defs = new(StringComparer.Ordinal);
-        readonly List<FKeyItem> _shown = new();
+        readonly List<FKeySlot> _shown = new();
+        readonly List<bool> _available = new();
         readonly List<Button> _buttons = new();
         CommandRegistry? _commands;
         Func<KeyMap>? _keys;
         Func<CommandContext>? _context;
         Action<string>? _execute;
+        Action? _restoreFocus;
         Mods _mods;
+        ContextMenu? _choice;
 
         public FKeyBar()
         {
@@ -40,17 +42,19 @@ namespace Aitri.Views
         /// <param name="keys">Die geltende Tastenbelegung (kann sich ändern; danach <see cref="Rebuild"/>).</param>
         /// <param name="context">Frischer Kontext für die Prüfung, ob ein Befehl verfügbar ist.</param>
         /// <param name="execute">Führt einen Befehl über den <see cref="CommandRunner"/> aus (wie die Taste).</param>
-        public void Init(CommandRegistry commands, Func<KeyMap> keys, Func<CommandContext> context, Action<string> execute)
+        /// <param name="restoreFocus">Gibt der Liste den Fokus zurück (z. B. nachdem die Auswahl ohne Befehl geschlossen wurde).</param>
+        public void Init(CommandRegistry commands, Func<KeyMap> keys, Func<CommandContext> context, Action<string> execute, Action? restoreFocus = null)
         {
             foreach (CommandDef d in commands.All) _defs[d.Id] = d;
             _commands = commands;
             _keys = keys;
             _context = context;
             _execute = execute;
+            _restoreFocus = restoreFocus;
             Rebuild();
         }
 
-        /// <summary>Die gedrückten Umschalttasten; die Leiste zeigt deren Belegung.</summary>
+        /// <summary>Die gedrückten Umschalttasten; die zugehörigen Plätze sind hervorgehoben.</summary>
         public Mods Modifiers
         {
             get => _mods;
@@ -63,34 +67,69 @@ namespace Aitri.Views
         }
 
         // für Tests
-        internal IReadOnlyList<FKeyItem> Shown => _shown;
-        internal Button ButtonFor(string key) => _buttons[_shown.FindIndex(k => k.Key == key)];
+        internal IReadOnlyList<FKeySlot> Shown => _shown;
+        internal Button ButtonFor(string commandId) => _buttons[_shown.FindIndex(s => s.CommandIds.Contains(commandId))];
+        internal bool IsFaded(string commandId) => ButtonFor(commandId).Opacity < 1;
+        internal bool IsHot(string commandId) => ButtonFor(commandId).Classes.Contains("hot");
+        internal ContextMenu? Choice => _choice;
 
         /// <summary>Prüft die Verfügbarkeit neu; die Knöpfe werden nur neu gebaut, wenn sich etwas geändert hat. Billig genug für jede Eingabe.</summary>
         public void Refresh()
         {
             if (_keys == null) return;
-            List<FKeyItem> now = Available(_keys(), _mods).ToList();
-            if (!now.SequenceEqual(_shown)) Show(now);
+            List<FKeySlot> slots = Visible(_keys());
+            List<bool> avail = slots.Select(Available).ToList();
+            if (slots.Count == _shown.Count && slots.Zip(_shown).All(p => Same(p.First, p.Second)))
+            {
+                for (int i = 0; i < _buttons.Count; i++)
+                {
+                    _available[i] = avail[i];
+                    Style(_buttons[i], _shown[i], avail[i]);
+                }
+                return;
+            }
+            Show(slots, avail);
         }
 
         /// <summary>Baut die Knöpfe neu (auch nach geänderter Tastenbelegung oder Sprache).</summary>
         public void Rebuild()
         {
             if (_keys == null) return;
-            KeyMap map = _keys();
-            Show(Available(map, _mods).ToList());
-            IsVisible = States.Any(m => Bound(map, m).Any());
+            List<FKeySlot> slots = Visible(_keys());
+            Show(slots, slots.Select(Available).ToList());
+            IsVisible = slots.Count > 0;
         }
 
-        void Show(List<FKeyItem> items)
+        static bool Same(FKeySlot a, FKeySlot b)
+            => a.Label == b.Label && a.KeyText == b.KeyText && a.Modifier == b.Modifier && a.CommandIds.SequenceEqual(b.CommandIds);
+
+        /// <summary>Die Plätze der geltenden Belegung, soweit ihre Befehle im Programm registriert sind.</summary>
+        List<FKeySlot> Visible(KeyMap map)
+            => FKeyBarLayout.Build(map).Where(s => s.CommandIds.Any(_defs.ContainsKey)).ToList();
+
+        bool Available(FKeySlot slot)
+        {
+            CommandContext? c = _context?.Invoke();
+            return c != null && slot.CommandIds.Any(id => _commands!.CanExecute(id, c));
+        }
+
+        void Style(Button button, FKeySlot slot, bool available)
+        {
+            button.Opacity = available ? 1 : FadedOpacity;
+            button.Classes.Set("hot", _mods != Mods.None && slot.Modifier == _mods);
+        }
+
+        void Show(List<FKeySlot> slots, List<bool> avail)
         {
             _shown.Clear();
-            _shown.AddRange(items);
+            _shown.AddRange(slots);
+            _available.Clear();
+            _available.AddRange(avail);
             _buttons.Clear();
             Keys.Children.Clear();
-            foreach (FKeyItem item in _shown)
+            for (int i = 0; i < _shown.Count; i++)
             {
+                FKeySlot slot = _shown[i];
                 var button = new Button
                 {
                     Focusable = false,
@@ -99,37 +138,51 @@ namespace Aitri.Views
                         Orientation = Orientation.Horizontal,
                         Children =
                         {
-                            new TextBlock { Text = item.Key, Classes = { "key" }, VerticalAlignment = VerticalAlignment.Center },
-                            new TextBlock { Text = item.Label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+                            new TextBlock { Text = slot.KeyText, Classes = { "key" }, VerticalAlignment = VerticalAlignment.Center },
+                            new TextBlock { Text = slot.Label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
                         },
                     },
                 };
                 button.Classes.Add("fkey");
-                ToolTip.SetTip(button, new KeyChord(_mods, item.Key).Display(KeyDisplay.Mac) + "  " + item.Label);
-                string id = item.Id;
-                button.Click += (_, _) => _execute?.Invoke(id);
+                Style(button, slot, avail[i]);
+                ToolTip.SetTip(button, slot.KeyText + "  " + slot.Label);
+                button.Click += (_, _) => Activate(button, slot);
                 _buttons.Add(button);
                 Keys.Children.Add(button);
             }
-            Keys.Columns = Math.Max(1, _shown.Count);
         }
 
-        /// <summary>Belegte Tasten mit registriertem Befehl, der jetzt ausführbar ist.</summary>
-        IEnumerable<FKeyItem> Available(KeyMap map, Mods mods)
+        /// <summary>Ein Befehl: ausführen. Mehrere (Sortieren, Laufwerke): kleine Auswahl unter dem Knopf.</summary>
+        void Activate(Button button, FKeySlot slot)
         {
-            CommandContext? c = _context?.Invoke();
-            return Bound(map, mods).Where(i => c != null && _commands!.CanExecute(i.Id, c));
-        }
-
-        /// <summary>Belegte Tasten mit registriertem Befehl (verfügbar oder nicht).</summary>
-        IEnumerable<FKeyItem> Bound(KeyMap map, Mods mods)
-        {
-            for (int n = 1; n <= 12; n++)
+            if (slot.CommandIds.Count == 1)
             {
-                string key = "F" + n;
-                if (map.Lookup(new KeyChord(mods, key)) is { } id && _defs.TryGetValue(id, out CommandDef? def))
-                    yield return new FKeyItem(key, id, L.T(def.Name));
+                _execute?.Invoke(slot.CommandIds[0]);
+                return;
             }
+            var menu = new ContextMenu { Placement = PlacementMode.Top };
+            KeyMap? map = _keys?.Invoke();
+            bool picked = false;
+            foreach (string id in slot.CommandIds)
+            {
+                string name = _defs.TryGetValue(id, out CommandDef? def) ? L.T(def.Name) : id;
+                string? key = map == null ? null : KeyDisplay.First(map, id);
+                var item = new MenuItem { Header = key == null ? name : name + "    " + key };
+                string commandId = id;
+                item.Click += (_, _) =>
+                {
+                    picked = true;
+                    _choice = null;
+                    _execute?.Invoke(commandId);
+                };
+                menu.Items.Add(item);
+            }
+            menu.Closed += (_, _) =>
+            {
+                if (!picked) _restoreFocus?.Invoke();   // nach einer Wahl gehört der Fokus dem Befehl (er kann eine Überlagerung öffnen)
+            };
+            _choice = menu;
+            menu.Open(button);
         }
     }
 }

@@ -1118,3 +1118,8 @@
 1137	app.info
 1138	Dateimanager mit KI
 1139	„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.
+1140	hot
+1141	Papierkorb
+1142	Laufwerk links/rechts
+1143	Sortieren
+1144	Alle Befehle
