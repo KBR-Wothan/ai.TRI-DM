@@ -66,6 +66,12 @@ namespace Aitri
         /// <summary>Freier Platz des Laufwerks in Byte, -1 wenn unbekannt.</summary>
         long FreeSpace(string dir);
 
+        /// <summary>
+        /// Hält ein anderes Programm die Datei gerade offen (etwa ein Scanner, der noch schreibt)? Prüft durch Öffnen ohne Mitbenutzung;
+        /// nur eine Freigabeverletzung heißt true. Fehlt die Datei oder ist sie nicht lesbar: <see cref="FsException"/>.
+        /// </summary>
+        bool IsInUse(string path);
+
         bool SameVolume(string a, string b);
         bool IsNetwork(string path);
         IReadOnlyList<DriveEntry> Drives();
