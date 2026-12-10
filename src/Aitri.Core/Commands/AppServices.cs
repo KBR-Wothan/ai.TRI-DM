@@ -9,5 +9,7 @@ namespace Aitri
         public AppSettings Settings = new();
         /// <summary>Warteschlange der Dateiaufträge; null, solange die Oberfläche keine angelegt hat (z. B. in Befehlstests).</summary>
         public JobQueue? Queue;
+        /// <summary>Rückgängig-Journal (undo.jsonl im Einstellungsordner); null = nichts aufzeichnen (Einstellungen nur lesen, Befehlstests).</summary>
+        public UndoJournal? Undo;
     }
 }

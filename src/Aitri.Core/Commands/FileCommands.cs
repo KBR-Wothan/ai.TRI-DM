@@ -77,7 +77,7 @@ namespace Aitri
                 c.Ui.Notify(invalid, error: true);
                 return;
             }
-            Job job = req.Move ? new MoveJob(c.Platform, req) : new CopyJob(c.Platform, req);
+            Job job = req.Move ? new MoveJob(c.Platform, req, c.Services.Undo) : new CopyJob(c.Platform, req, c.Services.Undo);
             if (req.StartNow) queue.StartNow(job);
             else queue.Enqueue(job);
         }
@@ -115,7 +115,7 @@ namespace Aitri
             {
                 DeleteSummary all = await Task.Run(() => DeleteJob.Measure(platform.Fs, paths, CancellationToken.None));
                 if (!await c.Ui.ConfirmDeleteAsync(all, permanent: true, noRecycle: false)) return;
-                queue.Enqueue(new DeleteJob(platform, paths, permanent: true));
+                queue.Enqueue(new DeleteJob(platform, paths, permanent: true, c.Services.Undo));
                 return;
             }
             bool[] canRecycle = await Task.Run(() => paths.Select(platform.Shell.CanRecycle).ToArray());
@@ -128,8 +128,8 @@ namespace Aitri
                 if (!await c.Ui.ConfirmDeleteAsync(s, permanent: false, noRecycle: true)) return;
             }
             else if (c.Services.Settings.ConfirmRecycle && !await c.Ui.ConfirmDeleteAsync(Shallow(items), permanent: false, noRecycle: false)) return;
-            if (bin.Count > 0) queue.Enqueue(new DeleteJob(platform, bin, permanent: false));
-            if (noBin.Count > 0) queue.Enqueue(new DeleteJob(platform, noBin, permanent: true));
+            if (bin.Count > 0) queue.Enqueue(new DeleteJob(platform, bin, permanent: false, c.Services.Undo));
+            if (noBin.Count > 0) queue.Enqueue(new DeleteJob(platform, noBin, permanent: true, c.Services.Undo));
         }
 
         /// <summary>Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt.</summary>
@@ -138,20 +138,26 @@ namespace Aitri
 
         // ---- Anlegen ----
 
-        /// <summary>Name abfragen, anlegen (nicht auf dem UI-Thread), Fehler melden; sonst neu laden und den Cursor auf den neuen Eintrag setzen.</summary>
-        static async Task CreateAsync(CommandContext c, string title, Func<IFileSystem, string, string, string?> create)
+        /// <summary>
+        /// Name abfragen, anlegen (nicht auf dem UI-Thread, aufgezeichnet im Rückgängig-Journal der Dienste), Fehler melden; sonst neu laden
+        /// und den Cursor auf den neuen Eintrag setzen. Ließ sich das Journal nicht schreiben, ist der Eintrag trotzdem angelegt (Meldung).
+        /// </summary>
+        static async Task CreateAsync(CommandContext c, string title, Func<IFileSystem, string, string, UndoJournal?, Action<string>?, string?> create)
         {
             PanelTab tab = Tab(c);
             string dir = tab.Path;
             IFileSystem fs = c.Platform.Fs;
+            UndoJournal? undo = c.Services.Undo;
             string? name = await c.Ui.AskNameAsync(title, "", n => FileOps.CheckName(fs, n));
             if (string.IsNullOrEmpty(name)) return;
-            string? error = await Task.Run(() => create(fs, dir, name));
+            string? undoFailed = null;
+            string? error = await Task.Run(() => create(fs, dir, name, undo, m => undoFailed = m));
             if (error != null)
             {
                 c.Ui.Notify(error, error: true);
                 return;
             }
+            if (undoFailed != null) c.Ui.Notify(undoFailed, error: true);
             // die Ordnerüberwachung brächte den Eintrag eventuell erst etwas später: neu laden, dann auswählen
             if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
             await tab.RefreshAsync();
