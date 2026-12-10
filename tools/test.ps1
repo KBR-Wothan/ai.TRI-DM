@@ -6,6 +6,9 @@ param([string]$Filter = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dst = if ($env:AITRI_BUILD_DIR) { $env:AITRI_BUILD_DIR } else { Join-Path $env:LOCALAPPDATA 'Temp\aitri-build' }
+# Werkzeuge (Tesseract) zuerst laden bzw. pruefen; ein Fehler dort bricht die Tests ab
+& (Join-Path $PSScriptRoot 'get-tools.ps1')
+if ($LASTEXITCODE -ne 0) { exit 1 }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
 foreach ($d in 'src', 'tests', 'tools') {
@@ -16,6 +19,9 @@ foreach ($d in 'src', 'tests', 'tools') {
 foreach ($f in 'Directory.Build.props', 'README.md') {
     Copy-Item (Join-Path $root $f) $dst -Force
 }
+
+# die Tests finden Tesseract in der Kopie (ToolPaths: AITRI_TESSERACT_DIR hat Vorrang)
+$env:AITRI_TESSERACT_DIR = Join-Path $dst 'tools\tesseract'
 
 Push-Location $dst
 $failed = 0
