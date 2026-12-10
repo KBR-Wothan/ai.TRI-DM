@@ -115,13 +115,17 @@ namespace Aitri.Core.Tests
             Assert.Equal("Beleg_2025_03.pdf", New(new RenameOptions { Search = "SCAN", Replace = "Beleg" }, scan));
             Assert.Equal("Scan_2025_03.pdf", New(new RenameOptions { Search = "SCAN", Replace = "Beleg", MatchCase = true }, scan));
             Assert.Equal("Scan_2025_03.pdf", New(new RenameOptions { Search = "", Replace = "x" }, scan));
-            // nur im Namen, nicht in der Endung
-            Assert.Equal("x-Liste.pdf", New(new RenameOptions { Search = "pdf", Replace = "x" }, F("pdf-Liste.pdf")));
+            // über den ganzen Namen samt Endung: „.jpeg“ → „.jpg“; Ordner: der ganze Name
+            Assert.Equal("x-Liste.x", New(new RenameOptions { Search = "pdf", Replace = "x" }, F("pdf-Liste.pdf")));
+            Assert.Equal("Urlaub.jpg", New(new RenameOptions { Search = ".jpeg", Replace = ".jpg" }, F("Urlaub.JPEG")));
+            Assert.Equal("Urlaub-2025", New(new RenameOptions { Search = ".", Replace = "-" }, D("Urlaub.2025")));
 
-            // regulärer Ausdruck mit Gruppen
-            Assert.Equal("Scan 03-2025.pdf", New(new RenameOptions { Search = @"_(\d{4})_(\d{2})$", Replace = " $2-$1", UseRegex = true }, scan));
+            // regulärer Ausdruck mit Gruppen, auch über die Endung
+            Assert.Equal("Scan 03-2025.pdf", New(new RenameOptions { Search = @"_(\d{4})_(\d{2})\.", Replace = " $2-$1.", UseRegex = true }, scan));
             Assert.Equal("Beleg_2025_03.pdf", New(new RenameOptions { Search = "^scan", Replace = "Beleg", UseRegex = true }, scan));
             Assert.Equal("Scan_2025_03.pdf", New(new RenameOptions { Search = "^scan", Replace = "Beleg", UseRegex = true, MatchCase = true }, scan));
+            Assert.Equal("Urlaub.jpg", New(new RenameOptions { Search = @"\.jpe?g$", Replace = ".jpg", UseRegex = true }, F("Urlaub.JPEG")));
+            Assert.Equal("pdf_Scan_2025_03", New(new RenameOptions { Search = @"^(.*)\.(\w+)$", Replace = "$2_$1", UseRegex = true }, scan));
 
             // Reihenfolge: Vorlage → Suchen/Ersetzen → Groß-/Kleinschreibung
             Assert.Equal("a+.txt", New(new RenameOptions { NameTemplate = "[N]-[C]", Search = "-1", Replace = "+" }, F("a.txt")));
@@ -152,7 +156,11 @@ namespace Aitri.Core.Tests
             RenameItem r = F("rechnung MÄRZ.PDF");
             Assert.Equal("RECHNUNG MÄRZ.PDF", New(new RenameOptions { Case = CaseMode.Upper }, r));
             Assert.Equal("rechnung märz.pdf", New(new RenameOptions { Case = CaseMode.Lower }, r));
-            Assert.Equal("Rechnung märz.Pdf", New(new RenameOptions { Case = CaseMode.FirstUpper }, r));        // Name und Endung getrennt
+            Assert.Equal("Rechnung märz.pdf", New(new RenameOptions { Case = CaseMode.FirstUpper }, r));        // Endung klein
+            Assert.Equal("Rechnung.pdf", New(new RenameOptions { Case = CaseMode.FirstUpper }, F("rechnung.PDF")));
+            // getrennt wird nach dem Ersetzen: aus der Endung „.jpeg“ wird per Ersetzen „.JPG“, dann klein
+            Assert.Equal("Foto.jpg", New(new RenameOptions { Search = ".jpeg", Replace = ".JPG", Case = CaseMode.FirstUpper }, F("FOTO.jpeg")));
+            Assert.Equal(".gitignore", New(new RenameOptions { Case = CaseMode.FirstUpper }, F(".GitIgnore")));   // keine Endung
             RenameRow keep = Assert.Single(Build(new RenameOptions { Case = CaseMode.Keep }, [r]));
             Assert.Equal(("rechnung MÄRZ.PDF", RenameState.Unchanged, (string?)null), (keep.NewName, keep.State, keep.Message));
             // Ordner: der ganze Name ist der Name
@@ -160,6 +168,38 @@ namespace Aitri.Core.Tests
         }
 
         // ---------- Konflikte ----------
+
+        /// <summary>Ein leerer Name vor der Endung („.pdf“) oder ein ganz leerer Name ist ungültig – Dateien, die schon so heißen, bleiben gültig.</summary>
+        [Fact]
+        public void EmptyNamePart_Invalid()
+        {
+            string stemEmpty = L.T("Der Name vor der Endung ist leer");
+            RenameItem r = F("Rechnung.pdf");
+            foreach (RenameOptions o in new[]
+            {
+                new RenameOptions { NameTemplate = "[N5-2]" },
+                new RenameOptions { NameTemplate = "[N20-]" },
+                new RenameOptions { NameTemplate = "" },
+                new RenameOptions { Search = "Rechnung", Replace = "" },
+                new RenameOptions { Search = "^[^.]*", Replace = "", UseRegex = true },
+            })
+            {
+                RenameRow row = Assert.Single(Build(o, [r]));
+                Assert.Equal((".pdf", RenameState.Invalid, stemEmpty), (row.NewName, row.State, row.Message));
+            }
+            // ganz leer: die Meldung des Dateisystems
+            RenameRow empty = Assert.Single(Build(new RenameOptions { NameTemplate = "[N20-]", ExtTemplate = "" }, [r]));
+            Assert.Equal(("", RenameState.Invalid, Fs.ValidateName("")), (empty.NewName, empty.State, empty.Message));
+            empty = Assert.Single(Build(new RenameOptions { NameTemplate = "[N20-]" }, [D("Ordner.alt")]));
+            Assert.Equal(("", RenameState.Invalid, Fs.ValidateName("")), (empty.NewName, empty.State, empty.Message));
+            // auch von Hand gesetzt
+            Assert.Equal(RenameState.Invalid, Assert.Single(Build(new RenameOptions(), [r], Manual(("Rechnung.pdf", ".pdf")))).State);
+
+            // schon vorher nur „Punkt + Name“ (keine Endung), vor dem letzten Punkt steht etwas, oder ein Ordner: gültig
+            Assert.Equal(RenameState.Ok, Assert.Single(Build(new RenameOptions { NameTemplate = "[N]2" }, [F(".env")])).State);
+            Assert.Equal(RenameState.Ok, Assert.Single(Build(new RenameOptions { NameTemplate = ".[N]" }, [r])).State);
+            Assert.Equal(RenameState.Ok, Assert.Single(Build(new RenameOptions { NameTemplate = ".[N]" }, [D("Ordner")])).State);
+        }
 
         [Fact]
         public void Duplicate_Detected()
@@ -215,10 +255,10 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Overrides_Win()
         {
-            var o = new RenameOptions { NameTemplate = "x[C]", Search = "x", Replace = "y", Case = CaseMode.Upper };
-            IReadOnlyList<RenameRow> rows = Build(o, [F("a.txt"), F("b.txt"), F("c.txt")], Manual(("b.txt", "Handname x.txt")));
+            var o = new RenameOptions { NameTemplate = "q[C]", Search = "q", Replace = "y", Case = CaseMode.Upper };
+            IReadOnlyList<RenameRow> rows = Build(o, [F("a.txt"), F("b.txt"), F("c.txt")], Manual(("b.txt", "Handname q.txt")));
             // von Hand gesetzt: genau so (keine Vorlage, kein Ersetzen, keine Schreibweise); der Zähler zählt die Zeile trotzdem
-            Assert.Equal(new[] { "Y1.TXT", "Handname x.txt", "Y3.TXT" }, rows.Select(x => x.NewName));
+            Assert.Equal(new[] { "Y1.TXT", "Handname q.txt", "Y3.TXT" }, rows.Select(x => x.NewName));
             Assert.All(rows, x => Assert.Equal(RenameState.Ok, x.State));
 
             // auch ein von Hand gesetzter Name wird geprüft

@@ -657,3 +657,4 @@
 668	… und 1 weiteres
 669	teilweise zurückgenommen – {0} von {1} Schritten offen
 670	Diese Aktion lässt sich nicht zurücknehmen:
+671	Der Name vor der Endung ist leer

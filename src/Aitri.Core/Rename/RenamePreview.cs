@@ -22,11 +22,13 @@ namespace Aitri
     /// Vorschau des Mehrfach-Umbenennens: berechnet je Eintrag den neuen Namen und prüft auf Konflikte. Reine Rechnung, liest nichts vom
     /// Datenträger.
     /// <list type="number">
-    /// <item>Neuer Name: Namens- und Endungsvorlage (<see cref="RenameTemplate"/>) → Suchen/Ersetzen (nur im Namensteil) → Groß-/Kleinschreibung
-    /// (Name und Endung getrennt) → Name + „.“ + Endung (leere Endung: ohne Punkt). Ordner haben keine Endung (<c>[N]</c> = ganzer Name,
-    /// <c>[E]</c> leer), Dateien die nach dem letzten Punkt (nicht bei „.gitignore“). Der Zähler <c>[C]</c> folgt der Reihenfolge der Einträge.
+    /// <item>Neuer Name: Namens- und Endungsvorlage (<see cref="RenameTemplate"/>) → Name + „.“ + Endung (leere Endung: ohne Punkt) →
+    /// Suchen/Ersetzen über den ganzen Namen (so wird auch „.jpeg“ zu „.jpg“) → Groß-/Kleinschreibung, dafür am letzten Punkt wieder in Name und
+    /// Endung getrennt (FirstUpper: Name mit großem Anfang, Endung klein). Ordner haben keine Endung (<c>[N]</c> = ganzer Name, <c>[E]</c> leer),
+    /// Dateien die nach dem letzten Punkt (nicht bei „.gitignore“). Der Zähler <c>[C]</c> folgt der Reihenfolge der Einträge.
     /// Von Hand gesetzte Namen (<c>overrides</c>: Pfad → Name) gelten genau so.</item>
-    /// <item>Zustände: <see cref="RenameState.Invalid"/> (<see cref="IFileSystem.ValidateName"/>, leer, Pfad statt Name),
+    /// <item>Zustände: <see cref="RenameState.Invalid"/> (<see cref="IFileSystem.ValidateName"/>, leer, Pfad statt Name, bei Dateien auch ein
+    /// leerer Name vor der Endung wie „.pdf“ – außer der Eintrag hieß schon so, z. B. „.gitignore“),
     /// <see cref="RenameState.Duplicate"/> (gleicher Zielpfad nach <see cref="IFileSystem.NameComparer"/>, auch mit einer Zeile, die ihren Namen
     /// behält), <see cref="RenameState.Exists"/> (<c>existsInFolder</c> meldet den Zielpfad und er gehört keiner umbenannten Zeile – Tausch und
     /// Ringe sind also kein Konflikt). Nur andere Groß-/Kleinschreibung ist Ok.</item>
@@ -79,8 +81,13 @@ namespace Aitri
                 string old = FsPath.Name(items[i].Path);
                 bool changed = !string.Equals(old, names[i], StringComparison.Ordinal);
                 string? dir = FsPath.Parent(items[i].Path);
+                bool isDir = items[i].Entry.IsDir;
                 if (messages[i] == null && changed)
-                    messages[i] = dir == null ? L.T("Ein Laufwerk kann nicht umbenannt werden.") : FileOps.CheckName(fs, names[i]);
+                {
+                    messages[i] = dir == null ? L.T("Ein Laufwerk kann nicht umbenannt werden.")
+                        : FileOps.CheckName(fs, names[i])
+                        ?? (OnlyExtension(names[i], isDir) && !OnlyExtension(old, isDir) ? L.T("Der Name vor der Endung ist leer") : null);
+                }
                 states[i] = messages[i] != null ? RenameState.Invalid : changed ? RenameState.Ok : RenameState.Unchanged;
                 targets[i] = FsPath.Normalize(dir == null ? items[i].Path : FsPath.Combine(dir, names[i]));
                 if (changed) renamedFrom.Add(FsPath.Normalize(items[i].Path));
@@ -140,37 +147,57 @@ namespace Aitri
             }
         }
 
-        /// <summary>Neuer Name einer Zeile nach Vorlage, Suchen/Ersetzen und Schreibweise.</summary>
+        /// <summary>Neuer Name einer Zeile nach Vorlage, Suchen/Ersetzen (über den ganzen Namen) und Schreibweise.</summary>
         static string Compose(RenameItem item, int position, RenameOptions o, RenameTemplate nameTemplate, RenameTemplate extTemplate, Regex? regex)
         {
             string old = FsPath.Name(item.Path);
-            int dot = item.Entry.IsDir ? -1 : old.LastIndexOf('.');
-            bool hasExt = dot > 0 && dot < old.Length - 1;
+            bool isDir = item.Entry.IsDir;
+            int dot = ExtensionDot(old, isDir);
             long counter = o.CounterStart + (long)position * o.CounterStep;
             int digits = Math.Clamp(o.CounterDigits, 1, 20);
             var values = new RenameTemplate.Values(
-                hasExt ? old.Substring(0, dot) : old,
-                hasExt ? old.Substring(dot + 1) : "",
+                dot > 0 ? old.Substring(0, dot) : old,
+                dot > 0 ? old.Substring(dot + 1) : "",
                 counter.ToString("D" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture),
                 DateTime.SpecifyKind(item.Entry.ModifiedUtc, DateTimeKind.Utc).ToLocalTime(),
                 o.DateFormat ?? "",
                 o.TimeFormat ?? "");
 
             string name = nameTemplate.Expand(values), ext = extTemplate.Expand(values);
-            if (regex != null) name = regex.Replace(name, o.Replace ?? "");
+            string full = ext.Length == 0 ? name : name + "." + ext;
+            if (regex != null) full = regex.Replace(full, o.Replace ?? "");
             else if (!string.IsNullOrEmpty(o.Search))
-                name = name.Replace(o.Search, o.Replace ?? "", o.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
-            name = ApplyCase(name, o.Case);
-            ext = ApplyCase(ext, o.Case);
-            return ext.Length == 0 ? name : name + "." + ext;
+                full = full.Replace(o.Search, o.Replace ?? "", o.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            return ApplyCase(full, o.Case, isDir);
         }
 
-        static string ApplyCase(string s, CaseMode mode) => mode switch
+        /// <summary>Stelle des Punkts vor der Endung; -1 ohne Endung (Ordner, kein Punkt, „.gitignore“, Punkt am Ende).</summary>
+        static int ExtensionDot(string name, bool isDir)
         {
-            CaseMode.Upper => s.ToUpperInvariant(),
-            CaseMode.Lower => s.ToLowerInvariant(),
-            CaseMode.FirstUpper => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant(),
-            _ => s,
-        };
+            int dot = isDir ? -1 : name.LastIndexOf('.');
+            return dot > 0 && dot < name.Length - 1 ? dot : -1;
+        }
+
+        /// <summary>Datei, deren Name nur aus Punkt und Endung besteht („.pdf“): vor der Endung steht nichts.</summary>
+        static bool OnlyExtension(string name, bool isDir) => !isDir && name.Length > 1 && name[0] == '.' && name.IndexOf('.', 1) < 0;
+
+        /// <summary>Schreibweise des ganzen Namens; FirstUpper trennt am Punkt vor der Endung: Name mit großem Anfang, Endung klein.</summary>
+        static string ApplyCase(string s, CaseMode mode, bool isDir)
+        {
+            switch (mode)
+            {
+                case CaseMode.Upper:
+                    return s.ToUpperInvariant();
+                case CaseMode.Lower:
+                    return s.ToLowerInvariant();
+                case CaseMode.FirstUpper:
+                    int dot = ExtensionDot(s, isDir);
+                    return dot < 0 ? FirstUpper(s) : FirstUpper(s.Substring(0, dot)) + s.Substring(dot).ToLowerInvariant();
+                default:
+                    return s;
+            }
+        }
+
+        static string FirstUpper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant();
     }
 }

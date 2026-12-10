@@ -222,6 +222,112 @@ namespace Aitri.Core.Tests
             Assert.Contains(Path.Combine(e.W, "a.txt"), problem);
         }
 
+        /// <summary>Review Focus 2: Abbruch mitten im Lauf (zwei Einträge stehen schon am Ziel) – alles zurück, nichts aufgezeichnet.</summary>
+        [Fact]
+        public async Task Cancel_MidRun_RestoresOriginalNames()
+        {
+            var faulty = new FaultyFileSystem(WinFs);
+            using var e = new Env(faulty);
+            e.Files("a.txt", "b.txt", "c.txt", "d.txt");
+            string[] before = e.State();
+            var job = new RenameJob(e.P, e.Plan(("a.txt", "b.txt"), ("b.txt", "c.txt"), ("c.txt", "a.txt"), ("d.txt", "e.txt")), e.J);
+            var queue = new JobQueue(new ScriptedPrompt(), TimeSpan.FromMilliseconds(100));
+            int renames = 0;
+            // 3 Zwischennamen, a→b, beim 5. Umbenennen (b→c) wird abgebrochen
+            faulty.BeforeCall = (method, _) =>
+            {
+                if (method == nameof(IFileSystem.Rename) && ++renames == 5) queue.Cancel(job);
+            };
+            queue.Enqueue(job);
+            await job.Completion.WaitAsync(Timeout, Ct);
+
+            Assert.Equal(JobState.Cancelled, job.State);
+            Assert.Equal(before, e.State());
+            Assert.Empty(Leftovers(e.W));
+            Assert.Empty(job.Issues);
+            Assert.Empty(e.J.Recent());
+            Assert.Equal(5 + 5, renames);                                                                  // 5 vorwärts, 5 zurück
+        }
+
+        /// <summary>
+        /// Eine unerwartete Ausnahme beim Zurücksetzen: die übrigen Schritte werden trotzdem zurückgenommen, liegengebliebene Einträge stehen in
+        /// den Issues, die Ausnahme beendet den Auftrag danach (Failed). Verloren geht nichts.
+        /// </summary>
+        [Fact]
+        public async Task Rollback_UnexpectedError_RestoresRest_NamesStranded()
+        {
+            var faulty = new FaultyFileSystem(WinFs);
+            using var e = new Env(faulty);
+            e.Files("x.txt", "a.txt", "b.txt");
+            IReadOnlyList<RenameRow> rows = e.Plan(("x.txt", "y.txt"), ("a.txt", "b.txt"), ("b.txt", "a.txt"));
+            // 1–2 Zwischennamen für a und b, 3 x→y, 4 a→b, 5 b→a scheitert; zurück: 6 b→Zwischenname wirft unerwartet, 7 y→x klappt,
+            // 8 Zwischenname von b → b scheitert (b.txt ist belegt)
+            int start = faulty.Calls(nameof(IFileSystem.Rename)), renames = 0;
+            faulty.FailAt(nameof(IFileSystem.Rename), start + 5, FsError.InUse);
+            faulty.BeforeCall = (method, _) =>
+            {
+                if (method == nameof(IFileSystem.Rename) && ++renames == 6) throw new InvalidOperationException("Testfehler beim Zurücksetzen");
+            };
+            var prompt = new ScriptedPrompt();
+            Job job = await Run(new RenameJob(e.P, rows, e.J), prompt);
+
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.Empty(prompt.Errors);
+            Assert.Equal(8, renames);
+            Assert.Equal("x.txt", File.ReadAllText(Path.Combine(e.W, "x.txt")));                          // der Rest ist zurückgenommen
+            Assert.False(File.Exists(Path.Combine(e.W, "y.txt")));
+            string stranded = Assert.Single(Leftovers(e.W));
+            Assert.Equal("b.txt", File.ReadAllText(stranded));
+            Assert.Equal("a.txt", File.ReadAllText(Path.Combine(e.W, "b.txt")));
+            Assert.Contains(job.Issues, i => i.Path == stranded && i.Message == L.F("Konnte nicht zurückbenannt werden – ursprünglicher Name: {0}", "b.txt"));
+            Assert.Contains(job.Issues, i => i.Path == Path.Combine(e.W, "b.txt")
+                && i.Message == L.F("Konnte nicht zurückbenannt werden – ursprünglicher Name: {0}", "a.txt"));
+        }
+
+        /// <summary>
+        /// Review Focus 2 beim Rückgängigmachen: scheitert der gemeinsame Lauf, kommt alles auf den Stand davor zurück, die Aktion bleibt offen;
+        /// scheitert auch das Zurücksetzen, bleibt ein Eintrag unter dem Zwischennamen – mit Issue, nichts verloren, die Aktion bleibt offen.
+        /// </summary>
+        [Fact]
+        public async Task Undo_BatchFails_NothingLost_ActionStaysOpen()
+        {
+            var faulty = new FaultyFileSystem(WinFs);
+            using var e = new Env(faulty);
+            e.Files("a.txt", "b.txt", "r1.txt", "r2.txt", "r3.txt");
+            string[] contents = e.State().Select(s => s.Split('=')[1]).Order(StringComparer.Ordinal).ToArray();
+            await Run(new RenameJob(e.P, e.Plan(("a.txt", "b.txt"), ("b.txt", "a.txt"), ("r1.txt", "r2.txt"), ("r2.txt", "r3.txt"), ("r3.txt", "r1.txt")), e.J));
+            string[] renamed = e.State();
+            UndoAction act = e.J.LatestOpen()!;
+
+            // Rücknahme: 5 Zwischennamen, b→a, a→b scheitert (7.) → alle zurück auf den Stand nach dem Umbenennen, Rückfrage: Überspringen
+            int start = faulty.Calls(nameof(IFileSystem.Rename));
+            faulty.FailAt(nameof(IFileSystem.Rename), start + 7, FsError.InUse);
+            var prompt = new ScriptedPrompt().Error(ErrorAnswer.Skip);
+            Job undo = await Run(new UndoJob(e.P, e.J, act), prompt);
+
+            Assert.Equal(JobState.DoneWithIssues, undo.State);
+            Assert.Single(prompt.Errors);
+            Assert.Equal(renamed, e.State());
+            Assert.Empty(Leftovers(e.W));
+            var (open, undone) = Assert.Single(e.J.Recent());
+            Assert.Equal((act.Id, false), (open.Id, undone));
+            Assert.Empty(open.UndoneSteps);
+
+            // auch das Zurücksetzen scheitert (8.): keine Rückfrage, ein Eintrag unter dem Zwischennamen, alle Inhalte noch da
+            start = faulty.Calls(nameof(IFileSystem.Rename));
+            faulty.FailAt(nameof(IFileSystem.Rename), start + 7, FsError.InUse);
+            faulty.FailAt(nameof(IFileSystem.Rename), start + 8, FsError.InUse);
+            prompt = new ScriptedPrompt();
+            undo = await Run(new UndoJob(e.P, e.J, e.J.LatestOpen()!), prompt);
+
+            Assert.Equal(JobState.DoneWithIssues, undo.State);
+            Assert.Empty(prompt.Errors);
+            string stranded = Assert.Single(Leftovers(e.W));
+            Assert.Equal(contents, e.State().Select(s => s.Split('=')[1]).Order(StringComparer.Ordinal));
+            Assert.Contains(undo.Issues, i => i.Path == stranded && i.Message.StartsWith(L.F("Konnte nicht zurückbenannt werden – ursprünglicher Name: {0}", "")));
+            Assert.Equal(act.Id, e.J.LatestOpen()?.Id);                                                    // bleibt offen
+        }
+
         [Fact]
         public void ConflictRows_JobRefuses()
         {
