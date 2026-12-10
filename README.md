@@ -153,6 +153,10 @@ Datei und in keinem Export.
 - Das Journal bleibt über einen **Neustart** erhalten. Hat sich seit der Aktion etwas geändert – eine Datei bearbeitet, umbenannt oder
   gelöscht, der alte Ort inzwischen belegt, das Element nicht mehr im Papierkorb, kein Papierkorb vorhanden –, nimmt ai.TRI **nichts**
   zurück und nennt jeden Grund.
+- Bei einem kopierten, neu angelegten oder verschobenen **Ordner** merkt sich ai.TRI auch seinen Inhalt (Zahl der Dateien und
+  Unterordner, Gesamtgröße, jüngste Änderungszeit). Wurde darin seither etwas geändert – auch tief in einem Unterordner –, gilt der
+  Ordner als „seither verändert“, und nichts wird zurückgenommen; neue Arbeit wandert so nie unbemerkt mit in den Papierkorb oder an den
+  alten Ort. (Eine Änderung, die all diese Werte gleich lässt, bleibt unbemerkt.)
 - Scheitert eine Rücknahme mittendrin (z. B. eine Datei ist gesperrt), bleibt der Rest offen: der Verlauf zeigt „teilweise
   zurückgenommen – n von m Schritten offen“, ein weiteres Strg+Z nimmt den Rest zurück.
 
