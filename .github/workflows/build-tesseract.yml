@@ -1,0 +1,424 @@
+# Baut tesseract.exe statisch mit vcpkg und legt sie als eigene Werkzeug-Release an, getrennt von den ai.TRI-Versionen.
+# Ausgelöst nur durch das Hochladen eines Tags tools-tesseract-<Version> (Neubau derselben Version: tools-tesseract-<Version>-r2 ...),
+# nie durch normale Pushes oder Pull Requests. Jede Prüfung bricht den Lauf ab; die Release entsteht erst, wenn alle bestanden sind.
+# tools/get-tools.ps1 lädt das Paket später, prüft es über SHA-256 und legt es nach tools/tesseract.
+name: Tesseract-Werkzeug bauen
+
+on:
+  push:
+    tags:
+      - 'tools-tesseract-*'
+
+permissions:
+  contents: write # nur für "gh release create"
+
+env:
+  # Feste Stände (über die GitHub-API geprüft am 2026-12-10)
+  # microsoft/vcpkg "[tesseract] Update to 5.5.5 (#55340)": Port tesseract 5.5.5, curl und libarchive sind dort abwählbare Features
+  VCPKG_COMMIT: ce8bee37fe721f950c78224cda5983aef6626ad5
+  # triplets/community: x64, Visual-C++-Laufzeit und Bibliotheken statisch, nur Release
+  VCPKG_TRIPLET: x64-windows-static-release
+  # Sprachdaten: deu und eng aus tessdata_best, osd aus tessdata (Blob-Kennungen je Datei im Schritt "Sprachdaten holen")
+  TESSDATA_BEST_COMMIT: e12c65a915945e4c28e237a9b52bc4a8f39a0cec
+  TESSDATA_COMMIT: ced78752cc61322fb554c280d13360b35b8684e4
+  # kurze, neutrale Pfade auf D:, damit keine Pfade unter C:\Users\ in die exe geraten
+  VCPKG_ROOT: 'D:\v'
+  VCPKG_DISABLE_METRICS: '1'
+  # kein Binär-Cache: jeder Lauf baut alles frisch aus den Quellen
+  VCPKG_BINARY_SOURCES: clear
+
+jobs:
+  build:
+    name: tesseract.exe bauen, prüfen und veröffentlichen
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tag prüfen, Arbeitsordner anlegen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { throw "Kein Tag-Lauf ($env:GITHUB_REF)." }
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^tools-tesseract-(\d+\.\d+\.\d+)(-r\d+)?$') {
+              throw "Der Tag '$tag' hat nicht die Form tools-tesseract-<Version> oder tools-tesseract-<Version>-r<N>."
+          }
+          $version = $Matches[1]
+          if (-not (Test-Path 'D:\')) { throw 'Laufwerk D: fehlt auf dem Runner.' }
+          foreach ($dir in 'D:\b', 'D:\i', 'D:\t') {
+              New-Item -ItemType Directory -Force -Path $dir | Out-Null
+              if (Get-ChildItem -LiteralPath $dir -Force) { throw "$dir ist nicht leer." }
+          }
+          if (Test-Path 'D:\v') { throw 'D:\v gibt es schon.' }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "TS_TAG=$tag", "TS_VERSION=$version", 'TEMP=D:\t', 'TMP=D:\t'
+          Write-Host "Tag $tag -> Tesseract $version"
+
+      - name: vcpkg holen und Version abgleichen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git init --quiet 'D:\v'
+          git -C 'D:\v' remote add origin https://github.com/microsoft/vcpkg.git
+          git -C 'D:\v' fetch --quiet --depth 1 origin $env:VCPKG_COMMIT
+          git -C 'D:\v' -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
+          $head = git -C 'D:\v' rev-parse HEAD
+          if ($head -ne $env:VCPKG_COMMIT) { throw "vcpkg steht auf $head statt auf $env:VCPKG_COMMIT." }
+          $port = Get-Content -Raw -LiteralPath 'D:\v\ports\tesseract\vcpkg.json' | ConvertFrom-Json
+          if ($port.version -ne $env:TS_VERSION) {
+              throw "Der Tag nennt Tesseract $env:TS_VERSION, der Port tesseract im festgelegten vcpkg-Stand hat Version '$($port.version)'."
+          }
+          if (-not (Test-Path -LiteralPath "D:\v\triplets\community\$env:VCPKG_TRIPLET.cmake")) {
+              throw "Triplet $env:VCPKG_TRIPLET fehlt im festgelegten vcpkg-Stand."
+          }
+          & 'D:\v\bootstrap-vcpkg.bat' -disableMetrics
+          $tool = ([string](@(& 'D:\v\vcpkg.exe' version) | Select-Object -First 1)).Trim()
+          Write-Host "vcpkg $head, Port tesseract $($port.version), $tool"
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "TS_VCPKG_TOOL=$tool"
+
+      - name: Tesseract bauen
+        working-directory: 'D:\v'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          # ohne libcurl, libarchive, Trainingswerkzeuge und OpenMP; [core] schaltet die Standard-Features ab (auch bei leptonica,
+          # das tesseract sonst mit gif/openjpeg/webp anfordern würde)
+          & 'D:\v\vcpkg.exe' install 'tesseract[core]' 'leptonica[core]' 'tiff[core]' --triplet $env:VCPKG_TRIPLET `
+              '--x-buildtrees-root=D:\b' '--x-install-root=D:\i' --disable-metrics
+
+      - name: Ports und Lizenzen prüfen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $triplet = $env:VCPKG_TRIPLET
+          $pkg = 'D:\t\paket'
+          New-Item -ItemType Directory -Force -Path "$pkg\licenses", "$pkg\tessdata" | Out-Null
+
+          # installierte Ports des Ziel-Triplets (Werkzeuge des Host-Triplets wie vcpkg-cmake werden nicht ausgeliefert)
+          $json = @(& 'D:\v\vcpkg.exe' list --x-json '--x-install-root=D:\i') -join "`n"
+          $start = $json.IndexOf('{')
+          if ($start -lt 0) { throw "vcpkg list --x-json lieferte kein JSON: $json" }
+          $installed = $json.Substring($start) | ConvertFrom-Json -AsHashtable
+          $ports = @($installed.Values | Where-Object { $_.triplet -eq $triplet } | Sort-Object { $_.package_name })
+          if ($ports.Count -eq 0) { throw "vcpkg list nennt keine Ports für $triplet." }
+          $names = @($ports | ForEach-Object { $_.package_name })
+          Write-Host "Ports ($triplet): $($names -join ', ')"
+          foreach ($need in 'tesseract', 'leptonica', 'libjpeg-turbo', 'libpng', 'tiff', 'zlib') {
+              if ($names -cnotcontains $need) { throw "Port $need fehlt." }
+          }
+          foreach ($forbidden in 'curl', 'libarchive') {
+              if ($names -contains $forbidden) { throw "Port $forbidden ist mitgebaut worden - er soll nicht in tesseract.exe." }
+          }
+          foreach ($p in $ports | Where-Object { $_.package_name -in 'tesseract', 'leptonica', 'tiff' }) {
+              if (@($p.features).Count -gt 0) { throw "$($p.package_name) wurde mit Features gebaut: $(@($p.features) -join ', ') (erwartet: [core])." }
+          }
+
+          # Lizenzen: Kennungen aus den SPDX-Angaben, die vcpkg je Port schreibt (share/<port>/vcpkg.spdx.json, licenseConcluded)
+          $allowed = 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'MIT', 'Zlib', 'libpng-2.0', 'Libpng', 'libtiff', 'IJG'
+          # Ports, deren vcpkg-Rezept keine SPDX-Kennung angibt ("license": null -> LicenseRef-vcpkg-null): Der Lizenztext wurde von
+          # Hand geprüft und ist über SHA-256 festgelegt. leptonica 1.87.0, leptonica-license.txt: BSD-Lizenz mit zwei Bedingungen
+          # (BSD-2-Clause; "Leptonica" als Rechteinhaber, Haftungsausschluss minimal anders formuliert). Ein anderer Text bricht ab.
+          $reviewed = @{
+              'leptonica' = @{
+                  Sha256  = '87829abb5bbb00b55a107365da89e9a33f86c4250169e5a1e5588505be7d5806'
+                  License = 'BSD-2-Clause (Leptonica-Lizenztext von Hand geprüft, SHA-256 festgelegt)'
+              }
+          }
+          $problems = [System.Collections.Generic.List[string]]::new()
+          $lines = [System.Collections.Generic.List[string]]::new()
+          foreach ($p in $ports) {
+              $name = $p.package_name
+              $share = "D:\i\$triplet\share\$name"
+              $copyright = Join-Path $share 'copyright'
+              $spdxFile = Join-Path $share 'vcpkg.spdx.json'
+              if (-not (Test-Path -LiteralPath $copyright -PathType Leaf) -or (Get-Item -LiteralPath $copyright).Length -eq 0) {
+                  $problems.Add("${name}: keine Lizenzdatei share/$name/copyright"); continue
+              }
+              if (-not (Test-Path -LiteralPath $spdxFile -PathType Leaf)) {
+                  $problems.Add("${name}: keine SPDX-Angaben share/$name/vcpkg.spdx.json"); continue
+              }
+              $spdx = Get-Content -Raw -LiteralPath $spdxFile | ConvertFrom-Json
+              $portEntry = @($spdx.packages | Where-Object { $_.SPDXID -eq 'SPDXRef-port' })
+              if ($portEntry.Count -ne 1) { $problems.Add("${name}: SPDX-Angaben ohne Eintrag SPDXRef-port"); continue }
+              $expr = [string]$portEntry[0].licenseConcluded
+              $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $copyright).Hash.ToLowerInvariant()
+              if ($reviewed.ContainsKey($name) -and $expr -in 'LicenseRef-vcpkg-null', 'NOASSERTION') {
+                  if ($hash -ne $reviewed[$name].Sha256) {
+                      $problems.Add("${name}: SPDX '$expr', und share/$name/copyright weicht vom geprüften Text ab (SHA-256 $hash)")
+                      continue
+                  }
+                  $shown = $reviewed[$name].License
+              } else {
+                  # Kennungen dürfen nur mit AND/OR verbunden sein (WITH, LicenseRef-..., NOASSERTION usw. sind nicht erlaubt)
+                  $tokens = @($expr -split '[\s()]+' | Where-Object { $_ })
+                  $bad = @($tokens | Where-Object { $_ -cnotin 'AND', 'OR' -and $_ -notin $allowed })
+                  if ($tokens.Count -eq 0 -or $bad.Count -gt 0) {
+                      $problems.Add("${name}: Lizenz '$expr' steht nicht in der erlaubten Liste ($($allowed -join ', '))"); continue
+                  }
+                  $shown = $expr
+              }
+              Copy-Item -LiteralPath $copyright -Destination "$pkg\licenses\$name-copyright.txt"
+              $portVersion = if ([int]$p.port_version -gt 0) { "$($p.version)#$($p.port_version)" } else { $p.version }
+              $lines.Add("  $name $portVersion - $shown")
+              Write-Host "Lizenz ${name}: $shown (copyright SHA-256 $hash)"
+          }
+          if ($problems.Count -gt 0) {
+              $problems | ForEach-Object { Write-Host "::error::$_" }
+              throw "$($problems.Count) Port(s) mit nicht erlaubter oder fehlender Lizenzangabe - Lauf abgebrochen, bitte den User fragen."
+          }
+          Set-Content -LiteralPath 'D:\t\ports.txt' -Value $lines -Encoding utf8NoBOM
+
+      - name: tesseract.exe prüfen (nur Windows-Systembibliotheken)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $built = "D:\i\$env:VCPKG_TRIPLET\tools\tesseract\tesseract.exe"
+          if (-not (Test-Path -LiteralPath $built -PathType Leaf)) { throw "$built fehlt." }
+          Get-ChildItem -LiteralPath (Split-Path $built) | ForEach-Object { Write-Host "  $($_.Name) $($_.Length)" }
+          $exe = 'D:\t\paket\tesseract.exe'
+          Copy-Item -LiteralPath $built -Destination $exe
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)[0]
+          if (-not $vs) { throw 'Visual Studio mit den C++-Werkzeugen für x64 nicht gefunden (vswhere).' }
+          $vsVersion = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion)[0]
+          $msvc = (Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') | Select-Object -First 1).Trim()
+          $dumpbin = Join-Path $vs "VC\Tools\MSVC\$msvc\bin\Hostx64\x64\dumpbin.exe"
+          if (-not (Test-Path -LiteralPath $dumpbin -PathType Leaf)) { throw "dumpbin nicht gefunden ($dumpbin)." }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "TS_MSVC=MSVC $msvc (Visual Studio $vsVersion)"
+
+          $out = @(& $dumpbin /nologo /dependents $exe)
+          $out | ForEach-Object { Write-Host $_ }
+          $dlls = @($out | ForEach-Object { if ($_ -match '^\s+(\S+\.dll)\s*$') { $Matches[1] } })
+          if (-not ($dlls | Where-Object { $_ -ieq 'kernel32.dll' })) { throw 'dumpbin-Ausgabe ohne KERNEL32.dll - Ausgabe nicht verstanden.' }
+          # DLLs, die mit Windows ausgeliefert werden; alles andere (VCRUNTIME*, MSVCP*, api-ms-win-crt-*, ucrtbase, vcomp*,
+          # Fremdbibliotheken) bricht ab - die Laufzeit von Visual C++ muss statisch gelinkt sein
+          $system = 'kernel32.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll', 'shell32.dll', 'ole32.dll', 'oleaut32.dll',
+              'ws2_32.dll', 'bcrypt.dll', 'crypt32.dll', 'shlwapi.dll', 'comdlg32.dll', 'comctl32.dll', 'winmm.dll', 'version.dll',
+              'ntdll.dll', 'rpcrt4.dll', 'secur32.dll', 'iphlpapi.dll', 'userenv.dll', 'psapi.dll'
+          $bad = @($dlls | Where-Object { $_ -notin $system -and $_ -notmatch '^api-ms-win-core-' })
+          if ($bad.Count -gt 0) {
+              throw "tesseract.exe braucht DLLs, die nicht zu Windows gehören: $($bad -join ', ')"
+          }
+          Write-Host "Abhängigkeiten: $($dlls -join ', ') - nur Windows-Systembibliotheken."
+
+      - name: Sprachdaten holen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pkg = 'D:\t\paket'
+          # Je Datei die Blob-Kennung im festgelegten Commit (git ls-tree). git prüft beim Holen jeden Inhalt gegen den Commit;
+          # danach wird jede Datei hier noch einmal gegen ihre Kennung geprüft. Geholt werden nur diese Dateien (die Repositories
+          # sind mehrere GB groß): Commit ohne Inhalte, dann ein Checkout, der nur die genannten Dateien enthält.
+          $sources = @(
+              @{ Repo = 'tesseract-ocr/tessdata_best'; Commit = $env:TESSDATA_BEST_COMMIT; Dir = 'D:\t\tessdata_best'
+                 License = 'tessdata_best-LICENSE.txt'
+                 Files = [ordered]@{
+                     'deu.traineddata' = '6dd654880db617f3edfa00bc2ed9c9e3107b8fd0'
+                     'eng.traineddata' = '176dc3220de7db34d3b3aecbfa42043a6038348b'
+                     'LICENSE'         = 'd9a10c0d8e868ebf8da0b3dc95bb0be634c34bfe'
+                 } },
+              @{ Repo = 'tesseract-ocr/tessdata'; Commit = $env:TESSDATA_COMMIT; Dir = 'D:\t\tessdata'
+                 License = 'tessdata-LICENSE.txt'
+                 Files = [ordered]@{
+                     'osd.traineddata' = '183644aa5754fd5be0eaad08dc35d3cd68ccd8e4'
+                     'LICENSE'         = 'd645695673349e3947e8e5ae42332d0ac3164cd7'
+                 } }
+          )
+          $lines = [System.Collections.Generic.List[string]]::new()
+          foreach ($s in $sources) {
+              $dir = $s.Dir
+              $files = @($s.Files.Keys)
+              git init --quiet $dir
+              git -C $dir config core.autocrlf false
+              git -C $dir config maintenance.auto false
+              git -C $dir config core.sparseCheckout true
+              New-Item -ItemType Directory -Force -Path (Join-Path $dir '.git\info') | Out-Null
+              [IO.File]::WriteAllText((Join-Path $dir '.git\info\sparse-checkout'), ((@($files | ForEach-Object { "/$_" }) -join "`n") + "`n"))
+              git -C $dir remote add origin "https://github.com/$($s.Repo).git"
+              git -C $dir fetch --quiet --depth 1 --filter=blob:none origin $s.Commit
+              git -C $dir -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
+              $head = git -C $dir rev-parse HEAD
+              if ($head -ne $s.Commit) { throw "$($s.Repo) steht auf $head statt auf $($s.Commit)." }
+              foreach ($f in $files) {
+                  $path = Join-Path $dir $f
+                  $inTree = git -C $dir rev-parse "$($s.Commit):$f"
+                  $onDisk = git -C $dir hash-object --no-filters -- $path
+                  if ($inTree -ne $s.Files[$f] -or $onDisk -ne $s.Files[$f]) {
+                      throw "$($s.Repo)/${f}: Blob $inTree, Datei $onDisk, erwartet $($s.Files[$f])."
+                  }
+                  if ($f -eq 'LICENSE') {
+                      $text = Get-Content -Raw -LiteralPath $path
+                      if ($text -notmatch 'Apache License' -or $text -notmatch 'Version 2\.0') { throw "$($s.Repo)/LICENSE ist nicht die Apache-2.0-Lizenz." }
+                      Copy-Item -LiteralPath $path -Destination "$pkg\licenses\$($s.License)"
+                      continue
+                  }
+                  Copy-Item -LiteralPath $path -Destination "$pkg\tessdata\$f"
+                  $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
+                  $size = (Get-Item -LiteralPath $path).Length
+                  $line = "  tessdata/$f - $($s.Repo)@$($s.Commit), Blob $($s.Files[$f]), $size Byte, SHA-256 $sha"
+                  $lines.Add($line)
+                  Write-Host $line
+              }
+          }
+          Set-Content -LiteralPath 'D:\t\tessdata.txt' -Value $lines -Encoding utf8NoBOM
+
+      - name: Probebild um 90 Grad drehen
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Drawing
+          New-Item -ItemType Directory -Force -Path 'D:\t\probe' | Out-Null
+          $source = Join-Path $env:GITHUB_WORKSPACE 'tools\tesseract-probe.png'
+          $image = [System.Drawing.Image]::FromFile($source)
+          try { $bitmap = New-Object System.Drawing.Bitmap($image) } finally { $image.Dispose() }
+          try {
+              $bitmap.RotateFlip([System.Drawing.RotateFlipType]::Rotate90FlipNone)
+              $bitmap.SetResolution(300, 300)
+              $bitmap.Save('D:\t\probe\probe-90.png', [System.Drawing.Imaging.ImageFormat]::Png)
+              Write-Host "Gedrehte Probe: $($bitmap.Width) x $($bitmap.Height)"
+          } finally { $bitmap.Dispose() }
+
+      - name: Tesseract testen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { } # nur für die Anzeige der Umlaute
+          $exe = 'D:\t\paket\tesseract.exe'
+          $tessdata = 'D:\t\paket\tessdata'
+
+          $version = @(& $exe --version)
+          $version | ForEach-Object { Write-Host $_ }
+          if ($version.Count -eq 0 -or $version[0] -notmatch '^tesseract v?(\S+)') { throw 'tesseract --version nennt keine Version.' }
+          if ($Matches[1] -ne $env:TS_VERSION) { throw "tesseract --version nennt $($Matches[1]), erwartet $env:TS_VERSION." }
+          $unwanted = @($version | Where-Object { $_ -match 'libcurl|libarchive|OpenMP' })
+          if ($unwanted.Count -gt 0) { throw "tesseract enthält, was nicht hinein soll: $($unwanted -join ' | ')" }
+
+          $langs = @(& $exe --list-langs --tessdata-dir $tessdata | ForEach-Object { $_.Trim() })
+          $langs | ForEach-Object { Write-Host $_ }
+          foreach ($lang in 'deu', 'eng', 'osd') {
+              if ($langs -cnotcontains $lang) { throw "--list-langs nennt '$lang' nicht." }
+          }
+
+          $probe = Join-Path $env:GITHUB_WORKSPACE 'tools\tesseract-probe.png'
+          $text = @(& $exe $probe stdout --dpi 300 -l deu --tessdata-dir $tessdata) -join "`n"
+          Write-Host $text
+          if (-not $text.Contains('Probe 123')) { throw 'Die Erkennung der Probe enthält "Probe 123" nicht.' }
+
+          # Lageerkennung braucht das Modell der alten Engine: -l osd (osd.traineddata aus tessdata)
+          & $exe 'D:\t\probe\probe-90.png' 'D:\t\probe\lage' --psm 0 --dpi 300 -l osd --tessdata-dir $tessdata
+          if (-not (Test-Path -LiteralPath 'D:\t\probe\lage.osd' -PathType Leaf)) { throw '--psm 0 hat keine .osd-Datei geschrieben.' }
+          $osd = Get-Content -Raw -LiteralPath 'D:\t\probe\lage.osd'
+          Write-Host $osd
+          if ($osd -notmatch '(?m)^Rotate:\s*(\d+)\s*$') { throw 'Die .osd-Datei enthält keine Zeile "Rotate:".' }
+          if ([int]$Matches[1] -eq 0) { throw 'Die Lageerkennung meldet für die um 90 Grad gedrehte Probe keine Drehung.' }
+          Write-Host "Lageerkennung: Rotate $($Matches[1])"
+
+      - name: Paket packen und prüfen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pkg = 'D:\t\paket'
+          $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath "$pkg\tesseract.exe").Hash.ToLowerInvariant()
+          $run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $info = @(
+              "Tag: $env:TS_TAG"
+              "Tesseract: $env:TS_VERSION"
+              "Gebaut: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+              "Workflow-Lauf: $run"
+              "Commit (ai.TRI-DM): $env:GITHUB_SHA"
+              "vcpkg-Commit: $env:VCPKG_COMMIT"
+              "vcpkg-Programm: $env:TS_VCPKG_TOOL"
+              "Triplet: $env:VCPKG_TRIPLET"
+              "Compiler: $env:TS_MSVC"
+              "Runner: windows-2025, Abbild $env:ImageVersion"
+              "tesseract.exe SHA-256: $exeHash"
+              ''
+              'Ports (statisch in tesseract.exe, Lizenzen in licenses/<port>-copyright.txt):'
+          ) + @(Get-Content -LiteralPath 'D:\t\ports.txt') + @(
+              ''
+              'Sprachdaten (Lizenz Apache-2.0, licenses/tessdata_best-LICENSE.txt und licenses/tessdata-LICENSE.txt):'
+          ) + @(Get-Content -LiteralPath 'D:\t\tessdata.txt')
+          [IO.File]::WriteAllText("$pkg\VERSION.txt", (($info -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+          Get-Content -LiteralPath "$pkg\VERSION.txt" | ForEach-Object { Write-Host $_ }
+
+          # Vollständigkeit
+          $expected = 'tesseract.exe', 'VERSION.txt', 'tessdata/deu.traineddata', 'tessdata/eng.traineddata', 'tessdata/osd.traineddata',
+              'licenses/tessdata-LICENSE.txt', 'licenses/tessdata_best-LICENSE.txt', 'licenses/tesseract-copyright.txt',
+              'licenses/leptonica-copyright.txt', 'licenses/libjpeg-turbo-copyright.txt', 'licenses/libpng-copyright.txt',
+              'licenses/tiff-copyright.txt', 'licenses/zlib-copyright.txt'
+          $files = @(Get-ChildItem -LiteralPath $pkg -Recurse -File)
+          $entries = @($files | ForEach-Object { $_.FullName.Substring($pkg.Length + 1).Replace('\', '/') })
+          foreach ($e in $expected) { if ($entries -cnotcontains $e) { throw "Im Paket fehlt $e." } }
+
+          # Byte-Suche wie tools/release.ps1 (3c/4): jede Datei als Bytes, in ASCII/UTF-8 und UTF-16LE, ohne Groß-/Kleinschreibung
+          $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+          $needles = [System.Collections.Generic.List[object]]::new()
+          $terms = @('C:\Users\', 'C:/Users/', 'runneradmin')
+          foreach ($t in $env:USERNAME, $env:COMPUTERNAME) { if ($t -and $t.Length -ge 3 -and $terms -notcontains $t) { $terms += $t } }
+          foreach ($t in $terms) {
+              foreach ($enc in [System.Text.Encoding]::UTF8, [System.Text.Encoding]::Unicode) {
+                  $needles.Add([pscustomobject]@{ Label = "$t ($($enc.WebName))"; Text = $latin1.GetString($enc.GetBytes($t)).ToLowerInvariant() })
+              }
+          }
+          $hits = 0
+          foreach ($file in $files) {
+              $hay = $latin1.GetString([IO.File]::ReadAllBytes($file.FullName)).ToLowerInvariant()
+              foreach ($n in $needles) {
+                  if ($hay.Contains($n.Text)) { Write-Host "::error::FUND: $($n.Label) in $($file.Name)"; $hits++ }
+              }
+          }
+          if ($hits -gt 0) { throw "$hits Fund(e) von Benutzer- oder Build-Pfaden im Paket." }
+          Write-Host "Byte-Suche: $($files.Count) Dateien ohne C:\Users\, runneradmin, Benutzer- und Rechnername."
+
+          # Zip (Dateien ohne Oberordner, sortiert, Zeitstempel = Zeit des Commits) und SHA-256
+          Add-Type -AssemblyName System.IO.Compression
+          $out = 'D:\t\aus'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $zipName = "tesseract-$env:TS_VERSION-win-x64.zip"
+          $zipPath = Join-Path $out $zipName
+          $commitTime = [DateTimeOffset]::FromUnixTimeSeconds([long](git -C $env:GITHUB_WORKSPACE log -1 --format=%ct))
+          [string[]]$sorted = $entries
+          [Array]::Sort($sorted, [StringComparer]::Ordinal)
+          $stream = [IO.File]::Open($zipPath, [IO.FileMode]::CreateNew)
+          try {
+              $zip = [System.IO.Compression.ZipArchive]::new($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+              try {
+                  foreach ($name in $sorted) {
+                      $entry = $zip.CreateEntry($name, [System.IO.Compression.CompressionLevel]::Optimal)
+                      $entry.LastWriteTime = $commitTime
+                      $w = $entry.Open()
+                      try { $bytes = [IO.File]::ReadAllBytes((Join-Path $pkg $name)); $w.Write($bytes, 0, $bytes.Length) } finally { $w.Dispose() }
+                  }
+              } finally { $zip.Dispose() }
+          } finally { $stream.Dispose() }
+          $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$zipPath.sha256", "$zipHash  $zipName`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host "$zipName - $((Get-Item -LiteralPath $zipPath).Length) Byte, SHA-256 $zipHash"
+          $sorted | ForEach-Object { Write-Host "  $_" }
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $zip = "D:\t\aus\tesseract-$env:TS_VERSION-win-x64.zip"
+          gh release create $env:TS_TAG $zip "$zip.sha256" --repo $env:GITHUB_REPOSITORY --verify-tag --latest=false `
+              --title "Werkzeug: Tesseract $env:TS_VERSION für ai.TRI" --notes-file 'D:\t\paket\VERSION.txt'
+
+      - name: Bauprotokolle zeigen (nur bei Fehler)
+        if: failure()
+        run: |
+          $logs = @(Get-ChildItem -Path 'D:\b' -Recurse -Filter '*.log' -File -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 6)
+          foreach ($log in $logs) {
+              Write-Host "::group::$($log.FullName)"
+              Get-Content -LiteralPath $log.FullName -Tail 80 | ForEach-Object { Write-Host $_ }
+              Write-Host '::endgroup::'
+          }
