@@ -57,19 +57,23 @@ namespace Aitri
             => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate)) as string;
 
         /// <summary>
-        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename"/> auf dem Thread-Pool; danach wird der Ordner neu
-        /// gelesen und der Cursor auf den neuen Namen gesetzt (wenn das Panel noch dort steht).
+        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/>
+        /// auf dem Thread-Pool (aufgezeichnet im Rückgängig-Journal); danach wird der Ordner neu gelesen und der Cursor auf den neuen Namen
+        /// gesetzt (wenn das Panel noch dort steht). Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).
         /// </summary>
         public async Task BeginInlineRenameAsync()
         {
             PanelTab tab = _rt.Ws.Active.Active;
             if (tab.View.Current is not { IsParent: false } item) return;
             IFileSystem fs = _rt.Platform.Fs;
+            UndoJournal? undo = _rt.Services.Undo;
             string dir = tab.Path, path = FsPath.Combine(dir, item.Entry.Name);
+            string? undoFailed = null;
             var editor = new Controls.InlineRename(item.Entry.Name, item.Entry.IsDir, fs.ValidateName,
-                name => Task.Run(() => FileOps.Rename(fs, path, name)));
+                name => Task.Run(() => FileOps.Rename(fs, path, name, undo, m => undoFailed = m)));
             _window.AnchorToCursor(editor);
             if (await _window.ShowOverlayAsync(editor) is not string newName) return;
+            if (undoFailed != null) Notify(undoFailed, error: true);
             if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
             await tab.RefreshAsync();
             tab.View.TrySelect(newName);

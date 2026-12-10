@@ -17,7 +17,7 @@ namespace Aitri
     /// löscht dabei <b>nie</b> endgültig – das entscheidet allein der Befehl nach ausdrücklicher Bestätigung.</item>
     /// <item>Mit <c>permanent</c>: endgültig, zuerst alle Dateien, dann die Ordner von innen nach außen, jeder nur, wenn er leer ist.
     /// Ordnerverknüpfungen werden nie verfolgt: entfernt wird die Verknüpfung selbst, ihr Ziel bleibt unberührt. Was übersprungen wird,
-    /// bleibt samt den Ordnern darüber stehen.</item>
+    /// bleibt samt den Ordnern darüber stehen. Endgültiges Löschen wird nicht im Rückgängig-Journal aufgezeichnet.</item>
     /// </list>
     /// Laufwerkswurzeln und unvollständige Pfade werden abgelehnt, bevor irgendetwas angefasst wird.
     /// </summary>
@@ -26,10 +26,12 @@ namespace Aitri
         public const int RecycleBlock = 200;
 
         readonly IPlatform _platform;
+        readonly UndoJournal? _undo;
 
-        public DeleteJob(IPlatform p, IReadOnlyList<string> paths, bool permanent)
+        public DeleteJob(IPlatform p, IReadOnlyList<string> paths, bool permanent, UndoJournal? undo = null)
         {
             _platform = p;
+            _undo = undo;
             Paths = paths.ToArray();
             Permanent = permanent;
         }
@@ -114,31 +116,75 @@ namespace Aitri
 
         // ---------- Papierkorb ----------
 
+        /// <summary>
+        /// Mit Journal eine Rückgängig-Aktion für den ganzen Auftrag (auch nach Abbruch für das bis dahin Gelöschte): je Pfad, der wirklich in
+        /// den Papierkorb kam, ein Schritt <see cref="UndoStepKind.Recycled"/> mit dem Zeitpunkt unmittelbar vor dem Aufruf.
+        /// </summary>
         async Task RecycleAsync(JobContext ctx, JobErrors errors)
         {
             IShell shell = _platform.Shell;
-            ctx.Report(p => p.FilesTotal = Paths.Count);
-            for (int i = 0; i < Paths.Count; i += RecycleBlock)
+            var undo = new UndoRecorder(_undo, Title, UndoRecorder.UserOrigin);
+            try
             {
-                ctx.Token.ThrowIfCancellationRequested();
-                await ctx.WaitIfPausedAsync().ConfigureAwait(false);
-                string[] block = Paths.Skip(i).Take(RecycleBlock).ToArray();
-                ctx.Report(p => p.CurrentFile = block[0]);
-                foreach (RecycleFailure f in await RecycleBlockAsync(ctx, errors, shell, block).ConfigureAwait(false))
-                    await RetryAsync(ctx, errors, shell, f).ConfigureAwait(false);
-                ctx.Report(p => p.FilesDone += block.Length);
+                ctx.Report(p => p.FilesTotal = Paths.Count);
+                for (int i = 0; i < Paths.Count; i += RecycleBlock)
+                {
+                    ctx.Token.ThrowIfCancellationRequested();
+                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
+                    string[] block = Paths.Skip(i).Take(RecycleBlock).ToArray();
+                    ctx.Report(p => p.CurrentFile = block[0]);
+                    foreach (RecycleFailure f in await RecycleBlockAsync(ctx, errors, shell, block, undo).ConfigureAwait(false))
+                        await RetryAsync(ctx, errors, shell, f, undo).ConfigureAwait(false);
+                    ctx.Report(p => p.FilesDone += block.Length);
+                }
+            }
+            finally
+            {
+                undo.Commit();
+                if (undo.Failure != null) AddIssue(new JobIssue(Paths[0], undo.Failure));
+            }
+        }
+
+        /// <summary>
+        /// Ein Aufruf des Papierkorbs. Mit Journal: vorher nachsehen, welche Pfade es gibt (schon fehlende „gelten als erledigt“, liegen aber
+        /// nicht im Papierkorb), und danach je vorhandenem, nicht gescheitertem Pfad einen Schritt aufzeichnen.
+        /// </summary>
+        IReadOnlyList<RecycleFailure> Recycle(IShell shell, IReadOnlyList<string> paths, UndoRecorder undo)
+        {
+            bool[]? present = _undo == null ? null : paths.Select(Exists).ToArray();
+            DateTime before = DateTime.UtcNow;
+            IReadOnlyList<RecycleFailure> failed = shell.Recycle(paths);
+            if (present == null) return failed;
+            var failedPaths = new HashSet<string>(failed.Select(f => f.Path), _platform.Fs.NameComparer);
+            for (int i = 0; i < paths.Count; i++)
+            {
+                if (present[i] && !failedPaths.Contains(paths[i])) undo.Add(new UndoStep(UndoStepKind.Recycled, paths[i], "", null, before));
+            }
+            return failed;
+        }
+
+        /// <summary>Gibt es den Pfad? Nicht lesbar zählt als vorhanden (ob er in den Papierkorb kommt, entscheidet der Aufruf).</summary>
+        bool Exists(string path)
+        {
+            try
+            {
+                return _platform.Fs.Stat(path) != null;
+            }
+            catch (Exception e) when (JobErrors.Classify(e, path) != null)
+            {
+                return true;
             }
         }
 
         /// <summary>Ein Block; scheitert der Aufruf als Ganzes (Shell nicht startbar), wird für den Block gefragt. Übersprungen: alle bleiben liegen.</summary>
-        async Task<IReadOnlyList<RecycleFailure>> RecycleBlockAsync(JobContext ctx, JobErrors errors, IShell shell, string[] block)
+        async Task<IReadOnlyList<RecycleFailure>> RecycleBlockAsync(JobContext ctx, JobErrors errors, IShell shell, string[] block, UndoRecorder undo)
         {
             while (true)
             {
                 ctx.Token.ThrowIfCancellationRequested();
                 try
                 {
-                    return shell.Recycle(block);
+                    return Recycle(shell, block, undo);
                 }
                 catch (Exception e) when (JobErrors.Classify(e, block[0]) is { } fe)
                 {
@@ -151,7 +197,7 @@ namespace Aitri
         }
 
         /// <summary>Ein Pfad kam nicht in den Papierkorb: fragen; Wiederholen versucht nur diesen Pfad, übersprungen bleibt er liegen.</summary>
-        async Task RetryAsync(JobContext ctx, JobErrors errors, IShell shell, RecycleFailure failure)
+        async Task RetryAsync(JobContext ctx, JobErrors errors, IShell shell, RecycleFailure failure, UndoRecorder undo)
         {
             string path = failure.Path;
             RecycleFailure? f = failure;
@@ -161,7 +207,7 @@ namespace Aitri
                 ctx.Token.ThrowIfCancellationRequested();
                 try
                 {
-                    IReadOnlyList<RecycleFailure> again = shell.Recycle(new[] { path });
+                    IReadOnlyList<RecycleFailure> again = Recycle(shell, new[] { path }, undo);
                     f = again.Count == 0 ? null : again[0];
                 }
                 catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)

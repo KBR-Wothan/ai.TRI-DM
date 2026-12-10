@@ -764,6 +764,11 @@ namespace Aitri.Tests
             WaitClosed(w);
             Pump.Until(() => System.IO.File.Exists(Path.Combine(a, "neu.txt")) && view.Current?.Entry.Name == "neu.txt");
             Assert.False(System.IO.File.Exists(Path.Combine(a, "bericht.txt")));
+            // aufgezeichnet im Journal des Einstellungsordners (die gescheiterten Versuche nicht)
+            var step = Assert.Single(Assert.Single(new UndoJournal(env.SettingsDir).Recent()).Action.Steps);
+            Assert.Equal(UndoStepKind.Renamed, step.Kind);
+            Assert.Equal(Path.Combine(a, "bericht.txt"), step.From, StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(Path.Combine(a, "neu.txt"), step.To, StringComparer.OrdinalIgnoreCase);
 
             // Esc bricht ab
             Press(w, Key.F2, PhysicalKey.F2);
@@ -826,6 +831,9 @@ namespace Aitri.Tests
             Drop(ListOf(w, "LeftPanel"), DragDropHandler.CreateData([eins]), KeyModifiers.None);
             Pump.Until(() => MessageOf(w) == "Quelle und Ziel sind derselbe Ordner.");
             Assert.Equal(3, rt.Services.Queue!.Jobs.Count);
+            // jedes Ablegen ist eine Aktion im Rückgängig-Journal
+            Assert.Equal(new[] { UndoStepKind.Copied, UndoStepKind.Moved, UndoStepKind.Copied },
+                new UndoJournal(env.SettingsDir).Recent().Reverse().Select(x => Assert.Single(x.Action.Steps).Kind));
             w.Close();
         }
 

@@ -339,3 +339,9 @@
 608	Not in the Recycle Bin (any more)
 609	Could not be restored from the Recycle Bin
 612	The value could not be saved in protected form
+615	New folder: {0}
+616	New file: {0}
+617	Rename: {0} → {1}
+618	User
+619	Overwriting cannot be undone
+620	Undo could not be recorded: {0}
