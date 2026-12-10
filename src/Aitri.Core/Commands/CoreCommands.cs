@@ -62,7 +62,8 @@ namespace Aitri
             Add(r, "nav.openInLeft", "Im linken Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Left), kiDirect: true);
             Add(r, "nav.openInRight", "Im rechten Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Right), kiDirect: true);
             Add(r, "nav.editPath", "Pfad eingeben", Nav, Always, c => c.Ui.FocusPathEditAsync(), kiDirect: true);
-            Add(r, "nav.copyPath", "Pfad kopieren", Nav, Always, CopyPathAsync, kiDirect: true, keywords: "adresse pfad kopieren");
+            Add(r, "nav.recentFolders", "Zuletzt besuchte Ordner", Nav, Always, c => c.Ui.ShowRecentFoldersAsync(), keywords: "verlauf zuletzt besucht");
+            Add(r, "nav.copyPath", "Pfad kopieren", Nav, Always, CopyPathAsync, keywords: "adresse pfad kopieren");
             Add(r, "history.clear", "Besuchsverlauf löschen", Nav, c => c.Services.Visits.All.Count > 0, c => Sync(() =>
             {
                 c.Services.Visits.Clear();

@@ -85,6 +85,7 @@ namespace Aitri
                 };
                 panel.TabsChanged += SyncPanels;
                 panel.RecentFolders = () => RecentFolders(rt, side);
+                panel.KeyOf = id => KeyDisplay.First(Keys, id);
                 panel.CopyTextRequested += text =>
                 {
                     OnPanelFocused(side);
@@ -300,6 +301,9 @@ namespace Aitri
 
         /// <summary>Strg+L: die Pfadleiste des aktiven Panels wird zur Texteingabe.</summary>
         public void EditPath() => ActivePanel.BeginPathEdit();
+
+        /// <summary>Befehl "Zuletzt besuchte Ordner": die Liste von "▾" der Pfadleiste des aktiven Panels.</summary>
+        public void ShowRecentFolders() => ActivePanel.ShowRecentFolders();
 
         /// <summary>Nach geänderten Einstellungen (Spalten, Schrift, Zeilenhöhe, Sprache): beide Listen und die F-Tasten-Leiste neu aufbauen.</summary>
         public void ApplyListSettings()

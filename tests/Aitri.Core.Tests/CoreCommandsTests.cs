@@ -459,6 +459,7 @@ namespace Aitri.Core.Tests
         [InlineData("view.columns", nameof(IUiHost.ShowColumnsAsync))]
         [InlineData("nav.favorites", nameof(IUiHost.EditFavoritesAsync))]
         [InlineData("nav.editPath", nameof(IUiHost.FocusPathEditAsync))]
+        [InlineData("nav.recentFolders", nameof(IUiHost.ShowRecentFoldersAsync))]
         public async Task UiCommands_CallTheirHostMethod(string id, string call)
         {
             var e = await Setup();

@@ -207,7 +207,7 @@ namespace Aitri.Core.Tests
             string[] expected = new[]
             {
                 "nav.parent", "nav.root", "nav.back", "nav.forward", "nav.refresh", "nav.drivesLeft", "nav.drivesRight", "nav.quickJump",
-                "nav.openInLeft", "nav.openInRight", "nav.editPath", "nav.copyPath",
+                "nav.openInLeft", "nav.openInRight", "nav.editPath",
                 "panel.switch", "panel.swap", "tab.new", "tab.next", "tab.prev",
                 "view.hidden", "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.columns", "view.fileBuiltin", "view.quick",
                 "sel.toggle", "sel.pattern", "sel.unpattern", "sel.invert", "sel.all", "sel.none",

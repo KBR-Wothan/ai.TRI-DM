@@ -237,6 +237,13 @@ namespace Aitri
             await clipboard.SetTextAsync(text);
         }
 
+        /// <summary>Befehl „Zuletzt besuchte Ordner“: die ▾-Liste der Pfadleiste des aktiven Panels (wartet nicht auf die Wahl).</summary>
+        public Task ShowRecentFoldersAsync()
+        {
+            _window.ShowRecentFolders();
+            return Task.CompletedTask;
+        }
+
         /// <summary>Schließt das Hauptfenster; laufen noch Aufträge, fragt das Fenster vorher nach.</summary>
         public Task QuitAsync()
         {

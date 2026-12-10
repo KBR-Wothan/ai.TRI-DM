@@ -26,6 +26,9 @@ namespace Aitri
         /// <summary>Macht die Pfadleiste des aktiven Panels zur Texteingabe.</summary>
         Task FocusPathEditAsync();
 
+        /// <summary>Öffnet die Liste der zuletzt besuchten Ordner an der Pfadleiste des aktiven Panels; die Wahl öffnet den Ordner dort.</summary>
+        Task ShowRecentFoldersAsync();
+
         /// <summary>Setzt den Fokus in die Befehlszeile und fügt, falls angegeben, Text an der Einfügemarke ein.</summary>
         Task FocusCommandLineAsync(string? insert);
 

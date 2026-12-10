@@ -194,6 +194,16 @@ namespace Aitri.Views
         /// <summary>Strg+L: Pfadleiste wird zur Texteingabe.</summary>
         public void BeginPathEdit() => PathLine.BeginEdit();
 
+        /// <summary>Befehl "Zuletzt besuchte Ordner": die Liste von "▾" der Pfadleiste.</summary>
+        public void ShowRecentFolders() => PathLine.ShowRecentFolders();
+
+        /// <summary>Quelle der geltenden Tasten für das Rechtsklickmenü der Pfadleiste.</summary>
+        public Func<string, string?>? KeyOf
+        {
+            get => PathLine.KeyOf;
+            set => PathLine.KeyOf = value;
+        }
+
         /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
         public void RefreshFreeSpace() => Status.RefreshFreeSpace();
 

@@ -125,8 +125,7 @@ namespace Aitri.Views
         {
             foreach (Button drop in _drops) ToolTip.SetTip(drop, DropTip);
             ToolTip.SetTip(RecentButton, RecentTip);
-            _copyItem.Header = L.T("Pfad kopieren");
-            _editItem.Header = L.T("Pfad bearbeiten");
+            RefreshContextMenu();
         }
 
         static string DropTip => L.T("Ordner auf dieser Ebene");
@@ -135,11 +134,45 @@ namespace Aitri.Views
 
         // ---- Maus: freie Fläche, Rechtsklick, zuletzt besuchte Ordner ----
 
+        /// <summary>Taste (Anzeigetext) für einen Befehl der Belegung; null, wenn keine gilt. Ohne Quelle zeigt das Menü keine Tasten.</summary>
+        public Func<string, string?>? KeyOf { get; set; }
+
+        /// <summary>
+        /// Texte der Menüpunkte neu: "Ordnerpfad kopieren" (der Ordner, nicht die Auswahl wie beim Befehl "Pfad kopieren"; kein eigener
+        /// Befehl, also keine Taste) und "Pfad bearbeiten" mit der geltenden Taste von nav.editPath (ohne Taste ohne Tastentext).
+        /// </summary>
+        void RefreshContextMenu()
+        {
+            _copyItem.Header = L.T("Ordnerpfad kopieren");
+            _editItem.Header = WithKey(L.T("Pfad bearbeiten"), KeyOf?.Invoke(EditPathCommand));
+        }
+
+        const string EditPathCommand = "nav.editPath";
+
+        /// <summary>Name, rechts daneben die Taste (gedämpft); ohne Taste nur der Name.</summary>
+        static object WithKey(string name, string? key)
+        {
+            if (string.IsNullOrEmpty(key)) return name;
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            grid.Children.Add(new TextBlock { Text = name });
+            var k = new TextBlock { Text = key, Margin = new Thickness(24, 0, 0, 0), Opacity = 0.6, Tag = "key" };
+            Grid.SetColumn(k, 1);
+            grid.Children.Add(k);
+            return grid;
+        }
+
+        /// <summary>Für Tests: Name und Taste eines Menüpunkts (Taste null, wenn keine gezeigt wird).</summary>
+        internal static (string Name, string? Key) HeaderOf(MenuItem item)
+            => item.Header is Grid g
+                ? (((TextBlock)g.Children[0]).Text ?? "", ((TextBlock)g.Children[1]).Text)
+                : (item.Header as string ?? "", null);
+
+
         void InitContextMenu()
         {
-            _copyItem = new MenuItem { Header = L.T("Pfad kopieren") };
+            _copyItem = new MenuItem();
             _copyItem.Click += (_, _) => CopyPathRequested?.Invoke(_path);
-            _editItem = new MenuItem { Header = L.T("Pfad bearbeiten") };
+            _editItem = new MenuItem();
             // erst nach dem Schließen des Menüs: dessen Fokus-Rückgabe nähme dem Feld sonst gleich den Fokus
             _editItem.Click += (_, _) => Dispatcher.UIThread.Post(() =>
             {
@@ -147,6 +180,9 @@ namespace Aitri.Views
                 BeginEdit();
             }, DispatcherPriority.Input);
             ContextMenu = new ContextMenu { ItemsSource = new object[] { _copyItem, _editItem } };
+            ContextMenu.Opening += (_, _) => RefreshContextMenu();   // Tasten und Sprache gelten beim Öffnen
+            ContextRequested += (_, _) => RefreshContextMenu();
+            RefreshContextMenu();
         }
 
         /// <summary>Linksklick auf die freie Fläche (nicht auf einen Pfadteil oder sein "▾"): Eingabefeld mit markiertem Pfad.</summary>
@@ -159,6 +195,13 @@ namespace Aitri.Views
             Pressed?.Invoke();
             // nach dem Klick: sonst nähme dessen eigene Fokusbehandlung dem Feld den Fokus gleich wieder
             Dispatcher.UIThread.Post(BeginEdit, DispatcherPriority.Input);
+        }
+
+        /// <summary>Befehl "Zuletzt besuchte Ordner": öffnet die Liste von "▾" (eine laufende Eingabe endet dabei).</summary>
+        public void ShowRecentFolders()
+        {
+            EndEdit(returnFocus: false);
+            ShowRecent();
         }
 
         /// <summary>
@@ -343,7 +386,7 @@ namespace Aitri.Views
             bool open = _completions.Count > 0;
             switch (e.Key)
             {
-                case Key.F4:
+                case Key.F4 when e.KeyModifiers == KeyModifiers.None:
                 case Key.Down when e.KeyModifiers == KeyModifiers.Alt:
                     // wie in der Adresszeile des Explorers: die Liste der zuletzt besuchten Ordner
                     EndEdit(returnFocus: false);

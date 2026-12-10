@@ -1146,3 +1146,6 @@
 1168	löschen entfernen wegwerfen papierkorb
 1169	löschen entfernen endgültig vernichten
 1170	name ändern
+1171	Ordnerpfad kopieren
+1172	nav.recentFolders
+1173	verlauf zuletzt besucht
