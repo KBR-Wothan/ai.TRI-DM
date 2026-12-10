@@ -209,6 +209,11 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "", "" }, p.ReadLines(2_999_998, 5));
         }
 
+        /// <summary>
+        /// Freigeben, während Index und Suche laufen: beide enden mit <see cref="ObjectDisposedException"/>. Die Suche startet erst, wenn der
+        /// Index Zeilen kennt – so hält sicher der Index den angehaltenen Strom (den zuerst geöffneten) und die Suche wartet auf ihn; startete
+        /// sie gleichzeitig, bekäme manchmal sie den angehaltenen Strom, und der Index liefe vor dem Freigeben durch.
+        /// </summary>
         [Fact]
         public async Task Dispose_DuringIndexAndFind_EndsCleanly()
         {
@@ -223,9 +228,11 @@ namespace Aitri.Core.Tests
                 return new GatedStream(s, 1 << 20, gate);
             }, Encoding.ASCII);
             var index = p.IndexAsync(null, CancellationToken.None);
-            var find = p.FindAsync("nichtda", 0, true, CancellationToken.None);
             var sw = Stopwatch.StartNew();
             while (p.KnownLines == 0 && sw.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(10, TestContext.Current.CancellationToken);
+            Assert.True(p.KnownLines > 0);
+            Assert.False(p.IndexComplete);                                   // der Index steht am angehaltenen Strom
+            var find = p.FindAsync("nichtda", 0, true, CancellationToken.None);
 
             p.Dispose();
             gate.Set();

@@ -44,10 +44,11 @@ namespace Aitri.Tests
             public ConcurrentQueue<string> Reads { get; } = new();
             public ConcurrentQueue<CancellationToken> Tokens { get; } = new();
             public bool ReadOnUiThread { get; private set; }
+            readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
 
             public async Task<DocumentContent> ReadAsync(string path, int maxPages, int maxChars, bool imagesIfNoText, CancellationToken ct)
             {
-                if (Dispatcher.UIThread.CheckAccess()) ReadOnUiThread = true;
+                if (_ui.CheckAccess()) ReadOnUiThread = true;
                 string name = Path.GetFileName(path);
                 Reads.Enqueue(name);
                 Tokens.Enqueue(ct);

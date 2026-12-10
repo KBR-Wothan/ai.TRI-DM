@@ -142,6 +142,7 @@ namespace Aitri.Tests
         sealed class Probe
         {
             public ConcurrentQueue<(bool OnUiThread, string Id, string Url, string Model, string? Key)> Calls { get; } = new();
+            public readonly Dispatcher Ui = Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
             public TaskCompletionSource? Gate;
             public Exception? Throw;
             public string? Reply;
@@ -156,7 +157,7 @@ namespace Aitri.Tests
 
             public async Task<string?> TestAsync(string model, CancellationToken ct, Action<string, KiUsage>? answered = null)
             {
-                probe.Calls.Enqueue((Dispatcher.UIThread.CheckAccess(), config.Id, config.BaseUrl, model, secrets.Get(KiService.KeyName(config.Id))));
+                probe.Calls.Enqueue((probe.Ui.CheckAccess(), config.Id, config.BaseUrl, model, secrets.Get(KiService.KeyName(config.Id))));
                 if (probe.Gate is { } gate) await gate.Task.WaitAsync(ct);
                 if (probe.Throw is { } e) throw e;
                 answered?.Invoke(model, probe.Usage);
