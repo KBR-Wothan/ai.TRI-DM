@@ -467,6 +467,39 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public async Task CopyPath_Marked_CopiesAllPaths_NotifiesCount()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            e.Left.View.ToggleMark();
+            Assert.True(e.Left.View.TrySelect("b.txt"));
+            e.Left.View.ToggleMark();
+            Assert.True(await e.Run("nav.copyPath"));
+            Assert.Equal(new[] { P("L", "a.txt") + Environment.NewLine + P("L", "b.txt") }, e.Ui.Copied);
+            Assert.Equal(new[] { (L.F("{0} Pfade kopiert", 2), false) }, e.Ui.Notes);
+        }
+
+        [Fact]
+        public async Task CopyPath_CursorOnly_CopiesOnePath_NotifiesSingular()
+        {
+            var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("b.txt"));
+            Assert.True(await e.Run("nav.copyPath"));
+            Assert.Equal(new[] { P("L", "b.txt") }, e.Ui.Copied);
+            Assert.Equal(new[] { (L.T("Pfad kopiert"), false) }, e.Ui.Notes);
+        }
+
+        [Fact]
+        public async Task CopyPath_ClipboardFails_ReportsReason_NoSuccessMessage()
+        {
+            var e = await Setup();
+            e.Ui.CopyFails = true;
+            Assert.True(await e.Run("nav.copyPath"));
+            Assert.Equal(new[] { ("Zwischenablage nicht erreichbar", true) }, e.Ui.Notes);
+            Assert.Empty(e.Ui.Copied);
+        }
+
+        [Fact]
         public async Task HistoryClear_ClearsVisits()
         {
             var e = await Setup();

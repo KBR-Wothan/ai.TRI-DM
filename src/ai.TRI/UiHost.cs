@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 
 namespace Aitri
@@ -227,6 +228,13 @@ namespace Aitri
         {
             _window.EditPath();
             return Task.CompletedTask;
+        }
+
+        /// <summary>„Pfad kopieren“: legt den Text in die Zwischenablage des Hauptfensters (UI-Thread; kein Dateizugriff).</summary>
+        public async Task CopyTextAsync(string text)
+        {
+            if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+            await clipboard.SetTextAsync(text);
         }
 
         /// <summary>Schließt das Hauptfenster; laufen noch Aufträge, fragt das Fenster vorher nach.</summary>

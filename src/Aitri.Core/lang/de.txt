@@ -1123,3 +1123,11 @@
 1142	Laufwerk links/rechts
 1143	Sortieren
 1144	Alle Befehle
+1145	Pfad kopiert
+1146	Die Zwischenablage ist nicht erreichbar.
+1147	Pfad kopieren
+1148	Pfad bearbeiten
+1149	Zuletzt besuchte Ordner
+1150	(kein Verlauf)
+1151	nav.copyPath
+1152	{0} Pfade kopiert

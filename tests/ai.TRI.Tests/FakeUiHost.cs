@@ -39,6 +39,7 @@ namespace Aitri.Tests
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
         { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }
         public Task QuitAsync() => Done(nameof(QuitAsync));
+        public Task CopyTextAsync(string text) => Done(nameof(CopyTextAsync));
         public void Notify(string message, bool error = false) => Calls.Add(nameof(Notify) + ": " + message);
     }
 }

@@ -45,6 +45,7 @@ namespace Aitri.Views
             PathLine.NavigateRequested += OnNavigateRequested;
             PathLine.EditEnded += FocusList;
             PathLine.Pressed += FocusList;
+            PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
@@ -60,6 +61,16 @@ namespace Aitri.Views
 
         /// <summary>Tabs wurden per Maus gewechselt oder geschlossen; das Hauptfenster zeigt neu.</summary>
         public event Action? TabsChanged;
+
+        /// <summary>Rechtsklickmenü der Pfadleiste: dieser Text (Ordnerpfad) soll in die Zwischenablage.</summary>
+        public event Action<string>? CopyTextRequested;
+
+        /// <summary>Quelle für "▾" der Pfadleiste: die zuletzt besuchten Ordner, neueste zuerst.</summary>
+        public Func<IReadOnlyList<string>>? RecentFolders
+        {
+            get => PathLine.RecentFolders;
+            set => PathLine.RecentFolders = value;
+        }
 
         /// <summary>Einträge der Liste werden gezogen (siehe <see cref="FileListControl.DragRequested"/>).</summary>
         public event Action<PointerPressedEventArgs, IReadOnlyList<FileItem>>? DragRequested;

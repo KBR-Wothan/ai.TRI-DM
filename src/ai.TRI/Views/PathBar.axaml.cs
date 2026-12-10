@@ -6,12 +6,14 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aitri.Views
 {
@@ -43,12 +45,23 @@ namespace Aitri.Views
         string _completionDir = "";
         int _completionIndex = -1;
         string? _quietText;   // vom Programm gesetzter Text: dessen (verzögert gemeldete) Änderung löst keine Vorschläge aus
+        MenuItem _copyItem = null!, _editItem = null!;   // Rechtsklickmenü
+        ObservableCollection<object>? _recent;           // Einträge der zuletzt geöffneten Liste „zuletzt besuchte Ordner“
 
         public PathBar()
         {
             InitializeComponent();
             CompletionPopup.PlacementTarget = Edit;
             Edit.AddHandler(KeyDownEvent, OnEditKeyDown, RoutingStrategies.Tunnel);
+            // freie Fläche rechts neben den Pfadteilen: wie im Explorer wird die Leiste zum Eingabefeld (Pfad markiert)
+            Segments.PointerPressed += OnFreeAreaPressed;
+            RecentButton.Click += (_, _) =>
+            {
+                Pressed?.Invoke();
+                ShowRecent();
+            };
+            ToolTip.SetTip(RecentButton, RecentTip);
+            InitContextMenu();
             Edit.TextChanged += (_, _) =>
             {
                 // TextChanged kommt verzögert: den vom Programm gesetzten Text einmal überspringen, jede Eingabe danach zählt
@@ -76,6 +89,15 @@ namespace Aitri.Views
         /// <summary>Ein Segment oder "▾" wurde angeklickt (das Panel wird aktiv).</summary>
         public event Action? Pressed;
 
+        /// <summary>Rechtsklickmenü „Pfad kopieren“: der Ordnerpfad soll in die Zwischenablage (das Hauptfenster legt ihn ab und meldet es).</summary>
+        public event Action<string>? CopyPathRequested;
+
+        /// <summary>
+        /// Liefert die zuletzt besuchten Ordner, neueste zuerst, für "▾" ganz rechts (bereits begrenzt; nur Speicher, kein Dateizugriff).
+        /// Ohne Quelle bleibt die Liste leer.
+        /// </summary>
+        public Func<IReadOnlyList<string>>? RecentFolders { get; set; }
+
         public bool IsEditing => Edit.IsVisible;
 
         // für Tests
@@ -84,6 +106,8 @@ namespace Aitri.Views
         internal IReadOnlyList<MenuItem> SiblingItems => _siblings?.OfType<MenuItem>().ToList() ?? new List<MenuItem>();
         internal IReadOnlyList<string> Completions => _completions;
         internal int CompletionIndex => _completionIndex;
+        internal IReadOnlyList<MenuItem> RecentItems => _recent?.OfType<MenuItem>().ToList() ?? new List<MenuItem>();
+        internal IReadOnlyList<MenuItem> ContextItems => new[] { _copyItem, _editItem };
 
         public void Init(IFileSystem fs) => _fs = fs;
 
@@ -100,9 +124,73 @@ namespace Aitri.Views
         public void Retranslate()
         {
             foreach (Button drop in _drops) ToolTip.SetTip(drop, DropTip);
+            ToolTip.SetTip(RecentButton, RecentTip);
+            _copyItem.Header = L.T("Pfad kopieren");
+            _editItem.Header = L.T("Pfad bearbeiten");
         }
 
         static string DropTip => L.T("Ordner auf dieser Ebene");
+
+        static string RecentTip => L.T("Zuletzt besuchte Ordner");
+
+        // ---- Maus: freie Fläche, Rechtsklick, zuletzt besuchte Ordner ----
+
+        void InitContextMenu()
+        {
+            _copyItem = new MenuItem { Header = L.T("Pfad kopieren") };
+            _copyItem.Click += (_, _) => CopyPathRequested?.Invoke(_path);
+            _editItem = new MenuItem { Header = L.T("Pfad bearbeiten") };
+            // erst nach dem Schließen des Menüs: dessen Fokus-Rückgabe nähme dem Feld sonst gleich den Fokus
+            _editItem.Click += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                Pressed?.Invoke();
+                BeginEdit();
+            }, DispatcherPriority.Input);
+            ContextMenu = new ContextMenu { ItemsSource = new object[] { _copyItem, _editItem } };
+        }
+
+        /// <summary>Linksklick auf die freie Fläche (nicht auf einen Pfadteil oder sein "▾"): Eingabefeld mit markiertem Pfad.</summary>
+        void OnFreeAreaPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsEditing) return;
+            for (Visual? v = e.Source as Visual; v != null && !ReferenceEquals(v, Segments); v = v.GetVisualParent())
+                if (v is Button) return;
+            e.Handled = true;
+            Pressed?.Invoke();
+            // nach dem Klick: sonst nähme dessen eigene Fokusbehandlung dem Feld den Fokus gleich wieder
+            Dispatcher.UIThread.Post(BeginEdit, DispatcherPriority.Input);
+        }
+
+        /// <summary>
+        /// Liste der zuletzt besuchten Ordner (aus <see cref="RecentFolders"/>, im Speicher); die Wahl öffnet den Ordner in diesem Panel.
+        /// Tastatur: Pfeile und Enter, Esc schließt; danach hat die Liste des Panels wieder den Fokus.
+        /// </summary>
+        void ShowRecent()
+        {
+            IReadOnlyList<string> folders = RecentFolders?.Invoke() ?? Array.Empty<string>();
+            var items = new ObservableCollection<object>();
+            string? chosen = null;
+            var flyout = new MenuFlyout { ItemsSource = items, Placement = PlacementMode.BottomEdgeAlignedRight };
+            foreach (string folder in folders)
+            {
+                string path = folder;
+                var mi = new MenuItem { Header = path, Tag = path };
+                mi.Click += (_, _) =>
+                {
+                    chosen = path;
+                    flyout.Hide();
+                };
+                items.Add(mi);
+            }
+            if (folders.Count == 0) items.Add(new MenuItem { Header = L.T("(kein Verlauf)"), IsEnabled = false });
+            _recent = items;
+            flyout.Closed += (_, _) =>
+            {
+                if (chosen != null) NavigateRequested?.Invoke(chosen);
+                else EditEnded?.Invoke();
+            };
+            flyout.ShowAt(RecentButton);
+        }
 
         // ---- Segmente ----
 
@@ -255,6 +343,12 @@ namespace Aitri.Views
             bool open = _completions.Count > 0;
             switch (e.Key)
             {
+                case Key.F4:
+                case Key.Down when e.KeyModifiers == KeyModifiers.Alt:
+                    // wie in der Adresszeile des Explorers: die Liste der zuletzt besuchten Ordner
+                    EndEdit(returnFocus: false);
+                    ShowRecent();
+                    break;
                 case Key.Enter:
                     string text = open && _completionIndex >= 0 ? FsPath.Combine(_completionDir, _completions[_completionIndex]) : Edit.Text ?? "";
                     Commit(text);
