@@ -1,16 +1,25 @@
-# Bildschirmfotos des Hauptfensters (hell/dunkel, deutsch/englisch) ueber das kopflose Rendern - nie eine Bildschirmaufnahme.
+# Bildschirmfotos (hell/dunkel, deutsch/englisch) ueber das kopflose Rendern - nie eine Bildschirmaufnahme: Hauptfenster, Betrachter
+# (Text, Hex, Bild), Mehrfach-Umbenennen (Konflikte, Muster aus Sprache), Namen aus dem Inhalt, Absenderliste, KI-Einstellungen,
+# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf.
 #   tools\shots.ps1                 Bilder nach %TEMP%\aitri-shots
 #   tools\shots.ps1 -Out <Ordner>   Bilder in diesen Ordner
 # Spiegelt wie tools\test.ps1 in einen lokalen Ordner und fuehrt dort nur die ShotTests aus (AITRI_SHOTS = Zielordner).
 param([string]$Out = (Join-Path $env:TEMP 'aitri-shots'))
 
 $ErrorActionPreference = 'Stop'
+# Namen der Ansichten wie in tests\ai.TRI.Tests\ShotTests.cs; je Ansicht <Name>-<light|dark>-<de|en>.png
+$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history'
+function Get-Shots([string]$dir) {
+    foreach ($v in $views) {
+        foreach ($theme in 'light', 'dark') { foreach ($lang in 'de', 'en') { Get-Item (Join-Path $dir "$v-$theme-$lang.png") -ErrorAction SilentlyContinue } }
+    }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $dst = Join-Path $env:LOCALAPPDATA 'Temp\aitri-build'
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-Get-ChildItem $Out -Filter 'main-*.png' | Remove-Item
+Get-Shots $Out | Remove-Item
 
 foreach ($d in 'src', 'tests', 'tools') {
     robocopy (Join-Path $root $d) (Join-Path $dst $d) /MIR /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
@@ -26,4 +35,4 @@ try {
     $code = $LASTEXITCODE
 } finally { Remove-Item Env:AITRI_SHOTS }
 if ($code -ne 0) { exit $code }
-Get-ChildItem $Out -Filter 'main-*.png' | ForEach-Object { '{0}  {1:N0} Byte' -f $_.FullName, $_.Length }
+Get-Shots $Out | ForEach-Object { '{0}  {1:N0} Byte' -f $_.FullName, $_.Length }
