@@ -1170,3 +1170,4 @@
 1197	Menütaste
 1198	Menu
 1199	Der Eintrag ist nicht mehr da.
+1200	Der Tab ist nicht mehr aktiv.

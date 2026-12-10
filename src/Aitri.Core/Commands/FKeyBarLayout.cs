@@ -27,8 +27,7 @@ namespace Aitri
             {
                 var bound = new List<(string Id, KeyChord Chord)>();
                 foreach (string id in ids)
-                    foreach (KeyChord k in keys.For(id))
-                        if (keys.Lookup(k) == id) { bound.Add((id, k)); break; }
+                    if (keys.Effective(id) is { Count: > 0 } effective) bound.Add((id, effective[0]));
                 if (bound.Count == 0) return;
                 KeyChord[] chords = bound.Select(b => b.Chord).ToArray();
                 slots.Add(new FKeySlot(label, bound.Select(b => b.Id).ToArray(), Text(chords, mac), chords[0].Mods));

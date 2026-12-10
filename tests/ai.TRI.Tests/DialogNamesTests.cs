@@ -80,6 +80,24 @@ namespace Aitri.Tests
             Assert.Equal("1 item: a.txt\n1 file (5 B)", enOne.AffectedText);
         }
 
+        /// <summary>M3: Ein 255 Zeichen langer Name erscheint im Löschdialog gekürzt (Grenze <see cref="Format.ShortNameMax"/>), mit Endung.</summary>
+        [AvaloniaFact]
+        public void DeleteDialog_LongName_Shortened()
+        {
+            L.Init("de");
+            string longName = new string('n', 251) + ".pdf";
+            string shortName = Format.Shorten(longName);
+            Assert.True(shortName.Length <= Format.ShortNameMax);
+            Assert.EndsWith("….pdf", shortName);
+
+            var one = new DeleteDialog(new DeleteSummary(1, 0, 5, new[] { longName }), permanent: true, noRecycle: false);
+            Assert.Equal("1 Element: " + shortName + "\n1 Datei (5 B)", one.AffectedText);
+
+            var two = new DeleteDialog(new DeleteSummary(2, 0, 10, new[] { "a.txt", longName }), permanent: true, noRecycle: false);
+            Assert.Equal("2 markierte Elemente\na.txt, " + shortName + "\n2 Dateien (10 B)", two.AffectedText);
+            Assert.DoesNotContain(longName, one.AffectedText + two.AffectedText);
+        }
+
         [AvaloniaFact]
         public void DeleteDialog_MarkedOther_ThanCursor_SaysMarked()
         {

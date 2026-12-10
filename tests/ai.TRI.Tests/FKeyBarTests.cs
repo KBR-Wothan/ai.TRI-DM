@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -96,6 +97,30 @@ namespace Aitri.Tests
             Pump.Until(() => !bar.IsFaded("file.copy"));
             Assert.Equal(1.0, bar.ButtonFor("file.copy").Opacity);
             Assert.False(bar.IsFaded("view.file"));
+            w.Close();
+        }
+
+        /// <summary>M5: Jeder Platz hat einen Namen für Bildschirmleser (Befehl und Taste); ein blasser nennt zusätzlich den Grund.</summary>
+        [AvaloniaFact]
+        public void Bar_AutomationName_AndReasonWhenFaded()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, _) = Open(env, a, a);
+            var bar = Bar(w);
+            foreach (FKeySlot s in bar.Shown)
+                Assert.Equal(s.Label + " (" + s.KeyText + ")", AutomationProperties.GetName(bar.ButtonFor(s.CommandIds[0])));
+            Assert.Equal("Kopieren (F5)", AutomationProperties.GetName(bar.ButtonFor("file.copy")));
+
+            // auf "..": Kopieren blass, mit Grund; Neuer Ordner ohne
+            Assert.True(bar.IsFaded("file.copy"));
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.",
+                AutomationProperties.GetHelpText(bar.ButtonFor("file.copy")));
+            Assert.True(string.IsNullOrEmpty(AutomationProperties.GetHelpText(bar.ButtonFor("file.mkdir"))));
+
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Pump.Until(() => !bar.IsFaded("file.copy"));
+            Assert.True(string.IsNullOrEmpty(AutomationProperties.GetHelpText(bar.ButtonFor("file.copy"))));
             w.Close();
         }
 

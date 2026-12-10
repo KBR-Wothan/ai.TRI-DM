@@ -47,7 +47,8 @@ namespace Aitri
             PanelTab tab = _rt.Ws.Active.Active;
             bool currentOnly = false;
             string? title = null;
-            Func<bool>? unchanged = null;   // Zeile: gilt die Auswahl vom Öffnen noch?
+            Func<bool>? unchanged = null;   // Zeile bzw. Tab: gilt das vom Öffnen noch?
+            string gone = "";               // die Meldung, wenn nicht
             IReadOnlyList<CommandMenuEntry> entries;
             Control target = panel.FileList;
             switch (kind)
@@ -56,13 +57,14 @@ namespace Aitri
                     // nicht markiert: nur diese Zeile, auch wenn andere markiert sind
                     currentOnly = !item.Marked;
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
-                    title = items.Count == 1 ? items[0].Entry.Name : L.F("{0} markierte Elemente", items.Count);
+                    title = items.Count == 1 ? Format.Shorten(items[0].Entry.Name) : L.F("{0} markierte Elemente", items.Count);
                     entries = RowEntries(items.Count > 1);
                     // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13)
                     string cursor = item.Entry.Name;
                     string[] names = items.Select(i => i.Entry.Name).ToArray();
                     bool only = currentOnly;
                     unchanged = () => SameSelection(tab, cursor, names, only);
+                    gone = L.T("Der Eintrag ist nicht mehr da.");
                     break;
                 case PanelMenu.Header:
                     target = panel.ColumnHeaderControl;
@@ -76,6 +78,10 @@ namespace Aitri
                         new CommandMenuEntry("tab.duplicate", "Duplizieren"),
                         new CommandMenuEntry("tab.closeOthers", "Andere schließen"),
                     };
+                    // der Tab, auf den geklickt wurde (er ist jetzt aktiv): wird bis zum Klick ein anderer aktiv, wirkt das Menü nicht mehr
+                    PanelTab clicked = (ReferenceEquals(panel, LeftPanel) ? _rt.Ws.Left : _rt.Ws.Right).Active;
+                    unchanged = () => ReferenceEquals(_rt!.Ws.Active.Active, clicked);
+                    gone = L.T("Der Tab ist nicht mehr aktiv.");
                     break;
                 default:
                     entries = new[]
@@ -91,7 +97,7 @@ namespace Aitri
                     break;
             }
             _menu?.Close();
-            ContextMenu menu = CommandMenu.Build(title, entries, _rt.Commands, NewContext(currentOnly), Keys, id => RunFromMenu(id, currentOnly, unchanged));
+            ContextMenu menu = CommandMenu.Build(title, entries, _rt.Commands, NewContext(currentOnly), Keys, id => RunFromMenu(id, currentOnly, unchanged, gone));
             if (atCursor)
             {
                 // per Tastatur: unter dem Namen der Cursorzeile (ohne sichtbare Zeile oben an der Liste)
@@ -100,7 +106,6 @@ namespace Aitri
                 menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
                 menu.PlacementRect = at;
                 // Avalonia schließt ein offenes Kontextmenü beim Loslassen der Kontextmenü-Taste bzw. von Umschalt+F10; das Loslassen der
-                // Taste, die es gerade geöffnet hat (der Befehl läuft beim Drücken), darf es nicht gleich wieder schließen
                 // Taste, die es gerade geöffnet hat (der Befehl läuft beim Drücken), darf es nicht gleich wieder schließen – nur dieses eine
                 // Loslassen: jeder Tastendruck im Menü beendet die Ausnahme
                 bool first = true;
@@ -140,15 +145,15 @@ namespace Aitri
         /// <summary>
         /// Ein Eintrag wurde gewählt: erst nach dem Schließen des Menüs ausführen (seine Fokus-Rückgabe nähme einem Dialog sonst gleich den
         /// Fokus), mit derselben Auswahl wie beim Öffnen; ein inzwischen nicht mehr verfügbarer Befehl meldet seinen Grund. Hat sich die
-        /// Auswahl eines Zeilenmenüs seitdem geändert (<paramref name="unchanged"/>: Eintrag verschwunden, anderer Tab …), wird nichts
-        /// ausgeführt, nur gemeldet (R13).
+        /// Auswahl eines Zeilenmenüs seitdem geändert (<paramref name="unchanged"/>: Eintrag verschwunden, anderer Tab …) bzw. ist beim
+        /// Tab-Menü ein anderer Tab aktiv geworden, wird nichts ausgeführt, nur <paramref name="gone"/> gemeldet (R13).
         /// </summary>
-        void RunFromMenu(string id, bool currentOnly, Func<bool>? unchanged)
+        void RunFromMenu(string id, bool currentOnly, Func<bool>? unchanged, string gone)
             => _uiDispatcher.Post(() =>
             {
                 if (unchanged != null && !unchanged())
                 {
-                    _ui!.Notify(L.T("Der Eintrag ist nicht mehr da."), error: true);
+                    _ui!.Notify(gone, error: true);
                     return;
                 }
                 _router!.Execute(id, NewContext(currentOnly));

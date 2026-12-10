@@ -1,5 +1,6 @@
 using System.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 
 namespace Aitri
@@ -50,16 +51,22 @@ namespace Aitri
             PaletteField.IsVisible = ClientSize.Width >= PaletteFieldMinWindowWidth;
         }
 
-        /// <summary>Tastentext im Palettenfeld und Tooltips „Name (Taste)“ nach der geltenden Belegung; ohne Taste nur der Name.</summary>
+        /// <summary>
+        /// Tastentext im Palettenfeld und Tooltips „Name (Taste)“ nach der geltenden Belegung; ohne Taste nur der Name. Derselbe Text ist der
+        /// Name für Bildschirmleser (<see cref="AutomationProperties"/>); nach Sprachwechsel und geänderter Belegung neu.
+        /// </summary>
         void RefreshTitleBar()
         {
             if (_rt == null) return;
             string? paletteKey = KeyDisplay.First(Keys, PaletteCommand);
             PaletteKeyText.Text = paletteKey ?? "";
             PaletteKeyText.IsVisible = paletteKey != null;
-            ToolTip.SetTip(PaletteField, TipOf(PaletteCommand));
-            ToolTip.SetTip(SettingsButton, TipOf(SettingsCommand));
-            ToolTip.SetTip(InfoButton, TipOf(InfoCommand));
+            foreach ((Control c, string id) in new (Control, string)[] { (PaletteField, PaletteCommand), (SettingsButton, SettingsCommand), (InfoButton, InfoCommand) })
+            {
+                string tip = TipOf(id);
+                ToolTip.SetTip(c, tip);
+                AutomationProperties.SetName(c, tip);
+            }
         }
 
         string TipOf(string id)

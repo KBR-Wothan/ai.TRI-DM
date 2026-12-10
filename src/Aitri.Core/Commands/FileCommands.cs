@@ -32,11 +32,12 @@ namespace Aitri
                 keywords: "ordner anlegen erstellen verzeichnis");
             Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
                 keywords: "datei anlegen erstellen");
-            // Umbenennen nimmt nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren
+            // Umbenennen und Öffnen nehmen nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren (CommandRegistry.NoEntry)
             r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => View(c).Current is { IsParent: false },
-                c => c.Ui.BeginInlineRenameAsync(), c => L.F("„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", L.T("Umbenennen")));
+                c => c.Ui.BeginInlineRenameAsync(), _ => CommandRegistry.NoEntry("Umbenennen"));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
-            Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync, nothingSelected: NoEntry);
+            r.Add(new CommandDef("file.openDefault", "Mit Standardprogramm öffnen", FilesCat), c => CurrentFile(c) != null, OpenDefaultAsync,
+                c => NoEntry(c) ? CommandRegistry.NoEntry("Mit Standardprogramm öffnen") : null);
             Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
             Add(r, "queue.resumeAll", "Alle fortsetzen", QueueCat, c => AnyJob(c, j => j.PauseRequested), c => Sync(() => c.Services.Queue!.Resume(null)));
             Add(r, "queue.cancelAll", "Alle abbrechen", QueueCat, c => AnyJob(c, _ => true), c => Sync(() => c.Services.Queue!.Cancel(null)));

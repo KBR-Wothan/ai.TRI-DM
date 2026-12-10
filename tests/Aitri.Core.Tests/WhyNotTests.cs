@@ -62,13 +62,19 @@ namespace Aitri.Core.Tests
             Assert.True(view.Current!.IsParent);   // gleich nach dem Laden steht der Cursor auf ".."
 
             Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Num * markieren.", r.WhyNot("file.copy", c));
-            foreach (string id in new[] { "file.move", "file.delete", "file.deletePermanent", "file.openDefault", "view.file", "view.fileBuiltin", "edit.file" })
+            foreach (string id in new[] { "file.move", "file.delete", "file.deletePermanent" })
             {
                 string name = L.T(r.All.Single(d => d.Id == id).Name);
                 Assert.Equal(L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {1} markieren.", name, "Num *"), r.WhyNot(id, c));
             }
             // Umbenennen nimmt nur die Cursorzeile: kein Hinweis aufs Markieren
             Assert.Equal("„Umbenennen“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", r.WhyNot("file.rename", c));
+            // M1: ebenso die anderen reinen Cursor-Befehle (Öffnen mit dem Standardprogramm, Ansehen, Bearbeiten)
+            foreach (string id in CursorOnly)
+            {
+                string name = L.T(r.All.Single(d => d.Id == id).Name);
+                Assert.Equal(L.F("„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", name), r.WhyNot(id, c));
+            }
 
             // englisch
             L.Init("en");
@@ -76,8 +82,32 @@ namespace Aitri.Core.Tests
             {
                 Assert.Equal("\"Copy\": nothing selected – use ↑/↓ to choose an entry or mark it with Num *.", r.WhyNot("file.copy", c));
                 Assert.Equal("\"Rename\": no entry chosen – use ↑/↓ to choose an entry.", r.WhyNot("file.rename", c));
+                Assert.Equal("\"View\": no entry chosen – use ↑/↓ to choose an entry.", r.WhyNot("view.file", c));
+                foreach (string id in CursorOnly) Assert.DoesNotContain("mark", r.WhyNot(id, c));
             }
             finally { L.Init("de"); }
+        }
+
+        /// <summary>Befehle, die nur auf die Cursorzeile wirken (M1): ihr Grund verweist nicht aufs Markieren.</summary>
+        static readonly string[] CursorOnly = { "file.openDefault", "view.file", "view.fileBuiltin", "edit.file" };
+
+        /// <summary>I1: Der Grund nennt nur eine Markiertaste, die beim Drücken auch markiert – keine, die eine eigene Änderung verdeckt.</summary>
+        [Fact]
+        public async Task WhyNot_ShadowedMarkKey_NotNamed()
+        {
+            var (r, c) = await Setup();
+            Assert.True(c.Ws.Active.Active.View.Current!.IsParent);
+            KeyMap keys = c.Services.Keys;
+            keys.Set("sel.toggle", [new KeyChord(Mods.None, "Add"), new KeyChord(Mods.None, "Multiply")]);
+
+            // Num + liegt jetzt (eigene Änderung, geht beim Nachschlagen vor) auf „Neu laden“: der Grund nennt die nächste wirksame Taste
+            keys.Set("nav.refresh", [new KeyChord(Mods.None, "Add")]);
+            Assert.Equal("nav.refresh", keys.Lookup(new KeyChord(Mods.None, "Add")));
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Num * markieren.", r.WhyNot("file.copy", c));
+
+            // beide verdeckt: keine Taste
+            keys.Set("nav.refresh", [new KeyChord(Mods.None, "Add"), new KeyChord(Mods.None, "Multiply")]);
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen.", r.WhyNot("file.copy", c));
         }
 
         [Fact]

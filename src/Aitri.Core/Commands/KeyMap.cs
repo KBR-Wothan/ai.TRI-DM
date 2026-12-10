@@ -48,6 +48,17 @@ namespace Aitri
             return _template.TryGetValue(commandId, out var t) ? t : Array.Empty<KeyChord>();
         }
 
+        /// <summary>
+        /// Die Tasten des Befehls, die beim Drücken auch zu ihm führen (<see cref="Lookup"/> liefert ihn), in der Reihenfolge von
+        /// <see cref="For"/>. Eine Taste, die eine eigene Änderung eines anderen Befehls verdeckt, fehlt. Grundlage jeder Tastenanzeige
+        /// (F-Tasten-Leiste, Rechtsklickmenü, Palette, Titelleiste, Gründe); nur die Tastenbelegung selbst zeigt <see cref="For"/>.
+        /// </summary>
+        public IReadOnlyList<KeyChord> Effective(string commandId)
+        {
+            IReadOnlyList<KeyChord> all = For(commandId);
+            return all.All(k => Lookup(k) == commandId) ? all : all.Where(k => Lookup(k) == commandId).ToArray();
+        }
+
         /// <summary>Der Befehl auf dieser Taste, sonst null. Liegt eine Taste auf mehreren Befehlen, gewinnt eine eigene Änderung vor der Vorlage.</summary>
         public string? Lookup(KeyChord k)
         {
@@ -83,7 +94,7 @@ namespace Aitri
         public IReadOnlyList<(KeyChord Chord, string[] CommandIds)> Conflicts()
         {
             var byChord = new Dictionary<KeyChord, SortedSet<string>>();
-            foreach (var (id, chords) in Effective())
+            foreach (var (id, chords) in AllEffective())
                 foreach (var k in chords)
                 {
                     if (!byChord.TryGetValue(k, out var ids)) byChord[k] = ids = new SortedSet<string>(StringComparer.Ordinal);
@@ -96,7 +107,7 @@ namespace Aitri
         }
 
         /// <summary>Führt mindestens eine Taste des Befehls beim Drücken auch zu ihm (keine verdeckt ihn eine eigene Änderung eines anderen)?</summary>
-        public bool IsReachable(string commandId) => For(commandId).Any(k => Lookup(k) == commandId);
+        public bool IsReachable(string commandId) => Effective(commandId).Count > 0;
 
         /// <summary>
         /// Sorgt dafür, dass die Befehle, die nur per Taste erreichbar sind (<paramref name="keyOnly"/>: nicht in der Befehlspalette), eine
@@ -120,7 +131,7 @@ namespace Aitri
         }
 
         /// <summary>Alle Befehle mit ihren tatsächlichen Tasten; eigene Änderungen zuerst (sie gehen beim Nachschlagen vor).</summary>
-        IEnumerable<(string Id, IReadOnlyList<KeyChord> Chords)> Effective()
+        IEnumerable<(string Id, IReadOnlyList<KeyChord> Chords)> AllEffective()
         {
             foreach (var (id, chords) in _overrides) yield return (id, chords);
             foreach (var (id, chords) in _template)
@@ -130,7 +141,7 @@ namespace Aitri
         Dictionary<KeyChord, string> BuildLookup()
         {
             var d = new Dictionary<KeyChord, string>();
-            foreach (var (id, chords) in Effective())
+            foreach (var (id, chords) in AllEffective())
                 foreach (var k in chords) d.TryAdd(k, id);
             return d;
         }

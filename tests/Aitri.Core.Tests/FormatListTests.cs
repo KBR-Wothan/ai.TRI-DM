@@ -26,6 +26,37 @@ namespace Aitri.Core.Tests
             Assert.Equal("n0, n1, n2, n3, n4 and 12 more", Format.Names(many));
         }
 
+        /// <summary>M3: lange Namen werden auf die Grenze gekürzt – Anfang, „…“, Endung; kurze bleiben, wie sie sind.</summary>
+        [Fact]
+        public void Shorten_KeepsStartAndExtension()
+        {
+            Assert.Equal("a.txt", Format.Shorten("a.txt"));
+            string exact = new string('x', 56) + ".txt";
+            Assert.Equal(exact, Format.Shorten(exact));                              // genau 60: bleibt
+
+            string longName = new string('n', 251) + ".pdf";                        // 255 Zeichen, die Grenze unter Windows
+            string s = Format.Shorten(longName);
+            Assert.Equal(Format.ShortNameMax, s.Length);
+            Assert.StartsWith("nnnn", s);
+            Assert.EndsWith("….pdf", s);
+
+            Assert.Equal("abcde….pdf", Format.Shorten("abcdefghijklmnop.pdf", 10));
+            Assert.Equal(new string('o', 59) + "…", Format.Shorten(new string('o', 255)));   // ohne Endung
+            string longExt = "a." + new string('e', 100);                             // „Endung“ zu lang: wie ohne Endung
+            Assert.Equal(60, Format.Shorten(longExt).Length);
+            Assert.StartsWith("a.eee", Format.Shorten(longExt));
+            Assert.Equal("😀😀…", Format.Shorten("😀😀😀😀😀😀", 6));                    // kein halbes Ersatzzeichenpaar
+        }
+
+        [Fact]
+        public void Names_ShortensLongNames()
+        {
+            string longName = new string('n', 251) + ".pdf";
+            string s = Format.Names(new[] { "a.txt", longName });
+            Assert.Equal("a.txt, " + Format.Shorten(longName), s);
+            Assert.True(s.Length <= 7 + Format.ShortNameMax);
+        }
+
         [Fact]
         public void Counts_OmitsZero_Singular()
         {

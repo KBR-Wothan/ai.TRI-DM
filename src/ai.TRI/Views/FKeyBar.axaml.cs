@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
@@ -15,7 +16,8 @@ namespace Aitri.Views
     /// <see cref="CommandRunner"/>: ist er nicht verfügbar, erscheint der Grund). Plätze mit mehreren Befehlen (Sortieren, Laufwerke)
     /// öffnen bei Klick eine kleine Auswahl. Wird eine Umschalttaste gehalten (<see cref="Modifiers"/>), sind die zugehörigen Plätze
     /// hervorgehoben; die Plätze bleiben stehen. Neu geprüft wird bei jeder Änderung der Umschalttasten und über <see cref="Refresh"/>
-    /// (das Hauptfenster ruft es nach Navigation, Befehlen und Eingaben in der Liste). Die Knöpfe nehmen den Fokus nicht.
+    /// (das Hauptfenster ruft es nach Navigation, Befehlen und Eingaben in der Liste). Die Knöpfe nehmen den Fokus nicht. Für Bildschirmleser
+    /// heißt jeder Platz „Beschriftung (Taste)“; ein blasser nennt als Hilfetext den Grund (<see cref="CommandRegistry.WhyNot"/>).
     /// </summary>
     public partial class FKeyBar : UserControl
     {
@@ -113,9 +115,17 @@ namespace Aitri.Views
             return c != null && slot.CommandIds.Any(id => _commands!.CanExecute(id, c));
         }
 
+        /// <summary>Warum der (blasse) Platz nicht geht: der Grund seines ersten Befehls; nur für nicht verfügbare Plätze gefragt.</summary>
+        string? Reason(FKeySlot slot)
+        {
+            CommandContext? c = _context?.Invoke();
+            return c == null ? null : _commands!.WhyNot(slot.CommandIds[0], c);
+        }
+
         void Style(Button button, FKeySlot slot, bool available)
         {
             button.Opacity = available ? 1 : FadedOpacity;
+            AutomationProperties.SetHelpText(button, available ? null : Reason(slot));
             button.Classes.Set("hot", _mods != Mods.None && slot.Modifier == _mods);
         }
 
@@ -146,6 +156,7 @@ namespace Aitri.Views
                 button.Classes.Add("fkey");
                 Style(button, slot, avail[i]);
                 ToolTip.SetTip(button, slot.KeyText + "  " + slot.Label);
+                AutomationProperties.SetName(button, slot.Label + @" (" + slot.KeyText + @")");
                 button.Click += (_, _) => Activate(button, slot);
                 _buttons.Add(button);
                 Keys.Children.Add(button);
