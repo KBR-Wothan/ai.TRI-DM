@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Aitri.Controls;
 using Aitri.Views;
 using Avalonia;
@@ -45,6 +47,7 @@ namespace Aitri
             PanelTab tab = _rt.Ws.Active.Active;
             bool currentOnly = false;
             string? title = null;
+            Func<bool>? unchanged = null;   // Zeile: gilt die Auswahl vom Öffnen noch?
             IReadOnlyList<CommandMenuEntry> entries;
             Control target = panel.FileList;
             switch (kind)
@@ -55,6 +58,11 @@ namespace Aitri
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
                     title = items.Count == 1 ? items[0].Entry.Name : L.F("{0} markierte Elemente", items.Count);
                     entries = RowEntries(items.Count > 1);
+                    // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13)
+                    string cursor = item.Entry.Name;
+                    string[] names = items.Select(i => i.Entry.Name).ToArray();
+                    bool only = currentOnly;
+                    unchanged = () => SameSelection(tab, cursor, names, only);
                     break;
                 case PanelMenu.Header:
                     target = panel.ColumnHeaderControl;
@@ -83,7 +91,7 @@ namespace Aitri
                     break;
             }
             _menu?.Close();
-            ContextMenu menu = CommandMenu.Build(title, entries, _rt.Commands, NewContext(currentOnly), Keys, id => RunFromMenu(id, currentOnly));
+            ContextMenu menu = CommandMenu.Build(title, entries, _rt.Commands, NewContext(currentOnly), Keys, id => RunFromMenu(id, currentOnly, unchanged));
             if (atCursor)
             {
                 // per Tastatur: unter dem Namen der Cursorzeile (ohne sichtbare Zeile oben an der Liste)
@@ -93,7 +101,10 @@ namespace Aitri
                 menu.PlacementRect = at;
                 // Avalonia schließt ein offenes Kontextmenü beim Loslassen der Kontextmenü-Taste bzw. von Umschalt+F10; das Loslassen der
                 // Taste, die es gerade geöffnet hat (der Befehl läuft beim Drücken), darf es nicht gleich wieder schließen
+                // Taste, die es gerade geöffnet hat (der Befehl läuft beim Drücken), darf es nicht gleich wieder schließen – nur dieses eine
+                // Loslassen: jeder Tastendruck im Menü beendet die Ausnahme
                 bool first = true;
+                menu.AddHandler(KeyDownEvent, (_, _) => first = false, RoutingStrategies.Tunnel, handledEventsToo: true);
                 menu.AddHandler(KeyUpEvent, (_, e) =>
                 {
                     if (first && e.Key is Key.Apps or Key.F10) e.Handled = true;
@@ -128,9 +139,32 @@ namespace Aitri
 
         /// <summary>
         /// Ein Eintrag wurde gewählt: erst nach dem Schließen des Menüs ausführen (seine Fokus-Rückgabe nähme einem Dialog sonst gleich den
-        /// Fokus), mit derselben Auswahl wie beim Öffnen; ein inzwischen nicht mehr verfügbarer Befehl meldet seinen Grund.
+        /// Fokus), mit derselben Auswahl wie beim Öffnen; ein inzwischen nicht mehr verfügbarer Befehl meldet seinen Grund. Hat sich die
+        /// Auswahl eines Zeilenmenüs seitdem geändert (<paramref name="unchanged"/>: Eintrag verschwunden, anderer Tab …), wird nichts
+        /// ausgeführt, nur gemeldet (R13).
         /// </summary>
-        void RunFromMenu(string id, bool currentOnly)
-            => _uiDispatcher.Post(() => _router!.Execute(id, NewContext(currentOnly)), DispatcherPriority.Input);
+        void RunFromMenu(string id, bool currentOnly, Func<bool>? unchanged)
+            => _uiDispatcher.Post(() =>
+            {
+                if (unchanged != null && !unchanged())
+                {
+                    _ui!.Notify(L.T("Der Eintrag ist nicht mehr da."), error: true);
+                    return;
+                }
+                _router!.Execute(id, NewContext(currentOnly));
+            }, DispatcherPriority.Input);
+
+        /// <summary>
+        /// Wirkt ein Zeilenmenü noch auf dasselbe wie beim Öffnen? Derselbe Tab ist aktiv, der Cursor steht auf dem Eintrag mit dem
+        /// Namen <paramref name="cursor"/>, und die Auswahl (<see cref="CommandSelection"/>) hat dieselben Namen (Reihenfolge egal).
+        /// Nur aus der Ansicht, ohne Dateizugriff.
+        /// </summary>
+        bool SameSelection(PanelTab tab, string cursor, string[] names, bool currentOnly)
+        {
+            if (!ReferenceEquals(_rt!.Ws.Active.Active, tab)) return false;
+            if (tab.View.Current is not { IsParent: false } cur || !string.Equals(cur.Entry.Name, cursor, StringComparison.Ordinal)) return false;
+            string[] now = CommandSelection.Items(NewContext(currentOnly)).Select(i => i.Entry.Name).ToArray();
+            return now.Length == names.Length && now.Order(StringComparer.Ordinal).SequenceEqual(names.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        }
     }
 }

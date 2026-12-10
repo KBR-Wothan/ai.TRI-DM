@@ -74,8 +74,8 @@ Vorbereitung: Ordner mit mindestens zehn Dateien; drei Dateien markiert (Einfg),
       Befehl ohne Taste steht ohne Tastentext.
 - [ ] Menü am rechten und unteren Bildschirmrand öffnen (Fenster verschoben): es bleibt vollständig sichtbar.
 - [ ] Hell, dunkel, Deutsch, Englisch: Menü gut lesbar, keine deutschen Reste im englischen Menü.
-- [ ] Mac-Vorlage (nur Tastenbelegung prüfen): Strg+Cmd+M ist dem Rechtsklickmenü zugeordnet. (Strg+Klick auf dem Mac lässt sich erst
-      auf einem Mac prüfen – vermerken.)
+- [ ] Mac-Vorlage (nur Tastenbelegung prüfen): Strg+Cmd+M ist dem Rechtsklickmenü zugeordnet. (Strg+Klick öffnet das Menü, Cmd+Klick
+      markiert – lässt sich erst auf einem Mac prüfen, vermerken.)
 
 ## D. Pfad kopieren und Adresszeile
 

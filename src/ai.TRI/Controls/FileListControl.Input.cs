@@ -37,7 +37,7 @@ namespace Aitri.Controls
         /// </summary>
         public event Action<FileItem?>? ContextMenuRequested;
 
-        /// <summary>Strg+Klick wirkt wie ein Rechtsklick (Mac-Vorlage); sonst markiert Strg+Klick.</summary>
+        /// <summary>Strg+Klick wirkt wie ein Rechtsklick und Cmd+Klick markiert (Mac-Vorlage); sonst markiert Strg+Klick.</summary>
         public bool CtrlClickIsRightClick { get; set; }
 
         /// <summary>Die linke Taste ist seit dem Drücken in der Liste noch nicht losgelassen.</summary>
@@ -121,7 +121,8 @@ namespace Aitri.Controls
             => source is Visual v && (ReferenceEquals(v, _scroll) || _scroll.IsVisualAncestorOf(v));
 
         /// <summary>
-        /// Links: Cursor setzen, Doppelklick öffnet, Strg markiert/entmarkiert, Umschalt markiert den Bereich vom Cursor bis hierher.
+        /// Links: Cursor setzen, Doppelklick öffnet, Strg (Mac-Vorlage: Cmd) markiert/entmarkiert, Umschalt markiert den Bereich vom Cursor
+        /// bis hierher.
         /// Rechts (in der Mac-Vorlage auch Strg+Klick, <see cref="CtrlClickIsRightClick"/>): der Cursor springt auf die Zeile, die Markierung
         /// bleibt; beim Loslassen <see cref="ContextMenuRequested"/>. Auf der freien Fläche bleibt der Cursor stehen.
         /// </summary>
@@ -148,6 +149,8 @@ namespace Aitri.Controls
             DirectoryView v = _view;
             FileItem item = v.Visible[row];
             bool marked = false;
+            // markieren: Strg+Klick, in der Mac-Vorlage Cmd+Klick wie im Finder (dort öffnet Strg+Klick das Menü, R14)
+            KeyModifiers markKey = CtrlClickIsRightClick ? KeyModifiers.Meta : KeyModifiers.Control;
             if (pt.Properties.IsLeftButtonPressed)
             {
                 if (e.ClickCount >= 2 && m == KeyModifiers.None)
@@ -164,8 +167,8 @@ namespace Aitri.Controls
                     _dragOrigin = pt.Position;
                     _dragItem = item;
                 }
-                marked = (m & (KeyModifiers.Control | KeyModifiers.Shift)) != 0;
-                if ((m & KeyModifiers.Control) != 0) SetMark(item, !item.Marked);
+                marked = (m & (markKey | KeyModifiers.Shift)) != 0;
+                if ((m & markKey) != 0) SetMark(item, !item.Marked);
                 else if ((m & KeyModifiers.Shift) != 0)
                 {
                     int c = Math.Clamp(v.Cursor, 0, v.Visible.Count - 1);

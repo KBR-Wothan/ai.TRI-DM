@@ -415,5 +415,161 @@ namespace Aitri.Tests
             Assert.Empty(Marked(rt));
             w.Close();
         }
+
+        /// <summary>R14: in der Mac-Vorlage markiert Cmd+Klick (wie im Finder), ohne Menü; in der Commander-Vorlage markiert Strg+Klick.</summary>
+        [AvaloniaFact]
+        public void MacTemplate_CmdClick_Marks()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            int row = rt.Ws.Left.Active.View.Visible.ToList().FindIndex(i => i.Entry.Name == "zwei.txt");
+            Point p = RowPoint(w, row);
+            w.MouseDown(p, MouseButton.Left, RawInputModifiers.Control);
+            w.MouseUp(p, MouseButton.Left, RawInputModifiers.Control);
+            Pump.Until(() => true);
+            Assert.Equal(new[] { "zwei.txt" }, Marked(rt));          // Commander: Strg+Klick markiert
+
+            w.SetKeys(KeyMap.FromTemplate(KeyMapTemplates.Mac));
+            int row1 = rt.Ws.Left.Active.View.Visible.ToList().FindIndex(i => i.Entry.Name == "eins.txt");
+            Point q = RowPoint(w, row1);
+            w.MouseDown(q, MouseButton.Left, RawInputModifiers.Meta);
+            w.MouseUp(q, MouseButton.Left, RawInputModifiers.Meta);
+            Pump.Until(() => true);
+            Assert.Equal(new[] { "eins.txt", "zwei.txt" }, Marked(rt));
+            Assert.Null(w.OpenMenu);
+            w.MouseDown(p, MouseButton.Left, RawInputModifiers.Meta);   // Cmd+Klick nimmt die Markierung wieder weg
+            w.MouseUp(p, MouseButton.Left, RawInputModifiers.Meta);
+            Pump.Until(() => true);
+            Assert.Equal(new[] { "eins.txt" }, Marked(rt));
+            w.Close();
+        }
+
+        // ---- Auswahl beim Öffnen festhalten (R13) ----
+
+        /// <summary>Nur die Ansicht ohne den Eintrag <paramref name="name"/> (wie nach dem Neuladen, wenn die Datei verschwunden ist).</summary>
+        static void RemoveFromView(AppRuntime rt, string name)
+        {
+            DirectoryView v = rt.Ws.Left.Active.View;
+            var rest = v.Visible.Where(i => !i.IsParent && i.Entry.Name != name).Select(i => i.Entry).ToList();
+            v.SetEntries(rest, hasParent: v.Visible.Any(i => i.IsParent));
+        }
+
+        static string MessageOf(Window w) => w.FindControl<TextBlock>("MessageText")!.Text ?? "";
+
+        /// <summary>
+        /// Rechtsklick auf b.txt, danach verschwindet b.txt aus der Liste (der Cursor fällt auf c.txt): „In den Papierkorb“ führt nichts aus
+        /// und sagt, dass der Eintrag nicht mehr da ist – auch ohne Rückfrage (ConfirmRecycle aus) landet c.txt nicht im Papierkorb.
+        /// </summary>
+        [AvaloniaFact]
+        public void RowMenu_EntryGoneBeforeClick_NothingRuns_Notice()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.txt", "b.txt", "c.txt");
+            var platform = new FakePlatform { CanRecycleResult = true };
+            var (w, rt) = Open(env, a, a, platform);
+            rt.Services.Settings.ConfirmRecycle = false;
+
+            ContextMenu m = RightClickRow(w, rt, "b.txt");
+            RemoveFromView(rt, "b.txt");
+            Assert.Equal("c.txt", rt.Ws.Left.Active.View.Current!.Entry.Name);
+            CommandMenu.Click(m, "file.delete");
+            Pump.Until(() => MessageOf(w) == "Der Eintrag ist nicht mehr da.");
+            Pump.Until(() => true);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.Empty(platform.Recycled);
+            w.Close();
+        }
+
+        /// <summary>Markierter Fall: zwischen Öffnen und Klick verschwindet einer der Markierten – nichts wird ausgeführt, Hinweis.</summary>
+        [AvaloniaFact]
+        public void RowMenuMarked_SelectionChangedBeforeClick_NothingRuns_Notice()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.txt", "b.txt", "c.txt");
+            var platform = new FakePlatform { CanRecycleResult = true };
+            var (w, rt) = Open(env, a, a, platform);
+            rt.Services.Settings.ConfirmRecycle = false;
+            Mark(rt, "a.txt", "c.txt");
+
+            ContextMenu m = RightClickRow(w, rt, "c.txt");
+            Assert.Equal("2 markierte Elemente", CommandMenu.TitleOf(m));
+            RemoveFromView(rt, "a.txt");
+            Assert.Equal(new[] { "c.txt" }, Marked(rt));
+            CommandMenu.Click(m, "file.delete");
+            Pump.Until(() => MessageOf(w) == "Der Eintrag ist nicht mehr da.");
+            Pump.Until(() => true);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.Empty(platform.Recycled);
+
+            // unverändert: das Menü wirkt wie geöffnet
+            CloseMenu(w);
+            m = RightClickRow(w, rt, "c.txt");
+            CommandMenu.Click(m, "nav.copyPath");
+            Pump.Until(() => MessageOf(w) == "Pfad kopiert");
+            Assert.Equal(Path.Combine(a, "c.txt"), ClipboardText(w));
+            w.Close();
+        }
+
+        /// <summary>
+        /// Wurde das Loslassen der öffnenden Taste nie im Menü gesehen, schließt ein späteres Drücken und Loslassen der Kontextmenü-Taste das
+        /// Menü trotzdem (jeder Tastendruck im Menü beendet die Ausnahme fürs erste Loslassen).
+        /// </summary>
+        [AvaloniaFact]
+        public void KeyboardMenu_LaterAppsPress_Closes()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            Assert.True(rt.Ws.Left.Active.View.TrySelect("eins.txt"));
+            w.KeyPress(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);   // Loslassen geht verloren
+            Pump.Until(() => w.OpenMenu != null);
+            TopLevel popup = TopLevel.GetTopLevel(Item(w.OpenMenu!, "nav.open"))!;
+            popup.KeyPress(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+            popup.KeyRelease(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+            Pump.Until(() => w.OpenMenu == null);
+            w.Close();
+        }
+
+        // ---- weitere Fälle ----
+
+        /// <summary>F5 aus dem Menü einer nicht markierten Zeile (andere markiert): der Kopierdialog nennt nur diese Zeile.</summary>
+        [AvaloniaFact]
+        public void RowMenuCopy_UnmarkedRow_DialogNamesOnlyThatRow()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.txt", "b.txt", "c.txt");
+            string b = env.Folder("b");
+            var (w, rt) = Open(env, a, b);
+            Mark(rt, "a.txt", "c.txt");
+
+            ContextMenu m = RightClickRow(w, rt, "b.txt");
+            CommandMenu.Click(m, "file.copy");
+            CopyDialog dlg = WaitForOverlay<CopyDialog>(w);
+            Assert.Equal("b.txt\n" + L.F("aus {0}", a), dlg.SourceText);
+            Assert.StartsWith("„b.txt“", dlg.SummaryText);
+            Assert.Equal(new[] { "a.txt", "c.txt" }, Marked(rt));
+            w.Close();
+        }
+
+        /// <summary>Rechtsklick ins inaktive Panel: es wird aktiv, das Menü wirkt auf seine Zeile.</summary>
+        [AvaloniaFact]
+        public void RightClickInactivePanel_OpensThatPanelsMenu()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "links.txt");
+            string b = env.Folder("b", "rechts.txt");
+            var (w, rt) = Open(env, a, b);
+            Assert.Equal(Side.Left, rt.Ws.ActiveSide);
+            FileListControl right = PanelOf(w, "RightPanel").FileList;
+            int row = rt.Ws.Right.Active.View.Visible.ToList().FindIndex(i => i.Entry.Name == "rechts.txt");
+            ContextMenu m = RightClick(w, right.TranslatePoint(right.RowRect(row)!.Value.Center, w)!.Value);
+            Assert.Equal(Side.Right, rt.Ws.ActiveSide);
+            Assert.Equal("rechts.txt", CommandMenu.TitleOf(m));
+            CommandMenu.Click(m, "nav.copyPath");
+            Pump.Until(() => MessageOf(w) == "Pfad kopiert");
+            Assert.Equal(Path.Combine(b, "rechts.txt"), ClipboardText(w));
+            w.Close();
+        }
     }
 }

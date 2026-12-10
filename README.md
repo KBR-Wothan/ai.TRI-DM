@@ -65,7 +65,9 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
   auf dem Spaltenkopf und auf einem Tab. Der Kopf des Menüs nennt den Namen bzw. „3 markierte Elemente“. Rechtsklick auf eine
   markierte Zeile wirkt auf alle Markierten, Rechtsklick auf eine nicht markierte Zeile nur auf diese eine – die Markierung bleibt.
   **Änderung gegenüber 0.2.0:** Rechtsklick markiert nicht mehr (auch nicht beim Ziehen), sondern öffnet das Menü. Auf dem Mac öffnet
-  Strg+Klick das Menü. Per Tastatur: **Umschalt+F10** oder die **Kontextmenütaste** (Vorlage „Mac-tauglich“: Strg+Cmd+M).
+  Strg+Klick das Menü, markiert wird dort mit Cmd+Klick (wie im Finder). Per Tastatur: **Umschalt+F10** oder die **Kontextmenütaste**
+  (Vorlage „Mac-tauglich“: Strg+Cmd+M). Ist der Eintrag beim Wählen nicht mehr da (die Liste hat sich inzwischen geändert), führt das Menü
+  nichts aus und sagt das.
 - **Pfad kopieren** (Strg+Umschalt+C; Vorlage „Mac-tauglich“: Cmd+Alt+C): legt die vollständigen Pfade der markierten Einträge, sonst
   der Cursorzeile, sonst des Ordners in die Zwischenablage, einen je Zeile. Auch in der Befehlspalette und im Rechtsklickmenü.
 - **Adresszeile wie im Explorer:** Klick auf die freie Fläche rechts neben den Pfadteilen öffnet das Eingabefeld mit markiertem Pfad;
@@ -148,7 +150,7 @@ Datei und in keinem Export.
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
 - **Befehlspalette Strg+P** (auch über das Feld „Befehl suchen …“ in der Titelleiste): jeden Befehl per Name oder Suchwort finden und
   ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht sie auch ganze Sätze (siehe *KI*).
-- **Rechtsklick** öffnet das Menü der Zeile (auf dem Mac Strg+Klick); **Umschalt+F10** oder die Kontextmenütaste öffnen es für die
+- **Rechtsklick** öffnet das Menü der Zeile (auf dem Mac Strg+Klick; Cmd+Klick markiert dort); **Umschalt+F10** oder die Kontextmenütaste öffnen es für die
   Cursorzeile. Rechtsklick markiert nicht – markiert wird mit Einfg oder Leertaste. **Pfad kopieren** mit Strg+Umschalt+C.
 - **F-Tasten-Leiste** unten: alle Belegungen auf einen Blick; ein Klick führt den Befehl aus oder nennt, warum er gerade nicht geht.
   *Hinweis:* Auf manchen Tastaturen (vor allem Laptops) schicken F1–F12 Sonderfunktionen wie Helligkeit oder Lautstärke. Dann hilft die
