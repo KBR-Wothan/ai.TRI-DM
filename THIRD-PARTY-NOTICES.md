@@ -4,6 +4,11 @@ ai.TRI DATAmanager ships the following third-party libraries in its program fold
 taken from its NuGet package metadata (`license` element of the `.nuspec`, or the license file in the package). The .NET runtime
 itself is not shipped (the program is framework-dependent).
 
+Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`,
+`Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, `LICENSE`, `README.md`, this file) or named in
+this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
+`Avalonia.BuildServices`, and the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp.
+
 | Package (version) | Files in the program folder | License | Copyright | Source |
 |---|---|---|---|---|
 | Avalonia (12.2.1) | Avalonia.dll, Avalonia.Base.dll, Avalonia.Controls.dll, Avalonia.DesignerSupport.dll, Avalonia.Dialogs.dll, Avalonia.Markup.dll, Avalonia.Markup.Xaml.dll, Avalonia.Metal.dll, Avalonia.MicroCom.dll, Avalonia.OpenGL.dll, Avalonia.Vulkan.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |

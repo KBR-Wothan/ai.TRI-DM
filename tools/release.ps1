@@ -1,7 +1,8 @@
 # Release-Paket (build.cmd release):
 #   1. nur aus dem eingecheckten Stand (git status muss leer sein)
 #   2. dotnet publish wie build.cmd, aber ohne Debug-Dateien, deterministisch, Quellpfade neutral (PathMap -> C:\src)
-#   3. Lizenzen und Anleitung in den Ordner, Debug-Dateien der Fremdbibliotheken (*.pdb) entfernen
+#   3. Lizenzen und Anleitung in den Ordner (Links der Anleitung auf Dateien, die nur im Repository liegen, -> GitHub),
+#      Debug-Dateien der Fremdbibliotheken (*.pdb) entfernen; jede Datei muss eine eigene sein oder in THIRD-PARTY-NOTICES.md stehen
 #   4. jede Datei auf Benutzername und Build-Pfade pruefen - ein Fund bricht ab (ohne Zip)
 #   5. Zip publish\ai.TRI-<Version>-win-x64.zip (Ordner ai.TRI, Zeitstempel = Zeit des Commits) und SHA-256
 # Liegt das Repository auf einem Laufwerk eines anderen Besitzers (Netzlaufwerk), verlangt git safe.directory: dann mit
@@ -50,8 +51,38 @@ if ($LASTEXITCODE -ne 0) { Stop-Release 'dotnet publish fehlgeschlagen.' }
 
 # --- 3. Lizenzen, Anleitung; keine Debug-Dateien ---
 Get-ChildItem $out -Recurse -Filter *.pdb | Remove-Item
-foreach ($f in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'README.md') { Copy-Item (Join-Path $root $f) $out }
+foreach ($f in 'LICENSE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $root $f) $out }
 Copy-Item (Join-Path $root 'licenses') (Join-Path $out 'licenses') -Recurse
+# README im Paket: relative Links auf Dateien, die nicht im Paket liegen (docs/...), zeigen auf dieselbe Datei im Repository auf
+# GitHub; Links auf mitgelieferte Dateien (LICENSE, THIRD-PARTY-NOTICES.md) bleiben relativ.
+$repoUrl = 'https://github.com/KBR-Wothan/ai.TRI-DM/blob/main/'
+$utf8 = New-Object Text.UTF8Encoding($false)
+$readme = [IO.File]::ReadAllText((Join-Path $root 'README.md'), $utf8)
+$readme = [regex]::Replace($readme, '\]\(([^)\s#]+)(#[^)\s]*)?\)', [Text.RegularExpressions.MatchEvaluator] {
+    param($m)
+    $target = $m.Groups[1].Value
+    if ($target -match '^[a-z][a-z0-9+.\-]*:') { return $m.Value }          # https:, mailto: ...
+    if (Test-Path (Join-Path $out $target)) { return $m.Value }            # liegt im Paket
+    return '](' + $repoUrl + $target + $m.Groups[2].Value + ')'
+})
+[IO.File]::WriteAllText((Join-Path $out 'README.md'), $readme, $utf8)
+
+# --- 3b. Inhalt: jede Datei ist eine eigene oder steht in THIRD-PARTY-NOTICES.md ---
+# Eine neue Fremdbibliothek (auch eine, die ein Paket nebenbei mitbringt) bricht den Bau ab, bis sie dort mit Lizenz eingetragen ist.
+$ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Platform.Windows.dll', 'ai.TRI.deps.json', 'ai.TRI.runtimeconfig.json',
+    'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md'
+$noticesText = [IO.File]::ReadAllText((Join-Path $out 'THIRD-PARTY-NOTICES.md'), $utf8)
+$unlisted = @(foreach ($file in Get-ChildItem $out -Recurse -File) {
+    $rel = $file.FullName.Substring($out.Length + 1).Replace('\', '/')
+    if ($ownFiles -ccontains $rel) { continue }
+    # als ganzer Name: "Base.dll" zaehlt nicht als genannt, nur weil "Avalonia.Base.dll" dasteht
+    if (-not [regex]::IsMatch($noticesText, '(?<![\w.\-/])' + [regex]::Escape($rel) + '(?![\w.\-])')) { $rel }
+})
+if ($unlisted.Count -gt 0) {
+    $unlisted | ForEach-Object { Write-Host "  NICHT IN THIRD-PARTY-NOTICES.md: $_" }
+    Stop-Release "$($unlisted.Count) ausgelieferte Datei(en) sind weder eigene noch in THIRD-PARTY-NOTICES.md genannt (mit Paket und Lizenz eintragen)."
+}
+Write-Host "Inhalt: $(@(Get-ChildItem $out -Recurse -File).Count) Dateien, alle eigene oder in THIRD-PARTY-NOTICES.md genannt."
 
 # --- 4. Pruefung auf Benutzername und Build-Pfade ---
 # Jede Datei als Bytes; gesucht wird in UTF-8/ASCII und UTF-16LE, ohne Gross-/Kleinschreibung. Ausgegeben wird nie der Name selbst.

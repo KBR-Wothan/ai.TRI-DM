@@ -6,7 +6,16 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-Das Programm ist **im Aufbau**: Stand 1 (der Commander mit Panels, Tastatur, Befehlspalette und Dateioperationen) entsteht gerade und wird hier veröffentlicht, sobald er fertig ist. In `docs/superpowers/` liegen:
+**Stand 1 (Version 0.1.0) liegt vor:** der Commander mit Panels, Tastatur, Befehlspalette und Dateioperationen (Einzelheiten unten). Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
+
+2. Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editor. **KI-Grundlage** (Anbieter, Nachfrage, Verbrauch) mit Befehlspalette in Alltagssprache, Muster aus Sprache, Umbenennen nach Beispiel und Namen aus dem Inhalt.
+3. **Belegeingang:** Scans aus einem Eingangsordner prüfen, durchsuchbar machen, von der KI benennen und dem Archiv zuordnen lassen; dazu Jobs mit Zeitplan und Infobereich-Betrieb.
+4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären.
+5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Kontextmenü, Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
+6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
+7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
+
+Im Repository liegen in `docs/superpowers/`:
 
 - [Konzept ai.TRI DATAmanager](docs/superpowers/specs/2026-12-09-dateimanager-design.md) – Gesamtkonzept mit den geplanten Zwischenständen
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
@@ -24,9 +33,9 @@ Der Commander: zwei Panels mit Tabs, Filter durch Lostippen, Schnellsprung zu be
 Befehlszeile, Kopieren/Verschieben/Löschen als Aufträge mit Warteschlange, Ziehen und Ablegen, Einstellungen und frei belegbare
 Tasten. Oberfläche hell oder dunkel, Deutsch oder Englisch.
 
-Noch **nicht** enthalten (spätere Stände): KI-Funktionen (Stand 2), Belegeingang (Stand 3), Suche, flache Ansicht und
-Ordnervergleich (Stand 4), Terminal-hier-Befehl, Verknüpfungen und zip (Stand 5), außerdem Betrachter, Rückgängig und
-Mehrfach-Umbenennen. Eingabe auf einem Archiv öffnet es mit dem Standardprogramm.
+Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Rückgängig, Mehrfach-Umbenennen, Betrachter und
+KI (Stand 2), Belegeingang (Stand 3), Suche, flache Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl,
+Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem Archiv öffnet es mit dem Standardprogramm.
 
 ## Voraussetzung
 
@@ -152,8 +161,10 @@ build.cmd release
 ```
 
 baut das Release-Paket – nur aus dem eingecheckten Stand (sonst Abbruch): ohne Debug-Dateien, deterministisch, mit neutralen
-Quellpfaden und mit Lizenzen und dieser Anleitung im Ordner. Danach wird jede Datei auf den Windows-Benutzernamen und Build-Pfade
-durchsucht; ein Fund bricht ab. Ergebnis: `publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
+Quellpfaden und mit Lizenzen und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository liegen, zeigen dort auf
+GitHub). Jede ausgelieferte Datei muss eine eigene sein oder in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
+Windows-Benutzernamen und Build-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis: `publish\ai.TRI-<Version>-win-x64.zip` mit
+SHA-256-Prüfsumme (auch als `.sha256`-Datei).
 
 Weitere Werkzeuge (jeweils `powershell -NoProfile -File …`):
 
@@ -173,8 +184,8 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -File …`):
   (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms) und räumt wieder auf.
   Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen.
 
-Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüfliste für den Test von Hand steht in
-`docs/Pruefliste-Stand-1.md`.
+Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüfliste für den Test von Hand:
+[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md).
 
 ## Lizenz
 
