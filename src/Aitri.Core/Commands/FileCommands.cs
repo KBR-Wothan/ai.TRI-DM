@@ -9,7 +9,8 @@ namespace Aitri
     /// <summary>
     /// Die Dateibefehle des Stands 1 (Kopieren, Verschieben, Löschen, Anlegen, Umbenennen, Öffnen), die Befehle der Warteschlange und
     /// das Ausführen der Befehlszeile. Tasten: <see cref="KeyMapTemplates"/>. Befehle laufen auf dem UI-Thread; was das Dateisystem anfasst
-    /// (Anlegen, Zählen vor dem Löschen, Papierkorb-Prüfung), läuft über Task.Run, Kopieren/Verschieben/Löschen als Auftrag der Warteschlange.
+    /// (Anlegen, Zählen vor dem Löschen, Papierkorb-Prüfung, Öffnen mit dem Standardprogramm), läuft über Task.Run, Kopieren/Verschieben/Löschen
+    /// als Auftrag der Warteschlange.
     /// </summary>
     public static class FileCommands
     {
@@ -147,8 +148,24 @@ namespace Aitri
         static Task OpenDefaultAsync(CommandContext c)
         {
             string? path = CurrentFile(c);
-            if (path != null) c.Platform.Shell.OpenWithDefault(path);
-            return Task.CompletedTask;
+            return path != null ? OpenWithDefaultAsync(c, path) : Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Datei mit dem Standardprogramm öffnen, nicht auf dem UI-Thread: ShellExecute kann bei einer Datei auf einem hängenden
+        /// Netzlaufwerk bis zum Zeitlimit des Netzwerks blockieren, ebenso ein langsames Programm (DDE). Ein Fehler kommt als Meldung.
+        /// </summary>
+        internal static async Task OpenWithDefaultAsync(CommandContext c, string path)
+        {
+            IShell shell = c.Platform.Shell;
+            try
+            {
+                await Task.Run(() => shell.OpenWithDefault(path));
+            }
+            catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
+            {
+                c.Ui.Notify(fe.Message, error: true);
+            }
         }
 
         /// <summary>Vollständiger Pfad der Datei unter dem Cursor; null bei Ordner, "..", leerer Liste.</summary>
