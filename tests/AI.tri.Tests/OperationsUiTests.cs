@@ -61,7 +61,10 @@ namespace Aitri.Tests
             return o!;
         }
 
-        /// <summary>Rückfrage bzw. Löschdialog: erst, wenn die Sperre nach dem Erscheinen (300 ms) vorbei ist, zählen Eingaben.</summary>
+        /// <summary>
+        /// Rückfrage bzw. Löschdialog: erst, wenn die Sperre nach dem Erscheinen (<see cref="Overlay.PromptInputGuard"/>: Doppelklickzeit des
+        /// Systems, mindestens 300 ms) vorbei ist, zählen Eingaben.
+        /// </summary>
         static T WaitForPrompt<T>(Window w) where T : Overlay
         {
             T o = WaitForOverlay<T>(w);
@@ -310,6 +313,31 @@ namespace Aitri.Tests
             Assert.Equal("neu", System.IO.File.ReadAllText(Path.Combine(b, "x1.txt")));
             Assert.Equal("alt", System.IO.File.ReadAllText(Path.Combine(b, "x2.txt")));
             w.Close();
+        }
+
+        /// <summary>
+        /// Die Sperre nach dem Erscheinen dauert so lang wie die Doppelklickzeit des Systems (Windows: bis 900 ms einstellbar), mindestens
+        /// 300 ms – ein langsamer Doppelklick auf „Überschreiben“ beantwortet nie die nächste Frage.
+        /// </summary>
+        [Fact]
+        public void PromptInputGuard_IsSystemDoubleClickTime_AtLeast300ms()
+        {
+            Assert.Equal(TimeSpan.FromMilliseconds(500), Overlay.GuardFor(TimeSpan.FromMilliseconds(500)));
+            Assert.Equal(TimeSpan.FromMilliseconds(900), Overlay.GuardFor(TimeSpan.FromMilliseconds(900)));
+            Assert.Equal(TimeSpan.FromMilliseconds(300), Overlay.GuardFor(TimeSpan.FromMilliseconds(200)));
+            Assert.Equal(TimeSpan.FromMilliseconds(300), Overlay.GuardFor(null));
+        }
+
+        [AvaloniaFact]
+        public void PromptDialogs_UseSystemDoubleClickTime()
+        {
+            TimeSpan doubleClick = Application.Current!.PlatformSettings!.GetDoubleTapTime(PointerType.Mouse);
+            Assert.Equal(Overlay.GuardFor(doubleClick), Overlay.PromptInputGuard);
+            Assert.True(Overlay.PromptInputGuard >= doubleClick);
+            Assert.Equal(Overlay.PromptInputGuard, new ErrorDialog().Guard);
+            Assert.Equal(Overlay.PromptInputGuard, new ConflictDialog().Guard);
+            Assert.Equal(Overlay.PromptInputGuard, new LowSpaceDialog().Guard);
+            Assert.Equal(Overlay.PromptInputGuard, new DeleteDialog(new DeleteSummary(1, 0, 1), permanent: false, noRecycle: false).Guard);
         }
 
         [AvaloniaFact]

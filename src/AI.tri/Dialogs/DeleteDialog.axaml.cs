@@ -17,8 +17,8 @@ namespace Aitri.Dialogs
     /// <item>Ohne Papierkorb (z. B. Netzlaufwerk): dieselbe Zählung, endgültig löschen ja/nein – Standard und Fokus auf <b>Nein</b>; Nein
     /// bricht das ganze Löschen ab, auch für Einträge, die in den Papierkorb könnten (Ruling R18).</item>
     /// </list>
-    /// Einzahl und Mehrzahl sind eigene Texte (Ruling R27). Eingaben in den ersten 300 ms nach dem Erscheinen zählen nicht
-    /// (<see cref="Overlay.PromptInputGuard"/>).
+    /// Einzahl und Mehrzahl sind eigene Texte (Ruling R27). Eingaben in der ersten Doppelklickzeit (mindestens 300 ms) nach dem
+    /// Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>).
     /// </summary>
     public partial class DeleteDialog : Overlay
     {
