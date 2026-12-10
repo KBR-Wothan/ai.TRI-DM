@@ -13,8 +13,9 @@ namespace Aitri
     {
         static readonly (Mods Mod, string Name)[] ModOrder = { (Mods.Ctrl, "Ctrl"), (Mods.Alt, "Alt"), (Mods.Shift, "Shift"), (Mods.Meta, "Meta") };
 
-        // Tasten, die ohne Strg/Alt/Cmd nichts tippen (dazu die F-Tasten); als @"…", damit tools\lang.ps1 sie nicht als Text sammelt
-        static readonly string[] NonTyping = @"Enter Tab Left Right Up Down Insert Delete Home End PageUp PageDown".Split(' ');
+        // Tasten, die ohne Strg/Alt/Cmd belegbar bleiben (dazu die F-Tasten): sie tippen nichts, bzw. die Ziffernblock-Tasten + - * gehen
+        // als benannte Tasten an die Belegung (Muster markieren). Als @"…", damit tools\lang.ps1 sie nicht als Text sammelt.
+        static readonly string[] NonTyping = @"Enter Tab Left Right Up Down Insert Delete Home End PageUp PageDown Add Subtract Multiply".Split(' ');
 
         /// <summary>Liest "Ctrl+Shift+P" (Groß-/Kleinschreibung egal, "Cmd" gilt als Meta); wirft <see cref="FormatException"/> bei ungültiger Angabe.</summary>
         public static KeyChord Parse(string s)
@@ -56,10 +57,10 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Gehört die Taste dem Lostippen im Panel (Ruling R30)? Ohne Strg, Alt und Cmd: Buchstaben, Ziffern, Satzzeichen, Ziffernblock
-        /// + - *, Leertaste, Rücktaste und Esc – solche Tasten nimmt das Tastenbelegungsfenster nicht auf (die Vorlagen dürfen sie belegen).
-        /// Eingabe, Tab, F-Tasten, Pfeile, Einfg/Entf, Pos1/Ende, Bild↑/↓ und jede Kombination mit Strg, Alt oder Cmd bleiben belegbar;
-        /// Umschalt allein ändert daran nichts.
+        /// Gehört die Taste dem Lostippen im Panel (Ruling R30)? Ohne Strg, Alt und Cmd: Buchstaben, Ziffern, Satzzeichen der Haupttastatur,
+        /// Leertaste, Rücktaste und Esc – solche Tasten nimmt das Tastenbelegungsfenster nicht auf (die Vorlagen dürfen sie belegen).
+        /// Eingabe, Tab, F-Tasten, Pfeile, Einfg/Entf, Pos1/Ende, Bild↑/↓, Ziffernblock + - * und jede Kombination mit Strg, Alt oder Cmd
+        /// bleiben belegbar; Umschalt allein ändert daran nichts.
         /// </summary>
         public bool IsTyping
             => (Mods & (Mods.Ctrl | Mods.Alt | Mods.Meta)) == 0 && !string.IsNullOrEmpty(Key)
