@@ -14,7 +14,8 @@ namespace Aitri.Tests
     /// <see cref="DrivesGate"/>, wie ein getrenntes Netzlaufwerk), <see cref="IShell.RunInTerminal"/> merkt sich nur den Aufruf – Tests
     /// öffnen nie ein echtes Fenster. <see cref="IShell.Recycle"/> merkt sich nur die Pfade (nichts landet im echten Papierkorb);
     /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems. Zurückholen
-    /// aus dem Papierkorb und externe Programme gibt es hier nicht; geschützte Werte liegen nur im Speicher.
+    /// aus dem Papierkorb gibt es hier nicht; externe Programme und Bearbeiten werden nur aufgezeichnet (<see cref="OpenWithCalls"/>,
+    /// <see cref="Edited"/>); geschützte Werte liegen nur im Speicher.
     /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class FakePlatform : IPlatform
@@ -51,6 +52,15 @@ namespace Aitri.Tests
         /// <summary>Gesetzt: freier Platz jedes Ordners in Byte.</summary>
         public long? FreeSpaceResult { get; set; }
 
+        /// <summary>Aufrufe externer Programme (es startet nichts).</summary>
+        public ConcurrentQueue<(string Program, string Arguments, string Path, string WorkingDir)> OpenWithCalls { get; } = new();
+
+        /// <summary>Zum Bearbeiten „geöffnete“ Pfade (es startet nichts).</summary>
+        public ConcurrentQueue<string> Edited { get; } = new();
+
+        /// <summary>Wurde je eine Datei auf dem UI-Thread zum Lesen geöffnet?</summary>
+        public bool ReadOnUiThread { get; private set; }
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
@@ -69,7 +79,12 @@ namespace Aitri.Tests
             public bool IsSameFile(string a, string b) => inner.IsSameFile(a, b);
             public void DeleteFile(string path) => inner.DeleteFile(path);
             public void DeleteEmptyDirectory(string path) => inner.DeleteEmptyDirectory(path);
-            public Stream OpenRead(string path) => inner.OpenRead(path);
+            public Stream OpenRead(string path)
+            {
+                if (Dispatcher.UIThread.CheckAccess()) owner.ReadOnUiThread = true;
+                return inner.OpenRead(path);
+            }
+
             public Stream Create(string path, bool overwrite) => inner.Create(path, overwrite);
             public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes)
                 => inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
@@ -96,8 +111,8 @@ namespace Aitri.Tests
             public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
 
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
-            public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
-            public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void EditWithDefault(string path) => owner.Edited.Enqueue(path);
+            public void OpenWith(string program, string arguments, string path, string workingDir) => owner.OpenWithCalls.Enqueue((program, arguments, path, workingDir));
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);
             public IDirWatcher Watch(string dir) => inner.Watch(dir);

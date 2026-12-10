@@ -447,3 +447,43 @@
 732	Index already running
 733	Line not indexed yet
 740	Index not available
+744	Extensions
+745	Remove
+746	Choose program …
+747	Arguments
+748	Remove rule
+749	Extensions separated by ;, e.g. jpg;png
+750	Arguments; %1 stands for the file
+753	Choose program
+754	Programs
+761	Search works only in the text view (1).
+762	“{0}” not found
+763	Search not possible: {0}
+765	{0} cannot be shown: {1}
+766	Text
+767	{0} lines
+768	Index: {0} lines …
+769	{0} lines (index incomplete)
+770	Hex
+771	{0} bytes
+772	Image
+773	Wrap
+778	1 / 2 / 3: text / hex / image · W: wrap · {0}: find · {1}: find next · N / P: next / previous file · + / − / 0: zoom · Esc: close
+779	{0} – Viewer
+780	Last file
+781	First file
+782	Searching …
+785	View
+787	Built-in viewer
+789	Edit
+790	Folders cannot be viewed.
+791	{0} cannot be edited: {1}
+792	{0} could not be started: {1}
+798	Viewers per file type (F3)
+799	Add _viewer
+800	Editors per file type (F4)
+801	Add e_ditor
+802	Separate extensions with ; (e.g. jpg;png). In the arguments, %1 stands for the file; without %1 the file is appended. Without a matching rule: built-in viewer, or editing with the system's program.
+803	File content
+804	_Find:
+805	Search text

@@ -6,7 +6,7 @@ namespace Aitri.Core.Tests
     /// <summary>
     /// Shell für Lösch- und Befehlstests: reicht an eine echte Shell durch, aber Papierkorb-Fähigkeit, Papierkorb und Zurückholen lassen
     /// sich festlegen, der Papierkorb wird aufgezeichnet (so landet in Tests nichts im echten Papierkorb); Terminal und Standardprogramm
-    /// werden nur aufgezeichnet, nie gestartet.
+    /// werden nur aufgezeichnet, nie gestartet – ebenso Bearbeiten und externe Programme.
     /// </summary>
     public sealed class StubShell(IShell inner) : IShell
     {
@@ -60,8 +60,26 @@ namespace Aitri.Core.Tests
             lock (_lock) Opened.Add(path);
         }
 
-        public void EditWithDefault(string path) => throw new NotSupportedException("Tests starten keine Programme");
-        public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests starten keine Programme");
+        /// <summary>Zum Bearbeiten „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
+        public List<string> Edited { get; } = new();
+
+        /// <summary>Aufrufe externer Programme (nur aufgezeichnet, es startet nichts).</summary>
+        public List<(string Program, string Arguments, string Path, string WorkingDir)> OpenWithCalls { get; } = new();
+
+        /// <summary>Gesetzt: Bearbeiten und externe Programme scheitern mit diesem Fehler (Programm fehlt o. Ä.).</summary>
+        public Exception? StartThrows { get; set; }
+
+        public void EditWithDefault(string path)
+        {
+            if (StartThrows != null) throw StartThrows;
+            lock (_lock) Edited.Add(path);
+        }
+
+        public void OpenWith(string program, string arguments, string path, string workingDir)
+        {
+            if (StartThrows != null) throw StartThrows;
+            lock (_lock) OpenWithCalls.Add((program, arguments, path, workingDir));
+        }
 
         public void RunInTerminal(string? command, string workingDir)
         {

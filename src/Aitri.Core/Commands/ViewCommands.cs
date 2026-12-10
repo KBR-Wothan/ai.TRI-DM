@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Ansehen und Bearbeiten der Datei unter dem Cursor. <c>view.file</c> (F3 / Cmd+Y): passende Betrachterregel
+    /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
+    /// den Dateien des Panels zum Blättern). <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
+    /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems.
+    /// Programme starten nicht auf dem UI-Thread (ein Netzlaufwerk kann hängen); startet eins nicht, erscheint eine Fehlermeldung.
+    /// Auf einem Ordner öffnet F3 nichts und sagt das.
+    /// </summary>
+    public static class ViewCommands
+    {
+        const string FilesCat = "Dateien";
+
+        public static void Register(CommandRegistry r)
+        {
+            r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false));
+            r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat), CanView, c => ViewAsync(c, builtin: true));
+            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync);
+        }
+
+        /// <summary>Ein Eintrag unter dem Cursor, nicht "..". Auch ein Ordner: dann gibt es einen Hinweis statt nichts.</summary>
+        static bool CanView(CommandContext c) => Tab(c).View.Current is { IsParent: false };
+
+        static async Task ViewAsync(CommandContext c, bool builtin)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.View.Current is not { IsParent: false } current) return;
+            if (current.Entry.IsDir)
+            {
+                c.Ui.Notify(L.T("Ordner lassen sich nicht ansehen."));
+                return;
+            }
+            string dir = tab.Path, path = FsPath.Combine(dir, current.Entry.Name);
+            if (!builtin && c.Services.Settings.Tools.ViewerFor(current.Entry.Name) is { } rule)
+            {
+                await StartAsync(c, rule, path, dir);
+                return;
+            }
+            var files = new List<string>();
+            int index = 0;
+            foreach (FileItem item in tab.View.Visible)
+            {
+                if (item.IsParent || item.Entry.IsDir) continue;
+                if (ReferenceEquals(item, current)) index = files.Count;
+                files.Add(FsPath.Combine(dir, item.Entry.Name));
+            }
+            await c.Ui.OpenViewerAsync(files, index);
+        }
+
+        static async Task EditAsync(CommandContext c)
+        {
+            if (CurrentFile(c) is not { } path) return;
+            string name = FsPath.Name(path);
+            if (c.Services.Settings.Tools.EditorFor(name) is { } rule)
+            {
+                await StartAsync(c, rule, path, Tab(c).Path);
+                return;
+            }
+            IShell shell = c.Platform.Shell;
+            try
+            {
+                await Task.Run(() => shell.EditWithDefault(path));
+            }
+            catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
+            {
+                c.Ui.Notify(L.F("{0} lässt sich nicht bearbeiten: {1}", name, fe.Message), error: true);
+            }
+        }
+
+        /// <summary>Externes Programm der Regel für <paramref name="path"/>, im Ordner des Panels; scheitert der Start, eine Fehlermeldung.</summary>
+        static async Task StartAsync(CommandContext c, ToolRule rule, string path, string dir)
+        {
+            IShell shell = c.Platform.Shell;
+            string program = rule.Program, arguments = rule.Arguments;
+            try
+            {
+                await Task.Run(() => shell.OpenWith(program, arguments, path, dir));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // bewusst jede Ausnahme: fehlendes Programm, falscher Pfad, kein Zugriff – der Nutzer soll den Grund lesen
+                c.Ui.Notify(L.F("{0} ließ sich nicht starten: {1}", program, e.Message), error: true);
+            }
+        }
+
+        /// <summary>Vollständiger Pfad der Datei unter dem Cursor; null bei Ordner, "..", leerer Liste.</summary>
+        static string? CurrentFile(CommandContext c)
+            => Tab(c).View.Current is { IsParent: false } cur && !cur.Entry.IsDir ? FsPath.Combine(Tab(c).Path, cur.Entry.Name) : null;
+
+        static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
+    }
+}

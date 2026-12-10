@@ -727,3 +727,68 @@
 738	.bmp
 739	.webp
 740	Index nicht verfügbar
+741	programs
+742	viewers
+743	editors
+744	Endungen
+745	Entfernen
+746	Programm wählen …
+747	Argumente
+748	Regel entfernen
+749	Endungen durch ; getrennt, z. B. jpg;png
+750	Argumente; %1 steht für die Datei
+751	110,*,Auto,110,Auto
+752	Programm wählen: 
+753	Programm wählen
+754	Programme
+755	*.exe
+756	*.com
+757	*.bat
+758	*.cmd
+759	Betrachter: Lesefehler einer alten Quelle: 
+760	ViewerView.Init fehlt
+761	Suchen geht nur in der Textansicht (1).
+762	„{0}“ nicht gefunden
+763	Suche nicht möglich: {0}
+764	Betrachter: 
+765	{0} lässt sich nicht anzeigen: {1}
+766	Text
+767	{0} Zeilen
+768	Index: {0} Zeilen …
+769	{0} Zeilen (Index unvollständig)
+770	Hex
+771	{0} Bytes
+772	Bild
+773	Umbruch
+774	UTF-8
+775	UTF-16 LE
+776	UTF-16 BE
+777	Windows-1252
+778	1 / 2 / 3: Text / Hex / Bild · W: Umbruch · {0}: Suchen · {1}: weitersuchen · N / P: nächste / vorige Datei · + / − / 0: Zoom · Esc: schließen
+779	{0} – Betrachter
+780	Letzte Datei
+781	Erste Datei
+782	Suche …
+783	Betrachter, Suche: 
+784	view.file
+785	Ansehen
+786	view.fileBuiltin
+787	Eingebauter Betrachter
+788	edit.file
+789	Bearbeiten
+790	Ordner lassen sich nicht ansehen.
+791	{0} lässt sich nicht bearbeiten: {1}
+792	{0} ließ sich nicht starten: {1}
+793	RIFF
+794	WEBP
+795	VP8X
+796	VP8L
+797	VP8 
+798	Betrachter je Dateityp (F3)
+799	Betrachter _hinzufügen
+800	Editoren je Dateityp (F4)
+801	_Editor hinzufügen
+802	Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.
+803	Dateiinhalt
+804	_Suchen:
+805	Suchtext
