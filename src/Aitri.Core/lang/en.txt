@@ -672,3 +672,8 @@
 993	Derive the rule from at least 2 rows changed by hand (F2) – it is only applied if it reproduces all examples
 994	Description
 995	Which files? e.g. all invoices from 2024 – Enter: create pattern
+996	File type “{0}” is not supported for reading the content.
+997	The PDF is password-protected.
+998	The file is damaged or does not have the format its extension suggests.
+999	File too large to read (over {0})
+1000	Image too large to read ({0} × {1} pixels)

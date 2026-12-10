@@ -5,9 +5,11 @@ taken from its NuGet package metadata (`license` element of the `.nuspec`, or th
 itself is not shipped (the program is framework-dependent).
 
 Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`, `Aitri.Ki.dll`,
-`Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, `LICENSE`, `README.md`, this file) or named in
-this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
-`Avalonia.BuildServices`, and the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp.
+`Aitri.Documents.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, `LICENSE`, `README.md`, this
+file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
+`Avalonia.BuildServices`, the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp (including
+`SkiaSharp.NativeAssets.Linux.NoDependencies`), and the Linux and macOS native assets of PDFium (`bblanchon.PDFium.Linux`,
+`bblanchon.PDFium.macOS`).
 
 | Package (version) | Files in the program folder | License | Copyright | Source |
 |---|---|---|---|---|
@@ -32,6 +34,12 @@ this document; the release build (`build.cmd release`) fails otherwise. Used onl
 | System.Security.Cryptography.ProtectedData (10.0.0) | System.Security.Cryptography.ProtectedData.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
 | Anthropic (13.19.0) | Anthropic.dll | Apache-2.0; parts from before the license change MIT (see below) | Copyright 2023 Anthropic, PBC. | https://github.com/anthropics/anthropic-sdk-csharp |
 | Microsoft.Extensions.AI.Abstractions (10.5.1) | Microsoft.Extensions.AI.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/extensions |
+| PdfPig (0.1.16) | UglyToad.PdfPig.dll, UglyToad.PdfPig.Core.dll, UglyToad.PdfPig.DocumentLayoutAnalysis.dll, UglyToad.PdfPig.Fonts.dll, UglyToad.PdfPig.Package.dll, UglyToad.PdfPig.Tokenization.dll, UglyToad.PdfPig.Tokens.dll | Apache-2.0, with notices for PDFBox and Adobe material (see below) | Copyright (c) 2002-2007, www.pdfbox.org; Adobe Systems Incorporated (glyph lists, font metrics, CMaps); UglyToad and contributors | https://github.com/UglyToad/PdfPig |
+| PDFtoImage (5.2.1) | PDFtoImage.dll | MIT | Copyright (c) 2021-2025 David Sungaila | https://github.com/sungaila/PDFtoImage |
+| bblanchon.PDFium.Win32 (147.0.7690) | pdfium.dll (PDFium 147.0.7690.0) | Apache-2.0 (package); PDFium itself BSD-3-Clause and Apache-2.0, with further components, see `licenses/PDFium-LICENSES.txt` | Copyright © Benoît Blanchon 2017-2025 (package); Copyright 2014 The PDFium Authors | https://github.com/bblanchon/pdfium-binaries |
+| DocumentFormat.OpenXml (3.5.1) | DocumentFormat.OpenXml.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/Open-XML-SDK |
+| DocumentFormat.OpenXml.Framework (3.5.1) | DocumentFormat.OpenXml.Framework.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/Open-XML-SDK |
+| System.IO.Packaging (10.0.2) | System.IO.Packaging.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
 
 The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
 libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and
@@ -45,6 +53,18 @@ it, remain under the MIT License. Both license files of the package are reproduc
 [`licenses/Anthropic-LICENSE.txt`](licenses/Anthropic-LICENSE.txt) (Apache License 2.0) and
 [`licenses/Anthropic-LICENSE-MIT.txt`](licenses/Anthropic-LICENSE-MIT.txt) (MIT), which are also part of the program folder. The
 package contains no NOTICE file.
+
+The PdfPig libraries (`UglyToad.PdfPig*.dll`) are licensed under the Apache License, Version 2.0. The package contains no license
+file; the license file and the notice file of the PdfPig repository at the commit the package was built from (`a7bb356`) are
+reproduced unchanged in [`licenses/PdfPig-LICENSE.txt`](licenses/PdfPig-LICENSE.txt) (Apache License 2.0, followed by the licenses
+of the PDFBox and Adobe material it includes) and [`licenses/PdfPig-NOTICES.txt`](licenses/PdfPig-NOTICES.txt), which are also part
+of the program folder.
+
+`pdfium.dll` is PDFium, used through PDFtoImage to render PDF pages without a text layer as images. It incorporates third-party
+material (Abseil, Anti-Grain Geometry, fast_float, FreeType, ICU, libjpeg-turbo, Little CMS, OpenJPEG, zlib). The package
+`bblanchon.PDFium.Win32` carries no license file; the license texts of PDFium and of these components are reproduced in
+[`licenses/PDFium-LICENSES.txt`](licenses/PDFium-LICENSES.txt) (which also states where they were taken from), which is also part
+of the program folder. This software is based in part on the work of the Independent JPEG Group.
 
 ## MIT License
 
