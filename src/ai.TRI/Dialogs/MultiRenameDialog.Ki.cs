@@ -20,9 +20,10 @@ namespace Aitri.Dialogs
     /// Felder, und die Vorschau rechnet neu; die Zeilen von Hand bleiben gesetzt, bis der Nutzer sie zurücksetzt (Hinweis). Sonst wird nichts
     /// übernommen, und die Abweichungen stehen da.</item>
     /// </list>
-    /// Solange gewartet wird, steht der Wartehinweis. Esc bricht nur die Anfrage ab; ebenso Weitertippen in der Beschreibung oder im Suchfeld
-    /// und jede Änderung der Regel oder der Zeilen von Hand – eine späte Antwort wird verworfen, nichts Getipptes überschrieben. Enter führt
-    /// während des Wartens nichts aus; umbenannt wird erst, wenn der Nutzer danach bestätigt.
+    /// Solange gewartet wird, steht der Wartehinweis und „Umbenennen“ ist gesperrt (auch Enter führt nichts aus). Esc bricht nur die Anfrage
+    /// ab; ebenso Weitertippen in der Beschreibung, jede Änderung der Regel (Felder, Kästchen, Schreibweise) und das Bearbeiten einer Zeile
+    /// von Hand – eine späte Antwort wird verworfen, nichts Getipptes überschrieben. Ein Muster der KI holt den Fokus nur ins Suchfeld, wenn er
+    /// in der Beschreibung oder im Suchfeld lag. Umbenannt wird erst, wenn der Nutzer danach bestätigt.
     /// </summary>
     public partial class MultiRenameDialog
     {
@@ -85,9 +86,15 @@ namespace Aitri.Dialogs
         void OnDescribeToggled()
         {
             bool on = DescribeToggle.IsChecked == true && DescribeRow.IsVisible;
+            bool hadFocus = DescribeInput.IsKeyboardFocusWithin;
             DescribeInput.IsVisible = on;
-            if (on) DescribeInput.Focus(NavigationMethod.Tab);
-            else CancelPattern();
+            if (on)
+            {
+                DescribeInput.Focus(NavigationMethod.Tab);
+                return;
+            }
+            CancelPattern();
+            if (hadFocus) SearchInput.Focus(NavigationMethod.Tab);   // das Feld verschwindet: der Fokus geht ins Suchfeld, nicht verloren
         }
 
         /// <summary>Im Suchfeld getippt: eine laufende Musteranfrage gilt nicht mehr; ohne Suchtext verschwinden Erklärung und Trefferzahl.</summary>
@@ -112,6 +119,7 @@ namespace Aitri.Dialogs
             if (!_patternRun.IsRunning) return;
             _patternRun.Cancel();
             PatternNote.IsVisible = false;
+            RefreshStatus();   // „Umbenennen“ wieder freigeben
         }
 
         void CancelDerive()
@@ -119,6 +127,7 @@ namespace Aitri.Dialogs
             if (!_deriveRun.IsRunning) return;
             _deriveRun.Cancel();
             RuleNote.IsVisible = false;
+            RefreshStatus();
         }
 
         /// <summary>Muster aus Sprache: fragt die KI nach einem Suchausdruck für die Beschreibung; danach Feld, Erklärung, Trefferzahl – oder die Meldung.</summary>
@@ -131,7 +140,9 @@ namespace Aitri.Dialogs
             string? failed = null;
             try
             {
-                var (current, res) = await _patternRun.RunAsync(ct => ki.SendAsync(r, ct, m => failed = m));
+                Task<(bool Current, KiResult? Result)> run = _patternRun.RunAsync(ct => ki.SendAsync(r, ct, m => failed = m));
+                RefreshStatus();   // während des Wartens ist „Umbenennen“ gesperrt
+                var (current, res) = await run;
                 if (!current || IsClosed) return;   // abgebrochen oder abgelöst: nichts mehr zeigen
                 if (res?.Json is not { } json)
                 {
@@ -149,19 +160,30 @@ namespace Aitri.Dialogs
                 Trace.TraceError(@"MultiRenameDialog: KI-Muster " + ex.GetType().Name);
                 if (!IsClosed) ShowKiNote(PatternNote, L.F("Die KI-Anfrage ist gescheitert: {0}", ex.GetType().Name), error: true);
             }
+            finally
+            {
+                if (!IsClosed) RefreshStatus();
+            }
         }
 
-        /// <summary>Das Muster als regulärer Ausdruck ins Suchfeld (bearbeitbar, Cursor am Ende), Erklärung darunter; die Vorschau rechnet neu.</summary>
+        /// <summary>
+        /// Das Muster als regulärer Ausdruck ins Suchfeld (bearbeitbar), ohne Beachtung der Groß-/Kleinschreibung – so hat die KI es gemeint;
+        /// Erklärung darunter, die Vorschau rechnet neu. Den Fokus (Cursor am Ende) bekommt das Suchfeld nur, wenn er in der Beschreibung oder
+        /// im Suchfeld lag.
+        /// </summary>
         void ApplyPattern(PatternResult p)
         {
+            bool moveFocus = DescribeRow.IsKeyboardFocusWithin || SearchInput.IsKeyboardFocusWithin;
             _patternActive = true;
-            _ready = false;   // erst beide Felder, dann einmal rechnen
+            _ready = false;   // erst alle Felder, dann einmal rechnen
             SearchInput.Text = p.IsRegex ? p.Pattern : WildcardPattern.ToRegex(p.Pattern);
             RegexBox.IsChecked = true;
+            MatchCaseBox.IsChecked = false;
             _ready = true;
             OnRuleChanged();
             if (p.Explanation.Length > 0) ShowKiNote(PatternNote, p.Explanation, error: false);
             else PatternNote.IsVisible = false;
+            if (!moveFocus) return;
             SearchInput.Focus(NavigationMethod.Tab);
             int end = (SearchInput.Text ?? "").Length;
             SearchInput.SelectionStart = SearchInput.SelectionEnd = SearchInput.CaretIndex = end;
@@ -203,7 +225,7 @@ namespace Aitri.Dialogs
             string? failed = null;
             try
             {
-                var (current, outcome) = await _deriveRun.RunAsync<(RenameOptions? Options, string? Problem)>(async ct =>
+                var run = _deriveRun.RunAsync<(RenameOptions? Options, string? Problem)>(async ct =>
                 {
                     KiResult? res = await ki.SendAsync(r, ct, m => failed = m);
                     if (res?.Json is not { } json) return (null, failed);
@@ -213,6 +235,8 @@ namespace Aitri.Dialogs
                         return (o, problem);
                     }, ct);
                 });
+                RefreshStatus();   // während des Wartens ist „Umbenennen“ gesperrt
+                var (current, outcome) = await run;
                 if (!current || IsClosed) return;   // abgebrochen oder abgelöst (Esc, Regel oder Zeilen geändert): nichts übernehmen
                 if (outcome.Options is { } options) ApplyRule(options, examples.Count);
                 else if (outcome.Problem is { } problem) ShowKiNote(RuleNote, problem, error: true);
@@ -223,6 +247,10 @@ namespace Aitri.Dialogs
                 // bewusst jede Ausnahme: eine KI-Anfrage darf den Dialog nie beenden; die Meldung nennt nur die Art des Fehlers
                 Trace.TraceError(@"MultiRenameDialog: KI-Regel " + ex.GetType().Name);
                 if (!IsClosed) ShowKiNote(RuleNote, L.F("Die KI-Anfrage ist gescheitert: {0}", ex.GetType().Name), error: true);
+            }
+            finally
+            {
+                if (!IsClosed) RefreshStatus();
             }
         }
 
