@@ -171,9 +171,6 @@ namespace ToxArchiv
                 step(RunKind.Regular, delegate
                 {
                     var item = backupQueue.Current;
-                    // beim Übertragen zeigt rclone „… von … übertragen“
-                    string sent = L.F("{0} von {1} übertragen", @"", @"").Trim();
-                    sent = sent.Substring(sent.LastIndexOf(' ') + 1);
                     var w = new System.Windows.Forms.Timer { Interval = 20 };
                     int ticks = 0;
                     w.Tick += delegate
@@ -181,8 +178,9 @@ namespace ToxArchiv
                         var p = backupQueue.Progress;
                         string text = p != null ? p.Text : null;
                         if (backupQueue.Current == null || !ReferenceEquals(backupQueue.Current, item)) { w.Stop(); w.Dispose(); say(@"  Lauf endete vor dem Abbrechen"); return; }
-                        // mitten im Übertragen: sobald die ersten Dateien im Testziel unter „aktuell“ liegen
-                        bool copying = text != null && text.EndsWith(sent);
+                        // mitten im Übertragen (der Lauf zeigt Mengen: „… von … übertragen (… %)“): sobald die ersten Dateien
+                        // im Testziel unter „aktuell“ liegen
+                        bool copying = p != null && p.Percent >= 0;
                         string akt = Path.Combine(target, TargetLayout.Current);
                         bool some = copying && Directory.Exists(akt) && Directory.EnumerateFiles(akt, @"*", SearchOption.AllDirectories).Any();
                         if (!some && ++ticks < 1500) return;

@@ -1129,8 +1129,6 @@
 1787	The program cannot enforce read-only access at the target.
 1788	The test creates the target folder if it is missing, writes a small test file, reads it back and deletes it again. Otherwise it changes nothing at the target.
 1789	Test again
-1790	Target name:
-1791	The target appears under this name in the job, in the list and in the logs.
 1792	The provider can read the files.
 1793	Step {0} of {1}
 1794	What kind of target?
@@ -1168,8 +1166,6 @@
 1826	Connection OK.
 1827	Target folder present, test file written, read and deleted again.
 1828	The connection test failed.
-1829	Target name
-1830	Location: {0}
 1831	Storage mode: {0}
 1832	with time travel
 1833	Another target of this job already has this name.
@@ -1440,3 +1436,15 @@
 2108	The targets “{0}” and “{1}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
 2109	The target “{0}” and the target “{1}” of the job “{2}” lie inside one another. Each target needs its own folder that neither lies within another target nor contains one.
 2110	The target folder contains several folders with the name of a source, differing only in upper/lower case: {0} – please merge them or choose another target folder.
+2112	A backup is running. Signing in is possible only once it has finished or been cancelled: signing in changes the stored login data that the backup is using right now.
+2113	{0} of {1} transferred ({2} %)
+2114	less than 1 min left
+2115	about {0} left
+2120	The name is too long: {0} characters, at most {1} are allowed.
+2121	This name is not allowed: {0}
+2122	In the browser, {0} asks whether “rclone” may access your files. rclone is the transfer program that CSS ArchiveManager brings along for cloud targets – so the permission is for this program. The login data stays encrypted on this computer. You can revoke the access at any time in the account settings of {0}.
+2123	Your entries are kept. Targets with an account that is already connected, local targets and network drives can be set up now as well.
+2124	Sign in
+2125	A folder “{0}” already exists here – it is now selected.
+2126	Name in the job: {0} (can be changed later with “Rename ...”)
+2127	Reading the state at the target …

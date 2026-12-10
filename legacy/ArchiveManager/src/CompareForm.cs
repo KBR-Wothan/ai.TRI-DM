@@ -33,7 +33,7 @@ namespace ToxArchiv
         readonly Label lblLeft = new PathLabel(), lblRight = new PathLabel();
         readonly TableLayoutPanel overlay = new TableLayoutPanel();
         readonly FlowLayoutPanel overlayButtons = new FlowLayoutPanel();
-        readonly SplitContainer split = new SplitContainer();
+        readonly SafeSplit split = new SafeSplit();   // wirft beim Verkleinern nicht
         readonly TextBox warnBox = new TextBox();
         readonly RadioButton rbDiff = new RadioButton(), rbAll = new RadioButton();
         readonly Button btnFetch, btnFull, btnReload, btnClose, btnCancel, btnRelogin, btnRetry;
@@ -109,12 +109,7 @@ namespace ToxArchiv
             split.Dock = DockStyle.Fill; split.Orientation = Orientation.Vertical; split.SplitterWidth = 6;
             split.Panel1.Controls.Add(PanelBox(lblLeft, left));
             split.Panel2.Controls.Add(PanelBox(lblRight, right));
-            split.SizeChanged += delegate
-            {
-                try { split.SplitterDistance = Math.Max(100, (split.Width - split.SplitterWidth) / 2); }
-                catch (InvalidOperationException) { }
-                catch (ArgumentException) { }   // noch ohne Breite
-            };
+            split.SizeChanged += delegate { split.SetDistance(Math.Max(100, (split.Width - split.SplitterWidth) / 2)); };
             content.Controls.Add(split);
 
             overlay.Dock = DockStyle.Fill; overlay.ColumnCount = 1; overlay.RowCount = 4; overlay.Visible = false;
@@ -735,7 +730,7 @@ namespace ToxArchiv
 
         void Relogin()
         {
-            if (BackupStatus.BackupRunning(queue)) { BackupView.ShowBackupRunning(this, "Neu anmelden"); return; }
+            if (BackupStatus.BackupRunning(queue)) { BackupView.ShowLoginBlocked(this, "Neu anmelden"); return; }
             if (BackupView.Relogin(this, target)) Reload();
         }
 

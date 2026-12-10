@@ -85,10 +85,209 @@ namespace ToxArchiv
         public string Target = "";
     }
 
+    /// <summary>
+    /// Fortschritt eines Vorgangs, von jedem Thread aus nutzbar: Text für die Statuszeile, Abbruchwunsch und – bei den
+    /// Übertragungen eines Sicherungslaufs – die Mengen (übertragen, gesamt, Prozent, Restzeit). Ohne Oberfläche (WinForms),
+    /// damit es beim Umzug auf macOS so bleiben kann.
+    ///
+    /// Mengen: Der Lauf legt die Gesamtmenge vor der ersten Übertragung fest (BeginAmounts) und meldet jeden rclone-Aufruf
+    /// mit seinem Anteil daran an (BeginCall … EndCall). rclones Statistikzeilen (Stats) zählen nur im angemeldeten Aufruf;
+    /// über alle Aufrufe eines Laufs (mehrere Quellen, Teilgruppen) wird zusammengezählt, die Zahlen springen nie auf 0
+    /// zurück. Ein abgeschlossener Aufruf zählt mit seinem ganzen Anteil – übersprungene oder gescheiterte Dateien lassen
+    /// den Balken nicht unter 100 % stehen. Ein Aufruf mit --check-first prüft erst das Ziel: Bis er überträgt, gibt es keine
+    /// Mengenangabe („Prüfe das Ziel …“); dann ersetzt rclones nun feste Summe seinen geschätzten Anteil.
+    /// </summary>
     public class Progress
     {
         public volatile string Text = "";
         public volatile bool Cancel;
+
+        /// <summary>true: Die Mengen plant der Aufrufer (Sicherungslauf; BeginAmounts setzt es ebenfalls). Statistikzeilen
+        /// von rclone zählen dann nur in einem angemeldeten Aufruf und ändern sonst den Text nicht. false (Vorgabe): Jede
+        /// Statistikzeile zeigt rclones eigene Zahlen im Text (z. B. beim Holen von Dateien vom Ziel).</summary>
+        public volatile bool Planned;
+
+        /// <summary>Restzeit erst nach so langer Übertragung – vorher schwankt die Rate zu stark.</summary>
+        internal static readonly TimeSpan EtaAfter = TimeSpan.FromSeconds(10);
+
+        /// <summary>Nur für Tests: Uhr für die Restzeit.</summary>
+        internal Func<DateTime> Clock = () => DateTime.UtcNow;
+
+        readonly object gate = new object();
+        bool active;                    // Abschnitt mit Mengen (BeginAmounts … EndAmounts)
+        long total;                     // Gesamtmenge: Summe der Anteile aller Aufrufe
+        long doneBefore, sentBefore;    // abgeschlossene Aufrufe: ganzer Anteil bzw. wirklich übertragen (für die Rate)
+        bool inCall, checking, checksDone;
+        long share, callBytes;          // laufender Aufruf: Anteil an total, davon übertragen (höchstens share)
+        // Uhr der Restzeit: läuft nur, während ein Aufruf wirklich überträgt – nicht in den Prüfphasen späterer Quellen und
+        // nicht zwischen den Aufrufen (Prüfsummen, Verwaltungsdateien); sonst wäre die Rate bei mehreren Quellen zu klein
+        TimeSpan sending;               // Übertragungszeit abgeschlossener Abschnitte
+        DateTime? start;                // Beginn des laufenden Übertragungsabschnitts; null = Uhr steht
+
+        void StopClock()
+        {
+            if (start == null) return;
+            sending += Clock() - start.Value;
+            start = null;
+        }
+
+        /// <summary>Beginnt den Abschnitt der Übertragungen. total: Gesamtmenge in Bytes, festgelegt vor der ersten
+        /// Übertragung – die Summe der Anteile aller folgenden Aufrufe (BeginCall).</summary>
+        public void BeginAmounts(long total)
+        {
+            lock (gate)
+            {
+                Planned = true;
+                active = true;
+                this.total = Math.Max(0, total);
+                doneBefore = sentBefore = share = callBytes = 0;
+                inCall = checking = checksDone = false;
+                start = null;
+                sending = TimeSpan.Zero;
+            }
+        }
+
+        /// <summary>Beendet den Abschnitt: wieder ohne Mengenangabe (Laufanimation). text: Text des nächsten Schritts – sonst
+        /// stünde bis dahin weiter „… übertragen (100 %)“ bzw. „Prüfe das Ziel …“ da; null lässt den Text, wie er ist.</summary>
+        public void EndAmounts(string text = null)
+        {
+            lock (gate)
+            {
+                StopClock();
+                active = inCall = checking = false;
+                if (text != null) Text = text;
+            }
+        }
+
+        /// <summary>Meldet einen rclone-Aufruf an. planned: sein Anteil an der Gesamtmenge (genau bei einer Dateiliste,
+        /// geschätzt beim Abgleich). checkFirst: rclone läuft mit --check-first – bis die Übertragung beginnt, gilt
+        /// „Prüfe das Ziel …“ ohne Mengenangabe, danach rclones feste Summe statt planned.</summary>
+        public void BeginCall(long planned, bool checkFirst)
+        {
+            lock (gate)
+            {
+                if (!active) return;
+                if (inCall) EndCallLocked();
+                inCall = true;
+                share = Math.Max(0, planned);
+                if (total < doneBefore + share) total = doneBefore + share;    // Anteil, der nicht in der Gesamtmenge stand
+                callBytes = 0;
+                checking = checkFirst;
+                checksDone = false;
+                if (checking) Text = L.T("Prüfe das Ziel …");
+                else Update(true);
+            }
+        }
+
+        /// <summary>Der angemeldete Aufruf ist zu Ende: Er zählt mit seinem ganzen Anteil als erledigt.</summary>
+        public void EndCall()
+        {
+            lock (gate)
+            {
+                if (!active || !inCall) return;
+                EndCallLocked();
+                Update(false);
+            }
+        }
+
+        void EndCallLocked()
+        {
+            StopClock();
+            doneBefore += share;
+            sentBefore += callBytes;
+            inCall = checking = checksDone = false;
+            share = callBytes = 0;
+        }
+
+        /// <summary>Statistikzeile von rclone: Zahlen des laufenden Aufrufs (übertragen, rclones Summe, fertige Dateien).
+        /// Ohne Planned wie bisher nur der Text mit rclones Zahlen.</summary>
+        public void Stats(long bytes, long totalBytes, long transfers)
+        {
+            if (!Planned)
+            {
+                Text = L.F("{0} von {1} übertragen", Fmt.Size(bytes), Fmt.Size(Math.Max(totalBytes, bytes)));
+                return;
+            }
+            lock (gate)
+            {
+                if (!active || !inCall) return;
+                if (checking)
+                {
+                    // --check-first: Die Übertragung beginnt nach der Meldung „Checks finished …“ bzw. mit den ersten Bytes;
+                    // rclones Summe steht dann fest und ersetzt den geschätzten Anteil
+                    if (!checksDone && bytes <= 0 && transfers <= 0) return;
+                    checking = false;
+                    long exact = Math.Max(Math.Max(totalBytes, bytes), 0);
+                    total += exact - share;
+                    share = exact;
+                    if (total < doneBefore + share) total = doneBefore + share;
+                }
+                callBytes = Math.Max(callBytes, Math.Min(Math.Max(bytes, 0), share));
+                Update(true);
+            }
+        }
+
+        /// <summary>rclone meldet das Ende der Prüfungen (--check-first, „Checks finished, now starting transfers“).</summary>
+        public void ChecksFinished()
+        {
+            lock (gate) { if (inCall && checking) checksDone = true; }
+        }
+
+        /// <summary>Momentaufnahme der Mengen (für Balken und Tests).</summary>
+        public ProgressAmounts Amounts()
+        {
+            lock (gate)
+            {
+                var a = new ProgressAmounts { Percent = -1 };
+                if (!Known()) return a;
+                a.Known = true;
+                a.Total = total;
+                a.Done = Math.Min(doneBefore + callBytes, total);
+                a.Percent = Fmt.Percent(a.Done, total);
+                a.Remaining = Remaining(Clock());
+                return a;
+            }
+        }
+
+        /// <summary>Prozent 0–100, solange eine Gesamtmenge bekannt ist und übertragen wird; sonst -1 (Laufanimation).</summary>
+        public int Percent { get { return Amounts().Percent; } }
+
+        bool Known() { return active && !checking && total > 0; }
+
+        // Text aus den Mengen (nur mit bekannter Gesamtmenge, nicht beim Prüfen); transfer: es wird gerade übertragen – die
+        // Uhr der Restzeit läuft (wieder) an
+        void Update(bool transfer)
+        {
+            if (!Known()) return;
+            DateTime now = Clock();
+            if (transfer && inCall && start == null) start = now;
+            long done = Math.Min(doneBefore + callBytes, total);
+            Text = Fmt.Transferred(done, total, Remaining(now));
+        }
+
+        // Geschätzte Restzeit aus der mittleren Rate über die reine Übertragungszeit; null, solange sie nicht sinnvoll ist
+        TimeSpan? Remaining(DateTime now)
+        {
+            TimeSpan elapsed = sending + (start != null ? now - start.Value : TimeSpan.Zero);
+            if (elapsed <= TimeSpan.Zero) return null;
+            long sent = sentBefore + callBytes, done = Math.Min(doneBefore + callBytes, total);
+            if (elapsed < EtaAfter || sent <= 0 || done >= total) return null;
+            double secs = (total - done) / (sent / elapsed.TotalSeconds);
+            if (double.IsNaN(secs) || double.IsInfinity(secs) || secs > 365 * 24 * 3600.0) return null;
+            return TimeSpan.FromSeconds(secs);
+        }
+    }
+
+    /// <summary>Mengen eines Fortschritts (Progress.Amounts).</summary>
+    public struct ProgressAmounts
+    {
+        /// <summary>Gesamtmenge bekannt und es wird übertragen (sonst Laufanimation ohne Zahlen).</summary>
+        public bool Known;
+        public long Done, Total;
+        /// <summary>0–100; -1 = keine Mengenangabe.</summary>
+        public int Percent;
+        /// <summary>Geschätzte Restzeit; null = (noch) nicht sinnvoll.</summary>
+        public TimeSpan? Remaining;
     }
 
     public class Options
@@ -239,6 +438,44 @@ namespace ToxArchiv
             double v = b; string[] u = { "KB", "MB", "GB", "TB", "PB" }; int i = -1;
             do { v /= 1024; i++; } while (v >= 1024 && i < u.Length - 1);
             return v.ToString(v >= 100 ? "N0" : "N1") + " " + u[i];
+        }
+
+        /// <summary>Ganze Prozent, gerundet – 100 aber erst, wenn alles erledigt ist; 0 bei total ≤ 0.</summary>
+        public static int Percent(long done, long total)
+        {
+            if (total <= 0) return 0;
+            if (done >= total) return 100;
+            return Math.Max(0, Math.Min(99, (int)Math.Round(done * 100.0 / total, MidpointRounding.AwayFromZero)));
+        }
+
+        /// <summary>„4,1 GB von 24,7 GB übertragen (17 %) – noch etwa 1 h 20 min“; rest = null: ohne Restzeit.</summary>
+        public static string Transferred(long done, long total, TimeSpan? rest)
+        {
+            string s = L.F("{0} von {1} übertragen ({2} %)", Size(done), Size(total), Percent(done, total));
+            return rest == null ? s : s + " – " + Remaining(rest.Value);
+        }
+
+        /// <summary>Restzeit grob, damit sie nicht springt: unter 1 min; bis 10 min auf die Minute (aufgerundet); bis 1 h
+        /// auf 5 min; bis 10 h auf 10 min („noch etwa 1 h 20 min“); darüber auf die Stunde.</summary>
+        public static string Remaining(TimeSpan rest)
+        {
+            double s = rest.TotalSeconds;
+            if (s < 60) return L.T("noch weniger als 1 min");
+            string d;
+            if (s <= 10 * 60) d = L.F("{0} min", (int)Math.Ceiling(s / 60));
+            else if (s < 3600)
+            {
+                int m = (int)Math.Round(s / 300, MidpointRounding.AwayFromZero) * 5;
+                d = m >= 60 ? L.F("{0} h", 1) : L.F("{0} min", m);
+            }
+            else if (s < 10 * 3600)
+            {
+                int tens = (int)Math.Round(s / 600, MidpointRounding.AwayFromZero);
+                int h = tens / 6, m = tens % 6 * 10;
+                d = m == 0 ? L.F("{0} h", h) : L.F("{0} h {1} min", h, m);
+            }
+            else d = L.F("{0} h", (int)Math.Round(s / 3600, MidpointRounding.AwayFromZero));
+            return L.F("noch etwa {0}", d);
         }
     }
 

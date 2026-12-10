@@ -361,14 +361,18 @@ namespace ToxArchiv
         /// <summary>Meldung, wenn eine Prüf-Funktion (oder Konten, Neu anmelden) während einer Sicherung starten soll.</summary>
         public static string BackupRunningText { get { return L.T("Eine Sicherung läuft – bitte warten oder abbrechen."); } }
 
+        /// <summary>Meldung, wenn während einer Sicherung ein Konto angemeldet werden soll (neu oder „Neu anmelden“) – mit Grund.</summary>
+        public static string LoginBlockedText { get { return L.T("Eine Sicherung läuft. Anmelden geht erst, wenn sie fertig ist oder abgebrochen wurde: Die Anmeldung ändert die gespeicherten Anmeldedaten, die die Sicherung gerade benutzt."); } }
+
         /// <summary>Meldung, wenn ein Lauf starten soll, während im Bereich „Prüfen“ etwas läuft.</summary>
         public static string CheckRunningText { get { return L.T("Eine Prüfung läuft – bitte warten oder abbrechen."); } }
 
         /// <summary>M5: Läuft eine Sicherung – in dieser Warteschlange (laufend oder wartend) oder in einem anderen Prozess
-        /// (RunLock gehalten, z. B. --cli job)? Die eine Prüfung vor allem, was eine Anmeldung erneuern kann (Verbundene Konten,
-        /// Neu anmelden, Vergleichen, Ordnerbaum und Verbindungstest des Zielassistenten mit einem Konto): Zwei rclone-Prozesse
-        /// dürfen dieselbe Anmeldung nicht gleichzeitig erneuern (Spec 5.1). queue null: nur die Sperre. Öffnet die Sperrdatei
-        /// im Datenordner kurz (lokal ein Augenblick; im Zielassistenten im Hintergrund-Thread).</summary>
+        /// (RunLock gehalten, z. B. --cli job)? Die eine Prüfung vor allem, was eine Anmeldung erneuern oder die gemeinsame
+        /// rclone.conf schreiben kann (Verbundene Konten, Neu anmelden, ein neues Konto anmelden, Vergleichen): Zwei
+        /// rclone-Prozesse dürfen dieselbe Anmeldung nicht gleichzeitig erneuern (Spec 5.1). Der Zielassistent listet, legt
+        /// Ordner an und testet auf einer Kopie der Konfiguration (RcloneConfig.TempCopy) und braucht die Prüfung dafür nicht.
+        /// queue null: nur die Sperre. Öffnet die Sperrdatei im Datenordner kurz.</summary>
         public static bool BackupRunning(BackupQueue queue)
         {
             return queue != null && queue.Busy || RunLock.IsHeld();

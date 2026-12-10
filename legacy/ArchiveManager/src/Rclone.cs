@@ -189,7 +189,13 @@ namespace ToxArchiv
             System.Threading.Tasks.Task.WaitAll(new[] { a, b }, 5000);
         }
 
+        /// <summary>Info-Meldung von rclone mit --check-first: Die Prüfungen sind fertig, die Übertragung beginnt (mit rclone
+        /// 1.76.0 geprüft; ab dann bleibt totalBytes fest). Fehlt sie in einer späteren Fassung, gilt die Übertragung mit den
+        /// ersten übertragenen Bytes als begonnen (Progress.Stats).</summary>
+        internal const string ChecksFinishedMsg = "Checks finished, now starting transfers";
+
         // Wertet eine Protokollzeile aus; false, wenn sie kein JSON-Objekt war. actions: Info-Zeilen mit Objekt sammeln.
+        // Statistikzeilen gehen an p.Stats (Mengen bzw. Text), das Ende der Prüfungen (--check-first) an p.ChecksFinished.
         internal static bool HandleLine(string line, RcloneResult res, Progress p, ref long total, bool actions = false)
         {
             try
@@ -212,12 +218,13 @@ namespace ToxArchiv
                         res.ErrorEntries.Add(new KeyValuePair<string, string>(obj ?? "", msg ?? ""));
                         if (!string.IsNullOrEmpty(obj)) res.FailedRel.Add(obj);
                     }
+                    if (p != null && level == "info" && Str(root, "msg") == ChecksFinishedMsg) p.ChecksFinished();
                     if (root.TryGetProperty("stats", out var st) && st.ValueKind == JsonValueKind.Object)
                     {
                         if (st.TryGetProperty("bytes", out var b) && b.TryGetInt64(out long bv)) res.Bytes = bv;
                         if (st.TryGetProperty("transfers", out var t) && t.TryGetInt64(out long tv)) res.Transfers = tv;
                         if (st.TryGetProperty("totalBytes", out var tb) && tb.TryGetInt64(out long tbv)) total = tbv;
-                        if (p != null) p.Text = L.F("{0} von {1} übertragen", Fmt.Size(res.Bytes), Fmt.Size(Math.Max(total, res.Bytes)));
+                        if (p != null) p.Stats(res.Bytes, total, res.Transfers);
                     }
                     return true;
                 }
