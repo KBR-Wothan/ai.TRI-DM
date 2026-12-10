@@ -25,7 +25,9 @@ namespace Aitri
         /// Einstellungen nur lesen (Selbsttest): derselbe Einstellungsort wie sonst, aber keine Einstellungsdatei wird geschrieben – auch
         /// nicht beim Beenden oder für eine kaputte Datei (<see cref="SettingsPlace.CanSave"/> = false).
         /// </param>
-        public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false)
+        /// <param name="kiProviders">Nur für Tests: baut die KI-Anbieter (sonst <see cref="KiProviderFactory.Create"/>, echtes Netz).</param>
+        public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false,
+            Func<KiProviderConfig, ISecretStore, IKiProvider>? kiProviders = null)
         {
             string systemLanguage = L.Detect();
             L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
@@ -72,11 +74,26 @@ namespace Aitri
                 // undo.jsonl neben den Einstellungen; wo nicht gespeichert werden darf (Selbsttest, schreibgeschützt), wird nichts aufgezeichnet
                 Undo = place.CanSave ? new UndoJournal(place.Dir) : null,
             };
+            Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
+            services.Ki = CreateKi(store, platform.Secrets, providers);
+            KiConnectionTest kiTest = (provider, secrets, model, ct) => providers(provider, secrets).TestAsync(model, ct);
 
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
-            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt);
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest);
+        }
+
+        /// <summary>
+        /// KI: Einstellungen aus ki.json (fehlende Listen leer; ohne Schlüssel – die liegen nur in <paramref name="secrets"/>), Verbrauchszähler
+        /// und Zustimmungen im Einstellungsordner. Nur der Dienst bekommt die Anbieter zum Senden.
+        /// </summary>
+        static KiService CreateKi(SettingsStore store, ISecretStore secrets, Func<KiProviderConfig, ISecretStore, IKiProvider> providers)
+        {
+            KiSettings ki = store.Load<KiSettings>(KiSettings.FileName).Clone();
+            var ledger = new KiUsageLedger(store.Place.Dir);
+            var gate = new KiGate(ki, store, ledger);
+            return new KiService(ki, gate, ledger, c => providers(c, secrets), secrets);
         }
 
         /// <summary>Zeit seit dem Start des Prozesses.</summary>

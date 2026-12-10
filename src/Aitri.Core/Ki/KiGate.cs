@@ -2,10 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace Aitri
 {
     public enum KiGateResult { Allowed, NeedsConsent, LimitReached, NotConfigured, Denied }
+
+    /// <summary>Antwort auf die Rückfrage vor dem Senden: nichts senden, diese eine Anfrage senden, oder senden und für die Funktion nicht mehr fragen.</summary>
+    public enum KiConsentChoice { Cancel, Send, SendAndRemember }
+
+    /// <summary>Das Monatslimit ist erreicht: geschätzte Kosten des laufenden Monats und das Limit, beide in USD.</summary>
+    public sealed record KiLimit(decimal SpentUsd, decimal LimitUsd);
 
     /// <summary>Eine Anfrage wurde nicht gesendet: <see cref="Result"/> sagt warum, die Meldung ist übersetzt.</summary>
     public sealed class KiBlockedException(KiGateResult result) : Exception(MessageFor(result))
@@ -34,7 +41,7 @@ namespace Aitri
     {
         public const string ConsentFile = @"ki-consent.json";
 
-        readonly KiSettings _settings;
+        KiSettings _settings;   // nur über Volatile: ersetzt wird sie als Ganzes (UpdateSettings), geändert nie
         readonly SettingsStore _store;
         readonly KiUsageLedger _ledger;
         readonly object _sync = new();
@@ -51,6 +58,9 @@ namespace Aitri
 
         string FilePath => Path.Combine(_store.Place.Dir, ConsentFile);
 
+        /// <summary>Neue Einstellungen gelten ab der nächsten Prüfung (über <see cref="KiService.UpdateSettings"/>).</summary>
+        internal void UpdateSettings(KiSettings s) => Volatile.Write(ref _settings, s);
+
         /// <summary>
         /// Darf eine Anfrage dieser Funktion mit diesen Datenarten gesendet werden?
         /// <list type="bullet">
@@ -63,10 +73,16 @@ namespace Aitri
         /// </list>
         /// </summary>
         public KiGateResult Check(KiFeature f, KiData sends, bool interactive, string? jobId)
-            => _settings.Resolve(f) is { } r ? Check(f, r.Provider, r.Route, sends, interactive, jobId) : KiGateResult.NotConfigured;
+        {
+            KiSettings s = Volatile.Read(ref _settings);
+            return s.Resolve(f) is { } r ? Check(s, f, r.Provider, r.Route, sends, interactive, jobId) : KiGateResult.NotConfigured;
+        }
 
-        /// <summary>Wie <see cref="Check(KiFeature, KiData, bool, string?)"/> für ein schon aufgelöstes Paar aus Anbieter und Route.</summary>
-        internal KiGateResult Check(KiFeature f, KiProviderConfig provider, KiRoute route, KiData sends, bool interactive, string? jobId)
+        /// <summary>
+        /// Wie <see cref="Check(KiFeature, KiData, bool, string?)"/> für ein schon aufgelöstes Paar aus Anbieter und Route; das Monatslimit kommt
+        /// aus derselben Momentaufnahme <paramref name="s"/> der Einstellungen wie das Paar.
+        /// </summary>
+        internal KiGateResult Check(KiSettings s, KiFeature f, KiProviderConfig provider, KiRoute route, KiData sends, bool interactive, string? jobId)
         {
             jobId = Norm(jobId);
             bool consented;
@@ -78,7 +94,7 @@ namespace Aitri
                     : jobId != null && list.Any(c => Covers(c, f, provider.Id, sends) && c.JobId == jobId));
             }
             if (!interactive && !consented) return KiGateResult.Denied;
-            if (!provider.IsLocal && _settings.MonthlyLimitUsd is decimal limit && _ledger.MonthCostUsd(_ledger.CurrentUtc) >= limit)
+            if (!provider.IsLocal && s.MonthlyLimitUsd is decimal limit && _ledger.MonthCostUsd(_ledger.CurrentUtc) >= limit)
                 return KiGateResult.LimitReached;
             return consented ? KiGateResult.Allowed : KiGateResult.NeedsConsent;
         }

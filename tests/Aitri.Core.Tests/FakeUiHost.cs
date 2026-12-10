@@ -120,6 +120,18 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        /// <summary>Rückfragen vor dem Senden an die KI (Funktion, Datenarten, Satz, erreichtes Limit, „nicht mehr fragen“ möglich).</summary>
+        public List<(KiFeature Feature, KiData Sends, string Description, KiLimit? Limit, bool CanRemember)> KiConfirms { get; } = new();
+        /// <summary>Antwort auf die Rückfrage vor dem Senden; Standard: abbrechen.</summary>
+        public KiConsentChoice KiChoice { get; set; } = KiConsentChoice.Cancel;
+
+        public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
+        {
+            Calls.Add(nameof(ConfirmKiSendAsync));
+            KiConfirms.Add((f, sends, description, limitReached, canRemember));
+            return Task.FromResult(KiChoice);
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));

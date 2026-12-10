@@ -13,10 +13,10 @@ namespace Aitri
     /// </summary>
     public sealed partial class UiHost : IKeyMapHost
     {
-        /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>).</summary>
+        /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs).</summary>
         public async Task ShowSettingsAsync()
             => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync));
+                PickProgramAsync, this));
 
         /// <summary>Dateiauswahl des Systems für ein externes Programm (Gruppe „Programme“); liefert seinen lokalen Pfad (sonst null, mit Meldung).</summary>
         async Task<string?> PickProgramAsync()
@@ -142,6 +142,7 @@ namespace Aitri
             {
                 SettingsStore.FavoritesFile => "Die Favoriten konnten nicht gespeichert werden: {0}",
                 SettingsStore.KeysFile => "Die Tastenbelegung konnte nicht gespeichert werden: {0}",
+                KiSettings.FileName => "Die KI-Einstellungen konnten nicht gespeichert werden: {0}",
                 _ => "Die Einstellungen konnten nicht gespeichert werden: {0}",
             };
             Notify(L.F(message, error.Message), error: true);
