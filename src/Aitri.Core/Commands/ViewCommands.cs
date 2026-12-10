@@ -9,6 +9,7 @@ namespace Aitri
     /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
     /// den Dateien des Panels zum Blättern). <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
     /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems.
+    /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus.
     /// Programme starten nicht auf dem UI-Thread (ein Netzlaufwerk kann hängen); startet eins nicht, erscheint eine Fehlermeldung.
     /// Auf einem Ordner öffnet F3 nichts und sagt das.
     /// </summary>
@@ -20,7 +21,15 @@ namespace Aitri
         {
             r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false));
             r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat), CanView, c => ViewAsync(c, builtin: true));
+            r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat), _ => true, ToggleQuick);
             r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync);
+        }
+
+        /// <summary>Schaltet die Schnellansicht ein oder aus; gezeigt wird sie von der Oberfläche (<see cref="Workspace.QuickView"/>).</summary>
+        static Task ToggleQuick(CommandContext c)
+        {
+            c.Ws.QuickView = !c.Ws.QuickView;
+            return Task.CompletedTask;
         }
 
         /// <summary>Ein Eintrag unter dem Cursor, nicht "..". Auch ein Ordner: dann gibt es einen Hinweis statt nichts.</summary>

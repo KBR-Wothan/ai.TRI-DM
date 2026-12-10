@@ -26,12 +26,22 @@ namespace Aitri
         public PanelSide Active => ActiveSide == Side.Left ? Left : Right;
         public PanelSide Inactive => ActiveSide == Side.Left ? Right : Left;
 
+        /// <summary>
+        /// Schnellansicht (Strg+Q): das inaktive Panel zeigt statt seiner Liste die Datei unter dem Cursor des aktiven. Wird nicht
+        /// gespeichert; endet beim Panelwechsel (<see cref="Switch"/>) und wenn die Oberfläche das inaktive Panel aktiviert.
+        /// </summary>
+        public bool QuickView { get; set; }
+
         /// <summary>Ein Ordner wurde in irgendeinem Tab neu geöffnet (für die Besuchsstatistik).</summary>
         public event Action<string>? Visited;
 
         void OnVisited(string path) => Visited?.Invoke(path);
 
-        public void Switch() => ActiveSide = ActiveSide == Side.Left ? Side.Right : Side.Left;
+        public void Switch()
+        {
+            QuickView = false;
+            ActiveSide = ActiveSide == Side.Left ? Side.Right : Side.Left;
+        }
 
         /// <summary>Tauscht die Tabs der beiden Seiten; die aktive Seite bleibt, wo sie war.</summary>
         public void SwapSides() => (Left, Right) = (Right, Left);

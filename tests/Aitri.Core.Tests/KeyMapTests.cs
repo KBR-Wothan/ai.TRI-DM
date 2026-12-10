@@ -174,6 +174,7 @@ namespace Aitri.Core.Tests
                 ["undo.history"] = "",
                 ["view.file"] = "F3",
                 ["view.fileBuiltin"] = "Shift+F3",
+                ["view.quick"] = "Ctrl+Q",
                 ["edit.file"] = "F4",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
@@ -205,6 +206,7 @@ namespace Aitri.Core.Tests
                 ["undo.last"] = "Meta+Z",
                 ["view.file"] = "Meta+Y",
                 ["view.fileBuiltin"] = "Shift+Meta+Y",
+                ["view.quick"] = "Alt+Meta+Y",
                 ["edit.file"] = "Meta+E",
             };
             foreach (var (id, keys) in files) Assert.True(keys == Keys(m, id), $"{id}: erwartet \"{keys}\", ist \"{Keys(m, id)}\"");
@@ -316,7 +318,8 @@ namespace Aitri.Core.Tests
             Assert.Equal("app.palette", m.Lookup(K("Ctrl+P")));
             Assert.Equal("nav.favorite3", m.Lookup(K("Alt+D3")));
             Assert.Equal("nav.parent", m.Lookup(K("Back")));
-            Assert.Null(m.Lookup(K("Ctrl+Q")));
+            Assert.Equal("view.quick", m.Lookup(K("Ctrl+Q")));
+            Assert.Null(m.Lookup(K("Ctrl+Shift+Q")));
             Assert.Null(m.Lookup(default));
         }
 
