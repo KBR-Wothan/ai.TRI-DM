@@ -75,7 +75,7 @@ namespace Aitri
 
             var notices = new List<string>(_startNotices);
             foreach (string file in Store.Unreadable.OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                notices.Add(L.F("Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte). Änderungen daran werden in dieser Sitzung nicht gespeichert.",
+                notices.Add(L.F("Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte) oder beschädigt und ließ sich nicht sichern. Änderungen daran werden in dieser Sitzung nicht gespeichert.",
                     Path.Combine(Store.Place.Dir, file)));
             return notices;
         }
