@@ -1,0 +1,154 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Aitri.Core.Tests
+{
+    public class UndoJournalTests : IDisposable
+    {
+        readonly string _dir = Path.Combine(Path.GetTempPath(), "aitri-test-" + Guid.NewGuid().ToString("N"));
+
+        public UndoJournalTests() => Directory.CreateDirectory(_dir);
+
+        public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+        static UndoAction Act(string title, int steps = 1) => new(
+            Guid.NewGuid(), DateTime.UtcNow, title, "Benutzer",
+            Enumerable.Range(0, steps).Select(i => new UndoStep(UndoStepKind.Renamed, "a" + i, "b" + i,
+                new FileStamp(10 + i, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), false))).ToList());
+
+        string File_ => Path.Combine(_dir, "undo.jsonl");
+
+        [Fact]
+        public void Append_Recent_NewestFirst_MaxRespected()
+        {
+            var j = new UndoJournal(_dir);
+            for (int i = 0; i < 5; i++) j.Append(Act("t" + i));
+            var r = j.Recent(3);
+            Assert.Equal(new[] { "t4", "t3", "t2" }, r.Select(x => x.Action.Title));
+            Assert.All(r, x => Assert.False(x.Undone));
+            var first = r[0].Action;
+            Assert.Equal("Benutzer", first.Origin);
+            Assert.Equal(UndoStepKind.Renamed, first.Steps[0].Kind);
+            Assert.Equal("a0", first.Steps[0].From);
+            Assert.Equal(new FileStamp(10, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), false), first.Steps[0].Stamp);
+        }
+
+        [Fact]
+        public void MarkUndone_ExcludedFromLatestOpen()
+        {
+            var j = new UndoJournal(_dir);
+            var a = Act("a"); var b = Act("b");
+            j.Append(a); j.Append(b);
+            Assert.Equal(b.Id, j.LatestOpen()!.Id);
+            j.MarkUndone(b.Id);
+            Assert.Equal(a.Id, j.LatestOpen()!.Id);
+            var r = j.Recent();
+            Assert.True(r[0].Undone);
+            Assert.False(r[1].Undone);
+            j.MarkUndone(a.Id);
+            Assert.Null(j.LatestOpen());
+        }
+
+        [Fact]
+        public void EmptyAction_NotWritten()
+        {
+            var j = new UndoJournal(_dir);
+            j.Append(Act("leer", 0));
+            Assert.Empty(j.Recent());
+            Assert.Null(j.LatestOpen());
+            Assert.False(File.Exists(File_));
+        }
+
+        [Fact]
+        public void Survives_NewInstance()
+        {
+            var a = Act("a");
+            new UndoJournal(_dir).Append(a);
+            var r = new UndoJournal(_dir).Recent();
+            Assert.Single(r);
+            Assert.Equal(a.Id, r[0].Action.Id);
+        }
+
+        [Fact]
+        public void RecycledUtc_RoundTrips()
+        {
+            var t = new DateTime(2026, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+            var a = new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "x", "Job", new[] { new UndoStep(UndoStepKind.Recycled, "p", "", null, t) });
+            var j = new UndoJournal(_dir);
+            j.Append(a);
+            var s = j.Recent()[0].Action.Steps[0];
+            Assert.Equal(t, s.RecycledUtc);
+            Assert.Null(s.Stamp);
+        }
+
+        [Fact]
+        public void CorruptLine_Skipped_OthersRead()
+        {
+            var j = new UndoJournal(_dir);
+            j.Append(Act("a"));
+            File.AppendAllText(File_, "das ist kein json\n{\"x\":1}\n{\"undone\":\"kaputt\"}\n[1,2]\n");
+            j.Append(Act("b"));
+            Assert.Equal(new[] { "b", "a" }, j.Recent().Select(x => x.Action.Title));
+            Assert.Contains("das ist kein json", File.ReadAllText(File_));   // nie gelöscht
+        }
+
+        [Fact]
+        public void Compaction_KeepsLast200_Atomic()
+        {
+            var j = new UndoJournal(_dir);
+            for (int i = 0; i < 1000; i++) j.Append(Act("t" + i));
+            Assert.Equal(1000, j.Recent(5000).Count);
+            j.Append(Act("t1000"));
+            var r = j.Recent(5000);
+            Assert.Equal(201, r.Count);
+            Assert.Equal("t1000", r[0].Action.Title);
+            Assert.Equal("t800", r[^1].Action.Title);
+            Assert.False(File.Exists(File_ + ".tmp"));
+            Assert.Equal(201, File.ReadAllLines(File_).Length);
+        }
+
+        [Fact]
+        public async Task TwoWriters_Parallel_NoLostOrBrokenLines()
+        {
+            var j1 = new UndoJournal(_dir);
+            var j2 = new UndoJournal(_dir);
+            var t1 = Task.Run(() => { for (int i = 0; i < 500; i++) j1.Append(Act("x" + i)); }, TestContext.Current.CancellationToken);
+            var t2 = Task.Run(() => { for (int i = 0; i < 500; i++) j2.Append(Act("y" + i)); }, TestContext.Current.CancellationToken);
+            await Task.WhenAll(t1, t2);
+            var r = new UndoJournal(_dir).Recent(5000);
+            Assert.Equal(1000, r.Count);
+            Assert.Equal(1000, r.Select(x => x.Action.Id).Distinct().Count());
+            Assert.Equal(1000, File.ReadAllLines(File_).Length);
+        }
+
+        [Fact]
+        public void FileLock_Timeout_Throws()
+        {
+            string p = Path.Combine(_dir, "daten.json");
+            using (FileLock.Acquire(p, TimeSpan.FromSeconds(1)))
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                Assert.Throws<IOException>(() => FileLock.Acquire(p, TimeSpan.FromMilliseconds(150)));
+                Assert.True(sw.ElapsedMilliseconds >= 100);
+            }
+            using (FileLock.Acquire(p, TimeSpan.FromSeconds(1))) { }   // nach Freigabe wieder erhältlich
+        }
+
+        [Fact]
+        public void FileStamp_Matches_SizeTimeAndKind()
+        {
+            var t = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var s = new FileStamp(5, t, false);
+            Assert.True(s.Matches(new FileStamp(5, t.AddSeconds(2), false)));
+            Assert.True(s.Matches(new FileStamp(5, t.AddSeconds(-2), false)));
+            Assert.False(s.Matches(new FileStamp(5, t.AddSeconds(3), false)));
+            Assert.False(s.Matches(new FileStamp(6, t, false)));
+            Assert.False(s.Matches(new FileStamp(5, t, true)));
+            var e = new FileEntry { Name = "a", Kind = EntryKind.Directory, Size = 7, ModifiedUtc = t };
+            Assert.Equal(new FileStamp(7, t, true), FileStamp.From(e));
+        }
+    }
+}
