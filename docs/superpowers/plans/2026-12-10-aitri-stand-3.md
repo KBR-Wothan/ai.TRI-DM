@@ -1,6 +1,8 @@
 # ai.TRI DATAmanager – Stand 3 (Belegeingang) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+>
+> **Ausführung (Wahl des Users, 2026-12-10):** superpowers:subagent-driven-development – je Task ein frischer Umsetzer und eine frische Prüfung, bevor der nächste Task beginnt; am Ende eine Prüfung des ganzen Zweigs. Start erst, wenn Stand 2 in `main` gemergt ist.
 
 **Goal:** Stand 3 (Version 0.3.0) bringt den Belegeingang: Scans aus einem Eingangsordner prüfen, mit Tesseract durchsuchbar machen, von der KI nach dem Schema des Autors benennen und dem Archiv zuordnen lassen – mit Vorschlagsliste oder automatisch, lernend aus Archiv und Korrekturen –, dazu das allgemeine Job-Modell mit Zeitplan, Nachholen und Infobereich-Betrieb.
 
