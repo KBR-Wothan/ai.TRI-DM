@@ -169,13 +169,13 @@ namespace Aitri.Tests
         {
             _virtual = virtualRoot;
             _real = realRoot;
-            var inner = new WindowsPlatform();
-            Fs = new MappedFs(inner.Fs, this, new DriveEntry(virtualRoot, label, DriveKind.Fixed, Free, Total));
-            Shell = new MappedShell(inner.Shell, this);
+            Fs = new MappedFs(new WinFileSystem(), this, new DriveEntry(virtualRoot, label, DriveKind.Fixed, Free, Total));
+            Shell = new MappedShell(new WinShell(), this);
         }
 
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
+        public ISecretStore Secrets { get; } = new MemorySecretStore();
 
         string Real(string path)
         {
@@ -210,7 +210,10 @@ namespace Aitri.Tests
         {
             public bool CanRecycle(string path) => inner.CanRecycle(map.Real(path));
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
+            public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(map.Real(path));

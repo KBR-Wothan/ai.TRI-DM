@@ -5,7 +5,6 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using Aitri.Platform.Windows;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -502,7 +501,7 @@ namespace Aitri.Core.Tests
             using var t = new TempDir();
             File.WriteAllText(System.IO.Path.Combine(t.Path, "alt.txt"), "x");
             using var disp = new ThreadDispatcher();
-            using var tab = new PanelTab(new WindowsPlatform(), t.Path, disp.Post);
+            using var tab = new PanelTab(TestPlatform.Windows(), t.Path, disp.Post);
             await disp.Invoke(() => tab.NavigateAsync(t.Path));
             Assert.Equal(new[] { "alt.txt" }, disp.Invoke(() => Names(tab)));
 
@@ -521,7 +520,7 @@ namespace Aitri.Core.Tests
             Directory.CreateDirectory(child);
             File.WriteAllText(System.IO.Path.Combine(t.Path, "bleibt.txt"), "x");
             using var disp = new ThreadDispatcher();
-            using var tab = new PanelTab(new WindowsPlatform(), child, disp.Post);
+            using var tab = new PanelTab(TestPlatform.Windows(), child, disp.Post);
             await disp.Invoke(() => tab.NavigateAsync(child));
 
             Directory.Delete(child);

@@ -15,6 +15,7 @@ namespace Aitri.Platform.Windows
     /// Endgültig gelöscht wird nie: Was die Shell nicht in den Papierkorb legen würde (Papierkorb für das Laufwerk
     /// abgeschaltet, Element größer als der Papierkorb, kein Papierkorb am Ort, Pfad zu lang), wird vorab erkannt und gar
     /// nicht erst an die Shell gegeben, weil diese es mit FOF_NOCONFIRMATION sonst ohne Rückfrage löschen würde.
+    /// Zurückholen (<see cref="Restore"/>) überschreibt nie etwas.
     /// </summary>
     [SupportedOSPlatform("windows")]
     static class WinRecycleBin
@@ -232,6 +233,143 @@ namespace Aitri.Platform.Windows
             catch (UnauthorizedAccessException) { return (FsError.AccessDenied, 5); }
             catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33) { return (FsError.InUse, 32); }
             catch (IOException) { return null; }
+        }
+
+        // ---------- Zurückholen ----------
+        // Jedes Element im Papierkorb besteht aus zwei Einträgen in <Laufwerk>\$Recycle.Bin\<SID des Benutzers>: "$R<Kennung><Endung>" ist
+        // das Element selbst (Datei oder Ordner), "$I<Kennung><Endung>" beschreibt es (Originalpfad, Löschzeit). Zurückgeholt wird direkt
+        // über diese Einträge statt über IFileOperation, weil die Shell beim Verschieben keinen Modus "bei Namensgleichheit scheitern" hat:
+        // ohne Rückfragen würde sie ein inzwischen entstandenes Element am Originalort ersetzen. Ein Umbenennen ohne Ersetzen
+        // (MoveFileEx ohne MOVEFILE_REPLACE_EXISTING) scheitert dagegen atomar, wenn der Platz belegt ist.
+
+        /// <summary>Spielraum für die Löschzeit: Uhr des Aufrufers und Zeitstempel der Shell weichen leicht voneinander ab.</summary>
+        static readonly TimeSpan TimeSlack = TimeSpan.FromSeconds(5);
+        /// <summary>Größer ist keine $I-Datei (Fassung 2 mit dem längsten Pfad, 32767 Zeichen).</summary>
+        const int MaxInfoBytes = 28 + 32768 * 2;
+        static readonly WinFileSystem Files = new();
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        static extern void SHChangeNotify(int eventId, uint flags, string? item1, string? item2);
+        const int SHCNE_RENAMEITEM = 0x1, SHCNE_RENAMEFOLDER = 0x20000;
+        const uint SHCNF_PATHW = 0x5;
+
+        public static RecycleFailure? Restore(string originalPath, DateTime recycledAfterUtc)
+        {
+            var notFound = new RecycleFailure(originalPath, FsError.NotFound, L.T("Nicht (mehr) im Papierkorb"));
+            string? wanted = Normalize(originalPath);
+            string? bin = wanted != null ? BinDir(wanted) : null;
+            if (wanted == null || bin == null || !Directory.Exists(bin)) return notFound;
+            DateTime after = recycledAfterUtc > DateTime.MinValue + TimeSlack ? recycledAfterUtc - TimeSlack : DateTime.MinValue;
+
+            (string Info, string Data, DateTime Deleted)? best = null;
+            try
+            {
+                var opt = new EnumerationOptions { AttributesToSkip = 0, MatchType = MatchType.Simple, IgnoreInaccessible = true };
+                foreach (string info in Directory.EnumerateFiles(bin, "$I*", opt))
+                {
+                    var parsed = ReadInfo(info);
+                    if (parsed == null || parsed.Value.DeletedUtc < after) continue;
+                    if (!string.Equals(Normalize(parsed.Value.Path), wanted, StringComparison.OrdinalIgnoreCase)) continue;
+                    string data = Path.Combine(bin, "$R" + Path.GetFileName(info).Substring(2));
+                    if (!Exists(data)) continue;
+                    if (best == null || parsed.Value.DeletedUtc > best.Value.Deleted) best = (info, data, parsed.Value.DeletedUtc);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Failure(originalPath, ex); }
+            if (best == null) return notFound;
+
+            // nie ersetzen: belegt = nichts tun (das Umbenennen unten scheitert zusätzlich atomar, falls der Platz eben erst belegt wurde)
+            var occupied = new RecycleFailure(originalPath, FsError.AlreadyExists, WinErrors.Message(183));
+            if (Exists(wanted)) return occupied;
+            bool isDir = Directory.Exists(best.Value.Data);
+            try
+            {
+                // wie "Wiederherstellen" im Explorer: ein inzwischen fehlender Ordner auf dem Weg wird wieder angelegt
+                string? parent = Path.GetDirectoryName(wanted);
+                if (parent != null) Directory.CreateDirectory(parent);
+                Files.Rename(best.Value.Data, wanted, replace: false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Exists(wanted) ? occupied : Failure(originalPath, ex);
+            }
+
+            try { File.Delete(best.Value.Info); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // ohne Element zeigt die Shell den Rest nicht mehr an
+            SHChangeNotify(isDir ? SHCNE_RENAMEFOLDER : SHCNE_RENAMEITEM, SHCNF_PATHW, best.Value.Data, wanted);   // Explorer-Fenster und Papierkorb auffrischen
+            return null;
+        }
+
+        /// <summary>Ursache aus einer Ausnahme beim Zurückholen.</summary>
+        static RecycleFailure Failure(string originalPath, Exception ex)
+        {
+            if (ex is FsException fe) return new RecycleFailure(originalPath, fe.Error, fe.Message);
+            if (ex is UnauthorizedAccessException) return new RecycleFailure(originalPath, FsError.AccessDenied, WinErrors.Message(5));
+            int w = ShellNative.Win32From(ex.HResult);
+            return w != 0
+                ? new RecycleFailure(originalPath, WinErrors.ToFsError(w), WinErrors.Message(w))
+                : new RecycleFailure(originalPath, FsError.Other, L.T("Konnte nicht aus dem Papierkorb zurückgeholt werden"));
+        }
+
+        /// <summary>Voller Pfad ohne abschließenden Trenner; null, wenn er sich nicht bilden lässt.</summary>
+        static string? Normalize(string path)
+        {
+            try { return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        }
+
+        /// <summary>Papierkorb-Ordner des angemeldeten Benutzers auf dem Laufwerk des Pfads; null ohne Laufwerksbuchstaben (UNC).</summary>
+        static string? BinDir(string path)
+        {
+            string? root = Path.GetPathRoot(path);
+            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+            using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+            string? sid = me.User?.Value;
+            return sid == null ? null : Path.Combine(root, "$Recycle.Bin", sid);
+        }
+
+        static (string Path, DateTime DeletedUtc)? ReadInfo(string infoFile)
+        {
+            try
+            {
+                using var fs = new FileStream(infoFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (fs.Length > MaxInfoBytes) return null;
+                var data = new byte[fs.Length];
+                fs.ReadExactly(data);
+                return ParseInfo(data);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
+
+        /// <summary>
+        /// Liest eine $I-Datei. Fassung 1 (bis Windows 8.1): Kennung 1, Größe, Löschzeit (FILETIME, UTC), Pfad mit fester Länge von
+        /// 260 Zeichen. Fassung 2 (ab Windows 10): Kennung 2, Größe, Löschzeit, Länge des Pfads in Zeichen samt Endnull, Pfad.
+        /// Null bei unbekannter Fassung oder kaputtem Inhalt.
+        /// </summary>
+        internal static (string Path, DateTime DeletedUtc)? ParseInfo(byte[] data)
+        {
+            if (data.Length < 24) return null;
+            long version = BitConverter.ToInt64(data, 0);
+            long fileTime = BitConverter.ToInt64(data, 16);
+            string raw;
+            if (version == 1)
+            {
+                if (data.Length < 24 + 520) return null;
+                raw = Encoding.Unicode.GetString(data, 24, 520);
+            }
+            else if (version == 2)
+            {
+                if (data.Length < 28) return null;
+                int chars = BitConverter.ToInt32(data, 24);
+                if (chars <= 0 || chars > (data.Length - 28) / 2) return null;
+                raw = Encoding.Unicode.GetString(data, 28, chars * 2);
+            }
+            else return null;
+            int end = raw.IndexOf('\0');
+            string path = end >= 0 ? raw.Substring(0, end) : raw;
+            if (path.Length == 0 || fileTime < 0) return null;
+            try { return (path, DateTime.FromFileTimeUtc(fileTime)); }
+            catch (ArgumentOutOfRangeException) { return null; }
         }
     }
 }

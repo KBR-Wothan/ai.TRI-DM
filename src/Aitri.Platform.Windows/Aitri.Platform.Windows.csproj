@@ -6,6 +6,10 @@
     <InternalsVisibleTo Include="Aitri.Platform.Windows.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- DPAPI für geschützte Werte (WinSecretStore) -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
   </ItemGroup>
 </Project>

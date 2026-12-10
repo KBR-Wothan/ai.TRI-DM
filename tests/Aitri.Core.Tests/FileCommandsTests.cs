@@ -6,7 +6,6 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using Aitri.Platform.Windows;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -68,7 +67,7 @@ namespace Aitri.Core.Tests
             t.File("L/b.txt", "bb");
             t.File("L/sub/s.txt", "s");
             t.Dir("R");
-            var win = new WindowsPlatform();
+            var win = TestPlatform.Windows();
             var fs = new FaultyFileSystem(win.Fs);
             // Ersatz-Papierkorb: löscht im Test, damit nichts im echten Papierkorb landet
             var shell = new StubShell(win.Shell)

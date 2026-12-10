@@ -336,3 +336,6 @@
 599	The list is incomplete – not all entries of this folder were read. Continue with only the entries shown?
 600	_Continue anyway
 601	The settings file {0} cannot be read (locked or no permission), or it is damaged and could not be backed up. Changes to it will not be saved in this session.
+608	Not in the Recycle Bin (any more)
+609	Could not be restored from the Recycle Bin
+612	The value could not be saved in protected form

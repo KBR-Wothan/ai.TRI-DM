@@ -163,6 +163,7 @@ namespace Aitri.Core.Tests
 
         public bool CanRecycle(string path) => false;
         public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
+        public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException();
         /// <summary>Mit dem Standardprogramm geöffnete Pfade.</summary>
         public List<string> Opened { get; } = new();
         /// <summary>Gesetzt: das Öffnen wartet darauf (höchstens 5 s) – wie ShellExecute bei einer Datei auf einem hängenden Netzlaufwerk.</summary>
@@ -176,6 +177,8 @@ namespace Aitri.Core.Tests
             if (OpenThrows != null) throw OpenThrows;
             lock (Opened) Opened.Add(path);
         }
+        public void EditWithDefault(string path) => throw new NotSupportedException();
+        public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
         public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
         public byte[]? IconPng(string path, bool isDir, int size) => null;
         public IReadOnlyList<string> WhoLocks(string path) => Array.Empty<string>();
@@ -188,6 +191,27 @@ namespace Aitri.Core.Tests
         public FakeShell FakeShellImpl => _shell;
         public IFileSystem Fs => Files;
         public IShell Shell => _shell;
+        public ISecretStore Secrets { get; } = new MemorySecretStore();
+    }
+
+    /// <summary>Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat).</summary>
+    public sealed class MemorySecretStore : ISecretStore
+    {
+        readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+
+        public string? Get(string name)
+        {
+            lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
+        }
+
+        public void Set(string name, string? value)
+        {
+            lock (_values)
+            {
+                if (value == null) _values.Remove(name);
+                else _values[name] = value;
+            }
+        }
     }
 
     /// <summary>Dispatcher, der Aktionen sammelt und erst beim Aufruf von <see cref="Pump"/> ausführt (wie eine Oberfläche, die gerade beschäftigt ist).</summary>

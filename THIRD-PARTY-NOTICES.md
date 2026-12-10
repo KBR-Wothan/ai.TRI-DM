@@ -29,6 +29,7 @@ this document; the release build (`build.cmd release`) fails otherwise. Used onl
 | HarfBuzzSharp.NativeAssets.Win32 (8.3.1.3) | libHarfBuzzSharp.dll | MIT; contains HarfBuzz ("Old MIT"), see `licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation | https://github.com/mono/SkiaSharp |
 | MicroCom.Runtime (0.11.7) | MicroCom.Runtime.dll | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
 | Tmds.DBus.Protocol (0.94.1) | Tmds.DBus.Protocol.dll | MIT | Copyright Tom Deseyn | https://github.com/tmds/Tmds.DBus |
+| System.Security.Cryptography.ProtectedData (10.0.0) | System.Security.Cryptography.ProtectedData.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
 
 The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
 libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and
