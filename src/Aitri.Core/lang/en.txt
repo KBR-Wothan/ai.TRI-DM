@@ -493,3 +493,6 @@
 810	Files: {0}, folders: {1}, size: {2}
 811	Not readable: {0}
 813	Quick view
+814	Unsupported image format
+815	Image too large to show ({0} × {1} pixels)
+816	Image too large to show (over {0})

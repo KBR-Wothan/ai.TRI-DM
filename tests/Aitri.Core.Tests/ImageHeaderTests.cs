@@ -62,5 +62,16 @@ namespace Aitri.Core.Tests
             Assert.False(Read(Bytes(0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0x00, 0x00)).Item1);          // JPEG ohne SOF vor den Bilddaten
             Assert.False(Read(Bytes(0xFF, 0xD8, 0xFF, 0xE1, 0x7F, 0xFF, 0x00)).Item1);                // Abschnitt länger als die Datei
         }
+
+        [Fact]
+        public void Bmp_HeightIntMinValue_InvalidNotOverflow()
+        {
+            var bmp = new byte[54];
+            bmp[0] = (byte)'B'; bmp[1] = (byte)'M';
+            BitConverter.GetBytes(40).CopyTo(bmp, 14);
+            BitConverter.GetBytes(640).CopyTo(bmp, 18);
+            BitConverter.GetBytes(int.MinValue).CopyTo(bmp, 22);
+            Assert.False(Read(bmp).Item1);                                                              // kaputter Kopf, keine OverflowException
+        }
     }
 }
