@@ -766,3 +766,4 @@
 1107	Unencrypted (http://) to an address outside your own network – the key and content could be read in transit.
 1108	_Local – the data stays on this computer or local network
 1109	Stopped after {0} of {1}: {2}
+1110	Characters replaced

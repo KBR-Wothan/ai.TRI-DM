@@ -1088,3 +1088,4 @@
 1107	Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.
 1108	_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz
 1109	Angehalten nach {0} von {1}: {2}
+1110	Zeichen ersetzt
