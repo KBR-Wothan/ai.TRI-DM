@@ -18,12 +18,21 @@ namespace Aitri.Dialogs
     /// </summary>
     public class Overlay : UserControl
     {
+        static readonly TimeSpan MinPromptInputGuard = TimeSpan.FromMilliseconds(300);
+
         /// <summary>
         /// Sperre für Rückfragen der Aufträge und den Löschdialog: Die nächste Frage erscheint oft Millisekunden nach der vorigen, mit den
         /// Knöpfen an derselben Stelle – ein Doppelklick oder eine wiederholte Taste darf nicht eine Frage beantworten, die der Nutzer noch
-        /// gar nicht gesehen hat.
+        /// gar nicht gesehen hat. So lang wie die Doppelklickzeit des Systems (Windows-Einstellung, über Avalonia gelesen), mindestens 300 ms.
         /// </summary>
-        public static readonly TimeSpan PromptInputGuard = TimeSpan.FromMilliseconds(300);
+        public static TimeSpan PromptInputGuard => GuardFor(Application.Current?.PlatformSettings?.GetDoubleTapTime(PointerType.Mouse));
+
+        /// <summary>Sperre zur Doppelklickzeit des Systems: diese, mindestens 300 ms (unbekannt: 300 ms).</summary>
+        internal static TimeSpan GuardFor(TimeSpan? doubleClick)
+            => doubleClick is { } d && d > MinPromptInputGuard ? d : MinPromptInputGuard;
+
+        /// <summary>Die Sperre dieser Überlagerung (für Tests).</summary>
+        internal TimeSpan Guard => InputGuard;
 
         // Fortsetzungen nie mitten im Tastenereignis, das die Überlagerung schließt
         readonly TaskCompletionSource<object?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
