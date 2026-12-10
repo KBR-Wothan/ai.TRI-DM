@@ -1169,3 +1169,4 @@
 1196	Apps
 1197	Menütaste
 1198	Menu
+1199	Der Eintrag ist nicht mehr da.

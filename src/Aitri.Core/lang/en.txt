@@ -836,3 +836,4 @@
 1193	Close other tabs
 1195	Context menu
 1197	Menu key
+1199	The entry is no longer there.
