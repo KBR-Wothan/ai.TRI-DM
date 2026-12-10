@@ -207,6 +207,20 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal(new[] { "b.txt" }, fs.Enumerate(t.Path, Ct).Select(e => e.Name));
         }
 
+        /// <summary>
+        /// Nach einer Umbenennung mit durable wird der Zielordner bestmöglich auf den Datenträger geschrieben (FlushFileBuffers auf den
+        /// Ordner): lokal (NTFS) gelingt das; wo es nicht geht (fehlt, nicht unterstützt, keine Rechte), wirft es nicht.
+        /// </summary>
+        [Fact]
+        public void FlushDirectory_LocalFolderFlushed_FailureIsQuiet()
+        {
+            using var t = new TempDir();
+            Assert.True(WinFileSystem.FlushDirectory(t.Path));
+            Assert.False(WinFileSystem.FlushDirectory(t.P("fehlt")));
+            File.WriteAllText(t.P("x.txt"), "x");
+            Assert.False(WinFileSystem.FlushDirectory(t.P("x.txt")));   // eine Datei ist kein Ordner
+        }
+
         /// <summary>Ordnerverzweigung (Junction) – geht ohne Administratorrechte.</summary>
         static void Junction(string link, string target)
         {
