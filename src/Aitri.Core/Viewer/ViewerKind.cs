@@ -1,0 +1,36 @@
+using System;
+using System.IO;
+
+namespace Aitri
+{
+    /// <summary>Darstellungsart im Betrachter.</summary>
+    public enum ViewerKind { Text, Image, Hex }
+
+    public static class ViewerKinds
+    {
+        const int HeadLength = 8192;
+        static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico" };
+
+        /// <summary>Bildendung → Bild; sonst Text, wenn die ersten 8 KB als Text gelten (keine Nullbytes außer in UTF-16, kaum Steuerzeichen), sonst Hex.</summary>
+        public static ViewerKind Guess(string name, ReadOnlySpan<byte> head)
+        {
+            var ext = Path.GetExtension(name ?? "");
+            foreach (var e in ImageExtensions)
+                if (string.Equals(ext, e, StringComparison.OrdinalIgnoreCase)) return ViewerKind.Image;
+            return LooksLikeText(head.Length > HeadLength ? head[..HeadLength] : head) ? ViewerKind.Text : ViewerKind.Hex;
+        }
+
+        static bool LooksLikeText(ReadOnlySpan<byte> head)
+        {
+            if (head.Length == 0) return true;
+            if (EncodingDetector.IsUtf16(head)) return true;
+            var control = 0;
+            foreach (var b in head)
+            {
+                if (b == 0) return false;
+                if (b < 0x20 && b != 0x09 && b != 0x0A && b != 0x0D && b != 0x0C && b != 0x1B) control++;
+            }
+            return control * 100 < head.Length;   // unter 1 % Steuerzeichen
+        }
+    }
+}
