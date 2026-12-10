@@ -444,3 +444,6 @@
 729	State
 730	Preview
 731	Enter: rename · F2: change the row’s new name by hand (empty = back to the template) · Alt+letter: insert token · Esc: cancel
+732	Index already running
+733	Line not indexed yet
+740	Index not available

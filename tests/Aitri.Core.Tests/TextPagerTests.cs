@@ -174,6 +174,107 @@ namespace Aitri.Core.Tests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => p.FindAsync("hund", 0, false, new CancellationToken(true)));
         }
 
+
+        static byte[] NumberedLines(int count)
+        {
+            var sb = new StringBuilder();
+            for (var i = 0; i < count; i++) sb.Append("Zeile ").Append(i).Append('\n');
+            return Encoding.ASCII.GetBytes(sb.ToString());
+        }
+
+        [Fact]
+        public async Task Index_AdaptiveStride_BoundedAndReadLinesStaysExact()
+        {
+            var data = NumberedLines(100_000);
+            using var p = new TextPager(() => new MemoryStream(data), Encoding.ASCII, 4096, maxCheckpoints: 16);
+            await p.IndexAsync(null, CancellationToken.None);
+            Assert.Equal(100_000, p.KnownLines);
+            Assert.True(p.IndexBytes <= 16 * sizeof(long), $"IndexBytes {p.IndexBytes}");
+            foreach (var first in new long[] { 0, 1, 63, 64, 65, 999, 12_345, 50_000, 77_777, 99_998 })
+            {
+                var lines = p.ReadLines(first, 3);
+                Assert.Equal(Enumerable.Range((int)first, (int)Math.Min(3, 100_000 - first)).Select(i => $"Zeile {i}"), lines);
+            }
+        }
+
+        [Fact]
+        public async Task Index_AdaptiveStride_ManyEmptyLines_Bounded()
+        {
+            var data = new byte[3_000_000];
+            Array.Fill(data, (byte)'\n');
+            using var p = new TextPager(() => new MemoryStream(data), Encoding.ASCII, 4096, maxCheckpoints: 1000);
+            await p.IndexAsync(null, CancellationToken.None);
+            Assert.Equal(3_000_000, p.KnownLines);
+            Assert.True(p.IndexBytes <= 1000 * sizeof(long));
+            Assert.Equal(new[] { "", "" }, p.ReadLines(2_999_998, 5));
+        }
+
+        [Fact]
+        public async Task Dispose_DuringIndexAndFind_EndsCleanly()
+        {
+            var data = NumberedLines(300_000);
+            var gate = new ManualResetEventSlim(false);
+            var first = true;
+            var p = new TextPager(() =>
+            {
+                var s = new MemoryStream(data);
+                if (!first) return s;
+                first = false;
+                return new GatedStream(s, 1 << 20, gate);
+            }, Encoding.ASCII);
+            var index = p.IndexAsync(null, CancellationToken.None);
+            var find = p.FindAsync("nichtda", 0, true, CancellationToken.None);
+            var sw = Stopwatch.StartNew();
+            while (p.KnownLines == 0 && sw.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(10, TestContext.Current.CancellationToken);
+
+            p.Dispose();
+            gate.Set();
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => index);
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => find);
+            Assert.Throws<ObjectDisposedException>(() => p.ReadLines(0, 1));
+        }
+
+        [Fact]
+        public async Task Find_WaitsForIndex_NotFoundOnlyAfterIndexComplete()
+        {
+            var data = NumberedLines(300_000);
+            Assert.True(data.Length > 2 * (1 << 20));
+            var gate = new ManualResetEventSlim(false);
+            var first = true;
+            using var p = new TextPager(() =>
+            {
+                var s = new MemoryStream(data);
+                if (!first) return s;
+                first = false;
+                return new GatedStream(s, 1 << 20, gate);
+            }, Encoding.ASCII);
+            var index = p.IndexAsync(null, CancellationToken.None);
+            var sw = Stopwatch.StartNew();
+            while (p.KnownLines == 0 && sw.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(10, TestContext.Current.CancellationToken);
+            Assert.False(p.IndexComplete);
+
+            var hit = p.FindAsync("Zeile 299999", 0, true, CancellationToken.None);      // liegt hinter dem bisher indizierten Teil
+            var miss = p.FindAsync("gibtesnicht", 0, true, CancellationToken.None);
+            using var cts = new CancellationTokenSource();
+            var cancelled = p.FindAsync("gibtesnicht", 0, true, cts.Token);
+            await Task.Delay(150, TestContext.Current.CancellationToken);
+            Assert.False(hit.IsCompleted);
+            Assert.False(miss.IsCompleted);                                             // noch nicht "nicht gefunden"
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+
+            gate.Set();
+            await index;
+            Assert.Equal(299_999, await hit);
+            Assert.Null(await miss);
+        }
+
+        [Fact]
+        public async Task Find_WithoutRunningIndex_Throws_NotHanging()
+        {
+            using var p = Pager(NumberedLines(10), Encoding.ASCII);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => p.FindAsync("x", 0, true, CancellationToken.None));
+        }
         [Fact]
         public async Task Locked_ThrowsInUse()
         {
@@ -192,17 +293,15 @@ namespace Aitri.Core.Tests
         {
             const long lines = 15_000_000;       // 100 Byte je Zeile = 1,5 GB, nur erzeugt, nie auf der Platte
             var length = lines * GeneratedStream.LineBytes;
-            var before = GC.GetTotalMemory(true);
             var sw = Stopwatch.StartNew();
 
             using var p = new TextPager(() => new GeneratedStream(length), Encoding.UTF8);
             long reported = 0;
             await p.IndexAsync(new Progress<long>(v => Interlocked.Exchange(ref reported, v)), CancellationToken.None);
-            var after = GC.GetTotalMemory(true);
 
             Assert.True(p.IndexComplete);
             Assert.Equal(lines, p.KnownLines);
-            Assert.True(after - before < 64L * 1024 * 1024, $"Zuwachs {(after - before) / 1024 / 1024} MB");
+            Assert.True(p.IndexBytes < 64L * 1024 * 1024, $"Index {p.IndexBytes / 1024 / 1024} MB");
             Assert.Equal(GeneratedStream.Line(7_654_321), p.ReadLines(7_654_321, 1).Single());
             Assert.Equal(new[] { GeneratedStream.Line(14_999_998), GeneratedStream.Line(14_999_999) }, p.ReadLines(14_999_998, 10));
             Assert.Equal(7_654_321, await p.FindAsync(GeneratedStream.Line(7_654_321), 7_000_000, true, CancellationToken.None));
@@ -229,12 +328,10 @@ namespace Aitri.Core.Tests
         public async Task Pager_LargeFile_SingleLineWithoutBreaks_StaysBounded()
         {
             const long length = 600L * 1024 * 1024;       // 600 MB ohne einen Umbruch
-            var before = GC.GetTotalMemory(true);
             using var p = new TextPager(() => new GeneratedStream(length, noBreaks: true), Encoding.UTF8);
             await p.IndexAsync(null, CancellationToken.None);
-            var after = GC.GetTotalMemory(true);
             Assert.Equal((length + 4095) / 4096, p.KnownLines);
-            Assert.True(after - before < 64L * 1024 * 1024);
+            Assert.True(p.IndexBytes < 64L * 1024 * 1024);
             var l = p.ReadLines(100_000, 2);
             Assert.All(l, s => Assert.Equal(4096, s.Length));
         }

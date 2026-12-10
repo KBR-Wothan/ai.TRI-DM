@@ -726,3 +726,4 @@
 737	.gif
 738	.bmp
 739	.webp
+740	Index nicht verfügbar
