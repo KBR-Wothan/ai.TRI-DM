@@ -24,6 +24,7 @@ namespace Aitri.Dialogs
         public ConflictDialog()
         {
             InitializeComponent();
+            InputGuard = PromptInputGuard;   // Doppelklick/wiederholte Taste trifft nie die nächste Frage
             Job = null!;
             OverwriteButtonCtl.Click += (_, _) => Answer(ConflictChoice.Overwrite);
             SkipButtonCtl.Click += (_, _) => Answer(ConflictChoice.Skip);

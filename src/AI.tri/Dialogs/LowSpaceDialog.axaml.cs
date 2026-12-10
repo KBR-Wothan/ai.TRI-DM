@@ -13,6 +13,7 @@ namespace Aitri.Dialogs
         public LowSpaceDialog()
         {
             InitializeComponent();
+            InputGuard = PromptInputGuard;   // Doppelklick/wiederholte Taste trifft nie die nächste Frage
             Job = null!;
             StartButton.Click += (_, _) => Close(true);
             DontStartButton.Click += (_, _) => Close(false);

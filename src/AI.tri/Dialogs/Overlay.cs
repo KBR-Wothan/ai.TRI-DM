@@ -1,5 +1,8 @@
+using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -11,15 +14,42 @@ namespace Aitri.Dialogs
     /// Überlagerung im Hauptfenster (Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage, Dialoge der Dateioperationen), gezeigt
     /// von <see cref="OverlayHost"/>. Das Ergebnis kommt über <see cref="Result"/> (null = abgebrochen). Esc bricht ab (über
     /// <see cref="RequestCancel"/>, das eine beschäftigte Überlagerung ablehnen darf); Tab bleibt innerhalb der Überlagerung.
+    /// Mit <see cref="InputGuard"/> ignoriert sie Eingaben kurz nach dem Erscheinen (Rückfragen, Löschen).
     /// </summary>
     public class Overlay : UserControl
     {
+        /// <summary>
+        /// Sperre für Rückfragen der Aufträge und den Löschdialog: Die nächste Frage erscheint oft Millisekunden nach der vorigen, mit den
+        /// Knöpfen an derselben Stelle – ein Doppelklick oder eine wiederholte Taste darf nicht eine Frage beantworten, die der Nutzer noch
+        /// gar nicht gesehen hat.
+        /// </summary>
+        public static readonly TimeSpan PromptInputGuard = TimeSpan.FromMilliseconds(300);
+
         // Fortsetzungen nie mitten im Tastenereignis, das die Überlagerung schließt
         readonly TaskCompletionSource<object?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        long _shownAt;          // Zeitpunkt des Erscheinens (Stopwatch); 0 = noch nicht gezeigt
+        bool _pressAccepted;    // der Mausdruck zum nächsten Loslassen kam nach der Sperre in dieser Überlagerung an
 
         public Overlay()
         {
             KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+            // Sperre zuerst (Tunnel, vor allen anderen Behandlern): behandelt = Knöpfe, Standardknopf und Zugriffstasten sehen nichts
+            AddHandler(KeyDownEvent, SwallowWhileGuarded, RoutingStrategies.Tunnel);
+            AddHandler(KeyUpEvent, SwallowWhileGuarded, RoutingStrategies.Tunnel);
+            AddHandler(TextInputEvent, SwallowWhileGuarded, RoutingStrategies.Tunnel);
+            AddHandler(PointerPressedEvent, (_, e) =>
+            {
+                if (InputGuard <= TimeSpan.Zero) return;
+                if (!AcceptsInput) e.Handled = true;
+                else _pressAccepted = true;
+            }, RoutingStrategies.Tunnel);
+            AddHandler(PointerReleasedEvent, (_, e) =>
+            {
+                if (InputGuard <= TimeSpan.Zero) return;
+                // auch nach der Sperre: ein Loslassen, dessen Drücken vor dem Erscheinen (oder in der Sperre) lag, ist kein Klick hier
+                if (!AcceptsInput || !_pressAccepted) e.Handled = true;
+                _pressAccepted = false;
+            }, RoutingStrategies.Tunnel);
             AddHandler(KeyDownEvent, (_, e) =>
             {
                 if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
@@ -40,6 +70,24 @@ namespace Aitri.Dialogs
         protected Button? DefaultButton()
             => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsDefault && b.IsEffectivelyVisible && b.IsEffectivelyEnabled);
 
+        /// <summary>So lange nach dem Erscheinen werden Tasten, Text und Maus ignoriert; null/Zero = keine Sperre.</summary>
+        protected TimeSpan InputGuard { get; set; }
+
+        /// <summary>Die Sperre nach dem Erscheinen ist abgelaufen (ohne Sperre immer true).</summary>
+        public bool AcceptsInput => InputGuard <= TimeSpan.Zero || (_shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= InputGuard);
+
+        void SwallowWhileGuarded(object? sender, RoutedEventArgs e)
+        {
+            if (!AcceptsInput) e.Handled = true;
+        }
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            _shownAt = Stopwatch.GetTimestamp();
+            _pressAccepted = false;
+        }
+
         /// <summary>Ergebnis der Überlagerung, sobald sie geschlossen ist; null = abgebrochen.</summary>
         public Task<object?> Result => _result.Task;
 
@@ -51,10 +99,10 @@ namespace Aitri.Dialogs
         /// <summary>Schließt ohne Ergebnis, immer (Programm).</summary>
         public void Cancel() => Close(null);
 
-        /// <summary>Der Nutzer will abbrechen (Esc, Klick daneben): schließt, wenn <see cref="CanCancel"/> es erlaubt.</summary>
+        /// <summary>Der Nutzer will abbrechen (Esc, Klick daneben): schließt, wenn <see cref="CanCancel"/> es erlaubt und die Sperre vorbei ist.</summary>
         public void RequestCancel()
         {
-            if (CanCancel) Cancel();
+            if (CanCancel && AcceptsInput) Cancel();
         }
 
         /// <summary>Eine neue Überlagerung nimmt den Platz ein.</summary>

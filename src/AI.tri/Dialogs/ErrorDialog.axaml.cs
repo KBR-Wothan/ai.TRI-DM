@@ -13,6 +13,7 @@ namespace Aitri.Dialogs
         public ErrorDialog()
         {
             InitializeComponent();
+            InputGuard = PromptInputGuard;   // Doppelklick/wiederholte Taste trifft nie die nächste Frage
             Job = null!;
             RetryButton.Click += (_, _) => Close(ErrorAnswer.Retry);
             SkipButton.Click += (_, _) => Close(ErrorAnswer.Skip);

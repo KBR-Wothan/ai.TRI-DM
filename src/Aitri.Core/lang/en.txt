@@ -198,13 +198,9 @@
 411	{0} files/folders ({1}) to:
 413	Please enter a target folder.
 415	No recycle bin
-416	Permanently delete {0} files and {1} folders ({2})? This cannot be undone.
-417	{0} files and {1} folders ({2}) cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone.
-418	No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
 419	_Delete permanently
 420	_Yes, delete permanently
 422	_No
-423	Move {0} items to the recycle bin?
 424	To the _recycle bin
 425	{0}: error
 426	Used by: {0}
@@ -257,3 +253,12 @@
 479	_Start anyway
 480	Do_n't start
 481	Enter: don't start · Esc: answer later (the job waits, see the job list)
+482	Permanently delete {0} and {1} ({2})? This cannot be undone.
+483	{0} and {1} ({2}) cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone. No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
+484	Move 1 item to the recycle bin?
+485	Move {0} items to the recycle bin?
+486	1 file
+487	{0} files
+488	1 folder
+489	{0} folders
+490	{0} of 1 file · {1} of {2}

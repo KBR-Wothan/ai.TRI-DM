@@ -13,6 +13,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Xunit;
 
 namespace Aitri.Tests
@@ -59,6 +60,16 @@ namespace Aitri.Tests
             Pump.Until(() => (o = Overlays(w).Current as T) != null);
             return o!;
         }
+
+        /// <summary>Rückfrage bzw. Löschdialog: erst, wenn die Sperre nach dem Erscheinen (300 ms) vorbei ist, zählen Eingaben.</summary>
+        static T WaitForPrompt<T>(Window w) where T : Overlay
+        {
+            T o = WaitForOverlay<T>(w);
+            Pump.Until(() => o.AcceptsInput);
+            return o;
+        }
+
+        static Point CenterOf(Window w, Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), w)!.Value;
 
         static void WaitClosed(Window w) => Pump.Until(() => Overlays(w).Current == null);
 
@@ -196,7 +207,7 @@ namespace Aitri.Tests
             Press(w, Key.F5, PhysicalKey.F5);
             WaitForOverlay<CopyDialog>(w);
             Press(w, Key.Enter, PhysicalKey.Enter);
-            var dlg = WaitForOverlay<ConflictDialog>(w);
+            var dlg = WaitForPrompt<ConflictDialog>(w);
             Job job = rt.Services.Queue!.Jobs.Single();
             Assert.Same(job, dlg.Job);
             Assert.Equal(job.Title + ": Konflikt", dlg.Heading);
@@ -231,7 +242,7 @@ namespace Aitri.Tests
             Press(w, Key.F5, PhysicalKey.F5);
             WaitForOverlay<CopyDialog>(w);
             Press(w, Key.Enter, PhysicalKey.Enter);
-            var dlg = WaitForOverlay<ConflictDialog>(w);
+            var dlg = WaitForPrompt<ConflictDialog>(w);
             Assert.True(dlg.OverwriteButton.IsVisible);
             Assert.Contains("rückgängig", dlg.WarningText);
             Assert.False(dlg.ForAllBox.IsChecked);
@@ -249,6 +260,103 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Zwei Konflikte hintereinander; liefert das Fenster, den Auftrag und den (eingabebereiten) ersten Dialog.</summary>
+        static (MainWindow, AppRuntime, string a, string b, ConflictDialog) TwoConflicts(TestEnv env)
+        {
+            string a = env.Folder("a"), b = env.Folder("b");
+            foreach (string n in new[] { "x1.txt", "x2.txt" })
+            {
+                File(a, n, "neu");
+                File(b, n, "alt");
+            }
+            var (w, rt) = Open(env, a, b);
+            Press(w, Key.A, PhysicalKey.A, RawInputModifiers.Control);
+            Pump.Until(() => rt.Ws.Left.Active.View.MarkedOrCurrent().Count == 2);
+            Press(w, Key.F5, PhysicalKey.F5);
+            WaitForOverlay<CopyDialog>(w);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            return (w, rt, a, b, WaitForPrompt<ConflictDialog>(w));
+        }
+
+        static ConflictDialog WaitForNext(Window w, ConflictDialog previous)
+        {
+            ConflictDialog? next = null;
+            Pump.Until(() => (next = Overlays(w).Current as ConflictDialog) != null && !ReferenceEquals(next, previous));
+            return next!;
+        }
+
+        [AvaloniaFact]
+        public void ConflictDialog_DoubleClickOnOverwrite_AnswersOnlyTheFirst()
+        {
+            using var env = new TestEnv();
+            var (w, rt, _, b, first) = TwoConflicts(env);
+            Job job = rt.Services.Queue!.Jobs.Single();
+            Point at = CenterOf(w, first.OverwriteButton);
+            w.MouseDown(at, MouseButton.Left);                                 // erster Klick: überschreibt x1
+            w.MouseUp(at, MouseButton.Left);
+            var second = WaitForNext(w, first);
+            // die nächste Frage liegt mit ihrem Überschreiben-Knopf genau unter dem Zeiger
+            var hit = w.InputHitTest(at) as Visual;
+            Assert.True(ReferenceEquals(hit, second.OverwriteButton) || second.OverwriteButton.IsVisualAncestorOf(hit!));
+            w.MouseDown(at, MouseButton.Left);                                 // zweiter Klick des Doppelklicks
+            w.MouseUp(at, MouseButton.Left);
+            Pump.Until(() => true);
+            Assert.Same(second, Overlays(w).Current);                         // nicht beantwortet
+            Assert.Equal(JobState.WaitingForAnswer, job.State);
+
+            Pump.Until(() => second.AcceptsInput);
+            Alt(w, Key.S, PhysicalKey.S);                                      // jetzt bewusst: überspringen
+            WaitFinished(job);
+            Assert.Equal("neu", System.IO.File.ReadAllText(Path.Combine(b, "x1.txt")));
+            Assert.Equal("alt", System.IO.File.ReadAllText(Path.Combine(b, "x2.txt")));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void ConflictDialog_AltOTwiceQuickly_AnswersOnlyTheFirst()
+        {
+            using var env = new TestEnv();
+            var (w, rt, _, b, first) = TwoConflicts(env);
+            Job job = rt.Services.Queue!.Jobs.Single();
+            Alt(w, Key.O, PhysicalKey.O);                                      // überschreibt x1
+            var second = WaitForNext(w, first);
+            Assert.False(second.AcceptsInput);
+            Alt(w, Key.O, PhysicalKey.O);                                      // wiederholt – trifft die neue Frage nicht
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Assert.Same(second, Overlays(w).Current);
+            Assert.Equal(JobState.WaitingForAnswer, job.State);
+            Assert.Equal("alt", System.IO.File.ReadAllText(Path.Combine(b, "x2.txt")));
+
+            Pump.Until(() => second.AcceptsInput);
+            Alt(w, Key.S, PhysicalKey.S);
+            WaitFinished(job);
+            Assert.Equal("neu", System.IO.File.ReadAllText(Path.Combine(b, "x1.txt")));
+            Assert.Equal("alt", System.IO.File.ReadAllText(Path.Combine(b, "x2.txt")));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void DeleteDialog_CountTexts_SingularAndPlural()
+        {
+            static string Text(int files, int folders, long bytes, bool permanent, bool noRecycle)
+                => new DeleteDialog(new DeleteSummary(files, folders, bytes), permanent, noRecycle).MessageText;
+
+            L.Init("de");
+            Assert.StartsWith("1 Datei und 0 Ordner (5 B) endgültig löschen?", Text(1, 0, 5, true, false));
+            Assert.StartsWith("2 Dateien und 1 Ordner (5 B) endgültig löschen?", Text(2, 1, 5, true, false));
+            Assert.StartsWith("0 Dateien und 2 Ordner (0 B) können nicht in den Papierkorb", Text(0, 2, 0, false, true));
+            Assert.Equal("1 Element in den Papierkorb verschieben?", Text(0, 1, 0, false, false));
+            Assert.Equal("3 Elemente in den Papierkorb verschieben?", Text(2, 1, 0, false, false));
+
+            L.Init("en");
+            Assert.StartsWith("Permanently delete 1 file and 0 folders (5 B)?", Text(1, 0, 5, true, false));
+            Assert.StartsWith("Permanently delete 2 files and 1 folder (5 B)?", Text(2, 1, 5, true, false));
+            Assert.StartsWith("0 files and 2 folders (0 B) cannot go to the recycle bin", Text(0, 2, 0, false, true));
+            Assert.Contains("No cancels the whole deletion", Text(0, 2, 0, false, true));
+            Assert.Equal("Move 1 item to the recycle bin?", Text(0, 1, 0, false, false));
+            Assert.Equal("Move 3 items to the recycle bin?", Text(2, 1, 0, false, false));
+        }
+
         [AvaloniaFact]
         public void ConflictDialog_JobCancelled_DialogCloses_EscDismisses_QueueBringsBack()
         {
@@ -261,7 +369,7 @@ namespace Aitri.Tests
             Press(w, Key.F5, PhysicalKey.F5);
             WaitForOverlay<CopyDialog>(w);
             Press(w, Key.Enter, PhysicalKey.Enter);
-            var dlg = WaitForOverlay<ConflictDialog>(w);
+            var dlg = WaitForPrompt<ConflictDialog>(w);
             Job job = dlg.Job;
 
             // Esc: der Dialog geht zu, der Auftrag wartet weiter; die Auftragsanzeige bringt ihn zurück
@@ -275,7 +383,7 @@ namespace Aitri.Tests
             Pump.Until(() => bar.IsExpanded && bar.RowText(job).Contains("wartet auf Antwort"));
             Pump.Until(() => bar.AnswerButton(job) is { IsEffectivelyVisible: true });
             Click(bar.AnswerButton(job)!);
-            var again = WaitForOverlay<ConflictDialog>(w);
+            var again = WaitForPrompt<ConflictDialog>(w);
             Assert.Same(job, again.Job);
 
             // Auftrag abbrechen, während gefragt wird: der Dialog schließt sich
@@ -303,7 +411,7 @@ namespace Aitri.Tests
             q.StartNow(toC);
             Pump.Until(() => toB.State == JobState.WaitingForAnswer && toC.State == JobState.WaitingForAnswer);
 
-            var first = WaitForOverlay<ConflictDialog>(w);
+            var first = WaitForPrompt<ConflictDialog>(w);
             Pump.Until(() => true);
             Assert.Same(first, Overlays(w).Current);                           // der zweite wartet, bis der erste beantwortet ist
             Assert.StartsWith(first.Job.Title, first.Heading);
@@ -312,6 +420,7 @@ namespace Aitri.Tests
             Pump.Until(() => (second = Overlays(w).Current as ConflictDialog) != null && !ReferenceEquals(second, first));
             Assert.NotSame(first.Job, second!.Job);
             Assert.StartsWith(second.Job.Title, second.Heading);
+            Pump.Until(() => second.AcceptsInput);                             // Sperre nach dem Erscheinen
             Press(w, Key.Enter, PhysicalKey.Enter);                            // Standard: Überspringen
             WaitFinished(toB);
             WaitFinished(toC);
@@ -369,7 +478,7 @@ namespace Aitri.Tests
             Press(w, Key.F5, PhysicalKey.F5);
             WaitForOverlay<CopyDialog>(w);
             Press(w, Key.Enter, PhysicalKey.Enter);
-            var dlg = WaitForOverlay<LowSpaceDialog>(w);
+            var dlg = WaitForPrompt<LowSpaceDialog>(w);
             Job job = rt.Services.Queue!.Jobs.Single();
             Assert.Same(job, dlg.Job);
             Assert.StartsWith(job.Title, dlg.Heading);
@@ -397,7 +506,7 @@ namespace Aitri.Tests
                 Press(w, Key.F5, PhysicalKey.F5);
                 WaitForOverlay<CopyDialog>(w);
                 Press(w, Key.Enter, PhysicalKey.Enter);
-                var dlg = WaitForOverlay<ErrorDialog>(w);
+                var dlg = WaitForPrompt<ErrorDialog>(w);
                 Job job = rt.Services.Queue!.Jobs.Single();
                 Assert.Equal(job.Title + ": Fehler", dlg.Heading);
                 Assert.Contains("gesperrt.txt", dlg.PathText);
@@ -423,8 +532,8 @@ namespace Aitri.Tests
             Pump.Until(() => rt.Ws.Left.Active.View.TrySelect("aitri-test-weg.txt"));
 
             Press(w, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);
-            var dlg = WaitForOverlay<DeleteDialog>(w);
-            Assert.Contains("1 Dateien und 0 Ordner (5 B) endgültig löschen?", dlg.MessageText);
+            var dlg = WaitForPrompt<DeleteDialog>(w);
+            Assert.Contains("1 Datei und 0 Ordner (5 B) endgültig löschen?", dlg.MessageText);
             Assert.Contains("Das lässt sich nicht rückgängig machen.", dlg.MessageText);
             Assert.True(dlg.CancelButton.IsDefault);
             Assert.False(dlg.DeleteButton.IsDefault);
@@ -437,19 +546,28 @@ namespace Aitri.Tests
             Assert.True(System.IO.File.Exists(victim));
             Assert.Empty(rt.Services.Queue!.Jobs);
 
-            // auch mit dem Fokus auf dem Löschknopf löscht Enter nicht
+            // auch mit dem Fokus auf dem Löschknopf löscht Enter nicht – mit keiner Umschalttaste
+            foreach (RawInputModifiers mods in new[] { RawInputModifiers.None, RawInputModifiers.Shift, RawInputModifiers.Control, RawInputModifiers.Alt })
+            {
+                Press(w, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);
+                dlg = WaitForPrompt<DeleteDialog>(w);
+                Pump.Until(() => dlg.CancelButton.IsFocused);
+                dlg.DeleteButton.Focus(NavigationMethod.Tab);
+                Press(w, Key.Enter, PhysicalKey.Enter, mods);
+                WaitClosed(w);
+                Pump.Until(() => true);
+                Assert.True(System.IO.File.Exists(victim), "Enter mit " + mods);
+                Assert.Empty(rt.Services.Queue!.Jobs);
+            }
+
+            // gleich nach dem Erscheinen zählt keine Eingabe (auch keine Zugriffstaste)
             Press(w, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);
             dlg = WaitForOverlay<DeleteDialog>(w);
-            Pump.Until(() => dlg.CancelButton.IsFocused);
-            dlg.DeleteButton.Focus(NavigationMethod.Tab);
-            Press(w, Key.Enter, PhysicalKey.Enter);
-            WaitClosed(w);
-            Pump.Until(() => true);
-            Assert.True(System.IO.File.Exists(victim));
+            Assert.False(dlg.AcceptsInput);
+            Alt(w, Key.E, PhysicalKey.E);
+            Assert.Same(dlg, Overlays(w).Current);
             Assert.Empty(rt.Services.Queue!.Jobs);
-
-            Press(w, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);
-            WaitForOverlay<DeleteDialog>(w);
+            Pump.Until(() => dlg.AcceptsInput);
             Alt(w, Key.E, PhysicalKey.E);                                      // _Endgültig löschen: ausdrücklich gewählt
             WaitClosed(w);
             WaitFinished(WaitForJob(rt));
@@ -468,8 +586,8 @@ namespace Aitri.Tests
             Pump.Until(() => rt.Ws.Left.Active.View.TrySelect("aitri-test-papierkorb.txt"));
 
             Press(w, Key.F8, PhysicalKey.F8);
-            var dlg = WaitForOverlay<DeleteDialog>(w);
-            Assert.Equal("1 Elemente in den Papierkorb?", dlg.MessageText);
+            var dlg = WaitForPrompt<DeleteDialog>(w);
+            Assert.Equal("1 Element in den Papierkorb verschieben?", dlg.MessageText);
             Assert.True(dlg.DontAskBox.IsVisible);
             Assert.True(dlg.DeleteButton.IsDefault);                           // Papierkorb lässt sich rückgängig machen
             Alt(w, Key.N, PhysicalKey.N);                                      // Nicht mehr fragen
@@ -500,8 +618,8 @@ namespace Aitri.Tests
             Pump.Until(() => rt.Ws.Left.Active.View.TrySelect("aitri-test-netz.txt"));
 
             Press(w, Key.F8, PhysicalKey.F8);
-            var dlg = WaitForOverlay<DeleteDialog>(w);
-            Assert.Contains("1 Dateien und 0 Ordner (3 B)", dlg.MessageText);
+            var dlg = WaitForPrompt<DeleteDialog>(w);
+            Assert.Contains("1 Datei und 0 Ordner (3 B)", dlg.MessageText);
             Assert.Contains("Das lässt sich nicht rückgängig machen.", dlg.MessageText);
             Assert.Contains("Nein bricht das ganze Löschen ab", dlg.MessageText);
             Assert.True(dlg.CancelButton.IsDefault);
@@ -564,6 +682,7 @@ namespace Aitri.Tests
             Pump.Until(() => bar.IsExpanded);
             Pump.Until(() => bar.RowText(job).Contains("Fortschrittsprobe") && bar.RowText(job).Contains("probe.bin"));
             Assert.Contains("Läuft", bar.RowText(job));
+            Assert.Contains("0 von 1 Datei ·", bar.RowText(job));               // Einzahl (R27)
             Pump.Until(() => bar.IsKeyboardFocusWithin);
             Press(w, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !bar.IsExpanded && ListOf(w, "LeftPanel").IsFocused);

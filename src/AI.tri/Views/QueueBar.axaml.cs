@@ -200,6 +200,7 @@ namespace Aitri.Views
                 }
                 else
                 {
+                    // ab zwei Aufträgen (einer zeigt seinen Titel): Mehrzahl immer richtig
                     int problems = jobs.Count(j => j.State is JobState.DoneWithIssues or JobState.Failed);
                     parts.Add(L.F("{0} Aufträge beendet", jobs.Count));
                     if (problems > 0) parts.Add("⚠ " + L.F("{0} mit Problemen", problems));
@@ -380,8 +381,11 @@ namespace Aitri.Views
             static string Counts(JobProgress p, JobState s, CultureInfo culture)
             {
                 if (p.FilesTotal == 0 && p.BytesTotal == 0) return "";
-                string text = L.F("{0} von {1} Dateien · {2} von {3}", p.FilesDone, p.FilesTotal,
-                    Format.Size(p.BytesDone, culture), Format.Size(p.BytesTotal, culture));
+                string done = Format.Size(p.BytesDone, culture), total = Format.Size(p.BytesTotal, culture);
+                // Einzahl und Mehrzahl als eigene Texte (Ruling R27)
+                string text = p.FilesTotal == 1
+                    ? L.F("{0} von 1 Datei · {1} von {2}", p.FilesDone, done, total)
+                    : L.F("{0} von {1} Dateien · {2} von {3}", p.FilesDone, p.FilesTotal, done, total);
                 if (s == JobState.Running && p.BytesPerSecond > 0)
                 {
                     text += " · " + Format.Size((long)p.BytesPerSecond, culture) + "/s";

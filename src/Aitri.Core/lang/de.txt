@@ -410,14 +410,10 @@
 413	Bitte einen Zielordner angeben.
 414	CopyDialog: Vorschläge für 
 415	Kein Papierkorb
-416	{0} Dateien und {1} Ordner ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.
-417	{0} Dateien und {1} Ordner ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen.
-418	Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
 419	_Endgültig löschen
 420	_Ja, endgültig löschen
 421	danger
 422	_Nein
-423	{0} Elemente in den Papierkorb?
 424	In den _Papierkorb
 425	{0}: Fehler
 426	Verwendet von: {0}
@@ -476,3 +472,12 @@
 479	Trotzdem _beginnen
 480	_Nicht beginnen
 481	Eingabe: nicht beginnen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+482	{0} und {1} ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.
+483	{0} und {1} ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
+484	1 Element in den Papierkorb verschieben?
+485	{0} Elemente in den Papierkorb verschieben?
+486	1 Datei
+487	{0} Dateien
+488	1 Ordner
+489	{0} Ordner
+490	{0} von 1 Datei · {1} von {2}
