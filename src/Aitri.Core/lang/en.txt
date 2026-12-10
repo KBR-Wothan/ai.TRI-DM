@@ -440,7 +440,6 @@
 725	Load
 726	Save
 727	Delete
-728	→ New
 729	State
 730	Preview
 731	Enter: rename · F2: change the row’s new name by hand (empty = back to the template) · Alt+letter: insert token · Esc: cancel
@@ -759,3 +758,5 @@
 1095	The file cannot be read: reading it needs too much memory (over {0}).
 1096	The file cannot be read: reading it takes too long (over {0} s).
 1097	The file cannot be read: too large, too complex or damaged.
+1098	Old name
+1099	→ New name
