@@ -19,6 +19,7 @@ namespace Aitri
         const int MinApproxLength = 4;
         // Treffer in den Suchwörtern (nicht im Namen): etwas weniger wert, ein Präfixtreffer gilt aber noch als guter Treffer
         const int KeywordPrefix = 90;
+        const int KeywordWhole = 115;       // ganzes Suchwort: über einem Namenspräfix im 2. Wort (110), unter dem im 1. (120)
         const int KeywordSubstring = 50;
         const int KeywordApproximate = 25;
 
@@ -51,10 +52,31 @@ namespace Aitri
         /// Ist die Wertung mindestens so gut wie ein Präfixtreffer je Suchwort? Sonst gilt der Treffer als schwach (die Palette bietet dann
         /// zusätzlich die KI an).
         /// </summary>
-        public static bool IsStrong(int score, string query) => score >= KeywordPrefix * Math.Max(1, Words(query).Count);
+        public static bool IsStrong(int score, string query) => score >= Prefix * Math.Max(1, Words(query).Count);
+
+        /// <summary>
+        /// Ist jedes Suchwort stark getroffen: im Namen mindestens als Präfix, oder als Präfix eines Suchworts? Prüft je Wort, nicht die
+        /// Summe; ein Teilstück im Namen bleibt schwach (die Palette bietet dann zusätzlich die KI an).
+        /// </summary>
+        public static bool IsStrongMatch(string query, string text, string? keywords)
+        {
+            var q = Words(query);
+            if (q.Count == 0) return false;
+            var t = Words(text);
+            var k = Words(keywords);
+            foreach (string qw in q)
+            {
+                bool strong = false;
+                for (int i = 0; i < t.Count && !strong; i++) strong = WordScore(qw, t[i], i == 0) >= Prefix;
+                foreach (string kw in k) strong |= KeywordScore(qw, kw) >= KeywordPrefix;
+                if (!strong) return false;
+            }
+            return true;
+        }
 
         static int KeywordScore(string q, string w)
         {
+            if (w == q) return KeywordWhole;
             if (w.StartsWith(q, StringComparison.Ordinal)) return KeywordPrefix;
             if (w.Contains(q, StringComparison.Ordinal)) return KeywordSubstring;
             if (q.Length >= MinApproxLength && NearPrefix(q, w)) return KeywordApproximate;
