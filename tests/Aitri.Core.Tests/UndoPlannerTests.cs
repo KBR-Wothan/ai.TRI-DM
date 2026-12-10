@@ -396,6 +396,41 @@ namespace Aitri.Core.Tests
             Assert.Single(e.J.Recent());
         }
 
+        /// <summary>
+        /// Nach einem Teilfehler vermerkt das Journal die erledigten Schritte: der nächste Versuch prüft und nimmt genau den Rest zurück (die
+        /// schon zurückgenommenen Schritte sind kein Problem) und markiert die Aktion dann als zurückgenommen.
+        /// </summary>
+        [Fact]
+        public async Task UndoJob_PartialFailure_SecondTry_UndoesExactlyTheRest()
+        {
+            var faulty = new FaultyFileSystem(Fs);
+            using var e = new Env(faulty);
+            string a = e.T.File("a.txt", "a"), c = e.T.File("c.txt", "c");
+            e.T.Dir("ziel");
+            await Run(new MoveJob(e.P, Req([a, c], e.T.P("ziel"), move: true), e.J));
+            UndoAction act = e.Latest;
+            faulty.FailAt(nameof(IFileSystem.Rename), faulty.Calls(nameof(IFileSystem.Rename)) + 1, FsError.AccessDenied);
+            Job first = await Run(new UndoJob(e.P, e.J, act), new ScriptedPrompt().Error(ErrorAnswer.Skip));
+            Assert.Equal(JobState.DoneWithIssues, first.State);
+
+            UndoAction rest = e.Latest;                                                      // weiter offen, mit dem erledigten Schritt
+            Assert.Equal(act.Id, rest.Id);
+            Assert.Equal(new[] { 0 }, rest.UndoneSteps);                                     // a (Schritt 0) ist zurück, c (Schritt 1) nicht
+            UndoCheck check = UndoPlanner.Check(e.P, rest);
+            Assert.True(check.CanUndo, string.Join(" | ", check.Problems));
+            int renames = faulty.Calls(nameof(IFileSystem.Rename));
+
+            Job second = await Run(new UndoJob(e.P, e.J, rest));
+
+            Assert.Equal(JobState.Done, second.State);
+            Assert.Equal(renames + 1, faulty.Calls(nameof(IFileSystem.Rename)));             // genau der Rest
+            Assert.Equal("a", File.ReadAllText(a));
+            Assert.Equal("c", File.ReadAllText(c));
+            Assert.Empty(TempTree.Snapshot(e.T.P("ziel")));
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
+            Assert.Null(e.J.LatestOpen());
+        }
+
         // ---------- Befehle ----------
 
         /// <summary>Befehlsumgebung mit Journal (oder ohne), Warteschlange und Ersatz-Oberfläche; links aktiv.</summary>

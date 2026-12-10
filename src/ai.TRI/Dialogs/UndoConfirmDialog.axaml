@@ -4,16 +4,16 @@
            xmlns:d="using:Aitri.Dialogs"
            x:Class="Aitri.Dialogs.UndoConfirmDialog"
            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="620">
-  <!-- Rückfrage vor dem Rückgängigmachen: Aktion, Schritte, Zeit, Herkunft; mit Problemen der Vorprüfung nur „Schließen“ -->
+  <!-- Rückfrage vor dem Rückgängigmachen: Aktion, Schritte, Zeit, Herkunft; mit Problemen der Vorprüfung nur „Schließen“,
+       die Problemliste blättern ↑/↓, Bild↑/Bild↓, Pos1/Ende (der Fokus bleibt auf „Schließen“) -->
   <Border Classes="overlay" Padding="16,14">
     <StackPanel Spacing="10">
       <TextBlock x:Name="HeadingBlock" FontWeight="SemiBold" />
       <TextBlock x:Name="TitleBlock" TextWrapping="Wrap" />
       <TextBlock x:Name="DetailBlock" Classes="muted" TextWrapping="Wrap" />
       <StackPanel x:Name="ProblemPanel" Spacing="6" IsVisible="False">
-        <TextBlock TextWrapping="Wrap"
-                   Text="{l:Tr 'Seit der Aktion hat sich etwas geändert. Damit nichts halb zurückgenommen wird, bleibt alles, wie es ist:'}" />
-        <ScrollViewer MaxHeight="220">
+        <TextBlock x:Name="ProblemIntroBlock" TextWrapping="Wrap" Text="{l:Tr 'Diese Aktion lässt sich nicht zurücknehmen:'}" />
+        <ScrollViewer x:Name="ProblemScroll" MaxHeight="220">
           <TextBlock x:Name="ProblemBlock" Classes="error" TextWrapping="Wrap" />
         </ScrollViewer>
       </StackPanel>

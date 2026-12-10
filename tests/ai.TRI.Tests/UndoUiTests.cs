@@ -219,5 +219,73 @@ namespace Aitri.Tests
             Assert.True(File.Exists(Path.Combine(a, "eins-neu.txt")));
             w.Close();
         }
+
+        /// <summary>Teilweise zurückgenommen (erledigte Schritte im Journal): im Verlauf so benannt, nicht grau, wählbar; die Rückfrage nennt den Rest.</summary>
+        [AvaloniaFact]
+        public void History_PartiallyUndone_ShownAndSelectable()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "x.txt", "y.txt");
+            var (w, rt) = Open(env, a);
+            UndoStep Created(string name) => new(UndoStepKind.Created, "", Path.Combine(a, name), FileStamp.From(rt.Platform.Fs.Stat(Path.Combine(a, name))!));
+            var act = new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "Zwei neue Dateien", UndoRecorder.UserOrigin, new[] { Created("x.txt"), Created("y.txt") });
+            rt.Services.Undo!.Append(act);
+            rt.Services.Undo.MarkStepsUndone(act.Id, new[] { 0 });
+
+            w.Execute("undo.history");
+            var h = WaitForOverlay<UndoHistoryDialog>(w);
+            Assert.Equal("teilweise zurückgenommen – 1 von 2 Schritten offen", h.Cells(0)[2]);
+            Assert.False(h.IsMuted(0));
+            Assert.Equal(0, h.SelectedIndex);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+
+            var dlg = WaitForPrompt<UndoConfirmDialog>(w);
+            Assert.Contains("teilweise zurückgenommen – 1 von 2 Schritten offen", dlg.DetailText);
+            Assert.False(dlg.ProblemsVisible);                                               // der erledigte Schritt ist kein Problem
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            w.Close();
+        }
+
+        /// <summary>Viele Probleme: höchstens 20 Zeilen plus „… und n weitere“; die Liste lässt sich per Tastatur blättern (Fokus auf „Schließen“).</summary>
+        [AvaloniaFact]
+        public void ConfirmDialog_ManyProblems_CappedAndScrollableByKeyboard()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "da.txt");
+            var (w, rt) = Open(env, a);
+            var stamp = new FileStamp(1, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), false);
+            var steps = Enumerable.Range(1, 25).Select(i => new UndoStep(UndoStepKind.Created, "", Path.Combine(a, "weg" + i + ".txt"), stamp)).ToArray();
+            rt.Services.Undo!.Append(new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "Viele", UndoRecorder.UserOrigin, steps));
+
+            CtrlZ(w);
+            var dlg = WaitForPrompt<UndoConfirmDialog>(w);
+            Assert.Equal("Diese Aktion lässt sich nicht zurücknehmen:", dlg.ProblemIntro);
+            string[] lines = dlg.ProblemsText.Split('\n');
+            Assert.Equal(21, lines.Length);
+            Assert.All(lines.Take(20), l => Assert.StartsWith("Nicht mehr vorhanden: ", l));
+            Assert.Equal("… und 5 weitere", lines[20]);
+            Pump.Until(() => dlg.CloseButton.IsFocused && dlg.ProblemScroller.Extent.Height > dlg.ProblemScroller.Viewport.Height);
+            ScrollViewer sv = dlg.ProblemScroller;
+            Assert.Equal(0, sv.Offset.Y);
+
+            Press(w, Key.PageDown, PhysicalKey.PageDown);
+            Pump.Until(() => sv.Offset.Y > 0);
+            Press(w, Key.End, PhysicalKey.End);
+            Pump.Until(() => Math.Abs(sv.Offset.Y - (sv.Extent.Height - sv.Viewport.Height)) < 1);
+            Press(w, Key.Home, PhysicalKey.Home);
+            Pump.Until(() => sv.Offset.Y == 0);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Pump.Until(() => sv.Offset.Y > 0);
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Pump.Until(() => sv.Offset.Y == 0);
+            Assert.True(dlg.CloseButton.IsFocused);
+            Assert.Same(dlg, Overlays(w).Current);
+
+            Press(w, Key.Enter, PhysicalKey.Enter);                                          // Schließen
+            WaitClosed(w);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            w.Close();
+        }
     }
 }

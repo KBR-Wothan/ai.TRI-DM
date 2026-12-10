@@ -1,18 +1,25 @@
+using System.Linq;
 using Aitri.Controls;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace Aitri.Dialogs
 {
     /// <summary>
-    /// Rückfrage vor dem Rückgängigmachen (<see cref="IUiHost.ConfirmUndoAsync"/>): Titel der Aktion, Anzahl der Schritte, Zeit (lokal) und
-    /// Herkunft. Ohne Probleme: „Rückgängig machen“ (Standard) und „Abbrechen“; liefert true = zurücknehmen. Fand die Vorprüfung Probleme,
-    /// nennt der Dialog sie je Pfad und bietet nur „Schließen“ – zurückgenommen wird dann nichts. Eingaben in der ersten Doppelklickzeit
-    /// (mindestens 300 ms) nach dem Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>).
+    /// Rückfrage vor dem Rückgängigmachen (<see cref="IUiHost.ConfirmUndoAsync"/>): Titel der Aktion, Anzahl der Schritte (bei einer teilweise
+    /// zurückgenommenen Aktion: wie viele noch offen sind), Zeit (lokal) und Herkunft. Ohne Probleme: „Rückgängig machen“ (Standard) und
+    /// „Abbrechen“; liefert true = zurücknehmen. Fand die Vorprüfung Probleme, nennt der Dialog sie je Pfad (höchstens
+    /// <see cref="MaxProblems"/> Zeilen, dann „… und n weitere“) und bietet nur „Schließen“ – zurückgenommen wird dann nichts. Die Liste
+    /// blättern ↑/↓, Bild↑/Bild↓, Pos1/Ende, während der Fokus auf „Schließen“ bleibt. Eingaben in der ersten Doppelklickzeit (mindestens
+    /// 300 ms) nach dem Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>).
     /// </summary>
     public partial class UndoConfirmDialog : Overlay
     {
+        /// <summary>So viele Probleme nennt die Liste höchstens.</summary>
+        public const int MaxProblems = 20;
+
         Button _initial;
 
         public UndoConfirmDialog()
@@ -22,6 +29,7 @@ namespace Aitri.Dialogs
             _initial = UndoButtonCtl;
             UndoButtonCtl.Click += (_, _) => Close(true);
             CloseButtonCtl.Click += (_, _) => Close(false);
+            AddHandler(KeyDownEvent, OnScrollKey, RoutingStrategies.Tunnel);
         }
 
         public UndoConfirmDialog(UndoAction a, UndoCheck check) : this()
@@ -30,9 +38,12 @@ namespace Aitri.Dialogs
             HeadingBlock.Text = heading;
             AutomationProperties.SetName(this, heading);
             TitleBlock.Text = a.Title;
-            DetailBlock.Text = string.Join(" · ", Steps(a.Steps.Count), Format.Date(a.TimeUtc, FileColumns.Culture), UndoRecorder.DisplayOrigin(a.Origin));
+            DetailBlock.Text = string.Join(" · ", StepsText(a), Format.Date(a.TimeUtc, FileColumns.Culture), UndoRecorder.DisplayOrigin(a.Origin));
             if (check.CanUndo) return;
-            ProblemBlock.Text = string.Join("\n", check.Problems);
+            var lines = check.Problems.Take(MaxProblems).ToList();
+            int more = check.Problems.Count - MaxProblems;
+            if (more > 0) lines.Add(more == 1 ? L.T("… und 1 weiteres") : L.F("… und {0} weitere", more));   // Einzahl/Mehrzahl (R27)
+            ProblemBlock.Text = string.Join("\n", lines);
             ProblemPanel.IsVisible = true;
             UndoButtonCtl.IsVisible = false;
             UndoButtonCtl.IsDefault = false;
@@ -41,15 +52,42 @@ namespace Aitri.Dialogs
             _initial = CloseButtonCtl;
         }
 
-        /// <summary>„1 Schritt“ / „{n} Schritte“ – Einzahl und Mehrzahl als eigene Texte (Ruling R27).</summary>
-        internal static string Steps(int n) => n == 1 ? L.T("1 Schritt") : L.F("{0} Schritte", n);
+        /// <summary>
+        /// Schritte einer Aktion: „1 Schritt“ / „{n} Schritte“ (Einzahl und Mehrzahl als eigene Texte, Ruling R27); hat eine frühere Rücknahme
+        /// schon Schritte zurückgenommen: „teilweise zurückgenommen – {offen} von {alle} Schritten offen“.
+        /// </summary>
+        internal static string StepsText(UndoAction a)
+        {
+            int total = a.Steps.Count, open = total - a.UndoneSteps.Count;
+            if (open == total) return total == 1 ? L.T("1 Schritt") : L.F("{0} Schritte", total);
+            return L.F("teilweise zurückgenommen – {0} von {1} Schritten offen", open, total);
+        }
+
+        /// <summary>Pfeile, Bild↑/↓, Pos1/Ende blättern die Problemliste (ein Knopf braucht diese Tasten nicht).</summary>
+        void OnScrollKey(object? sender, KeyEventArgs e)
+        {
+            if (e.Handled || !ProblemPanel.IsVisible || e.KeyModifiers != KeyModifiers.None) return;
+            switch (e.Key)
+            {
+                case Key.Down: ProblemScroll.LineDown(); break;
+                case Key.Up: ProblemScroll.LineUp(); break;
+                case Key.PageDown: ProblemScroll.PageDown(); break;
+                case Key.PageUp: ProblemScroll.PageUp(); break;
+                case Key.Home: ProblemScroll.ScrollToHome(); break;
+                case Key.End: ProblemScroll.ScrollToEnd(); break;
+                default: return;
+            }
+            e.Handled = true;
+        }
 
         // für Tests
         internal string Heading => HeadingBlock.Text ?? "";
         internal string TitleText => TitleBlock.Text ?? "";
         internal string DetailText => DetailBlock.Text ?? "";
         internal bool ProblemsVisible => ProblemPanel.IsVisible;
+        internal string ProblemIntro => ProblemIntroBlock.Text ?? "";
         internal string ProblemsText => ProblemBlock.Text ?? "";
+        internal ScrollViewer ProblemScroller => ProblemScroll;
         internal Button UndoButton => UndoButtonCtl;
         internal Button CloseButton => CloseButtonCtl;
 
