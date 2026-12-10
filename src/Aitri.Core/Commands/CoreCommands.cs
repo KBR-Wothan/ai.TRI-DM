@@ -44,8 +44,8 @@ namespace Aitri
             Add(r, "nav.root", "Zur Wurzel", Nav,
                 c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
                 c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)), kiDirect: true);
-            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync(), kiDirect: true);
-            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true);
+            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
+            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true, whyNot: NoHistory);
             Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync(), kiDirect: true);
             Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left), kiDirect: true);
             Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right), kiDirect: true);
@@ -98,6 +98,9 @@ namespace Aitri
             if (!string.IsNullOrEmpty(path)) await Tab(c).NavigateAsync(path);
         }
 
+        // Grund: nur gefragt, wenn der Befehl nicht verfügbar ist
+        static string? NoHistory(CommandContext c) => L.T("Kein Ordner im Verlauf.");
+
         static string? FavoritePath(CommandContext c, int key)
             => c.Services.Favorites.ByKey(key)?.Path is { } p && !string.IsNullOrWhiteSpace(p) ? p : null;
 
@@ -123,12 +126,18 @@ namespace Aitri
                 var tab = c.Ws.Active.NewTab();
                 if (hidden) tab.View.ShowHidden = true;   // wie der Tab, aus dem er kommt
             }), kiDirect: true);
-            Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)));
-            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true);
-            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true);
+            Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)),
+                whyNot: OnlyOneTab);
+            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true,
+                whyNot: OnlyOneTab);
+            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true,
+                whyNot: OnlyOneTab);
         }
 
         static bool MoreThanOneTab(CommandContext c) => c.Ws.Active.Tabs.Count > 1;
+
+        // Grund: nur gefragt, wenn der Befehl nicht verfügbar ist
+        static string? OnlyOneTab(CommandContext c) => L.T("Es ist nur ein Tab offen.");
 
         // ---- Ansicht ----
 
@@ -198,9 +207,14 @@ namespace Aitri
 
         // ---- Hilfen ----
 
-        static void Add(CommandRegistry r, string id, string name, string category,
-            Func<CommandContext, bool> canExecute, Func<CommandContext, Task> execute, bool inPalette = true, bool kiDirect = false)
-            => r.Add(new CommandDef(id, name, category, InPalette: inPalette, KiDirect: kiDirect), canExecute, execute);
+        /// <param name="whyNot">Eigener Grund, wenn der Befehl nicht verfügbar ist; ohne gilt der Vorgabetext (<see cref="CommandRegistry.WhyNot"/>).</param>
+        static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
+            Func<CommandContext, Task> execute, bool inPalette = true, bool kiDirect = false, Func<CommandContext, string?>? whyNot = null)
+        {
+            var def = new CommandDef(id, name, category, InPalette: inPalette, KiDirect: kiDirect);
+            if (whyNot == null) r.Add(def, canExecute, execute);
+            else r.Add(def, canExecute, execute, whyNot);
+        }
 
         static bool Always(CommandContext c) => true;
 

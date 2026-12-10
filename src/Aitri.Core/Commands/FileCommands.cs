@@ -20,15 +20,18 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
-            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true);
-            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true);
-            Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true);
-            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true);
+            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection);
+            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection);
+            Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true,
+                nothingSelected: NoSelection);
+            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true,
+                nothingSelected: NoSelection);
             Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true);
             Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true);
-            Add(r, "file.rename", "Umbenennen", FilesCat, c => View(c).Current is { IsParent: false }, c => c.Ui.BeginInlineRenameAsync(), modifies: true);
+            Add(r, "file.rename", "Umbenennen", FilesCat, c => View(c).Current is { IsParent: false }, c => c.Ui.BeginInlineRenameAsync(), modifies: true,
+                nothingSelected: NoEntry);
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
-            Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync);
+            Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync, nothingSelected: NoEntry);
             Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
             Add(r, "queue.resumeAll", "Alle fortsetzen", QueueCat, c => AnyJob(c, j => j.PauseRequested), c => Sync(() => c.Services.Queue!.Resume(null)));
             Add(r, "queue.cancelAll", "Alle abbrechen", QueueCat, c => AnyJob(c, _ => true), c => Sync(() => c.Services.Queue!.Cancel(null)));
@@ -229,14 +232,28 @@ namespace Aitri
 
         // ---- Hilfen ----
 
+        /// <param name="nothingSelected">
+        /// Für Auswahlbefehle: true = nicht verfügbar, weil nichts gewählt ist; dann nennt der Grund das
+        /// (<see cref="CommandRegistry.NothingSelected"/>), sonst gilt der Vorgabetext.
+        /// </param>
         static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
-            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true)
-            => r.Add(new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette), canExecute, execute);
+            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true, Func<CommandContext, bool>? nothingSelected = null)
+        {
+            var def = new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette);
+            if (nothingSelected == null) r.Add(def, canExecute, execute);
+            else r.Add(def, canExecute, execute, c => nothingSelected(c) ? CommandRegistry.NothingSelected(name, c.Services.Keys) : null);
+        }
 
         static bool Always(CommandContext c) => true;
 
         /// <summary>Es gibt eine Warteschlange und etwas zu tun (Markierte oder ein Eintrag unter dem Cursor, nicht "..").</summary>
         static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && View(c).MarkedOrCurrent().Count > 0;
+
+        /// <summary>Weder Markierte noch ein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
+        static bool NoSelection(CommandContext c) => View(c).MarkedOrCurrent().Count == 0;
+
+        /// <summary>Kein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
+        static bool NoEntry(CommandContext c) => View(c).Current is null or { IsParent: true };
 
         static bool AnyJob(CommandContext c, Func<Job, bool> match)
             => c.Services.Queue is { } q && q.Jobs.Any(j => !j.IsFinished && match(j));

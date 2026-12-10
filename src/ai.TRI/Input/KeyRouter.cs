@@ -8,8 +8,9 @@ namespace Aitri
     /// <summary>
     /// Leitet Tastendrücke und Texteingaben des Hauptfensters weiter. Reihenfolge: hat ein Dialog oder eine Texteingabe die
     /// Tastatur (<see cref="IsBypassed"/>), bleibt alles unangetastet; sonst zuerst das Lostippen (<see cref="TypeAhead"/>),
-    /// dann die Tastenbelegung (<see cref="KeyMap.Lookup"/> → <see cref="CommandRegistry.ExecuteAsync"/>). Der
-    /// <see cref="CommandContext"/> wird je Tastendruck frisch erzeugt. Läuft auf dem UI-Thread.
+    /// dann die Tastenbelegung (<see cref="KeyMap.Lookup"/> → <see cref="CommandRunner"/>; ist der Befehl nicht verfügbar, meldet dieser den
+    /// Grund). Der <see cref="CommandContext"/> wird je Tastendruck frisch erzeugt. Läuft auf dem UI-Thread. Die Tasten der Befehlszeile
+    /// reicht diese selbst weiter (<see cref="Views.CommandLine"/>, <see cref="TextFieldKeys"/>).
     /// <para>
     /// Jede Taste wirkt genau einmal: Leertaste und Ziffernblock + - * kommen als Tastendruck und danach noch als Text. Hat ein
     /// Tastendruck, der Text erzeugt, etwas bewirkt (auch eine belegte Taste, deren Befehl gerade nicht verfügbar ist), wird der Text
@@ -21,16 +22,14 @@ namespace Aitri
     {
         const string ParentCommand = "nav.parent";
 
-        readonly CommandRegistry _commands;
-        readonly Func<CommandContext> _ctx;
+        readonly CommandRunner _runner;
         bool _swallowText;   // der letzte Tastendruck hat gewirkt; sein Text darf nicht noch einmal wirken
         Mods _textMods;      // Umschalttasten des letzten Tastendrucks, für den Text, der ihm folgt
 
-        public KeyRouter(CommandRegistry r, KeyMap k, Func<CommandContext> ctx)
+        public KeyRouter(CommandRunner runner, KeyMap k)
         {
-            _commands = r;
+            _runner = runner;
             Keys = k;
-            _ctx = ctx;
         }
 
         /// <summary>Die geltende Tastenbelegung (das Tastenbelegungsfenster kann eine neue setzen).</summary>
@@ -51,7 +50,7 @@ namespace Aitri
             if (AvaloniaKeys.ToChord(e) is not { } chord) return false;
 
             bool text = MayProduceText(e, chord);
-            CommandContext c = _ctx();
+            CommandContext c = _runner.NewContext();
             switch (TypeAhead.Handle(c.Ws.Active.Active.View, chord, null))
             {
                 case TypeAheadResult.None:
@@ -85,13 +84,16 @@ namespace Aitri
                 return true;
             }
             if (Bypassed) return false;
-            if (TypeAhead.Handle(_ctx().Ws.Active.Active.View, new KeyChord(mods, ""), text) == TypeAheadResult.None) return false;
+            if (TypeAhead.Handle(_runner.NewContext().Ws.Active.Active.View, new KeyChord(mods, ""), text) == TypeAheadResult.None) return false;
             Acted?.Invoke();
             return true;
         }
 
-        /// <summary>Führt einen Befehl aus, den die Oberfläche selbst auslöst (Doppelklick, F-Tasten-Leiste, Befehlspalette, Befehlszeile).</summary>
-        public void Execute(string id) => Run(id, _ctx());
+        /// <summary>
+        /// Führt einen Befehl aus, den die Oberfläche selbst auslöst (Doppelklick, F-Tasten-Leiste, Befehlspalette, Befehlszeile); ist er nicht
+        /// verfügbar, erscheint der Grund als Meldung.
+        /// </summary>
+        public void Execute(string id) => Run(id, _runner.NewContext());
 
         bool Bypassed => IsBypassed?.Invoke() == true;
 
@@ -123,12 +125,12 @@ namespace Aitri
         {
             try
             {
-                await _commands.ExecuteAsync(id, c);
+                await _runner.RunAsync(id, c);
                 Acted?.Invoke();
             }
             catch (Exception ex)
             {
-                // ExecuteAsync meldet Fehler des Befehls selbst; was sonst scheitert, darf nicht unbeobachtet verloren gehen
+                // der Runner meldet Gründe und Fehler des Befehls selbst; was sonst scheitert, darf nicht unbeobachtet verloren gehen
                 Trace.TraceError("KeyRouter: " + id + " warf " + ex);
             }
         }
