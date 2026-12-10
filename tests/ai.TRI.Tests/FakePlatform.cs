@@ -147,7 +147,11 @@ namespace Aitri.Tests
             public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
 
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
-            public void EditWithDefault(string path) => owner.Edited.Enqueue(path);
+            public bool EditWithDefault(string path)
+            {
+                owner.Edited.Enqueue(path);
+                return true;
+            }
             public void OpenWith(string program, string arguments, string path, string workingDir) => owner.OpenWithCalls.Enqueue((program, arguments, path, workingDir));
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);

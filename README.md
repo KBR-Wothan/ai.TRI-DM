@@ -187,7 +187,9 @@ Name → Zustand**:
   Dateien mit mehreren Gigabyte oder ohne Zeilenumbrüche öffnen sofort, der Speicher bleibt begrenzt; gesperrte oder fehlende Dateien
   und kaputte Bilder melden sich mit einem Hinweis. Sehr große Bilder (über 150 Millionen Bildpunkte oder 256 MB) zeigt er nicht.
 - **F4 Bearbeiten**: Editor je Dateityp aus den Einstellungen, sonst das Bearbeiten-Programm des Systems (hat ein Dateityp keins,
-  öffnet ihn sein Standardprogramm).
+  öffnet ihn sein Standardprogramm). Programme, Installationspakete, Skripte, Verknüpfungen und ähnliche ausführbare Dateien (z. B.
+  `.exe`, `.msi`, `.bat`, `.ps1`, `.vbs`, `.lnk`, `.reg`) startet F4 nie: hat ihr Typ kein Bearbeiten-Programm, sagt ai.TRI das nur.
+  Eine eigene Editorregel (z. B. ein Hex-Editor für `exe`) gilt auch für sie.
 - Regeln für Betrachter und Editoren: Endungen durch `;` getrennt (z. B. `pdf` → SumatraPDF), Programm eintippen oder mit „…“
   wählen, Argumente mit `%1` für die Datei (fehlt es, wird die Datei angehängt).
 - **Strg+Q Schnellansicht**: das inaktive Panel zeigt laufend die Datei unter dem Cursor (Text oder Bild) bzw. eine Übersicht des

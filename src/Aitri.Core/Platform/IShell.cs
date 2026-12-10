@@ -48,8 +48,11 @@ namespace Aitri
 
         void OpenWithDefault(string path);
 
-        /// <summary>Öffnet die Datei zum Bearbeiten (Verb „edit“); hat ihr Typ dafür nichts eingetragen, wie <see cref="OpenWithDefault"/>.</summary>
-        void EditWithDefault(string path);
+        /// <summary>
+        /// Öffnet die Datei zum Bearbeiten (Verb „edit“). False: ihr Typ hat dafür nichts eingetragen – dann ist nichts gestartet; ob sie
+        /// stattdessen geöffnet werden darf, entscheidet der Aufrufer (eine ausführbare Datei zu „öffnen“ hieße, sie zu starten).
+        /// </summary>
+        bool EditWithDefault(string path);
 
         /// <summary>
         /// Startet ein externes Programm (Betrachter/Editor) für <paramref name="path"/>, ohne weiteres Fenster als das des Programms.

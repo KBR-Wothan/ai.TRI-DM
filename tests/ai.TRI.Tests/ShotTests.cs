@@ -860,7 +860,7 @@ namespace Aitri.Tests
             public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
             public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
-            public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public bool EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
