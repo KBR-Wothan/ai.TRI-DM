@@ -820,3 +820,5 @@
 1168	delete remove throw away recycle bin trash
 1169	delete remove permanently destroy
 1170	name change
+1171	Copy folder path
+1173	history recent recently visited
