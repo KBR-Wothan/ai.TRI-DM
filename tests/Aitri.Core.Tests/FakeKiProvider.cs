@@ -15,7 +15,8 @@ namespace Aitri.Testing
     /// </summary>
     public sealed class FakeKiProvider : IKiProvider
     {
-        public sealed record Call(KiRequest Request, string Model, string Effort);
+        /// <summary>Eine Anfrage; <see cref="Token"/> ist das Abbruch-Token, das beim Anbieter ankam (für Abbruchtests).</summary>
+        public sealed record Call(KiRequest Request, string Model, string Effort, CancellationToken Token);
 
         readonly Queue<Func<KiRequest, string, KiResult>> _replies = new();
         readonly List<Call> _calls = new();
@@ -62,7 +63,7 @@ namespace Aitri.Testing
         public async Task<KiResult> SendAsync(KiRequest r, string model, string effort, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            lock (_calls) _calls.Add(new Call(r, model, effort));
+            lock (_calls) _calls.Add(new Call(r, model, effort, ct));
             if (WaitBefore is { } wait) await wait.WaitAsync(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             Func<KiRequest, string, KiResult> next;

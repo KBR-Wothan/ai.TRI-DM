@@ -26,6 +26,8 @@ namespace Aitri.Core.Tests
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
+            UndoCommands.Register(r);
+            ViewCommands.Register(r);
             r.Add(new CommandDef("ki.test", "KI-Testbefehl", "KI"), _ => true, _ => Task.CompletedTask);   // KI-Befehle gehen nie mit
             return r;
         }
@@ -155,6 +157,7 @@ namespace Aitri.Core.Tests
             Assert.Equal(new SortAction(SortKey.Size, true), plan.Actions[3]);
             Assert.Equal(new CommandAction("file.copy"), plan.Actions[4]);
             Assert.True(plan.ModifiesFiles);
+            Assert.True(plan.NeedsConfirm);
             // Vorschau: was wirklich ausgeführt wird (aus den geprüften Aktionen, nicht der Text der KI)
             Assert.Equal("Filter: *.pdf;*.docx;*.txt, ≥ 5 MB, ab 02.12.2026 · Markieren: nur Dateien, Name enthält „rechnung“ · "
                 + "Markierung aufheben: nur Ordner, bis 01.12.2026 · Sortieren: Größe absteigend · Befehl: Kopieren", plan.Summary);
@@ -165,8 +168,67 @@ namespace Aitri.Core.Tests
             Assert.Null(problem);
             Assert.NotNull(plan);
             Assert.False(plan.ModifiesFiles);
+            Assert.False(plan.NeedsConfirm);                                             // Sortieren: ein Lesebefehl, direkt
             Assert.Equal(new SortAction(SortKey.Modified, false), plan.Actions[1]);
             Assert.Equal("Filter: *.jpg · Sortieren: Geändert aufsteigend · Befehl: Nach Name sortieren", plan.Summary);
+
+            // ohne Befehl: nichts zu fragen
+            plan = Parse(Plan(Act("mark", Crit(ext: """["pdf"]"""))), out problem);
+            Assert.NotNull(plan);
+            Assert.False(plan.NeedsConfirm);
+        }
+
+        [Theory]
+        [InlineData("nav.open", false)]              // startet bei einer Datei ein Programm
+        [InlineData("file.openDefault", false)]
+        [InlineData("edit.file", false)]
+        [InlineData("view.file", false)]             // kann ein externes Programm sein
+        [InlineData("app.quit", false)]
+        [InlineData("history.clear", false)]
+        [InlineData("nav.favorites", false)]
+        [InlineData("tab.close", false)]
+        [InlineData("cmdline.insertPath", false)]
+        [InlineData("undo.last", true)]
+        [InlineData("file.delete", true)]
+        public void Parse_CommandsOtherThanReadingOrSelecting_NeedConfirm(string id, bool modifiesFiles)
+        {
+            PalettePlan? plan = Parse(Plan(Act("command", commandId: JsonSerializer.Serialize(id))), out string? problem);
+            Assert.Null(problem);
+            Assert.NotNull(plan);
+            Assert.True(plan.NeedsConfirm);
+            Assert.Equal(modifiesFiles, plan.ModifiesFiles);
+        }
+
+        /// <summary>Fail-closed: direkt (ohne Rückfrage) dürfen nur diese Lese- und Auswahlbefehle laufen; jeder neue Befehl fragt erst.</summary>
+        [Fact]
+        public void KiDirect_OnlyReadingAndSelectingCommands()
+        {
+            string[] direct = Registry().All.Where(d => d.KiDirect).Select(d => d.Id).Order(StringComparer.Ordinal).ToArray();
+            string[] expected = new[]
+            {
+                "nav.parent", "nav.root", "nav.back", "nav.forward", "nav.refresh", "nav.drivesLeft", "nav.drivesRight", "nav.quickJump",
+                "nav.openInLeft", "nav.openInRight", "nav.editPath",
+                "panel.switch", "panel.swap", "tab.new", "tab.next", "tab.prev",
+                "view.hidden", "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.columns", "view.fileBuiltin", "view.quick",
+                "sel.toggle", "sel.pattern", "sel.unpattern", "sel.invert", "sel.all", "sel.none",
+                "app.queue",
+            }.Concat(Enumerable.Range(1, 9).Select(n => "nav.favorite" + n)).Order(StringComparer.Ordinal).ToArray();
+            Assert.Equal(expected, direct);
+            Assert.DoesNotContain(Registry().All, d => d.KiDirect && d.ModifiesFiles);
+            Assert.False(new CommandDef("x.neu", "Neu", "Test").KiDirect);                 // Standard: mit Rückfrage
+        }
+
+        [Fact]
+        public void Parse_ContradictoryFields_Rejected()
+        {
+            // „sort“ mit einem Befehl: nicht stillschweigend nur sortieren
+            Assert.Null(Parse(Plan(Act("sort", sortKey: "\"name\"", commandId: "\"file.delete\"")), out string? problem));
+            Assert.Equal(L.F("Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.", "commandId", "sort"), problem);
+            Assert.Null(Parse(Plan(Act("filter", Crit(ext: """["pdf"]"""), commandId: "\"file.copy\"")), out problem));
+            Assert.Equal(L.F("Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.", "commandId", "filter"), problem);
+            // null oder fehlend ist in Ordnung
+            Assert.NotNull(Parse("""{"summary":"s","actions":[{"type":"sort","sortKey":"name","criteria":null}]}""", out problem));
+            Assert.Null(problem);
         }
 
         [Fact]
@@ -246,6 +308,15 @@ namespace Aitri.Core.Tests
                 Plan(Act("command", commandId: "\"view.sortName\""), Act("command", commandId: "\"view.sortDate\"")),   // höchstens ein Befehl, am Ende
                 Plan(Act("command", commandId: "\"view.sortName\""), ok),
                 Plan(Enumerable.Repeat(ok, 11).ToArray()),                                // zu viele Aktionen
+                Plan(Act("sort", sortKey: "\"name\"", commandId: "\"file.delete\"")),     // widersprüchlich: Felder anderer Aktionen gesetzt
+                Plan(Act("sort", Crit(ext: """["pdf"]"""), sortKey: "\"name\"")),
+                Plan(Act("filter", Crit(ext: """["pdf"]"""), commandId: "\"file.copy\"")),
+                Plan(Act("filter", Crit(ext: """["pdf"]"""), descending: "false")),
+                Plan(Act("mark", Crit(ext: """["pdf"]"""), sortKey: "\"size\"")),
+                Plan(Act("unmark", Crit(ext: """["pdf"]"""), commandId: "\"file.deletePermanent\"")),
+                Plan(Act("command", Crit(ext: """["pdf"]"""), commandId: "\"view.sortName\"")),
+                Plan(Act("command", sortKey: "\"name\"", commandId: "\"view.sortName\"")),
+                Plan(Act("command", descending: "true", commandId: "\"view.sortName\"")),
             };
         }
 

@@ -195,7 +195,7 @@ namespace Aitri.Dialogs
         {
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             grid.Children.Add(new TextBlock { Text = PreviewLabel(plan), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-            grid.Children.Add(Muted(plan.ModifiesFiles ? L.T("Enter: ausführen, mit Rückfrage") : L.T("Enter: ausführen"), 1, TextAlignment.Right));
+            grid.Children.Add(Muted(plan.NeedsConfirm ? L.T("Enter: ausführen, mit Rückfrage") : L.T("Enter: ausführen"), 1, TextAlignment.Right));
             return grid;
         }
 

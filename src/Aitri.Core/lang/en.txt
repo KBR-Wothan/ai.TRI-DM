@@ -614,7 +614,6 @@
 934	Preview: {0}
 935	Enter: run, with confirmation
 936	Enter: run
-937	The AI suggests “{0}” – this changes files. Run it now?
 938	_Run
 939	“{0}” cannot run right now.
 940	The AI's answer does not have the expected format.
@@ -646,3 +645,8 @@
 966	until {0}
 967	The AI settings could not be saved: {0} – restrictions (function off, ask every time, limit, provider removed) apply anyway; everything else only once saved.
 968	“Local” is only possible with an address on this computer or in your own network: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 or a name ending in .local.
+969	“{0}” for {1}
+970	The AI suggests {0} – this changes files. Run it now?
+971	The AI suggests {0}. Run it now?
+972	{0} entries
+973	The AI's answer is contradictory: “{0}” does not belong to the action “{1}”.

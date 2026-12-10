@@ -19,9 +19,10 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
+            // nur die eingebauten Ansichten sind reine Lesebefehle in der App (KiDirect); „Ansehen“ kann ein externes Programm starten
             r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false));
-            r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat), CanView, c => ViewAsync(c, builtin: true));
-            r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat), _ => true, ToggleQuick);
+            r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat, KiDirect: true), CanView, c => ViewAsync(c, builtin: true));
+            r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat, KiDirect: true), _ => true, ToggleQuick);
             r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync);
         }
 
