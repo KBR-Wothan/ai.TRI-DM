@@ -75,11 +75,35 @@ namespace Aitri.Core.Tests
         {
             L.Init("de");
             var def = Defs().Single(d => d.Id == "app.settings");
-            int? score = FuzzyMatch.Score("optionen", L.T(def.Name), L.T(def.Keywords));
-            Assert.NotNull(score);
-            Assert.True(FuzzyMatch.IsStrong(score!.Value, "optionen"));
+            Assert.True(FuzzyMatch.IsStrongMatch("optionen", L.T(def.Name), L.T(def.Keywords)));
             // ein Treffer nur als Teilstück im Namen bleibt schwach
-            Assert.False(FuzzyMatch.IsStrong(FuzzyMatch.Score("stellungen", "Einstellungen")!.Value, "stellungen"));
+            Assert.False(FuzzyMatch.IsStrongMatch("stellungen", "Einstellungen", ""));
+        }
+
+        [Fact]
+        public void TwoWords_PrefixPlusSubstringInName_StaysWeak()
+        {
+            // „seiten“ Präfix (100+), „ausch“ nur Teilstück (60): Summe 170+ hätte mit 90 je Wort als stark gegolten
+            Assert.False(FuzzyMatch.IsStrongMatch("seiten ausch", "Seiten tauschen", ""));
+            Assert.True(FuzzyMatch.IsStrongMatch("seiten tausch", "Seiten tauschen", ""));
+        }
+
+        [Fact]
+        public void Verborgen_FindsHiddenFiles()
+        {
+            L.Init("de");
+            Assert.Equal("view.hidden", Ids("verborgen").First());
+        }
+
+        [Fact]
+        public void ExactKeyword_RanksFirst()
+        {
+            L.Init("de");
+            Assert.Equal("file.delete", Ids("löschen").First());
+            Assert.Equal("file.deletePermanent", Ids("endgültig").First());
+            Assert.Equal("app.quit", Ids("beenden").First());
+            L.Init("en");
+            Assert.Equal("file.delete", Ids("delete").First());
         }
     }
 }

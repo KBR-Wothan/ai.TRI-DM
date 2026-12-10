@@ -142,7 +142,7 @@ namespace Aitri.Dialogs
             if (_ki == null) return null;
             string sentence = PaletteTranslator.Sentence(query);
             if (sentence.Length == 0) return null;
-            if (!forced && _shown.Count > 0 && FuzzyMatch.Score(query, _shown[0].Name, _shown[0].Keywords) is { } best && FuzzyMatch.IsStrong(best, query)) return null;
+            if (!forced && _shown.Count > 0 && FuzzyMatch.IsStrongMatch(query, _shown[0].Name, _shown[0].Keywords)) return null;
             return sentence;
         }
 

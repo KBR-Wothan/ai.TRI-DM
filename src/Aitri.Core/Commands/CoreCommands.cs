@@ -139,7 +139,7 @@ namespace Aitri
                 bool hidden = View(c).ShowHidden;
                 var tab = c.Ws.Active.NewTab();
                 if (hidden) tab.View.ShowHidden = true;   // wie der Tab, aus dem er kommt
-            }), kiDirect: true, keywords: "versteckt verborgen");
+            }), kiDirect: true);
             Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)),
                 whyNot: OnlyOneTab);
             Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true,
@@ -164,7 +164,7 @@ namespace Aitri
                 foreach (var t in c.Ws.Left.Tabs) t.View.ShowHidden = show;
                 foreach (var t in c.Ws.Right.Tabs) t.View.ShowHidden = show;
                 c.Services.Settings.ShowHidden = show;
-            }), kiDirect: true);
+            }), kiDirect: true, keywords: "versteckt verborgen");
             Add(r, "view.sortName", "Nach Name sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Name)), kiDirect: true);
             Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)), kiDirect: true);
             Add(r, "view.sortDate", "Nach Datum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Modified)), kiDirect: true);
