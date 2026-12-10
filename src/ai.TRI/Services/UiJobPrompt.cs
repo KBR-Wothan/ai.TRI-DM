@@ -13,8 +13,9 @@ namespace Aitri
     /// ihren Auftrag an, die Oberfläche bleibt bedienbar.
     /// <list type="bullet">
     /// <item>Fragen kommen von Hintergrundthreads und werden auf dem UI-Thread der Reihe nach gezeigt – immer nur eine, und nur, wenn
-    /// gerade keine andere Überlagerung offen ist. Jeder Dialog trägt den Titel seines Auftrags und ignoriert Eingaben in den ersten
-    /// 300 ms (<see cref="Overlay.PromptInputGuard"/>): ein Doppelklick oder eine wiederholte Taste beantwortet nie die nächste Frage.</item>
+    /// gerade keine andere Überlagerung offen ist. Jeder Dialog trägt den Titel seines Auftrags und ignoriert Eingaben während der
+    /// Doppelklickzeit des Systems, mindestens 300 ms (<see cref="Overlay.PromptInputGuard"/>): ein Doppelklick oder eine wiederholte
+    /// Taste beantwortet nie die nächste Frage.</item>
     /// <item>Esc oder ein Klick daneben schließt den Dialog, ohne zu antworten: der Auftrag wartet weiter („wartet auf Antwort“ in der
     /// Auftragsanzeige, <see cref="Reopen"/> holt den Dialog zurück). Verdrängt eine andere Überlagerung den Dialog, kommt er danach von
     /// selbst wieder.</item>
