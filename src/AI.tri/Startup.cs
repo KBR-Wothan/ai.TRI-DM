@@ -118,7 +118,7 @@ namespace Aitri
             side.ActiveIndex = Math.Clamp(active, 0, side.Tabs.Count - 1);
         }
 
-        static string Unchecked(TabState t, string home) => string.IsNullOrWhiteSpace(t.Path) ? home : FsPath.Normalize(t.Path);
+        static string Unchecked(TabState t, string home) => string.IsNullOrWhiteSpace(t.Path) ? home : FsPath.Normalize(FsPath.AnchorDrive(t.Path));
 
         /// <summary>
         /// Prüft die gespeicherten Ordner auf dem Thread-Pool (<see cref="TabState.Resolve"/>; ein Netzlaufwerk kann lange hängen). Gibt es

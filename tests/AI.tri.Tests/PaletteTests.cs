@@ -450,6 +450,26 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Pfad "D:backup" (ohne Trennzeichen nach dem Laufwerk) wird wie in der Pfadleiste zu "D:\backup" – nicht zu "D:\ackup".</summary>
+        [AvaloniaFact]
+        public void Favorites_DriveWithoutSeparator_StoredAsDriveRoot()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            var (w, rt) = Open(env, a, a);
+            rt.Services.Favorites.Items = new List<Favorite> { new("Sicherung", a, null) };
+
+            Press(w, Key.D, PhysicalKey.D, RawInputModifiers.Control);
+            var d = WaitForDialog<FavoritesDialog>(w);
+            Pump.Until(() => d.FindControl<ListBox>("List")!.SelectedIndex == 0);
+            d.FindControl<TextBox>("PathBox")!.Text = "D:backup";
+            Pump.Until(() => d.Entries[0].Path == "D:backup");
+            d.FindControl<Button>("OkButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump.Until(() => !d.IsVisible);
+            Assert.Equal(new[] { new Favorite("Sicherung", @"D:\backup", null) }, rt.Services.Favorites.Items);
+            w.Close();
+        }
+
         // ---- Laufwerksmenü ----
 
         [AvaloniaFact]

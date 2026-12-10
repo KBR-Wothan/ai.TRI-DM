@@ -296,13 +296,16 @@ namespace Aitri.Views
 
         /// <summary>
         /// Getippter Pfad → vollständiger Ordner: Anführungszeichen und Leerraum weg, Umgebungsvariablen (%USERPROFILE%) ersetzt,
-        /// relativ zum aktuellen Ordner, "." und ".." aufgelöst. Null bei leerer Eingabe.
+        /// relativ zum aktuellen Ordner, "." und ".." aufgelöst. "D:backup" heißt "D:\backup", "D:" heißt "D:\" (<see cref="FsPath.AnchorDrive"/>),
+        /// "\Daten" liegt auf dem Laufwerk des aktuellen Ordners. Null bei leerer Eingabe. Auch für das Ziel im Kopierdialog.
         /// </summary>
         internal static string? Resolve(string text, string current)
         {
-            string t = Environment.ExpandEnvironmentVariables(text.Trim().Trim('"').Trim());
+            string t = FsPath.AnchorDrive(Environment.ExpandEnvironmentVariables(text.Trim().Trim('"').Trim()));
             if (t.Length == 0) return null;
-            if (FsPath.Root(t).Length == 0) t = FsPath.Combine(current, t);
+            string typedRoot = FsPath.Root(t);
+            if (typedRoot.Length == 0) t = FsPath.Combine(current, t);
+            else if (!FsPath.IsFullyQualified(t)) t = FsPath.Combine(FsPath.Root(current), t.Substring(typedRoot.Length));   // "\Daten"
             string root = FsPath.Root(t);
             var parts = new List<string>();
             string[] segs = FsPath.Segments(t);
@@ -325,14 +328,15 @@ namespace Aitri.Views
 
         /// <summary>
         /// Getippter Pfad → Ordner, in dem gesucht wird, und Anfang des gesuchten Namens ("C:\Da" → "C:\", "Da"; "C:\Daten\" → "C:\Daten", "").
-        /// False ohne vollständigen Pfad (dann keine Vorschläge). Reine Textarbeit; auch für den Kopierdialog.
+        /// False ohne vollständigen Pfad (dann keine Vorschläge); "D:Da" sucht wie <see cref="Resolve"/> in "D:\". Reine Textarbeit; auch
+        /// für den Kopierdialog.
         /// </summary>
         internal static bool CompletionQuery(string input, out string dir, out string prefix)
         {
-            string text = Environment.ExpandEnvironmentVariables(input.Trim().Trim('"'));
+            string text = FsPath.AnchorDrive(Environment.ExpandEnvironmentVariables(input.Trim().Trim('"')));
             string root = FsPath.Root(text);
             dir = prefix = "";
-            if (root.Length == 0) return false;
+            if (root.Length == 0 || !FsPath.IsFullyQualified(text)) return false;
             char last = text[^1];
             if (text.Length <= root.Length || last == Path.DirectorySeparatorChar || last == Path.AltDirectorySeparatorChar)
                 dir = FsPath.Normalize(text);
