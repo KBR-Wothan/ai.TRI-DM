@@ -21,19 +21,47 @@ namespace Aitri
             Converters = { new JsonStringEnumConverter() },
         };
 
+        /// <summary>So viele Sicherungen kaputter Fassungen je Datei ("…defekt.json", "…defekt-2.json" …) werden höchstens angelegt.</summary>
+        const int MaxBrokenCopies = 1000;
+
         readonly SettingsPlace _place;
+        // Laden auf dem UI-Thread, Speichern auf dem Thread des Speicherns: nur unter _lock
+        readonly object _lock = new();
         readonly System.Collections.Generic.HashSet<string> _unreadable = new(StringComparer.OrdinalIgnoreCase);
 
         public SettingsStore(SettingsPlace place) { _place = place; }
 
         public SettingsPlace Place => _place;
 
-        /// <summary>Dateien, die vorhanden, aber nicht lesbar waren (gesperrt, kein Zugriff). Load lieferte dafür Standardwerte; Save lässt sie in dieser Sitzung unangetastet.</summary>
-        public System.Collections.Generic.IReadOnlyCollection<string> Unreadable => _unreadable;
+        /// <summary>
+        /// Dateien, die vorhanden, aber nicht lesbar waren (gesperrt, kein Zugriff) oder kaputt und nicht zu sichern. Load lieferte dafür
+        /// Standardwerte; Save lässt sie in dieser Sitzung unangetastet. Eine Momentaufnahme (von jedem Thread aus lesbar).
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyCollection<string> Unreadable
+        {
+            get { lock (_lock) return System.Linq.Enumerable.ToArray(_unreadable); }
+        }
+
+        void SetUnreadable(string file, bool unreadable)
+        {
+            lock (_lock)
+            {
+                if (unreadable) _unreadable.Add(file);
+                else _unreadable.Remove(file);
+            }
+        }
+
+        bool IsUnreadable(string file)
+        {
+            lock (_lock) return _unreadable.Contains(file);
+        }
 
         string PathOf(string file) => Path.Combine(_place.Dir, file);
 
-        /// <summary>Fehlende oder kaputte Datei → neues T. Eine kaputte Datei bleibt als "&lt;name&gt;.defekt.json" erhalten (nur wenn gespeichert werden darf).</summary>
+        /// <summary>
+        /// Fehlende oder kaputte Datei → neues T. Eine kaputte Datei bleibt als "&lt;name&gt;.defekt.json" (bzw. "…defekt-2.json" …) erhalten
+        /// (nur wenn gespeichert werden darf); lässt sie sich nicht sichern, gilt sie als nicht lesbar (<see cref="Unreadable"/>).
+        /// </summary>
         public T Load<T>(string file) where T : new()
         {
             string? text = ReadText(file);
@@ -73,16 +101,16 @@ namespace Aitri
             try
             {
                 string? text = File.Exists(path) ? File.ReadAllText(path) : null;
-                _unreadable.Remove(file);
+                SetUnreadable(file, false);
                 return text;
             }
-            catch (IOException) { _unreadable.Add(file); return null; }
-            catch (UnauthorizedAccessException) { _unreadable.Add(file); return null; }
+            catch (IOException) { SetUnreadable(file, true); return null; }
+            catch (UnauthorizedAccessException) { SetUnreadable(file, true); return null; }
         }
 
         void WriteText(string file, string text)
         {
-            if (!_place.CanSave || _unreadable.Contains(file)) return;
+            if (!_place.CanSave || IsUnreadable(file)) return;
             Directory.CreateDirectory(_place.Dir);
             string target = PathOf(file), tmp = target + ".tmp";
             try
@@ -103,12 +131,33 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Sichert eine kaputte Datei als "&lt;name&gt;.defekt.json", beim nächsten Mal "&lt;name&gt;.defekt-2.json" usw. – ältere Sicherungen
+        /// bleiben. Gelingt das nicht, gilt die Datei als nicht lesbar: sie könnte das einzige Exemplar der Einstellungen sein, Save
+        /// überschreibt sie in dieser Sitzung nicht.
+        /// </summary>
         void KeepBroken(string file)
         {
             if (!_place.CanSave) return;
-            try { File.Copy(PathOf(file), Path.Combine(_place.Dir, Path.GetFileNameWithoutExtension(file) + ".defekt.json"), overwrite: true); }
+            string stem = Path.GetFileNameWithoutExtension(file);
+            try
+            {
+                for (int n = 1; n <= MaxBrokenCopies; n++)
+                {
+                    string suffix = n == 1 ? ".defekt.json" : ".defekt-" + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json";
+                    string copy = Path.Combine(_place.Dir, stem + suffix);
+                    if (File.Exists(copy) || Directory.Exists(copy)) continue;
+                    try
+                    {
+                        File.Copy(PathOf(file), copy, overwrite: false);
+                        return;
+                    }
+                    catch (IOException) when (File.Exists(copy)) { }   // eben entstanden (anderes Fenster): nächster Name
+                }
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            SetUnreadable(file, true);
         }
     }
 }

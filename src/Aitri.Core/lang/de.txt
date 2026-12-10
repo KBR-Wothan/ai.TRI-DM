@@ -297,7 +297,6 @@
 299	Ein Ordner kann nicht in sich selbst verschoben werden.
 300	Quelle und Ziel sind derselbe Ordner.
 301	Ziel und Quelle sind dieselbe Datei – die Quelle bleibt erhalten.
-302	Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte). Änderungen daran werden in dieser Sitzung nicht gespeichert.
 303	Speichern von 
 304	 scheiterte: 
 305	KeyRouter: 
@@ -589,3 +588,6 @@
 598	Unvollständig
 599	Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?
 600	_Trotzdem
+601	Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte) oder beschädigt und ließ sich nicht sichern. Änderungen daran werden in dieser Sitzung nicht gespeichert.
+602	.defekt-
+603	.json

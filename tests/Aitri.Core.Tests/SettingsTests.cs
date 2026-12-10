@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -108,6 +109,64 @@ namespace Aitri.Core.Tests
             var a = s.Load<AppSettings>("settings.json");
             Assert.Equal(13, a.FontSize);
             Assert.Equal("{ das ist kein json", File.ReadAllText(Path.Combine(dir, "settings.defekt.json")));
+            Assert.Empty(s.Unreadable);                                    // gesichert: darf beim Speichern ersetzt werden
+        }
+
+        /// <summary>Jede kaputte Fassung bleibt erhalten: "settings.defekt.json", "settings.defekt-2.json" … – nie wird eine ältere überschrieben.</summary>
+        [Fact]
+        public void Load_CorruptAgain_KeepsEveryCopy_Numbered()
+        {
+            string dir = Sub("cfg");
+            for (int i = 1; i <= 3; i++)
+            {
+                File.WriteAllText(Path.Combine(dir, "settings.json"), "{ kaputt " + i);
+                File.WriteAllText(Path.Combine(dir, "keys.json"), "[ kaputt " + i);
+                var s = new SettingsStore(Place(dir));
+                Assert.Equal(13, s.Load<AppSettings>("settings.json").FontSize);
+                s.LoadKeys();
+            }
+            Assert.Equal("{ kaputt 1", File.ReadAllText(Path.Combine(dir, "settings.defekt.json")));
+            Assert.Equal("{ kaputt 2", File.ReadAllText(Path.Combine(dir, "settings.defekt-2.json")));
+            Assert.Equal("{ kaputt 3", File.ReadAllText(Path.Combine(dir, "settings.defekt-3.json")));
+            Assert.Equal("[ kaputt 1", File.ReadAllText(Path.Combine(dir, "keys.defekt.json")));
+            Assert.Equal("[ kaputt 3", File.ReadAllText(Path.Combine(dir, "keys.defekt-3.json")));
+        }
+
+        /// <summary>
+        /// Lässt sich die kaputte Datei nicht sichern (hier: im Ordner dürfen keine Dateien entstehen), gilt sie als nicht lesbar – sie
+        /// könnte das einzige Exemplar der Einstellungen sein: Speichern lässt sie in dieser Sitzung unangetastet.
+        /// </summary>
+        [Fact]
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        public void Load_Corrupt_BackupFails_ListedUnreadable_SaveKeepsOriginal()
+        {
+            string dir = Sub("cfg");
+            string path = Path.Combine(dir, "settings.json");
+            File.WriteAllText(path, "{ kaputt, aber das einzige Exemplar");
+            byte[] original = File.ReadAllBytes(path);
+            var s = new SettingsStore(Place(dir));
+            var info = new DirectoryInfo(dir);
+            var deny = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                System.Security.AccessControl.FileSystemRights.CreateFiles | System.Security.AccessControl.FileSystemRights.CreateDirectories,
+                System.Security.AccessControl.AccessControlType.Deny);
+            var acl = info.GetAccessControl();
+            acl.AddAccessRule(deny);
+            info.SetAccessControl(acl);
+            try
+            {
+                Assert.Equal(13, s.Load<AppSettings>("settings.json").FontSize);
+                Assert.Empty(Directory.GetFiles(dir, "*defekt*"));
+                Assert.Contains("settings.json", s.Unreadable);
+                s.Save("settings.json", new AppSettings { FontSize = 15 });
+            }
+            finally
+            {
+                acl = info.GetAccessControl();
+                acl.RemoveAccessRule(deny);
+                info.SetAccessControl(acl);
+            }
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
         }
 
         [Fact]
@@ -236,10 +295,12 @@ namespace Aitri.Core.Tests
             File.WriteAllText(path, "{ \"FontSize\": 21 }");
             byte[] original = File.ReadAllBytes(path);
             var s = new SettingsStore(Place(dir));
+            IReadOnlyCollection<string> whileLocked;
             using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 Assert.Equal(13, s.Load<AppSettings>("settings.json").FontSize);
                 Assert.Contains("settings.json", s.Unreadable);
+                whileLocked = s.Unreadable;
                 s.Save("settings.json", new AppSettings());
                 s.SaveKeys(KeyMap.FromTemplate("commander"));   // andere Datei bleibt speicherbar
             }
@@ -247,6 +308,8 @@ namespace Aitri.Core.Tests
             Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
             Assert.Equal(21, s.Load<AppSettings>("settings.json").FontSize);   // später lesbar: wieder frei
             Assert.DoesNotContain("settings.json", s.Unreadable);
+            // Unreadable ist eine Momentaufnahme (der Speicher-Thread ändert die Menge unter einer Sperre, ein Leser sieht das nicht mittendrin)
+            Assert.Contains("settings.json", whileLocked);
             s.Save("settings.json", new AppSettings { FontSize = 15 });
             Assert.Equal(15, s.Load<AppSettings>("settings.json").FontSize);
         }
