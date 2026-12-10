@@ -985,3 +985,92 @@
 999	Datei zu groß zum Lesen (über {0})
 1000	Bild zu groß zum Lesen ({0} × {1} Bildpunkte)
 1001	Die Datei enthält zu große Datenmengen, um sie zu lesen.
+1002	Bausteine: {0} – fehlende fallen samt Trennzeichen weg; die Endung bleibt.
+1003	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zum Vorschlag) · Leertaste: Zeile ab- oder anwählen (abgewählt bleibt der Name) · Esc: Vorschläge anhalten bzw. abbrechen
+1004	Die Benennung konnte nicht gelesen werden: {0}
+1005	Vorlage der Benennung: {0}
+1006	Vorschlag {0} von {1} …
+1007	Angehalten nach {0} von {1} Dateien – erhaltene Vorschläge bleiben.
+1008	Fertig: {0} Vorschläge, {1} ohne Vorschlag
+1009	Kein lesbarer Inhalt – nichts gesendet.
+1010	Begründung der KI: {0}
+1011	abgewählt – Name bleibt
+1012	Vorschlag der KI
+1013	Ordner – kein Inhalt zu lesen
+1014	renamerow
+1015	uncertain
+1016	Übernommen: {0} → {1}
+1017	Bitte erst einen Eintrag wählen.
+1018	Eintrag geändert.
+1019	Gelöscht: {0}
+1020	{0} Einträge übernommen, {1} Zeilen übergangen
+1021	Die Datei ist zu groß für eine Absenderliste (höchstens 1 MB).
+1022	Absenderliste gespeichert: {0}
+1023	Die Absenderliste konnte nicht gespeichert werden: {0}
+1024	Absenderliste (Text)
+1025	*.txt
+1026	text/plain
+1027	Absenderliste exportieren
+1028	Absenderliste
+1029	Absenderliste importieren
+1030	Die Benennung (Vorlage, Hinweise, Absenderliste) konnte nicht gespeichert werden: {0}
+1031	COM¹
+1032	COM²
+1033	COM³
+1034	LPT¹
+1035	LPT²
+1036	LPT³
+1037	Ein Seitenbild ist zu groß zum Senden.
+1038	\n<document>\n
+1039	\n</document>
+1040	Datum „{0}“ passt nicht zur Genauigkeit „{1}“.
+1041	neuer Absender ohne Kurzform.
+1042	Die Angabe „{0}“ der KI ist unbrauchbar: Pfadtrenner, „..“ oder ein reservierter Name.
+1043	Die Angabe „{0}“ der KI ist unbrauchbar: kein Pfad unter der Archivwurzel.
+1044	Neuer Absender: {0} → {1}
+1045	Absender „{0}“ steht nicht in der Absenderliste.
+1046	{0} fehlt
+1047	Datum: nur das Jahr erkannt
+1048	Unsicher: {0}
+1049	Absender
+1050	Betreff
+1051	Datum
+1052	Person
+1053	Objekt
+1054	Nummer
+1055	Name zu lang: {0} Zeichen, höchstens {1}
+1056	{Absender} - {Betreff} - {Datum:yyMMdd}
+1057	naming.json
+1058	yyMMdd
+1059	Baustein ohne „}}“: {0}
+1060	Ungültiges Datumsformat: {0}
+1061	Die Langform fehlt.
+1062	Die Kurzform fehlt.
+1063	Die Langform ist zu lang (höchstens {0} Zeichen).
+1064	Die Kurzform ist zu lang (höchstens {0} Zeichen).
+1065	Lang- und Kurzform dürfen keine Zeilenumbrüche oder Steuerzeichen enthalten.
+1066	Die Langform darf kein „=“ enthalten.
+1067	Die Kurzform darf keinen Pfadtrenner enthalten.
+1068	Lang- und Kurzform brauchen mindestens einen Buchstaben oder eine Ziffer.
+1069	Zeile {0}: kein „=“ – erwartet wird „Langform=Kurzform“.
+1070	Zeile {0}: {1}
+1071	Zeile {0}: „{1}“ stand schon in Zeile {2} – die spätere Zeile gilt.
+1072	Aus dem Inhalt (_KI)
+1073	Vorlage der Benennung
+1074	Hinweise:
+1075	Hinweise für die KI
+1076	Hinweise für die KI, z. B. Personenkürzel: MM = Max Mustermann; Objekte: Wohnhaus, Gartenhaus
+1077	Ab_senderliste …
+1078	Vorschläge _holen
+1079	Liest jede Datei im Hintergrund und fragt die KI je Datei nach einem Namen – nacheinander; Esc hält an, erhaltene Vorschläge bleiben
+1080	Langform (auch mehrere Varianten) → Kurzform. Steht ein Absender in der Liste, benutzt die KI seine Kurzform; einen neuen schlägt sie mit Lang- und Kurzform vor.
+1081	Einträge der Absenderliste
+1082	Langform:
+1083	Langform
+1084	Kurzform:
+1085	Kurzform
+1086	_Hinzufügen
+1087	Ä_ndern
+1088	_Löschen
+1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
+1090	Holen anhalten

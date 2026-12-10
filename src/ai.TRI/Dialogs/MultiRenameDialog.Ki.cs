@@ -34,7 +34,7 @@ namespace Aitri.Dialogs
         bool _patternActive;   // ein Muster der KI steht im Suchfeld: Erklärung und Trefferzahl zeigen
 
         // für Tests
-        internal bool IsKiWaiting => _patternRun.IsRunning || _deriveRun.IsRunning;
+        internal bool IsKiWaiting => _patternRun.IsRunning || _deriveRun.IsRunning || _fetch != null;
         internal string? PatternNoteText => PatternNote.IsVisible ? PatternNote.Text : null;
         internal string? PatternHitsText => PatternHits.IsVisible ? PatternHits.Text : null;
         internal string? RuleNoteText => RuleNote.IsVisible ? RuleNote.Text : null;
@@ -64,16 +64,24 @@ namespace Aitri.Dialogs
             if (_ki != null) _ki.AvailabilityChanged -= UpdateKiAvailability;
             _patternRun.Cancel();   // geschlossen oder verdrängt: laufende Anfragen brechen ab
             _deriveRun.Cancel();
+            CancelFetch();
         }
 
-        /// <summary>KI-Bedienelemente nur mit eingerichteter Funktion; fällt eine weg, endet ihre laufende Anfrage.</summary>
+        /// <summary>
+        /// KI-Bedienelemente nur mit eingerichteter Funktion; fällt eine weg, endet ihre laufende Anfrage – fällt „Namen aus dem Inhalt“ weg,
+        /// verschwindet die Quelle, und der Dialog kehrt zur Vorlage zurück.
+        /// </summary>
         void UpdateKiAvailability()
         {
             bool pattern = _ki?.IsAvailable(KiFeature.Pattern) == true, derive = _ki?.IsAvailable(KiFeature.RenameByExample) == true;
-            bool hadFocus = (!pattern && DescribeRow.IsKeyboardFocusWithin) || (!derive && DeriveButton.IsKeyboardFocusWithin);
+            bool content = _content != null && _ki?.IsAvailable(KiFeature.NameFromContent) == true;
+            bool hadFocus = (!pattern && DescribeRow.IsKeyboardFocusWithin) || (!derive && DeriveButton.IsKeyboardFocusWithin)
+                || (!content && (SourceRow.IsKeyboardFocusWithin || ContentFields.IsKeyboardFocusWithin));
+            if (!content && _contentMode) SourceRuleRadio.IsChecked = true;   // zurück zur Vorlage (hält das Holen der Vorschläge an)
+            SourceRow.IsVisible = content;
             DescribeRow.IsVisible = pattern;
             DescribeInput.IsVisible = pattern && DescribeToggle.IsChecked == true;
-            DeriveButton.IsVisible = derive;
+            DeriveButton.IsVisible = derive && !_contentMode;
             UpdateDeriveEnabled();
             if (!pattern) CancelPattern();
             if (!derive) CancelDerive();
