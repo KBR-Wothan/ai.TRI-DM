@@ -96,6 +96,36 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public void TruncatedLastLine_NextActionReadable()
+        {
+            var j = new UndoJournal(_dir);
+            j.Append(Act("a"));
+            File.AppendAllText(File_, "{\"Id\":\"abc");   // Absturz mitten im Schreiben, kein Zeilenumbruch
+            j.Append(Act("b"));
+            Assert.Equal(new[] { "b", "a" }, j.Recent().Select(x => x.Action.Title));
+        }
+
+        [Fact]
+        public void InvalidSteps_DiscardedLikeCorruptLines()
+        {
+            var j = new UndoJournal(_dir);
+            j.Append(Act("ok"));
+            string Line(string steps) => "{\"Id\":\"" + Guid.NewGuid() + "\",\"TimeUtc\":\"2026-01-01T00:00:00Z\",\"Title\":\"bad\",\"Origin\":\"x\",\"Steps\":" + steps + "}";
+            File.AppendAllText(File_, string.Join("\n", new[]
+            {
+                Line("null"),
+                Line("[null]"),
+                Line("[{\"Kind\":\"Renamed\",\"From\":\"a\",\"To\":\"\"}]"),
+                Line("[{\"Kind\":\"Moved\",\"From\":null,\"To\":\"b\"}]"),
+                Line("[{\"Kind\":\"Created\",\"From\":\"\",\"To\":null}]"),
+                Line("[{\"Kind\":\"Recycled\",\"From\":\"\",\"To\":\"\"}]"),
+            }) + "\n");
+            Assert.Equal(new[] { "ok" }, j.Recent().Select(x => x.Action.Title));
+            j.Append(new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "c", "x", new[] { new UndoStep(UndoStepKind.Created, "", "n", null), new UndoStep(UndoStepKind.Recycled, "p", "", null) }));
+            Assert.Equal(new[] { "c", "ok" }, j.Recent().Select(x => x.Action.Title));
+        }
+
+        [Fact]
         public void Compaction_KeepsLast200_Atomic()
         {
             var j = new UndoJournal(_dir);
