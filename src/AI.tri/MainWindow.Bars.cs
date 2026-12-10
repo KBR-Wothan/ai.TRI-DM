@@ -7,19 +7,24 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 
 namespace Aitri
 {
     /// <summary>
-    /// Hauptfenster, zweiter Teil: Befehlszeile, F-Tasten-Leiste (folgt den gedrückten Umschalttasten) und Überlagerungen
-    /// (Palette, Schnellsprung, Laufwerksmenü, Musterabfrage) – samt dem, was <see cref="UiHost"/> davon braucht.
+    /// Hauptfenster, zweiter Teil: Befehlszeile, F-Tasten-Leiste (folgt den gedrückten Umschalttasten und der Verfügbarkeit der Befehle)
+    /// und Überlagerungen (Palette, Schnellsprung, Laufwerksmenü, Musterabfrage; solange eine offen ist, gehört ihr die Tastatur) –
+    /// samt dem, was <see cref="UiHost"/> davon braucht.
     /// </summary>
     public partial class MainWindow
     {
+        bool _barRefreshPosted;
+
         void InitBars(AppRuntime rt, KeyRouter router)
         {
             Overlays.Closed += () => ActivePanel.FocusList();
-            FKeys.Init(rt.Commands, () => router.Keys, id =>
+            AddHandler(KeyDownEvent, OnOverlayGuard, RoutingStrategies.Tunnel);
+            FKeys.Init(rt.Commands, () => router.Keys, NewContext, id =>
             {
                 ActivePanel.FocusList();   // der Klick hat der Liste den Fokus womöglich genommen; der Befehl wirkt auf die aktive Seite
                 router.Execute(id);
@@ -29,6 +34,34 @@ namespace Aitri
             AddHandler(KeyDownEvent, OnModifierKey, RoutingStrategies.Tunnel, handledEventsToo: true);
             AddHandler(KeyUpEvent, OnModifierKey, RoutingStrategies.Tunnel, handledEventsToo: true);
             Deactivated += (_, _) => FKeys.Modifiers = Mods.None;   // losgelassen, während ein anderes Fenster vorn war
+            // Cursor und Markierung ändert die Liste auch selbst (Pfeile, Maus): danach prüft die Leiste die Verfügbarkeit neu. Beobachtet
+            // wird beim Eintreffen; die Prüfung läuft als eigener Auftrag erst, wenn die Taste bzw. der Klick ganz verarbeitet ist.
+            AddHandler(KeyDownEvent, (_, _) => ScheduleBarRefresh(), RoutingStrategies.Tunnel, handledEventsToo: true);
+            AddHandler(PointerReleasedEvent, (_, _) => ScheduleBarRefresh(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
+
+        /// <summary>
+        /// Solange eine Überlagerung offen ist, gehören ihr alle Tasten. Hat ihr etwas den Fokus genommen, holt der nächste Tastendruck
+        /// ihn zurück (sein Text kommt danach dort an), Esc schließt sie; die Taste selbst erreicht nichts dahinter.
+        /// </summary>
+        void OnOverlayGuard(object? sender, KeyEventArgs e)
+        {
+            if (Overlays.Current is not { } overlay || overlay.IsKeyboardFocusWithin) return;
+            if (e.Key == Key.Escape) overlay.Cancel();
+            else overlay.FocusInitial();
+            e.Handled = true;
+        }
+
+        /// <summary>Verfügbarkeit der F-Tasten neu prüfen – einmal, sobald der UI-Thread frei ist (nicht je Tastenwiederholung).</summary>
+        void ScheduleBarRefresh()
+        {
+            if (_barRefreshPosted) return;
+            _barRefreshPosted = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _barRefreshPosted = false;
+                FKeys.Refresh();
+            }, DispatcherPriority.Background);
         }
 
         /// <summary>Die geltende Tastenbelegung.</summary>

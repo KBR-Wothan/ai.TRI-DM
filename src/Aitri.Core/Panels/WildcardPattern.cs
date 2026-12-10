@@ -2,14 +2,20 @@ using System;
 
 namespace Aitri
 {
-    /// <summary>Dateimuster wie "*.pdf;*.docx": <c>*</c> beliebig viele, <c>?</c> genau ein Zeichen, Groß-/Kleinschreibung egal.</summary>
+    /// <summary>
+    /// Dateimuster wie "*.pdf;*.docx": <c>*</c> beliebig viele, <c>?</c> genau ein Zeichen, Groß-/Kleinschreibung egal. Ein Muster
+    /// <c>*.*</c> heißt wie im Commander „alles“ – auch Namen ohne Endung (R23); andere Muster mit Punkt verlangen einen Punkt.
+    /// </summary>
     public static class WildcardPattern
     {
+        const string AllFiles = "*.*";
+
         public static bool IsMatch(string name, string patterns)
         {
             foreach (var raw in patterns.Split(';'))
             {
                 var p = raw.Trim();
+                if (p == AllFiles) return true;
                 if (p.Length > 0 && Match(name, p)) return true;
             }
             return false;

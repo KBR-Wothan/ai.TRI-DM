@@ -142,9 +142,13 @@ namespace Aitri
             if (!e.Handled && e.Text is { } text && _router!.HandleTextInput(text)) e.Handled = true;
         }
 
-        /// <summary>Hat die Panelfläche die Tastatur (oder niemand)? Ein Textfeld – auch eines in einem Panel – und alles außerhalb nicht.</summary>
+        /// <summary>
+        /// Hat die Panelfläche die Tastatur (oder niemand)? Ein Textfeld – auch eines in einem Panel – und alles außerhalb nicht; solange
+        /// eine Überlagerung offen ist, nie (wo der Fokus auch steht, die Tasten gehören ihr).
+        /// </summary>
         bool PanelAreaHasKeyboard()
         {
+            if (Overlays.Current != null) return false;
             if (FocusManager?.GetFocusedElement() is not { } focused || ReferenceEquals(focused, this)) return true;
             for (Visual? v = focused as Visual; v != null; v = v.GetVisualParent())
             {
@@ -188,6 +192,7 @@ namespace Aitri
             LeftPanel.Show(ws.Left, ws.ActiveSide == Side.Left);
             RightPanel.Show(ws.Right, ws.ActiveSide == Side.Right);
             CmdLine.SetPrompt(ws.Active.Active.Path);
+            FKeys.Refresh();
             if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
         }
 

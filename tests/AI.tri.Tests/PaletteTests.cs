@@ -231,6 +231,83 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        static void ClickAt(Window w, Visual v, Point local)
+        {
+            var at = v.TranslatePoint(local, w)!.Value;
+            w.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+            w.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+            Pump.Until(() => true);
+        }
+
+        [AvaloniaFact]
+        public void Overlay_ClickOnNonFocusablePart_KeyboardStaysInOverlay_EscCloses()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            var view = rt.Ws.Left.Active.View;
+            rt.Services.Visits.Record(a, DateTime.UtcNow);
+
+            // Palette: Klick auf den Hinweis „Kein passender Befehl“ und auf den Rand – Tasten gehen weiter in die Palette
+            Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            var palette = WaitForOverlay<CommandPalette>(w);
+            w.KeyTextInput("qqqq");
+            Pump.Until(() => palette.Items.Count == 0);
+            var hint = palette.FindControl<TextBlock>("NoMatch")!;
+            Assert.True(hint.IsEffectivelyVisible);
+            ClickAt(w, hint, new Point(hint.Bounds.Width / 2, hint.Bounds.Height / 2));
+            ClickAt(w, palette, new Point(2, 2));
+            Assert.Same(palette, Overlays(w).Current);
+            Type(w, PhysicalKey.X, "x");
+            Assert.Equal("qqqqx", palette.QueryBox.Text);
+            Assert.Equal("", view.Filter);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            Assert.Equal("", view.Filter);
+
+            // Schnellsprung: Klick auf die Hinweiszeile unten
+            Press(w, Key.G, PhysicalKey.G, RawInputModifiers.Control);
+            var jump = WaitForOverlay<QuickJumpDialog>(w);
+            var help = jump.FindControl<TextBlock>("Help")!;
+            ClickAt(w, help, new Point(help.Bounds.Width / 2, help.Bounds.Height / 2));
+            Assert.Same(jump, Overlays(w).Current);
+            Type(w, PhysicalKey.Y, "y");
+            Assert.Equal("y", jump.QueryBox.Text);
+            Assert.Equal("", view.Filter);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            Pump.Until(() => ListOf(w, "LeftPanel").IsFocused);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void Overlay_FocusTakenAway_KeysNeverReachPanel_EscCloses()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            var view = rt.Ws.Left.Active.View;
+            var list = ListOf(w, "LeftPanel");
+
+            // was auch immer der Überlagerung den Fokus nimmt (hier: die Liste dahinter selbst): Tasten erreichen das Panel nicht
+            Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            var palette = WaitForOverlay<CommandPalette>(w);
+            list.Focus();
+            Pump.Until(() => true);
+            Type(w, PhysicalKey.Z, "z");
+            Assert.Equal("", view.Filter);
+            Assert.Equal("z", palette.QueryBox.Text);
+            Assert.True(palette.IsKeyboardFocusWithin);
+
+            list.Focus();
+            Pump.Until(() => true);
+            Press(w, Key.Escape, PhysicalKey.Escape);                         // Esc schließt trotzdem
+            WaitClosed(w);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal(1, view.Cursor);                                     // danach wieder normal
+            w.Close();
+        }
+
         // ---- Schnellsprung ----
 
         [AvaloniaFact]
@@ -483,6 +560,8 @@ namespace Aitri.Tests
 
         static string? IdOf(FKeyBar bar, string key) => bar.Shown.FirstOrDefault(k => k.Key == key)?.Id;
 
+        static string[] KeysOf(FKeyBar bar) => bar.Shown.Select(k => k.Key).ToArray();
+
         [AvaloniaFact]
         public void FKeyBar_ShiftHeld_ShowsShiftF8()
         {
@@ -491,7 +570,8 @@ namespace Aitri.Tests
             var (w, _) = Open(env, a, a);
             var bar = Bar(w);
             Assert.True(bar.IsVisible);
-            Assert.Equal("file.delete", IdOf(bar, "F8"));
+            Press(w, Key.Down, PhysicalKey.ArrowDown);                         // von ".." auf eins.txt: Dateibefehle verfügbar
+            Pump.Until(() => IdOf(bar, "F8") == "file.delete");
             Assert.Equal("In den Papierkorb", bar.Shown.Single(k => k.Key == "F8").Label);
 
             w.KeyPress(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
@@ -515,9 +595,12 @@ namespace Aitri.Tests
             var (w, rt) = Open(env, a, a);
             var bar = Bar(w);
 
-            // nur belegte Tasten mit vorhandenem Befehl: F3/F4 (Ansehen/Bearbeiten) gibt es in Stand 1 nicht
-            Assert.Equal(new[] { "F2", "F5", "F6", "F7", "F8" }, bar.Shown.Select(k => k.Key));
-            Assert.All(bar.Shown, k => Assert.Contains(rt.Commands.All, d => d.Id == k.Id));
+            // nur Tasten mit verfügbarem Befehl: auf ".." nur „Neuer Ordner“; F3/F4 (Ansehen/Bearbeiten) gibt es in Stand 1 nie
+            Assert.Equal(new[] { "F7" }, KeysOf(bar));
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Pump.Until(() => KeysOf(bar).SequenceEqual(new[] { "F2", "F5", "F6", "F7", "F8" }));
+            CommandContext c = w.NewContext();
+            Assert.All(bar.Shown, k => Assert.True(rt.Commands.CanExecute(k.Id, c)));
 
             w.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
             Pump.Until(() => bar.Shown.Select(k => k.Key).SequenceEqual(new[] { "F1", "F2", "F4" }));
@@ -535,6 +618,42 @@ namespace Aitri.Tests
             w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
             Pump.Until(() => IdOf(bar, "F5") == "file.copy");
             Assert.True(ListOf(w, "LeftPanel").IsFocused);                 // der Klick nimmt der Liste den Fokus nicht
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FKeyBar_EmptyFolder_HidesUnavailable_FollowsNavigationAndMarks()
+        {
+            using var env = new TestEnv();
+            string leer = env.Folder("leer"), b = env.Folder("b", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, leer, leer);
+            var bar = Bar(w);
+            var tab = rt.Ws.Left.Active;
+
+            // leerer Ordner: nichts zu kopieren, verschieben, löschen, umbenennen – nur „Neuer Ordner“
+            Assert.Equal(new[] { "F7" }, KeysOf(bar));
+            Assert.Null(IdOf(bar, "F5"));
+
+            // nach dem Wechsel in einen Ordner mit Dateien: Klick auf eine Datei, dann markieren
+            _ = tab.NavigateAsync(b);
+            Pump.Until(() => tab.Path == b && tab.State == LoadState.Idle);
+            Pump.Until(() => KeysOf(bar).SequenceEqual(new[] { "F7" }));     // Cursor auf ".."
+            var list = ListOf(w, "LeftPanel");
+            ClickAt(w, list, list.RowRect(1)!.Value.Center);                  // Maus: Cursor auf eins.txt
+            Pump.Until(() => IdOf(bar, "F2") == "file.rename");
+            Press(w, Key.Insert, PhysicalKey.Insert);                         // markiert eins.txt, Cursor auf zwei.txt
+            Pump.Until(() => IdOf(bar, "F5") == "file.copy");
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Press(w, Key.Up, PhysicalKey.ArrowUp);                            // Cursor wieder auf "..", Markierung bleibt: F5 bleibt
+            Assert.Equal("..", tab.View.Current!.Entry.Name);
+            Pump.Until(() => true);
+            Assert.Equal("file.copy", IdOf(bar, "F5"));
+            Assert.Null(IdOf(bar, "F2"));                                     // Umbenennen braucht einen Eintrag unter dem Cursor
+
+            // zurück in den leeren Ordner: wieder nur F7
+            _ = tab.NavigateAsync(leer);
+            Pump.Until(() => tab.Path == leer && tab.State == LoadState.Idle);
+            Pump.Until(() => KeysOf(bar).SequenceEqual(new[] { "F7" }));
             w.Close();
         }
 

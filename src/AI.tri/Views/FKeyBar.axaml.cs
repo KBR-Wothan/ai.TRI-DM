@@ -12,9 +12,11 @@ namespace Aitri.Views
 
     /// <summary>
     /// F-Tasten-Leiste ganz unten: zeigt für F1–F12 die Befehle der gerade gedrückten Umschalttasten (<see cref="Modifiers"/>; Strg,
-    /// Umschalt, Alt geben andere Belegungen). Nur Tasten, auf denen ein vorhandener Befehl liegt – Befehle späterer Stände gibt es nicht,
-    /// also auch keine Platzhalter. Ein Klick führt den Befehl über die Registry aus; die Knöpfe nehmen den Fokus nicht. Hat die
-    /// Tastenbelegung gar keine F-Tasten (Mac-Vorlage), ist die Leiste ausgeblendet.
+    /// Umschalt, Alt geben andere Belegungen). Nur Tasten, deren Befehl jetzt verfügbar ist (<see cref="CommandRegistry.CanExecute"/> im
+    /// aktuellen Kontext) – Befehle späterer Stände gibt es nicht, also auch keine Platzhalter. Neu geprüft wird bei jeder Änderung der
+    /// Umschalttasten und über <see cref="Refresh"/> (das Hauptfenster ruft es nach Navigation, Befehlen und Eingaben in der Liste).
+    /// Ein Klick führt den Befehl über die Registry aus; die Knöpfe nehmen den Fokus nicht. Hat die Tastenbelegung gar keine F-Tasten
+    /// (Mac-Vorlage), ist die Leiste ausgeblendet – sonst bleibt sie stehen, auch wenn gerade keine Taste verfügbar ist.
     /// </summary>
     public partial class FKeyBar : UserControl
     {
@@ -23,7 +25,9 @@ namespace Aitri.Views
         readonly Dictionary<string, CommandDef> _defs = new(StringComparer.Ordinal);
         readonly List<FKeyItem> _shown = new();
         readonly List<Button> _buttons = new();
+        CommandRegistry? _commands;
         Func<KeyMap>? _keys;
+        Func<CommandContext>? _context;
         Action<string>? _execute;
         Mods _mods;
 
@@ -33,11 +37,14 @@ namespace Aitri.Views
         }
 
         /// <param name="keys">Die geltende Tastenbelegung (kann sich ändern; danach <see cref="Rebuild"/>).</param>
+        /// <param name="context">Frischer Kontext für die Prüfung, ob ein Befehl verfügbar ist.</param>
         /// <param name="execute">Führt einen Befehl über die Registry aus.</param>
-        public void Init(CommandRegistry commands, Func<KeyMap> keys, Action<string> execute)
+        public void Init(CommandRegistry commands, Func<KeyMap> keys, Func<CommandContext> context, Action<string> execute)
         {
             foreach (CommandDef d in commands.All) _defs[d.Id] = d;
+            _commands = commands;
             _keys = keys;
+            _context = context;
             _execute = execute;
             Rebuild();
         }
@@ -50,7 +57,7 @@ namespace Aitri.Views
             {
                 if (value == _mods) return;
                 _mods = value;
-                Rebuild();
+                Refresh();
             }
         }
 
@@ -58,15 +65,29 @@ namespace Aitri.Views
         internal IReadOnlyList<FKeyItem> Shown => _shown;
         internal Button ButtonFor(string key) => _buttons[_shown.FindIndex(k => k.Key == key)];
 
-        /// <summary>Baut die Knöpfe für die aktuellen Umschalttasten neu (auch nach geänderter Tastenbelegung oder Sprache).</summary>
+        /// <summary>Prüft die Verfügbarkeit neu; die Knöpfe werden nur neu gebaut, wenn sich etwas geändert hat. Billig genug für jede Eingabe.</summary>
+        public void Refresh()
+        {
+            if (_keys == null) return;
+            List<FKeyItem> now = Available(_keys(), _mods).ToList();
+            if (!now.SequenceEqual(_shown)) Show(now);
+        }
+
+        /// <summary>Baut die Knöpfe neu (auch nach geänderter Tastenbelegung oder Sprache).</summary>
         public void Rebuild()
         {
-            _shown.Clear();
-            _buttons.Clear();
-            Keys.Children.Clear();
             if (_keys == null) return;
             KeyMap map = _keys();
-            _shown.AddRange(ItemsFor(map, _mods));
+            Show(Available(map, _mods).ToList());
+            IsVisible = States.Any(m => Bound(map, m).Any());
+        }
+
+        void Show(List<FKeyItem> items)
+        {
+            _shown.Clear();
+            _shown.AddRange(items);
+            _buttons.Clear();
+            Keys.Children.Clear();
             foreach (FKeyItem item in _shown)
             {
                 var button = new Button
@@ -90,10 +111,17 @@ namespace Aitri.Views
                 Keys.Children.Add(button);
             }
             Keys.Columns = Math.Max(1, _shown.Count);
-            IsVisible = States.Any(m => ItemsFor(map, m).Any());
         }
 
-        IEnumerable<FKeyItem> ItemsFor(KeyMap map, Mods mods)
+        /// <summary>Belegte Tasten mit registriertem Befehl, der jetzt ausführbar ist.</summary>
+        IEnumerable<FKeyItem> Available(KeyMap map, Mods mods)
+        {
+            CommandContext? c = _context?.Invoke();
+            return Bound(map, mods).Where(i => c != null && _commands!.CanExecute(i.Id, c));
+        }
+
+        /// <summary>Belegte Tasten mit registriertem Befehl (verfügbar oder nicht).</summary>
+        IEnumerable<FKeyItem> Bound(KeyMap map, Mods mods)
         {
             for (int n = 1; n <= 12; n++)
             {

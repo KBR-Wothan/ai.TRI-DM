@@ -13,5 +13,17 @@ namespace Aitri.Core.Tests
         [Fact] public void Whitespace_AroundPatterns_Ignored() => Assert.True(WildcardPattern.IsMatch("a.pdf", "*.txt ; *.pdf "));
         [Fact] public void EmptyPatterns_MatchNothing() => Assert.False(WildcardPattern.IsMatch("a", " ; "));
         [Fact] public void Literal_NoWildcard() { Assert.True(WildcardPattern.IsMatch("A.TXT", "a.txt")); Assert.False(WildcardPattern.IsMatch("a.txt2", "a.txt")); }
+
+        // R23: "*.*" heißt wie im Commander "alles", auch Namen ohne Endung; andere Muster mit Punkt verlangen weiter einen
+        [Fact]
+        public void StarDotStar_MatchesEverything_IncludingNoExtension()
+        {
+            Assert.True(WildcardPattern.IsMatch("README", "*.*"));
+            Assert.True(WildcardPattern.IsMatch("a.txt", "*.*"));
+            Assert.True(WildcardPattern.IsMatch(".gitignore", "*.*"));
+            Assert.True(WildcardPattern.IsMatch("README", "*.pdf; *.* "));
+            Assert.False(WildcardPattern.IsMatch("README", "*.txt"));
+            Assert.False(WildcardPattern.IsMatch("README", "?*.*?"));
+        }
     }
 }

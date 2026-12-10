@@ -317,19 +317,33 @@ namespace Aitri.Core.Tests
         [Fact]
         public async Task ViewHidden_KeepsSettingsShowHiddenInSync()
         {
-            var fs = new FakeFileSystem().AddDir(Path.Combine(Path.GetTempPath(), "aitri-set-h"));
+            string dir = Path.Combine(Path.GetTempPath(), "aitri-set-h");
+            var hidden = new FileEntry { Name = ".versteckt", Kind = EntryKind.File, IsHidden = true };
+            var fs = new FakeFileSystem().AddDir(dir, FakeFileSystem.File("a.txt"), hidden);
             var p = new FakePlatform(fs);
-            var ws = new Workspace(p, Path.Combine(Path.GetTempPath(), "aitri-set-h"));
+            var ws = new Workspace(p, dir);
+            // Ohne Dispatcher laden die Tabs auf dem Thread-Pool. Erst fertig laden lassen, sonst ändert das Laden die Einträge, während
+            // view.hidden sie neu aufbaut (der Befehl scheiterte dann, bevor er die Einstellung setzte). Erneutes Navigieren löst das
+            // nicht abwartbare erste Laden ab; dessen späte Rückmeldungen verfallen, danach ändert niemand mehr die Ansichten.
+            await ws.Left.Active.NavigateAsync(dir);
+            await ws.Right.Active.NavigateAsync(dir);
+            Assert.Equal(LoadState.Idle, ws.Left.Active.State);
+            Assert.Equal(LoadState.Idle, ws.Right.Active.State);
             var ui = new FakeUiHost();
             var services = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = KeyMap.FromTemplate("commander") };
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             var c = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = services };
+            bool Shows(PanelSide s) => s.Active.View.Visible.Any(i => i.Entry.Name == hidden.Name);
+
             Assert.False(services.Settings.ShowHidden);
             Assert.True(await r.ExecuteAsync("view.hidden", c));
             Assert.True(services.Settings.ShowHidden);
+            Assert.True(Shows(ws.Left) && Shows(ws.Right));
             Assert.True(await r.ExecuteAsync("view.hidden", c));
             Assert.False(services.Settings.ShowHidden);
+            Assert.False(Shows(ws.Left) || Shows(ws.Right));
+            Assert.Empty(ui.Notes);                                    // kein Fehler gemeldet
         }
     }
 }
