@@ -1,22 +1,12 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using DocumentFormat.OpenXml;
-using DocumentFormat.OpenXml.Packaging;
-using PDFtoImage;
+using PDFtoImage.Exceptions;
 using SkiaSharp;
-using UglyToad.PdfPig;
-using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 using UglyToad.PdfPig.Exceptions;
-using A = DocumentFormat.OpenXml.Drawing;
-using P = DocumentFormat.OpenXml.Presentation;
-using S = DocumentFormat.OpenXml.Spreadsheet;
-using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace Aitri
 {
@@ -24,9 +14,10 @@ namespace Aitri
     /// Liest Text und Seitenbilder für die KI (<see cref="IDocumentReader"/>): PDF mit PdfPig (Text) und PDFium über PDFtoImage (Seitenbilder),
     /// docx/xlsx/pptx mit dem Open XML SDK, txt/md/csv mit <see cref="EncodingDetector"/>, png/jpg mit Skia. Die Datei wird nur über
     /// <see cref="IFileSystem.OpenRead"/> geöffnet, ganz (höchstens <see cref="MaxFileBytes"/>; Textdateien nur so weit wie nötig) in den
-    /// Speicher gelesen und gleich wieder geschlossen – die Bibliotheken arbeiten danach nur noch auf der Kopie. Plattformneutral.
+    /// Speicher gelesen und gleich wieder geschlossen – die Bibliotheken arbeiten danach nur noch auf der Kopie. Speicher und Arbeit sind
+    /// auch bei präparierten Dateien begrenzt (Zip- und Kompressionsbomben, riesige Seiten, Seitenbäume und Bilder). Plattformneutral.
     /// </summary>
-    public sealed class DocumentReader(IFileSystem fs) : IDocumentReader
+    public sealed partial class DocumentReader(IFileSystem fs) : IDocumentReader
     {
         /// <summary>So viele Seiten einer PDF ohne Textebene werden höchstens als Bild geliefert.</summary>
         public const int MaxPageImages = 2;
@@ -43,8 +34,8 @@ namespace Aitri
         /// <summary>Größere Dateien werden nicht gelesen (die ganze Datei kommt in den Speicher).</summary>
         public const long MaxFileBytes = 256L << 20;
 
-        /// <summary>Größere Bilder werden nicht dekodiert (Speicher).</summary>
-        public const long MaxImagePixels = 150_000_000;
+        /// <summary>Größere Bilder werden nicht dekodiert (Speicher: 4 Byte je Bildpunkt).</summary>
+        public const long MaxImagePixels = 50_000_000;
 
         enum Kind { Pdf, Word, Excel, PowerPoint, Text, Image }
 
@@ -106,11 +97,15 @@ namespace Aitri
                     }
                 }
             }
-            catch (PdfDocumentEncryptedException)
+            catch (Exception e) when (e is PdfDocumentEncryptedException or PdfPasswordProtectedException)
             {
                 throw new FsException(FsError.Other, path, L.T("Die PDF ist kennwortgeschützt."));
             }
-            catch (Exception e) when (e is not (FsException or OperationCanceledException or OutOfMemoryException))
+            catch (Exception e) when (e is DocumentLimitException or OutOfMemoryException)
+            {
+                throw new FsException(FsError.Other, path, L.T("Die Datei enthält zu große Datenmengen, um sie zu lesen."));
+            }
+            catch (Exception e) when (e is not (FsException or OperationCanceledException))
             {
                 // Die Bibliotheken werfen bei kaputtem oder fremdem Inhalt sehr verschiedene Ausnahmen – für den Nutzer ist es eine Meldung
                 throw new FsException(FsError.Other, path, L.T("Die Datei ist beschädigt oder hat nicht das Format, das ihre Endung erwarten lässt."));
@@ -170,52 +165,6 @@ namespace Aitri
             return enc.GetString(head, skip, head.Length - skip);
         }
 
-        // ---------- PDF ----------
-
-        static DocumentContent ReadPdf(byte[] data, int maxPages, int maxChars, bool images, CancellationToken ct)
-        {
-            // fehlende Schriften überspringen statt abzubrechen: der übrige Text reicht der KI meist
-            using PdfDocument doc = PdfDocument.Open(data, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
-            int total = doc.NumberOfPages;
-            int pages = Math.Min(maxPages, total);
-            var sb = new StringBuilder();
-            int letters = 0;
-            for (int i = 1; i <= pages; i++)
-            {
-                // genug Text: die übrigen Seiten werden nicht mehr gebraucht
-                if (sb.Length >= maxChars && letters >= MinTextChars) break;
-                ct.ThrowIfCancellationRequested();
-                string text = ContentOrderTextExtractor.GetText(doc.GetPage(i)).Trim();
-                if (text.Length == 0) continue;
-                if (sb.Length > 0) sb.Append("\n\n");
-                sb.Append(text);
-                foreach (char c in text) if (!char.IsWhiteSpace(c)) letters++;
-            }
-            bool missing = letters < MinTextChars;
-            var pageImages = new List<byte[]>();
-            // PDFium gibt es für Windows, macOS und Linux (native Dateien aus den Paketen bblanchon.PDFium.*)
-            if (missing && images && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()))
-            {
-                for (int i = 0; i < Math.Min(MaxPageImages, pages); i++)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    pageImages.Add(RenderPage(data, i));
-                }
-            }
-            return new DocumentContent(Truncate(sb.ToString(), maxChars), pageImages, total, missing);
-        }
-
-        /// <summary>Seite <paramref name="index"/> (ab 0) mit <see cref="PageDpi"/>, bei großen Seiten weniger (längste Seite ≤ <see cref="MaxImageSide"/>).</summary>
-        [SupportedOSPlatform(@"windows"), SupportedOSPlatform(@"macos"), SupportedOSPlatform(@"linux")]
-        static byte[] RenderPage(byte[] pdf, int index)
-        {
-            System.Drawing.SizeF size = Conversion.GetPageSize(pdf, index);   // Punkte (1/72 Zoll)
-            double longest = Math.Max(size.Width, size.Height);
-            int dpi = longest > 0 ? (int)Math.Clamp(Math.Floor(MaxImageSide * 72.0 / longest), 1, PageDpi) : PageDpi;
-            using SKBitmap page = Conversion.ToImage(pdf, index, options: new RenderOptions(Dpi: dpi, WithAnnotations: true, WithFormFill: true));
-            return ToPng(page, SKEncodedOrigin.TopLeft);
-        }
-
         // ---------- Bilder ----------
 
         static byte[] ImageToPng(byte[] data, string path, CancellationToken ct)
@@ -241,7 +190,7 @@ namespace Aitri
 
         /// <summary>
         /// Zeichnet das Bild auf Weiß (Transparenz), dreht es nach der EXIF-Ausrichtung aufrecht, verkleinert es auf höchstens
-        /// <see cref="MaxImageSide"/> und liefert es als PNG.
+        /// <see cref="MaxImageSide"/> und liefert es als PNG. Die Quelle wird dabei unveränderlich (keine Kopie ihrer Bildpunkte).
         /// </summary>
         static byte[] ToPng(SKBitmap source, SKEncodedOrigin origin)
         {
@@ -262,6 +211,8 @@ namespace Aitri
                 SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
                 _ => SKMatrix.Identity,
             };
+            // unveränderlich: SKImage teilt sich dann die Bildpunkte, statt sie zu kopieren
+            source.SetImmutable();
             using var target = new SKBitmap(new SKImageInfo(tw, th, SKColorType.Rgba8888, SKAlphaType.Opaque));
             using (var canvas = new SKCanvas(target))
             using (SKImage image = SKImage.FromBitmap(source))
@@ -272,146 +223,6 @@ namespace Aitri
             }
             using SKData png = target.Encode(SKEncodedImageFormat.Png, 100);
             return png.ToArray();
-        }
-
-        // ---------- Office ----------
-
-        /// <summary>Kopfzeilen, Haupttext, Fußzeilen – je Absatz eine Zeile; nur sichtbarer Text (keine gelöschten Stellen, keine Feldbefehle).</summary>
-        static string WordText(byte[] data, int maxChars, CancellationToken ct)
-        {
-            using WordprocessingDocument doc = WordprocessingDocument.Open(new MemoryStream(data, false), false);
-            MainDocumentPart main = doc.MainDocumentPart ?? throw new InvalidDataException();
-            var sb = new StringBuilder();
-            foreach (HeaderPart part in main.HeaderParts) WordPart(part, sb, maxChars, ct);
-            WordPart(main, sb, maxChars, ct);
-            foreach (FooterPart part in main.FooterParts) WordPart(part, sb, maxChars, ct);
-            return sb.ToString();
-        }
-
-        static void WordPart(OpenXmlPart part, StringBuilder sb, int maxChars, CancellationToken ct)
-        {
-            using OpenXmlReader r = OpenXmlReader.Create(part);
-            var line = new StringBuilder();
-            while (sb.Length < maxChars && r.Read())
-            {
-                ct.ThrowIfCancellationRequested();
-                if (!r.IsStartElement)
-                {
-                    if (r.ElementType == typeof(W.Paragraph)) AppendLine(sb, line);
-                }
-                else if (r.ElementType == typeof(W.Text)) line.Append(r.GetText());
-                else if (r.ElementType == typeof(W.TabChar)) line.Append('\t');
-                else if (r.ElementType == typeof(W.Break) || r.ElementType == typeof(W.CarriageReturn)) line.Append('\n');
-            }
-        }
-
-        /// <summary>Die ersten <paramref name="maxPages"/> Tabellenblätter: Name, dann je Zeile die Zellen mit Tabulator getrennt.</summary>
-        static string ExcelText(byte[] data, int maxPages, int maxChars, CancellationToken ct, out int sheets)
-        {
-            using SpreadsheetDocument doc = SpreadsheetDocument.Open(new MemoryStream(data, false), false);
-            WorkbookPart wb = doc.WorkbookPart ?? throw new InvalidDataException();
-            List<string> shared = SharedStrings(wb.SharedStringTablePart, ct);
-            var list = new List<S.Sheet>(wb.Workbook?.Sheets?.Elements<S.Sheet>() ?? []);
-            sheets = list.Count;
-            var sb = new StringBuilder();
-            for (int i = 0; i < Math.Min(maxPages, list.Count) && sb.Length < maxChars; i++)
-            {
-                if (list[i].Id?.Value is not { } id || wb.GetPartById(id) is not WorksheetPart ws) continue;
-                AppendLine(sb, new StringBuilder(list[i].Name?.Value ?? ""));
-                using OpenXmlReader r = OpenXmlReader.Create(ws);
-                var row = new StringBuilder();
-                string? type = null, value = null;
-                var inline = new StringBuilder();
-                bool cells = false;
-                while (sb.Length < maxChars && r.Read())
-                {
-                    ct.ThrowIfCancellationRequested();
-                    Type t = r.ElementType;
-                    if (r.IsStartElement)
-                    {
-                        if (t == typeof(S.Cell))
-                        {
-                            type = null; value = null; inline.Clear();
-                            foreach (OpenXmlAttribute a in r.Attributes) if (a.LocalName == @"t") type = a.Value;
-                        }
-                        else if (t == typeof(S.CellValue)) value = r.GetText();
-                        else if (t == typeof(S.Text)) inline.Append(r.GetText());
-                    }
-                    else if (t == typeof(S.Cell))
-                    {
-                        string cell = type switch
-                        {
-                            @"s" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n < shared.Count ? shared[n] : "",
-                            @"inlineStr" => inline.ToString(),
-                            _ => value ?? "",
-                        };
-                        if (cell.Length == 0) continue;
-                        if (cells) row.Append('\t');
-                        row.Append(cell);
-                        cells = true;
-                    }
-                    else if (t == typeof(S.Row))
-                    {
-                        AppendLine(sb, row);
-                        cells = false;
-                    }
-                }
-            }
-            return sb.ToString();
-        }
-
-        static List<string> SharedStrings(SharedStringTablePart? part, CancellationToken ct)
-        {
-            var list = new List<string>();
-            if (part == null) return list;
-            using OpenXmlReader r = OpenXmlReader.Create(part);
-            var item = new StringBuilder();
-            bool phonetic = false;
-            while (r.Read())
-            {
-                ct.ThrowIfCancellationRequested();
-                Type t = r.ElementType;
-                if (t == typeof(S.PhoneticRun)) phonetic = r.IsStartElement;   // Lesehilfe (Furigana), kein Text der Zelle
-                else if (t == typeof(S.Text) && r.IsStartElement && !phonetic) item.Append(r.GetText());
-                else if (t == typeof(S.SharedStringItem) && r.IsEndElement)
-                {
-                    list.Add(item.ToString());
-                    item.Clear();
-                }
-            }
-            return list;
-        }
-
-        /// <summary>Die ersten <paramref name="maxPages"/> Folien in ihrer Reihenfolge, je Absatz eine Zeile.</summary>
-        static string PowerPointText(byte[] data, int maxPages, int maxChars, CancellationToken ct, out int slides)
-        {
-            using PresentationDocument doc = PresentationDocument.Open(new MemoryStream(data, false), false);
-            PresentationPart pp = doc.PresentationPart ?? throw new InvalidDataException();
-            var ids = new List<P.SlideId>(pp.Presentation?.SlideIdList?.Elements<P.SlideId>() ?? []);
-            slides = ids.Count;
-            var sb = new StringBuilder();
-            for (int i = 0; i < Math.Min(maxPages, ids.Count) && sb.Length < maxChars; i++)
-            {
-                if (ids[i].RelationshipId?.Value is not { } id || pp.GetPartById(id) is not SlidePart slide) continue;
-                using OpenXmlReader r = OpenXmlReader.Create(slide);
-                var line = new StringBuilder();
-                while (sb.Length < maxChars && r.Read())
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (r.ElementType == typeof(A.Paragraph) && r.IsEndElement) AppendLine(sb, line);
-                    else if (r.ElementType == typeof(A.Text) && r.IsStartElement) line.Append(r.GetText());
-                }
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>Hängt die Zeile an (leere nicht) und leert sie.</summary>
-        static void AppendLine(StringBuilder sb, StringBuilder line)
-        {
-            if (line.Length == 0) return;
-            if (sb.Length > 0) sb.Append('\n');
-            sb.Append(line);
-            line.Clear();
         }
     }
 }

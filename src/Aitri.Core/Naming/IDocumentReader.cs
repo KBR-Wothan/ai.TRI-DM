@@ -14,8 +14,9 @@ namespace Aitri
     /// <summary>
     /// Liest Text und Seitenbilder aus PDF, Office-Dateien (docx, xlsx, pptx), Textdateien (txt, md, csv) und Bildern (png, jpg). Liest nur,
     /// ändert nie. Fehler kommen als <see cref="FsException"/> mit übersetzter Meldung: beim Öffnen wie im Dateisystem (z. B. gesperrt →
-    /// <see cref="FsError.InUse"/>), bei unbekanntem Dateityp, zu großer, beschädigter oder kennwortgeschützter Datei mit
-    /// <see cref="FsError.Other"/>. Ein Abbruch über ct wirkt sofort (<see cref="System.OperationCanceledException"/>).
+    /// <see cref="FsError.InUse"/>), bei unbekanntem Dateityp, zu großer, beschädigter oder kennwortgeschützter Datei und bei Dateien, die
+    /// beim Lesen zu viel Speicher bräuchten (präparierte Dateien, Kompressionsbomben), mit <see cref="FsError.Other"/>. Ein Abbruch über ct
+    /// wirkt sofort (<see cref="System.OperationCanceledException"/>).
     /// </summary>
     public interface IDocumentReader
     {

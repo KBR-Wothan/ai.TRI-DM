@@ -984,3 +984,4 @@
 998	Die Datei ist beschädigt oder hat nicht das Format, das ihre Endung erwarten lässt.
 999	Datei zu groß zum Lesen (über {0})
 1000	Bild zu groß zum Lesen ({0} × {1} Bildpunkte)
+1001	Die Datei enthält zu große Datenmengen, um sie zu lesen.

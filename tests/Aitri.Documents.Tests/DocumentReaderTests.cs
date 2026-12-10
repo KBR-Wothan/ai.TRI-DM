@@ -21,7 +21,7 @@ using W = DocumentFormat.OpenXml.Wordprocessing;
 namespace Aitri.Documents.Tests
 {
     [SupportedOSPlatform("windows")]
-    public sealed class DocumentReaderTests : IDisposable
+    public sealed partial class DocumentReaderTests : IDisposable
     {
         readonly string _dir = Path.Combine(Path.GetTempPath(), "aitri-test-" + Guid.NewGuid().ToString("N"));
         readonly TrackingFs _fs = new();
