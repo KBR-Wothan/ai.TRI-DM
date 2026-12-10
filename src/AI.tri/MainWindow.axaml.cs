@@ -18,8 +18,8 @@ namespace Aitri
     /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
-    /// <see cref="KeyRouter"/>. Beim Schließen wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Favoriten
-    /// und Verlauf gespeichert.
+    /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Beim Schließen
+    /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
     {

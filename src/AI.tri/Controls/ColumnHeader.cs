@@ -32,6 +32,7 @@ namespace Aitri.Controls
 
         FileColumns _columns = new();
         readonly Dictionary<string, TextLayout> _titles = new();
+        readonly List<string> _drawnTitles = new();
         int _titlesVersion = -1;
         bool _titlesStale = true;
 
@@ -99,6 +100,9 @@ namespace Aitri.Controls
             _titlesStale = true;
             InvalidateVisual();
         }
+
+        /// <summary>Die Überschriften des letzten Zeichnens (für Tests).</summary>
+        internal IReadOnlyList<string> DrawnTitles => _drawnTitles;
 
         /// <summary>Rand einer gezeigten Spalte in Koordinaten des Kopfs; null, wenn sie nicht gezeigt wird.</summary>
         public Rect? ColumnRect(string id)
@@ -185,9 +189,14 @@ namespace Aitri.Controls
         void RebuildTitles()
         {
             _titles.Clear();
+            _drawnTitles.Clear();
             var face = new Typeface(FontFamily, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal);
             foreach (string id in _columns.Visible)
-                _titles[id] = new TextLayout(FileColumns.Title(id), face, FontSize, Foreground, textWrapping: TextWrapping.NoWrap);
+            {
+                string title = FileColumns.Title(id);
+                _titles[id] = new TextLayout(title, face, FontSize, Foreground, textWrapping: TextWrapping.NoWrap);
+                _drawnTitles.Add(title);
+            }
             _titlesVersion = _columns.Version;
             _titlesStale = false;
         }
