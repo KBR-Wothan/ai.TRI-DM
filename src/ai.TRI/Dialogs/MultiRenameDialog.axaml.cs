@@ -28,8 +28,8 @@ namespace Aitri.Dialogs
     /// Dateisystem: ob ein Name im Ordner schon vergeben ist, sagt die Namensliste des Panels); ein veraltetes Ergebnis überschreibt nie ein
     /// neueres. Enter (oder „Umbenennen“) liefert die Vorschau nur ohne Konflikte und nur, wenn sie zur Eingabe passt – hat sich seit der
     /// letzten Berechnung etwas geändert, wartet es auf die neue. Mit Konflikten bleibt der Dialog offen und nennt die Anzahl. Vorlagen
-    /// werden nie auf dem UI-Thread gelesen oder geschrieben. Esc schließt ohne Ergebnis. Eingaben in der ersten Doppelklickzeit nach dem
-    /// Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>).</para>
+    /// werden nie auf dem UI-Thread gelesen oder geschrieben. Esc schließt ohne Ergebnis. In der ersten Doppelklickzeit nach dem
+    /// Erscheinen führt Enter und „Umbenennen“ nichts aus (<see cref="Overlay.PromptInputGuard"/>); getippt werden kann sofort.</para>
     /// </summary>
     public partial class MultiRenameDialog : Overlay
     {
@@ -71,11 +71,18 @@ namespace Aitri.Dialogs
         string? _inputError;
         int _gen, _applied, _conflicts, _changed;
         bool _running, _wantExecute, _ready, _busy;
+        long _shownAt;   // Zeitpunkt des Erscheinens (Stopwatch); 0 = noch nicht gezeigt
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            _shownAt = Stopwatch.GetTimestamp();
+        }
 
         public MultiRenameDialog()
         {
             InitializeComponent();
-            InputGuard = PromptInputGuard;   // ein doppeltes Strg+M oder Enter bestätigt nie eine Vorschau, die noch niemand gesehen hat
+            // keine Eingabesperre (sie schluckte das Tippen nach Strg+M): nur das Ausführen ist die ersten Zehntelsekunden gesperrt, siehe TryExecute
             CaseBox.ItemsSource = new[]
             {
                 L.T("Unverändert"), L.T("GROSSBUCHSTABEN"), L.T("kleinbuchstaben"), L.T("Erster Buchstabe groß"),
@@ -143,6 +150,8 @@ namespace Aitri.Dialogs
         internal string[] NewNames => _rows.Select(r => r.NewName).ToArray();
         /// <summary>Die Vorschau gehört zur aktuellen Eingabe (nichts mehr in Arbeit).</summary>
         internal bool PreviewCurrent => _ready && _inputError == null && _applied == _gen;
+        /// <summary>Die Sperre für Enter/„Umbenennen“ nach dem Erscheinen ist vorbei.</summary>
+        internal bool GuardOver => _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= PromptInputGuard;
         internal int ConflictCount => _conflicts;
         internal string Status => StatusBlock.Text ?? "";
         internal IReadOnlyList<string> TemplateNames => _templates.Select(t => t.Name).ToArray();
@@ -309,6 +318,7 @@ namespace Aitri.Dialogs
         void TryExecute()
         {
             if (_busy || IsClosed) return;
+            if (_shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) < PromptInputGuard) return;   // ein doppeltes Strg+M oder Enter bestätigt nie eine Vorschau, die noch niemand gesehen hat
             if (_inputError == null && _applied != _gen)
             {
                 _wantExecute = true;   // die neue Vorschau abwarten, nie die alte ausführen
@@ -450,7 +460,7 @@ namespace Aitri.Dialogs
                         return;
                     }
                     // Knöpfe und aufgeklappte Auswahlen behandeln Enter selbst
-                    if (e.Source is Button or ComboBoxItem || e.Source is ComboBox { IsDropDownOpen: true }) return;
+                    if (e.Source is Button and not CheckBox or ComboBoxItem || e.Source is ComboBox { IsDropDownOpen: true }) return;
                     TryExecute();
                     e.Handled = true;
                     break;
