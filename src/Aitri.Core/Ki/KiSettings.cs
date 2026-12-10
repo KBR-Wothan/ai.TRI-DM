@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 
 namespace Aitri
 {
@@ -11,14 +14,43 @@ namespace Aitri
     /// </summary>
     public sealed class KiProviderConfig
     {
+        const string LocalSuffix = @".local";
+
         public string Id = "";
         public string Name = "";
         public KiProviderKind Kind;
         public string BaseUrl = "";
+        /// <summary>Als „lokal“ eingerichtet; gilt nur zusammen mit einer lokalen Adresse (<see cref="StaysLocal"/>).</summary>
         public bool IsLocal;
         public string DefaultModel = "";
 
         public KiProviderConfig Copy() => (KiProviderConfig)MemberwiseClone();
+
+        /// <summary>
+        /// Verlassen die Daten den Rechner bzw. das eigene Netz nicht? Nur, wenn der Anbieter als lokal eingerichtet, OpenAI-kompatibel und seine
+        /// Adresse lokal ist (<see cref="IsLocalAddress"/>) – ein von Hand als lokal markierter entfernter Dienst zählt nicht (Rückfrage ohne
+        /// „verlässt den Rechner nicht“, Monatslimit gilt). Eine Methode, damit sie nicht in ki.json landet.
+        /// </summary>
+        public bool StaysLocal() => IsLocal && Kind == KiProviderKind.OpenAiCompatible && IsLocalAddress(BaseUrl);
+
+        /// <summary>
+        /// Zeigt die http(s)-Adresse auf diesen Rechner oder das eigene Netz? Loopback (localhost, 127.0.0.0/8, ::1), private Adressen
+        /// (10/8, 172.16/12, 192.168/16, fc00::/7) und Namen auf „.local“. Ein anderer Name zählt nicht (er kann überallhin zeigen).
+        /// </summary>
+        public static bool IsLocalAddress(string? url)
+        {
+            if (!Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out Uri? u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
+                return false;
+            if (u.IsLoopback) return true;
+            if (u.HostNameType == UriHostNameType.Dns)
+                return u.Host.Length > LocalSuffix.Length && u.Host.EndsWith(LocalSuffix, StringComparison.OrdinalIgnoreCase);
+            if (!IPAddress.TryParse(u.Host.Trim('[', ']'), out IPAddress? ip)) return false;
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            byte[] b = ip.GetAddressBytes();
+            return ip.AddressFamily == AddressFamily.InterNetwork
+                ? b[0] == 10 || b[0] == 127 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168)
+                : ip.AddressFamily == AddressFamily.InterNetworkV6 && (IPAddress.IsLoopback(ip) || (b[0] & 0xFE) == 0xFC);
+        }
     }
 
     /// <summary>Welcher Anbieter eine Funktion bedient. Leeres Modell bzw. leerer Aufwand: Vorgaben des <see cref="KiService"/>.</summary>
@@ -79,6 +111,55 @@ namespace Aitri
                     if (id != null && price != null) c.Prices[id] = price;
             }
             return c;
+        }
+
+        /// <summary>
+        /// Diese (geltenden) Einstellungen mit allen Einschränkungen aus <paramref name="edited"/> – mit allem, was nie mehr senden lässt als
+        /// bisher: entfernte Anbieter; ein Anbieter mit anderem Ziel (Art, Adresse) ist bis zum Speichern weg; „lokal“ aus; eine Funktion aus
+        /// oder auf einen anderen Anbieter umgestellt (bis zum Speichern aus); „jedes Mal fragen“; ein neues oder niedrigeres Monatslimit.
+        /// Lockerungen (anderes Modell, Funktion an, kein Limit …) bleiben draußen. Null, wenn <paramref name="edited"/> nichts einschränkt.
+        /// Für Änderungen der Oberfläche, die sofort gelten müssen, auch wenn das Speichern scheitert.
+        /// </summary>
+        public KiSettings? RestrictedBy(KiSettings edited)
+        {
+            ArgumentNullException.ThrowIfNull(edited);
+            KiSettings r = Clone();
+            KiSettings e = edited.Clone();
+            bool changed = false;
+            foreach (KiProviderConfig p in r.Providers.ToList())
+            {
+                KiProviderConfig? q = e.Providers.Find(x => string.Equals(x.Id, p.Id, StringComparison.Ordinal));
+                if (q == null || q.Kind != p.Kind || !string.Equals(q.BaseUrl.Trim(), p.BaseUrl.Trim(), StringComparison.Ordinal))
+                {
+                    r.Providers.Remove(p);
+                    changed = true;
+                }
+                else if (p.IsLocal && !q.IsLocal)
+                {
+                    p.IsLocal = false;
+                    changed = true;
+                }
+            }
+            foreach (var (f, route) in r.Routes)
+            {
+                KiRoute? q = e.Routes.GetValueOrDefault(f);
+                if (route.ProviderId.Length > 0 && !string.Equals(q?.ProviderId, route.ProviderId, StringComparison.Ordinal))
+                {
+                    route.ProviderId = "";
+                    changed = true;
+                }
+                if (!route.AskEveryTime && q is { AskEveryTime: true })
+                {
+                    route.AskEveryTime = true;
+                    changed = true;
+                }
+            }
+            if (e.MonthlyLimitUsd is decimal limit && (r.MonthlyLimitUsd is not decimal old || limit < old))
+            {
+                r.MonthlyLimitUsd = limit;
+                changed = true;
+            }
+            return changed ? r : null;
         }
 
         /// <summary>

@@ -156,7 +156,7 @@ namespace Aitri.Dialogs
             var parts = new List<string> { DisplayName(p), p.Kind == KiProviderKind.Anthropic ? L.T("Anthropic (Claude)") : L.T("OpenAI-kompatibel") };
             if (p.BaseUrl.Length > 0) parts.Add(p.BaseUrl);
             if (p.DefaultModel.Length > 0) parts.Add(p.DefaultModel);
-            parts.Add(p.IsLocal ? L.T("lokal – verlässt den Rechner nicht")
+            parts.Add(p.StaysLocal() ? L.T("lokal – verlässt den Rechner nicht")
                 : !_kiKeys.TryGetValue(p.Id, out bool stored) ? L.T("Schlüssel wird geprüft …")
                 : stored ? L.T("Schlüssel gespeichert")
                 : L.T("Schlüssel fehlt"));

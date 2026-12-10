@@ -142,7 +142,7 @@ namespace Aitri
             {
                 SettingsStore.FavoritesFile => "Die Favoriten konnten nicht gespeichert werden: {0}",
                 SettingsStore.KeysFile => "Die Tastenbelegung konnte nicht gespeichert werden: {0}",
-                KiSettings.FileName => "Die KI-Einstellungen konnten nicht gespeichert werden: {0}",
+                KiSettings.FileName => "Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.",
                 _ => "Die Einstellungen konnten nicht gespeichert werden: {0}",
             };
             Notify(L.F(message, error.Message), error: true);

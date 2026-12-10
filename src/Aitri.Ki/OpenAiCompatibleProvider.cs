@@ -69,10 +69,10 @@ namespace Aitri
         }
 
         /// <summary>Ein nicht lokaler Anbieter ohne Schlüssel sendet nichts, sondern meldet, dass keiner gespeichert ist.</summary>
-        public Task<string?> TestAsync(string model, CancellationToken ct)
+        public Task<string?> TestAsync(string model, CancellationToken ct, Action<string, KiUsage>? answered = null)
             => !_config.IsLocal && string.IsNullOrEmpty(Key())
                 ? Task.FromResult<string?>(KiProviderSupport.NoKey(_config))
-                : KiProviderSupport.TestAsync(this, model, ct);
+                : KiProviderSupport.TestAsync(this, model, ct, answered);
 
         string? Key() => _secrets.Get(KiService.KeyName(_config.Id))?.Trim();
 

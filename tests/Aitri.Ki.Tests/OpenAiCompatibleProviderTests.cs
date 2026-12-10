@@ -152,7 +152,8 @@ namespace Aitri.Ki.Tests
             var h = new RecordingHandler();
             IKiProvider p = KiProviderFactory.Create(Config("https://api.example.com/v1", local: false), Secrets(null), h);
 
-            Assert.Equal("Für Ollama ist kein Schlüssel gespeichert.", await p.TestAsync("gpt-5-mini", Ct));
+            Assert.Equal("Für Ollama ist kein Schlüssel gespeichert.",
+                await p.TestAsync("gpt-5-mini", Ct, (_, _) => throw new InvalidOperationException("ohne Anfrage kein Verbrauch")));
             Assert.Empty(h.Requests);
         }
 
@@ -174,7 +175,10 @@ namespace Aitri.Ki.Tests
             var h = new RecordingHandler().Reply(HttpStatusCode.OK, Completion("""{"ok":true}"""));
             IKiProvider p = KiProviderFactory.Create(Config(), Secrets(null), h);
 
-            Assert.Null(await p.TestAsync("llama3", Ct));
+            // der Verbrauch der Probeanfrage kommt beim Aufrufer an (zum Buchen), mit dem Modell, das geantwortet hat
+            (string Model, KiUsage Usage)? used = null;
+            Assert.Null(await p.TestAsync("llama3", Ct, (m, u) => used = (m, u)));
+            Assert.Equal(("llama3", new KiUsage(10, 5, 0)), used);
 
             JsonElement schema = Assert.Single(h.Requests).Json().GetProperty("response_format").GetProperty("json_schema").GetProperty("schema");
             Assert.Equal("boolean", schema.GetProperty("properties").GetProperty("ok").GetProperty("type").GetString());

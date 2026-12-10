@@ -16,10 +16,17 @@ namespace Aitri
     /// Oberfläche, KI-Teil: die Rückfrage vor dem Senden (<see cref="KiConsentDialog"/> im eigenen Fenster – eine offene Überlagerung wie die
     /// Palette bleibt dahinter stehen), der Sendeweg der Oberfläche (<see cref="KiUi"/>), die Befehlspalette in Alltagssprache (Anfrage, Prüfung,
     /// Ausführen des Plans) und was die Gruppe „KI“ der Einstellungen braucht (<see cref="IKiSettingsHost"/>). Schlüssel gehen nur in die geschützte Ablage und nur im Hintergrund; nie erscheint einer in einer Meldung
-    /// oder im Protokoll. KI-Einstellungen werden erst gespeichert, dann übernommen.
+    /// oder im Protokoll. Bearbeitete KI-Einstellungen gelten nach dem Speichern; was einschränkt, gilt sofort – auch wenn das Speichern scheitert.
     /// </summary>
     public sealed partial class UiHost : IKiSettingsHost
     {
+        /// <summary>
+        /// Der zuletzt in den Einstellungen bearbeitete Stand der KI (UI-Thread; null: noch nichts bearbeitet). Ihn zeigt das Einstellungsfenster
+        /// beim nächsten Öffnen, auch wenn er noch nicht – oder nicht – gespeichert ist; der Dienst arbeitet mit dem gespeicherten Stand und allen
+        /// Einschränkungen daraus (<see cref="KiSettings.RestrictedBy"/>).
+        /// </summary>
+        KiSettings? _kiEdited;
+
         /// <summary>Die KI der Oberfläche: Verfügbarkeit je Funktion und der Sendeweg mit Rückfrage.</summary>
         internal KiUi Ki { get; }
 
@@ -28,22 +35,6 @@ namespace Aitri
             => await OverlayWindow.ShowAsync(_window, new KiConsentDialog(f, description, limitReached, canRemember)) is KiConsentChoice c
                 ? c
                 : KiConsentChoice.Cancel;
-
-        /// <summary>
-        /// Text einer Ausnahme für eine Meldung: bei bekannten Arten (Datei, Ablage, Netz, KI) ihre übersetzte Meldung, sonst nur die Art des
-        /// Fehlers; ein bekannter Schlüssel wird darin nie wiedergegeben.
-        /// </summary>
-        internal static string SafeMessage(Exception ex, string? secret)
-        {
-            string text = ex is FsException or IOException or UnauthorizedAccessException or CryptographicException or HttpRequestException
-                or KiBlockedException
-                ? ex.Message
-                : ex.GetType().Name;
-            return Scrub(text, secret);
-        }
-
-        static string Scrub(string text, string? secret)
-            => string.IsNullOrEmpty(secret) ? text : text.Replace(secret, @"…", StringComparison.Ordinal);
 
         // ---- Befehlspalette in Alltagssprache ----
 
@@ -113,7 +104,8 @@ namespace Aitri
 
         // ---- Gruppe „KI“ der Einstellungen ----
 
-        KiSettings IKiSettingsHost.Current() => (_rt.Services.Ki?.Settings ?? new KiSettings()).Clone();
+        /// <summary>Der zuletzt bearbeitete Stand (auch ungespeichert), sonst der geltende – als Kopie.</summary>
+        KiSettings IKiSettingsHost.Current() => (_kiEdited ?? _rt.Services.Ki?.Settings ?? new KiSettings()).Clone();
 
         /// <summary>Nur mit beschreibbarem Einstellungsort und lesbarer ki.json (sonst gingen Änderungen still verloren).</summary>
         bool IKiSettingsHost.CanSave
@@ -127,11 +119,26 @@ namespace Aitri
                 ids.ToDictionary(id => id, id => !string.IsNullOrEmpty(secrets.Get(KiService.KeyName(id))), StringComparer.Ordinal));
         }
 
-        void IKiSettingsHost.Changed(KiSettings snapshot) => _ = SaveKiAsync(snapshot);
+        /// <summary>
+        /// Ein bearbeiteter Stand: merken (das Fenster zeigt ihn auch nach Schließen und Öffnen), was einschränkt – Funktion aus oder umgestellt,
+        /// „jedes Mal fragen“, ein niedrigeres Limit, Anbieter entfernt oder mit anderem Ziel, „lokal“ aus – sofort an den Dienst geben, auch wenn
+        /// das Speichern danach scheitert, und speichern. Den ganzen Stand übernimmt der Dienst erst nach dem Speichern.
+        /// </summary>
+        void IKiSettingsHost.Changed(KiSettings snapshot)
+        {
+            _kiEdited = snapshot;
+            if (_rt.Services.Ki is { } ki && ki.Settings.RestrictedBy(snapshot) is { } restricted)
+            {
+                ki.UpdateSettings(restricted);
+                _ = Ki.RefreshAvailabilityAsync();
+            }
+            _ = SaveKiAsync(snapshot);
+        }
 
         /// <summary>
-        /// ki.json im Hintergrund (der Reihe nach mit den übrigen Einstellungsdateien); erst danach gilt der Stand für Anfragen und Verfügbarkeit.
-        /// Gescheitert (Meldung über <see cref="SettingsSaver.Failed"/>) oder von einem neueren Stand abgelöst: dieser Stand gilt nicht.
+        /// ki.json im Hintergrund (der Reihe nach mit den übrigen Einstellungsdateien); erst danach gilt der ganze Stand für Anfragen und
+        /// Verfügbarkeit – samt den Einschränkungen eines neueren, noch nicht gespeicherten Stands. Gescheitert (Meldung über
+        /// <see cref="SettingsSaver.Failed"/>) oder von einem neueren Stand abgelöst: es bleibt beim Geltenden (mit seinen Einschränkungen).
         /// </summary>
         async Task SaveKiAsync(KiSettings snapshot)
         {
@@ -143,7 +150,8 @@ namespace Aitri
                 saved = true;
             });
             if (!saved || _rt.Services.Ki is not { } ki) return;
-            ki.UpdateSettings(snapshot);
+            KiSettings next = _kiEdited == null || ReferenceEquals(snapshot, _kiEdited) ? snapshot : snapshot.RestrictedBy(_kiEdited) ?? snapshot;
+            ki.UpdateSettings(next);
             await Ki.RefreshAvailabilityAsync();
         }
 
@@ -158,7 +166,7 @@ namespace Aitri
                 // bewusst jede Ausnahme (Ablage, Schutz, Datei): Meldung ohne den Schlüssel, ins Protokoll nur die Art des Fehlers
                 Trace.TraceError(@"Schlüssel " + name + @": " + ex.GetType().Name);
                 Notify(L.F(key == null ? "Der Schlüssel ließ sich nicht löschen: {0}" : "Der Schlüssel ließ sich nicht speichern: {0}",
-                    SafeMessage(ex, key)), error: true);
+                    KiUi.SafeMessage(ex, key)), error: true);
                 ok = false;
             }
             await Ki.RefreshAvailabilityAsync();
@@ -182,14 +190,14 @@ namespace Aitri
                 try
                 {
                     string? result = await test(provider, secrets, model, ct).ConfigureAwait(false);
-                    return result == null ? null : Scrub(result, typedKey);
+                    return result == null ? null : KiUi.Scrub(result, typedKey);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
                     // bewusst jede Ausnahme: Ablage (Schutz, Datei), Netz, SDK – der Dialog zeigt sie als Meldung
                     Trace.TraceWarning(@"Verbindungstest: " + ex.GetType().Name);
-                    return L.F("Der Verbindungstest ist gescheitert: {0}", SafeMessage(ex, typedKey));
+                    return L.F("Der Verbindungstest ist gescheitert: {0}", KiUi.SafeMessage(ex, typedKey));
                 }
             }, ct);
         }

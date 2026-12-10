@@ -17,8 +17,11 @@
         <TextBox x:Name="UrlBox" Grid.Row="2" Grid.Column="1" />
         <Label x:Name="ModelLabel" Grid.Row="3" VerticalAlignment="Center" Content="{l:Tr '_Modell'}" />
         <TextBox x:Name="ModelBox" Grid.Row="3" Grid.Column="1" />
-        <CheckBox x:Name="LocalBox" Grid.Row="4" Grid.Column="1"
-                  Content="{l:Tr '_Lokal – die Daten verlassen den Rechner nicht'}" />
+        <StackPanel Grid.Row="4" Grid.Column="1" Spacing="2">
+          <CheckBox x:Name="LocalBox" Content="{l:Tr '_Lokal – die Daten verlassen den Rechner nicht'}" />
+          <TextBlock x:Name="LocalHint" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False"
+                     Text="{l:Tr '„Lokal“ geht nur mit einer Adresse in diesem Rechner oder im eigenen Netz: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 oder ein Name auf .local.'}" />
+        </StackPanel>
         <Label x:Name="KeyLabel" Grid.Row="5" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Schlüssel'}" />
         <StackPanel Grid.Row="5" Grid.Column="1" Spacing="4">
           <TextBox x:Name="KeyBox" PasswordChar="•" AutomationProperties.Name="{l:Tr 'Schlüssel'}" />
