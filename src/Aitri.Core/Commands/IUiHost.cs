@@ -72,6 +72,12 @@ namespace Aitri
         Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check);
 
         /// <summary>
+        /// Mehrfach-Umbenennen (Strg+M): Dialog mit Vorlage, Zähler, Suchen/Ersetzen und Vorschau für die Einträge (alle im selben Ordner, in
+        /// Panelreihenfolge). Liefert die bestätigte Vorschau ohne Konflikte (<see cref="RenameJob"/> setzt sie um), null = abgebrochen.
+        /// </summary>
+        Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items);
+
+        /// <summary>
         /// Rückgängig-Verlauf (<paramref name="recent"/>: neueste zuerst); schon zurückgenommene sind grau und nicht wählbar. Liefert die
         /// gewählte offene Aktion.
         /// </summary>

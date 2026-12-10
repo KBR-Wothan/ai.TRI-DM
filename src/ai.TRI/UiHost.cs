@@ -57,6 +57,23 @@ namespace Aitri
             => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate)) as string;
 
         /// <summary>
+        /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
+        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Liefert die bestätigte
+        /// Vorschau ohne Konflikte.
+        /// </summary>
+        public async Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
+        {
+            if (items.Count == 0) return null;
+            IFileSystem fs = _rt.Platform.Fs;
+            string dir = FsPath.Normalize(FsPath.Parent(items[0].Path) ?? items[0].Path);
+            var names = new HashSet<string>(_rt.Ws.Active.Active.View.AllNames(), fs.NameComparer);
+            bool Exists(string target)
+                => FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
+            var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store));
+            return await _window.ShowOverlayAsync(dialog) as IReadOnlyList<RenameRow>;
+        }
+
+        /// <summary>
         /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/>
         /// auf dem Thread-Pool (aufgezeichnet im Rückgängig-Journal); danach wird der Ordner neu gelesen und der Cursor auf den neuen Namen
         /// gesetzt (wenn das Panel noch dort steht). Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).

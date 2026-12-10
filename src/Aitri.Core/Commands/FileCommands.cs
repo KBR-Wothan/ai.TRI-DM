@@ -27,6 +27,7 @@ namespace Aitri
             Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true);
             Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true);
             Add(r, "file.rename", "Umbenennen", FilesCat, c => View(c).Current is { IsParent: false }, c => c.Ui.BeginInlineRenameAsync(), modifies: true);
+            Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
             Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync);
             Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
             Add(r, "queue.resumeAll", "Alle fortsetzen", QueueCat, c => AnyJob(c, j => j.PauseRequested), c => Sync(() => c.Services.Queue!.Resume(null)));
@@ -162,6 +163,39 @@ namespace Aitri
             if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
             await tab.RefreshAsync();
             tab.View.TrySelect(name);
+        }
+
+        // ---- Mehrfach-Umbenennen ----
+
+        /// <summary>
+        /// Markierte (sonst der Eintrag unter dem Cursor, nie „..“) in Panelreihenfolge: Dialog mit Vorschau, danach ein
+        /// <see cref="RenameJob"/> hinten in die Warteschlange (eine Rückgängig-Aktion für den ganzen Lauf). Ohne Einträge nur ein Hinweis.
+        /// </summary>
+        static async Task MultiRenameAsync(CommandContext c)
+        {
+            JobQueue? queue = c.Services.Queue;
+            if (queue == null) return;
+            IReadOnlyList<FileItem> items = View(c).MarkedOrCurrent();
+            if (items.Count == 0)
+            {
+                c.Ui.Notify(L.T("Nichts zum Umbenennen – erst Einträge markieren."));
+                return;
+            }
+            string dir = Tab(c).Path;
+            var renameItems = items.Select(i => new RenameItem(FsPath.Combine(dir, i.Entry.Name), i.Entry)).ToList();
+            IReadOnlyList<RenameRow>? rows = await c.Ui.AskMultiRenameAsync(renameItems);
+            if (rows == null) return;
+            RenameJob job;
+            try
+            {
+                job = new RenameJob(c.Platform, rows, c.Services.Undo);
+            }
+            catch (ArgumentException e)
+            {
+                c.Ui.Notify(e.Message, error: true);
+                return;
+            }
+            queue.Enqueue(job);
         }
 
         // ---- Öffnen ----
