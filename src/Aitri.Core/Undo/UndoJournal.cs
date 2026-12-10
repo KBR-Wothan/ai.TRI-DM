@@ -76,8 +76,15 @@ namespace Aitri
 
         void WriteLine(string line)
         {
-            using var fs = new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read);
-            byte[] b = Utf8.GetBytes(line + "\n");
+            using var fs = new FileStream(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+            bool needBreak = false;
+            if (fs.Length > 0)
+            {
+                fs.Seek(-1, SeekOrigin.End);
+                needBreak = fs.ReadByte() != '\n';   // abgeschnittene letzte Zeile: erst abschließen
+            }
+            fs.Seek(0, SeekOrigin.End);
+            byte[] b = Utf8.GetBytes((needBreak ? "\n" : "") + line + "\n");
             fs.Write(b, 0, b.Length);
             fs.Flush(true);
         }
@@ -92,9 +99,22 @@ namespace Aitri
                 if (Parse(lines[i]).Action != null && ++seen == KeepAfterCompact) { cut = i; break; }
             if (seen < KeepAfterCompact) return;   // zu wenige lesbare Aktionen: nichts löschen
             string tmp = _path + ".tmp";
-            File.WriteAllLines(tmp, lines.Skip(cut), Utf8);
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                byte[] b = Utf8.GetBytes(string.Concat(lines.Skip(cut).Select(l => l + "\n")));
+                fs.Write(b, 0, b.Length);
+                fs.Flush(true);
+            }
             File.Move(tmp, _path, true);
         }
+
+        static bool StepValid(UndoStep? s) => s != null && s.Kind switch
+        {
+            UndoStepKind.Renamed or UndoStepKind.Moved => !string.IsNullOrEmpty(s.From) && !string.IsNullOrEmpty(s.To),
+            UndoStepKind.Copied or UndoStepKind.Created => !string.IsNullOrEmpty(s.To),
+            UndoStepKind.Recycled => !string.IsNullOrEmpty(s.From),
+            _ => false
+        };
 
         static (UndoAction? Action, Guid? UndoneId) Parse(string line)
         {
@@ -107,7 +127,7 @@ namespace Aitri
                 if (root.TryGetProperty("undone", out var u))
                     return Guid.TryParse(u.GetString(), out var g) ? (null, g) : (null, null);
                 var a = root.Deserialize<UndoAction>(Json);
-                if (a == null || a.Id == Guid.Empty || a.Steps == null || a.Steps.Count == 0) return (null, null);
+                if (a == null || a.Id == Guid.Empty || a.Steps == null || a.Steps.Count == 0 || !a.Steps.All(StepValid)) return (null, null);
                 return (a, null);
             }
             catch (Exception e) when (e is JsonException || e is InvalidOperationException || e is FormatException)

@@ -29,7 +29,7 @@ namespace Aitri
                     if (sw.Elapsed >= timeout)
                         throw new IOException("Sperre nicht erhalten: " + lockPath, e);
                 }
-                Thread.Sleep(RetryMs);
+                Thread.Sleep(RetryMs / 5 + Random.Shared.Next(RetryMs - RetryMs / 5 + 1));   // 5–25 ms Jitter gegen Unfairness
             }
         }
 
