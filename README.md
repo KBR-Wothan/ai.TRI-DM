@@ -64,6 +64,8 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
 - **Rechtsklickmenü** aus den vorhandenen Befehlen, mit der geltenden Taste neben jedem Eintrag: auf einer Zeile, auf der freien Fläche,
   auf dem Spaltenkopf und auf einem Tab. Der Kopf des Menüs nennt den Namen bzw. „3 markierte Elemente“. Rechtsklick auf eine
   markierte Zeile wirkt auf alle Markierten, Rechtsklick auf eine nicht markierte Zeile nur auf diese eine – die Markierung bleibt.
+  Öffnen, Ansehen und Bearbeiten wirken immer nur auf die Cursorzeile (die Zeile, auf die geklickt wurde), auch wenn mehrere
+  markiert sind.
   **Änderung gegenüber 0.2.0:** Rechtsklick markiert nicht mehr (auch nicht beim Ziehen), sondern öffnet das Menü. Auf dem Mac öffnet
   Strg+Klick das Menü, markiert wird dort mit Cmd+Klick (wie im Finder). Per Tastatur: **Umschalt+F10** oder die **Kontextmenütaste**
   (Vorlage „Mac-tauglich“: Strg+Cmd+M). Ist der Eintrag beim Wählen nicht mehr da (die Liste hat sich inzwischen geändert), führt das Menü
@@ -71,8 +73,8 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
 - **Pfad kopieren** (Strg+Umschalt+C; Vorlage „Mac-tauglich“: Cmd+Alt+C): legt die vollständigen Pfade der markierten Einträge, sonst
   der Cursorzeile, sonst des Ordners in die Zwischenablage, einen je Zeile. Auch in der Befehlspalette und im Rechtsklickmenü.
 - **Adresszeile wie im Explorer:** Klick auf die freie Fläche rechts neben den Pfadteilen öffnet das Eingabefeld mit markiertem Pfad;
-  Rechtsklick bietet „Pfad kopieren“ und „Pfad bearbeiten“; **▾** ganz rechts (und der Befehl „Zuletzt besuchte Ordner“ in der
-  Befehlspalette) listet die zuletzt besuchten Ordner.
+  Rechtsklick bietet „Ordnerpfad kopieren“ (der Ordner, nicht die Auswahl) und „Pfad bearbeiten“; **▾** ganz rechts (und der
+  Befehl „Zuletzt besuchte Ordner“ in der Befehlspalette) listet die zuletzt besuchten Ordner.
 - **Befehlspalette mit Suchwörtern:** „löschen“ findet zuerst „In den Papierkorb“, danach „Endgültig löschen“; ebenso „Optionen“
   (Einstellungen), „Tastatur“ (Tastenbelegung) u. a. Gefährliche Befehle stehen bei gleichem Treffer hinter den harmlosen.
 - **Dialoge nennen, was betroffen ist:** Löschen und Kopieren zeigen die ersten Namen („… und 12 weitere“), die Zahl der Ordner und
@@ -326,8 +328,13 @@ meldet sie in ihrer Zeile und macht mit den übrigen weiter.
 ## Tastenübersicht (Vorlage „Commander“)
 
 Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1, Strg+2 und Strg+3 sind für die späteren Bereiche
-reserviert. In der Vorlage „Mac-tauglich“ sind die Tasten von Stand 2.1: Pfad kopieren Cmd+Alt+C, Rechtsklickmenü Strg+Cmd+M; von Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y,
-Bearbeiten Cmd+E, Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
+reserviert.
+
+Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
+
+- Stand 2.1: Pfad kopieren Cmd+Alt+C, Rechtsklickmenü Strg+Cmd+M.
+- Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y, Bearbeiten Cmd+E.
+- Stand 2: Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
 
 | Befehl | Taste |
 |---|---|
@@ -412,10 +419,11 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
 
 - `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk). Die Tests
   schicken nie eine echte Anfrage an einen KI-Anbieter.
-- `tools\shots.ps1` – Bildschirmfotos über das kopflose Rendern (hell/dunkel, Deutsch/Englisch) nach `%TEMP%\aitri-shots`: das
-  Hauptfenster mit Titelleiste und F-Tasten-Leiste, die Rechtsklickmenüs (Zeile, freie Fläche, Tab), das Infofenster, die Rückfrage
-  beim endgültigen Löschen mit Namen, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte, Muster aus Sprache, Namen aus dem Inhalt), die
-  Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem Senden und der Rückgängig-Verlauf.
+- `tools\shots.ps1` – Bildschirmfotos über das kopflose Rendern (hell/dunkel, Deutsch/Englisch) nach `%TEMP%\aitri-shots`:
+  das Hauptfenster mit Titelleiste und F-Tasten-Leiste, die Rechtsklickmenüs (Zeile, freie Fläche, Tab), das Infofenster,
+  die Rückfrage beim endgültigen Löschen mit Namen, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte,
+  Muster aus Sprache, Namen aus dem Inhalt), die Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem
+  Senden und der Rückgängig-Verlauf.
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
 

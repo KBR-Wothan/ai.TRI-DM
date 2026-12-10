@@ -178,6 +178,27 @@ namespace Aitri.Core.Tests
             Assert.Single(e.Ws.Right.Tabs);                                // die andere Seite bleibt
         }
 
+        /// <summary>M9: Duplizieren ist kein Besuch – der Besuchsverlauf (Schnellsprung) zählt den Ordner nicht noch einmal.</summary>
+        [Fact]
+        public async Task TabDuplicate_CountsNoVisit()
+        {
+            var e = await Setup();
+            VisitWiring.Attach(e.Ws, e.S.Visits, () => DateTime.UtcNow);
+            await e.Ws.Left.Active.NavigateAsync(P("L", "sub"));
+            int before = e.S.Visits.All.Single(v => v.Path == FsPath.Normalize(P("L", "sub"))).Count;
+
+            Assert.True(await e.R.ExecuteAsync("tab.duplicate", e.Context()));
+            await Settle(e);
+            Assert.Equal(2, e.Ws.Left.Tabs.Count);
+            Assert.Equal(P("L", "sub"), e.Ws.Left.Active.Path);
+            Assert.Equal(before, e.S.Visits.All.Single(v => v.Path == FsPath.Normalize(P("L", "sub"))).Count);
+
+            // die Kopie zählt danach wie jeder Tab
+            await e.Ws.Left.Active.NavigateAsync(P("L"));
+            await e.Ws.Left.Active.NavigateAsync(P("L", "sub"));
+            Assert.Equal(before + 1, e.S.Visits.All.Single(v => v.Path == FsPath.Normalize(P("L", "sub"))).Count);
+        }
+
         [Fact]
         public async Task TabCloseOthers_KeepsActive()
         {
