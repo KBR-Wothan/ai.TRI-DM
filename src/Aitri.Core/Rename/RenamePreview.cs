@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Aitri
+{
+    /// <summary>Ein Eintrag, der umbenannt werden soll: vollständiger Pfad und seine Angaben (Art, Änderungszeit).</summary>
+    public sealed record RenameItem(string Path, FileEntry Entry);
+
+    /// <summary>
+    /// Unchanged: neuer Name = alter Name. Ok: wird umbenannt. Invalid: Name unzulässig (oder Vorlage/Suchausdruck fehlerhaft).
+    /// Duplicate: eine andere Zeile will denselben Namen. Exists: den Namen hat schon ein Eintrag, der nicht mit umbenannt wird.
+    /// </summary>
+    public enum RenameState { Unchanged, Ok, Invalid, Duplicate, Exists }
+
+    /// <summary>Eine Zeile der Vorschau: Eintrag, neuer Name, Zustand und – bei Konflikten – die übersetzte Meldung.</summary>
+    public sealed record RenameRow(RenameItem Item, string NewName, RenameState State, string? Message);
+
+    /// <summary>
+    /// Vorschau des Mehrfach-Umbenennens: berechnet je Eintrag den neuen Namen und prüft auf Konflikte. Reine Rechnung, liest nichts vom
+    /// Datenträger.
+    /// <list type="number">
+    /// <item>Neuer Name: Namens- und Endungsvorlage (<see cref="RenameTemplate"/>) → Suchen/Ersetzen (nur im Namensteil) → Groß-/Kleinschreibung
+    /// (Name und Endung getrennt) → Name + „.“ + Endung (leere Endung: ohne Punkt). Ordner haben keine Endung (<c>[N]</c> = ganzer Name,
+    /// <c>[E]</c> leer), Dateien die nach dem letzten Punkt (nicht bei „.gitignore“). Der Zähler <c>[C]</c> folgt der Reihenfolge der Einträge.
+    /// Von Hand gesetzte Namen (<c>overrides</c>: Pfad → Name) gelten genau so.</item>
+    /// <item>Zustände: <see cref="RenameState.Invalid"/> (<see cref="IFileSystem.ValidateName"/>, leer, Pfad statt Name),
+    /// <see cref="RenameState.Duplicate"/> (gleicher Zielpfad nach <see cref="IFileSystem.NameComparer"/>, auch mit einer Zeile, die ihren Namen
+    /// behält), <see cref="RenameState.Exists"/> (<c>existsInFolder</c> meldet den Zielpfad und er gehört keiner umbenannten Zeile – Tausch und
+    /// Ringe sind also kein Konflikt). Nur andere Groß-/Kleinschreibung ist Ok.</item>
+    /// </list>
+    /// Eine fehlerhafte Vorlage oder ein ungültiger regulärer Ausdruck macht alle Zeilen ungültig (mit dieser Meldung).
+    /// </summary>
+    public static class RenamePreview
+    {
+        static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
+        /// <param name="existsInFolder">Bekommt den Zielpfad (Ordner der Zeile + neuer Name): gibt es ihn dort schon? Liefert der Aufrufer, z. B.
+        /// aus der Liste des Panels.</param>
+        /// <param name="overrides">Pfad → von Hand gesetzter Name.</param>
+        public static IReadOnlyList<RenameRow> Build(IReadOnlyList<RenameItem> items, RenameOptions o, IFileSystem fs,
+            Func<string, bool> existsInFolder, IReadOnlyDictionary<string, string>? overrides = null)
+        {
+            int n = items.Count;
+            var names = new string[n];
+            for (int i = 0; i < n; i++)
+                names[i] = overrides != null && overrides.TryGetValue(items[i].Path, out string? manual) ? manual ?? "" : FsPath.Name(items[i].Path);
+
+            string? broken = Prepare(o, out RenameTemplate? nameTemplate, out RenameTemplate? extTemplate, out Regex? regex);
+            if (broken != null) return items.Select((it, i) => new RenameRow(it, names[i], RenameState.Invalid, broken)).ToArray();
+
+            // 1. neue Namen
+            var messages = new string?[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (overrides != null && overrides.ContainsKey(items[i].Path)) continue;
+                try
+                {
+                    names[i] = Compose(items[i], i, o, nameTemplate!, extTemplate!, regex);
+                }
+                catch (FormatException e)
+                {
+                    messages[i] = L.F("Ungültiges Format für Datum oder Zeit: {0}", e.Message);
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    messages[i] = L.T("Der reguläre Ausdruck braucht zu lange");
+                }
+            }
+
+            // 2. Zustände: ungültig
+            var states = new RenameState[n];
+            var targets = new string[n];
+            var renamedFrom = new HashSet<string>(fs.NameComparer);
+            for (int i = 0; i < n; i++)
+            {
+                string old = FsPath.Name(items[i].Path);
+                bool changed = !string.Equals(old, names[i], StringComparison.Ordinal);
+                string? dir = FsPath.Parent(items[i].Path);
+                if (messages[i] == null && changed)
+                    messages[i] = dir == null ? L.T("Ein Laufwerk kann nicht umbenannt werden.") : FileOps.CheckName(fs, names[i]);
+                states[i] = messages[i] != null ? RenameState.Invalid : changed ? RenameState.Ok : RenameState.Unchanged;
+                targets[i] = FsPath.Normalize(dir == null ? items[i].Path : FsPath.Combine(dir, names[i]));
+                if (changed) renamedFrom.Add(FsPath.Normalize(items[i].Path));
+            }
+
+            // doppelt: gleicher Zielpfad in mehreren Zeilen (auch einer, die ihren Namen behält)
+            foreach (var group in Enumerable.Range(0, n).Where(i => states[i] != RenameState.Invalid).GroupBy(i => targets[i], fs.NameComparer))
+            {
+                if (group.Count() < 2) continue;
+                foreach (int i in group)
+                {
+                    states[i] = RenameState.Duplicate;
+                    messages[i] = L.T("Gleicher neuer Name wie in einer anderen Zeile");
+                }
+            }
+
+            // vorhanden: das Ziel gibt es im Ordner, und es wird nicht selbst umbenannt (nur Groß-/Kleinschreibung: es ist der Eintrag selbst)
+            for (int i = 0; i < n; i++)
+            {
+                if (states[i] != RenameState.Ok || fs.NameComparer.Equals(targets[i], FsPath.Normalize(items[i].Path))) continue;
+                if (!renamedFrom.Contains(targets[i]) && existsInFolder(FsPath.Combine(FsPath.Parent(items[i].Path)!, names[i])))
+                {
+                    states[i] = RenameState.Exists;
+                    messages[i] = L.F("„{0}“ gibt es hier schon.", names[i]);
+                }
+            }
+
+            var rows = new RenameRow[n];
+            for (int i = 0; i < n; i++) rows[i] = new RenameRow(items[i], names[i], states[i], messages[i]);
+            return rows;
+        }
+
+        /// <summary>Prüft Vorlagen und Suchausdruck einmal für alle Zeilen; null = in Ordnung, sonst die Meldung.</summary>
+        static string? Prepare(RenameOptions o, out RenameTemplate? name, out RenameTemplate? ext, out Regex? regex)
+        {
+            name = ext = null;
+            regex = null;
+            try
+            {
+                name = RenameTemplate.Parse(o.NameTemplate ?? "");
+                ext = RenameTemplate.Parse(o.ExtTemplate ?? "");
+            }
+            catch (FormatException e)
+            {
+                return e.Message;
+            }
+            if (!o.UseRegex || string.IsNullOrEmpty(o.Search)) return null;
+            try
+            {
+                var options = RegexOptions.CultureInvariant | (o.MatchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
+                regex = new Regex(o.Search, options, RegexTimeout);
+                return null;
+            }
+            catch (ArgumentException e)
+            {
+                return L.F("Ungültiger regulärer Ausdruck: {0}", e.Message);
+            }
+        }
+
+        /// <summary>Neuer Name einer Zeile nach Vorlage, Suchen/Ersetzen und Schreibweise.</summary>
+        static string Compose(RenameItem item, int position, RenameOptions o, RenameTemplate nameTemplate, RenameTemplate extTemplate, Regex? regex)
+        {
+            string old = FsPath.Name(item.Path);
+            int dot = item.Entry.IsDir ? -1 : old.LastIndexOf('.');
+            bool hasExt = dot > 0 && dot < old.Length - 1;
+            long counter = o.CounterStart + (long)position * o.CounterStep;
+            int digits = Math.Clamp(o.CounterDigits, 1, 20);
+            var values = new RenameTemplate.Values(
+                hasExt ? old.Substring(0, dot) : old,
+                hasExt ? old.Substring(dot + 1) : "",
+                counter.ToString("D" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture),
+                DateTime.SpecifyKind(item.Entry.ModifiedUtc, DateTimeKind.Utc).ToLocalTime(),
+                o.DateFormat ?? "",
+                o.TimeFormat ?? "");
+
+            string name = nameTemplate.Expand(values), ext = extTemplate.Expand(values);
+            if (regex != null) name = regex.Replace(name, o.Replace ?? "");
+            else if (!string.IsNullOrEmpty(o.Search))
+                name = name.Replace(o.Search, o.Replace ?? "", o.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            name = ApplyCase(name, o.Case);
+            ext = ApplyCase(ext, o.Case);
+            return ext.Length == 0 ? name : name + "." + ext;
+        }
+
+        static string ApplyCase(string s, CaseMode mode) => mode switch
+        {
+            CaseMode.Upper => s.ToUpperInvariant(),
+            CaseMode.Lower => s.ToLowerInvariant(),
+            CaseMode.FirstUpper => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant(),
+            _ => s,
+        };
+    }
+}

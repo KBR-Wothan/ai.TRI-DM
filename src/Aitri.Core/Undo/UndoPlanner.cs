@@ -23,7 +23,9 @@ namespace Aitri
     /// hinterließen (so gehen auch Ketten und Tausch über Zwischennamen durch):
     /// <list type="bullet">
     /// <item>Renamed/Moved: am Zielort liegt der Eintrag mit gleichem Stempel (<see cref="FileStamp.Matches"/>), der Ursprungsort ist frei
-    /// (nur Groß-/Kleinschreibung: es ist derselbe Eintrag).</item>
+    /// (nur Groß-/Kleinschreibung: es ist derselbe Eintrag). Alle Renamed-Schritte einer Aktion gehen gemeinsam zurück (wie im Auftrag über
+    /// <see cref="RenameBatch"/>, an der Stelle des letzten): ihr Ursprungsort darf auch belegt sein, wenn er das Ziel eines anderen
+    /// Renamed-Schritts derselben Aktion ist – er wird im selben Lauf frei (Tausch, Ringe).</item>
     /// <item>Copied/Created: der Eintrag liegt mit gleichem Stempel da und kann in den Papierkorb (<see cref="IShell.CanRecycle"/>) –
     /// endgültig gelöscht wird bei einer Rücknahme nie.</item>
     /// <item>Recycled: der Originalpfad ist frei und das Element liegt noch im Papierkorb (<see cref="IShell.CanRestoreFromRecycleBin"/>).</item>
@@ -45,11 +47,56 @@ namespace Aitri
         {
             var problems = new List<UndoProblem>();
             var state = new State(p.Fs);
+            bool renamesChecked = false;
             for (int i = a.Steps.Count - 1; i >= 0; i--)
             {
+                if (a.Steps[i].Kind == UndoStepKind.Renamed)
+                {
+                    if (!renamesChecked) problems.AddRange(CheckRenames(p.Fs, state, a.Steps.Where(s => s.Kind == UndoStepKind.Renamed).ToArray()));
+                    renamesChecked = true;
+                    continue;
+                }
                 UndoProblem? problem = CheckStep(p, state, a.Steps[i]);
                 if (problem != null) problems.Add(problem);
             }
+            return problems;
+        }
+
+        /// <summary>
+        /// Alle Renamed-Schritte einer Aktion als ein Lauf: erst jeden gegen den Zustand davor prüfen (ein belegter Ursprungsort ist kein
+        /// Problem, wenn er Ziel eines anderen dieser Schritte ist), dann alle Ziele freigeben und alle Ursprungsorte belegen.
+        /// </summary>
+        static IReadOnlyList<UndoProblem> CheckRenames(IFileSystem fs, State state, IReadOnlyList<UndoStep> steps)
+        {
+            var problems = new List<UndoProblem>();
+            var freed = new HashSet<string>(steps.Select(s => FsPath.Normalize(s.To)), fs.NameComparer);
+            var ok = new List<(UndoStep Step, FileStamp Stamp)>();
+            foreach (UndoStep s in steps)
+            {
+                if (CheckPresent(state, s) is { } missing)
+                {
+                    problems.Add(missing);
+                    continue;
+                }
+                // nur andere Groß-/Kleinschreibung: der Ursprungsort ist der Eintrag selbst
+                if (!fs.NameComparer.Equals(FsPath.Normalize(s.From), FsPath.Normalize(s.To)))
+                {
+                    bool? occupied = state.Look(s.From, out string? unreadable);
+                    if (occupied is null)
+                    {
+                        problems.Add(new UndoProblem(s.From, unreadable!));
+                        continue;
+                    }
+                    if (occupied == true && !freed.Contains(FsPath.Normalize(s.From)))
+                    {
+                        problems.Add(new UndoProblem(s.From, L.T("Ursprungsort ist belegt")));
+                        continue;
+                    }
+                }
+                ok.Add((s, state.StampOf(s.To)));
+            }
+            foreach (var (s, _) in ok) state.Free(s.To);
+            foreach (var (s, stamp) in ok) state.Occupy(s.From, stamp);
             return problems;
         }
 
@@ -58,7 +105,6 @@ namespace Aitri
             IFileSystem fs = p.Fs;
             switch (s.Kind)
             {
-                case UndoStepKind.Renamed:
                 case UndoStepKind.Moved:
                 {
                     if (CheckPresent(state, s) is { } missing) return missing;
