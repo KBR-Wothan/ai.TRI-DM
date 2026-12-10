@@ -496,3 +496,17 @@
 814	Unsupported image format
 815	Image too large to show ({0} × {1} pixels)
 816	Image too large to show (over {0})
+817	No AI provider is set up for this function.
+818	Nothing is sent to the AI without consent.
+819	The monthly limit for AI requests has been reached.
+820	No consent is stored for this job – nothing was sent.
+821	Sent to {0}: {1}
+822	does not leave this computer
+823	file names
+824	file list
+825	file content (text)
+826	page images
+827	entered sentence
+828	naming hints
+829	no data
+830	The broken usage file could not be backed up: 

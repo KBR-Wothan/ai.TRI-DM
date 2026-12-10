@@ -1,0 +1,204 @@
+using System;
+using System.IO;
+using Xunit;
+
+namespace Aitri.Core.Tests
+{
+    public class KiGateTests : IDisposable
+    {
+        readonly string _dir = Path.Combine(Path.GetTempPath(), "aitri-test-" + Guid.NewGuid().ToString("N"));
+
+        public KiGateTests() => Directory.CreateDirectory(_dir);
+
+        public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+        static KiSettings Settings(bool askEveryTime = false, decimal? limit = null) => new()
+        {
+            Providers =
+            {
+                new KiProviderConfig { Id = "claude", Name = "Claude (Anthropic)", Kind = KiProviderKind.Anthropic },
+                new KiProviderConfig { Id = "ollama", Name = "Ollama", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "http://localhost:11434/v1", IsLocal = true },
+            },
+            Routes =
+            {
+                [KiFeature.Pattern] = new KiRoute { ProviderId = "claude", AskEveryTime = askEveryTime },
+                [KiFeature.Palette] = new KiRoute { ProviderId = "claude" },
+            },
+            MonthlyLimitUsd = limit,
+        };
+
+        SettingsStore Store() => new(new SettingsPlace(_dir, false, true, null));
+
+        KiUsageLedger Ledger() => new(_dir);
+
+        KiGate Gate(KiSettings s) => new(s, Store(), Ledger());
+
+        static KiConsent Consent(KiData sends, string provider = "claude", string? job = null, KiFeature f = KiFeature.Pattern)
+            => new(f, provider, sends, DateTime.UtcNow, job);
+
+        [Fact]
+        public void Gate_NoConsent_NeedsConsent()
+        {
+            var g = Gate(Settings());
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.None, true, null));
+            // keine Route: nicht eingerichtet
+            Assert.Equal(KiGateResult.NotConfigured, g.Check(KiFeature.NameFromContent, KiData.Content, true, null));
+        }
+
+        [Fact]
+        public void Gate_Confirmed_Allowed()
+        {
+            var s = Settings();
+            var g = Gate(s);
+            g.Confirm(Consent(KiData.Names | KiData.Sentence));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names | KiData.Sentence, true, null));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Sentence, true, null));   // weniger Daten: gedeckt
+            // je Funktion: die andere Funktion fragt weiter
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Palette, KiData.Sentence, true, null));
+
+            // gespeichert in ki-consent.json: ein neuer Wächter (anderer Prozess) kennt die Zustimmung
+            Assert.True(File.Exists(Path.Combine(_dir, KiGate.ConsentFile)));
+            Assert.Equal(KiGateResult.Allowed, Gate(s).Check(KiFeature.Pattern, KiData.Names, true, null));
+
+            // eine zweite Zustimmung derselben Funktion erweitert die erste, statt sie zu ersetzen
+            g.Confirm(Consent(KiData.Content));
+            Assert.Equal(KiGateResult.Allowed, Gate(s).Check(KiFeature.Pattern, KiData.Names | KiData.Content, true, null));
+
+            g.Revoke(KiFeature.Pattern, null);
+            Assert.Equal(KiGateResult.NeedsConsent, Gate(s).Check(KiFeature.Pattern, KiData.Names, true, null));
+        }
+
+        [Fact]
+        public void Gate_ExtendedData_NeedsConsentAgain()
+        {
+            var g = Gate(Settings());
+            g.Confirm(Consent(KiData.Names));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names | KiData.Content, true, null));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Images, true, null));
+        }
+
+        [Fact]
+        public void Gate_OtherProvider_NeedsConsentAgain()
+        {
+            var s = Settings();
+            var g = Gate(s);
+            g.Confirm(Consent(KiData.Names));
+            s.Routes[KiFeature.Pattern].ProviderId = "ollama";
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            s.Routes[KiFeature.Pattern].ProviderId = "claude";
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            // Route auf einen Anbieter, den es nicht (mehr) gibt
+            s.Routes[KiFeature.Pattern].ProviderId = "weg";
+            Assert.Equal(KiGateResult.NotConfigured, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+        }
+
+        [Fact]
+        public void Gate_AskEveryTime()
+        {
+            var g = Gate(Settings(askEveryTime: true));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            g.Confirm(Consent(KiData.Names));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+        }
+
+        [Fact]
+        public void Gate_NonInteractive_WithoutJobConsent_Denied()
+        {
+            var g = Gate(Settings());
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, null));
+            // eine Zustimmung im Fenster gilt nicht für Läufe ohne Fenster
+            g.Confirm(Consent(KiData.Names));
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, null));
+            // die Zustimmung eines anderen Auftrags auch nicht
+            g.Confirm(Consent(KiData.Names, job: "job-b"));
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+        }
+
+        [Fact]
+        public void Gate_NonInteractive_WithJobConsent_Allowed()
+        {
+            var s = Settings(askEveryTime: true);   // „jedes Mal fragen“ gilt im Fenster; der Auftrag ist ausdrücklich vorab erlaubt
+            var g = Gate(s);
+            g.Confirm(Consent(KiData.Content | KiData.Hints, job: "job-a"));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Content | KiData.Hints, false, "job-a"));
+            // ein späterer Prozess ohne Fenster liest die Zustimmung aus der Datei
+            Assert.Equal(KiGateResult.Allowed, Gate(s).Check(KiFeature.Pattern, KiData.Content, false, "job-a"));
+            // mehr Datenarten als zugestimmt: nicht senden
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Content | KiData.Images, false, "job-a"));
+            // anderer Anbieter: nicht senden
+            s.Routes[KiFeature.Pattern].ProviderId = "ollama";
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Content, false, "job-a"));
+            s.Routes[KiFeature.Pattern].ProviderId = "claude";
+            // die Job-Zustimmung erlaubt nichts im Fenster ohne diesen Auftrag
+            Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Content, true, null));
+
+            // im Fenster (anderer Prozess) widerrufen: der laufende Auftrag sieht es bei der nächsten Prüfung
+            Gate(s).Revoke(KiFeature.Pattern, "job-a");
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Content, false, "job-a"));
+            Assert.Equal(KiGateResult.Denied, Gate(s).Check(KiFeature.Pattern, KiData.Content, false, "job-a"));
+        }
+
+        [Fact]
+        public void Gate_BrokenConsentFile_KeptOnce_AsksAgain()
+        {
+            File.WriteAllText(Path.Combine(_dir, KiGate.ConsentFile), "[ kaputt");
+            var g = Gate(Settings());
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.Equal(KiGateResult.NeedsConsent, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+                Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            }
+            // genau eine Sicherung, nicht eine je Prüfung
+            Assert.Single(Directory.GetFiles(_dir, "ki-consent.defekt*.json"));
+
+            g.Confirm(Consent(KiData.Names));
+            Assert.Equal(KiGateResult.Allowed, Gate(Settings()).Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Single(Directory.GetFiles(_dir, "ki-consent.defekt*.json"));
+        }
+
+        [Fact]
+        public void Gate_LimitReached()
+        {
+            var s = Settings(limit: 1.00m);
+            var g = Gate(s);
+            g.Confirm(Consent(KiData.Names));
+            g.Confirm(Consent(KiData.Names, job: "job-a"));
+            var ledger = Ledger();
+            ledger.Add("claude", "claude-opus-5-5", new KiUsage(100_000, 0, 0), 0.40m);
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+
+            ledger.Add("claude", "claude-opus-5-5", new KiUsage(150_000, 0, 0), 0.60m);   // zusammen 1,00 = Limit
+            Assert.Equal(KiGateResult.LimitReached, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.LimitReached, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            // erreicht und ohne Zustimmung: im Fenster zuerst das Limit (die Rückfrage zeigt beides), ohne Fenster bleibt es abgelehnt
+            Assert.Equal(KiGateResult.LimitReached, g.Check(KiFeature.Palette, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Denied, g.Check(KiFeature.Palette, KiData.Names, false, "job-b"));
+
+            // lokale Modelle kosten nichts: für sie gilt das Limit nicht
+            s.Routes[KiFeature.Pattern].ProviderId = "ollama";
+            g.Confirm(Consent(KiData.Names, provider: "ollama"));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+
+            // ohne Limit: nie erreicht
+            s.Routes[KiFeature.Pattern].ProviderId = "claude";
+            s.MonthlyLimitUsd = null;
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+        }
+
+        [Fact]
+        public void Gate_CannotSave_KeepsConsentForSession_WritesNothing()
+        {
+            var place = new SettingsPlace(_dir, false, false, null);
+            var g = new KiGate(Settings(), new SettingsStore(place), Ledger());
+            g.Confirm(Consent(KiData.Names));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.False(File.Exists(Path.Combine(_dir, KiGate.ConsentFile)));
+        }
+    }
+}
