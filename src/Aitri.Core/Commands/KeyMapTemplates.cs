@@ -8,7 +8,7 @@ namespace Aitri
     /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
     /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
-    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+Y/E/F/Z, Cmd+Alt+Y, Cmd+Umschalt+R.
+    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+Y/E/F, Cmd+Alt+Y, Cmd+Umschalt+R.
     /// </para>
     /// </summary>
     public static class KeyMapTemplates
@@ -73,6 +73,7 @@ file.deletePermanent Shift+F8, Shift+Delete
 file.mkdir          F7
 file.newFile        Shift+F4
 file.rename         F2, Shift+F6
+undo.last           Ctrl+Z
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -131,6 +132,7 @@ file.deletePermanent Meta+Alt+Back
 file.mkdir          Meta+Shift+N
 file.newFile        Meta+Alt+N
 file.rename         Enter, Meta+R
+undo.last           Meta+Z
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

@@ -18,6 +18,8 @@ namespace Aitri.Platform.Windows
 
         public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => WinRecycleBin.Restore(originalPath, recycledAfterUtc);
 
+        public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => WinRecycleBin.CanRestore(originalPath, recycledAfterUtc);
+
         public void OpenWithDefault(string path) => Start(new ProcessStartInfo(path) { UseShellExecute = true }, path);
 
         const int ErrorNoAssociation = 1155;

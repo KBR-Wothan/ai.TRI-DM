@@ -93,6 +93,7 @@ namespace Aitri.Tests
 
             public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
                 => throw new NotSupportedException("hier landet nichts im echten Papierkorb");
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
 
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");

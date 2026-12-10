@@ -164,6 +164,7 @@ namespace Aitri.Core.Tests
         public bool CanRecycle(string path) => false;
         public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
         public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException();
+        public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
         /// <summary>Mit dem Standardprogramm geöffnete Pfade.</summary>
         public List<string> Opened { get; } = new();
         /// <summary>Gesetzt: das Öffnen wartet darauf (höchstens 5 s) – wie ShellExecute bei einer Datei auf einem hängenden Netzlaufwerk.</summary>

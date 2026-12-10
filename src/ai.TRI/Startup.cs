@@ -54,6 +54,7 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
+            UndoCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste

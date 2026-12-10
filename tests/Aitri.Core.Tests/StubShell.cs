@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Aitri.Core.Tests
 {
     /// <summary>
-    /// Shell für Lösch- und Befehlstests: reicht an eine echte Shell durch, aber Papierkorb-Fähigkeit und Papierkorb lassen sich
-    /// festlegen und werden aufgezeichnet (so landet in Tests nichts im echten Papierkorb); Terminal und Standardprogramm werden nur
-    /// aufgezeichnet, nie gestartet.
+    /// Shell für Lösch- und Befehlstests: reicht an eine echte Shell durch, aber Papierkorb-Fähigkeit, Papierkorb und Zurückholen lassen
+    /// sich festlegen, der Papierkorb wird aufgezeichnet (so landet in Tests nichts im echten Papierkorb); Terminal und Standardprogramm
+    /// werden nur aufgezeichnet, nie gestartet.
     /// </summary>
     public sealed class StubShell(IShell inner) : IShell
     {
@@ -33,7 +33,17 @@ namespace Aitri.Core.Tests
             return RecycleFunc != null ? RecycleFunc(paths) : inner.Recycle(paths);
         }
 
-        public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => inner.RestoreFromRecycleBin(originalPath, recycledAfterUtc);
+        /// <summary>Ersatz für das Zurückholen aus dem Papierkorb; Standard: an die echte Shell durchreichen.</summary>
+        public Func<string, DateTime, RecycleFailure?>? RestoreFunc { get; set; }
+
+        /// <summary>Ersatz für die Prüfung, ob sich etwas zurückholen ließe; Standard: an die echte Shell durchreichen.</summary>
+        public Func<string, DateTime, bool>? CanRestoreFunc { get; set; }
+
+        public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
+            => RestoreFunc != null ? RestoreFunc(originalPath, recycledAfterUtc) : inner.RestoreFromRecycleBin(originalPath, recycledAfterUtc);
+
+        public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
+            => CanRestoreFunc != null ? CanRestoreFunc(originalPath, recycledAfterUtc) : inner.CanRestoreFromRecycleBin(originalPath, recycledAfterUtc);
 
         /// <summary>Mit dem Standardprogramm „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
         public List<string> Opened { get; } = new();

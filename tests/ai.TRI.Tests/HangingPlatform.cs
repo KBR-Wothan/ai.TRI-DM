@@ -95,6 +95,7 @@ namespace Aitri.Tests
             public bool CanRecycle(string path) => inner.CanRecycle(path);
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => inner.Recycle(paths);
             public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => inner.RestoreFromRecycleBin(originalPath, recycledAfterUtc);
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => inner.CanRestoreFromRecycleBin(originalPath, recycledAfterUtc);
             public void OpenWithDefault(string path) => inner.OpenWithDefault(path);
             public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");

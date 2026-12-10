@@ -29,6 +29,8 @@ namespace Aitri.Tests
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) => None<CopyRequest>(nameof(AskCopyAsync));
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle) { Calls.Add(nameof(ConfirmDeleteAsync)); return Task.FromResult(false); }
         public Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate) => None<string>(nameof(AskNameAsync));
+        public Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check) { Calls.Add(nameof(ConfirmUndoAsync)); return Task.FromResult(false); }
+        public Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent) => None<UndoAction>(nameof(PickUndoAsync));
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault) { Calls.Add(nameof(ConfirmAsync)); return Task.FromResult(false); }
         public Task QuitAsync() => Done(nameof(QuitAsync));

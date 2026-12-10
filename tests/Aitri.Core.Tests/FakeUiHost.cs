@@ -74,6 +74,30 @@ namespace Aitri.Core.Tests
             return Task.FromResult(ConfirmResult);
         }
 
+        /// <summary>Rückfragen vor dem Rückgängigmachen (Aktion, Ergebnis der Vorprüfung).</summary>
+        public List<(UndoAction Action, UndoCheck Check)> UndoConfirms { get; } = new();
+        /// <summary>Antwort auf die Rückfrage vor dem Rückgängigmachen (gilt nur, wenn die Vorprüfung nichts fand); Standard: ja.</summary>
+        public bool ConfirmUndoResult { get; set; } = true;
+
+        public Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check)
+        {
+            Calls.Add(nameof(ConfirmUndoAsync));
+            UndoConfirms.Add((a, check));
+            return Task.FromResult(ConfirmUndoResult && check.CanUndo);
+        }
+
+        /// <summary>Gezeigte Verläufe (neueste zuerst).</summary>
+        public List<IReadOnlyList<(UndoAction Action, bool Undone)>> UndoPicks { get; } = new();
+        /// <summary>Im Verlauf gewählte Aktion; null = abgebrochen.</summary>
+        public UndoAction? PickUndoResult { get; set; }
+
+        public Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent)
+        {
+            Calls.Add(nameof(PickUndoAsync));
+            UndoPicks.Add(recent);
+            return Task.FromResult(PickUndoResult);
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
