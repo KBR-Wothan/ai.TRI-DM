@@ -110,7 +110,7 @@ namespace Aitri
 
         /// <summary>
         /// Satz für die Rückfrage: welche Datenarten an welchen Anbieter gehen, z. B. „An Claude (Anthropic) gehen: Dateinamen, eingegebener Satz“;
-        /// bei lokalen Anbietern mit „– verlässt den Rechner nicht“.
+        /// bei lokalen Anbietern (<see cref="KiProviderConfig.StaysLocal"/>) mit „– verlässt den Rechner nicht“.
         /// </summary>
         public string DescribeSend(KiFeature f, KiData sends)
             => Settings.Resolve(f) is { } r ? Describe(r.Provider, sends) : L.T("Für diese Funktion ist kein KI-Anbieter eingerichtet.");
@@ -119,7 +119,7 @@ namespace Aitri
         {
             string name = string.IsNullOrWhiteSpace(provider.Name) ? provider.Id : provider.Name;
             string text = L.F("An {0} gehen: {1}", name, DataNames(sends));
-            return provider.IsLocal ? text + " – " + L.T("verlässt den Rechner nicht") : text;
+            return provider.StaysLocal() ? text + " – " + L.T("verlässt den Rechner nicht") : text;
         }
 
         static string DataNames(KiData d)
@@ -184,6 +184,16 @@ namespace Aitri
             KiResult res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
             Book(s, provider.Id, string.IsNullOrEmpty(res.Model) ? model : res.Model, res.Usage ?? new KiUsage(0, 0, 0));
             return res;
+        }
+
+        /// <summary>
+        /// Bucht den Verbrauch eines Verbindungstests (<see cref="IKiProvider.TestAsync"/>, der diesen Dienst absichtlich umgeht – er kostet
+        /// aber auch) mit den Preisen der geltenden Einstellungen. Liest und schreibt eine Datei: nicht auf dem UI-Thread.
+        /// </summary>
+        public void BookTest(string providerId, string model, KiUsage u)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(providerId);
+            Book(Settings, providerId, model, u ?? new KiUsage(0, 0, 0));
         }
 
         /// <summary>

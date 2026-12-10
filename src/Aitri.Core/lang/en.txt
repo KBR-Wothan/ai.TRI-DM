@@ -582,7 +582,6 @@
 901	The AI request failed: {0}
 902	The key could not be deleted: {0}
 903	The key could not be saved: {0}
-904	The AI settings could not be saved: {0}
 905	Send data to the AI?
 906	Do _not ask again for this function
 907	_Send
@@ -645,3 +644,5 @@
 964	name contains “{0}”
 965	from {0}
 966	until {0}
+967	The AI settings could not be saved: {0} – restrictions (function off, ask every time, limit, provider removed) apply anyway; everything else only once saved.
+968	“Local” is only possible with an address on this computer or in your own network: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 or a name ending in .local.

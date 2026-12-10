@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -132,7 +133,9 @@ namespace Aitri
                         break;
                     case KiGateResult.NeedsConsent or KiGateResult.LimitReached when check.ProviderId is { } provider:
                         Busy(false);
-                        KiConsentChoice choice = await _ui.ConfirmKiSendAsync(r.Feature, r.Sends, check.Description, check.Limit, !check.AskEveryTime);
+                        // „nicht mehr fragen“ nur, wo die Zustimmung auch gespeichert werden kann (sonst gälte sie nur scheinbar)
+                        bool canRemember = !check.AskEveryTime && ki.Gate.CanSave;
+                        KiConsentChoice choice = await _ui.ConfirmKiSendAsync(r.Feature, r.Sends, check.Description, check.Limit, canRemember);
                         if (choice == KiConsentChoice.Cancel) return null;
                         ct.ThrowIfCancellationRequested();
                         Busy(true);
@@ -161,9 +164,10 @@ namespace Aitri
             }
             catch (Exception ex)
             {
-                // bewusst jede Ausnahme: eine KI-Anfrage darf die Oberfläche nie beenden; die Meldung nennt nur die Art des Fehlers
+                // bewusst jede Ausnahme: eine KI-Anfrage darf die Oberfläche nie beenden; übersetzte Datei- und Ablagemeldungen kommen durch,
+                // von allem anderen nur die Art des Fehlers
                 Trace.TraceError(@"KiUi: " + ex.GetType().Name);
-                Fail(L.F("Die KI-Anfrage ist gescheitert: {0}", ex.GetType().Name));
+                Fail(L.F("Die KI-Anfrage ist gescheitert: {0}", SafeMessage(ex, null)));
                 return null;
             }
             finally
@@ -171,6 +175,24 @@ namespace Aitri
                 Busy(false);
             }
         }
+
+        /// <summary>
+        /// Text einer Ausnahme für eine Meldung: bei bekannten Arten (Datei, Sperre, Ablage, Schutz, Netz, KI) ihre übersetzte Meldung, sonst nur
+        /// die Art des Fehlers (ein unbekannter Text könnte Geheimes enthalten); ein bekannter Schlüssel <paramref name="secret"/> wird nie
+        /// wiedergegeben.
+        /// </summary>
+        internal static string SafeMessage(Exception ex, string? secret)
+        {
+            string text = ex is FsException or IOException or UnauthorizedAccessException or CryptographicException or HttpRequestException
+                or KiBlockedException
+                ? ex.Message
+                : ex.GetType().Name;
+            return Scrub(text, secret);
+        }
+
+        /// <summary>Entfernt einen bekannten Schlüssel aus einem Text.</summary>
+        internal static string Scrub(string text, string? secret)
+            => string.IsNullOrEmpty(secret) ? text : text.Replace(secret, @"…", StringComparison.Ordinal);
 
         /// <summary>„Für diese Funktion nicht mehr fragen“: Zustimmung im Hintergrund speichern; scheitert das, Meldung (gesendet wird trotzdem).</summary>
         async Task RememberAsync(KiService ki, KiRequest r, string providerId)

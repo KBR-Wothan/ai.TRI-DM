@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -22,7 +23,7 @@ namespace Aitri.Dialogs
 
     /// <summary>
     /// Einen KI-Anbieter hinzufügen oder bearbeiten (aus der Gruppe „KI“ der Einstellungen, in einem eigenen Fenster): Art (Anthropic oder
-    /// OpenAI-kompatibel), Name, Adresse, Modell, „lokal“ und der Schlüssel als Passwortfeld. Der Schlüssel wird nie angezeigt – auch kein
+    /// OpenAI-kompatibel), Name, Adresse, Modell, „lokal“ (nur mit lokaler Adresse) und der Schlüssel als Passwortfeld. Der Schlüssel wird nie angezeigt – auch kein
     /// gespeicherter; das Formular sagt nur „gespeichert“ oder „fehlt“, „Schlüssel entfernen“ löscht ihn beim Übernehmen. „Verbindung testen“
     /// prüft die Eingaben im Hintergrund (auch mit dem eben getippten Schlüssel, ohne ihn zu speichern); die Oberfläche bleibt bedienbar,
     /// Schließen bricht den Test ab. Übernehmen (Standardknopf) nur mit gültigen Eingaben; Esc bricht ab. Formular: keine Eingabesperre (R20).
@@ -37,6 +38,7 @@ namespace Aitri.Dialogs
         KiProviderConfig? _existing;
         bool _keyStored, _removeKey, _updating;
         Func<KiProviderKind, string> _newId = _ => "";
+        readonly Dictionary<KiProviderKind, string> _newIds = new();   // je Art einmal: Verbindungstests und der neue Anbieter teilen die Id
         KiProviderTest? _test;
         CancellationTokenSource? _testCts;
         int _testRun;
@@ -53,9 +55,17 @@ namespace Aitri.Dialogs
             KindBox.SelectedIndex = 0;
             KindBox.SelectionChanged += (_, _) => OnKindChanged();
             NameBox.TextChanged += (_, _) => Validate();
-            UrlBox.TextChanged += (_, _) => Validate();
+            UrlBox.TextChanged += (_, _) =>
+            {
+                ShowLocal();
+                Validate();
+            };
             ModelBox.TextChanged += (_, _) => Validate();
-            LocalBox.IsCheckedChanged += (_, _) => ShowKeyState();
+            LocalBox.IsCheckedChanged += (_, _) =>
+            {
+                if (LocalBox.IsChecked == true && !LocalAllowed()) LocalBox.IsChecked = false;   // auch von außen gesetzt: nur mit lokaler Adresse
+                ShowKeyState();
+            };
             KeyBox.TextChanged += (_, _) => ShowKeyState();
             RemoveKeyButton.Click += (_, _) =>
             {
@@ -126,9 +136,31 @@ namespace Aitri.Dialogs
             ModelBox.PlaceholderText = anthropic
                 ? KiService.ModelFor(new KiProviderConfig { Kind = KiProviderKind.Anthropic }, new KiRoute())
                 : L.T("z. B. llama3");
-            if (anthropic) LocalBox.IsChecked = false;
-            LocalBox.IsEnabled = !anthropic;
+            ShowLocal();
             ShowKeyState();
+        }
+
+        /// <summary>
+        /// „Lokal“ nur für einen OpenAI-kompatiblen Dienst mit lokaler Adresse (<see cref="KiProviderConfig.IsLocalAddress"/>) – sonst sagte die
+        /// Rückfrage „verlässt den Rechner nicht“ für einen entfernten Dienst, und das Monatslimit griffe nicht.
+        /// </summary>
+        bool LocalAllowed() => Kind == KiProviderKind.OpenAiCompatible && KiProviderConfig.IsLocalAddress(UrlBox.Text);
+
+        /// <summary>Kästchen „lokal“ nur bei lokaler Adresse setzbar (sonst abgewählt), für OpenAI-kompatible Dienste mit Hinweis warum.</summary>
+        void ShowLocal()
+        {
+            bool allowed = LocalAllowed();
+            if (!allowed && LocalBox.IsChecked == true) LocalBox.IsChecked = false;
+            LocalBox.IsEnabled = allowed;
+            LocalHint.IsVisible = !allowed && Kind == KiProviderKind.OpenAiCompatible;
+        }
+
+        /// <summary>Id des Anbieters: die bisherige, für einen neuen eine je Art (für Tests und Übernehmen dieselbe).</summary>
+        string Id()
+        {
+            if (_existing != null) return _existing.Id;
+            if (!_newIds.TryGetValue(Kind, out string? id)) _newIds[Kind] = id = _newId(Kind);
+            return id;
         }
 
         /// <summary>Nur „gespeichert“ oder „fehlt“ – den Schlüssel selbst zeigt das Formular nie.</summary>
@@ -173,7 +205,7 @@ namespace Aitri.Dialogs
             Name = (NameBox.Text ?? "").Trim(),
             Kind = Kind,
             BaseUrl = (UrlBox.Text ?? "").Trim().TrimEnd('/'),
-            IsLocal = Kind != KiProviderKind.Anthropic && LocalBox.IsChecked == true,
+            IsLocal = LocalBox.IsChecked == true && LocalAllowed(),
             DefaultModel = (ModelBox.Text ?? "").Trim(),
         };
 
@@ -182,7 +214,7 @@ namespace Aitri.Dialogs
             Validate();
             if (!OkButton.IsEnabled) return;
             string? key = Typed ? KeyBox.Text!.Trim() : null;
-            Close(new KiProviderEdit(Build(_existing?.Id ?? _newId(Kind)), key, key == null && _removeKey));
+            Close(new KiProviderEdit(Build(Id()), key, key == null && _removeKey));
         }
 
         /// <summary>„Verbindung testen“: im Hintergrund mit den Eingaben des Formulars; ein neuer Test ersetzt einen laufenden.</summary>
@@ -198,7 +230,7 @@ namespace Aitri.Dialogs
             var cts = _testCts = new CancellationTokenSource();
             int run = ++_testRun;
             string? typed = Typed ? KeyBox.Text!.Trim() : null;
-            KiProviderConfig c = Build(_existing?.Id ?? _newId(Kind));
+            KiProviderConfig c = Build(Id());
             bool useStored = _existing != null && _keyStored && !_removeKey;
             TestButton.IsEnabled = false;
             ShowTest(L.T("Verbindung wird getestet …"), error: false);

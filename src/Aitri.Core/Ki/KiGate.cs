@@ -58,6 +58,12 @@ namespace Aitri
 
         string FilePath => Path.Combine(_store.Place.Dir, ConsentFile);
 
+        /// <summary>
+        /// Lässt sich eine Zustimmung speichern (Einstellungsort beschreibbar, <see cref="ConsentFile"/> nicht unlesbar)? Sonst würfe
+        /// <see cref="Confirm"/> – die Oberfläche bietet „nicht mehr fragen“ dann gar nicht an. Ohne Dateizugriff.
+        /// </summary>
+        public bool CanSave => _store.Place.CanSave && !_store.Unreadable.Contains(ConsentFile);
+
         /// <summary>Neue Einstellungen gelten ab der nächsten Prüfung (über <see cref="KiService.UpdateSettings"/>).</summary>
         internal void UpdateSettings(KiSettings s) => Volatile.Write(ref _settings, s);
 
@@ -67,7 +73,7 @@ namespace Aitri
         /// <item>NotConfigured: keine Route oder ihr Anbieter fehlt.</item>
         /// <item>interactive = false (Lauf ohne Fenster): nur mit einer gespeicherten Zustimmung genau dieses Auftrags (<paramref name="jobId"/>)
         /// und ohne „jedes Mal fragen“ (R23), sonst Denied.</item>
-        /// <item>Monatslimit (nicht für lokale Anbieter): Kosten des laufenden Monats ≥ Limit → LimitReached – im Fenster vor NeedsConsent, damit die
+        /// <item>Monatslimit (nicht für lokale Anbieter, <see cref="KiProviderConfig.StaysLocal"/>): Kosten des laufenden Monats ≥ Limit → LimitReached – im Fenster vor NeedsConsent, damit die
         /// Rückfrage beides zeigt.</item>
         /// <item>interactive = true: „jedes Mal fragen“ oder keine passende Zustimmung (ohne Auftrag oder dieses Auftrags) → NeedsConsent.</item>
         /// </list>
@@ -94,7 +100,7 @@ namespace Aitri
                     : jobId != null && list.Any(c => Covers(c, f, provider.Id, sends) && c.JobId == jobId));
             }
             if (!interactive && !consented) return KiGateResult.Denied;
-            if (!provider.IsLocal && s.MonthlyLimitUsd is decimal limit && _ledger.MonthCostUsd(_ledger.CurrentUtc) >= limit)
+            if (!provider.StaysLocal() && s.MonthlyLimitUsd is decimal limit && _ledger.MonthCostUsd(_ledger.CurrentUtc) >= limit)
                 return KiGateResult.LimitReached;
             return consented ? KiGateResult.Allowed : KiGateResult.NeedsConsent;
         }

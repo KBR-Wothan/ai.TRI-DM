@@ -889,7 +889,6 @@
 901	Die KI-Anfrage ist gescheitert: {0}
 902	Der Schlüssel ließ sich nicht löschen: {0}
 903	Der Schlüssel ließ sich nicht speichern: {0}
-904	Die KI-Einstellungen konnten nicht gespeichert werden: {0}
 905	Daten an die KI senden?
 906	Für diese Funktion _nicht mehr fragen
 907	_Senden
@@ -952,3 +951,5 @@
 964	Name enthält „{0}“
 965	ab {0}
 966	bis {0}
+967	Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.
+968	„Lokal“ geht nur mit einer Adresse in diesem Rechner oder im eigenen Netz: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 oder ein Name auf .local.

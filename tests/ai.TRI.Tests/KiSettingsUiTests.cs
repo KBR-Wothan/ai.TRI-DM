@@ -75,6 +75,13 @@ namespace Aitri.Tests
             Pump.Until(() => true);
         }
 
+        /// <summary>Text setzen und die Oberfläche arbeiten lassen (TextChanged kommt erst danach).</summary>
+        static void SetText(TextBox b, string text)
+        {
+            b.Text = text;
+            Pump.Until(() => true);
+        }
+
         static OverlayHost Overlays(Window w) => w.FindControl<OverlayHost>("Overlays")!;
 
         static SettingsWindow OpenSettings(MainWindow w)
@@ -128,13 +135,17 @@ namespace Aitri.Tests
             return new KiRequest(f, "System", [new KiText("alle Rechnungen von 2025")], doc.RootElement.Clone(), sends);
         }
 
-        /// <summary>Was der Verbindungstest beim Anbieter ankommen ließ (Thread, Anbieter, Modell, Schlüssel) und was er antwortet.</summary>
+        /// <summary>
+        /// Was der Verbindungstest beim Anbieter ankommen ließ (Thread, Anbieter, Modell, Schlüssel) und was er antwortet; jede Antwort meldet
+        /// den Verbrauch <see cref="Usage"/> (wie die echten Anbieter), eine Ausnahme keinen.
+        /// </summary>
         sealed class Probe
         {
             public ConcurrentQueue<(bool OnUiThread, string Id, string Url, string Model, string? Key)> Calls { get; } = new();
             public TaskCompletionSource? Gate;
             public Exception? Throw;
             public string? Reply;
+            public KiUsage Usage = new(1000, 10, 0);
         }
 
         /// <summary>Anbieter nur für den Verbindungstest: sendet nie über <see cref="KiService"/>.</summary>
@@ -143,11 +154,12 @@ namespace Aitri.Tests
             public Task<KiResult> SendAsync(KiRequest r, string model, string effort, CancellationToken ct)
                 => throw new InvalidOperationException("der Verbindungstest sendet keine Anfrage");
 
-            public async Task<string?> TestAsync(string model, CancellationToken ct)
+            public async Task<string?> TestAsync(string model, CancellationToken ct, Action<string, KiUsage>? answered = null)
             {
                 probe.Calls.Enqueue((Dispatcher.UIThread.CheckAccess(), config.Id, config.BaseUrl, model, secrets.Get(KiService.KeyName(config.Id))));
                 if (probe.Gate is { } gate) await gate.Task.WaitAsync(ct);
                 if (probe.Throw is { } e) throw e;
+                answered?.Invoke(model, probe.Usage);
                 return probe.Reply;
             }
         }
@@ -275,15 +287,20 @@ namespace Aitri.Tests
             Assert.False(call.OnUiThread);
             Assert.Equal(("claude-opus-5-5", Secret), (call.Model, call.Key));
             Assert.Null(platform.Memory.Peek(KiService.KeyName(call.Id)));   // der Test speichert nichts
+            // die Probeanfrage kostet auch: gebucht unter dem Anbieter (Preis des Modells)
+            var booked = Assert.Single(rt.Services.Ki!.Ledger.Month(DateTime.UtcNow));
+            Assert.Equal((call.Id, "claude-opus-5-5", 1L, 1000L, 10L, (decimal?)0.0042m), booked);
 
-            // Meldung des Anbieters (Schlüssel abgelehnt …) als Fehler
+            // Meldung des Anbieters (z. B. Ablehnung) als Fehler – geantwortet hat er: gebucht
             probe.Gate = null;
             probe.Reply = "Der Schlüssel für Claude wurde abgelehnt.";
             Click(d.TestButton);
             Pump.Until(() => d.TestResult.Text == "Der Schlüssel für Claude wurde abgelehnt.");
             Assert.Contains("error", d.TestResult.Classes);
+            Assert.Equal(2L, Assert.Single(rt.Services.Ki!.Ledger.Month(DateTime.UtcNow)).Requests);
 
-            // rohe Ausnahme (Schutz der Ablage, Datei, SDK): verständliche Meldung ohne den Schlüssel, der Dialog bleibt bedienbar
+            // rohe Ausnahme (Schutz der Ablage, Datei, SDK): verständliche Meldung ohne den Schlüssel, der Dialog bleibt bedienbar; ohne
+            // Antwort nichts gebucht
             probe.Reply = null;
             probe.Throw = new CryptographicException("Schutz kaputt bei " + Secret);
             Click(d.TestButton);
@@ -291,6 +308,7 @@ namespace Aitri.Tests
             Assert.DoesNotContain(Secret, d.TestResult.Text);
             Assert.Contains("error", d.TestResult.Classes);
             Assert.True(d.TestButton.IsEnabled);
+            Assert.Equal(2L, Assert.Single(rt.Services.Ki!.Ledger.Month(DateTime.UtcNow)).Requests);
 
             // OpenAI-kompatibel und lokal: Adresse und Modell aus dem Formular, ohne Schlüssel
             probe.Throw = null;
@@ -305,6 +323,8 @@ namespace Aitri.Tests
             var local = probe.Calls.Last();
             Assert.Equal(("http://localhost:11434/v1", "llama3", (string?)null), (local.Url, local.Model, local.Key));
             Assert.All(probe.Calls, c => Assert.False(c.OnUiThread));
+            Assert.Equal(("llama3", 1L, (decimal?)null), rt.Services.Ki!.Ledger.Month(DateTime.UtcNow).Where(e => e.Provider == local.Id)
+                .Select(e => (e.Model, e.Requests, e.Cost)).Single());                // lokal: nur Tokens
 
             // Abbrechen: nichts übernommen, nichts gespeichert
             Press(dw, Key.Escape, PhysicalKey.Escape);
@@ -601,7 +621,146 @@ namespace Aitri.Tests
             Assert.Null(refused.Result);
             Assert.Equal("Die KI hat die Anfrage abgelehnt.", MessageOf(w));
             Assert.True(MessageIsError(w));
+
+            // Datei- oder Sperrfehler (z. B. Verbrauchszähler): die übersetzte Meldung kommt durch
+            fake.Fail(new IOException("Die Sperrdatei des Verbrauchszählers ist belegt."));
+            Task<KiResult?> io = w.Ki.SendAsync(Request(), ct);
+            Pump.Until(() => io.IsCompleted);
+            Assert.Null(io.Result);
+            Assert.Equal("Die KI-Anfrage ist gescheitert: Die Sperrdatei des Verbrauchszählers ist belegt.", MessageOf(w));
+            // unbekannte Art: nur die Art des Fehlers (nie ein Text, der etwas Geheimes enthalten könnte)
+            fake.Fail(new InvalidOperationException("intern " + Secret));
+            Task<KiResult?> other = w.Ki.SendAsync(Request(), ct);
+            Pump.Until(() => other.IsCompleted);
+            Assert.Equal("Die KI-Anfrage ist gescheitert: InvalidOperationException", MessageOf(w));
             Assert.False(platform.Memory.UsedOnUiThread);
+            w.Close();
+        }
+
+        /// <summary>Kann die Zustimmung nicht gespeichert werden (Einstellungsort nicht beschreibbar), gibt es kein „nicht mehr fragen“.</summary>
+        [AvaloniaFact]
+        public void ConsentDialog_NotWritable_NoRememberCheckbox()
+        {
+            using var env = new TestEnv();
+            var platform = new FakePlatform();
+            SeedClaude(env, platform, KiFeature.Pattern);
+            var fake = new FakeKiProvider();
+            var (w, _) = Open(env, platform, (_, _) => fake, readOnly: true);
+
+            fake.Reply("{}");
+            Task<KiResult?> t = w.Ki.SendAsync(Request(), TestContext.Current.CancellationToken);
+            var (_, d) = WaitForDialog<KiConsentDialog>(w);
+            Assert.False(d.DontAskBox.IsVisible);
+            Pump.Until(() => d.AcceptsInput);
+            Click(d.SendButton);
+            Pump.Until(() => t.IsCompleted);
+            Assert.NotNull(t.Result);
+            Assert.False(File.Exists(ConsentPath(env)));
+            w.Close();
+        }
+
+        /// <summary>
+        /// „Lokal“ nur mit einer Adresse in diesem Rechner oder im eigenen Netz: sonst ist das Kästchen nicht setzbar (und wird bei einer
+        /// entfernten Adresse wieder abgewählt), mit Hinweis. Sonst sagte die Rückfrage „verlässt den Rechner nicht“, und das Limit griffe nicht.
+        /// </summary>
+        [AvaloniaFact]
+        public void ProviderDialog_LocalOnlyWithLocalAddress()
+        {
+            using var env = new TestEnv();
+            var platform = new FakePlatform();
+            var (w, rt) = Open(env, platform);
+            var s = OpenSettings(w);
+            Click(s.KiAddButton);
+            var (_, d) = WaitForDialog<KiProviderDialog>(w);
+            Assert.False(d.LocalBox.IsEnabled);                                // Anthropic: nie lokal
+            d.KindBox.SelectedIndex = 1;
+            d.NameBox.Text = "Server";
+            d.ModelBox.Text = "llama3";
+
+            SetText(d.UrlBox, "https://api.example.com/v1");
+            Assert.False(d.LocalBox.IsEnabled);
+            Assert.True(d.LocalHint.IsVisible);
+            d.LocalBox.IsChecked = true;                                       // auch von außen gesetzt: gilt nicht
+            Assert.NotEqual(true, d.LocalBox.IsChecked);
+
+            foreach (string local in new[] { "http://localhost:11434/v1", "http://192.168.178.20:1234/v1", "http://kiste.local:11434/v1" })
+            {
+                SetText(d.UrlBox, local);
+                Assert.True(d.LocalBox.IsEnabled, local);
+                Assert.False(d.LocalHint.IsVisible, local);
+            }
+            d.LocalBox.IsChecked = true;
+            SetText(d.UrlBox, "http://203.0.113.7/v1");                        // wieder entfernt: abgewählt
+            Assert.NotEqual(true, d.LocalBox.IsChecked);
+            Assert.False(d.LocalBox.IsEnabled);
+            Click(d.OkButton);
+            Pump.Until(() => rt.Services.Ki!.Settings.Providers.Count == 1);
+            Assert.False(rt.Services.Ki!.Settings.Providers[0].IsLocal);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Scheitert das Speichern, zeigt das Fenster trotzdem den zuletzt bearbeiteten Stand (auch nach Schließen und Öffnen), und alles, was
+        /// einschränkt – Funktion aus, „jedes Mal fragen“, ein niedrigeres Limit –, gilt sofort: eine gespeicherte Zustimmung sendet dann nicht
+        /// mehr ohne die erwartete Rückfrage. Lockerungen (anderes Modell) gelten erst nach dem Speichern.
+        /// </summary>
+        [AvaloniaFact]
+        public void SaveFails_RestrictionsApplyAtOnce_WindowKeepsEdits()
+        {
+            using var env = new TestEnv();
+            var platform = new FakePlatform();
+            SeedClaude(env, platform, KiFeature.Pattern, KiFeature.Palette);
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, platform, (_, _) => fake);
+            KiService ki = rt.Services.Ki!;
+            ki.Gate.Confirm(new KiConsent(KiFeature.Pattern, "claude", KiData.Names | KiData.Sentence, DateTime.UtcNow, null));
+            var ct = TestContext.Current.CancellationToken;
+            var s = OpenSettings(w);
+            var pattern = s.KiRouteRows.Single(r => r.Feature == KiFeature.Pattern);
+            var palette = s.KiRouteRows.Single(r => r.Feature == KiFeature.Palette);
+
+            // die Zwischendatei des Speicherns ist gesperrt: Speichern scheitert
+            using (new FileStream(Path.Combine(env.SettingsDir, KiSettings.FileName + ".tmp"), FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                pattern.AskEveryTime.IsChecked = true;
+                Pump.Until(() => MessageOf(w).StartsWith("Die KI-Einstellungen konnten nicht gespeichert werden", StringComparison.Ordinal));
+                Assert.True(ki.Settings.Routes[KiFeature.Pattern].AskEveryTime);   // gilt trotzdem
+                palette.Provider.SelectedIndex = 0;                                  // aus
+                Assert.Equal("", ki.Settings.Routes[KiFeature.Palette].ProviderId);
+                Pump.Until(() => !w.Ki.IsAvailable(KiFeature.Palette));
+                s.KiLimitBox.Text = "5";
+                Pump.Until(() => ki.Settings.MonthlyLimitUsd == 5m);
+                pattern.Model.Text = "claude-sonnet-5-5";                            // Lockerung: wartet aufs Speichern
+                Pump.Until(() => rt.Saver.Pending == 0);
+                Assert.Equal("", ki.Settings.Routes[KiFeature.Pattern].Model);
+
+                // trotz gespeicherter Zustimmung: erst die Rückfrage („jedes Mal fragen“ gilt schon)
+                Task<KiResult?> t = w.Ki.SendAsync(Request(), ct);
+                var (_, d) = WaitForDialog<KiConsentDialog>(w);
+                Pump.Until(() => d.AcceptsInput);
+                Click(d.CancelButton);
+                Pump.Until(() => t.IsCompleted);
+                Assert.Null(t.Result);
+                Assert.Empty(fake.Calls);
+
+                // schließen und wieder öffnen: das Fenster zeigt den bearbeiteten Stand, nicht den geltenden
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => Overlays(w).Current == null);
+                s = OpenSettings(w);
+                pattern = s.KiRouteRows.Single(r => r.Feature == KiFeature.Pattern);
+                palette = s.KiRouteRows.Single(r => r.Feature == KiFeature.Palette);
+                Assert.Equal(true, pattern.AskEveryTime.IsChecked);
+                Assert.Equal("claude-sonnet-5-5", pattern.Model.Text);
+                Assert.Equal(0, palette.Provider.SelectedIndex);
+                Assert.Equal("5", s.KiLimitBox.Text);
+            }
+
+            // Speichern geht wieder: der nächste Stand wird gespeichert und gilt ganz (auch die Lockerung)
+            pattern.AskEveryTime.IsChecked = false;
+            Pump.Until(() => SavedKi(env).Routes.GetValueOrDefault(KiFeature.Pattern) is { Model: "claude-sonnet-5-5", AskEveryTime: false });
+            Pump.Until(() => ki.Settings.Routes[KiFeature.Pattern] is { Model: "claude-sonnet-5-5", AskEveryTime: false });
+            Assert.Equal(5m, ki.Settings.MonthlyLimitUsd);
+            Assert.Equal("", ki.Settings.Routes[KiFeature.Palette].ProviderId);
             w.Close();
         }
 

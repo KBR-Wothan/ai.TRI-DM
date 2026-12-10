@@ -428,5 +428,131 @@ namespace Aitri.Core.Tests
             c = ki.CheckInteractive(KiFeature.RenameByExample, KiData.Names);
             Assert.Equal((KiGateResult.NotConfigured, (string?)null, (KiLimit?)null), (c.Result, c.ProviderId, c.Limit));
         }
+
+        /// <summary>
+        /// Einschränkungen gelten sofort, auch wenn das Speichern scheitert: aus dem bearbeiteten Stand kommen nur Änderungen, die nie mehr
+        /// senden lassen als bisher – entfernte Anbieter, ein Anbieter mit anderem Ziel (bis zum Speichern weg), Funktion aus oder umgestellt
+        /// (bis zum Speichern aus), „jedes Mal fragen“, „lokal“ aus, ein neues oder niedrigeres Limit. Lockerungen warten aufs Speichern.
+        /// </summary>
+        [Fact]
+        public void Settings_RestrictedBy_OnlyRestrictions()
+        {
+            var s = Settings();
+            s.Providers.Add(new KiProviderConfig { Id = "lan", Name = "Im Netz", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "http://192.168.1.20:1234/v1", IsLocal = true, DefaultModel = "m" });
+            s.Providers.Add(new KiProviderConfig { Id = "other", Name = "Anderer", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "https://example.invalid/v1", DefaultModel = "x" });
+            s.Routes[KiFeature.RenameByExample] = new KiRoute { ProviderId = "lan" };
+            s.Routes[KiFeature.Palette].AskEveryTime = true;
+            s.MonthlyLimitUsd = 20m;
+
+            // nur Lockerungen (anderes Modell, kein Limit, „jedes Mal fragen“ aus, neue Funktion an): nichts sofort
+            KiSettings loose = s.Clone();
+            loose.Routes[KiFeature.Pattern].Model = "claude-sonnet-5-5";
+            loose.MonthlyLimitUsd = null;
+            loose.Routes[KiFeature.Palette].AskEveryTime = false;
+            loose.Routes[KiFeature.NameFromContent] = new KiRoute { ProviderId = "claude", Model = "claude-haiku-5-5" };
+            Assert.Null(s.RestrictedBy(loose));
+            Assert.Null(s.RestrictedBy(s.Clone()));
+
+            KiSettings edited = s.Clone();
+            edited.Providers.RemoveAll(p => p.Id == "ollama");                                         // entfernt
+            edited.Providers.Single(p => p.Id == "other").BaseUrl = "https://elsewhere.invalid/v1";   // anderes Ziel
+            edited.Providers.Single(p => p.Id == "lan").IsLocal = false;                               // nicht mehr lokal
+            edited.Routes[KiFeature.Pattern].AskEveryTime = true;                                      // jedes Mal fragen
+            edited.Routes[KiFeature.Pattern].Model = "claude-sonnet-5-5";                              // Lockerung: wartet
+            edited.Routes.Remove(KiFeature.NameFromContent);                                           // Funktion aus
+            edited.Routes[KiFeature.RenameByExample].ProviderId = "claude";                            // umgestellt: bis zum Speichern aus
+            edited.MonthlyLimitUsd = 5m;                                                               // niedriger
+
+            KiSettings r = s.RestrictedBy(edited)!;
+            Assert.Equal(new[] { "claude", "lan" }, r.Providers.Select(p => p.Id));
+            Assert.False(r.Providers.Single(p => p.Id == "lan").IsLocal);
+            Assert.Equal(("claude", true, ""), (r.Routes[KiFeature.Pattern].ProviderId, r.Routes[KiFeature.Pattern].AskEveryTime, r.Routes[KiFeature.Pattern].Model));
+            Assert.Equal("", r.Routes[KiFeature.NameFromContent].ProviderId);
+            Assert.Equal("", r.Routes[KiFeature.RenameByExample].ProviderId);
+            Assert.Null(r.Resolve(KiFeature.Palette));                                                // ihr Anbieter ist weg
+            Assert.Equal(5m, r.MonthlyLimitUsd);
+            // das Original bleibt, wie es war
+            Assert.Equal(4, s.Providers.Count);
+            Assert.Equal(20m, s.MonthlyLimitUsd);
+            Assert.False(s.Routes[KiFeature.Pattern].AskEveryTime);
+
+            // ohne Limit vorher: ein neues Limit schränkt ein
+            s.MonthlyLimitUsd = null;
+            KiSettings limited = s.Clone();
+            limited.MonthlyLimitUsd = 50m;
+            Assert.Equal(50m, s.RestrictedBy(limited)!.MonthlyLimitUsd);
+        }
+
+        /// <summary>„Lokal“ gilt nur mit einer Adresse in diesem Rechner oder im eigenen Netz.</summary>
+        [Theory]
+        [InlineData("http://localhost:11434/v1", true)]
+        [InlineData("http://127.0.0.1:1234/v1", true)]
+        [InlineData("http://127.3.4.5/v1", true)]
+        [InlineData("http://[::1]:8080/v1", true)]
+        [InlineData("http://10.1.2.3/v1", true)]
+        [InlineData("http://172.16.0.1/v1", true)]
+        [InlineData("http://172.31.255.254/v1", true)]
+        [InlineData("http://192.168.178.20:11434/v1", true)]
+        [InlineData("http://[fd12:3456::1]/v1", true)]
+        [InlineData("http://[fc00::5]/v1", true)]
+        [InlineData("http://kiste.local:11434/v1", true)]
+        [InlineData("https://api.openai.com/v1", false)]
+        [InlineData("http://172.32.0.1/v1", false)]
+        [InlineData("http://172.15.0.1/v1", false)]
+        [InlineData("http://192.169.0.1/v1", false)]
+        [InlineData("http://8.8.8.8/v1", false)]
+        [InlineData("http://[2001:db8::1]/v1", false)]
+        [InlineData("http://localhost.example.com/v1", false)]
+        [InlineData("http://local/v1", false)]
+        [InlineData("ftp://localhost/v1", false)]
+        [InlineData("", false)]
+        [InlineData("localhost:11434", false)]
+        public void Provider_LocalAddress(string url, bool local)
+        {
+            Assert.Equal(local, KiProviderConfig.IsLocalAddress(url));
+            Assert.Equal(local, new KiProviderConfig { Kind = KiProviderKind.OpenAiCompatible, BaseUrl = url, IsLocal = true }.StaysLocal());
+            Assert.False(new KiProviderConfig { Kind = KiProviderKind.OpenAiCompatible, BaseUrl = url }.StaysLocal());   // nicht als lokal markiert
+            Assert.False(new KiProviderConfig { Kind = KiProviderKind.Anthropic, BaseUrl = url, IsLocal = true }.StaysLocal());
+        }
+
+        /// <summary>
+        /// Ein entfernter Anbieter, der (von Hand in ki.json) als „lokal“ markiert ist, gilt nicht als lokal: die Rückfrage sagt nicht „verlässt
+        /// den Rechner nicht“, und das Monatslimit greift.
+        /// </summary>
+        [Fact]
+        public void Service_RemoteMarkedLocal_NotTreatedAsLocal()
+        {
+            _secrets.Set(KiService.KeyName("fern"), "sk-x");
+            var s = Settings();
+            s.Providers.Add(new KiProviderConfig { Id = "fern", Name = "Fern", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "https://example.invalid/v1", IsLocal = true, DefaultModel = "m" });
+            s.Routes[KiFeature.RenameByExample] = new KiRoute { ProviderId = "fern" };
+            s.MonthlyLimitUsd = 1m;
+            Ledger().Add("claude", "claude-opus-5-5", new KiUsage(0, 0, 0), 2m);
+            var ki = Service(s);
+            Assert.DoesNotContain(L.T("verlässt den Rechner nicht"), ki.DescribeSend(KiFeature.RenameByExample, KiData.Names));
+            Assert.Equal(KiGateResult.LimitReached, ki.Check(KiFeature.RenameByExample, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.NeedsConsent, ki.Check(KiFeature.Palette, KiData.Sentence, true, null));   // wirklich lokal: kein Limit
+        }
+
+        /// <summary>Der Verbindungstest kostet auch: gebucht mit den Preisen der geltenden Einstellungen.</summary>
+        [Fact]
+        public void Service_BookTest_Booked()
+        {
+            var ki = Service(Settings());
+            ki.BookTest("claude", "claude-opus-5-5", new KiUsage(1_000_000, 0, 0));
+            ki.BookTest("ollama", "llama3", new KiUsage(10, 2, 0));
+            var m = Ledger().Month(DateTime.UtcNow);
+            Assert.Equal(("claude", "claude-opus-5-5", 1L, (decimal?)4m), (m[0].Provider, m[0].Model, m[0].Requests, m[0].Cost));
+            Assert.Equal(("ollama", "llama3", 1L, 10L, (decimal?)null), (m[1].Provider, m[1].Model, m[1].Requests, m[1].In, m[1].Cost));
+        }
+
+        /// <summary>„Nicht mehr fragen“ geht nur, wenn die Zustimmung gespeichert werden kann.</summary>
+        [Fact]
+        public void Gate_CanSave_OnlyWithWritablePlace()
+        {
+            var s = Settings();
+            Assert.True(new KiGate(s, Store(), Ledger()).CanSave);
+            Assert.False(new KiGate(s, new SettingsStore(new SettingsPlace(_dir, false, false, null)), Ledger()).CanSave);
+        }
     }
 }

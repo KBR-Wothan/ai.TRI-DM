@@ -80,8 +80,8 @@ namespace Aitri
         }
 
         /// <summary>Ohne Schlüssel wird nichts gesendet, sondern gemeldet, dass keiner gespeichert ist.</summary>
-        public Task<string?> TestAsync(string model, CancellationToken ct)
-            => string.IsNullOrEmpty(Key()) ? Task.FromResult<string?>(KiProviderSupport.NoKey(_config)) : KiProviderSupport.TestAsync(this, model, ct);
+        public Task<string?> TestAsync(string model, CancellationToken ct, Action<string, KiUsage>? answered = null)
+            => string.IsNullOrEmpty(Key()) ? Task.FromResult<string?>(KiProviderSupport.NoKey(_config)) : KiProviderSupport.TestAsync(this, model, ct, answered);
 
         string? Key() => _secrets.Get(KiService.KeyName(_config.Id))?.Trim();
 
