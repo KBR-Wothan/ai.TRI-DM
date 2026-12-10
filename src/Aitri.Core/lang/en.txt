@@ -766,3 +766,8 @@
 1107	Unencrypted (http://) to an address outside your own network – the key and content could be read in transit.
 1108	_Local – the data stays on this computer or local network
 1109	Stopped after {0} of {1}: {2}
+1110	\"{0}\" is not possible right now.
+1112	\"{0}\": nothing selected – use ↑/↓ to choose an entry or mark it with {1}.
+1113	\"{0}\": nothing selected – use ↑/↓ to choose an entry.
+1114	No folder in the history.
+1115	Only one tab is open.

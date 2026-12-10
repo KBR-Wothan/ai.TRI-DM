@@ -334,7 +334,8 @@ namespace Aitri.Tests
         // ---- Tastenweiterleitung ----
 
         static KeyRouter Router(AppRuntime rt, FakeUiHost ui)
-            => new(rt.Commands, rt.Services.Keys, () => new CommandContext { Ws = rt.Ws, Platform = rt.Platform, Ui = ui, Services = rt.Services });
+            => new(new CommandRunner(rt.Commands, () => new CommandContext { Ws = rt.Ws, Platform = rt.Platform, Ui = ui, Services = rt.Services },
+                m => ui.Notify(m)), rt.Services.Keys);
 
         static KeyEventArgs Down(Key k, KeyModifiers m = KeyModifiers.None)
             => new() { RoutedEvent = InputElement.KeyDownEvent, Key = k, KeyModifiers = m };

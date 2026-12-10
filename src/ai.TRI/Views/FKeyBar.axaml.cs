@@ -15,8 +15,9 @@ namespace Aitri.Views
     /// Umschalt, Alt geben andere Belegungen). Nur Tasten, deren Befehl jetzt verfügbar ist (<see cref="CommandRegistry.CanExecute"/> im
     /// aktuellen Kontext) – Befehle späterer Stände gibt es nicht, also auch keine Platzhalter. Neu geprüft wird bei jeder Änderung der
     /// Umschalttasten und über <see cref="Refresh"/> (das Hauptfenster ruft es nach Navigation, Befehlen und Eingaben in der Liste).
-    /// Ein Klick führt den Befehl über die Registry aus; die Knöpfe nehmen den Fokus nicht. Hat die Tastenbelegung gar keine F-Tasten
-    /// (Mac-Vorlage), ist die Leiste ausgeblendet – sonst bleibt sie stehen, auch wenn gerade keine Taste verfügbar ist.
+    /// Ein Klick führt den Befehl wie die Taste aus (über den <see cref="CommandRunner"/>: ist er inzwischen nicht verfügbar, erscheint der
+    /// Grund); die Knöpfe nehmen den Fokus nicht. Hat die Tastenbelegung gar keine F-Tasten (Mac-Vorlage), ist die Leiste ausgeblendet –
+    /// sonst bleibt sie stehen, auch wenn gerade keine Taste verfügbar ist.
     /// </summary>
     public partial class FKeyBar : UserControl
     {
@@ -38,7 +39,7 @@ namespace Aitri.Views
 
         /// <param name="keys">Die geltende Tastenbelegung (kann sich ändern; danach <see cref="Rebuild"/>).</param>
         /// <param name="context">Frischer Kontext für die Prüfung, ob ein Befehl verfügbar ist.</param>
-        /// <param name="execute">Führt einen Befehl über die Registry aus.</param>
+        /// <param name="execute">Führt einen Befehl über den <see cref="CommandRunner"/> aus (wie die Taste).</param>
         public void Init(CommandRegistry commands, Func<KeyMap> keys, Func<CommandContext> context, Action<string> execute)
         {
             foreach (CommandDef d in commands.All) _defs[d.Id] = d;

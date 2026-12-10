@@ -58,8 +58,10 @@ namespace Aitri
         public MainWindow(AppRuntime rt) : this()
         {
             _rt = rt;
-            _ui = new UiHost(this, rt);
-            _router = new KeyRouter(rt.Commands, rt.Services.Keys, NewContext) { IsBypassed = () => !PanelAreaHasKeyboard() };
+            UiHost ui = _ui = new UiHost(this, rt);
+            // alle Bedienstellen führen Befehle über den Router bzw. diesen Runner aus: nicht verfügbar heißt Grund in der Meldungszeile
+            var runner = new CommandRunner(rt.Commands, NewContext, m => ui.Notify(m));
+            _router = new KeyRouter(runner, rt.Services.Keys) { IsBypassed = () => !PanelAreaHasKeyboard() };
             _router.Acted += SyncPanels;
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);

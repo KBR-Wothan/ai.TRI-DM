@@ -13,12 +13,13 @@ namespace Aitri.Views
     /// aus (<see cref="FileCommands.RunCommandLine"/> öffnet ein Terminal; die Zeile wird danach geleert), Esc und Tab geben den Fokus an die
     /// Liste des aktiven Panels zurück, ↑/↓ blättern durch die letzten <see cref="MaxHistory"/> Befehle (nur zur Laufzeit; der angefangene
     /// Text bleibt erhalten).
-    /// Die Tasten von <c>cmdline.insertName</c>/<c>cmdline.insertPath</c> (Strg+Enter, Strg+Umschalt+Enter) wirken auch hier.
+    /// Tasten, die nicht dem Textfeld gehören (<see cref="TextFieldKeys.BelongsToTextField"/>: F-Tasten, Strg+P, Strg+Enter …) und in der
+    /// Belegung einem Befehl zugeordnet sind, gehen an diesen Befehl (über den <see cref="CommandRunner"/>; nicht verfügbar: Grund als
+    /// Meldung) – so wirken F5, F7 usw. auch, während die Schreibmarke hier steht. Bearbeitungstasten (Strg+C/V/X/A/Z/Y, Strg+←/→ …) bleiben im Feld.
     /// </summary>
     public partial class CommandLine : UserControl
     {
         public const int MaxHistory = 50;
-        static readonly string[] InsertCommands = { "cmdline.insertName", "cmdline.insertPath" };
 
         readonly List<string> _history = new();
         int _browse = -1;          // Stelle im Verlauf beim Blättern, -1 = nicht am Blättern
@@ -37,7 +38,7 @@ namespace Aitri.Views
 
         /// <param name="keys">Die geltende Tastenbelegung.</param>
         /// <param name="run">Führt den Text aus; true = gestartet (die Zeile wird geleert), false = nicht (Fehler ist gemeldet).</param>
-        /// <param name="execute">Führt einen Befehl über die Registry aus.</param>
+        /// <param name="execute">Führt einen Befehl über den <see cref="CommandRunner"/> aus (nicht verfügbar: Grund als Meldung).</param>
         /// <param name="leave">Esc: Fokus zurück in die Liste des aktiven Panels.</param>
         public void Init(Func<KeyMap> keys, Func<string, Task<bool>> run, Action<string> execute, Action leave)
         {
@@ -69,9 +70,9 @@ namespace Aitri.Views
 
         void OnInputKeyDown(object? sender, KeyEventArgs e)
         {
-            if (AvaloniaKeys.ToChord(e) is { } chord && _keys?.Invoke().Lookup(chord) is { } id && Array.IndexOf(InsertCommands, id) >= 0)
+            if (AvaloniaKeys.ToChord(e) is { } chord && !TextFieldKeys.BelongsToTextField(chord) && _keys?.Invoke().Lookup(chord) is { } id)
             {
-                _execute?.Invoke(id);   // der Befehl fügt über FocusCommandLineAsync ein
+                _execute?.Invoke(id);   // z. B. F5; die Einfüge-Befehle (Strg+Enter) fügen über FocusCommandLineAsync hier ein
                 e.Handled = true;
                 return;
             }
