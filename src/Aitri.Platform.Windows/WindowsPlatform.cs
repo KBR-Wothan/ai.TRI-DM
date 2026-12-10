@@ -2,10 +2,12 @@ using System.Runtime.Versioning;
 
 namespace Aitri.Platform.Windows
 {
+    /// <param name="settingsDir">Einstellungsort; dort liegen die geschützten Werte (<see cref="WinSecretStore.FileName"/>).</param>
     [SupportedOSPlatform("windows")]
-    public sealed class WindowsPlatform : IPlatform
+    public sealed class WindowsPlatform(string settingsDir) : IPlatform
     {
         public IFileSystem Fs { get; } = new WinFileSystem();
         public IShell Shell { get; } = new WinShell();
+        public ISecretStore Secrets { get; } = new WinSecretStore(settingsDir);
     }
 }

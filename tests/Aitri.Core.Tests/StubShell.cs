@@ -33,6 +33,8 @@ namespace Aitri.Core.Tests
             return RecycleFunc != null ? RecycleFunc(paths) : inner.Recycle(paths);
         }
 
+        public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => inner.RestoreFromRecycleBin(originalPath, recycledAfterUtc);
+
         /// <summary>Mit dem Standardprogramm „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
         public List<string> Opened { get; } = new();
 
@@ -47,6 +49,9 @@ namespace Aitri.Core.Tests
             if (OpenThrows != null) throw OpenThrows;
             lock (_lock) Opened.Add(path);
         }
+
+        public void EditWithDefault(string path) => throw new NotSupportedException("Tests starten keine Programme");
+        public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests starten keine Programme");
 
         public void RunInTerminal(string? command, string workingDir)
         {

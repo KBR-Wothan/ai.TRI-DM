@@ -29,8 +29,7 @@ namespace Aitri
         {
             string systemLanguage = L.Detect();
             L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            SettingsPlace place = SettingsLocation.Resolve(exeDir, appData, CanWrite);
+            SettingsPlace place = ResolvePlace(exeDir);
             if (readOnlySettings) place = place with { CanSave = false };
             var store = new SettingsStore(place);
 
@@ -38,11 +37,11 @@ namespace Aitri
             L.Init(settings.Language.Length > 0 ? settings.Language : systemLanguage);
             string? warning = place.Warning;
             if (warning != null && L.Current != systemLanguage)
-                warning = SettingsLocation.Resolve(exeDir, appData, CanWrite).Warning ?? warning;   // in der gewählten Sprache
+                warning = ResolvePlace(exeDir).Warning ?? warning;   // in der gewählten Sprache
 
             SessionState session = Repair(store.Load<SessionState>(SettingsStore.SessionFile));
             bool hasSession = File.Exists(Path.Combine(place.Dir, SettingsStore.SessionFile));
-            platform ??= CreatePlatform();
+            platform ??= CreatePlatform(place.Dir);
             string home = Home(platform);
             List<TabState> left = session.LeftTabs.Count > 0 ? session.LeftTabs : [new TabState()];
             List<TabState> right = session.RightTabs.Count > 0 ? session.RightTabs : [new TabState()];
@@ -177,10 +176,14 @@ namespace Aitri
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        /// <summary>Die Plattform dieses Betriebssystems.</summary>
-        internal static IPlatform CreatePlatform()
+        /// <summary>Einstellungsort für ein Programm in <paramref name="exeDir"/> (siehe <see cref="SettingsLocation.Resolve"/>).</summary>
+        internal static SettingsPlace ResolvePlace(string exeDir)
+            => SettingsLocation.Resolve(exeDir, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), CanWrite);
+
+        /// <summary>Die Plattform dieses Betriebssystems; geschützte Werte liegen im Einstellungsort <paramref name="settingsDir"/>.</summary>
+        internal static IPlatform CreatePlatform(string settingsDir)
         {
-            if (OperatingSystem.IsWindows()) return new WindowsPlatform();
+            if (OperatingSystem.IsWindows()) return new WindowsPlatform(settingsDir);
             throw new PlatformNotSupportedException(L.T("Dieses Betriebssystem wird noch nicht unterstützt."));
         }
 
