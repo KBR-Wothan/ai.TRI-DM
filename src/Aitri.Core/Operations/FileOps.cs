@@ -87,8 +87,7 @@ namespace Aitri
             if (journal == null) return;
             var rec = new UndoRecorder(journal, title, UndoRecorder.UserOrigin);
             rec.AddAt(fs, kind, from, to);
-            rec.Commit();
-            if (rec.Failure != null) undoFailed?.Invoke(rec.Failure);
+            rec.Commit(undoFailed);
         }
 
         /// <summary>Führt die Änderung aus; Dateifehler werden zur Meldung, „existiert schon“ mit dem Namen.</summary>

@@ -71,8 +71,7 @@ namespace Aitri
                 foreach (PlanItem it in plan.Topmost(x => x.TargetPath != null && (x.Entry.IsDir ? x.Created : copied.Contains(x))))
                     undo.AddAt(fs, UndoStepKind.Copied, it.SourcePath, it.TargetPath!);
             }
-            undo.Commit();
-            if (undo.Failure != null) AddIssue(new JobIssue(Request.TargetDir, undo.Failure));
+            undo.Commit(this, Request.TargetDir);
         }
     }
 }

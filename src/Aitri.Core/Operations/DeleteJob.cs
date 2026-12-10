@@ -140,31 +140,32 @@ namespace Aitri
             }
             finally
             {
-                undo.Commit();
-                if (undo.Failure != null) AddIssue(new JobIssue(Paths[0], undo.Failure));
+                undo.Commit(this, Paths[0]);
             }
         }
 
         /// <summary>
-        /// Ein Aufruf des Papierkorbs. Mit Journal: vorher nachsehen, welche Pfade es gibt (schon fehlende „gelten als erledigt“, liegen aber
-        /// nicht im Papierkorb), und danach je vorhandenem, nicht gescheitertem Pfad einen Schritt aufzeichnen.
+        /// Ein Aufruf des Papierkorbs. Mit Journal wird je Pfad, den die Plattform wirklich in den Papierkorb gelegt hat, ein Schritt
+        /// aufgezeichnet: vor dem Aufruf sicher vorhanden, nicht unter den Fehlschlägen und danach nicht mehr da. Was vorher fehlte oder nicht
+        /// lesbar war, zählt nicht – die Plattform behandelt Pfade, die sie nicht sieht (auch bei verweigertem Zugriff), still als erledigt.
         /// </summary>
         IReadOnlyList<RecycleFailure> Recycle(IShell shell, IReadOnlyList<string> paths, UndoRecorder undo)
         {
-            bool[]? present = _undo == null ? null : paths.Select(Exists).ToArray();
+            bool[]? present = _undo == null ? null : paths.Select(p => Seen(p) == true).ToArray();
             DateTime before = DateTime.UtcNow;
             IReadOnlyList<RecycleFailure> failed = shell.Recycle(paths);
             if (present == null) return failed;
             var failedPaths = new HashSet<string>(failed.Select(f => f.Path), _platform.Fs.NameComparer);
             for (int i = 0; i < paths.Count; i++)
             {
-                if (present[i] && !failedPaths.Contains(paths[i])) undo.Add(new UndoStep(UndoStepKind.Recycled, paths[i], "", null, before));
+                if (present[i] && !failedPaths.Contains(paths[i]) && Seen(paths[i]) == false)
+                    undo.Add(new UndoStep(UndoStepKind.Recycled, paths[i], "", null, before));
             }
             return failed;
         }
 
-        /// <summary>Gibt es den Pfad? Nicht lesbar zählt als vorhanden (ob er in den Papierkorb kommt, entscheidet der Aufruf).</summary>
-        bool Exists(string path)
+        /// <summary>Gibt es den Pfad? Null = nicht feststellbar (nicht lesbar, z. B. Zugriff verweigert).</summary>
+        bool? Seen(string path)
         {
             try
             {
@@ -172,7 +173,7 @@ namespace Aitri
             }
             catch (Exception e) when (JobErrors.Classify(e, path) != null)
             {
-                return true;
+                return null;
             }
         }
 
