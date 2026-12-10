@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Aitri.Core.Tests
 {
     /// <summary>
-    /// Shell für Lösch- und Befehlstests: reicht an eine echte Shell durch, aber Papierkorb-Fähigkeit und Papierkorb lassen sich
-    /// festlegen und werden aufgezeichnet (so landet in Tests nichts im echten Papierkorb); Terminal und Standardprogramm werden nur
-    /// aufgezeichnet, nie gestartet.
+    /// Shell für Lösch- und Befehlstests: reicht an eine echte Shell durch, aber Papierkorb-Fähigkeit, Papierkorb und Zurückholen lassen
+    /// sich festlegen, der Papierkorb wird aufgezeichnet (so landet in Tests nichts im echten Papierkorb); Terminal und Standardprogramm
+    /// werden nur aufgezeichnet, nie gestartet – ebenso Bearbeiten und externe Programme.
     /// </summary>
     public sealed class StubShell(IShell inner) : IShell
     {
@@ -33,6 +33,18 @@ namespace Aitri.Core.Tests
             return RecycleFunc != null ? RecycleFunc(paths) : inner.Recycle(paths);
         }
 
+        /// <summary>Ersatz für das Zurückholen aus dem Papierkorb; Standard: an die echte Shell durchreichen.</summary>
+        public Func<string, DateTime, RecycleFailure?>? RestoreFunc { get; set; }
+
+        /// <summary>Ersatz für die Prüfung, ob sich etwas zurückholen ließe; Standard: an die echte Shell durchreichen.</summary>
+        public Func<string, DateTime, bool>? CanRestoreFunc { get; set; }
+
+        public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
+            => RestoreFunc != null ? RestoreFunc(originalPath, recycledAfterUtc) : inner.RestoreFromRecycleBin(originalPath, recycledAfterUtc);
+
+        public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
+            => CanRestoreFunc != null ? CanRestoreFunc(originalPath, recycledAfterUtc) : inner.CanRestoreFromRecycleBin(originalPath, recycledAfterUtc);
+
         /// <summary>Mit dem Standardprogramm „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
         public List<string> Opened { get; } = new();
 
@@ -46,6 +58,32 @@ namespace Aitri.Core.Tests
             OpenGate?.Wait(TimeSpan.FromSeconds(5));
             if (OpenThrows != null) throw OpenThrows;
             lock (_lock) Opened.Add(path);
+        }
+
+        /// <summary>Zum Bearbeiten „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
+        public List<string> Edited { get; } = new();
+
+        /// <summary>Aufrufe externer Programme (nur aufgezeichnet, es startet nichts).</summary>
+        public List<(string Program, string Arguments, string Path, string WorkingDir)> OpenWithCalls { get; } = new();
+
+        /// <summary>Gesetzt: Bearbeiten und externe Programme scheitern mit diesem Fehler (Programm fehlt o. Ä.).</summary>
+        public Exception? StartThrows { get; set; }
+
+        /// <summary>Kennt der Typ der Datei „Bearbeiten“? Standard: ja. Nein: <see cref="EditWithDefault"/> startet nichts und liefert false.</summary>
+        public Func<string, bool> HasEditVerb { get; set; } = _ => true;
+
+        public bool EditWithDefault(string path)
+        {
+            if (StartThrows != null) throw StartThrows;
+            if (!HasEditVerb(path)) return false;
+            lock (_lock) Edited.Add(path);
+            return true;
+        }
+
+        public void OpenWith(string program, string arguments, string path, string workingDir)
+        {
+            if (StartThrows != null) throw StartThrows;
+            lock (_lock) OpenWithCalls.Add((program, arguments, path, workingDir));
         }
 
         public void RunInTerminal(string? command, string workingDir)

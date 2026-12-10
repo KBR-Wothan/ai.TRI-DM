@@ -30,11 +30,13 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Laufzeit für den Programmstart (<paramref name="platform"/> nur für Tests). Ein Selbsttest liest die Einstellungen wie ein normaler
-        /// Start, schreibt aber keine Einstellungsdatei – weder bei Änderungen noch beim Beenden: er verändert die Einstellungen des Nutzers nicht.
+        /// Laufzeit für den Programmstart (<paramref name="platform"/> und <paramref name="kiProviders"/> nur für Tests). Ein Selbsttest liest
+        /// die Einstellungen wie ein normaler Start, schreibt aber keine Einstellungsdatei – weder bei Änderungen noch beim Beenden: er verändert
+        /// die Einstellungen des Nutzers nicht.
         /// </summary>
-        public static AppRuntime CreateRuntime(string exeDir, SelfTestRequest? selfTest, IPlatform? platform = null)
-            => Startup.Create(exeDir, platform, readOnlySettings: selfTest != null);
+        public static AppRuntime CreateRuntime(string exeDir, SelfTestRequest? selfTest, IPlatform? platform = null,
+            Func<KiProviderConfig, ISecretStore, IKiProvider>? kiProviders = null)
+            => Startup.Create(exeDir, platform, readOnlySettings: selfTest != null, kiProviders);
 
         /// <summary>Hauptfenster zur Laufzeit, im Thema aus den Einstellungen.</summary>
         public static MainWindow CreateMainWindow(AppRuntime rt)

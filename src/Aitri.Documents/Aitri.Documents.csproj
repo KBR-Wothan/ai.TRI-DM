@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- PdfPig ist das Paket von UglyToad (Namensraum UglyToad.PdfPig); unter der Paket-ID "UglyToad.PdfPig" gibt es nur Vorabstände ohne Lizenzangabe -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <!-- 5.2.1 ist die letzte Version auf SkiaSharp 3.x (ab 5.3 SkiaSharp 4.x, das nicht zu Avalonia 12.2.1 passt) -->
+    <PackageReference Include="PDFtoImage" Version="5.2.1" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+    <!-- dieselbe SkiaSharp-Version wie Avalonia.Skia 12.2.1: PDFtoImage verlangt nur ab 3.119.2, ausgeliefert wird genau eine Version -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Testhaken: Bildgröße einer Seite (DocumentReader.RenderSize), Zähler der PDF-Grenzen -->
+    <InternalsVisibleTo Include="Aitri.Documents.Tests" />
+  </ItemGroup>
+</Project>

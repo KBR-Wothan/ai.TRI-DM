@@ -29,6 +29,8 @@ namespace Aitri
         public bool ConfirmRecycle = true;
         public List<string> Columns = ["name", "ext", "size", "modified"];
         public CopyDefaults Copy = new();
+        /// <summary>Externe Betrachter (F3) und Editoren (F4) je Dateityp.</summary>
+        public ExternalTools Tools = new();
 
         /// <summary>Unabhängige Kopie (z. B. zum Speichern im Hintergrund, während die Oberfläche weiter ändert).</summary>
         public AppSettings Clone()
@@ -36,6 +38,7 @@ namespace Aitri
             var c = (AppSettings)MemberwiseClone();
             c.Columns = new List<string>(Columns);
             c.Copy = Copy.Clone();
+            c.Tools = Tools.Clone();
             return c;
         }
     }

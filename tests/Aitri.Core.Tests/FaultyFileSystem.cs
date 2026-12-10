@@ -156,10 +156,16 @@ namespace Aitri.Core.Tests
         }
     }
 
-    /// <summary>Plattform aus einem beliebigen Dateisystem (z. B. <see cref="FaultyFileSystem"/>) und einer Shell.</summary>
+    /// <summary>Plattform aus einem beliebigen Dateisystem (z. B. <see cref="FaultyFileSystem"/>) und einer Shell; geschützte Werte nur im Speicher.</summary>
     public sealed class TestPlatform(IFileSystem fs, IShell shell) : IPlatform
     {
         public IFileSystem Fs => fs;
         public IShell Shell => shell;
+        public ISecretStore Secrets { get; } = new MemorySecretStore();
+        public IProcessLauncher Processes { get; } = new NoProcessLauncher();
+
+        /// <summary>Dateisystem und Shell von Windows, geschützte Werte nur im Speicher.</summary>
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        public static IPlatform Windows() => new TestPlatform(new Aitri.Platform.Windows.WinFileSystem(), new Aitri.Platform.Windows.WinShell());
     }
 }

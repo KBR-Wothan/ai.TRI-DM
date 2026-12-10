@@ -36,6 +36,9 @@ namespace Aitri
         }
 
         readonly IFileSystem _fs;
+        // beim Anlegen (UI-Thread) festgehalten: Aufträge melden sich aus dem Hintergrund, und Dispatcher.UIThread legte dort einen neuen an,
+        // wenn es (in kopflosen Tests zwischen zwei Tests) gerade keinen gibt
+        readonly Dispatcher _ui = Dispatcher.UIThread;
         readonly List<Pending> _pending = new();   // nur UI-Thread
         OverlayHost? _host;
         JobQueue? _queue;
@@ -96,7 +99,7 @@ namespace Aitri
         {
             var p = new Pending(j, create);
             Interlocked.Increment(ref _open);
-            Dispatcher.UIThread.Post(() =>
+            _ui.Post(() =>
             {
                 _pending.Add(p);
                 ScheduleShow();
@@ -108,7 +111,7 @@ namespace Aitri
         void OnJobChanged(Job j)
         {
             if (Volatile.Read(ref _open) == 0 || Interlocked.Exchange(ref _checkPosted, 1) == 1) return;
-            Dispatcher.UIThread.Post(() =>
+            _ui.Post(() =>
             {
                 Volatile.Write(ref _checkPosted, 0);
                 DropStale();
@@ -120,7 +123,7 @@ namespace Aitri
         {
             if (_showPosted) return;
             _showPosted = true;
-            Dispatcher.UIThread.Post(() =>
+            _ui.Post(() =>
             {
                 _showPosted = false;
                 ShowNext();

@@ -36,7 +36,10 @@ namespace Aitri
         readonly HashSet<PanelTab> _watched = new();
         readonly FileColumns? _columns;
         readonly DispatcherTimer _messageTimer = new();
+        // beim Anlegen (UI-Thread) festgehalten: Symbole und Aufträge melden sich aus dem Hintergrund (siehe Startup)
+        readonly Dispatcher _uiDispatcher = Dispatcher.UIThread;
         WindowPlacement _normal;     // Lage und Größe im Zustand "normal" (nicht maximiert)
+        string? _busyText;           // der gezeigte Wartehinweis (ShowBusy), sonst null
         bool _wasMaximized, _syncPosted, _closeAllowed, _askingToClose;
 
         /// <summary>Nur für den XAML-Lader und den Designer (ohne Laufzeit, Panels leer). Das Programm benutzt <see cref="MainWindow(AppRuntime)"/>.</summary>
@@ -63,7 +66,7 @@ namespace Aitri
             InitBars(rt, _router);
             // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
-            var icons = new IconCache(rt.Platform.Shell, a => Dispatcher.UIThread.Post(a, DispatcherPriority.Background));
+            var icons = new IconCache(rt.Platform.Shell, a => _uiDispatcher.Post(a, DispatcherPriority.Background));
             var dragDrop = new DragDropHandler(rt, _ui);
             foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
             {
@@ -77,6 +80,10 @@ namespace Aitri
                     _router.Execute(id);
                 };
                 panel.TabsChanged += SyncPanels;
+                panel.CursorMoved += () =>
+                {
+                    if (rt.Ws.ActiveSide == side) UpdateQuickView();   // nur der Cursor des aktiven Panels wird gefolgt
+                };
                 dragDrop.Attach(panel, side);
             }
             Queue.FocusReturnRequested += () => ActivePanel.FocusList();
@@ -126,6 +133,28 @@ namespace Aitri
             _messageTimer.Start();
         }
 
+        /// <summary>
+        /// Wartehinweis (z. B. „Warte auf die KI …“) in der Meldungszeile, ohne Ablaufzeit, bis er mit null weggenommen wird; eine Meldung
+        /// dazwischen ersetzt ihn und bleibt danach stehen.
+        /// </summary>
+        internal void ShowBusy(string? text)
+        {
+            if (text != null)
+            {
+                _busyText = text;
+                MessageText.Text = text;
+                MessageText.Classes.Set(ErrorClass, false);
+                MessageBar.IsVisible = true;
+                _messageTimer.Stop();
+                return;
+            }
+            if (_busyText != null && MessageText.Text == _busyText) MessageBar.IsVisible = false;
+            _busyText = null;
+        }
+
+        /// <summary>Die KI der Oberfläche: Verfügbarkeit je Funktion und der Sendeweg mit Rückfrage.</summary>
+        internal KiUi Ki => _ui!.Ki;
+
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
         internal CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };
 
@@ -135,7 +164,7 @@ namespace Aitri
         {
             ActivePanel.FocusList();
             // vor dem nächsten Bild angemeldet, danach (niedrigere Priorität als das Zeichnen) ausgeführt
-            RequestAnimationFrame(_ => Dispatcher.UIThread.Post(OnFirstFrame, DispatcherPriority.Background));
+            RequestAnimationFrame(_ => _uiDispatcher.Post(OnFirstFrame, DispatcherPriority.Background));
         }
 
         void OnFirstFrame()
@@ -184,6 +213,23 @@ namespace Aitri
             _rt.Ws.ActiveSide = side;
             LeftPanel.SetActive(side == Side.Left);
             RightPanel.SetActive(side == Side.Right);
+            UpdateQuickView();
+        }
+
+        /// <summary>
+        /// Schnellansicht (Strg+Q): das inaktive Panel zeigt sie statt der Liste und folgt dem Cursor des aktiven; sonst zeigen beide ihre
+        /// Liste. Billig und wiederholbar (gleiches Ziel: nichts). Der Pfad kommt aus der Ansicht des Tabs, gelesen wird im Hintergrund.
+        /// </summary>
+        void UpdateQuickView()
+        {
+            Workspace ws = _rt!.Ws;
+            FilePanel quick = ws.ActiveSide == Side.Left ? RightPanel : LeftPanel;
+            ActivePanel.SetQuick(false);
+            quick.SetQuick(ws.QuickView);
+            if (!ws.QuickView) return;
+            PanelTab tab = ws.Active.Active;
+            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? FsPath.Combine(tab.Path, cur.Entry.Name) : null,
+                tab.View.Current is { IsParent: false, Entry.IsDir: true });
         }
 
         /// <summary>Ein Tab meldet Änderungen (Laden, Überwachung): einmal je Durchlauf des Dispatchers neu zeigen, nicht je Block.</summary>
@@ -191,7 +237,7 @@ namespace Aitri
         {
             if (_syncPosted) return;
             _syncPosted = true;
-            Dispatcher.UIThread.Post(() =>
+            _uiDispatcher.Post(() =>
             {
                 _syncPosted = false;
                 SyncPanels();
@@ -199,13 +245,14 @@ namespace Aitri
         }
 
         /// <summary>Zeigt den aktiven Tab beider Seiten. Hatte die Panelfläche die Tastatur, folgt sie dem aktiven Panel.</summary>
-        void SyncPanels()
+        internal void SyncPanels()
         {
             if (_rt == null) return;
             Workspace ws = _rt.Ws;
             WatchTabs(ws);
             LeftPanel.Show(ws.Left, ws.ActiveSide == Side.Left);
             RightPanel.Show(ws.Right, ws.ActiveSide == Side.Right);
+            UpdateQuickView();
             CmdLine.SetPrompt(ws.Active.Active.Path);
             FKeys.Refresh();
             if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
@@ -229,7 +276,7 @@ namespace Aitri
         void OnJobChanged(Job job)
         {
             if (!job.IsFinished) return;
-            Dispatcher.UIThread.Post(() =>
+            _uiDispatcher.Post(() =>
             {
                 LeftPanel.RefreshFreeSpace();
                 RightPanel.RefreshFreeSpace();
@@ -328,7 +375,7 @@ namespace Aitri
         /// Erst nach dem laufenden Fensterereignis merken: beim Maximieren ändern sich Größe und Lage, bevor der Zustand "maximiert"
         /// gemeldet ist – sonst würde die maximierte Größe als normale gespeichert.
         /// </summary>
-        void RememberNormalLater() => Dispatcher.UIThread.Post(RememberNormal, DispatcherPriority.Background);
+        void RememberNormalLater() => _uiDispatcher.Post(RememberNormal, DispatcherPriority.Background);
 
         void RememberNormal()
         {

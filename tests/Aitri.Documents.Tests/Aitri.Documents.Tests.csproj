@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Aitri.Documents\Aitri.Documents.csproj" />
+    <!-- Lesen über das echte Dateisystem (lange Pfade, gesperrte Dateien) -->
+    <ProjectReference Include="..\..\src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
+    <!-- der Leseprozess (aitri-docreader.exe) wird mitgebaut und liegt im Ausgabeordner der Tests -->
+    <ProjectReference Include="..\..\src\Aitri.DocReader\Aitri.DocReader.csproj" />
+  </ItemGroup>
+</Project>

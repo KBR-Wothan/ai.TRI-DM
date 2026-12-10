@@ -591,3 +591,500 @@
 601	Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte) oder beschädigt und ließ sich nicht sichern. Änderungen daran werden in dieser Sitzung nicht gespeichert.
 602	.defekt-
 603	.json
+604	.lock
+605	Sperre nicht erhalten: 
+606	undo.jsonl
+607	undone
+608	Nicht (mehr) im Papierkorb
+609	Konnte nicht aus dem Papierkorb zurückgeholt werden
+610	$Recycle.Bin
+611	secrets.dat
+612	Der Wert ließ sich nicht geschützt speichern
+613	ai.TRI:
+614	edit
+615	Neuer Ordner: {0}
+616	Neue Datei: {0}
+617	Umbenennen: {0} → {1}
+618	Benutzer
+619	Überschreiben lässt sich nicht rückgängig machen
+620	Rückgängig konnte nicht aufgezeichnet werden: {0}
+621	yyyyMMdd-HHmmss
+622	user
+623	UndoRecorder: 
+624	Rückgängig machen
+625	Lässt sich nicht rückgängig machen
+626	1 Schritt
+627	{0} Schritte
+628	Auto,*,Auto,Auto
+629	undo.last
+630	Rückgängig
+631	undo.history
+632	Rückgängig-Verlauf …
+633	Nichts rückgängig zu machen
+634	Diese Aktion wird schon rückgängig gemacht.
+635	Rückgängig ist nicht verfügbar – der Einstellungsort ist nicht beschreibbar.
+636	Rückgängig-Verlauf nicht lesbar: {0}
+637	Rückgängig: {0}
+638	Nicht zurückgenommen
+639	Zurückgenommen, aber im Verlauf nicht vermerkt: {0}
+640	Hilfsordner der Rücknahme bleibt stehen – darin liegt, was nicht an seinen Platz kam.
+641	Ursprungsort ist belegt
+642	Kein Papierkorb – würde endgültig gelöscht
+643	Nicht prüfbar (Zeitpunkt des Löschens fehlt)
+644	Nicht mehr im Papierkorb
+645	Nicht prüfbar (beim Aufzeichnen nicht lesbar)
+646	Nicht mehr vorhanden
+647	Seither verändert
+648	Nicht lesbar ({0})
+650	_Rückgängig machen
+651	Rückgängig-Verlauf
+652	Eingabe: rückgängig machen · Esc: schließen · grau: schon zurückgenommen
+653	Alle Aktionen sind schon zurückgenommen.
+654	Die Vorschau hat Konflikte: {0} – {1}
+655	Mehrfach-Umbenennen ({0})
+656	.aitri-ren
+657	Konnte nicht zurückbenannt werden – ursprünglicher Name: {0}
+658	yyyy-MM-dd
+659	HH-mm-ss
+660	Ungültiges Format für Datum oder Zeit: {0}
+661	Der reguläre Ausdruck braucht zu lange
+662	Gleicher neuer Name wie in einer anderen Zeile
+663	Ungültiger regulärer Ausdruck: {0}
+664	Baustein ohne „]“: {0}
+665	Unbekannter Baustein: {0}
+666	rename-templates.json
+667	Bitte einen Namen für die Vorlage angeben.
+668	… und 1 weiteres
+669	teilweise zurückgenommen – {0} von {1} Schritten offen
+670	Diese Aktion lässt sich nicht zurücknehmen:
+671	Der Name vor der Endung ist leer
+672	Unverändert
+673	GROSSBUCHSTABEN
+674	kleinbuchstaben
+675	Erster Buchstabe groß
+676	1 Eintrag in {0}
+677	{0} Einträge in {1}
+678	Zähler: Start, Schritt und Stellen müssen ganze Zahlen sein (Stellen 1–20).
+679	MultiRenameDialog: Vorschau: 
+680	Die Vorschau konnte nicht berechnet werden: {0}
+681	1 Konflikt – erst beheben
+682	{0} Konflikte – erst beheben
+683	Nichts zu ändern
+684	Umbenannt werden: {0} von {1}
+685	unverändert
+686	von Hand geändert
+687	wird umbenannt
+688	Die Vorlagen konnten nicht gelesen werden: {0}
+689	Vorlage „{0}“ gespeichert.
+690	Diese Vorlage gibt es nicht.
+691	Vorlage „{0}“ gelöscht.
+692	Die Vorlage konnte nicht gespeichert werden: {0}
+693	Bitte erst eine Vorlage wählen.
+694	file.multiRename
+695	Mehrfach-Umbenennen
+696	Nichts zum Umbenennen – erst Einträge markieren.
+697	Name:
+698	Namen-Vorlage
+699	Endung:
+700	Endungs-Vorlage
+701	Bausteine:
+702	_Name [N]
+703	_Teilname [N1-3]
+704	_Endung [E]
+705	_Zähler [C]
+706	_Datum [D]
+707	Ze_it [T]
+708	Zähler: Start
+709	Zähler Start
+710	Schritt
+711	Zähler Schritt
+712	Stellen
+713	Zähler Stellen
+714	Suchen:
+715	Suchen
+716	Ersetzen durch:
+717	Ersetzen durch
+718	Regulärer _Ausdruck
+719	_Groß/Klein beachten
+720	Schreibweise:
+721	Schreibweise
+722	Vorlage:
+723	Gespeicherte Vorlagen
+724	Name der Vorlage
+725	Laden
+726	Speichern
+727	Löschen
+729	Zustand
+730	Vorschau
+731	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen
+732	Index läuft bereits
+733	Zeile noch nicht indiziert
+734	.png
+735	.jpg
+736	.jpeg
+737	.gif
+738	.bmp
+739	.webp
+740	Index nicht verfügbar
+741	programs
+742	viewers
+743	editors
+744	Endungen
+745	Entfernen
+746	Programm wählen …
+747	Argumente
+748	Regel entfernen
+749	Endungen durch ; getrennt, z. B. jpg;png
+750	Argumente; %1 steht für die Datei
+751	110,*,Auto,110,Auto
+752	Programm wählen: 
+753	Programm wählen
+754	Programme
+755	*.exe
+756	*.com
+757	*.bat
+758	*.cmd
+759	Betrachter: Lesefehler einer alten Quelle: 
+760	ViewerView.Init fehlt
+761	Suchen geht nur in der Textansicht (1).
+762	„{0}“ nicht gefunden
+763	Suche nicht möglich: {0}
+764	Betrachter: 
+765	{0} lässt sich nicht anzeigen: {1}
+766	Text
+767	{0} Zeilen
+768	Index: {0} Zeilen …
+769	{0} Zeilen (Index unvollständig)
+770	Hex
+771	{0} Bytes
+772	Bild
+773	Umbruch
+774	UTF-8
+775	UTF-16 LE
+776	UTF-16 BE
+777	Windows-1252
+778	1 / 2 / 3: Text / Hex / Bild · W: Umbruch · {0}: Suchen · {1}: weitersuchen · N / P: nächste / vorige Datei · + / − / 0: Zoom · Esc: schließen
+779	{0} – Betrachter
+780	Letzte Datei
+781	Erste Datei
+782	Suche …
+783	Betrachter, Suche: 
+784	view.file
+785	Ansehen
+786	view.fileBuiltin
+787	Eingebauter Betrachter
+788	edit.file
+789	Bearbeiten
+790	Ordner lassen sich nicht ansehen.
+791	{0} lässt sich nicht bearbeiten: {1}
+792	{0} ließ sich nicht starten: {1}
+793	RIFF
+794	WEBP
+795	VP8X
+796	VP8L
+797	VP8 
+798	Betrachter je Dateityp (F3)
+799	Betrachter _hinzufügen
+800	Editoren je Dateityp (F4)
+801	_Editor hinzufügen
+802	Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.
+803	Dateiinhalt
+804	_Suchen:
+805	Suchtext
+806	QuickView.Init fehlt
+807	Nichts zum Anzeigen.
+808	Wird gemessen …
+809	Dateien: mindestens {0}, Ordner: mindestens {1}, Größe: mindestens {2} (nicht alles lesbar)
+810	Dateien: {0}, Ordner: {1}, Größe: {2}
+811	Nicht lesbar: {0}
+812	view.quick
+813	Schnellansicht
+814	Kein unterstütztes Bildformat
+815	Bild zu groß zum Anzeigen ({0} × {1} Bildpunkte)
+816	Bild zu groß zum Anzeigen (über {0})
+817	Für diese Funktion ist kein KI-Anbieter eingerichtet.
+818	Ohne Zustimmung wird nichts an die KI gesendet.
+819	Das Monatslimit für KI-Anfragen ist erreicht.
+820	Für diesen Auftrag ist keine Zustimmung gespeichert – es wurde nichts gesendet.
+821	An {0} gehen: {1}
+823	Dateinamen
+824	Dateiliste
+825	Dateiinhalt (Text)
+826	Seitenbilder
+827	eingegebener Satz
+829	keine Daten
+830	Die kaputte Verbrauchsdatei ließ sich nicht sichern: 
+831	Die KI hat keine gültige Antwort im verlangten Format geliefert.
+832	Die KI hat die Anfrage abgelehnt.
+833	Die KI hat die Anfrage abgelehnt (Kategorie: {0}).
+834	Der Schlüssel für {0} wurde abgelehnt – bitte in den KI-Einstellungen prüfen.
+835	Der Schlüssel für {0} hat keine Berechtigung für diese Anfrage.
+836	{0} kennt das Modell „{1}“ nicht, oder die Adresse ist falsch.
+837	{0} meldet zu viele Anfragen – bitte etwas später erneut versuchen.
+838	{0} ist gerade gestört oder überlastet – bitte später erneut versuchen.
+839	{0} hat die Anfrage abgewiesen (Status {1}).
+840	{0} hat die Anfrage abgewiesen: {1}
+841	Keine Verbindung zu {0} – läuft der Dienst unter {1}?
+842	Keine Verbindung zu {0} – bitte die Netzverbindung prüfen.
+843	{0} hat nicht rechtzeitig geantwortet.
+844	Die Adresse von {0} ist ungültig: „{1}“ – bitte in den KI-Einstellungen prüfen.
+845	Die Antwort von {0} ließ sich nicht lesen.
+846	Die Zustimmung ließ sich nicht speichern: 
+847	Für {0} ist kein Schlüssel gespeichert.
+848	Funktion: {0}
+849	Limit erreicht: {0} USD von {1} USD – trotzdem senden?
+850	Anthropic (Claude)
+851	OpenAI-kompatibel (OpenAI, Ollama, LM Studio …)
+852	KI-Anbieter hinzufügen
+853	KI-Anbieter bearbeiten
+854	Claude (Anthropic)
+855	OpenAI-kompatibel
+856	leer: {0}
+857	z. B. llama3
+858	Neuer Schlüssel – wird beim Übernehmen gespeichert
+859	Schlüssel wird beim Übernehmen entfernt
+860	Schlüssel gespeichert
+861	Lokal: kein Schlüssel nötig
+862	Kein Schlüssel gespeichert
+863	gespeichert – zum Ändern neu eingeben
+864	Bitte einen Namen eingeben.
+865	Bitte die Adresse des Dienstes eingeben.
+866	Die Adresse muss mit http:// oder https:// beginnen.
+867	Bitte ein Modell eingeben.
+868	Verbindung wird getestet …
+869	Der Verbindungstest ist gescheitert: {0}
+870	Verbindung in Ordnung.
+872	(aus)
+873	Jedes Mal fragen
+874	Zustimmung zurücknehmen
+875	Anbieter für {0}
+876	Modell für {0}
+877	Leer: Modell des Anbieters
+878	Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts
+879	Die gemerkte Zustimmung vergessen: vor dem nächsten Senden wird wieder gefragt
+881	Schlüssel wird geprüft …
+882	Schlüssel fehlt
+883	Modell
+884	{0} wurde geändert: vor dem nächsten Senden wird wieder gefragt.
+885	Anbieter „{0}“ entfernen? Sein Schlüssel wird gelöscht; Funktionen, die ihn nutzen, sind danach aus.
+886	Zustimmung für „{0}“ zurückgenommen: vor dem nächsten Senden wird wieder gefragt.
+887	Der Verbrauch ließ sich nicht lesen: {0}
+888	{0}: noch keine KI-Anfragen.
+889	{0} – Kosten geschätzt in USD
+890	Anbieter
+891	Anfragen
+892	Tokens ein
+893	Tokens aus
+894	Kosten
+895	Summe
+896	Befehlspalette in Alltagssprache
+897	Muster aus Sprache
+898	Umbenennen nach Beispiel
+899	Namen aus dem Inhalt
+900	Warte auf die KI …
+901	Die KI-Anfrage ist gescheitert: {0}
+902	Der Schlüssel ließ sich nicht löschen: {0}
+903	Der Schlüssel ließ sich nicht speichern: {0}
+905	Daten an die KI senden?
+906	Für diese Funktion _nicht mehr fragen
+907	_Senden
+908	KI-Anbieter
+909	_Art
+910	_Name
+911	A_dresse
+912	_Modell
+914	_Schlüssel
+915	Schlüssel
+916	Schlüssel _entfernen
+917	_Verbindung testen
+918	Der Schlüssel wird nur geschützt für diesen Benutzer gespeichert und nie wieder angezeigt. Leer lassen: der gespeicherte bleibt.
+919	Übernehmen
+920	KI
+921	Der Einstellungsort ist nicht beschreibbar: die KI-Einstellungen lassen sich nur ansehen, Schlüssel werden nicht gespeichert.
+922	Noch kein Anbieter eingerichtet – ohne Anbieter bleiben alle KI-Funktionen ausgeblendet.
+923	Anbieter h_inzufügen …
+924	Anbieter _bearbeiten …
+925	Anbieter entfernen
+926	Funktionen mit KI: Anbieter, Modell, jedes Mal fragen
+927	Monats_limit (USD)
+928	kein Limit
+929	Bitte einen Betrag in USD eingeben, z. B. 20 oder 12,50 – leer heißt kein Limit.
+930	Verbrauch in diesem Monat
+931	Für Modelle ohne Preis zählen nur die Tokens; ihre Kosten fehlen in der Summe.
+932	Warte auf die KI … – Esc bricht ab
+933	Mit KI: „{0}“
+934	Vorschau: {0}
+935	Enter: ausführen, mit Rückfrage
+936	Enter: ausführen
+938	_Ausführen
+939	„{0}“ ist gerade nicht ausführbar.
+940	Die Antwort der KI hat nicht das erwartete Format.
+941	In der Antwort der KI fehlt die Angabe „{0}“.
+942	Die Angabe „{0}“ in der Antwort der KI ist ungültig.
+943	Die Antwort der KI ist unplausibel: {0}
+944	Die KI hat keine passende Aktion gefunden: {0}
+945	Die KI hat keine Aktion vorgeschlagen.
+946	{0} Aktionen (höchstens {1}).
+947	höchstens ein Befehl, und nur als letzte Aktion.
+948	Die KI schlägt eine unbekannte Sortierung vor: {0}
+949	Die KI schlägt einen unbekannten Befehl vor: {0}
+950	Die KI schlägt eine unbekannte Aktion vor: {0}
+951	die Mindestgröße liegt über der Höchstgröße.
+952	das Von-Datum liegt nach dem Bis-Datum.
+953	Ordner haben weder Größe noch Endung.
+954	Kriterien ohne jede Bedingung.
+955	Die Antwort der KI enthält ein unbekanntes Feld: {0}
+956	negative Größe in „{0}“.
+957	Markieren: {0}
+958	Markierung aufheben: {0}
+959	Sortieren: {0} absteigend
+960	Sortieren: {0} aufsteigend
+961	Befehl: {0}
+962	nur Ordner
+963	nur Dateien
+964	Name enthält „{0}“
+965	ab {0}
+966	bis {0}
+967	Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.
+968	„Lokal“ geht nur mit einer Adresse in diesem Rechner oder im eigenen Netz: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 oder ein Name auf .local.
+969	„{0}“ für {1}
+970	Die KI schlägt {0} vor – das ändert Dateien. Jetzt ausführen?
+971	Die KI schlägt {0} vor. Jetzt ausführen?
+972	{0} Einträge
+973	Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.
+974	Treffer in der Vorschau: {0} von {1} Namen
+975	Regel übernommen – sie bildet alle {0} Beispiele nach. Die von Hand geänderten Zeilen bleiben so, bis sie zurückgesetzt werden (F2, Feld leeren).
+976	{0} von {1} Dateien im Panel passen
+977	Die Angabe „{0}“ in der Antwort der KI ist zu lang.
+978	Das Muster der KI ist zu lang.
+979	Die KI schlägt einen regulären Ausdruck vor – hier gehen nur Platzhalter (* ? ;).
+980	Die KI hat kein passendes Muster gefunden: {0}
+981	Die KI hat kein Muster vorgeschlagen.
+982	Das Muster der KI ist ungültig: nur Namen mit * und ?, mehrere mit ; getrennt – keine Pfade.
+983	Ohne Beispiele lässt sich die Regel nicht prüfen.
+984	Die Regel der KI ist unbrauchbar: „{0}“ enthält einen Pfadtrenner.
+985	Die Vorlage der KI ist ungültig: {0}
+986	Die Regel der KI ist unbrauchbar: Datum und Zeit ([D], [T]) kann sie nicht kennen.
+987	„{0}“ → erwartet „{1}“, ergab „{2}“
+988	Die Regel der KI bildet nicht alle Beispiele nach – nicht übernommen:
+989	_Beschreiben (KI)
+990	Beschreibung des Suchmusters
+991	Was soll gesucht werden? z. B. Datum am Anfang des Namens – Eingabe: Muster erzeugen
+992	Regel ab_leiten (KI)
+993	Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet
+994	Beschreibung
+995	Welche Dateien? z. B. alle Rechnungen von 2024 – Eingabe: Muster erzeugen
+996	Dateityp „{0}“ wird zum Lesen des Inhalts nicht unterstützt.
+997	Die PDF ist kennwortgeschützt.
+998	Die Datei ist beschädigt oder hat nicht das Format, das ihre Endung erwarten lässt.
+999	Datei zu groß zum Lesen (über {0})
+1000	Bild zu groß zum Lesen ({0} × {1} Bildpunkte)
+1001	Die Datei enthält zu große Datenmengen, um sie zu lesen.
+1002	Bausteine: {0} – fehlende fallen samt Trennzeichen weg; die Endung bleibt.
+1003	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zum Vorschlag) · Leertaste: Zeile ab- oder anwählen (abgewählt bleibt der Name) · Esc: Vorschläge anhalten bzw. abbrechen
+1004	Die Benennung konnte nicht gelesen werden: {0}
+1005	Vorlage der Benennung: {0}
+1006	Vorschlag {0} von {1} …
+1007	Angehalten nach {0} von {1} Dateien – erhaltene Vorschläge bleiben.
+1008	Fertig: {0} Vorschläge, {1} ohne Vorschlag
+1009	Kein lesbarer Inhalt – nichts gesendet.
+1010	Begründung der KI: {0}
+1011	abgewählt – Name bleibt
+1012	Vorschlag der KI
+1013	Ordner – kein Inhalt zu lesen
+1014	renamerow
+1015	uncertain
+1016	Übernommen: {0} → {1}
+1017	Bitte erst einen Eintrag wählen.
+1018	Eintrag geändert.
+1019	Gelöscht: {0}
+1020	{0} Einträge übernommen, {1} Zeilen übergangen
+1021	Die Datei ist zu groß für eine Absenderliste (höchstens 1 MB).
+1022	Absenderliste gespeichert: {0}
+1023	Die Absenderliste konnte nicht gespeichert werden: {0}
+1024	Absenderliste (Text)
+1025	*.txt
+1026	text/plain
+1027	Absenderliste exportieren
+1028	Absenderliste
+1029	Absenderliste importieren
+1030	Die Benennung (Vorlage, Hinweise, Absenderliste) konnte nicht gespeichert werden: {0}
+1031	COM¹
+1032	COM²
+1033	COM³
+1034	LPT¹
+1035	LPT²
+1036	LPT³
+1037	Ein Seitenbild ist zu groß zum Senden.
+1038	\n<document>\n
+1039	\n</document>
+1040	Datum „{0}“ passt nicht zur Genauigkeit „{1}“.
+1041	neuer Absender ohne Kurzform.
+1042	Die Angabe „{0}“ der KI ist unbrauchbar: Pfadtrenner, „..“ oder ein reservierter Name.
+1043	Die Angabe „{0}“ der KI ist unbrauchbar: kein Pfad unter der Archivwurzel.
+1044	Neuer Absender: {0} → {1}
+1045	Absender „{0}“ steht nicht in der Absenderliste.
+1046	{0} fehlt
+1047	Datum: nur das Jahr erkannt
+1048	Unsicher: {0}
+1049	Absender
+1050	Betreff
+1051	Datum
+1052	Person
+1053	Objekt
+1054	Nummer
+1055	Name zu lang: {0} Zeichen, höchstens {1}
+1056	{Absender} - {Betreff} - {Datum:yyMMdd}
+1057	naming.json
+1058	yyMMdd
+1059	Baustein ohne „}}“: {0}
+1060	Ungültiges Datumsformat: {0}
+1061	Die Langform fehlt.
+1062	Die Kurzform fehlt.
+1063	Die Langform ist zu lang (höchstens {0} Zeichen).
+1064	Die Kurzform ist zu lang (höchstens {0} Zeichen).
+1065	Lang- und Kurzform dürfen keine Zeilenumbrüche oder Steuerzeichen enthalten.
+1066	Die Langform darf kein „=“ enthalten.
+1067	Die Kurzform darf keinen Pfadtrenner enthalten.
+1068	Lang- und Kurzform brauchen mindestens einen Buchstaben oder eine Ziffer.
+1069	Zeile {0}: kein „=“ – erwartet wird „Langform=Kurzform“.
+1070	Zeile {0}: {1}
+1071	Zeile {0}: „{1}“ stand schon in Zeile {2} – die spätere Zeile gilt.
+1072	Aus dem Inhalt (_KI)
+1073	Vorlage der Benennung
+1074	Hinweise:
+1075	Hinweise für die KI
+1076	Hinweise für die KI, z. B. Personenkürzel: MM = Max Mustermann; Objekte: Wohnhaus, Gartenhaus
+1077	Ab_senderliste …
+1078	Vorschläge _holen
+1079	Liest jede Datei im Hintergrund und fragt die KI je Datei nach einem Namen – nacheinander; Esc hält an, erhaltene Vorschläge bleiben
+1080	Langform (auch mehrere Varianten) → Kurzform. Steht ein Absender in der Liste, benutzt die KI seine Kurzform; einen neuen schlägt sie mit Lang- und Kurzform vor.
+1081	Einträge der Absenderliste
+1082	Langform:
+1083	Langform
+1084	Kurzform:
+1085	Kurzform
+1086	_Hinzufügen
+1087	Ä_ndern
+1088	_Löschen
+1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
+1090	Holen anhalten
+1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.
+1092	Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}
+1093	Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.
+1094	Das Programm zum Lesen von Dokumenten ({0}) lässt sich nicht starten: {1}
+1095	Die Datei lässt sich nicht lesen: das Lesen braucht zu viel Speicher (über {0}).
+1096	Die Datei lässt sich nicht lesen: das Lesen dauert zu lange (über {0} s).
+1097	Die Datei lässt sich nicht lesen: zu groß, zu aufwendig oder beschädigt.
+1098	Bisheriger Name
+1099	→ Neuer Name
+1100	Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.
+1101	Ordner „{0}“ mit {1} Einträgen wandert in den Papierkorb.
+1102	Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet.
+1103	lokal – bleibt im eigenen Rechner bzw. Netz
+1104	bleibt im eigenen Rechner bzw. Netz
+1105	Hinweise und Absenderliste
+1106	{0} leitet die Anfrage an eine andere Adresse um (Status {1}) – dem folgt ai.TRI nicht. Bitte die Adresse in den KI-Einstellungen prüfen.
+1107	Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.
+1108	_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz
+1109	Angehalten nach {0} von {1}: {2}

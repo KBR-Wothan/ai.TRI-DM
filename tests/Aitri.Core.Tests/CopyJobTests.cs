@@ -35,7 +35,7 @@ namespace Aitri.Core.Tests
 
         static (FaultyFileSystem fs, IPlatform p) Faulty()
         {
-            var win = new WindowsPlatform();
+            var win = TestPlatform.Windows();
             var fs = new FaultyFileSystem(win.Fs);
             return (fs, new TestPlatform(fs, win.Shell));
         }
@@ -75,7 +75,7 @@ namespace Aitri.Core.Tests
             }
             string ziel = t.Dir("ziel");
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([baum, t.P("quelle/einzeln.txt")], ziel)), new ScriptedPrompt());
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([baum, t.P("quelle/einzeln.txt")], ziel)), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Empty(job.Issues);
@@ -119,7 +119,7 @@ namespace Aitri.Core.Tests
             Assert.Null(OpChecks.Validate([ordner], t.P("Ordner2"), cmp));         // nur gleicher Anfang des Namens
 
             var before = TempTree.Snapshot(t.Root);
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([ordner], unter)), new ScriptedPrompt());
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([ordner], unter)), new ScriptedPrompt());
 
             Assert.Equal(JobState.Failed, job.State);
             Assert.Contains(job.Issues, i => i.Message == expected);
@@ -152,7 +152,7 @@ namespace Aitri.Core.Tests
             string a = t.File("d/a.txt", "inhalt der quelle");
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite);
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([a], d)), prompt);
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([a], d)), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             var c = Assert.Single(prompt.Conflicts);
@@ -172,7 +172,7 @@ namespace Aitri.Core.Tests
             t.File("p/D/x.txt", "x");
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite);
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([d], t.P("p"))), prompt);
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([d], t.P("p"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             Assert.True(Assert.Single(prompt.Conflicts).SameFile);
@@ -187,7 +187,7 @@ namespace Aitri.Core.Tests
             t.File("quelle/D/neu.txt", "neu");
             t.File("ziel/D/alt.txt", "alt");
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([d], t.P("ziel"))), new ScriptedPrompt());
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([d], t.P("ziel"))), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal(new[] { "D/", "D\\alt.txt:3", "D\\neu.txt:3" }, TempTree.Snapshot(t.P("ziel")));
@@ -199,7 +199,7 @@ namespace Aitri.Core.Tests
             using var t = new TempTree();
             string a = t.File("quelle/a.txt", "a");
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([a], t.P("ziel/neu/tief"))), new ScriptedPrompt());
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([a], t.P("ziel/neu/tief"))), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal("a", Text(t.P("ziel/neu/tief/a.txt")));
@@ -220,7 +220,7 @@ namespace Aitri.Core.Tests
             sources.Add(t.File("quelle/y.txt", "neu"));
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Skip, forAll: true);
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req(sources, t.P("ziel"))), prompt);
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req(sources, t.P("ziel"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Single(prompt.Conflicts);
@@ -242,7 +242,7 @@ namespace Aitri.Core.Tests
             foreach (string n in new[] { "neuer.txt", "aelter.txt", "gleich.txt" }) t.File("ziel/" + n, "alt", T0);
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.OverwriteIfNewer, forAll: true);
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req(sources, t.P("ziel"))), prompt);
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req(sources, t.P("ziel"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Single(prompt.Conflicts);
@@ -260,7 +260,7 @@ namespace Aitri.Core.Tests
             t.File("ziel/neuer.txt", "alt", T0);
             t.File("ziel/aelter.txt", "alt", T0);
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req(sources, t.P("ziel"), onlyNewer: true)), new ScriptedPrompt());
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req(sources, t.P("ziel"), onlyNewer: true)), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal("neu", Text(t.P("ziel/neuer.txt")));
@@ -273,13 +273,13 @@ namespace Aitri.Core.Tests
             using var t = new TempTree();
             string a = t.File("quelle/a.txt", "neu");
             foreach (string n in new[] { "a.txt", "a (2).txt", "a (3).txt" }) t.File("ziel/" + n, "alt");
-            var fs = new WindowsPlatform().Fs;
+            var fs = TestPlatform.Windows().Fs;
             Assert.Equal("a (4).txt", OpChecks.FreeName(fs, t.P("ziel"), "a.txt", isDir: false));
             Assert.Equal(".gitignore (2)", OpChecks.FreeName(fs, t.P("ziel"), ".gitignore", isDir: false));
             Assert.Equal("v1.2 (2)", OpChecks.FreeName(fs, t.P("ziel"), "v1.2", isDir: true));
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Rename);
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([a], t.P("ziel"))), prompt);
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([a], t.P("ziel"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal("neu", Text(t.P("ziel/a (4).txt")));
@@ -296,7 +296,7 @@ namespace Aitri.Core.Tests
             int asked = 0;
             prompt.OnConflict = _ => Task.FromResult(new ConflictAnswer(ConflictChoice.Rename, false, asked++ == 0 ? "b?.txt" : "b.txt"));
 
-            var job = await Run(new CopyJob(new WindowsPlatform(), Req([a], t.P("ziel"))), prompt);
+            var job = await Run(new CopyJob(TestPlatform.Windows(), Req([a], t.P("ziel"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal(FsError.InvalidName, Assert.Single(prompt.Errors).Error);
@@ -514,7 +514,7 @@ namespace Aitri.Core.Tests
             Job job;
             using (new FileStream(a, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                job = await Run(new CopyJob(new WindowsPlatform(), Req([a, b], ziel)), prompt);
+                job = await Run(new CopyJob(TestPlatform.Windows(), Req([a, b], ziel)), prompt);
             }
 
             Assert.Equal(JobState.DoneWithIssues, job.State);
@@ -662,7 +662,7 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Title_NamesTarget()
         {
-            var job = new CopyJob(new WindowsPlatform(), Req(["x"], "Z"));
+            var job = new CopyJob(TestPlatform.Windows(), Req(["x"], "Z"));
             Assert.Equal(L.F("Kopieren nach {0}", "Z"), job.Title);
         }
     }

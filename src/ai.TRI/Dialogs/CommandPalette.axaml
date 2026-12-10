@@ -5,13 +5,15 @@
            x:Class="Aitri.Dialogs.CommandPalette"
            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="620"
            AutomationProperties.Name="{l:Tr 'Befehlspalette'}">
-  <!-- oben in der Fenstermitte: Suchfeld, darunter die verfügbaren Befehle mit Kategorie und Tastenkürzel -->
+  <!-- oben in der Fenstermitte: Suchfeld, darunter die verfügbaren Befehle mit Kategorie und Tastenkürzel; mit KI zusätzlich
+       „Mit KI: …“, der Wartehinweis bzw. eine Meldung der KI und die Vorschau ihres Plans -->
   <Border Classes="overlay" Padding="6">
     <DockPanel>
       <TextBox x:Name="Query" DockPanel.Dock="Top" PlaceholderText="{l:Tr 'Befehl suchen …'}"
                AutomationProperties.Name="{l:Tr 'Befehl suchen'}" />
       <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Classes="muted" Margin="10,8,10,4" IsVisible="False"
                  Text="{l:Tr 'Kein passender Befehl'}" />
+      <TextBlock x:Name="KiNote" DockPanel.Dock="Top" Margin="10,8,10,4" IsVisible="False" TextWrapping="Wrap" />
       <d:PickList x:Name="List" Margin="0,6,0,0" MaxHeight="440" />
     </DockPanel>
   </Border>

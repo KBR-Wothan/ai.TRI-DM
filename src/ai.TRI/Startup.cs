@@ -25,12 +25,13 @@ namespace Aitri
         /// Einstellungen nur lesen (Selbsttest): derselbe Einstellungsort wie sonst, aber keine Einstellungsdatei wird geschrieben – auch
         /// nicht beim Beenden oder für eine kaputte Datei (<see cref="SettingsPlace.CanSave"/> = false).
         /// </param>
-        public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false)
+        /// <param name="kiProviders">Nur für Tests: baut die KI-Anbieter (sonst <see cref="KiProviderFactory.Create"/>, echtes Netz).</param>
+        public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false,
+            Func<KiProviderConfig, ISecretStore, IKiProvider>? kiProviders = null)
         {
             string systemLanguage = L.Detect();
             L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            SettingsPlace place = SettingsLocation.Resolve(exeDir, appData, CanWrite);
+            SettingsPlace place = ResolvePlace(exeDir);
             if (readOnlySettings) place = place with { CanSave = false };
             var store = new SettingsStore(place);
 
@@ -38,11 +39,11 @@ namespace Aitri
             L.Init(settings.Language.Length > 0 ? settings.Language : systemLanguage);
             string? warning = place.Warning;
             if (warning != null && L.Current != systemLanguage)
-                warning = SettingsLocation.Resolve(exeDir, appData, CanWrite).Warning ?? warning;   // in der gewählten Sprache
+                warning = ResolvePlace(exeDir).Warning ?? warning;   // in der gewählten Sprache
 
             SessionState session = Repair(store.Load<SessionState>(SettingsStore.SessionFile));
             bool hasSession = File.Exists(Path.Combine(place.Dir, SettingsStore.SessionFile));
-            platform ??= CreatePlatform();
+            platform ??= CreatePlatform(place.Dir);
             string home = Home(platform);
             List<TabState> left = session.LeftTabs.Count > 0 ? session.LeftTabs : [new TabState()];
             List<TabState> right = session.RightTabs.Count > 0 ? session.RightTabs : [new TabState()];
@@ -55,6 +56,8 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
+            UndoCommands.Register(commands);
+            ViewCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
@@ -68,12 +71,38 @@ namespace Aitri
                 Keys = keys,
                 Settings = settings,
                 Queue = new JobQueue(prompt, ProgressInterval),
+                // undo.jsonl neben den Einstellungen; wo nicht gespeichert werden darf (Selbsttest, schreibgeschützt), wird nichts aufgezeichnet
+                Undo = place.CanSave ? new UndoJournal(place.Dir) : null,
+                // Text und Seitenbilder für „Namen aus dem Inhalt“: gelesen in einem eigenen Prozess (aitri-docreader neben ai.TRI) mit
+                // Speicher- und Zeitgrenze – eine präparierte Datei kann ai.TRI nicht zum Absturz bringen
+                Documents = new IsolatedDocumentReader(platform.Processes, IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory)),
             };
+            Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
+            KiService ki = CreateKi(store, platform.Secrets, providers);
+            services.Ki = ki;
+            // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem
+            KiConnectionTest kiTest = (provider, secrets, model, ct)
+                => providers(provider, secrets).TestAsync(model, ct, (answeredBy, usage) => ki.BookTest(provider.Id, answeredBy, usage));
 
-            Action<Action> post = a => Dispatcher.UIThread.Post(a);
+            // der Dispatcher dieses (UI-)Threads, hier festgehalten: gepostet wird aus dem Hintergrund (Laden, Überwachung), und
+            // Dispatcher.UIThread legte dort einen neuen an, wenn es gerade keinen gibt (kopflose Tests zwischen zwei Tests)
+            Dispatcher ui = Dispatcher.UIThread;
+            Action<Action> post = a => ui.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
-            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt);
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest);
+        }
+
+        /// <summary>
+        /// KI: Einstellungen aus ki.json (fehlende Listen leer; ohne Schlüssel – die liegen nur in <paramref name="secrets"/>), Verbrauchszähler
+        /// und Zustimmungen im Einstellungsordner. Nur der Dienst bekommt die Anbieter zum Senden.
+        /// </summary>
+        static KiService CreateKi(SettingsStore store, ISecretStore secrets, Func<KiProviderConfig, ISecretStore, IKiProvider> providers)
+        {
+            KiSettings ki = store.Load<KiSettings>(KiSettings.FileName).Clone();
+            var ledger = new KiUsageLedger(store.Place.Dir);
+            var gate = new KiGate(ki, store, ledger);
+            return new KiService(ki, gate, ledger, c => providers(c, secrets), secrets);
         }
 
         /// <summary>Zeit seit dem Start des Prozesses.</summary>
@@ -177,10 +206,14 @@ namespace Aitri
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        /// <summary>Die Plattform dieses Betriebssystems.</summary>
-        internal static IPlatform CreatePlatform()
+        /// <summary>Einstellungsort für ein Programm in <paramref name="exeDir"/> (siehe <see cref="SettingsLocation.Resolve"/>).</summary>
+        internal static SettingsPlace ResolvePlace(string exeDir)
+            => SettingsLocation.Resolve(exeDir, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), CanWrite);
+
+        /// <summary>Die Plattform dieses Betriebssystems; geschützte Werte liegen im Einstellungsort <paramref name="settingsDir"/>.</summary>
+        internal static IPlatform CreatePlatform(string settingsDir)
         {
-            if (OperatingSystem.IsWindows()) return new WindowsPlatform();
+            if (OperatingSystem.IsWindows()) return new WindowsPlatform(settingsDir);
             throw new PlatformNotSupportedException(L.T("Dieses Betriebssystem wird noch nicht unterstützt."));
         }
 
@@ -200,6 +233,8 @@ namespace Aitri
             s.FontFamily ??= d.FontFamily;
             s.Columns ??= d.Columns;
             s.Copy ??= d.Copy;
+            s.Tools ??= d.Tools;
+            s.Tools.Repair();
             return s;
         }
 

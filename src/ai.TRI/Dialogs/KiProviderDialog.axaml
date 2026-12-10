@@ -1,0 +1,52 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.KiProviderDialog"
+           Width="580">
+  <!-- Formular eines KI-Anbieters; Tab-Reihenfolge wie gezeigt. Keine Eingabesperre: getippt wird sofort (Formular) -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+        <Label x:Name="KindLabel" VerticalAlignment="Center" Content="{l:Tr '_Art'}" />
+        <ComboBox x:Name="KindBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+        <Label x:Name="NameLabel" Grid.Row="1" VerticalAlignment="Center" Content="{l:Tr '_Name'}" />
+        <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" />
+        <Label x:Name="UrlLabel" Grid.Row="2" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr 'A_dresse'}" />
+        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+          <TextBox x:Name="UrlBox" />
+          <!-- http:// zu einer Adresse außerhalb des eigenen Netzes: Schlüssel und Inhalte gingen unverschlüsselt hinaus -->
+          <TextBlock x:Name="HttpWarning" Classes="error" FontSize="12" TextWrapping="Wrap" IsVisible="False"
+                     Text="{l:Tr 'Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.'}" />
+        </StackPanel>
+        <Label x:Name="ModelLabel" Grid.Row="3" VerticalAlignment="Center" Content="{l:Tr '_Modell'}" />
+        <TextBox x:Name="ModelBox" Grid.Row="3" Grid.Column="1" />
+        <StackPanel Grid.Row="4" Grid.Column="1" Spacing="2">
+          <CheckBox x:Name="LocalBox" Content="{l:Tr '_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz'}" />
+          <TextBlock x:Name="LocalHint" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False"
+                     Text="{l:Tr '„Lokal“ geht nur mit einer Adresse in diesem Rechner oder im eigenen Netz: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 oder ein Name auf .local.'}" />
+        </StackPanel>
+        <Label x:Name="KeyLabel" Grid.Row="5" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Schlüssel'}" />
+        <StackPanel Grid.Row="5" Grid.Column="1" Spacing="4">
+          <TextBox x:Name="KeyBox" PasswordChar="•" AutomationProperties.Name="{l:Tr 'Schlüssel'}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock x:Name="KeyStatus" Classes="muted" VerticalAlignment="Center" />
+            <Button x:Name="RemoveKeyButton" Content="{l:Tr 'Schlüssel _entfernen'}" IsVisible="False" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button x:Name="TestButton" Content="{l:Tr '_Verbindung testen'}" />
+        <TextBlock x:Name="TestResult" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="400" />
+      </StackPanel>
+      <TextBlock x:Name="Problem" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Der Schlüssel wird nur geschützt für diesen Benutzer gespeichert und nie wieder angezeigt. Leer lassen: der gespeicherte bleibt.'}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="OkButton" MinWidth="110" IsDefault="True" Content="{l:Tr 'Übernehmen'}" />
+        <Button x:Name="CancelButton" MinWidth="110" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>

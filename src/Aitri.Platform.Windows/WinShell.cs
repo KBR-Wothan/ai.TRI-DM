@@ -16,7 +16,57 @@ namespace Aitri.Platform.Windows
 
         public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => WinRecycleBin.Recycle(paths);
 
+        public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => WinRecycleBin.Restore(originalPath, recycledAfterUtc);
+
+        public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => WinRecycleBin.CanRestore(originalPath, recycledAfterUtc);
+
         public void OpenWithDefault(string path) => Start(new ProcessStartInfo(path) { UseShellExecute = true }, path);
+
+        const int ErrorNoAssociation = 1155;
+
+        public bool EditWithDefault(string path)
+        {
+            try
+            {
+                using var p = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "edit" });
+                return true;
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorNoAssociation) { return false; }   // Typ ohne „Bearbeiten“: nichts gestartet
+            catch (Win32Exception ex) { throw WinErrors.Make(ex.NativeErrorCode, path); }
+        }
+
+        public void OpenWith(string program, string arguments, string path, string workingDir)
+            => Start(BuildOpenWith(program, arguments, path, workingDir), program);
+
+        /// <summary>
+        /// Aufruf eines externen Programms: mit Ordner angegeben direkt (kein Umweg über die Shell, kein zusätzliches Fenster), nur als
+        /// Name über die Shell, die es dann auch unter "App Paths" findet. Umschließende Leerzeichen und Anführungszeichen (etwa aus
+        /// einer kopierten Befehlszeile) gehören nicht zum Programmpfad.
+        /// </summary>
+        internal static ProcessStartInfo BuildOpenWith(string program, string arguments, string path, string workingDir)
+        {
+            program = program.Trim();
+            if (program.Length >= 2 && program[0] == '"' && program[^1] == '"') program = program[1..^1].Trim();
+            return new ProcessStartInfo(program, BuildArguments(arguments, path))
+            {
+                UseShellExecute = !Path.IsPathFullyQualified(program),
+                WorkingDirectory = workingDir,
+            };
+        }
+
+        static readonly System.Text.RegularExpressions.Regex PathPlaceholder = new("\"%1\"|%1");
+
+        /// <summary>
+        /// Setzt den Pfad (in Anführungszeichen, siehe <see cref="Quote"/>) für jedes <c>%1</c> ein – ein schon in Anführungszeichen
+        /// stehendes <c>"%1"</c> bekommt keine zweiten. Ohne <c>%1</c> wird er angehängt. Eingesetzte Pfade werden nicht erneut durchsucht.
+        /// </summary>
+        internal static string BuildArguments(string arguments, string path)
+        {
+            string quoted = Quote(path);
+            if (arguments.Contains("%1", StringComparison.Ordinal)) return PathPlaceholder.Replace(arguments, _ => quoted);
+            arguments = arguments.TrimEnd();
+            return arguments.Length == 0 ? quoted : arguments + " " + quoted;
+        }
 
         public void RunInTerminal(string? command, string workingDir)
         {

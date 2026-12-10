@@ -30,7 +30,35 @@ namespace Aitri
         /// </summary>
         IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths);
 
+        /// <summary>
+        /// Holt ein Element aus dem Papierkorb an seinen Originalort zurück: das älteste mit diesem Originalpfad, das nach
+        /// <paramref name="recycledAfterUtc"/> − 5 s gelöscht wurde (eine Ortszeit wird umgerechnet) – also das selbst gelöschte, nicht
+        /// eine später am selben Ort entstandene und anderswo gelöschte Fassung. Null = zurückgeholt. Überschrieben wird nie: Ist der
+        /// Originalpfad belegt, bleibt alles, wie es ist (<see cref="FsError.AlreadyExists"/>); nichts Passendes im Papierkorb →
+        /// <see cref="FsError.NotFound"/>.
+        /// </summary>
+        RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc);
+
+        /// <summary>
+        /// Fände <see cref="RestoreFromRecycleBin"/> ein Element? Dieselbe Suche (das älteste mit diesem Originalpfad ab
+        /// <paramref name="recycledAfterUtc"/> − 5 s), ohne etwas zu verschieben; ob der Originalpfad frei ist, prüft sie nicht.
+        /// Nicht lesbarer Papierkorb: false.
+        /// </summary>
+        bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc);
+
         void OpenWithDefault(string path);
+
+        /// <summary>
+        /// Öffnet die Datei zum Bearbeiten (Verb „edit“). False: ihr Typ hat dafür nichts eingetragen – dann ist nichts gestartet; ob sie
+        /// stattdessen geöffnet werden darf, entscheidet der Aufrufer (eine ausführbare Datei zu „öffnen“ hieße, sie zu starten).
+        /// </summary>
+        bool EditWithDefault(string path);
+
+        /// <summary>
+        /// Startet ein externes Programm (Betrachter/Editor) für <paramref name="path"/>, ohne weiteres Fenster als das des Programms.
+        /// <c>%1</c> in <paramref name="arguments"/> steht für den Pfad in Anführungszeichen; fehlt es, wird der Pfad angehängt.
+        /// </summary>
+        void OpenWith(string program, string arguments, string path, string workingDir);
 
         /// <summary>Neues Fenster: Windows Terminal, sonst cmd /k. <c>command</c> null = nur eine Eingabeaufforderung im Ordner.</summary>
         void RunInTerminal(string? command, string workingDir);

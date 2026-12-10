@@ -643,7 +643,8 @@ namespace Aitri.Tests
         public void Icons_LoadedAsync_NeutralFirst()
         {
             var shell = new GatedIconShell();
-            var icons = new IconCache(shell, a => Dispatcher.UIThread.Post(a));
+            Dispatcher ui = Dispatcher.UIThread;   // festgehalten: gepostet wird aus dem Hintergrund (siehe FakePlatform.Ui)
+            var icons = new IconCache(shell, a => ui.Post(a));
             var view = ViewOf(false, FileE("a.txt"), FileE("b.txt"), FileE("c.TXT"), DirE("sub"));
             string folder = Path.Combine(Path.GetTempPath(), "aitri-icons");
             var (w, list) = ShowList(view, icons, folder);
@@ -722,17 +723,22 @@ namespace Aitri.Tests
 
             public ManualResetEventSlim Gate { get; } = new(false);
             public ConcurrentQueue<(string Path, bool IsDir, bool OnUiThread)> Calls { get; } = new();
+            readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
 
             public byte[]? IconPng(string path, bool isDir, int size)
             {
-                Calls.Enqueue((path, isDir, Dispatcher.UIThread.CheckAccess()));
+                Calls.Enqueue((path, isDir, _ui.CheckAccess()));
                 Gate.Wait(10000);
                 return Png;
             }
 
             public bool CanRecycle(string path) => throw new NotSupportedException();
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
+            public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException();
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
             public void OpenWithDefault(string path) => throw new NotSupportedException();
+            public bool EditWithDefault(string path) => throw new NotSupportedException();
+            public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
             public IReadOnlyList<string> WhoLocks(string path) => throw new NotSupportedException();
             public IDirWatcher Watch(string dir) => throw new NotSupportedException();

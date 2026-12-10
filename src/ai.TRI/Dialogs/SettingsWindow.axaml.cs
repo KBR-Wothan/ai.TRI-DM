@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Aitri.Controls;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -30,21 +32,31 @@ namespace Aitri.Dialogs
     /// <summary>
     /// Einstellungsfenster (Strg+,) als Überlagerung oben in der Fenstermitte: Suchfeld (filtert die Optionen nach Name; der Name der Gruppe
     /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, kompakte Zeilen), Sprache, Dateien
-    /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren) und Speicherort (Ordner, portabel oder APPDATA, Hinweis, wenn
-    /// nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet, der sie
-    /// anwendet und speichert – ein „Abbrechen“ gibt es deshalb nicht: Enter (Standardknopf „Schließen“) und Esc schließen. Enter oder ↓ im
-    /// Suchfeld springen zur ersten passenden Option; Zugriffstasten mit Alt.
+    /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
+    /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
+    /// Funktionen, Monatslimit, Verbrauch) und Speicherort (Ordner, portabel oder APPDATA,
+    /// Hinweis, wenn nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet,
+    /// der sie anwendet und speichert – ein „Abbrechen“ gibt es deshalb nicht: Enter (Standardknopf „Schließen“) und Esc schließen. Enter oder
+    /// ↓ im Suchfeld springen zur ersten passenden Option; Zugriffstasten mit Alt.
     /// </summary>
     public partial class SettingsWindow : Overlay
     {
-        /// <summary>Eine Option: ihre Zeile (wird gefiltert), woraus ihr Name kommt, was den Fokus bekommt, Gruppe und ggf. Unterüberschrift.</summary>
-        sealed record Option(string Id, Control Row, Control Label, Control? Input, StackPanel Group, TextBlock? SubHeader = null);
+        /// <summary>
+        /// Eine Option: ihre Zeile (wird gefiltert), woraus ihr Name kommt, was den Fokus bekommt, Gruppe und ggf. Unterüberschrift; mit
+        /// <paramref name="Shown"/> nur dann sichtbar, wenn sie gerade etwas zu bieten hat (Funktionen mit KI erst mit einem Anbieter).
+        /// </summary>
+        sealed record Option(string Id, Control Row, Control Label, Control? Input, StackPanel Group, TextBlock? SubHeader = null, Func<bool>? Shown = null);
+
+        /// <summary>Eine Regel der Gruppe „Programme“ als Zeile: Endungen, Programm, Dateiauswahl, Argumente, Entfernen.</summary>
+        internal sealed record ToolRuleRow(Grid Row, TextBox Extensions, TextBox Program, Button Browse, TextBox Arguments, Button Remove);
 
         readonly List<Option> _options = new();
         readonly Dictionary<string, StackPanel> _groups;
+        readonly List<ToolRuleRow> _viewerRows = new(), _editorRows = new();
         AppSettings _s = new();
         List<string> _fonts = new();
         Action<SettingsEffect> _changed = _ => { };
+        Func<Task<string?>>? _pickProgram;
         bool _portable;
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
 
@@ -57,7 +69,8 @@ namespace Aitri.Dialogs
             LanguageLabel.Target = LanguageBox;
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
-                ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["place"] = PlaceGroup,
+                ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
+                ["place"] = PlaceGroup,
             };
             _options.AddRange(new Option[]
             {
@@ -72,8 +85,12 @@ namespace Aitri.Dialogs
                 new("copyKeepTimes", KeepTimesBox, KeepTimesBox, KeepTimesBox, FilesGroup, CopyHeader),
                 new("copyKeepAttributes", KeepAttributesBox, KeepAttributesBox, KeepAttributesBox, FilesGroup, CopyHeader),
                 new("copyOnlyNewer", OnlyNewerBox, OnlyNewerBox, OnlyNewerBox, FilesGroup, CopyHeader),
+                new("viewers", ViewersSection, ViewersHeader, AddViewerButton, ProgramsGroup),
+                new("editors", EditorsSection, EditorsHeader, AddEditorButton, ProgramsGroup),
                 new("place", PlaceRow, PlaceLabel, null, PlaceGroup),
             });
+            AddViewerButton.Click += (_, _) => AddRule(viewers: true);
+            AddEditorButton.Click += (_, _) => AddRule(viewers: false);
 
             SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
             SearchBox.TextChanged += (_, _) => Filter();
@@ -106,10 +123,14 @@ namespace Aitri.Dialogs
         /// <param name="place">Wo gespeichert wird (nur zur Anzeige).</param>
         /// <param name="fonts">Installierte Schriftarten (<see cref="InstalledFonts"/>).</param>
         /// <param name="changed">Nach jeder Änderung (UI-Thread): anwenden und speichern.</param>
-        public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed) : this()
+        /// <param name="pickProgram">Dateiauswahl für ein Programm (Knopf „…“); liefert den Pfad oder null. Ohne: nur eintippen.</param>
+        /// <param name="ki">Die KI-Einstellungen (Gruppe „KI“); ohne: keine solche Gruppe.</param>
+        public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
+            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null) : this()
         {
             _s = settings;
             _changed = changed;
+            _pickProgram = pickProgram;
             _fonts = fonts.ToList();
             if (settings.FontFamily.Length > 0 && !_fonts.Contains(settings.FontFamily, StringComparer.OrdinalIgnoreCase))
                 _fonts.Insert(0, settings.FontFamily);   // von Hand eingetragen oder nicht (mehr) installiert: bleibt wählbar
@@ -130,6 +151,7 @@ namespace Aitri.Dialogs
                 PlaceWarning.IsVisible = !place.CanSave;
             }
             finally { _updating = false; }
+            if (ki != null) InitKi(ki);
             ShowChoices();
         }
 
@@ -141,6 +163,8 @@ namespace Aitri.Dialogs
         internal IReadOnlyList<string> ThemeItems => (IReadOnlyList<string>)ThemeBox.ItemsSource!;
         internal string PlaceText => PlacePath.Text + " · " + PlaceKind.Text;
         internal bool PlaceWarningVisible => PlaceWarning.IsVisible;
+        internal IReadOnlyList<ToolRuleRow> ViewerRows => _viewerRows;
+        internal IReadOnlyList<ToolRuleRow> EditorRows => _editorRows;
 
         public override void FocusInitial() => SearchBox.Focus(NavigationMethod.Tab);
 
@@ -202,9 +226,105 @@ namespace Aitri.Dialogs
                 LanguageBox.ItemsSource = new[] { L.T("Wie das System") }.Concat(L.Names).ToList();
                 LanguageBox.SelectedIndex = Array.IndexOf(L.Codes, _s.Language) + 1;   // unbekannt: wie das System
                 PlaceKind.Text = _portable ? L.T("portabel (neben dem Programm)") : L.T("APPDATA (im Benutzerprofil)");
+                ShowRules(viewers: true);
+                ShowRules(viewers: false);
+                ShowKi();
             }
             finally { _updating = false; }
             Filter();
+        }
+
+        // ---- Programme ----
+
+        List<ToolRule> RulesOf(bool viewers) => viewers ? _s.Tools.Viewers : _s.Tools.Editors;
+
+        List<ToolRuleRow> RowsOf(bool viewers) => viewers ? _viewerRows : _editorRows;
+
+        /// <summary>Baut die Zeilen der Betrachter bzw. Editoren neu (beim Öffnen, nach Sprachwechsel und Entfernen).</summary>
+        void ShowRules(bool viewers)
+        {
+            (viewers ? ViewersList : EditorsList).Children.Clear();
+            RowsOf(viewers).Clear();
+            foreach (ToolRule rule in RulesOf(viewers)) AddRow(viewers, rule);
+        }
+
+        /// <summary>„… hinzufügen“: neue leere Regel (Argumente %1), der Cursor steht in ihren Endungen.</summary>
+        void AddRule(bool viewers)
+        {
+            var rule = new ToolRule();
+            Apply(SettingsEffect.Other, () => RulesOf(viewers).Add(rule));
+            FocusSoon(AddRow(viewers, rule).Extensions);
+        }
+
+        /// <summary>Entfernen: die Regel ist weg und gespeichert; der Fokus geht auf die nachrückende Zeile, sonst auf „… hinzufügen“.</summary>
+        void RemoveRule(bool viewers, ToolRule rule)
+        {
+            List<ToolRule> rules = RulesOf(viewers);
+            int at = rules.IndexOf(rule);
+            if (at < 0) return;
+            Apply(SettingsEffect.Other, () => rules.RemoveAt(at));
+            ShowRules(viewers);
+            List<ToolRuleRow> rows = RowsOf(viewers);
+            FocusSoon(rows.Count > 0 ? rows[Math.Min(at, rows.Count - 1)].Extensions : viewers ? AddViewerButton : AddEditorButton);
+        }
+
+        ToolRuleRow AddRow(bool viewers, ToolRule rule)
+        {
+            var extensions = new TextBox { Text = rule.Extensions, PlaceholderText = L.T("Endungen") };
+            var program = new TextBox { Text = rule.Program, PlaceholderText = L.T("Programm") };
+            var browse = new Button { Content = "…", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
+            var arguments = new TextBox { Text = rule.Arguments, PlaceholderText = "%1" };
+            var remove = new Button { Content = L.T("Entfernen"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
+            AutomationProperties.SetName(extensions, L.T("Endungen"));
+            AutomationProperties.SetName(program, L.T("Programm"));
+            AutomationProperties.SetName(browse, L.T("Programm wählen …"));
+            AutomationProperties.SetName(arguments, L.T("Argumente"));
+            AutomationProperties.SetName(remove, L.T("Regel entfernen"));
+            ToolTip.SetTip(extensions, L.T("Endungen durch ; getrennt, z. B. jpg;png"));
+            ToolTip.SetTip(browse, L.T("Programm wählen …"));
+            ToolTip.SetTip(arguments, L.T("Argumente; %1 steht für die Datei"));
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("110,*,Auto,110,Auto"), ColumnSpacing = 4 };
+            Control[] cells = [extensions, program, browse, arguments, remove];
+            for (int i = 0; i < cells.Length; i++)
+            {
+                Grid.SetColumn(cells[i], i);
+                grid.Children.Add(cells[i]);
+            }
+            extensions.TextChanged += (_, _) => Apply(SettingsEffect.Other, () => rule.Extensions = extensions.Text ?? "");
+            program.TextChanged += (_, _) => Apply(SettingsEffect.Other, () => rule.Program = program.Text ?? "");
+            arguments.TextChanged += (_, _) => Apply(SettingsEffect.Other, () => rule.Arguments = arguments.Text ?? "");
+            browse.Click += (_, _) => _ = BrowseAsync(program);
+            remove.Click += (_, _) => RemoveRule(viewers, rule);
+            var row = new ToolRuleRow(grid, extensions, program, browse, arguments, remove);
+            RowsOf(viewers).Add(row);
+            (viewers ? ViewersList : EditorsList).Children.Add(grid);
+            return row;
+        }
+
+        /// <summary>„…“: Programm über die Dateiauswahl; der Pfad landet im Feld (und damit in der Regel).</summary>
+        async Task BrowseAsync(TextBox program)
+        {
+            if (_pickProgram == null) return;
+            try
+            {
+                if (await _pickProgram() is { } path) program.Text = path;
+            }
+            catch (Exception ex)
+            {
+                // die Auswahl des Systems scheiterte: das Feld bleibt, wie es ist (der Pfad lässt sich eintippen)
+                Trace.TraceError("Programm wählen: " + ex);
+            }
+            if (!IsClosed) program.Focus(NavigationMethod.Tab);
+        }
+
+        /// <summary>Fokus auf ein gerade (neu) angelegtes Element – sofort, sonst sobald es angeordnet ist.</summary>
+        void FocusSoon(Control target)
+        {
+            if (target.Focus(NavigationMethod.Tab)) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsClosed) target.Focus(NavigationMethod.Tab);
+            }, DispatcherPriority.Loaded);
         }
 
         /// <summary>Zeigt nur die Optionen, in deren Namen (samt Gruppe und Unterüberschrift) jedes Suchwort vorkommt.</summary>
@@ -215,7 +335,7 @@ namespace Aitri.Dialogs
             foreach (Option o in _options)
             {
                 string text = TextOf(GroupHeaderOf(o.Group)) + " " + TextOf(o.SubHeader) + " " + TextOf(o.Label);
-                o.Row.IsVisible = words.All(w => compare.IndexOf(text, w, CompareOptions.IgnoreCase) >= 0);
+                o.Row.IsVisible = (o.Shown?.Invoke() ?? true) && words.All(w => compare.IndexOf(text, w, CompareOptions.IgnoreCase) >= 0);
             }
             foreach (StackPanel g in _groups.Values) g.IsVisible = _options.Any(o => o.Group == g && o.Row.IsVisible);
             CopyHeader.IsVisible = _options.Any(o => o.SubHeader == CopyHeader && o.Row.IsVisible);

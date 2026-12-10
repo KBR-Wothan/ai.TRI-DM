@@ -265,6 +265,46 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal("-d \"C:\\\\\"", WinShell.BuildTerminalStart(null, @"C:\", @"C:\wt.exe").Arguments);
         }
 
+        // %1 wird durch den Pfad in Anführungszeichen ersetzt (auch mehrfach, auch wenn es schon in Anführungszeichen steht); ohne %1 angehängt
+        [Theory]
+        [InlineData("%1", @"C:\a b\x.pdf", "\"C:\\a b\\x.pdf\"")]
+        [InlineData("/view %1 /nosplash", @"C:\a b\x.pdf", "/view \"C:\\a b\\x.pdf\" /nosplash")]
+        [InlineData("\"%1\" -n", @"C:\a b\x.pdf", "\"C:\\a b\\x.pdf\" -n")]
+        [InlineData("-a %1 -b %1", @"C:\x.txt", "-a \"C:\\x.txt\" -b \"C:\\x.txt\"")]
+        [InlineData("-n", @"C:\a b\x.pdf", "-n \"C:\\a b\\x.pdf\"")]
+        [InlineData("-n ", @"C:\x.pdf", "-n \"C:\\x.pdf\"")]
+        [InlineData("", @"C:\a b\x.pdf", "\"C:\\a b\\x.pdf\"")]
+        [InlineData("%1", @"C:\Ordner\", "\"C:\\Ordner\\\\\"")]
+        public void OpenWith_ArgumentBuilding(string arguments, string path, string expected)
+            => Assert.Equal(expected, WinShell.BuildArguments(arguments, path));
+
+        [Fact]
+        public void OpenWith_Start_RunsProgramDirectly_InWorkingDir()
+        {
+            var psi = WinShell.BuildOpenWith(@"C:\Programme\Betrachter\view.exe", "-r %1", @"C:\a b\x.pdf", @"C:\a b");
+            Assert.Equal(@"C:\Programme\Betrachter\view.exe", psi.FileName);
+            Assert.Equal("-r \"C:\\a b\\x.pdf\"", psi.Arguments);
+            Assert.Equal(@"C:\a b", psi.WorkingDirectory);
+            Assert.False(psi.UseShellExecute);    // kein Umweg über die Shell, kein zusätzliches Fenster
+            Assert.False(psi.CreateNoWindow);     // das Programm selbst bleibt sichtbar
+            // nur ein Name ohne Ordner: die Shell sucht das Programm (auch unter "App Paths")
+            Assert.True(WinShell.BuildOpenWith("notepad.exe", "", @"C:\x.txt", @"C:\").UseShellExecute);
+        }
+
+        // umschließende Anführungszeichen (z. B. aus einer Befehlszeile kopiert) gehören nicht zum Programmpfad
+        [Theory]
+        [InlineData("\"C:\\Programme\\Betrachter\\view.exe\"", @"C:\Programme\Betrachter\view.exe", false)]
+        [InlineData(" \"C:\\Programme\\Betrachter\\view.exe\" ", @"C:\Programme\Betrachter\view.exe", false)]
+        [InlineData("C:\\Programme\\Betrachter\\view.exe ", @"C:\Programme\Betrachter\view.exe", false)]
+        [InlineData("\"notepad.exe\"", "notepad.exe", true)]
+        public void OpenWith_QuotedProgramPath_QuotesRemoved(string program, string fileName, bool viaShell)
+        {
+            var psi = WinShell.BuildOpenWith(program, "%1", @"C:\x.txt", @"C:\");
+            Assert.Equal(fileName, psi.FileName);
+            Assert.Equal(viaShell, psi.UseShellExecute);
+            Assert.Equal("\"C:\\x.txt\"", psi.Arguments);
+        }
+
         [Fact]
         public void Watch_SlowHandler_NeverOverlaps_AndKeepsOrder()
         {

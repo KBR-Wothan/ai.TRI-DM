@@ -6,7 +6,6 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using Aitri.Platform.Windows;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -68,7 +67,7 @@ namespace Aitri.Core.Tests
             t.File("L/b.txt", "bb");
             t.File("L/sub/s.txt", "s");
             t.Dir("R");
-            var win = new WindowsPlatform();
+            var win = TestPlatform.Windows();
             var fs = new FaultyFileSystem(win.Fs);
             // Ersatz-Papierkorb: löscht im Test, damit nichts im echten Papierkorb landet
             var shell = new StubShell(win.Shell)
@@ -146,6 +145,35 @@ namespace Aitri.Core.Tests
             Assert.True(await e.Run("file.newFile"));
             Assert.Single(e.Ui.Notes);
             Assert.Equal(new[] { "a.txt", "b.txt", "sub" }, Directory.EnumerateFileSystemEntries(e.T.P("L")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        }
+
+        /// <summary>Anlegen, Kopieren, Verschieben und Papierkorb zeichnen über das Journal der Dienste auf (je Befehl eine Aktion).</summary>
+        [Fact]
+        public async Task FileCommands_RecordUndo_InServicesJournal()
+        {
+            using var e = await Setup();
+            var journal = new UndoJournal(e.T.P("einst"));
+            e.S.Undo = journal;
+
+            e.Ui.NameResult = "Neu";
+            Assert.True(await e.Run("file.mkdir"));
+            e.Ui.NameResult = "neu.txt";
+            Assert.True(await e.Run("file.newFile"));
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+            Assert.True(await e.Run("file.copy"));
+            await e.AllJobsDone();
+            Assert.True(e.Left.View.TrySelect("b.txt"));
+            Assert.True(await e.Run("file.move"));
+            await e.AllJobsDone();
+            Assert.True(e.Left.View.TrySelect("sub"));
+            Assert.True(await e.Run("file.delete"));
+            await e.AllJobsDone();
+
+            var recent = journal.Recent();
+            Assert.Equal(new[] { UndoStepKind.Created, UndoStepKind.Created, UndoStepKind.Copied, UndoStepKind.Moved, UndoStepKind.Recycled },
+                recent.Reverse().Select(x => Assert.Single(x.Action.Steps).Kind));
+            Assert.All(recent, x => Assert.Equal(UndoRecorder.UserOrigin, x.Action.Origin));
+            Assert.Empty(e.Ui.Notes);
         }
 
         // ---------- unvollständige Liste ----------
@@ -476,6 +504,49 @@ namespace Aitri.Core.Tests
 
             Assert.Equal(1, e.Ui.Count(nameof(IUiHost.BeginInlineRenameAsync)));
             Assert.True(File.Exists(e.T.P("L/b.txt")));
+        }
+
+        [Fact]
+        public async Task FileCommands_MultiRename_AsksWithMarked_InPanelOrder_EnqueuesJob()
+        {
+            using var e = await Setup();
+            e.Select("b.txt", "a.txt");
+            e.Ui.MultiRenameAnswer = items => RenamePreview.Build(items, new RenameOptions { NameTemplate = "x[C]", CounterDigits = 2 }, e.Fs, _ => false);
+
+            Assert.True(await e.Run("file.multiRename"));
+
+            Assert.Equal(new[] { e.T.P("L/a.txt"), e.T.P("L/b.txt") }, Assert.Single(e.Ui.MultiRenameAsks).Select(i => i.Path));
+            var job = Assert.IsType<RenameJob>(Assert.Single(e.Queue.Jobs));
+            await job.Completion.WaitAsync(Timeout, Ct);
+            Assert.Equal(JobState.Done, job.State);
+            Assert.True(File.Exists(e.T.P("L/x01.txt")) && File.Exists(e.T.P("L/x02.txt")));
+        }
+
+        [Fact]
+        public async Task FileCommands_MultiRename_NothingToRename_HintInsteadOfDialog()
+        {
+            using var e = await Setup();
+            e.Left.View.Cursor = 0;                           // ".."
+            Assert.True(e.Left.View.Current!.IsParent);
+
+            Assert.True(await e.Run("file.multiRename"));
+
+            Assert.Empty(e.Ui.MultiRenameAsks);
+            Assert.Equal((L.T("Nichts zum Umbenennen – erst Einträge markieren."), false), Assert.Single(e.Ui.Notes));
+            Assert.Empty(e.Queue.Jobs);
+        }
+
+        [Fact]
+        public async Task FileCommands_MultiRename_Cancelled_NoJob()
+        {
+            using var e = await Setup();
+            Assert.True(e.Left.View.TrySelect("a.txt"));
+
+            Assert.True(await e.Run("file.multiRename"));
+
+            Assert.Single(e.Ui.MultiRenameAsks);
+            Assert.Empty(e.Queue.Jobs);
+            Assert.Empty(e.Ui.Notes);
         }
 
         [Fact]

@@ -6,7 +6,6 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using Aitri.Platform.Windows;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -434,7 +433,7 @@ namespace Aitri.Core.Tests
             var clock = Stopwatch.StartNew();
             var events = new List<(TimeSpan At, JobState State)>();
             q.Changed += j => { lock (events) events.Add((clock.Elapsed, j.State)); };
-            var job = new CopyJob(new WindowsPlatform(), new CopyRequest([src], ziel, new CopyDefaults(), false, false));
+            var job = new CopyJob(TestPlatform.Windows(), new CopyRequest([src], ziel, new CopyDefaults(), false, false));
             q.Enqueue(job);
 
             var wait = Stopwatch.StartNew();

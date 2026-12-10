@@ -6,7 +6,6 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using Aitri.Platform.Windows;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -40,7 +39,7 @@ namespace Aitri.Core.Tests
 
             public Recorder(bool? sameVolume = null, IShell? shell = null)
             {
-                var win = new WindowsPlatform();
+                var win = TestPlatform.Windows();
                 Fs = new FaultyFileSystem(win.Fs) { SameVolumeResult = sameVolume };
                 Fs.BeforeCall = (m, p) =>
                 {
@@ -113,7 +112,7 @@ namespace Aitri.Core.Tests
             t.File("ziel/D/alt.txt", "alt");
             t.File("ziel/D/sub/y.txt", "y");
 
-            var job = await Run(new MoveJob(new WindowsPlatform(), Req([t.P("quelle/D")], t.P("ziel"))), new ScriptedPrompt());
+            var job = await Run(new MoveJob(TestPlatform.Windows(), Req([t.P("quelle/D")], t.P("ziel"))), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Equal(new[] { "D/", "D\\alt.txt:3", "D\\neu.txt:3", "D\\sub/", "D\\sub\\x.txt:1", "D\\sub\\y.txt:1" }, TempTree.Snapshot(t.P("ziel")));
@@ -128,7 +127,7 @@ namespace Aitri.Core.Tests
             t.File("ziel/a.txt", "alt");
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite);
 
-            var job = await Run(new MoveJob(new WindowsPlatform(), Req([a], t.P("ziel"))), prompt);
+            var job = await Run(new MoveJob(TestPlatform.Windows(), Req([a], t.P("ziel"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             var c = Assert.Single(prompt.Conflicts);
@@ -147,7 +146,7 @@ namespace Aitri.Core.Tests
             t.File("ziel/D/a.txt", "ziel a");
             var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Skip);
 
-            var job = await Run(new MoveJob(new WindowsPlatform(), Req([t.P("quelle/D")], t.P("ziel"))), prompt);
+            var job = await Run(new MoveJob(TestPlatform.Windows(), Req([t.P("quelle/D")], t.P("ziel"))), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             Assert.Single(prompt.Conflicts);
@@ -480,7 +479,7 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Titles_NameTargetOrItems()
         {
-            var p = new WindowsPlatform();
+            var p = TestPlatform.Windows();
             Assert.Equal(L.F("Verschieben nach {0}", "Z"), new MoveJob(p, Req(["x"], "Z")).Title);
             Assert.Equal(L.F("In den Papierkorb: {0}", "a.txt"), new DeleteJob(p, [Path.Combine("C:" + Path.DirectorySeparatorChar, "d", "a.txt")], false).Title);
             Assert.Equal(L.F("Endgültig löschen: {0}", L.F("{0} Elemente", 2)), new DeleteJob(p, ["C:\\a", "C:\\b"], true).Title);
@@ -495,7 +494,7 @@ namespace Aitri.Core.Tests
             using var t = new TempTree("aitri-del-");
             string f = t.File("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt", "weg damit");
 
-            var job = await Run(new DeleteJob(new WindowsPlatform(), [f], permanent: false), new ScriptedPrompt());
+            var job = await Run(new DeleteJob(TestPlatform.Windows(), [f], permanent: false), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.False(File.Exists(f));
@@ -505,7 +504,7 @@ namespace Aitri.Core.Tests
         public async Task Delete_Recycle_InBlocksOf200_RetryOnlyFailedPath()
         {
             using var t = new TempTree("aitri-del-");
-            var shell = new StubShell(new WindowsPlatform().Shell);
+            var shell = new StubShell(TestPlatform.Windows().Shell);
             // gibt es nicht: der Ersatz-Papierkorb fasst ohnehin nichts an
             var paths = Enumerable.Range(0, 450).Select(i => t.P($"x{i:D3}.txt")).ToList();
             string bad = paths[250];
@@ -515,7 +514,7 @@ namespace Aitri.Core.Tests
                 : Array.Empty<RecycleFailure>();
             var prompt = new ScriptedPrompt().Error(ErrorAnswer.Retry);
 
-            var job = await Run(new DeleteJob(new TestPlatform(new WindowsPlatform().Fs, shell), paths, permanent: false), prompt);
+            var job = await Run(new DeleteJob(new TestPlatform(TestPlatform.Windows().Fs, shell), paths, permanent: false), prompt);
 
             Assert.Equal(JobState.Done, job.State);
             var e = Assert.Single(prompt.Errors);
@@ -536,7 +535,7 @@ namespace Aitri.Core.Tests
             string f = t.File("bleibt.txt", "x");
             string d = t.Dir("Ordner");
             t.File("Ordner/y.txt", "y");
-            var r = new Recorder(shell: new StubShell(new WindowsPlatform().Shell)
+            var r = new Recorder(shell: new StubShell(TestPlatform.Windows().Shell)
             {
                 RecycleFunc = ps => ps.Select(p => new RecycleFailure(p, FsError.Other, "Kein Papierkorb")).ToArray(),
             });
@@ -568,7 +567,7 @@ namespace Aitri.Core.Tests
             t.Dir("Baum/leer");
             t.Dir("Baum/sub/leer2");
             string einzeln = t.File("einzeln.txt", "e");
-            var shell = new StubShell(new WindowsPlatform().Shell) { RecycleFunc = _ => throw new InvalidOperationException("kein Papierkorb erwartet") };
+            var shell = new StubShell(TestPlatform.Windows().Shell) { RecycleFunc = _ => throw new InvalidOperationException("kein Papierkorb erwartet") };
             var r = new Recorder(shell: shell);
 
             var job = await Run(new DeleteJob(r.P, [baum, einzeln], permanent: true), new ScriptedPrompt());
@@ -606,7 +605,7 @@ namespace Aitri.Core.Tests
             string link2 = t.P("Link2");
             Junction(link2, echt);           // selbst als oberster Eintrag gewählt
 
-            var job = await Run(new DeleteJob(new WindowsPlatform(), [baum, link2], permanent: true), new ScriptedPrompt());
+            var job = await Run(new DeleteJob(TestPlatform.Windows(), [baum, link2], permanent: true), new ScriptedPrompt());
 
             Assert.Equal(JobState.Done, job.State);
             Assert.False(Directory.Exists(baum));
@@ -628,7 +627,7 @@ namespace Aitri.Core.Tests
             Job job;
             using (new FileStream(gesperrt, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                job = await Run(new DeleteJob(new WindowsPlatform(), [baum], permanent: true), prompt);
+                job = await Run(new DeleteJob(TestPlatform.Windows(), [baum], permanent: true), prompt);
             }
 
             Assert.Equal(JobState.DoneWithIssues, job.State);
@@ -678,14 +677,14 @@ namespace Aitri.Core.Tests
             t.File("echt/gross.bin", new byte[1000]);
             Junction(t.P("D/Link"), echt);           // zählt als Ordner, wird nicht durchlaufen
 
-            var s = DeleteJob.Measure(new WindowsPlatform().Fs, [einzeln, d, leer, t.P("fehlt.txt")], Ct);
+            var s = DeleteJob.Measure(TestPlatform.Windows().Fs, [einzeln, d, leer, t.P("fehlt.txt")], Ct);
 
             // Dateien: einzeln, a, b, c; Ordner: D, sub, Link, Leer; Bytes: 3 + 5 + 7 + 11
             Assert.Equal(new DeleteSummary(4, 4, 26), s);
 
             using var cts = new CancellationTokenSource();
             cts.Cancel();
-            Assert.ThrowsAny<OperationCanceledException>(() => DeleteJob.Measure(new WindowsPlatform().Fs, [d], cts.Token));
+            Assert.ThrowsAny<OperationCanceledException>(() => DeleteJob.Measure(TestPlatform.Windows().Fs, [d], cts.Token));
         }
     }
 }

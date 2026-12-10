@@ -1,0 +1,22 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.KiConsentDialog"
+           Width="520"
+           AutomationProperties.Name="{l:Tr 'Daten an die KI senden?'}">
+  <!-- Rückfrage vor dem Senden: welche Datenarten an welchen Anbieter gehen; Standardknopf ist Abbrechen -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="12">
+      <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Daten an die KI senden?'}" />
+      <TextBlock x:Name="FeatureBlock" Classes="muted" TextWrapping="Wrap" />
+      <TextBlock x:Name="MessageBlock" TextWrapping="Wrap" />
+      <TextBlock x:Name="LimitBlock" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <CheckBox x:Name="DontAskBox" Content="{l:Tr 'Für diese Funktion _nicht mehr fragen'}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="SendButton" MinWidth="110" Content="{l:Tr '_Senden'}" />
+        <Button x:Name="CancelButton" MinWidth="110" IsDefault="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>
