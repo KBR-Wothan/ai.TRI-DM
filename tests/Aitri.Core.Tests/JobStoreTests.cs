@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -367,6 +370,182 @@ namespace Aitri.Core.Tests
             File.Copy(Path.Combine(JobsDir, "A.json"), Path.Combine(JobsDir, "B.json"));
             Assert.Equal("A", Assert.Single(store.All()).Name);
             Assert.Contains(store.Problems, p => p.Contains("B.json"));
+        }
+
+        // ---- mehrere Fenster bzw. Prozesse ----
+
+        [Fact]
+        public void Store_NewJob_SameNameTwice_FirstFileUntouched()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob first = Inbox("Belege"), second = Inbox("Belege");
+            string file = Path.Combine(JobsDir, "Belege.json");
+            // die Namensprüfung ist schon vorbei, als ein Schreiber ohne Sperre den ersten Job anlegt: der zweite ersetzt ihn nicht
+            store.BeforeWrite = path =>
+            {
+                Assert.Equal(file, path);
+                File.WriteAllText(path, Json(first));
+            };
+            Assert.Throws<IOException>(() => store.Save(second, null));
+            store.BeforeWrite = null;
+
+            Assert.Equal(Json(first), File.ReadAllText(file));
+            Assert.Equal(first.Id, store.Get("Belege")!.Id);
+            Assert.Empty(Directory.GetFiles(JobsDir, "*.tmp"));
+            // auf dem gewöhnlichen Weg prüft Save unter der Sperre: der Name ist vergeben
+            Assert.ThrowsAny<ArgumentException>(() => store.Save(second, null));
+            Assert.Equal(Json(first), File.ReadAllText(file));
+        }
+
+        [Fact]
+        public async Task Store_NewJob_SameNameFromTwoStores_OneWins()
+        {
+            // zwei Fenster legen gleichzeitig einen Job mit demselben Namen an: genau einer gewinnt, seine Datei bleibt
+            var s1 = new JobStore(_t.Root);
+            var s2 = new JobStore(_t.Root);
+            for (int round = 0; round < 20; round++)
+            {
+                string name = "Rennen " + round;
+                InboxJob a = Inbox(name), b = Inbox(name);
+                using var start = new Barrier(2);
+                Exception? Try(JobStore s, InboxJob j)
+                {
+                    start.SignalAndWait(TestContext.Current.CancellationToken);
+                    try
+                    {
+                        s.Save(j, null);
+                        return null;
+                    }
+                    catch (Exception e) when (e is ArgumentException || e is IOException)
+                    {
+                        return e;
+                    }
+                }
+                Exception?[] results = await Task.WhenAll(
+                    Task.Run(() => Try(s1, a), TestContext.Current.CancellationToken),
+                    Task.Run(() => Try(s2, b), TestContext.Current.CancellationToken));
+                Assert.Single(results, e => e == null);
+                Guid winner = results[0] == null ? a.Id : b.Id;
+                Assert.Equal(winner, s1.Get(name)!.Id);
+            }
+            Assert.Equal(20, s1.All().Count);
+            Assert.Empty(s1.Problems);
+        }
+
+        [Fact]
+        public void Store_SameNameSave_DifferentIdOnDisk_Throws_FileUntouched()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob mine = Inbox("Belege");
+            store.Save(mine, null);
+            // inzwischen hat ein anderes Fenster den Job entfernt und unter dem Namen einen neuen angelegt
+            InboxJob other = Inbox("Belege");
+            other.KeepDays = 99;
+            string file = Path.Combine(JobsDir, "Belege.json");
+            File.WriteAllText(file, Json(other));
+            string before = File.ReadAllText(file);
+
+            mine.KeepDays = 1;
+            Assert.Throws<IOException>(() => store.Save(mine, "Belege"));
+            Assert.Equal(before, File.ReadAllText(file));
+            Assert.Equal(other.Id, store.Get("Belege")!.Id);
+            Assert.Empty(Directory.GetFiles(JobsDir, "*.tmp"));
+        }
+
+        [Fact]
+        public void Store_Rename_OldFileHasOtherId_Throws_NothingMoved()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob stale = Inbox("Alt");
+            store.Save(stale, null);
+            // unter „Alt“ liegt inzwischen ein anderer Job (mit eigenem Ordner)
+            InboxJob other = Inbox("Alt");
+            string file = Path.Combine(JobsDir, "Alt.json");
+            File.WriteAllText(file, Json(other));
+            _t.File("Jobs/Alt/Transfer.json", "[]");
+            string before = File.ReadAllText(file);
+
+            stale.Name = "Neu";
+            Assert.Throws<IOException>(() => store.Save(stale, "Alt"));
+            Assert.Equal(before, File.ReadAllText(file));
+            Assert.True(File.Exists(Path.Combine(store.DirOf("Alt"), "Transfer.json")));
+            Assert.False(Directory.Exists(store.DirOf("Neu")));
+            Assert.False(File.Exists(Path.Combine(JobsDir, "Neu.json")));
+            Assert.Equal(other.Id, Assert.Single(store.All()).Id);
+        }
+
+        [Fact]
+        public void Store_StaleSaveUnderOldNameAfterRename_Throws()
+        {
+            var store = new JobStore(_t.Root);
+            store.Save(Inbox("Alt"), null);
+            // zwei Fenster mit demselben Job; das erste benennt ihn um
+            InboxJob w1 = Assert.IsType<InboxJob>(store.Get("Alt")), w2 = Assert.IsType<InboxJob>(store.Get("Alt"));
+            w1.Name = "Neu";
+            store.Save(w1, "Alt");
+
+            // das zweite speichert unter dem alten Namen: nichts wird dort neu angelegt
+            w2.KeepDays = 7;
+            Assert.Throws<IOException>(() => store.Save(w2, "Alt"));
+            Assert.False(File.Exists(Path.Combine(JobsDir, "Alt.json")));
+            // … benennt vom alten Namen um
+            w2.Name = "Anders";
+            Assert.Throws<IOException>(() => store.Save(w2, "Alt"));
+            Assert.False(File.Exists(Path.Combine(JobsDir, "Anders.json")));
+            // … oder legt ihn als neuen Job an (dieselbe Id gibt es schon)
+            w2.Name = "Kopie";
+            Assert.Throws<IOException>(() => store.Save(w2, null));
+            Assert.False(File.Exists(Path.Combine(JobsDir, "Kopie.json")));
+
+            InboxJob only = Assert.IsType<InboxJob>(Assert.Single(store.All()));
+            Assert.Equal(("Neu", w1.Id, 30), (only.Name, only.Id, only.KeepDays));
+            Assert.Empty(store.Problems);
+        }
+
+        [Fact]
+        public async Task Store_TwoStoresParallel_NoLostOrCorruptFiles()
+        {
+            // zwei Prozesse speichern viele Jobs, ein dritter liest dabei laufend: nichts geht verloren, nichts scheitert
+            const int Count = 20, Rounds = 3;
+            var reader = new JobStore(_t.Root);
+            Task Writer(string prefix) => Task.Run(() =>
+            {
+                var store = new JobStore(_t.Root);
+                List<InboxJob> jobs = Enumerable.Range(0, Count).Select(i => Inbox(prefix + i)).ToList();
+                for (int r = 1; r <= Rounds; r++)
+                {
+                    foreach (InboxJob j in jobs)
+                    {
+                        j.KeepDays = r;
+                        store.Save(j, r == 1 ? null : j.Name);
+                    }
+                }
+            }, TestContext.Current.CancellationToken);
+            using var stop = new CancellationTokenSource();
+            Task<int> reading = Task.Run(() =>
+            {
+                int n = 0;
+                while (!stop.IsCancellationRequested)
+                {
+                    foreach (JobDefinition j in reader.All()) Assert.Equal(Inbox("x").ArchiveRoot, ((InboxJob)j).ArchiveRoot);
+                    Assert.Empty(reader.Problems);
+                    n++;
+                    Thread.Sleep(1);
+                }
+                return n;
+            }, TestContext.Current.CancellationToken);
+
+            await Task.WhenAll(Writer("A "), Writer("B "));
+            stop.Cancel();
+            Assert.True(await reading > 0);
+
+            var check = new JobStore(_t.Root);
+            IReadOnlyList<JobDefinition> all = check.All();
+            Assert.Empty(check.Problems);
+            Assert.Equal(2 * Count, all.Count);
+            Assert.Equal(2 * Count, all.Select(j => j.Id).Distinct().Count());
+            Assert.All(all, j => Assert.Equal(Rounds, Assert.IsType<InboxJob>(j).KeepDays));
+            Assert.Empty(Directory.GetFiles(JobsDir, "*.tmp"));
         }
 
         [Fact]
