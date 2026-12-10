@@ -420,8 +420,24 @@ namespace Aitri.Documents.Tests
             Assert.Equal(1400, bmp.Height);
         }
 
-        /// <summary>Setzt Breite und Höhe im SOF-Kopf (Daten bleiben die eines kleinen Bildes: das Dekodieren endet „unvollständig“).</summary>
-        static byte[] WithJpegSize(byte[] jpeg, int width, int height)
+        [Fact]
+        public async Task Image_ProgressiveJpeg_CheckedAgainstOriginalSize()
+        {
+            // 600 Byte, progressiv mit 20000 × 20000: libjpeg legt vor der Verkleinerung den vollen Koeffizientenpuffer an (1,2 GB)
+            byte[] jpeg = Jpeg(Bitmap(64, 56, (c, w, h) => c.DrawRect(0, 0, w, h / 2f, Black)));
+            string path = Write("progressiv.jpg", WithJpegSize(jpeg, 20000, 20000, progressive: true));
+
+            var e = await Assert.ThrowsAsync<FsException>(() => Read(path));
+
+            Assert.Equal("Bild zu groß zum Lesen (20000 × 20000 Bildpunkte)", e.Message);
+            // ein großes Foto ohne „progressiv“ wird weiter verkleinert dekodiert (Image_LargeJpeg_DecodedScaledDown)
+        }
+
+        /// <summary>
+        /// Setzt Breite und Höhe im SOF-Kopf (Daten bleiben die eines kleinen Bildes: das Dekodieren endet „unvollständig“); mit
+        /// <paramref name="progressive"/> wird aus dem SOF0 ein SOF2 (progressiv).
+        /// </summary>
+        static byte[] WithJpegSize(byte[] jpeg, int width, int height, bool progressive = false)
         {
             byte[] b = (byte[])jpeg.Clone();
             for (int i = 2; i + 9 < b.Length;)
@@ -430,6 +446,7 @@ namespace Aitri.Documents.Tests
                 int marker = b[i + 1], length = b[i + 2] << 8 | b[i + 3];
                 if (marker is 0xC0 or 0xC1 or 0xC2)
                 {
+                    if (progressive) b[i + 1] = 0xC2;
                     b[i + 5] = (byte)(height >> 8); b[i + 6] = (byte)height;
                     b[i + 7] = (byte)(width >> 8); b[i + 8] = (byte)width;
                     return b;
@@ -473,6 +490,72 @@ namespace Aitri.Documents.Tests
                 for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
             }
             return ~crc;
+        }
+
+        // ---------- Runde 3: Grenzen im Prozess (linear, Summen, Puffer) ----------
+
+        [Fact]
+        public async Task Pdf_KidsWithoutEnd_LinearScan()
+        {
+            // 350 KB: 50.000-mal „/Kids [“ ohne schließende Klammer – die Prüfung des Seitenbaums zählte jedes Mal bis zum Dateiende
+            string path = Write("kids-ohne-ende.pdf", TestPdfs.RepeatedInStream("/Kids [", 50_000));
+
+            Measured m = await Measure(path);
+
+            Assert.Equal(TooMuchData, m.Error?.Message);
+            AssertFast(m);
+        }
+
+        [Fact]
+        public async Task Pdf_StreamKeywordRepeated_LinearScan()
+        {
+            // 2,8 MB: ein Datenstrom aus 400.000-mal „ stream“ – jede Fundstelle las das Wörterbuch ab „obj“ neu
+            string path = Write("stream-stream.pdf", TestPdfs.RepeatedInStream(" stream", 400_000));
+
+            Measured m = await Measure(path, maxChars: IDocumentReader.DefaultMaxChars);
+
+            Assert.Null(m.Error);
+            Assert.Contains("Rechnung der Muster GmbH", m.Content!.Text);
+            AssertFast(m);
+        }
+
+        [Fact]
+        public async Task Pdf_SharedToUnicodeManyFonts_SummedPerPage()
+        {
+            // 300 Schriften mit derselben 1,2-MB-CMap: PdfPig dekodiert und liest sie für jede Schrift neu (3.000 Schriften: 8,8 GB)
+            string path = Write("cmaps.pdf", TestPdfs.SharedToUnicode(300));
+
+            Measured m = await Measure(path);
+
+            Assert.Equal(TooMuchData, m.Error?.Message);   // die einzige Seite ist zu groß, sonst gibt es nichts
+            AssertBounded(m);
+        }
+
+        [Theory]
+        [InlineData("LZWDecode")]
+        [InlineData("FlateDecode")]
+        public async Task Pdf_PredictorRowLongerThanData_BoundedMemory(string filter)
+        {
+            // 1 KB: /Columns 60.000.000 bei 4 Farben – eine Zeile von 240 MB für 40 Byte Daten
+            string path = Write("praediktor.pdf", TestPdfs.PredictorColumns(filter, 60_000_000));
+
+            Measured m = await Measure(path);
+
+            if (filter == "LZWDecode")
+            {
+                // eigener Decoder: die eine (unvollständige) Zeile wird wie bisher gelesen, nur ohne den riesigen Puffer
+                Assert.Null(m.Error);
+                Assert.Contains("Hallo Welt", m.Content!.Text);
+            }
+            else Assert.Equal(TooMuchData, m.Error?.Message);   // PdfPigs Prädiktor legte die Zeile an: der Strom gilt als zu groß
+            AssertBounded(m);
+        }
+
+        /// <summary>Wie <see cref="AssertBounded"/>, aber höchstens 3 s (eine Prüfung, die linear in der Dateigröße ist).</summary>
+        static void AssertFast(Measured m)
+        {
+            AssertBounded(m);
+            Assert.True(m.Time < TimeSpan.FromSeconds(3), $"{m.Time.TotalSeconds:F1} s");
         }
     }
 }

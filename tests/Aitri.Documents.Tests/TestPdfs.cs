@@ -239,6 +239,132 @@ namespace Aitri.Documents.Tests
             return b;
         }
 
+        // ---------- Leseprozess und Grenzen (Runde 3) ----------
+
+        const string Catalog = "<< /Type /Catalog /Pages 2 0 R >>";
+        const string Invoice = "BT /F1 12 Tf 40 780 Td (Rechnung der Muster GmbH vom 3. Mai 2026 ueber 120 Euro, zahlbar bis Ende Mai) Tj ET";
+
+        /// <summary>Namensbaum der Sprungziele, der sich selbst als Kind enthält (400 Byte): PdfPig läuft beim Öffnen in einen Stapelüberlauf.</summary>
+        public static byte[] DestsCycle()
+            => Build(new[]
+            {
+                "<< /Type /Catalog /Pages 2 0 R /Names << /Dests 4 0 R >> >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>",
+                "<< /Kids [4 0 R] >>",
+            }, "");
+
+        /// <summary>
+        /// <paramref name="nodes"/> Seitenknoten im Kreis (2 → 4 → 5 → … → 2), jeder mit derselben Seite: ab rund 1.000 Knoten legt PdfPig
+        /// den Baum ohne Ende an (Speicherbombe, über 3 GB in Sekunden).
+        /// </summary>
+        public static byte[] PageTreeCycle(int nodes)
+        {
+            var objects = new List<string>
+            {
+                Catalog,
+                "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 1 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>",
+            };
+            for (int k = 0; k < nodes; k++) objects.Add($"<< /Type /Pages /Kids [3 0 R {(k == nodes - 1 ? 2 : 5 + k)} 0 R] /Count 1 >>");
+            return Build(objects, "");
+        }
+
+        /// <summary>
+        /// <paramref name="pages"/> Seiten mit je rund <paramref name="bytes"/> Byte Pfaden (Flate, unter dem Budget einer Seite): erlaubt, aber
+        /// das Lesen braucht Sekunden je Seite.
+        /// </summary>
+        public static byte[] HeavyPages(int pages, int bytes)
+        {
+            byte[] content = Flate(Ascii("10 10 m 20 20 l S\n"), bytes / 18);
+            var objects = new List<byte[]>
+            {
+                Ascii(Catalog),
+                Ascii($"<< /Type /Pages /Kids [{string.Join(" ", Enumerable.Range(0, pages).Select(k => $"{3 + 2 * k} 0 R"))}] /Count {pages} >>"),
+            };
+            for (int k = 0; k < pages; k++)
+            {
+                objects.Add(Ascii($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {4 + 2 * k} 0 R >>"));
+                objects.Add(Stream("/Filter /FlateDecode", content));
+            }
+            return Build(objects, "");
+        }
+
+        /// <summary>Eine lesbare Seite und ein Bild-Datenstrom aus <paramref name="count"/>-mal <paramref name="text"/> (z. B. „/Kids [“ ohne Ende).</summary>
+        public static byte[] RepeatedInStream(string text, int count)
+            => Build(new[]
+            {
+                Ascii(Catalog),
+                Ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+                Ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"),
+                Stream("", Ascii(Invoice)),
+                Ascii(Helvetica),
+                Stream("/Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray", Ascii(string.Concat(Enumerable.Repeat(text, count)))),
+            }, "");
+
+        /// <summary>
+        /// Eine Seite mit <paramref name="fonts"/> TrueType-Schriften, alle mit derselben ToUnicode-CMap über alle 65.536 Zwei-Byte-Codes
+        /// (Flate, entpackt rund 1,2 MB): PdfPig dekodiert und liest sie für jede Schrift neu.
+        /// </summary>
+        public static byte[] SharedToUnicode(int fonts)
+        {
+            var cmap = new StringBuilder("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n");
+            for (int b = 0; b < 65536; b += 100)
+            {
+                int n = Math.Min(100, 65536 - b);
+                cmap.Append(n).Append(" beginbfchar\n");
+                for (int c = b; c < b + n; c++) cmap.Append($"<{c:X4}> <{c % 0xD000 + 0x20:X4}{c % 0xD000 + 0x21:X4}>\n");
+                cmap.Append("endbfchar\n");
+            }
+            cmap.Append("endcmap CMapName currentdict /CMap defineresource pop end end\n");
+            string names = string.Concat(Enumerable.Range(0, fonts).Select(k => $"/F{k + 1} {7 + k} 0 R "));
+            var objects = new List<byte[]>
+            {
+                Ascii(Catalog),
+                Ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+                Ascii($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << {names}>> >> /Contents 4 0 R >>"),
+                Stream("", Ascii("BT 12 TL 40 780 Td " + string.Concat(Enumerable.Range(0, fonts).Select(k => $"/F{k + 1} 12 Tf (Hallo Welt) Tj\n")) + "ET")),
+                Stream("/Filter /FlateDecode", Flate(Ascii(cmap.ToString()), 1)),
+                Ascii("<< /Type /FontDescriptor /FontName /Arial /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>"),
+            };
+            for (int k = 0; k < fonts; k++)
+                objects.Add(Ascii("<< /Type /Font /Subtype /TrueType /BaseFont /Arial /FirstChar 32 /LastChar 32 /Widths [500] /FontDescriptor 6 0 R /ToUnicode 5 0 R >>"));
+            return Build(objects, "");
+        }
+
+        /// <summary>
+        /// Eine Seite, deren Inhaltsstrom mit <paramref name="filter"/> (LZWDecode oder FlateDecode) und PNG-Prädiktor kodiert ist; /Columns
+        /// macht eine Zeile viel länger als alle Daten (1 KB Datei).
+        /// </summary>
+        public static byte[] PredictorColumns(string filter, int columns)
+        {
+            byte[] raw = Ascii("BT /F1 12 Tf 40 780 Td (Hallo Welt) Tj ET");
+            byte[] data = filter == "LZWDecode" ? LzwOf(raw) : Flate(raw, 1);
+            return Build(new[]
+            {
+                Ascii(Catalog),
+                Ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+                Ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"),
+                Stream($"/Filter /{filter} /DecodeParms << /Predictor 12 /Colors 4 /BitsPerComponent 8 /Columns {columns} >>", data),
+                Ascii(Helvetica),
+            }, "");
+        }
+
+        /// <summary>LZW (EarlyChange 1) aus Einzelzeichen-Codes für beliebige Byte.</summary>
+        static byte[] LzwOf(byte[] data)
+        {
+            var bits = new BitWriter();
+            int count = 258, codeBits = 9;
+            for (int i = 0; i < data.Length; i++)
+            {
+                bits.Write(data[i], codeBits);
+                if (i > 0) count++;
+                codeBits = count >= 2047 ? 12 : count >= 1023 ? 11 : count >= 511 ? 10 : 9;
+            }
+            bits.Write(257, codeBits);
+            return bits.ToArray();
+        }
+
         sealed class BitWriter
         {
             readonly List<byte> _bytes = new();

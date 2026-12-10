@@ -162,6 +162,7 @@ namespace Aitri.Core.Tests
         public IFileSystem Fs => fs;
         public IShell Shell => shell;
         public ISecretStore Secrets { get; } = new MemorySecretStore();
+        public IProcessLauncher Processes { get; } = new NoProcessLauncher();
 
         /// <summary>Dateisystem und Shell von Windows, geschützte Werte nur im Speicher.</summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]

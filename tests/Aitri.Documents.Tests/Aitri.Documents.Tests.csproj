@@ -13,5 +13,7 @@
     <ProjectReference Include="..\..\src\Aitri.Documents\Aitri.Documents.csproj" />
     <!-- Lesen über das echte Dateisystem (lange Pfade, gesperrte Dateien) -->
     <ProjectReference Include="..\..\src\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
+    <!-- der Leseprozess (aitri-docreader.exe) wird mitgebaut und liegt im Ausgabeordner der Tests -->
+    <ProjectReference Include="..\..\src\Aitri.DocReader\Aitri.DocReader.csproj" />
   </ItemGroup>
 </Project>

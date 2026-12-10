@@ -16,6 +16,8 @@
     <ProjectReference Include="..\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
     <ProjectReference Include="..\Aitri.Ki\Aitri.Ki.csproj" />
     <ProjectReference Include="..\Aitri.Documents\Aitri.Documents.csproj" />
+    <!-- Leseprozess: aitri-docreader.exe liegt im Programmordner neben ai.TRI.exe (beim Bauen und beim Publish) -->
+    <ProjectReference Include="..\Aitri.DocReader\Aitri.DocReader.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Testhaken der Oberfläche (Zeichenzähler der Liste, Vorschläge der Pfadleiste) -->

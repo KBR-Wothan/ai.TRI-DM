@@ -193,6 +193,14 @@ namespace Aitri.Core.Tests
         public IFileSystem Fs => Files;
         public IShell Shell => _shell;
         public ISecretStore Secrets { get; } = new MemorySecretStore();
+        public IProcessLauncher Processes { get; } = new NoProcessLauncher();
+    }
+
+    /// <summary>Kerntests starten keine Hilfsprogramme.</summary>
+    public sealed class NoProcessLauncher : IProcessLauncher
+    {
+        public ILimitedProcess Start(string program, IReadOnlyList<string> arguments, ProcessLimits limits)
+            => throw new NotSupportedException("Kerntests starten keine Hilfsprogramme.");
     }
 
     /// <summary>Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat).</summary>

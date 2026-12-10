@@ -30,6 +30,7 @@ namespace Aitri.Tests
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
         public ISecretStore Secrets { get; } = new MemorySecretStore();
+        public IProcessLauncher Processes { get; } = new WinProcessLauncher();
 
         /// <summary>Gesetzt, sobald ein Stat unter dem hängenden Pfad wartet.</summary>
         public ManualResetEventSlim StatBlocked { get; } = new(false);
