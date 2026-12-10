@@ -71,10 +71,10 @@ namespace Aitri
             if (sb.Length >= work.MaxChars) return;
             using OpenXmlReader r = work.Open(part, root);
             var line = new StringBuilder();
-            int fallback = 0;
+            var alternates = new Alternates();
             while (sb.Length + line.Length < work.MaxChars && work.Read(r))
             {
-                if (IsFallback(r, ref fallback) || fallback > 0) continue;
+                if (alternates.Skip(r, sb.Length + line.Length)) continue;
                 if (!r.IsStartElement)
                 {
                     if (r.ElementType == typeof(W.Paragraph)) AppendLine(sb, line);
@@ -87,14 +87,38 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Ersatzfassung eines Alternativinhalts (mc:Fallback) – sie wiederholt die bevorzugte Fassung (mc:Choice) und wird übersprungen.
-        /// Zählt die Tiefe; true für den Fallback-Knoten selbst.
+        /// Alternativinhalt (mc:AlternateContent): die Ersatzfassung (mc:Fallback) wiederholt meist die bevorzugte (mc:Choice), z. B. bei
+        /// Textfeldern, und wird dann übersprungen – gelesen nur, wenn die bevorzugte keinen Text brachte (z. B. Emoji als Symbol, Word 2016+).
         /// </summary>
-        static bool IsFallback(OpenXmlReader r, ref int depth)
+        sealed class Alternates
         {
-            if (r.ElementType != typeof(AlternateContentFallback)) return false;
-            depth = r.IsStartElement ? depth + 1 : Math.Max(0, depth - 1);
-            return true;
+            readonly Stack<int> _starts = new();
+            readonly Stack<bool> _fallbacks = new();
+            int _skip;
+
+            /// <summary>True: Steuerknoten oder in einer übersprungenen Ersatzfassung – nicht auswerten.</summary>
+            public bool Skip(OpenXmlReader r, int textLength)
+            {
+                Type t = r.ElementType;
+                if (t == typeof(AlternateContent))
+                {
+                    if (r.IsStartElement) _starts.Push(textLength);
+                    else if (_starts.Count > 0) _starts.Pop();
+                    return true;
+                }
+                if (t == typeof(AlternateContentFallback))
+                {
+                    if (r.IsStartElement)
+                    {
+                        bool skip = _skip > 0 || (_starts.Count > 0 && textLength > _starts.Peek());
+                        _fallbacks.Push(skip);
+                        if (skip) _skip++;
+                    }
+                    else if (_fallbacks.Count > 0 && _fallbacks.Pop()) _skip--;
+                    return true;
+                }
+                return _skip > 0;
+            }
         }
 
         /// <summary>Die ersten <paramref name="maxPages"/> Tabellenblätter: Name, dann je Zeile die Zellen mit Tabulator getrennt.</summary>
@@ -228,10 +252,10 @@ namespace Aitri
                 if (id.Length == 0 || !pp.TryGetPartById(id, out OpenXmlPart? p) || p is not SlidePart slide) continue;
                 using OpenXmlReader r = work.Open(slide, typeof(P.Slide));
                 var line = new StringBuilder();
-                int fallback = 0;
+                var alternates = new Alternates();
                 while (sb.Length + line.Length < maxChars && work.Read(r))
                 {
-                    if (IsFallback(r, ref fallback) || fallback > 0) continue;
+                    if (alternates.Skip(r, sb.Length + line.Length)) continue;
                     if (r.ElementType == typeof(A.Paragraph) && r.IsEndElement) AppendLine(sb, line);
                     else if (r.ElementType == typeof(A.Text) && r.IsStartElement) line.Append(r.GetText());
                 }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using PDFtoImage.Exceptions;
 using SkiaSharp;
 using UglyToad.PdfPig.Exceptions;
@@ -101,15 +102,30 @@ namespace Aitri
             {
                 throw new FsException(FsError.Other, path, L.T("Die PDF ist kennwortgeschützt."));
             }
-            catch (Exception e) when (e is DocumentLimitException or OutOfMemoryException)
+            catch (Exception e) when (e is DocumentLimitException or OutOfMemoryException || IsPartTooLarge(e))
             {
                 throw new FsException(FsError.Other, path, L.T("Die Datei enthält zu große Datenmengen, um sie zu lesen."));
+            }
+            catch (PdfiumMissingException)
+            {
+                throw new FsException(FsError.Other, path, L.T("Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt."));
             }
             catch (Exception e) when (e is not (FsException or OperationCanceledException))
             {
                 // Die Bibliotheken werfen bei kaputtem oder fremdem Inhalt sehr verschiedene Ausnahmen – für den Nutzer ist es eine Meldung
                 throw new FsException(FsError.Other, path, L.T("Die Datei ist beschädigt oder hat nicht das Format, das ihre Endung erwarten lässt."));
             }
+        }
+
+        /// <summary>
+        /// Ein Teil einer Office-Datei ist größer als <see cref="MaxPartChars"/>: das Open XML SDK meldet es als <see cref="XmlException"/> des
+        /// XmlReader (MaxCharactersInDocument; die Meldung nennt die Einstellung beim Namen), auch eingepackt.
+        /// </summary>
+        static bool IsPartTooLarge(Exception? e)
+        {
+            for (; e != null; e = e.InnerException)
+                if (e is XmlException && e.Message.Contains(@"MaxCharactersInDocument", StringComparison.Ordinal)) return true;
+            return false;
         }
 
         /// <summary>
@@ -172,8 +188,6 @@ namespace Aitri
             using SKData encoded = SKData.CreateCopy(data);
             using SKCodec codec = SKCodec.Create(encoded) ?? throw new InvalidDataException();
             SKImageInfo info = codec.Info;
-            if ((long)info.Width * info.Height > MaxImagePixels)
-                throw new FsException(FsError.Other, path, L.F("Bild zu groß zum Lesen ({0} × {1} Bildpunkte)", info.Width, info.Height));
             // JPEG lässt sich gleich verkleinert dekodieren (k/8): die kleinste Stufe, die noch mindestens MaxImageSide lang ist
             SKSizeI size = info.Size;
             for (int k = 1; k < 8; k++)
@@ -181,6 +195,9 @@ namespace Aitri
                 SKSizeI s = codec.GetScaledDimensions(k / 8f);
                 if (Math.Max(s.Width, s.Height) >= MaxImageSide) { size = s; break; }
             }
+            // Grenze für das, was wirklich dekodiert wird (große Kamerafotos passen verkleinert)
+            if ((long)size.Width * size.Height > MaxImagePixels)
+                throw new FsException(FsError.Other, path, L.F("Bild zu groß zum Lesen ({0} × {1} Bildpunkte)", info.Width, info.Height));
             ct.ThrowIfCancellationRequested();
             using var bitmap = new SKBitmap(new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
             SKCodecResult r = codec.GetPixels(bitmap.Info, bitmap.GetPixels());
