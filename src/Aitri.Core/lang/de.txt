@@ -1153,3 +1153,19 @@
 1180	{0} markierte Elemente
 1181	{0} und 1 weiteres
 1182	{0} und {1} weitere
+1183	menuTitle
+1184	Spalten wählen …
+1185	tab.duplicate
+1186	Duplizieren
+1187	tab.closeOthers
+1188	Andere schließen
+1189	Ausgeblendete Dateien
+1190	Spalten …
+1191	Tab duplizieren
+1192	kopie klonen
+1193	Andere Tabs schließen
+1194	app.contextMenu
+1195	Rechtsklickmenü
+1196	Apps
+1197	Menütaste
+1198	Menu

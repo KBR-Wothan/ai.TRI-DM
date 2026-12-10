@@ -179,6 +179,9 @@ namespace Aitri.Core.Tests
                 ["view.fileBuiltin"] = "Shift+F3",
                 ["view.quick"] = "Ctrl+Q",
                 ["edit.file"] = "F4",
+                ["tab.duplicate"] = "",
+                ["tab.closeOthers"] = "",
+                ["app.contextMenu"] = "Apps, Shift+F10",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

@@ -114,7 +114,7 @@ namespace Aitri
         static async Task DeleteAsync(CommandContext c, bool permanent)
         {
             JobQueue? queue = c.Services.Queue;
-            IReadOnlyList<FileItem> items = View(c).MarkedOrCurrent();
+            IReadOnlyList<FileItem> items = CommandSelection.Items(c);
             if (queue == null || items.Count == 0) return;
             string dir = Tab(c).Path;
             var paths = items.Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
@@ -184,7 +184,7 @@ namespace Aitri
         {
             JobQueue? queue = c.Services.Queue;
             if (queue == null) return;
-            IReadOnlyList<FileItem> items = View(c).MarkedOrCurrent();
+            IReadOnlyList<FileItem> items = CommandSelection.Items(c);
             if (items.Count == 0)
             {
                 c.Ui.Notify(L.T("Nichts zum Umbenennen – erst Einträge markieren."));
@@ -253,11 +253,11 @@ namespace Aitri
 
         static bool Always(CommandContext c) => true;
 
-        /// <summary>Es gibt eine Warteschlange und etwas zu tun (Markierte oder ein Eintrag unter dem Cursor, nicht "..").</summary>
-        static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && View(c).MarkedOrCurrent().Count > 0;
+        /// <summary>Es gibt eine Warteschlange und etwas zu tun (<see cref="CommandSelection"/>: Markierte oder die Cursorzeile, nicht "..").</summary>
+        static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && CommandSelection.Items(c).Count > 0;
 
-        /// <summary>Weder Markierte noch ein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
-        static bool NoSelection(CommandContext c) => View(c).MarkedOrCurrent().Count == 0;
+        /// <summary>Nichts gewählt (<see cref="CommandSelection"/>): weder Markierte noch ein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
+        static bool NoSelection(CommandContext c) => CommandSelection.Items(c).Count == 0;
 
         /// <summary>Kein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
         static bool NoEntry(CommandContext c) => View(c).Current is null or { IsParent: true };
@@ -268,7 +268,7 @@ namespace Aitri
         static List<string> SelectedPaths(CommandContext c)
         {
             string dir = Tab(c).Path;
-            return View(c).MarkedOrCurrent().Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
+            return CommandSelection.Items(c).Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
         }
 
         static Task Sync(Action a)

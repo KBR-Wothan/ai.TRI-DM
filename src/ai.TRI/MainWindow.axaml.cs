@@ -84,6 +84,8 @@ namespace Aitri
                     _router.Execute(id);
                 };
                 panel.TabsChanged += SyncPanels;
+                FilePanel menuPanel = panel;
+                panel.MenuRequested += (kind, item) => ShowPanelMenu(menuPanel, kind, item);
                 panel.RecentFolders = () => RecentFolders(rt, side);
                 panel.KeyOf = id => KeyDisplay.First(Keys, id);
                 panel.CopyTextRequested += text =>
@@ -97,6 +99,7 @@ namespace Aitri
                 };
                 dragDrop.Attach(panel, side);
             }
+            ApplyCtrlClick();
             Queue.FocusReturnRequested += () => ActivePanel.FocusList();
             if (rt.Services.Queue is { } queue)
             {
@@ -167,7 +170,11 @@ namespace Aitri
         internal KiUi Ki => _ui!.Ki;
 
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
-        internal CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };
+        internal CommandContext NewContext() => NewContext(currentOnly: false);
+
+        /// <summary>Wie <see cref="NewContext()"/>; <paramref name="currentOnly"/>: Auswahlbefehle wirken nur auf die Cursorzeile (Rechtsklickmenü).</summary>
+        internal CommandContext NewContext(bool currentOnly)
+            => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services, CurrentOnly = currentOnly };
 
         // ---- Start ----
 

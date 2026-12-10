@@ -96,6 +96,9 @@ namespace Aitri
         /// </summary>
         public void Execute(string id) => Run(id, _runner.NewContext(), reportReason: true);
 
+        /// <summary>Wie <see cref="Execute(string)"/> mit einem eigenen Kontext (Rechtsklickmenü: <see cref="CommandContext.CurrentOnly"/>).</summary>
+        public void Execute(string id, CommandContext c) => Run(id, c, reportReason: true);
+
         bool Bypassed => IsBypassed?.Invoke() == true;
 
         /// <summary>Ruling R4: den Grund eines nicht verfügbaren Befehls nur bei F-Tasten und Kombinationen mit Strg, Alt oder Cmd melden.</summary>

@@ -78,6 +78,7 @@ namespace Aitri
                 Key.OemOpenBrackets => nameof(Key.OemOpenBrackets),
                 Key.OemCloseBrackets => nameof(Key.OemCloseBrackets),
                 Key.Escape => nameof(Key.Escape),
+                Key.Apps => nameof(Key.Apps),
                 _ => null,
             };
         }

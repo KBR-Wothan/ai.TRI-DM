@@ -96,12 +96,13 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Legt die vollständigen Pfade der markierten Einträge (sonst der Cursorzeile, sonst des Ordners) in die Zwischenablage, einen je
-        /// Zeile; die Meldung nennt die Zahl. Gelesen wird nur, was die Ansicht schon kennt (<see cref="PathText"/>).
+        /// Legt die vollständigen Pfade der Auswahl (<see cref="CommandSelection"/>: die markierten Einträge, sonst die Cursorzeile; im
+        /// Rechtsklickmenü einer nicht markierten Zeile nur diese), ohne Auswahl den Ordnerpfad, in die Zwischenablage, einen je Zeile; die
+        /// Meldung nennt die Zahl. Gelesen wird nur, was die Ansicht schon kennt (<see cref="PathText"/>).
         /// </summary>
         static async Task CopyPathAsync(CommandContext c)
         {
-            var paths = PathText.Paths(Tab(c));
+            var paths = PathText.Paths(Tab(c), CommandSelection.Items(c));
             await c.Ui.CopyTextAsync(string.Join(Environment.NewLine, paths));
             c.Ui.Notify(paths.Count == 1 ? L.T("Pfad kopiert") : L.F("{0} Pfade kopiert", paths.Count));
         }
@@ -142,10 +143,39 @@ namespace Aitri
             }), kiDirect: true);
             Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)),
                 whyNot: OnlyOneTab);
+            // ohne Taste: Befehlspalette und Rechtsklickmenü des Tabs
+            Add(r, "tab.duplicate", "Tab duplizieren", TabsCat, Always, c => Sync(() => DuplicateTab(c.Ws.Active)),
+                keywords: "kopie klonen");
+            Add(r, "tab.closeOthers", "Andere Tabs schließen", TabsCat, MoreThanOneTab, c => Sync(() => CloseOtherTabs(c.Ws.Active)),
+                whyNot: OnlyOneTab);
             Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true,
                 whyNot: OnlyOneTab);
             Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true,
                 whyNot: OnlyOneTab);
+        }
+
+        /// <summary>
+        /// Neuer Tab mit dem Ordner des aktiven, gleich dahinter und aktiv; versteckte Dateien und Sortierung wie im Original (Markierung und
+        /// Filter nicht).
+        /// </summary>
+        static void DuplicateTab(PanelSide side)
+        {
+            int at = side.ActiveIndex;
+            PanelTab original = side.Active;
+            PanelTab copy = side.NewTab(original.Path);
+            copy.View.ShowHidden = original.View.ShowHidden;
+            copy.View.SetSort(original.View.Sort, original.View.Descending);
+            side.Tabs.RemoveAt(side.Tabs.Count - 1);
+            side.Tabs.Insert(at + 1, copy);
+            side.ActiveIndex = at + 1;
+        }
+
+        /// <summary>Schließt alle Tabs der Seite außer dem aktiven (und gibt ihre Ordnerüberwachung frei).</summary>
+        static void CloseOtherTabs(PanelSide side)
+        {
+            PanelTab keep = side.Active;
+            for (int i = side.Tabs.Count - 1; i >= 0; i--)
+                if (!ReferenceEquals(side.Tabs[i], keep)) side.CloseTab(i);
         }
 
         static bool MoreThanOneTab(CommandContext c) => c.Ws.Active.Tabs.Count > 1;
@@ -218,6 +248,8 @@ namespace Aitri
             Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
             Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync(), keywords: "schließen ende exit", dangerous: true);
             Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync(), keywords: "über version lizenz hilfe");
+            // wie ein Rechtsklick auf die Cursorzeile (Kontextmenü-Taste, Umschalt+F10; Mac: eigene Taste)
+            Add(r, "app.contextMenu", "Rechtsklickmenü", AppCat, Always, c => c.Ui.ShowContextMenuAsync(), inPalette: false);
         }
 
         // ---- Hilfen ----

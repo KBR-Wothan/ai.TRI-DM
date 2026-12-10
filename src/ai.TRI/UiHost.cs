@@ -244,6 +244,13 @@ namespace Aitri
             return Task.CompletedTask;
         }
 
+        /// <summary>Befehl „Rechtsklickmenü“ (Kontextmenü-Taste, Umschalt+F10): das Menü der Cursorzeile des aktiven Panels (wartet nicht auf die Wahl).</summary>
+        public Task ShowContextMenuAsync()
+        {
+            _window.ShowCursorMenu();
+            return Task.CompletedTask;
+        }
+
         /// <summary>Schließt das Hauptfenster; laufen noch Aufträge, fragt das Fenster vorher nach.</summary>
         public Task QuitAsync()
         {

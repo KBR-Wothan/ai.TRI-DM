@@ -35,6 +35,7 @@ namespace Aitri
             ("OemOpenBrackets", "[", "["),
             ("OemCloseBrackets", "]", "]"),
             ("Escape", "Esc", "⎋"),
+            ("Apps", "Menütaste", "Menu"),
         };
 
         static readonly Dictionary<string, (string Name, string Text, string Mac)> ByName = Build();

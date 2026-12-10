@@ -37,6 +37,7 @@ namespace Aitri
             _router!.Keys = keys;
             FKeys.Rebuild();
             RefreshTitleBar();
+            ApplyCtrlClick();
         }
 
         /// <summary>Die geltende Tastenbelegung wurde an Ort und Stelle geändert: F-Tasten-Leiste (auch ein-/ausblenden) und Tasten der Titelleiste neu.</summary>

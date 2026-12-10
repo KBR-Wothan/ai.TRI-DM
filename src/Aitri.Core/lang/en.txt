@@ -826,3 +826,13 @@
 1180	{0} marked items
 1181	{0} and 1 more
 1182	{0} and {1} more
+1184	Choose columns …
+1186	Duplicate
+1188	Close others
+1189	Hidden files
+1190	Columns …
+1191	Duplicate tab
+1192	copy clone duplicate
+1193	Close other tabs
+1195	Context menu
+1197	Menu key

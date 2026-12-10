@@ -37,6 +37,12 @@ namespace Aitri
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
 
+        /// <summary>
+        /// Öffnet das Rechtsklickmenü der Cursorzeile des aktiven Panels, wie ein Rechtsklick auf sie (markiert: für alle Markierten, sonst nur
+        /// für sie); auf ".." und in einer leeren Liste das Menü der freien Fläche. Wartet nicht auf die Wahl.
+        /// </summary>
+        Task ShowContextMenuAsync();
+
         /// <summary>Infofenster „Über ai.TRI“: Name, Version, Zweck, Funktionen, Bedienung, Urheber, Nutzungsbedingungen, Haftungsausschluss.</summary>
         Task ShowInfoAsync();
 
