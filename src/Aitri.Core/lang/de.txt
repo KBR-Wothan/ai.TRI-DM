@@ -817,3 +817,18 @@
 828	Hinweise zur Benennung
 829	keine Daten
 830	Die kaputte Verbrauchsdatei ließ sich nicht sichern: 
+831	Die KI hat keine gültige Antwort im verlangten Format geliefert.
+832	Die KI hat die Anfrage abgelehnt.
+833	Die KI hat die Anfrage abgelehnt (Kategorie: {0}).
+834	Der Schlüssel für {0} wurde abgelehnt – bitte in den KI-Einstellungen prüfen.
+835	Der Schlüssel für {0} hat keine Berechtigung für diese Anfrage.
+836	{0} kennt das Modell „{1}“ nicht, oder die Adresse ist falsch.
+837	{0} meldet zu viele Anfragen – bitte etwas später erneut versuchen.
+838	{0} ist gerade gestört oder überlastet – bitte später erneut versuchen.
+839	{0} hat die Anfrage abgewiesen (Status {1}).
+840	{0} hat die Anfrage abgewiesen: {1}
+841	Keine Verbindung zu {0} – läuft der Dienst unter {1}?
+842	Keine Verbindung zu {0} – bitte die Netzverbindung prüfen.
+843	{0} hat nicht rechtzeitig geantwortet.
+844	Die Adresse von {0} ist ungültig: „{1}“ – bitte in den KI-Einstellungen prüfen.
+845	Die Antwort von {0} ließ sich nicht lesen.

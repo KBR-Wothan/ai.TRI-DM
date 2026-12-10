@@ -4,7 +4,7 @@ ai.TRI DATAmanager ships the following third-party libraries in its program fold
 taken from its NuGet package metadata (`license` element of the `.nuspec`, or the license file in the package). The .NET runtime
 itself is not shipped (the program is framework-dependent).
 
-Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`,
+Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`, `Aitri.Ki.dll`,
 `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, `LICENSE`, `README.md`, this file) or named in
 this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
 `Avalonia.BuildServices`, and the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp.
@@ -30,12 +30,21 @@ this document; the release build (`build.cmd release`) fails otherwise. Used onl
 | MicroCom.Runtime (0.11.7) | MicroCom.Runtime.dll | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
 | Tmds.DBus.Protocol (0.94.1) | Tmds.DBus.Protocol.dll | MIT | Copyright Tom Deseyn | https://github.com/tmds/Tmds.DBus |
 | System.Security.Cryptography.ProtectedData (10.0.0) | System.Security.Cryptography.ProtectedData.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
+| Anthropic (13.19.0) | Anthropic.dll | Apache-2.0; parts from before the license change MIT (see below) | Copyright 2023 Anthropic, PBC. | https://github.com/anthropics/anthropic-sdk-csharp |
+| Microsoft.Extensions.AI.Abstractions (10.5.1) | Microsoft.Extensions.AI.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/extensions |
 
 The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
 libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and
 `HarfBuzzSharp.NativeAssets.Win32` (both packages carry the same file), are reproduced unchanged in
 [`licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt`](licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt), which is
 also part of the program folder.
+
+`Anthropic.dll` is the official Anthropic SDK for C#. The package `Anthropic` 13.19.0 is licensed under the Apache License,
+Version 2.0; code released before its change from the MIT License (version 13.0.0), and third-party contributions merged before
+it, remain under the MIT License. Both license files of the package are reproduced unchanged in
+[`licenses/Anthropic-LICENSE.txt`](licenses/Anthropic-LICENSE.txt) (Apache License 2.0) and
+[`licenses/Anthropic-LICENSE-MIT.txt`](licenses/Anthropic-LICENSE-MIT.txt) (MIT), which are also part of the program folder. The
+package contains no NOTICE file.
 
 ## MIT License
 

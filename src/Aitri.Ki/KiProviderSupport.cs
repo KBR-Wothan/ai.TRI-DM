@@ -1,0 +1,111 @@
+using System;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>Gemeinsames der Anbieter: HTTP-Client, Antwort-JSON, Probeanfrage und verständliche Fehlermeldungen.</summary>
+    static class KiProviderSupport
+    {
+        /// <summary>Längste Zeit für eine Anfrage samt Antwort (große Seitenbilder, langsame lokale Modelle).</summary>
+        public static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(10);
+
+        /// <summary>
+        /// HTTP-Client ohne eigenes Zeitlimit (das setzen die Anbieter je Anfrage); ohne <paramref name="handler"/> mit eigenem Verbindungs-Pool,
+        /// dessen Verbindungen regelmäßig erneuert werden (DNS-Wechsel). Ein übergebener Handler wird nicht mit freigegeben.
+        /// </summary>
+        public static HttpClient CreateHttp(HttpMessageHandler? handler)
+            => handler == null
+                ? new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = Timeout.InfiniteTimeSpan }
+                : new HttpClient(handler, false) { Timeout = Timeout.InfiniteTimeSpan };
+
+        public static string DisplayName(KiProviderConfig c) => string.IsNullOrWhiteSpace(c.Name) ? c.Id : c.Name;
+
+        /// <summary>
+        /// Der Antworttext als selbstständiges JSON (bleibt nach dem Freigeben des Dokuments gültig) – oder null, wenn er kein JSON ist.
+        /// </summary>
+        public static JsonElement? ParseJson(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                return doc.RootElement.Clone();
+            }
+            catch (JsonException) { return null; }
+        }
+
+        public static string InvalidAnswer() => L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
+
+        public static string Refused(string? category) => string.IsNullOrWhiteSpace(category)
+            ? L.T("Die KI hat die Anfrage abgelehnt.")
+            : L.F("Die KI hat die Anfrage abgelehnt (Kategorie: {0}).", category);
+
+        /// <summary>Kleinste Probeanfrage: verlangt nur <c>{"ok": true}</c> und schickt keine Daten des Benutzers.</summary>
+        public static KiRequest TestRequest()
+        {
+            using var doc = JsonDocument.Parse(
+                @"{""type"":""object"",""properties"":{""ok"":{""type"":""boolean""}},""required"":[""ok""],""additionalProperties"":false}");
+            return new KiRequest(KiFeature.Palette, @"Answer with {""ok"": true}.", [new KiText(@"ok?")], doc.RootElement.Clone(), KiData.None);
+        }
+
+        /// <summary>
+        /// <see cref="IKiProvider.TestAsync"/> für beide Anbieter: null, wenn eine Antwort nach Schema kommt; sonst die übersetzte Meldung
+        /// (kein Schlüssel, Anmeldung, Netz, Ablehnung, unbrauchbare Antwort). Ein Abbruch durch den Aufrufer bleibt eine Ausnahme.
+        /// </summary>
+        public static async Task<string?> TestAsync(IKiProvider p, string model, CancellationToken ct)
+        {
+            try
+            {
+                KiResult r = await p.SendAsync(TestRequest(), model, @"low", ct).ConfigureAwait(false);
+                return r.Json != null ? null : r.Refusal ?? InvalidAnswer();
+            }
+            catch (KiBlockedException e) { return e.Message; }
+            catch (HttpRequestException e) { return e.Message; }
+        }
+
+        /// <summary>Verständliche Meldung zu einem HTTP-Status des Anbieters; <paramref name="detail"/> ist die Fehlermeldung des Servers.</summary>
+        public static HttpRequestException StatusError(KiProviderConfig c, string model, HttpStatusCode status, string? detail, Exception? inner)
+        {
+            string name = DisplayName(c);
+            int code = (int)status;
+            string message = code switch
+            {
+                401 => L.F("Der Schlüssel für {0} wurde abgelehnt – bitte in den KI-Einstellungen prüfen.", name),
+                403 => L.F("Der Schlüssel für {0} hat keine Berechtigung für diese Anfrage.", name),
+                404 => L.F("{0} kennt das Modell „{1}“ nicht, oder die Adresse ist falsch.", name, model),
+                429 => L.F("{0} meldet zu viele Anfragen – bitte etwas später erneut versuchen.", name),
+                >= 500 => L.F("{0} ist gerade gestört oder überlastet – bitte später erneut versuchen.", name),
+                _ => string.IsNullOrWhiteSpace(detail)
+                    ? L.F("{0} hat die Anfrage abgewiesen (Status {1}).", name, code)
+                    : L.F("{0} hat die Anfrage abgewiesen: {1}", name, Shorten(detail)),
+            };
+            return new HttpRequestException(HttpRequestError.Unknown, message, inner, status);
+        }
+
+        public static HttpRequestException ConnectionError(KiProviderConfig c, Exception? inner)
+        {
+            string name = DisplayName(c);
+            string message = c.IsLocal && !string.IsNullOrWhiteSpace(c.BaseUrl)
+                ? L.F("Keine Verbindung zu {0} – läuft der Dienst unter {1}?", name, c.BaseUrl)
+                : L.F("Keine Verbindung zu {0} – bitte die Netzverbindung prüfen.", name);
+            return new HttpRequestException(HttpRequestError.ConnectionError, message, inner);
+        }
+
+        public static HttpRequestException TimeoutError(KiProviderConfig c, Exception? inner)
+            => new(HttpRequestError.Unknown, L.F("{0} hat nicht rechtzeitig geantwortet.", DisplayName(c)), inner);
+
+        /// <summary>Die Antwort ist keine Antwort der API (z. B. eine Webseite unter falscher Adresse) oder ihr fehlen Pflichtfelder.</summary>
+        public static HttpRequestException UnreadableError(KiProviderConfig c, Exception? inner)
+            => new(HttpRequestError.InvalidResponse, L.F("Die Antwort von {0} ließ sich nicht lesen.", DisplayName(c)), inner);
+
+        static string Shorten(string s)
+        {
+            s = s.Trim();
+            return s.Length <= 300 ? s : s[..300] + @"…";
+        }
+    }
+}
