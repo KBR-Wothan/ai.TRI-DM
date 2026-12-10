@@ -510,3 +510,18 @@
 828	naming hints
 829	no data
 830	The broken usage file could not be backed up: 
+831	The AI did not return a valid answer in the required format.
+832	The AI declined the request.
+833	The AI declined the request (category: {0}).
+834	The key for {0} was rejected – please check it in the AI settings.
+835	The key for {0} is not permitted to make this request.
+836	{0} does not know the model “{1}”, or the address is wrong.
+837	{0} reports too many requests – please try again a little later.
+838	{0} is currently unavailable or overloaded – please try again later.
+839	{0} rejected the request (status {1}).
+840	{0} rejected the request: {1}
+841	No connection to {0} – is the service running at {1}?
+842	No connection to {0} – please check the network connection.
+843	{0} did not answer in time.
+844	The address of {0} is invalid: “{1}” – please check it in the AI settings.
+845	The answer from {0} could not be read.

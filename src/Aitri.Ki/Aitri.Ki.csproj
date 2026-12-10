@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.19.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+  </ItemGroup>
+</Project>
