@@ -16,7 +16,7 @@ namespace Aitri
     {
         public const int CompactAt = 1000;
         public const int KeepAfterCompact = 200;
-        static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(5);
+        static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
         static readonly UTF8Encoding Utf8 = new(false);
         static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
 
