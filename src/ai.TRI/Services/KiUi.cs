@@ -96,14 +96,20 @@ namespace Aitri
         /// mit „nicht mehr fragen“ wird die Zustimmung (Datenarten der Anfrage, Anbieter, ohne Auftrag) vorher gespeichert (scheitert das: Meldung,
         /// gesendet wird trotzdem). Nicht eingerichtet: Meldung, nichts gesendet. Liefert die Antwort mit JSON – sonst null, und der Nutzer hat
         /// die Meldung schon gesehen (Netz, Anmeldung, Ablehnung, unbrauchbare Antwort) bzw. selbst abgebrochen (<paramref name="ct"/>; dann
-        /// ohne Meldung). Während gewartet wird, steht der Wartehinweis. Vom UI-Thread aufrufen.
+        /// ohne Meldung). <paramref name="failed"/> bekommt dieselbe Meldung (z. B. damit die Palette sie bei sich zeigt). Während gewartet
+        /// wird, steht der Wartehinweis. Vom UI-Thread aufrufen.
         /// </summary>
-        public async Task<KiResult?> SendAsync(KiRequest r, CancellationToken ct)
+        public async Task<KiResult?> SendAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null)
         {
             ArgumentNullException.ThrowIfNull(r);
+            void Fail(string message)
+            {
+                _ui.Notify(message, error: true);
+                failed?.Invoke(message);
+            }
             if (_ki is not { } ki)
             {
-                _ui.Notify(new KiBlockedException(KiGateResult.NotConfigured).Message, error: true);
+                Fail(new KiBlockedException(KiGateResult.NotConfigured).Message);
                 return null;
             }
             bool busy = false;
@@ -134,12 +140,12 @@ namespace Aitri
                         res = await ki.SendConfirmedAsync(r, provider, ct);
                         break;
                     default:
-                        _ui.Notify(new KiBlockedException(check.Result).Message, error: true);
+                        Fail(new KiBlockedException(check.Result).Message);
                         return null;
                 }
                 if (res.Json == null)
                 {
-                    _ui.Notify(res.Refusal ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert."), error: true);
+                    Fail(res.Refusal ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert."));
                     return null;
                 }
                 return res;
@@ -150,14 +156,14 @@ namespace Aitri
             }
             catch (Exception ex) when (ex is KiBlockedException or HttpRequestException)
             {
-                _ui.Notify(ex.Message, error: true);   // übersetzte Meldung (nicht eingerichtet, Anmeldung, Netz …)
+                Fail(ex.Message);   // übersetzte Meldung (nicht eingerichtet, Anmeldung, Netz …)
                 return null;
             }
             catch (Exception ex)
             {
                 // bewusst jede Ausnahme: eine KI-Anfrage darf die Oberfläche nie beenden; die Meldung nennt nur die Art des Fehlers
                 Trace.TraceError(@"KiUi: " + ex.GetType().Name);
-                _ui.Notify(L.F("Die KI-Anfrage ist gescheitert: {0}", ex.GetType().Name), error: true);
+                Fail(L.F("Die KI-Anfrage ist gescheitert: {0}", ex.GetType().Name));
                 return null;
             }
             finally

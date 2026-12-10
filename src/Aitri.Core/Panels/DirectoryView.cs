@@ -8,7 +8,8 @@ namespace Aitri
     public sealed record SelectionSummary(int Marked, int Total, long MarkedBytes);
 
     /// <summary>
-    /// Sicht auf einen Ordner: sortierte Gesamtliste plus gefilterte, sichtbare Liste (".." immer oben).
+    /// Sicht auf einen Ordner: sortierte Gesamtliste plus gefilterte, sichtbare Liste (".." immer oben). Gefiltert wird nach Text
+    /// (<see cref="Filter"/>) und zugleich nach Kriterien (<see cref="Criteria"/>, UND-verknüpft).
     /// Filtern sortiert nicht neu; Markierungen hängen an den Einträgen und überleben Sortieren, Filtern und Neuladen.
     /// </summary>
     public sealed class DirectoryView
@@ -21,6 +22,7 @@ namespace Aitri
         FileItem? _parent;
         int _cursor;
         string _filter = "";
+        FilterCriteria? _criteria;
         bool _showHidden;
 
         public DirectoryView(StringComparer cmp)
@@ -33,6 +35,9 @@ namespace Aitri
         public SortKey Sort { get; private set; } = SortKey.Name;
         public bool Descending { get; private set; }
         public string Filter => _filter;
+
+        /// <summary>Der Kriterienfilter (zusätzlich zum Textfilter), null = keiner.</summary>
+        public FilterCriteria? Criteria => _criteria;
 
         public int Cursor
         {
@@ -193,10 +198,13 @@ namespace Aitri
 
         // ---- Sortieren und Filtern ----
 
-        public void SetSort(SortKey k)
+        public void SetSort(SortKey k) => SetSort(k, k == Sort && !Descending);
+
+        /// <summary>Sortiert nach <paramref name="k"/> in der angegebenen Richtung (ohne Umschalten).</summary>
+        public void SetSort(SortKey k, bool descending)
         {
-            if (k == Sort) Descending = !Descending;
-            else { Sort = k; Descending = false; }
+            Sort = k;
+            Descending = descending;
             string? keep = CurrentName();
             _all.Sort(Compare);
             Rebuild(keep);
@@ -205,6 +213,21 @@ namespace Aitri
         public void SetFilter(string text)
         {
             _filter = text ?? "";
+            Rebuild(CurrentName());
+        }
+
+        /// <summary>Setzt den Kriterienfilter (null = keiner); er wirkt zusätzlich zum Textfilter (UND).</summary>
+        public void SetCriteria(FilterCriteria? c)
+        {
+            _criteria = c;
+            Rebuild(CurrentName());
+        }
+
+        /// <summary>Leert Text- und Kriterienfilter (Esc in der Liste, Ordnerwechsel).</summary>
+        public void ClearFilters()
+        {
+            _filter = "";
+            _criteria = null;
             Rebuild(CurrentName());
         }
 
@@ -230,7 +253,8 @@ namespace Aitri
             => _showHidden || !(i.Entry.IsHidden || i.Entry.IsSystem);
 
         bool Passes(FileItem i)
-            => IsShown(i) && (_filter.Length == 0 || i.Entry.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase));
+            => IsShown(i) && (_filter.Length == 0 || i.Entry.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+                && (_criteria == null || _criteria.Shows(i.Entry));
 
         void Rebuild(string? keepName, int fallbackCursor = -1)
         {
@@ -259,6 +283,16 @@ namespace Aitri
         {
             foreach (var i in _visible)
                 if (!i.IsParent && !i.Entry.IsDir && WildcardPattern.IsMatch(i.Entry.Name, patterns)) i.Marked = mark;
+        }
+
+        /// <summary>
+        /// Markiert (oder entmarkiert) sichtbare Einträge, die die Kriterien meinen (<see cref="FilterCriteria.Selects"/>): Ordner nur mit
+        /// „nur Ordner“, ".." nie.
+        /// </summary>
+        public void MarkCriteria(FilterCriteria c, bool mark)
+        {
+            foreach (var i in _visible)
+                if (!i.IsParent && c.Selects(i.Entry)) i.Marked = mark;
         }
 
         public void InvertMarks()

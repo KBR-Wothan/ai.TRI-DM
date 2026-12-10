@@ -7,14 +7,15 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using Aitri.Controls;
 using Aitri.Dialogs;
 
 namespace Aitri
 {
     /// <summary>
     /// Oberfläche, KI-Teil: die Rückfrage vor dem Senden (<see cref="KiConsentDialog"/> im eigenen Fenster – eine offene Überlagerung wie die
-    /// Palette bleibt dahinter stehen), der Sendeweg der Oberfläche (<see cref="KiUi"/>) und was die Gruppe „KI“ der Einstellungen braucht
-    /// (<see cref="IKiSettingsHost"/>). Schlüssel gehen nur in die geschützte Ablage und nur im Hintergrund; nie erscheint einer in einer Meldung
+    /// Palette bleibt dahinter stehen), der Sendeweg der Oberfläche (<see cref="KiUi"/>), die Befehlspalette in Alltagssprache (Anfrage, Prüfung,
+    /// Ausführen des Plans) und was die Gruppe „KI“ der Einstellungen braucht (<see cref="IKiSettingsHost"/>). Schlüssel gehen nur in die geschützte Ablage und nur im Hintergrund; nie erscheint einer in einer Meldung
     /// oder im Protokoll. KI-Einstellungen werden erst gespeichert, dann übernommen.
     /// </summary>
     public sealed partial class UiHost : IKiSettingsHost
@@ -43,6 +44,72 @@ namespace Aitri
 
         static string Scrub(string text, string? secret)
             => string.IsNullOrEmpty(secret) ? text : text.Replace(secret, @"…", StringComparison.Ordinal);
+
+        // ---- Befehlspalette in Alltagssprache ----
+
+        /// <summary>
+        /// „Mit KI: …“ in der Palette: Anfrage bauen (nur der Satz, dazu Spaltennamen, Befehle der Palette und das Datum –
+        /// <see cref="PaletteTranslator.BuildRequest"/>), über <see cref="KiUi"/> senden (Rückfrage, Wartehinweis, Meldungen) und die Antwort
+        /// streng prüfen. Unbrauchbar: Meldung, kein Plan. Vom UI-Thread; nichts davon greift aufs Dateisystem zu.
+        /// </summary>
+        async Task<PaletteKiAnswer> AskPaletteKiAsync(string sentence, CancellationToken ct)
+        {
+            KiRequest r = PaletteTranslator.BuildRequest(sentence, _rt.Commands.All, DateTime.Now);
+            string? failed = null;
+            KiResult? res = await Ki.SendAsync(r, ct, m => failed = m);
+            if (ct.IsCancellationRequested) return new PaletteKiAnswer(null, null);   // inzwischen abgebrochen: keine Meldung mehr
+            if (res?.Json is not { } json) return new PaletteKiAnswer(null, failed);
+            PalettePlan? plan = PaletteTranslator.Parse(json, _rt.Commands, out string? problem, FileColumns.Culture);
+            if (plan != null) return new PaletteKiAnswer(plan, null);
+            Notify(problem!, error: true);
+            return new PaletteKiAnswer(null, problem);
+        }
+
+        /// <summary>
+        /// Führt einen in der Vorschau bestätigten Plan im aktiven Panel aus, der Reihe nach: Filtern, Markieren und Sortieren sofort; ein Befehl
+        /// (immer zuletzt) über die Registry wie aus der Palette – ändert er Dateien, erst nach einer Rückfrage (Standard: Abbrechen).
+        /// </summary>
+        async Task RunPalettePlanAsync(PalettePlan plan)
+        {
+            DirectoryView view = _rt.Ws.Active.Active.View;
+            foreach (PaletteAction a in plan.Actions)
+            {
+                switch (a)
+                {
+                    case FilterAction f:
+                        view.SetCriteria(f.Criteria);
+                        break;
+                    case MarkAction m:
+                        view.MarkCriteria(m.Criteria, m.Mark);
+                        break;
+                    case SortAction s:
+                        view.SetSort(s.Key, s.Descending);
+                        break;
+                    case CommandAction c:
+                        await RunPaletteCommandAsync(c.CommandId);
+                        break;
+                }
+            }
+        }
+
+        async Task RunPaletteCommandAsync(string id)
+        {
+            if (_rt.Commands.All.FirstOrDefault(d => d.Id == id) is not { } def) return;
+            string name = L.T(def.Name);
+            if (def.ModifiesFiles)
+            {
+                _window.SyncPanels();   // was der Plan bis hier getan hat (Filter, Markierung), steht schon da, bevor gefragt wird
+                if (!await ConfirmAsync(L.F("Die KI schlägt „{0}“ vor – das ändert Dateien. Jetzt ausführen?", name),
+                        L.T("_Ausführen"), L.T("Abbrechen"), yesIsDefault: false))
+                    return;
+            }
+            if (!_rt.Commands.CanExecute(id, _window.NewContext()))
+            {
+                Notify(L.F("„{0}“ ist gerade nicht ausführbar.", name), error: true);
+                return;
+            }
+            _window.Execute(id);
+        }
 
         // ---- Gruppe „KI“ der Einstellungen ----
 

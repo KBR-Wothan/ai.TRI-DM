@@ -917,3 +917,38 @@
 929	Bitte einen Betrag in USD eingeben, z. B. 20 oder 12,50 – leer heißt kein Limit.
 930	Verbrauch in diesem Monat
 931	Für Modelle ohne Preis zählen nur die Tokens; ihre Kosten fehlen in der Summe.
+932	Warte auf die KI … – Esc bricht ab
+933	Mit KI: „{0}“
+934	Vorschau: {0}
+935	Enter: ausführen, mit Rückfrage
+936	Enter: ausführen
+937	Die KI schlägt „{0}“ vor – das ändert Dateien. Jetzt ausführen?
+938	_Ausführen
+939	„{0}“ ist gerade nicht ausführbar.
+940	Die Antwort der KI hat nicht das erwartete Format.
+941	In der Antwort der KI fehlt die Angabe „{0}“.
+942	Die Angabe „{0}“ in der Antwort der KI ist ungültig.
+943	Die Antwort der KI ist unplausibel: {0}
+944	Die KI hat keine passende Aktion gefunden: {0}
+945	Die KI hat keine Aktion vorgeschlagen.
+946	{0} Aktionen (höchstens {1}).
+947	höchstens ein Befehl, und nur als letzte Aktion.
+948	Die KI schlägt eine unbekannte Sortierung vor: {0}
+949	Die KI schlägt einen unbekannten Befehl vor: {0}
+950	Die KI schlägt eine unbekannte Aktion vor: {0}
+951	die Mindestgröße liegt über der Höchstgröße.
+952	das Von-Datum liegt nach dem Bis-Datum.
+953	Ordner haben weder Größe noch Endung.
+954	Kriterien ohne jede Bedingung.
+955	Die Antwort der KI enthält ein unbekanntes Feld: {0}
+956	negative Größe in „{0}“.
+957	Markieren: {0}
+958	Markierung aufheben: {0}
+959	Sortieren: {0} absteigend
+960	Sortieren: {0} aufsteigend
+961	Befehl: {0}
+962	nur Ordner
+963	nur Dateien
+964	Name enthält „{0}“
+965	ab {0}
+966	bis {0}
