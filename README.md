@@ -99,7 +99,8 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `secrets.dat` | die Schlüssel der KI-Anbieter, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt |
 
 Daneben können `*.lock`-Dateien liegen (`undo.jsonl.lock`, `ki-usage-<jjjj-MM>.json.lock`, `secrets.dat.lock`): Sperrdateien, mit
-denen sich mehrere laufende Programme beim Schreiben abwechseln. Sie bleiben liegen und sind harmlos. Eine unlesbar gewordene
+denen sich mehrere laufende Programme beim Schreiben abwechseln. Sie bleiben liegen und sind harmlos (ebenso eine nach einem Absturz
+liegengebliebene `*.lock.wait`, mit der ein wartendes Programm um Vortritt bittet). Eine unlesbar gewordene
 Datei wird nicht still ersetzt, sondern als Sicherung aufbewahrt (`<Name>.defekt.json`, bei `secrets.dat` und den
 Verbrauchsdateien `<Name>.defekt-<Zeitstempel>`). Ausnahme `undo.jsonl`: dort werden einzelne unlesbare Zeilen übergangen (sie
 bleiben stehen), alle übrigen Aktionen gelten weiter.
