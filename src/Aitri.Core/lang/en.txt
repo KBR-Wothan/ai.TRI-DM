@@ -346,3 +346,30 @@
 618	User
 619	Overwriting cannot be undone
 620	Undo could not be recorded: {0}
+624	Undo
+625	Cannot be undone
+626	1 step
+627	{0} steps
+630	Undo
+632	Undo history …
+633	Nothing to undo
+634	This action is already being undone.
+635	Undo is not available – the settings location is not writable.
+636	The undo history could not be read: {0}
+637	Undo: {0}
+638	Not undone
+639	Undone, but not marked in the history: {0}
+640	The undo helper folder remains – it contains what could not be put back.
+641	Original location is occupied
+642	No recycle bin – would be deleted permanently
+643	Cannot be checked (time of deletion missing)
+644	No longer in the recycle bin
+645	Cannot be checked (was not readable when recorded)
+646	No longer exists
+647	Changed since
+648	Not readable ({0})
+649	Something has changed since the action. So that nothing is undone halfway, everything stays as it is:
+650	_Undo
+651	Undo history
+652	Enter: undo · Esc: close · grey: already undone
+653	All actions have already been undone.

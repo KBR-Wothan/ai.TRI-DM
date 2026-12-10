@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -63,6 +64,18 @@ namespace Aitri
         /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen.
         /// </summary>
         Task BeginInlineRenameAsync();
+
+        /// <summary>
+        /// Rückfrage vor dem Rückgängigmachen: Titel der Aktion, Anzahl der Schritte, Zeit und Herkunft. Fand die Vorprüfung
+        /// (<paramref name="check"/>) Probleme, nennt sie sie, und es gibt nur „Schließen“. True = zurücknehmen (nur ohne Probleme).
+        /// </summary>
+        Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check);
+
+        /// <summary>
+        /// Rückgängig-Verlauf (<paramref name="recent"/>: neueste zuerst); schon zurückgenommene sind grau und nicht wählbar. Liefert die
+        /// gewählte offene Aktion.
+        /// </summary>
+        Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent);
 
         /// <summary>
         /// Ja/Nein-Frage über dem Hauptfenster; true = <paramref name="yes"/> gewählt. Texte sind bereits übersetzt ("_" vor der

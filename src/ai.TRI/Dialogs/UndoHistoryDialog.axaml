@@ -1,0 +1,19 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.UndoHistoryDialog"
+           Focusable="True" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="780"
+           AutomationProperties.Name="{l:Tr 'Rückgängig-Verlauf'}">
+  <!-- neueste oben: Zeit, Titel, Anzahl Schritte, Herkunft; schon zurückgenommene grau und nicht wählbar -->
+  <Border Classes="overlay" Padding="6">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="10,4,10,6" Text="{l:Tr 'Rückgängig-Verlauf'}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="10,6,10,2" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: rückgängig machen · Esc: schließen · grau: schon zurückgenommen'}" />
+      <TextBlock x:Name="NothingOpen" DockPanel.Dock="Bottom" Classes="muted" Margin="10,6,10,2" IsVisible="False"
+                 Text="{l:Tr 'Alle Aktionen sind schon zurückgenommen.'}" />
+      <d:PickList x:Name="List" MaxHeight="440" />
+    </DockPanel>
+  </Border>
+</d:Overlay>

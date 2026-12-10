@@ -611,3 +611,33 @@
 621	yyyyMMdd-HHmmss
 622	user
 623	UndoRecorder: 
+624	Rückgängig machen
+625	Lässt sich nicht rückgängig machen
+626	1 Schritt
+627	{0} Schritte
+628	Auto,*,Auto,Auto
+629	undo.last
+630	Rückgängig
+631	undo.history
+632	Rückgängig-Verlauf …
+633	Nichts rückgängig zu machen
+634	Diese Aktion wird schon rückgängig gemacht.
+635	Rückgängig ist nicht verfügbar – der Einstellungsort ist nicht beschreibbar.
+636	Rückgängig-Verlauf nicht lesbar: {0}
+637	Rückgängig: {0}
+638	Nicht zurückgenommen
+639	Zurückgenommen, aber im Verlauf nicht vermerkt: {0}
+640	Hilfsordner der Rücknahme bleibt stehen – darin liegt, was nicht an seinen Platz kam.
+641	Ursprungsort ist belegt
+642	Kein Papierkorb – würde endgültig gelöscht
+643	Nicht prüfbar (Zeitpunkt des Löschens fehlt)
+644	Nicht mehr im Papierkorb
+645	Nicht prüfbar (beim Aufzeichnen nicht lesbar)
+646	Nicht mehr vorhanden
+647	Seither verändert
+648	Nicht lesbar ({0})
+649	Seit der Aktion hat sich etwas geändert. Damit nichts halb zurückgenommen wird, bleibt alles, wie es ist:
+650	_Rückgängig machen
+651	Rückgängig-Verlauf
+652	Eingabe: rückgängig machen · Esc: schließen · grau: schon zurückgenommen
+653	Alle Aktionen sind schon zurückgenommen.
