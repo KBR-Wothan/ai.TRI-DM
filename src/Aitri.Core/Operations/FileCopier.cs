@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -17,13 +19,19 @@ namespace Aitri
     /// Kopiert Dateien und Ordnerbäume eines <see cref="CopyPlan"/> für einen Auftrag – gemeinsam für Kopieren und Verschieben
     /// über Laufwerke. Regeln, die die Daten des Nutzers schützen:
     /// <list type="bullet">
-    /// <item>Geschrieben wird nur in die versteckte Teildatei <c>.&lt;Name&gt;.aitri-part</c> neben dem Ziel; erst nach Prüfsumme und
-    /// Zeiten/Attributen wird sie umbenannt. Bei Fehler oder Abbruch wird sie gelöscht, nie bleibt sie unter dem endgültigen Namen.</item>
+    /// <item>Geschrieben wird nur in die versteckte Teildatei <c>.&lt;Name&gt;.&lt;Auftrag&gt;.aitri-part</c> neben dem Ziel (Auftrag: die
+    /// ersten 8 Hex-Ziffern von <see cref="Job.Id"/>); erst nach Prüfsumme und Zeiten/Attributen wird sie umbenannt. Bei Fehler oder
+    /// Abbruch wird sie gelöscht, nie bleibt sie unter dem endgültigen Namen.</item>
+    /// <item>Eine Teildatei, die dieser Auftrag nicht selbst angelegt hat (Rest eines anderen Auftrags oder eines Absturzes – nach einem
+    /// Stromausfall beim Verschieben womöglich das einzige Exemplar), wird nie gelöscht oder überschrieben: liegt unter dem Namen schon
+    /// eine, nimmt der Auftrag <c>….&lt;Auftrag&gt;-2.aitri-part</c> usw. Nur seine eigene aus einem gescheiterten Versuch (die sich nicht
+    /// entfernen ließ) ersetzt er beim Wiederholen.</item>
     /// <item>Ein vorhandenes Ziel wird nur nach der Antwort Überschreiben bzw. „nur wenn neuer“ ersetzt; sonst benennt der Auftrag mit
     /// <c>replace: false</c> um – entsteht das Ziel währenddessen, wird nichts überschrieben, sondern neu gefragt.</item>
     /// <item>Quelle und Ziel sind nie dieselbe geöffnete Datei: bei gleichem Pfad wird Überschreiben zu Umbenennen.</item>
     /// <item>Mit <c>move</c> (Verschieben – die Quelle verschwindet danach): die Teildatei wird vor dem Umbenennen auf den Datenträger
-    /// geschrieben (nicht nur in den Zwischenspeicher des Systems), die Umbenennung selbst ebenso (<c>durable</c>); und „dieselbe Datei“
+    /// geschrieben (nicht nur in den Zwischenspeicher des Systems), die Umbenennung bestmöglich ebenso (<c>durable</c>; auf einem
+    /// Netzlaufwerk entscheidet der Server, siehe <see cref="IFileSystem.Rename"/>); und „dieselbe Datei“
     /// heißt auch: über einen anderen Weg (<see cref="IFileSystem.IsSameFile"/> – Netzlaufwerk/UNC, Verzweigung, subst), damit nie die
     /// Quelle selbst überschrieben und danach gelöscht wird.</item>
     /// </list>
@@ -32,6 +40,8 @@ namespace Aitri
     {
         internal const int BufferSize = 1024 * 1024;
         internal const string PartSuffix = ".aitri-part";
+        /// <summary>So viele Namen je Datei werden versucht, wenn fremde Teildateien die vorigen belegen.</summary>
+        const int MaxPartNames = 1000;
         static readonly TimeSpan NewerTolerance = TimeSpan.FromSeconds(2);
 
         readonly IFileSystem _fs;
@@ -41,6 +51,8 @@ namespace Aitri
         readonly CopyDefaults _opt;
         readonly bool _move;
         readonly byte[] _buffer = new byte[BufferSize];
+        readonly string _partTag;
+        readonly HashSet<string> _ownParts;      // von diesem Auftrag angelegte Teildateien, die (noch) liegen
         ConflictAnswer? _forAll;
 
         public FileCopier(IFileSystem fs, Job job, JobContext ctx, JobErrors errors, CopyDefaults options, bool move = false)
@@ -51,11 +63,20 @@ namespace Aitri
             _errors = errors;
             _opt = options;
             _move = move;
+            _partTag = PartTag(job.Id);
+            _ownParts = new HashSet<string>(fs.NameComparer);
             // Option „nur neuere überschreiben“ beantwortet alle Konflikte im Voraus
             if (options.OnlyNewer) _forAll = new ConflictAnswer(ConflictChoice.OverwriteIfNewer, true);
         }
 
-        public static string PartPath(string targetDir, string name) => FsPath.Combine(targetDir, "." + name + PartSuffix);
+        /// <summary>Kennung des Auftrags im Namen seiner Teildateien: die ersten 8 Hex-Ziffern von <see cref="Job.Id"/>.</summary>
+        internal static string PartTag(Guid jobId) => jobId.ToString("N").Substring(0, 8);
+
+        /// <summary>Teildatei des Auftrags für <paramref name="name"/>: ".Name.1a2b3c4d.aitri-part", ab <paramref name="n"/> = 2 ".Name.1a2b3c4d-2.aitri-part".</summary>
+        public static string PartPath(string targetDir, string name, Guid jobId, int n = 1) => PartPath(targetDir, name, PartTag(jobId), n);
+
+        static string PartPath(string targetDir, string name, string tag, int n)
+            => FsPath.Combine(targetDir, "." + name + "." + tag + (n > 1 ? "-" + n.ToString(CultureInfo.InvariantCulture) : "") + PartSuffix);
 
         bool SamePath(string a, string b) => _fs.NameComparer.Equals(FsPath.Normalize(a), FsPath.Normalize(b));
 
@@ -234,6 +255,8 @@ namespace Aitri
         /// <summary>Zustand eines Kopierversuchs, damit Aufräumen und Fortschritt auch nach einer Ausnahme stimmen.</summary>
         sealed class Attempt
         {
+            /// <summary>Teildatei dieses Versuchs (auch wenn das Anlegen scheiterte; dann ist <see cref="PartCreated"/> false).</summary>
+            public string? Part;
             public bool PartCreated, Renaming;
             public long Reported;
         }
@@ -284,22 +307,21 @@ namespace Aitri
 
         async Task<(Outcome, FileCopyResult?)> CopyWithRetryAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite)
         {
-            string part = PartPath(targetDir, FsPath.Name(target));
             while (true)
             {
                 var a = new Attempt();
                 try
                 {
-                    long written = await CopyOnceAsync(src, srcEntry, target, part, overwrite, a).ConfigureAwait(false);
+                    long written = await CopyOnceAsync(src, srcEntry, targetDir, target, overwrite, a).ConfigureAwait(false);
                     FileFinished(srcEntry.Size, a.Reported);
                     return (Outcome.Copied, new FileCopyResult(target, written));
                 }
                 catch (Exception e) when (JobErrors.Classify(e, target) is { } fe)
                 {
-                    RemovePart(part, a);
+                    RemovePart(a);
                     UndoProgress(a);
                     if (a.Renaming && !overwrite && fe.Error == FsError.AlreadyExists) return (Outcome.TargetAppeared, null);
-                    string shown = SamePath(fe.Path, part) ? target : fe.Path;
+                    string shown = a.Part != null && SamePath(fe.Path, a.Part) ? target : fe.Path;
                     if (await _errors.HandleAsync(shown, fe).ConfigureAwait(false)) continue;
                     FileFinished(srcEntry.Size, 0);
                     return (Outcome.Skipped, null);
@@ -307,22 +329,23 @@ namespace Aitri
                 catch
                 {
                     // Abbruch, „Abbrechen“ oder Programmfehler: die Teildatei kommt trotzdem weg
-                    RemovePart(part, a);
+                    RemovePart(a);
                     throw;
                 }
             }
         }
 
-        async Task<long> CopyOnceAsync(string src, FileEntry srcEntry, string target, string part, bool overwrite, Attempt a)
+        async Task<long> CopyOnceAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite, Attempt a)
         {
             DateTime startedUtc = DateTime.UtcNow;
             byte[]? sourceHash = null;
             long written = 0;
+            string part;
             // Quelle zuerst öffnen: lässt sie sich nicht lesen, entsteht gar keine Teildatei
             using (Stream input = _fs.OpenRead(src))
             {
-                using Stream output = CreatePart(part);
-                a.PartCreated = true;
+                using Stream output = CreatePart(targetDir, FsPath.Name(target), a);
+                part = a.Part!;
                 // versteckt, solange sie unvollständig ist (Attribute einer geöffneten Datei dürfen geändert werden)
                 _fs.SetMetadata(part, startedUtc, startedUtc, FileAttributes.Hidden);
                 using IncrementalHash? hash = _opt.Verify ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
@@ -352,8 +375,10 @@ namespace Aitri
                 _opt.KeepTimes ? srcEntry.CreatedUtc : startedUtc,
                 _opt.KeepAttributes ? srcEntry.Attributes : FileAttributes.Archive);
             a.Renaming = true;
-            // beim Verschieben auch die Umbenennung bis auf den Datenträger: danach wird die Quelle gelöscht
+            // beim Verschieben auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die Quelle gelöscht
             _fs.Rename(part, target, overwrite, durable: _move);
+            a.PartCreated = false;
+            _ownParts.Remove(part);
             return written;
         }
 
@@ -368,17 +393,34 @@ namespace Aitri
             else s.Flush();
         }
 
-        /// <summary>Neue Teildatei; eine vorhandene ist der Rest eines früheren Abbruchs und wird ersetzt.</summary>
-        Stream CreatePart(string part)
+        /// <summary>
+        /// Legt die Teildatei dieses Auftrags für <paramref name="name"/> an (Pfad in <see cref="Attempt.Part"/>). Eine vorhandene wird nur
+        /// ersetzt, wenn dieser Auftrag sie selbst angelegt hat (Rest eines gescheiterten Versuchs, der sich nicht entfernen ließ); eine
+        /// fremde bleibt unangetastet – dann gilt der nächste Name ("-2", "-3" …).
+        /// </summary>
+        Stream CreatePart(string targetDir, string name, Attempt a)
         {
-            try
+            for (int n = 1; ; n++)
             {
-                return _fs.Create(part, overwrite: false);
-            }
-            catch (FsException e) when (e.Error == FsError.AlreadyExists)
-            {
-                _fs.DeleteFile(part);
-                return _fs.Create(part, overwrite: false);
+                string part = PartPath(targetDir, name, _partTag, n);
+                a.Part = part;
+                if (_ownParts.Contains(part))
+                {
+                    try { _fs.DeleteFile(part); }
+                    catch (FsException e) when (e.Error == FsError.NotFound) { }
+                    _ownParts.Remove(part);
+                }
+                try
+                {
+                    Stream s = _fs.Create(part, overwrite: false);
+                    _ownParts.Add(part);
+                    a.PartCreated = true;
+                    return s;
+                }
+                catch (FsException e) when (e.Error == FsError.AlreadyExists && n < MaxPartNames)
+                {
+                    // fremde Teildatei: nie anfassen, nächster Name
+                }
             }
         }
 
@@ -398,18 +440,20 @@ namespace Aitri
             return hash.GetHashAndReset();
         }
 
-        void RemovePart(string part, Attempt a)
+        /// <summary>Löscht die eigene Teildatei des Versuchs; scheitert das, bleibt sie als eigene vermerkt (ein Wiederholen ersetzt sie).</summary>
+        void RemovePart(Attempt a)
         {
-            if (!a.PartCreated) return;
+            if (!a.PartCreated || a.Part is not { } part) return;
             a.PartCreated = false;
             try
             {
                 _fs.DeleteFile(part);
+                _ownParts.Remove(part);
             }
             catch (Exception e) when (JobErrors.Classify(e, part) is { } fe)
             {
-                if (fe.Error != FsError.NotFound)
-                    _job.AddIssue(new JobIssue(part, L.F("Unvollständige Kopie konnte nicht entfernt werden: {0}", fe.Message)));
+                if (fe.Error == FsError.NotFound) _ownParts.Remove(part);
+                else _job.AddIssue(new JobIssue(part, L.F("Unvollständige Kopie konnte nicht entfernt werden: {0}", fe.Message)));
             }
         }
 
