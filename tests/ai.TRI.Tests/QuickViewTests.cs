@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Text;
 using Aitri.Controls;
+using Aitri.Dialogs;
 using Aitri.Views;
 using Aitri.Viewer;
 using Avalonia.Controls;
@@ -171,7 +172,7 @@ namespace Aitri.Tests
             WaitText(right.Quick, Path.Combine(a, "notiz.txt"));
             CtrlQ(w);
 
-            AssertListRestored(rt, right, pathBefore);
+            AssertListRestored(rt, right, pathBefore, checkMarks: true);
         }
 
         [AvaloniaFact]
@@ -204,10 +205,11 @@ namespace Aitri.Tests
             Assert.False(rt.Ws.QuickView);
             Assert.False(left.Quick.IsVisible);
             Assert.True(left.FileList.IsVisible);
+            Assert.True(left.ListHasFocus);
             Assert.Null(left.Quick.Viewer.Path);
         }
 
-        static void AssertListRestored(AppRuntime rt, FilePanel panel, string pathBefore)
+        static void AssertListRestored(AppRuntime rt, FilePanel panel, string pathBefore, bool checkMarks = false)
         {
             Assert.False(rt.Ws.QuickView);
             Assert.False(panel.Quick.IsVisible);
@@ -216,6 +218,7 @@ namespace Aitri.Tests
             PanelTab t = rt.Ws.Right.Active;
             Assert.Equal(pathBefore, t.Path);
             Assert.Equal("r2.txt", t.View.Current!.Entry.Name);
+            if (checkMarks) Assert.Equal(new[] { "r2.txt" }, t.View.Visible.Where(i => i.Marked).Select(i => i.Entry.Name));
         }
 
         [AvaloniaFact]
@@ -265,6 +268,70 @@ namespace Aitri.Tests
             Assert.False(q.IsInfoVisible);
             Assert.True(q.Viewer.IsVisible);
             Assert.Equal(file, q.Viewer.Path);
+        }
+
+        [AvaloniaFact]
+        public void ContinuationAfterTimer_WhenCancelled_DoesNothing()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a"), b = env.Folder("b");
+            string file = Text(a, "notiz.txt", "Text");
+            var (w, rt, _) = Open(env, a, b);
+            var q = PanelOf(w, "RightPanel").Quick;
+            TimeSpan old = QuickView.Delay;
+            QuickView.Delay = TimeSpan.FromMilliseconds(30);
+            try
+            {
+                CtrlQ(w);                            // zeigt die Quickview, folgt dem Cursor (Datei oder Ordner)
+                Pump.Until(() => q.LoadedPaths.Count > 0 || q.IsInfoVisible);
+                int loaded = q.LoadedPaths.Count;
+                q.Follow(file + ".neu", false);      // neues Ziel; der Timer feuert, während der UI-Thread nicht pumpt
+                System.Threading.Thread.Sleep(150);  // Fortsetzung steht jetzt in der Warteschlange
+                q.Follow(null, false);               // Abbruch: ".." / leer
+                Pump.Until(() => q.IsInfoVisible);
+                Pump.Until(() => true);
+
+                Assert.Equal(loaded, q.LoadedPaths.Count);     // das veraltete Ziel wurde nie geladen
+                Assert.Null(q.Viewer.Path);
+                Assert.Equal(L.T("Nichts zum Anzeigen."), q.InfoText);
+            }
+            finally { QuickView.Delay = old; }
+        }
+
+        [AvaloniaFact]
+        public void DriveMenu_ChangingActiveSide_EndsQuickView()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a"), sys = env.Folder("system");
+            Text(a, "notiz.txt", "x");
+            char own = char.ToUpperInvariant(env.Data[0]);
+            var platform = new FakePlatform { DriveList = [new DriveEntry(sys, "System", DriveKind.Fixed, 5_000_000_000, 10_000_000_000)] };
+            var settings = new AppSettings { Language = "de" };
+            env.Store.Save(SettingsStore.SettingsFile, settings);
+            env.Session(a, a);
+            var rt = env.Start(platform);
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
+            Pump.Loaded(rt);
+            Select(rt, "notiz.txt");
+            CtrlQ(w);
+            Assert.True(rt.Ws.QuickView);
+
+            Press(w, Key.F2, PhysicalKey.F2, RawInputModifiers.Alt);   // nav.drivesRight setzt die aktive Seite direkt
+            DriveMenu? menu = null;
+            Pump.Until(() => (menu = w.FindControl<OverlayHost>("Overlays")!.Current as DriveMenu) != null && menu.Entries.Any(e => e.Path == sys));
+            w.KeyTextInput(char.ToLowerInvariant(own).ToString());
+            Pump.Until(() => menu!.SelectedPath == sys);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => rt.Ws.Right.Active.Path == sys && rt.Ws.Right.Active.State == LoadState.Idle);
+
+            Assert.Equal(Side.Right, rt.Ws.ActiveSide);
+            Assert.False(rt.Ws.QuickView);
+            Assert.True(PanelOf(w, "LeftPanel").FileList.IsVisible);
+            Assert.True(PanelOf(w, "RightPanel").FileList.IsVisible);
+            Assert.False(PanelOf(w, "LeftPanel").Quick.IsVisible);
+            Assert.False(PanelOf(w, "RightPanel").Quick.IsVisible);
         }
     }
 }
