@@ -957,3 +957,25 @@
 971	Die KI schlägt {0} vor. Jetzt ausführen?
 972	{0} Einträge
 973	Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.
+974	Treffer in der Vorschau: {0} von {1} Namen
+975	Regel übernommen – sie bildet alle {0} Beispiele nach. Die von Hand geänderten Zeilen bleiben so, bis sie zurückgesetzt werden (F2, Feld leeren).
+976	{0} von {1} Dateien im Panel passen
+977	Die Angabe „{0}“ in der Antwort der KI ist zu lang.
+978	Das Muster der KI ist zu lang.
+979	Die KI schlägt einen regulären Ausdruck vor – hier gehen nur Platzhalter (* ? ;).
+980	Die KI hat kein passendes Muster gefunden: {0}
+981	Die KI hat kein Muster vorgeschlagen.
+982	Das Muster der KI ist ungültig: nur Namen mit * und ?, mehrere mit ; getrennt – keine Pfade.
+983	Ohne Beispiele lässt sich die Regel nicht prüfen.
+984	Die Regel der KI ist unbrauchbar: „{0}“ enthält einen Pfadtrenner.
+985	Die Vorlage der KI ist ungültig: {0}
+986	Die Regel der KI ist unbrauchbar: Datum und Zeit ([D], [T]) kann sie nicht kennen.
+987	„{0}“ → erwartet „{1}“, ergab „{2}“
+988	Die Regel der KI bildet nicht alle Beispiele nach – nicht übernommen:
+989	_Beschreiben (KI)
+990	Beschreibung des Suchmusters
+991	Was soll gesucht werden? z. B. Datum am Anfang des Namens – Eingabe: Muster erzeugen
+992	Regel ab_leiten (KI)
+993	Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet
+994	Beschreibung
+995	Welche Dateien? z. B. alle Rechnungen von 2024 – Eingabe: Muster erzeugen

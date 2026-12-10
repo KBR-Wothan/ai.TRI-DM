@@ -147,8 +147,56 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Trefferzahl des Suchfelds: wie viele Zeilen der Regel (ohne die von Hand gesetzten) enthalten im Namen nach den Vorlagen – dort, wo
+        /// Suchen/Ersetzen wirkt – den Suchtext bzw. einen Treffer des regulären Ausdrucks; dazu die Zahl dieser Zeilen. Null ohne Suchtext,
+        /// bei fehlerhafter Vorlage, ungültigem Ausdruck oder wenn der Ausdruck zu lange braucht. Reine Rechnung wie <see cref="Build"/>.
+        /// </summary>
+        public static (int Hits, int Of)? SearchHits(IReadOnlyList<RenameItem> items, RenameOptions o, IReadOnlyDictionary<string, string>? overrides = null)
+        {
+            if (string.IsNullOrEmpty(o.Search) || Prepare(o, out RenameTemplate? nameTemplate, out RenameTemplate? extTemplate, out Regex? regex) != null)
+                return null;
+            int hits = 0, of = 0;
+            try
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (overrides != null && overrides.ContainsKey(items[i].Path)) continue;
+                    of++;
+                    string full;
+                    try
+                    {
+                        full = Expand(items[i], i, o, nameTemplate!, extTemplate!);
+                    }
+                    catch (FormatException)
+                    {
+                        continue;   // ungültiges Datums-/Zeitformat: die Zeile ist ungültig, kein Treffer
+                    }
+                    bool hit = regex != null
+                        ? regex.IsMatch(full)
+                        : full.Contains(o.Search, o.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+                    if (hit) hits++;
+                }
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return null;
+            }
+            return (hits, of);
+        }
+
         /// <summary>Neuer Name einer Zeile nach Vorlage, Suchen/Ersetzen (über den ganzen Namen) und Schreibweise.</summary>
         static string Compose(RenameItem item, int position, RenameOptions o, RenameTemplate nameTemplate, RenameTemplate extTemplate, Regex? regex)
+        {
+            string full = Expand(item, position, o, nameTemplate, extTemplate);
+            if (regex != null) full = regex.Replace(full, o.Replace ?? "");
+            else if (!string.IsNullOrEmpty(o.Search))
+                full = full.Replace(o.Search, o.Replace ?? "", o.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            return ApplyCase(full, o.Case, item.Entry.IsDir);
+        }
+
+        /// <summary>Name einer Zeile nach Namen- und Endungsvorlage: Name + „.“ + Endung (leere Endung: ohne Punkt).</summary>
+        static string Expand(RenameItem item, int position, RenameOptions o, RenameTemplate nameTemplate, RenameTemplate extTemplate)
         {
             string old = FsPath.Name(item.Path);
             bool isDir = item.Entry.IsDir;
@@ -164,11 +212,7 @@ namespace Aitri
                 o.TimeFormat ?? "");
 
             string name = nameTemplate.Expand(values), ext = extTemplate.Expand(values);
-            string full = ext.Length == 0 ? name : name + "." + ext;
-            if (regex != null) full = regex.Replace(full, o.Replace ?? "");
-            else if (!string.IsNullOrEmpty(o.Search))
-                full = full.Replace(o.Search, o.Replace ?? "", o.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
-            return ApplyCase(full, o.Case, isDir);
+            return ext.Length == 0 ? name : name + "." + ext;
         }
 
         /// <summary>Stelle des Punkts vor der Endung; -1 ohne Endung (Ordner, kein Punkt, „.gitignore“, Punkt am Ende).</summary>

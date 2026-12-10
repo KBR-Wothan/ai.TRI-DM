@@ -6,14 +6,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Aitri.Dialogs
@@ -30,34 +26,19 @@ namespace Aitri.Dialogs
     /// letzten Berechnung etwas geändert, wartet es auf die neue. Mit Konflikten bleibt der Dialog offen und nennt die Anzahl. Vorlagen
     /// werden nie auf dem UI-Thread gelesen oder geschrieben. Esc schließt ohne Ergebnis. In der ersten Doppelklickzeit nach dem
     /// Erscheinen führt Enter und „Umbenennen“ nichts aus (<see cref="Overlay.PromptInputGuard"/>); getippt werden kann sofort.</para>
+    /// <para>Mit eingerichteter KI: Muster aus Sprache im Suchfeld und Umbenennen nach Beispiel (MultiRenameDialog.Ki.cs).</para>
     /// </summary>
     public partial class MultiRenameDialog : Overlay
     {
         static readonly TimeSpan PreviewDelay = TimeSpan.FromMilliseconds(150);
-        const string ErrorClass = "error", MutedClass = "muted";
         const int MaxStart = 999_999_999, MaxStep = 9_999_999, MaxDigits = 20;
 
-        /// <summary>Eine Zeile der Vorschau; bleibt über alle Neuberechnungen dieselbe, nur <see cref="Row"/> wechselt.</summary>
-        sealed class RowVm
-        {
-            public RowVm(RenameItem item)
-            {
-                Item = item;
-                OldName = FsPath.Name(item.Path);
-            }
-
-            public RenameItem Item { get; }
-            public string OldName { get; }
-            public RenameRow? Row { get; set; }
-            public bool Overridden { get; set; }
-            public bool Editing { get; set; }
-            public TextBox? EditBox { get; set; }
-            public event Action? Changed;
-            public void Raise() => Changed?.Invoke();
-        }
+        /// <summary>Eine berechnete Vorschau; dazu die Trefferzahl des Suchfelds, wenn ein Muster der KI darin steht.</summary>
+        sealed record Computed(IReadOnlyList<RenameRow> Rows, (int Hits, int Of)? SearchHits);
 
         readonly CancellationTokenSource _closed = new();
-        readonly List<RowVm> _vms = new();
+        readonly List<RenameRowVm> _vms = new();
+        readonly PreviewThrottle<Computed> _preview;
         Dictionary<string, string> _overrides = new();
         IReadOnlyList<RenameItem> _items = Array.Empty<RenameItem>();
         IFileSystem? _fs;
@@ -66,17 +47,24 @@ namespace Aitri.Dialogs
         IReadOnlyList<(string Name, RenameOptions Options)> _templates = Array.Empty<(string, RenameOptions)>();
         string _dateFormat = new RenameOptions().DateFormat, _timeFormat = new RenameOptions().TimeFormat;   // keine Felder dafür: aus Vorlagen erhalten
         IReadOnlyList<RenameRow> _rows = Array.Empty<RenameRow>();
-        RowVm? _editing;
+        RenameRowVm? _editing;
         TextBox? _lastBox;
         string? _inputError;
-        int _gen, _applied, _conflicts, _changed;
-        bool _running, _wantExecute, _ready, _busy;
+        int _conflicts, _changed;
+        bool _wantExecute, _ready, _busy;
         long _shownAt;   // Zeitpunkt des Erscheinens (Stopwatch); 0 = noch nicht gezeigt
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnAttachedToVisualTree(e);
             _shownAt = Stopwatch.GetTimestamp();
+            AttachKi();
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnDetachedFromVisualTree(e);
+            DetachKi();
         }
 
         public MultiRenameDialog()
@@ -88,7 +76,18 @@ namespace Aitri.Dialogs
                 L.T("Unverändert"), L.T("GROSSBUCHSTABEN"), L.T("kleinbuchstaben"), L.T("Erster Buchstabe groß"),
             };
             CaseBox.SelectedIndex = 0;
-            PreviewList.ItemTemplate = new FuncDataTemplate<RowVm>((vm, _) => vm == null ? null : BuildRow(vm));
+            PreviewList.ItemTemplate = new FuncDataTemplate<RenameRowVm>((vm, _) => vm == null ? null
+                : RenameRowView.Build(vm, v =>
+                {
+                    PreviewList.SelectedItem = v;
+                    BeginEdit(v);
+                }, (v, text) => CommitEdit(v, text, refocus: false)));
+            _preview = new PreviewThrottle<Computed>(PreviewDelay, () => IsClosed, _closed.Token, Snapshot, Apply, RefreshStatus,
+                ex =>
+                {
+                    Trace.TraceWarning("MultiRenameDialog: Vorschau: " + ex.GetType().Name + ": " + ex.Message);
+                    if (!IsClosed) SetStatus(L.F("Die Vorschau konnte nicht berechnet werden: {0}", ex.Message), error: true);
+                });
             _lastBox = NameInput;
             NameInput.GotFocus += (_, _) => _lastBox = NameInput;
             ExtInput.GotFocus += (_, _) => _lastBox = ExtInput;
@@ -114,6 +113,7 @@ namespace Aitri.Dialogs
             DeleteButton.Click += (_, _) => _ = DeleteTemplateAsync();
             ExecuteButton.Click += (_, _) => TryExecute();
             CancelButton.Click += (_, _) => Cancel();
+            InitKi();
             AddHandler(KeyDownEvent, OnDialogKeyDown, RoutingStrategies.Tunnel);
             _ = Result.ContinueWith(_ => _closed.Cancel(), TaskScheduler.Default);   // Rechnen und Vorlagen enden mit dem Dialog
         }
@@ -123,14 +123,17 @@ namespace Aitri.Dialogs
         /// <param name="exists">Gibt es den Zielpfad (Ordner + neuer Name) schon? Aus der Liste des Panels, ohne Dateisystem; wird auf dem
         /// Thread-Pool gerufen.</param>
         /// <param name="store">Gespeicherte Vorlagen; null = keine.</param>
-        public MultiRenameDialog(IReadOnlyList<RenameItem> items, IFileSystem fs, Func<string, bool> exists, RenameTemplateStore? store) : this()
+        /// <param name="ki">Die KI der Oberfläche; null = ohne KI.</param>
+        public MultiRenameDialog(IReadOnlyList<RenameItem> items, IFileSystem fs, Func<string, bool> exists, RenameTemplateStore? store, KiUi? ki = null)
+            : this()
         {
             _items = items;
             _fs = fs;
             _exists = exists;
             _store = store;
+            _ki = ki;
             _overrides = new Dictionary<string, string>(fs.NameComparer);
-            foreach (RenameItem item in items) _vms.Add(new RowVm(item));
+            foreach (RenameItem item in items) _vms.Add(new RenameRowVm(item));
             PreviewList.ItemsSource = _vms;
             string dir = items.Count > 0 ? FsPath.Parent(items[0].Path) ?? "" : "";
             SummaryBlock.Text = items.Count == 1 ? L.F("1 Eintrag in {0}", dir) : L.F("{0} Einträge in {1}", items.Count, dir);
@@ -141,6 +144,7 @@ namespace Aitri.Dialogs
             ExtInput.Text = "[E]";
             _ready = true;
             OnRuleChanged();
+            UpdateKiAvailability();
             if (store == null) TemplateButtons.IsEnabled = false;
             else _ = LoadTemplatesAsync();
         }
@@ -149,7 +153,7 @@ namespace Aitri.Dialogs
         internal IReadOnlyList<RenameRow> Rows => _rows;
         internal string[] NewNames => _rows.Select(r => r.NewName).ToArray();
         /// <summary>Die Vorschau gehört zur aktuellen Eingabe (nichts mehr in Arbeit).</summary>
-        internal bool PreviewCurrent => _ready && _inputError == null && _applied == _gen;
+        internal bool PreviewCurrent => _ready && _inputError == null && _preview.Current;
         /// <summary>Die Sperre für Enter/„Umbenennen“ nach dem Erscheinen ist vorbei.</summary>
         internal bool GuardOver => _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= PromptInputGuard;
         internal int ConflictCount => _conflicts;
@@ -157,7 +161,7 @@ namespace Aitri.Dialogs
         internal IReadOnlyList<string> TemplateNames => _templates.Select(t => t.Name).ToArray();
         internal TextBox? EditBox => _editing?.EditBox;
         /// <summary>Wie viele Zellen der Liste rot sind (Konflikte).</summary>
-        internal int RedCells => PreviewList.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Classes.Contains(ErrorClass));
+        internal int RedCells => PreviewList.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Classes.Contains(RenameRowView.ErrorClass));
 
         /// <summary>Fokus auf die gewählte Zeile der Vorschau (die Liste selbst nimmt keinen Fokus, ihre Zeilen schon).</summary>
         internal void FocusList()
@@ -227,61 +231,36 @@ namespace Aitri.Dialogs
         {
             if (!_ready) return;
             _wantExecute = false;
-            if (ReadOptions() != null) Schedule();   // eine ungültige Zahl: nicht rechnen, nicht ausführbar, Meldung
-            else _gen++;
+            CancelDerive();   // eine laufende Regel-Anfrage überschriebe die Änderung
+            if (ReadOptions() != null) _preview.Schedule();   // eine ungültige Zahl: nicht rechnen, nicht ausführbar, Meldung
+            else _preview.Invalidate();
             RefreshStatus();
         }
 
-        /// <summary>Vorschau soll neu berechnet werden (gedrosselt); mehrere Änderungen innerhalb der Wartezeit zählen einmal.</summary>
-        void Schedule()
+        /// <summary>
+        /// Die Rechnung zur aktuellen Eingabe (für den Thread-Pool, ohne Dateisystem) – mit Trefferzahl des Suchfelds, wenn ein Muster der KI
+        /// darin steht; null bei einer ungültigen Zahl im Zähler.
+        /// </summary>
+        Func<Computed>? Snapshot()
         {
-            _gen++;
-            if (_running || IsClosed) return;
-            _running = true;
-            _ = PreviewLoopAsync(first: _applied == 0 && _rows.Count == 0 && _gen == 1);
+            RenameOptions? options = ReadOptions();
+            if (options == null) return null;
+            IFileSystem fs = _fs!;
+            var overrides = new Dictionary<string, string>(_overrides, fs.NameComparer);
+            var items = _items;
+            var exists = _exists;
+            bool hits = _patternActive;
+            return () => new Computed(RenamePreview.Build(items, options, fs, exists, overrides),
+                hits ? RenamePreview.SearchHits(items, options, overrides) : null);
         }
 
-        async Task PreviewLoopAsync(bool first)
+        /// <summary>Übernimmt eine Vorschau, die zur aktuellen Eingabe passt; wartete Enter darauf, wird jetzt ausgeführt.</summary>
+        void Apply(Computed computed)
         {
-            try
-            {
-                IFileSystem fs = _fs!;
-                while (!IsClosed && _applied != _gen)
-                {
-                    if (!first) await Task.Delay(PreviewDelay, _closed.Token);
-                    first = false;
-                    int gen = _gen;
-                    RenameOptions? options = ReadOptions();
-                    if (options == null)   // eine Zahl wurde ungültig, während gewartet wurde
-                    {
-                        RefreshStatus();
-                        return;
-                    }
-                    var overrides = new Dictionary<string, string>(_overrides, fs.NameComparer);
-                    var items = _items;
-                    var exists = _exists;
-                    IReadOnlyList<RenameRow> rows = await Task.Run(() => RenamePreview.Build(items, options, fs, exists, overrides), _closed.Token);
-                    if (gen == _gen && !IsClosed) Apply(rows, gen);   // ein veraltetes Ergebnis wird verworfen, die Schleife rechnet neu
-                }
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex)
-            {
-                // bewusst jede Ausnahme: die Vorschau darf den Dialog nie mitreißen; der Nutzer sieht die Meldung
-                Trace.TraceWarning("MultiRenameDialog: Vorschau: " + ex.GetType().Name + ": " + ex.Message);
-                if (!IsClosed) SetStatus(L.F("Die Vorschau konnte nicht berechnet werden: {0}", ex.Message), error: true);
-            }
-            finally
-            {
-                _running = false;
-            }
-        }
-
-        void Apply(IReadOnlyList<RenameRow> rows, int gen)
-        {
+            IReadOnlyList<RenameRow> rows = computed.Rows;
+            ShowSearchHits(computed.SearchHits);
             _rows = rows;
-            _applied = gen;
-            _conflicts = rows.Count(r => IsConflict(r.State));
+            _conflicts = rows.Count(r => RenameRowView.IsConflict(r.State));
             _changed = rows.Count(r => r.State == RenameState.Ok);
             for (int i = 0; i < _vms.Count && i < rows.Count; i++)
             {
@@ -293,8 +272,6 @@ namespace Aitri.Dialogs
             _wantExecute = false;
             TryExecute();
         }
-
-        static bool IsConflict(RenameState s) => s is RenameState.Invalid or RenameState.Duplicate or RenameState.Exists;
 
         /// <summary>Zeigt den Stand der Vorschau (Fehler der Zahlen, Konflikte, Anzahl) und schaltet „Umbenennen“ entsprechend.</summary>
         void RefreshStatus()
@@ -311,15 +288,15 @@ namespace Aitri.Dialogs
         void SetStatus(string text, bool error)
         {
             StatusBlock.Text = text;
-            StatusBlock.Classes.Set(ErrorClass, error);
+            StatusBlock.Classes.Set(RenameRowView.ErrorClass, error);
         }
 
         /// <summary>Enter / „Umbenennen“: nur eine zur Eingabe passende Vorschau ohne Konflikte wird geliefert.</summary>
         void TryExecute()
         {
-            if (_busy || IsClosed) return;
+            if (_busy || IsClosed || IsKiWaiting) return;   // während auf die KI gewartet wird, wird nichts ausgeführt
             if (_shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) < PromptInputGuard) return;   // ein doppeltes Strg+M oder Enter bestätigt nie eine Vorschau, die noch niemand gesehen hat
-            if (_inputError == null && _applied != _gen)
+            if (_inputError == null && !_preview.Current)
             {
                 _wantExecute = true;   // die neue Vorschau abwarten, nie die alte ausführen
                 return;
@@ -331,72 +308,7 @@ namespace Aitri.Dialogs
 
         // ---- Zeilen und Bearbeiten von Hand ----
 
-        Control BuildRow(RowVm vm)
-        {
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,240"), Background = Brushes.Transparent };
-            var old = new TextBlock { Text = vm.OldName, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            var neu = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            var edit = new TextBox { MinHeight = 0, Padding = new Thickness(4, 1), IsVisible = false, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
-            edit.Classes.Add("inlinerename");
-            AutomationProperties.SetName(edit, L.T("Neuer Name"));
-            var state = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var cell = new Grid { Background = Brushes.Transparent, Children = { neu, edit } };
-            Grid.SetColumn(cell, 1);
-            Grid.SetColumn(state, 2);
-            grid.Children.Add(old);
-            grid.Children.Add(cell);
-            grid.Children.Add(state);
-            cell.DoubleTapped += (_, e) =>
-            {
-                PreviewList.SelectedItem = vm;
-                BeginEdit(vm);
-                e.Handled = true;
-            };
-            edit.LostFocus += (_, _) =>
-            {
-                if (vm.Editing && ReferenceEquals(vm.EditBox, edit)) CommitEdit(vm, edit.Text ?? "", refocus: false);   // Klick woandershin übernimmt wie Enter
-            };
-
-            void Sync()
-            {
-                RenameRow? r = vm.Row;
-                bool conflict = r != null && IsConflict(r.State);
-                neu.Text = r?.NewName ?? "";
-                neu.Classes.Set(ErrorClass, conflict);
-                neu.Classes.Set(MutedClass, r?.State == RenameState.Unchanged);
-                old.Classes.Set(MutedClass, r?.State == RenameState.Unchanged);
-                state.Classes.Set(ErrorClass, conflict);
-                state.Classes.Set(MutedClass, r?.State == RenameState.Unchanged);
-                state.Text = r == null ? "" : conflict ? r.Message ?? r.State.ToString()
-                    : r.State == RenameState.Unchanged ? L.T("unverändert")
-                    : vm.Overridden ? L.T("von Hand geändert") : L.T("wird umbenannt");
-                ToolTip.SetTip(state, state.Text);
-                bool showEdit = vm.Editing;
-                neu.IsVisible = !showEdit;
-                if (showEdit == edit.IsVisible) return;
-                edit.IsVisible = showEdit;
-                if (!showEdit) return;
-                edit.Text = r?.NewName ?? vm.OldName;
-                vm.EditBox = edit;
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (!vm.Editing || !ReferenceEquals(vm.EditBox, edit)) return;
-                    edit.Focus(NavigationMethod.Tab);
-                    edit.SelectAll();
-                }, DispatcherPriority.Input);
-            }
-
-            grid.AttachedToVisualTree += (_, _) =>
-            {
-                vm.Changed += Sync;
-                Sync();
-            };
-            grid.DetachedFromVisualTree += (_, _) => vm.Changed -= Sync;
-            Sync();
-            return grid;
-        }
-
-        void BeginEdit(RowVm vm)
+        void BeginEdit(RenameRowVm vm)
         {
             if (_editing != null && !ReferenceEquals(_editing, vm)) CommitEdit(_editing, _editing.EditBox?.Text ?? "", refocus: false);
             _editing = vm;
@@ -407,7 +319,7 @@ namespace Aitri.Dialogs
         void BeginEditSelected()
         {
             if (_vms.Count == 0) return;
-            if (PreviewList.SelectedItem is not RowVm vm)
+            if (PreviewList.SelectedItem is not RenameRowVm vm)
             {
                 vm = _vms[0];
                 PreviewList.SelectedItem = vm;
@@ -416,7 +328,7 @@ namespace Aitri.Dialogs
         }
 
         /// <summary>Übernimmt den Namen von Hand; leer nimmt die Zeile wieder in die Regel zurück.</summary>
-        void CommitEdit(RowVm vm, string text, bool refocus = true)
+        void CommitEdit(RenameRowVm vm, string text, bool refocus = true)
         {
             vm.Editing = false;
             if (ReferenceEquals(_editing, vm)) _editing = null;
@@ -428,11 +340,13 @@ namespace Aitri.Dialogs
             vm.EditBox = null;
             if (refocus) FocusList();
             _wantExecute = false;
-            if (ReadOptions() != null) Schedule();
-            else _gen++;
+            CancelDerive();   // die Beispiele haben sich geändert
+            UpdateDeriveEnabled();
+            if (ReadOptions() != null) _preview.Schedule();
+            else _preview.Invalidate();
         }
 
-        void CancelEdit(RowVm vm)
+        void CancelEdit(RenameRowVm vm)
         {
             vm.Editing = false;
             if (ReferenceEquals(_editing, vm)) _editing = null;
@@ -459,14 +373,20 @@ namespace Aitri.Dialogs
                         e.Handled = true;
                         return;
                     }
+                    if (ReferenceEquals(e.Source, DescribeInput))   // Enter in der Beschreibung fragt die KI, führt nichts aus
+                    {
+                        _ = DescribeAsync();
+                        e.Handled = true;
+                        return;
+                    }
                     // Knöpfe und aufgeklappte Auswahlen behandeln Enter selbst
                     if (e.Source is Button and not CheckBox or ComboBoxItem || e.Source is ComboBox { IsDropDownOpen: true }) return;
                     TryExecute();
                     e.Handled = true;
                     break;
                 case Key.Escape:
-                    if (!inEdit) return;
-                    CancelEdit(_editing!);
+                    if (inEdit) CancelEdit(_editing!);
+                    else if (!CancelKi()) return;   // während auf die KI gewartet wird, bricht Esc nur die Anfrage ab
                     e.Handled = true;
                     break;
             }
@@ -568,6 +488,17 @@ namespace Aitri.Dialogs
                 return;
             }
             _ready = false;   // erst alle Felder setzen, dann einmal neu rechnen
+            FillFields(o);
+            _dateFormat = o.DateFormat;
+            _timeFormat = o.TimeFormat;
+            _ready = true;
+            OnRuleChanged();
+            SetStatus(L.F("Vorlage „{0}“ geladen.", name), error: false);
+        }
+
+        /// <summary>Die Regel in die Felder (ohne die Formate für Datum und Zeit, für die es keine Felder gibt).</summary>
+        void FillFields(RenameOptions o)
+        {
             NameInput.Text = o.NameTemplate;
             ExtInput.Text = o.ExtTemplate;
             StartInput.Text = o.CounterStart.ToString(CultureInfo.InvariantCulture);
@@ -578,11 +509,6 @@ namespace Aitri.Dialogs
             RegexBox.IsChecked = o.UseRegex;
             MatchCaseBox.IsChecked = o.MatchCase;
             CaseBox.SelectedIndex = (int)o.Case;
-            _dateFormat = o.DateFormat;
-            _timeFormat = o.TimeFormat;
-            _ready = true;
-            OnRuleChanged();
-            SetStatus(L.F("Vorlage „{0}“ geladen.", name), error: false);
         }
     }
 }
