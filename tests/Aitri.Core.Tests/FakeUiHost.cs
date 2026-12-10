@@ -135,6 +135,16 @@ namespace Aitri.Core.Tests
 
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
+        /// <summary>Texte, die in die Zwischenablage gelegt wurden.</summary>
+        public List<string> Copied { get; } = new();
+        /// <summary>Die Zwischenablage ist nicht erreichbar: <see cref="CopyTextAsync"/> wirft.</summary>
+        public bool CopyFails { get; set; }
+        public Task CopyTextAsync(string text)
+        {
+            if (CopyFails) throw new System.InvalidOperationException("Zwischenablage nicht erreichbar");
+            Copied.Add(text);
+            return Done(nameof(CopyTextAsync));
+        }
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
     }
 }

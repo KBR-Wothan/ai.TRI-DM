@@ -798,3 +798,10 @@
 1142	Drive left/right
 1143	Sort
 1144	All commands
+1145	Path copied
+1146	The clipboard is not available.
+1147	Copy path
+1148	Edit path
+1149	Recently visited folders
+1150	(no history)
+1152	{0} paths copied

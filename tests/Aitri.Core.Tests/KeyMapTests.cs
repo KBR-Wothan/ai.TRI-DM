@@ -130,6 +130,7 @@ namespace Aitri.Core.Tests
                 ["nav.openInLeft"] = "Ctrl+Left",
                 ["nav.openInRight"] = "Ctrl+Right",
                 ["nav.editPath"] = "Ctrl+L",
+                ["nav.copyPath"] = "Ctrl+Shift+C",
                 ["panel.switch"] = "Tab",
                 ["panel.swap"] = "Ctrl+U",
                 ["tab.new"] = "Ctrl+T",
