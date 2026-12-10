@@ -784,7 +784,7 @@ namespace Aitri.Tests
             Assert.True(System.IO.File.Exists(Path.Combine(b, "zwei.txt")));
             Assert.False(System.IO.File.Exists(zwei));
 
-            // Alt (Verknüpfung erst in Stand 4) = Kopieren; Dateien wie aus einem anderen Programm (nur Dateiformat)
+            // Alt (Verknüpfung erst in Stand 5) = Kopieren; Dateien wie aus einem anderen Programm (nur Dateiformat)
             var external = new DataTransfer();
             IStorageFile file = TopLevel.GetTopLevel(w)!.StorageProvider.TryGetFileFromPathAsync(drei).GetAwaiter().GetResult()!;
             external.Add(DataTransferItem.CreateFile(file));

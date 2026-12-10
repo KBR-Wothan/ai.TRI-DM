@@ -11,6 +11,6 @@
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.1" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\AI.tri\AI.tri.csproj" />
+    <ProjectReference Include="..\..\src\ai.TRI\ai.TRI.csproj" />
   </ItemGroup>
 </Project>

@@ -32,12 +32,19 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public void AppFolder_IsExactlyAiTri()
+        {
+            // Windows unterscheidet Groß-/Kleinschreibung nicht; der Name soll aber genau so geschrieben sein
+            Assert.Equal("ai.TRI", SettingsLocation.AppFolder);
+        }
+
+        [Fact]
         public void Resolve_ExeDirReadOnly_UsesAppDataAitri()
         {
             string exe = Sub("exe"), data = Sub("appdata");
             string portableDir = Path.Combine(exe, "Einstellungen");
             var p = SettingsLocation.Resolve(exe, data, dir => dir != portableDir);
-            Assert.Equal(Path.Combine(data, "AI.tri"), p.Dir);
+            Assert.Equal(Path.Combine(data, "ai.TRI"), p.Dir);
             Assert.False(p.Portable);
             Assert.True(p.CanSave);
             Assert.Null(p.Warning);
@@ -54,7 +61,7 @@ namespace Aitri.Core.Tests
             Assert.True(p.Portable);
             Assert.False(p.CanSave);
             Assert.False(string.IsNullOrWhiteSpace(p.Warning));
-            Assert.DoesNotContain(Path.Combine(data, "AI.tri"), checkedDirs);   // AppData wird bei portable.txt nie angefasst
+            Assert.DoesNotContain(Path.Combine(data, "ai.TRI"), checkedDirs);   // AppData wird bei portable.txt nie angefasst
         }
 
         [Fact]
@@ -73,7 +80,7 @@ namespace Aitri.Core.Tests
         {
             string exe = Sub("exe"), data = Sub("appdata");
             var p = SettingsLocation.Resolve(exe, data, _ => false);
-            Assert.Equal(Path.Combine(data, "AI.tri"), p.Dir);
+            Assert.Equal(Path.Combine(data, "ai.TRI"), p.Dir);
             Assert.False(p.CanSave);
             Assert.False(string.IsNullOrWhiteSpace(p.Warning));
         }

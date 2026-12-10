@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>AI.tri</AssemblyName>
+    <AssemblyName>ai.TRI</AssemblyName>
     <RootNamespace>Aitri</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -17,6 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Testhaken der Oberfläche (Zeichenzähler der Liste, Vorschläge der Pfadleiste) -->
-    <InternalsVisibleTo Include="AI.tri.Tests" />
+    <InternalsVisibleTo Include="ai.TRI.Tests" />
   </ItemGroup>
 </Project>
