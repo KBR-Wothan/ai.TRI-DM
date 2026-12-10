@@ -53,19 +53,37 @@ namespace Aitri
         }
 
         /// <summary>
-        /// <see cref="IKiProvider.TestAsync"/> für beide Anbieter: null, wenn eine Antwort nach Schema kommt; sonst die übersetzte Meldung
-        /// (kein Schlüssel, Anmeldung, Netz, Ablehnung, unbrauchbare Antwort). Ein Abbruch durch den Aufrufer bleibt eine Ausnahme.
+        /// <see cref="IKiProvider.TestAsync"/> für beide Anbieter, nachdem sie den Schlüssel geprüft haben: null nur, wenn die Antwort ein
+        /// Objekt mit <c>ok</c> als Wahrheitswert ist (nach Schema); sonst die übersetzte Meldung (Anmeldung, Netz, Ablehnung, unbrauchbare
+        /// Antwort). Ein Abbruch durch den Aufrufer bleibt eine Ausnahme.
         /// </summary>
         public static async Task<string?> TestAsync(IKiProvider p, string model, CancellationToken ct)
         {
             try
             {
                 KiResult r = await p.SendAsync(TestRequest(), model, @"low", ct).ConfigureAwait(false);
-                return r.Json != null ? null : r.Refusal ?? InvalidAnswer();
+                bool ok = r.Json is { ValueKind: JsonValueKind.Object } j && j.TryGetProperty(@"ok", out JsonElement v)
+                    && v.ValueKind is JsonValueKind.True or JsonValueKind.False;
+                if (ok) return null;
+                return r.Json == null ? r.Refusal ?? InvalidAnswer() : InvalidAnswer();
             }
             catch (KiBlockedException e) { return e.Message; }
             catch (HttpRequestException e) { return e.Message; }
         }
+
+        /// <summary>Meldung des Verbindungstests, wenn der Anbieter einen Schlüssel braucht und keiner gespeichert ist (dann wird nichts gesendet).</summary>
+        public static string NoKey(KiProviderConfig c) => L.F("Für {0} ist kein Schlüssel gespeichert.", DisplayName(c));
+
+        /// <summary>Die Adresse als absolute http(s)-Adresse ohne abschließenden Schrägstrich – oder null, wenn sie das nicht ist.</summary>
+        public static string? HttpUrl(string? s)
+        {
+            s = (s ?? "").Trim().TrimEnd('/');
+            return Uri.TryCreate(s, UriKind.Absolute, out Uri? u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? s : null;
+        }
+
+        public static HttpRequestException InvalidAddress(KiProviderConfig c)
+            => new(HttpRequestError.Unknown,
+                L.F("Die Adresse von {0} ist ungültig: „{1}“ – bitte in den KI-Einstellungen prüfen.", DisplayName(c), c.BaseUrl ?? ""));
 
         /// <summary>Verständliche Meldung zu einem HTTP-Status des Anbieters; <paramref name="detail"/> ist die Fehlermeldung des Servers.</summary>
         public static HttpRequestException StatusError(KiProviderConfig c, string model, HttpStatusCode status, string? detail, Exception? inner)

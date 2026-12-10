@@ -60,6 +60,21 @@ namespace Aitri.Ki.Tests
         }
     }
 
+    /// <summary>Ein Dienst, der nie antwortet: jede Anfrage wartet bis zum Abbruch. Zählt die Versuche.</summary>
+    sealed class HangingHandler : HttpMessageHandler
+    {
+        int _attempts;
+
+        public int Attempts => Volatile.Read(ref _attempts);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _attempts);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("nicht erreichbar");
+        }
+    }
+
     sealed class MemorySecretStore : ISecretStore
     {
         readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
