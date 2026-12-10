@@ -707,6 +707,51 @@ namespace Aitri.Tests
         }
 
         /// <summary>
+        /// Netz- oder Anmeldefehler träfen jede weitere Datei genauso: nach dem ersten hält der Durchgang an – keine weiteren Lese- oder
+        /// Sendeversuche, eine Meldung statt einer je Datei, „Angehalten nach 1 von 3: …“. Eine Abweisung nur dieser Anfrage (Status 400) hält
+        /// dagegen nicht an: die Zeile bekommt die Meldung, die übrigen laufen weiter.
+        /// </summary>
+        [AvaloniaFact]
+        public void NetworkOrLoginError_HaltsRun_RequestRejection_DoesNot()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf", "b.pdf", "c.pdf");
+            var fake = new FakeKiProvider();
+            var docs = new FakeDocuments();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, docs);
+            Mark(rt, "a.pdf", "b.pdf", "c.pdf");
+            var d = OpenContent(w);
+
+            const string offline = "Keine Verbindung zu Claude – bitte die Netzverbindung prüfen.";
+            fake.Fail(new System.Net.Http.HttpRequestException(System.Net.Http.HttpRequestError.ConnectionError, offline));
+            Fetch(w, d);
+            Assert.Single(fake.Calls);                                                      // b und c: nicht gesendet …
+            Assert.Equal(new[] { "a.pdf" }, docs.Reads);                                    // … und nicht einmal gelesen
+            Assert.Equal("Angehalten nach 1 von 3: " + offline, d.FetchProgressText);
+            Assert.Equal(new string?[] { offline, null, null }, d.RowNotes);
+
+            // eine Abweisung nur dieser Anfrage: weiter mit den übrigen
+            const string rejected = "Claude hat die Anfrage abgewiesen: Bild zu groß";
+            fake.Fail(new System.Net.Http.HttpRequestException(System.Net.Http.HttpRequestError.Unknown, rejected, null, System.Net.HttpStatusCode.BadRequest));
+            fake.Reply(Answer("FA Musterstadt", "Bescheid", "2023-10-13"));
+            fake.Reply(Answer("FA Musterstadt", "Mahnung", "2023-11-02"));
+            Fetch(w, d);
+            Assert.Equal(4, fake.Calls.Count);
+            Assert.Equal("Fertig: 2 Vorschläge, 1 ohne Vorschlag", d.FetchProgressText);
+            Assert.Equal(rejected, d.RowNotes[0]);
+
+            // abgelehnter Schlüssel: wieder angehalten
+            const string login = "Der Schlüssel für Claude wurde abgelehnt – bitte in den KI-Einstellungen prüfen.";
+            fake.Fail(new System.Net.Http.HttpRequestException(System.Net.Http.HttpRequestError.Unknown, login, null, System.Net.HttpStatusCode.Unauthorized));
+            Fetch(w, d);
+            Assert.Equal(5, fake.Calls.Count);
+            Assert.Equal("Angehalten nach 1 von 3: " + login, d.FetchProgressText);
+            Assert.Equal(new[] { "a.pdf", "a.pdf", "b.pdf", "c.pdf", "a.pdf" }, docs.Reads);
+            Assert.Equal(new[] { "a.pdf", "b.pdf", "c.pdf" }, Files(a));
+            w.Close();
+        }
+
+        /// <summary>
         /// Schnell wieder geöffnet, während das Speichern des vorigen Dialogs noch aussteht: gelesen wird erst danach – der eben übernommene
         /// Absender geht nicht verloren.
         /// </summary>

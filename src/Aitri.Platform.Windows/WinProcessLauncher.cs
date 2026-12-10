@@ -45,9 +45,9 @@ namespace Aitri.Platform.Windows
                     try { p.Kill(); } catch (InvalidOperationException) { } catch (Win32Exception) { }
                     throw new Win32Exception(error);
                 }
-                // die Fehlerausgabe wird gelesen (sonst bliebe der Prozess hängen, wenn sie voll ist) und verworfen
-                p.ErrorDataReceived += (_, _) => { };
-                p.BeginErrorReadLine();
+                // die Fehlerausgabe wird gelesen (sonst bliebe der Prozess hängen, wenn sie voll ist) und als Rohbytes verworfen – zeilenweise
+                // gelesen (BeginErrorReadLine) wüchse eine Zeile ohne Umbruch unbegrenzt im Speicher von ai.TRI
+                _ = DiscardAsync(p.StandardError.BaseStream);
                 var running = new Running(p, job);
                 running.Watched = job.Watch(running);
                 return running;
@@ -58,6 +58,13 @@ namespace Aitri.Platform.Windows
                 job.Dispose();
                 throw;
             }
+        }
+
+        /// <summary>Liest einen Strom bis zum Ende und verwirft alles (fester Puffer); endet still, wenn der Prozess ihn schließt oder freigegeben wird.</summary>
+        static async Task DiscardAsync(Stream s)
+        {
+            try { await s.CopyToAsync(Stream.Null).ConfigureAwait(false); }
+            catch (Exception e) when (e is IOException or ObjectDisposedException) { }
         }
 
         sealed class Running(Process process, Job job) : ILimitedProcess

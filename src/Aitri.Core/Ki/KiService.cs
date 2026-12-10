@@ -110,7 +110,7 @@ namespace Aitri
 
         /// <summary>
         /// Satz für die Rückfrage: welche Datenarten an welchen Anbieter gehen, z. B. „An Claude (Anthropic) gehen: Dateinamen, eingegebener Satz“;
-        /// bei lokalen Anbietern (<see cref="KiProviderConfig.StaysLocal"/>) mit „– verlässt den Rechner nicht“.
+        /// bei lokalen Anbietern (<see cref="KiProviderConfig.StaysLocal"/>) mit „– bleibt im eigenen Rechner bzw. Netz“.
         /// </summary>
         public string DescribeSend(KiFeature f, KiData sends)
             => Settings.Resolve(f) is { } r ? Describe(r.Provider, sends) : L.T("Für diese Funktion ist kein KI-Anbieter eingerichtet.");
@@ -119,7 +119,7 @@ namespace Aitri
         {
             string name = string.IsNullOrWhiteSpace(provider.Name) ? provider.Id : provider.Name;
             string text = L.F("An {0} gehen: {1}", name, DataNames(sends));
-            return provider.StaysLocal() ? text + " – " + L.T("verlässt den Rechner nicht") : text;
+            return provider.StaysLocal() ? text + " – " + L.T("bleibt im eigenen Rechner bzw. Netz") : text;
         }
 
         static string DataNames(KiData d)
@@ -130,7 +130,7 @@ namespace Aitri
             if ((d & KiData.Content) != 0) parts.Add(L.T("Dateiinhalt (Text)"));
             if ((d & KiData.Images) != 0) parts.Add(L.T("Seitenbilder"));
             if ((d & KiData.Sentence) != 0) parts.Add(L.T("eingegebener Satz"));
-            if ((d & KiData.Hints) != 0) parts.Add(L.T("Hinweise zur Benennung"));
+            if ((d & KiData.Hints) != 0) parts.Add(L.T("Hinweise und Absenderliste"));   // Namen aus dem Inhalt: beides geht mit
             return parts.Count == 0 ? L.T("keine Daten") : string.Join(", ", parts);
         }
 

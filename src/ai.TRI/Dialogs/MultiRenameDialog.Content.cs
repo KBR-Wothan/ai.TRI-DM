@@ -281,6 +281,8 @@ namespace Aitri.Dialogs
                     }
                     _fetchDone++;
                     RecomputePreview();
+                    // Netz, Anmeldung, nicht eingerichtet: träfe jede weitere Datei genauso – anhalten statt denselben Fehler je Datei zu melden
+                    if (kiRun.Halted != null) break;
                 }
             }
             finally
@@ -288,8 +290,8 @@ namespace Aitri.Dialogs
                 if (ReferenceEquals(_fetch, run))   // nicht schon abgebrochen (dann steht der Hinweis schon da)
                 {
                     _fetch = null;
-                    FetchProgress.Text = stopped
-                        ? L.F("Angehalten nach {0} von {1} Dateien – erhaltene Vorschläge bleiben.", _fetchDone, todo.Length)
+                    FetchProgress.Text = kiRun.Halted is { } why ? L.F("Angehalten nach {0} von {1}: {2}", _fetchDone, todo.Length, why)
+                        : stopped ? L.F("Angehalten nach {0} von {1} Dateien – erhaltene Vorschläge bleiben.", _fetchDone, todo.Length)
                         : L.F("Fertig: {0} Vorschläge, {1} ohne Vorschlag", proposed, failed);
                     AfterFetch();
                 }

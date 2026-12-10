@@ -110,9 +110,15 @@ namespace Aitri
                 _ui.Notify(message, error: true);
                 failed?.Invoke(message);
             }
+            // gilt der Fehler für jede weitere Anfrage des Durchgangs (nicht eingerichtet, Netz, Anmeldung …), hält der Durchgang an
+            void FailRun(string message)
+            {
+                Fail(message);
+                run?.Halt(message);
+            }
             if (_ki is not { } ki)
             {
-                Fail(new KiBlockedException(KiGateResult.NotConfigured).Message);
+                FailRun(new KiBlockedException(KiGateResult.NotConfigured).Message);
                 return null;
             }
             bool busy = false;
@@ -153,7 +159,7 @@ namespace Aitri
                         res = await ki.SendConfirmedAsync(r, provider, ct);
                         break;
                     default:
-                        Fail(new KiBlockedException(check.Result).Message);
+                        FailRun(new KiBlockedException(check.Result).Message);
                         return null;
                 }
                 if (res.Json == null)
@@ -169,7 +175,9 @@ namespace Aitri
             }
             catch (Exception ex) when (ex is KiBlockedException or HttpRequestException)
             {
-                Fail(ex.Message);   // übersetzte Meldung (nicht eingerichtet, Anmeldung, Netz …)
+                // übersetzte Meldung (nicht eingerichtet, Anmeldung, Netz …)
+                if (StopsRun(ex)) FailRun(ex.Message);
+                else Fail(ex.Message);
                 return null;
             }
             catch (Exception ex)
@@ -185,6 +193,14 @@ namespace Aitri
                 Busy(false);
             }
         }
+
+        /// <summary>
+        /// Trifft der Fehler jede weitere Anfrage eines Durchgangs genauso? Ja bei nicht eingerichtet/gesperrt (<see cref="KiBlockedException"/>),
+        /// Netz und Zeitüberschreitung (ohne Status), Umleitung, abgelehntem Schlüssel oder fehlender Berechtigung, unbekanntem Modell bzw.
+        /// falscher Adresse, Ratenlimit und Störung; nein bei einer Abweisung nur dieser Anfrage (z. B. 400, 413 – etwa ein zu großes Bild).
+        /// </summary>
+        internal static bool StopsRun(Exception ex) => ex is KiBlockedException
+            || ex is HttpRequestException h && (h.StatusCode is not { } s || (int)s is < 400 or 401 or 403 or 404 or 407 or 429 or >= 500);
 
         /// <summary>
         /// Text einer Ausnahme für eine Meldung: bei bekannten Arten (Datei, Sperre, Ablage, Schutz, Netz, KI) ihre übersetzte Meldung, sonst nur
@@ -236,6 +252,14 @@ namespace Aitri
 
         /// <summary>So viele Dateien umfasst der Durchgang.</summary>
         public int Files { get; }
+
+        /// <summary>
+        /// Gesetzt, sobald eine Anfrage an einem Fehler scheiterte, der jede weitere genauso träfe (<see cref="KiUi.StopsRun"/>: nicht eingerichtet,
+        /// Netz, Anmeldung …): die übersetzte Meldung. Der Durchgang hält dann an, statt denselben Fehler für jede Datei zu melden.
+        /// </summary>
+        public string? Halted { get; private set; }
+
+        internal void Halt(string message) => Halted ??= message;
 
         /// <summary>Ist diese Anfrage durch ein „Senden“ in diesem Durchgang schon bestätigt?</summary>
         internal bool Covers(KiSendCheck check, KiData sends)
