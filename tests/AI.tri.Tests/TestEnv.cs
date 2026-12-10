@@ -79,13 +79,13 @@ namespace Aitri.Tests
             });
 
         /// <summary>
-        /// Startet wie das Programm (ohne <paramref name="platform"/> mit der echten). Ohne gespeicherte Sitzung zeigen beide Seiten
-        /// <see cref="Data"/> (nie das echte Benutzerverzeichnis).
+        /// Startet wie das Programm (ohne <paramref name="platform"/> mit der echten; mit <paramref name="selfTest"/> wie
+        /// <c>--selftest</c>). Ohne gespeicherte Sitzung zeigen beide Seiten <see cref="Data"/> (nie das echte Benutzerverzeichnis).
         /// </summary>
-        public AppRuntime Start(IPlatform? platform = null)
+        public AppRuntime Start(IPlatform? platform = null, SelfTestRequest? selfTest = null)
         {
             if (!File.Exists(Path.Combine(SettingsDir, SettingsStore.SessionFile))) Session(Data, Data);
-            var rt = Startup.Create(ExeDir, platform);
+            var rt = App.CreateRuntime(ExeDir, selfTest, platform);
             _runtimes.Add(rt);
             return rt;
         }

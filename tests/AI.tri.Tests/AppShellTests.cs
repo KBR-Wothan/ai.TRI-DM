@@ -588,8 +588,8 @@ namespace Aitri.Tests
             Assert.Equal(new SelfTestRequest("start", "x.txt", 2000), r);
             Assert.True(SelfTest.TryParse(["--selftest", "start"], out r, out _));
             Assert.Equal(new SelfTestRequest("start", null, 1000), r);
-            Assert.False(SelfTest.TryParse(["--selftest", "perf"], out _, out string? error));
-            Assert.Contains("perf", error);
+            Assert.False(SelfTest.TryParse(["--selftest", "schnell"], out _, out string? error));
+            Assert.Contains("schnell", error);
             Assert.False(SelfTest.TryParse(["--selftest", "start", "limit=schnell"], out _, out error));
             Assert.Contains("limit=schnell", error);
 
