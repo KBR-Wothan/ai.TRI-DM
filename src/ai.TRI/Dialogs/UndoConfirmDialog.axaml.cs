@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Aitri.Controls;
 using Avalonia.Automation;
@@ -10,7 +11,8 @@ namespace Aitri.Dialogs
     /// <summary>
     /// Rückfrage vor dem Rückgängigmachen (<see cref="IUiHost.ConfirmUndoAsync"/>): Titel der Aktion, Anzahl der Schritte (bei einer teilweise
     /// zurückgenommenen Aktion: wie viele noch offen sind), Zeit (lokal) und Herkunft. Ohne Probleme: „Rückgängig machen“ (Standard) und
-    /// „Abbrechen“; liefert true = zurücknehmen. Fand die Vorprüfung Probleme, nennt der Dialog sie je Pfad (höchstens
+    /// „Abbrechen“, dazu die Hinweise der Vorprüfung (<see cref="UndoCheck.Notes"/>, höchstens <see cref="MaxNotes"/> Zeilen); liefert
+    /// true = zurücknehmen. Fand die Vorprüfung Probleme, nennt der Dialog sie je Pfad (höchstens
     /// <see cref="MaxProblems"/> Zeilen, dann „… und n weitere“) und bietet nur „Schließen“ – zurückgenommen wird dann nichts. Die Liste
     /// blättern ↑/↓, Bild↑/Bild↓, Pos1/Ende, während der Fokus auf „Schließen“ bleibt. Eingaben in der ersten Doppelklickzeit (mindestens
     /// 300 ms) nach dem Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>).
@@ -19,6 +21,9 @@ namespace Aitri.Dialogs
     {
         /// <summary>So viele Probleme nennt die Liste höchstens.</summary>
         public const int MaxProblems = 20;
+
+        /// <summary>So viele Hinweise (z. B. Ordner, die samt Inhalt in den Papierkorb wandern) nennt die Rückfrage höchstens.</summary>
+        public const int MaxNotes = 5;
 
         Button _initial;
 
@@ -39,17 +44,29 @@ namespace Aitri.Dialogs
             AutomationProperties.SetName(this, heading);
             TitleBlock.Text = a.Title;
             DetailBlock.Text = string.Join(" · ", StepsText(a), Format.Date(a.TimeUtc, FileColumns.Culture), UndoRecorder.DisplayOrigin(a.Origin));
-            if (check.CanUndo) return;
-            var lines = check.Problems.Take(MaxProblems).ToList();
-            int more = check.Problems.Count - MaxProblems;
-            if (more > 0) lines.Add(more == 1 ? L.T("… und 1 weiteres") : L.F("… und {0} weitere", more));   // Einzahl/Mehrzahl (R27)
-            ProblemBlock.Text = string.Join("\n", lines);
+            if (check.CanUndo)
+            {
+                // ehrlich sagen, was mitgeht (ein Ordner ohne aufgezeichnete Zusammenfassung samt allem darin)
+                NoteBlock.Text = Capped(check.Notes, MaxNotes);
+                NoteBlock.IsVisible = check.Notes.Count > 0;
+                return;
+            }
+            ProblemBlock.Text = Capped(check.Problems, MaxProblems);
             ProblemPanel.IsVisible = true;
             UndoButtonCtl.IsVisible = false;
             UndoButtonCtl.IsDefault = false;
             CloseButtonCtl.Content = L.T("Schließen");
             CloseButtonCtl.IsDefault = true;
             _initial = CloseButtonCtl;
+        }
+
+        /// <summary>Höchstens <paramref name="max"/> Zeilen, dann „… und n weitere“ (Einzahl/Mehrzahl als eigene Texte, R27).</summary>
+        static string Capped(IReadOnlyList<string> all, int max)
+        {
+            var lines = all.Take(max).ToList();
+            int more = all.Count - max;
+            if (more > 0) lines.Add(more == 1 ? L.T("… und 1 weiteres") : L.F("… und {0} weitere", more));
+            return string.Join("\n", lines);
         }
 
         /// <summary>
@@ -87,6 +104,8 @@ namespace Aitri.Dialogs
         internal bool ProblemsVisible => ProblemPanel.IsVisible;
         internal string ProblemIntro => ProblemIntroBlock.Text ?? "";
         internal string ProblemsText => ProblemBlock.Text ?? "";
+        internal bool NotesVisible => NoteBlock.IsVisible;
+        internal string NotesText => NoteBlock.Text ?? "";
         internal ScrollViewer ProblemScroller => ProblemScroll;
         internal Button UndoButton => UndoButtonCtl;
         internal Button CloseButton => CloseButtonCtl;

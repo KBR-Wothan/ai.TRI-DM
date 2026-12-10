@@ -9,7 +9,9 @@ namespace Aitri
     /// Sammelt die Rückgängig-Schritte eines Vorgangs (eines Auftrags, einer Umbenennung …) und schreibt sie am Ende als eine
     /// zusammengesetzte <see cref="UndoAction"/> ins Journal. Ohne Journal (null) wird nichts aufgezeichnet.
     /// Ein überschriebenes Ziel wird nie als Schritt aufgezeichnet (der alte Inhalt ist weg); <see cref="NoteOverwritten"/> hängt dann
-    /// den Hinweis „Überschreiben lässt sich nicht rückgängig machen“ an den Titel.
+    /// den Hinweis „Überschreiben lässt sich nicht rückgängig machen“ an den Titel. Für jeden über <see cref="AddAt"/> aufgezeichneten Ordner
+    /// (Copied, Created, Moved) bekommt der Schritt beim Schreiben die Zusammenfassung seines Inhalts (<see cref="TreeStamp"/>, Ruling R39) –
+    /// so, wie der Ordner am Ende des ganzen Vorgangs ist.
     /// </summary>
     public sealed class UndoRecorder
     {
@@ -24,6 +26,7 @@ namespace Aitri
         readonly string _title;
         readonly string _origin;
         readonly List<UndoStep> _steps = new();
+        readonly List<(int Index, IFileSystem Fs)> _folders = new();   // Ordner-Schritte, die beim Schreiben ihre Zusammenfassung bekommen
         bool _overwritten, _committed;
 
         public UndoRecorder(UndoJournal? journal, string title, string origin)
@@ -54,21 +57,28 @@ namespace Aitri
         public void Commit() => Commit(null);
 
         /// <summary>
-        /// Schreibt die Aktion, wenn es Schritte gibt; nur der erste Aufruf wirkt. Wirft nicht: lässt sich das Journal nicht schreiben
-        /// (Sperre, Datenträger, Rechte), bekommt <paramref name="failed"/> die übersetzte Meldung „Rückgängig konnte nicht aufgezeichnet
-        /// werden“ – die Dateioperation selbst ist trotzdem erledigt. Greift auf das Dateisystem zu – nicht auf dem UI-Thread aufrufen.
+        /// Schreibt die Aktion, wenn es Schritte gibt; nur der erste Aufruf wirkt. Vorher bekommt jeder Ordner-Schritt die Zusammenfassung
+        /// seines Inhalts (lässt sich der Ordner nicht ganz lesen, bleibt sie leer – die Rückfrage nennt dann die Zahl der Einträge). Wirft
+        /// nicht: lässt sich das Journal nicht schreiben (Sperre, Datenträger, Rechte), bekommt <paramref name="failed"/> die übersetzte
+        /// Meldung „Rückgängig konnte nicht aufgezeichnet werden“ – die Dateioperation selbst ist trotzdem erledigt. Greift auf das
+        /// Dateisystem zu – nicht auf dem UI-Thread aufrufen.
         /// </summary>
         public void Commit(Action<string>? failed)
         {
-            UndoAction action;
+            UndoStep[] steps;
+            (int Index, IFileSystem Fs)[] folders;
+            string title;
             lock (_lock)
             {
                 if (_committed) return;
                 _committed = true;
                 if (_journal == null || _steps.Count == 0) return;
-                string title = _overwritten ? _title + " – " + L.T("Überschreiben lässt sich nicht rückgängig machen") : _title;
-                action = new UndoAction(Guid.NewGuid(), DateTime.UtcNow, title, _origin, _steps.ToArray());
+                title = _overwritten ? _title + " – " + L.T("Überschreiben lässt sich nicht rückgängig machen") : _title;
+                steps = _steps.ToArray();
+                folders = _folders.ToArray();
             }
+            foreach (var (i, fs) in folders) steps[i] = steps[i] with { Tree = Summarize(fs, steps[i].To) };
+            var action = new UndoAction(Guid.NewGuid(), DateTime.UtcNow, title, _origin, steps);
             try
             {
                 _journal.Append(action);
@@ -102,7 +112,27 @@ namespace Aitri
             {
                 stamp = null;
             }
-            Add(new UndoStep(kind, from, to, stamp));
+            lock (_lock)
+            {
+                if (_committed) return;
+                // ein Ordner, der zurückgenommen würde (Papierkorb bzw. zurückverschieben): sein Inhalt wird beim Schreiben zusammengefasst
+                if (stamp is { IsDir: true } && kind is UndoStepKind.Copied or UndoStepKind.Created or UndoStepKind.Moved) _folders.Add((_steps.Count, fs));
+                _steps.Add(new UndoStep(kind, from, to, stamp));
+            }
+        }
+
+        /// <summary>Zusammenfassung des Ordners <paramref name="dir"/>; null, wenn er sich nicht (ganz) lesen lässt oder nicht mehr da ist.</summary>
+        static TreeStamp? Summarize(IFileSystem fs, string dir)
+        {
+            try
+            {
+                return TreeStamp.Of(fs, dir);
+            }
+            catch (Exception e) when (JobErrors.Classify(e, dir) != null)
+            {
+                Trace.TraceWarning("UndoRecorder: " + e.GetType().Name + ": " + e.Message);
+                return null;
+            }
         }
     }
 }

@@ -91,6 +91,7 @@ namespace Aitri.Tests
             Assert.Contains(Format.Date(act.TimeUtc, FileColumns.Culture), dlg.DetailText);
             Assert.Contains("Benutzer", dlg.DetailText);                                     // Herkunft übersetzt
             Assert.False(dlg.ProblemsVisible);
+            Assert.False(dlg.NotesVisible);                                                  // eine Datei: nichts, was mitgeht
             Assert.True(dlg.UndoButton.IsVisible && dlg.UndoButton.IsDefault);
             Assert.Empty(rt.Services.Queue!.Jobs);
 
@@ -138,6 +139,37 @@ namespace Aitri.Tests
             Assert.Equal("seither bearbeitet", File.ReadAllText(neu));
             Assert.False(File.Exists(Path.Combine(a, "alt.txt")));
             Assert.Equal(act.Id, rt.Services.Undo!.LatestOpen()!.Id);                       // bleibt offen
+            w.Close();
+        }
+
+        /// <summary>
+        /// Ein kopierter Ordner aus einer älteren Aufzeichnung (ohne Zusammenfassung seines Inhalts, R39): die Rücknahme geht, aber die
+        /// Rückfrage sagt ehrlich, wie viele Einträge mit ihm in den Papierkorb wandern. Abbrechen nimmt nichts zurück.
+        /// </summary>
+        [AvaloniaFact]
+        public void CtrlZ_OldFolderStep_ConfirmNamesEntries()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string kopie = env.Folder(Path.Combine("a", "Kopie"), "eins.txt", "zwei.txt");
+            Directory.CreateDirectory(Path.Combine(kopie, "Unter"));
+            var (w, rt) = Open(env, a);
+            var stamp = FileStamp.From(rt.Platform.Fs.Stat(kopie)!);
+            rt.Services.Undo!.Append(new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "Kopieren nach a", UndoRecorder.UserOrigin,
+                new[] { new UndoStep(UndoStepKind.Copied, Path.Combine(env.Data, "Kopie"), kopie, stamp) }));
+
+            CtrlZ(w);
+            var dlg = WaitForPrompt<UndoConfirmDialog>(w);
+            Assert.Equal("Rückgängig machen", dlg.Heading);
+            Assert.True(dlg.NotesVisible);
+            Assert.Equal("Ordner „" + kopie + "“ mit 3 Einträgen wandert in den Papierkorb.", dlg.NotesText);
+            Assert.True(dlg.UndoButton.IsVisible && dlg.UndoButton.IsDefault);
+
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            Pump.Until(() => true);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.True(Directory.Exists(kopie));
             w.Close();
         }
 

@@ -8,7 +8,14 @@ namespace Aitri
     /// Ergebnis der Vorprüfung einer Rücknahme. <see cref="Problems"/>: je betroffenem Pfad eine übersetzte Zeile „Grund: Pfad“;
     /// <see cref="CanUndo"/> genau dann, wenn es keine gibt.
     /// </summary>
-    public sealed record UndoCheck(bool CanUndo, IReadOnlyList<string> Problems);
+    public sealed record UndoCheck(bool CanUndo, IReadOnlyList<string> Problems)
+    {
+        /// <summary>
+        /// Hinweise für die Rückfrage, die die Rücknahme nicht verhindern – bei einem Ordner ohne aufgezeichnete Zusammenfassung seines
+        /// Inhalts (ältere Aufzeichnung) z. B. „Ordner „X“ mit n Einträgen wandert in den Papierkorb.“ Übersetzt, je Ordner eine Zeile.
+        /// </summary>
+        public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+    }
 
     /// <summary>Ein Hindernis der Rücknahme: der betroffene Pfad und der übersetzte Grund.</summary>
     internal sealed record UndoProblem(string Path, string Reason)
@@ -30,21 +37,28 @@ namespace Aitri
     /// endgültig gelöscht wird bei einer Rücknahme nie.</item>
     /// <item>Recycled: der Originalpfad ist frei und das Element liegt noch im Papierkorb (<see cref="IShell.CanRestoreFromRecycleBin"/>).</item>
     /// </list>
-    /// Ein Schritt ohne Stempel (Ziel war beim Aufzeichnen nicht lesbar) ist nicht prüfbar und damit ein Problem. Ordner-Stempel erkennen
-    /// nur direkte Änderungen (Einträge im Ordner selbst hinzu oder weg), nicht solche tiefer darin. Schritte, die eine frühere, nur
-    /// teilweise gelungene Rücknahme schon zurückgenommen hat (<see cref="UndoAction.UndoneSteps"/>), werden übergangen.
+    /// Ein Schritt ohne Stempel (Ziel war beim Aufzeichnen nicht lesbar) ist nicht prüfbar und damit ein Problem. Der Stempel eines Ordners
+    /// erkennt nur direkte Änderungen (Einträge im Ordner selbst hinzu oder weg); bei Copied, Created und Moved vergleicht die Prüfung
+    /// deshalb zusätzlich die Zusammenfassung seines Inhalts (<see cref="UndoStep.Tree"/>, Ruling R39): weicht sie ab, ist er „seither
+    /// verändert“ – sonst wanderte neue Arbeit mit in den Papierkorb bzw. an den alten Ort. Fehlt sie (ältere Aufzeichnung), nennt die
+    /// Rückfrage bei Copied/Created die Zahl der Einträge, die mit in den Papierkorb wandern (<see cref="UndoCheck.Notes"/>). Schritte, die
+    /// eine frühere, nur teilweise gelungene Rücknahme schon zurückgenommen hat (<see cref="UndoAction.UndoneSteps"/>), werden übergangen.
     /// Nur lesend; greift auf das Dateisystem zu – nie auf dem UI-Thread aufrufen.
     /// </summary>
     public static class UndoPlanner
     {
         public static UndoCheck Check(IPlatform p, UndoAction a)
         {
-            IReadOnlyList<UndoProblem> problems = Inspect(p, a);
-            return new UndoCheck(problems.Count == 0, problems.Select(x => x.ToString()).ToArray());
+            var notes = new List<string>();
+            IReadOnlyList<UndoProblem> problems = Inspect(p, a, notes);
+            return new UndoCheck(problems.Count == 0, problems.Select(x => x.ToString()).ToArray()) { Notes = notes };
         }
 
-        /// <summary>Die Hindernisse einzeln (Pfad und Grund) – für die Issues des Rücknahme-Auftrags.</summary>
-        internal static IReadOnlyList<UndoProblem> Inspect(IPlatform p, UndoAction a)
+        /// <summary>
+        /// Die Hindernisse einzeln (Pfad und Grund) – für die Issues des Rücknahme-Auftrags. Mit <paramref name="notes"/> kommen die Hinweise
+        /// für die Rückfrage dazu (sonst werden sie gar nicht erst ermittelt).
+        /// </summary>
+        internal static IReadOnlyList<UndoProblem> Inspect(IPlatform p, UndoAction a, List<string>? notes = null)
         {
             var problems = new List<UndoProblem>();
             var state = new State(p.Fs);
@@ -61,7 +75,7 @@ namespace Aitri
                     renamesChecked = true;
                     continue;
                 }
-                UndoProblem? problem = CheckStep(p, state, a.Steps[i]);
+                UndoProblem? problem = CheckStep(p, state, a.Steps[i], notes);
                 if (problem != null) problems.Add(problem);
             }
             return problems;
@@ -105,7 +119,7 @@ namespace Aitri
             return problems;
         }
 
-        static UndoProblem? CheckStep(IPlatform p, State state, UndoStep s)
+        static UndoProblem? CheckStep(IPlatform p, State state, UndoStep s, List<string>? notes)
         {
             IFileSystem fs = p.Fs;
             switch (s.Kind)
@@ -113,6 +127,8 @@ namespace Aitri
                 case UndoStepKind.Moved:
                 {
                     if (CheckPresent(state, s) is { } missing) return missing;
+                    // ein Ordner, in dem seither gearbeitet wurde: die neue Arbeit ginge mit an den alten Ort (wie bei einer bearbeiteten Datei)
+                    if (CheckContent(fs, state, s, null) is { } changed) return changed;
                     // nur andere Groß-/Kleinschreibung: der Ursprungsort ist der Eintrag selbst
                     if (!fs.NameComparer.Equals(FsPath.Normalize(s.From), FsPath.Normalize(s.To)))
                     {
@@ -129,6 +145,7 @@ namespace Aitri
                 case UndoStepKind.Created:
                 {
                     if (CheckPresent(state, s) is { } missing) return missing;
+                    if (CheckContent(fs, state, s, notes) is { } changed) return changed;
                     if (!Ask(() => p.Shell.CanRecycle(s.To))) return new UndoProblem(s.To, L.T("Kein Papierkorb – würde endgültig gelöscht"));
                     state.Free(s.To);
                     return null;
@@ -158,6 +175,32 @@ namespace Aitri
             FileStamp? now = state.StampOrNull(s.To);
             if (now == null || !now.Matches(s.Stamp)) return new UndoProblem(s.To, L.T("Seither verändert"));
             return null;
+        }
+
+        /// <summary>
+        /// Inhalt eines Ordners (nach <see cref="CheckPresent"/>): mit Zusammenfassung (<see cref="UndoStep.Tree"/>) muss er jetzt gleich sein,
+        /// sonst „Seither verändert“. Ohne (ältere Aufzeichnung) bekommt <paramref name="notes"/> – falls angegeben – die Zahl der Einträge, die
+        /// mit in den Papierkorb wandern. Gelesen wird die Platte: sie muss so sein wie am Ende der Aktion, als die Zusammenfassung entstand.
+        /// Liegt der Ordner nur in der gedachten Lage der Prüfung dort (ein späterer Schritt der Aktion brächte ihn erst zurück), gibt es auf
+        /// der Platte nichts zu vergleichen.
+        /// </summary>
+        static UndoProblem? CheckContent(IFileSystem fs, State state, UndoStep s, List<string>? notes)
+        {
+            if (s.Stamp is not { IsDir: true } || state.IsVirtual(s.To)) return null;
+            if (s.Tree == null && notes == null) return null;
+            try
+            {
+                TreeStamp now = TreeStamp.Of(fs, s.To);
+                if (s.Tree is { } recorded) return now.Matches(recorded) ? null : new UndoProblem(s.To, L.T("Seither verändert"));
+                notes!.Add(now.Entries == 1
+                    ? L.F("Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.", s.To)
+                    : L.F("Ordner „{0}“ mit {1} Einträgen wandert in den Papierkorb.", s.To, now.Entries));
+                return null;
+            }
+            catch (Exception e) when (JobErrors.Classify(e, s.To) is { } fe)
+            {
+                return new UndoProblem(s.To, L.F("Nicht lesbar ({0})", fe.Message));
+            }
         }
 
         /// <summary>Fragt die Shell; scheitert die Frage mit einem Dateifehler, gilt die Antwort als nein.</summary>
@@ -207,6 +250,9 @@ namespace Aitri
 
             /// <summary>Stempel eines belegten Pfads, dessen Stempel geprüft wurde.</summary>
             public FileStamp StampOf(string path) => StampOrNull(path) ?? throw new InvalidOperationException(path);
+
+            /// <summary>Hat ein schon geprüfter Schritt den Pfad belegt oder freigegeben (gilt er also nur in der gedachten Lage)?</summary>
+            public bool IsVirtual(string path) => _virtual.ContainsKey(FsPath.Normalize(path));
 
             public void Free(string path) => _virtual[FsPath.Normalize(path)] = (false, null);
 
