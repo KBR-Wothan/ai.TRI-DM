@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
@@ -22,18 +23,25 @@ namespace Aitri
     /// <summary>
     /// Grenzen beim Lesen einer PDF mit PdfPig. Je Seite (<see cref="PageLimitException"/>, nur die Seite fällt weg): Inhalt höchstens
     /// <see cref="ContentBytesPerPage"/> Byte und <see cref="LettersPerPage"/> Byte in Zeichenketten – gezählt mit jedem Aufruf eines
-    /// Formulars (<c>Do</c>), auch verschachtelt; jeder Inhaltsstrom dekodiert höchstens <see cref="ContentBytesPerPage"/>. Je Datei
+    /// Formulars (<c>Do</c>), auch verschachtelt; jeder Inhaltsstrom dekodiert höchstens <see cref="ContentBytesPerPage"/>, alle
+    /// Inhaltsströme, die PdfPig für die Seite dekodiert (auch ToUnicode-Tabellen und Schriftprogramme ohne Längenangaben, so oft PdfPig
+    /// sie liest), zusammen höchstens <see cref="AllContentBytesPerPage"/>; die ToUnicode-Tabellen der Schriften der Seite, je Schrift
+    /// gezählt, höchstens <see cref="FontMapBytesPerPage"/> (Prüfung vorab, <see cref="PageCheckFactory"/>). Je Datei
     /// (<see cref="DocumentLimitException"/>): alle übrigen Ströme (Schriften, Objektströme, Farbprofile …) zusammen höchstens
     /// <see cref="OtherBytes"/>, der Seitenbaum höchstens <see cref="MaxPageTreeRefs"/> Verweise.
     /// </summary>
     sealed class PdfBudget
     {
         public const long ContentBytesPerPage = 2L << 20;
+        public const long AllContentBytesPerPage = 8L << 20;
+        public const long FontMapBytesPerPage = 4L << 20;
         public const long LettersPerPage = 200_000;
         public const long OtherBytes = 64L << 20;
         public const int MaxPageTreeRefs = 2 * DocumentReader.MaxPdfPages;
 
         long _other = OtherBytes;
+        long _content = AllContentBytesPerPage;
+        bool _inPage;
 
         public PageTreeGuard PageTree { get; } = new();
 
@@ -43,14 +51,46 @@ namespace Aitri
         /// <summary>Wurde eine Grenze der aktuellen Seite überschritten? (Auch wenn PdfPig die Ausnahme selbst abfängt.)</summary>
         public bool PageExceeded { get; private set; }
 
-        public void StartPage() => PageExceeded = false;
+        public void StartPage()
+        {
+            PageExceeded = false;
+            _content = AllContentBytesPerPage;
+            _inPage = true;
+        }
+
+        /// <summary>Nach einer Seite: Inhalt, der außerhalb einer Seite dekodiert wird, hat ein eigenes Budget derselben Größe (Grenze der Datei).</summary>
+        public void EndPage()
+        {
+            _content = AllContentBytesPerPage;
+            _inPage = false;
+        }
 
         public long OtherRemaining => _other;
+
+        /// <summary>So viel Inhalt darf für die aktuelle Seite noch dekodiert werden.</summary>
+        public long ContentRemaining => Math.Max(0, _content);
 
         public void TakeOther(long bytes)
         {
             _other -= bytes;
             if (_other < 0) FailDocument();
+        }
+
+        public void TakeContent(long bytes)
+        {
+            _content -= bytes;
+            if (_content < 0) FailContent();
+        }
+
+        /// <summary>
+        /// Zu viel Inhalt: in einer Seite fällt sie weg, außerhalb (beim Öffnen) die ganze Datei. Das Budget ist danach aufgebraucht – fängt
+        /// PdfPig die Ausnahme ab und liest weiter (z. B. die nächste Schrift), endet jeder weitere Inhaltsstrom sofort.
+        /// </summary>
+        public void FailContent()
+        {
+            _content = -1;
+            if (_inPage) FailPage();
+            FailDocument();
         }
 
         public void FailDocument()
@@ -69,13 +109,19 @@ namespace Aitri
     /// <summary>
     /// Zählt die Verweise im Seitenbaum, bevor PdfPig ihn anlegt (PdfPig baut ihn beim Öffnen ganz auf, je Verweis einige hundert Byte –
     /// gleich, was /Count behauptet): Verweise in <c>/Kids [ … ]</c> und in Feldern, auf die <c>/Kids n g R</c> zeigt; in der Datei selbst
-    /// vorab, in Objektströmen beim Dekodieren (bevor PdfPig ihre Objekte liest).
+    /// vorab, in Objektströmen beim Dekodieren (bevor PdfPig ihre Objekte liest). Die Arbeit ist linear in der Größe der Daten: jedes Feld
+    /// wird höchstens einmal gezählt, alle Felder zusammen höchstens <see cref="WorkFactor"/>-mal die Daten (mehr nur bei ineinander
+    /// verschachtelten oder nicht geschlossenen Feldern, wie sie nur präparierte Dateien haben – dann wird die Datei abgelehnt).
     /// </summary>
     sealed class PageTreeGuard
     {
+        /// <summary>So oft dürfen die Felder einer Prüfung die Daten zusammen durchlaufen (dazu 1 MB).</summary>
+        const int WorkFactor = 4;
+
         long _direct;
         readonly HashSet<long> _targets = new();
         readonly Dictionary<long, int> _arrays = new();
+        long _work;
 
         /// <summary>
         /// Die Datei, wie sie ist: unkomprimierte Objekte, dazu Objektströme ohne Filter (PdfPig liest sie, ohne einen Filter aufzurufen;
@@ -83,7 +129,9 @@ namespace Aitri
         /// </summary>
         public void ScanFile(ReadOnlySpan<byte> pdf)
         {
-            int lastObj = 0;
+            StartWork(pdf.Length);
+            int lastObj = -1;   // Ende des letzten „n g obj“, dessen Datenstrom noch nicht gesucht wurde
+            int endstream = -1;   // gemerkte Fundstelle von „endstream“ (int.MaxValue: keine mehr)
             for (int i = 0; i < pdf.Length; i++)
             {
                 if (pdf[i] == '/' && Matches(pdf, i + 1, @"Kids")) ScanKids(pdf, i + 5);
@@ -91,15 +139,23 @@ namespace Aitri
                 {
                     lastObj = i + 3;
                     int j = SkipSpace(pdf, i + 3);
-                    if (j < pdf.Length && pdf[j] == '[') Array(n, Pdf.CountReferences(pdf, j));
+                    if (j < pdf.Length && pdf[j] == '[') Array(n, Count(pdf, j));
                 }
-                else if (pdf[i] == 's' && Matches(pdf, i, @"stream") && i > lastObj && Pdf.IsDelimiterOrSpace(pdf[i - 1])) ScanRawObjectStream(pdf, lastObj, i);
+                else if (pdf[i] == 's' && lastObj >= 0 && i > lastObj && Matches(pdf, i, @"stream") && Pdf.IsDelimiterOrSpace(pdf[i - 1]))
+                {
+                    // nur der erste Datenstrom nach einem Objektanfang: weitere „stream“ darin lasen sonst das Wörterbuch jedes Mal neu
+                    ScanRawObjectStream(pdf, lastObj, i, ref endstream);
+                    lastObj = -1;
+                }
             }
             Check();
         }
 
-        /// <summary>Datenstrom ab „stream“ bei <paramref name="keyword"/>, Wörterbuch dazwischen: ein Objektstrom ohne Filter wird gelesen.</summary>
-        void ScanRawObjectStream(ReadOnlySpan<byte> pdf, int dictStart, int keyword)
+        /// <summary>
+        /// Datenstrom ab „stream“ bei <paramref name="keyword"/>, Wörterbuch dazwischen: ein Objektstrom ohne Filter wird gelesen. Das Ende
+        /// (<paramref name="endstream"/>) wird gemerkt, damit die Suche danach die Datei nicht für jeden Datenstrom neu durchläuft.
+        /// </summary>
+        void ScanRawObjectStream(ReadOnlySpan<byte> pdf, int dictStart, int keyword, ref int endstream)
         {
             ReadOnlySpan<byte> dict = pdf[dictStart..keyword];
             if (dict.IndexOf(@"/ObjStm"u8) < 0 || dict.IndexOf(@"/Filter"u8) >= 0 || IntAfter(dict, @"/N"u8) is not long n
@@ -107,9 +163,13 @@ namespace Aitri
             int start = keyword + 6;
             if (start < pdf.Length && pdf[start] == '\r') start++;
             if (start < pdf.Length && pdf[start] == '\n') start++;
-            int end = pdf[start..].IndexOf(@"endstream"u8);
-            if (end < 0) return;
-            ScanObjectStream(pdf.Slice(start, end), n, first, kids: false);   // /Kids zählt schon die Hauptschleife
+            if (endstream < start)
+            {
+                int found = pdf[start..].IndexOf(@"endstream"u8);
+                endstream = found < 0 ? int.MaxValue : start + found;
+            }
+            if (endstream == int.MaxValue) return;
+            ScanObjectStream(pdf[start..endstream], n, first, kids: false);   // /Kids zählt schon die Hauptschleife
         }
 
         static long? IntAfter(ReadOnlySpan<byte> dict, ReadOnlySpan<byte> key)
@@ -129,14 +189,19 @@ namespace Aitri
         {
             long n = dict.TryGet(NameToken.N, out NumericToken count) ? count.Int : 0;
             long first = dict.TryGet(NameToken.First, out NumericToken f) ? f.Int : 0;
+            StartWork(data.Length);
             ScanObjectStream(data, n, first, kids: true);
         }
 
-        /// <summary>Objektstrom: Kopf aus <paramref name="n"/> Paaren „Nummer Abstand“, Objekte ab <paramref name="first"/>.</summary>
+        /// <summary>
+        /// Objektstrom: Kopf aus <paramref name="n"/> Paaren „Nummer Abstand“, Objekte ab <paramref name="first"/>. Mehrere Objekte an
+        /// derselben Stelle werden einmal gezählt.
+        /// </summary>
         void ScanObjectStream(ReadOnlySpan<byte> data, long n, long first, bool kids)
         {
             for (int i = 0; kids && i < data.Length; i++)
                 if (data[i] == '/' && Matches(data, i + 1, @"Kids")) ScanKids(data, i + 5);
+            var counted = new Dictionary<int, int>();
             int pos = 0;
             for (long k = 0; k < n && k < 1_000_000; k++)
             {
@@ -144,16 +209,29 @@ namespace Aitri
                 long at = first + offset;
                 if (at < 0 || at >= data.Length) continue;
                 int j = SkipSpace(data, (int)at);
-                if (j < data.Length && data[j] == '[') Array(number, Pdf.CountReferences(data, j));
+                if (j >= data.Length || data[j] != '[') continue;
+                if (!counted.TryGetValue(j, out int refs)) counted[j] = refs = Count(data, j);
+                Array(number, refs);
             }
             Check();
+        }
+
+        void StartWork(long length) => _work = WorkFactor * length + (1L << 20);
+
+        /// <summary>Verweise im Feld ab <paramref name="open"/>; die durchlaufenen Byte gehen von der Arbeit ab (zu viel: Datei abgelehnt).</summary>
+        int Count(ReadOnlySpan<byte> s, int open)
+        {
+            int refs = Pdf.CountReferences(s, open, out int end);
+            _work -= end - open + 1;
+            if (_work < 0) throw new DocumentLimitException();
+            return refs;
         }
 
         void ScanKids(ReadOnlySpan<byte> s, int at)
         {
             int j = SkipSpace(s, at);
             if (j >= s.Length) return;
-            if (s[j] == '[') { _direct += Pdf.CountReferences(s, j); return; }
+            if (s[j] == '[') { _direct += Count(s, j); return; }
             // /Kids n g R: das Feld steht in einem eigenen Objekt
             if (Pdf.ReadInt(s, ref j, out long n) && Pdf.ReadInt(s, ref j, out _))
             {
@@ -212,7 +290,8 @@ namespace Aitri
     /// <summary>
     /// Prüft eine Seite, bevor PdfPig ihren Inhalt verarbeitet: dekodiert (begrenzt) ihre Inhaltsströme und zählt Byte und Zeichenketten,
     /// dazu für jedes <c>/Name Do</c> die des aufgerufenen Formulars – so oft, wie es aufgerufen wird, auch verschachtelt (PdfPig
-    /// verarbeitet ein Formular bei jedem Aufruf neu). Über dem Budget der Seite: <see cref="PageLimitException"/>.
+    /// verarbeitet ein Formular bei jedem Aufruf neu). Dazu die Schriften der Seite und ihrer Formulare (<see cref="CheckFonts"/>). Über dem
+    /// Budget der Seite: <see cref="PageLimitException"/>.
     /// </summary>
     sealed class PageCheckFactory(Structure structure, PdfBudget budget) : IPageFactory<PageCheck>
     {
@@ -220,11 +299,21 @@ namespace Aitri
 
         readonly IFilterProvider _filters = DefaultFilterProvider.Instance;
 
+        /// <summary>Schriften einer Seite: schon gezählte Schriftobjekte, entpackte Größe je Strom, Summen.</summary>
+        sealed class FontSums
+        {
+            public readonly HashSet<IndirectReference> Seen = new();
+            public readonly Dictionary<IndirectReference, long> Sizes = new();
+            public long Maps, Programs;
+        }
+
         public PageCheck Create(int number, DictionaryToken dictionary, PageTreeMembers pageTreeMembers, NamedDestinations namedDestinations)
         {
             var resources = new List<DictionaryToken>();
             if (dictionary.TryGet(NameToken.Resources, out IToken? own) && Resolve(own) is DictionaryToken r) resources.Add(r);
             foreach (DictionaryToken parent in pageTreeMembers.ParentResources) resources.Add(parent);
+            var fonts = new FontSums();
+            foreach (DictionaryToken res in resources) CheckFonts(res, fonts);
             var content = new MemoryStream();
             if (dictionary.TryGet(NameToken.Contents, out IToken? contents))
             {
@@ -238,13 +327,76 @@ namespace Aitri
                 }
             }
             var forms = new Dictionary<IndirectReference, (long Bytes, long Letters)>();
-            Effective(content.GetBuffer().AsSpan(0, (int)content.Length), resources, 0, forms, new HashSet<IndirectReference>());
+            Effective(content.GetBuffer().AsSpan(0, (int)content.Length), resources, 0, forms, new HashSet<IndirectReference>(), fonts);
             return new PageCheck();
+        }
+
+        /// <summary>
+        /// Schriften in <paramref name="resources"/>: PdfPig liest für jedes Schriftobjekt dessen ToUnicode-Tabelle und Schriftprogramm neu
+        /// (auch wenn sich viele Schriften dieselben Ströme teilen – 3.000 Schriften mit einer 1,2-MB-Tabelle kosteten 8,8 GB). Gezählt wird
+        /// deshalb je Schriftobjekt, jeder Strom wird dafür nur einmal gezählt bzw. dekodiert: ToUnicode zusammen höchstens
+        /// <see cref="PdfBudget.FontMapBytesPerPage"/>, Schriftprogramme höchstens <see cref="PdfBudget.OtherBytes"/> – sonst ist die Seite zu
+        /// groß, bevor PdfPig eine einzige Schrift lädt.
+        /// </summary>
+        void CheckFonts(DictionaryToken resources, FontSums sums)
+        {
+            if (!resources.TryGet(NameToken.Font, out IToken? t) || Resolve(t) is not DictionaryToken fonts) return;
+            foreach (IToken entry in fonts.Data.Values)
+            {
+                if (entry is IndirectReferenceToken ir && !sums.Seen.Add(ir.Data)) continue;   // dasselbe Schriftobjekt lädt PdfPig einmal
+                if (Resolve(entry) is not DictionaryToken font) continue;
+                sums.Maps += StreamSize(font, NameToken.ToUnicode, sums, PdfBudget.FontMapBytesPerPage - sums.Maps);
+                if (sums.Maps > PdfBudget.FontMapBytesPerPage) budget.FailPage();
+                DictionaryToken? descriptor = Get(font, NameToken.FontDescriptor) as DictionaryToken;
+                // zusammengesetzte Schrift (Type0): das Programm steht bei der Nachfahrin
+                if (descriptor == null && Get(font, NameToken.DescendantFonts) is ArrayToken { Length: > 0 } descendants
+                    && Resolve(descendants[0]) is DictionaryToken cid)
+                    descriptor = Get(cid, NameToken.FontDescriptor) as DictionaryToken;
+                if (descriptor == null) continue;
+                foreach (NameToken key in new[] { NameToken.FontFile, NameToken.FontFile2, NameToken.FontFile3 })
+                    sums.Programs += StreamSize(descriptor, key, sums, PdfBudget.OtherBytes - sums.Programs);
+                if (sums.Programs > PdfBudget.OtherBytes) budget.FailPage();
+            }
+        }
+
+        IToken? Get(DictionaryToken d, NameToken key) => d.TryGet(key, out IToken? t) ? Resolve(t) : null;
+
+        /// <summary>
+        /// Entpackte Größe des Stroms unter <paramref name="key"/> (0 ohne Strom), höchstens <paramref name="limit"/> + 1 – Flate wird nur
+        /// gezählt. Je Strom einmal (gemerkt; das Restbudget wird nur kleiner, eine gekappte Größe bleibt also „zu groß“).
+        /// </summary>
+        long StreamSize(DictionaryToken dict, NameToken key, FontSums sums, long limit)
+        {
+            if (!dict.TryGet(key, out IToken? t)) return 0;
+            IndirectReference? reference = t is IndirectReferenceToken ir ? ir.Data : null;
+            if (reference is { } known && sums.Sizes.TryGetValue(known, out long size)) return size;
+            if (Resolve(t) is not StreamToken s) return 0;
+            limit = Math.Max(0, limit);
+            size = Math.Min(DecodedSize(s, limit), limit + 1);
+            if (reference is { } r) sums.Sizes[r] = size;
+            return size;
+        }
+
+        /// <summary>Entpackte Größe eines Stroms, höchstens <paramref name="limit"/> + 1; Flate ohne Prädiktor wird nur gezählt.</summary>
+        long DecodedSize(StreamToken s, long limit)
+        {
+            DictionaryToken d = s.StreamDictionary;
+            IReadOnlyList<IFilter> filters = Filters(d);
+            if (filters.Count == 0) return s.Data.Length;
+            if (filters is [FlateFilter] && BoundedDecode.PredictorRow(BoundedDecode.Parameters(d, 0)) == 0) return BoundedDecode.CountFlate(s.Data, limit);
+            Memory<byte> data = s.Data;
+            for (int i = 0; i < filters.Count; i++)
+            {
+                if (!filters[i].IsSupported) return 0;   // liest PdfPig auch nicht
+                data = BoundedDecode.Decode(filters[i], data, d, _filters, i, limit, out bool over);
+                if (over) return limit + 1;
+            }
+            return data.Length;
         }
 
         /// <summary>Byte und Zeichenketten des Inhalts samt aller aufgerufenen Formulare; über dem Budget der Seite: Abbruch.</summary>
         (long Bytes, long Letters) Effective(ReadOnlySpan<byte> content, List<DictionaryToken> resources, int depth,
-            Dictionary<IndirectReference, (long Bytes, long Letters)> forms, HashSet<IndirectReference> stack)
+            Dictionary<IndirectReference, (long Bytes, long Letters)> forms, HashSet<IndirectReference> stack, FontSums fonts)
         {
             var calls = new Dictionary<string, long>(StringComparer.Ordinal);
             long bytes = content.Length, letters = Pdf.ScanContent(content, calls);
@@ -257,9 +409,13 @@ namespace Aitri
                     // ein Formular, das sich selbst aufruft, oder zu tiefe Verschachtelung: PdfPig liefe bis an seine Stapelgrenze
                     if (depth >= MaxDepth || !stack.Add(r)) budget.FailPage();
                     var own = new List<DictionaryToken>();
-                    if (form.StreamDictionary.TryGet(NameToken.Resources, out IToken? res) && Resolve(res) is DictionaryToken d) own.Add(d);
+                    if (form.StreamDictionary.TryGet(NameToken.Resources, out IToken? res) && Resolve(res) is DictionaryToken d)
+                    {
+                        own.Add(d);
+                        CheckFonts(d, fonts);
+                    }
                     own.AddRange(resources);   // ohne eigene Ressourcen gelten die der Seite
-                    f = Effective(Decode(form, PdfBudget.ContentBytesPerPage), own, depth + 1, forms, stack);
+                    f = Effective(Decode(form, PdfBudget.ContentBytesPerPage), own, depth + 1, forms, stack, fonts);
                     stack.Remove(r);
                     forms[r] = f;
                 }
@@ -303,21 +459,26 @@ namespace Aitri
             return token is IndirectReferenceToken ? null : token;
         }
 
-        /// <summary>Dekodiert einen Inhaltsstrom mit seinen Filtern, höchstens <paramref name="limit"/> Byte (sonst: Seite zu groß).</summary>
-        byte[] Decode(StreamToken s, long limit)
+        /// <summary>Filter eines Stroms (auch wenn /Filter auf ein eigenes Objekt verweist).</summary>
+        IReadOnlyList<IFilter> Filters(DictionaryToken d)
         {
-            DictionaryToken d = s.StreamDictionary;
-            IReadOnlyList<IFilter> filters;
             if ((d.TryGet(NameToken.Filter, out IToken? f) || d.TryGet(NameToken.F, out f)) && f is IndirectReferenceToken)
             {
-                filters = Resolve(f) switch
+                return Resolve(f) switch
                 {
                     NameToken n => _filters.GetNamedFilters([n]),
                     ArrayToken a => _filters.GetNamedFilters(a.Data.OfType<NameToken>().ToList()),
                     _ => [],
                 };
             }
-            else filters = _filters.GetFilters(d);
+            return _filters.GetFilters(d);
+        }
+
+        /// <summary>Dekodiert einen Inhaltsstrom mit seinen Filtern, höchstens <paramref name="limit"/> Byte (sonst: Seite zu groß).</summary>
+        byte[] Decode(StreamToken s, long limit)
+        {
+            DictionaryToken d = s.StreamDictionary;
+            IReadOnlyList<IFilter> filters = Filters(d);
             Memory<byte> data = s.Data;
             if (filters.Count == 0 && data.Length > limit) budget.FailPage();
             for (int i = 0; i < filters.Count; i++)
@@ -348,9 +509,9 @@ namespace Aitri
     }
 
     /// <summary>
-    /// Dekodiert begrenzt, während PdfPig liest: ein Inhaltsstrom höchstens <see cref="PdfBudget.ContentBytesPerPage"/> (sonst ist die Seite
-    /// zu groß), alle übrigen Ströme der Datei zusammen höchstens <see cref="PdfBudget.OtherBytes"/>. Objektströme gehen durch die
-    /// Prüfung des Seitenbaums.
+    /// Dekodiert begrenzt, während PdfPig liest: ein Inhaltsstrom höchstens <see cref="PdfBudget.ContentBytesPerPage"/>, alle einer Seite
+    /// zusammen höchstens <see cref="PdfBudget.AllContentBytesPerPage"/> (sonst ist die Seite zu groß), alle übrigen Ströme der Datei
+    /// zusammen höchstens <see cref="PdfBudget.OtherBytes"/>. Objektströme gehen durch die Prüfung des Seitenbaums.
     /// </summary>
     sealed class LimitedFilter(IFilter inner, PdfBudget budget) : IFilter
     {
@@ -359,14 +520,19 @@ namespace Aitri
         public Memory<byte> Decode(Memory<byte> input, DictionaryToken streamDictionary, IFilterProvider filterProvider, int filterIndex)
         {
             bool content = IsContent(streamDictionary);
+            // Datei oder Seite schon über der Grenze (PdfPig fängt die Ausnahme z. B. beim Laden einer Schrift ab und liest die nächste):
+            // nicht erst dekodieren
+            if (budget.Exceeded) budget.FailDocument();
+            if (content && budget.ContentRemaining == 0) budget.FailContent();
             Memory<byte> output = BoundedDecode.Decode(inner, input, streamDictionary, filterProvider, filterIndex,
-                content ? PdfBudget.ContentBytesPerPage : budget.OtherRemaining, out bool over);
+                content ? Math.Min(PdfBudget.ContentBytesPerPage, budget.ContentRemaining) : budget.OtherRemaining, out bool over);
             if (over)
             {
-                if (content) budget.FailPage();
+                if (content) budget.FailContent();
                 budget.FailDocument();
             }
-            if (!content) budget.TakeOther(output.Length);
+            if (content) budget.TakeContent(output.Length);
+            else budget.TakeOther(output.Length);
             if (streamDictionary.TryGet(NameToken.Type, out NameToken type) && type.Data == @"ObjStm" && filterIndex == LastFilter(streamDictionary))
                 budget.PageTree.ScanObjectStream(output.Span, streamDictionary);
             return output;
@@ -396,13 +562,18 @@ namespace Aitri
     /// </summary>
     static class BoundedDecode
     {
+        /// <summary>Zeilen eines Prädiktors bis zu dieser Länge sind immer erlaubt (längere nur, wenn es so viele Daten gibt).</summary>
+        public const int SmallRow = 1 << 16;
+
         public static Memory<byte> Decode(IFilter filter, Memory<byte> input, DictionaryToken dict, IFilterProvider provider, int index, long limit,
             out bool over)
         {
             over = false;
             switch (filter)
             {
-                case FlateFilter when CountFlate(input.Span, limit) > limit:
+                // PdfPigs Prädiktor legt eine ganze Zeile an, wie lang /Columns sie auch macht – länger als alle Daten ist sie nur in
+                // präparierten Dateien (240 MB für 40 Byte): der Strom gilt dann als zu groß
+                case FlateFilter when CountFlate(input, limit) is var size && (size > limit || PredictorRow(Parameters(dict, index)) > Math.Max(size, SmallRow)):
                 case RunLengthFilter when CountRunLength(input.Span, limit) > limit:
                     over = true;
                     return Memory<byte>.Empty;
@@ -418,21 +589,31 @@ namespace Aitri
             return output;
         }
 
-        static DictionaryToken? Parameters(DictionaryToken d, int index)
+        internal static DictionaryToken? Parameters(DictionaryToken d, int index)
         {
             if (!d.TryGet(NameToken.DecodeParms, out IToken? p) && !d.TryGet(NameToken.Dp, out p)) return null;
             if (p is ArrayToken a) p = index < a.Length ? a[index] : null;
             return p as DictionaryToken;
         }
 
+        /// <summary>Länge einer Zeile des Prädiktors in Byte (/Columns × /Colors × /BitsPerComponent / 8); 0 ohne Prädiktor.</summary>
+        internal static double PredictorRow(DictionaryToken? parms)
+        {
+            if (Lzw.Int(parms, NameToken.Predictor, 1) <= 1) return 0;
+            return (double)Lzw.Int(parms, NameToken.Columns, 1) * Lzw.Int(parms, NameToken.Colors, 1) * Lzw.Int(parms, NameToken.BitsPerComponent, 8) / 8;
+        }
+
         /// <summary>Wie PdfPig: zwei Byte Kopf überspringen, dann Deflate; zählt bis höchstens <paramref name="limit"/> + 1.</summary>
-        internal static long CountFlate(ReadOnlySpan<byte> input, long limit)
+        internal static long CountFlate(ReadOnlyMemory<byte> input, long limit)
         {
             if (input.Length <= 2) return 0;
             long total = 0;
             try
             {
-                using var deflate = new DeflateStream(new MemoryStream(input[2..].ToArray(), false), CompressionMode.Decompress);
+                // ohne Kopie der Eingabe (auch Zählen nach einer Grenze kostet so nichts)
+                Stream source = MemoryMarshal.TryGetArray(input[2..], out ArraySegment<byte> a)
+                    ? new MemoryStream(a.Array!, a.Offset, a.Count, false) : new MemoryStream(input[2..].ToArray(), false);
+                using var deflate = new DeflateStream(source, CompressionMode.Decompress);
                 var buffer = new byte[81920];
                 int n;
                 while (total <= limit && (n = deflate.Read(buffer, 0, buffer.Length)) > 0) total += n;
@@ -504,16 +685,21 @@ namespace Aitri
             return Predict(output.ToArray(), parms);
         }
 
-        static int Int(DictionaryToken? d, NameToken key, int fallback)
+        internal static int Int(DictionaryToken? d, NameToken key, int fallback)
             => d != null && d.TryGet(key, out NumericToken n) ? n.Int : fallback;
 
+        /// <summary>
+        /// Prädiktor nach dem Dekodieren. Eine Zeile wird höchstens so lang angelegt, wie es Daten gibt: ist sie laut /Columns länger, gibt es
+        /// nur eine (unvollständige) Zeile, und das Ergebnis ist dasselbe (sonst legte ein riesiges /Columns riesige Puffer an).
+        /// </summary>
         static byte[] Predict(byte[] data, DictionaryToken? parms)
         {
             int predictor = Int(parms, NameToken.Predictor, 1);
             if (predictor <= 1) return data;
-            int colors = Math.Clamp(Int(parms, NameToken.Colors, 1), 1, 32), bpc = Int(parms, NameToken.BitsPerComponent, 8);
-            int columns = Math.Max(1, Int(parms, NameToken.Columns, 1));
-            int bpp = Math.Max(1, (colors * bpc + 7) / 8), row = (columns * colors * bpc + 7) / 8;
+            int colors = Math.Clamp(Int(parms, NameToken.Colors, 1), 1, 32), bpc = Math.Clamp(Int(parms, NameToken.BitsPerComponent, 8), 1, 32);
+            long columns = Math.Max(1, Int(parms, NameToken.Columns, 1));
+            int bpp = Math.Max(1, (colors * bpc + 7) / 8);
+            int row = (int)Math.Min((columns * colors * bpc + 7) / 8, Math.Max(1, data.Length));
             if (predictor == 2)
             {
                 if (bpc != 8) throw new NotSupportedException();
@@ -575,16 +761,20 @@ namespace Aitri
             return pos > start && (pos == s.Length || IsDelimiterOrSpace(s[pos]));
         }
 
-        /// <summary>Verweise „n g R“ im Feld ab <paramref name="open"/> (auf '[') bis zur passenden ']' (verschachtelte Felder mitgezählt).</summary>
-        public static int CountReferences(ReadOnlySpan<byte> s, int open)
+        /// <summary>
+        /// Verweise „n g R“ im Feld ab <paramref name="open"/> (auf '[') bis zur passenden ']' (verschachtelte Felder mitgezählt);
+        /// <paramref name="end"/> steht danach auf der ']' bzw. am Ende der Daten.
+        /// </summary>
+        public static int CountReferences(ReadOnlySpan<byte> s, int open, out int end)
         {
             int refs = 0, depth = 0, ints = 0, i = open;
+            end = s.Length;
             while (i < s.Length)
             {
                 byte b = s[i];
                 if (IsSpace(b)) { i++; continue; }
                 if (b == '[') { depth++; ints = 0; i++; continue; }
-                if (b == ']') { if (--depth == 0) break; ints = 0; i++; continue; }
+                if (b == ']') { if (--depth == 0) { end = i; break; } ints = 0; i++; continue; }
                 if (b == '(') { i = SkipString(s, i); ints = 0; continue; }
                 if (b >= '0' && b <= '9')
                 {

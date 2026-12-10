@@ -755,3 +755,7 @@
 1091	Page images are not possible: the PDF library PDFium is missing.
 1092	Sender list saved – the naming template was not, it is invalid: {0}
 1093	Applies to this run: {0} files, one request per file.
+1094	The document reading program ({0}) cannot be started: {1}
+1095	The file cannot be read: reading it needs too much memory (over {0}).
+1096	The file cannot be read: reading it takes too long (over {0} s).
+1097	The file cannot be read: too large, too complex or damaged.

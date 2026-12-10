@@ -1077,3 +1077,7 @@
 1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.
 1092	Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}
 1093	Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.
+1094	Das Programm zum Lesen von Dokumenten ({0}) lässt sich nicht starten: {1}
+1095	Die Datei lässt sich nicht lesen: das Lesen braucht zu viel Speicher (über {0}).
+1096	Die Datei lässt sich nicht lesen: das Lesen dauert zu lange (über {0} s).
+1097	Die Datei lässt sich nicht lesen: zu groß, zu aufwendig oder beschädigt.

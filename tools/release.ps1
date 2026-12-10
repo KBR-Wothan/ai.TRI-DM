@@ -71,6 +71,8 @@ $readme = [regex]::Replace($readme, '\]\(([^)\s#]+)(#[^)\s]*)?\)', [Text.Regular
 # Eine neue Fremdbibliothek (auch eine, die ein Paket nebenbei mitbringt) bricht den Bau ab, bis sie dort mit Lizenz eingetragen ist.
 $ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Ki.dll', 'Aitri.Documents.dll', 'Aitri.Platform.Windows.dll', 'ai.TRI.deps.json',
     'ai.TRI.runtimeconfig.json',
+    # Leseprozess (Dokumente werden in einem eigenen Prozess gelesen)
+    'aitri-docreader.exe', 'aitri-docreader.dll', 'aitri-docreader.deps.json', 'aitri-docreader.runtimeconfig.json',
     'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md'
 $noticesText = [IO.File]::ReadAllText((Join-Path $out 'THIRD-PARTY-NOTICES.md'), $utf8)
 $unlisted = @(foreach ($file in Get-ChildItem $out -Recurse -File) {

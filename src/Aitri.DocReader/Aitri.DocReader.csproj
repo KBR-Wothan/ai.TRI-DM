@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Leseprozess: ai.TRI liest Dokumente in diesem eigenen Prozess (Speicher- und Zeitgrenze, ein Absturz trifft nur ihn). Liegt neben ai.TRI.exe. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aitri-docreader</AssemblyName>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Der GC richtet seine Grenze nach der Speichergrenze des Job Objects (sonst 75 % davon) und meldete "zu wenig Speicher", bevor der
+         Job es tut. Mit 99 % (100 nimmt der GC nicht an) erreicht der Prozess die Grenze des Jobs: der meldet sie, ai.TRI beendet ihn. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimitPercent" Value="99" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Documents\Aitri.Documents.csproj" />
+    <ProjectReference Include="..\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
+  </ItemGroup>
+</Project>

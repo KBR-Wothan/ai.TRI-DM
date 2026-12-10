@@ -176,6 +176,7 @@ namespace Aitri.Tests
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
         public ISecretStore Secrets { get; } = new MemorySecretStore();
+        public IProcessLauncher Processes { get; } = new WinProcessLauncher();
 
         string Real(string path)
         {

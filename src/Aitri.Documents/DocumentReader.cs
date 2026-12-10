@@ -16,7 +16,9 @@ namespace Aitri
     /// docx/xlsx/pptx mit dem Open XML SDK, txt/md/csv mit <see cref="EncodingDetector"/>, png/jpg mit Skia. Die Datei wird nur über
     /// <see cref="IFileSystem.OpenRead"/> geöffnet, ganz (höchstens <see cref="MaxFileBytes"/>; Textdateien nur so weit wie nötig) in den
     /// Speicher gelesen und gleich wieder geschlossen – die Bibliotheken arbeiten danach nur noch auf der Kopie. Speicher und Arbeit sind
-    /// auch bei präparierten Dateien begrenzt (Zip- und Kompressionsbomben, riesige Seiten, Seitenbäume und Bilder). Plattformneutral.
+    /// auch bei präparierten Dateien begrenzt (Zip- und Kompressionsbomben, riesige Seiten, Seitenbäume und Bilder), damit der Normalfall
+    /// klein und schnell bleibt. ai.TRI selbst liest damit nur im Leseprozess (<see cref="IsolatedDocumentReader"/>, der auch Abstürze,
+    /// Speicher- und Zeitgrenzen abfängt, die diese Grenzen nicht abdecken). Plattformneutral.
     /// </summary>
     public sealed partial class DocumentReader(IFileSystem fs) : IDocumentReader
     {
@@ -44,11 +46,19 @@ namespace Aitri
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(maxPages, 1);
             ArgumentOutOfRangeException.ThrowIfNegative(maxChars);
+            if (WithoutReading(path, imagesIfNoText) is { } nothing) return nothing;
             Kind kind = KindOf(path);
             ct.ThrowIfCancellationRequested();
             // Ein Abbruch wirkt sofort, auch wenn eine Bibliothek gerade rechnet; das Lesen im Hintergrund endet an der nächsten Prüfstelle.
             return await Task.Run(() => Read(path, kind, maxPages, maxChars, imagesIfNoText, ct), ct).WaitAsync(ct).ConfigureAwait(false);
         }
+
+        /// <summary>
+        /// Was sich ohne Lesen sagen lässt: unbekannter Dateityp → <see cref="FsException"/>; ein Bild ohne Wunsch nach Bildern → der leere
+        /// Inhalt (nichts zu liefern, nichts zu lesen); sonst null (die Datei muss gelesen werden).
+        /// </summary>
+        internal static DocumentContent? WithoutReading(string path, bool images)
+            => KindOf(path) == Kind.Image && !images ? new DocumentContent("", [], 1, true) : null;
 
         static Kind KindOf(string path)
         {
@@ -75,8 +85,6 @@ namespace Aitri
                 byte[] head = Load(path, Math.Min(MaxFileBytes, maxChars * 4L + 4), true, ct);
                 return new DocumentContent(Truncate(Decode(head), maxChars), [], 1, false);
             }
-            // ein Bild ohne Wunsch nach Bildern: nichts zu liefern, nichts zu lesen
-            if (kind == Kind.Image && !images) return new DocumentContent("", [], 1, true);
             byte[] data = Load(path, MaxFileBytes, false, ct);
             try
             {
@@ -195,14 +203,38 @@ namespace Aitri
                 SKSizeI s = codec.GetScaledDimensions(k / 8f);
                 if (Math.Max(s.Width, s.Height) >= MaxImageSide) { size = s; break; }
             }
-            // Grenze für das, was wirklich dekodiert wird (große Kamerafotos passen verkleinert)
-            if ((long)size.Width * size.Height > MaxImagePixels)
+            // Grenze für das, was wirklich dekodiert wird (große Kamerafotos passen verkleinert). Nur ein JPEG, das Zeile für Zeile
+            // dekodiert wird (sequenziell), braucht verkleinert weniger Speicher; ein progressives legt libjpeg vorher ganz an (alle
+            // Koeffizienten, 600 Byte mit 20000 × 20000 → 1,2 GB): dort zählt die Originalgröße
+            SKSizeI counted = IsSequentialJpeg(data) ? size : info.Size;
+            if ((long)counted.Width * counted.Height > MaxImagePixels)
                 throw new FsException(FsError.Other, path, L.F("Bild zu groß zum Lesen ({0} × {1} Bildpunkte)", info.Width, info.Height));
             ct.ThrowIfCancellationRequested();
             using var bitmap = new SKBitmap(new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
             SKCodecResult r = codec.GetPixels(bitmap.Info, bitmap.GetPixels());
             if (r is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) throw new InvalidDataException(r.ToString());
             return ToPng(bitmap, codec.EncodedOrigin);
+        }
+
+        /// <summary>
+        /// Ein JPEG, dessen erster Bildkopf (SOF) sequenziell mit Huffman-Kodierung ist (SOF0 Baseline, SOF1 Extended) – nur dann dekodiert
+        /// libjpeg verkleinert Zeile für Zeile. Alles andere (progressiv, verlustfrei, arithmetisch, kein JPEG, nicht lesbar): false.
+        /// </summary>
+        internal static bool IsSequentialJpeg(ReadOnlySpan<byte> d)
+        {
+            if (d.Length < 4 || d[0] != 0xFF || d[1] != 0xD8) return false;
+            int i = 2;
+            while (i + 3 < d.Length)
+            {
+                if (d[i] != 0xFF) return false;
+                int marker = d[i + 1];
+                if (marker == 0xFF) { i++; continue; }   // Füllbyte
+                if (marker is 0x01 or >= 0xD0 and <= 0xD7) { i += 2; continue; }   // ohne Länge
+                if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC)) return marker is 0xC0 or 0xC1;
+                if (marker is 0xD9 or 0xDA) return false;   // Ende oder Bilddaten vor dem Bildkopf
+                i += 2 + (d[i + 2] << 8 | d[i + 3]);
+            }
+            return false;
         }
 
         /// <summary>
