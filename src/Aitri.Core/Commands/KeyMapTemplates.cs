@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Die mitgelieferten Tastenbelegungen. "commander": Standard unter Windows (F-Tasten, Strg). "mac": Cmd-Kürzel, keine F-Tasten,
+    /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
+    /// Befehlszeile, von der Oberfläche ausgelöst).
+    /// <para>
+    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+Y/E/F/Z, Cmd+Alt+Y, Cmd+Umschalt+R.
+    /// </para>
+    /// </summary>
+    public static class KeyMapTemplates
+    {
+        public const string Commander = "commander";
+        public const string Mac = "mac";
+        public static readonly string[] Names = { Commander, Mac };
+
+        // Tabellen als @"…": technische Angaben, die tools\lang.ps1 nicht als zu übersetzenden Text sammeln soll.
+        // Je Zeile: Befehl, dann die Tasten durch Komma getrennt.
+        const string CommanderTable = @"
+nav.open            Enter
+nav.parent          Back, Ctrl+PageUp
+nav.root            Ctrl+OemPipe
+nav.back            Alt+Left
+nav.forward         Alt+Right
+nav.refresh         Ctrl+R
+nav.drivesLeft      Alt+F1
+nav.drivesRight     Alt+F2
+nav.quickJump       Ctrl+G
+nav.favorites       Ctrl+D
+nav.favorite1       Alt+D1
+nav.favorite2       Alt+D2
+nav.favorite3       Alt+D3
+nav.favorite4       Alt+D4
+nav.favorite5       Alt+D5
+nav.favorite6       Alt+D6
+nav.favorite7       Alt+D7
+nav.favorite8       Alt+D8
+nav.favorite9       Alt+D9
+nav.openInLeft      Ctrl+Left
+nav.openInRight     Ctrl+Right
+nav.editPath        Ctrl+L
+panel.switch        Tab
+panel.swap          Ctrl+U
+tab.new             Ctrl+T
+tab.close           Ctrl+W
+tab.next            Ctrl+Tab
+tab.prev            Ctrl+Shift+Tab
+view.hidden         Ctrl+H
+view.sortName       Ctrl+F3
+view.sortExt        Ctrl+F4
+view.sortDate       Ctrl+F5
+view.sortSize       Ctrl+F6
+sel.toggle          Insert, Space
+sel.pattern         Add
+sel.unpattern       Subtract
+sel.invert          Multiply
+sel.all             Ctrl+A
+sel.none            Ctrl+Shift+A
+cmdline.focus       Ctrl+K
+cmdline.insertName  Ctrl+Enter
+cmdline.insertPath  Ctrl+Shift+Enter
+app.palette         Ctrl+P
+app.settings        Ctrl+OemComma
+app.queue           Ctrl+J
+app.quit            Alt+F4
+file.copy           F5
+file.move           F6
+file.delete         F8, Delete
+file.deletePermanent Shift+F8, Shift+Delete
+file.mkdir          F7
+file.newFile        Shift+F4
+file.rename         F2, Shift+F6
+";
+
+        // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
+        // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren. Strg+←/→ (Mission Control) und Cmd+H/M (System) sind gemieden.
+        const string MacTable = @"
+nav.open            Meta+Down, Meta+O
+nav.parent          Meta+Up, Back
+nav.root            Meta+OemPipe
+nav.back            Meta+OemOpenBrackets
+nav.forward         Meta+OemCloseBrackets
+nav.refresh         Meta+Alt+R
+nav.drivesLeft      Meta+Alt+Left
+nav.drivesRight     Meta+Alt+Right
+nav.quickJump       Meta+G
+nav.favorites       Meta+D
+nav.favorite1       Meta+Alt+D1
+nav.favorite2       Meta+Alt+D2
+nav.favorite3       Meta+Alt+D3
+nav.favorite4       Meta+Alt+D4
+nav.favorite5       Meta+Alt+D5
+nav.favorite6       Meta+Alt+D6
+nav.favorite7       Meta+Alt+D7
+nav.favorite8       Meta+Alt+D8
+nav.favorite9       Meta+Alt+D9
+nav.openInLeft      Meta+Left
+nav.openInRight     Meta+Right
+nav.editPath        Meta+L
+panel.switch        Tab
+panel.swap          Meta+U
+tab.new             Meta+T
+tab.close           Meta+W
+tab.next            Meta+Shift+OemCloseBrackets, Ctrl+Tab
+tab.prev            Meta+Shift+OemOpenBrackets, Ctrl+Shift+Tab
+view.hidden         Meta+Shift+OemPeriod
+view.sortName       Ctrl+Alt+Meta+D1
+view.sortExt        Ctrl+Alt+Meta+D2
+view.sortDate       Ctrl+Alt+Meta+D5
+view.sortSize       Ctrl+Alt+Meta+D6
+sel.toggle          Space, Meta+Shift+Space
+sel.pattern         Add, Meta+Alt+OemPlus
+sel.unpattern       Subtract, Meta+Alt+OemMinus
+sel.invert          Multiply, Meta+Shift+I
+sel.all             Meta+A
+sel.none            Meta+Alt+A
+cmdline.focus       Meta+K
+cmdline.insertName  Meta+Enter
+cmdline.insertPath  Meta+Shift+Enter
+app.palette         Meta+Shift+P
+app.settings        Meta+OemComma
+app.queue           Meta+J
+app.quit            Meta+Q
+file.copy           Meta+Shift+C
+file.move           Meta+Shift+M
+file.delete         Meta+Back
+file.deletePermanent Meta+Alt+Back
+file.mkdir          Meta+Shift+N
+file.newFile        Meta+Alt+N
+file.rename         Enter, Meta+R
+";
+
+        static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);
+        static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> MacMap = ParseTable(MacTable);
+
+        /// <summary>Belegung einer Vorlage (Befehl → Tasten); wirft <see cref="ArgumentException"/> bei unbekanntem Namen.</summary>
+        public static IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> Get(string name) => name switch
+        {
+            Commander => CommanderMap,
+            Mac => MacMap,
+            _ => throw new ArgumentException(L.F("Unbekannte Vorlage für die Tastenbelegung: {0}", name), nameof(name)),
+        };
+
+        /// <summary>Zusätzlich zu <see cref="KeyMap.Reserved"/> reservierte Tasten einer Vorlage (Mac: Cmd+1 … Cmd+3 für die Bereiche).</summary>
+        internal static IReadOnlyList<KeyChord> ExtraReserved(string name) => name == Mac
+            ? new[] { new KeyChord(Mods.Meta, "D1"), new KeyChord(Mods.Meta, "D2"), new KeyChord(Mods.Meta, "D3") }
+            : Array.Empty<KeyChord>();
+
+        static IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> ParseTable(string table)
+        {
+            var d = new Dictionary<string, IReadOnlyList<KeyChord>>(StringComparer.Ordinal);
+            foreach (string raw in table.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                int sp = line.IndexOf(' ');
+                string id = line.Substring(0, sp);
+                var chords = new List<KeyChord>();
+                foreach (string k in line.Substring(sp + 1).Split(','))
+                    chords.Add(KeyChord.Parse(k.Trim()));
+                d.Add(id, chords.ToArray());
+            }
+            return d;
+        }
+    }
+}

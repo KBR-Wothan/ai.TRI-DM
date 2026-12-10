@@ -1,0 +1,136 @@
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using Avalonia.Input;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Leitet Tastendrücke und Texteingaben des Hauptfensters weiter. Reihenfolge: hat ein Dialog oder eine Texteingabe die
+    /// Tastatur (<see cref="IsBypassed"/>), bleibt alles unangetastet; sonst zuerst das Lostippen (<see cref="TypeAhead"/>),
+    /// dann die Tastenbelegung (<see cref="KeyMap.Lookup"/> → <see cref="CommandRegistry.ExecuteAsync"/>). Der
+    /// <see cref="CommandContext"/> wird je Tastendruck frisch erzeugt. Läuft auf dem UI-Thread.
+    /// <para>
+    /// Jede Taste wirkt genau einmal: Leertaste und Ziffernblock + - * kommen als Tastendruck und danach noch als Text. Hat ein
+    /// Tastendruck, der Text erzeugt, etwas bewirkt (auch eine belegte Taste, deren Befehl gerade nicht verfügbar ist), wird der Text
+    /// derselben Taste verschluckt – auch wenn der Befehl inzwischen ein Textfeld geöffnet hat (Num+ → Musterabfrage). Der nächste
+    /// Tastendruck hebt das wieder auf; Tasten ohne Text (Tab, F-Tasten, Strg+…) verschlucken nichts.
+    /// </para>
+    /// </summary>
+    public sealed class KeyRouter
+    {
+        const string ParentCommand = "nav.parent";
+
+        readonly CommandRegistry _commands;
+        readonly Func<CommandContext> _ctx;
+        bool _swallowText;   // der letzte Tastendruck hat gewirkt; sein Text darf nicht noch einmal wirken
+        Mods _textMods;      // Umschalttasten des letzten Tastendrucks, für den Text, der ihm folgt
+
+        public KeyRouter(CommandRegistry r, KeyMap k, Func<CommandContext> ctx)
+        {
+            _commands = r;
+            Keys = k;
+            _ctx = ctx;
+        }
+
+        /// <summary>Die geltende Tastenbelegung (das Tastenbelegungsfenster kann eine neue setzen).</summary>
+        public KeyMap Keys { get; set; }
+
+        /// <summary>True, solange ein Dialog oder ein Textfeld die Tastatur hat; dann reicht der Router nichts weiter.</summary>
+        public Func<bool>? IsBypassed { get; set; }
+
+        /// <summary>Nach einer Wirkung: Lostippen hat die Ansicht geändert, oder ein Befehl ist fertig (auch ein nicht verfügbarer).</summary>
+        public event Action? Acted;
+
+        /// <summary>True = die Taste ist erledigt (die Oberfläche markiert das Ereignis als behandelt).</summary>
+        public bool HandleKeyDown(KeyEventArgs e)
+        {
+            _swallowText = false;
+            _textMods = AvaloniaKeys.ToMods(e.KeyModifiers);
+            if (Bypassed) return false;
+            if (AvaloniaKeys.ToChord(e) is not { } chord) return false;
+
+            bool text = MayProduceText(e, chord);
+            CommandContext c = _ctx();
+            switch (TypeAhead.Handle(c.Ws.Active.Active.View, chord, null))
+            {
+                case TypeAheadResult.None:
+                    break;
+                case TypeAheadResult.GoParent:
+                    Run(ParentCommand, c);
+                    return Consumed(text);
+                default:
+                    Acted?.Invoke();
+                    return Consumed(text);
+            }
+
+            string? id = Keys.Lookup(chord);
+            if (id == null) return false;
+            // die Taste gehört dem Befehl, auch wenn er gerade nicht verfügbar ist (sonst landete z. B. Num + im Filter)
+            Run(id, c);
+            return Consumed(text);
+        }
+
+        /// <summary>Druckbarer Text (auch über AltGr) für das Lostippen. True = erledigt.</summary>
+        public bool HandleTextInput(string text)
+        {
+            Mods mods = _textMods;
+            _textMods = Mods.None;
+            if (string.IsNullOrEmpty(text)) return false;
+            // vor der Prüfung auf ein Textfeld: öffnet der Befehl eines Tastendrucks ein Textfeld (Num+ → Musterabfrage), gehört der
+            // Text derselben Taste nicht hinein
+            if (_swallowText)
+            {
+                _swallowText = false;
+                return true;
+            }
+            if (Bypassed) return false;
+            if (TypeAhead.Handle(_ctx().Ws.Active.Active.View, new KeyChord(mods, ""), text) == TypeAheadResult.None) return false;
+            Acted?.Invoke();
+            return true;
+        }
+
+        /// <summary>Führt einen Befehl aus, den die Oberfläche selbst auslöst (Doppelklick, F-Tasten-Leiste, Befehlspalette, Befehlszeile).</summary>
+        public void Execute(string id) => Run(id, _ctx());
+
+        bool Bypassed => IsBypassed?.Invoke() == true;
+
+        bool Consumed(bool producesText)
+        {
+            _swallowText = producesText;
+            return true;
+        }
+
+        /// <summary>
+        /// Folgt diesem Tastendruck noch ein Text? Meldet die Plattform den Text der Taste, gilt der; sonst: ohne Strg/Alt/Cmd erzeugen
+        /// Buchstaben, Ziffern, Leertaste, Satzzeichen und Ziffernblock + - * Text.
+        /// </summary>
+        static bool MayProduceText(KeyEventArgs e, KeyChord chord)
+        {
+            if (e.KeyText != null)
+            {
+                foreach (char ch in e.KeyText) if (char.IsControl(ch)) return false;
+                return e.KeyText.Length > 0;
+            }
+            if ((chord.Mods & (Mods.Ctrl | Mods.Alt | Mods.Meta)) != 0) return false;
+            return e.Key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or Key.Space or Key.Add or Key.Subtract or Key.Multiply
+                or Key.OemPipe or Key.OemComma or Key.OemPeriod or Key.OemPlus or Key.OemMinus or Key.OemOpenBrackets or Key.OemCloseBrackets;
+        }
+
+        void Run(string id, CommandContext c) => _ = RunAsync(id, c);
+
+        async Task RunAsync(string id, CommandContext c)
+        {
+            try
+            {
+                await _commands.ExecuteAsync(id, c);
+                Acted?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                // ExecuteAsync meldet Fehler des Befehls selbst; was sonst scheitert, darf nicht unbeobachtet verloren gehen
+                Trace.TraceError("KeyRouter: " + id + " warf " + ex);
+            }
+        }
+    }
+}

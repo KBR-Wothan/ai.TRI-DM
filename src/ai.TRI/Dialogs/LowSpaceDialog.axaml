@@ -1,0 +1,20 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.LowSpaceDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="520">
+  <!-- Rückfrage eines Auftrags vor dem Start: am Ziel ist zu wenig Platz. Standard: nicht beginnen -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="MessageBlock" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="StartButton" MinWidth="120" Content="{l:Tr 'Trotzdem _beginnen'}" />
+        <Button x:Name="DontStartButton" MinWidth="120" IsDefault="True" Content="{l:Tr '_Nicht beginnen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: nicht beginnen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

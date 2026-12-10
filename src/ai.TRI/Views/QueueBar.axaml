@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             x:Class="Aitri.Views.QueueBar"
+             IsVisible="False"
+             KeyboardNavigation.TabNavigation="Cycle"
+             AutomationProperties.Name="{l:Tr 'Aufträge'}">
+  <UserControl.Styles>
+    <Style Selector="Button#Header">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+    <Style Selector="Border.jobrow">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="{DynamicResource AitriPanelBackground}" />
+    </Style>
+    <Style Selector="Border.jobrow Button">
+      <Setter Property="Padding" Value="10,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Border.jobrow TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+    <Style Selector="Border.jobrow TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+    </Style>
+    <Style Selector="Border.jobrow TextBlock.error">
+      <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- schmaler Balken (Gesamtfortschritt, Geschwindigkeit, Restzeit); Klick oder Strg+J klappt die Liste der Aufträge darüber aus -->
+  <Border Background="{DynamicResource AitriTitleBarBackground}" BorderBrush="{DynamicResource AitriPanelBorderBrush}" BorderThickness="0,1,0,0">
+    <DockPanel>
+      <Button x:Name="Header" DockPanel.Dock="Bottom" Focusable="False">
+        <DockPanel>
+          <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" Text="▴" />
+          <ProgressBar x:Name="Overall" DockPanel.Dock="Left" Width="160" MinWidth="0" Height="6" MinHeight="0"
+                       Minimum="0" Maximum="1" VerticalAlignment="Center" />
+          <TextBlock x:Name="SummaryBlock" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Button>
+      <ScrollViewer x:Name="ListScroll" MaxHeight="280" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Rows" Spacing="4" Margin="6,6,6,2" />
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

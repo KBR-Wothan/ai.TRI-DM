@@ -1,0 +1,9 @@
+namespace Aitri
+{
+    /// <summary>Alles Plattformabhängige, das die Oberfläche braucht. Die Fassung für ein Betriebssystem liegt in einem eigenen Projekt.</summary>
+    public interface IPlatform
+    {
+        IFileSystem Fs { get; }
+        IShell Shell { get; }
+    }
+}

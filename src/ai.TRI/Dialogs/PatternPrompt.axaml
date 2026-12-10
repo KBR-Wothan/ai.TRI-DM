@@ -1,0 +1,16 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.PatternPrompt"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="440">
+  <!-- Num+ / Num−: Muster abfragen; Enter wendet an, Esc bricht ab -->
+  <Border Classes="overlay" Padding="12,10">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" />
+      <TextBox x:Name="Pattern" AutomationProperties.Name="{l:Tr 'Muster'}" />
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Mehrere Muster mit ; trennen, z. B. *.pdf;*.docx. Eingabe: anwenden · Esc: abbrechen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

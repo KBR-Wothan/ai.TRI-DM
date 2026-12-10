@@ -1,0 +1,593 @@
+1	ai.TRI DATAmanager
+2	de
+3	en
+4	Deutsch
+5	English
+6	lang.
+7	.txt
+8	Kopieren
+9	windows
+10	Nicht (mehr) vorhanden
+11	Zugriff verweigert (fehlende Berechtigung oder schreibgeschützt)
+12	Ziel liegt auf einem anderen Laufwerk
+13	Datenträger ist schreibgeschützt
+14	Wird gerade von einem anderen Programm oder Benutzer verwendet
+15	Netzwerkpfad nicht erreichbar
+16	Am Ziel existiert bereits ein Element mit diesem Namen
+17	Zu wenig freier Speicherplatz
+18	Name ist auf diesem Dateisystem nicht zulässig
+19	Ordner ist nicht leer
+20	Pfad ist zu lang
+21	Anmeldung fehlgeschlagen (Benutzername/Kennwort)
+22	 (Code 
+23	kernel32.dll
+24	CON
+25	PRN
+26	AUX
+27	NUL
+28	COM
+29	LPT
+30	Der Name darf nicht leer sein
+31	Der Name ist zu lang (höchstens 255 Zeichen)
+32	Der Name darf keine Steuerzeichen enthalten
+33	Der Name darf das Zeichen {0} nicht enthalten
+34	Der Name darf nicht mit einem Leerzeichen oder Punkt enden
+35	„{0}“ ist ein reservierter Name von Windows
+36	Bilddaten passen nicht zur Größe
+37	IHDR
+38	IDAT
+39	IEND
+40	43826d1e-e718-42ee-bc55-a1e261c37bfe
+41	shell32.dll
+42	bcc18b79-ba16-442f-80c4-8a59c30c463b
+43	gdi32.dll
+44	.exe
+45	.lnk
+46	.ico
+47	rstrtmgr.dll
+48	947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8
+49	3AD05575-8857-4850-9277-11B85BDB8E09
+50	Für diesen Ort gibt es keinen Papierkorb
+51	Konnte nicht in den Papierkorb verschoben werden
+52	Microsoft
+53	WindowsApps
+54	wt.exe
+55	 cmd /k 
+56	cmd.exe
+57	DirWatcher: Handler warf 
+58	Passt nicht in den Papierkorb – bitte endgültig löschen, wenn gewollt.
+59	NukeOnDelete
+60	MaxCapacity
+61	NoRecycleFiles
+62	KB
+63	MB
+64	GB
+65	TB
+66	PB
+67	EB
+68	dd.MM.yyyy HH:mm
+69	yyyy-MM-dd HH:mm
+70	Befehl {0} ist schon registriert.
+71	Befehl 
+72	: Prüfung warf 
+73	 warf 
+74	Navigation
+75	Panel
+76	Tabs
+77	Ansicht
+78	Markierung
+79	Befehlszeile
+80	Programm
+81	Favorit 1
+82	Favorit 2
+83	Favorit 3
+84	Favorit 4
+85	Favorit 5
+86	Favorit 6
+87	Favorit 7
+88	Favorit 8
+89	Favorit 9
+90	nav.open
+91	Öffnen
+92	nav.parent
+93	Übergeordneter Ordner
+94	nav.root
+95	Zur Wurzel
+96	nav.back
+97	Zurück
+98	nav.forward
+99	Vor
+100	nav.refresh
+101	Neu laden
+102	nav.drivesLeft
+103	Laufwerk links
+104	nav.drivesRight
+105	Laufwerk rechts
+106	nav.quickJump
+107	Schnellsprung
+108	nav.favorites
+109	Favoriten bearbeiten
+110	nav.favorite
+111	nav.openInLeft
+112	Im linken Panel öffnen
+113	nav.openInRight
+114	Im rechten Panel öffnen
+115	nav.editPath
+116	Pfad eingeben
+117	history.clear
+118	Besuchsverlauf löschen
+119	Besuchsverlauf gelöscht
+120	panel.switch
+121	Panel wechseln
+122	panel.swap
+123	Seiten tauschen
+124	tab.new
+125	Neuer Tab
+126	tab.close
+127	Tab schließen
+128	tab.next
+129	Nächster Tab
+130	tab.prev
+131	Voriger Tab
+132	view.hidden
+133	Versteckte Dateien ein/aus
+134	view.sortName
+135	Nach Name sortieren
+136	view.sortExt
+137	Nach Endung sortieren
+138	view.sortDate
+139	Nach Datum sortieren
+140	view.sortSize
+141	Nach Größe sortieren
+142	view.columns
+143	Spalten wählen
+144	sel.toggle
+145	Markieren
+146	sel.pattern
+147	Nach Muster markieren
+148	sel.unpattern
+150	sel.invert
+151	Markierung umkehren
+152	sel.all
+153	Alles markieren
+154	sel.none
+155	Nichts markieren
+156	cmdline.focus
+157	cmdline.insertName
+158	Namen in Befehlszeile
+159	cmdline.insertPath
+160	Pfad in Befehlszeile
+161	app.palette
+162	Befehlspalette
+163	app.settings
+164	Einstellungen
+165	app.keymap
+166	Tastenbelegung
+167	app.queue
+168	Aufträge anzeigen
+169	app.quit
+170	Beenden
+171	Ctrl
+172	Alt
+173	Shift
+174	Meta
+175	Ungültige Tastenangabe: {0}
+176	Cmd
+177	Strg
+178	Umschalt
+179	Win
+180	Leere Taste
+181	{0} ist für die Bereichsumschaltung reserviert.
+182	template
+183	overrides
+184	Die Tastenbelegung ist kein JSON-Objekt.
+185	commander
+186	mac
+187	Unbekannte Vorlage für die Tastenbelegung: {0}
+188	Enter
+189	Eingabe
+190	Back
+191	Rücktaste
+192	Tab
+193	Space
+194	Leertaste
+195	Insert
+196	Einfg
+197	Ins
+198	Delete
+199	Entf
+200	Left
+201	Right
+202	Up
+203	Down
+204	PageUp
+205	Bild↑
+206	PageDown
+207	Bild↓
+208	Home
+209	Pos1
+210	End
+211	Ende
+212	Add
+213	Num +
+214	Subtract
+215	Num -
+216	Multiply
+217	Num *
+218	OemPipe
+219	OemComma
+220	OemPeriod
+221	OemPlus
+222	OemMinus
+223	OemOpenBrackets
+224	OemCloseBrackets
+225	Escape
+226	Esc
+227	PanelTab: Visited-Handler warf 
+228	PanelTab: Ordnerüberwachung warf 
+229	PanelTab: Changed-Handler warf 
+230	Markierung aufheben
+231	name
+232	ext
+233	size
+234	modified
+235	files
+236	ai.TRI
+237	portable.txt
+238	Der Programmordner ist nicht beschreibbar (portable.txt ist vorhanden). Einstellungen werden nicht gespeichert: {0}
+239	Der Einstellungsordner ist nicht beschreibbar. Einstellungen werden nicht gespeichert: {0}
+240	settings.json
+241	session.json
+242	keys.json
+243	favorites.json
+244	visits.json
+245	null
+246	.tmp
+247	.defekt.json
+248	Kopieren nach {0}
+249	Ordnerverknüpfung wird nicht mitkopiert
+250	.aitri-part
+251	Prüfsumme stimmt nicht
+252	Unvollständige Kopie konnte nicht entfernt werden: {0}
+253	JobErrors: WhoLocks warf 
+254	Der Auftrag wurde schon eingereiht.
+255	JobQueue: Changed-Handler warf 
+257	Ein Laufwerk kann nicht als Ganzes kopiert werden.
+258	Ein Ordner kann nicht in sich selbst kopiert werden.
+259	Quelle und Ziel müssen vollständige Pfade sein.
+260	Dateien
+261	Aufträge
+262	file.copy
+263	file.move
+264	Verschieben
+265	file.delete
+266	In den Papierkorb
+267	file.deletePermanent
+268	Endgültig löschen
+269	file.mkdir
+270	Neuer Ordner
+271	file.newFile
+272	Neue Datei
+273	file.rename
+274	Umbenennen
+275	file.openDefault
+276	Mit Standardprogramm öffnen
+277	queue.pauseAll
+278	Alle anhalten
+279	queue.resumeAll
+280	Alle fortsetzen
+281	queue.cancelAll
+282	Alle abbrechen
+283	cmdline.run
+284	Befehl ausführen
+285	Ordnerverknüpfung wird über Laufwerke nicht verschoben
+286	Ordnerverknüpfung wird nicht mitverschoben
+287	{0} Elemente
+288	Endgültig löschen: {0}
+289	In den Papierkorb: {0}
+290	Zu löschende Pfade müssen vollständig sein.
+291	Ein Laufwerk kann nicht als Ganzes gelöscht werden.
+292	Ein Laufwerk kann nicht umbenannt werden.
+293	Bitte nur einen Namen angeben, keinen Pfad.
+294	„{0}“ gibt es hier schon.
+295	Verschieben nach {0}
+296	Die Kopie am Ziel ist nicht vollständig – die Quelle bleibt erhalten.
+297	Die Quelle hat sich während des Verschiebens geändert – sie bleibt erhalten.
+298	Ein Laufwerk kann nicht als Ganzes verschoben werden.
+299	Ein Ordner kann nicht in sich selbst verschoben werden.
+300	Quelle und Ziel sind derselbe Ordner.
+301	Ziel und Quelle sind dieselbe Datei – die Quelle bleibt erhalten.
+303	Speichern von 
+304	 scheiterte: 
+305	KeyRouter: 
+306	error
+307	Aufträge laufen – abbrechen und beenden?
+308	Abbrechen und _beenden
+309	_Weiterlaufen lassen
+310	Aufträge werden abgebrochen …
+311	Beenden: 
+312	--selftest
+313	start
+314	Unbekannter Selbsttest: {0}
+315	out
+316	limit
+317	Unbekannte Angabe: {0}
+318	{0}={1}ms {2}ms {3}
+319	ok
+320	ZU LANGSAM
+321	Dieses Betriebssystem wird noch nicht unterstützt.
+322	active
+323	Wird gelesen …
+324	Filter: {0}
+325	Linkes Panel
+326	Rechtes Panel
+327	Meldungen
+328	Startup: Prüfung von 
+329	created
+330	attributes
+331	Name
+332	Endung
+333	Größe
+334	Geändert
+335	Erstellt
+336	Attribute
+337	<Ordner>
+338	exe
+339	lnk
+340	ico
+341	IconCache: 
+342	IconCache: Bild von 
+343	 nicht lesbar: 
+344	{0} von {1} markiert, {2}
+345	PanelStatus: FreeSpace(
+346	{0} frei
+347	selected
+348	segment
+349	drop
+350	Ordner auf dieser Ebene
+351	PathBar: 
+353	… und {0} weitere
+354	(keine Ordner)
+355	PathBar: Vorschläge für 
+356	completion
+357	tab
+358	panelActive
+359	Weiter warten
+360	Abbrechen
+361	Antwortet nicht
+362	*,Auto,Auto
+363	muted
+364	DriveMenu: 
+365	nicht bereit
+366	Netzlaufwerke
+367	(keine Laufwerke)
+368	Favoriten
+369	*,Auto
+370	pickrow
+371	pickinfo
+372	Noch keine Ordner besucht
+373	Keine Treffer
+374	22,*,Auto
+375	Die Favoriten konnten nicht gespeichert werden: {0}
+376	Markieren nach Muster
+377	Markierung nach Muster aufheben
+378	CommandLine: 
+379	key
+380	fkey
+381	Befehl suchen …
+382	Befehl suchen
+383	Kein passender Befehl
+384	Laufwerk wählen
+385	_Aktuellen Ordner hinzufügen
+386	_Entfernen
+387	Nach _oben
+388	Nach _unten
+389	_Name:
+390	_Pfad:
+391	_Taste:
+392	OK
+393	Muster
+394	Mehrere Muster mit ; trennen, z. B. *.pdf;*.docx. Eingabe: anwenden · Esc: abbrechen
+395	Teile des Ordnernamens tippen …
+396	Ordner suchen
+397	Eingabe: wechseln · Entf: aus dem Verlauf entfernen · Esc: schließen
+398	F-Tasten-Leiste
+399	invalid
+400	inlinerename
+401	Neuer Name
+402	overlay
+403	InlineRename: 
+404	leer lassen: freier Name wie „Name (2)“
+405	{0}: Konflikt
+406	Quelle und Ziel sind dieselbe Datei – überschreiben geht nicht, nur überspringen oder unter neuem Namen kopieren.
+407	„{0}“ gibt es am Ziel schon.
+408	Ordner
+409	newer
+410	„{0}“ ({1}) nach:
+411	{0} Dateien/Ordner ({1}) nach:
+412	CopyDialog: Größe: 
+413	Bitte einen Zielordner angeben.
+414	CopyDialog: Vorschläge für 
+415	Kein Papierkorb
+419	_Endgültig löschen
+420	_Ja, endgültig löschen
+421	danger
+422	_Nein
+424	In den _Papierkorb
+425	{0}: Fehler
+426	Verwendet von: {0}
+427	{0}: zu wenig Platz
+428	Am Ziel fehlen {0}. Trotzdem beginnen?
+429	Keine Aufträge.
+430	aitri-panel-paths
+431	DragDropHandler: 
+432	UiJobPrompt: 
+433	Die Einstellungen konnten nicht gespeichert werden: {0}
+434	QueueBar: 
+435	{0} Aufträge beendet
+436	{0} mit Problemen
+437	{0} Aufträge
+438	noch {0}
+439	wartet auf Antwort
+440	angehalten
+441	Wartet
+442	Läuft
+443	Angehalten
+444	Fertig
+445	Fertig mit Problemen
+446	Fehlgeschlagen
+447	Abgebrochen
+448	Antworten
+449	Anhalten
+450	Ausblenden
+451	Auto,*
+452	jobrow
+453	Fortsetzen
+454	{0} von {1} Dateien · {2} von {3}
+455	Quelle:
+456	neuer
+457	Ziel:
+458	Überschreiben lässt sich nicht rückgängig machen.
+459	Für _alle weiteren dieses Auftrags
+460	Umbenennen (_R)
+461	Überschreiben (_O)
+462	_Nur wenn neuer
+463	Über_springen
+464	Eingabe: überspringen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+465	Zielordner
+466	_Prüfsumme
+467	Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)
+468	_Zeiten übernehmen
+469	_Attribute übernehmen
+470	Nur _neuere überschreiben
+471	In _Warteschlange
+472	_Sofort parallel
+473	Eingabe: in die Warteschlange · Alt+S: sofort parallel · ↓/Tab: Ordnervorschläge · Esc: abbrechen
+474	_Nicht mehr fragen
+475	_Wiederholen
+476	_Alle überspringen
+477	Auftrag a_bbrechen
+478	Eingabe: wiederholen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+479	Trotzdem _beginnen
+480	_Nicht beginnen
+481	Eingabe: nicht beginnen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+482	{0} und {1} ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.
+483	{0} und {1} ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
+484	1 Element in den Papierkorb verschieben?
+485	{0} Elemente in den Papierkorb verschieben?
+486	1 Datei
+487	{0} Dateien
+488	1 Ordner
+489	{0} Ordner
+490	{0} von 1 Datei · {1} von {2}
+491	recording
+492	Mac-tauglich
+493	Commander
+494	auch: {0}
+496	{0} entfernt.
+497	Neue Taste für „{0}“ drücken … (Esc: abbrechen)
+498	Diese Taste lässt sich nicht belegen – bitte eine andere drücken (Esc: abbrechen).
+499	{0} liegt schon auf diesem Befehl.
+500	{0} hinzugefügt.
+501	Eigene Änderungen an der Tastenbelegung verwerfen und die Vorlage „{0}“ laden?
+502	_Verwerfen und laden
+503	_Behalten
+504	Vorlage „{0}“ geladen.
+505	KeyMapWindow: Vorlage 
+506	Tastenbelegung gespeichert: {0}
+507	Die Tastenbelegung konnte nicht gespeichert werden: {0}
+508	Die Datei konnte nicht gelesen werden: {0}
+509	Die Datei enthält keine gültige Tastenbelegung: {0}
+510	Tastenbelegung geladen: {0}
+512	appearance
+513	language
+514	place
+515	theme
+516	font
+517	fontSize
+518	compact
+519	hidden
+520	confirmRecycle
+521	copyVerify
+522	copyKeepTimes
+523	copyKeepAttributes
+524	copyOnlyNewer
+525	Schriftarten: 
+526	Wie das System
+527	Hell
+528	Dunkel
+529	(Standard)
+530	portabel (neben dem Programm)
+531	APPDATA (im Benutzerprofil)
+532	Meldung zum Speichern von 
+533	Tastenbelegung (JSON)
+534	*.json
+535	application/json
+536	Tastenbelegung exportieren
+537	json
+538	Tastenbelegung importieren
+539	Nur Dateien mit einem lokalen Pfad lassen sich verwenden.
+540	Spalten
+541	_Endung
+542	_Größe
+543	Geän_dert
+544	E_rstellt
+545	_Attribute
+546	Schließen
+547	Leertaste: Spalte ein/aus · Esc: schließen
+548	_Vorlage
+549	Befehl oder Taste suchen …
+550	Befehl oder Taste suchen
+551	_Exportieren …
+552	_Importieren …
+553	Einstellung suchen …
+554	Einstellung suchen
+555	Änderungen wirken sofort und werden gleich gespeichert. Eingabe im Suchfeld: zur ersten passenden Option · Esc: schließen
+556	Keine passende Einstellung
+557	Aussehen
+558	_Thema
+559	Schri_ftart der Listen
+560	Schrift_größe der Listen
+561	_Kompakte Zeilen
+562	Sprache
+563	_Sprache der Oberfläche
+564	_Versteckte Dateien anzeigen
+565	_Rückfrage vor dem Löschen in den Papierkorb
+566	Vorgaben beim Kopieren und Verschieben
+567	Speicherort
+568	Einstellungsordner
+569	Der Ordner ist nicht beschreibbar – Einstellungen werden in dieser Sitzung nicht gespeichert.
+570	Ohne Taste wären diese Befehle nicht erreichbar, sie haben wieder die Taste der Vorlage: {0}
+571	Abgelehnt: „{0}“ steht nicht in der Befehlspalette und wäre dann über keine Taste mehr erreichbar.
+572	{0} gehört zum Lostippen im Panel und lässt sich nicht belegen – mit Strg, Alt oder Cmd geht es (Esc: abbrechen).
+573	Eigene Änderungen an der Tastenbelegung durch die Belegung aus „{0}“ ersetzen?
+574	_Ersetzen
+575	Nicht importiert – die eigenen Änderungen bleiben.
+576	KeyMapWindow: Rückfrage beim Import: 
+577	Eingabe oder Doppelklick: weitere Taste aufnehmen · Entf in der Liste oder Strg+Entf: gewählte Taste entfernen · Esc: schließen
+578	Speichern beim Beenden übersprungen: ein Schreibvorgang läuft seit über 
+579	perf
+580	first
+581	load
+582	sortName
+583	sortExt
+584	sortDate
+585	sortSize
+586	filter
+587	filterClear
+588	dir
+589	count
+590	Für den Selbsttest perf fehlt der Ordner: dir=<leerer Ordner>
+591	Kein Ordner: {0}
+592	Der Ordner ist nicht leer: {0}
+593	{0} Testdateien ließen sich nicht löschen: {1}
+594	 ok
+595	Der Testordner wurde nicht gelesen: {0}
+596	Der Testordner wurde nicht vollständig gelesen: {0} von {1} Einträgen
+597	Unvollständig – {0} lädt neu
+598	Unvollständig
+599	Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?
+600	_Trotzdem
+601	Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte) oder beschädigt und ließ sich nicht sichern. Änderungen daran werden in dieser Sitzung nicht gespeichert.
+602	.defekt-
+603	.json

@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
+        xmlns:l="using:Aitri"
+        xmlns:views="using:Aitri.Views"
+        xmlns:dialogs="using:Aitri.Dialogs"
+        x:Class="Aitri.MainWindow"
+        Width="1200" Height="760" MinWidth="640" MinHeight="400"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="32"
+        chrome:WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton"
+        Background="{DynamicResource AitriWindowBackground}">
+  <Window.Styles>
+    <Style Selector="TextBlock#MessageText">
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+    <Style Selector="TextBlock#MessageText.error">
+      <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="32,Auto,*,Auto,Auto,Auto,Auto">
+    <!-- eigene Titelleiste (zum Ziehen des Fensters); die Fensterknöpfe liegen rechts darüber -->
+    <Border x:Name="TitleBar" Grid.Row="0" Background="{DynamicResource AitriTitleBarBackground}"
+            chrome:WindowDecorationProperties.ElementRole="TitleBar">
+      <TextBlock x:Name="TitleText" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                 Foreground="{DynamicResource AitriForeground}" />
+    </Border>
+    <!-- Bereichsumschaltung (Strg+1 … Strg+3). Ein Bereich erscheint erst, wenn es ihn gibt; in Stand 1 bleibt die Zeile ausgeblendet. -->
+    <Border x:Name="AreaBar" Grid.Row="1" IsVisible="False" />
+    <Grid x:Name="PanelArea" Grid.Row="2" ColumnDefinitions="*,6,*" Margin="6,6,6,4">
+      <views:FilePanel x:Name="LeftPanel" Grid.Column="0" AutomationProperties.Name="{l:Tr 'Linkes Panel'}" />
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" Focusable="False" />
+      <views:FilePanel x:Name="RightPanel" Grid.Column="2" AutomationProperties.Name="{l:Tr 'Rechtes Panel'}" />
+    </Grid>
+    <!-- Aufträge: schmaler Balken, Klick oder Strg+J klappt die Liste aus (unsichtbar ohne Aufträge) -->
+    <views:QueueBar x:Name="Queue" Grid.Row="3" />
+    <!-- Meldungen (IUiHost.Notify) -->
+    <Border x:Name="MessageBar" Grid.Row="4" IsVisible="False" Padding="12,4"
+            AutomationProperties.Name="{l:Tr 'Meldungen'}"
+            Background="{DynamicResource AitriTitleBarBackground}">
+      <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    </Border>
+    <!-- Befehlszeile (Strg+K) und F-Tasten-Leiste -->
+    <views:CommandLine x:Name="CmdLine" Grid.Row="5" />
+    <views:FKeyBar x:Name="FKeys" Grid.Row="6" />
+    <!-- Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage, Dialoge: über allem unter der Titelleiste -->
+    <dialogs:OverlayHost x:Name="Overlays" Grid.Row="1" Grid.RowSpan="6" />
+  </Grid>
+</Window>

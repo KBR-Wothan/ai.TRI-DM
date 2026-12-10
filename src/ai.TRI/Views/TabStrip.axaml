@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             x:Class="Aitri.Views.TabStrip">
+  <UserControl.Styles>
+    <Style Selector="Border.tab">
+      <Setter Property="Background" Value="{DynamicResource AitriTabBackground}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,2,0,0" />
+      <Setter Property="CornerRadius" Value="3,3,0,0" />
+      <Setter Property="Padding" Value="10,2,10,3" />
+      <Setter Property="Margin" Value="0,0,2,0" />
+    </Style>
+    <Style Selector="Border.tab TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+      <Setter Property="MaxWidth" Value="180" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Border.tab.active">
+      <Setter Property="Background" Value="{DynamicResource AitriPanelBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriSeparatorBrush}" />
+    </Style>
+    <Style Selector="Border.tab.active TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!-- im aktiven Panel trägt der aktive Tab die Akzentfarbe -->
+    <Style Selector="Border.tab.active.panelActive">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
+    </Style>
+    <Style Selector="Button#NewTabButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Tabs des Panels (Ordnername, voller Pfad als Hinweis), danach "+" für einen neuen Tab -->
+  <StackPanel x:Name="ItemsHost" Orientation="Horizontal" Margin="4,4,4,0" ClipToBounds="True">
+    <Button x:Name="NewTabButton" Content="+" Focusable="False" ToolTip.Tip="{l:Tr 'Neuer Tab'}"
+            AutomationProperties.Name="{l:Tr 'Neuer Tab'}" />
+  </StackPanel>
+</UserControl>

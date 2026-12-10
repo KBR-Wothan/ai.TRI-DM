@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+
+namespace Aitri.Core.Tests
+{
+    /// <summary>
+    /// Shell für Lösch- und Befehlstests: reicht an eine echte Shell durch, aber Papierkorb-Fähigkeit und Papierkorb lassen sich
+    /// festlegen und werden aufgezeichnet (so landet in Tests nichts im echten Papierkorb); Terminal und Standardprogramm werden nur
+    /// aufgezeichnet, nie gestartet.
+    /// </summary>
+    public sealed class StubShell(IShell inner) : IShell
+    {
+        readonly object _lock = new();
+        readonly List<string[]> _recycleCalls = new();
+
+        /// <summary>Hat der Ort einen Papierkorb? Standard: ja.</summary>
+        public Func<string, bool> CanRecycleFunc { get; set; } = _ => true;
+
+        /// <summary>Ersatz für den Papierkorb; Standard: an die echte Shell durchreichen.</summary>
+        public Func<IReadOnlyList<string>, IReadOnlyList<RecycleFailure>>? RecycleFunc { get; set; }
+
+        public List<(string? Command, string WorkingDir)> Terminals { get; } = new();
+        public Exception? TerminalThrows { get; set; }
+
+        /// <summary>Alle Aufrufe von <see cref="Recycle"/> mit ihren Pfaden.</summary>
+        public IReadOnlyList<string[]> RecycleCalls { get { lock (_lock) return _recycleCalls.ToArray(); } }
+
+        public bool CanRecycle(string path) => CanRecycleFunc(path);
+
+        public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths)
+        {
+            lock (_lock) _recycleCalls.Add(new List<string>(paths).ToArray());
+            return RecycleFunc != null ? RecycleFunc(paths) : inner.Recycle(paths);
+        }
+
+        /// <summary>Mit dem Standardprogramm „geöffnete“ Pfade (nur aufgezeichnet, es startet nichts).</summary>
+        public List<string> Opened { get; } = new();
+
+        /// <summary>Gesetzt: das Öffnen wartet darauf (höchstens 5 s) – wie ShellExecute bei einer Datei auf einem hängenden Netzlaufwerk.</summary>
+        public System.Threading.ManualResetEventSlim? OpenGate { get; set; }
+        /// <summary>Gesetzt: das Öffnen scheitert mit diesem Fehler (nach dem Warten).</summary>
+        public Exception? OpenThrows { get; set; }
+
+        public void OpenWithDefault(string path)
+        {
+            OpenGate?.Wait(TimeSpan.FromSeconds(5));
+            if (OpenThrows != null) throw OpenThrows;
+            lock (_lock) Opened.Add(path);
+        }
+
+        public void RunInTerminal(string? command, string workingDir)
+        {
+            if (TerminalThrows != null) throw TerminalThrows;
+            Terminals.Add((command, workingDir));
+        }
+
+        public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
+        public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(path);
+        public IDirWatcher Watch(string dir) => inner.Watch(dir);
+    }
+}

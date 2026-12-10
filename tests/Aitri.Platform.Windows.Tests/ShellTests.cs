@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Xunit;
+
+namespace Aitri.Platform.Windows.Tests
+{
+    public class ShellTests
+    {
+        readonly WinShell shell = new();
+
+        [Fact]
+        public void Recycle_FileIsGoneFromFolder()
+        {
+            using var t = new TempDir();
+            // Landet im echten Papierkorb des Benutzers; der Name macht die Testdatei dort erkennbar.
+            string f = t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(f, "x");
+            Assert.Empty(shell.Recycle(new[] { f }));
+            Assert.False(File.Exists(f));
+        }
+
+        [Fact]
+        public void Recycle_MissingFile_CountsAsDone()
+        {
+            using var t = new TempDir();
+            Assert.Empty(shell.Recycle(new[] { t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt") }));
+        }
+
+        [Fact]
+        public void Recycle_BlockWithLockedFile_ReportsOnlyThatFile_AndRetryIsHarmless()
+        {
+            using var t = new TempDir();
+            string ok = t.P("aitri-test-" + Guid.NewGuid().ToString("N") + ".txt");
+            string locked = t.P("locked-" + Guid.NewGuid().ToString("N") + ".txt");
+            string missing = t.P("missing.txt");
+            File.WriteAllText(ok, "x");
+            using (var hold = new FileStream(locked, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            {
+                var block = new[] { ok, locked, missing };
+                var failures = shell.Recycle(block);
+                var f = Assert.Single(failures);
+                Assert.Equal(locked, f.Path);
+                Assert.Equal(FsError.InUse, f.Error);
+                Assert.False(string.IsNullOrEmpty(f.Message));
+                Assert.False(File.Exists(ok));
+                Assert.True(File.Exists(locked));
+                // Wiederholung des ganzen Blocks: das schon Erledigte macht keinen Fehler
+                var again = Assert.Single(shell.Recycle(block));
+                Assert.Equal(locked, again.Path);
+            }
+        }
+
+        [Fact]
+        public void Recycle_NotRecyclable_IsReportedAndLeftInPlace()
+        {
+            using var t = new TempDir();
+            string dir = t.Path;
+            while (Path.Combine(dir, "x").Length <= 270) dir = Path.Combine(dir, new string('d', 50));
+            string file = Path.Combine(dir, "aitri-test-lang.txt");
+            Directory.CreateDirectory(TempDir.Raw(dir));
+            File.WriteAllText(TempDir.Raw(file), "x");
+            var f = Assert.Single(shell.Recycle(new[] { file }));
+            Assert.Equal(FsError.PathTooLong, f.Error);
+            Assert.True(File.Exists(TempDir.Raw(file)));
+        }
+
+        [Theory]
+        [InlineData(null, false, false)]
+        [InlineData(0u, false, false)]
+        [InlineData(1u, false, true)]
+        [InlineData(null, true, true)]
+        public void IsDisabled_FollowsNukeOnDeleteAndPolicy(uint? nuke, bool policy, bool expected)
+            => Assert.Equal(expected, WinRecycleBin.IsDisabled(nuke, policy));
+        // Mit eingestelltem Höchstwert (MB) zählt dieser, ohne Wert 5 % des Laufwerks; ohne beides wird verweigert.
+        [Theory]
+        [InlineData(0L, 1u, null, true)]
+        [InlineData(1048576L, 1u, null, true)]
+        [InlineData(1048577L, 1u, null, false)]
+        [InlineData(100L, null, 2000L, true)]        // 5 % von 2000 = 100: genau passend
+        [InlineData(101L, null, 2000L, false)]       // darüber: verweigern
+        [InlineData(long.MaxValue, null, 2000L, false)]
+        [InlineData(0L, null, null, false)]          // Laufwerksgröße unbekannt: verweigern, nicht durchlassen
+        [InlineData(0L, null, 0L, false)]
+        public void FitsBin_UsesConfiguredOrFivePercentCapacity(long size, uint? maxMb, long? volumeTotal, bool expected)
+            => Assert.Equal(expected, WinRecycleBin.FitsBin(size, WinRecycleBin.CapacityBytes(maxMb, volumeTotal)));
+
+        [Theory]
+        [InlineData(@"\?\Volume{12345678-1234-1234-1234-123456789abc}\", "{12345678-1234-1234-1234-123456789abc}")]
+        [InlineData(null, null)]
+        [InlineData("", null)]
+        [InlineData(@"\?\Volume\", null)]
+        [InlineData("{}", null)]
+        public void ParseVolumeGuid_UnresolvableName_IsNull(string? name, string? expected)
+            => Assert.Equal(expected, WinRecycleBin.ParseVolumeGuid(name));
+
+        [Fact]
+        public void CanRecycle_LocalFile_True()
+        {
+            using var t = new TempDir();
+            Assert.True(shell.CanRecycle(t.P("a.txt")));
+        }
+
+        [Fact]
+        public void CanRecycle_LongPath_False()
+        {
+            Assert.False(shell.CanRecycle(Path.Combine(Path.GetTempPath(), new string('a', 300))));
+        }
+
+        [Fact]
+        public void CanRecycle_UncPath_False()
+        {
+            Assert.False(shell.CanRecycle(@"\\server\share\a.txt"));
+        }
+
+        [Fact]
+        public void WhoLocks_FileOpenedByTest_ContainsCurrentProcessName()
+        {
+            using var t = new TempDir();
+            string f = t.P("locked.txt");
+            using var fs = new FileStream(f, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            string me = Process.GetCurrentProcess().ProcessName;
+            var names = shell.WhoLocks(f);
+            Assert.Contains(names, n => n.Contains(me, StringComparison.OrdinalIgnoreCase));
+        }
+
+        [Fact]
+        public void WhoLocks_FreeFile_Empty()
+        {
+            using var t = new TempDir();
+            string f = t.P("free.txt");
+            File.WriteAllText(f, "x");
+            Assert.Empty(shell.WhoLocks(f));
+        }
+
+        [Fact]
+        public void IconPng_TxtExtension_IsPng()
+        {
+            using var t = new TempDir();
+            string f = t.P("a.txt");
+            File.WriteAllText(f, "x");
+            byte[]? png = shell.IconPng(f, false, 32);
+            Assert.NotNull(png);
+            Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png!.Take(4).ToArray());
+        }
+
+        [Fact]
+        public void IconPng_Directory_IsPng_AndSecondCallIsCached()
+        {
+            using var t = new TempDir();
+            byte[]? a = shell.IconPng(t.Path, true, 16);
+            Assert.NotNull(a);
+            Assert.Same(a, shell.IconPng(t.Path, true, 16));
+        }
+
+        [Fact]
+        public void IconPng_MissingPath_Null()
+        {
+            using var t = new TempDir();
+            Assert.Null(shell.IconPng(t.P("nope.txt"), false, 32));
+        }
+
+        [Fact]
+        public void PngEncoder_ProducesValidHeaderAndEnd()
+        {
+            byte[] png = PngEncoder.Encode(2, 1, new byte[] { 255, 0, 0, 255, 0, 255, 0, 128 });
+            Assert.Equal(new byte[] { 0, 0, 0, 2, 0, 0, 0, 1, 8, 6 }, png.Skip(16).Take(10).ToArray());   // IHDR: Breite 2, Höhe 1, 8 Bit, RGBA
+            Assert.Equal(new byte[] { 0xAE, 0x42, 0x60, 0x82 }, png.TakeLast(4).ToArray());              // CRC von IEND
+        }
+
+        [Fact]
+        public void Watch_CreateFile_RaisesCreatedWithin1s()
+        {
+            using var t = new TempDir();
+            using var w = shell.Watch(t.Path);
+            using var got = new ManualResetEventSlim();
+            var seen = new List<DirChange>();
+            w.Changed += list => { lock (seen) seen.AddRange(list); if (list.Any(c => c.Kind == DirChangeKind.Created && c.Name == "neu.txt")) got.Set(); };
+            File.WriteAllText(t.P("neu.txt"), "x");
+            Assert.True(got.Wait(1000, TestContext.Current.CancellationToken), "kein Created-Ereignis");
+        }
+
+        [Fact]
+        public void Watch_Rename_ReportsOldName()
+        {
+            using var t = new TempDir();
+            File.WriteAllText(t.P("alt.txt"), "x");
+            using var w = shell.Watch(t.Path);
+            using var got = new ManualResetEventSlim();
+            DirChange? rename = null;
+            w.Changed += list => { var r = list.FirstOrDefault(c => c.Kind == DirChangeKind.Renamed); if (r != null) { rename = r; got.Set(); } };
+            File.Move(t.P("alt.txt"), t.P("neu.txt"));
+            Assert.True(got.Wait(1000, TestContext.Current.CancellationToken));
+            Assert.Equal("neu.txt", rename!.Name);
+            Assert.Equal("alt.txt", rename.OldName);
+        }
+
+        [Fact]
+        public void Watch_ManyChanges_AreBatched()
+        {
+            using var t = new TempDir();
+            using var w = shell.Watch(t.Path);
+            int calls = 0, created = 0;
+            w.Changed += list => { Interlocked.Increment(ref calls); Interlocked.Add(ref created, list.Count(c => c.Kind == DirChangeKind.Created)); };
+            for (int i = 0; i < 100; i++) File.WriteAllText(t.P("f" + i + ".txt"), "x");
+            Thread.Sleep(1000);   // alles ausliefern lassen
+            Assert.InRange(calls, 1, 10);
+            Assert.Equal(100, created);
+        }
+
+        [Fact]
+        public void Watch_AfterDispose_RaisesNothing()
+        {
+            using var t = new TempDir();
+            var w = shell.Watch(t.Path);
+            int calls = 0;
+            w.Changed += _ => Interlocked.Increment(ref calls);
+            w.Dispose();
+            File.WriteAllText(t.P("x.txt"), "x");
+            Thread.Sleep(500);
+            Assert.Equal(0, calls);
+        }
+
+        [Fact]
+        public void Watch_MissingFolder_ThrowsNotFound()
+        {
+            using var t = new TempDir();
+            var ex = Assert.Throws<FsException>(() => shell.Watch(t.P("gibt-es-nicht")));
+            Assert.Equal(FsError.NotFound, ex.Error);
+        }
+
+        [Fact]
+        public void BuildTerminalStart_WithWindowsTerminal_UsesWtAndCmdK()
+        {
+            var psi = WinShell.BuildTerminalStart("dir /b & echo \"x\"; pause", @"C:\Work Dir", @"C:\wt.exe");
+            Assert.Equal(@"C:\wt.exe", psi.FileName);
+            Assert.Equal("-d \"C:\\Work Dir\" cmd /k \"dir /b & echo \\\"x\\\"\\; pause\"", psi.Arguments);
+        }
+
+        [Fact]
+        public void BuildTerminalStart_WithoutWindowsTerminal_UsesCmdK()
+        {
+            var psi = WinShell.BuildTerminalStart("dir \"a b\"", @"C:\Work", null);
+            Assert.Equal("cmd.exe", psi.FileName);
+            Assert.Equal("/k \"dir \"a b\"\"", psi.Arguments);
+            Assert.Equal(@"C:\Work", psi.WorkingDirectory);
+        }
+
+        [Fact]
+        public void BuildTerminalStart_NoCommand_OnlyOpensPrompt()
+        {
+            Assert.Equal("/k", WinShell.BuildTerminalStart(null, @"C:\Work", null).Arguments);
+            Assert.Equal("-d \"C:\\Work\"", WinShell.BuildTerminalStart(" ", @"C:\Work", @"C:\wt.exe").Arguments);
+        }
+
+        [Fact]
+        public void BuildTerminalStart_DriveRoot_KeepsClosingQuote()
+        {
+            Assert.Equal("\"C:\\\\\"", WinShell.Quote(@"C:\"));
+            Assert.Equal(@"""C:\Dir\\""", WinShell.Quote(@"C:\Dir\"));
+            Assert.Equal("\"a\\\\\\\"b\"", WinShell.Quote("a\\\"b"));
+            Assert.Equal("-d \"C:\\\\\"", WinShell.BuildTerminalStart(null, @"C:\", @"C:\wt.exe").Arguments);
+        }
+
+        [Fact]
+        public void Watch_SlowHandler_NeverOverlaps_AndKeepsOrder()
+        {
+            using var t = new TempDir();
+            using var w = shell.Watch(t.Path);
+            int running = 0, maxRunning = 0;
+            var order = new List<string>();
+            w.Changed += list =>
+            {
+                int r = Interlocked.Increment(ref running);
+                lock (order) { maxRunning = Math.Max(maxRunning, r); order.AddRange(list.Where(c => c.Kind == DirChangeKind.Created).Select(c => c.Name)); }
+                Thread.Sleep(350);   // länger als der Takt
+                Interlocked.Decrement(ref running);
+            };
+            for (int i = 0; i < 10; i++) { File.WriteAllText(t.P("f" + i + ".txt"), "x"); Thread.Sleep(120); }
+            Thread.Sleep(1500);
+            lock (order)
+            {
+                Assert.Equal(1, maxRunning);
+                Assert.Equal(Enumerable.Range(0, 10).Select(i => "f" + i + ".txt"), order);
+            }
+        }
+
+        [Fact]
+        public void Watch_HandlerThrows_LaterHandlersAndBatchesStillArrive()
+        {
+            using var t = new TempDir();
+            using var w = shell.Watch(t.Path);
+            int good = 0;
+            w.Changed += _ => throw new InvalidOperationException("Abonnent kaputt");
+            w.Changed += _ => Interlocked.Increment(ref good);
+            File.WriteAllText(t.P("a.txt"), "x");
+            Thread.Sleep(700);
+            File.WriteAllText(t.P("b.txt"), "x");
+            Thread.Sleep(700);
+            Assert.True(good >= 2, "gut=" + good);
+        }
+
+        [Fact]
+        public void Watch_DisposedInsideHandler_NoFurtherDelivery()
+        {
+            using var t = new TempDir();
+            var w = shell.Watch(t.Path);
+            int later = 0;
+            w.Changed += _ => w.Dispose();
+            w.Changed += _ => Interlocked.Increment(ref later);
+            File.WriteAllText(t.P("a.txt"), "x");
+            Thread.Sleep(600);
+            File.WriteAllText(t.P("b.txt"), "x");
+            Thread.Sleep(600);
+            Assert.Equal(0, later);
+        }
+    }
+}

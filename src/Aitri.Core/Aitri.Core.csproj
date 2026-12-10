@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="lang\*.txt" LogicalName="lang.%(Filename).txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- nur für Testhaken der Warteschlange (JobQueue.BeforeLaunch) -->
+    <InternalsVisibleTo Include="Aitri.Core.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Die Dateibefehle des Stands 1 (Kopieren, Verschieben, Löschen, Anlegen, Umbenennen, Öffnen), die Befehle der Warteschlange und
+    /// das Ausführen der Befehlszeile. Tasten: <see cref="KeyMapTemplates"/>. Befehle laufen auf dem UI-Thread; was das Dateisystem anfasst
+    /// (Anlegen, Zählen vor dem Löschen, Papierkorb-Prüfung, Öffnen mit dem Standardprogramm), läuft über Task.Run, Kopieren/Verschieben/Löschen
+    /// als Auftrag der Warteschlange.
+    /// </summary>
+    public static class FileCommands
+    {
+        const string FilesCat = "Dateien";
+        const string QueueCat = "Aufträge";
+        const string CmdLineCat = "Befehlszeile";
+
+        public static void Register(CommandRegistry r)
+        {
+            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true);
+            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true);
+            Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true);
+            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true);
+            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true);
+            Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true);
+            Add(r, "file.rename", "Umbenennen", FilesCat, c => View(c).Current is { IsParent: false }, c => c.Ui.BeginInlineRenameAsync(), modifies: true);
+            Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync);
+            Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
+            Add(r, "queue.resumeAll", "Alle fortsetzen", QueueCat, c => AnyJob(c, j => j.PauseRequested), c => Sync(() => c.Services.Queue!.Resume(null)));
+            Add(r, "queue.cancelAll", "Alle abbrechen", QueueCat, c => AnyJob(c, _ => true), c => Sync(() => c.Services.Queue!.Cancel(null)));
+            // Nur für die Oberfläche: Enter in der Befehlszeile ruft RunCommandLine mit deren Text auf. Ohne Text (eigene Taste) nur Fokus dorthin.
+            Add(r, "cmdline.run", "Befehl ausführen", CmdLineCat, Always, c => c.Ui.FocusCommandLineAsync(null), inPalette: false);
+        }
+
+        /// <summary>
+        /// Enter in der Befehlszeile: führt den Text in einem Terminal im Ordner des aktiven Panels aus (<see cref="IShell.RunInTerminal"/>).
+        /// False = nichts gestartet (leerer Text, oder Fehler – der ist dann über <see cref="IUiHost.Notify"/> gemeldet).
+        /// </summary>
+        public static bool RunCommandLine(CommandContext c, string text)
+        {
+            string command = text.Trim();
+            if (command.Length == 0) return false;
+            try
+            {
+                c.Platform.Shell.RunInTerminal(command, Tab(c).Path);
+                return true;
+            }
+            catch (Exception e) when (JobErrors.Classify(e, Tab(c).Path) is { } fe)
+            {
+                c.Ui.Notify(fe.Message, error: true);
+                return false;
+            }
+        }
+
+        // ---- Kopieren und Verschieben ----
+
+        /// <summary>
+        /// Markierte (sonst der Eintrag unter dem Cursor) in den Ordner des inaktiven Panels: Dialog mit Vorschlag, prüfen, dann als Auftrag
+        /// hinten in die Warteschlange oder – wenn im Dialog gewählt – sofort parallel.
+        /// </summary>
+        static async Task TransferAsync(CommandContext c, bool move)
+        {
+            JobQueue? queue = c.Services.Queue;
+            List<string> sources = SelectedPaths(c);
+            if (queue == null || sources.Count == 0) return;
+            if (!await ConfirmPartialAsync(c)) return;
+            // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
+            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false);
+            CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
+            if (req == null) return;
+            string? invalid = OpChecks.Validate(req.Sources, req.TargetDir, c.Platform.Fs.NameComparer, req.Move);
+            if (invalid != null)
+            {
+                c.Ui.Notify(invalid, error: true);
+                return;
+            }
+            Job job = req.Move ? new MoveJob(c.Platform, req) : new CopyJob(c.Platform, req);
+            if (req.StartNow) queue.StartNow(job);
+            else queue.Enqueue(job);
+        }
+
+        /// <summary>
+        /// Ist die Liste des aktiven Panels unvollständig (<see cref="PanelTab.Partial"/>: Lesen abgebrochen oder gescheitert, nachdem schon
+        /// Einträge angezeigt wurden), erfasst „alles markieren“ nicht alles: vor Kopieren, Verschieben und Löschen fragen, Standard ist
+        /// Abbrechen. True = weitermachen (vollständige Liste oder „Trotzdem“).
+        /// </summary>
+        static Task<bool> ConfirmPartialAsync(CommandContext c)
+        {
+            if (!Tab(c).Partial) return Task.FromResult(true);
+            return c.Ui.ConfirmAsync(
+                L.T("Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?"),
+                L.T("_Trotzdem"), L.T("Abbrechen"), yesIsDefault: false);
+        }
+
+        // ---- Löschen ----
+
+        /// <summary>
+        /// Papierkorb: Rückfrage nach <see cref="AppSettings.ConfirmRecycle"/>. Gibt es für Einträge keinen Papierkorb, wird immer gefragt
+        /// (noRecycle, mit vollständiger Zählung genau dieser Einträge); nur nach Ja werden sie endgültig gelöscht, die übrigen kommen in den
+        /// Papierkorb. Nein = gar nichts löschen. Endgültig: Rückfrage immer, mit vollständiger Zählung. Gezählt wird nie auf dem UI-Thread.
+        /// </summary>
+        static async Task DeleteAsync(CommandContext c, bool permanent)
+        {
+            JobQueue? queue = c.Services.Queue;
+            IReadOnlyList<FileItem> items = View(c).MarkedOrCurrent();
+            if (queue == null || items.Count == 0) return;
+            string dir = Tab(c).Path;
+            var paths = items.Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
+            if (!await ConfirmPartialAsync(c)) return;
+            IPlatform platform = c.Platform;
+            if (permanent)
+            {
+                DeleteSummary all = await Task.Run(() => DeleteJob.Measure(platform.Fs, paths, CancellationToken.None));
+                if (!await c.Ui.ConfirmDeleteAsync(all, permanent: true, noRecycle: false)) return;
+                queue.Enqueue(new DeleteJob(platform, paths, permanent: true));
+                return;
+            }
+            bool[] canRecycle = await Task.Run(() => paths.Select(platform.Shell.CanRecycle).ToArray());
+            var bin = paths.Where((_, i) => canRecycle[i]).ToList();
+            var noBin = paths.Where((_, i) => !canRecycle[i]).ToList();
+            if (noBin.Count > 0)
+            {
+                // ohne Papierkorb würde endgültig gelöscht: das nur nach ausdrücklicher Bestätigung
+                DeleteSummary s = await Task.Run(() => DeleteJob.Measure(platform.Fs, noBin, CancellationToken.None));
+                if (!await c.Ui.ConfirmDeleteAsync(s, permanent: false, noRecycle: true)) return;
+            }
+            else if (c.Services.Settings.ConfirmRecycle && !await c.Ui.ConfirmDeleteAsync(Shallow(items), permanent: false, noRecycle: false)) return;
+            if (bin.Count > 0) queue.Enqueue(new DeleteJob(platform, bin, permanent: false));
+            if (noBin.Count > 0) queue.Enqueue(new DeleteJob(platform, noBin, permanent: true));
+        }
+
+        /// <summary>Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt.</summary>
+        static DeleteSummary Shallow(IReadOnlyList<FileItem> items)
+            => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size));
+
+        // ---- Anlegen ----
+
+        /// <summary>Name abfragen, anlegen (nicht auf dem UI-Thread), Fehler melden; sonst neu laden und den Cursor auf den neuen Eintrag setzen.</summary>
+        static async Task CreateAsync(CommandContext c, string title, Func<IFileSystem, string, string, string?> create)
+        {
+            PanelTab tab = Tab(c);
+            string dir = tab.Path;
+            IFileSystem fs = c.Platform.Fs;
+            string? name = await c.Ui.AskNameAsync(title, "", n => FileOps.CheckName(fs, n));
+            if (string.IsNullOrEmpty(name)) return;
+            string? error = await Task.Run(() => create(fs, dir, name));
+            if (error != null)
+            {
+                c.Ui.Notify(error, error: true);
+                return;
+            }
+            // die Ordnerüberwachung brächte den Eintrag eventuell erst etwas später: neu laden, dann auswählen
+            if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
+            await tab.RefreshAsync();
+            tab.View.TrySelect(name);
+        }
+
+        // ---- Öffnen ----
+
+        static Task OpenDefaultAsync(CommandContext c)
+        {
+            string? path = CurrentFile(c);
+            return path != null ? OpenWithDefaultAsync(c, path) : Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Datei mit dem Standardprogramm öffnen, nicht auf dem UI-Thread: ShellExecute kann bei einer Datei auf einem hängenden
+        /// Netzlaufwerk bis zum Zeitlimit des Netzwerks blockieren, ebenso ein langsames Programm (DDE). Ein Fehler kommt als Meldung.
+        /// </summary>
+        internal static async Task OpenWithDefaultAsync(CommandContext c, string path)
+        {
+            IShell shell = c.Platform.Shell;
+            try
+            {
+                await Task.Run(() => shell.OpenWithDefault(path));
+            }
+            catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
+            {
+                c.Ui.Notify(fe.Message, error: true);
+            }
+        }
+
+        /// <summary>Vollständiger Pfad der Datei unter dem Cursor; null bei Ordner, "..", leerer Liste.</summary>
+        static string? CurrentFile(CommandContext c)
+            => View(c).Current is { IsParent: false } cur && !cur.Entry.IsDir ? FsPath.Combine(Tab(c).Path, cur.Entry.Name) : null;
+
+        // ---- Hilfen ----
+
+        static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
+            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true)
+            => r.Add(new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette), canExecute, execute);
+
+        static bool Always(CommandContext c) => true;
+
+        /// <summary>Es gibt eine Warteschlange und etwas zu tun (Markierte oder ein Eintrag unter dem Cursor, nicht "..").</summary>
+        static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && View(c).MarkedOrCurrent().Count > 0;
+
+        static bool AnyJob(CommandContext c, Func<Job, bool> match)
+            => c.Services.Queue is { } q && q.Jobs.Any(j => !j.IsFinished && match(j));
+
+        static List<string> SelectedPaths(CommandContext c)
+        {
+            string dir = Tab(c).Path;
+            return View(c).MarkedOrCurrent().Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
+        }
+
+        static Task Sync(Action a)
+        {
+            a();
+            return Task.CompletedTask;
+        }
+
+        static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
+
+        static DirectoryView View(CommandContext c) => Tab(c).View;
+    }
+}

@@ -1,0 +1,92 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.SettingsWindow"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,16" Width="640"
+           AutomationProperties.Name="{l:Tr 'Einstellungen'}">
+  <d:Overlay.Styles>
+    <Style Selector="TextBlock.group">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,10,0,2" />
+    </Style>
+    <Style Selector="Label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- oben in der Fenstermitte: Suchfeld, darunter die Gruppen, unten „Schließen“ (Tab-Reihenfolge wie gezeigt).
+       Jede Änderung wirkt sofort und wird gleich gespeichert. -->
+  <Border Classes="overlay" Padding="14,12">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+      <TextBlock FontWeight="SemiBold" Margin="0,0,0,8" Text="{l:Tr 'Einstellungen'}" />
+      <TextBox x:Name="SearchBox" Grid.Row="1" PlaceholderText="{l:Tr 'Einstellung suchen …'}"
+               AutomationProperties.Name="{l:Tr 'Einstellung suchen'}" />
+      <TextBlock x:Name="NoMatch" Grid.Row="2" Classes="muted" Margin="4,10,4,0" IsVisible="False"
+                 Text="{l:Tr 'Keine passende Einstellung'}" />
+      <ScrollViewer Grid.Row="3" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,12,0">
+
+          <StackPanel x:Name="AppearanceGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Aussehen'}" />
+            <Grid x:Name="ThemeRow" ColumnDefinitions="220,*">
+              <Label x:Name="ThemeLabel" Content="{l:Tr '_Thema'}" />
+              <ComboBox x:Name="ThemeBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
+            <Grid x:Name="FontRow" ColumnDefinitions="220,*">
+              <Label x:Name="FontLabel" Content="{l:Tr 'Schri_ftart der Listen'}" />
+              <ComboBox x:Name="FontBox" Grid.Column="1" HorizontalAlignment="Stretch" MaxDropDownHeight="360" />
+            </Grid>
+            <Grid x:Name="SizeRow" ColumnDefinitions="220,*">
+              <Label x:Name="SizeLabel" Content="{l:Tr 'Schrift_größe der Listen'}" />
+              <NumericUpDown x:Name="SizeBox" Grid.Column="1" HorizontalAlignment="Left" Width="140"
+                             Minimum="6" Maximum="40" Increment="1" FormatString="0" />
+            </Grid>
+            <CheckBox x:Name="CompactBox" Content="{l:Tr '_Kompakte Zeilen'}" />
+          </StackPanel>
+
+          <StackPanel x:Name="LanguageGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Sprache'}" />
+            <Grid x:Name="LanguageRow" ColumnDefinitions="220,*">
+              <Label x:Name="LanguageLabel" Content="{l:Tr '_Sprache der Oberfläche'}" />
+              <ComboBox x:Name="LanguageBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
+          </StackPanel>
+
+          <StackPanel x:Name="FilesGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Dateien'}" />
+            <CheckBox x:Name="HiddenBox" Content="{l:Tr '_Versteckte Dateien anzeigen'}" />
+            <CheckBox x:Name="RecycleBox" Content="{l:Tr '_Rückfrage vor dem Löschen in den Papierkorb'}" />
+            <TextBlock x:Name="CopyHeader" Classes="muted" Margin="0,6,0,0" Text="{l:Tr 'Vorgaben beim Kopieren und Verschieben'}" />
+            <CheckBox x:Name="VerifyBox" Content="{l:Tr '_Prüfsumme'}"
+                      ToolTip.Tip="{l:Tr 'Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)'}" />
+            <CheckBox x:Name="KeepTimesBox" Content="{l:Tr '_Zeiten übernehmen'}" />
+            <CheckBox x:Name="KeepAttributesBox" Content="{l:Tr '_Attribute übernehmen'}" />
+            <CheckBox x:Name="OnlyNewerBox" Content="{l:Tr 'Nur _neuere überschreiben'}" />
+          </StackPanel>
+
+          <StackPanel x:Name="PlaceGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Speicherort'}" />
+            <Grid x:Name="PlaceRow" ColumnDefinitions="220,*">
+              <TextBlock x:Name="PlaceLabel" Text="{l:Tr 'Einstellungsordner'}" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <SelectableTextBlock x:Name="PlacePath" TextWrapping="Wrap" />
+                <TextBlock x:Name="PlaceKind" Classes="muted" TextWrapping="Wrap" />
+                <TextBlock x:Name="PlaceWarning" Classes="error" TextWrapping="Wrap" IsVisible="False"
+                           Text="{l:Tr 'Der Ordner ist nicht beschreibbar – Einstellungen werden in dieser Sitzung nicht gespeichert.'}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+
+        </StackPanel>
+      </ScrollViewer>
+      <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                   Text="{l:Tr 'Änderungen wirken sofort und werden gleich gespeichert. Eingabe im Suchfeld: zur ersten passenden Option · Esc: schließen'}" />
+        <Button x:Name="CloseButton" Grid.Column="1" MinWidth="96" IsDefault="True" VerticalAlignment="Bottom"
+                Content="{l:Tr 'Schließen'}" />
+      </Grid>
+    </Grid>
+  </Border>
+</d:Overlay>

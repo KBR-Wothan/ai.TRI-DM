@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.Versioning;
+
+namespace Aitri.Platform.Windows
+{
+    [SupportedOSPlatform("windows")]
+    public sealed class WinShell : IShell
+    {
+        readonly WinIcons icons = new();
+
+        public bool CanRecycle(string path) => WinRecycleBin.CanRecycle(path);
+
+        public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => WinRecycleBin.Recycle(paths);
+
+        public void OpenWithDefault(string path) => Start(new ProcessStartInfo(path) { UseShellExecute = true }, path);
+
+        public void RunInTerminal(string? command, string workingDir)
+        {
+            string wt = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "wt.exe");
+            Start(BuildTerminalStart(command, workingDir, File.Exists(wt) ? wt : null), workingDir);
+        }
+
+        /// <summary>Baut den Aufruf: mit Windows Terminal (<paramref name="wtPath"/> gesetzt) ein neues Fenster, sonst cmd /k in einer eigenen Konsole.</summary>
+        internal static ProcessStartInfo BuildTerminalStart(string? command, string workingDir, string? wtPath)
+        {
+            bool hasCmd = !string.IsNullOrWhiteSpace(command);
+            if (wtPath != null)
+            {
+                // wt trennt Befehle an ';'\'
+                string args = "-d " + Quote(workingDir) + (hasCmd ? " cmd /k " + Quote(command!.Replace(";", "\\;")) : "");
+                return new ProcessStartInfo(wtPath, args) { UseShellExecute = true, WorkingDirectory = workingDir };
+            }
+            // cmd entfernt bei /k "..." genau das äußere Anführungszeichenpaar; innere bleiben erhalten
+            return new ProcessStartInfo("cmd.exe", hasCmd ? "/k \"" + command + "\"" : "/k") { UseShellExecute = true, WorkingDirectory = workingDir };
+        }
+
+        /// <summary>Argument im Stil von CommandLineToArgvW: Backslashes vor einem Anführungszeichen (auch dem schließenden) werden verdoppelt.</summary>
+        internal static string Quote(string s)
+        {
+            var sb = new System.Text.StringBuilder("\"");
+            int slashes = 0;
+            foreach (char c in s)
+            {
+                if (c == '\\') { slashes++; continue; }
+                if (c == '"') sb.Append('\\', slashes * 2 + 1); else sb.Append('\\', slashes);
+                slashes = 0;
+                sb.Append(c);
+            }
+            sb.Append('\\', slashes * 2).Append('"');
+            return sb.ToString();
+        }
+
+        static void Start(ProcessStartInfo psi, string path)
+        {
+            try { using var p = Process.Start(psi); }
+            catch (Win32Exception ex) { throw WinErrors.Make(ex.NativeErrorCode, path); }
+        }
+
+        public byte[]? IconPng(string path, bool isDir, int size) => icons.IconPng(path, isDir, size);
+
+        public IReadOnlyList<string> WhoLocks(string path) => WinLocks.WhoLocks(path);
+
+        public IDirWatcher Watch(string dir) => new WinDirWatcher(dir);
+    }
+}

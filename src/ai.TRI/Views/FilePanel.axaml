@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Aitri.Views"
+             xmlns:ctl="using:Aitri.Controls"
+             x:Class="Aitri.Views.FilePanel">
+  <UserControl.Styles>
+    <Style Selector="Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriPanelBorderBrush}" />
+    </Style>
+    <Style Selector="Border#Frame.active">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Eine Seite: Tabs, Pfadleiste, Spaltenkopf, Liste, Statuszeile; der Rahmen des aktiven Panels trägt die Akzentfarbe -->
+  <Border x:Name="Frame" BorderThickness="2" CornerRadius="4" Background="{DynamicResource AitriPanelBackground}" ClipToBounds="True">
+    <DockPanel>
+      <views:TabStrip x:Name="TabBar" DockPanel.Dock="Top" />
+      <views:PathBar x:Name="PathLine" DockPanel.Dock="Top" />
+      <ctl:ColumnHeader x:Name="Header" DockPanel.Dock="Top" />
+      <views:PanelStatus x:Name="Status" DockPanel.Dock="Bottom" />
+      <ctl:FileListControl x:Name="List" />
+    </DockPanel>
+  </Border>
+</UserControl>

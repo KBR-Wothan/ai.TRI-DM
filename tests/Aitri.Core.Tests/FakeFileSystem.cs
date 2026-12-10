@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
+namespace Aitri.Core.Tests
+{
+    /// <summary>Dateisystem im Speicher: Ordner mit Einträgen, einstellbarer Verzögerung je Eintrag, Fehlern und Sperre (Gate) je Pfad.</summary>
+    public sealed class FakeFileSystem : IFileSystem
+    {
+        readonly object _lock = new();
+        readonly Dictionary<string, List<FileEntry>> _dirs = new(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, int> _delayMs = new(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, FsException> _errors = new(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, ManualResetEventSlim> _gates = new(StringComparer.OrdinalIgnoreCase);
+
+        public StringComparer NameComparer => StringComparer.OrdinalIgnoreCase;
+
+        public static FileEntry File(string name, long size = 1) => new() { Name = name, Kind = EntryKind.File, Size = size };
+        public static FileEntry Dir(string name) => new() { Name = name, Kind = EntryKind.Directory };
+
+        public FakeFileSystem AddDir(string path, params FileEntry[] entries)
+        {
+            lock (_lock) _dirs[path] = entries.ToList();
+            return this;
+        }
+
+        public FakeFileSystem AddMany(string path, int count)
+        {
+            lock (_lock) _dirs[path] = Enumerable.Range(0, count).Select(i => File("datei" + i.ToString("D6") + ".txt")).ToList();
+            return this;
+        }
+
+        public void RemoveDir(string path) { lock (_lock) _dirs.Remove(path); }
+
+        public void Add(string dir, FileEntry e) { lock (_lock) _dirs[dir].Add(e); }
+
+        public void Delay(string path, int msPerEntry) { lock (_lock) _delayMs[path] = msPerEntry; }
+
+        public void Fail(string path, FsError error = FsError.AccessDenied) { lock (_lock) _errors[path] = new FsException(error, path, "Fehler " + error); }
+
+        /// <summary>Das Lesen dieses Ordners wartet (abbrechbar), bis das Gate geöffnet wird.</summary>
+        public ManualResetEventSlim Block(string path)
+        {
+            var g = new ManualResetEventSlim(false);
+            lock (_lock) _gates[path] = g;
+            return g;
+        }
+
+        readonly Dictionary<string, (int After, ManualResetEventSlim Gate, FsException? Error)> _interrupts = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Das Lesen dieses Ordners liefert die ersten <paramref name="after"/> Einträge und stockt dann: mit <paramref name="error"/> scheitert
+        /// es dort (Netzwerk weg), sonst wartet es (abbrechbar), bis das Gate geöffnet wird. Gilt nur für den nächsten Lesevorgang.
+        /// </summary>
+        public ManualResetEventSlim InterruptAfter(string path, int after, FsException? error = null)
+        {
+            var g = new ManualResetEventSlim(false);
+            lock (_lock) _interrupts[path] = (after, g, error);
+            return g;
+        }
+
+        public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
+        {
+            EnumerateThreads.Add(Environment.CurrentManagedThreadId);
+            List<FileEntry> snapshot;
+            int delay;
+            FsException? error;
+            ManualResetEventSlim? gate;
+            (int After, ManualResetEventSlim Gate, FsException? Error)? interrupt = null;
+            lock (_lock)
+            {
+                _errors.TryGetValue(dir, out error);
+                _gates.TryGetValue(dir, out gate);
+                _delayMs.TryGetValue(dir, out delay);
+                if (_interrupts.Remove(dir, out var it)) interrupt = it;
+                if (error == null && !_dirs.TryGetValue(dir, out _)) error = new FsException(FsError.NotFound, dir, "Nicht gefunden: " + dir);
+                snapshot = error != null ? new List<FileEntry>() : _dirs[dir].ToList();
+            }
+            if (error != null) throw error;
+            if (gate != null) gate.Wait(ct);
+            int n = 0;
+            foreach (var e in snapshot)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (interrupt is { } stop && n++ == stop.After)
+                {
+                    if (stop.Error != null) throw stop.Error;
+                    stop.Gate.Wait(ct);
+                }
+                if (delay > 0) ct.WaitHandle.WaitOne(delay);
+                ct.ThrowIfCancellationRequested();
+                yield return e;
+            }
+        }
+
+        public System.Collections.Concurrent.ConcurrentBag<int> StatThreads { get; } = new();
+        public System.Collections.Concurrent.ConcurrentBag<int> EnumerateThreads { get; } = new();
+        /// <summary>Stat dieses Namens (letzter Pfadteil) wirft AccessDenied.</summary>
+        public string? StatThrowsFor { get; set; }
+        /// <summary>Stat wartet, bis das Gate geöffnet wird.</summary>
+        public ManualResetEventSlim? StatGate { get; set; }
+
+        public FileEntry? Stat(string path)
+        {
+            StatThreads.Add(Environment.CurrentManagedThreadId);
+            StatGate?.Wait();
+            if (StatThrowsFor != null && NameComparer.Equals(FsPath.Name(path), StatThrowsFor)) throw new FsException(FsError.AccessDenied, path, "Zugriff verweigert");
+            lock (_lock)
+            {
+                if (_dirs.ContainsKey(path)) return Dir(FsPath.Name(path));
+                string? parent = FsPath.Parent(path);
+                if (parent != null && _dirs.TryGetValue(parent, out var list))
+                    return list.FirstOrDefault(e => NameComparer.Equals(e.Name, FsPath.Name(path)));
+                return null;
+            }
+        }
+
+        public void CreateDirectory(string path) => throw new NotSupportedException();
+        public void CreateFile(string path) => throw new NotSupportedException();
+        public void Rename(string from, string to, bool replace, bool durable = false) => throw new NotSupportedException();
+        public bool IsSameFile(string a, string b) => Stat(a) != null && NameComparer.Equals(FsPath.Normalize(a), FsPath.Normalize(b));
+        public void DeleteFile(string path) => throw new NotSupportedException();
+        public void DeleteEmptyDirectory(string path) => throw new NotSupportedException();
+        public Stream OpenRead(string path) => throw new NotSupportedException();
+        public Stream Create(string path, bool overwrite) => throw new NotSupportedException();
+        public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes) => throw new NotSupportedException();
+        public long FreeSpace(string dir) => -1;
+        public bool SameVolume(string a, string b) => true;
+        public bool IsNetwork(string path) => false;
+        public IReadOnlyList<DriveEntry> Drives() => Array.Empty<DriveEntry>();
+        public string? ValidateName(string name) => null;
+    }
+
+    /// <summary>Ordnerüberwachung zum Auslösen von Hand; merkt sich, ob sie freigegeben wurde.</summary>
+    public sealed class FakeDirWatcher(string dir) : IDirWatcher
+    {
+        public string Dir { get; } = dir;
+        public bool Disposed { get; private set; }
+        public event Action<IReadOnlyList<DirChange>>? Changed;
+        public void Raise(params DirChange[] changes) => Changed?.Invoke(changes);
+        public void Dispose() => Disposed = true;
+    }
+
+    public sealed class FakeShell : IShell
+    {
+        public List<FakeDirWatcher> Watchers { get; } = new();
+        public FakeDirWatcher? Last => Watchers.Count == 0 ? null : Watchers[^1];
+        public FakeDirWatcher[] For(string dir) => Watchers.Where(w => w.Dir == dir).ToArray();
+
+        public System.Collections.Concurrent.ConcurrentBag<int> WatchThreads { get; } = new();
+        public ManualResetEventSlim? WatchGate { get; set; }
+
+        public IDirWatcher Watch(string dir)
+        {
+            WatchThreads.Add(Environment.CurrentManagedThreadId);
+            WatchGate?.Wait();
+            var w = new FakeDirWatcher(dir);
+            lock (Watchers) Watchers.Add(w);
+            return w;
+        }
+
+        public bool CanRecycle(string path) => false;
+        public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
+        /// <summary>Mit dem Standardprogramm geöffnete Pfade.</summary>
+        public List<string> Opened { get; } = new();
+        /// <summary>Gesetzt: das Öffnen wartet darauf (höchstens 5 s) – wie ShellExecute bei einer Datei auf einem hängenden Netzlaufwerk.</summary>
+        public ManualResetEventSlim? OpenGate { get; set; }
+        /// <summary>Gesetzt: das Öffnen scheitert mit diesem Fehler (nach dem Warten).</summary>
+        public Exception? OpenThrows { get; set; }
+
+        public void OpenWithDefault(string path)
+        {
+            OpenGate?.Wait(TimeSpan.FromSeconds(5));
+            if (OpenThrows != null) throw OpenThrows;
+            lock (Opened) Opened.Add(path);
+        }
+        public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
+        public byte[]? IconPng(string path, bool isDir, int size) => null;
+        public IReadOnlyList<string> WhoLocks(string path) => Array.Empty<string>();
+    }
+
+    public sealed class FakePlatform(FakeFileSystem fs, FakeShell? shell = null) : IPlatform
+    {
+        readonly FakeShell _shell = shell ?? new FakeShell();
+        public FakeFileSystem Files { get; } = fs;
+        public FakeShell FakeShellImpl => _shell;
+        public IFileSystem Fs => Files;
+        public IShell Shell => _shell;
+    }
+
+    /// <summary>Dispatcher, der Aktionen sammelt und erst beim Aufruf von <see cref="Pump"/> ausführt (wie eine Oberfläche, die gerade beschäftigt ist).</summary>
+    public sealed class ManualDispatcher
+    {
+        readonly Queue<Action> _q = new();
+        public void Post(Action a) { lock (_q) _q.Enqueue(a); }
+        public int Pending { get { lock (_q) return _q.Count; } }
+
+        public int Pump()
+        {
+            int n = 0;
+            while (true)
+            {
+                Action a;
+                lock (_q) { if (_q.Count == 0) return n; a = _q.Dequeue(); }
+                a();
+                n++;
+            }
+        }
+
+        /// <summary>Pumpt, bis die Aufgabe fertig ist.</summary>
+        public void PumpUntil(System.Threading.Tasks.Task t, int timeoutMs = 10000)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (!t.IsCompleted)
+            {
+                Pump();
+                if (sw.ElapsedMilliseconds > timeoutMs) throw new TimeoutException("Aufgabe wurde nicht fertig");
+                Thread.Sleep(1);
+            }
+        }
+    }
+
+    /// <summary>Dispatcher mit eigenem Thread; Lesen von Ansicht und Zustand geschieht über <see cref="Invoke{T}"/>.</summary>
+    public sealed class ThreadDispatcher : IDisposable
+    {
+        readonly System.Collections.Concurrent.BlockingCollection<Action> _q = new();
+        readonly Thread _thread;
+
+        public ThreadDispatcher()
+        {
+            _thread = new Thread(() => { foreach (var a in _q.GetConsumingEnumerable()) a(); }) { IsBackground = true, Name = "TestDispatcher" };
+            _thread.Start();
+        }
+
+        public int ThreadId => _thread.ManagedThreadId;
+
+        public void Post(Action a) => _q.Add(a);
+
+        public T Invoke<T>(Func<T> f)
+        {
+            T r = default!;
+            using var done = new ManualResetEventSlim();
+            Exception? ex = null;
+            _q.Add(() => { try { r = f(); } catch (Exception e) { ex = e; } finally { done.Set(); } });
+            done.Wait();
+            if (ex != null) throw ex;
+            return r;
+        }
+
+        public void Dispose() => _q.CompleteAdding();
+    }
+}

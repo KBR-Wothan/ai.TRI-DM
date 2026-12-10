@@ -1,0 +1,60 @@
+using System;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>Beide Seiten des Dateimanagers mit ihren Tabs und die Angabe, welche Seite aktiv ist.</summary>
+    public sealed class Workspace
+    {
+        public Workspace(IPlatform platform, string? startPath = null, Action<Action>? post = null)
+        {
+            string start = startPath ?? DefaultStart(platform);
+            Left = new PanelSide(platform, start, post, OnVisited);
+            Right = new PanelSide(platform, start, post, OnVisited);
+        }
+
+        /// <summary>Jede Seite mit eigenem Startordner (Wiederherstellen der Sitzung); jede Seite lädt nur ihren.</summary>
+        public Workspace(IPlatform platform, string leftStart, string rightStart, Action<Action>? post = null)
+        {
+            Left = new PanelSide(platform, leftStart, post, OnVisited);
+            Right = new PanelSide(platform, rightStart, post, OnVisited);
+        }
+
+        public PanelSide Left { get; private set; }
+        public PanelSide Right { get; private set; }
+        public Side ActiveSide { get; set; } = Side.Left;
+        public PanelSide Active => ActiveSide == Side.Left ? Left : Right;
+        public PanelSide Inactive => ActiveSide == Side.Left ? Right : Left;
+
+        /// <summary>Ein Ordner wurde in irgendeinem Tab neu geöffnet (für die Besuchsstatistik).</summary>
+        public event Action<string>? Visited;
+
+        void OnVisited(string path) => Visited?.Invoke(path);
+
+        public void Switch() => ActiveSide = ActiveSide == Side.Left ? Side.Right : Side.Left;
+
+        /// <summary>Tauscht die Tabs der beiden Seiten; die aktive Seite bleibt, wo sie war.</summary>
+        public void SwapSides() => (Left, Right) = (Right, Left);
+
+        /// <summary>Öffnet den Ordner unter dem Cursor des aktiven Panels im aktiven Tab der Zielseite ("..": den übergeordneten Ordner). Auf einer Datei geschieht nichts.</summary>
+        public Task OpenInOtherAsync(Side target)
+        {
+            var src = Active.Active;
+            var cur = src.View.Current;
+            string? path = cur == null ? null
+                : cur.IsParent ? FsPath.Parent(src.Path)
+                : cur.Entry.IsDir ? FsPath.Combine(src.Path, cur.Entry.Name)
+                : null;
+            if (path == null) return Task.CompletedTask;
+            return (target == Side.Left ? Left : Right).Active.NavigateAsync(path);
+        }
+
+        static string DefaultStart(IPlatform platform)
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!string.IsNullOrEmpty(home)) return home;
+            var drives = platform.Fs.Drives();
+            return drives.Count > 0 ? drives[0].Root : "";
+        }
+    }
+}
