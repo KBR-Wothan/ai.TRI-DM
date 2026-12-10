@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Nimmt eine aufgezeichnete <see cref="UndoAction"/> zurück, Schritt für Schritt in umgekehrter Reihenfolge. Vorher prüft er noch einmal
+    /// (<see cref="UndoPlanner"/>, alles oder nichts – zwischen Rückfrage und Start kann Zeit vergangen sein): findet die Prüfung etwas, wird
+    /// nichts angefasst, die Probleme stehen in den Issues, der Auftrag endet als <see cref="JobState.Failed"/>.
+    /// <list type="bullet">
+    /// <item>Renamed/Moved: zurück genau an <c>From</c> (der Name kann von <c>To</c> abweichen, z. B. „x (2).txt“); ein inzwischen fehlender
+    /// Elternordner wird angelegt. Selbes Laufwerk: umbenennen. Über Laufwerke: ein interner Verschiebe-Lauf (<see cref="MoveJob"/>, nicht
+    /// aufgezeichnet) in einen frisch angelegten, leeren Hilfsordner neben <c>From</c>, dann auf <c>From</c> umbenennen und den Hilfsordner
+    /// entfernen – so trifft der Lauf nie auf ein vorhandenes Element (kein Konflikt, kein Zusammenführen, nichts wird ersetzt).</item>
+    /// <item>Copied/Created: in den Papierkorb, nie endgültig.</item>
+    /// <item>Recycled: aus dem Papierkorb zurück an den Originalpfad (<see cref="IShell.RestoreFromRecycleBin"/>).</item>
+    /// </list>
+    /// Fehler einzelner Schritte gehen über die üblichen Rückfragen (Wiederholen, Überspringen …). Als rückgängig gemacht vermerkt
+    /// (<see cref="UndoJournal.MarkUndone"/>) wird die Aktion nur, wenn alle Schritte erledigt sind; sonst bleibt sie offen und die Issues
+    /// nennen, was nicht zurückgenommen ist. Die Rücknahme selbst wird nicht als neue Aktion aufgezeichnet.
+    /// </summary>
+    public sealed class UndoJob : Job
+    {
+        /// <summary>Anfang des Namens des Hilfsordners beim Zurückverschieben über Laufwerke (technisch, nicht übersetzt).</summary>
+        internal const string TempPrefix = @".aitri-undo-";
+
+        readonly IPlatform _platform;
+        readonly UndoJournal _journal;
+
+        public UndoJob(IPlatform p, UndoJournal j, UndoAction a)
+        {
+            _platform = p;
+            _journal = j;
+            Action = a;
+        }
+
+        public UndoAction Action { get; }
+
+        public override string Title => L.F("Rückgängig: {0}", Action.Title);
+
+        protected internal override async Task RunAsync(JobContext ctx)
+        {
+            IReadOnlyList<UndoProblem> problems = UndoPlanner.Inspect(_platform, Action);
+            if (problems.Count > 0)
+            {
+                foreach (UndoProblem p in problems) AddIssue(new JobIssue(p.Path, p.Reason));
+                throw new JobAbortedException();
+            }
+            var errors = new JobErrors(this, ctx, _platform.Shell);
+            IReadOnlyList<UndoStep> steps = Action.Steps;
+            var done = new bool[steps.Count];
+            ctx.Report(p => p.FilesTotal = steps.Count);
+            try
+            {
+                for (int i = steps.Count - 1; i >= 0; i--)
+                {
+                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
+                    UndoStep s = steps[i];
+                    ctx.Report(p => p.CurrentFile = Where(s));
+                    done[i] = await UndoStepAsync(ctx, errors, s).ConfigureAwait(false);
+                    int finished = steps.Count - i;
+                    ctx.Report(p =>
+                    {
+                        p.FilesTotal = steps.Count;      // ein Verschiebe-Lauf über Laufwerke zählt seine eigenen Dateien
+                        p.FilesDone = finished;
+                    });
+                }
+            }
+            finally
+            {
+                NameTheRest(steps, done);
+            }
+            if (done.All(d => d)) MarkUndone();
+        }
+
+        /// <summary>Wo der Eintrag eines Schritts jetzt liegt (für Fortschritt und Issues).</summary>
+        static string Where(UndoStep s) => s.Kind == UndoStepKind.Recycled ? s.From : s.To;
+
+        /// <summary>Was nicht zurückgenommen ist und noch kein Issue hat, bekommt eines (auch nach Abbruch).</summary>
+        void NameTheRest(IReadOnlyList<UndoStep> steps, bool[] done)
+        {
+            var named = new HashSet<string>(Issues.Select(i => i.Path), _platform.Fs.NameComparer);
+            for (int i = steps.Count - 1; i >= 0; i--)
+            {
+                if (done[i] || !named.Add(Where(steps[i]))) continue;
+                AddIssue(new JobIssue(Where(steps[i]), L.T("Nicht zurückgenommen")));
+            }
+        }
+
+        void MarkUndone()
+        {
+            try
+            {
+                _journal.MarkUndone(Action.Id);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                AddIssue(new JobIssue(Where(Action.Steps[0]), L.F("Zurückgenommen, aber im Verlauf nicht vermerkt: {0}", e.Message)));
+            }
+        }
+
+        Task<bool> UndoStepAsync(JobContext ctx, JobErrors errors, UndoStep s) => s.Kind switch
+        {
+            UndoStepKind.Renamed or UndoStepKind.Moved => MoveBackAsync(ctx, errors, s),
+            UndoStepKind.Copied or UndoStepKind.Created => RecycleAsync(ctx, errors, s.To),
+            UndoStepKind.Recycled => RestoreAsync(ctx, errors, s.From, s.RecycledUtc ?? DateTime.MinValue),
+            _ => throw new ArgumentOutOfRangeException(nameof(s), s.Kind, null),
+        };
+
+        // ---------- Renamed/Moved ----------
+
+        async Task<bool> MoveBackAsync(JobContext ctx, JobErrors errors, UndoStep s)
+        {
+            IFileSystem fs = _platform.Fs;
+            string? parent = FsPath.Parent(s.From);
+            if (parent == null)
+            {
+                AddIssue(new JobIssue(s.To, L.T("Ein Laufwerk kann nicht als Ganzes verschoben werden.")));
+                return false;
+            }
+            var (made, _) = await errors.TryAsync(parent, () => EnsureDir(fs, parent)).ConfigureAwait(false);
+            if (!made) return false;
+            var (known, same) = await errors.TryAsync(s.To, () => fs.SameVolume(s.To, parent)).ConfigureAwait(false);
+            if (!known) return false;
+            if (!same) return await MoveAcrossAsync(ctx, errors, s, parent).ConfigureAwait(false);
+            var (renamed, _) = await errors.TryAsync(s.To, () =>
+            {
+                fs.Rename(s.To, s.From, replace: false);
+                return true;
+            }).ConfigureAwait(false);
+            return renamed;
+        }
+
+        /// <summary>
+        /// Über Laufwerke: Verschiebe-Lauf in einen neuen, leeren Hilfsordner im Elternordner von <c>From</c>, dann auf <c>From</c> umbenennen.
+        /// Der Hilfsordner wird entfernt, wenn er leer ist; bleibt darin etwas (Abbruch, übersprungene Dateien), steht er in den Issues.
+        /// </summary>
+        async Task<bool> MoveAcrossAsync(JobContext ctx, JobErrors errors, UndoStep s, string parent)
+        {
+            IFileSystem fs = _platform.Fs;
+            string temp = FsPath.Combine(parent, TempPrefix + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var (made, _) = await errors.TryAsync(parent, () =>
+            {
+                fs.CreateDirectory(temp);
+                return true;
+            }).ConfigureAwait(false);
+            if (!made) return false;
+            try
+            {
+                var move = new MoveJob(_platform, new CopyRequest(new[] { s.To }, temp, new CopyDefaults(), Move: true, StartNow: false, RecordUndo: false));
+                try
+                {
+                    await move.RunAsync(ctx).ConfigureAwait(false);
+                }
+                finally
+                {
+                    foreach (JobIssue issue in move.Issues) AddIssue(issue);
+                }
+                // ganz oder teilweise angekommen: unter dem Namen von From an seinen Platz
+                string arrived = FsPath.Combine(temp, FsPath.Name(s.To));
+                var (seen, entry) = await errors.TryAsync(arrived, () => fs.Stat(arrived)).ConfigureAwait(false);
+                if (!seen || entry == null) return false;
+                var (placed, _) = await errors.TryAsync(s.From, () =>
+                {
+                    fs.Rename(arrived, s.From, replace: false);
+                    return true;
+                }).ConfigureAwait(false);
+                return placed && move.Issues.Count == 0;
+            }
+            finally
+            {
+                RemoveTemp(fs, temp);
+            }
+        }
+
+        void RemoveTemp(IFileSystem fs, string temp)
+        {
+            try
+            {
+                fs.DeleteEmptyDirectory(temp);
+            }
+            catch (Exception e) when (JobErrors.Classify(e, temp) is { } fe)
+            {
+                if (fe.Error != FsError.NotFound)
+                    AddIssue(new JobIssue(temp, L.T("Hilfsordner der Rücknahme bleibt stehen – darin liegt, was nicht an seinen Platz kam.")));
+            }
+        }
+
+        /// <summary>Legt einen Ordner samt fehlender übergeordneter an; ein vorhandener ist recht, eine Datei an seiner Stelle nicht.</summary>
+        static bool EnsureDir(IFileSystem fs, string dir)
+        {
+            var missing = new Stack<string>();
+            for (string? d = dir; d != null; d = FsPath.Parent(d))
+            {
+                FileEntry? e = fs.Stat(d);
+                if (e != null)
+                {
+                    if (!e.IsDir) throw JobErrors.AlreadyExists(d);
+                    break;
+                }
+                missing.Push(d);
+            }
+            while (missing.Count > 0)
+            {
+                string d = missing.Pop();
+                try
+                {
+                    fs.CreateDirectory(d);
+                }
+                catch (Exception e) when (JobErrors.Classify(e, d)?.Error == FsError.AlreadyExists && fs.Stat(d) is { IsDir: true })
+                {
+                    // eben entstanden: recht so
+                }
+            }
+            return true;
+        }
+
+        // ---------- Copied/Created ----------
+
+        /// <summary>In den Papierkorb (nie endgültig). Erledigt erst, wenn der Eintrag wirklich weg ist.</summary>
+        async Task<bool> RecycleAsync(JobContext ctx, JobErrors errors, string path)
+        {
+            IShell shell = _platform.Shell;
+            while (true)
+            {
+                ctx.Token.ThrowIfCancellationRequested();
+                FsException? failure;
+                try
+                {
+                    IReadOnlyList<RecycleFailure> failed = shell.Recycle(new[] { path });
+                    // die Plattform behandelt Pfade, die sie nicht sieht, still als erledigt: nachsehen
+                    failure = failed.Count > 0 ? new FsException(failed[0].Error, path, failed[0].Message)
+                        : _platform.Fs.Stat(path) != null ? new FsException(FsError.Other, path, L.T("Konnte nicht in den Papierkorb verschoben werden"))
+                        : null;
+                }
+                catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
+                {
+                    failure = fe;
+                }
+                if (failure == null) return true;
+                if (!await errors.HandleAsync(path, failure).ConfigureAwait(false)) return false;
+            }
+        }
+
+        // ---------- Recycled ----------
+
+        async Task<bool> RestoreAsync(JobContext ctx, JobErrors errors, string path, DateTime recycledAfterUtc)
+        {
+            IShell shell = _platform.Shell;
+            while (true)
+            {
+                ctx.Token.ThrowIfCancellationRequested();
+                FsException? failure;
+                try
+                {
+                    RecycleFailure? f = shell.RestoreFromRecycleBin(path, recycledAfterUtc);
+                    failure = f == null ? null : new FsException(f.Error, path, f.Message);
+                }
+                catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
+                {
+                    failure = fe;
+                }
+                if (failure == null) return true;
+                if (!await errors.HandleAsync(path, failure).ConfigureAwait(false)) return false;
+            }
+        }
+    }
+}

@@ -211,6 +211,7 @@ namespace Aitri.Tests
             public bool CanRecycle(string path) => inner.CanRecycle(map.Real(path));
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
             public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException("Bildschirmfotos löschen nichts");
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");

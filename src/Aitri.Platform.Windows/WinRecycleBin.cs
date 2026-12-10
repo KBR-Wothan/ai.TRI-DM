@@ -253,6 +253,13 @@ namespace Aitri.Platform.Windows
         const int SHCNE_RENAMEITEM = 0x1, SHCNE_RENAMEFOLDER = 0x20000;
         const uint SHCNF_PATHW = 0x5;
 
+        /// <summary>Fände <see cref="Restore"/> ein Element (dieselbe Suche, nichts wird verschoben)? Nicht lesbarer Papierkorb: false.</summary>
+        public static bool CanRestore(string originalPath, DateTime recycledAfterUtc)
+        {
+            try { return Find(originalPath, recycledAfterUtc) != null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        }
+
         public static RecycleFailure? Restore(string originalPath, DateTime recycledAfterUtc)
         {
             (string Info, string Data, string Original)? found;

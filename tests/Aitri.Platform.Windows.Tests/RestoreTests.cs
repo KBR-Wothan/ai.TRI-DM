@@ -27,12 +27,17 @@ namespace Aitri.Platform.Windows.Tests
                 DateTime before = DateTime.UtcNow;
                 Assert.Empty(shell.Recycle(new[] { f }));
                 Assert.False(File.Exists(f));
+                // dieselbe Suche ohne Verschieben: findet es, aber nicht mit einer späteren Löschzeit
+                Assert.True(shell.CanRestoreFromRecycleBin(f, before));
+                Assert.False(shell.CanRestoreFromRecycleBin(f, DateTime.UtcNow.AddMinutes(1)));
+                Assert.False(File.Exists(f));
 
                 Assert.Null(shell.RestoreFromRecycleBin(f, before));
                 Assert.Equal("Inhalt äöü", File.ReadAllText(f));
 
                 // nichts mehr davon im Papierkorb: ein zweites Zurückholen findet nichts
                 File.Delete(f);
+                Assert.False(shell.CanRestoreFromRecycleBin(f, before));
                 Assert.Equal(FsError.NotFound, shell.RestoreFromRecycleBin(f, before)?.Error);
             }
             finally { Purge(f); }

@@ -39,6 +39,13 @@ namespace Aitri
         /// </summary>
         RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc);
 
+        /// <summary>
+        /// Fände <see cref="RestoreFromRecycleBin"/> ein Element? Dieselbe Suche (das älteste mit diesem Originalpfad ab
+        /// <paramref name="recycledAfterUtc"/> − 5 s), ohne etwas zu verschieben; ob der Originalpfad frei ist, prüft sie nicht.
+        /// Nicht lesbarer Papierkorb: false.
+        /// </summary>
+        bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc);
+
         void OpenWithDefault(string path);
 
         /// <summary>Öffnet die Datei zum Bearbeiten (Verb „edit“); hat ihr Typ dafür nichts eingetragen, wie <see cref="OpenWithDefault"/>.</summary>

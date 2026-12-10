@@ -1,0 +1,526 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Aitri.Core.Tests
+{
+    /// <summary>
+    /// Rücknahme aufgezeichneter Aktionen: Vorprüfung (<see cref="UndoPlanner"/>, alles oder nichts), Auftrag (<see cref="UndoJob"/>) und die
+    /// Befehle undo.last / undo.history – am echten Dateisystem (Temp-Ordner). Der Papierkorb ist ein Ersatz im Temp-Ordner
+    /// (<see cref="FakeBin"/>), nichts landet im echten. In der Sprach-Sammlung, weil Meldungen verglichen werden.
+    /// </summary>
+    [Collection(LanguageCollection.Name)]
+    [SupportedOSPlatform("windows")]
+    public class UndoPlannerTests
+    {
+        static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+        static readonly IFileSystem Fs = TestPlatform.Windows().Fs;
+        static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+        static CopyRequest Req(IEnumerable<string> sources, string target, bool move = false)
+            => new(sources.ToList(), target, new CopyDefaults(), move, StartNow: false);
+
+        static async Task<Job> Run(Job job, IJobPrompt? prompt = null)
+        {
+            var queue = new JobQueue(prompt ?? new ScriptedPrompt(), TimeSpan.FromMilliseconds(100));
+            queue.Enqueue(job);
+            await job.Completion.WaitAsync(Timeout, Ct);
+            return job;
+        }
+
+        /// <summary>
+        /// Ersatz-Papierkorb in einem Ordner: „in den Papierkorb“ verschiebt dorthin und merkt Originalpfad und Zeit; Zurückholen nimmt das
+        /// älteste passende Element ab Zeit − 5 s, legt fehlende Elternordner an und überschreibt nie (belegt → AlreadyExists).
+        /// </summary>
+        sealed class FakeBin(string dir)
+        {
+            readonly object _lock = new();
+            readonly List<(string Original, string Stored, DateTime Utc)> _items = new();
+            int _n;
+
+            /// <summary>Originalpfade der Elemente, die gerade im Papierkorb liegen.</summary>
+            public string[] Items { get { lock (_lock) return _items.Select(i => i.Original).ToArray(); } }
+
+            /// <summary>Alle Pfade, die je in den Papierkorb kamen.</summary>
+            public List<string> Recycled { get; } = new();
+
+            public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths)
+            {
+                Directory.CreateDirectory(dir);
+                lock (_lock)
+                {
+                    foreach (string p in paths)
+                    {
+                        string stored = Path.Combine(dir, (++_n).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        if (File.Exists(p)) File.Move(p, stored);
+                        else if (Directory.Exists(p)) Directory.Move(p, stored);
+                        else continue;
+                        _items.Add((p, stored, DateTime.UtcNow));
+                        Recycled.Add(p);
+                    }
+                }
+                return Array.Empty<RecycleFailure>();
+            }
+
+            int Find(string original, DateTime after)
+            {
+                int found = -1;
+                for (int i = 0; i < _items.Count; i++)
+                {
+                    var it = _items[i];
+                    if (!string.Equals(it.Original, original, StringComparison.OrdinalIgnoreCase) || it.Utc < after.AddSeconds(-5)) continue;
+                    if (found < 0 || it.Utc < _items[found].Utc) found = i;
+                }
+                return found;
+            }
+
+            public bool CanRestore(string original, DateTime after)
+            {
+                lock (_lock) return Find(original, after) >= 0;
+            }
+
+            public RecycleFailure? Restore(string original, DateTime after)
+            {
+                lock (_lock)
+                {
+                    int i = Find(original, after);
+                    if (i < 0) return new RecycleFailure(original, FsError.NotFound, "nicht im Papierkorb");
+                    if (File.Exists(original) || Directory.Exists(original)) return new RecycleFailure(original, FsError.AlreadyExists, "belegt");
+                    Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+                    string stored = _items[i].Stored;
+                    if (File.Exists(stored)) File.Move(stored, original);
+                    else Directory.Move(stored, original);
+                    _items.RemoveAt(i);
+                    return null;
+                }
+            }
+
+            /// <summary>Entfernt alle Elemente mit diesem Originalpfad endgültig (wie „Papierkorb leeren“).</summary>
+            public void Purge(string original)
+            {
+                lock (_lock)
+                {
+                    foreach (var it in _items.Where(x => string.Equals(x.Original, original, StringComparison.OrdinalIgnoreCase)).ToList())
+                    {
+                        if (File.Exists(it.Stored)) File.Delete(it.Stored);
+                        else if (Directory.Exists(it.Stored)) Directory.Delete(it.Stored, recursive: true);
+                        _items.Remove(it);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Temp-Ordner mit Journal (einst), Ersatz-Papierkorb (korb) und Plattform; optional mit eigenem Dateisystem.</summary>
+        sealed class Env : IDisposable
+        {
+            public Env(IFileSystem? fs = null)
+            {
+                var win = TestPlatform.Windows();
+                J = new UndoJournal(T.P("einst"));
+                Bin = new FakeBin(T.P("korb"));
+                Shell = new StubShell(win.Shell)
+                {
+                    RecycleFunc = Bin.Recycle,
+                    RestoreFunc = Bin.Restore,
+                    CanRestoreFunc = Bin.CanRestore,
+                };
+                P = new TestPlatform(fs ?? win.Fs, Shell);
+            }
+
+            public TempTree T { get; } = new("aitri-test-");
+            public UndoJournal J { get; }
+            public FakeBin Bin { get; }
+            public StubShell Shell { get; }
+            public IPlatform P { get; }
+
+            public UndoAction Latest => J.LatestOpen() ?? throw new InvalidOperationException("keine offene Aktion");
+
+            public void Dispose() => T.Dispose();
+        }
+
+        // ---------- Vorprüfung ----------
+
+        [Fact]
+        public async Task Check_Unchanged_CanUndo()
+        {
+            using var e = new Env();
+            // je Art ein Schritt, so aufgezeichnet wie im Programm
+            string a = e.T.File("hier/a.txt", "a");
+            Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));                                 // Renamed
+            Assert.Null(FileOps.Rename(Fs, e.T.P("hier/b.txt"), "B.txt", e.J));               // nur Groß-/Kleinschreibung
+            Assert.Null(FileOps.CreateFolder(Fs, e.T.P("hier"), "Neu", e.J));                 // Created
+            e.T.File("quelle/k.txt", "k");
+            e.T.File("quelle/m.txt", "m");
+            e.T.Dir("ziel");
+            await Run(new CopyJob(e.P, Req([e.T.P("quelle/k.txt")], e.T.P("ziel")), e.J));                 // Copied
+            await Run(new MoveJob(e.P, Req([e.T.P("quelle/m.txt")], e.T.P("ziel"), move: true), e.J));     // Moved
+            string weg = e.T.File("weg.txt", "w");
+            await Run(new DeleteJob(e.P, [weg], permanent: false, e.J));                                  // Recycled
+
+            var all = e.J.Recent();
+            Assert.Equal(6, all.Count);
+            Assert.Equal(
+                new[] { UndoStepKind.Recycled, UndoStepKind.Moved, UndoStepKind.Copied, UndoStepKind.Created, UndoStepKind.Renamed, UndoStepKind.Renamed },
+                all.Select(x => Assert.Single(x.Action.Steps).Kind));
+            foreach (var (act, _) in all)
+            {
+                UndoCheck c = UndoPlanner.Check(e.P, act);
+                Assert.True(c.CanUndo, act.Title + ": " + string.Join(" | ", c.Problems));
+                Assert.Empty(c.Problems);
+            }
+        }
+
+        [Fact]
+        public async Task Check_FileEditedSince_Problem_NothingTouched()
+        {
+            using var e = new Env();
+            e.T.File("quelle/eins.txt", "1");
+            e.T.File("quelle/zwei.txt", "2");
+            e.T.Dir("ziel");
+            await Run(new MoveJob(e.P, Req([e.T.P("quelle/eins.txt"), e.T.P("quelle/zwei.txt")], e.T.P("ziel"), move: true), e.J));
+            UndoAction act = e.Latest;
+            Assert.Equal(2, act.Steps.Count);
+            string edited = e.T.P("ziel/zwei.txt");
+            File.AppendAllText(edited, " bearbeitet");                                       // seither bearbeitet
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            string problem = Assert.Single(c.Problems);
+            Assert.Contains(edited, problem);
+            Assert.Contains(L.T("Seither verändert"), problem);
+
+            // auch der Auftrag prüft vorher und nimmt nichts zurück – auch nicht den unveränderten Schritt
+            string[] quelle = TempTree.Snapshot(e.T.P("quelle")), ziel = TempTree.Snapshot(e.T.P("ziel"));
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.Contains(job.Issues, i => i.Path == edited && i.Message == L.T("Seither verändert"));
+            Assert.Equal(quelle, TempTree.Snapshot(e.T.P("quelle")));
+            Assert.Equal(ziel, TempTree.Snapshot(e.T.P("ziel")));
+            Assert.Equal("2 bearbeitet", File.ReadAllText(edited));
+            Assert.Equal(act.Id, e.Latest.Id);                                               // bleibt offen
+            Assert.Empty(e.Bin.Recycled);
+        }
+
+        [Fact]
+        public void Check_OriginalPathOccupied_Problem()
+        {
+            using var e = new Env();
+            string a = e.T.File("a.txt", "alt");
+            Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+            UndoAction act = e.Latest;
+            Assert.True(UndoPlanner.Check(e.P, act).CanUndo);
+            e.T.File("a.txt", "neu");                                                        // Ursprungsort seither belegt
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            string problem = Assert.Single(c.Problems);
+            Assert.Contains(a, problem);
+            Assert.Contains(L.T("Ursprungsort ist belegt"), problem);
+
+            // umbenannt und danach gelöscht: nicht mehr vorhanden
+            File.Delete(a);
+            File.Delete(e.T.P("b.txt"));
+            problem = Assert.Single(UndoPlanner.Check(e.P, act).Problems);
+            Assert.Contains(e.T.P("b.txt"), problem);
+            Assert.Contains(L.T("Nicht mehr vorhanden"), problem);
+        }
+
+        [Fact]
+        public async Task Check_RecycledItemGone_Problem()
+        {
+            using var e = new Env();
+            string x = e.T.File("x.txt", "x");
+            string y = e.T.File("y.txt", "y");
+            await Run(new DeleteJob(e.P, [x, y], permanent: false, e.J));
+            UndoAction act = e.Latest;
+            Assert.Equal(2, act.Steps.Count);
+            Assert.True(UndoPlanner.Check(e.P, act).CanUndo);
+
+            e.Bin.Purge(x);                                                                  // Papierkorb inzwischen geleert
+            e.T.File("y.txt", "neu");                                                        // am Originalort entstand Neues
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            Assert.Equal(2, c.Problems.Count);
+            Assert.Contains(c.Problems, p => p.Contains(x) && p.Contains(L.T("Nicht mehr im Papierkorb")));
+            Assert.Contains(c.Problems, p => p.Contains(y) && p.Contains(L.T("Ursprungsort ist belegt")));
+        }
+
+        /// <summary>Ohne Stempel (Ziel war beim Aufzeichnen nicht lesbar) ist nichts prüfbar; ohne Papierkorb würde endgültig gelöscht.</summary>
+        [Fact]
+        public void Check_WithoutStampOrRecycleBin_Problems()
+        {
+            using var e = new Env();
+            string b = e.T.File("b.txt", "b");
+            string k = e.T.File("kopie.txt", "k");
+            e.Shell.CanRecycleFunc = _ => false;                                             // z. B. Netzlaufwerk
+            var act = new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "Probe", UndoRecorder.UserOrigin, new[]
+            {
+                new UndoStep(UndoStepKind.Renamed, e.T.P("a.txt"), b, null),
+                new UndoStep(UndoStepKind.Copied, e.T.P("quelle.txt"), k, FileStamp.From(Fs.Stat(k)!)),
+            });
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            Assert.Equal(2, c.Problems.Count);
+            Assert.Contains(c.Problems, p => p.Contains(b) && p.Contains(L.T("Nicht prüfbar (beim Aufzeichnen nicht lesbar)")));
+            Assert.Contains(c.Problems, p => p.Contains(k) && p.Contains(L.T("Kein Papierkorb – würde endgültig gelöscht")));
+        }
+
+        // ---------- Auftrag ----------
+
+        [Fact]
+        public async Task UndoJob_Rename_Restores_MarksUndone()
+        {
+            using var e = new Env();
+            string a = e.T.File("a.txt", "inhalt");
+            Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+            UndoAction act = e.Latest;
+
+            var undo = new UndoJob(e.P, e.J, act);
+            Assert.Equal(L.F("Rückgängig: {0}", act.Title), undo.Title);
+            Job job = await Run(undo);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal("inhalt", File.ReadAllText(a));
+            Assert.False(File.Exists(e.T.P("b.txt")));
+            var (only, undone) = Assert.Single(e.J.Recent());                               // die Rücknahme selbst ist keine neue Aktion
+            Assert.Equal(act.Id, only.Id);
+            Assert.True(undone);
+            Assert.Null(e.J.LatestOpen());
+        }
+
+        [Fact]
+        public async Task UndoJob_Copy_RecyclesCopies()
+        {
+            using var e = new Env();
+            e.T.File("quelle/Baum/a.txt", "a");
+            e.T.File("quelle/Baum/sub/b.txt", "bb");
+            e.T.File("quelle/einzeln.txt", "e");
+            e.T.File("ziel/vorher.txt", "v");
+            await Run(new CopyJob(e.P, Req([e.T.P("quelle/Baum"), e.T.P("quelle/einzeln.txt")], e.T.P("ziel")), e.J));
+            UndoAction act = e.Latest;
+            string[] quelle = TempTree.Snapshot(e.T.P("quelle"));
+
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+
+            Assert.Equal(JobState.Done, job.State);
+            // die Kopien liegen im Papierkorb (nie endgültig gelöscht); die Quellen und was vorher am Ziel war, bleiben
+            Assert.Equal(new[] { e.T.P("ziel/Baum"), e.T.P("ziel/einzeln.txt") }, e.Bin.Items.OrderBy(p => p, StringComparer.Ordinal));
+            Assert.Equal(new[] { "vorher.txt:1" }, TempTree.Snapshot(e.T.P("ziel")));
+            Assert.Equal(quelle, TempTree.Snapshot(e.T.P("quelle")));
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
+        }
+
+        [Fact]
+        public async Task UndoJob_MoveCrossVolume_MovesBack_NoNewHistoryEntry()
+        {
+            var faulty = new FaultyFileSystem(Fs) { SameVolumeResult = false };             // jedes Ziel liegt „auf einem anderen Laufwerk“
+            using var e = new Env(faulty);
+            var time = new DateTime(2020, 1, 2, 3, 4, 6, DateTimeKind.Utc);
+            string x = e.T.File("quelle/x.txt", "neu x", time);
+            e.T.File("quelle/Ordner/a.txt", "a");
+            e.T.File("quelle/Ordner/sub/b.txt", "bb");
+            e.T.File("ziel/x.txt", "schon da");
+            // Konflikt mit dem vorhandenen x.txt: als „x (2).txt“ verschoben
+            Job move = await Run(new MoveJob(e.P, Req([x, e.T.P("quelle/Ordner")], e.T.P("ziel"), move: true), e.J),
+                new ScriptedPrompt().Conflict(ConflictChoice.Rename));
+            Assert.Equal(JobState.Done, move.State);
+            Assert.Equal("neu x", File.ReadAllText(e.T.P("ziel/x (2).txt")));
+            UndoAction act = e.Latest;
+            Assert.Equal(2, act.Steps.Count);
+            Directory.Delete(e.T.P("quelle"));                                               // die (leere) Quelle ist inzwischen ganz weg
+            int creates = faulty.Calls(nameof(IFileSystem.Create));
+
+            Job job = await Run(new UndoJob(e.P, e.J, act));                                 // ohne jede Rückfrage
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.True(faulty.Calls(nameof(IFileSystem.Create)) > creates);                 // kopiert, nicht umbenannt
+            // genau an den alten Pfad (nicht „x (2).txt“), mit Zeit; der Ordner der Quelle ist wieder angelegt, kein Hilfsordner bleibt
+            Assert.Equal("neu x", File.ReadAllText(x));
+            Assert.Equal(time, File.GetLastWriteTimeUtc(x));
+            Assert.Equal(new[] { @"Ordner/", @"Ordner\a.txt:1", @"Ordner\sub/", @"Ordner\sub\b.txt:2", "x.txt:5" }, TempTree.Snapshot(e.T.P("quelle")));
+            Assert.Equal(new[] { "x.txt:8" }, TempTree.Snapshot(e.T.P("ziel")));             // das vorhandene x.txt ist unberührt
+            var (only, undone) = Assert.Single(e.J.Recent());                               // keine neue Aktion im Verlauf
+            Assert.Equal(act.Id, only.Id);
+            Assert.True(undone);
+        }
+
+        [Fact]
+        public async Task UndoJob_Recycled_Restores()
+        {
+            using var e = new Env();
+            string f = e.T.File("ordner/datei.txt", "d");
+            string d = e.T.Dir("ordner/Unter");
+            e.T.File("ordner/Unter/u.txt", "u");
+            await Run(new DeleteJob(e.P, [f, d], permanent: false, e.J));
+            Assert.False(File.Exists(f) || Directory.Exists(d));
+            UndoAction act = e.Latest;
+
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal("d", File.ReadAllText(f));
+            Assert.Equal("u", File.ReadAllText(e.T.P("ordner/Unter/u.txt")));
+            Assert.Empty(e.Bin.Items);
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
+        }
+
+        [Fact]
+        public async Task UndoJob_PartialFailure_ActionStaysOpen()
+        {
+            var faulty = new FaultyFileSystem(Fs);
+            using var e = new Env(faulty);
+            string a = e.T.File("a.txt", "a"), c = e.T.File("c.txt", "c");
+            e.T.Dir("ziel");
+            await Run(new MoveJob(e.P, Req([a, c], e.T.P("ziel"), move: true), e.J));      // selbes Laufwerk: umbenannt
+            UndoAction act = e.Latest;
+            Assert.Equal(2, act.Steps.Count);
+            // rückwärts: zuerst c – dessen Zurückbenennen scheitert, übersprungen
+            faulty.FailAt(nameof(IFileSystem.Rename), faulty.Calls(nameof(IFileSystem.Rename)) + 1, FsError.AccessDenied);
+            var prompt = new ScriptedPrompt().Error(ErrorAnswer.Skip);
+
+            Job job = await Run(new UndoJob(e.P, e.J, act), prompt);
+
+            Assert.Equal(JobState.DoneWithIssues, job.State);
+            Assert.Equal(e.T.P("ziel/c.txt"), Assert.Single(prompt.Errors).Path);
+            Assert.True(File.Exists(a));                                                     // der andere Schritt ist zurückgenommen
+            Assert.True(File.Exists(e.T.P("ziel/c.txt")));
+            Assert.False(File.Exists(c));
+            Assert.Equal(e.T.P("ziel/c.txt"), Assert.Single(job.Issues).Path);              // der Rest steht in den Issues
+            Assert.Equal(act.Id, e.Latest.Id);                                               // die Aktion bleibt offen
+            Assert.Single(e.J.Recent());
+        }
+
+        // ---------- Befehle ----------
+
+        /// <summary>Befehlsumgebung mit Journal (oder ohne), Warteschlange und Ersatz-Oberfläche; links aktiv.</summary>
+        static async Task<(Env E, CommandRegistry R, CommandContext C, FakeUiHost Ui, Workspace Ws)> Commands(bool journal)
+        {
+            var e = new Env();
+            string dir = e.T.Dir("L");
+            var ws = new Workspace(e.P, dir);
+            await ws.Left.Active.NavigateAsync(dir);
+            await ws.Right.Active.NavigateAsync(dir);
+            var ui = new FakeUiHost();
+            var s = new AppServices
+            {
+                Visits = new VisitStore(),
+                Favorites = new Favorites(),
+                Keys = KeyMap.FromTemplate("commander"),
+                Queue = new JobQueue(new ScriptedPrompt(), TimeSpan.FromMilliseconds(100)),
+                Undo = journal ? e.J : null,
+            };
+            var r = new CommandRegistry();
+            UndoCommands.Register(r);
+            return (e, r, new CommandContext { Ws = ws, Platform = e.P, Ui = ui, Services = s }, ui, ws);
+        }
+
+        static void Close(Workspace ws)
+        {
+            foreach (var tab in ws.Left.Tabs.Concat(ws.Right.Tabs)) tab.Dispose();
+        }
+
+        [Fact]
+        public async Task UndoCommands_WithoutJournal_SayNotAvailable()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: false);
+            using (e)
+            {
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.True(await r.ExecuteAsync("undo.history", c));
+                Assert.Equal(2, ui.Notes.Count);
+                Assert.All(ui.Notes, n => Assert.Equal(L.T("Rückgängig ist nicht verfügbar – der Einstellungsort ist nicht beschreibbar."), n.Message));
+                Assert.Empty(ui.UndoConfirms);
+                Close(ws);
+            }
+        }
+
+        /// <summary>Hält ein anderer Prozess die Sperre länger als 2 s, ist der Verlauf nicht lesbar: genau diese Meldung, kein „Nichts …“.</summary>
+        [Fact]
+        public async Task UndoLast_JournalLocked_SaysUnreadable_Only()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: true);
+            using (e)
+            {
+                string a = e.T.File("L/a.txt", "a");
+                Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+                using (new FileStream(e.T.P("einst/undo.jsonl.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                    Assert.True(await r.ExecuteAsync("undo.last", c));
+                var (message, error) = Assert.Single(ui.Notes);
+                Assert.StartsWith(L.F("Rückgängig-Verlauf nicht lesbar: {0}", ""), message);
+                Assert.True(error);
+                Assert.Empty(ui.UndoConfirms);
+                Close(ws);
+            }
+        }
+
+        sealed class BlockingJob : Job
+        {
+            public override string Title => nameof(BlockingJob);
+            protected internal override Task RunAsync(JobContext ctx) => Task.Delay(System.Threading.Timeout.Infinite, ctx.Token);
+        }
+
+        /// <summary>Ein zweites Strg+Z, solange die Rücknahme derselben Aktion noch wartet: Hinweis statt eines zweiten Auftrags.</summary>
+        [Fact]
+        public async Task UndoLast_SameActionPending_NoSecondJob()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: true);
+            using (e)
+            {
+                string a = e.T.File("L/a.txt", "a");
+                Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+                JobQueue q = c.Services.Queue!;
+                var blocker = new BlockingJob();
+                q.Enqueue(blocker);                                                          // die Reihe ist belegt: die Rücknahme wartet
+
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.Equal(2, q.Jobs.Count);
+                Assert.Single(ui.UndoConfirms);
+                Assert.Equal(L.T("Diese Aktion wird schon rückgängig gemacht."), Assert.Single(ui.Notes).Message);
+
+                q.Cancel(blocker);
+                await q.Jobs[1].Completion.WaitAsync(Timeout, Ct);
+                Assert.Equal(JobState.Done, q.Jobs[1].State);
+                Assert.True(File.Exists(a));
+                Close(ws);
+            }
+        }
+
+        [Fact]
+        public async Task UndoLast_NothingOpen_SaysSo_ElseConfirmsAndEnqueues()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: true);
+            using (e)
+            {
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.Equal(L.T("Nichts rückgängig zu machen"), Assert.Single(ui.Notes).Message);
+                Assert.Empty(ui.UndoConfirms);
+
+                string a = e.T.File("L/a.txt", "a");
+                Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+                UndoAction act = e.Latest;
+                ui.ConfirmUndoResult = false;                                                // abgelehnt: kein Auftrag
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                var (asked, check) = Assert.Single(ui.UndoConfirms);
+                Assert.Equal(act.Id, asked.Id);
+                Assert.True(check.CanUndo);
+                Assert.Empty(c.Services.Queue!.Jobs);
+
+                ui.ConfirmUndoResult = true;
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                var job = Assert.IsType<UndoJob>(Assert.Single(c.Services.Queue.Jobs));
+                await job.Completion.WaitAsync(Timeout, Ct);
+                Assert.Equal(JobState.Done, job.State);
+                Assert.True(File.Exists(a));
+                Assert.Null(e.J.LatestOpen());
+                Close(ws);
+            }
+        }
+    }
+}

@@ -11,7 +11,7 @@ namespace Aitri
     /// <summary>
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
-    /// Umbenennen in der Liste und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
+    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf) und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
     /// stehen in UiHost.Settings.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
@@ -78,6 +78,17 @@ namespace Aitri
             await tab.RefreshAsync();
             tab.View.TrySelect(newName);
         }
+
+        /// <summary>
+        /// Strg+Z bzw. Wahl im Verlauf: Rückfrage mit Titel, Schritten, Zeit und Herkunft (<see cref="UndoConfirmDialog"/>); mit Problemen der
+        /// Vorprüfung nur „Schließen“. True = zurücknehmen.
+        /// </summary>
+        public async Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check)
+            => await _window.ShowOverlayAsync(new UndoConfirmDialog(a, check)) is true && check.CanUndo;
+
+        /// <summary>Rückgängig-Verlauf (<see cref="UndoHistoryDialog"/>); liefert die gewählte offene Aktion.</summary>
+        public async Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent)
+            => await _window.ShowOverlayAsync(new UndoHistoryDialog(recent)) as UndoAction;
 
         /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
         public Task ShowQueueAsync()
