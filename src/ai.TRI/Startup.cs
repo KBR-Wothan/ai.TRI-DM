@@ -21,12 +21,17 @@ namespace Aitri
         static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
 
         /// <param name="platform">Nur für Tests; null = die Plattform dieses Betriebssystems.</param>
-        public static AppRuntime Create(string exeDir, IPlatform? platform = null)
+        /// <param name="readOnlySettings">
+        /// Einstellungen nur lesen (Selbsttest): derselbe Einstellungsort wie sonst, aber keine Einstellungsdatei wird geschrieben – auch
+        /// nicht beim Beenden oder für eine kaputte Datei (<see cref="SettingsPlace.CanSave"/> = false).
+        /// </param>
+        public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false)
         {
             string systemLanguage = L.Detect();
             L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             SettingsPlace place = SettingsLocation.Resolve(exeDir, appData, CanWrite);
+            if (readOnlySettings) place = place with { CanSave = false };
             var store = new SettingsStore(place);
 
             AppSettings settings = Repair(store.Load<AppSettings>(SettingsStore.SettingsFile));
@@ -172,7 +177,8 @@ namespace Aitri
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        static IPlatform CreatePlatform()
+        /// <summary>Die Plattform dieses Betriebssystems.</summary>
+        internal static IPlatform CreatePlatform()
         {
             if (OperatingSystem.IsWindows()) return new WindowsPlatform();
             throw new PlatformNotSupportedException(L.T("Dieses Betriebssystem wird noch nicht unterstützt."));

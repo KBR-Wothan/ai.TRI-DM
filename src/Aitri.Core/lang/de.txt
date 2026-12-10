@@ -567,3 +567,21 @@
 576	KeyMapWindow: Rückfrage beim Import: 
 577	Eingabe oder Doppelklick: weitere Taste aufnehmen · Entf in der Liste oder Strg+Entf: gewählte Taste entfernen · Esc: schließen
 578	Speichern beim Beenden übersprungen: ein Schreibvorgang läuft seit über 
+579	perf
+580	first
+581	load
+582	sortName
+583	sortExt
+584	sortDate
+585	sortSize
+586	filter
+587	filterClear
+588	dir
+589	count
+590	Für den Selbsttest perf fehlt der Ordner: dir=<leerer Ordner>
+591	Kein Ordner: {0}
+592	Der Ordner ist nicht leer: {0}
+593	{0} Testdateien ließen sich nicht löschen: {1}
+594	 ok
+595	Der Testordner wurde nicht gelesen: {0}
+596	Der Testordner wurde nicht vollständig gelesen: {0} von {1} Einträgen

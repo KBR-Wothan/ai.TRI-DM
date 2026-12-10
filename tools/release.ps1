@@ -1,0 +1,108 @@
+# Release-Paket (build.cmd release):
+#   1. nur aus dem eingecheckten Stand (git status muss leer sein)
+#   2. dotnet publish wie build.cmd, aber ohne Debug-Dateien, deterministisch, Quellpfade neutral (PathMap -> C:\src)
+#   3. Lizenzen und Anleitung in den Ordner, Debug-Dateien der Fremdbibliotheken (*.pdb) entfernen
+#   4. jede Datei auf Benutzername und Build-Pfade pruefen - ein Fund bricht ab (ohne Zip)
+#   5. Zip publish\ai.TRI-<Version>-win-x64.zip (Ordner ai.TRI, Zeitstempel = Zeit des Commits) und SHA-256
+# Liegt das Repository auf einem Laufwerk eines anderen Besitzers (Netzlaufwerk), verlangt git safe.directory: dann mit
+# GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=<Pfad> aufrufen (die Einstellung bleibt nur fuer diesen Lauf).
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+function Stop-Release([string]$message) {
+    Write-Host "RELEASE ABGEBROCHEN: $message"
+    exit 1
+}
+
+# --- 1. sauberer Stand ---
+$status = git status --porcelain
+if ($LASTEXITCODE -ne 0) { Stop-Release 'git status ist nicht moeglich (siehe oben).' }
+if ($status) {
+    $status | ForEach-Object { Write-Host "  $_" }
+    Stop-Release 'Es gibt nicht eingecheckte Aenderungen. Ein Release entsteht nur aus dem eingecheckten Stand.'
+}
+$commit = git log -1 --format=%H
+$commitTime = [DateTimeOffset]::FromUnixTimeSeconds([long](git log -1 --format=%ct))
+[xml]$props = Get-Content (Join-Path $root 'Directory.Build.props')
+$version = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+if (-not $version) { Stop-Release 'Keine <Version> in Directory.Build.props.' }
+Write-Host "Release $version aus Commit $commit"
+
+# --- 2. bauen (frisch: alte Release-Zwischenstaende weg, damit PathMap ueberall wirkt) ---
+$out = Join-Path $root 'publish\ai.TRI'
+if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+foreach ($p in Get-ChildItem (Join-Path $root 'src') -Directory) {
+    foreach ($d in 'bin\Release', 'obj\Release') {
+        $x = Join-Path $p.FullName $d
+        if (Test-Path $x) { Remove-Item $x -Recurse -Force }
+    }
+}
+dotnet publish src\ai.TRI -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true `
+    -p:DebugType=none -p:DebugSymbols=false -p:Deterministic=true -p:ContinuousIntegrationBuild=true `
+    "-p:PathMap=$root=C:\src" -o $out
+if ($LASTEXITCODE -ne 0) { Stop-Release 'dotnet publish fehlgeschlagen.' }
+
+# --- 3. Lizenzen, Anleitung; keine Debug-Dateien ---
+Get-ChildItem $out -Recurse -Filter *.pdb | Remove-Item
+foreach ($f in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'README.md') { Copy-Item (Join-Path $root $f) $out }
+Copy-Item (Join-Path $root 'licenses') (Join-Path $out 'licenses') -Recurse
+
+# --- 4. Pruefung auf Benutzername und Build-Pfade ---
+# Jede Datei als Bytes; gesucht wird in UTF-8/ASCII und UTF-16LE, ohne Gross-/Kleinschreibung. Ausgegeben wird nie der Name selbst.
+$latin1 = [Text.Encoding]::GetEncoding(28591)
+function Get-Variants([string]$text) {
+    foreach ($enc in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) { $latin1.GetString($enc.GetBytes($text)).ToLowerInvariant() }
+}
+$needles = New-Object System.Collections.Generic.List[object]
+function Add-Needle([string]$label, [string]$text) {
+    foreach ($v in Get-Variants $text) { $needles.Add([pscustomobject]@{ Label = $label; Text = $v }) }
+}
+if ($env:USERNAME.Length -lt 3) { Stop-Release 'Der Benutzername ist zu kurz fuer eine sinnvolle Pruefung - bitte von Hand pruefen.' }
+Add-Needle 'Benutzername' $env:USERNAME
+Add-Needle 'C:\Users\' 'C:\Users\'
+Add-Needle 'C:/Users/' 'C:/Users/'
+Add-Needle 'Repository-Pfad' $root
+Add-Needle 'Repository-Pfad' ($root -replace '\\', '/')
+# "V:\" ist nur 3 Zeichen lang und kaeme in grossen Binaerdateien zufaellig vor: gesucht wird ein Pfad, also V:\ oder V:/ mit
+# mindestens drei Pfadzeichen dahinter und ohne Buchstaben/Ziffer davor (je Kodierung)
+$vPatterns = @(
+    [regex]'(?<![a-z0-9])v:[\\/][a-z0-9 _.\-]{3}',
+    [regex]'(?<![a-z0-9]\x00)v\x00:\x00[\\/]\x00(?:[a-z0-9 _.\-]\x00){3}'
+)
+$files = @(Get-ChildItem $out -Recurse -File)
+$hits = 0
+foreach ($file in $files) {
+    $hay = $latin1.GetString([IO.File]::ReadAllBytes($file.FullName)).ToLowerInvariant()
+    $rel = $file.FullName.Substring($out.Length + 1)
+    $found = @($needles | Where-Object { $hay.Contains($_.Text) } | ForEach-Object { $_.Label })
+    if ($vPatterns | Where-Object { $_.IsMatch($hay) }) { $found += 'V:\' }
+    foreach ($label in ($found | Sort-Object -Unique)) { Write-Host "  FUND: $label in $rel"; $hits++ }
+}
+if ($hits -gt 0) { Stop-Release "$hits Fund(e) von Benutzername oder Build-Pfaden im Paket." }
+Write-Host "Pruefung: $($files.Count) Dateien ohne Benutzername und Build-Pfade."
+
+# --- 5. Zip und SHA-256 ---
+Add-Type -AssemblyName System.IO.Compression
+$zipPath = Join-Path $root "publish\ai.TRI-$version-win-x64.zip"
+if (Test-Path $zipPath) { Remove-Item $zipPath }
+$stream = [IO.File]::Open($zipPath, [IO.FileMode]::CreateNew)
+try {
+    $zip = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        [string[]]$entries = $files | ForEach-Object { $_.FullName.Substring($out.Length + 1).Replace('\', '/') }
+        [Array]::Sort($entries, [StringComparer]::Ordinal)
+        foreach ($name in $entries) {
+            $entry = $zip.CreateEntry("ai.TRI/$name", [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = $commitTime
+            $w = $entry.Open()
+            try { $bytes = [IO.File]::ReadAllBytes((Join-Path $out $name)); $w.Write($bytes, 0, $bytes.Length) } finally { $w.Dispose() }
+        }
+    } finally { $zip.Dispose() }
+} finally { $stream.Dispose() }
+$hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$zipName = Split-Path $zipPath -Leaf
+[IO.File]::WriteAllText("$zipPath.sha256", "$hash  $zipName`n", (New-Object Text.UTF8Encoding($false)))
+Write-Host ''
+Write-Host "OK: publish\$zipName ($('{0:N0}' -f (Get-Item $zipPath).Length) Byte)"
+Write-Host "SHA-256: $hash"

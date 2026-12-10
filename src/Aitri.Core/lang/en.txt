@@ -326,3 +326,9 @@
 574	_Replace
 575	Not imported – your own changes stay.
 577	Enter or double-click: record another key · Del in the list or Ctrl+Del: remove the selected key · Esc: close
+590	The perf self-test needs a folder: dir=<empty folder>
+591	Not a folder: {0}
+592	The folder is not empty: {0}
+593	{0} test files could not be deleted: {1}
+595	The test folder was not read: {0}
+596	The test folder was not read completely: {0} of {1} entries

@@ -6,17 +6,23 @@ namespace Aitri
     internal static class Program
     {
         /// <summary>
-        /// Ohne Angaben: das Programm. <c>--selftest …</c>: Selbsttest (siehe <see cref="SelfTest"/>); ungültige Angaben dazu
-        /// beenden mit Exit 2 und einer Meldung auf stderr, ohne ein Fenster zu öffnen.
+        /// Ohne Angaben: das Programm. <c>--selftest …</c>: Selbsttest (siehe <see cref="SelfTest"/>) – <c>perf</c> ohne Fenster,
+        /// <c>start</c> mit dem normalen Fenster. Ungültige Angaben dazu beenden mit Exit <see cref="SelfTest.ErrorExit"/> und einer
+        /// Meldung auf stderr, ohne ein Fenster zu öffnen.
         /// </summary>
         [STAThread]
         public static int Main(string[] args)
         {
             SelfTestRequest? selfTest = null;
-            if (args.Length > 0 && args[0] == SelfTest.Option && !SelfTest.TryParse(args, out selfTest, out string? error))
+            if (args.Length > 0 && args[0] == SelfTest.Option)
             {
-                Console.Error.WriteLine(error);
-                return 2;
+                L.Init(L.Detect());   // Meldungen in der Sprache des Systems
+                if (!SelfTest.TryParse(args, out selfTest, out string? error))
+                {
+                    Console.Error.WriteLine(error);
+                    return SelfTest.ErrorExit;
+                }
+                if (selfTest!.Kind == SelfTest.Perf) return SelfTest.RunPerf(selfTest, Startup.CreatePlatform());
             }
             return BuildAvaloniaApp(selfTest).StartWithClassicDesktopLifetime(args);
         }
