@@ -7,6 +7,11 @@
 # Liegt das Repository auf einem Laufwerk eines anderen Besitzers (Netzlaufwerk), verlangt git safe.directory: dann mit
 # GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=<Pfad> aufrufen (die Einstellung bleibt nur fuer diesen Lauf).
 $ErrorActionPreference = 'Stop'
+# jeder unerwartete Fehler bricht mit Exit 1 ab (sonst meldete build.cmd trotz Fehler Erfolg)
+trap {
+    Write-Host "RELEASE ABGEBROCHEN: $_"
+    exit 1
+}
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -100,7 +105,10 @@ try {
         }
     } finally { $zip.Dispose() }
 } finally { $stream.Dispose() }
-$hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+# SHA-256 ueber .NET: Get-FileHash fehlt in Windows PowerShell, wenn es aus PowerShell 7 heraus gestartet wird (Modulpfad)
+$sha = [Security.Cryptography.SHA256]::Create()
+$zs = [IO.File]::OpenRead($zipPath)
+try { $hash = -join ($sha.ComputeHash($zs) | ForEach-Object { $_.ToString('x2') }) } finally { $zs.Dispose(); $sha.Dispose() }
 $zipName = Split-Path $zipPath -Leaf
 [IO.File]::WriteAllText("$zipPath.sha256", "$hash  $zipName`n", (New-Object Text.UTF8Encoding($false)))
 Write-Host ''
