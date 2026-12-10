@@ -93,7 +93,9 @@ Dateien: `settings.json` (Einstellungen), `session.json` (Fenster und Tabs), `ke
 - **Befehlszeile Strg+K**: Eingabe führt den Befehl im Ordner des aktiven Panels in einem neuen Terminalfenster aus;
   Strg+Eingabe übernimmt den Namen, Strg+Umschalt+Eingabe den Pfad unter dem Cursor.
 - Antwortet ein Ordner nicht (z. B. ein getrenntes Netzlaufwerk), zeigt das Panel nach 3 Sekunden „Antwortet nicht“ mit
-  **Weiter warten** und **Abbrechen**; der Rest des Programms bleibt bedienbar.
+  **Weiter warten** und **Abbrechen**; der Rest des Programms bleibt bedienbar. Bricht das Lesen ab, nachdem schon Einträge zu sehen
+  sind, bleiben sie stehen und die Statuszeile sagt „Unvollständig – Strg+R lädt neu“; Kopieren, Verschieben und Löschen fragen
+  dann vorher nach.
 - **Einstellungen Strg+,**: Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
   Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben. Spalten wählt der Befehl „Spalten wählen“.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
