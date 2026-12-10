@@ -262,3 +262,61 @@
 488	1 folder
 489	{0} folders
 490	{0} of 1 file · {1} of {2}
+492	Mac-friendly
+493	Commander
+494	also: {0}
+496	{0} removed.
+497	Press the new key for “{0}” … (Esc: cancel)
+498	This key cannot be assigned – please press another one (Esc: cancel).
+499	{0} is already assigned to this command.
+500	{0} added.
+501	Discard your own changes to the key bindings and load the “{0}” template?
+502	_Discard and load
+503	_Keep
+504	Template “{0}” loaded.
+506	Key bindings saved: {0}
+507	The key bindings could not be saved: {0}
+508	The file could not be read: {0}
+509	The file does not contain valid key bindings: {0}
+510	Key bindings loaded: {0}
+511	Enter or double-click: record another key · Del: remove the selected key · Esc: close
+526	Same as system
+527	Light
+528	Dark
+529	(Default)
+530	portable (next to the program)
+531	APPDATA (in the user profile)
+533	Key bindings (JSON)
+536	Export key bindings
+538	Import key bindings
+539	Only files with a local path can be used.
+540	Columns
+541	_Extension
+542	_Size
+543	_Modified
+544	C_reated
+545	_Attributes
+546	Close
+547	Space: column on/off · Esc: close
+548	_Template
+549	Search command or key …
+550	Search command or key
+551	_Export …
+552	_Import …
+553	Search settings …
+554	Search settings
+555	Changes take effect immediately and are saved right away. Enter in the search field: go to the first matching option · Esc: close
+556	No matching setting
+557	Appearance
+558	Th_eme
+559	List _font
+560	List font si_ze
+561	Compact _rows
+562	Language
+563	Interface _language
+564	Show _hidden files
+565	As_k before moving to the Recycle Bin
+566	Defaults for copying and moving
+567	Storage location
+568	Settings folder
+569	The folder is not writable – settings are not saved in this session.

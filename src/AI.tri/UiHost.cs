@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
@@ -10,31 +9,27 @@ using Avalonia.Threading;
 namespace Aitri
 {
     /// <summary>
-    /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>). Fertig: Meldungen, Beenden mit Rückfrage, Pfadeingabe,
-    /// Befehlspalette, Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren,
-    /// Löschen, Name), Umbenennen in der Liste und die Auftragsanzeige. Einstellungen, Tastenbelegung und Spalten kommen noch; bis dahin
-    /// tun diese Mitglieder nichts (wie ein abgebrochener Dialog).
+    /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
+    /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
+    /// Umbenennen in der Liste und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
+    /// stehen in UiHost.Settings.cs.
     /// </summary>
-    public sealed class UiHost : IUiHost
+    public sealed partial class UiHost : IUiHost
     {
         const string DefaultPattern = "*.*";
         const string FavoriteCommand = "nav.favorite";
 
         readonly MainWindow _window;
         readonly AppRuntime _rt;
+        readonly SettingsSaver _saver;
         string _lastPattern = DefaultPattern;   // nur für diese Sitzung
 
         public UiHost(MainWindow window, AppRuntime rt)
         {
             _window = window;
             _rt = rt;
+            _saver = new SettingsSaver(OnSaveFailed);
         }
-
-        // ---- noch ohne Dialog: wie abgebrochen ----
-
-        public Task ShowSettingsAsync() => Task.CompletedTask;
-        public Task ShowKeyMapAsync() => Task.CompletedTask;
-        public Task ShowColumnsAsync() => Task.CompletedTask;
 
         // ---- Dateioperationen ----
 
@@ -88,22 +83,7 @@ namespace Aitri
             return Task.CompletedTask;
         }
 
-        async Task SaveSettingsAsync()
-        {
-            SettingsStore store = _rt.Store;
-            AppSettings settings = _rt.Services.Settings.Clone();   // Schnappschuss: die Oberfläche ändert weiter
-            try
-            {
-                await Task.Run(() => store.Save(SettingsStore.SettingsFile, settings));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // beim Beenden wird noch einmal gespeichert
-                Notify(L.F("Die Einstellungen konnten nicht gespeichert werden: {0}", ex.Message), error: true);
-            }
-        }
-
-        // ---- fertig ----
+        // ---- Palette, Navigation, Eingaben ----
 
         /// <summary>Strg+P: Palette mit den jetzt ausführbaren Befehlen; der gewählte läuft danach über die Registry.</summary>
         public async Task ShowPaletteAsync()
@@ -129,21 +109,7 @@ namespace Aitri
             List<Favorite>? result = await dialog.ShowAsync(_window);
             if (result == null) return;
             favorites.Items = result;
-            await SaveFavoritesAsync(new Favorites { Items = new List<Favorite>(result) });
-        }
-
-        async Task SaveFavoritesAsync(Favorites snapshot)
-        {
-            SettingsStore store = _rt.Store;
-            try
-            {
-                await Task.Run(() => store.Save(SettingsStore.FavoritesFile, snapshot));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // beim Beenden wird noch einmal gespeichert
-                Notify(L.F("Die Favoriten konnten nicht gespeichert werden: {0}", ex.Message), error: true);
-            }
+            await SaveAsync(SettingsStore.FavoritesFile, new Favorites { Items = new List<Favorite>(result) });
         }
 
         /// <summary>Alt+F1 / Alt+F2: Laufwerksmenü am Panel der Seite.</summary>

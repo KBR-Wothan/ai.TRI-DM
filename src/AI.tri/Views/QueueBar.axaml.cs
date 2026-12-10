@@ -76,6 +76,19 @@ namespace Aitri.Views
             if (_queue != null) _queue.Changed -= OnJobChanged;
         }
 
+        /// <summary>
+        /// Sprache umgeschaltet: Zeilen (samt Knöpfen) und Zusammenfassung neu aufbauen. Titel und Meldungen der Aufträge bleiben in der
+        /// Sprache, in der sie entstanden sind.
+        /// </summary>
+        public void Retranslate()
+        {
+            bool hadFocus = IsKeyboardFocusWithin;
+            Rows.Children.Clear();
+            _rows.Clear();
+            Refresh();
+            if (hadFocus && _expanded) FocusFirst();
+        }
+
         /// <summary>app.queue: Liste ausklappen und den ersten Knopf fokussieren; false, wenn es keine Aufträge gibt.</summary>
         public bool ShowList()
         {
