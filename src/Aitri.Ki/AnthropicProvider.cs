@@ -19,11 +19,15 @@ namespace Aitri
     /// serverseitige Umleitung bei Ablehnung (<c>fallbacks: "default"</c>), ohne <c>thinking</c> (adaptiv) und ohne Assistant-Prefill.
     /// Der Schlüssel wird bei jeder Anfrage aus dem <see cref="ISecretStore"/> gelesen; fehlt er → <see cref="KiBlockedException"/> (NotConfigured).
     /// SDK-Fehler (Anmeldung, Ratenlimit, Störung, Netz, Zeitüberschreitung) kommen als <see cref="HttpRequestException"/> mit übersetzter Meldung.
+    /// Ziel, Anmeldung und Telemetrie sind ausdrücklich gesetzt, damit keine Umgebungsvariable des SDK (<c>ANTHROPIC_BASE_URL</c>,
+    /// <c>ANTHROPIC_API_KEY</c>/<c>_AUTH_TOKEN</c>, Profile, <c>ANTHROPIC_OPEN_TELEMETRY*</c>) die Anfrage still umleitet oder mitschreibt.
     /// </summary>
     sealed class AnthropicProvider : IKiProvider
     {
         const int MaxTokens = 16000;
         const string Refusal = @"refusal";
+        /// <summary>Ziel ohne eingetragene Adresse – nie aus der Umgebung.</summary>
+        const string DefaultBaseUrl = @"https://api.anthropic.com";
 
         /// <summary>Ein Verbindungs-Pool für alle Anfragen ohne nachgebauten HTTP-Weg (der SDK-Client selbst wird je Anfrage gebaut).</summary>
         static readonly Lazy<HttpClient> SharedHttp = new(() => KiProviderSupport.CreateHttp(null));
@@ -31,26 +35,41 @@ namespace Aitri
         readonly KiProviderConfig _config;
         readonly ISecretStore _secrets;
         readonly HttpClient _http;
+        readonly TimeSpan _timeout;
 
-        public AnthropicProvider(KiProviderConfig c, ISecretStore secrets, HttpMessageHandler? handler)
+        public AnthropicProvider(KiProviderConfig c, ISecretStore secrets, HttpMessageHandler? handler, TimeSpan? timeout = null)
         {
             _config = c;
             _secrets = secrets;
+            _timeout = timeout ?? KiProviderSupport.RequestTimeout;
             _http = handler == null ? SharedHttp.Value : KiProviderSupport.CreateHttp(handler);
         }
 
         public async Task<KiResult> SendAsync(KiRequest r, string model, string effort, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(r);
-            string? key = _secrets.Get(KiService.KeyName(_config.Id))?.Trim();
+            string? key = Key();
             if (string.IsNullOrEmpty(key)) throw new KiBlockedException(KiGateResult.NotConfigured);
+            string baseUrl = string.IsNullOrWhiteSpace(_config.BaseUrl) ? DefaultBaseUrl
+                : KiProviderSupport.HttpUrl(_config.BaseUrl) ?? throw KiProviderSupport.InvalidAddress(_config);
 
-            // Schlüssel ausdrücklich gesetzt: das SDK liest dann weder Umgebungsvariablen noch Profile. Der Client wird bewusst nicht
-            // freigegeben: Dispose gäbe den gemeinsamen HttpClient mit frei (ClientOptions.DisposeHttpResources).
-            var client = new AnthropicClient { ApiKey = key, HttpClient = _http, Timeout = KiProviderSupport.RequestTimeout };
+            // Schlüssel ausdrücklich gesetzt: das SDK liest dann weder ANTHROPIC_API_KEY/_AUTH_TOKEN noch Profile oder Föderation; Adresse
+            // ausdrücklich: ANTHROPIC_BASE_URL zählt nicht; OpenTelemetry = false: keine Spans, die ANTHROPIC_OPEN_TELEMETRY*-Variablen zählen
+            // nicht. Der Client wird bewusst nicht freigegeben: Dispose gäbe den gemeinsamen HttpClient mit frei (DisposeHttpResources).
+            var client = new AnthropicClient
+            {
+                ApiKey = key,
+                BaseUrl = baseUrl,
+                HttpClient = _http,
+                Timeout = _timeout,
+                OpenTelemetry = false,
+            };
+            // Gesamtwartezeit über alle Wiederholungen des SDK hinweg (Timeout gilt nur je Versuch)
+            using var total = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            total.CancelAfter(_timeout);
             try
             {
-                BetaMessage m = await client.Beta.Messages.Create(Build(r, model, effort), ct).ConfigureAwait(false);
+                BetaMessage m = await client.Beta.Messages.Create(Build(r, model, effort), total.Token).ConfigureAwait(false);
                 // das SDK liest die Felder erst beim Zugriff: auch Map kann an einer kaputten Antwort scheitern
                 return Map(m, model);
             }
@@ -60,7 +79,11 @@ namespace Aitri
             }
         }
 
-        public Task<string?> TestAsync(string model, CancellationToken ct) => KiProviderSupport.TestAsync(this, model, ct);
+        /// <summary>Ohne Schlüssel wird nichts gesendet, sondern gemeldet, dass keiner gespeichert ist.</summary>
+        public Task<string?> TestAsync(string model, CancellationToken ct)
+            => string.IsNullOrEmpty(Key()) ? Task.FromResult<string?>(KiProviderSupport.NoKey(_config)) : KiProviderSupport.TestAsync(this, model, ct);
+
+        string? Key() => _secrets.Get(KiService.KeyName(_config.Id))?.Trim();
 
         static MessageCreateParams Build(KiRequest r, string model, string effort)
         {

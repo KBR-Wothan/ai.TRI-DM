@@ -24,11 +24,13 @@ namespace Aitri
         readonly KiProviderConfig _config;
         readonly ISecretStore _secrets;
         readonly HttpClient _http;
+        readonly TimeSpan _timeout;
 
-        public OpenAiCompatibleProvider(KiProviderConfig c, ISecretStore secrets, HttpMessageHandler? handler)
+        public OpenAiCompatibleProvider(KiProviderConfig c, ISecretStore secrets, HttpMessageHandler? handler, TimeSpan? timeout = null)
         {
             _config = c;
             _secrets = secrets;
+            _timeout = timeout ?? KiProviderSupport.RequestTimeout;
             _http = handler == null ? SharedHttp.Value : KiProviderSupport.CreateHttp(handler);
         }
 
@@ -36,7 +38,7 @@ namespace Aitri
         {
             ArgumentNullException.ThrowIfNull(r);
             Uri url = Endpoint();
-            string? key = _secrets.Get(KiService.KeyName(_config.Id))?.Trim();
+            string? key = Key();
 
             using var req = new HttpRequestMessage(HttpMethod.Post, url)
             {
@@ -45,7 +47,7 @@ namespace Aitri
             if (!string.IsNullOrEmpty(key)) req.Headers.Authorization = new AuthenticationHeaderValue(@"Bearer", key);
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(KiProviderSupport.RequestTimeout);
+            timeout.CancelAfter(_timeout);
             HttpStatusCode status;
             string text;
             try
@@ -66,16 +68,16 @@ namespace Aitri
             return Map(text, model);
         }
 
-        public Task<string?> TestAsync(string model, CancellationToken ct) => KiProviderSupport.TestAsync(this, model, ct);
+        /// <summary>Ein nicht lokaler Anbieter ohne Schlüssel sendet nichts, sondern meldet, dass keiner gespeichert ist.</summary>
+        public Task<string?> TestAsync(string model, CancellationToken ct)
+            => !_config.IsLocal && string.IsNullOrEmpty(Key())
+                ? Task.FromResult<string?>(KiProviderSupport.NoKey(_config))
+                : KiProviderSupport.TestAsync(this, model, ct);
+
+        string? Key() => _secrets.Get(KiService.KeyName(_config.Id))?.Trim();
 
         Uri Endpoint()
-        {
-            string baseUrl = (_config.BaseUrl ?? "").Trim().TrimEnd('/');
-            if (Uri.TryCreate(baseUrl + @"/chat/completions", UriKind.Absolute, out Uri? url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
-                return url;
-            throw new HttpRequestException(HttpRequestError.Unknown,
-                L.F("Die Adresse von {0} ist ungültig: „{1}“ – bitte in den KI-Einstellungen prüfen.", KiProviderSupport.DisplayName(_config), _config.BaseUrl ?? ""));
-        }
+            => KiProviderSupport.HttpUrl(_config.BaseUrl) is { } baseUrl ? new Uri(baseUrl + @"/chat/completions") : throw KiProviderSupport.InvalidAddress(_config);
 
         static JsonObject Body(KiRequest r, string model)
         {

@@ -833,3 +833,4 @@
 844	Die Adresse von {0} ist ungültig: „{1}“ – bitte in den KI-Einstellungen prüfen.
 845	Die Antwort von {0} ließ sich nicht lesen.
 846	Die Zustimmung ließ sich nicht speichern: 
+847	Für {0} ist kein Schlüssel gespeichert.
