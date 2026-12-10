@@ -385,3 +385,4 @@
 668	… and 1 more
 669	partly undone – {0} of {1} steps open
 670	This action cannot be undone:
+671	The name before the extension is empty
