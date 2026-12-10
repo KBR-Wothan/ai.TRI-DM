@@ -114,6 +114,9 @@ $bmp.Save("$PWD\gross.png"); $bmp.Save("$PWD\gross.jpg", [Drawing.Imaging.ImageF
 - [ ] **Bearbeiten:** F4 auf `.txt` ohne Regel öffnet das Bearbeiten-Programm des Systems (Editor); mit Editorregel (z. B.
       Notepad++) dieses. F4 auf einer **`.pdf`** (Dateityp ohne „Bearbeiten“) öffnet sie mit dem Standardprogramm statt einer
       Fehlermeldung.
+- [ ] **F4 auf einer `.exe`** (z. B. eine Kopie von `notepad.exe` im Testordner) und auf einer `.lnk`-Verknüpfung zu einem Programm:
+      **nichts startet**, nur die Meldung „Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet.“. F4 auf einer `.bat` bzw.
+      `.ps1` öffnet sie im Editor (wo der Typ „Bearbeiten“ kennt) oder meldet dasselbe – ausgeführt wird sie nie.
 - [ ] **Schnellansicht** Strg+Q: das andere Panel zeigt die Datei unter dem Cursor (Text, Bild) bzw. für einen Ordner eine Übersicht;
       Cursor schnell bewegen – keine veraltete Anzeige, kein Ruckeln. Großer Ordner auf dem NAS: Übersicht „unvollständig“, nichts
       hängt. Strg+Q beendet sie. Notieren, was Strg+U (Seiten tauschen) während der Schnellansicht tut.

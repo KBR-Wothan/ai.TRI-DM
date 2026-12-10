@@ -762,3 +762,4 @@
 1099	→ New name
 1100	Folder “{0}” with 1 entry goes to the Recycle Bin.
 1101	Folder “{0}” with {1} entries goes to the Recycle Bin.
+1102	No editing program is set up for this file type.

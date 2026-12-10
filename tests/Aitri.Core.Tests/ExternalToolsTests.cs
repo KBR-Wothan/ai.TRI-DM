@@ -199,6 +199,58 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { e.T.P("L/a.txt"), e.T.P("L/b.pdf") }, e.Shell.Edited);
         }
 
+        /// <summary>
+        /// F4 auf einer ausführbaren oder aktiven Datei, deren Typ kein „Bearbeiten“ kennt (z. B. .exe): nie mit dem Standardprogramm öffnen
+        /// (das hieße: starten), sondern die Meldung (Ruling R40). Ein harmloser Typ ohne „Bearbeiten“ (PDF) öffnet weiter mit dem
+        /// Standardprogramm; eine Editorregel gilt auch für ausführbare Typen.
+        /// </summary>
+        [Fact]
+        public async Task EditFile_ExecutableWithoutEditVerb_NeverOpened_Message()
+        {
+            using var e = await Setup();
+            e.T.File("L/programm.exe", "MZ");
+            e.T.File("L/skript.BAT", "@echo aus");
+            e.T.File("L/.cmd", "@echo aus");                      // nur Endung: Windows führt auch das aus
+            await e.Left.RefreshAsync();
+            e.Shell.HasEditVerb = _ => false;                     // kein Typ kennt hier „Bearbeiten“
+            string message = L.T("Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet.");
+
+            foreach (string name in new[] { "programm.exe", "skript.BAT", ".cmd" })
+            {
+                e.Ui.Notes.Clear();
+                e.Select(name);
+                Assert.True(await e.Run("edit.file"));
+                Assert.Equal((message, false), Assert.Single(e.Ui.Notes));
+            }
+            Assert.Empty(e.Shell.Opened);                         // nie gestartet
+            Assert.Empty(e.Shell.Edited);
+
+            e.Ui.Notes.Clear();
+            e.Select("b.pdf");                                    // harmlos: Standardprogramm
+            Assert.True(await e.Run("edit.file"));
+            Assert.Equal(e.T.P("L/b.pdf"), Assert.Single(e.Shell.Opened));
+            Assert.Empty(e.Ui.Notes);
+
+            e.S.Settings.Tools.Editors.Add(Rule("exe", "hexeditor"));   // eine Regel gilt weiterhin
+            e.Select("programm.exe");
+            Assert.True(await e.Run("edit.file"));
+            Assert.Equal(("hexeditor", "%1", e.T.P("L/programm.exe"), e.T.P("L")), Assert.Single(e.Shell.OpenWithCalls));
+            Assert.Single(e.Shell.Opened);
+        }
+
+        /// <summary>Die Liste der ausführbaren bzw. aktiven Typen (mindestens die aus Ruling R40), auch mit Punkten/Leerzeichen am Ende.</summary>
+        [Theory]
+        [InlineData("a.exe")] [InlineData("a.msi")] [InlineData("a.msp")] [InlineData("a.com")] [InlineData("a.scr")] [InlineData("a.bat")]
+        [InlineData("a.cmd")] [InlineData("a.ps1")] [InlineData("a.psm1")] [InlineData("a.vbs")] [InlineData("a.vbe")] [InlineData("a.js")]
+        [InlineData("a.jse")] [InlineData("a.wsf")] [InlineData("a.wsh")] [InlineData("a.hta")] [InlineData("a.cpl")] [InlineData("a.lnk")]
+        [InlineData("a.url")] [InlineData("a.appref-ms")] [InlineData("a.reg")] [InlineData("a.jar")] [InlineData("A.EXE")]
+        [InlineData("a.exe.")] [InlineData("a.exe ")] [InlineData(".bat")]
+        public void ActiveTypes_Recognized(string name) => Assert.True(ViewCommands.IsActiveType(name), name);
+
+        [Theory]
+        [InlineData("a.txt")] [InlineData("a.pdf")] [InlineData("a.docx")] [InlineData("exe")] [InlineData("a.exe.txt")] [InlineData("a")]
+        public void HarmlessTypes_NotActive(string name) => Assert.False(ViewCommands.IsActiveType(name), name);
+
         [Fact]
         public async Task ProgramFails_ErrorMessage_NamesProgram()
         {

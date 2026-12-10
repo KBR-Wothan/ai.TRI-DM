@@ -8,7 +8,9 @@ namespace Aitri
     /// Ansehen und Bearbeiten der Datei unter dem Cursor. <c>view.file</c> (F3 / Cmd+Y): passende Betrachterregel
     /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
     /// den Dateien des Panels zum Blättern). <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
-    /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems.
+    /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems; kennt der Typ
+    /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IsActiveType"/>), die so
+    /// gestartet würden: dann nur eine Meldung.
     /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus.
     /// Programme starten nicht auf dem UI-Thread (ein Netzlaufwerk kann hängen); startet eins nicht, erscheint eine Fehlermeldung.
     /// Auf einem Ordner öffnet F3 nichts und sagt das.
@@ -74,12 +76,41 @@ namespace Aitri
             IShell shell = c.Platform.Shell;
             try
             {
-                await Task.Run(() => shell.EditWithDefault(path));
+                if (await Task.Run(() => shell.EditWithDefault(path))) return;
+                // der Typ kennt kein „Bearbeiten“: eine ausführbare Datei zu „öffnen“ hieße, sie zu starten (R40)
+                if (IsActiveType(name))
+                {
+                    c.Ui.Notify(L.T("Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet."));
+                    return;
+                }
+                await Task.Run(() => shell.OpenWithDefault(path));   // z. B. PDF: mit dem Standardprogramm statt einer Fehlermeldung
             }
             catch (Exception e) when (JobErrors.Classify(e, path) is { } fe)
             {
                 c.Ui.Notify(L.F("{0} lässt sich nicht bearbeiten: {1}", name, fe.Message), error: true);
             }
+        }
+
+        /// <summary>
+        /// Ausführbare oder aktive Dateitypen (Ruling R40): „Öffnen“ startet sie (Programme, Installationspakete, Skripte, Verknüpfungen,
+        /// Registrierungsdateien …). Für sie fällt F4 nie auf „Öffnen“ zurück. Groß-/Kleinschreibung zählt nicht.
+        /// </summary>
+        static readonly HashSet<string> ActiveTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            @"exe", @"msi", @"msp", @"com", @"scr", @"pif", @"bat", @"cmd", @"ps1", @"psm1", @"vbs", @"vbe", @"js", @"jse", @"wsf", @"wsh",
+            @"ws", @"hta", @"cpl", @"msc", @"lnk", @"url", @"appref-ms", @"application", @"reg", @"jar", @"gadget", @"chm", @"diagcab",
+            @"settingcontent-ms", @"appx", @"appxbundle", @"msix", @"msixbundle", @"py", @"pyw", @"pyz", @"pyzw", @"pyc", @"sh",
+        };
+
+        /// <summary>
+        /// Gehört der Name zu einem ausführbaren bzw. aktiven Typ? Es zählt, was Windows als Endung nimmt: der Teil nach dem letzten Punkt –
+        /// auch bei einem Namen, der mit dem Punkt beginnt („.bat“) –, Punkte und Leerzeichen am Ende zählen nicht („a.exe.“).
+        /// </summary>
+        internal static bool IsActiveType(string name)
+        {
+            string n = FsPath.Name(name).TrimEnd('.', ' ');
+            int dot = n.LastIndexOf('.');
+            return dot >= 0 && ActiveTypes.Contains(n.Substring(dot + 1));
         }
 
         /// <summary>Externes Programm der Regel für <paramref name="path"/>, im Ordner des Panels; scheitert der Start, eine Fehlermeldung.</summary>

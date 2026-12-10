@@ -24,10 +24,14 @@ namespace Aitri.Platform.Windows
 
         const int ErrorNoAssociation = 1155;
 
-        public void EditWithDefault(string path)
+        public bool EditWithDefault(string path)
         {
-            try { using var p = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "edit" }); }
-            catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorNoAssociation) { OpenWithDefault(path); }   // Typ ohne „Bearbeiten“
+            try
+            {
+                using var p = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "edit" });
+                return true;
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorNoAssociation) { return false; }   // Typ ohne „Bearbeiten“: nichts gestartet
             catch (Win32Exception ex) { throw WinErrors.Make(ex.NativeErrorCode, path); }
         }
 

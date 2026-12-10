@@ -69,10 +69,15 @@ namespace Aitri.Core.Tests
         /// <summary>Gesetzt: Bearbeiten und externe Programme scheitern mit diesem Fehler (Programm fehlt o. Ä.).</summary>
         public Exception? StartThrows { get; set; }
 
-        public void EditWithDefault(string path)
+        /// <summary>Kennt der Typ der Datei „Bearbeiten“? Standard: ja. Nein: <see cref="EditWithDefault"/> startet nichts und liefert false.</summary>
+        public Func<string, bool> HasEditVerb { get; set; } = _ => true;
+
+        public bool EditWithDefault(string path)
         {
             if (StartThrows != null) throw StartThrows;
+            if (!HasEditVerb(path)) return false;
             lock (_lock) Edited.Add(path);
+            return true;
         }
 
         public void OpenWith(string program, string arguments, string path, string workingDir)
