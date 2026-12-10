@@ -118,12 +118,12 @@ namespace Aitri.Platform.Windows
         public StringComparer NameComparer => StringComparer.OrdinalIgnoreCase;
 
         // ---------- Pfade ----------
-        /// <summary>Pfad mit \\?\-Präfix; relative Pfade werden vorher vollständig gemacht.</summary>
+        /// <summary>Pfad mit \\?\-Präfix; relative Pfade (auch "C:Daten", "\Daten") werden vorher vollständig gemacht.</summary>
         static string Lp(string p)
         {
             if (p.StartsWith(@"\\?\", StringComparison.Ordinal)) return p;
             if (p.StartsWith(@"\\", StringComparison.Ordinal)) return @"\\?\UNC\" + p.Substring(2);
-            if (FsPath.Root(p).Length == 0 || p.StartsWith('\\')) p = Path.GetFullPath(p);
+            if (!FsPath.IsFullyQualified(p)) p = Path.GetFullPath(p);
             return @"\\?\" + p;
         }
 
@@ -337,7 +337,7 @@ namespace Aitri.Platform.Windows
             if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal))
                 path = path.Substring(4);
             else if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
-            string root = FsPath.Root(path);
+            string root = FsPath.AnchorDrive(FsPath.Root(path));        // GetDriveType verlangt "C:\", nicht "C:"
             return root.Length > 0 && GetDriveTypeW(root) == 4;     // DRIVE_REMOTE
         }
 

@@ -5,7 +5,9 @@ namespace Aitri
 {
     /// <summary>
     /// Reine Zeichenkettenarbeit an Pfaden – die einzige Stelle im Programm, die Trennzeichen und Wurzeln kennt.
-    /// Wurzeln: "C:\" (Laufwerk), "\\Server\Freigabe\" (UNC), "\" (ohne Laufwerk). Präfixe wie \\?\ sind Sache der Plattform.
+    /// Wurzeln: "C:\" (Laufwerk), "\\Server\Freigabe\" (UNC), "\" (ohne Laufwerk) und "C:" (Laufwerk ohne Trennzeichen: "C:Daten" ist
+    /// relativ zum aktuellen Ordner des Laufwerks – die Wurzel ist dann nur "C:", es geht nie ein Zeichen verloren). Eingaben des Nutzers
+    /// macht <see cref="AnchorDrive"/> zu "C:\Daten". Präfixe wie \\?\ sind Sache der Plattform.
     /// </summary>
     public static class FsPath
     {
@@ -16,15 +18,21 @@ namespace Aitri
 
         static string Norm(string p) => Alt == Sep ? p : p.Replace(Alt, Sep);
 
-        /// <summary>Hängt einen Namen an einen Ordner; Ordner mit Trennzeichen am Ende (Wurzeln) werden richtig behandelt.</summary>
+        /// <summary>
+        /// Hängt einen Namen an einen Ordner; Ordner mit Trennzeichen am Ende (Wurzeln) werden richtig behandelt, ebenso ein Laufwerk ohne
+        /// Trennzeichen ("C:" + "x" = "C:x", Gegenstück zu <see cref="Parent"/>).
+        /// </summary>
         public static string Combine(string dir, string name)
         {
             if (string.IsNullOrEmpty(dir)) return name;
             if (string.IsNullOrEmpty(name)) return dir;
-            return IsSep(dir[^1]) ? dir + name : dir + Sep + name;
+            return IsSep(dir[^1]) || (dir.Length == 2 && dir[1] == ':') ? dir + name : dir + Sep + name;
         }
 
-        /// <summary>Wurzel des Pfads einschließlich Trennzeichen am Ende ("" bei relativen Pfaden).</summary>
+        /// <summary>
+        /// Wurzel des Pfads ("" bei relativen Pfaden), mit Trennzeichen am Ende, wenn der Pfad dort eins hat (bei "\\Server\Freigabe"
+        /// ergänzt). Sie umfasst nie mehr Zeichen des Pfads, als sie erkannt hat: "D:backup" → "D:", "D:" → "D:".
+        /// </summary>
         public static string Root(string path)
         {
             string p = Norm(path);
@@ -35,7 +43,7 @@ namespace Aitri
                 int i2 = p.IndexOf(Sep, i1 + 1);
                 return i2 < 0 ? (p[^1] == Sep ? p : p + Sep) : p.Substring(0, i2 + 1);
             }
-            if (p.Length >= 2 && p[1] == ':') return p.Substring(0, 2) + Sep;
+            if (p.Length >= 2 && p[1] == ':') return p.Length >= 3 && p[2] == Sep ? p.Substring(0, 3) : p.Substring(0, 2);
             if (p.Length >= 1 && p[0] == Sep) return Sep.ToString();
             return "";
         }
@@ -68,7 +76,7 @@ namespace Aitri
         {
             string p = Trim(path, out string root);
             if (p.Length <= root.Length) return root;
-            return p.Substring(p.LastIndexOf(Sep) + 1);
+            return p.Substring(Math.Max(p.LastIndexOf(Sep) + 1, root.Length));
         }
 
         /// <summary>Ist child gleich parent oder liegt darunter? Vergleich über cmp (siehe IFileSystem.NameComparer).</summary>
@@ -79,6 +87,25 @@ namespace Aitri
             if (p.Length == 0 || p[^1] != Sep) p += Sep;
             return c.Length >= p.Length && cmp.Equals(c.Substring(0, p.Length), p);
         }
+
+        /// <summary>Laufwerk ohne Trennzeichen danach: "D:" oder "D:backup" (relativ zum aktuellen Ordner des Laufwerks).</summary>
+        public static bool IsDriveRelative(string path)
+            => path.Length >= 2 && path[1] == ':' && (path.Length == 2 || !IsSep(path[2]));
+
+        /// <summary>Vollständiger Pfad: Laufwerk mit Trennzeichen ("D:\…") oder UNC ("\\Server…"); nicht "D:backup", "\foo" oder "foo".</summary>
+        public static bool IsFullyQualified(string path)
+        {
+            string p = Norm(path);
+            if (p.Length >= 2 && p[0] == Sep && p[1] == Sep) return p.Length > 2;
+            return p.Length >= 3 && p[1] == ':' && p[2] == Sep;
+        }
+
+        /// <summary>
+        /// Für eingetippte Pfade: "D:backup" meint "D:\backup", "D:" meint "D:\" (einen aktuellen Ordner je Laufwerk kennt das Programm
+        /// nicht). Alles andere bleibt, wie es ist.
+        /// </summary>
+        public static string AnchorDrive(string path)
+            => IsDriveRelative(path) ? path.Substring(0, 2) + Sep + path.Substring(2) : path;
 
         /// <summary>Zerlegt in Wurzel (falls vorhanden) und die Namen darunter, z. B. "C:\", "Daten", "Sich".</summary>
         public static string[] Segments(string path)

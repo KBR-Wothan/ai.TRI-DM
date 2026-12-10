@@ -11,11 +11,11 @@ namespace Aitri
 
         /// <summary>
         /// Der Ordner, in dem der Tab beim Start öffnet: der gespeicherte, wenn es ihn gibt, sonst der nächste vorhandene Elternordner,
-        /// sonst <paramref name="home"/> (das Benutzerverzeichnis).
+        /// sonst <paramref name="home"/> (das Benutzerverzeichnis). Ein von Hand eingetragenes "D:" gilt als "D:\".
         /// </summary>
         public string Resolve(Func<string, bool> dirExists, string home)
         {
-            string? p = string.IsNullOrWhiteSpace(Path) ? null : FsPath.Normalize(Path);
+            string? p = string.IsNullOrWhiteSpace(Path) ? null : FsPath.Normalize(FsPath.AnchorDrive(Path));
             while (p != null)
             {
                 if (dirExists(p)) return p;

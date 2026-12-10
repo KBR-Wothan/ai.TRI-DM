@@ -28,8 +28,8 @@ namespace Aitri
             return null;
         }
 
-        /// <summary>Vollständiger Pfad (mit Laufwerk bzw. Wurzel), nicht leer.</summary>
-        internal static bool IsFull(string path) => !string.IsNullOrWhiteSpace(path) && FsPath.Root(path).Length > 0;
+        /// <summary>Vollständiger Pfad (Laufwerk mit Trennzeichen oder UNC), nicht leer; "C:foo", "C:" und "\foo" sind es nicht.</summary>
+        internal static bool IsFull(string path) => !string.IsNullOrWhiteSpace(path) && FsPath.IsFullyQualified(path);
 
         /// <summary>
         /// Erster freier Name „Name (2).ext“, „Name (3).ext“ … in <paramref name="dir"/>. Bei Ordnern und Namen ohne Erweiterung

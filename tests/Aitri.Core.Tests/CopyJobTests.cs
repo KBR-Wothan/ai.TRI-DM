@@ -136,6 +136,12 @@ namespace Aitri.Core.Tests
             Assert.Equal(full, OpChecks.Validate([t.P("a.txt")], "ziel", cmp));
             Assert.Equal(full, OpChecks.Validate(["a.txt"], t.Root, cmp));
             Assert.Equal(L.T("Ein Laufwerk kann nicht als Ganzes kopiert werden."), OpChecks.Validate([Path.GetPathRoot(t.Root)!], t.Root, cmp));
+            // ohne Trennzeichen nach dem Laufwerk ("C:foo", "C:") bzw. ohne Laufwerk ("\foo"): nicht vollständig
+            Assert.Equal(full, OpChecks.Validate([t.P("a.txt")], "C:foo", cmp));
+            Assert.Equal(full, OpChecks.Validate([t.P("a.txt")], "C:", cmp));
+            Assert.Equal(full, OpChecks.Validate([t.P("a.txt")], @"\foo", cmp));
+            Assert.Equal(full, OpChecks.Validate(["C:a.txt"], t.Root, cmp));
+            Assert.False(OpChecks.IsFull("C:foo"));
         }
 
         [Fact]

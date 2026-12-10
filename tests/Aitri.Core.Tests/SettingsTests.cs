@@ -222,6 +222,10 @@ namespace Aitri.Core.Tests
             Assert.Equal(home, nowhere.Resolve(Exists, home));
 
             Assert.Equal(home, new TabState { Path = "" }.Resolve(Exists, home));
+
+            // von Hand eingetragenes "D:" bzw. "D:Daten": Wurzel des Laufwerks, kein Zeichen geht verloren
+            Assert.Equal(@"D:\", new TabState { Path = "D:" }.Resolve(_ => true, home));
+            Assert.Equal(@"D:\Daten", new TabState { Path = "D:Daten" }.Resolve(_ => true, home));
         }
 
         [Fact]
