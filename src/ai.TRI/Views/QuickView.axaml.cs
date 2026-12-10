@@ -18,7 +18,7 @@ namespace Aitri.Views
     public partial class QuickView : UserControl
     {
         /// <summary>So lange bleibt der Cursor stehen, bevor die Schnellansicht lädt.</summary>
-        public static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(120);
+        public static TimeSpan Delay { get; set; } = TimeSpan.FromMilliseconds(120);
 
         readonly List<string> _loaded = new();
         IFileSystem? _fs;
@@ -91,6 +91,7 @@ namespace Aitri.Views
                     return;
                 }
                 await Task.Delay(Delay, ct);
+                ct.ThrowIfCancellationRequested();   // Timer schon gefeuert, Fortsetzung wartete in der Warteschlange: nicht mehr gültig
                 string name = FsPath.Name(path);
                 if (isDir)
                 {

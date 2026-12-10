@@ -186,7 +186,6 @@ namespace Aitri
         {
             if (_rt!.Ws.ActiveSide == side) return;
             _rt.Ws.ActiveSide = side;
-            _rt.Ws.QuickView = false;   // das inaktive Panel wurde aktiviert (Klick, Fokus): die Schnellansicht endet
             LeftPanel.SetActive(side == Side.Left);
             RightPanel.SetActive(side == Side.Right);
             UpdateQuickView();
