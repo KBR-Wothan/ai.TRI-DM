@@ -276,6 +276,17 @@ namespace Aitri
             foreach (var i in _all) i.Marked = false;
         }
 
+        /// <summary>
+        /// Die Namen aller Einträge des Ordners (auch ausgeblendete und weggefilterte, ohne ".."), als Kopie – auch auf anderen Threads
+        /// benutzbar. Für die Prüfung „gibt es den Namen hier schon?“ ohne Dateisystemzugriff.
+        /// </summary>
+        public string[] AllNames()
+        {
+            var names = new string[_byName.Count];
+            _byName.Keys.CopyTo(names, 0);
+            return names;
+        }
+
         /// <summary>Sichtbare Markierte (ohne ".."); ohne Markierung der Eintrag unter dem Cursor.</summary>
         public IReadOnlyList<FileItem> MarkedOrCurrent()
         {

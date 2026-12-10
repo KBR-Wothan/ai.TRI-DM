@@ -658,3 +658,63 @@
 669	teilweise zurückgenommen – {0} von {1} Schritten offen
 670	Diese Aktion lässt sich nicht zurücknehmen:
 671	Der Name vor der Endung ist leer
+672	Unverändert
+673	GROSSBUCHSTABEN
+674	kleinbuchstaben
+675	Erster Buchstabe groß
+676	1 Eintrag in {0}
+677	{0} Einträge in {1}
+678	Zähler: Start, Schritt und Stellen müssen ganze Zahlen sein (Stellen 1–20).
+679	MultiRenameDialog: Vorschau: 
+680	Die Vorschau konnte nicht berechnet werden: {0}
+681	1 Konflikt – erst beheben
+682	{0} Konflikte – erst beheben
+683	Nichts zu ändern
+684	Umbenannt werden: {0} von {1}
+685	unverändert
+686	von Hand geändert
+687	wird umbenannt
+688	Die Vorlagen konnten nicht gelesen werden: {0}
+689	Vorlage „{0}“ gespeichert.
+690	Diese Vorlage gibt es nicht.
+691	Vorlage „{0}“ gelöscht.
+692	Die Vorlage konnte nicht gespeichert werden: {0}
+693	Bitte erst eine Vorlage wählen.
+694	file.multiRename
+695	Mehrfach-Umbenennen
+696	Nichts zum Umbenennen – erst Einträge markieren.
+697	Name:
+698	Namen-Vorlage
+699	Endung:
+700	Endungs-Vorlage
+701	Bausteine:
+702	_Name [N]
+703	_Teilname [N1-3]
+704	_Endung [E]
+705	_Zähler [C]
+706	_Datum [D]
+707	Ze_it [T]
+708	Zähler: Start
+709	Zähler Start
+710	Schritt
+711	Zähler Schritt
+712	Stellen
+713	Zähler Stellen
+714	Suchen:
+715	Suchen
+716	Ersetzen durch:
+717	Ersetzen durch
+718	Regulärer _Ausdruck
+719	_Groß/Klein beachten
+720	Schreibweise:
+721	Schreibweise
+722	Vorlage:
+723	Gespeicherte Vorlagen
+724	Name der Vorlage
+725	Laden
+726	Speichern
+727	Löschen
+728	→ Neu
+729	Zustand
+730	Vorschau
+731	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen

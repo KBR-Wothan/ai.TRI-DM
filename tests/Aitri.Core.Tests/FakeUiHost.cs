@@ -98,6 +98,18 @@ namespace Aitri.Core.Tests
             return Task.FromResult(PickUndoResult);
         }
 
+        /// <summary>Gefragte Einträge des Mehrfach-Umbenennens.</summary>
+        public List<IReadOnlyList<RenameItem>> MultiRenameAsks { get; } = new();
+        /// <summary>Antwort des Mehrfach-Umbenennens auf die Einträge; Standard: abgebrochen.</summary>
+        public System.Func<IReadOnlyList<RenameItem>, IReadOnlyList<RenameRow>?> MultiRenameAnswer { get; set; } = _ => null;
+
+        public Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
+        {
+            Calls.Add(nameof(AskMultiRenameAsync));
+            MultiRenameAsks.Add(items);
+            return Task.FromResult(MultiRenameAnswer(items));
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
