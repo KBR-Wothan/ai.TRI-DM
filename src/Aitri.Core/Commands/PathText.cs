@@ -13,9 +13,14 @@ namespace Aitri
         public static string ForCopy(PanelTab tab) => string.Join(Environment.NewLine, Paths(tab));
 
         /// <summary>Die Pfade von <see cref="ForCopy"/> einzeln (nie leer).</summary>
-        public static IReadOnlyList<string> Paths(PanelTab tab)
+        public static IReadOnlyList<string> Paths(PanelTab tab) => Paths(tab, tab.View.MarkedOrCurrent());
+
+        /// <summary>
+        /// Die vollständigen Pfade der <paramref name="items"/> des Tabs (z. B. <see cref="CommandSelection.Items"/>); ohne Einträge der
+        /// Pfad des Ordners (nie leer).
+        /// </summary>
+        public static IReadOnlyList<string> Paths(PanelTab tab, IReadOnlyList<FileItem> items)
         {
-            IReadOnlyList<FileItem> items = tab.View.MarkedOrCurrent();
             if (items.Count == 0) return new[] { tab.Path };
             var paths = new List<string>(items.Count);
             foreach (FileItem i in items) paths.Add(FsPath.Combine(tab.Path, i.Entry.Name));

@@ -1,0 +1,419 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
+using Aitri.Controls;
+using Aitri.Dialogs;
+using Aitri.Views;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Threading;
+using Xunit;
+
+namespace Aitri.Tests
+{
+    /// <summary>
+    /// Eigenes Rechtsklickmenü aus den Befehlen (A2): auf einer Zeile, auf der freien Fläche, auf dem Spaltenkopf und auf einem Tab; per
+    /// Kontextmenü-Taste/Umschalt+F10. Review Focus 2: Rechtsklick auf eine nicht markierte Zeile wirkt nur auf sie, die Markierung bleibt.
+    /// Review Focus 3: das Menü zeigt die geltenden Tasten. Nichts landet im echten Papierkorb (<see cref="FakePlatform"/>).
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public sealed class ContextMenuTests : IDisposable
+    {
+        public ContextMenuTests() => L.Init("de");
+        public void Dispose() => L.Init(L.Detect());
+
+        // ---- Hilfen ----
+
+        static (MainWindow, AppRuntime) Open(TestEnv env, string left, string right, IPlatform? platform = null)
+        {
+            env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
+            env.Session(left, right);
+            var rt = env.Start(platform ?? new FakePlatform());
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
+            Pump.Loaded(rt);
+            return (w, rt);
+        }
+
+        static void Press(Window w, Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None)
+        {
+            w.KeyPress(key, mods, physical, null);
+            w.KeyRelease(key, mods, physical, null);
+            Pump.Until(() => true);
+        }
+
+        static FilePanel PanelOf(Window w, string name) => w.FindControl<FilePanel>(name)!;
+
+        static FileListControl ListOf(Window w) => PanelOf(w, "LeftPanel").FileList;
+
+        static Point RowPoint(Window w, int row)
+        {
+            FileListControl list = ListOf(w);
+            return list.TranslatePoint(list.RowRect(row)!.Value.Center, w)!.Value;
+        }
+
+        static Point CenterOf(Window w, Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), w)!.Value;
+
+        static ContextMenu RightClick(MainWindow w, Point at)
+        {
+            w.MouseDown(at, MouseButton.Right);
+            w.MouseUp(at, MouseButton.Right);
+            Pump.Until(() => w.OpenMenu != null);
+            return w.OpenMenu!;
+        }
+
+        static ContextMenu RightClickRow(MainWindow w, AppRuntime rt, string name)
+        {
+            int row = rt.Ws.Left.Active.View.Visible.ToList().FindIndex(i => !i.IsParent && i.Entry.Name == name);
+            Assert.True(row >= 0, name);
+            return RightClick(w, RowPoint(w, row));
+        }
+
+        static void CloseMenu(MainWindow w)
+        {
+            w.OpenMenu?.Close();
+            Pump.Until(() => w.OpenMenu == null);
+        }
+
+        static string[] Ids(ContextMenu m) => CommandMenu.CommandItems(m).Select(i => CommandMenu.IdOf(i)!).ToArray();
+
+        static MenuItem Item(ContextMenu m, string id) => CommandMenu.CommandItems(m).Single(i => CommandMenu.IdOf(i) == id);
+
+        static string[] Marked(AppRuntime rt) => rt.Ws.Left.Active.View.Visible.Where(i => i.Marked).Select(i => i.Entry.Name).ToArray();
+
+        static void Mark(AppRuntime rt, params string[] names)
+        {
+            DirectoryView v = rt.Ws.Left.Active.View;
+            foreach (string n in names)
+            {
+                Assert.True(v.TrySelect(n), n);
+                v.ToggleMark();
+            }
+        }
+
+        static string? ClipboardText(Window w)
+        {
+            string? text = null;
+            bool done = false;
+            Dispatcher.UIThread.Post(async () =>
+            {
+                text = await w.Clipboard!.TryGetTextAsync();
+                done = true;
+            });
+            Pump.Until(() => done);
+            return text;
+        }
+
+        static T WaitForOverlay<T>(Window w) where T : Overlay
+        {
+            var host = w.FindControl<OverlayHost>("Overlays")!;
+            T? o = null;
+            Pump.Until(() => (o = host.Current as T) != null);
+            return o!;
+        }
+
+        static T WaitForPrompt<T>(Window w) where T : Overlay
+        {
+            T o = WaitForOverlay<T>(w);
+            Pump.Until(() => o.AcceptsInput);
+            return o;
+        }
+
+        static string File(string dir, string name)
+        {
+            string p = Path.Combine(dir, name);
+            System.IO.File.WriteAllText(p, "1");
+            return p;
+        }
+
+        // ---- Zeile ----
+
+        /// <summary>Die Einträge auf einer Zeile, je mit der geltenden Taste (ohne Taste ohne Tastentext); der Kopf nennt den Namen.</summary>
+        [AvaloniaFact]
+        public void RowMenu_Items_WithCurrentKeys()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+
+            ContextMenu m = RightClickRow(w, rt, "zwei.txt");
+            Assert.Equal("zwei.txt", rt.Ws.Left.Active.View.Current!.Entry.Name);   // der Cursor springt auf die Zeile
+            Assert.Equal("zwei.txt", CommandMenu.TitleOf(m));
+            string[] ids =
+            {
+                "nav.open", "view.file", "edit.file", "file.copy", "file.move", "file.rename", "file.delete", "file.deletePermanent",
+                "nav.copyPath", "file.mkdir",
+            };
+            Assert.Equal(ids, Ids(m));
+            Assert.Equal(new[] { "Öffnen", "Ansehen", "Bearbeiten", "Kopieren", "Verschieben", "Umbenennen", "In den Papierkorb", "Endgültig löschen",
+                "Pfad kopieren", "Neuer Ordner" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+            foreach (string id in ids)
+                Assert.Equal(KeyDisplay.First(w.Keys, id), CommandMenu.HeaderOf(Item(m, id)).Key);
+            Assert.Equal("F5", CommandMenu.HeaderOf(Item(m, "file.copy")).Key);
+            Assert.Equal("Umschalt+F8", CommandMenu.HeaderOf(Item(m, "file.deletePermanent")).Key);
+            Assert.All(CommandMenu.CommandItems(m), i => Assert.True(i.IsEnabled, CommandMenu.IdOf(i)));
+            w.Close();
+        }
+
+        /// <summary>
+        /// Review Focus 2: zwei Einträge markiert, Rechtsklick auf eine nicht markierte Zeile, „In den Papierkorb“: der Dialog nennt nur sie,
+        /// nur sie landet im Papierkorb, die Markierung bleibt unverändert.
+        /// </summary>
+        [AvaloniaFact]
+        public void RightClickUnmarked_WhileOthersMarked_RecycleOnlyThatRow_MarksKept()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            File(a, "a.txt");
+            string b = File(a, "b.txt");
+            File(a, "c.txt");
+            var platform = new FakePlatform { CanRecycleResult = true };
+            var (w, rt) = Open(env, a, a, platform);
+            Pump.Until(() => rt.Ws.Left.Active.View.TrySelect("c.txt"));
+            Mark(rt, "a.txt", "c.txt");
+
+            ContextMenu m = RightClickRow(w, rt, "b.txt");
+            Assert.Equal("b.txt", CommandMenu.TitleOf(m));
+            Assert.Equal(new[] { "a.txt", "c.txt" }, Marked(rt));
+            Assert.Equal("file.rename", Ids(m)[5]);                    // eine Zeile: Umbenennen, nicht Mehrfach-Umbenennen
+            CommandMenu.Click(m, "file.delete");
+            var dlg = WaitForPrompt<DeleteDialog>(w);
+            Assert.Equal("1 Element: b.txt\n1 Datei (1 B)", dlg.AffectedText);
+            Press(w, Key.Enter, PhysicalKey.Enter);                    // „In den Papierkorb“ ist der Standardknopf
+            Pump.Until(() => rt.Services.Queue!.Jobs.Count == 1);
+            Pump.Until(() => rt.Services.Queue!.Jobs[0].IsFinished, 20000);
+            Assert.Equal(new[] { b }, platform.Recycled.ToArray());
+            Assert.Equal(new[] { "a.txt", "c.txt" }, Marked(rt));
+            w.Close();
+        }
+
+        /// <summary>Rechtsklick auf eine markierte Zeile: das Menü wirkt auf alle Markierten; der Kopf nennt die Zahl.</summary>
+        [AvaloniaFact]
+        public void RightClickMarked_ActsOnAllMarked_HeaderSaysCount()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.txt", "b.txt", "c.txt");
+            var (w, rt) = Open(env, a, a);
+            Mark(rt, "a.txt", "c.txt");
+            Assert.True(rt.Ws.Left.Active.View.TrySelect("b.txt"));
+
+            ContextMenu m = RightClickRow(w, rt, "c.txt");
+            Assert.Equal("2 markierte Elemente", CommandMenu.TitleOf(m));
+            Assert.Equal("c.txt", rt.Ws.Left.Active.View.Current!.Entry.Name);
+            Assert.Contains("file.multiRename", Ids(m));             // mehrere: Mehrfach-Umbenennen statt Umbenennen
+            Assert.DoesNotContain("file.rename", Ids(m));
+            Assert.Equal(("Mehrfach-Umbenennen", KeyDisplay.First(w.Keys, "file.multiRename")), CommandMenu.HeaderOf(Item(m, "file.multiRename")));
+            CommandMenu.Click(m, "nav.copyPath");
+            Pump.Until(() => w.FindControl<TextBlock>("MessageText")!.Text == "2 Pfade kopiert");
+            Assert.Equal(new[] { Path.Combine(a, "a.txt"), Path.Combine(a, "c.txt") }, ClipboardText(w)!.Split(Environment.NewLine));
+            Assert.Equal(new[] { "a.txt", "c.txt" }, Marked(rt));
+            w.Close();
+        }
+
+        /// <summary>Nicht verfügbare Einträge sind deaktiviert; ihr Hinweis nennt den Grund (auch auf dem deaktivierten Eintrag).</summary>
+        [AvaloniaFact]
+        public void RowMenu_UnavailableDisabled_TooltipReason()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            env.Folder(Path.Combine("a", "sub"));
+            var (w, rt) = Open(env, a, a);
+
+            ContextMenu m = RightClickRow(w, rt, "sub");
+            MenuItem edit = Item(m, "edit.file");                     // ein Ordner lässt sich nicht bearbeiten
+            Assert.False(edit.IsEnabled);
+            Assert.Equal("„Bearbeiten“ ist gerade nicht möglich.", ToolTip.GetTip(edit));
+            Assert.True(ToolTip.GetShowOnDisabled(edit));
+            MenuItem copy = Item(m, "file.copy");
+            Assert.True(copy.IsEnabled);
+            Assert.Null(ToolTip.GetTip(copy));
+            w.Close();
+        }
+
+        // ---- freie Fläche, Spaltenkopf, Tab ----
+
+        [AvaloniaFact]
+        public void EmptyAreaMenu_Items()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            DirectoryView view = rt.Ws.Left.Active.View;
+            Assert.True(view.TrySelect("eins.txt"));
+            view.ToggleMark();
+            Assert.True(view.TrySelect("zwei.txt"));
+            FileListControl list = ListOf(w);
+            Point free = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height - 4), w)!.Value;
+
+            ContextMenu m = RightClick(w, free);
+            Assert.Null(CommandMenu.TitleOf(m));
+            Assert.Equal(new[] { "file.mkdir", "file.newFile", "nav.refresh", "view.hidden", "view.columns" }, Ids(m));
+            Assert.Equal(new[] { "Neuer Ordner", "Neue Datei", "Neu laden", "Ausgeblendete Dateien", "Spalten …" },
+                CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+            Assert.Equal(KeyDisplay.First(w.Keys, "nav.refresh"), CommandMenu.HeaderOf(Item(m, "nav.refresh")).Key);
+            MenuItem hidden = Item(m, "view.hidden");
+            Assert.Equal(MenuItemToggleType.CheckBox, hidden.ToggleType);
+            Assert.False(hidden.IsChecked);
+            Assert.Equal("zwei.txt", view.Current!.Entry.Name);     // Cursor und Markierung bleiben
+            Assert.Equal(new[] { "eins.txt" }, Marked(rt));
+
+            CommandMenu.Click(m, "view.hidden");
+            Pump.Until(() => view.ShowHidden);
+            CloseMenu(w);
+            m = RightClick(w, free);
+            Assert.True(Item(m, "view.hidden").IsChecked);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void HeaderMenu_OpensColumns()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            Control header = PanelOf(w, "LeftPanel").ColumnHeaderControl;
+            SortKey sort = rt.Ws.Left.Active.View.Sort;
+
+            ContextMenu m = RightClick(w, CenterOf(w, header));
+            Assert.Equal(sort, rt.Ws.Left.Active.View.Sort);             // Rechtsklick sortiert nicht
+            Assert.Equal(new[] { "view.columns" }, Ids(m));
+            Assert.Equal("Spalten wählen …", CommandMenu.HeaderOf(Item(m, "view.columns")).Name);
+            CommandMenu.Click(m, "view.columns");
+            WaitForOverlay<ColumnsDialog>(w);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void TabMenu_CloseDuplicateOthers()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt"), b = env.Folder("b", "zwei.txt");
+            env.Store.Save(SettingsStore.SessionFile, new SessionState
+            {
+                LeftTabs = [new TabState { Path = a }, new TabState { Path = b }],
+                RightTabs = [new TabState { Path = a }],
+            });
+            env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
+            var rt = env.Start(new FakePlatform());
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Loaded(rt);
+            var strip = PanelOf(w, "LeftPanel").FindControl<TabStrip>("TabBar")!;
+            Pump.Until(() => strip.Items.Count == 2);
+            PanelSide side = rt.Ws.Left;
+            side.ActiveIndex = 1;
+            w.SyncPanels();
+
+            // Rechtsklick auf den ersten Tab: er wird aktiv, die Befehle wirken auf ihn
+            ContextMenu m = RightClick(w, CenterOf(w, strip.Items[0]));
+            Assert.Equal(0, side.ActiveIndex);
+            Assert.Equal(new[] { "tab.close", "tab.duplicate", "tab.closeOthers" }, Ids(m));
+            Assert.Equal(new[] { "Schließen", "Duplizieren", "Andere schließen" }, CommandMenu.CommandItems(m).Select(i => CommandMenu.HeaderOf(i).Name));
+            Assert.Equal(KeyDisplay.First(w.Keys, "tab.close"), CommandMenu.HeaderOf(Item(m, "tab.close")).Key);
+            Assert.Null(CommandMenu.HeaderOf(Item(m, "tab.duplicate")).Key);
+
+            CommandMenu.Click(m, "tab.duplicate");
+            Pump.Until(() => side.Tabs.Count == 3 && strip.Items.Count == 3);
+            Assert.Equal(new[] { a, a, b }, side.Tabs.Select(t => t.Path));
+            Assert.Equal(1, side.ActiveIndex);
+            CloseMenu(w);
+
+            m = RightClick(w, CenterOf(w, strip.Items[2]));
+            Assert.Equal(2, side.ActiveIndex);
+            CommandMenu.Click(m, "tab.closeOthers");
+            Pump.Until(() => side.Tabs.Count == 1 && strip.Items.Count == 1);
+            Assert.Equal(b, side.Active.Path);
+            CloseMenu(w);
+
+            // nur noch ein Tab: „Schließen“ und „Andere schließen“ nicht verfügbar, mit Grund
+            m = RightClick(w, CenterOf(w, strip.Items[0]));
+            Assert.False(Item(m, "tab.close").IsEnabled);
+            Assert.False(Item(m, "tab.closeOthers").IsEnabled);
+            Assert.Equal("Es ist nur ein Tab offen.", ToolTip.GetTip(Item(m, "tab.closeOthers")));
+            Assert.True(Item(m, "tab.duplicate").IsEnabled);
+            w.Close();
+        }
+
+        // ---- Tastatur ----
+
+        /// <summary>
+        /// Umschalt+F10 und die Kontextmenü-Taste öffnen das Menü der Cursorzeile (nicht markiert, andere markiert: nur sie); Pfeile und
+        /// Enter wählen wie in Menüs üblich, Esc schließt.
+        /// </summary>
+        [AvaloniaFact]
+        public void ShiftF10_OpensRowMenu_ForCursor()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            string sub = env.Folder(Path.Combine("a", "sub"));
+            var (w, rt) = Open(env, a, a);
+            Mark(rt, "eins.txt");
+            Assert.True(rt.Ws.Left.Active.View.TrySelect("zwei.txt"));
+
+            Press(w, Key.F10, PhysicalKey.F10, RawInputModifiers.Shift);
+            Pump.Until(() => w.OpenMenu != null);
+            Assert.Equal("zwei.txt", CommandMenu.TitleOf(w.OpenMenu!));
+            Assert.Equal(PlacementMode.BottomEdgeAlignedLeft, w.OpenMenu!.Placement);   // an der Zeile, nicht am Mauszeiger
+            TopLevel popup = TopLevel.GetTopLevel(Item(w.OpenMenu!, "nav.open"))!;
+            popup.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            popup.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Pump.Until(() => w.OpenMenu == null);
+            Assert.Equal(new[] { "eins.txt" }, Marked(rt));
+
+            // Kontextmenü-Taste auf dem Ordner: ↓ auf „Öffnen“, Enter öffnet ihn
+            Assert.True(rt.Ws.Left.Active.View.TrySelect("sub"));
+            Press(w, Key.Apps, PhysicalKey.ContextMenu);
+            Pump.Until(() => w.OpenMenu != null);
+            Assert.Equal("sub", CommandMenu.TitleOf(w.OpenMenu!));
+            popup = TopLevel.GetTopLevel(Item(w.OpenMenu!, "nav.open"))!;
+            popup.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            popup.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            Pump.Until(() => true);
+            popup.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            popup.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Pump.Until(() => rt.Ws.Left.Active.Path == sub);
+            Pump.Until(() => w.OpenMenu == null);
+            w.Close();
+        }
+
+        /// <summary>Review Focus 3: eigene Belegung erscheint im Menü; ein Befehl ohne Taste erscheint ohne Tastentext.</summary>
+        [AvaloniaFact]
+        public void CustomBinding_ShownInMenu()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            w.Keys.Set("file.copy", new[] { KeyChord.Parse("Ctrl+Shift+K") });
+            w.Keys.Set("file.move", Array.Empty<KeyChord>());
+
+            ContextMenu m = RightClickRow(w, rt, "eins.txt");
+            Assert.Equal(("Kopieren", "Strg+Umschalt+K"), CommandMenu.HeaderOf(Item(m, "file.copy")));
+            Assert.Equal(("Verschieben", (string?)null), CommandMenu.HeaderOf(Item(m, "file.move")));
+            w.Close();
+        }
+
+        /// <summary>Mac-Vorlage: Strg+Klick wirkt wie ein Rechtsklick (und markiert nicht).</summary>
+        [AvaloniaFact]
+        public void MacTemplate_CtrlClick_OpensMenu()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            w.SetKeys(KeyMap.FromTemplate(KeyMapTemplates.Mac));
+            int row = rt.Ws.Left.Active.View.Visible.ToList().FindIndex(i => i.Entry.Name == "zwei.txt");
+            Point p = RowPoint(w, row);
+            w.MouseDown(p, MouseButton.Left, RawInputModifiers.Control);
+            w.MouseUp(p, MouseButton.Left, RawInputModifiers.Control);
+            Pump.Until(() => w.OpenMenu != null);
+            Assert.Equal("zwei.txt", CommandMenu.TitleOf(w.OpenMenu!));
+            Assert.Empty(Marked(rt));
+            w.Close();
+        }
+    }
+}
