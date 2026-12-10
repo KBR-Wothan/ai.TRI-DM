@@ -18,6 +18,10 @@ namespace Aitri
             return v.ToString("0.0", c) + " " + Units[u];
         }
 
+        /// <summary>Nur der Tag eines lokalen Datums: "09.12.2026" (de) bzw. "2026-12-09" (sonst).</summary>
+        public static string Day(DateTime local, CultureInfo c)
+            => local.ToString(c.TwoLetterISOLanguageName == @"de" ? @"dd.MM.yyyy" : @"yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         /// <summary>Lokale Zeit: "09.12.2026 14:02" (de) bzw. "2026-12-09 14:02" (sonst).</summary>
         public static string Date(DateTime utc, CultureInfo c)
         {

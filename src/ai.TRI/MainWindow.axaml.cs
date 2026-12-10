@@ -243,7 +243,7 @@ namespace Aitri
         }
 
         /// <summary>Zeigt den aktiven Tab beider Seiten. Hatte die Panelfläche die Tastatur, folgt sie dem aktiven Panel.</summary>
-        void SyncPanels()
+        internal void SyncPanels()
         {
             if (_rt == null) return;
             Workspace ws = _rt.Ws;

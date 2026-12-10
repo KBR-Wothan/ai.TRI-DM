@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Avalonia.Threading;
@@ -129,7 +130,11 @@ namespace Aitri
 
         // ---- Palette, Navigation, Eingaben ----
 
-        /// <summary>Strg+P: Palette mit den jetzt ausführbaren Befehlen; der gewählte läuft danach über die Registry.</summary>
+        /// <summary>
+        /// Strg+P: Palette mit den jetzt ausführbaren Befehlen; der gewählte läuft danach über die Registry. Ist die Befehlspalette in
+        /// Alltagssprache eingerichtet, bietet die Palette zusätzlich „Mit KI: …“ an; einen in der Vorschau bestätigten Plan führt
+        /// <see cref="RunPalettePlanAsync"/> aus (UiHost.Ki.cs).
+        /// </summary>
         public async Task ShowPaletteAsync()
         {
             CommandContext c = _window.NewContext();
@@ -138,7 +143,16 @@ namespace Aitri
                 .Where(d => d.InPalette && _rt.Commands.CanExecute(d.Id, c))
                 .Select(d => new PaletteItem(d.Id, L.T(d.Name), L.T(d.Category), KeyDisplay.Of(keys, d.Id)))
                 .ToList();
-            if (await _window.ShowOverlayAsync(new CommandPalette(items, _rt.Commands.Recent.ToList())) is string id) _window.Execute(id);
+            Func<string, CancellationToken, Task<PaletteKiAnswer>>? ki = Ki.IsAvailable(KiFeature.Palette) ? AskPaletteKiAsync : null;
+            switch (await _window.ShowOverlayAsync(new CommandPalette(items, _rt.Commands.Recent.ToList(), ki)))
+            {
+                case string id:
+                    _window.Execute(id);
+                    break;
+                case PalettePlan plan:
+                    await RunPalettePlanAsync(plan);
+                    break;
+            }
         }
 
         /// <summary>Strg+G: Ordner aus Verlauf und Favoriten; Entf im Dialog entfernt Besuche.</summary>

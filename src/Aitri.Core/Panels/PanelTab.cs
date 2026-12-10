@@ -202,7 +202,7 @@ namespace Aitri
                     committed = true;
                     Partial = true;      // bis das Lesen vollständig fertig ist
                     View.UnmarkAll();
-                    if (View.Filter.Length > 0) View.SetFilter("");   // anderer Ordner: der alte Filter gilt nicht mehr
+                    if (View.Filter.Length > 0 || View.Criteria != null) View.ClearFilters();   // anderer Ordner: alte Filter gelten nicht mehr
                     View.SetEntries(chunk, hasParent);
                     View.Cursor = 0;
                     CommitPath(target, step, pendingWatcher);
