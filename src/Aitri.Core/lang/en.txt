@@ -610,3 +610,38 @@
 929	Please enter an amount in USD, e.g. 20 or 12.50 – empty means no limit.
 930	Usage this month
 931	Models without a price count tokens only; their cost is missing from the total.
+932	Waiting for the AI … – Esc cancels
+933	With AI: “{0}”
+934	Preview: {0}
+935	Enter: run, with confirmation
+936	Enter: run
+937	The AI suggests “{0}” – this changes files. Run it now?
+938	_Run
+939	“{0}” cannot run right now.
+940	The AI's answer does not have the expected format.
+941	The AI's answer is missing “{0}”.
+942	“{0}” in the AI's answer is invalid.
+943	The AI's answer is implausible: {0}
+944	The AI found no suitable action: {0}
+945	The AI did not suggest any action.
+946	{0} actions (at most {1}).
+947	at most one command, and only as the last action.
+948	The AI suggests an unknown sort order: {0}
+949	The AI suggests an unknown command: {0}
+950	The AI suggests an unknown action: {0}
+951	the minimum size is above the maximum size.
+952	the from date is after the to date.
+953	folders have neither size nor extension.
+954	criteria without any condition.
+955	The AI's answer contains an unknown field: {0}
+956	negative size in “{0}”.
+957	Mark: {0}
+958	Unmark: {0}
+959	Sort: {0} descending
+960	Sort: {0} ascending
+961	Command: {0}
+962	folders only
+963	files only
+964	name contains “{0}”
+965	from {0}
+966	until {0}
