@@ -22,6 +22,8 @@ namespace Aitri
 
         readonly MainWindow _window;
         readonly AppRuntime _rt;
+        // beim Anlegen (UI-Thread) festgehalten: Notify kommt auch aus dem Hintergrund (siehe Startup)
+        readonly Dispatcher _dispatcher = Dispatcher.UIThread;
         string _lastPattern = DefaultPattern;   // nur für diese Sitzung
         Task _namingSaved = Task.CompletedTask; // das zuletzt angestoßene Speichern von naming.json (UI-Thread; wirft nie)
 
@@ -233,8 +235,8 @@ namespace Aitri
 
         public void Notify(string message, bool error = false)
         {
-            if (Dispatcher.UIThread.CheckAccess()) _window.ShowMessage(message, error);
-            else Dispatcher.UIThread.Post(() => _window.ShowMessage(message, error));
+            if (_dispatcher.CheckAccess()) _window.ShowMessage(message, error);
+            else _dispatcher.Post(() => _window.ShowMessage(message, error));
         }
 
         /// <summary>Ja/Nein-Frage als Dialog über dem Hauptfenster; true = <paramref name="yes"/> gewählt.</summary>

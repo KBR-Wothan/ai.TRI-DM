@@ -83,6 +83,11 @@ namespace Aitri.Tests
             Assert.Equal(Side.Left, rt.Ws.ActiveSide);
         }
 
+        /// <summary>
+        /// Schnelles Scrollen lädt nicht jede Datei: solange der Cursor weiterwandert, bricht jede Bewegung das Warten der vorigen ab; erst wo er
+        /// stehen bleibt, wird geladen. Damit „schnell“ nicht vom Tempo des Rechners abhängt, ist die Wartezeit während der schnellen Bewegungen
+        /// unendlich (es kann gar nichts laden) und erst für die letzte kurz.
+        /// </summary>
         [AvaloniaFact]
         public void CursorMove_Follows_Debounced()
         {
@@ -92,22 +97,30 @@ namespace Aitri.Tests
             var (w, rt, _) = Open(env, a, b);
             Select(rt, "f1.txt");
             var q = PanelOf(w, "RightPanel").Quick;
+            TimeSpan old = QuickView.Delay;
+            try
+            {
+                QuickView.Delay = System.Threading.Timeout.InfiniteTimeSpan;
+                CtrlQ(w);
+                for (int i = 0; i < 4; i++) Press(w, Key.Down, PhysicalKey.ArrowDown);   // schnell bis f5.txt: nichts lädt
+                Pump.Until(() => true);
+                Assert.Empty(q.LoadedPaths);
 
-            CtrlQ(w);
-            for (int i = 0; i < 5; i++) Press(w, Key.Down, PhysicalKey.ArrowDown);   // schnell bis f6.txt
-            string last = Path.Combine(a, "f6.txt");
-            WaitText(q, last);
-            Pump.Until(() => true);
+                QuickView.Delay = TimeSpan.FromMilliseconds(30);
+                Press(w, Key.Down, PhysicalKey.ArrowDown);                               // auf f6.txt bleibt er stehen
+                string last = Path.Combine(a, "f6.txt");
+                WaitText(q, last);
+                Pump.Until(() => true);
+                Assert.Equal(new[] { last }, q.LoadedPaths);                             // nur die letzte, keine dazwischen
 
-            Assert.Equal(last, q.Viewer.Path);
-            Assert.Equal(last, q.LoadedPaths[^1]);
-            Assert.True(q.LoadedPaths.Count <= 3, "nicht jede Datei beim schnellen Scrollen laden, geladen: " + string.Join(", ", q.LoadedPaths.Select(Path.GetFileName)));
-
-            // langsam weiter: die nächste Datei folgt
-            Press(w, Key.Up, PhysicalKey.ArrowUp);
-            string prev = Path.Combine(a, "f5.txt");
-            WaitText(q, prev);
-            Assert.Equal(prev, q.Viewer.Path);
+                // langsam weiter: die nächste Datei folgt
+                Press(w, Key.Up, PhysicalKey.ArrowUp);
+                string prev = Path.Combine(a, "f5.txt");
+                WaitText(q, prev);
+                Assert.Equal(prev, q.Viewer.Path);
+                Assert.Equal(new[] { last, prev }, q.LoadedPaths);
+            }
+            finally { QuickView.Delay = old; }
         }
 
         [AvaloniaFact]
