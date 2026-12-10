@@ -17,10 +17,11 @@
        unter dem Suchfeld (Muster aus Sprache, mit Erklärung und Trefferzahl) und „Regel ableiten (KI)“ unten (Umbenennen nach Beispiel);
        mit „Namen aus dem Inhalt“ die Quelle (Vorlage | Aus dem Inhalt) und statt der Regel „ContentFields“: Vorlage der Benennung, Hinweise,
        Absenderliste, Vorschläge holen/anhalten mit Fortschritt; die Zeilen dann mit Kästchen (abwählbar) und die Begründung unter der Liste. -->
-  <!-- Oben die Regel, in der Mitte die Vorschau, unten Zustand und Knöpfe: ist das Fenster niedrig, wird nur die Vorschau kürzer (höchstens
-       200, mindestens 96 Pixel) – Knöpfe und Hilfe bleiben sichtbar. -->
-  <Border Classes="overlay" Padding="14,12">
-    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+  <!-- Oben die Regel, in der Mitte die Vorschau, unten Zustand und Knöpfe: ist das Fenster niedrig, wird zuerst die Vorschau kürzer
+       (höchstens 200, mindestens 96 Pixel), dann der Regelteil (er lässt sich blättern, FitRules) – Knöpfe und Hilfe bleiben sichtbar. -->
+  <Border x:Name="Frame" Classes="overlay" Padding="14,12">
+    <Grid x:Name="LayoutGrid" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+      <ScrollViewer x:Name="RuleScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="8">
         <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Mehrfach-Umbenennen'}" />
         <TextBlock x:Name="SummaryBlock" Classes="muted" TextTrimming="CharacterEllipsis" />
@@ -107,15 +108,18 @@
           </StackPanel>
           <TextBlock x:Name="ContentNote" IsVisible="False" TextWrapping="Wrap" />
         </StackPanel>
-
-        <Grid x:Name="HeaderRow" ColumnDefinitions="*,*,240" Margin="14,4,14,0">
+      </StackPanel>
+      </ScrollViewer>
+      <!-- Spaltenköpfe gehören zur Vorschau (sie blättern nicht mit dem Regelteil weg) -->
+      <DockPanel Grid.Row="1">
+        <Grid x:Name="HeaderRow" DockPanel.Dock="Top" ColumnDefinitions="*,*,240" Margin="14,4,14,8">
           <TextBlock Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Bisheriger Name'}" />
           <TextBlock Grid.Column="1" Classes="muted" FontWeight="SemiBold" Text="{l:Tr '→ Neuer Name'}" />
           <TextBlock Grid.Column="2" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Zustand'}" />
         </Grid>
-      </StackPanel>
-      <ListBox x:Name="PreviewList" Grid.Row="1" MinHeight="96" MaxHeight="200" AutomationProperties.Name="{l:Tr 'Vorschau'}" />
-      <StackPanel Grid.Row="2" Spacing="8">
+        <ListBox x:Name="PreviewList" MinHeight="96" MaxHeight="200" AutomationProperties.Name="{l:Tr 'Vorschau'}" />
+      </DockPanel>
+      <StackPanel x:Name="BottomPanel" Grid.Row="2" Spacing="8">
         <TextBlock x:Name="ReasonBlock" IsVisible="False" Classes="muted" TextWrapping="Wrap" />
         <TextBlock x:Name="StatusBlock" TextWrapping="Wrap" MinHeight="18" />
         <TextBlock x:Name="RuleNote" IsVisible="False" TextWrapping="Wrap" />

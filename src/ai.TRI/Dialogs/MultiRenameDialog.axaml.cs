@@ -126,7 +126,26 @@ namespace Aitri.Dialogs
             InitKi();
             InitContent();
             AddHandler(KeyDownEvent, OnDialogKeyDown, RoutingStrategies.Tunnel);
+            LayoutUpdated += (_, _) => FitRules();
             _ = Result.ContinueWith(_ => _closed.Cancel(), TaskScheduler.Default);   // Rechnen und Vorlagen enden mit dem Dialog
+        }
+
+        /// <summary>So hoch bleibt der Regelteil mindestens, auch im sehr niedrigen Fenster.</summary>
+        const double MinRuleHeight = 80;
+
+        /// <summary>
+        /// Niedriges Fenster: zuerst wird die Vorschau kürzer (bis zu ihrer Mindesthöhe, das macht das Raster), erst dann der Regelteil oben –
+        /// er bekommt höchstens die Höhe, bei der Spaltenköpfe, Vorschau in Mindesthöhe, Zustand, Knöpfe und Hilfe noch ins Fenster passen, und
+        /// lässt sich dann blättern. Nach jedem Layout neu (Fenstergröße, ein- und ausgeblendete Zeilen unten); gesetzt nur bei einer Änderung.
+        /// </summary>
+        void FitRules()
+        {
+            if (Parent is not Control host || host.Bounds.Height <= 0) return;
+            double frame = Frame.Padding.Top + Frame.Padding.Bottom + Frame.BorderThickness.Top + Frame.BorderThickness.Bottom;
+            // DesiredSize enthält die Ränder der Elemente
+            double below = 2 * LayoutGrid.RowSpacing + HeaderRow.DesiredSize.Height + PreviewList.MinHeight + BottomPanel.DesiredSize.Height;
+            double max = Math.Max(MinRuleHeight, host.Bounds.Height - Margin.Top - Margin.Bottom - frame - below);
+            if (Math.Abs(max - RuleScroll.MaxHeight) > 0.5) RuleScroll.MaxHeight = max;
         }
 
         /// <param name="items">Die Einträge in Panelreihenfolge (alle aus einem Ordner).</param>

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
 using Aitri.Dialogs;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -423,6 +424,59 @@ namespace Aitri.Tests
             var d = OpenDialog(w);
 
             Pump.Until(() => d.TemplateNames.SequenceEqual(new[] { "Erste", "Zweite" }));
+            w.Close();
+        }
+
+        // ---- Darstellung ----
+
+        /// <summary>
+        /// Im kleinen Fenster (1.000 × 600, Prüfliste C; noch niedriger 1.000 × 480) bleiben „Umbenennen“, „Abbrechen“ und die Hilfe ganz im
+        /// Dialog und im Fenster: zuerst wird die Vorschau kürzer (bis 96 Pixel), dann lässt sich der Regelteil oben blättern. Im großen
+        /// Fenster blättert nichts, die Vorschau hat ihre volle Höhe.
+        /// </summary>
+        [AvaloniaFact]
+        public void SmallWindow_1000x600_ButtonsAndHelpInside_RulesScroll()
+        {
+            using var env = new TestEnv();
+            string[] names = Enumerable.Range(1, 30).Select(i => $"datei{i:00}.txt").ToArray();
+            string a = env.Folder("a", names);
+            var (w, rt) = Open(env, a);
+            Mark(rt, names);
+            var d = OpenDialog(w);
+            w.WindowState = WindowState.Normal;
+            void Resize(int height)
+            {
+                w.Width = 1000;
+                w.Height = height;
+                Pump.Until(() => w.ClientSize.Height == height);
+                Pump.Until(() => true);
+            }
+            void ButtonsAndHelpInside()
+            {
+                foreach (string name in new[] { "ExecuteButton", "CancelButton", "HelpText" })
+                {
+                    Control c = Ctl<Control>(d, name);
+                    Point bottom = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), d)!.Value;
+                    Point inWindow = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), w)!.Value;
+                    Assert.True(c.IsEffectivelyVisible, name);
+                    Assert.True(bottom.Y <= d.Bounds.Height + 0.5, $"{name}: {bottom} außerhalb des Dialogs {d.Bounds.Size}");
+                    Assert.True(inWindow.Y <= w.ClientSize.Height && inWindow.X <= w.ClientSize.Width, $"{name}: {inWindow} außerhalb von {w.ClientSize}");
+                }
+            }
+
+            Resize(600);
+            ButtonsAndHelpInside();
+            Assert.True(Ctl<ListBox>(d, "PreviewList").Bounds.Height < 200);                // die Vorschau ist kürzer geworden
+
+            Resize(480);
+            ButtonsAndHelpInside();
+            var rules = Ctl<ScrollViewer>(d, "RuleScroll");
+            Assert.Equal(96, Ctl<ListBox>(d, "PreviewList").Bounds.Height, 0.5);            // zuerst die Vorschau kürzer …
+            Assert.True(rules.Extent.Height > rules.Viewport.Height);                       // … dann blättert der Regelteil
+
+            Resize(900);                                                                     // wieder groß: nichts zu blättern
+            Assert.Equal(200, Ctl<ListBox>(d, "PreviewList").Bounds.Height, 0.5);
+            Assert.True(rules.Extent.Height <= rules.Viewport.Height + 0.5);
             w.Close();
         }
 
