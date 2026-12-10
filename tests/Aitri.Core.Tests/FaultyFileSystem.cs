@@ -111,6 +111,7 @@ namespace Aitri.Core.Tests
 
         public long FreeSpace(string dir) { Hit(nameof(FreeSpace), dir); return FreeSpaceResult ?? inner.FreeSpace(dir); }
         public bool SameVolume(string a, string b) { Hit(nameof(SameVolume), a); return SameVolumeResult ?? inner.SameVolume(a, b); }
+        public bool IsInUse(string path) { Hit(nameof(IsInUse), path); return inner.IsInUse(path); }
         public bool IsNetwork(string path) => inner.IsNetwork(path);
         public IReadOnlyList<DriveEntry> Drives() => inner.Drives();
         public string? ValidateName(string name) => inner.ValidateName(name);
@@ -163,6 +164,7 @@ namespace Aitri.Core.Tests
         public IShell Shell => shell;
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Dateisystem und Shell von Windows, geschützte Werte nur im Speicher.</summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]

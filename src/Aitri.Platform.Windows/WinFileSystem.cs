@@ -336,6 +336,17 @@ namespace Aitri.Platform.Windows
             return (long)Math.Min(avail, (ulong)long.MaxValue);
         }
 
+        public bool IsInUse(string path)
+        {
+            // Öffnen ohne Mitbenutzung scheitert an jedem anderen offenen Handle (Scanner, der noch schreibt); nur das heißt "in Benutzung"
+            SafeFileHandle h = CreateFileW(Lp(path), GENERIC_READ, 0, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+            if (!h.IsInvalid) { h.Dispose(); return false; }
+            int e = Err();
+            h.Dispose();
+            if (WinErrors.ToFsError(e) == FsError.InUse) return true;
+            throw WinErrors.Make(e, path);
+        }
+
         public bool SameVolume(string a, string b)
         {
             string? va = VolumeOf(a), vb = VolumeOf(b);

@@ -38,6 +38,7 @@ namespace Aitri.Tests
         public IShell Shell { get; }
         public ISecretStore Secrets => Memory;
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Die geschützten Werte (nur im Speicher).</summary>
         public MemorySecretStore Memory { get; } = new();
@@ -134,6 +135,7 @@ namespace Aitri.Tests
                 => inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
             public long FreeSpace(string dir) => owner.FreeSpaceResult ?? inner.FreeSpace(dir);
             public bool SameVolume(string a, string b) => inner.SameVolume(a, b);
+            public bool IsInUse(string path) => inner.IsInUse(path);
             public bool IsNetwork(string path) => inner.IsNetwork(path);
             public string? ValidateName(string name) => inner.ValidateName(name);
         }
@@ -206,5 +208,21 @@ namespace Aitri.Tests
                 else _values[name] = value;
             }
         }
+    }
+}
+
+namespace Aitri.Tests
+{
+    /// <summary>Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry).</summary>
+    sealed class MemorySystemIntegration : ISystemIntegration
+    {
+        readonly System.Collections.Generic.Dictionary<string, string> _autostart = new(System.StringComparer.Ordinal);
+        public string ToUncPath(string path) => path;
+        public bool GetAutostart(string entryName) { lock (_autostart) return _autostart.ContainsKey(entryName); }
+        public void SetAutostart(string entryName, string? commandLine)
+        {
+            lock (_autostart) { if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine; }
+        }
+        public void AttachParentConsole() { }
     }
 }

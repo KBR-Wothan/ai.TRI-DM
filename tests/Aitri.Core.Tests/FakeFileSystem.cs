@@ -128,6 +128,7 @@ namespace Aitri.Core.Tests
         public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes) => throw new NotSupportedException();
         public long FreeSpace(string dir) => -1;
         public bool SameVolume(string a, string b) => true;
+        public bool IsInUse(string path) => false;
         public bool IsNetwork(string path) => false;
         public IReadOnlyList<DriveEntry> Drives() => Array.Empty<DriveEntry>();
         public string? ValidateName(string name) => null;
@@ -194,6 +195,20 @@ namespace Aitri.Core.Tests
         public IShell Shell => _shell;
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
+    }
+
+    /// <summary>Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry).</summary>
+    public sealed class MemorySystemIntegration : ISystemIntegration
+    {
+        readonly Dictionary<string, string> _autostart = new(StringComparer.Ordinal);
+        public string ToUncPath(string path) => path;
+        public bool GetAutostart(string entryName) { lock (_autostart) return _autostart.ContainsKey(entryName); }
+        public void SetAutostart(string entryName, string? commandLine)
+        {
+            lock (_autostart) { if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine; }
+        }
+        public void AttachParentConsole() { }
     }
 
     /// <summary>Kerntests starten keine Hilfsprogramme.</summary>

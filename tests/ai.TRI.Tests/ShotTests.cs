@@ -820,6 +820,7 @@ namespace Aitri.Tests
         public IShell Shell { get; }
         public ISecretStore Secrets => Memory;
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Die geschützten Werte (nur im Speicher, z. B. ein Beispielschlüssel für die KI-Ansichten).</summary>
         public MemorySecretStore Memory { get; } = new();
@@ -848,6 +849,7 @@ namespace Aitri.Tests
                 => inner.SetMetadata(map.Real(path), modifiedUtc, createdUtc, attributes);
             public long FreeSpace(string dir) => drive.Free;
             public bool SameVolume(string a, string b) => inner.SameVolume(map.Real(a), map.Real(b));
+            public bool IsInUse(string path) => inner.IsInUse(map.Real(path));
             public bool IsNetwork(string path) => false;
             public IReadOnlyList<DriveEntry> Drives() => [drive];
             public string? ValidateName(string name) => inner.ValidateName(name);
