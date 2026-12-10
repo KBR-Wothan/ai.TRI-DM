@@ -10,15 +10,22 @@ namespace Aitri.Tests
     /// <summary>
     /// Die Windows-Plattform, bei der alles unter <c>hungRoot</c> hängt wie ein nicht erreichbares Netzlaufwerk: Stat, Aufzählen und
     /// Überwachen warten, bis <c>gate</c> geöffnet wird; danach antwortet das echte Dateisystem.
+    /// <para>
+    /// Mit <c>stallAfter</c> &gt; 0 hängt nur das Aufzählen, und erst mitten im Ordner (wie ein NAS, das nach den ersten Einträgen nicht
+    /// mehr antwortet): die ersten <c>stallAfter</c> Einträge kommen – der letzte davon nach einer Pause, damit sie als erster Block
+    /// angezeigt werden –, dann wartet es (abbrechbar) auf <c>gate</c>.
+    /// </para>
     /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class HangingPlatform : IPlatform
     {
-        public HangingPlatform(string hungRoot, ManualResetEventSlim gate)
+        public HangingPlatform(string hungRoot, ManualResetEventSlim gate, int stallAfter = 0)
         {
             var inner = new WindowsPlatform();
-            Fs = new HangingFs(inner.Fs, this, hungRoot, gate);
-            Shell = new HangingShell(inner.Shell, hungRoot, gate);
+            // nur das Aufzählen stockt: Stat und Überwachen antworten wie gewohnt
+            string hangAll = stallAfter > 0 ? "\0" : hungRoot;
+            Fs = new HangingFs(inner.Fs, this, hangAll, hungRoot, stallAfter, gate);
+            Shell = new HangingShell(inner.Shell, hangAll, gate);
         }
 
         public IFileSystem Fs { get; }
@@ -31,14 +38,23 @@ namespace Aitri.Tests
             => string.Equals(path, root, StringComparison.OrdinalIgnoreCase)
                || path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-        sealed class HangingFs(IFileSystem inner, HangingPlatform owner, string root, ManualResetEventSlim gate) : IFileSystem
+        sealed class HangingFs(IFileSystem inner, HangingPlatform owner, string root, string stallRoot, int stallAfter, ManualResetEventSlim gate)
+            : IFileSystem
         {
             public StringComparer NameComparer => inner.NameComparer;
 
             public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
             {
                 if (Hangs(root, dir)) gate.Wait(ct);
-                foreach (var e in inner.Enumerate(dir, ct)) yield return e;
+                bool stalls = stallAfter > 0 && Hangs(stallRoot, dir);
+                int i = 0;
+                foreach (var e in inner.Enumerate(dir, ct))
+                {
+                    if (stalls && i == stallAfter - 1) Thread.Sleep(80);     // erster Block nach der Zeit statt nach 500 Einträgen
+                    if (stalls && i == stallAfter) gate.Wait(ct);
+                    i++;
+                    yield return e;
+                }
             }
 
             public FileEntry? Stat(string path)

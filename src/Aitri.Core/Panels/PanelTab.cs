@@ -59,6 +59,13 @@ namespace Aitri
         /// <summary>Übersetzte Meldung des letzten Fehlers; null, wenn <see cref="State"/> nicht Failed ist.</summary>
         public string? Error { get; private set; }
 
+        /// <summary>
+        /// Die angezeigte Liste ist unvollständig: der Ordner wird gerade gelesen, oder das Lesen wurde abgebrochen bzw. scheiterte, nachdem
+        /// schon Einträge angezeigt wurden (langsames Netzlaufwerk). Gilt bis zum nächsten vollständigen Laden; ein abgebrochenes Laden vor
+        /// dem ersten Block oder ein abgebrochenes Neu-Laden lässt die alte Liste samt dieser Angabe stehen.
+        /// </summary>
+        public bool Partial { get; private set; }
+
         public event Action? Changed;
         /// <summary>Ein neuer Ordner wurde angezeigt (nicht beim Aktualisieren); für die Besuchsstatistik.</summary>
         public event Action<string>? Visited;
@@ -193,6 +200,7 @@ namespace Aitri
                 if (!committed)
                 {
                     committed = true;
+                    Partial = true;      // bis das Lesen vollständig fertig ist
                     View.UnmarkAll();
                     if (View.Filter.Length > 0) View.SetFilter("");   // anderer Ordner: der alte Filter gilt nicht mehr
                     View.SetEntries(chunk, hasParent);
@@ -234,7 +242,7 @@ namespace Aitri
                 if (_disposed || gen != _gen) return null;   // ein neuerer Ladevorgang hat übernommen
                 if (failure is OperationCanceledException)
                 {
-                    // vom Nutzer abgebrochen: Zustand zurück, vorhandener Inhalt bleibt
+                    // vom Nutzer abgebrochen: Zustand zurück, vorhandener Inhalt bleibt (nach dem ersten Block unvollständig: Partial bleibt gesetzt)
                     if (!committed) DropPending(pendingWatcher);
                     State = LoadState.Idle;
                     Raise();
@@ -257,6 +265,7 @@ namespace Aitri
                 }
                 State = LoadState.Idle;
                 Error = null;
+                Partial = false;
                 Raise();
                 if (_dirty) { _dirty = false; _ = StartLoad(_path, HistoryStep.None, null); }
                 return null;

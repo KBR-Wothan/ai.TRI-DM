@@ -159,6 +159,13 @@ namespace Aitri.Views
         /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
         public void RefreshFreeSpace() => Status.RefreshFreeSpace();
 
+        /// <summary>Taste für „Neu laden“ in der Anzeige (für den Hinweis „Unvollständig – Strg+R lädt neu“ der Statuszeile).</summary>
+        public Func<string?>? RefreshKey
+        {
+            get => Status.RefreshKey;
+            set => Status.RefreshKey = value;
+        }
+
         void UpdateStatus()
         {
             if (_tab != null) Status.Update(_tab);

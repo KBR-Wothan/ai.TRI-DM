@@ -148,6 +148,72 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "a.txt", "b.txt", "sub" }, Directory.EnumerateFileSystemEntries(e.T.P("L")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         }
 
+        // ---------- unvollständige Liste ----------
+
+        /// <summary>Liefert den ersten Eintrag, nach einer Pause (der erste Block wird angezeigt) den zweiten, dann scheitert das Lesen.</summary>
+        static IEnumerable<FileEntry> BreaksAfterTwo(string dir, IEnumerable<FileEntry> entries)
+        {
+            int n = 0;
+            foreach (var entry in entries)
+            {
+                if (n == 1) Thread.Sleep(120);
+                if (n == 2) throw new FsException(FsError.NetworkUnreachable, dir, "Netzwerk weg");
+                n++;
+                yield return entry;
+            }
+        }
+
+        /// <summary>
+        /// Das Lesen von M brach ab, nachdem schon Einträge angezeigt wurden: F5, F6, F8 und Umschalt+F8 fragen vor dem Auftrag nach
+        /// (Standard: Abbrechen). Nein → kein Dialog, kein Auftrag; „Trotzdem“ → weiter wie sonst. Nach vollständigem Laden keine Frage mehr.
+        /// </summary>
+        [Fact]
+        public async Task FileCommands_PartialList_AsksBeforeCopyMoveDelete()
+        {
+            using var e = await Setup();
+            e.T.File("M/x1.txt", "1");
+            e.T.File("M/x2.txt", "2");
+            e.T.File("M/x3.txt", "3");
+            string m = e.T.P("M");
+            e.Fs.EnumerateHook = (dir, entries) => string.Equals(dir, m, StringComparison.OrdinalIgnoreCase) ? BreaksAfterTwo(dir, entries) : entries;
+            await e.Left.NavigateAsync(m);
+            Assert.Equal(m, e.Left.Path);
+            Assert.Equal(LoadState.Failed, e.Left.State);
+            Assert.True(e.Left.Partial);
+            e.Select(e.Left.View.Visible.Where(i => !i.IsParent).Select(i => i.Entry.Name).ToArray());   // „alles“ markiert – aber nicht x3
+
+            string question = L.T("Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?");
+            foreach (string id in new[] { "file.copy", "file.move", "file.delete", "file.deletePermanent" })
+            {
+                e.Ui.Confirms.Clear();
+                Assert.True(await e.Run(id));
+                var q = Assert.Single(e.Ui.Confirms);
+                Assert.Equal(question, q.Message);
+                Assert.False(q.YesIsDefault, id);
+            }
+            Assert.Equal(0, e.Ui.Count(nameof(IUiHost.AskCopyAsync)));
+            Assert.Empty(e.Ui.DeleteConfirms);
+            Assert.Empty(e.Queue.Jobs);
+
+            // „Trotzdem“: Kopieren der angezeigten Einträge wie sonst
+            e.Ui.ConfirmResult = true;
+            Assert.True(await e.Run("file.copy"));
+            Assert.Equal(1, e.Ui.Count(nameof(IUiHost.AskCopyAsync)));
+            Assert.Equal(JobState.Done, Assert.Single(await e.AllJobsDone()).State);
+            Assert.True(File.Exists(e.T.P("R/x1.txt")));
+
+            // vollständig neu gelesen: keine Frage mehr
+            e.Fs.EnumerateHook = null;
+            await e.Left.NavigateAsync(m);
+            Assert.False(e.Left.Partial);
+            e.Ui.Confirms.Clear();
+            e.Ui.ConfirmDeleteResult = false;
+            Assert.True(e.Left.View.TrySelect("x3.txt"));
+            Assert.True(await e.Run("file.delete"));
+            Assert.Empty(e.Ui.Confirms);
+            Assert.Single(e.Ui.DeleteConfirms);
+        }
+
         // ---------- Löschen ----------
 
         [Fact]

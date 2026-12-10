@@ -62,6 +62,18 @@ namespace Aitri.Core.Tests
             return Task.FromResult(NameResult);
         }
 
+        /// <summary>Ja/Nein-Fragen (Text, Ja-Knopf, Nein-Knopf, Ja ist Standard).</summary>
+        public List<(string Message, string Yes, string No, bool YesIsDefault)> Confirms { get; } = new();
+        /// <summary>Antwort auf Ja/Nein-Fragen; Standard: nein.</summary>
+        public bool ConfirmResult { get; set; }
+
+        public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault)
+        {
+            Calls.Add(nameof(ConfirmAsync));
+            Confirms.Add((message, yes, no, yesIsDefault));
+            return Task.FromResult(ConfirmResult);
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));

@@ -228,7 +228,91 @@ namespace Aitri.Core.Tests
             Assert.Equal(LoadState.Idle, tab.State);
             Assert.Equal(P(), tab.Path);
             Assert.Equal(new[] { "alt" }, Names(tab));
+            Assert.False(tab.Partial);
             gate.Set();
+        }
+
+        // ---- unvollständige Liste (Abbruch oder Fehler, nachdem schon Einträge angezeigt wurden) ----
+
+        /// <summary>
+        /// Abbruch, nachdem der erste Block (500 Einträge) schon angezeigt wird: der Ordner ist gewechselt, die Liste aber unvollständig.
+        /// Das zeigt <see cref="PanelTab.Partial"/>, bis ein vollständiges Laden gelingt.
+        /// </summary>
+        [Fact]
+        public async Task CancelAfterFirstBlock_ListIsPartial_UntilFullLoad()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("alt")).AddMany(P("A"), 800);
+            var gate = fs.InterruptAfter(P("A"), 500);
+            var p = new FakePlatform(fs);
+            using var tab = await Loaded(p, P());
+            Assert.False(tab.Partial);
+
+            var t = tab.NavigateAsync(P("A"));
+            await WaitFor(() => tab.Path == P("A"));       // erster Block angezeigt
+            tab.CancelLoad();
+            await t.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.Equal(P("A"), tab.Path);
+            Assert.Equal(500, Names(tab).Length);
+            Assert.True(tab.Partial);
+
+            gate.Set();
+            await tab.RefreshAsync();
+            Assert.Equal(800, Names(tab).Length);
+            Assert.False(tab.Partial);
+        }
+
+        [Fact]
+        public async Task FailAfterFirstBlock_ListIsPartial_StateFailed()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("alt")).AddMany(P("A"), 800);
+            fs.InterruptAfter(P("A"), 500, new FsException(FsError.NetworkUnreachable, P("A"), "Netzwerk weg"));
+            var p = new FakePlatform(fs);
+            using var tab = await Loaded(p, P());
+
+            await tab.NavigateAsync(P("A"));
+
+            Assert.Equal(LoadState.Failed, tab.State);
+            Assert.Equal("Netzwerk weg", tab.Error);
+            Assert.Equal(P("A"), tab.Path);
+            Assert.Equal(500, Names(tab).Length);
+            Assert.True(tab.Partial);
+        }
+
+        /// <summary>
+        /// Ein abgebrochenes Neu-Laden lässt die alte Liste stehen – auch ihre Kennzeichnung als unvollständig; ein abgebrochenes Laden eines
+        /// anderen Ordners vor dem ersten Block ändert an der angezeigten (vollständigen) Liste nichts.
+        /// </summary>
+        [Fact]
+        public async Task Partial_KeptByCancelledRefresh_NotSetByCancelBeforeFirstBlock()
+        {
+            var fs = new FakeFileSystem().AddDir(P(), F("alt")).AddMany(P("A"), 800).AddDir(P("B"), F("b"));
+            fs.InterruptAfter(P("A"), 500);
+            var p = new FakePlatform(fs);
+            using var tab = await Loaded(p, P());
+            var t = tab.NavigateAsync(P("A"));
+            await WaitFor(() => tab.Path == P("A"));
+            tab.CancelLoad();
+            await t.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.True(tab.Partial);
+
+            var block = fs.Block(P("A"));
+            var r = tab.RefreshAsync();
+            await WaitFor(() => tab.State == LoadState.Loading);
+            tab.CancelLoad();
+            await r.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.Equal(500, Names(tab).Length);
+            Assert.True(tab.Partial);
+
+            await tab.NavigateAsync(P("B"));
+            Assert.False(tab.Partial);
+            var n = tab.NavigateAsync(P("A"));
+            await WaitFor(() => tab.State == LoadState.Loading);
+            tab.CancelLoad();
+            await n.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.Equal(P("B"), tab.Path);
+            Assert.False(tab.Partial);
+            block.Set();
         }
 
         [Fact]

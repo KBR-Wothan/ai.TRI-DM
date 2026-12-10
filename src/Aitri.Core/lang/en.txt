@@ -332,3 +332,7 @@
 593	{0} test files could not be deleted: {1}
 595	The test folder was not read: {0}
 596	The test folder was not read completely: {0} of {1} entries
+597	Incomplete – {0} reloads
+598	Incomplete
+599	The list is incomplete – not all entries of this folder were read. Continue with only the entries shown?
+600	_Continue anyway
