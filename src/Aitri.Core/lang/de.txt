@@ -641,3 +641,17 @@
 651	Rückgängig-Verlauf
 652	Eingabe: rückgängig machen · Esc: schließen · grau: schon zurückgenommen
 653	Alle Aktionen sind schon zurückgenommen.
+654	Die Vorschau hat Konflikte: {0} – {1}
+655	Mehrfach-Umbenennen ({0})
+656	.aitri-ren
+657	Konnte nicht zurückbenannt werden – ursprünglicher Name: {0}
+658	yyyy-MM-dd
+659	HH-mm-ss
+660	Ungültiges Format für Datum oder Zeit: {0}
+661	Der reguläre Ausdruck braucht zu lange
+662	Gleicher neuer Name wie in einer anderen Zeile
+663	Ungültiger regulärer Ausdruck: {0}
+664	Baustein ohne „]“: {0}
+665	Unbekannter Baustein: {0}
+666	rename-templates.json
+667	Bitte einen Namen für die Vorlage angeben.
