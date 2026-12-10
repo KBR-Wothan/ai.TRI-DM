@@ -96,7 +96,7 @@ namespace Aitri.Dialogs
                 new(@"kiUsage", KiUsageSection, KiUsageHeader, null, KiGroup),
             });
 
-            // lange Zeilen (Adresse, Modell, „lokal – verlässt den Rechner nicht“) umbrechen statt abschneiden
+            // lange Zeilen (Adresse, Modell, „lokal – bleibt im eigenen Rechner bzw. Netz“) umbrechen statt abschneiden
             KiProviderList.ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
             KiAddButton.Click += (_, _) => _ = AddProviderAsync();
             KiEditButton.Click += (_, _) => _ = EditProviderAsync();
@@ -160,7 +160,7 @@ namespace Aitri.Dialogs
             var parts = new List<string> { DisplayName(p), p.Kind == KiProviderKind.Anthropic ? L.T("Anthropic (Claude)") : L.T("OpenAI-kompatibel") };
             if (p.BaseUrl.Length > 0) parts.Add(p.BaseUrl);
             if (p.DefaultModel.Length > 0) parts.Add(p.DefaultModel);
-            parts.Add(p.StaysLocal() ? L.T("lokal – verlässt den Rechner nicht")
+            parts.Add(p.StaysLocal() ? L.T("lokal – bleibt im eigenen Rechner bzw. Netz")
                 : !_kiKeys.TryGetValue(p.Id, out bool stored) ? L.T("Schlüssel wird geprüft …")
                 : stored ? L.T("Schlüssel gespeichert")
                 : L.T("Schlüssel fehlt"));

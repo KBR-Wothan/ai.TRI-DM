@@ -29,7 +29,7 @@ namespace Aitri
         /// <summary>
         /// Verlassen die Daten den Rechner bzw. das eigene Netz nicht? Nur, wenn der Anbieter als lokal eingerichtet, OpenAI-kompatibel und seine
         /// Adresse lokal ist (<see cref="IsLocalAddress"/>) – ein von Hand als lokal markierter entfernter Dienst zählt nicht (Rückfrage ohne
-        /// „verlässt den Rechner nicht“, Monatslimit gilt). Eine Methode, damit sie nicht in ki.json landet.
+        /// „bleibt im eigenen Rechner bzw. Netz“, Monatslimit gilt). Eine Methode, damit sie nicht in ki.json landet.
         /// </summary>
         public bool StaysLocal() => IsLocal && Kind == KiProviderKind.OpenAiCompatible && IsLocalAddress(BaseUrl);
 

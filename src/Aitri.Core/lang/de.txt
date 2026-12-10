@@ -807,13 +807,11 @@
 819	Das Monatslimit für KI-Anfragen ist erreicht.
 820	Für diesen Auftrag ist keine Zustimmung gespeichert – es wurde nichts gesendet.
 821	An {0} gehen: {1}
-822	verlässt den Rechner nicht
 823	Dateinamen
 824	Dateiliste
 825	Dateiinhalt (Text)
 826	Seitenbilder
 827	eingegebener Satz
-828	Hinweise zur Benennung
 829	keine Daten
 830	Die kaputte Verbrauchsdatei ließ sich nicht sichern: 
 831	Die KI hat keine gültige Antwort im verlangten Format geliefert.
@@ -864,7 +862,6 @@
 877	Leer: Modell des Anbieters
 878	Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts
 879	Die gemerkte Zustimmung vergessen: vor dem nächsten Senden wird wieder gefragt
-880	lokal – verlässt den Rechner nicht
 881	Schlüssel wird geprüft …
 882	Schlüssel fehlt
 883	Modell
@@ -896,7 +893,6 @@
 910	_Name
 911	A_dresse
 912	_Modell
-913	_Lokal – die Daten verlassen den Rechner nicht
 914	_Schlüssel
 915	Schlüssel
 916	Schlüssel _entfernen
@@ -1085,3 +1081,10 @@
 1100	Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.
 1101	Ordner „{0}“ mit {1} Einträgen wandert in den Papierkorb.
 1102	Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet.
+1103	lokal – bleibt im eigenen Rechner bzw. Netz
+1104	bleibt im eigenen Rechner bzw. Netz
+1105	Hinweise und Absenderliste
+1106	{0} leitet die Anfrage an eine andere Adresse um (Status {1}) – dem folgt ai.TRI nicht. Bitte die Adresse in den KI-Einstellungen prüfen.
+1107	Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.
+1108	_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz
+1109	Angehalten nach {0} von {1}: {2}

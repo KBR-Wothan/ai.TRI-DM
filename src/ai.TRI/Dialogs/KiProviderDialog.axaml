@@ -13,12 +13,17 @@
         <ComboBox x:Name="KindBox" Grid.Column="1" HorizontalAlignment="Stretch" />
         <Label x:Name="NameLabel" Grid.Row="1" VerticalAlignment="Center" Content="{l:Tr '_Name'}" />
         <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" />
-        <Label x:Name="UrlLabel" Grid.Row="2" VerticalAlignment="Center" Content="{l:Tr 'A_dresse'}" />
-        <TextBox x:Name="UrlBox" Grid.Row="2" Grid.Column="1" />
+        <Label x:Name="UrlLabel" Grid.Row="2" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr 'A_dresse'}" />
+        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+          <TextBox x:Name="UrlBox" />
+          <!-- http:// zu einer Adresse außerhalb des eigenen Netzes: Schlüssel und Inhalte gingen unverschlüsselt hinaus -->
+          <TextBlock x:Name="HttpWarning" Classes="error" FontSize="12" TextWrapping="Wrap" IsVisible="False"
+                     Text="{l:Tr 'Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.'}" />
+        </StackPanel>
         <Label x:Name="ModelLabel" Grid.Row="3" VerticalAlignment="Center" Content="{l:Tr '_Modell'}" />
         <TextBox x:Name="ModelBox" Grid.Row="3" Grid.Column="1" />
         <StackPanel Grid.Row="4" Grid.Column="1" Spacing="2">
-          <CheckBox x:Name="LocalBox" Content="{l:Tr '_Lokal – die Daten verlassen den Rechner nicht'}" />
+          <CheckBox x:Name="LocalBox" Content="{l:Tr '_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz'}" />
           <TextBlock x:Name="LocalHint" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False"
                      Text="{l:Tr '„Lokal“ geht nur mit einer Adresse in diesem Rechner oder im eigenen Netz: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 oder ein Name auf .local.'}" />
         </StackPanel>

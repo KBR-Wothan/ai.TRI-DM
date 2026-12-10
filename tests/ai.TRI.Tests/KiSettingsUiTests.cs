@@ -662,7 +662,7 @@ namespace Aitri.Tests
 
         /// <summary>
         /// „Lokal“ nur mit einer Adresse in diesem Rechner oder im eigenen Netz: sonst ist das Kästchen nicht setzbar (und wird bei einer
-        /// entfernten Adresse wieder abgewählt), mit Hinweis. Sonst sagte die Rückfrage „verlässt den Rechner nicht“, und das Limit griffe nicht.
+        /// entfernten Adresse wieder abgewählt), mit Hinweis. Sonst sagte die Rückfrage „bleibt im eigenen Rechner bzw. Netz“, und das Limit griffe nicht.
         /// </summary>
         [AvaloniaFact]
         public void ProviderDialog_LocalOnlyWithLocalAddress()
@@ -697,6 +697,43 @@ namespace Aitri.Tests
             Click(d.OkButton);
             Pump.Until(() => rt.Services.Ki!.Settings.Providers.Count == 1);
             Assert.False(rt.Services.Ki!.Settings.Providers[0].IsLocal);
+            w.Close();
+        }
+
+        /// <summary>
+        /// http:// an eine Adresse außerhalb des eigenen Rechners bzw. Netzes: Warnhinweis, Schlüssel und Inhalte wären unterwegs lesbar (bei
+        /// jeder Art). https:// oder eine lokale Adresse: kein Hinweis. Übernehmen bleibt möglich.
+        /// </summary>
+        [AvaloniaFact]
+        public void ProviderDialog_HttpToRemoteAddress_Warns()
+        {
+            using var env = new TestEnv();
+            var platform = new FakePlatform();
+            var (w, _) = Open(env, platform);
+            var s = OpenSettings(w);
+            Click(s.KiAddButton);
+            var (_, d) = WaitForDialog<KiProviderDialog>(w);
+            Assert.False(d.HttpWarning.IsVisible);
+            d.KindBox.SelectedIndex = 1;
+            d.ModelBox.Text = "llama3";
+
+            foreach (string remote in new[] { "http://203.0.113.7/v1", "http://api.example.com/v1", "HTTP://8.8.8.8:8080/v1" })
+            {
+                SetText(d.UrlBox, remote);
+                Assert.True(d.HttpWarning.IsVisible, remote);
+                Assert.True(d.OkButton.IsEnabled, remote);
+            }
+            Assert.Equal("Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.",
+                d.HttpWarning.Text);
+            foreach (string fine in new[] { "https://api.example.com/v1", "http://localhost:11434/v1", "http://192.168.178.20:1234/v1",
+                         "http://kiste.local:11434/v1", "http://[::1]:11434/v1", "" })
+            {
+                SetText(d.UrlBox, fine);
+                Assert.False(d.HttpWarning.IsVisible, fine);
+            }
+            d.KindBox.SelectedIndex = 0;                                       // auch bei Anthropic
+            SetText(d.UrlBox, "http://203.0.113.7");
+            Assert.True(d.HttpWarning.IsVisible);
             w.Close();
         }
 
@@ -805,7 +842,7 @@ namespace Aitri.Tests
             d.LocalBox.IsChecked = true;
             Click(d.OkButton);
             Pump.Until(() => s.VisibleOptions.Contains("kiRoutes"));
-            Assert.Contains("verlässt den Rechner nicht", s.KiProviderTexts.Single());
+            Assert.Contains("lokal – bleibt im eigenen Rechner bzw. Netz", s.KiProviderTexts.Single());
             s.KiRouteRows.Single(r => r.Feature == KiFeature.Palette).Provider.SelectedIndex = 1;
             Pump.Until(() => w.Ki.IsAvailable(KiFeature.Palette));
             Assert.False(w.Ki.IsAvailable(KiFeature.Pattern));

@@ -269,16 +269,16 @@ namespace Aitri.Core.Tests
             var ki = Service(Settings());
             string local = ki.DescribeSend(KiFeature.Palette, KiData.Sentence | KiData.Names);
             Assert.Contains("Ollama", local);
-            Assert.Contains(L.T("verlässt den Rechner nicht"), local);
+            Assert.Contains(L.T("bleibt im eigenen Rechner bzw. Netz"), local);
             Assert.Contains(L.T("Dateinamen"), local);
             Assert.Contains(L.T("eingegebener Satz"), local);
 
             string remote = ki.DescribeSend(KiFeature.NameFromContent, KiData.Content | KiData.Images | KiData.Hints);
             Assert.Contains("Claude (Anthropic)", remote);
-            Assert.DoesNotContain(L.T("verlässt den Rechner nicht"), remote);
+            Assert.DoesNotContain(L.T("bleibt im eigenen Rechner bzw. Netz"), remote);
             Assert.Contains(L.T("Dateiinhalt (Text)"), remote);
             Assert.Contains(L.T("Seitenbilder"), remote);
-            Assert.Contains(L.T("Hinweise zur Benennung"), remote);
+            Assert.Contains(L.T("Hinweise und Absenderliste"), remote);               // die Absenderliste geht mit (Namen aus dem Inhalt)
             Assert.DoesNotContain(L.T("Dateinamen"), remote);
 
             Assert.Equal(L.T("Für diese Funktion ist kein KI-Anbieter eingerichtet."), ki.DescribeSend(KiFeature.RenameByExample, KiData.Names));
@@ -529,7 +529,7 @@ namespace Aitri.Core.Tests
             s.MonthlyLimitUsd = 1m;
             Ledger().Add("claude", "claude-opus-5-5", new KiUsage(0, 0, 0), 2m);
             var ki = Service(s);
-            Assert.DoesNotContain(L.T("verlässt den Rechner nicht"), ki.DescribeSend(KiFeature.RenameByExample, KiData.Names));
+            Assert.DoesNotContain(L.T("bleibt im eigenen Rechner bzw. Netz"), ki.DescribeSend(KiFeature.RenameByExample, KiData.Names));
             Assert.Equal(KiGateResult.LimitReached, ki.Check(KiFeature.RenameByExample, KiData.Names, true, null));
             Assert.Equal(KiGateResult.NeedsConsent, ki.Check(KiFeature.Palette, KiData.Sentence, true, null));   // wirklich lokal: kein Limit
         }
