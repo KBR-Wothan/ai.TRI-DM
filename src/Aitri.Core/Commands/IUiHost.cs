@@ -89,6 +89,13 @@ namespace Aitri
         /// </summary>
         Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault);
 
+        /// <summary>
+        /// Eingebauter Betrachter (F3, Umschalt+F3) in einem eigenen Fenster für <c>panelFiles[index]</c>; N/P blättern darin durch die
+        /// Dateien des Panels (<paramref name="panelFiles"/>: vollständige Pfade in Panelreihenfolge, ohne Ordner). Fertig, sobald das
+        /// Fenster offen ist – gelesen wird danach im Hintergrund.
+        /// </summary>
+        Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index);
+
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();
 

@@ -9,13 +9,14 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class KeyMapTests
     {
-        /// <summary>Alle Befehle des Programms (Kern-, Datei- und Rückgängig-Befehle).</summary>
+        /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig- und Betrachterbefehle).</summary>
         internal static CommandRegistry AllCommands()
         {
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
             UndoCommands.Register(r);
+            ViewCommands.Register(r);
             return r;
         }
 
@@ -171,6 +172,9 @@ namespace Aitri.Core.Tests
                 ["cmdline.run"] = "",
                 ["undo.last"] = "Ctrl+Z",
                 ["undo.history"] = "",
+                ["view.file"] = "F3",
+                ["view.fileBuiltin"] = "Shift+F3",
+                ["edit.file"] = "F4",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -199,6 +203,9 @@ namespace Aitri.Core.Tests
                 ["file.delete"] = "Meta+Back",
                 ["file.deletePermanent"] = "Alt+Meta+Back",
                 ["undo.last"] = "Meta+Z",
+                ["view.file"] = "Meta+Y",
+                ["view.fileBuiltin"] = "Shift+Meta+Y",
+                ["edit.file"] = "Meta+E",
             };
             foreach (var (id, keys) in files) Assert.True(keys == Keys(m, id), $"{id}: erwartet \"{keys}\", ist \"{Keys(m, id)}\"");
             foreach (var d in AllCommands().All)

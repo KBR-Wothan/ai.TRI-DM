@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             xmlns:v="using:Aitri.Viewer"
+             x:Class="Aitri.Viewer.ViewerView">
+  <UserControl.Styles>
+    <Style Selector="v|TextViewControl">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, Courier New, monospace" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+      <Setter Property="HighlightBrush" Value="{DynamicResource AitriCursorBackground}" />
+      <Setter Property="MatchBrush" Value="{DynamicResource AitriMarkedBackground}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- oben eine Meldung (Datei gesperrt, Lesefehler, Bild kaputt), darunter Text/Hex oder das Bild, unten die Statuszeile -->
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border x:Name="MessageBar" IsVisible="False" Padding="10,6" Background="{DynamicResource AitriTitleBarBackground}">
+      <TextBlock x:Name="MessageText" Classes="error" TextWrapping="Wrap" />
+    </Border>
+    <v:TextViewControl x:Name="TextView" Grid.Row="1" AutomationProperties.Name="{l:Tr 'Dateiinhalt'}" />
+    <ScrollViewer x:Name="ImageArea" Grid.Row="1" IsVisible="False" Focusable="True"
+                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                  AutomationProperties.Name="{l:Tr 'Bild'}">
+      <Image x:Name="Picture" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </ScrollViewer>
+    <Border Grid.Row="2" Padding="10,3" Background="{DynamicResource AitriTitleBarBackground}">
+      <TextBlock x:Name="StatusText" Classes="muted" TextTrimming="CharacterEllipsis" />
+    </Border>
+  </Grid>
+</UserControl>

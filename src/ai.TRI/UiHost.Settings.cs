@@ -15,7 +15,24 @@ namespace Aitri
     {
         /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>).</summary>
         public async Task ShowSettingsAsync()
-            => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting));
+            => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
+                PickProgramAsync));
+
+        /// <summary>Dateiauswahl des Systems für ein externes Programm (Gruppe „Programme“); liefert seinen lokalen Pfad (sonst null, mit Meldung).</summary>
+        async Task<string?> PickProgramAsync()
+        {
+            var options = new FilePickerOpenOptions { Title = L.T("Programm wählen"), AllowMultiple = false };
+            if (OperatingSystem.IsWindows())
+                options.FileTypeFilter = [new FilePickerFileType(L.T("Programme")) { Patterns = ["*.exe", "*.com", "*.bat", "*.cmd"] }, FilePickerFileTypes.All];
+            IStorageFile? file = (await _window.StorageProvider.OpenFilePickerAsync(options)).FirstOrDefault();
+            if (file == null) return null;
+            using (file)
+            {
+                string? path = file.TryGetLocalPath();
+                if (path == null) Notify(L.T("Nur Dateien mit einem lokalen Pfad lassen sich verwenden."), error: true);
+                return path;
+            }
+        }
 
         /// <summary>Wendet eine Änderung aus dem Einstellungsfenster an (die Einstellungen sind schon geändert) und speichert.</summary>
         void ApplySetting(SettingsEffect effect)
