@@ -589,6 +589,63 @@ namespace Aitri.Core.Tests
             Assert.Equal(L.F("Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.", folder), Assert.Single(UndoPlanner.Check(e.P, old).Notes));
         }
 
+        // ---------- Vertrag für Stand 3 ----------
+
+        /// <summary>
+        /// Vertrag für den Belegeingang (Stand 3): ein Auftrag in einem eigenen Prozess legt einen Ordner an, benennt einen Scan um und
+        /// verschiebt ihn hinein – eine zusammengesetzte Aktion (Created + Renamed + Moved), Schritt für Schritt aufgezeichnet, wie sie geschieht,
+        /// und über sein eigenes <see cref="UndoJournal"/> geschrieben. Die Oberfläche (zweite Instanz auf dieselbe Datei, ein zweiter „Prozess“)
+        /// schreibt dazwischen eine eigene Aktion, sieht beide, prüft vor und nimmt die zusammengesetzte Aktion vollständig zurück; danach sehen
+        /// beide Instanzen sie als zurückgenommen, die der Oberfläche bleibt offen.
+        /// </summary>
+        [Fact]
+        public async Task Contract_CompositeAction_TwoJournals_CheckAndUndoComplete()
+        {
+            using var e = new Env();
+            var jobJournal = new UndoJournal(e.T.P("einst"));                                // „Prozess“ des Auftrags
+            UndoJournal uiJournal = e.J;                                                     // „Prozess“ der Oberfläche
+            string scan = e.T.File("Eingang/scan0001.pdf", "%PDF Beleg");
+            string other = e.T.File("Eingang/notiz.txt", "n");
+            e.T.Dir("Archiv");
+
+            var rec = new UndoRecorder(jobJournal, "Belegeingang: scan0001.pdf", "Belegeingang");
+            string folder = e.T.P("Archiv/Lieferant");
+            Fs.CreateDirectory(folder);
+            rec.AddAt(Fs, UndoStepKind.Created, "", folder);
+            string named = e.T.P("Eingang/2026-12-01 Lieferant Rechnung.pdf");
+            Fs.Rename(scan, named, replace: false);
+            rec.AddAt(Fs, UndoStepKind.Renamed, scan, named);
+            Assert.Null(FileOps.Rename(Fs, other, "notiz-alt.txt", uiJournal));             // dazwischen: die Oberfläche
+            string filed = Path.Combine(folder, Path.GetFileName(named));
+            Fs.Rename(named, filed, replace: false);
+            rec.AddAt(Fs, UndoStepKind.Moved, named, filed);
+            rec.Commit();
+
+            var recent = uiJournal.Recent();
+            Assert.Equal(2, recent.Count);
+            UndoAction composite = recent[0].Action;
+            Assert.Equal("Belegeingang", composite.Origin);
+            Assert.Equal(new[] { UndoStepKind.Created, UndoStepKind.Renamed, UndoStepKind.Moved }, composite.Steps.Select(s => s.Kind));
+            Assert.Equal(1, composite.Steps[0].Tree!.Files);                                 // der Ordner, wie er am Ende der Aktion ist
+
+            UndoCheck c = UndoPlanner.Check(e.P, composite);
+            Assert.True(c.CanUndo, string.Join(" | ", c.Problems));
+            Assert.Empty(c.Notes);
+            Job undo = await Run(new UndoJob(e.P, uiJournal, composite));
+
+            Assert.Equal(JobState.Done, undo.State);
+            Assert.Equal("%PDF Beleg", File.ReadAllText(scan));                              // alter Name, alter Ort
+            Assert.False(File.Exists(named) || File.Exists(filed));
+            Assert.Equal(new[] { folder }, e.Bin.Items);                                     // der angelegte (leere) Ordner im Papierkorb
+            Assert.True(File.Exists(e.T.P("Eingang/notiz-alt.txt")));                       // die Aktion der Oberfläche bleibt unberührt
+            foreach (UndoJournal j in new[] { jobJournal, uiJournal })
+            {
+                var r = j.Recent();
+                Assert.True(r.Single(x => x.Action.Id == composite.Id).Undone);
+                Assert.False(r.Single(x => x.Action.Id != composite.Id).Undone);
+            }
+        }
+
         // ---------- Befehle ----------
 
         /// <summary>Befehlsumgebung mit Journal (oder ohne), Warteschlange und Ersatz-Oberfläche; links aktiv.</summary>
