@@ -4,6 +4,9 @@ publish/
 *.exe
 !publish/**/*.exe
 Einstellungen/
+# geschützte Schlüssel (DPAPI) und ihre Sicherungen – nie ins Repository, auch nicht außerhalb von Einstellungen/
+secrets.dat
+secrets.dat.*
 .superpowers/
 .vs/
 *.user

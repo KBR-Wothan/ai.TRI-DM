@@ -31,9 +31,11 @@ namespace Aitri
         IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths);
 
         /// <summary>
-        /// Holt ein Element aus dem Papierkorb an seinen Originalort zurück: das jüngste mit diesem Originalpfad, das nach
-        /// <paramref name="recycledAfterUtc"/> − 5 s gelöscht wurde. Null = zurückgeholt. Überschrieben wird nie: Ist der Originalpfad
-        /// belegt, bleibt alles, wie es ist (<see cref="FsError.AlreadyExists"/>); nichts Passendes im Papierkorb → <see cref="FsError.NotFound"/>.
+        /// Holt ein Element aus dem Papierkorb an seinen Originalort zurück: das älteste mit diesem Originalpfad, das nach
+        /// <paramref name="recycledAfterUtc"/> − 5 s gelöscht wurde (eine Ortszeit wird umgerechnet) – also das selbst gelöschte, nicht
+        /// eine später am selben Ort entstandene und anderswo gelöschte Fassung. Null = zurückgeholt. Überschrieben wird nie: Ist der
+        /// Originalpfad belegt, bleibt alles, wie es ist (<see cref="FsError.AlreadyExists"/>); nichts Passendes im Papierkorb →
+        /// <see cref="FsError.NotFound"/>.
         /// </summary>
         RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc);
 

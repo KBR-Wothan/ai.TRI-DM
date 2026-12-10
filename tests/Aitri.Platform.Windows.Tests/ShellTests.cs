@@ -291,6 +291,20 @@ namespace Aitri.Platform.Windows.Tests
             Assert.True(WinShell.BuildOpenWith("notepad.exe", "", @"C:\x.txt", @"C:\").UseShellExecute);
         }
 
+        // umschließende Anführungszeichen (z. B. aus einer Befehlszeile kopiert) gehören nicht zum Programmpfad
+        [Theory]
+        [InlineData("\"C:\\Programme\\Betrachter\\view.exe\"", @"C:\Programme\Betrachter\view.exe", false)]
+        [InlineData(" \"C:\\Programme\\Betrachter\\view.exe\" ", @"C:\Programme\Betrachter\view.exe", false)]
+        [InlineData("C:\\Programme\\Betrachter\\view.exe ", @"C:\Programme\Betrachter\view.exe", false)]
+        [InlineData("\"notepad.exe\"", "notepad.exe", true)]
+        public void OpenWith_QuotedProgramPath_QuotesRemoved(string program, string fileName, bool viaShell)
+        {
+            var psi = WinShell.BuildOpenWith(program, "%1", @"C:\x.txt", @"C:\");
+            Assert.Equal(fileName, psi.FileName);
+            Assert.Equal(viaShell, psi.UseShellExecute);
+            Assert.Equal("\"C:\\x.txt\"", psi.Arguments);
+        }
+
         [Fact]
         public void Watch_SlowHandler_NeverOverlaps_AndKeepsOrder()
         {
