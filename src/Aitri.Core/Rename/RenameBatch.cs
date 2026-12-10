@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -101,7 +102,8 @@ namespace Aitri
         /// <summary>
         /// Im Auftrag: ein Durchgang; scheitert er (alles zurückgenommen), die übliche Rückfrage – Wiederholen beginnt neu, Überspringen
         /// lässt alle Einträge, wie sie sind (Issue), Abbrechen beendet den Auftrag. Blieb beim Zurücknehmen etwas liegen, wird nicht gefragt:
-        /// Fehler und liegengebliebene Einträge stehen in den Issues. True = alle am Ziel.
+        /// Fehler und liegengebliebene Einträge stehen in den Issues (liegengebliebene auch bei Abbruch oder einer unerwarteten Ausnahme,
+        /// die danach weitergegeben wird). True = alle am Ziel.
         /// </summary>
         public async Task<bool> RunAsync(Job job, JobContext ctx, JobErrors errors, Action<int>? arrived = null)
         {
@@ -112,8 +114,9 @@ namespace Aitri
                 {
                     failure = TryRun(ctx.Token, arrived);
                 }
-                catch (OperationCanceledException)
+                catch (Exception)
                 {
+                    // Abbruch oder unerwarteter Fehler: liegengebliebene Einträge trotzdem nennen
                     foreach (JobIssue issue in StrandedIssues()) job.AddIssue(issue);
                     throw;
                 }
@@ -140,11 +143,13 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Nimmt die erfolgten Schritte rückwärts zurück. Ein Schritt, der scheitert, lässt seinen Eintrag liegen; dessen frühere Schritte werden
-        /// dann übersprungen (er liegt nicht mehr dort, wo sie ihn hingebracht hatten).
+        /// Nimmt die erfolgten Schritte rückwärts zurück. Ein Schritt, der scheitert (gleich womit), lässt seinen Eintrag liegen; dessen frühere
+        /// Schritte werden dann übersprungen (er liegt nicht mehr dort, wo sie ihn hingebracht hatten), alle anderen trotzdem versucht. Die erste
+        /// Ausnahme, die kein Dateifehler ist, wird erst danach weitergegeben.
         /// </summary>
         void Rollback(List<(int Index, string From, string To)> log)
         {
+            Exception? unexpected = null;
             for (int k = log.Count - 1; k >= 0; k--)
             {
                 var (i, from, to) = log[k];
@@ -154,11 +159,13 @@ namespace Aitri
                     _fs.Rename(to, from, replace: false);
                     _current[i] = from;
                 }
-                catch (Exception e) when (JobErrors.Classify(e, to) != null)
+                catch (Exception e)
                 {
                     // bleibt, wo er ist – StrandedIssues nennt ihn
+                    if (JobErrors.Classify(e, to) == null) unexpected ??= e;
                 }
             }
+            if (unexpected != null) ExceptionDispatchInfo.Capture(unexpected).Throw();
         }
 
         /// <summary>Freier Zwischenname „.&lt;Name&gt;.&lt;8 hex&gt;.aitri-ren“ neben <paramref name="path"/> (ein zu langer Name wird gekürzt).</summary>
