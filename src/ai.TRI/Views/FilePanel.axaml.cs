@@ -116,6 +116,13 @@ namespace Aitri.Views
             Header.InvalidateTexts();
         }
 
+        /// <summary>Sprache umgeschaltet: was Pfadleiste und Statuszeile selbst gesetzt haben, neu (den Rest zeigt <see cref="Show"/>).</summary>
+        public void Retranslate()
+        {
+            PathLine.Retranslate();
+            Status.Retranslate();
+        }
+
         /// <summary>Zeigt den aktiven Tab der Seite; <paramref name="isActive"/> hebt das Panel hervor. Billig genug für jede Änderung.</summary>
         public void Show(PanelSide side, bool isActive)
         {

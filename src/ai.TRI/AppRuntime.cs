@@ -94,13 +94,14 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Beim Beenden: Sitzung, Einstellungen, Favoriten und Verlauf. Jede Datei für sich; scheitert eine, werden die übrigen
-        /// trotzdem gespeichert und der Fehler nur protokolliert (beim Beenden kann niemand mehr eine Meldung lesen).
+        /// Beim Beenden: Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf. Jede Datei für sich; scheitert eine, werden die
+        /// übrigen trotzdem gespeichert und der Fehler nur protokolliert (beim Beenden kann niemand mehr eine Meldung lesen).
         /// </summary>
         public void SaveAll(MainWindow w)
         {
             Save(SettingsStore.SessionFile, () => SaveSession(w));
             Save(SettingsStore.SettingsFile, () => Store.Save(SettingsStore.SettingsFile, Services.Settings));
+            Save(SettingsStore.KeysFile, () => Store.SaveKeys(Services.Keys));
             Save(SettingsStore.FavoritesFile, () => Store.Save(SettingsStore.FavoritesFile, Services.Favorites));
             if (_visitsLoaded) Save(SettingsStore.VisitsFile, () => Store.Save(SettingsStore.VisitsFile, Services.Visits));
         }

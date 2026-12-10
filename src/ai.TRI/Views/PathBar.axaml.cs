@@ -96,6 +96,14 @@ namespace Aitri.Views
             BuildSegments();
         }
 
+        /// <summary>Sprache umgeschaltet: Hinweise der Segmente neu.</summary>
+        public void Retranslate()
+        {
+            foreach (Button drop in _drops) ToolTip.SetTip(drop, DropTip);
+        }
+
+        static string DropTip => L.T("Ordner auf dieser Ebene");
+
         // ---- Segmente ----
 
         void BuildSegments()
@@ -118,7 +126,7 @@ namespace Aitri.Views
                 };
                 var drop = new Button { Content = "▾", Focusable = false, Tag = target };
                 drop.Classes.Add("drop");
-                ToolTip.SetTip(drop, L.T("Ordner auf dieser Ebene"));
+                ToolTip.SetTip(drop, DropTip);
                 drop.Click += (_, _) =>
                 {
                     Pressed?.Invoke();

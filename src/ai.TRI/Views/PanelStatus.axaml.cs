@@ -25,6 +25,7 @@ namespace Aitri.Views
         PanelTab? _waitDismissed;     // "Weiter warten" für diesen Tab, solange er nicht antwortet
         string? _wantPath;            // Ordner, dessen freier Platz gezeigt werden soll
         string? _shownFor;            // Ordner, für den FreeText gilt
+        long _freeBytes = -1;         // was FreeText zeigt (-1: nichts)
         bool _busy, _again;
         long _lastQuery = long.MinValue / 2;
 
@@ -43,6 +44,9 @@ namespace Aitri.Views
         public event Action? CancelRequested;
 
         public void Init(IFileSystem fs) => _fs = fs;
+
+        /// <summary>Sprache umgeschaltet: freien Platz in der neuen Sprache (ohne neue Abfrage); den Rest setzt das nächste <see cref="Update"/>.</summary>
+        public void Retranslate() => ShowFree(_freeBytes);
 
         /// <summary>Zeigt den Zustand des Tabs (UI-Thread; billig, darf bei jeder Änderung laufen).</summary>
         public void Update(PanelTab tab)
@@ -81,7 +85,7 @@ namespace Aitri.Views
             bool changed = _wantPath == null || !_fs.NameComparer.Equals(path, _wantPath);
             if (!changed && !force && Environment.TickCount64 - _lastQuery < FreeSpaceIntervalMs) return;
             if (changed && (_shownFor == null || !_fs.NameComparer.Equals(FsPath.Root(path), FsPath.Root(_shownFor))))
-                FreeText.Text = "";   // anderes Laufwerk: den alten Wert nicht stehen lassen
+                ShowFree(-1);   // anderes Laufwerk: den alten Wert nicht stehen lassen
             _wantPath = path;
             if (_busy)
             {
@@ -107,7 +111,7 @@ namespace Aitri.Views
             _busy = false;
             if (_wantPath != null && _fs!.NameComparer.Equals(path, _wantPath))
             {
-                FreeText.Text = bytes >= 0 ? L.F("{0} frei", Format.Size(bytes, FileColumns.Culture)) : "";
+                ShowFree(bytes);
                 _shownFor = path;
             }
             if (_again || (_wantPath != null && !_fs!.NameComparer.Equals(path, _wantPath)))
@@ -115,6 +119,12 @@ namespace Aitri.Views
                 _again = false;
                 if (_wantPath != null) _ = QueryAsync(_wantPath);
             }
+        }
+
+        void ShowFree(long bytes)
+        {
+            _freeBytes = bytes;
+            FreeText.Text = bytes >= 0 ? L.F("{0} frei", Format.Size(bytes, FileColumns.Culture)) : "";
         }
     }
 }

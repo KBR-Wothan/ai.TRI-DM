@@ -481,3 +481,81 @@
 488	1 Ordner
 489	{0} Ordner
 490	{0} von 1 Datei · {1} von {2}
+491	recording
+492	Mac-tauglich
+493	Commander
+494	auch: {0}
+496	{0} entfernt.
+497	Neue Taste für „{0}“ drücken … (Esc: abbrechen)
+498	Diese Taste lässt sich nicht belegen – bitte eine andere drücken (Esc: abbrechen).
+499	{0} liegt schon auf diesem Befehl.
+500	{0} hinzugefügt.
+501	Eigene Änderungen an der Tastenbelegung verwerfen und die Vorlage „{0}“ laden?
+502	_Verwerfen und laden
+503	_Behalten
+504	Vorlage „{0}“ geladen.
+505	KeyMapWindow: Vorlage 
+506	Tastenbelegung gespeichert: {0}
+507	Die Tastenbelegung konnte nicht gespeichert werden: {0}
+508	Die Datei konnte nicht gelesen werden: {0}
+509	Die Datei enthält keine gültige Tastenbelegung: {0}
+510	Tastenbelegung geladen: {0}
+511	Eingabe oder Doppelklick: weitere Taste aufnehmen · Entf: gewählte Taste entfernen · Esc: schließen
+512	appearance
+513	language
+514	place
+515	theme
+516	font
+517	fontSize
+518	compact
+519	hidden
+520	confirmRecycle
+521	copyVerify
+522	copyKeepTimes
+523	copyKeepAttributes
+524	copyOnlyNewer
+525	Schriftarten: 
+526	Wie das System
+527	Hell
+528	Dunkel
+529	(Standard)
+530	portabel (neben dem Programm)
+531	APPDATA (im Benutzerprofil)
+532	Meldung zum Speichern von 
+533	Tastenbelegung (JSON)
+534	*.json
+535	application/json
+536	Tastenbelegung exportieren
+537	json
+538	Tastenbelegung importieren
+539	Nur Dateien mit einem lokalen Pfad lassen sich verwenden.
+540	Spalten
+541	_Endung
+542	_Größe
+543	Geän_dert
+544	E_rstellt
+545	_Attribute
+546	Schließen
+547	Leertaste: Spalte ein/aus · Esc: schließen
+548	_Vorlage
+549	Befehl oder Taste suchen …
+550	Befehl oder Taste suchen
+551	_Exportieren …
+552	_Importieren …
+553	Einstellung suchen …
+554	Einstellung suchen
+555	Änderungen wirken sofort und werden gleich gespeichert. Eingabe im Suchfeld: zur ersten passenden Option · Esc: schließen
+556	Keine passende Einstellung
+557	Aussehen
+558	_Thema
+559	Schri_ftart der Listen
+560	Schrift_größe der Listen
+561	_Kompakte Zeilen
+562	Sprache
+563	_Sprache der Oberfläche
+564	_Versteckte Dateien anzeigen
+565	_Rückfrage vor dem Löschen in den Papierkorb
+566	Vorgaben beim Kopieren und Verschieben
+567	Speicherort
+568	Einstellungsordner
+569	Der Ordner ist nicht beschreibbar – Einstellungen werden in dieser Sitzung nicht gespeichert.

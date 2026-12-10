@@ -8,7 +8,8 @@ namespace Aitri.Dialogs
     /// <summary>
     /// Auswahlliste der Überlagerungen: Zeilen beliebigen Inhalts untereinander, eine davon gewählt (hervorgehoben), mit Bildlauf.
     /// Nicht fokussierbar – die Tasten kommen von der Überlagerung (<see cref="Move"/>, <see cref="Page"/>); ein Klick auf eine Zeile wählt
-    /// sie und meldet <see cref="RowClicked"/>. Hinweiszeilen (nicht wählbar, z. B. „…“ oder Überschriften) werden übersprungen.
+    /// sie und meldet <see cref="RowClicked"/> (ein Doppelklick zusätzlich <see cref="RowDoubleClicked"/>). Hinweiszeilen (nicht wählbar,
+    /// z. B. „…“ oder Überschriften) werden übersprungen.
     /// </summary>
     public sealed class PickList : Border
     {
@@ -39,6 +40,9 @@ namespace Aitri.Dialogs
         /// <summary>Eine wählbare Zeile wurde angeklickt (sie ist schon gewählt).</summary>
         public event Action<int>? RowClicked;
 
+        /// <summary>Zweiter Klick eines Doppelklicks auf eine wählbare Zeile (nach <see cref="RowClicked"/>).</summary>
+        public event Action<int>? RowDoubleClicked;
+
         /// <summary>Ersetzt alle Zeilen und wählt <paramref name="selected"/> (bzw. die nächste wählbare).</summary>
         public void SetRows(IReadOnlyList<(Control Content, bool Selectable)> rows, int selected)
         {
@@ -57,6 +61,7 @@ namespace Aitri.Dialogs
                         e.Handled = true;
                         Select(index);
                         RowClicked?.Invoke(index);
+                        if (e.ClickCount == 2) RowDoubleClicked?.Invoke(index);
                     };
                 _host.Children.Add(row);
                 _rows.Add(row);
