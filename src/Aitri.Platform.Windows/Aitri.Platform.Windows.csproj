@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Aitri.Platform.Windows.Tests" />
+    <!-- Oberflächentests prüfen, wie ein aufgezeichneter Programmaufruf beim Programm ankäme (WinShell.BuildOpenWith) -->
+    <InternalsVisibleTo Include="ai.TRI.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- DPAPI für geschützte Werte (WinSecretStore) -->

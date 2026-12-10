@@ -110,6 +110,16 @@ namespace Aitri.Core.Tests
             return Task.FromResult(MultiRenameAnswer(items));
         }
 
+        /// <summary>Geöffnete eingebaute Betrachter (Dateien des Panels, Index der gezeigten).</summary>
+        public List<(IReadOnlyList<string> Files, int Index)> ViewerOpens { get; } = new();
+
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        {
+            Calls.Add(nameof(OpenViewerAsync));
+            ViewerOpens.Add((panelFiles, index));
+            return Task.CompletedTask;
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Notes.Add((message, error));

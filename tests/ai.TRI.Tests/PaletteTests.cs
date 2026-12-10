@@ -602,6 +602,7 @@ namespace Aitri.Tests
             Assert.Equal("Endgültig löschen", bar.Shown.Single(k => k.Key == "F8").Label);
             Assert.Equal("file.newFile", IdOf(bar, "F4"));
             Assert.Equal("file.rename", IdOf(bar, "F6"));
+            Assert.Equal("view.fileBuiltin", IdOf(bar, "F3"));
             Assert.Null(IdOf(bar, "F5"));
 
             w.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
@@ -611,17 +612,23 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
-        public void FKeyBar_NoF3InStage1()
+        public void FKeyBar_OnlyAvailable_ViewEditOnFiles()
         {
             using var env = new TestEnv();
             string a = env.Folder("a", "eins.txt");
+            Directory.CreateDirectory(Path.Combine(a, "ordner"));
             var (w, rt) = Open(env, a, a);
             var bar = Bar(w);
 
-            // nur Tasten mit verfügbarem Befehl: auf ".." nur „Neuer Ordner“; F3/F4 (Ansehen/Bearbeiten) gibt es in Stand 1 nie
+            // nur Tasten mit verfügbarem Befehl: auf ".." nur „Neuer Ordner“; auf einem Ordner Ansehen (F3 nennt den Grund), nicht
+            // Bearbeiten; auf einer Datei Ansehen (F3) und Bearbeiten (F4)
             Assert.Equal(new[] { "F7" }, KeysOf(bar));
             Press(w, Key.Down, PhysicalKey.ArrowDown);
-            Pump.Until(() => KeysOf(bar).SequenceEqual(new[] { "F2", "F5", "F6", "F7", "F8" }));
+            Pump.Until(() => KeysOf(bar).SequenceEqual(new[] { "F2", "F3", "F5", "F6", "F7", "F8" }));
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Pump.Until(() => KeysOf(bar).SequenceEqual(new[] { "F2", "F3", "F4", "F5", "F6", "F7", "F8" }));
+            Assert.Equal("Ansehen", bar.Shown.Single(k => k.Key == "F3").Label);
+            Assert.Equal("Bearbeiten", bar.Shown.Single(k => k.Key == "F4").Label);
             CommandContext c = w.NewContext();
             Assert.All(bar.Shown, k => Assert.True(rt.Commands.CanExecute(k.Id, c)));
 

@@ -66,6 +66,23 @@
             <CheckBox x:Name="OnlyNewerBox" Content="{l:Tr 'Nur _neuere überschreiben'}" />
           </StackPanel>
 
+          <!-- je Regel eine Zeile: Endungen, Programm (eintippen oder „…“), Argumente, Entfernen -->
+          <StackPanel x:Name="ProgramsGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Programme'}" />
+            <StackPanel x:Name="ViewersSection" Spacing="4">
+              <TextBlock x:Name="ViewersHeader" Classes="muted" Text="{l:Tr 'Betrachter je Dateityp (F3)'}" />
+              <StackPanel x:Name="ViewersList" Spacing="4" />
+              <Button x:Name="AddViewerButton" Content="{l:Tr 'Betrachter _hinzufügen'}" />
+            </StackPanel>
+            <StackPanel x:Name="EditorsSection" Spacing="4" Margin="0,6,0,0">
+              <TextBlock x:Name="EditorsHeader" Classes="muted" Text="{l:Tr 'Editoren je Dateityp (F4)'}" />
+              <StackPanel x:Name="EditorsList" Spacing="4" />
+              <Button x:Name="AddEditorButton" Content="{l:Tr '_Editor hinzufügen'}" />
+            </StackPanel>
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="{l:Tr 'Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.'}" />
+          </StackPanel>
+
           <StackPanel x:Name="PlaceGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Speicherort'}" />
             <Grid x:Name="PlaceRow" ColumnDefinitions="220,*">

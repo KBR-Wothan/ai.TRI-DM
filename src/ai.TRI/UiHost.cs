@@ -11,7 +11,7 @@ namespace Aitri
     /// <summary>
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
-    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf) und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
+    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
     /// stehen in UiHost.Settings.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
@@ -106,6 +106,17 @@ namespace Aitri
         /// <summary>Rückgängig-Verlauf (<see cref="UndoHistoryDialog"/>); liefert die gewählte offene Aktion.</summary>
         public async Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent)
             => await _window.ShowOverlayAsync(new UndoHistoryDialog(recent)) as UndoAction;
+
+        /// <summary>
+        /// F3 / Umschalt+F3: Betrachterfenster (<see cref="Viewer.ViewerWindow"/>) über dem Hauptfenster, in Lage und Größe des letzten;
+        /// wartet nicht, bis es geschlossen ist. Mehrere dürfen gleichzeitig offen sein.
+        /// </summary>
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        {
+            if (panelFiles.Count == 0) return Task.CompletedTask;
+            new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session).Show(_window);
+            return Task.CompletedTask;
+        }
 
         /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
         public Task ShowQueueAsync()

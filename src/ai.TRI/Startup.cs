@@ -55,6 +55,7 @@ namespace Aitri
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
             UndoCommands.Register(commands);
+            ViewCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
@@ -206,6 +207,8 @@ namespace Aitri
             s.FontFamily ??= d.FontFamily;
             s.Columns ??= d.Columns;
             s.Copy ??= d.Copy;
+            s.Tools ??= d.Tools;
+            s.Tools.Repair();
             return s;
         }
 
