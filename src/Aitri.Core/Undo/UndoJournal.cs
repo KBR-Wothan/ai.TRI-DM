@@ -10,7 +10,9 @@ namespace Aitri
 {
     /// <summary>
     /// Rückgängig-Verlauf als JSON-Lines-Datei undo.jsonl im Einstellungsordner. Mehrere Prozesse dürfen gleichzeitig
-    /// schreiben (Sperrdatei undo.jsonl.lock); gelesen wird ebenfalls unter der Sperre.
+    /// schreiben (Sperrdatei undo.jsonl.lock); gelesen wird ebenfalls unter der Sperre. Zeilenarten: eine Aktion, <c>{"undone":"&lt;Id&gt;"}</c>
+    /// (als Ganzes zurückgenommen) und <c>{"undoneSteps":"&lt;Id&gt;","indexes":[…]}</c> (einzelne Schritte zurückgenommen); kaputte Zeilen
+    /// werden übersprungen, nie gelöscht.
     /// </summary>
     public sealed class UndoJournal
     {
@@ -44,11 +46,32 @@ namespace Aitri
                 WriteLine(line);
         }
 
-        /// <summary>Neueste zuerst; liest bei jedem Aufruf neu von der Platte.</summary>
+        /// <summary>
+        /// Vermerkt Schritte einer Aktion als zurückgenommen (eine Rücknahme gelang nur teilweise): eigene Zeile
+        /// <c>{"undoneSteps":"&lt;Id&gt;","indexes":[…]}</c> unter derselben Sperre. Die Aktion bleibt offen und trägt die Schritte in
+        /// <see cref="UndoAction.UndoneSteps"/>; sind alle Schritte vermerkt, gilt sie als zurückgenommen. Nichts zu vermerken: nichts geschrieben.
+        /// </summary>
+        public void MarkStepsUndone(Guid id, IEnumerable<int> indexes)
+        {
+            int[] list = indexes.Where(i => i >= 0).Distinct().OrderBy(i => i).ToArray();
+            if (list.Length == 0) return;
+            string line = JsonSerializer.Serialize(new StepsLine(id.ToString(), list));
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            using (FileLock.Acquire(_path, LockTimeout))
+                WriteLine(line);
+        }
+
+        sealed record StepsLine([property: JsonPropertyName(@"undoneSteps")] string Id, [property: JsonPropertyName(@"indexes")] int[] Indexes);
+
+        /// <summary>
+        /// Neueste zuerst; liest bei jedem Aufruf neu von der Platte. Undone: als Ganzes zurückgenommen oder alle Schritte einzeln vermerkt;
+        /// einzeln vermerkte Schritte stehen in <see cref="UndoAction.UndoneSteps"/> (Nummern außerhalb der Schritte zählen nicht).
+        /// </summary>
         public IReadOnlyList<(UndoAction Action, bool Undone)> Recent(int max = 100)
         {
             var actions = new List<UndoAction>();
             var undone = new HashSet<Guid>();
+            var steps = new Dictionary<Guid, SortedSet<int>>();
             if (!Directory.Exists(Path.GetDirectoryName(_path)!)) return Array.Empty<(UndoAction, bool)>();
             string[] lines;
             using (FileLock.Acquire(_path, LockTimeout))
@@ -58,10 +81,20 @@ namespace Aitri
                 var p = Parse(l);
                 if (p.Action != null) actions.Add(p.Action);
                 else if (p.UndoneId is Guid g) undone.Add(g);
+                else if (p.Steps is { } s)
+                {
+                    if (!steps.TryGetValue(s.Id, out var set)) steps[s.Id] = set = new SortedSet<int>();
+                    set.UnionWith(s.Indexes);
+                }
             }
             var result = new List<(UndoAction, bool)>();
             for (int i = actions.Count - 1; i >= 0 && result.Count < max; i--)
-                result.Add((actions[i], undone.Contains(actions[i].Id)));
+            {
+                UndoAction a = actions[i];
+                int[] done = steps.TryGetValue(a.Id, out var set) ? set.Where(n => n < a.Steps.Count).ToArray() : Array.Empty<int>();
+                if (done.Length > 0) a = a with { UndoneSteps = done };
+                result.Add((a, undone.Contains(a.Id) || done.Length == a.Steps.Count));
+            }
             return result;
         }
 
@@ -116,24 +149,41 @@ namespace Aitri
             _ => false
         };
 
-        static (UndoAction? Action, Guid? UndoneId) Parse(string line)
+        /// <summary>Eine Zeile: eine Aktion, „als Ganzes zurückgenommen“ oder „diese Schritte zurückgenommen“; alles andere (kaputt) leer.</summary>
+        static (UndoAction? Action, Guid? UndoneId, (Guid Id, int[] Indexes)? Steps) Parse(string line)
         {
-            if (string.IsNullOrWhiteSpace(line)) return (null, null);
+            if (string.IsNullOrWhiteSpace(line)) return default;
             try
             {
                 using var doc = JsonDocument.Parse(line);
                 var root = doc.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) return (null, null);
+                if (root.ValueKind != JsonValueKind.Object) return default;
                 if (root.TryGetProperty("undone", out var u))
-                    return Guid.TryParse(u.GetString(), out var g) ? (null, g) : (null, null);
+                    return Guid.TryParse(u.GetString(), out var g) ? (null, g, null) : default;
+                if (root.TryGetProperty(@"undoneSteps", out var us))
+                    return ParseSteps(root, us) is { } s ? (null, null, s) : default;
                 var a = root.Deserialize<UndoAction>(Json);
-                if (a == null || a.Id == Guid.Empty || a.Steps == null || a.Steps.Count == 0 || !a.Steps.All(StepValid)) return (null, null);
-                return (a, null);
+                if (a == null || a.Id == Guid.Empty || a.Steps == null || a.Steps.Count == 0 || !a.Steps.All(StepValid)) return default;
+                return (a, null, null);
             }
             catch (Exception e) when (e is JsonException || e is InvalidOperationException || e is FormatException)
             {
-                return (null, null);
+                return default;
             }
+        }
+
+        /// <summary>„undoneSteps“ mit gültiger Kennung und einer Liste nicht negativer ganzer Zahlen; sonst null (die Zeile zählt nicht).</summary>
+        static (Guid Id, int[] Indexes)? ParseSteps(JsonElement root, JsonElement id)
+        {
+            if (id.ValueKind != JsonValueKind.String || !Guid.TryParse(id.GetString(), out Guid g)) return null;
+            if (!root.TryGetProperty(@"indexes", out var ix) || ix.ValueKind != JsonValueKind.Array) return null;
+            var list = new List<int>();
+            foreach (JsonElement e in ix.EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.Number || !e.TryGetInt32(out int n) || n < 0) return null;
+                list.Add(n);
+            }
+            return (g, list.ToArray());
         }
     }
 }

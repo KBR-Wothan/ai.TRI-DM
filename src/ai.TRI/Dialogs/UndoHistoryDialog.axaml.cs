@@ -12,7 +12,8 @@ namespace Aitri.Dialogs
 {
     /// <summary>
     /// Rückgängig-Verlauf (<c>undo.history</c>, <see cref="IUiHost.PickUndoAsync"/>) als Überlagerung oben in der Fenstermitte: die neuesten
-    /// Aktionen zuerst, je Zeile Zeit (lokal), Titel, Anzahl der Schritte und Herkunft. Schon zurückgenommene sind grau und nicht wählbar
+    /// Aktionen zuerst, je Zeile Zeit (lokal), Titel, Anzahl der Schritte (teilweise zurückgenommene: wie viele noch offen sind, wählbar) und
+    /// Herkunft. Schon zurückgenommene sind grau und nicht wählbar
     /// (die Auswahl springt über sie hinweg). ↑/↓, Bild↑/Bild↓, Pos1/Ende wählen, Enter (oder Klick) liefert die gewählte offene Aktion,
     /// Esc schließt.
     /// </summary>
@@ -49,7 +50,7 @@ namespace Aitri.Dialogs
             {
                 Cell(Format.Date(a.TimeUtc, FileColumns.Culture), 0, new Thickness(0, 0, 16, 0)),
                 Cell(a.Title, 1, new Thickness(0)),
-                Cell(UndoConfirmDialog.Steps(a.Steps.Count), 2, new Thickness(16, 0, 0, 0)),
+                Cell(UndoConfirmDialog.StepsText(a), 2, new Thickness(16, 0, 0, 0)),
                 Cell(UndoRecorder.DisplayOrigin(a.Origin), 3, new Thickness(16, 0, 0, 0)),
             };
             cells[1].TextTrimming = TextTrimming.CharacterEllipsis;

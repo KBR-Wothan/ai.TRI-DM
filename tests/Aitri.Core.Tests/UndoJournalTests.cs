@@ -52,6 +52,41 @@ namespace Aitri.Core.Tests
             Assert.Null(j.LatestOpen());
         }
 
+        /// <summary>
+        /// Erledigte Schritte einer Aktion (nach einer Teilrücknahme): die Aktion bleibt offen und trägt sie mit; sind alle erledigt, gilt sie als
+        /// zurückgenommen. Unsinnige Nummern werden ignoriert, kaputte Zeilen übersprungen.
+        /// </summary>
+        [Fact]
+        public void MarkStepsUndone_PartialStaysOpen_AllStepsMeanUndone()
+        {
+            var j = new UndoJournal(_dir);
+            var a = Act("a", steps: 3);
+            j.Append(a);
+            Assert.Empty(j.LatestOpen()!.UndoneSteps);
+
+            j.MarkStepsUndone(a.Id, new[] { 2 });
+            File.AppendAllText(File_, string.Join("\n", new[]
+            {
+                "{\"undoneSteps\":\"kaputt\",\"indexes\":[0]}",
+                "{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":\"0\"}",
+                "{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":[0,\"x\"]}",
+                "{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":[-1]}",
+                "{\"undoneSteps\":\"" + a.Id + "\"}",
+            }) + "\n");
+            j.MarkStepsUndone(a.Id, new[] { 7 });                                         // gibt es nicht: ignoriert
+            var (open, undone) = Assert.Single(j.Recent());
+            Assert.False(undone);
+            Assert.Equal(new[] { 2 }, open.UndoneSteps);
+            Assert.Equal(a.Id, j.LatestOpen()!.Id);
+            Assert.Equal(new[] { 2 }, j.LatestOpen()!.UndoneSteps);
+
+            j.MarkStepsUndone(a.Id, new[] { 1, 0 });
+            Assert.True(Assert.Single(j.Recent()).Undone);                                 // alle Schritte erledigt
+            Assert.Equal(new[] { 0, 1, 2 }, j.Recent()[0].Action.UndoneSteps);
+            Assert.Null(j.LatestOpen());
+            Assert.DoesNotContain("UndoneSteps", File.ReadAllLines(File_)[0]);             // gehört nicht in die Aktion selbst
+        }
+
         [Fact]
         public void EmptyAction_NotWritten()
         {

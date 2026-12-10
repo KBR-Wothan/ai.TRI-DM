@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Aitri
 {
@@ -12,5 +13,13 @@ namespace Aitri
     public sealed record UndoStep(UndoStepKind Kind, string From, string To, FileStamp? Stamp, DateTime? RecycledUtc = null);
 
     /// <summary>Eine zusammengesetzte, als Ganzes rückgängig zu machende Aktion. Origin z. B. „Benutzer“ oder ein Jobname.</summary>
-    public sealed record UndoAction(Guid Id, DateTime TimeUtc, string Title, string Origin, IReadOnlyList<UndoStep> Steps);
+    public sealed record UndoAction(Guid Id, DateTime TimeUtc, string Title, string Origin, IReadOnlyList<UndoStep> Steps)
+    {
+        /// <summary>
+        /// Nummern (aufsteigend) der Schritte, die eine frühere, nicht ganz gelungene Rücknahme schon zurückgenommen hat. Setzt das Journal beim
+        /// Lesen (<see cref="UndoJournal.MarkStepsUndone"/>); gehört nicht in die gespeicherte Aktion selbst.
+        /// </summary>
+        [JsonIgnore]
+        public IReadOnlyList<int> UndoneSteps { get; init; } = Array.Empty<int>();
+    }
 }
