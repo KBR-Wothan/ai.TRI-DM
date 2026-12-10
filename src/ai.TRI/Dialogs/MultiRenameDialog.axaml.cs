@@ -26,15 +26,19 @@ namespace Aitri.Dialogs
     /// letzten Berechnung etwas geändert, wartet es auf die neue. Mit Konflikten bleibt der Dialog offen und nennt die Anzahl. Vorlagen
     /// werden nie auf dem UI-Thread gelesen oder geschrieben. Esc schließt ohne Ergebnis. In der ersten Doppelklickzeit nach dem
     /// Erscheinen führt Enter und „Umbenennen“ nichts aus (<see cref="Overlay.PromptInputGuard"/>); getippt werden kann sofort.</para>
-    /// <para>Mit eingerichteter KI: Muster aus Sprache im Suchfeld und Umbenennen nach Beispiel (MultiRenameDialog.Ki.cs).</para>
+    /// <para>Mit eingerichteter KI: Muster aus Sprache im Suchfeld und Umbenennen nach Beispiel (MultiRenameDialog.Ki.cs) sowie die Quelle
+    /// „Aus dem Inhalt (KI)“ (MultiRenameDialog.Content.cs).</para>
     /// </summary>
     public partial class MultiRenameDialog : Overlay
     {
         static readonly TimeSpan PreviewDelay = TimeSpan.FromMilliseconds(150);
         const int MaxStart = 999_999_999, MaxStep = 9_999_999, MaxDigits = 20;
 
-        /// <summary>Eine berechnete Vorschau; dazu die Trefferzahl des Suchfelds, wenn ein Muster der KI darin steht.</summary>
-        sealed record Computed(IReadOnlyList<RenameRow> Rows, (int Hits, int Of)? SearchHits);
+        /// <summary>
+        /// Eine berechnete Vorschau; dazu die Trefferzahl des Suchfelds, wenn ein Muster der KI darin steht, und bei Namen aus dem Inhalt je Zeile
+        /// Hinweis, Zustand und Begründung.
+        /// </summary>
+        sealed record Computed(IReadOnlyList<RenameRow> Rows, (int Hits, int Of)? SearchHits, RowInfo?[]? Info = null);
 
         readonly CancellationTokenSource _closed = new();
         readonly List<RenameRowVm> _vms = new();
@@ -81,7 +85,7 @@ namespace Aitri.Dialogs
                 {
                     PreviewList.SelectedItem = v;
                     BeginEdit(v);
-                }, (v, text) => CommitEdit(v, text, refocus: false)));
+                }, (v, text) => CommitEdit(v, text, refocus: false), ToggleRow));
             _preview = new PreviewThrottle<Computed>(PreviewDelay, () => IsClosed, _closed.Token, Snapshot, Apply, RefreshStatus,
                 ex =>
                 {
@@ -114,6 +118,7 @@ namespace Aitri.Dialogs
             ExecuteButton.Click += (_, _) => TryExecute();
             CancelButton.Click += (_, _) => Cancel();
             InitKi();
+            InitContent();
             AddHandler(KeyDownEvent, OnDialogKeyDown, RoutingStrategies.Tunnel);
             _ = Result.ContinueWith(_ => _closed.Cancel(), TaskScheduler.Default);   // Rechnen und Vorlagen enden mit dem Dialog
         }
@@ -124,7 +129,9 @@ namespace Aitri.Dialogs
         /// Thread-Pool gerufen.</param>
         /// <param name="store">Gespeicherte Vorlagen; null = keine.</param>
         /// <param name="ki">Die KI der Oberfläche; null = ohne KI.</param>
-        public MultiRenameDialog(IReadOnlyList<RenameItem> items, IFileSystem fs, Func<string, bool> exists, RenameTemplateStore? store, KiUi? ki = null)
+        /// <param name="content">Was „Namen aus dem Inhalt“ braucht (Dokumentleser, Benennung); null = ohne diese Quelle.</param>
+        public MultiRenameDialog(IReadOnlyList<RenameItem> items, IFileSystem fs, Func<string, bool> exists, RenameTemplateStore? store, KiUi? ki = null,
+            ContentNaming? content = null)
             : this()
         {
             _items = items;
@@ -132,6 +139,7 @@ namespace Aitri.Dialogs
             _exists = exists;
             _store = store;
             _ki = ki;
+            _content = content;
             _overrides = new Dictionary<string, string>(fs.NameComparer);
             foreach (RenameItem item in items) _vms.Add(new RenameRowVm(item));
             PreviewList.ItemsSource = _vms;
@@ -196,9 +204,13 @@ namespace Aitri.Dialogs
 
         // ---- Regel und Vorschau ----
 
-        /// <summary>Die Regel aus den Feldern; null (und <see cref="_inputError"/>) bei einer ungültigen Zahl im Zähler.</summary>
+        /// <summary>
+        /// Die Regel aus den Feldern; null (und <see cref="_inputError"/>) bei einer ungültigen Zahl im Zähler. Bei Namen aus dem Inhalt die
+        /// Regel, die nichts ändert (die Namen kommen als Vorschläge), oder null bei einer fehlerhaften Vorlage der Benennung.
+        /// </summary>
         RenameOptions? ReadOptions()
         {
+            if (_contentMode) return ReadContentOptions();
             if (!TryNumber(StartInput, 0, MaxStart, out int start) || !TryNumber(StepInput, 0, MaxStep, out int step)
                 || !TryNumber(DigitsInput, 1, MaxDigits, out int digits))
             {
@@ -239,7 +251,7 @@ namespace Aitri.Dialogs
 
         /// <summary>
         /// Die Rechnung zur aktuellen Eingabe (für den Thread-Pool, ohne Dateisystem) – mit Trefferzahl des Suchfelds, wenn ein Muster der KI
-        /// darin steht; null bei einer ungültigen Zahl im Zähler.
+        /// darin steht, bzw. mit den Vorschlägen aus dem Inhalt; null bei einer ungültigen Zahl im Zähler oder Vorlage der Benennung.
         /// </summary>
         Func<Computed>? Snapshot()
         {
@@ -249,6 +261,7 @@ namespace Aitri.Dialogs
             var overrides = new Dictionary<string, string>(_overrides, fs.NameComparer);
             var items = _items;
             var exists = _exists;
+            if (_contentMode) return ContentSnapshot(options, items, fs, exists, overrides);
             bool hits = _patternActive;
             return () => new Computed(RenamePreview.Build(items, options, fs, exists, overrides),
                 hits ? RenamePreview.SearchHits(items, options, overrides) : null);
@@ -262,11 +275,14 @@ namespace Aitri.Dialogs
             _rows = rows;
             _conflicts = rows.Count(r => RenameRowView.IsConflict(r.State));
             _changed = rows.Count(r => r.State == RenameState.Ok);
+            _info = computed.Info;
             for (int i = 0; i < _vms.Count && i < rows.Count; i++)
             {
                 _vms[i].Row = rows[i];
+                ApplyInfo(_vms[i], computed.Info?[i]);
                 _vms[i].Raise();
             }
+            ShowReason();
             RefreshStatus();
             if (!_wantExecute) return;
             _wantExecute = false;
@@ -306,6 +322,7 @@ namespace Aitri.Dialogs
             }
             RefreshStatus();
             if (_inputError != null || _conflicts > 0 || _changed == 0) return;
+            if (_contentMode) AdoptNewSenders();   // neue Absender erst jetzt in die Liste
             Close(_rows);
         }
 
@@ -383,14 +400,26 @@ namespace Aitri.Dialogs
                         e.Handled = true;
                         return;
                     }
+                    if (ReferenceEquals(e.Source, HintsInput)) return;   // mehrzeilige Hinweise: Enter ist ein Zeilenumbruch
                     // Knöpfe und aufgeklappte Auswahlen behandeln Enter selbst
                     if (e.Source is Button and not CheckBox or ComboBoxItem || e.Source is ComboBox { IsDropDownOpen: true }) return;
                     TryExecute();
                     e.Handled = true;
                     break;
+                case Key.Space:
+                    // Namen aus dem Inhalt: Leertaste auf einer Zeile wählt sie ab bzw. wieder an
+                    if (!_contentMode || inEdit || !PreviewList.IsKeyboardFocusWithin || PreviewList.SelectedItem is not RenameRowVm row) return;
+                    ToggleRow(row);
+                    e.Handled = true;
+                    break;
                 case Key.Escape:
                     if (inEdit) CancelEdit(_editing!);
-                    else if (!CancelKi()) return;   // während auf die KI gewartet wird, bricht Esc nur die Anfrage ab
+                    else
+                    {
+                        // während auf die KI gewartet wird, bricht Esc nur die Anfrage bzw. das Holen der Vorschläge ab
+                        bool request = CancelKi(), fetch = CancelFetch();
+                        if (!request && !fetch) return;
+                    }
                     e.Handled = true;
                     break;
             }

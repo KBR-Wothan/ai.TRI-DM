@@ -309,6 +309,33 @@ namespace Aitri.Documents.Tests
             AssertReadAndClosed();
         }
 
+        /// <summary>
+        /// Ein Bild, dessen PNG über der Grenze der KI-Anbieter läge (Rauschen lässt sich kaum packen), wird stufenweise verkleinert, bis es
+        /// passt (Ruling R33).
+        /// </summary>
+        [Fact]
+        public async Task Image_OverProviderLimit_ShrunkStepwise()
+        {
+            var random = new Random(16);
+            using var noise = new SKBitmap(new SKImageInfo(1600, 1600, SKColorType.Rgba8888, SKAlphaType.Opaque));
+            var pixels = new byte[1600 * 1600 * 4];
+            random.NextBytes(pixels);
+            for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+            System.Runtime.InteropServices.Marshal.Copy(pixels, 0, noise.GetPixels(), pixels.Length);
+            byte[] source;
+            using (SKData data = noise.Encode(SKEncodedImageFormat.Png, 100)) source = data.ToArray();
+            Assert.True(source.Length > IDocumentReader.MaxImageBytes, "Ausgangsbild über der Grenze");
+
+            byte[] png = Assert.Single((await Read(Write("rauschen.png", source))).PageImages);
+
+            Assert.InRange(png.Length, 1, IDocumentReader.MaxImageBytes);
+            using SKBitmap bmp = DecodePng(png);
+            Assert.InRange(bmp.Width, 400, 1599);
+            Assert.Equal(bmp.Width, bmp.Height);
+            Assert.True(IDocumentReader.MaxImageBytes <= 4 * 1024 * 1024);                            // höchstens 4 MB (R33)
+            AssertReadAndClosed();
+        }
+
         [Fact]
         public async Task Image_JpegExifOrientation_Applied()
         {

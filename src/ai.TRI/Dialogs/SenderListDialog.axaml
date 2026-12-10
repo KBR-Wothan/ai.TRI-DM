@@ -1,0 +1,38 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.SenderListDialog"
+           Width="640"
+           AutomationProperties.Name="{l:Tr 'Absenderliste'}">
+  <!-- Absenderliste (aus „Namen aus dem Inhalt“): Liste Langform → Kurzform, darunter die Felder für einen Eintrag und die Knöpfe; ganz per
+       Tastatur: Eingabe in den Feldern fügt hinzu, Entf in der Liste löscht, Eingabe sonst übernimmt die Liste, Esc verwirft sie. -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Absenderliste'}" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="{l:Tr 'Langform (auch mehrere Varianten) → Kurzform. Steht ein Absender in der Liste, benutzt die KI seine Kurzform; einen neuen schlägt sie mit Lang- und Kurzform vor.'}" />
+      <ListBox x:Name="EntryList" Height="220" AutomationProperties.Name="{l:Tr 'Einträge der Absenderliste'}" />
+      <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+        <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Langform:'}" />
+        <TextBox x:Name="LongInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Langform'}" />
+        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Kurzform:'}" />
+        <TextBox x:Name="ShortInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Kurzform'}" />
+      </Grid>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button x:Name="AddButton" Content="{l:Tr '_Hinzufügen'}" />
+        <Button x:Name="ChangeButton" Content="{l:Tr 'Ä_ndern'}" />
+        <Button x:Name="RemoveButton" Content="{l:Tr '_Löschen'}" />
+        <Button x:Name="ImportButton" Margin="16,0,0,0" Content="{l:Tr '_Importieren …'}" />
+        <Button x:Name="ExportButton" Content="{l:Tr '_Exportieren …'}" />
+      </StackPanel>
+      <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="OkButton" MinWidth="96" IsDefault="True" Content="{l:Tr 'OK'}" />
+        <Button x:Name="CloseButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

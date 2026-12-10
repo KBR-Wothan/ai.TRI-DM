@@ -62,7 +62,8 @@ namespace Aitri
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
         /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Mit eingerichteter KI auch
-        /// Muster aus Sprache im Suchfeld und Umbenennen nach Beispiel. Liefert die bestätigte Vorschau ohne Konflikte.
+        /// Muster aus Sprache im Suchfeld, Umbenennen nach Beispiel und Namen aus dem Inhalt (Dokumentleser, naming.json – gelesen und
+        /// gespeichert im Hintergrund, Speichern der Reihe nach über <see cref="SettingsSaver"/>). Liefert die bestätigte Vorschau ohne Konflikte.
         /// </summary>
         public async Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items)
         {
@@ -72,7 +73,14 @@ namespace Aitri
             var names = new HashSet<string>(_rt.Ws.Active.Active.View.AllNames(), fs.NameComparer);
             bool Exists(string target)
                 => FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
-            var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store), Ki);
+            ContentNaming? content = null;
+            if (_rt.Services.Documents is { } documents)
+            {
+                var naming = new NamingStore(_rt.Store);
+                content = new ContentNaming(documents, naming.Load,
+                    (profile, senders) => _ = _rt.Saver.SaveAsync(NamingStore.FileName, () => naming.Save(profile, senders)));
+            }
+            var dialog = new MultiRenameDialog(items, fs, Exists, new RenameTemplateStore(_rt.Store), Ki, content);
             return await _window.ShowOverlayAsync(dialog) as IReadOnlyList<RenameRow>;
         }
 
