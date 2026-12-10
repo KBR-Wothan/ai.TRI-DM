@@ -66,6 +66,7 @@ namespace Aitri
             JobQueue? queue = c.Services.Queue;
             List<string> sources = SelectedPaths(c);
             if (queue == null || sources.Count == 0) return;
+            if (!await ConfirmPartialAsync(c)) return;
             // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
             var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false);
             CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
@@ -79,6 +80,19 @@ namespace Aitri
             Job job = req.Move ? new MoveJob(c.Platform, req) : new CopyJob(c.Platform, req);
             if (req.StartNow) queue.StartNow(job);
             else queue.Enqueue(job);
+        }
+
+        /// <summary>
+        /// Ist die Liste des aktiven Panels unvollständig (<see cref="PanelTab.Partial"/>: Lesen abgebrochen oder gescheitert, nachdem schon
+        /// Einträge angezeigt wurden), erfasst „alles markieren“ nicht alles: vor Kopieren, Verschieben und Löschen fragen, Standard ist
+        /// Abbrechen. True = weitermachen (vollständige Liste oder „Trotzdem“).
+        /// </summary>
+        static Task<bool> ConfirmPartialAsync(CommandContext c)
+        {
+            if (!Tab(c).Partial) return Task.FromResult(true);
+            return c.Ui.ConfirmAsync(
+                L.T("Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?"),
+                L.T("_Trotzdem"), L.T("Abbrechen"), yesIsDefault: false);
         }
 
         // ---- Löschen ----
@@ -95,6 +109,7 @@ namespace Aitri
             if (queue == null || items.Count == 0) return;
             string dir = Tab(c).Path;
             var paths = items.Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
+            if (!await ConfirmPartialAsync(c)) return;
             IPlatform platform = c.Platform;
             if (permanent)
             {

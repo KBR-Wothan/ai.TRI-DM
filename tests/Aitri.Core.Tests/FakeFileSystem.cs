@@ -48,6 +48,19 @@ namespace Aitri.Core.Tests
             return g;
         }
 
+        readonly Dictionary<string, (int After, ManualResetEventSlim Gate, FsException? Error)> _interrupts = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Das Lesen dieses Ordners liefert die ersten <paramref name="after"/> Einträge und stockt dann: mit <paramref name="error"/> scheitert
+        /// es dort (Netzwerk weg), sonst wartet es (abbrechbar), bis das Gate geöffnet wird. Gilt nur für den nächsten Lesevorgang.
+        /// </summary>
+        public ManualResetEventSlim InterruptAfter(string path, int after, FsException? error = null)
+        {
+            var g = new ManualResetEventSlim(false);
+            lock (_lock) _interrupts[path] = (after, g, error);
+            return g;
+        }
+
         public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
         {
             EnumerateThreads.Add(Environment.CurrentManagedThreadId);
@@ -55,19 +68,27 @@ namespace Aitri.Core.Tests
             int delay;
             FsException? error;
             ManualResetEventSlim? gate;
+            (int After, ManualResetEventSlim Gate, FsException? Error)? interrupt = null;
             lock (_lock)
             {
                 _errors.TryGetValue(dir, out error);
                 _gates.TryGetValue(dir, out gate);
                 _delayMs.TryGetValue(dir, out delay);
+                if (_interrupts.Remove(dir, out var it)) interrupt = it;
                 if (error == null && !_dirs.TryGetValue(dir, out _)) error = new FsException(FsError.NotFound, dir, "Nicht gefunden: " + dir);
                 snapshot = error != null ? new List<FileEntry>() : _dirs[dir].ToList();
             }
             if (error != null) throw error;
             if (gate != null) gate.Wait(ct);
+            int n = 0;
             foreach (var e in snapshot)
             {
                 ct.ThrowIfCancellationRequested();
+                if (interrupt is { } stop && n++ == stop.After)
+                {
+                    if (stop.Error != null) throw stop.Error;
+                    stop.Gate.Wait(ct);
+                }
                 if (delay > 0) ct.WaitHandle.WaitOne(delay);
                 ct.ThrowIfCancellationRequested();
                 yield return e;

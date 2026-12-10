@@ -63,6 +63,12 @@ namespace Aitri
         /// </summary>
         Task BeginInlineRenameAsync();
 
+        /// <summary>
+        /// Ja/Nein-Frage über dem Hauptfenster; true = <paramref name="yes"/> gewählt. Texte sind bereits übersetzt ("_" vor der
+        /// Zugriffstaste); <paramref name="yesIsDefault"/>: welcher Knopf auf Enter reagiert. Esc heißt Nein.
+        /// </summary>
+        Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault);
+
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();
 

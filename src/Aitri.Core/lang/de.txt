@@ -585,3 +585,7 @@
 594	 ok
 595	Der Testordner wurde nicht gelesen: {0}
 596	Der Testordner wurde nicht vollständig gelesen: {0} von {1} Einträgen
+597	Unvollständig – {0} lädt neu
+598	Unvollständig
+599	Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?
+600	_Trotzdem

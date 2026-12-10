@@ -25,6 +25,7 @@ namespace Aitri
     {
         const string ErrorClass = "error";
         const string OpenCommand = "nav.open";
+        const string RefreshCommand = "nav.refresh";
         static readonly TimeSpan InfoDuration = TimeSpan.FromSeconds(6), ErrorDuration = TimeSpan.FromSeconds(20);
         /// <summary>So lange wartet das Beenden höchstens darauf, dass abgebrochene Aufträge aufräumen (Teildateien löschen).</summary>
         static readonly TimeSpan CancelWait = TimeSpan.FromSeconds(5);
@@ -67,6 +68,7 @@ namespace Aitri
             foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
             {
                 panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, icons);
+                panel.RefreshKey = () => KeyDisplay.First(Keys, RefreshCommand);
                 panel.Activated += () => OnPanelFocused(side);
                 panel.ItemActivated += () => _router.Execute(OpenCommand);
                 panel.CommandRequested += id =>
