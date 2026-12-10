@@ -5,9 +5,10 @@ using System.Threading.Tasks;
 namespace Aitri
 {
     /// <summary>
-    /// Inhalt eines Dokuments für die KI: Text (höchstens maxChars Zeichen), Seitenbilder als PNG (längste Seite höchstens 1.600 Bildpunkte;
-    /// leer, wenn es keine gibt), Zahl aller Seiten (PDF: Seiten, pptx: Folien, xlsx: Tabellenblätter, sonst 1) und ob Text fehlt: PDF mit
-    /// weniger als 50 Zeichen Text auf den gelesenen Seiten (keine Textebene, z. B. Scan) oder Bilddatei.
+    /// Inhalt eines Dokuments für die KI: Text (höchstens maxChars Zeichen), Seitenbilder als PNG (längste Seite höchstens 1.600 Bildpunkte,
+    /// jedes höchstens <see cref="IDocumentReader.MaxImageBytes"/> groß; leer, wenn es keine gibt), Zahl aller Seiten (PDF: Seiten, pptx:
+    /// Folien, xlsx: Tabellenblätter, sonst 1) und ob Text fehlt: PDF mit weniger als 50 Zeichen Text auf den gelesenen Seiten (keine
+    /// Textebene, z. B. Scan) oder Bilddatei.
     /// </summary>
     public sealed record DocumentContent(string Text, IReadOnlyList<byte[]> PageImages, int PagesTotal, bool TextLayerMissing);
 
@@ -22,6 +23,12 @@ namespace Aitri
     {
         /// <summary>Vorgabe für maxChars.</summary>
         const int DefaultMaxChars = 20_000;
+
+        /// <summary>
+        /// So groß wird ein Seitenbild höchstens (3,5 MiB; ein größeres wird stufenweise verkleinert, Ruling R33): die Anbieter begrenzen Bilder
+        /// – Anthropic auf 5 MB, gemessen am Base64-Text, der ein Drittel größer ist als die Datei.
+        /// </summary>
+        const int MaxImageBytes = 3_670_016;
 
         /// <param name="path">vollständiger Pfad; der Dateityp ergibt sich aus der Endung</param>
         /// <param name="maxPages">so viele Seiten (Folien, Tabellenblätter) werden höchstens gelesen, mindestens 1</param>

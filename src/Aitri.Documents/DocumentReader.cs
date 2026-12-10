@@ -190,7 +190,8 @@ namespace Aitri
 
         /// <summary>
         /// Zeichnet das Bild auf Weiß (Transparenz), dreht es nach der EXIF-Ausrichtung aufrecht, verkleinert es auf höchstens
-        /// <see cref="MaxImageSide"/> und liefert es als PNG. Die Quelle wird dabei unveränderlich (keine Kopie ihrer Bildpunkte).
+        /// <see cref="MaxImageSide"/> und liefert es als PNG – wird das PNG größer als <see cref="IDocumentReader.MaxImageBytes"/>, so oft um ein
+        /// Viertel kleiner gezeichnet, bis es passt. Die Quelle wird dabei unveränderlich (keine Kopie ihrer Bildpunkte).
         /// </summary>
         static byte[] ToPng(SKBitmap source, SKEncodedOrigin origin)
         {
@@ -213,16 +214,25 @@ namespace Aitri
             };
             // unveränderlich: SKImage teilt sich dann die Bildpunkte, statt sie zu kopieren
             source.SetImmutable();
-            using var target = new SKBitmap(new SKImageInfo(tw, th, SKColorType.Rgba8888, SKAlphaType.Opaque));
-            using (var canvas = new SKCanvas(target))
-            using (SKImage image = SKImage.FromBitmap(source))
+            using SKImage image = SKImage.FromBitmap(source);
+            while (true)
             {
-                canvas.Clear(SKColors.White);
-                canvas.SetMatrix(SKMatrix.CreateScale((float)tw / ow, (float)th / oh).PreConcat(orient));
-                canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                using var target = new SKBitmap(new SKImageInfo(tw, th, SKColorType.Rgba8888, SKAlphaType.Opaque));
+                using (var canvas = new SKCanvas(target))
+                {
+                    canvas.Clear(SKColors.White);
+                    canvas.SetMatrix(SKMatrix.CreateScale((float)tw / ow, (float)th / oh).PreConcat(orient));
+                    canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                }
+                using SKData png = target.Encode(SKEncodedImageFormat.Png, 100);
+                // zu groß für die Anbieter (Ruling R33): kleiner zeichnen; ein Bild von MinShrinkSide Bildpunkten passt immer
+                if (png.Size <= IDocumentReader.MaxImageBytes || Math.Max(tw, th) <= MinShrinkSide) return png.ToArray();
+                tw = Math.Max(1, tw * 3 / 4);
+                th = Math.Max(1, th * 3 / 4);
             }
-            using SKData png = target.Encode(SKEncodedImageFormat.Png, 100);
-            return png.ToArray();
         }
+
+        /// <summary>Kleiner wird ein Bild beim Verkleinern auf die Größengrenze nicht (so groß ist ein PNG höchstens rund 160 KB).</summary>
+        const int MinShrinkSide = 200;
     }
 }

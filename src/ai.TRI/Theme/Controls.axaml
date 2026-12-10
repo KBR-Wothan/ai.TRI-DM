@@ -64,4 +64,11 @@
   <Style Selector="TextBox.inlinerename">
     <Setter Property="MinHeight" Value="0" />
   </Style>
+  <!-- Vorschau des Mehrfach-Umbenennens: eine Zeile, die zu prüfen ist (Namen aus dem Inhalt mit niedriger Sicherheit), gelb hinterlegt -->
+  <Style Selector="Grid.renamerow">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Grid.renamerow.uncertain">
+    <Setter Property="Background" Value="{DynamicResource AitriNoticeBackground}" />
+  </Style>
 </Styles>

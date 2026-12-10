@@ -16,5 +16,7 @@ namespace Aitri
         /// Hintergrund (liest Dateien) – die Oberfläche fragt ihren Zwischenspeicher.
         /// </summary>
         public KiService? Ki;
+        /// <summary>Liest Text und Seitenbilder für „Namen aus dem Inhalt“ (nie auf dem UI-Thread); null = ohne (z. B. in Befehlstests).</summary>
+        public IDocumentReader? Documents;
     }
 }

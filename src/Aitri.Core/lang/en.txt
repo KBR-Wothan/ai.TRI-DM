@@ -678,3 +678,77 @@
 999	File too large to read (over {0})
 1000	Image too large to read ({0} × {1} pixels)
 1001	The file contains too much data to be read.
+1002	Placeholders: {0} – missing ones are left out together with their separator; the extension stays.
+1003	Enter: rename · F2: change the row’s new name by hand (empty = back to the suggestion) · Space: deselect or select the row (a deselected row keeps its name) · Esc: stop the suggestions or cancel
+1004	The naming settings could not be read: {0}
+1005	Naming template: {0}
+1006	Suggestion {0} of {1} …
+1007	Stopped after {0} of {1} files – suggestions received so far stay.
+1008	Done: {0} suggestions, {1} without a suggestion
+1009	No readable content – nothing sent.
+1010	Reason given by the AI: {0}
+1011	deselected – name stays
+1012	Suggested by the AI
+1013	Folder – no content to read
+1016	Added: {0} → {1}
+1017	Please select an entry first.
+1018	Entry changed.
+1019	Deleted: {0}
+1020	{0} entries added, {1} lines skipped
+1021	The file is too large for a sender list (at most 1 MB).
+1022	Sender list saved: {0}
+1023	The sender list could not be saved: {0}
+1024	Sender list (text)
+1027	Export sender list
+1028	Sender list
+1029	Import sender list
+1030	The naming settings (template, hints, sender list) could not be saved: {0}
+1037	A page image is too large to send.
+1040	Date \"{0}\" does not match the precision \"{1}\".
+1041	new sender without a short form.
+1042	The AI’s value for \"{0}\" is unusable: path separator, \"..\" or a reserved name.
+1043	The AI’s value for \"{0}\" is unusable: not a path below the archive root.
+1044	New sender: {0} → {1}
+1045	Sender \"{0}\" is not in the sender list.
+1046	{0} missing
+1047	Date: only the year was found
+1048	Uncertain: {0}
+1049	Sender
+1050	Subject
+1051	Date
+1052	Person
+1053	Object
+1054	Number
+1055	Name too long: {0} characters, at most {1}
+1059	Placeholder without \"}}\": {0}
+1060	Invalid date format: {0}
+1061	The long form is missing.
+1062	The short form is missing.
+1063	The long form is too long (at most {0} characters).
+1064	The short form is too long (at most {0} characters).
+1065	Long and short form must not contain line breaks or control characters.
+1066	The long form must not contain \"=\".
+1067	The short form must not contain a path separator.
+1068	Long and short form need at least one letter or digit.
+1069	Line {0}: no \"=\" – expected \"long form=short form\".
+1070	Line {0}: {1}
+1071	Line {0}: \"{1}\" already appeared in line {2} – the later line applies.
+1072	From the content (_AI)
+1073	Naming template
+1074	Hints:
+1075	Hints for the AI
+1076	Hints for the AI, e.g. person initials: MM = Max Mustermann; objects: house, garden house
+1077	_Sender list …
+1078	_Get suggestions
+1079	Reads each file in the background and asks the AI for a name per file – one after another; Esc stops, suggestions received so far stay
+1080	Long form (also several variants) → short form. If a sender is in the list, the AI uses its short form; a new sender it proposes with long and short form.
+1081	Entries of the sender list
+1082	Long form:
+1083	Long form
+1084	Short form:
+1085	Short form
+1086	_Add
+1087	_Change
+1088	_Delete
+1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
+1090	Stop fetching
