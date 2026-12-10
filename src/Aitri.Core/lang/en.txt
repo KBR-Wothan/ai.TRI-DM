@@ -368,7 +368,6 @@
 646	No longer exists
 647	Changed since
 648	Not readable ({0})
-649	Something has changed since the action. So that nothing is undone halfway, everything stays as it is:
 650	_Undo
 651	Undo history
 652	Enter: undo · Esc: close · grey: already undone
@@ -383,3 +382,6 @@
 664	Placeholder without \"]\": {0}
 665	Unknown placeholder: {0}
 667	Please enter a name for the template.
+668	… and 1 more
+669	partly undone – {0} of {1} steps open
+670	This action cannot be undone:

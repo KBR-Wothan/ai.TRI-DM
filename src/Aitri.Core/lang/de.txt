@@ -636,7 +636,6 @@
 646	Nicht mehr vorhanden
 647	Seither verändert
 648	Nicht lesbar ({0})
-649	Seit der Aktion hat sich etwas geändert. Damit nichts halb zurückgenommen wird, bleibt alles, wie es ist:
 650	_Rückgängig machen
 651	Rückgängig-Verlauf
 652	Eingabe: rückgängig machen · Esc: schließen · grau: schon zurückgenommen
@@ -655,3 +654,6 @@
 665	Unbekannter Baustein: {0}
 666	rename-templates.json
 667	Bitte einen Namen für die Vorlage angeben.
+668	… und 1 weiteres
+669	teilweise zurückgenommen – {0} von {1} Schritten offen
+670	Diese Aktion lässt sich nicht zurücknehmen:

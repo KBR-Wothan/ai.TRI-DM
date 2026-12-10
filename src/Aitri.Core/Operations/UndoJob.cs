@@ -22,8 +22,10 @@ namespace Aitri
     /// <item>Recycled: aus dem Papierkorb zurück an den Originalpfad (<see cref="IShell.RestoreFromRecycleBin"/>).</item>
     /// </list>
     /// Fehler einzelner Schritte gehen über die üblichen Rückfragen (Wiederholen, Überspringen …). Als rückgängig gemacht vermerkt
-    /// (<see cref="UndoJournal.MarkUndone"/>) wird die Aktion nur, wenn alle Schritte erledigt sind; sonst bleibt sie offen und die Issues
-    /// nennen, was nicht zurückgenommen ist. Die Rücknahme selbst wird nicht als neue Aktion aufgezeichnet.
+    /// (<see cref="UndoJournal.MarkUndone"/>) wird die Aktion nur, wenn alle Schritte erledigt sind; sonst bleibt sie offen, die Issues
+    /// nennen, was nicht zurückgenommen ist, und das Journal vermerkt die erledigten Schritte (<see cref="UndoJournal.MarkStepsUndone"/>,
+    /// auch nach Abbruch): ein neuer Versuch übergeht sie (<see cref="UndoAction.UndoneSteps"/>) und nimmt genau den Rest zurück.
+    /// Die Rücknahme selbst wird nicht als neue Aktion aufgezeichnet.
     /// </summary>
     public sealed class UndoJob : Job
     {
@@ -54,15 +56,23 @@ namespace Aitri
             }
             var errors = new JobErrors(this, ctx, _platform.Shell);
             IReadOnlyList<UndoStep> steps = Action.Steps;
+            // von einer früheren Teilrücknahme schon erledigt (siehe UndoJournal.MarkStepsUndone): bleiben, wie sie sind
+            var before = new HashSet<int>(Action.UndoneSteps.Where(i => i >= 0 && i < steps.Count));
             var done = new bool[steps.Count];
-            int[] renamed = Enumerable.Range(0, steps.Count).Where(i => steps[i].Kind == UndoStepKind.Renamed).ToArray();
-            int finished = 0;
-            ctx.Report(p => p.FilesTotal = steps.Count);
+            foreach (int i in before) done[i] = true;
+            int[] renamed = Enumerable.Range(0, steps.Count).Where(i => steps[i].Kind == UndoStepKind.Renamed && !before.Contains(i)).ToArray();
+            int finished = before.Count;
+            ctx.Report(p =>
+            {
+                p.FilesTotal = steps.Count;
+                p.FilesDone = finished;
+            });
             try
             {
                 for (int i = steps.Count - 1; i >= 0; i--)
                 {
                     UndoStep s = steps[i];
+                    if (before.Contains(i)) continue;
                     if (s.Kind == UndoStepKind.Renamed && i != renamed[^1]) continue;      // schon mit dem letzten zurückbenannt
                     await ctx.WaitIfPausedAsync().ConfigureAwait(false);
                     ctx.Report(p => p.CurrentFile = Where(s));
@@ -88,9 +98,10 @@ namespace Aitri
             }
             finally
             {
+                // auch nach Abbruch: was zurückgenommen ist, steht im Journal – der nächste Versuch nimmt genau den Rest
                 NameTheRest(steps, done);
+                Record(done, before);
             }
-            if (done.All(d => d)) MarkUndone();
         }
 
         /// <summary>Wo der Eintrag eines Schritts jetzt liegt (für Fortschritt und Issues).</summary>
@@ -107,11 +118,17 @@ namespace Aitri
             }
         }
 
-        void MarkUndone()
+        /// <summary>
+        /// Alle Schritte erledigt: die Aktion als zurückgenommen vermerken. Sonst die in diesem Lauf erledigten Schritte, damit die Aktion offen
+        /// bleibt, ein neuer Versuch sie aber nicht als „verändert“ ablehnt. Scheitert das Schreiben (Sperre), wird es ein Issue.
+        /// </summary>
+        void Record(bool[] done, HashSet<int> before)
         {
+            int[] now = Enumerable.Range(0, done.Length).Where(i => done[i] && !before.Contains(i)).ToArray();
             try
             {
-                _journal.MarkUndone(Action.Id);
+                if (done.All(d => d)) _journal.MarkUndone(Action.Id);
+                else if (now.Length > 0) _journal.MarkStepsUndone(Action.Id, now);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

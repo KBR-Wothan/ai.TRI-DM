@@ -31,7 +31,8 @@ namespace Aitri
     /// <item>Recycled: der Originalpfad ist frei und das Element liegt noch im Papierkorb (<see cref="IShell.CanRestoreFromRecycleBin"/>).</item>
     /// </list>
     /// Ein Schritt ohne Stempel (Ziel war beim Aufzeichnen nicht lesbar) ist nicht prüfbar und damit ein Problem. Ordner-Stempel erkennen
-    /// nur direkte Änderungen (Einträge im Ordner selbst hinzu oder weg), nicht solche tiefer darin.
+    /// nur direkte Änderungen (Einträge im Ordner selbst hinzu oder weg), nicht solche tiefer darin. Schritte, die eine frühere, nur
+    /// teilweise gelungene Rücknahme schon zurückgenommen hat (<see cref="UndoAction.UndoneSteps"/>), werden übergangen.
     /// Nur lesend; greift auf das Dateisystem zu – nie auf dem UI-Thread aufrufen.
     /// </summary>
     public static class UndoPlanner
@@ -47,12 +48,16 @@ namespace Aitri
         {
             var problems = new List<UndoProblem>();
             var state = new State(p.Fs);
+            var done = new HashSet<int>(a.UndoneSteps);      // von einer früheren Teilrücknahme schon erledigt: nichts mehr zu prüfen
             bool renamesChecked = false;
             for (int i = a.Steps.Count - 1; i >= 0; i--)
             {
+                if (done.Contains(i)) continue;
                 if (a.Steps[i].Kind == UndoStepKind.Renamed)
                 {
-                    if (!renamesChecked) problems.AddRange(CheckRenames(p.Fs, state, a.Steps.Where(s => s.Kind == UndoStepKind.Renamed).ToArray()));
+                    if (!renamesChecked)
+                        problems.AddRange(CheckRenames(p.Fs, state,
+                            a.Steps.Where((s, k) => s.Kind == UndoStepKind.Renamed && !done.Contains(k)).ToArray()));
                     renamesChecked = true;
                     continue;
                 }
