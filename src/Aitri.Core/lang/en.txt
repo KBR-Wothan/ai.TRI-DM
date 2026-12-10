@@ -527,3 +527,86 @@
 845	The answer from {0} could not be read.
 846	The consent could not be saved: 
 847	No key is stored for {0}.
+848	Function: {0}
+849	Limit reached: {0} USD of {1} USD – send anyway?
+850	Anthropic (Claude)
+851	OpenAI-compatible (OpenAI, Ollama, LM Studio …)
+852	Add AI provider
+853	Edit AI provider
+854	Claude (Anthropic)
+855	OpenAI-compatible
+856	empty: {0}
+857	e.g. llama3
+858	New key – saved when you apply
+859	Key will be removed when you apply
+860	Key stored
+861	Local: no key needed
+862	No key stored
+863	stored – enter a new one to change it
+864	Please enter a name.
+865	Please enter the address of the service.
+866	The address must start with http:// or https://.
+867	Please enter a model.
+868	Testing the connection …
+869	The connection test failed: {0}
+870	Connection OK.
+872	(off)
+873	Ask every time
+874	Revoke consent
+875	Provider for {0}
+876	Model for {0}
+877	Empty: the provider’s model
+878	Ask before every send – runs without a window then send nothing
+879	Forget the remembered consent: you will be asked again before the next send
+880	local – never leaves this computer
+881	Checking key …
+882	Key missing
+883	Model
+884	{0} was changed: you will be asked again before the next send.
+885	Remove provider “{0}”? Its key will be deleted; functions using it will be switched off.
+886	Consent for “{0}” revoked: you will be asked again before the next send.
+887	The usage could not be read: {0}
+888	{0}: no AI requests yet.
+889	{0} – estimated costs in USD
+890	Provider
+891	Requests
+892	Tokens in
+893	Tokens out
+894	Cost
+895	Total
+896	Command palette in plain language
+897	Pattern from a description
+898	Rename by example
+899	Names from the content
+900	Waiting for the AI …
+901	The AI request failed: {0}
+902	The key could not be deleted: {0}
+903	The key could not be saved: {0}
+904	The AI settings could not be saved: {0}
+905	Send data to the AI?
+906	Do _not ask again for this function
+907	_Send
+908	AI providers
+909	_Type
+910	_Name
+911	A_ddress
+912	_Model
+913	_Local – the data never leaves this computer
+914	_Key
+915	Key
+916	_Remove key
+917	Test _connection
+918	The key is stored only in protected form for this user and is never shown again. Leave empty to keep the stored one.
+919	Apply
+920	AI
+921	The settings folder is not writable: the AI settings can only be viewed, and keys are not saved.
+922	No provider set up yet – without a provider, all AI functions stay hidden.
+923	Add _provider …
+924	Ed_it provider …
+925	Remove provider
+926	Functions with AI: provider, model, ask every time
+927	_Monthly limit (USD)
+928	no limit
+929	Please enter an amount in USD, e.g. 20 or 12.50 – empty means no limit.
+930	Usage this month
+931	Models without a price count tokens only; their cost is missing from the total.

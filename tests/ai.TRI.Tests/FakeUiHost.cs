@@ -35,6 +35,8 @@ namespace Aitri.Tests
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index) => Done(nameof(OpenViewerAsync));
         public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault) { Calls.Add(nameof(ConfirmAsync)); return Task.FromResult(false); }
+        public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
+        { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public void Notify(string message, bool error = false) => Calls.Add(nameof(Notify) + ": " + message);
     }
