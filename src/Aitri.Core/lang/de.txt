@@ -718,3 +718,11 @@
 729	Zustand
 730	Vorschau
 731	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen
+732	Index läuft bereits
+733	Zeile noch nicht indiziert
+734	.png
+735	.jpg
+736	.jpeg
+737	.gif
+738	.bmp
+739	.webp

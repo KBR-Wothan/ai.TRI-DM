@@ -60,7 +60,7 @@ namespace Aitri.Tests
             Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Control);
             MultiRenameDialog? d = null;
             Pump.Until(() => (d = Overlays(w).Current as MultiRenameDialog) != null);
-            Pump.Until(() => d!.AcceptsInput && d.PreviewCurrent);
+            Pump.Until(() => d!.GuardOver && d.PreviewCurrent);
             return d!;
         }
 
@@ -424,6 +424,87 @@ namespace Aitri.Tests
 
             Pump.Until(() => d.TemplateNames.SequenceEqual(new[] { "Erste", "Zweite" }));
             w.Close();
+        }
+
+        // ---- Prüfbefunde ----
+
+        [AvaloniaFact]
+        public void TypingRightAfterCtrlM_ReachesNameField_EnterInsideGuard_DoesNothing()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a);
+            Mark(rt, "eins.txt");
+
+            Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Control);
+            MultiRenameDialog? d = null;
+            Pump.Until(() => (d = Overlays(w).Current as MultiRenameDialog) != null);
+            Assert.False(d!.GuardOver);
+            w.KeyTextInput("Neu");                                                           // sofort tippen: kein Zeichen geht verloren
+            Pump.Until(() => Ctl<TextBox>(d, "NameInput").Text == "Neu");
+            Press(w, Key.Enter, PhysicalKey.Enter);                                          // in der Sperre: führt nichts aus
+            Pump.Until(() => d.GuardOver && d.PreviewCurrent);
+            Pump.Until(() => true);
+            Assert.Same(d, Overlays(w).Current);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.Equal(new[] { "eins.txt" }, Files(a));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void Enter_OnCheckBox_WithConflict_KeepsCheckBox_ShowsHint()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a);
+            Mark(rt, "eins.txt", "zwei.txt");
+            var d = OpenDialog(w);
+            Ctl<TextBox>(d, "NameInput").Text = "gleich";
+            Pump.Until(() => d.PreviewCurrent && d.ConflictCount == 2);
+            var box = Ctl<CheckBox>(d, "RegexBox");
+            box.Focus(NavigationMethod.Tab);
+            Pump.Until(() => box.IsFocused);
+
+            Press(w, Key.Enter, PhysicalKey.Enter);
+
+            Assert.False(box.IsChecked);
+            Assert.Same(d, Overlays(w).Current);
+            Assert.Equal("2 Konflikte – erst beheben", d.Status);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void AccessKeys_ViaKeyboard_InsertTokenAndToggleCheckBox()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a);
+            Mark(rt, "eins.txt");
+            var d = OpenDialog(w);
+            var name = Ctl<TextBox>(d, "NameInput");
+            name.Text = "";
+            name.Focus(NavigationMethod.Tab);
+
+            w.KeyPress(Key.Z, RawInputModifiers.Alt, PhysicalKey.Z, "z"); w.KeyRelease(Key.Z, RawInputModifiers.Alt, PhysicalKey.Z, "z");                           // „_Zähler [C]“
+            Pump.Until(() => name.Text == "[C]");
+            w.KeyPress(Key.G, RawInputModifiers.Alt, PhysicalKey.G, "g"); w.KeyRelease(Key.G, RawInputModifiers.Alt, PhysicalKey.G, "g");                           // „_Groß/Klein beachten“
+            Pump.Until(() => Ctl<CheckBox>(d, "MatchCaseBox").IsChecked == true);
+            w.Close();
+        }
+
+        [Fact]
+        public void AccessKeys_Unique_InBothLanguages()
+        {
+            string[] labels =
+            {
+                "_Name [N]", "_Teilname [N1-3]", "_Endung [E]", "_Zähler [C]", "_Datum [D]", "Ze_it [T]", "Regulärer _Ausdruck", "_Groß/Klein beachten",
+            };
+            foreach (string lang in new[] { "de", "en" })
+            {
+                L.Init(lang);
+                var keys = labels.Select(L.T).Select(t => char.ToUpperInvariant(t[t.IndexOf('_') + 1])).ToList();
+                Assert.Equal(keys.Count, keys.Distinct().Count());
+            }
         }
     }
 }

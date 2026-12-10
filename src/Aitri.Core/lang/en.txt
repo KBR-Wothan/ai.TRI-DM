@@ -431,7 +431,7 @@
 716	Replace with:
 717	Replace with
 718	_Regular expression
-719	Match _case
+719	_Match case
 720	Letter case:
 721	Letter case
 722	Template:
