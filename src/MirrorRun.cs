@@ -197,6 +197,12 @@ namespace ToxArchiv
             string filterPath = Path.Combine(state, BackupRunner.FilterFile);
             var synced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Gleiche Ziel mit der Quelle ab …");
+            // Gesamtmenge vor dem ersten Abgleich, je Quelle geschätzt; beim ersten Lauf (leerer Zielordner) genau. rclone prüft
+            // mit --check-first erst alles und überträgt dann – ab da gilt je Quelle seine feste Summe.
+            var estimate = BackupRunner.SyncEstimate(sc, cs);
+            long planned = 0;
+            foreach (var kv in estimate) planned += kv.Value;
+            p.BeginAmounts(planned);
             foreach (var src in sc.Sources)
             {
                 // Nicht lesbare Quelle: kein Abgleich, sonst gälte ihr ganzer Inhalt als gelöscht
@@ -207,10 +213,13 @@ namespace ToxArchiv
                 {
                     // --retries 1: ein Dateifehler wiederholte sonst den ganzen Abgleich dreimal; der nächste Lauf versucht
                     // es ohnehin erneut. Die Aktionen von rclone (je Datei) braucht nur dieser Abgleich (Corrections).
+                    // --check-first: erst alle Prüfungen, dann die Übertragung – sonst wüchse rclones Gesamtmenge während
+                    // der Übertragung (Fortschrittsanzeige).
                     var args = new List<string> { "sync", src.Root, d.Fs.Address(src.Name),
-                        "--filter-from", filterPath, "--ignore-case", "--fix-case", "--retries", "1" };
+                        "--filter-from", filterPath, "--ignore-case", "--fix-case", "--retries", "1", "--check-first" };
                     args.AddRange(BackupRunner.PartialArgs(d));
-                    r = BackupRunner.Transfer(d, state, BackupRunner.PartialRules(src.Name, null), () => BackupRunner.Call(d, p, args, rep, true));
+                    r = BackupRunner.Transfer(d, state, BackupRunner.PartialRules(src.Name, null),
+                        () => BackupRunner.Counted(p, estimate[src.Name], true, () => BackupRunner.Call(d, p, args, rep, true)));
                 }
                 catch (BackupRunner.RunFailed ex) when (ex.Result != null)
                 {
@@ -224,6 +233,7 @@ namespace ToxArchiv
                 if (r.ExitCode != 0)
                     rep.Warnings.Add(L.F("rclone meldet Fehler beim Abgleich von „{0}“: {1}", src.Name, RcloneErrors.Detail(r)));
             }
+            p.EndAmounts(L.T("Lese den Stand am Ziel …"));
             if (o.FailAfter == "sync") throw new BackupRunner.RunFailed("FailAfter=sync");
 
             // Neuer Stand, am Ziel geprüft: je abgeglichener Quelle eine Auflistung ihres Ordners (der Abgleich hat ihn
@@ -509,14 +519,18 @@ namespace ToxArchiv
             if (files.Count == 0) return new Dictionary<string, TargetEntry>(StringComparer.OrdinalIgnoreCase);
             string listPath = Path.Combine(state, BackupRunner.ListFile);
             p.Text = L.T("Übertrage Dateien …");
+            // Gesamtmenge vor der ersten Übertragung: genau die Dateien, die als Listen an rclone gehen (je Quelle ein Aufruf)
+            p.BeginAmounts(BackupRunner.SizeOf(files));
             foreach (var grp in BackupRunner.ByPrefix(files, n => n.Rel))
             {
                 var src = sc.Sources.Find(x => x.Name == grp.Key);
                 var lines = grp.Value.ConvertAll(n => BackupRunner.Strip(n.Rel));
                 var args = new List<string> { "copy", src.Root, d.Fs.Address(src.Name) };
                 args.AddRange(BackupRunner.PartialArgs(d));
-                BackupRunner.Transfer(d, state, BackupRunner.PartialRules(src.Name, lines), () => BackupRunner.RunWithList(d, p, listPath, lines, args, rep));
+                BackupRunner.Transfer(d, state, BackupRunner.PartialRules(src.Name, lines),
+                    () => BackupRunner.Counted(p, BackupRunner.SizeOf(grp.Value), false, () => BackupRunner.RunWithList(d, p, listPath, lines, args, rep)));
             }
+            p.EndAmounts(L.T("Lese den Stand am Ziel …"));
             return d.Stat("", files.ConvertAll(n => n.Rel));
         }
 

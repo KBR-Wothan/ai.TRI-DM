@@ -177,6 +177,73 @@ namespace ToxArchiv
         /// <summary>Pfad der leeren Konfiguration für lokale und Netzziele.</summary>
         public static string LocalFilePath { get { return Path.Combine(BackupPaths.DataDir, "rclone-lokal.conf"); } }
 
+        const string CopyPrefix = "rclone-kopie-";
+
+        /// <summary>
+        /// Vorübergehende Kopie von rclone.conf (verschlüsselt wie das Original) samt rclone darauf, für Arbeiten des
+        /// Zielassistenten mit einem Konto (Ordner auflisten und anlegen, Verbindungstest). Erneuert rclone dabei eine
+        /// abgelaufene Anmeldung, landet sie nur in der Kopie: Der Assistent schreibt nie in die gemeinsame Konfiguration und
+        /// darf deshalb auch arbeiten, während eine Sicherung läuft (Rückmeldungen 1.8.0, Punkt 5 – bis rclone als Dauerdienst
+        /// läuft). Die gespeicherte Anmeldung bleibt gültig: Dropbox und Google tauschen den Erneuerungsschlüssel nicht aus,
+        /// Microsoft lässt den alten bis zu seinem Ablauf gelten. Die Kopie liegt im Datenordner neben dem Original; Dispose
+        /// löscht sie samt rclones Zwischenständen. Reste eines abgestürzten Programms (älter als ein Tag) räumt der nächste
+        /// Aufruf weg. rclone speichert die Konfiguration über Umbenennen – fehlt das Original dabei kurz, wird erneut gelesen.
+        /// </summary>
+        public static RcloneConfigCopy TempCopy()
+        {
+            string dir = BackupPaths.DataDir;
+            Directory.CreateDirectory(dir);
+            RemoveOldCopies(dir);
+            string copy = Path.Combine(dir, CopyPrefix + Guid.NewGuid().ToString("N") + ".conf");
+            string f = FilePath;
+            byte[] data = new byte[0];
+            for (int i = 0; i < 20; i++)
+            {
+                try
+                {
+                    if (File.Exists(f)) { data = ReadShared(f); if (data.Length > 0) break; }
+                    // fehlt oder leer: nur weiter warten, solange rclone gerade speichert (dann gibt es rclone.conf.old)
+                    if (!File.Exists(f + ".old")) break;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { if (i == 19) throw; }
+                System.Threading.Thread.Sleep(100);
+            }
+            File.WriteAllBytes(copy, data);
+            try { return new RcloneConfigCopy(copy, new Rclone(BackupPaths.Rclone, copy, Password())); }
+            catch (Exception) { DeleteCopy(copy); throw; }
+        }
+
+        static byte[] ReadShared(string f)
+        {
+            using (var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var m = new MemoryStream())
+            {
+                s.CopyTo(m);
+                return m.ToArray();
+            }
+        }
+
+        static void RemoveOldCopies(string dir)
+        {
+            try
+            {
+                foreach (string f in Directory.GetFiles(dir, CopyPrefix + "*"))
+                    try { if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) File.Delete(f); } catch (Exception) { }
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>Löscht eine Kopie aus TempCopy samt rclones Zwischenständen (Name der Kopie + Endung).</summary>
+        internal static void DeleteCopy(string copy)
+        {
+            try
+            {
+                foreach (string f in Directory.GetFiles(Path.GetDirectoryName(copy), Path.GetFileName(copy) + "*"))
+                    try { File.Delete(f); } catch (Exception) { }
+            }
+            catch (Exception) { }
+        }
+
         public static bool IsEncrypted()
         {
             string f = FilePath;
@@ -325,6 +392,21 @@ namespace ToxArchiv
         public string Remote = "";
         public string Name = "";
         public TargetKind Kind = TargetKind.Dropbox;
+    }
+
+    /// <summary>Eine vorübergehende Kopie der rclone-Konfiguration (RcloneConfig.TempCopy) mit rclone darauf; Dispose löscht sie.</summary>
+    public sealed class RcloneConfigCopy : IDisposable
+    {
+        public readonly string File;
+        public readonly Rclone Rclone;
+
+        internal RcloneConfigCopy(string file, Rclone rclone)
+        {
+            File = file;
+            Rclone = rclone;
+        }
+
+        public void Dispose() { RcloneConfig.DeleteCopy(File); }
     }
 
     /// <summary>Die Kontenliste in &lt;DataDir&gt;\konten.json (ohne Anmeldedaten; die liegen verschlüsselt in rclone.conf).</summary>

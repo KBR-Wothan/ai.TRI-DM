@@ -20,19 +20,23 @@ Programmversion in der Titelleiste: 1.8 ☐
 1. ☐ Bereich **Sichern** → **Neu …**: Auftrag „Test“ mit dem Testordner als Quelle anlegen, **Ziel hinzufügen**.
    Erwartet: Assistent mit Art-Auswahl (Lokal, Netz, Dropbox, OneDrive, Google Drive).
 2. ☐ Art des Anbieters wählen, **Neues Konto anmelden** (bzw. „Anmelden …“).
-   Erwartet: Der Browser öffnet die Anmeldeseite, das Programm zeigt „Bitte im Browser anmelden …“ mit **Abbrechen**; kein Konsolenfenster.
+   Erwartet: Bei Dropbox und OneDrive (ohne eigene Client-ID) steht vor „Anmelden …“ ein Hinweis, warum der Anbieter im Browser nach „rclone“ fragt. Der Browser öffnet die Anmeldeseite, das Programm zeigt „Bitte im Browser anmelden …“ mit **Abbrechen**; kein Konsolenfenster.
 3. ☐ Im Browser anmelden und freigeben.
    Erwartet: Das Programm geht von selbst weiter (OneDrive: siehe Abschnitt E, Google Drive: Abschnitt D).
-4. ☐ Ordner beim Anbieter wählen: **Neuer Ordner …** → `Pruefung-Zeitreise`.
-   Erwartet: Der Ordner erscheint und lässt sich wählen; die oberste Ebene des Kontos wird abgelehnt.
-5. ☐ Ablageart **Mit Zeitreise (empfohlen)**, Verbindungstest.
-   Erwartet: „Verbindung in Ordnung.“; im letzten Schritt der Hinweis „Der Anbieter kann die Dateien lesen.“
-6. ☐ Name vergeben, Ziel speichern, Auftrag speichern.
-   Erwartet: Auftrag mit Ziel in der Liste, Zustand „noch nie gesichert“; im Auftragsfenster steht neben dem Ziel „Anbieter kann lesen“.
+4. ☐ Ordner beim Anbieter wählen: **Neuer Ordner …** → `Pruefung-Zeitreise`. Danach **Neuer Ordner …** noch einmal mit `pruefung-zeitreise` (andere Schreibweise) und einmal mit `Test?`.
+   Erwartet: Der Ordner erscheint und lässt sich wählen; die oberste Ebene des Kontos wird abgelehnt. Der zweite Versuch legt nichts an: „Einen Ordner … gibt es hier schon – er ist jetzt ausgewählt.“, im Baum steht der Ordner nur einmal. `Test?` wird schon im Eingabefenster abgelehnt (unzulässiges Zeichen), der eingegebene Name bleibt stehen.
+5. ☐ Ablageart **Mit Zeitreise (empfohlen)**, Verbindungstest (Schritt 5 von 5).
+   Erwartet: „Verbindung in Ordnung.“; darüber Ziel, Ablageart, „Name im Auftrag: …“ (Kontoname) und der Hinweis „Der Anbieter kann die Dateien lesen.“; der Knopf heißt **Speichern**.
+6. ☐ **Speichern**, Auftrag speichern.
+   Erwartet: Auftrag mit Ziel in der Liste, Zustand „noch nie gesichert“; das Ziel heißt wie das Konto (bei einem zweiten Ziel desselben Kontos „… 2“) und lässt sich im Auftragsfenster mit **Umbenennen …** ändern; neben dem Ziel steht „Anbieter kann lesen“.
 7. ☐ **Ziel hinzufügen** ein zweites Mal, **mit vorhandenem Konto** verbinden, Ordner `Pruefung-Spiegel`, Ablageart **Spiegel**.
    Erwartet: Es wird nicht erneut im Browser angemeldet. Beim Wählen von „Spiegel“ erscheint „Ein Spiegel ist keine Sicherung …“ und, bei Cloud, der Tipp mit den Leserechten.
 8. ☐ **Verbundene Konten …** öffnen.
    Erwartet: Das Konto steht mit seinen beiden Zielen in der Liste; **Abmelden** ist gesperrt oder meldet, dass noch Ziele es nutzen.
+9. ☐ Eine Sicherung starten und, solange sie läuft, in einem anderen Auftrag **Ziel hinzufügen** mit dem **vorhandenen** Konto: Ordnerbaum aufklappen, **Neuer Ordner …**, Verbindungstest, Speichern.
+   Erwartet: Alles geht, ohne auf die Sicherung zu warten; die Sicherung läuft ungestört weiter. Danach: die Sicherung endet ohne Anmeldefehler, und ein weiterer Lauf mit diesem Konto klappt (die gespeicherte Anmeldung gilt weiter – bei OneDrive besonders darauf achten).
+10. ☐ Während die Sicherung läuft, im Assistenten **Anmelden …** (neues Konto) bzw. **Neu anmelden …** wählen.
+   Erwartet: Meldung „Eine Sicherung läuft. Anmelden geht erst, wenn sie fertig ist …“ mit Grund und dem Hinweis, dass Ziele mit einem verbundenen Konto, lokale Ziele und Netzlaufwerke auch jetzt gehen; die Eingaben im Assistenten bleiben erhalten.
 
 ## B. Läufe mit Zeitreise (je Anbieter)
 

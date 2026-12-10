@@ -140,6 +140,132 @@ namespace ToxArchiv.Tests
             Assert.NotNull(TargetSetup.FolderNameError(".."));
         }
 
+        // Rückmeldungen 1.8.0, Punkt 2: Zeichen, reservierte Namen und Länge nach den Regeln des Audits
+        [Theory]
+        [InlineData("a:b")]
+        [InlineData("Frage?")]
+        [InlineData("x|y")]
+        [InlineData("Stern*")]
+        [InlineData("<Ordner>")]
+        [InlineData("\"Zitat\"")]
+        [InlineData("Ende.")]
+        [InlineData("CON")]
+        [InlineData("nul")]
+        [InlineData("COM1")]
+        [InlineData("~$Ordner")]
+        [InlineData("a_vti_b")]
+        [InlineData("Tab\tName")]
+        public void FolderNameError_ProviderRules_Rejected(string name)
+        {
+            Assert.NotNull(TargetSetup.FolderNameError(name));
+        }
+
+        [Theory]
+        [InlineData("Neu Ä")]
+        [InlineData("Sicherung 2026")]
+        [InlineData("a.b")]
+        [InlineData("  Rand  ")]   // außen wird gekürzt
+        [InlineData("Console")]
+        public void FolderNameError_NormalNames_Accepted(string name)
+        {
+            Assert.Null(TargetSetup.FolderNameError(name));
+        }
+
+        [Fact]
+        public void FolderNameError_TooLong_Rejected()
+        {
+            Assert.Null(TargetSetup.FolderNameError(new string('a', TargetSetup.MaxFolderName)));
+            Assert.NotNull(TargetSetup.FolderNameError(new string('a', TargetSetup.MaxFolderName + 1)));
+        }
+
+        [Fact]
+        public void FindName_IgnoresCaseAndUmlautEncoding()
+        {
+            var names = new[] { "Archiv", "Fotos Ä", "neu" };
+            Assert.Equal("Archiv", TargetSetup.FindName(names, "ARCHIV"));
+            Assert.Equal("neu", TargetSetup.FindName(names, " Neu "));
+            Assert.Equal("Fotos Ä", TargetSetup.FindName(names, "fotos Ä"));   // zerlegtes Ä
+            Assert.Null(TargetSetup.FindName(names, "Archiv2"));
+            Assert.Null(TargetSetup.FindName(null, "x"));
+        }
+
+        // Rückmeldungen 1.8.0, Punkt 2: Ein vorhandener Name (andere Schreibweise) wird nicht noch einmal „angelegt“;
+        // ein neuer Ordner erscheint nach dem Neueinlesen in der Liste.
+        [Fact]
+        public void NewFolder_ExistingName_NotCreated_NewName_Listed()
+        {
+            string aliasRoot = Path.Combine(dir.Path, "remote");
+            Directory.CreateDirectory(Path.Combine(aliasRoot, "Basis", "Archiv"));
+            var root = TestRemote.Create(aliasRoot, "");
+
+            var list = TargetSetup.NewFolder(root, "Basis", "archiv", new Progress(), out string created, out bool existed);
+            Assert.True(existed);
+            Assert.Equal("Archiv", created);
+            Assert.Equal(new[] { "Archiv" }, list.ToArray());
+            Assert.Equal(new[] { "Archiv" }, Directory.GetDirectories(Path.Combine(aliasRoot, "Basis")).Select(Path.GetFileName).ToArray());
+
+            list = TargetSetup.NewFolder(root, "Basis", " Neu ", new Progress(), out created, out existed);
+            Assert.False(existed);
+            Assert.Equal("Neu", created);
+            Assert.Equal(new[] { "Archiv", "Neu" }, list.ToArray());
+            Assert.True(Directory.Exists(Path.Combine(aliasRoot, "Basis", "Neu")));
+
+            // auf oberster Ebene
+            list = TargetSetup.NewFolder(root, "", "Oben", new Progress(), out created, out existed);
+            Assert.False(existed);
+            Assert.Contains("Oben", list);
+            Assert.Contains("Basis", list);
+        }
+
+        // Rückmeldungen 1.8.0, Punkt 5: Der Zielassistent arbeitet mit einem Konto auf einer vorübergehenden Kopie der
+        // Konfiguration – auch während eine Sicherung läuft (Sperre gehalten); die gemeinsame rclone.conf bleibt unberührt
+        // und keine Kopie bleibt liegen.
+        [Fact]
+        public void WizardCalls_WhileBackupRuns_UseConfigCopy_LeaveConfigUntouched()
+        {
+            string aliasRoot = Path.Combine(dir.Path, "remote");
+            Directory.CreateDirectory(Path.Combine(aliasRoot, "Archiv"));
+            var root = TestRemote.Create(aliasRoot, "");
+            string conf = RcloneConfig.FilePath;
+            byte[] before = File.ReadAllBytes(conf);
+            DateTime stamp = File.GetLastWriteTimeUtc(conf);
+
+            using (var held = RunLock.TryAcquire())
+            {
+                Assert.NotNull(held);
+                Assert.True(BackupStatus.BackupRunning(null));
+                Assert.Equal(new[] { "Archiv" }, TargetSetup.Folders(root, "", new Progress()).ToArray());
+                TargetSetup.NewFolder(root, "Archiv", "Neu", new Progress(), out _, out _);
+                Assert.True(Directory.Exists(Path.Combine(aliasRoot, "Archiv", "Neu")));
+                var t = new BackupTarget { Name = "Remote", Kind = TargetKind.Dropbox, Remote = TestRemote.Name, Path = "Archiv/Test" };
+                var r = TargetSetup.Test(t);
+                Assert.True(r.Ok, r.Message);
+            }
+
+            Assert.Equal(before, File.ReadAllBytes(conf));
+            Assert.Equal(stamp, File.GetLastWriteTimeUtc(conf));
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(conf), "rclone-kopie-*"));
+        }
+
+        [Fact]
+        public void TempCopy_CopiesConfig_DisposeDeletesCopyAndLeftovers()
+        {
+            TestRemote.Create(Path.Combine(dir.Path, "remote"), "");
+            string copyFile;
+            using (var c = RcloneConfig.TempCopy())
+            {
+                copyFile = c.File;
+                Assert.NotEqual(RcloneConfig.FilePath, copyFile);
+                Assert.Equal(File.ReadAllBytes(RcloneConfig.FilePath), File.ReadAllBytes(copyFile));
+                var r = c.Rclone.Run(new List<string> { "listremotes" }, new Progress());
+                Assert.Equal(0, r.ExitCode);
+                Assert.Contains(TestRemote.Name + ":", r.StdOut);
+                File.WriteAllText(copyFile + ".old", "x");          // Zwischenstand, wie rclone ihn beim Speichern anlegt
+                File.WriteAllText(copyFile + "123456", "x");
+            }
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(copyFile), Path.GetFileName(copyFile) + "*"));
+        }
+
         [Fact]
         public void ConfigStep_TextAroundJson_ObjectIsUsed()
         {

@@ -1644,8 +1644,6 @@
 1787	Das Programm kann das Nur-Lesen am Ziel nicht erzwingen.
 1788	Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts.
 1789	Erneut testen
-1790	Name des Ziels:
-1791	Unter diesem Namen erscheint das Ziel im Auftrag, in der Liste und in den Protokollen.
 1792	Der Anbieter kann die Dateien lesen.
 1793	Schritt {0} von {1}
 1794	Welche Art von Ziel?
@@ -1683,8 +1681,6 @@
 1826	Verbindung in Ordnung.
 1827	Zielordner vorhanden, Testdatei geschrieben, gelesen und wieder gelöscht.
 1828	Der Verbindungstest ist fehlgeschlagen.
-1829	Name des Ziels
-1830	Ort: {0}
 1831	Ablageart: {0}
 1832	mit Zeitreise
 1833	Diesen Namen hat schon ein anderes Ziel des Auftrags.
@@ -1964,3 +1960,20 @@
 2108	Die Ziele „{0}“ und „{1}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.
 2109	Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.
 2110	Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.
+2111	--check-first
+2112	Eine Sicherung läuft. Anmelden geht erst, wenn sie fertig ist oder abgebrochen wurde: Die Anmeldung ändert die gespeicherten Anmeldedaten, die die Sicherung gerade benutzt.
+2113	{0} von {1} übertragen ({2} %)
+2114	noch weniger als 1 min
+2115	noch etwa {0}
+2116	Checks finished, now starting transfers
+2117	rclone-kopie-
+2118	.conf
+2119	.old
+2120	Der Name ist zu lang: {0} Zeichen, erlaubt sind höchstens {1}.
+2121	Dieser Name ist nicht zulässig: {0}
+2122	Im Browser fragt {0}, ob „rclone“ auf Ihre Dateien zugreifen darf. rclone ist das Übertragungsprogramm, das CSS ArchiveManager für Cloud-Ziele mitbringt – die Freigabe gilt also diesem Programm. Die Anmeldedaten bleiben verschlüsselt auf diesem Rechner. Den Zugriff können Sie jederzeit in den Kontoeinstellungen von {0} widerrufen.
+2123	Ihre Eingaben bleiben erhalten. Ziele mit einem schon verbundenen Konto, lokale Ziele und Netzlaufwerke lassen sich auch jetzt einrichten.
+2124	Anmelden
+2125	Einen Ordner „{0}“ gibt es hier schon – er ist jetzt ausgewählt.
+2126	Name im Auftrag: {0} (später änderbar mit „Umbenennen …“)
+2127	Lese den Stand am Ziel …

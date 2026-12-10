@@ -468,7 +468,7 @@ namespace ToxArchiv
             root.Controls.Add(sumRow, 0, 3);
 
             // --- Zeile 5: Übersicht + Details ---
-            var split = new SplitContainer();
+            var split = new SafeSplit();   // wirft beim Verkleinern nicht (Fehler aus 1.8.0)
             split.Dock = DockStyle.Fill; split.FixedPanel = FixedPanel.Panel1;
             gridSum = UiUtil.Grid(false);
             gridSum.ReadOnly = true; gridSum.MultiSelect = false;
@@ -565,7 +565,7 @@ namespace ToxArchiv
             Controls.Add(outer);
             Shown += delegate
             {
-                split.SplitterDistance = Math.Min(500, Math.Max(200, split.Width / 3));
+                split.SetDistance(Math.Min(500, Math.Max(200, split.Width / 3)));   // ohne Ausnahme, auch wenn das Fenster klein startet
                 // gemerkte Ansicht; Bildschirmfotos beginnen immer mit „Prüfen“ (die Modi „sichern…“ schalten selbst um)
                 if (ShotFile == null && Settings.Get(@"Ansicht", @"pruefen") == @"sichern") ShowView(true, false);
                 if (AutoPath != null && ShotDialog == "cached")
@@ -589,7 +589,11 @@ namespace ToxArchiv
             valTimer.Interval = 600;
             valTimer.Tick += delegate { valTimer.Stop(); ValidateAsync(); };
             uiTimer.Interval = 150;
-            uiTimer.Tick += delegate { if (busy) lblStatus.Text = progress.Text; else if (backupShown) lblStatus.Text = BackupProgressText(); };
+            uiTimer.Tick += delegate
+            {
+                if (busy) { lblStatus.Text = progress.Text; ShowAmount(progress); }
+                else if (backupShown) { lblStatus.Text = BackupProgressText(); ShowAmount(BackupAmountSource()); }
+            };
         }
 
         // ---------- Einstellungen und Quarantäne-Ordner ----------
@@ -1650,6 +1654,7 @@ namespace ToxArchiv
                 bar.Visible = true;
                 btnCancel.Enabled = backupQueue.Current != null && !closeAfterBackup;
                 lblStatus.Text = BackupProgressText();
+                ShowAmount(BackupAmountSource());
                 uiTimer.Start();
                 return;
             }
@@ -1672,6 +1677,33 @@ namespace ToxArchiv
             if (cur == null) return items.Count == 0 ? "" : BackupStatus.Progress(items[0], null, items.Count - 1);
             var p = backupQueue.Progress;
             return BackupStatus.Progress(cur, p != null ? p.Text : null, items.Count(i => !ReferenceEquals(i, cur)));
+        }
+
+        /// <summary>Fortschritt des laufenden Sicherungslaufs für den Balken; null, solange keiner läuft oder er gerade
+        /// abgebrochen wird (dann Laufanimation statt eines stehenden Balkens).</summary>
+        Progress BackupAmountSource()
+        {
+            var cur = backupQueue.Current;
+            if (closeAfterBackup || cur == null || cur.State != QueueState.Running || ReferenceEquals(cur, backupCancelled)) return null;
+            return backupQueue.Progress;
+        }
+
+        /// <summary>Balken der Statuszeile: echte Prozent, solange der Vorgang eine Gesamtmenge kennt (Übertragung eines
+        /// Sicherungslaufs); sonst Laufanimation (Quelle einlesen, Ziel prüfen, Prüf-Funktionen …).</summary>
+        void ShowAmount(Progress p)
+        {
+            int pct = p != null ? p.Percent : -1;
+            if (pct < 0)
+            {
+                if (bar.Style != ProgressBarStyle.Marquee) bar.Style = ProgressBarStyle.Marquee;
+                return;
+            }
+            if (bar.Style != ProgressBarStyle.Continuous)
+            {
+                bar.Style = ProgressBarStyle.Continuous;
+                bar.Minimum = 0; bar.Maximum = 100;
+            }
+            if (bar.Value != pct) bar.Value = pct;
         }
 
         /// <summary>Fenster schließen während einer Sicherung: Rückfrage; bei Ja den Lauf abbrechen, die Warteschlange leeren und
@@ -1726,6 +1758,7 @@ namespace ToxArchiv
             txtPath.Enabled = !on;
             btnQuick.Enabled = !on;
             btnCancel.Enabled = on; bar.Visible = on;
+            if (on) ShowAmount(progress);
             if (on) uiTimer.Start(); else uiTimer.Stop();
         }
 
