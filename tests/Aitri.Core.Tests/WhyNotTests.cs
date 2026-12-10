@@ -16,8 +16,12 @@ namespace Aitri.Core.Tests
         static readonly string Root = Path.Combine(Path.GetTempPath(), "aitri-fake-whynot");
         static string P(params string[] parts) => parts.Aggregate(Root, FsPath.Combine);
 
-        /// <summary>Links P("L") mit Ordner "sub" und Datei "a.txt", rechts P("R"); Kern-, Datei- und Ansichtsbefehle registriert.</summary>
-        static async Task<(CommandRegistry R, CommandContext C)> Setup(string template = KeyMapTemplates.Commander)
+        /// <summary>
+        /// Links P("L") mit Ordner "sub" und Datei "a.txt", rechts P("R"); Kern-, Datei- und Ansichtsbefehle registriert. „Markieren“ liegt fest
+        /// auf Num * – deren Anzeige ist auf jedem System und in jeder Sprache gleich (der Windows-Text mit „Einfg“ steht im Oberflächentest
+        /// ParentRow_F5_ShowsReason).
+        /// </summary>
+        static async Task<(CommandRegistry R, CommandContext C)> Setup()
         {
             L.Init("de");
             var fs = new FakeFileSystem()
@@ -28,7 +32,9 @@ namespace Aitri.Core.Tests
             var ws = new Workspace(p, P("L"));
             await ws.Left.Active.NavigateAsync(P("L"));
             await ws.Right.Active.NavigateAsync(P("R"));
-            var s = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = KeyMap.FromTemplate(template) };
+            var keys = KeyMap.FromTemplate(KeyMapTemplates.Commander);
+            keys.Set("sel.toggle", [new KeyChord(Mods.None, "Multiply")]);
+            var s = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = keys };
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
@@ -55,30 +61,34 @@ namespace Aitri.Core.Tests
             var view = c.Ws.Active.Active.View;
             Assert.True(view.Current!.IsParent);   // gleich nach dem Laden steht der Cursor auf ".."
 
-            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.", r.WhyNot("file.copy", c));
-            foreach (string id in new[] { "file.move", "file.delete", "file.deletePermanent", "file.rename", "file.openDefault",
-                                          "view.file", "view.fileBuiltin", "edit.file" })
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Num * markieren.", r.WhyNot("file.copy", c));
+            foreach (string id in new[] { "file.move", "file.delete", "file.deletePermanent", "file.openDefault", "view.file", "view.fileBuiltin", "edit.file" })
             {
                 string name = L.T(r.All.Single(d => d.Id == id).Name);
-                Assert.Equal(L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {1} markieren.", name, "Einfg"), r.WhyNot(id, c));
+                Assert.Equal(L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {1} markieren.", name, "Num *"), r.WhyNot(id, c));
             }
+            // Umbenennen nimmt nur die Cursorzeile: kein Hinweis aufs Markieren
+            Assert.Equal("„Umbenennen“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", r.WhyNot("file.rename", c));
 
             // englisch
             L.Init("en");
             try
             {
-                Assert.Equal("\"Copy\": nothing selected – use ↑/↓ to choose an entry or mark it with Ins.", r.WhyNot("file.copy", c));
+                Assert.Equal("\"Copy\": nothing selected – use ↑/↓ to choose an entry or mark it with Num *.", r.WhyNot("file.copy", c));
+                Assert.Equal("\"Rename\": no entry chosen – use ↑/↓ to choose an entry.", r.WhyNot("file.rename", c));
             }
             finally { L.Init("de"); }
         }
 
         [Fact]
-        public async Task WhyNot_MacTemplate_NamesItsMarkKey()
+        public async Task WhyNot_MarkKeyFromKeyMap()
         {
-            var (r, c) = await Setup(KeyMapTemplates.Mac);
-            string space = new KeyChord(Mods.None, "Space").Display(OperatingSystem.IsMacOS());
+            var (r, c) = await Setup();
+            Assert.True(c.Ws.Active.Active.View.Current!.IsParent);
 
-            Assert.Equal($"„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {space} markieren.", r.WhyNot("file.copy", c));
+            // die erste Taste von „Markieren“ in der geltenden Belegung
+            c.Services.Keys.Set("sel.toggle", [new KeyChord(Mods.None, "Add"), new KeyChord(Mods.None, "Multiply")]);
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Num + markieren.", r.WhyNot("file.copy", c));
 
             // ohne Markiertaste: nur der Hinweis auf ↑/↓
             c.Services.Keys.Set("sel.toggle", Array.Empty<KeyChord>());

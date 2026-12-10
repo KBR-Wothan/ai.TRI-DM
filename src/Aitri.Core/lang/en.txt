@@ -793,3 +793,4 @@
 1135	The software is provided without warranty of any kind, express or implied. The authors are not liable for any damages or other claims arising from the use of the software. The English wording in LICENSE is authoritative.
 1136	Every function is a command. The command palette finds any command by its name and shows its key; all keys can be reassigned under “Key bindings”. The most important keys:
 1138	File manager with AI
+1139	\"{0}\": no entry chosen – use ↑/↓ to choose an entry.

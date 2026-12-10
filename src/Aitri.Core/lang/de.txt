@@ -1117,3 +1117,4 @@
 1136	Jede Funktion ist ein Befehl. Die Befehlspalette findet jeden Befehl über seinen Namen und zeigt seine Taste; unter „Tastenbelegung“ lassen sich alle Tasten frei belegen. Die wichtigsten Tasten:
 1137	app.info
 1138	Dateimanager mit KI
+1139	„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.
