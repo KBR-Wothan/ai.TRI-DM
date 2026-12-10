@@ -56,6 +56,24 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Ein einziger Versuch auf &lt;path&gt;.lock, ohne zu warten und ohne &lt;path&gt;.lock.wait anzulegen: für Sperren, bei denen „belegt“
+        /// eine Antwort ist und kein Grund zu warten (ein Lauf je Job, eine Infobereich-Instanz). Null = belegt (oder kein Zugriff auf die
+        /// Sperrdatei). Fehlt der Ordner: DirectoryNotFoundException. Dispose gibt die Sperre frei.
+        /// </summary>
+        public static IDisposable? TryAcquire(string path)
+        {
+            string lockPath = path + @".lock";
+            try
+            {
+                return new Handle(new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None), lockPath);
+            }
+            catch (Exception e) when ((e is IOException && e is not DirectoryNotFoundException) || e is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
         /// <summary>5–25 ms, zufällig (gegen Gleichtakt mehrerer Wartender).</summary>
         static int Jitter() => RetryMs / 5 + Random.Shared.Next(RetryMs - RetryMs / 5 + 1);
 

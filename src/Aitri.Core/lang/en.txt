@@ -767,3 +767,15 @@
 1108	_Local – the data stays on this computer or local network
 1109	Stopped after {0} of {1}: {2}
 1110	Characters replaced
+1111	The jobs folder cannot be read: {0}
+1112	The job file {0} does not have a valid name and is not loaded.
+1113	The job file {0} cannot be read: {1}
+1114	The job file {0} is damaged and is not loaded: {1}
+1115	The job file {0} has the same ID as the job “{1}” and is not loaded.
+1116	“{0}” is not possible as a job name.
+1117	Please enter a name for the job.
+1118	“{0}” is not possible as a job name – “{1}”, for example, would work.
+1119	A job named “{0}” already exists.
+1120	The job “{0}” is running – it can be renamed after the run.
+1121	The folder of the job “{0}” could not be renamed: {1}
+1122	The job file {0} is damaged and is not overwritten.
