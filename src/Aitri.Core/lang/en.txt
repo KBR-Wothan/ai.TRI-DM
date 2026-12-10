@@ -500,13 +500,11 @@
 819	The monthly limit for AI requests has been reached.
 820	No consent is stored for this job – nothing was sent.
 821	Will be sent to {0}: {1}
-822	does not leave this computer
 823	file names
 824	file list
 825	file content (text)
 826	page images
 827	entered sentence
-828	naming hints
 829	no data
 830	The broken usage file could not be backed up: 
 831	The AI did not return a valid answer in the required format.
@@ -557,7 +555,6 @@
 877	Empty: the provider’s model
 878	Ask before every send – runs without a window then send nothing
 879	Forget the remembered consent: you will be asked again before the next send
-880	local – never leaves this computer
 881	Checking key …
 882	Key missing
 883	Model
@@ -589,7 +586,6 @@
 910	_Name
 911	A_ddress
 912	_Model
-913	_Local – the data never leaves this computer
 914	_Key
 915	Key
 916	_Remove key
@@ -763,3 +759,10 @@
 1100	Folder “{0}” with 1 entry goes to the Recycle Bin.
 1101	Folder “{0}” with {1} entries goes to the Recycle Bin.
 1102	No editing program is set up for this file type.
+1103	local – stays on this computer or local network
+1104	stays on this computer or local network
+1105	hints and sender list
+1106	{0} redirects the request to a different address (status {1}) – ai.TRI does not follow it. Please check the address in the AI settings.
+1107	Unencrypted (http://) to an address outside your own network – the key and content could be read in transit.
+1108	_Local – the data stays on this computer or local network
+1109	Stopped after {0} of {1}: {2}

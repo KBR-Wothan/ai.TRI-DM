@@ -58,6 +58,7 @@ namespace Aitri.Dialogs
             UrlBox.TextChanged += (_, _) =>
             {
                 ShowLocal();
+                HttpWarning.IsVisible = UnencryptedRemote(UrlBox.Text);
                 Validate();
             };
             ModelBox.TextChanged += (_, _) => Validate();
@@ -142,9 +143,16 @@ namespace Aitri.Dialogs
 
         /// <summary>
         /// „Lokal“ nur für einen OpenAI-kompatiblen Dienst mit lokaler Adresse (<see cref="KiProviderConfig.IsLocalAddress"/>) – sonst sagte die
-        /// Rückfrage „verlässt den Rechner nicht“ für einen entfernten Dienst, und das Monatslimit griffe nicht.
+        /// Rückfrage „bleibt im eigenen Rechner bzw. Netz“ für einen entfernten Dienst, und das Monatslimit griffe nicht.
         /// </summary>
         bool LocalAllowed() => Kind == KiProviderKind.OpenAiCompatible && KiProviderConfig.IsLocalAddress(UrlBox.Text);
+
+        /// <summary>
+        /// Geht die Adresse unverschlüsselt (http://) aus dem eigenen Rechner bzw. Netz hinaus (<see cref="KiProviderConfig.IsLocalAddress"/>)?
+        /// Dann wären Schlüssel und Inhalte unterwegs lesbar – das Formular warnt (gespeichert werden darf sie trotzdem).
+        /// </summary>
+        internal static bool UnencryptedRemote(string? url)
+            => Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out Uri? u) && u.Scheme == Uri.UriSchemeHttp && !KiProviderConfig.IsLocalAddress(url);
 
         /// <summary>Kästchen „lokal“ nur bei lokaler Adresse setzbar (sonst abgewählt), für OpenAI-kompatible Dienste mit Hinweis warum.</summary>
         void ShowLocal()

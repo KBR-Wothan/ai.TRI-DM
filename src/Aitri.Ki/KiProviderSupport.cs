@@ -14,13 +14,20 @@ namespace Aitri
         public static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(10);
 
         /// <summary>
-        /// HTTP-Client ohne eigenes Zeitlimit (das setzen die Anbieter je Anfrage); ohne <paramref name="handler"/> mit eigenem Verbindungs-Pool,
-        /// dessen Verbindungen regelmäßig erneuert werden (DNS-Wechsel). Ein übergebener Handler wird nicht mit freigegeben.
+        /// HTTP-Client ohne eigenes Zeitlimit (das setzen die Anbieter je Anfrage); ohne <paramref name="handler"/> mit eigenem Verbindungs-Pool
+        /// (<see cref="CreateHandler"/>). Ein übergebener Handler wird nicht mit freigegeben.
         /// </summary>
         public static HttpClient CreateHttp(HttpMessageHandler? handler)
             => handler == null
-                ? new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = Timeout.InfiniteTimeSpan }
+                ? new HttpClient(CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }
                 : new HttpClient(handler, false) { Timeout = Timeout.InfiniteTimeSpan };
+
+        /// <summary>
+        /// Verbindungs-Pool der Anbieter: Verbindungen werden regelmäßig erneuert (DNS-Wechsel), <b>Umleitungen nie befolgt</b> – .NET entfernt
+        /// dabei nur <c>Authorization</c>, nicht <c>x-api-key</c>, und 307/308 schicken den Inhalt mit; eine Umleitung wird zur Meldung
+        /// (<see cref="StatusError"/>). Proxy: der des Systems (Vorgabe von .NET).
+        /// </summary>
+        internal static SocketsHttpHandler CreateHandler() => new() { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false };
 
         public static string DisplayName(KiProviderConfig c) => string.IsNullOrWhiteSpace(c.Name) ? c.Id : c.Name;
 
@@ -94,6 +101,9 @@ namespace Aitri
             int code = (int)status;
             string message = code switch
             {
+                // Umleitungen befolgt ai.TRI nicht (CreateHandler): der Schlüssel ginge mit an die andere Adresse
+                >= 300 and < 400 => L.F("{0} leitet die Anfrage an eine andere Adresse um (Status {1}) – dem folgt ai.TRI nicht. "
+                    + "Bitte die Adresse in den KI-Einstellungen prüfen.", name, code),
                 401 => L.F("Der Schlüssel für {0} wurde abgelehnt – bitte in den KI-Einstellungen prüfen.", name),
                 403 => L.F("Der Schlüssel für {0} hat keine Berechtigung für diese Anfrage.", name),
                 404 => L.F("{0} kennt das Modell „{1}“ nicht, oder die Adresse ist falsch.", name, model),

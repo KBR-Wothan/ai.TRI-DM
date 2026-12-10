@@ -5,9 +5,9 @@ namespace Aitri.Dialogs
 {
     /// <summary>
     /// Rückfrage vor dem Senden an die KI (<see cref="IUiHost.ConfirmKiSendAsync"/>, Grundregeln 3, 5 und 7): nennt die Funktion und – immer –
-    /// welche Datenarten an welchen Anbieter gehen (Text aus <see cref="KiService.DescribeSend"/>, lokale Anbieter mit „verlässt den Rechner
-    /// nicht“); ist das Monatslimit erreicht, zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen „Für diese Funktion
-    /// nicht mehr fragen“ fehlt, wenn die Funktion auf „jedes Mal fragen“ steht. Standardknopf und Fokus: Abbrechen (Enter auf Abbrechen oder
+    /// welche Datenarten an welchen Anbieter gehen (Text aus <see cref="KiService.DescribeSend"/>, lokale Anbieter mit „bleibt im eigenen
+    /// Rechner bzw. Netz“); ist das Monatslimit erreicht, zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen
+    /// „Für diese Funktion nicht mehr fragen“ fehlt, wenn die Funktion auf „jedes Mal fragen“ steht. Standardknopf und Fokus: Abbrechen (Enter auf Abbrechen oder
     /// dem Kästchen und Esc senden nie); gesendet wird nur mit „Senden“ (Alt+S, Taste auf dem Knopf, Klick). Eingaben in der ersten
     /// Doppelklickzeit nach dem Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>). Ergebnis: <see cref="KiConsentChoice"/>;
     /// abgebrochen (null) heißt Cancel.
