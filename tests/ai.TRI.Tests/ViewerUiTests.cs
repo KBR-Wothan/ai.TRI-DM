@@ -416,6 +416,140 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        [AvaloniaFact]
+        public void Viewer_KeyThree_LargeFileWithoutImageHeader_Message()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            using (var f = new FileStream(Path.Combine(a, "gross.bin"), FileMode.CreateNew))
+                f.SetLength(ViewerView.MaxUnknownImageBytes + 1);               // nur Nullbytes: kein Bildkopf
+            var (w, rt, p) = Open(env, a);
+            Select(rt, "gross.bin");
+            Press(w, Key.F3, PhysicalKey.F3);
+            var v = WaitForViewer(w);
+            Pump.Until(() => v.View.Mode == ViewerKind.Hex && v.View.TextView.VisibleLines().Count > 0);
+
+            // 3: als Bild – ohne Bildkopf und über der Grenze wird nicht dekodiert, sondern gemeldet
+            Press(v, Key.D3, PhysicalKey.Digit3);
+            Pump.Until(() => v.View.Message != null);
+            Assert.Equal("gross.bin lässt sich nicht anzeigen: Kein unterstütztes Bildformat", v.View.Message);
+            Assert.False(v.View.HasImage);
+
+            // 2: wieder Hex, ohne Meldung
+            Press(v, Key.D2, PhysicalKey.Digit2);
+            Pump.Until(() => v.View.Mode == ViewerKind.Hex && v.View.Message == null && v.View.TextView.VisibleLines().Count > 0);
+            Assert.False(p.ReadOnUiThread);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void Decode_MemoryLimited_Cancellable()
+        {
+            L.Init("de");
+            byte[] png = (byte[])Png.Clone();
+            int opened = 0;
+
+            // abgebrochen: die Datei wird gar nicht erst geöffnet
+            using (var cancelled = new System.Threading.CancellationTokenSource())
+            {
+                cancelled.Cancel();
+                Assert.Throws<OperationCanceledException>(() => ViewerView.Decode(() => { opened++; return new MemoryStream(png); }, cancelled.Token));
+                Assert.Equal(0, opened);
+            }
+
+            // nicht suchbarer, endloser Datenstrom: nur bis zur Grenze kopiert, dann Meldung statt alles im Speicher
+            var endless = new EndlessZeros();
+            var e = Assert.Throws<InvalidDataException>(() => ViewerView.Decode(() => endless, default, maxBytes: 1000, maxUnknownBytes: 500));
+            Assert.StartsWith("Bild zu groß zum Anzeigen (über ", e.Message);
+            Assert.InRange(endless.ReadBytes, 1001, 1000 + 81920);
+
+            // unbekannter Kopf über der Grenze für Unbekanntes: kein Dekodieren
+            e = Assert.Throws<InvalidDataException>(() => ViewerView.Decode(() => new MemoryStream(new byte[600]), default, maxBytes: 1000, maxUnknownBytes: 500));
+            Assert.Equal("Kein unterstütztes Bildformat", e.Message);
+
+            // erkannter Kopf mit zu vielen Bildpunkten (PNG 20000 × 20000): Meldung mit der Größe
+            png[16] = 0; png[17] = 0; png[18] = 0x4E; png[19] = 0x20;
+            png[20] = 0; png[21] = 0; png[22] = 0x4E; png[23] = 0x20;
+            e = Assert.Throws<InvalidDataException>(() => ViewerView.Decode(() => new MemoryStream(png), default));
+            Assert.Equal("Bild zu groß zum Anzeigen (20000 × 20000 Bildpunkte)", e.Message);
+
+            // ein normales Bild wird dekodiert
+            var ok = ViewerView.Decode(() => new MemoryStream(Png), default);
+            Assert.Equal(new PixelSize(1, 1), ok.Original);
+            ok.Bitmap.Dispose();
+        }
+
+        [AvaloniaFact]
+        public void Viewer_ShowCancelled_StatusReset()
+        {
+            L.Init("de");
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string file = Utf8File(a, "notiz.txt", "Zeile eins");
+            using var gate = new System.Threading.ManualResetEventSlim(false);
+            var p = new FakePlatform { OpenGate = gate };
+            var view = new ViewerView();
+            view.Init(p.Fs);
+            var window = new Window { Content = view, Width = 600, Height = 400 };
+            window.Show();
+
+            // Abbruch, während das Lesen des Anfangs noch hängt: sofort fertig, Statuszeile leer, nichts gezeigt
+            using var cts = new System.Threading.CancellationTokenSource();
+            var shown = view.ShowAsync(file, cts.Token);
+            Assert.Equal("Wird gelesen …", view.Status);
+            cts.Cancel();
+            Pump.Until(() => shown.IsCompleted);
+            Assert.Equal("", view.Status);
+            Assert.Null(view.Message);
+            Assert.Null(view.Mode);
+            gate.Set();                                                         // das Lesen im Hintergrund endet: nichts ändert sich
+            Pump.Until(() => true);
+            Settle(50);
+            Assert.Equal("", view.Status);
+            Assert.Null(view.Mode);
+
+            // schon abgebrochener Aufruf: ebenso
+            shown = view.ShowAsync(file, cts.Token);
+            Pump.Until(() => shown.IsCompleted);
+            Assert.Equal("", view.Status);
+
+            // der nächste Aufruf zeigt die Datei wie gewohnt
+            shown = view.ShowAsync(file, default);
+            Pump.Until(() => view.Mode == ViewerKind.Text && view.IndexComplete && view.TextView.VisibleLines().Count == 1);
+            Assert.Contains("1 Zeilen", view.Status);
+            Assert.False(p.ReadOnUiThread);
+            window.Close();
+        }
+
+        static void Settle(int ms)
+        {
+            System.Threading.Thread.Sleep(ms);
+            Pump.Until(() => true);
+        }
+
+        /// <summary>Ein nicht suchbarer Datenstrom ohne Ende (Nullbytes), wie eine Quelle, deren Größe man nicht kennt.</summary>
+        sealed class EndlessZeros : Stream
+        {
+            public long ReadBytes;
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                Array.Clear(buffer, offset, count);
+                ReadBytes += count;
+                return count;
+            }
+
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        }
+
         // ---- Einstellungen ----
 
         [AvaloniaFact]

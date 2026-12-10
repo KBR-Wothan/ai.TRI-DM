@@ -800,3 +800,6 @@
 811	Nicht lesbar: {0}
 812	view.quick
 813	Schnellansicht
+814	Kein unterstütztes Bildformat
+815	Bild zu groß zum Anzeigen ({0} × {1} Bildpunkte)
+816	Bild zu groß zum Anzeigen (über {0})
