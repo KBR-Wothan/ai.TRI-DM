@@ -178,7 +178,7 @@ namespace Aitri.Core.Tests
             if (OpenThrows != null) throw OpenThrows;
             lock (Opened) Opened.Add(path);
         }
-        public void EditWithDefault(string path) => throw new NotSupportedException();
+        public bool EditWithDefault(string path) => throw new NotSupportedException();
         public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
         public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
         public byte[]? IconPng(string path, bool isDir, int size) => null;
