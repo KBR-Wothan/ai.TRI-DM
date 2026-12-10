@@ -255,49 +255,99 @@ namespace Aitri.Platform.Windows
 
         public static RecycleFailure? Restore(string originalPath, DateTime recycledAfterUtc)
         {
-            var notFound = new RecycleFailure(originalPath, FsError.NotFound, L.T("Nicht (mehr) im Papierkorb"));
-            string? wanted = Normalize(originalPath);
-            string? bin = wanted != null ? BinDir(wanted) : null;
-            if (wanted == null || bin == null || !Directory.Exists(bin)) return notFound;
-            DateTime after = recycledAfterUtc > DateTime.MinValue + TimeSlack ? recycledAfterUtc - TimeSlack : DateTime.MinValue;
-
-            (string Info, string Data, DateTime Deleted)? best = null;
-            try
-            {
-                var opt = new EnumerationOptions { AttributesToSkip = 0, MatchType = MatchType.Simple, IgnoreInaccessible = true };
-                foreach (string info in Directory.EnumerateFiles(bin, "$I*", opt))
-                {
-                    var parsed = ReadInfo(info);
-                    if (parsed == null || parsed.Value.DeletedUtc < after) continue;
-                    if (!string.Equals(Normalize(parsed.Value.Path), wanted, StringComparison.OrdinalIgnoreCase)) continue;
-                    string data = Path.Combine(bin, "$R" + Path.GetFileName(info).Substring(2));
-                    if (!Exists(data)) continue;
-                    if (best == null || parsed.Value.DeletedUtc > best.Value.Deleted) best = (info, data, parsed.Value.DeletedUtc);
-                }
-            }
+            (string Info, string Data, string Original)? found;
+            try { found = Find(originalPath, recycledAfterUtc); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Failure(originalPath, ex); }
-            if (best == null) return notFound;
+            if (found == null) return new RecycleFailure(originalPath, FsError.NotFound, L.T("Nicht (mehr) im Papierkorb"));
+            string wanted = found.Value.Original;   // in der Schreibweise, mit der es gelöscht wurde
 
             // nie ersetzen: belegt = nichts tun (das Umbenennen unten scheitert zusätzlich atomar, falls der Platz eben erst belegt wurde)
             var occupied = new RecycleFailure(originalPath, FsError.AlreadyExists, WinErrors.Message(183));
             if (Exists(wanted)) return occupied;
-            bool isDir = Directory.Exists(best.Value.Data);
+            bool isDir = Directory.Exists(found.Value.Data);
+            // wie "Wiederherstellen" im Explorer: ein inzwischen fehlender Ordner auf dem Weg wird wieder angelegt
+            string? parent = Path.GetDirectoryName(wanted);
+            List<string> created = parent != null ? MissingDirs(parent) : new List<string>();
             try
             {
-                // wie "Wiederherstellen" im Explorer: ein inzwischen fehlender Ordner auf dem Weg wird wieder angelegt
-                string? parent = Path.GetDirectoryName(wanted);
                 if (parent != null) Directory.CreateDirectory(parent);
-                Files.Rename(best.Value.Data, wanted, replace: false);
+                Files.Rename(found.Value.Data, wanted, replace: false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                RemoveIfEmpty(created);
                 return Exists(wanted) ? occupied : Failure(originalPath, ex);
             }
 
-            try { File.Delete(best.Value.Info); }
+            try { File.Delete(found.Value.Info); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // ohne Element zeigt die Shell den Rest nicht mehr an
-            SHChangeNotify(isDir ? SHCNE_RENAMEFOLDER : SHCNE_RENAMEITEM, SHCNF_PATHW, best.Value.Data, wanted);   // Explorer-Fenster und Papierkorb auffrischen
+            SHChangeNotify(isDir ? SHCNE_RENAMEFOLDER : SHCNE_RENAMEITEM, SHCNF_PATHW, found.Value.Data, wanted);   // Explorer-Fenster und Papierkorb auffrischen
             return null;
+        }
+
+        /// <summary>
+        /// Das Element im Papierkorb, das zurückgeholt würde: unter denen mit diesem Originalpfad und einer Löschzeit ab
+        /// <see cref="Threshold"/> das <b>älteste</b> – also das, was der Aufrufer selbst gelöscht hat, nicht eine später am selben Ort
+        /// entstandene und anderswo gelöschte Fassung. <c>Original</c> ist der Originalpfad in der gespeicherten Schreibweise.
+        /// Null = keines. Nicht lesbarer Papierkorb-Ordner: Ausnahme.
+        /// </summary>
+        internal static (string Info, string Data, string Original)? Find(string originalPath, DateTime recycledAfterUtc)
+        {
+            string? wanted = Normalize(originalPath);
+            string? bin = wanted != null ? BinDir(wanted) : null;
+            if (wanted == null || bin == null || !Directory.Exists(bin)) return null;
+            DateTime after = Threshold(recycledAfterUtc);
+            bool withoutExtension = Path.GetExtension(wanted).Length == 0;
+
+            (string Info, string Data, string Original, DateTime Deleted)? oldest = null;
+            var opt = new EnumerationOptions { AttributesToSkip = 0, MatchType = MatchType.Simple, IgnoreInaccessible = true };
+            foreach (string info in Directory.EnumerateFiles(bin, InfoPattern(wanted), opt))
+            {
+                if (withoutExtension && Path.GetExtension(info).Length != 0) continue;   // gesucht ist ein Name ohne Endung
+                var parsed = ReadInfo(info);
+                if (parsed == null || parsed.Value.DeletedUtc < after) continue;
+                string? stored = Normalize(parsed.Value.Path);
+                if (stored == null || !string.Equals(stored, wanted, StringComparison.OrdinalIgnoreCase)) continue;
+                string data = Path.Combine(bin, "$R" + Path.GetFileName(info).Substring(2));
+                if (!Exists(data)) continue;
+                if (oldest == null || parsed.Value.DeletedUtc < oldest.Value.Deleted) oldest = (info, data, stored, parsed.Value.DeletedUtc);
+            }
+            return oldest == null ? null : (oldest.Value.Info, oldest.Value.Data, oldest.Value.Original);
+        }
+
+        /// <summary>
+        /// Früheste Löschzeit, die zählt: <paramref name="recycledAfter"/> (Ortszeit wird nach UTC umgerechnet) minus 5 s Spielraum,
+        /// nie vor <see cref="DateTime.MinValue"/>.
+        /// </summary>
+        internal static DateTime Threshold(DateTime recycledAfter)
+        {
+            DateTime utc = recycledAfter.Kind == DateTimeKind.Local ? recycledAfter.ToUniversalTime() : recycledAfter;
+            return utc > DateTime.MinValue + TimeSlack ? utc - TimeSlack : DateTime.MinValue;
+        }
+
+        /// <summary>
+        /// Suchmuster für die $I-Dateien: Die Shell hängt die Endung des Originalnamens an die Kennung an, also müssen nur die mit
+        /// derselben Endung gelesen werden (ohne Endung: alle "$I*", gelesen werden dann nur die ohne Endung).
+        /// </summary>
+        internal static string InfoPattern(string originalPath) => "$I*" + Path.GetExtension(originalPath);
+
+        /// <summary>Ordner auf dem Weg zu <paramref name="dir"/>, die es noch nicht gibt – der tiefste zuerst.</summary>
+        static List<string> MissingDirs(string dir)
+        {
+            var missing = new List<string>();
+            for (string? d = dir; !string.IsNullOrEmpty(d) && !Directory.Exists(d); d = Path.GetDirectoryName(d)) missing.Add(d);
+            return missing;
+        }
+
+        /// <summary>Entfernt selbst angelegte Ordner wieder (der tiefste zuerst), aber nur, solange sie leer sind.</summary>
+        static void RemoveIfEmpty(List<string> created)
+        {
+            foreach (string d in created)
+            {
+                try { Directory.Delete(d, recursive: false); }
+                catch (DirectoryNotFoundException) { }   // gar nicht erst entstanden
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }   // nicht leer: darüber erst recht nicht
+            }
         }
 
         /// <summary>Ursache aus einer Ausnahme beim Zurückholen.</summary>

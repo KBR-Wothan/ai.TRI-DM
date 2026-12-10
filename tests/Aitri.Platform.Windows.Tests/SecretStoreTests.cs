@@ -22,7 +22,71 @@ namespace Aitri.Platform.Windows.Tests
             Assert.DoesNotContain(Value, Encoding.UTF8.GetString(file));
             Assert.DoesNotContain(Value, Encoding.Unicode.GetString(file));
             Assert.DoesNotContain(Convert.ToBase64String(Encoding.UTF8.GetBytes(Value)), Encoding.UTF8.GetString(file));
-            Assert.Equal(new[] { t.P(WinSecretStore.FileName) }, Directory.GetFiles(t.Path));   // keine Reste (.tmp)
+            Assert.Empty(Directory.GetFiles(t.Path, "*.tmp"));   // keine Reste
+        }
+
+        [Fact]
+        public void Secrets_BrokenFile_KeptAsBackupBeforeRewrite()
+        {
+            using var t = new TempDir();
+            string file = t.P(WinSecretStore.FileName);
+            byte[] broken = { 0xFF, 0x00, 0x13, 0x37 };
+            File.WriteAllBytes(file, broken);
+            var store = new WinSecretStore(t.Path);
+            Assert.Null(store.Get("ki.a"));
+            Assert.Empty(Directory.GetFiles(t.Path, WinSecretStore.FileName + ".defekt-*"));   // Lesen sichert nichts
+
+            store.Set("ki.a", "eins");
+            Assert.Equal("eins", store.Get("ki.a"));
+            string backup = Assert.Single(Directory.GetFiles(t.Path, WinSecretStore.FileName + ".defekt-*"));
+            Assert.Equal(broken, File.ReadAllBytes(backup));
+
+            // noch einmal kaputt (in derselben Sekunde): eine zweite Sicherung, die erste bleibt
+            File.WriteAllText(file, "[\"kein Objekt\"]");
+            store.Set("ki.b", "zwei");
+            Assert.Equal(2, Directory.GetFiles(t.Path, WinSecretStore.FileName + ".defekt-*").Length);
+            Assert.Equal(broken, File.ReadAllBytes(backup));
+            Assert.Equal("zwei", store.Get("ki.b"));
+        }
+
+        [Fact]
+        public void Secrets_LockHeldElsewhere_SetFailsAfterWaiting_FileUnchanged()
+        {
+            using var t = new TempDir();
+            var store = new WinSecretStore(t.Path);
+            store.Set("ki.a", "eins");
+            string file = t.P(WinSecretStore.FileName);
+            byte[] before = File.ReadAllBytes(file);
+            using (new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                var ex = Assert.Throws<FsException>(() => store.Set("ki.b", "zwei"));
+                Assert.False(string.IsNullOrEmpty(ex.Message));
+                Assert.Equal("eins", store.Get("ki.a"));   // Lesen braucht die Sperre nicht
+            }
+            Assert.Equal(before, File.ReadAllBytes(file));
+        }
+
+        [Fact]
+        public async System.Threading.Tasks.Task Secrets_TwoStoresWritingAtOnce_NoValueLost()
+        {
+            using var t = new TempDir();
+            var a = new WinSecretStore(t.Path);
+            var b = new WinSecretStore(t.Path);   // wie ein zweiter Prozess: eigene Sperre im Speicher
+            var tasks = new System.Collections.Generic.List<System.Threading.Tasks.Task>();
+            for (int i = 0; i < 15; i++)
+            {
+                int n = i;
+                tasks.Add(System.Threading.Tasks.Task.Run(() => a.Set("a." + n, "A" + n), TestContext.Current.CancellationToken));
+                tasks.Add(System.Threading.Tasks.Task.Run(() => b.Set("b." + n, "B" + n), TestContext.Current.CancellationToken));
+            }
+            await System.Threading.Tasks.Task.WhenAll(tasks);
+            var check = new WinSecretStore(t.Path);
+            for (int i = 0; i < 15; i++)
+            {
+                Assert.Equal("A" + i, check.Get("a." + i));
+                Assert.Equal("B" + i, check.Get("b." + i));
+            }
+            Assert.Empty(Directory.GetFiles(t.Path, "*.tmp"));
         }
 
         [Fact]
