@@ -77,6 +77,10 @@ namespace Aitri
                     _router.Execute(id);
                 };
                 panel.TabsChanged += SyncPanels;
+                panel.CursorMoved += () =>
+                {
+                    if (rt.Ws.ActiveSide == side) UpdateQuickView();   // nur der Cursor des aktiven Panels wird gefolgt
+                };
                 dragDrop.Attach(panel, side);
             }
             Queue.FocusReturnRequested += () => ActivePanel.FocusList();
@@ -182,8 +186,26 @@ namespace Aitri
         {
             if (_rt!.Ws.ActiveSide == side) return;
             _rt.Ws.ActiveSide = side;
+            _rt.Ws.QuickView = false;   // das inaktive Panel wurde aktiviert (Klick, Fokus): die Schnellansicht endet
             LeftPanel.SetActive(side == Side.Left);
             RightPanel.SetActive(side == Side.Right);
+            UpdateQuickView();
+        }
+
+        /// <summary>
+        /// Schnellansicht (Strg+Q): das inaktive Panel zeigt sie statt der Liste und folgt dem Cursor des aktiven; sonst zeigen beide ihre
+        /// Liste. Billig und wiederholbar (gleiches Ziel: nichts). Der Pfad kommt aus der Ansicht des Tabs, gelesen wird im Hintergrund.
+        /// </summary>
+        void UpdateQuickView()
+        {
+            Workspace ws = _rt!.Ws;
+            FilePanel quick = ws.ActiveSide == Side.Left ? RightPanel : LeftPanel;
+            ActivePanel.SetQuick(false);
+            quick.SetQuick(ws.QuickView);
+            if (!ws.QuickView) return;
+            PanelTab tab = ws.Active.Active;
+            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? FsPath.Combine(tab.Path, cur.Entry.Name) : null,
+                tab.View.Current is { IsParent: false, Entry.IsDir: true });
         }
 
         /// <summary>Ein Tab meldet Änderungen (Laden, Überwachung): einmal je Durchlauf des Dispatchers neu zeigen, nicht je Block.</summary>
@@ -206,6 +228,7 @@ namespace Aitri
             WatchTabs(ws);
             LeftPanel.Show(ws.Left, ws.ActiveSide == Side.Left);
             RightPanel.Show(ws.Right, ws.ActiveSide == Side.Right);
+            UpdateQuickView();
             CmdLine.SetPrompt(ws.Active.Active.Path);
             FKeys.Refresh();
             if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
