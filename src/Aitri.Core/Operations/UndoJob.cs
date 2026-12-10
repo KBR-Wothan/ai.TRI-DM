@@ -11,7 +11,10 @@ namespace Aitri
     /// (<see cref="UndoPlanner"/>, alles oder nichts – zwischen Rückfrage und Start kann Zeit vergangen sein): findet die Prüfung etwas, wird
     /// nichts angefasst, die Probleme stehen in den Issues, der Auftrag endet als <see cref="JobState.Failed"/>.
     /// <list type="bullet">
-    /// <item>Renamed/Moved: zurück genau an <c>From</c> (der Name kann von <c>To</c> abweichen, z. B. „x (2).txt“); ein inzwischen fehlender
+    /// <item>Renamed: alle Umbenennungen der Aktion gemeinsam zurück (<see cref="RenameBatch"/> – auch Tausch und Ringe über Zwischennamen),
+    /// an der Stelle des letzten Renamed-Schritts. Scheitert dabei ein Schritt, kommen alle auf den Stand davor zurück, dann die übliche
+    /// Rückfrage (Wiederholen beginnt neu).</item>
+    /// <item>Moved: zurück genau an <c>From</c> (der Name kann von <c>To</c> abweichen, z. B. „x (2).txt“); ein inzwischen fehlender
     /// Elternordner wird angelegt. Selbes Laufwerk: umbenennen. Über Laufwerke: ein interner Verschiebe-Lauf (<see cref="MoveJob"/>, nicht
     /// aufgezeichnet) in einen frisch angelegten, leeren Hilfsordner neben <c>From</c>, dann auf <c>From</c> umbenennen und den Hilfsordner
     /// entfernen – so trifft der Lauf nie auf ein vorhandenes Element (kein Konflikt, kein Zusammenführen, nichts wird ersetzt).</item>
@@ -52,20 +55,34 @@ namespace Aitri
             var errors = new JobErrors(this, ctx, _platform.Shell);
             IReadOnlyList<UndoStep> steps = Action.Steps;
             var done = new bool[steps.Count];
+            int[] renamed = Enumerable.Range(0, steps.Count).Where(i => steps[i].Kind == UndoStepKind.Renamed).ToArray();
+            int finished = 0;
             ctx.Report(p => p.FilesTotal = steps.Count);
             try
             {
                 for (int i = steps.Count - 1; i >= 0; i--)
                 {
-                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
                     UndoStep s = steps[i];
+                    if (s.Kind == UndoStepKind.Renamed && i != renamed[^1]) continue;      // schon mit dem letzten zurückbenannt
+                    await ctx.WaitIfPausedAsync().ConfigureAwait(false);
                     ctx.Report(p => p.CurrentFile = Where(s));
-                    done[i] = await UndoStepAsync(ctx, errors, s).ConfigureAwait(false);
-                    int finished = steps.Count - i;
+                    if (s.Kind == UndoStepKind.Renamed)
+                    {
+                        var batch = new RenameBatch(_platform.Fs, renamed.Select(r => (steps[r].To, steps[r].From)).ToArray());
+                        bool back = await batch.RunAsync(this, ctx, errors).ConfigureAwait(false);
+                        foreach (int r in renamed) done[r] = back;
+                        finished += renamed.Length;
+                    }
+                    else
+                    {
+                        done[i] = await UndoStepAsync(ctx, errors, s).ConfigureAwait(false);
+                        finished++;
+                    }
+                    int count = finished;
                     ctx.Report(p =>
                     {
                         p.FilesTotal = steps.Count;      // ein Verschiebe-Lauf über Laufwerke zählt seine eigenen Dateien
-                        p.FilesDone = finished;
+                        p.FilesDone = count;
                     });
                 }
             }
@@ -104,13 +121,13 @@ namespace Aitri
 
         Task<bool> UndoStepAsync(JobContext ctx, JobErrors errors, UndoStep s) => s.Kind switch
         {
-            UndoStepKind.Renamed or UndoStepKind.Moved => MoveBackAsync(ctx, errors, s),
+            UndoStepKind.Moved => MoveBackAsync(ctx, errors, s),            // Renamed: gemeinsam über RenameBatch (RunAsync)
             UndoStepKind.Copied or UndoStepKind.Created => RecycleAsync(ctx, errors, s.To),
             UndoStepKind.Recycled => RestoreAsync(ctx, errors, s.From, s.RecycledUtc ?? DateTime.MinValue),
             _ => throw new ArgumentOutOfRangeException(nameof(s), s.Kind, null),
         };
 
-        // ---------- Renamed/Moved ----------
+        // ---------- Moved ----------
 
         async Task<bool> MoveBackAsync(JobContext ctx, JobErrors errors, UndoStep s)
         {

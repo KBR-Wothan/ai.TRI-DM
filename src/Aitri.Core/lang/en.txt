@@ -373,3 +373,13 @@
 651	Undo history
 652	Enter: undo · Esc: close · grey: already undone
 653	All actions have already been undone.
+654	The preview has conflicts: {0} – {1}
+655	Multi-rename ({0})
+657	Could not be renamed back – original name: {0}
+660	Invalid date or time format: {0}
+661	The regular expression takes too long
+662	Same new name as in another row
+663	Invalid regular expression: {0}
+664	Placeholder without \"]\": {0}
+665	Unknown placeholder: {0}
+667	Please enter a name for the template.
