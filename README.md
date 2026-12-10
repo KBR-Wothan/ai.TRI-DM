@@ -163,10 +163,10 @@ build.cmd release
 baut das Release-Paket – nur aus dem eingecheckten Stand (sonst Abbruch): ohne Debug-Dateien, deterministisch, mit neutralen
 Quellpfaden und mit Lizenzen und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository liegen, zeigen dort auf
 GitHub). Jede ausgelieferte Datei muss eine eigene sein oder in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
-Windows-Benutzernamen und Build-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis: `publish\ai.TRI-<Version>-win-x64.zip` mit
-SHA-256-Prüfsumme (auch als `.sha256`-Datei).
+Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis:
+`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
 
-Weitere Werkzeuge (jeweils `powershell -NoProfile -File …`):
+Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File …`):
 
 - `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk).
 - `tools\shots.ps1` – Bildschirmfotos des Hauptfensters (hell/dunkel, Deutsch/Englisch) über das kopflose Rendern, nach

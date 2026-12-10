@@ -2,8 +2,10 @@
 rem Baut den portablen Ordner publish\ai.TRI (framework-abhaengig, ReadyToRun). Voraussetzung: .NET 10 SDK.
 rem   build.cmd           Arbeitsstand (mit Debug-Dateien)
 rem   build.cmd release   Release-Paket aus dem eingecheckten Stand: ohne Debug-Dateien, Pfade neutral, geprueft auf
-rem                       Benutzername und Build-Pfade, Zip publish\ai.TRI-<Version>-win-x64.zip mit SHA-256 (tools\release.ps1)
-rem Nach Textaenderungen vorher tools\lang.ps1 ausfuehren.
+rem                       Benutzer-/Rechnername, Build- und UNC-Pfade, Zip publish\ai.TRI-<Version>-win-x64.zip mit SHA-256
+rem                       (tools\release.ps1)
+rem Nach Textaenderungen vorher tools\lang.ps1 ausfuehren. PowerShell laeuft mit -ExecutionPolicy Bypass (sonst verweigert eine
+rem strenge Richtlinie das Skript aus dem Repository).
 setlocal
 cd /d "%~dp0"
 rem per goto: ein "exit /b" in einem Klammerblock gaebe unter "cmd /c" den Fehlercode nicht weiter
@@ -14,5 +16,5 @@ echo OK: %~dp0publish\ai.TRI\ai.TRI.exe
 exit /b 0
 
 :release
-powershell -NoProfile -File tools\release.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\release.ps1
 exit /b %errorlevel%
