@@ -203,6 +203,7 @@ namespace Aitri
             Add(r, "app.keymap", "Tastenbelegung", AppCat, Always, c => c.Ui.ShowKeyMapAsync());
             Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
             Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync());
+            Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync());
         }
 
         // ---- Hilfen ----

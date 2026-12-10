@@ -1,6 +1,10 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Aitri.Controls">
+  <!-- Programmsymbol für jedes Fenster des Programms (Hauptfenster, Betrachter, Fenster für Überlagerungen); Quelle assets/logo/aitri.ico -->
+  <Style Selector=":is(Window)">
+    <Setter Property="Icon" Value="/Assets/aitri.ico" />
+  </Style>
   <!-- Farben der selbst gezeichneten Liste und ihres Kopfs (folgen hell/dunkel über die Themen-Ressourcen) -->
   <Style Selector="ctl|FileListControl">
     <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
