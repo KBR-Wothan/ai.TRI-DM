@@ -1,0 +1,67 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Aitri.Controls">
+  <!-- Farben der selbst gezeichneten Liste und ihres Kopfs (folgen hell/dunkel über die Themen-Ressourcen) -->
+  <Style Selector="ctl|FileListControl">
+    <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    <Setter Property="MutedForeground" Value="{DynamicResource AitriMutedForeground}" />
+    <Setter Property="MarkedForeground" Value="{DynamicResource AitriMarkedForeground}" />
+    <Setter Property="MarkedBackground" Value="{DynamicResource AitriMarkedBackground}" />
+    <Setter Property="CursorBackground" Value="{DynamicResource AitriCursorBackground}" />
+    <Setter Property="CursorBorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
+    <Setter Property="InactiveCursorBrush" Value="{DynamicResource AitriInactiveCursorBrush}" />
+    <Setter Property="FolderIconBrush" Value="{DynamicResource AitriFolderIconBrush}" />
+  </Style>
+  <Style Selector="ctl|ColumnHeader">
+    <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+    <Setter Property="Background" Value="{DynamicResource AitriHeaderBackground}" />
+    <Setter Property="SeparatorBrush" Value="{DynamicResource AitriSeparatorBrush}" />
+  </Style>
+
+  <!-- Überlagerungen (Befehlspalette, Schnellsprung, Laufwerksmenü, Musterabfrage) und ihre Auswahllisten -->
+  <Style Selector="Border.overlay">
+    <Setter Property="Background" Value="{DynamicResource AitriPanelBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriPanelBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BoxShadow" Value="0 6 24 0 #59000000" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AitriForeground}" />
+  </Style>
+  <Style Selector="Border.pickrow, Border.pickinfo">
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.pickrow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource AitriTabBackground}" />
+  </Style>
+  <Style Selector="Border.pickrow.selected">
+    <Setter Property="Background" Value="{DynamicResource AitriCursorBackground}" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+  </Style>
+
+  <!-- Dialoge der Dateioperationen: Fehler und Warnungen rot, ungültige Eingaben mit rotem Rahmen, die neuere Seite eines Konflikts
+       hervorgehoben, gefährliche Knöpfe (endgültig löschen) in Fehlerfarbe -->
+  <Style Selector="TextBlock.error, TextBlock.warning">
+    <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="TextBlock.newer">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AitriActivePanelBrush}" />
+  </Style>
+  <Style Selector="TextBox.invalid">
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="TextBox.invalid:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="Button.danger">
+    <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+  </Style>
+  <Style Selector="TextBox.inlinerename">
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+</Styles>

@@ -1,0 +1,25 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.ColumnsDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="380"
+           AutomationProperties.Name="{l:Tr 'Spalten'}">
+  <!-- Spalten der Dateilisten in ihrer Reihenfolge; „Name“ ist immer dabei. Jede Änderung wirkt sofort und wird gespeichert. -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="4">
+      <TextBlock FontWeight="SemiBold" Margin="0,0,0,4" Text="{l:Tr 'Spalten'}" />
+      <CheckBox x:Name="NameBox" Content="{l:Tr 'Name'}" IsChecked="True" IsEnabled="False" />
+      <CheckBox x:Name="ExtBox" Content="{l:Tr '_Endung'}" />
+      <CheckBox x:Name="SizeBox" Content="{l:Tr '_Größe'}" />
+      <CheckBox x:Name="ModifiedBox" Content="{l:Tr 'Geän_dert'}" />
+      <CheckBox x:Name="CreatedBox" Content="{l:Tr 'E_rstellt'}" />
+      <CheckBox x:Name="AttributesBox" Content="{l:Tr '_Attribute'}" />
+      <DockPanel Margin="0,8,0,0">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" MinWidth="96" IsDefault="True" Content="{l:Tr 'Schließen'}" />
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                   Text="{l:Tr 'Leertaste: Spalte ein/aus · Esc: schließen'}" />
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>

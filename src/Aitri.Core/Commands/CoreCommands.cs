@@ -1,0 +1,218 @@
+using System;
+using System.Threading.Tasks;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Die Befehle des Stands 1 ohne Dateioperationen (die registriert <c>FileCommands</c>). Tasten: <see cref="KeyMapTemplates"/>.
+    /// Ein Befehl, der gerade nichts tun kann (keine Einträge, kein Eintrag unter dem Cursor, kein Verlauf …), ist nicht verfügbar,
+    /// statt zu scheitern. Dialoge und Fokus liegen bei <see cref="IUiHost"/>; was danach zu tun ist, erledigt der Befehl hier.
+    /// </summary>
+    public static class CoreCommands
+    {
+        const string Nav = "Navigation";
+        const string PanelCat = "Panel";
+        const string TabsCat = "Tabs";
+        const string ViewCat = "Ansicht";
+        const string SelCat = "Markierung";
+        const string CmdLineCat = "Befehlszeile";
+        const string AppCat = "Programm";
+
+        static readonly string[] FavoriteNames =
+            { "Favorit 1", "Favorit 2", "Favorit 3", "Favorit 4", "Favorit 5", "Favorit 6", "Favorit 7", "Favorit 8", "Favorit 9" };
+
+        /// <summary>Zeichen, bei denen ein Name in der Befehlszeile in Anführungszeichen gehört.</summary>
+        static readonly char[] NeedsQuotes = " \t&()[]{}^=;!'+,`~".ToCharArray();
+
+        public static void Register(CommandRegistry r)
+        {
+            RegisterNavigation(r);
+            RegisterPanelsAndTabs(r);
+            RegisterView(r);
+            RegisterSelection(r);
+            RegisterCommandLine(r);
+            RegisterApp(r);
+        }
+
+        // ---- Navigation ----
+
+        static void RegisterNavigation(CommandRegistry r)
+        {
+            Add(r, "nav.open", "Öffnen", Nav, c => View(c).Current != null, OpenCurrentAsync);
+            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => FsPath.Parent(Tab(c).Path) != null, c => Tab(c).GoUpAsync());
+            Add(r, "nav.root", "Zur Wurzel", Nav,
+                c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
+                c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)));
+            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync());
+            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync());
+            Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync());
+            Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left));
+            Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right));
+            Add(r, "nav.quickJump", "Schnellsprung", Nav, Always, QuickJumpAsync);
+            Add(r, "nav.favorites", "Favoriten bearbeiten", Nav, Always, c => c.Ui.EditFavoritesAsync());
+            for (int n = 1; n <= 9; n++)
+            {
+                int key = n;
+                Add(r, "nav.favorite" + key, FavoriteNames[key - 1], Nav,
+                    c => FavoritePath(c, key) != null,
+                    c => Tab(c).NavigateAsync(FavoritePath(c, key)!));
+            }
+            Add(r, "nav.openInLeft", "Im linken Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Left));
+            Add(r, "nav.openInRight", "Im rechten Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Right));
+            Add(r, "nav.editPath", "Pfad eingeben", Nav, Always, c => c.Ui.FocusPathEditAsync());
+            Add(r, "history.clear", "Besuchsverlauf löschen", Nav, c => c.Services.Visits.All.Count > 0, c => Sync(() =>
+            {
+                c.Services.Visits.Clear();
+                c.Ui.Notify(L.T("Besuchsverlauf gelöscht"));
+            }));
+        }
+
+        /// <summary>
+        /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread,
+        /// siehe <see cref="FileCommands.OpenWithDefaultAsync"/>).
+        /// </summary>
+        static Task OpenCurrentAsync(CommandContext c)
+        {
+            var tab = Tab(c);
+            var cur = tab.View.Current;
+            if (cur == null) return Task.CompletedTask;
+            if (cur.IsParent) return tab.GoUpAsync();
+            string path = FsPath.Combine(tab.Path, cur.Entry.Name);
+            if (cur.Entry.IsDir) return tab.NavigateAsync(path);
+            return FileCommands.OpenWithDefaultAsync(c, path);
+        }
+
+        /// <summary>Laufwerksmenü der Seite; die gewählte Seite wird aktiv und zeigt den Ordner.</summary>
+        static async Task PickDriveAsync(CommandContext c, Side side)
+        {
+            string? path = await c.Ui.PickDriveAsync(side);
+            if (string.IsNullOrEmpty(path)) return;
+            c.Ws.ActiveSide = side;
+            await c.Ws.Active.Active.NavigateAsync(path);
+        }
+
+        static async Task QuickJumpAsync(CommandContext c)
+        {
+            string? path = await c.Ui.PickQuickJumpAsync();
+            if (!string.IsNullOrEmpty(path)) await Tab(c).NavigateAsync(path);
+        }
+
+        static string? FavoritePath(CommandContext c, int key)
+            => c.Services.Favorites.ByKey(key)?.Path is { } p && !string.IsNullOrWhiteSpace(p) ? p : null;
+
+        /// <summary>Der Ordner unter dem Cursor (bei ".." der übergeordnete), sonst null – wie <see cref="Workspace.OpenInOtherAsync"/>.</summary>
+        static string? CursorFolder(CommandContext c)
+        {
+            var tab = Tab(c);
+            var cur = tab.View.Current;
+            if (cur == null) return null;
+            if (cur.IsParent) return FsPath.Parent(tab.Path);
+            return cur.Entry.IsDir ? FsPath.Combine(tab.Path, cur.Entry.Name) : null;
+        }
+
+        // ---- Panels und Tabs ----
+
+        static void RegisterPanelsAndTabs(CommandRegistry r)
+        {
+            Add(r, "panel.switch", "Panel wechseln", PanelCat, Always, c => Sync(c.Ws.Switch));
+            Add(r, "panel.swap", "Seiten tauschen", PanelCat, Always, c => Sync(c.Ws.SwapSides));
+            Add(r, "tab.new", "Neuer Tab", TabsCat, Always, c => Sync(() =>
+            {
+                bool hidden = View(c).ShowHidden;
+                var tab = c.Ws.Active.NewTab();
+                if (hidden) tab.View.ShowHidden = true;   // wie der Tab, aus dem er kommt
+            }));
+            Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)));
+            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)));
+            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)));
+        }
+
+        static bool MoreThanOneTab(CommandContext c) => c.Ws.Active.Tabs.Count > 1;
+
+        // ---- Ansicht ----
+
+        static void RegisterView(CommandRegistry r)
+        {
+            Add(r, "view.hidden", "Versteckte Dateien ein/aus", ViewCat, Always, c => Sync(() =>
+            {
+                // gilt für alle Tabs beider Seiten
+                bool show = !View(c).ShowHidden;
+                foreach (var t in c.Ws.Left.Tabs) t.View.ShowHidden = show;
+                foreach (var t in c.Ws.Right.Tabs) t.View.ShowHidden = show;
+                c.Services.Settings.ShowHidden = show;
+            }));
+            Add(r, "view.sortName", "Nach Name sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Name)));
+            Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)));
+            Add(r, "view.sortDate", "Nach Datum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Modified)));
+            Add(r, "view.sortSize", "Nach Größe sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Size)));
+            Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync());
+        }
+
+        // ---- Markieren ----
+
+        static void RegisterSelection(CommandRegistry r)
+        {
+            Add(r, "sel.toggle", "Markieren", SelCat, c => View(c).Current != null && HasEntries(c),
+                c => Sync(() => TypeAhead.ToggleMarkAndAdvance(View(c))));
+            Add(r, "sel.pattern", "Nach Muster markieren", SelCat, HasEntries, c => MarkPatternAsync(c, true));
+            Add(r, "sel.unpattern", "Markierung aufheben", SelCat, HasEntries, c => MarkPatternAsync(c, false));
+            Add(r, "sel.invert", "Markierung umkehren", SelCat, HasEntries, c => Sync(View(c).InvertMarks));
+            Add(r, "sel.all", "Alles markieren", SelCat, HasEntries, c => Sync(View(c).MarkAll));
+            Add(r, "sel.none", "Nichts markieren", SelCat, HasEntries, c => Sync(View(c).UnmarkAll));
+        }
+
+        static async Task MarkPatternAsync(CommandContext c, bool mark)
+        {
+            var view = View(c);
+            string? pattern = await c.Ui.AskPatternAsync(mark);
+            if (!string.IsNullOrWhiteSpace(pattern)) view.MarkPattern(pattern, mark);
+        }
+
+        // ---- Befehlszeile ----
+
+        static void RegisterCommandLine(CommandRegistry r)
+        {
+            Add(r, "cmdline.focus", "Befehlszeile", CmdLineCat, Always, c => c.Ui.FocusCommandLineAsync(null));
+            Add(r, "cmdline.insertName", "Namen in Befehlszeile", CmdLineCat, HasCurrentEntry,
+                c => c.Ui.FocusCommandLineAsync(Quote(View(c).Current!.Entry.Name) + " "));
+            Add(r, "cmdline.insertPath", "Pfad in Befehlszeile", CmdLineCat, HasCurrentEntry,
+                c => c.Ui.FocusCommandLineAsync(Quote(FsPath.Combine(Tab(c).Path, View(c).Current!.Entry.Name)) + " "));
+        }
+
+        static bool HasCurrentEntry(CommandContext c) => View(c).Current is { IsParent: false };
+
+        /// <summary>Für die Befehlszeile: in Anführungszeichen, wenn Leerzeichen oder Sonderzeichen der Shell vorkommen; danach ein Leerzeichen zum Weitertippen.</summary>
+        static string Quote(string s) => s.IndexOfAny(NeedsQuotes) >= 0 ? "\"" + s + "\"" : s;
+
+        // ---- Programm ----
+
+        static void RegisterApp(CommandRegistry r)
+        {
+            Add(r, "app.palette", "Befehlspalette", AppCat, Always, c => c.Ui.ShowPaletteAsync(), inPalette: false);
+            Add(r, "app.settings", "Einstellungen", AppCat, Always, c => c.Ui.ShowSettingsAsync());
+            Add(r, "app.keymap", "Tastenbelegung", AppCat, Always, c => c.Ui.ShowKeyMapAsync());
+            Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync());
+            Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync());
+        }
+
+        // ---- Hilfen ----
+
+        static void Add(CommandRegistry r, string id, string name, string category,
+            Func<CommandContext, bool> canExecute, Func<CommandContext, Task> execute, bool inPalette = true)
+            => r.Add(new CommandDef(id, name, category, InPalette: inPalette), canExecute, execute);
+
+        static bool Always(CommandContext c) => true;
+
+        static Task Sync(Action a)
+        {
+            a();
+            return Task.CompletedTask;
+        }
+
+        static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
+
+        static DirectoryView View(CommandContext c) => Tab(c).View;
+
+        static bool HasEntries(CommandContext c) => TypeAhead.HasEntries(View(c));
+    }
+}

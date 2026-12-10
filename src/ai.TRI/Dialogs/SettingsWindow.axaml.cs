@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using Aitri.Controls;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace Aitri.Dialogs
+{
+    /// <summary>Was eine Änderung im Einstellungsfenster außer dem Speichern auslöst.</summary>
+    public enum SettingsEffect
+    {
+        /// <summary>Nur speichern (Rückfrage Papierkorb, Kopier-Vorgaben – sie gelten beim nächsten Mal).</summary>
+        Other,
+        /// <summary>Hell, dunkel oder wie das System.</summary>
+        Theme,
+        /// <summary>Schriftart, Schriftgröße, Zeilenhöhe der Listen.</summary>
+        List,
+        /// <summary>Sprache: alle offenen Texte neu setzen.</summary>
+        Language,
+        /// <summary>Versteckte Dateien in allen Tabs.</summary>
+        Hidden,
+    }
+
+    /// <summary>
+    /// Einstellungsfenster (Strg+,) als Überlagerung oben in der Fenstermitte: Suchfeld (filtert die Optionen nach Name; der Name der Gruppe
+    /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, kompakte Zeilen), Sprache, Dateien
+    /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren) und Speicherort (Ordner, portabel oder APPDATA, Hinweis, wenn
+    /// nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet, der sie
+    /// anwendet und speichert – ein „Abbrechen“ gibt es deshalb nicht: Enter (Standardknopf „Schließen“) und Esc schließen. Enter oder ↓ im
+    /// Suchfeld springen zur ersten passenden Option; Zugriffstasten mit Alt.
+    /// </summary>
+    public partial class SettingsWindow : Overlay
+    {
+        /// <summary>Eine Option: ihre Zeile (wird gefiltert), woraus ihr Name kommt, was den Fokus bekommt, Gruppe und ggf. Unterüberschrift.</summary>
+        sealed record Option(string Id, Control Row, Control Label, Control? Input, StackPanel Group, TextBlock? SubHeader = null);
+
+        readonly List<Option> _options = new();
+        readonly Dictionary<string, StackPanel> _groups;
+        AppSettings _s = new();
+        List<string> _fonts = new();
+        Action<SettingsEffect> _changed = _ => { };
+        bool _portable;
+        bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
+
+        public SettingsWindow()
+        {
+            InitializeComponent();
+            ThemeLabel.Target = ThemeBox;
+            FontLabel.Target = FontBox;
+            SizeLabel.Target = SizeBox;
+            LanguageLabel.Target = LanguageBox;
+            _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
+            {
+                ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["place"] = PlaceGroup,
+            };
+            _options.AddRange(new Option[]
+            {
+                new("theme", ThemeRow, ThemeLabel, ThemeBox, AppearanceGroup),
+                new("font", FontRow, FontLabel, FontBox, AppearanceGroup),
+                new("fontSize", SizeRow, SizeLabel, SizeBox, AppearanceGroup),
+                new("compact", CompactBox, CompactBox, CompactBox, AppearanceGroup),
+                new("language", LanguageRow, LanguageLabel, LanguageBox, LanguageGroup),
+                new("hidden", HiddenBox, HiddenBox, HiddenBox, FilesGroup),
+                new("confirmRecycle", RecycleBox, RecycleBox, RecycleBox, FilesGroup),
+                new("copyVerify", VerifyBox, VerifyBox, VerifyBox, FilesGroup, CopyHeader),
+                new("copyKeepTimes", KeepTimesBox, KeepTimesBox, KeepTimesBox, FilesGroup, CopyHeader),
+                new("copyKeepAttributes", KeepAttributesBox, KeepAttributesBox, KeepAttributesBox, FilesGroup, CopyHeader),
+                new("copyOnlyNewer", OnlyNewerBox, OnlyNewerBox, OnlyNewerBox, FilesGroup, CopyHeader),
+                new("place", PlaceRow, PlaceLabel, null, PlaceGroup),
+            });
+
+            SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
+            SearchBox.TextChanged += (_, _) => Filter();
+            CloseButton.Click += (_, _) => Cancel();
+
+            ThemeBox.SelectionChanged += (_, _) =>
+            {
+                if (ThemeBox.SelectedIndex is >= 0 and <= 2) Apply(SettingsEffect.Theme, () => _s.Theme = (ThemeMode)ThemeBox.SelectedIndex);
+            };
+            FontBox.SelectionChanged += (_, _) =>
+            {
+                int i = FontBox.SelectedIndex;
+                if (i >= 0) Apply(SettingsEffect.List, () => _s.FontFamily = i == 0 ? "" : _fonts[i - 1]);
+            };
+            SizeBox.ValueChanged += (_, _) =>
+            {
+                if (SizeBox.Value is decimal v) Apply(SettingsEffect.List, () => _s.FontSize = (double)v);
+            };
+            CompactBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.List, () => _s.Compact = CompactBox.IsChecked == true);
+            LanguageBox.SelectionChanged += (_, _) => OnLanguageChosen();
+            HiddenBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Hidden, () => _s.ShowHidden = HiddenBox.IsChecked == true);
+            RecycleBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.ConfirmRecycle = RecycleBox.IsChecked == true);
+            VerifyBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.Verify = VerifyBox.IsChecked == true);
+            KeepTimesBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.KeepTimes = KeepTimesBox.IsChecked == true);
+            KeepAttributesBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.KeepAttributes = KeepAttributesBox.IsChecked == true);
+            OnlyNewerBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.OnlyNewer = OnlyNewerBox.IsChecked == true);
+        }
+
+        /// <param name="settings">Die geltenden Einstellungen; das Fenster ändert sie direkt.</param>
+        /// <param name="place">Wo gespeichert wird (nur zur Anzeige).</param>
+        /// <param name="fonts">Installierte Schriftarten (<see cref="InstalledFonts"/>).</param>
+        /// <param name="changed">Nach jeder Änderung (UI-Thread): anwenden und speichern.</param>
+        public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed) : this()
+        {
+            _s = settings;
+            _changed = changed;
+            _fonts = fonts.ToList();
+            if (settings.FontFamily.Length > 0 && !_fonts.Contains(settings.FontFamily, StringComparer.OrdinalIgnoreCase))
+                _fonts.Insert(0, settings.FontFamily);   // von Hand eingetragen oder nicht (mehr) installiert: bleibt wählbar
+            _portable = place.Portable;
+
+            _updating = true;
+            try
+            {
+                SizeBox.Value = (decimal)Math.Clamp(double.IsFinite(settings.FontSize) ? settings.FontSize : 13, 6, 40);
+                CompactBox.IsChecked = settings.Compact;
+                HiddenBox.IsChecked = settings.ShowHidden;
+                RecycleBox.IsChecked = settings.ConfirmRecycle;
+                VerifyBox.IsChecked = settings.Copy.Verify;
+                KeepTimesBox.IsChecked = settings.Copy.KeepTimes;
+                KeepAttributesBox.IsChecked = settings.Copy.KeepAttributes;
+                OnlyNewerBox.IsChecked = settings.Copy.OnlyNewer;
+                PlacePath.Text = place.Dir;
+                PlaceWarning.IsVisible = !place.CanSave;
+            }
+            finally { _updating = false; }
+            ShowChoices();
+        }
+
+        // für Tests
+        internal IReadOnlyList<string> VisibleOptions => _options.Where(o => o.Row.IsVisible).Select(o => o.Id).ToList();
+        internal bool GroupVisible(string id) => _groups[id].IsVisible;
+        internal string GroupHeader(string id) => GroupHeaderOf(_groups[id]).Text ?? "";
+        internal bool NoMatchVisible => NoMatch.IsVisible;
+        internal IReadOnlyList<string> ThemeItems => (IReadOnlyList<string>)ThemeBox.ItemsSource!;
+        internal string PlaceText => PlacePath.Text + " · " + PlaceKind.Text;
+        internal bool PlaceWarningVisible => PlaceWarning.IsVisible;
+
+        public override void FocusInitial() => SearchBox.Focus(NavigationMethod.Tab);
+
+        /// <summary>Namen der installierten Schriftarten, sortiert (leer, wenn die Plattform keine nennt).</summary>
+        public static IReadOnlyList<string> InstalledFonts()
+        {
+            try
+            {
+                return FontManager.Current.SystemFonts
+                    .Select(f => f.Name)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n, StringComparer.Create(FileColumns.Culture, ignoreCase: true))
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: ohne Liste bleibt die Standardschrift wählbar
+                Trace.TraceWarning("Schriftarten: " + ex.GetType().Name + ": " + ex.Message);
+                return Array.Empty<string>();
+            }
+        }
+
+        void Apply(SettingsEffect effect, Action set)
+        {
+            if (_updating) return;
+            set();
+            _changed(effect);
+        }
+
+        /// <summary>
+        /// Andere Sprache: der Aufrufer setzt alle offenen Texte neu (auch die <c>{l:Tr}</c>-Texte hier); die Auswahllisten dieses Fensters
+        /// baut es danach selbst neu – nicht mitten in der Auswahl, die das ausgelöst hat.
+        /// </summary>
+        void OnLanguageChosen()
+        {
+            int i = LanguageBox.SelectedIndex;
+            if (_updating || i < 0 || i > L.Codes.Length) return;
+            string code = i == 0 ? "" : L.Codes[i - 1];
+            if (code == _s.Language) return;
+            Apply(SettingsEffect.Language, () => _s.Language = code);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsClosed) ShowChoices();
+            });
+        }
+
+        /// <summary>Auswahllisten und Art des Speicherorts in der eingestellten Sprache, mit der geltenden Wahl.</summary>
+        void ShowChoices()
+        {
+            _updating = true;
+            try
+            {
+                ThemeBox.ItemsSource = new[] { L.T("Wie das System"), L.T("Hell"), L.T("Dunkel") };
+                ThemeBox.SelectedIndex = Math.Clamp((int)_s.Theme, 0, 2);
+                FontBox.ItemsSource = new[] { L.T("(Standard)") }.Concat(_fonts).ToList();
+                int font = _s.FontFamily.Length == 0 ? -1 : _fonts.FindIndex(f => string.Equals(f, _s.FontFamily, StringComparison.OrdinalIgnoreCase));
+                FontBox.SelectedIndex = font + 1;
+                LanguageBox.ItemsSource = new[] { L.T("Wie das System") }.Concat(L.Names).ToList();
+                LanguageBox.SelectedIndex = Array.IndexOf(L.Codes, _s.Language) + 1;   // unbekannt: wie das System
+                PlaceKind.Text = _portable ? L.T("portabel (neben dem Programm)") : L.T("APPDATA (im Benutzerprofil)");
+            }
+            finally { _updating = false; }
+            Filter();
+        }
+
+        /// <summary>Zeigt nur die Optionen, in deren Namen (samt Gruppe und Unterüberschrift) jedes Suchwort vorkommt.</summary>
+        void Filter()
+        {
+            string[] words = (SearchBox.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            CompareInfo compare = FileColumns.Culture.CompareInfo;
+            foreach (Option o in _options)
+            {
+                string text = TextOf(GroupHeaderOf(o.Group)) + " " + TextOf(o.SubHeader) + " " + TextOf(o.Label);
+                o.Row.IsVisible = words.All(w => compare.IndexOf(text, w, CompareOptions.IgnoreCase) >= 0);
+            }
+            foreach (StackPanel g in _groups.Values) g.IsVisible = _options.Any(o => o.Group == g && o.Row.IsVisible);
+            CopyHeader.IsVisible = _options.Any(o => o.SubHeader == CopyHeader && o.Row.IsVisible);
+            NoMatch.IsVisible = !_options.Any(o => o.Row.IsVisible);
+        }
+
+        static TextBlock GroupHeaderOf(StackPanel group) => group.Children.OfType<TextBlock>().First();
+
+        /// <summary>Sichtbarer Text eines Beschriftungselements, ohne die Markierung der Zugriffstaste.</summary>
+        static string TextOf(Control? c) => (c switch
+        {
+            ContentControl cc => cc.Content as string,
+            TextBlock tb => tb.Text,
+            _ => null,
+        } ?? "").Replace("_", "", StringComparison.Ordinal);
+
+        /// <summary>Enter oder ↓ im Suchfeld: zur ersten sichtbaren Option (Enter schließt hier nicht).</summary>
+        void OnSearchKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Enter or Key.Down)) return;
+            _options.FirstOrDefault(o => o.Row.IsVisible && o.Input != null)?.Input!.Focus(NavigationMethod.Tab);
+            e.Handled = true;
+        }
+    }
+}

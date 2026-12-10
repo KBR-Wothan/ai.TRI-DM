@@ -1,0 +1,19 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.NameDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="460">
+  <!-- Neuer Ordner / Neue Datei: Name eingeben; ungültige Namen sofort rot mit Grund, Enter übernimmt nur gültige -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" />
+      <TextBox x:Name="Input" AutomationProperties.Name="{l:Tr 'Name'}" />
+      <TextBlock x:Name="ErrorBlock" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="OkButton" MinWidth="96" IsDefault="True" Content="{l:Tr 'OK'}" />
+        <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>
