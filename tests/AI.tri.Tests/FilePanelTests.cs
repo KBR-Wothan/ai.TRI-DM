@@ -338,6 +338,60 @@ namespace Aitri.Tests
             finally { gate.Set(); }
         }
 
+        /// <summary>
+        /// Das NAS antwortet nach den ersten Einträgen nicht mehr, der Nutzer bricht ab: die Liste ist unvollständig. Die Statuszeile sagt
+        /// das („Unvollständig – Strg+R lädt neu“), F5 fragt vorher (Standard: Abbrechen), vollständiges Neu-Laden nimmt den Hinweis weg.
+        /// </summary>
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void PartialList_AfterCancel_StatusHint_F5Asks_RefreshClears()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            string netz = Path.Combine(env.Data, "netz");
+            string nas = env.Folder(Path.Combine("netz", "nas"), "d1.txt", "d2.txt", "d3.txt");
+            var gate = new ManualResetEventSlim(false);
+            try
+            {
+                var (w, rt) = Open(env, a, a, new HangingPlatform(netz, gate, stallAfter: 2));
+                var status = PanelOf(w, "LeftPanel").FindControl<PanelStatus>("Status")!;
+                var hint = status.FindControl<Control>("PartialNotice")!;
+                var tab = rt.Ws.Left.Active;
+                Assert.False(hint.IsVisible);
+
+                _ = tab.NavigateAsync(nas);
+                Pump.Until(() => tab.Path == nas && Names(tab.View).Length == 2);   // erster Block angezeigt, dann stockt das Lesen
+                Assert.False(hint.IsVisible);                                       // solange gelesen wird: „Wird gelesen …“
+                tab.CancelLoad();
+                Pump.Until(() => tab.State == LoadState.Idle && hint.IsEffectivelyVisible);
+                Assert.Equal(L.F("Unvollständig – {0} lädt neu", KeyDisplay.First(rt.Services.Keys, "nav.refresh")!),
+                    status.FindControl<TextBlock>("PartialText")!.Text);
+
+                // F5: erst die Rückfrage, Standard ist Abbrechen – dann kein Kopierdialog, kein Auftrag
+                Pump.Until(() => ListOf(PanelOf(w, "LeftPanel")).IsFocused && tab.View.TrySelect("d1.txt"));
+                Press(w, Key.F5, PhysicalKey.F5);
+                Aitri.Dialogs.ConfirmDialog? d = null;
+                Pump.Until(() => (d = w.OwnedWindows.OfType<Aitri.Dialogs.ConfirmDialog>().FirstOrDefault(x => x.IsVisible)) != null);
+                Assert.Equal(L.T("Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?"),
+                    d!.Message);
+                var no = d.FindControl<Button>("NoButton")!;
+                Assert.True(no.IsDefault);
+                no.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump.Until(() => !d.IsVisible);
+                Pump.Until(() => true);
+                Assert.Null(w.FindControl<Aitri.Dialogs.OverlayHost>("Overlays")!.Current);
+                Assert.Empty(rt.Services.Queue!.Jobs);
+
+                // Netz wieder da: Neu laden liest alles, der Hinweis verschwindet
+                gate.Set();
+                _ = tab.RefreshAsync();
+                Pump.Until(() => tab.State == LoadState.Idle && !tab.Partial && !hint.IsVisible);
+                Assert.Equal(new[] { "d1.txt", "d2.txt", "d3.txt" }, Names(tab.View));
+                w.Close();
+            }
+            finally { gate.Set(); }
+        }
+
         [AvaloniaFact]
         public void Status_ShowsFilterAndFreeSpace()
         {

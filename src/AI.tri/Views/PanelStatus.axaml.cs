@@ -9,7 +9,9 @@ namespace Aitri.Views
     /// <summary>
     /// Statuszeile eines Panels: Filter (falls gesetzt), „{0} von {1} markiert, {2}“ (bzw. „Wird gelesen …“), freier Platz des
     /// Laufwerks; darüber bei Bedarf der Fehler des letzten Ladens und – wenn der Ordner nicht antwortet – der Hinweis mit „Weiter
-    /// warten“ (blendet ihn für dieses Laden aus) und „Abbrechen“ (<see cref="CancelRequested"/>).
+    /// warten“ (blendet ihn für dieses Laden aus) und „Abbrechen“ (<see cref="CancelRequested"/>). Ist die Liste unvollständig
+    /// (<see cref="PanelTab.Partial"/>, nicht während des Lesens), steht dort „Unvollständig – Strg+R lädt neu“ (Taste aus
+    /// <see cref="RefreshKey"/>).
     /// <para>
     /// Freier Platz: <see cref="IFileSystem.FreeSpace"/> läuft nie auf dem UI-Thread und höchstens einmal gleichzeitig (ein hängendes
     /// Laufwerk staut nichts auf). Abgefragt wird nach einem Ordnerwechsel, auf Wunsch (<see cref="RefreshFreeSpace"/>, z. B. nach
@@ -43,6 +45,9 @@ namespace Aitri.Views
         /// <summary>„Abbrechen“ im Hinweis.</summary>
         public event Action? CancelRequested;
 
+        /// <summary>Anzeige der Taste für „Neu laden“ (z. B. "Strg+R"); null bzw. ohne Taste nur „Unvollständig“.</summary>
+        public Func<string?>? RefreshKey { get; set; }
+
         public void Init(IFileSystem fs) => _fs = fs;
 
         /// <summary>Sprache umgeschaltet: freien Platz in der neuen Sprache (ohne neue Abfrage); den Rest setzt das nächste <see cref="Update"/>.</summary>
@@ -60,6 +65,11 @@ namespace Aitri.Views
             bool failed = tab.State == LoadState.Failed && !string.IsNullOrEmpty(tab.Error);
             ErrorText.IsVisible = failed;
             ErrorText.Text = failed ? tab.Error : null;
+
+            bool partial = tab.Partial && !loading;
+            PartialNotice.IsVisible = partial;
+            PartialText.Text = !partial ? null
+                : RefreshKey?.Invoke() is { Length: > 0 } key ? L.F("Unvollständig – {0} lädt neu", key) : L.T("Unvollständig");
 
             FilterText.IsVisible = v.Filter.Length > 0;
             FilterText.Text = v.Filter.Length > 0 ? L.F("Filter: {0}", v.Filter) : null;

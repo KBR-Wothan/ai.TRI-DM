@@ -61,7 +61,15 @@ namespace Aitri.Core.Tests
 
         public StringComparer NameComparer => inner.NameComparer;
 
-        public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct) { Hit(nameof(Enumerate), dir); return inner.Enumerate(dir, ct); }
+        /// <summary>Ersetzt, wenn gesetzt, die Einträge von Enumerate: bekommt Ordner und die echten Einträge (z. B. um mittendrin abzubrechen).</summary>
+        public Func<string, IEnumerable<FileEntry>, IEnumerable<FileEntry>>? EnumerateHook { get; set; }
+
+        public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
+        {
+            Hit(nameof(Enumerate), dir);
+            var entries = inner.Enumerate(dir, ct);
+            return EnumerateHook is { } hook ? hook(dir, entries) : entries;
+        }
         public FileEntry? Stat(string path) { Hit(nameof(Stat), path); return inner.Stat(path); }
         public void CreateDirectory(string path) { Hit(nameof(CreateDirectory), path); inner.CreateDirectory(path); }
         public void CreateFile(string path) { Hit(nameof(CreateFile), path); inner.CreateFile(path); }
