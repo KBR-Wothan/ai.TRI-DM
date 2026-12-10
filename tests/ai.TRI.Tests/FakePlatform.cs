@@ -13,20 +13,21 @@ namespace Aitri.Tests
     /// Die Windows-Plattform mit Ersatzstellen: <see cref="IFileSystem.Drives"/> liefert <see cref="DriveList"/> (und wartet auf
     /// <see cref="DrivesGate"/>, wie ein getrenntes Netzlaufwerk), <see cref="IShell.RunInTerminal"/> merkt sich nur den Aufruf – Tests
     /// öffnen nie ein echtes Fenster. <see cref="IShell.Recycle"/> merkt sich nur die Pfade (nichts landet im echten Papierkorb);
-    /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems.
+    /// <see cref="CanRecycleResult"/> und <see cref="WhoLocksResult"/> ersetzen, wenn gesetzt, die Antworten des Systems. Zurückholen
+    /// aus dem Papierkorb und externe Programme gibt es hier nicht; geschützte Werte liegen nur im Speicher.
     /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class FakePlatform : IPlatform
     {
         public FakePlatform()
         {
-            var inner = new WindowsPlatform();
-            Fs = new DrivesFs(inner.Fs, this);
-            Shell = new RecordingShell(inner.Shell, this);
+            Fs = new DrivesFs(new WinFileSystem(), this);
+            Shell = new RecordingShell(new WinShell(), this);
         }
 
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
+        public ISecretStore Secrets { get; } = new MemorySecretStore();
 
         public IReadOnlyList<DriveEntry> DriveList { get; set; } = Array.Empty<DriveEntry>();
 
@@ -90,10 +91,35 @@ namespace Aitri.Tests
                 return Array.Empty<RecycleFailure>();
             }
 
+            public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
+                => throw new NotSupportedException("hier landet nichts im echten Papierkorb");
+
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);
             public IDirWatcher Watch(string dir) => inner.Watch(dir);
+        }
+    }
+
+    /// <summary>Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat).</summary>
+    sealed class MemorySecretStore : ISecretStore
+    {
+        readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+
+        public string? Get(string name)
+        {
+            lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
+        }
+
+        public void Set(string name, string? value)
+        {
+            lock (_values)
+            {
+                if (value == null) _values.Remove(name);
+                else _values[name] = value;
+            }
         }
     }
 }

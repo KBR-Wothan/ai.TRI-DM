@@ -5,5 +5,6 @@ namespace Aitri
     {
         IFileSystem Fs { get; }
         IShell Shell { get; }
+        ISecretStore Secrets { get; }
     }
 }

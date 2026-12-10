@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
-using Aitri.Platform.Windows;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -12,7 +11,7 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class FileOpsTests
     {
-        static readonly IFileSystem Fs = new WindowsPlatform().Fs;
+        static readonly IFileSystem Fs = TestPlatform.Windows().Fs;
 
         static string[] Names(string dir)
             => Directory.EnumerateFileSystemEntries(dir).Select(p => Path.GetFileName(p)!).OrderBy(n => n, StringComparer.Ordinal).ToArray();

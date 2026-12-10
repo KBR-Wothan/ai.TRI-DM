@@ -591,3 +591,14 @@
 601	Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte) oder beschädigt und ließ sich nicht sichern. Änderungen daran werden in dieser Sitzung nicht gespeichert.
 602	.defekt-
 603	.json
+604	.lock
+605	Sperre nicht erhalten: 
+606	undo.jsonl
+607	undone
+608	Nicht (mehr) im Papierkorb
+609	Konnte nicht aus dem Papierkorb zurückgeholt werden
+610	$Recycle.Bin
+611	secrets.dat
+612	Der Wert ließ sich nicht geschützt speichern
+613	ai.TRI:
+614	edit

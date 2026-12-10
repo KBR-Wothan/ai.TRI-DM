@@ -30,7 +30,23 @@ namespace Aitri
         /// </summary>
         IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths);
 
+        /// <summary>
+        /// Holt ein Element aus dem Papierkorb an seinen Originalort zurück: das jüngste mit diesem Originalpfad, das nach
+        /// <paramref name="recycledAfterUtc"/> − 5 s gelöscht wurde. Null = zurückgeholt. Überschrieben wird nie: Ist der Originalpfad
+        /// belegt, bleibt alles, wie es ist (<see cref="FsError.AlreadyExists"/>); nichts Passendes im Papierkorb → <see cref="FsError.NotFound"/>.
+        /// </summary>
+        RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc);
+
         void OpenWithDefault(string path);
+
+        /// <summary>Öffnet die Datei zum Bearbeiten (Verb „edit“); hat ihr Typ dafür nichts eingetragen, wie <see cref="OpenWithDefault"/>.</summary>
+        void EditWithDefault(string path);
+
+        /// <summary>
+        /// Startet ein externes Programm (Betrachter/Editor) für <paramref name="path"/>, ohne weiteres Fenster als das des Programms.
+        /// <c>%1</c> in <paramref name="arguments"/> steht für den Pfad in Anführungszeichen; fehlt es, wird der Pfad angehängt.
+        /// </summary>
+        void OpenWith(string program, string arguments, string path, string workingDir);
 
         /// <summary>Neues Fenster: Windows Terminal, sonst cmd /k. <c>command</c> null = nur eine Eingabeaufforderung im Ordner.</summary>
         void RunInTerminal(string? command, string workingDir);

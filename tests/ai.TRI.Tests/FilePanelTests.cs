@@ -732,7 +732,10 @@ namespace Aitri.Tests
 
             public bool CanRecycle(string path) => throw new NotSupportedException();
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => throw new NotSupportedException();
+            public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => throw new NotSupportedException();
             public void OpenWithDefault(string path) => throw new NotSupportedException();
+            public void EditWithDefault(string path) => throw new NotSupportedException();
+            public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
             public IReadOnlyList<string> WhoLocks(string path) => throw new NotSupportedException();
             public IDirWatcher Watch(string dir) => throw new NotSupportedException();

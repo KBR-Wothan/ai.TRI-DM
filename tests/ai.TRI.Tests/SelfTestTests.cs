@@ -58,7 +58,7 @@ namespace Aitri.Tests
             try
             {
                 Assert.True(SelfTest.TryParse(["--selftest", "perf", "dir=" + dir, "out=" + outFile, "count=1000"], out var request, out string? error), error);
-                int exit = SelfTest.RunPerf(request!, new WindowsPlatform());
+                int exit = SelfTest.RunPerf(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
 
                 string[] lines = File.ReadAllLines(outFile);
                 Assert.Equal(PerfLines.Length, lines.Length);
@@ -89,7 +89,7 @@ namespace Aitri.Tests
             try
             {
                 Assert.True(SelfTest.TryParse(["--selftest", "perf", "dir=" + dir, "out=" + outFile, "count=200"], out var request, out _));
-                int exit = SelfTest.RunPerf(request!, new WindowsPlatform());
+                int exit = SelfTest.RunPerf(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
 
                 Assert.InRange(exit, 0, PerfLines.Length);
                 Assert.Equal(PerfLines.Length, File.ReadAllLines(outFile).Length);
@@ -110,7 +110,7 @@ namespace Aitri.Tests
             try
             {
                 Assert.True(SelfTest.TryParse(["--selftest", "perf", "dir=" + dir, "out=" + outFile, "count=50"], out var request, out _));
-                int exit = SelfTest.RunPerf(request!, new WindowsPlatform());
+                int exit = SelfTest.RunPerf(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
 
                 Assert.Equal(SelfTest.ErrorExit, exit);
                 Assert.Equal(new[] { own }, Directory.GetFileSystemEntries(dir));
