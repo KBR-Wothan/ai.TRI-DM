@@ -12,18 +12,21 @@ namespace Aitri.Dialogs
 {
     /// <summary>
     /// Was „Namen aus dem Inhalt“ im Mehrfach-Umbenennen braucht: den Dokumentleser, das Laden der Benennung (Profil und Absenderliste aus
-    /// naming.json; läuft im Hintergrund) und das Speichern (bekommt Kopien, die niemand mehr ändert; speichert im Hintergrund).
+    /// naming.json; vom UI-Thread gerufen, liest im Hintergrund – nach einem noch ausstehenden Speichern) und das Speichern (bekommt Kopien, die
+    /// niemand mehr ändert; speichert im Hintergrund).
     /// </summary>
-    public sealed record ContentNaming(IDocumentReader Documents, Func<(NamingProfile Profile, SenderList Senders)> Load, Action<NamingProfile, SenderList> Save);
+    public sealed record ContentNaming(IDocumentReader Documents, Func<Task<(NamingProfile Profile, SenderList Senders)>> Load,
+        Action<NamingProfile, SenderList> Save);
 
     /// <summary>
     /// Mehrfach-Umbenennen, Quelle „Aus dem Inhalt (KI)“ – nur mit eingerichteter Funktion (<see cref="KiFeature.NameFromContent"/>) und
     /// Dokumentleser. Statt der Regel: Vorlage der Benennung (<see cref="NamingTemplate"/>), Hinweise für die KI, „Absenderliste …“
     /// (<see cref="SenderListDialog"/>) und „Vorschläge holen“: liest jede Datei im Hintergrund (<see cref="IDocumentReader"/>) und schickt je
     /// Datei eine Anfrage (<see cref="ContentNamer"/>) über <see cref="KiUi"/> – nacheinander, mit Fortschritt „n von m“, abbrechbar (Esc,
-    /// „Anhalten“, Quelle wechseln, Schließen); erhaltene Vorschläge bleiben, eine späte Antwort wird verworfen. Scheitert eine Datei (Lesen,
-    /// Senden, unbrauchbare Antwort), steht die Meldung in ihrer Zeile und die übrigen laufen weiter; wird die Rückfrage vor dem Senden
-    /// abgebrochen, hält das Holen an.
+    /// „Holen anhalten“, Quelle wechseln, Schließen); erhaltene Vorschläge bleiben, eine späte Antwort wird verworfen. Eine Zeile, die während des
+    /// Holens abgewählt wird, wird nicht mehr gelesen und nicht gesendet. Die Rückfrage vor dem Senden kommt einmal je Durchgang und nennt die
+    /// Zahl der Dateien (<see cref="KiSendRun"/>, Ruling R34). Scheitert eine Datei (Lesen, Senden, Ablehnung, unbrauchbare Antwort), steht die
+    /// Meldung in ihrer Zeile und die übrigen laufen weiter; wird die Rückfrage abgebrochen, hält das Holen an.
     /// <para>
     /// Die Vorschläge laufen als Namen von Hand durch <see cref="RenamePreview.Build"/> (doppelte, belegte und ungültige Namen wie beim
     /// Umbenennen von Hand), danach prüft <see cref="ContentNamer.Validate"/> die Länge. Die Endung bleibt immer. Zu prüfende Zeilen sind gelb,
@@ -36,6 +39,12 @@ namespace Aitri.Dialogs
     {
         /// <summary>Hinweis, Fehler, „zu prüfen“, Begründung und neuer Absender einer Zeile bei Namen aus dem Inhalt.</summary>
         sealed record RowInfo(string? Note, bool Error, bool Uncertain, string? Reason, (string Long, string Short)? NewSender);
+
+        /// <summary>
+        /// Ausgang einer Datei beim Holen: Vorschlag; Meldung für die Zeile; nicht gesendet, weil die Zeile während des Lesens abgewählt wurde;
+        /// nicht gesendet, weil der Nutzer die Rückfrage abgebrochen hat (dann hält das Holen an).
+        /// </summary>
+        enum FetchOutcome { Proposed, Failed, Deselected, Declined }
 
         // Schlüssel: der Pfad des Eintrags genau so, wie er in _items steht
         readonly Dictionary<string, NamingFields> _proposals = new(StringComparer.Ordinal);
@@ -57,6 +66,8 @@ namespace Aitri.Dialogs
         internal string?[] RowNotes => _vms.Select(v => v.Note).ToArray();
         internal string? ReasonText => ReasonBlock.IsVisible ? ReasonBlock.Text : null;
         internal IReadOnlyList<(string Long, string Short)> NewSenders => _newSenders;
+        internal IReadOnlyList<(string Long, string Short)> SenderEntries => _senders.Entries;
+        internal string? ContentNoteText => ContentNote.IsVisible ? ContentNote.Text : null;
 
         /// <summary>Je Zeile: gelb hinterlegt (aus der Ansicht gelesen)?</summary>
         internal bool[] YellowRows => Enumerable.Range(0, _vms.Count).Select(i => PreviewList.ContainerFromIndex(i)?.GetVisualDescendants().OfType<Grid>()
@@ -106,7 +117,10 @@ namespace Aitri.Dialogs
             if (hadFocus) (on ? (Control)ContentTemplateInput : NameInput).Focus(NavigationMethod.Tab);
         }
 
-        /// <summary>Liest Profil und Absenderliste im Hintergrund; was der Nutzer schon getippt hat, bleibt stehen (R20).</summary>
+        /// <summary>
+        /// Liest Profil und Absenderliste im Hintergrund (nach einem noch ausstehenden Speichern, etwa des eben geschlossenen Dialogs); was der
+        /// Nutzer schon getippt hat, bleibt stehen (R20).
+        /// </summary>
         async Task LoadNamingAsync()
         {
             if (_content is not { } content) return;
@@ -116,7 +130,7 @@ namespace Aitri.Dialogs
             SenderList senders;
             try
             {
-                (profile, senders) = await Task.Run(content.Load);
+                (profile, senders) = await content.Load();
             }
             catch (Exception ex)
             {
@@ -147,13 +161,20 @@ namespace Aitri.Dialogs
             return p;
         }
 
-        /// <summary>Speichert Profil und Liste (Kopien, im Hintergrund) – erst, wenn die Datei gelesen ist (sonst überschriebe sie die Vorgaben).</summary>
-        void SaveNaming(NamingProfile p)
+        /// <summary>
+        /// Speichert Profil und Liste (Kopien, im Hintergrund) – erst, wenn die Datei gelesen ist (sonst überschriebe sie die Vorgaben). Eine
+        /// fehlerhafte Vorlage wird nie gespeichert: dann bleibt die zuletzt gespeicherte, und das Ergebnis ist false.
+        /// </summary>
+        bool SaveNaming(NamingProfile p)
         {
-            if (_content is not { } content || !_namingLoaded) return;
-            content.Save(p.Clone(), _senders.Clone());
-            _savedTemplate = p.Template;
-            _savedHints = p.Hints;
+            if (_content is not { } content || !_namingLoaded) return true;
+            NamingProfile saved = p.Clone();
+            bool valid = NamingTemplate.Check(saved.Template) == null;
+            if (!valid) saved.Template = _savedTemplate;
+            content.Save(saved, _senders.Clone());
+            _savedTemplate = saved.Template;
+            _savedHints = saved.Hints;
+            return valid;
         }
 
         RenameOptions? ReadContentOptions()
@@ -204,6 +225,7 @@ namespace Aitri.Dialogs
             SenderList senders = _senders.Clone();
             IDocumentReader documents = content.Documents;
             RenameItem[] todo = _items.Where(i => !i.Entry.IsDir && !_excluded.Contains(i.Path)).ToArray();
+            var kiRun = new KiSendRun(todo.Length);   // eine Rückfrage für den ganzen Durchgang (R34)
             var run = new CancellationTokenSource();
             CancellationToken ct = run.Token;
             _fetch = run;
@@ -211,7 +233,7 @@ namespace Aitri.Dialogs
             _fetchTotal = todo.Length;
             int proposed = 0, failed = 0;
             bool stopped = false;
-            // die Knöpfe werden gesperrt: lag der Fokus darauf, geht er auf „Anhalten“, nicht verloren (sonst erreichte Esc den Dialog nicht)
+            // die Knöpfe werden gesperrt: lag der Fokus darauf, geht er auf „Holen anhalten“, nicht verloren (sonst erreichte Esc den Dialog nicht)
             bool focusStop = FetchButton.IsKeyboardFocusWithin || SenderListButton.IsKeyboardFocusWithin;
             ContentNote.IsVisible = false;
             UpdateContentButtons();
@@ -222,30 +244,36 @@ namespace Aitri.Dialogs
                 foreach (RenameItem item in todo)
                 {
                     if (ct.IsCancellationRequested || IsClosed) break;
+                    if (_excluded.Contains(item.Path))
+                    {
+                        _fetchDone++;   // inzwischen abgewählt: nie gelesen, nie gesendet (Grundregel 3)
+                        continue;
+                    }
                     FetchProgress.Text = L.F("Vorschlag {0} von {1} …", _fetchDone + 1, todo.Length);
-                    string? problem;
+                    FetchOutcome outcome;
                     NamingFields? fields;
+                    string? problem;
                     try
                     {
-                        (fields, problem) = await ProposeOneAsync(item, profile, senders, documents, ki, ct);
+                        (outcome, fields, problem) = await ProposeOneAsync(item, profile, senders, documents, ki, kiRun, ct);
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
                     {
                         break;
                     }
                     if (ct.IsCancellationRequested || IsClosed) break;   // abgebrochen: eine späte Antwort zählt nicht
-                    if (fields == null && problem == null)
+                    if (outcome == FetchOutcome.Declined)
                     {
                         stopped = true;   // die Rückfrage vor dem Senden wurde abgebrochen: nichts mehr senden
                         break;
                     }
-                    if (fields != null)
+                    if (outcome == FetchOutcome.Proposed)
                     {
                         _rowErrors.Remove(item.Path);
-                        _proposals[item.Path] = fields;
+                        _proposals[item.Path] = fields!;
                         proposed++;
                     }
-                    else
+                    else if (outcome == FetchOutcome.Failed)
                     {
                         _proposals.Remove(item.Path);
                         _rowErrors[item.Path] = problem!;
@@ -270,11 +298,12 @@ namespace Aitri.Dialogs
         }
 
         /// <summary>
-        /// Eine Datei: lesen (im Hintergrund), Anfrage bauen, senden, Antwort prüfen. Liefert die Felder oder die Meldung für die Zeile;
-        /// (null, null), wenn nichts gesendet wurde, weil der Nutzer die Rückfrage abgebrochen hat. Ein Abbruch über ct wirft.
+        /// Eine Datei: lesen (im Hintergrund), Anfrage bauen, senden (im Durchgang <paramref name="kiRun"/>), Antwort prüfen. Liefert den
+        /// Vorschlag, die Meldung für die Zeile, „abgewählt“ (während des Lesens abgewählt – nicht gesendet) oder „abgelehnt“ (Rückfrage
+        /// abgebrochen – nichts gesendet). Ein Abbruch über ct wirft. Fortsetzungen auf dem UI-Thread.
         /// </summary>
-        static async Task<(NamingFields? Fields, string? Problem)> ProposeOneAsync(RenameItem item, NamingProfile profile, SenderList senders,
-            IDocumentReader documents, KiUi ki, CancellationToken ct)
+        async Task<(FetchOutcome Outcome, NamingFields? Fields, string? Problem)> ProposeOneAsync(RenameItem item, NamingProfile profile,
+            SenderList senders, IDocumentReader documents, KiUi ki, KiSendRun kiRun, CancellationToken ct)
         {
             DocumentContent doc;
             try
@@ -283,16 +312,17 @@ namespace Aitri.Dialogs
             }
             catch (FsException e)
             {
-                return (null, e.Message);
+                return (FetchOutcome.Failed, null, e.Message);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // bewusst jede andere Ausnahme: eine Datei, die sich nicht lesen lässt, hält die übrigen nicht auf; die Meldung nennt nur die Art
                 Trace.TraceError(@"MultiRenameDialog: Lesen " + e.GetType().Name);
-                return (null, L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name));
+                return (FetchOutcome.Failed, null, L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name));
             }
             ct.ThrowIfCancellationRequested();
-            if (doc.Text.Trim().Length == 0 && doc.PageImages.Count == 0) return (null, L.T("Kein lesbarer Inhalt – nichts gesendet."));
+            if (_excluded.Contains(item.Path)) return (FetchOutcome.Deselected, null, null);   // während des Lesens abgewählt: nicht senden
+            if (doc.Text.Trim().Length == 0 && doc.PageImages.Count == 0) return (FetchOutcome.Failed, null, L.T("Kein lesbarer Inhalt – nichts gesendet."));
             KiRequest r;
             try
             {
@@ -300,17 +330,17 @@ namespace Aitri.Dialogs
             }
             catch (ArgumentException e)
             {
-                return (null, e.Message);
+                return (FetchOutcome.Failed, null, e.Message);
             }
             string? failed = null;
-            KiResult? res = await ki.SendAsync(r, ct, m => failed = m);
+            KiResult? res = await ki.SendAsync(r, ct, m => failed = m, kiRun);
             ct.ThrowIfCancellationRequested();
-            if (res?.Json is not { } json) return (null, failed);
+            if (res?.Json is not { } json) return failed == null ? (FetchOutcome.Declined, null, null) : (FetchOutcome.Failed, null, failed);
             NamingFields? fields = ContentNamer.Parse(json, out string? problem);
-            return (fields, fields == null ? problem : null);
+            return fields != null ? (FetchOutcome.Proposed, fields, null) : (FetchOutcome.Failed, null, problem);
         }
 
-        /// <summary>„Anhalten“, Esc, Quelle gewechselt, Dialog zu: kein weiteres Lesen oder Senden; erhaltene Vorschläge bleiben. True = es lief etwas.</summary>
+        /// <summary>„Holen anhalten“, Esc, Quelle gewechselt, Dialog zu: kein weiteres Lesen oder Senden; erhaltene Vorschläge bleiben. True = es lief etwas.</summary>
         bool CancelFetch()
         {
             if (_fetch is not { } run) return false;
@@ -449,13 +479,19 @@ namespace Aitri.Dialogs
             if (_newSenders.Count > 0 || profile.Template != _savedTemplate || profile.Hints != _savedHints) SaveNaming(profile);
         }
 
-        /// <summary>„Absenderliste …“: bearbeiten in einem eigenen Fenster (der Dialog bleibt); übernommen wird sie mit OK, dann gespeichert.</summary>
+        /// <summary>
+        /// „Absenderliste …“: bearbeiten in einem eigenen Fenster (der Dialog bleibt); übernommen wird sie mit OK, dann gespeichert – mit den
+        /// Hinweisen, aber nie mit einer fehlerhaften Vorlage (dann bleibt die gespeicherte, und eine Meldung sagt es).
+        /// </summary>
         async Task EditSendersAsync()
         {
             if (!_namingLoaded || _fetch != null || IsClosed || TopLevel.GetTopLevel(this) is not Window owner) return;
             if (await OverlayWindow.ShowAsync(owner, new SenderListDialog(_senders)) is not SenderList edited || IsClosed) return;
             _senders = edited;
-            SaveNaming(CurrentProfile());
+            NamingProfile profile = CurrentProfile();
+            if (!SaveNaming(profile))
+                ShowContentNote(L.F("Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}",
+                    NamingTemplate.Check(profile.Template) ?? ""), error: true);
             RecomputePreview();
             SenderListButton.Focus(NavigationMethod.Tab);
         }

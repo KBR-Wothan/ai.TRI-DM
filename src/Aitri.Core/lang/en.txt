@@ -753,3 +753,5 @@
 1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
 1090	Stop fetching
 1091	Page images are not possible: the PDF library PDFium is missing.
+1092	Sender list saved – the naming template was not, it is invalid: {0}
+1093	Applies to this run: {0} files, one request per file.

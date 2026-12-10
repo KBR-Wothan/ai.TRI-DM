@@ -62,11 +62,11 @@ namespace Aitri.Tests
 
         /// <summary>
         /// Startet mit <paramref name="folder"/> auf beiden Seiten und dem Ersatz-Dokumentleser; mit <paramref name="ki"/> ist „Namen aus dem
-        /// Inhalt“ auf „Claude“ geleitet (Schlüssel im Speicher) und das Senden aller Datenarten schon erlaubt. <paramref name="naming"/> wird
-        /// vorher als naming.json gespeichert.
+        /// Inhalt“ auf „Claude“ geleitet (Schlüssel im Speicher) und – mit <paramref name="consent"/> – das Senden aller Datenarten schon erlaubt;
+        /// <paramref name="configure"/> ändert die KI-Einstellungen vor dem Start. <paramref name="naming"/> wird vorher als naming.json gespeichert.
         /// </summary>
         static (MainWindow, AppRuntime) Open(TestEnv env, FakePlatform platform, string folder, FakeKiProvider? fake, FakeDocuments docs,
-            bool ki = true, NamingFile? naming = null)
+            bool ki = true, NamingFile? naming = null, bool consent = true, Action<KiSettings>? configure = null)
         {
             env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
             if (naming != null) env.Store.Save(NamingStore.FileName, naming);
@@ -75,6 +75,7 @@ namespace Aitri.Tests
                 var s = new KiSettings();
                 s.Providers.Add(new KiProviderConfig { Id = "claude", Name = "Claude", Kind = KiProviderKind.Anthropic });
                 s.Routes[KiFeature.NameFromContent] = new KiRoute { ProviderId = "claude" };
+                configure?.Invoke(s);
                 env.Store.Save(KiSettings.FileName, s);
                 platform.Memory.Seed(KiService.KeyName("claude"), Secret);
             }
@@ -86,9 +87,14 @@ namespace Aitri.Tests
             Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
             Pump.Loaded(rt);
             Pump.Until(() => w.Ki.AvailabilityKnown);
-            if (ki) rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.NameFromContent, "claude", AllData, DateTime.UtcNow, null));
+            if (ki && consent) rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.NameFromContent, "claude", AllData, DateTime.UtcNow, null));
             return (w, rt);
         }
+
+        static bool AnyDialog(Window owner) => owner.OwnedWindows.Any(x => x.IsVisible);
+
+        static KiRequest Request(KiData sends)
+            => new(KiFeature.NameFromContent, "Benenne das Dokument.", [new KiText("Inhalt")], ContentNamer.Schema(false), sends);
 
         static NamingFile Naming(string hints = "", params (string Long, string Short)[] senders) => new()
         {
@@ -518,6 +524,233 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Während des Holens abgewählt: eine noch nicht gelesene Datei wird nie gelesen, eine gerade gelesene nie gesendet (Grundregel 3).</summary>
+        [AvaloniaFact]
+        public void DeselectDuringFetch_NeverReadNorSent()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf", "b.pdf", "c.pdf");
+            var fake = new FakeKiProvider();
+            var docs = new FakeDocuments();
+            var readGate = new TaskCompletionSource();
+            docs.Gates["b.pdf"] = readGate.Task;
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, docs, naming: Naming("", ("Finanzamt Musterstadt", "FA Musterstadt")));
+            Mark(rt, "a.pdf", "b.pdf", "c.pdf");
+            var d = OpenContent(w);
+            fake.Reply(Answer("FA Musterstadt", "Bescheid", "2023-10-13"));
+            fake.Reply(Answer("FA Musterstadt", "Mahnung", "2023-11-02"));
+            fake.Reply(Answer("FA Musterstadt", "Erinnerung", "2023-12-24"));
+
+            Press(w, Key.H, PhysicalKey.H, RawInputModifiers.Alt, "h");
+            Pump.Until(() => fake.Calls.Count == 1 && docs.Reads.Count == 2 && d.IsKiWaiting);         // a gesendet, b wird gelesen
+            foreach (int row in new[] { 1, 2 })                                                          // b (wird gelesen) und c abwählen
+            {
+                SelectRow(d, row);
+                Press(w, Key.Space, PhysicalKey.Space);
+            }
+            readGate.SetResult();
+            Pump.Until(() => !d.IsKiWaiting && d.PreviewCurrent);
+
+            Assert.Single(fake.Calls);                                                                   // weder b noch c gesendet
+            Assert.Equal(new[] { "a.pdf", "b.pdf" }, docs.Reads);                                        // c nie gelesen
+            Assert.Equal(new[] { "FA Musterstadt - Bescheid - 231013.pdf", "b.pdf", "c.pdf" }, d.NewNames);
+            Assert.Equal("Fertig: 1 Vorschläge, 0 ohne Vorschlag", d.FetchProgressText);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Eine Rückfrage je Durchgang (R34): sie nennt die Zahl der Dateien, „Senden“ gilt für die weiteren Dateien des Durchgangs; braucht eine
+        /// Datei mehr (Seitenbilder), wird neu gefragt; ein neuer Durchgang fragt wieder – abgebrochen hält das Holen an, nichts wird gesendet.
+        /// </summary>
+        [AvaloniaFact]
+        public void OneConsentPerRun_NamesFileCount_AsksAgainForMoreData()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf", "b.pdf", "c.pdf");
+            var fake = new FakeKiProvider();
+            var docs = new FakeDocuments();
+            docs.Contents["c.pdf"] = new DocumentContent("", [[0x89, (byte)'P', (byte)'N', (byte)'G']], 1, true);
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, docs, naming: Naming("", ("Finanzamt Musterstadt", "FA Musterstadt")), consent: false);
+            Mark(rt, "a.pdf", "b.pdf", "c.pdf");
+            var d = OpenContent(w);
+            fake.Reply(Answer("FA Musterstadt", "Bescheid", "2023-10-13"));
+            fake.Reply(Answer("FA Musterstadt", "Mahnung", "2023-11-02"));
+            fake.Reply(Answer("FA Musterstadt", "Erinnerung", "2023-12-24"));
+
+            Click(Ctl<Button>(d, "FetchButton"));
+            var (dw, consent) = WaitForDialog<KiConsentDialog>(w);
+            Assert.Empty(fake.Calls);
+            Assert.EndsWith("\nGilt für diesen Durchgang: 3 Dateien, je Datei eine Anfrage.", consent.MessageBlock.Text);
+            Pump.Until(() => consent.AcceptsInput);
+            Click(consent.SendButton);
+            Pump.Until(() => !dw.IsVisible);
+
+            // b ohne Rückfrage; c schickt ein Seitenbild – das war nicht bestätigt: neu gefragt
+            Pump.Until(() => fake.Calls.Count == 2 && AnyDialog(w));
+            (dw, consent) = WaitForDialog<KiConsentDialog>(w);
+            Assert.Contains("Seitenbilder", consent.MessageBlock.Text);
+            Pump.Until(() => consent.AcceptsInput);
+            Click(consent.SendButton);
+            Pump.Until(() => !d.IsKiWaiting && d.PreviewCurrent);
+            Assert.Equal(3, fake.Calls.Count);
+            Assert.False(File.Exists(Path.Combine(env.SettingsDir, KiGate.ConsentFile)));               // nur für diesen Durchgang, nichts gemerkt
+            Assert.True(d.IsKeyboardFocusWithin);
+
+            // ein neuer Durchgang fragt wieder; abgebrochen: angehalten, nichts gesendet, nur die erste Datei gelesen
+            int reads = docs.Reads.Count;
+            fake.Reply(Answer("FA Musterstadt", "Neu", "2024-01-01"));
+            Click(Ctl<Button>(d, "FetchButton"));
+            (dw, consent) = WaitForDialog<KiConsentDialog>(w);
+            Pump.Until(() => consent.AcceptsInput);
+            Press(dw, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !d.IsKiWaiting);
+            Assert.Equal(3, fake.Calls.Count);
+            Assert.Equal(reads + 1, docs.Reads.Count);
+            Assert.Equal("Angehalten nach 0 von 3 Dateien – erhaltene Vorschläge bleiben.", d.FetchProgressText);
+            Assert.Equal(new[] { "FA Musterstadt - Bescheid - 231013.pdf", "FA Musterstadt - Mahnung - 231102.pdf", "FA Musterstadt - Erinnerung - 231224.pdf" },
+                d.NewNames);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            w.Close();
+        }
+
+        /// <summary>Der Durchgang an der Sendestelle (KiUi): neu gefragt bei erreichtem Limit und bei einem anderen Anbieter; weniger Daten fragen nicht.</summary>
+        [AvaloniaFact]
+        public void KiRun_AsksAgain_WhenLimitReachedOrProviderChanges()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf");
+            var platform = new FakePlatform();
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, platform, a, fake, new FakeDocuments(), consent: false, configure: s => s.MonthlyLimitUsd = 10m);
+            var ct = TestContext.Current.CancellationToken;
+            const KiData Text = KiData.Content | KiData.Hints | KiData.Names;
+            var run = new KiSendRun(4);
+            for (int i = 0; i < 5; i++) fake.Reply("{}");
+
+            Task<KiResult?> t = w.Ki.SendAsync(Request(Text), ct, null, run);
+            var (_, consent) = WaitForDialog<KiConsentDialog>(w);
+            Assert.Contains("4 Dateien", consent.MessageBlock.Text);
+            Assert.False(consent.LimitBlock.IsVisible);
+            Pump.Until(() => consent.AcceptsInput);
+            Click(consent.SendButton);
+            Pump.Until(() => t.IsCompleted);
+            Assert.NotNull(t.Result);
+
+            // weniger Datenarten: ohne Rückfrage
+            t = w.Ki.SendAsync(Request(KiData.Content | KiData.Names), ct, null, run);
+            Pump.Until(() => t.IsCompleted);
+            Assert.False(AnyDialog(w));
+            Assert.Equal(2, fake.Calls.Count);
+
+            // inzwischen ist das Monatslimit erreicht: neu gefragt, mit dem Limit; danach gilt auch das für den Durchgang
+            new KiUsageLedger(env.SettingsDir).Add("claude", "claude-opus-5-5", new KiUsage(0, 0, 0), 12.5m);
+            t = w.Ki.SendAsync(Request(Text), ct, null, run);
+            (_, consent) = WaitForDialog<KiConsentDialog>(w);
+            Assert.True(consent.LimitBlock.IsVisible);
+            Assert.Equal(2, fake.Calls.Count);
+            Pump.Until(() => consent.AcceptsInput);
+            Click(consent.SendButton);
+            Pump.Until(() => t.IsCompleted);
+            t = w.Ki.SendAsync(Request(Text), ct, null, run);
+            Pump.Until(() => t.IsCompleted);
+            Assert.False(AnyDialog(w));
+            Assert.Equal(4, fake.Calls.Count);
+
+            // ein anderer Anbieter: neu gefragt; abgebrochen: nichts gesendet
+            var other = rt.Services.Ki!.Settings.Clone();
+            other.Providers.Add(new KiProviderConfig { Id = "claude2", Name = "Claude 2", Kind = KiProviderKind.Anthropic });
+            other.Routes[KiFeature.NameFromContent] = new KiRoute { ProviderId = "claude2" };
+            platform.Memory.Seed(KiService.KeyName("claude2"), Secret);
+            rt.Services.Ki!.UpdateSettings(other);
+            t = w.Ki.SendAsync(Request(Text), ct, null, run);
+            (_, consent) = WaitForDialog<KiConsentDialog>(w);
+            Assert.Contains("Claude 2", consent.MessageBlock.Text);
+            Pump.Until(() => consent.AcceptsInput);
+            Click(consent.CancelButton);
+            Pump.Until(() => t.IsCompleted);
+            Assert.Null(t.Result);
+            Assert.Equal(4, fake.Calls.Count);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Unbrauchbares bei einzelnen Dateien (Review-Schwerpunkt 3): Ablehnung und Antwort ohne Pflichtfelder → Meldung in der Zeile, die
+        /// übrigen laufen weiter; ein Vorschlag ganz ohne Werte → Zeile rot; ausgeführt wird nichts.
+        /// </summary>
+        [AvaloniaFact]
+        public void RefusalUnusableEmpty_RowMarked_OthersContinue()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf", "b.pdf", "c.pdf", "d.pdf");
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, new FakeDocuments(), naming: Naming("", ("Finanzamt Musterstadt", "FA Musterstadt")));
+            Mark(rt, "a.pdf", "b.pdf", "c.pdf", "d.pdf");
+            var d = OpenContent(w);
+            fake.Refuse("Die KI hat die Anfrage abgelehnt (Kategorie: cyber).");
+            fake.Reply("""{"absender":"FA Musterstadt"}""");
+            fake.Reply(Answer("", "", "", precision: "unknown"));
+            fake.Reply(Answer("FA Musterstadt", "Bescheid", "2023-10-13"));
+            Fetch(w, d);
+
+            Assert.Equal(4, fake.Calls.Count);
+            Assert.Equal(new[] { "a.pdf", "b.pdf", ".pdf", "FA Musterstadt - Bescheid - 231013.pdf" }, d.NewNames);
+            Assert.Equal("Die KI hat die Anfrage abgelehnt (Kategorie: cyber).", d.RowNotes[0]);
+            Assert.Equal("In der Antwort der KI fehlt die Angabe „neuerAbsenderLang“.", d.RowNotes[1]);
+            Assert.Equal(new[] { RenameState.Unchanged, RenameState.Unchanged, RenameState.Invalid, RenameState.Ok }, d.Rows.Select(r => r.State));
+            Assert.Equal("Der Name vor der Endung ist leer", d.Rows[2].Message);
+            Assert.Equal("Fertig: 2 Vorschläge, 2 ohne Vorschlag", d.FetchProgressText);
+            Assert.False(Ctl<Button>(d, "ExecuteButton").IsEnabled);
+            Assert.Equal(new[] { "a.pdf", "b.pdf", "c.pdf", "d.pdf" }, Files(a));
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Schnell wieder geöffnet, während das Speichern des vorigen Dialogs noch aussteht: gelesen wird erst danach – der eben übernommene
+        /// Absender geht nicht verloren.
+        /// </summary>
+        [AvaloniaFact]
+        public void QuickReopen_WaitsForPendingSave_KeepsNewSender()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf", "b.pdf");
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, new FakeDocuments(), naming: Naming("", ("Finanzamt Musterstadt", "FA Musterstadt")));
+            Mark(rt, "a.pdf");
+            var d = OpenContent(w);
+            fake.Reply(Answer("Neue Versicherung", "Versicherungsschein", "2024-05-02", newLong: "Neue Versicherung AG"));
+            Fetch(w, d);
+
+            // ein anderes Speichern hält die Reihe auf: das Speichern von naming.json beim Ausführen wartet dahinter
+            using var blocker = new ManualResetEventSlim();
+            _ = rt.Saver.SaveAsync("aufhalter.json", () => blocker.Wait(TimeSpan.FromSeconds(10)));
+            Ctl<TextBox>(d, "ContentTemplateInput").Focus(NavigationMethod.Tab);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitClosed(w);
+
+            // sofort wieder öffnen: die Benennung wird noch nicht gelesen
+            Mark(rt, "b.pdf");
+            Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Control);
+            MultiRenameDialog? d2 = null;
+            Pump.Until(() => (d2 = Overlays(w).Current as MultiRenameDialog) != null && d2.PreviewCurrent);
+            Press(w, Key.K, PhysicalKey.K, RawInputModifiers.Alt, "k");
+            Pump.Until(() => Ctl<Control>(d2!, "ContentFields").IsVisible);
+            for (int i = 0; i < 20; i++) Pump.Until(() => true);
+            Assert.False(d2!.NamingLoaded);
+            Assert.False(Ctl<Button>(d2, "FetchButton").IsEnabled);
+
+            // erst nach dem Speichern: der neue Absender ist in der Liste – und bleibt es, wenn dieser Dialog speichert
+            blocker.Set();
+            Pump.Until(() => d2.NamingLoaded);
+            Assert.Contains(("Neue Versicherung AG", "Neue Versicherung"), d2.SenderEntries);
+            Ctl<TextBox>(d2, "HintsInput").Text = "Neu";
+            fake.Reply(Answer("FA Musterstadt", "Bescheid", "2023-10-13"));
+            Fetch(w, d2);                                                                              // speichert die geänderten Hinweise
+            Pump.Until(() => env.Peek<NamingFile>(NamingStore.FileName).Profile.Hints == "Neu");
+            Assert.Contains(env.Peek<NamingFile>(NamingStore.FileName).Senders, s => s.Long == "Neue Versicherung AG");
+            w.Close();
+        }
+
         // ---- Absenderliste ----
 
         [AvaloniaFact]
@@ -612,6 +845,20 @@ namespace Aitri.Tests
             Pump.Until(() => !dw.IsVisible);
             Pump.Until(() => rt.Saver.Pending == 0);
             Assert.Equal(2, env.Peek<NamingFile>(NamingStore.FileName).Senders.Count);
+
+            // eine fehlerhafte Vorlage wird mit der Liste nicht gespeichert (die gespeicherte bleibt), eine Meldung sagt es
+            string savedTemplate = env.Peek<NamingFile>(NamingStore.FileName).Profile.Template;
+            Ctl<TextBox>(d, "ContentTemplateInput").Text = "{Firma} - {Betreff}";
+            Click(Ctl<Button>(d, "SenderListButton"));
+            (dw, list) = WaitForDialog<SenderListDialog>(w);
+            Ctl<TextBox>(list, "LongInput").Text = "Neu AG";
+            Ctl<TextBox>(list, "ShortInput").Text = "Neu";
+            Press(dw, Key.H, PhysicalKey.H, RawInputModifiers.Alt, "h");
+            Click(Ctl<Button>(list, "OkButton"));
+            Pump.Until(() => !dw.IsVisible);
+            Pump.Until(() => env.Peek<NamingFile>(NamingStore.FileName).Senders.Count == 3);
+            Assert.Equal(savedTemplate, env.Peek<NamingFile>(NamingStore.FileName).Profile.Template);
+            Assert.Equal("Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: Unbekannter Baustein: {Firma}", d.ContentNoteText);
             w.Close();
         }
 

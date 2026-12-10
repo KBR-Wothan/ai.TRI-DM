@@ -127,6 +127,10 @@ namespace Aitri.Core.Tests
                 var (p3, s3) = store.Load();
                 Assert.Equal(("{Absender} - {Betreff} - {Datum:yyMMdd}", "", 1, 255), (p3.Template, p3.Hints, p3.MaxPages, p3.MaxNameLength));
                 Assert.Equal(new[] { ("B AG", "B") }, s3.Entries);
+
+                // eine fehlerhafte Vorlage (unbekannter Baustein) wird ebenfalls zur Vorgabe
+                File.WriteAllText(Path.Combine(dir, NamingStore.FileName), """{ "Profile": { "Template": "{Firma} - {Betreff}" } }""");
+                Assert.Equal("{Absender} - {Betreff} - {Datum:yyMMdd}", store.Load().Profile.Template);
             }
             finally
             {

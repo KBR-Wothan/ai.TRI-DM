@@ -98,9 +98,11 @@ namespace Aitri
         /// gesendet wird trotzdem). Nicht eingerichtet: Meldung, nichts gesendet. Liefert die Antwort mit JSON – sonst null, und der Nutzer hat
         /// die Meldung schon gesehen (Netz, Anmeldung, Ablehnung, unbrauchbare Antwort) bzw. selbst abgebrochen (<paramref name="ct"/>; dann
         /// ohne Meldung). <paramref name="failed"/> bekommt dieselbe Meldung (z. B. damit die Palette sie bei sich zeigt). Während gewartet
-        /// wird, steht der Wartehinweis. Vom UI-Thread aufrufen.
+        /// wird, steht der Wartehinweis. Gehört die Anfrage zu einem Durchgang über mehrere Dateien (<paramref name="run"/>, Ruling R34), nennt
+        /// die Rückfrage die Zahl der Dateien, und ein „Senden“ gilt für die weiteren Anfragen des Durchgangs, solange sie nichts Neues brauchen
+        /// (<see cref="KiSendRun"/>). Vom UI-Thread aufrufen.
         /// </summary>
-        public async Task<KiResult?> SendAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null)
+        public async Task<KiResult?> SendAsync(KiRequest r, CancellationToken ct, Action<string>? failed = null, KiSendRun? run = null)
         {
             ArgumentNullException.ThrowIfNull(r);
             void Fail(string message)
@@ -132,14 +134,22 @@ namespace Aitri
                         res = await ki.SendAsync(r, true, null, false, ct);
                         break;
                     case KiGateResult.NeedsConsent or KiGateResult.LimitReached when check.ProviderId is { } provider:
-                        Busy(false);
-                        // „nicht mehr fragen“ nur, wo die Zustimmung auch gespeichert werden kann (sonst gälte sie nur scheinbar)
-                        bool canRemember = !check.AskEveryTime && ki.Gate.CanSave;
-                        KiConsentChoice choice = await _ui.ConfirmKiSendAsync(r.Feature, r.Sends, check.Description, check.Limit, canRemember);
-                        if (choice == KiConsentChoice.Cancel) return null;
-                        ct.ThrowIfCancellationRequested();
-                        Busy(true);
-                        if (choice == KiConsentChoice.SendAndRemember) await RememberAsync(ki, r, provider);
+                        // im selben Durchgang schon bestätigt (gleicher Anbieter, keine weiteren Datenarten, das Limit mitbestätigt): nicht neu fragen
+                        if (run?.Covers(check, r.Sends) != true)
+                        {
+                            Busy(false);
+                            // „nicht mehr fragen“ nur, wo die Zustimmung auch gespeichert werden kann (sonst gälte sie nur scheinbar)
+                            bool canRemember = !check.AskEveryTime && ki.Gate.CanSave;
+                            string description = run is { Files: > 1 }
+                                ? check.Description + "\n" + L.F("Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.", run.Files)
+                                : check.Description;
+                            KiConsentChoice choice = await _ui.ConfirmKiSendAsync(r.Feature, r.Sends, description, check.Limit, canRemember);
+                            if (choice == KiConsentChoice.Cancel) return null;
+                            ct.ThrowIfCancellationRequested();
+                            Busy(true);
+                            if (choice == KiConsentChoice.SendAndRemember) await RememberAsync(ki, r, provider);
+                            run?.Confirm(provider, r.Sends, check.Result == KiGateResult.LimitReached);
+                        }
                         res = await ki.SendConfirmedAsync(r, provider, ct);
                         break;
                     default:
@@ -205,6 +215,44 @@ namespace Aitri
             {
                 _ui.Notify(ex.Message, error: true);
             }
+        }
+    }
+
+    /// <summary>
+    /// Ein Durchgang über mehrere Dateien mit je einer Anfrage derselben Funktion (z. B. „Vorschläge holen“ bei Namen aus dem Inhalt; Ruling
+    /// R34). Die Rückfrage vor dem Senden nennt die Zahl der Dateien; ein „Senden“ gilt danach für die weiteren Anfragen dieses Durchgangs –
+    /// solange sie an denselben Anbieter gehen, keine weiteren Datenarten schicken (dieselben oder weniger) und ein erreichtes Monatslimit
+    /// mitbestätigt war. Ändert sich etwas davon, fragt <see cref="KiUi.SendAsync"/> neu. Nur im Fenster (interaktiv), nur für diesen
+    /// Durchgang – gespeichert wird nichts (dafür gibt es „nicht mehr fragen“). UI-Thread.
+    /// </summary>
+    public sealed class KiSendRun
+    {
+        string? _provider;
+        KiData _sends;
+        bool _limit;
+
+        /// <param name="files">So viele Dateien umfasst der Durchgang (für die Rückfrage).</param>
+        public KiSendRun(int files) => Files = files;
+
+        /// <summary>So viele Dateien umfasst der Durchgang.</summary>
+        public int Files { get; }
+
+        /// <summary>Ist diese Anfrage durch ein „Senden“ in diesem Durchgang schon bestätigt?</summary>
+        internal bool Covers(KiSendCheck check, KiData sends)
+            => _provider != null && string.Equals(check.ProviderId, _provider, StringComparison.Ordinal) && (sends & ~_sends) == KiData.None
+               && (check.Result != KiGateResult.LimitReached || _limit);
+
+        /// <summary>Der Nutzer hat „Senden“ gewählt: für diesen Anbieter, diese Datenarten und – falls erreicht – über das Limit hinaus.</summary>
+        internal void Confirm(string provider, KiData sends, bool limitReached)
+        {
+            if (!string.Equals(provider, _provider, StringComparison.Ordinal))
+            {
+                _provider = provider;
+                _sends = KiData.None;
+                _limit = false;
+            }
+            _sends |= sends;
+            _limit |= limitReached;
         }
     }
 }
