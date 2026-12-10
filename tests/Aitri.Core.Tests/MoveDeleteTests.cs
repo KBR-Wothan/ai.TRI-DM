@@ -341,6 +341,62 @@ namespace Aitri.Core.Tests
             Assert.Equal(-1, r.IndexOf(nameof(IFileSystem.DeleteFile), a));
         }
 
+        /// <summary>Über Laufwerke, Konflikt mit „Überspringen“ beantwortet: die Quelle bleibt unverändert liegen, das Ziel auch.</summary>
+        [Fact]
+        public async Task Move_CrossVolume_ConflictSkip_SourceKeptUnchanged()
+        {
+            using var t = new TempTree("aitri-move-");
+            DateTime t1 = new(2023, 4, 5, 6, 7, 8, DateTimeKind.Utc);
+            string a = t.File("quelle/D/a.txt", "quelle a", t1);
+            string b = t.File("quelle/D/b.txt", "b");
+            t.File("ziel/D/a.txt", "ziel a");
+            var r = new Recorder(sameVolume: false);
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Skip);
+
+            var job = await Run(new MoveJob(r.P, Req([t.P("quelle/D")], t.P("ziel"))), prompt);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Single(prompt.Conflicts);
+            Assert.Equal("quelle a", Text(a));
+            Assert.Equal(t1, File.GetLastWriteTimeUtc(a));
+            Assert.Equal(-1, r.IndexOf(nameof(IFileSystem.DeleteFile), a));
+            Assert.Equal("ziel a", Text(t.P("ziel/D/a.txt")));
+            Assert.Equal("b", Text(t.P("ziel/D/b.txt")));
+            Assert.False(File.Exists(b));                                              // die übrige Datei ist verschoben
+            Assert.Equal(new[] { "D/", "D\\a.txt:8" }, TempTree.Snapshot(t.P("quelle")));
+            Assert.Empty(TempTree.PartFiles(t.P("ziel")));
+        }
+
+        /// <summary>
+        /// Über Laufwerke mit „nur neuere überschreiben“: die ältere Quelle wird nicht kopiert und bleibt unverändert liegen; die neuere
+        /// ersetzt das Ziel und verschwindet an der Quelle.
+        /// </summary>
+        [Fact]
+        public async Task Move_CrossVolume_OnlyNewer_OlderSourceKept_NewerMoved()
+        {
+            using var t = new TempTree("aitri-move-");
+            DateTime old = new(2020, 1, 2, 3, 4, 6, DateTimeKind.Utc), recent = new(2024, 5, 6, 7, 8, 10, DateTimeKind.Utc);
+            string aelter = t.File("quelle/aelter.txt", "Quelle älter", old);
+            string neuer = t.File("quelle/neuer.txt", "Quelle neuer", recent);
+            t.File("ziel/aelter.txt", "Ziel neuer", recent);
+            t.File("ziel/neuer.txt", "Ziel älter", old);
+            var r = new Recorder(sameVolume: false);
+            var req = new CopyRequest(new List<string> { aelter, neuer }, t.P("ziel"), new CopyDefaults { OnlyNewer = true }, Move: true, StartNow: false);
+            var prompt = new ScriptedPrompt();
+
+            var job = await Run(new MoveJob(r.P, req), prompt);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Empty(prompt.Conflicts);                                            // im Voraus beantwortet
+            Assert.Equal("Quelle älter", Text(aelter));
+            Assert.Equal(old, File.GetLastWriteTimeUtc(aelter));
+            Assert.Equal(-1, r.IndexOf(nameof(IFileSystem.DeleteFile), aelter));
+            Assert.Equal("Ziel neuer", Text(t.P("ziel/aelter.txt")));
+            Assert.False(File.Exists(neuer));
+            Assert.Equal("Quelle neuer", Text(t.P("ziel/neuer.txt")));
+            Assert.Empty(TempTree.PartFiles(t.P("ziel")));
+        }
+
         [Fact]
         public async Task Move_CrossVolume_SourceChangedAfterPlanning_NotDeleted()
         {
