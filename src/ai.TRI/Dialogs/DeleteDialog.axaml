@@ -1,0 +1,19 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.DeleteDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="560">
+  <!-- Rückfrage vor dem Löschen. Endgültig bzw. ohne Papierkorb: Standardknopf ist Abbrechen bzw. Nein -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="12">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" />
+      <TextBlock x:Name="MessageBlock" TextWrapping="Wrap" />
+      <CheckBox x:Name="DontAsk" Content="{l:Tr '_Nicht mehr fragen'}" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="DeleteButtonCtl" MinWidth="120" />
+        <Button x:Name="CancelButtonCtl" MinWidth="120" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>

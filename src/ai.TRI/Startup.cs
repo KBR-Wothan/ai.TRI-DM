@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Aitri.Platform.Windows;
+using Avalonia.Threading;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Programmstart: Einstellungsort bestimmen, Einstellungen, Sitzung, Tastenbelegung und Favoriten laden, Sprache setzen,
+    /// Plattform anlegen, Befehle registrieren, Tabs der Sitzung wiederherstellen. Der Besuchsverlauf kommt erst nach dem ersten
+    /// Bild (<see cref="AppRuntime.CompleteStartup"/>). Läuft auf dem UI-Thread, bevor das Fenster erscheint; auf einen Ordner der
+    /// Sitzung (z. B. ein hängendes Netzlaufwerk) wartet er nie.
+    /// </summary>
+    public static class Startup
+    {
+        /// <summary>Fortschritt der Aufträge erreicht die Oberfläche höchstens zehnmal je Sekunde.</summary>
+        static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
+
+        /// <param name="platform">Nur für Tests; null = die Plattform dieses Betriebssystems.</param>
+        /// <param name="readOnlySettings">
+        /// Einstellungen nur lesen (Selbsttest): derselbe Einstellungsort wie sonst, aber keine Einstellungsdatei wird geschrieben – auch
+        /// nicht beim Beenden oder für eine kaputte Datei (<see cref="SettingsPlace.CanSave"/> = false).
+        /// </param>
+        public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false)
+        {
+            string systemLanguage = L.Detect();
+            L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            SettingsPlace place = SettingsLocation.Resolve(exeDir, appData, CanWrite);
+            if (readOnlySettings) place = place with { CanSave = false };
+            var store = new SettingsStore(place);
+
+            AppSettings settings = Repair(store.Load<AppSettings>(SettingsStore.SettingsFile));
+            L.Init(settings.Language.Length > 0 ? settings.Language : systemLanguage);
+            string? warning = place.Warning;
+            if (warning != null && L.Current != systemLanguage)
+                warning = SettingsLocation.Resolve(exeDir, appData, CanWrite).Warning ?? warning;   // in der gewählten Sprache
+
+            SessionState session = Repair(store.Load<SessionState>(SettingsStore.SessionFile));
+            bool hasSession = File.Exists(Path.Combine(place.Dir, SettingsStore.SessionFile));
+            platform ??= CreatePlatform();
+            string home = Home(platform);
+            List<TabState> left = session.LeftTabs.Count > 0 ? session.LeftTabs : [new TabState()];
+            List<TabState> right = session.RightTabs.Count > 0 ? session.RightTabs : [new TabState()];
+
+            KeyMap keys = store.LoadKeys();
+            var favorites = new Favorites(platform.Fs.NameComparer)
+            {
+                Items = store.Load<Favorites>(SettingsStore.FavoritesFile).Items ?? new List<Favorite>(),
+            };
+            var commands = new CommandRegistry();
+            CoreCommands.Register(commands);
+            FileCommands.Register(commands);
+            var notices = new List<string>();
+            if (warning != null) notices.Add(warning);
+            // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
+            IReadOnlyList<string> restored = keys.EnsureReachable(commands.All.Where(d => !d.InPalette).Select(d => d.Id));
+            if (restored.Count > 0) notices.Add(Dialogs.KeyMapWindow.RestoredMessage(commands.All, restored));
+            var prompt = new UiJobPrompt(platform.Fs);
+            var services = new AppServices
+            {
+                Visits = new VisitStore(platform.Fs.NameComparer),
+                Favorites = favorites,
+                Keys = keys,
+                Settings = settings,
+                Queue = new JobQueue(prompt, ProgressInterval),
+            };
+
+            Action<Action> post = a => Dispatcher.UIThread.Post(a);
+            Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
+            CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt);
+        }
+
+        /// <summary>Zeit seit dem Start des Prozesses.</summary>
+        public static TimeSpan SinceProcessStart()
+        {
+            using var p = Process.GetCurrentProcess();
+            return DateTime.Now - p.StartTime;
+        }
+
+        // ---- Tabs der Sitzung ----
+
+        /// <summary>
+        /// Öffnet die gespeicherten Ordner ungeprüft – das Laden läuft im Hintergrund und zeigt selbst „wird gelesen“, „antwortet nicht“
+        /// oder den Fehler. Jede Seite lädt nur ihre eigenen Ordner.
+        /// </summary>
+        static Workspace Restore(IPlatform platform, SessionState s, List<TabState> left, List<TabState> right, string home, bool showHidden,
+            Action<Action> post)
+        {
+            // ändert die Ansichten nur hier auf dem UI-Thread, bevor ein Laden Ergebnisse liefert (die kommen über den Dispatcher)
+            var ws = new Workspace(platform, Unchecked(left[0], home), Unchecked(right[0], home), post);
+            for (int i = 1; i < left.Count; i++) ws.Left.NewTab(Unchecked(left[i], home));
+            for (int i = 1; i < right.Count; i++) ws.Right.NewTab(Unchecked(right[i], home));
+            Apply(ws.Left, left, s.LeftActive, showHidden);
+            Apply(ws.Right, right, s.RightActive, showHidden);
+            ws.ActiveSide = s.ActiveSide == Side.Right ? Side.Right : Side.Left;
+            return ws;
+        }
+
+        static void Apply(PanelSide side, List<TabState> states, int active, bool showHidden)
+        {
+            for (int i = 0; i < side.Tabs.Count; i++)
+            {
+                DirectoryView v = side.Tabs[i].View;
+                TabState st = states[i];
+                if (Enum.IsDefined(st.Sort))
+                {
+                    if (v.Sort != st.Sort) v.SetSort(st.Sort);
+                    if (v.Descending != st.Descending) v.SetSort(st.Sort);   // gleicher Schlüssel kehrt die Richtung um
+                }
+                v.ShowHidden = showHidden;
+            }
+            side.ActiveIndex = Math.Clamp(active, 0, side.Tabs.Count - 1);
+        }
+
+        static string Unchecked(TabState t, string home) => string.IsNullOrWhiteSpace(t.Path) ? home : FsPath.Normalize(FsPath.AnchorDrive(t.Path));
+
+        /// <summary>
+        /// Prüft die gespeicherten Ordner auf dem Thread-Pool (<see cref="TabState.Resolve"/>; ein Netzlaufwerk kann lange hängen). Gibt es
+        /// einen nicht mehr, wechselt sein Tab über den Dispatcher zum nächsten vorhandenen Elternordner (sonst ins Benutzerverzeichnis) –
+        /// nur, wenn der Tab bis dahin nichts angezeigt hat und noch auf dem gespeicherten Ordner steht (der Nutzer hat ihn nicht schon
+        /// woandershin geschickt).
+        /// </summary>
+        static void CorrectMissingFolders(IFileSystem fs, Workspace ws, List<TabState> left, List<TabState> right, string home, Action<Action> post)
+        {
+            foreach ((PanelSide side, List<TabState> states) in new[] { (ws.Left, left), (ws.Right, right) })
+            {
+                for (int i = 0; i < states.Count; i++)
+                {
+                    PanelTab tab = side.Tabs[i];
+                    TabState state = states[i];
+                    string opened = tab.Path;
+                    _ = Task.Run(() =>
+                    {
+                        string target;
+                        try { target = state.Resolve(p => DirExists(fs, p), home); }
+                        catch (Exception ex)
+                        {
+                            // ungewöhnlicher Pfad: das Laden des Tabs zeigt den Fehler
+                            Trace.TraceError("Startup: Prüfung von " + opened + " warf " + ex.GetType().Name + ": " + ex.Message);
+                            return;
+                        }
+                        if (fs.NameComparer.Equals(target, opened)) return;
+                        post(() =>
+                        {
+                            if (tab.History.Count == 0 && fs.NameComparer.Equals(tab.Path, opened)) _ = tab.NavigateAsync(target);
+                        });
+                    });
+                }
+            }
+        }
+
+        static bool DirExists(IFileSystem fs, string path)
+        {
+            try { return fs.Stat(path) is { IsDir: true }; }
+            catch (FsException) { return true; }   // nicht lesbar heißt nicht "weg": das Laden zeigt den eigentlichen Fehler
+        }
+
+        // ---- Hilfen ----
+
+        /// <summary>Kann im Ordner gespeichert werden? Legt ihn bei Bedarf an und schreibt eine Probedatei, die sich beim Schließen selbst löscht.</summary>
+        static bool CanWrite(string dir)
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string probe = Path.Combine(dir, Path.GetRandomFileName());
+                using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        /// <summary>Die Plattform dieses Betriebssystems.</summary>
+        internal static IPlatform CreatePlatform()
+        {
+            if (OperatingSystem.IsWindows()) return new WindowsPlatform();
+            throw new PlatformNotSupportedException(L.T("Dieses Betriebssystem wird noch nicht unterstützt."));
+        }
+
+        static string Home(IPlatform platform)
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!string.IsNullOrEmpty(home)) return home;
+            var drives = platform.Fs.Drives();
+            return drives.Count > 0 ? drives[0].Root : "";
+        }
+
+        /// <summary>Werte, die in einer von Hand bearbeiteten Datei null sein können, wieder auf die Vorgaben setzen.</summary>
+        static AppSettings Repair(AppSettings s)
+        {
+            var d = new AppSettings();
+            s.Language ??= d.Language;
+            s.FontFamily ??= d.FontFamily;
+            s.Columns ??= d.Columns;
+            s.Copy ??= d.Copy;
+            return s;
+        }
+
+        static SessionState Repair(SessionState s)
+        {
+            var d = new SessionState();
+            s.LeftTabs = (s.LeftTabs ?? d.LeftTabs).Where(t => t != null).ToList();
+            s.RightTabs = (s.RightTabs ?? d.RightTabs).Where(t => t != null).ToList();
+            s.ColumnWidths ??= d.ColumnWidths;
+            s.Area ??= d.Area;
+            return s;
+        }
+    }
+}

@@ -1,0 +1,100 @@
+# Third-party notices
+
+ai.TRI DATAmanager ships the following third-party libraries in its program folder (`ai.TRI`). The license of each package was
+taken from its NuGet package metadata (`license` element of the `.nuspec`, or the license file in the package). The .NET runtime
+itself is not shipped (the program is framework-dependent).
+
+Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`,
+`Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, `LICENSE`, `README.md`, this file) or named in
+this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
+`Avalonia.BuildServices`, and the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp.
+
+| Package (version) | Files in the program folder | License | Copyright | Source |
+|---|---|---|---|---|
+| Avalonia (12.2.1) | Avalonia.dll, Avalonia.Base.dll, Avalonia.Controls.dll, Avalonia.DesignerSupport.dll, Avalonia.Dialogs.dll, Avalonia.Markup.dll, Avalonia.Markup.Xaml.dll, Avalonia.Metal.dll, Avalonia.MicroCom.dll, Avalonia.OpenGL.dll, Avalonia.Vulkan.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Desktop (12.2.1) | Avalonia.Desktop.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Win32 (12.2.1) | Avalonia.Win32.dll, Avalonia.Win32.Automation.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Skia (12.2.1) | Avalonia.Skia.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.HarfBuzz (12.2.1) | Avalonia.HarfBuzz.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Themes.Fluent (12.2.1) | Avalonia.Themes.Fluent.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Native (12.2.1) | Avalonia.Native.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.X11 (12.2.1) | Avalonia.X11.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.FreeDesktop (12.2.1) | Avalonia.FreeDesktop.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.FreeDesktop.AtSpi (12.2.1) | Avalonia.FreeDesktop.AtSpi.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Remote.Protocol (12.2.1) | Avalonia.Remote.Protocol.dll | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Angle.Windows.Natives (2.1.27548.20260419) | av_libglesv2.dll (ANGLE) | BSD-3-Clause (ANGLE license, see below) | Copyright 2018 The ANGLE Project Authors | https://github.com/AvaloniaUI/angle |
+| SkiaSharp (3.119.4) | SkiaSharp.dll | MIT | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation | https://github.com/mono/SkiaSharp |
+| SkiaSharp.NativeAssets.Win32 (3.119.4) | libSkiaSharp.dll | MIT; contains Skia (BSD-3-Clause) and further components, see `licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation | https://github.com/mono/SkiaSharp |
+| HarfBuzzSharp (8.3.1.3) | HarfBuzzSharp.dll | MIT | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation | https://github.com/mono/SkiaSharp |
+| HarfBuzzSharp.NativeAssets.Win32 (8.3.1.3) | libHarfBuzzSharp.dll | MIT; contains HarfBuzz ("Old MIT"), see `licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation | https://github.com/mono/SkiaSharp |
+| MicroCom.Runtime (0.11.7) | MicroCom.Runtime.dll | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
+| Tmds.DBus.Protocol (0.94.1) | Tmds.DBus.Protocol.dll | MIT | Copyright Tom Deseyn | https://github.com/tmds/Tmds.DBus |
+
+The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
+libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and
+`HarfBuzzSharp.NativeAssets.Win32` (both packages carry the same file), are reproduced unchanged in
+[`licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt`](licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt), which is
+also part of the program folder.
+
+## MIT License
+
+Applies to the packages marked "MIT" above, each with its own copyright line from the table.
+
+```
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## ANGLE (av_libglesv2.dll)
+
+License file of the package `Avalonia.Angle.Windows.Natives` 2.1.27548.20260419:
+
+```
+// Copyright 2018 The ANGLE Project Authors.
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+//     Redistributions of source code must retain the above copyright
+//     notice, this list of conditions and the following disclaimer.
+//
+//     Redistributions in binary form must reproduce the above
+//     copyright notice, this list of conditions and the following
+//     disclaimer in the documentation and/or other materials provided
+//     with the distribution.
+//
+//     Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+//     Ltd., nor the names of their contributors may be used to endorse
+//     or promote products derived from this software without specific
+//     prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+// FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+// COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+// INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+// BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+// LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+// ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
+```

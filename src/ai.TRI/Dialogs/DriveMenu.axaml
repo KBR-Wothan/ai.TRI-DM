@@ -1,0 +1,12 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.DriveMenu"
+           Focusable="True" HorizontalAlignment="Left" VerticalAlignment="Top"
+           AutomationProperties.Name="{l:Tr 'Laufwerk wählen'}">
+  <!-- am Panel verankert (Lage setzt das Hauptfenster): Laufwerke, Netzlaufwerke, Favoriten -->
+  <Border Classes="overlay" Padding="4">
+    <d:PickList x:Name="List" />
+  </Border>
+</d:Overlay>

@@ -1,0 +1,40 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.ConflictDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="640">
+  <!-- Rückfrage eines Auftrags: das Ziel gibt es schon. Titel = Auftrag; beide Seiten mit Größe und Datum, die neuere hervorgehoben -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+        <TextBlock Classes="muted" Text="{l:Tr 'Quelle:'}" />
+        <TextBlock x:Name="SourcePath" Grid.Column="1" TextTrimming="PathSegmentEllipsis" />
+        <TextBlock x:Name="SourceSize" Grid.Column="2" HorizontalAlignment="Right" />
+        <TextBlock x:Name="SourceDate" Grid.Column="3" />
+        <TextBlock x:Name="SourceNewer" Grid.Column="4" Classes="newer" Text="{l:Tr 'neuer'}" IsVisible="False" />
+        <TextBlock Grid.Row="1" Classes="muted" Text="{l:Tr 'Ziel:'}" />
+        <TextBlock x:Name="TargetPath" Grid.Row="1" Grid.Column="1" TextTrimming="PathSegmentEllipsis" />
+        <TextBlock x:Name="TargetSize" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
+        <TextBlock x:Name="TargetDate" Grid.Row="1" Grid.Column="3" />
+        <TextBlock x:Name="TargetNewer" Grid.Row="1" Grid.Column="4" Classes="newer" Text="{l:Tr 'neuer'}" IsVisible="False" />
+      </Grid>
+      <TextBlock x:Name="Warning" Classes="warning" TextWrapping="Wrap" Text="{l:Tr 'Überschreiben lässt sich nicht rückgängig machen.'}" />
+      <CheckBox x:Name="ForAll" Content="{l:Tr 'Für _alle weiteren dieses Auftrags'}" />
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Button x:Name="RenameButtonCtl" MinWidth="120" Content="{l:Tr 'Umbenennen (_R)'}" />
+        <TextBox x:Name="NewName" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Neuer Name'}" />
+      </Grid>
+      <TextBlock x:Name="NameError" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="OverwriteButtonCtl" MinWidth="120" Content="{l:Tr 'Überschreiben (_O)'}" />
+        <Button x:Name="NewerButtonCtl" MinWidth="120" Content="{l:Tr '_Nur wenn neuer'}" />
+        <Button x:Name="SkipButtonCtl" MinWidth="120" IsDefault="True" Content="{l:Tr 'Über_springen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: überspringen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

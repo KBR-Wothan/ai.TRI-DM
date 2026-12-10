@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Aitri.Dialogs.ConfirmDialog"
+        SizeToContent="WidthAndHeight"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AitriWindowBackground}">
+  <StackPanel Margin="20" Spacing="20" MaxWidth="480">
+    <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="{DynamicResource AitriForeground}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="YesButton" Click="OnYes" />
+      <Button x:Name="NoButton" Click="OnNo" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>
