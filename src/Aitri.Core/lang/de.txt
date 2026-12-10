@@ -608,3 +608,4 @@
 618	Benutzer
 619	Überschreiben lässt sich nicht rückgängig machen
 620	Rückgängig konnte nicht aufgezeichnet werden: {0}
+621	yyyyMMdd-HHmmss

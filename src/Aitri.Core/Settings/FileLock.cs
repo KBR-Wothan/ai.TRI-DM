@@ -27,7 +27,7 @@ namespace Aitri
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     if (sw.Elapsed >= timeout)
-                        throw new IOException("Sperre nicht erhalten: " + lockPath, e);
+                        throw new IOException(L.T("Sperre nicht erhalten: ") + lockPath, e);   // kann angezeigt werden: übersetzt
                 }
                 Thread.Sleep(RetryMs / 5 + Random.Shared.Next(RetryMs - RetryMs / 5 + 1));   // 5–25 ms Jitter gegen Unfairness
             }

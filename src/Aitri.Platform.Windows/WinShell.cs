@@ -34,14 +34,19 @@ namespace Aitri.Platform.Windows
 
         /// <summary>
         /// Aufruf eines externen Programms: mit Ordner angegeben direkt (kein Umweg über die Shell, kein zusätzliches Fenster), nur als
-        /// Name über die Shell, die es dann auch unter "App Paths" findet.
+        /// Name über die Shell, die es dann auch unter "App Paths" findet. Umschließende Leerzeichen und Anführungszeichen (etwa aus
+        /// einer kopierten Befehlszeile) gehören nicht zum Programmpfad.
         /// </summary>
         internal static ProcessStartInfo BuildOpenWith(string program, string arguments, string path, string workingDir)
-            => new(program, BuildArguments(arguments, path))
+        {
+            program = program.Trim();
+            if (program.Length >= 2 && program[0] == '"' && program[^1] == '"') program = program[1..^1].Trim();
+            return new ProcessStartInfo(program, BuildArguments(arguments, path))
             {
                 UseShellExecute = !Path.IsPathFullyQualified(program),
                 WorkingDirectory = workingDir,
             };
+        }
 
         static readonly System.Text.RegularExpressions.Regex PathPlaceholder = new("\"%1\"|%1");
 

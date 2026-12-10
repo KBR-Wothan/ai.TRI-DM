@@ -119,28 +119,136 @@ namespace Aitri.Platform.Windows.Tests
         }
 
         [Fact]
-        public void Restore_SamePathRecycledTwice_TakesYoungest_AndOnlyAfterTheTime()
+        public void Restore_SamePathRecycledTwice_TakesOldestAfterTheTime()
         {
             using var t = new TempDir();
             string f = t.P(NewName());
             try
             {
-                File.WriteAllText(f, "1");
+                File.WriteAllText(f, "eigene Fassung");
                 DateTime first = DateTime.UtcNow;
                 Assert.Empty(shell.Recycle(new[] { f }));
                 Thread.Sleep(50);
-                File.WriteAllText(f, "2");
+                // später neu angelegt und wieder gelöscht (z. B. im Explorer): eine fremde Fassung mit gleichem Originalpfad
+                File.WriteAllText(f, "spätere Fassung");
                 Assert.Empty(shell.Recycle(new[] { f }));
 
                 // gelöscht vor dem Zeitpunkt (mehr als 5 s Spielraum): zählt nicht
                 Assert.Equal(FsError.NotFound, shell.RestoreFromRecycleBin(f, DateTime.UtcNow.AddSeconds(30))?.Error);
-                // innerhalb des Spielraums (z. B. Uhr des Aufrufers etwas voraus): das jüngste
-                Assert.Null(shell.RestoreFromRecycleBin(f, DateTime.UtcNow.AddSeconds(3)));
-                Assert.Equal("2", File.ReadAllText(f));
-
-                File.Delete(f);
+                // Rückgängig holt die eigene, also die älteste nach dem Zeitpunkt – nicht die spätere
                 Assert.Null(shell.RestoreFromRecycleBin(f, first));
-                Assert.Equal("1", File.ReadAllText(f));
+                Assert.Equal("eigene Fassung", File.ReadAllText(f));
+
+                // innerhalb des Spielraums (Uhr des Aufrufers etwas voraus) zählt auch die spätere
+                File.Delete(f);
+                Assert.Null(shell.RestoreFromRecycleBin(f, DateTime.UtcNow.AddSeconds(3)));
+                Assert.Equal("spätere Fassung", File.ReadAllText(f));
+            }
+            finally { Purge(f); }
+        }
+
+        [Fact]
+        public void Threshold_FiveSecondsEarlier_LocalTimeConvertedToUtc()
+        {
+            var utc = new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
+            Assert.Equal(utc.AddSeconds(-5), WinRecycleBin.Threshold(utc));
+            Assert.Equal(utc.AddSeconds(-5), WinRecycleBin.Threshold(utc.ToLocalTime()));
+            Assert.Equal(DateTime.MinValue, WinRecycleBin.Threshold(DateTime.MinValue));   // kein Überlauf
+            Assert.Equal(DateTime.MinValue, WinRecycleBin.Threshold(DateTime.MinValue.AddSeconds(3)));
+        }
+
+        [Fact]
+        public void Restore_LocalTime_FindsItem()
+        {
+            using var t = new TempDir();
+            string f = t.P(NewName());
+            try
+            {
+                File.WriteAllText(f, "x");
+                DateTime before = DateTime.Now;   // Ortszeit
+                Assert.Empty(shell.Recycle(new[] { f }));
+                Assert.Null(shell.RestoreFromRecycleBin(f, before));
+                Assert.Equal("x", File.ReadAllText(f));
+            }
+            finally { Purge(f); }
+        }
+
+        // Das Suchmuster nach Endung muss auch Ordner mit Punkt im Namen, lange Endungen und Großschreibung treffen
+        [Theory]
+        [InlineData(".alt", true)]
+        [InlineData(".eineSehrLangeEndung2026", false)]
+        [InlineData(".TXT", false)]
+        public void Restore_NameWithExtension_FoundByPattern(string ext, bool folder)
+        {
+            using var t = new TempDir();
+            string p = t.P(NewName(ext));
+            try
+            {
+                if (folder) { Directory.CreateDirectory(p); File.WriteAllText(Path.Combine(p, "a.txt"), "a"); }
+                else File.WriteAllText(p, "x");
+                DateTime before = DateTime.UtcNow;
+                Assert.Empty(shell.Recycle(new[] { p }));
+                Assert.Null(shell.RestoreFromRecycleBin(p.Substring(0, p.Length - ext.Length) + ext.ToLowerInvariant(), before));
+                Assert.True(folder ? File.Exists(Path.Combine(p, "a.txt")) : File.Exists(p));
+                // zurück unter dem Originalnamen (Schreibweise aus dem Papierkorb, nicht aus der Anfrage)
+                Assert.Equal(Path.GetFileName(p), Path.GetFileName(Assert.Single(Directory.GetFileSystemEntries(t.Path))));
+            }
+            finally { Purge(p); }
+        }
+
+        // Nur die $I-Dateien mit der Endung des gesuchten Namens werden gelesen; ohne Endung nur die ohne
+        [Theory]
+        [InlineData(@"C:\a\bericht.pdf", "$I*.pdf")]
+        [InlineData(@"C:\a\archiv.tar.gz", "$I*.gz")]
+        [InlineData(@"C:\a\Ordner", "$I*")]
+        [InlineData(@"C:\a\.gitignore", "$I*.gitignore")]
+        public void InfoPattern_UsesExtensionOfName(string path, string expected)
+            => Assert.Equal(expected, WinRecycleBin.InfoPattern(path));
+
+        [Fact]
+        public void Restore_MoveFails_CreatedParentsRemoved_ItemStaysInBin()
+        {
+            using var t = new TempDir();
+            string top = t.P("neu");
+            string f = Path.Combine(top, "tief", NewName());
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+                File.WriteAllText(f, "x");
+                DateTime before = DateTime.UtcNow;
+                Assert.Empty(shell.Recycle(new[] { f }));
+                Directory.Delete(top, true);   // der Ordner, in dem es lag, ist inzwischen weg
+
+                var found = WinRecycleBin.Find(f, before);
+                Assert.NotNull(found);
+                RecycleFailure? r;
+                // Element im Papierkorb ohne Löschfreigabe geöffnet: Zurückverschieben scheitert
+                using (new FileStream(found!.Value.Data, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    r = shell.RestoreFromRecycleBin(f, before);
+                Assert.Equal(FsError.InUse, r?.Error);
+                Assert.False(Directory.Exists(top));   // selbst angelegte Ordner wieder entfernt
+
+                // liegt weiter im Papierkorb: jetzt kommt es zurück, samt Ordnern
+                Assert.Null(shell.RestoreFromRecycleBin(f, before));
+                Assert.Equal("x", File.ReadAllText(f));
+            }
+            finally { Purge(f); }
+        }
+
+        [Fact]
+        public void Restore_MoveFails_ExistingParentKept()
+        {
+            using var t = new TempDir();
+            string f = t.P(NewName());
+            try
+            {
+                File.WriteAllText(f, "x");
+                DateTime before = DateTime.UtcNow;
+                Assert.Empty(shell.Recycle(new[] { f }));
+                var found = WinRecycleBin.Find(f, before);
+                using (new FileStream(found!.Value.Data, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    Assert.Equal(FsError.InUse, shell.RestoreFromRecycleBin(f, before)?.Error);
+                Assert.True(Directory.Exists(t.Path));   // vorhandener (leerer) Ordner bleibt
             }
             finally { Purge(f); }
         }
