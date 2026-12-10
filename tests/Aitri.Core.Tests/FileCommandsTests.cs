@@ -172,7 +172,7 @@ namespace Aitri.Core.Tests
             var recent = journal.Recent();
             Assert.Equal(new[] { UndoStepKind.Created, UndoStepKind.Created, UndoStepKind.Copied, UndoStepKind.Moved, UndoStepKind.Recycled },
                 recent.Reverse().Select(x => Assert.Single(x.Action.Steps).Kind));
-            Assert.All(recent, x => Assert.Equal(L.T("Benutzer"), x.Action.Origin));
+            Assert.All(recent, x => Assert.Equal(UndoRecorder.UserOrigin, x.Action.Origin));
             Assert.Empty(e.Ui.Notes);
         }
 

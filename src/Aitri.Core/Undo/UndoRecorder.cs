@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 
 namespace Aitri
@@ -12,6 +13,12 @@ namespace Aitri
     /// </summary>
     public sealed class UndoRecorder
     {
+        /// <summary>
+        /// Herkunft der Aktionen, die der Nutzer selbst auslöst – ein fester Schlüssel im Journal, nicht übersetzt (andere Herkünfte sind z. B.
+        /// Jobnamen). Für die Anzeige: <see cref="DisplayOrigin"/>.
+        /// </summary>
+        public const string UserOrigin = "user";
+
         readonly object _lock = new();
         readonly UndoJournal? _journal;
         readonly string _title;
@@ -26,13 +33,10 @@ namespace Aitri
             _origin = origin;
         }
 
-        /// <summary>Herkunft der Aktionen, die der Nutzer selbst auslöst (übersetzt).</summary>
-        public static string UserOrigin => L.T("Benutzer");
+        /// <summary>Herkunft einer Aktion zum Anzeigen: <see cref="UserOrigin"/> übersetzt („Benutzer“), alles andere unverändert.</summary>
+        public static string DisplayOrigin(string origin) => origin == UserOrigin ? L.T("Benutzer") : origin;
 
-        /// <summary>Übersetzte Meldung, wenn <see cref="Commit"/> das Journal nicht schreiben konnte; sonst null.</summary>
-        public string? Failure { get; private set; }
-
-        /// <summary>Fügt einen Schritt hinzu (threadsicher). Ohne Journal oder nach <see cref="Commit"/>: wirkungslos.</summary>
+        /// <summary>Fügt einen Schritt hinzu (threadsicher). Ohne Journal oder nach <see cref="Commit()"/>: wirkungslos.</summary>
         public void Add(UndoStep s)
         {
             if (_journal == null) return;
@@ -46,12 +50,15 @@ namespace Aitri
             lock (_lock) _overwritten = true;
         }
 
+        /// <summary>Wie <see cref="Commit(Action{string}?)"/>; ein Scheitern wird nur protokolliert (Trace).</summary>
+        public void Commit() => Commit(null);
+
         /// <summary>
         /// Schreibt die Aktion, wenn es Schritte gibt; nur der erste Aufruf wirkt. Wirft nicht: lässt sich das Journal nicht schreiben
-        /// (Sperre, Datenträger, Rechte), steht der Grund in <see cref="Failure"/> – die Dateioperation selbst ist dann trotzdem erledigt.
-        /// Greift auf das Dateisystem zu – nicht auf dem UI-Thread aufrufen.
+        /// (Sperre, Datenträger, Rechte), bekommt <paramref name="failed"/> die übersetzte Meldung „Rückgängig konnte nicht aufgezeichnet
+        /// werden“ – die Dateioperation selbst ist trotzdem erledigt. Greift auf das Dateisystem zu – nicht auf dem UI-Thread aufrufen.
         /// </summary>
-        public void Commit()
+        public void Commit(Action<string>? failed)
         {
             UndoAction action;
             lock (_lock)
@@ -68,9 +75,13 @@ namespace Aitri
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                Failure = L.F("Rückgängig konnte nicht aufgezeichnet werden: {0}", e.Message);
+                Trace.TraceWarning("UndoRecorder: " + e.GetType().Name + ": " + e.Message);
+                failed?.Invoke(L.F("Rückgängig konnte nicht aufgezeichnet werden: {0}", e.Message));
             }
         }
+
+        /// <summary>Schreibt die Aktion eines Auftrags; ein Scheitern wird zum Issue des Auftrags (bei <paramref name="issuePath"/>).</summary>
+        internal void Commit(Job job, string issuePath) => Commit(m => job.AddIssue(new JobIssue(issuePath, m)));
 
         /// <summary>
         /// Schritt für einen Eintrag, den es am Zielort <paramref name="to"/> jetzt gibt, mit dessen Stempel. Ist er schon wieder weg, gibt es

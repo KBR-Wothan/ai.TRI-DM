@@ -61,8 +61,7 @@ namespace Aitri
             {
                 // auch nach Abbruch oder Fehler: was bis dahin verschoben ist
                 mover.Record();
-                undo.Commit();
-                if (undo.Failure != null) AddIssue(new JobIssue(Request.TargetDir, undo.Failure));
+                undo.Commit(this, Request.TargetDir);
             }
         }
 
