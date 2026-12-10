@@ -123,7 +123,7 @@ Zur Kenntnis, kein Fehler dieses Stands:
   UI-Thread. Bei vielen Dateien von einem langsamen oder getrennten Netzlaufwerk kann das Fenster kurz stehen.
 - **Herausziehen in den Explorer** bietet Kopieren *und* Verschieben an (Standard von Windows). Mit Umschalt oder auf demselben
   Laufwerk verschiebt der Explorer – die Datei ist dann aus dem Panel-Ordner weg (nicht verloren).
-- Nicht enthalten (spätere Stände): KI-Funktionen (Stand 2), Belegeingang (Stand 3), Suche, flache Ansicht, Ordnervergleich
-  (Stand 4), Terminal-hier-Befehl, Verknüpfungen, zip (Stand 5); außerdem Betrachter (F3), Bearbeiten (F4), Rückgängig,
-  Mehrfach-Umbenennen, Eigenschaften, Explorer-Kontextmenü, Ordnergrößen.
+- Nicht enthalten (spätere Stände): Rückgängig, Mehrfach-Umbenennen, Betrachter (F3), Schnellansicht, Bearbeiten (F4) und
+  KI-Funktionen (Stand 2), Belegeingang (Stand 3), Suche, flache Ansicht, Ordnervergleich (Stand 4), zip, Ordnergrößen,
+  Prüfsummen, Terminal-hier-Befehl, Explorer-Kontextmenü, Eigenschaften und Verknüpfungen (Stand 5).
 - Das Programm ist nicht signiert („unbekannter Herausgeber“).
