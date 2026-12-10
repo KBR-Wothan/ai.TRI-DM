@@ -14,7 +14,7 @@
     <Product>CSS ArchiveManager</Product>
     <AssemblyTitle>CSS ArchiveManager</AssemblyTitle>
     <!-- Einzige Quelle der Versionsnummer: Titelleiste und Info-Fenster lesen sie aus der exe -->
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <Authors>cyberknud</Authors>
     <!-- Veröffentlichen als eine exe; braucht die .NET 10 Desktop Runtime -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

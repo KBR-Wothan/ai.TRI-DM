@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace ToxArchiv
 {
@@ -17,7 +16,7 @@ namespace ToxArchiv
         public string FailAfter;
     }
 
-    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable }
+    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
 
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
@@ -30,8 +29,15 @@ namespace ToxArchiv
         public List<string> Errors = new List<string>();
         /// <summary>Probelauf: geplante Änderungen ("+ " neu, "* " geändert, "- " gelöscht).</summary>
         public List<string> Planned = new List<string>();
+        /// <summary>Spiegel, Abgleichlauf: Dateien, die am Ziel vom letzten Stand abwichen (dort geändert, gelöscht oder
+        /// hinzugefügt) und auf den Stand der Quelle gebracht wurden – Anzahl und Pfade ("&lt;Quellname&gt;/…").</summary>
+        public int Corrected;
+        public List<string> CorrectedRels = new List<string>();
         public bool Full, DryRun;
         public RunResult Result;
+        /// <summary>Der Lauf wurde abgebrochen (Ergebnis Failed mit „Abgebrochen.“): gefahrlos, der nächste Lauf setzt fort –
+        /// die Oberfläche zeigt das nicht als Fehler.</summary>
+        public bool Cancelled;
     }
 
     /// <summary>Feste, sprachunabhängige Ordnernamen im Ziel.</summary>
@@ -41,15 +47,32 @@ namespace ToxArchiv
         public const string States = "staende", Moved = "verschoben", Readme = "LIESMICH.txt", Logs = "protokolle";
         /// <summary>In _archivemanager: zu welchem Job der Zielordner gehört.</summary>
         public const string JobMarker = "job.txt";
+        /// <summary>Spiegel: die einzige Verwaltungsdatei, direkt im Zielordner (Bindung, Stempel, Lesetext).</summary>
+        public const string MirrorMarker = "_ArchiveManager-Spiegel.txt";
     }
 
-    /// <summary>Führt einen Sicherungslauf ins normale Format aus (aktuell / versionen / _archivemanager).</summary>
+    /// <summary>
+    /// Führt einen Sicherungslauf ins normale Format aus (aktuell / versionen / _archivemanager); Ziele mit der Ablageart
+    /// „Spiegel“ übergibt Run nach der gemeinsamen Prüfung (Sperre, Anmeldung, Check) an MirrorRunner. Jeder Zugriff aufs Ziel
+    /// geht über TargetFs (rclone) – für lokale, Netz- und Cloud-Ziele gleich; Pfade am Ziel sind relativ zur Zielwurzel,
+    /// mit '/'. Der lokale Zustand je Auftrag und Ziel (letzter.tsv.gz, offen.tsv, abgleich.txt, lauf.lock) liegt im
+    /// Datenordner. Größe und Zeit am Ziel werden je Teilbaum bzw. je Dateiliste gebündelt geholt, nie je Datei.
+    ///
+    /// Grenze von TargetFs: Fehlt die Zielwurzel oder ist sie gerade nicht erreichbar (z. B. Netzfreigabe mitten im Lauf
+    /// weg), liefern Stat und List „leer“ statt eines Fehlers. Der Lauf prüft das Ziel deshalb vorher mit Check und
+    /// leitet aus „fehlt am Ziel“ nie eine Löschung oder ein Verwerfen ab: Fehlt eine Fassung, wird sie nicht versioniert
+    /// (Warnung) bzw. nicht in den Stand aufgenommen, und der nächste Lauf versucht es erneut. Gelöscht wird am Ziel nur,
+    /// was eine Abfrage dort vorgefunden hat.
+    /// </summary>
     public static class BackupRunner
     {
-        const string LastFile = "letzter.tsv.gz", OpenFile = "offen.tsv", ListFile = "liste.txt";
+        // Was MirrorRunner (MirrorRun.cs) mitbenutzt, ist internal.
+        internal const string LastFile = "letzter.tsv.gz", ListFile = "liste.txt";
+        const string OpenFile = "offen.tsv";
         // FullMark: Stempel eines begonnenen, noch nicht abgeschlossenen Abgleichlaufs
-        const string FullMark = "abgleich.txt", FilterFile = "filter.txt", LockFile = "lauf.lock";
-        const string StampFormat = "yyyy-MM-dd_HHmmss";
+        internal const string FullMark = "abgleich.txt", FilterFile = "filter.txt";
+        const string LockFile = "lauf.lock";
+        internal const string StampFormat = "yyyy-MM-dd_HHmmss";
         // Erste Zeile von _archivemanager/job.txt (Format, Version)
         const string JobMarkerHeader = "#CSAM-JOB 1";
 
@@ -94,13 +117,22 @@ namespace ToxArchiv
 "\r\n" +
 "Please do not change anything in this folder by hand.\r\n";
 
-        /// <summary>Schwerer Fehler: Lauf endet mit Failed, nichts wird abgeschlossen.</summary>
-        sealed class RunFailed : Exception
+        /// <summary>Schwerer Fehler: Lauf endet, nichts wird abgeschlossen. Problem: von rclone erkannte Fehlerart, sie
+        /// bestimmt das Ergebnis (Anmeldung abgelaufen, Speicher voll …); None = Failed.</summary>
+        internal sealed class RunFailed : Exception
         {
-            public RunFailed(string msg) : base(msg) { }
+            public RcloneProblem Problem { get; }
+            /// <summary>Der rclone-Aufruf, an dem der Lauf scheiterte (aus Call), sonst null – z. B. für die Aktionen, die
+            /// rclone bis zum Fehler schon ausgeführt hat.</summary>
+            public RcloneResult Result { get; }
+            public RunFailed(string msg, RcloneProblem problem = RcloneProblem.None, RcloneResult result = null) : base(msg)
+            {
+                Problem = problem;
+                Result = result;
+            }
         }
 
-        sealed class Source
+        internal sealed class Source
         {
             public string Root, Name;
             public bool Readable;
@@ -109,7 +141,7 @@ namespace ToxArchiv
         }
 
         // Ergebnis des Einlesens aller Quellen
-        sealed class Scanned
+        internal sealed class Scanned
         {
             public ExcludeRules Rules;
             public List<Source> Sources = new List<Source>();
@@ -121,7 +153,97 @@ namespace ToxArchiv
             public int Skipped;
         }
 
+        // Das Ziel eines Laufs: Zugriff über TargetFs, rclone für Übertragungen, Warnungen zu doppelten Namen.
+        internal sealed class Dest
+        {
+            public readonly TargetFs Fs;
+            public readonly Rclone Rc;
+            public readonly TargetKind Kind;
+            readonly RunReport rep;
+            readonly HashSet<string> dups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<string> stands;
+
+            public Dest(TargetFs fs, Rclone rc, TargetKind kind, RunReport rep)
+            {
+                Fs = fs;
+                Rc = rc;
+                Kind = kind;
+                this.rep = rep;
+            }
+
+            // Einträge in relDir (ein rclone-Aufruf; fehlt der Ordner: leer)
+            public Dictionary<string, TargetEntry> List(string relDir, bool recursive)
+            {
+                var m = Fs.List(relDir, recursive);
+                Dups(relDir);
+                return m;
+            }
+
+            // Größe und Zeit der genannten Dateien unter relDir (ein rclone-Aufruf; fehlende fehlen, Ordner ebenso)
+            public Dictionary<string, TargetEntry> Stat(string relDir, IEnumerable<string> rels)
+            {
+                var m = Fs.Stat(relDir, rels);
+                Dups(relDir);
+                return m;
+            }
+
+            // Wie Stat, dieselben Dateien in mehreren Ordnern auf einmal (ein rclone-Aufruf); je Ordner ein Ergebnis
+            public Dictionary<string, TargetEntry>[] StatIn(string[] dirs, List<string> rels)
+            {
+                var all = new List<string>();
+                foreach (var dir in dirs) foreach (var r in rels) all.Add(dir + "/" + r);
+                var m = Stat("", all);
+                var res = new Dictionary<string, TargetEntry>[dirs.Length];
+                for (int i = 0; i < dirs.Length; i++)
+                {
+                    res[i] = new Dictionary<string, TargetEntry>(StringComparer.OrdinalIgnoreCase);
+                    string pre = dirs[i] + "/";
+                    foreach (var kv in m)
+                        if (kv.Key.StartsWith(pre, StringComparison.OrdinalIgnoreCase)) res[i][kv.Key.Substring(pre.Length)] = kv.Value;
+                }
+                return res;
+            }
+
+            // Doppelte Namen am Ziel (nur durch Eingriffe von Hand, z. B. bei Google Drive): Warnung, es gilt der erste
+            // Eintrag, der Lauf geht weiter.
+            void Dups(string relDir)
+            {
+                foreach (var d in Fs.Duplicates)
+                {
+                    string rel = relDir.Length == 0 ? d : relDir + "/" + d;
+                    if (dups.Add(rel)) rep.Warnings.Add(L.F("Am Ziel gibt es diesen Namen mehrfach: {0}", rel));
+                }
+            }
+
+            // Stempel der Stände im Ziel (_archivemanager/staende), aufsteigend. Einmal je Lauf aufgelistet: Seinen
+            // eigenen Stand schreibt der Lauf erst ganz am Ende (Finish).
+            public List<string> Stands()
+            {
+                if (stands != null) return stands;
+                var l = new List<string>();
+                foreach (var kv in List(TargetLayout.Meta + "/" + TargetLayout.States, false))
+                {
+                    if (kv.Value.IsDir) continue;
+                    string n = kv.Key;
+                    DateTime dt;
+                    if (n.EndsWith(".tsv.gz", StringComparison.OrdinalIgnoreCase)
+                        && DateTime.TryParseExact(n.Substring(0, n.Length - 7), StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                        l.Add(n.Substring(0, n.Length - 7));
+                }
+                l.Sort(StringComparer.Ordinal);
+                stands = l;
+                return l;
+            }
+        }
+
         public static RunReport Run(BackupJob job, BackupTarget target, RunOptions o, Progress p)
+        {
+            return Run(job, target, o, p, null);
+        }
+
+        /// <summary>heldLock: die Sperre von RunLock.TryAcquire, die der Aufrufer schon hält (z. B. --cli job, das danach
+        /// unter derselben Sperre die Protokolle schreibt); null = Run holt sie selbst und gibt sie am Ende frei.</summary>
+        internal static RunReport Run(BackupJob job, BackupTarget target, RunOptions o, Progress p, IDisposable heldLock)
         {
             if (o == null) o = new RunOptions();
             if (p == null) p = new Progress();
@@ -137,83 +259,177 @@ namespace ToxArchiv
                 Stamp = o.Now.ToString(StampFormat, CultureInfo.InvariantCulture),
             };
 
+            // 0. Nur ein Lauf je Windows-Benutzer (Oberfläche und --cli job zusammen) – sonst nichts anfassen
+            if (heldLock != null) return RunLocked(job, target, o, p, rep);
+            IDisposable userLock;
+            try { userLock = RunLock.TryAcquire(); }
+            catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
+            if (userLock == null) return Stop(rep, RunResult.AlreadyRunning, L.T("Lauf läuft bereits"));
+            using (userLock) return RunLocked(job, target, o, p, rep);
+        }
+
+        static RunReport RunLocked(BackupJob job, BackupTarget target, RunOptions o, Progress p, RunReport rep)
+        {
+            // Bis feststeht, dass der Zielordner erreichbar ist und diesem Job gehört, bleibt der Stempel leer: Endet der
+            // Lauf vorher, schreibt auch das Protokoll nichts ins Ziel (nie in einen ungeprüften oder fremden Ordner).
+            string stamp = rep.Stamp;
+            rep.Stamp = null;
+
+            // Quelle ohne Namen (von Hand angelegt statt über AddSource): ihre Dateien lägen sonst direkt in aktuell.
+            // Namen vergeben wie beim Laden einer alten Auftragsdatei.
+            if (job.Sources.Exists(s => string.IsNullOrEmpty(s.Name))) JobStore.Normalize(job);
+            // Jeder Quellname muss ein einzelner Ordnername sein (R26), vor jedem Zugriff aufs Ziel
+            string bad = InvalidSourceName(job);
+            if (bad != null) return Stop(rep, RunResult.Failed, bad);
+            // M10: die Prüfungen des Auftragsfensters für Ziele noch einmal (--cli job, von Hand geschriebene jobs.json): Ziel
+            // in einer Quelle oder eine Quelle darin, Ziele ineinander – auch mit denen anderer gespeicherter Aufträge (I1: deren
+            // Abgleich löschte bzw. versionierte diese Sicherung). Sind die Aufträge nicht lesbar, läuft der Lauf mit Warnung.
+            List<BackupJob> others = null;
+            try { others = JobStore.Load(); }
+            catch (Exception ex)
+            {
+                rep.Warnings.Add(L.F("Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}", ex.Message));
+            }
+            bad = JobCheck.RunConflict(job, target, others);
+            if (bad != null) return Stop(rep, RunResult.Failed, bad);
+
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
-            string root = null;
-            int err = 0;
+            Dest d;
             try
             {
-                if (!string.IsNullOrWhiteSpace(target.Path))
-                {
-                    root = Path.GetFullPath(target.Path);
-                    if (!Native.CanWriteDir(root, out err)) root = null;
-                }
+                // Cloud-Ziel ohne nutzbare Anmeldung: Kennwort der Konfiguration nicht lesbar, oder das Konto (Remote) fehlt
+                // in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration)
+                if (target.IsCloud && (RcloneConfig.PasswordLost() || !RcloneConfig.Remotes().Contains(target.Remote ?? "")))
+                    return Stop(rep, RunResult.AuthMissing, RcloneErrors.MissingText(target.Kind));
+                var rc = Rclone.For(target);
+                rc.AfterRun = TestAfterCall;
+                var fs = new TargetFs(target, rc) { Progress = p };
+                var check = fs.Check();
+                if (!check.Ok) return Stop(rep, ResultOf(check.Problem), check.Message);
+                d = new Dest(fs, rc, target.Kind, rep);
             }
-            catch (Exception) { root = null; }
-            if (root == null)
-            {
-                rep.Errors.Add(L.F("Ziel nicht erreichbar: {0} ({1})", target.Path, err != 0 ? Native.ErrText(err) : L.T("ungültiger Pfad")));
-                rep.Result = RunResult.TargetUnreachable;
-                rep.End = DateTime.Now;
-                return rep;
-            }
+            catch (OperationCanceledException) { rep.Cancelled = true; return Stop(rep, RunResult.Failed, L.T("Abgebrochen.")); }
+            catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
 
             FileStream runLock = null;
+            var problem = RcloneProblem.None;
             try
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
                 // Nur ein Lauf je Auftrag und Ziel: liste.txt, filter.txt, offen.tsv und abgleich.txt
-                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs.
+                // haben feste Namen. Die Sperre gilt bis zum Ende des Laufs. Seit RunLock (ein Lauf je Benutzer) greift
+                // sie nur noch, wenn ein älteres Programm (Stufe 1, ohne RunLock) gleichzeitig läuft – deshalb bleibt sie.
                 runLock = LockRun(state);
 
-                // Gehört der Zielordner diesem Job? Vor jedem Blick auf die Stände und vor jeder Änderung.
-                // Scheitert die Prüfung, bleibt der Stempel leer: dann schreibt auch das Protokoll nichts ins Ziel.
-                string stamp = rep.Stamp;
-                rep.Stamp = null;
-                CheckOwner(job, root, state, o.DryRun);
-                rep.Stamp = stamp;
-
-                StateIndex last = ReadLast(Path.Combine(state, LastFile));
-                // Abgleichlauf: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert)
-                // oder ein abgebrochener Abgleichlauf wartet auf seine Fortsetzung.
-                rep.Full = o.Full || last == null || File.Exists(Path.Combine(state, FullMark));
-                // Der reguläre Lauf vertraut dem lokalen Stand und schaut nicht ins Ziel. Kennt das Ziel
-                // diesen Stand nicht (geleert, neu aufgebaut, anderer Datenträger) oder hat es einen
-                // neueren (lokaler Datenordner aus einer alten Sicherung), passt beides nicht zusammen.
-                if (last != null && !TargetKnows(root, last.Stamp))
-                {
-                    rep.Warnings.Add(L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf"));
-                    rep.Full = true;
-                }
-                if (rep.Full) RunFull(job, root, state, last, o, p, rep);
-                else RunRegular(job, root, state, last, o, p, rep);
+                // Spiegel: eigene Zielbindung über die Verwaltungsdatei statt _archivemanager/job.txt, eigener Ablauf. Den
+                // Stempel setzt MirrorRunner erst nach der Prüfung der Bindung (Protokolle schreibt ein Spiegel ohnehin
+                // nur lokal).
+                if (target.Mode == StoreMode.Mirror) MirrorRunner.Run(job, d.Fs, state, o, p, rep);
+                else RunTimeTravel(job, d, state, stamp, o, p, rep);
             }
-            catch (RunFailed ex) { rep.Errors.Add(ex.Message); }
-            catch (OperationCanceledException) { rep.Errors.Add(L.T("Abgebrochen.")); }
+            catch (RunFailed ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
+            catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
+            catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
             catch (Exception ex) { rep.Errors.Add(ex.Message); }
             finally { if (runLock != null) runLock.Dispose(); }
 
             rep.End = DateTime.Now;
-            rep.Result = rep.Errors.Count > 0 ? RunResult.Failed
+            rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
                 : rep.Warnings.Count > 0 ? RunResult.Warnings : RunResult.Ok;
             return rep;
         }
 
+        // R26: Der Name einer Quelle ist ihr Ordner am Ziel (aktuell/<Name> bzw. <Ziel>/<Name>) und muss deshalb ein einzelner,
+        // gewöhnlicher Ordnername sein. ".", ".." oder ein Pfad schickten Abgleich, Kopieren und Löschen in die Zielwurzel,
+        // darüber oder in einen fremden Unterordner; der Name der Verwaltungsdatei eines Spiegels ist ebenso tabu. Rückgabe:
+        // Fehlermeldung für den ersten solchen Namen, sonst null. (Nur von Hand bearbeitete Aufträge können so etwas enthalten;
+        // SourceScan.SourceName vergibt solche Namen nie. '|' trennt die Namen in der Verwaltungsdatei des Spiegels.)
+        // R27: ebenso zwei Quellen mit demselben Namen (ohne Groß-/Kleinschreibung): Sie teilten sich einen Ordner am Ziel, und
+        // jeder Abgleich löschte die Dateien der anderen (AddSource vergibt nie doppelte Namen).
+        // M9: auch ein Name mit Leerzeichen oder Punkt am Ende – als Wurzel einer Übertragung (Address) kürzt rclone ihn bei
+        // lokalen Zielen, die Übertragung ginge in einen anderen Ordner.
+        internal static string InvalidSourceName(BackupJob job)
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var s in job.Sources)
+            {
+                string n = s.Name ?? "";
+                if (n.Trim().Trim('.').Length == 0 || n.IndexOfAny(invalid) >= 0 || n.EndsWith(" ", StringComparison.Ordinal) || n.EndsWith(".", StringComparison.Ordinal)
+                    || string.Equals(n, TargetLayout.MirrorMarker, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(n, TargetLayout.MirrorMarker + ".tmp", StringComparison.OrdinalIgnoreCase))
+                    return L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", n);
+                if (!seen.Add(n))
+                    return L.F("Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.", n);
+            }
+            return null;
+        }
+
+        // Lauf mit Zeitreise (aktuell / versionen / _archivemanager); stamp: Stempel aus RunOptions.Now.
+        static void RunTimeTravel(BackupJob job, Dest d, string state, string stamp, RunOptions o, Progress p, RunReport rep)
+        {
+            // Gehört der Zielordner diesem Job? Vor jedem Blick auf die Stände und vor jeder Änderung.
+            // Scheitert die Prüfung, bleibt der Stempel leer: dann schreibt auch das Protokoll nichts ins Ziel.
+            CheckOwner(job, d, state, o.DryRun);
+            rep.Stamp = stamp;
+            // Halbe Dateien eines hart beendeten Laufs (I5) – vor allem anderen, nicht im Probelauf
+            if (!o.DryRun) CleanPartial(d, state);
+
+            StateIndex last = ReadLast(Path.Combine(state, LastFile));
+            // Abgleichlauf: angefordert, kein lokaler Stand (erster Lauf, Datenordner geleert)
+            // oder ein abgebrochener Abgleichlauf wartet auf seine Fortsetzung.
+            rep.Full = o.Full || last == null || File.Exists(Path.Combine(state, FullMark));
+            // Der reguläre Lauf vertraut dem lokalen Stand und schaut nicht ins Ziel. Kennt das Ziel
+            // diesen Stand nicht (geleert, neu aufgebaut, anderer Datenträger) oder hat es einen
+            // neueren (lokaler Datenordner aus einer alten Sicherung), passt beides nicht zusammen.
+            if (last != null && !TargetKnows(d, last.Stamp))
+            {
+                rep.Warnings.Add(L.T("Ziel passt nicht zum lokalen Stand – Abgleichlauf"));
+                rep.Full = true;
+            }
+            if (rep.Full) RunFull(job, d, state, last, o, p, rep);
+            else RunRegular(job, d, state, last, o, p, rep);
+        }
+
+        // Lauf endet, bevor er etwas anfasst. Ohne Stempel schreibt auch das Protokoll nichts ins Ziel.
+        static RunReport Stop(RunReport rep, RunResult result, string message)
+        {
+            rep.Stamp = null;
+            rep.Errors.Add(message);
+            rep.End = DateTime.Now;
+            rep.Result = result;
+            return rep;
+        }
+
+        // Ergebnis eines schweren Fehlers nach der erkannten Fehlerart
+        static RunResult ResultOf(RcloneProblem p)
+        {
+            switch (p)
+            {
+                case RcloneProblem.AuthExpired: return RunResult.AuthExpired;
+                case RcloneProblem.QuotaFull: return RunResult.QuotaFull;
+                case RcloneProblem.Blocked: return RunResult.Blocked;
+                case RcloneProblem.Unreachable: return RunResult.TargetUnreachable;
+                default: return RunResult.Failed;
+            }
+        }
+
         // Regulärer Lauf. Fehler werfen eine Ausnahme; dann bleiben Ziel-Metadaten, letzter.tsv.gz
         // und offen.tsv unberührt, so dass der nächste Lauf dort weitermacht.
-        static void RunRegular(BackupJob job, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
+        static void RunRegular(BackupJob job, Dest d, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
         {
             string openPath = Path.Combine(state, OpenFile);
-            string akt = Path.Combine(root, TargetLayout.Current);
+            const string akt = TargetLayout.Current;
 
             // 2. letzter Stand (fehlt er, ist Run schon auf den Abgleichlauf ausgewichen)
             var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
 
             // 3. abgebrochener Lauf? Dessen Stempel und Verschiebeliste übernehmen.
             List<MoveRecord> open = ReadOpen(openPath, last);
-            rep.Stamp = open != null ? open[0].Stamp : NextStamp(o.Now, last, root);
+            rep.Stamp = open != null ? open[0].Stamp : NextStamp(o.Now, last, d);
             var openRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (open != null) foreach (var m in open) openRels.Add(m.Rel);
-            string ver = Path.Combine(root, TargetLayout.Versions, rep.Stamp);
+            string ver = TargetLayout.Versions + "/" + rep.Stamp;
 
             // 4. Quellen einlesen und mit dem letzten Stand vergleichen
             var sc = ScanSources(job, lastFiles, p, rep);
@@ -235,11 +451,18 @@ namespace ToxArchiv
 
             // Nach einem Abbruch: unveränderte Dateien (z. B. Quelle zurückgesetzt), deren Fassung schon
             // verschoben wurde, fehlen in aktuell oder dort liegt die neuere Fassung des abgebrochenen
-            // Laufs. Sie müssen neu kopiert werden.
+            // Laufs. Sie müssen neu kopiert werden. (Größe und Zeit in aktuell: eine Abfrage für alle)
             var redo = new List<IndexEntry>();
             if (open != null)
-                foreach (var n in cs.Unchanged)
-                    if (openRels.Contains(n.Rel) && !Matches(Full(akt, n.Rel), n.Size, n.WriteTime)) redo.Add(n);
+            {
+                var moved = new List<IndexEntry>();
+                foreach (var n in cs.Unchanged) if (openRels.Contains(n.Rel)) moved.Add(n);
+                if (moved.Count > 0)
+                {
+                    var at = d.Stat(akt, moved.ConvertAll(n => n.Rel));
+                    foreach (var n in moved) if (!Matches(at, n.Rel, n.Size, n.WriteTime)) redo.Add(n);
+                }
+            }
 
             // Verschiebeliste: Changed + Deleted in der alten Schreibweise, dazu die des abgebrochenen Laufs
             var planned = new List<MoveRecord>();
@@ -255,22 +478,37 @@ namespace ToxArchiv
                 var old = cs.LastOf(n.Rel);
                 plan(old.Rel, old.Size, old.WriteTime);
             }
-            foreach (var d in cs.Deleted)
-                if (!d.Online) plan(d.Rel, d.Size, d.WriteTime);   // Platzhalter lag nie in aktuell
+            foreach (var del in cs.Deleted)
+                if (!del.Online) plan(del.Rel, del.Size, del.WriteTime);   // Platzhalter lag nie in aktuell
 
             // Neue Datei, deren Pfad in aktuell schon belegt ist (Löschung eines Abgleichs ausstehend,
             // Datei von Hand abgelegt …): die vorhandene Datei erst versionieren, nie überschreiben –
-            // sonst zeigte ein älterer Stand auf einmal auf den neuen Inhalt.
+            // sonst zeigte ein älterer Stand auf einmal auf den neuen Inhalt. (Je eine Abfrage in aktuell
+            // und in versionen/<Stempel> für alle neuen Dateien; ein Ordner unter dem Namen belegt nichts.)
             var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var n in cs.New)
+            var fresh = new List<IndexEntry>();
+            foreach (var n in cs.New) if (!plannedRels.Contains(n.Rel)) fresh.Add(n);
+            if (fresh.Count > 0)
             {
-                uint attr; long size, wt; int e;
-                if (plannedRels.Contains(n.Rel)) continue;
-                if (!Native.GetInfo(Full(akt, n.Rel), out attr, out size, out wt, out e) || (attr & 0x10) != 0) continue;
-                if (SameVersion(size, wt, n.Size, n.WriteTime)) continue;   // genau diese Fassung liegt schon dort
-                // Platz in versionen/<Stempel> schon belegt (fortgesetzter Lauf): diesmal nicht kopieren
-                if (Native.Exists(Full(ver, n.Rel))) { blocked.Add(n.Rel); continue; }
-                plan(n.Rel, size, wt);
+                var inAkt = d.Stat(akt, fresh.ConvertAll(n => n.Rel));
+                var occupied = new List<KeyValuePair<IndexEntry, TargetEntry>>();
+                foreach (var n in fresh)
+                {
+                    TargetEntry e;
+                    if (!inAkt.TryGetValue(n.Rel, out e)) continue;
+                    if (SameVersion(e.Size, e.WriteTime, n.Size, n.WriteTime)) continue;   // genau diese Fassung liegt schon dort
+                    occupied.Add(new KeyValuePair<IndexEntry, TargetEntry>(n, e));
+                }
+                if (occupied.Count > 0)
+                {
+                    var inVer = d.Stat(ver, occupied.ConvertAll(kv => kv.Key.Rel));
+                    foreach (var kv in occupied)
+                    {
+                        // Platz in versionen/<Stempel> schon belegt (fortgesetzter Lauf): diesmal nicht kopieren
+                        if (inVer.ContainsKey(kv.Key.Rel)) { blocked.Add(kv.Key.Rel); continue; }
+                        plan(kv.Key.Rel, kv.Value.Size, kv.Value.WriteTime);
+                    }
+                }
             }
 
             Count(cs, sc, rep);
@@ -283,14 +521,13 @@ namespace ToxArchiv
                 return;
             }
 
-            var rc = new Rclone(BackupPaths.Rclone, Path.Combine(BackupPaths.DataDir, "rclone.conf"));
             string listPath = Path.Combine(state, ListFile);
 
             // 5. Verschiebeliste sichern, dann versionieren
-            if (planned.Count > 0) WriteAtomic(openPath, s => MoveJournal.Write(s, planned));
+            if (planned.Count > 0) WriteLocalAtomic(openPath, s => MoveJournal.Write(s, planned));
             var moveFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
-            var journal = MoveToVersions(rc, p, listPath, akt, ver, planned, moveFailed, rep);
+            var journal = MoveToVersions(d, p, listPath, ver, planned, moveFailed, rep);
             rep.Versioned = journal.Count;
             if (o.FailAfter == "move") throw new RunFailed("FailAfter=move");
 
@@ -326,12 +563,18 @@ namespace ToxArchiv
                 var src = sources.Find(x => x.Name == grp.Key);
                 var lines = new List<string>();
                 foreach (var n in grp.Value) lines.Add(Strip(n.Rel));
-                var r = RunRclone(rc, p, listPath, lines, "copy", src.Root, Path.Combine(akt, grp.Key), rep);
+                string dest = akt + "/" + grp.Key;
+                var args = new List<string> { "copy", src.Root, d.Fs.Address(dest) };
+                args.AddRange(PartialArgs(d));
+                var r = Transfer(d, state, PartialRules(dest, lines), () => RunWithList(d, p, listPath, lines, args, rep));
                 var failed = new HashSet<string>(r.FailedRel, StringComparer.OrdinalIgnoreCase);
+                // Erfolg nur, wenn in aktuell genau die erwartete Fassung liegt (Größe und Zeit; eine Abfrage je Quelle)
+                var sent = new List<string>();
+                foreach (var n in grp.Value) if (!failed.Contains(Strip(n.Rel))) sent.Add(n.Rel);
+                var at = d.Stat(akt, sent);
                 foreach (var n in grp.Value)
                 {
-                    // Erfolg nur, wenn in aktuell genau die erwartete Fassung liegt (Größe und Zeit)
-                    if (!failed.Contains(Strip(n.Rel)) && Matches(Full(akt, n.Rel), n.Size, n.WriteTime)) copied.Add(n);
+                    if (!failed.Contains(Strip(n.Rel)) && Matches(at, n.Rel, n.Size, n.WriteTime)) copied.Add(n);
                     // Nicht übertragen: Eine neue Datei hatte nie einen Eintrag; bei einer geänderten
                     // wurde die alte Fassung schon nach versionen verschoben und liegt nicht mehr in
                     // aktuell. In beiden Fällen fehlt die Datei im neuen Stand; der nächste Lauf sieht
@@ -373,12 +616,12 @@ namespace ToxArchiv
             }
             foreach (var c in carried)
                 if (!journalRels.Contains(c.Rel)) newIdx.Files[c.Rel] = c;   // schon verschoben: nicht mehr in aktuell
-            foreach (var d in cs.Deleted)
-                if (moveFailed.Contains(d.Rel)) newIdx.Files[d.Rel] = d;    // liegt noch in aktuell
+            foreach (var del in cs.Deleted)
+                if (moveFailed.Contains(del.Rel)) newIdx.Files[del.Rel] = del;    // liegt noch in aktuell
             foreach (var n in copied) newIdx.Files[n.Rel] = n;
 
             // 8. Erst das Ziel, dann lokal abschließen
-            Finish(root, state, newIdx, journal, p, rep);
+            Finish(d, state, newIdx, journal, p, rep);
         }
 
         // Abgleichlauf: je Quelle „rclone sync“ nach aktuell/<Q>, verdrängte Fassungen nach
@@ -386,17 +629,17 @@ namespace ToxArchiv
         // geändert), die der reguläre Lauf nicht sieht. Fehler werfen eine Ausnahme; dann bleiben
         // Ziel-Metadaten und letzter.tsv.gz unberührt, abgleich.txt bleibt liegen und der nächste
         // Lauf setzt den Abgleich mit demselben Stempel fort.
-        static void RunFull(BackupJob job, string root, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
+        static void RunFull(BackupJob job, Dest d, string state, StateIndex last, RunOptions o, Progress p, RunReport rep)
         {
             string openPath = Path.Combine(state, OpenFile);
             string markPath = Path.Combine(state, FullMark);
-            string akt = Path.Combine(root, TargetLayout.Current);
+            const string akt = TargetLayout.Current;
 
             // letzter Stand: der neuere aus lokalem Stand und neuestem Stand im Ziel – für die Untergrenze
             // des Stempels, Prüfsummen, Journalzeiten und Zählung. Fehlt er lokal (Datenordner geleert)
             // oder ist er älter (lokaler Datenordner aus einer alten Sicherung), gilt der im Ziel.
             // Fehlen beide: erster Lauf.
-            StateIndex inTarget = ReadNewestTargetStand(root, rep);
+            StateIndex inTarget = ReadNewestTargetStand(d, rep);
             if (inTarget != null && (last == null || string.CompareOrdinal(inTarget.Stamp, last.Stamp) > 0)) last = inTarget;
             var lastFiles = last != null ? last.Files : new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
 
@@ -414,9 +657,9 @@ namespace ToxArchiv
             if (rep.Stamp == null)
             {
                 var open = ReadOpen(openPath, last);
-                rep.Stamp = open != null ? open[0].Stamp : NextStamp(o.Now, last, root);
+                rep.Stamp = open != null ? open[0].Stamp : NextStamp(o.Now, last, d);
             }
-            string ver = Path.Combine(root, TargetLayout.Versions, rep.Stamp);
+            string ver = TargetLayout.Versions + "/" + rep.Stamp;
 
             var sc = ScanSources(job, lastFiles, p, rep);
             var cs = ChangeSet.Diff(sc.LastForDiff, sc.Now);
@@ -426,13 +669,13 @@ namespace ToxArchiv
             if (o.DryRun)
             {
                 rep.Versioned = cs.Changed.Count;
-                foreach (var d in cs.Deleted) if (!d.Online) rep.Versioned++;
+                foreach (var del in cs.Deleted) if (!del.Online) rep.Versioned++;
                 Plan(cs, rep);
                 return;
             }
 
             // Vor der ersten Änderung im Ziel: Stempel sichern, damit ein Abbruch fortgesetzt wird
-            WriteAtomic(markPath, s => { var b = Encoding.UTF8.GetBytes(rep.Stamp); s.Write(b, 0, b.Length); });
+            WriteLocalAtomic(markPath, s => { var b = Encoding.UTF8.GetBytes(rep.Stamp); s.Write(b, 0, b.Length); });
 
             var nowFiles = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
             var nowAll = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -442,25 +685,8 @@ namespace ToxArchiv
                 if (!n.Online) nowFiles[n.Rel] = n;
             }
 
-            // Fasst der Abgleich diesen Pfad in aktuell an? Nein bei Quellen ohne Abgleich und bei allem,
-            // was die Filterdatei ausschließt: Muster (Datenmüll steht dort nicht als Muster), Platzhalter,
-            // übersprungene Dateien/Ordner und nicht lesbare Ordner.
-            var synced = new Dictionary<string, Source>(StringComparer.OrdinalIgnoreCase);
-            foreach (var src in sc.Sources) if (src.Readable && !src.Unreadable.Contains("")) synced[src.Name] = src;
-            var patterns = new ExcludeRules(job.Excludes, false, null);
-            Func<string, bool> touchedBySync = rel =>
-            {
-                Source src;
-                if (!synced.TryGetValue(Prefix(rel), out src)) return false;
-                if (nowAll.Contains(rel) && !nowFiles.ContainsKey(rel)) return false;    // Platzhalter
-                string r = Strip(rel);
-                if (patterns.Matches(r, false, null)) return false;
-                foreach (var x in src.Skipped)
-                    if (x.EndsWith("/") ? r.StartsWith(x, StringComparison.OrdinalIgnoreCase) : string.Equals(r, x, StringComparison.OrdinalIgnoreCase)) return false;
-                foreach (var x in src.Unreadable)
-                    if (r.StartsWith(x, StringComparison.OrdinalIgnoreCase)) return false;
-                return true;
-            };
+            // Fasst der Abgleich diesen Pfad in aktuell an?
+            Func<string, bool> touchedBySync = SyncScope(job, sc);
 
             // Fortsetzung: Was schon in versionen/<Stempel> liegt, ist die gesicherte Fassung des
             // letzten Stands. Liegt unter demselben Pfad in aktuell eine andere Datei (Fassung des
@@ -468,26 +694,42 @@ namespace ToxArchiv
             // die gesicherte Fassung verschieben und diese überschreiben. Nur solche Dateien vorher
             // entfernen; was genau der jetzigen Quelle entspricht oder vom Abgleich ausgenommen ist
             // (Platzhalter, nicht lesbarer Ordner …), bleibt – es kann die einzige lesbare Kopie sein.
-            if (Native.Exists(ver))
-                foreach (var v in ListFiles(ver))
+            // (Eine Auflistung von versionen/<Stempel>, eine Abfrage in aktuell, ein gebündelter
+            // Inhaltsvergleich, ein Löschaufruf.)
+            var saved = new List<string>();
+            foreach (var kv in d.List(ver, true)) if (!kv.Value.IsDir) saved.Add(kv.Key);
+            if (saved.Count > 0)
+            {
+                var inAktuell = d.Stat(akt, saved);
+                // Gleiche Fassung wie die Quelle: Zeit genau gleich, oder nur bis auf TimeTolerance (Ziel mit
+                // grober Zeitauflösung) – dann aber nur bei gleichem Inhalt. Eine andere Datei gleicher
+                // Größe und fast gleicher Zeit ersetzte rclone sonst und schöbe sie dabei über die
+                // gesicherte Fassung.
+                var compare = new List<KeyValuePair<string, string>>();
+                foreach (var rel in saved)
                 {
-                    string a = Full(akt, v.Key);
-                    uint attr; long size, wt; int e;
-                    if (!Native.GetInfo(a, out attr, out size, out wt, out e) || (attr & 0x10) != 0) continue;
+                    TargetEntry a;
                     IndexEntry n;
-                    // Gleiche Fassung wie die Quelle: Zeit genau gleich, oder nur bis auf TimeTolerance (Ziel mit
-                    // grober Zeitauflösung) – dann aber nur bei gleichem Inhalt. Eine andere Datei gleicher
-                    // Größe und fast gleicher Zeit ersetzte rclone sonst und schöbe sie dabei über die
-                    // gesicherte Fassung.
-                    if (nowFiles.TryGetValue(v.Key, out n) && (n.Size == size && n.WriteTime == wt
-                        || SameVersion(n.Size, n.WriteTime, size, wt) && SameContent(a, Full(sc.Sources.Find(x => x.Name == Prefix(n.Rel)).Root, Strip(n.Rel)))))
-                        continue;
-                    if (!touchedBySync(v.Key)) continue;
-                    if (!Native.DeleteFile(a, out e))
-                        throw new RunFailed(L.F("Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})", v.Key, Native.ErrText(e)));
+                    if (inAktuell.TryGetValue(rel, out a) && nowFiles.TryGetValue(rel, out n)
+                        && !(n.Size == a.Size && n.WriteTime == a.WriteTime) && SameVersion(n.Size, n.WriteTime, a.Size, a.WriteTime))
+                        compare.Add(new KeyValuePair<string, string>(akt + "/" + rel, Full(sc.Sources.Find(x => x.Name == Prefix(n.Rel)).Root, Strip(n.Rel))));
                 }
-
-            var rc = new Rclone(BackupPaths.Rclone, Path.Combine(BackupPaths.DataDir, "rclone.conf"));
+                var same = compare.Count > 0 ? d.Fs.SameContent(compare) : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                var remove = new List<string>();
+                foreach (var rel in saved)
+                {
+                    TargetEntry a;
+                    if (!inAktuell.TryGetValue(rel, out a)) continue;
+                    IndexEntry n;
+                    bool eq;
+                    if (nowFiles.TryGetValue(rel, out n) && (n.Size == a.Size && n.WriteTime == a.WriteTime
+                        || SameVersion(n.Size, n.WriteTime, a.Size, a.WriteTime) && same.TryGetValue(akt + "/" + rel, out eq) && eq))
+                        continue;
+                    if (!touchedBySync(rel)) continue;
+                    remove.Add(rel);
+                }
+                RemoveFromCurrent(d, remove);
+            }
 
             // Quellen, die nicht mehr zum Auftrag gehören: ihre Fassungen wie gelöschte Dateien versionieren
             // (der Abgleich fasst aktuell/<Q> solcher Quellen nicht an)
@@ -502,7 +744,7 @@ namespace ToxArchiv
             {
                 p.Text = L.T("Versioniere geänderte und gelöschte Dateien …");
                 // Ergebnis zählt über das Auflisten von versionen/<Stempel> unten; Fehlschläge bleiben in aktuell
-                MoveToVersions(rc, p, Path.Combine(state, ListFile), akt, ver, removed, new HashSet<string>(StringComparer.OrdinalIgnoreCase), rep);
+                MoveToVersions(d, p, Path.Combine(state, ListFile), ver, removed, new HashSet<string>(StringComparer.OrdinalIgnoreCase), rep);
             }
 
             // Abgleich je Quelle
@@ -513,49 +755,39 @@ namespace ToxArchiv
             {
                 // Nicht lesbare Quelle: kein Abgleich, sonst gälte ihr ganzer Inhalt als gelöscht
                 if (!src.Readable || src.Unreadable.Contains("")) continue;
-                // Ausgeschlossen (bleibt im Ziel unberührt, da ohne --delete-excluded): Platzhalter,
-                // beim Einlesen übersprungene Dateien/Ordner und nicht lesbare Ordner.
-                var exact = new List<string>();
-                foreach (var n in sc.Now)
-                    if (n.Online && Prefix(n.Rel) == src.Name) exact.Add(Strip(n.Rel));
-                exact.AddRange(src.Skipped);
-                exact.AddRange(src.Unreadable);
-                var sb = new StringBuilder();
-                foreach (var l in sc.Rules.ToRcloneFilter(exact)) sb.Append(l).Append('\n');
-                File.WriteAllText(filterPath, sb.ToString(), new UTF8Encoding(false));
+                File.WriteAllText(filterPath, SyncFilter(sc, src, d.Fs.IsLocal), new UTF8Encoding(false));
                 RcloneResult r;
                 try
                 {
                     // --retries 1: ein Dateifehler wiederholte sonst den ganzen Abgleich dreimal; der
                     // nächste Lauf versucht es ohnehin erneut
-                    r = Call(rc, p, new List<string> { "sync", src.Root, Path.Combine(akt, src.Name),
-                        "--backup-dir", Path.Combine(ver, src.Name), "--filter-from", filterPath,
-                        "--ignore-case", "--fix-case", "--retries", "1" }, rep);
+                    string dest = akt + "/" + src.Name;
+                    var args = new List<string> { "sync", src.Root, d.Fs.Address(dest),
+                        "--backup-dir", d.Fs.Address(ver + "/" + src.Name), "--filter-from", filterPath,
+                        "--ignore-case", "--fix-case", "--retries", "1" };
+                    args.AddRange(PartialArgs(d));
+                    r = Transfer(d, state, PartialRules(dest, null), () => Call(d, p, args, rep));
                 }
                 finally { try { File.Delete(filterPath); } catch (Exception) { } }
                 foreach (var f in r.FailedRel) failed.Add(src.Name + "/" + f);
+                // z. B. „not deleting files as there were IO errors“: Löschungen holt der nächste Abgleich nach
                 if (r.ExitCode != 0)
-                {
-                    // z. B. „not deleting files as there were IO errors“: Löschungen holt der nächste Abgleich nach
-                    var msgs = new List<string>();
-                    foreach (var e in r.Errors) if (!AttemptLine.IsMatch(e)) msgs.Add(e);
-                    rep.Warnings.Add(L.F("rclone meldet Fehler beim Abgleich von „{0}“: {1}", src.Name, string.Join(" | ", msgs)));
-                }
+                    rep.Warnings.Add(L.F("rclone meldet Fehler beim Abgleich von „{0}“: {1}", src.Name, RcloneErrors.Detail(r)));
             }
             if (o.FailAfter == "sync") throw new RunFailed("FailAfter=sync");
 
-            // Journal: alles, was jetzt in versionen/<Stempel> liegt (eigenes Auflisten statt rclone lsjson:
-            // genau die Namen auf dem Datenträger, wie beim Einlesen, und die genaue Änderungszeit)
+            // Journal: alles, was jetzt in versionen/<Stempel> liegt (eine Auflistung; Namen und Änderungszeiten
+            // wie am Ziel – bei lokalen Zielen genau die Namen auf dem Datenträger und die Zeit auf 100 ns)
             var journal = new List<MoveRecord>();
-            if (Native.Exists(ver))
-                foreach (var v in ListFiles(ver))
-                {
-                    var m = new MoveRecord { Stamp = rep.Stamp, Rel = v.Key, Size = v.Value.Size, WriteTime = v.Value.WriteTime };
-                    // Ziel mit gröberer Zeitauflösung: Zeit wie im letzten Stand, damit die Zeitreise sie findet
-                    IndexEntry lo;
-                    if (lastFiles.TryGetValue(m.Rel, out lo) && SameVersion(m.Size, m.WriteTime, lo.Size, lo.WriteTime)) m.WriteTime = lo.WriteTime;
-                    journal.Add(m);
-                }
+            foreach (var kv in d.List(ver, true))
+            {
+                if (kv.Value.IsDir) continue;
+                var m = new MoveRecord { Stamp = rep.Stamp, Rel = kv.Key, Size = kv.Value.Size, WriteTime = kv.Value.WriteTime };
+                // Ziel mit gröberer Zeitauflösung: Zeit wie im letzten Stand, damit die Zeitreise sie findet
+                IndexEntry lo;
+                if (lastFiles.TryGetValue(m.Rel, out lo) && SameVersion(m.Size, m.WriteTime, lo.Size, lo.WriteTime)) m.WriteTime = lo.WriteTime;
+                journal.Add(m);
+            }
             rep.Versioned = journal.Count;
             var journalRels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in journal) journalRels.Add(m.Rel);
@@ -578,23 +810,13 @@ namespace ToxArchiv
             foreach (var c in sc.Carried)
                 if (!journalRels.Contains(c.Rel)) cand.Add(c);
 
-            // Erfolg am Dateisystem prüfen: Im Stand steht nur, was genau so in aktuell liegt
-            var dirs = new Dictionary<string, Dictionary<string, FsEntry>>(StringComparer.OrdinalIgnoreCase);
-            // Liegt genau diese Fassung in aktuell? (Native.List je Ordner, zwischengespeichert)
+            // Erfolg am Ziel prüfen: Im Stand steht nur, was genau so in aktuell liegt
+            // (beim ersten Bedarf eine Auflistung von aktuell – der Abgleich hat es ohnehin ganz gelesen)
+            Dictionary<string, TargetEntry> current = null;
             Func<IndexEntry, bool> inAkt = c =>
             {
-                int i = c.Rel.LastIndexOf('/');
-                string d = c.Rel.Substring(0, i), name = c.Rel.Substring(i + 1);
-                Dictionary<string, FsEntry> map;
-                if (!dirs.TryGetValue(d, out map))
-                {
-                    map = new Dictionary<string, FsEntry>(StringComparer.OrdinalIgnoreCase);
-                    int e;
-                    foreach (var fe in Native.List(Full(akt, d), out e)) map[fe.Name] = fe;
-                    dirs[d] = map;
-                }
-                FsEntry a;
-                return map.TryGetValue(name, out a) && !a.IsDir && SameVersion(a.Size, a.WriteTime, c.Size, c.WriteTime);
+                if (current == null) current = d.List(akt, true);
+                return Matches(current, c.Rel, c.Size, c.WriteTime);
             };
             var newIdx = new StateIndex { Stamp = rep.Stamp };
             foreach (var c in cand)
@@ -642,11 +864,27 @@ namespace ToxArchiv
                 }
             }
 
-            Finish(root, state, newIdx, journal, p, rep);
+            Finish(d, state, newIdx, journal, p, rep);
             if (File.Exists(markPath)) File.Delete(markPath);
         }
 
-        static StateIndex ReadLast(string lastPath)
+        // Entfernt Dateien aus aktuell (ein rclone-Aufruf) und prüft das Ergebnis am Ziel. Meldet rclone einen Fehler
+        // oder liegt danach noch eine dort, bricht der Abgleich ab – sonst schöbe rclone sie über die gesicherte Fassung.
+        static void RemoveFromCurrent(Dest d, List<string> rels)
+        {
+            if (rels.Count == 0) return;
+            const string akt = TargetLayout.Current;
+            string detail = null;
+            try { d.Fs.Delete(rels.ConvertAll(rel => akt + "/" + rel)); }
+            catch (TargetException ex) when (ex.Problem == RcloneProblem.None) { detail = ex.Message; }
+            var left = d.Stat(akt, rels);
+            foreach (var rel in rels)
+                if (left.ContainsKey(rel))
+                    throw new RunFailed(L.F("Datei in „aktuell“ nicht entfernbar, Abgleich abgebrochen: {0} ({1})", rel, detail ?? L.T("ohne Meldung")));
+            if (detail != null) throw new RunFailed(detail);
+        }
+
+        internal static StateIndex ReadLast(string lastPath)
         {
             if (!File.Exists(lastPath)) return null;
             using (var f = File.OpenRead(lastPath)) return StateIndex.Read(f);
@@ -665,7 +903,7 @@ namespace ToxArchiv
 
         // Quellen einlesen. Einträge nicht lesbarer Quellen und Ordner bleiben wie sie sind – sie
         // dürfen nicht als „gelöscht“ gelten und aus aktuell verschoben werden.
-        static Scanned ScanSources(BackupJob job, Dictionary<string, IndexEntry> lastFiles, Progress p, RunReport rep)
+        internal static Scanned ScanSources(BackupJob job, Dictionary<string, IndexEntry> lastFiles, Progress p, RunReport rep)
         {
             p.Text = L.T("Lese Quelle …");
             var sc = new Scanned
@@ -673,13 +911,8 @@ namespace ToxArchiv
                 Rules = new ExcludeRules(job.Excludes, job.ExcludeJunk, null),
                 LastForDiff = new Dictionary<string, IndexEntry>(lastFiles, StringComparer.OrdinalIgnoreCase),
             };
-            var taken = new List<string>();
             foreach (var s in job.Sources)
-            {
-                var src = new Source { Root = Path.GetFullPath(s), Name = SourceScan.SourceName(s, taken) };
-                taken.Add(src.Name);
-                sc.Sources.Add(src);
-            }
+                sc.Sources.Add(new Source { Root = Path.GetFullPath(s.Path), Name = s.Name });
             Action<string> carry = pre =>
             {
                 foreach (var kv in lastFiles)
@@ -702,7 +935,7 @@ namespace ToxArchiv
             return sc;
         }
 
-        static void Count(ChangeSet cs, Scanned sc, RunReport rep)
+        internal static void Count(ChangeSet cs, Scanned sc, RunReport rep)
         {
             rep.New = cs.New.Count;
             rep.Changed = cs.Changed.Count;
@@ -712,19 +945,67 @@ namespace ToxArchiv
         }
 
         // Probelauf: geplante Änderungen
-        static void Plan(ChangeSet cs, RunReport rep)
+        internal static void Plan(ChangeSet cs, RunReport rep)
         {
             foreach (var n in cs.New) rep.Planned.Add("+ " + n.Rel);
             foreach (var n in cs.Changed) rep.Planned.Add("* " + n.Rel);
-            foreach (var d in cs.Deleted) rep.Planned.Add("- " + d.Rel);
+            foreach (var del in cs.Deleted) rep.Planned.Add("- " + del.Rel);
+        }
+
+        // Fasst der Abgleich (rclone sync je Quelle mit SyncFilter) diesen Pfad am Ziel an? Nein bei Quellen ohne Abgleich
+        // (nicht lesbar, nicht mehr im Auftrag) und bei allem, was die Filterdatei ausschließt: Muster (Datenmüll steht dort
+        // nicht als Muster), Platzhalter, übersprungene Dateien/Ordner und nicht lesbare Ordner.
+        internal static Func<string, bool> SyncScope(BackupJob job, Scanned sc)
+        {
+            var nowFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var nowAll = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var n in sc.Now)
+            {
+                nowAll.Add(n.Rel);
+                if (!n.Online) nowFiles.Add(n.Rel);
+            }
+            var synced = new Dictionary<string, Source>(StringComparer.OrdinalIgnoreCase);
+            foreach (var src in sc.Sources) if (src.Readable && !src.Unreadable.Contains("")) synced[src.Name] = src;
+            var patterns = new ExcludeRules(job.Excludes, false, null);
+            return rel =>
+            {
+                Source src;
+                if (!synced.TryGetValue(Prefix(rel), out src)) return false;
+                if (nowAll.Contains(rel) && !nowFiles.Contains(rel)) return false;    // Platzhalter
+                string r = Strip(rel);
+                if (patterns.Matches(r, false, null)) return false;
+                foreach (var x in src.Skipped)
+                    if (x.EndsWith("/") ? r.StartsWith(x, StringComparison.OrdinalIgnoreCase) : string.Equals(r, x, StringComparison.OrdinalIgnoreCase)) return false;
+                foreach (var x in src.Unreadable)
+                    if (r.StartsWith(x, StringComparison.OrdinalIgnoreCase)) return false;
+                return true;
+            };
+        }
+
+        // Filterdatei für den Abgleich einer Quelle: die Muster, dazu genau ausgeschlossen (bleibt am Ziel unberührt, da
+        // ohne --delete-excluded): Platzhalter, beim Einlesen übersprungene Dateien/Ordner und nicht lesbare Ordner. Bei
+        // lokalen und Netz-Zielen (local) zuerst die halben Dateien abgebrochener Übertragungen (I5): Der Abgleich verschiebt
+        // sie weder nach versionen noch löscht er sie – das Aufräumen (CleanPartial) entfernt sie.
+        internal static string SyncFilter(Scanned sc, Source src, bool local)
+        {
+            var exact = new List<string>();
+            foreach (var n in sc.Now)
+                if (n.Online && Prefix(n.Rel) == src.Name) exact.Add(Strip(n.Rel));
+            exact.AddRange(src.Skipped);
+            exact.AddRange(src.Unreadable);
+            var sb = new StringBuilder();
+            if (local) sb.Append(@"- *").Append(PartialSuffix).Append('\n');
+            foreach (var l in sc.Rules.ToRcloneFilter(exact)) sb.Append(l).Append('\n');
+            return sb.ToString();
         }
 
         // Verschiebt die geplanten Fassungen aus aktuell nach versionen/<Stempel> (je Quelle ein
-        // rclone move) und prüft das Ergebnis am Dateisystem. Rückgabe: tatsächlich verschoben
+        // rclone move) und prüft das Ergebnis am Ziel. Rückgabe: tatsächlich verschoben
         // (auch schon von einem abgebrochenen Lauf); nicht verschobene stehen in moveFailed.
-        static List<MoveRecord> MoveToVersions(Rclone rc, Progress p, string listPath, string akt, string ver,
+        static List<MoveRecord> MoveToVersions(Dest d, Progress p, string listPath, string ver,
             List<MoveRecord> planned, HashSet<string> moveFailed, RunReport rep)
         {
+            const string akt = TargetLayout.Current;
             var journal = new List<MoveRecord>();
             // Ins Journal kommt die Fassung, die wirklich verschoben wurde. Lag in aktuell eine andere als
             // erwartet (Ziel von Hand geändert …), fände die Zeitreise sonst unter dem Eintrag des Stands, der
@@ -735,35 +1016,41 @@ namespace ToxArchiv
                 if (!ReferenceEquals(rec, m))
                     rep.Warnings.Add(L.F("In „aktuell“ lag eine andere Fassung als erwartet; versioniert wurde diese: {0}", m.Rel));
             };
+            if (planned.Count == 0) return journal;
+            // Größe und Zeit in aktuell und versionen/<Stempel>: eine Abfrage für alle geplanten Dateien
+            var before = d.StatIn(new[] { akt, ver }, planned.ConvertAll(m => m.Rel));
+            var inAktAll = before[0];
+            var inVerAll = before[1];
             foreach (var grp in ByPrefix(planned, m => m.Rel))
             {
                 // geplanter Eintrag → tatsächlich vorgefundene Fassung (Größe, Zeit)
                 var toMove = new List<KeyValuePair<MoveRecord, MoveRecord>>();
                 foreach (var m in grp.Value)
                 {
-                    string a = Full(akt, m.Rel), v = Full(ver, m.Rel);
-                    uint attr; long size, wt; int e;
-                    bool inAkt = Native.GetInfo(a, out attr, out size, out wt, out e);
-                    uint vattr; long vsize, vwt;
-                    bool inVer = Native.GetInfo(v, out vattr, out vsize, out vwt, out e);
-                    if (inAkt && (!inVer || SameVersion(size, wt, m.Size, m.WriteTime)))
+                    TargetEntry a, v;
+                    bool inAkt = inAktAll.TryGetValue(m.Rel, out a);
+                    bool inVer = inVerAll.TryGetValue(m.Rel, out v);
+                    if (inAkt && (!inVer || SameVersion(a.Size, a.WriteTime, m.Size, m.WriteTime)))
                         // liegt noch in aktuell (ggf. halb verschoben: rclone räumt auf)
-                        toMove.Add(new KeyValuePair<MoveRecord, MoveRecord>(m, Actual(m, size, wt)));
+                        toMove.Add(new KeyValuePair<MoveRecord, MoveRecord>(m, Actual(m, a.Size, a.WriteTime)));
                     else if (inVer)
                         // schon verschoben (abgebrochener Lauf); in aktuell liegt höchstens die neue Fassung
-                        add(m, Actual(m, vsize, vwt));
+                        add(m, Actual(m, v.Size, v.WriteTime));
                     else
                         rep.Warnings.Add(L.F("Im Ziel fehlt die bisherige Fassung, sie kann nicht versioniert werden: {0}", m.Rel));
                 }
                 if (toMove.Count == 0) continue;
                 var lines = new List<string>();
                 foreach (var kv in toMove) lines.Add(Strip(kv.Key.Rel));
-                RunRclone(rc, p, listPath, lines, "move", Path.Combine(akt, grp.Key), Path.Combine(ver, grp.Key), rep);
-                // Ergebnis am Dateisystem prüfen, nicht nur an der Meldung von rclone
+                RunRclone(d, p, listPath, lines, "move", d.Fs.Address(akt + "/" + grp.Key), d.Fs.Address(ver + "/" + grp.Key), rep);
+                // Ergebnis am Ziel prüfen, nicht nur an der Meldung von rclone (eine Abfrage in aktuell und versionen)
+                var after = d.StatIn(new[] { akt, ver }, toMove.ConvertAll(kv => kv.Key.Rel));
+                var stillAkt = after[0];
+                var nowVer = after[1];
                 foreach (var kv in toMove)
                 {
                     var m = kv.Key;
-                    if (!Native.Exists(Full(akt, m.Rel)) && Native.Exists(Full(ver, m.Rel))) add(m, kv.Value);
+                    if (!stillAkt.ContainsKey(m.Rel) && nowVer.ContainsKey(m.Rel)) add(m, kv.Value);
                     else
                     {
                         moveFailed.Add(m.Rel);
@@ -782,42 +1069,37 @@ namespace ToxArchiv
             return new MoveRecord { Stamp = m.Stamp, Rel = m.Rel, Size = size, WriteTime = writeTime };
         }
 
-        // Stempel der Stände im Ziel (_archivemanager/staende), aufsteigend.
-        static List<string> TargetStands(string root)
-        {
-            string dir = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
-            var stamps = new List<string>();
-            if (!Directory.Exists(dir)) return stamps;
-            foreach (var f in Directory.GetFiles(dir))
-            {
-                string n = Path.GetFileName(f);
-                DateTime dt;
-                if (n.EndsWith(".tsv.gz", StringComparison.OrdinalIgnoreCase)
-                    && DateTime.TryParseExact(n.Substring(0, n.Length - 7), StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
-                    stamps.Add(n.Substring(0, n.Length - 7));
-            }
-            stamps.Sort(StringComparer.Ordinal);
-            return stamps;
-        }
-
         // Passt das Ziel zum lokalen Stand? Ja, wenn es genau diesen Stand hat und keinen neueren.
-        static bool TargetKnows(string root, string stamp)
+        static bool TargetKnows(Dest d, string stamp)
         {
-            var stamps = TargetStands(root);
+            var stamps = d.Stands();
             return stamps.Count > 0 && stamps[stamps.Count - 1] == stamp;
         }
 
         // Neuester Stand im Ziel (_archivemanager/staende); null = keiner lesbar.
-        static StateIndex ReadNewestTargetStand(string root, RunReport rep)
+        static StateIndex ReadNewestTargetStand(Dest d, RunReport rep)
         {
-            string dir = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
-            var stamps = TargetStands(root);
+            string dir = TargetLayout.Meta + "/" + TargetLayout.States;
+            var stamps = d.Stands();
             for (int i = stamps.Count - 1; i >= 0; i--)
             {
                 string name = stamps[i] + ".tsv.gz";
+                byte[] b;
+                // Anmeldung abgelaufen u. ä. (erkannte Fehlerart) beendet den Lauf; sonst gilt der Stand als nicht lesbar
+                try { b = d.Fs.Read(dir + "/" + name); }
+                catch (TargetException ex) when (ex.Problem == RcloneProblem.None)
+                {
+                    rep.Warnings.Add(L.F("Stand im Ziel nicht lesbar: {0} ({1})", name, ex.Message));
+                    continue;
+                }
+                if (b == null)
+                {
+                    rep.Warnings.Add(L.F("Stand im Ziel nicht lesbar: {0} ({1})", name, L.T("ohne Meldung")));
+                    continue;
+                }
                 try
                 {
-                    using (var f = File.OpenRead(Path.Combine(dir, name))) return StateIndex.Read(f);
+                    using (var f = new MemoryStream(b)) return StateIndex.Read(f);
                 }
                 catch (Exception ex)
                 {
@@ -830,17 +1112,24 @@ namespace ToxArchiv
         // Gehört der Zielordner diesem Job (_archivemanager/job.txt)? Sonst RunFailed, ohne etwas zu ändern.
         // Fehlt die Kennung, wird sie geschrieben (nicht im Probelauf): bei einem neuen Ziel (noch kein
         // Stand) und bei einem Ziel aus der Zeit vor der Kennung, wenn der lokale Stand dort liegt.
-        static void CheckOwner(BackupJob job, string root, string state, bool dryRun)
+        static void CheckOwner(BackupJob job, Dest d, string state, bool dryRun)
         {
-            string path = Path.Combine(root, TargetLayout.Meta, TargetLayout.JobMarker);
-            if (File.Exists(path))
+            // Ein Spiegel (Verwaltungsdatei oder ihre .tmp, R13) im selben Ordner: nie mischen (R25)
+            if (d.Fs.Exists(TargetLayout.MirrorMarker))
+                throw new RunFailed(L.F("Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.", d.Fs.Display(TargetLayout.MirrorMarker)));
+
+            const string rel = TargetLayout.Meta + "/" + TargetLayout.JobMarker;
+            string path = d.Fs.Display(rel);
+            byte[] raw;
+            // Anmeldung abgelaufen u. ä. (erkannte Fehlerart) beendet den Lauf mit diesem Ergebnis
+            try { raw = d.Fs.Read(rel); }
+            catch (TargetException ex) when (ex.Problem == RcloneProblem.None)
             {
-                string[] lines;
-                try { lines = File.ReadAllText(path, Encoding.UTF8).Replace("\r", "").Split('\n'); }
-                catch (Exception ex)
-                {
-                    throw new RunFailed(L.F("Die Job-Kennung im Zielordner ist nicht lesbar: {0} ({1})", path, ex.Message));
-                }
+                throw new RunFailed(L.F("Die Job-Kennung im Zielordner ist nicht lesbar: {0} ({1})", path, ex.Message));
+            }
+            if (raw != null)
+            {
+                string[] lines = Decode(raw).Replace("\r", "").Split('\n');
                 // Nie überschreiben: eine kaputte Kennung muss der Benutzer ansehen
                 if (lines.Length < 2 || lines[0].Trim() != JobMarkerHeader || lines[1].Trim().Length == 0)
                     throw new RunFailed(L.F("Die Job-Kennung im Zielordner ist nicht lesbar: {0} ({1})", path, L.T("unbekanntes Format")));
@@ -850,7 +1139,7 @@ namespace ToxArchiv
                 throw new RunFailed(L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", name, id));
             }
 
-            var stands = TargetStands(root);
+            var stands = d.Stands();
             if (stands.Count > 0)
             {
                 // Ziel aus der Zeit vor der Kennung: Beweis, dass es diesem Job gehört, ist sein lokaler Stand im Ziel
@@ -861,7 +1150,13 @@ namespace ToxArchiv
             if (dryRun) return;
             // Name nur zur Information (eine Zeile)
             string text = JobMarkerHeader + "\r\n" + job.Id + "\r\n" + (job.Name ?? "").Replace('\r', ' ').Replace('\n', ' ') + "\r\n";
-            WriteAtomic(path, s => { var b = new UTF8Encoding(false).GetBytes(text); s.Write(b, 0, b.Length); });
+            d.Fs.WriteAtomic(rel, new UTF8Encoding(false).GetBytes(text));
+        }
+
+        // Text wie File.ReadAllText(…, Encoding.UTF8): ein BOM am Anfang wird erkannt und entfernt
+        internal static string Decode(byte[] b)
+        {
+            using (var r = new StreamReader(new MemoryStream(b), Encoding.UTF8, true)) return r.ReadToEnd();
         }
 
         // Sperrt den Zustandsordner für die Dauer des Laufs; ein zweiter Lauf scheitert sofort.
@@ -888,82 +1183,36 @@ namespace ToxArchiv
             catch (Exception) { return false; }
         }
 
-        // Gleicher Inhalt (byteweise)? Nicht lesbar zählt als verschieden.
-        static bool SameContent(string a, string b)
-        {
-            try
-            {
-                using (var fa = Native.OpenRead(a))
-                using (var fb = Native.OpenRead(b))
-                {
-                    var ba = new byte[1 << 16];
-                    var bb = new byte[1 << 16];
-                    while (true)
-                    {
-                        int na = ReadFull(fa, ba), nb = ReadFull(fb, bb);
-                        if (na != nb) return false;
-                        if (na == 0) return true;
-                        if (!ba.AsSpan(0, na).SequenceEqual(bb.AsSpan(0, na))) return false;
-                    }
-                }
-            }
-            catch (Exception) { return false; }
-        }
-
-        static int ReadFull(Stream s, byte[] buf)
-        {
-            int n = 0, r;
-            while (n < buf.Length && (r = s.Read(buf, n, buf.Length - n)) > 0) n += r;
-            return n;
-        }
-
         // Abschluss: erst das Ziel (Journal, Stand, LIESMICH), dann lokal (letzter.tsv.gz, offen.tsv).
         // Das Journal vor dem Stand: Gibt es im Ziel einen Stand, gibt es auch sein Journal – ein Abbruch
         // dazwischen ließe sonst verschobene Fassungen ohne Eintrag zurück (der nächste Lauf vergibt nach
         // einem schon geschriebenen Stand einen neuen Stempel und schriebe das Journal nicht nach).
-        static void Finish(string root, string state, StateIndex newIdx, List<MoveRecord> journal, Progress p, RunReport rep)
+        static void Finish(Dest d, string state, StateIndex newIdx, List<MoveRecord> journal, Progress p, RunReport rep)
         {
             p.Text = L.T("Schreibe Stand …");
-            string meta = Path.Combine(root, TargetLayout.Meta);
+            const string meta = TargetLayout.Meta;
             if (journal.Count > 0)
-                WriteAtomic(Path.Combine(meta, TargetLayout.Moved, rep.Stamp + ".tsv"), s => MoveJournal.Write(s, journal));
-            WriteAtomic(Path.Combine(meta, TargetLayout.States, rep.Stamp + ".tsv.gz"), s => newIdx.Write(s));
-            string readme = Path.Combine(root, TargetLayout.Readme);
-            if (!File.Exists(readme))
-                WriteAtomic(readme, s => { var b = new UTF8Encoding(true).GetPreamble(); s.Write(b, 0, b.Length); var t = Encoding.UTF8.GetBytes(ReadmeText); s.Write(t, 0, t.Length); });
-            WriteAtomic(Path.Combine(state, LastFile), s => newIdx.Write(s));
+                d.Fs.WriteAtomic(meta + "/" + TargetLayout.Moved + "/" + rep.Stamp + ".tsv", Bytes(s => MoveJournal.Write(s, journal)));
+            d.Fs.WriteAtomic(meta + "/" + TargetLayout.States + "/" + rep.Stamp + ".tsv.gz", Bytes(s => newIdx.Write(s)));
+            // LIESMICH nur anlegen, nie ersetzen
+            if (!d.Stat("", new[] { TargetLayout.Readme }).ContainsKey(TargetLayout.Readme))
+                d.Fs.WriteAtomic(TargetLayout.Readme, Bytes(s => { var b = new UTF8Encoding(true).GetPreamble(); s.Write(b, 0, b.Length); var t = Encoding.UTF8.GetBytes(ReadmeText); s.Write(t, 0, t.Length); }));
+            WriteLocalAtomic(Path.Combine(state, LastFile), s => newIdx.Write(s));
             string openPath = Path.Combine(state, OpenFile);
             if (File.Exists(openPath)) File.Delete(openPath);
         }
 
-        // Alle Dateien unterhalb von dir: Rel ('/' als Trenner) → Eintrag. Verknüpfungen werden nicht verfolgt.
-        static List<KeyValuePair<string, FsEntry>> ListFiles(string dir)
+        // Startet rclone mit einer Dateiliste. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf.
+        static RcloneResult RunRclone(Dest d, Progress p, string listPath, List<string> lines,
+            string verb, string from, string to, RunReport rep)
         {
-            var res = new List<KeyValuePair<string, FsEntry>>();
-            var todo = new Stack<string>();
-            todo.Push("");
-            while (todo.Count > 0)
-            {
-                string rel = todo.Pop();
-                int e;
-                var list = Native.List(rel.Length == 0 ? dir : Full(dir, rel), out e);
-                if (e != 0) throw new RunFailed(L.F("Ordner nicht lesbar: {0} ({1})", Full(dir, rel), Native.ErrText(e)));
-                foreach (var fe in list)
-                {
-                    string r = rel.Length == 0 ? fe.Name : rel + "/" + fe.Name;
-                    if (fe.IsLink) continue;
-                    if (fe.IsDir) todo.Push(r);
-                    else res.Add(new KeyValuePair<string, FsEntry>(r, fe));
-                }
-            }
-            return res;
+            return RunWithList(d, p, listPath, lines, new List<string> { verb, from, to }, rep);
         }
 
-        static readonly Regex AttemptLine = new Regex(@"^Attempt \d+/\d+ failed with \d+ errors", RegexOptions.CultureInvariant);
-
-        // Startet rclone mit einer Dateiliste. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf.
-        static RcloneResult RunRclone(Rclone rc, Progress p, string listPath, List<string> lines,
-            string verb, string from, string to, RunReport rep)
+        // Wie Call, mit "--files-from-raw <Liste> --no-traverse" hinter args (jede Datei einzeln angesprochen, keine
+        // Auflistung); die Liste liegt nur für die Dauer des Aufrufs unter listPath.
+        internal static RcloneResult RunWithList(Dest d, Progress p, string listPath, IEnumerable<string> lines,
+            List<string> args, RunReport rep)
         {
             if (p.Cancel) throw new OperationCanceledException();
             var sb = new StringBuilder();
@@ -971,16 +1220,19 @@ namespace ToxArchiv
             File.WriteAllText(listPath, sb.ToString(), new UTF8Encoding(false));
             try
             {
-                return Call(rc, p, new List<string> { verb, from, to, "--files-from-raw", listPath, "--no-traverse" }, rep);
+                args.AddRange(new[] { "--files-from-raw", listPath, "--no-traverse" });
+                return Call(d, p, args, rep);
             }
             finally { try { File.Delete(listPath); } catch (Exception) { } }
         }
 
-        // Startet rclone. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf.
-        static RcloneResult Call(Rclone rc, Progress p, List<string> args, RunReport rep)
+        // Startet rclone. Abbruch oder nicht zuzuordnende Fehler beenden den Lauf; eine dabei erkannte Fehlerart
+        // (Anmeldung abgelaufen, Speicher voll, gesperrt, nicht erreichbar) bestimmt das Ergebnis. actions: rclones
+        // Aktionen je Datei sammeln (RcloneResult.Actions, nur auf Anforderung).
+        internal static RcloneResult Call(Dest d, Progress p, List<string> args, RunReport rep, bool actions = false)
         {
             if (p.Cancel) throw new OperationCanceledException();
-            var r = rc.Run(args, p);
+            var r = d.Rc.Run(args, p, actions);
             rep.Bytes += r.Bytes;
             if (r.ExitCode == -1) throw new OperationCanceledException();
             if (r.ExitCode != 0)
@@ -989,20 +1241,118 @@ namespace ToxArchiv
                 bool unexplained = r.FailedRel.Count == 0;
                 foreach (var e in r.Errors)
                 {
-                    if (AttemptLine.IsMatch(e)) continue;
+                    if (RcloneErrors.IsAttemptLine(e)) continue;
                     bool own = false;
                     foreach (var f in r.FailedRel) if (e.StartsWith(f + ": ", StringComparison.Ordinal)) { own = true; break; }
                     if (!own) { unexplained = true; break; }
                 }
-                if (unexplained)
-                    throw new RunFailed(L.F("rclone meldet einen Fehler ({0}): {1}", r.ExitCode,
-                        r.Errors.Count > 0 ? string.Join(" | ", r.Errors) : L.T("ohne Meldung")));
+                // Anmeldung abgelaufen, Speicher voll, vom Unternehmen gesperrt: gilt für den ganzen Lauf, auch wenn rclone
+                // den Fehler einer Datei zuordnet (geprüft werden nur die Meldungen, nicht die Dateinamen). Der Lauf endet
+                // sofort, ohne abzuschließen; der nächste setzt fort.
+                var problem = RcloneErrors.Classify(r);
+                bool account = problem == RcloneProblem.AuthExpired || problem == RcloneProblem.QuotaFull || problem == RcloneProblem.Blocked;
+                if (unexplained || account)
+                    throw new RunFailed(RcloneErrors.Describe(r, problem, d.Kind), problem, r);
             }
             return r;
         }
 
+        // ---------- Halbe Dateien bei lokalen und Netz-Zielen (I5) ----------
+
+        /// <summary>Suffix halber Dateien einer Übertragung an ein lokales oder Netz-Ziel (rclone --partial-suffix). Mit rclone
+        /// 1.76.0 geprüft: Ein abgebrochenes copy hinterlässt sonst z. B. „big.bin.ce85cd40.partial“, mit dem Suffix
+        /// „big.bin.5eab9d55.csam-partial“. Eindeutig: Eine Quelldatei „x.partial“ fasst die Aufräumung nie an. Der Abgleich
+        /// (SyncFilter) und die Vergleichsansicht übergehen solche Dateien.</summary>
+        internal const string PartialSuffix = @".csam-partial";
+
+        // Im lokalen Zustand: die Filterregeln der Ordner, in denen eine laufende Übertragung halbe Dateien hinterlassen kann
+        // (eine Regel je Zeile). Liegt die Datei bei Beginn eines Laufs da, endete ein früherer Lauf hart (oder das Aufräumen
+        // scheiterte): dann räumt dieser Lauf dort zuerst auf.
+        const string PartialFile = @"teildateien.txt";
+
+        // Ab so vielen Ordnern deckt eine einzige Regel den ganzen Zielordner der Übertragung ab: rclone prüft jede Regel an
+        // jedem Eintrag der Ordner, die es betritt.
+        const int PartialDirsMax = 100;
+
+        // Zusätzliche Argumente einer Übertragung (copy/sync) ans Ziel: bei lokalen und Netz-Zielen das eigene Suffix
+        internal static List<string> PartialArgs(Dest d)
+        {
+            return d.Fs.IsLocal ? new List<string> { @"--partial-suffix", PartialSuffix } : new List<string>();
+        }
+
+        // Regeln für das Aufräumen einer Übertragung nach dest (relativ zur Zielwurzel): je Ordner der Dateiliste (rels relativ
+        // zu dest, '/') "+ /<dest>/<Ordner>/*.csam-partial"; ohne Dateiliste (Abgleich: rclone schreibt überall in dest) oder
+        // bei mehr als PartialDirsMax Ordnern eine Regel für dest samt allem darunter.
+        internal static List<string> PartialRules(string dest, IEnumerable<string> rels)
+        {
+            var dirs = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool all = rels == null;
+            if (!all)
+                foreach (var r in rels)
+                {
+                    int k = r.LastIndexOf('/');
+                    string dir = k < 0 ? "" : r.Substring(0, k);
+                    if (seen.Add(dir)) dirs.Add(dir);
+                    if (dirs.Count > PartialDirsMax) { all = true; break; }
+                }
+            var rules = new List<string>();
+            if (all) rules.Add(@"+ /" + TargetFs.Glob(dest) + @"/**" + PartialSuffix);
+            else foreach (var dir in dirs) rules.Add(@"+ /" + TargetFs.Glob(dir.Length == 0 ? dest : dest + "/" + dir) + @"/*" + PartialSuffix);
+            return rules;
+        }
+
+        // Übertragung (copy/sync) an ein lokales oder Netz-Ziel: Vor dem Aufruf notiert der Lauf die Regeln ihrer Ordner im
+        // lokalen Zustand (endet der Prozess hart, räumt der nächste Lauf auf). Endet rclone nicht sauber (Abbruch, Fehler,
+        // Ausnahme), räumt der Lauf sofort auf; sonst gibt es keine halben Dateien, und die Notiz entfällt (außer sie enthielt
+        // noch Regeln eines früheren, nicht aufgeräumten Laufs). Cloud-Ziele: nur run.
+        internal static RcloneResult Transfer(Dest d, string state, List<string> rules, Func<RcloneResult> run)
+        {
+            if (!d.Fs.IsLocal) return run();
+            string mark = Path.Combine(state, PartialFile);
+            bool earlier = File.Exists(mark);
+            var all = new List<string>();
+            if (earlier) foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (l.Length > 0 && !all.Contains(l)) all.Add(l);
+            foreach (var l in rules) if (!all.Contains(l)) all.Add(l);
+            WriteLocalAtomic(mark, s => { var b = new UTF8Encoding(false).GetBytes(string.Join("\n", all) + "\n"); s.Write(b, 0, b.Length); });
+            RcloneResult r;
+            try { r = run(); }
+            catch (Exception)
+            {
+                CleanPartial(d, state);
+                throw;
+            }
+            if (r.ExitCode != 0) CleanPartial(d, state);
+            else if (!earlier) { try { File.Delete(mark); } catch (Exception) { } }
+            return r;
+        }
+
+        // Entfernt halbe Dateien (*.csam-partial) in den notierten Ordnern: ein rclone delete von der Zielwurzel mit Filter –
+        // rclone betritt nur Ordner, in denen eine Regel treffen kann (kein Auflisten des ganzen Ziels; mit 1.76.0 geprüft).
+        // Mit eigenem Fortschritt: Ein Abbruch des Laufs bricht das Aufräumen nicht mit ab. Gelingt es, entfällt die Notiz;
+        // sonst bleibt sie für den nächsten Lauf. Ändert das Ergebnis des Laufs nie. Nur lokale und Netz-Ziele.
+        internal static void CleanPartial(Dest d, string state)
+        {
+            if (!d.Fs.IsLocal) return;
+            string mark = Path.Combine(state, PartialFile);
+            try
+            {
+                if (!File.Exists(mark)) return;
+                var rules = new List<string>();
+                foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (l.Length > 0) rules.Add(l);
+                if (rules.Count > 0)
+                {
+                    rules.Add(@"- **");
+                    var r = TargetFs.WithList(rules, f => d.Rc.Run(new List<string> { @"delete", d.Fs.Address(""), @"--filter-from", f, @"--ignore-case" }, new Progress()));
+                    if (r.ExitCode != 0) return;
+                }
+                File.Delete(mark);
+            }
+            catch (Exception) { }   // der nächste Lauf versucht es erneut
+        }
+
         // Gruppiert nach Quellname (erstes Segment von Rel), Reihenfolge wie vorgefunden.
-        static List<KeyValuePair<string, List<T>>> ByPrefix<T>(IEnumerable<T> items, Func<T, string> rel)
+        internal static List<KeyValuePair<string, List<T>>> ByPrefix<T>(IEnumerable<T> items, Func<T, string> rel)
         {
             var res = new List<KeyValuePair<string, List<T>>>();
             var map = new Dictionary<string, List<T>>(StringComparer.Ordinal);
@@ -1021,21 +1371,26 @@ namespace ToxArchiv
         /// Statisch: Tests, die BackupRunner.Run aufrufen, müssen zur xUnit-Collection "BackupPaths" gehören.</summary>
         internal static Func<string, List<FsEntry>> TestLister;
 
+        /// <summary>Nur für Tests: wird nach jedem rclone-Aufruf des Laufs (auch denen über TargetFs) auf dessen Ergebnis
+        /// angewendet und darf es ersetzen. Statisch wie TestLister.</summary>
+        internal static Func<RcloneResult, RcloneResult> TestAfterCall;
+
         // Stempel eines neuen Laufs: nie gleich oder kleiner als der letzte (zwei Läufe in derselben
         // Sekunde, Uhr zurückgestellt) und nie einer, den das Ziel schon kennt – sonst würden
         // versionen/<Stempel>, staende und verschoben eines früheren Laufs überschrieben.
-        static string NextStamp(DateTime now, StateIndex last, string root)
+        static string NextStamp(DateTime now, StateIndex last, Dest d)
         {
             var t = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second);
             DateTime lt;
             if (last != null && DateTime.TryParseExact(last.Stamp, StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out lt)
                 && t <= lt) t = lt.AddSeconds(1);
-            string states = Path.Combine(root, TargetLayout.Meta, TargetLayout.States);
-            string versions = Path.Combine(root, TargetLayout.Versions);
+            var states = new HashSet<string>(d.Stands(), StringComparer.OrdinalIgnoreCase);
+            var versions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in d.List(TargetLayout.Versions, false)) if (kv.Value.IsDir) versions.Add(kv.Key);
             while (true)
             {
                 string s = t.ToString(StampFormat, CultureInfo.InvariantCulture);
-                if (!File.Exists(Path.Combine(states, s + ".tsv.gz")) && !Directory.Exists(Path.Combine(versions, s))) return s;
+                if (!states.Contains(s) && !versions.Contains(s)) return s;
                 t = t.AddSeconds(1);
             }
         }
@@ -1050,23 +1405,35 @@ namespace ToxArchiv
             return sizeA == sizeB && Math.Abs(timeA - timeB) <= TimeTolerance;
         }
 
-        // Liegt unter path eine Datei mit dieser Größe und (bis auf TimeTolerance) dieser Änderungszeit?
-        static bool Matches(string path, long size, long writeTime)
+        // Liegt dort (Ergebnis von Stat/List) unter rel eine Datei mit dieser Größe und (bis auf TimeTolerance) dieser
+        // Änderungszeit?
+        internal static bool Matches(Dictionary<string, TargetEntry> at, string rel, long size, long writeTime)
         {
-            uint attr; long s, wt; int e;
-            return Native.GetInfo(path, out attr, out s, out wt, out e) && (attr & 0x10) == 0 && SameVersion(s, wt, size, writeTime);
+            TargetEntry e;
+            return at.TryGetValue(rel, out e) && !e.IsDir && SameVersion(e.Size, e.WriteTime, size, writeTime);
         }
 
         // "Q/a/b.txt" → "a/b.txt"
-        static string Strip(string rel) { return rel.Substring(rel.IndexOf('/') + 1); }
+        internal static string Strip(string rel) { return rel.Substring(rel.IndexOf('/') + 1); }
 
         // "Q/a/b.txt" → "Q"
-        static string Prefix(string rel) { return rel.Substring(0, rel.IndexOf('/')); }
+        internal static string Prefix(string rel) { return rel.Substring(0, rel.IndexOf('/')); }
 
-        static string Full(string dir, string rel) { return Native.Join(dir, rel.Replace('/', '\\')); }
+        // Pfad in einer Quelle
+        internal static string Full(string dir, string rel) { return Native.Join(dir, rel.Replace('/', '\\')); }
 
-        // Schreibt über eine temporäre Datei im selben Ordner; die endgültige Datei ist nie halb geschrieben.
-        static void WriteAtomic(string path, Action<Stream> write)
+        // Inhalt einer Verwaltungsdatei fürs Ziel
+        internal static byte[] Bytes(Action<Stream> write)
+        {
+            using (var m = new MemoryStream())
+            {
+                write(m);
+                return m.ToArray();
+            }
+        }
+
+        // Lokaler Zustand: schreibt über eine temporäre Datei im selben Ordner; die endgültige Datei ist nie halb geschrieben.
+        internal static void WriteLocalAtomic(string path, Action<Stream> write)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string tmp = path + ".tmp";

@@ -29,7 +29,7 @@ namespace ToxArchiv.Tests
 
         public void Dispose()
         {
-            BackupPaths.DataDirOverride = null;
+            BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
             BackupRunner.TestLister = null;
             dir.Dispose();
@@ -43,7 +43,7 @@ namespace ToxArchiv.Tests
         BackupJob Job(params string[] sources)
         {
             var j = new BackupJob { Name = "Test", Hash = true };
-            j.Sources.AddRange(sources.Length == 0 ? new[] { src } : sources);
+            foreach (string s in sources.Length == 0 ? new[] { src } : sources) j.AddSource(s);
             j.Targets.Add(target);
             return j;
         }
@@ -178,6 +178,223 @@ namespace ToxArchiv.Tests
             Assert.False(Stand(2).Files.ContainsKey("Docs/a.txt"));
             Assert.Single(Journal(2));
             Assert.Equal("versionen/" + S(2) + "/Docs/a.txt", TimeTravel.Locate(Stand(1), "Docs/a.txt", Journal(2)));
+        }
+
+        [Fact]
+        public void Run_UsesStoredSourceName()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            job.Sources[0].Name = "Eigen";
+            AssertOk(Run(job, 1));
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Eigen\a.txt")));
+            Assert.False(Directory.Exists(Akt("Docs")));
+        }
+
+        // R26: ein Quellname, der kein einzelner Ordnername ist, scheitert vor jedem Zugriff aufs Ziel (aktuell/.. wäre die
+        // Zielwurzel, aktuell/a/b ein fremder Unterordner)
+        [Theory]
+        [InlineData("..")]
+        [InlineData(".")]
+        [InlineData("a/b")]
+        [InlineData("_ArchiveManager-Spiegel.txt")]
+        [InlineData("Docs ")]
+        [InlineData("Docs.")]
+        public void InvalidSourceName_FailsBeforeAnyTargetAccess(string name)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src("a.txt", "eins, geändert", M2);
+            job.Sources[0].Name = name;
+            var before = Tree(dst);
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.", name) }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.Null(r.Stamp);
+            Assert.Equal(before, Tree(dst));
+        }
+
+        // R27: zwei Quellen mit demselben Namen (ohne Groß-/Kleinschreibung) teilten sich aktuell/<Name> – der Lauf scheitert
+        // vor jedem Zugriff aufs Ziel
+        [Fact]
+        public void DuplicateSourceNames_FailBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            dir.Make(@"q2\Andere\b.txt", "zwei");
+            job.AddSource(Path.Combine(dir.Path, "q2", "Andere")).Name = "docs";
+            var before = Tree(dst);
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.", "docs") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.Null(r.Stamp);
+            Assert.Equal(before, Tree(dst));
+        }
+
+        // I1/M10: Das Ziel liegt in einem Ziel eines anderen gespeicherten Auftrags (dessen Spiegel löschte es beim nächsten
+        // Abgleich) – auch über --cli job oder eine von Hand geschriebene jobs.json scheitert der Lauf vor jedem Zugriff aufs Ziel
+        [Fact]
+        public void TargetNestedInTargetOfOtherJob_FailsBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            var other = new BackupJob { Name = "Spiegel" };
+            other.AddSource(src);
+            other.Targets.Add(new BackupTarget { Name = "Oben", Path = dir.Path.ToUpperInvariant(), Mode = StoreMode.Mirror });
+            JobStore.Save(new List<BackupJob> { other, job });
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = Run(job, 1); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.", "Z", "Oben", "Spiegel") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.Null(r.Stamp);
+            Assert.Empty(Directory.GetFileSystemEntries(dst));
+        }
+
+        // M10: Ziel in einer Quelle (Auftrag ohne Prüfung gespeichert): scheitert vor jedem Zugriff aufs Ziel
+        [Fact]
+        public void TargetInsideSource_FailsBeforeAnyTargetAccess()
+        {
+            Src("a.txt", "eins", M1);
+            var inner = new BackupTarget { Name = "Innen", Path = Path.Combine(src, "Sicherung") };
+            var job = new BackupJob { Name = "Test" };
+            job.AddSource(src);
+            job.Targets.Add(inner);
+            var calls = new List<string>();
+            BackupRunner.TestAfterCall = res => { calls.Add(string.Join(" ", res.Args)); return res; };
+            RunReport r;
+            try { r = BackupRunner.Run(job, inner, new RunOptions { Now = T(1) }, new Progress()); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.", "Innen") }, r.Errors.ToArray());
+            Assert.Empty(calls);
+            Assert.False(Directory.Exists(inner.Path));
+        }
+
+        // ---------- I5: halbe Dateien (*.csam-partial) bei lokalen Zielen ----------
+
+        string[] Partials() { return Directory.GetFiles(dst, "*.csam-partial", SearchOption.AllDirectories); }
+
+        // Wie rclone beim Abbruch mitten im Kopieren: eine halbe Datei im Zielordner der Übertragung, Prozess beendet (-1)
+        Func<RcloneResult, RcloneResult> CancelCopyLeavingPartial(string partialRel, List<string> copyArgs)
+        {
+            return res =>
+            {
+                if (res.Args.Count < 3 || res.Args[0] != "copy" || !res.Args[2].EndsWith(@"aktuell\Docs", StringComparison.OrdinalIgnoreCase)) return res;
+                copyArgs.AddRange(res.Args);
+                string full = Path.Combine(dst, partialRel);
+                Directory.CreateDirectory(Path.GetDirectoryName(full));
+                File.WriteAllText(full, "halb");
+                return new RcloneResult { ExitCode = -1, Args = res.Args };
+            };
+        }
+
+        [Fact]
+        public void CopyCancelled_PartialFileRemoved_RunsOnCleanly()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src(@"neu\gross.bin", "groß", M2);
+            Src("echt.partial", "eine echte Datei", M2);
+            var copyArgs = new List<string>();
+            BackupRunner.TestAfterCall = CancelCopyLeavingPartial(@"aktuell\Docs\neu\gross.bin.5eab9d55.csam-partial", copyArgs);
+            RunReport r;
+            try { r = Run(job, 2); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.True(r.Cancelled);
+            Assert.Contains("--partial-suffix", copyArgs);
+            Assert.Equal(".csam-partial", copyArgs[copyArgs.IndexOf("--partial-suffix") + 1]);
+            Assert.Empty(Partials());                                                  // sofort aufgeräumt
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+
+            var r3 = Run(job, 3);
+            AssertOk(r3);
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));          // „echt.partial“ ist eine echte Datei
+            Assert.Empty(Partials());
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+        }
+
+        // Endet der Prozess hart (hier: das Aufräumen scheitert ebenso), bleibt die Notiz im lokalen Zustand – der nächste Lauf
+        // räumt zuerst auf; ein Abgleich verschiebt halbe Dateien nie nach versionen
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HardKill_NextRunRemovesPartialFile(bool full)
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            Src(@"neu\gross.bin", "groß", M2);
+            var copyArgs = new List<string>();
+            const string partial = @"aktuell\Docs\neu\gross.bin.5eab9d55.csam-partial";
+            var cancel = CancelCopyLeavingPartial(partial, copyArgs);
+            BackupRunner.TestAfterCall = res =>
+            {
+                if (res.Args.Count > 0 && res.Args[0] == "delete" && string.Join(" ", res.Args).Contains("--filter-from"))
+                {
+                    File.WriteAllText(Path.Combine(dst, partial), "halb");              // Aufräumen scheitert: Datei bleibt
+                    return new RcloneResult { ExitCode = 1, Args = res.Args };
+                }
+                return cancel(res);
+            };
+            try { Assert.True(Run(job, 2).Cancelled); }
+            finally { BackupRunner.TestAfterCall = null; }
+            Assert.Single(Partials());
+            Assert.Contains("/aktuell/Docs/neu/*.csam-partial", File.ReadAllText(Path.Combine(StateDir(job), "teildateien.txt")));
+
+            var r3 = BackupRunner.Run(job, target, new RunOptions { Now = T(3), Full = full }, new Progress());
+            AssertOk(r3);
+            Assert.Empty(Partials());
+            Assert.False(File.Exists(Path.Combine(StateDir(job), "teildateien.txt")));
+            Assert.Equal(Tree(src), Tree(Path.Combine(dst, "aktuell", "Docs")));
+            Assert.False(Directory.Exists(Path.Combine(dst, "versionen")) && Directory.GetFiles(Path.Combine(dst, "versionen"), "*", SearchOption.AllDirectories).Length > 0);
+        }
+
+        // Eine halbe Datei ohne Notiz (z. B. lokaler Zustand verloren): Der Abgleich übergeht sie – weder nach versionen noch
+        // ins Journal, kein Fehler
+        [Fact]
+        public void FullRun_IgnoresStrayPartialFile()
+        {
+            Src(@"sub\a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            string stray = Akt(@"Docs\sub\a.txt.0badf00d.csam-partial");
+            File.WriteAllText(stray, "halb");
+            var r = BackupRunner.Run(job, target, new RunOptions { Now = T(2), Full = true }, new Progress());
+            AssertOk(r);
+            Assert.Equal(0, r.Versioned);
+            Assert.False(Directory.Exists(Path.Combine(dst, "versionen", S(2))));
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\sub\a.txt")));
+        }
+
+        // M10: Sind die anderen Aufträge nicht lesbar, läuft der Lauf trotzdem – mit Warnung
+        [Fact]
+        public void OtherJobsUnreadable_RunsWithWarning()
+        {
+            Src("a.txt", "eins", M1);
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(data, "jobs.json"), "{ kaputt");
+            var r = Run(Job(), 1);
+            Assert.Equal(RunResult.Warnings, r.Result);
+            Assert.Single(r.Warnings);
+            Assert.StartsWith(L.F("Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}", ""), r.Warnings[0]);
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\a.txt")));
         }
 
         [Fact]
@@ -827,7 +1044,7 @@ namespace ToxArchiv.Tests
             File.SetLastWriteTime(Path.Combine(src2, "x.txt"), M1);
             t = new BackupTarget { Name = "Z", Path = dst };
             var j = new BackupJob { Name = "Fremd", Hash = true };
-            j.Sources.Add(src2);
+            j.AddSource(src2);
             j.Targets.Add(t);
             return j;
         }
@@ -851,7 +1068,7 @@ namespace ToxArchiv.Tests
             Assert.Equal(RunResult.Failed, r.Result);
             Assert.Equal(new[] { ForeignMsg(a) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
-            Assert.Null(BackupLog.WriteTarget(r, dst));           // auch kein Protokoll im Ziel
+            Assert.Null(BackupLog.WriteTarget(r, tb));            // auch kein Protokoll im Ziel
             Assert.Equal(ziel, Bytes(dst));
             Assert.Equal(lokal, Bytes(aState));
             // B hat keinen Stand angelegt
@@ -932,7 +1149,7 @@ namespace ToxArchiv.Tests
             var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(32) }, new Progress());
             Assert.Equal(RunResult.Failed, r.Result);
             Assert.Equal(new[] { msg }, r.Errors.ToArray());
-            Assert.Null(BackupLog.WriteTarget(r, dst));
+            Assert.Null(BackupLog.WriteTarget(r, tb));
             Assert.Equal(ziel, Bytes(dst));
 
             // eigener Job, aber lokaler Stand fehlt (Datenordner geleert): kein Beweis, also auch nicht
@@ -961,6 +1178,21 @@ namespace ToxArchiv.Tests
             Assert.Single(r.Errors);
             Assert.Contains("job.txt", r.Errors[0]);
             Assert.Equal(ziel, Bytes(dst));
+        }
+
+        // ---------- Stufe 2 ----------
+        [Fact]
+        public void SourceWithoutName_IsNamedLikeItsFolder_NotMixedIntoTargetRoot()
+        {
+            Src("a.txt", "eins", M1);
+            var job = new BackupJob { Name = "Test", Hash = true };
+            job.Sources.Add(new BackupSource { Path = src });     // von Hand angelegt, ohne AddSource: kein Name
+            job.Targets.Add(target);
+            AssertOk(Run(job, 1));
+            Assert.Equal("Docs", job.Sources[0].Name);
+            Assert.Equal("eins", File.ReadAllText(Akt(@"Docs\a.txt")));
+            Assert.Equal(new[] { "Docs" }, Directory.GetFileSystemEntries(Path.Combine(dst, "aktuell")).Select(Path.GetFileName).ToArray());
+            Assert.Equal(new[] { "Docs/a.txt" }, Stand(1).Files.Keys.ToArray());
         }
     }
 }

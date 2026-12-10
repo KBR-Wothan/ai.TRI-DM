@@ -7,15 +7,32 @@ using System.Text.Json.Serialization;
 
 namespace ToxArchiv
 {
-    public enum BackupFormat { Files, Restic }
     public enum BackupDirection { OneWay }
+    public enum TargetKind { Local, Network, Dropbox, OneDrive, GoogleDrive }
+    /// <summary>Ablageart am Ziel (Stufe 3 ergänzt Encrypted).</summary>
+    public enum StoreMode { TimeTravel, Mirror }
 
-    /// <summary>Ein Sicherungsziel (lokaler Pfad oder UNC).</summary>
+    /// <summary>Eine Quelle mit festem Namen (Unterordner am Ziel); der Name ändert sich nie von selbst.</summary>
+    public class BackupSource
+    {
+        public string Path = "";
+        public string Name = "";
+    }
+
+    /// <summary>Ein Sicherungsziel: lokaler Pfad, Netzpfad oder Cloud-Ordner.</summary>
     public class BackupTarget
     {
         public string Id = Guid.NewGuid().ToString("N").Substring(0, 8);
         public string Name = "";
+        /// <summary>Absoluter lokaler/UNC-Pfad; bei Cloud der Ordner beim Anbieter mit "/", ohne führendes "/".</summary>
         public string Path = "";
+        public TargetKind Kind = TargetKind.Local;
+        /// <summary>Name des rclone-Remotes (nur Cloud).</summary>
+        public string Remote = "";
+        public StoreMode Mode = StoreMode.TimeTravel;
+
+        [JsonIgnore]
+        public bool IsCloud { get { return Kind == TargetKind.Dropbox || Kind == TargetKind.OneDrive || Kind == TargetKind.GoogleDrive; } }
     }
 
     /// <summary>Ein Sicherungsauftrag: Quellen, Ziele und Optionen.</summary>
@@ -23,15 +40,63 @@ namespace ToxArchiv
     {
         public string Id = Guid.NewGuid().ToString("N").Substring(0, 8);
         public string Name = "";
-        public List<string> Sources = new List<string>();
+        public List<BackupSource> Sources = new List<BackupSource>();
         public List<BackupTarget> Targets = new List<BackupTarget>();
-        public BackupFormat Format = BackupFormat.Files;
         public BackupDirection Direction = BackupDirection.OneWay;
         public List<string> Excludes = new List<string>();
         public bool ExcludeJunk = true;
         public bool DownloadOnline = false;
         public bool Hash = true;
         public bool Active = true;
+
+        /// <summary>Fügt eine Quelle hinzu; der Name folgt dem Ordnernamen, vorhandene Namen bleiben unverändert.</summary>
+        public BackupSource AddSource(string path)
+        {
+            var taken = new List<string>();
+            foreach (var s in Sources) taken.Add(s.Name);
+            var src = new BackupSource { Path = path, Name = SourceScan.SourceName(path, taken) };
+            Sources.Add(src);
+            return src;
+        }
+
+        /// <summary>Tiefe Kopie mit denselben Ids und Namen (Quellnamen bleiben stabil): Das Auftragsfenster arbeitet auf der
+        /// Kopie, damit ein wartender Lauf, der das lebende Objekt hält, nichts Halbfertiges sieht.</summary>
+        public BackupJob Clone()
+        {
+            var c = new BackupJob
+            {
+                Id = Id, Name = Name, Direction = Direction, Excludes = new List<string>(Excludes),
+                ExcludeJunk = ExcludeJunk, DownloadOnline = DownloadOnline, Hash = Hash, Active = Active,
+            };
+            foreach (var s in Sources) c.Sources.Add(new BackupSource { Path = s.Path, Name = s.Name });
+            foreach (var t in Targets)
+                c.Targets.Add(new BackupTarget { Id = t.Id, Name = t.Name, Path = t.Path, Kind = t.Kind, Remote = t.Remote, Mode = t.Mode });
+            return c;
+        }
+    }
+
+    /// <summary>Liest Quellen als Objekte oder (alte Dateien) als einfache Pfadtexte.</summary>
+    sealed class BackupSourceListConverter : JsonConverter<List<BackupSource>>
+    {
+        public override List<BackupSource> Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o)
+        {
+            var l = new List<BackupSource>();
+            if (r.TokenType == JsonTokenType.Null) return l;
+            if (r.TokenType != JsonTokenType.StartArray) throw new JsonException();
+            while (r.Read() && r.TokenType != JsonTokenType.EndArray)
+            {
+                if (r.TokenType == JsonTokenType.String) l.Add(new BackupSource { Path = r.GetString() ?? "" });
+                else l.Add(JsonSerializer.Deserialize<BackupSource>(ref r, o) ?? new BackupSource());
+            }
+            return l;
+        }
+
+        public override void Write(Utf8JsonWriter w, List<BackupSource> v, JsonSerializerOptions o)
+        {
+            w.WriteStartArray();
+            foreach (var s in v) JsonSerializer.Serialize(w, s, o);
+            w.WriteEndArray();
+        }
     }
 
     /// <summary>Ablageorte der Sicherung (Datenordner, rclone, Stand je Ziel).</summary>
@@ -57,7 +122,8 @@ namespace ToxArchiv
             get
             {
                 if (!string.IsNullOrEmpty(RcloneOverride)) return RcloneOverride;
-                return System.IO.Path.Combine(System.Windows.Forms.Application.StartupPath, "tools", "rclone.exe");
+                // Ordner der exe (auch bei der veröffentlichten Einzeldatei), ohne Bezug zur Oberfläche
+                return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "rclone.exe");
             }
         }
 
@@ -76,7 +142,7 @@ namespace ToxArchiv
         {
             IncludeFields = true,
             WriteIndented = true,
-            Converters = { new JsonStringEnumConverter() }
+            Converters = { new JsonStringEnumConverter(), new BackupSourceListConverter() }
         };
 
         static string FilePath { get { return System.IO.Path.Combine(BackupPaths.DataDir, "jobs.json"); } }
@@ -86,7 +152,29 @@ namespace ToxArchiv
             string f = FilePath;
             if (!File.Exists(f)) return new List<BackupJob>();
             var jobs = JsonSerializer.Deserialize<List<BackupJob>>(File.ReadAllText(f, Encoding.UTF8), Opt);
-            return jobs ?? new List<BackupJob>();
+            jobs = jobs ?? new List<BackupJob>();
+            foreach (var j in jobs) Normalize(j);
+            return jobs;
+        }
+
+        /// <summary>Hebt alte Dateien auf den heutigen Stand: fehlende Quellnamen (wie Stufe 1 zur Laufzeit, in
+        /// Listenreihenfolge) und Netzziele (UNC oder Netzlaufwerk). Pfade und Ids bleiben unverändert.</summary>
+        public static void Normalize(BackupJob job)
+        {
+            var taken = new List<string>();
+            foreach (var s in job.Sources) if (!string.IsNullOrEmpty(s.Name)) taken.Add(s.Name);
+            foreach (var s in job.Sources)
+                if (string.IsNullOrEmpty(s.Name)) { s.Name = SourceScan.SourceName(s.Path, taken); taken.Add(s.Name); }
+            foreach (var t in job.Targets)
+                if (t.Kind == TargetKind.Local && IsNetworkPath(t.Path)) t.Kind = TargetKind.Network;
+        }
+
+        static bool IsNetworkPath(string p)
+        {
+            if (string.IsNullOrEmpty(p)) return false;
+            if (p.StartsWith(@"\\") || p.StartsWith("//")) return true;
+            try { return p.Length >= 2 && p[1] == ':' && new DriveInfo(p.Substring(0, 1)).DriveType == DriveType.Network; }
+            catch (Exception) { return false; }
         }
 
         public static void Save(List<BackupJob> jobs)

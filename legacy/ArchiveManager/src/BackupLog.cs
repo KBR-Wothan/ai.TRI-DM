@@ -38,6 +38,7 @@ namespace ToxArchiv
             line(L.F("übersprungen: {0}", r.Skipped));
             line(L.F("nur online: {0}", r.Online));
             line(L.F("Datenmenge: {0}", Fmt.Size(r.Bytes)));
+            if (r.Corrected > 0) line(L.F("am Ziel korrigiert: {0}", r.Corrected));
 
             if (r.Planned.Count > 0)
             {
@@ -45,6 +46,14 @@ namespace ToxArchiv
                 line(L.T("Geplante Änderungen:"));
                 foreach (string s in r.Planned.Take(MaxPlanned)) line("  " + s);
                 if (r.Planned.Count > MaxPlanned) line(L.F("  … und {0} weitere", r.Planned.Count - MaxPlanned));
+            }
+            // Spiegel, Abgleichlauf: was am Ziel vom letzten Stand abwich und auf den Stand der Quelle gebracht wurde
+            if (r.CorrectedRels.Count > 0)
+            {
+                line("");
+                line(L.T("Am Ziel korrigiert:"));
+                foreach (string s in r.CorrectedRels.Take(MaxPlanned)) line("  " + s);
+                if (r.CorrectedRels.Count > MaxPlanned) line(L.F("  … und {0} weitere", r.CorrectedRels.Count - MaxPlanned));
             }
             if (r.Warnings.Count > 0)
             {
@@ -70,6 +79,11 @@ namespace ToxArchiv
                 case RunResult.Ok: return L.T("Fehlerfrei");
                 case RunResult.Warnings: return L.T("Mit Warnungen");
                 case RunResult.TargetUnreachable: return L.T("Ziel nicht erreichbar");
+                case RunResult.AuthExpired: return L.T("Anmeldung abgelaufen");
+                case RunResult.AuthMissing: return L.T("Nicht angemeldet");
+                case RunResult.QuotaFull: return L.T("Speicher voll");
+                case RunResult.Blocked: return L.T("Vom Unternehmen gesperrt");
+                case RunResult.AlreadyRunning: return L.T("Lauf läuft bereits");
                 default: return L.T("Fehlgeschlagen");
             }
         }
@@ -81,13 +95,44 @@ namespace ToxArchiv
             return Write(dir, StampOf(r), r);
         }
 
-        /// <summary>Kopie am Ziel (&lt;Ziel&gt;\_archivemanager\protokolle\&lt;Stempel&gt;.txt). Null, wenn nichts zu schreiben ist
-        /// (Probelauf, Ziel nicht erreichbar, kein Stempel).</summary>
-        public static string WriteTarget(RunReport r, string targetPath)
+        /// <summary>Kopie am Ziel (_archivemanager/protokolle/&lt;Stempel&gt;.txt) über den Zielzugriff (rclone). Null, wenn nichts
+        /// zu schreiben ist: Spiegel (Protokolle nur lokal, damit der Spiegel eine genaue Kopie bleibt), Probelauf, kein
+        /// Stempel (z. B. fremder Zielordner) oder ein Ergebnis, bei dem das Ziel nicht nutzbar ist (nicht erreichbar,
+        /// Anmeldung abgelaufen oder fehlt, Speicher voll, gesperrt, Lauf läuft bereits). Ebenso bei einem abgebrochenen
+        /// Lauf: Abbrechen soll sofort wirken, dieser rclone-Aufruf ließe sich nicht abbrechen (das Protokoll liegt lokal).
+        /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
+        public static string WriteTarget(RunReport r, BackupTarget t)
         {
-            if (r.DryRun || r.Result == RunResult.TargetUnreachable || string.IsNullOrEmpty(r.Stamp)) return null;
-            string dir = Path.Combine(Path.GetFullPath(targetPath), TargetLayout.Meta, TargetLayout.Logs);
-            return Write(dir, r.Stamp, r);
+            if (t.Mode == StoreMode.Mirror) return null;
+            if (r.DryRun || r.Cancelled || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
+            var fs = new TargetFs(t, Rclone.For(t));
+            const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;
+            // Ein früheres Protokoll gleichen Stempels (fortgesetzter Lauf, zwei Ziele) wird nie überschrieben.
+            var taken = fs.List(dir, false);
+            string name = r.Stamp + ".txt";
+            for (int n = 2; taken.ContainsKey(name); n++) name = r.Stamp + "_" + n + ".txt";
+            byte[] data;
+            using (var m = new MemoryStream())
+            {
+                using (var w = new StreamWriter(m, Utf8)) w.Write(Format(r));
+                data = m.ToArray();
+            }
+            fs.WriteAtomic(dir + "/" + name, data);
+            return fs.Display(dir + "/" + name);
+        }
+
+        static bool TargetUsable(RunResult res)
+        {
+            switch (res)
+            {
+                case RunResult.TargetUnreachable:
+                case RunResult.AuthExpired:
+                case RunResult.AuthMissing:
+                case RunResult.QuotaFull:
+                case RunResult.Blocked:
+                case RunResult.AlreadyRunning: return false;
+                default: return true;
+            }
         }
 
         static string StampOf(RunReport r)
@@ -116,7 +161,7 @@ namespace ToxArchiv
         }
     }
 
-    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 13 / 14 / 3 / 4 / 5.</summary>
+    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 3 / 4 / 5 / 13-18 (siehe ExitCode).</summary>
     public static class BackupCli
     {
         public static int Run(string jobName, IDictionary<string, string> kv)
@@ -158,25 +203,60 @@ namespace ToxArchiv
             }
 
             bool full = get("full") == "1", dry = get("dryrun") == "1";
-            int code = 0;
-            foreach (var t in targets)
+            var results = new List<RunResult>();
+            // Läufe und Protokolle unter einer Sperre (ein Lauf je Benutzer): Kein anderer Lauf schreibt dazwischen ins
+            // Ziel. Hält sie ein anderer, holt Run sie selbst erneut und meldet „Lauf läuft bereits“.
+            IDisposable held = null;
+            try { held = RunLock.TryAcquire(); }
+            catch (Exception) { }   // Run meldet den Fehler beim eigenen Versuch
+            try
             {
-                var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress());
-                string local = null;
-                try { local = BackupLog.WriteLocal(rep); }
-                catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
-                string remote = null;
-                try { remote = BackupLog.WriteTarget(rep, t.Path); }
-                catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
+                foreach (var t in targets)
+                {
+                    var rep = BackupRunner.Run(job, t, new RunOptions { Full = full, DryRun = dry }, new Progress(), held);
+                    string local = null;
+                    try { local = BackupLog.WriteLocal(rep); }
+                    catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll nicht geschrieben: {0}", ex.Message)); }
+                    string remote = null;
+                    try { remote = BackupLog.WriteTarget(rep, t); }
+                    catch (Exception ex) { Console.Error.WriteLine(L.F("Protokoll am Ziel nicht geschrieben: {0}", ex.Message)); }
 
-                Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
-                if (local != null) Console.WriteLine(local);
-                if (remote != null) Console.WriteLine(remote);
+                    try { RunHistory.Append(job.Id, t.Id, dry ? RunKind.DryRun : full ? RunKind.Full : RunKind.Regular, rep, local); }
+                    catch (Exception ex) { Console.Error.WriteLine(L.F("Verlauf nicht geschrieben: {0}", ex.Message)); }
 
-                if (rep.Result == RunResult.TargetUnreachable) code = 14;
-                else if (rep.Result != RunResult.Ok && code != 14) code = 13;
+                    Console.WriteLine(L.F("{0} -> {1}: {2}", job.Name, t.Name, BackupLog.ResultText(rep.Result)));
+                    if (local != null) Console.WriteLine(local);
+                    if (remote != null) Console.WriteLine(remote);
+
+                    results.Add(rep.Result);
+                }
             }
-            return code;
+            finally { if (held != null) held.Dispose(); }
+            return ExitCode(results);
+        }
+
+        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>
+        public static int ExitCode(IEnumerable<RunResult> results)
+        {
+            bool auth = false, quota = false, blocked = false, unreach = false, running = false, other = false;
+            foreach (var r in results)
+                switch (r)
+                {
+                    case RunResult.Ok: break;
+                    case RunResult.AuthExpired:
+                    case RunResult.AuthMissing: auth = true; break;
+                    case RunResult.QuotaFull: quota = true; break;
+                    case RunResult.Blocked: blocked = true; break;
+                    case RunResult.TargetUnreachable: unreach = true; break;
+                    case RunResult.AlreadyRunning: running = true; break;
+                    default: other = true; break;
+                }
+            if (auth) return 16;
+            if (quota) return 17;
+            if (blocked) return 18;
+            if (unreach) return 14;
+            if (running) return 15;
+            return other ? 13 : 0;
         }
     }
 }

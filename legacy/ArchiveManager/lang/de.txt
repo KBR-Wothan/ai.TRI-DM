@@ -1424,3 +1424,543 @@
 1559	unbekanntes Format
 1560	Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.
 1561	Im Zielordner liegt eine Sicherung ohne Job-Kennung – bitte einen eigenen Zielordner wählen.
+1562	--ask-password=false
+1563	RCLONE_CONFIG_PASS
+1564	State
+1565	Error
+1566	Option
+1567	Help
+1568	DefaultStr
+1569	Default
+1570	Exclusive
+1571	IsPassword
+1572	Required
+1573	Examples
+1574	Value
+1575	rclone hat eine unverständliche Antwort geliefert.
+1576	true
+1577	false
+1578	CSS ArchiveManager rclone
+1579	RCLONE_ENCRYPT_V0:
+1580	CSSAM_RCLONE_NEWPASS
+1581	rclone.pass
+1582	Das Kennwort der rclone-Konfiguration ist nicht lesbar.
+1583	config
+1584	encryption
+1585	set
+1586	--password-command
+1588	Die rclone-Konfiguration ließ sich nicht verschlüsseln.
+1589	listremotes
+1590	create
+1591	--non-interactive
+1592	update
+1593	--continue
+1594	--state
+1596	config_refresh_token=true
+1597	rclone ist fehlgeschlagen.
+1598	konten.json
+1599	dropbox
+1600	onedrive
+1601	drive
+1602	Kein Cloud-Ziel: 
+1603	.verloren-
+1604	rclone-lokal.conf
+1605	cmd.exe
+1606	 /d /c echo %
+1607	Die verschlüsselte rclone-Konfiguration ließ sich mit dem gespeicherten Kennwort nicht lesen.
+1608	Das Konto ließ sich nicht aus der rclone-Konfiguration entfernen.
+1609	RCLONE_RESULT
+1610	Anmeldung abgelaufen
+1611	Nicht angemeldet
+1612	Speicher voll
+1613	Vom Unternehmen gesperrt
+1614	invalid_grant
+1615	token expired
+1616	expired_access_token
+1617	invalid_access_token
+1618	couldn't fetch token
+1619	InvalidAuthenticationToken
+1620	insufficient_space
+1621	insufficientStorage
+1622	storageQuotaExceeded
+1625	AADSTS65001
+1626	AADSTS50105
+1627	AADSTS53003
+1628	admin consent
+1629	admin_consent
+1630	no such host
+1631	connection refused
+1632	network is unreachable
+1633	i/o timeout
+1635	Anmeldung bei {0} abgelaufen – bitte neu anmelden.
+1636	Der Speicher bei {0} ist voll.
+1637	{0} ist vom Unternehmen gesperrt oder braucht die Freigabe durch einen Administrator.
+1638	{0} ist nicht erreichbar.
+1639	OneDrive
+1640	Netzlaufwerk
+1641	Ziel
+1642	quotaLimitReached
+1643	Zielordner fehlt oder ist nicht erreichbar: {0}
+1644	lsjson
+1645	--stat
+1646	--no-mimetype
+1648	copyto
+1651	--include
+1652	--max-depth
+1653	--files-only
+1654	--hash
+1655	--hash-type
+1656	sha256
+1657	--ignore-times
+1658	moveto
+1659	mkdir
+1660	sha1
+1661	md5
+1662	quickxor
+1663	hashsum
+1664	Path
+1665	Size
+1666	ModTime
+1667	IsDir
+1668	Hashes
+1669	cssam-
+1670	Verwaltungsname am Ziel darf nicht mit Leerzeichen oder Punkt enden: {0}
+1671	Am Ziel gibt es diesen Namen mehrfach: {0}
+1672	Anmeldung bei {0} fehlt – bitte neu anmelden.
+1673	sicherung.lock
+1674	is a directory
+1675	not found
+1676	AADSTS
+1677	am Ziel korrigiert: {0}
+1678	Am Ziel korrigiert:
+1679	_ArchiveManager-Spiegel.txt
+1680	#CSAM-MIRROR 1
+1681	stand=
+1682	Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „{0}“), Stand {1}. Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.
+1683	Automatically created copy (CSS ArchiveManager, job \"{0}\"), as of {1}. Read only – changes in this folder are overwritten by the next full run.
+1684	Löschung steht aus, die Datei bleibt bis zum nächsten Lauf am Ziel: {0}
+1685	Die Verwaltungsdatei im Zielordner ist nicht lesbar: {0} ({1})
+1686	Im Zielordner gibt es schon einen Ordner mit dem Namen einer Quelle, und er ist nicht leer: {0} – bitte ihn leeren oder einen anderen Zielordner wählen.
+1687	dd.MM.yyyy HH:mm
+1688	yyyy-MM-dd HH:mm
+1689	Entferne gelöschte Dateien am Ziel …
+1690	Datei am Ziel nicht gelöscht: {0}
+1691	rmdirs
+1692	Ordner am Ziel nicht entfernt: {0} ({1})
+1693	Copied
+1694	Deleted
+1695	Updated modification time
+1696	Fixed case
+1697	Der Name der Quelle „{0}“ ist als Ordnername am Ziel nicht zulässig – bitte die Quelle im Auftrag entfernen und neu hinzufügen.
+1698	Der Zielordner ist ein Spiegel ({0}) – bitte einen eigenen Zielordner wählen.
+1699	quellen=
+1700	Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.
+1701	claim
+1702	FailAfter=claim
+1703	Zwei Quellen haben denselben Namen „{0}“ – bitte eine davon im Auftrag entfernen und neu hinzufügen.
+1704	Verlauf nicht geschrieben: {0}
+1705	BackupQueue
+1706	#CSAM-VERLAUF 1
+1707	verlauf.tsv
+1708	Verbundene Konten
+1709	Jedes Konto ist eine gespeicherte Anmeldung bei einem Anbieter und lässt sich für mehrere Ziele nutzen. Entfernt man ein Ziel oder löscht einen Auftrag, bleibt die Anmeldung erhalten.
+1710	Konto
+1711	Anbieter
+1712	Genutzt von
+1713	„Abmelden“ löscht die auf diesem Rechner gespeicherte Anmeldung. Den Zugriff zusätzlich beim Anbieter entziehen: in den Einstellungen Ihres Kontos unter den verbundenen Apps (rclone).
+1714	Neu anmelden …
+1715	Meldet das gewählte Konto im Browser erneut an, z. B. wenn die Anmeldung abgelaufen ist oder entzogen wurde. Ziele und Sicherungen bleiben unverändert.
+1716	Abmelden
+1717	Löscht die gespeicherte Anmeldung des gewählten Kontos. Nur für Konten, die kein Ziel mehr nutzt.
+1718	Die Kontenliste ist nicht lesbar:
+1719	Die Aufträge sind nicht lesbar – abmelden ist deshalb nicht möglich:
+1720	kein Ziel
+1721	Noch kein Konto verbunden. Ein Konto entsteht beim Hinzufügen eines Ziels bei Dropbox, OneDrive oder Google Drive.
+1722	„{0}“ nutzt kein Ziel und lässt sich abmelden.
+1723	„{0}“ wird von {1} Ziel(en) genutzt. Zum Abmelden erst diese Ziele aus ihren Aufträgen entfernen.
+1724	Konto „{0}“ ({1}) abmelden?
+1725	Die gespeicherte Anmeldung wird gelöscht. Den Zugriff können Sie zusätzlich beim Anbieter entziehen.
+1726	Das Konto ließ sich nicht abmelden:
+1727	Die Kontenliste ließ sich nicht speichern:
+1728	Neu anmelden
+1729	Konto anmelden
+1730	Anmeldung bei {0}
+1731	Weiter
+1732	rclone fragt (Originaltext):
+1733	Die Anmeldung ist nicht gelungen.
+1734	Die angefangene Anmeldung wird entfernt …
+1735	Die angefangene Anmeldung ließ sich nicht entfernen:
+1736	Bitte im Browser anmelden …
+1737	Bitte warten …
+1738	Der Browser zeigt die Anmeldeseite von {0}. Nach der Anmeldung und der Freigabe für rclone geht es hier von selbst weiter.
+1739	Öffnet sich kein Browser oder ist die Anmeldung dort abgebrochen, hier „Abbrechen“ wählen und es erneut versuchen.
+1740	rclone bereitet die Anmeldung vor.
+1741	rclone meldet:
+1742	Ja
+1743	Nein
+1744	Die gemeinsame Client-ID von rclone wird 2026 eingestellt; Anmeldungen damit werden gedrosselt und können dann aufhören zu funktionieren.
+1745	„Ja“: trotzdem mit der gemeinsamen Client-ID weiter. „Nein“: hier die eigene Client-ID und das Client-Geheimnis eintragen.
+1746	Die eigene Client-ID (beim Anbieter erzeugt).
+1747	Das Client-Geheimnis zur eigenen Client-ID. Es wird verschlüsselt gespeichert.
+1748	Bitte das Laufwerk wählen, auf dem gesichert werden soll (z. B. privat oder geschäftlich).
+1749	rclone hat dieses Laufwerk gefunden. Ist es das richtige?
+1750	rclone braucht für die Anmeldung noch eine Angabe.
+1751	--all
+1752	Die Testdatei ließ sich nicht unverändert zurücklesen: {0}
+1753	Verbindungstest abgebrochen.
+1754	Bitte einen Namen eingeben.
+1755	Der Name darf weder / noch \\ enthalten und nicht . oder .. sein.
+1756	Die rclone-Konfiguration ist nicht lesbar.
+1757	Lokales Laufwerk oder Ordner
+1758	Ziel hinzufügen
+1759	Weiter >
+1760	< Zurück
+1761	Eine Festplatte, ein USB-Laufwerk oder ein Ordner auf diesem Rechner.
+1762	Eine Freigabe im Netz (NAS, Server) – als UNC-Pfad oder verbundenes Laufwerk.
+1763	Anmeldung im Browser, dann einen Ordner in der Dropbox wählen.
+1764	Privat oder geschäftlich: Anmeldung im Browser, dann einen Ordner wählen.
+1765	Anmeldung im Browser, dann einen Ordner wählen. Eine eigene Client-ID wird dringend empfohlen.
+1766	Durchsuchen …
+1767	Neues Konto anmelden
+1768	Name des Kontos:
+1769	Unter diesem Namen erscheint das Konto in der Liste „Verbundene Konten“ und bei weiteren Zielen.
+1770	Ausführliche Anleitung (englisch):
+1771	Erweitert: eigene Client-ID verwenden
+1772	Nur nötig, wenn Sie beim Anbieter eine eigene App angelegt haben. Sonst meldet sich rclone mit seiner eingebauten Kennung an.
+1773	Client-ID:
+1774	Client-Geheimnis:
+1775	Wird nur verschlüsselt gespeichert und nie auf einer Kommandozeile übergeben.
+1776	Anmelden …
+1777	Trotzdem ohne eigene Client-ID weiter …
+1778	Neuer Ordner …
+1779	Aktualisieren
+1780	Mit Zeitreise (empfohlen)
+1781	Spiegel
+1782	Am Ziel liegt immer der aktuelle Stand unter „aktuell“. Geänderte und gelöschte Dateien bleiben unter „versionen“ erhalten – auch ältere Fassungen lassen sich zurückholen.
+1783	Eine genaue Lesekopie: Jede Quelle liegt als Ordner direkt im Zielordner. Was in der Quelle gelöscht wird, wird auch am Ziel gelöscht; ältere Fassungen gibt es nicht.
+1784	Ein Spiegel ist keine Sicherung: Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch im Spiegel so.
+1785	Tipp:
+1786	Den Ordner beim Anbieter nur mit Leserechten teilen.
+1787	Das Programm kann das Nur-Lesen am Ziel nicht erzwingen.
+1788	Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts.
+1789	Erneut testen
+1790	Name des Ziels:
+1791	Unter diesem Namen erscheint das Ziel im Auftrag, in der Liste und in den Protokollen.
+1792	Der Anbieter kann die Dateien lesen.
+1793	Schritt {0} von {1}
+1794	Welche Art von Ziel?
+1795	Wie soll am Ziel abgelegt werden?
+1796	Dieses Ziel gehört schon zu diesem Auftrag.
+1797	Welche Freigabe im Netz?
+1798	Welcher Ordner?
+1799	Einen UNC-Pfad eintippen (z. B. \\\\nas\\sicherung) oder einen Ordner auf einem Netzlaufwerk wählen. Ein Laufwerksbuchstabe wird als UNC-Pfad gespeichert, weil er nicht immer verbunden ist.
+1800	Ein Ordner auf einer Festplatte oder einem USB-Laufwerk. Fehlt er, legt ihn der Verbindungstest an.
+1801	Zielordner wählen
+1802	Gespeichert wird: {0}
+1803	Bitte einen vollständigen Pfad eingeben, z. B. E:\\Sicherung oder \\\\nas\\sicherung.
+1804	Mit welchem Konto bei {0}?
+1805	Vorhandenes Konto wählen oder ein neues anmelden.
+1806	Google: Die gemeinsame Client-ID von rclone wird 2026 eingestellt und ist gedrosselt. Mit einer eigenen Client-ID (einmalig, etwa 10 Minuten):
+1807	In der Google Cloud Console ein Projekt anlegen.
+1808	Die „Google Drive API“ aktivieren.
+1809	Den OAuth-Zustimmungsbildschirm einrichten: Nutzertyp „Extern“.
+1810	Den Status auf „In Produktion“ setzen – im Status „Testen“ laufen Anmeldungen nach 7 Tagen still ab.
+1811	Unter „Anmeldedaten“ eine OAuth-Client-ID vom Typ „Desktop-App“ erstellen; Client-ID und Clientschlüssel (Client-Geheimnis) hier eintragen.
+1812	Noch kein Konto bei {0} verbunden.
+1813	Bitte einen Namen für das Konto eingeben.
+1814	Bitte die eigene Client-ID eintragen – oder „Trotzdem ohne eigene Client-ID weiter …“ wählen.
+1815	Bitte die eigene Client-ID eintragen oder „Erweitert“ ausschalten.
+1816	Welcher Ordner bei {0}?
+1817	Konto „{0}“: einen Ordner wählen oder mit „Neuer Ordner …“ anlegen. Der Ordner sollte nur für diese Sicherung da sein.
+1818	Wird geladen …
+1819	(nicht lesbar)
+1820	Bitte einen Ordner unterhalb der obersten Ebene wählen.
+1821	Gewählter Ordner: /{0}
+1822	Neuer Ordner
+1823	Name des neuen Ordners in /{0}:
+1824	Verbindungstest
+1825	Verbindung wird getestet …
+1826	Verbindung in Ordnung.
+1827	Zielordner vorhanden, Testdatei geschrieben, gelesen und wieder gelöscht.
+1828	Der Verbindungstest ist fehlgeschlagen.
+1829	Name des Ziels
+1830	Ort: {0}
+1831	Ablageart: {0}
+1832	mit Zeitreise
+1833	Diesen Namen hat schon ein anderes Ziel des Auftrags.
+1834	Bitte einen Namen für den Auftrag eingeben.
+1835	Der Name „{0}“ ist schon für einen anderen Auftrag vergeben.
+1836	Der Auftrag braucht mindestens eine Quelle.
+1837	Der Auftrag braucht mindestens ein Ziel.
+1838	Die Quelle „{0}“ gibt es nicht.
+1839	Die Quelle „{0}“ ist doppelt eingetragen.
+1840	Das Ziel „{0}“ ist im Auftrag doppelt eingetragen.
+1841	Das Ziel „{0}“ liegt in einer Quelle des Auftrags. Dort würde die Sicherung sich selbst mitsichern – bitte einen Ordner außerhalb der Quellen wählen.
+1842	Eine Quelle des Auftrags liegt im Ziel „{0}“. Bitte einen anderen Zielordner wählen.
+1843	Das Ziel „{0}“ wird schon vom Auftrag „{1}“ verwendet. Ein Zielordner gehört genau einem Auftrag.
+1844	Neuer Auftrag
+1845	Auftrag bearbeiten
+1846	Name:
+1847	Der Name des Auftrags in der Liste. Er darf sich später ändern; die Sicherungen am Ziel bleiben dabei unberührt.
+1848	Quellen
+1849	Ordner am Ziel
+1850	Hinzufügen …
+1851	Fügt einen Ordner als Quelle hinzu. Er liegt am Ziel als Ordner mit demselben Namen.
+1852	Entfernen
+1853	Nimmt die gewählte Quelle aus dem Auftrag. Was dann am Ziel mit ihren Dateien geschieht, sagt die Rückfrage.
+1854	Ziele
+1855	Ort
+1856	Ablageart
+1857	Ziel hinzufügen …
+1858	Startet den Assistenten für ein neues Ziel: Festplatte, Netzordner, Dropbox, OneDrive oder Google Drive.
+1859	Nimmt das gewählte Ziel aus dem Auftrag. Die Dateien am Ziel selbst bleiben erhalten.
+1860	Umbenennen …
+1861	Ändert nur den angezeigten Namen. Ort und Ablageart eines gespeicherten Ziels lassen sich nicht ändern – ein anderer Ort ist ein neues Ziel (entfernen und hinzufügen).
+1862	Kein Ziel mit Zeitreise: Der Auftrag hält keine älteren Fassungen vor. Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch am Ziel so.
+1863	Ausschlüsse (ein Muster je Zeile, * und ?):
+1864	Dateien und Ordner, die nicht gesichert werden. Ein Muster je Zeile; * steht für beliebig viele, ? für ein Zeichen, zum Beispiel *.tmp.
+1865	Systemmüll auslassen (Thumbs.db, desktop.ini, ~$-Dateien …)
+1866	Lässt Dateien aus, die Windows und Office nur zwischenspeichern und die niemand braucht.
+1867	Nur-online-Dateien herunterladen und sichern
+1868	kann viel Platz und Zeit kosten
+1869	Dateien, die ein Cloud-Ordner (z. B. OneDrive) nur als Platzhalter vorhält, werden dafür erst heruntergeladen. Ohne Haken werden sie übersprungen und am Ziel nicht gelöscht.
+1870	Prüfsummen berechnen
+1871	Erkennt auch Änderungen, bei denen Größe und Zeit gleich geblieben sind. Kostet beim Lesen etwas Zeit.
+1872	Anbieter kann lesen
+1873	Quellordner wählen
+1874	Der Ordner „{0}“ ist schon eine Quelle dieses Auftrags.
+1875	Quelle hinzufügen
+1876	Quelle „{0}“ aus dem Auftrag entfernen?
+1877	Quelle entfernen
+1878	Ihre Dateien werden beim nächsten Lauf am Ziel nach „versionen“ verschoben und bleiben dort erhalten.
+1879	Ihr Ordner wird beim nächsten Lauf aus dem Spiegel entfernt.
+1880	Ziel „{0}“ aus dem Auftrag entfernen?
+1881	Die Dateien am Ziel selbst bleiben erhalten.
+1882	Ziel entfernen
+1883	Ziel umbenennen
+1884	Neuer Name des Ziels:
+1885	Die Aufträge sind nicht lesbar – gespeichert wird nichts:
+1886	Auftrag speichern
+1887	Der Auftrag lässt sich so nicht speichern:
+1888	Der Auftrag konnte nicht gespeichert werden:
+1889	Archiv
+1890	NAS
+1891	dropbox-shot
+1892	Team-Dropbox
+1893	Lesekopie
+1894	*.tmp
+1895	noch nie gesichert
+1896	in Ordnung
+1897	Warnungen
+1898	Anmeldung fehlt
+1899	Speicher beim Anbieter voll
+1900	vom Unternehmen gesperrt
+1901	läuft
+1902	wartet
+1903	abgebrochen
+1904	1 Warnung
+1905	{0} Warnungen
+1906	Abgleichlauf
+1907	Netz
+1908	Lokal
+1909	{0} neu
+1910	{0} geändert
+1911	{0} gelöscht
+1912	{0} am Ziel korrigiert
+1913	{0} übersprungen
+1914	1 Fehler
+1915	{0} Fehler
+1916	keine Änderungen
+1917	< 1 min
+1918	{0} min
+1919	{0} h {1} min
+1920	{0} → {1}: wartet auf einen anderen Lauf (z. B. über die Kommandozeile) …
+1921	{0} → {1}: wartet …
+1922	Probelauf {0} → {1}: {2}
+1923	Abgleichlauf {0} → {1}: {2}
+1924	Sichere {0} → {1}: {2}
+1925	{0} weitere in der Warteschlange
+1926	abgebrochen – der nächste Lauf setzt dort fort.
+1927	neu
+1928	geändert
+1929	gelöscht
+1930	Die Kennung des Auftrags ist ungültig – gelöscht wird nichts.
+1931	Die Aufträge sind nicht lesbar – gelöscht wird nichts:
+1932	Diesen Auftrag gibt es nicht mehr.
+1933	Der Auftrag konnte nicht gelöscht werden:
+1934	Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})
+1935	Aufträge
+1936	Auftrag / Ziel
+1937	Zustand
+1938	Letzter Lauf
+1939	Dauer
+1940	Aufträge mit ihren Zielen. Das Dreieck vor einem Auftrag klappt seine Ziele zu oder auf.
+1941	Ergebnis des letzten Laufs (ohne Probeläufe) oder „läuft“/„wartet“. Die Auftragszeile zeigt den schlechtesten Zustand ihrer Ziele.
+1942	Neu …
+1943	Legt einen neuen Auftrag an: Quellen, Ziele, Ausschlüsse.
+1944	Bearbeiten …
+1945	Öffnet den gewählten Auftrag zum Bearbeiten (bei einer Zielzeile ihren Auftrag).
+1946	Löscht den gewählten Auftrag (bei einer Zielzeile ihren ganzen Auftrag) samt seinem lokalen Zustand. Die Sicherungen an den Zielen bleiben erhalten.
+1947	Jetzt sichern
+1948	Sichert jetzt: auf einer Auftragszeile alle Ziele nacheinander, auf einer Zielzeile nur dieses Ziel. Der Lauf kommt in die Warteschlange.
+1949	Zeigt, was ein Lauf ändern würde – neu, geändert, gelöscht –, ohne etwas zu ändern.
+1950	Vergleicht das Ziel vollständig mit der Quelle und bringt Abweichungen am Ziel in Ordnung. Dauert länger als ein normaler Lauf.
+1951	Ziel öffnen
+1952	Lokale und Netz-Ziele im Explorer (mit Zeitreise im Ordner „aktuell“), Cloud-Ziele auf der Webseite des Anbieters.
+1953	Verbundene Konten …
+1954	Zeigt die Cloud-Konten mit den Zielen, die sie nutzen: neu anmelden oder abmelden.
+1955	Verlauf
+1956	Ergebnis
+1957	Änderungen
+1958	Warteschlange
+1959	Auftrag → Ziel
+1960	Aus der Warteschlange nehmen
+1961	Nimmt den gewählten wartenden Lauf aus der Warteschlange. Den laufenden bricht „Abbrechen“ in der Statuszeile ab.
+1962	Erneut prüfen
+1963	Liest Aufträge und Verlauf neu ein und prüft wieder, ob rclone vorhanden ist.
+1964	Für die Sicherung fehlt rclone.
+1965	Das Programm überträgt alle Dateien mit rclone und erwartet es hier: {0}
+1966	Bitte das Programmpaket vollständig entpacken – der Ordner „tools“ mit rclone.exe gehört neben das Programm. Die Prüf-Funktionen unter „Prüfen“ arbeiten ohne rclone.
+1967	Die Aufträge sind nicht lesbar.
+1968	Solange die Datei nicht lesbar ist, zeigt und ändert das Programm keine Aufträge. Eine Sicherungskopie der Datei hilft weiter.
+1969	Aufträge – noch keiner angelegt: „Neu …“
+1970	noch kein Ziel
+1971	1 Ziel
+1972	{0} Ziele
+1973	Ein Ziel wählen, um seine Läufe zu sehen.
+1974	Verlauf: {0} → {1}
+1975	Verlauf: {0} (alle Ziele)
+1976	Der Auftrag hat noch kein Ziel.
+1977	Noch keine Läufe.
+1978	Zu diesem Lauf gibt es kein Protokoll mehr.
+1979	Protokoll: {0} → {1}
+1980	wartet auf anderen Lauf
+1981	Keine Läufe in der Warteschlange.
+1982	Warteschlange ({0})
+1983	Dieser Lauf hat schon begonnen. Abbrechen lässt er sich mit „Abbrechen“ in der Statuszeile.
+1984	Eine Prüfung läuft – bitte warten oder abbrechen.
+1985	Sichern
+1986	Der Auftrag hat noch kein Ziel. Ziele fügt „Bearbeiten …“ hinzu.
+1987	Dieser Lauf läuft schon oder wartet bereits in der Warteschlange.
+1988	Ein Lauf des Auftrags „{0}“ läuft gerade. Bitte warten oder in der Statuszeile abbrechen, dann erneut löschen.
+1989	Auftrag löschen
+1990	Gerade läuft eine Sicherung außerhalb dieses Fensters (z. B. über die Kommandozeile). Bitte später erneut versuchen.
+1991	Auftrag „{0}“ löschen?
+1992	Der Auftrag hat kein Ziel.
+1993	Seine Ziele:
+1994	Gelöscht werden nur der Auftrag und sein lokaler Zustand (Stände und Verlauf). Die Sicherungen an den Zielen bleiben erhalten.
+1996	Der Auftrag „{0}“ ist gelöscht.
+1997	Die Sicherungen bleiben an den Zielen erhalten:
+1998	Diese Zielordner bleiben an den gelöschten Auftrag gebunden. Für einen neuen Auftrag bitte jeweils einen eigenen, neuen Zielordner wählen.
+1999	Die Webseite des Anbieters ließ sich nicht öffnen:
+2000	Öffne {0} …
+2001	Der Zielordner ist nicht erreichbar oder noch nicht angelegt: {0}
+2002	Eine Sicherung läuft – bitte warten oder abbrechen.
+2003	Bei {0} neu angemeldet. Der nächste Lauf nutzt die neue Anmeldung.
+2004	Ordner auf Archivprobleme prüfen und bereinigen – die bisherigen Bereiche ① bis ③.
+2005	Aufträge sichern: Ziele, Läufe, Verlauf und Warteschlange.
+2006	Bricht den laufenden Sicherungslauf ab – gefahrlos: Der nächste Lauf setzt dort fort. Wartende Läufe bleiben in der Warteschlange.
+2007	Sicherung wird abgebrochen – danach wird das Programm beendet …
+2008	Sicherung läuft – abbrechen und beenden?
+2009	Beenden
+2010	Probelauf: {0} → {1}
+2011	Der Probelauf wurde abgebrochen.
+2012	Der Probelauf ist gescheitert:
+2013	Der Probelauf hat nichts verändert – weder am Ziel noch im lokalen Stand. „Jetzt sichern“ führt diese Änderungen aus.
+2014	Änderung
+2015	Datei
+2016	Keine geplanten Änderungen ermittelt.
+2017	Keine Änderungen – das Ziel ist auf dem Stand der Quelle.
+2018	Das Protokoll ist nicht lesbar:
+2019	Im Ordner zeigen
+2020	Protokoll …
+2021	nicht abgeschlossen – der nächste Lauf setzt fort
+2022	geplant:
+2023	1 Datei würde neu übertragen
+2024	{0} würden neu übertragen
+2025	1 geänderte würde übertragen
+2026	{0} geänderte würden übertragen
+2027	{0} in der Quelle gelöscht
+2028	nichts zu übertragen
+2029	nichts wurde verändert.
+2030	Der abgebrochene Lauf ist noch nicht zu Ende. Sofort beenden? Der nächste Lauf setzt dort fort.
+2031	Vergleichen …
+2032	Zeigt Quelle und aktuellen Stand am gewählten Ziel nebeneinander: was gleich ist, was fehlt, was abweicht. Holt bei Bedarf einzelne Dateien vom Ziel in einen eigenen Ordner. Nur auf einer Zielzeile; ändert nichts.
+2033	Vergleichen
+2034	Vergleich: {0} → {1}
+2035	Neu einlesen  (Strg+R)
+2036	Liest Quellen und Ziel neu ein. Das Ergebnis ist eine Momentaufnahme; die Zeit steht links daneben.
+2037	Neu einlesen
+2038	Nur Unterschiede
+2039	Alle
+2040	Zeigt nur, was nicht übereinstimmt (dazu Ausgeschlossenes und Nur-online-Dateien), und Ordner mit Unterschieden darunter.
+2041	Zeigt alle Dateien und Ordner, auch die gleichen.
+2042	Kopie holen …  (F5)
+2043	Kopiert die markierten Dateien und Ordner (sonst die gewählte Zeile) vom Ziel in einen Ordner Ihrer Wahl – nicht in eine Quelle und nicht ins Ziel. Die Ordnerstruktur ab dem aktuellen Ordner bleibt erhalten; vorhandene Dateien werden nie überschrieben.
+2044	Abgleichlauf einreihen
+2045	Die Ansicht ändert nichts. Wer das Ziel an die Quelle angleichen will, reiht hier einen Abgleichlauf für dieses Ziel in die Warteschlange ein.
+2046	(die Quellen des Auftrags)
+2047	Keine Einträge – die Quellen sind leer und am Ziel liegt nichts.
+2048	Keine Unterschiede – das Ziel passt zur Quelle.
+2049	Leertaste/Einfg markiert mehrere Einträge.
+2050	1 Eintrag markiert
+2051	{0} Einträge markiert
+2052	Stand {0}
+2053	Lese Quellen und Ziel …
+2054	Einlesen abgebrochen – gezeigt wird weiter der vorige Stand.
+2055	Einlesen abgebrochen.
+2056	Bitte zuerst eine Datei oder einen Ordner wählen (Leertaste oder Einfg markiert mehrere).
+2057	Kopie holen
+2058	Davon liegt nichts am Ziel. „Kopie holen“ holt nur Dateien, die es am Ziel gibt.
+2059	Hole 1 Datei ({0}) nach {1} …
+2060	Hole {0} Dateien ({1}) nach {2} …
+2061	Ordner für die Kopie wählen (1 Datei, {0})
+2062	Ordner für die Kopien wählen ({0} Dateien, {1})
+2063	nicht in einer Quelle und nicht im Ziel
+2064	„Kopie holen“ abgebrochen – es wurde nichts abgelegt.
+2065	Jetzt neu anmelden?
+2066	„Kopie holen“ ist gescheitert – es wurde nichts abgelegt.
+2067	Abgleichlauf eingereiht. Ist er fertig, zeigt „Neu einlesen“ den neuen Stand.
+2068	Am Ziel war davon nichts (mehr) zu finden – es wurde nichts abgelegt.
+2069	1 Datei vom Ziel geholt nach:
+2070	{0} Dateien vom Ziel geholt nach:
+2071	Vorhandene Dateien wurden nicht überschrieben: Kopien mit schon vergebenem Namen tragen „ (2)“, „ (3)“ … im Namen.
+2072	Im Explorer zeigen
+2073	Prüfe das Ziel …
+2074	Quelle nicht lesbar: {0} ({1})
+2075	Lese Ziel: {0} …
+2076	→ nur Quelle
+2077	← nur Ziel
+2078	⊘ ausgeschlossen
+2079	☁ nur online
+2080	⚠ Quelle nicht lesbar
+2081	≠ verschieden
+2082	= gleich
+2083	⚠ 1 Unterschied
+2084	⚠ {0} Unterschiede
+2085	{0} gleich
+2086	{0} nur Quelle
+2087	{0} nur Ziel
+2088	{0} verschieden
+2089	{0} ausgeschlossen
+2090	{0} nur online
+2091	{0} nicht gelesen
+2092	Bitte einen vollständigen Ordnerpfad wählen.
+2093	Der Ordner liegt in der Quelle „{0}“. Kopien vom Ziel gehören nicht in eine Quelle – bitte einen Ordner außerhalb der Quellen und des Ziels wählen.
+2094	Der Ordner enthält die Quelle „{0}“. Bitte einen Ordner außerhalb der Quellen und des Ziels wählen, am besten einen neuen, leeren Ordner.
+2095	Der Ordner liegt im Ziel „{0}“. Bitte einen Ordner außerhalb der Quellen und des Ziels wählen.
+2096	Der Ordner enthält das Ziel „{0}“. Bitte einen Ordner außerhalb der Quellen und des Ziels wählen, am besten einen neuen, leeren Ordner.
+2097	Ungültiger Pfad: {0}
+2098	Diesen Ordner gibt es im Auftrag nicht: {0}
+2099	Der Ordner lässt sich nicht anlegen: {0} ({1})
+2100	Hole Dateien vom Ziel …
+2101	Die Datei lässt sich nicht ablegen: {0} ({1})
+2102	Quelle: {0}
+2103	Die Aufträge sind nicht lesbar – ob ein Ziel eines anderen Auftrags in diesem Ziel liegt, wurde nicht geprüft: {0}
+2104	Vergleich
+2105	Die Aufträge sind nicht lesbar:
+2106	Diesen Auftrag oder dieses Ziel gibt es nicht mehr – die Vergleichsansicht wird geschlossen.
+2107	„Kopie holen“ ist unterwegs gescheitert. {0} Datei(en) liegen schon vollständig in {1}; die übrigen fehlen.
+2108	Die Ziele „{0}“ und „{1}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.
+2109	Das Ziel „{0}“ und das Ziel „{1}“ des Auftrags „{2}“ liegen ineinander. Jedes Ziel braucht einen eigenen Ordner, der weder in einem anderen Ziel liegt noch eines enthält.
+2110	Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.
