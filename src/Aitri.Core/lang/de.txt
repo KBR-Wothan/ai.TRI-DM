@@ -1074,3 +1074,4 @@
 1088	_Löschen
 1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
 1090	Holen anhalten
+1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.

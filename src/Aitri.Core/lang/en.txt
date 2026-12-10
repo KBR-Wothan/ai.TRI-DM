@@ -752,3 +752,4 @@
 1088	_Delete
 1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
 1090	Stop fetching
+1091	Page images are not possible: the PDF library PDFium is missing.
