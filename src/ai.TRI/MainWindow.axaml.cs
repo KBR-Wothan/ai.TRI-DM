@@ -36,6 +36,8 @@ namespace Aitri
         readonly HashSet<PanelTab> _watched = new();
         readonly FileColumns? _columns;
         readonly DispatcherTimer _messageTimer = new();
+        // beim Anlegen (UI-Thread) festgehalten: Symbole und Aufträge melden sich aus dem Hintergrund (siehe Startup)
+        readonly Dispatcher _uiDispatcher = Dispatcher.UIThread;
         WindowPlacement _normal;     // Lage und Größe im Zustand "normal" (nicht maximiert)
         string? _busyText;           // der gezeigte Wartehinweis (ShowBusy), sonst null
         bool _wasMaximized, _syncPosted, _closeAllowed, _askingToClose;
@@ -64,7 +66,7 @@ namespace Aitri
             InitBars(rt, _router);
             // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
-            var icons = new IconCache(rt.Platform.Shell, a => Dispatcher.UIThread.Post(a, DispatcherPriority.Background));
+            var icons = new IconCache(rt.Platform.Shell, a => _uiDispatcher.Post(a, DispatcherPriority.Background));
             var dragDrop = new DragDropHandler(rt, _ui);
             foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
             {
@@ -162,7 +164,7 @@ namespace Aitri
         {
             ActivePanel.FocusList();
             // vor dem nächsten Bild angemeldet, danach (niedrigere Priorität als das Zeichnen) ausgeführt
-            RequestAnimationFrame(_ => Dispatcher.UIThread.Post(OnFirstFrame, DispatcherPriority.Background));
+            RequestAnimationFrame(_ => _uiDispatcher.Post(OnFirstFrame, DispatcherPriority.Background));
         }
 
         void OnFirstFrame()
@@ -235,7 +237,7 @@ namespace Aitri
         {
             if (_syncPosted) return;
             _syncPosted = true;
-            Dispatcher.UIThread.Post(() =>
+            _uiDispatcher.Post(() =>
             {
                 _syncPosted = false;
                 SyncPanels();
@@ -274,7 +276,7 @@ namespace Aitri
         void OnJobChanged(Job job)
         {
             if (!job.IsFinished) return;
-            Dispatcher.UIThread.Post(() =>
+            _uiDispatcher.Post(() =>
             {
                 LeftPanel.RefreshFreeSpace();
                 RightPanel.RefreshFreeSpace();
@@ -373,7 +375,7 @@ namespace Aitri
         /// Erst nach dem laufenden Fensterereignis merken: beim Maximieren ändern sich Größe und Lage, bevor der Zustand "maximiert"
         /// gemeldet ist – sonst würde die maximierte Größe als normale gespeichert.
         /// </summary>
-        void RememberNormalLater() => Dispatcher.UIThread.Post(RememberNormal, DispatcherPriority.Background);
+        void RememberNormalLater() => _uiDispatcher.Post(RememberNormal, DispatcherPriority.Background);
 
         void RememberNormal()
         {

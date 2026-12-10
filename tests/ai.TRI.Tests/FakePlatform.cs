@@ -26,6 +26,14 @@ namespace Aitri.Tests
             Shell = new RecordingShell(new WinShell(), this);
         }
 
+        /// <summary>
+        /// Der UI-Thread des Tests, beim Anlegen festgehalten. Die Prüfungen „auf dem UI-Thread?“ laufen auf Hintergrundthreads, auch noch
+        /// kurz nach dem Ende eines Tests (Laden, Überwachung); Dispatcher.UIThread legte dort – zwischen zwei Tests gibt es keinen – einen neuen
+        /// Dispatcher auf dem Hintergrundthread an, und das Anlegen der kopflosen Anwendung des nächsten Tests scheiterte („different thread
+        /// owns it“).
+        /// </summary>
+        internal Dispatcher Ui { get; } = Dispatcher.UIThread;
+
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
         public ISecretStore Secrets => Memory;
@@ -67,7 +75,7 @@ namespace Aitri.Tests
 
         void NoteUiThread(string method, string path)
         {
-            if (Dispatcher.UIThread.CheckAccess()) FsUiThreadCalls.Enqueue(method + " " + path);
+            if (Ui.CheckAccess()) FsUiThreadCalls.Enqueue(method + " " + path);
         }
 
         /// <summary>Wurde je eine Datei auf dem UI-Thread zum Lesen geöffnet?</summary>
@@ -80,7 +88,7 @@ namespace Aitri.Tests
         {
             public IReadOnlyList<DriveEntry> Drives()
             {
-                if (Dispatcher.UIThread.CheckAccess()) owner.DrivesOnUiThread = true;
+                if (owner.Ui.CheckAccess()) owner.DrivesOnUiThread = true;
                 owner.DrivesGate?.Wait(10000);
                 return owner.DriveList;
             }
@@ -115,7 +123,7 @@ namespace Aitri.Tests
             public void DeleteEmptyDirectory(string path) => inner.DeleteEmptyDirectory(path);
             public Stream OpenRead(string path)
             {
-                if (Dispatcher.UIThread.CheckAccess()) owner.ReadOnUiThread = true;
+                if (owner.Ui.CheckAccess()) owner.ReadOnUiThread = true;
                 owner.NoteUiThread("OpenRead", path);
                 owner.OpenGate?.Wait(10000);
                 return inner.OpenRead(path);
@@ -166,6 +174,7 @@ namespace Aitri.Tests
     sealed class MemorySecretStore : ISecretStore
     {
         readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+        readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
 
         /// <summary>Wurde Get oder Set je auf dem UI-Thread gerufen?</summary>
         public bool UsedOnUiThread { get; private set; }
@@ -184,13 +193,13 @@ namespace Aitri.Tests
 
         public string? Get(string name)
         {
-            if (Dispatcher.UIThread.CheckAccess()) UsedOnUiThread = true;
+            if (_ui.CheckAccess()) UsedOnUiThread = true;
             lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
         }
 
         public void Set(string name, string? value)
         {
-            if (Dispatcher.UIThread.CheckAccess()) UsedOnUiThread = true;
+            if (_ui.CheckAccess()) UsedOnUiThread = true;
             lock (_values)
             {
                 if (value == null) _values.Remove(name);

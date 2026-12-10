@@ -428,6 +428,11 @@ namespace Aitri.Tests
 
         // ---- Prüfbefunde ----
 
+        /// <summary>
+        /// Direkt nach Strg+M getippt: kein Zeichen geht verloren (R20); Enter in der Sperre führt nichts aus – auch nicht, wenn die Sperre
+        /// danach vorbei ist. Die Sperre wird für den Test auf eine Minute gesetzt (und danach aufgehoben), damit „in der Sperre“ nicht vom
+        /// Tempo des Rechners abhängt (die echte ist ≥ 300 ms).
+        /// </summary>
         [AvaloniaFact]
         public void TypingRightAfterCtrlM_ReachesNameField_EnterInsideGuard_DoesNothing()
         {
@@ -439,11 +444,19 @@ namespace Aitri.Tests
             Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Control);
             MultiRenameDialog? d = null;
             Pump.Until(() => (d = Overlays(w).Current as MultiRenameDialog) != null);
-            Assert.False(d!.GuardOver);
+            Assert.True(d!.ExecuteGuard >= TimeSpan.FromMilliseconds(300));                  // die echte Sperre
+            d.ExecuteGuard = TimeSpan.FromMinutes(1);
+            Assert.False(d.GuardOver);
             w.KeyTextInput("Neu");                                                           // sofort tippen: kein Zeichen geht verloren
             Pump.Until(() => Ctl<TextBox>(d, "NameInput").Text == "Neu");
             Press(w, Key.Enter, PhysicalKey.Enter);                                          // in der Sperre: führt nichts aus
-            Pump.Until(() => d.GuardOver && d.PreviewCurrent);
+            Pump.Until(() => d.PreviewCurrent);
+            Pump.Until(() => true);
+            Assert.Same(d, Overlays(w).Current);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+
+            d.ExecuteGuard = TimeSpan.Zero;                                                  // Sperre vorbei: das frühere Enter wirkt nicht nach
+            Assert.True(d.GuardOver);
             Pump.Until(() => true);
             Assert.Same(d, Overlays(w).Current);
             Assert.Empty(rt.Services.Queue!.Jobs);

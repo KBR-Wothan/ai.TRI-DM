@@ -58,6 +58,12 @@ namespace Aitri.Dialogs
         bool _wantExecute, _ready, _busy;
         long _shownAt;   // Zeitpunkt des Erscheinens (Stopwatch); 0 = noch nicht gezeigt
 
+        /// <summary>
+        /// So lange nach dem Erscheinen führen Enter und „Umbenennen“ nichts aus (<see cref="Overlay.PromptInputGuard"/>). Änderbar nur für
+        /// Tests, die das Verhalten in und nach der Sperre prüfen, ohne vom Tempo des Rechners abzuhängen.
+        /// </summary>
+        internal TimeSpan ExecuteGuard { get; set; } = PromptInputGuard;
+
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnAttachedToVisualTree(e);
@@ -163,7 +169,7 @@ namespace Aitri.Dialogs
         /// <summary>Die Vorschau gehört zur aktuellen Eingabe (nichts mehr in Arbeit).</summary>
         internal bool PreviewCurrent => _ready && _inputError == null && _preview.Current;
         /// <summary>Die Sperre für Enter/„Umbenennen“ nach dem Erscheinen ist vorbei.</summary>
-        internal bool GuardOver => _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= PromptInputGuard;
+        internal bool GuardOver => _shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) >= ExecuteGuard;
         internal int ConflictCount => _conflicts;
         internal string Status => StatusBlock.Text ?? "";
         internal IReadOnlyList<string> TemplateNames => _templates.Select(t => t.Name).ToArray();
@@ -314,7 +320,7 @@ namespace Aitri.Dialogs
         void TryExecute()
         {
             if (_busy || IsClosed || IsKiWaiting) return;   // während auf die KI gewartet wird, wird nichts ausgeführt
-            if (_shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) < PromptInputGuard) return;   // ein doppeltes Strg+M oder Enter bestätigt nie eine Vorschau, die noch niemand gesehen hat
+            if (_shownAt != 0 && Stopwatch.GetElapsedTime(_shownAt) < ExecuteGuard) return;   // ein doppeltes Strg+M oder Enter bestätigt nie eine Vorschau, die noch niemand gesehen hat
             if (_inputError == null && !_preview.Current)
             {
                 _wantExecute = true;   // die neue Vorschau abwarten, nie die alte ausführen

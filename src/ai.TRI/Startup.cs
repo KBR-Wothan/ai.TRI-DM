@@ -84,7 +84,10 @@ namespace Aitri
             KiConnectionTest kiTest = (provider, secrets, model, ct)
                 => providers(provider, secrets).TestAsync(model, ct, (answeredBy, usage) => ki.BookTest(provider.Id, answeredBy, usage));
 
-            Action<Action> post = a => Dispatcher.UIThread.Post(a);
+            // der Dispatcher dieses (UI-)Threads, hier festgehalten: gepostet wird aus dem Hintergrund (Laden, Überwachung), und
+            // Dispatcher.UIThread legte dort einen neuen an, wenn es gerade keinen gibt (kopflose Tests zwischen zwei Tests)
+            Dispatcher ui = Dispatcher.UIThread;
+            Action<Action> post = a => ui.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
             return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest);
