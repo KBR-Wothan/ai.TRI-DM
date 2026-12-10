@@ -62,7 +62,16 @@ Dialog, Eingabe löst den Standardknopf aus, Alt+unterstrichener Buchstabe die a
 
 - [ ] Netzlaufwerk verbinden, in einem Panel öffnen. Netzwerk trennen (WLAN aus/Kabel ziehen), im Panel Strg+R: nach etwa
       3 Sekunden „Antwortet nicht“ mit **Weiter warten** und **Abbrechen**. Das andere Panel, Menüs und Tastatur bleiben bedienbar.
-- [ ] Abbrechen: das Panel zeigt den vorigen Inhalt; Weiter warten: der Hinweis kommt wieder, solange nichts antwortet.
+- [ ] Abbrechen: das Panel zeigt den vorigen Inhalt. Weiter warten: der Hinweis verschwindet für dieses Laden (er kommt erst beim
+      nächsten Laden wieder, auch wenn weiter nichts antwortet); die Statuszeile zeigt weiter „Wird gelesen …“, Esc in der Liste
+      bricht ab.
+- [ ] Großen Ordner auf dem Netzlaufwerk/NAS öffnen (einige Tausend Dateien) und abbrechen (Esc), sobald die ersten Einträge zu
+      sehen sind – oder dann das Netzwerk trennen: die gelesenen Einträge bleiben stehen, die Statuszeile zeigt
+      „Unvollständig – Strg+R lädt neu“. Strg+A, dann F5 (ebenso F6, F8): zuerst die Rückfrage „Die Liste ist unvollständig …“,
+      Eingabe heißt Abbrechen (kein Dialog, kein Auftrag). Nach dem Wiederverbinden Strg+R: alle Einträge da, Hinweis weg.
+- [ ] Eingabe (oder Doppelklick) auf eine Datei des getrennten Laufwerks: die Oberfläche bleibt bedienbar (anderes Panel, Menüs,
+      Tastatur; kein „Keine Rückmeldung“ im Fenstertitel). Nach dem Zeitlimit des Netzwerks kommt eine Meldung oder es öffnet sich
+      nichts.
 - [ ] Alt+F1 mit getrenntem Laufwerk: das Menü erscheint ohne Hängen.
 - [ ] Programm beenden und mit dem getrennten Laufwerk in der Sitzung neu starten: das Fenster erscheint sofort, nur dieses Panel
       wartet.
@@ -78,13 +87,20 @@ Dialog, Eingabe löst den Standardknopf aus, Alt+unterstrichener Buchstabe die a
 - [ ] Zwei Aufträge: einer in der Warteschlange, einer sofort parallel (Alt+S). Anhalten, Fortsetzen, Abbrechen in der
       Auftragsanzeige; nach dem Abbrechen liegt am Ziel keine halbe Datei (auch keine versteckte `.…aitri-part`).
 - [ ] Zu wenig Platz am Ziel (kleiner USB-Stick): Rückfrage vor dem Beginn.
+- [ ] Im Kopierdialog als Ziel `X:Ordner` eintippen – ohne `\` nach dem Doppelpunkt, X = ein vorhandenes Laufwerk: kopiert wird
+      nach `X:\Ordner` (nicht nach `X:\rdner`). In der Pfadleiste (Strg+L) führt `X:` allein zur Wurzel von X.
 
-## F. Verschieben auf den USB-Stick und Stick abziehen
+## F. Verschieben über Laufwerke (USB-Stick abziehen, NAS)
 
 - [ ] Große Datei (mehrere GB) und einen Ordner mit F6 auf den Stick verschieben; mitten im Schreiben den Stick abziehen.
 - [ ] Der Auftrag meldet einen Fehler; **die Quelle ist vollständig da** (keine Datei verloren). Stick wieder einstecken: höchstens
-      eine versteckte Teildatei `.<Name>.aitri-part`, keine Datei unter dem richtigen Namen, die unvollständig ist.
+      eine versteckte Teildatei `.<Name>.<Kennung>.aitri-part`, keine Datei unter dem richtigen Namen, die unvollständig ist.
+      Dieselbe Datei danach erneut auf den Stick kopieren: die alte Teildatei bleibt liegen (eine fremde Teildatei wird nie
+      gelöscht – sie könnte das einzige Exemplar sein); von Hand prüfen und entfernen.
 - [ ] Ohne Abziehen wiederholen: Quelle erst weg, wenn das Ziel vollständig ist; Inhalte stimmen.
+- [ ] Ordner mit vielen Dateien vom NAS (SMB/Samba) auf ein lokales Laufwerk verschieben (F6): der Auftrag endet ohne Hinweise,
+      insbesondere ohne „Die Quelle hat sich während des Verschiebens geändert – sie bleibt erhalten“; Quelle danach leer, Ziel
+      vollständig. Kommt der Hinweis doch: betroffene Dateien und NAS-Modell notieren.
 
 ## G. Papierkorb
 
@@ -94,6 +110,11 @@ Dialog, Eingabe löst den Standardknopf aus, Alt+unterstrichener Buchstabe die a
 - [ ] Auf einem Netzlaufwerk F8: Frage, ob endgültig gelöscht werden soll; „Nein“ bricht das ganze Löschen ab – nichts ist weg,
       auch nichts im Papierkorb.
 - [ ] Gesperrte Datei (z. B. in Word geöffnet) löschen: Meldung nennt das sperrende Programm; Wiederholen nach dem Schließen geht.
+- [ ] Ordner mit Pfaden knapp unter 260 Zeichen anlegen (PowerShell):
+      `$p='C:\aitri-test-260'; 1..4 | % { $p += '\' + ('x' * 58) }; md $p | Out-Null; Set-Content "$p\d.txt" 'x'`
+      – dann `C:\aitri-test-260` mit F8 löschen: er liegt danach vollständig im Papierkorb und lässt sich wiederherstellen, oder
+      es kommt eine Meldung bzw. die Frage „endgültig löschen?“. **Nie** ist er ohne Rückfrage endgültig weg (im Papierkorb
+      nachsehen). Danach aufräumen.
 
 ## H. Thema und Sprache
 
