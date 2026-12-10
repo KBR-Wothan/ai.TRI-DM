@@ -12,13 +12,14 @@ namespace Aitri.Ki.Tests
 {
     public class AnthropicProviderTests
     {
-        const string Key = "sk-ant-test-0123456789";
+        internal const string Key = "sk-ant-test-0123456789";
 
         static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-        static KiProviderConfig Config() => new() { Id = "claude", Name = "Claude (Anthropic)", Kind = KiProviderKind.Anthropic };
+        internal static KiProviderConfig Config(string baseUrl = "")
+            => new() { Id = "claude", Name = "Claude (Anthropic)", Kind = KiProviderKind.Anthropic, BaseUrl = baseUrl };
 
-        static MemorySecretStore Secrets(string? key = Key)
+        internal static MemorySecretStore Secrets(string? key = Key)
         {
             var s = new MemorySecretStore();
             if (key != null) s.Set(KiService.KeyName("claude"), key);
@@ -26,12 +27,12 @@ namespace Aitri.Ki.Tests
         }
 
         /// <summary>Antwort der Messages-API: Inhaltsblöcke, Stoppgrund, Verbrauch und weitere Felder roh als JSON.</summary>
-        static string Message(string content, string stopReason = "end_turn", string usage = """{"input_tokens":12,"output_tokens":5}""",
+        internal static string Message(string content, string stopReason = "end_turn", string usage = """{"input_tokens":12,"output_tokens":5}""",
             string model = "claude-opus-5-5", string extra = "")
             => """{"id":"msg_01","type":"message","role":"assistant","model":""" + JsonSerializer.Serialize(model) + ""","content":""" + content
                 + ""","stop_reason":""" + JsonSerializer.Serialize(stopReason) + ""","stop_sequence":null,"usage":""" + usage + extra + "}";
 
-        static string TextBlocks(string text) => "[" + TextBlock(text) + "]";
+        internal static string TextBlocks(string text) => "[" + TextBlock(text) + "]";
 
         static string TextBlock(string text) => JsonSerializer.Serialize(new { type = "text", text });
 
@@ -45,7 +46,7 @@ namespace Aitri.Ki.Tests
 
             var seen = Assert.Single(h.Requests);
             Assert.Equal(HttpMethod.Post, seen.Method);
-            Assert.EndsWith("/v1/messages", seen.Uri.AbsolutePath, StringComparison.Ordinal);
+            Assert.Equal("https://api.anthropic.com/v1/messages", seen.Uri.GetLeftPart(UriPartial.Path));
             Assert.Contains("server-side-fallback-2026-07-01", seen.Header("anthropic-beta") ?? "", StringComparison.Ordinal);
             Assert.Contains(seen.Headers.Values, v => v.Contains(Key, StringComparison.Ordinal));
 
@@ -210,8 +211,63 @@ namespace Aitri.Ki.Tests
             var e = await Assert.ThrowsAsync<KiBlockedException>(() => p.SendAsync(Request(new KiText("x")), "claude-opus-5-5", "low", Ct));
 
             Assert.Equal(KiGateResult.NotConfigured, e.Result);
-            Assert.Equal(e.Message, await p.TestAsync("claude-opus-5-5", Ct));
+            Assert.Equal("Für Claude (Anthropic) ist kein Schlüssel gespeichert.", await p.TestAsync("claude-opus-5-5", Ct));
             Assert.Empty(h.Requests);
+        }
+
+        [Fact]
+        public async Task Anthropic_BaseUrlFromConfig_Used()
+        {
+            var h = new RecordingHandler().Reply(HttpStatusCode.OK, Message(TextBlocks("""{"name":"a"}""")));
+            IKiProvider p = KiProviderFactory.Create(Config("https://gateway.example.test/"), Secrets(), h);
+
+            await p.SendAsync(Request(new KiText("x")), "claude-opus-5-5", "low", Ct);
+
+            Assert.Equal("https://gateway.example.test/v1/messages", Assert.Single(h.Requests).Uri.GetLeftPart(UriPartial.Path));
+        }
+
+        [Fact]
+        public async Task Anthropic_InvalidBaseUrl_FriendlyMessage_NothingSent()
+        {
+            var h = new RecordingHandler();
+            IKiProvider p = KiProviderFactory.Create(Config("ftp://gateway.example.test"), Secrets(), h);
+
+            var e = await Assert.ThrowsAsync<HttpRequestException>(() => p.SendAsync(Request(new KiText("x")), "claude-opus-5-5", "low", Ct));
+
+            Assert.Equal("Die Adresse von Claude (Anthropic) ist ungültig: „ftp://gateway.example.test“ – bitte in den KI-Einstellungen prüfen.", e.Message);
+            Assert.Empty(h.Requests);
+        }
+
+        [Fact]
+        public async Task Anthropic_Test_OnlyObjectWithBooleanOk_Passes()
+        {
+            const string invalid = "Die KI hat keine gültige Antwort im verlangten Format geliefert.";
+            var h = new RecordingHandler()
+                .Reply(HttpStatusCode.OK, Message(TextBlocks("""{"name":"x"}""")))
+                .Reply(HttpStatusCode.OK, Message(TextBlocks("""{"ok":"ja"}""")))
+                .Reply(HttpStatusCode.OK, Message(TextBlocks("""[true]""")))
+                .Reply(HttpStatusCode.OK, Message(TextBlocks("""{"ok":false}""")));
+            IKiProvider p = KiProviderFactory.Create(Config(), Secrets(), h);
+
+            Assert.Equal(invalid, await p.TestAsync("claude-opus-5-5", Ct));
+            Assert.Equal(invalid, await p.TestAsync("claude-opus-5-5", Ct));
+            Assert.Equal(invalid, await p.TestAsync("claude-opus-5-5", Ct));
+            Assert.Null(await p.TestAsync("claude-opus-5-5", Ct));   // nach Schema geantwortet – die Verbindung steht
+        }
+
+        [Fact]
+        public async Task Anthropic_Timeout_TotalLimit_FriendlyMessage()
+        {
+            // die Gesamtwartezeit gilt über alle Wiederholungen des SDK hinweg (hier verkürzt)
+            var h = new HangingHandler();
+            IKiProvider p = new AnthropicProvider(Config(), Secrets(), h, TimeSpan.FromMilliseconds(300));
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            var e = await Assert.ThrowsAsync<HttpRequestException>(() => p.SendAsync(Request(new KiText("x")), "claude-opus-5-5", "low", Ct));
+
+            Assert.Equal("Claude (Anthropic) hat nicht rechtzeitig geantwortet.", e.Message);
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), sw.Elapsed.ToString());
+            Assert.True(h.Attempts >= 1);
         }
 
         [Fact]

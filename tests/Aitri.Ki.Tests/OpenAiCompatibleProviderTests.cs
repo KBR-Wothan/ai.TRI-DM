@@ -142,7 +142,30 @@ namespace Aitri.Ki.Tests
             const string expected = "Der Schlüssel für Ollama wurde abgelehnt – bitte in den KI-Einstellungen prüfen.";
             Assert.Equal(expected, e.Message);
             Assert.Equal(HttpStatusCode.Unauthorized, e.StatusCode);
+            Assert.DoesNotContain(Key, e.Message, StringComparison.Ordinal);
             Assert.Equal(expected, await p.TestAsync("gpt-5-mini", Ct));
+        }
+
+        [Fact]
+        public async Task OpenAi_NotLocal_NoKey_TestSendsNothing()
+        {
+            var h = new RecordingHandler();
+            IKiProvider p = KiProviderFactory.Create(Config("https://api.example.com/v1", local: false), Secrets(null), h);
+
+            Assert.Equal("Für Ollama ist kein Schlüssel gespeichert.", await p.TestAsync("gpt-5-mini", Ct));
+            Assert.Empty(h.Requests);
+        }
+
+        [Fact]
+        public async Task OpenAi_Timeout_TotalLimit_FriendlyMessage()
+        {
+            var h = new HangingHandler();
+            IKiProvider p = new OpenAiCompatibleProvider(Config(), Secrets(null), h, TimeSpan.FromMilliseconds(300));
+
+            var e = await Assert.ThrowsAsync<HttpRequestException>(() => p.SendAsync(Request(new KiText("x")), "llama3", "low", Ct));
+
+            Assert.Equal("Ollama hat nicht rechtzeitig geantwortet.", e.Message);
+            Assert.Equal(1, h.Attempts);
         }
 
         [Fact]

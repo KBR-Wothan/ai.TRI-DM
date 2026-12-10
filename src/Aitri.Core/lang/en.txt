@@ -526,3 +526,4 @@
 844	The address of {0} is invalid: “{1}” – please check it in the AI settings.
 845	The answer from {0} could not be read.
 846	The consent could not be saved: 
+847	No key is stored for {0}.
