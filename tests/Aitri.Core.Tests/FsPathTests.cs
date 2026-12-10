@@ -74,5 +74,78 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { @"\\server\share\", "x" }, FsPath.Segments(@"\\server\share\x"));
             Assert.Equal(new[] { @"C:\" }, FsPath.Segments(@"C:\"));
         }
+
+        // ---- Laufwerk ohne Trennzeichen ("D:backup"): die Wurzel umfasst nie mehr, als sie erkannt hat ----
+
+        [Fact]
+        public void DriveRelative_NoCharacterIsDropped()
+        {
+            Assert.Equal("D:", FsPath.Root("D:backup"));
+            Assert.Equal("D:backup", FsPath.Normalize(@"D:backup\"));
+            Assert.Equal("D:", FsPath.Parent("D:backup"));
+            Assert.Equal("D:backup", FsPath.Parent(@"D:backup\x"));
+            Assert.Equal("backup", FsPath.Name("D:backup"));
+            Assert.Equal(new[] { "D:", "backup", "x" }, FsPath.Segments(@"D:backup\x"));
+            Assert.Equal("D:backup", FsPath.Combine(FsPath.Parent("D:backup")!, FsPath.Name("D:backup")));
+        }
+
+        [Fact]
+        public void DriveLetterAlone_IsItsOwnRoot()
+        {
+            Assert.Equal("D:", FsPath.Root("D:"));
+            Assert.Equal("D:", FsPath.Normalize("D:"));
+            Assert.Null(FsPath.Parent("D:"));
+            Assert.Equal("D:", FsPath.Name("D:"));
+            Assert.Equal(new[] { "D:" }, FsPath.Segments("D:"));
+        }
+
+        [Fact]
+        public void DriveRoot_And_RootedWithoutDrive_And_Unc_Unchanged()
+        {
+            Assert.Equal(@"D:\", FsPath.Root(@"D:\"));
+            Assert.Equal(@"D:\", FsPath.Normalize(@"D:\"));
+            Assert.Null(FsPath.Parent(@"D:\"));
+            Assert.Equal(new[] { @"D:\" }, FsPath.Segments(@"D:\"));
+
+            Assert.Equal(@"\", FsPath.Root(@"\foo"));
+            Assert.Equal(@"\foo", FsPath.Normalize(@"\foo\"));
+            Assert.Equal(@"\", FsPath.Parent(@"\foo"));
+            Assert.Equal("foo", FsPath.Name(@"\foo"));
+            Assert.Equal(new[] { @"\", "foo", "bar" }, FsPath.Segments(@"\foo\bar"));
+
+            Assert.Equal(@"\\server\share\", FsPath.Root(@"\\server\share\a"));
+            Assert.Equal(@"\\server\share\a", FsPath.Normalize(@"\\server\share\a\"));
+            Assert.Equal("a", FsPath.Name(@"\\server\share\a"));
+            Assert.Equal(new[] { @"\\server\share\", "a" }, FsPath.Segments(@"\\server\share\a"));
+        }
+
+        [Fact]
+        public void IsDriveRelative_And_IsFullyQualified()
+        {
+            Assert.True(FsPath.IsDriveRelative("D:backup"));
+            Assert.True(FsPath.IsDriveRelative("D:"));
+            Assert.False(FsPath.IsDriveRelative(@"D:\backup"));
+            Assert.False(FsPath.IsDriveRelative(@"\\server\share"));
+            Assert.False(FsPath.IsDriveRelative("backup"));
+
+            Assert.True(FsPath.IsFullyQualified(@"D:\backup"));
+            Assert.True(FsPath.IsFullyQualified(@"D:\"));
+            Assert.True(FsPath.IsFullyQualified(@"\\server\share\x"));
+            Assert.False(FsPath.IsFullyQualified("D:backup"));
+            Assert.False(FsPath.IsFullyQualified("D:"));
+            Assert.False(FsPath.IsFullyQualified(@"\foo"));
+            Assert.False(FsPath.IsFullyQualified("foo"));
+            Assert.False(FsPath.IsFullyQualified(""));
+        }
+
+        [Fact]
+        public void AnchorDrive_InputWithoutSeparator_MeansDriveRoot()
+        {
+            Assert.Equal(@"D:\backup", FsPath.AnchorDrive("D:backup"));
+            Assert.Equal(@"D:\", FsPath.AnchorDrive("D:"));
+            Assert.Equal(@"D:\backup", FsPath.AnchorDrive(@"D:\backup"));
+            Assert.Equal(@"\\server\share", FsPath.AnchorDrive(@"\\server\share"));
+            Assert.Equal("backup", FsPath.AnchorDrive("backup"));
+        }
     }
 }

@@ -596,7 +596,8 @@ namespace Aitri.Core.Tests
             string root = Path.GetPathRoot(Path.GetTempPath())!;
 
             foreach (bool permanent in new[] { true, false })
-                foreach (var paths in new[] { new[] { root }, new[] { "relativ" + Path.DirectorySeparatorChar + "x.txt" }, new[] { Path.Combine(root, "ok.txt"), "" } })
+                foreach (var paths in new[] { new[] { root }, new[] { "relativ" + Path.DirectorySeparatorChar + "x.txt" }, new[] { Path.Combine(root, "ok.txt"), "" },
+                             new[] { root.Substring(0, 2) + "x.txt" } })     // "C:x.txt": Laufwerk ohne Trennzeichen
                 {
                     var job = await Run(new DeleteJob(p, paths, permanent), new ScriptedPrompt());
                     Assert.Equal(JobState.Failed, job.State);

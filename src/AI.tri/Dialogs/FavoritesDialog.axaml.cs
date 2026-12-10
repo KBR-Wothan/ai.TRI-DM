@@ -154,12 +154,12 @@ namespace Aitri.Dialogs
             ShowRow(i);
         }
 
-        /// <summary>OK: Einträge ohne Pfad entfallen, ein leerer Name wird zum Ordnernamen.</summary>
+        /// <summary>OK: Einträge ohne Pfad entfallen, ein leerer Name wird zum Ordnernamen; "D:Daten" wird zu "D:\Daten" (wie in der Pfadleiste).</summary>
         List<Favorite> Result()
             => _items.Where(f => !string.IsNullOrWhiteSpace(f.Path))
                 .Select(f =>
                 {
-                    string path = f.Path.Trim(), name = f.Name.Trim();
+                    string path = FsPath.AnchorDrive(f.Path.Trim()), name = f.Name.Trim();
                     return f with { Path = path, Name = name.Length > 0 ? name : FsPath.Name(path) };
                 })
                 .ToList();
