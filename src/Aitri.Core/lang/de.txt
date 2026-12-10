@@ -1,4 +1,4 @@
-1	AI.tri datamanager
+1	ai.TRI DATAmanager
 2	de
 3	en
 4	Deutsch
@@ -232,7 +232,7 @@
 233	size
 234	modified
 235	files
-236	AI.tri
+236	ai.TRI
 237	portable.txt
 238	Der Programmordner ist nicht beschreibbar (portable.txt ist vorhanden). Einstellungen werden nicht gespeichert: {0}
 239	Der Einstellungsordner ist nicht beschreibbar. Einstellungen werden nicht gespeichert: {0}

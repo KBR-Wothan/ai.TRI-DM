@@ -5,7 +5,7 @@ namespace Aitri
     /// <summary>Name und Version des Programms; die Version kommt aus der Assembly (Quelle: Directory.Build.props).</summary>
     public static class AppInfo
     {
-        public const string Name = "AI.tri datamanager";
+        public const string Name = "ai.TRI DATAmanager";
 
         /// <summary>Version als Major.Minor.Build, z. B. 0.1.0.</summary>
         public static string Version
