@@ -28,9 +28,11 @@ namespace Aitri
 
     /// <summary>
     /// Geprüfter Plan: die Aktionen der Reihe nach (ein Befehl höchstens einmal und nur am Ende), die Zusammenfassung für die Vorschau
-    /// (aus den geprüften Aktionen gebildet – sie zeigt, was wirklich geschieht) und ob der Befehl Dateien ändert (dann erst nach Rückfrage).
+    /// (aus den geprüften Aktionen gebildet – sie zeigt, was wirklich geschieht), ob der Befehl Dateien ändert und ob er erst nach einer
+    /// Rückfrage laufen darf (<see cref="NeedsConfirm"/>: jeder Befehl außer reinen Lese- und Auswahlbefehlen, <see cref="CommandDef.KiDirect"/>).
+    /// Filtern, Markieren und Sortieren laufen immer direkt.
     /// </summary>
-    public sealed record PalettePlan(IReadOnlyList<PaletteAction> Actions, string Summary, bool ModifiesFiles);
+    public sealed record PalettePlan(IReadOnlyList<PaletteAction> Actions, string Summary, bool ModifiesFiles, bool NeedsConfirm);
 
     /// <summary>
     /// Befehlspalette in Alltagssprache („alle PDFs größer 5 MB von letzter Woche“): baut die Anfrage an die KI und prüft deren Antwort.
@@ -120,7 +122,8 @@ If the sentence cannot be expressed with these actions, return an empty ""action
 
         /// <summary>
         /// Prüft die Antwort der KI. Liefert den Plan oder null mit <paramref name="problem"/> (übersetzte Meldung für den Nutzer): bei
-        /// falscher Form, unbekannten oder doppelten Feldern, unbekanntem Aktionstyp, Befehl (nicht in der Palette, KI-Befehl, falsche
+        /// falscher Form, unbekannten oder doppelten Feldern, Feldern, die nicht zum Aktionstyp passen (widersprüchlich, z. B. „sort“ mit
+        /// „commandId“), unbekanntem Aktionstyp, Befehl (nicht in der Palette, KI-Befehl, falsche
         /// Schreibweise) oder Sortierschlüssel, fehlenden Pflichtangaben, unplausiblen Werten (negative Größen, Von nach Bis, Endungen mit
         /// Pfadtrennern, Kriterien ohne Bedingung, Ordner mit Größe oder Endung), keiner oder zu vielen Aktionen und einem Befehl, der nicht
         /// allein am Ende steht. <paramref name="culture"/>: für Größen und Datumsangaben der Zusammenfassung (Standard: die aktuelle Kultur).
@@ -175,7 +178,7 @@ If the sentence cannot be expressed with these actions, return an empty ""action
                 throw Implausible(L.T("höchstens ein Befehl, und nur als letzte Aktion."));
 
             CommandDef? def = actions[^1] is CommandAction last ? Find(registry, last.CommandId) : null;
-            return new PalettePlan(actions, Describe(actions, registry, c), def?.ModifiesFiles == true);
+            return new PalettePlan(actions, Describe(actions, registry, c), def?.ModifiesFiles == true, def != null && !def.KiDirect);
         }
 
         static PaletteAction ParseAction(JsonElement a, CommandRegistry registry)
@@ -183,6 +186,18 @@ If the sentence cannot be expressed with these actions, return an empty ""action
             if (a.ValueKind != JsonValueKind.Object) throw Malformed();
             CheckFields(a, ActionFields);
             string type = RequiredString(a, @"type");
+            // Felder, die nicht zum Typ gehören, müssen fehlen oder null sein – sonst ist die Antwort widersprüchlich
+            // (z. B. „sort“ mit einem Befehl): nichts davon wird stillschweigend übergangen
+            string[] own = type switch
+            {
+                Filter or Mark or Unmark => [@"criteria"],
+                Sort => [@"sortKey", @"descending"],
+                Command => [@"commandId"],
+                _ => throw new BadAnswerException(L.F("Die KI schlägt eine unbekannte Aktion vor: {0}", Shown(type))),
+            };
+            foreach (JsonProperty p in a.EnumerateObject())
+                if (p.Name != @"type" && !own.Contains(p.Name) && p.Value.ValueKind != JsonValueKind.Null)
+                    throw new BadAnswerException(L.F("Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.", p.Name, type));
             switch (type)
             {
                 case Filter:

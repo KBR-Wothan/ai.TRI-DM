@@ -254,6 +254,7 @@ namespace Aitri.Tests
             // Tippen während des Wartens wird nicht verschluckt: es bricht die Anfrage ab, die Palette zeigt wieder die Liste
             w.KeyTextInput("!");
             Pump.Until(() => !palette.IsWaiting);
+            Pump.Until(() => fake.Calls[0].Token.IsCancellationRequested);                // die erste Anfrage ist wirklich abgebrochen
             Assert.Equal(sentence + "!", palette.QueryBox.Text);
             Pump.Until(() => palette.KiRowText == "Mit KI: „" + sentence + "!“");
             Pump.Until(() => MessageOf(w) != "Warte auf die KI …" || !w.FindControl<Border>("MessageBar")!.IsVisible);
@@ -274,6 +275,7 @@ namespace Aitri.Tests
             Assert.Equal(summary, palette.Preview!.Summary);
             Assert.Equal("Vorschau: " + summary, palette.PreviewText);
             Assert.False(palette.Preview.ModifiesFiles);
+            Assert.False(palette.Preview.NeedsConfirm);
             Assert.Equal(1, palette.RowCount);
             Assert.Null(view.Criteria);
             Assert.Equal(6, view.Visible.Count);
@@ -308,10 +310,11 @@ namespace Aitri.Tests
             var palette = AskKi(w, "alle Textdateien markieren und kopieren");
             Pump.Until(() => palette.Preview != null);
             Assert.True(palette.Preview!.ModifiesFiles);
+            Assert.True(palette.Preview.NeedsConfirm);
             Assert.Equal("Markieren: *.txt · Befehl: Kopieren", palette.Preview.Summary);
             Press(w, Key.Enter, PhysicalKey.Enter);
             var confirm = WaitForConfirm(w);
-            Assert.Contains("Kopieren", confirm.Message);
+            Assert.Equal("Die KI schlägt „Kopieren“ für 2 Einträge vor – das ändert Dateien. Jetzt ausführen?", confirm.Message);
             Assert.True(confirm.FindControl<Button>("NoButton")!.IsDefault);
             Assert.Equal(new[] { "eins.txt", "zwei.txt" }, view.Visible.Where(i => i.Marked).Select(i => i.Entry.Name));
             Click(confirm.FindControl<Button>("NoButton")!);
@@ -333,15 +336,159 @@ namespace Aitri.Tests
             WaitClosed(w);
             Assert.Empty(rt.Services.Queue!.Jobs);
 
-            // ein Befehl, der keine Dateien ändert: ohne Rückfrage
+            // ein Lese-/Auswahlbefehl (Sortieren): ohne Rückfrage
             fake.Reply(Plan(Act("command", commandId: "\"view.sortDate\"")));
             palette = AskKi(w, "neueste zuerst");
             Pump.Until(() => palette.Preview != null);
             Assert.False(palette.Preview!.ModifiesFiles);
+            Assert.False(palette.Preview.NeedsConfirm);
             Press(w, Key.Enter, PhysicalKey.Enter);
             WaitClosed(w);
             Pump.Until(() => view.Sort == SortKey.Modified);
             Assert.False(AnyDialog(w));
+            w.Close();
+        }
+
+        /// <summary>
+        /// Fail-closed: nicht nur Befehle, die Dateien ändern, sondern alles außer reinen Lese- und Auswahlbefehlen fragt vorher – „Öffnen“
+        /// (startet bei einer Datei ein Programm) mit dem Dateinamen, „Beenden“; „Alles markieren“ läuft direkt.
+        /// </summary>
+        [AvaloniaFact]
+        public void Palette_Ki_CommandsOtherThanReading_NeedConfirm()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+            var view = rt.Ws.Left.Active.View;
+            Assert.True(view.TrySelect("eins.txt"));
+
+            // Öffnen auf einer Datei: Rückfrage mit dem Ziel, „mit Rückfrage“ schon in der Vorschau; Nein: nichts geöffnet
+            fake.Reply(Plan(Act("command", commandId: "\"nav.open\"")));
+            var palette = AskKi(w, "mach die Datei auf");
+            Pump.Until(() => palette.Preview != null);
+            Assert.False(palette.Preview!.ModifiesFiles);
+            Assert.True(palette.Preview.NeedsConfirm);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            var confirm = WaitForConfirm(w);
+            Assert.Equal("Die KI schlägt „Öffnen“ für „eins.txt“ vor. Jetzt ausführen?", confirm.Message);
+            Assert.True(confirm.FindControl<Button>("NoButton")!.IsDefault);
+            Click(confirm.FindControl<Button>("NoButton")!);
+            Pump.Until(() => !AnyDialog(w));
+            Pump.Until(() => true);
+            Assert.DoesNotContain("nav.open", rt.Commands.Recent);
+            Assert.False(MessageIsError(w) && w.FindControl<Border>("MessageBar")!.IsVisible);   // nichts gestartet, also auch kein Fehler
+
+            // Beenden: Rückfrage ohne Ziel; Nein: das Fenster bleibt
+            fake.Reply(Plan(Act("command", commandId: "\"app.quit\"")));
+            palette = AskKi(w, "programm zumachen");
+            Pump.Until(() => palette.Preview != null);
+            Assert.True(palette.Preview!.NeedsConfirm);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            confirm = WaitForConfirm(w);
+            Assert.Equal("Die KI schlägt „Beenden“ vor. Jetzt ausführen?", confirm.Message);
+            Click(confirm.FindControl<Button>("NoButton")!);
+            Pump.Until(() => !AnyDialog(w));
+            Assert.True(w.IsVisible);
+            Assert.DoesNotContain("app.quit", rt.Commands.Recent);
+
+            // Auswahlbefehl: direkt
+            fake.Reply(Plan(Act("command", commandId: "\"sel.all\"")));
+            palette = AskKi(w, "alles auswählen bitte");
+            Pump.Until(() => palette.Preview != null);
+            Assert.False(palette.Preview!.NeedsConfirm);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitClosed(w);
+            Pump.Until(() => view.Visible.Count(i => i.Marked) == 2);
+            Assert.False(AnyDialog(w));
+            w.Close();
+        }
+
+        /// <summary>Erst prüfen, dann fragen: ein Befehl, der gerade nicht ausführbar ist, meldet das – ohne Rückfrage, nichts ausgeführt.</summary>
+        [AvaloniaFact]
+        public void Palette_Ki_CommandNotExecutable_ShowsMessage()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var fake = new FakeKiProvider();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+            var view = rt.Ws.Left.Active.View;
+            Assert.True(view.Current!.IsParent);                                           // Cursor auf ".."
+
+            // direkt erlaubter Befehl ohne Verlauf
+            fake.Reply(Plan(Act("command", commandId: "\"nav.back\"")));
+            var palette = AskKi(w, "geh dahin zurück wo ich war");
+            Pump.Until(() => palette.Preview != null);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitClosed(w);
+            Pump.Until(() => MessageOf(w) == "„Zurück“ ist gerade nicht ausführbar.");
+            Assert.True(MessageIsError(w));
+            Assert.False(AnyDialog(w));
+
+            // Befehl mit Rückfrage, aber keine Datei unter dem Cursor: Meldung statt Rückfrage
+            fake.Reply(Plan(Act("command", commandId: "\"file.openDefault\"")));
+            palette = AskKi(w, "mit dem standardprogramm aufmachen");
+            Pump.Until(() => palette.Preview != null);
+            Assert.True(palette.Preview!.NeedsConfirm);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitClosed(w);
+            Pump.Until(() => MessageOf(w) == "„Mit Standardprogramm öffnen“ ist gerade nicht ausführbar.");
+            Pump.Until(() => true);
+            Assert.False(AnyDialog(w));
+
+            // auch bei einem Befehl, der Dateien ändert: nie erst bestätigen lassen und dann „nicht ausführbar“ melden
+            fake.Reply(Plan(Act("command", commandId: "\"file.rename\"")));
+            palette = AskKi(w, "gib dem einen anderen namen");
+            Pump.Until(() => palette.Preview != null);
+            Assert.True(palette.Preview!.ModifiesFiles);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitClosed(w);
+            Pump.Until(() => MessageOf(w) == "„Umbenennen“ ist gerade nicht ausführbar." || AnyDialog(w));
+            Assert.False(AnyDialog(w));
+            Assert.Empty(rt.Commands.Recent);
+            w.Close();
+        }
+
+        /// <summary>Esc während des Wartens: Palette zu, die Anfrage abgebrochen; danach erscheint weder Vorschau noch Meldung, nichts läuft.</summary>
+        [AvaloniaFact]
+        public void Palette_Ki_EscWhileWaiting_CancelsRequest()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.pdf", "zwei.txt");
+            var fake = new FakeKiProvider();
+            var gate = new TaskCompletionSource();
+            fake.WaitBefore = gate.Task;
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+            var view = rt.Ws.Left.Active.View;
+            string plan = Plan(Act("filter", Crit(ext: """["pdf"]""")), Act("command", commandId: "\"sel.all\""));
+            fake.Reply(plan);
+
+            var palette = AskKi(w, "nur PDFs und alle markieren");
+            Pump.Until(() => palette.IsWaiting && fake.Calls.Count == 1);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            Pump.Until(() => fake.Calls[0].Token.IsCancellationRequested);
+            Pump.Until(() => !w.FindControl<Border>("MessageBar")!.IsVisible || MessageOf(w) != "Warte auf die KI …");
+
+            // die Anbieter-Seite wird jetzt frei: es kommt nichts mehr an
+            gate.SetResult();
+            for (int i = 0; i < 20; i++) Pump.Until(() => true);
+            Assert.Null(Overlays(w).Current);
+            Assert.False(palette.IsWaiting);
+            Assert.Null(palette.Preview);
+            Assert.Null(view.Criteria);
+            Assert.DoesNotContain(view.Visible, i => i.Marked);
+            Assert.False(w.FindControl<Border>("MessageBar")!.IsVisible && MessageIsError(w));
+            Assert.False(AnyDialog(w));
+            Assert.Empty(rt.Commands.Recent);
+
+            // die vorgegebene Antwort wurde nicht verbraucht: die nächste Anfrage bekommt sie als Vorschau
+            palette = AskKi(w, "nur PDFs und alle markieren");
+            Pump.Until(() => palette.Preview != null);
+            Assert.Equal(2, fake.Calls.Count);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            Assert.Null(view.Criteria);
             w.Close();
         }
 

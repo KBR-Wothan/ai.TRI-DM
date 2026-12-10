@@ -58,7 +58,7 @@ namespace Aitri
 
         /// <summary>
         /// Führt einen in der Vorschau bestätigten Plan im aktiven Panel aus, der Reihe nach: Filtern, Markieren und Sortieren sofort; ein Befehl
-        /// (immer zuletzt) über die Registry wie aus der Palette – ändert er Dateien, erst nach einer Rückfrage (Standard: Abbrechen).
+        /// (immer zuletzt) über die Registry wie aus der Palette – außer reinen Lese- und Auswahlbefehlen erst nach einer Rückfrage.
         /// </summary>
         async Task RunPalettePlanAsync(PalettePlan plan)
         {
@@ -83,23 +83,63 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Der Befehl eines Plans: erst prüfen, ob er jetzt ausführbar ist (sonst Meldung, keine Rückfrage); nur reine Lese- und
+        /// Auswahlbefehle (<see cref="CommandDef.KiDirect"/>) laufen direkt, alle anderen erst nach einer Rückfrage mit dem Ziel
+        /// (Standard: Abbrechen) – fail-closed: ein Befehl ohne Kennzeichnung fragt.
+        /// </summary>
         async Task RunPaletteCommandAsync(string id)
         {
             if (_rt.Commands.All.FirstOrDefault(d => d.Id == id) is not { } def) return;
             string name = L.T(def.Name);
-            if (def.ModifiesFiles)
+            _window.SyncPanels();   // was der Plan bis hier getan hat (Filter, Markierung), steht schon da – auch für Prüfung und Rückfrage
+            if (!CanRun()) return;
+            if (!def.KiDirect)
             {
-                _window.SyncPanels();   // was der Plan bis hier getan hat (Filter, Markierung), steht schon da, bevor gefragt wird
-                if (!await ConfirmAsync(L.F("Die KI schlägt „{0}“ vor – das ändert Dateien. Jetzt ausführen?", name),
-                        L.T("_Ausführen"), L.T("Abbrechen"), yesIsDefault: false))
-                    return;
-            }
-            if (!_rt.Commands.CanExecute(id, _window.NewContext()))
-            {
-                Notify(L.F("„{0}“ ist gerade nicht ausführbar.", name), error: true);
-                return;
+                string what = PaletteTarget(id) is { } target ? L.F("„{0}“ für {1}", name, target) : @"„" + name + @"“";
+                string question = def.ModifiesFiles
+                    ? L.F("Die KI schlägt {0} vor – das ändert Dateien. Jetzt ausführen?", what)
+                    : L.F("Die KI schlägt {0} vor. Jetzt ausführen?", what);
+                if (!await ConfirmAsync(question, L.T("_Ausführen"), L.T("Abbrechen"), yesIsDefault: false)) return;
+                if (!CanRun()) return;   // während der Rückfrage kann sich etwas geändert haben (z. B. ein Auftrag)
             }
             _window.Execute(id);
+
+            bool CanRun()
+            {
+                if (_rt.Commands.CanExecute(id, _window.NewContext())) return true;
+                Notify(L.F("„{0}“ ist gerade nicht ausführbar.", name), error: true);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Worauf ein Befehl der Palette wirkt, für die Rückfrage: der Eintrag unter dem Cursor (Öffnen, Ansehen, Bearbeiten, Umbenennen), die
+        /// Markierten bzw. der Eintrag unter dem Cursor (Kopieren, Verschieben, Löschen, Mehrfach-Umbenennen) oder der Ordner (Neuer Ordner,
+        /// Neue Datei); null = kein bestimmtes Ziel.
+        /// </summary>
+        string? PaletteTarget(string id)
+        {
+            PanelTab tab = _rt.Ws.Active.Active;
+            DirectoryView v = tab.View;
+            static string Quoted(string s) => @"„" + s + @"“";
+            switch (id)
+            {
+                case @"nav.open" or @"file.openDefault" or @"edit.file" or @"view.file" or @"file.rename":
+                    return v.Current is { IsParent: false } cur ? Quoted(cur.Entry.Name) : null;
+                case @"file.copy" or @"file.move" or @"file.delete" or @"file.deletePermanent" or @"file.multiRename":
+                    IReadOnlyList<FileItem> items = v.MarkedOrCurrent();
+                    return items.Count switch
+                    {
+                        0 => null,
+                        1 => Quoted(items[0].Entry.Name),
+                        _ => L.F("{0} Einträge", items.Count),
+                    };
+                case @"file.mkdir" or @"file.newFile":
+                    return Quoted(FsPath.Name(tab.Path) is { Length: > 0 } folder ? folder : tab.Path);
+                default:
+                    return null;
+            }
         }
 
         // ---- Gruppe „KI“ der Einstellungen ----
