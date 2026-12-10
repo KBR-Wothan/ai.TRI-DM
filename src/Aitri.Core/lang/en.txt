@@ -279,7 +279,6 @@
 508	The file could not be read: {0}
 509	The file does not contain valid key bindings: {0}
 510	Key bindings loaded: {0}
-511	Enter or double-click: record another key · Del: remove the selected key · Esc: close
 526	Same as system
 527	Light
 528	Dark
@@ -320,3 +319,10 @@
 567	Storage location
 568	Settings folder
 569	The folder is not writable – settings are not saved in this session.
+570	Without a key these commands could not be reached, so they have the template key again: {0}
+571	Rejected: “{0}” is not in the command palette and could then not be reached by any key.
+572	{0} belongs to type-to-filter in the panel and cannot be assigned – with Ctrl, Alt or Cmd it works (Esc: cancel).
+573	Replace your own changes to the key bindings with the bindings from “{0}”?
+574	_Replace
+575	Not imported – your own changes stay.
+577	Enter or double-click: record another key · Del in the list or Ctrl+Del: remove the selected key · Esc: close

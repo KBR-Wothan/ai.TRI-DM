@@ -500,7 +500,6 @@
 508	Die Datei konnte nicht gelesen werden: {0}
 509	Die Datei enthält keine gültige Tastenbelegung: {0}
 510	Tastenbelegung geladen: {0}
-511	Eingabe oder Doppelklick: weitere Taste aufnehmen · Entf: gewählte Taste entfernen · Esc: schließen
 512	appearance
 513	language
 514	place
@@ -559,3 +558,12 @@
 567	Speicherort
 568	Einstellungsordner
 569	Der Ordner ist nicht beschreibbar – Einstellungen werden in dieser Sitzung nicht gespeichert.
+570	Ohne Taste wären diese Befehle nicht erreichbar, sie haben wieder die Taste der Vorlage: {0}
+571	Abgelehnt: „{0}“ steht nicht in der Befehlspalette und wäre dann über keine Taste mehr erreichbar.
+572	{0} gehört zum Lostippen im Panel und lässt sich nicht belegen – mit Strg, Alt oder Cmd geht es (Esc: abbrechen).
+573	Eigene Änderungen an der Tastenbelegung durch die Belegung aus „{0}“ ersetzen?
+574	_Ersetzen
+575	Nicht importiert – die eigenen Änderungen bleiben.
+576	KeyMapWindow: Rückfrage beim Import: 
+577	Eingabe oder Doppelklick: weitere Taste aufnehmen · Entf in der Liste oder Strg+Entf: gewählte Taste entfernen · Esc: schließen
+578	Speichern beim Beenden übersprungen: ein Schreibvorgang läuft seit über 

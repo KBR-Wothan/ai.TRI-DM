@@ -109,14 +109,14 @@ namespace Aitri
         {
             SettingsStore store = _rt.Store;
             KeyMap snapshot = KeyMap.FromJson(_window.Keys.ToJson());
-            return _saver.SaveAsync(SettingsStore.KeysFile, () => store.SaveKeys(snapshot));
+            return _rt.Saver.SaveAsync(SettingsStore.KeysFile, () => store.SaveKeys(snapshot));
         }
 
         /// <summary>Eine Einstellungsdatei im Hintergrund; <paramref name="snapshot"/> darf danach niemand mehr ändern.</summary>
         Task SaveAsync<T>(string file, T snapshot)
         {
             SettingsStore store = _rt.Store;
-            return _saver.SaveAsync(file, () => store.Save(file, snapshot));
+            return _rt.Saver.SaveAsync(file, () => store.Save(file, snapshot));
         }
 
         void OnSaveFailed(string file, Exception error)

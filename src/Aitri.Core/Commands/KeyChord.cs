@@ -13,6 +13,9 @@ namespace Aitri
     {
         static readonly (Mods Mod, string Name)[] ModOrder = { (Mods.Ctrl, "Ctrl"), (Mods.Alt, "Alt"), (Mods.Shift, "Shift"), (Mods.Meta, "Meta") };
 
+        // Tasten, die ohne Strg/Alt/Cmd nichts tippen (dazu die F-Tasten); als @"…", damit tools\lang.ps1 sie nicht als Text sammelt
+        static readonly string[] NonTyping = @"Enter Tab Left Right Up Down Insert Delete Home End PageUp PageDown".Split(' ');
+
         /// <summary>Liest "Ctrl+Shift+P" (Groß-/Kleinschreibung egal, "Cmd" gilt als Meta); wirft <see cref="FormatException"/> bei ungültiger Angabe.</summary>
         public static KeyChord Parse(string s)
             => TryParse(s, out var k) ? k : throw new FormatException(L.F("Ungültige Tastenangabe: {0}", s ?? ""));
@@ -51,6 +54,16 @@ namespace Aitri
                 if (Mods.HasFlag(mod)) sb.Append(name).Append('+');
             return sb.Append(Key).ToString();
         }
+
+        /// <summary>
+        /// Gehört die Taste dem Lostippen im Panel (Ruling R30)? Ohne Strg, Alt und Cmd: Buchstaben, Ziffern, Satzzeichen, Ziffernblock
+        /// + - *, Leertaste, Rücktaste und Esc – solche Tasten nimmt das Tastenbelegungsfenster nicht auf (die Vorlagen dürfen sie belegen).
+        /// Eingabe, Tab, F-Tasten, Pfeile, Einfg/Entf, Pos1/Ende, Bild↑/↓ und jede Kombination mit Strg, Alt oder Cmd bleiben belegbar;
+        /// Umschalt allein ändert daran nichts.
+        /// </summary>
+        public bool IsTyping
+            => (Mods & (Mods.Ctrl | Mods.Alt | Mods.Meta)) == 0 && !string.IsNullOrEmpty(Key)
+               && !(Key.Length >= 2 && Key[0] == 'F' && char.IsDigit(Key[1])) && Array.IndexOf(NonTyping, Key) < 0;
 
         /// <summary>
         /// Anzeige für den Menschen in der eingestellten Sprache: "Strg+Umschalt+P" bzw. "Ctrl+Shift+P".

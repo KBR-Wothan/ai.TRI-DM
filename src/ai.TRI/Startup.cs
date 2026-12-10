@@ -50,6 +50,11 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
+            var notices = new List<string>();
+            if (warning != null) notices.Add(warning);
+            // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
+            IReadOnlyList<string> restored = keys.EnsureReachable(commands.All.Where(d => !d.InPalette).Select(d => d.Id));
+            if (restored.Count > 0) notices.Add(Dialogs.KeyMapWindow.RestoredMessage(commands.All, restored));
             var prompt = new UiJobPrompt(platform.Fs);
             var services = new AppServices
             {
@@ -63,7 +68,7 @@ namespace Aitri
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
-            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, warning, prompt);
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt);
         }
 
         /// <summary>Zeit seit dem Start des Prozesses.</summary>

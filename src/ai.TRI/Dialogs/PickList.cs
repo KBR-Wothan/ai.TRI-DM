@@ -7,7 +7,8 @@ namespace Aitri.Dialogs
 {
     /// <summary>
     /// Auswahlliste der Überlagerungen: Zeilen beliebigen Inhalts untereinander, eine davon gewählt (hervorgehoben), mit Bildlauf.
-    /// Nicht fokussierbar – die Tasten kommen von der Überlagerung (<see cref="Move"/>, <see cref="Page"/>); ein Klick auf eine Zeile wählt
+    /// Von sich aus nicht fokussierbar – die Tasten kommen von der Überlagerung (<see cref="Move"/>, <see cref="Page"/>); eine Überlagerung
+    /// kann sie fokussierbar machen und ihre Tasten selbst behandeln (Tastenbelegung). Ein Klick auf eine Zeile wählt
     /// sie und meldet <see cref="RowClicked"/> (ein Doppelklick zusätzlich <see cref="RowDoubleClicked"/>). Hinweiszeilen (nicht wählbar,
     /// z. B. „…“ oder Überschriften) werden übersprungen.
     /// </summary>

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -15,12 +14,16 @@ namespace Aitri
     /// </summary>
     public sealed class AppRuntime : IDisposable
     {
-        readonly string? _placeWarning;
+        /// <summary>So lange wartet das Speichern beim Beenden höchstens auf einen Schreibvorgang im Hintergrund.</summary>
+        static readonly TimeSpan ExitSaveWait = TimeSpan.FromSeconds(5);
+
+        readonly IReadOnlyList<string> _startNotices;
         bool _completed;
         bool _visitsLoaded;     // erst dann darf visits.json geschrieben werden (sonst ginge der gespeicherte Verlauf verloren)
 
+        /// <param name="startNotices">Hinweise aus dem Start (Einstellungsort, Tastenbelegung), übersetzt.</param>
         internal AppRuntime(Workspace ws, CommandRegistry commands, AppServices services, SettingsStore store, IPlatform platform,
-            SessionState session, bool hasSavedSession, string? placeWarning, UiJobPrompt jobPrompt)
+            SessionState session, bool hasSavedSession, IReadOnlyList<string> startNotices, UiJobPrompt jobPrompt)
         {
             Ws = ws;
             Commands = commands;
@@ -29,7 +32,7 @@ namespace Aitri
             Platform = platform;
             Session = session;
             HasSavedSession = hasSavedSession;
-            _placeWarning = placeWarning;
+            _startNotices = startNotices;
             JobPrompt = jobPrompt;
         }
 
@@ -38,6 +41,9 @@ namespace Aitri
         public AppServices Services { get; }
         public SettingsStore Store { get; }
         public IPlatform Platform { get; }
+
+        /// <summary>Speichert die Einstellungsdateien der Reihe nach – nach Änderungen im Hintergrund und beim Beenden.</summary>
+        public SettingsSaver Saver { get; } = new();
 
         /// <summary>Rückfragen der Aufträge (Konflikt, Fehler, Platz); das Hauptfenster zeigt sie als Dialoge.</summary>
         public UiJobPrompt JobPrompt { get; }
@@ -53,8 +59,8 @@ namespace Aitri
 
         /// <summary>
         /// Nach dem ersten gezeichneten Bild: merkt die Startzeit, lädt dann den Besuchsverlauf und verbindet ihn mit dem Arbeitsbereich.
-        /// Liefert die Hinweise für den Nutzer (übersetzt): Einstellungsort nicht beschreibbar, Einstellungsdateien nicht lesbar.
-        /// Nur der erste Aufruf wirkt.
+        /// Liefert die Hinweise für den Nutzer (übersetzt): Einstellungsort nicht beschreibbar, Tastenbelegung ergänzt, Einstellungsdateien
+        /// nicht lesbar. Nur der erste Aufruf wirkt.
         /// </summary>
         public IReadOnlyList<string> CompleteStartup(TimeSpan startupTime)
         {
@@ -67,16 +73,15 @@ namespace Aitri
             _visitsLoaded = true;
             VisitWiring.Attach(Ws, Services.Visits, () => DateTime.UtcNow);
 
-            var notices = new List<string>();
-            if (_placeWarning != null) notices.Add(_placeWarning);
+            var notices = new List<string>(_startNotices);
             foreach (string file in Store.Unreadable.OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
                 notices.Add(L.F("Die Einstellungsdatei {0} ist nicht lesbar (gesperrt oder keine Rechte). Änderungen daran werden in dieser Sitzung nicht gespeichert.",
                     Path.Combine(Store.Place.Dir, file)));
             return notices;
         }
 
-        /// <summary>Speichert Fenster, Tabs beider Seiten und die aktive Seite in session.json. Wirft bei Schreibfehlern.</summary>
-        public void SaveSession(MainWindow w)
+        /// <summary>Übernimmt Fenster, Tabs beider Seiten und die aktive Seite in die Sitzung (gespeichert wird sie mit <see cref="SaveAll"/>).</summary>
+        void UpdateSession(MainWindow w)
         {
             WindowPlacement p = w.Placement;
             SessionState s = Session;
@@ -90,30 +95,26 @@ namespace Aitri
             s.LeftActive = Ws.Left.ActiveIndex;
             s.RightActive = Ws.Right.ActiveIndex;
             s.ActiveSide = Ws.ActiveSide;
-            Store.Save(SettingsStore.SessionFile, s);
         }
 
         /// <summary>
-        /// Beim Beenden: Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf. Jede Datei für sich; scheitert eine, werden die
-        /// übrigen trotzdem gespeichert und der Fehler nur protokolliert (beim Beenden kann niemand mehr eine Meldung lesen).
+        /// Beim Beenden: Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf – über <see cref="Saver"/>, also nie neben einem
+        /// Speichern im Hintergrund (auf das wird höchstens <see cref="ExitSaveWait"/> gewartet, sonst bleibt es beim zuletzt Gespeicherten).
+        /// Jede Datei für sich; scheitert eine, werden die übrigen trotzdem gespeichert und der Fehler nur protokolliert (beim Beenden kann
+        /// niemand mehr eine Meldung lesen).
         /// </summary>
         public void SaveAll(MainWindow w)
         {
-            Save(SettingsStore.SessionFile, () => SaveSession(w));
-            Save(SettingsStore.SettingsFile, () => Store.Save(SettingsStore.SettingsFile, Services.Settings));
-            Save(SettingsStore.KeysFile, () => Store.SaveKeys(Services.Keys));
-            Save(SettingsStore.FavoritesFile, () => Store.Save(SettingsStore.FavoritesFile, Services.Favorites));
-            if (_visitsLoaded) Save(SettingsStore.VisitsFile, () => Store.Save(SettingsStore.VisitsFile, Services.Visits));
-        }
-
-        static void Save(string file, Action save)
-        {
-            try { save(); }
-            catch (Exception ex)
+            UpdateSession(w);
+            var files = new List<(string File, Action Write)>
             {
-                // bewusst jede Ausnahme: eine Datei, die nicht gespeichert werden kann, darf weder die anderen noch das Beenden verhindern
-                Trace.TraceError("Speichern von " + file + " scheiterte: " + ex);
-            }
+                (SettingsStore.SessionFile, () => Store.Save(SettingsStore.SessionFile, Session)),
+                (SettingsStore.SettingsFile, () => Store.Save(SettingsStore.SettingsFile, Services.Settings)),
+                (SettingsStore.KeysFile, () => Store.SaveKeys(Services.Keys)),
+                (SettingsStore.FavoritesFile, () => Store.Save(SettingsStore.FavoritesFile, Services.Favorites)),
+            };
+            if (_visitsLoaded) files.Add((SettingsStore.VisitsFile, () => Store.Save(SettingsStore.VisitsFile, Services.Visits)));
+            Saver.SaveNow(files, ExitSaveWait);
         }
 
         static List<TabState> Tabs(PanelSide side)
