@@ -6,11 +6,13 @@ rem                       Benutzername und Build-Pfade, Zip publish\ai.TRI-<Vers
 rem Nach Textaenderungen vorher tools\lang.ps1 ausfuehren.
 setlocal
 cd /d "%~dp0"
-if /i "%~1"=="release" (
-  powershell -NoProfile -File tools\release.ps1
-  if errorlevel 1 exit /b 1
-  exit /b 0
-)
+rem per goto: ein "exit /b" in einem Klammerblock gaebe unter "cmd /c" den Fehlercode nicht weiter
+if /i "%~1"=="release" goto release
 dotnet publish src\ai.TRI -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -o publish\ai.TRI
 if errorlevel 1 (echo BUILD FEHLGESCHLAGEN & exit /b 1)
 echo OK: %~dp0publish\ai.TRI\ai.TRI.exe
+exit /b 0
+
+:release
+powershell -NoProfile -File tools\release.ps1
+exit /b %errorlevel%
