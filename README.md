@@ -6,13 +6,15 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 2 (Version 0.2.0) liegt vor:** zum Commander aus Stand 1 kommen Rückgängig, Mehrfach-Umbenennen, Betrachter,
-Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen (Einzelheiten unten). Jeder weitere
+**Stand 2.1 (Version 0.2.1) liegt vor:** Feinschliff nach dem Test von Hand – Programmsymbol, sichtbare Befehlspalette,
+F-Tasten-Leiste mit allen Belegungen, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“ und Dialoge, die
+nennen, was betroffen ist (Einzelheiten unten). Davor kam **Stand 2 (Version 0.2.0)**: Rückgängig, Mehrfach-Umbenennen, Betrachter,
+Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen. Jeder weitere
 Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
 3. **Belegeingang:** Scans aus einem Eingangsordner prüfen, durchsuchbar machen, von der KI benennen und dem Archiv zuordnen lassen; dazu Jobs mit Zeitplan und Infobereich-Betrieb.
 4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären.
-5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Kontextmenü, Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
+5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Explorer-Kontextmenü („Weitere Optionen“), Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
 6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
 7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
 
@@ -47,6 +49,33 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
   Rückfrage vor dem ersten Senden, Verbrauch und Monatslimit. Vier Funktionen: **Befehlspalette in Alltagssprache**, **Muster aus
   Sprache**, **Umbenennen nach Beispiel** und **Namen aus dem Inhalt** von Dokumenten.
 
+**Stand 2.1 (Version 0.2.1) – Feinschliff:**
+
+- **Titelleiste:** Programmsymbol (auch in Taskleiste, Alt+Tab und Explorer), daneben ein Feld „Befehl suchen … Strg+P“ (Klick öffnet
+  die Befehlspalette) sowie rechts Knöpfe für **Einstellungen** (Zahnrad) und **Info** (ⓘ). Das Infofenster nennt Zweck, Funktionen,
+  die wichtigsten Tasten, Urheber, Nutzungsbedingungen und Haftungsausschluss; Eingabe oder Esc schließt es.
+- **F-Tasten-Leiste** unten zeigt alle Belegungen auf einmal (Umbenennen, Ansehen, Bearbeiten, Kopieren, Verschieben, Neuer Ordner,
+  Papierkorb, Neue Datei, Endgültig löschen, Laufwerke, Sortieren, Alle Befehle) – mit den Tasten, die gerade gelten, auch nach einer
+  eigenen Tastenbelegung. Nicht verfügbare Plätze sind blass; ein Klick darauf nennt den Grund. Bei gehaltener Umschalttaste werden die
+  passenden Plätze hervorgehoben.
+- **F-Tasten und Tastenkombinationen aus der Befehlszeile:** Auch mit der Schreibmarke in der Befehlszeile wirken F5, F7 usw.; was
+  das Textfeld selbst braucht (Strg+C/V/X/A/Z, Strg+←/→, Umschalt+Pfeile, Pos1/Ende …), bleibt im Feld. Ist ein Befehl gerade nicht
+  möglich (z. B. Kopieren auf „..“), nennt das Programm den Grund, statt nichts zu tun.
+- **Rechtsklickmenü** aus den vorhandenen Befehlen, mit der geltenden Taste neben jedem Eintrag: auf einer Zeile, auf der freien Fläche,
+  auf dem Spaltenkopf und auf einem Tab. Der Kopf des Menüs nennt den Namen bzw. „3 markierte Elemente“. Rechtsklick auf eine
+  markierte Zeile wirkt auf alle Markierten, Rechtsklick auf eine nicht markierte Zeile nur auf diese eine – die Markierung bleibt.
+  **Änderung gegenüber 0.2.0:** Rechtsklick markiert nicht mehr (auch nicht beim Ziehen), sondern öffnet das Menü. Auf dem Mac öffnet
+  Strg+Klick das Menü. Per Tastatur: **Umschalt+F10** oder die **Kontextmenütaste** (Vorlage „Mac-tauglich“: Strg+Cmd+M).
+- **Pfad kopieren** (Strg+Umschalt+C; Vorlage „Mac-tauglich“: Cmd+Alt+C): legt die vollständigen Pfade der markierten Einträge, sonst
+  der Cursorzeile, sonst des Ordners in die Zwischenablage, einen je Zeile. Auch in der Befehlspalette und im Rechtsklickmenü.
+- **Adresszeile wie im Explorer:** Klick auf die freie Fläche rechts neben den Pfadteilen öffnet das Eingabefeld mit markiertem Pfad;
+  Rechtsklick bietet „Pfad kopieren“ und „Pfad bearbeiten“; **▾** ganz rechts (und der Befehl „Zuletzt besuchte Ordner“ in der
+  Befehlspalette) listet die zuletzt besuchten Ordner.
+- **Befehlspalette mit Suchwörtern:** „löschen“ findet zuerst „In den Papierkorb“, danach „Endgültig löschen“; ebenso „Optionen“
+  (Einstellungen), „Tastatur“ (Tastenbelegung) u. a. Gefährliche Befehle stehen bei gleichem Treffer hinter den harmlosen.
+- **Dialoge nennen, was betroffen ist:** Löschen und Kopieren zeigen die ersten Namen („… und 12 weitere“), die Zahl der Ordner und
+  Dateien (nie „0 Ordner“) und beim Kopieren die Quelle.
+
 Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Belegeingang und Jobs (Stand 3), Suche, flache
 Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem
 Archiv öffnet es mit dem Standardprogramm.
@@ -62,7 +91,7 @@ Archiv öffnet es mit dem Standardprogramm.
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.2.0-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.2.1-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry.
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
 
@@ -117,8 +146,13 @@ Datei und in keinem Export.
   Alt+Buchstabe springt zum nächsten Eintrag mit diesem Anfangsbuchstaben, ohne zu filtern.
 - **Markieren** mit Einfg oder Leertaste (der Cursor rückt weiter), nach Muster mit Num + / Num -, umkehren mit Num *.
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
-- **Befehlspalette Strg+P**: jeden Befehl per Name finden und ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht
-  sie auch ganze Sätze (siehe *KI*).
+- **Befehlspalette Strg+P** (auch über das Feld „Befehl suchen …“ in der Titelleiste): jeden Befehl per Name oder Suchwort finden und
+  ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht sie auch ganze Sätze (siehe *KI*).
+- **Rechtsklick** öffnet das Menü der Zeile (auf dem Mac Strg+Klick); **Umschalt+F10** oder die Kontextmenütaste öffnen es für die
+  Cursorzeile. Rechtsklick markiert nicht – markiert wird mit Einfg oder Leertaste. **Pfad kopieren** mit Strg+Umschalt+C.
+- **F-Tasten-Leiste** unten: alle Belegungen auf einen Blick; ein Klick führt den Befehl aus oder nennt, warum er gerade nicht geht.
+  *Hinweis:* Auf manchen Tastaturen (vor allem Laptops) schicken F1–F12 Sonderfunktionen wie Helligkeit oder Lautstärke. Dann hilft die
+  **Fn-Sperre** (oft Fn+Esc oder eine Taste „F Lock“); die Leiste selbst funktioniert per Klick auch ohne.
 - **Schnellsprung Strg+G** zu häufig und zuletzt besuchten Ordnern; **Favoriten** bearbeiten mit Strg+D, aufrufen mit
   Alt+1 … Alt+9.
 - **Kopieren F5 / Verschieben F6** in das andere Panel: Ziel und Optionen im Dialog, dann mit Eingabe in die Warteschlange oder mit
@@ -290,7 +324,7 @@ meldet sie in ihrer Zeile und macht mit den übrigen weiter.
 ## Tastenübersicht (Vorlage „Commander“)
 
 Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1, Strg+2 und Strg+3 sind für die späteren Bereiche
-reserviert. In der Vorlage „Mac-tauglich“ sind die Tasten von Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y,
+reserviert. In der Vorlage „Mac-tauglich“ sind die Tasten von Stand 2.1: Pfad kopieren Cmd+Alt+C, Rechtsklickmenü Strg+Cmd+M; von Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y,
 Bearbeiten Cmd+E, Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
 
 | Befehl | Taste |
@@ -306,6 +340,9 @@ Bearbeiten Cmd+E, Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, 
 | Favorit 1 … 9 | Alt+1 … Alt+9 |
 | Im linken / rechten Panel öffnen | Strg+← / Strg+→ |
 | Pfad eingeben | Strg+L |
+| Pfad kopieren | Strg+Umschalt+C |
+| Zuletzt besuchte Ordner | – |
+| Rechtsklickmenü | Umschalt+F10, Kontextmenütaste |
 | Besuchsverlauf löschen | – |
 | Panel wechseln | Tab |
 | Seiten tauschen | Strg+U |
@@ -340,6 +377,7 @@ Bearbeiten Cmd+E, Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, 
 | Befehlspalette | Strg+P |
 | Einstellungen | Strg+, |
 | Tastenbelegung | – |
+| Über ai.TRI (Info) | – |
 | Beenden | Alt+F4 |
 
 Im **Betrachter**: 1 / 2 / 3 Text / Hex / Bild, W Umbruch, F7 Suchen, Umschalt+F7 weitersuchen, N / P nächste / vorige Datei,
@@ -373,7 +411,8 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
 - `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk). Die Tests
   schicken nie eine echte Anfrage an einen KI-Anbieter.
 - `tools\shots.ps1` – Bildschirmfotos über das kopflose Rendern (hell/dunkel, Deutsch/Englisch) nach `%TEMP%\aitri-shots`: das
-  Hauptfenster, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte, Muster aus Sprache, Namen aus dem Inhalt), die
+  Hauptfenster mit Titelleiste und F-Tasten-Leiste, die Rechtsklickmenüs (Zeile, freie Fläche, Tab), das Infofenster, die Rückfrage
+  beim endgültigen Löschen mit Namen, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte, Muster aus Sprache, Namen aus dem Inhalt), die
   Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem Senden und der Rückgängig-Verlauf.
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
@@ -390,7 +429,8 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   Ordner `Einstellungen` an, falls es dort noch keinen gibt – harmlos, er darf gelöscht werden.)
 
 Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüflisten für den Test von Hand:
-[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md) und [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md).
+[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md), [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md) und
+[docs/Pruefliste-Stand-2-1.md](docs/Pruefliste-Stand-2-1.md).
 
 ## Lizenz
 
