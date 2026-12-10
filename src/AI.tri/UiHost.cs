@@ -21,14 +21,13 @@ namespace Aitri
 
         readonly MainWindow _window;
         readonly AppRuntime _rt;
-        readonly SettingsSaver _saver;
         string _lastPattern = DefaultPattern;   // nur für diese Sitzung
 
         public UiHost(MainWindow window, AppRuntime rt)
         {
             _window = window;
             _rt = rt;
-            _saver = new SettingsSaver(OnSaveFailed);
+            _rt.Saver.Failed += OnSaveFailed;   // Speichern im Hintergrund gescheitert: Meldung
         }
 
         // ---- Dateioperationen ----

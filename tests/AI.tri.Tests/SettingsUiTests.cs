@@ -99,14 +99,11 @@ namespace Aitri.Tests
 
         static string MessageOf(Window w) => w.FindControl<TextBlock>("MessageText")!.Text ?? "";
 
-        static AppSettings Saved(TestEnv env) => env.Store.Load<AppSettings>(SettingsStore.SettingsFile);
+        /// <summary>settings.json, wie sie gerade auf der Platte steht (ohne das Speichern des Programms zu behindern).</summary>
+        static AppSettings Saved(TestEnv env) => env.Peek<AppSettings>(SettingsStore.SettingsFile);
 
-        static string SavedKeys(TestEnv env)
-        {
-            string p = Path.Combine(env.SettingsDir, SettingsStore.KeysFile);
-            try { return File.Exists(p) ? File.ReadAllText(p) : ""; }
-            catch (IOException) { return ""; }   // wird gerade ersetzt
-        }
+        /// <summary>keys.json, wie sie gerade auf der Platte steht ("" ohne Datei).</summary>
+        static string SavedKeys(TestEnv env) => env.PeekText(SettingsStore.KeysFile);
 
         static SettingsWindow OpenSettings(Window w)
         {
@@ -464,6 +461,7 @@ namespace Aitri.Tests
             Press(w, Key.Escape, PhysicalKey.Escape);
             Assert.False(k.IsRecording);
             Assert.Same(k, Overlays(w).Current);
+            Assert.True(k.ListHasFocus);                                     // ein Klick in die Liste gibt ihr den Fokus
             Press(w, Key.Enter, PhysicalKey.Enter);
             Assert.True(k.IsRecording);
             Press(w, Key.Escape, PhysicalKey.Escape);
@@ -471,17 +469,39 @@ namespace Aitri.Tests
             Assert.Same(k, Overlays(w).Current);
             Assert.False(w.Keys.HasOverrides);
 
-            // eine Taste mit Text: aufgenommen, der Text landet nicht im Suchfeld; Entf entfernt die gewählte Taste wieder
+            // Tasten des Lostippens (Ruling R30): Buchstabe und Leertaste ohne Strg/Alt abgelehnt, die Aufnahme läuft weiter, ihr Text
+            // landet nirgends
             Press(w, Key.Enter, PhysicalKey.Enter);
             Type(w, PhysicalKey.Q, "q");
-            Pump.Until(() => !k.IsRecording);
-            Assert.Equal(new[] { Chord("Ctrl+T"), Chord("Q") }, w.Keys.For("tab.new"));
+            Assert.True(k.IsRecording);
+            Assert.True(k.HintIsError);
+            Assert.Contains("Lostippen", k.HintText);
+            Type(w, PhysicalKey.Space, " ");
+            Assert.True(k.IsRecording);
             Assert.Equal("neuer tab", k.SearchBox.Text);
-            Assert.Equal(Chord("Q"), k.Rows[k.SelectedIndex].Chord);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Assert.False(k.IsRecording);
+            Assert.Equal(new[] { Chord("Ctrl+T") }, w.Keys.For("tab.new"));
+            Assert.False(w.Keys.HasOverrides);
+
+            // Strg+Q dagegen schon. Entf im Suchfeld bearbeitet nur den Text; Strg+Entf entfernt die gewählte Taste
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Press(w, Key.Q, PhysicalKey.Q, RawInputModifiers.Control);
+            Pump.Until(() => !k.IsRecording);
+            Assert.Equal(new[] { Chord("Ctrl+T"), Chord("Ctrl+Q") }, w.Keys.For("tab.new"));
+            Assert.Equal(Chord("Ctrl+Q"), k.Rows[k.SelectedIndex].Chord);
+            k.SearchBox.Focus(NavigationMethod.Tab);
+            k.SearchBox.CaretIndex = 0;
             Press(w, Key.Delete, PhysicalKey.Delete);
+            Assert.Equal("euer tab", k.SearchBox.Text);
+            Assert.Equal(2, w.Keys.For("tab.new").Count);
+            k.SearchBox.Text = "neuer tab";
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal(Chord("Ctrl+Q"), k.Rows[k.SelectedIndex].Chord);
+            Press(w, Key.Delete, PhysicalKey.Delete, RawInputModifiers.Control);
             Pump.Until(() => w.Keys.For("tab.new").Count == 1);
             Assert.False(w.Keys.HasOverrides);
-            Assert.Equal("neuer tab", k.SearchBox.Text);                    // Entf hat nichts aus dem Suchtext gelöscht
+            Assert.Equal("neuer tab", k.SearchBox.Text);
             Pump.Until(() => SavedKeys(env).Length > 0 && !SavedKeys(env).Contains("tab.new"));
 
             // beim Aufnehmen gehören auch Zugriffstasten (Alt+E = „Exportieren“) und Tab der Aufnahme
@@ -502,8 +522,101 @@ namespace Aitri.Tests
             Assert.True(k.SearchBox.IsFocused);
             Assert.Contains("Panel wechseln", k.Rows[k.SelectedIndex].Conflict);   // Tab liegt schon auf „Panel wechseln“
 
+            // Tab (nicht beim Aufnehmen) führt in die Liste: dort entfernt Entf die gewählte Taste; Tippen geht zurück ins Suchfeld
+            Press(w, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => k.ListHasFocus);
+            Assert.Equal(Chord("Tab"), k.Rows[k.SelectedIndex].Chord);
+            Press(w, Key.Delete, PhysicalKey.Delete);
+            Pump.Until(() => w.Keys.For("tab.new").Count == 2);
+            Assert.Equal(new[] { Chord("Ctrl+T"), Chord("Alt+E") }, w.Keys.For("tab.new"));
+            Assert.True(k.ListHasFocus);
+            Type(w, PhysicalKey.X, "x");
+            Pump.Until(() => k.SearchBox.IsFocused);
+            Assert.Equal("neuer tabx", k.SearchBox.Text);
+
             Press(w, Key.Escape, PhysicalKey.Escape);
             WaitClosed(w);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void KeyMap_KeyOnlyCommands_NeverLoseTheirLastKey()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, _) = Open(env, a, a);
+            var k = OpenKeyMap(w);
+            w.KeyTextInput("befehlspalette");
+            Pump.Until(() => k.Rows.Count == 1 && k.Rows[0].Id == "app.palette");
+
+            // die letzte Taste der Palette (nur per Taste erreichbar; dort steht auch die Tastenbelegung): weder Strg+Entf noch Entf
+            Press(w, Key.Delete, PhysicalKey.Delete, RawInputModifiers.Control);
+            Assert.True(k.HintIsError);
+            Assert.Contains("Befehlspalette", k.HintText);
+            Assert.Equal(new[] { Chord("Ctrl+P") }, w.Keys.For("app.palette"));
+            Press(w, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => k.ListHasFocus);
+            Press(w, Key.Delete, PhysicalKey.Delete);
+            Assert.True(k.HintIsError);
+            Assert.Equal(new[] { Chord("Ctrl+P") }, w.Keys.For("app.palette"));
+            Assert.False(w.Keys.HasOverrides);
+
+            // Strg+P zusätzlich auf einen anderen Befehl: verdeckte die Palette (eigene Änderung geht vor) – abgelehnt
+            k.SearchBox.Focus(NavigationMethod.Tab);
+            k.SearchBox.Text = "neuer tab";
+            Pump.Until(() => k.Rows.Count == 1 && k.Rows[0].Id == "tab.new");
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            Pump.Until(() => !k.IsRecording);
+            Assert.True(k.HintIsError);
+            Assert.Contains("Befehlspalette", k.HintText);
+            Assert.Equal(new[] { Chord("Ctrl+T") }, w.Keys.For("tab.new"));
+            Assert.Equal("app.palette", w.Keys.Lookup(Chord("Ctrl+P")));
+
+            // hat die Palette noch eine andere Taste, darf Strg+P gehen
+            k.SearchBox.Text = "befehlspalette";
+            Pump.Until(() => k.Rows.Count == 1);
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Press(w, Key.F1, PhysicalKey.F1, RawInputModifiers.Control | RawInputModifiers.Shift);
+            Pump.Until(() => w.Keys.For("app.palette").Count == 2);
+            Press(w, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal(Chord("Ctrl+P"), k.Rows[k.SelectedIndex].Chord);
+            Press(w, Key.Delete, PhysicalKey.Delete, RawInputModifiers.Control);
+            Pump.Until(() => w.Keys.For("app.palette").Count == 1);
+            Assert.Equal(new[] { Chord("Ctrl+Shift+F1") }, w.Keys.For("app.palette"));
+
+            // Import einer Belegung, in der die Palette keine Taste hat: nach Rückfrage (eigene Änderungen) übernommen, die Palette bekommt
+            // die Taste der Vorlage zurück – mit Hinweis
+            string file = Path.Combine(env.Root, "ohne-palette.json");
+            File.WriteAllText(file, "{\"template\":\"commander\",\"overrides\":{\"app.palette\":[],\"nav.refresh\":[\"F9\"]}}");
+            k.PickFile = _ => Task.FromResult<string?>(file);
+            Click(k.ImportButton);
+            var d = WaitForDialog<ConfirmDialog>(w);
+            Click(d.FindControl<Button>("YesButton")!);
+            Pump.Until(() => w.Keys.For("nav.refresh").Contains(Chord("F9")));
+            Assert.Equal(new[] { Chord("Ctrl+P") }, w.Keys.For("app.palette"));
+            Assert.Contains("Befehlspalette", k.HintText);
+
+            // und die Palette geht per Taste auf
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
+            WaitForOverlay<CommandPalette>(w);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void KeyMap_LoadedWithoutPaletteKey_RestoredAtStart()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            Directory.CreateDirectory(env.SettingsDir);
+            File.WriteAllText(Path.Combine(env.SettingsDir, SettingsStore.KeysFile),
+                "{\"template\":\"commander\",\"overrides\":{\"app.palette\":[],\"nav.refresh\":[\"F9\"]}}");
+            var (w, _) = Open(env, a, a);
+            Assert.Equal(new[] { Chord("Ctrl+P") }, w.Keys.For("app.palette"));
+            Assert.Contains(Chord("F9"), w.Keys.For("nav.refresh"));
+            Pump.Until(() => MessageOf(w).Contains("Befehlspalette", StringComparison.Ordinal));
             w.Close();
         }
 
@@ -524,7 +637,9 @@ namespace Aitri.Tests
             Press(w, Key.F9, PhysicalKey.F9);
             Pump.Until(() => w.Keys.HasOverrides);
 
-            // per Tastatur: Tab vom Suchfeld zur Vorlage, ↓ wählt „Mac-tauglich“
+            // per Tastatur: Tab vom Suchfeld in die Liste, Tab zur Vorlage, ↓ wählt „Mac-tauglich“
+            Press(w, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => k.ListHasFocus);
             Press(w, Key.Tab, PhysicalKey.Tab);
             Pump.Until(() => k.TemplateBox.IsFocused);
             Press(w, Key.Down, PhysicalKey.ArrowDown);
@@ -604,13 +719,33 @@ namespace Aitri.Tests
             Assert.Contains(k.Rows, r => r.Id == "nav.refresh" && r.Chord == Chord("F9"));
             Pump.Until(() => SavedKeys(env) == exported);
 
-            // keine Tastenbelegung in der Datei: Hinweis, nichts geändert
-            string bad = Path.Combine(dir, "kaputt.json");
-            File.WriteAllText(bad, "kein json");
-            k.PickFile = _ => Task.FromResult<string?>(bad);
+            // keine Tastenbelegung in der Datei (kein JSON, leeres Objekt, eine settings.json): Hinweis, nichts geändert, nichts gefragt
+            string[] foreign = { "kein json", "{}", File.ReadAllText(Path.Combine(env.SettingsDir, SettingsStore.SettingsFile)) };   // eine settings.json
+            for (int i = 0; i < foreign.Length; i++)
+            {
+                string bad = Path.Combine(dir, "fremd" + i + ".json");
+                File.WriteAllText(bad, foreign[i]);
+                k.PickFile = _ => Task.FromResult<string?>(bad);
+                Click(k.ImportButton);
+                Pump.Until(() => k.HintText.Contains(bad));
+                Assert.True(k.HintIsError);
+                Assert.Contains("keine gültige Tastenbelegung", k.HintText);
+                Assert.Contains(Chord("F9"), w.Keys.For("nav.refresh"));
+                Assert.Equal(KeyMapTemplates.Commander, w.Keys.Template);
+                Assert.DoesNotContain(w.OwnedWindows, x => x is ConfirmDialog && x.IsVisible);
+            }
+
+            // eigene Änderungen vorhanden: Import fragt vorher; Nein (Standard) behält alles
+            string other = Path.Combine(dir, "andere.json");
+            File.WriteAllText(other, "{\"template\":\"mac\",\"overrides\":{}}");
+            k.PickFile = _ => Task.FromResult<string?>(other);
             Click(k.ImportButton);
-            Pump.Until(() => k.HintIsError);
-            Assert.Contains(bad, k.HintText);
+            var d = WaitForDialog<ConfirmDialog>(w);
+            Assert.Contains("andere.json", d.Message);
+            d.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump.Until(() => !d.IsVisible);
+            Pump.Until(() => !k.HintIsError && k.HintText.Length > 0);
+            Assert.Equal(KeyMapTemplates.Commander, w.Keys.Template);
             Assert.Contains(Chord("F9"), w.Keys.For("nav.refresh"));
 
             // Dateidialog abgebrochen: nichts

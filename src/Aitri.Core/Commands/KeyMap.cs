@@ -95,6 +95,30 @@ namespace Aitri
                 .ToList();
         }
 
+        /// <summary>Führt mindestens eine Taste des Befehls beim Drücken auch zu ihm (keine verdeckt ihn eine eigene Änderung eines anderen)?</summary>
+        public bool IsReachable(string commandId) => For(commandId).Any(k => Lookup(k) == commandId);
+
+        /// <summary>
+        /// Sorgt dafür, dass die Befehle, die nur per Taste erreichbar sind (<paramref name="keyOnly"/>: nicht in der Befehlspalette), eine
+        /// wirksame Taste behalten: hat einer keine, gilt für ihn wieder die Vorlage (seine eigene Änderung entfällt), und eigene Änderungen
+        /// anderer Befehle, die diese Tasten verdecken, verlieren sie. Befehle, die auch in der Vorlage keine Taste haben (cmdline.run),
+        /// bleiben, wie sie sind. Liefert die Befehle, die so ihre Taste zurückbekommen haben.
+        /// </summary>
+        public IReadOnlyList<string> EnsureReachable(IEnumerable<string> keyOnly)
+        {
+            var restored = new List<string>();
+            foreach (string id in keyOnly)
+            {
+                if (IsReachable(id) || !_template.TryGetValue(id, out IReadOnlyList<KeyChord>? template) || template.Count == 0) continue;
+                _overrides.Remove(id);
+                foreach ((string other, KeyChord[] chords) in _overrides.ToList())
+                    if (chords.Any(template.Contains)) SetUnchecked(other, chords.Where(k => !template.Contains(k)));
+                _lookup = null;
+                restored.Add(id);
+            }
+            return restored;
+        }
+
         /// <summary>Alle Befehle mit ihren tatsächlichen Tasten; eigene Änderungen zuerst (sie gehen beim Nachschlagen vor).</summary>
         IEnumerable<(string Id, IReadOnlyList<KeyChord> Chords)> Effective()
         {
@@ -162,6 +186,31 @@ namespace Aitri
                 }
             }
             return map;
+        }
+
+        /// <summary>
+        /// Liest eine Tastenbelegung aus einer Datei, die der Nutzer importiert. Strenger als <see cref="FromJson"/>: verlangt ein JSON-Objekt
+        /// mit bekannter Vorlage ("template") oder eigenen Änderungen ("overrides" als Objekt) – ein leeres Objekt, eine settings.json o. Ä.
+        /// ist keine Tastenbelegung. False ohne Ausnahme, wenn nicht.
+        /// </summary>
+        public static bool TryImport(string json, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out KeyMap? map)
+        {
+            map = null;
+            try
+            {
+                using (var doc = JsonDocument.Parse(json))
+                {
+                    JsonElement root = doc.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object) return false;
+                    bool template = root.TryGetProperty("template", out var t) && t.ValueKind == JsonValueKind.String
+                        && Array.IndexOf(KeyMapTemplates.Names, t.GetString()) >= 0;
+                    bool overrides = root.TryGetProperty("overrides", out var o) && o.ValueKind == JsonValueKind.Object;
+                    if (!template && !overrides) return false;
+                }
+                map = FromJson(json);
+                return true;
+            }
+            catch (JsonException) { return false; }
         }
     }
 }
