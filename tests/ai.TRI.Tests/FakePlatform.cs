@@ -58,6 +58,14 @@ namespace Aitri.Tests
         /// <summary>Zum Bearbeiten „geöffnete“ Pfade (es startet nichts).</summary>
         public ConcurrentQueue<string> Edited { get; } = new();
 
+        /// <summary>Aufrufe von Enumerate, Stat und OpenRead auf dem UI-Thread ("Methode Pfad"); das Dateisystem gehört nie dorthin.</summary>
+        public ConcurrentQueue<string> FsUiThreadCalls { get; } = new();
+
+        void NoteUiThread(string method, string path)
+        {
+            if (Dispatcher.UIThread.CheckAccess()) FsUiThreadCalls.Enqueue(method + " " + path);
+        }
+
         /// <summary>Wurde je eine Datei auf dem UI-Thread zum Lesen geöffnet?</summary>
         public bool ReadOnUiThread { get; private set; }
 
@@ -71,8 +79,27 @@ namespace Aitri.Tests
             }
 
             public StringComparer NameComparer => inner.NameComparer;
-            public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct) => inner.Enumerate(dir, ct);
-            public FileEntry? Stat(string path) => inner.Stat(path);
+            public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
+            {
+                owner.NoteUiThread("Enumerate", dir);
+                return Checked(inner.Enumerate(dir, ct), dir);
+            }
+
+            IEnumerable<FileEntry> Checked(IEnumerable<FileEntry> entries, string dir)
+            {
+                foreach (FileEntry e in entries)
+                {
+                    owner.NoteUiThread("Enumerate", dir);
+                    yield return e;
+                }
+            }
+
+            public FileEntry? Stat(string path)
+            {
+                owner.NoteUiThread("Stat", path);
+                return inner.Stat(path);
+            }
+
             public void CreateDirectory(string path) => inner.CreateDirectory(path);
             public void CreateFile(string path) => inner.CreateFile(path);
             public void Rename(string from, string to, bool replace, bool durable = false) => inner.Rename(from, to, replace, durable);
@@ -82,6 +109,7 @@ namespace Aitri.Tests
             public Stream OpenRead(string path)
             {
                 if (Dispatcher.UIThread.CheckAccess()) owner.ReadOnUiThread = true;
+                owner.NoteUiThread("OpenRead", path);
                 return inner.OpenRead(path);
             }
 

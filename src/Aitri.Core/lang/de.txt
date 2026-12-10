@@ -792,3 +792,11 @@
 803	Dateiinhalt
 804	_Suchen:
 805	Suchtext
+806	QuickView.Init fehlt
+807	Nichts zum Anzeigen.
+808	Wird gemessen …
+809	Dateien: mindestens {0}, Ordner: mindestens {1}, Größe: mindestens {2} (nicht alles lesbar)
+810	Dateien: {0}, Ordner: {1}, Größe: {2}
+811	Nicht lesbar: {0}
+812	view.quick
+813	Schnellansicht

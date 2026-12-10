@@ -77,6 +77,7 @@ file.multiRename    Ctrl+M
 undo.last           Ctrl+Z
 view.file           F3
 view.fileBuiltin    Shift+F3
+view.quick          Ctrl+Q
 edit.file           F4
 ";
 
@@ -140,6 +141,7 @@ file.multiRename    Meta+Shift+R
 undo.last           Meta+Z
 view.file           Meta+Y
 view.fileBuiltin    Meta+Shift+Y
+view.quick          Meta+Alt+Y
 edit.file           Meta+E
 ";
 

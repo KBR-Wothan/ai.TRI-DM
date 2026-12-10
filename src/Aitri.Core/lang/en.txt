@@ -487,3 +487,9 @@
 803	File content
 804	_Find:
 805	Search text
+807	Nothing to show.
+808	Measuring …
+809	Files: at least {0}, folders: at least {1}, size: at least {2} (not everything readable)
+810	Files: {0}, folders: {1}, size: {2}
+811	Not readable: {0}
+813	Quick view

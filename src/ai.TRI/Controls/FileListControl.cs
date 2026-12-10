@@ -177,6 +177,9 @@ namespace Aitri.Controls
         /// <summary>Tastatur (Umschalt+Pfeile) oder Maus haben Markierungen geändert (die Statuszeile zählt neu).</summary>
         public event Action? MarksChanged;
 
+        /// <summary>Der Cursor steht auf einem anderen Eintrag als beim letzten Abgleich (Tasten, Maus, Befehle, Neuladen).</summary>
+        public event Action? CursorMoved;
+
         /// <summary>Höhe einer Zeile.</summary>
         public double RowHeight => Math.Max(Compact ? CompactRowHeight : NormalRowHeight, Math.Ceiling(FontSize * 1.34) + 2);
 
@@ -219,7 +222,10 @@ namespace Aitri.Controls
         /// <summary>Rollt so wenig wie nötig, damit die Cursorzeile ganz sichtbar ist.</summary>
         public void EnsureCursorVisible()
         {
-            _shownCurrent = _view?.Current;
+            FileItem? current = _view?.Current;
+            bool moved = !ReferenceEquals(current, _shownCurrent);
+            _shownCurrent = current;
+            if (moved) CursorMoved?.Invoke();
             if (_view == null) return;
             if (Bounds.Height <= 0)
             {

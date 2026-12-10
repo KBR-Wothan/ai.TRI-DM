@@ -18,7 +18,11 @@
       <views:PathBar x:Name="PathLine" DockPanel.Dock="Top" />
       <ctl:ColumnHeader x:Name="Header" DockPanel.Dock="Top" />
       <views:PanelStatus x:Name="Status" DockPanel.Dock="Bottom" />
-      <ctl:FileListControl x:Name="List" />
+      <!-- die Liste, bei eingeschalteter Schnellansicht (Strg+Q) an ihrer Stelle die Schnellansicht -->
+      <Grid>
+        <ctl:FileListControl x:Name="List" />
+        <views:QuickView x:Name="QuickPane" />
+      </Grid>
     </DockPanel>
   </Border>
 </UserControl>
