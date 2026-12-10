@@ -1101,3 +1101,7 @@
 1120	Der Job „{0}“ läuft gerade – umbenennen geht erst nach dem Lauf.
 1121	Der Ordner des Jobs „{0}“ ließ sich nicht umbenennen: {1}
 1122	Die Job-Datei {0} ist beschädigt und wird nicht überschrieben.
+1123	Diesen Job gibt es schon als „{0}“ – nichts gespeichert.
+1124	Der Job „{0}“ heißt inzwischen „{1}“ – nichts gespeichert.
+1125	Unter „{0}“ liegt inzwischen ein anderer Job – nichts gespeichert.
+1126	Den Job „{0}“ gibt es nicht mehr – nichts umbenannt.

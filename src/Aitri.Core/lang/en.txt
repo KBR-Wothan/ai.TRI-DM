@@ -779,3 +779,7 @@
 1120	The job “{0}” is running – it can be renamed after the run.
 1121	The folder of the job “{0}” could not be renamed: {1}
 1122	The job file {0} is damaged and is not overwritten.
+1123	This job already exists as “{0}” – nothing was saved.
+1124	The job “{0}” has since been renamed to “{1}” – nothing was saved.
+1125	“{0}” now holds a different job – nothing was saved.
+1126	The job “{0}” no longer exists – nothing was renamed.

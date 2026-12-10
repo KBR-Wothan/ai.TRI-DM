@@ -13,12 +13,16 @@ namespace Aitri
     /// Felder, Aufzählungen als Text, atomar gespeichert) und der Ordner Jobs\&lt;Name&gt;\ (Zustand, Listen, Protokolle, run.lock). Der Dateiname
     /// ist der Name des Jobs. Eine defekte Job-Datei wird gemeldet (<see cref="Problems"/>), nie gelöscht oder überschrieben; ihr Name bleibt
     /// belegt. Ohne <see cref="SettingsPlace.CanSave"/> wird nichts geschrieben. Liest bei jedem Aufruf neu (ein anderer Prozess kann geändert
-    /// haben). Dateizugriffe: nicht auf dem UI-Thread.
+    /// haben). Mehrere Prozesse: Lesen (<see cref="All"/>) und Speichern samt Prüfung geschehen ganz unter der Sperre
+    /// &lt;Einstellungsort&gt;\Jobs.lock (<see cref="FileLock"/>, bis 2 s; neben dem Ordner, damit kein Jobname mit ihr zusammenstößt) –
+    /// so scheitert kein Ersetzen an einem gleichzeitigen Leser, und gespeichert wird nur über eine Datei, die noch diesem Job (gleiche Id)
+    /// gehört. Dateizugriffe: nicht auf dem UI-Thread.
     /// </summary>
     public sealed class JobStore
     {
         public const string FolderName = @"Jobs";
         const string Extension = @".json";
+        static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
         /// <summary>Wie <see cref="SettingsStore"/>; dazu darf „art“ in einer von Hand bearbeiteten Datei auch weiter hinten stehen.</summary>
         internal static JsonSerializerOptions Json => JobFiles.Json;
@@ -45,8 +49,28 @@ namespace Aitri
             get { lock (_sync) return _problems; }
         }
 
-        /// <summary>Alle lesbaren Jobs, nach Namen sortiert. Defekte, unlesbare oder doppelte Dateien kommen nach <see cref="Problems"/>.</summary>
+        /// <summary>Nur für Tests: wird unter der Sperre unmittelbar vor dem Schreiben einer Job-Datei mit ihrem Pfad aufgerufen.</summary>
+        internal Action<string>? BeforeWrite;
+
+        /// <summary>
+        /// Alle lesbaren Jobs, nach Namen sortiert. Defekte, unlesbare oder doppelte Dateien kommen nach <see cref="Problems"/>. Gelesen wird
+        /// unter der Sperre der Jobs (ohne <see cref="SettingsPlace.CanSave"/> ohne sie: dort schreibt niemand); nicht erhalten → IOException.
+        /// </summary>
         public IReadOnlyList<JobDefinition> All()
+        {
+            (List<JobDefinition> jobs, List<string> problems) r;
+            if (_canSave && Directory.Exists(_dir))
+            {
+                using (FileLock.Acquire(_dir, LockTimeout))
+                    r = Scan();
+            }
+            else r = Scan();
+            lock (_sync) _problems = r.problems;
+            return r.jobs;
+        }
+
+        /// <summary>Liest alle Job-Dateien (unter der Sperre, wo es eine gibt): lesbare Jobs und Gründe für die übrigen.</summary>
+        (List<JobDefinition> jobs, List<string> problems) Scan()
         {
             var jobs = new List<JobDefinition>();
             var problems = new List<string>();
@@ -93,8 +117,24 @@ namespace Aitri
                 }
                 jobs.Add(j);
             }
-            lock (_sync) _problems = problems;
-            return jobs;
+            return (jobs, problems);
+        }
+
+        /// <summary>Unter der Sperre: Name des Jobs mit dieser Id (lesbare Dateien), sonst null.</summary>
+        string? NameOfId(Guid id)
+        {
+            foreach (string file in JobFilesIn())
+            {
+                try
+                {
+                    if (Read(file).Id == id) return Path.GetFileNameWithoutExtension(file);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException || e is NotSupportedException)
+                {
+                    // defekt oder nicht lesbar: gehört keinem Job
+                }
+            }
+            return null;
         }
 
         /// <summary>Der Job mit diesem Namen (ohne Groß-/Kleinschreibung) oder null.</summary>
@@ -133,33 +173,107 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Speichert den Job atomar unter seinem Namen. Ungültig (<see cref="Validate"/>) → ArgumentException mit dem Grund. Ohne
-        /// <see cref="SettingsPlace.CanSave"/>: nichts. Mit anderem <paramref name="oldName"/> wird umbenannt – Einstellungsdatei und Ordner;
-        /// läuft der Job gerade (run.lock belegt) oder lässt sich der Ordner nicht umbenennen, IOException und nichts geändert. Eine defekte Datei
-        /// unter dem Namen wird nie überschrieben (IOException).
+        /// Speichert den Job atomar unter seinem Namen – geprüft und geschrieben ganz unter der Sperre der Jobs (nicht erhalten → IOException).
+        /// Ungültig (<see cref="Validate"/>) → ArgumentException mit dem Grund. Ohne <see cref="SettingsPlace.CanSave"/>: nichts.
+        /// <list type="bullet">
+        /// <item><paramref name="oldName"/> null (neuer Job): nur, wenn es weder den Namen noch die Id schon gibt; eine Datei wird nie ersetzt.</item>
+        /// <item>gleicher Name: nur über eine Datei, die noch diesem Job gehört (gleiche Id). Fehlt sie und hat ein anderer Name diese Id
+        /// (inzwischen umbenannt), wird nichts unter dem alten Namen angelegt.</item>
+        /// <item>anderer Name: Umbenennen von Einstellungsdatei und Ordner; die alte Datei muss noch diesem Job gehören. Läuft der Job gerade
+        /// (run.lock belegt) oder lässt sich der Ordner nicht umbenennen: nichts geändert.</item>
+        /// </list>
+        /// In allen Fällen sonst IOException und keine Datei angefasst; eine defekte Datei wird nie überschrieben.
         /// </summary>
         public void Save(JobDefinition j, string? oldName)
         {
-            string? problem = Validate(j, oldName);
-            if (problem != null) throw new ArgumentException(problem, nameof(j));
-            if (!_canSave) return;
-            Directory.CreateDirectory(_dir);
-            string text = JsonSerializer.Serialize<JobDefinition>(j, Json);
-            if (oldName == null || string.Equals(oldName, j.Name, StringComparison.Ordinal))
+            ArgumentNullException.ThrowIfNull(j);
+            if (!_canSave)
             {
-                string target = FileOf(j.Name);
-                RefuseBroken(target);
-                JobFiles.WriteAtomic(target, text, overwrite: true);
+                string? reason = Validate(j, oldName);
+                if (reason != null) throw new ArgumentException(reason, nameof(j));
                 return;
             }
-            Rename(j.Name, oldName, text);
+            Directory.CreateDirectory(_dir);
+            using (FileLock.Acquire(_dir, LockTimeout))
+            {
+                string? problem = Validate(j, oldName);
+                if (problem != null) throw new ArgumentException(problem, nameof(j));
+                string text = JsonSerializer.Serialize<JobDefinition>(j, Json);
+                if (oldName == null) CreateNew(j, text);
+                else if (string.Equals(oldName, j.Name, StringComparison.Ordinal)) Replace(j, text);
+                else Rename(j, oldName, text);
+            }
         }
 
-        void Rename(string newName, string oldName, string text)
+        /// <summary>Unter der Sperre: neuer Job – weder seine Id noch eine Datei unter dem Namen darf es geben.</summary>
+        void CreateNew(JobDefinition j, string text)
         {
+            if (NameOfId(j.Id) is string holder) throw new IOException(L.F("Diesen Job gibt es schon als „{0}“ – nichts gespeichert.", holder));
+            WriteNew(FileOf(j.Name), j.Name, text);
+        }
+
+        /// <summary>Unter der Sperre: Speichern unter dem bisherigen Namen.</summary>
+        void Replace(JobDefinition j, string text)
+        {
+            string target = FileOf(j.Name);
+            if (!File.Exists(target))
+            {
+                // ein anderes Fenster hat den Job inzwischen umbenannt: nicht unter dem alten Namen neu anlegen (sonst zwei Dateien mit einer Id)
+                if (NameOfId(j.Id) is string holder)
+                    throw new IOException(L.F("Der Job „{0}“ heißt inzwischen „{1}“ – nichts gespeichert.", j.Name, holder));
+                WriteNew(target, j.Name, text);
+                return;
+            }
+            RequireSameId(target, j.Id, j.Name);
+            BeforeWrite?.Invoke(target);
+            JobFiles.WriteAtomic(target, text, overwrite: true);
+        }
+
+        /// <summary>Legt die Datei neu an; gibt es sie inzwischen (ein Schreiber ohne Sperre), wird nichts ersetzt: IOException.</summary>
+        void WriteNew(string target, string name, string text)
+        {
+            BeforeWrite?.Invoke(target);
+            try
+            {
+                JobFiles.WriteAtomic(target, text, overwrite: false);
+            }
+            catch (IOException e) when (File.Exists(target))
+            {
+                throw new IOException(L.F("Es gibt schon einen Job „{0}“.", name), e);
+            }
+        }
+
+        /// <summary>
+        /// Unter der Sperre: Die Datei muss lesbar sein und den Job mit dieser Id enthalten – sonst IOException (defekt: wird nicht überschrieben;
+        /// andere Id: inzwischen ein anderer Job unter dem Namen).
+        /// </summary>
+        static void RequireSameId(string file, Guid id, string name)
+        {
+            JobDefinition onDisk;
+            try
+            {
+                onDisk = Read(file);
+            }
+            catch (Exception e) when (e is JsonException || e is NotSupportedException)
+            {
+                throw new IOException(L.F("Die Job-Datei {0} ist beschädigt und wird nicht überschrieben.", Path.GetFileName(file)), e);
+            }
+            if (onDisk.Id != id) throw new IOException(L.F("Unter „{0}“ liegt inzwischen ein anderer Job – nichts gespeichert.", name));
+        }
+
+        /// <summary>Unter der Sperre: Umbenennen von Einstellungsdatei und Ordner.</summary>
+        void Rename(JobDefinition j, string oldName, string text)
+        {
+            string newName = j.Name;
             string oldFile = FileOf(oldName), newFile = FileOf(newName), oldDir = DirOf(oldName), newDir = DirOf(newName);
             bool caseOnly = string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase);
-            RefuseBroken(oldFile);   // eine defekte Datei wird auch nicht durch Umbenennen entfernt
+            if (!File.Exists(oldFile))
+            {
+                throw new IOException(NameOfId(j.Id) is string holder
+                    ? L.F("Der Job „{0}“ heißt inzwischen „{1}“ – nichts gespeichert.", oldName, holder)
+                    : L.F("Den Job „{0}“ gibt es nicht mehr – nichts umbenannt.", oldName));
+            }
+            RequireSameId(oldFile, j.Id, oldName);   // auch: eine defekte Datei wird nicht durch Umbenennen entfernt
             bool hasDir = Directory.Exists(oldDir);
             if (hasDir)
             {
@@ -174,25 +288,24 @@ namespace Aitri
                 {
                     // gleiche Datei auf Laufwerken ohne Groß-/Kleinschreibung: erst beiseite, dann unter dem neuen Namen schreiben
                     string aside = oldFile + Ren();
-                    bool moved = File.Exists(oldFile);
-                    if (moved) File.Move(oldFile, aside);
+                    File.Move(oldFile, aside);
                     try
                     {
-                        JobFiles.WriteAtomic(newFile, text, overwrite: false);
+                        WriteNew(newFile, newName, text);
                     }
                     catch
                     {
-                        if (moved) Quietly(() => File.Move(aside, oldFile));
+                        Quietly(() => File.Move(aside, oldFile));
                         throw;
                     }
-                    if (moved) Quietly(() => File.Delete(aside));
+                    Quietly(() => File.Delete(aside));
                 }
                 else
                 {
-                    JobFiles.WriteAtomic(newFile, text, overwrite: false);
+                    WriteNew(newFile, newName, text);
                     try
                     {
-                        if (File.Exists(oldFile)) File.Delete(oldFile);
+                        File.Delete(oldFile);
                     }
                     catch
                     {
@@ -237,20 +350,6 @@ namespace Aitri
         }
 
         static string Ren() => @".aitri-ren-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-
-        /// <summary>Liegt unter <paramref name="file"/> eine Datei, die sich nicht als Job lesen lässt, wird sie nicht angefasst: IOException.</summary>
-        static void RefuseBroken(string file)
-        {
-            if (!File.Exists(file)) return;
-            try
-            {
-                Read(file);
-            }
-            catch (Exception e) when (e is JsonException || e is NotSupportedException)
-            {
-                throw new IOException(L.F("Die Job-Datei {0} ist beschädigt und wird nicht überschrieben.", Path.GetFileName(file)), e);
-            }
-        }
 
         static JobDefinition Read(string file)
         {
