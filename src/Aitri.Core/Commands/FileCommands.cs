@@ -143,7 +143,8 @@ namespace Aitri
 
         /// <summary>Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt.</summary>
         static DeleteSummary Shallow(IReadOnlyList<FileItem> items)
-            => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size));
+            => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size),
+                items.Select(i => i.Entry.Name).ToList());
 
         // ---- Anlegen ----
 

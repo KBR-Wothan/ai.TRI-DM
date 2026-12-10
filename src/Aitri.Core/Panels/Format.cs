@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Aitri
 {
@@ -27,6 +29,28 @@ namespace Aitri
         {
             var local = utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
             return local.ToString(c.TwoLetterISOLanguageName == "de" ? "dd.MM.yyyy HH:mm" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Namen für Dialoge: bis zu <paramref name="max"/> Namen, mit Komma getrennt; sind es mehr, folgt „und {n} weitere“
+        /// (Einzahl „und 1 weiteres“, Ruling R27). Arbeitet nur mit den übergebenen Namen, kein Dateizugriff.
+        /// </summary>
+        public static string Names(IReadOnlyList<string> names, int max = 5)
+        {
+            if (max < 1) max = 1;
+            if (names.Count <= max) return string.Join(", ", names);
+            string head = string.Join(", ", names.Take(max));
+            int rest = names.Count - max;
+            return rest == 1 ? L.F("{0} und 1 weiteres", head) : L.F("{0} und {1} weitere", head, rest);
+        }
+
+        /// <summary>„1 Ordner, 2 Dateien“: nur Teile ungleich 0, Einzahl und Mehrzahl als eigene Texte (Ruling R27); leer, wenn beides 0 ist.</summary>
+        public static string Counts(int files, int folders)
+        {
+            var parts = new List<string>(2);
+            if (folders > 0) parts.Add(folders == 1 ? L.T("1 Ordner") : L.F("{0} Ordner", folders));
+            if (files > 0) parts.Add(files == 1 ? L.T("1 Datei") : L.F("{0} Dateien", files));
+            return string.Join(", ", parts);
         }
     }
 }

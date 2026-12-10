@@ -337,7 +337,7 @@ namespace Aitri.Tests
             Assert.Equal(Overlay.PromptInputGuard, new ErrorDialog().Guard);
             Assert.Equal(Overlay.PromptInputGuard, new ConflictDialog().Guard);
             Assert.Equal(Overlay.PromptInputGuard, new LowSpaceDialog().Guard);
-            Assert.Equal(Overlay.PromptInputGuard, new DeleteDialog(new DeleteSummary(1, 0, 1), permanent: false, noRecycle: false).Guard);
+            Assert.Equal(Overlay.PromptInputGuard, new DeleteDialog(new DeleteSummary(1, 0, 1, new[] { "a" }), permanent: false, noRecycle: false).Guard);
         }
 
         [AvaloniaFact]
@@ -367,22 +367,25 @@ namespace Aitri.Tests
         public void DeleteDialog_CountTexts_SingularAndPlural()
         {
             static string Text(int files, int folders, long bytes, bool permanent, bool noRecycle)
-                => new DeleteDialog(new DeleteSummary(files, folders, bytes), permanent, noRecycle).MessageText;
+            {
+                var d = new DeleteDialog(new DeleteSummary(files, folders, bytes, Enumerable.Range(1, files + folders).Select(i => "n" + i).ToList()), permanent, noRecycle);
+                return d.AffectedText + "\n" + d.MessageText;
+            }
 
             L.Init("de");
-            Assert.StartsWith("1 Datei und 0 Ordner (5 B) endgültig löschen?", Text(1, 0, 5, true, false));
-            Assert.StartsWith("2 Dateien und 1 Ordner (5 B) endgültig löschen?", Text(2, 1, 5, true, false));
-            Assert.StartsWith("0 Dateien und 2 Ordner (0 B) können nicht in den Papierkorb", Text(0, 2, 0, false, true));
-            Assert.Equal("1 Element in den Papierkorb verschieben?", Text(0, 1, 0, false, false));
-            Assert.Equal("3 Elemente in den Papierkorb verschieben?", Text(2, 1, 0, false, false));
+            Assert.Contains("1 Datei (5 B)\nEndgültig löschen?", Text(1, 0, 5, true, false));
+            Assert.Contains("1 Ordner, 2 Dateien (5 B)\nEndgültig löschen?", Text(2, 1, 5, true, false));
+            Assert.Contains("2 Ordner (0 B)\nDiese Einträge können nicht in den Papierkorb", Text(0, 2, 0, false, true));
+            Assert.Equal("1 Element: n1\n1 Ordner\nIn den Papierkorb verschieben?", Text(0, 1, 0, false, false));
+            Assert.StartsWith("3 markierte Elemente\nn1, n2, n3\n1 Ordner, 2 Dateien\n", Text(2, 1, 0, false, false));   // Papierkorb: Ordner nicht durchgezählt, keine Größe
 
             L.Init("en");
-            Assert.StartsWith("Permanently delete 1 file and 0 folders (5 B)?", Text(1, 0, 5, true, false));
-            Assert.StartsWith("Permanently delete 2 files and 1 folder (5 B)?", Text(2, 1, 5, true, false));
-            Assert.StartsWith("0 files and 2 folders (0 B) cannot go to the recycle bin", Text(0, 2, 0, false, true));
+            Assert.Contains("1 file (5 B)\nPermanently delete?", Text(1, 0, 5, true, false));
+            Assert.Contains("1 folder, 2 files (5 B)\nPermanently delete?", Text(2, 1, 5, true, false));
+            Assert.Contains("2 folders (0 B)\nThese items cannot go to the recycle bin", Text(0, 2, 0, false, true));
             Assert.Contains("No cancels the whole deletion", Text(0, 2, 0, false, true));
-            Assert.Equal("Move 1 item to the recycle bin?", Text(0, 1, 0, false, false));
-            Assert.Equal("Move 3 items to the recycle bin?", Text(2, 1, 0, false, false));
+            Assert.Equal("1 item: n1\n1 folder\nMove to the recycle bin?", Text(0, 1, 0, false, false));
+            Assert.StartsWith("3 marked items\nn1, n2, n3\n1 folder, 2 files", Text(2, 1, 0, false, false));
         }
 
         [AvaloniaFact]
@@ -561,7 +564,8 @@ namespace Aitri.Tests
 
             Press(w, Key.F8, PhysicalKey.F8, RawInputModifiers.Shift);
             var dlg = WaitForPrompt<DeleteDialog>(w);
-            Assert.Contains("1 Datei und 0 Ordner (5 B) endgültig löschen?", dlg.MessageText);
+            Assert.Equal("1 Element: aitri-test-weg.txt\n1 Datei (5 B)", dlg.AffectedText);
+            Assert.Contains("Endgültig löschen?", dlg.MessageText);
             Assert.Contains("Das lässt sich nicht rückgängig machen.", dlg.MessageText);
             Assert.True(dlg.CancelButton.IsDefault);
             Assert.False(dlg.DeleteButton.IsDefault);
@@ -615,7 +619,8 @@ namespace Aitri.Tests
 
             Press(w, Key.F8, PhysicalKey.F8);
             var dlg = WaitForPrompt<DeleteDialog>(w);
-            Assert.Equal("1 Element in den Papierkorb verschieben?", dlg.MessageText);
+            Assert.Equal("1 Element: aitri-test-papierkorb.txt\n1 Datei (0 B)", dlg.AffectedText);
+            Assert.Equal("In den Papierkorb verschieben?", dlg.MessageText);
             Assert.True(dlg.DontAskBox.IsVisible);
             Assert.True(dlg.DeleteButton.IsDefault);                           // Papierkorb lässt sich rückgängig machen
             Alt(w, Key.N, PhysicalKey.N);                                      // Nicht mehr fragen
@@ -647,7 +652,7 @@ namespace Aitri.Tests
 
             Press(w, Key.F8, PhysicalKey.F8);
             var dlg = WaitForPrompt<DeleteDialog>(w);
-            Assert.Contains("1 Datei und 0 Ordner (3 B)", dlg.MessageText);
+            Assert.Equal("1 Element: aitri-test-netz.txt\n1 Datei (3 B)", dlg.AffectedText);
             Assert.Contains("Das lässt sich nicht rückgängig machen.", dlg.MessageText);
             Assert.Contains("Nein bricht das ganze Löschen ab", dlg.MessageText);
             Assert.True(dlg.CancelButton.IsDefault);

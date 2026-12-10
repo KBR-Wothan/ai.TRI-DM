@@ -194,7 +194,6 @@
 407	“{0}” already exists at the target.
 408	Folder
 410	“{0}” ({1}) to:
-411	{0} files/folders ({1}) to:
 413	Please enter a target folder.
 415	No recycle bin
 419	_Delete permanently
@@ -252,10 +251,6 @@
 479	_Start anyway
 480	Do_n't start
 481	Enter: don't start · Esc: answer later (the job waits, see the job list)
-482	Permanently delete {0} and {1} ({2})? This cannot be undone.
-483	{0} and {1} ({2}) cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone. No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
-484	Move 1 item to the recycle bin?
-485	Move {0} items to the recycle bin?
 486	1 file
 487	{0} files
 488	1 folder
@@ -822,3 +817,12 @@
 1170	name change
 1171	Copy folder path
 1173	history recent recently visited
+1174	{0} marked items ({1}) to:
+1175	from {0}
+1176	Permanently delete? This cannot be undone.
+1177	These items cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone. No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
+1178	Move to the recycle bin?
+1179	1 item: {0}
+1180	{0} marked items
+1181	{0} and 1 more
+1182	{0} and {1} more

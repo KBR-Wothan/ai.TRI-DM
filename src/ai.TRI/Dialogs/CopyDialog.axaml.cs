@@ -16,7 +16,7 @@ using Avalonia.Layout;
 namespace Aitri.Dialogs
 {
     /// <summary>
-    /// Kopier-/Verschiebedialog (F5/F6): „{n} Dateien/Ordner ({Größe}) nach:“ (ein Eintrag: sein Name), darunter das Ziel – vorbelegt mit dem
+    /// Kopier-/Verschiebedialog (F5/F6): zuerst die Quelle (Namen der Quellen, bis zu fünf, und ihr Ordner; aus der Auswahl, B3), dann „{n} markierte Elemente ({Größe}) nach:“ (ein Eintrag: sein Name), darunter das Ziel – vorbelegt mit dem
     /// Vorschlag (Ordner des anderen Panels), bearbeitbar, mit Ordnervorschlägen (↓/↑ wählen, Tab übernimmt; gelesen nie auf dem UI-Thread,
     /// erst wenn das Tippen ruht) – und die Kästchen Prüfsumme, Zeiten, Attribute, Nur neuere überschreiben (vorbelegt aus dem Vorschlag).
     /// „In Warteschlange“ (Enter) oder „Sofort parallel“ (Alt+S) liefern die geänderte <see cref="CopyRequest"/>, Esc null. Die Größe wird
@@ -73,6 +73,7 @@ namespace Aitri.Dialogs
             HeadingText.Text = heading;
             AutomationProperties.SetName(this, heading);
             _what = proposal.Sources.Count == 1 ? FsPath.Name(proposal.Sources[0]) : "";
+            ShowSource(proposal.Sources);
             ShowSummary();
             SetTarget(proposal.TargetDir);
             CopyDefaults o = proposal.Options;
@@ -86,6 +87,7 @@ namespace Aitri.Dialogs
         // für Tests
         internal TextBox TargetBox => Target;
         internal string SummaryText => Summary.Text ?? "";
+        internal string SourceText => SourceBlock.Text ?? "";
         internal CheckBox VerifyBox => Verify;
         internal CheckBox KeepTimesBox => KeepTimes;
         internal CheckBox KeepAttributesBox => KeepAttributes;
@@ -101,7 +103,16 @@ namespace Aitri.Dialogs
         void ShowSummary()
         {
             int n = _proposal?.Sources.Count ?? 0;
-            Summary.Text = n == 1 ? L.F("„{0}“ ({1}) nach:", _what, _size) : L.F("{0} Dateien/Ordner ({1}) nach:", n, _size);
+            Summary.Text = n == 1 ? L.F("„{0}“ ({1}) nach:", _what, _size) : L.F("{0} markierte Elemente ({1}) nach:", n, _size);
+        }
+
+        /// <summary>Die Quelle (Konzept 5.4): die Namen der Quellen (<see cref="Format.Names"/>) und ihr Ordner – aus der Auswahl, ohne Dateizugriff.</summary>
+        void ShowSource(IReadOnlyList<string> sources)
+        {
+            if (sources.Count == 0) return;
+            string names = Format.Names(sources.Select(FsPath.Name).ToList());
+            string? dir = FsPath.Parent(sources[0]);
+            SourceBlock.Text = dir == null ? names : names + "\n" + L.F("aus {0}", dir);
         }
 
         /// <summary>Hintergrund: Größe aller Quellen (samt Ordnerinhalt); erscheint, sobald gezählt, solange der Dialog offen ist.</summary>
