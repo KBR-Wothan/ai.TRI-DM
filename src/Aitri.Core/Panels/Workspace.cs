@@ -22,7 +22,19 @@ namespace Aitri
 
         public PanelSide Left { get; private set; }
         public PanelSide Right { get; private set; }
-        public Side ActiveSide { get; set; } = Side.Left;
+        Side _activeSide = Side.Left;
+
+        /// <summary>Aktive Seite; jeder Wechsel (Tab, Laufwerksmenü, Klick) beendet die Schnellansicht.</summary>
+        public Side ActiveSide
+        {
+            get => _activeSide;
+            set
+            {
+                if (_activeSide == value) return;
+                _activeSide = value;
+                QuickView = false;
+            }
+        }
         public PanelSide Active => ActiveSide == Side.Left ? Left : Right;
         public PanelSide Inactive => ActiveSide == Side.Left ? Right : Left;
 
@@ -39,7 +51,6 @@ namespace Aitri
 
         public void Switch()
         {
-            QuickView = false;
             ActiveSide = ActiveSide == Side.Left ? Side.Right : Side.Left;
         }
 
