@@ -80,6 +80,7 @@ view.file           F3
 view.fileBuiltin    Shift+F3
 view.quick          Ctrl+Q
 edit.file           F4
+app.contextMenu     Apps, Shift+F10
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -145,6 +146,7 @@ view.file           Meta+Y
 view.fileBuiltin    Meta+Shift+Y
 view.quick          Meta+Alt+Y
 edit.file           Meta+E
+app.contextMenu     Ctrl+Meta+M
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);
