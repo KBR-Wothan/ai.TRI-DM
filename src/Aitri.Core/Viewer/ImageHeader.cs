@@ -11,7 +11,10 @@ namespace Aitri
     {
         static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-        /// <summary>Breite und Höhe in Pixeln; false bei unbekanntem Format oder kaputtem Kopf. Liest ab der aktuellen Position (Dateianfang).</summary>
+        /// <summary>
+        /// Breite und Höhe in Pixeln; false bei unbekanntem Format oder kaputtem Kopf (wirft dann nicht). Liest ab der aktuellen Position
+        /// (Dateianfang).
+        /// </summary>
         public static bool TryReadSize(Stream s, out int width, out int height)
         {
             width = height = 0;
@@ -31,7 +34,12 @@ namespace Aitri
             else if (n >= 26 && b[0] == 'B' && b[1] == 'M')
             {
                 if (Le32(b, 14) == 12) { width = Le16(b, 18); height = Le16(b, 20); }         // BITMAPCOREHEADER
-                else { width = Le32(b, 18); height = Math.Abs(Le32(b, 22)); }                  // negative Höhe: von oben nach unten
+                else
+                {
+                    width = Le32(b, 18);
+                    int h = Le32(b, 22);                                                        // negative Höhe: von oben nach unten
+                    height = h == int.MinValue ? 0 : Math.Abs(h);                               // int.MinValue: kaputter Kopf, nie Überlauf
+                }
             }
             else if (n >= 30 && Ascii(b, 0, "RIFF") && Ascii(b, 8, "WEBP"))
             {

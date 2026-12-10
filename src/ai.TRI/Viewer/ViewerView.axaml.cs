@@ -17,8 +17,8 @@ namespace Aitri.Viewer
 {
     /// <summary>
     /// Schreibgeschützte Darstellung einer Datei – im Betrachterfenster (F3) und eingebettet in ein Panel (Schnellansicht): Text (mit
-    /// erkannter Kodierung und Zeilenindex im Hintergrund, Fortschritt „Index: n Zeilen …“), Hex oder Bild (im Hintergrund dekodiert, sehr
-    /// große Bilder verkleinert; einpassen und zoomen). Die Art wird aus Name und Anfang der Datei erraten (<see cref="ViewerKinds.Guess"/>)
+    /// erkannter Kodierung und Zeilenindex im Hintergrund, Fortschritt „Index: n Zeilen …“), Hex oder Bild (im Hintergrund, abbrechbar und
+    /// speicherbegrenzt dekodiert, sehr große Bilder verkleinert; einpassen und zoomen). Die Art wird aus Name und Anfang der Datei erraten (<see cref="ViewerKinds.Guess"/>)
     /// und lässt sich umschalten (<see cref="SetModeAsync"/>). <see cref="ShowAsync"/> lädt eine Datei, bricht das Laden der vorigen ab und gibt
     /// ihre Ressourcen frei; <see cref="Clear"/> gibt alles frei. Die Platte wird nie auf dem UI-Thread gelesen. Fehler (gesperrt, fehlt,
     /// Lesefehler, kaputtes Bild) erscheinen als Meldung über dem Inhalt (<see cref="Message"/>), nie als Ausnahme.
@@ -28,6 +28,14 @@ namespace Aitri.Viewer
         const int HeadLength = 8192;
         /// <summary>Längere Bildseiten werden beim Dekodieren auf diese Größe verkleinert (Speicher).</summary>
         public const int MaxDecodeSide = 4096;
+        /// <summary>Ohne erkannten Bildkopf (z. B. Taste 3 auf einer großen Binärdatei) wird nur bis zu dieser Dateigröße dekodiert.</summary>
+        internal const long MaxUnknownImageBytes = 64L << 20;
+        /// <summary>Größte Bilddatei, die dekodiert wird (der Dekodierer liest sie ganz in den Speicher).</summary>
+        internal const long MaxImageBytes = 256L << 20;
+        /// <summary>Größtes Bild in Bildpunkten (manche Formate werden vor dem Verkleinern in voller Größe dekodiert: 4 Byte je Bildpunkt).</summary>
+        internal const long MaxImagePixels = 150_000_000;
+        /// <summary>So viele Bilder werden höchstens gleichzeitig dekodiert (alle Betrachter und Schnellansichten zusammen).</summary>
+        static readonly SemaphoreSlim DecodeSlots = new(2, 2);
         const double ZoomStep = 1.25, MinZoom = 0.02, MaxZoom = 32;
         static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(200);
 
@@ -51,7 +59,8 @@ namespace Aitri.Viewer
             public CancellationToken Token => Cts.Token;
         }
 
-        sealed record Decoded(Bitmap Bitmap, PixelSize Original);
+        /// <summary>Das dekodierte (ggf. verkleinerte) Bild und seine Originalgröße.</summary>
+        internal sealed record Decoded(Bitmap Bitmap, PixelSize Original);
 
         sealed class PagerLines(TextPager pager) : ILineSource
         {
@@ -135,7 +144,9 @@ namespace Aitri.Viewer
         /// <summary>
         /// Zeigt die Datei: Anfang im Hintergrund lesen, Art und Kodierung erraten, die Art laden. Bricht das Laden der vorigen Datei ab und
         /// gibt sie frei. Fertig, sobald die Art geladen ist (der Textindex läuft dann weiter), gescheitert (Meldung), abgebrochen
-        /// (<paramref name="ct"/>) oder von einer anderen Datei abgelöst. Wirft nicht.
+        /// (<paramref name="ct"/>) oder von einer anderen Datei abgelöst. Ein Abbruch über <paramref name="ct"/> wirkt sofort (auch wenn das
+        /// Lesen im Hintergrund noch hängt) und beendet auch Index und Dekodieren; die Statuszeile meldet danach nichts mehr als „wird gelesen“
+        /// – vor dem Lesen des Anfangs Abgebrochenes bleibt leer. Wirft nicht.
         /// </summary>
         public async Task ShowAsync(string path, CancellationToken ct)
         {
@@ -149,14 +160,18 @@ namespace Aitri.Viewer
             UpdateStatus();
             try
             {
-                (byte[] head, long length) = await Task.Run(() => ReadHead(s.Open), s.Token);
+                (byte[] head, long length) = await Task.Run(() => ReadHead(s.Open), s.Token).WaitAsync(s.Token);
                 if (!IsCurrent(s)) return;
+                s.Token.ThrowIfCancellationRequested();
                 s.HeadRead = true;
                 s.Length = length;
                 s.Encoding = EncodingDetector.Detect(head);
                 await LoadModeAsync(s, ViewerKinds.Guess(s.Name, head));
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException)
+            {
+                if (IsCurrent(s)) UpdateStatus();
+            }
             catch (Exception e)
             {
                 if (IsCurrent(s)) Fail(s, e);
@@ -276,16 +291,16 @@ namespace Aitri.Viewer
                         TextView.SetSource(new PagerLines(s.Text), s.TextTop);
                         break;
                     case ViewerKind.Hex:
-                        if (s.Hex is { IsFaulted: true }) s.Hex = null;
-                        s.Hex ??= Task.Run(() => new HexPager(s.Open));
-                        HexPager hex = await s.Hex;
+                        if (s.Hex is { IsFaulted: true } or { IsCanceled: true }) s.Hex = null;
+                        s.Hex ??= Task.Run(() => new HexPager(s.Open), s.Token);
+                        HexPager hex = await s.Hex.WaitAsync(s.Token);
                         if (!IsCurrent(s) || s.Mode != kind) return;
                         TextView.SetSource(new HexLines(hex), s.HexTop);
                         break;
                     case ViewerKind.Image:
-                        if (s.Image is { IsFaulted: true }) s.Image = null;
-                        s.Image ??= Task.Run(() => Decode(s.Open));
-                        Decoded image = await s.Image;
+                        if (s.Image is { IsFaulted: true } or { IsCanceled: true }) s.Image = null;
+                        s.Image ??= DecodeAsync(s.Open, s.Token);
+                        Decoded image = await s.Image.WaitAsync(s.Token);
                         if (!IsCurrent(s) || s.Mode != kind) return;
                         Picture.Source = image.Bitmap;
                         _fit = true;
@@ -343,29 +358,73 @@ namespace Aitri.Viewer
             UpdateStatus();
         }
 
-        /// <summary>Bild im Hintergrund dekodieren; ist eine Seite länger als <see cref="MaxDecodeSide"/>, gleich verkleinert.</summary>
-        static Decoded Decode(Func<Stream> open)
+        /// <summary>
+        /// Bild im Hintergrund dekodieren, höchstens <c>DecodeSlots</c> zugleich: wer beim schnellen Blättern wartet, entfällt mit
+        /// <paramref name="ct"/>, ohne einen Thread zu belegen.
+        /// </summary>
+        static async Task<Decoded> DecodeAsync(Func<Stream> open, CancellationToken ct)
         {
+            await DecodeSlots.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                return await Task.Run(() => Decode(open, ct), ct).ConfigureAwait(false);
+            }
+            finally { DecodeSlots.Release(); }
+        }
+
+        /// <summary>
+        /// Dekodiert das Bild; ist eine Seite länger als <see cref="MaxDecodeSide"/>, gleich verkleinert. Vorher wird der Speicher begrenzt
+        /// (<see cref="InvalidDataException"/> mit übersetzter Meldung): ohne erkannten Bildkopf nur bis <paramref name="maxUnknownBytes"/>,
+        /// sonst bis <paramref name="maxBytes"/> Dateigröße (der Dekodierer liest die Datei ganz in den Speicher; ein nicht suchbarer
+        /// Datenstrom wird nur bis dahin kopiert) und <see cref="MaxImagePixels"/> Bildpunkte (manche Formate werden vor dem Verkleinern ganz
+        /// dekodiert). Abbruch wird vor dem Öffnen, beim Kopieren und vor dem Dekodieren geprüft.
+        /// </summary>
+        internal static Decoded Decode(Func<Stream> open, CancellationToken ct, long maxBytes = MaxImageBytes, long maxUnknownBytes = MaxUnknownImageBytes)
+        {
+            ct.ThrowIfCancellationRequested();
             using Stream file = open();
             Stream data = file;
             MemoryStream? copy = null;
             if (!file.CanSeek)
             {
                 copy = new MemoryStream();
-                file.CopyTo(copy);
+                CopyAtMost(file, copy, maxBytes, ct);
                 copy.Position = 0;
                 data = copy;
             }
             using (copy)
             {
+                long length = data.Length;
                 bool known = ImageHeader.TryReadSize(data, out int w, out int h);
                 data.Position = 0;
+                if (!known && length > maxUnknownBytes) throw new InvalidDataException(L.T("Kein unterstütztes Bildformat"));
+                if (length > maxBytes) throw TooLarge(maxBytes);
+                if (known && (long)w * h > MaxImagePixels)
+                    throw new InvalidDataException(L.F("Bild zu groß zum Anzeigen ({0} × {1} Bildpunkte)", w, h));
+                ct.ThrowIfCancellationRequested();
                 Bitmap bitmap = !known || Math.Max(w, h) <= MaxDecodeSide ? new Bitmap(data)
                     : w >= h ? Bitmap.DecodeToWidth(data, MaxDecodeSide, BitmapInterpolationMode.HighQuality)
                     : Bitmap.DecodeToHeight(data, MaxDecodeSide, BitmapInterpolationMode.HighQuality);
                 return new Decoded(bitmap, known ? new PixelSize(w, h) : bitmap.PixelSize);
             }
         }
+
+        static void CopyAtMost(Stream from, Stream to, long max, CancellationToken ct)
+        {
+            var buffer = new byte[81920];
+            long total = 0;
+            int n;
+            while ((n = from.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                total += n;
+                if (total > max) throw TooLarge(max);
+                to.Write(buffer, 0, n);
+            }
+        }
+
+        static InvalidDataException TooLarge(long maxBytes)
+            => new(L.F("Bild zu groß zum Anzeigen (über {0})", Format.Size(maxBytes, FileColumns.Culture)));
 
         /// <summary>Gibt die gezeigte Datei frei: Laufendes bricht ab, Index und Bild werden freigegeben (ein Bild auch, wenn es erst später fertig wird).</summary>
         void Release()
@@ -389,7 +448,7 @@ namespace Aitri.Viewer
 
         void Fail(Shown s, Exception e)
         {
-            if (e is not (IOException or UnauthorizedAccessException)) Trace.TraceError("Betrachter: " + s.Path + ": " + e);
+            if (e is not (IOException or UnauthorizedAccessException or InvalidDataException)) Trace.TraceError("Betrachter: " + s.Path + ": " + e);
             SetMessage(L.F("{0} lässt sich nicht anzeigen: {1}", s.Name, e.Message));
             UpdateStatus();
         }
@@ -438,7 +497,7 @@ namespace Aitri.Viewer
         string StatusFor(Shown? s)
         {
             if (s == null) return "";
-            if (!s.HeadRead) return Message == null ? L.T("Wird gelesen …") : "";
+            if (!s.HeadRead) return Message == null && !s.Token.IsCancellationRequested ? L.T("Wird gelesen …") : "";
             var culture = FileColumns.Culture;
             var parts = new List<string>();
             switch (s.Mode)

@@ -69,6 +69,9 @@ namespace Aitri.Tests
         /// <summary>Wurde je eine Datei auf dem UI-Thread zum Lesen geöffnet?</summary>
         public bool ReadOnUiThread { get; private set; }
 
+        /// <summary>Gesetzt: OpenRead wartet darauf (höchstens 10 s), wie eine Datei auf einem hängenden Netzlaufwerk.</summary>
+        public ManualResetEventSlim? OpenGate { get; set; }
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
@@ -110,6 +113,7 @@ namespace Aitri.Tests
             {
                 if (Dispatcher.UIThread.CheckAccess()) owner.ReadOnUiThread = true;
                 owner.NoteUiThread("OpenRead", path);
+                owner.OpenGate?.Wait(10000);
                 return inner.OpenRead(path);
             }
 
