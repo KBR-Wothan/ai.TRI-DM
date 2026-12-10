@@ -5,7 +5,14 @@
     <RootNamespace>Aitri</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Programmsymbol der exe (Explorer, Taskleiste); einzige Quelle ist assets/logo -->
+    <ApplicationIcon>..\..\assets\logo\aitri.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Symbol der Fenster und Zeichen in der Titelleiste (16/20/24/32 px für 100–200 %), per Link aus assets/logo, keine Kopie -->
+    <AvaloniaResource Include="..\..\assets\logo\aitri.ico" Link="Assets\aitri.ico" />
+    <AvaloniaResource Include="..\..\assets\logo\png\aitri-symbol-16.png;..\..\assets\logo\png\aitri-symbol-20.png;..\..\assets\logo\png\aitri-symbol-24.png;..\..\assets\logo\png\aitri-symbol-32.png" Link="Assets\%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />

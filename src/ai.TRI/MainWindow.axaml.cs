@@ -15,7 +15,7 @@ using Avalonia.VisualTree;
 namespace Aitri
 {
     /// <summary>
-    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
+    /// Hauptfenster: eigene Titelleiste (MainWindow.TitleBar.cs), (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
     /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Beim Schließen
@@ -48,6 +48,7 @@ namespace Aitri
             InitializeComponent();
             Title = AppInfo.Title;
             TitleText.Text = Title;
+            InitTitleBarLayout();
             _messageTimer.Tick += (_, _) =>
             {
                 _messageTimer.Stop();
@@ -66,6 +67,7 @@ namespace Aitri
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
             InitBars(rt, _router);
+            InitTitleBar(_router);
             // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
             var icons = new IconCache(rt.Platform.Shell, a => _uiDispatcher.Post(a, DispatcherPriority.Background));
@@ -370,7 +372,11 @@ namespace Aitri
         {
             base.OnPropertyChanged(change);
             if (change.Property == WindowStateProperty && WindowState != WindowState.Minimized) _wasMaximized = WindowState == WindowState.Maximized;
-            else if (change.Property == ClientSizeProperty) RememberNormalLater();
+            else if (change.Property == ClientSizeProperty)
+            {
+                RememberNormalLater();
+                UpdatePaletteFieldVisibility();
+            }
         }
 
         /// <summary>

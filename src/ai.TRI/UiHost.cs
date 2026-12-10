@@ -12,7 +12,7 @@ namespace Aitri
     /// <summary>
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
-    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
+    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster, Infofenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
     /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
@@ -140,6 +140,9 @@ namespace Aitri
             new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session).Show(_window);
             return Task.CompletedTask;
         }
+
+        /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>
+        public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands));
 
         /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
         public Task ShowQueueAsync()

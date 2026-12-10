@@ -21,7 +21,8 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 Get-Shots $Out | Remove-Item
 
-foreach ($d in 'src', 'tests', 'tools') {
+# assets\logo: Programmsymbol und Titelleistenzeichen, im csproj von dort verlinkt
+foreach ($d in 'src', 'tests', 'tools', 'assets\logo') {
     robocopy (Join-Path $root $d) (Join-Path $dst $d) /MIR /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { Write-Host "robocopy $d fehlgeschlagen ($LASTEXITCODE)"; exit 1 }
 }

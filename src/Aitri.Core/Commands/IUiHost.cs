@@ -34,6 +34,9 @@ namespace Aitri
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
 
+        /// <summary>Infofenster „Über ai.TRI“: Name, Version, Zweck, Funktionen, Bedienung, Urheber, Nutzungsbedingungen, Haftungsausschluss.</summary>
+        Task ShowInfoAsync();
+
         /// <summary>
         /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);
         /// liefert die bestätigte, ggf. geänderte Anfrage.
