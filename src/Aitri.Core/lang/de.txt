@@ -921,7 +921,6 @@
 934	Vorschau: {0}
 935	Enter: ausführen, mit Rückfrage
 936	Enter: ausführen
-937	Die KI schlägt „{0}“ vor – das ändert Dateien. Jetzt ausführen?
 938	_Ausführen
 939	„{0}“ ist gerade nicht ausführbar.
 940	Die Antwort der KI hat nicht das erwartete Format.
@@ -953,3 +952,8 @@
 966	bis {0}
 967	Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.
 968	„Lokal“ geht nur mit einer Adresse in diesem Rechner oder im eigenen Netz: localhost, 127.x, 10.x, 172.16–31.x, 192.168.x, fc00::/7 oder ein Name auf .local.
+969	„{0}“ für {1}
+970	Die KI schlägt {0} vor – das ändert Dateien. Jetzt ausführen?
+971	Die KI schlägt {0} vor. Jetzt ausführen?
+972	{0} Einträge
+973	Die Antwort der KI ist widersprüchlich: „{0}“ passt nicht zur Aktion „{1}“.
