@@ -156,6 +156,7 @@ namespace Aitri.Core.Tests
                 ["app.keymap"] = "",
                 ["app.queue"] = "Ctrl+J",
                 ["app.quit"] = "Alt+F4",
+                ["app.info"] = "",
                 ["history.clear"] = "",
                 ["file.copy"] = "F5",
                 ["file.move"] = "F6",
