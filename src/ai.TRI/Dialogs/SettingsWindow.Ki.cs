@@ -4,8 +4,10 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Aitri.Controls;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -94,6 +96,8 @@ namespace Aitri.Dialogs
                 new(@"kiUsage", KiUsageSection, KiUsageHeader, null, KiGroup),
             });
 
+            // lange Zeilen (Adresse, Modell, „lokal – verlässt den Rechner nicht“) umbrechen statt abschneiden
+            KiProviderList.ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
             KiAddButton.Click += (_, _) => _ = AddProviderAsync();
             KiEditButton.Click += (_, _) => _ = EditProviderAsync();
             KiRemoveButton.Click += (_, _) => _ = RemoveProviderAsync();
@@ -167,10 +171,11 @@ namespace Aitri.Dialogs
         {
             var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
             var provider = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            var model = new TextBox { Width = 200 };
-            var ask = new CheckBox { VerticalAlignment = VerticalAlignment.Center };
-            var revoke = new Button { VerticalAlignment = VerticalAlignment.Stretch };
-            var details = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var model = new TextBox { Width = 200, Margin = new Thickness(0, 0, 8, 4) };
+            var ask = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 4) };
+            var revoke = new Button { VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 4) };
+            // Modell, „jedes Mal fragen“ und „Zustimmung zurücknehmen“ passen nicht immer in eine Zeile: der Knopf rückt dann darunter
+            var details = new WrapPanel { Orientation = Orientation.Horizontal };
             details.Children.Add(model);
             details.Children.Add(ask);
             details.Children.Add(revoke);

@@ -714,7 +714,6 @@
 725	Laden
 726	Speichern
 727	Löschen
-728	→ Neu
 729	Zustand
 730	Vorschau
 731	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen
@@ -1081,3 +1080,5 @@
 1095	Die Datei lässt sich nicht lesen: das Lesen braucht zu viel Speicher (über {0}).
 1096	Die Datei lässt sich nicht lesen: das Lesen dauert zu lange (über {0} s).
 1097	Die Datei lässt sich nicht lesen: zu groß, zu aufwendig oder beschädigt.
+1098	Bisheriger Name
+1099	→ Neuer Name
