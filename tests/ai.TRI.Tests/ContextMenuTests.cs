@@ -571,5 +571,104 @@ namespace Aitri.Tests
             Assert.Equal(Path.Combine(b, "rechts.txt"), ClipboardText(w));
             w.Close();
         }
+
+        // ---- Fix-Welle nach der Gesamtprüfung ----
+
+        /// <summary>
+        /// I1: Eine eigene Änderung legt Strg+Umschalt+C auf „Kopieren“. „Pfad kopieren“ zeigt dann nirgends diese (verdeckte) Taste –
+        /// weder im Rechtsklickmenü noch in der Palette; „Kopieren“ zeigt sie.
+        /// </summary>
+        [AvaloniaFact]
+        public void ShadowedKey_NotShownForCommand()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            w.Keys.Set("file.copy", new[] { KeyChord.Parse("F5"), KeyChord.Parse("Ctrl+Shift+C") });
+            w.KeysEdited();
+            Assert.Equal("file.copy", w.Keys.Lookup(KeyChord.Parse("Ctrl+Shift+C")));
+
+            ContextMenu m = RightClickRow(w, rt, "eins.txt");
+            Assert.Equal(("Pfad kopieren", (string?)null), CommandMenu.HeaderOf(Item(m, "nav.copyPath")));
+            Assert.Equal(("Kopieren", "F5"), CommandMenu.HeaderOf(Item(m, "file.copy")));
+            CloseMenu(w);
+
+            w.Execute("app.palette");
+            var palette = WaitForOverlay<CommandPalette>(w);
+            Assert.Equal("", palette.Items.Single(i => i.Id == "nav.copyPath").Shortcut);
+            Assert.Equal("F5, Strg+Umschalt+C", palette.Items.Single(i => i.Id == "file.copy").Shortcut);
+            w.Close();
+        }
+
+        /// <summary>
+        /// M4: Rechtsklick auf einen Tab des inaktiven Panels – „Schließen“ schließt genau diesen Tab. Ist bis zum Klick ein anderer Tab aktiv
+        /// geworden, wird nichts geschlossen, nur gemeldet.
+        /// </summary>
+        [AvaloniaFact]
+        public void TabMenu_InactivePanel_ClosesThatTab()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt"), b = env.Folder("b", "zwei.txt"), c = env.Folder("c", "drei.txt");
+            env.Store.Save(SettingsStore.SessionFile, new SessionState
+            {
+                LeftTabs = [new TabState { Path = a }],
+                RightTabs = [new TabState { Path = a }, new TabState { Path = b }, new TabState { Path = c }],
+            });
+            env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
+            var rt = env.Start(new FakePlatform());
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Loaded(rt);
+            var strip = PanelOf(w, "RightPanel").FindControl<TabStrip>("TabBar")!;
+            Pump.Until(() => strip.Items.Count == 3);
+            PanelSide right = rt.Ws.Right;
+            right.ActiveIndex = 2;
+            w.SyncPanels();
+            Pump.Until(() => strip.Items.Count == 3 && strip.Items[2].Bounds.Width > 0 && strip.Items[2].Bounds.X > 0);   // neu aufgebaut: erst nach dem Layout anklicken
+            Assert.Equal(Side.Left, rt.Ws.ActiveSide);
+
+            ContextMenu m = RightClick(w, CenterOf(w, strip.Items[1]));
+            Assert.Equal(Side.Right, rt.Ws.ActiveSide);
+            Assert.Equal(1, right.ActiveIndex);
+            CommandMenu.Click(m, "tab.close");
+            Pump.Until(() => right.Tabs.Count == 2 && strip.Items.Count == 2);
+            Assert.Equal(new[] { a, c }, right.Tabs.Select(t => t.Path));
+            Assert.Single(rt.Ws.Left.Tabs);
+            CloseMenu(w);
+
+            // bis zum Klick ist ein anderer Tab aktiv: nichts schließen, Hinweis
+            m = RightClick(w, CenterOf(w, strip.Items[0]));
+            Assert.Equal(0, right.ActiveIndex);
+            right.ActiveIndex = 1;
+            w.SyncPanels();
+            Pump.Until(() => true);
+            CommandMenu.Click(m, "tab.close");
+            Pump.Until(() => MessageOf(w) == "Der Tab ist nicht mehr aktiv.");
+            Pump.Until(() => true);
+            Assert.Equal(new[] { a, c }, right.Tabs.Select(t => t.Path));
+            w.Close();
+        }
+
+        /// <summary>M3: Der Kopf des Rechtsklickmenüs kürzt einen 255 Zeichen langen Namen auf die Grenze; die Endung bleibt sichtbar.</summary>
+        [AvaloniaFact]
+        public void RowMenu_LongName_TitleShortened()
+        {
+            using var env = new TestEnv();
+            string longName = new string('n', 251) + ".pdf";
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            DirectoryView v = rt.Ws.Left.Active.View;
+            FileEntry eins = v.Visible.Single(i => i.Entry.Name == "eins.txt").Entry;
+            v.SetEntries(new[] { eins, new FileEntry { Name = longName, Size = 5 } }, hasParent: true);   // nur in der Ansicht: kein so langer Pfad auf der Platte
+            w.SyncPanels();
+            Pump.Until(() => true);
+
+            ContextMenu m = RightClickRow(w, rt, longName);
+            string title = CommandMenu.TitleOf(m)!;
+            Assert.True(title.Length <= Format.ShortNameMax, title.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(Format.Shorten(longName), title);
+            Assert.EndsWith("….pdf", title);
+            w.Close();
+        }
     }
 }

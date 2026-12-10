@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using Aitri.Dialogs;
 using Aitri.Views;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Headless;
@@ -260,6 +261,39 @@ namespace Aitri.Tests
             dlg = WaitForOverlay<InfoDialog>(w);
             Press(w, Key.Enter, PhysicalKey.Enter);
             Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
+        /// <summary>
+        /// M5: Palettenfeld, Zahnrad und Info haben einen Namen für Bildschirmleser („Name (Taste)“ wie der Tooltip), in der eingestellten
+        /// Sprache und nach dem Sprachwechsel neu. I1: eine verdeckte Taste nennen weder Feld noch Name.
+        /// </summary>
+        [AvaloniaFact]
+        public void TitleBar_AutomationNames_Translated()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            string[] names = { "PaletteField", "SettingsButton", "InfoButton" };
+            foreach (string n in names)
+            {
+                Control c = Find<Control>(w, n);
+                Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(c)), n);
+                Assert.Equal(ToolTip.GetTip(c), AutomationProperties.GetName(c));
+            }
+            Assert.Equal("Einstellungen (" + KeyDisplay.First(rt.Services.Keys, "app.settings") + ")", AutomationProperties.GetName(Find<Control>(w, "SettingsButton")));
+            Assert.Equal("Über ai.TRI", AutomationProperties.GetName(Find<Control>(w, "InfoButton")));
+
+            L.Init("en");
+            w.Retranslate();
+            Assert.Equal("About ai.TRI", AutomationProperties.GetName(Find<Control>(w, "InfoButton")));
+            Assert.StartsWith("Settings (", AutomationProperties.GetName(Find<Control>(w, "SettingsButton")));
+
+            // Strg+P verdeckt (eigene Änderung auf „Neuer Tab“): kein Tastentext im Feld, Name ohne Taste
+            w.Keys.Set("tab.new", new[] { KeyChord.Parse("Ctrl+T"), KeyChord.Parse("Ctrl+P") });
+            w.KeysEdited();
+            Assert.False(Find<TextBlock>(w, "PaletteKeyText").IsVisible);
+            Assert.DoesNotContain("Ctrl+P", AutomationProperties.GetName(Find<Control>(w, "PaletteField")));
+            Assert.DoesNotContain("(", AutomationProperties.GetName(Find<Control>(w, "PaletteField")));
             w.Close();
         }
 

@@ -49,12 +49,6 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Ist die Wertung mindestens so gut wie ein Präfixtreffer je Suchwort? Sonst gilt der Treffer als schwach (die Palette bietet dann
-        /// zusätzlich die KI an).
-        /// </summary>
-        public static bool IsStrong(int score, string query) => score >= Prefix * Math.Max(1, Words(query).Count);
-
-        /// <summary>
         /// Ist jedes Suchwort stark getroffen: im Namen mindestens als Präfix, oder als Präfix eines Suchworts? Prüft je Wort, nicht die
         /// Summe; ein Teilstück im Namen bleibt schwach (die Palette bietet dann zusätzlich die KI an).
         /// </summary>

@@ -72,7 +72,7 @@ namespace Aitri.Dialogs
             string heading = proposal.Move ? L.T("Verschieben") : L.T("Kopieren");
             HeadingText.Text = heading;
             AutomationProperties.SetName(this, heading);
-            _what = proposal.Sources.Count == 1 ? FsPath.Name(proposal.Sources[0]) : "";
+            _what = proposal.Sources.Count == 1 ? Format.Shorten(FsPath.Name(proposal.Sources[0])) : "";
             ShowSource(proposal.Sources);
             ShowSummary();
             SetTarget(proposal.TargetDir);

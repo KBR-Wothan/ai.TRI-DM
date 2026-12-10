@@ -20,6 +20,8 @@ Datei mit sehr langem Namen) und am Ende wieder löschen. Zwei Explorer-Fenster 
 - [ ] Zahnrad und ⓘ rechts: beim Überfahren etwas dunkler, beim Drücken noch dunkler; Tooltip nennt „Einstellungen (Strg+,)“ bzw.
       „Über ai.TRI“; Klick öffnet Einstellungen bzw. Infofenster. Die Knöpfe nehmen keinen Fokus (Tab läuft daran vorbei), und ein
       Ziehen **an** den Knöpfen verschiebt das Fenster nicht. Zwischen ihnen und den Fensterknöpfen bleibt sichtbar Abstand.
+- [ ] **Dunkles Thema:** Zahnrad, ⓘ und Palettenfeld beim Überfahren sichtbar heller bzw. abgesetzt (nicht unsichtbar auf dunklem
+      Grund), beim Drücken deutlich.
 - [ ] **Fenster schmal ziehen:** Das Palettenfeld verschwindet bei schmalem Fenster zuerst; Zahnrad und ⓘ bleiben, überdecken die
       Fensterknöpfe nie und lassen sich weiter anklicken; Titel und Symbol schneiden sauber ab.
 - [ ] Feld „Befehl suchen … Strg+P“: Klick öffnet die Befehlspalette. In der Tastenbelegung Strg+P ändern (oder entfernen): das Feld
@@ -36,13 +38,17 @@ Datei mit sehr langem Namen) und am Ende wieder löschen. Zwei Explorer-Fenster 
 - [ ] **Texteingabe bleibt Texteingabe:** In der Befehlszeile Text tippen und prüfen: Strg+C/V/X/A/Z/Y, Strg+←/→, Umschalt+Pfeile,
       Pos1/Ende, Rücktaste, Entf wirken im Feld und lösen keinen Befehl aus. Dasselbe im Palettenfeld, im Pfadfeld (Strg+L) und beim
       Umbenennen (F2).
-- [ ] **Grund-Meldungen:** Cursor auf „..“ (nichts markiert): F5, F6, F8, F2, F3, F4 melden jeweils, warum nichts geschieht („nichts
-      ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren“); mit nur einem Tab: „Tab schließen“ (Strg+W) meldet
-      „Es ist nur ein Tab offen.“; Alt+← ganz am Anfang meldet „Kein Ordner im Verlauf.“ Die Meldung erscheint, ohne dass etwas
-      passiert.
+- [ ] **Grund-Meldungen:** Cursor auf „..“ (nichts markiert): F5, F6, F8, F2, F3, F4 melden jeweils, warum nichts geschieht. F5, F6
+      und F8 wirken auf Markierte: „„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.“ (ebenso
+      „Verschieben“, „In den Papierkorb“). F2, F3 und F4 wirken nur auf die Cursorzeile und verweisen nicht aufs Markieren:
+      „„Umbenennen“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.“ (ebenso „Ansehen“, „Bearbeiten“). Mit nur einem Tab:
+      „Tab schließen“ (Strg+W) meldet „Es ist nur ein Tab offen.“; Alt+← ganz am Anfang meldet „Kein Ordner im Verlauf.“ Die Meldung
+      erscheint, ohne dass etwas passiert.
 - [ ] **F-Tasten-Leiste:** zeigt alle Plätze auf einmal (F2, F3, F4, F5, F6, F7, F8, Umschalt+F4, Umschalt+F8, Alt+F1/F2, Strg+F3…F6,
       Strg+P) und bricht bei schmalem Fenster in eine zweite Zeile um. Auf „..“ sind nicht verfügbare Plätze blass; ein Klick darauf
       zeigt den Grund. Umschalt gehalten hebt die Umschalt-Plätze hervor; ebenso Strg und Alt.
+- [ ] **Gruppenplatz per Maus:** Klick auf „Laufwerk links/rechts“ öffnet die kleine Auswahl darüber, der Fokus liegt in der Auswahl
+      (↑/↓ und Eingabe wählen sofort, Esc schließt und gibt den Fokus an die Liste zurück). Ebenso „Sortieren“.
 - [ ] **Eigene Belegung:** In der Tastenbelegung F5 für „Kopieren“ durch eine andere Taste ersetzen: die Leiste zeigt die neue Taste;
       Taste ganz entfernen: der Platz verschwindet; die Palette und später das Rechtsklickmenü zeigen dieselbe Taste. Vorlage
       „Mac-tauglich“ wählen: die Leiste zeigt Mac-Tasten. Danach wieder „Commander“.
@@ -58,18 +64,27 @@ Vorbereitung: Ordner mit mindestens zehn Dateien; drei Dateien markiert (Einfg),
       Zeile, die Markierungen **bleiben**; „In den Papierkorb“ fragt **nur** nach dieser einen Datei (Dialog nennt sie), die
       markierten bleiben unberührt. Gegenprobe: danach liegt nur diese Datei im Papierkorb.
 - [ ] **Rechtsklick auf eine markierte Zeile:** Kopf „3 markierte Elemente“, die Befehle wirken auf alle drei (Dialog nennt sie).
+      Ausnahme: Öffnen, Ansehen und Bearbeiten wirken auch dann nur auf die Zeile, auf die geklickt wurde (Cursorzeile).
 - [ ] Menü auf einer Zeile (Öffnen, Ansehen, Bearbeiten, Kopieren, Verschieben, Umbenennen bzw. Mehrfach-Umbenennen,
       In den Papierkorb, Endgültig löschen, Pfad kopieren, Neuer Ordner): neben jedem Eintrag die richtige Taste; Einträge, die gerade
       nicht gehen, sind abgeblendet, der Tooltip nennt den Grund.
+- [ ] Rechtsklick auf die Datei mit sehr langem Namen: der Kopf zeigt den Namen gekürzt (Anfang, „…“, Endung), das Menü bleibt schmal.
 - [ ] **Rechtsklick markiert nicht mehr** (Änderung gegenüber 0.2.0): auch Rechtsklick und Ziehen über mehrere Zeilen ändert die
-      Markierung nicht. Markieren geht weiter mit Einfg, Leertaste und Strg+Umschalt+Klick.
+      Markierung nicht. Markieren geht weiter mit Einfg, Leertaste und Strg+Klick.
 - [ ] **Freie Fläche** unter der Liste: Neuer Ordner, Neue Datei, Neu laden, Ausgeblendete Dateien (Häkchen stimmt), Spalten …; Cursor
       und Markierung bleiben. Rechtsklick auf „..“ zeigt dasselbe Menü.
 - [ ] **Spaltenkopf:** „Spalten wählen …“; der Rechtsklick sortiert nicht.
 - [ ] **Tab** (mit zwei oder mehr Tabs): Schließen, Duplizieren (neuer Tab gleich hinter dem Original, gleicher Ordner),
       Andere schließen. Mit einem Tab ist „Andere schließen“ abgeblendet.
+- [ ] **Tab im inaktiven Panel:** Rechtsklick auf einen nicht aktiven Tab des anderen Panels: Panel und Tab werden aktiv, „Schließen“
+      schließt genau diesen Tab.
 - [ ] **Per Tastatur:** **Umschalt+F10** und die **Kontextmenütaste** öffnen das Menü der Cursorzeile direkt unter dem Namen; Pfeile,
       Eingabe und Esc bedienen es; das Loslassen der Taste schließt es nicht wieder.
+- [ ] **Kontextmenütaste gedrückt halten** (Tastenwiederholung), dann loslassen: das Menü erscheint einmal, flackert nicht und bleibt
+      offen. Abweichung notieren.
+- [ ] **Umschalt+F10, Umschalt zuerst loslassen**, dann F10: das Menü bleibt offen. Abweichung notieren.
+- [ ] **Umschalt+F10 in der Befehlszeile** (Strg+K, Schreibmarke im Feld): öffnet das Menü der Cursorzeile der Liste. Das ist bekannt und
+      bis auf Weiteres so gewollt (kein Menü des Textfelds).
 - [ ] **Mit eigener Belegung** (einen Befehl ohne Taste, einen anderen mit geänderter Taste): das Menü zeigt genau diese Tasten, der
       Befehl ohne Taste steht ohne Tastentext.
 - [ ] Menü am rechten und unteren Bildschirmrand öffnen (Fenster verschoben): es bleibt vollständig sichtbar.
@@ -88,9 +103,11 @@ Vorbereitung: Ordner mit mindestens zehn Dateien; drei Dateien markiert (Einfg),
 - [ ] Auch über die Befehlspalette („Pfad kopieren“) und im Rechtsklickmenü der Zeile.
 - [ ] **Klick auf die freie Fläche** rechts neben den Pfadteilen: Eingabefeld mit markiertem Pfad; ein Klick auf einen Pfadteil
       wechselt dagegen den Ordner. Enter springt zum getippten Pfad, Esc bricht ab.
-- [ ] **Rechtsklick auf die Pfadleiste:** „Pfad kopieren“ (Ordnerpfad) und „Pfad bearbeiten“.
+- [ ] **Rechtsklick auf die Pfadleiste:** „Ordnerpfad kopieren“ (der Ordner, nicht die Auswahl) und „Pfad bearbeiten“.
 - [ ] **▾ ganz rechts:** zeigt höchstens 15 zuletzt besuchte Ordner (neueste zuerst, ohne den aktuellen); Auswahl wechselt den Ordner
       in diesem Panel. Mit Tastatur: Strg+L, dann F4 oder Alt+↓. Die Palette bietet dasselbe als „Zuletzt besuchte Ordner“.
+- [ ] **„Zuletzt besuchte Ordner“ aus der Palette** (Strg+P, „zuletzt“, Eingabe): die Liste unter der Pfadleiste öffnet sich und bleibt
+      offen, der Fokus liegt in ihr (↑/↓ wählen, Eingabe wechselt den Ordner, Esc schließt).
 
 ## E. Befehlspalette: Suchwörter
 
@@ -98,8 +115,8 @@ In der Palette (Strg+P oder Klick auf das Feld in der Titelleiste) eintippen:
 
 - [ ] „löschen“ → **„In den Papierkorb“ steht vor „Endgültig löschen“**; beide sind zu finden.
 - [ ] „optionen“ → Einstellungen; „tastatur“ → Tastenbelegung; „verlauf“ → Zuletzt besuchte Ordner (und Besuchsverlauf);
-      „version“ oder „lizenz“ → Über ai.TRI; „verborgen“ → Ausgeblendete Dateien; „beenden“ → Beenden.
-- [ ] Englisch (Sprache umstellen): „delete“ → Papierkorb/Recycle zuerst, danach endgültig; „settings“, „options“.
+      „version“ oder „lizenz“ → Über ai.TRI; „verborgen“ → Versteckte Dateien ein/aus; „beenden“ → Beenden.
+- [ ] Englisch (Sprache umstellen): „delete“ → „Move to Recycle Bin“ zuerst, danach „Delete permanently“; „settings“, „options“.
 - [ ] Gefährliche Befehle (Endgültig löschen, Beenden) stehen bei gleichem Treffer **hinter** den harmlosen.
 - [ ] Mit eingerichteter KI: ein ganzer Satz wird weiter von der KI gedeutet; ein einzelnes Suchwort löst keine Anfrage aus.
 
@@ -107,7 +124,8 @@ In der Palette (Strg+P oder Klick auf das Feld in der Titelleiste) eintippen:
 
 - [ ] **Löschdialog mit vielen Namen:** 12 Dateien markieren, F8: der Dialog nennt „12 markierte Elemente“, die ersten fünf Namen
       und „und 7 weitere“, die Zahl der Dateien (und Größe); keine Angabe „0 Ordner“. Ordner und Dateien gemischt: „1 Ordner, 2 Dateien“.
-- [ ] Ein einzelner Eintrag: „1 Element: <Name>“. Sehr langer Name: der Dialog bleibt bedienbar, nichts ragt aus dem Fenster.
+- [ ] Ein einzelner Eintrag: „1 Element: <Name>“. Sehr langer Name: gekürzt auf höchstens 60 Zeichen (Anfang, „…“,
+      Endung sichtbar); der Dialog bleibt bedienbar, nichts ragt aus dem Fenster. Ebenso im Kopierdialog.
 - [ ] Umschalt+F8 (endgültig): dieselben Namen, Standardknopf ist „Abbrechen“. Auf einem Netzlaufwerk ohne Papierkorb: die Rückfrage
       nennt ebenfalls die Namen.
 - [ ] **Kopierdialog (F5):** nennt die Quelle (Namen und „aus <Ordner>“) und das Ziel.
@@ -119,6 +137,10 @@ In der Palette (Strg+P oder Klick auf das Feld in der Titelleiste) eintippen:
 - [ ] `ai.TRI.exe --selftest perf dir=<leerer lokaler Ordner> out=perf.txt`: alle Zeilen `ok`, Exit 0, Ordner danach leer.
 - [ ] Mit den Einstellungen von 0.2.0 (Ordner `Einstellungen` daneben) starten: alles wie vorher, eigene Tastenbelegung bleibt
       erhalten; neue Befehle (Pfad kopieren, Rechtsklickmenü, Über ai.TRI, Tab duplizieren, Andere Tabs schließen, Zuletzt besuchte
-      Ordner) sind belegt bzw. in der Palette zu finden. Hatte die eigene Belegung Strg+Umschalt+C oder Umschalt+F10 schon einem
-      anderen Befehl gegeben: notieren, was gilt; Leiste und Menü dürfen nie eine Taste zeigen, die nicht wirkt.
+      Ordner) sind belegt bzw. in der Palette zu finden.
+- [ ] **Kollision eigene Belegung ↔ neue Standardtaste:** Die eigene Belegung von 0.2.0 gibt Strg+Umschalt+C (oder Umschalt+F10) einem
+      anderen Befehl. Soll: Die eigene Belegung gilt – die Taste löst den eigenen Befehl aus. Der verdrängte Befehl („Pfad kopieren“
+      bzw. „Rechtsklickmenü“) zeigt die verdeckte Taste nirgends: nicht in der F-Tasten-Leiste, nicht im Rechtsklickmenü, nicht in
+      der Palette, nicht in der Titelleiste und nicht in Grund-Meldungen. Er bleibt erreichbar: „Pfad kopieren“ über Palette und
+      Rechtsklickmenü, das Rechtsklickmenü über die rechte Maustaste und die Kontextmenütaste.
 - [ ] Hell, dunkel, Deutsch, Englisch jeweils kurz durchsehen: Titelleiste, Leiste, Menüs, Infofenster, Löschdialog.

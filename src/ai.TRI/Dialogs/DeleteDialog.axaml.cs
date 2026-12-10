@@ -78,13 +78,14 @@ namespace Aitri.Dialogs
 
         /// <summary>
         /// Was betroffen ist (B3), nur aus der Auswahl im Speicher: Kopfzeile „1 Element: {Name}“ bzw. „{n} markierte Elemente“, bei mehreren
-        /// darunter die Namen (<see cref="Format.Names"/>), dann die Anzahl (<see cref="Format.Counts"/>) mit Größe – nie „0 Dateien“.
-        /// Die Größe nur, wenn gezählt wurde oder keine Ordner dabei sind (ihr Inhalt ist ungezählt).
+        /// darunter die Namen (<see cref="Format.Names"/>), dann die Anzahl (<see cref="Format.Counts"/>) mit Größe – nie „0 Dateien“. Lange
+        /// Namen erscheinen gekürzt (<see cref="Format.Shorten"/>). Die Größe nur, wenn gezählt wurde oder keine Ordner
+        /// dabei sind (ihr Inhalt ist ungezählt).
         /// </summary>
         static string Affected(DeleteSummary s, bool measured)
         {
             int n = s.Names.Count > 0 ? s.Names.Count : s.Files + s.Folders;
-            var lines = new List<string> { n == 1 && s.Names.Count == 1 ? L.F("1 Element: {0}", s.Names[0]) : L.F("{0} markierte Elemente", n) };
+            var lines = new List<string> { n == 1 && s.Names.Count == 1 ? L.F("1 Element: {0}", Format.Shorten(s.Names[0])) : L.F("{0} markierte Elemente", n) };
             if (s.Names.Count > 1) lines.Add(Format.Names(s.Names));
             string counts = Format.Counts(s.Files, s.Folders);
             if (counts.Length > 0)

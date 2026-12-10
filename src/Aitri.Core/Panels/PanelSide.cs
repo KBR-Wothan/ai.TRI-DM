@@ -26,11 +26,15 @@ namespace Aitri
         public int ActiveIndex { get; set; }
         public PanelTab Active => Tabs[ActiveIndex];
 
-        /// <summary>Legt einen Tab an, macht ihn aktiv und beginnt ihn zu laden. Ohne Pfad: der Ordner des aktiven Tabs (sonst der Startordner).</summary>
-        public PanelTab NewTab(string? path = null)
+        /// <summary>
+        /// Legt einen Tab an, macht ihn aktiv und beginnt ihn zu laden. Ohne Pfad: der Ordner des aktiven Tabs (sonst der Startordner). Mit
+        /// <paramref name="countVisit"/> = false zählt das erste Anzeigen nicht als Besuch (Tab duplizieren).
+        /// </summary>
+        public PanelTab NewTab(string? path = null, bool countVisit = true)
         {
             var tab = new PanelTab(_platform, path ?? (Tabs.Count > 0 ? Active.Path : _startPath), _post);
             if (_visited != null) tab.Visited += _visited;
+            if (!countVisit) tab.SkipNextVisit(tab.Path);
             Tabs.Add(tab);
             ActiveIndex = Tabs.Count - 1;
             _ = tab.NavigateAsync(tab.Path);

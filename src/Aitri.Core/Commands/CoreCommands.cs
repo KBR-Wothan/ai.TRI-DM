@@ -156,13 +156,13 @@ namespace Aitri
 
         /// <summary>
         /// Neuer Tab mit dem Ordner des aktiven, gleich dahinter und aktiv; versteckte Dateien und Sortierung wie im Original (Markierung und
-        /// Filter nicht).
+        /// Filter nicht). Das ist kein neuer Besuch: der Besuchsverlauf zählt den Ordner nicht noch einmal.
         /// </summary>
         static void DuplicateTab(PanelSide side)
         {
             int at = side.ActiveIndex;
             PanelTab original = side.Active;
-            PanelTab copy = side.NewTab(original.Path);
+            PanelTab copy = side.NewTab(original.Path, countVisit: false);   // kein neuer Besuch
             copy.View.ShowHidden = original.View.ShowHidden;
             copy.View.SetSort(original.View.Sort, original.View.Descending);
             side.Tabs.RemoveAt(side.Tabs.Count - 1);

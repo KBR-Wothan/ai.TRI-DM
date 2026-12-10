@@ -22,17 +22,20 @@ namespace Aitri
         public static void Register(CommandRegistry r)
         {
             // nur die eingebauten Ansichten sind reine Lesebefehle in der App (KiDirect); „Ansehen“ kann ein externes Programm starten
-            r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false), NothingSelected("Ansehen"));
+            r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false), NoEntry("Ansehen"));
             r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat, KiDirect: true), CanView, c => ViewAsync(c, builtin: true),
-                NothingSelected("Eingebauter Betrachter"));
+                NoEntry("Eingebauter Betrachter"));
             r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat, KiDirect: true), _ => true, ToggleQuick);
             // auf einem Ordner: Vorgabetext
-            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync, NothingSelected("Bearbeiten"));
+            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync, NoEntry("Bearbeiten"));
         }
 
-        /// <summary>Grund ohne Eintrag unter dem Cursor (leere Liste oder ".."); sonst null (Vorgabetext).</summary>
-        static Func<CommandContext, string?> NothingSelected(string name)
-            => c => Tab(c).View.Current is null or { IsParent: true } ? CommandRegistry.NothingSelected(name, c.Services.Keys) : null;
+        /// <summary>
+        /// Grund ohne Eintrag unter dem Cursor (leere Liste oder ".."); sonst null (Vorgabetext). Ansehen und Bearbeiten wirken nur auf die
+        /// Cursorzeile, darum ohne Hinweis aufs Markieren (<see cref="CommandRegistry.NoEntry"/>).
+        /// </summary>
+        static Func<CommandContext, string?> NoEntry(string name)
+            => c => Tab(c).View.Current is null or { IsParent: true } ? CommandRegistry.NoEntry(name) : null;
 
         /// <summary>Schaltet die Schnellansicht ein oder aus; gezeigt wird sie von der Oberfläche (<see cref="Workspace.QuickView"/>).</summary>
         static Task ToggleQuick(CommandContext c)

@@ -70,17 +70,25 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Grund der Auswahlbefehle (Kopieren, Löschen, Ansehen …) auf „..“ bzw. ohne Auswahl. Nennt die erste Taste von „Markieren“ in der
-        /// geltenden Belegung (Windows: Einfg); ohne eine solche Taste nur den Hinweis auf ↑/↓.
+        /// Grund der Auswahlbefehle (Kopieren, Löschen …) auf „..“ bzw. ohne Auswahl. Nennt die erste wirksame Taste von „Markieren“ in der
+        /// geltenden Belegung (<see cref="KeyMap.Effective"/>, Windows: Einfg) – keine, die eine eigene Änderung verdeckt; ohne eine solche
+        /// Taste nur den Hinweis auf ↑/↓.
         /// </summary>
         public static string NothingSelected(string commandName, KeyMap keys)
         {
             string name = L.T(commandName);
-            IReadOnlyList<KeyChord> mark = keys.For(MarkCommand);
+            IReadOnlyList<KeyChord> mark = keys.Effective(MarkCommand);
             return mark.Count > 0
                 ? L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {1} markieren.", name, mark[0].Display(OperatingSystem.IsMacOS()))
                 : L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen.", name);
         }
+
+        /// <summary>
+        /// Grund der reinen Cursor-Befehle (Umbenennen, Ansehen, Bearbeiten, Mit Standardprogramm öffnen) ohne Eintrag unter dem Cursor: sie
+        /// wirken nie auf Markierte, darum ohne Hinweis aufs Markieren.
+        /// </summary>
+        public static string NoEntry(string commandName)
+            => L.F("„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", L.T(commandName));
 
         static bool Check(Entry e, CommandContext c)
         {
