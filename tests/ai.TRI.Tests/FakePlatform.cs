@@ -29,6 +29,7 @@ namespace Aitri.Tests
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
         public ISecretStore Secrets => Memory;
+        public IProcessLauncher Processes { get; } = new WinProcessLauncher();
 
         /// <summary>Die geschützten Werte (nur im Speicher).</summary>
         public MemorySecretStore Memory { get; } = new();

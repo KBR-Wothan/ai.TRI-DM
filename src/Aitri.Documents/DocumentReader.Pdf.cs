@@ -95,6 +95,12 @@ namespace Aitri
         static (PageState, string) ReadPage(PdfDocument doc, int number, PdfBudget budget)
         {
             budget.StartPage();
+            try { return ReadCheckedPage(doc, number, budget); }
+            finally { budget.EndPage(); }
+        }
+
+        static (PageState, string) ReadCheckedPage(PdfDocument doc, int number, PdfBudget budget)
+        {
             try { doc.GetPage<PageCheck>(number); }
             catch (Exception e) when (e is PageLimitException || (budget.PageExceeded && Skippable(e, budget))) { return (PageState.OverBudget, ""); }
             catch (Exception e) when (Skippable(e, budget)) { return (PageState.Unchecked, ""); }   // ungeprüft: weder Text noch Bild

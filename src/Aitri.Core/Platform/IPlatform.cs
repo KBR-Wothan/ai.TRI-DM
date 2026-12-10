@@ -6,5 +6,8 @@ namespace Aitri
         IFileSystem Fs { get; }
         IShell Shell { get; }
         ISecretStore Secrets { get; }
+
+        /// <summary>Hilfsprogramme mit Grenzen starten (Lesen von Dokumenten in einem eigenen Prozess).</summary>
+        IProcessLauncher Processes { get; }
     }
 }

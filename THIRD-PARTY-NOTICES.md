@@ -5,8 +5,9 @@ taken from its NuGet package metadata (`license` element of the `.nuspec`, or th
 itself is not shipped (the program is framework-dependent).
 
 Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`, `Aitri.Ki.dll`,
-`Aitri.Documents.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, `LICENSE`, `README.md`, this
-file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
+`Aitri.Documents.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document reading process
+`aitri-docreader.exe` with `aitri-docreader.dll`, `aitri-docreader.deps.json` and `aitri-docreader.runtimeconfig.json`, `LICENSE`,
+`README.md`, this file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
 `Avalonia.BuildServices`, the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp (including
 `SkiaSharp.NativeAssets.Linux.NoDependencies`), and the Linux and macOS native assets of PDFium (`bblanchon.PDFium.Linux`,
 `bblanchon.PDFium.macOS`).
