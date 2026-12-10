@@ -794,3 +794,7 @@
 1136	Every function is a command. The command palette finds any command by its name and shows its key; all keys can be reassigned under “Key bindings”. The most important keys:
 1138	File manager with AI
 1139	\"{0}\": no entry chosen – use ↑/↓ to choose an entry.
+1141	Trash
+1142	Drive left/right
+1143	Sort
+1144	All commands
