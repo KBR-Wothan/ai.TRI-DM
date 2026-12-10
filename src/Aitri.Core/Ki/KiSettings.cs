@@ -18,7 +18,7 @@ namespace Aitri
         public bool IsLocal;
         public string DefaultModel = "";
 
-        internal KiProviderConfig Copy() => (KiProviderConfig)MemberwiseClone();
+        public KiProviderConfig Copy() => (KiProviderConfig)MemberwiseClone();
     }
 
     /// <summary>Welcher Anbieter eine Funktion bedient. Leeres Modell bzw. leerer Aufwand: Vorgaben des <see cref="KiService"/>.</summary>
@@ -30,7 +30,7 @@ namespace Aitri
         /// <summary>Vor jeder Anfrage fragen, auch wenn schon zugestimmt wurde; ohne Fenster wird dann nichts gesendet.</summary>
         public bool AskEveryTime;
 
-        internal KiRoute Copy() => (KiRoute)MemberwiseClone();
+        public KiRoute Copy() => (KiRoute)MemberwiseClone();
     }
 
     /// <summary>KI-Einstellungen, gespeichert als <see cref="FileName"/> über den <see cref="SettingsStore"/> – ohne Schlüssel.</summary>
@@ -44,6 +44,42 @@ namespace Aitri
         public decimal? MonthlyLimitUsd;
         /// <summary>Preise je Modell-Id (USD je 1 Mio. Tokens); änderbar in ki.json.</summary>
         public Dictionary<string, KiPrice> Prices = KiPrices.Defaults();
+
+        /// <summary>
+        /// Tiefe Kopie (Anbieter, Routen, Preise): die Oberfläche bearbeitet eine Kopie und übergibt nach dem Speichern eine weitere an
+        /// <see cref="KiService.UpdateSettings"/> – ein übergebenes Objekt ändert danach niemand mehr. Fehlende Listen werden leer, fehlende
+        /// Preise zu den Vorgaben; leere Einträge (von Hand bearbeitete Datei) entfallen, fehlende Texte werden leer.
+        /// </summary>
+        public KiSettings Clone()
+        {
+            var c = new KiSettings { MonthlyLimitUsd = MonthlyLimitUsd };
+            foreach (KiProviderConfig? p in Providers ?? [])
+            {
+                if (p == null) continue;
+                KiProviderConfig q = p.Copy();
+                q.Id ??= "";
+                q.Name ??= "";
+                q.BaseUrl ??= "";
+                q.DefaultModel ??= "";
+                c.Providers.Add(q);
+            }
+            foreach (var (f, r) in Routes ?? [])
+            {
+                if (r == null) continue;
+                KiRoute q = r.Copy();
+                q.ProviderId ??= "";
+                q.Model ??= "";
+                q.Effort ??= "";
+                c.Routes[f] = q;
+            }
+            if (Prices != null)
+            {
+                c.Prices = new Dictionary<string, KiPrice>(StringComparer.Ordinal);
+                foreach (var (id, price) in Prices)
+                    if (id != null && price != null) c.Prices[id] = price;
+            }
+            return c;
+        }
 
         /// <summary>
         /// Der Anbieter dieser Funktion samt Route als Momentaufnahme (Kopien) – oder null, wenn keine Route oder kein Anbieter mit dieser Id

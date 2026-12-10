@@ -37,6 +37,7 @@ namespace Aitri
         readonly FileColumns? _columns;
         readonly DispatcherTimer _messageTimer = new();
         WindowPlacement _normal;     // Lage und Größe im Zustand "normal" (nicht maximiert)
+        string? _busyText;           // der gezeigte Wartehinweis (ShowBusy), sonst null
         bool _wasMaximized, _syncPosted, _closeAllowed, _askingToClose;
 
         /// <summary>Nur für den XAML-Lader und den Designer (ohne Laufzeit, Panels leer). Das Programm benutzt <see cref="MainWindow(AppRuntime)"/>.</summary>
@@ -129,6 +130,28 @@ namespace Aitri
             _messageTimer.Interval = error ? ErrorDuration : InfoDuration;
             _messageTimer.Start();
         }
+
+        /// <summary>
+        /// Wartehinweis (z. B. „Warte auf die KI …“) in der Meldungszeile, ohne Ablaufzeit, bis er mit null weggenommen wird; eine Meldung
+        /// dazwischen ersetzt ihn und bleibt danach stehen.
+        /// </summary>
+        internal void ShowBusy(string? text)
+        {
+            if (text != null)
+            {
+                _busyText = text;
+                MessageText.Text = text;
+                MessageText.Classes.Set(ErrorClass, false);
+                MessageBar.IsVisible = true;
+                _messageTimer.Stop();
+                return;
+            }
+            if (_busyText != null && MessageText.Text == _busyText) MessageBar.IsVisible = false;
+            _busyText = null;
+        }
+
+        /// <summary>Die KI der Oberfläche: Verfügbarkeit je Funktion und der Sendeweg mit Rückfrage.</summary>
+        internal KiUi Ki => _ui!.Ki;
 
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
         internal CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };

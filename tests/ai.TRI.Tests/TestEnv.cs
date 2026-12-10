@@ -81,11 +81,13 @@ namespace Aitri.Tests
         /// <summary>
         /// Startet wie das Programm (ohne <paramref name="platform"/> mit der echten; mit <paramref name="selfTest"/> wie
         /// <c>--selftest</c>). Ohne gespeicherte Sitzung zeigen beide Seiten <see cref="Data"/> (nie das echte Benutzerverzeichnis).
+        /// <paramref name="kiProviders"/> ersetzt die KI-Anbieter (Tests senden nie über das Netz).
         /// </summary>
-        public AppRuntime Start(IPlatform? platform = null, SelfTestRequest? selfTest = null)
+        public AppRuntime Start(IPlatform? platform = null, SelfTestRequest? selfTest = null,
+            Func<KiProviderConfig, ISecretStore, IKiProvider>? kiProviders = null)
         {
             if (!File.Exists(Path.Combine(SettingsDir, SettingsStore.SessionFile))) Session(Data, Data);
-            var rt = App.CreateRuntime(ExeDir, selfTest, platform);
+            var rt = App.CreateRuntime(ExeDir, selfTest, platform, kiProviders);
             _runtimes.Add(rt);
             return rt;
         }

@@ -11,5 +11,10 @@ namespace Aitri
         public JobQueue? Queue;
         /// <summary>Rückgängig-Journal (undo.jsonl im Einstellungsordner); null = nichts aufzeichnen (Einstellungen nur lesen, Befehlstests).</summary>
         public UndoJournal? Undo;
+        /// <summary>
+        /// Der einzige Weg zur KI (Zustimmung, Limit, Verbrauch); null in Befehlstests ohne KI. Ob eine Funktion eingerichtet ist, sagt er nur im
+        /// Hintergrund (liest Dateien) – die Oberfläche fragt ihren Zwischenspeicher.
+        /// </summary>
+        public KiService? Ki;
     }
 }

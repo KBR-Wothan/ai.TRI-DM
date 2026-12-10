@@ -834,3 +834,86 @@
 845	Die Antwort von {0} ließ sich nicht lesen.
 846	Die Zustimmung ließ sich nicht speichern: 
 847	Für {0} ist kein Schlüssel gespeichert.
+848	Funktion: {0}
+849	Limit erreicht: {0} USD von {1} USD – trotzdem senden?
+850	Anthropic (Claude)
+851	OpenAI-kompatibel (OpenAI, Ollama, LM Studio …)
+852	KI-Anbieter hinzufügen
+853	KI-Anbieter bearbeiten
+854	Claude (Anthropic)
+855	OpenAI-kompatibel
+856	leer: {0}
+857	z. B. llama3
+858	Neuer Schlüssel – wird beim Übernehmen gespeichert
+859	Schlüssel wird beim Übernehmen entfernt
+860	Schlüssel gespeichert
+861	Lokal: kein Schlüssel nötig
+862	Kein Schlüssel gespeichert
+863	gespeichert – zum Ändern neu eingeben
+864	Bitte einen Namen eingeben.
+865	Bitte die Adresse des Dienstes eingeben.
+866	Die Adresse muss mit http:// oder https:// beginnen.
+867	Bitte ein Modell eingeben.
+868	Verbindung wird getestet …
+869	Der Verbindungstest ist gescheitert: {0}
+870	Verbindung in Ordnung.
+872	(aus)
+873	Jedes Mal fragen
+874	Zustimmung zurücknehmen
+875	Anbieter für {0}
+876	Modell für {0}
+877	Leer: Modell des Anbieters
+878	Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts
+879	Die gemerkte Zustimmung vergessen: vor dem nächsten Senden wird wieder gefragt
+880	lokal – verlässt den Rechner nicht
+881	Schlüssel wird geprüft …
+882	Schlüssel fehlt
+883	Modell
+884	{0} wurde geändert: vor dem nächsten Senden wird wieder gefragt.
+885	Anbieter „{0}“ entfernen? Sein Schlüssel wird gelöscht; Funktionen, die ihn nutzen, sind danach aus.
+886	Zustimmung für „{0}“ zurückgenommen: vor dem nächsten Senden wird wieder gefragt.
+887	Der Verbrauch ließ sich nicht lesen: {0}
+888	{0}: noch keine KI-Anfragen.
+889	{0} – Kosten geschätzt in USD
+890	Anbieter
+891	Anfragen
+892	Tokens ein
+893	Tokens aus
+894	Kosten
+895	Summe
+896	Befehlspalette in Alltagssprache
+897	Muster aus Sprache
+898	Umbenennen nach Beispiel
+899	Namen aus dem Inhalt
+900	Warte auf die KI …
+901	Die KI-Anfrage ist gescheitert: {0}
+902	Der Schlüssel ließ sich nicht löschen: {0}
+903	Der Schlüssel ließ sich nicht speichern: {0}
+904	Die KI-Einstellungen konnten nicht gespeichert werden: {0}
+905	Daten an die KI senden?
+906	Für diese Funktion _nicht mehr fragen
+907	_Senden
+908	KI-Anbieter
+909	_Art
+910	_Name
+911	A_dresse
+912	_Modell
+913	_Lokal – die Daten verlassen den Rechner nicht
+914	_Schlüssel
+915	Schlüssel
+916	Schlüssel _entfernen
+917	_Verbindung testen
+918	Der Schlüssel wird nur geschützt für diesen Benutzer gespeichert und nie wieder angezeigt. Leer lassen: der gespeicherte bleibt.
+919	Übernehmen
+920	KI
+921	Der Einstellungsort ist nicht beschreibbar: die KI-Einstellungen lassen sich nur ansehen, Schlüssel werden nicht gespeichert.
+922	Noch kein Anbieter eingerichtet – ohne Anbieter bleiben alle KI-Funktionen ausgeblendet.
+923	Anbieter h_inzufügen …
+924	Anbieter _bearbeiten …
+925	Anbieter entfernen
+926	Funktionen mit KI: Anbieter, Modell, jedes Mal fragen
+927	Monats_limit (USD)
+928	kein Limit
+929	Bitte einen Betrag in USD eingeben, z. B. 20 oder 12,50 – leer heißt kein Limit.
+930	Verbrauch in diesem Monat
+931	Für Modelle ohne Preis zählen nur die Tokens; ihre Kosten fehlen in der Summe.

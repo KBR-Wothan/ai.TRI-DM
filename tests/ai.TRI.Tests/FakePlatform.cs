@@ -28,7 +28,10 @@ namespace Aitri.Tests
 
         public IFileSystem Fs { get; }
         public IShell Shell { get; }
-        public ISecretStore Secrets { get; } = new MemorySecretStore();
+        public ISecretStore Secrets => Memory;
+
+        /// <summary>Die geschützten Werte (nur im Speicher).</summary>
+        public MemorySecretStore Memory { get; } = new();
 
         public IReadOnlyList<DriveEntry> DriveList { get; set; } = Array.Empty<DriveEntry>();
 
@@ -151,18 +154,38 @@ namespace Aitri.Tests
         }
     }
 
-    /// <summary>Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat).</summary>
+    /// <summary>
+    /// Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat). Merkt sich, ob je auf dem UI-Thread gelesen oder geschrieben
+    /// wurde – die echte Ablage liest und schreibt eine Datei, das gehört nie dorthin.
+    /// </summary>
     sealed class MemorySecretStore : ISecretStore
     {
         readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
 
+        /// <summary>Wurde Get oder Set je auf dem UI-Thread gerufen?</summary>
+        public bool UsedOnUiThread { get; private set; }
+
+        /// <summary>Für die Vorbereitung eines Tests: setzt einen Wert, ohne als Zugriff des Programms zu zählen.</summary>
+        public void Seed(string name, string value)
+        {
+            lock (_values) _values[name] = value;
+        }
+
+        /// <summary>Für Prüfungen eines Tests: liest einen Wert, ohne als Zugriff des Programms zu zählen.</summary>
+        public string? Peek(string name)
+        {
+            lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
+        }
+
         public string? Get(string name)
         {
+            if (Dispatcher.UIThread.CheckAccess()) UsedOnUiThread = true;
             lock (_values) return _values.TryGetValue(name, out string? v) ? v : null;
         }
 
         public void Set(string name, string? value)
         {
+            if (Dispatcher.UIThread.CheckAccess()) UsedOnUiThread = true;
             lock (_values)
             {
                 if (value == null) _values.Remove(name);

@@ -327,5 +327,106 @@ namespace Aitri.Core.Tests
             Assert.Null(empty.MonthlyLimitUsd);
             Assert.Equal(KiPrices.Defaults().Count, empty.Prices.Count);
         }
+
+        /// <summary>
+        /// Die Oberfläche bearbeitet eine Kopie und übergibt sie nach dem Speichern als Ganzes: die nächste Anfrage (und die Prüfung des Tors) folgt
+        /// den neuen Einstellungen, eine laufende Anfrage behält ihre Momentaufnahme.
+        /// </summary>
+        [Fact]
+        public async Task Service_UpdateSettings_NextRequestUsesNew_RunningKeepsSnapshot()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(Consent(KiFeature.Pattern, KiData.Names | KiData.Sentence));
+            gate.Confirm(Consent(KiFeature.Pattern, KiData.Names | KiData.Sentence, provider: "ollama"));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+            Assert.Same(s, ki.Settings);
+
+            var release = new TaskCompletionSource();
+            _fake.WaitBefore = release.Task;
+            _fake.Reply("{}").Reply("{}");
+            Task<KiResult> running = ki.SendAsync(Request(), true, null, ct);
+            while (_fake.Calls.Count == 0) await Task.Delay(5, ct);
+
+            // neue Einstellungen: Muster geht jetzt an den lokalen Anbieter, Limit 0 (gilt nicht für lokale)
+            KiSettings next = s.Clone();
+            next.Routes[KiFeature.Pattern] = new KiRoute { ProviderId = "ollama" };
+            next.MonthlyLimitUsd = 0m;
+            ki.UpdateSettings(next);
+            Assert.Same(next, ki.Settings);
+            Assert.Equal(KiGateResult.Allowed, gate.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.NotConfigured, gate.Check(KiFeature.RenameByExample, KiData.Names, true, null));
+
+            release.SetResult();
+            await running;
+            _fake.WaitBefore = null;
+            await ki.SendAsync(Request(), true, null, ct);
+
+            Assert.Equal(new[] { "claude-opus-5-5", "llama3" }, _fake.Calls.Select(c => c.Model));
+            Assert.Equal(new[] { "claude", "ollama" }, Ledger().Month(DateTime.UtcNow).Select(e => e.Provider));
+            // die Kopie war tief: das alte Objekt ist unverändert
+            Assert.Equal("claude", s.Routes[KiFeature.Pattern].ProviderId);
+            Assert.Null(s.MonthlyLimitUsd);
+            Assert.NotSame(s.Providers[0], next.Providers[0]);
+            Assert.NotSame(s.Prices, next.Prices);
+            Assert.Throws<ArgumentNullException>(() => ki.UpdateSettings(null!));
+        }
+
+        /// <summary>
+        /// Senden nach der Rückfrage gilt nur für den Anbieter, für den gefragt wurde: wechselt die Route dazwischen, wird nichts gesendet.
+        /// </summary>
+        [Fact]
+        public async Task Service_SendConfirmed_OnlyToTheProviderAskedFor()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            _secrets.Set(KiService.KeyName("other"), "sk-other");
+            var s = Settings();
+            s.Providers.Add(new KiProviderConfig { Id = "other", Name = "Anderer Dienst", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "https://example.invalid/v1", DefaultModel = "fremd" });
+            var ki = Service(s);
+            var ct = TestContext.Current.CancellationToken;
+
+            _fake.Reply("{}");
+            await ki.SendConfirmedAsync(Request(), "claude", ct);
+            Assert.Equal("claude-opus-5-5", Assert.Single(_fake.Calls).Model);
+            Assert.False(File.Exists(Path.Combine(_dir, KiGate.ConsentFile)));   // nichts gespeichert
+
+            KiSettings next = s.Clone();
+            next.Routes[KiFeature.Pattern].ProviderId = "other";
+            ki.UpdateSettings(next);
+            var e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendConfirmedAsync(Request(), "claude", ct));
+            Assert.Equal(KiGateResult.NeedsConsent, e.Result);
+            Assert.Single(_fake.Calls);
+        }
+
+        /// <summary>
+        /// Was die Rückfrage im Fenster braucht, aus einer Momentaufnahme: Ergebnis, Anbieter, „jedes Mal fragen“, der Satz für die Rückfrage und
+        /// beim erreichten Limit Kosten und Limit – auch dann mit dem Satz (das Limit kann eine fehlende Zustimmung verdecken).
+        /// </summary>
+        [Fact]
+        public void Service_CheckInteractive_ProviderDescriptionLimit()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            var ki = Service(s);
+
+            KiSendCheck c = ki.CheckInteractive(KiFeature.Pattern, KiData.Names | KiData.Sentence);
+            Assert.Equal((KiGateResult.NeedsConsent, "claude", false, (KiLimit?)null), (c.Result, c.ProviderId, c.AskEveryTime, c.Limit));
+            Assert.Equal(ki.DescribeSend(KiFeature.Pattern, KiData.Names | KiData.Sentence), c.Description);
+
+            Ledger().Add("claude", "claude-opus-5-5", new KiUsage(0, 0, 0), 12m);
+            KiSettings next = s.Clone();
+            next.MonthlyLimitUsd = 10m;
+            next.Routes[KiFeature.Pattern].AskEveryTime = true;
+            ki.UpdateSettings(next);
+            c = ki.CheckInteractive(KiFeature.Pattern, KiData.Names);
+            Assert.Equal((KiGateResult.LimitReached, "claude", true), (c.Result, c.ProviderId, c.AskEveryTime));
+            Assert.Equal(new KiLimit(12m, 10m), c.Limit);
+            Assert.Contains("Claude (Anthropic)", c.Description);
+
+            c = ki.CheckInteractive(KiFeature.RenameByExample, KiData.Names);
+            Assert.Equal((KiGateResult.NotConfigured, (string?)null, (KiLimit?)null), (c.Result, c.ProviderId, c.Limit));
+        }
     }
 }

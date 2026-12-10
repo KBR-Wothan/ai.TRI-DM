@@ -33,15 +33,19 @@ namespace Aitri.Dialogs
     /// Einstellungsfenster (Strg+,) als Überlagerung oben in der Fenstermitte: Suchfeld (filtert die Optionen nach Name; der Name der Gruppe
     /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, kompakte Zeilen), Sprache, Dateien
     /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
-    /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen) und Speicherort (Ordner, portabel oder APPDATA,
+    /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
+    /// Funktionen, Monatslimit, Verbrauch) und Speicherort (Ordner, portabel oder APPDATA,
     /// Hinweis, wenn nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet,
     /// der sie anwendet und speichert – ein „Abbrechen“ gibt es deshalb nicht: Enter (Standardknopf „Schließen“) und Esc schließen. Enter oder
     /// ↓ im Suchfeld springen zur ersten passenden Option; Zugriffstasten mit Alt.
     /// </summary>
     public partial class SettingsWindow : Overlay
     {
-        /// <summary>Eine Option: ihre Zeile (wird gefiltert), woraus ihr Name kommt, was den Fokus bekommt, Gruppe und ggf. Unterüberschrift.</summary>
-        sealed record Option(string Id, Control Row, Control Label, Control? Input, StackPanel Group, TextBlock? SubHeader = null);
+        /// <summary>
+        /// Eine Option: ihre Zeile (wird gefiltert), woraus ihr Name kommt, was den Fokus bekommt, Gruppe und ggf. Unterüberschrift; mit
+        /// <paramref name="Shown"/> nur dann sichtbar, wenn sie gerade etwas zu bieten hat (Funktionen mit KI erst mit einem Anbieter).
+        /// </summary>
+        sealed record Option(string Id, Control Row, Control Label, Control? Input, StackPanel Group, TextBlock? SubHeader = null, Func<bool>? Shown = null);
 
         /// <summary>Eine Regel der Gruppe „Programme“ als Zeile: Endungen, Programm, Dateiauswahl, Argumente, Entfernen.</summary>
         internal sealed record ToolRuleRow(Grid Row, TextBox Extensions, TextBox Program, Button Browse, TextBox Arguments, Button Remove);
@@ -120,8 +124,9 @@ namespace Aitri.Dialogs
         /// <param name="fonts">Installierte Schriftarten (<see cref="InstalledFonts"/>).</param>
         /// <param name="changed">Nach jeder Änderung (UI-Thread): anwenden und speichern.</param>
         /// <param name="pickProgram">Dateiauswahl für ein Programm (Knopf „…“); liefert den Pfad oder null. Ohne: nur eintippen.</param>
+        /// <param name="ki">Die KI-Einstellungen (Gruppe „KI“); ohne: keine solche Gruppe.</param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
-            Func<Task<string?>>? pickProgram = null) : this()
+            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null) : this()
         {
             _s = settings;
             _changed = changed;
@@ -146,6 +151,7 @@ namespace Aitri.Dialogs
                 PlaceWarning.IsVisible = !place.CanSave;
             }
             finally { _updating = false; }
+            if (ki != null) InitKi(ki);
             ShowChoices();
         }
 
@@ -222,6 +228,7 @@ namespace Aitri.Dialogs
                 PlaceKind.Text = _portable ? L.T("portabel (neben dem Programm)") : L.T("APPDATA (im Benutzerprofil)");
                 ShowRules(viewers: true);
                 ShowRules(viewers: false);
+                ShowKi();
             }
             finally { _updating = false; }
             Filter();
@@ -328,7 +335,7 @@ namespace Aitri.Dialogs
             foreach (Option o in _options)
             {
                 string text = TextOf(GroupHeaderOf(o.Group)) + " " + TextOf(o.SubHeader) + " " + TextOf(o.Label);
-                o.Row.IsVisible = words.All(w => compare.IndexOf(text, w, CompareOptions.IgnoreCase) >= 0);
+                o.Row.IsVisible = (o.Shown?.Invoke() ?? true) && words.All(w => compare.IndexOf(text, w, CompareOptions.IgnoreCase) >= 0);
             }
             foreach (StackPanel g in _groups.Values) g.IsVisible = _options.Any(o => o.Group == g && o.Row.IsVisible);
             CopyHeader.IsVisible = _options.Any(o => o.SubHeader == CopyHeader && o.Row.IsVisible);

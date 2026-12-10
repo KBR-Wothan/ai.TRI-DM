@@ -13,4 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ai.TRI\ai.TRI.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- KI-Anbieter für Tests, gemeinsam mit den Kerntests (nie ein Netzaufruf) -->
+    <Compile Include="..\Aitri.Core.Tests\FakeKiProvider.cs" Link="FakeKiProvider.cs" />
+  </ItemGroup>
 </Project>

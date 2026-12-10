@@ -96,6 +96,15 @@ namespace Aitri
         /// </summary>
         Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index);
 
+        /// <summary>
+        /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend"/>:
+        /// welche Datenarten an welchen Anbieter gehen) – immer, auch wenn nur das Monatslimit der Grund ist – und bei erreichtem Limit
+        /// (<paramref name="limitReached"/> nicht null) zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen „Für diese
+        /// Funktion nicht mehr fragen“ gibt es nur mit <paramref name="canRemember"/> (nicht bei „jedes Mal fragen“). Standard ist Abbrechen;
+        /// Eingaben gleich nach dem Erscheinen zählen nicht. Liefert die Wahl; Abbrechen heißt: nichts senden.
+        /// </summary>
+        Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember);
+
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();
 
