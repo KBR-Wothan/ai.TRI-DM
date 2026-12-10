@@ -20,16 +20,20 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
-            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection);
-            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection);
+            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection,
+                keywords: "duplizieren kopie");
+            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection,
+                keywords: "ausschneiden bewegen");
             Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true,
-                nothingSelected: NoSelection);
+                nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb");
             Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true,
-                nothingSelected: NoSelection);
-            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true);
-            Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true);
+                nothingSelected: NoSelection, keywords: "löschen entfernen endgültig vernichten", dangerous: true);
+            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true,
+                keywords: "ordner anlegen erstellen verzeichnis");
+            Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
+                keywords: "datei anlegen erstellen");
             // Umbenennen nimmt nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren
-            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true), c => View(c).Current is { IsParent: false },
+            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => View(c).Current is { IsParent: false },
                 c => c.Ui.BeginInlineRenameAsync(), c => L.F("„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.", L.T("Umbenennen")));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
             Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync, nothingSelected: NoEntry);
@@ -238,9 +242,10 @@ namespace Aitri
         /// (<see cref="CommandRegistry.NothingSelected"/>), sonst gilt der Vorgabetext.
         /// </param>
         static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
-            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true, Func<CommandContext, bool>? nothingSelected = null)
+            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true, Func<CommandContext, bool>? nothingSelected = null,
+            string keywords = "", bool dangerous = false)
         {
-            var def = new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette);
+            var def = new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette, Keywords: keywords, Dangerous: dangerous);
             if (nothingSelected == null) r.Add(def, canExecute, execute);
             else r.Add(def, canExecute, execute, c => nothingSelected(c) ? CommandRegistry.NothingSelected(name, c.Services.Keys) : null);
         }
