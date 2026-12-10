@@ -34,6 +34,21 @@ namespace Aitri
         public bool StaysLocal() => IsLocal && Kind == KiProviderKind.OpenAiCompatible && IsLocalAddress(BaseUrl);
 
         /// <summary>
+        /// Das Ziel dieses Anbieters als Schlüssel: Art, Adresse (Schema, Host, Port, Pfad – ohne Groß-/Kleinschreibung und ohne „/“ am Ende;
+        /// eine nicht lesbare Adresse als bereinigter Text) und ob die Daten im eigenen Netz bleiben (<see cref="StaysLocal"/>). Eine Zustimmung
+        /// oder Vorautorisierung gilt nur, solange der Anbieter mit ihrer Id dasselbe Ziel hat (<see cref="JobPreauth.Target"/>). Eine Methode,
+        /// damit sie nicht in ki.json landet.
+        /// </summary>
+        public string TargetKey()
+        {
+            string raw = (BaseUrl ?? "").Trim();
+            string address = Uri.TryCreate(raw, UriKind.Absolute, out Uri? u) && u.Host.Length > 0
+                ? u.Scheme + "://" + u.Host + ":" + u.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + u.AbsolutePath
+                : raw;
+            return Kind.ToString() + "|" + address.TrimEnd('/').ToLowerInvariant() + "|" + (StaysLocal() ? @"local" : @"remote");
+        }
+
+        /// <summary>
         /// Zeigt die http(s)-Adresse auf diesen Rechner oder das eigene Netz? Loopback (localhost, 127.0.0.0/8, ::1), private Adressen
         /// (10/8, 172.16/12, 192.168/16, fc00::/7) und Namen auf „.local“. Ein anderer Name zählt nicht (er kann überallhin zeigen).
         /// </summary>

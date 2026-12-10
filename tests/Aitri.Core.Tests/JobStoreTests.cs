@@ -1,0 +1,596 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Xunit;
+
+namespace Aitri.Core.Tests
+{
+    /// <summary>Job-Definitionen (Belegeingang), ihre Ablage unter &lt;Einstellungsort&gt;\Jobs, Vorautorisierung und Zustand.</summary>
+    public class JobStoreTests : IDisposable
+    {
+        readonly TempTree _t = new("aitri-jobs-");
+
+        public void Dispose() => _t.Dispose();
+
+        string JobsDir => _t.P("Jobs");
+
+        static InboxJob Inbox(string name) => new() { Name = name, InputDir = Path.Combine("Daten", "Scan"), ArchiveRoot = Path.Combine("Daten", "Archiv") };
+
+        static string Json(JobDefinition j) => JsonSerializer.Serialize(j, JobStore.Json);
+
+        // ---- Vorgaben ----
+
+        [Fact]
+        public void InboxJob_Defaults_FromSpec()
+        {
+            var j = new InboxJob { InputDir = Path.Combine("Daten", "Scan") };
+            Assert.NotEqual(Guid.Empty, j.Id);
+            Assert.NotEqual(j.Id, new InboxJob().Id);
+            Assert.Equal("", j.Name);
+            // Ordner: leer = Unterordner des Eingangs
+            Assert.Equal("", j.TransferDir);
+            Assert.Equal("", j.ErrorDir);
+            Assert.Equal("", j.OriginalsDir);
+            Assert.Equal(Path.Combine("Daten", "Scan", "Transfer"), j.TransferPath());
+            Assert.Equal(Path.Combine("Daten", "Scan", "Fehler"), j.ErrorPath());
+            Assert.Equal(Path.Combine("Daten", "Scan", "Originale"), j.OriginalsPath());
+            // eigene Ordner gehen vor
+            var k = new InboxJob { InputDir = "E", TransferDir = "T", ErrorDir = "F", OriginalsDir = "O" };
+            Assert.Equal(("T", "F", "O"), (k.TransferPath(), k.ErrorPath(), k.OriginalsPath()));
+            // Originale 30 Tage
+            Assert.True(j.KeepOriginals);
+            Assert.Equal(30, j.KeepDays);
+            // Zeitplan aus, beim Öffnen prüfen aus
+            Assert.Equal(new Schedule(ScheduleKind.Off), j.Schedule);
+            Assert.False(j.RunOnAppStart);
+            // Texterkennung deu+eng / 300 dpi / drehen an / vorhandene Textebene überspringen an
+            Assert.Equal("deu+eng", j.OcrLanguages);
+            Assert.Equal(300, j.OcrDpi);
+            Assert.True(j.OcrRotate);
+            Assert.True(j.OcrSkipText);
+            // Vorlage, Höchstlänge 90 ohne Endung (gespeichert mit Endung: 94) / 255 ganzer Zielpfad, Text von höchstens 5 Seiten
+            Assert.Equal("{Absender} - {Betreff} - {Datum:yyMMdd}", j.Naming.Template);
+            Assert.Equal("", j.Naming.Hints);
+            Assert.Equal(94, j.Naming.MaxNameLength);
+            Assert.Equal(90, j.Naming.MaxNameLength - ".pdf".Length);
+            Assert.Equal(255, j.MaxPathLength);
+            Assert.Equal(5, j.Naming.MaxPages);
+            Assert.False(j.Naming.ImagesIfNoText);
+            Assert.False(j.SendPageImages);
+            // Ablegen „Vorschlagsliste“, Grenzen 100 MB / 200 Seiten, Wartezeit 10 s, höchstens 30 Beispiele
+            Assert.Equal(FilingMode.ProposalList, j.Filing);
+            Assert.Equal(100, j.MaxMb);
+            Assert.Equal(200, j.MaxPdfPages);
+            Assert.Equal(10, InboxJob.SettleSeconds);
+            Assert.Equal(30, j.MaxExamples);
+            // KI: Standard der Grundlage, keine Vorautorisierung; Archiv ohne Ausschlüsse; eigene Absenderliste; nichts Liegengelassenes
+            Assert.Null(j.Route);
+            Assert.Null(j.Preauth);
+            Assert.Equal("", j.ArchiveRoot);
+            Assert.Empty(j.Excluded);
+            Assert.Null(j.SendersOf);
+            Assert.Null(j.Legacy.Input);
+            Assert.Null(j.Legacy.Transfer);
+            Assert.Null(j.Legacy.Error);
+            Assert.Null(j.Legacy.Originals);
+            // Einstellungen eines Jobs teilen nichts mit einem anderen (eigenes Namensprofil, eigene Liste)
+            Assert.NotSame(j.Naming, new InboxJob().Naming);
+        }
+
+        [Fact]
+        public void InboxJob_SettingsVersion_ChangesOnlyWithNamingInputs()
+        {
+            InboxJob a = Inbox("A");
+            string v = a.SettingsVersion();
+            Assert.Matches("^[0-9a-f]{16}$", v);
+            Assert.Equal(v, Inbox("B").SettingsVersion());   // Name und Id zählen nicht
+
+            // was die Benennung nicht berührt, ändert die Fassung nicht
+            InboxJob same = Inbox("A");
+            same.Schedule = new Schedule(ScheduleKind.EveryMinutes, 15);
+            same.OcrDpi = 400;
+            same.KeepDays = 7;
+            same.Filing = FilingMode.AutoSafe;
+            same.MaxExamples = 10;
+            same.InputDir = "anders";
+            Assert.Equal(v, same.SettingsVersion());
+
+            Action<InboxJob>[] changes =
+            [
+                j => j.Naming.Template = "{Datum:yyMMdd} {Betreff}",
+                j => j.Naming.Hints = "Hinweis",
+                j => j.Naming.MaxNameLength = 80,
+                j => j.MaxPathLength = 200,
+                j => j.ArchiveRoot = "D",
+                j => j.Excluded.Add("_Bilder"),
+                j => j.Route = new KiRoute { ProviderId = "claude" },
+                j => j.Naming.MaxPages = 3,
+                j => j.SendPageImages = true,
+            ];
+            foreach (Action<InboxJob> change in changes)
+            {
+                InboxJob c = Inbox("A");
+                change(c);
+                Assert.NotEqual(v, c.SettingsVersion());
+            }
+            // Route: anderes Modell zählt
+            InboxJob r1 = Inbox("A"), r2 = Inbox("A");
+            r1.Route = new KiRoute { ProviderId = "claude" };
+            r2.Route = new KiRoute { ProviderId = "claude", Model = "claude-sonnet-5-5" };
+            Assert.NotEqual(r1.SettingsVersion(), r2.SettingsVersion());
+        }
+
+        // ---- Ablage ----
+
+        [Fact]
+        public void Store_RoundTrip_Polymorphic()
+        {
+            InboxJob j = Inbox("Belegeingang privat");
+            j.TransferDir = "T";
+            j.ErrorDir = "F";
+            j.OriginalsDir = "O";
+            j.KeepOriginals = false;
+            j.KeepDays = 12;
+            j.Excluded = ["_Bilder", "Alt"];
+            j.OcrLanguages = "deu";
+            j.OcrDpi = 400;
+            j.OcrRotate = false;
+            j.OcrSkipText = false;
+            j.Naming = new NamingProfile { Template = "{Datum:yyMMdd} {Absender}", Hints = "Hinweis", MaxNameLength = 84, MaxPages = 3, ImagesIfNoText = true };
+            j.MaxPathLength = 200;
+            j.Route = new KiRoute { ProviderId = "ollama", Model = "llama3", Effort = "low", AskEveryTime = false };
+            j.SendPageImages = true;
+            j.Filing = FilingMode.AutoSafe;
+            j.MaxMb = 50;
+            j.MaxPdfPages = 80;
+            j.MaxExamples = 12;
+            j.SendersOf = "Belegeingang Firma";
+            j.Legacy = new LegacyDirs { Input = "altE", Transfer = "altT", Error = null, Originals = "altO" };
+            j.Schedule = new Schedule(ScheduleKind.DailyAt, 60, new TimeOnly(7, 30));
+            j.RunOnAppStart = true;
+            j.Preauth = new JobPreauth
+            {
+                Sends = KiData.Content | KiData.Hints | KiData.Names | KiData.FileList | KiData.Images,
+                ProviderId = "ollama",
+                Target = "OpenAiCompatible|http://localhost:11434/v1|local",
+                Model = "llama3",
+                AutoChanges = true,
+                Scheduled = true,
+                ConfirmedUtc = new DateTime(2026, 12, 10, 9, 8, 7, DateTimeKind.Utc),
+            };
+
+            var store = new JobStore(_t.Root);
+            Assert.Null(store.Validate(j, null));
+            store.Save(j, null);
+            string file = Path.Combine(JobsDir, "Belegeingang privat.json");
+            Assert.True(File.Exists(file));
+            Assert.Empty(Directory.GetFiles(JobsDir, "*.tmp"));
+            string text = File.ReadAllText(file);
+            Assert.Contains("\"art\": \"belegeingang\"", text);
+            Assert.Contains("\"AutoSafe\"", text);   // Aufzählungen als Text
+            Assert.Contains("\"DailyAt\"", text);
+
+            JobDefinition loaded = Assert.Single(new JobStore(_t.Root).All());
+            InboxJob back = Assert.IsType<InboxJob>(loaded);
+            Assert.Equal(Json(j), Json(back));
+            Assert.Equal(j.Id, back.Id);
+            Assert.Equal(new TimeOnly(7, 30), back.Schedule.At);
+            Assert.Equal(DateTimeKind.Utc, back.Preauth!.ConfirmedUtc.Kind);
+            Assert.Equal(j.Preauth.Sends, back.Preauth.Sends);
+            Assert.Empty(store.Problems);
+
+            Assert.Equal(j.Id, store.Get("BELEGEINGANG PRIVAT")!.Id);   // ohne Groß-/Kleinschreibung
+            Assert.Null(store.Get("gibt es nicht"));
+            Assert.Equal(Path.Combine(JobsDir, "Belegeingang privat"), store.DirOf("Belegeingang privat"));
+            Assert.ThrowsAny<ArgumentException>(() => store.DirOf(".."));
+            Assert.ThrowsAny<ArgumentException>(() => store.DirOf(Path.Combine("a", "b")));
+
+            // nochmal speichern ersetzt die Datei (gleicher Name)
+            back.KeepDays = 13;
+            store.Save(back, back.Name);
+            Assert.Equal(13, Assert.IsType<InboxJob>(Assert.Single(store.All())).KeepDays);
+        }
+
+        [Fact]
+        public void Store_CorruptFile_ReportedNotTouched()
+        {
+            var store = new JobStore(_t.Root);
+            store.Save(Inbox("Gut"), null);
+            string broken = _t.File("Jobs/Kaputt.json", "{ das ist kein JSON");
+            string noKind = _t.File("Jobs/Ohne Art.json", "{\"Name\":\"Ohne Art\"}");
+            string unknownKind = _t.File("Jobs/Sicherung.json", "{\"art\":\"sicherung\",\"Name\":\"Sicherung\"}");
+            string[] files = [broken, noKind, unknownKind];
+            DateTime stamp = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            foreach (string f in files) File.SetLastWriteTimeUtc(f, stamp);
+            string[] before = files.Select(File.ReadAllText).ToArray();
+
+            JobDefinition good = Assert.Single(store.All());
+            Assert.Equal("Gut", good.Name);
+            Assert.Equal(3, store.Problems.Count);
+            Assert.Contains(store.Problems, p => p.Contains("Kaputt.json"));
+            Assert.Contains(store.Problems, p => p.Contains("Ohne Art.json"));
+            Assert.Contains(store.Problems, p => p.Contains("Sicherung.json"));
+            Assert.Null(store.Get("Kaputt"));
+
+            // der Name einer defekten Datei ist belegt: nie überschreiben, auch nicht beim Umbenennen
+            Assert.NotNull(store.Validate(Inbox("kaputt"), null));
+            Assert.ThrowsAny<ArgumentException>(() => store.Save(Inbox("Kaputt"), null));
+            InboxJob g = Assert.IsType<InboxJob>(store.Get("Gut"));
+            g.Name = "Sicherung";
+            Assert.ThrowsAny<ArgumentException>(() => store.Save(g, "Gut"));
+            // auch wer sie unter ihrem eigenen Namen speichern will, überschreibt sie nicht
+            Assert.Throws<IOException>(() => store.Save(Inbox("Kaputt"), "Kaputt"));
+            // anderes speichern lässt sie in Ruhe
+            g.Name = "Gut";
+            g.KeepDays = 5;
+            store.Save(g, "Gut");
+            store.Save(Inbox("Neu"), null);
+            Assert.Equal(2, store.All().Count);
+
+            Assert.Equal(before, files.Select(File.ReadAllText).ToArray());
+            Assert.All(files, f => Assert.Equal(stamp, File.GetLastWriteTimeUtc(f)));
+        }
+
+        [Fact]
+        public void Store_DuplicateNameIgnoringCase_Rejected()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob a = Inbox("Belegeingang privat");
+            store.Save(a, null);
+
+            Assert.NotNull(store.Validate(Inbox("BELEGEINGANG PRIVAT"), null));
+            Assert.ThrowsAny<ArgumentException>(() => store.Save(Inbox("belegeingang privat"), null));
+            // Umbenennen auf einen vorhandenen Namen
+            InboxJob b = Inbox("Firma");
+            store.Save(b, null);
+            b.Name = "Belegeingang PRIVAT";
+            Assert.NotNull(store.Validate(b, "Firma"));
+            Assert.ThrowsAny<ArgumentException>(() => store.Save(b, "Firma"));
+            // derselbe Job unter seinem Namen (auch anders geschrieben) ist kein Doppel
+            Assert.Null(store.Validate(a, "Belegeingang privat"));
+            Assert.Null(store.Validate(a, "BELEGEINGANG PRIVAT"));
+            // leer und ungültig
+            Assert.NotNull(store.Validate(Inbox(""), null));
+            Assert.NotNull(store.Validate(Inbox("   "), null));
+            Assert.NotNull(store.Validate(Inbox("a:b"), null));
+            Assert.NotNull(store.Validate(Inbox("Beleg."), null));
+            Assert.NotNull(store.Validate(Inbox("CON"), null));
+            Assert.NotNull(store.Validate(Inbox(".."), null));
+            Assert.Null(store.Validate(Inbox("Belege 2026"), null));
+
+            Assert.Equal(new[] { "Belegeingang privat", "Firma" }, store.All().Select(j => j.Name).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void Store_Rename_MovesFileAndFolder_IdKept()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob j = Inbox("Alt");
+            store.Save(j, null);
+            Guid id = j.Id;
+            string oldDir = store.DirOf("Alt");
+            _t.File("Jobs/Alt/Transfer.json", "[]");
+            _t.File("Jobs/Alt/Protokolle/20261210-120000.csv", "x");
+
+            j.Name = "Neu";
+            Assert.Null(store.Validate(j, "Alt"));
+            store.Save(j, "Alt");
+
+            Assert.False(File.Exists(Path.Combine(JobsDir, "Alt.json")));
+            Assert.False(Directory.Exists(oldDir));
+            Assert.True(File.Exists(Path.Combine(JobsDir, "Neu.json")));
+            Assert.True(File.Exists(Path.Combine(store.DirOf("Neu"), "Transfer.json")));
+            Assert.True(File.Exists(Path.Combine(store.DirOf("Neu"), "Protokolle", "20261210-120000.csv")));
+            Assert.Null(store.Get("Alt"));
+            Assert.Equal(id, store.Get("Neu")!.Id);
+            Assert.Equal("Neu", Assert.Single(store.All()).Name);
+
+            // nur Groß-/Kleinschreibung geändert
+            j.Name = "NEU";
+            store.Save(j, "Neu");
+            JobDefinition only = Assert.Single(store.All());
+            Assert.Equal("NEU", only.Name);
+            Assert.Equal(id, only.Id);
+            Assert.Equal(new[] { "NEU" }, Directory.GetDirectories(JobsDir).Select(Path.GetFileName));
+            Assert.Equal(new[] { "NEU.json" }, Directory.GetFiles(JobsDir).Select(Path.GetFileName));
+            Assert.True(File.Exists(Path.Combine(store.DirOf("NEU"), "Transfer.json")));
+
+            // ohne Ordner (noch nie gelaufen): nur die Datei
+            InboxJob k = Inbox("Ohne Ordner");
+            store.Save(k, null);
+            k.Name = "Umbenannt";
+            store.Save(k, "Ohne Ordner");
+            Assert.Equal(k.Id, store.Get("Umbenannt")!.Id);
+            Assert.False(Directory.Exists(store.DirOf("Umbenannt")));
+        }
+
+        [Fact]
+        public void Store_Rename_WhileRunLockHeld_Throws()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob j = Inbox("Alt");
+            store.Save(j, null);
+            _t.File("Jobs/Alt/Transfer.json", "[]");
+
+            using (IDisposable? run = RunLock.TryAcquire(store.DirOf("Alt")))
+            {
+                Assert.NotNull(run);
+                j.Name = "Neu";
+                Assert.Throws<IOException>(() => store.Save(j, "Alt"));
+                // nichts geändert
+                Assert.True(File.Exists(Path.Combine(JobsDir, "Alt.json")));
+                Assert.False(File.Exists(Path.Combine(JobsDir, "Neu.json")));
+                Assert.True(File.Exists(Path.Combine(store.DirOf("Alt"), "Transfer.json")));
+                Assert.False(Directory.Exists(store.DirOf("Neu")));
+                Assert.Equal("Alt", Assert.Single(store.All()).Name);
+                // Einstellungen ändern ohne Umbenennen geht während eines Laufs (gilt ab dem nächsten)
+                j.Name = "Alt";
+                j.KeepDays = 3;
+                store.Save(j, "Alt");
+            }
+            j.Name = "Neu";
+            store.Save(j, "Alt");
+            Assert.Equal(3, Assert.IsType<InboxJob>(store.Get("Neu")).KeepDays);
+        }
+
+        [Fact]
+        public void Store_NoSaveWhileCanSaveFalse()
+        {
+            var place = new SettingsPlace(_t.Root, false, false, null);
+            var store = new JobStore(place);
+            store.Save(Inbox("Belege"), null);
+            Assert.False(Directory.Exists(JobsDir));
+            Assert.Empty(store.All());
+
+            // vorhandener Job: weder ändern noch umbenennen
+            InboxJob j = Inbox("Da");
+            new JobStore(_t.Root).Save(j, null);
+            _t.File("Jobs/Da/Transfer.json", "[]");
+            string before = File.ReadAllText(Path.Combine(JobsDir, "Da.json"));
+            j.KeepDays = 1;
+            store.Save(j, "Da");
+            j.Name = "Weg";
+            store.Save(j, "Da");
+            Assert.Equal(before, File.ReadAllText(Path.Combine(JobsDir, "Da.json")));
+            Assert.False(File.Exists(Path.Combine(JobsDir, "Weg.json")));
+            Assert.True(Directory.Exists(store.DirOf("Da")));
+            Assert.Equal("Da", Assert.Single(store.All()).Name);
+        }
+
+        [Fact]
+        public void Store_DuplicateId_SecondReported()
+        {
+            // von Hand kopierte Datei: gleiche Kennung – sonst gälte die Zustimmung des einen Jobs auch für den anderen
+            var store = new JobStore(_t.Root);
+            store.Save(Inbox("A"), null);
+            File.Copy(Path.Combine(JobsDir, "A.json"), Path.Combine(JobsDir, "B.json"));
+            Assert.Equal("A", Assert.Single(store.All()).Name);
+            Assert.Contains(store.Problems, p => p.Contains("B.json"));
+        }
+
+        [Fact]
+        public void Status_RoundTrip_Update_Defaults()
+        {
+            string jobDir = _t.P("Jobs/Belege");
+            JobStatus s = JobStatus.Load(jobDir);   // fehlt: Vorgaben, kein Ordner angelegt
+            Assert.Null(s.LastRunUtc);
+            Assert.True(s.Notified);
+            Assert.Empty(s.OriginalsToDelete);
+            Assert.False(Directory.Exists(jobDir));
+
+            s.LastRunUtc = new DateTime(2026, 12, 10, 8, 0, 0, DateTimeKind.Utc);
+            s.LastOutcome = "Done";
+            s.LastSummary = "3 Belege warten";
+            s.Pending = 3;
+            s.Errors = 1;
+            s.Notified = false;
+            s.OriginalsToDelete.Add("Scan 1.pdf");
+            s.Save(jobDir);
+            Assert.True(File.Exists(Path.Combine(jobDir, "Zustand.json")));
+
+            JobStatus back = JobStatus.Load(jobDir);
+            Assert.Equal(s.LastRunUtc, back.LastRunUtc);
+            Assert.Equal(DateTimeKind.Utc, back.LastRunUtc!.Value.Kind);
+            Assert.Equal(("Done", "3 Belege warten", 3, 1, false), (back.LastOutcome, back.LastSummary, back.Pending, back.Errors, back.Notified));
+            Assert.Equal(new[] { "Scan 1.pdf" }, back.OriginalsToDelete);
+
+            // ändern über die Sperre, auf dem frisch gelesenen Stand
+            JobStatus.Update(jobDir, x => x.Notified = true);
+            JobStatus after = JobStatus.Load(jobDir);
+            Assert.True(after.Notified);
+            Assert.Equal(3, after.Pending);
+
+            File.WriteAllText(Path.Combine(jobDir, "Zustand.json"), "{ kaputt");
+            Assert.Equal(0, JobStatus.Load(jobDir).Pending);
+        }
+
+        // ---- Vorautorisierung ----
+
+        static KiSettings Ki() => new()
+        {
+            Providers =
+            [
+                new KiProviderConfig { Id = "claude", Name = "Claude", Kind = KiProviderKind.Anthropic, BaseUrl = "https://api.anthropic.com" },
+                new KiProviderConfig { Id = "ollama", Name = "Ollama", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "http://localhost:11434/v1", IsLocal = true, DefaultModel = "llama3" },
+            ],
+        };
+
+        static InboxJob RoutedJob(string provider = "claude")
+        {
+            InboxJob j = Inbox("Belege");
+            j.Route = new KiRoute { ProviderId = provider };
+            return j;
+        }
+
+        static void Confirm(JobDefinition j, KiSettings ki)
+        {
+            j.Preauth = j.Needs(ki);
+            j.Preauth.ConfirmedUtc = new DateTime(2026, 12, 10, 9, 0, 0, DateTimeKind.Utc);
+        }
+
+        [Fact]
+        public void Needs_InboxJob_SendsProviderTargetModel()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            JobPreauth n = j.Needs(ki);
+            Assert.Equal(KiData.Content | KiData.Hints | KiData.Names | KiData.FileList, n.Sends);
+            Assert.Equal("claude", n.ProviderId);
+            Assert.Equal(ki.Providers[0].TargetKey(), n.Target);
+            Assert.Equal("claude-opus-5-5", n.Model);   // Standard der Grundlage
+            Assert.False(n.AutoChanges);
+            Assert.False(n.Scheduled);
+
+            j.SendPageImages = true;
+            j.Filing = FilingMode.AutoSafe;
+            j.RunOnAppStart = true;
+            j.Route = new KiRoute { ProviderId = "ollama" };
+            n = j.Needs(ki);
+            Assert.Equal(KiData.Content | KiData.Hints | KiData.Names | KiData.FileList | KiData.Images, n.Sends);
+            Assert.Equal(("ollama", "llama3", true, true), (n.ProviderId, n.Model, n.AutoChanges, n.Scheduled));
+            j.RunOnAppStart = false;
+            j.Schedule = new Schedule(ScheduleKind.AtLogon);
+            Assert.True(j.Needs(ki).Scheduled);
+            j.Route.Model = "qwen3";
+            Assert.Equal("qwen3", j.Needs(ki).Model);
+        }
+
+        [Fact]
+        public void Preauth_NoProvider_NotCovered()
+        {
+            KiSettings ki = Ki();
+            // ohne eigene Route und ohne Route der Funktion in ki.json: kein Anbieter, nichts abgedeckt
+            InboxJob j = Inbox("Belege");
+            Assert.Equal("", j.Needs(ki).ProviderId);
+            Confirm(j, ki);
+            Assert.False(j.PreauthCovers(ki));
+            // Route auf einen Anbieter, den es nicht (mehr) gibt
+            j = RoutedJob("weg");
+            Assert.Equal("", j.Needs(ki).ProviderId);
+            Confirm(j, ki);
+            Assert.False(j.PreauthCovers(ki));
+            // ohne Vorautorisierung nie
+            j = RoutedJob();
+            Assert.False(j.PreauthCovers(ki));
+        }
+
+        [Fact]
+        public void Preauth_MoreData_NotCovered()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            Confirm(j, ki);
+            Assert.True(j.PreauthCovers(ki));
+            j.SendPageImages = true;   // Seitenbilder statt nur Text
+            Assert.False(j.PreauthCovers(ki));
+        }
+
+        [Fact]
+        public void Preauth_OtherProvider_NotCovered()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            Confirm(j, ki);
+            j.Route!.ProviderId = "ollama";
+            Assert.False(j.PreauthCovers(ki));
+            // gleicher Anbieter, anderes Modell
+            j.Route.ProviderId = "claude";
+            Assert.True(j.PreauthCovers(ki));
+            j.Route.Model = "claude-sonnet-5-5";
+            Assert.False(j.PreauthCovers(ki));
+        }
+
+        [Fact]
+        public void Preauth_AutoOrScheduleOn_NeedsConfirmation()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            Confirm(j, ki);
+            Assert.True(j.PreauthCovers(ki));
+
+            j.Filing = FilingMode.AutoSafe;
+            Assert.False(j.PreauthCovers(ki));
+            j.Filing = FilingMode.ProposalList;
+            foreach (ScheduleKind kind in new[] { ScheduleKind.EveryMinutes, ScheduleKind.DailyAt, ScheduleKind.AtLogon })
+            {
+                j.Schedule = new Schedule(kind);
+                Assert.False(j.PreauthCovers(ki));
+            }
+            j.Schedule = new Schedule(ScheduleKind.Off);
+            j.RunOnAppStart = true;
+            Assert.False(j.PreauthCovers(ki));
+
+            // bestätigt mit Automatik und Zeitplan: deckt beides ab
+            j.Filing = FilingMode.AutoSafe;
+            j.Schedule = new Schedule(ScheduleKind.EveryMinutes, 30);
+            Confirm(j, ki);
+            Assert.True(j.PreauthCovers(ki));
+        }
+
+        [Fact]
+        public void Preauth_LessData_StillCovered()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            j.SendPageImages = true;
+            j.Filing = FilingMode.AutoSafe;
+            j.Schedule = new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(7, 0));
+            Confirm(j, ki);
+            Assert.True(j.PreauthCovers(ki));
+
+            j.SendPageImages = false;   // nur noch Text
+            Assert.True(j.PreauthCovers(ki));
+            j.Filing = FilingMode.ProposalList;
+            Assert.True(j.PreauthCovers(ki));
+            j.Schedule = new Schedule(ScheduleKind.Off);
+            Assert.True(j.PreauthCovers(ki));
+        }
+
+        [Fact]
+        public void Preauth_AskEveryTimeRoute_NeverCovered()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            j.Route!.AskEveryTime = true;
+            Confirm(j, ki);
+            Assert.Equal(KiData.Content | KiData.Hints | KiData.Names | KiData.FileList, j.Preauth!.Sends);
+            Assert.False(j.PreauthCovers(ki));
+            j.Preauth.Sends = (KiData)0xFF;
+            j.Preauth.AutoChanges = true;
+            j.Preauth.Scheduled = true;
+            Assert.False(j.PreauthCovers(ki));
+            j.Route.AskEveryTime = false;
+            Assert.True(j.PreauthCovers(ki));
+        }
+
+        [Fact]
+        public void Preauth_ProviderTargetChanged_NotCovered()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = RoutedJob();
+            Confirm(j, ki);
+            // gleiche Anbieter-Id, andere Adresse
+            ki.Providers[0].BaseUrl = "https://proxy.example.com/v1";
+            Assert.False(j.PreauthCovers(ki));
+            // nur anders geschrieben: dasselbe Ziel
+            ki.Providers[0].BaseUrl = "HTTPS://api.anthropic.com/";
+            Assert.True(j.PreauthCovers(ki));
+            // andere Art bei gleicher Adresse
+            ki.Providers[0].Kind = KiProviderKind.OpenAiCompatible;
+            ki.Providers[0].DefaultModel = "claude-opus-5-5";
+            Assert.False(j.PreauthCovers(ki));
+
+            // lokaler Anbieter verliert „lokal“
+            InboxJob l = RoutedJob("ollama");
+            Confirm(l, ki);
+            Assert.True(l.PreauthCovers(ki));
+            ki.Providers[1].IsLocal = false;
+            Assert.False(l.PreauthCovers(ki));
+            // eine ältere Vorautorisierung ohne Ziel deckt nichts ab
+            ki.Providers[1].IsLocal = true;
+            l.Preauth!.Target = "";
+            Assert.False(l.PreauthCovers(ki));
+        }
+    }
+}

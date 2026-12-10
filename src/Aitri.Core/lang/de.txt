@@ -1089,3 +1089,15 @@
 1108	_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz
 1109	Angehalten nach {0} von {1}: {2}
 1110	Zeichen ersetzt
+1111	Der Ordner der Jobs ist nicht lesbar: {0}
+1112	Die Job-Datei {0} hat keinen gültigen Namen und wird nicht geladen.
+1113	Die Job-Datei {0} ist nicht lesbar: {1}
+1114	Die Job-Datei {0} ist beschädigt und wird nicht geladen: {1}
+1115	Die Job-Datei {0} hat dieselbe Kennung wie der Job „{1}“ und wird nicht geladen.
+1116	„{0}“ ist als Name eines Jobs nicht möglich.
+1117	Bitte einen Namen für den Job eingeben.
+1118	„{0}“ ist als Name eines Jobs nicht möglich – zum Beispiel „{1}“ ginge.
+1119	Es gibt schon einen Job „{0}“.
+1120	Der Job „{0}“ läuft gerade – umbenennen geht erst nach dem Lauf.
+1121	Der Ordner des Jobs „{0}“ ließ sich nicht umbenennen: {1}
+1122	Die Job-Datei {0} ist beschädigt und wird nicht überschrieben.
