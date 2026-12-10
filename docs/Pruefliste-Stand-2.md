@@ -42,6 +42,8 @@ Jede Operationsart einmal ausführen, dann **Strg+Z** (Rückfrage, Eingabe), dan
 - [ ] **Nach fremder Änderung** – jeweils danach Strg+Z: Rückfrage „Lässt sich nicht rückgängig machen“ mit Grund, **nichts** wird
       zurückgenommen:
   - [ ] die Kopie im Editor geändert und gespeichert („Seither verändert“),
+  - [ ] einen **Ordner** kopiert, darin in einem Unterordner eine Datei im Editor geändert (bzw. eine neue Datei angelegt) – „Seither
+        verändert“ beim Ordner, nichts landet im Papierkorb; ebenso nach Verschieben eines Ordners (F6) und Arbeiten darin,
   - [ ] die umbenannte Datei im Explorer nochmals umbenannt oder gelöscht („Nicht mehr vorhanden“),
   - [ ] am alten Ort inzwischen eine Datei gleichen Namens angelegt („Ursprungsort ist belegt“),
   - [ ] nach F8 den Papierkorb geleert („Nicht mehr im Papierkorb“).
@@ -214,6 +216,11 @@ $bmp.Save("$PWD\gross.png"); $bmp.Save("$PWD\gross.jpg", [Drawing.Imaging.ImageF
 Zur Kenntnis, kein Fehler dieses Stands:
 
 - Wird beim Verschieben ein neuer Zielordner angelegt, bleibt er nach dem Rückgängigmachen leer stehen.
+- Rückgängig erkennt Änderungen in einem kopierten, angelegten oder verschobenen Ordner an Zahl der Dateien und Unterordner,
+  Gesamtgröße und jüngster Änderungszeit (auf 2 s genau). Eine Änderung, die all das gleich lässt (z. B. eine Datei durch eine gleich
+  große mit alter Änderungszeit ersetzt), bleibt unbemerkt. Bei sehr großen Ordnern dauern Aufzeichnen und Vorprüfung entsprechend
+  länger (der ganze Baum wird gelesen). Aktionen, die vor dieser Prüfung aufgezeichnet wurden, prüfen nur den Ordner selbst; die
+  Rückfrage nennt dann die Zahl der Einträge, die mit in den Papierkorb wandern.
 - Im Mehrfach-Umbenennen gelten Namen, die nur aus Punkt und Endung bestehen (z. B. `.env`), als leer – außer der Eintrag hieß schon so.
 - Palette in Alltagssprache: „größer als“ wird als „mindestens“ umgesetzt (die Vorschau zeigt ≥). Filter und Markierungen eines Plans
   werden vor der Rückfrage zu einem Befehl gesetzt und bleiben bei „Nein“ stehen (Esc bzw. Strg+Umschalt+A heben sie auf).

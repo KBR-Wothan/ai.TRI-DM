@@ -431,6 +431,164 @@ namespace Aitri.Core.Tests
             Assert.Null(e.J.LatestOpen());
         }
 
+        // ---------- Ordnerinhalt (R39) ----------
+
+        /// <summary>Kopiert quelle/Baum (3 Dateien mit 1, 2 und 3 Byte, die Unterordner sub und sub/tief) nach ziel und liefert die Aktion.</summary>
+        static async Task<UndoAction> CopyTree(Env e)
+        {
+            e.T.File("quelle/Baum/a.txt", "a");
+            e.T.File("quelle/Baum/sub/b.txt", "bb");
+            e.T.File("quelle/Baum/sub/tief/c.txt", "ccc");
+            e.T.Dir("ziel");
+            Job copy = await Run(new CopyJob(e.P, Req([e.T.P("quelle/Baum")], e.T.P("ziel")), e.J));
+            Assert.Equal(JobState.Done, copy.State);
+            return e.Latest;
+        }
+
+        /// <summary>Änderungen tief in einem Ordner, die seinen eigenen Stempel (Größe, Änderungszeit des Ordners) nicht ändern.</summary>
+        static void ChangeInside(string root, string change)
+        {
+            string b = Path.Combine(root, "sub", "b.txt"), tief = Path.Combine(root, "sub", "tief");
+            switch (change)
+            {
+                case "bearbeitet": File.AppendAllText(b, " bearbeitet"); break;
+                case "hinzugefügt": File.WriteAllText(Path.Combine(tief, "neu.txt"), "neu"); break;
+                case "gelöscht": File.Delete(Path.Combine(tief, "c.txt")); break;
+                case "neuer Ordner": Directory.CreateDirectory(Path.Combine(tief, "leer")); break;
+                case "gleich groß, später":
+                    File.WriteAllText(b, "xx");
+                    File.SetLastWriteTimeUtc(b, DateTime.UtcNow.AddHours(1));
+                    break;
+                case "umbenannt": File.Move(Path.Combine(tief, "c.txt"), Path.Combine(tief, "d.txt")); Directory.SetLastWriteTimeUtc(tief, DateTime.UtcNow.AddHours(1)); break;
+                default: throw new ArgumentOutOfRangeException(nameof(change), change, null);
+            }
+        }
+
+        /// <summary>
+        /// Kopierter Ordner, darin tief etwas geändert: sein eigener Stempel bemerkt das nicht, die Baum-Zusammenfassung des Schritts schon –
+        /// Vorprüfung und Auftrag lehnen ab, nichts kommt in den Papierkorb, die Aktion bleibt offen.
+        /// </summary>
+        [Theory]
+        [InlineData("bearbeitet")]
+        [InlineData("hinzugefügt")]
+        [InlineData("gelöscht")]
+        [InlineData("neuer Ordner")]
+        [InlineData("gleich groß, später")]
+        [InlineData("umbenannt")]
+        public async Task CopiedFolder_ChangedDeepInside_Rejected_NothingRecycled(string change)
+        {
+            using var e = new Env();
+            UndoAction act = await CopyTree(e);
+            string folder = e.T.P("ziel/Baum");
+            UndoStep step = Assert.Single(act.Steps);
+            Assert.Equal(UndoStepKind.Copied, step.Kind);
+            ChangeInside(folder, change);
+            Assert.True(step.Stamp!.Matches(FileStamp.From(Fs.Stat(folder)!)));             // der Ordner selbst sieht unverändert aus
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            Assert.Equal(L.T("Seither verändert") + ": " + folder, Assert.Single(c.Problems));
+
+            string[] ziel = TempTree.Snapshot(e.T.P("ziel"));
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.Contains(job.Issues, i => i.Path == folder && i.Message == L.T("Seither verändert"));
+            Assert.Empty(e.Bin.Recycled);
+            Assert.Equal(ziel, TempTree.Snapshot(e.T.P("ziel")));
+            Assert.Equal(act.Id, e.Latest.Id);
+        }
+
+        /// <summary>Unverändert: die Zusammenfassung ist aufgezeichnet (3 Dateien, 2 Ordner, 6 Byte), die Rücknahme geht ohne Hinweis.</summary>
+        [Fact]
+        public async Task CopiedFolder_Unchanged_TreeRecorded_Undone()
+        {
+            using var e = new Env();
+            UndoAction act = await CopyTree(e);
+            string folder = e.T.P("ziel/Baum");
+            TreeStamp tree = Assert.Single(act.Steps).Tree!;
+            Assert.Equal((3L, 2L, 6L), (tree.Files, tree.Dirs, tree.Bytes));
+            Assert.True(tree.NewestUtc >= File.GetLastWriteTimeUtc(e.T.P("ziel/Baum/sub/tief/c.txt")));
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.True(c.CanUndo, string.Join(" | ", c.Problems));
+            Assert.Empty(c.Notes);
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(new[] { folder }, e.Bin.Items);
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
+        }
+
+        /// <summary>Kopieren in einen noch nicht vorhandenen Zielordner (ein Schritt „Created“ für ihn): eine Änderung darin wird ebenso bemerkt.</summary>
+        [Fact]
+        public async Task CreatedTargetFolder_ChangedInside_Rejected()
+        {
+            using var e = new Env();
+            string a = e.T.File("quelle/a.txt", "a");
+            await Run(new CopyJob(e.P, Req([a], e.T.P("kopie/neu/tief")), e.J));
+            UndoAction act = e.Latest;
+            UndoStep step = Assert.Single(act.Steps);
+            Assert.Equal(UndoStepKind.Created, step.Kind);
+            Assert.Equal((1L, 2L, 1L), (step.Tree!.Files, step.Tree.Dirs, step.Tree.Bytes));
+            Assert.True(UndoPlanner.Check(e.P, act).CanUndo);
+
+            File.WriteAllText(e.T.P("kopie/neu/tief/eigene Arbeit.txt"), "nicht verlieren");
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            Assert.Equal(L.T("Seither verändert") + ": " + e.T.P("kopie"), Assert.Single(c.Problems));
+        }
+
+        /// <summary>
+        /// Verschobener Ordner (selbes Laufwerk), danach darin gearbeitet: die Rücknahme verschöbe die neue Arbeit mit an den alten Ort – wie bei
+        /// einer bearbeiteten Datei wird abgelehnt, nichts bewegt.
+        /// </summary>
+        [Fact]
+        public async Task MovedFolder_ChangedInside_Rejected_NothingMoved()
+        {
+            using var e = new Env();
+            e.T.File("quelle/Ordner/a.txt", "a");
+            e.T.File("quelle/Ordner/sub/b.txt", "bb");
+            e.T.Dir("ziel");
+            await Run(new MoveJob(e.P, Req([e.T.P("quelle/Ordner")], e.T.P("ziel"), move: true), e.J));
+            UndoAction act = e.Latest;
+            UndoStep step = Assert.Single(act.Steps);
+            Assert.Equal(UndoStepKind.Moved, step.Kind);
+            Assert.Equal((2L, 1L, 3L), (step.Tree!.Files, step.Tree.Dirs, step.Tree.Bytes));
+            Assert.True(UndoPlanner.Check(e.P, act).CanUndo);
+
+            string folder = e.T.P("ziel/Ordner");
+            File.WriteAllText(e.T.P("ziel/Ordner/sub/neu.txt"), "neu");
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.False(c.CanUndo);
+            Assert.Equal(L.T("Seither verändert") + ": " + folder, Assert.Single(c.Problems));
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.True(File.Exists(e.T.P("ziel/Ordner/sub/neu.txt")));
+            Assert.False(Directory.Exists(e.T.P("quelle/Ordner")));
+        }
+
+        /// <summary>
+        /// Ein Ordner-Schritt ohne Zusammenfassung (geschrieben von 0.2.0): Verhalten wie bisher (sein eigener Stempel zählt), aber die
+        /// Rückfrage sagt ehrlich, wie viele Einträge mit ihm in den Papierkorb wandern.
+        /// </summary>
+        [Fact]
+        public async Task OldFolderStep_WithoutTree_CanUndo_NoteNamesEntries()
+        {
+            using var e = new Env();
+            UndoAction act = await CopyTree(e);
+            string folder = e.T.P("ziel/Baum");
+            UndoAction old = act with { Steps = act.Steps.Select(s => s with { Tree = null }).ToArray() };
+            File.AppendAllText(e.T.P("ziel/Baum/sub/b.txt"), " bearbeitet");                // ohne Zusammenfassung nicht erkennbar
+
+            UndoCheck c = UndoPlanner.Check(e.P, old);
+            Assert.True(c.CanUndo, string.Join(" | ", c.Problems));
+            Assert.Equal(L.F("Ordner „{0}“ mit {1} Einträgen wandert in den Papierkorb.", folder, 5), Assert.Single(c.Notes));
+
+            // ein Eintrag: Einzahl
+            Directory.Delete(e.T.P("ziel/Baum/sub"), recursive: true);
+            Directory.SetLastWriteTimeUtc(folder, act.Steps[0].Stamp!.ModifiedUtc);
+            Assert.Equal(L.F("Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.", folder), Assert.Single(UndoPlanner.Check(e.P, old).Notes));
+        }
+
         // ---------- Befehle ----------
 
         /// <summary>Befehlsumgebung mit Journal (oder ohne), Warteschlange und Ersatz-Oberfläche; links aktiv.</summary>

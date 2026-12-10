@@ -202,6 +202,50 @@ namespace Aitri.Core.Tests
             using (FileLock.Acquire(p, TimeSpan.FromSeconds(1))) { }   // nach Freigabe wieder erhältlich
         }
 
+        /// <summary>
+        /// Die Baum-Zusammenfassung eines Ordners (R39) wird mitgeschrieben und gelesen; bei Schritten ohne sie (Dateien) steht sie gar nicht
+        /// in der Zeile. Zeilen von 0.2.0 ohne das Feld bleiben lesbar (Tree = null).
+        /// </summary>
+        [Fact]
+        public void Tree_RoundTrips_OmittedWhenNull_OldLineReadable()
+        {
+            var t = new DateTime(2026, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+            var tree = new TreeStamp(3, 2, 6, t);
+            var j = new UndoJournal(_dir);
+            j.Append(new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "Ordner", "user", new[]
+            {
+                new UndoStep(UndoStepKind.Copied, "q", "z", new FileStamp(0, t, true), null, tree),
+                new UndoStep(UndoStepKind.Copied, "q.txt", "z.txt", new FileStamp(1, t, false)),
+            }));
+            var steps = j.Recent()[0].Action.Steps;
+            Assert.Equal(tree, steps[0].Tree);
+            Assert.Null(steps[1].Tree);
+            string line = File.ReadAllLines(File_).Single();
+            Assert.Equal(1, line.Split("\"Tree\"").Length - 1);                  // nur beim Ordner
+
+            // so schrieb 0.2.0 einen kopierten Ordner (ohne „Tree“)
+            var id = Guid.NewGuid();
+            File.AppendAllText(File_, "{\"Id\":\"" + id + "\",\"TimeUtc\":\"2026-12-01T10:00:00Z\",\"Title\":\"Kopieren nach z\",\"Origin\":\"user\","
+                + "\"Steps\":[{\"Kind\":\"Copied\",\"From\":\"q\",\"To\":\"z\",\"Stamp\":{\"Size\":0,\"ModifiedUtc\":\"2026-12-01T10:00:00Z\",\"IsDir\":true},"
+                + "\"RecycledUtc\":null}]}\n");
+            UndoAction old = new UndoJournal(_dir).Recent()[0].Action;
+            Assert.Equal(id, old.Id);
+            Assert.Null(Assert.Single(old.Steps).Tree);
+        }
+
+        [Fact]
+        public void TreeStamp_Matches_CountsSizeAndTime()
+        {
+            var t = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var s = new TreeStamp(3, 2, 6, t);
+            Assert.True(s.Matches(new TreeStamp(3, 2, 6, t.AddSeconds(2))));
+            Assert.False(s.Matches(new TreeStamp(3, 2, 6, t.AddSeconds(3))));
+            Assert.False(s.Matches(new TreeStamp(4, 2, 6, t)));
+            Assert.False(s.Matches(new TreeStamp(3, 3, 6, t)));
+            Assert.False(s.Matches(new TreeStamp(3, 2, 7, t)));
+            Assert.Equal(5, s.Entries);
+        }
+
         [Fact]
         public void FileStamp_Matches_SizeTimeAndKind()
         {

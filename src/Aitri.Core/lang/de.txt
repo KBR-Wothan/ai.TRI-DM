@@ -1082,3 +1082,5 @@
 1097	Die Datei lässt sich nicht lesen: zu groß, zu aufwendig oder beschädigt.
 1098	Bisheriger Name
 1099	→ Neuer Name
+1100	Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.
+1101	Ordner „{0}“ mit {1} Einträgen wandert in den Papierkorb.
