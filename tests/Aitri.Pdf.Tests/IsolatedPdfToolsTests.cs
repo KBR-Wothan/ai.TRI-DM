@@ -140,7 +140,9 @@ namespace Aitri.Pdf.Tests
             var (program, arguments, limits) = Assert.Single(launcher.Starts);
             Assert.Equal("aitri-pdftool.exe", program);
             Assert.Empty(arguments);
-            Assert.Equal(IsolatedPdfTools.DefaultMemoryLimit, limits.MaxMemoryBytes);
+            // abgeschottet, Zeitgrenze im Launcher, ohne Arbeitsordner (die PDF kommt als Bytes)
+            Assert.Equal(new ProcessLimits(IsolatedPdfTools.DefaultMemoryLimit, IsolatedPdfTools.DefaultInspectTimeLimit, Sandboxed: true, WorkDir: null),
+                limits);
             byte[] request = Assert.Single(launcher.Processes).Received.ToArray();
             Assert.True(Contains(request, pdf), "die Bytes der PDF stehen im Auftrag");
             foreach (string s in new[] { path, "scan-0815", "Eingang" })

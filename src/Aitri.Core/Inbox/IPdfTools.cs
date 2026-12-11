@@ -79,8 +79,10 @@ namespace Aitri
         Task<IReadOnlyList<byte[]>> RenderPagesPngAsync(string path, int maxPages, int dpi, int maxSide, CancellationToken ct);
 
         /// <summary>
-        /// Null, wenn das PDF-Hilfsprogramm und Tesseract mit den Sprachen <c>deu</c>, <c>eng</c> und <c>osd</c> bereitliegen; sonst die
-        /// Meldung für den Nutzer, was fehlt. Prüft nur, ob die Dateien da sind (schnell, startet nichts).
+        /// Null, wenn das PDF-Hilfsprogramm und Tesseract mit den Sprachen <c>deu</c>, <c>eng</c> und <c>osd</c> bereitliegen und Tesseract
+        /// die Sprachdaten vom Arbeitsordner aus öffnen kann (der Pfad dorthin muss in der ANSI-Codepage darstellbar sein); sonst die Meldung
+        /// für den Nutzer, was fehlt bzw. was zu tun ist. Prüft nur Dateien und Pfade (legt dafür kurz einen leeren Arbeitsordner an und
+        /// löscht ihn wieder), startet nichts.
         /// </summary>
         string? Unavailable();
     }

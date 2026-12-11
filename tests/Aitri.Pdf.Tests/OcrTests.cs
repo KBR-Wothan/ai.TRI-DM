@@ -24,7 +24,7 @@ namespace Aitri.Pdf.Tests
     {
         readonly string _dir = Path.Combine(Path.GetTempPath(), "aitri-ocrtest-" + Guid.NewGuid().ToString("N"));
 
-        /// <summary>Hier legt die Texterkennung ihre Arbeitsordner an (Testhaken <c>WorkRoot</c>); danach muss er leer sein.</summary>
+        /// <summary>Hier legt der Launcher die Arbeitsordner der Texterkennung an (<see cref="Launcher"/>); danach muss er leer sein.</summary>
         readonly string _work;
 
         public OcrTests()
@@ -49,10 +49,12 @@ namespace Aitri.Pdf.Tests
         static OcrOptions Options(bool autoRotate = true, bool skipIfText = true, TimeSpan? timeout = null)
             => new(@"deu+eng", TestPdfs.OcrDpi, autoRotate, skipIfText, timeout ?? OcrOptions.DefaultPageTimeout);
 
+        /// <summary>Der echte Launcher mit den Arbeitsordnern unter <see cref="_work"/>.</summary>
+        WinProcessLauncher Launcher() => new(_work);
+
         IsolatedPdfTools Tools(IProcessLauncher? launcher = null, string? program = null, string? tesseractDir = null, Action<int>? started = null)
-            => new(launcher ?? new WinProcessLauncher(), new WinFileSystem(), program ?? HelperProgram, tesseractDir ?? TesseractDir)
+            => new(launcher ?? Launcher(), new WinFileSystem(), program ?? HelperProgram, tesseractDir ?? TesseractDir)
             {
-                WorkRoot = _work,
                 Started = started,
             };
 
@@ -189,7 +191,7 @@ namespace Aitri.Pdf.Tests
         public async Task ExistingText_Skipped_ByteEqual()
         {
             byte[] pdf = TestPdfs.Text(2);
-            var launcher = new RecordingLauncher(new WinProcessLauncher());
+            var launcher = new RecordingLauncher(Launcher());
 
             (OcrResult r, byte[] target) = await OcrAsync(pdf, Options(), Tools(launcher));
 
@@ -243,7 +245,7 @@ namespace Aitri.Pdf.Tests
         public async Task RightsProtectedWithText_RewrittenWithoutOcr_ProtectionRemoved()
         {
             byte[] pdf = TestPdfs.OwnerOnly();
-            var launcher = new RecordingLauncher(new WinProcessLauncher());
+            var launcher = new RecordingLauncher(Launcher());
 
             (OcrResult r, byte[] target) = await OcrAsync(pdf, Options(), Tools(launcher));
 
@@ -265,7 +267,7 @@ namespace Aitri.Pdf.Tests
         {
             byte[] pdf = withText ? TestPdfs.Signed() : TestPdfs.OcrSignedScan();
             Assert.True(PdfInspector.Inspect(pdf, 10, Ct).Signed);
-            var launcher = new RecordingLauncher(new WinProcessLauncher());
+            var launcher = new RecordingLauncher(Launcher());
 
             (OcrResult r, byte[] target) = await OcrAsync(pdf, Options(skipIfText: false), Tools(launcher));
 
@@ -284,7 +286,7 @@ namespace Aitri.Pdf.Tests
         {
             byte[] pdf = TestPdfs.OcrEInvoice(withText, rightsProtected: false);
             Assert.Equal("factur-x.xml", PdfInspector.Inspect(pdf, 10, Ct).EInvoiceXml);
-            var launcher = new RecordingLauncher(new WinProcessLauncher());
+            var launcher = new RecordingLauncher(Launcher());
 
             (OcrResult r, byte[] target) = await OcrAsync(pdf, Options(skipIfText: false), Tools(launcher));
 
@@ -319,31 +321,40 @@ namespace Aitri.Pdf.Tests
 
         // ---------- Tesseract über den Launcher, Grenzen, Abstürze ----------
 
+        /// <summary>
+        /// Tesseract und der Hilfsprozess laufen über den Launcher: abgeschottet, mit Speicher- und Zeitgrenze im Launcher, die Schritte der
+        /// Texterkennung mit dem Arbeitsordner als Arbeitsverzeichnis. Tesseract bekommt nur Namen relativ dazu, auch die Sprachdaten
+        /// (Ruling R19).
+        /// </summary>
         [Fact]
         public async Task Tesseract_StartedViaLauncher_WithMemoryLimit()
         {
-            var launcher = new RecordingLauncher(new WinProcessLauncher());
+            var launcher = new RecordingLauncher(Launcher());
 
             (OcrResult r, _) = await OcrAsync(TestPdfs.OcrScan(new TestPdfs.ScanSpec(ContentRotation: 180)), Options(), Tools(launcher));
 
             Assert.True(r.OcrDone);
+            string work = Assert.Single(launcher.WorkDirs);
+            Assert.Equal(_work, Path.GetDirectoryName(work));
             List<RecordingLauncher.Start> tesseract = TesseractStarts(launcher);
             Assert.Equal(2, tesseract.Count);   // Lage, dann Erkennung der gedrehten Seite
-            string tessdata = ToolPaths.TessdataIn(TesseractDir);
-            Assert.All(tesseract, s => Assert.Equal(1L << 30, s.Limits.MaxMemoryBytes));
+            string tessdata = Path.GetRelativePath(work, ToolPaths.TessdataIn(TesseractDir));
+            Assert.False(Path.IsPathRooted(tessdata));
+            Assert.All(tesseract, s => Assert.Equal(new ProcessLimits(1L << 30, OcrOptions.DefaultPageTimeout, Sandboxed: true, WorkDir: work), s.Limits));
             Assert.Equal(TesseractRunner.MemoryLimit, tesseract[0].Limits.MaxMemoryBytes);
             Assert.All(tesseract, s => Assert.True(s.Process.InputClosedBeforeWait, "Eingabe sofort geschlossen"));
-            string image = tesseract[0].Arguments[0], outputBase = tesseract[0].Arguments[1];
-            Assert.StartsWith(_work + Path.DirectorySeparatorChar, image);
-            Assert.Equal("p0001.png", Path.GetFileName(image));
-            Assert.Equal(Path.ChangeExtension(image, null), outputBase);
-            Assert.Equal(new[] { image, outputBase, "--psm", "0", "-l", "osd", "--tessdata-dir", tessdata }, tesseract[0].Arguments);
-            Assert.Equal(new[] { image, outputBase, "-l", "deu+eng", "--psm", "3", "--dpi", "200", "--tessdata-dir", tessdata,
+            Assert.Equal(new[] { "p0001.png", "p0001", "--psm", "0", "-l", "osd", "--tessdata-dir", tessdata }, tesseract[0].Arguments);
+            Assert.Equal(new[] { "p0001.png", "p0001", "-l", "deu+eng", "--psm", "3", "--dpi", "200", "--tessdata-dir", tessdata,
                 "-c", "textonly_pdf=1", "-c", "tessedit_create_pdf=1", "-c", "tessedit_create_txt=1" }, tesseract[1].Arguments);
-            // Hilfsprozess: Prüfung, Vorbereitung, Neuzeichnen der gedrehten Seite, Zusammensetzen – jeweils mit seiner Speichergrenze
+            // Hilfsprozess: Prüfung (ohne Arbeitsordner), Vorbereitung, Neuzeichnen der gedrehten Seite, Zusammensetzen – jeweils abgeschottet
+            // mit seiner Speicher- und Zeitgrenze
             List<RecordingLauncher.Start> helper = launcher.Starts.Where(s => s.Program == HelperProgram).ToList();
             Assert.Equal(4, helper.Count);
             Assert.All(helper, s => Assert.Equal(IsolatedPdfTools.DefaultMemoryLimit, s.Limits.MaxMemoryBytes));
+            Assert.All(helper, s => Assert.True(s.Limits.Sandboxed));
+            Assert.All(helper, s => Assert.NotNull(s.Limits.MaxRunTime));
+            Assert.Equal(new string?[] { null, work, work, work }, helper.Select(s => s.Limits.WorkDir));
+            Assert.All(helper, s => Assert.Empty(s.Arguments));
             Assert.Equal(launcher.Starts.Count, tesseract.Count + helper.Count);
         }
 
@@ -372,7 +383,7 @@ namespace Aitri.Pdf.Tests
             string source = Write("scan.pdf", pdf), target = Path.Combine(_dir, "ziel.pdf");
             int helperStarts = 0;
             // Prüfung, Vorbereitung, Zusammensetzen: beim dritten Start kommt von der (echten, vollständigen) Antwort nur der Anfang an
-            var launcher = new RecordingLauncher(new WinProcessLauncher(), (program, p)
+            var launcher = new RecordingLauncher(Launcher(), (program, p)
                 => program == HelperProgram && Interlocked.Increment(ref helperStarts) == 3 ? new TruncatedOutputProcess(p, 5) : p);
 
             var e = await Assert.ThrowsAsync<OcrException>(() => Tools(launcher).MakeSearchableAsync(source, target, Options(autoRotate: false), Ct));
@@ -434,7 +445,7 @@ namespace Aitri.Pdf.Tests
         [Fact]
         public async Task OcrOptions_Invalid_ArgumentException_NothingStarted()
         {
-            var launcher = new RecordingLauncher(new WinProcessLauncher());
+            var launcher = new RecordingLauncher(Launcher());
             string source = Write("scan.pdf", TestPdfs.OcrScan(new TestPdfs.ScanSpec())), target = Path.Combine(_dir, "ziel.pdf");
             foreach (OcrOptions bad in new[]
             {
@@ -528,19 +539,22 @@ namespace Aitri.Pdf.Tests
         [Fact]
         public void Protocol_OcrRequestsRoundTrip()
         {
-            string work = Path.Combine(_dir, "arbeit");
-            var prepare = Read(PdfToolProtocol.PrepareRequest(work, 300, PdfToolProtocol.PageImages.All));
-            Assert.Equal((PdfToolProtocol.Prepare, work, 300, PdfToolProtocol.PageImages.All), (prepare.Command, prepare.WorkDir, prepare.Dpi, prepare.Images));
+            // die Schritte der Texterkennung nennen keinen Ordner: der Hilfsprozess arbeitet in seinem Arbeitsverzeichnis (Ruling R19)
+            var prepare = Read(PdfToolProtocol.PrepareRequest(300, PdfToolProtocol.PageImages.All));
+            Assert.Equal((PdfToolProtocol.Prepare, 300, PdfToolProtocol.PageImages.All), (prepare.Command, prepare.Dpi, prepare.Images));
 
             PdfToolProtocol.PageTurn[] turns = [new(0, 90, 300), new(4, 270, 150)];
-            var render = Read(PdfToolProtocol.RenderRequest(work, turns));
+            var render = Read(PdfToolProtocol.RenderRequest(turns));
             Assert.Equal(PdfToolProtocol.Render, render.Command);
             Assert.Equal(turns, render.Turns);
 
             PdfToolProtocol.GraftPage[] pages = [new(0, true), new(180, false), new(90, true)];
-            var graft = Read(PdfToolProtocol.GraftRequest(work, pages));
+            var graft = Read(PdfToolProtocol.GraftRequest(pages));
             Assert.Equal(PdfToolProtocol.Graft, graft.Command);
             Assert.Equal(pages, graft.Pages);
+            foreach (var parts in new[] { PdfToolProtocol.PrepareRequest(300, PdfToolProtocol.PageImages.All), PdfToolProtocol.RenderRequest(turns),
+                PdfToolProtocol.GraftRequest(pages) })
+                Assert.True(parts.Sum(p => p.Length) < 64, "kleiner Auftrag ohne Pfad");
 
             byte[] pdf = TestPdfs.Text(1);
             var images = Read(PdfToolProtocol.ImagesRequest(pdf, 2, 150, 1600));
@@ -550,11 +564,10 @@ namespace Aitri.Pdf.Tests
             // ungültige Werte: kein Auftrag
             foreach (IReadOnlyList<ReadOnlyMemory<byte>> bad in new[]
             {
-                PdfToolProtocol.RenderRequest(work, [new(0, 45, 300)]),
-                PdfToolProtocol.GraftRequest(work, [new(30, true)]),
-                PdfToolProtocol.PrepareRequest("", 300, PdfToolProtocol.PageImages.None),
-                PdfToolProtocol.PrepareRequest(work, 5, PdfToolProtocol.PageImages.None),
-                PdfToolProtocol.PrepareRequest("arbeit", 300, PdfToolProtocol.PageImages.None),
+                PdfToolProtocol.RenderRequest([new(0, 45, 300)]),
+                PdfToolProtocol.GraftRequest([new(30, true)]),
+                PdfToolProtocol.PrepareRequest(5, PdfToolProtocol.PageImages.None),
+                PdfToolProtocol.PrepareRequest(300, (PdfToolProtocol.PageImages)7),
             })
             {
                 Assert.Throws<InvalidDataException>(() => Read(bad));

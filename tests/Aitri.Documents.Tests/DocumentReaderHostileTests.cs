@@ -385,8 +385,8 @@ namespace Aitri.Documents.Tests
         [Fact]
         public async Task Pdf_PdfiumMissing_TextRead_ImagesClearError()
         {
-            var reader = new DocumentReader(_fs) { SimulateMissingPdfium = true };
-            Task<DocumentContent> ReadWithout(string path) => reader.ReadAsync(path, 5, IDocumentReader.DefaultMaxChars, true, TestContext.Current.CancellationToken);
+            var reader = new DocumentReader { SimulateMissingPdfium = true };
+            Task<DocumentContent> ReadWithout(string path) => Read(path, reader: reader);
 
             // Text kommt weiter über PdfPig
             string text = Write("ohne-pdfium.pdf", TestPdfs.Pages(

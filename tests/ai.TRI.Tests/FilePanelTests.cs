@@ -746,6 +746,7 @@ namespace Aitri.Tests
             public bool EditWithDefault(string path) => throw new NotSupportedException();
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
+            public bool IsDangerousType(string path) => throw new NotSupportedException();
             public IReadOnlyList<string> WhoLocks(string path) => throw new NotSupportedException();
             public IDirWatcher Watch(string dir) => throw new NotSupportedException();
         }

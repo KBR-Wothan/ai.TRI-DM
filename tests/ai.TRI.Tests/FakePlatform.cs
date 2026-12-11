@@ -163,6 +163,7 @@ namespace Aitri.Tests
                 return true;
             }
             public void OpenWith(string program, string arguments, string path, string workingDir) => owner.OpenWithCalls.Enqueue((program, arguments, path, workingDir));
+            public bool IsDangerousType(string path) => inner.IsDangerousType(path);
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);
             public IDirWatcher Watch(string dir) => inner.Watch(dir);
