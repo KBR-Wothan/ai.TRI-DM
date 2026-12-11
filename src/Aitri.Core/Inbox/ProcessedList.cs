@@ -62,6 +62,27 @@ namespace Aitri
             JobLedger.Change(_dir, _path, Parse, () => new List<ProcessedRecord>(), list => list.RemoveAll(x => Same(x.Sha, sha)) > 0 ? list : null);
         }
 
+        /// <summary>
+        /// Ändert den Eintrag zu dieser SHA-256 auf dem frisch gelesenen Stand, unter der Sperre (z. B. nur <see cref="ProcessedRecord.FinalPath"/> –
+        /// ein Schnappschuss von vorher würde, was ein anderer Prozess inzwischen vermerkt hat, zurückdrehen). Fehlt er: nichts geändert, false.
+        /// </summary>
+        public bool Change(string sha, Func<ProcessedRecord, ProcessedRecord> change)
+        {
+            ArgumentNullException.ThrowIfNull(sha);
+            ArgumentNullException.ThrowIfNull(change);
+            if (!File.Exists(_path)) return false;
+            bool changed = false;
+            JobLedger.Change(_dir, _path, Parse, () => new List<ProcessedRecord>(), list =>
+            {
+                int i = list.FindIndex(x => Same(x.Sha, sha));
+                if (i < 0) return null;
+                list[i] = change(list[i]) with { Sha = list[i].Sha };
+                changed = true;
+                return list;
+            });
+            return changed;
+        }
+
         static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
         static List<ProcessedRecord>? Parse(string text)

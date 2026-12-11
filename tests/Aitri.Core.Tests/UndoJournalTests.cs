@@ -87,6 +87,53 @@ namespace Aitri.Core.Tests
             Assert.DoesNotContain("UndoneSteps", File.ReadAllLines(File_)[0]);             // gehört nicht in die Aktion selbst
         }
 
+        /// <summary>
+        /// Nach einer Teilrücknahme bekommen offene Ordner-Schritte neue Stempel und Zusammenfassungen (in der Zeile „undoneSteps“, Feld
+        /// „stamps“): jede Instanz liest sie, die jüngste Zeile gilt, ein fehlender Teil lässt den bisherigen stehen. Kaputte Stempel zählen
+        /// nicht (die erledigten Schritte der Zeile schon). Zeilen ohne „stamps“ (Stand 2) gelten wie bisher.
+        /// </summary>
+        [Fact]
+        public void MarkStepsUndone_Stamps_SeenByOtherInstance_NewestWins_OldLinesAsBefore()
+        {
+            var t = new DateTime(2026, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+            var a = new UndoAction(Guid.NewGuid(), DateTime.UtcNow, "Ablage", "Belege", new[]
+            {
+                new UndoStep(UndoStepKind.Created, "", "ordner", new FileStamp(0, t, true), null, new TreeStamp(3, 0, 30, t)),
+                new UndoStep(UndoStepKind.Moved, "t1", "ordner\\a", new FileStamp(10, t, false)),
+                new UndoStep(UndoStepKind.Moved, "t2", "ordner\\b", new FileStamp(10, t, false)),
+                new UndoStep(UndoStepKind.Moved, "t3", "ordner\\c", new FileStamp(10, t, false)),
+            });
+            new UndoJournal(_dir).Append(a);
+            var s1 = new FileStamp(0, t.AddMinutes(1), true);
+            var t1 = new TreeStamp(2, 0, 20, t);
+            new UndoJournal(_dir).MarkStepsUndone(a.Id, new[] { 3 }, new[] { new UndoStepStamp(0, s1, t1) });
+
+            UndoAction open = new UndoJournal(_dir).LatestOpen()!;
+            Assert.Equal(new[] { 3 }, open.UndoneSteps);
+            Assert.Equal((s1, t1), (open.Steps[0].Stamp, open.Steps[0].Tree));
+            Assert.Equal(a.Steps.Skip(1), open.Steps.Skip(1));                                // die anderen Schritte unverändert
+            string line = File.ReadAllLines(File_)[1];
+            Assert.StartsWith("{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":[3],\"stamps\":[{\"index\":0,", line);
+
+            // jüngere Zeile gilt; ohne Zusammenfassung bleibt die bisherige
+            var s2 = new FileStamp(0, t.AddMinutes(2), true);
+            new UndoJournal(_dir).MarkStepsUndone(a.Id, new[] { 2 }, new[] { new UndoStepStamp(0, s2, null) });
+            // kaputte Stempel: die Zeile zählt für ihre Schritte, die Stempel nicht; eine Zeile wie in Stand 2 (ohne „stamps“) wie bisher
+            File.AppendAllText(File_, string.Join("\n", new[]
+            {
+                "{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":[1],\"stamps\":\"kaputt\"}",
+                "{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":[1],\"stamps\":[{\"index\":\"0\"}]}",
+                "{\"undoneSteps\":\"" + a.Id + "\",\"indexes\":[1]}",
+            }) + "\n");
+            open = new UndoJournal(_dir).LatestOpen()!;
+            Assert.Equal(new[] { 1, 2, 3 }, open.UndoneSteps);
+            Assert.Equal((s2, t1), (open.Steps[0].Stamp, open.Steps[0].Tree));
+
+            new UndoJournal(_dir).MarkStepsUndone(a.Id, new[] { 0 }, null);
+            Assert.True(Assert.Single(new UndoJournal(_dir).Recent()).Undone);
+            Assert.DoesNotContain("stamps", File.ReadAllLines(File_)[^1]);                      // nichts mehr offen: keine Stempel
+        }
+
         [Fact]
         public void EmptyAction_NotWritten()
         {
