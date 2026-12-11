@@ -18,5 +18,22 @@ namespace Aitri
         public KiService? Ki;
         /// <summary>Liest Text und Seitenbilder für „Namen aus dem Inhalt“ (nie auf dem UI-Thread); null = ohne (z. B. in Befehlstests).</summary>
         public IDocumentReader? Documents;
+        /// <summary>Die Jobs des Einstellungsorts (Belegeingang); null = ohne (z. B. in Befehlstests).</summary>
+        public JobStore? Jobs;
+        /// <summary>
+        /// Führt Läufe in diesem Prozess aus, wenn kein Infobereich-Prozess sie übernimmt (als <see cref="JobRunJob"/> in der Warteschlange);
+        /// null = ohne.
+        /// </summary>
+        public JobHost? Host;
+        /// <summary>
+        /// PDF-Werkzeuge (abgeschotteter Hilfsprozess) für „Neu vorschlagen“ im Belegeingang-Fenster (Seitenbilder); null = ohne (z. B. in
+        /// Befehlstests).
+        /// </summary>
+        public IPdfTools? Pdf;
+        /// <summary>
+        /// Kanal zum Infobereich-Prozess dieses Einstellungsorts (<see cref="JobChannelClient.PipeName"/>): „Jetzt abarbeiten“ übergibt den Lauf
+        /// dorthin, wenn einer läuft; null = Läufe nur hier (<see cref="Host"/>).
+        /// </summary>
+        public string? JobPipe;
     }
 }

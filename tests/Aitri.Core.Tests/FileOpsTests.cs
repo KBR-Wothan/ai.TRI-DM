@@ -11,6 +11,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class FileOpsTests
     {
+        public FileOpsTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly IFileSystem Fs = TestPlatform.Windows().Fs;
 
         static string[] Names(string dir)

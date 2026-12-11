@@ -10,5 +10,6 @@ namespace Aitri.Platform.Windows
         public IShell Shell { get; } = new WinShell();
         public ISecretStore Secrets { get; } = new WinSecretStore(settingsDir);
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+        public ISystemIntegration Integration { get; } = new WinSystemIntegration();
     }
 }

@@ -14,7 +14,8 @@ namespace Aitri
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
     /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster, Infofenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
-    /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs.
+    /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs, das Job-Fenster
+    /// des Belegeingangs in UiHost.Jobs.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
     {
@@ -126,6 +127,33 @@ namespace Aitri
         /// </summary>
         public async Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check)
             => await _window.ShowOverlayAsync(new UndoConfirmDialog(a, check)) is true && check.CanUndo;
+
+        /// <summary>Ab dieser Dauer zeigt <see cref="RunCancelableAsync{T}"/> den Wartehinweis.</summary>
+        internal static readonly TimeSpan BusyHintDelay = TimeSpan.FromMilliseconds(300);
+
+        /// <summary>
+        /// Arbeit mit Wartehinweis (z. B. die Vorprüfung von Rückgängig): dauert sie länger als <see cref="BusyHintDelay"/>, erscheint
+        /// <see cref="BusyHint"/> über dem Hauptfenster; Esc bzw. „Abbrechen“ bricht den Token ab (das Ergebnis ist dann
+        /// <see cref="OperationCanceledException"/>). Verdrängt eine andere Überlagerung den Hinweis, läuft die Arbeit ohne ihn weiter. Ist sie
+        /// fertig, verschwindet der Hinweis. Vom UI-Thread.
+        /// </summary>
+        public async Task<T> RunCancelableAsync<T>(string busyText, Func<CancellationToken, Task<T>> work)
+        {
+            using var cts = new CancellationTokenSource();
+            Task<T> task = work(cts.Token);
+            if (await Task.WhenAny(task, Task.Delay(BusyHintDelay)) == task) return await task;
+            var hint = new BusyHint(busyText);
+            Task<object?> shown = _window.ShowOverlayAsync(hint);
+            try
+            {
+                if (await Task.WhenAny(task, shown) == shown && !task.IsCompleted && !hint.WasDisplaced) cts.Cancel();
+                return await task;
+            }
+            finally
+            {
+                hint.Cancel();   // fertig: der Hinweis geht (schon zu: nichts)
+            }
+        }
 
         /// <summary>Rückgängig-Verlauf (<see cref="UndoHistoryDialog"/>); liefert die gewählte offene Aktion.</summary>
         public async Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent)

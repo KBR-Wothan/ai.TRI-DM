@@ -9,5 +9,8 @@ namespace Aitri
 
         /// <summary>Hilfsprogramme mit Grenzen starten (Lesen von Dokumenten in einem eigenen Prozess).</summary>
         IProcessLauncher Processes { get; }
+
+        /// <summary>Autostart, Netzpfade, Konsole (nicht „System“ genannt: das verdeckt den Namensraum System).</summary>
+        ISystemIntegration Integration { get; }
     }
 }

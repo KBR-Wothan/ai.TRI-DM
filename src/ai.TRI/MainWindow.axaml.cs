@@ -18,7 +18,8 @@ namespace Aitri
     /// Hauptfenster: eigene Titelleiste (MainWindow.TitleBar.cs), (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
-    /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Beim Schließen
+    /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Nach dem ersten
+    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="UiHost.OpenInboxAsync"/>. Beim Schließen
     /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
@@ -118,7 +119,12 @@ namespace Aitri
             PositionChanged += (_, _) => RememberNormalLater();
             Opened += OnOpened;
             Closing += OnClosing;
-            Closed += (_, _) => rt.Dispose();
+            Closed += (_, _) =>
+            {
+                _notice?.Close();
+                Inbox?.Close();   // der Belegeingang gehört zu diesem Fenster
+                rt.Dispose();
+            };
             SyncPanels();
         }
 
@@ -189,8 +195,48 @@ namespace Aitri
         {
             IReadOnlyList<string> notices = _rt!.CompleteStartup(Startup.SinceProcessStart());
             if (notices.Count > 0) _ui!.Notify(string.Join(" ", notices), error: true);
+            // Jobs: „Beim Öffnen prüfen“, Meldungen ohne Infobereich, vorgemerkte Originale (alles im Hintergrund, Rückfragen als Dialog)
+            StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance)
+                .RunAsync();
             FirstFrameRendered?.Invoke();
         }
+
+        /// <summary>Die Start-Hooks der Jobs (<see cref="StartupJobs"/>), sobald sie laufen (für Tests).</summary>
+        internal Task? StartJobs { get; private set; }
+
+        // ---- Belegeingang ----
+
+        /// <summary>Die offene Meldung dieses Fensters (Start ohne Infobereich) oder null.</summary>
+        internal NotificationWindow? Notice => _notice is { IsVisible: true } n ? n : null;
+
+        NotificationWindow? _notice;
+
+        /// <summary>
+        /// Zeigt Meldungen zu Jobs (eigenes kleines Fenster unten rechts, stiehlt keinen Fokus); Klick öffnet den Belegeingang hier. False: nichts
+        /// gezeigt (das Hauptfenster ist zu oder nicht sichtbar) – dann bleiben sie ungemeldet.
+        /// </summary>
+        bool ShowNotices(IReadOnlyList<JobNotice> notices)
+        {
+            if (!IsVisible || notices.Count == 0) return false;
+            _notice = NotificationWindow.Show(_notice, notices, job => _ = _ui!.OpenInboxAsync(job));
+            return true;
+        }
+
+        /// <summary>Das offene Belegeingang-Fenster dieses Hauptfensters, sonst null (für Tests).</summary>
+        internal Inbox.InboxWindow? Inbox => _ui?.Inbox;
+
+        /// <summary>Holt das Hauptfenster nach vorn (minimiert: wiederhergestellt), z. B. bevor der Belegeingang darüber erscheint.</summary>
+        internal void BringToFront()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = _wasMaximized ? WindowState.Maximized : WindowState.Normal;
+            Activate();
+        }
+
+        /// <summary>
+        /// Autostart-Eintrag nach der Regel prüfen (<see cref="AutostartPolicy"/>): nach dem Speichern der Einstellungen und jedes Jobs
+        /// (Job-Fenster, Task 14). Im Hintergrund; Fehler in der Meldungszeile.
+        /// </summary>
+        internal Task ApplyAutostartAsync() => _ui!.ApplyAutostartAsync();
 
         // ---- Tasten ----
 

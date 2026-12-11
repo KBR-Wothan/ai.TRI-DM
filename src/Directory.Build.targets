@@ -1,0 +1,12 @@
+<Project>
+  <!-- Teile des Pakets PDFsharp, die ai.TRI nicht benutzt und nicht ausliefert: PdfSharp.WPFonts enthält sechs Schriften (Segoe WP aus einem
+       frühen Windows-Phone-SDK von Microsoft), deren Lizenz nicht geklärt ist; PdfSharp.Quality und PdfSharp.Snippets sind Hilfen zum
+       Entwickeln und Testen von PDFsharp und brauchen PdfSharp.WPFonts (Snippets dazu BouncyCastle, das das Paket nicht mitbringt).
+       PdfSharp.dll selbst verweist auf keine der drei. Entfernt aus dem, was kopiert und in *.deps.json eingetragen wird. -->
+  <Target Name="AitriDropUnusedPdfSharpParts" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+          Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'PDFsharp' and ('%(Filename)' == 'PdfSharp.WPFonts' or '%(Filename)' == 'PdfSharp.Quality' or '%(Filename)' == 'PdfSharp.Snippets')" />
+    </ItemGroup>
+  </Target>
+</Project>
