@@ -16,11 +16,15 @@ namespace Aitri
         {
             Place = b.Place;
             Store = b.Store;
+            Settings = b.Settings;
             Platform = b.Platform;
             Ki = b.Ki;
             Jobs = jobs;
             Host = host;
         }
+
+        /// <summary>Die Einstellungen (settings.json) beim Start: Sprache (schon gesetzt), Thema.</summary>
+        public AppSettings Settings { get; }
 
         /// <summary>Der Einstellungsort (wie beim Hauptfenster).</summary>
         public string SettingsDir => Place.Dir;
@@ -57,15 +61,25 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(exeDir);
             Startup.Basics b = Startup.CreateBasics(exeDir, platform, readOnlySettings: false, kiProviders);
             var jobs = new JobStore(b.Place);
-            // die Hilfsprogramme liegen neben ai.TRI (wie beim Hauptfenster), Tesseract darunter in tools\tesseract
+            return new HeadlessRuntime(b, jobs, CreateHost(b, jobs, freshKiSettings: true));
+        }
+
+        /// <summary>
+        /// Der <see cref="JobHost"/> mit dem Lauf des Belegeingangs – für Prozesse ohne Fenster und für das Hauptfenster gleich gebaut: PDFs und
+        /// Dokumente über die abgeschotteten Hilfsprozesse neben ai.TRI, Tesseract darunter in tools\tesseract. <paramref name="freshKiSettings"/>:
+        /// vor jedem Lauf ki.json neu lesen (<see cref="FreshKiSettingsRunner"/>, für langlebige Prozesse ohne Fenster); das Hauptfenster hält
+        /// die KI-Einstellungen seines Dienstes selbst aktuell (ein Neuladen nähme dort ungespeicherte Änderungen zurück).
+        /// </summary>
+        internal static JobHost CreateHost(Startup.Basics b, JobStore jobs, bool freshKiSettings)
+        {
             string programDir = AppContext.BaseDirectory;
             var pdf = new IsolatedPdfTools(b.Platform.Processes, b.Platform.Fs, IsolatedPdfTools.ProgramIn(programDir), ToolPaths.TesseractDir(programDir));
             // ohne Speichern (schreibgeschützt) startet der Lauf nicht; der Verlauf wird dann nie geschrieben
             UndoJournal undo = b.Undo ?? new UndoJournal(b.Place.Dir);
             var inbox = new InboxRunner(b.Platform, pdf, b.Documents, b.Ki, b.Ki.Settings, undo, jobs, SystemClock.Instance);
             // der Prozess kann lange laufen (Infobereich): KI-Einstellungen vor jedem Lauf neu aus ki.json (Änderungen ab dem nächsten Lauf)
-            var fresh = new FreshKiSettingsRunner(inbox, b.Ki, b.Store);
-            return new HeadlessRuntime(b, jobs, new JobHost(jobs, [fresh]));
+            IJobRunner runner = freshKiSettings ? new FreshKiSettingsRunner(inbox, b.Ki, b.Store) : inbox;
+            return new JobHost(jobs, [runner]);
         }
     }
 }

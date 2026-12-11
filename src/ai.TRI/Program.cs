@@ -5,16 +5,23 @@ namespace Aitri
 {
     internal static class Program
     {
+        /// <summary>Der Schalter, der nach dem Start den Belegeingang öffnet: <c>--inbox</c>, wahlweise gefolgt vom Namen des Jobs.</summary>
+        public const string InboxOption = @"--inbox";
+
         /// <summary>
         /// Ohne Angaben: das Programm. <c>--selftest …</c>: Selbsttest (siehe <see cref="SelfTest"/>) – <c>perf</c> ohne Fenster,
         /// <c>start</c> mit dem normalen Fenster. Ungültige Angaben dazu beenden mit Exit <see cref="SelfTest.ErrorExit"/> und einer
         /// Meldung auf stderr, ohne ein Fenster zu öffnen. <c>--job "&lt;Name&gt;"</c>: den Job einmal abarbeiten, ohne Fenster und bevor
-        /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs.
+        /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs. <c>--tray [--autostart]</c>: der
+        /// Infobereich-Prozess ohne Hauptfenster (<see cref="TrayMode"/>; läuft für den Einstellungsort schon einer, sofort Exit 0).
+        /// <c>--inbox ["&lt;Job&gt;"]</c>: das Programm, danach den Belegeingang öffnen (<see cref="MainWindow.OpenInbox"/>) – so öffnet der
+        /// Klick auf eine Meldung des Infobereichs ai.TRI.
         /// </summary>
         [STAThread]
         public static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == CommandLineJob.Option) return CommandLineJob.RunFromArgs(args);
+            if (args.Length > 0 && args[0] == TrayMode.Option) return TrayMode.RunFromArgs(args);
             SelfTestRequest? selfTest = null;
             if (args.Length > 0 && args[0] == SelfTest.Option)
             {
@@ -27,13 +34,22 @@ namespace Aitri
                 if (selfTest!.Kind == SelfTest.Perf)
                     return SelfTest.RunPerf(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
             }
-            return BuildAvaloniaApp(selfTest).StartWithClassicDesktopLifetime(args);
+            InboxStart? inbox = args.Length > 0 && args[0] == InboxOption
+                ? new InboxStart(args.Length > 1 && !string.IsNullOrWhiteSpace(args[1]) ? args[1] : null)
+                : null;
+            return BuildAvaloniaApp(selfTest, inbox).StartWithClassicDesktopLifetime(args);
         }
 
         /// <summary>Für den XAML-Designer.</summary>
-        public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(null);
+        public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(null, null);
 
-        static AppBuilder BuildAvaloniaApp(SelfTestRequest? selfTest) =>
-            AppBuilder.Configure(() => new App { SelfTest = selfTest }).UsePlatformDetect();
+        static AppBuilder BuildAvaloniaApp(SelfTestRequest? selfTest, InboxStart? inbox) =>
+            AppBuilder.Configure(() => new App { SelfTest = selfTest, Inbox = inbox }).UsePlatformDetect();
+
+        /// <summary>Avalonia für den Infobereich-Prozess: ohne Hauptfenster, nur Symbol und Meldungen (<see cref="App.Tray"/>).</summary>
+        internal static AppBuilder BuildTrayApp(TrayStart start) => AppBuilder.Configure(() => new App { Tray = start }).UsePlatformDetect();
     }
+
+    /// <summary><c>--inbox</c>: nach dem Start den Belegeingang öffnen; <paramref name="Job"/> null = das Fenster lässt wählen.</summary>
+    internal sealed record InboxStart(string? Job);
 }

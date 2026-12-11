@@ -341,6 +341,58 @@ namespace Aitri.Core.Tests
             Assert.Contains(L.T("Monatslimit erreicht"), r.Summary);
             Assert.DoesNotContain(KiGate.LedgerDamagedMessage, r.Summary);
             Assert.Contains(L.T("Monatslimit erreicht"), JobStatus.Load(_e.JobDir).LastSummary);
+            Assert.Equal(L.T("Monatslimit erreicht – Belege warten im Transferordner"), JobStatus.Load(_e.JobDir).Notice);
+        }
+
+        /// <summary>
+        /// Meldung nach dem Lauf (Konzept 5.1): ihr Text steht im Zustand (ohne Jobnamen, Infobereich und Hauptfenster setzen ihn davor). „Noch
+        /// nicht gemeldet“ wird nur gesetzt, wenn die Meldung anders ist als die gespeicherte oder der Lauf etwas Neues brachte – dieselbe Meldung
+        /// ohne Neues kommt nicht bei jedem Lauf (Zeitplan) wieder.
+        /// </summary>
+        [Fact]
+        public async Task Run_Notice_TextPerCase_RepeatedOnlyWithNews()
+        {
+            // Zustimmung fehlt (Text wie im Konzept)
+            _e.Job.Preauth = null;
+            _e.Save();
+            _e.Scan("Scan0001.pdf");
+            await _e.Run();
+            JobStatus s = JobStatus.Load(_e.JobDir);
+            Assert.Equal(L.T("Zustimmung fehlt – Belege warten im Transferordner"), s.Notice);
+            Assert.False(s.Notified);
+
+            // gezeigt; der nächste Lauf bringt nichts Neues: bleibt gemeldet
+            JobStatus.MarkNotified(_e.JobDir, s.Notice);
+            Assert.True(JobStatus.Load(_e.JobDir).Notified);
+            await _e.Run();
+            s = JobStatus.Load(_e.JobDir);
+            Assert.Equal(L.T("Zustimmung fehlt – Belege warten im Transferordner"), s.Notice);
+            Assert.True(s.Notified);
+
+            // ein neuer Scan: wieder zu melden
+            _e.Scan("Scan0002.pdf");
+            await _e.Run();
+            Assert.False(JobStatus.Load(_e.JobDir).Notified);
+
+            // mit Zustimmung: zwei Vorschläge warten auf Freigabe
+            _e.Authorize();
+            _e.Ki.Reply(Answer()).Reply(Answer(subject: "Abrechnung Wasser", folder: @"Haus\Wasser"));
+            JobStatus.MarkNotified(_e.JobDir, JobStatus.Load(_e.JobDir).Notice);
+            await _e.Run();
+            s = JobStatus.Load(_e.JobDir);
+            Assert.Equal(L.F("{0} Belege warten auf Freigabe", 2), s.Notice);
+            Assert.False(s.Notified);
+
+            // gemeldet wird nur die Meldung, die noch gespeichert ist (eine neuere bleibt ungemeldet)
+            JobStatus.MarkNotified(_e.JobDir, "eine ältere Meldung");
+            Assert.False(JobStatus.Load(_e.JobDir).Notified);
+
+            // nichts mehr offen (die Belege sind aus dem Transferordner verschwunden): nichts zu melden
+            foreach (string f in Directory.GetFiles(_e.Transfer, "*.pdf")) File.Delete(f);
+            await _e.Run();
+            s = JobStatus.Load(_e.JobDir);
+            Assert.Equal("", s.Notice);
+            Assert.True(s.Notified);
         }
 
         /// <summary>Wird das Limit während des Laufs erreicht, bleibt der Rest unbenannt im Transfer (nichts mehr gesendet).</summary>
@@ -695,6 +747,7 @@ namespace Aitri.Core.Tests
             Assert.Contains(filed, _e.LogText);
             JobStatus s = JobStatus.Load(_e.JobDir);
             Assert.Equal((2, false), (s.Pending, s.Notified));
+            Assert.Equal(L.T("1 Beleg automatisch abgelegt") + ", " + L.F("{0} Belege warten auf Freigabe", 2), s.Notice);
             Assert.Empty(new LearnedStore(_e.JobDir).All());   // automatisch wird nichts gelernt
         }
 
@@ -919,6 +972,8 @@ namespace Aitri.Core.Tests
             JobStatus s = JobStatus.Load(_e.JobDir);
             Assert.Equal((nameof(RunOutcome.Failed), false), (s.LastOutcome, s.Notified));
             Assert.Contains("widersprechen sich", s.LastSummary);
+            Assert.StartsWith(L.F("Lauf abgebrochen: {0}", ""), s.Notice);   // die Meldung sagt es auch
+            Assert.Contains("widersprechen sich", s.Notice);
             Assert.Empty(_e.Ki.Calls);
         }
 
@@ -937,6 +992,7 @@ namespace Aitri.Core.Tests
             Assert.Contains("Tesseract fehlt (Test)", r.Summary);
             Assert.Contains("Tesseract fehlt (Test)", _e.LogText);
             Assert.False(JobStatus.Load(_e.JobDir).Notified);
+            Assert.Contains("Tesseract fehlt (Test)", JobStatus.Load(_e.JobDir).Notice);
         }
 
         /// <summary>Ein Job, dem Pflichtangaben fehlen (oder der keiner des Belegeingangs ist), läuft nicht: InvalidJob, nichts geschrieben.</summary>

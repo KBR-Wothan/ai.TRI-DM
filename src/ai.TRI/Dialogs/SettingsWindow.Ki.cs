@@ -87,7 +87,7 @@ namespace Aitri.Dialogs
             _groups[@"ki"] = KiGroup;
             KiLimitLabel.Target = KiLimitBox;
             foreach (KiFeature f in Enum.GetValues<KiFeature>()) _kiRoutes.Add(AddRouteRow(f));
-            int at = _options.FindIndex(o => o.Id == @"place");
+            int at = _options.FindIndex(o => o.Id is @"trayAtLogon" or @"place");   // wie gezeigt: nach „Programme“, vor „Jobs“
             _options.InsertRange(at < 0 ? _options.Count : at, new Option[]
             {
                 new(@"kiProviders", KiProvidersSection, KiProvidersHeader, KiAddButton, KiGroup),

@@ -18,5 +18,12 @@ namespace Aitri
         public KiService? Ki;
         /// <summary>Liest Text und Seitenbilder für „Namen aus dem Inhalt“ (nie auf dem UI-Thread); null = ohne (z. B. in Befehlstests).</summary>
         public IDocumentReader? Documents;
+        /// <summary>Die Jobs des Einstellungsorts (Belegeingang); null = ohne (z. B. in Befehlstests).</summary>
+        public JobStore? Jobs;
+        /// <summary>
+        /// Führt Läufe in diesem Prozess aus, wenn kein Infobereich-Prozess sie übernimmt (als <see cref="JobRunJob"/> in der Warteschlange);
+        /// null = ohne.
+        /// </summary>
+        public JobHost? Host;
     }
 }

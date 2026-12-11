@@ -80,6 +80,10 @@ namespace Aitri
             Func<KiProviderConfig, ISecretStore, IKiProvider> providers = b.Providers;
             KiService ki = b.Ki;
             services.Ki = ki;
+            // Jobs: Läufe übernimmt der Infobereich-Prozess; ohne ihn laufen sie hier (als Auftrag in der Warteschlange, Start-Hooks im Hauptfenster)
+            var jobs = new JobStore(place);
+            services.Jobs = jobs;
+            services.Host = HeadlessRuntime.CreateHost(b, jobs, freshKiSettings: false);
             // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem
             KiConnectionTest kiTest = (provider, secrets, model, ct)
                 => providers(provider, secrets).TestAsync(model, ct, (answeredBy, usage) => ki.BookTest(provider.Id, answeredBy, usage));

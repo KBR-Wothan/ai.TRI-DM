@@ -21,7 +21,16 @@ namespace Aitri
         public string LastOutcome = "";
         public string LastSummary = "";
         public int Pending, Errors;
-        /// <summary>False: nach dem letzten Lauf wartet etwas, fehlt etwas oder wurde automatisch abgelegt, und das wurde noch nicht gemeldet.</summary>
+        /// <summary>
+        /// Text der Meldung nach dem letzten Lauf, ohne den Namen des Jobs (z. B. „3 Belege warten auf Freigabe, 1 Fehler“); leer = nichts zu
+        /// melden. Schreibt der Lauf (je Art des Jobs, beim Belegeingang <see cref="InboxRunner"/>); Infobereich und Hauptfenster zeigen ihn
+        /// als „{Job}: {Text}“ (<see cref="JobNotices"/>).
+        /// </summary>
+        public string Notice = "";
+        /// <summary>
+        /// False: <see cref="Notice"/> wurde noch nicht gezeigt. Der Lauf setzt es, wenn seine Meldung anders ist als die gespeicherte oder er
+        /// etwas Neues brachte (dieselbe Meldung ohne Neues kommt nicht bei jedem Lauf wieder); gezeigt → <see cref="MarkNotified"/>.
+        /// </summary>
         public bool Notified = true;
         /// <summary>Abgelaufene Originale ohne Papierkorb: werden nur nach Rückfrage im Fenster endgültig gelöscht.</summary>
         public List<string> OriginalsToDelete = [];
@@ -59,6 +68,24 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Die Meldung <paramref name="notice"/> wurde gezeigt: <see cref="Notified"/> = true – nur, wenn sie noch die gespeicherte ist (eine
+        /// Meldung eines neueren Laufs bleibt ungemeldet). Liest unter der Sperre neu; fehlt die Datei, geschieht nichts.
+        /// </summary>
+        public static void MarkNotified(string jobDir, string notice)
+        {
+            ArgumentNullException.ThrowIfNull(notice);
+            string path = Path.Combine(jobDir, FileName);
+            if (!File.Exists(path)) return;
+            using (FileLock.Acquire(path, LockTimeout))
+            {
+                JobStatus s = Read(path);
+                if (s.Notified || !string.Equals(s.Notice, notice, StringComparison.Ordinal)) return;
+                s.Notified = true;
+                JobFiles.WriteAtomic(path, JsonSerializer.Serialize(s, JobFiles.Json), overwrite: true);
+            }
+        }
+
         /// <summary>Unter der Sperre: Inhalt der Datei; fehlt sie oder ist sie kaputt, die Vorgaben.</summary>
         static JobStatus Read(string path)
         {
@@ -68,6 +95,7 @@ namespace Aitri
                 JobStatus s = JsonSerializer.Deserialize<JobStatus>(File.ReadAllText(path, Encoding.UTF8), JobFiles.Json) ?? new JobStatus();
                 s.LastOutcome ??= "";
                 s.LastSummary ??= "";
+                s.Notice ??= "";
                 s.OriginalsToDelete ??= [];
                 s.OriginalsToDelete.RemoveAll(x => x == null);
                 return s;

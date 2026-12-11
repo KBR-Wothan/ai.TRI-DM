@@ -121,6 +121,14 @@
             </StackPanel>
           </StackPanel>
 
+          <!-- Jobs: Autostart des Infobereichs (Eintrag nur mit einem Job mit Zeitplan); Hinweise erscheinen beim Einschalten -->
+          <StackPanel x:Name="JobsGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Jobs'}" />
+            <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobereich beim Anmel_den starten'}"
+                      ToolTip.Tip="{l:Tr 'Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.'}" />
+            <TextBlock x:Name="TrayAtLogonHint" Classes="muted" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="False" />
+          </StackPanel>
+
           <StackPanel x:Name="PlaceGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Speicherort'}" />
             <Grid x:Name="PlaceRow" ColumnDefinitions="220,*">
