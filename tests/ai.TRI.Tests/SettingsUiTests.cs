@@ -95,7 +95,7 @@ namespace Aitri.Tests
 
         static FKeyBar Bar(Window w) => w.FindControl<FKeyBar>("FKeys")!;
 
-        static string? LabelOf(FKeyBar bar, string key) => bar.Shown.FirstOrDefault(k => k.Key == key)?.Label;
+        static string? LabelOf(FKeyBar bar, string commandId) => bar.Shown.FirstOrDefault(k => k.CommandIds.Contains(commandId))?.Label;
 
         static string MessageOf(Window w) => w.FindControl<TextBlock>("MessageText")!.Text ?? "";
 
@@ -300,7 +300,7 @@ namespace Aitri.Tests
             var left = PanelOf(w, "LeftPanel");
             var bar = Bar(w);
             Press(w, Key.Down, PhysicalKey.ArrowDown);                      // eins.txt: „Kopieren“ auf F5 in der Leiste
-            Pump.Until(() => LabelOf(bar, "F5") == "Kopieren");
+            Pump.Until(() => LabelOf(bar, "file.copy") == "Kopieren");
             Assert.Equal("Linkes Panel", AutomationProperties.GetName(left));
             Assert.StartsWith("0 von 1 markiert", StatusOf(w, "LeftPanel"));
             Pump.Until(() => HeaderOf(w, "LeftPanel").DrawnTitles.Contains("Größe"));
@@ -323,7 +323,7 @@ namespace Aitri.Tests
             Assert.Equal("Search settings …", s.SearchBox.PlaceholderText);
             Assert.Same(s, Overlays(w).Current);
             // das Fenster dahinter: F-Tasten-Leiste, Statuszeile, Spaltenkopf, Pfadleiste, Bedienhilfen
-            Assert.Equal("Copy", LabelOf(bar, "F5"));
+            Assert.Equal("Copy", LabelOf(bar, "file.copy"));
             Assert.Equal("Left panel", AutomationProperties.GetName(left));
             Assert.Equal("New tab", ToolTip.GetTip(left.FindControl<TabStrip>("TabBar")!.FindControl<Button>("NewTabButton")!));
             Assert.StartsWith("0 of 1 marked", StatusOf(w, "LeftPanel"));
@@ -338,7 +338,7 @@ namespace Aitri.Tests
             Pump.Until(() => L.Current == "de");
             Assert.Equal("Aussehen", s.GroupHeader("appearance"));
             Assert.Equal("Dunkel", s.ThemeItems[2]);
-            Assert.Equal("Kopieren", LabelOf(bar, "F5"));
+            Assert.Equal("Kopieren", LabelOf(bar, "file.copy"));
             Assert.Equal("Linkes Panel", AutomationProperties.GetName(left));
             Pump.Until(() => HeaderOf(w, "LeftPanel").DrawnTitles.Contains("Größe"));
             Pump.Until(() => Saved(env).Language == "de");
@@ -423,7 +423,7 @@ namespace Aitri.Tests
             WaitClosed(w);
             Pump.Until(() => ListOf(w, "LeftPanel").IsFocused);
             Press(w, Key.Down, PhysicalKey.ArrowDown);
-            Pump.Until(() => LabelOf(Bar(w), "F5") == "Neuer Tab");
+            Pump.Until(() => LabelOf(Bar(w), "file.copy") == null);          // F5 gehört jetzt „Neuer Tab“: „Kopieren“ zeigt keine falsche Taste
             Press(w, Key.F5, PhysicalKey.F5);
             Pump.Until(() => rt.Ws.Left.Tabs.Count == 2);
             Assert.Empty(rt.Services.Queue!.Jobs);
@@ -638,7 +638,7 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
-        public void KeyMap_SwitchTemplateMac_FKeysGone()
+        public void KeyMap_SwitchTemplateMac_BarShowsMacKeys()
         {
             using var env = new TestEnv();
             string a = env.Folder("a", "eins.txt");
@@ -676,7 +676,8 @@ namespace Aitri.Tests
             Pump.Until(() => w.Keys.Template == KeyMapTemplates.Mac);
             Assert.False(w.Keys.HasOverrides);
             Assert.Same(w.Keys, rt.Services.Keys);
-            Assert.False(Bar(w).IsVisible);
+            Assert.True(Bar(w).IsVisible);
+            Assert.DoesNotContain(Bar(w).Shown, s => s.KeyText.StartsWith("F", StringComparison.Ordinal));   // Mac-Vorlage: ihre Tasten, keine F-Tasten
             Assert.Null(w.Keys.Lookup(Chord("F5")));
             Assert.Equal(1, k.TemplateBox.SelectedIndex);
             k.SearchBox.Text = "kopieren";
@@ -725,7 +726,8 @@ namespace Aitri.Tests
             k.TemplateBox.SelectedIndex = 1;
             Click(WaitForDialog<ConfirmDialog>(w).FindControl<Button>("YesButton")!);
             Pump.Until(() => w.Keys.Template == KeyMapTemplates.Mac);
-            Assert.False(Bar(w).IsVisible);
+            Assert.True(Bar(w).IsVisible);
+            Assert.DoesNotContain(Bar(w).Shown, s => s.KeyText.StartsWith("F", StringComparison.Ordinal));   // Mac-Vorlage: ihre Tasten, keine F-Tasten
 
             Click(k.ImportButton);
             Pump.Until(() => w.Keys.Template == KeyMapTemplates.Commander && w.Keys.For("nav.refresh").Contains(Chord("F9")));

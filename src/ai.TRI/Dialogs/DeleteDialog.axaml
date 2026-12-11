@@ -8,6 +8,7 @@
   <Border Classes="overlay" Padding="16,14">
     <StackPanel Spacing="12">
       <TextBlock x:Name="HeadingText" FontWeight="SemiBold" />
+      <TextBlock x:Name="AffectedBlock" TextWrapping="Wrap" />
       <TextBlock x:Name="MessageBlock" TextWrapping="Wrap" />
       <CheckBox x:Name="DontAsk" Content="{l:Tr '_Nicht mehr fragen'}" IsVisible="False" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

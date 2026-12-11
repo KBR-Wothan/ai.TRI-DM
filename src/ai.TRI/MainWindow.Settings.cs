@@ -17,6 +17,7 @@ namespace Aitri
             LeftPanel.Retranslate();
             RightPanel.Retranslate();
             Queue.Retranslate();
+            RefreshTitleBar();
             ApplyListSettings();
         }
 
@@ -29,15 +30,21 @@ namespace Aitri
             SyncPanels();
         }
 
-        /// <summary>Ab jetzt gilt <paramref name="keys"/>: für die Tasten, die F-Tasten-Leiste, Palette und Befehlszeile.</summary>
+        /// <summary>Ab jetzt gilt <paramref name="keys"/>: für die Tasten, die F-Tasten-Leiste, Titelleiste, Palette und Befehlszeile.</summary>
         internal void SetKeys(KeyMap keys)
         {
             _rt!.Services.Keys = keys;
             _router!.Keys = keys;
             FKeys.Rebuild();
+            RefreshTitleBar();
+            ApplyCtrlClick();
         }
 
-        /// <summary>Die geltende Tastenbelegung wurde an Ort und Stelle geändert: F-Tasten-Leiste neu (auch ein-/ausblenden).</summary>
-        internal void KeysEdited() => FKeys.Rebuild();
+        /// <summary>Die geltende Tastenbelegung wurde an Ort und Stelle geändert: F-Tasten-Leiste (auch ein-/ausblenden) und Tasten der Titelleiste neu.</summary>
+        internal void KeysEdited()
+        {
+            FKeys.Rebuild();
+            RefreshTitleBar();
+        }
     }
 }

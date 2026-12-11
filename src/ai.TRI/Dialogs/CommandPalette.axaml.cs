@@ -14,8 +14,9 @@ using Avalonia.Media;
 
 namespace Aitri.Dialogs
 {
-    /// <summary>Ein Befehl in der Palette: Name und Kategorie übersetzt, Tastenkürzel in der Anzeige der eingestellten Sprache.</summary>
-    public sealed record PaletteItem(string Id, string Name, string Category, string Shortcut);
+    /// <summary>Ein Befehl in der Palette: Name und Kategorie übersetzt, Tastenkürzel in der Anzeige der eingestellten Sprache,
+    /// dazu die übersetzten Suchwörter und ob der Befehl gefährlich ist (<see cref="CommandDef.Keywords"/>, <see cref="CommandDef.Dangerous"/>).</summary>
+    public sealed record PaletteItem(string Id, string Name, string Category, string Shortcut, string Keywords = "", bool Dangerous = false);
 
     /// <summary>
     /// Antwort der KI-Anbindung der Palette: der geprüfte Plan – oder keiner, dann mit der Meldung, die der Nutzer schon in der Meldungszeile
@@ -25,7 +26,7 @@ namespace Aitri.Dialogs
 
     /// <summary>
     /// Befehlspalette (Strg+P) als Überlagerung oben in der Fenstermitte. Zeigt nur die Befehle, die beim Öffnen ausführbar sind; Tippen
-    /// sucht unscharf im Namen (<see cref="FuzzyMatch"/>), ↑/↓/Bild↑/Bild↓ wählen, Enter (oder Klick) liefert die Kennung des Befehls,
+    /// sucht unscharf im Namen und in den Suchwörtern (<see cref="FuzzyMatch"/>, <see cref="PaletteRanking"/>), ↑/↓/Bild↑/Bild↓ wählen, Enter (oder Klick) liefert die Kennung des Befehls,
     /// Esc schließt. Ausgeführt wird vom Aufrufer über die Registry.
     /// <para>
     /// Mit KI (nur wenn der Aufrufer eine Anbindung mitgibt, also die Funktion eingerichtet ist): Hat der Text keinen guten Treffer (der beste
@@ -94,23 +95,8 @@ namespace Aitri.Dialogs
         /// </summary>
         internal static List<PaletteItem> Filter(IReadOnlyList<PaletteItem> all, string query, IReadOnlyList<string> recent)
         {
-            int Rank(string id)
-            {
-                for (int i = 0; i < recent.Count; i++)
-                    if (recent[i] == id) return i;
-                return int.MaxValue;
-            }
-
-            if (string.IsNullOrWhiteSpace(query)) return all.OrderBy(p => Rank(p.Id)).ToList();   // stabil: der Rest bleibt in Reihenfolge
-            var byName = StringComparer.Create(FileColumns.Culture, ignoreCase: true);
-            return all
-                .Select(p => (Item: p, Score: FuzzyMatch.Score(query, p.Name)))
-                .Where(h => h.Score != null)
-                .OrderByDescending(h => h.Score)
-                .ThenBy(h => Rank(h.Item.Id))
-                .ThenBy(h => h.Item.Name, byName)
-                .Select(h => h.Item)
-                .ToList();
+            return PaletteRanking.Filter(all, query, recent, p => p.Id, p => p.Name, p => p.Keywords, p => p.Dangerous,
+                StringComparer.Create(FileColumns.Culture, ignoreCase: true));
         }
 
         /// <summary>Der Text hat sich geändert: eine laufende Anfrage, ihre Vorschau und Meldung gelten nicht mehr.</summary>
@@ -156,7 +142,7 @@ namespace Aitri.Dialogs
             if (_ki == null) return null;
             string sentence = PaletteTranslator.Sentence(query);
             if (sentence.Length == 0) return null;
-            if (!forced && _shown.Count > 0 && FuzzyMatch.Score(query, _shown[0].Name) is { } best && FuzzyMatch.IsStrong(best, query)) return null;
+            if (!forced && _shown.Count > 0 && FuzzyMatch.IsStrongMatch(query, _shown[0].Name, _shown[0].Keywords)) return null;
             return sentence;
         }
 

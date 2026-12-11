@@ -1,0 +1,23 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.InfoDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="640" MaxHeight="640" Margin="0,16">
+  <!-- Über ai.TRI: Name, Version, Untertitel; darunter die Abschnitte (blättern ↑/↓, Bild↑/Bild↓, Pos1/Ende, der Fokus bleibt auf
+       „Schließen“); Enter und Esc schließen -->
+  <Border Classes="overlay" Padding="20,16">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="NameBlock" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock x:Name="VersionBlock" Classes="muted" />
+        <TextBlock x:Name="SubtitleBlock" Text="{l:Tr 'Dateimanager mit KI'}" />
+      </StackPanel>
+      <ScrollViewer x:Name="ContentScroll" Grid.Row="1" Focusable="False">
+        <StackPanel x:Name="ContentPanel" Spacing="4" Margin="0,0,12,0" />
+      </ScrollViewer>
+      <Button x:Name="CloseButtonCtl" Grid.Row="2" HorizontalAlignment="Right" MinWidth="110" IsDefault="True"
+              Content="{l:Tr 'Schließen'}" />
+    </Grid>
+  </Border>
+</d:Overlay>

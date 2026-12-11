@@ -20,15 +20,24 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
-            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true);
-            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true);
-            Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true);
-            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true);
-            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true);
-            Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true);
-            Add(r, "file.rename", "Umbenennen", FilesCat, c => View(c).Current is { IsParent: false }, c => c.Ui.BeginInlineRenameAsync(), modifies: true);
+            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection,
+                keywords: "duplizieren kopie");
+            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection,
+                keywords: "ausschneiden bewegen");
+            Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true,
+                nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb");
+            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true,
+                nothingSelected: NoSelection, keywords: "löschen entfernen endgültig vernichten", dangerous: true);
+            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true,
+                keywords: "ordner anlegen erstellen verzeichnis");
+            Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
+                keywords: "datei anlegen erstellen");
+            // Umbenennen und Öffnen nehmen nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren (CommandRegistry.NoEntry)
+            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => View(c).Current is { IsParent: false },
+                c => c.Ui.BeginInlineRenameAsync(), _ => CommandRegistry.NoEntry("Umbenennen"));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
-            Add(r, "file.openDefault", "Mit Standardprogramm öffnen", FilesCat, c => CurrentFile(c) != null, OpenDefaultAsync);
+            r.Add(new CommandDef("file.openDefault", "Mit Standardprogramm öffnen", FilesCat), c => CurrentFile(c) != null, OpenDefaultAsync,
+                c => NoEntry(c) ? CommandRegistry.NoEntry("Mit Standardprogramm öffnen") : null);
             Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
             Add(r, "queue.resumeAll", "Alle fortsetzen", QueueCat, c => AnyJob(c, j => j.PauseRequested), c => Sync(() => c.Services.Queue!.Resume(null)));
             Add(r, "queue.cancelAll", "Alle abbrechen", QueueCat, c => AnyJob(c, _ => true), c => Sync(() => c.Services.Queue!.Cancel(null)));
@@ -106,7 +115,7 @@ namespace Aitri
         static async Task DeleteAsync(CommandContext c, bool permanent)
         {
             JobQueue? queue = c.Services.Queue;
-            IReadOnlyList<FileItem> items = View(c).MarkedOrCurrent();
+            IReadOnlyList<FileItem> items = CommandSelection.Items(c);
             if (queue == null || items.Count == 0) return;
             string dir = Tab(c).Path;
             var paths = items.Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
@@ -135,7 +144,8 @@ namespace Aitri
 
         /// <summary>Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt.</summary>
         static DeleteSummary Shallow(IReadOnlyList<FileItem> items)
-            => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size));
+            => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size),
+                items.Select(i => i.Entry.Name).ToList());
 
         // ---- Anlegen ----
 
@@ -175,7 +185,7 @@ namespace Aitri
         {
             JobQueue? queue = c.Services.Queue;
             if (queue == null) return;
-            IReadOnlyList<FileItem> items = View(c).MarkedOrCurrent();
+            IReadOnlyList<FileItem> items = CommandSelection.Items(c);
             if (items.Count == 0)
             {
                 c.Ui.Notify(L.T("Nichts zum Umbenennen – erst Einträge markieren."));
@@ -229,14 +239,29 @@ namespace Aitri
 
         // ---- Hilfen ----
 
+        /// <param name="nothingSelected">
+        /// Für Auswahlbefehle: true = nicht verfügbar, weil nichts gewählt ist; dann nennt der Grund das
+        /// (<see cref="CommandRegistry.NothingSelected"/>), sonst gilt der Vorgabetext.
+        /// </param>
         static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
-            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true)
-            => r.Add(new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette), canExecute, execute);
+            Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true, Func<CommandContext, bool>? nothingSelected = null,
+            string keywords = "", bool dangerous = false)
+        {
+            var def = new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette, Keywords: keywords, Dangerous: dangerous);
+            if (nothingSelected == null) r.Add(def, canExecute, execute);
+            else r.Add(def, canExecute, execute, c => nothingSelected(c) ? CommandRegistry.NothingSelected(name, c.Services.Keys) : null);
+        }
 
         static bool Always(CommandContext c) => true;
 
-        /// <summary>Es gibt eine Warteschlange und etwas zu tun (Markierte oder ein Eintrag unter dem Cursor, nicht "..").</summary>
-        static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && View(c).MarkedOrCurrent().Count > 0;
+        /// <summary>Es gibt eine Warteschlange und etwas zu tun (<see cref="CommandSelection"/>: Markierte oder die Cursorzeile, nicht "..").</summary>
+        static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && CommandSelection.Items(c).Count > 0;
+
+        /// <summary>Nichts gewählt (<see cref="CommandSelection"/>): weder Markierte noch ein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
+        static bool NoSelection(CommandContext c) => CommandSelection.Items(c).Count == 0;
+
+        /// <summary>Kein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
+        static bool NoEntry(CommandContext c) => View(c).Current is null or { IsParent: true };
 
         static bool AnyJob(CommandContext c, Func<Job, bool> match)
             => c.Services.Queue is { } q && q.Jobs.Any(j => !j.IsFinished && match(j));
@@ -244,7 +269,7 @@ namespace Aitri
         static List<string> SelectedPaths(CommandContext c)
         {
             string dir = Tab(c).Path;
-            return View(c).MarkedOrCurrent().Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
+            return CommandSelection.Items(c).Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
         }
 
         static Task Sync(Action a)

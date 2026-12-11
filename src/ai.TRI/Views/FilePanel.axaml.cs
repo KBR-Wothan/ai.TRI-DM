@@ -9,11 +9,14 @@ using Avalonia.Media;
 
 namespace Aitri.Views
 {
+    /// <summary>Wo ein Rechtsklickmenü des Panels hingehört (A2).</summary>
+    public enum PanelMenu { Row, EmptyArea, Header, Tab }
+
     /// <summary>
     /// Eine Seite des Hauptfensters: Tab-Leiste, Pfadleiste, Spaltenkopf, Dateiliste und Statuszeile für den aktiven Tab einer
     /// <see cref="PanelSide"/>. Befehle (Strg+T …) kommen über die Tastenweiterleitung des Hauptfensters; was das Panel selbst
-    /// auslöst (Klick auf "+"), meldet es über <see cref="CommandRequested"/>. Läuft auf dem UI-Thread; Dateisystem und Shell nur über
-    /// die Hintergrund-Helfer von Pfadleiste, Statuszeile und Symbolspeicher.
+    /// auslöst (Klick auf "+"), meldet es über <see cref="CommandRequested"/>, Rechtsklicks über <see cref="MenuRequested"/>. Läuft auf
+    /// dem UI-Thread; Dateisystem und Shell nur über die Hintergrund-Helfer von Pfadleiste, Statuszeile und Symbolspeicher.
     /// </summary>
     public partial class FilePanel : UserControl
     {
@@ -33,6 +36,13 @@ namespace Aitri.Views
             List.CursorMoved += () => CursorMoved?.Invoke();
             QuickPane.AddHandler(PointerPressedEvent, (_, _) => FocusList(), RoutingStrategies.Tunnel);
             List.DragRequested += (press, items) => DragRequested?.Invoke(press, items);
+            List.ContextMenuRequested += item => MenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
+            Header.MenuRequested += () => MenuRequested?.Invoke(PanelMenu.Header, null);
+            TabBar.TabMenuRequested += index =>
+            {
+                OnTabClicked(index);   // der Tab wird aktiv: die Befehle des Menüs wirken auf ihn
+                MenuRequested?.Invoke(PanelMenu.Tab, null);
+            };
             Header.Pressed += FocusList;
             Header.SortRequested += OnSortRequested;
             TabBar.TabClicked += OnTabClicked;
@@ -45,6 +55,7 @@ namespace Aitri.Views
             PathLine.NavigateRequested += OnNavigateRequested;
             PathLine.EditEnded += FocusList;
             PathLine.Pressed += FocusList;
+            PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
@@ -58,8 +69,42 @@ namespace Aitri.Views
         /// <summary>Das Panel möchte einen Befehl auf seiner (dann aktiven) Seite ausführen.</summary>
         public event Action<string>? CommandRequested;
 
+        /// <summary>
+        /// Rechtsklick (Mac-Vorlage auch Strg+Klick) auf eine Zeile (mit ihrem Eintrag; der Cursor steht darauf), auf die freie Fläche der Liste
+        /// bzw. "..", auf den Spaltenkopf oder auf einen Tab (der dann aktiv ist): das Hauptfenster zeigt das passende Menü.
+        /// </summary>
+        public event Action<PanelMenu, FileItem?>? MenuRequested;
+
+        /// <summary>Strg+Klick wirkt in Liste, Spaltenkopf und Tabs wie ein Rechtsklick (Mac-Vorlage).</summary>
+        public bool CtrlClickIsRightClick
+        {
+            get => List.CtrlClickIsRightClick;
+            set
+            {
+                List.CtrlClickIsRightClick = value;
+                Header.CtrlClickIsRightClick = value;
+                TabBar.CtrlClickIsRightClick = value;
+            }
+        }
+
+        /// <summary>Die Tab-Leiste (Ziel des Tab-Menüs).</summary>
+        public Control Tabs => TabBar;
+
+        /// <summary>Der Spaltenkopf (Ziel seines Menüs).</summary>
+        public Control ColumnHeaderControl => Header;
+
         /// <summary>Tabs wurden per Maus gewechselt oder geschlossen; das Hauptfenster zeigt neu.</summary>
         public event Action? TabsChanged;
+
+        /// <summary>Rechtsklickmenü der Pfadleiste: dieser Text (Ordnerpfad) soll in die Zwischenablage.</summary>
+        public event Action<string>? CopyTextRequested;
+
+        /// <summary>Quelle für "▾" der Pfadleiste: die zuletzt besuchten Ordner, neueste zuerst.</summary>
+        public Func<IReadOnlyList<string>>? RecentFolders
+        {
+            get => PathLine.RecentFolders;
+            set => PathLine.RecentFolders = value;
+        }
 
         /// <summary>Einträge der Liste werden gezogen (siehe <see cref="FileListControl.DragRequested"/>).</summary>
         public event Action<PointerPressedEventArgs, IReadOnlyList<FileItem>>? DragRequested;
@@ -182,6 +227,16 @@ namespace Aitri.Views
 
         /// <summary>Strg+L: Pfadleiste wird zur Texteingabe.</summary>
         public void BeginPathEdit() => PathLine.BeginEdit();
+
+        /// <summary>Befehl "Zuletzt besuchte Ordner": die Liste von "▾" der Pfadleiste.</summary>
+        public void ShowRecentFolders() => PathLine.ShowRecentFolders();
+
+        /// <summary>Quelle der geltenden Tasten für das Rechtsklickmenü der Pfadleiste.</summary>
+        public Func<string, string?>? KeyOf
+        {
+            get => PathLine.KeyOf;
+            set => PathLine.KeyOf = value;
+        }
 
         /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
         public void RefreshFreeSpace() => Status.RefreshFreeSpace();

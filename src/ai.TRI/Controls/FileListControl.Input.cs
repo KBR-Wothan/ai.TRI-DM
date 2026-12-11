@@ -17,17 +17,28 @@ namespace Aitri.Controls
         const double DragDistance = 5;
 
         bool? _shiftMark;   // Umschalt+Bewegen: markieren (true) oder entmarkieren, festgelegt beim ersten Schritt
-        bool? _rightMark;   // Ziehen mit der rechten Taste: markieren oder entmarkieren
         double _wheel;      // angefangene Zeilen des Mausrads
         PointerPressedEventArgs? _dragPress;   // linke Taste auf einem Eintrag gedrückt: Ziehen möglich
         Point _dragOrigin;
         FileItem? _dragItem;
+        bool _menuPending;          // Rechtsklick (bzw. Strg+Klick in der Mac-Vorlage) gedrückt: das Menü öffnet beim Loslassen
+        MouseButton _menuButton;
+        FileItem? _menuItem;        // … für diese Zeile (null: freie Fläche)
 
         /// <summary>
         /// Mit gedrückter linker Taste von einem Eintrag weggezogen: die Einträge zum Ziehen (die markierten, wenn der gezogene markiert
         /// ist, sonst nur er) und das Drücken, mit dem das Ziehen beginnen muss.
         /// </summary>
         public event Action<PointerPressedEventArgs, IReadOnlyList<FileItem>>? DragRequested;
+
+        /// <summary>
+        /// Rechtsklick losgelassen (wie unter Windows erscheint das Menü beim Loslassen): der Eintrag der Zeile – der Cursor steht schon
+        /// darauf, die Markierung ist unverändert – bzw. null auf der freien Fläche unter den Einträgen. Das Menü baut das Hauptfenster.
+        /// </summary>
+        public event Action<FileItem?>? ContextMenuRequested;
+
+        /// <summary>Strg+Klick wirkt wie ein Rechtsklick und Cmd+Klick markiert (Mac-Vorlage); sonst markiert Strg+Klick.</summary>
+        public bool CtrlClickIsRightClick { get; set; }
 
         /// <summary>Die linke Taste ist seit dem Drücken in der Liste noch nicht losgelassen.</summary>
         public bool IsDragButtonDown { get; private set; }
@@ -110,9 +121,10 @@ namespace Aitri.Controls
             => source is Visual v && (ReferenceEquals(v, _scroll) || _scroll.IsVisualAncestorOf(v));
 
         /// <summary>
-        /// Links: Cursor setzen, Doppelklick öffnet, Strg markiert/entmarkiert, Umschalt markiert den Bereich vom Cursor bis hierher.
-        /// Rechts: markiert/entmarkiert (Commander-Gewohnheit, kein Kontextmenü); Ziehen mit gedrückter rechter Taste setzt den
-        /// Zustand für alle überstrichenen Zeilen.
+        /// Links: Cursor setzen, Doppelklick öffnet, Strg (Mac-Vorlage: Cmd) markiert/entmarkiert, Umschalt markiert den Bereich vom Cursor
+        /// bis hierher.
+        /// Rechts (in der Mac-Vorlage auch Strg+Klick, <see cref="CtrlClickIsRightClick"/>): der Cursor springt auf die Zeile, die Markierung
+        /// bleibt; beim Loslassen <see cref="ContextMenuRequested"/>. Auf der freien Fläche bleibt der Cursor stehen.
         /// </summary>
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
@@ -121,16 +133,24 @@ namespace Aitri.Controls
             Focus(NavigationMethod.Pointer);
             _shiftMark = null;
             _dragPress = null;
+            _menuPending = false;
             e.Handled = true;
             PointerPoint pt = e.GetCurrentPoint(this);
             IsDragButtonDown = pt.Properties.IsLeftButtonPressed;
+            KeyModifiers m = e.KeyModifiers;
+            if (CommandMenu.IsMenuPress(pt.Properties, m, CtrlClickIsRightClick))
+            {
+                PressForMenu(pt);
+                return;
+            }
             if (_view == null) return;
             int row = RowAt(pt.Position.Y);
             if (row < 0) return;
             DirectoryView v = _view;
             FileItem item = v.Visible[row];
-            KeyModifiers m = e.KeyModifiers;
             bool marked = false;
+            // markieren: Strg+Klick, in der Mac-Vorlage Cmd+Klick wie im Finder (dort öffnet Strg+Klick das Menü, R14)
+            KeyModifiers markKey = CtrlClickIsRightClick ? KeyModifiers.Meta : KeyModifiers.Control;
             if (pt.Properties.IsLeftButtonPressed)
             {
                 if (e.ClickCount >= 2 && m == KeyModifiers.None)
@@ -147,20 +167,13 @@ namespace Aitri.Controls
                     _dragOrigin = pt.Position;
                     _dragItem = item;
                 }
-                marked = (m & (KeyModifiers.Control | KeyModifiers.Shift)) != 0;
-                if ((m & KeyModifiers.Control) != 0) SetMark(item, !item.Marked);
+                marked = (m & (markKey | KeyModifiers.Shift)) != 0;
+                if ((m & markKey) != 0) SetMark(item, !item.Marked);
                 else if ((m & KeyModifiers.Shift) != 0)
                 {
                     int c = Math.Clamp(v.Cursor, 0, v.Visible.Count - 1);
                     for (int i = Math.Min(c, row); i <= Math.Max(c, row); i++) SetMark(v.Visible[i], true);
                 }
-            }
-            else if (pt.Properties.IsRightButtonPressed)
-            {
-                _rightMark = !item.Marked;
-                SetMark(item, _rightMark.Value);
-                marked = true;
-                e.Pointer.Capture(this);
             }
             else return;
             v.Cursor = row;
@@ -168,28 +181,24 @@ namespace Aitri.Controls
             if (marked) MarksChanged?.Invoke();
         }
 
+        /// <summary>Drücken für das Rechtsklickmenü: Cursor auf die Zeile (nicht auf der freien Fläche), Markierung unverändert.</summary>
+        void PressForMenu(PointerPoint pt)
+        {
+            _menuPending = true;
+            _menuButton = pt.Properties.IsRightButtonPressed ? MouseButton.Right : MouseButton.Left;
+            _menuItem = null;
+            if (_view == null) return;
+            int row = RowAt(pt.Position.Y);
+            if (row < 0) return;
+            _menuItem = _view.Visible[row];
+            _view.Cursor = row;
+            EnsureCursorVisible();
+        }
+
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
-            if (_dragPress != null && TryStartDrag(e)) return;
-            if (_rightMark is not bool state || _view == null) return;
-            if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
-            {
-                _rightMark = null;
-                return;
-            }
-            int row = RowAt(e.GetPosition(this).Y);
-            DirectoryView v = _view;
-            if (row < 0 || row == v.Cursor) return;
-            int c = Math.Clamp(v.Cursor, 0, v.Visible.Count - 1);
-            for (int i = c; ; i += Math.Sign(row - c))
-            {
-                SetMark(v.Visible[i], state);   // auch bei schnellen Bewegungen keine Zeile auslassen
-                if (i == row) break;
-            }
-            v.Cursor = row;
-            EnsureCursorVisible();
-            MarksChanged?.Invoke();
+            if (_dragPress != null) TryStartDrag(e);
         }
 
         /// <summary>Linke Taste gedrückt und weit genug gewandert: Ziehen anfordern. True = angefordert.</summary>
@@ -222,15 +231,18 @@ namespace Aitri.Controls
                 _dragPress = null;
                 IsDragButtonDown = false;
             }
-            if (e.InitialPressMouseButton != MouseButton.Right || _rightMark == null) return;
-            _rightMark = null;
-            e.Pointer.Capture(null);
+            if (!_menuPending || e.InitialPressMouseButton != _menuButton) return;
+            _menuPending = false;
+            e.Handled = true;
+            FileItem? item = _menuItem;
+            _menuItem = null;
+            ContextMenuRequested?.Invoke(item);
         }
 
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
         {
             base.OnPointerCaptureLost(e);
-            _rightMark = null;
+            _menuPending = false;
             _dragPress = null;
             IsDragButtonDown = false;
         }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 
 namespace Aitri
@@ -12,7 +13,7 @@ namespace Aitri
     /// <summary>
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
-    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
+    /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster, Infofenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
     /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
@@ -141,6 +142,9 @@ namespace Aitri
             return Task.CompletedTask;
         }
 
+        /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>
+        public async Task ShowInfoAsync() => await _window.ShowOverlayAsync(new InfoDialog(_window.Keys, _rt.Commands));
+
         /// <summary>Strg+J: Liste der Aufträge ausklappen (Fokus darin; Esc klappt sie ein).</summary>
         public Task ShowQueueAsync()
         {
@@ -161,7 +165,7 @@ namespace Aitri
             KeyMap keys = _window.Keys;
             var items = _rt.Commands.All
                 .Where(d => d.InPalette && _rt.Commands.CanExecute(d.Id, c))
-                .Select(d => new PaletteItem(d.Id, L.T(d.Name), L.T(d.Category), KeyDisplay.Of(keys, d.Id)))
+                .Select(d => new PaletteItem(d.Id, L.T(d.Name), L.T(d.Category), KeyDisplay.Of(keys, d.Id), L.T(d.Keywords), d.Dangerous))
                 .ToList();
             Func<string, CancellationToken, Task<PaletteKiAnswer>>? ki = Ki.IsAvailable(KiFeature.Palette) ? AskPaletteKiAsync : null;
             switch (await _window.ShowOverlayAsync(new CommandPalette(items, _rt.Commands.Recent.ToList(), ki)))
@@ -223,6 +227,27 @@ namespace Aitri
         public Task FocusPathEditAsync()
         {
             _window.EditPath();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>„Pfad kopieren“: legt den Text in die Zwischenablage des Hauptfensters (UI-Thread; kein Dateizugriff).</summary>
+        public async Task CopyTextAsync(string text)
+        {
+            if (_window.Clipboard is not { } clipboard) throw new InvalidOperationException(L.T("Die Zwischenablage ist nicht erreichbar."));
+            await clipboard.SetTextAsync(text);
+        }
+
+        /// <summary>Befehl „Zuletzt besuchte Ordner“: die ▾-Liste der Pfadleiste des aktiven Panels (wartet nicht auf die Wahl).</summary>
+        public Task ShowRecentFoldersAsync()
+        {
+            _window.ShowRecentFolders();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Befehl „Rechtsklickmenü“ (Kontextmenü-Taste, Umschalt+F10): das Menü der Cursorzeile des aktiven Panels (wartet nicht auf die Wahl).</summary>
+        public Task ShowContextMenuAsync()
+        {
+            _window.ShowCursorMenu();
             return Task.CompletedTask;
         }
 

@@ -7,19 +7,21 @@
     <Style Selector="Button.fkey">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Padding" Value="8,2" />
       <Setter Property="MinHeight" Value="0" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+    <Style Selector="Button.fkey.hot">
+      <Setter Property="Background" Value="{DynamicResource AitriCursorBackground}" />
     </Style>
     <Style Selector="Button.fkey TextBlock.key">
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Margin" Value="0,0,6,0" />
     </Style>
   </UserControl.Styles>
-  <!-- F1–F12 der gerade gedrückten Umschalttasten; nur belegte Tasten mit vorhandenem Befehl; Klick führt aus -->
+  <!-- Alle wichtigen Belegungen auf einmal (feste Plätze); nicht verfügbare blass; passt es nicht in eine Zeile, bricht die Leiste um -->
   <Border Background="{DynamicResource AitriTitleBarBackground}" Padding="4,1" MinHeight="26">
-    <UniformGrid x:Name="Keys" Rows="1" />
+    <WrapPanel x:Name="Keys" Orientation="Horizontal" />
   </Border>
 </UserControl>
