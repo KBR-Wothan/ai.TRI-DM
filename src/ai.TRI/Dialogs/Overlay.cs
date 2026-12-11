@@ -127,7 +127,7 @@ namespace Aitri.Dialogs
                 Cancel();
                 return false;
             }
-            string text = L.T("Ungespeicherte Änderungen – Esc verwirft sie, Enter übernimmt.");
+            string text = L.T("Ungespeicherte Änderungen – Esc verwirft sie, OK übernimmt.");
             notify?.Invoke(text);
             ShowUnsavedHint(text);
             return true;
