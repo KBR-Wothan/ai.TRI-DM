@@ -31,6 +31,11 @@ namespace Aitri
         public CopyDefaults Copy = new();
         /// <summary>Externe Betrachter (F3) und Editoren (F4) je Dateityp.</summary>
         public ExternalTools Tools = new();
+        /// <summary>
+        /// „Infobereich beim Anmelden starten“: der Nutzer will den Autostart-Eintrag; es gibt ihn nur, solange ein Job einen Zeitplan hat
+        /// (<see cref="AutostartPolicy"/>). Vorgabe aus – ohne ausdrückliche Wahl kein Eintrag außerhalb des Einstellungsortes.
+        /// </summary>
+        public bool TrayAtLogon;
 
         /// <summary>Unabhängige Kopie (z. B. zum Speichern im Hintergrund, während die Oberfläche weiter ändert).</summary>
         public AppSettings Clone()

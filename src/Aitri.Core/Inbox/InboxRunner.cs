@@ -288,13 +288,14 @@ namespace Aitri
         {
             InboxJob j = run.Job;
             int? pending = null, newLeft = null, errorFiles = null;
-            int exhausted = 0;
+            int exhausted = 0, awaitingRelease = 0;
             try
             {
                 IReadOnlyList<TransferEntry> entries = new TransferStore(run.JobDir).Read();
                 pending = entries.Count(e => e.State is TransferState.New or TransferState.Proposed or TransferState.Deferred);
                 newLeft = entries.Count(e => e.State == TransferState.New);
                 exhausted = entries.Count(e => e.State == TransferState.New && e.KiAttempts >= MaxKiAttempts);
+                awaitingRelease = entries.Count(e => e.State is TransferState.Proposed or TransferState.Deferred);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -312,7 +313,10 @@ namespace Aitri
             string summary = fixedSummary ?? Summary(run, intake, errors, pending ?? 0, (newLeft ?? 0) - exhausted, exhausted);
             Log(run.Log, "", StepRun, OutcomeText(outcome), summary + " " + run.Usage.Text());
 
-            bool attention = (pending ?? 0) > 0 || (errorFiles ?? 0) > 0 || run.AutoFiled > 0 || outcome != RunOutcome.Done;
+            // Meldung (Konzept 5.1): wartet etwas, fehlt etwas, wurde automatisch abgelegt oder entfiel die Benennung. Zu melden ist sie, wenn sie
+            // anders ist als die gespeicherte oder der Lauf etwas Neues brachte – dieselbe Meldung ohne Neues nicht bei jedem Lauf (Zeitplan).
+            string notice = Notice(run, intake, errors, awaitingRelease, (newLeft ?? 0) - exhausted, exhausted);
+            bool news = intake.ToTransfer > 0 || run.Proposed > 0 || run.AutoFiled > 0 || errors > 0;
             try
             {
                 JobStatus.Update(run.JobDir, s =>
@@ -322,7 +326,9 @@ namespace Aitri
                     s.LastSummary = summary;
                     if (pending is int p) s.Pending = p;
                     if (errorFiles is int f) s.Errors = f;
-                    if (attention) s.Notified = false;   // es wartet etwas, fehlt etwas oder wurde automatisch abgelegt
+                    if (notice.Length == 0) s.Notified = true;   // nichts (mehr) zu melden
+                    else if (news || !string.Equals(s.Notice, notice, StringComparison.Ordinal)) s.Notified = false;
+                    s.Notice = notice;
                 });
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -357,6 +363,34 @@ namespace Aitri
             else if (sentences.Count == 0) sentences.Add(L.T("Nichts Neues"));
             if (pending > 0) sentences.Add(L.F("Offen in der Vorschlagsliste: {0}", pending));
             return string.Join(" ", sentences.Select(s => s.EndsWith('.') ? s : s + "."));
+        }
+
+        /// <summary>
+        /// Text der Meldung nach dem Lauf (<see cref="JobStatus.Notice"/>, ohne den Namen des Jobs; leer = nichts zu melden): zuerst, was nicht
+        /// ging (Abbruch, Eingang, Texterkennung, warum die Benennung entfiel – „Zustimmung fehlt – Belege warten im Transferordner“,
+        /// „Monatslimit erreicht – Belege warten im Transferordner“, sonst der Grund wie in der Zusammenfassung), was die KI dreimal nicht benennen
+        /// konnte, dann automatisch Abgelegtes, was auf Freigabe wartet (Vorschläge, auch zurückgestellte) und die Fehler des Laufs, z. B.
+        /// „3 Belege warten auf Freigabe, 1 Fehler“. Gründe von KI-Anbietern stehen hier nur, wie sie über <see cref="KiSafeMessage"/> kamen.
+        /// </summary>
+        static string Notice(Run run, IntakeResult intake, int errors, int awaitingRelease, int waitingForKi, int exhausted)
+        {
+            var parts = new List<string>();
+            if (run.Aborted != null) parts.Add(L.F("Lauf abgebrochen: {0}", run.Aborted));
+            if (run.IntakeFailed != null) parts.Add(L.F("Eingang nicht verarbeitet: {0}", run.IntakeFailed));
+            if (intake.OcrUnavailable != null) parts.Add(L.F("Texterkennung nicht verfügbar – die Scans warten im Eingang: {0}", intake.OcrUnavailable));
+            if ((run.Skip ?? run.Stop) is { } stop)
+            {
+                if (stop == L.T("Zustimmung fehlt")) parts.Add(L.T("Zustimmung fehlt – Belege warten im Transferordner"));
+                else if (stop == L.T("Monatslimit erreicht")) parts.Add(L.T("Monatslimit erreicht – Belege warten im Transferordner"));
+                else parts.Add(waitingForKi > 0 ? Waits(stop, waitingForKi) : stop);
+            }
+            if (exhausted > 0) parts.Add(L.F("Ohne brauchbaren KI-Vorschlag nach drei Versuchen (bitte von Hand benennen): {0}", exhausted));
+            var counts = new List<string>();
+            if (run.AutoFiled > 0) counts.Add(run.AutoFiled == 1 ? L.T("1 Beleg automatisch abgelegt") : L.F("{0} Belege automatisch abgelegt", run.AutoFiled));
+            if (awaitingRelease > 0) counts.Add(awaitingRelease == 1 ? L.T("1 Beleg wartet auf Freigabe") : L.F("{0} Belege warten auf Freigabe", awaitingRelease));
+            if (errors > 0) counts.Add(errors == 1 ? L.T("1 Fehler") : L.F("{0} Fehler", errors));
+            if (counts.Count > 0) parts.Add(string.Join(", ", counts));
+            return string.Join(". ", parts.Select(p => p.TrimEnd('.', ' ')));
         }
 
         /// <summary>„{Grund} – 1 Beleg wartet im Transferordner“ bzw. „… {n} Belege warten …“.</summary>

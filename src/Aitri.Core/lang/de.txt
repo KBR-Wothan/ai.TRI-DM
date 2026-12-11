@@ -1433,3 +1433,34 @@
 1464	Für den Job „{0}“ gibt es hier keine Ausführung.
 1465	{0}: Lauf
 1466	Der Infobereich antwortet nicht – ob der Lauf dort angestellt wurde, ist unbekannt.
+1469	1 Original älter als {0} Tage endgültig löschen?
+1470	{0} Originale älter als {1} Tage endgültig löschen?
+1471	Ordner ohne Papierkorb: {0}
+1472	Endgültig _löschen
+1473	Die Originale ließen sich nicht löschen: {0}
+1474	1 Original endgültig gelöscht.
+1475	{0} Originale endgültig gelöscht.
+1476	Nicht gelöscht: {0}
+1477	Belegeingang öffnen
+1478	ai.TRI ließ sich nicht öffnen: {0}
+1479	Jetzt abarbeiten
+1480	{0}: läuft …
+1481	Noch hat kein Job einen Zeitplan – der Eintrag entsteht, sobald einer einen bekommt.
+1482	Der Autostart-Eintrag ließ sich nicht ändern: {0}
+1483	nicht gelöscht
+1484	Inzwischen verändert, ersetzt oder nicht mehr abgelaufen.
+1485	endgültig gelöscht
+1486	nach Rückfrage im Fenster
+1487	Zustimmung fehlt – Belege warten im Transferordner
+1488	Monatslimit erreicht – Belege warten im Transferordner
+1489	1 Beleg automatisch abgelegt
+1490	{0} Belege automatisch abgelegt
+1491	1 Beleg wartet auf Freigabe
+1492	{0} Belege warten auf Freigabe
+1493	ai.TRI liegt auf einem Netzlaufwerk – das ist bei der Anmeldung womöglich noch nicht verbunden, und der Infobereich startet dann nicht. Besser: ai.TRI in einen lokalen Programmordner legen.
+1494	ai.TRI liegt auf einem Wechseldatenträger – der ist bei der Anmeldung womöglich nicht eingesteckt, und der Infobereich startet dann nicht. Besser: ai.TRI in einen lokalen Programmordner legen.
+1495	Jobs
+1496	Infobereich beim Anmel_den starten
+1497	Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.
+1498	Meldung von ai.TRI
+1499	Klick oder Enter öffnet den Belegeingang · Esc schließt

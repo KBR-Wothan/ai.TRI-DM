@@ -214,7 +214,10 @@ namespace Aitri.Tests
 
 namespace Aitri.Tests
 {
-    /// <summary>Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry).</summary>
+    /// <summary>
+    /// Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry); <see cref="ValueOf"/>: der gespeicherte
+    /// Befehl eines Eintrags.
+    /// </summary>
     sealed class MemorySystemIntegration : ISystemIntegration
     {
         readonly System.Collections.Generic.Dictionary<string, string> _autostart = new(System.StringComparer.Ordinal);
@@ -224,6 +227,7 @@ namespace Aitri.Tests
         {
             lock (_autostart) { if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine; }
         }
+        public string? ValueOf(string entryName) { lock (_autostart) return _autostart.GetValueOrDefault(entryName); }
         public void AttachParentConsole() { }
     }
 }
