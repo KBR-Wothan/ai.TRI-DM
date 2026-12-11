@@ -25,7 +25,7 @@
         <Button x:Name="ParallelButton" MinWidth="130" Content="{l:Tr '_Sofort starten'}" />
         <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
       </StackPanel>
-      <TextBlock x:Name="ExplainBlock" TextWrapping="Wrap" />
+      <TextBlock x:Name="ExplainBlock" Classes="muted" FontSize="12" TextWrapping="Wrap" />
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Eingabe: bestätigen · Alt+S: sofort starten · ↓/Tab: Ordnervorschläge · Esc: abbrechen'}" />
     </StackPanel>
