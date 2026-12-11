@@ -4,6 +4,9 @@ namespace Aitri
 {
     public enum ThemeMode { System, Light, Dark }
 
+    /// <summary>Wie markierte Zeilen der Dateiliste aussehen: Akzentfarbe von Windows mit Häkchen (Vorgabe) oder rote Schrift mit Häkchen.</summary>
+    public enum MarkStyle { Accent, Red }
+
     public sealed class CopyDefaults
     {
         public bool Verify;
@@ -24,6 +27,8 @@ namespace Aitri
         public string FontFamily = "";
         public double FontSize = 13;
         public bool Compact;
+        /// <summary>Darstellung markierter Zeilen (fehlt in einer alten settings.json: Akzentfarbe).</summary>
+        public MarkStyle Mark = MarkStyle.Accent;
         /// <summary>Wird vom Befehl view.hidden mitgeführt (siehe CoreCommands).</summary>
         public bool ShowHidden;
         public bool ConfirmRecycle = true;

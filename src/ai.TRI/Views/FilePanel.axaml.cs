@@ -55,8 +55,10 @@ namespace Aitri.Views
             PathLine.NavigateRequested += OnNavigateRequested;
             PathLine.EditEnded += FocusList;
             PathLine.Pressed += FocusList;
+            PathLine.NavCommandRequested += id => CommandRequested?.Invoke(id);   // macht das Panel aktiv und führt den Befehl aus
             PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
+            FilterClose.Click += (_, _) => ClearFilter();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
 
@@ -114,6 +116,9 @@ namespace Aitri.Views
 
         public bool ListHasFocus => List.IsFocused;
 
+        /// <summary>Die Pfadleiste dieses Panels ist gerade ein Textfeld (Strg+L).</summary>
+        public bool IsPathEditing => PathLine.IsEditing;
+
         /// <summary>Die Schnellansicht dieses Panels (sichtbar nur, solange sie die Liste ersetzt).</summary>
         public QuickView Quick => QuickPane;
 
@@ -151,6 +156,7 @@ namespace Aitri.Views
         public void ApplySettings(AppSettings settings)
         {
             List.Compact = settings.Compact;
+            List.MarkStyle = settings.Mark;
             if (settings.FontSize is > 4 and < 100)
             {
                 List.FontSize = settings.FontSize;
@@ -168,6 +174,7 @@ namespace Aitri.Views
             }
             List.InvalidateTexts();
             Header.InvalidateTexts();
+            FilterBar.Height = List.RowHeight;   // auch eine gerade sichtbare Filterzeile folgt Schriftgröße und kompakten Zeilen
         }
 
         /// <summary>Sprache umgeschaltet: was Pfadleiste und Statuszeile selbst gesetzt haben, neu (den Rest zeigt <see cref="Show"/>).</summary>
@@ -175,6 +182,9 @@ namespace Aitri.Views
         {
             PathLine.Retranslate();
             Status.Retranslate();
+            TabBar.Retranslate();
+            UpdateFilterLine();
+            UpdateEmptyHint();
         }
 
         /// <summary>Zeigt den aktiven Tab der Seite; <paramref name="isActive"/> hebt das Panel hervor. Billig genug für jede Änderung.</summary>
@@ -187,6 +197,7 @@ namespace Aitri.Views
             SetActive(isActive);
             TabBar.Show(side, isActive);
             PathLine.SetPath(tab.Path, tab.View.ShowHidden);
+            PathLine.SetNavState(tab.History.CanBack, tab.History.CanForward, FsPath.Parent(tab.Path) != null);
             List.Folder = tab.Path;
             if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;
             else if (sameTab && _shownPath != tab.Path) List.ResetScroll();   // anderer Ordner im selben Tab: von oben
@@ -194,6 +205,8 @@ namespace Aitri.Views
             _shownPath = tab.Path;
             Header.SetSort(tab.View.Sort, tab.View.Descending);
             Status.Update(tab);
+            UpdateFilterLine();
+            UpdateEmptyHint();
         }
 
         /// <summary>Hebt Rahmen, Cursor und aktiven Tab hervor, ohne sonst etwas neu aufzubauen.</summary>
@@ -231,11 +244,15 @@ namespace Aitri.Views
         /// <summary>Befehl "Zuletzt besuchte Ordner": die Liste von "▾" der Pfadleiste.</summary>
         public void ShowRecentFolders() => PathLine.ShowRecentFolders();
 
-        /// <summary>Quelle der geltenden Tasten für das Rechtsklickmenü der Pfadleiste.</summary>
+        /// <summary>Quelle der geltenden Tasten für Rechtsklickmenü und ◀ ▶ ↑ der Pfadleiste und das × der Tabs.</summary>
         public Func<string, string?>? KeyOf
         {
             get => PathLine.KeyOf;
-            set => PathLine.KeyOf = value;
+            set
+            {
+                PathLine.KeyOf = value;
+                TabBar.KeyOf = value;
+            }
         }
 
         /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
@@ -250,7 +267,43 @@ namespace Aitri.Views
 
         void UpdateStatus()
         {
-            if (_tab != null) Status.Update(_tab);
+            if (_tab == null) return;
+            Status.Update(_tab);
+            UpdateFilterLine();
+            UpdateEmptyHint();
+        }
+
+        /// <summary>Hinweis in der leeren Liste (B9) neu bestimmen; auch nach geänderter Tastenbelegung (die Tasten stehen im Text).</summary>
+        public void UpdateEmptyHint()
+        {
+            if (_tab == null) return;
+            // beim Lesen oder nach einem Lesefehler ist die Ansicht leer, ohne dass der Ordner leer wäre: kein Hinweis
+            bool loading = _tab.State is LoadState.Loading or LoadState.Slow or LoadState.Failed;
+            List.EmptyHint = EmptyHint.ForList(_tab.View, loading, KeyOf?.Invoke("file.mkdir"), KeyOf?.Invoke("view.hidden"));
+        }
+
+        /// <summary>
+        /// Filterzeile über dem Spaltenkopf: nur solange der Tab einen Filter hat (jeder Tab hat seinen eigenen). Links der Filter (gekürzt,
+        /// wenn der Platz nicht reicht), rechts „x von y sichtbar“ ungekürzt.
+        /// </summary>
+        void UpdateFilterLine()
+        {
+            var parts = _tab == null ? null : FilterLine.Parts(_tab.View, FileColumns.Culture);
+            FilterBar.IsVisible = parts != null;
+            FilterLabel.Text = parts?.Filter;
+            FilterCount.Text = parts?.Count;
+            if (parts != null) FilterBar.Height = List.RowHeight;
+        }
+
+        /// <summary>× der Filterzeile: Text- und Kriterienfilter aufheben; der Fokus bleibt in der Liste.</summary>
+        void ClearFilter()
+        {
+            if (_tab == null) return;
+            _tab.View.ClearFilters();
+            List.Refresh();
+            UpdateStatus();
+            FocusList();
+            CursorMoved?.Invoke();
         }
 
         void OnSortRequested(SortKey key)

@@ -130,6 +130,8 @@ namespace Aitri.Controls
         {
             base.OnPointerPressed(e);
             if (e.Handled || IsInScrollBar(e.Source)) return;
+            // Zurück/Vor-Tasten der Maus gehören dem Hauptfenster; kommen sie hier an (Überlagerung offen, Pfad in Bearbeitung), tut die Liste nichts
+            if (e.GetCurrentPoint(this).Properties is { IsXButton1Pressed: true } or { IsXButton2Pressed: true }) return;
             Focus(NavigationMethod.Pointer);
             _shiftMark = null;
             _dragPress = null;

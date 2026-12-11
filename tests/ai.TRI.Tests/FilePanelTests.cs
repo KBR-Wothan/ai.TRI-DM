@@ -392,25 +392,27 @@ namespace Aitri.Tests
             finally { gate.Set(); }
         }
 
+        /// <summary>Die Statuszeile zeigt den freien Platz; ein Filter erscheint nicht dort, sondern in der Filterzeile über der Liste.</summary>
         [AvaloniaFact]
-        public void Status_ShowsFilterAndFreeSpace()
+        public void Status_ShowsFreeSpace_FilterGoesToFilterLine()
         {
             using var env = new TestEnv();
             string a = env.Folder("a", "alpha.txt", "beta.txt");
             var (w, rt) = Open(env, a, a);
             var status = PanelOf(w, "LeftPanel").FindControl<PanelStatus>("Status")!;
             var free = status.FindControl<TextBlock>("FreeText")!;
-            var filter = status.FindControl<TextBlock>("FilterText")!;
+            var filter = PanelOf(w, "LeftPanel").FindControl<TextBlock>("FilterLabel")!;
 
             string Expected() => L.F("{0} frei", Format.Size(rt.Platform.Fs.FreeSpace(a), FileColumns.Culture));
             string before = Expected();
             Pump.Until(() => !string.IsNullOrEmpty(free.Text));
             Assert.Contains(free.Text, new[] { before, Expected() });   // dazwischen kann sich der freie Platz ändern
-            Assert.False(filter.IsVisible);
+            Assert.False(PanelOf(w, "LeftPanel").FindControl<Border>("FilterBar")!.IsVisible);
 
             w.KeyTextInput("b");
-            Pump.Until(() => filter.IsVisible);
-            Assert.Equal(L.F("Filter: {0}", "b"), filter.Text);
+            Pump.Until(() => filter.Text != null);
+            Assert.Equal("b", filter.Text);
+            Assert.Equal(L.F("{0} von {1} sichtbar", 1, 2), PanelOf(w, "LeftPanel").FindControl<TextBlock>("FilterCount")!.Text);
             w.Close();
         }
 
@@ -582,7 +584,8 @@ namespace Aitri.Tests
             Assert.Equal(a, ToolTip.GetTip(strip.Items[0]));
 
             // Klick wechselt, mittlere Taste schließt
-            Click(w, At(strip.Items[0], CenterOf(strip.Items[0]), w));
+            var title0 = (Control)((StackPanel)strip.Items[0].Child!).Children[0];   // der Titel; rechts daneben liegt das ×
+            Click(w, At(title0, CenterOf(title0), w));
             Pump.Until(() => rt.Ws.Left.ActiveIndex == 0 && strip.Items[0].Classes.Contains("active"));
             Click(w, At(strip.Items[1], CenterOf(strip.Items[1]), w), MouseButton.Middle);
             Pump.Until(() => rt.Ws.Left.Tabs.Count == 1 && strip.Items.Count == 1);

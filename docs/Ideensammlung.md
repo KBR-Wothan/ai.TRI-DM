@@ -115,8 +115,9 @@ Es fehlt:
 
 🔴 wichtig · 🟡 mittel · 🟢 klein
 
-B1–B3 sind in Stand 2.1 (0.2.1) umgesetzt. **B4–B10 am 2026-12-11 bestätigt, alle Teilpunkte; Bau als Zwischenstand 3.1
-(0.3.1) nach Stand 3 und vor Stand 4.** Entscheidungen dazu:
+B1–B3 sind in Stand 2.1 (0.2.1) umgesetzt. **B4–B10 (am 2026-12-11 bestätigt, alle Teilpunkte) sind in Zwischenstand 3.1
+(0.3.1) gebaut – Zweig `stand-3-1`, noch nicht veröffentlicht; Übernahme nach Stand 3, Handtest nach
+[Pruefliste-Stand-3-1.md](Pruefliste-Stand-3-1.md).** Entscheidungen dazu:
 
 - B4: alle drei Teile (Maustasten Zurück/Vor, ◀ ▶ ↑ vor der Pfadleiste, × am Tab; mittlere Maustaste schließt den Tab).
 - B5: Filterzeile nur, solange ein Filter aktiv ist.
