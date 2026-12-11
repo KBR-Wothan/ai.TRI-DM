@@ -1,6 +1,6 @@
 # Bildschirmfotos (hell/dunkel, deutsch/englisch) ueber das kopflose Rendern - nie eine Bildschirmaufnahme: Hauptfenster, Betrachter
 # (Text, Hex, Bild), Mehrfach-Umbenennen (Konflikte, Muster aus Sprache), Namen aus dem Inhalt, Absenderliste, KI-Einstellungen,
-# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf.
+# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf, Rechtsklickmenues, Info, Loeschdialog mit Namen.
 #   tools\shots.ps1                 Bilder nach %TEMP%\aitri-shots
 #   tools\shots.ps1 -Out <Ordner>   Bilder in diesen Ordner
 # Spiegelt wie tools\test.ps1 in einen lokalen Ordner und fuehrt dort nur die ShotTests aus (AITRI_SHOTS = Zielordner).
@@ -8,7 +8,7 @@ param([string]$Out = (Join-Path $env:TEMP 'aitri-shots'))
 
 $ErrorActionPreference = 'Stop'
 # Namen der Ansichten wie in tests\ai.TRI.Tests\ShotTests.cs; je Ansicht <Name>-<light|dark>-<de|en>.png
-$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history'
+$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history', 'menu-row', 'menu-empty', 'menu-tab', 'info', 'delete-names'
 function Get-Shots([string]$dir) {
     foreach ($v in $views) {
         foreach ($theme in 'light', 'dark') { foreach ($lang in 'de', 'en') { Get-Item (Join-Path $dir "$v-$theme-$lang.png") -ErrorAction SilentlyContinue } }
@@ -21,7 +21,8 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 Get-Shots $Out | Remove-Item
 
-foreach ($d in 'src', 'tests', 'tools') {
+# assets\logo: Programmsymbol und Titelleistenzeichen, im csproj von dort verlinkt
+foreach ($d in 'src', 'tests', 'tools', 'assets\logo') {
     robocopy (Join-Path $root $d) (Join-Path $dst $d) /MIR /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { Write-Host "robocopy $d fehlgeschlagen ($LASTEXITCODE)"; exit 1 }
 }

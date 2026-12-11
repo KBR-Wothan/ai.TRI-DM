@@ -194,7 +194,6 @@
 407	“{0}” already exists at the target.
 408	Folder
 410	“{0}” ({1}) to:
-411	{0} files/folders ({1}) to:
 413	Please enter a target folder.
 415	No recycle bin
 419	_Delete permanently
@@ -252,10 +251,6 @@
 479	_Start anyway
 480	Do_n't start
 481	Enter: don't start · Esc: answer later (the job waits, see the job list)
-482	Permanently delete {0} and {1} ({2})? This cannot be undone.
-483	{0} and {1} ({2}) cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone. No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
-484	Move 1 item to the recycle bin?
-485	Move {0} items to the recycle bin?
 486	1 file
 487	{0} files
 488	1 folder
@@ -766,3 +761,80 @@
 1107	Unencrypted (http://) to an address outside your own network – the key and content could be read in transit.
 1108	_Local – the data stays on this computer or local network
 1109	Stopped after {0} of {1}: {2}
+1110	\"{0}\" is not possible right now.
+1112	\"{0}\": nothing selected – use ↑/↓ to choose an entry or mark it with {1}.
+1113	\"{0}\": nothing selected – use ↑/↓ to choose an entry.
+1114	No folder in the history.
+1115	Only one tab is open.
+1116	About ai.TRI
+1117	Version {0}
+1118	Purpose
+1119	A dual-pane file manager in the style of the commander programs: find, view, copy, move, rename and delete files and folders. Fully operable with the keyboard, runs from a folder without installation. The AI features only work once you set them up, and they ask before sending anything for the first time.
+1120	Features
+1121	Two panels with tabs, filter by typing, quick jump to visited folders, and favorites
+1122	Command palette and command line
+1123	Copy, move and delete as jobs with a queue; drag and drop
+1124	Settings and freely assignable keys; light and dark theme; German and English
+1125	Undo with history, even after a restart
+1126	Multi-rename with preview and templates
+1127	Viewer for text, hex and images, quick view, your own viewers and editors per file type
+1128	AI (optional): command palette in everyday language, patterns from plain language, rename by example, names from content
+1129	How to use
+1130	Author
+1131	Source code: {0}
+1132	Terms of use
+1133	Free software under the MIT License: you may use, copy, modify and distribute it as long as the copyright notice and the license text are kept. The full text is in the file LICENSE in the program folder.
+1134	Disclaimer
+1135	The software is provided without warranty of any kind, express or implied. The authors are not liable for any damages or other claims arising from the use of the software. The English wording in LICENSE is authoritative.
+1136	Every function is a command. The command palette finds any command by its name and shows its key; all keys can be reassigned under “Key bindings”. The most important keys:
+1138	File manager with AI
+1139	\"{0}\": no entry chosen – use ↑/↓ to choose an entry.
+1141	Recycle bin
+1142	Drive left/right
+1143	Sort
+1144	All commands
+1145	Path copied
+1146	The clipboard is not available.
+1147	Copy path
+1148	Edit path
+1149	Recently visited folders
+1150	(no history)
+1152	{0} paths copied
+1153	up parent higher folder
+1154	address path copy
+1155	hidden invisible
+1156	options configuration preferences
+1157	keys keyboard shortcut hotkey
+1158	close exit quit
+1159	about version license help
+1160	duplicate clone
+1161	cut relocate
+1164	folder create make directory
+1165	file create make
+1167	back revert
+1168	delete remove throw away recycle bin trash
+1169	delete remove permanently destroy
+1170	name change
+1171	Copy folder path
+1173	history recent recently visited
+1174	{0} marked items ({1}) to:
+1175	from {0}
+1176	Permanently delete? This cannot be undone.
+1177	These items cannot go to the recycle bin (e.g. on a network drive). Delete them permanently? This cannot be undone. No cancels the whole deletion – nothing is deleted, and nothing goes to the recycle bin either.
+1178	Move to the recycle bin?
+1179	1 item: {0}
+1180	{0} marked items
+1181	{0} and 1 more
+1182	{0} and {1} more
+1184	Choose columns …
+1186	Duplicate
+1188	Close others
+1189	Hidden files
+1190	Columns …
+1191	Duplicate tab
+1192	copy clone duplicate
+1193	Close other tabs
+1195	Context menu
+1197	Menu key
+1199	The entry is no longer there.
+1200	The tab is no longer active.

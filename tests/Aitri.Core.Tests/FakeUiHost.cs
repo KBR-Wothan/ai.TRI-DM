@@ -40,11 +40,14 @@ namespace Aitri.Core.Tests
         public Task<string?> PickDriveAsync(Side side) { Calls.Add(nameof(PickDriveAsync)); DriveSides.Add(side); return Task.FromResult(DriveResult); }
         public Task<string?> AskPatternAsync(bool mark) { Calls.Add(nameof(AskPatternAsync)); PatternModes.Add(mark); return Task.FromResult(PatternResult); }
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
+        public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) { CommandLineInserts.Add(insert); return Done(nameof(FocusCommandLineAsync)); }
         public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
+        public Task ShowContextMenuAsync() => Done(nameof(ShowContextMenuAsync));
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) { Calls.Add(nameof(AskCopyAsync)); CopyProposals.Add(proposal); return Task.FromResult(CopyAnswer(proposal)); }
 
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle)
@@ -134,6 +137,16 @@ namespace Aitri.Core.Tests
 
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
+        /// <summary>Texte, die in die Zwischenablage gelegt wurden.</summary>
+        public List<string> Copied { get; } = new();
+        /// <summary>Die Zwischenablage ist nicht erreichbar: <see cref="CopyTextAsync"/> wirft.</summary>
+        public bool CopyFails { get; set; }
+        public Task CopyTextAsync(string text)
+        {
+            if (CopyFails) throw new System.InvalidOperationException("Zwischenablage nicht erreichbar");
+            Copied.Add(text);
+            return Done(nameof(CopyTextAsync));
+        }
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
     }
 }

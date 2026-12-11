@@ -42,6 +42,7 @@ nav.favorite9       Alt+D9
 nav.openInLeft      Ctrl+Left
 nav.openInRight     Ctrl+Right
 nav.editPath        Ctrl+L
+nav.copyPath        Ctrl+Shift+C
 panel.switch        Tab
 panel.swap          Ctrl+U
 tab.new             Ctrl+T
@@ -79,6 +80,7 @@ view.file           F3
 view.fileBuiltin    Shift+F3
 view.quick          Ctrl+Q
 edit.file           F4
+app.contextMenu     Apps, Shift+F10
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -106,6 +108,7 @@ nav.favorite9       Meta+Alt+D9
 nav.openInLeft      Meta+Left
 nav.openInRight     Meta+Right
 nav.editPath        Meta+L
+nav.copyPath        Meta+Alt+C
 panel.switch        Tab
 panel.swap          Meta+U
 tab.new             Meta+T
@@ -143,6 +146,7 @@ view.file           Meta+Y
 view.fileBuiltin    Meta+Shift+Y
 view.quick          Meta+Alt+Y
 edit.file           Meta+E
+app.contextMenu     Ctrl+Meta+M
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

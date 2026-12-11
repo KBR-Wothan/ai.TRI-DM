@@ -22,11 +22,20 @@ namespace Aitri
         public static void Register(CommandRegistry r)
         {
             // nur die eingebauten Ansichten sind reine Lesebefehle in der App (KiDirect); „Ansehen“ kann ein externes Programm starten
-            r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false));
-            r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat, KiDirect: true), CanView, c => ViewAsync(c, builtin: true));
+            r.Add(new CommandDef("view.file", "Ansehen", FilesCat), CanView, c => ViewAsync(c, builtin: false), NoEntry("Ansehen"));
+            r.Add(new CommandDef("view.fileBuiltin", "Eingebauter Betrachter", FilesCat, KiDirect: true), CanView, c => ViewAsync(c, builtin: true),
+                NoEntry("Eingebauter Betrachter"));
             r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat, KiDirect: true), _ => true, ToggleQuick);
-            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync);
+            // auf einem Ordner: Vorgabetext
+            r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync, NoEntry("Bearbeiten"));
         }
+
+        /// <summary>
+        /// Grund ohne Eintrag unter dem Cursor (leere Liste oder ".."); sonst null (Vorgabetext). Ansehen und Bearbeiten wirken nur auf die
+        /// Cursorzeile, darum ohne Hinweis aufs Markieren (<see cref="CommandRegistry.NoEntry"/>).
+        /// </summary>
+        static Func<CommandContext, string?> NoEntry(string name)
+            => c => Tab(c).View.Current is null or { IsParent: true } ? CommandRegistry.NoEntry(name) : null;
 
         /// <summary>Schaltet die Schnellansicht ein oder aus; gezeigt wird sie von der Oberfläche (<see cref="Workspace.QuickView"/>).</summary>
         static Task ToggleQuick(CommandContext c)
