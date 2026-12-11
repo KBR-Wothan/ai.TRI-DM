@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Aitri.Core.Tests
 {
+    [Collection(LanguageCollection.Name)]   // vergleicht Meldungen über L.T/L.F: nicht parallel zu Tests, die die Sprache umstellen
     public class CoreCommandsTests
     {
         static readonly string Root = Path.Combine(Path.GetTempPath(), "aitri-fake-cmd");

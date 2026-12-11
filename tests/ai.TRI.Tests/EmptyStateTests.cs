@@ -110,6 +110,45 @@ namespace Aitri.Tests
             Assert.Equal("Noch keine Ordner besucht. Hier erscheinen zuletzt besuchte Ordner und Favoriten (Favoriten bearbeiten: Strg+D).", hint.Text);
         }
 
+        /// <summary>Mit Verlauf (oder Favoriten) und einer Eingabe ohne Treffer: weiter „Keine Treffer“, nicht der Hinweis für die leere Liste.</summary>
+        [AvaloniaFact]
+        public void QuickJump_WithHistory_NoMatch_SaysNoMatches()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string a = env.Folder("a", "eins.txt");
+            env.Start();
+            var favorites = new Favorites { Items = new System.Collections.Generic.List<Favorite> { new("Eins", a, null) } };
+            var d = new Aitri.Dialogs.QuickJumpDialog(new VisitStore(), favorites, () => DateTime.UtcNow, "Strg+D");
+            var hint = d.FindControl<TextBlock>("NoMatch")!;
+            Assert.False(hint.IsVisible);
+            d.FindControl<TextBox>("Query")!.Text = "gibtesnichtqq";
+            Pump.Until(() => hint.IsVisible);
+            Assert.Equal("Keine Treffer", hint.Text);
+        }
+
+        /// <summary>Sprachwechsel: der Hinweis der leeren Liste kommt gleich in der neuen Sprache.</summary>
+        [AvaloniaFact]
+        public void EmptyHint_FollowsLanguage()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string empty = env.Folder("leer");
+            var (w, rt) = Open(env, empty, empty);
+            string key = KeyDisplay.First(rt.Services.Keys, "file.mkdir")!;
+            Pump.Until(() => ListOf(w).EmptyHint != null);
+            Assert.Equal($"Dieser Ordner ist leer – {key} legt einen Ordner an.", ListOf(w).EmptyHint);
+            try
+            {
+                L.Init("en");
+                w.Retranslate();
+                string enKey = KeyDisplay.First(rt.Services.Keys, "file.mkdir")!;
+                Pump.Until(() => ListOf(w).EmptyHint == $"This folder is empty – {enKey} creates a folder.");
+            }
+            finally { L.Init("de"); }
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void EmptyHint_FollowsRebinding()
         {
@@ -139,6 +178,7 @@ namespace Aitri.Tests
 
             w.KeyTextInput("zzzz");
             Pump.Until(() => ListOf(w).EmptyHint != null);
+            Pump.Until(() => ListOf(w).HintRendered);   // der Hinweis war wirklich zu sehen
             w.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             w.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Pump.Until(() => ListOf(w).EmptyHint == null);

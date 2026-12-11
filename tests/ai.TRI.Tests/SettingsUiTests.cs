@@ -251,15 +251,23 @@ namespace Aitri.Tests
                 var keys = new List<(char Key, string Text)>();
                 foreach (Control c in s.GetLogicalDescendants().OfType<Control>())
                 {
-                    string? text = c switch { Label l => l.Content as string, ContentControl cc when c is Button or CheckBox => cc.Content as string, _ => null };
+                    // alles, was eine Zugriffstaste tragen kann: Beschriftungen, Knöpfe (auch Kästchen und Wahlknöpfe, die von Button
+                    // abgeleitet sind), Menüpunkte und Reiter, soweit vorhanden
+                    string? text = c switch
+                    {
+                        Label l => l.Content as string,
+                        Button b => b.Content as string,
+                        MenuItem m => m.Header as string,
+                        TabItem t => t.Header as string,
+                        _ => null,
+                    };
                     int at = text?.IndexOf('_') ?? -1;
                     if (text == null || at < 0 || at + 1 >= text.Length) continue;
                     Assert.Equal(text.IndexOf('_'), text.LastIndexOf('_'));
                     keys.Add((char.ToLowerInvariant(text[at + 1]), text));
                 }
                 Assert.True(keys.Count >= 15, $"{lang}: zu wenige Zugriffstasten gefunden ({keys.Count})");
-                Assert.Contains(keys, k => k.Text == L.T("_Markierung"));
-                // jeder Knopf hat eine (auch „Anbieter entfernen“ und „Schließen“)
+                Assert.Contains(keys, k => k.Text == L.T("_Markierung"));                // jeder Knopf hat eine (auch „Anbieter entfernen“ und „Schließen“)
                 foreach (Button b in s.GetLogicalDescendants().OfType<Button>())
                     Assert.True((b.Content as string ?? "").Contains('_'), $"{lang}: {b.Name} „{b.Content}“ ohne Zugriffstaste");
                 foreach (var g in keys.GroupBy(k => k.Key).Where(g => g.Count() > 1))

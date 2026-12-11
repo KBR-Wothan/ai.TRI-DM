@@ -392,8 +392,9 @@ namespace Aitri.Tests
             finally { gate.Set(); }
         }
 
+        /// <summary>Die Statuszeile zeigt den freien Platz; ein Filter erscheint nicht dort, sondern in der Filterzeile über der Liste.</summary>
         [AvaloniaFact]
-        public void Status_ShowsFilterAndFreeSpace()
+        public void Status_ShowsFreeSpace_FilterGoesToFilterLine()
         {
             using var env = new TestEnv();
             string a = env.Folder("a", "alpha.txt", "beta.txt");

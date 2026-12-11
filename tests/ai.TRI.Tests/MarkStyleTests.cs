@@ -183,6 +183,53 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Alle Zeichenschritte in ihrer Reihenfolge; <c>Nested</c>: innerhalb einer verschobenen Gruppe (Häkchen und Symbole).</summary>
+        static IEnumerable<(Drawing Drawing, bool Nested)> Steps(DrawingGroup group, bool nested = false)
+        {
+            foreach (Drawing d in group.Children)
+                if (d is DrawingGroup inner)
+                    foreach (var s in Steps(inner, true)) yield return s;
+                else yield return (d, nested);
+        }
+
+        /// <summary>
+        /// Zeichenreihenfolge der markierten Cursorzeile (Akzent, aktives Panel), belegt an den tatsächlich aufgezeichneten Zeichenschritten:
+        /// erst der Cursorgrund, dann die durchscheinende Tönung, dann das Häkchen – und danach füllt nichts mehr die Zeile, der Cursorgrund
+        /// übermalt das Häkchen also nie.
+        /// </summary>
+        [AvaloniaFact]
+        public void MarkedCursorRow_DrawOrder_CursorThenTintThenCheck()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            Assert.True(list.IsActivePanel);
+            var view = rt.Ws.Left.Active.View;
+            FileItem item = FileAt(rt, 1);
+            int index = view.Visible.ToList().IndexOf(item);
+            view.Cursor = index;
+            item.Marked = true;
+            Redraw(list);
+
+            var recorded = new DrawingGroup();
+            using (DrawingContext ctx = recorded.Open()) list.Render(ctx);
+            var steps = Steps(recorded).ToList();
+
+            Color cursorBg = ColorOf(list.CursorBackground), tint = ColorOf(list.MarkAccentBackground), check = ColorOf(list.LastCheckBrush);
+            double top = index * list.RowHeight, bottom = top + list.RowHeight;
+            // eine Fläche über die Zeilenbreite (Grund), nicht ein Symbol; die Lage steht in den Grenzen der aufgezeichneten Geometrie
+            bool FillsRow((Drawing Drawing, bool Nested) s, Func<ISolidColorBrush, bool> brush)
+                => s.Drawing is GeometryDrawing { Brush: ISolidColorBrush b, Geometry: { } g } && brush(b)
+                    && g.Bounds.Top < bottom && g.Bounds.Bottom > top && g.Bounds.Width > 100;
+            int cursorAt = steps.FindIndex(s => FillsRow(s, b => b.Color == cursorBg));
+            int tintAt = steps.FindIndex(s => FillsRow(s, b => b.Color == tint && b.Opacity < 1));
+            int checkAt = steps.FindIndex(s => s.Nested && s.Drawing is GeometryDrawing { Pen.Brush: ISolidColorBrush p } && p.Color == check);
+            Assert.True(cursorAt >= 0 && tintAt > cursorAt && checkAt > tintAt, $"Reihenfolge: Cursor {cursorAt}, Tönung {tintAt}, Häkchen {checkAt}");
+            Assert.DoesNotContain(steps.Skip(checkAt + 1), s => FillsRow(s, b => b.Color.A > 0 && b.Opacity > 0));
+            w.Close();
+        }
+
         static int MaxChannelDiff(Color a, Color b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
 
         /// <summary>
