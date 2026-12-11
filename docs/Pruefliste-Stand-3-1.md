@@ -43,7 +43,6 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
       Ist der Fokus wieder in der Liste (z. B. Tab), wirkt die Taste wieder.
 - [ ] **Sprachwechsel und ×:** mit zwei Tabs in den Einstellungen Deutsch ↔ Englisch umschalten: Tooltip des × lautet sofort „Close tab …“
       bzw. „Tab schließen …“ (ohne Tab neu anzulegen); ein Screenreader/Inspect nennt denselben Namen.
-
 - [ ] Hell, dunkel, Deutsch, Englisch: ◀ ▶ ↑ und × gut erkennbar; abgeblendete Knöpfe nur blasser, ohne graue Fläche dahinter. Tab-Titel
       werden nicht vom × überdeckt. Vgl. Bild `pathbar-tabs`.
 
@@ -176,7 +175,6 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
 - [ ] **Mehrfach-Umbenennen (Strg+M):** einen Namen von Hand ändern (F2 in der Vorschau) oder eine Zeile abwählen, dann daneben klicken:
       bleibt offen mit dem Hinweis. Nur ein Regelfeld ändern (z. B. den Zähler): gilt **nicht** als Änderung, der Klick daneben schließt.
 - [ ] Hell, dunkel, Deutsch, Englisch: der Hinweis ist lesbar und überdeckt keine Knöpfe („Unsaved changes – Esc discards them.“).
-
 
 ## Gesamtdurchsicht
 

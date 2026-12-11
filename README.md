@@ -108,7 +108,6 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
   Änderungen – Esc verwirft sie.“ erscheint; ohne Änderungen schließt der Klick wie bisher. Die Absenderliste (eigenes Fenster) lässt
   sich dann auch über das Schließen-Kreuz der Titelleiste nicht schließen, solange Änderungen offen sind; Esc oder „Abbrechen“ verwirft sie.
 
-
 Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Belegeingang und Jobs (Stand 3), Suche, flache
 Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem
 Archiv öffnet es mit dem Standardprogramm.
