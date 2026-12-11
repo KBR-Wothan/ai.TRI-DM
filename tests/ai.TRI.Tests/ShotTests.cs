@@ -29,8 +29,8 @@ namespace Aitri.Tests
     /// <summary>
     /// Bildschirmfotos – hell/dunkel, deutsch/englisch – über das kopflose Rendern (nie eine Bildschirmaufnahme): das Hauptfenster und die
     /// Ansichten aus Stand 2 (Betrachter mit Text, Hex und Bild; Mehrfach-Umbenennen mit Konflikten und KI-Muster; Namen aus dem Inhalt;
-    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf). PNGs entstehen nur, wenn <see cref="Variable"/> auf
-    /// einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über Skia (<see cref="TestAppBuilder"/>). Ohne die
+    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf) sowie die aus Stand 2.1 und Zwischenstand 3.1 (je
+    /// Ansicht ein Test). PNGs entstehen nur, wenn <see cref="Variable"/> auf einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über Skia (<see cref="TestAppBuilder"/>). Ohne die
     /// Variable läuft derselbe Aufbau ohne Bilder, und die englischen Fenster werden auf deutsche Texte geprüft. Gezeigt werden neutrale
     /// Beispielordner unter „D:\“ (<see cref="MappedPlatform"/>), nie echte Pfade; die KI ist ein Ersatz-Anbieter (nie ein Netzaufruf).
     /// </summary>
@@ -238,23 +238,47 @@ namespace Aitri.Tests
 
         enum Stage21 { RowMenu, EmptyMenu, TabMenu, Info, Delete }
 
-        // ==== Zwischenstand 3.1: Pfadleiste und Tabs, Filterzeile, Markierung, Knöpfe, Bedienung, leere Ordner, schmales Fenster ====
+        // ==== Zwischenstand 3.1: Pfadleiste und Tabs, Filterzeile, Markierung, Knöpfe, Gruppe „Anpassen“, leere Ordner, schmales Fenster ====
 
         [AvaloniaFact]
         [SupportedOSPlatform("windows")]
-        public void Shots_Stage31()
-        {
-            Variants("pathbar-tabs", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.PathBarTabs));
-            Variants("filter-line", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.FilterLine));
-            Variants("mark-accent", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.MarkAccent));
-            Variants("mark-red", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.MarkRed));
-            Variants("copy-dialog", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.Copy));
-            Variants("delete-danger", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.DeleteDanger));
-            Variants("settings-hub", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.SettingsHub));
-            Variants("favorites-empty", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.FavoritesEmpty));
-            Variants("empty-folder", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.EmptyFolder));
-            Variants("narrow-window", 10_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.Narrow));
-        }
+        public void Shots_PathBarTabs() => Variants("pathbar-tabs", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.PathBarTabs));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_FilterLine() => Variants("filter-line", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.FilterLine));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_MarkAccent() => Variants("mark-accent", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.MarkAccent));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_MarkRed() => Variants("mark-red", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.MarkRed));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_CopyDialog() => Variants("copy-dialog", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.Copy));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_DeleteDanger() => Variants("delete-danger", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.DeleteDanger));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_SettingsHub() => Variants("settings-hub", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.SettingsHub));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_FavoritesEmpty() => Variants("favorites-empty", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.FavoritesEmpty));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_EmptyFolder() => Variants("empty-folder", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.EmptyFolder));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_NarrowWindow() => Variants("narrow-window", 10_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.Narrow));
 
         enum Stage31 { PathBarTabs, FilterLine, MarkAccent, MarkRed, Copy, DeleteDanger, SettingsHub, FavoritesEmpty, EmptyFolder, Narrow }
 
@@ -300,8 +324,13 @@ namespace Aitri.Tests
                         Press(w, Key.Insert, PhysicalKey.Insert);
                     }
                     Assert.True(view.TrySelect(s.LeftFiles[2]));   // Cursor auf einer markierten Zeile
-                    w.FindControl<Aitri.Views.FilePanel>("LeftPanel")!.FileList.InvalidateVisual();   // TrySelect setzt nur den Cursor, gezeichnet wird neu
-                    Pump.Until(() => true);
+                    {
+                        // TrySelect setzt nur den Cursor: neu zeichnen und warten, bis das Bild mit Cursor und den drei Häkchen gezeichnet ist
+                        var marked = w.FindControl<Aitri.Views.FilePanel>("LeftPanel")!.FileList;
+                        int before = marked.RenderCount;
+                        marked.InvalidateVisual();
+                        Pump.Until(() => marked.RenderCount > before && marked.ChecksRendered == 3);
+                    }
                     break;
                 case Stage31.Copy:
                     Assert.True(view.TrySelect(s.LeftFiles[1]));

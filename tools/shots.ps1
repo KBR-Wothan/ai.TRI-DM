@@ -1,6 +1,8 @@
 # Bildschirmfotos (hell/dunkel, deutsch/englisch) ueber das kopflose Rendern - nie eine Bildschirmaufnahme: Hauptfenster, Betrachter
 # (Text, Hex, Bild), Mehrfach-Umbenennen (Konflikte, Muster aus Sprache), Namen aus dem Inhalt, Absenderliste, KI-Einstellungen,
-# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf, Rechtsklickmenues, Info, Loeschdialog mit Namen.
+# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf, Rechtsklickmenues, Info, Loeschdialog mit Namen; dazu aus Zwischenstand 3.1:
+# Pfadleiste mit Zurueck/Vor/Hoch und Tabs mit x, Filterzeile, Markierung in Akzentfarbe und in Rot, Kopierdialog, endgueltig loeschen
+# (Gefahr-Knopf), Einstellungen mit der Gruppe "Anpassen", leere Favoriten, leerer Ordner, Fenster in Mindestbreite.
 #   tools\shots.ps1                 Bilder nach %TEMP%\aitri-shots
 #   tools\shots.ps1 -Out <Ordner>   Bilder in diesen Ordner
 # Spiegelt wie tools\test.ps1 in einen lokalen Ordner und fuehrt dort nur die ShotTests aus (AITRI_SHOTS = Zielordner).

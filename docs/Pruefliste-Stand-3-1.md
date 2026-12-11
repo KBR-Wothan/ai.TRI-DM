@@ -36,15 +36,18 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
 - [ ] **Schneller Doppelklick auf ×** bei drei Tabs: es schließt sich höchstens ein Tab je Klick, und der letzte Tab bleibt immer
       stehen; das „+“, das nachrückt, legt dabei keinen neuen Tab an.
 - [ ] **[nur von Hand] Mausrad-Klick (mittlere Taste) auf einen Tab** schließt ihn; auf dem letzten verbleibenden Tab geschieht
-      nichts (Meldung „Es ist nur ein Tab offen.“).
-- [ ] Hell, dunkel, Deutsch, Englisch: ◀ ▶ ↑ und × gut erkennbar (auch abgeblendet), Tab-Titel werden nicht vom × überdeckt.
-      Vgl. Bild `pathbar-tabs`.
+      nichts, auch **keine** Meldung.
+- [ ] Mit nur einem Tab Strg+W drücken: der Tab bleibt, die Meldung „Es ist nur ein Tab offen.“ erscheint.
+- [ ] Hell, dunkel, Deutsch, Englisch: ◀ ▶ ↑ und × gut erkennbar; abgeblendete Knöpfe nur blasser, ohne graue Fläche dahinter. Tab-Titel
+      werden nicht vom × überdeckt. Vgl. Bild `pathbar-tabs`.
 
 ## B5. Filterzeile
 
-- [ ] In einem Ordner mit zwölf Dateien einen Filter tippen (z. B. „pro“): **über der Spaltenüberschrift** erscheint eine Zeile
-      „pro · 2 von 11 sichtbar“ (Zahlen stimmen mit der Liste überein) mit × am rechten Rand. Ohne Filter gibt es die Zeile nicht,
-      die Liste springt nicht unnötig. Vgl. Bild `filter-line`.
+- [ ] In einem Ordner mit zwölf Dateien einen Filter tippen (z. B. „pro“): **über der Spaltenüberschrift** erscheint eine Zeile,
+      links der Filter „pro“, rechts „2 von 11 sichtbar“ (Zahlen stimmen mit der Liste überein) und daneben das × am rechten Rand.
+      Ohne Filter gibt es die Zeile nicht, die Liste springt nicht unnötig. Vgl. Bild `filter-line`.
+- [ ] Sehr langen Filter tippen (oder Fenster schmal): nur der Filtertext wird mit „…“ gekürzt, „x von y sichtbar“ bleibt ganz zu
+      lesen. Schriftgröße oder „Kompakte Zeilen“ bei sichtbarer Filterzeile ändern: die Zeile wird gleich mit der Liste höher/niedriger.
 - [ ] Klick auf × hebt den Filter auf, die Liste ist wieder vollständig und der Fokus liegt in der Liste. Esc hebt ihn ebenso auf.
       Tooltip des ×: „Filter aufheben (Esc)“.
 - [ ] Die **Statuszeile** unten zeigt keinen „Filter: …“-Text mehr, nur Markierungen, Größe und freien Platz.
@@ -61,8 +64,11 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
       seitlich (die Häkchen-Spalte ist immer reserviert). Vgl. Bild `mark-accent`.
 - [ ] **Cursorzeile auf einer markierten Zeile:** Cursor (Pfeil) auf eine markierte Zeile stellen: Cursor und Markierung bleiben
       unterscheidbar (Cursorrahmen und kräftigere Tönung), das Häkchen bleibt sichtbar. Im hellen **und** im dunklen Thema.
+- [ ] Cursor auf unmarkierter Zeile zwischen markierten Zeilen ist klar erkennbar (drei Dateien untereinander, die mittlere nicht
+      markieren und den Cursor daraufstellen): die Cursorfarbe hebt sich deutlich von der blassen Tönung der Nachbarn ab, hell und
+      dunkel.
 - [ ] **Inaktives Panel:** Markierungen im nicht aktiven Panel bleiben zu erkennen.
-- [ ] **Einstellungen → Aussehen → „Markierung“** (Alt+M, im Englischen Alt+K): „Akzentfarbe mit Häkchen“ (Vorgabe) und „Rot mit
+- [ ] **Einstellungen → Aussehen → „Markierung“** (Alt+M, im Englischen Alt+G): „Akzentfarbe mit Häkchen“ (Vorgabe) und „Rot mit
       Häkchen“. Umstellen wirkt sofort in beiden Panels, bleibt nach Neustart erhalten. Rot: rote Schrift und rotes Häkchen auf
       hellrotem Grund wie früher, Häkchen auch hier. Vgl. Bild `mark-red`.
 - [ ] **[nur von Hand] Akzentfarbe des Systems:** in den Windows-Einstellungen (Personalisierung → Farben) eine andere Akzentfarbe
@@ -89,24 +95,29 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
 - [ ] **Zugriffstasten:** in den Dialogen ist je Knopf ein Buchstabe unterstrichen (Alt gedrückt halten): z. B. im Konfliktdialog
       „Umbenennen“ (Alt+U) und „Überschreiben“ (Alt+B), im Kopierdialog Alt+K/Alt+V und Alt+S. Kein Buchstabe doppelt im selben
       Dialog; „Abbrechen“ hat keinen. Im Englischen entsprechend (z. B. Alt+R „Rename“, Alt+O „Overwrite“).
+- [ ] Auch „Schließen“ hat überall eine Zugriffstaste: Einstellungen Alt+C („S_chließen“, Alt+S ist dort „Sprache“), Tastenbelegung,
+      Spalten und Info Alt+S; englisch „Close“ überall Alt+C. KI-Anbieter: „Übernehmen“ Alt+Ü (englisch „Apply“ Alt+A); in den
+      Einstellungen „Anbieter entfernen“ Alt+E (englisch „Remove provider“ Alt+R).
 - [ ] Mehrfach-Umbenennen: „Umbenennen“, „Laden“, „Speichern“, „Löschen“ und die KI-Knöpfe sind per Alt-Taste erreichbar; keine
       Taste löst den falschen Knopf aus.
 
 ## B8. Einstellungen als Zentrale
 
-- [ ] **Einstellungen (Strg+,):** ganz oben die Gruppe **„Bedienung“** mit drei Knöpfen „Tastenbelegung …“, „Spalten …“,
-      „Favoriten …“. Jeder öffnet den jeweiligen Dialog (Tastenbelegung, Spalten, Favoriten); mit Esc zurück ins Hauptfenster.
-      Zugriffstasten Alt+U, Alt+A, Alt+O (Englisch Alt+B, Alt+C, Alt+O). Vgl. Bild `settings-hub`.
-- [ ] Das Suchfeld oben in den Einstellungen findet die drei Knöpfe („tasten“, „spalten“, „favoriten“); Tab-Reihenfolge: Suchfeld,
-      die drei Knöpfe, dann Thema usw.
+- [ ] **Einstellungen (Strg+,):** ganz oben die Gruppe **„Anpassen“** (englisch „Customize“) mit drei Knöpfen „Tastenbelegung …“,
+      „Spalten …“, „Favoriten …“. Jeder öffnet den jeweiligen Dialog (Tastenbelegung, Spalten, Favoriten); mit Esc zurück ins
+      Hauptfenster. Zugriffstasten Alt+U, Alt+A, Alt+O (Englisch Alt+B, Alt+U, Alt+O). Vgl. Bild `settings-hub`.
+- [ ] Das Suchfeld oben in den Einstellungen findet die drei Knöpfe („tasten“, „spalten“, „favoriten“, alle drei mit „anpassen“);
+      Tab-Reihenfolge: Suchfeld, die drei Knöpfe, dann Thema usw. Das Infofenster heißt im Abschnitt weiter „Bedienung“.
 - [ ] Die Tastenbelegung, die Spaltenauswahl und die Favoriten lassen sich weiter über ihre eigenen Tasten und die Palette öffnen
       (Strg+D für Favoriten).
 - [ ] **Favoriten sind eine Überlagerung** im Hauptfenster (kein eigenes Fenster in der Taskleiste): Esc schließt, Eingabe
       bestätigt, Hintergrund und Rahmen wie andere Dialoge. Hinzufügen, Entfernen, Nach oben/unten, Name, Pfad und Taste ändern
       funktionieren wie vorher; „OK“ (Alt+O) übernimmt, „Abbrechen“ verwirft.
-- [ ] **Leere Favoriten:** Liste leer: statt einer leeren Fläche steht der Hinweis „Noch keine Favoriten. „Aktuellen Ordner
-      hinzufügen“ übernimmt den aktuellen Ordner.“ (nach dem Hinzufügen verschwindet er). Vgl. Bild `favorites-empty`.
-- [ ] Hell, dunkel, Deutsch, Englisch: Knopfzeile der Gruppe „Bedienung“ ohne Abschneiden.
+- [ ] Hauptfenster auf Mindestgröße (640×400) ziehen und Favoriten öffnen: die Liste wird niedriger, Name, Pfad,
+      Taste sowie „OK“ und „Abbrechen“ bleiben ganz sichtbar (die Knöpfe neben der Liste lassen sich notfalls blättern).
+- [ ] **Leere Favoriten:** Liste leer: statt einer leeren Fläche steht der Hinweis „Noch keine Favoriten. ‚Aktuellen Ordner
+      hinzufügen‘ übernimmt den aktuellen Ordner.“ (nach dem Hinzufügen verschwindet er). Vgl. Bild `favorites-empty`.
+- [ ] Hell, dunkel, Deutsch, Englisch: Knopfzeile der Gruppe „Anpassen“ ohne Abschneiden.
 
 ## B9. Leere Zustände
 
@@ -123,7 +134,8 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
       steht weiter „Keine Treffer“.
 - [ ] **Während des Ladens** (großer oder langsamer Ordner, Netzlaufwerk) und **bei einem Lesefehler** (Ordner ohne Zugriffsrecht):
       **kein** „leer“ und kein Leerhinweis, sondern wie bisher die Lade- bzw. Fehleranzeige.
-- [ ] Hell, dunkel, Deutsch, Englisch: Hinweis lesbar, mittig, nicht von Spalten abgeschnitten (auch bei sehr schmalem Panel).
+- [ ] Hell, dunkel, Deutsch, Englisch: Hinweis lesbar, mittig, nicht von Spalten abgeschnitten; bei sehr schmalem Panel bricht er
+      in mehrere Zeilen um (jede mittig), statt mit „…“ zu enden.
 
 ## B10. Schmales Fenster
 
@@ -139,7 +151,8 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
       „Logo.png“); bei breitem Fenster und sichtbarer Endungsspalte steht sie wie bisher nur dort.
 - [ ] Fenster wieder breiter ziehen: die Spalten kommen in umgekehrter Reihenfolge zurück, **mit den früher eingestellten Breiten**
       (nichts ist durch das Schmalziehen verstellt). Auch Neustart im schmalen Zustand und danach breit: Spalten und Breiten stimmen.
-- [ ] Spaltenbreite am Kopf ziehen, solange kompakt: das Ziehen ändert die gespeicherte Breite (wirkt erst wieder bei mehr Platz).
+- [ ] Solange Datum und Größe schmal (kompakt) sind, gibt es an ihren Kanten im Kopf **keinen** Ziehgriff (Mauszeiger bleibt Pfeil,
+      Drücken und Ziehen ändert nichts, ein Klick sortiert); die Endung lässt sich weiter ziehen. Wieder breit: alle Kanten ziehbar.
 - [ ] Sortieren per Klick auf eine verbleibende Überschrift und Rechtsklick „Spalten wählen …“ funktionieren in jedem Zustand.
 - [ ] Hohe Bildschirmskalierung (125 %, 150 %, 200 %): bei Mindestbreite überlappt nichts.
 
