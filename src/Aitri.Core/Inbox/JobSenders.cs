@@ -1,0 +1,72 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Die Absenderliste eines Jobs: &lt;Job-Ordner&gt;\Absender.txt, je Zeile „Langform=Kurzform“ (<see cref="SenderList.Export"/>). Mehrere
+    /// Prozesse schreiben: nur unter <see cref="FileLock"/> (&lt;Job-Ordner&gt;\senders), mit erneutem Lesen und atomarem Ersetzen. Ein Zugang
+    /// aus einem Lauf (<see cref="Add"/>) ändert den frisch gelesenen Stand um einen Eintrag; wer die ganze Liste bearbeitet hat (Dialog),
+    /// speichert dreifach zusammengeführt (<see cref="Save"/>, siehe <see cref="SenderList.Merge"/>). Hat eine von Hand bearbeitete Datei
+    /// Zeilen, die nicht gelesen werden konnten, bleibt sie vor dem Schreiben als „.defekt-…“ erhalten. Dateizugriffe: nicht auf dem UI-Thread.
+    /// </summary>
+    public sealed class JobSenders
+    {
+        public const string FileName = @"Absender.txt";
+
+        const string LockName = @"senders";
+
+        readonly string _dir, _path;
+
+        public JobSenders(string jobDir)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(jobDir);
+            _dir = jobDir;
+            _path = Path.Combine(jobDir, FileName);
+        }
+
+        /// <summary>Die Liste (frisch gelesen); fehlt die Datei: leer, und es wird nichts angelegt. Unlesbare Zeilen werden übergangen.</summary>
+        public SenderList Load()
+        {
+            if (!File.Exists(_path)) return new SenderList();
+            using (FileLock.Acquire(Path.Combine(_dir, LockName), JobLedger.LockTimeout))
+                return File.Exists(_path) ? Read(out _) : new SenderList();
+        }
+
+        /// <summary>Ein Zugang: legt den Absender auf dem frisch gelesenen Stand an (die Langform gibt es schon: ersetzt). Ungültig: <see cref="ArgumentException"/>.</summary>
+        public void Add(string longForm, string shortForm) => Change(list =>
+        {
+            list.Add(longForm, shortForm);
+            return list;
+        });
+
+        /// <summary>Speichert das Ergebnis einer Bearbeitung dreifach zusammengeführt: <paramref name="baseline"/> = Stand beim Öffnen.</summary>
+        public void Save(SenderList edited, SenderList baseline)
+        {
+            ArgumentNullException.ThrowIfNull(edited);
+            ArgumentNullException.ThrowIfNull(baseline);
+            Change(theirs => SenderList.Merge(baseline, edited, theirs));
+        }
+
+        void Change(Func<SenderList, SenderList> change)
+        {
+            Directory.CreateDirectory(_dir);
+            using (FileLock.Acquire(Path.Combine(_dir, LockName), JobLedger.LockTimeout))
+            {
+                bool problems = false;
+                SenderList current = File.Exists(_path) ? Read(out problems) : new SenderList();
+                if (problems) JobLedger.KeepBroken(_path);   // nie still verlieren, was sich nicht lesen ließ
+                SenderList result = change(current);
+                JobFiles.WriteAtomic(_path, result.Export(), overwrite: true);
+            }
+        }
+
+        SenderList Read(out bool problems)
+        {
+            SenderList list = SenderList.Import(File.ReadAllText(_path, Encoding.UTF8), out var found);
+            problems = found.Count > 0;
+            return list;
+        }
+    }
+}
