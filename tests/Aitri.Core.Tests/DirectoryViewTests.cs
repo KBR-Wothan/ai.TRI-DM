@@ -259,6 +259,24 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
+        public void DirectoryView_UnfilteredCount_ExcludesParentAndRespectsHidden()
+        {
+            var v = Make(true, F("abc"), F("abd"), F("x"), F(".h", hidden: true));
+            Assert.Equal(3, v.UnfilteredCount);
+            Assert.Equal(4, v.AllCount);
+            Assert.False(v.IsFiltered);
+            v.SetFilter("ab");
+            Assert.True(v.IsFiltered);
+            Assert.Equal(2, v.ShownCount);
+            Assert.Equal(3, v.UnfilteredCount);
+            Assert.Equal(v.UnfilteredCount, v.Summary().Total);   // Summary().Total = Versteckt-Regel allein, nicht ShownCount
+            v.ClearFilters();
+            v.ShowHidden = true;
+            Assert.Equal(4, v.UnfilteredCount);
+            Assert.Equal(4, v.ShownCount);
+        }
+
+        [Fact]
         public void FindPrefix_WrapsAround()
         {
             var v = Make(true, F("alpha"), F("beta"), F("Alfred"));

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:Aitri.Views"
              xmlns:ctl="using:Aitri.Controls"
+             xmlns:l="using:Aitri"
              x:Class="Aitri.Views.FilePanel">
   <UserControl.Styles>
     <Style Selector="Border#Frame">
@@ -16,6 +17,15 @@
     <DockPanel>
       <views:TabStrip x:Name="TabBar" DockPanel.Dock="Top" />
       <views:PathBar x:Name="PathLine" DockPanel.Dock="Top" />
+      <!-- Filterzeile (B5): nur solange ein Filter gilt; Text, sichtbar/gesamt, × hebt auf (Esc in der Liste auch) -->
+      <Border x:Name="FilterBar" DockPanel.Dock="Top" IsVisible="False" Padding="8,0,2,0" Background="{DynamicResource AitriFilterBackground}">
+        <DockPanel>
+          <Button x:Name="FilterClose" DockPanel.Dock="Right" Content="×" Focusable="False" IsTabStop="False" Padding="8,0" MinHeight="0" MinWidth="0"
+                  Background="Transparent" BorderThickness="0" VerticalAlignment="Stretch" ToolTip.Tip="{l:Tr 'Filter aufheben (Esc)'}" />
+          <TextBlock x:Name="FilterLabel" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource AitriForeground}" />
+        </DockPanel>
+      </Border>
       <ctl:ColumnHeader x:Name="Header" DockPanel.Dock="Top" />
       <views:PanelStatus x:Name="Status" DockPanel.Dock="Bottom" />
       <!-- die Liste, bei eingeschalteter Schnellansicht (Strg+Q) an ihrer Stelle die Schnellansicht -->
