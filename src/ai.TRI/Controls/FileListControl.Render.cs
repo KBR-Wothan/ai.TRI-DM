@@ -27,6 +27,7 @@ namespace Aitri.Controls
             public int Frame;
             public IBrush? Fg;
             public TextLayout?[] Cells = [];
+            public string[] Texts = [];
         }
 
         static Geometry? s_folder, s_file, s_parent, s_check;
@@ -72,6 +73,14 @@ namespace Aitri.Controls
 
         /// <summary>Pinsel des Textes der Zeile, wie zuletzt gebaut (null, wenn sie nicht gezeichnet wurde; für Tests).</summary>
         internal IBrush? RowTextBrush(FileItem item) => _rows.TryGetValue(item, out RowLayouts? r) ? r.Fg : null;
+
+        /// <summary>Text der Zelle in der Spalte, wie zuletzt gezeichnet (null, wenn Zeile oder Spalte nicht gezeichnet wurde; für Tests).</summary>
+        internal string? DrawnText(FileItem item, string columnId)
+        {
+            if (!_rows.TryGetValue(item, out RowLayouts? r) || r.Version != _layoutVersion) return null;
+            int c = Array.FindIndex(_slots, s => s.Id == columnId);
+            return c >= 0 && c < r.Texts.Length ? r.Texts[c] : null;
+        }
 
         /// <summary>Sprache oder Kultur haben sich geändert: alle Texte neu aufbauen.</summary>
         public void InvalidateTexts()
@@ -298,7 +307,11 @@ namespace Aitri.Controls
             r.Entry = item.Entry;
             r.Marked = item.Marked;
             r.Version = _layoutVersion;
-            if (r.Cells.Length != _slots.Length) r.Cells = new TextLayout?[_slots.Length];
+            if (r.Cells.Length != _slots.Length)
+            {
+                r.Cells = new TextLayout?[_slots.Length];
+                r.Texts = new string[_slots.Length];
+            }
             // Akzent: Schrift bleibt in der normalen Farbe (halbfett), nur das Häkchen und der Grund tragen die Akzentfarbe
             IBrush? fg = item.Marked && MarkStyle == MarkStyle.Red ? MarkedForeground : Foreground;
             r.Fg = fg;
@@ -308,6 +321,7 @@ namespace Aitri.Controls
             {
                 ColumnSlot slot = _slots[c];
                 string text = FileColumns.CellText(item, slot.Id, _culture, _splitExt, slot.Compact);
+                r.Texts[c] = text;
                 if (text.Length == 0)
                 {
                     r.Cells[c] = null;
