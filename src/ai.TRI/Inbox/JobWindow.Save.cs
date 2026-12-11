@@ -84,7 +84,8 @@ namespace Aitri.Inbox
                 return;
             }
 
-            // Ordner mit Dateien: verschieben (Warteschlange) oder liegen lassen (bisheriger Ordner, der Job arbeitet ihn weiter ab)
+            // Ordner mit Dateien: verschieben (Warteschlange) oder liegen lassen; beide vermerken den bisherigen Ordner, wenn für seine Rolle kein
+            // anderer vermerkt ist (R37: was der Auftrag nicht verschiebt, arbeitet der Job dort weiter ab) – sonst gibt es nur „verschieben“
             var moves = new List<JobChange>();
             foreach (JobChange c in check.Changes)
             {
@@ -101,21 +102,13 @@ namespace Aitri.Inbox
                     question += "\n" + L.T("Verschobene Belege werden neu vorgeschlagen.");
                 bool move = await AskAsync(question, L.T("_Verschieben"), canKeep ? L.T("_Liegen lassen") : L.T("_Zurück"), yesIsDefault: false);
                 if (IsClosed) return;
-                if (move)
-                {
-                    moves.Add(c);
-                    notes.Add(c.Message + " " + L.F("Die Dateien werden nach „{0}“ verschoben.", c.NewDir));
-                }
-                else if (canKeep)
-                {
-                    JobChanges.KeepOld(before, job, c, names);
-                    notes.Add(c.Message + " " + L.T("Die Dateien bleiben dort; der Job arbeitet sie weiter ab."));
-                }
-                else
+                if (!move && !canKeep)
                 {
                     ShowStatus(L.T("Nicht gespeichert."), error: false);
                     return;
                 }
+                if (move) moves.Add(c);
+                notes.Add(JobChanges.Decide(before, job, c, move, names) ?? c.Message);
             }
             // die bisherigen Ordner zählen mit: sie dürfen keinem jetzigen widersprechen
             if (JobChanges.Validate(job, names) is { } legacyProblem)
