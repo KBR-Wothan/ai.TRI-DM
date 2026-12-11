@@ -183,6 +183,29 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Das Umbenennen-Feld (F2) beginnt am gezeichneten Namen (abzüglich seines Innenabstands von 4 px), nicht über dem Symbol – mit und ohne Markierung.</summary>
+        [AvaloniaFact]
+        public void NameCellRect_AgreesWithDrawnNameText()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            var view = rt.Ws.Left.Active.View;
+            FileItem item = FileAt(rt, 1);
+            int index = view.Visible.ToList().IndexOf(item);
+            list.NameTextX = new Dictionary<FileItem, double>();
+            foreach (bool marked in new[] { false, true })
+            {
+                item.Marked = marked;
+                Redraw(list);
+                Rect cell = list.NameCellRect(index)!.Value;
+                Assert.Equal(list.NameTextX[item] - 4, cell.X);
+                Assert.True(cell.X >= 6 + 14 + 16, "das Feld liegt rechts von Häkchen und Symbol");
+            }
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void Settings_MarkStyle_ChangeAppliesImmediately()
         {

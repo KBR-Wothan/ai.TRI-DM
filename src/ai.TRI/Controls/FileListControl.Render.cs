@@ -14,6 +14,8 @@ namespace Aitri.Controls
     {
         // Häkchen-Spalte links in der Namensspalte (vor dem Symbol): immer reserviert, damit Namen beim Markieren nicht springen
         const double CellPadding = 6, IconSize = 16, IconGap = 4, CheckWidth = 14;
+        /// <summary>Platz links in der Namensspalte vor dem Text: Häkchen, Symbol, Lücke (Zeichnen, Textbreite und Umbenennen-Feld rechnen alle damit).</summary>
+        const double NameInset = CheckWidth + IconSize + IconGap;
 
         /// <summary>Die Textlayouts einer Zeile (je Spalte eins, null bei leerer Zelle) und wofür sie gebaut wurden.</summary>
         sealed class RowLayouts
@@ -239,7 +241,7 @@ namespace Aitri.Controls
                     r.Cells[c] = null;
                     continue;
                 }
-                double max = Math.Max(1, slot.Width - 2 * CellPadding - (slot.Id == FileColumns.Name ? CheckWidth + IconSize + IconGap : 0));
+                double max = Math.Max(1, slot.Width - 2 * CellPadding - (slot.Id == FileColumns.Name ? NameInset : 0));
                 r.Cells[c] = new TextLayout(text, face, fontSize, fg,
                     textAlignment: FileColumns.IsRightAligned(slot.Id) ? TextAlignment.Right : TextAlignment.Left,
                     textWrapping: TextWrapping.NoWrap, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: max);
