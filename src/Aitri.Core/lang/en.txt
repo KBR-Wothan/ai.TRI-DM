@@ -1007,3 +1007,69 @@
 1372	Not undone – it still contains something that could not be undone
 1373	A different file now has this name – nothing discarded.
 1374	taken back – please check
+1375	“{0}” is not a receipt inbox job.
+1376	The settings are read-only (self-test) – no run, nothing written.
+1377	The job “{0}” has no valid input folder.
+1378	The job “{0}” has no valid archive folder.
+1379	The job “{0}” is already running – this run is skipped.
+1380	The run could not be started: {0}
+1381	started
+1382	cancelled
+1383	What is done stays done; the next run continues.
+1384	Run failed: {0}
+1385	Archive not readable: {0}
+1386	skipped
+1387	Proposal list not read
+1388	Status not saved
+1389	Run stopped: {0}
+1391	Text recognition not available – the scans wait in the input folder: {0}
+1392	{0} new in the transfer folder
+1393	1 proposal
+1394	{0} proposals
+1395	{0} filed automatically
+1396	{0} to the error folder
+1397	1 error
+1398	{0} errors
+1399	waiting in the input folder: {0}
+1400	Nothing new
+1401	Open in the proposal list: {0}
+1402	{0} – 1 receipt waits in the transfer folder
+1403	{0} – {1} receipts wait in the transfer folder
+1404	done
+1405	done, with errors
+1406	naming skipped
+1407	failed
+1408	by schedule
+1409	at program start
+1410	at sign-in
+1411	from the command line
+1412	manually
+1413	no AI provider
+1414	monthly limit reached
+1415	consent missing
+1416	Usage: {0} tokens in, {1} tokens out, estimated {2} USD.
+1417	Usage: {0} tokens in, {1} tokens out, cost unknown.
+1418	The job “{0}” is running – proposals can be requested again after the run.
+1419	Propose again
+1420	1 receipt
+1421	{0} receipts
+1422	proposal (safe)
+1423	proposal (check)
+1424	The entry has changed in the meantime – the proposal was not applied.
+1425	no proposal
+1426	Note not saved
+1427	Settings changed
+1428	{0} proposals were made before the settings changed – no longer preselected, never filed automatically.
+1429	already in the archive
+1430	filed automatically
+1431	not filed
+1432	Folders not readable
+1433	not read
+1434	Job not saved
+1435	Error folder not readable
+1436	Run
+1437	Naming
+1438	Filing
+1439	Archive
+1440	not processed
+1441	Input folder not processed: {0}
