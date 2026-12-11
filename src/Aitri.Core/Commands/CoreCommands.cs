@@ -40,12 +40,13 @@ namespace Aitri
         {
             // „Öffnen“ startet bei einer Datei ein Programm: nicht direkt für die KI-Palette (kiDirect), die übrigen bleiben in der App
             Add(r, "nav.open", "Öffnen", Nav, c => View(c).Current != null, OpenCurrentAsync);
-            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => FsPath.Parent(Tab(c).Path) != null, c => Tab(c).GoUpAsync(), kiDirect: true);
+            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => FsPath.Parent(Tab(c).Path) != null, c => Tab(c).GoUpAsync(), kiDirect: true,
+                keywords: "hoch nach oben übergeordnet");
             Add(r, "nav.root", "Zur Wurzel", Nav,
                 c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
                 c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)), kiDirect: true);
-            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync(), kiDirect: true);
-            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true);
+            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
+            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true, whyNot: NoHistory);
             Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync(), kiDirect: true);
             Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left), kiDirect: true);
             Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right), kiDirect: true);
@@ -61,6 +62,8 @@ namespace Aitri
             Add(r, "nav.openInLeft", "Im linken Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Left), kiDirect: true);
             Add(r, "nav.openInRight", "Im rechten Panel öffnen", Nav, c => CursorFolder(c) != null, c => c.Ws.OpenInOtherAsync(Side.Right), kiDirect: true);
             Add(r, "nav.editPath", "Pfad eingeben", Nav, Always, c => c.Ui.FocusPathEditAsync(), kiDirect: true);
+            Add(r, "nav.recentFolders", "Zuletzt besuchte Ordner", Nav, Always, c => c.Ui.ShowRecentFoldersAsync(), keywords: "verlauf zuletzt besucht");
+            Add(r, "nav.copyPath", "Pfad kopieren", Nav, Always, CopyPathAsync, keywords: "adresse pfad kopieren");
             Add(r, "history.clear", "Besuchsverlauf löschen", Nav, c => c.Services.Visits.All.Count > 0, c => Sync(() =>
             {
                 c.Services.Visits.Clear();
@@ -92,11 +95,26 @@ namespace Aitri
             await c.Ws.Active.Active.NavigateAsync(path);
         }
 
+        /// <summary>
+        /// Legt die vollständigen Pfade der Auswahl (<see cref="CommandSelection"/>: die markierten Einträge, sonst die Cursorzeile; im
+        /// Rechtsklickmenü einer nicht markierten Zeile nur diese), ohne Auswahl den Ordnerpfad, in die Zwischenablage, einen je Zeile; die
+        /// Meldung nennt die Zahl. Gelesen wird nur, was die Ansicht schon kennt (<see cref="PathText"/>).
+        /// </summary>
+        static async Task CopyPathAsync(CommandContext c)
+        {
+            var paths = PathText.Paths(Tab(c), CommandSelection.Items(c));
+            await c.Ui.CopyTextAsync(string.Join(Environment.NewLine, paths));
+            c.Ui.Notify(paths.Count == 1 ? L.T("Pfad kopiert") : L.F("{0} Pfade kopiert", paths.Count));
+        }
+
         static async Task QuickJumpAsync(CommandContext c)
         {
             string? path = await c.Ui.PickQuickJumpAsync();
             if (!string.IsNullOrEmpty(path)) await Tab(c).NavigateAsync(path);
         }
+
+        // Grund: nur gefragt, wenn der Befehl nicht verfügbar ist
+        static string? NoHistory(CommandContext c) => L.T("Kein Ordner im Verlauf.");
 
         static string? FavoritePath(CommandContext c, int key)
             => c.Services.Favorites.ByKey(key)?.Path is { } p && !string.IsNullOrWhiteSpace(p) ? p : null;
@@ -123,12 +141,47 @@ namespace Aitri
                 var tab = c.Ws.Active.NewTab();
                 if (hidden) tab.View.ShowHidden = true;   // wie der Tab, aus dem er kommt
             }), kiDirect: true);
-            Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)));
-            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true);
-            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true);
+            Add(r, "tab.close", "Tab schließen", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.CloseTab(c.Ws.Active.ActiveIndex)),
+                whyNot: OnlyOneTab);
+            // ohne Taste: Befehlspalette und Rechtsklickmenü des Tabs
+            Add(r, "tab.duplicate", "Tab duplizieren", TabsCat, Always, c => Sync(() => DuplicateTab(c.Ws.Active)),
+                keywords: "kopie klonen");
+            Add(r, "tab.closeOthers", "Andere Tabs schließen", TabsCat, MoreThanOneTab, c => Sync(() => CloseOtherTabs(c.Ws.Active)),
+                whyNot: OnlyOneTab);
+            Add(r, "tab.next", "Nächster Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(1)), kiDirect: true,
+                whyNot: OnlyOneTab);
+            Add(r, "tab.prev", "Voriger Tab", TabsCat, MoreThanOneTab, c => Sync(() => c.Ws.Active.NextTab(-1)), kiDirect: true,
+                whyNot: OnlyOneTab);
+        }
+
+        /// <summary>
+        /// Neuer Tab mit dem Ordner des aktiven, gleich dahinter und aktiv; versteckte Dateien und Sortierung wie im Original (Markierung und
+        /// Filter nicht). Das ist kein neuer Besuch: der Besuchsverlauf zählt den Ordner nicht noch einmal.
+        /// </summary>
+        static void DuplicateTab(PanelSide side)
+        {
+            int at = side.ActiveIndex;
+            PanelTab original = side.Active;
+            PanelTab copy = side.NewTab(original.Path, countVisit: false);   // kein neuer Besuch
+            copy.View.ShowHidden = original.View.ShowHidden;
+            copy.View.SetSort(original.View.Sort, original.View.Descending);
+            side.Tabs.RemoveAt(side.Tabs.Count - 1);
+            side.Tabs.Insert(at + 1, copy);
+            side.ActiveIndex = at + 1;
+        }
+
+        /// <summary>Schließt alle Tabs der Seite außer dem aktiven (und gibt ihre Ordnerüberwachung frei).</summary>
+        static void CloseOtherTabs(PanelSide side)
+        {
+            PanelTab keep = side.Active;
+            for (int i = side.Tabs.Count - 1; i >= 0; i--)
+                if (!ReferenceEquals(side.Tabs[i], keep)) side.CloseTab(i);
         }
 
         static bool MoreThanOneTab(CommandContext c) => c.Ws.Active.Tabs.Count > 1;
+
+        // Grund: nur gefragt, wenn der Befehl nicht verfügbar ist
+        static string? OnlyOneTab(CommandContext c) => L.T("Es ist nur ein Tab offen.");
 
         // ---- Ansicht ----
 
@@ -141,7 +194,7 @@ namespace Aitri
                 foreach (var t in c.Ws.Left.Tabs) t.View.ShowHidden = show;
                 foreach (var t in c.Ws.Right.Tabs) t.View.ShowHidden = show;
                 c.Services.Settings.ShowHidden = show;
-            }), kiDirect: true);
+            }), kiDirect: true, keywords: "versteckt verborgen");
             Add(r, "view.sortName", "Nach Name sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Name)), kiDirect: true);
             Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)), kiDirect: true);
             Add(r, "view.sortDate", "Nach Datum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Modified)), kiDirect: true);
@@ -190,17 +243,26 @@ namespace Aitri
         static void RegisterApp(CommandRegistry r)
         {
             Add(r, "app.palette", "Befehlspalette", AppCat, Always, c => c.Ui.ShowPaletteAsync(), inPalette: false);
-            Add(r, "app.settings", "Einstellungen", AppCat, Always, c => c.Ui.ShowSettingsAsync());
-            Add(r, "app.keymap", "Tastenbelegung", AppCat, Always, c => c.Ui.ShowKeyMapAsync());
+            Add(r, "app.settings", "Einstellungen", AppCat, Always, c => c.Ui.ShowSettingsAsync(), keywords: "optionen konfiguration");
+            Add(r, "app.keymap", "Tastenbelegung", AppCat, Always, c => c.Ui.ShowKeyMapAsync(), keywords: "tasten tastatur kürzel shortcut");
             Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
-            Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync());
+            Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync(), keywords: "schließen ende exit", dangerous: true);
+            Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync(), keywords: "über version lizenz hilfe");
+            // wie ein Rechtsklick auf die Cursorzeile (Kontextmenü-Taste, Umschalt+F10; Mac: eigene Taste)
+            Add(r, "app.contextMenu", "Rechtsklickmenü", AppCat, Always, c => c.Ui.ShowContextMenuAsync(), inPalette: false);
         }
 
         // ---- Hilfen ----
 
-        static void Add(CommandRegistry r, string id, string name, string category,
-            Func<CommandContext, bool> canExecute, Func<CommandContext, Task> execute, bool inPalette = true, bool kiDirect = false)
-            => r.Add(new CommandDef(id, name, category, InPalette: inPalette, KiDirect: kiDirect), canExecute, execute);
+        /// <param name="whyNot">Eigener Grund, wenn der Befehl nicht verfügbar ist; ohne gilt der Vorgabetext (<see cref="CommandRegistry.WhyNot"/>).</param>
+        static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
+            Func<CommandContext, Task> execute, bool inPalette = true, bool kiDirect = false, Func<CommandContext, string?>? whyNot = null,
+            string keywords = "", bool dangerous = false)
+        {
+            var def = new CommandDef(id, name, category, InPalette: inPalette, KiDirect: kiDirect, Keywords: keywords, Dangerous: dangerous);
+            if (whyNot == null) r.Add(def, canExecute, execute);
+            else r.Add(def, canExecute, execute, whyNot);
+        }
 
         static bool Always(CommandContext c) => true;
 

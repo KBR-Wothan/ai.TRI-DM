@@ -404,7 +404,6 @@
 408	Ordner
 409	newer
 410	„{0}“ ({1}) nach:
-411	{0} Dateien/Ordner ({1}) nach:
 412	CopyDialog: Größe: 
 413	Bitte einen Zielordner angeben.
 414	CopyDialog: Vorschläge für 
@@ -471,10 +470,6 @@
 479	Trotzdem _beginnen
 480	_Nicht beginnen
 481	Eingabe: nicht beginnen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
-482	{0} und {1} ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.
-483	{0} und {1} ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
-484	1 Element in den Papierkorb verschieben?
-485	{0} Elemente in den Papierkorb verschieben?
 486	1 Datei
 487	{0} Dateien
 488	1 Ordner
@@ -1088,3 +1083,91 @@
 1107	Unverschlüsselt (http://) an eine Adresse außerhalb des eigenen Netzes – Schlüssel und Inhalte wären unterwegs lesbar.
 1108	_Lokal – die Daten bleiben im eigenen Rechner bzw. Netz
 1109	Angehalten nach {0} von {1}: {2}
+1110	„{0}“ ist gerade nicht möglich.
+1111	: Begründung warf 
+1112	„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {1} markieren.
+1113	„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen.
+1114	Kein Ordner im Verlauf.
+1115	Es ist nur ein Tab offen.
+1116	Über ai.TRI
+1117	Version {0}
+1118	Zweck und Aufgabe
+1119	Ein Dateimanager mit zwei Panels im Stil der Commander-Programme: Dateien und Ordner finden, ansehen, kopieren, verschieben, umbenennen und löschen. Vollständig mit der Tastatur bedienbar, ohne Installation aus einem Ordner lauffähig. Die KI-Funktionen arbeiten nur, wenn man sie einrichtet, und fragen vor dem ersten Senden nach.
+1120	Funktionen
+1121	Zwei Panels mit Tabs, Filter durch Lostippen, Schnellsprung zu besuchten Ordnern und Favoriten
+1122	Befehlspalette und Befehlszeile
+1123	Kopieren, Verschieben und Löschen als Aufträge mit Warteschlange; Ziehen und Ablegen
+1124	Einstellungen und frei belegbare Tasten; helles und dunkles Thema; Deutsch und Englisch
+1125	Rückgängig mit Verlauf, auch nach einem Neustart
+1126	Mehrfach-Umbenennen mit Vorschau und Vorlagen
+1127	Betrachter für Text, Hex und Bilder, Schnellansicht, eigene Betrachter und Editoren je Dateityp
+1128	KI (freiwillig): Befehlspalette in Alltagssprache, Muster aus Sprache, Umbenennen nach Beispiel, Namen aus dem Inhalt
+1129	Bedienung
+1130	Urheber
+1131	Quelltext: {0}
+1132	Nutzungsbedingungen
+1133	Freie Software unter der MIT-Lizenz: Nutzen, Kopieren, Ändern und Weitergeben sind erlaubt, solange der Urheberrechtsvermerk und der Lizenztext erhalten bleiben. Den vollständigen Text enthält die Datei LICENSE im Programmordner.
+1134	Haftungsausschluss
+1135	Die Software wird ohne jede Gewähr bereitgestellt, weder ausdrücklich noch stillschweigend. Die Urheber haften nicht für Schäden oder sonstige Ansprüche aus der Nutzung der Software. Verbindlich ist der englische Wortlaut in LICENSE.
+1136	Jede Funktion ist ein Befehl. Die Befehlspalette findet jeden Befehl über seinen Namen und zeigt seine Taste; unter „Tastenbelegung“ lassen sich alle Tasten frei belegen. Die wichtigsten Tasten:
+1137	app.info
+1138	Dateimanager mit KI
+1139	„{0}“: kein Eintrag gewählt – mit ↑/↓ einen Eintrag wählen.
+1140	hot
+1141	Papierkorb
+1142	Laufwerk links/rechts
+1143	Sortieren
+1144	Alle Befehle
+1145	Pfad kopiert
+1146	Die Zwischenablage ist nicht erreichbar.
+1147	Pfad kopieren
+1148	Pfad bearbeiten
+1149	Zuletzt besuchte Ordner
+1150	(kein Verlauf)
+1151	nav.copyPath
+1152	{0} Pfade kopiert
+1153	hoch nach oben übergeordnet
+1154	adresse pfad kopieren
+1155	versteckt verborgen
+1156	optionen konfiguration
+1157	tasten tastatur kürzel shortcut
+1158	schließen ende exit
+1159	über version lizenz hilfe
+1160	duplizieren kopie
+1161	ausschneiden bewegen
+1164	ordner anlegen erstellen verzeichnis
+1165	datei anlegen erstellen
+1167	zurück widerrufen
+1168	löschen entfernen wegwerfen papierkorb
+1169	löschen entfernen endgültig vernichten
+1170	name ändern
+1171	Ordnerpfad kopieren
+1172	nav.recentFolders
+1173	verlauf zuletzt besucht
+1174	{0} markierte Elemente ({1}) nach:
+1175	aus {0}
+1176	Endgültig löschen? Das lässt sich nicht rückgängig machen.
+1177	Diese Einträge können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.
+1178	In den Papierkorb verschieben?
+1179	1 Element: {0}
+1180	{0} markierte Elemente
+1181	{0} und 1 weiteres
+1182	{0} und {1} weitere
+1183	menuTitle
+1184	Spalten wählen …
+1185	tab.duplicate
+1186	Duplizieren
+1187	tab.closeOthers
+1188	Andere schließen
+1189	Ausgeblendete Dateien
+1190	Spalten …
+1191	Tab duplizieren
+1192	kopie klonen
+1193	Andere Tabs schließen
+1194	app.contextMenu
+1195	Rechtsklickmenü
+1196	Apps
+1197	Menütaste
+1198	Menu
+1199	Der Eintrag ist nicht mehr da.
+1200	Der Tab ist nicht mehr aktiv.

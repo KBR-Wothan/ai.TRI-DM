@@ -15,7 +15,7 @@ namespace Aitri
 
         // Tasten, die ohne Strg/Alt/Cmd belegbar bleiben (dazu die F-Tasten): sie tippen nichts, bzw. die Ziffernblock-Tasten + - * gehen
         // als benannte Tasten an die Belegung (Muster markieren). Als @"…", damit tools\lang.ps1 sie nicht als Text sammelt.
-        static readonly string[] NonTyping = @"Enter Tab Left Right Up Down Insert Delete Home End PageUp PageDown Add Subtract Multiply".Split(' ');
+        static readonly string[] NonTyping = @"Enter Tab Left Right Up Down Insert Delete Home End PageUp PageDown Add Subtract Multiply Apps".Split(' ');
 
         /// <summary>Liest "Ctrl+Shift+P" (Groß-/Kleinschreibung egal, "Cmd" gilt als Meta); wirft <see cref="FormatException"/> bei ungültiger Angabe.</summary>
         public static KeyChord Parse(string s)
