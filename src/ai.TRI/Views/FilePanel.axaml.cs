@@ -275,7 +275,8 @@ namespace Aitri.Views
         public void UpdateEmptyHint()
         {
             if (_tab == null) return;
-            bool loading = _tab.State is LoadState.Loading or LoadState.Slow;
+            // beim Lesen oder nach einem Lesefehler ist die Ansicht leer, ohne dass der Ordner leer wäre: kein Hinweis
+            bool loading = _tab.State is LoadState.Loading or LoadState.Slow or LoadState.Failed;
             List.EmptyHint = EmptyHint.ForList(_tab.View, loading, KeyOf?.Invoke("file.mkdir"), KeyOf?.Invoke("view.hidden"));
         }
 

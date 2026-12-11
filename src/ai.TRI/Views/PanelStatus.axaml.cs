@@ -72,7 +72,7 @@ namespace Aitri.Views
                 : RefreshKey?.Invoke() is { Length: > 0 } key ? L.F("Unvollständig – {0} lädt neu", key) : L.T("Unvollständig");
 
             if (loading) SummaryText.Text = L.T("Wird gelesen …");
-            else if (v.AllCount == 0) SummaryText.Text = L.T("leer");
+            else if (v.AllCount == 0 && tab.State != LoadState.Failed) SummaryText.Text = L.T("leer");
             else
             {
                 SelectionSummary s = v.Summary();
