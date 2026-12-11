@@ -4,7 +4,7 @@ Für den Autor vor der Freigabe. Was die automatischen Tests nicht sehen können
 die Akzentfarbe des Systems, echte Fenster mit Windows-Rahmen und echtes Ziehen der Fenstergröße. Jeden Punkt abhaken;
 Abweichungen mit Datum notieren. Die Prüflisten von Stand 1 ([Pruefliste-Stand-1.md](Pruefliste-Stand-1.md)), Stand 2
 ([Pruefliste-Stand-2.md](Pruefliste-Stand-2.md)) und Stand 2.1 ([Pruefliste-Stand-2-1.md](Pruefliste-Stand-2-1.md)) gelten weiter;
-hier steht nur, was Zwischenstand 3.1 dazubringt (Punkte B4 bis B10 der Ideensammlung).
+hier steht nur, was Zwischenstand 3.1 dazubringt (Punkte B4 bis B10 der Ideensammlung, dazu B11 Schutz ungespeicherter Änderungen).
 
 Mit **[nur von Hand]** sind Punkte gekennzeichnet, die kopflos nicht prüfbar sind (echte Maustasten, Systemfarben, echtes
 Fenster). Alle anderen Punkte decken die automatischen Tests und die Bildschirmfotos (`tools\shots.ps1`) schon ab; die Prüfung von
@@ -38,6 +38,12 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
 - [ ] **[nur von Hand] Mausrad-Klick (mittlere Taste) auf einen Tab** schließt ihn; auf dem letzten verbleibenden Tab geschieht
       nichts, auch **keine** Meldung.
 - [ ] Mit nur einem Tab Strg+W drücken: der Tab bleibt, die Meldung „Es ist nur ein Tab offen.“ erscheint.
+- [ ] **[nur von Hand] Maustaste im Textfeld:** Strg+K (Befehlszeile) drücken, etwas tippen, dann die Zurück-Taste der Maus über der Liste
+      drücken: nichts navigiert, die Schreibmarke bleibt in der Befehlszeile. Ebenso in einem anderen Textfeld außerhalb eines Dialogs.
+      Ist der Fokus wieder in der Liste (z. B. Tab), wirkt die Taste wieder.
+- [ ] **Sprachwechsel und ×:** mit zwei Tabs in den Einstellungen Deutsch ↔ Englisch umschalten: Tooltip des × lautet sofort „Close tab …“
+      bzw. „Tab schließen …“ (ohne Tab neu anzulegen); ein Screenreader/Inspect nennt denselben Namen.
+
 - [ ] Hell, dunkel, Deutsch, Englisch: ◀ ▶ ↑ und × gut erkennbar; abgeblendete Knöpfe nur blasser, ohne graue Fläche dahinter. Tab-Titel
       werden nicht vom × überdeckt. Vgl. Bild `pathbar-tabs`.
 
@@ -136,6 +142,8 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
       **kein** „leer“ und kein Leerhinweis, sondern wie bisher die Lade- bzw. Fehleranzeige.
 - [ ] Hell, dunkel, Deutsch, Englisch: Hinweis lesbar, mittig, nicht von Spalten abgeschnitten; bei sehr schmalem Panel bricht er
       in mehrere Zeilen um (jede mittig), statt mit „…“ zu enden.
+- [ ] **Bei einem Lesefehler** zeigt die Statuszeile des Tabs links **nichts** (nicht „0 von 0 markiert, 0 B“); die rote Fehlermeldung
+      und „… frei“ bleiben stehen.
 
 ## B10. Schmales Fenster
 
@@ -155,6 +163,20 @@ versteckte Dateien enthält) und am Ende wieder löschen. Eine Maus mit Zurück-
       Drücken und Ziehen ändert nichts, ein Klick sortiert); die Endung lässt sich weiter ziehen. Wieder breit: alle Kanten ziehbar.
 - [ ] Sortieren per Klick auf eine verbleibende Überschrift und Rechtsklick „Spalten wählen …“ funktionieren in jedem Zustand.
 - [ ] Hohe Bildschirmskalierung (125 %, 150 %, 200 %): bei Mindestbreite überlappt nichts.
+
+## B11. Ungespeicherte Änderungen (Favoriten, Absenderliste, Mehrfach-Umbenennen)
+
+- [ ] **Favoriten (Strg+D):** einen Eintrag hinzufügen oder verschieben, dann **neben den Dialog klicken**: der Dialog bleibt offen, in der
+      Meldezeile steht „Ungespeicherte Änderungen – Esc verwirft sie.“. Esc verwirft die Änderung und schließt. Erneut öffnen, nichts
+      ändern, daneben klicken: der Dialog schließt. Änderung machen und wieder rückgängig machen (hinzufügen, dann entfernen): zählt als
+      keine Änderung, Klick daneben schließt.
+- [ ] **Absenderliste** (eigenes Fenster): eine Zeile ändern, dann das **Schließen-Kreuz der Titelleiste** drücken: das Fenster bleibt
+      offen, der Hinweis steht in der Hinweiszeile des Dialogs. Esc oder „Abbrechen“ verwirft und schließt; „OK“ übernimmt. Ohne Änderung
+      schließt das Kreuz.
+- [ ] **Mehrfach-Umbenennen (Strg+M):** einen Namen von Hand ändern (F2 in der Vorschau) oder eine Zeile abwählen, dann daneben klicken:
+      bleibt offen mit dem Hinweis. Nur ein Regelfeld ändern (z. B. den Zähler): gilt **nicht** als Änderung, der Klick daneben schließt.
+- [ ] Hell, dunkel, Deutsch, Englisch: der Hinweis ist lesbar und überdeckt keine Knöpfe („Unsaved changes – Esc discards them.“).
+
 
 ## Gesamtdurchsicht
 
