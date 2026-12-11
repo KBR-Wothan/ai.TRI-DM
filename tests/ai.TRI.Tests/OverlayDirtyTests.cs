@@ -142,7 +142,66 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Esc mit Umschalt-, Strg- oder Alt-Taste ist kein Abbrechen: der Dialog mit Änderungen bleibt offen, nichts wird verworfen
+        /// (auch der Abbrechen-Knopf mit IsCancel wird dabei nicht ausgelöst). Esc allein verwirft wie bisher.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData(RawInputModifiers.Shift)]
+        [InlineData(RawInputModifiers.Control)]
+        [InlineData(RawInputModifiers.Alt)]
+        public void Favorites_EscWithModifier_WithChanges_StaysOpen(RawInputModifiers mods)
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            var (w, rt) = Open(env, a, a);
+            var d = OpenFavorites(w, rt, a);
+            w.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+            Pump.Until(() => d.Entries[0].Name == "Zwei");
+            Assert.True(d.HasUnsaved);
+
+            Press(w, Key.Escape, PhysicalKey.Escape, mods);
+
+            Assert.False(d.IsClosed);
+            Assert.Same(d, Overlays(w).Current);
+            Assert.True(d.HasUnsaved);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => d.IsClosed);
+            Assert.Null(d.Result.Result);
+            w.Close();
+        }
+
         // ---- Mehrfach-Umbenennen ----
+
+        [AvaloniaTheory]
+        [InlineData(RawInputModifiers.Shift)]
+        [InlineData(RawInputModifiers.Control)]
+        [InlineData(RawInputModifiers.Alt)]
+        public void MultiRename_EscWithModifier_WithChanges_StaysOpen(RawInputModifiers mods)
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            var d = OpenRename(w, rt, "eins.txt", "zwei.txt");
+            var list = d.FindControl<ListBox>("PreviewList")!;
+            list.SelectedIndex = 1;
+            d.FocusList();
+            Pump.Until(() => list.IsKeyboardFocusWithin);
+            Press(w, Key.F2, PhysicalKey.F2);
+            Pump.Until(() => d.EditBox is { IsFocused: true });
+            d.EditBox!.Text = "Sonder.txt";
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => d.PreviewCurrent && d.HasUnsaved && d.IsKeyboardFocusWithin);
+
+            Press(w, Key.Escape, PhysicalKey.Escape, mods);
+
+            Assert.False(d.IsClosed);
+            Assert.Same(d, Overlays(w).Current);
+            Assert.True(d.HasUnsaved);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => d.IsClosed);
+            w.Close();
+        }
 
         static MultiRenameDialog OpenRename(Window w, AppRuntime rt, params string[] names)
         {

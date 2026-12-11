@@ -61,8 +61,10 @@ namespace Aitri.Dialogs
             }, RoutingStrategies.Tunnel);
             AddHandler(KeyDownEvent, (_, e) =>
             {
-                if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
-                RequestCancel();
+                if (e.Handled || e.Key != Key.Escape) return;
+                // Esc mit Umschalt-, Strg- oder Alt-Taste ist kein Abbrechen: verschluckt, ohne etwas zu tun – sonst klickte der
+                // Wurzel-Handler eines Abbrechen-Knopfs (IsCancel) an RequestCancel (CanCancel, Sperre, Änderungen) vorbei
+                if (e.KeyModifiers == KeyModifiers.None) RequestCancel();
                 e.Handled = true;
             }, RoutingStrategies.Bubble);
             // Enter auf einem Kästchen: Standardknopf (wie überall Enter), nicht das Kästchen umschalten
