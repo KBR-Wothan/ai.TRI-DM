@@ -315,5 +315,106 @@ namespace Aitri.Tests
             Pump.Until(() => !w.IsVisible);
             Assert.Equal(2, Started.Count);
         }
+
+        // ---------- Fixrunde 1 ----------
+
+        /// <summary>Ein Doppelklick auf das Symbol (zwei Klicks) startet höchstens ein Fenster; ein späterer Klick wieder eins.</summary>
+        [AvaloniaFact]
+        public void Tray_DoubleClick_StartsOneWindow()
+        {
+            TrayHost tray = Start(WithJobs("Belege"), new FakeJobRunner());
+            tray.OnIconClicked();
+            tray.OnIconClicked();
+            Pump.Until(() => Started.Count == 1);
+            var pause = Stopwatch.StartNew();
+            Pump.Until(() => pause.Elapsed > TimeSpan.FromMilliseconds(300));
+            Assert.Equal(["--inbox", "Belege"], Assert.Single(Started));
+
+            Pump.Until(() => pause.Elapsed > TrayHost.ClickPause + TimeSpan.FromMilliseconds(100), 10000);
+            tray.OnIconClicked();
+            Pump.Until(() => Started.Count == 2);
+        }
+
+        /// <summary>
+        /// Abmelden/Herunterfahren (die Lebensdauer meldet ShutdownRequested): laufende Läufe werden sauber abgebrochen, der Kanal ist zu, tray.lock
+        /// frei. Mit der echten Lebensdauer von Avalonia (nicht gestartet); ein zweiter Empfänger lehnt das Beenden danach ab, damit der Testprozess
+        /// weiterläuft.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_SessionEnd_CancelsRunsReleasesLock()
+        {
+            Directory.CreateDirectory(_env.SettingsDir);
+            var runner = new FakeJobRunner { Hold = true };
+            TrayHost tray = Start(WithJobs("Belege"), runner, TrayHost.TryAcquireInstance(_env.SettingsDir));
+            Assert.Null(TrayHost.TryAcquireInstance(_env.SettingsDir));
+            Pump.Until(() => JobChannelClient.TryPingAsync(JobChannelClient.PipeName(_env.SettingsDir), CancellationToken.None).GetAwaiter().GetResult());
+            using var lifetime = new Avalonia.Controls.ApplicationLifetimes.ClassicDesktopStyleApplicationLifetime();
+            App.WireTray(lifetime, tray);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            Task<RunResult> run = Scheduled("Belege");
+            Pump.Until(() => runner.Calls.Count == 1);
+
+            Assert.False(lifetime.TryShutdown());   // wie beim Abmelden: ShutdownRequested
+            Pump.Until(() => run.IsCompleted);
+            Assert.True(run.IsCanceled);
+            Assert.False(tray.Icon.IsVisible);
+            using (IDisposable? free = TrayHost.TryAcquireInstance(_env.SettingsDir)) Assert.NotNull(free);
+            Assert.False(JobChannelClient.TryPingAsync(JobChannelClient.PipeName(_env.SettingsDir), CancellationToken.None).GetAwaiter().GetResult());
+        }
+
+        /// <summary>Sperre, die beim Freigeben scheitert (nachdem sie die echte Sperre freigegeben hat).</summary>
+        sealed class FailingRelease(IDisposable inner) : IDisposable
+        {
+            public void Dispose()
+            {
+                inner.Dispose();
+                throw new IOException("Testfehler beim Freigeben");
+            }
+        }
+
+        /// <summary>„Beenden“ endet immer: auch wenn ein Schritt scheitert, ist tray.lock frei und <see cref="TrayHost.Exited"/> kommt.</summary>
+        [AvaloniaFact]
+        public void Tray_Exit_StepFails_StillEndsAndReleases()
+        {
+            Directory.CreateDirectory(_env.SettingsDir);
+            var runner = new FakeJobRunner { Hold = true };
+            TrayHost tray = Start(WithJobs("Belege"), runner, new FailingRelease(TrayHost.TryAcquireInstance(_env.SettingsDir)!));
+            Task<RunResult> run = Scheduled("Belege");
+            Pump.Until(() => runner.Calls.Count == 1);
+            bool exited = false;
+            tray.Exited += () => exited = true;
+
+            tray.Exit();
+            Pump.Until(() => exited);
+            Assert.True(run.IsCompleted);   // der Lauf wurde abgebrochen
+            using (IDisposable? free = TrayHost.TryAcquireInstance(_env.SettingsDir)) Assert.NotNull(free);
+            Assert.False(tray.Icon.IsVisible);
+        }
+
+        /// <summary>
+        /// Eine gespeicherte, noch nicht gezeigte Meldung (z. B. weil das Zeigen eben nicht ging oder ein Lauf ohne Infobereich lief) zeigt der
+        /// Infobereich bei jedem Neulesen, nicht nur beim ersten; danach ist sie gemeldet und kommt nicht wieder.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_UnshownNotice_ShownOnLaterRefresh()
+        {
+            JobStore store = WithJobs("Belege");
+            string dir = store.DirOf("Belege");
+            TrayHost tray = Start(store, new FakeJobRunner());
+            Assert.Null(tray.Notification);
+
+            new JobStatus { Notice = "2 Belege warten auf Freigabe", Notified = false, Pending = 2 }.Save(dir);
+            tray.Refresh();
+            Pump.Until(() => tray.Notification is { IsVisible: true });
+            Assert.Equal(["Belege: 2 Belege warten auf Freigabe"], tray.Notification!.Lines);
+            Pump.Until(() => JobStatus.Load(dir).Notified);
+
+            tray.Notification!.Close();
+            Pump.Until(() => tray.Notification == null);
+            tray.Refresh();
+            var wait = Stopwatch.StartNew();
+            Pump.Until(() => wait.Elapsed > TimeSpan.FromMilliseconds(500));
+            Assert.Null(tray.Notification);
+        }
     }
 }

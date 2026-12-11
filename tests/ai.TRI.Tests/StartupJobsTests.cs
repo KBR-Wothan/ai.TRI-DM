@@ -175,17 +175,25 @@ namespace Aitri.Tests
                 return p;
             }
             string a = Old(originals, "Scan 1.pdf"), b = Old(originals, "Scan 2.pdf"), elsewhere = Old(job.InputDir, "Wichtig.pdf");
+            // ein bisheriger Originale-Ordner (nach einer Ordneränderung liegen geblieben) mit einer alten Datei
+            string previous = _env.Folder("Alte Originale");
+            string c = Old(previous, "Scan 0.pdf");
+            job.Legacy.Originals = previous;
+            Store().Save(job, job.Name);
             // seit wann sie in „Originale“ liegen (Originale.json des Jobs) und vorgemerkt (Zustand.json), wie nach einem Lauf ohne Papierkorb
             File.WriteAllText(Path.Combine(dir, "Originale.json"), JsonSerializer.Serialize(new Dictionary<string, DateTime>
             {
-                [a] = now.AddDays(-40), [b] = now.AddDays(-40), [elsewhere] = now.AddDays(-40),
+                [a] = now.AddDays(-40), [b] = now.AddDays(-40), [c] = now.AddDays(-40), [elsewhere] = now.AddDays(-40),
             }));
-            new JobStatus { OriginalsToDelete = [a, b, elsewhere] }.Save(dir);
+            new JobStatus { OriginalsToDelete = [a, b, c, elsewhere] }.Save(dir);
 
-            // Rückfrage mit Zahl und Tagen; Standard (Enter) ist Nein → nichts gelöscht
+            // Rückfrage mit Zahl, Tagen und jedem Ordner, aus dem gelöscht würde; Standard (Enter) ist Nein → nichts gelöscht
             var (w, _) = Open();
             ConfirmDialog d = WaitForDialog<ConfirmDialog>(w);
-            Assert.Contains(L.F("{0} Originale älter als {1} Tage endgültig löschen?", 2, 30), d.Message);
+            Assert.Contains(L.F("{0} Originale älter als {1} Tage endgültig löschen?", 3, 30), d.Message);
+            Assert.Contains(L.F("Ordner ohne Papierkorb: {0} ({1})", originals, 2), d.Message);
+            Assert.Contains(L.F("Ordner ohne Papierkorb: {0} ({1})", previous, 1), d.Message);
+            Assert.DoesNotContain(": " + job.InputDir + " (", d.Message);   // der Eingang selbst ist kein Ordner der Originale
             Assert.True(d.FindControl<Button>("NoButton")!.IsDefault);
             Assert.False(d.FindControl<Button>("YesButton")!.IsDefault);
             PressClosing(d, Key.Enter, PhysicalKey.Enter);
@@ -193,21 +201,44 @@ namespace Aitri.Tests
             Pump.Until(() => w.StartJobs is { IsCompleted: true });
             Assert.True(File.Exists(a));
             Assert.True(File.Exists(b));
+            Assert.True(File.Exists(c));
             Assert.True(File.Exists(elsewhere));
-            Assert.Equal([a, b], JobStatus.Load(dir).OriginalsToDelete);   // was nicht in „Originale“ liegt, fällt aus der Liste
+            Assert.Equal([a, b, c], JobStatus.Load(dir).OriginalsToDelete);   // was nicht in „Originale“ liegt, fällt aus der Liste
             w.Close();
 
-            // beim nächsten Start: Ja → genau die beiden endgültig gelöscht, sonst nichts
+            // beim nächsten Start: Ja → genau die drei endgültig gelöscht, sonst nichts
             var (w2, _) = Open();
             d = WaitForDialog<ConfirmDialog>(w2);
             Click(d.FindControl<Button>("YesButton")!);
             Pump.Until(() => w2.StartJobs is { IsCompleted: true });
             Assert.False(File.Exists(a));
             Assert.False(File.Exists(b));
+            Assert.False(File.Exists(c));
             Assert.True(File.Exists(elsewhere));
             Assert.Empty(JobStatus.Load(dir).OriginalsToDelete);
-            Assert.Contains(L.F("{0} Originale endgültig gelöscht.", 2), MessageOf(w2));
+            Assert.Contains(L.F("{0} Originale endgültig gelöscht.", 3), MessageOf(w2));
             w2.Close();
+        }
+
+        /// <summary>Konnte die Meldung nicht gezeigt werden (Fenster zu oder nicht sichtbar), bleibt sie ungemeldet – sie kommt beim nächsten Mal.</summary>
+        [AvaloniaFact]
+        public void MainStart_NoticeNotShown_StaysUnnotified()
+        {
+            Job("Belege");
+            string dir = Store().DirOf("Belege");
+            new JobStatus { Notice = "2 Belege warten auf Freigabe", Notified = false, Pending = 2 }.Save(dir);
+            var services = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = KeyMap.FromTemplate("commander"), Jobs = Store() };
+            int offered = 0;
+            var hooks = new StartupJobs(services, JobChannelClient.PipeName(_env.SettingsDir), new FakeUiHost(), n =>
+            {
+                offered += n.Count;
+                return false;   // wie ein Hauptfenster, das schon zu ist
+            }, new Aitri.Platform.Windows.WinFileSystem(), SystemClock.Instance);
+
+            System.Threading.Tasks.Task run = hooks.RunAsync();
+            Pump.Until(() => run.IsCompleted);
+            Assert.Equal(1, offered);
+            Assert.False(JobStatus.Load(dir).Notified);
         }
 
         // ---------- Autostart ----------
@@ -256,6 +287,11 @@ namespace Aitri.Tests
             Pump.Until(() => !integration.GetAutostart(entry));
             Assert.False(hint.IsVisible);
             Pump.Until(() => !_env.Peek<AppSettings>(SettingsStore.SettingsFile).TrayAtLogon);
+
+            // lässt sich der Eintrag nicht lesen (keine Rechte), geht das nicht still verloren: die Meldungszeile sagt es
+            integration.Fails = true;
+            _ = w.ApplyAutostartAsync();
+            Pump.Until(() => MessageOf(w).Contains(L.F("Der Autostart-Eintrag ließ sich nicht ändern: {0}", "Zugriff verweigert (Test)")));
             w.Close();
         }
     }
