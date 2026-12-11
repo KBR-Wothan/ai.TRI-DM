@@ -743,6 +743,29 @@ namespace Aitri.Core.Tests
             Assert.True(j.PreauthCovers(ki));
         }
 
+        /// <summary>Ohne eigene Route gilt die Route der Funktion „Belegeingang“ aus ki.json – samt Anbieter, Modell und „Jedes Mal fragen“.</summary>
+        [Fact]
+        public void InboxJob_EffectiveRoute_FallsBackToKiJson()
+        {
+            KiSettings ki = Ki();
+            InboxJob j = Inbox("Belege");
+            Assert.Null(j.EffectiveRoute(ki));
+
+            ki.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "ollama", Model = "qwen3" };
+            Assert.Same(ki.Routes[KiFeature.Inbox], j.EffectiveRoute(ki));
+            JobPreauth n = j.Needs(ki);
+            Assert.Equal(("ollama", ki.Providers[1].TargetKey(), "qwen3"), (n.ProviderId, n.Target, n.Model));
+            Confirm(j, ki);
+            Assert.True(j.PreauthCovers(ki));
+            ki.Routes[KiFeature.Inbox].AskEveryTime = true;
+            Assert.False(j.PreauthCovers(ki));
+
+            // die eigene Route geht vor
+            j.Route = new KiRoute { ProviderId = "claude" };
+            Assert.Same(j.Route, j.EffectiveRoute(ki));
+            Assert.Equal("claude", j.Needs(ki).ProviderId);
+        }
+
         [Fact]
         public void Preauth_ProviderTargetChanged_NotCovered()
         {

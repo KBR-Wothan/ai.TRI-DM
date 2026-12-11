@@ -119,7 +119,7 @@ namespace Aitri
         public static HttpRequestException ConnectionError(KiProviderConfig c, Exception? inner)
         {
             string name = DisplayName(c);
-            string message = c.IsLocal && !string.IsNullOrWhiteSpace(c.BaseUrl)
+            string message = c.StaysLocal() && !string.IsNullOrWhiteSpace(c.BaseUrl)
                 ? L.F("Keine Verbindung zu {0} – läuft der Dienst unter {1}?", name, c.BaseUrl)
                 : L.F("Keine Verbindung zu {0} – bitte die Netzverbindung prüfen.", name);
             return new HttpRequestException(HttpRequestError.ConnectionError, message, inner);

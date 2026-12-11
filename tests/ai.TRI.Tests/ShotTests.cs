@@ -767,7 +767,7 @@ namespace Aitri.Tests
 
             w.Execute("app.settings");
             SettingsWindow sw = WaitForOverlay<SettingsWindow>(w);
-            Pump.Until(() => Ctl<Control>(sw, "KiGroup").IsVisible && sw.KiUsageRows.Count == 4 && sw.KiRouteRows.Count == 4);
+            Pump.Until(() => Ctl<Control>(sw, "KiGroup").IsVisible && sw.KiUsageRows.Count == 4 && sw.KiRouteRows.Count == Enum.GetValues<KiFeature>().Length);
             var group = Ctl<Control>(sw, "KiGroup");
             var usageSection = Ctl<Control>(sw, "KiUsageSection");
             var scroll = group.FindAncestorOfType<ScrollViewer>()!;
