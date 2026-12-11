@@ -484,10 +484,19 @@ namespace Aitri.Core.Tests
             Assert.Equal("FA Musterstadt - Bescheid.pdf", c.Proposal.Name);
             Assert.Equal(Under("Steuern", "Grundsteuer", "FA Musterstadt - Bescheid.pdf"), c.TargetPath);
 
-            // Absender aus dem Namen: unbekannt ohne Neu-Markierung → ungültig; Ordner außerhalb → ungültig
+            // Absender aus dem Namen, nicht in der Liste: neu (übernommen erst mit der Freigabe, R27); Ordner außerhalb → ungültig
             edited = Copy(first.Proposal);
             edited.Name = "Unbekannt - Brief - 261204.pdf";
-            AssertInvalid(w.Recheck(edited), "Unbekannter Absender ohne Neu-Markierung");
+            c = w.Recheck(edited);
+            Assert.Equal(Marks.NewSender, c.Marks);
+            Assert.Equal(("Unbekannt", "Unbekannt"), (c.Proposal.NewSenderLong, c.Proposal.NewSenderShort));
+            Assert.Equal(Under("Haus", "Energie", "Strom", "Unbekannt - Brief - 261204.pdf"), c.TargetPath);
+            Assert.False(c.Proposal.Safe);
+            // die Langform eines Absenders aus der Liste im Namen: wie bisher aus der Liste, nicht neu
+            edited.Name = "Stadtwerke Musterstadt GmbH - Abrechnung - 261204.pdf";
+            c = w.Recheck(edited);
+            Assert.Equal(Marks.None, c.Marks);
+            Assert.Null(c.Proposal.NewSenderLong);
             edited = Copy(first.Proposal);
             edited.Folder = @"..\Fremd";
             AssertInvalid(w.Recheck(edited), "Ordner außerhalb des Archivs");
@@ -517,6 +526,76 @@ namespace Aitri.Core.Tests
             Assert.Equal(Marks.None, c.Marks);
             Assert.Null(c.Proposal.NewSenderLong);
             Assert.Null(c.Proposal.NewSenderShort);
+        }
+
+        /// <summary>
+        /// Die Kurzform eines neuen Absenders der KI von Hand korrigiert: weiter neu, mit der korrigierten Kurzform und der Langform der KI
+        /// (R27) – gültig, mit Ziel, nie sicher.
+        /// </summary>
+        [Fact]
+        public void Recheck_NewSenderShortFormCorrected_NewSenderWithCorrectedShort()
+        {
+            var w = new World();
+            CheckedProposal first = w.Check(Fields(sender: "Neue Versicherung", newLong: "Neue Versicherung AG", folder: "Versicherung"));
+            Proposal edited = Copy(first.Proposal);
+            edited.Name = "NV Versicherung - Abrechnung Strom - 261204.pdf";
+
+            CheckedProposal c = w.Recheck(edited);
+            Assert.Equal(Marks.NewSender, c.Marks);
+            Assert.Equal(("Neue Versicherung AG", "NV Versicherung"), (c.Proposal.NewSenderLong, c.Proposal.NewSenderShort));
+            Assert.Equal(Under("Versicherung", "NV Versicherung - Abrechnung Strom - 261204.pdf"), c.TargetPath);
+            Assert.Null(c.Proposal.Problem);
+            Assert.False(c.Proposal.Safe);
+        }
+
+        /// <summary>
+        /// Ohne KI (kein Schlüssel, kein Netz, Limit – Konzept 5.9) von Hand benannt, mit einem Absender, den die Liste noch nicht kennt: neuer
+        /// Absender (Lang- = Kurzform), gültiges Ziel, nie sicher – die Zeile lässt sich freigeben (R27).
+        /// </summary>
+        [Fact]
+        public void Recheck_HandNamedWithoutKi_NewSender_ValidTarget()
+        {
+            var w = new World();
+            var manual = new Proposal { Name = "Neue Versicherung - Versicherungsschein - 261201", Folder = "Versicherung" };
+
+            CheckedProposal c = w.Recheck(manual);
+            Assert.Equal(Marks.NewSender, c.Marks);
+            Assert.Equal(("Neue Versicherung", "Neue Versicherung"), (c.Proposal.NewSenderLong, c.Proposal.NewSenderShort));
+            Assert.Equal("Neue Versicherung - Versicherungsschein - 261201.pdf", c.Proposal.Name);
+            Assert.Equal(Under("Versicherung", "Neue Versicherung - Versicherungsschein - 261201.pdf"), c.TargetPath);
+            Assert.Null(c.Proposal.Problem);
+            Assert.False(c.Proposal.Safe);
+            Assert.Equal(("", "", ""), (c.Proposal.KiName, c.Proposal.KiFolder, c.Proposal.Reason));
+
+            // ein Absendertext, den die Absenderliste nicht aufnehmen kann („=“ trennt dort Lang- und Kurzform): ungültig mit ihrem Grund
+            manual.Name = "A=B - Brief - 261201";
+            CheckedProposal bad = w.Recheck(manual);
+            Assert.True(bad.Marks.HasFlag(Marks.Invalid));
+            Assert.Contains("=", bad.Proposal.Problem);
+            Assert.Equal("", bad.TargetPath);
+        }
+
+        /// <summary>„Alle Sicherheiten hoch“ gilt nur für die Felder, die die Vorlage benutzt, und den Ordner (R25).</summary>
+        [Fact]
+        public void Safe_CertaintyOnlyForTemplateFields()
+        {
+            var w = new World();
+            w.Job.Naming.Template = "{Absender} - {Datum:yyMMdd}";
+            Dictionary<string, Certainty> sure = Sure();
+            sure["betreff"] = Certainty.Low;
+            CheckedProposal c = w.Check(Fields(certainty: sure));
+            Assert.Equal("Stadtwerke Musterstadt - 261204.pdf", c.Proposal.Name);
+            Assert.Equal(Marks.None, c.Marks);
+            Assert.True(c.Proposal.Safe);
+
+            // mit {Betreff} in der Vorlage zählt der Betreff wieder
+            w.Job.Naming.Template = TestArchive.Template;
+            Assert.False(w.Check(Fields(certainty: sure)).Proposal.Safe);
+            // der Ordner zählt immer
+            sure = Sure();
+            sure["ordner"] = Certainty.Medium;
+            w.Job.Naming.Template = "{Absender} - {Datum:yyMMdd}";
+            Assert.False(w.Check(Fields(certainty: sure)).Proposal.Safe);
         }
 
         static Proposal Copy(Proposal p) => new()
