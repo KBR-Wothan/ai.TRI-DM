@@ -9,7 +9,9 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class KeyMapTests
     {
-        /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig- und Betrachterbefehle).</summary>
+        public KeyMapTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
+        /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig-, Betrachter- und Belegeingang-Befehle).</summary>
         internal static CommandRegistry AllCommands()
         {
             var r = new CommandRegistry();
@@ -17,6 +19,7 @@ namespace Aitri.Core.Tests
             FileCommands.Register(r);
             UndoCommands.Register(r);
             ViewCommands.Register(r);
+            InboxCommands.Register(r);
             return r;
         }
 
@@ -182,6 +185,11 @@ namespace Aitri.Core.Tests
                 ["tab.duplicate"] = "",
                 ["tab.closeOthers"] = "",
                 ["app.contextMenu"] = "Apps, Shift+F10",
+                // Belegeingang: nur über die Palette (das Hauptfenster hat kein Menü)
+                ["inbox.open"] = "",
+                ["inbox.runNow"] = "",
+                ["inbox.newJob"] = "",
+                ["inbox.editJob"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

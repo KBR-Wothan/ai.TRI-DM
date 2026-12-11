@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Aitri"
+        x:Class="Aitri.NotificationWindow"
+        Width="380" SizeToContent="Height"
+        ShowActivated="False" Topmost="True" ShowInTaskbar="False"
+        CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowDecorations="None" WindowStartupLocation="Manual"
+        Background="{DynamicResource AitriWindowBackground}"
+        AutomationProperties.Name="{l:Tr 'Meldung von ai.TRI'}">
+  <!-- oben „ai.TRI“ und „✕“, darunter je Job eine Zeile (Knopf: Klick, Enter oder Leertaste öffnet den Belegeingang), unten der Hinweis -->
+  <Border BorderThickness="1" BorderBrush="{DynamicResource AitriPanelBorderBrush}" Padding="12,8,8,10">
+    <Grid RowDefinitions="Auto,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="TitleText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AitriForeground}" />
+        <Button x:Name="CloseButton" Grid.Column="1" Content="✕" Padding="8,2" Background="Transparent" BorderThickness="0"
+                ToolTip.Tip="{l:Tr 'Schließen'}" AutomationProperties.Name="{l:Tr 'Schließen'}" />
+      </Grid>
+      <StackPanel x:Name="LinesPanel" Grid.Row="1" Spacing="4" Margin="0,6,4,0" />
+      <TextBlock Grid.Row="2" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,6,4,0"
+                 Text="{l:Tr 'Klick oder Enter öffnet den Belegeingang · Esc schließt'}" />
+    </Grid>
+  </Border>
+</Window>

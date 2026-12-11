@@ -15,12 +15,24 @@ namespace Aitri
     public sealed record UndoStep(UndoStepKind Kind, string From, string To, FileStamp? Stamp, DateTime? RecycledUtc = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TreeStamp? Tree = null);
 
+    /// <summary>
+    /// Neuer Stempel und neue Zusammenfassung eines Ordner-Schritts (Nummer <see cref="Index"/> in <see cref="UndoAction.Steps"/>) nach einer
+    /// nur teilweise gelungenen Rücknahme: so ist der Ordner jetzt, nachdem schon Einträge aus ihm zurückgeholt wurden. Steht in der Zeile
+    /// „undoneSteps“ (<see cref="UndoJournal.MarkStepsUndone(Guid, IEnumerable{int}, IReadOnlyList{UndoStepStamp})"/>); ein fehlender Teil
+    /// (null) lässt den bisherigen stehen.
+    /// </summary>
+    public sealed record UndoStepStamp(
+        [property: JsonPropertyName(@"index")] int Index,
+        [property: JsonPropertyName(@"stamp"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FileStamp? Stamp,
+        [property: JsonPropertyName(@"tree"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TreeStamp? Tree);
+
     /// <summary>Eine zusammengesetzte, als Ganzes rückgängig zu machende Aktion. Origin z. B. „Benutzer“ oder ein Jobname.</summary>
     public sealed record UndoAction(Guid Id, DateTime TimeUtc, string Title, string Origin, IReadOnlyList<UndoStep> Steps)
     {
         /// <summary>
         /// Nummern (aufsteigend) der Schritte, die eine frühere, nicht ganz gelungene Rücknahme schon zurückgenommen hat. Setzt das Journal beim
-        /// Lesen (<see cref="UndoJournal.MarkStepsUndone"/>); gehört nicht in die gespeicherte Aktion selbst.
+        /// Lesen (<see cref="UndoJournal.MarkStepsUndone(Guid, IEnumerable{int}, IReadOnlyList{UndoStepStamp})"/>); gehört nicht in die
+        /// gespeicherte Aktion selbst.
         /// </summary>
         [JsonIgnore]
         public IReadOnlyList<int> UndoneSteps { get; init; } = Array.Empty<int>();

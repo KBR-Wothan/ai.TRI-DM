@@ -44,11 +44,11 @@ namespace Aitri.Testing
         }
 
         /// <summary>
-        /// Nächste Antwort ohne JSON, mit dieser Meldung: eine Ablehnung – oder eine unbrauchbare Antwort (ein Modell hielt das Schema nicht ein),
-        /// die die Anbieter genauso melden.
+        /// Nächste Antwort ohne JSON, mit dieser Meldung: eine Ablehnung (<see cref="KiResult.IsRefusal"/>, auf Wunsch mit der Kategorie des
+        /// Anbieters). Die Meldung kann – wie bei einem fremden Anbieter – auch Text der KI sein.
         /// </summary>
-        public FakeKiProvider Refuse(string message, KiUsage? usage = null)
-            => Enqueue((_, model) => new KiResult(null, usage ?? DefaultUsage, model, message));
+        public FakeKiProvider Refuse(string message, KiUsage? usage = null, string? category = null)
+            => Enqueue((_, model) => new KiResult(null, usage ?? DefaultUsage, model, message, IsRefusal: true, RefusalCategory: category));
 
         /// <summary>Nächste Anfrage endet mit dieser Ausnahme (Netz, Anmeldung …), ohne Verbrauch.</summary>
         public FakeKiProvider Fail(Exception e) => Enqueue((_, _) => throw e);

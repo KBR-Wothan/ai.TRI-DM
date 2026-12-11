@@ -34,6 +34,21 @@ namespace Aitri
         public bool StaysLocal() => IsLocal && Kind == KiProviderKind.OpenAiCompatible && IsLocalAddress(BaseUrl);
 
         /// <summary>
+        /// Das Ziel dieses Anbieters als Schlüssel: Art, Adresse (Schema, Host, Port, Pfad – ohne Groß-/Kleinschreibung und ohne „/“ am Ende;
+        /// eine nicht lesbare Adresse als bereinigter Text) und ob die Daten im eigenen Netz bleiben (<see cref="StaysLocal"/>). Eine Zustimmung
+        /// oder Vorautorisierung gilt nur, solange der Anbieter mit ihrer Id dasselbe Ziel hat (<see cref="JobPreauth.Target"/>). Eine Methode,
+        /// damit sie nicht in ki.json landet.
+        /// </summary>
+        public string TargetKey()
+        {
+            string raw = (BaseUrl ?? "").Trim();
+            string address = Uri.TryCreate(raw, UriKind.Absolute, out Uri? u) && u.Host.Length > 0
+                ? u.Scheme + "://" + u.Host + ":" + u.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + u.AbsolutePath
+                : raw;
+            return Kind.ToString() + "|" + address.TrimEnd('/').ToLowerInvariant() + "|" + (StaysLocal() ? @"local" : @"remote");
+        }
+
+        /// <summary>
         /// Zeigt die http(s)-Adresse auf diesen Rechner oder das eigene Netz? Loopback (localhost, 127.0.0.0/8, ::1), private Adressen
         /// (10/8, 172.16/12, 192.168/16, fc00::/7) und Namen auf „.local“. Ein anderer Name zählt nicht (er kann überallhin zeigen).
         /// </summary>
@@ -166,14 +181,26 @@ namespace Aitri
         /// Der Anbieter dieser Funktion samt Route als Momentaufnahme (Kopien) – oder null, wenn keine Route oder kein Anbieter mit dieser Id
         /// existiert. Eine Anfrage wird mit genau diesem Paar geprüft und gesendet; spätere Änderungen an den Einstellungen wirken erst bei der nächsten.
         /// </summary>
-        internal (KiProviderConfig Provider, KiRoute Route)? Resolve(KiFeature f)
+        internal (KiProviderConfig Provider, KiRoute Route)? Resolve(KiFeature f) => Resolve(f, null);
+
+        /// <summary>
+        /// Wie <see cref="Resolve(KiFeature)"/>, aber mit einer eigenen Route (die eines Jobs, <see cref="InboxJob.Route"/>) statt der Route der
+        /// Funktion: <paramref name="overrideRoute"/> null = die Route der Funktion; sonst gilt nur sie – ohne Anbieter-Id oder mit einem Anbieter,
+        /// den es nicht gibt, ist nichts eingerichtet (kein Rückfall auf die Route der Funktion). Die übergebene Route wird kopiert, nie verändert.
+        /// </summary>
+        internal (KiProviderConfig Provider, KiRoute Route)? Resolve(KiFeature f, KiRoute? overrideRoute)
         {
-            if (Routes == null || !Routes.TryGetValue(f, out KiRoute? route) || route == null || string.IsNullOrEmpty(route.ProviderId)) return null;
-            string id = route.ProviderId;
+            KiRoute? route = overrideRoute;
+            if (route == null && (Routes == null || !Routes.TryGetValue(f, out route))) return null;
+            if (route == null) return null;
+            string? id = route.ProviderId;
+            if (string.IsNullOrEmpty(id)) return null;
             KiProviderConfig? p = Providers?.Find(x => x != null && string.Equals(x.Id, id, StringComparison.Ordinal));
             if (p == null) return null;
             KiRoute r = route.Copy();
             r.ProviderId = id;   // die Id, nach der der Anbieter gesucht wurde
+            r.Model ??= "";
+            r.Effort ??= "";
             return (p.Copy(), r);
         }
     }
@@ -181,6 +208,8 @@ namespace Aitri
     /// <summary>
     /// Eine Zustimmung für eine Funktion bei einem Anbieter und diese Datenarten; mit <see cref="JobId"/> gilt sie für Läufe dieses Auftrags ohne
     /// Fenster, ohne für Anfragen im Fenster. Gespeichert in <see cref="KiGate.ConsentFile"/>.
+    /// <see cref="Target"/>: das Ziel des Anbieters beim Zustimmen (<see cref="KiProviderConfig.TargetKey"/>) – setzt <see cref="KiGate.Confirm"/>
+    /// selbst; die Zustimmung gilt nur, solange der Anbieter dieses Ziel hat. Zeilen ohne Ziel (aus Stand 2) gelten für keines: einmal neu fragen.
     /// </summary>
-    public sealed record KiConsent(KiFeature Feature, string ProviderId, KiData Sends, DateTime ConfirmedUtc, string? JobId);
+    public sealed record KiConsent(KiFeature Feature, string ProviderId, KiData Sends, DateTime ConfirmedUtc, string? JobId, string Target = "");
 }

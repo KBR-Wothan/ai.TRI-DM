@@ -12,7 +12,7 @@ namespace Aitri.Dialogs
     /// Rückfrage vor dem Rückgängigmachen (<see cref="IUiHost.ConfirmUndoAsync"/>): Titel der Aktion, Anzahl der Schritte (bei einer teilweise
     /// zurückgenommenen Aktion: wie viele noch offen sind), Zeit (lokal) und Herkunft. Ohne Probleme: „Rückgängig machen“ (Standard) und
     /// „Abbrechen“, dazu die Hinweise der Vorprüfung (<see cref="UndoCheck.Notes"/>, höchstens <see cref="MaxNotes"/> Zeilen); liefert
-    /// true = zurücknehmen. Fand die Vorprüfung Probleme, nennt der Dialog sie je Pfad (höchstens
+    /// true = zurücknehmen. Hat Strg+Z neuere Aktionen übersprungen (<see cref="UndoCheck.Skipped"/>), ist „Abbrechen“ der Standard. Fand die Vorprüfung Probleme, nennt der Dialog sie je Pfad (höchstens
     /// <see cref="MaxProblems"/> Zeilen, dann „… und n weitere“) und bietet nur „Schließen“ – zurückgenommen wird dann nichts. Die Liste
     /// blättern ↑/↓, Bild↑/Bild↓, Pos1/Ende, während der Fokus auf „Schließen“ bleibt. Eingaben in der ersten Doppelklickzeit (mindestens
     /// 300 ms) nach dem Erscheinen zählen nicht (<see cref="Overlay.PromptInputGuard"/>).
@@ -49,6 +49,13 @@ namespace Aitri.Dialogs
                 // ehrlich sagen, was mitgeht (ein Ordner ohne aufgezeichnete Zusammenfassung samt allem darin)
                 NoteBlock.Text = Capped(check.Notes, MaxNotes);
                 NoteBlock.IsVisible = check.Notes.Count > 0;
+                if (check.Skipped > 0)
+                {
+                    // angeboten wird eine ältere Aktion als die neueste: ein gewohntes Strg+Z, Eingabe nimmt sie nicht unbemerkt zurück
+                    UndoButtonCtl.IsDefault = false;
+                    CloseButtonCtl.IsDefault = true;
+                    _initial = CloseButtonCtl;
+                }
                 return;
             }
             ProblemBlock.Text = Capped(check.Problems, MaxProblems);

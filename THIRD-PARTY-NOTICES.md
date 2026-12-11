@@ -5,12 +5,14 @@ taken from its NuGet package metadata (`license` element of the `.nuspec`, or th
 itself is not shipped (the program is framework-dependent).
 
 Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`, `Aitri.Ki.dll`,
-`Aitri.Documents.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document reading process
-`aitri-docreader.exe` with `aitri-docreader.dll`, `aitri-docreader.deps.json` and `aitri-docreader.runtimeconfig.json`, `LICENSE`,
-`README.md`, this file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
-`Avalonia.BuildServices`, the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp (including
-`SkiaSharp.NativeAssets.Linux.NoDependencies`), and the Linux and macOS native assets of PDFium (`bblanchon.PDFium.Linux`,
-`bblanchon.PDFium.macOS`).
+`Aitri.Documents.dll`, `Aitri.Pdf.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document
+reading process `aitri-docreader.exe` with `aitri-docreader.dll`, `aitri-docreader.deps.json` and `aitri-docreader.runtimeconfig.json`,
+the PDF checking process `aitri-pdftool.exe` with `aitri-pdftool.dll`, `aitri-pdftool.deps.json` and `aitri-pdftool.runtimeconfig.json`,
+`LICENSE`, `README.md`, this file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while
+building and not shipped: `Avalonia.BuildServices`, the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp
+(including `SkiaSharp.NativeAssets.Linux.NoDependencies`), the Linux and macOS native assets of PDFium (`bblanchon.PDFium.Linux`,
+`bblanchon.PDFium.macOS`), and the parts `PdfSharp.WPFonts`, `PdfSharp.Quality` and `PdfSharp.Snippets` of the package `PDFsharp`
+(see below).
 
 | Package (version) | Files in the program folder | License | Copyright | Source |
 |---|---|---|---|---|
@@ -41,6 +43,10 @@ Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, 
 | DocumentFormat.OpenXml (3.5.1) | DocumentFormat.OpenXml.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/Open-XML-SDK |
 | DocumentFormat.OpenXml.Framework (3.5.1) | DocumentFormat.OpenXml.Framework.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/Open-XML-SDK |
 | System.IO.Packaging (10.0.2) | System.IO.Packaging.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
+| PDFsharp (6.2.4) | PdfSharp.dll, PdfSharp.System.dll, PdfSharp.Shared.dll, PdfSharp.BarCodes.dll, PdfSharp.Charting.dll, PdfSharp.Cryptography.dll | MIT (6.2.4 is the last version under MIT, see below) | Copyright (c) 2001-2026 empira Software GmbH, Troisdorf (Cologne Area), Germany | https://github.com/empira/PDFsharp |
+| Microsoft.Extensions.Logging.Abstractions (8.0.3) | Microsoft.Extensions.Logging.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/runtime |
+| Microsoft.Extensions.DependencyInjection.Abstractions (8.0.2) | Microsoft.Extensions.DependencyInjection.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/runtime |
+| System.Security.Cryptography.Pkcs (10.0.16) | System.Security.Cryptography.Pkcs.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
 
 The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
 libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and
@@ -70,6 +76,47 @@ of the program folder. This software is based in part on the work of the Indepen
 FreeType: `libSkiaSharp.dll` and `pdfium.dll` both contain the FreeType font engine (FreeType License, see the two license files
 named above). This software is based in part on the work of the FreeType Team (https://freetype.org). Portions of this software are
 copyright © 1996-2025 The FreeType Project (https://freetype.org). All rights reserved.
+
+PDFsharp is used only by the PDF checking process `aitri-pdftool.exe` (inbox function). Version 6.2.4 is licensed under the MIT
+License (`license` element of the `.nuspec`; the package contains no license file, the license file of the PDFsharp repository at the
+tag `v6.2.4` carries the copyright line given in the table); from version 6.5.0 on, PDFsharp is offered under the AGPL-3.0 or a
+commercial license, which is why ai.TRI pins exactly version 6.2.4 (`[6.2.4]` in `src/Aitri.Pdf/Aitri.Pdf.csproj`) and does not
+update it. `PdfSharp.dll` contains the ICC profile `sRGB2014.icc` (Copyright
+International Color Consortium, 2015), which under the ICC's license terms for its profiles "may be copied, distributed, embedded,
+made, used, and sold without restriction" (https://registry.color.org/profile-library/#license). The package also contains `PdfSharp.WPFonts`
+(six Segoe WP fonts from an early Windows Phone SDK, whose license is not stated in the package) and the development aids
+`PdfSharp.Quality` and `PdfSharp.Snippets`, which depend on it; ai.TRI does not use them and they are not part of the program folder.
+PDFsharp requires `System.Security.Cryptography.Pkcs` 8.0.1, which has known vulnerabilities (CVE-2026-70162, CVE-2026-84008);
+ai.TRI ships the fixed version 10.0.16 instead.
+
+## Tesseract OCR (tools/tesseract)
+
+The tool folder `tools/tesseract` of the program folder is used by the inbox function to recognize the text of scanned PDF pages. It
+is not built from this repository: it is the package `tesseract-5.5.5-win-x64.zip` (SHA-256
+`25c82373563cc03c94b91b9e2434c786dbe9ab730fb2559c28c835514f0f6603`) of the tools release `tools-tesseract-5.5.5-r2`
+(https://github.com/KBR-Wothan/ai.TRI-DM/releases/tag/tools-tesseract-5.5.5-r2), built by the workflow
+`.github/workflows/build-tesseract.yml` with vcpkg as one static `tesseract.exe` (Visual C++ runtime linked statically, no
+further DLLs) from the ports listed below, plus the language data. `tools/tesseract/VERSION.txt` states the exact versions, the
+vcpkg commit and the commits of the language data. The license text of every part is part of the program folder; each file of
+the folder is named here with its full path.
+
+| Part (version) | Files in the program folder | License | License file | Source |
+|---|---|---|---|---|
+| Tesseract OCR (5.5.5) | tools/tesseract/tesseract.exe | Apache-2.0 | tools/tesseract/licenses/tesseract-copyright.txt | https://github.com/tesseract-ocr/tesseract |
+| Leptonica (1.87.0) | statically contained in tools/tesseract/tesseract.exe | BSD-2-Clause | tools/tesseract/licenses/leptonica-copyright.txt | https://github.com/DanBloomberg/leptonica |
+| libtiff (4.7.2) | statically contained in tools/tesseract/tesseract.exe | libtiff license (BSD-style) | tools/tesseract/licenses/tiff-copyright.txt | https://libtiff.gitlab.io/libtiff/ |
+| libpng (1.6.59) | statically contained in tools/tesseract/tesseract.exe | libpng-2.0 (PNG Reference Library License version 2) | tools/tesseract/licenses/libpng-copyright.txt | https://www.libpng.org/pub/png/libpng.html |
+| zlib (1.4) | statically contained in tools/tesseract/tesseract.exe | Zlib | tools/tesseract/licenses/zlib-copyright.txt | https://zlib.net |
+| libjpeg-turbo (3.2.1) | statically contained in tools/tesseract/tesseract.exe | BSD-3-Clause AND IJG | tools/tesseract/licenses/libjpeg-turbo-copyright.txt | https://libjpeg-turbo.org |
+| giflib (6.1.3) | statically contained in tools/tesseract/tesseract.exe | MIT | tools/tesseract/licenses/giflib-copyright.txt | https://giflib.sourceforge.net |
+| libwebp (1.6.0) | statically contained in tools/tesseract/tesseract.exe | BSD-3-Clause (the file also contains Google's patent grant) | tools/tesseract/licenses/libwebp-copyright.txt | https://chromium.googlesource.com/webm/libwebp |
+| OpenJPEG (2.5.4) | statically contained in tools/tesseract/tesseract.exe | BSD-2-Clause | tools/tesseract/licenses/openjpeg-copyright.txt | https://www.openjpeg.org |
+| Tesseract language data `deu`, `eng` (tessdata_best) | tools/tesseract/tessdata/deu.traineddata, tools/tesseract/tessdata/eng.traineddata | Apache-2.0 | tools/tesseract/licenses/tessdata_best-LICENSE.txt | https://github.com/tesseract-ocr/tessdata_best |
+| Tesseract orientation data `osd` (tessdata) | tools/tesseract/tessdata/osd.traineddata | Apache-2.0 | tools/tesseract/licenses/tessdata-LICENSE.txt | https://github.com/tesseract-ocr/tessdata |
+
+The version file of the package is `tools/tesseract/VERSION.txt`. Its folder `tools/tesseract/licenses` holds the license files named
+in the table, the Apache License 2.0 of Tesseract and of the language data among them. The copyright notices are those of the
+license files. The Tesseract package built for ai.TRI contains no code licensed under the GPL or LGPL.
 
 ## MIT License
 

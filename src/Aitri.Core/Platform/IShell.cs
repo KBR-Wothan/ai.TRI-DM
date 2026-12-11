@@ -55,6 +55,13 @@ namespace Aitri
         bool EditWithDefault(string path);
 
         /// <summary>
+        /// Startet „öffnen“ bei diesem Dateityp ein Programm (Programme, Installationspakete, Skripte, Verknüpfungen …)? Es zählt die Endung
+        /// des Namens wie beim System; mindestens die Liste des Kerns (<see cref="ViewCommands.IsActiveType"/>), dazu, was das System selbst
+        /// für gefährlich hält. Ein Name ohne Endung: false.
+        /// </summary>
+        bool IsDangerousType(string path);
+
+        /// <summary>
         /// Startet ein externes Programm (Betrachter/Editor) für <paramref name="path"/>, ohne weiteres Fenster als das des Programms.
         /// <c>%1</c> in <paramref name="arguments"/> steht für den Pfad in Anführungszeichen; fehlt es, wird der Pfad angehängt.
         /// </summary>

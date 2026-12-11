@@ -434,11 +434,22 @@ namespace Aitri.Dialogs
                     else if (errors.TryGetValue(path, out string? error)) info[i] = new RowInfo(error, true, false, null, null);
                     else if (item.Entry.IsDir) info[i] = new RowInfo(L.T("Ordner – kein Inhalt zu lesen"), false, false, null, null);
                 }
+                // unzulässige Zeichen werden ersetzt (nicht abgelehnt) – vor der Vorschau, damit Doppelte und Vorhandene mit dem echten Namen geprüft werden
+                var problems = new string?[items.Count];
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (!names.TryGetValue(items[i].Path, out string? wanted)) continue;
+                    RenameState state = ContentNamer.RepairAndValidate(wanted, profile, fs, out string repaired, out bool replaced, out string? problem);
+                    names[items[i].Path] = repaired;
+                    if (state != RenameState.Ok) problems[i] = problem;
+                    if (replaced && info[i] is { } shown)
+                        info[i] = shown with { Note = shown.Note == null ? L.T("Zeichen ersetzt") : shown.Note + @" · " + L.T("Zeichen ersetzt") };
+                }
                 RenameRow[] rows = RenamePreview.Build(items, unchanged, fs, exists, names).ToArray();
                 for (int i = 0; i < rows.Length; i++)
                 {
-                    if (rows[i].State == RenameState.Ok && ContentNamer.Validate(rows[i].NewName, profile, fs, out string? message) != RenameState.Ok)
-                        rows[i] = rows[i] with { State = RenameState.Invalid, Message = message };
+                    if (rows[i].State == RenameState.Ok && problems[i] != null)
+                        rows[i] = rows[i] with { State = RenameState.Invalid, Message = problems[i] };
                 }
                 return new Computed(rows, null, info);
             };

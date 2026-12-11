@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Aitri"
+        x:Class="Aitri.Inbox.InboxWindow"
+        Width="1120" Height="680" MinWidth="640" MinHeight="380"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AitriWindowBackground}">
+  <Window.Styles>
+    <Style Selector="Label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+  </Window.Styles>
+  <!-- Belegeingang (Konzept 5.8): Kopf mit Job, „Jetzt abarbeiten“ und „Job …“; die Vorschlagsliste (bzw. mit Strg+E der Bereich „Fehler“),
+       darunter Begründung, Name und Ziel der gewählten Zeile, Meldungen, Knöpfe und die Tastenhilfe. -->
+  <DockPanel Margin="10">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,280,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+      <Label x:Name="JobLabel" Content="{l:Tr '_Belegeingang'}" />
+      <ComboBox x:Name="JobBox" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Job des Belegeingangs'}" />
+      <TextBlock x:Name="CountText" Grid.Column="2" Classes="muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+      <Button x:Name="RunButton" Grid.Column="3" Content="{l:Tr 'Jetzt _abarbeiten (F9)'}" />
+      <Button x:Name="JobButton" Grid.Column="4" Content="{l:Tr '_Job …'}" />
+    </Grid>
+    <!-- Job-Dateien, die sich nicht laden ließen (I2): sonst verschwände ein Job still -->
+    <TextBlock DockPanel.Dock="Top" x:Name="JobProblemText" Classes="error" TextWrapping="Wrap" IsVisible="False" Margin="0,0,0,8" />
+
+    <TextBlock DockPanel.Dock="Bottom" x:Name="KeyHelp" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+      <Button x:Name="ApproveButton" Classes="accent" MinWidth="120" />
+      <Button x:Name="ReproposeButton" Content="{l:Tr '_Neu vorschlagen'}" />
+      <Button x:Name="DeferButton" Content="{l:Tr 'Im _Transfer lassen'}" />
+      <Button x:Name="RetryButton" Content="{l:Tr '_Erneut versuchen'}" IsVisible="False" />
+      <Button x:Name="DeleteButton" Content="{l:Tr 'In den _Papierkorb'}" />
+      <Button x:Name="ViewButton" Content="{l:Tr 'PDF an_sehen'}" />
+      <ToggleButton x:Name="ErrorsButton" />
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Bottom" x:Name="StatusText" TextWrapping="Wrap" MinHeight="18" Margin="0,6,0,0" />
+    <Grid DockPanel.Dock="Bottom" x:Name="EditPanel" ColumnDefinitions="Auto,3*,Auto,2*,Auto" ColumnSpacing="8" Margin="0,6,0,0">
+      <Label x:Name="NameLabel" Content="{l:Tr 'Na_me'}" />
+      <AutoCompleteBox x:Name="NameBox" Grid.Column="1" FilterMode="StartsWith" MinimumPrefixLength="1"
+                       AutomationProperties.Name="{l:Tr 'Name des Belegs ohne Endung'}" />
+      <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Ziel'}" />
+      <TextBox x:Name="FolderBox" Grid.Column="3" IsReadOnly="True" AutomationProperties.Name="{l:Tr 'Zielordner unter dem Archivordner'}" />
+      <Button x:Name="FolderButton" Grid.Column="4" Content="{l:Tr '_Ordner … (Strg+O)'}" />
+    </Grid>
+    <TextBlock DockPanel.Dock="Bottom" x:Name="ReasonText" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+    <Panel>
+      <ListBox x:Name="EntryList" AutomationProperties.Name="{l:Tr 'Vorschlagsliste'}" />
+      <ListBox x:Name="ErrorList" IsVisible="False" AutomationProperties.Name="{l:Tr 'Abgewiesene Dateien'}" />
+      <TextBlock x:Name="EmptyText" Classes="muted" Margin="10" TextWrapping="Wrap" IsVisible="False" IsHitTestVisible="False" />
+    </Panel>
+  </DockPanel>
+</Window>

@@ -27,10 +27,12 @@ using Xunit;
 namespace Aitri.Tests
 {
     /// <summary>
-    /// Bildschirmfotos – hell/dunkel, deutsch/englisch – über das kopflose Rendern (nie eine Bildschirmaufnahme): das Hauptfenster und die
+    /// Bildschirmfotos – hell/dunkel, deutsch/englisch – über das kopflose Rendern (nie eine Bildschirmaufnahme): das Hauptfenster, die
     /// Ansichten aus Stand 2 (Betrachter mit Text, Hex und Bild; Mehrfach-Umbenennen mit Konflikten und KI-Muster; Namen aus dem Inhalt;
-    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf) sowie die aus Stand 2.1 und Zwischenstand 3.1 (je
-    /// Ansicht ein Test). PNGs entstehen nur, wenn <see cref="Variable"/> auf einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über Skia (<see cref="TestAppBuilder"/>). Ohne die
+    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf), aus Stand 2.1 (Rechtsklickmenüs, Info, Löschdialog), aus
+    /// Zwischenstand 3.1 (je Ansicht ein Test) und aus Stand 3 (Belegeingang-Fenster, Job-Fenster, Vorautorisierung, Meldung am Infobereich).
+    /// PNGs entstehen nur, wenn <see cref="Variable"/> auf einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über
+    /// Skia (<see cref="TestAppBuilder"/>). Ohne die
     /// Variable läuft derselbe Aufbau ohne Bilder, und die englischen Fenster werden auf deutsche Texte geprüft. Gezeigt werden neutrale
     /// Beispielordner unter „D:\“ (<see cref="MappedPlatform"/>), nie echte Pfade; die KI ist ein Ersatz-Anbieter (nie ein Netzaufruf).
     /// </summary>
@@ -235,6 +237,26 @@ namespace Aitri.Tests
         [AvaloniaFact]
         [SupportedOSPlatform("windows")]
         public void Shots_DeleteWithNames() => Variants("delete-names", 20_000, (lang, theme, file) => RenderStage21(lang, theme, file, Stage21.Delete));
+
+        // ==== Stand 3: Belegeingang-Fenster, Job-Fenster, Vorautorisierung, Meldung ====
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_Inbox() => Variants("inbox", 20_000, RenderInbox);
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_JobWindowAndPreauth()
+        {
+            Variants("job", 20_000, (lang, theme, file) => RenderJob(lang, theme, file, JobShot.Top));
+            Variants("job-naming", 20_000, (lang, theme, file) => RenderJob(lang, theme, file, JobShot.Naming));
+            Variants("job-ki", 20_000, (lang, theme, file) => RenderJob(lang, theme, file, JobShot.Ki));
+            Variants("preauth", 5_000, (lang, theme, file) => RenderJob(lang, theme, file, JobShot.Preauth));
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_Notification() => Variants("notification", 2_000, RenderNotification);
 
         enum Stage21 { RowMenu, EmptyMenu, TabMenu, Info, Delete }
 
@@ -891,7 +913,7 @@ namespace Aitri.Tests
 
             w.Execute("app.settings");
             SettingsWindow sw = WaitForOverlay<SettingsWindow>(w);
-            Pump.Until(() => Ctl<Control>(sw, "KiGroup").IsVisible && sw.KiUsageRows.Count == 4 && sw.KiRouteRows.Count == 4);
+            Pump.Until(() => Ctl<Control>(sw, "KiGroup").IsVisible && sw.KiUsageRows.Count == 4 && sw.KiRouteRows.Count == Enum.GetValues<KiFeature>().Length);
             var group = Ctl<Control>(sw, "KiGroup");
             var usageSection = Ctl<Control>(sw, "KiUsageSection");
             var scroll = group.FindAncestorOfType<ScrollViewer>()!;
@@ -983,6 +1005,286 @@ namespace Aitri.Tests
             Pump.Until(() => Overlays(w).Current == null);
             w.Close();
         }
+
+        // ---- Belegeingang (Stand 3) ----
+
+        /// <summary>
+        /// Beispiel eines Belegeingangs in einer Sprache: Job, Eingang und Archiv unter „D:\“, Archivordner mit je einem abgelegten Beleg (ein
+        /// ausgeschlossener Bilderordner), Absenderliste und Hinweise. Alle Namen erfunden (Musterstadt, Max Mustermann).
+        /// </summary>
+        sealed record InboxSample(string Job, string OtherJob, string Input, string Archive, string Excluded, (string Folder, string File)[] Filed,
+            (string Long, string Short)[] Senders, string Hints)
+        {
+            public static readonly InboxSample German = new("Belegeingang privat", "Scanner Büro", "Scan", "Archiv", "_Bilder",
+                [
+                    (@"Haus\Energie\Strom", "Stadtwerke Musterstadt - Abrechnung Strom (SW0012345678) - 251204.pdf"),
+                    (@"Haus\Energie\Gas", "Stadtwerke Musterstadt - Abrechnung Gas (SW0012345679) - 251204.pdf"),
+                    (@"Haus\Handwerker", "Schornsteinfeger Muster - RE 123-4567 - Gartenhaus - 240923.pdf"),
+                    (@"Steuer\Grundsteuer", "FA Musterstadt - Bescheid Grundsteuerwert Hauptfeststellung 1.1.2022 - 231013.pdf"),
+                    (@"Versicherung\Musterversicherung", "Musterversicherung - Beitragsrückerstattung für das Jahr 2025 - 260721.pdf"),
+                ],
+                [
+                    ("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt"), ("Finanzamt Musterstadt", "FA Musterstadt"),
+                    ("Musterversicherung a.G.", "Musterversicherung"), ("Bezirksschornsteinfeger Muster", "Schornsteinfeger Muster"),
+                ],
+                "Personenkürzel: MM = Max Mustermann\nObjekte: Wohnhaus, Gartenhaus");
+
+            public static readonly InboxSample English = new("Home receipts", "Office scanner", "Scans", "Archive", "_Pictures",
+                [
+                    (@"House\Energy\Electricity", "Example City Utilities - Electricity bill (SW0012345678) - 251204.pdf"),
+                    (@"House\Energy\Gas", "Example City Utilities - Gas bill (SW0012345679) - 251204.pdf"),
+                    (@"House\Trades", "Chimney Sweep Example - INV 123-4567 - Garden shed - 240923.pdf"),
+                    (@"Tax\Property tax", "Tax Office Example City - Property value assessment 1.1.2022 - 231013.pdf"),
+                    (@"Insurance\Example Insurance", "Example Insurance - Premium refund for 2025 - 260721.pdf"),
+                ],
+                [
+                    ("Example City Utilities Ltd", "Example City Utilities"), ("Example City Tax Office", "Tax Office Example City"),
+                    ("Example Insurance Mutual", "Example Insurance"), ("Example Chimney Sweeping", "Chimney Sweep Example"),
+                ],
+                "Initials: MM = Max Mustermann\nProperties: main house, garden shed");
+
+            public string InputDir => @"D:\" + Input;
+            public string ArchiveRoot => @"D:\" + Archive;
+        }
+
+        /// <summary>Feste Zeit der Beispieldateien und -ordner des Belegeingangs: die Bilder hängen nicht von der Uhr ab.</summary>
+        static readonly DateTime ShotStamp = new(2026, 11, 3, 9, 14, 0, DateTimeKind.Local);
+
+        /// <summary>Setzt die Änderungszeit von <paramref name="root"/> und allen Ordnern darunter auf <see cref="ShotStamp"/>, die tiefsten zuerst.</summary>
+        static void FixFolderTimes(string root)
+        {
+            foreach (string d in Directory.GetDirectories(root, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(root))
+                Directory.SetLastWriteTime(d, ShotStamp);
+        }
+
+        /// <summary>
+        /// Legt Eingang, Archiv (Ordner, Belege, Archivbestand Archiv.json) und den Job samt Absenderliste an – Pfade des Jobs unter „D:\“ über
+        /// <paramref name="platform"/>. Mit <paramref name="change"/> vor dem Speichern geändert. Liefert den Job und seinen Ordner im Einstellungsort.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static (InboxJob Job, string JobDir) SeedInbox(TestEnv env, MappedPlatform platform, InboxSample x, Action<InboxJob>? change = null)
+        {
+            string input = Directory.CreateDirectory(Path.Combine(env.Data, x.Input)).FullName;
+            string archive = Directory.CreateDirectory(Path.Combine(env.Data, x.Archive)).FullName;
+            Directory.CreateDirectory(Path.Combine(archive, x.Excluded));
+            foreach (var (folder, name) in x.Filed)
+            {
+                string dir = Directory.CreateDirectory(Path.Combine(archive, folder)).FullName;
+                string p = Path.Combine(dir, name);
+                File.WriteAllBytes(p, Encoding.ASCII.GetBytes("%PDF-1.7\n%%EOF\n"));
+                File.SetLastWriteTime(p, ShotStamp);
+            }
+            // feste Zeiten auch für die Ordner (das Hauptfenster zeigt sie hinter dem Job-Fenster) – von innen nach außen, erst nach den Dateien
+            FixFolderTimes(archive);
+            FixFolderTimes(input);
+            var job = new InboxJob { Name = x.Job, InputDir = x.InputDir, ArchiveRoot = x.ArchiveRoot, Excluded = [x.Excluded] };
+            job.Naming.Hints = x.Hints;
+            change?.Invoke(job);
+            var store = new JobStore(new SettingsPlace(env.SettingsDir, true, true, null));
+            store.Save(job, null);
+            string jobDir = store.DirOf(job.Name);
+            var senders = new JobSenders(jobDir);
+            foreach (var (l, s) in x.Senders) senders.Add(l, s);
+            ArchiveIndex index = ArchiveIndex.BuildAsync(platform.Fs, x.ArchiveRoot, job.Excluded, job.Naming.Template, null, null, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            index.Save(jobDir);
+            return (job, jobDir);
+        }
+
+        /// <summary>
+        /// Belegeingang-Fenster (Befehl „Belegeingang öffnen“) mit sechs Belegen im Transfer: zwei sichere (vorbelegt), einer mit neuem Absender,
+        /// neuem Ordner und nur dem Jahr, eine E-Rechnung aus einer E-Mail, einer „vor Änderung der Einstellungen erstellt“ und einer ohne
+        /// Vorschlag; eine Datei im Fehlerordner. Die erste Zeile ist gewählt (Begründung, Name und Ziel unten). Nichts wird gesendet oder abgelegt.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderInbox(string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            L.Init(lang);   // Texte der Beispieldateien (Begründung im Fehlerordner) in der Sprache der Oberfläche
+            bool de = lang == "de";
+            Sample s = de ? Sample.German : Sample.English;
+            InboxSample x = de ? InboxSample.German : InboxSample.English;
+            s.Create(env.Data);
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            SeedKi(env, platform);
+            var (job, jobDir) = SeedInbox(env, platform, x);
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + x.Input, @"D:\" + x.Archive, height: 760);
+            Pump.Until(() => w.StartJobs is { IsCompleted: true });
+
+            // Belege im Transfer, wie ein Lauf sie hinterlässt (Fassung der Einstellungen wie jetzt; einer mit einer älteren)
+            string version = job.SettingsVersion(rt.Services.Ki!.Settings);
+            string transfer = Directory.CreateDirectory(Path.Combine(env.Data, x.Input, InboxJob.TransferFolder)).FullName;
+            var added = new DateTime(2026, 12, 10, 8, 12, 0, DateTimeKind.Utc);
+            var entries = new List<TransferEntry>();
+            void Add(string scan, Proposal? p, Marks marks = Marks.None, string? v = null)
+            {
+                byte[] data = Encoding.ASCII.GetBytes("%PDF-1.7\n% " + scan + "\n%%EOF\n");
+                File.WriteAllBytes(Path.Combine(transfer, scan), data);
+                entries.Add(new TransferEntry
+                {
+                    File = x.InputDir + @"\" + InboxJob.TransferFolder + @"\" + scan, Sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data)),
+                    OriginalName = scan, State = p == null ? TransferState.New : TransferState.Proposed, AddedUtc = added.AddMinutes(entries.Count),
+                    Proposal = p, Marks = marks, SettingsVersion = p == null ? null : v ?? version,
+                });
+            }
+            static Proposal P(string name, string folder, bool safe, string reason, bool newFolder = false, (string Long, string Short)? sender = null)
+                => new()
+                {
+                    Name = name, Folder = folder, KiName = name, KiFolder = folder, Reason = reason, Safe = safe, NewFolder = newFolder,
+                    NewSenderLong = sender?.Long, NewSenderShort = sender?.Short,
+                };
+            if (de)
+            {
+                Add("Scan_0812.pdf", P("Stadtwerke Musterstadt - Abrechnung Strom (SW0012345678) - 261204.pdf", @"Haus\Energie\Strom", true,
+                    "Briefkopf der Stadtwerke Musterstadt, Vertragsnummer wie bei der Abrechnung im Archiv; Rechnungsdatum 04.12.2026 oben rechts."));
+                Add("Scan_0813.pdf", P("Musterversicherung - Leistungsabrechnung MM - 261201.pdf", @"Versicherung\Musterversicherung", true,
+                    "Leistungsabrechnung für Max Mustermann (MM laut Hinweis), Datum des Schreibens 01.12.2026."));
+                Add("Scan_0814.pdf", P("Neue Versicherung AG - Versicherungsschein - 2026.pdf", @"Versicherung\Neue Versicherung AG", false,
+                    "Absender nicht in der Liste; im Dokument ist nur das Jahr 2026 zu erkennen.", newFolder: true,
+                    sender: ("Neue Versicherung AG", "Neue Versicherung AG")), Marks.NewSender | Marks.NewFolder | Marks.DateYearOnly);
+                Add("RE-2026-0815.pdf", P("Elektro Beispiel - RE 2026-0815 - Wohnhaus - 261128.pdf", @"Haus\Handwerker", false,
+                    "Rechnung aus einer E-Mail mit eingebetteter Rechnungs-XML; Absender noch nicht in der Liste.",
+                    sender: ("Elektro Beispiel GmbH", "Elektro Beispiel")), Marks.NewSender | Marks.EInvoice);
+                Add("Scan_0816.pdf", P("FA Musterstadt - Bescheid Grundsteuerwert - 261013.pdf", @"Steuer\Grundsteuer", true,
+                    "Briefkopf des Finanzamts, Datum des Bescheids 13.10.2026."), v: "fassung-vorher");
+                Add("Scan_0817.pdf", null);
+            }
+            else
+            {
+                Add("Scan_0812.pdf", P("Example City Utilities - Electricity bill (SW0012345678) - 261204.pdf", @"House\Energy\Electricity", true,
+                    "Letterhead of Example City Utilities, contract number as on the bill in the archive; invoice date 04.12.2026 at the top right."));
+                Add("Scan_0813.pdf", P("Example Insurance - Benefit statement MM - 261201.pdf", @"Insurance\Example Insurance", true,
+                    "Benefit statement for Max Mustermann (MM per the hints), letter dated 01.12.2026."));
+                Add("Scan_0814.pdf", P("New Insurance plc - Policy schedule - 2026.pdf", @"Insurance\New Insurance plc", false,
+                    "Sender not in the list; only the year 2026 can be read in the document.", newFolder: true,
+                    sender: ("New Insurance plc", "New Insurance plc")), Marks.NewSender | Marks.NewFolder | Marks.DateYearOnly);
+                Add("INV-2026-0815.pdf", P("Example Electrics - INV 2026-0815 - Main house - 261128.pdf", @"House\Trades", false,
+                    "Invoice from an e-mail with an embedded invoice XML; sender not yet in the list.",
+                    sender: ("Example Electrics Ltd", "Example Electrics")), Marks.NewSender | Marks.EInvoice);
+                Add("Scan_0816.pdf", P("Tax Office Example City - Property value assessment - 261013.pdf", @"Tax\Property tax", true,
+                    "Tax office letterhead, notice dated 13.10.2026."), v: "earlier-settings");
+                Add("Scan_0817.pdf", null);
+            }
+            new TransferStore(jobDir).Update(l => l.AddRange(entries));
+            // eine abgewiesene Datei mit Begründung im Fehlerordner
+            string errors = Directory.CreateDirectory(Path.Combine(env.Data, x.Input, InboxJob.ErrorFolder)).FullName;
+            File.WriteAllBytes(Path.Combine(errors, "Scan_0809.pdf"), Encoding.ASCII.GetBytes("%PDF-1.7\n%%EOF\n"));
+            File.WriteAllText(Path.Combine(errors, "Scan_0809.pdf.txt"), L.F("Grund: {0}", L.F("enthält aktive Inhalte: {0}", "JavaScript")) + "\r\n",
+                new UTF8Encoding(true));
+            foreach (string f in Directory.GetFiles(Path.Combine(env.Data, x.Input), "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, ShotStamp);
+            FixFolderTimes(Path.Combine(env.Data, x.Input));
+
+            _ = w.NewContext().Ui.OpenInboxAsync(null);
+            Aitri.Inbox.InboxWindow? opened = null;
+            Pump.Until(() => (opened = w.Inbox) is { Idle: true } && opened.Rows.Count == entries.Count);
+            Aitri.Inbox.InboxWindow iw = opened!;
+            iw.Width = 1180;
+            iw.Height = 640;
+            Pump.Until(() => iw.ErrorFiles.Count == 1 && iw.Current != null);
+            Assert.Equal([true, true, false, false, false, false], iw.Rows.Select(r => r.Checked));
+
+            Shoot(iw, lang, file);
+            iw.Close();
+            w.Close();
+        }
+
+        enum JobShot { Top, Naming, Ki, Preauth }
+
+        /// <summary>
+        /// Job-Fenster des Beispiel-Jobs (Befehl „Belegeingang: Job bearbeiten …“) über dem Hauptfenster: <see cref="JobShot.Top"/> oben (Name,
+        /// Ordner, Zeitplan), <see cref="JobShot.Naming"/> ab der Benennung (Vorlage mit Live-Beispiel aus dem Archiv, Hinweise, Höchstlängen),
+        /// <see cref="JobShot.Ki"/> ab der KI mit „Was gesendet wird“ und der Erlaubnis bis zum Ende; <see cref="JobShot.Preauth"/>: der Job
+        /// läuft täglich um 07:30 (Vorautorisierung erteilt), „sicher erkannte automatisch ablegen“ fragt die erweiterte Vorautorisierung – das
+        /// Bild zeigt sie, danach abgebrochen. Gespeichert und gesendet wird nichts.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderJob(string lang, ThemeMode theme, string? file, JobShot shot)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            Sample s = de ? Sample.German : Sample.English;
+            InboxSample x = de ? InboxSample.German : InboxSample.English;
+            s.Create(env.Data);
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            SeedKi(env, platform);
+            var ki = env.Store.Load<KiSettings>(KiSettings.FileName)!;
+            var (job, _) = SeedInbox(env, platform, x, j =>
+            {
+                j.Schedule = new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(7, 30));
+                JobPreauth p = j.Needs(ki);
+                p.ConfirmedUtc = new DateTime(2026, 12, 10, 7, 0, 0, DateTimeKind.Utc);
+                j.Preauth = p;
+                new KiGate(ki, env.Store, new KiUsageLedger(env.SettingsDir))
+                    .Confirm(new KiConsent(KiFeature.Inbox, p.ProviderId, p.Sends, p.ConfirmedUtc, j.Id.ToString("N")));
+            });
+            // ein zweiter Job (die Absenderliste ließe sich von ihm mitbenutzen)
+            new JobStore(new SettingsPlace(env.SettingsDir, true, true, null))
+                .Save(new InboxJob { Name = x.OtherJob, InputDir = @"D:\" + x.OtherJob, ArchiveRoot = x.ArchiveRoot }, null);
+            var (w, _) = StartMain(env, platform, lang, theme, @"D:\" + x.Input, @"D:\" + x.Archive, height: 900);
+            Pump.Until(() => w.StartJobs is { IsCompleted: true });
+
+            _ = w.NewContext().Ui.EditJobAsync(job);
+            Aitri.Inbox.JobWindow? found = null;
+            Pump.Until(() => (found = Overlays(w).Current as Aitri.Inbox.JobWindow) is { Ready: true });
+            Aitri.Inbox.JobWindow jw = found!;
+            // das Live-Beispiel der Vorlage stammt aus dem Archivbestand
+            Pump.Until(() => jw.TemplateExample.Text?.Contains(x.Filed[0].File[..20], StringComparison.Ordinal) == true);
+            // blättert die Einstellungen so, dass die Gruppe über dem Feld oben steht
+            void ScrollTo(Control field)
+            {
+                var scroll = jw.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var content = (Visual)scroll.Content!;
+                Pump.Until(() => field.Bounds.Height > 0);
+                double y = field.TranslatePoint(new Point(0, 0), content)!.Value.Y - 40;
+                scroll.Offset = new Vector(0, y);
+                Pump.Until(() => Math.Abs(scroll.Offset.Y - Math.Min(y, scroll.Extent.Height - scroll.Viewport.Height)) < 1);
+            }
+            switch (shot)
+            {
+                case JobShot.Top:
+                    Shoot(w, lang, file);
+                    break;
+                case JobShot.Naming:
+                    ScrollTo(jw.TemplateBox);
+                    Shoot(w, lang, file);
+                    break;
+                case JobShot.Ki:
+                    ScrollTo(jw.ProviderBox);
+                    Shoot(w, lang, file);
+                    break;
+                case JobShot.Preauth:
+                    jw.FilingBox.SelectedIndex = 1;
+                    var (dw, pd) = WaitForDialog<Aitri.Inbox.PreauthDialog>(w);
+                    Pump.Until(() => pd.AcceptsInput);
+                    Shoot(dw, lang, file);
+                    Click(pd.CancelButton);
+                    Pump.Until(() => !dw.IsVisible && jw.Idle);
+                    Assert.Equal(0, jw.FilingBox.SelectedIndex);   // abgebrochen: bleibt bei der Vorschlagsliste
+                    break;
+            }
+            w.Close();
+        }
+
+        /// <summary>
+        /// Die Meldung am Infobereich (eigenes kleines Fenster) nach Läufen zweier Jobs, in den Texten des Laufs: „3 Belege warten auf Freigabe,
+        /// 1 Fehler“ und „2 Belege automatisch abgelegt, 1 Beleg wartet auf Freigabe“.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderNotification(string lang, ThemeMode theme, string? file)
+        {
+            L.Init(lang);
+            App.ApplyTheme(theme);
+            InboxSample x = lang == "de" ? InboxSample.German : InboxSample.English;
+            var notices = new List<JobNotice>
+            {
+                new(x.Job, L.F("{0} Belege warten auf Freigabe", 3) + ", " + L.T("1 Fehler"), true),
+                new(x.OtherJob, L.F("{0} Belege automatisch abgelegt", 2) + ", " + L.T("1 Beleg wartet auf Freigabe"), true),
+            };
+            NotificationWindow n = NotificationWindow.Show(null, notices, _ => { });
+            Pump.Until(() => n.IsVisible && n.Lines.Count == 2);
+            Shoot(n, lang, file);
+            n.Close();
+        }
     }
 
     /// <summary>
@@ -1007,6 +1309,7 @@ namespace Aitri.Tests
         public IShell Shell { get; }
         public ISecretStore Secrets => Memory;
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Die geschützten Werte (nur im Speicher, z. B. ein Beispielschlüssel für die KI-Ansichten).</summary>
         public MemorySecretStore Memory { get; } = new();
@@ -1035,6 +1338,7 @@ namespace Aitri.Tests
                 => inner.SetMetadata(map.Real(path), modifiedUtc, createdUtc, attributes);
             public long FreeSpace(string dir) => drive.Free;
             public bool SameVolume(string a, string b) => inner.SameVolume(map.Real(a), map.Real(b));
+            public bool IsInUse(string path) => inner.IsInUse(map.Real(path));
             public bool IsNetwork(string path) => false;
             public IReadOnlyList<DriveEntry> Drives() => [drive];
             public string? ValidateName(string name) => inner.ValidateName(name);
@@ -1050,6 +1354,7 @@ namespace Aitri.Tests
             public bool EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public bool IsDangerousType(string path) => inner.IsDangerousType(map.Real(path));
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(map.Real(path));
             public IDirWatcher Watch(string dir) => inner.Watch(map.Real(dir));
