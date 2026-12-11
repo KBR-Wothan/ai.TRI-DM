@@ -303,7 +303,7 @@
 562	Language
 563	Interface _language
 564	Show _hidden files
-565	As_k before moving to the Recycle Bin
+565	A_sk before moving to the Recycle Bin
 566	Defaults for copying and moving
 567	Storage location
 568	Settings folder
@@ -832,7 +832,7 @@
 1202	Clear filter (Esc)
 1204	Accent colour with check mark
 1205	Red with check mark
-1206	Mar_king
+1206	Markin_g
 1208	_Move
 1209	_Copy
 1210	Move adds the job to the queue; Start now runs it right away, in parallel with others.

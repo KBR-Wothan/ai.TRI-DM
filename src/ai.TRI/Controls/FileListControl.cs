@@ -271,7 +271,7 @@ namespace Aitri.Controls
             foreach (ColumnSlot s in _slots)
             {
                 if (s.Id != FileColumns.Name) continue;
-                double x = s.X + CellPadding + IconSize + IconGap - 4;   // das Feld hat selbst etwas Innenabstand
+                double x = s.X + CellPadding + NameInset - 4;   // das Feld hat selbst etwas Innenabstand
                 return new Rect(x, row.Y, Math.Max(80, s.X + s.Width - x), row.Height);
             }
             return row;
