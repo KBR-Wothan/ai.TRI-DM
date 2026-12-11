@@ -4,27 +4,45 @@ Stand: Abschluss von Stufe 2 am 2026-12-10. Alles hier wurde in den Prüfungen g
 zurückgestellt und ist kein Fehler im Normalbetrieb. Diese Liste gehört in die Planung von Stufe 3
 (Verschlüsselung je Ziel) und wird dort abgearbeitet oder ausdrücklich verworfen.
 
-## Vor Stufe 3 erledigen
+## Vor Stufe 3 erledigen – acht von neun erledigt in 1.8.2
 
-- **Job Object für rclone-Kindprozesse:** Bei „Sofort beenden“ kann rclone das Programm kurz
-  überleben (wirkt wie ein Absturz; der nächste Lauf setzt fort).
-- **Remote-Namen in Protokollen:** prüfen, ob interne Remote-Namen in Protokolle und Meldungen
-  gelangen, und sie durch den Kontonamen ersetzen.
-- **Abgleich-Test gegen ein kodiertes Remote:** Abgleichlauf mit Namen, die rclone kodiert
-  (Leerzeichen/Punkt am Ende), automatisch testen.
-- **Schutztest für BackupJob.Clone per Reflection:** Clone kopiert Felder einzeln; ein neues Feld
-  ginge beim Bearbeiten verloren.
-- **TargetCompare:** Scan-Schleife und Anmeldeprüfung doppeln den Runner – zusammenführen.
-- **RCLONE_CONFIG_PASS:** prüfen, ob die Variable in die Umgebung des Browser-Kindprozesses bei
-  der Anmeldung gelangt; wenn ja, dort entfernen.
-- **teildateien.txt:** Zeilen vor dem `rclone delete` gegen die erwartete Regelform prüfen
-  (`+ /<Ordner>/*.csam-partial` bzw. `/**.csam-partial`); eine von Hand verfälschte Zeile könnte
-  sonst echte Dateien treffen. Die Notiz wird atomar geschrieben, im Normalbetrieb besteht kein Risiko.
-- **Alter Zeitreise-Ordner ohne job.txt:** Ein Spiegel-Auftrag mit gleichem Ziel kann ihn
-  beanspruchen (nichts wird gelöscht, der ursprüngliche Auftrag scheitert danach). Stufe-1-Ziele
-  ohne job.txt an `aktuell/`/`versionen/` erkennen.
-- **Quellordner mit Leerzeichen oder Punkt am Ende:** wird abgelehnt; der Hinweis „entfernen und
-  neu hinzufügen“ hilft nicht. Eigene Lösung oder ehrlicher Hinweis nötig.
+Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `MirrorTests.cs` und
+`RemoteRunTests.cs`); offen bleibt RCLONE_CONFIG_PASS, siehe dort.
+
+- **Job Object für rclone-Kindprozesse:** `ChildJob` (Windows-Job-Objekt, KILL_ON_JOB_CLOSE);
+  `Rclone` bindet jeden gestarteten Prozess daran. Endet das Programm hart, beendet Windows rclone
+  mit. Prozesse, die rclone selbst startet, gehören nicht dazu (SILENT_BREAKAWAY_OK). Außerhalb
+  von Windows tut die Klasse nichts – bei der Portierung ist dort ein eigener Weg nötig.
+- **Remote-Namen in Protokollen:** Anzeigen nutzten schon `TargetFs.Display` (ohne Remote-Namen);
+  offen waren rclones eigene Fehlermeldungen („name:pfad“). `Rclone.MaskRemotes` ersetzt dort die
+  Remote-Namen des Aufrufs durch den Kontonamen (unbekannt: „Cloud-Konto“).
+- **Abgleich-Test gegen ein kodiertes Remote:** `Full_EncodingRemote_NamesWithTrailingSpaceOrDot`
+  (Zeitreise und Spiegel) gegen rclones lokales Backend mit der OneDrive-Kodierung.
+- **Schutztest für BackupJob.Clone per Reflection:** `Clone_CopiesEveryField_Deeply` belegt jedes
+  Feld von Auftrag, Quelle und Ziel und vergleicht die Kopie; ein neuer Feldtyp lässt den Test
+  scheitern, bis er ergänzt ist.
+- **TargetCompare:** nutzt `BackupRunner.ScanSources` und `BackupRunner.OpenTarget` gemeinsam mit
+  dem Lauf.
+- **RCLONE_CONFIG_PASS – OFFEN, nicht erledigt:** rclone startet den Browser als Kindprozess; der
+  erbt rclones Umgebung (mit dem Kennwort der Konfiguration), wenn noch kein Browser läuft. Die
+  Vererbung selbst ließ sich im Test nicht abfangen; sie folgt aus dem Verhalten von Windows.
+  Geprüft mit rclone 1.76.0, was nicht geht: `--auth-no-open-browser` kennt nur `rclone authorize`,
+  nicht `config create/update` („unknown flag“); der Konfigurationswert `config_auth_no_browser`
+  wird bei `config create` weder gespeichert noch beachtet, auch nicht als Umgebungsvariable
+  `RCLONE_CONFIG_<REMOTE>_CONFIG_AUTH_NO_BROWSER`. Bleibende Wege, beide mit Umbau der Anmeldung
+  und deshalb nur mit einer echten Anmeldung bei einem Anbieter zu prüfen:
+  (a) `config_is_local=false` beantworten, den Token mit `rclone authorize … --auth-no-open-browser`
+  in einem Aufruf ohne Konfigurationskennwort holen (das Programm öffnet die gemeldete Adresse
+  selbst) und ihn über `Continue` als Antwort auf `config_token` übergeben;
+  (b) das Kennwort nicht über die Umgebung geben, sondern über `--password-command`, das es aus
+  einer einmaligen benannten Pipe liest – vorher prüfen, ob rclone es danach selbst in seine
+  Umgebung schreibt.
+- **teildateien.txt:** `BackupRunner.IsPartialRule`; andere Zeilen werden beim Lesen übergangen.
+- **Alter Zeitreise-Ordner ohne job.txt:** Ein Spiegel ohne eigene Verwaltungsdatei lehnt einen
+  Zielordner mit `_archivemanager` oder mit `aktuell` und `versionen` ab.
+- **Quellordner mit Leerzeichen oder Punkt am Ende:** ehrlicher Hinweis (Ordner umbenennen oder
+  den Ordner darüber als Quelle wählen). Geprüft wird der ganze Pfad der Quelle, nicht nur ihr
+  Name: rclone kürzt einen solchen Pfad als Wurzel und läse sonst einen anderen Ordner.
 
 ## Halbe Dateien (*.csam-partial)
 

@@ -87,6 +87,71 @@ namespace ToxArchiv.Tests
 
         string StateDir(BackupJob job) { return BackupPaths.TargetState(job.Id, target.Id); }
 
+        // Abgleichlauf gegen ein Ziel, das Namen umkodiert (wie OneDrive: Leerzeichen und Punkt am Ende, verbotene Zeichen):
+        // rclones lokales Backend mit der OneDrive-Kodierung als Verbindungsparameter. Beim Anbieter liegen andere Namen als
+        // in der Quelle; Abgleich, Versionieren und Löschen müssen trotzdem die richtigen Dateien treffen, und ein weiterer
+        // Abgleich darf nichts mehr zu tun finden.
+        [Theory]
+        [InlineData(StoreMode.TimeTravel)]
+        [InlineData(StoreMode.Mirror)]
+        public void Full_EncodingRemote_NamesWithTrailingSpaceOrDot(StoreMode mode)
+        {
+            string store = Path.Combine(dir.Path, "anbieter");
+            Directory.CreateDirectory(Path.Combine(store, "Sicherung"));   // der Zielordner muss vorhanden sein
+            TestRemote.Add("odenc", ":local,encoding=\"" + TestRemote.OneDriveEncoding + "\":" + store);
+            var t = new BackupTarget { Name = "OneDrive", Kind = TargetKind.OneDrive, Remote = "odenc", Path = "Sicherung", Mode = mode };
+            var job = new BackupJob { Name = "Kodiert", Hash = true };
+            job.AddSource(src);
+            job.Targets.Add(t);
+            Func<int, bool, RunReport> run = (now, full) => BackupRunner.Run(job, t, new RunOptions { Now = T(now), Full = full }, new Progress());
+            Func<string, string> raw = p => @"\\?\" + p;
+            Action<string, string, DateTime> make = (rel, content, mtime) =>
+            {
+                string full = raw(Path.Combine(src, rel));
+                Directory.CreateDirectory(Path.GetDirectoryName(full));
+                File.WriteAllText(full, content);
+                File.SetLastWriteTime(full, mtime);
+            };
+            string cur = mode == StoreMode.Mirror ? "Docs" : "aktuell/Docs";
+            var fs = new TargetFs(t, Rclone.For(t));
+
+            var names = new[] { "leer.txt ", "punkt.txt.", "voll＊breit？.txt", "sub/Ende ", "Ordner ./drin.txt" };
+            foreach (var n in names) make(n.Replace('/', '\\'), "eins " + n, M1);
+            make("weg.txt ", "weg", M1);
+
+            var r1 = run(1, false);                                  // erster Lauf: Abgleich
+            AssertOk(r1);
+            Assert.True(r1.Full);
+            // beim Anbieter liegen umkodierte Namen: die Umkodierung wirkt wirklich
+            string onDisk = Path.Combine(store, "Sicherung", cur.Replace('/', '\\'));
+            Assert.True(File.Exists(Path.Combine(onDisk, "leer.txt\u2420")));
+            Assert.True(File.Exists(Path.Combine(onDisk, "punkt.txt\uFF0E")));
+            Assert.False(File.Exists(raw(Path.Combine(onDisk, "leer.txt "))));
+            var all = names.Concat(new[] { "weg.txt " }).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Func<string[]> files = () => fs.List(cur, true).Where(kv => !kv.Value.IsDir).Select(kv => kv.Value.Rel).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Assert.Equal(all, files());
+
+            // geändert und gelöscht, dann Abgleich
+            foreach (var n in names) make(n.Replace('/', '\\'), "zwei, länger " + n, M2);
+            File.Delete(raw(Path.Combine(src, "weg.txt ")));
+            var r2 = run(2, true);
+            AssertOk(r2);
+            Assert.Equal(names.OrderBy(x => x, StringComparer.Ordinal).ToArray(), files());
+            foreach (var n in names) Assert.Equal("zwei, länger " + n, Encoding.UTF8.GetString(fs.Read(cur + "/" + n)));
+            Assert.False(fs.Exists(cur + "/weg.txt "));
+            if (mode == StoreMode.TimeTravel)
+            {
+                Assert.Equal("weg", Encoding.UTF8.GetString(fs.Read("versionen/" + S(2) + "/Docs/weg.txt ")));
+                foreach (var n in names) Assert.Equal("eins " + n, Encoding.UTF8.GetString(fs.Read("versionen/" + S(2) + "/Docs/" + n)));
+            }
+
+            // noch ein Abgleich: nichts zu tun – die umkodierten Namen gelten nicht als fremd oder fehlend
+            var r3 = run(3, true);
+            AssertOk(r3);
+            Assert.Equal(0, r3.New + r3.Changed + r3.Deleted + r3.Corrected);
+            Assert.Equal(names.OrderBy(x => x, StringComparer.Ordinal).ToArray(), files());
+        }
+
         static string Sha(string content)
         {
             using (var sha = SHA256.Create())

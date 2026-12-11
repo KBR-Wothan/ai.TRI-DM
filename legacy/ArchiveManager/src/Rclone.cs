@@ -45,6 +45,9 @@ namespace ToxArchiv
         /// (BackupRunner setzt hier BackupRunner.TestAfterCall ein).</summary>
         internal Func<RcloneResult, RcloneResult> AfterRun;
 
+        /// <summary>Anzeigename zu einem Remote-Namen für Fehlermeldungen (null: unbekannt). Vorgabe: die Kontenliste.</summary>
+        internal static Func<string, string> RemoteLabel = DefaultRemoteLabel;
+
         /// <summary>rclone mit der Konfiguration des angemeldeten Benutzers (verschlüsselt, Kennwort aus DPAPI).</summary>
         public static Rclone ForUser()
         {
@@ -117,7 +120,6 @@ namespace ToxArchiv
             // --local-encoding wirkt nur auf rclones lokales Backend (Quellen sowie lokale und UNC-Ziele);
             // Cloud-Ziele (Dropbox, OneDrive, Google Drive) behalten die Standardkodierung ihres Backends.
             psi.ArgumentList.Add("--local-encoding"); psi.ArgumentList.Add("None");
-
             // Fremde rclone-Einstellungen des Benutzers dürfen nie hineinwirken.
             var env = psi.Environment;
             var drop = new List<string>();
@@ -138,6 +140,8 @@ namespace ToxArchiv
             using (var proc = new Process { StartInfo = psi })
             {
                 proc.Start();
+                // Endet das Programm hart, beendet Windows rclone mit (sonst schriebe es weiter ins Ziel)
+                ChildJob.Shared.Add(proc);
                 var outTask = System.Threading.Tasks.Task.Run(() =>
                 {
                     try { sb.Append(proc.StandardOutput.ReadToEnd()); } catch (Exception) { }
@@ -181,7 +185,68 @@ namespace ToxArchiv
                 res.Errors.AddRange(other);
                 foreach (var o in other) res.ErrorEntries.Add(new KeyValuePair<string, string>("", o));
             }
+            MaskRemotes(res);
             return res;
+        }
+
+        // Remote-Namen in den Argumenten eines Aufrufs: "name:pfad" (kein Laufwerk, keine Option) und bei "config …" der Name
+        // des bearbeiteten Remotes.
+        static readonly System.Text.RegularExpressions.Regex RemoteArg =
+            new System.Text.RegularExpressions.Regex(@"^([A-Za-z0-9_][A-Za-z0-9_\-+.@ ]+):(?!//)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        internal static List<string> RemoteNames(IList<string> args)
+        {
+            var l = new List<string>();
+            if (args == null) return l;
+            for (int i = 0; i < args.Count; i++)
+            {
+                string a = args[i] ?? "";
+                if (a.StartsWith("-", StringComparison.Ordinal)) continue;
+                var m = RemoteArg.Match(a);
+                string name = m.Success ? m.Groups[1].Value : null;
+                // "config create|update|delete <remote> …"
+                if (name == null && i == 2 && args[0] == "config" && a.Length > 1 && a.IndexOfAny(new[] { ':', '/', '\\', '=' }) < 0) name = a;
+                if (name != null && !l.Contains(name)) l.Add(name);
+            }
+            return l;
+        }
+
+        /// <summary>Ersetzt in den Fehlermeldungen eines Aufrufs die internen Remote-Namen (z. B. „dropbox-1a2b3c4d“) durch den
+        /// Namen des Kontos – in den Formen „name:“ und "name" in Anführungszeichen. Meldungen gehen in Protokolle und werden
+        /// weitergegeben; der interne Name sagt dem Benutzer nichts. Args und CallLog bleiben unverändert.</summary>
+        internal static void MaskRemotes(RcloneResult res)
+        {
+            if (res.Errors.Count == 0 && res.ErrorEntries.Count == 0) return;
+            var names = RemoteNames(res.Args);
+            if (names.Count == 0) return;
+            foreach (string name in names)
+            {
+                string label = null;
+                try { var f = RemoteLabel; label = f == null ? null : f(name); } catch (Exception) { }
+                if (string.IsNullOrWhiteSpace(label)) label = L.T("Cloud-Konto");
+                for (int i = 0; i < res.Errors.Count; i++) res.Errors[i] = Mask(res.Errors[i], name, label);
+                for (int i = 0; i < res.ErrorEntries.Count; i++)
+                    res.ErrorEntries[i] = new KeyValuePair<string, string>(res.ErrorEntries[i].Key, Mask(res.ErrorEntries[i].Value, name, label));
+            }
+        }
+
+        internal static string Mask(string text, string remote, string label)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf(remote, StringComparison.OrdinalIgnoreCase) < 0) return text;
+            string e = System.Text.RegularExpressions.Regex.Escape(remote);
+            const System.Text.RegularExpressions.RegexOptions opt =
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant;
+            // Ersetzung als Funktion: im Kontonamen darf "$" stehen
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"(?<![\w\-])" + e + ":", m => "„" + label + "“:", opt);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "\"" + e + "\"", m => "„" + label + "“", opt);
+            return text;
+        }
+
+        static string DefaultRemoteLabel(string remote)
+        {
+            foreach (var a in AccountStore.Load())
+                if (string.Equals(a.Remote, remote, StringComparison.OrdinalIgnoreCase)) return a.Name;
+            return null;
         }
 
         static void Task_WaitAll(System.Threading.Tasks.Task a, System.Threading.Tasks.Task b)
