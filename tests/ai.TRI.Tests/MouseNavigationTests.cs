@@ -141,6 +141,24 @@ namespace Aitri.Tests
         }
 
         [AvaloniaFact]
+        public void XButton_WhileCommandLineFocused_DoesNothing()
+        {
+            using var env = new TestEnv();
+            var (a, sub) = WithSub(env);
+            var (w, rt) = Open(env, a, a);
+            Go(rt, rt.Ws.Left, sub);
+            w.FocusCommandLine(null);
+            var input = w.FindControl<CommandLine>("CmdLine")!.InputBox;
+            Pump.Until(() => input.IsFocused);
+
+            XClick(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
+            Pump.Until(() => true);
+            Assert.Equal(sub, rt.Ws.Left.Active.Path);
+            Assert.True(input.IsFocused);
+            w.Close();
+        }
+
+        [AvaloniaFact]
         public void XButton_NoHistory_ShowsReason()
         {
             using var env = new TestEnv();
@@ -251,6 +269,26 @@ namespace Aitri.Tests
         }
 
         // ---- × am Tab ----
+
+        [AvaloniaFact]
+        public void TabClose_AutomationName_FollowsLanguage()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            var strip = StripOf(w, "LeftPanel");
+            Press(w, Key.T, PhysicalKey.T, RawInputModifiers.Control);
+            Pump.Until(() => rt.Ws.Left.Tabs.Count == 2 && strip.Items.Count == 2);
+            Assert.Equal("Tab schließen", Avalonia.Automation.AutomationProperties.GetName(CloseOf(strip, 0)));
+
+            L.Init("en");
+            w.Retranslate();
+            Assert.Equal("Close tab", Avalonia.Automation.AutomationProperties.GetName(CloseOf(strip, 0)));
+            Assert.StartsWith("Close tab", (string?)ToolTip.GetTip(CloseOf(strip, 0)));
+            L.Init("de");
+            w.Close();
+        }
 
         static TabStrip StripOf(Window w, string panel) => PanelOf(w, panel).FindControl<TabStrip>("TabBar")!;
 

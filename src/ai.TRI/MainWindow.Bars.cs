@@ -50,7 +50,7 @@ namespace Aitri
         /// Zurück-/Vor-Taste der Maus (XButton1/XButton2): nav.back bzw. nav.forward auf dem Panel unter dem Mauszeiger; liegt er über dem
         /// anderen Panel, wird dieses zuerst aktiv (wie ein Linksklick). Ohne Verlauf meldet der Befehl den Grund wie bei der Taste. Solange
         /// eine Überlagerung offen ist, tut die Taste nichts und wird verschluckt (auch ein Klick auf eine Zeile der Palette bliebe sonst wirksam);
-        /// bei der Bearbeitung einer Pfadleiste tut sie nichts, das Ereignis bleibt unbehandelt (die Liste ignoriert diese Tasten, nimmt also
+        /// bei der Bearbeitung einer Pfadleiste oder solange ein Textfeld (z. B. die Befehlszeile) den Fokus hat, tut sie nichts, das Ereignis bleibt unbehandelt (die Liste ignoriert diese Tasten, nimmt also
         /// nicht den Fokus). Auf dem Mac gibt es die Tasten nicht – nur Zusatz.
         /// </summary>
         void OnMouseNavButton(object? sender, PointerPressedEventArgs e)
@@ -64,6 +64,7 @@ namespace Aitri
                 return;
             }
             if (LeftPanel.IsPathEditing || RightPanel.IsPathEditing) return;
+            if (FocusManager?.GetFocusedElement() is TextBox) return;   // Befehlszeile oder anderes Textfeld: Fokus und Eingabe bleiben unberührt
             FilePanel? under = PanelUnder(e);
             e.Handled = true;
             under?.FocusList();   // macht das Panel aktiv, wenn es das nicht schon ist

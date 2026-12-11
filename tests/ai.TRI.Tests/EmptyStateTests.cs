@@ -171,6 +171,26 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        [AvaloniaFact]
+        public void FailedTab_StatusShowsNoSelectionSummary()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string denied = env.Folder("gesperrt");
+            string ok = env.Folder("ok", "a.txt");
+            env.Session(denied, ok);
+            var platform = new FakePlatform();
+            platform.DeniedDirs.Add(denied);
+            var rt = env.Start(platform);
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+
+            Pump.Until(() => rt.Ws.Left.Active.State == LoadState.Failed);
+            Pump.Until(() => ErrorShown(w));
+            Assert.Equal("", StatusOf(w));
+            w.Close();
+        }
+
         static bool ErrorShown(Window w) => PanelOf(w).FindControl<PanelStatus>("Status")!.FindControl<TextBlock>("ErrorText")!.IsVisible;
     }
 }
