@@ -150,7 +150,7 @@ es mit dem Standardprogramm.
 „Der Computer wurde durch Windows geschützt“. Mit **Weitere Informationen → Trotzdem ausführen** startet es. Wer der Datei nicht
 traut, baut das Programm aus dem Quelltext selbst (siehe *Bauen*).
 
-Entfernen: ai.TRI im Infobereich beenden (Menü des Symbols → „Beenden“), in den Einstellungen „Infobereich beim Anmelden starten“
+Entfernen: ai.TRI im Infobereich beenden (Menü des Symbols → „Beenden“), in den Einstellungen „Infobereich bei jeder Anmeldung starten“
 ausschalten (sonst bleibt der Autostart-Eintrag stehen), dann den Ordner löschen (und, falls benutzt, `%APPDATA%\ai.TRI`).
 
 ## Einstellungen (portabel)
@@ -188,12 +188,12 @@ Im Ordner eines Jobs (`Jobs\<Name>\`):
 | `Transfer.json` | je Datei im Transferordner: Zustand, Vorschlag der KI mit Begründung, Markierungen, Zeitpunkte |
 | `Verarbeitet.json` | jeder verarbeitete Scan (SHA-256, Zeitpunkt, Name im Transfer, Ziel im Archiv) – daran erkennt der Job Doppelte |
 | `Versuche.json` | Fehlversuche der Texterkennung je Scan (beim dritten kommt er in den Fehlerordner) |
-| `Originale.json` | wann jedes Original in den Ordner „Originale“ kam. Danach – nicht nach der Änderungszeit der Datei – richtet sich, wann es in den Papierkorb geht (Vorgabe nach 30 Tagen) |
+| `Originale.json` | wann jedes Original in den Ordner „Originale“ kam. Danach – nicht nach der Änderungszeit der Datei – richtet sich, wann es in den Papierkorb geht (Vorgabe nach 30 Tagen). Nur was hier steht, läuft ab; andere Dateien im Ordner „Originale“ bleiben unberührt |
 | `Gelernt.json` | jede Freigabe: Vorschlag der KI, endgültiger Name und Ordner, ob korrigiert |
 | `Absender.txt` | die Absenderliste des Jobs, je Zeile `Langform=Kurzform` |
 | `Archiv.json` | Archivbestand: Ordner und Dateinamen unter der Archivwurzel (keine Inhalte) |
 | `Zustand.json` | letzter Lauf, Meldung, Originale, die ohne Papierkorb auf die Rückfrage warten |
-| `Text\<SHA-256>.txt` | erkannter Text eines Belegs, bis er abgelegt ist |
+| `Text\<SHA-256>.txt` | erkannter Text eines Belegs, bis er abgelegt oder verworfen ist; steht sein Beleg nicht mehr in der Vorschlagsliste, löscht ihn der nächste Lauf |
 | `Protokolle\JJJJMMTT-hhmmss.csv` | Protokoll je Lauf (`;`-getrennt: Zeit, Datei, Schritt, Ergebnis, Grund, alter und neuer Name, Ziel) |
 
 Daneben können `*.lock`-Dateien liegen (`undo.jsonl.lock`, `ki-usage-<jjjj-MM>.json.lock`, `ki-consent.json.lock`,
@@ -257,8 +257,8 @@ Datei und in keinem Export.
   sind, bleiben sie stehen und die Statuszeile sagt „Unvollständig – Strg+R lädt neu“; Kopieren, Verschieben und Löschen fragen
   dann vorher nach.
 - **Einstellungen Strg+,**: Gruppe „Anpassen“ (Tastenbelegung, Spalten, Favoriten), Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
-  Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI, Jobs (Infobereich beim
-  Anmelden starten). Spalten wählt der Befehl
+  Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI, Jobs (Infobereich bei
+  jeder Anmeldung starten). Spalten wählt der Befehl
   „Spalten wählen“.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
   Import als JSON.
@@ -470,7 +470,23 @@ Belegeingangs). Das **Job-Fenster** enthält alle Einstellungen; jede lässt sic
   (Rechner und Freigabe), damit ein Lauf nach Zeitplan nicht von verbundenen Laufwerken abhängt. Liegen im bisherigen Eingangs-,
   Transfer-, Fehler- oder Originale-Ordner noch
   Dateien, fragt es, ob sie in den neuen Ordner verschoben werden (als Auftrag, rückgängig machbar) oder liegen bleiben; liegen
-  gebliebene arbeitet der Job weiter ab, bis der alte Ordner leer ist.
+  gebliebene arbeitet der Job weiter ab, bis der alte Ordner leer ist. Verschobene Originale behalten ihren Ablauf (er beginnt am neuen
+  Ort neu).
+- **Ordner, in denen schon Dateien liegen:** Wählt man als Eingang, Transfer- oder Originale-Ordner (auch bei einem neuen Job) einen
+  Ordner, in dem schon Dateien liegen (z. B. den Desktop), nennt Speichern vorher ihre Zahl und was mit ihnen geschieht, und fragt –
+  Standard **„Zurück“**: Im Eingang verarbeitet der nächste Lauf jede Datei (Nicht-PDFs kommen in den Fehlerordner, PDFs in den Transfer,
+  ihre Originale nach „Originale“ und nach der eingestellten Zeit in den Papierkorb); jede PDF im Transferordner kommt in die
+  Vorschlagsliste und wird beim Ablegen ins Archiv verschoben; Dateien im Ordner der Originale bleiben unberührt – in den Papierkorb kommen
+  nur Originale, die der Belegeingang selbst dorthin gebracht hat. Lässt sich der neue Ordner nicht lesen (z. B. ein NAS, das gerade
+  nicht verbunden ist), fragt Speichern ebenso.
+- **Job entfernen:** Dafür gibt es (noch) keinen Befehl. Von Hand: ai.TRI beenden (auch im Infobereich), dann im Einstellungsordner
+  `Jobs\<Name>.json` **und** den Ordner `Jobs\<Name>\` löschen. Bleibt der Ordner liegen, übernimmt ein neuer Job gleichen Namens seine
+  Listen – dann gälten schon verarbeitete Scans als „bereits verarbeitet“. Eingang, Transfer, Fehlerordner, Originale und Archiv bleiben
+  dabei unberührt.
+- **Job-Datei, die sich nicht laden lässt** (von Hand bearbeitet, Synchronisationskonflikt, von einer neueren Fassung, ohne Kennung):
+  Dieser Job läuft nicht – das sagen der Infobereich (Symbol „Fehler“, Tooltip und eine Meldung), der Kopf des Belegeingang-Fensters und
+  die Befehle, jeweils mit dem Namen der Datei. Die Datei wird nie überschrieben; ihr Name bleibt belegt (beim Anlegen eines Jobs mit
+  diesem Namen sagt ai.TRI, welche Datei ihn belegt).
 - **Änderungen gelten ab dem nächsten Lauf.** Abgelegte Belege werden nie nachträglich umbenannt oder verschoben. Vorschläge, die schon
   in der Liste stehen, bleiben und heißen „vor Änderung der Einstellungen erstellt“ (nie mehr vorbelegt, nie automatisch abgelegt);
   „Neu vorschlagen“ erneuert sie. Nach einem neuen Archivordner liest der Job den Bestand neu ein; Gelerntes mit Zielen außerhalb
@@ -495,8 +511,10 @@ Der Belegeingang fragt nie im Fenster vor einem einzelnen Senden – er sendet n
 - Die Erlaubnis gilt nur für diesen Job, das Ziel des Anbieters und dieses Modell. Wird später mehr gesendet oder mehr ohne Rückfrage
   geändert (z. B. Seitenbilder, ein anderer Anbieter oder ein anderes Modell, Automatik), fragt das Job-Fenster erneut.
 - **„Erlaubnis entziehen“** im Job-Fenster nimmt sie sofort zurück und schaltet Zeitplan, „Beim Öffnen prüfen“ und Automatik aus.
-- Mit **„Jedes Mal fragen“** beim Anbieter des Jobs sendet der Belegeingang nichts (er fragt nie im Fenster nach); Zeitplan und
-  automatisches Ablegen sind dann aus, und das Job-Fenster sagt es.
+- Mit **„Jedes Mal fragen“** beim Anbieter des Jobs sendet der Belegeingang **nie** an die KI – auch nicht aus dem Fenster: Er fragt
+  nie vor einem einzelnen Senden nach. Die Belege lassen sich von Hand benennen (F2, Strg+O); Zeitplan und automatisches Ablegen sind
+  aus. Das Job-Fenster sagt es („Mit ‚Jedes Mal fragen‘ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Belege lassen
+  sich von Hand benennen.“), ebenso „Neu vorschlagen“, die Zusammenfassung und die Meldung eines Laufs.
 
 ### Ablauf eines Laufs
 
@@ -534,12 +552,20 @@ Der Belegeingang fragt nie im Fenster vor einem einzelnen Senden – er sendet n
    „schon im Archiv“ und nichts wird verschoben. Ein Cloud-Platzhalter im Ziel (z. B. OneDrive „nur online“) wird für den Vergleich nie
    heruntergeladen – dann gilt ` (2)`. **Automatisch** abgelegt werden nur sichere Vorschläge, nie in einen neuen Ordner, nie mit neuem
    Absender und nie, was „vor Änderung der Einstellungen erstellt“ oder „zurückgeholt“ ist; alles andere bleibt in der Vorschlagsliste.
-   Ein automatischer Lauf ist eine Rückgängig-Aktion.
+   Ist der Name im Ziel inzwischen vergeben, legt ein automatischer Lauf nicht mit ` (2)` ab: der Beleg bleibt mit dem Hinweis „Am Ziel
+   liegt inzwischen eine andere Datei mit diesem Namen – bitte prüfen.“ in der Vorschlagsliste (nicht mehr sicher). Ein automatischer
+   Lauf ist eine Rückgängig-Aktion.
 
 Danach räumt der Lauf auf: Originale, die laut `Originale.json` länger als die eingestellten Tage im Ordner „Originale“ liegen, kommen in
-den Papierkorb. Auf einem Laufwerk **ohne Papierkorb** (Netzlaufwerk, NAS) löscht ein Lauf nie: Beim nächsten Öffnen von ai.TRI kommt die
-Frage, z. B. „12 Originale älter als 30 Tage endgültig löschen?“ (Standard Nein). Jeder Lauf schreibt ein Protokoll
-(`Jobs\<Name>\Protokolle\…csv`) mit jeder Datei, jedem Schritt und am Ende Zusammenfassung, Tokens und Kosten.
+den Papierkorb – nur Originale, die der Belegeingang selbst dorthin gebracht hat; andere Dateien in diesem Ordner bleiben unberührt. Auf
+einem Laufwerk **ohne Papierkorb** (Netzlaufwerk, NAS) löscht ein Lauf nie: Beim nächsten Öffnen von ai.TRI kommt die Frage, z. B.
+„12 Originale älter als 30 Tage endgültig löschen?“ (Standard Nein). Erkannter Text eines Belegs, der nicht mehr in der Vorschlagsliste
+steht, wird gelöscht. Den **Archivbestand** (Ordner und Dateinamen unter dem Archivordner, für die Beispiele) liest ein Lauf nur nach
+getaner Arbeit neu ein: nach dem Ablegen immer, nach dem Benennen lokal (dort nur geänderte Ordner) bzw. auf einem Netzlaufwerk höchstens
+stündlich (dort der ganze Baum); ein Lauf ohne neue Belege liest das Archiv nicht und ist gleich fertig. Jeder Lauf schreibt ein
+Protokoll (`Jobs\<Name>\Protokolle\…csv`) mit jeder Datei, jedem Schritt und am Ende Zusammenfassung, Tokens und Kosten; ein Feld, das mit
+`=`, `+`, `-` oder `@` beginnt, bekommt ein `'` davor (sonst hielte ein Tabellenprogramm es für eine Formel). Lehnt die KI einen Beleg ab,
+steht dort nur „Die KI hat die Anfrage abgelehnt.“ (höchstens mit der Kategorie des Anbieters), nie der Text ihrer Antwort.
 
 ### Vorschlagsliste (Belegeingang-Fenster)
 
@@ -571,7 +597,7 @@ Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
 - Läufe **nach Zeitplan** macht **ai.TRI im Infobereich**: `ai.TRI.exe --tray` startet ohne Hauptfenster mit einem Symbol im Infobereich
   (höchstens einmal je Einstellungsort; ein zweiter Start endet sofort). Solange es läuft, übernimmt es auch „Jetzt abarbeiten“ und „Beim
   Öffnen prüfen“ aus dem Hauptfenster und `--job`; ohne Infobereich laufen diese im aufrufenden Programm, und nach Zeitplan läuft nichts.
-- **Autostart:** Einstellungen (Strg+,) → Gruppe „Jobs“ → **„Infobereich beim Anmelden starten“**. Der Eintrag
+- **Autostart:** Einstellungen (Strg+,) → Gruppe „Jobs“ → **„Infobereich bei jeder Anmeldung starten“**. Der Eintrag
   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Name „ai.TRI (<8 Zeichen>)“ je Einstellungsort, Wert
   `"<Programmordner>\ai.TRI.exe" --tray --autostart`) besteht nur, solange ein Job einen Zeitplan hat; Ausschalten bzw. der letzte
   Zeitplan, der wegfällt, entfernt ihn. Liegt ai.TRI auf einem Netzlaufwerk oder Wechseldatenträger, weist die Einstellung darauf hin (bei
@@ -579,6 +605,12 @@ Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
   von Hand starten. Jobs mit dem Zeitplan „beim Anmelden“ laufen nur, wenn der Infobereich über den Autostart startet.
 - **Nachholen:** Verpasste Termine (Rechner aus, abgemeldet, Ruhezustand) holt der Infobereich bei der nächsten Gelegenheit **einmal**
   nach, nicht je Termin. Läuft ein Job schon (je Job höchstens ein Lauf, auch über Programme hinweg), versucht er es kurz darauf erneut.
+  Ist der **Eingang nicht erreichbar** (z. B. ein NAS, das beim Anmelden noch nicht verbunden ist), zählt der Lauf nicht als Termin: Der
+  Infobereich versucht es nach 1, 2, 4 … Minuten erneut (höchstens stündlich), bis der Eingang erreichbar ist – auch bei Jobs „beim
+  Anmelden“.
+- **Erster Lauf:** Ein Job, der noch nie lief, gilt als fällig. Wer „täglich um 07:00“ um 15:00 speichert, bekommt den ersten Lauf also
+  gleich (beim nächsten Takt des Infobereichs, binnen 30 Sekunden) – mit „sicher erkannte automatisch“ legt schon dieser Lauf ab. Danach
+  gilt der Plan; bei „alle … Minuten“ ebenso.
 - **Symbol:** zeigt ruhend, läuft, Belege warten oder Fehler; der Tooltip nennt die letzte Zusammenfassung. Klick öffnet den
   Belegeingang; das Menü bietet „Jetzt abarbeiten“ (bei mehreren Jobs je Job), „Belegeingang öffnen“ und „Beenden“.
 - **Meldung:** Nach einem Lauf mit etwas Neuem (offene Vorschläge, Fehler, automatisch Abgelegtes, ein Grund, warum nicht benannt wurde)
@@ -663,7 +695,13 @@ ai.TRI öffnet die Datei selbst und gibt dem Hilfsprozess nur ihren Inhalt bzw. 
   aber z. B. auch `AppData\LocalLow` oder die Arbeitsordner anderer, gleichzeitig laufender Hilfsprozesse. Dateien in den gewöhnlichen
   Ordnern des Benutzers kann er weder anlegen noch ändern;
 - in einem Job-Objekt: Er kann **kein weiteres Programm** starten und die **Zwischenablage** weder lesen noch etwas hineinlegen; er hat
-  eine **Speicher- und Zeitgrenze** und läuft mit niedrigerer Priorität.
+  eine **Speicher- und Zeitgrenze** und läuft mit niedrigerer Priorität;
+- mit einer **kleinen, festen Umgebung** (Systemordner, TEMP/TMP im Arbeitsordner, was .NET zum Starten braucht) – Umgebungsvariablen von
+  ai.TRI, in denen z. B. Schlüssel stehen könnten, sieht er nicht.
+
+Was ai.TRI aus dem Arbeitsordner zurückliest (die fertige PDF, die Texte von Tesseract), darf keine Verknüpfung sein – sonst wird es
+nicht gelesen; so kann ein übernommener Hilfsprozess ai.TRI keine andere Datei unterschieben. Beim Löschen des Arbeitsordners werden
+Verknüpfungen darin nur entfernt, nie verfolgt.
 
 Lässt sich die Abschottung nicht herstellen, startet der Hilfsprozess gar nicht (kein Rückfall auf einen offenen Start): der Scan bleibt
 im Eingang bzw. die Zeile meldet es.
