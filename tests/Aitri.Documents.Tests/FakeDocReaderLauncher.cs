@@ -13,7 +13,9 @@ namespace Aitri.Documents.Tests
     /// Ein nachgebauter Leseprozess im Testprozess (S13): versteht das Protokoll v3 (Anfragen aus der Eingabe, Antworten als Rahmen in die
     /// Ausgabe) und arbeitet je Datei so, wie ihr Inhalt es sagt – „warte:1000“ eine Sekunde, „haengt“ bis er beendet wird, „speicher:60“
     /// belegt 60 von <see cref="MemoryUnits"/> Einheiten, die belegt bleiben (wie Müll früherer Dateien im echten Prozess); darüber ist die
-    /// Speichergrenze erreicht und er endet. Antwort: <see cref="TextState.Indexed"/> mit dem Inhalt als einziger Seite.
+    /// Speichergrenze erreicht und er endet („speicher-antwort:60“ ebenso, schreibt vorher aber noch die Antwort <see cref="TextState.TooLarge"/>).
+    /// „stirbt“ antwortet und ist danach weg (Schreiben in die Eingabe scheitert); nach „gift“ scheitert das Lesen der Ausgabe mit einer
+    /// unerwarteten Ausnahme. Antwort sonst: <see cref="TextState.Indexed"/> mit dem Inhalt als einziger Seite.
     /// </summary>
     sealed class FakeDocReaderLauncher(string workRoot) : IProcessLauncher
     {
@@ -54,20 +56,24 @@ namespace Aitri.Documents.Tests
 
         sealed class FakeProcess : ILimitedProcess
         {
-            const int ExitKilled = 0xA17E;
+            const int ExitKilled = 0xA17E, ExitCrashed = unchecked((int)0xC0000005);
 
             readonly Pipe _input = new(), _output = new();
             readonly CancellationTokenSource _kill = new();
             readonly int _memoryUnits;
             readonly Task<int> _run;
-            int _used, _memoryLimitHit;
+            int _used, _memoryLimitHit, _dead, _poisoned;
 
             public FakeProcess(int id, int memoryUnits)
             {
                 Id = id;
                 _memoryUnits = memoryUnits;
-                Input = _input.Writer.AsStream();
-                Output = _output.Reader.AsStream();
+                // tot (nach „stirbt“): Schreiben in die Eingabe scheitert wie bei einer Leitung ohne Leser
+                Input = new GuardedStream(_input.Writer.AsStream(), () => Volatile.Read(ref _dead) != 0
+                    ? new IOException("Die Leitung wurde beendet.") : null);
+                // „gift“: das Lesen der Ausgabe scheitert mit einer unerwarteten Ausnahme
+                Output = new GuardedStream(_output.Reader.AsStream(), () => Volatile.Read(ref _poisoned) != 0
+                    ? new InvalidOperationException("unerwartet") : null);
                 _run = Task.Run(RunAsync);
             }
 
@@ -112,6 +118,28 @@ namespace Aitri.Documents.Tests
                                 return ExitKilled;
                             }
                         }
+                        else if (work.StartsWith("speicher-antwort:", StringComparison.Ordinal))
+                        {
+                            // wie der echte Leser, der sein OutOfMemory noch als „zu große Datenmengen“ meldet, bevor die Grenze ihn beendet
+                            _used += int.Parse(work[17..], CultureInfo.InvariantCulture);
+                            if (_used > _memoryUnits)
+                            {
+                                Volatile.Write(ref _memoryLimitHit, 1);
+                                await DocReaderProtocol.WriteFrameAsync(output, DocReaderProtocol.IndexAnswer(new IndexText([], false, false,
+                                    TextState.TooLarge, "Die Datei enthält zu große Datenmengen, um sie zu lesen.")));
+                                return ExitKilled;
+                            }
+                        }
+                        else if (work == "stirbt")
+                        {
+                            // antwortet noch, dann ist er weg (z. B. Absturz zwischen zwei Anfragen)
+                            Volatile.Write(ref _dead, 1);
+                            await DocReaderProtocol.WriteFrameAsync(output, DocReaderProtocol.IndexAnswer(new IndexText([work], false, false,
+                                TextState.Indexed, null)));
+                            return ExitCrashed;
+                        }
+                        else if (work == "gift")
+                            Volatile.Write(ref _poisoned, 1);
                         byte[] answer = DocReaderProtocol.IndexAnswer(new IndexText([work], false, false, TextState.Indexed, null));
                         await DocReaderProtocol.WriteFrameAsync(output, answer);
                     }
@@ -129,6 +157,62 @@ namespace Aitri.Documents.Tests
                     await _output.Writer.CompleteAsync();   // die Ausgabe endet mit ihm
                     await _input.Reader.CompleteAsync();    // und weiteres Schreiben in die Eingabe wartet nicht auf ihn
                 }
+            }
+        }
+
+        /// <summary>Reicht alles weiter; liefert <c>fault</c> eine Ausnahme, wird sie beim Schreiben bzw. nach dem Lesen geworfen.</summary>
+        sealed class GuardedStream(Stream inner, Func<Exception?> fault) : Stream
+        {
+            public override bool CanRead => inner.CanRead;
+            public override bool CanSeek => false;
+            public override bool CanWrite => inner.CanWrite;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            public override void Flush()
+            {
+                if (fault() is { } e) throw e;
+                inner.Flush();
+            }
+
+            public override Task FlushAsync(CancellationToken ct)
+                => fault() is { } e ? Task.FromException(e) : inner.FlushAsync(ct);
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int n = inner.Read(buffer, offset, count);
+                if (fault() is { } e) throw e;
+                return n;
+            }
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+            {
+                int n = await inner.ReadAsync(buffer, ct);
+                if (fault() is { } e) throw e;
+                return n;
+            }
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct)
+                => ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                if (fault() is { } e) throw e;
+                inner.Write(buffer, offset, count);
+            }
+
+            public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
+                => fault() is { } e ? ValueTask.FromException(e) : inner.WriteAsync(buffer, ct);
+
+            public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct)
+                => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) inner.Dispose();
+                base.Dispose(disposing);
             }
         }
     }

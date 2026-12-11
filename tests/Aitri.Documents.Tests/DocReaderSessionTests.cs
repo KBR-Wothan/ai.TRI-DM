@@ -398,7 +398,120 @@ namespace Aitri.Documents.Tests
             Assert.Equal(2, session.ProcessStarts);
         }
 
+        /// <summary>
+        /// M1: meldet der Leser selbst noch „zu große Datenmengen“ (sein OutOfMemory), bevor die Speichergrenze ihn beendet, zählt die
+        /// Speichergrenze – wie bei <see cref="IsolatedDocumentReader"/>: in einem gebrauchten Prozess ein frischer Versuch (F8), im frischen
+        /// Prozess „braucht zu viel Speicher“.
+        /// </summary>
+        [Fact]
+        public async Task Session_ReaderTooLargeAnswerAtMemoryLimit_RetriedFresh()
+        {
+            string root = P("temp");
+            Directory.CreateDirectory(root);
+            var launcher = new FakeDocReaderLauncher(root) { MemoryUnits = 100 };
+            await using var session = new DocReaderSession(launcher, _fs, Program);
+
+            Assert.Equal(TextState.Indexed, (await session.ReadAsync(Txt("a.txt", "speicher:60"), Ct)).State);
+            IndexText second = await session.ReadAsync(Txt("b.txt", "speicher-antwort:60"), Ct);
+
+            Assert.Equal(TextState.Indexed, second.State);   // im ersten Prozess 120 > 100, im frischen 60
+            Assert.Equal(2, session.ProcessStarts);
+
+            IndexText huge = await session.ReadAsync(Txt("c.txt", "speicher-antwort:150"), Ct);
+            Assert.Equal(TextState.TooLarge, huge.State);
+            Assert.Equal(MemoryReason, huge.Reason);
+            Assert.Equal(3, session.ProcessStarts);
+        }
+
+        /// <summary>
+        /// M2: ist der Leseprozess zwischen zwei Anfragen gestorben (die Anfrage lässt sich nicht schreiben), liest ein frischer Prozess die
+        /// nächste Datei – sie wird nicht als „unlesbar“ abgestempelt.
+        /// </summary>
+        [Fact]
+        public async Task Session_ProcessDiedBetweenRequests_NextFileRetriedFresh()
+        {
+            string root = P("temp");
+            Directory.CreateDirectory(root);
+            var launcher = new FakeDocReaderLauncher(root);
+            await using var session = new DocReaderSession(launcher, _fs, Program);
+
+            Assert.Equal(TextState.Indexed, (await session.ReadAsync(Txt("a.txt", "stirbt"), Ct)).State);
+            IndexText next = await session.ReadAsync(Txt("b.txt", "warte:10"), Ct);
+
+            Assert.Equal(TextState.Indexed, next.State);
+            Assert.Equal("warte:10", Assert.Single(next.Pages));
+            Assert.Equal(2, session.ProcessStarts);
+        }
+
+        /// <summary>
+        /// M2: eine unerwartete Ausnahme mitten im Austausch geht an den Aufrufer, der Leseprozess wird dabei beendet – nie bleibt einer mitten in
+        /// einer Antwort stehen; die nächste Datei liest ein neuer.
+        /// </summary>
+        [Fact]
+        public async Task Session_UnexpectedError_ProcessStopped()
+        {
+            string root = P("temp");
+            Directory.CreateDirectory(root);
+            var launcher = new FakeDocReaderLauncher(root);
+            await using var session = new DocReaderSession(launcher, _fs, Program);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => session.ReadAsync(Txt("gift.txt", "gift"), Ct));
+
+            Assert.False(launcher.AnyRunning);
+            Assert.Equal(TextState.Indexed, (await session.ReadAsync(Txt("danach.txt", "warte:10"), Ct)).State);
+            Assert.Equal(2, session.ProcessStarts);
+            Assert.Single(Directory.EnumerateDirectories(root));   // nur noch der des zweiten Prozesses: der des ersten ist weg
+        }
+
+        /// <summary>
+        /// M3: Anfragen einer Sitzung warten in einer Schlange; die Datei wird erst gelesen, wenn ihre Anfrage dran ist – wartende Aufrufer
+        /// halten keine ganze Datei im Speicher.
+        /// </summary>
+        [Fact]
+        public async Task Session_QueuedRequest_FileLoadedOnlyWhenItsTurnComes()
+        {
+            string root = P("temp");
+            Directory.CreateDirectory(root);
+            var launcher = new FakeDocReaderLauncher(root);
+            await using var session = new DocReaderSession(launcher, _fs, Program);
+            string first = Txt("a.txt", "warte:1500"), second = Txt("b.txt", "warte:10");
+
+            Task<IndexText> a = session.ReadAsync(first, Ct);
+            for (int i = 0; i < 100 && launcher.Starts.Count == 0; i++) await Task.Delay(50, Ct);
+            Task<IndexText> b = session.ReadAsync(second, Ct);
+            await Task.Delay(500, Ct);
+
+            Assert.Equal(1, _fs.Opened);   // b wartet, ohne seine Datei schon gelesen zu haben
+            Assert.False(b.IsCompleted);
+            Assert.Equal(TextState.Indexed, (await a).State);
+            Assert.Equal(TextState.Indexed, (await b).State);
+            Assert.Equal(2, _fs.Opened);
+            Assert.Equal(1, session.ProcessStarts);
+        }
+
         // ---------- Text für den Index ----------
+
+        /// <summary>
+        /// M6 (Konzept 5.2: „mehr wird abgeschnitten und als ‚gekürzt' vermerkt“): ist das Budget der ganzen Datei (Schriften, Objektströme …)
+        /// nach einigen Seiten aufgebraucht, bleiben die gelesenen Seiten, als gekürzt vermerkt. Reicht es nicht einmal für Text: zu groß.
+        /// </summary>
+        [Fact]
+        public async Task IndexText_Pdf_DocumentBudgetExhausted_PagesKeptTruncated()
+        {
+            string merged = Write("zusammengefuegt.pdf", TestPdfs.OtherBudgetPerPage(12, 10 << 20));
+            string huge = Write("riesig.pdf", TestPdfs.OtherBudgetPerPage(2, 70 << 20));
+
+            IndexText t = await ReadIndex(merged);
+            IndexText h = await ReadIndex(huge);
+
+            Assert.Equal(TextState.Indexed, t.State);
+            Assert.True(t.Truncated);
+            Assert.Null(t.Reason);
+            Assert.InRange(t.Pages.Count, 1, 11);
+            for (int i = 0; i < t.Pages.Count; i++) Assert.Contains($"Seite {i + 1}: Rechnung der Muster GmbH", t.Pages[i]);
+            Assert.Equal(TextState.TooLarge, h.State);
+            Assert.Empty(h.Pages);
+        }
 
         [Fact]
         public async Task IndexText_Pdf_PagesSeparate()
