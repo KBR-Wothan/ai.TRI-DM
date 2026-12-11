@@ -38,6 +38,7 @@ namespace Aitri
         IDirWatcher? _watcher;        // beobachtet _path
         IDirWatcher? _pending;        // beobachtet das Ziel eines laufenden Ladevorgangs
         bool _dirty;                  // beim Laden kamen Änderungen, die der Lauf eventuell verpasst hat
+        string? _quietVisit;          // das erste Anzeigen dieses Ordners zählt nicht als Besuch (Duplikat eines Tabs)
         bool _disposed;
         volatile LoadState _state = LoadState.Idle;
 
@@ -75,6 +76,12 @@ namespace Aitri
         /// <summary>Öffnet einen Ordner; ein laufendes Laden wird abgebrochen. Bei einem Fehler bleibt der alte Inhalt stehen und <see cref="State"/> ist Failed.</summary>
         public Task NavigateAsync(string path, bool addToHistory = true)
             => StartLoad(path, addToHistory ? HistoryStep.Add : HistoryStep.None, null);
+
+        /// <summary>
+        /// Das nächste Anzeigen von <paramref name="path"/> meldet keinen <see cref="Visited"/> (ein duplizierter Tab ist kein neuer Besuch).
+        /// Gilt nur für das erste Übernehmen eines Ordners danach; ist es ein anderer, zählt er wie immer.
+        /// </summary>
+        internal void SkipNextVisit(string path) => _quietVisit = path;
 
         /// <summary>Geht in den übergeordneten Ordner; der Cursor steht dann auf dem verlassenen Ordner.</summary>
         public Task GoUpAsync()
@@ -290,6 +297,9 @@ namespace Aitri
                 case HistoryStep.Back: History.Back(); break;
                 case HistoryStep.Forward: History.Forward(); break;
             }
+            bool quiet = string.Equals(_quietVisit, target, StringComparison.Ordinal);
+            _quietVisit = null;
+            if (quiet) return;
             try { Visited?.Invoke(target); }
             catch (Exception ex) { Trace.TraceError("PanelTab: Visited-Handler warf " + ex.GetType().Name + ": " + ex.Message); }
         }

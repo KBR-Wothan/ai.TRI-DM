@@ -29,7 +29,7 @@ namespace Aitri
             {
                 ActivePanel.FocusList();   // der Klick hat der Liste den Fokus womöglich genommen; der Befehl wirkt auf die aktive Seite
                 router.Execute(id);
-            });
+            }, () => ActivePanel.FocusList());
             CmdLine.Init(() => router.Keys, RunCommandLineAsync, router.Execute, () => ActivePanel.FocusList());
             // Umschalttasten fürs Fenster beobachten, auch wenn ein Textfeld oder ein Befehl die Taste schon behandelt hat
             AddHandler(KeyDownEvent, OnModifierKey, RoutingStrategies.Tunnel, handledEventsToo: true);

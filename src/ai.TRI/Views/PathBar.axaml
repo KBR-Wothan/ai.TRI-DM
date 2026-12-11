@@ -29,9 +29,9 @@
       <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
     </Style>
   </UserControl.Styles>
-  <Grid Margin="4,2,4,2" MinHeight="26">
+  <Grid Margin="4,2,4,2" MinHeight="26" ColumnDefinitions="*,Auto">
     <!-- Segmente: Klick wechselt dorthin, ▾ zeigt die Geschwisterordner; zu lange Pfade bleiben rechts sichtbar -->
-    <views:TailPanel x:Name="Segments" ClipToBounds="True">
+    <views:TailPanel x:Name="Segments" ClipToBounds="True" Background="Transparent">
       <StackPanel x:Name="SegmentHost" Orientation="Horizontal" />
     </views:TailPanel>
     <!-- Strg+L: Texteingabe mit Vervollständigung (Enter wechselt, Esc stellt die Segmente wieder her) -->
@@ -46,5 +46,8 @@
         </ScrollViewer>
       </Border>
     </Popup>
+    <!-- ▾ ganz rechts: die zuletzt besuchten Ordner (Verlauf des Schnellsprungs); per Tastatur: Strg+L, dann F4 oder Alt+Abwärts -->
+    <Button x:Name="RecentButton" Grid.Column="1" Classes="drop" Content="▾" Focusable="False" Margin="2,0,0,0"
+            AutomationProperties.Name="{l:Tr 'Zuletzt besuchte Ordner'}" />
   </Grid>
 </UserControl>

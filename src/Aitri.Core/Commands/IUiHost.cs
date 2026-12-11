@@ -26,6 +26,9 @@ namespace Aitri
         /// <summary>Macht die Pfadleiste des aktiven Panels zur Texteingabe.</summary>
         Task FocusPathEditAsync();
 
+        /// <summary>Öffnet die Liste der zuletzt besuchten Ordner an der Pfadleiste des aktiven Panels; die Wahl öffnet den Ordner dort.</summary>
+        Task ShowRecentFoldersAsync();
+
         /// <summary>Setzt den Fokus in die Befehlszeile und fügt, falls angegeben, Text an der Einfügemarke ein.</summary>
         Task FocusCommandLineAsync(string? insert);
 
@@ -33,6 +36,15 @@ namespace Aitri
         Task ShowKeyMapAsync();
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
+
+        /// <summary>
+        /// Öffnet das Rechtsklickmenü der Cursorzeile des aktiven Panels, wie ein Rechtsklick auf sie (markiert: für alle Markierten, sonst nur
+        /// für sie); auf ".." und in einer leeren Liste das Menü der freien Fläche. Wartet nicht auf die Wahl.
+        /// </summary>
+        Task ShowContextMenuAsync();
+
+        /// <summary>Infofenster „Über ai.TRI“: Name, Version, Zweck, Funktionen, Bedienung, Urheber, Nutzungsbedingungen, Haftungsausschluss.</summary>
+        Task ShowInfoAsync();
 
         /// <summary>
         /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);
@@ -107,6 +119,9 @@ namespace Aitri
 
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();
+
+        /// <summary>Legt <paramref name="text"/> in die Zwischenablage (UI-Thread). Ist sie nicht erreichbar, wirft die Methode mit übersetzter Meldung.</summary>
+        Task CopyTextAsync(string text);
 
         /// <summary>Kurze Meldung in der Statuszeile; <paramref name="message"/> ist bereits übersetzt.</summary>
         void Notify(string message, bool error = false);

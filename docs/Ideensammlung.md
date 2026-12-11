@@ -111,9 +111,20 @@ Es fehlt:
   - Kopiert die vollständigen Pfade der markierten Elemente, sonst der Cursorzeile, sonst des Ordners.
   - Auch in der Palette und im Rechtsklickmenü.
 
-## B. Aus der Durchsicht aller Fenster (Vorschläge, noch nicht bestätigt)
+## B. Aus der Durchsicht aller Fenster
 
 🔴 wichtig · 🟡 mittel · 🟢 klein
+
+B1–B3 sind in Stand 2.1 (0.2.1) umgesetzt. **B4–B10 am 2026-12-11 bestätigt, alle Teilpunkte; Bau als Zwischenstand 3.1
+(0.3.1) nach Stand 3 und vor Stand 4.** Entscheidungen dazu:
+
+- B4: alle drei Teile (Maustasten Zurück/Vor, ◀ ▶ ↑ vor der Pfadleiste, × am Tab; mittlere Maustaste schließt den Tab).
+- B5: Filterzeile nur, solange ein Filter aktiv ist.
+- B6: Akzentfarbe plus Häkchen als Vorgabe; Rot bleibt in den Einstellungen wählbar.
+- B7: alle drei Teile.
+- B8: beide Teile.
+- B9: kurzer Hinweis mit passender Taste (z. B. „Dieser Ordner ist leer – F7 legt einen Ordner an“).
+- B10: zuerst schrumpfen Datum und Größe, dann verschwinden Spalten; der Name wird zuletzt gekürzt.
 
 1. 🔴 **Befehlspalette sichtbar machen:** in der Titelleiste ein Feld „Befehl suchen … Strg+P“, neben A1.
 2. 🔴 **Palette mit Suchwörtern:** „löschen“ findet heute nur „Endgültig löschen“, nicht den Papierkorb. Jeder Befehl bekommt

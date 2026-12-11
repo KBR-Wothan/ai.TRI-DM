@@ -13,7 +13,8 @@ namespace Aitri.Controls
     /// Spaltenkopf über der Dateiliste, selbst gezeichnet mit denselben Spalten (<see cref="FileColumns"/>). Klick auf eine Spalte
     /// meldet <see cref="SortRequested"/> (das Panel ruft <see cref="DirectoryView.SetSort"/>); die sortierte Spalte zeigt einen Pfeil
     /// (▲ aufsteigend, ▼ absteigend). Die Kanten zwischen den Spalten lassen sich ziehen: links der Namensspalte wächst die Spalte links
-    /// der Kante, rechts davon die Spalte rechts der Kante – die Kante folgt dabei immer der Maus. Nicht fokussierbar.
+    /// der Kante, rechts davon die Spalte rechts der Kante – die Kante folgt dabei immer der Maus. Rechtsklick meldet
+    /// <see cref="MenuRequested"/> (Spalten wählen). Nicht fokussierbar.
     /// </summary>
     public sealed class ColumnHeader : Control
     {
@@ -43,6 +44,8 @@ namespace Aitri.Controls
         string? _pressedColumn;
         Point _pressedAt;
         bool _moved;
+        bool _menuPending;            // Rechtsklick gedrückt: das Menü öffnet beim Loslassen
+        MouseButton _menuButton;
 
         static ColumnHeader()
         {
@@ -85,6 +88,12 @@ namespace Aitri.Controls
 
         /// <summary>Irgendein Druck auf den Kopf (das Panel holt den Fokus in seine Liste).</summary>
         public event Action? Pressed;
+
+        /// <summary>Rechtsklick (bzw. Strg+Klick in der Mac-Vorlage) losgelassen: das Hauptfenster zeigt das Menü des Spaltenkopfs.</summary>
+        public event Action? MenuRequested;
+
+        /// <summary>Strg+Klick wirkt wie ein Rechtsklick (Mac-Vorlage).</summary>
+        public bool CtrlClickIsRightClick { get; set; }
 
         public void SetSort(SortKey key, bool descending)
         {
@@ -215,7 +224,15 @@ namespace Aitri.Controls
         {
             base.OnPointerPressed(e);
             Pressed?.Invoke();
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            PointerPoint pt = e.GetCurrentPoint(this);
+            _menuPending = CommandMenu.IsMenuPress(pt.Properties, e.KeyModifiers, CtrlClickIsRightClick);
+            if (_menuPending)
+            {
+                _menuButton = pt.Properties.IsRightButtonPressed ? MouseButton.Right : MouseButton.Left;
+                e.Handled = true;
+                return;
+            }
+            if (!pt.Properties.IsLeftButtonPressed) return;
             e.Handled = true;
             Point p = e.GetPosition(this);
             ColumnSlot[] slots = _columns.Layout(Bounds.Width);
@@ -260,6 +277,13 @@ namespace Aitri.Controls
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
+            if (_menuPending && e.InitialPressMouseButton == _menuButton)
+            {
+                _menuPending = false;
+                e.Handled = true;
+                MenuRequested?.Invoke();
+                return;
+            }
             if (e.InitialPressMouseButton != MouseButton.Left) return;
             string? column = _pressedColumn;
             bool click = column != null && !_moved;
@@ -275,6 +299,7 @@ namespace Aitri.Controls
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
         {
             base.OnPointerCaptureLost(e);
+            _menuPending = false;
             _resizeId = null;
             _pressedColumn = null;
         }
