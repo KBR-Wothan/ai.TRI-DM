@@ -202,6 +202,37 @@ namespace Aitri.Core.Tests
             await Assert.ThrowsAsync<FsException>(() => Run(new RecordingFs(broken)));
         }
 
+
+        [Fact]
+        public async Task Index_HiddenSystemAndRecycleFolders_NotIndexed_UnreadableNotListed()
+        {
+            var fake = new FakeFileSystem();
+            var hidden = D("Versteckt"); hidden.IsHidden = true;
+            var system = D("Systemordner"); system.IsSystem = true;
+            fake.AddDir(Root, D("Haus"), D("$RECYCLE.BIN"), D("System Volume Information"), D("#recycle"), D("@Recycle"), D(".Trash-1000"), hidden, system, D("Gesperrt"));
+            fake.AddDir(P("Haus"), F("S - a - 240101.pdf"), D("$RECYCLE.BIN"));
+            foreach (string n in new[] { "$RECYCLE.BIN", "System Volume Information", "#recycle", "@Recycle", ".Trash-1000", "Versteckt", "Systemordner" })
+                fake.AddDir(P(n), F("Papierkorb - Rest - 200101.pdf"), D("Unter"));
+            fake.AddDir(P(Rel("Haus", "$RECYCLE.BIN")), F("Papierkorb - Rest - 200101.pdf"));
+            fake.AddDir(P("Gesperrt"));
+            fake.Fail(P("Gesperrt"));
+            var fs = new RecordingFs(fake);
+
+            ArchiveIndex idx = await Run(fs);
+
+            Assert.Equal(new[] { "Haus" }, idx.Folders);   // auch der unlesbare Ordner steht nicht darin
+            Assert.Equal(new[] { "Gesperrt" }, idx.Skipped);
+            Assert.Equal("S", Assert.Single(idx.Files).Sender);
+            Assert.DoesNotContain(fs.Enumerated, d => d.Contains("RECYCLE", StringComparison.OrdinalIgnoreCase) || d.Contains("Volume") || d.Contains("Versteckt"));
+            Assert.Equal(new[] { "Haus" }, ExampleSelector.FolderList(idx, []));
+            Assert.All(ExampleSelector.Select(idx, [], new SenderList(), "Brief", 30), e => Assert.Equal("Haus", e.Folder));
+
+            // auch beim schnellen Aktualisieren aus einem alten Stand
+            fs.Mtimes[Root] = T1; fs.Mtimes[P("Haus")] = T1;
+            ArchiveIndex again = await Run(fs, previous: idx);
+            Assert.Equal(new[] { "Haus" }, again.Folders);
+        }
+
         [Fact]
         public async Task Index_SaveLoad_RoundTrip_CorruptFile_Null()
         {

@@ -154,6 +154,29 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "Zwei AG" }, Longs(Store().Load().Senders));
         }
 
+
+        [Fact]
+        public void NamingStore_SecondSaveOfSameDialog_KeepsOthersAddsAndProfileChanges()
+        {
+            NamingStore mine = Store(), other = Store();
+            mine.AddSender("Finanzamt Musterstadt", "FA Musterstadt");
+            var (p, s) = mine.Load();                      // Dialog öffnet: Grundlage {A}
+
+            other.AddSender("Stadtwerke Musterstadt", "Stadtwerke");   // X von einem anderen Fenster
+            var (op, os) = other.Load();
+            op.MaxPages = 9;                                // und eine Profiländerung
+            other.Save(op, os);
+
+            s.Add("Musterbank AG", "Musterbank");           // erstes Speichern (Y)
+            mine.Save(p, s);
+            s.Add("Notar Dr. Beispiel", "Notar Beispiel");  // zweites Speichern (Z)
+            mine.Save(p, s);
+
+            var (p2, s2) = Store().Load();
+            Assert.Equal(new[] { "Finanzamt Musterstadt", "Musterbank AG", "Notar Dr. Beispiel", "Stadtwerke Musterstadt" }, Longs(s2));
+            Assert.Equal(9, p2.MaxPages);
+        }
+
         [Fact]
         public void NamingStore_CannotSave_WritesNothing()
         {
@@ -199,6 +222,26 @@ namespace Aitri.Core.Tests
                 Task.Run(() => { for (int i = 0; i < 50; i++) b.Add("Absender B" + i, "B" + i); }));
             Assert.Equal(100, new JobSenders(jobDir).Load().Entries.Count);
             Assert.Empty(Directory.GetFiles(jobDir, "*.tmp"));
+        }
+
+
+        [Fact]
+        public void JobSenders_CommentLines_SurviveAddAndSave()
+        {
+            string jobDir = _t.Dir("Jobs/Belege");
+            File.WriteAllText(Path.Combine(jobDir, "Absender.txt"), "# Meine Liste\nMusterbank AG=Musterbank\n# Stand 2026\n");
+            var js = new JobSenders(jobDir);
+            js.Add("Notar Dr. Beispiel", "Notar Beispiel");
+            SenderList baseline = js.Load();
+            SenderList edited = baseline.Clone();
+            edited.Remove("Musterbank AG");
+            js.Save(edited, baseline);
+
+            string text = File.ReadAllText(Path.Combine(jobDir, "Absender.txt"));
+            Assert.Contains("# Meine Liste", text);
+            Assert.Contains("# Stand 2026", text);
+            Assert.Equal(new[] { "Notar Dr. Beispiel" }, Longs(js.Load()));
+            Assert.Empty(Directory.GetFiles(jobDir, "Absender.txt.defekt-*"));   // Kommentare sind keine Fehler
         }
 
         [Fact]
