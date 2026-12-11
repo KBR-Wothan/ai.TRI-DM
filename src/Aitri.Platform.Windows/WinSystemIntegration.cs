@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -55,8 +58,45 @@ namespace Aitri.Platform.Windows
 
         public bool GetAutostart(string entryName)
         {
-            using var k = Registry.CurrentUser.OpenSubKey(RunKey);
-            return k?.GetValue(entryName) != null;
+            try
+            {
+                using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+                return k?.GetValue(entryName) != null;
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                throw new FsException(FsError.AccessDenied, RunKey, WinErrors.Message(5));   // wie SetAutostart: der Aufrufer meldet es
+            }
+        }
+
+        /// <summary>
+        /// Ohne Shell (<see cref="ProcessStartInfo.ArgumentList"/>: jedes Argument einzeln, richtig maskiert), ohne Konsolenfenster, im Ordner des
+        /// Programms. <see cref="Process.Start(ProcessStartInfo)"/> ohne Shell vererbt alle vererbbaren Griffe – deshalb unter
+        /// <see cref="WinProcessLauncher.StartLock"/>: solange die Leitungen eines Hilfsprozesses vererbbar sind, startet nichts anderes (sonst
+        /// hielte das neue Programm sie offen, und der Lauf, der auf das Ende der Ausgabe wartet, hinge, bis es endet).
+        /// </summary>
+        public void StartProgram(string program, IReadOnlyList<string> arguments)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(program);
+            ArgumentNullException.ThrowIfNull(arguments);
+            var psi = new ProcessStartInfo(program)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,   // nur für Konsolenprogramme von Bedeutung (ai.TRI selbst hat keine Konsole)
+                WorkingDirectory = Path.GetDirectoryName(program) ?? "",
+            };
+            foreach (string a in arguments) psi.ArgumentList.Add(a);
+            try
+            {
+                lock (WinProcessLauncher.StartLock)
+                {
+                    using Process? p = Process.Start(psi);
+                }
+            }
+            catch (Win32Exception e)
+            {
+                throw WinErrors.Make(e.NativeErrorCode, program);
+            }
         }
 
         public void SetAutostart(string entryName, string? commandLine)

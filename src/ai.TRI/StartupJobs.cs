@@ -27,15 +27,15 @@ namespace Aitri
         readonly AppServices _services;
         readonly string _pipeName;
         readonly IUiHost _ui;
-        readonly Action<IReadOnlyList<JobNotice>> _showNotices;
+        readonly Func<IReadOnlyList<JobNotice>, bool> _showNotices;
         readonly IFileSystem _fs;
         readonly IClock _clock;
 
         /// <param name="services">Jobs, Host und Warteschlange des Fensters (gelesen, wenn die Hooks laufen).</param>
         /// <param name="pipeName">Kanal zum Infobereich-Prozess dieses Einstellungsorts.</param>
         /// <param name="ui">Rückfrage und Meldungszeile.</param>
-        /// <param name="showNotices">Zeigt Meldungen (UI-Thread).</param>
-        public StartupJobs(AppServices services, string pipeName, IUiHost ui, Action<IReadOnlyList<JobNotice>> showNotices, IFileSystem fs, IClock clock)
+        /// <param name="showNotices">Zeigt Meldungen (UI-Thread); false = nicht gezeigt (dann bleiben sie ungemeldet).</param>
+        public StartupJobs(AppServices services, string pipeName, IUiHost ui, Func<IReadOnlyList<JobNotice>, bool> showNotices, IFileSystem fs, IClock clock)
         {
             _services = services;
             _pipeName = pipeName;
@@ -60,9 +60,8 @@ namespace Aitri
 
                 foreach (string name in onStart) await StartAsync(name, tray);
 
-                if (!tray && notices.Count > 0)
+                if (!tray && notices.Count > 0 && _showNotices(notices))   // gemeldet nur, was wirklich gezeigt wurde
                 {
-                    _showNotices(notices);
                     await Task.Run(() =>
                     {
                         foreach (JobNotice n in notices) JobNotices.MarkNotified(jobs, n);
@@ -126,7 +125,10 @@ namespace Aitri
             string question = due.Count == 1
                 ? L.F("1 Original älter als {0} Tage endgültig löschen?", job.KeepDays)
                 : L.F("{0} Originale älter als {1} Tage endgültig löschen?", due.Count, job.KeepDays);
-            question = L.F("{0}: {1}", job.Name, question) + "\n" + L.F("Ordner ohne Papierkorb: {0}", job.OriginalsPath());
+            // jeder Ordner, aus dem gelöscht würde (der jetzige und ein bisheriger Originale-Ordner), mit seiner Zahl: bestätigt wird genau das
+            IEnumerable<string> folders = due.GroupBy(p => FsPath.Normalize(FsPath.Parent(p) ?? p), _fs.NameComparer)
+                .Select(g => L.F("Ordner ohne Papierkorb: {0} ({1})", g.Key, g.Count()));
+            question = L.F("{0}: {1}", job.Name, question) + "\n" + string.Join("\n", folders);
             if (!await _ui.ConfirmAsync(question, L.T("Endgültig _löschen"), L.T("_Nein"), yesIsDefault: false)) return;
 
             OriginalsDeletion r;
