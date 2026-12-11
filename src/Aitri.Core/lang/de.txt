@@ -1200,4 +1200,4 @@
 1244	E_ditor hinzufügen
 1245	Anbieter _entfernen
 1246	S_chließen
-1247	Ungespeicherte Änderungen – Esc verwirft sie, OK übernimmt.
+1247	Ungespeicherte Änderungen – Esc verwirft sie.

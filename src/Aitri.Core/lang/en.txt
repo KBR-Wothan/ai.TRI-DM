@@ -861,4 +861,4 @@
 1244	Add e_ditor
 1245	_Remove provider
 1246	_Close
-1247	Unsaved changes – Esc discards them, OK applies.
+1247	Unsaved changes – Esc discards them.
