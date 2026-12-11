@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- SQLite für den Suchindex; zieht SQLitePCLRaw.bundle_e_sqlite3 (native e_sqlite3 mit FTS5) mit -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="[10.0.16]" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aitri.Index.Tests" />
+  </ItemGroup>
+</Project>
