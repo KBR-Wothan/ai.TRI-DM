@@ -1192,6 +1192,49 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// N2: Bricht der Lauf ab, während er nach dem Ablegen den Archivbestand neu einliest (Infobereich beenden, Abmelden, Strg+C bei
+        /// <c>--job</c>), endet er trotzdem wie sonst: Zustand mit dem Lauf und dem abgelegten Beleg, Meldung, Laufsperre frei. Der neue Bestand
+        /// wird nicht gespeichert – der bisherige bleibt unverändert und lesbar; das Protokoll sagt es. (Ein Abbruch vorher: siehe
+        /// <see cref="Run_Cancelled_Logged_StatusUntouched_LockFreed"/>.)
+        /// </summary>
+        [Fact]
+        public async Task Run_CancelledDuringArchiveRefresh_StatusAndNoticeKept()
+        {
+            _e.Fs.IsNetworkFunc = _ => true;   // Netzlaufwerk: nach dem Ablegen wird der ganze Baum eingelesen
+            await SaveIndexAsync();
+            string indexFile = Path.Combine(_e.JobDir, ArchiveIndex.FileName);
+            byte[] indexBefore = File.ReadAllBytes(indexFile);
+            _e.Job.Filing = FilingMode.AutoSafe;
+            _e.Authorize();
+            _e.Proposed("Scan0001.pdf", SafeName, Path.Combine("Haus", "Strom"), _e.Version, safe: true);
+            string filed = Path.Combine(_e.Job.ArchiveRoot, "Haus", "Strom", SafeName);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            // abbrechen, sobald der Lauf nach dem Ablegen die Archivwurzel einliest
+            _e.Fs.BeforeCall = (method, path) =>
+            {
+                if (method == "Enumerate" && File.Exists(filed)
+                    && string.Equals(Path.TrimEndingDirectorySeparator(path), _e.Job.ArchiveRoot, StringComparison.OrdinalIgnoreCase))
+                    cts.Cancel();
+            };
+
+            RunResult r = await _e.Runner().RunAsync(_e.Job, RunReason.Schedule, cts.Token);
+
+            Assert.True(cts.IsCancellationRequested);
+            Assert.Equal(1, r.AutoFiled);
+            Assert.True(File.Exists(filed));
+            JobStatus s = JobStatus.Load(_e.JobDir);
+            Assert.Equal(_e.Clock.UtcNow, s.LastRunUtc);
+            Assert.Equal(r.Summary, s.LastSummary);
+            Assert.Contains(L.F("{0} automatisch abgelegt", 1), s.LastSummary);
+            Assert.Equal(L.T("1 Beleg automatisch abgelegt"), s.Notice);
+            Assert.False(s.Notified);
+            using (IDisposable? again = RunLock.TryAcquire(_e.JobDir)) Assert.NotNull(again);
+            Assert.Equal(indexBefore, File.ReadAllBytes(indexFile));
+            Assert.NotNull(ArchiveIndex.Load(_e.JobDir));
+            Assert.Contains(L.T("nicht eingelesen"), _e.LogText);
+        }
+
+        /// <summary>
         /// I4: Mit der Archivwurzel auf einem Netzlaufwerk liest ein Lauf, der nur benennt (nichts ablegt), das Archiv höchstens stündlich neu
         /// ein: ist der Bestand jünger als eine Stunde, benutzt er ihn, ohne den Baum zu durchlaufen. Lokal wird nach dem Benennen
         /// aufgefrischt (dort nur geänderte Ordner).
