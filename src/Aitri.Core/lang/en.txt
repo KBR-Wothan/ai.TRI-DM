@@ -1098,3 +1098,34 @@
 1464	There is no way to run the job “{0}” here.
 1465	{0}: run
 1466	The notification area does not answer – it is unknown whether the run was queued there.
+1469	Delete 1 original older than {0} days permanently?
+1470	Delete {0} originals older than {1} days permanently?
+1471	Folder without Recycle Bin: {0}
+1472	Delete _permanently
+1473	The originals could not be deleted: {0}
+1474	1 original deleted permanently.
+1475	{0} originals deleted permanently.
+1476	Not deleted: {0}
+1477	Open receipt inbox
+1478	ai.TRI could not be opened: {0}
+1479	Process now
+1480	{0}: running …
+1481	No job has a schedule yet – the entry is created as soon as one gets one.
+1482	The autostart entry could not be changed: {0}
+1483	not deleted
+1484	Changed, replaced or no longer expired in the meantime.
+1485	deleted permanently
+1486	after confirmation in the window
+1487	Consent missing – receipts wait in the transfer folder
+1488	Monthly limit reached – receipts wait in the transfer folder
+1489	1 receipt filed automatically
+1490	{0} receipts filed automatically
+1491	1 receipt awaits approval
+1492	{0} receipts await approval
+1493	ai.TRI is on a network drive – it may not be connected yet when you sign in, and the notification area then does not start. Better: put ai.TRI in a local program folder.
+1494	ai.TRI is on a removable drive – it may not be plugged in when you sign in, and the notification area then does not start. Better: put ai.TRI in a local program folder.
+1495	Jobs
+1496	Start in the notification area at sign-_in
+1497	Starts ai.TRI in the notification area at sign-in so that jobs run on schedule – the entry only exists while a job has a schedule.
+1498	Message from ai.TRI
+1499	Click or Enter opens the receipt inbox · Esc closes

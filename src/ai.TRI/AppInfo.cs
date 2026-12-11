@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Reflection;
 
 namespace Aitri
@@ -18,5 +20,8 @@ namespace Aitri
         }
 
         public static string Title => Name + " " + Version;
+
+        /// <summary>Die laufende Programmdatei (für Autostart und neue Prozesse wie <c>--inbox</c>); ohne Angabe des Systems ai.TRI.exe im Programmordner.</summary>
+        public static string ExePath => Environment.ProcessPath is { Length: > 0 } p ? p : Path.Combine(AppContext.BaseDirectory, @"ai.TRI.exe");
     }
 }

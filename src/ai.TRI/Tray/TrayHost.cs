@@ -1,0 +1,594 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Threading;
+
+namespace Aitri
+{
+    /// <summary>Zustand des Symbols im Infobereich: ruhend, läuft, Belege warten, Fehler.</summary>
+    public enum TrayState { Idle, Running, Waiting, Error }
+
+    /// <summary>
+    /// Der Infobereich-Prozess (<c>ai.TRI.exe --tray</c>, Konzept 5.1 „Nach Zeitplan“): kein Hauptfenster, ein Symbol im Infobereich; er führt
+    /// alle Läufe des Einstellungsorts aus – nach Zeitplan (<see cref="JobScheduler"/>, verpasste Termine einmal nachgeholt), beim Anmelden
+    /// (<c>--autostart</c>: Jobs mit <see cref="ScheduleKind.AtLogon"/>), von Hand über sein Menü und im Auftrag von Hauptfenster und <c>--job</c>
+    /// über den Kanal (<see cref="JobChannelServer"/>).
+    /// <list type="bullet">
+    /// <item>Eine Instanz je Einstellungsort: <see cref="TryAcquireInstance"/> (&lt;Einstellungsort&gt;\tray.lock) – ein zweiter Start endet sofort
+    /// mit 0 (<see cref="TrayMode"/>).</item>
+    /// <item>Symbol (<see cref="State"/>): läuft (ein Lauf dauert länger als <see cref="RunningDelay"/> – ein sofortiges „läuft schon“ des
+    /// Zeitplaners, der es jede Minute erneut versucht, lässt es nicht aufblinken), Fehler (letzter Lauf eines Jobs gescheitert, mit Fehlern oder
+    /// ungültig), Belege warten (offene Vorschläge oder Benennung entfallen), sonst ruhend. Tooltip: die letzte Zusammenfassung.</item>
+    /// <item>Menü: „Jetzt abarbeiten“ (Untermenü je Job, wenn mehrere), „Belegeingang öffnen“, „Beenden“. Jobs und Zustände liest er beim Start und
+    /// alle <see cref="RefreshInterval"/> neu, den Zustand eines Jobs auch nach jedem seiner Läufe.</item>
+    /// <item>Meldung (<see cref="NotificationWindow"/>) nach Läufen mit etwas zu melden (<see cref="JobNotices.After"/>; nie für „läuft
+    /// schon“ ohne Zutun des Nutzers) und beim Start für ungemeldete Läufe ohne Infobereich; danach als gemeldet vermerkt. Klick →
+    /// <c>ai.TRI.exe --inbox "&lt;Job&gt;"</c> als eigener Prozess.</item>
+    /// <item>Beenden (<see cref="Exit"/>): Zeitplaner aus, alle Läufe abgebrochen (<see cref="JobHost.CancelAll"/>, höchstens
+    /// <see cref="ExitWait"/> auf ihr Aufräumen gewartet), Kanal zu, tray.lock frei, dann <see cref="Exited"/>.</item>
+    /// </list>
+    /// Ereignisse des Hosts kommen auf Threads des Pools und gehen über den Dispatcher auf den UI-Thread; Dateien, Kanal und Prozesse nie auf dem
+    /// UI-Thread. Wird auf dem UI-Thread angelegt und bedient.
+    /// </summary>
+    public sealed class TrayHost : IDisposable
+    {
+        /// <summary>Sperrpfad im Einstellungsort (<see cref="FileLock"/> hängt „.lock“ an: tray.lock).</summary>
+        public const string LockName = @"tray";
+
+        /// <summary>Erst wenn ein Lauf so lange dauert, zeigt das Symbol „läuft“ (kein Aufblinken für „läuft schon“).</summary>
+        internal static readonly TimeSpan RunningDelay = TimeSpan.FromSeconds(1);
+
+        /// <summary>So oft liest der Infobereich Jobs und Zustände neu (Jobs angelegt, umbenannt; Belege im Fenster freigegeben).</summary>
+        internal static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
+
+        /// <summary>So lange wartet Beenden höchstens, bis abgebrochene Läufe aufgeräumt haben.</summary>
+        internal static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(5);
+
+        /// <summary>Höchstlänge des Tooltips (Windows: 127 Zeichen).</summary>
+        const int MaxToolTip = 120;
+
+        const string InboxOption = @"--inbox";
+
+        readonly JobStore _jobs;
+        readonly JobHost _host;
+        readonly string _settingsDir;
+        readonly JobScheduler _scheduler;
+        readonly Action<IReadOnlyList<string>> _startSelf;
+        readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen (UI-Thread) festgehalten
+        readonly CancellationTokenSource _cts = new();
+        readonly Dictionary<TrayState, WindowIcon> _icons = new();
+        readonly Dictionary<string, View> _views = new(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, long> _running = new(StringComparer.OrdinalIgnoreCase);   // Job → Beginn (Stopwatch), nur UI-Thread
+        readonly HashSet<string> _manual = new(StringComparer.OrdinalIgnoreCase);              // von Hand angestoßen, unter _sync
+        readonly Dictionary<string, string> _shownOnce = new(StringComparer.OrdinalIgnoreCase); // nicht gespeicherte Meldungen, zuletzt gezeigt
+        readonly object _sync = new();
+        IDisposable? _instance;
+        JobChannelServer? _server;
+        List<string> _jobNames = new();
+        Task _checks = Task.CompletedTask;
+        int _openRuns;
+        volatile bool _exiting;   // beendet sich: keine Meldungen mehr, kein Kanal (gesetzt unter _sync, gelesen auch im Hintergrund)
+        bool _started, _disposed, _firstRefresh = true;
+
+        /// <summary>Was das Symbol von einem Job weiß: letztes Ergebnis, offene Belege, Zusammenfassung, Zeitpunkt.</summary>
+        sealed class View
+        {
+            public RunOutcome? Outcome;
+            public int Pending;
+            public string Summary = "";
+            public DateTime When;
+            /// <summary>Aus einem Lauf, der keinen Zustand schrieb (ungültig, gescheitert): gilt, bis ein neuerer Lauf einen schreibt.</summary>
+            public bool Sticky;
+        }
+
+        /// <param name="jobs">Die Jobs des Einstellungsorts.</param>
+        /// <param name="host">Führt die Läufe aus (mit frischen KI-Einstellungen je Lauf, <see cref="HeadlessRuntime"/>).</param>
+        /// <param name="settingsDir">Der Einstellungsort (Kanal, Sperre).</param>
+        /// <param name="clock">Uhr des Zeitplaners.</param>
+        /// <param name="startSelf">Startet ai.TRI mit diesen Argumenten als eigenen Prozess (Tests: nur aufzeichnen).</param>
+        /// <param name="instance">Die Sperre tray.lock (<see cref="TryAcquireInstance"/>); wird beim Beenden freigegeben.</param>
+        public TrayHost(JobStore jobs, JobHost host, string settingsDir, IClock clock, Action<IReadOnlyList<string>> startSelf, IDisposable? instance)
+        {
+            ArgumentNullException.ThrowIfNull(jobs);
+            ArgumentNullException.ThrowIfNull(host);
+            ArgumentException.ThrowIfNullOrEmpty(settingsDir);
+            ArgumentNullException.ThrowIfNull(clock);
+            ArgumentNullException.ThrowIfNull(startSelf);
+            _jobs = jobs;
+            _host = host;
+            _settingsDir = settingsDir;
+            _startSelf = startSelf;
+            _instance = instance;
+            _scheduler = new JobScheduler(jobs, clock, host);
+            foreach (TrayState s in Enum.GetValues<TrayState>()) _icons[s] = LoadIcon(s);
+            Icon = new TrayIcon { Icon = _icons[TrayState.Idle], ToolTipText = AppInfo.Name, IsVisible = false, Menu = new NativeMenu() };
+            Icon.Clicked += (_, _) => OpenInbox(_jobNames.Count == 1 ? _jobNames[0] : null);
+            BuildMenu();
+        }
+
+        /// <summary>Die Sperre der einen Instanz je Einstellungsort (&lt;Einstellungsort&gt;\tray.lock); null = es läuft schon eine. Dispose gibt sie frei.</summary>
+        public static IDisposable? TryAcquireInstance(string settingsDir) => FileLock.TryAcquire(Path.Combine(settingsDir, LockName));
+
+        /// <summary>Baut den Infobereich für den Prozess <c>--tray</c> (UI-Thread): Host mit frischen KI-Einstellungen, Uhr des Rechners, neue Prozesse über <see cref="StartSelf"/>.</summary>
+        internal static TrayHost Create(TrayStart start)
+            => new(start.Runtime.Jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, StartSelf, start.Instance);
+
+        /// <summary>Das Symbol im Infobereich.</summary>
+        public TrayIcon Icon { get; }
+
+        /// <summary>Zustand des Symbols (UI-Thread).</summary>
+        public TrayState State { get; private set; } = TrayState.Idle;
+
+        /// <summary><see cref="State"/> hat sich geändert (UI-Thread).</summary>
+        public event Action? StateChanged;
+
+        /// <summary>„Beenden“ ist erledigt (alles gestoppt, Sperre frei): der Prozess soll enden (UI-Thread).</summary>
+        public event Action? Exited;
+
+        /// <summary>Die Jobs im Menü, nach Namen sortiert (UI-Thread).</summary>
+        public IReadOnlyList<string> JobNames => _jobNames;
+
+        /// <summary>Die offene Meldung oder null (UI-Thread).</summary>
+        public NotificationWindow? Notification { get; private set; }
+
+        // für Tests
+        internal bool Loaded { get; private set; }
+        internal Task NoticeChecks { get { lock (_sync) return _checks; } }
+        internal WindowIcon IconOf(TrayState s) => _icons[s];
+
+        /// <summary>
+        /// Startet den Betrieb (UI-Thread): Symbol sichtbar, Kanal für Hauptfenster und <c>--job</c>, Zeitplaner, mit <paramref name="atLogon"/>
+        /// die Jobs „beim Anmelden“, dann Jobs und Zustände lesen (ungemeldete Meldungen zeigen) und alle <see cref="RefreshInterval"/> wieder.
+        /// </summary>
+        public void Start(bool atLogon)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_started) throw new InvalidOperationException(@"TrayHost already started");
+            _started = true;
+            Icon.IsVisible = true;
+            _host.Started += OnStarted;
+            _host.Finished += OnFinished;
+            CancellationToken ct = _cts.Token;
+            Observe(Task.Run(StartChannel, ct));
+            Observe(_scheduler.RunAsync(ct));
+            if (atLogon) Observe(Task.Run(() => RunAtLogon(ct), ct));
+            Observe(Task.Run(() => RefreshLoopAsync(ct), ct));
+        }
+
+        /// <summary>Den Kanal für Hauptfenster und <c>--job</c> öffnen (Thread des Pools); endet der Infobereich inzwischen, gleich wieder zu.</summary>
+        void StartChannel()
+        {
+            var server = new JobChannelServer(JobChannelClient.PipeName(_settingsDir), _host);
+            try
+            {
+                server.Start();
+            }
+            catch (IOException e)
+            {
+                // bedient schon ein anderer Prozess den Kanal: Läufe nach Zeitplan gehen trotzdem, nur Aufträge von außen nicht
+                Trace.TraceError(@"TrayHost: channel " + e.GetType().Name);
+                server.Dispose();
+                return;
+            }
+            lock (_sync)
+            {
+                if (!_exiting)
+                {
+                    _server = server;
+                    return;
+                }
+            }
+            server.Dispose();
+        }
+
+        /// <summary>Jobs „beim Anmelden“ anstellen (Thread des Pools); ihre Ergebnisse kommen wie alle über die Ereignisse des Hosts.</summary>
+        void RunAtLogon(CancellationToken ct)
+        {
+            IReadOnlyList<JobDefinition> jobs;
+            try
+            {
+                jobs = _jobs.All();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceError(@"TrayHost: " + e.GetType().Name);
+                return;
+            }
+            if (!_jobs.CanSave) return;
+            foreach (JobDefinition j in jobs.Where(j => j.Schedule.Kind == ScheduleKind.AtLogon))
+                Observe(_host.RunAsync(j.Name, RunReason.Logon, ct));
+        }
+
+        // ---------- Menü ----------
+
+        /// <summary>„Jetzt abarbeiten“ für einen Job (von Hand): sein Ergebnis kommt immer als Meldung.</summary>
+        public void RunNow(string job)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            if (_exiting || _disposed) return;
+            lock (_sync) _manual.Add(job);
+            Observe(_host.RunAsync(job, RunReason.Manual, _cts.Token));
+        }
+
+        /// <summary>„Belegeingang öffnen“ bzw. Klick auf eine Meldung: <c>ai.TRI.exe --inbox "&lt;Job&gt;"</c> (ohne Job: das Fenster lässt wählen).</summary>
+        public void OpenInbox(string? job)
+        {
+            string[] args = string.IsNullOrEmpty(job) ? [InboxOption] : [InboxOption, job];
+            Observe(Task.Run(() =>
+            {
+                try
+                {
+                    _startSelf(args);
+                }
+                catch (Exception e)
+                {
+                    // bewusst jede Ausnahme: das Starten scheiterte (Datei weg, keine Rechte) – sagen, nicht abstürzen
+                    Trace.TraceError(@"TrayHost: start " + e.GetType().Name);
+                    string why = e.Message;
+                    _ui.Post(() => Show([new JobNotice(job ?? AppInfo.Name, L.F("ai.TRI ließ sich nicht öffnen: {0}", why), false)]));
+                }
+            }));
+        }
+
+        /// <summary>Menü neu: „Jetzt abarbeiten“ (ein Job direkt, mehrere als Untermenü, keiner gesperrt), „Belegeingang öffnen“, „Beenden“.</summary>
+        void BuildMenu()
+        {
+            var menu = new NativeMenu();
+            var runNow = new NativeMenuItem(L.T("Jetzt abarbeiten"));
+            if (_jobNames.Count == 1)
+            {
+                string only = _jobNames[0];
+                runNow.Command = new MenuCommand(() => RunNow(only));
+            }
+            else if (_jobNames.Count > 1)
+            {
+                var sub = new NativeMenu();
+                foreach (string name in _jobNames)
+                {
+                    string job = name;
+                    sub.Items.Add(new NativeMenuItem(job) { Command = new MenuCommand(() => RunNow(job)) });
+                }
+                runNow.Menu = sub;
+            }
+            else runNow.IsEnabled = false;
+            menu.Items.Add(runNow);
+            menu.Items.Add(new NativeMenuItem(L.T("Belegeingang öffnen"))
+            {
+                Command = new MenuCommand(() => OpenInbox(_jobNames.Count == 1 ? _jobNames[0] : null)),
+            });
+            menu.Items.Add(new NativeMenuItemSeparator());
+            menu.Items.Add(new NativeMenuItem(L.T("Beenden")) { Command = new MenuCommand(Exit) });
+            Icon.Menu = menu;
+        }
+
+        /// <summary>Befehl eines Menüeintrags (immer ausführbar).</summary>
+        sealed class MenuCommand(Action run) : ICommand
+        {
+            public event EventHandler? CanExecuteChanged { add { } remove { } }
+            public bool CanExecute(object? parameter) => true;
+            public void Execute(object? parameter) => run();
+        }
+
+        // ---------- Läufe ----------
+
+        /// <summary>Ein Lauf beginnt (Thread des Pools): „läuft“ erst nach <see cref="RunningDelay"/>.</summary>
+        void OnStarted(string job)
+        {
+            Interlocked.Increment(ref _openRuns);
+            long started = Stopwatch.GetTimestamp();
+            _ui.Post(() =>
+            {
+                if (!_disposed) _running[job] = started;
+            });
+            // nach der Wartezeit neu bestimmen (läuft er dann noch, zeigt das Symbol „läuft“)
+            Observe(Task.Delay(RunningDelay).ContinueWith(_ => _ui.Post(Recompute), TaskScheduler.Default));
+        }
+
+        /// <summary>
+        /// Ein Lauf ist zu Ende (Thread des Pools): Symbol nachführen (nicht für „läuft schon“) und – außer beim Beenden – prüfen, ob es etwas zu
+        /// melden gibt (<see cref="JobNotices.After"/>; liest den Zustand, nicht auf dem UI-Thread). Die Prüfungen laufen nacheinander.
+        /// </summary>
+        void OnFinished(string job, RunResult r)
+        {
+            bool manual;
+            lock (_sync) manual = _manual.Remove(job);
+            Interlocked.Decrement(ref _openRuns);
+            if (_exiting)
+            {
+                _ui.Post(() => _running.Remove(job));
+                return;
+            }
+            if (r.Outcome == RunOutcome.Busy && !manual)
+            {
+                _ui.Post(() =>
+                {
+                    _running.Remove(job);
+                    Recompute();
+                });
+                return;
+            }
+            lock (_sync) _checks = _checks.ContinueWith(_ => AfterRunAsync(job, r, manual), CancellationToken.None,
+                TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+        }
+
+        /// <summary>Nach einem Lauf (Thread des Pools): Zustand lesen, dann auf dem UI-Thread Symbol und Meldung; fertig, wenn beides gezeigt ist.</summary>
+        async Task AfterRunAsync(string job, RunResult r, bool manual)
+        {
+            JobStatus? status = null;
+            if (r.LogPath != null && r.Outcome != RunOutcome.Busy)
+            {
+                try
+                {
+                    status = JobStatus.Load(_jobs.DirOf(job));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    Trace.TraceWarning(@"TrayHost: " + e.GetType().Name);
+                }
+            }
+            JobNotice? notice = JobNotices.After(job, r, status, manual);
+            bool show = false;
+            await _ui.InvokeAsync(() =>
+            {
+                _running.Remove(job);
+                if (r.Outcome != RunOutcome.Busy) Update(job, r, status);
+                Recompute();
+                if (notice == null || _exiting || _disposed) return;
+                // eine nicht gespeicherte Meldung (Lauf begann gar nicht) nur, wenn sie sich geändert hat oder der Nutzer den Lauf anstieß
+                if (!notice.Persisted && !manual)
+                {
+                    if (_shownOnce.TryGetValue(job, out string? last) && last == notice.Text) return;
+                    _shownOnce[job] = notice.Text;
+                }
+                Show([notice]);
+                show = true;
+            });
+            if (show && notice!.Persisted) JobNotices.MarkNotified(_jobs, notice);
+        }
+
+        /// <summary>Was das Symbol von dem Job weiß, nach einem Lauf (UI-Thread).</summary>
+        void Update(string job, RunResult r, JobStatus? status)
+        {
+            if (!_views.TryGetValue(job, out View? v)) _views[job] = v = new View();
+            v.Outcome = r.Outcome;
+            v.Summary = r.Summary;
+            v.When = DateTime.UtcNow;
+            if (status != null)
+            {
+                v.Pending = status.Pending;
+                v.Sticky = false;
+            }
+            else v.Sticky = r.LogPath == null;
+        }
+
+        /// <summary>Zustand und Tooltip neu bestimmen (UI-Thread).</summary>
+        void Recompute()
+        {
+            if (_disposed) return;
+            long now = Stopwatch.GetTimestamp();
+            TimeSpan shown = RunningDelay - TimeSpan.FromMilliseconds(50);   // die Uhr der Wartezeit geht nicht genau gleich
+            string? runningJob = _running.Where(kv => Stopwatch.GetElapsedTime(kv.Value, now) >= shown).Select(kv => kv.Key).FirstOrDefault();
+            TrayState s = runningJob != null ? TrayState.Running
+                : _views.Values.Any(v => v.Outcome is RunOutcome.Failed or RunOutcome.DoneWithErrors or RunOutcome.InvalidJob) ? TrayState.Error
+                : _views.Values.Any(v => v.Pending > 0 || v.Outcome == RunOutcome.KiSkipped) ? TrayState.Waiting
+                : TrayState.Idle;
+            Icon.ToolTipText = ToolTip(runningJob);
+            if (s == State) return;
+            State = s;
+            Icon.Icon = _icons[s];
+            StateChanged?.Invoke();
+        }
+
+        /// <summary>„ai.TRI“ und darunter der laufende Job bzw. die letzte Zusammenfassung, gekürzt auf die Grenze des Infobereichs.</summary>
+        string ToolTip(string? runningJob)
+        {
+            string? line = runningJob != null ? L.F("{0}: läuft …", runningJob)
+                : _views.Where(kv => kv.Value.Summary.Length > 0).OrderByDescending(kv => kv.Value.When).Select(kv => L.F("{0}: {1}", kv.Key, kv.Value.Summary))
+                    .FirstOrDefault();
+            string text = line == null ? AppInfo.Name : AppInfo.Name + "\n" + line;
+            return text.Length <= MaxToolTip ? text : text.Substring(0, MaxToolTip - 1) + "…";
+        }
+
+        // ---------- Meldung ----------
+
+        /// <summary>Zeigt Meldungen (UI-Thread): in der offenen oder einer neuen; Klick auf eine Zeile öffnet den Belegeingang.</summary>
+        void Show(IReadOnlyList<JobNotice> notices)
+        {
+            if (_exiting || _disposed || notices.Count == 0) return;
+            NotificationWindow w = NotificationWindow.Show(Notification, notices, job => OpenInbox(job));
+            if (w == Notification) return;
+            Notification = w;
+            w.Closed += (_, _) =>
+            {
+                if (Notification == w) Notification = null;
+            };
+        }
+
+        // ---------- Jobs und Zustände lesen ----------
+
+        /// <summary>Jobs und Zustände jetzt neu lesen (im Hintergrund).</summary>
+        internal void Refresh() => Observe(Task.Run(RefreshOnceAsync));
+
+        async Task RefreshLoopAsync(CancellationToken ct)
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await RefreshOnceAsync().ConfigureAwait(false);
+                try { await Task.Delay(RefreshInterval, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        /// <summary>
+        /// Liest Jobs und Zustände (Thread des Pools) und führt Menü und Symbol nach (UI-Thread); beim ersten Mal zeigt es die Meldungen, die
+        /// ohne Infobereich entstanden und noch nicht gezeigt sind. Sind die Jobs nicht lesbar, bleibt alles, wie es ist.
+        /// </summary>
+        async Task RefreshOnceAsync()
+        {
+            IReadOnlyList<JobDefinition> jobs;
+            try
+            {
+                jobs = _jobs.All();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning(@"TrayHost: " + e.GetType().Name);
+                await _ui.InvokeAsync(() => Loaded = true);
+                return;
+            }
+            var statuses = new List<(string Name, JobStatus? Status)>();
+            foreach (JobDefinition j in jobs)
+            {
+                JobStatus? s = null;
+                try { s = JobStatus.Load(_jobs.DirOf(j.Name)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { Trace.TraceWarning(@"TrayHost: " + e.GetType().Name); }
+                statuses.Add((j.Name, s));
+            }
+            bool first;
+            lock (_sync)
+            {
+                first = _firstRefresh;
+                _firstRefresh = false;
+            }
+            List<JobNotice> notices = first
+                ? statuses.Where(x => x.Status is { Notified: false } s && s.Notice.Length > 0).Select(x => new JobNotice(x.Name, x.Status!.Notice, true)).ToList()
+                : [];
+            await _ui.InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                Merge(statuses);
+                Loaded = true;
+                if (notices.Count > 0) Show(notices);
+            });
+            if (notices.Count > 0 && !_exiting)
+                foreach (JobNotice n in notices) JobNotices.MarkNotified(_jobs, n);
+        }
+
+        /// <summary>Übernimmt gelesene Jobs und Zustände (UI-Thread): Menü bei neuen Namen, Ergebnisse aus dem Zustand, außer ein neuerer Lauf ohne Zustand gilt noch.</summary>
+        void Merge(List<(string Name, JobStatus? Status)> statuses)
+        {
+            List<string> names = statuses.Select(x => x.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (!names.SequenceEqual(_jobNames, StringComparer.Ordinal))
+            {
+                _jobNames = names;
+                BuildMenu();
+            }
+            foreach (string gone in _views.Keys.Where(k => !names.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList()) _views.Remove(gone);
+            foreach ((string name, JobStatus? s) in statuses)
+            {
+                if (s == null || _running.ContainsKey(name)) continue;
+                if (!_views.TryGetValue(name, out View? v)) _views[name] = v = new View();
+                v.Pending = s.Pending;
+                DateTime last = s.LastRunUtc is DateTime t ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : DateTime.MinValue;
+                if (v.Sticky && last <= v.When) continue;   // ein neuerer Lauf, der keinen Zustand schrieb, gilt noch
+                v.Sticky = false;
+                v.Outcome = Enum.TryParse(s.LastOutcome, out RunOutcome o) && Enum.IsDefined(o) ? o : null;
+                v.Summary = s.LastSummary;
+                v.When = last;
+            }
+            Recompute();
+        }
+
+        // ---------- Beenden ----------
+
+        /// <summary>
+        /// „Beenden“ (UI-Thread): Symbol und Meldung weg, Zeitplaner aus, alle Läufe abgebrochen, Kanal zu; höchstens <see cref="ExitWait"/>
+        /// warten, bis abgebrochene Läufe aufgeräumt haben; Sperre frei; dann <see cref="Exited"/>.
+        /// </summary>
+        public void Exit()
+        {
+            if (_exiting || _disposed) return;
+            Icon.IsVisible = false;
+            Notification?.Close();
+            (JobChannelServer? server, IDisposable? instance) = Stop();
+            _ = FinishExitAsync(server, instance);
+        }
+
+        /// <summary>Kanal zu, auf das Aufräumen abgebrochener Läufe warten, Sperre frei – im Hintergrund; danach (UI-Thread) <see cref="Exited"/>.</summary>
+        async Task FinishExitAsync(JobChannelServer? server, IDisposable? instance)
+        {
+            await Task.Run(async () =>
+            {
+                server?.Dispose();
+                var sw = Stopwatch.StartNew();
+                while (Volatile.Read(ref _openRuns) > 0 && sw.Elapsed < ExitWait) await Task.Delay(50).ConfigureAwait(false);
+                instance?.Dispose();
+            });
+            Dispose();
+            Exited?.Invoke();
+        }
+
+        /// <summary>
+        /// Endet: Meldungen aus, Zeitplaner aus (er startet nichts mehr, seine Läufe enden), alle Läufe dieses Hosts abgebrochen. Gibt Kanal und
+        /// Sperre zurück, die der Aufrufer schließt (nur einmal: danach null).
+        /// </summary>
+        (JobChannelServer? Server, IDisposable? Instance) Stop()
+        {
+            JobChannelServer? server;
+            IDisposable? instance;
+            lock (_sync)
+            {
+                _exiting = true;
+                server = _server;
+                _server = null;
+                instance = _instance;
+                _instance = null;
+            }
+            _cts.Cancel();
+            _host.CancelAll();
+            return (server, instance);
+        }
+
+        /// <summary>Wie <see cref="Exit"/>, ohne zu warten (Abschluss des Prozesses, Tests): alles gestoppt, Symbol weg, Kanal zu, tray.lock frei (UI-Thread).</summary>
+        public void Dispose()
+        {
+            if (_disposed) return;
+            (JobChannelServer? server, IDisposable? instance) = Stop();
+            server?.Dispose();
+            instance?.Dispose();
+            _host.Started -= OnStarted;
+            _host.Finished -= OnFinished;
+            Notification?.Close();
+            Notification = null;
+            Icon.IsVisible = false;
+            Icon.Dispose();
+            _disposed = true;
+        }
+
+        // ---------- Hilfen ----------
+
+        static WindowIcon LoadIcon(TrayState s)
+        {
+            string file = s switch
+            {
+                TrayState.Running => @"tray-running.png",
+                TrayState.Waiting => @"tray-waiting.png",
+                TrayState.Error => @"tray-error.png",
+                _ => @"tray-idle.png",
+            };
+            using Stream png = AssetLoader.Open(new Uri(@"avares://ai.TRI/Assets/Tray/" + file));
+            return new WindowIcon(png);
+        }
+
+        /// <summary>Eine Aufgabe im Hintergrund: ihr Fehler wird protokolliert, nie geworfen.</summary>
+        static void Observe(Task t) => t.ContinueWith(x =>
+        {
+            if (x.Exception?.GetBaseException() is { } e and not OperationCanceledException) Trace.TraceError(@"TrayHost: " + e.GetType().Name);
+        }, TaskContinuationOptions.NotOnRanToCompletion);
+
+        /// <summary>Startet ai.TRI (diese exe) mit den Argumenten als eigenen Prozess, ohne Shell; Thread des Pools.</summary>
+        static void StartSelf(IReadOnlyList<string> args)
+        {
+            var psi = new ProcessStartInfo(AppInfo.ExePath) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
+            foreach (string a in args) psi.ArgumentList.Add(a);
+            using Process? p = Process.Start(psi);
+        }
+    }
+}

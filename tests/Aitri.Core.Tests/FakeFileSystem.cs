@@ -129,8 +129,14 @@ namespace Aitri.Core.Tests
         public long FreeSpace(string dir) => -1;
         public bool SameVolume(string a, string b) => true;
         public bool IsInUse(string path) => false;
-        public bool IsNetwork(string path) => false;
-        public IReadOnlyList<DriveEntry> Drives() => Array.Empty<DriveEntry>();
+        /// <summary>Gesetzt: entscheidet <see cref="IsNetwork"/> (sonst nie Netz).</summary>
+        public Func<string, bool>? NetworkTest { get; set; }
+
+        /// <summary>Die Laufwerke für <see cref="Drives"/> (sonst keine).</summary>
+        public IReadOnlyList<DriveEntry> DriveList { get; set; } = Array.Empty<DriveEntry>();
+
+        public bool IsNetwork(string path) => NetworkTest?.Invoke(path) ?? false;
+        public IReadOnlyList<DriveEntry> Drives() => DriveList;
         public string? ValidateName(string name) => null;
     }
 
@@ -200,16 +206,26 @@ namespace Aitri.Core.Tests
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
     }
 
-    /// <summary>Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry).</summary>
+    /// <summary>
+    /// Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry). <see cref="ValueOf"/>: der gespeicherte
+    /// Befehl eines Eintrags; <see cref="Writes"/>: wie oft <see cref="SetAutostart"/> gerufen wurde.
+    /// </summary>
     public sealed class MemorySystemIntegration : ISystemIntegration
     {
         readonly Dictionary<string, string> _autostart = new(StringComparer.Ordinal);
+        int _writes;
         public string ToUncPath(string path) => path;
         public bool GetAutostart(string entryName) { lock (_autostart) return _autostart.ContainsKey(entryName); }
         public void SetAutostart(string entryName, string? commandLine)
         {
-            lock (_autostart) { if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine; }
+            lock (_autostart)
+            {
+                _writes++;
+                if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine;
+            }
         }
+        public string? ValueOf(string entryName) { lock (_autostart) return _autostart.GetValueOrDefault(entryName); }
+        public int Writes { get { lock (_autostart) return _writes; } }
         public void AttachParentConsole() { }
     }
 
