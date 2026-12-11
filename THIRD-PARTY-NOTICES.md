@@ -5,7 +5,7 @@ taken from its NuGet package metadata (`license` element of the `.nuspec`, or th
 itself is not shipped (the program is framework-dependent).
 
 Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`, `Aitri.Ki.dll`,
-`Aitri.Documents.dll`, `Aitri.Pdf.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document
+`Aitri.Documents.dll`, `Aitri.Index.dll`, `Aitri.Pdf.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document
 reading process `aitri-docreader.exe` with `aitri-docreader.dll`, `aitri-docreader.deps.json` and `aitri-docreader.runtimeconfig.json`,
 the PDF checking process `aitri-pdftool.exe` with `aitri-pdftool.dll`, `aitri-pdftool.deps.json` and `aitri-pdftool.runtimeconfig.json`,
 `LICENSE`, `README.md`, this file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while
