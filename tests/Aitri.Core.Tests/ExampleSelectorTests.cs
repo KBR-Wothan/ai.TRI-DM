@@ -132,11 +132,11 @@ namespace Aitri.Core.Tests
             ArchiveIndex idx = Build(("Haus", "Notar Beispiel - Vertrag - 240101.pdf"), (@"Haus\Unten", "Notar Beispiel - Zweiter - 240102.pdf"));
             var odd = new[]
             {
-                Learned("o1", "Notar Beispiel", true, "Notar Beispiel - Laufwerk - 250101.pdf", @"C:\Users\jemand\Archiv\Haus"),
+                Learned("o1", "Notar Beispiel", true, "Notar Beispiel - Laufwerk - 250101.pdf", @"D:\Daten\Archiv\Haus"),
                 Learned("o2", "Notar Beispiel", true, "Notar Beispiel - Netz - 250101.pdf", @"\\server\freigabe\Haus"),
                 Learned("o3", "Notar Beispiel", true, "Notar Beispiel - Wurzel - 250101.pdf", @"\Haus"),
                 Learned("o4", "Notar Beispiel", true, "Notar Beispiel - Hoch - 250101.pdf", @"..\Fremd"),
-                Learned("o5", "Notar Beispiel", true, @"C:\Users\jemand\Notar Beispiel - Pfadname - 250101.pdf", "Haus"),
+                Learned("o5", "Notar Beispiel", true, @"D:\Daten\Notar Beispiel - Pfadname - 250101.pdf", "Haus"),
                 Learned("o6", "Notar Beispiel", true, "Notar Beispiel - Laufwerk2 - 250101.pdf", "D:Haus"),
                 Learned("o7", "Notar Beispiel", true, "Notar Beispiel - Gut - 250101.pdf", Path.Combine(Root, "Haus")),   // die Wurzel selbst steht nie in einem Ergebnis
                 Learned("ok", "Notar Beispiel", true, "Notar Beispiel - Ordentlich - 250101.pdf", @"Haus\Unten"),
