@@ -17,6 +17,7 @@
     <Setter Property="CursorBorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
     <Setter Property="InactiveCursorBrush" Value="{DynamicResource AitriInactiveCursorBrush}" />
     <Setter Property="FolderIconBrush" Value="{DynamicResource AitriFolderIconBrush}" />
+    <Setter Property="PanelBackground" Value="{DynamicResource AitriPanelBackground}" />
   </Style>
   <Style Selector="ctl|ColumnHeader">
     <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />

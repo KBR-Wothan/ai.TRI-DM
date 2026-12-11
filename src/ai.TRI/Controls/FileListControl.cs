@@ -56,6 +56,8 @@ namespace Aitri.Controls
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(InactiveCursorBrush), Brushes.Gray);
         public static readonly StyledProperty<IBrush?> FolderIconBrushProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(FolderIconBrush), Brushes.Goldenrod);
+        public static readonly StyledProperty<IBrush?> PanelBackgroundProperty =
+            AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(PanelBackground));
 
         /// <summary>Bildlaufposition je Ansicht: ein Tab, zu dem man zurückwechselt, steht wieder da, wo er war.</summary>
         static readonly ConditionalWeakTable<DirectoryView, StrongBox<int>> TopOf = new();
@@ -154,6 +156,8 @@ namespace Aitri.Controls
         public IBrush? CursorBorderBrush { get => GetValue(CursorBorderBrushProperty); set => SetValue(CursorBorderBrushProperty, value); }
         public IBrush? InactiveCursorBrush { get => GetValue(InactiveCursorBrushProperty); set => SetValue(InactiveCursorBrushProperty, value); }
         public IBrush? FolderIconBrush { get => GetValue(FolderIconBrushProperty); set => SetValue(FolderIconBrushProperty, value); }
+        /// <summary>Grund des Panels unter der (durchsichtigen) Liste: gegen ihn wird das Häkchen lesbar gehalten (<see cref="MarkContrast"/>).</summary>
+        public IBrush? PanelBackground { get => GetValue(PanelBackgroundProperty); set => SetValue(PanelBackgroundProperty, value); }
 
         /// <summary>Spalten (gemeinsam mit dem Spaltenkopf und dem anderen Panel).</summary>
         public FileColumns Columns
@@ -345,7 +349,7 @@ namespace Aitri.Controls
                 || p == MutedForegroundProperty || p == MarkedForegroundProperty || p == MarkedBackgroundProperty
                 || p == MarkAccentForegroundProperty || p == MarkAccentBackgroundProperty || p == MarkStyleProperty
                 || p == CursorBackgroundProperty || p == CursorBorderBrushProperty || p == InactiveCursorBrushProperty
-                || p == FolderIconBrushProperty)
+                || p == FolderIconBrushProperty || p == PanelBackgroundProperty)
             {
                 InvalidateStyle();
                 if (p == FontSizeProperty || p == CompactProperty) Refresh();
