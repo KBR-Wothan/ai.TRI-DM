@@ -68,8 +68,10 @@
   public sealed record IndexText(IReadOnlyList<string> Pages, bool Paged, bool Truncated, TextState State, string? Reason);   // Paged=false: docx (eine „Seite“ ohne Nummer)
   public static class IndexLimits { public const int MaxPages = 2000; public const int MaxChars = 5_000_000; public const int FilesPerProcess = 200; }
   public static class ContentTypes {
-      public static bool IsIndexed(string name);               // .pdf, .docx
-      public static bool IsUnsupportedDocument(string name);   // .doc .docm .dot .odt .rtf .xls .xlsx .ppt .pptx .txt .md .csv .eml .msg
+      public static bool IsIndexed(string name);               // .pdf, .docx, .txt, .md, .csv (Text: eine „Seite“, Paged=false, Kodierung wie der Leser heute)
+      public static bool IsUnsupportedDocument(string name);   // .doc .docm .dot .odt .rtf .xls .xlsx .ppt .pptx .eml .msg
+      // Ruling (Controller, 2026-12-11): reine Textdateien kommen mit in den Index – das Hauptkonzept 5.5 sieht Inhaltssuche in Text vor,
+      // der Leser kann sie schon, und als „nicht unterstützt“ gezählt würden sie die Lückenzeile verfälschen.
   }
   public interface IIndexTextReader { Task<IndexText> ReadAsync(string path, CancellationToken ct); }   // nie FsException für Dateifehler: State Unreadable mit Grund
   // ProcessLimits zusätzlich: bool LowPriority = false   (Windows: BELOW_NORMAL_PRIORITY_CLASS über das Job Object)
