@@ -35,8 +35,11 @@ namespace Aitri.Inbox
         /// <summary>Der KI-Dienst (Beschreibung des Gesendeten, Zustimmungen im Tor); null = ohne KI.</summary>
         KiService? Ki { get; }
 
-        /// <summary>Verschiebt die Dateien in den Ordner – als Auftrag über die Warteschlange (rückgängig machbar).</summary>
-        void EnqueueMove(IReadOnlyList<string> files, string targetDir);
+        /// <summary>
+        /// Verschiebt die Dateien in den Ordner – als Auftrag über die Warteschlange (rückgängig machbar). <paramref name="moved"/>: bekommt
+        /// nach dem Auftrag (auch nach Abbruch) auf einem Thread des Pools, was ganz verschoben wurde (Quelle → neuer Pfad).
+        /// </summary>
+        void EnqueueMove(IReadOnlyList<string> files, string targetDir, Action<IReadOnlyList<(string From, string To)>>? moved = null);
 
         /// <summary>Autostart-Eintrag nach der Regel prüfen, nachdem sich Zeitpläne geändert haben können (im Hintergrund).</summary>
         Task ApplyAutostartAsync();

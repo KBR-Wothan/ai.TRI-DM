@@ -17,8 +17,10 @@ namespace Aitri
     /// <item>Einstellungen zu Beginn kopieren (Änderungen gelten ab dem nächsten Lauf). Selbsttest (<see cref="JobStore.CanSave"/> false):
     /// kein Lauf, nichts geschrieben (<see cref="RunOutcome.Failed"/>). Falsche Art oder fehlende Pflichtangaben: <see cref="RunOutcome.InvalidJob"/>.
     /// Laufsperre belegt (<see cref="RunLock"/>): <see cref="RunOutcome.Busy"/>. Sonst ein Protokoll (<see cref="RunLog"/>) für den Lauf.</item>
-    /// <item>Archivbestand: im Hintergrund neu einlesen; benutzt wird der zuletzt fertige Stand (gibt es noch keinen oder gehört er zu einer
-    /// anderen Wurzel, wird einmal vorher eingelesen). Der neue Stand wird am Ende gespeichert.</item>
+    /// <item>Archivbestand (Konzept 5.3): benutzt wird der zuletzt fertige Stand (gibt es noch keinen oder gehört er zu einer anderen Wurzel,
+    /// wird vor dem Benennen einmal eingelesen). Neu eingelesen wird nur nach Arbeit (I4): wenn der Lauf etwas abgelegt hat, oder wenn er
+    /// benannt hat – auf einem Netzlaufwerk (dort der ganze Baum) dann höchstens stündlich. Ein Lauf ohne etwas zu benennen oder abzulegen
+    /// liest das Archiv nie und wartet auf keinen Durchlauf.</item>
     /// <item>Schritt 2–3: <see cref="InboxIntake"/>. Geleerte bisherige Ordner (<see cref="InboxJob.Legacy"/>) werden in der gespeicherten Job-Datei
     /// vergessen – nur das, auf ihrem jetzigen Stand (<see cref="JobStore.Update"/>). Widersprechen sich die Ordner, endet der Lauf
     /// (<see cref="RunOutcome.Failed"/> mit dem Grund).</item>
@@ -28,8 +30,11 @@ namespace Aitri
     /// KI-Anbieter, ohne Zustimmung (Vorautorisierung des Jobs für das Senden, Zustimmung des Jobs im Tor), bei erreichtem Monatslimit, bei
     /// beschädigter Verbrauchsdatei oder unerreichbarem Archiv. Sonst je Dokument eine Anfrage, nacheinander (<see cref="ProposeAsync"/>).</item>
     /// <item>Schritt 5 nur mit <see cref="FilingMode.AutoSafe"/> und einer Vorautorisierung mit <see cref="JobPreauth.AutoChanges"/>: alle sicheren
-    /// Vorschläge der jetzigen Fassung ohne neuen Ordner über <see cref="Filer"/> (ohne Lernen), eine Rückgängig-Aktion je Lauf.</item>
-    /// <item>Abschluss: Protokollzeile „Lauf“ mit Zusammenfassung, Tokens und Kosten; <see cref="JobStatus"/>.</item>
+    /// Vorschläge der jetzigen Fassung ohne neuen Ordner über <see cref="Filer"/> (ohne Lernen), eine Rückgängig-Aktion je Lauf. Ist ein Name
+    /// am Ziel inzwischen belegt, kommt der Beleg zurück in die Vorschlagsliste (nicht mehr sicher), nie „ (2)“.</item>
+    /// <item>Erkannter Text ohne Eintrag in der Vorschlagsliste wird gelöscht.</item>
+    /// <item>Abschluss: Protokollzeile „Lauf“ mit Zusammenfassung, Tokens und Kosten; <see cref="JobStatus"/> – war der Eingang nicht
+    /// erreichbar, ohne den Zeitpunkt des Laufs (zählt nicht als Termin, <see cref="RunResult.InputUnreachable"/>).</item>
     /// </list>
     /// Fehlertexte von KI-Anbietern gehen nur über <see cref="KiSafeMessage.For"/> in Notizen und Protokoll. Alle Datei- und KI-Zugriffe auf
     /// einem Hintergrund-Thread.
@@ -181,40 +186,36 @@ namespace Aitri
             {
                 var run = new Run(j, jobDir, log, start);
                 Log(log, "", StepRun, L.T("gestartet"), ReasonText(reason));
-                Task<ArchiveIndex>? build = null;
                 try
                 {
-                    return await RunStepsAsync(run, b => build = b, ct).ConfigureAwait(false);
+                    return await RunStepsAsync(run, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
                     Log(log, "", StepRun, L.T("abgebrochen"), L.T("Was erledigt ist, bleibt; der nächste Lauf setzt fort."));
-                    await ObserveAsync(build).ConfigureAwait(false);
                     throw;
                 }
                 catch (Exception e)
                 {
                     // bewusst jede Ausnahme: ein Lauf ohne Fenster darf seinen Prozess nie beenden; ins Protokoll nur, was sicher ist
                     Trace.TraceError(@"InboxRunner: " + e.GetType().Name);
-                    await ObserveAsync(build).ConfigureAwait(false);
                     string summary = L.F("Lauf gescheitert: {0}", KiSafeMessage.For(e, null));
                     return Finish(run, RunOutcome.Failed, summary);
                 }
             }
         }
 
-        /// <summary>Die Schritte des Laufs; <paramref name="started"/> bekommt das Einlesen des Archivs, sobald es läuft (zum Aufräumen bei Fehlern).</summary>
-        async Task<RunResult> RunStepsAsync(Run run, Action<Task<ArchiveIndex>> started, CancellationToken ct)
+        /// <summary>Die Schritte des Laufs.</summary>
+        async Task<RunResult> RunStepsAsync(Run run, CancellationToken ct)
         {
             InboxJob j = run.Job;
             KiSettings ks = _ki?.Settings ?? _kiSettings;   // Momentaufnahme für den ganzen Lauf
             string version = j.SettingsVersion(ks);
 
-            // Archiv: neu einlesen im Hintergrund; benutzt wird der zuletzt fertige Stand – gibt es keinen, ist dieses Einlesen das eine vorher
+            // Archiv (Konzept 5.3, I4): benutzt wird der zuletzt fertige Stand; neu eingelesen wird nur, wenn der Lauf etwas benennt oder ablegt
+            // (siehe RefreshIndexAsync) – ein Lauf ohne Arbeit wartet auf keinen Durchlauf des Baums
             ArchiveIndex? index = LoadIndex(j, run.JobDir);
-            Task<ArchiveIndex> build = ArchiveIndex.BuildAsync(_fs, Root(j), j.Excluded, Template(j), index, null, ct);
-            started(build);
-            bool reported = false;
+            bool walked = false, named = false;
 
             // Schritt 2–3
             LegacyDirs before = CopyLegacy(j.Legacy);
@@ -231,7 +232,6 @@ namespace Aitri
             if (run.Intake?.Aborted is { } aborted)
             {
                 run.Aborted = aborted;
-                await SaveIndexAsync(build, run, reported).ConfigureAwait(false);
                 return Finish(run, RunOutcome.Failed, null);
             }
 
@@ -244,28 +244,26 @@ namespace Aitri
             if (todo.Count > 0)
             {
                 run.Skip = Blocked(j, ks) is { } blocked ? ShortReason(blocked) : null;
-                ArchiveIndex? use = null;
-                if (run.Skip == null)
+                if (run.Skip == null && index == null)
                 {
-                    if (index == null)
+                    // noch kein Bestand (oder einer anderen Wurzel): dieses Einlesen ist das eine vorher – ohne ihn gäbe es keine Beispiele
+                    try
                     {
-                        try
-                        {
-                            use = await build.ConfigureAwait(false);
-                        }
-                        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                        {
-                            run.Skip = L.F("Archiv nicht lesbar: {0}", e.Message);
-                            reported = true;
-                        }
+                        index = await ArchiveIndex.BuildAsync(_fs, Root(j), j.Excluded, Template(j), null, null, ct).ConfigureAwait(false);
+                        walked = true;
+                        SaveIndex(index, run);
                     }
-                    else use = build.IsCompletedSuccessfully ? build.Result : index;   // der zuletzt fertige Stand
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        run.Skip = L.F("Archiv nicht lesbar: {0}", e.Message);
+                    }
                 }
                 if (run.Skip == null && !Reachable(Root(j))) run.Skip = L.F("Archivwurzel nicht erreichbar: {0}", Root(j));
                 if (run.Skip != null) Log(run.Log, "", StepNaming, L.T("übersprungen"), Waits(run.Skip, todo.Count));
                 else
                 {
-                    Proposing p = await ProposeCoreAsync(j, run.JobDir, ks, version, use!, todo, null, automatic: true, run.Log, run.Usage, ct).ConfigureAwait(false);
+                    named = true;
+                    Proposing p = await ProposeCoreAsync(j, run.JobDir, ks, version, index!, todo, null, automatic: true, run.Log, run.Usage, ct).ConfigureAwait(false);
                     run.Proposed = p.Proposed;
                     run.Errors += p.Errors;
                     run.Stop = p.Stop;
@@ -276,7 +274,11 @@ namespace Aitri
             if (j.Filing == FilingMode.AutoSafe && j.Preauth is { AutoChanges: true } && Covers(j, ks, auto: true))
                 await AutoFileAsync(run, version, ct).ConfigureAwait(false);
 
-            await SaveIndexAsync(build, run, reported).ConfigureAwait(false);
+            CleanTexts(run);
+
+            // Archivbestand auffrischen (I4): nur nach Arbeit – etwas abgelegt (dann immer, der neue Beleg soll im Bestand stehen) oder benannt
+            // (lokal immer, dort nur geänderte Ordner; auf einem Netzlaufwerk höchstens stündlich, Konzept 5.3: dort der ganze Baum)
+            if (!walked && (run.AutoFiled > 0 || (named && WalkDue(index, j)))) await RefreshIndexAsync(run, index, ct).ConfigureAwait(false);
             return Finish(run, null, null);
         }
 
@@ -317,11 +319,14 @@ namespace Aitri
             // anders ist als die gespeicherte oder der Lauf etwas Neues brachte – dieselbe Meldung ohne Neues nicht bei jedem Lauf (Zeitplan).
             string notice = Notice(run, intake, errors, awaitingRelease, (newLeft ?? 0) - exhausted, exhausted);
             bool news = intake.ToTransfer > 0 || run.Proposed > 0 || run.AutoFiled > 0 || errors > 0;
+            // Eingang nicht erreichbar (NAS noch nicht verbunden …): der Lauf zählt nicht als Termin – der Zeitpunkt des letzten Laufs bleibt,
+            // der Zeitplaner versucht es bald erneut (Minor 8)
+            bool unreachable = run.IntakeFailed != null;
             try
             {
                 JobStatus.Update(run.JobDir, s =>
                 {
-                    s.LastRunUtc = run.StartUtc;
+                    if (!unreachable) s.LastRunUtc = run.StartUtc;
                     s.LastOutcome = outcome.ToString();
                     s.LastSummary = summary;
                     if (pending is int p) s.Pending = p;
@@ -336,7 +341,7 @@ namespace Aitri
                 Log(run.Log, "", StepRun, L.T("Zustand nicht gespeichert"), e.Message);
             }
             return new RunResult(outcome, intake.ToTransfer, run.Proposed, run.AutoFiled, errors, intake.Waiting + (newLeft ?? 0),
-                run.Usage.In, run.Usage.Out, run.Usage.CostUsd, summary, run.Log.Path);
+                run.Usage.In, run.Usage.Out, run.Usage.CostUsd, summary, run.Log.Path, unreachable);
         }
 
         /// <summary>
@@ -885,6 +890,11 @@ namespace Aitri
                     run.AutoFiled++;
                     Log(run.Log, name, StepFiling, L.T("automatisch abgelegt"), o.Problem ?? "", name, FsPath.Name(o.FinalPath), o.FinalPath);
                 }
+                else if (o.ToReview)
+                {
+                    // Name am Ziel inzwischen belegt: zurück in die Vorschlagsliste, nicht mehr sicher – kein Fehler (Minor 13)
+                    Log(run.Log, name, StepFiling, L.T("zurück in die Vorschlagsliste"), o.Problem ?? "", target: o.Entry.File);
+                }
                 else
                 {
                     run.Errors++;
@@ -922,28 +932,87 @@ namespace Aitri
             return index;
         }
 
-        /// <summary>Wartet auf das Einlesen und speichert den neuen Stand; scheitert es, steht das im Protokoll (wenn nicht schon geschehen).</summary>
-        async Task SaveIndexAsync(Task<ArchiveIndex> build, Run run, bool reported)
+        /// <summary>So alt darf der Archivbestand eines Netzlaufwerks werden, bevor ein Lauf, der nur benennt, ihn neu einliest (I4).</summary>
+        static readonly TimeSpan NetworkRefresh = TimeSpan.FromHours(1);
+
+        /// <summary>
+        /// Darf ein Lauf, der benannt (aber nichts abgelegt) hat, den Archivbestand neu einlesen? Lokal ja – dort liest das Einlesen nur
+        /// geänderte Ordner. Auf einem Netzlaufwerk durchläuft es den ganzen Baum (Konzept 5.3): dann höchstens stündlich (Bestand älter als
+        /// <see cref="NetworkRefresh"/>, oder sein Zeitpunkt liegt in der Zukunft). Ohne Bestand immer.
+        /// </summary>
+        bool WalkDue(ArchiveIndex? index, InboxJob j)
         {
+            if (index == null) return true;
+            bool network;
+            try { network = _fs.IsNetwork(Root(j)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { network = true; }
+            if (!network) return true;
+            TimeSpan age = DateTime.UtcNow - index.BuiltUtc;
+            return age < TimeSpan.Zero || age >= NetworkRefresh;
+        }
+
+        /// <summary>
+        /// Liest den Archivbestand nach der Arbeit des Laufs neu ein (aus dem bisherigen Stand <paramref name="previous"/>, lokal nur geänderte
+        /// Ordner) und speichert ihn; scheitert es, steht das im Protokoll – der Lauf benutzt ohnehin den zuletzt fertigen Stand.
+        /// </summary>
+        async Task RefreshIndexAsync(Run run, ArchiveIndex? previous, CancellationToken ct)
+        {
+            ArchiveIndex index;
             try
             {
-                ArchiveIndex index = await build.ConfigureAwait(false);
-                index.Save(run.JobDir);
-                if (index.Skipped.Count > 0)
-                    Log(run.Log, "", StepArchive, L.T("Ordner nicht lesbar"), Format.Names(index.Skipped.ToList()), target: Root(run.Job));
+                index = await ArchiveIndex.BuildAsync(_fs, Root(run.Job), run.Job.Excluded, Template(run.Job), previous, null, ct).ConfigureAwait(false);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                if (!reported) Log(run.Log, "", StepArchive, L.T("nicht eingelesen"), e.Message, target: Root(run.Job));
+                Log(run.Log, "", StepArchive, L.T("nicht eingelesen"), e.Message, target: Root(run.Job));
+                return;
             }
+            SaveIndex(index, run);
         }
 
-        /// <summary>Nach einem Abbruch oder Fehler: auf das Einlesen warten, ohne dass sein Ergebnis zählt.</summary>
-        static async Task ObserveAsync(Task<ArchiveIndex>? build)
+        /// <summary>Speichert den eingelesenen Stand; was nicht lesbar war oder nicht gespeichert wurde, steht im Protokoll.</summary>
+        void SaveIndex(ArchiveIndex index, Run run)
         {
-            if (build == null) return;
-            try { await build.ConfigureAwait(false); }
-            catch (Exception e) when (e is OperationCanceledException or IOException or UnauthorizedAccessException) { }
+            try
+            {
+                index.Save(run.JobDir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log(run.Log, "", StepArchive, L.T("Archivbestand nicht gespeichert"), e.Message);
+            }
+            if (index.Skipped.Count > 0)
+                Log(run.Log, "", StepArchive, L.T("Ordner nicht lesbar"), Format.Names(index.Skipped.ToList()), target: Root(run.Job));
+        }
+
+        /// <summary>
+        /// Erkannter Text (&lt;Job-Ordner&gt;\Text\&lt;sha&gt;.txt), zu dem kein Eintrag der Vorschlagsliste mehr gehört – die Datei wurde von Hand
+        /// entfernt, ihr Eintrag beim Abgleich entfernt –, wird am Ende des Laufs gelöscht (Konzept 5.4: der Text bleibt nur, bis die Datei
+        /// abgelegt ist; Minor 20). Nur Namen aus 64 Hex-Ziffern. Ist die Vorschlagsliste beschädigt oder nicht lesbar, bleibt alles. Der Lauf
+        /// hält die Laufsperre: niemand legt währenddessen Texte an.
+        /// </summary>
+        void CleanTexts(Run run)
+        {
+            string dir = Path.Combine(run.JobDir, InboxIntake.TextFolder);
+            int deleted = 0;
+            try
+            {
+                if (!Directory.Exists(dir) || new TransferStore(run.JobDir).ReadIntact() is not { } entries) return;
+                var used = entries.Select(e => e.Sha).Where(s => s.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (string file in Directory.EnumerateFiles(dir))
+                {
+                    string name = Path.GetFileNameWithoutExtension(file);
+                    if (!string.Equals(Path.GetExtension(file), TextSuffix, StringComparison.OrdinalIgnoreCase)
+                        || name.Length != 64 || !name.All(char.IsAsciiHexDigit) || used.Contains(name)) continue;
+                    File.Delete(file);
+                    deleted++;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log(run.Log, "", StepRun, L.T("erkannter Text nicht aufgeräumt"), e.Message, target: dir);
+            }
+            if (deleted > 0) Log(run.Log, "", StepRun, L.T("aufgeräumt"), L.F("Erkannter Text ohne Eintrag in der Vorschlagsliste gelöscht: {0}", deleted), target: dir);
         }
 
         bool Reachable(string dir)

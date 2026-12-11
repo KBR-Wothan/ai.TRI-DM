@@ -1481,3 +1481,22 @@
 1872	Click or Enter opens the receipt inbox · Esc closes
 1873	Ask before moving to the Rec_ycle Bin
 1874	_Start in the notification area at sign-in
+1875	Save anyway?
+1876	A different file with this name is now at the destination – please check.
+1877	back to the proposal list
+1878	Archive index not saved
+1879	recognized text not cleaned up
+1880	cleaned up
+1881	Recognized text without an entry in the proposal list deleted: {0}
+1882	The input folder “{0}” already contains {1}.
+1883	The transfer folder “{0}” already contains {1}.
+1884	The originals folder “{0}” already contains {1}.
+1885	Whether the input folder “{0}” already contains files could not be checked ({1}).
+1886	Whether the transfer folder “{0}” already contains files could not be checked ({1}).
+1887	Whether the originals folder “{0}” already contains files could not be checked ({1}).
+1888	The next run will process them: non-PDFs go to the error folder, PDFs go to the transfer folder with recognized text, and their originals go to “Originale” and {0} to the Recycle Bin.
+1889	after 1 day
+1890	after {0} days
+1891	The next run will process them: non-PDFs go to the error folder, PDFs go to the transfer folder with recognized text, and their originals go to the Recycle Bin.
+1892	Every PDF in it goes to the proposal list and is moved into the archive when filed.
+1893	They stay where they are – only originals that the receipt inbox put there itself go to the Recycle Bin.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Aitri.Inbox;
@@ -148,8 +149,11 @@ namespace Aitri
 
         KiService? IJobWindowHost.Ki => _rt.Services.Ki;
 
-        /// <summary>„Verschieben“ aus dem Job-Fenster: ein Auftrag in der Warteschlange (mit den Vorgaben beim Kopieren, rückgängig machbar).</summary>
-        void IJobWindowHost.EnqueueMove(IReadOnlyList<string> files, string targetDir)
+        /// <summary>
+        /// „Verschieben“ aus dem Job-Fenster: ein Auftrag in der Warteschlange (mit den Vorgaben beim Kopieren, rückgängig machbar); danach
+        /// bekommt <paramref name="moved"/> auf einem Thread des Pools, was verschoben wurde (Originale vermerken, I1).
+        /// </summary>
+        void IJobWindowHost.EnqueueMove(IReadOnlyList<string> files, string targetDir, Action<IReadOnlyList<(string From, string To)>>? moved)
         {
             if (files.Count == 0) return;
             if (_rt.Services.Queue is not { } queue)
@@ -158,7 +162,10 @@ namespace Aitri
                 return;
             }
             var request = new CopyRequest(files.ToList(), targetDir, _rt.Services.Settings.Copy.Clone(), Move: true, StartNow: false);
-            queue.Enqueue(new MoveJob(_rt.Platform, request, _rt.Services.Undo));
+            var job = new MoveJob(_rt.Platform, request, _rt.Services.Undo);
+            queue.Enqueue(job);
+            if (moved != null)
+                _ = job.Completion.ContinueWith(_ => moved(job.MovedFiles), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
         Task IJobWindowHost.ApplyAutostartAsync() => ApplyAutostartAsync();

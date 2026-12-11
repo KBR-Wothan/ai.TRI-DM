@@ -22,8 +22,10 @@ namespace Aitri
     /// Ergebnis einer Zeile. <see cref="FinalPath"/> gesetzt: der Beleg liegt dort (bei <see cref="AlreadyInArchive"/> die inhaltsgleiche Datei am
     /// Ziel – nichts verschoben, die Datei bleibt im Transfer). <see cref="Problem"/> (übersetzt): ohne <see cref="FinalPath"/> nicht abgelegt
     /// (der Eintrag ist wie vorher); mit <see cref="FinalPath"/> abgelegt, aber etwas danach gelang nicht (z. B. Rückgängig nicht aufgezeichnet).
+    /// <see cref="ToReview"/>: automatisch, aber der Name ist am Ziel inzwischen belegt – der Eintrag ist zurück in der Vorschlagsliste, nicht
+    /// mehr sicher (kein Fehler).
     /// </summary>
-    public sealed record FileOutcome(TransferEntry Entry, string? FinalPath, string? Problem, bool AlreadyInArchive);
+    public sealed record FileOutcome(TransferEntry Entry, string? FinalPath, string? Problem, bool AlreadyInArchive, bool ToReview = false);
 
     /// <summary>
     /// Belegeingang Schritt 5 (Konzept 5.3, 5.7, 5.8): legt freigegebene bzw. sicher erkannte Belege aus dem Transferordner im Archiv ab –
@@ -35,7 +37,8 @@ namespace Aitri
     /// gemeinsamen Ordnerprüfung (<see cref="ArchiveFolder.Resolve"/>, wie beim Vorschlag) unter der Wurzel.</item>
     /// <item>Fehlt genau die letzte Ebene und ist sie als neu freigegeben: anlegen – nur bei der Freigabe (<c>learned</c> nicht null); ein
     /// automatischer Lauf legt nie einen Ordner an. Sonst fehlt der Zielordner: Problem, nichts angelegt.</item>
-    /// <item>Ziel jetzt neu prüfen: belegt → „ (2)“, „ (3)“ …; eine inhaltsgleiche Datei → <see cref="TransferState.AlreadyInArchive"/>,
+    /// <item>Ziel jetzt neu prüfen: belegt → „ (2)“, „ (3)“ … (bei der Freigabe; ein automatischer Lauf legt den Beleg dann nicht ab, sondern
+    /// zurück in die Vorschlagsliste – nicht mehr sicher, mit Hinweis); eine inhaltsgleiche Datei → <see cref="TransferState.AlreadyInArchive"/>,
     /// nichts verschoben.</item>
     /// <item>Vorgesehenes Ziel am Eintrag (<see cref="TransferEntry.FiledPath"/>), dann <see cref="VerifiedMove"/>; entsteht das Ziel
     /// inzwischen, der nächste freie Name. Bleiben beide Exemplare (<see cref="BothCopiesKeptException"/>), bleibt der Eintrag „Filing“
@@ -200,6 +203,9 @@ namespace Aitri
                     var (free, same) = FreeTarget(dir, row.Name!, sha, src.Size);
                     if (same != null) return AlreadyInArchive(e, before, same);
                     if (free == null) return Restore(e, before, L.T("Kein freier Name im Zielordner"));
+                    // automatisch (Konzept 5.7: sicher nur ohne Namenskollision): ist der Name am Ziel inzwischen belegt, nie „ (2)“ –
+                    // zurück in die Vorschlagsliste (Minor 13); die Freigabe von Hand legt wie bisher mit „ (2)“ ab
+                    if (_learned == null && !_fs.NameComparer.Equals(FsPath.Name(free), row.Name)) return Collided(e, before);
                     target = free;
                     Intend(e, target);   // nach einem Absturz findet der nächste Aufruf die Datei dort
                     try
@@ -284,6 +290,34 @@ namespace Aitri
         {
             if (list.FirstOrDefault(y => y.State == TransferState.Filing && Same(y, e)) is { } x) x.FiledPath = target;
         });
+
+        /// <summary>Hinweis am Eintrag, wenn ein automatischer Lauf ihn wegen einer Namenskollision zurücklegt.</summary>
+        static string CollisionNote => L.T("Am Ziel liegt inzwischen eine andere Datei mit diesem Namen – bitte prüfen.");
+
+        /// <summary>
+        /// Automatisch, aber der Name ist am Ziel inzwischen belegt (Minor 13): nichts verschoben, der Eintrag kommt zurück in die
+        /// Vorschlagsliste – nicht mehr sicher (also nie mehr automatisch), mit <see cref="Marks.Collision"/> und Hinweis. Kein Fehler.
+        /// </summary>
+        FileOutcome Collided(TransferEntry e, TransferState before)
+        {
+            try
+            {
+                _transfer.Update(list =>
+                {
+                    if (list.FirstOrDefault(y => y.State == TransferState.Filing && Same(y, e)) is not { } x) return;
+                    x.State = before;
+                    x.FiledPath = null;
+                    x.Marks |= Marks.Collision;
+                    if (x.Proposal != null) x.Proposal.Safe = false;
+                    x.Note = CollisionNote;
+                });
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+            {
+                return Restore(e, before, x.Message);
+            }
+            return new FileOutcome(e, null, CollisionNote, false, ToReview: true);
+        }
 
         /// <summary>Inhaltsgleich schon am Ziel: nichts verschoben, Eintrag „bereits im Archiv“.</summary>
         FileOutcome AlreadyInArchive(TransferEntry e, TransferState before, string same)

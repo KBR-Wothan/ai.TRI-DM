@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -39,6 +40,15 @@ namespace Aitri
 
         public override string Title => L.F("Verschieben nach {0}", Request.TargetDir);
 
+        IReadOnlyList<(string From, string To)> _moved = [];
+
+        /// <summary>
+        /// Nach dem Lauf (<see cref="Job.Completion"/>, auch nach Abbruch oder Fehler): was ganz verschoben wurde – je Datei (und je auf demselben
+        /// Laufwerk umbenanntem Eintrag) Quelle → neuer Pfad, auch unter einem neuen Namen nach einer Kollision. Überschriebene Ziele und
+        /// Übersprungenes fehlen. Für das Job-Fenster, das verschobene Originale am neuen Ort vermerkt (I1).
+        /// </summary>
+        public IReadOnlyList<(string From, string To)> MovedFiles => Volatile.Read(ref _moved);
+
         protected internal override async Task RunAsync(JobContext ctx)
         {
             IFileSystem fs = _platform.Fs;
@@ -61,6 +71,7 @@ namespace Aitri
             {
                 // auch nach Abbruch oder Fehler: was bis dahin verschoben ist
                 mover.Record();
+                Volatile.Write(ref _moved, mover.Moved());
                 undo.Commit(this, Request.TargetDir);
             }
         }
@@ -93,6 +104,19 @@ namespace Aitri
                         undo.AddAt(fs, UndoStepKind.Moved, it.SourcePath, it.TargetPath!);
                 }
                 foreach (var (from, to) in _renamed) undo.AddAt(fs, UndoStepKind.Moved, from, to);
+            }
+
+            /// <summary>Ganz verschoben: über Laufwerke je Datei (Quelle gelöscht, Ziel nicht ersetzt), auf demselben Laufwerk je Umbenennung.</summary>
+            public IReadOnlyList<(string From, string To)> Moved()
+            {
+                var list = new List<(string From, string To)>();
+                if (_plan != null)
+                {
+                    foreach (PlanItem it in _plan.Items)
+                        if (!it.Entry.IsDir && it.TargetPath != null && _movedFiles.Contains(it)) list.Add((it.SourcePath, it.TargetPath));
+                }
+                list.AddRange(_renamed);
+                return list;
             }
 
             public async Task RunAsync(IReadOnlyList<string> sources)

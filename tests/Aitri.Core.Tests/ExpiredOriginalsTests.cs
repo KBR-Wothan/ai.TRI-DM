@@ -56,6 +56,30 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// I1: „Verschieben“ eines Ordners der Originale (Job-Fenster) vermerkt die verschobenen Originale an ihrem neuen Ort – nur die, die vor
+        /// dem Verschieben vermerkt waren (also der Eingang selbst dorthin gebracht hat), ab dem Verschieben. Fremde Dateien bleiben ohne
+        /// Vermerk (laufen nie ab); was nicht verschoben wurde, wird nicht vermerkt.
+        /// </summary>
+        [Fact]
+        public void MovedOriginals_RecordedAtNewPlace_OnlyRecordedOnes()
+        {
+            string mine = File("Alt/Originale/Scan1.pdf", TimeSpan.FromDays(10), since: TimeSpan.FromDays(10));
+            string stays = File("Alt/Originale/Scan2.pdf", TimeSpan.FromDays(10), since: TimeSpan.FromDays(10));
+            string foreign = File("Alt/Originale/Fremd.pdf", TimeSpan.FromDays(400), since: null);
+            IReadOnlyCollection<string> recorded = ExpiredOriginals.Recorded(_fs, JobDir, [mine, stays, foreign]);
+            Assert.Equal([mine, stays], recorded.OrderBy(p => p, StringComparer.Ordinal));
+
+            string newMine = _t.P("Neu/Originale/Scan1 (2).pdf"), newForeign = _t.P("Neu/Originale/Fremd.pdf");
+            ExpiredOriginals.RecordMoved(_fs, JobDir, recorded, [(mine, newMine), (foreign, newForeign)], _clock.UtcNow);
+
+            Dictionary<string, DateTime> since = new OriginalsSince(JobDir, StringComparer.OrdinalIgnoreCase).Read();
+            Assert.Equal(_clock.UtcNow, since[newMine]);
+            Assert.False(since.ContainsKey(newForeign));
+            Assert.False(since.ContainsKey(mine));                       // der alte Ort gilt nicht mehr
+            Assert.Equal(_clock.UtcNow - TimeSpan.FromDays(10), since[stays]);   // nicht verschoben: bleibt, wie es war
+        }
+
+        /// <summary>
         /// Rückfrage und Protokollgrund: Einzahl und Mehrzahl für die Originale und für die Tage – nie „älter als 1 Tage“ (R27); auch auf
         /// Englisch übersetzt (nicht der deutsche Text).
         /// </summary>

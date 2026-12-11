@@ -1070,6 +1070,181 @@ namespace Aitri.Core.Tests
             Assert.Equal(1, r.Proposed);
         }
 
+        /// <summary>Zählt, wie oft die Archivwurzel aufgelistet wird – jedes Einlesen des Archivbestands beginnt dort.</summary>
+        Func<int> CountArchiveWalks()
+        {
+            string root = _e.Job.ArchiveRoot;
+            int reads = 0;
+            _e.Fs.BeforeCall = (method, path) =>
+            {
+                if (method == "Enumerate" && string.Equals(Path.TrimEndingDirectorySeparator(path), root, StringComparison.OrdinalIgnoreCase))
+                    Interlocked.Increment(ref reads);
+            };
+            return () => Volatile.Read(ref reads);
+        }
+
+        /// <summary>Den Archivbestand einmal einlesen und speichern, wie nach dem Einrichten des Jobs.</summary>
+        async Task SaveIndexAsync()
+        {
+            ArchiveIndex index = await ArchiveIndex.BuildAsync(_e.P.Fs, _e.Job.ArchiveRoot, _e.Job.Excluded, _e.Job.Naming.Template, null, null, Ct);
+            index.Save(_e.JobDir);
+        }
+
+        /// <summary>Wann der gespeicherte Archivbestand eingelesen wurde (null: keiner) – ein neuer Zeitpunkt heißt: der Lauf hat neu eingelesen.</summary>
+        DateTime? IndexBuilt() => ArchiveIndex.Load(_e.JobDir)?.BuiltUtc;
+
+        /// <summary>
+        /// I4 (Konzept 5.3): Ein Lauf ohne etwas zu benennen oder abzulegen (leerer Eingang, keine neuen Einträge) liest das Archiv nicht ein –
+        /// sein Ergebnis, Zustand und Meldung warten auf keinen Durchlauf (alle 15 Minuten der ganze Baum eines NAS wäre sonst die Regel).
+        /// </summary>
+        [Fact]
+        public async Task Run_NothingToNameOrFile_NoArchiveWalk()
+        {
+            Func<int> walks = CountArchiveWalks();
+
+            RunResult r = await _e.Run();
+            RunResult again = await _e.Run();
+
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal(RunOutcome.Done, again.Outcome);
+            Assert.Equal(0, walks());
+            Assert.False(File.Exists(Path.Combine(_e.JobDir, ArchiveIndex.FileName)));
+            Assert.NotNull(JobStatus.Load(_e.JobDir).LastRunUtc);
+        }
+
+        /// <summary>
+        /// I4: Ein Lauf, der ablegt, liest den Archivbestand danach neu ein – der gespeicherte Stand enthält den eben abgelegten Beleg; auch mit
+        /// der Archivwurzel auf einem Netzlaufwerk, wo sonst höchstens stündlich neu eingelesen wird.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Run_Files_WalksArchive_IndexHasFiledFile(bool network)
+        {
+            _e.Fs.IsNetworkFunc = _ => network;
+            await SaveIndexAsync();
+            _e.Job.Filing = FilingMode.AutoSafe;
+            _e.Authorize();
+            _e.Proposed("Scan0001.pdf", SafeName, Path.Combine("Haus", "Strom"), _e.Version, safe: true);
+            DateTime? before = IndexBuilt();
+            Assert.NotNull(before);
+
+            RunResult r = await _e.Run();
+
+            Assert.Equal(1, r.AutoFiled);
+            Assert.NotEqual(before, IndexBuilt());
+            ArchiveIndex index = ArchiveIndex.Load(_e.JobDir)!;
+            Assert.Contains(index.Files, f => f.Name + ".pdf" == SafeName);
+        }
+
+        /// <summary>
+        /// I4: Mit der Archivwurzel auf einem Netzlaufwerk liest ein Lauf, der nur benennt (nichts ablegt), das Archiv höchstens stündlich neu
+        /// ein: ist der Bestand jünger als eine Stunde, benutzt er ihn, ohne den Baum zu durchlaufen. Lokal wird nach dem Benennen
+        /// aufgefrischt (dort nur geänderte Ordner).
+        /// </summary>
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public async Task Run_NamingOnly_NetworkRootRecentIndex_NoWalk(bool network, bool walked)
+        {
+            _e.Fs.IsNetworkFunc = _ => network;
+            await SaveIndexAsync();
+            DateTime? before = IndexBuilt();
+            _e.Scan("Scan0001.pdf");
+            _e.Ki.Reply(Answer());
+            Func<int> rootReads = CountArchiveWalks();
+
+            RunResult r = await _e.Run();
+
+            Assert.Equal(1, r.Proposed);
+            Assert.Equal(walked, before != IndexBuilt());
+            if (!walked) Assert.Equal(0, rootReads());
+        }
+
+        /// <summary>
+        /// Minor 8: Ist der Eingang nicht erreichbar (NAS beim Anmelden noch nicht verbunden), zählt der Lauf nicht als Termin: das Ergebnis sagt
+        /// es (der Zeitplaner versucht es bald erneut), der Zeitpunkt des letzten Laufs im Zustand bleibt, die Meldung nennt den Grund.
+        /// </summary>
+        [Fact]
+        public async Task Run_InputUnreachable_NotCountedAsAppointment()
+        {
+            DateTime earlier = _e.Clock.UtcNow.AddDays(-1);
+            JobStatus.Update(_e.JobDir, s => s.LastRunUtc = earlier);
+            Directory.Delete(_e.Job.InputDir, recursive: true);
+
+            RunResult r = await _e.Run(reason: RunReason.Schedule);
+
+            Assert.True(r.InputUnreachable);
+            Assert.Equal(RunOutcome.DoneWithErrors, r.Outcome);
+            JobStatus s = JobStatus.Load(_e.JobDir);
+            Assert.Equal(earlier, s.LastRunUtc);
+            Assert.StartsWith(L.F("Eingang nicht verarbeitet: {0}", ""), s.Notice);
+
+            Directory.CreateDirectory(_e.Job.InputDir);
+            RunResult ok = await _e.Run(reason: RunReason.Schedule);
+            Assert.False(ok.InputUnreachable);
+            Assert.Equal(_e.Clock.UtcNow, JobStatus.Load(_e.JobDir).LastRunUtc);
+        }
+
+        /// <summary>
+        /// Minor 13 (Konzept 5.7 „keine Namenskollision“): Liegt am Ziel inzwischen eine andere Datei mit dem vorgeschlagenen Namen, legt der
+        /// automatische Lauf nicht mit „ (2)“ ab – der Beleg kommt zurück in die Vorschlagsliste: nicht mehr sicher, mit Marke und Hinweis. Kein
+        /// Fehler; die Datei am Ziel bleibt unberührt.
+        /// </summary>
+        [Fact]
+        public async Task Run_Auto_NameTakenMeanwhile_BackToList_NoSuffix()
+        {
+            _e.Job.Filing = FilingMode.AutoSafe;
+            _e.Authorize();
+            TransferEntry e = _e.Proposed("Scan0001.pdf", SafeName, Path.Combine("Haus", "Strom"), _e.Version, safe: true);
+            string taken = _e.T.File("Archiv/Haus/Strom/" + SafeName, "eine andere Rechnung");
+
+            RunResult r = await _e.Run();
+
+            Assert.Equal((0, 0), (r.AutoFiled, r.Errors));
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal("eine andere Rechnung", File.ReadAllText(taken));
+            Assert.False(File.Exists(_e.T.P("Archiv/Haus/Strom/" + Path.GetFileNameWithoutExtension(SafeName) + " (2).pdf")));
+            Assert.True(File.Exists(e.File));
+            TransferEntry back = Assert.Single(_e.Entries);
+            Assert.Equal(TransferState.Proposed, back.State);
+            Assert.False(back.Proposal!.Safe);
+            Assert.True(back.Marks.HasFlag(Marks.Collision));
+            Assert.Equal(L.T("Am Ziel liegt inzwischen eine andere Datei mit diesem Namen – bitte prüfen."), back.Note);
+            Assert.Empty(_e.Undo.Recent());
+
+            // ein zweiter Lauf legt ihn auch nicht ab (nicht mehr sicher)
+            RunResult again = await _e.Run();
+            Assert.Equal(0, again.AutoFiled);
+            Assert.True(File.Exists(e.File));
+        }
+
+        /// <summary>
+        /// Minor 20 (Konzept 5.4: der erkannte Text bleibt nur, bis die Datei abgelegt ist): Am Ende eines Laufs fallen Text\&lt;sha&gt;.txt weg,
+        /// zu denen es keinen Eintrag mehr gibt (Datei von Hand entfernt, Eintrag beim Abgleich entfernt). Texte mit Eintrag und andere Dateien
+        /// bleiben.
+        /// </summary>
+        [Fact]
+        public async Task Run_OrphanTextFiles_Removed()
+        {
+            _e.Scan("Scan0001.pdf");
+            _e.Ki.Reply(Answer());
+            await _e.Run();
+            string textDir = Path.Combine(_e.JobDir, InboxIntake.TextFolder);
+            string kept = Path.Combine(textDir, _e.Entry("Scan0001.pdf").Sha + ".txt");
+            Assert.True(File.Exists(kept));
+            string orphan = Path.Combine(textDir, new string('a', 64) + ".txt");
+            File.WriteAllText(orphan, "Inhalt eines Belegs, der nicht mehr im Transfer liegt");
+            string other = Path.Combine(textDir, "liesmich.txt");
+            File.WriteAllText(other, "keine SHA");
+
+            await _e.Run();
+
+            Assert.False(File.Exists(orphan));
+            Assert.True(File.Exists(kept));
+            Assert.True(File.Exists(other));
+        }
+
         /// <summary>Mit „Seitenbilder senden“ gehen die ersten Seiten als Bild mit (150 dpi, längste Seite 1.600 Bildpunkte), sonst nie.</summary>
         [Fact]
         public async Task Run_PageImages_OnlyWithSetting()

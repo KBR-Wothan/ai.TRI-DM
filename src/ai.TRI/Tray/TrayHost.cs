@@ -201,23 +201,11 @@ namespace Aitri
             server.Dispose();
         }
 
-        /// <summary>Jobs „beim Anmelden“ anstellen (Thread des Pools); ihre Ergebnisse kommen wie alle über die Ereignisse des Hosts.</summary>
-        void RunAtLogon(CancellationToken ct)
-        {
-            IReadOnlyList<JobDefinition> jobs;
-            try
-            {
-                jobs = _jobs.All();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                Trace.TraceError(@"TrayHost: " + e.GetType().Name);
-                return;
-            }
-            if (!_jobs.CanSave) return;
-            foreach (JobDefinition j in jobs.Where(j => j.Schedule.Kind == ScheduleKind.AtLogon))
-                Observe(_host.RunAsync(j.Name, RunReason.Logon, ct));
-        }
+        /// <summary>
+        /// Jobs „beim Anmelden“ anstellen (Thread des Pools) – über den Zeitplaner, der einen Lauf mit unerreichbarem Eingang später wiederholt
+        /// (<see cref="JobScheduler.StartAtLogon"/>); ihre Ergebnisse kommen wie alle über die Ereignisse des Hosts.
+        /// </summary>
+        void RunAtLogon(CancellationToken ct) => _scheduler.StartAtLogon(ct);
 
         // ---------- Menü ----------
 
