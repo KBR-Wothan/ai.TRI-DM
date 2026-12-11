@@ -161,6 +161,42 @@ namespace Aitri.Tests
             }
         }
 
+
+        static double Lum(Avalonia.Media.Color c)
+        {
+            static double Ch(byte v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Ch(c.R) + 0.7152 * Ch(c.G) + 0.0722 * Ch(c.B);
+        }
+
+        /// <summary>Weiße Schrift auf dem Gefahr-Rot (Grund, Überfahren, Gedrückt) hat in beiden Themen mindestens 4,5:1 (WCAG AA).</summary>
+        [AvaloniaFact]
+        public void DangerBackground_WhiteText_ContrastAtLeast4_5_InBothThemes()
+        {
+            var w = new Window();
+            foreach (Avalonia.Styling.ThemeVariant theme in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styling.ThemeVariant.Dark })
+                foreach (string key in new[] { "AitriDangerBackground", "AitriDangerBackgroundPointerOver", "AitriDangerBackgroundPressed" })
+                {
+                    Assert.True(w.TryFindResource(key, theme, out object? v), key);
+                    var back = Assert.IsAssignableFrom<ISolidColorBrush>(v).Color;
+                    double ratio = 1.05 / (Lum(back) + 0.05);
+                    Assert.True(ratio >= 4.5, $"{theme} {key}: {ratio:0.00}:1");
+                }
+        }
+
+        /// <summary>Endgültig löschen und ohne Papierkorb: „Abbrechen“ bzw. „Nein“ ist der Standardknopf, weder Akzent noch Gefahr (bewährt).</summary>
+        [AvaloniaFact]
+        public void DeleteDialog_Permanent_CancelIsNeutralDefault()
+        {
+            foreach ((bool permanent, bool noRecycle) in new[] { (true, false), (false, true) })
+            {
+                var d = new DeleteDialog(new DeleteSummary(1, 0, 5, new[] { "a.txt" }), permanent, noRecycle);
+                Assert.True(d.CancelButton.IsDefault);
+                Assert.DoesNotContain("accent", d.CancelButton.Classes);
+                Assert.DoesNotContain("danger", d.CancelButton.Classes);
+                Assert.False(d.DeleteButton.IsDefault);
+                Assert.Equal(permanent ? "Abbrechen" : "_Nein", d.CancelButton.Content);
+            }
+        }
         /// <summary>Rot (Gefahr) und Akzent (Hauptknopf) kommen wirklich in der Darstellung an: Hintergrund der Knopffläche.</summary>
         [AvaloniaFact]
         public void DangerAndAccent_PaintBackground()
