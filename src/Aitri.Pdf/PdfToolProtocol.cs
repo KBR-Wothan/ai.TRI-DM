@@ -31,8 +31,8 @@ namespace Aitri
         /// <summary>Höchstens so lang ist eine gültige Antwort (Prüfung: wenige Namen und Meldungen).</summary>
         public const int MaxAnswerBytes = 1 << 20;
 
-        /// <summary>Höchstzahl der Einträge aktiver Inhalte einer Antwort (drei Arten und die gezeigten Dateien).</summary>
-        const int MaxActiveItems = 3 + PdfInspection.MaxShownFiles;
+        /// <summary>Höchstzahl der Einträge aktiver Inhalte einer Antwort (fünf Arten und die gezeigten Dateien).</summary>
+        const int MaxActiveItems = 5 + PdfInspection.MaxShownFiles;
 
         /// <summary>Höchstlänge einer Zeichenkette (Name, Meldung) in einer Antwort; der Hilfsprozess kürzt längere.</summary>
         public const int MaxTextChars = 1000;
@@ -162,7 +162,10 @@ namespace Aitri
                     string? name = Optional(r);
                     var rejection = (PdfInvoiceRejection)r.ReadByte();
                     if (!Enum.IsDefined(kind) || !Enum.IsDefined(rejection)) throw new InvalidDataException();
-                    if (kind != PdfActiveKind.EmbeddedFile && (name != null || rejection != PdfInvoiceRejection.None)) throw new InvalidDataException();
+                    if (kind != PdfActiveKind.EmbeddedFile && rejection != PdfInvoiceRejection.None) throw new InvalidDataException();
+                    // Namen nur bei Dateien (dort auch ohne), Multimedia und nicht prüfbaren Inhalten (dort immer)
+                    if (kind is PdfActiveKind.JavaScript or PdfActiveKind.Launch or PdfActiveKind.AutoAction ? name != null
+                        : kind != PdfActiveKind.EmbeddedFile && string.IsNullOrEmpty(name)) throw new InvalidDataException();
                     active.Add(new PdfActiveItem(kind, name, rejection));
                 }
                 int files = r.ReadInt32();

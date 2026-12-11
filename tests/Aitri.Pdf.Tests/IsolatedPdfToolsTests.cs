@@ -247,6 +247,21 @@ namespace Aitri.Pdf.Tests
         }
 
         [Fact]
+        public async Task Isolated_Scan200Pages_WellWithinTimeLimit()
+        {
+            // 200 Scanseiten (A4, 300 dpi): PDFium lädt die Datei einmal und stellt alle Seiten nacheinander dar
+            string path = Write("scan200.pdf", TestPdfs.ScanSharedImage(200));
+            var sw = Stopwatch.StartNew();
+
+            PdfCheck c = await Real().InspectAsync(path, MaxBytes, 200, Ct);
+
+            sw.Stop();
+            TestContext.Current.TestOutputHelper?.WriteLine($"200 Seiten in {sw.ElapsedMilliseconds} ms");
+            Assert.Equal(new PdfCheck(PdfVerdict.Ok, "", 200, false, false, false, null), c);
+            Assert.True(sw.Elapsed < IsolatedPdfTools.DefaultInspectTimeLimit / 3, $"{sw.Elapsed.TotalSeconds:F1} s");
+        }
+
+        [Fact]
         public async Task Isolated_Cancel_KillsProcess()
         {
             string path = Write("aufwendig.pdf", TestPdfs.Heavy(200, 60_000));
@@ -316,7 +331,8 @@ namespace Aitri.Pdf.Tests
         public void Protocol_RoundTrip_IncompleteOrUnfittingRejected()
         {
             var inspection = new PdfInspection(PdfReason.ActiveContent, 3, true, true, false, null, 0, "",
-                [new(PdfActiveKind.JavaScript), new(PdfActiveKind.EmbeddedFile, "Grüße 😀.xml", PdfInvoiceRejection.NotReadable)], 1);
+                [new(PdfActiveKind.JavaScript), new(PdfActiveKind.Media, "RichMedia"), new(PdfActiveKind.Unchecked, "/JS"),
+                    new(PdfActiveKind.EmbeddedFile, "Grüße 😀.xml", PdfInvoiceRejection.NotReadable)], 1);
             byte[] full = PdfToolProtocol.InspectAnswer(inspection);
 
             PdfInspection back = PdfToolProtocol.ReadInspectAnswer(full);
@@ -335,6 +351,9 @@ namespace Aitri.Pdf.Tests
                 new PdfInspection(PdfReason.TooManyPages, 300, false, false, false, "factur-x.xml", 0, "", [], 0),
                 new PdfInspection(PdfReason.OpenFailed, 0, false, false, true, null, 0, "kaputt", [], 0),
                 new PdfInspection(PdfReason.None, 0, false, false, false, null, 0, "", [], 0),
+                inspection with { Active = [new(PdfActiveKind.Media)] },
+                inspection with { Active = [new(PdfActiveKind.JavaScript, "x")] },
+                inspection with { Active = [new(PdfActiveKind.Unchecked, "/JS", PdfInvoiceRejection.TooLarge)] },
             })
             {
                 Assert.Throws<InvalidDataException>(() => PdfToolProtocol.ReadInspectAnswer(PdfToolProtocol.InspectAnswer(bad)));

@@ -4,8 +4,9 @@
     <RootNamespace>Aitri</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 6.2.4 ist die letzte Version unter MIT; ab 6.5.0 steht PDFsharp unter AGPL-3.0 oder einer kaufbaren Lizenz -->
-    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <!-- 6.2.4 ist die letzte Version unter MIT; genau diese Version (eckige Klammern), nie eine höhere.
+         6.5+ ist AGPL-3.0 – nicht aktualisieren ohne Lizenzprüfung -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
     <!-- PDFsharp verlangt 8.0.1 (zwei bekannte Schwachstellen, CVE-2026-70162 und CVE-2026-84008, behoben ab 8.0.2 bzw. 10.0.13):
          ausgeliefert wird die behobene Version der .NET-10-Reihe -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
