@@ -35,7 +35,7 @@ namespace Aitri.Core.Tests
 
         public FakePdfTools Check(string name, PdfCheck check) { lock (_lock) _checks[name] = check; return this; }
 
-        public FakePdfTools InspectThrows(string name, Exception e) { lock (_lock) _inspectThrows[name] = e; return this; }
+        public FakePdfTools InspectThrows(string name, Exception? e) { lock (_lock) { if (e == null) _inspectThrows.Remove(name); else _inspectThrows[name] = e; } return this; }
 
         public FakePdfTools OcrThrows(string name, Exception? e) { lock (_lock) { if (e == null) _ocrThrows.Remove(name); else _ocrThrows[name] = e; } return this; }
 

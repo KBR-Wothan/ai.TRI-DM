@@ -408,7 +408,7 @@ namespace Aitri.Pdf.Tests
 
             Assert.Equal(Missing, tools.Unavailable());
             string source = Write("scan.pdf", TestPdfs.OcrScan(new TestPdfs.ScanSpec())), target = Path.Combine(_dir, "ziel.pdf");
-            var e = await Assert.ThrowsAsync<OcrException>(() => tools.MakeSearchableAsync(source, target, Options(), Ct));
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => tools.MakeSearchableAsync(source, target, Options(), Ct));
             Assert.Equal(Missing, e.Message);
             Assert.False(File.Exists(target));
             AssertWorkDeleted();
@@ -436,10 +436,89 @@ namespace Aitri.Pdf.Tests
 
             Assert.Equal(Missing, tools.Unavailable());
             string source = Write("text.pdf", TestPdfs.Text(1)), target = Path.Combine(_dir, "ziel.pdf");
-            var e = await Assert.ThrowsAsync<OcrException>(() => tools.MakeSearchableAsync(source, target, Options(), Ct));
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => tools.MakeSearchableAsync(source, target, Options(), Ct));
             Assert.Equal(Missing, e.Message);
             Assert.False(File.Exists(target));
             AssertWorkDeleted();
+        }
+
+        // Werkzeuge, die da sind, aber nicht starten (AppLocker/WDAC, beschädigt) oder unvollständig sind: nie OcrException (das zählte
+        // als Fehlversuch der Datei und brächte sie nach drei Läufen in den Fehlerordner), sondern PdfToolsUnavailableException
+
+        /// <summary>Eine leere Datei unter dem Namen des Programms: liegt da, lässt sich aber nicht starten (wie gesperrt).</summary>
+        static string Unstartable(string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, []);
+            return path;
+        }
+
+        [Fact]
+        public async Task TesseractCannotStart_UnavailableException_NoTarget()
+        {
+            string blocked = Path.Combine(_dir, "tesseract-gesperrt");
+            Unstartable(ToolPaths.TesseractExeIn(blocked));
+            Directory.CreateDirectory(ToolPaths.TessdataIn(blocked));
+            foreach (string language in new[] { "deu", "eng", "osd" })
+                File.WriteAllBytes(Path.Combine(ToolPaths.TessdataIn(blocked), language + ".traineddata"), []);
+            var launcher = new RecordingLauncher(Launcher());
+            IsolatedPdfTools tools = Tools(launcher, tesseractDir: blocked);
+            Assert.Null(tools.Unavailable());   // alle Dateien da – erst der Start scheitert
+            string source = Write("scan.pdf", TestPdfs.OcrScan(new TestPdfs.ScanSpec())), target = Path.Combine(_dir, "ziel.pdf");
+
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => tools.MakeSearchableAsync(source, target, Options(), Ct));
+
+            Assert.StartsWith("Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten:", e.Message);
+            Assert.Equal(ToolPaths.TesseractExeIn(blocked), e.Path);
+            Assert.Contains(launcher.Starts, s => s.Program == HelperProgram);   // bis zur Erkennung ging es
+            Assert.False(File.Exists(target));
+            AssertWorkDeleted();
+        }
+
+        [Fact]
+        public async Task PdfToolCannotStart_DuringOcr_UnavailableException_NoTarget()
+        {
+            string program = Unstartable(Path.Combine(_dir, "gesperrt", IsolatedPdfTools.ProgramName + ".exe"));
+            IsolatedPdfTools tools = Tools(program: program);
+            Assert.Null(tools.Unavailable());
+            string source = Write("text.pdf", TestPdfs.Text(1)), target = Path.Combine(_dir, "ziel.pdf");
+
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => tools.MakeSearchableAsync(source, target, Options(), Ct));
+
+            Assert.StartsWith("Das PDF-Hilfsprogramm (aitri-pdftool) lässt sich nicht starten:", e.Message);
+            Assert.False(File.Exists(target));
+            AssertWorkDeleted();
+            // ebenso die Prüfung im Eingang
+            await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => tools.InspectAsync(source, 100L << 20, 200, Ct));
+        }
+
+        [Fact]
+        public async Task PdfToolIncomplete_DuringOcr_UnavailableException_NoTarget()
+        {
+            var launcher = new ReplacingLauncher(Launcher(), HelperProgram,
+                () => new FakeProcess(PdfToolProtocol.UnavailableAnswer(PdfToolProtocol.Inspect, "pdfium")));
+            string source = Write("scan.pdf", TestPdfs.OcrScan(new TestPdfs.ScanSpec())), target = Path.Combine(_dir, "ziel.pdf");
+
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => Tools(launcher).MakeSearchableAsync(source, target, Options(), Ct));
+
+            Assert.Equal("Das PDF-Hilfsprogramm (aitri-pdftool) ist unvollständig: pdfium fehlt.", e.Message);
+            Assert.False(File.Exists(target));
+            AssertWorkDeleted();
+        }
+
+        [Fact]
+        public async Task NoWorkDir_UnavailableException()
+        {
+            var launcher = new ReplacingLauncher(Launcher(), HelperProgram, () => throw new InvalidOperationException("nicht erwartet"))
+            {
+                WorkDirFails = new IOException("Datenträger voll"),
+            };
+            string source = Write("scan.pdf", TestPdfs.OcrScan(new TestPdfs.ScanSpec())), target = Path.Combine(_dir, "ziel.pdf");
+
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => Tools(launcher).MakeSearchableAsync(source, target, Options(), Ct));
+
+            Assert.Equal("Die Texterkennung kann keinen Arbeitsordner anlegen: Datenträger voll", e.Message);
+            Assert.False(File.Exists(target));
         }
 
         [Fact]
@@ -461,7 +540,7 @@ namespace Aitri.Pdf.Tests
             Assert.Empty(launcher.Starts);
             Assert.False(File.Exists(target));
             // eine Sprache, die nicht da ist
-            var e = await Assert.ThrowsAsync<OcrException>(() => Tools(launcher).MakeSearchableAsync(source, target, Options() with { Languages = "deu+fra" }, Ct));
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => Tools(launcher).MakeSearchableAsync(source, target, Options() with { Languages = "deu+fra" }, Ct));
             Assert.Equal("Für die Texterkennung (Tesseract) fehlen Sprachdaten: fra", e.Message);
             Assert.DoesNotContain(launcher.Starts, s => s.Program == TesseractExe);
             AssertWorkDeleted();

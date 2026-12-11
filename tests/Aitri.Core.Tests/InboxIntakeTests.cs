@@ -383,6 +383,81 @@ namespace Aitri.Core.Tests
             Assert.True(_e.Processed.Find(Sha(data))!.OriginalMoved);
         }
 
+        [Theory]
+        [InlineData("gelöscht, aber Fehler gemeldet")]
+        [InlineData("Quelle schon weg")]
+        [InlineData("Quelle bleibt")]
+        [InlineData("Quelle nicht prüfbar")]
+        public async Task OtherDrive_SourceDeleteFails_OnlyCopyNeverDeleted(string outcome)
+        {
+            // über Laufwerke: Kopie geprüft und umbenannt, dann scheitert das Löschen der Quelle – auf SMB auch dann, wenn es gelang
+            _e.Fs.SameVolumeResult = false;
+            byte[] data = Content("Scan1.pdf");
+            string scan = _e.Scan("Scan1.pdf", data);
+            string copy = Path.Combine(_e.Originals, "Scan1.pdf");
+            bool deleteHit = false, statFails = false;
+            _e.Fs.BeforeCall = (m, p) =>
+            {
+                if (!string.Equals(p, scan, StringComparison.OrdinalIgnoreCase)) return;
+                if (m == nameof(IFileSystem.Stat) && statFails)
+                {
+                    statFails = false;
+                    throw new FsException(FsError.NetworkUnreachable, p, "Netzwerkpfad nicht erreichbar");
+                }
+                if (m != nameof(IFileSystem.DeleteFile) || deleteHit) return;
+                deleteHit = true;
+                switch (outcome)
+                {
+                    case "gelöscht, aber Fehler gemeldet":
+                        File.Delete(scan);
+                        throw new FsException(FsError.NetworkUnreachable, p, "Netzwerkpfad nicht erreichbar");
+                    case "Quelle schon weg":
+                        File.Delete(scan);
+                        throw new FsException(FsError.NotFound, p, "Nicht (mehr) vorhanden");
+                    case "Quelle bleibt":
+                        throw new FsException(FsError.InUse, p, "Wird gerade von einem anderen Programm verwendet");
+                    default:
+                        statFails = true;
+                        throw new FsException(FsError.NetworkUnreachable, p, "Netzwerkpfad nicht erreichbar");
+                }
+            };
+
+            IntakeResult r = await _e.Run();
+
+            Assert.True(deleteHit);
+            Assert.Empty(TempTree.PartFiles(_e.T.Root));
+            Assert.Equal(["Scan1.pdf"], Pdfs(_e.Transfer));
+            switch (outcome)
+            {
+                case "gelöscht, aber Fehler gemeldet":
+                case "Quelle schon weg":
+                    // die Quelle ist weg: verschoben – die Kopie ist jetzt das einzige Exemplar und bleibt
+                    Assert.Equal(new IntakeResult(1, 0, 0, 0, null), r);
+                    Assert.False(File.Exists(scan));
+                    Assert.Equal(data, File.ReadAllBytes(copy));
+                    Assert.True(_e.Processed.Find(Sha(data))!.OriginalMoved);
+                    break;
+                case "Quelle bleibt":
+                    // die Quelle ist noch da: die eben angelegte Kopie kommt wieder weg, die Datei wartet
+                    Assert.Equal(new IntakeResult(1, 0, 1, 0, null), r);
+                    Assert.True(File.Exists(scan));
+                    Assert.Empty(Files(_e.Originals));
+                    _e.Fs.BeforeCall = null;
+                    Assert.Equal(new IntakeResult(0, 0, 0, 0, null), await _e.Run());
+                    Assert.Equal(["Scan1.pdf"], Files(_e.Originals));
+                    Assert.False(File.Exists(scan));
+                    break;
+                default:
+                    // nicht zu klären: beide Exemplare bleiben (lieber doppelt als verloren)
+                    Assert.Equal(new IntakeResult(1, 0, 1, 0, null), r);
+                    Assert.True(File.Exists(scan));
+                    Assert.Equal(data, File.ReadAllBytes(copy));
+                    Assert.Contains("beide", _e.LogText);
+                    Assert.False(_e.Processed.Find(Sha(data))!.OriginalMoved);
+                    break;
+            }
+        }
+
         [Fact]
         public async Task MoveToErrorFails_FileStays_NoTxt_NextRunRetries()
         {
@@ -598,21 +673,62 @@ namespace Aitri.Core.Tests
         [InlineData(false)]
         public async Task PdfToolCannotStart_FilesStay_NoAttemptCounted(bool duringInspection)
         {
+            // so meldet IsolatedPdfTools ein Werkzeug, das nicht startet (AppLocker/WDAC), fehlt oder unvollständig ist (Aitri.Pdf.Tests)
+            const string Why = "Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: von einer Richtlinie gesperrt";
             byte[] data = Content("Scan1.pdf");
-            string scan = _e.Scan("Scan1.pdf", data);
-            var e = new FsException(FsError.Other, scan, "Das Programm zur PDF-Prüfung lässt sich nicht starten.");
+            string scan = _e.Scan("Scan1.pdf", data), second = _e.Scan("Scan2.pdf");
+            var e = new PdfToolsUnavailableException(scan, Why);
             if (duringInspection) _e.Pdf.InspectThrows("Scan1.pdf", e);
             else _e.Pdf.OcrThrows("Scan1.pdf", e);
 
             for (int i = 0; i < 4; i++)
-                Assert.Equal(new IntakeResult(0, 0, 1, 0, null), await _e.Run());
+                Assert.Equal(new IntakeResult(0, 0, 2, 0, Why), await _e.Run());
 
-            Assert.True(File.Exists(scan));
+            // nach dem ersten Fehlschlag wird im Lauf nichts weiter versucht – die zweite Datei wartet ebenso
+            Assert.True(File.Exists(scan) && File.Exists(second));
+            Assert.DoesNotContain(_e.Pdf.Inspected, p => p.EndsWith("Scan2.pdf", StringComparison.Ordinal));
             Assert.Empty(Files(_e.Error));
             Assert.Empty(Files(_e.Transfer));   // auch keine Teildatei
             Assert.Equal(0, new OcrAttempts(_e.JobDir).Count(Sha(data)));
+            Assert.False(File.Exists(Path.Combine(_e.JobDir, OcrAttempts.FileName)));
             Assert.Null(_e.Processed.Find(Sha(data)));
             Assert.Contains("lässt sich nicht starten", _e.LogText);
+
+            // wieder verfügbar: beide werden verarbeitet
+            _e.Pdf.InspectThrows("Scan1.pdf", null).OcrThrows("Scan1.pdf", null);
+            Assert.Equal(new IntakeResult(2, 0, 0, 0, null), await _e.Run());
+        }
+
+        [Fact]
+        public async Task FileUnreadable_Waits_NoAttempt_OthersContinue()
+        {
+            // eine Datei, die sich nicht lesen lässt (kein Werkzeugproblem): sie wartet, die anderen laufen weiter
+            string scan = _e.Scan("Scan1.pdf");
+            _e.Scan("Scan2.pdf");
+            _e.Pdf.InspectThrows("Scan1.pdf", new FsException(FsError.AccessDenied, scan, "Zugriff verweigert"));
+
+            IntakeResult r = await _e.Run();
+
+            Assert.Equal(new IntakeResult(1, 0, 1, 0, null), r);
+            Assert.True(File.Exists(scan));
+            Assert.Empty(Files(_e.Error));
+        }
+
+        [Fact]
+        public async Task IsInUseAccessDenied_Waits_NoErrorNoAttempt()
+        {
+            // IsInUse meldet einen anderen Fehler als eine Freigabeverletzung (Zugriff verweigert): noch nicht bereit, nie Fehlerordner
+            string scan = _e.Scan("Scan1.pdf");
+            _e.Fs.FailAt(nameof(IFileSystem.IsInUse), 1, FsError.AccessDenied, persistent: true);
+
+            for (int i = 0; i < 3; i++)
+                Assert.Equal(new IntakeResult(0, 0, 1, 0, null), await _e.Run());
+
+            Assert.True(File.Exists(scan));
+            Assert.Empty(_e.Pdf.Inspected);
+            Assert.False(Directory.Exists(_e.Error));
+            Assert.False(File.Exists(Path.Combine(_e.JobDir, OcrAttempts.FileName)));
+            Assert.Contains("wartet", _e.LogText);
         }
 
         // ---------- Originale ----------
@@ -653,11 +769,55 @@ namespace Aitri.Core.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
+        public async Task OriginalKeptDaysInOriginals_NotByModifiedTime(bool canRecycle)
+        {
+            // eine gespeicherte Rechnung aus einer E-Mail: Änderungszeit 60 Tage alt – sie bleibt trotzdem 30 Tage in „Originale“
+            _e.CanRecycle = canRecycle;
+            _e.Scan("Rechnung.pdf", age: TimeSpan.FromDays(60));
+
+            await _e.Run();
+            string original = Path.Combine(_e.Originals, "Rechnung.pdf");
+            Assert.True(File.Exists(original));
+            Assert.Empty(_e.Shell.RecycleCalls);
+            Assert.Empty(JobStatus.Load(_e.JobDir).OriginalsToDelete);
+
+            _e.Clock.Advance(TimeSpan.FromDays(29));
+            await _e.Run();
+            Assert.True(File.Exists(original));
+            Assert.Empty(_e.Shell.RecycleCalls);
+            Assert.Empty(JobStatus.Load(_e.JobDir).OriginalsToDelete);
+
+            _e.Clock.Advance(TimeSpan.FromDays(2));   // 31 Tage in „Originale“
+            await _e.Run();
+            if (canRecycle)
+            {
+                Assert.Equal([original], _e.Recycled);
+                Assert.False(File.Exists(original));
+            }
+            else
+            {
+                Assert.True(File.Exists(original));
+                Assert.Equal([original], JobStatus.Load(_e.JobDir).OriginalsToDelete);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
         public async Task OldOriginals_RecycledOrQueued_NeverDeleted(bool canRecycle)
         {
+            // Dateien, die schon in „Originale“ lagen, zählen ab dem Lauf, der sie zuerst sieht – nie sofort abgelaufen
             _e.CanRecycle = canRecycle;
-            string old = _e.T.File("Eingang/Originale/Alt.pdf", Content("Alt.pdf"), _e.Clock.UtcNow.AddDays(-31));
-            string young = _e.T.File("Eingang/Originale/Jung.pdf", Content("Jung.pdf"), _e.Clock.UtcNow.AddDays(-29));
+            string old = _e.T.File("Eingang/Originale/Alt.pdf", Content("Alt.pdf"), _e.Clock.UtcNow.AddDays(-400));
+            await _e.Run();
+            Assert.True(File.Exists(old));
+            Assert.Empty(_e.Shell.RecycleCalls);
+            Assert.Empty(JobStatus.Load(_e.JobDir).OriginalsToDelete);
+
+            _e.Clock.Advance(TimeSpan.FromDays(2));
+            string young = _e.T.File("Eingang/Originale/Jung.pdf", Content("Jung.pdf"), _e.Clock.UtcNow.AddDays(-400));
+            await _e.Run();
+            _e.Clock.Advance(TimeSpan.FromDays(29));   // Alt 31 Tage gesehen, Jung 29
 
             await _e.Run();
             await _e.Run();   // ein zweiter Lauf trägt nichts doppelt ein
@@ -707,17 +867,61 @@ namespace Aitri.Core.Tests
             Assert.Equal(["F.pdf"], Files(_e.T.P("Eingang/Fehler")));
         }
 
-        [Fact]
-        public async Task InputSameAsConfiguredFolder_NotRead()
+        [Theory]
+        [InlineData("Fehler = Eingang")]
+        [InlineData("Originale = Eingang")]
+        [InlineData("Transfer = Eingang")]
+        [InlineData("Eingang im Transfer")]
+        [InlineData("Eingang in Originale")]
+        [InlineData("Transfer = Fehler")]
+        [InlineData("Originale = Fehler")]
+        [InlineData("bisheriger Eingang = Transfer")]
+        [InlineData("bisheriger Transfer = Fehler")]
+        public async Task ConflictingFolders_RunAborted_NothingTouched(string conflict)
         {
-            _e.Job.ErrorDir = _e.Input;   // falsch eingerichtet: Fehlerordner = Eingang
-            string scan = _e.Scan("Scan1.pdf");
+            string parent = _e.T.Dir("Ablage"), input = _e.T.Dir("Ablage/Scan");
+            _e.Job.InputDir = input;
+            switch (conflict)
+            {
+                case "Fehler = Eingang": _e.Job.ErrorDir = input; break;
+                case "Originale = Eingang": _e.Job.OriginalsDir = input + Path.DirectorySeparatorChar; break;   // auch anders geschrieben
+                case "Transfer = Eingang": _e.Job.TransferDir = input.ToUpperInvariant(); break;
+                case "Eingang im Transfer": _e.Job.TransferDir = parent; break;
+                case "Eingang in Originale": _e.Job.OriginalsDir = parent; break;
+                case "Transfer = Fehler": _e.Job.ErrorDir = _e.Job.TransferPath(); break;
+                case "Originale = Fehler": _e.Job.OriginalsDir = _e.T.Dir("Gemeinsam"); _e.Job.ErrorDir = _e.T.Dir("Gemeinsam"); break;
+                case "bisheriger Eingang = Transfer": _e.Job.Legacy.Input = _e.Job.TransferPath(); break;
+                case "bisheriger Transfer = Fehler": _e.Job.Legacy.Transfer = _e.Job.ErrorPath(); break;
+            }
+            string scan = _e.T.File("Ablage/Scan/Scan1.pdf", Content("Scan1.pdf"), _e.Clock.UtcNow.AddMinutes(-1));
+            string other = _e.T.File("Ablage/Alt.pdf", Content("Alt.pdf"), _e.Clock.UtcNow.AddDays(-400));
+            string[] before = TempTree.Snapshot(_e.T.Root);
 
             IntakeResult r = await _e.Run();
 
-            Assert.Equal(new IntakeResult(0, 0, 0, 0, null), r);
+            Assert.Equal((0, 0, 0, 0, (string?)null), (r.ToTransfer, r.ToError, r.Waiting, r.OcrFailed, r.OcrUnavailable));
+            Assert.NotNull(r.Aborted);
+            Assert.Contains("Ordner", r.Aborted);
+            Assert.Contains(r.Aborted!, _e.LogText);
+            Assert.True(File.Exists(scan) && File.Exists(other));
             Assert.Empty(_e.Pdf.Inspected);
-            Assert.True(File.Exists(scan));
+            Assert.Equal(0, _e.Pdf.UnavailableCalls);
+            Assert.Empty(_e.Shell.RecycleCalls);
+            // nichts angefasst: keine Dateien bewegt oder angelegt, keine Listen geschrieben – im Job-Ordner nur das Protokoll
+            Assert.Equal(before, TempTree.Snapshot(_e.T.Root).Where(p => !p.StartsWith("Einstellungen", StringComparison.Ordinal)));
+            Assert.Equal([RunLog.FolderName], Directory.GetFileSystemEntries(_e.JobDir).Select(p => Path.GetFileName(p)));
+        }
+
+        [Fact]
+        public async Task DefaultSubfoldersInsideInput_NoConflict()
+        {
+            // die Vorgaben (Transfer, Fehler, Originale als Unterordner des Eingangs) und eigene Ordner daneben sind in Ordnung
+            _e.Scan("Scan1.pdf");
+            Assert.Equal(new IntakeResult(1, 0, 0, 0, null), await _e.Run());
+            _e.Job.TransferDir = _e.T.Dir("Woanders/Transfer");
+            _e.Job.OriginalsDir = _e.T.Dir("Eingang/Unter/Originale");
+            _e.Scan("Scan2.pdf");
+            Assert.Null((await _e.Run()).Aborted);
         }
 
         [Fact]
@@ -851,21 +1055,24 @@ namespace Aitri.Core.Tests
             _e.Job.Legacy.Originals = _e.T.Dir("Alt/Originale");
             string t = _e.T.File("Alt/Transfer/T.pdf", Content("T.pdf"), recent);
             string f = _e.T.File("Alt/Fehler/F.pdf", Content("F.pdf"), recent);
-            _e.T.File("Alt/Originale/O.pdf", Content("O.pdf"), _e.Clock.UtcNow.AddDays(-40));   // abgelaufen → Papierkorb
+            string o = _e.T.File("Alt/Originale/O.pdf", Content("O.pdf"), _e.Clock.UtcNow.AddDays(-40));   // zählt ab jetzt
 
             await _e.Run();
 
-            // der bisherige Transferordner wird mit abgeglichen
+            // der bisherige Transferordner wird mit abgeglichen; alle drei sind noch nicht leer
             Assert.Equal(t, Assert.Single(_e.Store.Read()).File);
-            Assert.Equal((_e.T.P("Alt/Transfer"), _e.T.P("Alt/Fehler"), (string?)null),
+            Assert.True(File.Exists(o));
+            Assert.Equal((_e.T.P("Alt/Transfer"), _e.T.P("Alt/Fehler"), _e.T.P("Alt/Originale")),
                 (_e.Job.Legacy.Transfer, _e.Job.Legacy.Error, _e.Job.Legacy.Originals));
 
             File.Delete(t);
             File.Delete(f);
+            _e.Clock.Advance(TimeSpan.FromDays(31));   // das Original ist abgelaufen → Papierkorb
             await _e.Run();
 
+            Assert.Equal([o], _e.Recycled);
             Assert.Empty(_e.Store.Read());
-            Assert.Equal(((string?)null, (string?)null), (_e.Job.Legacy.Transfer, _e.Job.Legacy.Error));
+            Assert.Equal(((string?)null, (string?)null, (string?)null), (_e.Job.Legacy.Transfer, _e.Job.Legacy.Error, _e.Job.Legacy.Originals));
         }
 
         // ---------- Abbruch ----------

@@ -904,8 +904,6 @@
 1264	The work folder for helper programs cannot be set up: {0}
 1268	isolation not possible ({0})
 1269	The job has no input folder.
-1270	not read
-1271	The input folder is also set as the transfer, error or originals folder.
 1272	not readable
 1273	The file changed during the waiting time (still being written).
 1274	The file is still in use (still being written).
@@ -959,3 +957,17 @@
 1322	File
 1323	waiting
 1324	The damaged file {0} could not be backed up.
+1325	run aborted
+1326	the input folder
+1327	the previous input folder
+1328	the transfer folder
+1329	the previous transfer folder
+1330	the error folder
+1331	the previous error folder
+1332	the originals folder
+1333	the previous originals folder
+1334	The folders of the job contradict each other: {0} and {1} are the same folder ({2}). The run has not touched anything.
+1335	The folders of the job contradict each other: {0} ({1}) lies inside another folder of the job – {2} ({3}). The run has not touched anything.
+1336	retention times not saved
+1337	both copies kept
+1338	The source could not be deleted ({0}) or checked ({1}); the verified copy is in {2}.
