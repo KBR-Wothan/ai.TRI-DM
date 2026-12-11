@@ -112,7 +112,7 @@ namespace Aitri.Inbox
             {
                 _shown = i;
                 ShortBox.Text = _shorts[i];
-                SpellingBox.ItemsSource = _groups[i].Spellings.Select(s => L.F("{0} ({1} Dateien)", s.Spelling, s.Count)).ToList();
+                SpellingBox.ItemsSource = _groups[i].Spellings.Select(s => L.F("{0} ({1})", s.Spelling, Format.Counts(s.Count, 0))).ToList();
                 SpellingBox.SelectedIndex = -1;
             }
             finally { _updating = false; }

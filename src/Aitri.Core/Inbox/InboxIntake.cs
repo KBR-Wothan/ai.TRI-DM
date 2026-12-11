@@ -204,39 +204,13 @@ namespace Aitri
         /// Widersprechen sich die eingestellten Ordner (Ruling R22)? Zwei Rollen (Eingang, Transfer, Fehler, Originale – jeweils der jetzige und
         /// der bisherige Ordner) auf demselben Ordner, oder ein Eingang innerhalb eines Transfer-, Fehler- oder Originale-Ordners: dann würden
         /// Dateien der einen Rolle als die andere behandelt (Originale vorgeschlagen, Fehlerdateien abgelaufen, Transferdateien neu erkannt …).
-        /// Der übersetzte Grund, sonst null. Die Vorgaben (Unterordner im Eingang) und eigene Ordner daneben sind in Ordnung.
+        /// Der übersetzte Grund, sonst null. Die Vorgaben (Unterordner im Eingang) und eigene Ordner daneben sind in Ordnung. Dieselbe Prüfung
+        /// wie im Job-Fenster (<see cref="JobFolders.Conflict"/>, dort strenger).
         /// </summary>
         string? FolderConflict(InboxJob j)
-        {
-            var dirs = new List<(int Kind, string Role, string Dir)>();
-            void Add(int kind, string role, string? dir)
-            {
-                if (!string.IsNullOrWhiteSpace(dir)) dirs.Add((kind, role, dir));
-            }
-            const int Input = 0, Transfer = 1, Error = 2, Originals = 3;
-            Add(Input, L.T("der Eingang"), j.InputDir);
-            Add(Input, L.T("der bisherige Eingang"), j.Legacy.Input);
-            Add(Transfer, L.T("der Transferordner"), j.TransferPath());
-            Add(Transfer, L.T("der bisherige Transferordner"), j.Legacy.Transfer);
-            Add(Error, L.T("der Fehlerordner"), j.ErrorPath());
-            Add(Error, L.T("der bisherige Fehlerordner"), j.Legacy.Error);
-            Add(Originals, L.T("der Ordner der Originale"), j.OriginalsPath());
-            Add(Originals, L.T("der bisherige Ordner der Originale"), j.Legacy.Originals);
-            foreach (var a in dirs)
-            {
-                foreach (var b in dirs)
-                {
-                    if (a.Kind == b.Kind) continue;
-                    if (SamePath(a.Dir, b.Dir))
-                        return L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}). Der Lauf hat nichts angefasst.",
-                            a.Role, b.Role, a.Dir);
-                    if (a.Kind == Input && FsPath.IsSameOrInside(b.Dir, a.Dir, _fs.NameComparer))
-                        return L.F("Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}). Der Lauf hat nichts angefasst.",
-                            a.Role, a.Dir, b.Role, b.Dir);
-                }
-            }
-            return null;
-        }
+            => JobFolders.Conflict(JobFolders.Of(j, archive: false), _fs.NameComparer, strict: false) is { } conflict
+                ? conflict + " " + L.T("Der Lauf hat nichts angefasst.")
+                : null;
 
         /// <summary>Ein bisheriger Ordner, der gleich dem jetzigen ist, ist keiner.</summary>
         void ForgetLegacyEqualToCurrent(InboxJob j)

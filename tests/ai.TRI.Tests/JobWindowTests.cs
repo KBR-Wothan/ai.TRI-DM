@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Aitri.Inbox;
@@ -243,6 +244,37 @@ namespace Aitri.Tests
             Close(w, jw);
             Pump.Until(() => result.IsCompleted);
             Assert.Equal(saved.Id, result.Result!.Id);
+            w.Close();
+        }
+
+        /// <summary>
+        /// M2: Bei einem neuen Job gibt es keine Rückfrage „Speichern / Zurück“ – die Folgen stehen nach dem Speichern in der Statuszeile, auch
+        /// eine erst beim Speichern abgelehnte Erlaubnis (Zeitplan danach aus), und bleiben dort, während das Archiv eingelesen wird.
+        /// </summary>
+        [AvaloniaFact]
+        public void NewJob_NotesShown_PreauthDeclinedAtSave()
+        {
+            var platform = new FakePlatform();
+            SeedKi(platform);
+            var (w, _) = Open(platform);
+            var (jw, _) = Edit(w, null);
+            jw.NameBox.Text = "Belege";
+            jw.InputBox.Text = _env.Folder("Scan");
+            jw.ArchiveBox.Text = _env.Folder("Archiv");
+            jw.ProviderBox.SelectedIndex = jw.ProviderIndexOf("claude");   // eigene Route
+            jw.ScheduleBox.SelectedIndex = 1;
+            Preauth(w, confirm: true);
+            Pump.Until(() => jw.Idle && jw.Draft.Preauth != null);
+            jw.ModelBox.Text = "claude-sonnet-5-5";   // anderes Modell: die Erlaubnis deckt es nicht – gefragt wird beim Speichern
+            Click(jw.SaveButton);
+            Preauth(w, confirm: false);
+            Pump.Until(() => jw.Idle && Store().Get("Belege") != null);
+            Assert.Equal(ScheduleKind.Off, Load("Belege").Schedule.Kind);
+            Assert.False(jw.StatusIsError);
+            Assert.StartsWith(L.T("Gespeichert."), jw.StatusMessage);
+            Assert.Contains(L.T("Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus – ohne Erlaubnis läuft der Job nicht ohne Fenster."), jw.StatusMessage);
+            Assert.Contains(L.T("Neuer Job: Nach dem Speichern wird der Archivbestand eingelesen; danach lässt sich die Absenderliste aus dem Archiv befüllen – im Archiv wird dabei nichts umbenannt."), jw.StatusMessage);
+            Assert.Contains(L.F("Archiv eingelesen: {0} in {1} Ordnern.", L.F("{0} Dateien", 0), 0), jw.StatusMessage);
             w.Close();
         }
 
@@ -595,8 +627,73 @@ namespace Aitri.Tests
         }
 
         /// <summary>
+        /// M3: „Erlaubnis entziehen“ nimmt zuerst die Zustimmung im Tor zurück – lässt sich die Job-Datei danach nicht ändern (schreibgeschützt),
+        /// sendet der Job ohne Fenster trotzdem nichts mehr, und die Statuszeile sagt, was in der Datei noch steht.
+        /// </summary>
+        [AvaloniaFact]
+        public void Revoke_JobFileNotWritable_GateConsentGone_StatusSays()
+        {
+            var platform = new FakePlatform();
+            KiSettings ki = SeedKi(platform);
+            InboxJob job = SaveJob("Belege", j =>
+            {
+                j.Schedule = new Schedule(ScheduleKind.EveryMinutes, 30);
+                Authorize(j, ki);
+            });
+            KiData sends = job.Preauth!.Sends;
+            string jobId = job.Id.ToString("N");
+            string file = Path.Combine(_env.SettingsDir, JobStore.FolderName, "Belege.json");
+            File.SetAttributes(file, FileAttributes.ReadOnly);
+            try
+            {
+                var (w, rt) = Open(platform);
+                KiGate gate = rt.Services.Ki!.Gate;
+                Assert.Equal(KiGateResult.Allowed, gate.Check(KiFeature.Inbox, sends, false, jobId));
+                var (jw, _) = Edit(w, Load("Belege"));
+                Click(jw.RevokeButton);
+                Pump.Until(() => jw.Idle);
+                Assert.True(jw.StatusIsError);
+                Assert.Contains(L.T("Dort stehen Zeitplan und automatisches Ablegen noch an – ohne Zustimmung sendet der Job ohne Fenster trotzdem nichts. Bitte speichern, sobald die Datei wieder beschreibbar ist."), jw.StatusMessage);
+                // die Zustimmung ist weg: der nächste Lauf sendet nichts – die Datei steht unverändert
+                Assert.Empty(Consents());
+                Assert.Equal(KiGateResult.Denied, gate.Check(KiFeature.Inbox, sends, false, jobId));
+                InboxJob stored = Load("Belege");
+                Assert.NotNull(stored.Preauth);
+                Assert.Equal(ScheduleKind.EveryMinutes, stored.Schedule.Kind);
+                // das Fenster zeigt den entzogenen Stand und gilt als ungespeichert
+                Assert.Equal(0, jw.ScheduleBox.SelectedIndex);
+                Assert.False(jw.RevokeButton.IsEnabled);
+                Assert.True(jw.Dirty);
+                w.Close();
+            }
+            finally { File.SetAttributes(file, FileAttributes.Normal); }
+        }
+
+        /// <summary>M7: Ein neuer Job, der nie gespeichert wird, hinterlässt beim Schließen keine Zustimmung im Tor.</summary>
+        [AvaloniaFact]
+        public void NewJob_ClosedUnsaved_ConsentForgotten()
+        {
+            var platform = new FakePlatform();
+            SeedKi(platform);
+            var (w, _) = Open(platform);
+            var (jw, _) = Edit(w, null);
+            jw.ScheduleBox.SelectedIndex = 1;
+            Preauth(w, confirm: true);
+            Pump.Until(() => jw.Idle && jw.Draft.Preauth != null);
+            string jobId = jw.Draft.Id.ToString("N");
+            Assert.Contains(Consents(), c => c.JobId == jobId);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Answer(WaitForConfirm(w, L.T("Die Änderungen am Job sind nicht gespeichert.")), yes: true);
+            Pump.Until(() => jw.IsClosed);
+            Pump.Until(() => !Consents().Any(c => c.JobId == jobId));
+            Assert.Empty(Store().All());
+            w.Close();
+        }
+
+        /// <summary>
         /// Wirksame Route mit „Jedes Mal fragen“ (Festlegung R23): dauerhafter Hinweis, Zeitplan, Beim Öffnen prüfen und Automatik aus und nicht
-        /// einschaltbar – auch für eine eigene Route des Jobs.
+        /// einschaltbar – auch für eine eigene Route des Jobs. Hatte die Job-Datei die Schalter noch an, zeigt das Fenster sie aus, gilt als
+        /// ungespeichert (Schließen fragt, Speichern schreibt „aus“) und sagt warum (M8).
         /// </summary>
         [AvaloniaFact]
         public void AskEveryTimeRoute_HintShown_ScheduleAndAutoLocked()
@@ -616,7 +713,12 @@ namespace Aitri.Tests
             Assert.False(jw.ScheduleBox.IsEnabled);
             Assert.False(jw.FilingBox.IsEnabled);
             Assert.False(jw.RunOnStartBox.IsEnabled);
-            Assert.False(jw.Dirty);   // nur gezeigt, wie es gilt: Schließen fragt nicht
+            // die Job-Datei hat sie noch an: ungespeichert, mit Grund; Schließen fragt
+            Assert.True(jw.Dirty);
+            Assert.Equal(L.T("Wegen ‚Jedes Mal fragen‘ sind Zeitplan und automatisches Ablegen hier aus – erst mit dem Speichern auch in der Job-Datei."), jw.StatusMessage);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Answer(WaitForConfirm(w, L.T("Die Änderungen am Job sind nicht gespeichert.")), yes: false);
+            Assert.False(jw.IsClosed);
 
             // eigene Route ohne „Jedes Mal fragen“: wieder einschaltbar; mit: wieder gesperrt
             jw.ProviderBox.SelectedIndex = jw.ProviderIndexOf("claude");
@@ -635,6 +737,51 @@ namespace Aitri.Tests
             Assert.Equal(FilingMode.ProposalList, saved.Filing);
             Assert.True(saved.Route!.AskEveryTime);
             Assert.Null(saved.Preauth);
+            Assert.False(jw.Dirty);
+            w.Close();
+        }
+
+        /// <summary>
+        /// I1: „Jedes Mal fragen“ gehört zu einem Anbieter. Eigene Route mit „Jedes Mal fragen“, dann „Aus“: ohne Anbieter sendet der Job nichts –
+        /// kein Hinweis, Zeitplan und Automatik einschaltbar (ohne Vorautorisierung), gespeichert ohne „Jedes Mal fragen“; neu geöffnet nicht gesperrt.
+        /// </summary>
+        [AvaloniaFact]
+        public void AskEveryTimeOwnRoute_ThenOff_NotLocked()
+        {
+            var platform = new FakePlatform();
+            SeedKi(platform);
+            SaveJob("Belege");
+            var (w, _) = Open(platform);
+            var (jw, _) = Edit(w, Load("Belege"));
+            jw.ProviderBox.SelectedIndex = jw.ProviderIndexOf("claude");
+            jw.AskEveryTimeBox.IsChecked = true;
+            Pump.Until(() => jw.AskEveryTimeHint.IsVisible && !jw.ScheduleBox.IsEnabled);
+
+            jw.ProviderBox.SelectedIndex = jw.ProviderIndexOf("");   // Aus – dieser Job benutzt keine KI
+            Pump.Until(() => !jw.AskEveryTimeHint.IsVisible);
+            Assert.True(jw.ScheduleBox.IsEnabled);
+            Assert.True(jw.FilingBox.IsEnabled);
+            Assert.True(jw.RunOnStartBox.IsEnabled);
+            Assert.NotEqual(true, jw.AskEveryTimeBox.IsChecked);
+            jw.ScheduleBox.SelectedIndex = 1;   // ohne Anbieter: keine Vorautorisierung nötig
+            Pump.Until(() => jw.Idle);
+            Assert.DoesNotContain(w.OwnedWindows, x => x.IsVisible);
+            Assert.Equal(1, jw.ScheduleBox.SelectedIndex);
+            SaveConfirmed(w, jw);
+            InboxJob saved = Load("Belege");
+            Assert.Equal(("", false), (saved.Route!.ProviderId, saved.Route.AskEveryTime));
+            Assert.Equal(ScheduleKind.EveryMinutes, saved.Schedule.Kind);
+            Close(w, jw);
+
+            // auch eine von Hand so gespeicherte Route (ohne Anbieter, mit „Jedes Mal fragen“) sperrt nicht
+            InboxJob hand = Load("Belege");
+            hand.Route!.AskEveryTime = true;
+            Store().Save(hand, hand.Name);
+            var (again, _) = Edit(w, Load("Belege"));
+            Assert.False(again.AskEveryTimeHint.IsVisible);
+            Assert.True(again.ScheduleBox.IsEnabled);
+            Assert.Equal(1, again.ScheduleBox.SelectedIndex);
+            Assert.False(again.Dirty);
             w.Close();
         }
 
@@ -742,6 +889,98 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// M6: Der neue Eingang liegt in einem Unterordner des bisherigen, dort liegt noch ein Scan. „Liegen lassen“ ergäbe einen ungültigen Job
+        /// (die neuen Vorgabe-Unterordner lägen im vermerkten bisherigen Eingang) – die Frage bietet es gar nicht an und sagt warum; verschoben
+        /// wird ohne Vermerk, gespeichert wird ohne Fehler.
+        /// </summary>
+        [AvaloniaFact]
+        public void InputMovedIntoOldInput_OnlyMoveOffered_SavedWithoutLegacy()
+        {
+            var platform = new FakePlatform();
+            InboxJob job = SaveJob("Belege");
+            File.WriteAllText(Path.Combine(job.InputDir, "scan1.pdf"), "%PDF-1.4");
+            string inner = Directory.CreateDirectory(Path.Combine(job.InputDir, "Neu")).FullName;
+            var (w, rt) = Open(platform);
+            var (jw, _) = Edit(w, Load("Belege"));
+            jw.InputBox.Text = inner;
+            Click(jw.SaveButton);
+            ConfirmDialog q = WaitForConfirm(w, L.F("Im {0} „{1}“ liegen noch {2}.", L.T("bisherigen Eingang"), job.InputDir, Format.Counts(1, 0)));
+            Assert.Contains("Liegen lassen geht hier nicht: Die Ordner des Jobs widersprechen sich", q.Message);
+            Assert.Equal(L.T("_Zurück"), q.FindControl<Button>("NoButton")!.Content);
+            Answer(q, yes: true);
+            ConfirmDialog summary = WaitForConfirm(w, Summary);
+            Assert.Contains(L.F("Die Dateien werden nach „{0}“ verschoben.", inner), summary.Message);
+            Answer(summary, yes: true);
+            Pump.Until(() => jw.Idle && File.Exists(Path.Combine(inner, "scan1.pdf")));
+            Assert.False(jw.StatusIsError);
+            InboxJob saved = Load("Belege");
+            Assert.Equal(inner, saved.InputDir);
+            Assert.Null(saved.Legacy.Input);
+            Assert.Contains(rt.Services.Queue!.Jobs, j => j is MoveJob);
+            w.Close();
+        }
+
+        /// <summary>
+        /// M4: Einlesen des Archivs mit Fortschritt und „Einlesen abbrechen“; ein zweites Speichern während des Einlesens bricht das alte still ab
+        /// (Fortschritt und Statuszeile gehören dem neuen); Schließen bricht ein laufendes Einlesen ab – danach wird nichts mehr gespeichert.
+        /// </summary>
+        [AvaloniaFact]
+        public void ArchiveRead_Progress_Cancel_NoOverlap_CloseCancels()
+        {
+            using var gate = new ManualResetEventSlim(false);
+            var platform = new FakePlatform
+            {
+                EnumerateGate = gate,
+                EnumerateGated = d => string.Equals(Path.GetFileName(d), "Langsam", StringComparison.OrdinalIgnoreCase),
+            };
+            string archive = _env.Folder("Archiv", "A - Brief - 240101.pdf", "B - Brief - 240102.pdf");
+            Directory.CreateDirectory(Path.Combine(archive, "Langsam"));
+            string archive2 = _env.Folder("Archiv2", "C - Brief - 240103.pdf");
+            Directory.CreateDirectory(Path.Combine(archive2, "Langsam"));
+            try
+            {
+                var (w, _) = Open(platform);
+                var (jw, _) = Edit(w, null);
+                jw.NameBox.Text = "Belege";
+                jw.InputBox.Text = _env.Folder("Scan");
+                jw.ArchiveBox.Text = archive;
+                Click(jw.SaveButton);
+                // Fortschritt: die Dateien der Wurzel sind gezählt, der Unterordner hängt
+                Pump.Until(() => jw.ReadPanel.IsVisible && jw.ReadText.Text == L.F("Archiv wird eingelesen … {0} Dateien", 2));
+                string dir = JobDir("Belege");
+
+                // noch einmal gespeichert (andere Wurzel): das erste Einlesen endet still, das neue zeigt seinen Fortschritt
+                jw.ArchiveBox.Text = archive2;
+                Click(jw.SaveButton);
+                Answer(WaitForConfirm(w, Summary), yes: true);
+                Pump.Until(() => jw.ReadText.Text == L.F("Archiv wird eingelesen … {0} Dateien", 1));
+                for (int i = 0; i < 20; i++) Pump.Until(() => true);
+                Assert.True(jw.ReadPanel.IsVisible);
+                Assert.DoesNotContain(L.T("Einlesen abgebrochen"), jw.StatusMessage);
+
+                // Einlesen abbrechen
+                Click(jw.CancelReadButton);
+                Pump.Until(() => jw.Idle);
+                Assert.False(jw.ReadPanel.IsVisible);
+                Assert.Contains(L.T("Einlesen abgebrochen – der nächste Lauf liest das Archiv ein."), jw.StatusMessage);
+                Assert.Null(ArchiveIndex.Load(dir));
+
+                // Schließen bricht ab
+                jw.ArchiveBox.Text = archive;
+                Click(jw.SaveButton);
+                Answer(WaitForConfirm(w, Summary), yes: true);
+                Pump.Until(() => jw.ReadPanel.IsVisible && jw.ReadText.Text == L.F("Archiv wird eingelesen … {0} Dateien", 2));
+                Close(w, jw);
+                Pump.Until(() => jw.Idle);
+                gate.Set();
+                for (int i = 0; i < 20; i++) Pump.Until(() => true);
+                Assert.Null(ArchiveIndex.Load(dir));
+                w.Close();
+            }
+            finally { gate.Set(); }
+        }
+
         /// <summary>Neue Archivwurzel: der Beispielbestand wird im Hintergrund neu eingelesen; Gelerntes bleibt (und wird im Fenster „Gelernt“ als andere Wurzel gezeigt).</summary>
         [AvaloniaFact]
         public void ArchiveRootChanged_Reindex_LearnedKept()
@@ -801,6 +1040,9 @@ namespace Aitri.Tests
             Assert.Contains("Stadtwerke Musterstadt (1)", sd.Rows[1]);
             Assert.Equal(0, sd.GroupList.SelectedIndex);
             Assert.Equal("Notar Beispiel", sd.ShortBox.Text);   // Vorschlag: die häufigste Schreibweise
+            // Schreibweisen zur Wahl, Einzahl und Mehrzahl richtig (M10)
+            Assert.Equal([L.F("{0} ({1})", "Notar Beispiel", Format.Counts(2, 0)), L.F("{0} ({1})", "Notar Beispiell", Format.Counts(1, 0))],
+                sd.SpellingBox.Items.Cast<string>().ToArray());
             sd.ShortBox.Text = "Notar B.";
             Click(sd.ApplyButton);
             Pump.Until(() => !dw.IsVisible);
@@ -810,7 +1052,7 @@ namespace Aitri.Tests
                 list.Entries.OrderBy(e => e.Long, StringComparer.Ordinal).ToArray());
             // im Archiv wird nichts umbenannt
             Assert.True(File.Exists(Path.Combine(archive, "Notar Beispiell - Kosten - 240401.pdf")));
-            Assert.Equal(L.F("{0} Absender in die Liste übernommen.", 3), jw.StatusMessage);
+            Assert.EndsWith(L.F("{0} Absender in die Liste übernommen.", 3), jw.StatusMessage);
             w.Close();
         }
 
@@ -944,6 +1186,62 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// M3: Lässt sich bei der Zieländerung die Datei eines Jobs nicht ändern (schreibgeschützt), geht es mit den übrigen weiter; die Meldung
+        /// nennt ihn. Seine Zustimmung im Tor ist trotzdem weg (der nächste Lauf sendet nichts), die Anbieteränderung gilt, und seine
+        /// Vorautorisierung deckt das neue Ziel nicht – das Job-Fenster sagt es.
+        /// </summary>
+        [AvaloniaFact]
+        public void ProviderTargetChanged_JobFileNotWritable_OthersContinue_Named()
+        {
+            var platform = new FakePlatform();
+            KiSettings ki = SeedKi(platform);
+            InboxJob a = SaveJob("Belege A", j =>
+            {
+                j.Schedule = new Schedule(ScheduleKind.EveryMinutes, 30);
+                Authorize(j, ki);
+            });
+            SaveJob("Belege C", j =>
+            {
+                j.Schedule = new Schedule(ScheduleKind.EveryMinutes, 30);
+                Authorize(j, ki);
+            });
+            string fileA = Path.Combine(_env.SettingsDir, JobStore.FolderName, "Belege A.json");
+            File.SetAttributes(fileA, FileAttributes.ReadOnly);
+            try
+            {
+                var (w, rt) = Open(platform);
+                w.Execute("app.settings");
+                SettingsWindow? s = null;
+                Pump.Until(() => (s = Overlays(w).Current as SettingsWindow) != null);
+                s!.KiProviderList.SelectedIndex = 0;
+                Click(s.KiEditButton);
+                var (_, d) = WaitForDialog<KiProviderDialog>(w);
+                d.UrlBox.Text = "https://proxy.example.com";
+                Pump.Until(() => true);
+                Click(d.OkButton);
+
+                Pump.Until(() => Load("Belege C").Preauth == null);
+                Pump.Until(() => MessageOf(w).Contains(L.F("Erlaubnis konnte nicht entzogen werden: {0}", "Belege A"), StringComparison.Ordinal));
+                Assert.Contains(L.F("Erlaubnis entzogen, Zeitplan und automatisches Ablegen aus: {0}", "Belege C"), MessageOf(w));
+                // die Anbieteränderung gilt trotzdem
+                Pump.Until(() => rt.Services.Ki!.Settings.Providers.Count == 1 && rt.Services.Ki.Settings.Providers[0].BaseUrl == "https://proxy.example.com");
+                InboxJob storedA = Load("Belege A");
+                Assert.NotNull(storedA.Preauth);
+                Assert.False(storedA.PreauthCovers(rt.Services.Ki!.Settings));
+                Assert.Equal(KiGateResult.Denied, rt.Services.Ki.Gate.Check(KiFeature.Inbox, storedA.Preauth!.Sends, false, a.Id.ToString("N")));
+                Assert.DoesNotContain(Consents(), c => c.JobId == a.Id.ToString("N"));
+
+                // im Job-Fenster: die Erlaubnis deckt die jetzigen Einstellungen nicht
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => Overlays(w).Current == null);
+                var (jw, _) = Edit(w, storedA);
+                Assert.Contains(L.T("Sie deckt die jetzigen Einstellungen nicht ab (z. B. anderer Anbieter, anderes Modell oder mehr Daten) – ohne erneute Bestätigung sendet der Job ohne Fenster nichts."), jw.PreauthText.Text);
+                w.Close();
+            }
+            finally { File.SetAttributes(fileA, FileAttributes.Normal); }
+        }
+
         // ---------- Tastatur ----------
 
         /// <summary>
@@ -982,11 +1280,12 @@ namespace Aitri.Tests
             w.KeyTextInput(archive);
             Pump.Until(() => jw.ArchiveBox.Text == archive);
 
-            // Alt+Z: Zeitplan, „alle N Minuten“ gewählt → Vorautorisierung: Alt+E (Kästchen), Alt+B (Bestätigen)
+            // Alt+Z: Zeitplan, ↓ wählt „alle N Minuten“ → Vorautorisierung: Alt+E (Kästchen), Alt+B (Bestätigen)
             Alt(w, Key.Z, PhysicalKey.Z, "z");
             Pump.Until(() => jw.ScheduleBox.IsFocused);
-            jw.ScheduleBox.SelectedIndex = 1;
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
             var (dw, pd) = WaitForDialog<PreauthDialog>(w);
+            Assert.Equal(1, jw.ScheduleBox.SelectedIndex);
             Pump.Until(() => pd.AcceptsInput);
             Assert.True(pd.CancelButton.IsFocused);   // Standard: Abbrechen
             Alt(dw, Key.E, PhysicalKey.E, "e");
@@ -994,8 +1293,8 @@ namespace Aitri.Tests
             Alt(dw, Key.B, PhysicalKey.B, "b");
             Pump.Until(() => !dw.IsVisible && jw.Draft.Preauth != null);
 
-            // Enter speichert (neuer Job: ohne Rückfrage), dann die Erstbefüllung: ↓, Leertaste wählt ab, Enter übernimmt
-            jw.NameBox.Focus();
+            // Alt+N zurück zum Namen, Enter speichert (neuer Job: ohne Rückfrage), dann die Erstbefüllung: ↓, Leertaste wählt ab, Enter übernimmt
+            Alt(w, Key.N, PhysicalKey.N, "n");
             Pump.Until(() => jw.NameBox.IsFocused);
             Press(w, Key.Enter, PhysicalKey.Enter);
             var (sw, sd) = WaitForDialog<SenderSeedDialog>(w);
@@ -1009,13 +1308,22 @@ namespace Aitri.Tests
             Pump.Until(() => !sw.IsVisible);
             Pump.Until(() => jw.Idle && new JobSenders(JobDir("Belege")).Load().Entries.Count == 1);
 
-            // Alt+B: Absenderliste; Zeile wählen, Kurzform ändern, Alt+F (Zusammenführen), Esc verwirft
+            // Alt+B: Absenderliste; Umschalt+Tab in die Liste, Pos1 wählt die erste Zeile (in die Felder), Tab Tab zur Kurzform, Strg+A und
+            // neu tippen, Alt+F (Zusammenführen), Esc verwirft
             Alt(w, Key.B, PhysicalKey.B, "b");
             var (lw, list) = WaitForDialog<SenderListDialog>(w);
-            list.EntryList.SelectedIndex = 0;
-            Pump.Until(() => list.ShortInput.Text?.Length > 0);
-            list.ShortInput.Text = "Notar B.";
-            list.ShortInput.Focus();
+            Pump.Until(() => list.LongInput.IsFocused);
+            Press(lw, Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Pump.Until(() => list.EntryList.IsKeyboardFocusWithin);
+            Press(lw, Key.Home, PhysicalKey.Home);
+            Pump.Until(() => list.EntryList.SelectedIndex == 0 && list.ShortInput.Text?.Length > 0);
+            Press(lw, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => list.LongInput.IsFocused);
+            Press(lw, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => list.ShortInput.IsFocused);
+            Press(lw, Key.A, PhysicalKey.A, RawInputModifiers.Control, "a");
+            lw.KeyTextInput("Notar B.");
+            Pump.Until(() => list.ShortInput.Text == "Notar B.");
             Alt(lw, Key.F, PhysicalKey.F, "f");
             Pump.Until(() => list.Lines[0].EndsWith("Notar B.", StringComparison.Ordinal));
             Press(lw, Key.Escape, PhysicalKey.Escape);
@@ -1029,8 +1337,10 @@ namespace Aitri.Tests
             Press(gw, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !gw.IsVisible);
 
-            // ungespeichert geändert, Esc: Rückfrage (Standard: zurück ins Fenster); dann verwerfen
-            jw.HintsBox.Text = "geändert";
+            // Alt+H: Hinweise tippen – ungespeichert geändert, Esc: Rückfrage (Standard: zurück ins Fenster); dann verwerfen
+            Alt(w, Key.H, PhysicalKey.H, "h");
+            Pump.Until(() => jw.HintsBox.IsFocused);
+            w.KeyTextInput("geändert");
             Pump.Until(() => jw.Dirty);
             Press(w, Key.Escape, PhysicalKey.Escape);
             ConfirmDialog discard = WaitForConfirm(w, L.T("Die Änderungen am Job sind nicht gespeichert."));
@@ -1044,10 +1354,14 @@ namespace Aitri.Tests
             w.Close();
         }
 
-        /// <summary>Zugriffstasten jedes Fensters dieser Aufgabe sind in beiden Sprachen eindeutig.</summary>
+        /// <summary>
+        /// Zugriffstasten jedes Fensters dieser Aufgabe sind in beiden Sprachen eindeutig – und jede, die es auf Deutsch gibt, gibt es auch auf
+        /// Englisch (M9: „Welche Absenderliste“ hatte englisch keine).
+        /// </summary>
         [AvaloniaFact]
         public void AccessKeys_Unique_InBothLanguages()
         {
+            var counts = new Dictionary<string, int>();
             foreach (string lang in new[] { "de", "en" })
             {
                 L.Init(lang);
@@ -1060,6 +1374,9 @@ namespace Aitri.Tests
                         .Where(t => t.Contains('_')).Select(t => char.ToUpperInvariant(t[t.IndexOf('_') + 1])).ToList();
                     Assert.True(keys.Count > 0, dialog.GetType().Name);
                     Assert.True(keys.Count == keys.Distinct().Count(), lang + " " + dialog.GetType().Name + ": " + string.Join(",", keys));
+                    string name = dialog.GetType().Name;
+                    if (lang == "de") counts[name] = keys.Count;
+                    else Assert.True(counts[name] == keys.Count, name + ": de " + counts[name] + ", en " + keys.Count);
                 }
             }
         }

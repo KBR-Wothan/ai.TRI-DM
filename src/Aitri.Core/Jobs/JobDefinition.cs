@@ -61,6 +61,32 @@ namespace Aitri
                 && (!n.Scheduled || p.Scheduled);
         }
 
+        /// <summary>
+        /// Schaltet aus, was ohne Fenster bzw. ohne Rückfrage läuft: Zeitplan (Minuten und Uhrzeit bleiben für ein späteres Einschalten) und
+        /// „Beim Öffnen prüfen“; ein Job mit automatischem Modus schaltet ihn mit aus (<see cref="InboxJob"/>). Die Vorautorisierung bleibt.
+        /// True, wenn sich etwas geändert hat.
+        /// </summary>
+        public virtual bool SwitchUnattendedOff()
+        {
+            Schedule s = Schedule ?? new Schedule(ScheduleKind.Off);
+            bool changed = s.Kind != ScheduleKind.Off || RunOnAppStart;
+            Schedule = s with { Kind = ScheduleKind.Off };
+            RunOnAppStart = false;
+            return changed;
+        }
+
+        /// <summary>
+        /// „Erlaubnis entziehen“ (Konzept 5.8) – die eine Regel für Job-Fenster, Zieländerung eines Anbieters und Belegeingang: Vorautorisierung
+        /// weg und alles aus, was ohne Fenster oder ohne Rückfrage läuft (<see cref="SwitchUnattendedOff"/>). Die Zustimmung im Tor nimmt der
+        /// Aufrufer zurück. True, wenn sich etwas geändert hat.
+        /// </summary>
+        public bool WithdrawPreauth()
+        {
+            bool changed = Preauth != null;
+            Preauth = null;
+            return SwitchUnattendedOff() | changed;
+        }
+
         /// <summary>Der eingerichtete Anbieter einer Route (nach Id); null ohne Route, ohne Anbieter-Id oder wenn es ihn nicht gibt.</summary>
         protected static KiProviderConfig? ProviderOf(KiSettings ki, KiRoute? route)
         {
