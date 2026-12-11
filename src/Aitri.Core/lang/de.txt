@@ -1238,3 +1238,59 @@
 1266	advapi32.dll
 1267	shlwapi.dll
 1268	Abschottung nicht möglich ({0})
+1269	Der Job hat keinen Eingangsordner.
+1270	nicht gelesen
+1271	Der Eingang ist zugleich als Transfer-, Fehler- oder Originale-Ordner eingestellt.
+1272	nicht lesbar
+1273	Die Datei hat sich während der Wartezeit geändert (wird noch geschrieben).
+1274	Die Datei ist noch in Benutzung (wird noch geschrieben).
+1275	Texterkennung fehlgeschlagen: {0}
+1276	fehlgeschlagen
+1277	{0} (Versuch {1} von {2}; die Datei bleibt im Eingang)
+1278	in den Transferordner
+1279	fortgesetzt
+1280	Ein früherer Lauf wurde abgebrochen, bevor das Original weggeräumt war.
+1281	in den Papierkorb
+1282	Das Original kam nicht in den Papierkorb ({0}) und liegt in {1}.
+1283	Kein Papierkorb: Das Original liegt in {0}.
+1284	aufgehoben
+1285	in den Fehlerordner
+1286	Begründung nicht geschrieben
+1287	Grund: {0}
+1288	Zeitpunkt: {0}
+1289	Job: {0}
+1290	kein PDF
+1291	beschädigt: {0}
+1292	beschädigt
+1293	kennwortgeschützt
+1294	enthält aktive Inhalte: {0}
+1295	enthält aktive Inhalte
+1296	zu groß für den Belegeingang
+1297	bereits verarbeitet am {0} als {1}
+1298	Vermerk entfernt
+1299	Ein früherer Lauf wurde abgebrochen; der Scan ist weder im Eingang noch im Transfer.
+1300	nicht abgeschlossen
+1301	nicht in den Papierkorb
+1302	älter als {0} Tage
+1303	vorgemerkt
+1304	Kein Papierkorb: wird erst nach Rückfrage im Fenster gelöscht.
+1305	nicht vorgemerkt
+1306	neu im Transferordner
+1307	Inhalt geändert
+1308	Eintrag entfernt
+1309	Die Datei ist nicht mehr im Transferordner.
+1310	bisheriger Ordner leer – entfällt
+1311	Pfad ist zu kurz
+1312	Die Kopie stimmt nicht mit dem Original überein.
+1313	{0} ist kein Ordner.
+1314	angelegt
+1315	Eingang
+1316	Prüfung
+1317	Texterkennung
+1318	Transfer
+1319	Original
+1320	Originale
+1321	Abgleich
+1322	Datei
+1323	wartet
+1324	Die beschädigte Datei {0} ließ sich nicht sichern.
