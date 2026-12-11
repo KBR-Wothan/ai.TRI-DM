@@ -57,7 +57,7 @@ namespace Aitri.Inbox
     /// und lässt die Schalter aus (R23).</item>
     /// <item><b>Speichern</b> (JobWindow.Save.cs): prüft Pflichtfelder und Ordner (<see cref="JobChanges.Validate"/>), löst Netzlaufwerke in
     /// UNC-Pfade auf, prüft den Namen, nennt die Folgen (<see cref="JobChanges.Describe"/>) und fragt bei Ordnern mit Dateien „verschieben“
-    /// (Warteschlange) oder „liegen lassen“ (bisheriger Ordner); danach Autostart, bei neuer Archivwurzel Neu-Einlesen im Hintergrund und bei
+    /// (Warteschlange) oder „liegen lassen“ – beide vermerken den bisherigen Ordner, wenn frei (R37); danach Autostart, bei neuer Archivwurzel Neu-Einlesen im Hintergrund und bei
     /// einem neuen Job die Absender-Erstbefüllung (<see cref="SenderSeedDialog"/>).</item>
     /// </list>
     /// Nach dem Speichern bleibt das Fenster offen; Absenderliste und Gelerntes gibt es, sobald der Job gespeichert ist. Esc bzw. „Schließen“

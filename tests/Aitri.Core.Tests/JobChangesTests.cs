@@ -140,6 +140,44 @@ namespace Aitri.Core.Tests
             Assert.False(JobChanges.KeepOld(before, after, new JobChange("x", null, null), names));
         }
 
+        /// <summary>
+        /// Ruling R37: „Verschieben“ vermerkt den bisherigen Ordner ebenso wie „liegen lassen“, wenn für seine Rolle kein anderer vermerkt ist –
+        /// was der Auftrag nicht verschiebt (Konflikt, Fehler, Abbruch), arbeitet der Job dort weiter ab; leer geworden vergisst ihn der Lauf. Ist
+        /// schon ein anderer vermerkt, bleibt der Vermerk, und es wird nur verschoben (liegen lassen geht dann nicht). Die Meldung sagt, was gilt.
+        /// </summary>
+        [Fact]
+        public void Decide_MoveAlsoNotesOldFolder_OnlyWhenFree()
+        {
+            StringComparer names = StringComparer.OrdinalIgnoreCase;
+            InboxJob before = Job();
+            InboxJob after = Copy(before);
+            after.InputDir = @"D:\Neu";
+            JobChange input = Assert.Single(JobChanges.Describe(before, after, Fs(), new KiSettings()), c => c.OldDir == @"D:\Scan");
+
+            // verschieben, Platz frei: vermerkt
+            InboxJob move = Copy(after);
+            Assert.Equal(input.Message + " " + L.F("Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.", @"D:\Neu"),
+                JobChanges.Decide(before, move, input, move: true, names));
+            Assert.Equal(@"D:\Scan", move.Legacy.Input);
+
+            // liegen lassen, Platz frei: vermerkt
+            InboxJob keep = Copy(after);
+            Assert.Equal(input.Message + " " + L.T("Die Dateien bleiben dort; der Job arbeitet sie weiter ab."), JobChanges.Decide(before, keep, input, move: false, names));
+            Assert.Equal(@"D:\Scan", keep.Legacy.Input);
+
+            // schon ein anderer bisheriger Eingang vermerkt: verschieben lässt ihn stehen, liegen lassen geht nicht
+            InboxJob taken = Copy(before);
+            taken.Legacy.Input = @"D:\GanzAlt";
+            InboxJob takenMove = Copy(taken);
+            takenMove.InputDir = @"D:\Neu";
+            Assert.Equal(input.Message + " " + L.F("Die Dateien werden nach „{0}“ verschoben.", @"D:\Neu"), JobChanges.Decide(taken, takenMove, input, move: true, names));
+            Assert.Equal(@"D:\GanzAlt", takenMove.Legacy.Input);
+            InboxJob takenKeep = Copy(taken);
+            takenKeep.InputDir = @"D:\Neu";
+            Assert.Null(JobChanges.Decide(taken, takenKeep, input, move: false, names));
+            Assert.Equal(@"D:\GanzAlt", takenKeep.Legacy.Input);
+        }
+
         [Fact]
         public void Validate_RequiredAndNestedFolders()
         {

@@ -8,14 +8,15 @@ namespace Aitri
     /// <summary>
     /// Eine Folge des Speicherns eines Jobs (Konzept 5.1, Hauptkonzept 5.6), übersetzt. <see cref="OldDir"/> gesetzt: im bisherigen Ordner
     /// (Eingang, Transfer, Fehler, Originale) liegen noch Dateien – das Job-Fenster fragt „verschieben“ (nach <see cref="NewDir"/>) oder „liegen
-    /// lassen“ (<see cref="JobChanges.KeepOld"/>, der Job arbeitet sie weiter ab).
+    /// lassen“ (<see cref="JobChanges.Decide"/>: beide vermerken den bisherigen Ordner, der Job arbeitet dort Verbliebenes weiter ab).
     /// </summary>
     public sealed record JobChange(string Message, string? OldDir, string? NewDir);
 
     /// <summary>
     /// Was eine Änderung an einem Job mit Vorhandenem macht (Konzept 5.1 „Folgen für Vorhandenes“) und ob die Ordner zusammenpassen – für die
     /// Meldung und die Prüfung beim Speichern im Job-Fenster. Bereits abgelegte Dateien werden nie nachträglich umbenannt oder verschoben;
-    /// Vorschläge in der Vorschlagsliste bleiben und werden markiert; Dateien in bisherigen Ordnern werden verschoben oder liegen gelassen;
+    /// Vorschläge in der Vorschlagsliste bleiben und werden markiert; Dateien in bisherigen Ordnern werden verschoben oder liegen gelassen –
+    /// der bisherige Ordner bleibt in beiden Fällen vermerkt, bis er leer ist (wenn für seine Rolle nicht schon ein anderer vermerkt ist);
     /// eine neue Archivwurzel wird neu eingelesen, Gelerntes bleibt. <see cref="Describe"/> liest die bisherigen Ordner (nicht auf dem
     /// UI-Thread), alles andere ist reine Textarbeit.
     /// </summary>
@@ -113,10 +114,29 @@ namespace Aitri
         }
 
         /// <summary>
-        /// „Liegen lassen“ für eine Folge mit <see cref="JobChange.OldDir"/>: vermerkt den bisherigen Ordner seiner Rolle in
-        /// <see cref="InboxJob.Legacy"/> von <paramref name="after"/>, damit der Job die Dateien dort weiter abarbeitet. False, wenn für diese
-        /// Rolle schon ein anderer bisheriger Ordner vermerkt ist (er würde sonst vergessen) – dann geht nur „verschieben“ – oder die Folge zu
-        /// keiner Rolle gehört.
+        /// Setzt die Wahl zu einer Folge mit <see cref="JobChange.OldDir"/> um und liefert den Satz für die Meldung der Folgen (Folge + Wahl).
+        /// Beide Wahlen vermerken den bisherigen Ordner in <see cref="InboxJob.Legacy"/> von <paramref name="after"/>, wenn für seine Rolle kein
+        /// anderer vermerkt ist (<see cref="KeepOld"/>): „liegen lassen“, damit der Job die Dateien dort weiter abarbeitet; „verschieben“
+        /// (<paramref name="move"/>, Auftrag in der Warteschlange) ebenso (Ruling R37) – was der Auftrag nicht verschiebt (Konflikt, Fehler,
+        /// Abbruch), arbeitet der Job dort weiter ab, und ist der Ordner leer, vergisst ihn der nächste Lauf. Ist schon ein anderer vermerkt,
+        /// bleibt dieser Vermerk: dann wird nur verschoben, und „liegen lassen“ geht nicht (null, nichts geändert).
+        /// </summary>
+        public static string? Decide(InboxJob before, InboxJob after, JobChange change, bool move, StringComparer names)
+        {
+            ArgumentNullException.ThrowIfNull(change);
+            bool noted = KeepOld(before, after, change, names);
+            if (move)
+                return change.Message + " " + (noted
+                    ? L.F("Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.", change.NewDir ?? "")
+                    : L.F("Die Dateien werden nach „{0}“ verschoben.", change.NewDir ?? ""));
+            return noted ? change.Message + " " + L.T("Die Dateien bleiben dort; der Job arbeitet sie weiter ab.") : null;
+        }
+
+        /// <summary>
+        /// Vermerkt für eine Folge mit <see cref="JobChange.OldDir"/> den bisherigen Ordner seiner Rolle in <see cref="InboxJob.Legacy"/> von
+        /// <paramref name="after"/>, damit der Job die Dateien dort weiter abarbeitet (für „liegen lassen“ und „verschieben“, <see cref="Decide"/>).
+        /// False, wenn für diese Rolle schon ein anderer bisheriger Ordner vermerkt ist (er würde sonst vergessen) – dann geht nur „verschieben“
+        /// – oder die Folge zu keiner Rolle gehört.
         /// </summary>
         public static bool KeepOld(InboxJob before, InboxJob after, JobChange change, StringComparer names)
         {

@@ -1333,3 +1333,4 @@
 1702	Spelling as short form
 1703	_Apply
 1704	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
+1705	The files are moved to “{0}”; anything left behind (conflict, error, cancel) is still processed by the job in the previous folder until it is empty.
