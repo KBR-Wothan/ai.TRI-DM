@@ -81,7 +81,7 @@ namespace Aitri.Tests
 
             Click(s.KeyMapButton);
             var keys = WaitForOverlay<KeyMapWindow>(w);
-            Assert.True(s.IsClosed);                  // das neue Überlagerung ersetzt die Einstellungen
+            Assert.True(s.IsClosed);                  // die neue Überlagerung ersetzt die Einstellungen
             Assert.True(s.WasDisplaced);
             Press(w, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => keys.IsClosed);
