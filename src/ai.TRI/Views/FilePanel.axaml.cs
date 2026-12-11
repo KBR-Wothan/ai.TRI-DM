@@ -156,6 +156,7 @@ namespace Aitri.Views
         public void ApplySettings(AppSettings settings)
         {
             List.Compact = settings.Compact;
+            List.MarkStyle = settings.Mark;
             if (settings.FontSize is > 4 and < 100)
             {
                 List.FontSize = settings.FontSize;

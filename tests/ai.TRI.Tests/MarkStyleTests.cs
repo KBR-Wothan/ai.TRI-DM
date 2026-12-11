@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aitri.Controls;
+using Aitri.Dialogs;
+using Aitri.Views;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Xunit;
+
+namespace Aitri.Tests
+{
+    /// <summary>Markierung in Akzentfarbe mit Häkchen (B6): Vorgabe Akzent, „Rot mit Häkchen“ wählbar, Häkchen-Spalte immer reserviert, Cursorzeile bleibt lesbar.</summary>
+    public class MarkStyleTests
+    {
+        static (MainWindow, AppRuntime) Open(TestEnv env, string left, string right)
+        {
+            env.Session(left, right);
+            var rt = env.Start();
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Loaded(rt);
+            return (w, rt);
+        }
+
+        static void Press(Window w, Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None, string? text = null)
+        {
+            w.KeyPress(key, mods, physical, text);
+            w.KeyRelease(key, mods, physical, text);
+            Pump.Until(() => true);
+        }
+
+        static FileListControl ListOf(Window w, string panel) => w.FindControl<FilePanel>(panel)!.FindControl<FileListControl>("List")!;
+
+        static string Names3(TestEnv env) => env.Folder("a", "eins.txt", "zwei.txt", "drei.txt");
+
+        /// <summary>Zeichnet die Liste neu und wartet darauf.</summary>
+        static void Redraw(FileListControl list)
+        {
+            int n = list.RenderCount;
+            list.InvalidateVisual();
+            Pump.Until(() => list.RenderCount > n);
+        }
+
+        static Color ColorOf(IBrush? b) => Assert.IsAssignableFrom<ISolidColorBrush>(b).Color;
+
+        static ISolidColorBrush BrushResource(StyledElement e, string key, ThemeVariant theme)
+        {
+            Assert.True(e.TryFindResource(key, theme, out object? value), key);
+            return Assert.IsAssignableFrom<ISolidColorBrush>(value);
+        }
+
+        static Color Over(Color top, double alpha, Color bottom)
+        {
+            byte Mix(byte t, byte b) => (byte)Math.Round(t * alpha + b * (1 - alpha));
+            return Color.FromRgb(Mix(top.R, bottom.R), Mix(top.G, bottom.G), Mix(top.B, bottom.B));
+        }
+
+        static double Contrast(Color a, Color b)
+        {
+            static double Lin(byte v) { double c = v / 255.0; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
+            static double Lum(Color c) => 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B);
+            double la = Lum(a), lb = Lum(b);
+            return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+        }
+
+        /// <summary>Eine Datei (nicht "..") der linken Liste.</summary>
+        static FileItem FileAt(AppRuntime rt, int n) => rt.Ws.Left.Active.View.Visible.Where(i => !i.IsParent).ElementAt(n);
+
+        [AvaloniaFact]
+        public void MarkStyle_Accent_MarkedRowNotRed()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            Assert.Equal(MarkStyle.Accent, list.MarkStyle);
+            FileItem item = FileAt(rt, 1), plain = FileAt(rt, 2);
+            item.Marked = true;
+            Redraw(list);
+
+            Assert.Equal(1, list.ChecksRendered);
+            Color text = ColorOf(list.RowTextBrush(item));
+            Assert.NotEqual(ColorOf(list.MarkedForeground), text);                // nicht rot
+            Assert.Equal(ColorOf(list.Foreground), text);                          // normale Vordergrundfarbe
+            Assert.Equal(ColorOf(list.RowTextBrush(plain)), text);
+            Assert.Equal(ColorOf(list.MarkAccentForeground), ColorOf(list.LastCheckBrush));   // Häkchen in der Akzentfarbe
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void MarkStyle_Red_KeepsRedText()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            list.MarkStyle = MarkStyle.Red;
+            FileItem item = FileAt(rt, 1);
+            item.Marked = true;
+            Redraw(list);
+
+            Assert.Equal(1, list.ChecksRendered);
+            Assert.Equal(ColorOf(list.MarkedForeground), ColorOf(list.RowTextBrush(item)));
+            Assert.Equal(ColorOf(list.MarkedForeground), ColorOf(list.LastCheckBrush));       // Häkchen ebenfalls rot
+            Assert.Equal(BrushResource(w, "AitriMarkedForeground", w.ActualThemeVariant).Color, ColorOf(list.MarkedForeground));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void Marking_DoesNotShiftNameText()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            foreach (MarkStyle style in new[] { MarkStyle.Accent, MarkStyle.Red })
+            {
+                list.MarkStyle = style;
+                FileItem item = FileAt(rt, 0);
+                item.Marked = false;
+                list.NameTextX = new Dictionary<FileItem, double>();
+                Redraw(list);
+                Assert.Equal(0, list.ChecksRendered);
+                double before = list.NameTextX[item];
+
+                item.Marked = true;
+                Redraw(list);
+                Assert.Equal(1, list.ChecksRendered);
+                Assert.Equal(before, list.NameTextX[item]);                        // die 14 px sind immer reserviert
+                // und liegen im Namensfeld: der Name beginnt hinter Rand, Häkchenspalte, Symbol
+                Assert.Equal(6 + 14 + 16 + 4, before);
+                item.Marked = false;
+            }
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void MarkedCursorRow_CheckStillVisible_LightAndDark()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            var view = rt.Ws.Left.Active.View;
+            FileItem item = FileAt(rt, 1);
+            view.Cursor = view.Visible.ToList().IndexOf(item);
+            item.Marked = true;
+            try
+            {
+                foreach (ThemeMode mode in new[] { ThemeMode.Light, ThemeMode.Dark })
+                {
+                    App.ApplyTheme(mode);
+                    ThemeVariant theme = mode == ThemeMode.Light ? ThemeVariant.Light : ThemeVariant.Dark;
+                    Pump.Until(() => w.ActualThemeVariant == theme);
+                    Redraw(list);
+                    Pump.Until(() => list.ChecksRendered == 1);
+
+                    // das Häkchen wird nach Cursor und Zeilengrund gezeichnet (Zeichenreihenfolge in Render); gegen die Cursorzeile mit Markierung mindestens 2,5:1 (wie der Rahmen der inaktiven Cursorzeile), gegen den Panelgrund 3:1
+                    ISolidColorBrush check = BrushResource(w, "AitriMarkAccentForeground", theme);
+                    ISolidColorBrush tint = BrushResource(w, "AitriMarkAccentBackground", theme);
+                    Color cursorBg = BrushResource(w, "AitriCursorBackground", theme).Color;
+                    Assert.Equal(check.Color, ColorOf(list.LastCheckBrush));
+                    Assert.NotEqual(default, tint.Color);
+                    Assert.Equal(mode == ThemeMode.Light ? 0.22 : 0.35, tint.Opacity, 3);
+                    Color underCheck = Over(tint.Color, tint.Opacity, cursorBg);   // Cursorgrund, darüber der Zeilengrund
+                    Assert.NotEqual(cursorBg, underCheck);                         // Markierung ist auf der Cursorzeile zu sehen
+                    Assert.True(Contrast(check.Color, underCheck) >= 2.5, $"{mode}: Häkchen auf Cursor+Markierung {Contrast(check.Color, underCheck):0.00}");
+                    Assert.True(Contrast(check.Color, BrushResource(w, "AitriPanelBackground", theme).Color) >= 3.0, $"{mode}: Häkchen auf Panelgrund");
+                }
+            }
+            finally { App.ApplyTheme(ThemeMode.System); }
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void Settings_MarkStyle_ChangeAppliesImmediately()
+        {
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            Assert.Equal(MarkStyle.Accent, rt.Services.Settings.Mark);
+            Press(w, Key.OemComma, PhysicalKey.Comma, RawInputModifiers.Control);   // Strg+, (app.settings)
+            w.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            SettingsWindow? s = null;
+            Pump.Until(() => (s = w.FindControl<OverlayHost>("Overlays")!.Current as SettingsWindow) != null);
+            Pump.Until(() => s!.SearchBox.IsFocused);
+            Assert.Equal(0, s!.MarkBox.SelectedIndex);
+            Assert.Contains("mark", s.VisibleOptions);
+
+            // per Tastatur: Alt+M (Zugriffstaste „_Markierung“), ↓ wählt „Rot mit Häkchen“
+            Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Alt, "m");
+            Pump.Until(() => s.MarkBox.IsFocused);
+            Press(w, Key.Down, PhysicalKey.ArrowDown);
+            Pump.Until(() => rt.Services.Settings.Mark == MarkStyle.Red);
+            Pump.Until(() => ListOf(w, "LeftPanel").MarkStyle == MarkStyle.Red && ListOf(w, "RightPanel").MarkStyle == MarkStyle.Red);
+            Pump.Until(() => env.Peek<AppSettings>(SettingsStore.SettingsFile).Mark == MarkStyle.Red);   // und ist gleich gespeichert
+
+            // sofort sichtbar: eine markierte Zeile ist jetzt rot
+            var list = ListOf(w, "LeftPanel");
+            FileItem item = FileAt(rt, 0);
+            item.Marked = true;
+            Redraw(list);
+            Assert.Equal(ColorOf(list.MarkedForeground), ColorOf(list.RowTextBrush(item)));
+
+            s.MarkBox.SelectedIndex = 0;
+            Pump.Until(() => rt.Services.Settings.Mark == MarkStyle.Accent && list.MarkStyle == MarkStyle.Accent);
+            Redraw(list);
+            Assert.NotEqual(ColorOf(list.MarkedForeground), ColorOf(list.RowTextBrush(item)));
+            w.Close();
+        }
+    }
+}

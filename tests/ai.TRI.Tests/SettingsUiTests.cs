@@ -157,7 +157,7 @@ namespace Aitri.Tests
 
             // der Name der Gruppe zeigt alle ihre Optionen, die Unterüberschrift der Kopier-Vorgaben zählt mit
             s.SearchBox.Text = "aussehen";
-            Pump.Until(() => s.VisibleOptions.SequenceEqual(new[] { "theme", "font", "fontSize", "compact" }));
+            Pump.Until(() => s.VisibleOptions.SequenceEqual(new[] { "theme", "font", "fontSize", "mark", "compact" }));
             s.SearchBox.Text = "kopieren";
             Pump.Until(() => s.VisibleOptions.SequenceEqual(new[] { "copyVerify", "copyKeepTimes", "copyKeepAttributes", "copyOnlyNewer" }));
 

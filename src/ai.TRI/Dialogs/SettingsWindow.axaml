@@ -43,6 +43,10 @@
               <NumericUpDown x:Name="SizeBox" Grid.Column="1" HorizontalAlignment="Left" Width="140"
                              Minimum="6" Maximum="40" Increment="1" FormatString="0" />
             </Grid>
+            <Grid x:Name="MarkRow" ColumnDefinitions="220,*">
+              <Label x:Name="MarkLabel" Content="{l:Tr '_Markierung'}" />
+              <ComboBox x:Name="MarkBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
             <CheckBox x:Name="CompactBox" Content="{l:Tr '_Kompakte Zeilen'}" />
           </StackPanel>
 

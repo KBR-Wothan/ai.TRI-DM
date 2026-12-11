@@ -840,3 +840,6 @@
 1200	The tab is no longer active.
 1201	{0} · {1} of {2} visible
 1202	Clear filter (Esc)
+1204	Accent colour with check mark
+1205	Red with check mark
+1206	Mar_king

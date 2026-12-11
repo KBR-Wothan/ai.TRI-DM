@@ -192,6 +192,24 @@ namespace Aitri.Core.Tests
             Assert.Equal(ThemeMode.Dark, back.Theme);
         }
 
+        /// <summary>Markierung (B6): Vorgabe Akzentfarbe; der Wert wird als Text gespeichert; eine alte Datei ohne das Feld ergibt Akzent.</summary>
+        [Fact]
+        public void Settings_MarkStyle_DefaultAccent_RoundTrips()
+        {
+            Assert.Equal(MarkStyle.Accent, new AppSettings().Mark);
+            string dir = Sub("cfg");
+            var s = new SettingsStore(Place(dir));
+            s.Save("settings.json", new AppSettings { Mark = MarkStyle.Red });
+            Assert.Contains("\"Mark\": \"Red\"", File.ReadAllText(Path.Combine(dir, "settings.json")));
+            Assert.Equal(MarkStyle.Red, s.Load<AppSettings>("settings.json").Mark);
+            Assert.Equal(MarkStyle.Red, new AppSettings { Mark = MarkStyle.Red }.Clone().Mark);
+
+            File.WriteAllText(Path.Combine(dir, "settings.json"), "{ \"FontSize\": 15, \"Theme\": \"Dark\" }");   // Fassung vor 0.3.1
+            var old = new SettingsStore(Place(dir)).Load<AppSettings>("settings.json");
+            Assert.Equal(15, old.FontSize);
+            Assert.Equal(MarkStyle.Accent, old.Mark);
+        }
+
         [Fact]
         public void Save_Failure_LeavesNoTmpAndKeepsNothingBroken()
         {

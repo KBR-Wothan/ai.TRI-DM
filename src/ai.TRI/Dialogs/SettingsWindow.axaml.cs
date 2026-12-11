@@ -31,7 +31,7 @@ namespace Aitri.Dialogs
 
     /// <summary>
     /// Einstellungsfenster (Strg+,) als Überlagerung oben in der Fenstermitte: Suchfeld (filtert die Optionen nach Name; der Name der Gruppe
-    /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, kompakte Zeilen), Sprache, Dateien
+    /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, Markierung, kompakte Zeilen), Sprache, Dateien
     /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
     /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
     /// Funktionen, Monatslimit, Verbrauch) und Speicherort (Ordner, portabel oder APPDATA,
@@ -66,6 +66,7 @@ namespace Aitri.Dialogs
             ThemeLabel.Target = ThemeBox;
             FontLabel.Target = FontBox;
             SizeLabel.Target = SizeBox;
+            MarkLabel.Target = MarkBox;
             LanguageLabel.Target = LanguageBox;
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
@@ -77,6 +78,7 @@ namespace Aitri.Dialogs
                 new("theme", ThemeRow, ThemeLabel, ThemeBox, AppearanceGroup),
                 new("font", FontRow, FontLabel, FontBox, AppearanceGroup),
                 new("fontSize", SizeRow, SizeLabel, SizeBox, AppearanceGroup),
+                new("mark", MarkRow, MarkLabel, MarkBox, AppearanceGroup),
                 new("compact", CompactBox, CompactBox, CompactBox, AppearanceGroup),
                 new("language", LanguageRow, LanguageLabel, LanguageBox, LanguageGroup),
                 new("hidden", HiddenBox, HiddenBox, HiddenBox, FilesGroup),
@@ -108,6 +110,10 @@ namespace Aitri.Dialogs
             SizeBox.ValueChanged += (_, _) =>
             {
                 if (SizeBox.Value is decimal v) Apply(SettingsEffect.List, () => _s.FontSize = (double)v);
+            };
+            MarkBox.SelectionChanged += (_, _) =>
+            {
+                if (MarkBox.SelectedIndex is >= 0 and <= 1) Apply(SettingsEffect.List, () => _s.Mark = (MarkStyle)MarkBox.SelectedIndex);
             };
             CompactBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.List, () => _s.Compact = CompactBox.IsChecked == true);
             LanguageBox.SelectionChanged += (_, _) => OnLanguageChosen();
@@ -220,6 +226,8 @@ namespace Aitri.Dialogs
             {
                 ThemeBox.ItemsSource = new[] { L.T("Wie das System"), L.T("Hell"), L.T("Dunkel") };
                 ThemeBox.SelectedIndex = Math.Clamp((int)_s.Theme, 0, 2);
+                MarkBox.ItemsSource = new[] { L.T("Akzentfarbe mit Häkchen"), L.T("Rot mit Häkchen") };
+                MarkBox.SelectedIndex = Math.Clamp((int)_s.Mark, 0, 1);
                 FontBox.ItemsSource = new[] { L.T("(Standard)") }.Concat(_fonts).ToList();
                 int font = _s.FontFamily.Length == 0 ? -1 : _fonts.FindIndex(f => string.Equals(f, _s.FontFamily, StringComparison.OrdinalIgnoreCase));
                 FontBox.SelectedIndex = font + 1;
