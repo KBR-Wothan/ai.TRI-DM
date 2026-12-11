@@ -128,8 +128,15 @@ namespace Aitri.Core.Tests
         public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes) => throw new NotSupportedException();
         public long FreeSpace(string dir) => -1;
         public bool SameVolume(string a, string b) => true;
-        public bool IsNetwork(string path) => false;
-        public IReadOnlyList<DriveEntry> Drives() => Array.Empty<DriveEntry>();
+        public bool IsInUse(string path) => false;
+        /// <summary>Gesetzt: entscheidet <see cref="IsNetwork"/> (sonst nie Netz).</summary>
+        public Func<string, bool>? NetworkTest { get; set; }
+
+        /// <summary>Die Laufwerke für <see cref="Drives"/> (sonst keine).</summary>
+        public IReadOnlyList<DriveEntry> DriveList { get; set; } = Array.Empty<DriveEntry>();
+
+        public bool IsNetwork(string path) => NetworkTest?.Invoke(path) ?? false;
+        public IReadOnlyList<DriveEntry> Drives() => DriveList;
         public string? ValidateName(string name) => null;
     }
 
@@ -181,6 +188,8 @@ namespace Aitri.Core.Tests
         public bool EditWithDefault(string path) => throw new NotSupportedException();
         public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
         public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
+        /// <summary>Nur die Liste des Kerns (kein System, das mehr Typen kennt).</summary>
+        public bool IsDangerousType(string path) => ViewCommands.IsActiveType(path);
         public byte[]? IconPng(string path, bool isDir, int size) => null;
         public IReadOnlyList<string> WhoLocks(string path) => Array.Empty<string>();
     }
@@ -194,6 +203,34 @@ namespace Aitri.Core.Tests
         public IShell Shell => _shell;
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
+    }
+
+    /// <summary>
+    /// Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry). <see cref="ValueOf"/>: der gespeicherte
+    /// Befehl eines Eintrags; <see cref="Writes"/>: wie oft <see cref="SetAutostart"/> gerufen wurde.
+    /// </summary>
+    public sealed class MemorySystemIntegration : ISystemIntegration
+    {
+        readonly Dictionary<string, string> _autostart = new(StringComparer.Ordinal);
+        int _writes;
+        public string ToUncPath(string path) => path;
+        public bool GetAutostart(string entryName) { lock (_autostart) return _autostart.ContainsKey(entryName); }
+        public void SetAutostart(string entryName, string? commandLine)
+        {
+            lock (_autostart)
+            {
+                _writes++;
+                if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine;
+            }
+        }
+        public string? ValueOf(string entryName) { lock (_autostart) return _autostart.GetValueOrDefault(entryName); }
+        public int Writes { get { lock (_autostart) return _writes; } }
+        public void AttachParentConsole() { }
+
+        /// <summary>Gestartete Programme mit Argumenten (es startet nichts).</summary>
+        public List<(string Program, IReadOnlyList<string> Arguments)> Started { get; } = new();
+        public void StartProgram(string program, IReadOnlyList<string> arguments) { lock (Started) Started.Add((program, arguments.ToList())); }
     }
 
     /// <summary>Kerntests starten keine Hilfsprogramme.</summary>
@@ -201,6 +238,8 @@ namespace Aitri.Core.Tests
     {
         public ILimitedProcess Start(string program, IReadOnlyList<string> arguments, ProcessLimits limits)
             => throw new NotSupportedException("Kerntests starten keine Hilfsprogramme.");
+
+        public string CreateWorkDir() => throw new NotSupportedException("Kerntests legen keine Arbeitsordner für Hilfsprogramme an.");
     }
 
     /// <summary>Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat).</summary>

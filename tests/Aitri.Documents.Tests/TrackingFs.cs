@@ -34,6 +34,7 @@ namespace Aitri.Documents.Tests
         public bool IsSameFile(string a, string b) => _inner.IsSameFile(a, b);
         public long FreeSpace(string dir) => _inner.FreeSpace(dir);
         public bool SameVolume(string a, string b) => _inner.SameVolume(a, b);
+        public bool IsInUse(string path) => _inner.IsInUse(path);
         public bool IsNetwork(string path) => _inner.IsNetwork(path);
         public IReadOnlyList<DriveEntry> Drives() => _inner.Drives();
         public string? ValidateName(string name) => _inner.ValidateName(name);

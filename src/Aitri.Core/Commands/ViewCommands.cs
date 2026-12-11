@@ -9,8 +9,8 @@ namespace Aitri
     /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
     /// den Dateien des Panels zum Blättern). <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
     /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems; kennt der Typ
-    /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IsActiveType"/>), die so
-    /// gestartet würden: dann nur eine Meldung.
+    /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IShell.IsDangerousType"/>:
+    /// <see cref="IsActiveType"/> und was das System dafür hält), die so gestartet würden: dann nur eine Meldung.
     /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus.
     /// Programme starten nicht auf dem UI-Thread (ein Netzlaufwerk kann hängen); startet eins nicht, erscheint eine Fehlermeldung.
     /// Auf einem Ordner öffnet F3 nichts und sagt das.
@@ -86,8 +86,9 @@ namespace Aitri
             try
             {
                 if (await Task.Run(() => shell.EditWithDefault(path))) return;
-                // der Typ kennt kein „Bearbeiten“: eine ausführbare Datei zu „öffnen“ hieße, sie zu starten (R40)
-                if (IsActiveType(name))
+                // der Typ kennt kein „Bearbeiten“: eine ausführbare Datei zu „öffnen“ hieße, sie zu starten (R40) – was gefährlich ist, sagt die
+                // Shell (Liste des Kerns und des Systems; das System fragt die Registry, daher nicht auf dem UI-Thread)
+                if (await Task.Run(() => shell.IsDangerousType(path)))
                 {
                     c.Ui.Notify(L.T("Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet."));
                     return;
@@ -101,25 +102,36 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Ausführbare oder aktive Dateitypen (Ruling R40): „Öffnen“ startet sie (Programme, Installationspakete, Skripte, Verknüpfungen,
-        /// Registrierungsdateien …). Für sie fällt F4 nie auf „Öffnen“ zurück. Groß-/Kleinschreibung zählt nicht.
+        /// Ausführbare oder aktive Dateitypen (Ruling R40, gehärtet in Task 6a): „Öffnen“ startet sie (Programme, Installationspakete,
+        /// Skripte, Verknüpfungen, Registrierungsdateien, Konsolen …), auch die Typen von macOS (Programmpakete, Installer, Abbilder, Skripte,
+        /// Automator-Abläufe). Für sie fällt F4 nie auf „Öffnen“ zurück. Groß-/Kleinschreibung zählt nicht. Die Shell der Plattform ergänzt,
+        /// was das System selbst für gefährlich hält (<see cref="IShell.IsDangerousType"/>).
         /// </summary>
         static readonly HashSet<string> ActiveTypes = new(StringComparer.OrdinalIgnoreCase)
         {
             @"exe", @"msi", @"msp", @"com", @"scr", @"pif", @"bat", @"cmd", @"ps1", @"psm1", @"vbs", @"vbe", @"js", @"jse", @"wsf", @"wsh",
             @"ws", @"hta", @"cpl", @"msc", @"lnk", @"url", @"appref-ms", @"application", @"reg", @"jar", @"gadget", @"chm", @"diagcab",
             @"settingcontent-ms", @"appx", @"appxbundle", @"msix", @"msixbundle", @"py", @"pyw", @"pyz", @"pyzw", @"pyc", @"sh",
+            // macOS
+            @"app", @"command", @"pkg", @"dmg", @"tool", @"workflow",
         };
 
+        /// <summary>Gehört der Name zu einem ausführbaren bzw. aktiven Typ der Liste? Es zählt die Endung nach <see cref="TypeExtension"/>.</summary>
+        public static bool IsActiveType(string name)
+        {
+            string extension = TypeExtension(name);
+            return extension.Length > 1 && ActiveTypes.Contains(extension.Substring(1));
+        }
+
         /// <summary>
-        /// Gehört der Name zu einem ausführbaren bzw. aktiven Typ? Es zählt, was Windows als Endung nimmt: der Teil nach dem letzten Punkt –
-        /// auch bei einem Namen, der mit dem Punkt beginnt („.bat“) –, Punkte und Leerzeichen am Ende zählen nicht („a.exe.“).
+        /// Die Endung, nach der das System den Typ wählt (mit Punkt, sonst leer): der Teil ab dem letzten Punkt – auch bei einem Namen, der
+        /// mit dem Punkt beginnt („.bat“) –, Punkte und Leerzeichen am Ende zählen nicht („a.exe.“ ist .exe).
         /// </summary>
-        internal static bool IsActiveType(string name)
+        public static string TypeExtension(string name)
         {
             string n = FsPath.Name(name).TrimEnd('.', ' ');
             int dot = n.LastIndexOf('.');
-            return dot >= 0 && ActiveTypes.Contains(n.Substring(dot + 1));
+            return dot >= 0 ? n.Substring(dot) : "";
         }
 
         /// <summary>Externes Programm der Regel für <paramref name="path"/>, im Ordner des Panels; scheitert der Start, eine Fehlermeldung.</summary>

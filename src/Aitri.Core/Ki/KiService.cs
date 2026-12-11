@@ -9,7 +9,7 @@ namespace Aitri
 {
     /// <summary>
     /// Was die Oberfläche vor dem Senden im Fenster wissen muss, aus einer Momentaufnahme der Einstellungen: das Ergebnis der Prüfung, der Anbieter
-    /// (Id, null ohne Route) samt „jedes Mal fragen“ seiner Route, der Satz für die Rückfrage (<see cref="KiService.DescribeSend"/>) und – nur bei
+    /// (Id, null ohne Route) samt „jedes Mal fragen“ seiner Route, der Satz für die Rückfrage (<see cref="KiService.DescribeSend(KiFeature, KiData)"/>) und – nur bei
     /// <see cref="KiGateResult.LimitReached"/> – Kosten des Monats und Limit.
     /// </summary>
     public sealed record KiSendCheck(KiGateResult Result, string? ProviderId, bool AskEveryTime, string Description, KiLimit? Limit);
@@ -19,8 +19,9 @@ namespace Aitri
     /// der Funktion, ruft den Anbieter und bucht den Verbrauch (<see cref="KiUsageLedger"/>). Blockiert → <see cref="KiBlockedException"/>, nie
     /// still gesendet. Schlüssel liegen nur im <see cref="ISecretStore"/> unter <see cref="KeyName"/>.
     /// Die Einstellungen ersetzt die Oberfläche als Ganzes (<see cref="UpdateSettings"/>); jede Prüfung und jede Anfrage arbeitet mit einer
-    /// Momentaufnahme. <see cref="IsAvailable"/>, <see cref="Check"/> und <see cref="CheckInteractive"/> lesen Schlüssel- und Einstellungsdateien:
-    /// nicht auf dem UI-Thread.
+    /// Momentaufnahme. Die Route-Varianten (Belegeingang: ein Job mit eigener Route, <see cref="InboxJob.Route"/>) lösen über
+    /// <c>KiSettings.Resolve(f, route)</c> auf: route null = die Route der Funktion in ki.json. Alle Varianten von IsAvailable, Check,
+    /// CheckInteractive und DescribeSend lesen Schlüssel- bzw. Zustimmungs- und Verbrauchsdateien: nie auf dem UI-Thread.
     /// </summary>
     public sealed class KiService
     {
@@ -68,15 +69,28 @@ namespace Aitri
 
         /// <summary>
         /// Die Funktion hat eine Route zu einem vorhandenen Anbieter, ein Modell ergibt sich (Route, Anbieter oder Vorgabe für Anthropic), und der
-        /// Anbieter ist lokal oder hat einen Schlüssel.
+        /// Anbieter ist lokal (<see cref="KiProviderConfig.StaysLocal"/>) oder hat einen Schlüssel. Liest den Schlüssel: nicht auf dem UI-Thread.
         /// </summary>
-        public bool IsAvailable(KiFeature f) => Settings.Resolve(f) is { } r && Usable(r.Provider, r.Route);
+        public bool IsAvailable(KiFeature f) => IsAvailable(f, null);
 
-        /// <summary>Wie <see cref="KiGate.Check(KiFeature, KiData, bool, string?)"/>, zusätzlich NotConfigured, wenn nicht <see cref="IsAvailable"/>.</summary>
-        public KiGateResult Check(KiFeature f, KiData sends, bool interactive, string? jobId)
+        /// <summary>
+        /// Wie <see cref="IsAvailable(KiFeature)"/> mit einer eigenen Route (null = die Route der Funktion in ki.json; sonst gilt nur sie). Liest
+        /// den Schlüssel (<see cref="ISecretStore"/>): nie auf dem UI-Thread.
+        /// </summary>
+        public bool IsAvailable(KiFeature f, KiRoute? route) => Settings.Resolve(f, route) is { } r && Usable(r.Provider, r.Route);
+
+        /// <summary>Wie <see cref="KiGate.Check(KiFeature, KiData, bool, string?)"/>, zusätzlich NotConfigured, wenn nicht <see cref="IsAvailable(KiFeature)"/>.</summary>
+        public KiGateResult Check(KiFeature f, KiData sends, bool interactive, string? jobId) => Check(f, sends, interactive, jobId, null);
+
+        /// <summary>
+        /// Vorprüfung mit einer eigenen Route (null = die Route der Funktion in ki.json), z. B. vor einem Lauf des Belegeingangs: Denied
+        /// („Zustimmung fehlt“), LimitReached („Monatslimit“ – ohne Fenster auch bei beschädigter Verbrauchsdatei, dann sagt
+        /// <see cref="KiUsageLedger.IsDamaged"/> den Grund), NotConfigured, Allowed. Liest Schlüssel, Zustimmungen und Verbrauch: nie auf dem UI-Thread.
+        /// </summary>
+        public KiGateResult Check(KiFeature f, KiData sends, bool interactive, string? jobId, KiRoute? route)
         {
             KiSettings s = Settings;
-            return s.Resolve(f) is { } r ? Check(s, f, r.Provider, r.Route, sends, interactive, jobId) : KiGateResult.NotConfigured;
+            return s.Resolve(f, route) is { } r ? Check(s, f, r.Provider, r.Route, sends, interactive, jobId) : KiGateResult.NotConfigured;
         }
 
         /// <summary>Prüfung für genau dieses (einmal aufgelöste) Paar aus Anbieter und Route aus der Momentaufnahme <paramref name="s"/>.</summary>
@@ -85,7 +99,9 @@ namespace Aitri
 
         /// <summary>
         /// Prüfung vor dem Senden im Fenster samt allem, was die Rückfrage zeigt (<see cref="KiSendCheck"/>) – alles aus derselben Momentaufnahme.
-        /// Nach der Rückfrage sendet <see cref="SendConfirmedAsync"/> nur an genau diesen Anbieter.
+        /// Nach der Rückfrage sendet <see cref="SendConfirmedAsync"/> nur an genau diesen Anbieter. Ist die Verbrauchsdatei beschädigt und gilt
+        /// für den Anbieter ein Monatslimit, bleibt das Ergebnis wie bisher, aber der Satz der Rückfrage nennt den Grund
+        /// (<see cref="KiGate.LedgerDamagedMessage"/>). Liest Dateien: nie auf dem UI-Thread.
         /// </summary>
         public KiSendCheck CheckInteractive(KiFeature f, KiData sends)
         {
@@ -96,11 +112,15 @@ namespace Aitri
             KiLimit? limit = g == KiGateResult.LimitReached && s.MonthlyLimitUsd is decimal max
                 ? new KiLimit(_ledger.MonthCostUsd(_ledger.CurrentUtc), max)
                 : null;
-            return new KiSendCheck(g, r.Provider.Id, r.Route.AskEveryTime, Describe(r.Provider, sends), limit);
+            string description = Describe(r.Provider, sends);
+            // im Fenster zählt der Monat wie bisher; die Rückfrage sagt aber, warum Läufe ohne Fenster gerade nichts senden
+            if (g != KiGateResult.Allowed && _gate.LedgerBlocks(s, r.Provider)) description += "\n" + KiGate.LedgerDamagedMessage;
+            return new KiSendCheck(g, r.Provider.Id, r.Route.AskEveryTime, description, limit);
         }
 
+        /// <summary>Ein Modell ergibt sich, und der Anbieter ist wirklich lokal (<see cref="KiProviderConfig.StaysLocal"/>, nie IsLocal allein) oder hat einen Schlüssel.</summary>
         bool Usable(KiProviderConfig provider, KiRoute route)
-            => ModelFor(provider, route).Length > 0 && (provider.IsLocal || !string.IsNullOrEmpty(_secrets.Get(KeyName(provider.Id))));
+            => ModelFor(provider, route).Length > 0 && (provider.StaysLocal() || !string.IsNullOrEmpty(_secrets.Get(KeyName(provider.Id))));
 
         /// <summary>Modell der Route, sonst des Anbieters, sonst bei Anthropic claude-opus-5-5; sonst leer (nicht eingerichtet).</summary>
         public static string ModelFor(KiProviderConfig provider, KiRoute route)
@@ -112,8 +132,14 @@ namespace Aitri
         /// Satz für die Rückfrage: welche Datenarten an welchen Anbieter gehen, z. B. „An Claude (Anthropic) gehen: Dateinamen, eingegebener Satz“;
         /// bei lokalen Anbietern (<see cref="KiProviderConfig.StaysLocal"/>) mit „– bleibt im eigenen Rechner bzw. Netz“.
         /// </summary>
-        public string DescribeSend(KiFeature f, KiData sends)
-            => Settings.Resolve(f) is { } r ? Describe(r.Provider, sends) : L.T("Für diese Funktion ist kein KI-Anbieter eingerichtet.");
+        public string DescribeSend(KiFeature f, KiData sends) => DescribeSend(f, sends, null);
+
+        /// <summary>
+        /// Wie <see cref="DescribeSend(KiFeature, KiData)"/> für eine eigene Route (null = die Route der Funktion in ki.json) – der Text für die
+        /// Vorautorisierung eines Jobs. Ohne Dateizugriff.
+        /// </summary>
+        public string DescribeSend(KiFeature f, KiData sends, KiRoute? route)
+            => Settings.Resolve(f, route) is { } r ? Describe(r.Provider, sends) : L.T("Für diese Funktion ist kein KI-Anbieter eingerichtet.");
 
         static string Describe(KiProviderConfig provider, KiData sends)
         {
@@ -139,7 +165,7 @@ namespace Aitri
             => SendAsync(r, interactive, jobId, false, ct);
 
         /// <summary>
-        /// Prüft (<see cref="Check"/>), ruft den Anbieter und bucht den Verbrauch, sobald er eine Antwort liefert – auch bei Ablehnung oder
+        /// Prüft (<see cref="Check(KiFeature, KiData, bool, string?)"/>), ruft den Anbieter und bucht den Verbrauch, sobald er eine Antwort liefert – auch bei Ablehnung oder
         /// unbrauchbarem JSON; nicht bei Ausnahmen (Netz, Anmeldung, Abbruch). Läuft vollständig im Hintergrund.
         /// <paramref name="confirmedNow"/>: die Oberfläche hat für genau diese Anfrage ausdrücklich gefragt – übergeht NeedsConsent und LimitReached,
         /// aber nur bei <paramref name="interactive"/> = true. Ohne Fenster zählt allein die gespeicherte Zustimmung des Auftrags.
@@ -148,7 +174,22 @@ namespace Aitri
         public Task<KiResult> SendAsync(KiRequest r, bool interactive, string? jobId, bool confirmedNow, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(r);
-            return Task.Run(() => SendCoreAsync(r, interactive, jobId, confirmedNow, null, ct), ct);
+            return Task.Run(() => SendCoreAsync(r, interactive, jobId, confirmedNow, null, null, ct), ct);
+        }
+
+        /// <summary>
+        /// Senden für einen Job (Belegeingang): immer ohne Fenster (interactive = false) mit der gespeicherten Zustimmung genau dieses Jobs
+        /// (<paramref name="jobId"/>, Format <c>job.Id.ToString("N")</c>) bei Anbieter und Ziel der Route; Zustimmungen im Fenster zählen nicht,
+        /// „Jedes Mal fragen“ sperrt immer (R23). <paramref name="route"/>: die eigene Route des Jobs, null = die Route der Funktion in ki.json.
+        /// Aufwand ohne Angabe der Route: medium. Blockiert → <see cref="KiBlockedException"/> (bei beschädigter Verbrauchsdatei mit
+        /// <see cref="KiGate.LedgerDamagedMessage"/>), nichts gesendet. Läuft vollständig im Hintergrund.
+        /// </summary>
+        public Task<KiResult> SendJobAsync(KiRequest r, string jobId, KiRoute? route, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(r);
+            ArgumentException.ThrowIfNullOrEmpty(jobId);
+            KiRoute? snapshot = route?.Copy();   // Momentaufnahme: spätere Änderungen an der Route des Jobs wirken erst beim nächsten Senden
+            return Task.Run(() => SendCoreAsync(r, false, jobId, false, null, snapshot, ct), ct);
         }
 
         /// <summary>
@@ -160,25 +201,26 @@ namespace Aitri
         {
             ArgumentNullException.ThrowIfNull(r);
             ArgumentException.ThrowIfNullOrEmpty(confirmedProviderId);
-            return Task.Run(() => SendCoreAsync(r, true, null, true, confirmedProviderId, ct), ct);
+            return Task.Run(() => SendCoreAsync(r, true, null, true, confirmedProviderId, null, ct), ct);
         }
 
         async Task<KiResult> SendCoreAsync(KiRequest r, bool interactive, string? jobId, bool confirmedNow, string? confirmedProviderId,
-            CancellationToken ct)
+            KiRoute? overrideRoute, CancellationToken ct)
         {
             // einmal auflösen (Momentaufnahme): geprüft und gesendet wird mit genau diesem Anbieter und dieser Route
             KiSettings s = Settings;
-            if (s.Resolve(r.Feature) is not { } resolved) throw new KiBlockedException(KiGateResult.NotConfigured);
+            if (s.Resolve(r.Feature, overrideRoute) is not { } resolved) throw new KiBlockedException(KiGateResult.NotConfigured);
             var (provider, route) = resolved;
             KiGateResult g = Check(s, r.Feature, provider, route, r.Sends, interactive, jobId);
             bool sameProvider = confirmedProviderId == null || string.Equals(provider.Id, confirmedProviderId, StringComparison.Ordinal);
             bool askedNow = interactive && confirmedNow && sameProvider && (g is KiGateResult.NeedsConsent or KiGateResult.LimitReached);
             if (g == KiGateResult.Allowed && !sameProvider) g = KiGateResult.NeedsConsent;   // gefragt wurde für einen anderen Anbieter
-            if (g != KiGateResult.Allowed && !askedNow) throw new KiBlockedException(g);
+            if (g != KiGateResult.Allowed && !askedNow)
+                throw new KiBlockedException(g, g == KiGateResult.LimitReached && !interactive && _gate.LedgerBlocks(s, provider) ? KiGate.LedgerDamagedMessage : null);
 
             string model = ModelFor(provider, route);
             string effort = !string.IsNullOrWhiteSpace(route.Effort) ? route.Effort
-                : r.Feature == KiFeature.NameFromContent ? EffortMedium : EffortLow;
+                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox ? EffortMedium : EffortLow;
 
             ct.ThrowIfCancellationRequested();
             KiResult res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
