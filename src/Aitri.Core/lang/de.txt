@@ -1412,3 +1412,23 @@
 1443	nicht mehr automatisch
 1444	Die KI lieferte dreimal keinen brauchbaren Vorschlag – bitte von Hand benennen oder ‚Neu vorschlagen‘.
 1445	Inzwischen in der Vorschlagsliste bearbeitet – nichts gesendet.
+1446	Die Jobs ließen sich nicht lesen: {0}
+1447	Den Job „{0}“ gibt es nicht.
+1448	Ausgeführt vom Infobereich-Prozess.
+1449	Protokoll: {0}
+1450	Aufruf: ai.TRI.exe --job \"<Name des Jobs>\"
+1451	Für diesen Einstellungsort nimmt schon ein anderer Prozess Läufe an.
+1452	Anfrage zu lang (höchstens {0} Bytes).
+1453	Anfrage ist kein gültiges UTF-8.
+1454	Anfrage ist kein JSON.
+1455	Anfrage ohne Befehl.
+1456	Anfrage ohne Job.
+1457	Anfrage ohne gültigen Auslöser.
+1458	„wait“ muss true oder false sein.
+1459	Unbekannter Befehl.
+1460	Der Infobereich hat den Lauf abgelehnt: {0}
+1461	An den Infobereich übergeben – der Lauf folgt dort.
+1462	Die Verbindung zum Infobereich brach ab – Ergebnis unbekannt, siehe Protokoll des Jobs.
+1463	Lauf abgebrochen.
+1464	Für den Job „{0}“ gibt es hier keine Ausführung.
+1465	{0}: Lauf
