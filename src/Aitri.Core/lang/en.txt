@@ -164,7 +164,6 @@
 366	Network drives
 367	(no drives)
 368	Favorites
-372	No folders visited yet
 373	No matches
 375	The favorites could not be saved: {0}
 376	Mark by pattern
@@ -852,3 +851,11 @@
 1230	Fav_orites …
 1231	Keep _attributes
 1232	Move _up
+1233	empty
+1234	This folder is empty – {0} creates a folder.
+1235	This folder is empty.
+1236	Only hidden entries here – {0} shows them.
+1237	Only hidden entries here.
+1238	No entry matches the filter – Esc clears it.
+1239	No folders visited yet. Recently visited folders and favorites appear here (edit favorites: {0}).
+1240	No folders visited yet. Recently visited folders and favorites appear here.

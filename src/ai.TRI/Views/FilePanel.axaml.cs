@@ -182,6 +182,7 @@ namespace Aitri.Views
             PathLine.Retranslate();
             Status.Retranslate();
             UpdateFilterLine();
+            UpdateEmptyHint();
         }
 
         /// <summary>Zeigt den aktiven Tab der Seite; <paramref name="isActive"/> hebt das Panel hervor. Billig genug für jede Änderung.</summary>
@@ -203,6 +204,7 @@ namespace Aitri.Views
             Header.SetSort(tab.View.Sort, tab.View.Descending);
             Status.Update(tab);
             UpdateFilterLine();
+            UpdateEmptyHint();
         }
 
         /// <summary>Hebt Rahmen, Cursor und aktiven Tab hervor, ohne sonst etwas neu aufzubauen.</summary>
@@ -266,6 +268,15 @@ namespace Aitri.Views
             if (_tab == null) return;
             Status.Update(_tab);
             UpdateFilterLine();
+            UpdateEmptyHint();
+        }
+
+        /// <summary>Hinweis in der leeren Liste (B9) neu bestimmen; auch nach geänderter Tastenbelegung (die Tasten stehen im Text).</summary>
+        public void UpdateEmptyHint()
+        {
+            if (_tab == null) return;
+            bool loading = _tab.State is LoadState.Loading or LoadState.Slow;
+            List.EmptyHint = EmptyHint.ForList(_tab.View, loading, KeyOf?.Invoke("file.mkdir"), KeyOf?.Invoke("view.hidden"));
         }
 
         /// <summary>Filterzeile über dem Spaltenkopf: nur solange der Tab einen Filter hat (jeder Tab hat seinen eigenen).</summary>
