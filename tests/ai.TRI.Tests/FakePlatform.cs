@@ -103,6 +103,9 @@ namespace Aitri.Tests
             if (Unreachable?.Invoke(path) == true) throw new FsException(FsError.NetworkUnreachable, path, "Netzwerkpfad nicht erreichbar (Test): " + path);
         }
 
+        /// <summary>Ordner, deren Lesen mit „Zugriff verweigert“ scheitert (Lesefehler im Tab).</summary>
+        public HashSet<string> DeniedDirs { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
@@ -117,6 +120,7 @@ namespace Aitri.Tests
             {
                 owner.NoteUiThread("Enumerate", dir);
                 owner.ThrowIfUnreachable(dir);
+                if (owner.DeniedDirs.Contains(dir)) throw new FsException(FsError.AccessDenied, dir, "Zugriff verweigert");
                 if (owner.EnumerateGated?.Invoke(dir) == true)
                 {
                     Interlocked.Increment(ref owner._enumerateGatedCalls);

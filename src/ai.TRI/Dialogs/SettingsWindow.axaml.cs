@@ -33,8 +33,8 @@ namespace Aitri.Dialogs
 
     /// <summary>
     /// Einstellungsfenster (Strg+,) als Überlagerung oben in der Fenstermitte: Suchfeld (filtert die Optionen nach Name; der Name der Gruppe
-    /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, kompakte Zeilen), Sprache, Dateien
-    /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
+    /// und die Unterüberschrift zählen mit), darunter die Gruppen Anpassen (Knöpfe zu Tastenbelegung, Spalten, Favoriten), Aussehen (Thema,
+    /// Schriftart, Schriftgröße, Markierung, kompakte Zeilen), Sprache, Dateien (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
     /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
     /// Funktionen, Monatslimit, Verbrauch), Jobs („Infobereich beim Anmelden starten“; beim Einschalten Hinweise, z. B. wenn die exe auf einem
     /// Netzlaufwerk liegt) und Speicherort (Ordner, portabel oder APPDATA,
@@ -61,6 +61,7 @@ namespace Aitri.Dialogs
         Action<SettingsEffect> _changed = _ => { };
         Func<Task<string?>>? _pickProgram;
         Func<Task<IReadOnlyList<string>>>? _autostartHints;
+        Func<string, Task> _runCommand = _ => Task.CompletedTask;
         bool _portable;
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
 
@@ -70,17 +71,22 @@ namespace Aitri.Dialogs
             ThemeLabel.Target = ThemeBox;
             FontLabel.Target = FontBox;
             SizeLabel.Target = SizeBox;
+            MarkLabel.Target = MarkBox;
             LanguageLabel.Target = LanguageBox;
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
-                ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
+                ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
                 [@"jobs"] = JobsGroup, ["place"] = PlaceGroup,
             };
             _options.AddRange(new Option[]
             {
+                new("keyMap", KeyMapButton, KeyMapButton, KeyMapButton, OperationGroup),
+                new("columns", ColumnsButton, ColumnsButton, ColumnsButton, OperationGroup),
+                new("favorites", FavoritesButton, FavoritesButton, FavoritesButton, OperationGroup),
                 new("theme", ThemeRow, ThemeLabel, ThemeBox, AppearanceGroup),
                 new("font", FontRow, FontLabel, FontBox, AppearanceGroup),
                 new("fontSize", SizeRow, SizeLabel, SizeBox, AppearanceGroup),
+                new("mark", MarkRow, MarkLabel, MarkBox, AppearanceGroup),
                 new("compact", CompactBox, CompactBox, CompactBox, AppearanceGroup),
                 new("language", LanguageRow, LanguageLabel, LanguageBox, LanguageGroup),
                 new("hidden", HiddenBox, HiddenBox, HiddenBox, FilesGroup),
@@ -100,6 +106,9 @@ namespace Aitri.Dialogs
             SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
             SearchBox.TextChanged += (_, _) => Filter();
             CloseButton.Click += (_, _) => Cancel();
+            KeyMapButton.Click += (_, _) => RunHub("app.keymap");
+            ColumnsButton.Click += (_, _) => RunHub("view.columns");
+            FavoritesButton.Click += (_, _) => RunHub("nav.favorites");
 
             ThemeBox.SelectionChanged += (_, _) =>
             {
@@ -113,6 +122,10 @@ namespace Aitri.Dialogs
             SizeBox.ValueChanged += (_, _) =>
             {
                 if (SizeBox.Value is decimal v) Apply(SettingsEffect.List, () => _s.FontSize = (double)v);
+            };
+            MarkBox.SelectionChanged += (_, _) =>
+            {
+                if (MarkBox.SelectedIndex is >= 0 and <= 1) Apply(SettingsEffect.List, () => _s.Mark = (MarkStyle)MarkBox.SelectedIndex);
             };
             CompactBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.List, () => _s.Compact = CompactBox.IsChecked == true);
             LanguageBox.SelectionChanged += (_, _) => OnLanguageChosen();
@@ -136,8 +149,10 @@ namespace Aitri.Dialogs
         /// Wechseldatenträger, kein Job mit Zeitplan); ohne: keine Hinweise.
         /// </param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
-            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<Task<IReadOnlyList<string>>>? autostartHints = null) : this()
+            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<Task<IReadOnlyList<string>>>? autostartHints = null,
+            Func<string, Task>? runCommand = null) : this()
         {
+            if (runCommand != null) _runCommand = runCommand;
             _s = settings;
             _changed = changed;
             _pickProgram = pickProgram;
@@ -166,6 +181,9 @@ namespace Aitri.Dialogs
             if (ki != null) InitKi(ki);
             ShowChoices();
         }
+
+        /// <summary>Knopf der Gruppe „Anpassen“: der Befehl öffnet seine Überlagerung und ersetzt damit diese Einstellungen.</summary>
+        void RunHub(string commandId) => _ = _runCommand(commandId);
 
         // für Tests
         internal IReadOnlyList<string> VisibleOptions => _options.Where(o => o.Row.IsVisible).Select(o => o.Id).ToList();
@@ -264,6 +282,8 @@ namespace Aitri.Dialogs
             {
                 ThemeBox.ItemsSource = new[] { L.T("Wie das System"), L.T("Hell"), L.T("Dunkel") };
                 ThemeBox.SelectedIndex = Math.Clamp((int)_s.Theme, 0, 2);
+                MarkBox.ItemsSource = new[] { L.T("Akzentfarbe mit Häkchen"), L.T("Rot mit Häkchen") };
+                MarkBox.SelectedIndex = Math.Clamp((int)_s.Mark, 0, 1);
                 FontBox.ItemsSource = new[] { L.T("(Standard)") }.Concat(_fonts).ToList();
                 int font = _s.FontFamily.Length == 0 ? -1 : _fonts.FindIndex(f => string.Equals(f, _s.FontFamily, StringComparison.OrdinalIgnoreCase));
                 FontBox.SelectedIndex = font + 1;

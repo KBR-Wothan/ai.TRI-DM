@@ -21,6 +21,7 @@ namespace Aitri
         Dictionary<string, FileItem> _byName;
         FileItem? _parent;
         int _cursor;
+        int _unfiltered;   // UnfilteredCount, beim Neuaufbau gezählt
         string _filter = "";
         FilterCriteria? _criteria;
         bool _showHidden;
@@ -35,6 +36,21 @@ namespace Aitri
         public SortKey Sort { get; private set; } = SortKey.Name;
         public bool Descending { get; private set; }
         public string Filter => _filter;
+
+        /// <summary>Einträge in <see cref="Visible"/> ohne ".." (Filter und Versteckt-Regel angewandt).</summary>
+        public int ShownCount => _parent != null ? _visible.Count - 1 : _visible.Count;
+
+        /// <summary>
+        /// Einträge ohne "..", die die Versteckt-Regel durchlässt, ohne Text- und Kriterienfilter. Beim Neuaufbau der Ansicht gezählt (jede
+        /// Änderung der Einträge, des Filters oder der Versteckt-Regel baut sie neu auf), nicht bei jeder Statusmeldung.
+        /// </summary>
+        public int UnfilteredCount => _unfiltered;
+
+        /// <summary>Alle gelesenen Einträge ohne "..", auch versteckte.</summary>
+        public int AllCount => _all.Count;
+
+        /// <summary>Der Textfilter ist nicht leer oder Kriterien sind gesetzt.</summary>
+        public bool IsFiltered => _filter.Length > 0 || _criteria != null;
 
         /// <summary>Der Kriterienfilter (zusätzlich zum Textfilter), null = keiner.</summary>
         public FilterCriteria? Criteria => _criteria;
@@ -252,8 +268,9 @@ namespace Aitri
         bool IsShown(FileItem i)
             => _showHidden || !(i.Entry.IsHidden || i.Entry.IsSystem);
 
-        bool Passes(FileItem i)
-            => IsShown(i) && (_filter.Length == 0 || i.Entry.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase))
+        /// <summary>Text- und Kriterienfilter (die Versteckt-Regel prüft <see cref="IsShown"/>).</summary>
+        bool PassesFilters(FileItem i)
+            => (_filter.Length == 0 || i.Entry.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase))
                 && (_criteria == null || _criteria.Shows(i.Entry));
 
         void Rebuild(string? keepName, int fallbackCursor = -1)
@@ -261,7 +278,14 @@ namespace Aitri
             int oldCursor = fallbackCursor >= 0 ? fallbackCursor : _cursor;
             _visible.Clear();
             if (_parent != null) _visible.Add(_parent);
-            foreach (var i in _all) if (Passes(i)) _visible.Add(i);
+            int unfiltered = 0;
+            foreach (var i in _all)
+            {
+                if (!IsShown(i)) continue;
+                unfiltered++;
+                if (PassesFilters(i)) _visible.Add(i);
+            }
+            _unfiltered = unfiltered;
 
             int idx = -1;
             if (keepName != null)

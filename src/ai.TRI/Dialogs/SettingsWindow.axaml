@@ -28,6 +28,17 @@
       <ScrollViewer Grid.Row="3" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,12,0">
 
+          <!-- Zentrale für Tastenbelegung, Spalten und Favoriten: der Knopf ersetzt die Einstellungen durch die jeweilige Überlagerung.
+               Eigener Gruppenname „Anpassen“ (nicht „Bedienung“: das ist der Abschnitt des Infofensters, englisch „How to use“) -->
+          <StackPanel x:Name="OperationGroup" Spacing="4">
+            <TextBlock Classes="group" Margin="0,0,0,2" Text="{l:Tr 'Anpassen'}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="KeyMapButton" Content="{l:Tr 'Tastenbeleg_ung …'}" />
+              <Button x:Name="ColumnsButton" Content="{l:Tr 'Sp_alten …'}" />
+              <Button x:Name="FavoritesButton" Content="{l:Tr 'Fav_oriten …'}" />
+            </StackPanel>
+          </StackPanel>
+
           <StackPanel x:Name="AppearanceGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Aussehen'}" />
             <Grid x:Name="ThemeRow" ColumnDefinitions="220,*">
@@ -43,6 +54,10 @@
               <NumericUpDown x:Name="SizeBox" Grid.Column="1" HorizontalAlignment="Left" Width="140"
                              Minimum="6" Maximum="40" Increment="1" FormatString="0" />
             </Grid>
+            <Grid x:Name="MarkRow" ColumnDefinitions="220,*">
+              <Label x:Name="MarkLabel" Content="{l:Tr '_Markierung'}" />
+              <ComboBox x:Name="MarkBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
             <CheckBox x:Name="CompactBox" Content="{l:Tr '_Kompakte Zeilen'}" />
           </StackPanel>
 
@@ -57,12 +72,12 @@
           <StackPanel x:Name="FilesGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Dateien'}" />
             <CheckBox x:Name="HiddenBox" Content="{l:Tr '_Versteckte Dateien anzeigen'}" />
-            <CheckBox x:Name="RecycleBox" Content="{l:Tr '_Rückfrage vor dem Löschen in den Papierkorb'}" />
+            <CheckBox x:Name="RecycleBox" Content="{l:Tr 'Rückfrage vor dem L_öschen in den Papierkorb'}" />
             <TextBlock x:Name="CopyHeader" Classes="muted" Margin="0,6,0,0" Text="{l:Tr 'Vorgaben beim Kopieren und Verschieben'}" />
             <CheckBox x:Name="VerifyBox" Content="{l:Tr '_Prüfsumme'}"
                       ToolTip.Tip="{l:Tr 'Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)'}" />
             <CheckBox x:Name="KeepTimesBox" Content="{l:Tr '_Zeiten übernehmen'}" />
-            <CheckBox x:Name="KeepAttributesBox" Content="{l:Tr '_Attribute übernehmen'}" />
+            <CheckBox x:Name="KeepAttributesBox" Content="{l:Tr 'Attribute _übernehmen'}" />
             <CheckBox x:Name="OnlyNewerBox" Content="{l:Tr 'Nur _neuere überschreiben'}" />
           </StackPanel>
 
@@ -77,7 +92,7 @@
             <StackPanel x:Name="EditorsSection" Spacing="4" Margin="0,6,0,0">
               <TextBlock x:Name="EditorsHeader" Classes="muted" Text="{l:Tr 'Editoren je Dateityp (F4)'}" />
               <StackPanel x:Name="EditorsList" Spacing="4" />
-              <Button x:Name="AddEditorButton" Content="{l:Tr '_Editor hinzufügen'}" />
+              <Button x:Name="AddEditorButton" Content="{l:Tr 'E_ditor hinzufügen'}" />
             </StackPanel>
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                        Text="{l:Tr 'Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.'}" />
@@ -97,7 +112,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="KiAddButton" Content="{l:Tr 'Anbieter h_inzufügen …'}" />
                 <Button x:Name="KiEditButton" Content="{l:Tr 'Anbieter _bearbeiten …'}" />
-                <Button x:Name="KiRemoveButton" Content="{l:Tr 'Anbieter entfernen'}" />
+                <Button x:Name="KiRemoveButton" Content="{l:Tr 'Anbieter _entfernen'}" />
               </StackPanel>
             </StackPanel>
             <StackPanel x:Name="KiRoutesSection" Spacing="6" Margin="0,6,0,0">
@@ -124,7 +139,7 @@
           <!-- Jobs: Autostart des Infobereichs (Eintrag nur mit einem Job mit Zeitplan); Hinweise erscheinen beim Einschalten -->
           <StackPanel x:Name="JobsGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Jobs'}" />
-            <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobereich beim Anmel_den starten'}"
+            <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobe_reich beim Anmelden starten'}"
                       ToolTip.Tip="{l:Tr 'Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.'}" />
             <TextBlock x:Name="TrayAtLogonHint" Classes="muted" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="False" />
           </StackPanel>
@@ -147,8 +162,8 @@
       <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
         <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
                    Text="{l:Tr 'Änderungen wirken sofort und werden gleich gespeichert. Eingabe im Suchfeld: zur ersten passenden Option · Esc: schließen'}" />
-        <Button x:Name="CloseButton" Grid.Column="1" MinWidth="96" IsDefault="True" VerticalAlignment="Bottom"
-                Content="{l:Tr 'Schließen'}" />
+        <Button x:Name="CloseButton" Classes="accent" Grid.Column="1" MinWidth="96" IsDefault="True" VerticalAlignment="Bottom"
+                Content="{l:Tr 'S_chließen'}" />
       </Grid>
     </Grid>
   </Border>
