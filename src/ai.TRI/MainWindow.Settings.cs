@@ -38,6 +38,8 @@ namespace Aitri
             FKeys.Rebuild();
             RefreshTitleBar();
             ApplyCtrlClick();
+            LeftPanel.UpdateEmptyHint();
+            RightPanel.UpdateEmptyHint();
         }
 
         /// <summary>Die geltende Tastenbelegung wurde an Ort und Stelle geändert: F-Tasten-Leiste (auch ein-/ausblenden) und Tasten der Titelleiste neu.</summary>
@@ -45,6 +47,8 @@ namespace Aitri
         {
             FKeys.Rebuild();
             RefreshTitleBar();
+            LeftPanel.UpdateEmptyHint();
+            RightPanel.UpdateEmptyHint();
         }
     }
 }

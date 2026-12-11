@@ -84,6 +84,9 @@ namespace Aitri.Tests
         /// <summary>Gesetzt: OpenRead wartet darauf (höchstens 10 s), wie eine Datei auf einem hängenden Netzlaufwerk.</summary>
         public ManualResetEventSlim? OpenGate { get; set; }
 
+        /// <summary>Ordner, deren Lesen mit „Zugriff verweigert“ scheitert (Lesefehler im Tab).</summary>
+        public HashSet<string> DeniedDirs { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
@@ -97,6 +100,7 @@ namespace Aitri.Tests
             public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
             {
                 owner.NoteUiThread("Enumerate", dir);
+                if (owner.DeniedDirs.Contains(dir)) throw new FsException(FsError.AccessDenied, dir, "Zugriff verweigert");
                 return Checked(inner.Enumerate(dir, ct), dir);
             }
 

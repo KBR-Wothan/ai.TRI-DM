@@ -29,8 +29,8 @@ namespace Aitri.Tests
     /// <summary>
     /// Bildschirmfotos – hell/dunkel, deutsch/englisch – über das kopflose Rendern (nie eine Bildschirmaufnahme): das Hauptfenster und die
     /// Ansichten aus Stand 2 (Betrachter mit Text, Hex und Bild; Mehrfach-Umbenennen mit Konflikten und KI-Muster; Namen aus dem Inhalt;
-    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf). PNGs entstehen nur, wenn <see cref="Variable"/> auf
-    /// einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über Skia (<see cref="TestAppBuilder"/>). Ohne die
+    /// Absenderliste; KI-Einstellungen; Rückfrage vor dem Senden; Rückgängig-Verlauf) sowie die aus Stand 2.1 und Zwischenstand 3.1 (je
+    /// Ansicht ein Test). PNGs entstehen nur, wenn <see cref="Variable"/> auf einen Ordner zeigt (tools\shots.ps1); dann zeichnet die Testanwendung echt über Skia (<see cref="TestAppBuilder"/>). Ohne die
     /// Variable läuft derselbe Aufbau ohne Bilder, und die englischen Fenster werden auf deutsche Texte geprüft. Gezeigt werden neutrale
     /// Beispielordner unter „D:\“ (<see cref="MappedPlatform"/>), nie echte Pfade; die KI ist ein Ersatz-Anbieter (nie ein Netzaufruf).
     /// </summary>
@@ -238,6 +238,128 @@ namespace Aitri.Tests
 
         enum Stage21 { RowMenu, EmptyMenu, TabMenu, Info, Delete }
 
+        // ==== Zwischenstand 3.1: Pfadleiste und Tabs, Filterzeile, Markierung, Knöpfe, Gruppe „Anpassen“, leere Ordner, schmales Fenster ====
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_PathBarTabs() => Variants("pathbar-tabs", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.PathBarTabs));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_FilterLine() => Variants("filter-line", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.FilterLine));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_MarkAccent() => Variants("mark-accent", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.MarkAccent));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_MarkRed() => Variants("mark-red", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.MarkRed));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_CopyDialog() => Variants("copy-dialog", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.Copy));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_DeleteDanger() => Variants("delete-danger", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.DeleteDanger));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_SettingsHub() => Variants("settings-hub", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.SettingsHub));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_FavoritesEmpty() => Variants("favorites-empty", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.FavoritesEmpty));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_EmptyFolder() => Variants("empty-folder", 20_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.EmptyFolder));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_NarrowWindow() => Variants("narrow-window", 10_000, (lang, theme, file) => RenderStage31(lang, theme, file, Stage31.Narrow));
+
+        enum Stage31 { PathBarTabs, FilterLine, MarkAccent, MarkRed, Copy, DeleteDanger, SettingsHub, FavoritesEmpty, EmptyFolder, Narrow }
+
+        [SupportedOSPlatform("windows")]
+        static void RenderStage31(string lang, ThemeMode theme, string? file, Stage31 kind)
+        {
+            using var env = new TestEnv();
+            Sample s = lang == "de" ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            string emptyName = lang == "de" ? "Leer" : "Empty";
+            Directory.CreateDirectory(Path.Combine(env.Data, emptyName));
+            string left = @"D:\" + s.Left, photos = @"D:\" + s.Right;
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            string[] allSix = ["name", "ext", "size", "modified", "created", "attributes"];
+            var (w, rt) = StartMain(env, platform, lang, theme, kind == Stage31.EmptyFolder ? @"D:\" + emptyName : left, photos,
+                tweak: a =>
+                {
+                    if (kind == Stage31.MarkRed) a.Mark = MarkStyle.Red;
+                    if (kind == Stage31.Narrow) a.Columns = [.. allSix];
+                },
+                moreLeftTabs: kind == Stage31.PathBarTabs ? [left + @"\" + s.LeftFolders[1]] : null,
+                width: kind == Stage31.Narrow ? 640 : 1180);
+            if (kind == Stage31.Narrow)
+            {
+                w.Width = 640;
+                Pump.Until(() => Math.Abs(w.Bounds.Width - 640) < 0.5);
+            }
+            DirectoryView view = rt.Ws.Left.Active.View;
+            switch (kind)
+            {
+                case Stage31.PathBarTabs:
+                    Assert.Equal(2, rt.Ws.Left.Tabs.Count);
+                    break;
+                case Stage31.FilterLine:
+                    w.KeyTextInput("pro");
+                    Pump.Until(() => view.IsFiltered);
+                    break;
+                case Stage31.MarkAccent:
+                case Stage31.MarkRed:
+                    foreach (string n in new[] { s.LeftFiles[0], s.LeftFiles[2], s.LeftFiles[3] })
+                    {
+                        Assert.True(view.TrySelect(n), n);
+                        Press(w, Key.Insert, PhysicalKey.Insert);
+                    }
+                    Assert.True(view.TrySelect(s.LeftFiles[2]));   // Cursor auf einer markierten Zeile
+                    {
+                        // TrySelect setzt nur den Cursor: neu zeichnen und warten, bis das Bild mit Cursor und den drei Häkchen gezeichnet ist
+                        var marked = w.FindControl<Aitri.Views.FilePanel>("LeftPanel")!.FileList;
+                        int before = marked.RenderCount;
+                        marked.InvalidateVisual();
+                        Pump.Until(() => marked.RenderCount > before && marked.ChecksRendered == 3);
+                    }
+                    break;
+                case Stage31.Copy:
+                    Assert.True(view.TrySelect(s.LeftFiles[1]));
+                    w.Execute("file.copy");
+                    { var d = WaitForOverlay<CopyDialog>(w); Pump.Until(() => d.AcceptsInput); }
+                    break;
+                case Stage31.DeleteDanger:
+                    Assert.True(view.TrySelect(s.LeftFiles[1]));
+                    w.Execute("file.deletePermanent");
+                    { var d = WaitForOverlay<DeleteDialog>(w); Pump.Until(() => d.AcceptsInput); }
+                    break;
+                case Stage31.SettingsHub:
+                    w.Execute("app.settings");
+                    { var d = WaitForOverlay<SettingsWindow>(w); Pump.Until(() => d.SearchBox.IsFocused); }
+                    break;
+                case Stage31.FavoritesEmpty:
+                    w.Execute("nav.favorites");
+                    { var d = WaitForOverlay<FavoritesDialog>(w); Pump.Until(() => d.AcceptsInput); }
+                    break;
+                case Stage31.EmptyFolder:
+                    var list = w.FindControl<Aitri.Views.FilePanel>("LeftPanel")!.FileList;
+                    Pump.Until(() => list.EmptyHint != null && list.HintRendered);
+                    break;
+            }
+            Shoot(w, lang, file);
+            if (Overlays(w).Current != null) { Press(w, Key.Escape, PhysicalKey.Escape); Pump.Until(() => Overlays(w).Current == null); }
+            w.Close();
+        }
+
         [SupportedOSPlatform("windows")]
         static void RenderStage21(string lang, ThemeMode theme, string? file, Stage21 kind)
         {
@@ -286,13 +408,15 @@ namespace Aitri.Tests
         /// </summary>
         [SupportedOSPlatform("windows")]
         static (MainWindow W, AppRuntime Rt) StartMain(TestEnv env, MappedPlatform platform, string lang, ThemeMode theme, string left, string right,
-            int height = 720, FakeKiProvider? ki = null)
+            int height = 720, FakeKiProvider? ki = null, Action<AppSettings>? tweak = null, string[]? moreLeftTabs = null, int width = 1180)
         {
-            env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = lang, Theme = theme });
+            var settings = new AppSettings { Language = lang, Theme = theme };
+            tweak?.Invoke(settings);
+            env.Store.Save(SettingsStore.SettingsFile, settings);
             env.Store.Save(SettingsStore.SessionFile, new SessionState
             {
-                Width = 1180, Height = height,
-                LeftTabs = [new TabState { Path = left }],
+                Width = width, Height = height,
+                LeftTabs = [new TabState { Path = left }, .. (moreLeftTabs ?? []).Select(p => new TabState { Path = p })],
                 RightTabs = [new TabState { Path = right }],
             });
             var rt = env.Start(platform, null, (_, _) => ki ?? throw new InvalidOperationException("Bildschirmfotos senden nichts"));

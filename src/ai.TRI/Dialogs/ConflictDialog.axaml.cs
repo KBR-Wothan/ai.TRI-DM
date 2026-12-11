@@ -10,7 +10,7 @@ namespace Aitri.Dialogs
 {
     /// <summary>
     /// Konflikt eines Auftrags (das Ziel gibt es schon): Titel „{Auftrag}: Konflikt“, Quelle und Ziel mit Größe und Datum, die neuere Seite
-    /// hervorgehoben. Überschreiben (Alt+O), Überspringen (Alt+S, Standard), Umbenennen (Alt+R; Name im Feld daneben, leer = freier Name
+    /// hervorgehoben. Überschreiben (Alt+B), Überspringen (Alt+S, Standard), Umbenennen (Alt+U; Name im Feld daneben, leer = freier Name
     /// „Name (2)“), Nur wenn neuer (Alt+N); „für alle weiteren dieses Auftrags“ (Alt+A). Bei <see cref="ConflictInfo.SameFile"/> nur
     /// Überspringen und Umbenennen. Liefert eine <see cref="ConflictAnswer"/>; Esc schließt ohne Antwort (der Auftrag wartet weiter).
     /// </summary>
