@@ -120,7 +120,11 @@ namespace Aitri.Pdf.Tests
         [Fact]
         public async Task Tesseract_NonAnsiFolders_RelativeTessdata_OrUnavailable()
         {
-            char c = NonAnsiChar();
+            if (NonAnsiChar() is not { } c)
+            {
+                Assert.Skip("Die Codepage des Systems ist UTF-8: jedes Zeichen ist darstellbar, der Fall entsteht nicht");
+                return;
+            }
             string common = Path.Combine(_dir, c + "odz-ordner");
             string tess = CopyTesseract(Path.Combine(common, "programm", "tesseract"));
             string nearRoot = Path.Combine(common, "temp"), farRoot = Path.Combine(_dir, "anderswo");
@@ -179,6 +183,43 @@ namespace Aitri.Pdf.Tests
             }
         }
 
+        /// <summary>
+        /// Es zählt die ANSI-Codepage des Systems (die Tesseract benutzt), nicht die der Formatkultur: auf einem System mit 1252 ist „Ł“
+        /// auch dann nicht darstellbar, wenn die Formatkultur Polnisch ist (1250, dort wäre es darstellbar). Ein nicht darstellbares Zeichen
+        /// wird erkannt und nicht still durch „?“ ersetzt; „ü“ passt in 1252.
+        /// </summary>
+        [Fact]
+        public void FitsAnsiCodePage_SystemCodePage_NotFormatCulture()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            int system = Encoding.GetEncoding(0).CodePage;
+            if (system != 1252)
+            {
+                Assert.Skip($"Die Codepage des Systems ist {system}; der Fall braucht 1252 (Westeuropa)");
+                return;
+            }
+            CultureInfo before = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("pl-PL");
+                if (CultureInfo.CurrentCulture.TextInfo.ANSICodePage != 1250)
+                {
+                    Assert.Skip($"Polnisch meldet hier die Codepage {CultureInfo.CurrentCulture.TextInfo.ANSICodePage} statt 1250");
+                    return;
+                }
+
+                Assert.False(TesseractRunner.FitsAnsiCodePage("Łodz"));
+                Assert.False(TesseractRunner.FitsAnsiCodePage(Path.Combine("..", "..", "Łodz-ordner", "tesseract", "tessdata")));
+                Assert.False(TesseractRunner.FitsAnsiCodePage("Москва"));
+                Assert.True(TesseractRunner.FitsAnsiCodePage(Path.Combine("..", "..", "Grüße-ordner", "tesseract", "tessdata")));
+                Assert.True(TesseractRunner.FitsAnsiCodePage("a?b"));   // ein echtes „?“ ist darstellbar, nur ein ersetztes Zeichen nicht
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+        }
+
         /// <summary>Der PDF-Hilfsprozess kennt keine Plattform (FinalM6): keine eigene Bibliothek, die er lädt, verweist auf Aitri.Platform.Windows.</summary>
         [Fact]
         public void HelperAssemblies_ReferenceNoPlatform()
@@ -206,14 +247,17 @@ namespace Aitri.Pdf.Tests
 
         // ---------- Hilfen ----------
 
-        /// <summary>Ein Zeichen außerhalb der ANSI-Codepage dieses Rechners: „Ł“, sonst ein anderes (etwa auf einem polnischen System).</summary>
-        static char NonAnsiChar()
+        /// <summary>
+        /// Ein Zeichen außerhalb der ANSI-Codepage des Systems (dieselbe Quelle wie Tesseract und <see cref="TesseractRunner.FitsAnsiCodePage"/>):
+        /// „Ł“, sonst ein anderes (etwa auf einem polnischen System); null, wenn die Codepage alles darstellt (UTF-8).
+        /// </summary>
+        static char? NonAnsiChar()
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            Encoding ansi = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage);
+            Encoding ansi = Encoding.GetEncoding(0);
             foreach (char c in "ŁŐЖ中")
                 if (ansi.GetString(ansi.GetBytes(c.ToString())) != c.ToString()) return c;
-            throw new InvalidOperationException("kein Zeichen außerhalb der ANSI-Codepage gefunden");
+            return null;
         }
 
         /// <summary>Kopiert Tesseract mit den Sprachdaten deu, eng und osd nach <paramref name="dir"/> (nichts wird geladen).</summary>
