@@ -36,6 +36,12 @@ namespace Aitri
     /// </summary>
     public sealed class InboxRunner : IJobRunner
     {
+        /// <summary>
+        /// So viele bezahlte Antworten der KI ohne brauchbaren Vorschlag (Ablehnung, unbrauchbare Antwort) bekommt ein Eintrag; danach fragt ein
+        /// Lauf nicht mehr von selbst (R30) – benennen von Hand oder „Neu vorschlagen“ (ein Vorschlag setzt die Zahl zurück).
+        /// </summary>
+        public const int MaxKiAttempts = 3;
+
         /// <summary>Seitenbilder für die KI: 150 dpi, längste Seite höchstens 1.600 Bildpunkte (je Bild höchstens 3,5 MiB: <see cref="IPdfTools"/>).</summary>
         const int ImageDpi = 150, ImageMaxSide = 1600;
 
@@ -232,8 +238,8 @@ namespace Aitri
             // Vorschläge unter anderen Einstellungen
             MarkOld(run, version);
 
-            // Schritt 4
-            List<TransferEntry> todo = new TransferStore(run.JobDir).Read().Where(e => e.State == TransferState.New)
+            // Schritt 4 – ohne Einträge, für die die KI schon dreimal nichts Brauchbares lieferte (R30)
+            List<TransferEntry> todo = new TransferStore(run.JobDir).Read().Where(e => e.State == TransferState.New && e.KiAttempts < MaxKiAttempts)
                 .OrderBy(e => e.AddedUtc).ThenBy(e => e.File, StringComparer.OrdinalIgnoreCase).ToList();
             if (todo.Count > 0)
             {
@@ -259,7 +265,7 @@ namespace Aitri
                 if (run.Skip != null) Log(run.Log, "", StepNaming, L.T("übersprungen"), Waits(run.Skip, todo.Count));
                 else
                 {
-                    Proposing p = await ProposeCoreAsync(j, run.JobDir, ks, version, use!, todo, null, run.Log, run.Usage, ct).ConfigureAwait(false);
+                    Proposing p = await ProposeCoreAsync(j, run.JobDir, ks, version, use!, todo, null, automatic: true, run.Log, run.Usage, ct).ConfigureAwait(false);
                     run.Proposed = p.Proposed;
                     run.Errors += p.Errors;
                     run.Stop = p.Stop;
@@ -282,11 +288,13 @@ namespace Aitri
         {
             InboxJob j = run.Job;
             int? pending = null, newLeft = null, errorFiles = null;
+            int exhausted = 0;
             try
             {
                 IReadOnlyList<TransferEntry> entries = new TransferStore(run.JobDir).Read();
                 pending = entries.Count(e => e.State is TransferState.New or TransferState.Proposed or TransferState.Deferred);
                 newLeft = entries.Count(e => e.State == TransferState.New);
+                exhausted = entries.Count(e => e.State == TransferState.New && e.KiAttempts >= MaxKiAttempts);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -301,7 +309,7 @@ namespace Aitri
                 : run.Skip != null || run.Stop != null ? RunOutcome.KiSkipped
                 : errors > 0 || intake.OcrUnavailable != null || run.IntakeFailed != null ? RunOutcome.DoneWithErrors
                 : RunOutcome.Done);
-            string summary = fixedSummary ?? Summary(run, intake, errors, pending ?? 0, newLeft ?? 0);
+            string summary = fixedSummary ?? Summary(run, intake, errors, pending ?? 0, (newLeft ?? 0) - exhausted, exhausted);
             Log(run.Log, "", StepRun, OutcomeText(outcome), summary + " " + run.Usage.Text());
 
             bool attention = (pending ?? 0) > 0 || (errorFiles ?? 0) > 0 || run.AutoFiled > 0 || outcome != RunOutcome.Done;
@@ -327,15 +335,17 @@ namespace Aitri
 
         /// <summary>
         /// Übersetzte Zusammenfassung: zuerst, was nicht ging (Abbruch, Eingang, Texterkennung, warum die Benennung entfiel), dann die Zahlen des
-        /// Laufs und was in der Vorschlagsliste offen ist.
+        /// Laufs und was in der Vorschlagsliste offen ist. <paramref name="waitingForKi"/>: Einträge „New“, die ein Lauf noch von selbst benennt;
+        /// <paramref name="exhausted"/>: solche, für die die KI dreimal nichts Brauchbares lieferte (von Hand benennen).
         /// </summary>
-        static string Summary(Run run, IntakeResult intake, int errors, int pending, int newLeft)
+        static string Summary(Run run, IntakeResult intake, int errors, int pending, int waitingForKi, int exhausted)
         {
             var sentences = new List<string>();
             if (run.Aborted != null) sentences.Add(L.F("Lauf abgebrochen: {0}", run.Aborted));
             if (run.IntakeFailed != null) sentences.Add(L.F("Eingang nicht verarbeitet: {0}", run.IntakeFailed));
             if (intake.OcrUnavailable != null) sentences.Add(L.F("Texterkennung nicht verfügbar – die Scans warten im Eingang: {0}", intake.OcrUnavailable));
-            if ((run.Skip ?? run.Stop) is { } stop) sentences.Add(Waits(stop, newLeft));
+            if ((run.Skip ?? run.Stop) is { } stop) sentences.Add(Waits(stop, waitingForKi));
+            if (exhausted > 0) sentences.Add(L.F("Ohne brauchbaren KI-Vorschlag nach drei Versuchen (bitte von Hand benennen): {0}", exhausted));
             var counts = new List<string>();
             if (intake.ToTransfer > 0) counts.Add(L.F("{0} neu im Transferordner", intake.ToTransfer));
             if (run.Proposed > 0) counts.Add(run.Proposed == 1 ? L.T("1 Vorschlag") : L.F("{0} Vorschläge", run.Proposed));
@@ -483,9 +493,9 @@ namespace Aitri
             using var log = new RunLog(jobDir, Local(_clock.UtcNow));
             Log(log, "", StepRun, L.T("Neu vorschlagen"), chosen.Count == 1 ? L.T("1 Beleg") : L.F("{0} Belege", chosen.Count));
             var usage = new Usage();
-            Proposing p = await ProposeCoreAsync(j, jobDir, ks, j.SettingsVersion(ks), index, chosen, hint, log, usage, ct).ConfigureAwait(false);
+            Proposing p = await ProposeCoreAsync(j, jobDir, ks, j.SettingsVersion(ks), index, chosen, hint, automatic: false, log, usage, ct).ConfigureAwait(false);
             if (p.Stop != null)
-                foreach (TransferEntry e in p.Untried) SetNote(transfer, e, p.Stop, log);   // ohne Zustand: der Grund steht an der Zeile
+                foreach (TransferEntry e in p.Untried) SetNote(transfer, e, p.Stop, false, log);   // ohne Zustand: der Grund steht an der Zeile
             Log(log, "", StepRun, L.T("Neu vorschlagen"), usage.Text());
 
             IReadOnlyList<TransferEntry> now = transfer.Read();
@@ -495,11 +505,15 @@ namespace Aitri
         /// <summary>
         /// Benennung je Eintrag, nacheinander: Text (erkannter Text aus Text\&lt;sha&gt;.txt, sonst der Dokumentleser), auf Wunsch Seitenbilder,
         /// Beispiele und Ordner aus dem Archivbestand, Anfrage, Prüfung, Vorschlag. Ablehnung, unbrauchbare Antwort, nicht lesbares Dokument,
-        /// Fehler der Prüfung oder eines Anbieters nur dieser Anfrage: Eintrag bleibt mit Notiz, weiter mit dem nächsten. Gesperrt (Limit, Zustimmung)
-        /// oder ein Fehler, der jede weitere Anfrage genauso träfe (Netz, Anmeldung): der Rest wird übersprungen.
+        /// Fehler der Prüfung oder eines Anbieters nur dieser Anfrage: Eintrag bleibt mit Notiz, weiter mit dem nächsten. Eine bezahlte Antwort
+        /// ohne brauchbaren Vorschlag (Ablehnung, unbrauchbare Antwort) zählt als Versuch (<see cref="TransferEntry.KiAttempts"/>); beim
+        /// dritten bekommt der Eintrag den Hinweis, ihn von Hand zu benennen (R30). Gesperrt (Limit, Zustimmung), Einstellungen der KI seit Beginn
+        /// geändert oder ein Fehler, der jede weitere Anfrage genauso träfe (Netz, Anmeldung): der Rest wird übersprungen. Unmittelbar vor jeder
+        /// Anfrage wird geprüft, ob die KI-Einstellungen noch die vom Beginn sind und die Vorautorisierung sie deckt, und ob der Eintrag noch
+        /// offen ist (<paramref name="automatic"/>: noch „New“; sonst noch vorschlagbar) – was das Fenster inzwischen erledigt hat, kostet nichts.
         /// </summary>
         async Task<Proposing> ProposeCoreAsync(InboxJob j, string jobDir, KiSettings ks, string version, ArchiveIndex index,
-            IReadOnlyList<TransferEntry> entries, string? hint, RunLog log, Usage usage, CancellationToken ct)
+            IReadOnlyList<TransferEntry> entries, string? hint, bool automatic, RunLog log, Usage usage, CancellationToken ct)
         {
             var result = new Proposing();
             KiService ki = _ki ?? throw new KiBlockedException(KiGateResult.NotConfigured);
@@ -508,13 +522,21 @@ namespace Aitri
             string jobId = j.Id.ToString("N");
             string model = ks.Resolve(KiFeature.Inbox, j.Route) is { } r ? KiService.ModelFor(r.Provider, r.Route) : "";
             var transfer = new TransferStore(jobDir);
+            void StopRest(int from, string reason)
+            {
+                result.Stop = reason;
+                result.Untried.AddRange(entries.Skip(from));
+                result.NotTried = entries.Count - from;
+                if (result.NotTried > 0) Log(log, "", StepNaming, L.T("übersprungen"), Waits(reason, result.NotTried));
+            }
             for (int i = 0; i < entries.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
                 TransferEntry e = entries[i];
                 string name = FsPath.Name(e.File);
+                if (!StillOpen(transfer, e, automatic, log)) continue;   // inzwischen abgelegt, zurückgestellt, entfernt …
                 string? failed = null;
-                bool stops = false;
+                bool stops = false, attempt = false;
 
                 // Text (und Seitenbilder): ein Dokument, das sich nicht lesen lässt, hält die anderen nicht auf
                 DocumentContent? doc = null;
@@ -545,10 +567,17 @@ namespace Aitri
                     }
                 }
 
-                // Senden – eine Anfrage je Dokument, nacheinander
+                // Senden – eine Anfrage je Dokument, nacheinander; unmittelbar vorher: Einstellungen der KI und Eintrag noch wie gedacht?
                 KiResult? res = null;
                 if (request != null)
                 {
+                    if (SettingsChanged(j, ki, version) is { } changed)
+                    {
+                        // ki.json (Route, Modell, Anbieter) hat sich während des Laufs geändert: der Lauf ändert sich nicht – der Rest wartet
+                        StopRest(i, changed);
+                        break;
+                    }
+                    if (!StillOpen(transfer, e, automatic, log)) continue;
                     try
                     {
                         res = await ki.SendJobAsync(request, jobId, j.Route, ct).ConfigureAwait(false);
@@ -561,10 +590,7 @@ namespace Aitri
                     catch (KiBlockedException x)
                     {
                         // gesperrt (Limit während des Laufs, Zustimmung zurückgenommen …): nichts gesendet, der Rest wartet
-                        result.Stop = ShortReason(x);
-                        result.Untried.AddRange(entries.Skip(i));
-                        result.NotTried = entries.Count - i;
-                        Log(log, name, StepNaming, L.T("übersprungen"), Waits(result.Stop, result.NotTried));
+                        StopRest(i, ShortReason(x));
                         break;
                     }
                     catch (Exception x)
@@ -579,21 +605,34 @@ namespace Aitri
                 // Antwort prüfen und übernehmen
                 if (res != null)
                 {
-                    if (res.Json is not { } json) failed = res.Refusal ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
+                    // bezahlt, aber kein brauchbarer Vorschlag: zählt als Versuch der KI (R30)
+                    if (res.Json is not { } json)
+                    {
+                        failed = res.Refusal ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
+                        attempt = true;
+                    }
                     else if (ContentNamer.Parse(json, out string? problem, includeFolder: true) is not { } fields)
+                    {
                         failed = problem ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
+                        attempt = true;
+                    }
                     else
                     {
                         try
                         {
                             CheckedProposal c = ProposalCheck.Check(fields, j, senders, index, examples, _fs, e.File);
-                            if (Apply(transfer, e, c, version) is { } p)
+                            if (Apply(transfer, e, c, version, automatic) is { } p)
                             {
                                 result.Proposed++;
                                 Log(log, name, StepNaming, p.Proposal!.Safe ? L.T("Vorschlag (sicher)") : L.T("Vorschlag (prüfen)"),
                                     MarksText(p.Marks, p.Proposal.Problem), name, p.Proposal.Name, c.TargetPath.Length > 0 ? c.TargetPath : p.Proposal.Folder);
                             }
-                            else failed = L.T("Der Eintrag hat sich inzwischen geändert – der Vorschlag wurde nicht übernommen.");
+                            else
+                            {
+                                // inzwischen vom Fenster erledigt (abgelegt, zurückgestellt, entfernt): kein Fehler, nichts überschrieben
+                                Log(log, name, StepNaming, L.T("übersprungen"),
+                                    L.T("Der Eintrag hat sich inzwischen geändert – der Vorschlag wurde nicht übernommen."), target: e.File);
+                            }
                         }
                         catch (Exception x) when (x is IOException or UnauthorizedAccessException)
                         {
@@ -605,16 +644,14 @@ namespace Aitri
                 if (failed != null)
                 {
                     result.Errors++;
-                    SetNote(transfer, e, failed, log);
                     Log(log, name, StepNaming, L.T("kein Vorschlag"), failed, target: e.File);
+                    if (SetNote(transfer, e, failed, attempt, log))
+                        Log(log, name, StepNaming, L.T("nicht mehr automatisch"), ExhaustedText, target: e.File);
                 }
                 if (stops)
                 {
                     // Netz, Anmeldung, Störung: träfe jede weitere Anfrage genauso – anhalten statt denselben Fehler je Datei zu zahlen
-                    result.Stop = failed;
-                    result.Untried.AddRange(entries.Skip(i + 1));
-                    result.NotTried = entries.Count - i - 1;
-                    if (result.NotTried > 0) Log(log, "", StepNaming, L.T("übersprungen"), Waits(failed!, result.NotTried));
+                    StopRest(i + 1, failed!);
                     break;
                 }
             }
@@ -668,21 +705,23 @@ namespace Aitri
         /// <summary>
         /// Übernimmt den geprüften Vorschlag auf dem frisch gelesenen Stand – nur, wenn der Eintrag noch derselbe ist (Datei, SHA-256, aufgenommen
         /// zur selben Zeit) und noch einen Vorschlag haben darf. Marken: die der Eingangsprüfung und „zurückgeholt“ bleiben, die übrigen kommen aus
-        /// der Prüfung; mit „zurückgeholt“ oder „alte Einstellungen“ nie sicher. „New“ wird „Proposed“, „Deferred“ bleibt. Gibt den gespeicherten
-        /// Eintrag zurück oder null (inzwischen geändert, Vorschlagsliste gesperrt).
+        /// der Prüfung; mit „zurückgeholt“ oder „alte Einstellungen“ nie sicher. „New“ wird „Proposed“, „Deferred“ bleibt; die Zahl der
+        /// KI-Versuche beginnt neu. Gibt den gespeicherten Eintrag zurück oder null (inzwischen erledigt: im Lauf nicht mehr „New“, sonst nicht
+        /// mehr vorschlagbar). Vorschlagsliste gesperrt: IOException.
         /// </summary>
-        TransferEntry? Apply(TransferStore transfer, TransferEntry e, CheckedProposal c, string version)
+        TransferEntry? Apply(TransferStore transfer, TransferEntry e, CheckedProposal c, string version, bool automatic)
         {
             TransferEntry? stored = null;
             transfer.Update(list =>
             {
-                if (list.FirstOrDefault(x => Same(x, e) && IsProposable(x)) is not { } x) return;
+                if (list.FirstOrDefault(x => Same(x, e) && IsOpen(x, automatic)) is not { } x) return;
                 Marks marks = (x.Marks & KeptMarks) | c.Marks;
                 Proposal p = c.Proposal;
                 if ((marks & NeverSafe) != 0) p.Safe = false;
                 x.Proposal = p;
                 x.Marks = marks;
                 x.SettingsVersion = version;
+                x.KiAttempts = 0;
                 if (x.State == TransferState.New) x.State = TransferState.Proposed;
                 if ((marks & Marks.Returned) == 0) x.Note = null;   // „zurückgeholt – bitte prüfen“ bleibt
                 stored = x;
@@ -690,24 +729,73 @@ namespace Aitri
             return stored;
         }
 
-        /// <summary>Notiz am Eintrag (auf dem frisch gelesenen Stand); scheitert das (Sperre), steht es im Protokoll.</summary>
-        void SetNote(TransferStore transfer, TransferEntry e, string note, RunLog log)
+        /// <summary>Hinweis am Eintrag, wenn die KI dreimal nichts Brauchbares lieferte (R30).</summary>
+        static string ExhaustedText => L.T("Die KI lieferte dreimal keinen brauchbaren Vorschlag – bitte von Hand benennen oder ‚Neu vorschlagen‘.");
+
+        /// <summary>
+        /// Notiz am Eintrag (auf dem frisch gelesenen Stand); mit <paramref name="attempt"/> zählt sie als Versuch der KI, und ab dem dritten wird
+        /// die Notiz <see cref="ExhaustedText"/> – dann true (ein Lauf fragt für ihn nicht mehr von selbst). Scheitert das Schreiben (Sperre),
+        /// steht es im Protokoll.
+        /// </summary>
+        bool SetNote(TransferStore transfer, TransferEntry e, string note, bool attempt, RunLog log)
         {
+            bool exhausted = false;
             try
             {
                 transfer.Update(list =>
                 {
-                    if (list.FirstOrDefault(x => Same(x, e) && IsProposable(x)) is { } x) x.Note = note;
+                    exhausted = false;
+                    if (list.FirstOrDefault(x => Same(x, e) && IsProposable(x)) is not { } x) return;
+                    if (attempt) x.KiAttempts++;
+                    exhausted = attempt && x.KiAttempts >= MaxKiAttempts;
+                    x.Note = exhausted ? ExhaustedText : note;
                 });
             }
             catch (Exception x) when (x is IOException or UnauthorizedAccessException)
             {
                 Log(log, FsPath.Name(e.File), StepNaming, L.T("Notiz nicht gespeichert"), x.Message);
             }
+            return exhausted;
+        }
+
+        /// <summary>
+        /// Ist der Eintrag noch offen (frisch gelesen)? Im Lauf (<paramref name="automatic"/>): noch „New“ und nicht ausgeschöpft; bei „Neu
+        /// vorschlagen“: noch vorschlagbar. Sonst (das Fenster hat ihn abgelegt, zurückgestellt, entfernt …) wird nichts gesendet – kein Fehler,
+        /// eine Zeile im Protokoll. Lässt sich die Liste nicht lesen, wird ebenfalls nichts gesendet.
+        /// </summary>
+        bool StillOpen(TransferStore transfer, TransferEntry e, bool automatic, RunLog log)
+        {
+            string why;
+            try
+            {
+                if (transfer.Read().Any(x => Same(x, e) && IsOpen(x, automatic) && (!automatic || x.KiAttempts < MaxKiAttempts))) return true;
+                why = L.T("Inzwischen in der Vorschlagsliste bearbeitet – nichts gesendet.");
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+            {
+                why = x.Message;
+            }
+            Log(log, FsPath.Name(e.File), StepNaming, L.T("übersprungen"), why, target: e.File);
+            return false;
+        }
+
+        /// <summary>
+        /// Warum mit den jetzigen KI-Einstellungen (<see cref="KiService.Settings"/>, live) nicht mehr gesendet werden darf, sonst null: die
+        /// wirksame Route (Anbieter, Ziel, Modell, Aufwand) ist nicht mehr die vom Beginn des Laufs („Einstellungen geändert“ – der Lauf ändert
+        /// sich nicht), oder die Vorautorisierung deckt das Senden nicht mehr („Zustimmung fehlt“).
+        /// </summary>
+        static string? SettingsChanged(InboxJob j, KiService ki, string version)
+        {
+            KiSettings live = ki.Settings;
+            if (!string.Equals(j.SettingsVersion(live), version, StringComparison.Ordinal)) return L.T("Einstellungen geändert");
+            return Covers(j, live, auto: false) ? null : L.T("Zustimmung fehlt");
         }
 
         /// <summary>Darf der Eintrag einen (neuen) Vorschlag bekommen? Nicht, was abgelegt wird, abgelegt ist oder schon im Archiv liegt.</summary>
         static bool IsProposable(TransferEntry e) => e.State is TransferState.New or TransferState.Proposed or TransferState.Deferred;
+
+        /// <summary>Noch offen für diese Benennung: im Lauf nur „New“, bei „Neu vorschlagen“ alles Vorschlagbare.</summary>
+        static bool IsOpen(TransferEntry e, bool automatic) => automatic ? e.State == TransferState.New : IsProposable(e);
 
         bool Same(TransferEntry a, TransferEntry b) => SamePath(a.File, b.File) && SameSha(a.Sha, b.Sha) && a.AddedUtc == b.AddedUtc;
 

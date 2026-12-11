@@ -451,6 +451,140 @@ namespace Aitri.Core.Tests
             Assert.Equal(3, Assert.Single(_e.Ledger.Month(_e.Clock.UtcNow)).Requests);
             Assert.Contains("Die KI hat abgelehnt (Test)", _e.LogText);
             Assert.Equal(3, JobStatus.Load(_e.JobDir).Pending);
+            // bezahlt ohne brauchbaren Vorschlag: je ein Versuch (R30); der Vorschlag beginnt bei null
+            Assert.Equal((1, 1, 0), (a.KiAttempts, b.KiAttempts, c.KiAttempts));
+        }
+
+        /// <summary>
+        /// R30: Lieferte die KI dreimal keinen brauchbaren Vorschlag, fragt ein Lauf für diesen Beleg nicht mehr von selbst (Hinweis am Eintrag,
+        /// in der Zusammenfassung); „Neu vorschlagen“ geht weiter und setzt die Zahl mit einem Vorschlag zurück.
+        /// </summary>
+        [Fact]
+        public async Task Run_ThreeUnusableAnswers_NotRetriedAutomatically_ProposeResets()
+        {
+            string exhausted = L.T("Die KI lieferte dreimal keinen brauchbaren Vorschlag – bitte von Hand benennen oder ‚Neu vorschlagen‘.");
+            _e.Scan("Scan0001.pdf");
+            _e.Ki.Refuse("Abgelehnt (Test)");
+            await _e.Run();
+            _e.Ki.Reply("{}");
+            await _e.Run();
+            TransferEntry e = Assert.Single(_e.Entries);
+            Assert.Equal(2, e.KiAttempts);
+            Assert.NotEqual(exhausted, e.Note);
+
+            _e.Ki.Refuse("Abgelehnt (Test)");
+            RunResult third = await _e.Run();
+            e = Assert.Single(_e.Entries);
+            Assert.Equal((TransferState.New, 3), (e.State, e.KiAttempts));
+            Assert.Equal(exhausted, e.Note);
+            Assert.Equal(RunOutcome.DoneWithErrors, third.Outcome);
+            Assert.Contains(exhausted, _e.LogText);
+            Assert.Equal(3, _e.Ki.Calls.Count);
+
+            // der vierte Lauf fragt nicht mehr (keine Antwort vorgegeben: ein Aufruf würde scheitern) – kein Fehler, aber gesagt
+            RunResult fourth = await _e.Run();
+            Assert.Equal(3, _e.Ki.Calls.Count);
+            Assert.Equal(RunOutcome.Done, fourth.Outcome);
+            Assert.Equal((0, 0, 1), (fourth.Proposed, fourth.Errors, fourth.Waiting));
+            Assert.Contains("drei Versuchen", fourth.Summary);
+            Assert.Equal(3, Assert.Single(_e.Entries).KiAttempts);
+
+            // von Hand „Neu vorschlagen“: geht, setzt zurück
+            _e.Ki.Reply(Answer());
+            TransferEntry x = Assert.Single(await _e.Runner().ProposeAsync(_e.Job, [e.File], null, Ct));
+            Assert.Equal((TransferState.Proposed, 0), (x.State, x.KiAttempts));
+            Assert.Null(x.Note);
+            Assert.Equal(4, _e.Ki.Calls.Count);
+        }
+
+        /// <summary>Lässt sich das Ziel bei der Prüfung nicht lesen (FsException aus Stat), bleibt der Eintrag „New“ mit Notiz; der Lauf geht weiter.</summary>
+        [Fact]
+        public async Task Run_ProposalCheckFsException_EntryStaysNew_Continues()
+        {
+            _e.Scan("Scan0001.pdf");
+            _e.Scan("Scan0002.pdf");
+            _e.Ki.Reply(Answer()).Reply(Answer(subject: "Abrechnung Gas"));
+            _e.Fs.BeforeCall = (method, path) =>
+            {
+                if (method == "Stat" && path.EndsWith(SafeName, StringComparison.OrdinalIgnoreCase))
+                    throw new FsException(FsError.Other, path, "Netzlaufwerk antwortet nicht (Test)");
+            };
+
+            RunResult r = await _e.Run();
+
+            Assert.Equal(RunOutcome.DoneWithErrors, r.Outcome);
+            Assert.Equal((1, 1), (r.Proposed, r.Errors));
+            TransferEntry a = _e.Entry("Scan0001.pdf"), b = _e.Entry("Scan0002.pdf");
+            Assert.Equal((TransferState.New, "Netzlaufwerk antwortet nicht (Test)"), (a.State, a.Note));
+            Assert.Equal(0, a.KiAttempts);   // die Antwort war brauchbar – kein Versuch der KI verbraucht
+            Assert.Equal(TransferState.Proposed, b.State);
+            Assert.Equal("Stadtwerke Musterstadt - Abrechnung Gas - 261204.pdf", b.Proposal!.Name);
+            Assert.Contains("Netzlaufwerk antwortet nicht (Test)", _e.LogText);
+        }
+
+        /// <summary>
+        /// Ändern sich die KI-Einstellungen (ki.json) während des Laufs, wird mit ihnen nicht weiter gesendet: der Lauf ändert sich nicht, der
+        /// Rest wartet („Einstellungen geändert“).
+        /// </summary>
+        [Fact]
+        public async Task Run_KiSettingsChangedMidRun_RestNotSent()
+        {
+            _e.Scan("Scan0001.pdf");
+            _e.Scan("Scan0002.pdf");
+            _e.Ki.Enqueue((_, model) =>
+            {
+                KiSettings next = _e.Service.Settings.Clone();
+                next.Routes[KiFeature.Inbox].Model = "claude-sonnet-5-5";   // Modell der Route in ki.json, während die erste Anfrage läuft
+                _e.Service.UpdateSettings(next);
+                return new KiResult(Json(Answer()), new KiUsage(100, 20, 0), model, null);
+            });
+
+            RunResult r = await _e.Run();
+
+            FakeKiProvider.Call call = Assert.Single(_e.Ki.Calls);
+            Assert.Equal("claude-opus-5-5", call.Model);
+            Assert.Equal(RunOutcome.KiSkipped, r.Outcome);
+            Assert.Equal((1, 0, 1), (r.Proposed, r.Errors, r.Waiting));
+            Assert.Equal(TransferState.Proposed, _e.Entry("Scan0001.pdf").State);
+            TransferEntry rest = _e.Entry("Scan0002.pdf");
+            Assert.Equal((TransferState.New, 0), (rest.State, rest.KiAttempts));
+            Assert.Null(rest.Note);
+            Assert.Contains(L.T("Einstellungen geändert"), r.Summary);
+            Assert.Contains(L.T("Einstellungen geändert"), _e.LogText);
+        }
+
+        /// <summary>
+        /// Was das Fenster während des Laufs erledigt (zurückgestellt, aus der Liste genommen), wird nicht mehr gesendet – keine bezahlte Anfrage,
+        /// kein Fehler.
+        /// </summary>
+        [Fact]
+        public async Task Run_EntryHandledMeanwhile_NotSent_NoError()
+        {
+            _e.Scan("Scan0001.pdf");
+            _e.Scan("Scan0002.pdf");
+            _e.Scan("Scan0003.pdf");
+            _e.Ki.Enqueue((_, model) =>
+            {
+                // „das Fenster“: Scan0002 im Transfer lassen, Scan0003 aus der Liste genommen
+                new TransferStore(_e.JobDir).Update(l =>
+                {
+                    l.Single(x => x.OriginalName == "Scan0002.pdf").State = TransferState.Deferred;
+                    l.RemoveAll(x => x.OriginalName == "Scan0003.pdf");
+                });
+                return new KiResult(Json(Answer()), new KiUsage(100, 20, 0), model, null);
+            });
+
+            RunResult r = await _e.Run();
+
+            Assert.Single(_e.Ki.Calls);
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal((1, 0), (r.Proposed, r.Errors));
+            TransferEntry deferred = _e.Entry("Scan0002.pdf");
+            Assert.Equal(TransferState.Deferred, deferred.State);
+            Assert.Null(deferred.Proposal);
+            Assert.Null(deferred.Note);
+            Assert.DoesNotContain(_e.Entries, x => x.OriginalName == "Scan0003.pdf");
+            Assert.Contains(L.T("Inzwischen in der Vorschlagsliste bearbeitet – nichts gesendet."), _e.LogText);
         }
 
         /// <summary>
@@ -495,6 +629,7 @@ namespace Aitri.Core.Tests
             Assert.Equal((1, 1), (r.Proposed, r.Errors));
             TransferEntry a = _e.Entry("Scan0001.pdf");
             Assert.Equal((TransferState.New, nameof(InvalidOperationException)), (a.State, a.Note));
+            Assert.Equal(0, a.KiAttempts);   // keine Antwort, nichts bezahlt: kein Versuch (R30)
             Assert.Equal(TransferState.Proposed, _e.Entry("Scan0002.pdf").State);
             Assert.DoesNotContain("geheim", _e.LogText);
             Assert.DoesNotContain("sk-test", _e.LogText);

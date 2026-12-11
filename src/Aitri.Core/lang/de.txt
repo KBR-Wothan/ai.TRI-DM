@@ -1408,3 +1408,7 @@
 1439	Archiv
 1440	nicht verarbeitet
 1441	Eingang nicht verarbeitet: {0}
+1442	Ohne brauchbaren KI-Vorschlag nach drei Versuchen (bitte von Hand benennen): {0}
+1443	nicht mehr automatisch
+1444	Die KI lieferte dreimal keinen brauchbaren Vorschlag – bitte von Hand benennen oder ‚Neu vorschlagen‘.
+1445	Inzwischen in der Vorschlagsliste bearbeitet – nichts gesendet.

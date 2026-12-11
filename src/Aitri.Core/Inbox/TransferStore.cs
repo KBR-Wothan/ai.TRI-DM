@@ -45,6 +45,8 @@ namespace Aitri
     /// <see cref="ProcessedList"/> steht (für <see cref="ProcessedRecord.FinalPath"/> beim Ablegen); leer bei Dateien, die von Hand in den
     /// Transferordner gelegt wurden. <see cref="OriginalName"/>: Name des Scans im Eingang. <see cref="SettingsVersion"/>: Fassung der
     /// Einstellungen beim Vorschlag (<see cref="InboxJob.SettingsVersion"/>). <see cref="FiledPath"/>: Ziel nach dem Ablegen.
+    /// <see cref="KiAttempts"/>: bezahlte Antworten der KI ohne brauchbaren Vorschlag (Ablehnung, unbrauchbare Antwort) seit dem letzten
+    /// Vorschlag; ab <see cref="InboxRunner.MaxKiAttempts"/> fragt ein Lauf nicht mehr von selbst (R30), „Neu vorschlagen“ schon.
     /// </summary>
     public sealed class TransferEntry
     {
@@ -55,6 +57,7 @@ namespace Aitri
         public Marks Marks;
         public string? Note, SettingsVersion, FiledPath;
         public string SourceSha = "";
+        public int KiAttempts;
     }
 
     /// <summary>
@@ -104,6 +107,7 @@ namespace Aitri
                 e.Sha ??= "";
                 e.OriginalName ??= "";
                 e.SourceSha ??= "";
+                if (e.KiAttempts < 0) e.KiAttempts = 0;
                 if (e.AddedUtc.Kind == DateTimeKind.Local) e.AddedUtc = e.AddedUtc.ToUniversalTime();
                 if (e.Proposal is { } p)
                 {

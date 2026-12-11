@@ -1073,3 +1073,7 @@
 1439	Archive
 1440	not processed
 1441	Input folder not processed: {0}
+1442	Without a usable AI proposal after three attempts (please name by hand): {0}
+1443	no longer automatic
+1444	The AI gave no usable proposal three times – please name it by hand or use ‘Propose again’.
+1445	Handled in the proposal list in the meantime – nothing sent.
