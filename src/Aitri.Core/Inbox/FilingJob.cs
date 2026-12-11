@@ -29,8 +29,8 @@ namespace Aitri
             _jobName = jobName;
         }
 
-        /// <summary>„{Job}: {n} Belege ablegen“.</summary>
-        public override string Title => L.F("{0}: {1} Belege ablegen", _jobName, _rows.Length);
+        /// <summary>„{Job}: 1 Beleg ablegen“ bzw. „{Job}: {n} Belege ablegen“ (Einzahl und Mehrzahl als eigene Texte, wie R47).</summary>
+        public override string Title => _rows.Length == 1 ? L.F("{0}: 1 Beleg ablegen", _jobName) : L.F("{0}: {1} Belege ablegen", _jobName, _rows.Length);
 
         /// <summary>Ein Ergebnis je Zeile, sobald der Auftrag fertig ist (vorher leer).</summary>
         public IReadOnlyList<FileOutcome> Outcomes => Volatile.Read(ref _outcomes);

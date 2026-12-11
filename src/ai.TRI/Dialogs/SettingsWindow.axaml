@@ -72,7 +72,7 @@
           <StackPanel x:Name="FilesGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Dateien'}" />
             <CheckBox x:Name="HiddenBox" Content="{l:Tr '_Versteckte Dateien anzeigen'}" />
-            <CheckBox x:Name="RecycleBox" Content="{l:Tr 'Rückfrage vor dem L_öschen in den Papierkorb'}" />
+            <CheckBox x:Name="RecycleBox" Content="{l:Tr '_Rückfrage vor dem Löschen in den Papierkorb'}" />
             <TextBlock x:Name="CopyHeader" Classes="muted" Margin="0,6,0,0" Text="{l:Tr 'Vorgaben beim Kopieren und Verschieben'}" />
             <CheckBox x:Name="VerifyBox" Content="{l:Tr '_Prüfsumme'}"
                       ToolTip.Tip="{l:Tr 'Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)'}" />
@@ -139,7 +139,7 @@
           <!-- Jobs: Autostart des Infobereichs (Eintrag nur mit einem Job mit Zeitplan); Hinweise erscheinen beim Einschalten -->
           <StackPanel x:Name="JobsGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Jobs'}" />
-            <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobe_reich beim Anmelden starten'}"
+            <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobereich bei _jeder Anmeldung starten'}"
                       ToolTip.Tip="{l:Tr 'Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.'}" />
             <TextBlock x:Name="TrayAtLogonHint" Classes="muted" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="False" />
           </StackPanel>

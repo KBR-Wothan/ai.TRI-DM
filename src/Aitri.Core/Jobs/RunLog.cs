@@ -65,10 +65,15 @@ namespace Aitri
             }
         }
 
-        /// <summary>RFC 4180: ein Feld mit „;“, Anführungszeichen oder Zeilenumbruch steht in Anführungszeichen, innere werden verdoppelt.</summary>
+        /// <summary>
+        /// Ein Feld beginnt mit „'“, wenn es sonst mit = + - @ (oder Tabulator, Wagenrücklauf) anfinge – ein Tabellenprogramm nähme es als Formel,
+        /// und Namen und Gründe können von der KI oder aus dem Dokument kommen (Minor 14). Danach RFC 4180: ein Feld mit „;“, Anführungszeichen
+        /// oder Zeilenumbruch steht in Anführungszeichen, innere werden verdoppelt.
+        /// </summary>
         internal static string Escape(string? s)
         {
             s ??= "";
+            if (s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r') s = "'" + s;
             return s.AsSpan().IndexOfAny(";\"\r\n") < 0 ? s : "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
         }
 

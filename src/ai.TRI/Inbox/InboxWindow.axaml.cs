@@ -64,6 +64,7 @@ namespace Aitri.Inbox
         readonly ObservableCollection<InboxRow> _rows = new();
         readonly CancellationTokenSource _closing = new();
         List<InboxJob> _jobs = new();
+        IReadOnlyList<string> _jobProblems = [];   // Job-Dateien, die sich nicht laden ließen (Kopf, I2)
         List<ErrorFile> _errors = new();
         InboxJob? _job;
         string? _wanted;               // gewünschter Job (Name); null = der bisherige bzw. der erste
@@ -127,7 +128,7 @@ namespace Aitri.Inbox
 
         /// <summary>Was das Fenster im Hintergrund liest: Jobs, der gezeigte Job samt Ordner, Fassung der Einstellungen, Einträge, Absender, Fehler.</summary>
         sealed record Snapshot(List<InboxJob> Jobs, InboxJob? Job, string JobDir, string Version, IReadOnlyList<TransferEntry> Entries,
-            SenderList Senders, List<ErrorFile> Errors, string? Problem, IReadOnlyList<string> Watched);
+            SenderList Senders, List<ErrorFile> Errors, string? Problem, IReadOnlyList<string> Watched, IReadOnlyList<string> JobProblems);
 
         /// <summary>Wechselt zum Job (schon offenes Fenster, <see cref="IUiHost.OpenInboxAsync"/>).</summary>
         public void SelectJob(string name)
@@ -181,9 +182,10 @@ namespace Aitri.Inbox
         static Snapshot Read(JobStore store, string? wanted, Guid? shown, KiSettings ki, IFileSystem fs)
         {
             List<InboxJob> jobs = store.All().OfType<InboxJob>().ToList();
+            IReadOnlyList<string> jobProblems = store.Problems;   // Job-Dateien, die sich nicht laden ließen (I2)
             InboxJob? job = (wanted != null ? jobs.FirstOrDefault(j => string.Equals(j.Name, wanted, StringComparison.Ordinal)) : null)
                 ?? (shown != null ? jobs.FirstOrDefault(j => j.Id == shown) : null) ?? jobs.FirstOrDefault();
-            if (job == null) return new Snapshot(jobs, null, "", "", [], new SenderList(), [], null, []);
+            if (job == null) return new Snapshot(jobs, null, "", "", [], new SenderList(), [], null, [], jobProblems);
             string dir = store.DirOf(job.Name);
             List<TransferEntry> entries = new TransferStore(dir).Read().Where(InboxList.Shows).ToList();
             SenderList senders;
@@ -196,13 +198,16 @@ namespace Aitri.Inbox
             {
                 problem = L.F("Der Fehlerordner ließ sich nicht lesen: {0}", e.Message);
             }
-            return new Snapshot(jobs, job, dir, job.SettingsVersion(ki), entries, senders, errors, problem, WatchedDirs(fs, job, dir));
+            return new Snapshot(jobs, job, dir, job.SettingsVersion(ki), entries, senders, errors, problem, WatchedDirs(fs, job, dir), jobProblems);
         }
 
         void Apply(Snapshot s)
         {
             bool otherJob = _job == null || s.Job == null || _job.Id != s.Job.Id;
             _jobs = s.Jobs;
+            _jobProblems = s.JobProblems;
+            JobProblemText.Text = string.Join("\n", _jobProblems);
+            JobProblemText.IsVisible = _jobProblems.Count > 0;
             _wanted = null;
             InboxJob? before = _job;
             _job = s.Job;
@@ -300,7 +305,7 @@ namespace Aitri.Inbox
             ErrorsButton.Content = L.F("Feh_ler ({0})", _errors.Count);
             if (_job == null)
             {
-                EmptyText.Text = InboxCommands.NoJobText;
+                EmptyText.Text = InboxCommands.NoJobMessage(_jobProblems);
                 EmptyText.IsVisible = true;
             }
             else

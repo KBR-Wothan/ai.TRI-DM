@@ -495,16 +495,70 @@ namespace Aitri.Core.Tests
             Assert.Equal((3, 1, 2, 2), (r.ToTransfer, r.Proposed, r.Errors, r.Waiting));
             Assert.Equal(3, _e.Ki.Calls.Count);
             TransferEntry a = _e.Entry("Scan0001.pdf"), b = _e.Entry("Scan0002.pdf"), c = _e.Entry("Scan0003.pdf");
-            Assert.Equal((TransferState.New, "Die KI hat abgelehnt (Test)"), (a.State, a.Note));
+            Assert.Equal((TransferState.New, L.T("Die KI hat die Anfrage abgelehnt.")), (a.State, a.Note));   // fester Text (Minor 15)
             Assert.Equal(TransferState.New, b.State);
             Assert.False(string.IsNullOrEmpty(b.Note));
             Assert.Null(a.Proposal);
             Assert.Equal(TransferState.Proposed, c.State);
             Assert.Equal(3, Assert.Single(_e.Ledger.Month(_e.Clock.UtcNow)).Requests);
-            Assert.Contains("Die KI hat abgelehnt (Test)", _e.LogText);
+            Assert.Contains(L.T("Die KI hat die Anfrage abgelehnt."), _e.LogText);
+            Assert.DoesNotContain("Die KI hat abgelehnt (Test)", _e.LogText);
             Assert.Equal(3, JobStatus.Load(_e.JobDir).Pending);
             // bezahlt ohne brauchbaren Vorschlag: je ein Versuch (R30); der Vorschlag beginnt bei null
             Assert.Equal((1, 1, 0), (a.KiAttempts, b.KiAttempts, c.KiAttempts));
+        }
+
+        /// <summary>
+        /// Minor 15: Der Text einer Ablehnung der KI kann Inhalt des Dokuments wiedergeben – er geht nie wörtlich in Protokoll oder Notiz. Dort
+        /// steht ein fester Text, höchstens mit der Kategorie des Anbieters (nur, wenn sie ein schlichtes Kennwort ist); eine unbrauchbare Antwort
+        /// bekommt ebenso einen festen Text.
+        /// </summary>
+        [Fact]
+        public async Task Run_RefusalText_NeverVerbatim_FixedTextAndCategory()
+        {
+            const string Echo = "Ich kann die Rechnung von Max Mustermann, IBAN DE02 1203 0000 0000 2020 51, nicht benennen.";
+            _e.Scan("Scan0001.pdf");
+            _e.Scan("Scan0002.pdf");
+            _e.Scan("Scan0003.pdf");
+            _e.Ki.Refuse(Echo, category: "cyber")
+                .Refuse(Echo, category: "Max Mustermann DE02")
+                .Enqueue((_, model) => new KiResult(null, _e.Ki.DefaultUsage, model, Echo));   // unbrauchbar, Text vom Anbieter
+
+            await _e.Run();
+
+            Assert.Equal(L.F("Die KI hat die Anfrage abgelehnt (Kategorie: {0}).", "cyber"), _e.Entry("Scan0001.pdf").Note);
+            Assert.Equal(L.T("Die KI hat die Anfrage abgelehnt."), _e.Entry("Scan0002.pdf").Note);
+            Assert.Equal(L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert."), _e.Entry("Scan0003.pdf").Note);
+            Assert.DoesNotContain("Mustermann", _e.LogText);
+            Assert.DoesNotContain("DE02", _e.LogText);
+            Assert.All(_e.Entries, e => Assert.DoesNotContain("Mustermann", e.Note ?? ""));
+        }
+
+        /// <summary>
+        /// I3: Mit „Jedes Mal fragen“ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Lauf und „Neu vorschlagen“ sagen genau
+        /// das, nicht „Zustimmung fehlt“ bzw. „keine Zustimmung gespeichert“ (eine Zustimmung, die sich gar nicht erteilen ließe).
+        /// </summary>
+        [Fact]
+        public async Task AskEveryTime_OwnReason_NotMissingConsent()
+        {
+            _e.KiSettings.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude", AskEveryTime = true };
+            string scan = _e.Scan("Scan0001.pdf");
+
+            RunResult r = await _e.Run();
+
+            Assert.Equal(RunOutcome.KiSkipped, r.Outcome);
+            Assert.Empty(_e.Ki.Calls);
+            Assert.Contains(L.F("{0} – 1 Beleg wartet im Transferordner", L.T("„Jedes Mal fragen“: keine Anfrage an die KI")), r.Summary);
+            Assert.DoesNotContain(L.T("Zustimmung fehlt"), r.Summary);
+            JobStatus s = JobStatus.Load(_e.JobDir);
+            Assert.Equal(L.T("„Jedes Mal fragen“: der Belegeingang sendet nicht an die KI – Belege warten im Transferordner auf Benennung von Hand"), s.Notice);
+
+            TransferEntry e = Assert.Single(_e.Entries);
+            KiBlockedException x = await Assert.ThrowsAsync<KiBlockedException>(() => _e.Runner().ProposeAsync(_e.Job, [e.File], null, Ct));
+            Assert.Equal(InboxRunner.AskEveryTimeText, x.Message);
+            Assert.Equal("Mit ‚Jedes Mal fragen‘ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Belege lassen sich von Hand benennen.",
+                InboxRunner.AskEveryTimeText);
+            Assert.Empty(_e.Ki.Calls);
         }
 
         /// <summary>
@@ -741,7 +795,7 @@ namespace Aitri.Core.Tests
             Assert.False(Directory.Exists(_e.T.P("Archiv/Haus/Wasser")));
             var (act, undone) = Assert.Single(_e.Undo.Recent());
             Assert.False(undone);
-            Assert.Equal("Belege Test: 1 Belege abgelegt", act.Title);
+            Assert.Equal("Belege Test: 1 Beleg abgelegt", act.Title);
             Assert.Equal("Belege Test", act.Origin);
             Assert.Contains(L.T("automatisch abgelegt"), r.Summary);
             Assert.Contains(filed, _e.LogText);

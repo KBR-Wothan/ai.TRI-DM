@@ -99,7 +99,7 @@
           <TextBlock Classes="group" Text="{l:Tr 'Texterkennung'}" />
           <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="OcrLanguagesLabel" Content="{l:Tr 'Spra_chen der Texterkennung'}" />
+            <Label x:Name="OcrLanguagesLabel" Content="{l:Tr 'Sprachen der Texter_kennung'}" />
             <TextBox x:Name="OcrLanguagesBox" Grid.Column="1" HorizontalAlignment="Left" Width="200" ToolTip.Tip="{l:Tr 'Sprachen von Tesseract, mit + verbunden, z. B. deu+eng'}" />
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Auflösung (dpi)'}" />
             <NumericUpDown x:Name="OcrDpiBox" Grid.Row="1" Grid.Column="1" Minimum="100" Maximum="600" Increment="50" AutomationProperties.Name="{l:Tr 'Auflösung (dpi)'}" />
@@ -146,7 +146,7 @@
               <CheckBox x:Name="AskEveryTimeBox" Content="{l:Tr '_Jedes Mal fragen'}"
                         ToolTip.Tip="{l:Tr 'Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts'}" />
             </StackPanel>
-            <Label x:Name="PagesLabel" Grid.Row="2" Content="{l:Tr 'Se_iten an die KI (höchstens)'}" />
+            <Label x:Name="PagesLabel" Grid.Row="2" Content="{l:Tr 'Seiten an die KI (h_öchstens)'}" />
             <NumericUpDown x:Name="PagesBox" Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="50" />
           </Grid>
           <CheckBox x:Name="ImagesBox" Content="{l:Tr 'Seitenbil_der zusätzlich senden'}" />
@@ -195,13 +195,13 @@
         <TextBlock x:Name="StatusText" TextWrapping="Wrap" MinHeight="18" />
         <StackPanel x:Name="ReadPanel" Orientation="Horizontal" Spacing="8" IsVisible="False">
           <TextBlock x:Name="ReadText" VerticalAlignment="Center" />
-          <Button x:Name="CancelReadButton" Content="{l:Tr 'Einlesen abbrechen'}" />
+          <Button x:Name="CancelReadButton" Content="{l:Tr 'E_inlesen abbrechen'}" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
           <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
                      Text="{l:Tr 'Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen'}" />
-          <Button x:Name="SaveButton" Grid.Column="1" MinWidth="110" IsDefault="True" Content="{l:Tr '_Speichern'}" />
-          <Button x:Name="CloseButton" Grid.Column="2" MinWidth="110" Content="{l:Tr 'Schließen'}" />
+          <Button x:Name="SaveButton" Grid.Column="1" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr '_Speichern'}" />
+          <Button x:Name="CloseButton" Grid.Column="2" MinWidth="110" Content="{l:Tr 'S_chließen'}" />
         </Grid>
       </StackPanel>
     </Grid>

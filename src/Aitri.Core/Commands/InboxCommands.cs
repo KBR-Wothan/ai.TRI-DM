@@ -31,6 +31,16 @@ namespace Aitri
         /// <summary>„Noch kein Belegeingang eingerichtet – mit „Belegeingang: neuer Job …“ anlegen.“</summary>
         public static string NoJobText => L.F("Noch kein Belegeingang eingerichtet – mit „{0}“ anlegen.", L.T(NewJobName));
 
+        /// <summary>
+        /// Was „kein Job“ heißt (I2): ließen sich Job-Dateien nicht laden (<see cref="JobStore.Problems"/>), „Kein Job des Belegeingangs geladen:“
+        /// mit den Dateien und Gründen – sonst <see cref="NoJobText"/>.
+        /// </summary>
+        public static string NoJobMessage(IReadOnlyList<string> problems)
+        {
+            ArgumentNullException.ThrowIfNull(problems);
+            return problems.Count == 0 ? NoJobText : L.F("Kein Job des Belegeingangs geladen: {0}", string.Join(" ", problems));
+        }
+
         static bool HasJobs(CommandContext c) => c.Services.Jobs != null;
 
         static string? WhyNot(CommandContext c) => L.T("Jobs lassen sich hier nicht einrichten.");
@@ -51,16 +61,18 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Die Jobs des Belegeingangs (im Hintergrund gelesen): keiner → Meldung „Noch kein Belegeingang eingerichtet …“; einer → er; mehrere →
-        /// Wahl. Null = keiner, abgebrochen oder nicht lesbar (mit Meldung).
+        /// Die Jobs des Belegeingangs (im Hintergrund gelesen): keiner → Meldung „Noch kein Belegeingang eingerichtet …“ (ließen sich
+        /// Job-Dateien nicht laden: welche und warum, als Fehler – I2); einer → er; mehrere → Wahl. Null = keiner, abgebrochen oder nicht lesbar
+        /// (mit Meldung).
         /// </summary>
         static async Task<InboxJob?> ChooseAsync(CommandContext c)
         {
             JobStore jobs = c.Services.Jobs!;
             List<InboxJob> all;
+            IReadOnlyList<string> problems;
             try
             {
-                all = await Task.Run(() => jobs.All().OfType<InboxJob>().ToList());
+                (all, problems) = await Task.Run(() => (jobs.All().OfType<InboxJob>().ToList(), jobs.Problems));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -69,7 +81,7 @@ namespace Aitri
             }
             if (all.Count == 0)
             {
-                c.Ui.Notify(NoJobText);
+                c.Ui.Notify(NoJobMessage(problems), error: problems.Count > 0);
                 return null;
             }
             if (all.Count == 1) return all[0];

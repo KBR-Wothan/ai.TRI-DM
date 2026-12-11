@@ -416,5 +416,48 @@ namespace Aitri.Tests
             Pump.Until(() => wait.Elapsed > TimeSpan.FromMilliseconds(500));
             Assert.Null(tray.Notification);
         }
+
+        /// <summary>
+        /// I2: Eine Job-Datei, die sich nicht laden lässt (von Hand bearbeitet, Synchronisationskonflikt, neuere Fassung), läuft nicht nach
+        /// Zeitplan – das sagt der Infobereich: Symbol „Fehler“, Tooltip mit der Datei, und eine Meldung – einmal je Änderung, nicht bei jedem
+        /// Neulesen. Ist die Datei repariert, verschwindet der Hinweis.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_DamagedJobFile_TooltipAndNotification_OncePerChange()
+        {
+            JobStore store = WithJobs("Belege");
+            string broken = Path.Combine(_env.SettingsDir, JobStore.FolderName, "Belege privat.json");
+            File.WriteAllText(broken, "{ von Hand kaputt");
+            TrayHost tray = Start(store, new FakeJobRunner());
+
+            Pump.Until(() => tray.Notification is { IsVisible: true });
+            Assert.Contains(tray.Notification!.Lines, l => l.Contains("Belege privat.json"));
+            Assert.Contains("Belege privat.json", tray.Icon.ToolTipText);
+            Assert.True(tray.Icon.ToolTipText!.Length < 128);
+            Assert.Equal(TrayState.Error, tray.State);
+            Assert.Equal(["Belege"], tray.JobNames);   // der ladbare Job bleibt im Menü
+
+            // dieselbe Datei beim nächsten Neulesen: keine zweite Meldung
+            tray.Notification!.Close();
+            Pump.Until(() => tray.Notification == null);
+            tray.Refresh();
+            var wait = Stopwatch.StartNew();
+            Pump.Until(() => wait.Elapsed > TimeSpan.FromMilliseconds(500));
+            Assert.Null(tray.Notification);
+
+            // eine weitere: wieder gemeldet
+            File.WriteAllText(Path.Combine(_env.SettingsDir, JobStore.FolderName, "Zweiter.json"), "{\"art\":\"sicherung\",\"Name\":\"Zweiter\"}");
+            tray.Refresh();
+            Pump.Until(() => tray.Notification is { IsVisible: true });
+            Assert.Contains(tray.Notification!.Lines, l => l.Contains("Zweiter.json"));
+
+            // repariert (bzw. entfernt): Hinweis weg
+            tray.Notification!.Close();
+            File.Delete(broken);
+            File.Delete(Path.Combine(_env.SettingsDir, JobStore.FolderName, "Zweiter.json"));
+            tray.Refresh();
+            Pump.Until(() => !(tray.Icon.ToolTipText ?? "").Contains(".json"));
+            Assert.Equal(TrayState.Idle, tray.State);
+        }
     }
 }

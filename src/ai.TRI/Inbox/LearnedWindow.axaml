@@ -15,7 +15,7 @@
       <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="DeleteButton" MinWidth="110" Content="{l:Tr '_Löschen'}" />
-        <Button x:Name="CloseButton" MinWidth="110" IsDefault="True" Content="{l:Tr 'Schließen'}" />
+        <Button x:Name="CloseButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr '_Schließen'}" />
       </StackPanel>
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Entf: gewählten Eintrag löschen · Eingabe oder Esc: schließen'}" />
