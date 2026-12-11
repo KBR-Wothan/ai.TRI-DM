@@ -184,6 +184,39 @@ namespace Aitri.Pdf.Tests
             => XrefStream([(1, Catalog, false), (2, OnePageTree, false), (3, APage, false), (5, JsAction, true)], hybrid: true,
                 objStmPadding: string.Concat(Enumerable.Range(0, 600).Select(i => $"/Fuell{i} {i} ")));
 
+        /// <summary><paramref name="unit"/> so oft wiederholt, bis <paramref name="bytes"/> Bytes erreicht sind.</summary>
+        public static byte[] Repeated(string unit, int bytes)
+        {
+            byte[] one = A(unit);
+            var data = new byte[bytes];
+            for (int i = 0; i < bytes; i += one.Length) one.AsSpan(0, Math.Min(one.Length, bytes - i)).CopyTo(data.AsSpan(i));
+            return data;
+        }
+
+        /// <summary>
+        /// Lesbare Datei (eine Seite), zwischen den Objekten und der Querverweistabelle <paramref name="bytes"/> Bytes aus wiederholtem
+        /// <paramref name="unit"/> (etwa „trailer\n“): PDFsharp und PDFium springen darüber, die Durchsicht der Bytes liest sie.
+        /// </summary>
+        public static byte[] TrailerFloodInside(string unit, int bytes)
+        {
+            var ms = new MemoryStream();
+            void Put(string s) => ms.Write(A(s));
+            Put("%PDF-1.7\n");
+            string[] objects = [Catalog, OnePageTree, APage];
+            var offsets = new List<long>();
+            for (int i = 0; i < objects.Length; i++)
+            {
+                offsets.Add(ms.Length);
+                Put($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+            }
+            ms.Write(Repeated(unit, bytes));
+            long xref = ms.Length;
+            Put($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+            foreach (long off in offsets) Put($"{off:D10} 00000 n \n");
+            Put($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+            return ms.ToArray();
+        }
+
         /// <summary>Klassische Datei mit Tabelle; <paramref name="xref"/> ist die Lage der Tabelle (für eine Änderung danach).</summary>
         static byte[] Classic(IReadOnlyList<(int Num, string Body)> objects, out long xref)
         {
