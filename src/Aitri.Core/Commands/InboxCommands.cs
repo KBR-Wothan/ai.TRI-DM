@@ -85,7 +85,8 @@ namespace Aitri
         /// trotzdem: Prüfung und Texterkennung, die Belege warten dann im Transfer (Grundregel 1). Mit „Jedes Mal fragen“ wird nicht gefragt (ohne
         /// Fenster sendet der Lauf dann nie).</item>
         /// <item>Läuft ein Infobereich-Prozess (<see cref="AppServices.JobPipe"/>), bekommt er den Lauf (er führt alle Läufe aus); sonst kommt ein
-        /// <see cref="JobRunJob"/> in die Warteschlange (<see cref="JobQueue.StartNow"/>). „Läuft gerade“ ist kein Fehler.</item>
+        /// <see cref="JobRunJob"/> in die Warteschlange (<see cref="JobQueue.StartNow"/>) – läuft der Job hier schon, kein zweiter. „Läuft gerade“
+        /// (auch als Ergebnis eines Laufs, den eine andere Sperre aufhält: <see cref="RunOutcome.Busy"/>) ist kein Fehler.</item>
         /// </list>
         /// <paramref name="notify"/> bekommt die übersetzte Meldung (Text, Fehler). Datei- und Kanalzugriffe im Hintergrund; vom UI-Thread aufrufen.
         /// </summary>
@@ -109,6 +110,12 @@ namespace Aitri
             }
             if (s is { Host: { } host, Queue: { } queue })
             {
+                if (host.IsBusy(job.Name))
+                {
+                    // läuft (oder wartet) hier schon: kein zweiter Auftrag – kein Fehler
+                    notify(L.F("{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.", job.Name), false);
+                    return;
+                }
                 queue.StartNow(new JobRunJob(host, job.Name, RunReason.Manual));
                 notify(L.F("{0}: Lauf gestartet.", job.Name), false);
                 return;

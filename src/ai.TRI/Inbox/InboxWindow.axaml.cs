@@ -71,6 +71,7 @@ namespace Aitri.Inbox
         SenderList _senders = new();
         int _busy, _loadGen;
         bool _updatingJobBox, _errorsMode, _closed;
+        StringComparer _names = StringComparer.OrdinalIgnoreCase;   // Pfade vergleichen wie das Dateisystem
 
         public InboxWindow()
         {
@@ -104,6 +105,8 @@ namespace Aitri.Inbox
         {
             _host = host;
             _wanted = jobName;
+            _names = host.Platform.Fs.NameComparer;
+            _inFlight = new HashSet<string>(_names);
             Title = L.T("Belegeingang");
             Opened += (_, _) => EntryList.Focus(NavigationMethod.Tab);
             _ = LoadAsync();
@@ -144,10 +147,11 @@ namespace Aitri.Inbox
             _busy++;
             try
             {
-                string? wanted = _wanted ?? _job?.Name;
+                string? wanted = _wanted;
+                Guid? shown = _wanted == null ? _job?.Id : null;   // derselbe Job, auch wenn er inzwischen umbenannt ist
                 KiSettings ki = host.Services.Ki?.Settings ?? new KiSettings();
                 IFileSystem fs = host.Platform.Fs;
-                Snapshot snap = await Task.Run(() => Read(store, wanted, ki, fs));
+                Snapshot snap = await Task.Run(() => Read(store, wanted, shown, ki, fs));
                 if (gen != _loadGen || _closed) return;
                 Apply(snap);
             }
@@ -174,10 +178,11 @@ namespace Aitri.Inbox
             }
         }
 
-        static Snapshot Read(JobStore store, string? wanted, KiSettings ki, IFileSystem fs)
+        static Snapshot Read(JobStore store, string? wanted, Guid? shown, KiSettings ki, IFileSystem fs)
         {
             List<InboxJob> jobs = store.All().OfType<InboxJob>().ToList();
-            InboxJob? job = jobs.FirstOrDefault(j => string.Equals(j.Name, wanted, StringComparison.Ordinal)) ?? jobs.FirstOrDefault();
+            InboxJob? job = (wanted != null ? jobs.FirstOrDefault(j => string.Equals(j.Name, wanted, StringComparison.Ordinal)) : null)
+                ?? (shown != null ? jobs.FirstOrDefault(j => j.Id == shown) : null) ?? jobs.FirstOrDefault();
             if (job == null) return new Snapshot(jobs, null, "", "", [], new SenderList(), [], null, []);
             string dir = store.DirOf(job.Name);
             List<TransferEntry> entries = new TransferStore(dir).Read().Where(InboxList.Shows).ToList();
@@ -204,7 +209,7 @@ namespace Aitri.Inbox
             _jobDir = s.JobDir;
             _version = s.Version;
             _senders = s.Senders;
-            if (otherJob || before?.ArchiveRoot != s.Job?.ArchiveRoot || before?.Naming.Template != s.Job?.Naming.Template) ForgetIndex();
+            if (otherJob || before == null || s.Job == null || !before.SameSettings(s.Job)) ForgetIndex();   // Wurzel, Vorlage, Ausschlüsse …
             FillJobBox();
             Title = _job == null ? L.T("Belegeingang") : L.F("Belegeingang – {0}", _job.Name);
             if (otherJob) _rows.Clear();
@@ -241,11 +246,11 @@ namespace Aitri.Inbox
         /// <summary>Zeilen an die gelesenen Einträge angleichen (Reihenfolge wie Transfer.json), ohne die Darstellung neu aufzubauen.</summary>
         void MergeRows(IReadOnlyList<TransferEntry> entries)
         {
-            List<TransferEntry> ordered = entries.DistinctBy(InboxRow.Of, StringComparer.Ordinal).ToList();
-            var byKey = ordered.ToDictionary(InboxRow.Of, StringComparer.Ordinal);
+            List<TransferEntry> ordered = entries.DistinctBy(InboxRow.Of, _names).ToList();
+            var byKey = ordered.ToDictionary(InboxRow.Of, _names);
             for (int i = _rows.Count - 1; i >= 0; i--)
                 if (!byKey.ContainsKey(_rows[i].Key)) _rows.RemoveAt(i);
-            var existing = _rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
+            var existing = _rows.ToDictionary(r => r.Key, _names);
             int at = 0;
             foreach (TransferEntry e in ordered)
             {

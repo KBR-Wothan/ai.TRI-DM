@@ -41,6 +41,18 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Von Hand geändert und lokal geprüft, gültig und offen für die Freigabe (Strg+A „alle sicheren“ nimmt sie mit): ein
+        /// <see cref="Proposal.Manual"/>-Vorschlag im Zustand <see cref="TransferState.Proposed"/>, nicht ungültig – und nicht aus dem Archiv
+        /// zurückgeholt (<see cref="Marks.Returned"/>: erst nach einem Blick darauf) und nicht „vor Änderung der Einstellungen erstellt“.
+        /// </summary>
+        public static bool CheckedByHand(TransferEntry e)
+        {
+            ArgumentNullException.ThrowIfNull(e);
+            return e.State == TransferState.Proposed && e.Proposal is { Manual: true }
+                && (e.Marks & (Marks.Invalid | Marks.Returned | Marks.OldSettings)) == 0;
+        }
+
+        /// <summary>
         /// Die Zeile zum Ablegen (Freigabe): Name und Ordner des Vorschlags, „neuer Ordner“ und ein neuer Absender (Lang-, Kurzform). Null mit
         /// übersetztem Grund in <paramref name="why"/>, wenn es nichts abzulegen gibt: kein Vorschlag (erst benennen), ungültig, gerade in Arbeit.
         /// </summary>
@@ -61,7 +73,8 @@ namespace Aitri
 
         /// <summary>
         /// Übernimmt eine von Hand geänderte und lokal geprüfte Zeile (<see cref="ProposalCheck.Recheck"/>, ohne KI) auf dem frisch gelesenen Stand –
-        /// nur, wenn der Eintrag noch derselbe ist (Datei, SHA-256) und offen. Vorschlag und Marken aus der Prüfung; die Marken der Eingangsprüfung
+        /// nur, wenn der Eintrag noch derselbe ist (Datei, SHA-256) und offen. Vorschlag (eine Kopie, vermerkt als <see cref="Proposal.Manual"/>) und
+        /// Marken aus der Prüfung; die Marken der Eingangsprüfung
         /// und „zurückgeholt“ bleiben (wie beim Vorschlag der KI). Der Eintrag wird <see cref="TransferState.Proposed"/>, ohne Fassung (von Hand
         /// Geprüftes ist nie „sicher“ und nie „alte Einstellungen“); die Zahl der KI-Versuche beginnt neu, eine Notiz verschwindet (außer
         /// „zurückgeholt“). Gibt den gespeicherten Eintrag zurück oder null (inzwischen abgelegt, entfernt …). Liste gesperrt: IOException.
@@ -77,8 +90,10 @@ namespace Aitri
                 stored = null;
                 if (list.FirstOrDefault(x => Same(x, e, names) && IsOpen(x)) is not { } x) return;
                 Marks marks = (x.Marks & InboxRunner.KeptMarks) | c.Marks;
-                c.Proposal.Safe = false;
-                x.Proposal = c.Proposal;
+                Proposal p = c.Proposal.Copy();   // die Prüfung des Aufrufers bleibt, wie sie ist
+                p.Safe = false;
+                p.Manual = true;
+                x.Proposal = p;
                 x.Marks = marks;
                 x.SettingsVersion = null;
                 x.KiAttempts = 0;

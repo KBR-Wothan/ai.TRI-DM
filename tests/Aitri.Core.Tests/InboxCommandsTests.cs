@@ -239,6 +239,37 @@ namespace Aitri.Core.Tests
             await FakeJobRunner.Until(() => local.Calls.Count == 4);
         }
 
+        /// <summary>
+        /// „Läuft gerade“ ist kein Fehler (M7): läuft der Job hier schon, kommt kein zweiter Lauf in die Warteschlange, nur ein Hinweis; endet ein
+        /// Lauf mit <see cref="RunOutcome.Busy"/> (eine andere Sperre hielt ihn auf), scheitert der Auftrag nicht.
+        /// </summary>
+        [Fact]
+        public async Task RunNow_Busy_NoSecondRun_NotAnError()
+        {
+            Job("Belege");
+            var local = new FakeJobRunner { Hold = true };
+            var (r, c, ui) = Commands(s => s.Host = new JobHost(s.Jobs!, [local]));
+
+            Assert.True(await r.ExecuteAsync("inbox.runNow", c));
+            await local.WaitForCallsAsync(1);
+            Assert.True(await r.ExecuteAsync("inbox.runNow", c));
+            Assert.Single(c.Services.Queue!.Jobs);
+            var (message, error) = ui.Notes[^1];
+            Assert.Equal("Belege: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.", message);
+            Assert.False(error);
+            local.Release();
+            await c.Services.Queue.Jobs[0].Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+            local.Hold = false;
+            local.Result = (_, _) => new RunResult(RunOutcome.Busy, 0, 0, 0, 0, 0, 0, 0, null, "Der Job läuft gerade in einem anderen Prozess.", null);
+            Assert.True(await r.ExecuteAsync("inbox.runNow", c));
+            JobRunJob busy = Assert.IsType<JobRunJob>(c.Services.Queue.Jobs[^1]);
+            await busy.Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(RunOutcome.Busy, busy.Result!.Outcome);
+            Assert.NotEqual(JobState.Failed, busy.State);
+            Assert.False(ui.Notes[^1].Error);
+        }
+
         // ---------- Palette ----------
 
         static List<string> Ranked(string query)
@@ -333,6 +364,17 @@ namespace Aitri.Core.Tests
             Assert.Null(now.Note);
             Assert.Equal(0, now.KiAttempts);
             Assert.Equal("Max Mustermann - Brief - 261201.pdf", now.Proposal.Name);
+            // als von Hand geprüft vermerkt; die Prüfung des Aufrufers bleibt unverändert (M12)
+            Assert.True(now.Proposal.Manual);
+            Assert.True(check.Proposal.Safe);
+            Assert.False(check.Proposal.Manual);
+            Assert.True(InboxList.CheckedByHand(now));
+            // Strg+A nimmt von Hand Geprüftes nur ohne „zurückgeholt“ und ohne „alte Einstellungen“ (M1)
+            now.Marks |= Marks.Returned;
+            Assert.False(InboxList.CheckedByHand(now));
+            now.Marks = Marks.OldSettings;
+            Assert.False(InboxList.CheckedByHand(now));
+            Assert.False(InboxList.CheckedByHand(b));                                   // ein Vorschlag der KI ist nicht „von Hand“
 
             Assert.Equal(2, InboxList.Defer(jobDir, [a, b], StringComparer.OrdinalIgnoreCase));
             Assert.All(store.Read(), e => Assert.Equal(TransferState.Deferred, e.State));
@@ -364,12 +406,15 @@ namespace Aitri.Core.Tests
             _t.File("Belege/Eingang/Fehler/doppelt.pdf", doppelt);
             _t.File("Belege/Eingang/Fehler/doppelt.pdf.txt", "Grund: bereits verarbeitet am 01.12.2026 als Scan1.pdf\n");
             _t.File("Belege/Eingang/Fehler/ohne.pdf", "ohne Begründung");
+            _t.File("Belege/Eingang/Fehler/weg.pdf.txt", "Grund: kein PDF\n");               // verwaiste Begründung (M12): nie eine Fehlerdatei
+            _t.File("Belege/Eingang/Fehler/notiz.txt", "eine abgewiesene Textdatei");
+            _t.File("Belege/Eingang/Fehler/notiz.txt.txt", "Grund: kein PDF\n");
             _t.File("Belege/Eingang/kaputt.pdf", "neuer Scan gleichen Namens");
             new ProcessedList(jobDir).Upsert(new ProcessedRecord(Sha(doppelt), DateTime.UtcNow, "doppelt.pdf", "doppelt.pdf", null, true));
 
             IReadOnlyList<ErrorFile> list = InboxErrors.List(fs, job);
-            Assert.Equal(["doppelt.pdf", "kaputt.pdf", "ohne.pdf"], list.Select(e => Path.GetFileName(e.Path)));
-            Assert.Equal(["bereits verarbeitet am 01.12.2026 als Scan1.pdf", "beschädigt: kein Ende", ""], list.Select(e => e.Reason));
+            Assert.Equal(["doppelt.pdf", "kaputt.pdf", "notiz.txt", "ohne.pdf"], list.Select(e => Path.GetFileName(e.Path)));
+            Assert.Equal(["bereits verarbeitet am 01.12.2026 als Scan1.pdf", "beschädigt: kein Ende", "kein PDF", ""], list.Select(e => e.Reason));
 
             // nicht verarbeitet: zurück in den Eingang (freier Name), Begründung weg
             string kaputt = list[1].Path;
@@ -387,7 +432,36 @@ namespace Aitri.Core.Tests
             back = await InboxErrors.RetryAsync(fs, job, jobDir, list[0].Path, sha, Ct);
             Assert.Null(new ProcessedList(jobDir).Find(sha));
             Assert.Equal(doppelt, File.ReadAllBytes(back));
-            Assert.Equal(["ohne.pdf"], InboxErrors.List(fs, job).Select(e => Path.GetFileName(e.Path)));
+            Assert.Equal(["notiz.txt", "ohne.pdf"], InboxErrors.List(fs, job).Select(e => Path.GetFileName(e.Path)));
+            Assert.False(File.Exists(Path.Combine(job.InputDir, "weg.pdf.txt")));
+        }
+
+        /// <summary>
+        /// „Erneut versuchen“ bei „bereits verarbeitet“: der Vermerk geht vor dem Zurücklegen – scheitert das Zurücklegen (Eingang weg) oder wird
+        /// abgebrochen, kommt er wieder (M2); die Datei bleibt im Fehlerordner.
+        /// </summary>
+        [Fact]
+        public async Task Errors_Retry_MoveFails_ProcessedRecordRestored()
+        {
+            InboxJob job = Job("Belege");
+            IFileSystem fs = TestPlatform.Windows().Fs;
+            string jobDir = Store().DirOf(job.Name);
+            byte[] doppelt = Encoding.UTF8.GetBytes("%PDF-1.7 Musterstadt doppelt");
+            string file = _t.File("Belege/Eingang/Fehler/doppelt.pdf", doppelt);
+            var record = new ProcessedRecord(Sha(doppelt), new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc), "Scan1.pdf", "Scan1.pdf", null, true);
+            new ProcessedList(jobDir).Upsert(record);
+            InboxJob gone = job.Clone();
+            gone.InputDir = _t.P("Belege/kein Eingang");                               // den Eingang gibt es nicht: das Verschieben scheitert
+
+            await Assert.ThrowsAnyAsync<IOException>(() => InboxErrors.RetryAsync(fs, gone, jobDir, file, record.Sha, Ct));
+            Assert.Equal(record, new ProcessedList(jobDir).Find(record.Sha));
+            Assert.True(File.Exists(file));
+
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InboxErrors.RetryAsync(fs, job, jobDir, file, record.Sha, canceled.Token));
+            Assert.Equal(record, new ProcessedList(jobDir).Find(record.Sha));
+            Assert.True(File.Exists(file));
         }
     }
 }
