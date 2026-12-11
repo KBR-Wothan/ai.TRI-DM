@@ -26,11 +26,9 @@
     <Border x:Name="PartialNotice" IsVisible="False" Margin="0,3,0,0" Padding="8,3" Background="{DynamicResource AitriNoticeBackground}">
       <TextBlock x:Name="PartialText" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
     </Border>
-    <!-- Filter, markiert/gesamt mit Größe der Markierung, freier Platz des Laufwerks -->
+    <!-- markiert/gesamt mit Größe der Markierung, freier Platz des Laufwerks -->
     <DockPanel Margin="8,3,8,4">
       <TextBlock x:Name="FreeText" DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource AitriMutedForeground}" />
-      <TextBlock x:Name="FilterText" DockPanel.Dock="Left" Margin="0,0,12,0" IsVisible="False" FontWeight="SemiBold"
-                 Foreground="{DynamicResource AitriForeground}" />
       <TextBlock x:Name="SummaryText" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
     </DockPanel>
   </StackPanel>

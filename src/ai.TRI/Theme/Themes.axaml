@@ -19,6 +19,7 @@
       <SolidColorBrush x:Key="AitriSeparatorBrush" Color="#D6D6D6" />
       <SolidColorBrush x:Key="AitriTabBackground" Color="#E6E6E6" />
       <SolidColorBrush x:Key="AitriNoticeBackground" Color="#FFF4CE" />
+      <SolidColorBrush x:Key="AitriFilterBackground" Color="#FFF4CE" />
       <SolidColorBrush x:Key="AitriFolderIconBrush" Color="#E3B341" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
@@ -37,6 +38,7 @@
       <SolidColorBrush x:Key="AitriSeparatorBrush" Color="#3C3C3C" />
       <SolidColorBrush x:Key="AitriTabBackground" Color="#262626" />
       <SolidColorBrush x:Key="AitriNoticeBackground" Color="#433519" />
+      <SolidColorBrush x:Key="AitriFilterBackground" Color="#3D3517" />
       <SolidColorBrush x:Key="AitriFolderIconBrush" Color="#C9A24A" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>

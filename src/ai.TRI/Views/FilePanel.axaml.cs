@@ -58,6 +58,7 @@ namespace Aitri.Views
             PathLine.NavCommandRequested += id => CommandRequested?.Invoke(id);   // macht das Panel aktiv und führt den Befehl aus
             PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
+            FilterClose.Click += (_, _) => ClearFilter();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
 
@@ -179,6 +180,7 @@ namespace Aitri.Views
         {
             PathLine.Retranslate();
             Status.Retranslate();
+            UpdateFilterLine();
         }
 
         /// <summary>Zeigt den aktiven Tab der Seite; <paramref name="isActive"/> hebt das Panel hervor. Billig genug für jede Änderung.</summary>
@@ -199,6 +201,7 @@ namespace Aitri.Views
             _shownPath = tab.Path;
             Header.SetSort(tab.View.Sort, tab.View.Descending);
             Status.Update(tab);
+            UpdateFilterLine();
         }
 
         /// <summary>Hebt Rahmen, Cursor und aktiven Tab hervor, ohne sonst etwas neu aufzubauen.</summary>
@@ -259,7 +262,29 @@ namespace Aitri.Views
 
         void UpdateStatus()
         {
-            if (_tab != null) Status.Update(_tab);
+            if (_tab == null) return;
+            Status.Update(_tab);
+            UpdateFilterLine();
+        }
+
+        /// <summary>Filterzeile über dem Spaltenkopf: nur solange der Tab einen Filter hat (jeder Tab hat seinen eigenen).</summary>
+        void UpdateFilterLine()
+        {
+            string? text = _tab == null ? null : FilterLine.Text(_tab.View, FileColumns.Culture);
+            FilterBar.IsVisible = text != null;
+            FilterLabel.Text = text;
+            if (text != null) FilterBar.Height = List.RowHeight;
+        }
+
+        /// <summary>× der Filterzeile: Text- und Kriterienfilter aufheben; der Fokus bleibt in der Liste.</summary>
+        void ClearFilter()
+        {
+            if (_tab == null) return;
+            _tab.View.ClearFilters();
+            List.Refresh();
+            UpdateStatus();
+            FocusList();
+            CursorMoved?.Invoke();
         }
 
         void OnSortRequested(SortKey key)

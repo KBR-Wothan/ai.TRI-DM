@@ -37,6 +37,26 @@ namespace Aitri
         public bool Descending { get; private set; }
         public string Filter => _filter;
 
+        /// <summary>Einträge in <see cref="Visible"/> ohne ".." (Filter und Versteckt-Regel angewandt).</summary>
+        public int ShownCount => _parent != null ? _visible.Count - 1 : _visible.Count;
+
+        /// <summary>Einträge ohne "..", die die Versteckt-Regel durchlässt, ohne Text- und Kriterienfilter.</summary>
+        public int UnfilteredCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var i in _all) if (IsShown(i)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Alle gelesenen Einträge ohne "..", auch versteckte.</summary>
+        public int AllCount => _all.Count;
+
+        /// <summary>Der Textfilter ist nicht leer oder Kriterien sind gesetzt.</summary>
+        public bool IsFiltered => _filter.Length > 0 || _criteria != null;
+
         /// <summary>Der Kriterienfilter (zusätzlich zum Textfilter), null = keiner.</summary>
         public FilterCriteria? Criteria => _criteria;
 
