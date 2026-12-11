@@ -448,8 +448,6 @@
 457	Ziel:
 458	Überschreiben lässt sich nicht rückgängig machen.
 459	Für _alle weiteren dieses Auftrags
-460	Umbenennen (_R)
-461	Überschreiben (_O)
 462	_Nur wenn neuer
 463	Über_springen
 464	Eingabe: überspringen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
@@ -459,9 +457,6 @@
 468	_Zeiten übernehmen
 469	_Attribute übernehmen
 470	Nur _neuere überschreiben
-471	In _Warteschlange
-472	_Sofort parallel
-473	Eingabe: in die Warteschlange · Alt+S: sofort parallel · ↓/Tab: Ordnervorschläge · Esc: abbrechen
 474	_Nicht mehr fragen
 475	_Wiederholen
 476	_Alle überspringen
@@ -706,9 +701,6 @@
 722	Vorlage:
 723	Gespeicherte Vorlagen
 724	Name der Vorlage
-725	Laden
-726	Speichern
-727	Löschen
 729	Zustand
 730	Vorschau
 731	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen
@@ -965,7 +957,6 @@
 989	_Beschreiben (KI)
 990	Beschreibung des Suchmusters
 991	Was soll gesucht werden? z. B. Datum am Anfang des Namens – Eingabe: Muster erzeugen
-992	Regel ab_leiten (KI)
 993	Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet
 994	Beschreibung
 995	Welche Dateien? z. B. alle Rechnungen von 2024 – Eingabe: Muster erzeugen
@@ -1063,7 +1054,6 @@
 1087	Ä_ndern
 1088	_Löschen
 1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
-1090	Holen anhalten
 1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.
 1092	Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}
 1093	Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.
@@ -1177,3 +1167,19 @@
 1204	Akzentfarbe mit Häkchen
 1205	Rot mit Häkchen
 1206	_Markierung
+1207	accent
+1208	_Verschieben
+1209	_Kopieren
+1210	Verschieben reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.
+1211	Kopieren reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.
+1212	_Schließen
+1213	_Umbenennen
+1214	Ü_berschreiben
+1215	_Sofort starten
+1216	Eingabe: bestätigen · Alt+S: sofort starten · ↓/Tab: Ordnervorschläge · Esc: abbrechen
+1217	_Laden
+1218	S_peichern
+1219	Lös_chen
+1220	Holen _anhalten
+1221	_Regel ableiten (KI)
+1222	_OK

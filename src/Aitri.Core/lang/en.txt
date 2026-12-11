@@ -229,20 +229,15 @@
 457	Target:
 458	Overwriting cannot be undone.
 459	For _all remaining in this job
-460	_Rename
-461	_Overwrite
 462	Only if _newer
 463	_Skip
 464	Enter: skip · Esc: answer later (the job waits, see the job list)
 465	Target folder
-466	_Checksum
+466	Chec_ksum
 467	Compare source and copy after copying (slower)
 468	Keep _times
 469	Keep _attributes
 470	Overwrite only _newer
-471	Add to _queue
-472	_Start now (parallel)
-473	Enter: add to queue · Alt+S: start now in parallel · ↓/Tab: folder suggestions · Esc: cancel
 474	_Don't ask again
 475	_Retry
 476	Skip _all
@@ -425,16 +420,13 @@
 715	Search
 716	Replace with:
 717	Replace with
-718	_Regular expression
+718	Regular e_xpression
 719	_Match case
 720	Letter case:
 721	Letter case
 722	Template:
 723	Saved templates
 724	Template name
-725	Load
-726	Save
-727	Delete
 729	State
 730	Preview
 731	Enter: rename · F2: change the row’s new name by hand (empty = back to the template) · Alt+letter: insert token · Esc: cancel
@@ -658,7 +650,6 @@
 989	Descri_be (AI)
 990	Description of the search pattern
 991	What should be found? e.g. date at the start of the name – Enter: create pattern
-992	Derive ru_le (AI)
 993	Derive the rule from at least 2 rows changed by hand (F2) – it is only applied if it reproduces all examples
 994	Description
 995	Which files? e.g. all invoices from 2024 – Enter: create pattern
@@ -741,7 +732,6 @@
 1087	_Change
 1088	_Delete
 1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
-1090	Stop fetching
 1091	Page images are not possible: the PDF library PDFium is missing.
 1092	Sender list saved – the naming template was not, it is invalid: {0}
 1093	Applies to this run: {0} files, one request per file.
@@ -843,3 +833,18 @@
 1204	Accent colour with check mark
 1205	Red with check mark
 1206	Mar_king
+1208	_Move
+1209	_Copy
+1210	Move adds the job to the queue; Start now runs it right away, in parallel with others.
+1211	Copy adds the job to the queue; Start now runs it right away, in parallel with others.
+1212	_Close
+1213	_Rename
+1214	_Overwrite
+1215	_Start now
+1216	Enter: confirm · Alt+S: start now · ↓/Tab: folder suggestions · Esc: cancel
+1217	L_oad
+1218	Sa_ve
+1219	De_lete
+1220	Stop _fetching
+1221	Derive r_ule (AI)
+1222	_OK

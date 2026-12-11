@@ -11,6 +11,10 @@
       <SolidColorBrush x:Key="AitriMutedForeground" Color="#5C5C5C" />
       <SolidColorBrush x:Key="AitriMarkedForeground" Color="#C50F1F" />
       <SolidColorBrush x:Key="AitriErrorForeground" Color="#C42B1C" />
+      <!-- Gefahr-Knopf (unwiderruflich): Grund rot, Schrift weiß; beim Überfahren 10 %, gedrückt 20 % dunkler -->
+      <SolidColorBrush x:Key="AitriDangerBackground" Color="#C42B1C" />
+      <SolidColorBrush x:Key="AitriDangerBackgroundPointerOver" Color="#B02719" />
+      <SolidColorBrush x:Key="AitriDangerBackgroundPressed" Color="#9D2217" />
       <!-- Dateiliste: Cursor (aktives Panel gefüllt, inaktives nur Rahmen), markierte Zeilen, Kopf, Tabs, Hinweise -->
       <SolidColorBrush x:Key="AitriCursorBackground" Color="#CCE4F7" />
       <SolidColorBrush x:Key="AitriInactiveCursorBrush" Color="#7A7A7A" />
@@ -34,6 +38,9 @@
       <SolidColorBrush x:Key="AitriMutedForeground" Color="#A0A0A0" />
       <SolidColorBrush x:Key="AitriMarkedForeground" Color="#FF8A80" />
       <SolidColorBrush x:Key="AitriErrorForeground" Color="#FF6B5E" />
+      <SolidColorBrush x:Key="AitriDangerBackground" Color="#E0533E" />
+      <SolidColorBrush x:Key="AitriDangerBackgroundPointerOver" Color="#CA4B38" />
+      <SolidColorBrush x:Key="AitriDangerBackgroundPressed" Color="#B34231" />
       <SolidColorBrush x:Key="AitriCursorBackground" Color="#173A5C" />
       <SolidColorBrush x:Key="AitriInactiveCursorBrush" Color="#8C8C8C" />
       <SolidColorBrush x:Key="AitriMarkedBackground" Color="#3A2224" />

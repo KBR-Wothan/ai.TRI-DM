@@ -25,6 +25,10 @@ namespace Aitri.Dialogs
 
         /// <summary>True = <paramref name="yes"/> gewählt. <paramref name="yesIsDefault"/>: welcher Knopf auf Enter reagiert und den Fokus bekommt.</summary>
         public static Task<bool> AskAsync(Window owner, string message, string yes, string no, bool yesIsDefault)
+            => Create(message, yes, no, yesIsDefault).ShowDialog<bool>(owner);
+
+        /// <summary>Der Dialog, noch nicht gezeigt. Ist „Ja“ der Standardknopf, ist er der Hauptknopf (Akzentfarbe); ein Standardknopf „Nein“ bleibt neutral.</summary>
+        internal static ConfirmDialog Create(string message, string yes, string no, bool yesIsDefault)
         {
             var d = new ConfirmDialog();
             d.MessageText.Text = message;
@@ -32,8 +36,9 @@ namespace Aitri.Dialogs
             d.NoButton.Content = no;
             d.YesButton.IsDefault = yesIsDefault;
             d.NoButton.IsDefault = !yesIsDefault;
+            if (yesIsDefault) d.YesButton.Classes.Add("accent");
             d._initialFocus = yesIsDefault ? d.YesButton : d.NoButton;
-            return d.ShowDialog<bool>(owner);
+            return d;
         }
 
         protected override void OnOpened(EventArgs e)
