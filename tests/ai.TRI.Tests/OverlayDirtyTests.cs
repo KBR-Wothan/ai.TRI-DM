@@ -18,7 +18,7 @@ namespace Aitri.Tests
     /// </summary>
     public sealed class OverlayDirtyTests : IDisposable
     {
-        const string Hint = "Ungespeicherte Änderungen – Esc verwirft sie, Enter übernimmt.";
+        const string Hint = "Ungespeicherte Änderungen – Esc verwirft sie, OK übernimmt.";
 
         public OverlayDirtyTests() => L.Init("de");
         public void Dispose() => L.Init(L.Detect());
@@ -139,6 +139,84 @@ namespace Aitri.Tests
             Pump.Until(() => d.IsClosed);
             Assert.Null(d.Result.Result);
             Assert.Equal("Eins", rt.Services.Favorites.Items[0].Name);
+            w.Close();
+        }
+
+        // ---- Mehrfach-Umbenennen ----
+
+        static MultiRenameDialog OpenRename(Window w, AppRuntime rt, params string[] names)
+        {
+            foreach (string n in names)
+            {
+                Assert.True(rt.Ws.Left.Active.View.TrySelect(n), n);
+                rt.Ws.Left.Active.View.ToggleMark();
+            }
+            Press(w, Key.M, PhysicalKey.M, RawInputModifiers.Control);
+            MultiRenameDialog? d = null;
+            Pump.Until(() => (d = Overlays(w).Current as MultiRenameDialog) != null);
+            Pump.Until(() => d!.GuardOver && d.PreviewCurrent);
+            return d!;
+        }
+
+        [AvaloniaFact]
+        public void MultiRename_ClickOutside_WithHandEditedName_StaysOpen_ShowsHint()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            var d = OpenRename(w, rt, "eins.txt", "zwei.txt");
+            Assert.False(d.HasUnsaved);
+            var list = d.FindControl<ListBox>("PreviewList")!;
+            list.SelectedIndex = 1;
+            d.FocusList();
+            Pump.Until(() => list.IsKeyboardFocusWithin);
+            Press(w, Key.F2, PhysicalKey.F2);
+            Pump.Until(() => d.EditBox is { IsFocused: true });
+            d.EditBox!.Text = "Sonder.txt";
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => d.PreviewCurrent && d.NewNames.SequenceEqual(new[] { "eins.txt", "Sonder.txt" }));
+            Assert.True(d.HasUnsaved);
+
+            ClickBeside(w, d);
+
+            Assert.False(d.IsClosed);
+            Assert.Same(d, Overlays(w).Current);
+            Assert.Equal(Hint, MessageOf(w));
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => d.IsClosed);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void MultiRename_ClickOutside_NoChanges_Closes()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            var d = OpenRename(w, rt, "eins.txt", "zwei.txt");
+
+            ClickBeside(w, d);
+
+            Pump.Until(() => d.IsClosed);
+            Assert.Null(Overlays(w).Current);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void MultiRename_RuleFieldOnly_IsNotDirty_ClickOutsideCloses()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt", "zwei.txt");
+            var (w, rt) = Open(env, a, a);
+            var d = OpenRename(w, rt, "eins.txt", "zwei.txt");
+            d.FindControl<TextBox>("NameInput")!.Text = "Foto-[C]";
+            Pump.Until(() => d.PreviewCurrent && d.NewNames.SequenceEqual(new[] { "Foto-1.txt", "Foto-2.txt" }));
+            Assert.False(d.HasUnsaved);
+
+            ClickBeside(w, d);
+
+            Pump.Until(() => d.IsClosed);
+            Assert.Null(Overlays(w).Current);
             w.Close();
         }
 
