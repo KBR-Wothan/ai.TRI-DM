@@ -85,6 +85,17 @@ namespace Aitri
 
         static string NameOf(string rel) => rel.Substring(rel.LastIndexOf(Path.DirectorySeparatorChar) + 1);
 
+        /// <summary>
+        /// Versteckte und Systemordner (und die Papierkörbe von Laufwerken und NAS-Geräten, auch ohne Attribut) gehören nie zum Archiv: die
+        /// KI darf sie nicht als Ablageziel vorschlagen, und die Prüfung eines Vorschlags (<see cref="ProposalCheck"/>) nimmt sie nie als Ziel –
+        /// auch nicht als neuen Ordner. <paramref name="e"/> null: nur nach dem Namen.
+        /// </summary>
+        internal static bool IsHiddenFolder(string name, FileEntry? e)
+            => e is { IsHidden: true } || e is { IsSystem: true } || name.Equals(@"$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
+                || name.Equals(@"System Volume Information", StringComparison.OrdinalIgnoreCase)
+                || name.Equals(@"#recycle", StringComparison.OrdinalIgnoreCase) || name.Equals(@"@Recycle", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith(@".Trash", StringComparison.OrdinalIgnoreCase) || name.Equals(@"@eaDir", StringComparison.OrdinalIgnoreCase);
+
         static string Join(string rel, string name) => rel.Length == 0 ? name : rel + Path.DirectorySeparatorChar + name;
 
         // ---------- Einlesen ----------
@@ -220,17 +231,6 @@ namespace Aitri
                     Visit(childRel, FsPath.Combine(abs, e.Name), e.ModifiedUtc, isRoot: false);
                 }
             }
-
-            /// <summary>
-            /// Versteckte und Systemordner (und die Papierkörbe von Laufwerken und NAS-Geräten, auch ohne Attribut) gehören nie zum Archiv: die
-            /// KI darf sie nicht als Ablageziel vorschlagen.
-            /// </summary>
-            static bool IsHiddenFolder(string name, FileEntry e)
-                => e.IsHidden || e.IsSystem || name.Equals(@"$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals(@"System Volume Information", StringComparison.OrdinalIgnoreCase)
-                    || name.Equals(@"#recycle", StringComparison.OrdinalIgnoreCase) || name.Equals(@"@Recycle", StringComparison.OrdinalIgnoreCase)
-                    || name.StartsWith(@".Trash", StringComparison.OrdinalIgnoreCase) || name.Equals(@"@eaDir", StringComparison.OrdinalIgnoreCase);
-
 
             void Count(int files)
             {

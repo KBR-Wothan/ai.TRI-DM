@@ -64,9 +64,16 @@ namespace Aitri
 
         public string OriginalsPath() => OriginalsDir.Length > 0 ? OriginalsDir : Path.Combine(InputDir, OriginalsFolder);
 
-        /// <summary>Die wirksame Route: die eigene, sonst die der Funktion in ki.json (bis es die Funktion gibt: keine Route, kein Anbieter).</summary>
+        /// <summary>
+        /// Die wirksame Route: die eigene (<see cref="Route"/>, gilt dann allein – auch mit „Jedes Mal fragen“ und ohne Anbieter), sonst die der
+        /// Funktion <see cref="KiFeature.Inbox"/> in ki.json; null, wenn es keine gibt. Dieselbe Regel wie <c>KiSettings.Resolve(f, route)</c>
+        /// beim Senden (<see cref="KiService.SendJobAsync"/> mit <see cref="Route"/>).
+        /// </summary>
         public override KiRoute? EffectiveRoute(KiSettings ki)
-            => Route;   // Task 9: KiFeature.Inbox – ohne eigene Route die Route der Funktion aus ki.json (ki.Routes[KiFeature.Inbox]) zurückgeben
+        {
+            ArgumentNullException.ThrowIfNull(ki);
+            return Route ?? ki.Routes?.GetValueOrDefault(KiFeature.Inbox);
+        }
 
         /// <summary>
         /// Text, Hinweise, Namen und Dateiliste (mit „Seitenbilder senden“ auch Bilder) an Anbieter, Ziel und Modell der wirksamen Route;

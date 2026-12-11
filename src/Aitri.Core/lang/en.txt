@@ -971,3 +971,18 @@
 1336	retention times not saved
 1337	both copies kept
 1338	The source could not be deleted ({0}) or checked ({1}); the verified copy is in {2}.
+1339	Receipt inbox
+1340	at most 1 page
+1341	at most {0} pages
+1342	Sent to {0}: text of the scanned documents ({1}) or page images, the sender list, your hints for the AI, names and folder paths from the archive (relative to the root). These may include medical letters, payslips and tax documents.
+1343	Sent to {0}: text of the scanned documents ({1}), the sender list, your hints for the AI, names and folder paths from the archive (relative to the root). These may include medical letters, payslips and tax documents.
+1344	{0} is set up as local – the data stays on this computer or local network.
+1345	Unknown sender not marked as new
+1346	No name
+1347	No archive root set.
+1348	Folder is excluded from the archive
+1349	There is a file instead of a folder in the folder path
+1350	More than one new folder level
+1351	Folder outside the archive
+1352	No free name in the target folder
+1353	Usage file damaged – runs without a window send nothing until it has been checked

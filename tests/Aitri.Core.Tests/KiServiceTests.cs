@@ -554,5 +554,346 @@ namespace Aitri.Core.Tests
             Assert.True(new KiGate(s, Store(), Ledger()).CanSave);
             Assert.False(new KiGate(s, new SettingsStore(new SettingsPlace(_dir, false, false, null)), Ledger()).CanSave);
         }
+
+        // ---------- Belegeingang (Stand 3): Route je Job, Zustimmung an das Ziel gebunden, beschädigte Verbrauchsdatei ----------
+
+        const KiData InboxSends = KiData.Content | KiData.Hints | KiData.Names | KiData.FileList;
+
+        static KiRequest InboxRequest() => new(KiFeature.Inbox, "System", [new KiText("Dokument")], Schema(), InboxSends);
+
+        static KiProviderConfig Other(string url = "https://api.example.com/v1")
+            => new() { Id = "other", Name = "Anderer Dienst", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = url, DefaultModel = "fremd" };
+
+        string LedgerFile(DateTime utc) => Path.Combine(_dir, KiUsageLedger.FileName(utc));
+
+        string[] SetAside(DateTime utc) => Directory.GetFiles(_dir, KiUsageLedger.FileName(utc) + ".defekt-*");
+
+        /// <summary>
+        /// Ein Job mit eigener Route sendet an deren Anbieter und Modell (Aufwand medium), geprüft gegen die Zustimmung genau dieses Jobs bei
+        /// diesem Anbieter; ohne eigene Route gilt die Route der Funktion in ki.json. Auch IsAvailable, Check und DescribeSend folgen der Route.
+        /// </summary>
+        [Fact]
+        public async Task KiService_RouteOverride_UsedAndConsentPerJobId()
+        {
+            _secrets.Set(KiService.KeyName("other"), "sk-other");   // Claude (Route in ki.json) hat keinen Schlüssel
+            var s = Settings();
+            s.Providers.Add(Other());
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            var used = new System.Collections.Generic.List<string>();
+            var ki = new KiService(s, gate, Ledger(), p => { lock (used) used.Add(p.Id); return _fake; }, _secrets);
+            var route = new KiRoute { ProviderId = "other", Model = "modell-x" };
+            var ct = TestContext.Current.CancellationToken;
+
+            Assert.False(ki.IsAvailable(KiFeature.Inbox));
+            Assert.False(ki.IsAvailable(KiFeature.Inbox, null));
+            Assert.True(ki.IsAvailable(KiFeature.Inbox, route));
+            Assert.False(ki.IsAvailable(KiFeature.Inbox, new KiRoute { ProviderId = "weg" }));
+            Assert.False(ki.IsAvailable(KiFeature.Inbox, new KiRoute()));   // eigene Route ohne Anbieter: kein Rückfall auf ki.json
+            Assert.Contains("Anderer Dienst", ki.DescribeSend(KiFeature.Inbox, InboxSends, route));
+            Assert.Contains(L.T("Dateiliste"), ki.DescribeSend(KiFeature.Inbox, InboxSends, route));
+            Assert.Contains("Claude (Anthropic)", ki.DescribeSend(KiFeature.Inbox, InboxSends, null));
+
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "other", InboxSends, DateTime.UtcNow, "job-a"));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", route));
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-b", route));   // anderer Job
+            Assert.Equal(KiGateResult.NotConfigured, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));   // Claude ohne Schlüssel
+            Assert.Equal(KiGateResult.NotConfigured, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", new KiRoute()));
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));   // zugestimmt nur für „other“
+
+            _fake.Reply("{}");
+            await ki.SendJobAsync(InboxRequest(), "job-a", route, ct);
+            var call = Assert.Single(_fake.Calls);
+            Assert.Equal(("modell-x", "medium", KiFeature.Inbox), (call.Model, call.Effort, call.Request.Feature));
+            Assert.Equal(new[] { "other" }, used);
+            Assert.Equal(("other", "modell-x"), (Assert.Single(Ledger().Month(DateTime.UtcNow)).Provider, Ledger().Month(DateTime.UtcNow)[0].Model));
+
+            var e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-b", route, ct));
+            Assert.Equal(KiGateResult.Denied, e.Result);
+            e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", null, ct));
+            Assert.Equal(KiGateResult.Denied, e.Result);
+            e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", new KiRoute { ProviderId = "weg" }, ct));
+            Assert.Equal(KiGateResult.NotConfigured, e.Result);
+            await Assert.ThrowsAsync<ArgumentException>(() => ki.SendJobAsync(InboxRequest(), "", route, ct));
+            Assert.Single(_fake.Calls);
+
+            // die eigene Route wird nicht verändert (Momentaufnahme)
+            Assert.Equal(("other", "modell-x"), (route.ProviderId, route.Model));
+        }
+
+        [Fact]
+        public async Task KiService_InboxEffortMedium()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "claude", InboxSends, DateTime.UtcNow, "job-a"));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+
+            _fake.Reply("{}").Reply("{}").Reply("{}");
+            await ki.SendJobAsync(InboxRequest(), "job-a", null, ct);
+            Assert.Equal(("claude-opus-5-5", "medium"), (_fake.Calls[0].Model, _fake.Calls[0].Effort));
+            await ki.SendJobAsync(InboxRequest(), "job-a", new KiRoute { ProviderId = "claude", Model = "claude-sonnet-5-5" }, ct);
+            Assert.Equal(("claude-sonnet-5-5", "medium"), (_fake.Calls[1].Model, _fake.Calls[1].Effort));
+            // ein eigener Aufwand der Route geht vor
+            await ki.SendJobAsync(InboxRequest(), "job-a", new KiRoute { ProviderId = "claude", Effort = "high" }, ct);
+            Assert.Equal(("claude-opus-5-5", "high"), (_fake.Calls[2].Model, _fake.Calls[2].Effort));
+        }
+
+        /// <summary>„Jedes Mal fragen“ in der wirksamen Route: ohne Fenster nie gesendet, trotz Zustimmung des Jobs (R23).</summary>
+        [Fact]
+        public async Task SendJob_AskEveryTimeRoute_Denied()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude", AskEveryTime = true };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "claude", InboxSends, DateTime.UtcNow, "job-a"));
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "claude", InboxSends, DateTime.UtcNow, null));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            var e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", null, ct));
+            Assert.Equal(KiGateResult.Denied, e.Result);
+            var ask = new KiRoute { ProviderId = "claude", AskEveryTime = true };
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", ask));
+            e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", ask, ct));
+            Assert.Equal(KiGateResult.Denied, e.Result);
+            Assert.Empty(_fake.Calls);
+
+            // die eigene Route des Jobs ersetzt die aus ki.json ganz
+            _fake.Reply("{}");
+            await ki.SendJobAsync(InboxRequest(), "job-a", new KiRoute { ProviderId = "claude" }, ct);
+            Assert.Single(_fake.Calls);
+        }
+
+        /// <summary>Eine Zustimmung im Fenster (ohne Job) oder für eine andere Funktion deckt keinen Lauf ohne Fenster.</summary>
+        [Fact]
+        public async Task SendJob_WindowConsentOnly_Denied()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "claude", InboxSends, DateTime.UtcNow, null));
+            gate.Confirm(new KiConsent(KiFeature.NameFromContent, "claude", InboxSends, DateTime.UtcNow, "job-a"));
+            var ki = Service(s, gate);
+
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Inbox, InboxSends, true, null, null));
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            var e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", null, TestContext.Current.CancellationToken));
+            Assert.Equal(KiGateResult.Denied, e.Result);
+            Assert.Empty(_fake.Calls);
+        }
+
+        /// <summary>
+        /// Eine Zustimmung gilt nur für das Ziel (Art und Adresse), für das sie gegeben wurde: ändert sich das Ziel eines Anbieters ohne
+        /// Zurücknehmen (ki.json von Hand, zweiter Prozess), wird im Fenster wieder gefragt und ohne Fenster nichts gesendet.
+        /// </summary>
+        [Fact]
+        public async Task Consent_ProviderAddressChangedInFile_NotValid()
+        {
+            _secrets.Set(KiService.KeyName("other"), "sk-other");
+            var s = Settings();
+            s.Providers.Add(Other());
+            s.Routes[KiFeature.Pattern] = new KiRoute { ProviderId = "other" };
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "other" };
+            var gate = new KiGate(s, Store(), Ledger());
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+            gate.Confirm(Consent(KiFeature.Pattern, KiData.Names | KiData.Sentence, provider: "other"));
+            // ein mitgegebenes Ziel zählt nicht: das Tor nimmt das Ziel aus den geltenden Einstellungen (R1)
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "other", InboxSends, DateTime.UtcNow, "job-a", "OpenAiCompatible|https://proxy.example.com:443/v1|remote"));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            Assert.All(Store().Load<System.Collections.Generic.List<KiConsent>>(KiGate.ConsentFile), c => Assert.Equal(Other().TargetKey(), c.Target));
+
+            // Adresse geändert, ohne dass die Oberfläche zurücknimmt
+            s.Providers.Single(p => p.Id == "other").BaseUrl = "https://proxy.example.com/v1";
+            Assert.Equal(KiGateResult.NeedsConsent, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            Assert.Equal(KiGateResult.Denied, new KiGate(s, Store(), Ledger()).Check(KiFeature.Inbox, InboxSends, false, "job-a"));   // anderer Prozess
+            var e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", null, ct));
+            Assert.Equal(KiGateResult.Denied, e.Result);
+            Assert.Empty(_fake.Calls);
+
+            // nur anders geschrieben: dasselbe Ziel
+            s.Providers.Single(p => p.Id == "other").BaseUrl = "HTTPS://api.example.com/v1/";
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            // andere Art bei gleicher Adresse – auch über neue Einstellungen (ki.json neu geladen)
+            KiSettings next = s.Clone();
+            next.Providers.Single(p => p.Id == "other").Kind = KiProviderKind.Anthropic;
+            ki.UpdateSettings(next);
+            Assert.Equal(KiGateResult.NeedsConsent, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+
+            // neue Zustimmung für das neue Ziel ersetzt die alte, ohne deren Datenarten zu übernehmen
+            gate.Confirm(Consent(KiFeature.Pattern, KiData.Names, provider: "other"));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.NeedsConsent, ki.Check(KiFeature.Pattern, KiData.Names | KiData.Sentence, true, null));
+        }
+
+        /// <summary>Zeilen aus Stand 2 ohne Ziel werden gelesen (keine Sicherung als kaputt), gelten aber für kein Ziel: einmal neu fragen.</summary>
+        [Fact]
+        public void Consent_OldLineWithoutTarget_AskedAgain()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            File.WriteAllText(Path.Combine(_dir, KiGate.ConsentFile), """
+                [
+                  { "Feature": "Pattern", "ProviderId": "claude", "Sends": "Names, Sentence", "ConfirmedUtc": "2026-11-01T10:00:00Z", "JobId": null },
+                  { "Feature": "NameFromContent", "ProviderId": "claude", "Sends": "Names, Content, Hints", "ConfirmedUtc": "2026-11-01T10:00:00Z", "JobId": "job-a" }
+                ]
+                """);
+            var gate = new KiGate(s, Store(), Ledger());
+            var ki = Service(s, gate);
+
+            Assert.Equal(KiGateResult.NeedsConsent, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.NameFromContent, KiData.Content, false, "job-a"));
+            Assert.Empty(Directory.GetFiles(_dir, "ki-consent.defekt*"));
+            var lines = Store().Load<System.Collections.Generic.List<KiConsent>>(KiGate.ConsentFile);
+            Assert.Equal(2, lines.Count);
+            Assert.All(lines, c => Assert.True(string.IsNullOrEmpty(c.Target)));
+
+            // einmal neu gefragt: gilt wieder; die andere alte Zeile bleibt, wie sie war
+            gate.Confirm(Consent(KiFeature.Pattern, KiData.Names | KiData.Sentence));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Pattern, KiData.Names | KiData.Sentence, true, null));
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.NameFromContent, KiData.Content, false, "job-a"));
+            Assert.Equal(2, Store().Load<System.Collections.Generic.List<KiConsent>>(KiGate.ConsentFile).Count);
+        }
+
+        /// <summary>Ein von Hand als lokal markierter entfernter Dienst ist nicht lokal: ohne Schlüssel nicht eingerichtet (<see cref="KiProviderConfig.StaysLocal"/>).</summary>
+        [Fact]
+        public void Usable_MarkedLocalButRemoteAddress_NeedsKey()
+        {
+            var s = Settings();
+            s.Providers.Add(new KiProviderConfig { Id = "fern", Name = "Fern", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = "https://example.invalid/v1", IsLocal = true, DefaultModel = "m" });
+            s.Routes[KiFeature.RenameByExample] = new KiRoute { ProviderId = "fern" };
+            var ki = Service(s);
+
+            Assert.False(ki.IsAvailable(KiFeature.RenameByExample));
+            Assert.False(ki.IsAvailable(KiFeature.Inbox, new KiRoute { ProviderId = "fern" }));
+            Assert.Equal(KiGateResult.NotConfigured, ki.Check(KiFeature.RenameByExample, KiData.Names, true, null));
+            Assert.True(ki.IsAvailable(KiFeature.Palette));   // wirklich lokal: ohne Schlüssel
+
+            _secrets.Set(KiService.KeyName("fern"), "sk-x");
+            Assert.True(ki.IsAvailable(KiFeature.RenameByExample));
+            Assert.True(ki.IsAvailable(KiFeature.Inbox, new KiRoute { ProviderId = "fern" }));
+        }
+
+        /// <summary>
+        /// Beschädigte Verbrauchsdatei und ein Monatslimit: Läufe ohne Fenster senden nichts (LimitReached mit eigenem Grund), im Fenster wie
+        /// bisher, die Rückfrage nennt den Grund. Die Datei bleibt dabei unberührt; für lokale Anbieter gilt das Limit nicht.
+        /// </summary>
+        [Fact]
+        public async Task Ledger_Damaged_NonInteractive_LimitReached_FileKept()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            DateTime now = DateTime.UtcNow;
+            File.WriteAllText(LedgerFile(now), "{ kaputt");
+            var s = Settings();
+            s.MonthlyLimitUsd = 100m;
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "claude", InboxSends, DateTime.UtcNow, "job-a"));
+            gate.Confirm(Consent(KiFeature.Pattern, KiData.Names));
+            var ki = Service(s, gate);
+
+            Assert.True(Ledger().IsDamaged(now));
+            Assert.Equal(KiGateResult.LimitReached, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            Assert.Equal(KiGateResult.LimitReached, gate.Check(KiFeature.Inbox, InboxSends, false, "job-a"));
+            var e = await Assert.ThrowsAsync<KiBlockedException>(() => ki.SendJobAsync(InboxRequest(), "job-a", null, TestContext.Current.CancellationToken));
+            Assert.Equal(KiGateResult.LimitReached, e.Result);
+            Assert.Equal(L.T("Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist"), e.Message);
+            Assert.Equal(e.Message, KiGate.LedgerDamagedMessage);
+            Assert.Empty(_fake.Calls);
+            // ohne Zustimmung des Jobs zuerst „abgelehnt“
+            Assert.Equal(KiGateResult.Denied, ki.Check(KiFeature.Inbox, InboxSends, false, "job-b", null));
+
+            // im Fenster wie bisher (der Monat zählt als 0), die Rückfrage nennt den Grund
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Pattern, KiData.Names, true, null));
+            KiSendCheck c = ki.CheckInteractive(KiFeature.Pattern, KiData.Names | KiData.Content);
+            Assert.Equal(KiGateResult.NeedsConsent, c.Result);
+            Assert.Contains(KiGate.LedgerDamagedMessage, c.Description);
+
+            // lokale Anbieter: kein Limit, also auch keine Sperre
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "ollama", InboxSends, DateTime.UtcNow, "job-a"));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", new KiRoute { ProviderId = "ollama" }));
+            Assert.DoesNotContain(KiGate.LedgerDamagedMessage, ki.CheckInteractive(KiFeature.Palette, KiData.Sentence).Description);
+
+            // die Datei bleibt, wie sie war: Prüfen ändert nichts
+            Assert.Equal("{ kaputt", File.ReadAllText(LedgerFile(now)));
+            Assert.Empty(SetAside(now));
+        }
+
+        [Fact]
+        public void Ledger_Damaged_Add_SetsAsideNeverOverwrites()
+        {
+            var now = new DateTime(2026, 12, 11, 9, 30, 15, DateTimeKind.Utc);
+            var ledger = new KiUsageLedger(_dir, () => now);
+            string file = LedgerFile(now);
+            Assert.False(ledger.IsDamaged(now));   // keine Datei: nicht beschädigt
+            File.WriteAllText(file, "{ kaputt");
+            Assert.True(ledger.IsDamaged(now));
+            Assert.False(ledger.IsDamaged(now.AddMonths(-1)));
+
+            ledger.Add("claude", "claude-opus-5-5", new KiUsage(1, 1, 0), 0.5m);
+            string kept = Path.Combine(_dir, KiUsageLedger.FileName(now) + ".defekt-20261211-093015");
+            Assert.Equal(new[] { kept }, SetAside(now));
+            Assert.Equal("{ kaputt", File.ReadAllText(kept));
+            Assert.Equal(1L, Assert.Single(ledger.Month(now)).Requests);   // gezählt wird in einer neuen Datei weiter
+            Assert.True(ledger.IsDamaged(now));                             // solange die beiseitegelegte Datei daliegt
+
+            ledger.Add("claude", "claude-opus-5-5", new KiUsage(1, 1, 0), 0.5m);
+            Assert.Single(SetAside(now));
+            Assert.Equal(2L, Assert.Single(ledger.Month(now)).Requests);
+
+            // geprüft und gelöscht: nicht mehr beschädigt
+            File.Delete(kept);
+            Assert.False(ledger.IsDamaged(now));
+
+            // nicht lesbar (von einem anderen Programm gesperrt): beschädigt; Buchen scheitert, nichts überschrieben
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.True(ledger.IsDamaged(now));
+                Assert.ThrowsAny<IOException>(() => ledger.Add("claude", "claude-opus-5-5", new KiUsage(1, 1, 0), 0.5m));
+            }
+            Assert.Equal(2L, Assert.Single(ledger.Month(now)).Requests);
+            Assert.Empty(SetAside(now));
+
+            // eine beiseitegelegte Datei eines anderen Monats zählt nur für diesen
+            File.WriteAllText(Path.Combine(_dir, KiUsageLedger.FileName(now.AddMonths(-1)) + ".defekt-20261101-000000"), "x");
+            Assert.False(ledger.IsDamaged(now));
+            Assert.True(ledger.IsDamaged(now.AddMonths(-1)));
+        }
+
+        [Fact]
+        public async Task Ledger_Damaged_NoLimit_Allowed()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            DateTime now = DateTime.UtcNow;
+            File.WriteAllText(LedgerFile(now), "{ kaputt");
+            var s = Settings();
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(new KiConsent(KiFeature.Inbox, "claude", InboxSends, DateTime.UtcNow, "job-a"));
+            var ki = Service(s, gate);
+
+            Assert.True(Ledger().IsDamaged(now));
+            Assert.Equal(KiGateResult.Allowed, ki.Check(KiFeature.Inbox, InboxSends, false, "job-a", null));
+            Assert.DoesNotContain(KiGate.LedgerDamagedMessage, ki.CheckInteractive(KiFeature.Pattern, KiData.Names).Description);
+            _fake.Reply("{}");
+            await ki.SendJobAsync(InboxRequest(), "job-a", null, TestContext.Current.CancellationToken);
+            Assert.Single(_fake.Calls);
+
+            // gebucht: die kaputte Datei liegt beiseite, nie überschrieben
+            Assert.Equal("{ kaputt", File.ReadAllText(Assert.Single(SetAside(now))));
+            Assert.Equal(1L, Assert.Single(Ledger().Month(now)).Requests);
+        }
     }
 }

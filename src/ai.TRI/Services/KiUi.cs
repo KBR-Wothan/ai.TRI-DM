@@ -60,6 +60,7 @@ namespace Aitri
             KiFeature.Pattern => L.T("Muster aus Sprache"),
             KiFeature.RenameByExample => L.T("Umbenennen nach Beispiel"),
             KiFeature.NameFromContent => L.T("Namen aus dem Inhalt"),
+            KiFeature.Inbox => L.T("Belegeingang"),
             _ => f.ToString(),
         };
 
