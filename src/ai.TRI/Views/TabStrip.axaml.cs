@@ -128,6 +128,17 @@ namespace Aitri.Views
             return close;
         }
 
+        /// <summary>Sprache umgeschaltet: Name und Hinweis der ×-Knöpfe neu (die Leiste baut sich sonst nur bei geänderten Tabs neu auf).</summary>
+        public void Retranslate()
+        {
+            foreach (Border b in _items)
+                foreach (Button close in (b.Child as StackPanel)?.Children.OfType<Button>() ?? Enumerable.Empty<Button>())
+                {
+                    RefreshCloseTip(close);
+                    Avalonia.Automation.AutomationProperties.SetName(close, CloseName);
+                }
+        }
+
         static string CloseName => L.T("Tab schließen");
 
         void RefreshCloseTip(Button close)

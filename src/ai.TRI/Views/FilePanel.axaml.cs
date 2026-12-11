@@ -182,6 +182,7 @@ namespace Aitri.Views
         {
             PathLine.Retranslate();
             Status.Retranslate();
+            TabBar.Retranslate();
             UpdateFilterLine();
             UpdateEmptyHint();
         }
