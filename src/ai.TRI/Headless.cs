@@ -5,7 +5,8 @@ namespace Aitri
     /// <summary>
     /// Laufzeit ohne Fenster für Läufe von Jobs (<c>--job</c>, Infobereich): derselbe Einstellungsort, dieselbe Plattform, Sprache und
     /// KI-Grundlage wie das Hauptfenster (<see cref="Startup.CreateBasics"/>), dazu die Jobs (<see cref="JobStore"/>, ohne
-    /// <see cref="SettingsPlace.CanSave"/> startet kein Lauf) und ein <see cref="JobHost"/> mit dem Lauf des Belegeingangs. PDFs und Dokumente
+    /// <see cref="SettingsPlace.CanSave"/> startet kein Lauf) und ein <see cref="JobHost"/> mit dem Lauf des Belegeingangs. Vor jedem Lauf werden
+    /// die KI-Einstellungen aus ki.json neu gelesen (<see cref="FreshKiSettingsRunner"/>) – der Prozess kann lange laufen. PDFs und Dokumente
     /// verarbeiten nur die abgeschotteten Hilfsprozesse neben ai.TRI (<see cref="IsolatedPdfTools"/>, <see cref="IsolatedDocumentReader"/>);
     /// Tesseract liegt unter <see cref="ToolPaths.TesseractDir"/>. Kein Avalonia.
     /// </summary>
@@ -14,6 +15,7 @@ namespace Aitri
         HeadlessRuntime(Startup.Basics b, JobStore jobs, JobHost host)
         {
             Place = b.Place;
+            Store = b.Store;
             Platform = b.Platform;
             Ki = b.Ki;
             Jobs = jobs;
@@ -26,9 +28,15 @@ namespace Aitri
         /// <summary>Einstellungsort mit Hinweis (z. B. nicht beschreibbar) und <see cref="SettingsPlace.CanSave"/>.</summary>
         public SettingsPlace Place { get; }
 
+        /// <summary>Die Einstellungsdateien des Orts (wie beim Hauptfenster).</summary>
+        public SettingsStore Store { get; }
+
         public IPlatform Platform { get; }
 
-        /// <summary>Der KI-Dienst (Einstellungen aus ki.json beim Aufbau; Zustimmungen liest das Tor vor jeder Prüfung neu).</summary>
+        /// <summary>
+        /// Der KI-Dienst: Einstellungen aus ki.json, neu gelesen zu Beginn jedes Laufs des <see cref="Host"/>; Zustimmungen liest das Tor vor jeder
+        /// Prüfung neu.
+        /// </summary>
         public KiService Ki { get; }
 
         public JobStore Jobs { get; }
@@ -55,7 +63,9 @@ namespace Aitri
             // ohne Speichern (schreibgeschützt) startet der Lauf nicht; der Verlauf wird dann nie geschrieben
             UndoJournal undo = b.Undo ?? new UndoJournal(b.Place.Dir);
             var inbox = new InboxRunner(b.Platform, pdf, b.Documents, b.Ki, b.Ki.Settings, undo, jobs, SystemClock.Instance);
-            return new HeadlessRuntime(b, jobs, new JobHost(jobs, [inbox]));
+            // der Prozess kann lange laufen (Infobereich): KI-Einstellungen vor jedem Lauf neu aus ki.json (Änderungen ab dem nächsten Lauf)
+            var fresh = new FreshKiSettingsRunner(inbox, b.Ki, b.Store);
+            return new HeadlessRuntime(b, jobs, new JobHost(jobs, [fresh]));
         }
     }
 }

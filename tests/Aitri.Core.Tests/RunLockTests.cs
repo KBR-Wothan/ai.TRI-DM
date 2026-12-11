@@ -62,20 +62,24 @@ namespace Aitri.Core.Tests
         [Fact]
         public void FileLock_StaleWaitFile_AcquireStillFast()
         {
-            // eine liegengebliebene Wartedatei (Wartender abgestürzt) bei freier Sperre kostet höchstens die kurze Vortrittspause
+            // eine liegengebliebene Wartedatei (Wartender abgestürzt) bei freier Sperre kostet höchstens die kurze Vortrittspause (5–25 ms) je
+            // Anforderung – kein Warten bis zur Zeitgrenze (5 s), kein Warten, bis die Wartedatei verschwindet, und keine Pause, die sich über die
+            // Anforderungen aufsummiert. Die Grenze 500 ms liegt weit über der Pause (Spielraum für einen ausgelasteten Rechner) und weit unter 5 s.
             string p = _t.P("daten.json");
             _t.File("daten.json.lock.wait", "");
-            for (int i = 0; i < 3; i++)
+            var total = Stopwatch.StartNew();
+            for (int i = 0; i < 10; i++)
             {
                 var sw = Stopwatch.StartNew();
                 using (FileLock.Acquire(p, TimeSpan.FromSeconds(5)))
-                    Assert.True(sw.ElapsedMilliseconds < 100, $"Durchgang {i}: {sw.ElapsedMilliseconds} ms");
+                    Assert.True(sw.ElapsedMilliseconds < 500, $"Durchgang {i}: {sw.ElapsedMilliseconds} ms");
             }
+            Assert.True(total.ElapsedMilliseconds < 2500, $"zehn Anforderungen: {total.ElapsedMilliseconds} ms");   // nicht je Anforderung länger
             var sw2 = Stopwatch.StartNew();
             using (IDisposable? h = FileLock.TryAcquire(p))
             {
                 Assert.NotNull(h);
-                Assert.True(sw2.ElapsedMilliseconds < 100);
+                Assert.True(sw2.ElapsedMilliseconds < 500);
             }
         }
 

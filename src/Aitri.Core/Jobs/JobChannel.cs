@@ -213,18 +213,31 @@ namespace Aitri
             _ = Task.Run(() => AcceptLoopAsync(first));
         }
 
+        /// <summary>
+        /// Nur für Tests: wird nach dem Übergeben einer Verbindung (mit deren Bearbeitung) bzw. nach dem Verwerfen einer beim Aufbau abgebrochenen
+        /// (mit einer erledigten Aufgabe) aufgerufen und abgewartet.
+        /// </summary>
+        internal Func<Task, Task>? AfterHandOff;
+
         NamedPipeServerStream Create(bool firstInstance)
             => new(_pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | (firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None));
 
+        /// <summary>
+        /// Nimmt Verbindungen an. Die nächste eigene Instanz entsteht immer, bevor die bisherige abgegeben (Verbindung) oder verworfen (Fehler beim
+        /// Aufbau) wird: so ist der Name der Pipe keinen Moment frei – sonst könnte ein anderer (auch ein anderer Benutzer) ihn anlegen, Aufrufer
+        /// sprächen mit ihm, und dieser Server bekäme keine Instanz mehr. Nur wenn das Anlegen scheitert, wird nach einer Pause erneut versucht.
+        /// </summary>
         async Task AcceptLoopAsync(NamedPipeServerStream listening)
         {
             CancellationToken ct = _cts.Token;
             while (true)
             {
+                bool connected;
                 try
                 {
                     await listening.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                    connected = true;
                 }
                 catch (OperationCanceledException)
                 {
@@ -233,17 +246,45 @@ namespace Aitri
                 }
                 catch (Exception e) when (e is IOException or ObjectDisposedException)
                 {
-                    // die Verbindung brach schon beim Aufbau ab (oder der Server endet): diese Instanz verwerfen, eine neue anlegen
-                    listening.Dispose();
-                    if (ct.IsCancellationRequested) return;
-                    if (await NextAsync(ct).ConfigureAwait(false) is not { } fresh) return;
-                    listening = fresh;
-                    continue;
+                    connected = false;   // die Verbindung brach schon beim Aufbau ab (oder der Server endet)
                 }
-                NamedPipeServerStream connected = listening;
-                _ = Task.Run(() => HandleAsync(connected));
-                if (await NextAsync(ct).ConfigureAwait(false) is not { } next) return;
+                NamedPipeServerStream? next = TryCreateNext();   // zuerst: der Name bleibt belegt
+                if (connected)
+                {
+                    NamedPipeServerStream current = listening;
+                    Task handled = Task.Run(() => HandleAsync(current));
+                    if (AfterHandOff is { } hook) await hook(handled).ConfigureAwait(false);
+                }
+                else
+                {
+                    listening.Dispose();
+                    if (AfterHandOff is { } hook) await hook(Task.CompletedTask).ConfigureAwait(false);
+                    // kein schneller Kreislauf, falls der Aufbau immer wieder scheitert (die neue Instanz nimmt schon an)
+                    try { await Task.Delay(50, ct).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { next?.Dispose(); return; }
+                }
+                next ??= await NextAsync(ct).ConfigureAwait(false);
+                if (next == null) return;
                 listening = next;
+            }
+        }
+
+        /// <summary>Legt die nächste Instanz an; null, wenn der Server endet oder das Anlegen scheitert.</summary>
+        NamedPipeServerStream? TryCreateNext()
+        {
+            lock (_sync)
+            {
+                if (_disposed) return null;
+                try
+                {
+                    _listening = Create(firstInstance: false);
+                    return _listening;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceError(@"JobChannelServer: " + e.GetType().Name);
+                    return null;
+                }
             }
         }
 
@@ -255,16 +296,8 @@ namespace Aitri
                 lock (_sync)
                 {
                     if (_disposed) return null;
-                    try
-                    {
-                        _listening = Create(firstInstance: false);
-                        return _listening;
-                    }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                    {
-                        Trace.TraceError(@"JobChannelServer: " + e.GetType().Name);
-                    }
                 }
+                if (TryCreateNext() is { } next) return next;
                 try { await Task.Delay(500, ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return null; }
             }
@@ -386,7 +419,8 @@ namespace Aitri
 
     /// <summary>
     /// Beauftragt den Infobereich-Prozess über den Kanal (<see cref="JobChannelProtocol"/>). Verbindungsaufbau höchstens 1 s; antwortet niemand
-    /// (kein Infobereich-Prozess für diesen Einstellungsort), ist das Ergebnis null bzw. false – dann führt der Aufrufer selbst aus.
+    /// (kein Infobereich-Prozess für diesen Einstellungsort), ist das Ergebnis null bzw. false – dann führt der Aufrufer selbst aus. Auf die
+    /// Antwort von „ping“ und „run“ ohne Warten wartet er höchstens <see cref="ResponseTimeout"/>; „run“ mit Warten wartet bis zum Laufende.
     /// </summary>
     public static class JobChannelClient
     {
@@ -408,13 +442,25 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Stellt einen Lauf im Infobereich-Prozess an. Null: es antwortet keiner (nach höchstens 1 s) – dann selbst ausführen.
-        /// <paramref name="wait"/> true: das Ergebnis des Laufs (dort ausgeführt). False: sobald der Lauf dort angestellt ist, ein Ergebnis ohne
-        /// Zahlen und ohne Protokoll (<see cref="RunOutcome.Done"/>, Zusammenfassung „übergeben“); das eigentliche Ergebnis meldet der
-        /// Infobereich. Verbunden, aber keine brauchbare Antwort (Abbruch der Verbindung, Fehler des Servers) → <see cref="RunOutcome.Failed"/>
-        /// mit dem Grund – nicht null, denn der Infobereich-Prozess könnte den Lauf schon begonnen haben.
+        /// So lange wartet „ping“ bzw. „run“ ohne Warten nach dem Verbindungsaufbau höchstens auf die Antwort: ein Infobereich-Prozess, der
+        /// annimmt, aber hängt, hält den Aufrufer nicht fest. „run“ mit Warten hat keine Grenze (ein Lauf darf lange dauern).
         /// </summary>
-        public static async Task<RunResult?> TryRunAsync(string pipeName, string jobName, RunReason reason, bool wait, CancellationToken ct)
+        public static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(5);
+
+        /// <summary>
+        /// Stellt einen Lauf im Infobereich-Prozess an. Null: es antwortet keiner (nach höchstens 1 s) – dann selbst ausführen.
+        /// <paramref name="wait"/> true: das Ergebnis des Laufs (dort ausgeführt), ohne Zeitgrenze. False: sobald der Lauf dort angestellt ist, ein
+        /// Ergebnis ohne Zahlen und ohne Protokoll (<see cref="RunOutcome.Done"/>, Zusammenfassung „übergeben“); das eigentliche Ergebnis meldet
+        /// der Infobereich; kommt die Bestätigung nicht innerhalb von <see cref="ResponseTimeout"/>, <see cref="RunOutcome.Failed"/>. Verbunden,
+        /// aber keine brauchbare Antwort (Abbruch der Verbindung, Fehler des Servers) → <see cref="RunOutcome.Failed"/> mit dem Grund – nicht
+        /// null, denn der Infobereich-Prozess könnte den Lauf schon begonnen haben.
+        /// </summary>
+        public static Task<RunResult?> TryRunAsync(string pipeName, string jobName, RunReason reason, bool wait, CancellationToken ct)
+            => TryRunAsync(pipeName, jobName, reason, wait, ResponseTimeout, ct);
+
+        /// <summary>Wie oben, mit eigener Zeitgrenze für die Antwort ohne Warten (Tests).</summary>
+        internal static async Task<RunResult?> TryRunAsync(string pipeName, string jobName, RunReason reason, bool wait, TimeSpan responseTimeout,
+            CancellationToken ct)
         {
             ArgumentException.ThrowIfNullOrEmpty(pipeName);
             ArgumentNullException.ThrowIfNull(jobName);
@@ -428,14 +474,22 @@ namespace Aitri
             using NamedPipeClientStream? pipe = await ConnectAsync(pipeName, ct).ConfigureAwait(false);
             if (pipe == null) return null;
             string? line;
-            try
+            using (var answer = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                await JobChannelProtocol.WriteLineAsync(pipe, request, ct).ConfigureAwait(false);
-                line = await JobChannelProtocol.ReadLineAsync(pipe, ct).ConfigureAwait(false);
-            }
-            catch (Exception e) when (e is IOException or DecoderFallbackException)
-            {
-                return Broken();
+                if (!wait) answer.CancelAfter(responseTimeout);
+                try
+                {
+                    await JobChannelProtocol.WriteLineAsync(pipe, request, answer.Token).ConfigureAwait(false);
+                    line = await JobChannelProtocol.ReadLineAsync(pipe, answer.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    return NotRun(L.T("Der Infobereich antwortet nicht – ob der Lauf dort angestellt wurde, ist unbekannt."));
+                }
+                catch (Exception e) when (e is IOException or DecoderFallbackException)
+                {
+                    return Broken();
+                }
             }
             if (line == null) return Broken();
             try
@@ -458,21 +512,33 @@ namespace Aitri
             }
         }
 
-        /// <summary>Antwortet ein Infobereich-Prozess? False nach höchstens 1 s, wenn keiner da ist.</summary>
-        public static async Task<bool> TryPingAsync(string pipeName, CancellationToken ct)
+        /// <summary>
+        /// Antwortet ein Infobereich-Prozess? False nach höchstens 1 s, wenn keiner da ist, und nach höchstens <see cref="ResponseTimeout"/>, wenn
+        /// er annimmt, aber nicht antwortet (gilt als nicht da).
+        /// </summary>
+        public static Task<bool> TryPingAsync(string pipeName, CancellationToken ct) => TryPingAsync(pipeName, ResponseTimeout, ct);
+
+        /// <summary>Wie oben, mit eigener Zeitgrenze für die Antwort (Tests).</summary>
+        internal static async Task<bool> TryPingAsync(string pipeName, TimeSpan responseTimeout, CancellationToken ct)
         {
             ArgumentException.ThrowIfNullOrEmpty(pipeName);
             using NamedPipeClientStream? pipe = await ConnectAsync(pipeName, ct).ConfigureAwait(false);
             if (pipe == null) return false;
+            using var answer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            answer.CancelAfter(responseTimeout);
             try
             {
-                await JobChannelProtocol.WriteLineAsync(pipe, JobChannelProtocol.Json(w => w.WriteString(JobChannelProtocol.Cmd, JobChannelProtocol.Ping)), ct)
-                    .ConfigureAwait(false);
-                string? line = await JobChannelProtocol.ReadLineAsync(pipe, ct).ConfigureAwait(false);
+                await JobChannelProtocol.WriteLineAsync(pipe, JobChannelProtocol.Json(w => w.WriteString(JobChannelProtocol.Cmd, JobChannelProtocol.Ping)),
+                    answer.Token).ConfigureAwait(false);
+                string? line = await JobChannelProtocol.ReadLineAsync(pipe, answer.Token).ConfigureAwait(false);
                 if (line == null) return false;
                 using JsonDocument doc = JsonDocument.Parse(line, JobChannelProtocol.ParseOptions);
                 return doc.RootElement.ValueKind == JsonValueKind.Object
                     && doc.RootElement.TryGetProperty(JobChannelProtocol.Ok, out JsonElement ok) && ok.ValueKind == JsonValueKind.True;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return false;   // nimmt an, antwortet aber nicht: wie kein Infobereich
             }
             catch (Exception e) when (e is IOException or DecoderFallbackException or JsonException)
             {

@@ -21,7 +21,8 @@ namespace Aitri
     /// <see cref="RunOutcome.InvalidJob"/>, ohne Ausführung für seine Art ebenso; sind die Jobs nicht lesbar, <see cref="RunOutcome.Failed"/>. Ein
     /// Fehler der Ausführung wird zu <see cref="RunOutcome.Failed"/> – der Host arbeitet weiter.</para>
     /// <para>Abbruch: Wessen <c>ct</c> abbricht, der hört auf zu warten (<see cref="OperationCanceledException"/>); abgebrochen wird der Lauf erst,
-    /// wenn niemand mehr auf ihn wartet. <see cref="Started"/> und <see cref="Finished"/> kommen paarweise auf einem Thread des Pools (die
+    /// wenn niemand mehr auf ihn wartet; <see cref="CancelAll"/> bricht alle Läufe ab (Prozess endet). <see cref="Started"/> und
+    /// <see cref="Finished"/> kommen paarweise auf einem Thread des Pools (die
     /// Oberfläche wechselt selbst auf ihren Thread); bei Abbruch meldet <see cref="Finished"/> ein Ergebnis „abgebrochen“
     /// (<see cref="RunOutcome.Failed"/>). Läufe und Dateizugriffe nie auf dem aufrufenden Thread.</para>
     /// </summary>
@@ -60,6 +61,21 @@ namespace Aitri
 
         /// <summary>Ein Lauf ist zu Ende, mit seinem Ergebnis. Auf einem Thread des Pools.</summary>
         public event Action<string, RunResult>? Finished;
+
+        /// <summary>
+        /// Bricht alle Läufe dieses Hosts ab – den laufenden und die wartenden, gleich wer auf sie wartet (Infobereich endet). Wer wartet, bekommt
+        /// <see cref="OperationCanceledException"/>; der laufende meldet <see cref="Finished"/> „abgebrochen“. Danach angefragte Läufe laufen normal.
+        /// </summary>
+        public void CancelAll()
+        {
+            List<Entry> all;
+            lock (_sync)
+            {
+                all = _entries.Values.ToList();
+                _entries.Clear();
+            }
+            foreach (Entry e in all) e.Cts.Cancel();
+        }
 
         /// <summary>Läuft oder wartet der Job in diesem Prozess? (Läufe anderer Prozesse sieht nur die Laufsperre.)</summary>
         public bool IsBusy(string jobName)

@@ -9,25 +9,39 @@ namespace Aitri
 {
     /// <summary>
     /// Startet Jobs nach ihrem Zeitplan (Konzept 5.1 „Nach Zeitplan“) – im Infobereich-Prozess, beim Start und dann alle 30 s
-    /// (<see cref="RunAsync"/>). Ein <see cref="Tick"/> liest die Jobs neu und startet jeden fälligen genau einmal über den <see cref="JobHost"/>
+    /// (<see cref="RunAsync"/>). Ein <see cref="Tick()"/> liest die Jobs neu und startet jeden fälligen genau einmal über den <see cref="JobHost"/>
     /// (Auslöser <see cref="RunReason.Schedule"/>): fällig nach <see cref="Schedule.IsDue"/> mit dem letzten Lauf aus <see cref="JobStatus"/> –
     /// verpasste Termine ergeben einen Lauf, nicht einen je Termin. Ein Job, der in diesem Prozess läuft oder wartet, wird nicht noch einmal
-    /// angestellt. Der Zeitplaner merkt sich außerdem, wann er einen Job zuletzt gestartet hat: auch ein Lauf, der keinen Zustand schreibt (läuft in
-    /// einem anderen Prozess schon, ungültig), wird so nicht bei jedem Tick wiederholt. <see cref="ScheduleKind.AtLogon"/> startet der
-    /// Infobereich beim Anmelden, nie die Uhr. Ohne <see cref="JobStore.CanSave"/> (Selbsttest) startet er nichts. Dateizugriffe: nicht auf dem
-    /// UI-Thread.
+    /// angestellt.
+    /// <list type="bullet">
+    /// <item>Der Zeitplaner merkt sich, wann er einen Job zuletzt gestartet hat: ein Lauf, der keinen Zustand schreibt (ungültig, gescheitert),
+    /// wird so nicht bei jedem Tick wiederholt, sondern erst zum nächsten Termin.</item>
+    /// <item>Ausnahme „läuft schon“ (<see cref="RunOutcome.Busy"/>): die Laufsperre hielt etwas anderes – ein Lauf eines anderen Prozesses oder
+    /// etwas, das keinen Zustand schreibt (z. B. „Neu vorschlagen“). Dann gilt der Start als nicht geschehen, und der Zeitplaner versucht es nach
+    /// <see cref="BusyRetry"/> erneut, bis der Job wirklich lief (ein Lauf schreibt <see cref="JobStatus.LastRunUtc"/>). Ein solcher Versuch kostet
+    /// nichts.</item>
+    /// </list>
+    /// <see cref="ScheduleKind.AtLogon"/> startet der Infobereich beim Anmelden, nie die Uhr. Ohne <see cref="JobStore.CanSave"/> (Selbsttest)
+    /// startet er nichts. Seine Läufe enden mit dem <c>ct</c> von <see cref="Tick(CancellationToken)"/> bzw. <see cref="RunAsync"/> (es sei denn,
+    /// jemand anderes wartet noch auf denselben Lauf). Dateizugriffe: nicht auf dem UI-Thread.
     /// </summary>
     public sealed class JobScheduler
     {
         /// <summary>Abstand der Ticks.</summary>
         public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
+        /// <summary>Nach „läuft schon“ so lange warten, bevor der Job erneut versucht wird.</summary>
+        public static readonly TimeSpan BusyRetry = TimeSpan.FromMinutes(1);
+
         readonly JobStore _store;
         readonly IClock _clock;
         readonly JobHost _host;
         readonly object _sync = new();
-        /// <summary>Wann dieser Zeitplaner einen Job (nach Id) zuletzt gestartet hat (UTC).</summary>
+        /// <summary>Wann dieser Zeitplaner einen Job (nach Id) zuletzt gestartet hat (UTC; nur unter _sync).</summary>
         readonly Dictionary<Guid, DateTime> _started = new();
+        /// <summary>Nach „läuft schon“: nicht vor dieser Zeit erneut versuchen (UTC; nur unter _sync).</summary>
+        readonly Dictionary<Guid, DateTime> _retryAt = new();
+        int _open;
 
         public JobScheduler(JobStore store, IClock clock, JobHost host)
         {
@@ -39,13 +53,19 @@ namespace Aitri
             _host = host;
         }
 
+        /// <summary>Gestartete Läufe, deren Ergebnis der Zeitplaner noch nicht verarbeitet hat (für Tests).</summary>
+        internal int OpenRuns => Volatile.Read(ref _open);
+
+        /// <summary>Wie <see cref="Tick(CancellationToken)"/>; die Läufe enden nicht von selbst.</summary>
+        public void Tick() => Tick(CancellationToken.None);
+
         /// <summary>
-        /// Startet die fälligen Jobs (siehe Klasse) und kehrt sofort zurück – die Läufe gehen über den Host. Sind die Jobs nicht lesbar, geschieht
-        /// in diesem Tick nichts; ein Job, dessen Zustand nicht lesbar ist, wartet bis zum nächsten.
+        /// Startet die fälligen Jobs (siehe Klasse) und kehrt sofort zurück – die Läufe gehen über den Host und enden mit <paramref name="ct"/>.
+        /// Sind die Jobs nicht lesbar, geschieht in diesem Tick nichts; ein Job, dessen Zustand nicht lesbar ist, wartet bis zum nächsten.
         /// </summary>
-        public void Tick()
+        public void Tick(CancellationToken ct)
         {
-            if (!_store.CanSave) return;
+            if (!_store.CanSave || ct.IsCancellationRequested) return;
             lock (_sync)
             {
                 IReadOnlyList<JobDefinition> jobs;
@@ -63,6 +83,12 @@ namespace Aitri
                 {
                     if (job.Schedule.Kind is not (ScheduleKind.EveryMinutes or ScheduleKind.DailyAt)) continue;
                     if (_host.IsBusy(job.Name)) continue;
+                    if (_retryAt.TryGetValue(job.Id, out DateTime retry))
+                    {
+                        // Pause nach „läuft schon“ (eine weit entfernte Zeit hieße: Uhr zurückgestellt – dann nicht warten)
+                        if (now < retry && retry - now <= BusyRetry) continue;
+                        _retryAt.Remove(job.Id);
+                    }
                     DateTime? last;
                     try
                     {
@@ -75,16 +101,58 @@ namespace Aitri
                     // selbst gestartet und neuer als der gespeicherte Lauf (oder der liegt nach einem Zurückstellen der Uhr in der Zukunft)
                     if (_started.TryGetValue(job.Id, out DateTime started) && (last is not DateTime l || started > l || l > now)) last = started;
                     if (!job.Schedule.IsDue(last, now, _clock.Zone)) continue;
-                    _started[job.Id] = now;
-                    Task<RunResult> run = _host.RunAsync(job.Name, RunReason.Schedule, CancellationToken.None);
-                    _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                    Start(job, now, ct);
                 }
+            }
+        }
+
+        /// <summary>Unter _sync: startet den Lauf und verarbeitet sein Ergebnis, sobald es da ist.</summary>
+        void Start(JobDefinition job, DateTime now, CancellationToken ct)
+        {
+            Guid id = job.Id;
+            _started[id] = now;
+            Interlocked.Increment(ref _open);
+            Task<RunResult> run;
+            try
+            {
+                run = _host.RunAsync(job.Name, RunReason.Schedule, ct);
+            }
+            catch
+            {
+                Interlocked.Decrement(ref _open);
+                throw;
+            }
+            _ = run.ContinueWith(t => Finished(id, now, t), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        /// <summary>
+        /// Nach einem Lauf: „läuft schon“ → der Start zählt nicht (nur, wenn er noch dieser Start ist), erneuter Versuch nach <see cref="BusyRetry"/>.
+        /// Alles andere (auch Abbruch und Fehler) bleibt als Start stehen.
+        /// </summary>
+        void Finished(Guid id, DateTime startedAt, Task<RunResult> t)
+        {
+            try
+            {
+                if (t.IsCompletedSuccessfully && t.Result.Outcome == RunOutcome.Busy)
+                {
+                    lock (_sync)
+                    {
+                        if (_started.TryGetValue(id, out DateTime s) && s == startedAt) _started.Remove(id);
+                        _retryAt[id] = _clock.UtcNow + BusyRetry;
+                    }
+                }
+                else _ = t.Exception;   // beobachtet (der Host liefert sonst nur Ergebnisse oder Abbruch)
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _open);
             }
         }
 
         /// <summary>
         /// Tickt sofort und danach alle <see cref="Interval"/> (Wartezeit über die Uhr), bis <paramref name="ct"/> abbricht
-        /// (<see cref="OperationCanceledException"/>). Läuft auf einem Thread des Pools, nie auf dem UI-Thread.
+        /// (<see cref="OperationCanceledException"/>); mit <paramref name="ct"/> enden auch die Läufe, die er gestartet hat. Läuft auf einem Thread des
+        /// Pools, nie auf dem UI-Thread.
         /// </summary>
         public Task RunAsync(CancellationToken ct) => Task.Run(async () =>
         {
@@ -93,7 +161,7 @@ namespace Aitri
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    Tick();
+                    Tick(ct);
                 }
                 catch (Exception e)
                 {
