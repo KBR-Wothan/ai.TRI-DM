@@ -6,9 +6,9 @@ namespace Aitri
 {
     /// <summary>
     /// Der Hilfsprozess (aitri-pdftool, gestartet von <see cref="IsolatedPdfTools"/>): liest einen Auftrag von der Eingabe, arbeitet ihn ab
-    /// und schreibt die Antwort auf die Ausgabe (<see cref="PdfToolProtocol"/>). Er öffnet keine Datei: die PDF kommt als Bytes im Auftrag.
-    /// Er kennt keine Sprache – Texte für den Nutzer baut ai.TRI aus der Antwort. Ein Absturz, eine Speicher- oder Zeitgrenze beendet nur
-    /// diesen Prozess.
+    /// und schreibt die Antwort auf die Ausgabe (<see cref="PdfToolProtocol"/>). Er öffnet keine Datei des Nutzers: Prüfung und Seitenbilder
+    /// bekommen die PDF als Bytes im Auftrag, die Texterkennung liest und schreibt nur im Arbeitsordner, den ai.TRI angelegt hat. Er kennt
+    /// keine Sprache – Texte für den Nutzer baut ai.TRI aus der Antwort. Ein Absturz, eine Speicher- oder Zeitgrenze beendet nur diesen Prozess.
     /// </summary>
     public static class PdfToolHost
     {
@@ -23,11 +23,24 @@ namespace Aitri
             byte[] answer;
             try
             {
-                answer = PdfToolProtocol.InspectAnswer(PdfInspector.Inspect(request.Pdf, request.MaxPages));
+                answer = request.Command switch
+                {
+                    PdfToolProtocol.Inspect => PdfToolProtocol.InspectAnswer(PdfInspector.Inspect(request.Pdf, request.MaxPages)),
+                    PdfToolProtocol.Prepare => PdfToolProtocol.PrepareAnswer(PageRenderer.Prepare(request.WorkDir, request.Dpi, request.Images)),
+                    PdfToolProtocol.Render => PdfToolProtocol.RenderAnswer(PageRenderer.Render(request.WorkDir, request.Turns)),
+                    PdfToolProtocol.Graft => PdfToolProtocol.GraftAnswer(TextLayerWriter.Graft(request.WorkDir, request.Pages)),
+                    PdfToolProtocol.Images => PdfToolProtocol.ImagesAnswer(PageRenderer.Images(request.Pdf, request.MaxPages, request.Dpi, request.MaxSide)),
+                    _ => throw new InvalidDataException(),
+                };
             }
             catch (PdfToolUnavailableException e)
             {
                 answer = PdfToolProtocol.UnavailableAnswer(request.Command, e.Message);
+            }
+            catch (Exception e) when (request.Command != PdfToolProtocol.Inspect)
+            {
+                // nur die Art des Fehlers (keine Meldung aus der Datei); die Prüfung fängt ihre Fehler selbst
+                answer = PdfToolProtocol.FailedAnswer(request.Command, e.GetType().Name);
             }
             await output.WriteAsync(answer).ConfigureAwait(false);
             await output.FlushAsync().ConfigureAwait(false);

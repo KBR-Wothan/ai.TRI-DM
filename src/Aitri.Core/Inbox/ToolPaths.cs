@@ -20,9 +20,15 @@ namespace Aitri
             return Path.Combine(exeDir, @"tools", @"tesseract");
         }
 
-        public static string TesseractExe(string exeDir) =>
-            Path.Combine(TesseractDir(exeDir), OperatingSystem.IsWindows() ? @"tesseract.exe" : @"tesseract");
+        public static string TesseractExe(string exeDir) => TesseractExeIn(TesseractDir(exeDir));
 
-        public static string TessdataDir(string exeDir) => Path.Combine(TesseractDir(exeDir), @"tessdata");
+        public static string TessdataDir(string exeDir) => TessdataIn(TesseractDir(exeDir));
+
+        /// <summary>Das Programm Tesseract im Tesseract-Ordner <paramref name="tesseractDir"/>.</summary>
+        public static string TesseractExeIn(string tesseractDir)
+            => Path.Combine(tesseractDir, OperatingSystem.IsWindows() ? @"tesseract.exe" : @"tesseract");
+
+        /// <summary>Der Ordner der Sprachdaten im Tesseract-Ordner <paramref name="tesseractDir"/>.</summary>
+        public static string TessdataIn(string tesseractDir) => Path.Combine(tesseractDir, @"tessdata");
     }
 }

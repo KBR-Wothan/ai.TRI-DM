@@ -191,7 +191,13 @@ namespace Aitri.Pdf.Tests
         public static byte[] Signed()
         {
             var doc = new PdfDocument();
-            PdfPage page = AddTextPage(doc);
+            AddSignature(doc, AddTextPage(doc));
+            return Save(doc);
+        }
+
+        /// <summary>Signaturfeld auf <paramref name="page"/> mit Signaturwörterbuch (/ByteRange und /Contents, die Signatur ist nicht gültig).</summary>
+        static void AddSignature(PdfDocument doc, PdfPage page)
+        {
             var sig = new PdfDictionary(doc);
             sig.Elements.SetName("/Type", "/Sig");
             sig.Elements.SetName("/Filter", "/Adobe.PPKLite");
@@ -213,7 +219,6 @@ namespace Aitri.Pdf.Tests
             form.Elements["/Fields"] = new PdfArray(doc, field.Reference!);
             form.Elements.SetInteger("/SigFlags", 3);
             doc.Internals.Catalog.Elements["/AcroForm"] = form;
-            return Save(doc);
         }
 
         static PdfArray Rect(PdfDocument doc) => new(doc, new PdfInteger(50), new PdfInteger(50), new PdfInteger(150), new PdfInteger(70));

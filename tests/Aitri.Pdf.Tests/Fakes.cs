@@ -6,6 +6,126 @@ using System.Threading.Tasks;
 
 namespace Aitri.Pdf.Tests
 {
+    /// <summary>
+    /// Startet die Programme über einen anderen Launcher (in den Tests den echten) und merkt sich jeden Start mit dem Prozess.
+    /// <paramref name="wrap"/> kann einen Prozess austauschen (Programm, Prozess → Ersatz), etwa um einen Absturz nachzubauen.
+    /// </summary>
+    sealed class RecordingLauncher(IProcessLauncher inner, Func<string, ILimitedProcess, ILimitedProcess>? wrap = null) : IProcessLauncher
+    {
+        public sealed record Start(string Program, IReadOnlyList<string> Arguments, ProcessLimits Limits, WatchedProcess Process);
+
+        readonly List<Start> _starts = [];
+
+        public IReadOnlyList<Start> Starts
+        {
+            get { lock (_starts) return [.. _starts]; }
+        }
+
+        ILimitedProcess IProcessLauncher.Start(string program, IReadOnlyList<string> arguments, ProcessLimits limits)
+        {
+            ILimitedProcess p = inner.Start(program, arguments, limits);
+            var watched = new WatchedProcess(wrap?.Invoke(program, p) ?? p);
+            lock (_starts) _starts.Add(new Start(program, [.. arguments], limits, watched));
+            return watched;
+        }
+    }
+
+    /// <summary>Reicht alles an den Prozess weiter und merkt sich, ob die Eingabe geschlossen war, bevor auf sein Ende gewartet wurde.</summary>
+    sealed class WatchedProcess(ILimitedProcess inner) : ILimitedProcess
+    {
+        WatchedInput? _input;
+        int _waited;
+
+        public bool InputClosedBeforeWait { get; private set; }
+
+        public int Id => inner.Id;
+        public Stream Input => _input ??= new WatchedInput(inner.Input);
+        public Stream Output => inner.Output;
+        public bool MemoryLimitHit => inner.MemoryLimitHit;
+
+        public Task<int> WaitForExitAsync(CancellationToken ct)
+        {
+            if (Interlocked.Exchange(ref _waited, 1) == 0) InputClosedBeforeWait = _input?.Closed ?? false;
+            return inner.WaitForExitAsync(ct);
+        }
+
+        public void Kill() => inner.Kill();
+        public void Dispose() => inner.Dispose();
+
+        sealed class WatchedInput(Stream s) : Stream
+        {
+            public bool Closed { get; private set; }
+            public override bool CanRead => false;
+            public override bool CanSeek => false;
+            public override bool CanWrite => !Closed;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() => s.Flush();
+            public override Task FlushAsync(CancellationToken ct) => s.FlushAsync(ct);
+            public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => s.Write(buffer, offset, count);
+            public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default) => s.WriteAsync(buffer, ct);
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && !Closed)
+                {
+                    Closed = true;
+                    s.Dispose();
+                }
+                base.Dispose(disposing);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Der echte Prozess arbeitet, aber von seiner Ausgabe kommen nur die ersten <paramref name="keep"/> Bytes an – wie bei einem Absturz
+    /// mitten im Schreiben der Antwort.
+    /// </summary>
+    sealed class TruncatedOutputProcess(ILimitedProcess inner, int keep) : ILimitedProcess
+    {
+        Stream? _output;
+
+        public int Id => inner.Id;
+        public Stream Input => inner.Input;
+        public Stream Output => _output ??= new Cut(inner.Output, keep);
+        public bool MemoryLimitHit => inner.MemoryLimitHit;
+        public Task<int> WaitForExitAsync(CancellationToken ct) => inner.WaitForExitAsync(ct);
+        public void Kill() => inner.Kill();
+        public void Dispose() => inner.Dispose();
+
+        sealed class Cut(Stream s, int keep) : Stream
+        {
+            int _left = keep;
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+            {
+                if (_left <= 0)
+                {
+                    // den Rest lesen und verwerfen, damit der Prozess fertig schreiben kann
+                    await s.CopyToAsync(Stream.Null, ct).ConfigureAwait(false);
+                    return 0;
+                }
+                int n = await s.ReadAsync(buffer[..Math.Min(buffer.Length, _left)], ct).ConfigureAwait(false);
+                _left -= n;
+                return n;
+            }
+        }
+    }
+
     /// <summary>Startet keine Programme, sondern liefert vorbereitete Prozesse und merkt sich, womit gestartet wurde.</summary>
     sealed class FakeLauncher(Func<FakeProcess> next) : IProcessLauncher
     {

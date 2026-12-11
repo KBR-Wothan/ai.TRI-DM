@@ -508,7 +508,7 @@ namespace Aitri
         // ---------- Darstellung (PDFium) ----------
 
         [SupportedOSPlatformGuard(@"windows"), SupportedOSPlatformGuard(@"macos"), SupportedOSPlatformGuard(@"linux")]
-        static bool HasPdfium => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
+        internal static bool HasPdfium => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
 
         /// <summary>Seitengrößen nach PDFium (Punkte); null, wenn PDFium die Datei nicht öffnen kann; verlangt sie ein Kennwort: Password.</summary>
         [SupportedOSPlatform(@"windows"), SupportedOSPlatform(@"macos"), SupportedOSPlatform(@"linux")]
@@ -588,7 +588,7 @@ namespace Aitri
             return ((int)Math.Clamp(Math.Round(widthPt * f), 1, MaxRenderSide), (int)Math.Clamp(Math.Round(heightPt * f), 1, MaxRenderSide));
         }
 
-        static bool IsMissing(Exception e) => e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
+        internal static bool IsMissing(Exception e) => e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
             || (e is TypeInitializationException t && t.InnerException is { } inner && IsMissing(inner));
 
         // ---------- Textebene (PdfPig) ----------
@@ -613,7 +613,7 @@ namespace Aitri
             }
         }
 
-        static bool HasText(UglyToad.PdfPig.Content.Page page)
+        internal static bool HasText(UglyToad.PdfPig.Content.Page page)
         {
             int n = 0;
             foreach (UglyToad.PdfPig.Content.Letter letter in page.Letters)
