@@ -1,21 +1,24 @@
 # Bildschirmfotos (hell/dunkel, deutsch/englisch) ueber das kopflose Rendern - nie eine Bildschirmaufnahme: Hauptfenster, Betrachter
 # (Text, Hex, Bild), Mehrfach-Umbenennen (Konflikte, Muster aus Sprache), Namen aus dem Inhalt, Absenderliste, KI-Einstellungen,
-# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf, Rechtsklickmenues, Info, Loeschdialog mit Namen.
+# Rueckfrage vor dem Senden, Rueckgaengig-Verlauf, Rechtsklickmenues, Info, Loeschdialog mit Namen; Belegeingang-Fenster, Job-Fenster (oben,
+# Benennung, KI), Vorautorisierung, Meldung am Infobereich.
 #   tools\shots.ps1                 Bilder nach %TEMP%\aitri-shots
 #   tools\shots.ps1 -Out <Ordner>   Bilder in diesen Ordner
-# Spiegelt wie tools\test.ps1 in einen lokalen Ordner und fuehrt dort nur die ShotTests aus (AITRI_SHOTS = Zielordner).
+# Spiegelt wie tools\test.ps1 in einen lokalen Ordner (AITRI_BUILD_DIR, sonst %LOCALAPPDATA%\Temp\aitri-build) und fuehrt dort nur die
+# ShotTests aus (AITRI_SHOTS = Zielordner).
 param([string]$Out = (Join-Path $env:TEMP 'aitri-shots'))
 
 $ErrorActionPreference = 'Stop'
 # Namen der Ansichten wie in tests\ai.TRI.Tests\ShotTests.cs; je Ansicht <Name>-<light|dark>-<de|en>.png
-$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history', 'menu-row', 'menu-empty', 'menu-tab', 'info', 'delete-names'
+$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history', 'menu-row', 'menu-empty', 'menu-tab', 'info', 'delete-names',
+    'inbox', 'job', 'job-naming', 'job-ki', 'preauth', 'notification'
 function Get-Shots([string]$dir) {
     foreach ($v in $views) {
         foreach ($theme in 'light', 'dark') { foreach ($lang in 'de', 'en') { Get-Item (Join-Path $dir "$v-$theme-$lang.png") -ErrorAction SilentlyContinue } }
     }
 }
 $root = Split-Path -Parent $PSScriptRoot
-$dst = Join-Path $env:LOCALAPPDATA 'Temp\aitri-build'
+$dst = if ($env:AITRI_BUILD_DIR) { $env:AITRI_BUILD_DIR } else { Join-Path $env:LOCALAPPDATA 'Temp\aitri-build' }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path

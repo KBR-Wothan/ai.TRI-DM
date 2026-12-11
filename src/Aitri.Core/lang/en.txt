@@ -1289,12 +1289,12 @@
 1663	Naming temp_late
 1664	_Hints for the AI
 1665	e.g. person initials: MM = Max Mustermann
-1666	Maximum name length (without extension)
+1666	Max. name length (no extension)
 1667	Maximum name length
-1668	Maximum length of the whole target path
+1668	Max. length of whole target path
 1669	AI p_rovider
 1670	As_k every time
-1671	N_umber of pages for the AI (at most)
+1671	N_umber of pages for AI (max.)
 1672	Also send page ima_ges
 1673	What is sent
 1674	Filing and permission

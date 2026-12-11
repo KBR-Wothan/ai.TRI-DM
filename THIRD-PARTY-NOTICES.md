@@ -80,7 +80,8 @@ copyright © 1996-2025 The FreeType Project (https://freetype.org). All rights r
 PDFsharp is used only by the PDF checking process `aitri-pdftool.exe` (inbox function). Version 6.2.4 is licensed under the MIT
 License (`license` element of the `.nuspec`; the package contains no license file, the license file of the PDFsharp repository at the
 tag `v6.2.4` carries the copyright line given in the table); from version 6.5.0 on, PDFsharp is offered under the AGPL-3.0 or a
-commercial license, which is why ai.TRI stays on 6.2.4. `PdfSharp.dll` contains the ICC profile `sRGB2014.icc` (Copyright
+commercial license, which is why ai.TRI pins exactly version 6.2.4 (`[6.2.4]` in `src/Aitri.Pdf/Aitri.Pdf.csproj`) and does not
+update it. `PdfSharp.dll` contains the ICC profile `sRGB2014.icc` (Copyright
 International Color Consortium, 2015), which under the ICC's license terms for its profiles "may be copied, distributed, embedded,
 made, used, and sold without restriction" (https://registry.color.org/profile-library/#license). The package also contains `PdfSharp.WPFonts`
 (six Segoe WP fonts from an early Windows Phone SDK, whose license is not stated in the package) and the development aids
@@ -90,8 +91,9 @@ ai.TRI ships the fixed version 10.0.16 instead.
 
 ## Tesseract OCR (tools/tesseract)
 
-The tool folder `tools/tesseract` of the program folder is used by the inbox function to read text from scans and photos. It is
-not built from this repository: it is the package `tesseract-5.5.5-win-x64.zip` of the tools release `tools-tesseract-5.5.5-r2`
+The tool folder `tools/tesseract` of the program folder is used by the inbox function to recognize the text of scanned PDF pages. It
+is not built from this repository: it is the package `tesseract-5.5.5-win-x64.zip` (SHA-256
+`25c82373563cc03c94b91b9e2434c786dbe9ab730fb2559c28c835514f0f6603`) of the tools release `tools-tesseract-5.5.5-r2`
 (https://github.com/KBR-Wothan/ai.TRI-DM/releases/tag/tools-tesseract-5.5.5-r2), built by the workflow
 `.github/workflows/build-tesseract.yml` with vcpkg as one static `tesseract.exe` (Visual C++ runtime linked statically, no
 further DLLs) from the ports listed below, plus the language data. `tools/tesseract/VERSION.txt` states the exact versions, the
