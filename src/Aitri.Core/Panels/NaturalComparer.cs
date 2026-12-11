@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 
 namespace Aitri
 {
     /// <summary>Natürliche Sortierung ohne Groß-/Kleinschreibung: "Datei 2" kommt vor "Datei 10".</summary>
     public sealed class NaturalComparer : IComparer<string>
     {
-        // Heiße Vergleichsmethode: sofort voll optimiert übersetzen (ReadyToRun-Code wäre beim ersten Sortieren langsamer).
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public int Compare(string? x, string? y)
         {
             if (ReferenceEquals(x, y)) return 0;
