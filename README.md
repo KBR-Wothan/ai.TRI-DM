@@ -6,13 +6,14 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 2.1 (Version 0.2.1) liegt vor:** Feinschliff nach dem Test von Hand – Programmsymbol, sichtbare Befehlspalette,
-F-Tasten-Leiste mit allen Belegungen, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“ und Dialoge, die
-nennen, was betroffen ist (Einzelheiten unten). Davor kam **Stand 2 (Version 0.2.0)**: Rückgängig, Mehrfach-Umbenennen, Betrachter,
-Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen. Jeder weitere
-Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
+**Stand 3 (Version 0.3.0) liegt vor: der Belegeingang.** Scans aus einem Eingangsordner prüfen, mit Tesseract durchsuchbar machen,
+von der KI nach dem eigenen Schema benennen und dem Archiv zuordnen lassen – über eine Vorschlagsliste zur Freigabe oder, wenn man es
+erlaubt, automatisch; dazu Jobs mit Zeitplan, ai.TRI im Infobereich mit Meldungen und Autostart sowie `ai.TRI.exe --job` für eigene
+Automatisierung (Einzelheiten unter *Belegeingang*). Davor kamen **Stand 2.1 (Version 0.2.1)** mit Feinschliff nach dem Test von Hand
+(Programmsymbol, sichtbare Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“) und
+**Stand 2 (Version 0.2.0)**: Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die
+KI-Grundlage mit vier KI-Funktionen. Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
-3. **Belegeingang:** Scans aus einem Eingangsordner prüfen, durchsuchbar machen, von der KI benennen und dem Archiv zuordnen lassen; dazu Jobs mit Zeitplan und Infobereich-Betrieb.
 4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären.
 5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Explorer-Kontextmenü („Weitere Optionen“), Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
 6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
@@ -24,6 +25,8 @@ Im Repository liegen in `docs/superpowers/`:
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
 - [Bauplan Stand 1](docs/superpowers/plans/2026-12-09-aitri-stand-1.md)
 - [Bauplan Stand 2](docs/superpowers/plans/2026-12-10-aitri-stand-2.md)
+- [Bauplan Stand 2.1](docs/superpowers/plans/2026-12-10-aitri-stand-2-1.md)
+- [Bauplan Stand 3](docs/superpowers/plans/2026-12-10-aitri-stand-3.md)
 
 Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen [CSS ArchiveManager](https://github.com/KBR-Wothan/CSS-ArchiveManager), der danach in ai.TRI aufgeht.
 
@@ -80,9 +83,23 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
 - **Dialoge nennen, was betroffen ist:** Löschen und Kopieren zeigen die ersten Namen („… und 12 weitere“), die Zahl der Ordner und
   Dateien (nie „0 Ordner“) und beim Kopieren die Quelle.
 
-Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Belegeingang und Jobs (Stand 3), Suche, flache
-Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem
-Archiv öffnet es mit dem Standardprogramm.
+**Stand 3 (Version 0.3.0) – Belegeingang** (siehe *Belegeingang*):
+
+- **Jobs „Belegeingang“** mit Eingangs-, Transfer-, Fehler- und Archivordner, Texterkennung, Vorlage der Benennung, Hinweisen für die
+  KI, Absenderliste, Grenzen und Zeitplan; alles beim Einrichten und jederzeit später im **Job-Fenster** einstellbar.
+- **Eingangsprüfung** jeder PDF mit Begründung im Fehlerordner, **Texterkennung** mit dem mitgelieferten Tesseract (unsichtbare
+  Textebene über dem unveränderten Scan), **Benennung und Ablagevorschlag** durch die KI aus Beispielen des eigenen Archivs und den
+  eigenen Korrekturen, **Vorschlagsliste** zum Prüfen, Ändern und Freigeben – als eine Rückgängig-Aktion.
+- **Automatisches Ablegen** sicher erkannter Belege und **Zeitplan** nur mit ausdrücklicher Erlaubnis je Job (Vorautorisierung).
+- **ai.TRI im Infobereich** (`--tray`) führt die Läufe nach Zeitplan aus, holt verpasste einmal nach und meldet Ergebnisse; Autostart bei
+  der Anmeldung auf Wunsch. **Kommandozeile** `--job` mit Rückgabewerten.
+- Fremde Dokumente liest ai.TRI nur in **abgeschotteten Hilfsprozessen**.
+- Rückgängig überspringt Aktionen, die sich gerade nicht zurücknehmen lassen, und zeigt bei langsamen Ordnern einen Wartehinweis mit
+  „Abbrechen“; „Namen aus dem Inhalt“ ersetzt unerlaubte Zeichen in Vorschlägen, statt sie nur abzulehnen.
+
+Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Suche, flache Ansicht und Ordnervergleich (Stand 4),
+zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5), Stapel-PDFs zerlegen (später). Eingabe auf einem Archiv öffnet
+es mit dem Standardprogramm.
 
 ## Voraussetzung
 
@@ -91,19 +108,22 @@ Archiv öffnet es mit dem Standardprogramm.
   <https://dotnet.microsoft.com/download/dotnet/10.0>
 - Zum Bauen: .NET 10 SDK
 - Für die KI (freiwillig): ein Schlüssel eines Anbieters (z. B. Anthropic) oder ein lokal laufendes Modell (z. B. Ollama)
+- Für die Texterkennung des Belegeingangs nichts weiter: Tesseract liegt dem Paket bei (`tools\tesseract`, siehe *Texterkennung*).
 
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.2.1-win-x64.zip -Algorithm SHA256`).
-2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry.
+   (PowerShell: `Get-FileHash ai.TRI-0.3.0-win-x64.zip -Algorithm SHA256`).
+2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
+   (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
 
 **Hinweis „unbekannter Herausgeber“:** Das Programm ist nicht signiert. Windows SmartScreen meldet deshalb beim ersten Start
 „Der Computer wurde durch Windows geschützt“. Mit **Weitere Informationen → Trotzdem ausführen** startet es. Wer der Datei nicht
 traut, baut das Programm aus dem Quelltext selbst (siehe *Bauen*).
 
-Entfernen: den Ordner löschen (und, falls benutzt, `%APPDATA%\ai.TRI`).
+Entfernen: ai.TRI im Infobereich beenden (Menü des Symbols → „Beenden“), in den Einstellungen „Infobereich beim Anmelden starten“
+ausschalten (sonst bleibt der Autostart-Eintrag stehen), dann den Ordner löschen (und, falls benutzt, `%APPDATA%\ai.TRI`).
 
 ## Einstellungen (portabel)
 
@@ -127,16 +147,40 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `rename-templates.json` | gespeicherte Vorlagen des Mehrfach-Umbenennens |
 | `naming.json` | Benennung für „Namen aus dem Inhalt“: Vorlage, Hinweise, Absenderliste, höchstens gelesene Seiten (5) und Länge des Namens (120) |
 | `ki.json` | KI-Anbieter (ohne Schlüssel), Zuordnung der Funktionen, Monatslimit und die Preise je Modell |
-| `ki-consent.json` | gemerkte Zustimmungen („für diese Funktion nicht mehr fragen“) |
+| `ki-consent.json` | gemerkte Zustimmungen („für diese Funktion nicht mehr fragen“) und die Erlaubnis jedes Jobs, je mit dem Ziel des Anbieters |
 | `ki-usage-<jjjj-MM>.json` | Verbrauch je Monat: Anfragen, Tokens und geschätzte Kosten je Anbieter und Modell |
 | `secrets.dat` | die Schlüssel der KI-Anbieter, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt |
+| `Jobs\<Name>.json` | Einstellungen eines Jobs (Belegeingang) |
+| `Jobs\<Name>\` | Ordner des Jobs: Listen, Zustand und Protokolle (siehe unten) |
 
-Daneben können `*.lock`-Dateien liegen (`undo.jsonl.lock`, `ki-usage-<jjjj-MM>.json.lock`, `secrets.dat.lock`): Sperrdateien, mit
-denen sich mehrere laufende Programme beim Schreiben abwechseln. Sie bleiben liegen und sind harmlos (ebenso eine nach einem Absturz
-liegengebliebene `*.lock.wait`, mit der ein wartendes Programm um Vortritt bittet). Eine unlesbar gewordene
-Datei wird nicht still ersetzt, sondern als Sicherung aufbewahrt (`<Name>.defekt.json`, bei `secrets.dat` und den
-Verbrauchsdateien `<Name>.defekt-<Zeitstempel>`). Ausnahme `undo.jsonl`: dort werden einzelne unlesbare Zeilen übergangen (sie
-bleiben stehen), alle übrigen Aktionen gelten weiter.
+Im Ordner eines Jobs (`Jobs\<Name>\`):
+
+| Datei | Inhalt |
+|---|---|
+| `Transfer.json` | je Datei im Transferordner: Zustand, Vorschlag der KI mit Begründung, Markierungen, Zeitpunkte |
+| `Verarbeitet.json` | jeder verarbeitete Scan (SHA-256, Zeitpunkt, Name im Transfer, Ziel im Archiv) – daran erkennt der Job Doppelte |
+| `Versuche.json` | Fehlversuche der Texterkennung je Scan (beim dritten kommt er in den Fehlerordner) |
+| `Originale.json` | wann jedes Original in den Ordner „Originale“ kam. Danach – nicht nach der Änderungszeit der Datei – richtet sich, wann es in den Papierkorb geht (Vorgabe nach 30 Tagen) |
+| `Gelernt.json` | jede Freigabe: Vorschlag der KI, endgültiger Name und Ordner, ob korrigiert |
+| `Absender.txt` | die Absenderliste des Jobs, je Zeile `Langform=Kurzform` |
+| `Archiv.json` | Archivbestand: Ordner und Dateinamen unter der Archivwurzel (keine Inhalte) |
+| `Zustand.json` | letzter Lauf, Meldung, Originale, die ohne Papierkorb auf die Rückfrage warten |
+| `Text\<SHA-256>.txt` | erkannter Text eines Belegs, bis er abgelegt ist |
+| `Protokolle\JJJJMMTT-hhmmss.csv` | Protokoll je Lauf (`;`-getrennt: Zeit, Datei, Schritt, Ergebnis, Grund, alter und neuer Name, Ziel) |
+
+Daneben können `*.lock`-Dateien liegen (`undo.jsonl.lock`, `ki-usage-<jjjj-MM>.json.lock`, `ki-consent.json.lock`,
+`secrets.dat.lock`, `Jobs.lock`, `tray.lock`, in den Ordnern der Jobs `run.lock` und andere): Sperrdateien, mit denen sich mehrere
+laufende Programme beim Schreiben abwechseln. Sie bleiben liegen und sind harmlos (ebenso eine nach einem Absturz liegengebliebene
+`*.lock.wait`, mit der ein wartendes Programm um Vortritt bittet). Eine unlesbar gewordene Datei wird nicht still ersetzt, sondern als
+Sicherung aufbewahrt (`<Name>.defekt.json`, bei `secrets.dat`, den Verbrauchsdateien und den Listen der Jobs
+`<Name>.defekt-<Zeitstempel>`). Ausnahme `undo.jsonl`: dort werden einzelne unlesbare Zeilen übergangen (sie bleiben stehen), alle
+übrigen Aktionen gelten weiter. Eine defekte Job-Datei wird gemeldet und nie überschrieben; ihr Name bleibt belegt.
+
+**Beschädigte Verbrauchsdatei:** Liegt neben `ki-usage-<jjjj-MM>.json` des laufenden Monats eine `.defekt-…`-Sicherung (oder ist die
+Datei selbst unlesbar), ist der Verbrauch des Monats nicht verlässlich gezählt. Solange ein Monatslimit eingestellt ist, sendet der
+Belegeingang dann nichts an entfernte Anbieter (er fragt nie im Fenster nach, auch nicht bei „Jetzt abarbeiten“ und „Neu vorschlagen“):
+Er meldet „Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist“, die Belege warten im Transferordner.
+Die übrigen KI-Funktionen zählen den Monat weiter wie bisher. Abhilfe: die `.defekt-…`-Datei ansehen und danach löschen.
 
 `secrets.dat` lässt sich nur unter demselben Windows-Benutzer auf demselben Rechner entschlüsseln: Wer den Ordner auf einen anderen
 Rechner mitnimmt (USB-Stick), gibt die Schlüssel dort neu ein. Die Schlüssel stehen nie im Klartext auf der Platte, in keiner anderen
@@ -175,10 +219,12 @@ Datei und in keinem Export.
   sind, bleiben sie stehen und die Statuszeile sagt „Unvollständig – Strg+R lädt neu“; Kopieren, Verschieben und Löschen fragen
   dann vorher nach.
 - **Einstellungen Strg+,**: Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
-  Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI. Spalten wählt der Befehl
+  Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI, Jobs (Infobereich beim
+  Anmelden starten). Spalten wählt der Befehl
   „Spalten wählen“.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
   Import als JSON.
+- **Belegeingang** (Befehlspalette → „Belegeingang öffnen“, „Belegeingang: neuer Job …“): siehe *Belegeingang*.
 
 ### Rückgängig
 
@@ -199,6 +245,17 @@ Datei und in keinem Export.
   alten Ort. (Eine Änderung, die all diese Werte gleich lässt, bleibt unbemerkt.)
 - Scheitert eine Rücknahme mittendrin (z. B. eine Datei ist gesperrt), bleibt der Rest offen: der Verlauf zeigt „teilweise
   zurückgenommen – n von m Schritten offen“, ein weiteres Strg+Z nimmt den Rest zurück.
+- **Strg+Z überspringt**, was sich gerade nicht zurücknehmen lässt (die Vorprüfung scheitert, oder die Rücknahme wartet schon in der
+  Warteschlange), und bietet die neueste Aktion an, die geht. Die Rückfrage nennt jede übersprungene; Standardknopf ist dann
+  „Abbrechen“. Ältere Aktionen erreicht man auch über den Verlauf.
+- Dauert die Vorprüfung länger als 300 ms (z. B. ein großer Ordner auf einem NAS), erscheint ein **Wartehinweis mit „Abbrechen“**
+  (Esc); abgebrochen wird nichts bewegt. Ein zweites Strg+Z während der Prüfung startet keine zweite.
+- **Belegeingang:** Eine Freigabe (Umbenennen und Verschieben aller freigegebenen Belege, dazu neue Ordner) ist **eine** Aktion,
+  ebenso alles, was ein automatischer Lauf ablegt. Strg+Z im Hauptfenster legt die Belege in den Transferordner zurück; ein dabei neu
+  angelegter Ordner wandert in den Papierkorb – auf einem Laufwerk ohne Papierkorb (z. B. NAS) bleibt er stehen (er steht dort als
+  eigene Aktion „… Ordner angelegt“ im Verlauf, die Strg+Z überspringt). Die zurückgeholten
+  Belege erscheinen in der Vorschlagsliste erst nach dem nächsten Lauf wieder, mit dem Hinweis „zurückgeholt – bitte prüfen“; sie
+  werden nie vorbelegt und nie automatisch abgelegt.
 
 ### Mehrfach-Umbenennen (Strg+M)
 
@@ -266,7 +323,13 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
 - **Nichts wird still gesendet.** Vor dem ersten Senden einer Funktion fragt ai.TRI, welche Datenarten an welchen Anbieter gehen
   (z. B. „An Claude gehen: Dateinamen, eingegebener Satz“); Standard ist **Abbrechen**. „Für diese Funktion nicht mehr fragen“ merkt
   sich die Zustimmung (in `ki-consent.json`); kommt eine Datenart dazu oder wechselt der Anbieter, wird wieder gefragt. Mit „Jedes Mal
-  fragen“ kommt die Rückfrage vor jedem Senden.
+  fragen“ kommt die Rückfrage vor jedem Senden. Der Belegeingang fragt nicht bei jedem Senden, sondern einmal je Job (Vorautorisierung,
+  siehe *Belegeingang*).
+- **Eine Zustimmung gilt nur für das Ziel des Anbieters**, für das sie gegeben wurde: seine Art und Adresse (und ob die Daten im eigenen
+  Netz bleiben). Ändert sich das Ziel – z. B. eine andere Adresse –, gilt sie nicht mehr: ai.TRI fragt wieder, und Jobs senden erst
+  wieder, wenn ihre Vorautorisierung neu bestätigt ist (im Job-Fenster bzw. bei „Jetzt abarbeiten“). Zustimmungen aus Version 0.2.x
+  kennen ihr Ziel noch nicht; nach dem
+  Umstieg auf 0.3.0 wird deshalb einmal neu gefragt.
 - **Nur das Nötigste**: gesendet werden Dateinamen, **keine vollständigen Pfade**. Was jede Funktion schickt:
 
   | Funktion | Gesendet wird |
@@ -275,6 +338,7 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   | Muster aus Sprache | die Beschreibung und bis zu 20 Namen aus dem Ordner bzw. der Vorschau als Beispiele |
   | Umbenennen nach Beispiel | die von Hand geänderten Zeilen (Name vorher und nachher) und eine Auswahl der übrigen Namen |
   | Namen aus dem Inhalt | je Datei ihr Name, der gelesene Text (höchstens 20.000 Zeichen der ersten 5 Seiten), die Hinweise und die Absenderliste; bei Scans ohne Text und bei Bilddateien Seitenbilder (höchstens 2 je Datei, längste Seite 1.600 Bildpunkte) |
+  | Belegeingang | je Beleg der Name des Scans (ohne Ordner), der erkannte Text (höchstens 20.000 Zeichen der ersten N Seiten, Vorgabe 5), Vorlage, Hinweise und Absenderliste des Jobs, ausgewählte Beispiele aus Archiv und Korrekturen (Dateinamen mit Ordnerpfad relativ zur Archivwurzel, Vorgabe höchstens 30) und die Ordner unter der Archivwurzel (bei großen Archiven gekürzt); nur mit „Seitenbilder zusätzlich senden“ die Seiten als Bilder (150 dpi, längste Seite höchstens 1.600 Bildpunkte) |
 
 - Ein **lokaler** Anbieter ist in der Rückfrage als „bleibt im eigenen Rechner bzw. Netz“ gekennzeichnet.
 - **Schlüssel** liegen nur in `secrets.dat`, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt – nie im Klartext, nie
@@ -308,22 +372,252 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   ai.TRI liest jede Datei, die KI schlägt je Datei Absender, Betreff und Datum vor, die **Vorlage** macht daraus den Namen (Vorgabe
   `{Absender} - {Betreff} - {Datum:yyMMdd}`, weitere Bausteine `{Person}`, `{Objekt}`, `{Nummer}`; fehlende fallen samt Trennzeichen
   weg, die Endung bleibt). **Hinweise** (z. B. Kürzel) und die **Absenderliste** (Langform → Kurzform, mit Import und Export) helfen
-  der KI. Unsichere Vorschläge sind gelb, unbrauchbare rot; die Begründung der KI steht unter der Liste. Jede Zeile lässt sich ändern
+  der KI. Unerlaubte Zeichen in einem Vorschlag ersetzt ai.TRI wie der ArchiveManager (`:` `|` `/` `\` → `-`, `"` → `'`, `*` `?` → `_`,
+  `<` `>` → `(` `)`, Steuerzeichen und Leerzeichen bzw. Punkte am Ende weg, Gerätenamen wie `CON` mit `_`) und vermerkt an der Zeile
+  „Zeichen ersetzt“; zu lange Namen werden nie gekürzt, sondern markiert. Unsichere Vorschläge sind gelb, unbrauchbare rot; die
+  Begründung der KI steht unter der Liste. Jede Zeile lässt sich ändern
   (F2) oder abwählen (Leertaste); Esc hält das Holen an, erhaltene Vorschläge bleiben. Scheitert eine Anfrage am Netz oder an der
   Anmeldung, hält das Holen von selbst an („Angehalten nach n von m: …“), statt denselben Fehler für jede Datei zu melden. Umbenannt
   wird erst mit „Umbenennen“ – als eine Rückgängig-Aktion; neue Absender kommen dann in die Liste.
 
 Bei allen Funktionen gilt: erst die Vorschau, dann das Ausführen über die Warteschlange, alles rückgängig machbar. Unbrauchbare
 Antworten (Pfadtrenner, `..`, doppelte oder reservierte Namen, zu lange Namen, leere Antwort, Ablehnung durch das Modell) werden
-markiert und nie ausgeführt.
+markiert und nie ausgeführt – nur „Namen aus dem Inhalt“ und der Belegeingang ersetzen unerlaubte Zeichen und Gerätenamen in einem
+Vorschlag (siehe oben), statt ihn abzulehnen.
+
+Die fünfte KI-Funktion ist der **Belegeingang** (eigener Abschnitt unten); in den KI-Einstellungen heißt seine Zeile „Belegeingang“.
 
 ### Lesen der Dokumente
 
 „Namen aus dem Inhalt“ liest PDF (Text; bei gescannten Seiten ohne Text die Seitenbilder), Word, Excel und PowerPoint (docx, xlsx,
-pptx), Textdateien (txt, md, csv) und Bilder (png, jpg). Gelesen wird nur, nie geändert – und zwar in einem **eigenen Leseprozess**
-(`aitri-docreader.exe` im Programmordner) mit höchstens 768 MB Speicher und 60 Sekunden je Datei; Office-Dateien, PDF und Bilder über
-256 MB werden nicht gelesen (von Textdateien liest ai.TRI ohnehin nur den Anfang). Eine kaputte, kennwortgeschützte oder präparierte Datei kann so das Programm nicht anhalten oder zum Absturz bringen: ai.TRI
-meldet sie in ihrer Zeile und macht mit den übrigen weiter.
+pptx), Textdateien (txt, md, csv) und Bilder (png, jpg). Gelesen wird nur, nie geändert – und zwar in einem **eigenen, abgeschotteten
+Leseprozess** (`aitri-docreader.exe` im Programmordner, siehe *Abgeschottete Hilfsprozesse*) mit höchstens 768 MB Speicher und
+60 Sekunden je Datei; Office-Dateien, PDF und Bilder über 256 MB werden nicht gelesen (von Textdateien liest ai.TRI ohnehin nur den
+Anfang). Die Datei liest ai.TRI selbst und gibt dem Leseprozess nur ihren Inhalt. Eine kaputte, kennwortgeschützte oder präparierte
+Datei kann so das Programm nicht anhalten oder zum Absturz bringen: ai.TRI meldet sie in ihrer Zeile und macht mit den übrigen weiter.
+
+## Belegeingang
+
+Der Belegeingang bringt gescannte Post (PDF) vom Scanner ins Archiv: Er **prüft** jede Datei im Eingangsordner, macht sie mit
+**Tesseract durchsuchbar**, lässt sie von der **KI nach dem eigenen Schema benennen** und einem **Archivordner zuordnen**. Abgelegt wird
+nach Freigabe in der **Vorschlagsliste** oder – wenn man es für einen Job erlaubt – bei sicher erkannten Belegen **automatisch**. Alles
+hängt an **Jobs**; mehrere sind möglich (z. B. je Scanner oder Person). Ohne KI-Anbieter laufen Prüfung und Texterkennung trotzdem,
+benannt und abgelegt wird dann von Hand. Nie geht ein Beleg verloren: Jede Datei im Eingang endet nachweisbar im Archiv, im
+Transferordner (Vorschlagsliste) oder im Fehlerordner mit Grund; nichts wird überschrieben, ein Lauf ohne Fenster löscht nie endgültig.
+
+### Einrichten
+
+Befehlspalette (Strg+P) → **„Belegeingang: neuer Job …“** (auch Suchwörter wie „Scans“, „Belege“ oder „OCR“ finden die Befehle des
+Belegeingangs). Das **Job-Fenster** enthält alle Einstellungen; jede lässt sich jederzeit ändern („Belegeingang: Job bearbeiten …“ oder
+„Job …“ im Belegeingang-Fenster). Vorgaben:
+
+| Einstellung | Vorgabe |
+|---|---|
+| Name, Eingangsordner (dorthin scannt der Scanner), Archivordner (oberster Ordner der Ablage) | – (Pflicht) |
+| Transferordner (geprüft und texterkannt, wartet auf Benennung), Fehlerordner (abgewiesen, mit Begründung) | `<Eingang>\Transfer`, `<Eingang>\Fehler` |
+| Originale aufheben (der Scan vor der Texterkennung), Ordner der Originale | an, 30 Tage, danach in den Papierkorb; `<Eingang>\Originale` |
+| Ausgeschlossene Archivordner (nie Ziel, z. B. `_Bilder`), je Zeile einer relativ zum Archivordner | keine |
+| Zeitplan: aus, alle … Minuten, täglich um …, beim Anmelden; „Beim Öffnen von ai.TRI prüfen“ | aus; aus |
+| Texterkennung: Sprachen, Auflösung, Seiten drehen und geraderücken, vorhandene Textebene überspringen | `deu+eng`, 300 dpi, an, an |
+| Vorlage der Benennung (Bausteine `{Absender}`, `{Betreff}`, `{Datum:yyMMdd}`, `{Person}`, `{Objekt}`, `{Nummer}`) mit Beispiel aus dem eigenen Archiv; Hinweise für die KI (z. B. „MM = Max Mustermann“) | `{Absender} - {Betreff} - {Datum:yyMMdd}` |
+| Höchstlänge Name (ohne Endung) / ganzer Zielpfad – zu lange Vorschläge werden markiert, nie gekürzt | 90 / 255 Zeichen |
+| KI-Anbieter (wie in den KI-Einstellungen, „Aus“ oder ein eigener) und Modell, „Jedes Mal fragen“, Seiten an die KI, Seitenbilder zusätzlich senden | wie in den KI-Einstellungen; 5 Seiten; keine Seitenbilder |
+| Ablegen: immer über die Vorschlagsliste oder sicher erkannte automatisch | Vorschlagsliste |
+| Grenzen: PDF höchstens … MB / … Seiten; Beispiele für die KI höchstens | 100 MB / 200 Seiten; 30 |
+| Absenderliste: die eigene oder die eines anderen Jobs | die eigene |
+
+- **Speichern** prüft Pflichtfelder und Ordner (keine zwei Rollen auf einem Ordner, keine Ordner ineinander – außer den
+  Vorgabe-Unterordnern im Eingang) und nennt vorher die Folgen. Den Laufwerksbuchstaben eines Netzlaufwerks speichert es als UNC-Pfad
+  (Rechner und Freigabe), damit ein Lauf nach Zeitplan nicht von verbundenen Laufwerken abhängt. Liegen im bisherigen Eingangs-,
+  Transfer-, Fehler- oder Originale-Ordner noch
+  Dateien, fragt es, ob sie in den neuen Ordner verschoben werden (als Auftrag, rückgängig machbar) oder liegen bleiben; liegen
+  gebliebene arbeitet der Job weiter ab, bis der alte Ordner leer ist.
+- **Änderungen gelten ab dem nächsten Lauf.** Abgelegte Belege werden nie nachträglich umbenannt oder verschoben. Vorschläge, die schon
+  in der Liste stehen, bleiben und heißen „vor Änderung der Einstellungen erstellt“ (nie mehr vorbelegt, nie automatisch abgelegt);
+  „Neu vorschlagen“ erneuert sie. Nach einem neuen Archivordner liest der Job den Bestand neu ein; Gelerntes mit Zielen außerhalb
+  bleibt gespeichert, wird aber nicht mehr verwendet.
+- **Absenderliste** (Langform → Kurzform; Knopf „Absenderliste …“, mit Zusammenführen sowie Import und Export als Textdatei
+  `Langform=Kurzform`): Nach dem ersten Speichern eines neuen Jobs liest ai.TRI das Archiv ein und bietet die **Erstbefüllung** an – der
+  Teil vor dem ersten ` - ` jedes Dateinamens als Absender, mit Häufigkeit; ähnliche Schreibweisen (z. B. `Notar Beispiel` /
+  `Notar Beispiell`) stehen als Gruppe zusammen, man wählt die gültige Kurzform. Im Archiv wird dabei nichts umbenannt.
+- **Gelernt …** zeigt jede Freigabe (Vorschlag der KI → endgültiger Name und Ordner). Geänderte Vorschläge zählen als Korrektur und
+  werden bei der Auswahl der Beispiele bevorzugt; einzelne Einträge lassen sich löschen.
+- Die Box **„Was gesendet wird“** steht immer sichtbar im Job-Fenster (siehe *Datenschutz und Kosten*).
+
+### Erlaubnis (Vorautorisierung)
+
+Der Belegeingang fragt nie im Fenster vor einem einzelnen Senden – er sendet nur mit der gespeicherten **Erlaubnis des Jobs**:
+
+- **Zeitplan**, **„Beim Öffnen prüfen“** oder **automatisches Ablegen** einschalten öffnet „Erlaubnis für diesen Job“: was an welchen
+  Anbieter geht, dass der Job ohne Fenster läuft und sendet, und bei Automatik, was ohne Rückfrage geändert wird. Bestätigen geht erst mit
+  dem Häkchen „Ich erlaube das für diesen Job“; Standard ist **Abbrechen** (dann bleiben die Schalter aus).
+- Ohne Zeitplan fragt das erste **„Jetzt abarbeiten“** (bzw. „Neu vorschlagen“) einmal „Daten dieses Jobs an die KI senden?“. Abgelehnt
+  laufen Prüfung und Texterkennung trotzdem; die Belege warten zum Benennen von Hand.
+- Die Erlaubnis gilt nur für diesen Job, das Ziel des Anbieters und dieses Modell. Wird später mehr gesendet oder mehr ohne Rückfrage
+  geändert (z. B. Seitenbilder, ein anderer Anbieter oder ein anderes Modell, Automatik), fragt das Job-Fenster erneut.
+- **„Erlaubnis entziehen“** im Job-Fenster nimmt sie sofort zurück und schaltet Zeitplan, „Beim Öffnen prüfen“ und Automatik aus.
+- Mit **„Jedes Mal fragen“** beim Anbieter des Jobs sendet der Belegeingang nichts (er fragt nie im Fenster nach); Zeitplan und
+  automatisches Ablegen sind dann aus, und das Job-Fenster sagt es.
+
+### Ablauf eines Laufs
+
+1. **Eingangsprüfung** – je Datei im Eingangsordner (nicht in Unterordnern):
+   - Noch in Benutzung oder gerade erst geändert (der Scanner schreibt noch; ai.TRI wartet dafür bis zu 10 Sekunden, ob Größe und
+     Zeit gleich bleiben): bleibt liegen bis zum nächsten Lauf, kein Fehler.
+   - In den **Fehlerordner**, daneben `<Name>.txt` mit Grund, Zeitpunkt und Job: kein PDF; beschädigt; kennwortgeschützt; enthält aktive
+     Inhalte (JavaScript, eingebettete Dateien, Start- und automatische Aktionen beim Öffnen); zu groß für den Belegeingang (über den
+     Grenzen des Jobs); bereits verarbeitet (gleiche SHA-256 wie ein schon verarbeiteter Scan, mit Datum und Namen).
+   - Nur **Rechteschutz** (öffnet ohne Kennwort, Drucken/Kopieren gesperrt): angenommen, ohne Rechteschutz gespeichert, markiert
+     „Rechteschutz entfernt“.
+   - **E-Rechnung** (ZUGFeRD/Factur-X: die einzige eingebettete Datei heißt `factur-x.xml`, `zugferd-invoice.xml` oder `xrechnung.xml`, ist
+     höchstens 10 MB groß und eine gültige Rechnungs-XML ohne DTD): angenommen, markiert „E-Rechnung“, Byte für Byte unverändert
+     weitergereicht (auch ein Rechteschutz bleibt). Ebenso unverändert bleiben **digital signierte** PDFs („digital signiert“).
+2. **Texterkennung** (*Texterkennung* unten): Seiten ohne Text bekommen eine unsichtbare, passgenaue Textebene über dem unveränderten
+   Scanbild (es wird nicht neu komprimiert); um 90°/180°/270° gedrehte Seiten werden in der PDF gedreht („Seiten drehen und
+   geraderücken“). Seiten, auf denen schon Text ist (z. B. PDF aus einer E-Mail), bleiben mit „Vorhandene Textebene überspringen“, wie
+   sie sind. Leere Seiten werden markiert, nicht entfernt. Danach liegt die Datei unter ihrem Scan-Namen im
+   **Transferordner**, das Original im Ordner „Originale“ (bzw. im Papierkorb, wenn „Originale aufheben“ aus ist). Scheitert die
+   Erkennung, bleibt der Scan im Eingang; beim dritten Fehlversuch kommt er in den Fehlerordner. Fehlt Tesseract oder startet ein
+   Hilfsprozess nicht, bleiben alle Scans unangetastet liegen (ohne Fehlversuch) und der Lauf meldet es.
+3. **Benennen:** je Beleg eine Anfrage an die KI mit Vorlage, Hinweisen, Absenderliste, einer Auswahl von Beispielen „Name → Ordner“
+   (gleicher Absender zuerst, dann Wortähnlichkeit, neuere vor älteren; Korrekturen vor dem Archiv) und der Ordnerliste. Die KI antwortet
+   mit Absender, Betreff, Datum, Ordner, ihrer Sicherheit je Feld und einer Begründung. ai.TRI prüft die Antwort: unerlaubte Zeichen werden
+   ersetzt („Zeichen ersetzt“), der Ordner muss unter dem Archivordner und außerhalb der ausgeschlossenen liegen, ein unbekannter Absender
+   heißt „Neuer Absender“, ein fehlendes Datum ergibt einen Namen ohne Datum und „Datum fehlt“ (nur das Jahr: „Datum: nur Jahr
+   erkannt“). Liefert die KI für einen Beleg dreimal keinen brauchbaren Vorschlag, fragt ein Lauf für ihn nicht mehr von selbst (von Hand
+   benennen oder „Neu vorschlagen“).
+4. **Sicher (✔) oder prüfen (⚠):** sicher ist ein Vorschlag nur, wenn der Absender in der Liste steht, das Datum vollständig ist, der
+   Zielordner existiert, die KI für alle Felder, die die Vorlage benutzt, hohe Sicherheit meldet, unter den Beispielen aus diesem Archiv
+   einer mit gleichem Absender im selben Ordner liegt und weder Kollision noch eine verletzte Prüfung vorliegt.
+5. **Ablegen** – nach Freigabe oder automatisch: umbenennen und verschieben in einem Schritt (über Laufwerke: kopieren, prüfen, dann die
+   Quelle löschen); bei der Freigabe kommen neue Absender in die Liste und die Freigabe ins Gelernte. **Nie überschrieben:** Ist der
+   Name im Ziel vergeben, kommt ` (2)`, ` (3)` … vor die Endung (markiert); ist die vorhandene Datei inhaltsgleich (SHA-256), heißt es
+   „schon im Archiv“ und nichts wird verschoben. Ein Cloud-Platzhalter im Ziel (z. B. OneDrive „nur online“) wird für den Vergleich nie
+   heruntergeladen – dann gilt ` (2)`. **Automatisch** abgelegt werden nur sichere Vorschläge, nie in einen neuen Ordner, nie mit neuem
+   Absender und nie, was „vor Änderung der Einstellungen erstellt“ oder „zurückgeholt“ ist; alles andere bleibt in der Vorschlagsliste.
+   Ein automatischer Lauf ist eine Rückgängig-Aktion.
+
+Danach räumt der Lauf auf: Originale, die laut `Originale.json` länger als die eingestellten Tage im Ordner „Originale“ liegen, kommen in
+den Papierkorb. Auf einem Laufwerk **ohne Papierkorb** (Netzlaufwerk, NAS) löscht ein Lauf nie: Beim nächsten Öffnen von ai.TRI kommt die
+Frage „{n} Originale älter als {d} Tage endgültig löschen?“ (Standard Nein). Jeder Lauf schreibt ein Protokoll
+(`Jobs\<Name>\Protokolle\…csv`) mit jeder Datei, jedem Schritt und am Ende Zusammenfassung, Tokens und Kosten.
+
+### Vorschlagsliste (Belegeingang-Fenster)
+
+Befehlspalette → **„Belegeingang öffnen“** (mehrere Jobs: erst wählen; oben im Fenster lässt sich der Job wechseln). Je Beleg im
+Transferordner eine Zeile: Kästchen, Scan-Name, vorgeschlagener Name, Ziel, **✔ sicher / ⚠ prüfen**, darunter die Markierungen (z. B.
+„Neuer Absender · ★ neuer Ordner · Datum: nur Jahr erkannt“); unter der Liste die Begründung der KI sowie Name und Ziel der gewählten
+Zeile. Vorbelegt (angekreuzt) sind die sicheren Vorschläge. Die Liste folgt dem Transferordner von selbst – auch wenn ein Lauf im
+Infobereich gleichzeitig etwas ändert.
+
+| Taste | Wirkung |
+|---|---|
+| Leertaste / Strg+A | Zeile an- oder abwählen / alle sicheren (und von Hand geprüften) anwählen |
+| F2 | Name von Hand ändern (die Kurzformen der Absenderliste erscheinen beim Tippen); die Zeile wird gleich ohne KI neu geprüft |
+| Strg+O | Ziel wählen: Ordner unter dem Archivordner mit Schnellsuche; ein getippter, noch nicht vorhandener Ordner ist „★ neuer Ordner“ und entsteht erst mit der Freigabe |
+| F3 | PDF ansehen (Betrachter aus den Einstellungen für `pdf`, sonst das Standardprogramm) |
+| Strg+Eingabe | **Freigeben** – die angewählten Zeilen (sonst die gewählte) ablegen, über die Warteschlange, als eine Rückgängig-Aktion |
+| Strg+R | **Neu vorschlagen** für die angewählten Zeilen, auf Wunsch mit einem Hinweis („ist eine Mahnung, kein Bescheid“) |
+| Strg+L | **Im Transfer lassen** – nicht mehr vorbelegt, nie automatisch abgelegt |
+| Entf | In den Papierkorb (mit Rückfrage); ohne Papierkorb „Endgültig löschen“ mit Rückfrage, Standard Nein |
+| Strg+E | Bereich **Fehler**: die abgewiesenen Dateien mit Grund; Strg+Eingabe „Erneut versuchen“ legt eine zurück in den Eingang, F3 ansehen, Entf Papierkorb |
+| F9 | **Jetzt abarbeiten** – läuft ai.TRI im Infobereich, macht er den Lauf, sonst kommt er hier in die Warteschlange |
+| Esc | schließen |
+
+Ohne KI-Anbieter geht alles außer „Neu vorschlagen“: Belege ohne Vorschlag („noch kein Vorschlag“) benennt man mit F2 und Strg+O von
+Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
+
+### Infobereich und Autostart
+
+- Läufe **nach Zeitplan** macht **ai.TRI im Infobereich**: `ai.TRI.exe --tray` startet ohne Hauptfenster mit einem Symbol im Infobereich
+  (höchstens einmal je Einstellungsort; ein zweiter Start endet sofort). Solange es läuft, übernimmt es auch „Jetzt abarbeiten“ und „Beim
+  Öffnen prüfen“ aus dem Hauptfenster und `--job`; ohne Infobereich laufen diese im aufrufenden Programm, und nach Zeitplan läuft nichts.
+- **Autostart:** Einstellungen (Strg+,) → Gruppe „Jobs“ → **„Infobereich beim Anmelden starten“**. Der Eintrag
+  (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Name „ai.TRI (<8 Zeichen>)“ je Einstellungsort, Wert
+  `"<Programmordner>\ai.TRI.exe" --tray --autostart`) besteht nur, solange ein Job einen Zeitplan hat; Ausschalten bzw. der letzte
+  Zeitplan, der wegfällt, entfernt ihn. Liegt ai.TRI auf einem Netzlaufwerk oder Wechseldatenträger, weist die Einstellung darauf hin (bei
+  der Anmeldung womöglich nicht verbunden) – besser ein lokaler Programmordner. Bis zur nächsten Anmeldung `ai.TRI.exe --tray` einmal
+  von Hand starten. Jobs mit dem Zeitplan „beim Anmelden“ laufen nur, wenn der Infobereich über den Autostart startet.
+- **Nachholen:** Verpasste Termine (Rechner aus, abgemeldet, Ruhezustand) holt der Infobereich bei der nächsten Gelegenheit **einmal**
+  nach, nicht je Termin. Läuft ein Job schon (je Job höchstens ein Lauf, auch über Programme hinweg), versucht er es kurz darauf erneut.
+- **Symbol:** zeigt ruhend, läuft, Belege warten oder Fehler; der Tooltip nennt die letzte Zusammenfassung. Klick öffnet den
+  Belegeingang; das Menü bietet „Jetzt abarbeiten“ (bei mehreren Jobs je Job), „Belegeingang öffnen“ und „Beenden“.
+- **Meldung:** Nach einem Lauf mit etwas Neuem (offene Vorschläge, Fehler, automatisch Abgelegtes, ein Grund, warum nicht benannt wurde)
+  erscheint unten rechts ein kleines Fenster, z. B. „Belegeingang privat: 3 Belege warten auf Freigabe, 1 Fehler“. Es nimmt keinen Fokus
+  und schließt nach 15 Sekunden (nicht, solange der Mauszeiger darauf steht); Klick oder Eingabe öffnet den Belegeingang, Esc schließt.
+  Was Läufe ohne Infobereich zu melden hatten (z. B. `--job`), zeigt ai.TRI beim nächsten Start.
+
+### Kommandozeile
+
+- `ai.TRI.exe --job "<Name>"` arbeitet den Job einmal ohne Fenster ab und endet; Ausgabe: Zusammenfassung und Pfad des Protokolls.
+  Läuft ai.TRI im Infobereich (für denselben Einstellungsort), macht er den Lauf.
+- Gesendet wird nur mit der **Erlaubnis des Jobs** fürs Senden (siehe *Erlaubnis*); einen **Zeitplan braucht `--job` nicht**. Ohne
+  Erlaubnis laufen Prüfung und Texterkennung, die Belege warten im Transferordner (Rückgabewert 4).
+- **Rückgabewerte:** 0 erledigt (auch: nichts zu tun) · 1 gelaufen, aber mit Fehlern (Fehlerordner, Texterkennung, Ablage …), oder
+  gescheitert · 2 Job fehlt oder ist so nicht lauffähig, falscher Aufruf · 3 der Job läuft schon · 4 Benennung entfiel (kein Anbieter,
+  Erlaubnis fehlt, Monatslimit, Verbrauchsdatei beschädigt, Archiv nicht erreichbar).
+- `ai.TRI.exe` ist ein Fensterprogramm: `cmd` wartet nur mit `start /wait` auf das Ende und hat nur dann den Rückgabewert, z. B. in einer
+  Batchdatei:
+
+  ```
+  start "" /wait ai.TRI.exe --job "Belegeingang privat"
+  echo Rückgabewert %errorlevel%
+  ```
+
+- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang).
+
+### Datenschutz und Kosten
+
+- **Was gesendet wird**, zeigt das Job-Fenster dauerhaft und die Erlaubnis vor dem ersten Lauf, z. B.: „An Claude gehen: Text der
+  gescannten Dokumente (höchstens 5 Seiten), die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ
+  zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.“ Einzelheiten in der Tabelle unter *KI → Datenschutz*.
+- **Nie vollständige Pfade:** nur der Name des Scans ohne Ordner und Pfade relativ zum Archivordner; Inhalte abgelegter Dateien gehen nie
+  mit, nur ihre Namen.
+- Mit einem **lokalen Modell** (als lokal eingerichtet und mit einer Adresse im eigenen Rechner bzw. Netz, siehe *KI → Einrichten*) sagt
+  das Job-Fenster: „… ist als lokal eingerichtet – die Daten bleiben im eigenen Rechner bzw. Netz.“
+- **Kosten:** Tokens und geschätzte Kosten je Lauf im Protokoll und in der Verbrauchsanzeige der KI-Einstellungen. Ist das
+  **Monatslimit** erreicht, stoppt der Lauf vor der Benennung; die Belege warten texterkannt im Transferordner, die Meldung sagt
+  „Monatslimit erreicht – Belege warten im Transferordner“. Zur beschädigten Verbrauchsdatei siehe *Einstellungen*.
+- **Ohne KI** (kein Anbieter, „Aus“, kein Schlüssel, kein Netz, Limit): Prüfung und Texterkennung laufen weiter, die Belege warten im
+  Transferordner und lassen sich von Hand benennen und ablegen.
+
+### Texterkennung
+
+- ai.TRI bringt **Tesseract 5.5.5** mit: Ordner `tools\tesseract` im Programmordner (`tesseract.exe`, Sprachdaten `deu` und `eng`
+  aus tessdata_best, `osd` für die Lageerkennung, Lizenzen, `VERSION.txt`). Installiert und nachgeladen wird nichts.
+- Es ist ein eigener statischer Bau (vcpkg, nur der Kern von Tesseract mit den nötigen Bildbibliotheken, ohne GPL- oder LGPL-Teile) aus
+  dem Workflow [`.github/workflows/build-tesseract.yml`](.github/workflows/build-tesseract.yml), abgelegt als Werkzeug-Release
+  [`tools-tesseract-5.5.5-r2`](https://github.com/KBR-Wothan/ai.TRI-DM/releases/tag/tools-tesseract-5.5.5-r2) dieses Repositorys
+  (`tesseract-5.5.5-win-x64.zip`, SHA-256 `25c82373563cc03c94b91b9e2434c786dbe9ab730fb2559c28c835514f0f6603`). Im Repository selbst liegt
+  er nicht: `tools\get-tools.ps1` lädt das Zip, prüft die SHA-256 und entpackt es nach `tools\tesseract`; `build.cmd` ruft es selbst auf
+  und kopiert den Ordner nach `<Programmordner>\tools\tesseract`. Lizenzen: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- Weitere Sprachen: die passende `<Sprache>.traineddata` in `tools\tesseract\tessdata` des Programmordners legen und im Job eintragen
+  (z. B. `deu+eng+fra`). Fehlt eine eingestellte Sprache, bleiben die Scans im Eingang und der Lauf sagt, was fehlt.
+- Tesseract versteht nur Pfade in der ANSI-Codepage von Windows; ai.TRI ruft es deshalb mit relativen Pfaden in einem eigenen
+  Arbeitsordner auf. Geht das nicht (z. B. Zeichen wie „Ł“ im Weg zum Programmordner auf einem deutschen Windows), meldet der Lauf „Die
+  Texterkennung kann den Programmordner nicht lesen …“ – dann ai.TRI in einen Ordner mit einfachem Namen legen.
+
+### Abgeschottete Hilfsprozesse
+
+Fremde Dokumente (Scans, PDF aus E-Mails, Office-Dateien) liest ai.TRI nie im eigenen Prozess: PDFs prüft, rendert und schreibt
+`aitri-pdftool.exe`, Text aus PDF, Office-Dateien und Bildern liest `aitri-docreader.exe`, die Texterkennung macht `tesseract.exe`.
+ai.TRI öffnet die Datei selbst und gibt dem Hilfsprozess nur ihren Inhalt bzw. einen eigenen, leeren Arbeitsordner im Temp-Ordner
+(`aitri-<Kennung>`, danach gelöscht; Reste, die älter als 24 Stunden sind, räumt ai.TRI weg). Unter Windows startet jeder Hilfsprozess
+
+- mit **niedriger Integritätsstufe**: Er kann außerhalb seines Arbeitsordners keine Datei anlegen oder ändern – auch keine des
+  Benutzers;
+- in einem Job-Objekt: Er kann **kein weiteres Programm** starten und die **Zwischenablage** weder lesen noch etwas hineinlegen; er hat
+  eine **Speicher- und Zeitgrenze** und läuft mit niedrigerer Priorität.
+
+Lässt sich die Abschottung nicht herstellen, startet der Hilfsprozess gar nicht (kein Rückfall auf einen offenen Start): der Scan bleibt
+im Eingang bzw. die Zeile meldet es.
+
+**Restrisiko:** Den **Netzzugang** sperrt die Abschottung nicht. Das ginge nur mit Administratorrechten oder als AppContainer, und ein
+AppContainer braucht Zugriffsrechte auf den Programmordner, die ein portabler Ordner (auch auf einem Netzlaufwerk) nicht bieten kann. Ein
+präpariertes Dokument, das eine Lücke in einer der Bibliotheken (PdfPig, PDFium, PDFsharp, Open XML SDK, Tesseract) ausnutzt, könnte im
+Hilfsprozess also Dateien lesen, die der angemeldete Benutzer lesen darf, und sie ins Netz schicken. Dateien außerhalb seines
+Arbeitsordners anlegen oder ändern, Programme starten und die Zwischenablage lesen oder füllen kann es nicht; **leeren** ließe sich die
+Zwischenablage.
 
 ## Tastenübersicht (Vorlage „Commander“)
 
@@ -381,6 +675,9 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Rückgängig | Strg+Z |
 | Rückgängig-Verlauf | – |
 | Mit Standardprogramm öffnen | – (Eingabe auf einer Datei tut dasselbe) |
+| Belegeingang öffnen | – |
+| Belegeingang: jetzt abarbeiten | – |
+| Belegeingang: neuer Job … / Job bearbeiten … | – |
 | Aufträge anzeigen | Strg+J |
 | Alle Aufträge anhalten / fortsetzen / abbrechen | – |
 | Befehlspalette | Strg+P |
@@ -402,28 +699,33 @@ Voraussetzung: .NET 10 SDK.
 build.cmd
 ```
 
-erzeugt den portablen Ordner `publish\ai.TRI` (framework-abhängig, ReadyToRun, ohne Installer).
+erzeugt den portablen Ordner `publish\ai.TRI` (framework-abhängig, ReadyToRun, ohne Installer). Vorher lädt bzw. prüft es Tesseract
+(`tools\get-tools.ps1`, siehe *Texterkennung*; beim ersten Mal braucht das Netz) und kopiert es nach `publish\ai.TRI\tools\tesseract`.
 
 ```
 build.cmd release
 ```
 
 baut das Release-Paket – nur aus dem eingecheckten Stand (sonst Abbruch): ohne Debug-Dateien, deterministisch, mit neutralen
-Quellpfaden und mit Lizenzen und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository liegen, zeigen dort auf
-GitHub). Jede ausgelieferte Datei muss eine eigene sein (auch der Leseprozess `aitri-docreader.exe`) oder in
-`THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade
-durchsucht; sonst bricht der Bau ab. Ergebnis: `publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als
-`.sha256`-Datei).
+Quellpfaden und mit Lizenzen, Tesseract (`tools\tesseract`) und dieser Anleitung im Ordner (Links auf Dateien, die nur im Repository
+liegen, zeigen dort auf GitHub). Jede ausgelieferte Datei muss eine eigene sein (auch der Leseprozess `aitri-docreader.exe` und der
+PDF-Hilfsprozess `aitri-pdftool.exe`) oder mit vollem relativem Pfad in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
+Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis:
+`publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
 
 Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File …`):
 
-- `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk). Die Tests
-  schicken nie eine echte Anfrage an einen KI-Anbieter.
+- `tools\get-tools.ps1` – lädt Tesseract aus der Werkzeug-Release, prüft die SHA-256 und legt es nach `tools\tesseract` (nicht im
+  Repository); ist die richtige Fassung schon da, lädt es nichts.
+- `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk; Vorgabe
+  `%LOCALAPPDATA%\Temp\aitri-build`, ein anderer über die Umgebungsvariable `AITRI_BUILD_DIR`). Die Texterkennungs-Tests benutzen
+  das echte Tesseract aus `tools\tesseract`. Die Tests schicken nie eine echte Anfrage an einen KI-Anbieter.
 - `tools\shots.ps1` – Bildschirmfotos über das kopflose Rendern (hell/dunkel, Deutsch/Englisch) nach `%TEMP%\aitri-shots`:
   das Hauptfenster mit Titelleiste und F-Tasten-Leiste, die Rechtsklickmenüs (Zeile, freie Fläche, Tab), das Infofenster,
   die Rückfrage beim endgültigen Löschen mit Namen, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte,
   Muster aus Sprache, Namen aus dem Inhalt), die Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem
-  Senden und der Rückgängig-Verlauf.
+  Senden, der Rückgängig-Verlauf, das Belegeingang-Fenster, das Job-Fenster (oben, Benennung, KI), die Erlaubnis eines Jobs und die
+  Meldung am Infobereich. Spiegelt wie `tools\test.ps1` (auch `AITRI_BUILD_DIR`).
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
 
@@ -432,15 +734,16 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
 `ai.TRI.exe` misst sich selbst; jede Messung ist eine Zeile `name=<ms>ms <Grenze>ms ok|ZU LANGSAM`:
 
 - `ai.TRI.exe --selftest start out=<Datei> [limit=1000]` – Zeit vom Start bis zum ersten gezeichneten Bild, danach beendet sich
-  das Programm. Exit 0, sonst 1 (Grenze überschritten). Die Einstellungen werden dabei gelesen, aber nie geschrieben.
+  das Programm. Exit 0, sonst 1 (Grenze überschritten). Die Einstellungen werden dabei gelesen, aber nie geschrieben; Jobs laufen
+  dabei nicht.
 - `ai.TRI.exe --selftest perf dir=<leerer Ordner> out=<Datei>` – legt dort 100.000 leere Dateien an, misst die ersten Einträge
   (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms) und räumt wieder auf.
   Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen. (Bekannt: der Selbsttest legt neben `ai.TRI.exe` einen leeren
   Ordner `Einstellungen` an, falls es dort noch keinen gibt – harmlos, er darf gelöscht werden.)
 
 Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüflisten für den Test von Hand:
-[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md), [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md) und
-[docs/Pruefliste-Stand-2-1.md](docs/Pruefliste-Stand-2-1.md).
+[docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md), [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md),
+[docs/Pruefliste-Stand-2-1.md](docs/Pruefliste-Stand-2-1.md) und [docs/Pruefliste-Stand-3.md](docs/Pruefliste-Stand-3.md).
 
 ## Lizenz
 
