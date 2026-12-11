@@ -1677,3 +1677,113 @@
 1716	({0}) – ihre Zustimmung ist trotzdem weg: ohne Fenster senden sie nichts, bis die Erlaubnis im Job-Fenster neu erteilt ist.
 1717	Der Lauf hat nichts angefasst.
 1718	Für diese Rolle ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden.
+1719	Esc: abbrechen – es wird nichts verändert.
+1720	Der Archivbestand kennt noch keine Ordner.
+1721	Neuer Ordner „{0}“
+1722	wird abgelegt
+1723	im Transfer gelassen
+1724	noch kein Vorschlag – von Hand benennen (F2) oder „Neu vorschlagen“
+1725	von Hand geändert, nicht gespeichert
+1726	ungültig
+1727	Neuer Absender
+1728	neuer Ordner
+1729	Datum fehlt
+1730	Datum: nur Jahr erkannt
+1731	Name im Ziel vergeben – mit Zusatz
+1732	Name zu lang
+1733	Zielpfad zu lang
+1734	schon im Archiv
+1735	vor Änderung der Einstellungen erstellt
+1736	aus dem Archiv zurückgeholt
+1737	Rechteschutz entfernt
+1738	digital signiert
+1739	E-Rechnung
+1740	leere Seiten
+1742	1 sicherer Beleg angekreuzt.
+1743	{0} sichere Belege angekreuzt.
+1744	nicht geprüft – der Archivbestand ist nicht lesbar
+1745	nicht prüfbar: {0}
+1746	{0}: nicht prüfbar – {1}
+1747	{0}: der Beleg hat sich inzwischen geändert – nichts übernommen.
+1748	{0}: geprüft.
+1749	{0}: geprüft – {1}
+1750	{0} lässt sich nicht ansehen: {1}
+1751	Nichts zum Freigeben – mit der Leertaste ankreuzen.
+1752	Nicht freigegeben: {0}
+1753	Nichts freigegeben.
+1754	Belege lassen sich hier nicht ablegen.
+1755	{0}: {1} in der Warteschlange – Rückgängig mit Strg+Z im Hauptfenster.
+1756	{0}: schon im Archiv
+1757	Abgelegt: {0} – Rückgängig mit Strg+Z im Hauptfenster.
+1758	Ablegen abgebrochen.
+1759	{0} im Transfer gelassen – nicht vorbelegt, nie automatisch abgelegt.
+1760	Die Vorschlagsliste ließ sich nicht ändern: {0}
+1761	{0} in den Papierkorb?
+1762	Kein Papierkorb: {0} würden endgültig gelöscht – das lässt sich nicht rückgängig machen. Endgültig löschen?
+1763	{0} verworfen.
+1764	{0} verworfen. {1}
+1765	„Neu vorschlagen“ braucht einen KI-Anbieter – ohne KI lassen sich die Belege von Hand benennen (F2) und ablegen.
+1766	„Neu vorschlagen“ ist hier nicht möglich.
+1767	Neu vorschlagen – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“
+1768	Neu vorschlagen: {0} …
+1769	Neu vorgeschlagen: {0}.
+1770	Der Belegeingang ließ sich nicht lesen: {0}
+1771	Der Fehlerordner ließ sich nicht lesen: {0}
+1772	Belegeingang – {0}
+1773	{0} im Transfer · {1} im Fehlerordner
+1774	Feh_ler ({0})
+1775	Keine abgewiesenen Dateien.
+1776	Keine Belege im Transfer.
+1777	Begründung: {0}
+1778	_Freigeben ({0})
+1779	Strg+Eingabe: erneut versuchen · F3: ansehen · Entf: in den Papierkorb · Strg+E: zurück zur Vorschlagsliste · F9: jetzt abarbeiten · Esc: schließen
+1780	Leertaste: an/ab · Strg+A: alle sicheren · F2: Name · Strg+O: Ziel · F3: PDF ansehen · Strg+Eingabe: freigeben · Strg+R: neu vorschlagen · Strg+L: im Transfer lassen · Entf: Papierkorb · Strg+E: Fehler · F9: jetzt abarbeiten · Esc: schließen
+1781	„{0}“ wurde schon verarbeitet ({1}). Trotzdem erneut verarbeiten? Dafür wird der Vermerk entfernt, dass dieser Inhalt verarbeitet ist.
+1782	bereits verarbeitet
+1783	_Erneut verarbeiten
+1784	„{0}“ liegt wieder im Eingang – „Jetzt abarbeiten“ (F9) verarbeitet sie.
+1785	„{0}“ ließ sich nicht zurücklegen: {1}
+1786	Dateien lassen sich hier nicht löschen.
+1787	„{0}“ in den Papierkorb?
+1788	Kein Papierkorb: „{0}“ würde endgültig gelöscht – das lässt sich nicht rückgängig machen. Endgültig löschen?
+1789	„{0}“ gelöscht.
+1790	„{0}“: nicht gelöscht – siehe Aufträge.
+1791	Welcher Job?
+1792	Eingabe: wählen · Esc: abbrechen
+1793	Belegeingang: neuer Job …
+1794	belege scans eingang posteingang texterkennung ocr ablegen archiv
+1795	inbox.open
+1796	inbox.runNow
+1797	Belegeingang: jetzt abarbeiten
+1798	inbox.newJob
+1799	inbox.editJob
+1800	Belegeingang: Job bearbeiten …
+1801	Noch kein Belegeingang eingerichtet – mit „{0}“ anlegen.
+1802	{0}: an ai.TRI im Infobereich übergeben.
+1803	{0}: Lauf gestartet.
+1804	Jobs lassen sich hier nicht abarbeiten.
+1805	Rückgängig wird schon geprüft.
+1806	Rückgängig abgebrochen – nichts verändert.
+1807	Übersprungen, lässt sich nicht rückgängig machen: „{0}“ – {1}
+1808	Auch keine ältere offene Aktion lässt sich rückgängig machen.
+1809	Rückgängig wird geprüft …
+1810	wird gerade abgelegt
+1811	noch kein Name oder Ziel – erst benennen (F2) bzw. ein Ziel wählen (Strg+O)
+1812	Zielordner wählen
+1813	Teile des Ordners tippen – oder einen neuen Ordner mit seinem übergeordneten
+1814	↑/↓: wählen · Eingabe: übernehmen · Esc: abbrechen · ★: neuer Ordner, angelegt erst mit der Freigabe
+1815	_Belegeingang
+1816	Jetzt _abarbeiten (F9)
+1817	_Job …
+1818	_Neu vorschlagen
+1819	Im _Transfer lassen
+1820	_Erneut versuchen
+1821	PDF an_sehen
+1822	Na_me
+1823	Name des Belegs ohne Endung
+1824	Ziel
+1825	Zielordner unter dem Archivordner
+1826	_Ordner … (Strg+O)
+1827	Vorschlagsliste
+1828	Abgewiesene Dateien
+1829	Den Job „{0}“ gibt es nicht mehr.

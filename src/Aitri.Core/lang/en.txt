@@ -1342,3 +1342,109 @@
 1716	({0}) – their consent is gone anyway: without a window they send nothing until the permission is granted again in the job window.
 1717	The run has not touched anything.
 1718	An earlier folder is already noted for this role whose files are still being processed.
+1719	Esc: cancel – nothing is changed.
+1720	The archive inventory does not know any folders yet.
+1721	New folder “{0}”
+1722	being filed
+1723	kept in transfer
+1724	no proposal yet – name it by hand (F2) or “Propose again”
+1725	changed by hand, not saved
+1726	invalid
+1727	New sender
+1728	new folder
+1729	Date missing
+1730	Date: only the year recognised
+1731	Name taken at the target – with a suffix
+1732	Name too long
+1733	Target path too long
+1734	already in the archive
+1735	created before the settings changed
+1736	brought back from the archive
+1737	Rights protection removed
+1738	digitally signed
+1739	e-invoice
+1740	blank pages
+1742	1 safe receipt ticked.
+1743	{0} safe receipts ticked.
+1744	not checked – the archive inventory is not readable
+1745	cannot be checked: {0}
+1746	{0}: cannot be checked – {1}
+1747	{0}: the receipt has changed in the meantime – nothing applied.
+1748	{0}: checked.
+1749	{0}: checked – {1}
+1750	{0} cannot be viewed: {1}
+1751	Nothing to approve – tick rows with the space bar.
+1752	Not approved: {0}
+1753	Nothing approved.
+1754	Receipts cannot be filed here.
+1755	{0}: {1} in the queue – undo with Ctrl+Z in the main window.
+1756	{0}: already in the archive
+1757	Filed: {0} – undo with Ctrl+Z in the main window.
+1758	Filing cancelled.
+1759	{0} kept in transfer – not preselected, never filed automatically.
+1760	The proposal list could not be changed: {0}
+1761	{0} to the recycle bin?
+1762	No recycle bin: {0} would be deleted permanently – this cannot be undone. Delete permanently?
+1763	{0} discarded.
+1764	{0} discarded. {1}
+1765	“Propose again” needs an AI provider – without AI the receipts can be named by hand (F2) and filed.
+1766	“Propose again” is not possible here.
+1767	Propose again – note for the AI (optional), e.g. “is a reminder, not a notice”
+1768	Proposing again: {0} …
+1769	Proposed again: {0}.
+1770	The receipt inbox could not be read: {0}
+1771	The error folder could not be read: {0}
+1772	Receipt inbox – {0}
+1773	{0} in transfer · {1} in the error folder
+1774	_Errors ({0})
+1775	No rejected files.
+1776	No receipts in transfer.
+1777	Reason: {0}
+1778	_Approve ({0})
+1779	Ctrl+Enter: retry · F3: view · Del: to the recycle bin · Ctrl+E: back to the proposal list · F9: process now · Esc: close
+1780	Space: tick on/off · Ctrl+A: all safe ones · F2: name · Ctrl+O: target · F3: view PDF · Ctrl+Enter: approve · Ctrl+R: propose again · Ctrl+L: keep in transfer · Del: recycle bin · Ctrl+E: errors · F9: process now · Esc: close
+1781	“{0}” has already been processed ({1}). Process it again anyway? The note that this content has been processed will be removed.
+1782	already processed
+1783	_Process again
+1784	“{0}” is back in the input folder – “Process now” (F9) processes it.
+1785	“{0}” could not be put back: {1}
+1786	Files cannot be deleted here.
+1787	“{0}” to the recycle bin?
+1788	No recycle bin: “{0}” would be deleted permanently – this cannot be undone. Delete permanently?
+1789	“{0}” deleted.
+1790	“{0}”: not deleted – see the queue.
+1791	Which job?
+1792	Enter: choose · Esc: cancel
+1793	Receipt inbox: new job …
+1794	receipts scans inbox mail input ocr text recognition file filing archive
+1797	Receipt inbox: process now
+1800	Receipt inbox: edit job …
+1801	No receipt inbox set up yet – create one with “{0}”.
+1802	{0}: handed over to ai.TRI in the notification area.
+1803	{0}: run started.
+1804	Jobs cannot be processed here.
+1805	Undo is already being checked.
+1806	Undo cancelled – nothing changed.
+1807	Skipped, cannot be undone: “{0}” – {1}
+1808	No older open action can be undone either.
+1809	Checking undo …
+1810	is being filed right now
+1811	no name or target yet – name it first (F2) or choose a target (Ctrl+O)
+1812	Choose target folder
+1813	Type parts of the folder – or a new folder with its parent
+1814	↑/↓: choose · Enter: apply · Esc: cancel · ★: new folder, created only on approval
+1815	Receipt _inbox
+1816	_Process now (F9)
+1817	_Job …
+1818	Propose a_gain
+1819	_Keep in transfer
+1820	Retr_y
+1821	_View PDF
+1822	Na_me
+1823	Name of the receipt without extension
+1824	Target
+1825	Target folder below the archive folder
+1826	_Folder … (Ctrl+O)
+1827	Proposal list
+1828	Rejected files
+1829	The job “{0}” no longer exists.

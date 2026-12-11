@@ -14,7 +14,7 @@ namespace Aitri
         /// Meldung auf stderr, ohne ein Fenster zu öffnen. <c>--job "&lt;Name&gt;"</c>: den Job einmal abarbeiten, ohne Fenster und bevor
         /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs. <c>--tray [--autostart]</c>: der
         /// Infobereich-Prozess ohne Hauptfenster (<see cref="TrayMode"/>; läuft für den Einstellungsort schon einer, sofort Exit 0).
-        /// <c>--inbox ["&lt;Job&gt;"]</c>: das Programm, danach den Belegeingang öffnen (<see cref="MainWindow.OpenInbox"/>) – so öffnet der
+        /// <c>--inbox ["&lt;Job&gt;"]</c>: das Programm, danach den Belegeingang öffnen (<see cref="IUiHost.OpenInboxAsync"/>) – so öffnet der
         /// Klick auf eine Meldung des Infobereichs ai.TRI.
         /// </summary>
         [STAThread]

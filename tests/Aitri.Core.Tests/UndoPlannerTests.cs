@@ -804,5 +804,84 @@ namespace Aitri.Core.Tests
                 Close(ws);
             }
         }
+
+        /// <summary>
+        /// Strg+Z-Sackgasse (Hinweis aus Task 10): eine offene Aktion, die sich nie zurücknehmen lässt (neuer Ordner auf einem Laufwerk ohne
+        /// Papierkorb), wird übersprungen – angeboten wird die neueste, die geht, und die Rückfrage nennt die übersprungene. Geht keine mehr, zeigt
+        /// die Rückfrage die neueste mit ihren Problemen und sagt, dass auch keine ältere geht.
+        /// </summary>
+        [Fact]
+        public async Task UndoLast_SkipsActionThatCanNeverBeUndone_OffersOlder()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: true);
+            using (e)
+            {
+                e.Shell.CanRecycleFunc = p => !Path.GetFileName(p).StartsWith("NAS", StringComparison.Ordinal);   // dort kein Papierkorb
+                Assert.Null(FileOps.CreateFolder(Fs, e.T.Dir("L"), "NAS-alt", e.J));
+                string a = e.T.File("L/a.txt", "a");
+                Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+                UndoAction rename = e.Latest;
+                Assert.Null(FileOps.CreateFolder(Fs, e.T.Dir("L"), "NAS-neu", e.J));
+                UndoAction stuck = e.Latest;
+
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                var (asked, check) = Assert.Single(ui.UndoConfirms);
+                Assert.Equal(rename.Id, asked.Id);
+                Assert.True(check.CanUndo);
+                string note = Assert.Single(check.Notes);
+                Assert.StartsWith(L.F("Übersprungen, lässt sich nicht rückgängig machen: „{0}“ – {1}", stuck.Title, ""), note);
+                Assert.Contains(L.T("Kein Papierkorb – würde endgültig gelöscht"), note);
+                var job = Assert.IsType<UndoJob>(Assert.Single(c.Services.Queue!.Jobs));
+                await job.Completion.WaitAsync(Timeout, Ct);
+                Assert.True(File.Exists(a));
+
+                // keine geht mehr: die neueste mit Problemen, dazu „auch keine ältere“ – nichts in der Warteschlange
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                (asked, check) = ui.UndoConfirms[1];
+                Assert.Equal(stuck.Id, asked.Id);
+                Assert.False(check.CanUndo);
+                Assert.Contains(check.Problems, p => p.Contains(L.T("Kein Papierkorb – würde endgültig gelöscht")));
+                Assert.Equal(L.T("Auch keine ältere offene Aktion lässt sich rückgängig machen."), check.Problems[^1]);
+                Assert.Single(c.Services.Queue.Jobs);
+                Assert.True(Directory.Exists(e.T.P("L/NAS-neu")));
+                Close(ws);
+            }
+        }
+
+        /// <summary>
+        /// Die Vorprüfung ist abbrechbar bis in den Baumdurchlauf; abgebrochen (wie „Abbrechen“ im Wartehinweis) wird nichts gefragt und nichts
+        /// bewegt, die Meldung sagt es.
+        /// </summary>
+        [Fact]
+        public async Task UndoLast_PrecheckCanceled_NothingMoved()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: true);
+            using (e)
+            {
+                e.T.File("quelle/tief/x.txt", "x");
+                await Run(new CopyJob(e.P, Req([e.T.P("quelle/tief")], e.T.Dir("ziel")), e.J));
+                UndoAction copied = e.Latest;
+                Assert.NotNull(Assert.Single(copied.Steps.Where(s => s.Stamp is { IsDir: true })).Tree);
+                using var canceled = new CancellationTokenSource();
+                canceled.Cancel();
+                Assert.ThrowsAny<OperationCanceledException>(() => UndoPlanner.Check(e.P, copied, canceled.Token));
+                Assert.ThrowsAny<OperationCanceledException>(() => TreeStamp.Of(Fs, e.T.P("ziel/tief"), canceled.Token));
+
+                ui.BusyToken = canceled.Token;
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.Equal(L.T("Rückgängig wird geprüft …"), Assert.Single(ui.BusyTexts));
+                Assert.Empty(ui.UndoConfirms);
+                Assert.Equal(L.T("Rückgängig abgebrochen – nichts verändert."), Assert.Single(ui.Notes).Message);
+                Assert.Empty(c.Services.Queue!.Jobs);
+                Assert.True(File.Exists(e.T.P("ziel/tief/x.txt")));
+
+                // danach geht es wieder (die Sperre gegen ein zweites Strg+Z ist frei)
+                ui.BusyToken = CancellationToken.None;
+                ui.ConfirmUndoResult = false;
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.Equal(copied.Id, Assert.Single(ui.UndoConfirms).Action.Id);
+                Close(ws);
+            }
+        }
     }
 }

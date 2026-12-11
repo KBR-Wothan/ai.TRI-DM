@@ -1,0 +1,21 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Inbox.FolderPickDialog"
+           Width="640"
+           AutomationProperties.Name="{l:Tr 'Zielordner wählen'}">
+  <!-- Ordnerauswahl der Vorschlagsliste (Konzept 5.8): Ordner unter der Archivwurzel aus dem Archivbestand, ohne ausgeschlossene; Lostippen
+       filtert; „★ Neuer Ordner …“ schlägt den getippten Ordner als neuen vor (angelegt wird er erst mit der Freigabe). -->
+  <Border Classes="overlay" Padding="6">
+    <DockPanel>
+      <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="10,4,10,6" Text="{l:Tr 'Zielordner wählen'}" />
+      <TextBox x:Name="FilterBox" DockPanel.Dock="Top" PlaceholderText="{l:Tr 'Teile des Ordners tippen – oder einen neuen Ordner mit seinem übergeordneten'}"
+               AutomationProperties.Name="{l:Tr 'Ordner suchen'}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="10,6,10,2" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr '↑/↓: wählen · Eingabe: übernehmen · Esc: abbrechen · ★: neuer Ordner, angelegt erst mit der Freigabe'}" />
+      <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Classes="muted" Margin="10,8,10,4" IsVisible="False" />
+      <d:PickList x:Name="List" Margin="0,6,0,0" MaxHeight="400" />
+    </DockPanel>
+  </Border>
+</d:Overlay>

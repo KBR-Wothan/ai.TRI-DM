@@ -135,8 +135,9 @@ namespace Aitri.Tests
 
             // Klick: der Belegeingang öffnet in diesem Prozess (kein zweites ai.TRI)
             Click(n.LineButtons[0]);
-            Assert.Equal("Belege", w.RequestedInbox);
+            Pump.Until(() => w.Inbox is { Ready: true, Job.Name: "Belege" });
             Pump.Until(() => !n.IsVisible);
+            w.Inbox!.Close();
             w.Close();
 
             // gemeldet: beim nächsten Start nicht wieder

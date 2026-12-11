@@ -24,11 +24,11 @@ namespace Aitri.Tests
 
         // ---- Hilfen ----
 
-        static (MainWindow, AppRuntime) Open(TestEnv env, string dir)
+        static (MainWindow, AppRuntime) Open(TestEnv env, string dir, FakePlatform? platform = null)
         {
             env.Store.Save(SettingsStore.SettingsFile, new AppSettings { Language = "de" });
             env.Session(dir, dir);
-            var rt = env.Start(new FakePlatform());
+            var rt = env.Start(platform ?? new FakePlatform());
             var w = App.CreateMainWindow(rt);
             w.Show();
             Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
@@ -315,6 +315,85 @@ namespace Aitri.Tests
             Assert.Same(dlg, Overlays(w).Current);
 
             Press(w, Key.Enter, PhysicalKey.Enter);                                          // Schließen
+            WaitClosed(w);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            w.Close();
+        }
+
+        // ---- langsame Vorprüfung ----
+
+        /// <summary>
+        /// Ein neuer Ordner (aufgezeichnet mit der Zusammenfassung seines Inhalts) und eine Ersatz-Plattform, deren Aufzählen genau dieses Ordners
+        /// wartet – wie ein großer Ordner auf einem NAS. Liefert Fenster, Laufzeit, Plattform und den Ordner.
+        /// </summary>
+        static (MainWindow W, AppRuntime Rt, FakePlatform P, string Folder) SlowFolder(TestEnv env)
+        {
+            string a = env.Folder("a", "x.txt");
+            var platform = new FakePlatform();
+            var (w, rt) = Open(env, a, platform);
+            Assert.Null(FileOps.CreateFolder(rt.Platform.Fs, a, "Neu", rt.Services.Undo));
+            string neu = Path.Combine(a, "Neu");
+            Assert.NotNull(rt.Services.Undo!.LatestOpen()!.Steps.Single().Tree);
+            platform.EnumerateGate = new System.Threading.ManualResetEventSlim(false);
+            platform.EnumerateGated = d => string.Equals(FsPath.Normalize(d), FsPath.Normalize(neu), StringComparison.OrdinalIgnoreCase);
+            return (w, rt, platform, neu);
+        }
+
+        /// <summary>
+        /// Dauert die Vorprüfung länger als 300 ms, erscheint ein Wartehinweis mit „Abbrechen“; Esc bricht die Prüfung bis in den Baumdurchlauf ab –
+        /// keine Rückfrage, nichts bewegt, die Meldung sagt es.
+        /// </summary>
+        [AvaloniaFact]
+        public void Undo_SlowPrecheck_BusyHint_EscCancels_NothingMoved()
+        {
+            using var env = new TestEnv();
+            var (w, rt, platform, neu) = SlowFolder(env);
+
+            CtrlZ(w);
+            BusyHint hint = WaitForOverlay<BusyHint>(w);
+            Assert.Equal("Rückgängig wird geprüft …", hint.Text);
+            Assert.True(hint.CancelButton.IsFocused);
+            Assert.Equal(1, platform.EnumerateGatedCalls);                                   // die Prüfung wartet im Baumdurchlauf
+
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => MessageOf(w) == "Rückgängig abgebrochen – nichts verändert.");
+            Assert.Null(Overlays(w).Current);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.True(Directory.Exists(neu));
+            Assert.NotNull(rt.Services.Undo!.LatestOpen());
+
+            // danach geht Strg+Z wieder (keine hängende Sperre)
+            platform.EnumerateGate!.Set();
+            CtrlZ(w);
+            var dlg = WaitForPrompt<UndoConfirmDialog>(w);
+            Assert.Equal("Rückgängig machen", dlg.Heading);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Ein zweites Strg+Z, während die Vorprüfung noch läuft, startet keine zweite (Hinweis „Rückgängig wird schon geprüft.“); nach der
+        /// Prüfung kommt genau eine Rückfrage.
+        /// </summary>
+        [AvaloniaFact]
+        public void Undo_CtrlZTwice_OnePrecheck()
+        {
+            using var env = new TestEnv();
+            var (w, rt, platform, _) = SlowFolder(env);
+
+            CtrlZ(w);
+            CtrlZ(w);
+            Pump.Until(() => MessageOf(w) == "Rückgängig wird schon geprüft.");
+            Pump.Until(() => platform.EnumerateGatedCalls == 1);
+            platform.EnumerateGate!.Set();
+            var dlg = WaitForPrompt<UndoConfirmDialog>(w);
+            Assert.Equal(1, platform.EnumerateGatedCalls);
+            CtrlZ(w);                                                                        // gehört der offenen Rückfrage
+            Pump.Until(() => true);
+            Assert.Same(dlg, Overlays(w).Current);
+            Assert.Equal(1, platform.EnumerateGatedCalls);
+            Press(w, Key.Escape, PhysicalKey.Escape);
             WaitClosed(w);
             Assert.Empty(rt.Services.Queue!.Jobs);
             w.Close();
