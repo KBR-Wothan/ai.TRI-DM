@@ -9,6 +9,8 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]   // vergleicht Meldungen über L.T/L.F: nicht parallel zu Tests, die die Sprache umstellen
     public class CoreCommandsTests
     {
+        public CoreCommandsTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly string Root = Path.Combine(Path.GetTempPath(), "aitri-fake-cmd");
         static string P(params string[] parts) => parts.Aggregate(Root, FsPath.Combine);
         static FileEntry F(string n) => FakeFileSystem.File(n);

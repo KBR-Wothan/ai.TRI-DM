@@ -9,6 +9,8 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class PaletteRankingTests : IDisposable
     {
+        public PaletteRankingTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         public void Dispose() => L.Init("de");
 
         static IReadOnlyList<CommandDef> Defs()

@@ -16,7 +16,10 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public sealed class AutostartPolicyTests : IDisposable
     {
-        public void Dispose() => L.Init(L.Detect());
+        // Sprache selbst setzen und wiederherstellen – nie, was eine andere Klasse der Sammlung hinterließ oder das System vorgibt
+        public AutostartPolicyTests() => L.Init("de");
+
+        public void Dispose() => L.Init("de");
 
         static InboxJob Job(string name, ScheduleKind kind) => new() { Name = name, Schedule = new Schedule(kind) };
 

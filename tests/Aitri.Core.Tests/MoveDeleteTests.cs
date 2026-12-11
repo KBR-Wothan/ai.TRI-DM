@@ -18,6 +18,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class MoveDeleteTests
     {
+        public MoveDeleteTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
         static CancellationToken Ct => TestContext.Current.CancellationToken;
 
