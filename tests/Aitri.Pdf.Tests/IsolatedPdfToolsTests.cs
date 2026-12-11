@@ -35,6 +35,38 @@ namespace Aitri.Pdf.Tests
 
         static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+        /// <summary>
+        /// Minor 11: Was ai.TRI aus dem Arbeitsordner eines Hilfsprozesses liest (die Ziel-PDF, die Texte von Tesseract), darf keine Verknüpfung
+        /// sein – sonst brächte ein übernommener Hilfsprozess ai.TRI dazu, eine Datei des Nutzers in den Transfer oder in den Text für die KI zu
+        /// kopieren. Eine symbolische Verknüpfung wird abgewiesen (nicht gelesen), eine gewöhnliche Datei gelesen. Wo sich keine symbolische
+        /// Verknüpfung anlegen lässt (ohne Entwicklermodus oder Recht), wird der Test übersprungen.
+        /// </summary>
+        [Fact]
+        public void WorkFolderReads_RejectSymbolicLinks()
+        {
+            string work = Directory.CreateDirectory(Path.Combine(_dir, "arbeit")).FullName;
+            string secret = Path.Combine(_dir, "Kontoauszug.txt");
+            File.WriteAllText(secret, "IBAN DE02 1203 0000 0000 2020 51");
+            string link = Path.Combine(work, PdfToolProtocol.TargetName);
+            try
+            {
+                File.CreateSymbolicLink(link, secret);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Assert.Skip("Symbolische Verknüpfungen lassen sich hier nicht anlegen (Entwicklermodus oder Recht fehlt): " + e.Message);
+            }
+            Assert.Equal("IBAN DE02 1203 0000 0000 2020 51", File.ReadAllText(link));   // die Verknüpfung zeigt wirklich auf die Datei
+
+            Assert.ThrowsAny<IOException>(() => IsolatedPdfTools.OpenWorkFile(link).Dispose());
+            Assert.Null(IsolatedPdfTools.ReadSmallText(link, 1000));
+
+            string plain = Path.Combine(work, "seite.txt");
+            File.WriteAllText(plain, "Rechnung");
+            Assert.Equal("Rechnung", IsolatedPdfTools.ReadSmallText(plain, 1000));
+            using (FileStream s = IsolatedPdfTools.OpenWorkFile(plain)) Assert.Equal(8, s.Length);
+        }
+
         string Write(string name, byte[] content)
         {
             string path = Path.Combine(_dir, name);

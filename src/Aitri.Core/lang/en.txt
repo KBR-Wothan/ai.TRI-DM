@@ -1509,3 +1509,4 @@
 1901	“Ask every time”: no request to the AI
 1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
 1903	The identifier (“Id”) is missing or invalid.
+1904	The work folder contains a link instead of a file – not read: {0}

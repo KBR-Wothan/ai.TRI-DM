@@ -96,7 +96,8 @@ namespace Aitri
             PdfItem? existing = page.Elements[@"/Contents"];
             if (Resolve(existing) is PdfArray list) contents.AddRange(list.Elements);
             else if (existing is PdfReference) contents.Add(existing);
-            contents.Add(Stream(target, @"Q" + "\n" + @"q" + "\n" + string.Join(@" ", m.Select(Number)) + @" cm" + "\n" + name + @" Do" + "\n" + @"Q" + "\n"));
+            // mit Zeilenumbruch davor: endet der Inhalt der Seite ohne Leerraum (z. B. „… ET“), ergäbe das Aneinanderhängen sonst „ETQ“ (Minor 2)
+            contents.Add(Stream(target, "\n" + @"Q" + "\n" + @"q" + "\n" + string.Join(@" ", m.Select(Number)) + @" cm" + "\n" + name + @" Do" + "\n" + @"Q" + "\n"));
             page.Elements[@"/Contents"] = new PdfArray(target, [.. contents]);
         }
 
