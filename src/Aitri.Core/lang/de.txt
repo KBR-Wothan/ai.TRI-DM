@@ -1214,3 +1214,21 @@
 1241	ohne Namen
 1242	und {0} weitere
 1243	{0} eingebettete Dateien: {1}
+1244	Das PDF-Hilfsprogramm ({0}) fehlt.
+1245	Das Programm zur Texterkennung (Tesseract) fehlt.
+1246	Für die Texterkennung (Tesseract) fehlen Sprachdaten: {0}
+1247	Tesseract hat Seite {0} nicht erkannt (Fehlercode {1})
+1248	Tesseract hat für Seite {0} kein Ergebnis geschrieben
+1249	Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: {0}
+1250	Tesseract braucht für Seite {0} zu viel Speicher (über {1})
+1251	Tesseract braucht für Seite {0} zu lange (über {1} s)
+1252	Texterkennung abgebrochen: {0}
+1253	Texterkennung nicht möglich: {0}
+1254	die neue PDF hat {0} statt {1} Seiten
+1255	Das PDF-Hilfsprogramm ({0}) lässt sich nicht starten: {1}
+1256	Das PDF-Hilfsprogramm ({0}) ist unvollständig: {1} fehlt.
+1257	das PDF-Hilfsprogramm meldet einen Fehler ({0})
+1258	das PDF-Hilfsprogramm braucht zu viel Speicher (über {0})
+1259	das PDF-Hilfsprogramm braucht zu lange (über {0} s)
+1260	das PDF-Hilfsprogramm hat keine gültige Antwort gegeben
+1261	Seitenbilder abgebrochen: {0}

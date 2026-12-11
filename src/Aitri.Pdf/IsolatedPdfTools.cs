@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,11 +13,12 @@ namespace Aitri
 {
     /// <summary>
     /// PDF-Arbeit des Belegeingangs auf der Seite von ai.TRI. Die PDF selbst öffnet nur der Hilfsprozess (<see cref="ProgramName"/> im
-    /// Programmordner, darin <see cref="PdfInspector"/>), gestartet über <see cref="IProcessLauncher"/> mit Speichergrenze
-    /// (<see cref="MemoryLimit"/>): ein Absturz der Bibliotheken, zu viel Speicher oder zu lange Arbeit trifft nur ihn, die Datei gilt dann als
-    /// beschädigt. ai.TRI prüft Endung und Größe selbst, liest die Datei über <paramref name="fs"/> (lange Pfade, Netzlaufwerke, Fehler wie
-    /// überall) und schickt die Bytes im Auftrag – der Hilfsprozess öffnet keine Datei und braucht keine Plattform. Die Texte für den Nutzer
-    /// entstehen hier aus der Antwort (der Hilfsprozess kennt keine Sprache).
+    /// Programmordner, darin <see cref="PdfInspector"/>, <see cref="PageRenderer"/> und <see cref="TextLayerWriter"/>), gestartet über
+    /// <see cref="IProcessLauncher"/> mit Speichergrenze (<see cref="MemoryLimit"/>): ein Absturz der Bibliotheken, zu viel Speicher oder zu
+    /// lange Arbeit trifft nur ihn. ai.TRI liest die Dateien des Nutzers über <paramref name="fs"/> (lange Pfade, Netzlaufwerke, Fehler wie
+    /// überall) und schickt die Bytes im Auftrag bzw. legt sie in einen eigenen Arbeitsordner; Ergebnisse schreibt es über
+    /// <paramref name="fs"/> an ihr Ziel. Tesseract startet es ebenfalls über den Launcher (<see cref="TesseractRunner"/>). Die Texte für den
+    /// Nutzer entstehen hier aus den Antworten (der Hilfsprozess kennt keine Sprache).
     /// </summary>
     public sealed class IsolatedPdfTools(IProcessLauncher launcher, IFileSystem fs, string program, string tesseractDir) : IPdfTools
     {
@@ -27,6 +31,9 @@ namespace Aitri
         /// <summary>So lange darf die Prüfung einer Datei dauern (60 s ab dem Start des Hilfsprozesses).</summary>
         public static readonly TimeSpan DefaultInspectTimeLimit = TimeSpan.FromSeconds(60);
 
+        /// <summary>Anfang des Namens jedes Arbeitsordners der Texterkennung (im Temp-Ordner, danach eine GUID).</summary>
+        public const string WorkDirPrefix = @"aitri-ocr-";
+
         public long MemoryLimit { get; init; } = DefaultMemoryLimit;
 
         /// <summary>Ordner von Tesseract (Texterkennung); die Prüfung braucht ihn nicht.</summary>
@@ -35,11 +42,25 @@ namespace Aitri
         /// <summary>Testhaken: Zeitgrenze der Prüfung.</summary>
         internal TimeSpan InspectTimeLimit { get; init; } = DefaultInspectTimeLimit;
 
-        /// <summary>Testhaken: bekommt die Nummer des Hilfsprozesses, sobald er läuft.</summary>
+        /// <summary>Testhaken: bekommt die Nummer jedes Hilfsprozesses (auch Tesseract), sobald er läuft.</summary>
         internal Action<int>? Started { get; init; }
+
+        /// <summary>Testhaken: hier legt die Texterkennung ihre Arbeitsordner an (sonst im Temp-Ordner).</summary>
+        internal string WorkRoot { get; init; } = Path.GetTempPath();
+
+        /// <summary>Die Sprachen, die <see cref="Unavailable"/> verlangt.</summary>
+        static readonly string[] RequiredLanguages = [@"deu", @"eng", @"osd"];
+
+        /// <summary>Sprachen für Tesseract: Namen aus Buchstaben, Ziffern und „_“, mit „+“ verbunden (z. B. <c>deu+eng</c>).</summary>
+        static readonly Regex LanguagePattern = new(@"\A[A-Za-z0-9_]+(\+[A-Za-z0-9_]+)*\z", RegexOptions.CultureInvariant);
+
+        /// <summary>Höchstgröße der Lage- und Textdateien von Tesseract, die ai.TRI liest.</summary>
+        const int MaxOsdBytes = 64 << 10, MaxTextBytes = 4 << 20;
 
         /// <summary>Pfad des Hilfsprogramms im Ordner <paramref name="dir"/> (es liegt neben ai.TRI).</summary>
         public static string ProgramIn(string dir) => FsPath.Combine(dir, OperatingSystem.IsWindows() ? ProgramName + @".exe" : ProgramName);
+
+        // ---------- Prüfung ----------
 
         public async Task<PdfCheck> InspectAsync(string path, long maxBytes, int maxPages, CancellationToken ct)
         {
@@ -56,7 +77,8 @@ namespace Aitri
             ReadOnlyMemory<byte>? pdf = await ReadAsync(path, entry.Size, limit, ct).ConfigureAwait(false);
             if (pdf == null) return TooLarge(limit + 1, limit);   // beim Lesen über die Grenze gewachsen
 
-            Run run = await RunAsync(path, PdfToolProtocol.InspectRequest(pdf.Value, maxPages), PdfToolProtocol.MaxAnswerBytes, InspectTimeLimit, ct)
+            Run run = await RunAsync(PdfToolProtocol.InspectRequest(pdf.Value, maxPages), PdfToolProtocol.MaxAnswerBytes, InspectTimeLimit, ct,
+                e => new FsException(FsError.Other, path, L.F("Das Programm zur PDF-Prüfung ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message)))
                 .ConfigureAwait(false);
             if (run.Answer != null)
             {
@@ -80,8 +102,10 @@ namespace Aitri
 
         static PdfCheck Rejected(PdfVerdict verdict, string detail) => new(verdict, detail, 0, false, false, false, null);
 
-        static PdfCheck TooLarge(long size, long limit)
-            => Rejected(PdfVerdict.TooLarge, L.F("{0} (höchstens {1})", Format.Size(size, CultureInfo.CurrentCulture), Format.Size(limit, CultureInfo.CurrentCulture)));
+        static PdfCheck TooLarge(long size, long limit) => Rejected(PdfVerdict.TooLarge, SizeOver(size, limit));
+
+        static string SizeOver(long size, long limit)
+            => L.F("{0} (höchstens {1})", Format.Size(size, CultureInfo.CurrentCulture), Format.Size(limit, CultureInfo.CurrentCulture));
 
         /// <summary>Text, warum die Prüfung keine gültige Antwort brachte: Speichergrenze, Zeitgrenze oder Absturz.</summary>
         string Aborted(Run run)
@@ -89,10 +113,433 @@ namespace Aitri
             if (run.MemoryLimitHit)
                 return L.F("Prüfung abgebrochen: braucht zu viel Speicher (über {0})", Format.Size(MemoryLimit, CultureInfo.CurrentCulture));
             if (run.TimedOut)
-                return L.F("Prüfung abgebrochen: dauert zu lange (über {0} s)", Math.Max(1, (int)Math.Round(run.TimeLimit.TotalSeconds)));
+                return L.F("Prüfung abgebrochen: dauert zu lange (über {0} s)", Seconds(run.TimeLimit));
             Trace.TraceWarning(@"IsolatedPdfTools: Hilfsprozess ohne gültige Antwort beendet");
             return L.T("Prüfung abgebrochen: das Prüfprogramm hat keine gültige Antwort gegeben");
         }
+
+        static int Seconds(TimeSpan t) => Math.Max(1, (int)Math.Round(t.TotalSeconds));
+
+        // ---------- Werkzeuge vorhanden? ----------
+
+        public string? Unavailable() => ProgramMissing() ?? TesseractMissing(RequiredLanguages);
+
+        string? ProgramMissing() => File.Exists(program) ? null : L.F("Das PDF-Hilfsprogramm ({0}) fehlt.", ProgramName);
+
+        /// <summary>Null, wenn Tesseract und die Sprachdaten zu <paramref name="languages"/> da sind; sonst die Meldung, was fehlt.</summary>
+        string? TesseractMissing(IEnumerable<string> languages)
+        {
+            if (string.IsNullOrWhiteSpace(TesseractDir) || !File.Exists(ToolPaths.TesseractExeIn(TesseractDir)))
+                return L.T("Das Programm zur Texterkennung (Tesseract) fehlt.");
+            string tessdata = ToolPaths.TessdataIn(TesseractDir);
+            List<string> missing = languages.Distinct(StringComparer.Ordinal)
+                .Where(l => !File.Exists(Path.Combine(tessdata, l + @".traineddata"))).ToList();
+            return missing.Count == 0 ? null : L.F("Für die Texterkennung (Tesseract) fehlen Sprachdaten: {0}", string.Join(@", ", missing));
+        }
+
+        // ---------- Texterkennung ----------
+
+        public async Task<OcrResult> MakeSearchableAsync(string source, string target, OcrOptions o, CancellationToken ct)
+        {
+            Validate(o);
+            ct.ThrowIfCancellationRequested();
+            if (ProgramMissing() is { } noProgram) throw new OcrException(noProgram);
+            ReadOnlyMemory<byte> data = await ReadSourceAsync(source, ct).ConfigureAwait(false);
+            string work = CreateWorkDir();
+            bool targetCreated = false, done = false;
+            try
+            {
+                await WriteWorkFileAsync(Path.Combine(work, PdfToolProtocol.SourceName), data, ct).ConfigureAwait(false);
+                // dieselbe Prüfung wie im Eingang: Seitenzahl, Signatur, E-Rechnung, Rechteschutz, Text auf jeder Seite
+                PdfInspection check = await InspectForOcrAsync(data, ct).ConfigureAwait(false);
+                // signiert oder E-Rechnung: nie neu geschrieben, keine Erkennung (Konzept 5.4); nur der vorhandene Text wird gelesen
+                bool keep = check.Signed || check.EInvoiceXml != null;
+                PdfToolProtocol.PageImages images = keep || (check.TextOnEveryPage && o.SkipIfText) ? PdfToolProtocol.PageImages.None
+                    : o.SkipIfText ? PdfToolProtocol.PageImages.WithoutText : PdfToolProtocol.PageImages.All;
+                if (images != PdfToolProtocol.PageImages.None
+                    && TesseractMissing(o.Languages.Split('+').Concat(o.AutoRotate ? new[] { @"osd" } : Array.Empty<string>())) is { } noTesseract)
+                    throw new OcrException(noTesseract);
+                IReadOnlyList<PdfToolProtocol.PreparedPage> pages = await PrepareAsync(work, check.Pages, o.Dpi, images, ct).ConfigureAwait(false);
+                List<int> rendered = Enumerable.Range(0, pages.Count).Where(k => pages[k].Dpi > 0).ToList();
+                if (rendered.Count == 0)
+                {
+                    string text = Join(pages.Select(p => p.Text));
+                    // ohne Rechteschutz (bzw. signiert, E-Rechnung): Byte für Byte, ohne den Inhalt zu lesen
+                    if (keep || !check.RightsProtected)
+                    {
+                        await WriteTargetAsync(target, s => s.WriteAsync(data, ct).AsTask(), () => targetCreated = true).ConfigureAwait(false);
+                        done = true;
+                        return new OcrResult(text, false, [], [], false, keep && !check.TextOnEveryPage);
+                    }
+                    // Text überall, aber Rechteschutz: neu geschrieben (ohne Textebene), damit der Schutz wegfällt
+                    await GraftAsync(work, Enumerable.Repeat(new PdfToolProtocol.GraftPage(0, false), pages.Count).ToList(), ct).ConfigureAwait(false);
+                    await CopyTargetAsync(work, target, () => targetCreated = true, ct).ConfigureAwait(false);
+                    done = true;
+                    return new OcrResult(text, false, [], [], true, false);
+                }
+                OcrResult result = await RecognizeAsync(work, pages, rendered, o, check.RightsProtected, ct).ConfigureAwait(false);
+                await CopyTargetAsync(work, target, () => targetCreated = true, ct).ConfigureAwait(false);
+                done = true;
+                return result;
+            }
+            finally
+            {
+                if (!done && targetCreated) DeleteTarget(target);
+                await DeleteWorkDirAsync(work).ConfigureAwait(false);
+            }
+        }
+
+        static void Validate(OcrOptions o)
+        {
+            ArgumentNullException.ThrowIfNull(o);
+            if (o.Languages == null || o.Languages.Length > 200 || !LanguagePattern.IsMatch(o.Languages))
+                throw new ArgumentException(@"Languages", nameof(o));
+            ArgumentOutOfRangeException.ThrowIfLessThan(o.Dpi, OcrOptions.MinDpi);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(o.Dpi, OcrOptions.MaxDpi);
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(o.PageTimeout, TimeSpan.Zero);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(o.PageTimeout, TimeSpan.FromDays(1));
+        }
+
+        /// <summary>
+        /// Erkennt die gerenderten Seiten: bei <see cref="OcrOptions.AutoRotate"/> zuerst die Lage jeder Seite (Tesseract OSD), gedrehte Seiten
+        /// rendert der Hilfsprozess gedreht neu; dann je Seite die Erkennung (Textebene und Text), zuletzt das Zusammensetzen.
+        /// </summary>
+        async Task<OcrResult> RecognizeAsync(string work, IReadOnlyList<PdfToolProtocol.PreparedPage> pages, List<int> rendered, OcrOptions o,
+            bool rightsProtected, CancellationToken ct)
+        {
+            var tesseract = new TesseractRunner(launcher, TesseractDir) { Started = Started };
+            string[] texts = pages.Select(p => p.Text).ToArray();
+            bool[] bright = pages.Select(p => p.Bright).ToArray();
+            int[] rotation = new int[pages.Count];
+            var rotated = new List<int>();
+            if (o.AutoRotate)
+            {
+                var turns = new List<PdfToolProtocol.PageTurn>();
+                foreach (int k in rendered)
+                {
+                    string image = InWork(work, PdfToolProtocol.PageImageName(k)), outputBase = InWork(work, PdfToolProtocol.PageBase(k));
+                    TesseractRunner.Outcome osd = await TesseractAsync(tesseract, tesseract.OrientationArguments(image, outputBase), k, o.PageTimeout, ct)
+                        .ConfigureAwait(false);
+                    // kein Ergebnis (zu wenig Schrift, z. B. leere Seite): die Seite bleibt, wie sie ist
+                    if (osd.ExitCode != 0) continue;
+                    int turn = TesseractRunner.Rotation(ReadSmallText(outputBase + @".osd", MaxOsdBytes) ?? "");
+                    if (turn != 0) turns.Add(new PdfToolProtocol.PageTurn(k, turn, pages[k].Dpi));
+                }
+                if (turns.Count > 0)
+                {
+                    IReadOnlyList<PdfToolProtocol.RenderedPage> again = await RenderAsync(work, turns, ct).ConfigureAwait(false);
+                    for (int t = 0; t < turns.Count; t++)
+                    {
+                        rotation[turns[t].Page] = turns[t].Rotation;
+                        bright[turns[t].Page] = again[t].Bright;
+                        rotated.Add(turns[t].Page + 1);
+                    }
+                }
+            }
+            var blank = new List<int>();
+            foreach (int k in rendered)
+            {
+                string image = InWork(work, PdfToolProtocol.PageImageName(k)), outputBase = InWork(work, PdfToolProtocol.PageBase(k));
+                TesseractRunner.Outcome recognized = await TesseractAsync(tesseract,
+                    tesseract.RecognitionArguments(image, outputBase, o.Languages, pages[k].Dpi), k, o.PageTimeout, ct).ConfigureAwait(false);
+                if (recognized.ExitCode != 0)
+                    throw new OcrException(OcrAborted(L.F("Tesseract hat Seite {0} nicht erkannt (Fehlercode {1})", k + 1, recognized.ExitCode)));
+                string? text = File.Exists(outputBase + @".pdf") ? ReadSmallText(outputBase + @".txt", MaxTextBytes) : null;
+                if (text == null) throw new OcrException(OcrAborted(L.F("Tesseract hat für Seite {0} kein Ergebnis geschrieben", k + 1)));
+                texts[k] = PageText(text);
+                if (bright[k] && !texts[k].Any(char.IsLetterOrDigit)) blank.Add(k + 1);
+            }
+            await GraftAsync(work, Enumerable.Range(0, pages.Count).Select(k => new PdfToolProtocol.GraftPage(rotation[k], pages[k].Dpi > 0)).ToList(), ct)
+                .ConfigureAwait(false);
+            return new OcrResult(Join(texts), true, rotated, blank, rightsProtected, false);
+        }
+
+        /// <summary>
+        /// Pfad einer Datei im Arbeitsordner für Tesseract: vollständig, solange der Launcher kein Arbeitsverzeichnis setzen kann (danach,
+        /// mit Task 6a, nur der Name).
+        /// </summary>
+        static string InWork(string work, string name) => Path.Combine(work, name);
+
+        /// <summary>Ein Lauf von Tesseract für Seite <paramref name="page"/> (ab 0); Speicher- oder Zeitgrenze → <see cref="OcrException"/>.</summary>
+        static async Task<TesseractRunner.Outcome> TesseractAsync(TesseractRunner tesseract, IReadOnlyList<string> arguments, int page, TimeSpan timeLimit,
+            CancellationToken ct)
+        {
+            TesseractRunner.Outcome r;
+            try
+            {
+                r = await tesseract.RunAsync(arguments, timeLimit, ct).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                throw new OcrException(L.F("Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: {0}", e.Message));
+            }
+            if (r.MemoryLimitHit)
+                throw new OcrException(OcrAborted(L.F("Tesseract braucht für Seite {0} zu viel Speicher (über {1})", page + 1,
+                    Format.Size(TesseractRunner.MemoryLimit, CultureInfo.CurrentCulture))));
+            if (r.TimedOut && r.ExitCode != 0)
+                throw new OcrException(OcrAborted(L.F("Tesseract braucht für Seite {0} zu lange (über {1} s)", page + 1, Seconds(timeLimit))));
+            return r;
+        }
+
+        static string OcrAborted(string reason) => L.F("Texterkennung abgebrochen: {0}", reason);
+
+        /// <summary>Die Prüfung im Hilfsprozess; nur eine angenommene PDF wird weiterverarbeitet.</summary>
+        async Task<PdfInspection> InspectForOcrAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
+        {
+            PdfInspection check = await OcrHelperAsync(PdfToolProtocol.InspectRequest(data, PdfToolProtocol.MaxOcrPages), PdfToolProtocol.MaxAnswerBytes,
+                InspectTimeLimit, PdfToolProtocol.ReadInspectAnswer, ct).ConfigureAwait(false);
+            if (check.Reason == PdfReason.CheckFailed && check.Message == nameof(OutOfMemoryException))
+                throw new OcrException(OcrAborted(HelperReason(new Run(null, true, false, InspectTimeLimit))));
+            if (check.Reason != PdfReason.None)
+                throw new OcrException(L.F("Texterkennung nicht möglich: {0}", check.ToCheck(PdfToolProtocol.MaxOcrPages).Detail));
+            return check;
+        }
+
+        /// <summary>Text, Größe und Seitenbilder im Arbeitsordner (Hilfsprozess); jede Seite ist genau dann gerendert, wenn verlangt.</summary>
+        Task<IReadOnlyList<PdfToolProtocol.PreparedPage>> PrepareAsync(string work, int pages, int dpi, PdfToolProtocol.PageImages images, CancellationToken ct)
+            => OcrHelperAsync(PdfToolProtocol.PrepareRequest(work, dpi, images), PdfToolProtocol.MaxPrepareAnswerBytes(pages), StepTime(pages, 10), data =>
+            {
+                IReadOnlyList<PdfToolProtocol.PreparedPage> list = PdfToolProtocol.ReadPrepareAnswer(data, pages);
+                foreach (PdfToolProtocol.PreparedPage p in list)
+                {
+                    bool wanted = images == PdfToolProtocol.PageImages.All || (images == PdfToolProtocol.PageImages.WithoutText && !p.HasText);
+                    if (wanted != (p.Dpi > 0)) throw new InvalidDataException();
+                }
+                return list;
+            }, ct);
+
+        Task<IReadOnlyList<PdfToolProtocol.RenderedPage>> RenderAsync(string work, IReadOnlyList<PdfToolProtocol.PageTurn> turns, CancellationToken ct)
+            => OcrHelperAsync(PdfToolProtocol.RenderRequest(work, turns), PdfToolProtocol.MaxSmallAnswerBytes(turns.Count), StepTime(turns.Count, 10), data =>
+            {
+                IReadOnlyList<PdfToolProtocol.RenderedPage> list = PdfToolProtocol.ReadRenderAnswer(data, turns.Count);
+                for (int t = 0; t < turns.Count; t++) if (list[t].Dpi != turns[t].Dpi) throw new InvalidDataException();
+                return list;
+            }, ct);
+
+        /// <summary>Setzt die Ziel-PDF im Arbeitsordner zusammen; der Hilfsprozess öffnet sie danach erneut, die Seitenzahl muss stimmen.</summary>
+        async Task GraftAsync(string work, IReadOnlyList<PdfToolProtocol.GraftPage> pages, CancellationToken ct)
+        {
+            int count = await OcrHelperAsync(PdfToolProtocol.GraftRequest(work, pages), PdfToolProtocol.MaxSmallAnswerBytes(0), StepTime(pages.Count, 5),
+                PdfToolProtocol.ReadGraftAnswer, ct).ConfigureAwait(false);
+            if (count != pages.Count || !File.Exists(Path.Combine(work, PdfToolProtocol.TargetName)))
+                throw new OcrException(OcrAborted(L.F("die neue PDF hat {0} statt {1} Seiten", count, pages.Count)));
+        }
+
+        /// <summary>Zeitgrenze eines Schritts im Hilfsprozess: 30 s und <paramref name="secondsPerPage"/> je Seite.</summary>
+        static TimeSpan StepTime(int pages, int secondsPerPage) => TimeSpan.FromSeconds(30 + (double)secondsPerPage * pages);
+
+        Task<T> OcrHelperAsync<T>(IReadOnlyList<ReadOnlyMemory<byte>> request, int maxAnswer, TimeSpan timeLimit, Func<byte[], T> read, CancellationToken ct)
+            => HelperAsync(request, maxAnswer, timeLimit, read, message => new OcrException(message), OcrAborted, ct);
+
+        /// <summary>
+        /// Ein Auftrag an den Hilfsprozess und seine ausgewertete Antwort (<paramref name="read"/>). Lässt er sich nicht starten, fehlt ihm
+        /// etwas, scheitert er oder antwortet er nicht gültig (Absturz, Speicher- oder Zeitgrenze): <paramref name="fail"/> mit der Meldung.
+        /// </summary>
+        async Task<T> HelperAsync<T>(IReadOnlyList<ReadOnlyMemory<byte>> request, int maxAnswer, TimeSpan timeLimit, Func<byte[], T> read,
+            Func<string, Exception> fail, Func<string, string> aborted, CancellationToken ct)
+        {
+            Run run = await RunAsync(request, maxAnswer, timeLimit, ct,
+                e => fail(L.F("Das PDF-Hilfsprogramm ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message))).ConfigureAwait(false);
+            if (run.Answer != null)
+            {
+                try
+                {
+                    return read(run.Answer);
+                }
+                catch (PdfToolUnavailableException e)
+                {
+                    throw fail(L.F("Das PDF-Hilfsprogramm ({0}) ist unvollständig: {1} fehlt.", ProgramName, PdfInspection.Shown(e.Message)));
+                }
+                catch (PdfToolFailedException e) when (e.Message == nameof(OutOfMemoryException))
+                {
+                    run = run with { MemoryLimitHit = true };   // der GC meldet es, bevor die Speichergrenze den Prozess beendet
+                }
+                catch (PdfToolFailedException e)
+                {
+                    throw fail(aborted(L.F("das PDF-Hilfsprogramm meldet einen Fehler ({0})", PdfInspection.Shown(e.Message))));
+                }
+                catch (InvalidDataException) { }   // unvollständig: Absturz, Grenze oder unpassende Antwort
+            }
+            throw fail(aborted(HelperReason(run)));
+        }
+
+        string HelperReason(Run run)
+        {
+            if (run.MemoryLimitHit)
+                return L.F("das PDF-Hilfsprogramm braucht zu viel Speicher (über {0})", Format.Size(MemoryLimit, CultureInfo.CurrentCulture));
+            if (run.TimedOut) return L.F("das PDF-Hilfsprogramm braucht zu lange (über {0} s)", Seconds(run.TimeLimit));
+            Trace.TraceWarning(@"IsolatedPdfTools: Hilfsprozess ohne gültige Antwort beendet");
+            return L.T("das PDF-Hilfsprogramm hat keine gültige Antwort gegeben");
+        }
+
+        /// <summary>Text der Seiten, durch <c>\f</c> getrennt (höchstens <see cref="PdfToolProtocol.MaxAllText"/> Zeichen).</summary>
+        static string Join(IEnumerable<string> pages)
+        {
+            var sb = new StringBuilder();
+            bool first = true;
+            foreach (string page in pages)
+            {
+                if (!first) sb.Append('\f');
+                first = false;
+                sb.Append(page.Replace('\f', '\n'));
+                if (sb.Length >= PdfToolProtocol.MaxAllText) break;
+            }
+            int n = Math.Min(sb.Length, PdfToolProtocol.MaxAllText);
+            if (n < sb.Length && n > 0 && char.IsHighSurrogate(sb[n - 1])) n--;
+            return sb.ToString(0, n);
+        }
+
+        /// <summary>Text einer Seite aus Tesseract: ohne den Seitenwechsel und die Leerzeilen am Ende, höchstens <see cref="PdfToolProtocol.MaxPageText"/> Zeichen.</summary>
+        static string PageText(string text)
+        {
+            string t = text.Replace("\r\n", "\n").TrimEnd('\f', '\n', '\r', ' ', '\t');
+            if (t.Length <= PdfToolProtocol.MaxPageText) return t;
+            int n = PdfToolProtocol.MaxPageText;
+            if (char.IsHighSurrogate(t[n - 1])) n--;
+            return t[..n];
+        }
+
+        /// <summary>Eine kleine Textdatei von Tesseract aus dem Arbeitsordner (höchstens <paramref name="maxBytes"/>, UTF-8); fehlt sie: null.</summary>
+        static string? ReadSmallText(string path, int maxBytes)
+        {
+            try
+            {
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var buffer = new byte[(int)Math.Min(file.Length, maxBytes)];
+                int n = file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+                return Encoding.UTF8.GetString(buffer, 0, n);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        // ---------- Dateien: Quelle, Arbeitsordner, Ziel ----------
+
+        /// <summary>Liest die Quelle über das Dateisystem von ai.TRI (höchstens <see cref="PdfToolProtocol.MaxPdfBytes"/>).</summary>
+        async Task<ReadOnlyMemory<byte>> ReadSourceAsync(string source, CancellationToken ct)
+        {
+            FileEntry? entry = fs.Stat(source);
+            if (entry == null || entry.IsDir) throw new FsException(FsError.NotFound, source, L.T("Nicht (mehr) vorhanden"));
+            long limit = PdfToolProtocol.MaxPdfBytes;
+            if (entry.Size > limit) throw new OcrException(L.F("Texterkennung nicht möglich: {0}", SizeOver(entry.Size, limit)));
+            ReadOnlyMemory<byte>? data = await ReadAsync(source, entry.Size, limit, ct).ConfigureAwait(false);
+            return data ?? throw new OcrException(L.F("Texterkennung nicht möglich: {0}", SizeOver(limit + 1, limit)));
+        }
+
+        /// <summary>Ein neuer, leerer Arbeitsordner <c>aitri-ocr-&lt;guid&gt;</c> (ab Task 6a vom Launcher).</summary>
+        string CreateWorkDir()
+        {
+            string dir = Path.Combine(WorkRoot, WorkDirPrefix + Guid.NewGuid().ToString(@"N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new FsException(FsError.Other, dir, e.Message);
+            }
+        }
+
+        static async Task WriteWorkFileAsync(string path, ReadOnlyMemory<byte> data, CancellationToken ct)
+        {
+            try
+            {
+                using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                await file.WriteAsync(data, ct).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new FsException(FsError.Other, path, e.Message);
+            }
+        }
+
+        /// <summary>Kopiert die Ziel-PDF aus dem Arbeitsordner über das Dateisystem von ai.TRI nach <paramref name="target"/>.</summary>
+        async Task CopyTargetAsync(string work, string target, Action created, CancellationToken ct)
+        {
+            string path = Path.Combine(work, PdfToolProtocol.TargetName);
+            FileStream input;
+            try { input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new FsException(FsError.Other, path, e.Message); }
+            using (input) await WriteTargetAsync(target, s => input.CopyToAsync(s, ct), created).ConfigureAwait(false);
+        }
+
+        /// <summary>Legt <paramref name="target"/> neu an (nie überschreiben), schreibt und bringt es auf den Datenträger.</summary>
+        async Task WriteTargetAsync(string target, Func<Stream, Task> write, Action created)
+        {
+            Stream output = fs.Create(target, overwrite: false);
+            created();
+            try
+            {
+                using (output)
+                {
+                    await write(output).ConfigureAwait(false);
+                    if (output is FileStream file) file.Flush(true);
+                    else output.Flush();
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && e is not FsException)
+            {
+                throw new FsException(FsError.Other, target, e.Message);
+            }
+        }
+
+        void DeleteTarget(string target)
+        {
+            try { fs.DeleteFile(target); }
+            catch (Exception e) when (e is FsException or IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning(@"IsolatedPdfTools: unvollständiges Ziel nicht gelöscht: " + e.GetType().Name);
+            }
+        }
+
+        /// <summary>Löscht den Arbeitsordner (Tesseract oder der Hilfsprozess kann eine Datei noch kurz offen halten: einige Versuche).</summary>
+        static async Task DeleteWorkDirAsync(string dir)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+                    return;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt >= 5)
+                    {
+                        Trace.TraceWarning(@"IsolatedPdfTools: Arbeitsordner nicht gelöscht: " + e.GetType().Name);
+                        return;
+                    }
+                    await Task.Delay(100 * attempt, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+        }
+
+        // ---------- Seitenbilder für die KI ----------
+
+        public async Task<IReadOnlyList<byte[]>> RenderPagesPngAsync(string path, int maxPages, int dpi, int maxSide, CancellationToken ct)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(maxPages, 1);
+            ArgumentOutOfRangeException.ThrowIfLessThan(dpi, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(dpi, PdfToolProtocol.MaxDpi);
+            ArgumentOutOfRangeException.ThrowIfLessThan(maxSide, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(maxSide, PdfToolProtocol.MaxImageSide);
+            int pages = Math.Min(maxPages, PdfToolProtocol.MaxImagePages);
+            ct.ThrowIfCancellationRequested();
+            FileEntry? entry = fs.Stat(path);
+            if (entry == null || entry.IsDir) throw new FsException(FsError.NotFound, path, L.T("Nicht (mehr) vorhanden"));
+            long limit = PdfToolProtocol.MaxPdfBytes;
+            if (entry.Size > limit) throw new FsException(FsError.Other, path, SizeOver(entry.Size, limit));
+            ReadOnlyMemory<byte> pdf = await ReadAsync(path, entry.Size, limit, ct).ConfigureAwait(false)
+                ?? throw new FsException(FsError.Other, path, SizeOver(limit + 1, limit));
+            return await HelperAsync(PdfToolProtocol.ImagesRequest(pdf, pages, dpi, maxSide), PdfToolProtocol.MaxImagesAnswerBytes(pages), StepTime(pages, 10),
+                data => PdfToolProtocol.ReadImagesAnswer(data, pages), message => new FsException(FsError.Other, path, message),
+                reason => L.F("Seitenbilder abgebrochen: {0}", reason), ct).ConfigureAwait(false);
+        }
+
+        // ---------- Lesen ----------
 
         /// <summary>
         /// Liest die Datei über das Dateisystem von ai.TRI. Null, wenn sie dabei größer als <paramref name="limit"/> wird. Fehler als
@@ -126,7 +573,7 @@ namespace Aitri
         }
 
         // ---------- Hilfsprozess ----------
-        // Die Zeitgrenze steht nur hier (eigener Zeitgeber, danach Kill); sobald der Launcher sie selbst kann, wandert sie dorthin.
+        // Die Zeitgrenze steht in ProcessTimeLimit (eigener Zeitgeber, danach Kill); sobald der Launcher sie selbst kann, wandert sie dorthin.
 
         /// <summary>Ein Lauf des Hilfsprozesses: seine Ausgabe (null = länger als erlaubt) und warum er ggf. beendet wurde.</summary>
         sealed record Run(byte[]? Answer, bool MemoryLimitHit, bool TimedOut, TimeSpan TimeLimit);
@@ -134,9 +581,10 @@ namespace Aitri
         /// <summary>
         /// Startet den Hilfsprozess, schickt den Auftrag und liest die Antwort. Zeitgrenze ab dem Start, danach wird er beendet; ein Abbruch
         /// über <paramref name="ct"/> beendet ihn sofort (dann <see cref="OperationCanceledException"/>). Kehrt erst zurück, wenn er beendet
-        /// ist. Lässt er sich nicht starten: <see cref="FsException"/>.
+        /// ist. Lässt er sich nicht starten: die Ausnahme aus <paramref name="startFailed"/>.
         /// </summary>
-        async Task<Run> RunAsync(string path, IReadOnlyList<ReadOnlyMemory<byte>> request, int maxAnswer, TimeSpan timeLimit, CancellationToken ct)
+        async Task<Run> RunAsync(IReadOnlyList<ReadOnlyMemory<byte>> request, int maxAnswer, TimeSpan timeLimit, CancellationToken ct,
+            Func<Exception, Exception> startFailed)
         {
             ct.ThrowIfCancellationRequested();
             ILimitedProcess process;
@@ -146,25 +594,18 @@ namespace Aitri
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                throw new FsException(FsError.Other, path, L.F("Das Programm zur PDF-Prüfung ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message));
+                throw startFailed(e);
             }
             using (process)
             {
                 Started?.Invoke(process.Id);
-                using var timeout = new CancellationTokenSource(timeLimit);
-                using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
-                byte[]? answer;
-                // Abbruch und Zeitgrenze beenden den Prozess; damit enden auch seine Ein- und Ausgabe
-                using (either.Token.Register(process.Kill))
+                (byte[]? answer, bool timedOut, _) = await ProcessTimeLimit.RunAsync(process, timeLimit, ct, async () =>
                 {
-                    answer = await ExchangeAsync(process, request, maxAnswer).ConfigureAwait(false);
-                    if (answer == null) process.Kill();   // mehr als eine gültige Antwort: nicht weiter zuhören
-                    try { await process.WaitForExitAsync(either.Token).ConfigureAwait(false); }
-                    catch (OperationCanceledException) { }   // schon beendet (Kill oben)
-                }
-                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);   // kein Prozess bleibt übrig
-                ct.ThrowIfCancellationRequested();
-                return new Run(answer, process.MemoryLimitHit, timeout.IsCancellationRequested, timeLimit);
+                    byte[]? a = await ExchangeAsync(process, request, maxAnswer).ConfigureAwait(false);
+                    if (a == null) process.Kill();   // mehr als eine gültige Antwort: nicht weiter zuhören
+                    return a;
+                }).ConfigureAwait(false);
+                return new Run(answer, process.MemoryLimitHit, timedOut, timeLimit);
             }
         }
 
