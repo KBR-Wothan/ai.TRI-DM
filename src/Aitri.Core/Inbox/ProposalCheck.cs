@@ -167,8 +167,6 @@ namespace Aitri
             return s != null && SenderSeeding.SenderKey(senders.ShortFor(s) ?? s) == SenderSeeding.SenderKey(listed);
         }
 
-        enum FolderState { Outside, Excluded, Unusable, TooDeep, Existing, New }
-
         /// <summary>Der geprüfte Ordner: relativ zur Wurzel (Trennzeichen des Systems; leer bei <see cref="FolderState.Outside"/>) und sein Zustand.</summary>
         readonly record struct Folder(string Path, FolderState State);
 
@@ -237,76 +235,18 @@ namespace Aitri
                 return repaired;
             }
 
-            /// <summary>Prüft den Ordner (siehe <see cref="ProposalCheck"/>) und markiert.</summary>
+            /// <summary>
+            /// Prüft den Ordner über die gemeinsame Ordnerprüfung (<see cref="ArchiveFolder.Resolve"/>, mit Reparatur und der Schreibweise des
+            /// Archivbestands) und markiert: Problem → Invalid, ersetzte Zeichen → <see cref="Marks.CharsReplaced"/>, neue Ebene →
+            /// <see cref="Marks.NewFolder"/>.
+            /// </summary>
             public Folder ResolveFolder(string? text)
             {
-                if (_root.Length == 0)
-                {
-                    Invalid(L.T("Keine Archivwurzel eingestellt."));
-                    return new Folder("", FolderState.Outside);
-                }
-                string raw = (text ?? "").Trim();
-                if (raw.Length == 0 || raw.Any(char.IsControl) || raw.IndexOf(':') >= 0 || raw[0] is '/' or '\\') return Outside();
-                string[] segs = raw.Split(['/', '\\']).Select(s => s.Trim()).ToArray();
-                if (segs.Any(s => s.TrimEnd('.').Length == 0)) return Outside();   // leer, „.“, „..“, „...“
-                string[] names = segs.Select(s => NameRepair.Repair(s, true)).ToArray();
-                bool repaired = !names.SequenceEqual(segs, StringComparer.Ordinal);
-                string rel = string.Join(Sep, names);
-                string full = FsPath.Combine(_root, rel);
-                if (FsPath.Root(rel).Length > 0 || !FsPath.IsSameOrInside(_root, full, _cmp) || _cmp.Equals(FsPath.Normalize(full), _root)) return Outside();
-                if (IsExcluded(names)) return Bad(rel, FolderState.Excluded, L.T("Ordner ist vom Archiv ausgeschlossen"));
-
-                // Schritt für Schritt: vorhandene Ebenen (nie über eine Verknüpfung, nie versteckt), dann höchstens eine neue
-                string cur = _root;
-                int existing = 0;
-                for (; existing < names.Length; existing++)
-                {
-                    string next = FsPath.Combine(cur, names[existing]);
-                    FileEntry? st = _fs.Stat(next);
-                    if (st == null) break;
-                    if (st.IsLink) return Outside();
-                    if (!st.IsDir) return Bad(rel, FolderState.Unusable, L.T("Im Ordnerpfad liegt eine Datei statt eines Ordners"));
-                    if (ArchiveIndex.IsHiddenFolder(names[existing], st)) return Bad(rel, FolderState.Excluded, L.T("Ordner ist vom Archiv ausgeschlossen"));
-                    names[existing] = Spelling(names, existing);
-                    cur = next;
-                }
-                rel = string.Join(Sep, names);
-                if (repaired) Marks |= Marks.CharsReplaced;
-                int missing = names.Length - existing;
-                if (missing == 0) return new Folder(rel, FolderState.Existing);
-                if (missing > 1) return Bad(rel, FolderState.TooDeep, L.T("Mehr als eine neue Ordnerebene"));
-                string created = names[^1];
-                if (ArchiveIndex.IsHiddenFolder(created, null)) return Bad(rel, FolderState.Excluded, L.T("Ordner ist vom Archiv ausgeschlossen"));
-                if (FileOps.CheckName(_fs, created) is { } invalid) return Bad(rel, FolderState.Unusable, invalid);
-                Marks |= Marks.NewFolder;
-                return new Folder(rel, FolderState.New);
-            }
-
-            Folder Outside()
-            {
-                Invalid(L.T("Ordner außerhalb des Archivs"));
-                return new Folder("", FolderState.Outside);
-            }
-
-            Folder Bad(string rel, FolderState state, string problem)
-            {
-                Invalid(problem);
-                return new Folder(rel, state);
-            }
-
-            /// <summary>In einem ausgeschlossenen Teilbaum (der Ordner selbst oder darunter)?</summary>
-            bool IsExcluded(string[] names)
-            {
-                foreach (string e in _job.Excluded ?? [])
-                {
-                    if (e == null) continue;
-                    string[] ex = e.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
-                    if (ex.Length == 0 || ex.Length > names.Length) continue;
-                    bool inside = true;
-                    for (int i = 0; i < ex.Length && inside; i++) inside = _cmp.Equals(ex[i], names[i]);
-                    if (inside) return true;
-                }
-                return false;
+                ResolvedFolder r = ArchiveFolder.Resolve(_fs, _root, _job.Excluded, text, repair: true, Spelling);
+                if (r.Problem != null) Invalid(r.Problem);
+                if (r.Repaired) Marks |= Marks.CharsReplaced;
+                if (r.State == FolderState.New) Marks |= Marks.NewFolder;
+                return new Folder(r.Rel, r.State);
             }
 
             /// <summary>Die Schreibweise der vorhandenen Ebene <paramref name="i"/> wie im Archivbestand (nur, wenn er von dieser Wurzel stammt).</summary>

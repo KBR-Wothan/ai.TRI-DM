@@ -184,6 +184,10 @@ namespace Aitri.Core.Tests
             Assert.Contains("Scan0001.pdf", File.ReadAllText(suffixed));
             Assert.All(_e.Fs.Renames, x => Assert.False(x.Replace));
             Assert.Equal(suffixed, _e.Stored(a).FiledPath);
+            // gelernt wird der freigegebene Name, nicht der Zusatz der Kollision (die Beispiele lehrten die KI sonst „ (2)“) – R29
+            LearnedEntry learned = Assert.Single(_e.Learned.All());
+            Assert.Equal("Stadtwerke - Abrechnung - 261204.pdf", learned.FinalName);
+            Assert.False(learned.Corrected);
         }
 
         /// <summary>Review Focus 3: am Ziel liegt inzwischen eine inhaltsgleiche Datei – „bereits im Archiv“, nichts verschoben, keine Aktion.</summary>
@@ -598,6 +602,117 @@ namespace Aitri.Core.Tests
             Assert.Empty(_e.Learned.All());
             Assert.Null(_e.Processed.Find(a.SourceSha)!.FinalPath);
             Assert.Equal("Neue Versicherung", new JobSenders(_e.JobDir).Load().ShortFor("Neue Versicherung AG"));
+            // vom Nutzer zurückgeholt: nie mehr „sicher“ (kein automatisches Ablegen, nicht vorbelegt), mit Hinweis – R29
+            Assert.True(a.Proposal!.Safe);
+            Assert.False(s.Proposal.Safe);
+            Assert.Equal(L.T("zurückgeholt – bitte prüfen"), s.Note);
+        }
+
+        /// <summary>
+        /// R29: was „Filing“ liegen blieb, wird nach Prüfsumme entschieden, nie nach dem Pfad allein. Absturz nach dem Verschieben, vor dem
+        /// Vermerk; danach kam ein neuer Scan unter demselben Transfernamen: der Eintrag ist abgelegt (Datei am vorgesehenen Ziel), nicht wieder
+        /// ein Vorschlag auf dem fremden Beleg. Ein Eintrag, dessen Datei weder im Transfer noch am Ziel liegt, verschwindet – der neue Beleg
+        /// bleibt unberührt.
+        /// </summary>
+        [Fact]
+        public async Task Recover_TransferNameNowHoldsOtherReceipt_NotRevived()
+        {
+            TransferEntry a = _e.Receipt("Scan0001.pdf", "A - Rechnung - 261204.pdf", @"Haus\Strom");
+            TransferEntry b = _e.Receipt("Scan0002.pdf", "B - Rechnung - 261204.pdf", @"Haus\Strom");
+            string target = _e.T.P("Archiv/Haus/Strom/A - Rechnung - 261204.pdf");
+            File.Move(a.File, target);
+            File.Move(b.File, Path.Combine(_e.T.Dir("Woanders"), "Scan0002.pdf"));
+            _e.Store.Update(l =>
+            {
+                TransferEntry x = l.Single(x => x.Sha == a.Sha);
+                x.State = TransferState.Filing;
+                x.FiledPath = target;
+                l.Single(x => x.Sha == b.Sha).State = TransferState.Filing;
+            });
+            File.WriteAllText(a.File, "%PDF neuer Scan eins");
+            File.WriteAllText(b.File, "%PDF neuer Scan zwei");
+
+            Assert.Empty(await _e.Filer().FileAsync([], _e.Job.Name, null, Ct));
+
+            TransferEntry s = Assert.Single(_e.Store.Read());
+            Assert.Equal(a.Sha, s.Sha);
+            Assert.Equal(TransferState.Filed, s.State);
+            Assert.Equal(target, s.FiledPath);
+            Assert.Equal(target, _e.Processed.Find(a.SourceSha)!.FinalPath);
+            Assert.Equal("%PDF neuer Scan eins", File.ReadAllText(a.File));
+            Assert.Equal("%PDF neuer Scan zwei", File.ReadAllText(b.File));
+            Assert.Contains("Scan0001.pdf", File.ReadAllText(target));
+        }
+
+        /// <summary>
+        /// R29: beide Exemplare blieben (Kopie geprüft am Ziel, Löschen der Quelle und Nachsehen scheiterten). Der Eintrag bleibt „Filing“ mit
+        /// dem vorgesehenen Ziel, das Problem steht im Ergebnis; der nächste Aufruf entscheidet nach Prüfsumme: Quelle noch da → Vorschlag,
+        /// Quelle doch weg und Ziel gleich → abgelegt.
+        /// </summary>
+        [Fact]
+        public async Task BothCopiesKept_EntryStaysFiling_NextCallDecidesBySha()
+        {
+            _e.Fs.SameVolumeResult = false;
+            TransferEntry a = _e.Receipt("Scan0001.pdf", "A - Rechnung - 261204.pdf", @"Haus\Strom");
+            TransferEntry b = _e.Receipt("Scan0002.pdf", "B - Rechnung - 261204.pdf", @"Haus\Strom");
+            string ta = _e.T.P("Archiv/Haus/Strom/A - Rechnung - 261204.pdf"), tb = _e.T.P("Archiv/Haus/Strom/B - Rechnung - 261204.pdf");
+            var statFails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _e.Fs.BeforeCall = (m, p) =>
+            {
+                if (m == nameof(IFileSystem.Stat) && statFails.Remove(p)) throw new FsException(FsError.NetworkUnreachable, p, "Netzwerkpfad nicht erreichbar");
+                if (m != nameof(IFileSystem.DeleteFile) || !(string.Equals(p, a.File, StringComparison.OrdinalIgnoreCase) || string.Equals(p, b.File, StringComparison.OrdinalIgnoreCase))) return;
+                statFails.Add(p);
+                throw new FsException(FsError.NetworkUnreachable, p, "Netzwerkpfad nicht erreichbar");
+            };
+
+            IReadOnlyList<FileOutcome> r = await _e.Filer().FileAsync([Row(a), Row(b)], _e.Job.Name, null, Ct);
+            _e.Fs.BeforeCall = null;
+
+            foreach (var (o, e, t) in new[] { (r[0], a, ta), (r[1], b, tb) })
+            {
+                Assert.Null(o.FinalPath);
+                Assert.Contains(t, o.Problem);
+                Assert.True(File.Exists(e.File));
+                Assert.True(File.Exists(t));
+                TransferEntry s = _e.Stored(e);
+                Assert.Equal((TransferState.Filing, t), (s.State, s.FiledPath));
+            }
+            Assert.Empty(_e.J.Recent());
+
+            File.Delete(b.File);                                                                       // b: die Quelle war doch weg (SMB)
+            Assert.Empty(await _e.Filer().FileAsync([], _e.Job.Name, null, Ct));
+
+            TransferEntry sa = _e.Stored(a), sb = _e.Stored(b);
+            Assert.Equal((TransferState.Proposed, (string?)null), (sa.State, sa.FiledPath));
+            Assert.Equal((TransferState.Filed, tb), (sb.State, sb.FiledPath));
+            Assert.Equal(tb, _e.Processed.Find(b.SourceSha)!.FinalPath);
+            Assert.True(File.Exists(ta));                                                              // die zweite Kopie von a bleibt (nie still gelöscht)
+        }
+
+        /// <summary>
+        /// Die eine Ordnerprüfung (<see cref="ArchiveFolder"/>) für Vorschlag und Ablage: ein ausgeschlossener Teilbaum wird beide Male verglichen
+        /// wie das Dateisystem. Ohne Groß-/Kleinschreibung (Windows) lehnen beide „Privat“ bei „privat“ ab; mit (z. B. ein NAS-Dateisystem)
+        /// nehmen beide an – vorher lehnte das Ablegen ab, was der Vorschlag annahm.
+        /// </summary>
+        [Fact]
+        public async Task FolderCheck_SameForProposalAndFiling_ExclusionComparedLikeFileSystem()
+        {
+            _e.T.Dir("Archiv/Privat");
+            _e.Job.Excluded.Add("privat");
+            TransferEntry a = _e.Receipt("Scan0001.pdf", "A - Rechnung - 261204.pdf", "Privat");
+            ArchiveIndex index = await ArchiveIndex.BuildAsync(_e.Fs, _e.Archive, _e.Job.Excluded, _e.Job.Naming.Template, null, null, Ct);
+            CheckedProposal Recheck() => ProposalCheck.Recheck(a.Proposal!, _e.Job, new SenderList(), index, _e.Fs, a.File);
+            string excluded = L.T("Ordner ist vom Archiv ausgeschlossen");
+
+            Assert.Equal(excluded, Recheck().Proposal.Problem);
+            Assert.Equal(excluded, Assert.Single(await _e.Filer().FileAsync([Row(a)], _e.Job.Name, null, Ct)).Problem);
+
+            _e.Fs.Comparer = StringComparer.Ordinal;
+            CheckedProposal c = Recheck();
+            Assert.False(c.Marks.HasFlag(Marks.Invalid), c.Proposal.Problem);
+            FileOutcome o = Assert.Single(await _e.Filer().FileAsync([Row(a)], _e.Job.Name, null, Ct));
+            Assert.Null(o.Problem);
+            Assert.Equal(_e.T.P("Archiv/Privat/A - Rechnung - 261204.pdf"), o.FinalPath);
         }
 
         // ---------- Verwerfen ----------
@@ -620,6 +735,27 @@ namespace Aitri.Core.Tests
             Job undo = await Run(new UndoJob(_e.P, _e.J, act));
             Assert.Equal(JobState.Done, undo.State);
             Assert.True(File.Exists(a.File));
+        }
+
+        /// <summary>
+        /// R29: verworfen wird nur die Datei des Eintrags. Liegt unter dem Transfernamen inzwischen ein anderer Beleg (andere SHA-256), bleibt
+        /// er – weder Papierkorb noch, mit Erlaubnis, endgültig.
+        /// </summary>
+        [Fact]
+        public async Task Discard_FileReplacedByOtherReceipt_Refused()
+        {
+            TransferEntry a = _e.Receipt("Scan0001.pdf", "A - Rechnung - 261204.pdf", @"Haus\Strom");
+            File.WriteAllText(a.File, "%PDF ein anderer Beleg");
+            string refused = a.File + ": " + L.T("Unter diesem Namen liegt inzwischen eine andere Datei – nichts verworfen.");
+
+            Assert.Equal(refused, Assert.Single(await _e.Filer().DiscardAsync([a], permanentAllowed: true, Ct)));
+            _e.Shell.CanRecycleFunc = _ => false;
+            Assert.Equal(refused, Assert.Single(await _e.Filer().DiscardAsync([a], permanentAllowed: true, Ct)));
+
+            Assert.Equal("%PDF ein anderer Beleg", File.ReadAllText(a.File));
+            Assert.Empty(_e.Shell.RecycleCalls);
+            Assert.Single(_e.Store.Read());
+            Assert.Empty(_e.J.Recent());
         }
 
         /// <summary>Ohne Papierkorb nur mit ausdrücklicher Erlaubnis endgültig (die Oberfläche fragt vorher); sonst bleibt alles.</summary>

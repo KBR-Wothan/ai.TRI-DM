@@ -31,17 +31,18 @@ namespace Aitri
     /// gelöscht. Je Zeile, so vermerkt, dass ein Absturz nichts verliert und der nächste Aufruf aufräumt:
     /// <list type="number">
     /// <item>Eintrag → <see cref="TransferState.Filing"/> (nur, was nicht schon abgelegt wird oder ist).</item>
-    /// <item>Die Datei im Transfer ist noch die vorgeschlagene (SHA-256 = <see cref="TransferEntry.Sha"/>), Name gültig, Ordner unter der
-    /// Wurzel (nie über eine Verknüpfung, nicht ausgeschlossen oder versteckt).</item>
+    /// <item>Die Datei im Transfer ist noch die vorgeschlagene (SHA-256 = <see cref="TransferEntry.Sha"/>), Name gültig, Ordner nach der
+    /// gemeinsamen Ordnerprüfung (<see cref="ArchiveFolder.Resolve"/>, wie beim Vorschlag) unter der Wurzel.</item>
     /// <item>Fehlt genau die letzte Ebene und ist sie als neu freigegeben: anlegen – nur bei der Freigabe (<c>learned</c> nicht null); ein
     /// automatischer Lauf legt nie einen Ordner an. Sonst fehlt der Zielordner: Problem, nichts angelegt.</item>
     /// <item>Ziel jetzt neu prüfen: belegt → „ (2)“, „ (3)“ …; eine inhaltsgleiche Datei → <see cref="TransferState.AlreadyInArchive"/>,
     /// nichts verschoben.</item>
     /// <item>Vorgesehenes Ziel am Eintrag (<see cref="TransferEntry.FiledPath"/>), dann <see cref="VerifiedMove"/>; entsteht das Ziel
-    /// inzwischen, der nächste freie Name.</item>
+    /// inzwischen, der nächste freie Name. Bleiben beide Exemplare (<see cref="BothCopiesKeptException"/>), bleibt der Eintrag „Filing“
+    /// mit dem vorgesehenen Ziel – der nächste Aufruf entscheidet nach Prüfsumme.</item>
     /// <item>Eintrag <see cref="TransferState.Filed"/>, <see cref="ProcessedRecord.FinalPath"/>, erkannter Text (Text\&lt;sha&gt;.txt)
-    /// gelöscht, neuer Absender in die Absenderliste (<see cref="JobSenders.For"/>), bei der Freigabe <see cref="LearnedStore.Add"/>
-    /// (Korrektur = Name oder Ordner weicht vom Vorschlag der KI ab).</item>
+    /// gelöscht, neuer Absender in die Absenderliste (<see cref="JobSenders.For"/>), bei der Freigabe <see cref="LearnedStore.Add"/> mit dem
+    /// freigegebenen Namen (ohne „ (n)“ einer Kollision; Korrektur = Name oder Ordner weicht vom Vorschlag der KI ab).</item>
     /// </list>
     /// Scheitert eine Zeile vor dem Verschieben, kommt ihr Eintrag auf den vorigen Zustand zurück, das Problem steht im Ergebnis, die anderen
     /// laufen weiter. Rückgängig: eine Aktion je Aufruf („{Job}: {n} Belege abgelegt“, Herkunft wie übergeben), Schritt für Schritt
@@ -50,8 +51,9 @@ namespace Aitri
     /// erst die Belege zurück und legt dann die leeren Ordner in den Papierkorb. Ein neuer Ordner auf einem Laufwerk ohne Papierkorb kommt in
     /// eine eigene Aktion „{Job}: {n} Ordner angelegt“ vor der Ablage (die Ablage bleibt so rücknehmbar, der leere Ordner bleibt stehen).
     /// <para>Je Job legt immer nur ein Vorgang ab (Sperre &lt;Job-Ordner&gt;\filing über Prozesse, wartet höchstens 2 min). Wer sie hat, räumt
-    /// zuerst auf, was ein Absturz als <see cref="TransferState.Filing"/> hinterließ: Datei noch im Transfer → zurück auf den Vorschlag; am
-    /// vorgesehenen Ziel mit gleicher SHA-256 → abgelegt (ohne Rückgängig – die Aufzeichnung ging mit dem Absturz verloren).</para>
+    /// zuerst auf, was als <see cref="TransferState.Filing"/> liegen blieb – nach Prüfsumme, nie nach dem Pfad allein: Datei des Eintrags
+    /// noch im Transfer → zurück auf den Vorschlag; am vorgesehenen Ziel → abgelegt (ohne Rückgängig – die Aufzeichnung ging mit dem Absturz
+    /// verloren); weder noch → Eintrag entfernt. Auch Verwerfen fasst nur die Datei des Eintrags an (gleiche SHA-256).</para>
     /// Dateizugriffe über <see cref="IFileSystem"/> und <see cref="IShell"/>, immer auf einem Hintergrund-Thread.
     /// </summary>
     public sealed class Filer
@@ -110,7 +112,8 @@ namespace Aitri
         /// <summary>
         /// Verwirft Belege aus dem Transfer: in den Papierkorb (eine Rückgängig-Aktion „{Job}: {n} Belege in den Papierkorb“); wo es keinen
         /// gibt, nur mit <paramref name="permanentAllowed"/> endgültig (die Oberfläche fragt vorher; ein Lauf ohne Fenster nie). Der Eintrag
-        /// verschwindet, der Vermerk in Verarbeitet.json bleibt (Duplikatschutz). Was gerade abgelegt wird oder abgelegt ist, bleibt. Rückgabe:
+        /// verschwindet, der Vermerk in Verarbeitet.json bleibt (Duplikatschutz). Was gerade abgelegt wird oder abgelegt ist, bleibt, ebenso
+        /// eine Datei, die nicht mehr die des Eintrags ist (andere SHA-256, z. B. ein neuer Scan gleichen Namens). Rückgabe:
         /// je nicht verworfener Datei ein übersetztes Problem (mit Pfad).
         /// </summary>
         public Task<IReadOnlyList<string>> DiscardAsync(IReadOnlyList<TransferEntry> entries, bool permanentAllowed, CancellationToken ct)
@@ -215,6 +218,12 @@ namespace Aitri
                 Restore(e, before, "");
                 throw;
             }
+            catch (BothCopiesKeptException x) when (!moved)
+            {
+                // geprüfte Kopie am Ziel, ob die Quelle noch da ist, ließ sich nicht klären: der Eintrag bleibt „Filing“ mit dem vorgesehenen
+                // Ziel (Intend) – der nächste Aufruf entscheidet nach Prüfsumme (Quelle weg und Ziel gleich → abgelegt; Quelle da → Vorschlag)
+                return new FileOutcome(e, null, x.Message, false);
+            }
             catch (Exception x) when (!moved && x is IOException or UnauthorizedAccessException)
             {
                 return Restore(e, before, x.Message);
@@ -297,40 +306,31 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Der Zielordner (voller Pfad) oder das Problem. Vorhandene Ebenen müssen Ordner sein, keine Verknüpfungen, nicht versteckt oder
-        /// ausgeschlossen; fehlt genau die letzte und ist sie freigegeben (<see cref="FileRow.CreateFolder"/>, nicht automatisch), wird sie
-        /// angelegt und aufgezeichnet – auf einem Laufwerk mit Papierkorb in der Ablage-Aktion, sonst in der eigenen Ordner-Aktion.
+        /// Der Zielordner (voller Pfad) oder das Problem – über die gemeinsame Ordnerprüfung (<see cref="ArchiveFolder.Resolve"/>, ohne
+        /// Reparatur: es gilt der freigegebene Ordner), jetzt neu, denn das Archiv kann sich seit dem Vorschlag geändert haben. Die Wurzel muss
+        /// erreichbar sein. Fehlt genau die letzte Ebene und ist sie freigegeben (<see cref="FileRow.CreateFolder"/>, nicht automatisch), wird
+        /// sie angelegt und aufgezeichnet – auf einem Laufwerk mit Papierkorb in der Ablage-Aktion, sonst in der eigenen Ordner-Aktion.
         /// </summary>
         (string? Dir, string? Problem) PrepareFolder(FileRow row, Run run)
         {
             string root = (_job.ArchiveRoot ?? "").Trim();
-            if (root.Length == 0 || !FsPath.IsFullyQualified(root)) return (null, L.T("Keine Archivwurzel eingestellt."));
-            root = FsPath.Normalize(root);
-            string[] names = (row.Folder ?? "").Split('/', '\\').Select(n => n.Trim()).ToArray();
-            if (names.Any(n => n.TrimEnd('.').Length == 0)) return (null, L.T("Ordner außerhalb des Archivs"));   // leer, „.“, „..“
-            foreach (string n in names)
-                if (FileOps.CheckName(_fs, n) is { } invalid) return (null, invalid);
-            if (IsExcluded(names)) return (null, L.T("Ordner ist vom Archiv ausgeschlossen"));
-            string dir = FsPath.Combine(root, string.Join(Sep, names));
-            if (_fs.Stat(root) is not { IsDir: true }) return (null, L.F("Archivwurzel nicht erreichbar: {0}", root));
-
-            string cur = root;
-            int existing = 0;
-            for (; existing < names.Length; existing++)
+            root = root.Length > 0 && FsPath.IsFullyQualified(root) ? FsPath.Normalize(root) : "";
+            if (root.Length > 0 && _fs.Stat(root) is not { IsDir: true }) return (null, L.F("Archivwurzel nicht erreichbar: {0}", root));
+            ResolvedFolder f = ArchiveFolder.Resolve(_fs, root, _job.Excluded, row.Folder, repair: false);
+            switch (f.State)
             {
-                string next = FsPath.Combine(cur, names[existing]);
-                FileEntry? st = _fs.Stat(next);
-                if (st == null) break;
-                if (st.IsLink) return (null, L.T("Ordner außerhalb des Archivs"));
-                if (!st.IsDir) return (null, L.T("Im Ordnerpfad liegt eine Datei statt eines Ordners"));
-                if (ArchiveIndex.IsHiddenFolder(names[existing], st)) return (null, L.T("Ordner ist vom Archiv ausgeschlossen"));
-                cur = next;
+                case FolderState.Existing:
+                    return (f.Full, null);
+                case FolderState.TooDeep:
+                    return (null, L.F("Zielordner fehlt: {0}", f.Full));
+                case FolderState.New:
+                    if (!row.CreateFolder) return (null, L.F("Zielordner fehlt: {0}", f.Full));
+                    if (_learned == null) return (null, L.T("Neue Ordner legt nur die Freigabe an, nie ein automatischer Lauf."));
+                    break;
+                default:
+                    return (null, f.Problem ?? L.T("Ordner außerhalb des Archivs"));
             }
-            int missing = names.Length - existing;
-            if (missing == 0) return (dir, null);
-            if (missing > 1 || !row.CreateFolder) return (null, L.F("Zielordner fehlt: {0}", dir));
-            if (_learned == null) return (null, L.T("Neue Ordner legt nur die Freigabe an, nie ein automatischer Lauf."));
-            if (ArchiveIndex.IsHiddenFolder(names[^1], null)) return (null, L.T("Ordner ist vom Archiv ausgeschlossen"));
+            string dir = f.Full;
             try
             {
                 _fs.CreateDirectory(dir);
@@ -343,21 +343,6 @@ namespace Aitri
             (recyclable ? run.Filing : run.Folders).AddAt(_fs, UndoStepKind.Created, "", dir);
             if (!recyclable) run.FoldersCreated++;
             return (dir, null);
-        }
-
-        /// <summary>In einem ausgeschlossenen Teilbaum (<see cref="InboxJob.Excluded"/>, ohne Groß-/Kleinschreibung)?</summary>
-        bool IsExcluded(string[] names)
-        {
-            foreach (string ex in _job.Excluded ?? [])
-            {
-                if (ex == null) continue;
-                string[] parts = ex.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
-                if (parts.Length == 0 || parts.Length > names.Length) continue;
-                bool inside = true;
-                for (int i = 0; i < parts.Length && inside; i++) inside = string.Equals(parts[i], names[i], StringComparison.OrdinalIgnoreCase);
-                if (inside) return true;
-            }
-            return false;
         }
 
         /// <summary>
@@ -411,21 +396,24 @@ namespace Aitri
             if (!string.IsNullOrEmpty(e.SourceSha)) Try(() => _processed.Change(e.SourceSha, r => r with { FinalPath = target }));
             Try(() => DeleteText(e.Sha));
             if (row.NewSender is { } s) Try(() => _senders.Add(s.Long, s.Short));
-            if (_learned != null) Try(() => _learned.Add(Learned(row, target)));
+            if (_learned != null) Try(() => _learned.Add(Learned(row)));
             return problems.Count == 0 ? null : L.F("Abgelegt, aber nicht alles vermerkt: {0}", string.Join("; ", problems));
         }
 
-        /// <summary>Die Freigabe zum Lernen; Korrektur, wenn Name oder Ordner vom Vorschlag der KI abweichen.</summary>
-        LearnedEntry Learned(FileRow row, string target)
+        /// <summary>
+        /// Die Freigabe zum Lernen; Korrektur, wenn Name oder Ordner vom Vorschlag der KI abweichen. Gelernt wird der freigegebene Name – nicht
+        /// der, den die Ablage wegen einer Kollision mit „ (2)“ … versehen hat (sonst lehrten die Beispiele die KI solche Zusätze).
+        /// </summary>
+        LearnedEntry Learned(FileRow row)
         {
             Proposal? p = row.Entry.Proposal;
             string kiName = p?.KiName ?? "", kiFolder = p?.KiFolder ?? "";
             string folder = Folder(row.Folder);
             bool corrected = !string.Equals(row.Name, kiName, StringComparison.Ordinal) || !_fs.NameComparer.Equals(folder, Folder(kiFolder));
-            string finalName = FsPath.Name(target);
+            string name = row.Name;
             string template = _job.Naming?.Template ?? new NamingProfile().Template;
-            string sender = row.NewSender?.Short ?? SchemaNameParser.Parse(SchemaNameParser.StripExtension(finalName), template).Sender ?? "";
-            return new LearnedEntry(row.Entry.Sha, _job.ArchiveRoot ?? "", kiName, kiFolder, finalName, folder, sender, corrected, DateTime.UtcNow);
+            string sender = row.NewSender?.Short ?? SchemaNameParser.Parse(SchemaNameParser.StripExtension(name), template).Sender ?? "";
+            return new LearnedEntry(row.Entry.Sha, _job.ArchiveRoot ?? "", kiName, kiFolder, name, folder, sender, corrected, DateTime.UtcNow);
         }
 
         /// <summary>Ordner relativ zur Wurzel mit dem Trennzeichen des Systems.</summary>
@@ -434,9 +422,17 @@ namespace Aitri
         // ---------- Aufräumen nach einem Absturz ----------
 
         /// <summary>
-        /// Unter der Sperre: Einträge, die ein abgestürzter Vorgang als „Filing“ hinterließ. Datei noch im Transfer (auch: über Laufwerke
-        /// kopiert, aber die Quelle nicht mehr gelöscht) → zurück auf den Vorschlag; am vorgesehenen Ziel mit gleicher SHA-256 → abgelegt;
-        /// weder noch → zurück (der Abgleich entfernt den Eintrag ohne Datei). Was sich nicht klären lässt (Netz), bleibt bis zum nächsten Mal.
+        /// Unter der Sperre: Einträge, die ein abgestürzter Vorgang (oder eine Ablage, bei der beide Exemplare blieben –
+        /// <see cref="BothCopiesKeptException"/>) als „Filing“ hinterließ. Entschieden wird nach Prüfsumme, nie nach dem Pfad allein – unter
+        /// dem Transfernamen kann inzwischen ein anderer Beleg liegen (neuer Scan gleichen Namens):
+        /// <list type="bullet">
+        /// <item>im Transfer liegt die Datei des Eintrags (gleiche SHA-256; auch: über Laufwerke kopiert, Quelle nicht gelöscht) → zurück auf
+        /// den Vorschlag;</item>
+        /// <item>sonst am vorgesehenen Ziel (<see cref="TransferEntry.FiledPath"/>, gleiche SHA-256) → abgelegt (Vermerk, Text gelöscht);</item>
+        /// <item>weder noch → der Eintrag wird entfernt (seine Datei ist weder hier noch dort; er zeigte sonst auf einen anderen Beleg). Der
+        /// Vermerk in Verarbeitet.json bleibt.</item>
+        /// </list>
+        /// Was sich nicht klären lässt (Netz, Sperre), bleibt bis zum nächsten Mal „Filing“.
         /// </summary>
         async Task RecoverAsync(CancellationToken ct)
         {
@@ -446,14 +442,14 @@ namespace Aitri
             if (stale.Count == 0) return;
             var filed = new List<TransferEntry>();
             var back = new List<TransferEntry>();
+            var gone = new List<TransferEntry>();
             foreach (TransferEntry x in stale)
             {
                 try
                 {
-                    if (_fs.Stat(x.File) != null) back.Add(x);
-                    else if (x.FiledPath is { Length: > 0 } t && _fs.Stat(t) is { IsDir: false }
-                        && SameSha(await VerifiedMove.ShaAsync(_fs, t, ct).ConfigureAwait(false), x.Sha)) filed.Add(x);
-                    else back.Add(x);
+                    if (await HoldsAsync(x.File, x.Sha, ct).ConfigureAwait(false)) back.Add(x);
+                    else if (x.FiledPath is { Length: > 0 } t && await HoldsAsync(t, x.Sha, ct).ConfigureAwait(false)) filed.Add(x);
+                    else gone.Add(x);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
@@ -470,18 +466,24 @@ namespace Aitri
                             y.FiledPath = null;
                         }
                     }
+                    list.RemoveAll(y => y.State == TransferState.Filing && gone.Any(g => Same(g, y) && g.FiledPath == y.FiledPath));
                 });
                 foreach (TransferEntry x in filed)
                 {
                     if (!string.IsNullOrEmpty(x.SourceSha)) _processed.Change(x.SourceSha, r => r with { FinalPath = x.FiledPath });
                     DeleteText(x.Sha);
                 }
+                foreach (TransferEntry x in gone) Trace.TraceWarning(@"Filer: liegen gebliebener Eintrag ohne Datei entfernt: " + x.Sha);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Trace.TraceWarning(@"Filer: Aufräumen nach Absturz unvollständig: " + e.GetType().Name);
             }
         }
+
+        /// <summary>Liegt unter <paramref name="path"/> eine Datei mit dieser SHA-256? Nicht lesbar: <see cref="IOException"/>.</summary>
+        async Task<bool> HoldsAsync(string path, string sha, CancellationToken ct)
+            => _fs.Stat(path) is { IsDir: false } && SameSha(await VerifiedMove.ShaAsync(_fs, path, ct).ConfigureAwait(false), sha);
 
         // ---------- Verwerfen ----------
 
@@ -498,7 +500,7 @@ namespace Aitri
                 foreach (TransferEntry e in entries)
                 {
                     ct.ThrowIfCancellationRequested();
-                    string? problem = Discard(e, permanentAllowed, undo, out bool toBin);
+                    var (problem, toBin) = await DiscardOneAsync(e, permanentAllowed, undo, ct).ConfigureAwait(false);
                     if (problem != null) problems.Add(problem);
                     if (toBin) recycled++;
                 }
@@ -511,40 +513,45 @@ namespace Aitri
             return problems;
         }
 
-        /// <summary>Eine Datei verwerfen; null = erledigt, sonst das Problem (mit Pfad). <paramref name="toBin"/>: kam in den Papierkorb.</summary>
-        string? Discard(TransferEntry e, bool permanentAllowed, UndoRecorder undo, out bool toBin)
+        /// <summary>
+        /// Eine Datei verwerfen; Problem null = erledigt, sonst mit Pfad. ToBin: kam in den Papierkorb. Verworfen wird nur die Datei des
+        /// Eintrags (gleiche SHA-256) – liegt unter dem Namen inzwischen ein anderer Beleg, bleibt alles, wie es ist.
+        /// </summary>
+        async Task<(string? Problem, bool ToBin)> DiscardOneAsync(TransferEntry e, bool permanentAllowed, UndoRecorder undo, CancellationToken ct)
         {
-            toBin = false;
             string path = e.File;
             try
             {
                 TransferEntry? x = _transfer.Read().FirstOrDefault(y => y.State != TransferState.Filed && Same(y, e));
-                if (x == null) return path + ": " + L.T("Der Eintrag ist nicht mehr in der Vorschlagsliste.");
-                if (x.State == TransferState.Filing) return path + ": " + L.T("Der Beleg wird schon abgelegt oder ist abgelegt.");
+                if (x == null) return (path + ": " + L.T("Der Eintrag ist nicht mehr in der Vorschlagsliste."), false);
+                if (x.State == TransferState.Filing) return (path + ": " + L.T("Der Beleg wird schon abgelegt oder ist abgelegt."), false);
+                bool toBin = false;
                 if (_fs.Stat(path) != null)
                 {
+                    if (!await HoldsAsync(path, x.Sha, ct).ConfigureAwait(false))
+                        return (path + ": " + L.T("Unter diesem Namen liegt inzwischen eine andere Datei – nichts verworfen."), false);
                     if (CanRecycle(path))
                     {
                         DateTime before = DateTime.UtcNow;
                         IReadOnlyList<RecycleFailure> failed;
                         try { failed = _p.Shell.Recycle([path]); }
                         catch (FsException f) { failed = [new RecycleFailure(path, f.Error, f.Message)]; }
-                        if (failed.Count > 0) return path + ": " + failed[0].Message;
-                        if (_fs.Stat(path) != null) return path + ": " + L.T("Konnte nicht in den Papierkorb verschoben werden");
+                        if (failed.Count > 0) return (path + ": " + failed[0].Message, false);
+                        if (_fs.Stat(path) != null) return (path + ": " + L.T("Konnte nicht in den Papierkorb verschoben werden"), false);
                         undo.Add(new UndoStep(UndoStepKind.Recycled, path, "", null, before));
                         toBin = true;
                     }
-                    else if (!permanentAllowed) return L.F("Kein Papierkorb – „{0}“ lässt sich nur endgültig löschen.", path);
+                    else if (!permanentAllowed) return (L.F("Kein Papierkorb – „{0}“ lässt sich nur endgültig löschen.", path), false);
                     else JobErrors.IfPresent(path, () => _fs.DeleteFile(path));
                 }
                 // der Eintrag geht, der Vermerk in Verarbeitet.json bleibt (Duplikatschutz)
                 _transfer.Update(list => list.RemoveAll(y => y.State is not (TransferState.Filed or TransferState.Filing) && Same(y, e)));
                 DeleteText(e.Sha);
-                return null;
+                return (null, toBin);
             }
             catch (Exception x) when (x is IOException or UnauthorizedAccessException)
             {
-                return path + ": " + x.Message;
+                return (path + ": " + x.Message, false);
             }
         }
 
