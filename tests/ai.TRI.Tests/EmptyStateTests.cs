@@ -1,10 +1,13 @@
 using System;
+using System.IO;
 using Aitri.Controls;
 using Aitri.Views;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Xunit;
 
 namespace Aitri.Tests
@@ -44,6 +47,37 @@ namespace Aitri.Tests
             Assert.DoesNotContain("markiert", StatusOf(w));
             // die rechte Seite hat Einträge: kein Hinweis
             Assert.Null(w.FindControl<FilePanel>("RightPanel")!.FindControl<FileListControl>("List")!.EmptyHint);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Schmales Panel (Fenster in Mindestbreite, Liste um 300 px): der lange Hinweis „nur versteckte Einträge“ bricht um und wird nicht
+        /// mit „…“ gekürzt – die Taste am Satzende bleibt lesbar.
+        /// </summary>
+        [AvaloniaFact]
+        public void NarrowList_LongHint_WrapsInsteadOfEllipsis()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string hidden = env.Folder("versteckt", "geheim.txt");
+            File.SetAttributes(Path.Combine(hidden, "geheim.txt"), FileAttributes.Hidden);
+            var (w, rt) = Open(env, hidden, hidden);
+            w.Width = 640;
+            Pump.Until(() => Math.Abs(w.Bounds.Width - 640) < 0.5);
+
+            var list = ListOf(w);
+            string key = KeyDisplay.First(rt.Services.Keys, "view.hidden")!;
+            Pump.Until(() => list.EmptyHint == $"Hier liegen nur versteckte Einträge – {key} zeigt sie.");
+            Pump.Until(() => list.Bounds.Width is > 100 and < 330);
+            int n = list.RenderCount;
+            list.InvalidateVisual();
+            Pump.Until(() => list.RenderCount > n && list.HintRendered);
+
+            // in einer Zeile passte der Satz nicht in die Liste
+            double oneLine = new TextLayout(list.EmptyHint, new Typeface(list.FontFamily), list.FontSize, Brushes.Gray).WidthIncludingTrailingWhitespace;
+            Assert.True(oneLine > list.Bounds.Width - 12, $"Hinweis {oneLine:0} px, Liste {list.Bounds.Width:0} px");
+            Assert.False(list.HintTrimmed);
+            Assert.True(list.HintLines > 1, $"{list.HintLines} Zeile(n)");
             w.Close();
         }
 

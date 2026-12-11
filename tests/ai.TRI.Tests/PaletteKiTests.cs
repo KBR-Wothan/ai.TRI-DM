@@ -118,8 +118,13 @@ namespace Aitri.Tests
 
         static bool MessageIsError(Window w) => w.FindControl<TextBlock>("MessageText")!.Classes.Contains("error");
 
-        static TextBlock FilterTextOf(Window w)
-            => w.FindControl<FilePanel>("LeftPanel")!.FindControl<TextBlock>("FilterLabel")!;
+        /// <summary>Die Filterzeile des linken Panels als ein Text „Filter · x von y sichtbar“ (null ohne Filter); sie zeigt beide Teile getrennt.</summary>
+        sealed class FilterLineText(FilePanel panel)
+        {
+            public string? Text => panel.FindControl<TextBlock>("FilterLabel")!.Text is { } f ? f + " · " + panel.FindControl<TextBlock>("FilterCount")!.Text : null;
+        }
+
+        static FilterLineText FilterTextOf(Window w) => new(w.FindControl<FilePanel>("LeftPanel")!);
 
         static string[] Names(DirectoryView v) => v.Visible.Select(i => i.Entry.Name).ToArray();
 

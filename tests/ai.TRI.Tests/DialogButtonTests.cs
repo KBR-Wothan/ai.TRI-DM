@@ -60,6 +60,9 @@ namespace Aitri.Tests
                 ("MultiRenameDialog", new MultiRenameDialog()),
                 ("ColumnsDialog", new ColumnsDialog(new[] { "Name" }, _ => { })),
                 ("FavoritesDialog", new FavoritesDialog()),
+                ("KiProviderDialog", new KiProviderDialog()),
+                ("KeyMapWindow", new KeyMapWindow()),
+                ("InfoDialog", new InfoDialog()),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =

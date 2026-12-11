@@ -31,8 +31,8 @@ namespace Aitri.Dialogs
 
     /// <summary>
     /// Einstellungsfenster (Strg+,) als Überlagerung oben in der Fenstermitte: Suchfeld (filtert die Optionen nach Name; der Name der Gruppe
-    /// und die Unterüberschrift zählen mit), darunter die Gruppen Aussehen (Thema, Schriftart, Schriftgröße, Markierung, kompakte Zeilen), Sprache, Dateien
-    /// (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
+    /// und die Unterüberschrift zählen mit), darunter die Gruppen Anpassen (Knöpfe zu Tastenbelegung, Spalten, Favoriten), Aussehen (Thema,
+    /// Schriftart, Schriftgröße, Markierung, kompakte Zeilen), Sprache, Dateien (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
     /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
     /// Funktionen, Monatslimit, Verbrauch) und Speicherort (Ordner, portabel oder APPDATA,
     /// Hinweis, wenn nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet,
@@ -169,7 +169,7 @@ namespace Aitri.Dialogs
             ShowChoices();
         }
 
-        /// <summary>Knopf der Gruppe „Bedienung“: der Befehl öffnet seine Überlagerung und ersetzt damit diese Einstellungen.</summary>
+        /// <summary>Knopf der Gruppe „Anpassen“: der Befehl öffnet seine Überlagerung und ersetzt damit diese Einstellungen.</summary>
         void RunHub(string commandId) => _ = _runCommand(commandId);
 
         // für Tests

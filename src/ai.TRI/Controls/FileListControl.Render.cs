@@ -56,6 +56,9 @@ namespace Aitri.Controls
         internal int BitmapIconsRendered { get; private set; }
         /// <summary>Beim letzten Zeichnen wurde der Hinweis für die leere Liste gezeichnet (für Tests).</summary>
         internal bool HintRendered { get; private set; }
+        /// <summary>Beim letzten gezeichneten Hinweis: Zahl seiner Zeilen und ob eine davon gekürzt („…“) war (für Tests).</summary>
+        internal int HintLines { get; private set; }
+        internal bool HintTrimmed { get; private set; }
         /// <summary>Beim letzten Zeichnen: gezeichnete Häkchen und ihr Pinsel (für Tests).</summary>
         internal int ChecksRendered { get; private set; }
         internal IBrush? LastCheckBrush { get; private set; }
@@ -172,14 +175,17 @@ namespace Aitri.Controls
                 Prune();
                 if (EmptyHint is { Length: > 0 } hint && MutedForeground != null)
                 {
-                    // eine Zeilenhöhe unter der letzten gezeichneten Zeile (unter ".."), mittig über die ganze Breite
+                    // eine Zeilenhöhe unter der letzten gezeichneten Zeile (unter ".."), mittig über die ganze Breite; im schmalen Panel bricht
+                    // der Satz um (jede Zeile mittig) statt mit „…“ zu enden; eine Zeile steht mittig in der Zeilenhöhe, mehrere ab deren Oberkante
                     double hy = Math.Max(0, last - top + 1) * rh;
                     var layout = new TextLayout(hint, _typeface, FontSize, MutedForeground, textAlignment: TextAlignment.Center,
-                        textWrapping: TextWrapping.NoWrap, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: Math.Max(1, size.Width - 2 * CellPadding));
+                        textWrapping: TextWrapping.Wrap, maxWidth: Math.Max(1, size.Width - 2 * CellPadding));
                     if (hy < size.Height)
                     {
-                        layout.Draw(ctx, new Point(CellPadding, hy + (rh - layout.Height) / 2));
+                        layout.Draw(ctx, new Point(CellPadding, hy + Math.Max(0, (rh - layout.Height) / 2)));
                         HintRendered = true;
+                        HintLines = layout.TextLines.Count;
+                        HintTrimmed = layout.TextLines.Any(l => l.HasCollapsed);
                     }
                 }
             }
