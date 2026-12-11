@@ -12,7 +12,8 @@ namespace Aitri.Documents.Tests
     /// <summary>Startet über einen anderen Launcher (in den Tests den echten) und merkt sich jeden Start mit allem, was in die Eingabe ging.</summary>
     sealed class RecordingLauncher(IProcessLauncher inner) : IProcessLauncher
     {
-        public sealed record Start(string Program, IReadOnlyList<string> Arguments, ProcessLimits Limits, MemoryStream Input);
+        /// <summary>Ein Start: Programm, Argumente, Grenzen, alles aus der Eingabe und die Nummer des Prozesses.</summary>
+        public sealed record Start(string Program, IReadOnlyList<string> Arguments, ProcessLimits Limits, MemoryStream Input, int Id);
 
         readonly List<Start> _starts = [];
 
@@ -25,7 +26,7 @@ namespace Aitri.Documents.Tests
         {
             ILimitedProcess p = inner.Start(program, arguments, limits);
             var input = new MemoryStream();
-            lock (_starts) _starts.Add(new Start(program, [.. arguments], limits, input));
+            lock (_starts) _starts.Add(new Start(program, [.. arguments], limits, input, p.Id));
             return new TeeProcess(p, input);
         }
 
