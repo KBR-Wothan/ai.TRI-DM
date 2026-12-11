@@ -1289,12 +1289,12 @@
 1663	Naming temp_late
 1664	_Hints for the AI
 1665	e.g. person initials: MM = Max Mustermann
-1666	Max. name length (no extension)
+1666	Maximum name length (no ext.)
 1667	Maximum name length
-1668	Max. length of whole target path
+1668	Maximum target path length
 1669	AI p_rovider
 1670	As_k every time
-1671	N_umber of pages for AI (max.)
+1671	N_umber of AI pages (at most)
 1672	Also send page ima_ges
 1673	What is sent
 1674	Filing and permission
@@ -1454,3 +1454,6 @@
 1834	Propose again for {0} – note for the AI (optional), e.g. “is a reminder, not a notice”
 1835	{0}: running right now – the list shows the result as soon as the run is finished.
 1836	Skipped, already being undone: “{0}”
+1837	older than 1 day
+1838	Delete 1 original older than 1 day permanently?
+1839	Delete {0} originals older than 1 day permanently?

@@ -55,6 +55,32 @@ namespace Aitri.Core.Tests
             s.Save(JobDir);
         }
 
+        /// <summary>
+        /// Rückfrage und Protokollgrund: Einzahl und Mehrzahl für die Originale und für die Tage – nie „älter als 1 Tage“ (R27); auch auf
+        /// Englisch übersetzt (nicht der deutsche Text).
+        /// </summary>
+        [Theory]
+        [InlineData(1, 1, "1 Original älter als 1 Tag endgültig löschen?", "Delete 1 original older than 1 day permanently?")]
+        [InlineData(1, 30, "1 Original älter als 30 Tage endgültig löschen?", "Delete 1 original older than 30 days permanently?")]
+        [InlineData(3, 1, "3 Originale älter als 1 Tag endgültig löschen?", "Delete 3 originals older than 1 day permanently?")]
+        [InlineData(3, 30, "3 Originale älter als 30 Tage endgültig löschen?", "Delete 3 originals older than 30 days permanently?")]
+        public void Question_SingularAndPlural_ForOriginalsAndDays(int count, int days, string de, string en)
+        {
+            Assert.Equal(de, ExpiredOriginals.Question(count, days));
+            L.Init("en");
+            Assert.Equal(en, ExpiredOriginals.Question(count, days));
+        }
+
+        [Theory]
+        [InlineData(1, "älter als 1 Tag", "older than 1 day")]
+        [InlineData(30, "älter als 30 Tage", "older than 30 days")]
+        public void OlderThan_SingularAndPlural(int days, string de, string en)
+        {
+            Assert.Equal(de, ExpiredOriginals.OlderThan(days));
+            L.Init("en");
+            Assert.Equal(en, ExpiredOriginals.OlderThan(days));
+        }
+
         [Fact]
         public void Due_OnlyOldUnchangedFilesInOriginals_OthersDropped()
         {

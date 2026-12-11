@@ -131,7 +131,9 @@ namespace Aitri.Platform.Windows
         static void Rebind(int which, bool isOut)
         {
             IntPtr cur = GetStdHandle(which);
-            // eine Umleitung (> datei, | ) bleibt bestehen; nur ein fehlendes Handle wird mit der Konsole belegt
+            // ein mitgegebenes Handle (z. B. PowerShell Start-Process -RedirectStandardOutput) bleibt bestehen; nur ein fehlendes wird mit der
+            // Konsole belegt. cmd gibt einem Fensterprogramm seine Umleitung (> datei, |) nicht mit – dann geht die Ausgabe in die Konsole
+            // (gemessen mit dem Release-Paket 0.3.0; README „Kommandozeile“)
             if (cur == IntPtr.Zero || cur == new IntPtr(-1))
             {
                 SafeFileHandle h = CreateFileW(@"CONOUT$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);

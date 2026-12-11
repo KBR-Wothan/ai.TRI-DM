@@ -180,7 +180,10 @@ Sicherung aufbewahrt (`<Name>.defekt.json`, bei `secrets.dat`, den Verbrauchsdat
 Datei selbst unlesbar), ist der Verbrauch des Monats nicht verlässlich gezählt. Solange ein Monatslimit eingestellt ist, sendet der
 Belegeingang dann nichts an entfernte Anbieter (er fragt nie im Fenster nach, auch nicht bei „Jetzt abarbeiten“ und „Neu vorschlagen“):
 Er meldet „Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist“, die Belege warten im Transferordner.
-Die übrigen KI-Funktionen zählen den Monat weiter wie bisher. Abhilfe: die `.defekt-…`-Datei ansehen und danach löschen.
+Die übrigen KI-Funktionen zählen den Monat weiter wie bisher. Abhilfe: die `.defekt-…`-Datei ansehen und danach löschen. Ist nur die
+Monatsdatei selbst unlesbar (noch keine `.defekt-…`-Datei), sie ansehen und reparieren oder beiseitelegen – oder eine KI-Funktion im
+Fenster benutzen: Beim nächsten Zählen legt ai.TRI die kaputte Datei als `.defekt-…` beiseite, die dann wie oben zu prüfen und zu löschen
+ist.
 
 `secrets.dat` lässt sich nur unter demselben Windows-Benutzer auf demselben Rechner entschlüsseln: Wer den Ordner auf einen anderen
 Rechner mitnimmt (USB-Stick), gibt die Schlüssel dort neu ein. Die Schlüssel stehen nie im Klartext auf der Platte, in keiner anderen
@@ -246,8 +249,9 @@ Datei und in keinem Export.
 - Scheitert eine Rücknahme mittendrin (z. B. eine Datei ist gesperrt), bleibt der Rest offen: der Verlauf zeigt „teilweise
   zurückgenommen – n von m Schritten offen“, ein weiteres Strg+Z nimmt den Rest zurück.
 - **Strg+Z überspringt**, was sich gerade nicht zurücknehmen lässt (die Vorprüfung scheitert, oder die Rücknahme wartet schon in der
-  Warteschlange), und bietet die neueste Aktion an, die geht. Die Rückfrage nennt jede übersprungene; Standardknopf ist dann
-  „Abbrechen“. Ältere Aktionen erreicht man auch über den Verlauf.
+  Warteschlange), und bietet die neueste Aktion an, die geht. Die Rückfrage nennt die übersprungenen vor ihren übrigen Hinweisen –
+  höchstens fünf Zeilen, dann „… und n weitere“ –; Standardknopf ist dann „Abbrechen“. Ältere Aktionen erreicht man auch über den
+  Verlauf.
 - Dauert die Vorprüfung länger als 300 ms (z. B. ein großer Ordner auf einem NAS), erscheint ein **Wartehinweis mit „Abbrechen“**
   (Esc); abgebrochen wird nichts bewegt. Ein zweites Strg+Z während der Prüfung startet keine zweite.
 - **Belegeingang:** Eine Freigabe (Umbenennen und Verschieben aller freigegebenen Belege, dazu neue Ordner) ist **eine** Aktion,
@@ -499,7 +503,7 @@ Der Belegeingang fragt nie im Fenster vor einem einzelnen Senden – er sendet n
 
 Danach räumt der Lauf auf: Originale, die laut `Originale.json` länger als die eingestellten Tage im Ordner „Originale“ liegen, kommen in
 den Papierkorb. Auf einem Laufwerk **ohne Papierkorb** (Netzlaufwerk, NAS) löscht ein Lauf nie: Beim nächsten Öffnen von ai.TRI kommt die
-Frage „{n} Originale älter als {d} Tage endgültig löschen?“ (Standard Nein). Jeder Lauf schreibt ein Protokoll
+Frage, z. B. „12 Originale älter als 30 Tage endgültig löschen?“ (Standard Nein). Jeder Lauf schreibt ein Protokoll
 (`Jobs\<Name>\Protokolle\…csv`) mit jeder Datei, jedem Schritt und am Ende Zusammenfassung, Tokens und Kosten.
 
 ### Vorschlagsliste (Belegeingang-Fenster)
@@ -553,9 +557,17 @@ Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
   Läuft ai.TRI im Infobereich (für denselben Einstellungsort), macht er den Lauf.
 - Gesendet wird nur mit der **Erlaubnis des Jobs** fürs Senden (siehe *Erlaubnis*); einen **Zeitplan braucht `--job` nicht**. Ohne
   Erlaubnis laufen Prüfung und Texterkennung, die Belege warten im Transferordner (Rückgabewert 4).
-- **Rückgabewerte:** 0 erledigt (auch: nichts zu tun) · 1 gelaufen, aber mit Fehlern (Fehlerordner, Texterkennung, Ablage …), oder
-  gescheitert · 2 Job fehlt oder ist so nicht lauffähig, falscher Aufruf · 3 der Job läuft schon · 4 Benennung entfiel (kein Anbieter,
-  Erlaubnis fehlt, Monatslimit, Verbrauchsdatei beschädigt, Archiv nicht erreichbar).
+- **Rückgabewerte:**
+
+  | Wert | Bedeutung |
+  |---|---|
+  | 0 | erledigt (auch: nichts zu tun) |
+  | 1 | gelaufen, aber mit Fehlern (Dateien in den Fehlerordner, Texterkennung gescheitert oder nicht verfügbar, Eingang nicht lesbar, Fehler einzelner Anfragen oder beim Ablegen) – oder gescheitert (Einstellungsort nicht beschreibbar, Ordner des Jobs widersprechen sich, Jobs nicht lesbar, unerwarteter Fehler) |
+  | 2 | den Job gibt es nicht, er ist kein Belegeingang oder ihm fehlen Pflichtangaben; falscher Aufruf |
+  | 3 | der Job läuft schon (Laufsperre, auch in einem anderen Programm) – nichts getan |
+  | 4 | die Benennung entfiel ganz oder teilweise, die Belege warten im Transferordner: kein Anbieter bzw. „Aus“, Erlaubnis fehlt, Monatslimit, Verbrauchsdatei beschädigt, Archiv nicht lesbar oder nicht erreichbar – oder während des Laufs: Anbieter nicht erreichbar, Anmeldung gescheitert, Senden gesperrt (z. B. Limit erreicht), KI-Einstellungen geändert |
+
+  Gab es im selben Lauf auch Fehler, gilt 4 (4 geht vor 1).
 - `ai.TRI.exe` ist ein Fensterprogramm: In der Eingabeaufforderung wartet `cmd` nicht auf sein Ende und kennt dann auch den
   Rückgabewert nicht – deshalb mit `start /wait` aufrufen (in einer Batchdatei wartet `cmd` auch ohne `start`; mit schadet es nicht):
 
@@ -612,8 +624,9 @@ Fremde Dokumente (Scans, PDF aus E-Mails, Office-Dateien) liest ai.TRI nie im ei
 ai.TRI öffnet die Datei selbst und gibt dem Hilfsprozess nur ihren Inhalt bzw. einen eigenen, leeren Arbeitsordner im Temp-Ordner
 (`aitri-<Kennung>`, danach gelöscht; Reste, die älter als 24 Stunden sind, räumt ai.TRI weg). Unter Windows startet jeder Hilfsprozess
 
-- mit **niedriger Integritätsstufe**: Er kann außerhalb seines Arbeitsordners keine Datei anlegen oder ändern – auch keine des
-  Benutzers;
+- mit **niedriger Integritätsstufe**: Schreiben kann er nur in Ordnern, die selbst diese niedrige Stufe tragen – sein Arbeitsordner,
+  aber z. B. auch `AppData\LocalLow` oder die Arbeitsordner anderer, gleichzeitig laufender Hilfsprozesse. Dateien in den gewöhnlichen
+  Ordnern des Benutzers kann er weder anlegen noch ändern;
 - in einem Job-Objekt: Er kann **kein weiteres Programm** starten und die **Zwischenablage** weder lesen noch etwas hineinlegen; er hat
   eine **Speicher- und Zeitgrenze** und läuft mit niedrigerer Priorität.
 
@@ -623,9 +636,9 @@ im Eingang bzw. die Zeile meldet es.
 **Restrisiko:** Den **Netzzugang** sperrt die Abschottung nicht. Das ginge nur mit Administratorrechten oder als AppContainer, und ein
 AppContainer braucht Zugriffsrechte auf den Programmordner, die ein portabler Ordner (auch auf einem Netzlaufwerk) nicht bieten kann. Ein
 präpariertes Dokument, das eine Lücke in einer der Bibliotheken (PdfPig, PDFium, PDFsharp, Open XML SDK, Tesseract) ausnutzt, könnte im
-Hilfsprozess also Dateien lesen, die der angemeldete Benutzer lesen darf, und sie ins Netz schicken. Dateien außerhalb seines
-Arbeitsordners anlegen oder ändern, Programme starten und die Zwischenablage lesen oder füllen kann es nicht; **leeren** ließe sich die
-Zwischenablage.
+Hilfsprozess also Dateien lesen, die der angemeldete Benutzer lesen darf, und sie ins Netz schicken; schreiben könnte es nur in Ordnern
+mit niedriger Integritätsstufe (siehe oben). Dateien in den gewöhnlichen Ordnern des Benutzers anlegen oder ändern, Programme starten und
+die Zwischenablage lesen oder füllen kann es nicht; **leeren** ließe sich die Zwischenablage.
 
 ## Tastenübersicht (Vorlage „Commander“)
 
@@ -720,6 +733,10 @@ liegen, zeigen dort auf GitHub). Jede ausgelieferte Datei muss eine eigene sein 
 PDF-Hilfsprozess `aitri-pdftool.exe`) oder mit vollem relativem Pfad in `THIRD-PARTY-NOTICES.md` stehen, und jede Datei wird auf den
 Windows-Benutzernamen, den Rechnernamen, Build-Pfade und UNC-Pfade durchsucht; sonst bricht der Bau ab. Ergebnis:
 `publish\ai.TRI-<Version>-win-x64.zip` mit SHA-256-Prüfsumme (auch als `.sha256`-Datei).
+
+**PDFsharp bleibt auf genau Version 6.2.4** (`[6.2.4]` in `src/Aitri.Pdf/Aitri.Pdf.csproj`, MIT-Lizenz): Ab Version 6.5 steht PDFsharp
+unter der AGPL-3.0 (oder einer kaufbaren Lizenz) – es darf deshalb nicht aktualisiert werden, auch nicht bei einem allgemeinen Update
+der Pakete.
 
 Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File …`):
 

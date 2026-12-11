@@ -719,7 +719,7 @@ namespace Aitri
                         RecycleFailure? fail = failed.FirstOrDefault(x => SamePath(x.Path, f));
                         if (fail == null) names.Remove(FsPath.Name(f));
                         Log(FsPath.Name(f), StepOriginals, fail == null ? L.T("in den Papierkorb") : L.T("nicht in den Papierkorb"),
-                            fail?.Message ?? L.F("älter als {0} Tage", run.Job.KeepDays), target: f);
+                            fail?.Message ?? ExpiredOriginals.OlderThan(run.Job.KeepDays), target: f);
                     }
                 }
                 queue.AddRange(old.Where(f => !bin.Contains(f, StringComparer.Ordinal)));
