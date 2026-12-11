@@ -17,6 +17,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class RenameJobTests
     {
+        public RenameJobTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
         static readonly IFileSystem WinFs = TestPlatform.Windows().Fs;
         static CancellationToken Ct => TestContext.Current.CancellationToken;

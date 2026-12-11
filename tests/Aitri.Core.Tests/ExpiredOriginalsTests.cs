@@ -32,7 +32,7 @@ namespace Aitri.Core.Tests
 
         public void Dispose()
         {
-            L.Init(L.Detect());
+            L.Init("de");   // die Sprache des Konstruktors wiederherstellen (nicht die des Systems)
             _t.Dispose();
         }
 

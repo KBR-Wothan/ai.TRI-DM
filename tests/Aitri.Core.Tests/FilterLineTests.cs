@@ -7,9 +7,13 @@ namespace Aitri.Core.Tests
 {
     /// <summary>Text der Filterzeile über der Liste (B5).</summary>
     [Collection(LanguageCollection.Name)]
-    public class FilterLineTests
+    public sealed class FilterLineTests : IDisposable
     {
         static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+
+        public FilterLineTests() => L.Init("de");
+
+        public void Dispose() => L.Init("de");   // auch wenn ein Test nach dem Umstellen auf Englisch scheitert
 
         static FileEntry F(string name, long size = 0) => new() { Name = name, Kind = EntryKind.File, Size = size };
 

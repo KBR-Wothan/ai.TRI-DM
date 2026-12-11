@@ -9,6 +9,8 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class KeyMapTests
     {
+        public KeyMapTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig-, Betrachter- und Belegeingang-Befehle).</summary>
         internal static CommandRegistry AllCommands()
         {

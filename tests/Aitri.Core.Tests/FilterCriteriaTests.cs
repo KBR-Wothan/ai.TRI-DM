@@ -12,6 +12,8 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class FilterCriteriaTests
     {
+        public FilterCriteriaTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         const long KB = 1024, MB = 1024 * 1024;
         static readonly StringComparer Cmp = StringComparer.OrdinalIgnoreCase;
         static readonly DateTime Day = new(2026, 12, 2);   // lokales Datum

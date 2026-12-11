@@ -16,7 +16,11 @@ namespace Aitri.Core.Tests
         readonly MemorySecretStore _secrets = new();
         readonly FakeKiProvider _fake = new();
 
-        public KiServiceTests() => Directory.CreateDirectory(_dir);
+        public KiServiceTests()
+        {
+            L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+            Directory.CreateDirectory(_dir);
+        }
 
         public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
 

@@ -15,6 +15,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class ExternalToolsTests
     {
+        public ExternalToolsTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static ToolRule Rule(string ext, string program, string args = "%1") => new() { Extensions = ext, Program = program, Arguments = args };
 
         // ---- Regeln ----
