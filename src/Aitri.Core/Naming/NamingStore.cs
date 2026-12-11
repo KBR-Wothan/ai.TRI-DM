@@ -55,7 +55,7 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Der Stand, den <see cref="Load"/> zuletzt gelesen (oder <c>Save</c> zuletzt geschrieben) hat – eine Kopie; wurde noch nicht gelesen,
+        /// Der Stand, den <see cref="Load"/> zuletzt gelesen (oder <c>Save</c> zuletzt als eigenen Stand übergeben bekam) hat – eine Kopie; wurde noch nicht gelesen,
         /// wird jetzt gelesen. Ein Dialog nimmt ihn beim Öffnen als Grundlage für <see cref="Save(NamingProfile, SenderList, NamingFile)"/>.
         /// </summary>
         public NamingFile LastLoaded()
@@ -83,7 +83,7 @@ namespace Aitri
 
         /// <summary>
         /// Speichert wie ein Dialog, der beim letzten <see cref="Load"/> geöffnet wurde: dreifach zusammengeführt mit dem Stand der Datei, die
-        /// Grundlage ist der zuletzt geladene Stand (wurde noch nie geladen, wird jetzt geladen). Danach gilt das Ergebnis als Grundlage.
+        /// Grundlage ist der zuletzt geladene Stand (wurde noch nie geladen, wird jetzt geladen). Danach gilt der übergebene eigene Stand (nicht das zusammengeführte Ergebnis) als Grundlage – so bleiben Zugänge und Profiländerungen anderer auch beim zweiten Speichern desselben Dialogs erhalten.
         /// </summary>
         public void Save(NamingProfile p, SenderList senders) => Save(p, senders, LastLoaded());
 
@@ -107,7 +107,7 @@ namespace Aitri
                 mergedList = SenderList.Merge(ListOf(baseline), senders, theirsList);
                 WriteCore(mergedProfile, mergedList);
             }
-            Remember(mergedProfile, mergedList);
+            Remember(p, senders);   // der eigene Stand, nicht das Ergebnis der Zusammenführung: sonst gälten Zugänge anderer beim nächsten Speichern als eigene Löschungen
         }
 
         // ---------- innen ----------

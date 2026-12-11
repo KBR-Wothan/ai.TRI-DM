@@ -9,7 +9,7 @@ namespace Aitri
     /// Prozesse schreiben: nur unter <see cref="FileLock"/> (&lt;Job-Ordner&gt;\senders), mit erneutem Lesen und atomarem Ersetzen. Ein Zugang
     /// aus einem Lauf (<see cref="Add"/>) ändert den frisch gelesenen Stand um einen Eintrag; wer die ganze Liste bearbeitet hat (Dialog),
     /// speichert dreifach zusammengeführt (<see cref="Save"/>, siehe <see cref="SenderList.Merge"/>). Hat eine von Hand bearbeitete Datei
-    /// Zeilen, die nicht gelesen werden konnten, bleibt sie vor dem Schreiben als „.defekt-…“ erhalten. Dateizugriffe: nicht auf dem UI-Thread.
+    /// Zeilen, die nicht gelesen werden konnten, bleibt sie vor dem Schreiben als „.defekt-…“ erhalten; Kommentarzeilen („#“) bleiben beim Umschreiben oben in der Datei. Dateizugriffe: nicht auf dem UI-Thread.
     /// </summary>
     public sealed class JobSenders
     {
@@ -55,12 +55,33 @@ namespace Aitri
             using (FileLock.Acquire(Path.Combine(_dir, LockName), JobLedger.LockTimeout))
             {
                 bool problems = false;
-                SenderList current = File.Exists(_path) ? Read(out problems) : new SenderList();
+                string comments = "";
+                SenderList current = new SenderList();
+                if (File.Exists(_path))
+                {
+                    string raw = File.ReadAllText(_path, Encoding.UTF8);
+                    current = SenderList.Import(raw, out var found);
+                    problems = found.Count > 0;
+                    comments = CommentLines(raw);
+                }
                 if (problems) JobLedger.KeepBroken(_path);   // nie still verlieren, was sich nicht lesen ließ
                 SenderList result = change(current);
-                JobFiles.WriteAtomic(_path, result.Export(), overwrite: true);
+                JobFiles.WriteAtomic(_path, comments + result.Export(), overwrite: true);   // Kommentare („#“) bleiben, oben in der Datei
             }
         }
+
+        /// <summary>Die Kommentarzeilen („#“ am Anfang) der Datei, in der Reihenfolge, je mit Zeilenumbruch; sie gehen beim Umschreiben nicht verloren.</summary>
+        static string CommentLines(string raw)
+        {
+            var sb = new StringBuilder();
+            foreach (string line in raw.TrimStart('﻿').Split(["\r\n", "\n", "\r"], StringSplitOptions.None))
+            {
+                string t = line.Trim();
+                if (t.Length > 0 && t[0] == '#') sb.Append(t).Append(Environment.NewLine);
+            }
+            return sb.ToString();
+        }
+
 
         SenderList Read(out bool problems)
         {

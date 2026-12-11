@@ -164,11 +164,12 @@ namespace Aitri
             void Visit(string rel, string abs, DateTime modifiedUtc, bool isRoot)
             {
                 _ct.ThrowIfCancellationRequested();
-                if (!isRoot) _order.Add(rel);
+                // Eintrag in die Reihenfolge erst, wenn der Ordner sich lesen ließ (unten bzw. beim Übernehmen)
 
                 // unverändert: die Dateiliste übernehmen, die Unterordner einzeln prüfen (ihre Änderungszeit steht nicht im Elternordner, den wir nicht lesen)
                 if (_previous != null && modifiedUtc != default && _previous._folders.TryGetValue(rel, out FolderData? old) && old.ModifiedUtc == modifiedUtc)
                 {
+                    if (!isRoot) _order.Add(rel);
                     _folders[rel] = old;
                     Count(old.Files.Count);
                     if (_previous._children.TryGetValue(rel, out List<string>? names))
@@ -179,7 +180,7 @@ namespace Aitri
                             if (IsExcluded(childRel)) continue;
                             string childAbs = FsPath.Combine(abs, name);
                             FileEntry? child = _fs.Stat(childAbs);
-                            if (child == null || !child.IsDir || child.IsLink) continue;
+                            if (child == null || !child.IsDir || child.IsLink || IsHiddenFolder(name, child)) continue;
                             Visit(childRel, childAbs, child.ModifiedUtc, isRoot: false);
                         }
                     }
@@ -194,7 +195,6 @@ namespace Aitri
                 catch (FsException) when (!isRoot)
                 {
                     _skipped.Add(rel);
-                    _folders[rel] = new FolderData(rel, default, []);
                     return;
                 }
                 entries.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
@@ -208,17 +208,29 @@ namespace Aitri
                     var (sender, subject, date, _) = SchemaNameParser.Parse(name, _template);
                     files.Add(new ArchiveFile(rel, name, sender, subject, date, e.ModifiedUtc));
                 }
+                if (!isRoot) _order.Add(rel);
                 _folders[rel] = new FolderData(rel, modifiedUtc, files);
                 Count(files.Count);
 
                 foreach (FileEntry e in entries)
                 {
-                    if (!e.IsDir || e.IsLink) continue;
+                    if (!e.IsDir || e.IsLink || IsHiddenFolder(e.Name, e)) continue;
                     string childRel = Join(rel, e.Name);
                     if (IsExcluded(childRel)) continue;
                     Visit(childRel, FsPath.Combine(abs, e.Name), e.ModifiedUtc, isRoot: false);
                 }
             }
+
+            /// <summary>
+            /// Versteckte und Systemordner (und die Papierkörbe von Laufwerken und NAS-Geräten, auch ohne Attribut) gehören nie zum Archiv: die
+            /// KI darf sie nicht als Ablageziel vorschlagen.
+            /// </summary>
+            static bool IsHiddenFolder(string name, FileEntry e)
+                => e.IsHidden || e.IsSystem || name.Equals(@"$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals(@"System Volume Information", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals(@"#recycle", StringComparison.OrdinalIgnoreCase) || name.Equals(@"@Recycle", StringComparison.OrdinalIgnoreCase)
+                    || name.StartsWith(@".Trash", StringComparison.OrdinalIgnoreCase) || name.Equals(@"@eaDir", StringComparison.OrdinalIgnoreCase);
+
 
             void Count(int files)
             {
