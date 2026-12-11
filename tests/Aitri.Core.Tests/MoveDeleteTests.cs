@@ -79,6 +79,28 @@ namespace Aitri.Core.Tests
 
         // ---------- Verschieben auf demselben Laufwerk ----------
 
+        /// <summary>
+        /// I1: Der Auftrag nennt danach, welche Dateien ganz verschoben wurden (Quelle → neuer Pfad) – auf demselben Laufwerk wie über
+        /// Laufwerke, auch unter dem neuen Namen nach einer Kollision. Das Job-Fenster vermerkt so verschobene Originale an ihrem neuen Ort.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Move_ReportsMovedFiles_WithFinalNames(bool sameVolume)
+        {
+            using var t = new TempTree("aitri-move-");
+            string a = t.File("quelle/a.pdf", "a"), b = t.File("quelle/b.pdf", "b");
+            t.File("ziel/b.pdf", "schon da");
+            var r = new Recorder(sameVolume: sameVolume);
+
+            var job = (MoveJob)await Run(new MoveJob(r.P, Req([a, b], t.P("ziel"))), new ScriptedPrompt().Conflict(ConflictChoice.Rename));
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal([(a, t.P("ziel/a.pdf")), (b, t.P("ziel/b (2).pdf"))],
+                job.MovedFiles.Select(m => (m.From, m.To)).OrderBy(m => m.From, StringComparer.Ordinal));
+            Assert.Equal("b", Text(t.P("ziel/b (2).pdf")));
+        }
+
         [Fact]
         public async Task Move_SameVolume_IsRename_Instant()
         {

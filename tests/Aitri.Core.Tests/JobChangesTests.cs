@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Xunit;
@@ -7,10 +8,14 @@ namespace Aitri.Core.Tests
 {
     /// <summary>
     /// Folgen beim Speichern eines Jobs (Konzept 5.1 „Folgen für Vorhandenes“, Hauptkonzept 5.6) und die Prüfung der Ordner: Dateien in
-    /// bisherigen Ordnern (verschieben oder liegen lassen), neue Archivwurzel, markierte Vorschläge, verschachtelte Ordner.
+    /// bisherigen Ordnern (verschieben oder liegen lassen), neue Archivwurzel, markierte Vorschläge, verschachtelte Ordner. In der
+    /// Sprach-Sammlung, weil die Meldungen wörtlich verglichen werden (Minor 5: sonst schaltet ein paralleler Test die Sprache um).
     /// </summary>
+    [Collection(LanguageCollection.Name)]
     public class JobChangesTests
     {
+        public JobChangesTests() => L.Init("de");
+
         static InboxJob Job() => new() { Name = "Belege", InputDir = @"D:\Scan", ArchiveRoot = @"D:\Archiv" };
 
         static InboxJob Copy(InboxJob j)
@@ -21,6 +26,62 @@ namespace Aitri.Core.Tests
                 FakeFileSystem.Dir("Transfer"), FakeFileSystem.Dir("Fehler"))
             .AddDir(@"D:\Scan\Transfer")
             .AddDir(@"D:\Scan\Fehler", FakeFileSystem.File("kaputt.pdf"), FakeFileSystem.File("kaputt.pdf.txt"));
+
+        static string InputConsequence(int days) => L.F(
+            "Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner, ihre Originale nach „Originale“ und {0} in den Papierkorb.",
+            days == 1 ? L.T("nach 1 Tag") : L.F("nach {0} Tagen", days));
+
+        /// <summary>
+        /// I1: Neue Ordner, in denen schon Dateien liegen, nennt das Speichern vorher – mit Zahl und Folge: beim neuen Job, bei geändertem
+        /// Eingang, Transfer- oder Originale-Ordner (gezählt im neuen Ordner, nur direkt darin, ohne Teil- und Zwischendateien); ein neuer
+        /// Ordner, der sich nicht lesen lässt, ebenso. Leere oder unveränderte Ordner und der Fehlerordner nicht.
+        /// </summary>
+        [Fact]
+        public void Occupied_NewFoldersWithFiles_CountAndConsequence()
+        {
+            FakeFileSystem fs = Fs()
+                .AddDir(@"D:\Belege", FakeFileSystem.File("x.pdf"))
+                .AddDir(@"D:\Alt", FakeFileSystem.File("o1.pdf"), FakeFileSystem.File("o2.pdf"), FakeFileSystem.Dir("unter"))
+                .AddDir(@"D:\Leer");
+
+            // neuer Job: im Eingang zwei Scans (die Teildatei zählt nicht); Transfer leer, Originale gibt es nicht
+            string input = Assert.Single(JobChanges.Occupied(null, Job(), fs));
+            Assert.Equal(L.F("Im Eingang „{0}“ liegen schon {1}.", @"D:\Scan", Format.Counts(2, 0)) + " " + InputConsequence(30), input);
+            InboxJob oneDay = Job();
+            oneDay.KeepDays = 1;
+            Assert.EndsWith(InputConsequence(1), Assert.Single(JobChanges.Occupied(null, oneDay, fs)));
+            InboxJob noKeep = Job();
+            noKeep.KeepOriginals = false;
+            Assert.EndsWith(L.T("Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner und ihre Originale in den Papierkorb."),
+                Assert.Single(JobChanges.Occupied(null, noKeep, fs)));
+
+            // geändert: Transfer und Originale in Ordner mit Dateien (Unterordner zählen nicht); Fehlerordner und unveränderter Eingang nicht
+            InboxJob before = Job();
+            InboxJob after = Copy(before);
+            after.TransferDir = @"D:\Belege";
+            after.OriginalsDir = @"D:\Alt";
+            after.ErrorDir = @"D:\Scan\Fehler2";
+            IReadOnlyList<string> changed = JobChanges.Occupied(before, after, fs);
+            Assert.Equal(2, changed.Count);
+            Assert.Equal(L.F("Im Transferordner „{0}“ liegen schon {1}.", @"D:\Belege", Format.Counts(1, 0)) + " "
+                + L.T("Jede PDF darin kommt in die Vorschlagsliste und wird beim Ablegen ins Archiv verschoben."), changed[0]);
+            Assert.Equal(L.F("Im Ordner der Originale „{0}“ liegen schon {1}.", @"D:\Alt", Format.Counts(2, 0)) + " "
+                + L.T("Sie bleiben, wo sie sind – in den Papierkorb kommen nur Originale, die der Belegeingang selbst dorthin gebracht hat."), changed[1]);
+
+            // ein neuer, leerer Eingang: nichts zu fragen; nichts geändert: nichts
+            after = Copy(before);
+            after.InputDir = @"D:\Leer";
+            Assert.Empty(JobChanges.Occupied(before, after, fs));
+            Assert.Empty(JobChanges.Occupied(before, Copy(before), fs));
+
+            // nicht lesbar: genannt, mit Grund und Folge
+            fs.Fail(@"D:\Belege");
+            after = Copy(before);
+            after.InputDir = @"D:\Belege";
+            string unreadable = Assert.Single(JobChanges.Occupied(before, after, fs));
+            Assert.StartsWith(L.F("Ob im Eingang „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).", @"D:\Belege", "Fehler " + FsError.AccessDenied), unreadable);
+            Assert.EndsWith(InputConsequence(30), unreadable);
+        }
 
         /// <summary>
         /// Kerntest der Meldung beim Speichern: neuer Name, Ordner mit Dateien (Frage „verschieben / liegen lassen“: mit bisherigem und neuem

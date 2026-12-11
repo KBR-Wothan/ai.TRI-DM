@@ -87,6 +87,9 @@ namespace Aitri
         /// <summary>Die Einträge (frisch gelesen, eigene Kopien); fehlt die Datei oder ist sie kaputt: keine. Legt nichts an.</summary>
         public IReadOnlyList<TransferEntry> Read() => JobLedger.Load(_path, Parse) ?? [];
 
+        /// <summary>Wie <see cref="Read"/>, aber kaputt → null (zum Aufräumen: dann nichts entscheiden); fehlt die Datei: keine Einträge.</summary>
+        internal IReadOnlyList<TransferEntry>? ReadIntact() => File.Exists(_path) ? JobLedger.Load(_path, Parse) : [];
+
         /// <summary>Liest unter der Sperre neu, ändert mit <paramref name="change"/> und ersetzt die Datei atomar. Sperre nicht erhalten → IOException.</summary>
         public void Update(Action<List<TransferEntry>> change)
         {

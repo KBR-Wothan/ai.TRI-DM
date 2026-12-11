@@ -9,9 +9,12 @@ namespace Aitri
     /// Ein Scan, den der Job verarbeitet hat (Konzept 5.2 Nr. 7). <see cref="Sha"/>: SHA-256 (Hex) des Scans im Eingang; <see cref="FirstUtc"/>:
     /// wann er verarbeitet wurde; <see cref="TransferName"/>: sein Name im Transferordner; <see cref="FinalPath"/>: Ziel im Archiv nach dem
     /// Ablegen. <see cref="OriginalMoved"/> false: der Lauf hat den Scan in den Transferordner gebracht (oder war kurz davor), aber das Original
-    /// noch nicht aus dem Eingang geräumt – ein abgebrochener Lauf, den der nächste fortsetzt.
+    /// noch nicht aus dem Eingang geräumt – ein abgebrochener Lauf, den der nächste fortsetzt. <see cref="TransferSha"/>: SHA-256 der
+    /// durchsuchbaren Fassung im Transfer (null bei älteren Vermerken) – nur eine Datei mit ihr unter <see cref="TransferName"/> gilt als die
+    /// dieses Scans.
     /// </summary>
-    public sealed record ProcessedRecord(string Sha, DateTime FirstUtc, string OriginalName, string TransferName, string? FinalPath, bool OriginalMoved);
+    public sealed record ProcessedRecord(string Sha, DateTime FirstUtc, string OriginalName, string TransferName, string? FinalPath, bool OriginalMoved,
+        string? TransferSha = null);
 
     /// <summary>
     /// Die verarbeiteten Scans eines Jobs (Duplikatschutz): &lt;Job-Ordner&gt;\Verarbeitet.json, je SHA-256 ein Eintrag (ohne Groß-/Kleinschreibung).
@@ -156,8 +159,10 @@ namespace Aitri
     /// <summary>
     /// Seit wann jede Datei in „Originale“ liegt (Konzept 5.1: „für N Tage in &lt;Eingang&gt;\Originale, danach in den Papierkorb“):
     /// &lt;Job-Ordner&gt;\Originale.json, vollständiger Pfad → Zeitpunkt (UTC), unter <see cref="FileLock"/>, atomar ersetzt. Nicht die
-    /// Änderungszeit der Datei – die ist bei einer gespeicherten Rechnung aus einer E-Mail womöglich Jahre alt. Eine Datei ohne Eintrag (lag
-    /// schon da, von Hand hineingelegt, Eintrag verloren) zählt ab dem Lauf, der sie zuerst sieht.
+    /// Änderungszeit der Datei – die ist bei einer gespeicherten Rechnung aus einer E-Mail womöglich Jahre alt. Vermerkt wird nur, was der
+    /// Eingang selbst nach „Originale“ bringt (und was „Verschieben“ des Ordners im Job-Fenster mitnimmt, <see cref="ExpiredOriginals.RecordMoved"/>).
+    /// Eine Datei ohne Eintrag (lag schon da, von Hand hineingelegt, Eintrag verloren) läuft nie ab (I1). Eine kaputte Datei gilt als leer:
+    /// dann läuft nichts ab.
     /// </summary>
     internal sealed class OriginalsSince
     {

@@ -1826,3 +1826,22 @@
 1872	Klick oder Enter öffnet den Belegeingang · Esc schließt
 1873	Rückfrage vor dem L_öschen in den Papierkorb
 1874	Infobe_reich beim Anmelden starten
+1875	Trotzdem speichern?
+1876	Am Ziel liegt inzwischen eine andere Datei mit diesem Namen – bitte prüfen.
+1877	zurück in die Vorschlagsliste
+1878	Archivbestand nicht gespeichert
+1879	erkannter Text nicht aufgeräumt
+1880	aufgeräumt
+1881	Erkannter Text ohne Eintrag in der Vorschlagsliste gelöscht: {0}
+1882	Im Eingang „{0}“ liegen schon {1}.
+1883	Im Transferordner „{0}“ liegen schon {1}.
+1884	Im Ordner der Originale „{0}“ liegen schon {1}.
+1885	Ob im Eingang „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).
+1886	Ob im Transferordner „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).
+1887	Ob im Ordner der Originale „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).
+1888	Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner, ihre Originale nach „Originale“ und {0} in den Papierkorb.
+1889	nach 1 Tag
+1890	nach {0} Tagen
+1891	Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner und ihre Originale in den Papierkorb.
+1892	Jede PDF darin kommt in die Vorschlagsliste und wird beim Ablegen ins Archiv verschoben.
+1893	Sie bleiben, wo sie sind – in den Papierkorb kommen nur Originale, die der Belegeingang selbst dorthin gebracht hat.

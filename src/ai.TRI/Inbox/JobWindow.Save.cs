@@ -60,15 +60,15 @@ namespace Aitri.Inbox
             JobStore store = host.Jobs;
             KiSettings ki = host.KiSettings;
             ShowStatus(L.T("Wird geprüft …"), error: false);
-            (string? Problem, IReadOnlyList<JobChange> Changes) check;
+            (string? Problem, IReadOnlyList<JobChange> Changes, IReadOnlyList<string> Occupied) check;
             try
             {
-                check = await Task.Run<(string? Problem, IReadOnlyList<JobChange> Changes)>(() =>
+                check = await Task.Run<(string? Problem, IReadOnlyList<JobChange> Changes, IReadOnlyList<string> Occupied)>(() =>
                 {
                     ToUnc(job, platform.Integration);
                     string? problem = JobChanges.Validate(job, names) ?? store.Validate(job, oldName);
-                    if (problem != null) return (problem, Array.Empty<JobChange>());
-                    return (null, JobChanges.Describe(before, job, platform.Fs, ki));
+                    if (problem != null) return (problem, Array.Empty<JobChange>(), Array.Empty<string>());
+                    return (null, JobChanges.Describe(before, job, platform.Fs, ki), JobChanges.Occupied(before, job, platform.Fs));
                 });
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -81,6 +81,19 @@ namespace Aitri.Inbox
             {
                 ShowStatus(check.Problem, error: true);
                 return;
+            }
+
+            // I1: neue Ordner, in denen schon Dateien liegen (z. B. der Desktop als Eingang) – vorher fragen, mit Zahl und Folge; Standard „Zurück“
+            if (check.Occupied.Count > 0)
+            {
+                string question = string.Join("\n", check.Occupied) + "\n" + L.T("Trotzdem speichern?");
+                bool go = await AskAsync(question, L.T("_Speichern"), L.T("_Zurück"), yesIsDefault: false);
+                if (IsClosed) return;
+                if (!go)
+                {
+                    ShowStatus(L.T("Nicht gespeichert."), error: false);
+                    return;
+                }
             }
 
             // Ordner mit Dateien: verschieben (Warteschlange) oder liegen lassen; beide vermerken den bisherigen Ordner, wenn das geht (R37: was der
@@ -149,7 +162,7 @@ namespace Aitri.Inbox
             // ein neuer Job hatte keine Meldung „Speichern / Zurück“: seine Folgen stehen in der Statuszeile (M2) – auch eine eben abgelehnte Erlaubnis
             ShowStatus(before == null && notes.Count > 0 ? L.T("Gespeichert.") + " " + string.Join(" ", notes) : L.T("Gespeichert."), error: false);
 
-            foreach (JobChange m in moves) await EnqueueMoveAsync(host, m);
+            foreach (JobChange m in moves) await EnqueueMoveAsync(host, m, job, before);
             _ = host.ApplyAutostartAsync();
             if (JobChanges.NeedsReindex(before, job, names)) StartReading(job, offerSeeding: before == null && job.SendersOf == null);
         }
@@ -214,21 +227,38 @@ namespace Aitri.Inbox
             finally { _updating = false; }
         }
 
-        /// <summary>„Verschieben“: die Dateien des bisherigen Ordners als Auftrag in die Warteschlange (den neuen Ordner legt das Fenster bei Bedarf an).</summary>
-        async Task EnqueueMoveAsync(IJobWindowHost host, JobChange m)
+        /// <summary>
+        /// „Verschieben“: die Dateien des bisherigen Ordners als Auftrag in die Warteschlange (den neuen Ordner legt das Fenster bei Bedarf an).
+        /// Beim Ordner der Originale nehmen die verschobenen Originale ihren Vermerk (Originale.json) mit an den neuen Ort – nur die, die vorher
+        /// vermerkt waren (I1: nur sie laufen ab); gilt ab dem Verschieben.
+        /// </summary>
+        async Task EnqueueMoveAsync(IJobWindowHost host, JobChange m, InboxJob job, InboxJob? before)
         {
             IFileSystem fs = host.Platform.Fs;
             string from = m.OldDir!, to = m.NewDir!;
+            bool originals = before != null && fs.NameComparer.Equals(FsPath.Normalize(from), FsPath.Normalize(before.OriginalsPath()));
             try
             {
-                IReadOnlyList<string> files = await Task.Run(() =>
+                string jobDir = host.Jobs.DirOf(job.Name);
+                (IReadOnlyList<string> files, IReadOnlyCollection<string> recorded) = await Task.Run(() =>
                 {
                     EnsureDir(fs, to);
-                    return JobChanges.FilesIn(fs, from);
+                    IReadOnlyList<string> list = JobChanges.FilesIn(fs, from);
+                    return (list, originals ? ExpiredOriginals.Recorded(fs, jobDir, list) : (IReadOnlyCollection<string>)[]);
                 });
-                if (files.Count > 0) host.EnqueueMove(files, to);
+                if (files.Count == 0) return;
+                Action<IReadOnlyList<(string From, string To)>>? moved = recorded.Count == 0 ? null : pairs =>
+                {
+                    try { ExpiredOriginals.RecordMoved(fs, jobDir, recorded, pairs, DateTime.UtcNow); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        // ohne Vermerk laufen die verschobenen Originale nicht ab – die sichere Richtung
+                        System.Diagnostics.Trace.TraceWarning(@"JobWindow: Originale nicht vermerkt: " + e.GetType().Name);
+                    }
+                };
+                host.EnqueueMove(files, to, moved);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 ShowStatus(L.F("Die Dateien aus „{0}“ ließen sich nicht verschieben: {1} – sie liegen noch dort.", from, e.Message), error: true);
             }

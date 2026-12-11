@@ -335,6 +335,10 @@ namespace Aitri.Tests
             jw.ArchiveBox.Text = @"x:\Archiv";
             jw.ErrorBox.Text = @"X:\Fehler";
             Click(jw.SaveButton);
+            // I1: der Eingang ist (hier) nicht erreichbar – ob dort schon Dateien liegen, ließ sich nicht prüfen: gefragt, Standard „Zurück“
+            ConfirmDialog question = WaitForConfirm(w, "Ob im Eingang „" + @"\\nas\freigabe\Scans" + "“ schon Dateien liegen, ließ sich nicht prüfen");
+            Assert.True(question.FindControl<Button>("NoButton")!.IsDefault);
+            Answer(question, yes: true);
             Pump.Until(() => jw.Idle && Store().Get("Netz") != null);
             InboxJob saved = Load("Netz");
             Assert.Equal(@"\\nas\freigabe\Scans", saved.InputDir);
@@ -918,6 +922,76 @@ namespace Aitri.Tests
             Assert.Equal(inner, saved.InputDir);
             Assert.Null(saved.Legacy.Input);
             Assert.Contains(rt.Services.Queue!.Jobs, j => j is MoveJob);
+            w.Close();
+        }
+
+        /// <summary>
+        /// I1: Liegen im Eingang eines neuen Jobs schon Dateien (z. B. der Desktop als Eingang), fragt das Speichern vorher – mit Zahl und Folge
+        /// (Nicht-PDFs in den Fehlerordner, Originale später in den Papierkorb). Standard ist „Zurück“: nichts gespeichert. Erst „Speichern“
+        /// legt den Job an. Gezählt wird im Hintergrund.
+        /// </summary>
+        [AvaloniaFact]
+        public void NewJob_InputWithFiles_AskedFirst_DefaultBack()
+        {
+            var (w, _) = Open(new FakePlatform());
+            var (jw, _) = Edit(w, null);
+            jw.NameBox.Text = "Belege";
+            string input = _env.Folder("Desktop", "Brief.docx", "Rechnung.pdf");
+            jw.InputBox.Text = input;
+            jw.ArchiveBox.Text = _env.Folder("Archiv");
+            string start = L.F("Im Eingang „{0}“ liegen schon {1}.", input, Format.Counts(2, 0));
+
+            Click(jw.SaveButton);
+            ConfirmDialog q = WaitForConfirm(w, start);
+            Assert.Contains(L.T("Nicht-PDFs kommen in den Fehlerordner"), q.Message);
+            Button no = q.FindControl<Button>("NoButton")!;
+            Assert.True(no.IsDefault);
+            Assert.Equal(L.T("_Zurück"), no.Content);
+            Assert.Equal(L.T("_Speichern"), q.FindControl<Button>("YesButton")!.Content);
+            Answer(q, yes: false);
+            Pump.Until(() => jw.Idle);
+            Assert.Equal(L.T("Nicht gespeichert."), jw.StatusMessage);
+            Assert.Empty(Store().All());
+
+            Click(jw.SaveButton);
+            Answer(WaitForConfirm(w, start), yes: true);
+            Pump.Until(() => jw.Idle && Store().Get("Belege") != null);
+            Assert.Equal(input, Load("Belege").InputDir);
+            w.Close();
+        }
+
+        /// <summary>
+        /// I1: „Verschieben“ beim Wechsel des Ordners der Originale vermerkt die verschobenen Originale an ihrem neuen Ort (Originale.json) – nur
+        /// die, die der Eingang dorthin gebracht und vermerkt hatte; eine fremde Datei bleibt ohne Vermerk (sie läuft nie ab).
+        /// </summary>
+        [AvaloniaFact]
+        public void OriginalsFolderMoved_RecordedOriginalsRecordedAtNewPlace()
+        {
+            var platform = new FakePlatform();
+            InboxJob job = SaveJob("Belege");
+            string old = Directory.CreateDirectory(Path.Combine(job.InputDir, InboxJob.OriginalsFolder)).FullName;
+            string mine = Path.Combine(old, "Scan1.pdf"), foreign = Path.Combine(old, "Fremd.pdf");
+            File.WriteAllText(mine, "%PDF-1.4");
+            File.WriteAllText(foreign, "%PDF-1.4 fremd");
+            string ledger = Path.Combine(JobDir("Belege"), "Originale.json");
+            Directory.CreateDirectory(JobDir("Belege"));
+            File.WriteAllText(ledger, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, DateTime> { [mine] = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc) }));
+            string neu = _env.Folder("Neue Originale");
+            var (w, _) = Open(platform);
+            var (jw, _) = Edit(w, Load("Belege"));
+            jw.OriginalsBox.Text = neu;
+
+            Click(jw.SaveButton);
+            Answer(WaitForConfirm(w, L.F("Im {0} „{1}“ liegen noch {2}.", L.T("bisherigen Ordner der Originale"), old, Format.Counts(2, 0))), yes: true);
+            Answer(WaitForConfirm(w, Summary), yes: true);
+            string moved = Path.Combine(neu, "Scan1.pdf");
+            Dictionary<string, DateTime> Recorded()
+                => new(System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(ledger))!, StringComparer.OrdinalIgnoreCase);
+            Pump.Until(() => jw.Idle && File.Exists(moved) && File.Exists(Path.Combine(neu, "Fremd.pdf")) && Recorded().ContainsKey(moved));
+            Dictionary<string, DateTime> since = Recorded();
+            Assert.False(since.ContainsKey(Path.Combine(neu, "Fremd.pdf")));
+            Assert.False(since.ContainsKey(mine));
+            Assert.Equal(neu, Load("Belege").OriginalsDir);
             w.Close();
         }
 
