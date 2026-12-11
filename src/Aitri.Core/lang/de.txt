@@ -1173,3 +1173,7 @@
 1200	Der Tab ist nicht mehr aktiv.
 1201	{0} · {1} von {2} sichtbar
 1202	Filter aufheben (Esc)
+1203	mark
+1204	Akzentfarbe mit Häkchen
+1205	Rot mit Häkchen
+1206	_Markierung

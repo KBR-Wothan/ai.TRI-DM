@@ -12,7 +12,8 @@ namespace Aitri.Controls
     // Zeichnen der Dateiliste: nur die sichtbaren Zeilen; Textlayouts je Zeile zwischengespeichert (siehe RowLayouts).
     public sealed partial class FileListControl
     {
-        const double CellPadding = 6, IconSize = 16, IconGap = 4;
+        // Häkchen-Spalte links in der Namensspalte (vor dem Symbol): immer reserviert, damit Namen beim Markieren nicht springen
+        const double CellPadding = 6, IconSize = 16, IconGap = 4, CheckWidth = 14;
 
         /// <summary>Die Textlayouts einer Zeile (je Spalte eins, null bei leerer Zelle) und wofür sie gebaut wurden.</summary>
         sealed class RowLayouts
@@ -21,13 +22,15 @@ namespace Aitri.Controls
             public bool Marked;
             public int Version = -1;
             public int Frame;
+            public IBrush? Fg;
             public TextLayout?[] Cells = [];
         }
 
-        static Geometry? s_folder, s_file, s_parent;
+        static Geometry? s_folder, s_file, s_parent, s_check;
 
         static Geometry FolderGeometry => s_folder ??= Geometry.Parse("M1.5,3.5 L6,3.5 L7.5,5 L14.5,5 L14.5,13.5 L1.5,13.5 Z");
         static Geometry FileGeometry => s_file ??= Geometry.Parse("M3.5,1.5 L9.5,1.5 L12.5,4.5 L12.5,14.5 L3.5,14.5 Z M9.5,1.5 L9.5,4.5 L12.5,4.5");
+        static Geometry CheckGeometry => s_check ??= Geometry.Parse("M3,7.5 L6,10.5 L11,4.5");
         static Geometry ParentGeometry => s_parent ??= Geometry.Parse("M8,2 L13,7.5 L9.5,7.5 L9.5,14 L6.5,14 L6.5,7.5 L3,7.5 Z");
 
         readonly Dictionary<FileItem, RowLayouts> _rows = new();
@@ -39,7 +42,9 @@ namespace Aitri.Controls
         bool _splitExt;
         bool _styleReady;
         Typeface _typeface, _markedTypeface;
-        IPen? _cursorPen, _inactivePen, _iconPen;
+        IPen? _cursorPen, _inactivePen, _iconPen, _checkPen;
+        IBrush? _markBackground;
+        bool _markOverlay;           // Akzentdarstellung: der Zeilengrund ist durchscheinend und kommt über den Cursorgrund
         CultureInfo _culture = CultureInfo.InvariantCulture;
 
         /// <summary>Wie oft gezeichnet wurde, und beim letzten Mal: Zeilen, neutrale Symbole, geladene Symbole (für Tests).</summary>
@@ -47,6 +52,14 @@ namespace Aitri.Controls
         internal int RowsRendered { get; private set; }
         internal int NeutralIconsRendered { get; private set; }
         internal int BitmapIconsRendered { get; private set; }
+        /// <summary>Beim letzten Zeichnen: gezeichnete Häkchen und ihr Pinsel (für Tests).</summary>
+        internal int ChecksRendered { get; private set; }
+        internal IBrush? LastCheckBrush { get; private set; }
+        /// <summary>Nur für Tests: wird gesetzt, dann hält das Zeichnen je Zeile die x-Stelle des Namenstexts fest.</summary>
+        internal Dictionary<FileItem, double>? NameTextX;
+
+        /// <summary>Pinsel des Textes der Zeile, wie zuletzt gebaut (null, wenn sie nicht gezeichnet wurde; für Tests).</summary>
+        internal IBrush? RowTextBrush(FileItem item) => _rows.TryGetValue(item, out RowLayouts? r) ? r.Fg : null;
 
         /// <summary>Sprache oder Kultur haben sich geändert: alle Texte neu aufbauen.</summary>
         public void InvalidateTexts()
@@ -69,7 +82,7 @@ namespace Aitri.Controls
         {
             RenderCount++;
             _frame++;
-            int rows = 0, neutral = 0, bitmaps = 0;
+            int rows = 0, neutral = 0, bitmaps = 0, checks = 0;
             DirectoryView? view = _view;
             Size size = Bounds.Size;
             // durchsichtiger Grund: die ganze Fläche nimmt Mausereignisse an, auch zwischen und unter den Zeilen
@@ -91,13 +104,31 @@ namespace Aitri.Controls
                 {
                     FileItem item = view.Visible[i];
                     double y = (i - top) * rh;
-                    if (item.Marked && MarkedBackground is { } markedBg) ctx.FillRectangle(markedBg, new Rect(0, y, size.Width, rh));
+                    // Reihenfolge: rot = Zeilengrund, dann Cursor darüber (wie bisher). Akzent = Cursorgrund, dann der durchscheinende
+                    // Zeilengrund, zuletzt der Cursorrahmen: Markierung und Cursor bleiben beide zu erkennen. Text und Häkchen zuletzt.
+                    var row = new Rect(0, y, size.Width, rh);
+                    bool tint = item.Marked && _markBackground != null;
+                    if (tint && !_markOverlay) ctx.FillRectangle(_markBackground!, row);
                     if (i == cursor)
                     {
                         var frame = new Rect(0.5, y + 0.5, Math.Max(0, size.Width - 1), Math.Max(0, rh - 1));
-                        if (active) ctx.DrawRectangle(CursorBackground, _cursorPen, frame);
-                        else ctx.DrawRectangle(null, _inactivePen, frame);
+                        if (active)
+                        {
+                            bool over = tint && _markOverlay;
+                            ctx.DrawRectangle(CursorBackground, over ? null : _cursorPen, frame);
+                            if (over)
+                            {
+                                ctx.FillRectangle(_markBackground!, row);
+                                ctx.DrawRectangle(null, _cursorPen, frame);
+                            }
+                        }
+                        else
+                        {
+                            if (tint && _markOverlay) ctx.FillRectangle(_markBackground!, row);
+                            ctx.DrawRectangle(null, _inactivePen, frame);
+                        }
                     }
+                    else if (tint && _markOverlay) ctx.FillRectangle(_markBackground!, row);
 
                     RowLayouts cells = LayoutsFor(item);
                     for (int c = 0; c < _slots.Length; c++)
@@ -107,6 +138,14 @@ namespace Aitri.Controls
                         if (slot.Id == FileColumns.Name)
                         {
                             double iy = y + (rh - IconSize) / 2;
+                            if (item.Marked && _checkPen != null)
+                            {
+                                DrawGlyph(ctx, CheckGeometry, null, _checkPen, x, y + (rh - CheckWidth) / 2);
+                                checks++;
+                                LastCheckBrush = _checkPen.Brush;
+                            }
+                            x += CheckWidth;
+                            if (NameTextX != null) NameTextX[item] = x + IconSize + IconGap;
                             if (item.IsParent) DrawGlyph(ctx, ParentGeometry, MutedForeground, null, x, iy);
                             else if (folder != null && icons?.Get(folder, item, pixels) is { } image)
                             {
@@ -127,6 +166,7 @@ namespace Aitri.Controls
                 }
                 Prune();
             }
+            ChecksRendered = checks;
             RowsRendered = rows;
             NeutralIconsRendered = neutral;
             BitmapIconsRendered = bitmaps;
@@ -150,6 +190,11 @@ namespace Aitri.Controls
             _inactivePen = InactiveCursorBrush is { } ib ? new Pen(ib, 1) : null;
             _iconPen = MutedForeground is { } mf ? new Pen(mf, 1) : null;
             _culture = FileColumns.Culture;
+            bool accent = MarkStyle == MarkStyle.Accent;
+            _markOverlay = accent;
+            _markBackground = accent ? MarkAccentBackground : MarkedBackground;
+            IBrush? check = accent ? MarkAccentForeground : MarkedForeground;
+            _checkPen = check != null ? new Pen(check, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round) : null;
         }
 
         void EnsureSlots(double width)
@@ -180,7 +225,9 @@ namespace Aitri.Controls
             r.Marked = item.Marked;
             r.Version = _layoutVersion;
             if (r.Cells.Length != _slots.Length) r.Cells = new TextLayout?[_slots.Length];
-            IBrush? fg = item.Marked ? MarkedForeground : Foreground;
+            // Akzent: Schrift bleibt in der normalen Farbe (halbfett), nur das Häkchen und der Grund tragen die Akzentfarbe
+            IBrush? fg = item.Marked && MarkStyle == MarkStyle.Red ? MarkedForeground : Foreground;
+            r.Fg = fg;
             Typeface face = item.Marked ? _markedTypeface : _typeface;
             double fontSize = FontSize;
             for (int c = 0; c < _slots.Length; c++)
@@ -192,7 +239,7 @@ namespace Aitri.Controls
                     r.Cells[c] = null;
                     continue;
                 }
-                double max = Math.Max(1, slot.Width - 2 * CellPadding - (slot.Id == FileColumns.Name ? IconSize + IconGap : 0));
+                double max = Math.Max(1, slot.Width - 2 * CellPadding - (slot.Id == FileColumns.Name ? CheckWidth + IconSize + IconGap : 0));
                 r.Cells[c] = new TextLayout(text, face, fontSize, fg,
                     textAlignment: FileColumns.IsRightAligned(slot.Id) ? TextAlignment.Right : TextAlignment.Left,
                     textWrapping: TextWrapping.NoWrap, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: max);

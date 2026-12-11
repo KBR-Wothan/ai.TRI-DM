@@ -11,6 +11,8 @@
     <Setter Property="MutedForeground" Value="{DynamicResource AitriMutedForeground}" />
     <Setter Property="MarkedForeground" Value="{DynamicResource AitriMarkedForeground}" />
     <Setter Property="MarkedBackground" Value="{DynamicResource AitriMarkedBackground}" />
+    <Setter Property="MarkAccentForeground" Value="{DynamicResource AitriMarkAccentForeground}" />
+    <Setter Property="MarkAccentBackground" Value="{DynamicResource AitriMarkAccentBackground}" />
     <Setter Property="CursorBackground" Value="{DynamicResource AitriCursorBackground}" />
     <Setter Property="CursorBorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
     <Setter Property="InactiveCursorBrush" Value="{DynamicResource AitriInactiveCursorBrush}" />

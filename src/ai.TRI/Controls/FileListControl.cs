@@ -40,6 +40,12 @@ namespace Aitri.Controls
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkedForeground), Brushes.Red);
         public static readonly StyledProperty<IBrush?> MarkedBackgroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkedBackground));
+        public static readonly StyledProperty<IBrush?> MarkAccentForegroundProperty =
+            AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkAccentForeground), Brushes.SteelBlue);
+        public static readonly StyledProperty<IBrush?> MarkAccentBackgroundProperty =
+            AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkAccentBackground));
+        public static readonly StyledProperty<MarkStyle> MarkStyleProperty =
+            AvaloniaProperty.Register<FileListControl, MarkStyle>(nameof(MarkStyle), MarkStyle.Accent);
         public static readonly StyledProperty<IBrush?> CursorBackgroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(CursorBackground), Brushes.LightSteelBlue);
         public static readonly StyledProperty<IBrush?> CursorBorderBrushProperty =
@@ -135,6 +141,11 @@ namespace Aitri.Controls
         public IBrush? MutedForeground { get => GetValue(MutedForegroundProperty); set => SetValue(MutedForegroundProperty, value); }
         public IBrush? MarkedForeground { get => GetValue(MarkedForegroundProperty); set => SetValue(MarkedForegroundProperty, value); }
         public IBrush? MarkedBackground { get => GetValue(MarkedBackgroundProperty); set => SetValue(MarkedBackgroundProperty, value); }
+        /// <summary>Häkchen und Zeilengrund einer markierten Zeile in der Akzentdarstellung (der Grund ist durchscheinend: Cursor und Panelgrund bleiben darunter zu sehen).</summary>
+        public IBrush? MarkAccentForeground { get => GetValue(MarkAccentForegroundProperty); set => SetValue(MarkAccentForegroundProperty, value); }
+        public IBrush? MarkAccentBackground { get => GetValue(MarkAccentBackgroundProperty); set => SetValue(MarkAccentBackgroundProperty, value); }
+        /// <summary>Akzentfarbe mit Häkchen (Vorgabe) oder rote Schrift mit Häkchen (<see cref="AppSettings.Mark"/>).</summary>
+        public MarkStyle MarkStyle { get => GetValue(MarkStyleProperty); set => SetValue(MarkStyleProperty, value); }
         public IBrush? CursorBackground { get => GetValue(CursorBackgroundProperty); set => SetValue(CursorBackgroundProperty, value); }
         public IBrush? CursorBorderBrush { get => GetValue(CursorBorderBrushProperty); set => SetValue(CursorBorderBrushProperty, value); }
         public IBrush? InactiveCursorBrush { get => GetValue(InactiveCursorBrushProperty); set => SetValue(InactiveCursorBrushProperty, value); }
@@ -327,6 +338,7 @@ namespace Aitri.Controls
             AvaloniaProperty p = change.Property;
             if (p == FontFamilyProperty || p == FontSizeProperty || p == CompactProperty || p == ForegroundProperty
                 || p == MutedForegroundProperty || p == MarkedForegroundProperty || p == MarkedBackgroundProperty
+                || p == MarkAccentForegroundProperty || p == MarkAccentBackgroundProperty || p == MarkStyleProperty
                 || p == CursorBackgroundProperty || p == CursorBorderBrushProperty || p == InactiveCursorBrushProperty
                 || p == FolderIconBrushProperty)
             {
