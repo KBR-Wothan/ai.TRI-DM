@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using System.Text;
 using Xunit;
 using static Aitri.Pdf.Tests.TestPdfs;
@@ -126,6 +128,47 @@ namespace Aitri.Pdf.Tests
             Assert.True(c.RightsProtected);
             // mit Benutzerkennwort: PDFium verlangt es, also kennwortgeschützt
             Assert.Equal(PdfVerdict.Password, Check(DirectEncrypt("geheim")).Verdict);
+        }
+
+        /// <summary>
+        /// Viele Stellen „trailer“ (Angriff auf die Laufzeit der Durchsicht): linear gelesen; über der Grenze nicht geprüft, also abgelehnt.
+        /// Am Dateiende (ohne „startxref“ danach) oder mitten in einer lesbaren Datei; die Zeitgrenze ist großzügig (sonst Minuten).
+        /// </summary>
+        [Theory]
+        [InlineData("trailer\n", false)]
+        [InlineData("trailer<<>>\n", false)]
+        [InlineData("trailer\n", true)]
+        [InlineData("trailer<<>>\n", true)]
+        public void TrailerFlood_LinearTime_FailsClosed(string unit, bool inside)
+        {
+            byte[] pdf = inside ? TrailerFloodInside(unit, 20 << 20) : [.. Text(1), .. Repeated(unit, 20 << 20)];
+            var sw = Stopwatch.StartNew();
+
+            PdfRawScan raw = PdfRawScan.Run(pdf, _ => null);
+            TimeSpan rawTime = sw.Elapsed;
+            PdfCheck c = Check(pdf);
+
+            sw.Stop();
+            Assert.Contains("trailer", raw.Exceeded);
+            Assert.True(rawTime < TimeSpan.FromSeconds(10), $"Durchsicht {rawTime.TotalSeconds:F1} s");
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(20), $"Prüfung {sw.Elapsed.TotalSeconds:F1} s");
+            Assert.NotEqual(PdfVerdict.Ok, c.Verdict);
+            if (inside) Assert.Equal(new PdfCheck(PdfVerdict.ActiveContent, "Inhalte, die sich nicht prüfen lassen (trailer)", 1, false, false, false, null), c);
+        }
+
+        [Fact]
+        public void ManyTrailersBelowLimit_LinearTime_Ok()
+        {
+            // knapp unter der Grenze, je Stelle 2 KB ohne „startxref“: alle gelesen, in linearer Zeit, nichts Aktives
+            byte[] pdf = TrailerFloodInside("trailer\n" + new string(' ', 2040), 18 << 20);
+            var sw = Stopwatch.StartNew();
+
+            PdfRawScan raw = PdfRawScan.Run(pdf, _ => null);
+
+            sw.Stop();
+            Assert.Empty(raw.Exceeded);
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), $"Durchsicht {sw.Elapsed.TotalSeconds:F1} s");
+            AssertOk(Check(pdf));
         }
 
         // ---------- Formulare, Aktionen, Anmerkungen ----------
