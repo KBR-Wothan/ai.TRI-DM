@@ -19,7 +19,7 @@ namespace Aitri.Dialogs
     /// Kopier-/Verschiebedialog (F5/F6): zuerst die Quelle (Namen der Quellen, bis zu fünf, und ihr Ordner; aus der Auswahl, B3), dann „{n} markierte Elemente ({Größe}) nach:“ (ein Eintrag: sein Name), darunter das Ziel – vorbelegt mit dem
     /// Vorschlag (Ordner des anderen Panels), bearbeitbar, mit Ordnervorschlägen (↓/↑ wählen, Tab übernimmt; gelesen nie auf dem UI-Thread,
     /// erst wenn das Tippen ruht) – und die Kästchen Prüfsumme, Zeiten, Attribute, Nur neuere überschreiben (vorbelegt aus dem Vorschlag).
-    /// „In Warteschlange“ (Enter) oder „Sofort parallel“ (Alt+S) liefern die geänderte <see cref="CopyRequest"/>, Esc null. Die Größe wird
+    /// „Kopieren“ bzw. „Verschieben“ (Enter, in die Warteschlange) oder „Sofort starten“ (Alt+S, sofort und parallel) liefern die geänderte <see cref="CopyRequest"/>, Esc null. Die Größe wird
     /// im Hintergrund gezählt und nachgetragen; Enter wartet nicht darauf. Relative Ziele gelten vom Ordner der Quellen aus.
     /// </summary>
     public partial class CopyDialog : Overlay
@@ -72,6 +72,10 @@ namespace Aitri.Dialogs
             string heading = proposal.Move ? L.T("Verschieben") : L.T("Kopieren");
             HeadingText.Text = heading;
             AutomationProperties.SetName(this, heading);
+            QueueButton.Content = proposal.Move ? L.T("_Verschieben") : L.T("_Kopieren");
+            ExplainBlock.Text = proposal.Move
+                ? L.T("Verschieben reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.")
+                : L.T("Kopieren reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.");
             _what = proposal.Sources.Count == 1 ? Format.Shorten(FsPath.Name(proposal.Sources[0])) : "";
             ShowSource(proposal.Sources);
             ShowSummary();
@@ -88,6 +92,7 @@ namespace Aitri.Dialogs
         internal TextBox TargetBox => Target;
         internal string SummaryText => Summary.Text ?? "";
         internal string SourceText => SourceBlock.Text ?? "";
+        internal string HelpText => ExplainBlock.Text ?? "";
         internal CheckBox VerifyBox => Verify;
         internal CheckBox KeepTimesBox => KeepTimes;
         internal CheckBox KeepAttributesBox => KeepAttributes;

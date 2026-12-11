@@ -6,8 +6,11 @@ using System.Linq;
 
 namespace Aitri.Controls
 {
-    /// <summary>Eine Spalte an ihrem Platz: linker Rand und Breite (geräteunabhängige Einheiten).</summary>
-    public readonly record struct ColumnSlot(string Id, double X, double Width);
+    /// <summary>
+    /// Eine Spalte an ihrem Platz: linker Rand und Breite (geräteunabhängige Einheiten). <paramref name="Compact"/>: die schmale Stufe
+    /// des Layouts (Datum kurz, Größe schmaler), siehe <see cref="FileColumns.Layout"/>.
+    /// </summary>
+    public readonly record struct ColumnSlot(string Id, double X, double Width, bool Compact = false);
 
     /// <summary>
     /// Die Spalten der Dateiliste, gemeinsam für beide Panels und ihre Spaltenköpfe: welche gezeigt werden
@@ -25,6 +28,15 @@ namespace Aitri.Controls
         /// <summary>Rechts frei für die Bildlaufleiste der Liste; Kopf und Liste rechnen gleich, damit die Spalten übereinander stehen.</summary>
         public const double ScrollBarReserve = 14;
         public const double MinNameWidth = 80, MinWidth = 24, MaxWidth = 1000;
+
+        /// <summary>Breite des Namens, ab der das Layout nichts mehr verdichtet oder weglässt (schließt Häkchen und Symbol ein).</summary>
+        public const double NameComfortWidth = 160;
+
+        /// <summary>Schmale Stufe: Breite der Datumsspalten (Kurzdatum) und Höchstbreite der Größenspalte.</summary>
+        public const double CompactDateWidth = 76, CompactSizeWidth = 64;
+
+        /// <summary>Reihenfolge, in der Spalten bei Platzmangel wegfallen: zuerst Attribute, zuletzt Geändert.</summary>
+        public static readonly IReadOnlyList<string> HideOrder = [Attributes, Created, Ext, Size, Modified];
 
         static readonly Dictionary<string, double> Defaults = new()
         {
@@ -81,24 +93,59 @@ namespace Aitri.Controls
             Bump();
         }
 
-        /// <summary>Spalten von links nach rechts für eine Gesamtbreite (abzüglich des Platzes der Bildlaufleiste).</summary>
+        /// <summary>
+        /// Spalten von links nach rechts für eine Gesamtbreite (abzüglich des Platzes der Bildlaufleiste). Der Name hat Vorrang:
+        /// reicht der Platz nicht für <see cref="NameComfortWidth"/>, werden zuerst Datum und Größe schmaler (<see cref="ColumnSlot.Compact"/>),
+        /// dann Spalten in <see cref="HideOrder"/> weggelassen (sie fehlen im Ergebnis); der Name bekommt den Rest, mindestens
+        /// <see cref="MinNameWidth"/>. Gespeicherte Breiten und die Auswahl bleiben unverändert.
+        /// </summary>
         public ColumnSlot[] Layout(double totalWidth)
         {
             double avail = Math.Max(0, totalWidth - ScrollBarReserve);
-            double fixedSum = 0;
-            foreach (string id in _visible)
-                if (id != Name) fixedSum += WidthOf(id);
-            double nameWidth = Math.Max(MinNameWidth, avail - fixedSum);
-            var slots = new ColumnSlot[_visible.Length];
-            double x = 0;
-            for (int i = 0; i < _visible.Length; i++)
+            var shown = new List<string>(_visible);
+            bool compact = false;
+            if (avail - FixedSum(shown, false) < NameComfortWidth)
             {
-                string id = _visible[i];
-                double w = id == Name ? nameWidth : WidthOf(id);
-                slots[i] = new ColumnSlot(id, x, w);
+                compact = true;
+                foreach (string id in HideOrder)
+                {
+                    if (avail - FixedSum(shown, true) >= NameComfortWidth) break;
+                    shown.Remove(id);
+                }
+            }
+            double nameWidth = Math.Max(MinNameWidth, avail - FixedSum(shown, compact));
+            var slots = new ColumnSlot[shown.Count];
+            double x = 0;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                string id = shown[i];
+                double w = id == Name ? nameWidth : SlotWidth(id, compact);
+                slots[i] = new ColumnSlot(id, x, w, compact && IsCompactable(id));
                 x += w;
             }
             return slots;
+        }
+
+        static bool IsCompactable(string id) => id == Size || id == Modified || id == Created;
+
+        double SlotWidth(string id, bool compact)
+        {
+            double w = WidthOf(id);
+            if (!compact) return w;
+            return id switch
+            {
+                Modified or Created => CompactDateWidth,
+                Size => Math.Min(w, CompactSizeWidth),
+                _ => w,
+            };
+        }
+
+        double FixedSum(List<string> shown, bool compact)
+        {
+            double sum = 0;
+            foreach (string id in shown)
+                if (id != Name) sum += SlotWidth(id, compact);
+            return sum;
         }
 
         void Bump()
@@ -148,9 +195,10 @@ namespace Aitri.Controls
 
         /// <summary>
         /// Text einer Zelle. Ordner zeigen "&lt;Ordner&gt;" als Größe, ".." nur seinen Namen. <paramref name="splitExt"/> (die Spalte
-        /// "ext" wird gezeigt): der Name einer Datei steht ohne ihre Endung da (Commander-Gewohnheit).
+        /// "ext" ist tatsächlich gelegt): der Name einer Datei steht ohne ihre Endung da (Commander-Gewohnheit). <paramref name="compact"/>:
+        /// Datumsangaben kurz (<see cref="Format.ShortDate"/>).
         /// </summary>
-        public static string CellText(FileItem item, string id, CultureInfo c, bool splitExt)
+        public static string CellText(FileItem item, string id, CultureInfo c, bool splitExt, bool compact = false)
         {
             if (item.IsParent) return id == Name ? ".." : "";
             FileEntry e = item.Entry;
@@ -159,8 +207,8 @@ namespace Aitri.Controls
                 Name => splitExt && item.Ext.Length > 0 ? e.Name.Substring(0, e.Name.Length - item.Ext.Length - 1) : e.Name,
                 Ext => item.Ext,
                 Size => e.IsDir ? L.T("<Ordner>") : Format.Size(e.Size, c),
-                Modified => Format.Date(e.ModifiedUtc, c),
-                Created => Format.Date(e.CreatedUtc, c),
+                Modified => compact ? Format.ShortDate(e.ModifiedUtc, c) : Format.Date(e.ModifiedUtc, c),
+                Created => compact ? Format.ShortDate(e.CreatedUtc, c) : Format.Date(e.CreatedUtc, c),
                 Attributes => AttributeText(e.Attributes),
                 _ => "",
             };

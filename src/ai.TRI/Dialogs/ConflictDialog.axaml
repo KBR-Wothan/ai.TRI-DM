@@ -24,14 +24,14 @@
       <TextBlock x:Name="Warning" Classes="warning" TextWrapping="Wrap" Text="{l:Tr 'Überschreiben lässt sich nicht rückgängig machen.'}" />
       <CheckBox x:Name="ForAll" Content="{l:Tr 'Für _alle weiteren dieses Auftrags'}" />
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-        <Button x:Name="RenameButtonCtl" MinWidth="120" Content="{l:Tr 'Umbenennen (_R)'}" />
+        <Button x:Name="RenameButtonCtl" MinWidth="120" Content="{l:Tr '_Umbenennen'}" />
         <TextBox x:Name="NewName" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Neuer Name'}" />
       </Grid>
       <TextBlock x:Name="NameError" Classes="error" TextWrapping="Wrap" IsVisible="False" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="OverwriteButtonCtl" MinWidth="120" Content="{l:Tr 'Überschreiben (_O)'}" />
+        <Button x:Name="OverwriteButtonCtl" Classes="danger" MinWidth="120" Content="{l:Tr 'Ü_berschreiben'}" />
         <Button x:Name="NewerButtonCtl" MinWidth="120" Content="{l:Tr '_Nur wenn neuer'}" />
-        <Button x:Name="SkipButtonCtl" MinWidth="120" IsDefault="True" Content="{l:Tr 'Über_springen'}" />
+        <Button x:Name="SkipButtonCtl" Classes="accent" MinWidth="120" IsDefault="True" Content="{l:Tr 'Über_springen'}" />
       </StackPanel>
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Eingabe: überspringen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)'}" />

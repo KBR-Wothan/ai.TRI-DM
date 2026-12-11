@@ -351,6 +351,44 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Eine abgewählte Zeile (Leertaste, nur bei Namen aus dem Inhalt) zählt als ungespeicherte Änderung: ein Klick neben den Dialog
+        /// schließt ihn nicht, der Hinweis erscheint. Wieder angewählt ist nichts mehr zu verlieren, und der Klick daneben schließt.
+        /// </summary>
+        [AvaloniaFact]
+        public void ContentMode_DeselectedRow_CountsAsUnsavedChange()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "a.pdf", "b.pdf");
+            var (w, rt) = Open(env, new FakePlatform(), a, new FakeKiProvider(), new FakeDocuments());
+            Mark(rt, "a.pdf", "b.pdf");
+            var d = OpenContent(w);
+            Assert.False(d.HasUnsaved);
+            void ClickBeside()
+            {
+                Avalonia.Point at = Avalonia.VisualExtensions.TranslatePoint(Overlays(w), new Avalonia.Point(2, 2), w)!.Value;
+                w.MouseDown(at, MouseButton.Left);
+                w.MouseUp(at, MouseButton.Left);
+                Pump.Until(() => true);
+            }
+
+            SelectRow(d, 1);
+            Press(w, Key.Space, PhysicalKey.Space);
+            Pump.Until(() => d.PreviewCurrent && d.RowNotes[1] == "abgewählt – Name bleibt");
+            Assert.True(d.HasUnsaved);
+            ClickBeside();
+            Assert.False(d.IsClosed);
+            Assert.Equal("Ungespeicherte Änderungen – Esc verwirft sie.", w.FindControl<TextBlock>("MessageText")!.Text);
+
+            SelectRow(d, 1);
+            Press(w, Key.Space, PhysicalKey.Space);   // wieder angewählt
+            Pump.Until(() => d.PreviewCurrent && d.RowNotes[1] != "abgewählt – Name bleibt");
+            Assert.False(d.HasUnsaved);
+            ClickBeside();
+            Pump.Until(() => d.IsClosed);
+            w.Close();
+        }
+
         // ---- Ausführen ----
 
         [AvaloniaFact]
@@ -915,7 +953,7 @@ namespace Aitri.Tests
             string[] rename =
             {
                 "_Name [N]", "_Teilname [N1-3]", "_Endung [E]", "_Zähler [C]", "_Datum [D]", "Ze_it [T]", "Regulärer _Ausdruck", "_Groß/Klein beachten",
-                "_Beschreiben (KI)", "Regel ab_leiten (KI)", "_Vorlage", "Aus dem Inhalt (_KI)", "Ab_senderliste …", "Vorschläge _holen",
+                "_Beschreiben (KI)", "_Regel ableiten (KI)", "_Vorlage", "Aus dem Inhalt (_KI)", "Ab_senderliste …", "Vorschläge _holen",
             };
             string[] senders = { "_Hinzufügen", "Ä_ndern", "_Löschen", "_Importieren …", "_Exportieren …" };
             foreach (string lang in new[] { "de", "en" })

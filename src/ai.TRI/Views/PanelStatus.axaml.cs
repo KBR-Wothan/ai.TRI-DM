@@ -7,7 +7,7 @@ using Avalonia.Controls;
 namespace Aitri.Views
 {
     /// <summary>
-    /// Statuszeile eines Panels: Filter (Text und Kriterien, falls gesetzt), „{0} von {1} markiert, {2}“ (bzw. „Wird gelesen …“), freier Platz des
+    /// Statuszeile eines Panels: „{0} von {1} markiert, {2}“ (bzw. „Wird gelesen …“), freier Platz des
     /// Laufwerks; darüber bei Bedarf der Fehler des letzten Ladens und – wenn der Ordner nicht antwortet – der Hinweis mit „Weiter
     /// warten“ (blendet ihn für dieses Laden aus) und „Abbrechen“ (<see cref="CancelRequested"/>). Ist die Liste unvollständig
     /// (<see cref="PanelTab.Partial"/>, nicht während des Lesens), steht dort „Unvollständig – Strg+R lädt neu“ (Taste aus
@@ -71,15 +71,9 @@ namespace Aitri.Views
             PartialText.Text = !partial ? null
                 : RefreshKey?.Invoke() is { Length: > 0 } key ? L.F("Unvollständig – {0} lädt neu", key) : L.T("Unvollständig");
 
-            // Textfilter und Kriterienfilter zusammen, z. B. „Filter: re, *.pdf, ≥ 5 MB, ab 02.12.2026“
-            string? criteria = v.Criteria?.Describe(FileColumns.Culture);
-            string filter = v.Filter.Length > 0 && !string.IsNullOrEmpty(criteria) ? v.Filter + @", " + criteria
-                : v.Filter.Length > 0 ? v.Filter
-                : criteria ?? "";
-            FilterText.IsVisible = filter.Length > 0;
-            FilterText.Text = filter.Length > 0 ? L.F("Filter: {0}", filter) : null;
-
             if (loading) SummaryText.Text = L.T("Wird gelesen …");
+            else if (tab.State == LoadState.Failed) SummaryText.Text = "";   // Lesefehler: keine Auswahlsumme ("0 von 0 markiert"), die Fehlermeldung steht daneben
+            else if (v.AllCount == 0) SummaryText.Text = L.T("leer");
             else
             {
                 SelectionSummary s = v.Summary();

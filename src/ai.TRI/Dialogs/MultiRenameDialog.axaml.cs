@@ -130,6 +130,9 @@ namespace Aitri.Dialogs
             _ = Result.ContinueWith(_ => _closed.Cancel(), TaskScheduler.Default);   // Rechnen und Vorlagen enden mit dem Dialog
         }
 
+        /// <summary>Von Hand geänderte Namen oder abgewählte Zeilen gehen bei einem Klick daneben nicht verloren (die Regeln sind nur Einstellungen der Vorschau).</summary>
+        protected override bool HasUnsavedChanges => _overrides.Count > 0 || _excluded.Count > 0;
+
         /// <summary>So hoch bleibt der Regelteil mindestens, auch im sehr niedrigen Fenster.</summary>
         const double MinRuleHeight = 80;
 

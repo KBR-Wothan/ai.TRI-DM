@@ -12,7 +12,7 @@
       <TextBlock x:Name="ReasonBlock" Classes="error" TextWrapping="Wrap" />
       <TextBlock x:Name="LockedByBlock" TextWrapping="Wrap" IsVisible="False" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="RetryButton" MinWidth="110" IsDefault="True" Content="{l:Tr '_Wiederholen'}" />
+        <Button x:Name="RetryButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr '_Wiederholen'}" />
         <Button x:Name="SkipButton" MinWidth="110" Content="{l:Tr 'Über_springen'}" />
         <Button x:Name="SkipAllButton" MinWidth="110" Content="{l:Tr '_Alle überspringen'}" />
         <Button x:Name="AbortButton" MinWidth="110" Content="{l:Tr 'Auftrag a_bbrechen'}" />

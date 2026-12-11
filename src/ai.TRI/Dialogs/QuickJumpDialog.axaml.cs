@@ -25,6 +25,7 @@ namespace Aitri.Dialogs
         VisitStore _visits = new();
         Favorites _favorites = new();
         Func<DateTime> _now = () => DateTime.UtcNow;
+        string? _favoritesKey;
         IReadOnlyList<JumpHit> _hits = Array.Empty<JumpHit>();
         readonly List<TextBlock> _paths = new(), _stars = new();
 
@@ -39,8 +40,9 @@ namespace Aitri.Dialogs
             List.RowClicked += Choose;
         }
 
-        public QuickJumpDialog(VisitStore visits, Favorites favorites, Func<DateTime> nowUtc) : this()
+        public QuickJumpDialog(VisitStore visits, Favorites favorites, Func<DateTime> nowUtc, string? favoritesKey = null) : this()
         {
+            _favoritesKey = favoritesKey;
             _visits = visits;
             _favorites = favorites;
             _now = nowUtc;
@@ -64,7 +66,7 @@ namespace Aitri.Dialogs
             _paths.Clear();
             _stars.Clear();
             List.SetRows(_hits.Select(h => (Row(h, tokens), true)).ToList(), select);
-            NoMatch.Text = _visits.All.Count == 0 && _favorites.Items.Count == 0 ? L.T("Noch keine Ordner besucht") : L.T("Keine Treffer");
+            NoMatch.Text = _visits.All.Count == 0 && _favorites.Items.Count == 0 ? EmptyHint.QuickJumpEmpty(_favoritesKey) : L.T("Keine Treffer");
             NoMatch.IsVisible = _hits.Count == 0;
         }
 

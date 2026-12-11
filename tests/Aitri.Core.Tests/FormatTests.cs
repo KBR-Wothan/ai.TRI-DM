@@ -24,6 +24,14 @@ namespace Aitri.Core.Tests
         [Fact] public void Size_Negative_IsZero() => Assert.Equal("0 B", Format.Size(-5, De));
 
         [Fact]
+        public void Format_ShortDate_DeAndEn()
+        {
+            var utc = new DateTime(2026, 12, 9, 14, 2, 0, DateTimeKind.Local).ToUniversalTime();
+            Assert.Equal("09.12.26", Format.ShortDate(utc, De));
+            Assert.Equal("26-12-09", Format.ShortDate(utc, En));
+        }
+
+        [Fact]
         public void Date_German()
         {
             var utc = new DateTime(2026, 12, 9, 14, 2, 0, DateTimeKind.Local).ToUniversalTime();

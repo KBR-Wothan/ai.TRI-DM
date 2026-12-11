@@ -365,7 +365,6 @@
 369	*,Auto
 370	pickrow
 371	pickinfo
-372	Noch keine Ordner besucht
 373	Keine Treffer
 374	22,*,Auto
 375	Die Favoriten konnten nicht gespeichert werden: {0}
@@ -380,12 +379,10 @@
 384	Laufwerk wählen
 385	_Aktuellen Ordner hinzufügen
 386	_Entfernen
-387	Nach _oben
 388	Nach _unten
 389	_Name:
 390	_Pfad:
 391	_Taste:
-392	OK
 393	Muster
 394	Mehrere Muster mit ; trennen, z. B. *.pdf;*.docx. Eingabe: anwenden · Esc: abbrechen
 395	Teile des Ordnernamens tippen …
@@ -448,8 +445,6 @@
 457	Ziel:
 458	Überschreiben lässt sich nicht rückgängig machen.
 459	Für _alle weiteren dieses Auftrags
-460	Umbenennen (_R)
-461	Überschreiben (_O)
 462	_Nur wenn neuer
 463	Über_springen
 464	Eingabe: überspringen · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
@@ -459,9 +454,6 @@
 468	_Zeiten übernehmen
 469	_Attribute übernehmen
 470	Nur _neuere überschreiben
-471	In _Warteschlange
-472	_Sofort parallel
-473	Eingabe: in die Warteschlange · Alt+S: sofort parallel · ↓/Tab: Ordnervorschläge · Esc: abbrechen
 474	_Nicht mehr fragen
 475	_Wiederholen
 476	_Alle überspringen
@@ -547,7 +539,6 @@
 562	Sprache
 563	_Sprache der Oberfläche
 564	_Versteckte Dateien anzeigen
-565	_Rückfrage vor dem Löschen in den Papierkorb
 566	Vorgaben beim Kopieren und Verschieben
 567	Speicherort
 568	Einstellungsordner
@@ -706,9 +697,6 @@
 722	Vorlage:
 723	Gespeicherte Vorlagen
 724	Name der Vorlage
-725	Laden
-726	Speichern
-727	Löschen
 729	Zustand
 730	Vorschau
 731	Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen
@@ -781,7 +769,6 @@
 798	Betrachter je Dateityp (F3)
 799	Betrachter _hinzufügen
 800	Editoren je Dateityp (F4)
-801	_Editor hinzufügen
 802	Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.
 803	Dateiinhalt
 804	_Suchen:
@@ -893,13 +880,11 @@
 916	Schlüssel _entfernen
 917	_Verbindung testen
 918	Der Schlüssel wird nur geschützt für diesen Benutzer gespeichert und nie wieder angezeigt. Leer lassen: der gespeicherte bleibt.
-919	Übernehmen
 920	KI
 921	Der Einstellungsort ist nicht beschreibbar: die KI-Einstellungen lassen sich nur ansehen, Schlüssel werden nicht gespeichert.
 922	Noch kein Anbieter eingerichtet – ohne Anbieter bleiben alle KI-Funktionen ausgeblendet.
 923	Anbieter h_inzufügen …
 924	Anbieter _bearbeiten …
-925	Anbieter entfernen
 926	Funktionen mit KI: Anbieter, Modell, jedes Mal fragen
 927	Monats_limit (USD)
 928	kein Limit
@@ -965,7 +950,6 @@
 989	_Beschreiben (KI)
 990	Beschreibung des Suchmusters
 991	Was soll gesucht werden? z. B. Datum am Anfang des Namens – Eingabe: Muster erzeugen
-992	Regel ab_leiten (KI)
 993	Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet
 994	Beschreibung
 995	Welche Dateien? z. B. alle Rechnungen von 2024 – Eingabe: Muster erzeugen
@@ -1063,7 +1047,6 @@
 1087	Ä_ndern
 1088	_Löschen
 1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
-1090	Holen anhalten
 1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.
 1092	Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}
 1093	Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.
@@ -1171,628 +1154,675 @@
 1198	Menu
 1199	Der Eintrag ist nicht mehr da.
 1200	Der Tab ist nicht mehr aktiv.
-1201	Zeichen ersetzt
-1202	Der Ordner der Jobs ist nicht lesbar: {0}
-1203	Die Job-Datei {0} hat keinen gültigen Namen und wird nicht geladen.
-1204	Die Job-Datei {0} ist nicht lesbar: {1}
-1205	Die Job-Datei {0} ist beschädigt und wird nicht geladen: {1}
-1206	Die Job-Datei {0} hat dieselbe Kennung wie der Job „{1}“ und wird nicht geladen.
-1207	„{0}“ ist als Name eines Jobs nicht möglich.
-1208	Bitte einen Namen für den Job eingeben.
-1209	„{0}“ ist als Name eines Jobs nicht möglich – zum Beispiel „{1}“ ginge.
-1210	Es gibt schon einen Job „{0}“.
-1211	Diesen Job gibt es schon als „{0}“ – nichts gespeichert.
-1212	Der Job „{0}“ heißt inzwischen „{1}“ – nichts gespeichert.
-1213	Die Job-Datei {0} ist beschädigt und wird nicht überschrieben.
-1214	Unter „{0}“ liegt inzwischen ein anderer Job – nichts gespeichert.
-1215	Den Job „{0}“ gibt es nicht mehr – nichts umbenannt.
-1216	Der Job „{0}“ läuft gerade – umbenennen geht erst nach dem Lauf.
-1217	Der Ordner des Jobs „{0}“ ließ sich nicht umbenennen: {1}
-1218	die Endung ist nicht .pdf
-1219	Das Programm zur PDF-Prüfung ({0}) ist unvollständig: {1} fehlt.
-1220	{0} (höchstens {1})
-1221	Prüfung abgebrochen: braucht zu viel Speicher (über {0})
-1222	Prüfung abgebrochen: dauert zu lange (über {0} s)
-1223	Prüfung abgebrochen: das Prüfprogramm hat keine gültige Antwort gegeben
-1224	Das Programm zur PDF-Prüfung ({0}) lässt sich nicht starten: {1}
-1225	keine PDF-Kennung (%PDF-) in den ersten 1.024 Bytes
-1226	Öffnen nur mit Kennwort
-1227	lässt sich nicht öffnen: {0}
-1228	keine Seite
-1229	Seite {0} lässt sich nicht darstellen
-1230	Prüfung abgebrochen: {0}
-1231	{0} Seiten (höchstens {1})
-1232	JavaScript
-1233	Start-Aktion (/Launch)
-1234	automatische Aktion (/OpenAction oder /AA)
-1235	Multimedia- oder 3D-Inhalt ({0})
-1236	Inhalte, die sich nicht prüfen lassen ({0})
-1237	eingebettete Datei ohne Namen
-1238	eingebettete Datei {0} (keine lesbare Rechnungs-XML)
-1239	eingebettete Datei {0} (Rechnungs-XML über {1})
-1240	eingebettete Datei {0}
-1241	ohne Namen
-1242	und {0} weitere
-1243	{0} eingebettete Dateien: {1}
-1244	Das PDF-Hilfsprogramm ({0}) fehlt.
-1245	Das Programm zur Texterkennung (Tesseract) fehlt.
-1246	Für die Texterkennung (Tesseract) fehlen Sprachdaten: {0}
-1247	Tesseract hat Seite {0} nicht erkannt (Fehlercode {1})
-1248	Tesseract hat für Seite {0} kein Ergebnis geschrieben
-1249	Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: {0}
-1250	Tesseract braucht für Seite {0} zu viel Speicher (über {1})
-1251	Tesseract braucht für Seite {0} zu lange (über {1} s)
-1252	Texterkennung abgebrochen: {0}
-1253	Texterkennung nicht möglich: {0}
-1254	die neue PDF hat {0} statt {1} Seiten
-1255	Das PDF-Hilfsprogramm ({0}) lässt sich nicht starten: {1}
-1256	Das PDF-Hilfsprogramm ({0}) ist unvollständig: {1} fehlt.
-1257	das PDF-Hilfsprogramm meldet einen Fehler ({0})
-1258	das PDF-Hilfsprogramm braucht zu viel Speicher (über {0})
-1259	das PDF-Hilfsprogramm braucht zu lange (über {0} s)
-1260	das PDF-Hilfsprogramm hat keine gültige Antwort gegeben
-1261	Seitenbilder abgebrochen: {0}
-1262	Die Texterkennung kann keinen Arbeitsordner anlegen: {0}
-1263	Die Texterkennung kann den Programmordner nicht lesen: Der Pfad enthält Zeichen, die Tesseract nicht verarbeitet. Bitte ai.TRI in einen Ordner mit einfachem Namen verschieben.
-1264	Der Arbeitsordner für Hilfsprogramme lässt sich nicht einrichten: {0}
-1266	advapi32.dll
-1267	shlwapi.dll
-1268	Abschottung nicht möglich ({0})
-1269	Der Job hat keinen Eingangsordner.
-1272	nicht lesbar
-1273	Die Datei hat sich während der Wartezeit geändert (wird noch geschrieben).
-1274	Die Datei ist noch in Benutzung (wird noch geschrieben).
-1275	Texterkennung fehlgeschlagen: {0}
-1276	fehlgeschlagen
-1277	{0} (Versuch {1} von {2}; die Datei bleibt im Eingang)
-1278	in den Transferordner
-1279	fortgesetzt
-1280	Ein früherer Lauf wurde abgebrochen, bevor das Original weggeräumt war.
-1281	in den Papierkorb
-1282	Das Original kam nicht in den Papierkorb ({0}) und liegt in {1}.
-1283	Kein Papierkorb: Das Original liegt in {0}.
-1284	aufgehoben
-1285	in den Fehlerordner
-1286	Begründung nicht geschrieben
-1287	Grund: {0}
-1288	Zeitpunkt: {0}
-1289	Job: {0}
-1290	kein PDF
-1291	beschädigt: {0}
-1292	beschädigt
-1293	kennwortgeschützt
-1294	enthält aktive Inhalte: {0}
-1295	enthält aktive Inhalte
-1296	zu groß für den Belegeingang
-1297	bereits verarbeitet am {0} als {1}
-1298	Vermerk entfernt
-1299	Ein früherer Lauf wurde abgebrochen; der Scan ist weder im Eingang noch im Transfer.
-1300	nicht abgeschlossen
-1301	nicht in den Papierkorb
-1302	älter als {0} Tage
-1303	vorgemerkt
-1304	Kein Papierkorb: wird erst nach Rückfrage im Fenster gelöscht.
-1305	nicht vorgemerkt
-1306	neu im Transferordner
-1307	Inhalt geändert
-1308	Eintrag entfernt
-1309	Die Datei ist nicht mehr im Transferordner.
-1310	bisheriger Ordner leer – entfällt
-1311	Pfad ist zu kurz
-1312	Die Kopie stimmt nicht mit dem Original überein.
-1313	{0} ist kein Ordner.
-1314	angelegt
-1315	Eingang
-1316	Prüfung
-1317	Texterkennung
-1318	Transfer
-1319	Original
-1320	Originale
-1321	Abgleich
-1322	Datei
-1323	wartet
-1324	Die beschädigte Datei {0} ließ sich nicht sichern.
-1325	Lauf abgebrochen
-1326	der Eingang
-1327	der bisherige Eingang
-1328	der Transferordner
-1329	der bisherige Transferordner
-1330	der Fehlerordner
-1331	der bisherige Fehlerordner
-1332	der Ordner der Originale
-1333	der bisherige Ordner der Originale
-1336	Liegezeiten nicht gespeichert
-1337	beide Exemplare bleiben
-1338	Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.
-1339	Belegeingang
-1340	höchstens 1 Seite
-1341	höchstens {0} Seiten
-1342	An {0} gehen: Text der gescannten Dokumente ({1}) bzw. Seitenbilder, die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.
-1343	An {0} gehen: Text der gescannten Dokumente ({1}), die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.
-1344	{0} ist als lokal eingerichtet – die Daten bleiben im eigenen Rechner bzw. Netz.
-1345	Unbekannter Absender ohne Neu-Markierung
-1346	Kein Name
-1347	Keine Archivwurzel eingestellt.
-1348	Ordner ist vom Archiv ausgeschlossen
-1349	Im Ordnerpfad liegt eine Datei statt eines Ordners
-1350	Mehr als eine neue Ordnerebene
-1351	Ordner außerhalb des Archivs
-1352	Kein freier Name im Zielordner
-1353	Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist
-1354	Eine Zeile ohne Eintrag.
-1355	{0}: {1} Ordner angelegt
-1356	{0}: {1} Belege abgelegt
-1357	Die Datei im Transferordner hat sich seit dem Vorschlag geändert.
-1358	Der Eintrag ist nicht mehr in der Vorschlagsliste.
-1359	Der Beleg wird schon abgelegt oder ist abgelegt.
-1360	Archivwurzel nicht erreichbar: {0}
-1361	Zielordner fehlt: {0}
-1362	Neue Ordner legt nur die Freigabe an, nie ein automatischer Lauf.
-1363	Abgelegt, aber nicht alles vermerkt: {0}
-1364	{0}: {1} Belege in den Papierkorb
-1365	Kein Papierkorb – „{0}“ lässt sich nur endgültig löschen.
-1366	Gerade legt ein anderer Vorgang Belege dieses Jobs ab – bitte später noch einmal.
-1367	{0}: {1} Belege ablegen
-1368	Bereits im Archiv: {0}
-1369	zurück aus dem Archiv
-1370	Die Ablage wurde rückgängig gemacht; der Vorschlag gilt wieder.
-1371	Gelerntes nicht entfernt
-1372	Nicht zurückgenommen – darin liegt noch, was sich nicht zurücknehmen ließ
-1373	Unter diesem Namen liegt inzwischen eine andere Datei – nichts verworfen.
-1374	zurückgeholt – bitte prüfen
-1375	„{0}“ ist kein Job des Belegeingangs.
-1376	Die Einstellungen werden nur gelesen (Selbsttest) – kein Lauf, nichts geschrieben.
-1377	Der Job „{0}“ hat keinen gültigen Eingangsordner.
-1378	Der Job „{0}“ hat keinen gültigen Archivordner.
-1379	Der Job „{0}“ läuft gerade – dieser Lauf entfällt.
-1380	Der Lauf ließ sich nicht beginnen: {0}
-1381	gestartet
-1382	abgebrochen
-1383	Was erledigt ist, bleibt; der nächste Lauf setzt fort.
-1384	Lauf gescheitert: {0}
-1385	Archiv nicht lesbar: {0}
-1386	übersprungen
-1387	Vorschlagsliste nicht gelesen
-1388	Zustand nicht gespeichert
-1389	Lauf abgebrochen: {0}
-1391	Texterkennung nicht verfügbar – die Scans warten im Eingang: {0}
-1392	{0} neu im Transferordner
-1393	1 Vorschlag
-1394	{0} Vorschläge
-1395	{0} automatisch abgelegt
-1396	{0} in den Fehlerordner
-1397	1 Fehler
-1398	{0} Fehler
-1399	im Eingang wartend: {0}
-1400	Nichts Neues
-1401	Offen in der Vorschlagsliste: {0}
-1402	{0} – 1 Beleg wartet im Transferordner
-1403	{0} – {1} Belege warten im Transferordner
-1404	erledigt
-1405	erledigt, mit Fehlern
-1406	Benennung übersprungen
-1407	gescheitert
-1408	nach Zeitplan
-1409	beim Programmstart
-1410	bei der Anmeldung
-1411	über die Kommandozeile
-1412	von Hand
-1413	kein KI-Anbieter
-1414	Monatslimit erreicht
-1415	Zustimmung fehlt
-1416	Verbrauch: {0} Tokens ein, {1} Tokens aus, geschätzt {2} USD.
-1417	Verbrauch: {0} Tokens ein, {1} Tokens aus, Kosten unbekannt.
-1418	Der Job „{0}“ läuft gerade – neu vorschlagen geht erst nach dem Lauf.
-1419	Neu vorschlagen
-1420	1 Beleg
-1421	{0} Belege
-1422	Vorschlag (sicher)
-1423	Vorschlag (prüfen)
-1424	Der Eintrag hat sich inzwischen geändert – der Vorschlag wurde nicht übernommen.
-1425	kein Vorschlag
-1426	Notiz nicht gespeichert
-1427	Einstellungen geändert
-1428	{0} Vorschläge entstanden vor einer Änderung der Einstellungen – nicht mehr vorbelegt, nie automatisch abgelegt.
-1429	bereits im Archiv
-1430	automatisch abgelegt
-1431	nicht abgelegt
-1432	Ordner nicht lesbar
-1433	nicht eingelesen
-1434	Job nicht gespeichert
-1435	Fehlerordner nicht lesbar
-1436	Lauf
-1437	Benennung
-1438	Ablage
-1439	Archiv
-1440	nicht verarbeitet
-1441	Eingang nicht verarbeitet: {0}
-1442	Ohne brauchbaren KI-Vorschlag nach drei Versuchen (bitte von Hand benennen): {0}
-1443	nicht mehr automatisch
-1444	Die KI lieferte dreimal keinen brauchbaren Vorschlag – bitte von Hand benennen oder ‚Neu vorschlagen‘.
-1445	Inzwischen in der Vorschlagsliste bearbeitet – nichts gesendet.
-1446	Die Jobs ließen sich nicht lesen: {0}
-1447	Den Job „{0}“ gibt es nicht.
-1448	Ausgeführt vom Infobereich-Prozess.
-1449	Protokoll: {0}
-1450	Aufruf: ai.TRI.exe --job \"<Name des Jobs>\"
-1451	Für diesen Einstellungsort nimmt schon ein anderer Prozess Läufe an.
-1452	Anfrage zu lang (höchstens {0} Bytes).
-1453	Anfrage ist kein gültiges UTF-8.
-1454	Anfrage ist kein JSON.
-1455	Anfrage ohne Befehl.
-1456	Anfrage ohne Job.
-1457	Anfrage ohne gültigen Auslöser.
-1458	„wait“ muss true oder false sein.
-1459	Unbekannter Befehl.
-1460	Der Infobereich hat den Lauf abgelehnt: {0}
-1461	An den Infobereich übergeben – der Lauf folgt dort.
-1462	Die Verbindung zum Infobereich brach ab – Ergebnis unbekannt, siehe Protokoll des Jobs.
-1463	Lauf abgebrochen.
-1464	Für den Job „{0}“ gibt es hier keine Ausführung.
-1465	{0}: Lauf
-1466	Der Infobereich antwortet nicht – ob der Lauf dort angestellt wurde, ist unbekannt.
-1469	1 Original älter als {0} Tage endgültig löschen?
-1470	{0} Originale älter als {1} Tage endgültig löschen?
-1472	Endgültig _löschen
-1473	Die Originale ließen sich nicht löschen: {0}
-1474	1 Original endgültig gelöscht.
-1475	{0} Originale endgültig gelöscht.
-1476	Nicht gelöscht: {0}
-1477	Belegeingang öffnen
-1478	ai.TRI ließ sich nicht öffnen: {0}
-1479	Jetzt abarbeiten
-1480	{0}: läuft …
-1481	Noch hat kein Job einen Zeitplan – der Eintrag entsteht, sobald einer einen bekommt.
-1482	Der Autostart-Eintrag ließ sich nicht ändern: {0}
-1483	nicht gelöscht
-1484	Inzwischen verändert, ersetzt oder nicht mehr abgelaufen.
-1485	endgültig gelöscht
-1486	nach Rückfrage im Fenster
-1487	Zustimmung fehlt – Belege warten im Transferordner
-1488	Monatslimit erreicht – Belege warten im Transferordner
-1489	1 Beleg automatisch abgelegt
-1490	{0} Belege automatisch abgelegt
-1491	1 Beleg wartet auf Freigabe
-1492	{0} Belege warten auf Freigabe
-1493	ai.TRI liegt auf einem Netzlaufwerk – das ist bei der Anmeldung womöglich noch nicht verbunden, und der Infobereich startet dann nicht. Besser: ai.TRI in einen lokalen Programmordner legen.
-1494	ai.TRI liegt auf einem Wechseldatenträger – der ist bei der Anmeldung womöglich nicht eingesteckt, und der Infobereich startet dann nicht. Besser: ai.TRI in einen lokalen Programmordner legen.
-1495	Jobs
-1496	Infobereich beim Anmel_den starten
-1497	Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.
-1498	Meldung von ai.TRI
-1499	Klick oder Enter öffnet den Belegeingang · Esc schließt
-1500	Ordner ohne Papierkorb: {0} ({1})
-1501	Bitte im Feld Kurzform die Kurzform eintragen, unter der die Einträge zusammengeführt werden.
-1502	„{0}“ mit „{1}“ zusammengeführt: {2} Einträge.
-1503	Der Archivbestand ließ sich nicht lesen: {0}
-1504	Noch kein Archivbestand eingelesen – er entsteht beim Speichern des Jobs und bei jedem Lauf.
-1505	Im Archiv wurden keine Absender gefunden.
-1506	Baustein {0} einfügen
-1507	aus
-1508	alle … Minuten
-1509	täglich um …
-1510	beim Anmelden
-1511	immer über die Vorschlagsliste
-1512	sicher erkannte automatisch ablegen
-1513	Neuer Job – Belegeingang
-1514	Job „{0}“ – Belegeingang
-1515	Erst speichern – dann gibt es die Absenderliste des Jobs.
-1516	Erst speichern – Gelerntes entsteht mit den Freigaben.
-1517	Wie in den KI-Einstellungen ({0})
-1518	kein Anbieter
-1519	Aus – dieser Job benutzt keine KI
-1520	lokal
-1521	{0} (nicht mehr eingerichtet)
-1522	die eigene Liste dieses Jobs
-1523	die Liste des Jobs „{0}“
-1524	die Liste des Jobs „{0}“ (nicht gefunden)
-1525	Die Vorlage ist fehlerhaft: {0}
-1526	Beispiel aus dem Archiv: „{0}“ wird zu „{1}“
-1527	Stadtwerke Musterstadt
-1528	Abrechnung Strom
-1529	Beispiel: {0}
-1530	Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand.
-1531	Mit ‚Jedes Mal fragen‘ kann dieser Job nicht ohne Fenster laufen – Zeitplan und automatisches Ablegen sind deshalb aus.
-1532	wie in den KI-Einstellungen
-1533	Keine Erlaubnis für Läufe ohne Fenster.
-1534	Keine Erlaubnis für Läufe ohne Fenster – Zeitplan und automatisches Ablegen fragen beim Einschalten danach.
-1535	Senden
-1536	ohne Fenster (Zeitplan, Beim Öffnen prüfen)
-1537	sicher erkannte Belege automatisch ablegen
-1538	Erlaubt am {0}: {1} – an {2}, Modell {3}.
-1539	Sie deckt die jetzigen Einstellungen nicht ab (z. B. anderer Anbieter, anderes Modell oder mehr Daten) – ohne erneute Bestätigung sendet der Job ohne Fenster nichts.
-1540	Eingangsordner wählen
-1541	Archivordner wählen
-1542	Transferordner wählen
-1543	Fehlerordner wählen
-1544	Ordner der Originale wählen
-1545	Nur Ordner mit einem lokalen Pfad lassen sich verwenden.
-1546	Die Änderungen am Job sind nicht gespeichert.
-1547	Schließen und die Änderungen verwerfen?
-1548	_Verwerfen
-1549	_Zurück
-1550	Erlaubnis erteilt – sie gilt mit dem Speichern.
-1551	Erlaubnis erteilt.
-1553	Erlaubnis entzogen: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus.
-1554	Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus – ohne Erlaubnis läuft der Job nicht ohne Fenster.
-1555	Wird geprüft …
-1556	Der Job ließ sich nicht prüfen: {0}
-1557	In den neuen Ordner „{0}“ verschieben oder im bisherigen liegen lassen? Liegen gelassene Dateien arbeitet der Job dort weiter ab, bis der Ordner leer ist.
-1559	Verschobene Belege werden neu vorgeschlagen.
-1560	_Verschieben
-1561	_Liegen lassen
-1562	Die Dateien werden nach „{0}“ verschoben.
-1563	Die Dateien bleiben dort; der Job arbeitet sie weiter ab.
-1564	Nicht gespeichert.
-1565	Speichern hat diese Folgen:
-1566	_Speichern
-1567	Wird gespeichert …
-1568	Der Job wurde nicht gespeichert: {0}
-1569	Gespeichert.
-1570	Bitte die Uhrzeit als hh:mm eingeben, z. B. 07:30.
-1571	Bitte mindestens eine Sprache der Texterkennung angeben, z. B. deu+eng.
-1572	Die Dateien aus „{0}“ ließen sich nicht verschieben: {1} – sie liegen noch dort.
-1573	Archiv wird eingelesen … {0} Dateien
-1574	Archiv wird eingelesen …
-1575	Archiv eingelesen: {0} in {1} Ordnern.
-1576	Einlesen abgebrochen – der nächste Lauf liest das Archiv ein.
-1577	Das Archiv ließ sich nicht einlesen: {0}
-1578	Die Absenderliste ließ sich nicht speichern: {0}
-1579	Die Absenderliste ließ sich nicht lesen: {0}
-1580	Absenderliste gespeichert.
-1581	Gelernt – {0}
-1582	Noch nichts gelernt – das kommt mit den Freigaben in der Vorschlagsliste.
-1583	Das Gelernte ließ sich nicht lesen: {0}
-1584	Korrektur: ja
-1585	Korrektur: nein
-1586	andere Archivwurzel – wird nicht verwendet
-1587	Der Eintrag ließ sich nicht löschen: {0}
-1588	Daten dieses Jobs an die KI senden?
-1589	Erlaubnis für diesen Job
-1590	Für diesen Job ist kein KI-Anbieter eingerichtet.
-1591	Die Erlaubnis ließ sich nicht speichern: {0}
-1592	Im Archiv gefunden: {0} Schreibweisen von Absendern in {1} Gruppen. Ähnliche Schreibweisen sind zusammengefasst; die Kurzform gilt für alle in der Gruppe. Im Archiv wird nichts umbenannt.
-1594	{0} Absender in die Liste übernommen.
-1595	{0} standen schon darin und bleiben, wie sie sind.
-1596	{0} übergangen (als Absender ungültig).
-1597	Bitte eine Kurzform eingeben oder die Gruppe abwählen (Leertaste).
-1598	Jobs lassen sich hier nicht einrichten.
-1599	Den Job „{0}“ gibt es nicht mehr – die Erlaubnis wurde nicht gespeichert.
-1600	Die Dateien lassen sich hier nicht verschieben – sie liegen noch in {0}.
-1601	Erlaubnis entzogen, Zeitplan und automatisches Ablegen aus: {0}
-1602	Neuer Job: Nach dem Speichern wird der Archivbestand eingelesen; danach lässt sich die Absenderliste aus dem Archiv befüllen – im Archiv wird dabei nichts umbenannt.
-1603	Der Job heißt künftig „{0}“ – Einstellungsdatei und Ordner des Jobs werden umbenannt.
-1604	{0} „{1}“ ist nicht lesbar ({2}) – falls dort noch Dateien liegen, zeigt der Job sie weiter an, solange sie nicht verschoben werden.
-1605	Im {0} „{1}“ liegen noch {2}.
-1606	{0}: jetzt „{1}“ (bisher „{2}“).
-1607	Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.
-1608	Der Archivbestand wird mit den neuen Einstellungen neu eingelesen.
-1609	Vorschläge, die schon in der Vorschlagsliste stehen, bleiben, wie sie sind, und werden als „vor Änderung der Einstellungen erstellt“ markiert; „Neu vorschlagen“ erzeugt sie mit den neuen Einstellungen.
-1610	Bereits abgelegte Dateien werden nicht nachträglich umbenannt oder verschoben.
-1611	Absenderliste: Der Job benutzt jetzt die Liste des Jobs „{0}“; seine eigene bleibt erhalten.
-1612	Absenderliste: Der Job benutzt jetzt wieder seine eigene Liste.
-1613	Die Erlaubnis für Läufe ohne Fenster ist entzogen – ohne Fenster sendet der Job nichts.
-1614	Die Erlaubnis für Läufe ohne Fenster gilt ab jetzt für die neuen Einstellungen.
-1615	Änderungen gelten ab dem nächsten Lauf; ein laufender Lauf wird nicht verändert.
-1616	Bitte einen Eingangsordner angeben.
-1617	Bitte einen Archivordner angeben.
-1618	der Archivordner
-1619	Die Ordner des Jobs brauchen vollständige Pfade – {0} „{1}“ ist keiner.
-1620	Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).
-1621	Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}).
-1622	Der bisherige Eingang
-1623	Der bisherige Transferordner
-1624	Der bisherige Fehlerordner
-1625	Der bisherige Ordner der Originale
-1626	bisherigen Eingang
-1627	bisherigen Transferordner
-1628	bisherigen Fehlerordner
-1629	bisherigen Ordner der Originale
-1630	Transferordner
-1631	Fehlerordner
-1632	Ordner der Originale
-1633	Zusammen_führen
-1634	Alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld
-1635	Aus dem _Archiv …
-1636	Absender aus den Namen im Archiv vorschlagen – im Archiv wird nichts umbenannt
-1637	Zusammenführen: Zeile wählen und im Feld Kurzform die gültige Kurzform eintragen – alle Einträge mit der bisherigen Kurzform bekommen sie.
-1638	Job des Belegeingangs
-1639	Der Einstellungsort ist nicht beschreibbar: der Job lässt sich nur ansehen.
-1640	z. B. Belegeingang privat
-1641	_Eingangsordner
-1642	dorthin scannt der Scanner
-1643	_Archivordner
-1644	oberster Ordner der Ablage
-1645	_Transferordner
-1646	_Fehlerordner
-1647	_Originale aufheben
-1648	Originale aufheben, Tage
-1649	Tage, danach in den Papierkorb
-1650	Ausgeschlossene Archivordner
-1651	je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder
-1652	Zeitplan
-1653	_Zeitplan
-1654	Minuten
-1655	Uhrzeit
-1656	Uhr (hh:mm)
-1657	Beim Öffnen von ai.TRI _prüfen
-1658	Spra_chen der Texterkennung
-1659	Sprachen von Tesseract, mit + verbunden, z. B. deu+eng
-1660	Auflösung (dpi)
-1661	Seiten drehen und geraderücken
-1662	Vorhandene Textebene überspringen
-1663	_Vorlage der Benennung
-1664	_Hinweise für die KI
-1665	z. B. Personenkürzel: MM = Max Mustermann
-1666	Höchstlänge Name (ohne Endung)
-1667	Höchstlänge Name
-1668	Höchstlänge ganzer Zielpfad
-1669	KI-Anbiete_r
-1670	_Jedes Mal fragen
-1671	Se_iten an die KI (höchstens)
-1672	Seitenbil_der zusätzlich senden
-1673	Was gesendet wird
-1674	Ablegen und Erlaubnis
-1675	Ab_legen
-1676	Erla_ubnis entziehen
-1677	Vorautorisierung weg: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus – ohne Fenster wird nichts gesendet
-1678	Grenzen
-1679	PDF höchstens (MB)
-1680	PDF höchstens (Seiten)
-1681	Beispiele für die KI (höchstens)
-1682	Absenderliste und Gelerntes
-1683	_Welche Absenderliste
-1684	A_bsenderliste …
-1685	_Gelernt …
-1686	Einlesen abbrechen
-1687	Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen
-1688	Gelernt
-1689	Jede Freigabe in der Vorschlagsliste: Vorschlag der KI → endgültiger Ordner und Name. Geänderte Vorschläge (Korrektur) werden bei der Auswahl der Beispiele bevorzugt.
-1690	Gelernte Freigaben
-1691	Entf: gewählten Eintrag löschen · Eingabe oder Esc: schließen
-1692	Ohne Fenster: Der Job läuft nach Zeitplan bzw. beim Öffnen von ai.TRI und sendet dann ohne Rückfrage.
-1693	Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.
-1694	Die Erlaubnis gilt nur für diesen Job, diesen Anbieter und dieses Modell; sie lässt sich im Job-Fenster jederzeit entziehen.
-1695	Ich _erlaube das für diesen Job
-1696	_Bestätigen
-1697	Absenderliste aus dem Archiv befüllen
-1698	Absender im Archiv
-1699	_Kurzform
-1700	Kurzform der Gruppe
-1701	Schreib_weise
-1702	Schreibweise als Kurzform
-1703	Über_nehmen
-1704	Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen
-1705	Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.
-1706	Wegen ‚Jedes Mal fragen‘ sind Zeitplan und automatisches Ablegen hier aus – erst mit dem Speichern auch in der Job-Datei.
-1707	Die Zustimmung ist zurückgenommen, aber die Job-Datei ließ sich nicht ändern ({0}).
-1708	Dort stehen Zeitplan und automatisches Ablegen noch an – ohne Zustimmung sendet der Job ohne Fenster trotzdem nichts. Bitte speichern, sobald die Datei wieder beschreibbar ist.
-1709	Die Zustimmung ließ sich nicht zurücknehmen ({0}).
-1710	In der Job-Datei ist die Erlaubnis trotzdem weg – ohne Fenster sendet der Job nichts.
-1711	Die Erlaubnis ließ sich nicht entziehen: {0}; {1}
-1712	Zeitplan und automatisches Ablegen sind nur im Fenster aus – bitte erneut versuchen oder speichern.
-1713	Liegen lassen geht hier nicht: {0} Die Dateien lassen sich deshalb nur nach „{1}“ verschieben.
-1714	alle Jobs dieses Anbieters
-1715	Erlaubnis konnte nicht entzogen werden: {0}
-1716	({0}) – ihre Zustimmung ist trotzdem weg: ohne Fenster senden sie nichts, bis die Erlaubnis im Job-Fenster neu erteilt ist.
-1717	Der Lauf hat nichts angefasst.
-1718	Für diese Rolle ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden.
-1719	Esc: abbrechen – es wird nichts verändert.
-1720	Der Archivbestand kennt noch keine Ordner.
-1721	Neuer Ordner „{0}“
-1722	wird abgelegt
-1723	im Transfer gelassen
-1724	noch kein Vorschlag – von Hand benennen (F2) oder „Neu vorschlagen“
-1725	von Hand geändert, nicht gespeichert
-1726	ungültig
-1727	Neuer Absender
-1728	neuer Ordner
-1729	Datum fehlt
-1730	Datum: nur Jahr erkannt
-1731	Name im Ziel vergeben – mit Zusatz
-1732	Name zu lang
-1733	Zielpfad zu lang
-1734	schon im Archiv
-1735	vor Änderung der Einstellungen erstellt
-1736	aus dem Archiv zurückgeholt
-1737	Rechteschutz entfernt
-1738	digital signiert
-1739	E-Rechnung
-1740	leere Seiten
-1742	1 sicherer Beleg angekreuzt.
-1743	{0} sichere Belege angekreuzt.
-1744	nicht geprüft – der Archivbestand ist nicht lesbar
-1745	nicht prüfbar: {0}
-1746	{0}: nicht prüfbar – {1}
-1747	{0}: der Beleg hat sich inzwischen geändert – nichts übernommen.
-1748	{0}: geprüft.
-1749	{0}: geprüft – {1}
-1750	{0} lässt sich nicht ansehen: {1}
-1751	Nichts zum Freigeben – mit der Leertaste ankreuzen.
-1752	Nicht freigegeben: {0}
-1753	Nichts freigegeben.
-1754	Belege lassen sich hier nicht ablegen.
-1755	{0}: {1} in der Warteschlange – Rückgängig mit Strg+Z im Hauptfenster.
-1756	{0}: schon im Archiv
-1757	Abgelegt: {0} – Rückgängig mit Strg+Z im Hauptfenster.
-1758	Ablegen abgebrochen.
-1759	{0} im Transfer gelassen – nicht vorbelegt, nie automatisch abgelegt.
-1760	Die Vorschlagsliste ließ sich nicht ändern: {0}
-1761	{0} in den Papierkorb?
-1762	Kein Papierkorb: {0} würden endgültig gelöscht – das lässt sich nicht rückgängig machen. Endgültig löschen?
-1763	{0} verworfen.
-1764	{0} verworfen. {1}
-1765	„Neu vorschlagen“ braucht einen KI-Anbieter – ohne KI lassen sich die Belege von Hand benennen (F2) und ablegen.
-1766	„Neu vorschlagen“ ist hier nicht möglich.
-1768	Neu vorschlagen: {0} …
-1769	Neu vorgeschlagen: {0}.
-1770	Der Belegeingang ließ sich nicht lesen: {0}
-1771	Der Fehlerordner ließ sich nicht lesen: {0}
-1772	Belegeingang – {0}
-1773	{0} im Transfer · {1} im Fehlerordner
-1774	Feh_ler ({0})
-1775	Keine abgewiesenen Dateien.
-1776	Keine Belege im Transfer.
-1777	Begründung: {0}
-1778	_Freigeben ({0})
-1779	Strg+Eingabe: erneut versuchen · F3: ansehen · Entf: in den Papierkorb · Strg+E: zurück zur Vorschlagsliste · F9: jetzt abarbeiten · Esc: schließen
-1780	Leertaste: an/ab · Strg+A: alle sicheren · F2: Name · Strg+O: Ziel · F3: PDF ansehen · Strg+Eingabe: freigeben · Strg+R: neu vorschlagen · Strg+L: im Transfer lassen · Entf: Papierkorb · Strg+E: Fehler · F9: jetzt abarbeiten · Esc: schließen
-1781	„{0}“ wurde schon verarbeitet ({1}). Trotzdem erneut verarbeiten? Dafür wird der Vermerk entfernt, dass dieser Inhalt verarbeitet ist.
-1782	bereits verarbeitet
-1783	_Erneut verarbeiten
-1784	„{0}“ liegt wieder im Eingang – „Jetzt abarbeiten“ (F9) verarbeitet sie.
-1785	„{0}“ ließ sich nicht zurücklegen: {1}
-1786	Dateien lassen sich hier nicht löschen.
-1787	„{0}“ in den Papierkorb?
-1788	Kein Papierkorb: „{0}“ würde endgültig gelöscht – das lässt sich nicht rückgängig machen. Endgültig löschen?
-1789	„{0}“ gelöscht.
-1790	„{0}“: nicht gelöscht – siehe Aufträge.
-1791	Welcher Job?
-1792	Eingabe: wählen · Esc: abbrechen
-1793	Belegeingang: neuer Job …
-1794	belege scans eingang posteingang texterkennung ocr ablegen archiv
-1795	inbox.open
-1796	inbox.runNow
-1797	Belegeingang: jetzt abarbeiten
-1798	inbox.newJob
-1799	inbox.editJob
-1800	Belegeingang: Job bearbeiten …
-1801	Noch kein Belegeingang eingerichtet – mit „{0}“ anlegen.
-1802	{0}: an ai.TRI im Infobereich übergeben.
-1803	{0}: Lauf gestartet.
-1804	Jobs lassen sich hier nicht abarbeiten.
-1805	Rückgängig wird schon geprüft.
-1806	Rückgängig abgebrochen – nichts verändert.
-1807	Übersprungen, lässt sich nicht rückgängig machen: „{0}“ – {1}
-1808	Auch keine ältere offene Aktion lässt sich rückgängig machen.
-1809	Rückgängig wird geprüft …
-1810	wird gerade abgelegt
-1811	noch kein Name oder Ziel – erst benennen (F2) bzw. ein Ziel wählen (Strg+O)
-1812	Zielordner wählen
-1813	Teile des Ordners tippen – oder einen neuen Ordner mit seinem übergeordneten
-1814	↑/↓: wählen · Eingabe: übernehmen · Esc: abbrechen · ★: neuer Ordner, angelegt erst mit der Freigabe
-1815	_Belegeingang
-1816	Jetzt _abarbeiten (F9)
-1817	_Job …
-1818	_Neu vorschlagen
-1819	Im _Transfer lassen
-1820	_Erneut versuchen
-1821	PDF an_sehen
-1822	Na_me
-1823	Name des Belegs ohne Endung
-1824	Ziel
-1825	Zielordner unter dem Archivordner
-1826	_Ordner … (Strg+O)
-1827	Vorschlagsliste
-1828	Abgewiesene Dateien
-1829	Den Job „{0}“ gibt es nicht mehr.
-1830	Die Freigabe läuft schon – bitte einen Moment.
-1831	wird schon abgelegt
-1832	vor Änderung der Einstellungen erstellt – bitte prüfen oder neu vorschlagen
-1833	Die Einstellungen des Jobs haben sich geändert – die Liste ist neu geladen.
-1834	Neu vorschlagen für {0} – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“
-1835	{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.
-1836	Übersprungen, wird schon rückgängig gemacht: „{0}“
-1837	älter als 1 Tag
-1838	1 Original älter als 1 Tag endgültig löschen?
-1839	{0} Originale älter als 1 Tag endgültig löschen?
+1202	Filter aufheben (Esc)
+1203	mark
+1204	Akzentfarbe mit Häkchen
+1205	Rot mit Häkchen
+1206	_Markierung
+1207	accent
+1208	_Verschieben
+1209	_Kopieren
+1210	Verschieben reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.
+1211	Kopieren reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.
+1212	_Schließen
+1213	_Umbenennen
+1214	Ü_berschreiben
+1215	_Sofort starten
+1216	Eingabe: bestätigen · Alt+S: sofort starten · ↓/Tab: Ordnervorschläge · Esc: abbrechen
+1217	_Laden
+1218	S_peichern
+1219	Lös_chen
+1220	Holen _anhalten
+1221	_Regel ableiten (KI)
+1222	_OK
+1223	operation
+1224	keyMap
+1225	columns
+1226	favorites
+1227	Noch keine Favoriten. „Aktuellen Ordner hinzufügen“ übernimmt den aktuellen Ordner.
+1228	Tastenbeleg_ung …
+1229	Sp_alten …
+1230	Fav_oriten …
+1231	Attribute _übernehmen
+1232	Nach o_ben
+1233	leer
+1234	Dieser Ordner ist leer – {0} legt einen Ordner an.
+1235	Dieser Ordner ist leer.
+1236	Hier liegen nur versteckte Einträge – {0} zeigt sie.
+1237	Hier liegen nur versteckte Einträge.
+1238	Kein Eintrag passt zum Filter – Esc hebt ihn auf.
+1239	Noch keine Ordner besucht. Hier erscheinen zuletzt besuchte Ordner und Favoriten (Favoriten bearbeiten: {0}).
+1240	Noch keine Ordner besucht. Hier erscheinen zuletzt besuchte Ordner und Favoriten.
+1241	{0} von {1} sichtbar
+1242	_Übernehmen
+1243	Anpassen
+1244	E_ditor hinzufügen
+1245	Anbieter _entfernen
+1246	S_chließen
+1247	Ungespeicherte Änderungen – Esc verwirft sie.
+1248	Filter
+1249	Die Jobs ließen sich nicht lesen: {0}
+1250	Den Job „{0}“ gibt es nicht.
+1251	Ausgeführt vom Infobereich-Prozess.
+1252	Protokoll: {0}
+1253	Aufruf: ai.TRI.exe --job \"<Name des Jobs>\"
+1254	Lauf gescheitert: {0}
+1255	Esc: abbrechen – es wird nichts verändert.
+1256	Zeichen ersetzt
+1257	Bitte im Feld Kurzform die Kurzform eintragen, unter der die Einträge zusammengeführt werden.
+1258	„{0}“ mit „{1}“ zusammengeführt: {2} Einträge.
+1259	Der Archivbestand ließ sich nicht lesen: {0}
+1260	Noch kein Archivbestand eingelesen – er entsteht beim Speichern des Jobs und bei jedem Lauf.
+1261	Im Archiv wurden keine Absender gefunden.
+1262	Der Archivbestand kennt noch keine Ordner.
+1263	Neuer Ordner „{0}“
+1264	wird abgelegt
+1265	im Transfer gelassen
+1266	noch kein Vorschlag – von Hand benennen (F2) oder „Neu vorschlagen“
+1267	von Hand geändert, nicht gespeichert
+1268	ungültig
+1269	Neuer Absender
+1270	neuer Ordner
+1271	Datum fehlt
+1272	Datum: nur Jahr erkannt
+1273	Name im Ziel vergeben – mit Zusatz
+1274	Name zu lang
+1275	Zielpfad zu lang
+1276	schon im Archiv
+1277	vor Änderung der Einstellungen erstellt
+1278	aus dem Archiv zurückgeholt
+1279	Rechteschutz entfernt
+1280	digital signiert
+1281	E-Rechnung
+1282	leere Seiten
+1283	1 sicherer Beleg angekreuzt.
+1284	{0} sichere Belege angekreuzt.
+1285	{0} lässt sich nicht ansehen: {1}
+1286	Die Freigabe läuft schon – bitte einen Moment.
+1287	Nichts zum Freigeben – mit der Leertaste ankreuzen.
+1288	wird schon abgelegt
+1289	vor Änderung der Einstellungen erstellt – bitte prüfen oder neu vorschlagen
+1290	Nicht freigegeben: {0}
+1291	Die Einstellungen des Jobs haben sich geändert – die Liste ist neu geladen.
+1292	Nichts freigegeben.
+1293	Belege lassen sich hier nicht ablegen.
+1294	{0}: {1} in der Warteschlange – Rückgängig mit Strg+Z im Hauptfenster.
+1295	1 Beleg
+1296	{0} Belege
+1297	{0}: schon im Archiv
+1298	Abgelegt: {0} – Rückgängig mit Strg+Z im Hauptfenster.
+1299	Ablegen abgebrochen.
+1300	{0} im Transfer gelassen – nicht vorbelegt, nie automatisch abgelegt.
+1301	Die Vorschlagsliste ließ sich nicht ändern: {0}
+1302	{0} in den Papierkorb?
+1303	Kein Papierkorb: {0} würden endgültig gelöscht – das lässt sich nicht rückgängig machen. Endgültig löschen?
+1304	Endgültig _löschen
+1305	{0} verworfen.
+1306	{0} verworfen. {1}
+1307	„Neu vorschlagen“ braucht einen KI-Anbieter – ohne KI lassen sich die Belege von Hand benennen (F2) und ablegen.
+1308	„Neu vorschlagen“ ist hier nicht möglich.
+1309	Neu vorschlagen für {0} – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“
+1310	Neu vorschlagen: {0} …
+1311	Neu vorgeschlagen: {0}.
+1312	Den Job „{0}“ gibt es nicht mehr.
+1313	Belegeingang
+1314	Der Belegeingang ließ sich nicht lesen: {0}
+1315	Der Fehlerordner ließ sich nicht lesen: {0}
+1316	Belegeingang – {0}
+1317	{0} im Transfer · {1} im Fehlerordner
+1318	Feh_ler ({0})
+1319	Keine abgewiesenen Dateien.
+1320	Keine Belege im Transfer.
+1321	Begründung: {0}
+1322	_Freigeben ({0})
+1323	Strg+Eingabe: erneut versuchen · F3: ansehen · Entf: in den Papierkorb · Strg+E: zurück zur Vorschlagsliste · F9: jetzt abarbeiten · Esc: schließen
+1324	Leertaste: an/ab · Strg+A: alle sicheren · F2: Name · Strg+O: Ziel · F3: PDF ansehen · Strg+Eingabe: freigeben · Strg+R: neu vorschlagen · Strg+L: im Transfer lassen · Entf: Papierkorb · Strg+E: Fehler · F9: jetzt abarbeiten · Esc: schließen
+1325	nicht geprüft – der Archivbestand ist nicht lesbar
+1326	nicht prüfbar: {0}
+1327	{0}: nicht prüfbar – {1}
+1328	{0}: der Beleg hat sich inzwischen geändert – nichts übernommen.
+1329	{0}: geprüft.
+1330	{0}: geprüft – {1}
+1331	Archiv wird eingelesen …
+1332	Archiv nicht lesbar: {0}
+1333	„{0}“ wurde schon verarbeitet ({1}). Trotzdem erneut verarbeiten? Dafür wird der Vermerk entfernt, dass dieser Inhalt verarbeitet ist.
+1334	bereits verarbeitet
+1335	_Erneut verarbeiten
+1336	„{0}“ liegt wieder im Eingang – „Jetzt abarbeiten“ (F9) verarbeitet sie.
+1337	„{0}“ ließ sich nicht zurücklegen: {1}
+1338	Dateien lassen sich hier nicht löschen.
+1339	„{0}“ in den Papierkorb?
+1340	Kein Papierkorb: „{0}“ würde endgültig gelöscht – das lässt sich nicht rückgängig machen. Endgültig löschen?
+1341	„{0}“ gelöscht.
+1342	„{0}“: nicht gelöscht – siehe Aufträge.
+1343	Welcher Job?
+1344	Eingabe: wählen · Esc: abbrechen
+1345	Baustein {0} einfügen
+1346	aus
+1347	alle … Minuten
+1348	täglich um …
+1349	beim Anmelden
+1350	immer über die Vorschlagsliste
+1351	sicher erkannte automatisch ablegen
+1352	Wegen ‚Jedes Mal fragen‘ sind Zeitplan und automatisches Ablegen hier aus – erst mit dem Speichern auch in der Job-Datei.
+1353	Neuer Job – Belegeingang
+1354	Job „{0}“ – Belegeingang
+1355	Erst speichern – dann gibt es die Absenderliste des Jobs.
+1356	Erst speichern – Gelerntes entsteht mit den Freigaben.
+1357	Wie in den KI-Einstellungen ({0})
+1358	kein Anbieter
+1359	Aus – dieser Job benutzt keine KI
+1360	lokal
+1361	{0} (nicht mehr eingerichtet)
+1362	die eigene Liste dieses Jobs
+1363	die Liste des Jobs „{0}“
+1364	die Liste des Jobs „{0}“ (nicht gefunden)
+1365	Die Vorlage ist fehlerhaft: {0}
+1366	Beispiel aus dem Archiv: „{0}“ wird zu „{1}“
+1367	Stadtwerke Musterstadt
+1368	Abrechnung Strom
+1369	Beispiel: {0}
+1370	Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand.
+1371	Mit ‚Jedes Mal fragen‘ kann dieser Job nicht ohne Fenster laufen – Zeitplan und automatisches Ablegen sind deshalb aus.
+1372	wie in den KI-Einstellungen
+1373	Keine Erlaubnis für Läufe ohne Fenster.
+1374	Keine Erlaubnis für Läufe ohne Fenster – Zeitplan und automatisches Ablegen fragen beim Einschalten danach.
+1375	Senden
+1376	ohne Fenster (Zeitplan, Beim Öffnen prüfen)
+1377	sicher erkannte Belege automatisch ablegen
+1378	Erlaubt am {0}: {1} – an {2}, Modell {3}.
+1379	Sie deckt die jetzigen Einstellungen nicht ab (z. B. anderer Anbieter, anderes Modell oder mehr Daten) – ohne erneute Bestätigung sendet der Job ohne Fenster nichts.
+1380	Eingangsordner wählen
+1381	Archivordner wählen
+1382	Transferordner wählen
+1383	Fehlerordner wählen
+1384	Ordner der Originale wählen
+1385	Nur Ordner mit einem lokalen Pfad lassen sich verwenden.
+1386	Die Änderungen am Job sind nicht gespeichert.
+1387	Schließen und die Änderungen verwerfen?
+1388	_Verwerfen
+1389	_Zurück
+1390	Erlaubnis erteilt – sie gilt mit dem Speichern.
+1391	Erlaubnis erteilt.
+1392	Erlaubnis entzogen: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus.
+1393	Die Zustimmung ist zurückgenommen, aber die Job-Datei ließ sich nicht ändern ({0}).
+1394	Dort stehen Zeitplan und automatisches Ablegen noch an – ohne Zustimmung sendet der Job ohne Fenster trotzdem nichts. Bitte speichern, sobald die Datei wieder beschreibbar ist.
+1395	Die Zustimmung ließ sich nicht zurücknehmen ({0}).
+1396	In der Job-Datei ist die Erlaubnis trotzdem weg – ohne Fenster sendet der Job nichts.
+1397	Die Erlaubnis ließ sich nicht entziehen: {0}; {1}
+1398	Zeitplan und automatisches Ablegen sind nur im Fenster aus – bitte erneut versuchen oder speichern.
+1399	Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus – ohne Erlaubnis läuft der Job nicht ohne Fenster.
+1400	Wird geprüft …
+1401	Der Job ließ sich nicht prüfen: {0}
+1402	In den neuen Ordner „{0}“ verschieben oder im bisherigen liegen lassen? Liegen gelassene Dateien arbeitet der Job dort weiter ab, bis der Ordner leer ist.
+1403	Liegen lassen geht hier nicht: {0} Die Dateien lassen sich deshalb nur nach „{1}“ verschieben.
+1404	Verschobene Belege werden neu vorgeschlagen.
+1405	_Liegen lassen
+1406	Nicht gespeichert.
+1407	Speichern hat diese Folgen:
+1408	_Speichern
+1409	Wird gespeichert …
+1410	Der Job wurde nicht gespeichert: {0}
+1411	Gespeichert.
+1412	Bitte die Uhrzeit als hh:mm eingeben, z. B. 07:30.
+1413	Bitte mindestens eine Sprache der Texterkennung angeben, z. B. deu+eng.
+1414	Die Dateien aus „{0}“ ließen sich nicht verschieben: {1} – sie liegen noch dort.
+1415	Archiv wird eingelesen … {0} Dateien
+1416	Archiv eingelesen: {0} in {1} Ordnern.
+1417	Einlesen abgebrochen – der nächste Lauf liest das Archiv ein.
+1418	Das Archiv ließ sich nicht einlesen: {0}
+1419	Die Absenderliste ließ sich nicht speichern: {0}
+1420	Die Absenderliste ließ sich nicht lesen: {0}
+1421	Absenderliste gespeichert.
+1422	Gelernt – {0}
+1423	Noch nichts gelernt – das kommt mit den Freigaben in der Vorschlagsliste.
+1424	Das Gelernte ließ sich nicht lesen: {0}
+1425	Korrektur: ja
+1426	Korrektur: nein
+1427	andere Archivwurzel – wird nicht verwendet
+1428	Der Eintrag ließ sich nicht löschen: {0}
+1429	Daten dieses Jobs an die KI senden?
+1430	Erlaubnis für diesen Job
+1431	Für diesen Job ist kein KI-Anbieter eingerichtet.
+1432	Die Erlaubnis ließ sich nicht speichern: {0}
+1433	Im Archiv gefunden: {0} Schreibweisen von Absendern in {1} Gruppen. Ähnliche Schreibweisen sind zusammengefasst; die Kurzform gilt für alle in der Gruppe. Im Archiv wird nichts umbenannt.
+1434	{0} Absender in die Liste übernommen.
+1435	{0} standen schon darin und bleiben, wie sie sind.
+1436	{0} übergangen (als Absender ungültig).
+1437	Bitte eine Kurzform eingeben oder die Gruppe abwählen (Leertaste).
+1438	Ordner ohne Papierkorb: {0} ({1})
+1439	Die Originale ließen sich nicht löschen: {0}
+1440	1 Original endgültig gelöscht.
+1441	{0} Originale endgültig gelöscht.
+1442	Nicht gelöscht: {0}
+1443	Belegeingang öffnen
+1444	ai.TRI ließ sich nicht öffnen: {0}
+1445	Jetzt abarbeiten
+1446	{0}: läuft …
+1447	Jobs lassen sich hier nicht einrichten.
+1448	Den Job „{0}“ gibt es nicht mehr – die Erlaubnis wurde nicht gespeichert.
+1449	Die Dateien lassen sich hier nicht verschieben – sie liegen noch in {0}.
+1450	alle Jobs dieses Anbieters
+1451	Erlaubnis entzogen, Zeitplan und automatisches Ablegen aus: {0}
+1452	Erlaubnis konnte nicht entzogen werden: {0}
+1453	({0}) – ihre Zustimmung ist trotzdem weg: ohne Fenster senden sie nichts, bis die Erlaubnis im Job-Fenster neu erteilt ist.
+1454	Noch hat kein Job einen Zeitplan – der Eintrag entsteht, sobald einer einen bekommt.
+1455	Der Autostart-Eintrag ließ sich nicht ändern: {0}
+1456	Belegeingang: neuer Job …
+1457	belege scans eingang posteingang texterkennung ocr ablegen archiv
+1458	inbox.open
+1459	inbox.runNow
+1460	Belegeingang: jetzt abarbeiten
+1461	inbox.newJob
+1462	inbox.editJob
+1463	Belegeingang: Job bearbeiten …
+1464	Noch kein Belegeingang eingerichtet – mit „{0}“ anlegen.
+1465	{0}: an ai.TRI im Infobereich übergeben.
+1466	{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.
+1467	{0}: Lauf gestartet.
+1468	Jobs lassen sich hier nicht abarbeiten.
+1469	Rückgängig wird schon geprüft.
+1470	Rückgängig abgebrochen – nichts verändert.
+1471	Übersprungen, wird schon rückgängig gemacht: „{0}“
+1472	Übersprungen, lässt sich nicht rückgängig machen: „{0}“ – {1}
+1473	Auch keine ältere offene Aktion lässt sich rückgängig machen.
+1474	Rückgängig wird geprüft …
+1475	Keine Archivwurzel eingestellt.
+1476	Ordner ist vom Archiv ausgeschlossen
+1477	Im Ordnerpfad liegt eine Datei statt eines Ordners
+1478	Mehr als eine neue Ordnerebene
+1479	Ordner außerhalb des Archivs
+1480	älter als 1 Tag
+1481	älter als {0} Tage
+1482	1 Original älter als 1 Tag endgültig löschen?
+1483	1 Original älter als {0} Tage endgültig löschen?
+1484	{0} Originale älter als 1 Tag endgültig löschen?
+1485	{0} Originale älter als {1} Tage endgültig löschen?
+1486	nicht gelöscht
+1487	Inzwischen verändert, ersetzt oder nicht mehr abgelaufen.
+1488	endgültig gelöscht
+1489	nach Rückfrage im Fenster
+1490	Originale
+1491	Eine Zeile ohne Eintrag.
+1492	{0}: {1} Ordner angelegt
+1493	{0}: {1} Belege abgelegt
+1494	Die Datei ist nicht mehr im Transferordner.
+1495	Die Datei im Transferordner hat sich seit dem Vorschlag geändert.
+1496	Kein freier Name im Zielordner
+1497	Der Eintrag ist nicht mehr in der Vorschlagsliste.
+1498	Der Beleg wird schon abgelegt oder ist abgelegt.
+1499	Archivwurzel nicht erreichbar: {0}
+1500	Zielordner fehlt: {0}
+1501	Neue Ordner legt nur die Freigabe an, nie ein automatischer Lauf.
+1502	Abgelegt, aber nicht alles vermerkt: {0}
+1503	{0}: {1} Belege in den Papierkorb
+1504	Unter diesem Namen liegt inzwischen eine andere Datei – nichts verworfen.
+1505	Kein Papierkorb – „{0}“ lässt sich nur endgültig löschen.
+1506	Gerade legt ein anderer Vorgang Belege dieses Jobs ab – bitte später noch einmal.
+1507	{0}: {1} Belege ablegen
+1508	Bereits im Archiv: {0}
+1509	Grund: {0}
+1510	Der Job hat keinen Eingangsordner.
+1511	Lauf abgebrochen
+1512	Der Lauf hat nichts angefasst.
+1513	nicht lesbar
+1514	Die Datei hat sich während der Wartezeit geändert (wird noch geschrieben).
+1515	Die Datei ist noch in Benutzung (wird noch geschrieben).
+1516	Texterkennung fehlgeschlagen: {0}
+1517	fehlgeschlagen
+1518	{0} (Versuch {1} von {2}; die Datei bleibt im Eingang)
+1519	in den Transferordner
+1520	fortgesetzt
+1521	Ein früherer Lauf wurde abgebrochen, bevor das Original weggeräumt war.
+1522	in den Papierkorb
+1523	Das Original kam nicht in den Papierkorb ({0}) und liegt in {1}.
+1524	Kein Papierkorb: Das Original liegt in {0}.
+1525	aufgehoben
+1526	Liegezeiten nicht gespeichert
+1527	in den Fehlerordner
+1528	Begründung nicht geschrieben
+1529	Zeitpunkt: {0}
+1530	Job: {0}
+1531	kein PDF
+1532	beschädigt: {0}
+1533	beschädigt
+1534	kennwortgeschützt
+1535	enthält aktive Inhalte: {0}
+1536	enthält aktive Inhalte
+1537	zu groß für den Belegeingang
+1538	bereits verarbeitet am {0} als {1}
+1539	Vermerk entfernt
+1540	Ein früherer Lauf wurde abgebrochen; der Scan ist weder im Eingang noch im Transfer.
+1541	nicht abgeschlossen
+1542	nicht in den Papierkorb
+1543	vorgemerkt
+1544	Kein Papierkorb: wird erst nach Rückfrage im Fenster gelöscht.
+1545	nicht vorgemerkt
+1546	neu im Transferordner
+1547	Inhalt geändert
+1548	Eintrag entfernt
+1549	zurückgeholt – bitte prüfen
+1550	zurück aus dem Archiv
+1551	Die Ablage wurde rückgängig gemacht; der Vorschlag gilt wieder.
+1552	Gelerntes nicht entfernt
+1553	bisheriger Ordner leer – entfällt
+1554	beide Exemplare bleiben
+1555	{0} ist kein Ordner.
+1556	angelegt
+1557	Eingang
+1558	Prüfung
+1559	Texterkennung
+1560	Transfer
+1561	Original
+1562	Abgleich
+1563	Datei
+1564	wartet
+1565	wird gerade abgelegt
+1566	noch kein Name oder Ziel – erst benennen (F2) bzw. ein Ziel wählen (Strg+O)
+1567	höchstens 1 Seite
+1568	höchstens {0} Seiten
+1569	An {0} gehen: Text der gescannten Dokumente ({1}) bzw. Seitenbilder, die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.
+1570	An {0} gehen: Text der gescannten Dokumente ({1}), die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.
+1571	{0} ist als lokal eingerichtet – die Daten bleiben im eigenen Rechner bzw. Netz.
+1572	„{0}“ ist kein Job des Belegeingangs.
+1573	Die Einstellungen werden nur gelesen (Selbsttest) – kein Lauf, nichts geschrieben.
+1574	Der Job „{0}“ hat keinen gültigen Eingangsordner.
+1575	Der Job „{0}“ hat keinen gültigen Archivordner.
+1576	Der Job „{0}“ läuft gerade – dieser Lauf entfällt.
+1577	Der Lauf ließ sich nicht beginnen: {0}
+1578	gestartet
+1579	abgebrochen
+1580	Was erledigt ist, bleibt; der nächste Lauf setzt fort.
+1581	nicht verarbeitet
+1582	übersprungen
+1583	Vorschlagsliste nicht gelesen
+1584	Zustand nicht gespeichert
+1585	Lauf abgebrochen: {0}
+1586	Eingang nicht verarbeitet: {0}
+1587	Texterkennung nicht verfügbar – die Scans warten im Eingang: {0}
+1588	Ohne brauchbaren KI-Vorschlag nach drei Versuchen (bitte von Hand benennen): {0}
+1589	{0} neu im Transferordner
+1590	1 Vorschlag
+1591	{0} Vorschläge
+1592	{0} automatisch abgelegt
+1593	{0} in den Fehlerordner
+1594	1 Fehler
+1595	{0} Fehler
+1596	im Eingang wartend: {0}
+1597	Nichts Neues
+1598	Offen in der Vorschlagsliste: {0}
+1599	Zustimmung fehlt
+1600	Zustimmung fehlt – Belege warten im Transferordner
+1601	Monatslimit erreicht
+1602	Monatslimit erreicht – Belege warten im Transferordner
+1603	1 Beleg automatisch abgelegt
+1604	{0} Belege automatisch abgelegt
+1605	1 Beleg wartet auf Freigabe
+1606	{0} Belege warten auf Freigabe
+1607	{0} – 1 Beleg wartet im Transferordner
+1608	{0} – {1} Belege warten im Transferordner
+1609	erledigt
+1610	erledigt, mit Fehlern
+1611	Benennung übersprungen
+1612	gescheitert
+1613	nach Zeitplan
+1614	beim Programmstart
+1615	bei der Anmeldung
+1616	über die Kommandozeile
+1617	von Hand
+1618	kein KI-Anbieter
+1619	Verbrauch: {0} Tokens ein, {1} Tokens aus, geschätzt {2} USD.
+1620	Verbrauch: {0} Tokens ein, {1} Tokens aus, Kosten unbekannt.
+1621	Der Job „{0}“ läuft gerade – neu vorschlagen geht erst nach dem Lauf.
+1622	Neu vorschlagen
+1623	Vorschlag (sicher)
+1624	Vorschlag (prüfen)
+1625	Der Eintrag hat sich inzwischen geändert – der Vorschlag wurde nicht übernommen.
+1626	kein Vorschlag
+1627	nicht mehr automatisch
+1628	Die KI lieferte dreimal keinen brauchbaren Vorschlag – bitte von Hand benennen oder ‚Neu vorschlagen‘.
+1629	Notiz nicht gespeichert
+1630	Inzwischen in der Vorschlagsliste bearbeitet – nichts gesendet.
+1631	Einstellungen geändert
+1632	{0} Vorschläge entstanden vor einer Änderung der Einstellungen – nicht mehr vorbelegt, nie automatisch abgelegt.
+1633	bereits im Archiv
+1634	automatisch abgelegt
+1635	nicht abgelegt
+1636	Ordner nicht lesbar
+1637	nicht eingelesen
+1638	Job nicht gespeichert
+1639	Fehlerordner nicht lesbar
+1640	Lauf
+1641	Benennung
+1642	Ablage
+1643	Archiv
+1644	Neuer Job: Nach dem Speichern wird der Archivbestand eingelesen; danach lässt sich die Absenderliste aus dem Archiv befüllen – im Archiv wird dabei nichts umbenannt.
+1645	Der Job heißt künftig „{0}“ – Einstellungsdatei und Ordner des Jobs werden umbenannt.
+1646	{0} „{1}“ ist nicht lesbar ({2}) – falls dort noch Dateien liegen, zeigt der Job sie weiter an, solange sie nicht verschoben werden.
+1647	Im {0} „{1}“ liegen noch {2}.
+1648	{0}: jetzt „{1}“ (bisher „{2}“).
+1649	Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.
+1650	Der Archivbestand wird mit den neuen Einstellungen neu eingelesen.
+1651	Vorschläge, die schon in der Vorschlagsliste stehen, bleiben, wie sie sind, und werden als „vor Änderung der Einstellungen erstellt“ markiert; „Neu vorschlagen“ erzeugt sie mit den neuen Einstellungen.
+1652	Bereits abgelegte Dateien werden nicht nachträglich umbenannt oder verschoben.
+1653	Absenderliste: Der Job benutzt jetzt die Liste des Jobs „{0}“; seine eigene bleibt erhalten.
+1654	Absenderliste: Der Job benutzt jetzt wieder seine eigene Liste.
+1655	Die Erlaubnis für Läufe ohne Fenster ist entzogen – ohne Fenster sendet der Job nichts.
+1656	Die Erlaubnis für Läufe ohne Fenster gilt ab jetzt für die neuen Einstellungen.
+1657	Änderungen gelten ab dem nächsten Lauf; ein laufender Lauf wird nicht verändert.
+1658	Für diese Rolle ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden.
+1659	Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.
+1660	Die Dateien werden nach „{0}“ verschoben.
+1661	Die Dateien bleiben dort; der Job arbeitet sie weiter ab.
+1662	Bitte einen Eingangsordner angeben.
+1663	Bitte einen Archivordner angeben.
+1664	der Eingang
+1665	der Archivordner
+1666	der Transferordner
+1667	der Fehlerordner
+1668	der Ordner der Originale
+1669	Die Ordner des Jobs brauchen vollständige Pfade – {0} „{1}“ ist keiner.
+1670	Der bisherige Eingang
+1671	Der bisherige Transferordner
+1672	Der bisherige Fehlerordner
+1673	Der bisherige Ordner der Originale
+1674	bisherigen Eingang
+1675	bisherigen Transferordner
+1676	bisherigen Fehlerordner
+1677	bisherigen Ordner der Originale
+1678	Transferordner
+1679	Fehlerordner
+1680	Ordner der Originale
+1681	der bisherige Eingang
+1682	der bisherige Transferordner
+1683	der bisherige Fehlerordner
+1684	der bisherige Ordner der Originale
+1685	Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).
+1686	Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}).
+1687	Unbekannter Absender ohne Neu-Markierung
+1688	Kein Name
+1689	Die beschädigte Datei {0} ließ sich nicht sichern.
+1690	Pfad ist zu kurz
+1691	Die Kopie stimmt nicht mit dem Original überein.
+1692	Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.
+1693	ai.TRI liegt auf einem Netzlaufwerk – das ist bei der Anmeldung womöglich noch nicht verbunden, und der Infobereich startet dann nicht. Besser: ai.TRI in einen lokalen Programmordner legen.
+1694	ai.TRI liegt auf einem Wechseldatenträger – der ist bei der Anmeldung womöglich nicht eingesteckt, und der Infobereich startet dann nicht. Besser: ai.TRI in einen lokalen Programmordner legen.
+1695	Für diesen Einstellungsort nimmt schon ein anderer Prozess Läufe an.
+1696	Anfrage zu lang (höchstens {0} Bytes).
+1697	Anfrage ist kein gültiges UTF-8.
+1698	Anfrage ist kein JSON.
+1699	Anfrage ohne Befehl.
+1700	Anfrage ohne Job.
+1701	Anfrage ohne gültigen Auslöser.
+1702	„wait“ muss true oder false sein.
+1703	Unbekannter Befehl.
+1704	Der Infobereich antwortet nicht – ob der Lauf dort angestellt wurde, ist unbekannt.
+1705	Der Infobereich hat den Lauf abgelehnt: {0}
+1706	An den Infobereich übergeben – der Lauf folgt dort.
+1707	Die Verbindung zum Infobereich brach ab – Ergebnis unbekannt, siehe Protokoll des Jobs.
+1708	Lauf abgebrochen.
+1709	Für den Job „{0}“ gibt es hier keine Ausführung.
+1710	{0}: Lauf
+1711	Der Ordner der Jobs ist nicht lesbar: {0}
+1712	Die Job-Datei {0} hat keinen gültigen Namen und wird nicht geladen.
+1713	Die Job-Datei {0} ist nicht lesbar: {1}
+1714	Die Job-Datei {0} ist beschädigt und wird nicht geladen: {1}
+1715	Die Job-Datei {0} hat dieselbe Kennung wie der Job „{1}“ und wird nicht geladen.
+1716	„{0}“ ist als Name eines Jobs nicht möglich.
+1717	Bitte einen Namen für den Job eingeben.
+1718	„{0}“ ist als Name eines Jobs nicht möglich – zum Beispiel „{1}“ ginge.
+1719	Es gibt schon einen Job „{0}“.
+1720	Diesen Job gibt es schon als „{0}“ – nichts gespeichert.
+1721	Der Job „{0}“ heißt inzwischen „{1}“ – nichts gespeichert.
+1722	Die Job-Datei {0} ist beschädigt und wird nicht überschrieben.
+1723	Unter „{0}“ liegt inzwischen ein anderer Job – nichts gespeichert.
+1724	Den Job „{0}“ gibt es nicht mehr – nichts umbenannt.
+1725	Der Job „{0}“ läuft gerade – umbenennen geht erst nach dem Lauf.
+1726	Der Ordner des Jobs „{0}“ ließ sich nicht umbenennen: {1}
+1727	Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist
+1728	Nicht zurückgenommen – darin liegt noch, was sich nicht zurücknehmen ließ
+1729	die Endung ist nicht .pdf
+1730	Das Programm zur PDF-Prüfung ({0}) lässt sich nicht starten: {1}
+1731	Das Programm zur PDF-Prüfung ({0}) ist unvollständig: {1} fehlt.
+1732	{0} (höchstens {1})
+1733	Prüfung abgebrochen: braucht zu viel Speicher (über {0})
+1734	Prüfung abgebrochen: dauert zu lange (über {0} s)
+1735	Prüfung abgebrochen: das Prüfprogramm hat keine gültige Antwort gegeben
+1736	Das PDF-Hilfsprogramm ({0}) fehlt.
+1737	Die Texterkennung kann keinen Arbeitsordner anlegen: {0}
+1738	Die Texterkennung kann den Programmordner nicht lesen: Der Pfad enthält Zeichen, die Tesseract nicht verarbeitet. Bitte ai.TRI in einen Ordner mit einfachem Namen verschieben.
+1739	Das Programm zur Texterkennung (Tesseract) fehlt.
+1740	Für die Texterkennung (Tesseract) fehlen Sprachdaten: {0}
+1741	Tesseract hat Seite {0} nicht erkannt (Fehlercode {1})
+1742	Tesseract hat für Seite {0} kein Ergebnis geschrieben
+1743	Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: {0}
+1744	Tesseract braucht für Seite {0} zu viel Speicher (über {1})
+1745	Tesseract braucht für Seite {0} zu lange (über {1} s)
+1746	Texterkennung abgebrochen: {0}
+1747	Texterkennung nicht möglich: {0}
+1748	die neue PDF hat {0} statt {1} Seiten
+1749	Das PDF-Hilfsprogramm ({0}) lässt sich nicht starten: {1}
+1750	Das PDF-Hilfsprogramm ({0}) ist unvollständig: {1} fehlt.
+1751	das PDF-Hilfsprogramm meldet einen Fehler ({0})
+1752	das PDF-Hilfsprogramm braucht zu viel Speicher (über {0})
+1753	das PDF-Hilfsprogramm braucht zu lange (über {0} s)
+1754	das PDF-Hilfsprogramm hat keine gültige Antwort gegeben
+1755	Seitenbilder abgebrochen: {0}
+1756	keine PDF-Kennung (%PDF-) in den ersten 1.024 Bytes
+1757	Öffnen nur mit Kennwort
+1758	lässt sich nicht öffnen: {0}
+1759	keine Seite
+1760	Seite {0} lässt sich nicht darstellen
+1761	Prüfung abgebrochen: {0}
+1762	{0} Seiten (höchstens {1})
+1763	JavaScript
+1764	Start-Aktion (/Launch)
+1765	automatische Aktion (/OpenAction oder /AA)
+1766	Multimedia- oder 3D-Inhalt ({0})
+1767	Inhalte, die sich nicht prüfen lassen ({0})
+1768	eingebettete Datei ohne Namen
+1769	eingebettete Datei {0} (keine lesbare Rechnungs-XML)
+1770	eingebettete Datei {0} (Rechnungs-XML über {1})
+1771	eingebettete Datei {0}
+1772	ohne Namen
+1773	und {0} weitere
+1774	{0} eingebettete Dateien: {1}
+1775	Der Arbeitsordner für Hilfsprogramme lässt sich nicht einrichten: {0}
+1776	Abschottung nicht möglich ({0})
+1777	advapi32.dll
+1778	shlwapi.dll
+1779	Zusammen_führen
+1780	Alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld
+1781	Aus dem _Archiv …
+1782	Absender aus den Namen im Archiv vorschlagen – im Archiv wird nichts umbenannt
+1783	Zusammenführen: Zeile wählen und im Feld Kurzform die gültige Kurzform eintragen – alle Einträge mit der bisherigen Kurzform bekommen sie.
+1784	Jobs
+1786	Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.
+1787	Zielordner wählen
+1788	Teile des Ordners tippen – oder einen neuen Ordner mit seinem übergeordneten
+1789	↑/↓: wählen · Eingabe: übernehmen · Esc: abbrechen · ★: neuer Ordner, angelegt erst mit der Freigabe
+1790	_Belegeingang
+1791	Job des Belegeingangs
+1792	Jetzt _abarbeiten (F9)
+1793	_Job …
+1794	_Neu vorschlagen
+1795	Im _Transfer lassen
+1796	_Erneut versuchen
+1797	PDF an_sehen
+1798	Na_me
+1799	Name des Belegs ohne Endung
+1800	Ziel
+1801	Zielordner unter dem Archivordner
+1802	_Ordner … (Strg+O)
+1803	Vorschlagsliste
+1804	Abgewiesene Dateien
+1805	Der Einstellungsort ist nicht beschreibbar: der Job lässt sich nur ansehen.
+1806	z. B. Belegeingang privat
+1807	_Eingangsordner
+1808	dorthin scannt der Scanner
+1809	_Archivordner
+1810	oberster Ordner der Ablage
+1811	_Transferordner
+1812	_Fehlerordner
+1813	_Originale aufheben
+1814	Originale aufheben, Tage
+1815	Tage, danach in den Papierkorb
+1816	Ausgeschlossene Archivordner
+1817	je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder
+1818	Zeitplan
+1819	_Zeitplan
+1820	Minuten
+1821	Uhrzeit
+1822	Uhr (hh:mm)
+1823	Beim Öffnen von ai.TRI _prüfen
+1824	Spra_chen der Texterkennung
+1825	Sprachen von Tesseract, mit + verbunden, z. B. deu+eng
+1826	Auflösung (dpi)
+1827	Seiten drehen und geraderücken
+1828	Vorhandene Textebene überspringen
+1829	_Vorlage der Benennung
+1830	_Hinweise für die KI
+1831	z. B. Personenkürzel: MM = Max Mustermann
+1832	Höchstlänge Name (ohne Endung)
+1833	Höchstlänge Name
+1834	Höchstlänge ganzer Zielpfad
+1835	KI-Anbiete_r
+1836	_Jedes Mal fragen
+1837	Se_iten an die KI (höchstens)
+1838	Seitenbil_der zusätzlich senden
+1839	Was gesendet wird
+1840	Ablegen und Erlaubnis
+1841	Ab_legen
+1842	Erla_ubnis entziehen
+1843	Vorautorisierung weg: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus – ohne Fenster wird nichts gesendet
+1844	Grenzen
+1845	PDF höchstens (MB)
+1846	PDF höchstens (Seiten)
+1847	Beispiele für die KI (höchstens)
+1848	Absenderliste und Gelerntes
+1849	_Welche Absenderliste
+1850	A_bsenderliste …
+1851	_Gelernt …
+1852	Einlesen abbrechen
+1853	Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen
+1854	Gelernt
+1855	Jede Freigabe in der Vorschlagsliste: Vorschlag der KI → endgültiger Ordner und Name. Geänderte Vorschläge (Korrektur) werden bei der Auswahl der Beispiele bevorzugt.
+1856	Gelernte Freigaben
+1857	Entf: gewählten Eintrag löschen · Eingabe oder Esc: schließen
+1858	Ohne Fenster: Der Job läuft nach Zeitplan bzw. beim Öffnen von ai.TRI und sendet dann ohne Rückfrage.
+1859	Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.
+1860	Die Erlaubnis gilt nur für diesen Job, diesen Anbieter und dieses Modell; sie lässt sich im Job-Fenster jederzeit entziehen.
+1861	Ich _erlaube das für diesen Job
+1862	_Bestätigen
+1863	Absenderliste aus dem Archiv befüllen
+1864	Absender im Archiv
+1865	_Kurzform
+1866	Kurzform der Gruppe
+1867	Schreib_weise
+1868	Schreibweise als Kurzform
+1869	Über_nehmen
+1870	Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen
+1871	Meldung von ai.TRI
+1872	Klick oder Enter öffnet den Belegeingang · Esc schließt
+1873	Rückfrage vor dem L_öschen in den Papierkorb
+1874	Infobe_reich beim Anmelden starten

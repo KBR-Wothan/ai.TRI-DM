@@ -52,6 +52,7 @@ namespace Aitri.Dialogs
         public SenderListDialog(SenderList list) : this()
         {
             _list = list.Clone();
+            _initial = Lines;
             Refresh(-1);
         }
 
@@ -65,6 +66,13 @@ namespace Aitri.Dialogs
             _archive = archive;
             ArchiveButton.IsVisible = true;
         }
+
+        string[] _initial = Array.Empty<string>();   // Stand beim Öffnen: Vergleich für ungespeicherte Änderungen (Zurückändern zählt nicht)
+
+        protected override bool HasUnsavedChanges => !Lines.SequenceEqual(_initial);
+
+        /// <summary>Das Fenster hat keine Meldungszeile: der Hinweis steht in der Hinweiszeile des Dialogs.</summary>
+        protected override void ShowUnsavedHint(string text) => ShowHint(text, error: false);
 
         // für Tests
         internal string[] Lines => _list.Entries.Select(Line).ToArray();

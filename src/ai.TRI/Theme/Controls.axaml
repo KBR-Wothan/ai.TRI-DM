@@ -11,10 +11,13 @@
     <Setter Property="MutedForeground" Value="{DynamicResource AitriMutedForeground}" />
     <Setter Property="MarkedForeground" Value="{DynamicResource AitriMarkedForeground}" />
     <Setter Property="MarkedBackground" Value="{DynamicResource AitriMarkedBackground}" />
+    <Setter Property="MarkAccentForeground" Value="{DynamicResource AitriMarkAccentForeground}" />
+    <Setter Property="MarkAccentBackground" Value="{DynamicResource AitriMarkAccentBackground}" />
     <Setter Property="CursorBackground" Value="{DynamicResource AitriCursorBackground}" />
     <Setter Property="CursorBorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
     <Setter Property="InactiveCursorBrush" Value="{DynamicResource AitriInactiveCursorBrush}" />
     <Setter Property="FolderIconBrush" Value="{DynamicResource AitriFolderIconBrush}" />
+    <Setter Property="PanelBackground" Value="{DynamicResource AitriPanelBackground}" />
   </Style>
   <Style Selector="ctl|ColumnHeader">
     <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
@@ -62,8 +65,21 @@
   <Style Selector="TextBox.invalid:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource AitriErrorForeground}" />
   </Style>
+  <!-- Gefahr-Knopf: roter Grund, weiße Schrift; Überfahren/Gedrückt dunkler; deaktiviert wie jeder andere Knopf (Vorlage der FluentTheme) -->
   <Style Selector="Button.danger">
-    <Setter Property="Foreground" Value="{DynamicResource AitriErrorForeground}" />
+    <Setter Property="Background" Value="{DynamicResource AitriDangerBackground}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AitriDangerBackgroundPointerOver}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AitriDangerBackgroundPressed}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
   </Style>
   <Style Selector="TextBox.inlinerename">
     <Setter Property="MinHeight" Value="0" />

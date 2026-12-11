@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Xunit;
 
@@ -157,7 +158,7 @@ namespace Aitri.Tests
 
             // der Name der Gruppe zeigt alle ihre Optionen, die Unterüberschrift der Kopier-Vorgaben zählt mit
             s.SearchBox.Text = "aussehen";
-            Pump.Until(() => s.VisibleOptions.SequenceEqual(new[] { "theme", "font", "fontSize", "compact" }));
+            Pump.Until(() => s.VisibleOptions.SequenceEqual(new[] { "theme", "font", "fontSize", "mark", "compact" }));
             s.SearchBox.Text = "kopieren";
             Pump.Until(() => s.VisibleOptions.SequenceEqual(new[] { "copyVerify", "copyKeepTimes", "copyKeepAttributes", "copyOnlyNewer" }));
 
@@ -176,9 +177,14 @@ namespace Aitri.Tests
             Press(w, Key.Space, PhysicalKey.Space);
             Pump.Until(() => rt.Services.Settings.ShowHidden);
 
-            // Tab-Reihenfolge wie gezeigt: Suchfeld, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
+            // Tab-Reihenfolge wie gezeigt: Suchfeld, die drei Knöpfe von „Anpassen“, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
             s.SearchBox.Text = "";
             s.SearchBox.Focus(NavigationMethod.Tab);
+            foreach (Button hub in new[] { s.KeyMapButton, s.ColumnsButton, s.FavoritesButton })
+            {
+                Press(w, Key.Tab, PhysicalKey.Tab);
+                Pump.Until(() => hub.IsFocused);
+            }
             Press(w, Key.Tab, PhysicalKey.Tab);
             Pump.Until(() => s.ThemeBox.IsFocused);
             Press(w, Key.Tab, PhysicalKey.Tab);
@@ -230,6 +236,45 @@ namespace Aitri.Tests
             Pump.Until(() => Application.Current.RequestedThemeVariant == ThemeVariant.Default);
             Pump.Until(() => Saved(env).Theme == ThemeMode.System);
             w.Close();
+        }
+
+        /// <summary>Im Einstellungsfenster hat jede Zugriffstaste genau eine Bedeutung (deutsch und englisch; auch die Gruppe KI und die Knöpfe zum Hinzufügen).</summary>
+        [AvaloniaTheory]
+        [InlineData("de")]
+        [InlineData("en")]
+        public void Settings_AccessKeys_Unique(string lang)
+        {
+            L.Init(lang);
+            try
+            {
+                var s = new SettingsWindow();
+                var keys = new List<(char Key, string Text)>();
+                foreach (Control c in s.GetLogicalDescendants().OfType<Control>())
+                {
+                    // alles, was eine Zugriffstaste tragen kann: Beschriftungen, Knöpfe (auch Kästchen und Wahlknöpfe, die von Button
+                    // abgeleitet sind), Menüpunkte und Reiter, soweit vorhanden
+                    string? text = c switch
+                    {
+                        Label l => l.Content as string,
+                        Button b => b.Content as string,
+                        MenuItem m => m.Header as string,
+                        TabItem t => t.Header as string,
+                        _ => null,
+                    };
+                    int at = text?.IndexOf('_') ?? -1;
+                    if (text == null || at < 0 || at + 1 >= text.Length) continue;
+                    Assert.Equal(text.IndexOf('_'), text.LastIndexOf('_'));
+                    keys.Add((char.ToLowerInvariant(text[at + 1]), text));
+                }
+                Assert.True(keys.Count >= 15, $"{lang}: zu wenige Zugriffstasten gefunden ({keys.Count})");
+                Assert.Contains(keys, k => k.Text == L.T("_Markierung"));
+                // jeder Knopf hat eine (auch „Anbieter entfernen“ und „Schließen“)
+                foreach (Button b in s.GetLogicalDescendants().OfType<Button>())
+                    Assert.True((b.Content as string ?? "").Contains('_'), $"{lang}: {b.Name} „{b.Content}“ ohne Zugriffstaste");
+                foreach (var g in keys.GroupBy(k => k.Key).Where(g => g.Count() > 1))
+                    Assert.Fail($"{lang}: Zugriffstaste „{g.Key}“ doppelt: {string.Join(" | ", g.Select(k => k.Text))}");
+            }
+            finally { L.Init(L.Detect()); }
         }
 
         [AvaloniaFact]
@@ -319,7 +364,7 @@ namespace Aitri.Tests
             // die offene Überlagerung selbst: Überschriften, Auswahllisten, Knöpfe, Suchfeld
             Assert.Equal("Appearance", s.GroupHeader("appearance"));
             Assert.Equal("Dark", s.ThemeItems[2]);
-            Assert.Equal("Close", s.CloseButton.Content);
+            Assert.Equal("_Close", s.CloseButton.Content);
             Assert.Equal("Search settings …", s.SearchBox.PlaceholderText);
             Assert.Same(s, Overlays(w).Current);
             // das Fenster dahinter: F-Tasten-Leiste, Statuszeile, Spaltenkopf, Pfadleiste, Bedienhilfen

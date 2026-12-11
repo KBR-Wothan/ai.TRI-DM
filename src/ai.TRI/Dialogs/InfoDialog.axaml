@@ -16,8 +16,8 @@
       <ScrollViewer x:Name="ContentScroll" Grid.Row="1" Focusable="False">
         <StackPanel x:Name="ContentPanel" Spacing="4" Margin="0,0,12,0" />
       </ScrollViewer>
-      <Button x:Name="CloseButtonCtl" Grid.Row="2" HorizontalAlignment="Right" MinWidth="110" IsDefault="True"
-              Content="{l:Tr 'Schließen'}" />
+      <Button x:Name="CloseButtonCtl" Classes="accent" Grid.Row="2" HorizontalAlignment="Right" MinWidth="110" IsDefault="True"
+              Content="{l:Tr '_Schließen'}" />
     </Grid>
   </Border>
 </d:Overlay>

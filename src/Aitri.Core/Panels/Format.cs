@@ -31,6 +31,13 @@ namespace Aitri
             return local.ToString(c.TwoLetterISOLanguageName == "de" ? "dd.MM.yyyy HH:mm" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Kurzes Datum für schmale Spalten (nur der Tag, Ortszeit wie <see cref="Date"/>): "09.12.26" (de) bzw. "26-12-09" (sonst).</summary>
+        public static string ShortDate(DateTime utc, CultureInfo c)
+        {
+            var local = utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+            return local.ToString(c.TwoLetterISOLanguageName == "de" ? @"dd.MM.yy" : @"yy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>Höchstlänge eines Namens in Dialogen und im Kopf des Rechtsklickmenüs (<see cref="Shorten"/>).</summary>
         public const int ShortNameMax = 60;
 
