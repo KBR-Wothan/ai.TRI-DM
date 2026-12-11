@@ -881,3 +881,21 @@
 1241	without a name
 1242	and {0} more
 1243	{0} embedded files: {1}
+1244	The PDF helper program ({0}) is missing.
+1245	The text recognition program (Tesseract) is missing.
+1246	Language data for text recognition (Tesseract) is missing: {0}
+1247	Tesseract could not recognize page {0} (error code {1})
+1248	Tesseract wrote no result for page {0}
+1249	The text recognition program (Tesseract) cannot be started: {0}
+1250	Tesseract needs too much memory for page {0} (over {1})
+1251	Tesseract takes too long for page {0} (over {1} s)
+1252	Text recognition aborted: {0}
+1253	Text recognition not possible: {0}
+1254	the new PDF has {0} pages instead of {1}
+1255	The PDF helper program ({0}) cannot be started: {1}
+1256	The PDF helper program ({0}) is incomplete: {1} is missing.
+1257	the PDF helper program reports an error ({0})
+1258	the PDF helper program needs too much memory (over {0})
+1259	the PDF helper program takes too long (over {0} s)
+1260	the PDF helper program gave no valid answer
+1261	Page images aborted: {0}
