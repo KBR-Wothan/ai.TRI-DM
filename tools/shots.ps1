@@ -8,7 +8,7 @@ param([string]$Out = (Join-Path $env:TEMP 'aitri-shots'))
 
 $ErrorActionPreference = 'Stop'
 # Namen der Ansichten wie in tests\ai.TRI.Tests\ShotTests.cs; je Ansicht <Name>-<light|dark>-<de|en>.png
-$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history', 'menu-row', 'menu-empty', 'menu-tab', 'info', 'delete-names'
+$views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history', 'menu-row', 'menu-empty', 'menu-tab', 'info', 'delete-names', 'pathbar-tabs', 'filter-line', 'mark-accent', 'mark-red', 'copy-dialog', 'delete-danger', 'settings-hub', 'favorites-empty', 'empty-folder', 'narrow-window'
 function Get-Shots([string]$dir) {
     foreach ($v in $views) {
         foreach ($theme in 'light', 'dark') { foreach ($lang in 'de', 'en') { Get-Item (Join-Path $dir "$v-$theme-$lang.png") -ErrorAction SilentlyContinue } }
