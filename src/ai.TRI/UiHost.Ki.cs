@@ -206,7 +206,7 @@ namespace Aitri
                 // bewusst jede Ausnahme (Ablage, Schutz, Datei): Meldung ohne den Schlüssel, ins Protokoll nur die Art des Fehlers
                 Trace.TraceError(@"Schlüssel " + name + @": " + ex.GetType().Name);
                 Notify(L.F(key == null ? "Der Schlüssel ließ sich nicht löschen: {0}" : "Der Schlüssel ließ sich nicht speichern: {0}",
-                    KiUi.SafeMessage(ex, key)), error: true);
+                    KiSafeMessage.For(ex, key)), error: true);
                 ok = false;
             }
             await Ki.RefreshAvailabilityAsync();
@@ -230,14 +230,14 @@ namespace Aitri
                 try
                 {
                     string? result = await test(provider, secrets, model, ct).ConfigureAwait(false);
-                    return result == null ? null : KiUi.Scrub(result, typedKey);
+                    return result == null ? null : KiSafeMessage.Scrub(result, typedKey);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
                     // bewusst jede Ausnahme: Ablage (Schutz, Datei), Netz, SDK – der Dialog zeigt sie als Meldung
                     Trace.TraceWarning(@"Verbindungstest: " + ex.GetType().Name);
-                    return L.F("Der Verbindungstest ist gescheitert: {0}", KiUi.SafeMessage(ex, typedKey));
+                    return L.F("Der Verbindungstest ist gescheitert: {0}", KiSafeMessage.For(ex, typedKey));
                 }
             }, ct);
         }

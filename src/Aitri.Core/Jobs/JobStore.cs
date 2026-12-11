@@ -49,6 +49,48 @@ namespace Aitri
             get { lock (_sync) return _problems; }
         }
 
+        /// <summary>Darf geschrieben werden (<see cref="SettingsPlace.CanSave"/>)? Ohne – Selbsttest, schreibgeschützt – startet auch kein Lauf.</summary>
+        public bool CanSave => _canSave;
+
+        /// <summary>
+        /// Ändert den gespeicherten Job mit dieser Id auf dem frisch gelesenen Stand – lesen, <paramref name="change"/> anwenden und atomar
+        /// schreiben ganz unter der Sperre der Jobs (nicht erhalten → IOException). So ändert ein Lauf nur, was er ändern will (z. B. einen
+        /// geleerten bisherigen Ordner), und überschreibt nie, was das Fenster inzwischen gespeichert hat; auch ein inzwischen umbenannter Job
+        /// wird gefunden. <paramref name="change"/> bekommt den gelesenen Job (Name = Dateiname) und gibt zurück, ob etwas zu schreiben ist.
+        /// False ohne <see cref="CanSave"/>, wenn es den Job nicht (mehr) gibt (defekte Dateien gehören keinem Job und werden nie
+        /// überschrieben) oder wenn <paramref name="change"/> nichts geändert hat.
+        /// </summary>
+        public bool Update(Guid id, Func<JobDefinition, bool> change)
+        {
+            ArgumentNullException.ThrowIfNull(change);
+            if (!_canSave || !Directory.Exists(_dir)) return false;
+            using (FileLock.Acquire(_dir, LockTimeout))
+            {
+                foreach (string file in JobFilesIn())
+                {
+                    string name = Path.GetFileNameWithoutExtension(file);
+                    if (!IsValidName(name)) continue;
+                    JobDefinition j;
+                    try
+                    {
+                        j = Read(file);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException || e is NotSupportedException)
+                    {
+                        continue;   // defekt oder nicht lesbar: gehört keinem Job
+                    }
+                    if (j.Id != id) continue;
+                    j.Name = name;
+                    if (!change(j)) return false;
+                    j.Name = name;   // der Dateiname ist der Name – umbenannt wird nur über Save
+                    BeforeWrite?.Invoke(file);
+                    JobFiles.WriteAtomic(file, JsonSerializer.Serialize<JobDefinition>(j, Json), overwrite: true);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Nur für Tests: wird unter der Sperre unmittelbar vor dem Schreiben einer Job-Datei mit ihrem Pfad aufgerufen.</summary>
         internal Action<string>? BeforeWrite;
 

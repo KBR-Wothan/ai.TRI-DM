@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -49,6 +50,12 @@ namespace Aitri.Core.Tests
         /// <summary>Einstellungen der letzten Texterkennung.</summary>
         public OcrOptions? LastOptions { get; private set; }
 
+        /// <summary>Gesetzt: <see cref="RenderPagesPngAsync"/> liefert diese Bilder (höchstens maxPages); null = Kerntests zeichnen keine Seiten.</summary>
+        public IReadOnlyList<byte[]>? PageImages { get; set; }
+
+        /// <summary>Aufrufe von <see cref="RenderPagesPngAsync"/>: Pfad, Seiten, dpi, längste Seite.</summary>
+        public List<(string Path, int MaxPages, int Dpi, int MaxSide)> Rendered { get; } = new();
+
         public Task<PdfCheck> InspectAsync(string path, long maxBytes, int maxPages, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -85,7 +92,15 @@ namespace Aitri.Core.Tests
         }
 
         public Task<IReadOnlyList<byte[]>> RenderPagesPngAsync(string path, int maxPages, int dpi, int maxSide, CancellationToken ct)
-            => throw new NotSupportedException("Kerntests zeichnen keine Seiten.");
+        {
+            ct.ThrowIfCancellationRequested();
+            lock (_lock)
+            {
+                if (PageImages is not { } pages) throw new NotSupportedException("Kerntests zeichnen keine Seiten.");
+                Rendered.Add((path, maxPages, dpi, maxSide));
+                return Task.FromResult<IReadOnlyList<byte[]>>(pages.Take(maxPages).ToArray());
+            }
+        }
 
         public string? Unavailable()
         {

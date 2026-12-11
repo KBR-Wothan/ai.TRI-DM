@@ -14,12 +14,17 @@ namespace Aitri
     /// </summary>
     public enum TransferState { New, Proposed, Deferred, Filing, Filed, AlreadyInArchive }
 
-    /// <summary>Markierungen eines Eintrags in der Vorschlagsliste (Konzept 5.2, 5.5, 5.8); in Transfer.json als Text.</summary>
+    /// <summary>
+    /// Markierungen eines Eintrags in der Vorschlagsliste (Konzept 5.2, 5.5, 5.8); in Transfer.json als Text. <see cref="Returned"/>: nach
+    /// Rückgängig aus dem Archiv zurückgekehrt – bleibt auch bei einem neuen Vorschlag, der dann nie „sicher“ ist (nie automatisch abgelegt,
+    /// nicht vorbelegt; R29).
+    /// </summary>
     [Flags]
     public enum Marks
     {
         None = 0, NewSender = 1, NewFolder = 2, DateMissing = 4, DateYearOnly = 8, Collision = 16, TooLong = 32, PathTooLong = 64,
         CharsReplaced = 128, RightsRemoved = 256, Signed = 512, BlankPages = 1024, OldSettings = 2048, Invalid = 4096, AlreadyInArchive = 8192, EInvoice = 16384,
+        Returned = 32768,
     }
 
     /// <summary>
