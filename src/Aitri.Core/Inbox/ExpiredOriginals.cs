@@ -29,6 +29,18 @@ namespace Aitri
         /// <summary>So viel später als ihr Vermerk dürfen Erstellungs- und Änderungszeit einer Datei sein (Uhren von NAS und Rechner gehen anders).</summary>
         static readonly TimeSpan ClockSlack = TimeSpan.FromDays(1);
 
+        /// <summary>Grund im Protokoll: „älter als 1 Tag“ bzw. „älter als {n} Tage“ (Einzahl und Mehrzahl als eigene Texte, R27). Übersetzt.</summary>
+        public static string OlderThan(int days) => days == 1 ? L.T("älter als 1 Tag") : L.F("älter als {0} Tage", days);
+
+        /// <summary>
+        /// Die Rückfrage beim Öffnen: „{n} Originale älter als {d} Tage endgültig löschen?“ – Einzahl und Mehrzahl für die Originale und für die
+        /// Tage als eigene Texte (R27). Übersetzt.
+        /// </summary>
+        public static string Question(int count, int days)
+            => count == 1
+                ? days == 1 ? L.T("1 Original älter als 1 Tag endgültig löschen?") : L.F("1 Original älter als {0} Tage endgültig löschen?", days)
+                : days == 1 ? L.F("{0} Originale älter als 1 Tag endgültig löschen?", count) : L.F("{0} Originale älter als {1} Tage endgültig löschen?", count, days);
+
         /// <summary>
         /// Die vorgemerkten Originale des Jobs, die jetzt endgültig gelöscht werden dürften (siehe Klasse), in der Reihenfolge der Liste.
         /// Vorgemerkte, die das nicht (mehr) sind, werden aus der Liste genommen. Nichts wird gelöscht.

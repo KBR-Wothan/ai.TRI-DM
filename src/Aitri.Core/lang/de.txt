@@ -1793,3 +1793,6 @@
 1834	Neu vorschlagen für {0} – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“
 1835	{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.
 1836	Übersprungen, wird schon rückgängig gemacht: „{0}“
+1837	älter als 1 Tag
+1838	1 Original älter als 1 Tag endgültig löschen?
+1839	{0} Originale älter als 1 Tag endgültig löschen?

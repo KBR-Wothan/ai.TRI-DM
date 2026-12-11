@@ -17,7 +17,10 @@ namespace Aitri
         /// <summary>Legt den Autostart-Eintrag an bzw. ersetzt ihn; null entfernt ihn (ein fehlender Eintrag ist kein Fehler).</summary>
         void SetAutostart(string entryName, string? commandLine);
 
-        /// <summary>Für --job: Ausgabe in die aufrufende Konsole leiten. Ohne aufrufende Konsole geschieht nichts (kein neues Fenster).</summary>
+        /// <summary>
+        /// Für --job: Ausgabe in die aufrufende Konsole leiten; vom Aufrufer mitgegebene Ausgaben (z. B. eine Datei) bleiben. Ohne aufrufende
+        /// Konsole geschieht nichts (kein neues Fenster).
+        /// </summary>
         void AttachParentConsole();
 
         /// <summary>

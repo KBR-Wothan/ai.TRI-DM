@@ -922,6 +922,16 @@ namespace Aitri.Tests
             public string ArchiveRoot => @"D:\" + Archive;
         }
 
+        /// <summary>Feste Zeit der Beispieldateien und -ordner des Belegeingangs: die Bilder hängen nicht von der Uhr ab.</summary>
+        static readonly DateTime ShotStamp = new(2026, 11, 3, 9, 14, 0, DateTimeKind.Local);
+
+        /// <summary>Setzt die Änderungszeit von <paramref name="root"/> und allen Ordnern darunter auf <see cref="ShotStamp"/>, die tiefsten zuerst.</summary>
+        static void FixFolderTimes(string root)
+        {
+            foreach (string d in Directory.GetDirectories(root, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(root))
+                Directory.SetLastWriteTime(d, ShotStamp);
+        }
+
         /// <summary>
         /// Legt Eingang, Archiv (Ordner, Belege, Archivbestand Archiv.json) und den Job samt Absenderliste an – Pfade des Jobs unter „D:\“ über
         /// <paramref name="platform"/>. Mit <paramref name="change"/> vor dem Speichern geändert. Liefert den Job und seinen Ordner im Einstellungsort.
@@ -929,17 +939,19 @@ namespace Aitri.Tests
         [SupportedOSPlatform("windows")]
         static (InboxJob Job, string JobDir) SeedInbox(TestEnv env, MappedPlatform platform, InboxSample x, Action<InboxJob>? change = null)
         {
-            Directory.CreateDirectory(Path.Combine(env.Data, x.Input));
+            string input = Directory.CreateDirectory(Path.Combine(env.Data, x.Input)).FullName;
             string archive = Directory.CreateDirectory(Path.Combine(env.Data, x.Archive)).FullName;
             Directory.CreateDirectory(Path.Combine(archive, x.Excluded));
-            var stamp = new DateTime(2026, 11, 3, 9, 14, 0, DateTimeKind.Local);
             foreach (var (folder, name) in x.Filed)
             {
                 string dir = Directory.CreateDirectory(Path.Combine(archive, folder)).FullName;
                 string p = Path.Combine(dir, name);
                 File.WriteAllBytes(p, Encoding.ASCII.GetBytes("%PDF-1.7\n%%EOF\n"));
-                File.SetLastWriteTime(p, stamp);
+                File.SetLastWriteTime(p, ShotStamp);
             }
+            // feste Zeiten auch für die Ordner (das Hauptfenster zeigt sie hinter dem Job-Fenster) – von innen nach außen, erst nach den Dateien
+            FixFolderTimes(archive);
+            FixFolderTimes(input);
             var job = new InboxJob { Name = x.Job, InputDir = x.InputDir, ArchiveRoot = x.ArchiveRoot, Excluded = [x.Excluded] };
             job.Naming.Hints = x.Hints;
             change?.Invoke(job);
@@ -1034,6 +1046,8 @@ namespace Aitri.Tests
             File.WriteAllBytes(Path.Combine(errors, "Scan_0809.pdf"), Encoding.ASCII.GetBytes("%PDF-1.7\n%%EOF\n"));
             File.WriteAllText(Path.Combine(errors, "Scan_0809.pdf.txt"), L.F("Grund: {0}", L.F("enthält aktive Inhalte: {0}", "JavaScript")) + "\r\n",
                 new UTF8Encoding(true));
+            foreach (string f in Directory.GetFiles(Path.Combine(env.Data, x.Input), "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, ShotStamp);
+            FixFolderTimes(Path.Combine(env.Data, x.Input));
 
             _ = w.NewContext().Ui.OpenInboxAsync(null);
             Aitri.Inbox.InboxWindow? opened = null;
