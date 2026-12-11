@@ -831,6 +831,7 @@ namespace Aitri.Core.Tests
                 string note = Assert.Single(check.Notes);
                 Assert.StartsWith(L.F("Übersprungen, lässt sich nicht rückgängig machen: „{0}“ – {1}", stuck.Title, ""), note);
                 Assert.Contains(L.T("Kein Papierkorb – würde endgültig gelöscht"), note);
+                Assert.Equal(1, check.Skipped);
                 var job = Assert.IsType<UndoJob>(Assert.Single(c.Services.Queue!.Jobs));
                 await job.Completion.WaitAsync(Timeout, Ct);
                 Assert.True(File.Exists(a));
@@ -880,6 +881,46 @@ namespace Aitri.Core.Tests
                 ui.ConfirmUndoResult = false;
                 Assert.True(await r.ExecuteAsync("undo.last", c));
                 Assert.Equal(copied.Id, Assert.Single(ui.UndoConfirms).Action.Id);
+                Close(ws);
+            }
+        }
+
+        /// <summary>
+        /// Eine neuere Aktion, deren Rücknahme schon in der Warteschlange wartet, überspringt Strg+Z mit eigenem Hinweis („wird schon rückgängig
+        /// gemacht“, ohne Vorprüfung) und bietet die nächste an; die Rückfrage weiß, dass übersprungen wurde (Standard dann „Abbrechen“).
+        /// </summary>
+        [Fact]
+        public async Task UndoLast_NewerInFlight_OwnNote_OlderOffered()
+        {
+            var (e, r, c, ui, ws) = await Commands(journal: true);
+            using (e)
+            {
+                string a = e.T.File("L/a.txt", "a");
+                Assert.Null(FileOps.Rename(Fs, a, "b.txt", e.J));
+                UndoAction older = e.Latest;
+                string x = e.T.File("L/x.txt", "x");
+                Assert.Null(FileOps.Rename(Fs, x, "y.txt", e.J));
+                UndoAction newer = e.Latest;
+                JobQueue q = c.Services.Queue!;
+                var blocker = new BlockingJob();
+                q.Enqueue(blocker);
+                q.Enqueue(new UndoJob(e.P, e.J, newer));                                       // wartet hinter dem Blocker
+
+                ui.ConfirmUndoResult = false;
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                var (asked, check) = Assert.Single(ui.UndoConfirms);
+                Assert.Equal(older.Id, asked.Id);
+                Assert.True(check.CanUndo);
+                Assert.Equal(1, check.Skipped);
+                Assert.Equal(L.F("Übersprungen, wird schon rückgängig gemacht: „{0}“", newer.Title), Assert.Single(check.Notes));
+                Assert.Equal(2, q.Jobs.Count);
+
+                // ohne Übersprungenes: Skipped 0
+                q.Cancel(blocker);
+                await q.Jobs[1].Completion.WaitAsync(Timeout, Ct);
+                Assert.True(await r.ExecuteAsync("undo.last", c));
+                Assert.Equal(older.Id, ui.UndoConfirms[1].Action.Id);
+                Assert.Equal(0, ui.UndoConfirms[1].Check.Skipped);
                 Close(ws);
             }
         }

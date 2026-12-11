@@ -30,12 +30,14 @@ namespace Aitri.Inbox
         /// <summary>Der Eintrag im Transfer, wie zuletzt gelesen.</summary>
         public TransferEntry Entry => _entry;
 
-        /// <summary>Datei und SHA-256: derselbe Beleg über Neuladen hinweg.</summary>
+        /// <summary>
+        /// Datei und SHA-256: derselbe Beleg über Neuladen hinweg. Verglichen wird wie das Dateisystem (<see cref="IFileSystem.NameComparer"/>) –
+        /// zwei Scans, die sich nur in der Groß-/Kleinschreibung unterscheiden, bleiben dort, wo das System sie unterscheidet, zwei Zeilen; die
+        /// SHA-256 steht immer klein darin.
+        /// </summary>
         public string Key => Of(_entry);
 
-        internal static string Key0(string file, string sha) => FsPath.Normalize(file).ToUpperInvariant() + "|" + (sha ?? "").ToLowerInvariant();
-
-        public static string Of(TransferEntry e) => Key0(e.File ?? "", e.Sha ?? "");
+        public static string Of(TransferEntry e) => FsPath.Normalize(e.File ?? "") + @"|" + (e.Sha ?? "").ToLowerInvariant();
 
         /// <summary>Angekreuzt (Leertaste): Freigeben, Neu vorschlagen, Im Transfer lassen und Papierkorb wirken auf die angekreuzten Zeilen.</summary>
         public bool Checked

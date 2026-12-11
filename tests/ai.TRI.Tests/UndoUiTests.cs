@@ -398,5 +398,43 @@ namespace Aitri.Tests
             Assert.Empty(rt.Services.Queue!.Jobs);
             w.Close();
         }
+
+        /// <summary>
+        /// Strg+Z überspringt eine neuere Aktion, die sich nie zurücknehmen lässt (neuer Ordner ohne Papierkorb) – ohne ihren Baum zu durchlaufen
+        /// (M4: erst die Frage nach dem Papierkorb). Die Rückfrage für die ältere nennt die übersprungene und hat „Abbrechen“ als Standard (M3):
+        /// ein gewohntes Strg+Z, Eingabe nimmt nichts zurück.
+        /// </summary>
+        [AvaloniaFact]
+        public void CtrlZ_SkippedNewer_DefaultCancel_NoTreeWalkWithoutBin()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "alt.txt");
+            var platform = new FakePlatform();
+            var (w, rt) = Open(env, a, platform);
+            UndoAction rename = Rename(rt, a, "alt.txt", "neu.txt");
+            Assert.Null(FileOps.CreateFolder(rt.Platform.Fs, a, "NAS", rt.Services.Undo));
+            UndoAction stuck = rt.Services.Undo!.LatestOpen()!;
+            string nas = Path.Combine(a, "NAS");
+            platform.CanRecycleResult = false;                                               // wie ein NAS ohne Papierkorb
+            platform.EnumerateGate = new System.Threading.ManualResetEventSlim(false);       // ein Baumdurchlauf hinge hier
+            platform.EnumerateGated = d => string.Equals(FsPath.Normalize(d), FsPath.Normalize(nas), StringComparison.OrdinalIgnoreCase);
+
+            CtrlZ(w);
+            var dlg = WaitForPrompt<UndoConfirmDialog>(w);
+            Assert.Equal(rename.Title, dlg.TitleText);
+            Assert.True(dlg.NotesVisible);
+            Assert.Contains("„" + stuck.Title + "“", dlg.NotesText);
+            Assert.True(dlg.CloseButton.IsDefault);
+            Assert.False(dlg.UndoButton.IsDefault);
+            Assert.True(dlg.CloseButton.IsFocused);
+            Assert.Equal(0, platform.EnumerateGatedCalls);
+
+            Press(w, Key.Enter, PhysicalKey.Enter);                                          // Abbrechen
+            WaitClosed(w);
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Assert.True(File.Exists(Path.Combine(a, "neu.txt")));
+            Assert.True(Directory.Exists(nas));
+            w.Close();
+        }
     }
 }

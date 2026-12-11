@@ -57,6 +57,7 @@ namespace Aitri.Inbox
         {
             if (_host is not { } host || _job == null || Current is not { IsOpen: true } row) return;
             string name = fromNameBox ? (NameBox.Text ?? "").Trim() : row.NameStem;
+            if (await SyncJobAsync() == null || _job == null || !_rows.Contains(row) || !row.IsOpen) return;   // Wurzel und Ausschlüsse wie gespeichert
             ArchiveIndex? index = await IndexAsync();
             if (index == null || _closed || !ReferenceEquals(Current, row)) return;
             StringComparer names = host.Platform.Fs.NameComparer;
@@ -88,6 +89,8 @@ namespace Aitri.Inbox
             _busy++;
             try
             {
+                // geprüft wird mit den gespeicherten Einstellungen (Wurzel, Vorlage, Längen) – der Job kann inzwischen anderswo geändert sein
+                if (await SyncJobAsync() == null || _job == null || !_rows.Contains(row) || !row.IsOpen) return;
                 ArchiveIndex? index = await IndexAsync();
                 if (_closed) return;
                 if (index == null)
@@ -152,9 +155,19 @@ namespace Aitri.Inbox
 
         ArchiveIndex? _index;
         Task<ArchiveIndex?>? _indexTask;
+        ArchiveIndex? _refreshFrom;   // nach dem Ablegen: der bisherige Bestand, aus dem der nächste schnell aufgefrischt wird
 
         void ForgetIndex()
         {
+            _index = null;
+            _indexTask = null;
+            _refreshFrom = null;
+        }
+
+        /// <summary>Nach dem Ablegen (womöglich in einen neuen ★-Ordner): beim nächsten Bedarf den Bestand auffrischen (nur geänderte Ordner).</summary>
+        void RefreshIndexLater()
+        {
+            _refreshFrom = _index ?? _refreshFrom;
             _index = null;
             _indexTask = null;
         }
@@ -167,33 +180,44 @@ namespace Aitri.Inbox
         {
             if (_index != null) return _index;
             if (_host is not { } host || _job == null) return null;
-            Task<ArchiveIndex?> task = _indexTask ??= LoadIndexAsync(host.Platform.Fs, _job.Clone(), _jobDir);
+            Task<ArchiveIndex?> task = _indexTask ??= LoadIndexAsync(host.Platform.Fs, _job.Clone(), _jobDir, _refreshFrom);
             ArchiveIndex? index = await task;
-            if (ReferenceEquals(task, _indexTask)) _index = index;
+            if (ReferenceEquals(task, _indexTask))
+            {
+                _index = index;
+                if (index != null) _refreshFrom = null;
+            }
             if (index == null) _indexTask = null;   // beim nächsten Mal erneut versuchen
             return index;
         }
 
-        async Task<ArchiveIndex?> LoadIndexAsync(IFileSystem fs, InboxJob job, string dir)
+        /// <summary>
+        /// Lädt den gespeicherten Bestand bzw. liest ihn ein. Mit <paramref name="previous"/> derselben Wurzel (nach dem Ablegen) wird er aus diesem
+        /// schnell aufgefrischt (nur geänderte Ordner) und gespeichert. Der Hinweis „Archiv wird eingelesen …“ verschwindet danach nur, wenn die
+        /// Meldungszeile ihn noch zeigt.
+        /// </summary>
+        async Task<ArchiveIndex?> LoadIndexAsync(IFileSystem fs, InboxJob job, string dir, ArchiveIndex? previous)
         {
             _busy++;
+            string reading = L.T("Archiv wird eingelesen …");
             try
             {
                 string root = FsPath.Normalize(job.ArchiveRoot.Trim());
-                ArchiveIndex? saved = await Task.Run(() =>
+                if (previous != null && !fs.NameComparer.Equals(FsPath.Normalize(previous.Root), root)) previous = null;
+                ArchiveIndex? saved = previous != null ? null : await Task.Run(() =>
                 {
                     try { return ArchiveIndex.Load(dir); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
                 });
                 if (saved != null && fs.NameComparer.Equals(FsPath.Normalize(saved.Root), root)) return saved;
-                ShowStatus(L.T("Archiv wird eingelesen …"), error: false);
-                ArchiveIndex built = await ArchiveIndex.BuildAsync(fs, root, job.Excluded, job.Naming.Template, null, null, _closing.Token);
+                if (previous == null) ShowStatus(reading, error: false);
+                ArchiveIndex built = await ArchiveIndex.BuildAsync(fs, root, job.Excluded, job.Naming.Template, previous, null, _closing.Token);
                 await Task.Run(() =>
                 {
                     try { built.Save(dir); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.TraceWarning(@"InboxWindow: Archivbestand nicht gespeichert: " + e.GetType().Name); }
                 });
-                ShowStatus("", error: false);
+                if (Status == reading) ShowStatus("", error: false);
                 return built;
             }
             catch (OperationCanceledException)
