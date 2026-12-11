@@ -131,4 +131,57 @@ namespace Aitri
             return d;
         }
     }
+
+    /// <summary>
+    /// Seit wann jede Datei in „Originale“ liegt (Konzept 5.1: „für N Tage in &lt;Eingang&gt;\Originale, danach in den Papierkorb“):
+    /// &lt;Job-Ordner&gt;\Originale.json, vollständiger Pfad → Zeitpunkt (UTC), unter <see cref="FileLock"/>, atomar ersetzt. Nicht die
+    /// Änderungszeit der Datei – die ist bei einer gespeicherten Rechnung aus einer E-Mail womöglich Jahre alt. Eine Datei ohne Eintrag (lag
+    /// schon da, von Hand hineingelegt, Eintrag verloren) zählt ab dem Lauf, der sie zuerst sieht.
+    /// </summary>
+    internal sealed class OriginalsSince
+    {
+        public const string FileName = @"Originale.json";
+
+        readonly string _dir, _path;
+        readonly StringComparer _names;
+
+        /// <param name="names">Vergleich der Pfade (<see cref="IFileSystem.NameComparer"/>).</param>
+        public OriginalsSince(string jobDir, StringComparer names)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(jobDir);
+            ArgumentNullException.ThrowIfNull(names);
+            _dir = jobDir;
+            _path = Path.Combine(jobDir, FileName);
+            _names = names;
+        }
+
+        /// <summary>Alle Einträge (frisch gelesen); fehlt die Datei oder ist sie kaputt: keine.</summary>
+        public Dictionary<string, DateTime> Read() => JobLedger.Load(_path, Parse) ?? Empty();
+
+        /// <summary>Vermerkt, dass <paramref name="path"/> jetzt (<paramref name="utc"/>) nach „Originale“ kam.</summary>
+        public void Mark(string path, DateTime utc) => Update(d =>
+        {
+            d[path] = utc;
+            return true;
+        });
+
+        /// <summary>Liest unter der Sperre neu und ändert; geschrieben wird nur, wenn <paramref name="change"/> true zurückgibt.</summary>
+        public void Update(Func<Dictionary<string, DateTime>, bool> change)
+            => JobLedger.Change(_dir, _path, Parse, Empty, d => change(d) ? d : null);
+
+        Dictionary<string, DateTime> Empty() => new(_names);
+
+        Dictionary<string, DateTime>? Parse(string text)
+        {
+            Dictionary<string, DateTime>? read = JobLedger.Deserialize<Dictionary<string, DateTime>>(text);
+            if (read == null) return null;
+            Dictionary<string, DateTime> d = Empty();
+            foreach (KeyValuePair<string, DateTime> kv in read)
+            {
+                DateTime utc = kv.Value.Kind == DateTimeKind.Local ? kv.Value.ToUniversalTime() : DateTime.SpecifyKind(kv.Value, DateTimeKind.Utc);
+                d[kv.Key] = d.TryGetValue(kv.Key, out DateTime t) && t > utc ? t : utc;   // doppelt (anders geschrieben): der spätere Zeitpunkt
+            }
+            return d;
+        }
+    }
 }

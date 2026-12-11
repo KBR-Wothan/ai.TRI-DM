@@ -15,16 +15,21 @@ namespace Aitri
     /// Ergebnis von Schritt 2–3 eines Laufs: Dateien, die in den Transferordner bzw. in den Fehlerordner kamen; Dateien, die im Eingang
     /// geblieben sind, weil sie noch geschrieben werden, nicht lesbar waren, ein Hilfsprozess nicht startete oder die Werkzeuge fehlen
     /// (<see cref="Waiting"/>); Dateien, deren Texterkennung fehlschlug und die es beim nächsten Lauf erneut versuchen (<see cref="OcrFailed"/>;
-    /// beim dritten Fehlversuch zählen sie zu <see cref="ToError"/>); <see cref="OcrUnavailable"/>: warum die Werkzeuge fehlen (dann wurde
-    /// keine Datei angefasst), sonst null.
+    /// beim dritten Fehlversuch zählen sie zu <see cref="ToError"/>); <see cref="OcrUnavailable"/>: warum die Werkzeuge fehlen oder nicht
+    /// starten (die übrigen Dateien des Laufs blieben dann unangetastet), sonst null; <see cref="Aborted"/>: warum der Lauf gar nicht
+    /// begonnen hat (eingestellte Ordner widersprechen sich; nichts angefasst), sonst null.
     /// </summary>
-    public sealed record IntakeResult(int ToTransfer, int ToError, int Waiting, int OcrFailed, string? OcrUnavailable);
+    public sealed record IntakeResult(int ToTransfer, int ToError, int Waiting, int OcrFailed, string? OcrUnavailable, string? Aborted = null);
 
     /// <summary>
     /// Belegeingang Schritt 2–3 (Konzept 5.2–5.4): Scans aus dem Eingangsordner (und einem bisherigen, <see cref="LegacyDirs.Input"/>) prüfen,
     /// durchsuchbar machen und in den Transferordner bringen – oder mit Begründung in den Fehlerordner. Nie verloren, nie überschrieben, nie
     /// still gelöscht: Umbenennen und Verschieben immer ohne Ersetzen (belegt → „Name (2).ext“ …), über Laufwerke kopiert, geprüft und erst
     /// dann die Quelle gelöscht; das Original verlässt den Eingang erst, wenn die durchsuchbare Fassung im Transferordner liegt.
+    /// <para>Widersprechen sich die eingestellten Ordner (zwei Rollen auf einem Ordner, ein Eingang in einem Transfer-, Fehler- oder
+    /// Originale-Ordner), bricht der Lauf ab, bevor er etwas anfasst (<see cref="IntakeResult.Aborted"/>). Fehlen die Werkzeuge oder startet
+    /// ein Hilfsprogramm nicht (<see cref="IPdfTools.Unavailable"/>, <see cref="PdfToolsUnavailableException"/>), bleiben die Dateien liegen,
+    /// ohne Fehlversuch (<see cref="IntakeResult.OcrUnavailable"/>).</para>
     /// <para>Je Datei, und nach jedem Schritt so vermerkt, dass ein abgebrochener Lauf beim nächsten fortgesetzt wird:</para>
     /// <list type="number">
     /// <item>Fertig geschrieben? Nicht in Benutzung und mindestens 10 s alt; jüngere: einmal je Lauf warten, bis die jüngste 10 s alt ist
@@ -39,11 +44,11 @@ namespace Aitri
     /// OriginalMoved = true. Der Vermerk steht vor dem Umbenennen: so bringt ein Absturz dazwischen nie eine zweite Fassung in den Transfer.
     /// <see cref="OcrException"/>: bleibt, Fehlversuch gezählt (<c>Versuche.json</c>), beim dritten Fehlerordner.</item>
     /// </list>
-    /// Danach: abgebrochene Läufe ohne Original im Eingang abschließen, abgelaufene Originale in den Papierkorb (ohne Papierkorb nur vormerken,
-    /// <see cref="JobStatus.OriginalsToDelete"/>), Transferordner mit <see cref="TransferStore"/> abgleichen, leere bisherige Ordner vergessen.
+    /// Danach: abgebrochene Läufe ohne Original im Eingang abschließen, Originale nach ihrer Liegezeit in „Originale“ (<c>Originale.json</c>,
+    /// nicht nach der Änderungszeit) in den Papierkorb (ohne Papierkorb nur vormerken, <see cref="JobStatus.OriginalsToDelete"/>),
+    /// Transferordner mit <see cref="TransferStore"/> abgleichen, leere bisherige Ordner vergessen.
     /// Nie als Eingang gelesen: Unterordner (auch die eingestellten und die Hilfsordner von Rückgängig), Teil- und Zwischendateien
-    /// (<c>.aitri-part</c>, <c>.aitri-ren</c>, <c>.aitri-ocr</c>), versteckte Systemdateien (desktop.ini, Thumbs.db) und ein Eingang, der
-    /// zugleich als Transfer-, Fehler- oder Originale-Ordner eingestellt ist. Dateizugriffe laufen über <see cref="IFileSystem"/> und
+    /// (<c>.aitri-part</c>, <c>.aitri-ren</c>, <c>.aitri-ocr</c>), versteckte Systemdateien (desktop.ini, Thumbs.db). Dateizugriffe laufen über <see cref="IFileSystem"/> und
     /// <see cref="IShell"/>; die Listen im Job-Ordner über <see cref="FileLock"/>. Die Prüfung, ob schon jemand anders läuft (Laufsperre), und
     /// der Selbsttest-Schutz sind Sache des Aufrufers.
     /// </summary>
@@ -71,6 +76,7 @@ namespace Aitri
         readonly TransferStore _transfer;
         readonly ProcessedList _processed;
         readonly OcrAttempts _attempts;
+        readonly OriginalsSince _since;
         readonly Guid _copyId = Guid.NewGuid();
 
         /// <param name="jobDir">Ordner des Jobs (Listen, Text, Zustand).</param>
@@ -91,6 +97,7 @@ namespace Aitri
             _transfer = new TransferStore(jobDir);
             _processed = new ProcessedList(jobDir);
             _attempts = new OcrAttempts(jobDir);
+            _since = new OriginalsSince(jobDir, _fs.NameComparer);
         }
 
         /// <summary>
@@ -128,6 +135,13 @@ namespace Aitri
             var run = new Run(job);
             ForgetLegacyEqualToCurrent(job);
 
+            // 0. widersprechen sich die eingestellten Ordner, wird nichts angefasst (Ruling R22)
+            if (FolderConflict(job) is { } conflict)
+            {
+                Log("", StepFolder, L.T("Lauf abgebrochen"), conflict);
+                return new IntakeResult(0, 0, 0, 0, null, conflict);
+            }
+
             // 1. Eingang (nicht rekursiv)
             List<string> inputs = InputDirs(run);
             var candidates = new List<Candidate>();
@@ -142,28 +156,22 @@ namespace Aitri
             // 2. fertig geschrieben?
             List<Candidate> ready = await SettledAsync(candidates, run, ct).ConfigureAwait(false);
 
-            // 3. je Datei: prüfen, erkennen, in den Transfer bzw. in den Fehlerordner
+            // 3. je Datei: prüfen, erkennen, in den Transfer bzw. in den Fehlerordner. Fehlen die Werkzeuge (vorab festgestellt oder weil ein
+            // Hilfsprogramm nicht startet bzw. unvollständig ist), bleiben diese und alle weiteren Dateien des Laufs liegen – kein Fehlversuch
             if (ready.Count > 0)
             {
-                string? missing = _pdf.Unavailable();   // einmal je Lauf (legt kurz einen Arbeitsordner an)
-                if (missing != null)
+                run.Unavailable = _pdf.Unavailable();   // einmal je Lauf (legt kurz einen Arbeitsordner an)
+                foreach (Candidate c in ready)
                 {
-                    run.Unavailable = missing;
-                    foreach (Candidate c in ready) Wait(run, c, StepCheck, missing);
-                }
-                else
-                {
-                    foreach (Candidate c in ready)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        await ProcessAsync(c, run, ct).ConfigureAwait(false);
-                    }
+                    ct.ThrowIfCancellationRequested();
+                    if (run.Unavailable is { } missing) Wait(run, c, StepCheck, missing);
+                    else await ProcessAsync(c, run, ct).ConfigureAwait(false);
                 }
             }
 
             // 4. abgebrochene Läufe, deren Original nicht mehr im Eingang liegt
             Dictionary<string, HashSet<string>?> left = inputs.ToDictionary(d => d, d => InputNames(d, ct), StringComparer.Ordinal);
-            if (inputs.Any(d => SamePath(d, job.InputDir)) && left.Values.All(n => n != null))   // nur, wenn jeder Eingang gelesen ist
+            if (left.Values.All(n => n != null))   // nur, wenn jeder Eingang gelesen ist
                 SettleRecords(run, left.Values.SelectMany(n => n!).ToHashSet(_fs.NameComparer));
 
             // 5. abgelaufene Originale, 6. Transferordner abgleichen
@@ -179,23 +187,52 @@ namespace Aitri
 
         // ---------- Eingang ----------
 
-        /// <summary>Eingang und bisheriger Eingang – ohne einen, der zugleich als Transfer-, Fehler- oder Originale-Ordner eingestellt ist.</summary>
+        /// <summary>Eingang und bisheriger Eingang (dass keiner zugleich ein anderer eingestellter Ordner ist, prüft <see cref="FolderConflict"/>).</summary>
         List<string> InputDirs(Run run)
         {
             InboxJob j = run.Job;
-            string?[] outputs = [run.TransferDir, run.ErrorDir, run.OriginalsDir, j.Legacy.Transfer, j.Legacy.Error, j.Legacy.Originals];
             var dirs = new List<string>();
             foreach (string? dir in new[] { j.InputDir, j.Legacy.Input })
-            {
-                if (string.IsNullOrEmpty(dir) || dirs.Any(d => SamePath(d, dir))) continue;
-                if (outputs.Any(o => !string.IsNullOrEmpty(o) && SamePath(o, dir)))
-                {
-                    Log("", StepInput, L.T("nicht gelesen"), L.T("Der Eingang ist zugleich als Transfer-, Fehler- oder Originale-Ordner eingestellt."), target: dir);
-                    continue;
-                }
-                dirs.Add(dir);
-            }
+                if (!string.IsNullOrEmpty(dir) && !dirs.Any(d => SamePath(d, dir))) dirs.Add(dir);
             return dirs;
+        }
+
+        /// <summary>
+        /// Widersprechen sich die eingestellten Ordner (Ruling R22)? Zwei Rollen (Eingang, Transfer, Fehler, Originale – jeweils der jetzige und
+        /// der bisherige Ordner) auf demselben Ordner, oder ein Eingang innerhalb eines Transfer-, Fehler- oder Originale-Ordners: dann würden
+        /// Dateien der einen Rolle als die andere behandelt (Originale vorgeschlagen, Fehlerdateien abgelaufen, Transferdateien neu erkannt …).
+        /// Der übersetzte Grund, sonst null. Die Vorgaben (Unterordner im Eingang) und eigene Ordner daneben sind in Ordnung.
+        /// </summary>
+        string? FolderConflict(InboxJob j)
+        {
+            var dirs = new List<(int Kind, string Role, string Dir)>();
+            void Add(int kind, string role, string? dir)
+            {
+                if (!string.IsNullOrWhiteSpace(dir)) dirs.Add((kind, role, dir));
+            }
+            const int Input = 0, Transfer = 1, Error = 2, Originals = 3;
+            Add(Input, L.T("der Eingang"), j.InputDir);
+            Add(Input, L.T("der bisherige Eingang"), j.Legacy.Input);
+            Add(Transfer, L.T("der Transferordner"), j.TransferPath());
+            Add(Transfer, L.T("der bisherige Transferordner"), j.Legacy.Transfer);
+            Add(Error, L.T("der Fehlerordner"), j.ErrorPath());
+            Add(Error, L.T("der bisherige Fehlerordner"), j.Legacy.Error);
+            Add(Originals, L.T("der Ordner der Originale"), j.OriginalsPath());
+            Add(Originals, L.T("der bisherige Ordner der Originale"), j.Legacy.Originals);
+            foreach (var a in dirs)
+            {
+                foreach (var b in dirs)
+                {
+                    if (a.Kind == b.Kind) continue;
+                    if (SamePath(a.Dir, b.Dir))
+                        return L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}). Der Lauf hat nichts angefasst.",
+                            a.Role, b.Role, a.Dir);
+                    if (a.Kind == Input && FsPath.IsSameOrInside(b.Dir, a.Dir, _fs.NameComparer))
+                        return L.F("Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}). Der Lauf hat nichts angefasst.",
+                            a.Role, a.Dir, b.Role, b.Dir);
+                }
+            }
+            return null;
         }
 
         /// <summary>Ein bisheriger Ordner, der gleich dem jetzigen ist, ist keiner.</summary>
@@ -318,9 +355,14 @@ namespace Aitri
                 {
                     check = await _pdf.InspectAsync(c.Path, run.MaxBytes, run.MaxPages, ct).ConfigureAwait(false);
                 }
+                catch (PdfToolsUnavailableException e)
+                {
+                    ToolsUnavailable(run, c, StepCheck, e);   // Hilfsprozess startet nicht oder ist unvollständig: wie Unavailable()
+                    return;
+                }
                 catch (FsException e)
                 {
-                    Wait(run, c, StepCheck, e.Message);   // Hilfsprozess startet nicht, Datei nicht lesbar: bleibt, kein Versuch gezählt
+                    Wait(run, c, StepCheck, e.Message);   // Datei nicht lesbar: bleibt, kein Versuch gezählt
                     return;
                 }
                 // was größer ist als die Grenze, wurde nie verarbeitet und wird nicht gelesen
@@ -381,9 +423,14 @@ namespace Aitri
                 }
                 return;
             }
+            catch (PdfToolsUnavailableException e)
+            {
+                ToolsUnavailable(run, c, StepOcr, e);   // Tesseract/Hilfsprogramm startet nicht, fehlt, Sprachdaten fehlen: kein Versuch gezählt
+                return;
+            }
             catch (FsException e)
             {
-                Wait(run, c, StepOcr, e.Message);   // Hilfsprozess startet nicht, Lesen/Schreiben scheitert: kein Ziel, kein Versuch gezählt
+                Wait(run, c, StepOcr, e.Message);   // Lesen/Schreiben scheitert: kein Ziel, kein Versuch gezählt
                 return;
             }
 
@@ -508,6 +555,9 @@ namespace Aitri
                 EnsureDir(run.OriginalsDir);
                 string moved = await MoveAsync(c.Path, run.OriginalsDir, c.Name, withReason: false, ct).ConfigureAwait(false);
                 Log(c.Name, StepOriginal, L.T("aufgehoben"), note ?? "", c.Name, FsPath.Name(moved), moved);
+                // die Liegezeit zählt ab jetzt (nicht nach der Änderungszeit); scheitert der Vermerk, setzt ihn der Ablauf unten auf „jetzt“
+                try { _since.Mark(moved, _clock.UtcNow); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log(c.Name, StepOriginal, L.T("Liegezeiten nicht gespeichert"), e.Message); }
             }
             _processed.Upsert(rec with { OriginalMoved = true });
             if (note != null && transferFile != null)
@@ -634,13 +684,26 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Originale älter als <see cref="InboxJob.KeepDays"/> (nach ihrer Änderungszeit) in den Papierkorb; wo es keinen gibt, nur in
+        /// Originale, die länger als <see cref="InboxJob.KeepDays"/> in „Originale“ liegen (<see cref="OriginalsSince"/>, nicht nach ihrer
+        /// Änderungszeit; eine Datei ohne Vermerk zählt ab jetzt), in den Papierkorb; wo es keinen gibt, nur in
         /// <see cref="JobStatus.OriginalsToDelete"/> vormerken – ein Lauf löscht nie endgültig. Vermerke zu Dateien, die es nicht mehr gibt,
-        /// entfallen. Ein leerer bisheriger Originale-Ordner wird vergessen.
+        /// entfallen. Ein leerer bisheriger Originale-Ordner wird vergessen. Sind die Liegezeiten nicht lesbar, läuft nichts ab.
         /// </summary>
         void ExpireOriginals(Run run, CancellationToken ct)
         {
-            DateTime cutoff = _clock.UtcNow - TimeSpan.FromDays(Math.Max(0, run.Job.KeepDays));
+            DateTime now = _clock.UtcNow;
+            DateTime cutoff = now - TimeSpan.FromDays(Math.Max(0, run.Job.KeepDays));
+            Dictionary<string, DateTime> since;
+            try
+            {
+                since = _since.Read();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log("", StepOriginals, L.T("nicht lesbar"), e.Message);
+                return;
+            }
+            var firstSeen = new List<string>();
             var queue = new List<string>();
             var scanned = new List<(string Dir, HashSet<string> Names)>();
             foreach (string dir in OriginalsDirs(run))
@@ -661,7 +724,13 @@ namespace Aitri
                     continue;
                 }
                 var names = files.Select(f => f.Name).ToHashSet(_fs.NameComparer);
-                List<string> old = files.Where(f => f.ModifiedUtc < cutoff).Select(f => FsPath.Combine(dir, f.Name)).ToList();
+                var old = new List<string>();
+                foreach (FileEntry f in files)
+                {
+                    string path = FsPath.Combine(dir, f.Name);
+                    if (!since.TryGetValue(path, out DateTime entered)) firstSeen.Add(path);   // ohne Vermerk: zählt ab jetzt, nie sofort abgelaufen
+                    else if (entered < cutoff) old.Add(path);
+                }
                 List<string> bin = old.Where(f => _p.Shell.CanRecycle(f)).ToList();
                 if (bin.Count > 0)
                 {
@@ -682,10 +751,34 @@ namespace Aitri
                     Forget(() => run.Job.Legacy.Originals = null, dir);
             }
 
+            bool Gone(string p) => scanned.Any(s => FsPath.Parent(p) is { } d && SamePath(d, s.Dir) && !s.Names.Contains(FsPath.Name(p)));
+            try
+            {
+                // Liegezeiten fortschreiben: zuerst gesehene ab jetzt, verschwundene (Papierkorb, von Hand entfernt) vergessen
+                if (firstSeen.Count > 0 || since.Keys.Any(Gone))
+                {
+                    _since.Update(d =>
+                    {
+                        bool changed = false;
+                        foreach (string p in firstSeen)
+                        {
+                            if (d.ContainsKey(p)) continue;
+                            d[p] = now;
+                            changed = true;
+                        }
+                        foreach (string p in d.Keys.Where(Gone).ToList()) changed |= d.Remove(p);
+                        return changed;
+                    });
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log("", StepOriginals, L.T("Liegezeiten nicht gespeichert"), e.Message);
+            }
+
             try
             {
                 JobStatus status = JobStatus.Load(_jobDir);
-                bool Gone(string p) => scanned.Any(s => FsPath.Parent(p) is { } d && SamePath(d, s.Dir) && !s.Names.Contains(FsPath.Name(p)));
                 bool Known(List<string> list, string p) => list.Any(x => SamePath(x, p));
                 if (!status.OriginalsToDelete.Any(Gone) && queue.All(p => Known(status.OriginalsToDelete, p))) return;
                 JobStatus.Update(_jobDir, s =>
@@ -880,9 +973,25 @@ namespace Aitri
             {
                 _fs.DeleteFile(from);
             }
-            catch (FsException)
+            catch (FsException e)
             {
-                DeleteOwn(to);   // sonst läge die Datei doppelt da; die Quelle bleibt das einzige Exemplar
+                // Ein gescheitertes Löschen heißt nicht, dass die Quelle noch da ist (SMB meldet mitunter einen Fehler, obwohl gelöscht wurde;
+                // „nicht gefunden“: schon weg). Die Kopie wird nur entfernt, wenn die Quelle nachweislich noch da ist – sonst wäre sie das
+                // einzige Exemplar.
+                FileEntry? still;
+                try
+                {
+                    still = _fs.Stat(from);
+                }
+                catch (FsException check)
+                {
+                    Log(FsPath.Name(from), StepFile, L.T("beide Exemplare bleiben"),
+                        L.F("Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.", e.Message, check.Message, to),
+                        target: to);
+                    throw;
+                }
+                if (still == null) return;   // die Quelle ist weg: verschoben
+                DeleteOwn(to);   // die Quelle ist noch da: die eben angelegte Kopie wieder weg, sonst läge die Datei doppelt da
                 throw;
             }
         }
@@ -990,6 +1099,13 @@ namespace Aitri
         {
             run.Waiting++;
             Log(c.Name, step, L.T("wartet"), reason, target: c.Path);
+        }
+
+        /// <summary>Die Werkzeuge sind nicht verfügbar: die Datei wartet, und der Lauf versucht keine weitere (Ergebnis nennt den Grund).</summary>
+        void ToolsUnavailable(Run run, Candidate c, string step, PdfToolsUnavailableException e)
+        {
+            run.Unavailable = e.Message;
+            Wait(run, c, step, e.Message);
         }
 
         void Log(string file, string step, string result, string reason, string oldName = "", string newName = "", string target = "")

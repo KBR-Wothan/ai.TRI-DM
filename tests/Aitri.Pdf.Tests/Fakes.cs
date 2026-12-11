@@ -145,6 +145,20 @@ namespace Aitri.Pdf.Tests
     }
 
     /// <summary>
+    /// Wie <paramref name="inner"/> (z. B. der echte Launcher), aber statt <paramref name="program"/> startet <paramref name="replacement"/>
+    /// (ein vorbereiteter Prozess oder eine Ausnahme). Mit <see cref="WorkDirFails"/> scheitert das Anlegen des Arbeitsordners.
+    /// </summary>
+    sealed class ReplacingLauncher(IProcessLauncher inner, string program, Func<ILimitedProcess> replacement) : IProcessLauncher
+    {
+        public Exception? WorkDirFails { get; init; }
+
+        public ILimitedProcess Start(string p, IReadOnlyList<string> arguments, ProcessLimits limits)
+            => string.Equals(p, program, StringComparison.OrdinalIgnoreCase) ? replacement() : inner.Start(p, arguments, limits);
+
+        public string CreateWorkDir() => WorkDirFails != null ? throw WorkDirFails : inner.CreateWorkDir();
+    }
+
+    /// <summary>
     /// Startet keine Programme, sondern liefert vorbereitete Prozesse und merkt sich, womit gestartet wurde. Die Zeitgrenze
     /// (<see cref="ProcessLimits.MaxRunTime"/>) wirkt wie beim echten Launcher: danach wird der Prozess beendet.
     /// </summary>

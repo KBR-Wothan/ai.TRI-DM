@@ -282,12 +282,13 @@ namespace Aitri.Pdf.Tests
         }
 
         [Fact]
-        public async Task Isolated_ProgramMissing_FsException()
+        public async Task Isolated_ProgramMissing_UnavailableException()
         {
+            // eine Unterart von FsException: für den Belegeingang „Werkzeug nicht verfügbar“ – die Datei bleibt, kein Fehlversuch
             var tools = new IsolatedPdfTools(new WinProcessLauncher(), new WinFileSystem(), Path.Combine(_dir, "aitri-pdftool.exe"), "");
             string path = Write("scan.pdf", TestPdfs.Scan(1));
 
-            var e = await Assert.ThrowsAsync<FsException>(() => tools.InspectAsync(path, MaxBytes, 200, Ct));
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => tools.InspectAsync(path, MaxBytes, 200, Ct));
 
             Assert.Equal(FsError.Other, e.Error);
             Assert.Equal(path, e.Path);
@@ -295,7 +296,7 @@ namespace Aitri.Pdf.Tests
         }
 
         [Fact]
-        public async Task Isolated_ToolIncomplete_FsException()
+        public async Task Isolated_ToolIncomplete_UnavailableException()
         {
             // der Hilfsprozess meldet, dass ihm eine Bibliothek fehlt: die Datei ist nicht schuld, sie bleibt liegen
             var fs = new MemoryFs();
@@ -303,7 +304,7 @@ namespace Aitri.Pdf.Tests
             fs.Add(path, TestPdfs.Text(1));
             var launcher = new FakeLauncher(() => new FakeProcess(PdfToolProtocol.UnavailableAnswer(PdfToolProtocol.Inspect, "pdfium")));
 
-            var e = await Assert.ThrowsAsync<FsException>(() => Faked(launcher, fs).InspectAsync(path, MaxBytes, 200, Ct));
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => Faked(launcher, fs).InspectAsync(path, MaxBytes, 200, Ct));
 
             Assert.Equal("Das Programm zur PDF-Prüfung (aitri-pdftool) ist unvollständig: pdfium fehlt.", e.Message);
         }

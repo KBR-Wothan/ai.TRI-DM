@@ -156,7 +156,7 @@ namespace Aitri.Pdf.Tests
             Assert.Equal(NotAnsi, farTools.Unavailable());
             Assert.Empty(far.Starts);
             Assert.Empty(Directory.EnumerateFileSystemEntries(farRoot));
-            var e = await Assert.ThrowsAsync<OcrException>(() => farTools.MakeSearchableAsync(source, Path.Combine(common, "ziel2.pdf"), OcrOptions.Default, Ct));
+            var e = await Assert.ThrowsAsync<PdfToolsUnavailableException>(() => farTools.MakeSearchableAsync(source, Path.Combine(common, "ziel2.pdf"), OcrOptions.Default, Ct));
             Assert.Equal(NotAnsi, e.Message);
             Assert.DoesNotContain(far.Starts, s => s.Program == ToolPaths.TesseractExeIn(tess));
             Assert.False(File.Exists(Path.Combine(common, "ziel2.pdf")));
