@@ -55,8 +55,20 @@ namespace Aitri.Tests
                 Assert.True(last.X + last.Width <= panel.Bounds.Width + 0.01, "nichts ragt über den rechten Rand");
                 Assert.True(last.X + last.Width <= list.Bounds.Width - FileColumns.ScrollBarReserve + 0.01);
 
-                // Endung weg -> Name zeigt sie selbst
-                Assert.Equal(slots.Any(s => s.Id == FileColumns.Ext), list.SplitExt);
+                // so, wie die Zellen gezeichnet sind: Endung weg -> der Name zeigt sie selbst; Datum (schmal) im Kurzformat
+                int drawn = list.RenderCount;
+                list.InvalidateVisual();
+                Pump.Until(() => list.RenderCount > drawn);
+                PanelTab tab = side == "LeftPanel" ? rt.Ws.Left.Active : rt.Ws.Right.Active;
+                FileItem report = tab.View.Visible.First(i => i.Entry.Name == "Bericht.final.pdf");
+                bool extShown = slots.Any(s => s.Id == FileColumns.Ext);
+                Assert.Equal(extShown ? "Bericht.final" : "Bericht.final.pdf", list.DrawnText(report, FileColumns.Name));
+                if (extShown) Assert.Equal("pdf", list.DrawnText(report, FileColumns.Ext));
+                ColumnSlot modified = Assert.Single(slots, s => s.Id == FileColumns.Modified);   // „Geändert“ fällt zuletzt weg
+                Assert.True(modified.Compact);
+                DateTime when = report.Entry.ModifiedUtc;
+                DateTime local = when.Kind == DateTimeKind.Local ? when : DateTime.SpecifyKind(when, DateTimeKind.Utc).ToLocalTime();
+                Assert.Equal(local.ToString("dd.MM.yy", System.Globalization.CultureInfo.InvariantCulture), list.DrawnText(report, FileColumns.Modified));
             }
             w.Close();
         }

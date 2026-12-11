@@ -62,13 +62,6 @@ namespace Aitri.Tests
             return (a, sub);
         }
 
-        static void XClick(Window w, Point at, MouseButton button)
-        {
-            w.MouseDown(at, button);
-            w.MouseUp(at, button);
-            Pump.Until(() => true);
-        }
-
         // ---- Maustasten Zurück/Vor ----
 
         [AvaloniaFact]
@@ -80,9 +73,9 @@ namespace Aitri.Tests
             Go(rt, rt.Ws.Left, sub);
             Point over = CenterIn(PanelOf(w, "LeftPanel").FileList, w);
 
-            XClick(w, over, MouseButton.XButton1);
+            Click(w, over, MouseButton.XButton1);
             Pump.Until(() => rt.Ws.Left.Active.Path == a && rt.Ws.Left.Active.State == LoadState.Idle);
-            XClick(w, over, MouseButton.XButton2);
+            Click(w, over, MouseButton.XButton2);
             Pump.Until(() => rt.Ws.Left.Active.Path == sub && rt.Ws.Left.Active.State == LoadState.Idle);
             w.Close();
         }
@@ -97,7 +90,7 @@ namespace Aitri.Tests
             Go(rt, rt.Ws.Right, sub);
             Assert.Equal(Side.Left, rt.Ws.ActiveSide);
 
-            XClick(w, CenterIn(PanelOf(w, "RightPanel").FileList, w), MouseButton.XButton1);
+            Click(w, CenterIn(PanelOf(w, "RightPanel").FileList, w), MouseButton.XButton1);
             Pump.Until(() => rt.Ws.Right.Active.Path == a && rt.Ws.Right.Active.State == LoadState.Idle);
             Assert.Equal(Side.Right, rt.Ws.ActiveSide);
             Assert.Equal(sub, rt.Ws.Left.Active.Path);
@@ -115,7 +108,7 @@ namespace Aitri.Tests
             var overlays = w.FindControl<OverlayHost>("Overlays")!;
             Pump.Until(() => overlays.Current != null);
 
-            XClick(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
+            Click(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
             Pump.Until(() => true);
             Assert.Equal(sub, rt.Ws.Left.Active.Path);
             Assert.NotNull(overlays.Current);
@@ -133,7 +126,7 @@ namespace Aitri.Tests
             Press(w, Key.L, PhysicalKey.L, RawInputModifiers.Control);
             Pump.Until(() => bar.IsEditing && bar.FindControl<TextBox>("Edit")!.IsFocused);
 
-            XClick(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
+            Click(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
             Pump.Until(() => true);
             Assert.Equal(sub, rt.Ws.Left.Active.Path);
             Assert.True(bar.IsEditing);
@@ -151,7 +144,7 @@ namespace Aitri.Tests
             var input = w.FindControl<CommandLine>("CmdLine")!.InputBox;
             Pump.Until(() => input.IsFocused);
 
-            XClick(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
+            Click(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
             Pump.Until(() => true);
             Assert.Equal(sub, rt.Ws.Left.Active.Path);
             Assert.True(input.IsFocused);
@@ -165,7 +158,7 @@ namespace Aitri.Tests
             string a = env.Folder("a", "eins.txt");
             var (w, rt) = Open(env, a, a);
 
-            XClick(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
+            Click(w, CenterIn(PanelOf(w, "LeftPanel").FileList, w), MouseButton.XButton1);
             Pump.Until(() => MessageOf(w) == "Kein Ordner im Verlauf.");
             Assert.Equal(a, rt.Ws.Left.Active.Path);
             w.Close();

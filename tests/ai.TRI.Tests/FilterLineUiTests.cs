@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Xunit;
 
 namespace Aitri.Tests
@@ -132,6 +133,10 @@ namespace Aitri.Tests
 
             var close = panel.FindControl<Button>("FilterClose")!;
             Assert.False(close.Focusable);
+            // vorher liegt der Fokus nachweislich woanders (Befehlszeile): erst der Klick auf × bringt ihn in die Liste
+            w.FocusCommandLine(null);
+            Pump.Until(() => w.FindControl<CommandLine>("CmdLine")!.InputBox.IsFocused);
+            Assert.False(panel.ListHasFocus);
             Point at = close.TranslatePoint(new Point(close.Bounds.Width / 2, close.Bounds.Height / 2), w)!.Value;
             w.MouseDown(at, MouseButton.Left);
             w.MouseUp(at, MouseButton.Left);
@@ -156,10 +161,24 @@ namespace Aitri.Tests
             Pump.Until(() => rt.Ws.Left.Tabs.Count == 2 && !BarOf(w).IsVisible);
             Assert.Equal(1, rt.Ws.Left.ActiveIndex);
 
-            rt.Ws.Left.ActiveIndex = 0;                                 // zurück zu Tab 1
-            PanelOf(w).Show(rt.Ws.Left, true);
-            Assert.True(BarOf(w).IsVisible);
+            // echter Tabwechsel über die Tab-Leiste (Klick auf den Titel; rechts im Tab liegt das ×)
+            var strip = PanelOf(w).FindControl<TabStrip>("TabBar")!;
+            Pump.Until(() => strip.Items.Count == 2);
+            ClickTab(w, strip, 0);
+            Pump.Until(() => rt.Ws.Left.ActiveIndex == 0 && BarOf(w).IsVisible);
+            Assert.Equal("al", FilterOf(w).Text);
+            ClickTab(w, strip, 1);
+            Pump.Until(() => rt.Ws.Left.ActiveIndex == 1 && !BarOf(w).IsVisible);
             w.Close();
+        }
+
+        static void ClickTab(Window w, TabStrip strip, int i)
+        {
+            TextBlock title = strip.Items[i].GetVisualDescendants().OfType<TextBlock>().First();
+            Point at = title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), w)!.Value;
+            w.MouseDown(at, MouseButton.Left);
+            w.MouseUp(at, MouseButton.Left);
+            Pump.Until(() => true);
         }
 
         [AvaloniaFact]

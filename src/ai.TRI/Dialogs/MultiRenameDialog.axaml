@@ -127,7 +127,7 @@
           <Button x:Name="DeriveButton" IsVisible="False" IsEnabled="False" Margin="0,0,16,0" Content="{l:Tr '_Regel ableiten (KI)'}"
                   ToolTip.Tip="{l:Tr 'Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet'}" />
           <Button x:Name="ExecuteButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Umbenennen'}" />
-          <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+          <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
         </StackPanel>
         <TextBlock x:Name="HelpText" Classes="muted" FontSize="12" TextWrapping="Wrap"
                    Text="{l:Tr 'Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen'}" />

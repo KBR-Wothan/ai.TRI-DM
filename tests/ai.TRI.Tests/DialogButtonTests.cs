@@ -26,12 +26,8 @@ namespace Aitri.Tests
 
         static IEnumerable<Button> Buttons(Control root) => root.GetLogicalDescendants().OfType<Button>();
 
-        /// <summary>Abbrechen-/Nein-/Nicht-beginnen-Knopf: bleibt als Standardknopf neutral.</summary>
-        static bool IsCancelRole(Button b)
-        {
-            string n = b.Name ?? "";
-            return b.IsCancel || n.StartsWith("Cancel", StringComparison.Ordinal) || n.StartsWith("No", StringComparison.Ordinal) || n.StartsWith("DontStart", StringComparison.Ordinal);
-        }
+        /// <summary>Abbrechen-/Nein-Knopf (an <see cref="Button.IsCancel"/> erkannt, nicht am Namen): bleibt als Standardknopf neutral.</summary>
+        static bool IsCancelRole(Button b) => b.IsCancel;
 
         static CopyDialog Copy(bool move)
         {
@@ -107,7 +103,10 @@ namespace Aitri.Tests
             foreach ((string name, Control dialog) in All())
             {
                 var keys = new List<char>();          // Knöpfe (auch die zunächst unsichtbaren)
-                var visibleKeys = new List<char>();   // alle sichtbaren Bedienelemente mit Zugriffstaste, auch Kästchen
+                // alle sichtbaren Bedienelemente mit Zugriffstaste, auch Kästchen. Sichtbar heißt mit allen Vorfahren (ShownInDialog): ein
+                // Knopf in einem ausgeblendeten Bereich (z. B. die Felder der KI-Quelle im Mehrfach-Umbenennen) kann gerade nicht mit einem
+                // sichtbaren zusammenstoßen
+                var visibleKeys = new List<char>();
                 foreach (Button b in Buttons(dialog))
                 {
                     string text = b.Content as string ?? "";
@@ -125,12 +124,25 @@ namespace Aitri.Tests
                     if (at < 0 || at + 1 >= text.Length) continue;
                     char key = char.ToLowerInvariant(text[at + 1]);
                     if (!toggle) keys.Add(key);
-                    if (b.IsVisible) visibleKeys.Add(key);
+                    if (ShownInDialog(b)) visibleKeys.Add(key);
                 }
                 Assert.True(keys.Distinct().Count() == keys.Count, $"{lang} {name}: doppelte Zugriffstaste bei Knöpfen ({string.Join(" ", keys)})");
                 Assert.True(visibleKeys.Distinct().Count() == visibleKeys.Count, $"{lang} {name}: doppelte Zugriffstaste ({string.Join(" ", visibleKeys)})");
             }
+
+            // die Prüfung unterscheidet wirklich: im Mehrfach-Umbenennen ist der Bereich der KI-Quelle ausgeblendet, sein Knopf selbst nicht
+            var rename = new MultiRenameDialog();
+            Button fetch = rename.FindControl<Button>("FetchButton")!;
+            Assert.True(fetch.IsVisible);
+            Assert.False(ShownInDialog(fetch));
+            Assert.True(ShownInDialog(rename.FindControl<Button>("ExecuteButton")!));
         }
+
+        /// <summary>
+        /// Sichtbar samt allen Vorfahren im Dialog. Nicht <c>IsEffectivelyVisible</c>: das folgt den Vorfahren erst, wenn der
+        /// Dialog in einem Fenster hängt – hier wird er nur angelegt, nicht gezeigt.
+        /// </summary>
+        static bool ShownInDialog(Control c) => c.GetSelfAndLogicalAncestors().OfType<Control>().All(x => x.IsVisible);
 
         [AvaloniaFact]
         public void CopyDialog_ButtonTexts_CopyAndStartNow()
@@ -146,8 +158,9 @@ namespace Aitri.Tests
             Assert.Contains("Verschieben reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.", move.HelpText);
         }
 
+        /// <summary>„Kopieren“ reiht in die Warteschlange ein (StartNow false), „Sofort starten“ startet gleich (StartNow true).</summary>
         [AvaloniaFact]
-        public void CopyDialog_Buttons_StillQueueAndParallel()
+        public void CopyDialog_QueueButton_Queues_ParallelButton_StartsNow()
         {
             foreach (bool startNow in new[] { false, true })
             {
@@ -165,7 +178,6 @@ namespace Aitri.Tests
             }
         }
 
-
         static double Lum(Avalonia.Media.Color c)
         {
             static double Ch(byte v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
@@ -177,6 +189,14 @@ namespace Aitri.Tests
         public void DangerBackground_WhiteText_ContrastAtLeast4_5_InBothThemes()
         {
             var w = new Window();
+            // die Abfrage je Thema liest wirklich das Thema: eine bekannte Ressource ist hell und dunkel verschieden
+            ISolidColorBrush Panel(Avalonia.Styling.ThemeVariant theme)
+            {
+                Assert.True(w.TryFindResource("AitriPanelBackground", theme, out object? v));
+                return Assert.IsAssignableFrom<ISolidColorBrush>(v);
+            }
+            Assert.Equal(Color.Parse("#FFFFFF"), Panel(Avalonia.Styling.ThemeVariant.Light).Color);
+            Assert.Equal(Color.Parse("#181818"), Panel(Avalonia.Styling.ThemeVariant.Dark).Color);
             foreach (Avalonia.Styling.ThemeVariant theme in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styling.ThemeVariant.Dark })
                 foreach (string key in new[] { "AitriDangerBackground", "AitriDangerBackgroundPointerOver", "AitriDangerBackgroundPressed" })
                 {
@@ -198,9 +218,11 @@ namespace Aitri.Tests
                 Assert.DoesNotContain("accent", d.CancelButton.Classes);
                 Assert.DoesNotContain("danger", d.CancelButton.Classes);
                 Assert.False(d.DeleteButton.IsDefault);
-                Assert.Equal(permanent ? "Abbrechen" : "_Nein", d.CancelButton.Content);
+                Assert.True(d.CancelButton.IsCancel);
+                Assert.Equal(permanent ? L.T("Abbrechen") : L.T("_Nein"), d.CancelButton.Content);
             }
         }
+
         /// <summary>Rot (Gefahr) und Akzent (Hauptknopf) kommen wirklich in der Darstellung an: Hintergrund der Knopffläche.</summary>
         [AvaloniaFact]
         public void DangerAndAccent_PaintBackground()
