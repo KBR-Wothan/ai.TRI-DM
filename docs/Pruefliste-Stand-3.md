@@ -163,6 +163,8 @@ Jeweils in den Eingang legen und „Jetzt abarbeiten“:
 
 - [ ] In `cmd`: `start "" /wait ai.TRI.exe --job "<Name>"` und `echo %errorlevel%` – Ausgabe mit Zusammenfassung und Protokollpfad;
       0 bei Erfolg, 4 ohne Erlaubnis bzw. ohne Anbieter, 2 bei unbekanntem Job, 3 während ein anderer Lauf desselben Jobs läuft.
+- [ ] Das PowerShell-Beispiel aus der Anleitung (`Start-Process … -Wait -PassThru -RedirectStandardOutput job.txt`): `job.txt` enthält
+      Zusammenfassung und Protokollpfad, `$p.ExitCode` den Rückgabewert.
 - [ ] Ein Job **ohne Zeitplan** mit Erlaubnis fürs Senden (erstes „Jetzt abarbeiten“): `--job` sendet und benennt.
 - [ ] Läuft der Infobereich: Ausgabe „Ausgeführt vom Infobereich-Prozess.“
 

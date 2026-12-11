@@ -556,12 +556,20 @@ Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
 - **Rückgabewerte:** 0 erledigt (auch: nichts zu tun) · 1 gelaufen, aber mit Fehlern (Fehlerordner, Texterkennung, Ablage …), oder
   gescheitert · 2 Job fehlt oder ist so nicht lauffähig, falscher Aufruf · 3 der Job läuft schon · 4 Benennung entfiel (kein Anbieter,
   Erlaubnis fehlt, Monatslimit, Verbrauchsdatei beschädigt, Archiv nicht erreichbar).
-- `ai.TRI.exe` ist ein Fensterprogramm: `cmd` wartet nur mit `start /wait` auf das Ende und hat nur dann den Rückgabewert, z. B. in einer
-  Batchdatei:
+- `ai.TRI.exe` ist ein Fensterprogramm: In der Eingabeaufforderung wartet `cmd` nicht auf sein Ende und kennt dann auch den
+  Rückgabewert nicht – deshalb mit `start /wait` aufrufen (in einer Batchdatei wartet `cmd` auch ohne `start`; mit schadet es nicht):
 
   ```
   start "" /wait ai.TRI.exe --job "Belegeingang privat"
   echo Rückgabewert %errorlevel%
+  ```
+
+  Die Ausgabe erscheint in der Konsole, aus der der Aufruf kam; eine Umleitung mit `>` in `cmd` kommt bei einem Fensterprogramm nicht
+  an. In eine Datei schreiben lässt sie sich aus PowerShell, das ebenfalls nicht von selbst auf Fensterprogramme wartet:
+
+  ```
+  $p = Start-Process .\ai.TRI.exe -ArgumentList '--job', '"Belegeingang privat"' -Wait -PassThru -NoNewWindow -RedirectStandardOutput job.txt
+  $p.ExitCode
   ```
 
 - Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang).
