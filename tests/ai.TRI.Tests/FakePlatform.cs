@@ -93,6 +93,11 @@ namespace Aitri.Tests
 
         public ManualResetEventSlim? EnumerateGate { get; set; }
 
+        /// <summary>So oft wurde ein Ordner aufgezählt, für den <see cref="EnumerateGated"/> gilt.</summary>
+        public int EnumerateGatedCalls => Volatile.Read(ref _enumerateGatedCalls);
+
+        int _enumerateGatedCalls;
+
         void ThrowIfUnreachable(string path)
         {
             if (Unreachable?.Invoke(path) == true) throw new FsException(FsError.NetworkUnreachable, path, "Netzwerkpfad nicht erreichbar (Test): " + path);
@@ -112,7 +117,11 @@ namespace Aitri.Tests
             {
                 owner.NoteUiThread("Enumerate", dir);
                 owner.ThrowIfUnreachable(dir);
-                if (owner.EnumerateGated?.Invoke(dir) == true) owner.EnumerateGate?.Wait(ct);
+                if (owner.EnumerateGated?.Invoke(dir) == true)
+                {
+                    Interlocked.Increment(ref owner._enumerateGatedCalls);
+                    owner.EnumerateGate?.Wait(ct);
+                }
                 return Checked(inner.Enumerate(dir, ct), dir);
             }
 

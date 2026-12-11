@@ -86,7 +86,7 @@ namespace Aitri
         }
 
         /// <summary>In einem ausgeschlossenen Teilbaum (der Ordner selbst oder darunter), verglichen mit <paramref name="cmp"/>?</summary>
-        static bool IsExcluded(string[] names, IReadOnlyList<string>? excluded, StringComparer cmp)
+        internal static bool IsExcluded(string[] names, IReadOnlyList<string>? excluded, StringComparer cmp)
         {
             foreach (string e in excluded ?? [])
             {

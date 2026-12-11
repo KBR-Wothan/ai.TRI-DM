@@ -26,7 +26,13 @@ namespace Aitri
         /// Änderung) – sonst wiche eine spätere Zusammenfassung ab, ohne dass sich etwas geändert hätte. Greift auf das Dateisystem zu – nie auf
         /// dem UI-Thread.
         /// </summary>
-        public static TreeStamp Of(IFileSystem fs, string dir)
+        public static TreeStamp Of(IFileSystem fs, string dir) => Of(fs, dir, CancellationToken.None);
+
+        /// <summary>
+        /// Wie <see cref="Of(IFileSystem, string)"/>, abbrechbar: der Abbruch reicht bis ins Aufzählen jedes Ordners und wird je Eintrag geprüft
+        /// (große Ordner auf einem NAS). Abgebrochen: <see cref="OperationCanceledException"/>.
+        /// </summary>
+        public static TreeStamp Of(IFileSystem fs, string dir, CancellationToken ct)
         {
             long files = 0, dirs = 0, bytes = 0;
             DateTime newest = DateTime.MinValue;
@@ -34,9 +40,11 @@ namespace Aitri
             pending.Push(dir);
             while (pending.Count > 0)
             {
+                ct.ThrowIfCancellationRequested();
                 string d = pending.Pop();
-                foreach (FileEntry e in fs.Enumerate(d, CancellationToken.None))
+                foreach (FileEntry e in fs.Enumerate(d, ct))
                 {
+                    ct.ThrowIfCancellationRequested();
                     DateTime modified = e.ModifiedUtc;
                     if (e.IsDir)
                     {
