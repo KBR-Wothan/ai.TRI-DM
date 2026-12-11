@@ -19,7 +19,7 @@ namespace Aitri
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
     /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Nach dem ersten
-    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="OpenInbox"/>. Beim Schließen
+    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="UiHost.OpenInboxAsync"/>. Beim Schließen
     /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
@@ -122,6 +122,7 @@ namespace Aitri
             Closed += (_, _) =>
             {
                 _notice?.Close();
+                Inbox?.Close();   // der Belegeingang gehört zu diesem Fenster
                 rt.Dispose();
             };
             SyncPanels();
@@ -217,21 +218,16 @@ namespace Aitri
         bool ShowNotices(IReadOnlyList<JobNotice> notices)
         {
             if (!IsVisible || notices.Count == 0) return false;
-            _notice = NotificationWindow.Show(_notice, notices, OpenInbox);
+            _notice = NotificationWindow.Show(_notice, notices, job => _ = _ui!.OpenInboxAsync(job));
             return true;
         }
 
-        /// <summary>Der zuletzt angeforderte Job für den Belegeingang („“ = ohne Wahl), solange es das Belegeingang-Fenster noch nicht gibt.</summary>
-        internal string? RequestedInbox { get; private set; }
+        /// <summary>Das offene Belegeingang-Fenster dieses Hauptfensters, sonst null (für Tests).</summary>
+        internal Inbox.InboxWindow? Inbox => _ui?.Inbox;
 
-        /// <summary>
-        /// Belegeingang öffnen – der eine Weg für <c>--inbox "&lt;Job&gt;"</c> und den Klick auf eine Meldung in diesem Prozess
-        /// (<paramref name="jobName"/> null = ohne Wahl). Bis es das Belegeingang-Fenster gibt (Task 15: <c>IUiHost.OpenInboxAsync</c>, das hier
-        /// aufgerufen wird), holt er das Hauptfenster nach vorn und merkt sich den Job (<see cref="RequestedInbox"/>).
-        /// </summary>
-        internal void OpenInbox(string? jobName)
+        /// <summary>Holt das Hauptfenster nach vorn (minimiert: wiederhergestellt), z. B. bevor der Belegeingang darüber erscheint.</summary>
+        internal void BringToFront()
         {
-            RequestedInbox = jobName ?? "";
             if (WindowState == WindowState.Minimized) WindowState = _wasMaximized ? WindowState.Maximized : WindowState.Normal;
             Activate();
         }

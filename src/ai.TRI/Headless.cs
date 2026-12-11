@@ -61,19 +61,24 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(exeDir);
             Startup.Basics b = Startup.CreateBasics(exeDir, platform, readOnlySettings: false, kiProviders);
             var jobs = new JobStore(b.Place);
-            return new HeadlessRuntime(b, jobs, CreateHost(b, jobs, freshKiSettings: true));
+            return new HeadlessRuntime(b, jobs, CreateHost(b, jobs, freshKiSettings: true, CreatePdf(b.Platform)));
+        }
+
+        /// <summary>Die PDF-Werkzeuge: der abgeschottete Hilfsprozess neben ai.TRI, Tesseract darunter in tools\tesseract.</summary>
+        internal static IPdfTools CreatePdf(IPlatform p)
+        {
+            string programDir = AppContext.BaseDirectory;
+            return new IsolatedPdfTools(p.Processes, p.Fs, IsolatedPdfTools.ProgramIn(programDir), ToolPaths.TesseractDir(programDir));
         }
 
         /// <summary>
-        /// Der <see cref="JobHost"/> mit dem Lauf des Belegeingangs – für Prozesse ohne Fenster und für das Hauptfenster gleich gebaut: PDFs und
-        /// Dokumente über die abgeschotteten Hilfsprozesse neben ai.TRI, Tesseract darunter in tools\tesseract. <paramref name="freshKiSettings"/>:
-        /// vor jedem Lauf ki.json neu lesen (<see cref="FreshKiSettingsRunner"/>, für langlebige Prozesse ohne Fenster); das Hauptfenster hält
-        /// die KI-Einstellungen seines Dienstes selbst aktuell (ein Neuladen nähme dort ungespeicherte Änderungen zurück).
+        /// Der <see cref="JobHost"/> mit dem Lauf des Belegeingangs – für Prozesse ohne Fenster und für das Hauptfenster gleich gebaut: PDFs über
+        /// <paramref name="pdf"/> (<see cref="CreatePdf"/>), Dokumente über den abgeschotteten Leser. <paramref name="freshKiSettings"/>: vor jedem
+        /// Lauf ki.json neu lesen (<see cref="FreshKiSettingsRunner"/>, für langlebige Prozesse ohne Fenster); das Hauptfenster hält die
+        /// KI-Einstellungen seines Dienstes selbst aktuell (ein Neuladen nähme dort ungespeicherte Änderungen zurück).
         /// </summary>
-        internal static JobHost CreateHost(Startup.Basics b, JobStore jobs, bool freshKiSettings)
+        internal static JobHost CreateHost(Startup.Basics b, JobStore jobs, bool freshKiSettings, IPdfTools pdf)
         {
-            string programDir = AppContext.BaseDirectory;
-            var pdf = new IsolatedPdfTools(b.Platform.Processes, b.Platform.Fs, IsolatedPdfTools.ProgramIn(programDir), ToolPaths.TesseractDir(programDir));
             // ohne Speichern (schreibgeschützt) startet der Lauf nicht; der Verlauf wird dann nie geschrieben
             UndoJournal undo = b.Undo ?? new UndoJournal(b.Place.Dir);
             var inbox = new InboxRunner(b.Platform, pdf, b.Documents, b.Ki, b.Ki.Settings, undo, jobs, SystemClock.Instance);

@@ -25,5 +25,15 @@ namespace Aitri
         /// null = ohne.
         /// </summary>
         public JobHost? Host;
+        /// <summary>
+        /// PDF-Werkzeuge (abgeschotteter Hilfsprozess) für „Neu vorschlagen“ im Belegeingang-Fenster (Seitenbilder); null = ohne (z. B. in
+        /// Befehlstests).
+        /// </summary>
+        public IPdfTools? Pdf;
+        /// <summary>
+        /// Kanal zum Infobereich-Prozess dieses Einstellungsorts (<see cref="JobChannelClient.PipeName"/>): „Jetzt abarbeiten“ übergibt den Lauf
+        /// dorthin, wenn einer läuft; null = Läufe nur hier (<see cref="Host"/>).
+        /// </summary>
+        public string? JobPipe;
     }
 }

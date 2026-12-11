@@ -48,6 +48,17 @@ namespace Aitri
         /// <summary>Alle Dateien (nach Ordnern in der Reihenfolge von <see cref="Folders"/>, die der Wurzel zuerst).</summary>
         public IReadOnlyList<ArchiveFile> Files => _files ??= Flatten();
 
+        /// <summary>
+        /// Die Ordner, die als Ziel in Frage kommen (Ordnerauswahl im Belegeingang): <see cref="Folders"/> ohne die in ausgeschlossenen Teilbäumen
+        /// (<see cref="InboxJob.Excluded"/>, verglichen mit <paramref name="cmp"/> wie die Ordnerprüfung) – versteckte und Systemordner kennt der
+        /// Bestand ohnehin nicht. Reihenfolge wie <see cref="Folders"/>.
+        /// </summary>
+        public IReadOnlyList<string> TargetFolders(IReadOnlyList<string>? excluded, StringComparer cmp)
+        {
+            ArgumentNullException.ThrowIfNull(cmp);
+            return _order.Where(f => !ArchiveFolder.IsExcluded(f.Split(Path.DirectorySeparatorChar), excluded, cmp)).ToList();
+        }
+
         /// <summary>Ordner (relativ zur Wurzel), die sich nicht lesen ließen – ihre Dateien fehlen. Nur nach <see cref="BuildAsync"/>, nicht gespeichert.</summary>
         public IReadOnlyList<string> Skipped { get; private set; } = [];
 

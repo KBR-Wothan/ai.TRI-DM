@@ -72,6 +72,18 @@ namespace Aitri
             return base.SwitchUnattendedOff() | changed;
         }
 
+        /// <summary>
+        /// Deckt die Vorautorisierung, was ein Schritt braucht? Für die Benennung (<paramref name="autoFiling"/> false) das Senden – Datenarten,
+        /// Anbieter, Ziel, Modell, Zeitplan –, für das automatische Ablegen zusätzlich „ohne Rückfrage ändern“: <see cref="JobDefinition.PreauthCovers(KiSettings)"/>
+        /// mit dem jeweiligen Ablegen. Die eine Regel für den Lauf und für „Jetzt abarbeiten“.
+        /// </summary>
+        public bool PreauthCovers(KiSettings ki, bool autoFiling)
+        {
+            InboxJob probe = Clone();
+            probe.Filing = autoFiling ? FilingMode.AutoSafe : FilingMode.ProposalList;
+            return probe.PreauthCovers(ki);
+        }
+
         /// <summary>Tiefe Kopie über die Form der Job-Datei (das Job-Fenster bearbeitet eine Kopie; fehlende Werte wie beim Lesen auf die Vorgaben).</summary>
         public InboxJob Clone()
         {

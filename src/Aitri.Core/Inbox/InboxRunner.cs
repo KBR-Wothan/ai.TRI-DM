@@ -52,7 +52,7 @@ namespace Aitri
         const string TextSuffix = @".txt", ReasonSuffix = @".txt";
 
         /// <summary>Marken, die ein neuer Vorschlag nicht ersetzt: die der Eingangsprüfung und „zurückgeholt“.</summary>
-        const Marks KeptMarks = Marks.RightsRemoved | Marks.Signed | Marks.BlankPages | Marks.EInvoice | Marks.Returned;
+        internal const Marks KeptMarks = Marks.RightsRemoved | Marks.Signed | Marks.BlankPages | Marks.EInvoice | Marks.Returned;
 
         /// <summary>Mit einer dieser Marken ist ein Vorschlag nie sicher.</summary>
         const Marks NeverSafe = Marks.OldSettings | Marks.Returned;
@@ -439,17 +439,8 @@ namespace Aitri
             _ => L.T("Zustimmung fehlt"),
         };
 
-        /// <summary>
-        /// Deckt die Vorautorisierung, was dieser Schritt braucht? Für die Benennung das Senden (Datenarten, Anbieter, Ziel, Modell, Zeitplan),
-        /// für das automatische Ablegen zusätzlich „ohne Rückfrage ändern“ – über <see cref="JobDefinition.PreauthCovers"/> mit dem jeweiligen
-        /// Ablegen.
-        /// </summary>
-        static bool Covers(InboxJob j, KiSettings ks, bool auto)
-        {
-            InboxJob probe = Copy(j);
-            probe.Filing = auto ? FilingMode.AutoSafe : FilingMode.ProposalList;
-            return probe.PreauthCovers(ks);
-        }
+        /// <summary>Deckt die Vorautorisierung, was dieser Schritt braucht (<see cref="InboxJob.PreauthCovers(KiSettings, bool)"/>)?</summary>
+        static bool Covers(InboxJob j, KiSettings ks, bool auto) => j.PreauthCovers(ks, auto);
 
         // ---------- Schritt 4: Benennung ----------
 

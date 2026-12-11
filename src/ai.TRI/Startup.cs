@@ -61,6 +61,7 @@ namespace Aitri
             FileCommands.Register(commands);
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
+            InboxCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
@@ -83,7 +84,10 @@ namespace Aitri
             // Jobs: Läufe übernimmt der Infobereich-Prozess; ohne ihn laufen sie hier (als Auftrag in der Warteschlange, Start-Hooks im Hauptfenster)
             var jobs = new JobStore(place);
             services.Jobs = jobs;
-            services.Host = HeadlessRuntime.CreateHost(b, jobs, freshKiSettings: false);
+            IPdfTools pdf = HeadlessRuntime.CreatePdf(b.Platform);
+            services.Pdf = pdf;
+            services.Host = HeadlessRuntime.CreateHost(b, jobs, freshKiSettings: false, pdf);
+            services.JobPipe = JobChannelClient.PipeName(place.Dir);
             // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem
             KiConnectionTest kiTest = (provider, secrets, model, ct)
                 => providers(provider, secrets).TestAsync(model, ct, (answeredBy, usage) => ki.BookTest(provider.Id, answeredBy, usage));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace Aitri
 {
@@ -43,14 +44,21 @@ namespace Aitri
     /// verändert“ – sonst wanderte neue Arbeit mit in den Papierkorb bzw. an den alten Ort. Fehlt sie (ältere Aufzeichnung), nennt die
     /// Rückfrage bei Copied/Created die Zahl der Einträge, die mit in den Papierkorb wandern (<see cref="UndoCheck.Notes"/>). Schritte, die
     /// eine frühere, nur teilweise gelungene Rücknahme schon zurückgenommen hat (<see cref="UndoAction.UndoneSteps"/>), werden übergangen.
-    /// Nur lesend; greift auf das Dateisystem zu – nie auf dem UI-Thread aufrufen.
+    /// Nur lesend; greift auf das Dateisystem zu – nie auf dem UI-Thread aufrufen. Abbrechbar (<see cref="Check(IPlatform, UndoAction, CancellationToken)"/>)
+    /// bis in die Zusammenfassung großer Ordner.
     /// </summary>
     public static class UndoPlanner
     {
-        public static UndoCheck Check(IPlatform p, UndoAction a)
+        public static UndoCheck Check(IPlatform p, UndoAction a) => Check(p, a, CancellationToken.None);
+
+        /// <summary>
+        /// Wie <see cref="Check(IPlatform, UndoAction)"/>, abbrechbar: der Abbruch wird je Schritt geprüft und reicht bis in den Baumdurchlauf der
+        /// Zusammenfassung (<see cref="TreeStamp.Of(IFileSystem, string, CancellationToken)"/>). Abgebrochen: <see cref="OperationCanceledException"/>.
+        /// </summary>
+        public static UndoCheck Check(IPlatform p, UndoAction a, CancellationToken ct)
         {
             var notes = new List<string>();
-            IReadOnlyList<UndoProblem> problems = Inspect(p, a, notes);
+            IReadOnlyList<UndoProblem> problems = Inspect(p, a, notes, ct);
             return new UndoCheck(problems.Count == 0, problems.Select(x => x.ToString()).ToArray()) { Notes = notes };
         }
 
@@ -58,7 +66,7 @@ namespace Aitri
         /// Die Hindernisse einzeln (Pfad und Grund) – für die Issues des Rücknahme-Auftrags. Mit <paramref name="notes"/> kommen die Hinweise
         /// für die Rückfrage dazu (sonst werden sie gar nicht erst ermittelt).
         /// </summary>
-        internal static IReadOnlyList<UndoProblem> Inspect(IPlatform p, UndoAction a, List<string>? notes = null)
+        internal static IReadOnlyList<UndoProblem> Inspect(IPlatform p, UndoAction a, List<string>? notes = null, CancellationToken ct = default)
         {
             var problems = new List<UndoProblem>();
             var state = new State(p.Fs);
@@ -66,6 +74,7 @@ namespace Aitri
             bool renamesChecked = false;
             for (int i = a.Steps.Count - 1; i >= 0; i--)
             {
+                ct.ThrowIfCancellationRequested();
                 if (done.Contains(i)) continue;
                 if (a.Steps[i].Kind == UndoStepKind.Renamed)
                 {
@@ -75,7 +84,7 @@ namespace Aitri
                     renamesChecked = true;
                     continue;
                 }
-                UndoProblem? problem = CheckStep(p, state, a.Steps[i], notes);
+                UndoProblem? problem = CheckStep(p, state, a.Steps[i], notes, ct);
                 if (problem != null) problems.Add(problem);
             }
             return problems;
@@ -119,7 +128,7 @@ namespace Aitri
             return problems;
         }
 
-        static UndoProblem? CheckStep(IPlatform p, State state, UndoStep s, List<string>? notes)
+        static UndoProblem? CheckStep(IPlatform p, State state, UndoStep s, List<string>? notes, CancellationToken ct)
         {
             IFileSystem fs = p.Fs;
             switch (s.Kind)
@@ -128,7 +137,7 @@ namespace Aitri
                 {
                     if (CheckPresent(state, s) is { } missing) return missing;
                     // ein Ordner, in dem seither gearbeitet wurde: die neue Arbeit ginge mit an den alten Ort (wie bei einer bearbeiteten Datei)
-                    if (CheckContent(fs, state, s, null) is { } changed) return changed;
+                    if (CheckContent(fs, state, s, null, ct) is { } changed) return changed;
                     // nur andere Groß-/Kleinschreibung: der Ursprungsort ist der Eintrag selbst
                     if (!fs.NameComparer.Equals(FsPath.Normalize(s.From), FsPath.Normalize(s.To)))
                     {
@@ -145,7 +154,7 @@ namespace Aitri
                 case UndoStepKind.Created:
                 {
                     if (CheckPresent(state, s) is { } missing) return missing;
-                    if (CheckContent(fs, state, s, notes) is { } changed) return changed;
+                    if (CheckContent(fs, state, s, notes, ct) is { } changed) return changed;
                     if (!Ask(() => p.Shell.CanRecycle(s.To))) return new UndoProblem(s.To, L.T("Kein Papierkorb – würde endgültig gelöscht"));
                     state.Free(s.To);
                     return null;
@@ -184,13 +193,13 @@ namespace Aitri
         /// Liegt der Ordner nur in der gedachten Lage der Prüfung dort (ein späterer Schritt der Aktion brächte ihn erst zurück), gibt es auf
         /// der Platte nichts zu vergleichen.
         /// </summary>
-        static UndoProblem? CheckContent(IFileSystem fs, State state, UndoStep s, List<string>? notes)
+        static UndoProblem? CheckContent(IFileSystem fs, State state, UndoStep s, List<string>? notes, CancellationToken ct)
         {
             if (s.Stamp is not { IsDir: true } || state.IsVirtual(s.To)) return null;
             if (s.Tree == null && notes == null) return null;
             try
             {
-                TreeStamp now = TreeStamp.Of(fs, s.To);
+                TreeStamp now = TreeStamp.Of(fs, s.To, ct);
                 if (s.Tree is { } recorded) return now.Matches(recorded) ? null : new UndoProblem(s.To, L.T("Seither verändert"));
                 notes!.Add(now.Entries == 1
                     ? L.F("Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.", s.To)
