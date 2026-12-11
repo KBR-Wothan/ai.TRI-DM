@@ -1,0 +1,189 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Inbox.JobWindow"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,16" Width="760"
+           AutomationProperties.Name="{l:Tr 'Job des Belegeingangs'}">
+  <d:Overlay.Styles>
+    <Style Selector="TextBlock.group">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,12,0,2" />
+    </Style>
+    <Style Selector="Label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="NumericUpDown">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Width" Value="150" />
+      <Setter Property="FormatString" Value="0" />
+      <Setter Property="Increment" Value="1" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Ein Fenster zum Einrichten und Ändern eines Jobs (Konzept 5.1): alle Einstellungen der Tabelle 5.1, Tab-Reihenfolge wie gezeigt.
+       „Was gesendet wird“ ist dauerhaft sichtbar. Speichern prüft und meldet die Folgen; Esc schließt (mit Rückfrage bei Ungespeichertem). -->
+  <Border Classes="overlay" Padding="14,12">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" Margin="0,0,0,6" TextWrapping="Wrap" />
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,12,0" Spacing="4">
+          <TextBlock x:Name="ReadOnlyHint" Classes="error" TextWrapping="Wrap" IsVisible="False"
+                     Text="{l:Tr 'Der Einstellungsort ist nicht beschreibbar: der Job lässt sich nur ansehen.'}" />
+          <Grid ColumnDefinitions="210,*">
+            <Label x:Name="NameLabel" Content="{l:Tr '_Name'}" />
+            <TextBox x:Name="NameBox" Grid.Column="1" PlaceholderText="{l:Tr 'z. B. Belegeingang privat'}" />
+          </Grid>
+
+          <!-- Ordner: eintippen oder über „…“ wählen -->
+          <TextBlock Classes="group" Text="{l:Tr 'Ordner'}" />
+          <Grid ColumnDefinitions="210,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="6">
+            <Label x:Name="InputLabel" Content="{l:Tr '_Eingangsordner'}" />
+            <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="{l:Tr 'dorthin scannt der Scanner'}" />
+            <Button x:Name="InputPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Eingangsordner wählen'}" />
+            <Label x:Name="ArchiveLabel" Grid.Row="1" Content="{l:Tr '_Archivordner'}" />
+            <TextBox x:Name="ArchiveBox" Grid.Row="1" Grid.Column="1" PlaceholderText="{l:Tr 'oberster Ordner der Ablage'}" />
+            <Button x:Name="ArchivePick" Grid.Row="1" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Archivordner wählen'}" />
+            <Label x:Name="TransferLabel" Grid.Row="2" Content="{l:Tr '_Transferordner'}" />
+            <TextBox x:Name="TransferBox" Grid.Row="2" Grid.Column="1" />
+            <Button x:Name="TransferPick" Grid.Row="2" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Transferordner wählen'}" />
+            <Label x:Name="ErrorLabel" Grid.Row="3" Content="{l:Tr '_Fehlerordner'}" />
+            <TextBox x:Name="ErrorBox" Grid.Row="3" Grid.Column="1" />
+            <Button x:Name="ErrorPick" Grid.Row="3" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Fehlerordner wählen'}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+            <CheckBox x:Name="KeepOriginalsBox" Content="{l:Tr '_Originale aufheben'}" />
+            <NumericUpDown x:Name="KeepDaysBox" Minimum="1" Maximum="3650" Width="130" AutomationProperties.Name="{l:Tr 'Originale aufheben, Tage'}" />
+            <TextBlock Classes="label" Text="{l:Tr 'Tage, danach in den Papierkorb'}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="210,*,Auto" ColumnSpacing="6">
+            <TextBlock Classes="label" Text="{l:Tr 'Ordner der Originale'}" />
+            <TextBox x:Name="OriginalsBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Ordner der Originale'}" />
+            <Button x:Name="OriginalsPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Ordner der Originale wählen'}" />
+          </Grid>
+          <Grid ColumnDefinitions="210,*">
+            <TextBlock Classes="label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{l:Tr 'Ausgeschlossene Archivordner'}" />
+            <TextBox x:Name="ExcludedBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="NoWrap" Height="56"
+                     PlaceholderText="{l:Tr 'je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder'}"
+                     AutomationProperties.Name="{l:Tr 'Ausgeschlossene Archivordner'}" />
+          </Grid>
+
+          <!-- Zeitplan: Einschalten verlangt die Vorautorisierung; mit „Jedes Mal fragen“ gesperrt -->
+          <TextBlock Classes="group" Text="{l:Tr 'Zeitplan'}" />
+          <Grid ColumnDefinitions="210,*">
+            <Label x:Name="ScheduleLabel" Content="{l:Tr '_Zeitplan'}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <ComboBox x:Name="ScheduleBox" Width="200" />
+              <NumericUpDown x:Name="MinutesBox" Minimum="1" Maximum="10080" Width="130" IsVisible="False" AutomationProperties.Name="{l:Tr 'Minuten'}" />
+              <TextBlock x:Name="MinutesText" Classes="label" IsVisible="False" Text="{l:Tr 'Minuten'}" />
+              <TextBox x:Name="AtBox" Width="80" IsVisible="False" PlaceholderText="07:30" AutomationProperties.Name="{l:Tr 'Uhrzeit'}" />
+              <TextBlock x:Name="AtText" Classes="label" IsVisible="False" Text="{l:Tr 'Uhr (hh:mm)'}" />
+            </StackPanel>
+          </Grid>
+          <CheckBox x:Name="RunOnStartBox" Content="{l:Tr 'Beim Öffnen von ai.TRI _prüfen'}" />
+          <TextBlock x:Name="AskEveryTimeHint" TextWrapping="Wrap" IsVisible="False" />
+
+          <TextBlock Classes="group" Text="{l:Tr 'Texterkennung'}" />
+          <Grid ColumnDefinitions="210,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Label x:Name="OcrLanguagesLabel" Content="{l:Tr 'Spra_chen der Texterkennung'}" />
+            <TextBox x:Name="OcrLanguagesBox" Grid.Column="1" HorizontalAlignment="Left" Width="200" ToolTip.Tip="{l:Tr 'Sprachen von Tesseract, mit + verbunden, z. B. deu+eng'}" />
+            <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Auflösung (dpi)'}" />
+            <NumericUpDown x:Name="OcrDpiBox" Grid.Row="1" Grid.Column="1" Minimum="100" Maximum="600" Increment="50" AutomationProperties.Name="{l:Tr 'Auflösung (dpi)'}" />
+          </Grid>
+          <CheckBox x:Name="OcrRotateBox" Content="{l:Tr 'Seiten drehen und geraderücken'}" />
+          <CheckBox x:Name="OcrSkipTextBox" Content="{l:Tr 'Vorhandene Textebene überspringen'}" />
+
+          <!-- Benennung: Vorlage mit Bausteinknöpfen und Live-Beispiel aus den ersten Archivnamen -->
+          <TextBlock Classes="group" Text="{l:Tr 'Benennung'}" />
+          <Grid ColumnDefinitions="210,*">
+            <Label x:Name="TemplateLabel" Content="{l:Tr '_Vorlage der Benennung'}" />
+            <TextBox x:Name="TemplateBox" Grid.Column="1" />
+          </Grid>
+          <WrapPanel x:Name="TokenPanel" Margin="210,0,0,0" />
+          <TextBlock x:Name="TemplateProblem" Classes="error" Margin="210,0,0,0" TextWrapping="Wrap" IsVisible="False" />
+          <TextBlock x:Name="TemplateExample" Classes="muted" Margin="210,0,0,0" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="210,*">
+            <Label x:Name="HintsLabel" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Hinweise für die KI'}" />
+            <TextBox x:Name="HintsBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                     PlaceholderText="{l:Tr 'z. B. Personenkürzel: MM = Max Mustermann'}" />
+          </Grid>
+          <Grid ColumnDefinitions="210,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Classes="label" Text="{l:Tr 'Höchstlänge Name (ohne Endung)'}" />
+            <NumericUpDown x:Name="MaxNameBox" Grid.Column="1" Minimum="16" Maximum="251" AutomationProperties.Name="{l:Tr 'Höchstlänge Name'}" />
+            <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Höchstlänge ganzer Zielpfad'}" />
+            <NumericUpDown x:Name="MaxPathBox" Grid.Row="1" Grid.Column="1" Minimum="60" Maximum="32000" AutomationProperties.Name="{l:Tr 'Höchstlänge ganzer Zielpfad'}" />
+          </Grid>
+
+          <!-- KI: Anbieter und Modell, was die KI bekommt; „Was gesendet wird“ immer sichtbar -->
+          <TextBlock Classes="group" Text="{l:Tr 'KI'}" />
+          <Grid ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+            <Label x:Name="ProviderLabel" Content="{l:Tr 'KI-Anbiete_r'}" />
+            <ComboBox x:Name="ProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+            <Label x:Name="ModelLabel" Grid.Row="1" Content="{l:Tr '_Modell'}" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <TextBox x:Name="ModelBox" Width="240" />
+              <CheckBox x:Name="AskEveryTimeBox" Content="{l:Tr '_Jedes Mal fragen'}"
+                        ToolTip.Tip="{l:Tr 'Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts'}" />
+            </StackPanel>
+            <Label x:Name="PagesLabel" Grid.Row="2" Content="{l:Tr 'Se_iten an die KI (höchstens)'}" />
+            <NumericUpDown x:Name="PagesBox" Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="50" />
+          </Grid>
+          <CheckBox x:Name="ImagesBox" Content="{l:Tr 'Seitenbil_der zusätzlich senden'}" />
+          <Border x:Name="PrivacyBorder" BorderThickness="1" BorderBrush="{DynamicResource AitriPanelBorderBrush}" CornerRadius="4" Padding="10,8" Margin="0,4,0,0">
+            <StackPanel Spacing="2">
+              <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Was gesendet wird'}" />
+              <TextBlock x:Name="PrivacyText" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <!-- Ablegen und Erlaubnis (Vorautorisierung) -->
+          <TextBlock Classes="group" Text="{l:Tr 'Ablegen und Erlaubnis'}" />
+          <Grid ColumnDefinitions="210,*">
+            <Label x:Name="FilingLabel" Content="{l:Tr 'Ab_legen'}" />
+            <ComboBox x:Name="FilingBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+          </Grid>
+          <TextBlock x:Name="PreauthText" TextWrapping="Wrap" />
+          <Button x:Name="RevokeButton" Content="{l:Tr 'Erla_ubnis entziehen'}"
+                  ToolTip.Tip="{l:Tr 'Vorautorisierung weg: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus – ohne Fenster wird nichts gesendet'}" />
+
+          <TextBlock Classes="group" Text="{l:Tr 'Grenzen'}" />
+          <Grid ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+            <TextBlock Classes="label" Text="{l:Tr 'PDF höchstens (MB)'}" />
+            <NumericUpDown x:Name="MaxMbBox" Grid.Column="1" Minimum="1" Maximum="10000" AutomationProperties.Name="{l:Tr 'PDF höchstens (MB)'}" />
+            <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'PDF höchstens (Seiten)'}" />
+            <NumericUpDown x:Name="MaxPdfPagesBox" Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="100000" AutomationProperties.Name="{l:Tr 'PDF höchstens (Seiten)'}" />
+            <TextBlock Grid.Row="2" Classes="label" Text="{l:Tr 'Beispiele für die KI (höchstens)'}" />
+            <NumericUpDown x:Name="MaxExamplesBox" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="500" AutomationProperties.Name="{l:Tr 'Beispiele für die KI (höchstens)'}" />
+          </Grid>
+
+          <TextBlock Classes="group" Text="{l:Tr 'Absenderliste und Gelerntes'}" />
+          <Grid ColumnDefinitions="210,*">
+            <Label x:Name="SendersOfLabel" Content="{l:Tr '_Welche Absenderliste'}" />
+            <ComboBox x:Name="SendersOfBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <Button x:Name="SendersButton" Content="{l:Tr 'A_bsenderliste …'}" />
+            <Button x:Name="LearnedButton" Content="{l:Tr '_Gelernt …'}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel Grid.Row="2" Spacing="6" Margin="0,10,0,0">
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" MinHeight="18" />
+        <StackPanel x:Name="ReadPanel" Orientation="Horizontal" Spacing="8" IsVisible="False">
+          <TextBlock x:Name="ReadText" VerticalAlignment="Center" />
+          <Button x:Name="CancelReadButton" Content="{l:Tr 'Einlesen abbrechen'}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                     Text="{l:Tr 'Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen'}" />
+          <Button x:Name="SaveButton" Grid.Column="1" MinWidth="110" IsDefault="True" Content="{l:Tr '_Speichern'}" />
+          <Button x:Name="CloseButton" Grid.Column="2" MinWidth="110" Content="{l:Tr 'Schließen'}" />
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </Border>
+</d:Overlay>
