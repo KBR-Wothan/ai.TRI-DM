@@ -1,34 +1,41 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:l="using:Aitri"
-        x:Class="Aitri.Dialogs.FavoritesDialog"
-        Width="760" Height="480" MinWidth="560" MinHeight="340"
-        CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource AitriWindowBackground}">
-  <Grid RowDefinitions="*,Auto,Auto" Margin="16">
-    <!-- Liste (Name, Pfad, Taste); Ziffer 1–9 in der Liste vergibt die Taste, 0 nimmt sie weg, Entf entfernt, Alt+↑/↓ verschiebt -->
-    <Grid ColumnDefinitions="*,Auto">
-      <ListBox x:Name="List" AutomationProperties.Name="{l:Tr 'Favoriten'}" />
-      <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="8">
-        <Button x:Name="AddButton" HorizontalAlignment="Stretch" Content="{l:Tr '_Aktuellen Ordner hinzufügen'}" />
-        <Button x:Name="RemoveButton" HorizontalAlignment="Stretch" Content="{l:Tr '_Entfernen'}" />
-        <Button x:Name="UpButton" HorizontalAlignment="Stretch" Content="{l:Tr 'Nach _oben'}" />
-        <Button x:Name="DownButton" HorizontalAlignment="Stretch" Content="{l:Tr 'Nach _unten'}" />
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.FavoritesDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,16" Width="680"
+           AutomationProperties.Name="{l:Tr 'Favoriten'}">
+  <Border Classes="overlay" Padding="14,12">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+      <TextBlock FontWeight="SemiBold" Margin="0,0,0,8" Text="{l:Tr 'Favoriten'}" />
+      <!-- Liste (Name, Pfad, Taste); Ziffer 1–9 in der Liste vergibt die Taste, 0 nimmt sie weg, Entf entfernt, Alt+↑/↓ verschiebt -->
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <Grid>
+          <ListBox x:Name="List" Height="220" AutomationProperties.Name="{l:Tr 'Favoriten'}" />
+          <TextBlock x:Name="EmptyHint" Classes="muted" Margin="12,10" TextWrapping="Wrap" IsVisible="False" IsHitTestVisible="False"
+                     VerticalAlignment="Top"
+                     Text="{l:Tr 'Noch keine Favoriten. „Aktuellen Ordner hinzufügen“ übernimmt den aktuellen Ordner.'}" />
+        </Grid>
+        <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="8">
+          <Button x:Name="AddButton" HorizontalAlignment="Stretch" Content="{l:Tr '_Aktuellen Ordner hinzufügen'}" />
+          <Button x:Name="RemoveButton" HorizontalAlignment="Stretch" Content="{l:Tr '_Entfernen'}" />
+          <Button x:Name="UpButton" HorizontalAlignment="Stretch" Content="{l:Tr 'Nach o_ben'}" />
+          <Button x:Name="DownButton" HorizontalAlignment="Stretch" Content="{l:Tr 'Nach _unten'}" />
+        </StackPanel>
+      </Grid>
+      <!-- der gewählte Eintrag -->
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,12,0,0" RowSpacing="6" ColumnSpacing="8">
+        <Label x:Name="NameLabel" VerticalAlignment="Center" Content="{l:Tr '_Name:'}" />
+        <TextBox x:Name="NameBox" Grid.Column="1" />
+        <Label x:Name="PathLabel" Grid.Row="1" VerticalAlignment="Center" Content="{l:Tr '_Pfad:'}" />
+        <TextBox x:Name="PathBox" Grid.Row="1" Grid.Column="1" />
+        <Label x:Name="KeyLabel" Grid.Row="2" VerticalAlignment="Center" Content="{l:Tr '_Taste:'}" />
+        <ComboBox x:Name="KeyBox" Grid.Row="2" Grid.Column="1" MinWidth="160" />
+      </Grid>
+      <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
+        <Button x:Name="OkButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr '_OK'}" />
+        <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
       </StackPanel>
     </Grid>
-    <!-- der gewählte Eintrag -->
-    <Grid Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,12,0,0" RowSpacing="6" ColumnSpacing="8">
-      <Label x:Name="NameLabel" VerticalAlignment="Center" Content="{l:Tr '_Name:'}" />
-      <TextBox x:Name="NameBox" Grid.Column="1" />
-      <Label x:Name="PathLabel" Grid.Row="1" VerticalAlignment="Center" Content="{l:Tr '_Pfad:'}" />
-      <TextBox x:Name="PathBox" Grid.Row="1" Grid.Column="1" />
-      <Label x:Name="KeyLabel" Grid.Row="2" VerticalAlignment="Center" Content="{l:Tr '_Taste:'}" />
-      <ComboBox x:Name="KeyBox" Grid.Row="2" Grid.Column="1" MinWidth="160" />
-    </Grid>
-    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
-      <Button x:Name="OkButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr 'OK'}" />
-      <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
-    </StackPanel>
-  </Grid>
-</Window>
+  </Border>
+</d:Overlay>

@@ -57,6 +57,7 @@ namespace Aitri.Dialogs
         List<string> _fonts = new();
         Action<SettingsEffect> _changed = _ => { };
         Func<Task<string?>>? _pickProgram;
+        Func<string, Task> _runCommand = _ => Task.CompletedTask;
         bool _portable;
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
 
@@ -70,11 +71,14 @@ namespace Aitri.Dialogs
             LanguageLabel.Target = LanguageBox;
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
-                ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
+                ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
                 ["place"] = PlaceGroup,
             };
             _options.AddRange(new Option[]
             {
+                new("keyMap", KeyMapButton, KeyMapButton, KeyMapButton, OperationGroup),
+                new("columns", ColumnsButton, ColumnsButton, ColumnsButton, OperationGroup),
+                new("favorites", FavoritesButton, FavoritesButton, FavoritesButton, OperationGroup),
                 new("theme", ThemeRow, ThemeLabel, ThemeBox, AppearanceGroup),
                 new("font", FontRow, FontLabel, FontBox, AppearanceGroup),
                 new("fontSize", SizeRow, SizeLabel, SizeBox, AppearanceGroup),
@@ -97,6 +101,9 @@ namespace Aitri.Dialogs
             SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
             SearchBox.TextChanged += (_, _) => Filter();
             CloseButton.Click += (_, _) => Cancel();
+            KeyMapButton.Click += (_, _) => RunHub("app.keymap");
+            ColumnsButton.Click += (_, _) => RunHub("view.columns");
+            FavoritesButton.Click += (_, _) => RunHub("nav.favorites");
 
             ThemeBox.SelectionChanged += (_, _) =>
             {
@@ -132,8 +139,9 @@ namespace Aitri.Dialogs
         /// <param name="pickProgram">Dateiauswahl für ein Programm (Knopf „…“); liefert den Pfad oder null. Ohne: nur eintippen.</param>
         /// <param name="ki">Die KI-Einstellungen (Gruppe „KI“); ohne: keine solche Gruppe.</param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
-            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null) : this()
+            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<string, Task>? runCommand = null) : this()
         {
+            if (runCommand != null) _runCommand = runCommand;
             _s = settings;
             _changed = changed;
             _pickProgram = pickProgram;
@@ -160,6 +168,9 @@ namespace Aitri.Dialogs
             if (ki != null) InitKi(ki);
             ShowChoices();
         }
+
+        /// <summary>Knopf der Gruppe „Bedienung“: der Befehl öffnet seine Überlagerung und ersetzt damit diese Einstellungen.</summary>
+        void RunHub(string commandId) => _ = _runCommand(commandId);
 
         // für Tests
         internal IReadOnlyList<string> VisibleOptions => _options.Where(o => o.Row.IsVisible).Select(o => o.Id).ToList();

@@ -177,9 +177,14 @@ namespace Aitri.Tests
             Press(w, Key.Space, PhysicalKey.Space);
             Pump.Until(() => rt.Services.Settings.ShowHidden);
 
-            // Tab-Reihenfolge wie gezeigt: Suchfeld, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
+            // Tab-Reihenfolge wie gezeigt: Suchfeld, die drei Knöpfe von „Bedienung“, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
             s.SearchBox.Text = "";
             s.SearchBox.Focus(NavigationMethod.Tab);
+            foreach (Button hub in new[] { s.KeyMapButton, s.ColumnsButton, s.FavoritesButton })
+            {
+                Press(w, Key.Tab, PhysicalKey.Tab);
+                Pump.Until(() => hub.IsFocused);
+            }
             Press(w, Key.Tab, PhysicalKey.Tab);
             Pump.Until(() => s.ThemeBox.IsFocused);
             Press(w, Key.Tab, PhysicalKey.Tab);

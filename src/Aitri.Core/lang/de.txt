@@ -380,12 +380,10 @@
 384	Laufwerk wählen
 385	_Aktuellen Ordner hinzufügen
 386	_Entfernen
-387	Nach _oben
 388	Nach _unten
 389	_Name:
 390	_Pfad:
 391	_Taste:
-392	OK
 393	Muster
 394	Mehrere Muster mit ; trennen, z. B. *.pdf;*.docx. Eingabe: anwenden · Esc: abbrechen
 395	Teile des Ordnernamens tippen …
@@ -1183,3 +1181,13 @@
 1220	Holen _anhalten
 1221	_Regel ableiten (KI)
 1222	_OK
+1223	operation
+1224	keyMap
+1225	columns
+1226	favorites
+1227	Noch keine Favoriten. „Aktuellen Ordner hinzufügen“ übernimmt den aktuellen Ordner.
+1228	Tastenbeleg_ung …
+1229	Sp_alten …
+1230	Fav_oriten …
+1231	Attribute _übernehmen
+1232	Nach o_ben
