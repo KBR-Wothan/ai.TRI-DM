@@ -78,6 +78,8 @@ $ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Ki.dll', 'Aitri
     'ai.TRI.runtimeconfig.json',
     # Leseprozess (Dokumente werden in einem eigenen Prozess gelesen)
     'aitri-docreader.exe', 'aitri-docreader.dll', 'aitri-docreader.deps.json', 'aitri-docreader.runtimeconfig.json',
+    # PDF-Hilfsprozess des Belegeingangs (PDFs werden nur in diesem eigenen Prozess geprueft)
+    'Aitri.Pdf.dll', 'aitri-pdftool.exe', 'aitri-pdftool.dll', 'aitri-pdftool.deps.json', 'aitri-pdftool.runtimeconfig.json',
     'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md'
 $noticesText = [IO.File]::ReadAllText((Join-Path $out 'THIRD-PARTY-NOTICES.md'), $utf8)
 $unlisted = @(foreach ($file in Get-ChildItem $out -Recurse -File) {
