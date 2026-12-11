@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +24,8 @@ namespace Aitri
     /// Belegeingang Schritt 2–3 (Konzept 5.2–5.4): Scans aus dem Eingangsordner (und einem bisherigen, <see cref="LegacyDirs.Input"/>) prüfen,
     /// durchsuchbar machen und in den Transferordner bringen – oder mit Begründung in den Fehlerordner. Nie verloren, nie überschrieben, nie
     /// still gelöscht: Umbenennen und Verschieben immer ohne Ersetzen (belegt → „Name (2).ext“ …), über Laufwerke kopiert, geprüft und erst
-    /// dann die Quelle gelöscht; das Original verlässt den Eingang erst, wenn die durchsuchbare Fassung im Transferordner liegt.
+    /// dann die Quelle gelöscht (<see cref="VerifiedMove"/>); das Original verlässt den Eingang erst, wenn die durchsuchbare Fassung im
+    /// Transferordner liegt.
     /// <para>Widersprechen sich die eingestellten Ordner (zwei Rollen auf einem Ordner, ein Eingang in einem Transfer-, Fehler- oder
     /// Originale-Ordner), bricht der Lauf ab, bevor er etwas anfasst (<see cref="IntakeResult.Aborted"/>). Fehlen die Werkzeuge oder startet
     /// ein Hilfsprogramm nicht (<see cref="IPdfTools.Unavailable"/>, <see cref="PdfToolsUnavailableException"/>), bleiben die Dateien liegen,
@@ -46,7 +46,8 @@ namespace Aitri
     /// </list>
     /// Danach: abgebrochene Läufe ohne Original im Eingang abschließen, Originale nach ihrer Liegezeit in „Originale“ (<c>Originale.json</c>,
     /// nicht nach der Änderungszeit) in den Papierkorb (ohne Papierkorb nur vormerken, <see cref="JobStatus.OriginalsToDelete"/>),
-    /// Transferordner mit <see cref="TransferStore"/> abgleichen, leere bisherige Ordner vergessen.
+    /// Transferordner mit <see cref="TransferStore"/> abgleichen (auch: nach Rückgängig zurückgekehrte Belege wieder in die Vorschlagsliste),
+    /// leere bisherige Ordner vergessen.
     /// Nie als Eingang gelesen: Unterordner (auch die eingestellten und die Hilfsordner von Rückgängig), Teil- und Zwischendateien
     /// (<c>.aitri-part</c>, <c>.aitri-ren</c>, <c>.aitri-ocr</c>), versteckte Systemdateien (desktop.ini, Thumbs.db). Dateizugriffe laufen über <see cref="IFileSystem"/> und
     /// <see cref="IShell"/>; die Listen im Job-Ordner über <see cref="FileLock"/>. Die Prüfung, ob schon jemand anders läuft (Laufsperre), und
@@ -77,6 +78,7 @@ namespace Aitri
         readonly ProcessedList _processed;
         readonly OcrAttempts _attempts;
         readonly OriginalsSince _since;
+        readonly LearnedStore _learned;
         readonly Guid _copyId = Guid.NewGuid();
 
         /// <param name="jobDir">Ordner des Jobs (Listen, Text, Zustand).</param>
@@ -98,6 +100,7 @@ namespace Aitri
             _processed = new ProcessedList(jobDir);
             _attempts = new OcrAttempts(jobDir);
             _since = new OriginalsSince(jobDir, _fs.NameComparer);
+            _learned = new LearnedStore(jobDir);
         }
 
         /// <summary>
@@ -803,6 +806,11 @@ namespace Aitri
         /// Unterordner. Datei ohne Eintrag oder mit anderer SHA (von Hand hineingelegt, umbenannt oder ersetzt) → neuer Eintrag
         /// <see cref="TransferState.New"/>; Eintrag ohne Datei → entfernt (außer <see cref="TransferState.Filed"/> und
         /// <see cref="TransferState.Filing"/>, das gerade ein anderer Prozess ablegt). Ist ein Ordner nicht lesbar, bleiben seine Einträge.
+        /// <para>Rückkehr nach Rückgängig (Konzept 5.8): Hat eine Datei ohne passenden Eintrag die SHA eines abgelegten Eintrags
+        /// (<see cref="TransferState.Filed"/>), kam die Ablage zurück – der Eintrag wird wieder <see cref="TransferState.Proposed"/> mit dem
+        /// alten Vorschlag (ohne Vorschlag <see cref="TransferState.New"/>), das Ziel gilt nicht mehr (<see cref="TransferEntry.FiledPath"/>,
+        /// <see cref="ProcessedRecord.FinalPath"/>), das Gelernte zu dieser SHA wird entfernt (<see cref="LearnedStore.Remove"/>); ein mit der
+        /// Ablage übernommener Absender bleibt in der Liste.</para>
         /// Geändert wird unter der Sperre auf dem frisch gelesenen Stand: was ein anderer Prozess inzwischen geändert hat, bleibt.
         /// </summary>
         async Task ReconcileAsync(Run run, CancellationToken ct)
@@ -826,6 +834,7 @@ namespace Aitri
             DateTime now = _clock.UtcNow;
             var adds = new List<TransferEntry>();
             var drops = new List<TransferEntry>();
+            var returns = new List<(TransferEntry Filed, string Path)>();
             var listed = new HashSet<string>(files.Select(f => f.Path), _fs.NameComparer);
             foreach ((string path, FileEntry e) in files)
             {
@@ -838,6 +847,14 @@ namespace Aitri
                 catch (IOException) { continue; }   // gerade weg oder nicht lesbar: beim nächsten Lauf
                 if (live.Any(x => SameSha(x.Sha, sha))) continue;
                 drops.AddRange(live);   // anderer Inhalt: der alte Eintrag samt Vorschlag gilt nicht mehr
+                // zurück aus dem Archiv (Rückgängig): der abgelegte Eintrag gilt wieder, mit seinem Vorschlag
+                TransferEntry? filed = entries.LastOrDefault(x => x.State == TransferState.Filed && SameSha(x.Sha, sha)
+                    && !returns.Any(r => ReferenceEquals(r.Filed, x)));
+                if (filed != null)
+                {
+                    returns.Add((filed, path));   // vermerkt (und protokolliert) unten unter der Sperre
+                    continue;
+                }
                 adds.Add(new TransferEntry { File = path, Sha = sha, OriginalName = e.Name, State = TransferState.New, AddedUtc = now });
                 Log(e.Name, StepReconcile, L.T("neu im Transferordner"), live.Count > 0 ? L.T("Inhalt geändert") : "", target: path);
             }
@@ -859,17 +876,38 @@ namespace Aitri
 
             int legacyLeft = -1;
             string? legacy = run.Job.Legacy.Transfer;
-            if (adds.Count > 0 || drops.Count > 0)
+            var returned = new List<(TransferEntry Entry, string? Was)>();
+            if (adds.Count > 0 || drops.Count > 0 || returns.Count > 0)
             {
                 _transfer.Update(list =>
                 {
+                    returned.Clear();
                     list.RemoveAll(x => IsRemovable(x) && drops.Any(d => SamePath(d.File, x.File) && SameSha(d.Sha, x.Sha) && d.AddedUtc == x.AddedUtc));
                     foreach (TransferEntry a in adds)
                         if (!list.Any(x => IsLive(x) && SamePath(x.File, a.File) && SameSha(x.Sha, a.Sha))) list.Add(a);
+                    foreach ((TransferEntry f, string path) in returns)
+                    {
+                        // auf dem frisch gelesenen Stand: noch abgelegt (kein anderer Prozess war schneller)? Und liegt die Datei unter der Sperre
+                        // noch im Transfer? Ein Ablegen setzt „Filed“ erst, wenn die Datei weg ist – so wird ein eben abgelegter Beleg, der beim
+                        // Auflisten noch da war, nicht für zurückgekehrt gehalten.
+                        TransferEntry? x = list.FirstOrDefault(y => y.State == TransferState.Filed && SameSha(y.Sha, f.Sha) && SamePath(y.File, f.File)
+                            && y.AddedUtc == f.AddedUtc);
+                        if (x == null || list.Any(y => IsLive(y) && SamePath(y.File, path) && SameSha(y.Sha, x.Sha)) || !IsFileQuietly(path)) continue;
+                        returned.Add((x, x.FiledPath));
+                        x.State = x.Proposal != null ? TransferState.Proposed : TransferState.New;
+                        x.File = path;
+                        x.FiledPath = null;
+                    }
                     if (legacy != null) legacyLeft = list.Count(x => IsLive(x) && InDir(x.File, legacy));
                 });
             }
             else if (legacy != null) legacyLeft = entries.Count(x => IsLive(x) && InDir(x.File, legacy));
+            foreach ((TransferEntry x, string? was) in returned)
+            {
+                Log(FsPath.Name(x.File), StepReconcile, L.T("zurück aus dem Archiv"), L.T("Die Ablage wurde rückgängig gemacht; der Vorschlag gilt wieder."),
+                    was is { Length: > 0 } ? FsPath.Name(was) : "", FsPath.Name(x.File), x.File);
+                Unfiled(x);
+            }
 
             // bisheriger Transferordner ohne PDFs und ohne offene Einträge: vergessen
             if (legacy != null && scanned.Any(s => SamePath(s, legacy)) && legacyLeft == 0 && !files.Any(f => InDir(f.Path, legacy)))
@@ -878,6 +916,23 @@ namespace Aitri
             // bisheriger Fehlerordner ohne Dateien: vergessen
             if (run.Job.Legacy.Error is { } legacyError && IsEmptyDir(legacyError, ct))
                 Forget(() => run.Job.Legacy.Error = null, legacyError);
+        }
+
+        /// <summary>
+        /// Nach der Rückkehr eines abgelegten Belegs: Gelerntes zu seiner SHA entfernen und das Ziel im Vermerk des Scans leeren. Scheitert das
+        /// (Sperre), steht es im Protokoll – der Eintrag ist trotzdem wieder in der Vorschlagsliste.
+        /// </summary>
+        void Unfiled(TransferEntry x)
+        {
+            try
+            {
+                _learned.Remove(x.Sha);
+                if (x.SourceSha.Length > 0) _processed.Change(x.SourceSha, r => r with { FinalPath = null });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log(FsPath.Name(x.File), StepReconcile, L.T("Gelerntes nicht entfernt"), e.Message, target: x.File);
+            }
         }
 
         static bool IsPdfName(string name) => name.EndsWith(@".pdf", StringComparison.OrdinalIgnoreCase);
@@ -910,110 +965,29 @@ namespace Aitri
 
         /// <summary>
         /// Verschiebt ohne Ersetzen nach <paramref name="dir"/> unter dem ersten freien Namen (<see cref="FreeName"/>); entsteht der Name
-        /// inzwischen, der nächste. Gleiches Laufwerk: Umbenennen; sonst <see cref="CopyVerifiedAsync"/>. Gibt den neuen Pfad zurück.
+        /// inzwischen, der nächste. Über <see cref="VerifiedMove"/>: gleiches Laufwerk umbenennen, sonst kopieren, prüfen, Quelle löschen.
+        /// Bleiben dabei beide Exemplare (<see cref="BothCopiesKeptException"/>), steht das im Protokoll. Gibt den neuen Pfad zurück.
         /// </summary>
         async Task<string> MoveAsync(string from, string dir, string name, bool withReason, CancellationToken ct)
         {
-            bool sameVolume = _fs.SameVolume(from, dir);
             for (int i = 1; ; i++)
             {
                 string to = FsPath.Combine(dir, FreeName(dir, name, withReason));
                 try
                 {
-                    if (sameVolume) _fs.Rename(from, to, replace: false, durable: true);
-                    else await CopyVerifiedAsync(from, to, ct).ConfigureAwait(false);
+                    await VerifiedMove.MoveAsync(_fs, from, to, _copyId, ct).ConfigureAwait(false);
                     return to;
+                }
+                catch (BothCopiesKeptException e)
+                {
+                    Log(FsPath.Name(from), StepFile, L.T("beide Exemplare bleiben"), e.Message, target: e.Copy);
+                    throw;
                 }
                 catch (FsException e) when (e.Error == FsError.AlreadyExists && i < MaxRaces) { }
             }
         }
 
-        /// <summary>
-        /// Über Laufwerke: in eine eigene Teildatei (<see cref="FileCopier.PartPath"/>; eine fremde wird nie überschrieben) kopieren, bis auf
-        /// den Datenträger schreiben, SHA-256 von Quelle und Teildatei vergleichen, Zeiten übernehmen, ohne Ersetzen umbenennen – erst dann die
-        /// Quelle löschen. Scheitert etwas, ist die Teildatei weg und die Quelle unverändert; lässt sich die Quelle nicht löschen, wird die eben
-        /// angelegte Kopie wieder entfernt.
-        /// </summary>
-        async Task CopyVerifiedAsync(string from, string to, CancellationToken ct)
-        {
-            string dir = FsPath.Parent(to) ?? throw new FsException(FsError.InvalidName, to, L.T("Pfad ist zu kurz"));
-            string name = FsPath.Name(to);
-            FileEntry src = _fs.Stat(from) ?? throw new FsException(FsError.NotFound, from, L.T("Nicht (mehr) vorhanden"));
-            string part = "";
-            for (int n = 1; n <= MaxNames && part.Length == 0; n++)
-            {
-                string p = FileCopier.PartPath(dir, name, _copyId, n);
-                if (_fs.Stat(p) == null) part = p;
-            }
-            if (part.Length == 0) throw new FsException(FsError.AlreadyExists, to, L.T("Am Ziel existiert bereits ein Element mit diesem Namen"));
-
-            bool created = false, renamed = false;
-            try
-            {
-                string srcSha;
-                using (Stream input = _fs.OpenRead(from))
-                using (Stream output = _fs.Create(part, overwrite: false))
-                {
-                    created = true;
-                    srcSha = await CopyHashAsync(input, output, ct).ConfigureAwait(false);
-                    if (output is FileStream f) f.Flush(true);
-                    else output.Flush();
-                }
-                if (!string.Equals(await ShaAsync(part, ct).ConfigureAwait(false), srcSha, StringComparison.Ordinal))
-                    throw new FsException(FsError.Other, to, L.T("Die Kopie stimmt nicht mit dem Original überein."));
-                _fs.SetMetadata(part, src.ModifiedUtc, src.CreatedUtc, null);
-                _fs.Rename(part, to, replace: false, durable: true);
-                renamed = true;
-            }
-            finally
-            {
-                if (created && !renamed) DeleteOwn(part);
-            }
-            try
-            {
-                _fs.DeleteFile(from);
-            }
-            catch (FsException e)
-            {
-                // Ein gescheitertes Löschen heißt nicht, dass die Quelle noch da ist (SMB meldet mitunter einen Fehler, obwohl gelöscht wurde;
-                // „nicht gefunden“: schon weg). Die Kopie wird nur entfernt, wenn die Quelle nachweislich noch da ist – sonst wäre sie das
-                // einzige Exemplar.
-                FileEntry? still;
-                try
-                {
-                    still = _fs.Stat(from);
-                }
-                catch (FsException check)
-                {
-                    Log(FsPath.Name(from), StepFile, L.T("beide Exemplare bleiben"),
-                        L.F("Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.", e.Message, check.Message, to),
-                        target: to);
-                    throw;
-                }
-                if (still == null) return;   // die Quelle ist weg: verschoben
-                DeleteOwn(to);   // die Quelle ist noch da: die eben angelegte Kopie wieder weg, sonst läge die Datei doppelt da
-                throw;
-            }
-        }
-
-        static async Task<string> CopyHashAsync(Stream input, Stream output, CancellationToken ct)
-        {
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            byte[] buffer = new byte[FileCopier.BufferSize];
-            int n;
-            while ((n = await input.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)) > 0)
-            {
-                hash.AppendData(buffer, 0, n);
-                await output.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
-            }
-            return Convert.ToHexStringLower(hash.GetHashAndReset());
-        }
-
-        async Task<string> ShaAsync(string path, CancellationToken ct)
-        {
-            using Stream s = _fs.OpenRead(path);
-            return Convert.ToHexStringLower(await SHA256.HashDataAsync(s, ct).ConfigureAwait(false));
-        }
+        Task<string> ShaAsync(string path, CancellationToken ct) => VerifiedMove.ShaAsync(_fs, path, ct);
 
         /// <summary>Erster freier Name „Name.ext“, „Name (2).ext“ … in <paramref name="dir"/>; mit <paramref name="withReason"/> muss auch „&lt;Name&gt;.txt“ frei sein.</summary>
         string FreeName(string dir, string name, bool withReason)
@@ -1069,6 +1043,13 @@ namespace Aitri
         }
 
         bool IsFile(string path) => _fs.Stat(path) is { IsDir: false };
+
+        /// <summary>Wie <see cref="IsFile"/>; nicht lesbar zählt als nicht da (unter einer Sperre: nichts entscheiden, was sich nicht prüfen ließ).</summary>
+        bool IsFileQuietly(string path)
+        {
+            try { return IsFile(path); }
+            catch (FsException) { return false; }
+        }
 
         /// <summary>Löscht eine Datei, die dieser Lauf selbst angelegt hat; scheitert es, bleibt sie (unschädlich, wird nie als Eingang gelesen).</summary>
         void DeleteOwn(string path)

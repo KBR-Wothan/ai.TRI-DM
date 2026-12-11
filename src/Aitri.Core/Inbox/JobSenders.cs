@@ -26,6 +26,20 @@ namespace Aitri
             _path = Path.Combine(jobDir, FileName);
         }
 
+        /// <summary>
+        /// Die Absenderliste, die <paramref name="job"/> benutzt: die eigene (in <paramref name="jobDir"/>) oder, mit
+        /// <see cref="InboxJob.SendersOf"/>, die des anderen Jobs (dessen Job-Ordner neben <paramref name="jobDir"/>). Ein Name, der kein
+        /// Job-Name sein kann (Pfadteile, ungültige Zeichen), zählt nicht – dann die eigene.
+        /// </summary>
+        public static JobSenders For(InboxJob job, string jobDir)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            ArgumentException.ThrowIfNullOrEmpty(jobDir);
+            string? other = job.SendersOf, jobs = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(jobDir));
+            bool valid = other != null && other.Trim().Length > 0 && string.Equals(NameRepair.Repair(other, false), other, StringComparison.Ordinal);
+            return new JobSenders(valid && jobs != null ? Path.Combine(jobs, other!) : jobDir);
+        }
+
         /// <summary>Die Liste (frisch gelesen); fehlt die Datei: leer, und es wird nichts angelegt. Unlesbare Zeilen werden übergangen.</summary>
         public SenderList Load()
         {
