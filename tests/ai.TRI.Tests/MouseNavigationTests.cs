@@ -300,10 +300,13 @@ namespace Aitri.Tests
             Assert.Equal("Tab schließen", Avalonia.Automation.AutomationProperties.GetName(CloseOf(strip, 0)));
 
             L.Init("en");
-            w.Retranslate();
-            Assert.Equal("Close tab", Avalonia.Automation.AutomationProperties.GetName(CloseOf(strip, 0)));
-            Assert.StartsWith("Close tab", (string?)ToolTip.GetTip(CloseOf(strip, 0)));
-            L.Init("de");
+            try
+            {
+                w.Retranslate();
+                Assert.Equal("Close tab", Avalonia.Automation.AutomationProperties.GetName(CloseOf(strip, 0)));
+                Assert.StartsWith("Close tab", (string?)ToolTip.GetTip(CloseOf(strip, 0)));
+            }
+            finally { L.Init("de"); }   // auch wenn eine Prüfung scheitert: nie Englisch für die folgenden Tests stehen lassen
             w.Close();
         }
 

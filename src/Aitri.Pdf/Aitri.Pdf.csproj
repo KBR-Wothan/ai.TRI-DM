@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PDF-Arbeit des Belegeingangs: Prüfung (PdfInspector, nur im Hilfsprozess aitri-pdftool) und die Seite von ai.TRI (IsolatedPdfTools) -->
+  <PropertyGroup>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 6.2.4 ist die letzte Version unter MIT; genau diese Version (eckige Klammern), nie eine höhere.
+         6.5+ ist AGPL-3.0 – nicht aktualisieren ohne Lizenzprüfung -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+    <!-- PDFsharp verlangt 8.0.1 (zwei bekannte Schwachstellen, CVE-2026-70162 und CVE-2026-84008, behoben ab 8.0.2 bzw. 10.0.13):
+         ausgeliefert wird die behobene Version der .NET-10-Reihe -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
+    <!-- dieselben festgelegten Versionen von PdfPig, PDFtoImage und SkiaSharp wie beim Lesen von Dokumenten -->
+    <ProjectReference Include="..\Aitri.Documents\Aitri.Documents.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Testhaken: Prüfung im eigenen Prozess (PdfInspector), Zeitgrenze und Startmeldung von IsolatedPdfTools -->
+    <InternalsVisibleTo Include="Aitri.Pdf.Tests" />
+  </ItemGroup>
+</Project>

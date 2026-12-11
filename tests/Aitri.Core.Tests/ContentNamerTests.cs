@@ -113,10 +113,14 @@ namespace Aitri.Core.Tests
 
             // ohne Hinweise und ohne Absender; Begründung auf Englisch bei englischer Oberfläche
             L.Init("en");
-            KiRequest plain = ContentNamer.BuildRequest(new NamingProfile(), new SenderList(), doc, "brief", includeFolder: false);
-            Assert.Contains("in English", plain.System);
-            Assert.Contains("120", Sent(plain));                                                        // ohne Endung: die ganze Länge
-            Assert.Equal(KiData.Content | KiData.Hints | KiData.Names, plain.Sends);
+            try
+            {
+                KiRequest plain = ContentNamer.BuildRequest(new NamingProfile(), new SenderList(), doc, "brief", includeFolder: false);
+                Assert.Contains("in English", plain.System);
+                Assert.Contains("120", Sent(plain));                                                    // ohne Endung: die ganze Länge
+                Assert.Equal(KiData.Content | KiData.Hints | KiData.Names, plain.Sends);
+            }
+            finally { L.Init("de"); }
         }
 
         [Fact]

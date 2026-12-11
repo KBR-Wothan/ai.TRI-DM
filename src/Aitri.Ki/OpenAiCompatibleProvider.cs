@@ -68,9 +68,9 @@ namespace Aitri
             return Map(text, model);
         }
 
-        /// <summary>Ein nicht lokaler Anbieter ohne Schlüssel sendet nichts, sondern meldet, dass keiner gespeichert ist.</summary>
+        /// <summary>Ein nicht lokaler Anbieter (<see cref="KiProviderConfig.StaysLocal"/>, nie IsLocal allein) ohne Schlüssel sendet nichts, sondern meldet, dass keiner gespeichert ist.</summary>
         public Task<string?> TestAsync(string model, CancellationToken ct, Action<string, KiUsage>? answered = null)
-            => !_config.IsLocal && string.IsNullOrEmpty(Key())
+            => !_config.StaysLocal() && string.IsNullOrEmpty(Key())
                 ? Task.FromResult<string?>(KiProviderSupport.NoKey(_config))
                 : KiProviderSupport.TestAsync(this, model, ct, answered);
 
@@ -150,7 +150,7 @@ namespace Aitri
 
             bool refused = (message.TryGetProperty(@"refusal", out JsonElement refusal) && refusal.ValueKind == JsonValueKind.String)
                 || (choice.TryGetProperty(@"finish_reason", out JsonElement finish) && finish.ValueKind == JsonValueKind.String && finish.GetString() == @"content_filter");
-            if (refused) return new KiResult(null, usage, answered, KiProviderSupport.Refused(null));
+            if (refused) return KiProviderSupport.Refusal(usage, answered, null);
 
             JsonElement? json = message.TryGetProperty(@"content", out JsonElement c) && c.ValueKind == JsonValueKind.String
                 ? KiProviderSupport.ParseJson(c.GetString()) : null;

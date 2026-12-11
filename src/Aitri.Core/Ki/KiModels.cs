@@ -22,7 +22,8 @@ namespace Aitri
 
     /// <summary>
     /// Antwort des Anbieters: das JSON nach Schema oder null (Ablehnung oder unbrauchbare Antwort; dann steht in <see cref="Refusal"/> die übersetzte
-    /// Meldung, bei einer Ablehnung mit Kategorie). <see cref="Model"/> ist das Modell, das geantwortet hat.
+    /// Meldung, bei einer Ablehnung mit Kategorie). <see cref="Model"/> ist das Modell, das geantwortet hat. <see cref="IsRefusal"/>: die KI hat
+    /// abgelehnt (nicht nur unbrauchbar geantwortet); <see cref="RefusalCategory"/>: die Kategorie, die der Anbieter dazu nennt (oder null).
     /// </summary>
-    public sealed record KiResult(JsonElement? Json, KiUsage Usage, string Model, string? Refusal);
+    public sealed record KiResult(JsonElement? Json, KiUsage Usage, string Model, string? Refusal, bool IsRefusal = false, string? RefusalCategory = null);
 }

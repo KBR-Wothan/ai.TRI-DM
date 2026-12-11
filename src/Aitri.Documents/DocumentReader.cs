@@ -12,15 +12,16 @@ using UglyToad.PdfPig.Exceptions;
 namespace Aitri
 {
     /// <summary>
-    /// Liest Text und Seitenbilder für die KI (<see cref="IDocumentReader"/>): PDF mit PdfPig (Text) und PDFium über PDFtoImage (Seitenbilder),
-    /// docx/xlsx/pptx mit dem Open XML SDK, txt/md/csv mit <see cref="EncodingDetector"/>, png/jpg mit Skia. Die Datei wird nur über
-    /// <see cref="IFileSystem.OpenRead"/> geöffnet, ganz (höchstens <see cref="MaxFileBytes"/>; Textdateien nur so weit wie nötig) in den
-    /// Speicher gelesen und gleich wieder geschlossen – die Bibliotheken arbeiten danach nur noch auf der Kopie. Speicher und Arbeit sind
-    /// auch bei präparierten Dateien begrenzt (Zip- und Kompressionsbomben, riesige Seiten, Seitenbäume und Bilder), damit der Normalfall
-    /// klein und schnell bleibt. ai.TRI selbst liest damit nur im Leseprozess (<see cref="IsolatedDocumentReader"/>, der auch Abstürze,
-    /// Speicher- und Zeitgrenzen abfängt, die diese Grenzen nicht abdecken). Plattformneutral.
+    /// Liest Text und Seitenbilder für die KI: PDF mit PdfPig (Text) und PDFium über PDFtoImage (Seitenbilder), docx/xlsx/pptx mit dem Open
+    /// XML SDK, txt/md/csv mit <see cref="EncodingDetector"/>, png/jpg mit Skia. Er öffnet keine Datei: er liest den Inhalt aus einem Strom
+    /// (die Bytes, die ai.TRI über sein Dateisystem gelesen hat, <see cref="IsolatedDocumentReader.Load"/>, Ruling R31), ganz (höchstens
+    /// <see cref="MaxFileBytes"/>; Textdateien nur so weit wie nötig) in den Speicher – die Bibliotheken arbeiten nur auf dieser Kopie.
+    /// Speicher und Arbeit sind auch bei präparierten Dateien begrenzt (Zip- und Kompressionsbomben, riesige Seiten, Seitenbäume und Bilder),
+    /// damit der Normalfall klein und schnell bleibt. Benutzt wird er nur im abgeschotteten Leseprozess (<see cref="DocumentReaderHost"/>;
+    /// ai.TRI liest über <see cref="IsolatedDocumentReader"/>, der auch Abstürze, Speicher- und Zeitgrenzen abfängt, die diese Grenzen nicht
+    /// abdecken). Plattformneutral.
     /// </summary>
-    public sealed partial class DocumentReader(IFileSystem fs) : IDocumentReader
+    public sealed partial class DocumentReader
     {
         /// <summary>So viele Seiten einer PDF ohne Textebene werden höchstens als Bild geliefert.</summary>
         public const int MaxPageImages = 2;
@@ -42,15 +43,33 @@ namespace Aitri
 
         enum Kind { Pdf, Word, Excel, PowerPoint, Text, Image }
 
-        public async Task<DocumentContent> ReadAsync(string path, int maxPages, int maxChars, bool imagesIfNoText, CancellationToken ct)
+        /// <summary>
+        /// Liest den Inhalt <paramref name="content"/> einer Datei namens <paramref name="name"/>: der Typ ergibt sich aus der Endung, in
+        /// Fehlern (<see cref="FsException"/>) steht <paramref name="name"/> als Pfad. Bei Text genügt der Anfang (siehe
+        /// <see cref="ReadLimit"/>), sonst muss es die ganze Datei sein (über <see cref="MaxFileBytes"/>: Fehler). Die Werte wie bei
+        /// <see cref="IDocumentReader.ReadAsync"/>; Abbruch über <paramref name="ct"/> wirkt sofort.
+        /// </summary>
+        public async Task<DocumentContent> ReadAsync(Stream content, string name, int maxPages, int maxChars, bool imagesIfNoText, CancellationToken ct)
         {
+            ArgumentNullException.ThrowIfNull(content);
             ArgumentOutOfRangeException.ThrowIfLessThan(maxPages, 1);
             ArgumentOutOfRangeException.ThrowIfNegative(maxChars);
-            if (WithoutReading(path, imagesIfNoText) is { } nothing) return nothing;
-            Kind kind = KindOf(path);
+            if (WithoutReading(name, imagesIfNoText) is { } nothing) return nothing;
+            Kind kind = KindOf(name);
             ct.ThrowIfCancellationRequested();
             // Ein Abbruch wirkt sofort, auch wenn eine Bibliothek gerade rechnet; das Lesen im Hintergrund endet an der nächsten Prüfstelle.
-            return await Task.Run(() => Read(path, kind, maxPages, maxChars, imagesIfNoText, ct), ct).WaitAsync(ct).ConfigureAwait(false);
+            return await Task.Run(() => Read(content, name, kind, maxPages, maxChars, imagesIfNoText, ct), ct).WaitAsync(ct).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// So viel einer Datei braucht das Lesen höchstens: bei Text der Anfang (<paramref name="cut"/> = true, längere Dateien werden dort
+        /// abgeschnitten), sonst die ganze Datei bis <see cref="MaxFileBytes"/> (größere sind ein Fehler). Unbekannter Typ:
+        /// <see cref="FsException"/> (wie <see cref="WithoutReading"/>).
+        /// </summary>
+        internal static long ReadLimit(string path, int maxChars, out bool cut)
+        {
+            cut = KindOf(path) == Kind.Text;
+            return cut ? Math.Min(MaxFileBytes, maxChars * 4L + 4) : MaxFileBytes;
         }
 
         /// <summary>
@@ -78,14 +97,11 @@ namespace Aitri
             };
         }
 
-        DocumentContent Read(string path, Kind kind, int maxPages, int maxChars, bool images, CancellationToken ct)
+        DocumentContent Read(Stream content, string path, Kind kind, int maxPages, int maxChars, bool images, CancellationToken ct)
         {
-            if (kind == Kind.Text)
-            {
-                byte[] head = Load(path, Math.Min(MaxFileBytes, maxChars * 4L + 4), true, ct);
-                return new DocumentContent(Truncate(Decode(head), maxChars), [], 1, false);
-            }
-            byte[] data = Load(path, MaxFileBytes, false, ct);
+            long limit = ReadLimit(path, maxChars, out bool cut);
+            byte[] data = Load(content, path, limit, cut, ct);
+            if (kind == Kind.Text) return new DocumentContent(Truncate(Decode(data), maxChars), [], 1, false);
             try
             {
                 switch (kind)
@@ -137,12 +153,19 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Liest die Datei über das Dateisystem in den Speicher: höchstens <paramref name="limit"/> Byte – mit <paramref name="cut"/> wird
-        /// dort abgeschnitten, sonst ist eine größere Datei ein Fehler. Lesefehler kommen als <see cref="FsException"/>.
+        /// Liest den Strom <paramref name="s"/> (Datei <paramref name="path"/>) in den Speicher: höchstens <paramref name="limit"/> Byte – mit
+        /// <paramref name="cut"/> wird dort abgeschnitten, sonst ist eine größere Datei ein Fehler. Lesefehler kommen als
+        /// <see cref="FsException"/>. Ein sichtbarer <see cref="MemoryStream"/> vom Anfang an (der Leseprozess) wird ohne Kopie übernommen.
         /// </summary>
-        byte[] Load(string path, long limit, bool cut, CancellationToken ct)
+        internal static byte[] Load(Stream s, string path, long limit, bool cut, CancellationToken ct)
         {
-            using Stream s = fs.OpenRead(path);
+            if (s is MemoryStream m && m.Position == 0 && m.TryGetBuffer(out ArraySegment<byte> whole) && whole.Offset == 0
+                && whole.Count == whole.Array!.Length)
+            {
+                if (whole.Count <= limit) return whole.Array;
+                if (!cut) throw TooLarge(path);
+                return whole.Array[..(int)limit];
+            }
             try
             {
                 if (!cut && s.CanSeek && s.Length > limit) throw TooLarge(path);
@@ -167,7 +190,7 @@ namespace Aitri
         // der Puffer hat meist schon genau die Dateigröße (vorher gesetzt): dann ohne zweite Kopie
         static byte[] Bytes(MemoryStream ms) => ms.Length == ms.Capacity ? ms.GetBuffer() : ms.ToArray();
 
-        static FsException TooLarge(string path)
+        internal static FsException TooLarge(string path)
             => new(FsError.Other, path, L.F("Datei zu groß zum Lesen (über {0})", Format.Size(MaxFileBytes, CultureInfo.CurrentCulture)));
 
         /// <summary>Kürzt auf höchstens <paramref name="max"/> Zeichen, ohne ein Ersatzpaar (z. B. Emoji) zu trennen.</summary>

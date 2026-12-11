@@ -10,3 +10,6 @@ secrets.dat.*
 .superpowers/
 .vs/
 *.user
+# Tesseract wird von tools/get-tools.ps1 aus der Werkzeug-Release geladen (nie ins Repository); .neu = Zwischenordner dabei
+tools/tesseract/
+tools/tesseract.neu/
