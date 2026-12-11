@@ -394,6 +394,7 @@ namespace Aitri
                 foreach (string n in names) if (seen == null || !seen.Contains(n)) uncheckable.Add(n);
             }
             foreach (int num in raw.UnreadableObjectStreams) uncheckable.Add($@"/ObjStm {num}");
+            uncheckable.UnionWith(raw.Exceeded);   // Grenzen der Durchsicht überschritten ("trailer", "obj")
             if (uncheckable.Count > 0) active.Add(new(PdfActiveKind.Unchecked, string.Join(@", ", uncheckable)));
 
             List<EmbeddedFile> files = [.. f.Files.Values, .. f.Unresolved];

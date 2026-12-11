@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 
 namespace Aitri
@@ -40,6 +41,15 @@ namespace Aitri
         /// <summary>Objektströme, deren Inhalt sich nicht lesen ließ (Filter, Verschlüsselung, Größe): ihr Inhalt ist nicht geprüft.</summary>
         public List<int> UnreadableObjectStreams { get; } = [];
 
+        /// <summary>So viele Stellen „trailer“ werden höchstens gelesen (jeder Nachtrag bringt einen Trailer); mehr: nicht geprüft.</summary>
+        public const int MaxTrailers = 10_000;
+
+        /// <summary>So viele Objektdefinitionen werden höchstens gelesen; mehr: nicht geprüft.</summary>
+        public const int MaxObjects = 4_000_000;
+
+        /// <summary>Überschrittene Grenzen der Durchsicht (@"trailer", @"obj"): der Rest ist nicht geprüft.</summary>
+        public SortedSet<string> Exceeded { get; } = new(StringComparer.Ordinal);
+
         /// <summary>Nummer für Bereiche, deren Namen nicht gezählt werden (Trailer).</summary>
         const int NoObject = int.MinValue;
 
@@ -54,6 +64,11 @@ namespace Aitri
             var scan = new PdfRawScan();
             var streams = new List<(int Num, Tokens Head, int Start, int End)>();
             List<(int Num, int Start)> headers = ObjectHeaders(pdf);
+            if (headers.Count > MaxObjects)
+            {
+                scan.Exceeded.Add(@"obj");
+                headers.RemoveRange(MaxObjects, headers.Count - MaxObjects);
+            }
             for (int k = 0; k < headers.Count; k++)
             {
                 int end = k + 1 < headers.Count ? headers[k + 1].Start : pdf.Length;
@@ -62,17 +77,30 @@ namespace Aitri
                 if (head.Has(@"/XRef") && head.Has(@"/Encrypt")) scan.Encrypted = true;
                 if (dataStart >= 0 && head.Has(@"/ObjStm")) streams.Add((headers[k].Num, head, dataStart, dataEnd));
             }
-            // Trailer (klassische Tabelle): nur /Encrypt, auch als direktes Wörterbuch; bis "startxref", höchstens bis zum nächsten Objekt
-            // (das Wort kann auch in einem Strom stehen). Namen zählen hier nicht für den Vergleich.
-            foreach (int t in Find(pdf, @"trailer"u8))
+            // Trailer (klassische Tabelle): nur /Encrypt, auch als direktes Wörterbuch. Ein Bereich reicht bis zum nächsten "trailer",
+            // "startxref" oder Objekt (das Wort kann auch in einem Strom stehen) – die Bereiche überlappen nie, jedes Byte wird höchstens
+            // einmal gelesen. Mehr als MaxTrailers Stellen: nicht geprüft (Ablehnung). Namen zählen hier nicht für den Vergleich.
+            List<int> trailers = Find(pdf, @"trailer"u8).Take(MaxTrailers + 1).ToList();
+            if (trailers.Count > MaxTrailers) scan.Exceeded.Add(@"trailer");
+            else
             {
-                int end = IndexOf(pdf, @"startxref"u8, t, pdf.Length);
-                if (end < 0) end = pdf.Length;
-                int next = headers.FindIndex(h => h.Start > t);
-                if (next >= 0) end = Math.Min(end, headers[next].Start);
-                var trailer = new Tokens();
-                scan.ScanRegion(pdf, t + 7, end, NoObject, trailer, stopAtEndobj: false);
-                if (trailer.Has(@"/Encrypt")) scan.Encrypted = true;
+                int startxref = -1, header = 0;
+                for (int k = 0; k < trailers.Count; k++)
+                {
+                    int t = trailers[k];
+                    // nächstes "startxref" ab t: nur vorwärts gesucht, nie zweimal über dieselben Bytes
+                    if (startxref != int.MaxValue && startxref < t)
+                    {
+                        startxref = IndexOf(pdf, @"startxref"u8, t, pdf.Length);
+                        if (startxref < 0) startxref = int.MaxValue;
+                    }
+                    while (header < headers.Count && headers[header].Start <= t) header++;
+                    int end = Math.Min(pdf.Length, Math.Min(startxref, k + 1 < trailers.Count ? trailers[k + 1] : int.MaxValue));
+                    if (header < headers.Count) end = Math.Min(end, headers[header].Start);
+                    var trailer = new Tokens();
+                    if (t + 7 < end) scan.ScanRegion(pdf, t + 7, end, NoObject, trailer, stopAtEndobj: false);
+                    if (trailer.Has(@"/Encrypt")) scan.Encrypted = true;
+                }
             }
             foreach (var (num, head, start, end) in streams)
             {
@@ -85,12 +113,16 @@ namespace Aitri
 
         // ---------- Objektdefinitionen ----------
 
-        /// <summary>Alle Stellen <c>n g obj</c> (Objektnummer und Beginn des Inhalts), in Reihenfolge der Datei.</summary>
+        /// <summary>
+        /// Alle Stellen <c>n g obj</c> (Objektnummer und Beginn des Inhalts), in Reihenfolge der Datei; höchstens eine mehr als
+        /// <see cref="MaxObjects"/>. Jedes Byte wird höchstens einmal rückwärts gelesen (bis zum vorigen „obj“).
+        /// </summary>
         static List<(int Num, int Start)> ObjectHeaders(byte[] pdf)
         {
             var list = new List<(int, int)>();
             foreach (int p in Find(pdf, @"obj"u8))
             {
+                if (list.Count > MaxObjects) break;
                 if (p + 3 < pdf.Length && !IsDelimiterOrSpace(pdf[p + 3])) continue;
                 int i = p - 1;
                 if (!SkipSpaceBack(pdf, ref i)) continue;
