@@ -4,6 +4,7 @@ using Aitri.Views;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Xunit;
 
 namespace Aitri.Tests
@@ -93,5 +94,49 @@ namespace Aitri.Tests
             Assert.NotEqual(before, ListOf(w).EmptyHint);
             w.Close();
         }
+
+        [AvaloniaFact]
+        public void FilterHidesAll_EscClearsHint_ListShowsAllAgain()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string a = env.Folder("a", "alpha.txt", "beta.txt");
+            var (w, rt) = Open(env, a, a);
+
+            w.KeyTextInput("zzzz");
+            Pump.Until(() => ListOf(w).EmptyHint != null);
+            w.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            w.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Pump.Until(() => ListOf(w).EmptyHint == null);
+            var view = rt.Ws.Left.Active.View;
+            Assert.False(view.IsFiltered);
+            Assert.Equal(2, view.ShownCount);
+            Pump.Until(() => !ListOf(w).HintRendered);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FailedTab_NoEmptyHint_StatusNotLeer()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string denied = env.Folder("gesperrt");
+            string ok = env.Folder("ok", "a.txt");
+            env.Session(denied, ok);
+            var platform = new FakePlatform();
+            platform.DeniedDirs.Add(denied);
+            var rt = env.Start(platform);
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+
+            Pump.Until(() => rt.Ws.Left.Active.State == LoadState.Failed);
+            Pump.Until(() => ErrorShown(w));
+            Assert.Null(ListOf(w).EmptyHint);
+            Assert.False(ListOf(w).HintRendered);
+            Assert.NotEqual("leer", StatusOf(w));
+            w.Close();
+        }
+
+        static bool ErrorShown(Window w) => PanelOf(w).FindControl<PanelStatus>("Status")!.FindControl<TextBlock>("ErrorText")!.IsVisible;
     }
 }
