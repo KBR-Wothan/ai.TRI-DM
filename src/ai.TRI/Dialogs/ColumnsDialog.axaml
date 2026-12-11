@@ -16,7 +16,7 @@
       <CheckBox x:Name="CreatedBox" Content="{l:Tr 'E_rstellt'}" />
       <CheckBox x:Name="AttributesBox" Content="{l:Tr '_Attribute'}" />
       <DockPanel Margin="0,8,0,0">
-        <Button x:Name="CloseButton" DockPanel.Dock="Right" MinWidth="96" IsDefault="True" Content="{l:Tr 'Schließen'}" />
+        <Button x:Name="CloseButton" Classes="accent" DockPanel.Dock="Right" MinWidth="96" IsDefault="True" Content="{l:Tr '_Schließen'}" />
         <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
                    Text="{l:Tr 'Leertaste: Spalte ein/aus · Esc: schließen'}" />
       </DockPanel>

@@ -6,6 +6,8 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
+**Zwischenstand 3.1 ist in Arbeit** (noch nicht freigegeben, die Versionsnummer bleibt vorerst 0.2.1): Bedienkomfort aus dem Test von Hand – Maus-Zurück/Vor, Filterzeile, Markierung mit Häkchen, klarere Knöpfe, erklärende leere Zustände, schmales Fenster und Schutz ungespeicherter Änderungen (Einzelheiten unten).
+
 **Stand 2.1 (Version 0.2.1) liegt vor:** Feinschliff nach dem Test von Hand – Programmsymbol, sichtbare Befehlspalette,
 F-Tasten-Leiste mit allen Belegungen, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“ und Dialoge, die
 nennen, was betroffen ist (Einzelheiten unten). Davor kam **Stand 2 (Version 0.2.0)**: Rückgängig, Mehrfach-Umbenennen, Betrachter,
@@ -80,6 +82,32 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
 - **Dialoge nennen, was betroffen ist:** Löschen und Kopieren zeigen die ersten Namen („… und 12 weitere“), die Zahl der Ordner und
   Dateien (nie „0 Ordner“) und beim Kopieren die Quelle.
 
+**Zwischenstand 3.1 (in Arbeit, noch ohne Versionsnummer) – Bedienkomfort:**
+
+- **Maus:** Zurück-/Vor-Taste der Maus (Daumentasten) gehen im Verlauf des Panels **unter dem Zeiger** zurück bzw. vor; bei offenem
+  Dialog, bei der Bearbeitung der Adresszeile und mit der Schreibmarke in der Befehlszeile oder einem anderen Textfeld tun sie nichts.
+  Links in der Pfadleiste stehen die Knöpfe ◀ ▶ ↑ (Zurück, Vor, übergeordneter Ordner), jeder Tab hat ein × zum Schließen (nicht beim
+  letzten Tab). Alles bleibt wie bisher auch mit der Tastatur bedienbar.
+- **Filterzeile:** Ein gesetzter Filter erscheint in einer Zeile über der Spaltenüberschrift – mit der Zahl der sichtbaren und aller
+  Einträge („2 von 11 sichtbar“) und einem × zum Aufheben (Esc geht weiter). Die Statuszeile zeigt ihn nicht mehr.
+- **Markierung:** markierte Zeilen sind in der Akzentfarbe des Systems getönt und tragen ein gezeichnetes Häkchen; die Cursorzeile bleibt
+  davon unterscheidbar. In den Einstellungen lässt sich stattdessen die frühere **rote** Markierung wählen.
+- **Knöpfe:** der Hauptknopf eines Dialogs hat die Akzentfarbe, Knöpfe mit Gefahr (endgültig löschen) sind rot; im Kopierdialog heißen
+  die Knöpfe „Kopieren“ bzw. „Verschieben“ und „Sofort starten“, ein Satz erklärt den Unterschied. Zugriffstasten sind in jedem Dialog
+  eindeutig.
+- **Einstellungen:** oben die Gruppe **„Anpassen“** mit Knöpfen zu Tastenbelegung, Spalten und Favoriten (auch über die Suche in den
+  Einstellungen zu finden). Die Favoriten sind ein eigener Dialog wie die übrigen.
+- **Leere Zustände erklären sich:** ein leerer Ordner sagt, wie man etwas anlegt (und ob nur versteckte Dateien da sind), ein Filter
+  ohne Treffer nennt den Filter, der Schnellsprung ohne Einträge verweist auf die Favoriten; die Statuszeile zeigt „leer“. Bei einem
+  Lesefehler steht in der Statuszeile keine Auswahlsumme.
+- **Schmales Fenster:** bis zur Mindestbreite von 640 Pixeln werden zuerst Datum und Größe kürzer, dann fallen Spalten weg (Attribute,
+  Erstellt, Endung, Größe, Geändert); der Name wird zuletzt gekürzt und behält seine Endung. Die eingestellten Spaltenbreiten bleiben
+  unverändert und kommen beim Verbreitern zurück.
+- **Ungespeicherte Änderungen gehen nicht verloren:** In Favoriten, Mehrfach-Umbenennen (von Hand geänderte Namen oder abgewählte Zeilen)
+  und Absenderliste schließt ein Klick neben den Dialog nicht, wenn es etwas zu verlieren gibt – ein Hinweis „Ungespeicherte
+  Änderungen – Esc verwirft sie.“ erscheint; ohne Änderungen schließt der Klick wie bisher. Die Absenderliste (eigenes Fenster) lässt
+  sich dann auch über das Schließen-Kreuz der Titelleiste nicht schließen, solange Änderungen offen sind; Esc oder „Abbrechen“ verwirft sie.
+
 Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Belegeingang und Jobs (Stand 3), Suche, flache
 Ansicht und Ordnervergleich (Stand 4), zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5). Eingabe auf einem
 Archiv öffnet es mit dem Standardprogramm.
@@ -152,6 +180,13 @@ Datei und in keinem Export.
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
 - **Befehlspalette Strg+P** (auch über das Feld „Befehl suchen …“ in der Titelleiste): jeden Befehl per Name oder Suchwort finden und
   ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht sie auch ganze Sätze (siehe *KI*).
+- **Maus-Zurück/Vor** (Daumentasten) wirken auf das Panel unter dem Zeiger; die Knöpfe ◀ ▶ ↑ in der Pfadleiste und das × am Tab sind der
+  Mausweg zu Alt+←, Alt+→, Rücktaste und Strg+W. Steht die Schreibmarke in einem Textfeld (Befehlszeile, Adresszeile), bleiben die
+  Maustasten ohne Wirkung.
+- **Filterzeile** über den Spalten zeigt Filter und „x von y sichtbar“; × oder **Esc** hebt ihn auf.
+- **Markierung:** getönte Zeile mit Häkchen (Einstellung „Markierung“: Akzentfarbe oder Rot).
+- **Ungespeicherte Änderungen:** Favoriten, Mehrfach-Umbenennen und Absenderliste bleiben bei einem Klick daneben offen, wenn sich etwas
+  geändert hat (Hinweis in der Meldezeile); **Esc** verwirft, ohne Änderung schließt der Klick.
 - **Rechtsklick** öffnet das Menü der Zeile (auf dem Mac Strg+Klick; Cmd+Klick markiert dort); **Umschalt+F10** oder die Kontextmenütaste öffnen es für die
   Cursorzeile. Rechtsklick markiert nicht – markiert wird mit Einfg oder Leertaste. **Pfad kopieren** mit Strg+Umschalt+C.
 - **F-Tasten-Leiste** unten: alle Belegungen auf einen Blick; ein Klick führt den Befehl aus oder nennt, warum er gerade nicht geht.
@@ -160,7 +195,7 @@ Datei und in keinem Export.
 - **Schnellsprung Strg+G** zu häufig und zuletzt besuchten Ordnern; **Favoriten** bearbeiten mit Strg+D, aufrufen mit
   Alt+1 … Alt+9.
 - **Kopieren F5 / Verschieben F6** in das andere Panel: Ziel und Optionen im Dialog, dann mit Eingabe in die Warteschlange oder mit
-  Alt+S sofort parallel. Fortschritt, Anhalten und Abbrechen in der Auftragsanzeige (Strg+J). Bei Konflikten fragt der Auftrag nach:
+  Alt+S sofort starten (parallel zu anderen). Fortschritt, Anhalten und Abbrechen in der Auftragsanzeige (Strg+J). Bei Konflikten fragt der Auftrag nach:
   Überspringen, Überschreiben, Nur wenn neuer oder Umbenennen, auf Wunsch für alle weiteren. Geschrieben wird in eine versteckte
   Teildatei, die erst am Ende ihren Namen bekommt; beim Verschieben wird die Quelle erst gelöscht, wenn die Kopie vollständig auf
   dem Ziel steht.
@@ -174,7 +209,7 @@ Datei und in keinem Export.
   **Weiter warten** und **Abbrechen**; der Rest des Programms bleibt bedienbar. Bricht das Lesen ab, nachdem schon Einträge zu sehen
   sind, bleiben sie stehen und die Statuszeile sagt „Unvollständig – Strg+R lädt neu“; Kopieren, Verschieben und Löschen fragen
   dann vorher nach.
-- **Einstellungen Strg+,**: Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
+- **Einstellungen Strg+,**: Gruppe „Anpassen“ (Tastenbelegung, Spalten, Favoriten), Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
   Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI. Spalten wählt der Befehl
   „Spalten wählen“.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und

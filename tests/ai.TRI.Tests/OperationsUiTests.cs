@@ -220,7 +220,7 @@ namespace Aitri.Tests
             Assert.True(dlg.RenameButton.IsVisible);
             Assert.Equal(JobState.WaitingForAnswer, job.State);
 
-            Alt(w, Key.R, PhysicalKey.R);                                      // Umbenennen, Namensfeld leer: freier Name
+            Alt(w, Key.U, PhysicalKey.U);                                      // Umbenennen, Namensfeld leer: freier Name
             WaitClosed(w);
             WaitFinished(job);
             Assert.Equal(JobState.Done, job.State);
@@ -251,7 +251,7 @@ namespace Aitri.Tests
             Assert.False(dlg.ForAllBox.IsChecked);
             Alt(w, Key.A, PhysicalKey.A);                                      // für alle weiteren
             Assert.True(dlg.ForAllBox.IsChecked);
-            Alt(w, Key.O, PhysicalKey.O);                                      // Überschreiben
+            Alt(w, Key.B, PhysicalKey.B);                                      // Überschreiben
             Job job = rt.Services.Queue!.Jobs.Single();
             WaitFinished(job);
 
@@ -346,10 +346,10 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             var (w, rt, _, b, first) = TwoConflicts(env);
             Job job = rt.Services.Queue!.Jobs.Single();
-            Alt(w, Key.O, PhysicalKey.O);                                      // überschreibt x1
+            Alt(w, Key.B, PhysicalKey.B);                                      // überschreibt x1
             var second = WaitForNext(w, first);
             Assert.False(second.AcceptsInput);
-            Alt(w, Key.O, PhysicalKey.O);                                      // wiederholt – trifft die neue Frage nicht
+            Alt(w, Key.B, PhysicalKey.B);                                      // wiederholt – trifft die neue Frage nicht
             Press(w, Key.Enter, PhysicalKey.Enter);
             Assert.Same(second, Overlays(w).Current);
             Assert.Equal(JobState.WaitingForAnswer, job.State);

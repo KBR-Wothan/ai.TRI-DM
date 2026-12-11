@@ -36,10 +36,18 @@ namespace Aitri.Controls
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(Foreground), Brushes.Black);
         public static readonly StyledProperty<IBrush?> MutedForegroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MutedForeground), Brushes.Gray);
+        public static readonly StyledProperty<string?> EmptyHintProperty =
+            AvaloniaProperty.Register<FileListControl, string?>(nameof(EmptyHint));
         public static readonly StyledProperty<IBrush?> MarkedForegroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkedForeground), Brushes.Red);
         public static readonly StyledProperty<IBrush?> MarkedBackgroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkedBackground));
+        public static readonly StyledProperty<IBrush?> MarkAccentForegroundProperty =
+            AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkAccentForeground), Brushes.SteelBlue);
+        public static readonly StyledProperty<IBrush?> MarkAccentBackgroundProperty =
+            AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkAccentBackground));
+        public static readonly StyledProperty<MarkStyle> MarkStyleProperty =
+            AvaloniaProperty.Register<FileListControl, MarkStyle>(nameof(MarkStyle), MarkStyle.Accent);
         public static readonly StyledProperty<IBrush?> CursorBackgroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(CursorBackground), Brushes.LightSteelBlue);
         public static readonly StyledProperty<IBrush?> CursorBorderBrushProperty =
@@ -48,6 +56,8 @@ namespace Aitri.Controls
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(InactiveCursorBrush), Brushes.Gray);
         public static readonly StyledProperty<IBrush?> FolderIconBrushProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(FolderIconBrush), Brushes.Goldenrod);
+        public static readonly StyledProperty<IBrush?> PanelBackgroundProperty =
+            AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(PanelBackground));
 
         /// <summary>Bildlaufposition je Ansicht: ein Tab, zu dem man zurückwechselt, steht wieder da, wo er war.</summary>
         static readonly ConditionalWeakTable<DirectoryView, StrongBox<int>> TopOf = new();
@@ -132,13 +142,22 @@ namespace Aitri.Controls
         }
 
         public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+        /// <summary>Hinweis für eine Liste ohne Einträge (B9): gedämpft, mittig unter der letzten Zeile gezeichnet; kein Klickziel, ohne Wirkung auf Cursor und Auswahl.</summary>
+        public string? EmptyHint { get => GetValue(EmptyHintProperty); set => SetValue(EmptyHintProperty, value); }
         public IBrush? MutedForeground { get => GetValue(MutedForegroundProperty); set => SetValue(MutedForegroundProperty, value); }
         public IBrush? MarkedForeground { get => GetValue(MarkedForegroundProperty); set => SetValue(MarkedForegroundProperty, value); }
         public IBrush? MarkedBackground { get => GetValue(MarkedBackgroundProperty); set => SetValue(MarkedBackgroundProperty, value); }
+        /// <summary>Häkchen und Zeilengrund einer markierten Zeile in der Akzentdarstellung (der Grund ist durchscheinend: Cursor und Panelgrund bleiben darunter zu sehen).</summary>
+        public IBrush? MarkAccentForeground { get => GetValue(MarkAccentForegroundProperty); set => SetValue(MarkAccentForegroundProperty, value); }
+        public IBrush? MarkAccentBackground { get => GetValue(MarkAccentBackgroundProperty); set => SetValue(MarkAccentBackgroundProperty, value); }
+        /// <summary>Akzentfarbe mit Häkchen (Vorgabe) oder rote Schrift mit Häkchen (<see cref="AppSettings.Mark"/>).</summary>
+        public MarkStyle MarkStyle { get => GetValue(MarkStyleProperty); set => SetValue(MarkStyleProperty, value); }
         public IBrush? CursorBackground { get => GetValue(CursorBackgroundProperty); set => SetValue(CursorBackgroundProperty, value); }
         public IBrush? CursorBorderBrush { get => GetValue(CursorBorderBrushProperty); set => SetValue(CursorBorderBrushProperty, value); }
         public IBrush? InactiveCursorBrush { get => GetValue(InactiveCursorBrushProperty); set => SetValue(InactiveCursorBrushProperty, value); }
         public IBrush? FolderIconBrush { get => GetValue(FolderIconBrushProperty); set => SetValue(FolderIconBrushProperty, value); }
+        /// <summary>Grund des Panels unter der (durchsichtigen) Liste: gegen ihn wird das Häkchen lesbar gehalten (<see cref="MarkContrast"/>).</summary>
+        public IBrush? PanelBackground { get => GetValue(PanelBackgroundProperty); set => SetValue(PanelBackgroundProperty, value); }
 
         /// <summary>Spalten (gemeinsam mit dem Spaltenkopf und dem anderen Panel).</summary>
         public FileColumns Columns
@@ -260,7 +279,7 @@ namespace Aitri.Controls
             foreach (ColumnSlot s in _slots)
             {
                 if (s.Id != FileColumns.Name) continue;
-                double x = s.X + CellPadding + IconSize + IconGap - 4;   // das Feld hat selbst etwas Innenabstand
+                double x = s.X + CellPadding + NameInset - 4;   // das Feld hat selbst etwas Innenabstand
                 return new Rect(x, row.Y, Math.Max(80, s.X + s.Width - x), row.Height);
             }
             return row;
@@ -325,10 +344,12 @@ namespace Aitri.Controls
         {
             base.OnPropertyChanged(change);
             AvaloniaProperty p = change.Property;
+            if (p == EmptyHintProperty) InvalidateVisual();
             if (p == FontFamilyProperty || p == FontSizeProperty || p == CompactProperty || p == ForegroundProperty
                 || p == MutedForegroundProperty || p == MarkedForegroundProperty || p == MarkedBackgroundProperty
+                || p == MarkAccentForegroundProperty || p == MarkAccentBackgroundProperty || p == MarkStyleProperty
                 || p == CursorBackgroundProperty || p == CursorBorderBrushProperty || p == InactiveCursorBrushProperty
-                || p == FolderIconBrushProperty)
+                || p == FolderIconBrushProperty || p == PanelBackgroundProperty)
             {
                 InvalidateStyle();
                 if (p == FontSizeProperty || p == CompactProperty) Refresh();
