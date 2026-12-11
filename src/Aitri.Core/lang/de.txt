@@ -1232,3 +1232,9 @@
 1259	das PDF-Hilfsprogramm braucht zu lange (über {0} s)
 1260	das PDF-Hilfsprogramm hat keine gültige Antwort gegeben
 1261	Seitenbilder abgebrochen: {0}
+1262	Die Texterkennung kann keinen Arbeitsordner anlegen: {0}
+1263	Die Texterkennung kann den Programmordner nicht lesen: Der Pfad enthält Zeichen, die Tesseract nicht verarbeitet. Bitte ai.TRI in einen Ordner mit einfachem Namen verschieben.
+1264	Der Arbeitsordner für Hilfsprogramme lässt sich nicht einrichten: {0}
+1266	advapi32.dll
+1267	shlwapi.dll
+1268	Abschottung nicht möglich ({0})

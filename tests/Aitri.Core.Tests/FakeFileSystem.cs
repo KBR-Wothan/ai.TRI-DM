@@ -182,6 +182,8 @@ namespace Aitri.Core.Tests
         public bool EditWithDefault(string path) => throw new NotSupportedException();
         public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException();
         public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException();
+        /// <summary>Nur die Liste des Kerns (kein System, das mehr Typen kennt).</summary>
+        public bool IsDangerousType(string path) => ViewCommands.IsActiveType(path);
         public byte[]? IconPng(string path, bool isDir, int size) => null;
         public IReadOnlyList<string> WhoLocks(string path) => Array.Empty<string>();
     }
@@ -216,6 +218,8 @@ namespace Aitri.Core.Tests
     {
         public ILimitedProcess Start(string program, IReadOnlyList<string> arguments, ProcessLimits limits)
             => throw new NotSupportedException("Kerntests starten keine Hilfsprogramme.");
+
+        public string CreateWorkDir() => throw new NotSupportedException("Kerntests legen keine Arbeitsordner für Hilfsprogramme an.");
     }
 
     /// <summary>Geschützte Werte nur im Speicher (Tests schreiben nie eine secrets.dat).</summary>

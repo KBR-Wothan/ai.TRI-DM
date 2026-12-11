@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Leseprozess: ai.TRI liest Dokumente in diesem eigenen Prozess (Speicher- und Zeitgrenze, ein Absturz trifft nur ihn). Liegt neben ai.TRI.exe. -->
+  <!-- Leseprozess: ai.TRI liest Dokumente in diesem eigenen, abgeschotteten Prozess (Speicher- und Zeitgrenze, ein Absturz trifft nur ihn).
+       Er bekommt die Bytes der Datei über die Eingabe und öffnet keine Datei selbst, braucht also keine Plattform (FinalM6). Liegt neben
+       ai.TRI.exe. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>aitri-docreader</AssemblyName>
@@ -12,6 +14,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Aitri.Documents\Aitri.Documents.csproj" />
-    <ProjectReference Include="..\Aitri.Platform.Windows\Aitri.Platform.Windows.csproj" />
   </ItemGroup>
 </Project>

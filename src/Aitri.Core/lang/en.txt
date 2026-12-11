@@ -899,3 +899,7 @@
 1259	the PDF helper program takes too long (over {0} s)
 1260	the PDF helper program gave no valid answer
 1261	Page images aborted: {0}
+1262	Text recognition cannot create a work folder: {0}
+1263	Text recognition cannot read the program folder: the path contains characters that Tesseract cannot handle. Please move ai.TRI to a folder with a simple name.
+1264	The work folder for helper programs cannot be set up: {0}
+1268	isolation not possible ({0})

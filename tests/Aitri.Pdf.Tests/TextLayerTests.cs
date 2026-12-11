@@ -38,8 +38,8 @@ namespace Aitri.Pdf.Tests
         {
             string source = Path.Combine(_dir, "quelle.pdf"), target = Path.Combine(_dir, "ziel-" + Guid.NewGuid().ToString("N") + ".pdf");
             File.WriteAllBytes(source, pdf);
-            var tools = new IsolatedPdfTools(new WinProcessLauncher(), new WinFileSystem(), IsolatedPdfTools.ProgramIn(AppContext.BaseDirectory),
-                ToolPaths.TesseractDir(AppContext.BaseDirectory)) { WorkRoot = Path.Combine(_dir, "temp") };
+            var tools = new IsolatedPdfTools(new WinProcessLauncher(Path.Combine(_dir, "temp")), new WinFileSystem(),
+                IsolatedPdfTools.ProgramIn(AppContext.BaseDirectory), ToolPaths.TesseractDir(AppContext.BaseDirectory));
             OcrResult r = await tools.MakeSearchableAsync(source, target, new OcrOptions(@"deu+eng", TestPdfs.OcrDpi, true, true, OcrOptions.DefaultPageTimeout), Ct);
             Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_dir, "temp")));
             return (r, File.ReadAllBytes(target));

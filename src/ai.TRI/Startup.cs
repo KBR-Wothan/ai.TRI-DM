@@ -73,9 +73,10 @@ namespace Aitri
                 Queue = new JobQueue(prompt, ProgressInterval),
                 // undo.jsonl neben den Einstellungen; wo nicht gespeichert werden darf (Selbsttest, schreibgeschützt), wird nichts aufgezeichnet
                 Undo = place.CanSave ? new UndoJournal(place.Dir) : null,
-                // Text und Seitenbilder für „Namen aus dem Inhalt“: gelesen in einem eigenen Prozess (aitri-docreader neben ai.TRI) mit
-                // Speicher- und Zeitgrenze – eine präparierte Datei kann ai.TRI nicht zum Absturz bringen
-                Documents = new IsolatedDocumentReader(platform.Processes, IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory)),
+                // Text und Seitenbilder für „Namen aus dem Inhalt“: gelesen in einem eigenen, abgeschotteten Prozess (aitri-docreader neben
+                // ai.TRI) mit Speicher- und Zeitgrenze – eine präparierte Datei kann ai.TRI nicht zum Absturz bringen. Die Datei liest ai.TRI
+                // über sein Dateisystem und schickt die Bytes.
+                Documents = new IsolatedDocumentReader(platform.Processes, platform.Fs, IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory)),
             };
             Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
             KiService ki = CreateKi(store, platform.Secrets, providers);
