@@ -1306,3 +1306,18 @@
 1336	Liegezeiten nicht gespeichert
 1337	beide Exemplare bleiben
 1338	Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.
+1339	Belegeingang
+1340	höchstens 1 Seite
+1341	höchstens {0} Seiten
+1342	An {0} gehen: Text der gescannten Dokumente ({1}) bzw. Seitenbilder, die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.
+1343	An {0} gehen: Text der gescannten Dokumente ({1}), die Absenderliste, Ihre Hinweise für die KI, Namen und Ordnerpfade aus dem Archiv (relativ zur Wurzel). Darunter können Arztbriefe, Gehalts- und Steuerunterlagen sein.
+1344	{0} ist als lokal eingerichtet – die Daten bleiben im eigenen Rechner bzw. Netz.
+1345	Unbekannter Absender ohne Neu-Markierung
+1346	Kein Name
+1347	Keine Archivwurzel eingestellt.
+1348	Ordner ist vom Archiv ausgeschlossen
+1349	Im Ordnerpfad liegt eine Datei statt eines Ordners
+1350	Mehr als eine neue Ordnerebene
+1351	Ordner außerhalb des Archivs
+1352	Kein freier Name im Zielordner
+1353	Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist
