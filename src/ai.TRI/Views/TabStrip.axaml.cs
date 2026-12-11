@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using Avalonia.Controls;
@@ -24,15 +25,16 @@ namespace Aitri.Views
         bool _panelActive;
         int _menuTab = -1;          // Rechtsklick auf diesen Tab gedrückt: das Menü öffnet beim Loslassen
         MouseButton _menuButton;
-        long _closedAt = -1_000_000;   // Zeitpunkt (Environment.TickCount64) des letzten Schließens per ×
+        long _closedAt;   // Zeitpunkt (Stopwatch) des letzten Schließens per ×; 0 = noch keins
 
         public TabStrip()
         {
             InitializeComponent();
             NewTabButton.Click += (_, _) =>
             {
-                // ein Doppelklick auf das × des letzten Tabs: der zweite Klick träfe das nachgerückte "+" und legte einen Tab an
-                if (Environment.TickCount64 - _closedAt < Dialogs.Overlay.PromptInputGuard.TotalMilliseconds) return;
+                // ein Doppelklick auf das × des letzten Tabs: der zweite Klick träfe das nachgerückte "+" und legte einen Tab an – gesperrt
+                // wie die Rückfragen nach dem Erscheinen (gemeinsame Sperre Overlay.PromptInputGuard, Doppelklickzeit des Systems)
+                if (_closedAt != 0 && Stopwatch.GetElapsedTime(_closedAt) < Dialogs.Overlay.PromptInputGuard) return;
                 NewTabRequested?.Invoke();
             };
         }
@@ -120,7 +122,7 @@ namespace Aitri.Views
             close.Click += (_, _) =>
             {
                 if (secondClick || item.Tag is not int index) return;
-                _closedAt = Environment.TickCount64;
+                _closedAt = Stopwatch.GetTimestamp();
                 TabCloseRequested?.Invoke(index);
             };
             // die Taste kann umbelegt worden sein: der Hinweis folgt ihr, sobald die Maus über den Tab fährt

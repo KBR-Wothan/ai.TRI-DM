@@ -67,6 +67,22 @@ namespace Aitri.Core.Tests
             Assert.Equal("*.pdf · 1 von 2 sichtbar", FilterLine.Text(v, De));
         }
 
+        /// <summary>Kriterien ohne Beschreibung (keine Bedingung): die Zeile beginnt nicht mit „ · “, sondern nennt „Filter“.</summary>
+        [Fact]
+        public void FilterLine_EmptyCriteriaDescription_SaysFilter()
+        {
+            L.Init("de");
+            var v = Make(F("a.pdf"), F("b.txt"));
+            var c = new FilterCriteria(null, null, null, null, null, null, null);
+            Assert.Equal("", c.Describe(De));
+            v.SetCriteria(c);
+            Assert.Equal("Filter · 2 von 2 sichtbar", FilterLine.Text(v, De));
+            Assert.Equal("Filter", FilterLine.Parts(v, De)!.Value.Filter);
+            L.Init("en");
+            Assert.Equal("Filter · 2 of 2 visible", FilterLine.Text(v, De));
+            L.Init("de");
+        }
+
         /// <summary>Die Oberfläche zeigt Filter und Zahlen getrennt (nur der Filter wird gekürzt).</summary>
         [Fact]
         public void FilterLine_Parts_FilterAndCountSeparate()

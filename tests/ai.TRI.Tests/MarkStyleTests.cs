@@ -188,15 +188,21 @@ namespace Aitri.Tests
         /// <summary>
         /// Die Tönung markierter Zeilen gleicht nicht der Cursorfarbe (R12): Tönung über dem Panelgrund und Cursorgrund unterscheiden sich in
         /// mindestens einem Farbkanal um 20 (von 255), ebenso eine unmarkierte Cursorzeile und eine markierte Zeile ohne Cursor – die
-        /// Cursorzeile zwischen markierten Zeilen bleibt so erkennbar. Hell und dunkel, mit der Standard-Akzentfarbe.
+        /// Cursorzeile zwischen markierten Zeilen bleibt so erkennbar. Hell und dunkel, für jede der Akzentfarben (die Tönung ist die
+        /// Akzentfarbe des Systems mit der Deckkraft aus dem Thema).
         /// </summary>
-        [AvaloniaFact]
-        public void MarkTint_DiffersClearlyFromCursor_LightAndDark()
+        [AvaloniaTheory]
+        [MemberData(nameof(Accents))]
+        public void MarkTint_DiffersClearlyFromCursor_AnyAccent_LightAndDark(string hex)
         {
+            Color accent = Color.Parse(hex);
             var w = new Window();
             foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
             {
-                ISolidColorBrush tint = BrushResource(w, "AitriMarkAccentBackground", theme);
+                ISolidColorBrush tintBrush = BrushResource(w, "AitriMarkAccentBackground", theme);
+                Assert.True(w.TryFindResource("SystemAccentColor", theme, out object? system));
+                Assert.Equal(Assert.IsType<Color>(system), tintBrush.Color);   // die Tönung ist die Akzentfarbe: hier durch jede ersetzbar
+                (Color Color, double Opacity) tint = (accent, tintBrush.Opacity);
                 Color panel = BrushResource(w, "AitriPanelBackground", theme).Color;
                 Color cursor = BrushResource(w, "AitriCursorBackground", theme).Color;
                 Color tintOverPanel = Over(tint.Color, tint.Opacity, panel);
@@ -209,6 +215,80 @@ namespace Aitri.Tests
                 // und die markierte Cursorzeile (Tönung über dem Cursorgrund) hebt sich ebenso von den markierten Nachbarn ab
                 Assert.True(MaxChannelDiff(Over(tint.Color, tint.Opacity, cursor), markedRow) >= 20, $"{theme}: markierte Cursorzeile gegen markierte Zeile");
             }
+        }
+
+        /// <summary>Akzentfarben für die Kontrastprüfungen: Standard, kräftige Farben, sehr hell (Gelb, Weiß), sehr dunkel (Schwarz), Grau.</summary>
+        public static TheoryData<string> Accents => new() { "#0078D4", "#E81123", "#FFB900", "#107C10", "#8764B8", "#00B7C3", "#767676", "#FFFFFF", "#000000" };
+
+        /// <summary>Die Abstufung, die die FluentTheme aus einer Akzentfarbe ableitet (so wie aus der Akzentfarbe von Windows).</summary>
+        static Color Shade(Color accent, string key)
+        {
+            var palette = new Avalonia.Themes.Fluent.ColorPaletteResources { Accent = accent };
+            Assert.True(palette.TryGetResource(key, null, out object? value), key);
+            return Assert.IsType<Color>(value);
+        }
+
+        /// <summary>
+        /// Setzt die Akzentfarbe des Programms, wie sie vom System käme: die Grundfarbe und die beiden Abstufungen, aus denen das Thema
+        /// Häkchen und Tönung baut (über den Anwendungsressourcen, vor denen der FluentTheme). Null nimmt sie wieder weg.
+        /// </summary>
+        static void UseAccent(Color? accent)
+        {
+            var resources = Application.Current!.Resources;
+            foreach (string key in new[] { "SystemAccentColor", "SystemAccentColorDark1", "SystemAccentColorLight2" })
+            {
+                if (accent is { } a) resources[key] = key == "SystemAccentColor" ? a : Shade(a, key);
+                else resources.Remove(key);
+            }
+        }
+
+        /// <summary>
+        /// R7 für jede Akzentfarbe: das gezeichnete Häkchen hat gegen den Panelgrund, die markierte Zeile und die markierte Cursorzeile
+        /// mindestens 3:1 (WCAG Nicht-Text-Kontrast), im hellen und im dunklen Thema – auch bei sehr hellen, sehr dunklen und grauen Akzenten.
+        /// </summary>
+        [AvaloniaTheory]
+        [MemberData(nameof(Accents))]
+        public void Check_Contrast_AnyAccent_LightAndDark(string hex)
+        {
+            Color accent = Color.Parse(hex);
+            using var env = new TestEnv();
+            string a = Names3(env);
+            var (w, rt) = Open(env, a, a);
+            var list = ListOf(w, "LeftPanel");
+            var view = rt.Ws.Left.Active.View;
+            FileItem item = FileAt(rt, 1);
+            view.Cursor = view.Visible.ToList().IndexOf(item);
+            item.Marked = true;
+            try
+            {
+                UseAccent(accent);
+                foreach (ThemeMode mode in new[] { ThemeMode.Light, ThemeMode.Dark })
+                {
+                    App.ApplyTheme(mode);
+                    ThemeVariant theme = mode == ThemeMode.Light ? ThemeVariant.Light : ThemeVariant.Dark;
+                    Pump.Until(() => w.ActualThemeVariant == theme);
+                    Pump.Until(() => list.MarkAccentBackground is ISolidColorBrush b && b.Color == accent);   // die Akzentfarbe ist angekommen
+                    Redraw(list);
+                    Pump.Until(() => list.ChecksRendered == 1);
+
+                    Color check = ColorOf(list.LastCheckBrush);
+                    var tint = Assert.IsAssignableFrom<ISolidColorBrush>(list.MarkAccentBackground);
+                    Color panel = BrushResource(w, "AitriPanelBackground", theme).Color;
+                    Color cursorBg = BrushResource(w, "AitriCursorBackground", theme).Color;
+                    Color markedRow = Over(tint.Color, tint.Opacity, panel);
+                    Color markedCursorRow = Over(tint.Color, tint.Opacity, cursorBg);
+                    Assert.True(Contrast(check, panel) >= 3.0, $"{hex} {mode}: Häkchen {check} auf Panelgrund {Contrast(check, panel):0.00}");
+                    Assert.True(Contrast(check, markedRow) >= 3.0, $"{hex} {mode}: Häkchen {check} auf markierter Zeile {Contrast(check, markedRow):0.00}");
+                    Assert.True(Contrast(check, markedCursorRow) >= 3.0,
+                        $"{hex} {mode}: Häkchen {check} auf markierter Cursorzeile {Contrast(check, markedCursorRow):0.00}");
+                }
+            }
+            finally
+            {
+                UseAccent(null);
+                App.ApplyTheme(ThemeMode.System);
+            }
+            w.Close();
         }
 
         /// <summary>Das Umbenennen-Feld (F2) beginnt am gezeichneten Namen (abzüglich seines Innenabstands von 4 px), nicht über dem Symbol – mit und ohne Markierung.</summary>

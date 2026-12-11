@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 
 namespace Aitri.Controls
@@ -47,7 +48,11 @@ namespace Aitri.Controls
         IPen? _cursorPen, _inactivePen, _iconPen, _checkPen;
         IBrush? _markBackground;
         bool _markOverlay;           // Akzentdarstellung: der Zeilengrund ist durchscheinend und kommt über den Cursorgrund
+        CheckInputs? _checkInputs;   // Akzentdarstellung: die Farben, aus denen das gezeichnete Häkchen zuletzt gerechnet wurde
         CultureInfo _culture = CultureInfo.InvariantCulture;
+
+        /// <summary>Häkchen der Akzentdarstellung: seine Farbe aus dem Thema und die Gründe, auf denen es steht (Tönung mit ihrer Deckkraft).</summary>
+        readonly record struct CheckInputs(Color Check, Color? Panel, Color? Tint, double TintAlpha, Color? Cursor);
 
         /// <summary>Wie oft gezeichnet wurde, und beim letzten Mal: Zeilen, neutrale Symbole, geladene Symbole (für Tests).</summary>
         internal int RenderCount { get; private set; }
@@ -98,6 +103,7 @@ namespace Aitri.Controls
             if (view != null && size.Width > 0 && size.Height > 0)
             {
                 EnsureStyle();
+                if (_markOverlay) SyncAccentCheck();
                 EnsureSlots(size.Width);
                 double rh = RowHeight;
                 int count = view.Visible.Count;
@@ -145,28 +151,28 @@ namespace Aitri.Controls
                         double x = slot.X + CellPadding;
                         if (slot.Id == FileColumns.Name)
                         {
-                            double iy = y + (rh - IconSize) / 2;
+                            // Häkchen-Spalte, dann das Symbol; der Name beginnt hinter beiden (NameInset, wie Textbreite und Umbenennen-Feld)
+                            double iconX = x + CheckWidth, iy = y + (rh - IconSize) / 2;
                             if (item.Marked && _checkPen != null)
                             {
                                 DrawGlyph(ctx, CheckGeometry, null, _checkPen, x, y + (rh - CheckWidth) / 2);
                                 checks++;
                                 LastCheckBrush = _checkPen.Brush;
                             }
-                            x += CheckWidth;
-                            if (NameTextX != null) NameTextX[item] = x + IconSize + IconGap;
-                            if (item.IsParent) DrawGlyph(ctx, ParentGeometry, MutedForeground, null, x, iy);
+                            if (item.IsParent) DrawGlyph(ctx, ParentGeometry, MutedForeground, null, iconX, iy);
                             else if (folder != null && icons?.Get(folder, item, pixels) is { } image)
                             {
-                                ctx.DrawImage(image, new Rect(x, iy, IconSize, IconSize));
+                                ctx.DrawImage(image, new Rect(iconX, iy, IconSize, IconSize));
                                 bitmaps++;
                             }
                             else
                             {
-                                if (item.Entry.IsDir) DrawGlyph(ctx, FolderGeometry, FolderIconBrush, _iconPen, x, iy);
-                                else DrawGlyph(ctx, FileGeometry, null, _iconPen, x, iy);
+                                if (item.Entry.IsDir) DrawGlyph(ctx, FolderGeometry, FolderIconBrush, _iconPen, iconX, iy);
+                                else DrawGlyph(ctx, FileGeometry, null, _iconPen, iconX, iy);
                                 neutral++;
                             }
-                            x += IconSize + IconGap;
+                            x += NameInset;
+                            if (NameTextX != null) NameTextX[item] = x;
                         }
                         if (cells.Cells[c] is { } text) text.Draw(ctx, new Point(x, y + (rh - text.Height) / 2));
                     }
@@ -217,7 +223,40 @@ namespace Aitri.Controls
             _markOverlay = accent;
             _markBackground = accent ? MarkAccentBackground : MarkedBackground;
             IBrush? check = accent ? MarkAccentForeground : MarkedForeground;
-            _checkPen = check != null ? new Pen(check, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round) : null;
+            _checkPen = check != null ? CheckPen(check) : null;
+            _checkInputs = null;   // Akzent: SyncAccentCheck rechnet die Farbe beim Zeichnen
+        }
+
+        static Pen CheckPen(IBrush brush) => new(brush, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+
+        /// <summary>
+        /// Akzentdarstellung: das Häkchen in der Akzentfarbe des Themas, aber für jede Akzentfarbe lesbar (R7) – gegen Panelgrund, markierte
+        /// Zeile und markierte Cursorzeile mindestens 3:1 (<see cref="MarkContrast"/>). Neu gerechnet, sobald sich eine dieser Farben ändert:
+        /// ändert das System die Akzentfarbe, ändern sich die Farben der Pinsel, nicht die Eigenschaften der Liste.
+        /// </summary>
+        void SyncAccentCheck()
+        {
+            if (MarkAccentForeground is not ISolidColorBrush source) return;   // anderer Pinsel: so gezeichnet, wie er ist
+            Color? panel = (PanelBackground as ISolidColorBrush)?.Color, cursor = (CursorBackground as ISolidColorBrush)?.Color;
+            var tintBrush = MarkAccentBackground as ISolidColorBrush;
+            double tintAlpha = tintBrush == null ? 0 : tintBrush.Opacity * tintBrush.Color.A / 255.0;
+            var inputs = new CheckInputs(source.Color, panel, tintBrush?.Color, tintAlpha, cursor);
+            if (_checkInputs == inputs) return;
+            _checkInputs = inputs;
+            var grounds = new List<Color>(3);
+            if (panel is { } p)
+            {
+                grounds.Add(p);
+                if (tintBrush != null)
+                {
+                    // markierte Zeile: Tönung über dem Panelgrund; markierte Cursorzeile: Tönung über dem Cursorgrund
+                    Color tint = tintBrush.Color;
+                    grounds.Add(MarkContrast.Over(tint, tintAlpha, p));
+                    if (cursor is { } c) grounds.Add(MarkContrast.Over(tint, tintAlpha, MarkContrast.Over(c, c.A / 255.0, p)));
+                }
+            }
+            Color readable = MarkContrast.Readable(source.Color, grounds);
+            _checkPen = CheckPen(readable == source.Color ? source : new ImmutableSolidColorBrush(readable));
         }
 
         void EnsureSlots(double width)

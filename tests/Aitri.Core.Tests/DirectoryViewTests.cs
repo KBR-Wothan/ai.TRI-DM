@@ -276,6 +276,42 @@ namespace Aitri.Core.Tests
             Assert.Equal(4, v.ShownCount);
         }
 
+        /// <summary>Die Zahl ist zwischengespeichert: sie stimmt nach jedem Filterwechsel und nach Einfügen und Entfernen von Einträgen.</summary>
+        [Fact]
+        public void DirectoryView_UnfilteredCount_FollowsFilterAndChanges()
+        {
+            var v = Make(true, F("abc"), F("abd"), F("x"), F(".h", hidden: true));
+            v.SetFilter("ab");
+            Assert.Equal(3, v.UnfilteredCount);
+            v.SetCriteria(new FilterCriteria(new[] { "pdf" }, null, null, null, null, null, null));
+            Assert.Equal(0, v.ShownCount);
+            Assert.Equal(3, v.UnfilteredCount);
+
+            // eingefügt (sichtbar und versteckt), während der Filter steht
+            var hidden = F(".h2", hidden: true);
+            v.Apply(new[] { new DirChange(DirChangeKind.Created, "neu.pdf", null), new DirChange(DirChangeKind.Created, ".h2", null) },
+                n => n == "neu.pdf" ? F("neu.pdf") : n == ".h2" ? hidden : null);
+            Assert.Equal(4, v.UnfilteredCount);
+            v.AddEntries(new[] { F("zwei.pdf") });
+            Assert.Equal(5, v.UnfilteredCount);
+
+            // entfernt; umbenannt zählt einmal
+            v.Apply(new[] { new DirChange(DirChangeKind.Deleted, "x", null) }, _ => null);
+            Assert.Equal(4, v.UnfilteredCount);
+            v.Apply(new[] { new DirChange(DirChangeKind.Renamed, "abz", "abc") }, n => n == "abz" ? F("abz") : null);
+            Assert.Equal(4, v.UnfilteredCount);
+
+            // Filter weg, Versteckte an, neu geladen
+            v.ClearFilters();
+            Assert.Equal(4, v.UnfilteredCount);
+            v.ShowHidden = true;
+            Assert.Equal(6, v.UnfilteredCount);
+            v.SetEntries(new[] { F("a"), F("b") }, true);
+            Assert.Equal(2, v.UnfilteredCount);
+            v.SetSort(SortKey.Size);
+            Assert.Equal(2, v.UnfilteredCount);
+        }
+
         [Fact]
         public void FindPrefix_WrapsAround()
         {

@@ -121,15 +121,27 @@ namespace Aitri.Dialogs
         /// </summary>
         internal bool DismissByPointer(Action<string>? notify)
         {
-            if (IsClosed || !AcceptsInput || !CanCancel) return !IsClosed;
-            if (!HasUnsavedChanges)
+            if (IsClosed) return false;
+            if (!AcceptsInput || !CanCancel || KeepsUnsavedChanges(notify)) return true;
+            Cancel();
+            return false;
+        }
+
+        /// <summary>
+        /// Die eine Sperre „ungespeicherte Änderungen“ für Klick daneben (<see cref="DismissByPointer"/>) und das Schließen des eigenen Fensters
+        /// über die Titelleiste (<see cref="OverlayWindow"/>): true, solange die offene Überlagerung Änderungen hat, die ein Schließen verwürfe –
+        /// dann bleibt sie offen; den Hinweis (<paramref name="notify"/>, <see cref="ShowUnsavedHint"/>) gibt es nur, wenn der Nutzer jetzt
+        /// abbrechen dürfte (Sperre nach dem Erscheinen vorbei, nicht beschäftigt).
+        /// </summary>
+        internal bool KeepsUnsavedChanges(Action<string>? notify)
+        {
+            if (IsClosed || !HasUnsavedChanges) return false;
+            if (AcceptsInput && CanCancel)
             {
-                Cancel();
-                return false;
+                string text = L.T("Ungespeicherte Änderungen – Esc verwirft sie.");
+                notify?.Invoke(text);
+                ShowUnsavedHint(text);
             }
-            string text = L.T("Ungespeicherte Änderungen – Esc verwirft sie.");
-            notify?.Invoke(text);
-            ShowUnsavedHint(text);
             return true;
         }
 

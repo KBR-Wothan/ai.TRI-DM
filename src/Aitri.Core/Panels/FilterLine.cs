@@ -7,7 +7,8 @@ namespace Aitri
     {
         /// <summary>
         /// Die beiden Teile der Zeile; null, wenn kein Filter aktiv ist. <c>Filter</c>: Textfilter und Kriterien mit ", " verbunden (z. B. "pro");
-        /// <c>Count</c>: z. B. "2 von 11 sichtbar". Die Oberfläche kürzt nur den Filter, die Zahlen bleiben immer ganz zu sehen.
+        /// Kriterien ohne Beschreibung (keine Bedingung) heißen schlicht „Filter“, damit die Zeile nie leer beginnt. <c>Count</c>: z. B.
+        /// "2 von 11 sichtbar". Die Oberfläche kürzt nur den Filter, die Zahlen bleiben immer ganz zu sehen.
         /// </summary>
         public static (string Filter, string Count)? Parts(DirectoryView view, CultureInfo culture)
         {
@@ -15,7 +16,8 @@ namespace Aitri
             string? criteria = view.Criteria?.Describe(culture);
             string filter = view.Filter.Length > 0 && !string.IsNullOrEmpty(criteria) ? view.Filter + @", " + criteria
                 : view.Filter.Length > 0 ? view.Filter
-                : criteria ?? "";
+                : !string.IsNullOrEmpty(criteria) ? criteria
+                : L.T("Filter");
             return (filter, L.F("{0} von {1} sichtbar", view.ShownCount.ToString("N0", culture), view.UnfilteredCount.ToString("N0", culture)));
         }
 

@@ -862,3 +862,4 @@
 1245	_Remove provider
 1246	_Close
 1247	Unsaved changes – Esc discards them.
+1248	Filter

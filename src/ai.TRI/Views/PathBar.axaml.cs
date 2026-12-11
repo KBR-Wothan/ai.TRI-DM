@@ -47,6 +47,8 @@ namespace Aitri.Views
         string? _quietText;   // vom Programm gesetzter Text: dessen (verzögert gemeldete) Änderung löst keine Vorschläge aus
         MenuItem _copyItem = null!, _editItem = null!;   // Rechtsklickmenü
         ObservableCollection<object>? _recent;           // Einträge der zuletzt geöffneten Liste „zuletzt besuchte Ordner“
+        Button[] _navButtons = [];                        // ◀ ▶ ↑
+        Button? _hoveredNav;                              // der davon unter dem Mauszeiger bei der letzten Bewegung (null: keiner)
 
         public PathBar()
         {
@@ -150,6 +152,7 @@ namespace Aitri.Views
 
         void InitNavButtons()
         {
+            _navButtons = [NavBack, NavForward, NavUp];
             foreach ((Button button, string command, _) in NavButtons)
             {
                 string id = command;
@@ -160,8 +163,16 @@ namespace Aitri.Views
                     NavCommandRequested?.Invoke(id);
                 };
             }
-            // die Taste kann umbelegt worden sein: der Hinweis folgt ihr, sobald die Maus über die Leiste fährt
-            AddHandler(PointerMovedEvent, (_, _) => RefreshNavButtons(), RoutingStrategies.Bubble, handledEventsToo: true);
+            // die Taste kann umbelegt worden sein: der Hinweis folgt ihr, sobald die Maus auf einen der Knöpfe fährt – neu gesetzt nur, wenn
+            // ein anderer Knopf überfahren wird, nicht bei jeder Bewegung (nach Lage, damit auch abgeblendete Knöpfe zählen)
+            AddHandler(PointerMovedEvent, (_, e) =>
+            {
+                Button? over = Array.Find(_navButtons, b => new Rect(b.Bounds.Size).Contains(e.GetPosition(b)));
+                if (ReferenceEquals(over, _hoveredNav)) return;
+                _hoveredNav = over;
+                if (over != null) RefreshNavButtons();
+            }, RoutingStrategies.Bubble, handledEventsToo: true);
+            PointerExited += (_, _) => _hoveredNav = null;
             RefreshNavButtons();
         }
 
@@ -174,9 +185,13 @@ namespace Aitri.Views
             RefreshNavButtons();
         }
 
+        /// <summary>Wie oft die Hinweise von ◀ ▶ ↑ neu gesetzt wurden (für Tests).</summary>
+        internal int NavRefreshCount { get; private set; }
+
         /// <summary>Hinweis (Befehlsname und geltende Taste) und Name für die Sprachausgabe der drei Knöpfe.</summary>
         void RefreshNavButtons()
         {
+            NavRefreshCount++;
             foreach ((Button button, string command, string name) in NavButtons)
             {
                 string tip = WithKeyText(name, KeyOf?.Invoke(command));
