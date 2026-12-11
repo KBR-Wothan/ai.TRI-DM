@@ -99,11 +99,15 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Fassung der Einstellungen, die einen Vorschlag bestimmen (Vorlage, Hinweise, Längen, Wurzel, Ausschlüsse, Route, Seiten,
-        /// Seitenbilder): die ersten 16 Hex-Zeichen eines SHA-256. Ein Vorschlag mit anderer Fassung entstand vor einer Änderung.
+        /// Fassung der Einstellungen, die einen Vorschlag bestimmen (Vorlage, Hinweise, Längen, Wurzel, Ausschlüsse, wirksame Route, Seiten,
+        /// Seitenbilder): die ersten 16 Hex-Zeichen eines SHA-256. Ein Vorschlag mit anderer Fassung entstand vor einer Änderung. Die Route ist
+        /// die wirksame (<see cref="EffectiveRoute"/>: die eigene oder die der Funktion „Belegeingang“ in <paramref name="ki"/>) mit Anbieter,
+        /// dessen Ziel (<see cref="KiProviderConfig.TargetKey"/>), Modell (wie beim Senden, <see cref="KiService.ModelFor"/>) und Aufwand –
+        /// ändert sich davon etwas in ki.json, gelten ältere Vorschläge als vor der Änderung erstellt.
         /// </summary>
-        public string SettingsVersion()
+        public string SettingsVersion(KiSettings ki)
         {
+            ArgumentNullException.ThrowIfNull(ki);
             var sb = new StringBuilder();
             void Part(string? s)
             {
@@ -119,9 +123,12 @@ namespace Aitri
             List<string> excluded = (Excluded ?? []).Where(e => e != null).OrderBy(e => e, StringComparer.OrdinalIgnoreCase).ThenBy(e => e, StringComparer.Ordinal).ToList();
             Part(excluded.Count.ToString(CultureInfo.InvariantCulture));
             foreach (string e in excluded) Part(e);
-            Part(Route?.ProviderId);
-            Part(Route?.Model);
-            Part(Route?.Effort);
+            KiRoute? route = EffectiveRoute(ki);
+            KiProviderConfig? provider = ProviderOf(ki, route);
+            Part(route?.ProviderId);
+            Part(provider?.TargetKey());
+            Part(provider != null ? KiService.ModelFor(provider, route!) : route?.Model);
+            Part(route?.Effort);
             Part(n.MaxPages.ToString(CultureInfo.InvariantCulture));
             Part(SendPageImages ? @"1" : @"0");
             byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));

@@ -1342,3 +1342,69 @@
 1372	Nicht zurückgenommen – darin liegt noch, was sich nicht zurücknehmen ließ
 1373	Unter diesem Namen liegt inzwischen eine andere Datei – nichts verworfen.
 1374	zurückgeholt – bitte prüfen
+1375	„{0}“ ist kein Job des Belegeingangs.
+1376	Die Einstellungen werden nur gelesen (Selbsttest) – kein Lauf, nichts geschrieben.
+1377	Der Job „{0}“ hat keinen gültigen Eingangsordner.
+1378	Der Job „{0}“ hat keinen gültigen Archivordner.
+1379	Der Job „{0}“ läuft gerade – dieser Lauf entfällt.
+1380	Der Lauf ließ sich nicht beginnen: {0}
+1381	gestartet
+1382	abgebrochen
+1383	Was erledigt ist, bleibt; der nächste Lauf setzt fort.
+1384	Lauf gescheitert: {0}
+1385	Archiv nicht lesbar: {0}
+1386	übersprungen
+1387	Vorschlagsliste nicht gelesen
+1388	Zustand nicht gespeichert
+1389	Lauf abgebrochen: {0}
+1391	Texterkennung nicht verfügbar – die Scans warten im Eingang: {0}
+1392	{0} neu im Transferordner
+1393	1 Vorschlag
+1394	{0} Vorschläge
+1395	{0} automatisch abgelegt
+1396	{0} in den Fehlerordner
+1397	1 Fehler
+1398	{0} Fehler
+1399	im Eingang wartend: {0}
+1400	Nichts Neues
+1401	Offen in der Vorschlagsliste: {0}
+1402	{0} – 1 Beleg wartet im Transferordner
+1403	{0} – {1} Belege warten im Transferordner
+1404	erledigt
+1405	erledigt, mit Fehlern
+1406	Benennung übersprungen
+1407	gescheitert
+1408	nach Zeitplan
+1409	beim Programmstart
+1410	bei der Anmeldung
+1411	über die Kommandozeile
+1412	von Hand
+1413	kein KI-Anbieter
+1414	Monatslimit erreicht
+1415	Zustimmung fehlt
+1416	Verbrauch: {0} Tokens ein, {1} Tokens aus, geschätzt {2} USD.
+1417	Verbrauch: {0} Tokens ein, {1} Tokens aus, Kosten unbekannt.
+1418	Der Job „{0}“ läuft gerade – neu vorschlagen geht erst nach dem Lauf.
+1419	Neu vorschlagen
+1420	1 Beleg
+1421	{0} Belege
+1422	Vorschlag (sicher)
+1423	Vorschlag (prüfen)
+1424	Der Eintrag hat sich inzwischen geändert – der Vorschlag wurde nicht übernommen.
+1425	kein Vorschlag
+1426	Notiz nicht gespeichert
+1427	Einstellungen geändert
+1428	{0} Vorschläge entstanden vor einer Änderung der Einstellungen – nicht mehr vorbelegt, nie automatisch abgelegt.
+1429	bereits im Archiv
+1430	automatisch abgelegt
+1431	nicht abgelegt
+1432	Ordner nicht lesbar
+1433	nicht eingelesen
+1434	Job nicht gespeichert
+1435	Fehlerordner nicht lesbar
+1436	Lauf
+1437	Benennung
+1438	Ablage
+1439	Archiv
+1440	nicht verarbeitet
+1441	Eingang nicht verarbeitet: {0}

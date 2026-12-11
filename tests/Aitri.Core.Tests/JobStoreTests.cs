@@ -84,10 +84,11 @@ namespace Aitri.Core.Tests
         [Fact]
         public void InboxJob_SettingsVersion_ChangesOnlyWithNamingInputs()
         {
+            var ki = new KiSettings();
             InboxJob a = Inbox("A");
-            string v = a.SettingsVersion();
+            string v = a.SettingsVersion(ki);
             Assert.Matches("^[0-9a-f]{16}$", v);
-            Assert.Equal(v, Inbox("B").SettingsVersion());   // Name und Id zählen nicht
+            Assert.Equal(v, Inbox("B").SettingsVersion(ki));   // Name und Id zählen nicht
 
             // was die Benennung nicht berührt, ändert die Fassung nicht
             InboxJob same = Inbox("A");
@@ -97,7 +98,7 @@ namespace Aitri.Core.Tests
             same.Filing = FilingMode.AutoSafe;
             same.MaxExamples = 10;
             same.InputDir = "anders";
-            Assert.Equal(v, same.SettingsVersion());
+            Assert.Equal(v, same.SettingsVersion(ki));
 
             Action<InboxJob>[] changes =
             [
@@ -115,13 +116,113 @@ namespace Aitri.Core.Tests
             {
                 InboxJob c = Inbox("A");
                 change(c);
-                Assert.NotEqual(v, c.SettingsVersion());
+                Assert.NotEqual(v, c.SettingsVersion(ki));
             }
             // Route: anderes Modell zählt
             InboxJob r1 = Inbox("A"), r2 = Inbox("A");
             r1.Route = new KiRoute { ProviderId = "claude" };
             r2.Route = new KiRoute { ProviderId = "claude", Model = "claude-sonnet-5-5" };
-            Assert.NotEqual(r1.SettingsVersion(), r2.SettingsVersion());
+            Assert.NotEqual(r1.SettingsVersion(ki), r2.SettingsVersion(ki));
+        }
+
+        /// <summary>
+        /// Ohne eigene Route zählt die Route der Funktion „Belegeingang“ in ki.json: ändern sich dort Anbieter, sein Ziel (Art, Adresse) oder das
+        /// Modell, entstanden ältere Vorschläge unter anderen Einstellungen. Was die Route nicht berührt (andere Funktionen, Limit), zählt nicht;
+        /// mit eigener Route gilt nur sie.
+        /// </summary>
+        [Fact]
+        public void InboxJob_SettingsVersion_FollowsEffectiveInboxRouteFromKiJson()
+        {
+            static KiSettings Ki(string provider = "claude", string model = "", string url = "https://api.example.com/v1")
+            {
+                var s = new KiSettings
+                {
+                    Providers =
+                    {
+                        new KiProviderConfig { Id = "claude", Name = "Claude", Kind = KiProviderKind.Anthropic },
+                        new KiProviderConfig { Id = "other", Name = "Anderer", Kind = KiProviderKind.OpenAiCompatible, BaseUrl = url, DefaultModel = "fremd" },
+                    },
+                };
+                s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = provider, Model = model };
+                return s;
+            }
+            InboxJob j = Inbox("A");
+            string v = j.SettingsVersion(Ki());
+            Assert.Equal(v, j.SettingsVersion(Ki()));
+            Assert.NotEqual(v, j.SettingsVersion(new KiSettings()));                    // keine Route
+            Assert.NotEqual(v, j.SettingsVersion(Ki(model: "claude-sonnet-5-5")));      // anderes Modell
+            Assert.NotEqual(v, j.SettingsVersion(Ki(provider: "other")));               // anderer Anbieter
+            Assert.NotEqual(j.SettingsVersion(Ki(provider: "other")), j.SettingsVersion(Ki(provider: "other", url: "https://proxy.example.com/v1")));   // anderes Ziel
+            // das Modell aus der Vorgabe des Anbieters zählt wie ein ausdrücklich genanntes
+            Assert.Equal(v, j.SettingsVersion(Ki(model: "claude-opus-5-5")));
+
+            KiSettings unrelated = Ki();
+            unrelated.MonthlyLimitUsd = 5m;
+            unrelated.Routes[KiFeature.Palette] = new KiRoute { ProviderId = "other" };
+            Assert.Equal(v, j.SettingsVersion(unrelated));
+
+            // mit eigener Route zählt ki.json nicht
+            j.Route = new KiRoute { ProviderId = "other" };
+            Assert.Equal(j.SettingsVersion(Ki()), j.SettingsVersion(Ki(provider: "claude", model: "claude-sonnet-5-5")));
+            Assert.NotEqual(j.SettingsVersion(Ki()), j.SettingsVersion(Ki(url: "https://proxy.example.com/v1")));   // ihr Anbieter hat ein anderes Ziel
+        }
+
+        // ---- Ändern unter der Sperre (Lauf neben dem Fenster) ----
+
+        /// <summary>
+        /// Update ändert den gespeicherten Job (nach Id, auch wenn er inzwischen umbenannt ist) auf dem frisch gelesenen Stand – was ein anderer
+        /// inzwischen gespeichert hat, bleibt. Gibt die Änderung false zurück, wird nichts geschrieben; ohne Job, mit defekter Datei oder ohne
+        /// CanSave: false, nichts geschrieben.
+        /// </summary>
+        [Fact]
+        public void Update_ChangesStoredJobById_KeepsOtherEdits()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob j = Inbox("Belege");
+            j.Legacy.Error = Path.Combine("Daten", "AlterFehler");
+            store.Save(j, null);
+            InboxJob window = (InboxJob)store.Get("Belege")!;
+            window.Naming.Hints = "vom Fenster";
+            window.Name = "Belege neu";
+            store.Save(window, "Belege");
+
+            Assert.True(store.Update(j.Id, x =>
+            {
+                ((InboxJob)x).Legacy.Error = null;
+                return true;
+            }));
+            var back = (InboxJob)Assert.Single(store.All());
+            Assert.Equal(("Belege neu", "vom Fenster"), (back.Name, back.Naming.Hints));
+            Assert.Null(back.Legacy.Error);
+
+            // nichts geändert: nichts geschrieben
+            string file = Path.Combine(JobsDir, "Belege neu.json");
+            DateTime before = File.GetLastWriteTimeUtc(file);
+            File.SetLastWriteTimeUtc(file, before.AddMinutes(-5));
+            Assert.False(store.Update(j.Id, _ => false));
+            Assert.Equal(before.AddMinutes(-5), File.GetLastWriteTimeUtc(file));
+
+            // unbekannte Id
+            Assert.False(store.Update(Guid.NewGuid(), _ => true));
+
+            // ohne CanSave: nichts
+            var readOnly = new JobStore(new SettingsPlace(_t.Root, false, false, null));
+            Assert.False(readOnly.CanSave);
+            Assert.True(store.CanSave);
+            Assert.False(readOnly.Update(j.Id, x => { x.Name = "anders"; return true; }));
+            Assert.Equal("Belege neu", Assert.Single(store.All()).Name);
+        }
+
+        [Fact]
+        public void Update_BrokenFile_NotOverwritten()
+        {
+            var store = new JobStore(_t.Root);
+            InboxJob j = Inbox("Belege");
+            store.Save(j, null);
+            string file = Path.Combine(JobsDir, "Belege.json");
+            File.WriteAllText(file, "{ kaputt");
+            Assert.False(store.Update(j.Id, _ => true));
+            Assert.Equal("{ kaputt", File.ReadAllText(file));
         }
 
         // ---- Ablage ----

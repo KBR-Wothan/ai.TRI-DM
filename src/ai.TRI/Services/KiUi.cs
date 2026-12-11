@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -186,7 +185,7 @@ namespace Aitri
                 // bewusst jede Ausnahme: eine KI-Anfrage darf die Oberfläche nie beenden; übersetzte Datei- und Ablagemeldungen kommen durch,
                 // von allem anderen nur die Art des Fehlers
                 Trace.TraceError(@"KiUi: " + ex.GetType().Name);
-                Fail(L.F("Die KI-Anfrage ist gescheitert: {0}", SafeMessage(ex, null)));
+                Fail(L.F("Die KI-Anfrage ist gescheitert: {0}", KiSafeMessage.For(ex, null)));
                 return null;
             }
             finally
@@ -195,31 +194,8 @@ namespace Aitri
             }
         }
 
-        /// <summary>
-        /// Trifft der Fehler jede weitere Anfrage eines Durchgangs genauso? Ja bei nicht eingerichtet/gesperrt (<see cref="KiBlockedException"/>),
-        /// Netz und Zeitüberschreitung (ohne Status), Umleitung, abgelehntem Schlüssel oder fehlender Berechtigung, unbekanntem Modell bzw.
-        /// falscher Adresse, Ratenlimit und Störung; nein bei einer Abweisung nur dieser Anfrage (z. B. 400, 413 – etwa ein zu großes Bild).
-        /// </summary>
-        internal static bool StopsRun(Exception ex) => ex is KiBlockedException
-            || ex is HttpRequestException h && (h.StatusCode is not { } s || (int)s is < 400 or 401 or 403 or 404 or 407 or 429 or >= 500);
-
-        /// <summary>
-        /// Text einer Ausnahme für eine Meldung: bei bekannten Arten (Datei, Sperre, Ablage, Schutz, Netz, KI) ihre übersetzte Meldung, sonst nur
-        /// die Art des Fehlers (ein unbekannter Text könnte Geheimes enthalten); ein bekannter Schlüssel <paramref name="secret"/> wird nie
-        /// wiedergegeben.
-        /// </summary>
-        internal static string SafeMessage(Exception ex, string? secret)
-        {
-            string text = ex is FsException or IOException or UnauthorizedAccessException or CryptographicException or HttpRequestException
-                or KiBlockedException
-                ? ex.Message
-                : ex.GetType().Name;
-            return Scrub(text, secret);
-        }
-
-        /// <summary>Entfernt einen bekannten Schlüssel aus einem Text.</summary>
-        internal static string Scrub(string text, string? secret)
-            => string.IsNullOrEmpty(secret) ? text : text.Replace(secret, @"…", StringComparison.Ordinal);
+        /// <summary>Trifft der Fehler jede weitere Anfrage eines Durchgangs genauso? Siehe <see cref="KiSafeMessage.StopsRun"/>.</summary>
+        internal static bool StopsRun(Exception ex) => KiSafeMessage.StopsRun(ex);
 
         /// <summary>„Für diese Funktion nicht mehr fragen“: Zustimmung im Hintergrund speichern; scheitert das, Meldung (gesendet wird trotzdem).</summary>
         async Task RememberAsync(KiService ki, KiRequest r, string providerId)

@@ -606,6 +606,8 @@ namespace Aitri.Core.Tests
             Assert.True(a.Proposal!.Safe);
             Assert.False(s.Proposal.Safe);
             Assert.Equal(L.T("zurückgeholt – bitte prüfen"), s.Note);
+            // die Marke bleibt auch über einen neuen Vorschlag (Task 11: ein Lauf schlägt neu vor, aber nie „sicher“)
+            Assert.True(s.Marks.HasFlag(Marks.Returned), s.Marks.ToString());
         }
 
         /// <summary>
