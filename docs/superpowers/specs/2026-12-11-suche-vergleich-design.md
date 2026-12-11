@@ -1,6 +1,6 @@
 # Konzept: Stand 4 von ai.TRI – Suche mit Index, flache Ansicht, Ordnervergleich
 
-Stand: 2026-12-11 · Status: **Entwurf zur Freigabe**
+Stand: 2026-12-11 · Status: **freigegeben** (Autor, 2026-12-11)
 
 Gehört zu: [ai.TRI DATAmanager – Konzept](2026-12-09-dateimanager-design.md) (Hauptkonzept). Begriffe wie Kern, Plattformschicht, Warteschlange, Rückgängig, Leseprozess und die Grundregeln der KI (5.7a) sind dort definiert und gelten hier unverändert, soweit dieses Konzept nichts anderes sagt. Es präzisiert die Abschnitte 5.5 (Suche, flache Ansicht, Ordner vergleichen und angleichen) und setzt auf Stand 3 ([Belegeingang](2026-12-10-belegeingang-design.md)) auf.
 
