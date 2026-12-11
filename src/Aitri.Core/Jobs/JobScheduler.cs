@@ -22,7 +22,8 @@ namespace Aitri
     /// nichts.</item>
     /// <item>Ebenso, wenn der Eingang nicht erreichbar war (<see cref="RunResult.InputUnreachable"/>, z. B. ein NAS beim Anmelden noch nicht
     /// verbunden; Minor 8): der Lauf zählt nicht als Termin, der Zeitplaner versucht es erneut – mit wachsender Pause (1, 2, 4 … Minuten,
-    /// höchstens <see cref="MaxUnreachableRetry"/>), damit ein lange fehlendes NAS nicht jede Minute ein Protokoll schreibt.</item>
+    /// höchstens <see cref="MaxUnreachableRetry"/>, bei „alle N Minuten“ höchstens N Minuten, N1), damit ein lange fehlendes NAS nicht jede
+    /// Minute ein Protokoll schreibt und ein Job „alle N Minuten“ nach Rückkehr des Eingangs nicht länger als sein Intervall wartet.</item>
     /// </list>
     /// <see cref="ScheduleKind.AtLogon"/> startet der Infobereich beim Anmelden (<see cref="StartAtLogon"/>), nie die Uhr – außer als erneuter
     /// Versuch nach unerreichbarem Eingang. Ohne <see cref="JobStore.CanSave"/> (Selbsttest) startet er nichts. Seine Läufe enden mit dem
@@ -37,7 +38,7 @@ namespace Aitri
         /// <summary>Nach „läuft schon“ so lange warten, bevor der Job erneut versucht wird.</summary>
         public static readonly TimeSpan BusyRetry = TimeSpan.FromMinutes(1);
 
-        /// <summary>Längste Pause zwischen zwei Versuchen bei unerreichbarem Eingang.</summary>
+        /// <summary>Längste Pause zwischen zwei Versuchen bei unerreichbarem Eingang (bei „alle N Minuten“ höchstens N Minuten).</summary>
         public static readonly TimeSpan MaxUnreachableRetry = TimeSpan.FromHours(1);
 
         readonly JobStore _store;
@@ -102,8 +103,9 @@ namespace Aitri
                     if (_host.IsBusy(job.Name)) continue;
                     if (_retryAt.TryGetValue(job.Id, out DateTime retry))
                     {
-                        // Pause nach „läuft schon“ bzw. unerreichbarem Eingang (eine weit entfernte Zeit hieße: Uhr zurückgestellt – dann nicht warten)
-                        if (now < retry && retry - now <= MaxUnreachableRetry) continue;
+                        // Pause nach „läuft schon“ bzw. unerreichbarem Eingang (eine weit entfernte Zeit hieße: Uhr zurückgestellt oder Zeitplan
+                        // inzwischen kürzer, N1 – dann nicht warten)
+                        if (now < retry && retry - now <= LongestPause(job.Schedule)) continue;
                         _retryAt.Remove(job.Id);
                     }
                     if (logonRetry)
@@ -155,17 +157,32 @@ namespace Aitri
             }
         }
 
-        /// <summary>Pause vor dem <paramref name="n"/>-ten erneuten Versuch bei unerreichbarem Eingang: 1, 2, 4 … Minuten, höchstens eine Stunde.</summary>
-        static TimeSpan UnreachablePause(int n)
+        /// <summary>
+        /// Längste Pause vor einem erneuten Versuch für diesen Zeitplan: <see cref="MaxUnreachableRetry"/>, bei „alle N Minuten“ höchstens das
+        /// Intervall (N1) – nach Rückkehr des Eingangs läuft der Job dann spätestens zu seinem nächsten Termin.
+        /// </summary>
+        static TimeSpan LongestPause(Schedule s)
+        {
+            if (s.Kind != ScheduleKind.EveryMinutes) return MaxUnreachableRetry;
+            TimeSpan every = TimeSpan.FromMinutes(Math.Max(1, s.Minutes));
+            return every < MaxUnreachableRetry ? every : MaxUnreachableRetry;
+        }
+
+        /// <summary>
+        /// Pause vor dem <paramref name="n"/>-ten erneuten Versuch bei unerreichbarem Eingang: 1, 2, 4 … Minuten, höchstens
+        /// <see cref="LongestPause"/> (eine Stunde, bei „alle N Minuten“ höchstens N Minuten).
+        /// </summary>
+        static TimeSpan UnreachablePause(int n, Schedule s)
         {
             double minutes = BusyRetry.TotalMinutes * Math.Pow(2, Math.Min(n - 1, 10));
-            return TimeSpan.FromMinutes(Math.Min(minutes, MaxUnreachableRetry.TotalMinutes));
+            return TimeSpan.FromMinutes(Math.Min(minutes, LongestPause(s).TotalMinutes));
         }
 
         /// <summary>Unter _sync: startet den Lauf und verarbeitet sein Ergebnis, sobald es da ist.</summary>
         void Start(JobDefinition job, DateTime now, CancellationToken ct, RunReason reason = RunReason.Schedule)
         {
             Guid id = job.Id;
+            Schedule schedule = job.Schedule;
             _started[id] = now;
             Interlocked.Increment(ref _open);
             Task<RunResult> run;
@@ -178,16 +195,16 @@ namespace Aitri
                 Interlocked.Decrement(ref _open);
                 throw;
             }
-            _ = run.ContinueWith(t => Finished(id, now, reason, t), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            _ = run.ContinueWith(t => Finished(id, now, reason, schedule, t), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
 
         /// <summary>
         /// Nach einem Lauf: „läuft schon“ → der Start zählt nicht (nur, wenn er noch dieser Start ist), erneuter Versuch nach <see cref="BusyRetry"/>
         /// (nicht für „beim Anmelden“: dann lief der Job eben anderswo). Eingang nicht erreichbar → ebenso, mit wachsender Pause (1, 2, 4 …
-        /// Minuten, höchstens <see cref="MaxUnreachableRetry"/>), auch für „beim Anmelden“. Alles andere (auch Abbruch und Fehler) bleibt als
-        /// Start stehen.
+        /// Minuten, höchstens <see cref="MaxUnreachableRetry"/>, bei „alle N Minuten“ höchstens N Minuten – <see cref="LongestPause"/>), auch
+        /// für „beim Anmelden“. Alles andere (auch Abbruch und Fehler) bleibt als Start stehen.
         /// </summary>
-        void Finished(Guid id, DateTime startedAt, RunReason reason, Task<RunResult> t)
+        void Finished(Guid id, DateTime startedAt, RunReason reason, Schedule schedule, Task<RunResult> t)
         {
             try
             {
@@ -203,7 +220,7 @@ namespace Aitri
                         {
                             _unreachable.TryGetValue(id, out int n);
                             _unreachable[id] = ++n;
-                            _retryAt[id] = _clock.UtcNow + UnreachablePause(n);
+                            _retryAt[id] = _clock.UtcNow + UnreachablePause(n, schedule);
                             if (reason == RunReason.Logon) _logonRetry.Add(id);
                         }
                     }
