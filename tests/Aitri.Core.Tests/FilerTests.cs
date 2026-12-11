@@ -439,7 +439,7 @@ namespace Aitri.Core.Tests
             var recent = _e.J.Recent();
             Assert.Equal(2, recent.Count);
             UndoAction filing = recent[0].Action, folders = recent[1].Action;                            // die Ordner-Aktion zuerst aufgezeichnet
-            Assert.Equal("Belege Test: 1 Belege abgelegt", filing.Title);
+            Assert.Equal("Belege Test: 1 Beleg abgelegt", filing.Title);
             Assert.Equal(UndoStepKind.Moved, Assert.Single(filing.Steps).Kind);
             Assert.Equal("Belege Test: 1 Ordner angelegt", folders.Title);
             Assert.Equal(folder, Assert.Single(folders.Steps).To);
@@ -734,9 +734,31 @@ namespace Aitri.Core.Tests
             UndoAction act = Assert.Single(_e.J.Recent()).Action;
             Assert.Equal(UndoStepKind.Recycled, Assert.Single(act.Steps).Kind);
             Assert.Equal("Belege Test", act.Origin);
+            Assert.Equal("Belege Test: 1 Beleg in den Papierkorb", act.Title);   // Einzahl (Minor 17)
             Job undo = await Run(new UndoJob(_e.P, _e.J, act));
             Assert.Equal(JobState.Done, undo.State);
             Assert.True(File.Exists(a.File));
+        }
+
+        /// <summary>
+        /// Minor 17 (wie R47): Titel in Warteschlange und Rückgängig-Verlauf in Einzahl und Mehrzahl – nie „1 Belege“ –, auch auf Englisch.
+        /// </summary>
+        [Fact]
+        public void Titles_SingularAndPlural_DeAndEn()
+        {
+            TransferEntry a = _e.Receipt("Scan0001.pdf", "A - Rechnung - 261204.pdf", @"Haus\Strom");
+            TransferEntry b = _e.Receipt("Scan0002.pdf", "B - Rechnung - 261204.pdf", @"Haus\Strom");
+            Assert.Equal("Belege Test: 1 Beleg ablegen", new FilingJob(_e.Filer(), [Row(a)], _e.Job.Name).Title);
+            Assert.Equal("Belege Test: 2 Belege ablegen", new FilingJob(_e.Filer(), [Row(a), Row(b)], _e.Job.Name).Title);
+            L.Init("en");
+            try
+            {
+                Assert.Equal("Belege Test: file 1 receipt", new FilingJob(_e.Filer(), [Row(a)], _e.Job.Name).Title);
+                Assert.Equal("Belege Test: file 2 receipts", new FilingJob(_e.Filer(), [Row(a), Row(b)], _e.Job.Name).Title);
+                Assert.Equal("Belege Test: 1 receipt filed", L.F("{0}: 1 Beleg abgelegt", "Belege Test"));
+                Assert.Equal("Belege Test: 1 receipt to the recycle bin", L.F("{0}: 1 Beleg in den Papierkorb", "Belege Test"));
+            }
+            finally { L.Init("de"); }
         }
 
         /// <summary>

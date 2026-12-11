@@ -386,6 +386,8 @@ namespace Aitri
             if ((run.Skip ?? run.Stop) is { } stop)
             {
                 if (stop == L.T("Zustimmung fehlt")) parts.Add(L.T("Zustimmung fehlt – Belege warten im Transferordner"));
+                else if (stop == AskEveryTimeShort)
+                    parts.Add(L.T("„Jedes Mal fragen“: der Belegeingang sendet nicht an die KI – Belege warten im Transferordner auf Benennung von Hand"));
                 else if (stop == L.T("Monatslimit erreicht")) parts.Add(L.T("Monatslimit erreicht – Belege warten im Transferordner"));
                 else parts.Add(waitingForKi > 0 ? Waits(stop, waitingForKi) : stop);
             }
@@ -422,13 +424,24 @@ namespace Aitri
         // ---------- KI: darf gesendet werden? ----------
 
         /// <summary>
+        /// „Jedes Mal fragen“ (I3): Der Belegeingang fragt nie je Senden nach (jeder Aufruf ist nicht interaktiv, Festlegung R23) – mit dieser
+        /// Einstellung sendet er also nie, auch nicht aus dem Fenster („Neu vorschlagen“). Für Job-Fenster und „Neu vorschlagen“.
+        /// </summary>
+        public static string AskEveryTimeText => L.T("Mit ‚Jedes Mal fragen‘ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Belege lassen sich von Hand benennen.");
+
+        /// <summary>Kurzer Grund für Protokoll und Zusammenfassung bei „Jedes Mal fragen“.</summary>
+        static string AskEveryTimeShort => L.T("„Jedes Mal fragen“: keine Anfrage an die KI");
+
+        /// <summary>
         /// Warum für diesen Job nichts gesendet werden darf (als <see cref="KiBlockedException"/>), sonst null: kein Dienst bzw. kein nutzbarer
-        /// Anbieter, keine Vorautorisierung für das Senden, keine Zustimmung des Jobs im Tor, Monatslimit (bei beschädigter Verbrauchsdatei mit
+        /// Anbieter, „Jedes Mal fragen“ (eigener Grund, <see cref="AskEveryTimeText"/> – keine Zustimmung, die sich erteilen ließe; I3), keine
+        /// Vorautorisierung für das Senden, keine Zustimmung des Jobs im Tor, Monatslimit (bei beschädigter Verbrauchsdatei mit
         /// <see cref="KiGate.LedgerDamagedMessage"/>). Liest Schlüssel, Zustimmungen und Verbrauch.
         /// </summary>
         KiBlockedException? Blocked(InboxJob j, KiSettings ks)
         {
             if (_ki == null || !_ki.IsAvailable(KiFeature.Inbox, j.Route)) return new KiBlockedException(KiGateResult.NotConfigured);
+            if (j.EffectiveRoute(ks) is { AskEveryTime: true }) return new KiBlockedException(KiGateResult.Denied, AskEveryTimeText);
             if (!Covers(j, ks, auto: false)) return new KiBlockedException(KiGateResult.Denied);
             KiGateResult g = _ki.Check(KiFeature.Inbox, j.Needs(ks).Sends, false, j.Id.ToString("N"), j.Route);
             if (g == KiGateResult.Allowed) return null;
@@ -436,11 +449,15 @@ namespace Aitri
             return new KiBlockedException(g, damaged ? KiGate.LedgerDamagedMessage : null);
         }
 
-        /// <summary>Kurzer Grund für Protokoll und Meldung: „kein KI-Anbieter“, „Zustimmung fehlt“, „Monatslimit erreicht“ oder die beschädigte Verbrauchsdatei.</summary>
+        /// <summary>
+        /// Kurzer Grund für Protokoll und Meldung: „kein KI-Anbieter“, „„Jedes Mal fragen“: keine Anfrage an die KI“, „Zustimmung fehlt“,
+        /// „Monatslimit erreicht“ oder die beschädigte Verbrauchsdatei.
+        /// </summary>
         static string ShortReason(KiBlockedException e) => e.Result switch
         {
             KiGateResult.NotConfigured => L.T("kein KI-Anbieter"),
             KiGateResult.LimitReached => e.Message == KiGate.LedgerDamagedMessage ? e.Message : L.T("Monatslimit erreicht"),
+            KiGateResult.Denied when e.Message == AskEveryTimeText => AskEveryTimeShort,
             _ => L.T("Zustimmung fehlt"),
         };
 
@@ -635,10 +652,11 @@ namespace Aitri
                 // Antwort prüfen und übernehmen
                 if (res != null)
                 {
-                    // bezahlt, aber kein brauchbarer Vorschlag: zählt als Versuch der KI (R30)
+                    // bezahlt, aber kein brauchbarer Vorschlag: zählt als Versuch der KI (R30). Der Text der Antwort geht nie wörtlich in Notiz und
+                    // Protokoll – er kann Inhalt des Dokuments wiedergeben (Minor 15): ein fester Text, bei einer Ablehnung höchstens die Kategorie
                     if (res.Json is not { } json)
                     {
-                        failed = res.Refusal ?? L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
+                        failed = res.IsRefusal ? KiSafeMessage.Refused(res.RefusalCategory) : L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
                         attempt = true;
                     }
                     else if (ContentNamer.Parse(json, out string? problem, includeFolder: true) is not { } fields)

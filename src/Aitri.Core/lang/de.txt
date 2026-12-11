@@ -539,6 +539,7 @@
 562	Sprache
 563	_Sprache der Oberfläche
 564	_Versteckte Dateien anzeigen
+565	_Rückfrage vor dem Löschen in den Papierkorb
 566	Vorgaben beim Kopieren und Verschieben
 567	Speicherort
 568	Einstellungsordner
@@ -1323,7 +1324,6 @@
 1368	Abrechnung Strom
 1369	Beispiel: {0}
 1370	Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand.
-1371	Mit ‚Jedes Mal fragen‘ kann dieser Job nicht ohne Fenster laufen – Zeitplan und automatisches Ablegen sind deshalb aus.
 1372	wie in den KI-Einstellungen
 1373	Keine Erlaubnis für Läufe ohne Fenster.
 1374	Keine Erlaubnis für Läufe ohne Fenster – Zeitplan und automatisches Ablegen fragen beim Einschalten danach.
@@ -1775,7 +1775,7 @@
 1821	Uhrzeit
 1822	Uhr (hh:mm)
 1823	Beim Öffnen von ai.TRI _prüfen
-1824	Spra_chen der Texterkennung
+1824	Sprachen der Texter_kennung
 1825	Sprachen von Tesseract, mit + verbunden, z. B. deu+eng
 1826	Auflösung (dpi)
 1827	Seiten drehen und geraderücken
@@ -1788,7 +1788,7 @@
 1834	Höchstlänge ganzer Zielpfad
 1835	KI-Anbiete_r
 1836	_Jedes Mal fragen
-1837	Se_iten an die KI (höchstens)
+1837	Seiten an die KI (h_öchstens)
 1838	Seitenbil_der zusätzlich senden
 1839	Was gesendet wird
 1840	Ablegen und Erlaubnis
@@ -1803,7 +1803,7 @@
 1849	_Welche Absenderliste
 1850	A_bsenderliste …
 1851	_Gelernt …
-1852	Einlesen abbrechen
+1852	E_inlesen abbrechen
 1853	Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen
 1854	Gelernt
 1855	Jede Freigabe in der Vorschlagsliste: Vorschlag der KI → endgültiger Ordner und Name. Geänderte Vorschläge (Korrektur) werden bei der Auswahl der Beispiele bevorzugt.
@@ -1824,8 +1824,7 @@
 1870	Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen
 1871	Meldung von ai.TRI
 1872	Klick oder Enter öffnet den Belegeingang · Esc schließt
-1873	Rückfrage vor dem L_öschen in den Papierkorb
-1874	Infobe_reich beim Anmelden starten
+1874	Infobereich bei _jeder Anmeldung starten
 1875	Trotzdem speichern?
 1876	Am Ziel liegt inzwischen eine andere Datei mit diesem Namen – bitte prüfen.
 1877	zurück in die Vorschlagsliste
@@ -1845,3 +1844,13 @@
 1891	Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner und ihre Originale in den Papierkorb.
 1892	Jede PDF darin kommt in die Vorschlagsliste und wird beim Ablegen ins Archiv verschoben.
 1893	Sie bleiben, wo sie sind – in den Papierkorb kommen nur Originale, die der Belegeingang selbst dorthin gebracht hat.
+1894	Zeitplan und automatisches Ablegen sind aus.
+1895	Kein Job des Belegeingangs geladen: {0}
+1896	{0}: 1 Beleg abgelegt
+1897	{0}: 1 Beleg in den Papierkorb
+1898	{0}: 1 Beleg ablegen
+1899	„Jedes Mal fragen“: der Belegeingang sendet nicht an die KI – Belege warten im Transferordner auf Benennung von Hand
+1900	Mit ‚Jedes Mal fragen‘ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Belege lassen sich von Hand benennen.
+1901	„Jedes Mal fragen“: keine Anfrage an die KI
+1902	Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.
+1903	Die Kennung („Id“) fehlt oder ist ungültig.

@@ -209,9 +209,29 @@ namespace Aitri
                 string other = Path.GetFileNameWithoutExtension(file);
                 if (string.Equals(other, name, StringComparison.OrdinalIgnoreCase)
                     && !(oldName != null && string.Equals(other, oldName, StringComparison.OrdinalIgnoreCase)))
-                    return L.F("Es gibt schon einen Job „{0}“.", other);
+                {
+                    // eine Datei, die sich nicht laden lässt, belegt den Namen auch – sagen, welche (I2): man sieht sie sonst nirgends
+                    return Loadable(file)
+                        ? L.F("Es gibt schon einen Job „{0}“.", other)
+                        : L.F("Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.",
+                            name, Path.GetFileName(file));
+                }
             }
             return null;
+        }
+
+        /// <summary>Lässt sich die Job-Datei lesen und laden?</summary>
+        static bool Loadable(string file)
+        {
+            try
+            {
+                Read(file);
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException || e is NotSupportedException)
+            {
+                return false;
+            }
         }
 
         /// <summary>
@@ -393,12 +413,27 @@ namespace Aitri
 
         static string Ren() => @".aitri-ren-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
+        /// <summary>
+        /// Liest eine Job-Datei. Ohne gültige Kennung („Id“ fehlt, ist leer, keine GUID oder lauter Nullen) ist sie beschädigt (Minor 3:
+        /// sonst bekäme der Job bei jedem Lesen eine neue – Zustimmung und Vorautorisierung griffen nie, Speichern scheiterte):
+        /// <see cref="JsonException"/> mit übersetztem Grund.
+        /// </summary>
         static JobDefinition Read(string file)
         {
-            JobDefinition j = JsonSerializer.Deserialize<JobDefinition>(File.ReadAllText(file, Encoding.UTF8), Json)
-                ?? throw new JsonException(@"null");
+            string text = File.ReadAllText(file, Encoding.UTF8);
+            if (!HasId(text)) throw new JsonException(L.T("Die Kennung („Id“) fehlt oder ist ungültig."));
+            JobDefinition j = JsonSerializer.Deserialize<JobDefinition>(text, Json) ?? throw new JsonException(@"null");
             j.Normalize();
             return j;
+        }
+
+        /// <summary>Steht in der Datei eine gültige Kennung (eine GUID, nicht lauter Nullen)?</summary>
+        static bool HasId(string text)
+        {
+            using JsonDocument doc = JsonDocument.Parse(text);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty(@"Id", out JsonElement id) && id.ValueKind == JsonValueKind.String
+                && id.TryGetGuid(out Guid g) && g != Guid.Empty;
         }
 
         /// <summary>Die Job-Dateien (*.json direkt in Jobs), nach Namen sortiert; ohne Ordner keine.</summary>

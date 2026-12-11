@@ -169,7 +169,7 @@ namespace Aitri
                 string? failed = null;
                 run.Folders.Retitle(L.F("{0}: {1} Ordner angelegt", _job.Name, run.FoldersCreated));
                 run.Folders.Commit(m => failed = m);
-                run.Filing.Retitle(L.F("{0}: {1} Belege abgelegt", _job.Name, run.Filed));
+                run.Filing.Retitle(run.Filed == 1 ? L.F("{0}: 1 Beleg abgelegt", _job.Name) : L.F("{0}: {1} Belege abgelegt", _job.Name, run.Filed));
                 run.Filing.Commit(m => failed = m);
                 if (failed != null)
                 {
@@ -541,7 +541,7 @@ namespace Aitri
             }
             finally
             {
-                undo.Retitle(L.F("{0}: {1} Belege in den Papierkorb", _job.Name, recycled));
+                undo.Retitle(recycled == 1 ? L.F("{0}: 1 Beleg in den Papierkorb", _job.Name) : L.F("{0}: {1} Belege in den Papierkorb", _job.Name, recycled));
                 undo.Commit(m => problems.Add(m));
             }
             return problems;

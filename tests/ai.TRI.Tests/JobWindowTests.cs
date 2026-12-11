@@ -27,7 +27,8 @@ namespace Aitri.Tests
     [SupportedOSPlatform("windows")]
     public sealed class JobWindowTests : IDisposable
     {
-        const string AskEveryTimeText = "Mit ‚Jedes Mal fragen‘ kann dieser Job nicht ohne Fenster laufen – Zeitplan und automatisches Ablegen sind deshalb aus.";
+        // I3: sagt, dass der Belegeingang mit „Jedes Mal fragen“ nie sendet – auch nicht aus dem Fenster (nicht nur „nicht ohne Fenster“)
+        const string AskEveryTimeText = "Mit ‚Jedes Mal fragen‘ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Belege lassen sich von Hand benennen. Zeitplan und automatisches Ablegen sind aus.";
         const string AutoText = "Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.";
 
         readonly TestEnv _env = new();

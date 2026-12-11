@@ -348,6 +348,12 @@ namespace Aitri.Inbox
                 ShowStatus(L.T("„Neu vorschlagen“ braucht einen KI-Anbieter – ohne KI lassen sich die Belege von Hand benennen (F2) und ablegen."), error: true);
                 return;
             }
+            // „Jedes Mal fragen“: der Belegeingang sendet nie, auch nicht aus dem Fenster (I3) – gleich sagen, statt nach einem Hinweis zu fragen
+            if (_job.EffectiveRoute(ki.Settings) is { AskEveryTime: true })
+            {
+                ShowStatus(InboxRunner.AskEveryTimeText, error: true);
+                return;
+            }
             if (host.Proposer is not { } runner)
             {
                 ShowStatus(L.T("„Neu vorschlagen“ ist hier nicht möglich."), error: true);
@@ -398,7 +404,8 @@ namespace Aitri.Inbox
             if (_host is not { } host) return;
             if (_job == null)
             {
-                ShowStatus(InboxCommands.NoJobText, error: false);   // wie der Befehl der Palette: ein Hinweis, kein Fehler
+                // wie der Befehl der Palette: ein Hinweis, kein Fehler – außer eine Job-Datei ließ sich nicht laden (I2)
+                ShowStatus(InboxCommands.NoJobMessage(_jobProblems), error: _jobProblems.Count > 0);
                 return;
             }
             if (await SyncJobAsync() == null || _job == null) return;

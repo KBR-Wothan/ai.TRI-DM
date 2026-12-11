@@ -9,10 +9,16 @@ using Xunit;
 
 namespace Aitri.Core.Tests
 {
-    /// <summary>Job-Definitionen (Belegeingang), ihre Ablage unter &lt;Einstellungsort&gt;\Jobs, Vorautorisierung und Zustand.</summary>
+    /// <summary>
+    /// Job-Definitionen (Belegeingang), ihre Ablage unter &lt;Einstellungsort&gt;\Jobs, Vorautorisierung und Zustand. In der Sprach-Sammlung, weil
+    /// Gründe wörtlich verglichen werden.
+    /// </summary>
+    [Collection(LanguageCollection.Name)]
     public class JobStoreTests : IDisposable
     {
         readonly TempTree _t = new("aitri-jobs-");
+
+        public JobStoreTests() => L.Init("de");
 
         public void Dispose() => _t.Dispose();
 
@@ -334,6 +340,40 @@ namespace Aitri.Core.Tests
 
             Assert.Equal(before, files.Select(File.ReadAllText).ToArray());
             Assert.All(files, f => Assert.Equal(stamp, File.GetLastWriteTimeUtc(f)));
+        }
+
+        /// <summary>
+        /// Minor 3: Eine Job-Datei ohne gültige Kennung („Id“ fehlt, ist leer oder lauter Nullen) ist beschädigt – sonst bekäme der Job bei jedem
+        /// Lesen eine neue, seine Zustimmung griffe nie und Speichern scheiterte. Sie wird gemeldet (mit Grund), nie überschrieben. I2: Wer
+        /// einen Job unter ihrem Namen anlegen will, erfährt, welche Datei den Namen belegt.
+        /// </summary>
+        [Fact]
+        public void Store_JobFileWithoutValidId_Damaged_NameTakenSaysWhichFile()
+        {
+            var store = new JobStore(_t.Root);
+            store.Save(Inbox("Gut"), null);
+            var node = System.Text.Json.Nodes.JsonNode.Parse(Json(Inbox("x")))!.AsObject();
+            node.Remove("Id");
+            string noId = _t.File("Jobs/Ohne Id.json", node.ToJsonString());
+            node["Id"] = "";
+            string emptyId = _t.File("Jobs/Leere Id.json", node.ToJsonString());
+            node["Id"] = Guid.Empty.ToString();
+            string zeroId = _t.File("Jobs/Null Id.json", node.ToJsonString());
+            string[] before = [File.ReadAllText(noId), File.ReadAllText(emptyId), File.ReadAllText(zeroId)];
+
+            Assert.Equal("Gut", Assert.Single(store.All()).Name);
+            Assert.Equal(3, store.Problems.Count);
+            foreach (string file in new[] { "Ohne Id.json", "Leere Id.json", "Null Id.json" })
+                Assert.Contains(L.F("Die Job-Datei {0} ist beschädigt und wird nicht geladen: {1}", file, L.T("Die Kennung („Id“) fehlt oder ist ungültig.")), store.Problems);
+
+            string expected = L.F("Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.",
+                "ohne id", "Ohne Id.json");
+            Assert.Equal(expected, store.Validate(Inbox("ohne id"), null));
+            ArgumentException e = Assert.ThrowsAny<ArgumentException>(() => store.Save(Inbox("ohne id"), null));
+            Assert.Equal(expected, e.Message.Split(" (Parameter")[0]);
+            Assert.Throws<IOException>(() => store.Save(Inbox("Ohne Id"), "Ohne Id"));   // auch unter ihrem eigenen Namen nie überschrieben
+            Assert.Equal(L.F("Es gibt schon einen Job „{0}“.", "Gut"), store.Validate(Inbox("gut"), null));   // ein ladbarer Job: wie bisher
+            Assert.Equal(before, new[] { File.ReadAllText(noId), File.ReadAllText(emptyId), File.ReadAllText(zeroId) });
         }
 
         [Fact]

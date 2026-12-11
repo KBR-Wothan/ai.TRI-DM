@@ -386,7 +386,7 @@ namespace Aitri.Tests
             Ctrl(iw, Key.Enter, PhysicalKey.Enter);
             FilingJob? filing = null;
             Pump.Until(() => (filing = rt.Services.Queue!.Jobs.OfType<FilingJob>().FirstOrDefault()) != null);
-            Assert.Equal("Belege: 1 Belege ablegen", filing!.Title);
+            Assert.Equal("Belege: 1 Beleg ablegen", filing!.Title);
             Pump.Until(() => filing.IsFinished, 30000);
             Assert.Equal(JobState.Done, filing.State);
             string filed = Path.Combine(j.ArchiveRoot, Strom, StromName);
@@ -402,7 +402,7 @@ namespace Aitri.Tests
             w.Activate();
             w.GetVisualDescendants().OfType<Aitri.Controls.FileListControl>().First(c => c.IsEffectivelyVisible).Focus();
             Pump.Until(() => true);
-            Assert.Equal("Belege: 1 Belege abgelegt", act.Title);
+            Assert.Equal("Belege: 1 Beleg abgelegt", act.Title);
             Ctrl(w, Key.Z, PhysicalKey.Z);
             UndoConfirmDialog? dlg = null;
             Pump.Until(() => (dlg = Overlays(w).Current as UndoConfirmDialog) is { AcceptsInput: true });
@@ -970,6 +970,63 @@ namespace Aitri.Tests
             Press(iw, Key.F9, PhysicalKey.F9);
             Assert.Equal("Noch kein Belegeingang eingerichtet – mit „Belegeingang: neuer Job …“ anlegen.", iw.Status);
             Assert.False(iw.StatusText.Classes.Contains(RenameRowView.ErrorClass));
+            Assert.False(iw.JobProblemText.IsVisible);
+            iw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// I2: Eine Job-Datei, die sich nicht laden lässt, verschwindet nicht still – der Kopf des Belegeingangs nennt sie mit Grund (auch neben
+        /// anderen Jobs). Gibt es deshalb gar keinen Job, sagt die Liste das statt „Noch kein Belegeingang eingerichtet“, ebenso F9 (als Fehler).
+        /// </summary>
+        [AvaloniaFact]
+        public void DamagedJobFile_NamedInHeader_NotNoJob()
+        {
+            Directory.CreateDirectory(Path.Combine(_env.SettingsDir, JobStore.FolderName));
+            File.WriteAllText(Path.Combine(_env.SettingsDir, JobStore.FolderName, "Belege privat.json"), "{ von Hand kaputt");
+            var (w, _) = Open(new FakePlatform());
+            InboxWindow iw = Inbox(w);
+            Assert.Null(iw.Job);
+            Assert.True(iw.JobProblemText.IsVisible);
+            Assert.Contains("Belege privat.json", iw.JobProblemText.Text);
+            Assert.StartsWith("Kein Job des Belegeingangs geladen: ", iw.EmptyText.Text);
+            Assert.Contains("Belege privat.json", iw.EmptyText.Text);
+            Press(iw, Key.F9, PhysicalKey.F9);
+            Assert.StartsWith("Kein Job des Belegeingangs geladen: ", iw.Status);
+            Assert.True(iw.StatusText.Classes.Contains(RenameRowView.ErrorClass));
+            iw.Close();
+
+            // neben einem ladbaren Job: der Job wird gezeigt, der Kopf nennt die Datei trotzdem
+            SaveJob();
+            iw = Inbox(w);
+            Assert.Equal("Belege", iw.Job?.Name);
+            Assert.True(iw.JobProblemText.IsVisible);
+            Assert.Contains("Belege privat.json", iw.JobProblemText.Text);
+            iw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// I3: Mit „Jedes Mal fragen“ sagt Strg+R gleich, dass der Belegeingang nie an die KI sendet (auch nicht aus dem Fenster) und dass sich
+        /// Belege von Hand benennen lassen – kein Hinweis-Dialog, keine Rede von einer fehlenden Zustimmung.
+        /// </summary>
+        [AvaloniaFact]
+        public void Repropose_AskEveryTime_SaysNeverSends()
+        {
+            var platform = new FakePlatform();
+            KiSettings ki = SeedKi(platform);
+            ki.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude", AskEveryTime = true };
+            _env.Store.Save(KiSettings.FileName, ki);
+            InboxJob j = SaveJob();
+            Transfer(j, "Scan0001.pdf", null, null, TransferState.New);
+            var (w, _) = Open(platform);
+            InboxWindow iw = Inbox(w);
+            Select(iw, "Scan0001.pdf");
+
+            Ctrl(iw, Key.R, PhysicalKey.R);
+            Pump.Until(() => iw.Idle);
+            Assert.Equal(InboxRunner.AskEveryTimeText, iw.Status);
+            Assert.Empty(iw.OwnedWindows);
             iw.Close();
             w.Close();
         }
