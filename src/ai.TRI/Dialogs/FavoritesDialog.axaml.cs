@@ -15,9 +15,10 @@ namespace Aitri.Dialogs
     /// Favoriten bearbeiten (Strg+D): Liste mit Name, Pfad und Taste (1–9 = Alt+1 … Alt+9, je Taste höchstens ein Favorit).
     /// „Aktuellen Ordner hinzufügen“ (Alt+A), Entfernen (Alt+E oder Entf in der Liste), Reihenfolge mit Alt+↑/↓; eine Ziffer in der Liste
     /// vergibt die Taste (0 nimmt sie weg). Name, Pfad und Taste des gewählten Eintrags darunter. Enter = OK, Esc = Abbrechen.
-    /// Liefert die neue Liste (Einträge ohne Pfad entfallen) oder null.
+    /// Ohne Einträge steht ein Hinweis in der Liste. Überlagerung im Hauptfenster; <see cref="Overlay.Result"/> ist die neue Liste
+    /// (Einträge ohne Pfad entfallen) oder null.
     /// </summary>
-    public partial class FavoritesDialog : Window
+    public partial class FavoritesDialog : Overlay
     {
         readonly List<Favorite> _items = new();
         readonly List<TextBlock[]> _cells = new();
@@ -29,7 +30,6 @@ namespace Aitri.Dialogs
         public FavoritesDialog()
         {
             InitializeComponent();
-            Title = L.T("Favoriten");
             NameLabel.Target = NameBox;
             PathLabel.Target = PathBox;
             KeyLabel.Target = KeyBox;
@@ -44,8 +44,8 @@ namespace Aitri.Dialogs
             RemoveButton.Click += (_, _) => RemoveSelected();
             UpButton.Click += (_, _) => MoveSelected(-1);
             DownButton.Click += (_, _) => MoveSelected(1);
-            OkButton.Click += (_, _) => Close(Result());
-            CancelButton.Click += (_, _) => Close(null);
+            OkButton.Click += (_, _) => Close(Collect());
+            CancelButton.Click += (_, _) => Cancel();
             NameBox.PropertyChanged += (_, e) =>
             {
                 if (e.Property == TextBox.TextProperty) Edit(f => f with { Name = NameBox.Text ?? "" });
@@ -71,19 +71,23 @@ namespace Aitri.Dialogs
             _keyLabel = keyLabel;
             KeyBox.ItemsSource = new[] { "–" }.Concat(Enumerable.Range(1, 9).Select(keyLabel)).ToList();
             foreach (Favorite f in items) AddRow(f);
+            _initial = _items.ToArray();
             if (_items.Count > 0) List.SelectedIndex = 0;
             ShowSelected();
         }
 
+        /// <summary>Die Favoriten beim Öffnen: Vergleichsstand für ungespeicherte Änderungen (Ändern und Zurückändern zählt nicht).</summary>
+        Favorite[] _initial = Array.Empty<Favorite>();
+
+        /// <summary>Die Liste weicht vom Stand beim Öffnen ab.</summary>
+        protected override bool HasUnsavedChanges => !_items.SequenceEqual(_initial);
+
         /// <summary>Die Einträge, wie sie gerade im Dialog stehen (für Tests).</summary>
         internal IReadOnlyList<Favorite> Entries => _items.ToList();
 
-        /// <summary>Zeigt den Dialog über <paramref name="owner"/>; liefert die neue Liste (OK) oder null (Abbrechen).</summary>
-        public Task<List<Favorite>?> ShowAsync(Window owner) => ShowDialog<List<Favorite>?>(owner);
-
-        protected override void OnOpened(EventArgs e)
+        /// <summary>Mit Einträgen: Fokus auf die Liste, sonst auf „Aktuellen Ordner hinzufügen“.</summary>
+        public override void FocusInitial()
         {
-            base.OnOpened(e);
             if (_items.Count > 0) FocusList();
             else AddButton.Focus(NavigationMethod.Tab);
         }
@@ -155,7 +159,7 @@ namespace Aitri.Dialogs
         }
 
         /// <summary>OK: Einträge ohne Pfad entfallen, ein leerer Name wird zum Ordnernamen; "D:Daten" wird zu "D:\Daten" (wie in der Pfadleiste).</summary>
-        List<Favorite> Result()
+        List<Favorite> Collect()
             => _items.Where(f => !string.IsNullOrWhiteSpace(f.Path))
                 .Select(f =>
                 {
@@ -169,6 +173,7 @@ namespace Aitri.Dialogs
         void AddRow(Favorite f)
         {
             _items.Add(f);
+            EmptyHint.IsVisible = false;
             var cells = new[] { new TextBlock(), new TextBlock(), new TextBlock() };
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("180,*,80") };
             for (int c = 0; c < cells.Length; c++)
@@ -197,6 +202,7 @@ namespace Aitri.Dialogs
         {
             int i = List.SelectedIndex;
             bool any = i >= 0 && i < _items.Count;
+            EmptyHint.IsVisible = _items.Count == 0;
             _updating = true;
             try
             {
@@ -228,8 +234,8 @@ namespace Aitri.Dialogs
         {
             if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
             {
-                if (FocusManager?.GetFocusedElement() is Button or ComboBox { IsDropDownOpen: true }) return;
-                Close(Result());
+                if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Button or ComboBox { IsDropDownOpen: true }) return;
+                Close(Collect());
                 e.Handled = true;
                 return;
             }

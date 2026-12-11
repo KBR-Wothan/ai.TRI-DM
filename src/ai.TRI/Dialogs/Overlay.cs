@@ -61,8 +61,10 @@ namespace Aitri.Dialogs
             }, RoutingStrategies.Tunnel);
             AddHandler(KeyDownEvent, (_, e) =>
             {
-                if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
-                RequestCancel();
+                if (e.Handled || e.Key != Key.Escape) return;
+                // Esc mit Umschalt-, Strg- oder Alt-Taste ist kein Abbrechen: verschluckt, ohne etwas zu tun – sonst klickte der
+                // Wurzel-Handler eines Abbrechen-Knopfs (IsCancel) an RequestCancel (CanCancel, Sperre, Änderungen) vorbei
+                if (e.KeyModifiers == KeyModifiers.None) RequestCancel();
                 e.Handled = true;
             }, RoutingStrategies.Bubble);
             // Enter auf einem Kästchen: Standardknopf (wie überall Enter), nicht das Kästchen umschalten
@@ -113,6 +115,46 @@ namespace Aitri.Dialogs
         {
             if (CanCancel && AcceptsInput) Cancel();
         }
+
+        /// <summary>
+        /// Der Nutzer hat neben die Überlagerung geklickt (oder ihr Fenster über die Titelleiste geschlossen): ohne ungespeicherte Änderungen
+        /// wie <see cref="RequestCancel"/>; mit ihnen bleibt sie offen und <paramref name="notify"/> (sowie <see cref="ShowUnsavedHint"/>) sagt,
+        /// wie es weitergeht – Esc und „Abbrechen“ verwerfen weiter ohne Rückfrage. Liefert true, wenn sie offen bleibt.
+        /// </summary>
+        internal bool DismissByPointer(Action<string>? notify)
+        {
+            if (IsClosed) return false;
+            if (!AcceptsInput || !CanCancel || KeepsUnsavedChanges(notify)) return true;
+            Cancel();
+            return false;
+        }
+
+        /// <summary>
+        /// Die eine Sperre „ungespeicherte Änderungen“ für Klick daneben (<see cref="DismissByPointer"/>) und das Schließen des eigenen Fensters
+        /// über die Titelleiste (<see cref="OverlayWindow"/>): true, solange die offene Überlagerung Änderungen hat, die ein Schließen verwürfe –
+        /// dann bleibt sie offen; den Hinweis (<paramref name="notify"/>, <see cref="ShowUnsavedHint"/>) gibt es nur, wenn der Nutzer jetzt
+        /// abbrechen dürfte (Sperre nach dem Erscheinen vorbei, nicht beschäftigt).
+        /// </summary>
+        internal bool KeepsUnsavedChanges(Action<string>? notify)
+        {
+            if (IsClosed || !HasUnsavedChanges) return false;
+            if (AcceptsInput && CanCancel)
+            {
+                string text = L.T("Ungespeicherte Änderungen – Esc verwirft sie.");
+                notify?.Invoke(text);
+                ShowUnsavedHint(text);
+            }
+            return true;
+        }
+
+        /// <summary>Hat die Überlagerung Änderungen gesammelt, die erst „OK“ übernimmt? Dann verwirft ein Klick daneben sie nicht.</summary>
+        protected virtual bool HasUnsavedChanges => false;
+
+        /// <summary>Für Tests: <see cref="HasUnsavedChanges"/>.</summary>
+        internal bool HasUnsaved => HasUnsavedChanges;
+
+        /// <summary>Zeigt den Hinweis zu ungespeicherten Änderungen in der Überlagerung selbst (z. B. in einem eigenen Fenster ohne Meldungszeile).</summary>
+        protected virtual void ShowUnsavedHint(string text) { }
 
         /// <summary>Eine neue Überlagerung nimmt den Platz ein.</summary>
         internal void Displace()

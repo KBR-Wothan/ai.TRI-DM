@@ -68,6 +68,7 @@ namespace Aitri.Dialogs
                 MessageBlock.Text = L.T("In den Papierkorb verschieben?");
                 DeleteButtonCtl.Content = L.T("In den _Papierkorb");
                 DeleteButtonCtl.IsDefault = true;
+                DeleteButtonCtl.Classes.Add("accent");   // Hauptknopf (der Papierkorb lässt sich zurückholen)
                 CancelButtonCtl.Content = L.T("Abbrechen");
                 DontAsk.IsVisible = true;
                 _initial = DeleteButtonCtl;

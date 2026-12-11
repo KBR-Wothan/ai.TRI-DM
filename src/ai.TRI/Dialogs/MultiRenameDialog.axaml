@@ -80,9 +80,9 @@
             <TextBox x:Name="TemplateNameInput" Grid.Column="2" AutomationProperties.Name="{l:Tr 'Name der Vorlage'}"
                      PlaceholderText="{l:Tr 'Name der Vorlage'}" />
             <StackPanel x:Name="TemplateButtons" Grid.Column="3" Orientation="Horizontal" Spacing="6">
-              <Button x:Name="LoadButton" Content="{l:Tr 'Laden'}" />
-              <Button x:Name="SaveButton" Content="{l:Tr 'Speichern'}" />
-              <Button x:Name="DeleteButton" Content="{l:Tr 'Löschen'}" />
+              <Button x:Name="LoadButton" Content="{l:Tr '_Laden'}" />
+              <Button x:Name="SaveButton" Content="{l:Tr 'S_peichern'}" />
+              <Button x:Name="DeleteButton" Content="{l:Tr 'Lös_chen'}" />
             </StackPanel>
           </Grid>
         </StackPanel>
@@ -103,7 +103,7 @@
             <Button x:Name="SenderListButton" IsEnabled="False" Content="{l:Tr 'Ab_senderliste …'}" />
             <Button x:Name="FetchButton" IsEnabled="False" Content="{l:Tr 'Vorschläge _holen'}"
                     ToolTip.Tip="{l:Tr 'Liest jede Datei im Hintergrund und fragt die KI je Datei nach einem Namen – nacheinander; Esc hält an, erhaltene Vorschläge bleiben'}" />
-            <Button x:Name="StopButton" IsVisible="False" Content="{l:Tr 'Holen anhalten'}" />
+            <Button x:Name="StopButton" IsVisible="False" Content="{l:Tr 'Holen _anhalten'}" />
             <TextBlock x:Name="FetchProgress" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" />
           </StackPanel>
           <TextBlock x:Name="ContentNote" IsVisible="False" TextWrapping="Wrap" />
@@ -124,10 +124,10 @@
         <TextBlock x:Name="StatusBlock" TextWrapping="Wrap" MinHeight="18" />
         <TextBlock x:Name="RuleNote" IsVisible="False" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-          <Button x:Name="DeriveButton" IsVisible="False" IsEnabled="False" Margin="0,0,16,0" Content="{l:Tr 'Regel ab_leiten (KI)'}"
+          <Button x:Name="DeriveButton" IsVisible="False" IsEnabled="False" Margin="0,0,16,0" Content="{l:Tr '_Regel ableiten (KI)'}"
                   ToolTip.Tip="{l:Tr 'Aus mindestens 2 von Hand geänderten Zeilen (F2) die Regel ableiten – sie wird nur übernommen, wenn sie alle Beispiele nachbildet'}" />
-          <Button x:Name="ExecuteButton" MinWidth="130" IsDefault="True" Content="{l:Tr 'Umbenennen'}" />
-          <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+          <Button x:Name="ExecuteButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Umbenennen'}" />
+          <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
         </StackPanel>
         <TextBlock x:Name="HelpText" Classes="muted" FontSize="12" TextWrapping="Wrap"
                    Text="{l:Tr 'Eingabe: umbenennen · F2: neuen Namen der Zeile von Hand ändern (leer = zurück zur Vorlage) · Alt+Buchstabe: Baustein einfügen · Esc: abbrechen'}" />

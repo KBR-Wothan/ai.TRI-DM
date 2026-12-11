@@ -30,6 +30,12 @@ namespace Aitri.Dialogs
             overlay.VerticalAlignment = VerticalAlignment.Stretch;
             Content = overlay;
             Opened += (_, _) => overlay.FocusInitial();
+            // Titelleiste mit ungespeicherten Änderungen: bleibt offen, der Hinweis sagt wie weiter (Esc/„Abbrechen“ verwerfen bewusst);
+            // ohne Änderungen schließt das Fenster immer (Closed bricht die Überlagerung dann ab)
+            Closing += (_, e) =>
+            {
+                if (e.CloseReason == WindowCloseReason.WindowClosing && overlay.KeepsUnsavedChanges(null)) e.Cancel = true;
+            };
             Closed += (_, _) => overlay.Cancel();   // über die Titelleiste geschlossen: abgebrochen (hat sie schon ein Ergebnis, bleibt es)
             _ = CloseWhenDoneAsync();
         }

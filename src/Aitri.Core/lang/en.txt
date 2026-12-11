@@ -164,7 +164,6 @@
 366	Network drives
 367	(no drives)
 368	Favorites
-372	No folders visited yet
 373	No matches
 375	The favorites could not be saved: {0}
 376	Mark by pattern
@@ -175,12 +174,10 @@
 384	Choose drive
 385	_Add current folder
 386	_Remove
-387	Move _up
 388	Move _down
 389	_Name:
 390	_Path:
 391	_Key:
-392	OK
 393	Pattern
 394	Separate several patterns with ;, e.g. *.pdf;*.docx. Enter: apply · Esc: cancel
 395	Type parts of the folder name …
@@ -229,20 +226,15 @@
 457	Target:
 458	Overwriting cannot be undone.
 459	For _all remaining in this job
-460	_Rename
-461	_Overwrite
 462	Only if _newer
 463	_Skip
 464	Enter: skip · Esc: answer later (the job waits, see the job list)
 465	Target folder
-466	_Checksum
+466	Chec_ksum
 467	Compare source and copy after copying (slower)
 468	Keep _times
 469	Keep _attributes
 470	Overwrite only _newer
-471	Add to _queue
-472	_Start now (parallel)
-473	Enter: add to queue · Alt+S: start now in parallel · ↓/Tab: folder suggestions · Esc: cancel
 474	_Don't ask again
 475	_Retry
 476	Skip _all
@@ -304,11 +296,11 @@
 558	Th_eme
 559	List _font
 560	List font si_ze
-561	Compact _rows
+561	Compact ro_ws
 562	Language
 563	Interface _language
 564	Show _hidden files
-565	As_k before moving to the Recycle Bin
+565	A_sk before moving to the Recycle Bin
 566	Defaults for copying and moving
 567	Storage location
 568	Settings folder
@@ -425,16 +417,13 @@
 715	Search
 716	Replace with:
 717	Replace with
-718	_Regular expression
+718	Regular e_xpression
 719	_Match case
 720	Letter case:
 721	Letter case
 722	Template:
 723	Saved templates
 724	Template name
-725	Load
-726	Save
-727	Delete
 729	State
 730	Preview
 731	Enter: rename · F2: change the row’s new name by hand (empty = back to the template) · Alt+letter: insert token · Esc: cancel
@@ -476,7 +465,6 @@
 798	Viewers per file type (F3)
 799	Add _viewer
 800	Editors per file type (F4)
-801	Add e_ditor
 802	Separate extensions with ; (e.g. jpg;png). In the arguments, %1 stands for the file; without %1 the file is appended. Without a matching rule: built-in viewer, or editing with the system's program.
 803	File content
 804	_Find:
@@ -586,13 +574,11 @@
 916	_Remove key
 917	Test _connection
 918	The key is stored only in protected form for this user and is never shown again. Leave empty to keep the stored one.
-919	Apply
 920	AI
 921	The settings folder is not writable: the AI settings can only be viewed, and keys are not saved.
 922	No provider set up yet – without a provider, all AI functions stay hidden.
 923	Add _provider …
 924	Ed_it provider …
-925	Remove provider
 926	Functions with AI: provider, model, ask every time
 927	_Monthly limit (USD)
 928	no limit
@@ -658,7 +644,6 @@
 989	Descri_be (AI)
 990	Description of the search pattern
 991	What should be found? e.g. date at the start of the name – Enter: create pattern
-992	Derive ru_le (AI)
 993	Derive the rule from at least 2 rows changed by hand (F2) – it is only applied if it reproduces all examples
 994	Description
 995	Which files? e.g. all invoices from 2024 – Enter: create pattern
@@ -741,7 +726,6 @@
 1087	_Change
 1088	_Delete
 1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
-1090	Stop fetching
 1091	Page images are not possible: the PDF library PDFium is missing.
 1092	Sender list saved – the naming template was not, it is invalid: {0}
 1093	Applies to this run: {0} files, one request per file.
@@ -838,3 +822,44 @@
 1197	Menu key
 1199	The entry is no longer there.
 1200	The tab is no longer active.
+1202	Clear filter (Esc)
+1204	Accent colour with check mark
+1205	Red with check mark
+1206	Markin_g
+1208	_Move
+1209	_Copy
+1210	Move adds the job to the queue; Start now runs it right away, in parallel with others.
+1211	Copy adds the job to the queue; Start now runs it right away, in parallel with others.
+1212	_Close
+1213	_Rename
+1214	_Overwrite
+1215	_Start now
+1216	Enter: confirm · Alt+S: start now · ↓/Tab: folder suggestions · Esc: cancel
+1217	L_oad
+1218	Sa_ve
+1219	De_lete
+1220	Stop _fetching
+1221	Derive r_ule (AI)
+1222	_OK
+1227	No favorites yet. “Add current folder” adds the current folder.
+1228	Key _bindings …
+1229	Col_umns …
+1230	Fav_orites …
+1231	Keep _attributes
+1232	Move _up
+1233	empty
+1234	This folder is empty – {0} creates a folder.
+1235	This folder is empty.
+1236	Only hidden entries here – {0} shows them.
+1237	Only hidden entries here.
+1238	No entry matches the filter – Esc clears it.
+1239	No folders visited yet. Recently visited folders and favorites appear here (edit favorites: {0}).
+1240	No folders visited yet. Recently visited folders and favorites appear here.
+1241	{0} of {1} visible
+1242	_Apply
+1243	Customize
+1244	Add e_ditor
+1245	_Remove provider
+1246	_Close
+1247	Unsaved changes – Esc discards them.
+1248	Filter

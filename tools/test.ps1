@@ -5,7 +5,7 @@ param([string]$Filter = '')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$dst = Join-Path $env:LOCALAPPDATA 'Temp\aitri-build'
+$dst = if ($env:AITRI_BUILD_DIR) { $env:AITRI_BUILD_DIR } else { Join-Path $env:LOCALAPPDATA 'Temp\aitri-build' }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
 # assets\logo: Programmsymbol und Titelleistenzeichen, im csproj von dort verlinkt
