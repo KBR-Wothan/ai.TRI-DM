@@ -88,6 +88,11 @@ namespace Aitri.Tests
         /// <summary>Gesetzt: Pfade, für die Enumerate und Stat sofort „Netzwerkpfad nicht erreichbar“ melden (statt am echten Netz zu warten).</summary>
         public Func<string, bool>? Unreachable { get; set; }
 
+        /// <summary>Gesetzt (mit <see cref="EnumerateGate"/>): Enumerate dieser Ordner wartet auf das Gate – abbrechbar über den Token, wie ein langsames Netzlaufwerk.</summary>
+        public Func<string, bool>? EnumerateGated { get; set; }
+
+        public ManualResetEventSlim? EnumerateGate { get; set; }
+
         void ThrowIfUnreachable(string path)
         {
             if (Unreachable?.Invoke(path) == true) throw new FsException(FsError.NetworkUnreachable, path, "Netzwerkpfad nicht erreichbar (Test): " + path);
@@ -107,6 +112,7 @@ namespace Aitri.Tests
             {
                 owner.NoteUiThread("Enumerate", dir);
                 owner.ThrowIfUnreachable(dir);
+                if (owner.EnumerateGated?.Invoke(dir) == true) owner.EnumerateGate?.Wait(ct);
                 return Checked(inner.Enumerate(dir, ct), dir);
             }
 

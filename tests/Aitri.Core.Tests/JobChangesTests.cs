@@ -108,6 +108,12 @@ namespace Aitri.Core.Tests
             InboxJob excluded = Copy(before);
             excluded.Excluded.Add("_Bilder");
             Assert.True(JobChanges.NeedsReindex(before, excluded, names));
+
+            // ausgeschlossene Ordner werden mit dem Vergleich des Dateisystems verglichen (M10)
+            InboxJob lower = Copy(excluded);
+            lower.Excluded[0] = "_bilder";
+            Assert.False(JobChanges.NeedsReindex(excluded, lower, StringComparer.OrdinalIgnoreCase));
+            Assert.True(JobChanges.NeedsReindex(excluded, lower, StringComparer.Ordinal));
         }
 
         /// <summary>„Liegen lassen“ vermerkt den bisherigen Ordner seiner Rolle; ist dort schon ein anderer vermerkt, geht nur „verschieben“.</summary>
@@ -176,6 +182,65 @@ namespace Aitri.Core.Tests
             takenKeep.InputDir = @"D:\Neu";
             Assert.Null(JobChanges.Decide(taken, takenKeep, input, move: false, names));
             Assert.Equal(@"D:\GanzAlt", takenKeep.Legacy.Input);
+            Assert.Equal(L.T("Für diese Rolle ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden."),
+                JobChanges.KeepProblem(taken, takenKeep, input, names));
+            Assert.Null(JobChanges.KeepProblem(before, Copy(after), input, names));
+        }
+
+        /// <summary>
+        /// M6: Der neue Eingang liegt in einem Unterordner des bisherigen. Mit dem bisherigen Eingang als Vermerk lägen die neuen
+        /// Vorgabe-Unterordner (Transfer, Fehler, Originale) in ihm – der Job wäre ungültig. Liegen lassen geht dann nicht (Grund vorab, vor der
+        /// Frage), verschoben wird ohne Vermerk; der Job bleibt gültig.
+        /// </summary>
+        [Fact]
+        public void Decide_NestedNewInput_KeepNotPossible_MoveWithoutLegacy()
+        {
+            StringComparer names = StringComparer.OrdinalIgnoreCase;
+            InboxJob before = Job();
+            InboxJob after = Copy(before);
+            after.InputDir = @"D:\Scan\Neu";
+            JobChange input = Assert.Single(JobChanges.Describe(before, after, Fs(), new KiSettings()), c => c.OldDir == @"D:\Scan");
+            Assert.Null(JobChanges.Validate(after, names));
+
+            string? why = JobChanges.KeepProblem(before, after, input, names);
+            Assert.NotNull(why);
+            Assert.StartsWith(L.F("Die Ordner des Jobs widersprechen sich: {0}", "").TrimEnd(), why);
+            Assert.Null(after.Legacy.Input);   // nur geprüft, nichts vermerkt
+
+            Assert.Null(JobChanges.Decide(before, after, input, move: false, names));
+            Assert.Null(after.Legacy.Input);
+            Assert.Equal(input.Message + " " + L.F("Die Dateien werden nach „{0}“ verschoben.", @"D:\Scan\Neu"), JobChanges.Decide(before, after, input, move: true, names));
+            Assert.Null(after.Legacy.Input);
+            Assert.Null(JobChanges.Validate(after, names));
+        }
+
+        /// <summary>
+        /// M5: „Erlaubnis entziehen“ an einer Stelle im Kern – Vorautorisierung weg, Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen
+        /// aus; Minuten und Uhrzeit des Zeitplans bleiben (wieder einschalten ohne neu eintippen). Liefert, ob sich etwas geändert hat.
+        /// </summary>
+        [Fact]
+        public void WithdrawPreauth_ClearsPreauthAndUnattendedSwitches()
+        {
+            InboxJob j = Job();
+            j.Schedule = new Schedule(ScheduleKind.DailyAt, 45, new TimeOnly(7, 30));
+            j.RunOnAppStart = true;
+            j.Filing = FilingMode.AutoSafe;
+            j.Preauth = new JobPreauth { ProviderId = "claude", Scheduled = true, AutoChanges = true };
+            Assert.True(j.WithdrawPreauth());
+            Assert.Null(j.Preauth);
+            Assert.Equal(new Schedule(ScheduleKind.Off, 45, new TimeOnly(7, 30)), j.Schedule);
+            Assert.False(j.RunOnAppStart);
+            Assert.Equal(FilingMode.ProposalList, j.Filing);
+            Assert.False(j.WithdrawPreauth());   // nichts mehr zu tun
+
+            // nur die Schalter (ohne die Vorautorisierung), z. B. bei „Jedes Mal fragen“
+            InboxJob k = Job();
+            k.Filing = FilingMode.AutoSafe;
+            k.Preauth = new JobPreauth { ProviderId = "claude" };
+            Assert.True(k.SwitchUnattendedOff());
+            Assert.NotNull(k.Preauth);
+            Assert.Equal(FilingMode.ProposalList, k.Filing);
+            Assert.False(k.SwitchUnattendedOff());
         }
 
         [Fact]
