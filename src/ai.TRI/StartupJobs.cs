@@ -122,9 +122,7 @@ namespace Aitri
                 return;
             }
             if (due.Count == 0) return;
-            string question = due.Count == 1
-                ? L.F("1 Original älter als {0} Tage endgültig löschen?", job.KeepDays)
-                : L.F("{0} Originale älter als {1} Tage endgültig löschen?", due.Count, job.KeepDays);
+            string question = ExpiredOriginals.Question(due.Count, job.KeepDays);
             // jeder Ordner, aus dem gelöscht würde (der jetzige und ein bisheriger Originale-Ordner), mit seiner Zahl: bestätigt wird genau das
             IEnumerable<string> folders = due.GroupBy(p => FsPath.Normalize(FsPath.Parent(p) ?? p), _fs.NameComparer)
                 .Select(g => L.F("Ordner ohne Papierkorb: {0} ({1})", g.Key, g.Count()));

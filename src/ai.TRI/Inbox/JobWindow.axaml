@@ -5,6 +5,10 @@
            x:Class="Aitri.Inbox.JobWindow"
            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,16" Width="760"
            AutomationProperties.Name="{l:Tr 'Job des Belegeingangs'}">
+  <d:Overlay.Resources>
+    <!-- Breite der Beschriftungsspalte – die eine Stelle für alle Zeilen (auch die Einrückung von Bausteinen und Beispiel) -->
+    <GridLength x:Key="LabelColumn">224</GridLength>
+  </d:Overlay.Resources>
   <d:Overlay.Styles>
     <Style Selector="TextBlock.group">
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -34,14 +38,16 @@
         <StackPanel Margin="0,0,12,0" Spacing="4">
           <TextBlock x:Name="ReadOnlyHint" Classes="error" TextWrapping="Wrap" IsVisible="False"
                      Text="{l:Tr 'Der Einstellungsort ist nicht beschreibbar: der Job lässt sich nur ansehen.'}" />
-          <Grid ColumnDefinitions="224,*">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="NameLabel" Content="{l:Tr '_Name'}" />
             <TextBox x:Name="NameBox" Grid.Column="1" PlaceholderText="{l:Tr 'z. B. Belegeingang privat'}" />
           </Grid>
 
           <!-- Ordner: eintippen oder über „…“ wählen -->
           <TextBlock Classes="group" Text="{l:Tr 'Ordner'}" />
-          <Grid ColumnDefinitions="224,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="6">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <Label x:Name="InputLabel" Content="{l:Tr '_Eingangsordner'}" />
             <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="{l:Tr 'dorthin scannt der Scanner'}" />
             <Button x:Name="InputPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Eingangsordner wählen'}" />
@@ -60,12 +66,14 @@
             <NumericUpDown x:Name="KeepDaysBox" Minimum="1" Maximum="3650" Width="130" AutomationProperties.Name="{l:Tr 'Originale aufheben, Tage'}" />
             <TextBlock Classes="label" Text="{l:Tr 'Tage, danach in den Papierkorb'}" />
           </StackPanel>
-          <Grid ColumnDefinitions="224,*,Auto" ColumnSpacing="6">
+          <Grid ColumnSpacing="6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <TextBlock Classes="label" Text="{l:Tr 'Ordner der Originale'}" />
             <TextBox x:Name="OriginalsBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Ordner der Originale'}" />
             <Button x:Name="OriginalsPick" Grid.Column="2" Content="…" AutomationProperties.Name="{l:Tr 'Ordner der Originale wählen'}" />
           </Grid>
-          <Grid ColumnDefinitions="224,*">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <TextBlock Classes="label" VerticalAlignment="Top" Margin="0,6,0,0" Text="{l:Tr 'Ausgeschlossene Archivordner'}" />
             <TextBox x:Name="ExcludedBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="NoWrap" Height="56"
                      PlaceholderText="{l:Tr 'je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder'}"
@@ -74,7 +82,8 @@
 
           <!-- Zeitplan: Einschalten verlangt die Vorautorisierung; mit „Jedes Mal fragen“ gesperrt -->
           <TextBlock Classes="group" Text="{l:Tr 'Zeitplan'}" />
-          <Grid ColumnDefinitions="224,*">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="ScheduleLabel" Content="{l:Tr '_Zeitplan'}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
               <ComboBox x:Name="ScheduleBox" Width="200" />
@@ -88,7 +97,8 @@
           <TextBlock x:Name="AskEveryTimeHint" TextWrapping="Wrap" IsVisible="False" />
 
           <TextBlock Classes="group" Text="{l:Tr 'Texterkennung'}" />
-          <Grid ColumnDefinitions="224,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="OcrLanguagesLabel" Content="{l:Tr 'Spra_chen der Texterkennung'}" />
             <TextBox x:Name="OcrLanguagesBox" Grid.Column="1" HorizontalAlignment="Left" Width="200" ToolTip.Tip="{l:Tr 'Sprachen von Tesseract, mit + verbunden, z. B. deu+eng'}" />
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Auflösung (dpi)'}" />
@@ -99,19 +109,25 @@
 
           <!-- Benennung: Vorlage mit Bausteinknöpfen und Live-Beispiel aus den ersten Archivnamen -->
           <TextBlock Classes="group" Text="{l:Tr 'Benennung'}" />
-          <Grid ColumnDefinitions="224,*">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="TemplateLabel" Content="{l:Tr '_Vorlage der Benennung'}" />
             <TextBox x:Name="TemplateBox" Grid.Column="1" />
+            <!-- unter der Vorlage, eingerückt wie die Felder: Bausteine, Fehler der Vorlage, Live-Beispiel -->
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+              <WrapPanel x:Name="TokenPanel" />
+              <TextBlock x:Name="TemplateProblem" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+              <TextBlock x:Name="TemplateExample" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
           </Grid>
-          <WrapPanel x:Name="TokenPanel" Margin="224,0,0,0" />
-          <TextBlock x:Name="TemplateProblem" Classes="error" Margin="224,0,0,0" TextWrapping="Wrap" IsVisible="False" />
-          <TextBlock x:Name="TemplateExample" Classes="muted" Margin="224,0,0,0" TextWrapping="Wrap" />
-          <Grid ColumnDefinitions="224,*">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="HintsLabel" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Hinweise für die KI'}" />
             <TextBox x:Name="HintsBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
                      PlaceholderText="{l:Tr 'z. B. Personenkürzel: MM = Max Mustermann'}" />
           </Grid>
-          <Grid ColumnDefinitions="224,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <TextBlock Classes="label" Text="{l:Tr 'Höchstlänge Name (ohne Endung)'}" />
             <NumericUpDown x:Name="MaxNameBox" Grid.Column="1" Minimum="16" Maximum="251" AutomationProperties.Name="{l:Tr 'Höchstlänge Name'}" />
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Höchstlänge ganzer Zielpfad'}" />
@@ -120,7 +136,8 @@
 
           <!-- KI: Anbieter und Modell, was die KI bekommt; „Was gesendet wird“ immer sichtbar -->
           <TextBlock Classes="group" Text="{l:Tr 'KI'}" />
-          <Grid ColumnDefinitions="224,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="ProviderLabel" Content="{l:Tr 'KI-Anbiete_r'}" />
             <ComboBox x:Name="ProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" />
             <Label x:Name="ModelLabel" Grid.Row="1" Content="{l:Tr '_Modell'}" />
@@ -142,7 +159,8 @@
 
           <!-- Ablegen und Erlaubnis (Vorautorisierung) -->
           <TextBlock Classes="group" Text="{l:Tr 'Ablegen und Erlaubnis'}" />
-          <Grid ColumnDefinitions="224,*">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="FilingLabel" Content="{l:Tr 'Ab_legen'}" />
             <ComboBox x:Name="FilingBox" Grid.Column="1" HorizontalAlignment="Stretch" />
           </Grid>
@@ -151,7 +169,8 @@
                   ToolTip.Tip="{l:Tr 'Vorautorisierung weg: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus – ohne Fenster wird nichts gesendet'}" />
 
           <TextBlock Classes="group" Text="{l:Tr 'Grenzen'}" />
-          <Grid ColumnDefinitions="224,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <TextBlock Classes="label" Text="{l:Tr 'PDF höchstens (MB)'}" />
             <NumericUpDown x:Name="MaxMbBox" Grid.Column="1" Minimum="1" Maximum="10000" AutomationProperties.Name="{l:Tr 'PDF höchstens (MB)'}" />
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'PDF höchstens (Seiten)'}" />
@@ -161,7 +180,8 @@
           </Grid>
 
           <TextBlock Classes="group" Text="{l:Tr 'Absenderliste und Gelerntes'}" />
-          <Grid ColumnDefinitions="224,*">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="SendersOfLabel" Content="{l:Tr '_Welche Absenderliste'}" />
             <ComboBox x:Name="SendersOfBox" Grid.Column="1" HorizontalAlignment="Stretch" />
           </Grid>

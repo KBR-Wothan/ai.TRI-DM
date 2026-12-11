@@ -175,8 +175,9 @@ Jeweils in den Eingang legen und „Jetzt abarbeiten“:
 - [ ] **Archiv auf dem eigenen NAS**, Transfer lokal: Ablegen kopiert, prüft und löscht erst dann die Quelle; keine Teildatei bleibt
       liegen; Abbruch mitten im Kopieren (Netzkabel ziehen) lässt den Beleg im Transfer.
 - [ ] Originale auf einem Laufwerk **ohne Papierkorb**, Liegezeit 1 Tag: nach Ablauf löscht kein Lauf; beim nächsten Öffnen von ai.TRI
-      kommt „… Originale älter als 1 Tage endgültig löschen?“ (Standard Nein). Die Liegezeit zählt ab dem Eingang in „Originale“
-      (`Originale.json`), nicht nach der Änderungszeit der Datei.
+      kommt „… Originale älter als 1 Tag endgültig löschen?“ (bei einem einzigen „1 Original älter als 1 Tag …“; Standard Nein). Die
+      Liegezeit zählt ab dem Eingang in „Originale“ (`Originale.json`), nicht nach der Änderungszeit der Datei. Mit Papierkorb nennt das
+      Protokoll beim Original „älter als 1 Tag“.
 - [ ] **OneDrive-Platzhalter am Ziel:** im Archiv (OneDrive) eine Datei „nur online“ mit demselben Namen wie ein Vorschlag → abgelegt
       als ` (2)`, die Platzhalterdatei wurde **nicht** heruntergeladen (Symbol bleibt „nur online“).
 
