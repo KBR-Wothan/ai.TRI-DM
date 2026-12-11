@@ -914,7 +914,7 @@ namespace Aitri.Tests
             string[] rename =
             {
                 "_Name [N]", "_Teilname [N1-3]", "_Endung [E]", "_Zähler [C]", "_Datum [D]", "Ze_it [T]", "Regulärer _Ausdruck", "_Groß/Klein beachten",
-                "_Beschreiben (KI)", "Regel ab_leiten (KI)", "_Vorlage", "Aus dem Inhalt (_KI)", "Ab_senderliste …", "Vorschläge _holen",
+                "_Beschreiben (KI)", "_Regel ableiten (KI)", "_Vorlage", "Aus dem Inhalt (_KI)", "Ab_senderliste …", "Vorschläge _holen",
             };
             string[] senders = { "_Hinzufügen", "Ä_ndern", "_Löschen", "_Importieren …", "_Exportieren …" };
             foreach (string lang in new[] { "de", "en" })
