@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Xunit;
 
@@ -230,6 +231,33 @@ namespace Aitri.Tests
             Pump.Until(() => Application.Current.RequestedThemeVariant == ThemeVariant.Default);
             Pump.Until(() => Saved(env).Theme == ThemeMode.System);
             w.Close();
+        }
+
+        /// <summary>Im Einstellungsfenster hat jede Zugriffstaste genau eine Bedeutung (deutsch und englisch; auch die Gruppe KI und die Knöpfe zum Hinzufügen).</summary>
+        [AvaloniaTheory]
+        [InlineData("de")]
+        [InlineData("en")]
+        public void Settings_AccessKeys_Unique(string lang)
+        {
+            L.Init(lang);
+            try
+            {
+                var s = new SettingsWindow();
+                var keys = new List<(char Key, string Text)>();
+                foreach (Control c in s.GetLogicalDescendants().OfType<Control>())
+                {
+                    string? text = c switch { Label l => l.Content as string, ContentControl cc when c is Button or CheckBox => cc.Content as string, _ => null };
+                    int at = text?.IndexOf('_') ?? -1;
+                    if (text == null || at < 0 || at + 1 >= text.Length) continue;
+                    Assert.Equal(text.IndexOf('_'), text.LastIndexOf('_'));
+                    keys.Add((char.ToLowerInvariant(text[at + 1]), text));
+                }
+                Assert.True(keys.Count >= 15, $"{lang}: zu wenige Zugriffstasten gefunden ({keys.Count})");
+                Assert.Contains(keys, k => k.Text == L.T("_Markierung"));
+                foreach (var g in keys.GroupBy(k => k.Key).Where(g => g.Count() > 1))
+                    Assert.Fail($"{lang}: Zugriffstaste „{g.Key}“ doppelt: {string.Join(" | ", g.Select(k => k.Text))}");
+            }
+            finally { L.Init(L.Detect()); }
         }
 
         [AvaloniaFact]
