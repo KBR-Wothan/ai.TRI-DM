@@ -47,6 +47,16 @@ Anfrage ins Netz). Jeden Punkt abhaken; Abweichungen mit Datum notieren. Die Pr�
 - [ ] „Was gesendet wird“ nennt den Anbieter und „höchstens 5 Seiten“; mit „Seitenbilder zusätzlich senden“ „bzw. Seitenbilder“.
 - [ ] Job wieder öffnen und **jede** Einstellung einmal ändern und speichern (Grundsatz „Jobs immer änderbar“): Eingang mit Dateien
       darin ändern → Frage „verschieben oder liegen lassen“; beide Wege prüfen (liegen gelassene Belege bearbeitet der Job weiter).
+- [ ] **Ordner mit Dateien als neuer Ordner:** einen neuen Job mit dem Desktop (oder einem anderen Ordner mit Dateien) als Eingang
+      speichern → vorher kommt die Frage mit der Zahl der Dateien und der Folge (Nicht-PDFs in den Fehlerordner, Originale später in den
+      Papierkorb), Standard „Zurück“ (Eingabe speichert nicht). Ebenso beim Ändern auf einen Transfer- oder Originale-Ordner mit Dateien.
+- [ ] Eine eigene Datei in den Ordner „Originale“ legen: sie bleibt auch nach Ablauf der Liegezeit (nur vom Belegeingang dorthin
+      gebrachte Originale kommen in den Papierkorb). Ordner der Originale ändern und „Verschieben“: die verschobenen Originale laufen am
+      neuen Ort weiter ab (die Liegezeit beginnt dort neu), die eigene Datei nicht.
+- [ ] Eine Job-Datei (`Einstellungen\Jobs\<Name>.json`) mit einem Editor beschädigen (Kopie vorher!): Infobereich-Symbol „Fehler“,
+      Tooltip und Meldung nennen die Datei (die Meldung kommt einmal, nicht bei jedem Neulesen), ebenso der Kopf des Belegeingangs; ohne
+      anderen Job sagt die Befehlspalette „Kein Job des Belegeingangs geladen: …“. Einen neuen Job mit diesem Namen anlegen → die Meldung
+      nennt die Datei, die den Namen belegt. Kopie zurücklegen → alles wieder wie vorher.
 
 ## C. Zehn eigene Scans
 
@@ -139,11 +149,14 @@ Jeweils in den Eingang legen und „Jetzt abarbeiten“:
       verlangt.
 - [ ] „Erlaubnis entziehen“: Zeitplan, „Beim Öffnen prüfen“ und Automatik sind aus; ein `--job`-Lauf sendet danach nichts (Rückgabewert
       4, „Zustimmung fehlt“).
-- [ ] „Jedes Mal fragen“ beim Anbieter des Jobs: Hinweis im Job-Fenster, Zeitplan und Automatik aus, ein Lauf sendet nichts.
+- [ ] „Jedes Mal fragen“ beim Anbieter des Jobs: Hinweis im Job-Fenster („… sendet der Belegeingang nie an die KI – auch nicht aus dem
+      Fenster …“), Zeitplan und Automatik aus; ein Lauf sendet nichts und nennt „Jedes Mal fragen“ als Grund (nicht „Zustimmung fehlt“);
+      Strg+R im Belegeingang sagt dasselbe, ohne nach einem Hinweis zu fragen.
 
 ## I. Infobereich, Autostart, Meldung
 
-- [ ] Zeitplan „alle 15 Minuten“ (Erlaubnis bestätigen), Einstellungen → Jobs → „Infobereich beim Anmelden starten“. Im
+- [ ] Zeitplan „alle 15 Minuten“ (Erlaubnis bestätigen), Einstellungen → Jobs → „Infobereich bei jeder Anmeldung starten“ (Alt+J,
+      englisch Alt+Y; „Rückfrage vor dem Löschen in den Papierkorb“ bleibt Alt+R bzw. englisch Alt+S). Im
       Task-Manager unter Autostart (bzw. in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) steht „ai.TRI (…)“ mit
       `"…\ai.TRI.exe" --tray --autostart`.
 - [ ] **Abmelden und neu anmelden:** das Symbol erscheint im Infobereich; Tooltip mit der letzten Zusammenfassung; Menü „Jetzt
@@ -154,6 +167,12 @@ Jeweils in den Eingang legen und „Jetzt abarbeiten“:
       mit dem Belegeingang dieses Jobs. Derselbe Stand wird beim nächsten Lauf nicht erneut gemeldet.
 - [ ] **Nachholen nach Ruhezustand:** Zeitplan „täglich um“ eine Uhrzeit, Rechner vorher in den Ruhezustand, danach aufwecken: der Lauf
       kommt **einmal** nach, nicht je verpasstem Termin.
+- [ ] **NAS beim Anmelden noch nicht verbunden:** Eingang auf dem NAS, Zeitplan „täglich um“ bzw. „beim Anmelden“, mit getrenntem WLAN
+      anmelden: der Lauf meldet „Eingang nicht verarbeitet“, zählt aber nicht als Termin – nach dem Verbinden kommt der Lauf von selbst
+      (nach 1, 2, 4 … Minuten, höchstens stündlich).
+- [ ] Einen Job mit „täglich um 07:00“ nach 07:00 neu speichern: er läuft gleich einmal (Anleitung, „Erster Lauf“).
+- [ ] Leerer Eingang, Zeitplan alle 15 Minuten, Archiv auf dem NAS: der Lauf ist gleich fertig und liest das Archiv nicht; erst nach dem
+      Ablegen bzw. höchstens stündlich nach dem Benennen liest ein Lauf das Archiv neu ein.
 - [ ] Im Hauptfenster „Jetzt abarbeiten“, während der Infobereich läuft: „an ai.TRI im Infobereich übergeben“; ein gleichzeitiger zweiter
       Lauf desselben Jobs startet nicht.
 - [ ] Zeitplan im letzten Job ausschalten → der Autostart-Eintrag ist weg. Einstellung ausschalten → ebenso.
