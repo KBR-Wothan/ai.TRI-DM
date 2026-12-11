@@ -55,6 +55,8 @@ namespace Aitri.Controls
         internal int NeutralIconsRendered { get; private set; }
         internal int BitmapIconsRendered { get; private set; }
         /// <summary>Beim letzten Zeichnen: gezeichnete Häkchen und ihr Pinsel (für Tests).</summary>
+        /// <summary>Beim letzten Zeichnen wurde der Hinweis für die leere Liste gezeichnet (für Tests).</summary>
+        internal bool HintRendered { get; private set; }
         internal int ChecksRendered { get; private set; }
         internal IBrush? LastCheckBrush { get; private set; }
         /// <summary>Nur für Tests: wird gesetzt, dann hält das Zeichnen je Zeile die x-Stelle des Namenstexts fest.</summary>
@@ -85,6 +87,7 @@ namespace Aitri.Controls
             RenderCount++;
             _frame++;
             int rows = 0, neutral = 0, bitmaps = 0, checks = 0;
+            HintRendered = false;
             DirectoryView? view = _view;
             Size size = Bounds.Size;
             // durchsichtiger Grund: die ganze Fläche nimmt Mausereignisse an, auch zwischen und unter den Zeilen
@@ -167,6 +170,18 @@ namespace Aitri.Controls
                     rows++;
                 }
                 Prune();
+                if (EmptyHint is { Length: > 0 } hint && MutedForeground != null)
+                {
+                    // eine Zeilenhöhe unter der letzten gezeichneten Zeile (unter ".."), mittig über die ganze Breite
+                    double hy = Math.Max(0, last - top + 1) * rh;
+                    var layout = new TextLayout(hint, _typeface, FontSize, MutedForeground, textAlignment: TextAlignment.Center,
+                        textWrapping: TextWrapping.NoWrap, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: Math.Max(1, size.Width - 2 * CellPadding));
+                    if (hy < size.Height)
+                    {
+                        layout.Draw(ctx, new Point(CellPadding, hy + (rh - layout.Height) / 2));
+                        HintRendered = true;
+                    }
+                }
             }
             ChecksRendered = checks;
             RowsRendered = rows;

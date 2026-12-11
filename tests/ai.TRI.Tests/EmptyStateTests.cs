@@ -1,0 +1,97 @@
+using System;
+using Aitri.Controls;
+using Aitri.Views;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Xunit;
+
+namespace Aitri.Tests
+{
+    /// <summary>Leere Zustände erklären (B9): leerer Ordner, Filter ohne Treffer, Schnellsprung ohne Verlauf, Umbelegung der Taste.</summary>
+    public class EmptyStateTests
+    {
+        static (MainWindow, AppRuntime) Open(TestEnv env, string left, string right)
+        {
+            env.Session(left, right);
+            var rt = env.Start();
+            var w = App.CreateMainWindow(rt);
+            w.Show();
+            Pump.Loaded(rt);
+            return (w, rt);
+        }
+
+        static FilePanel PanelOf(Window w) => w.FindControl<FilePanel>("LeftPanel")!;
+
+        static FileListControl ListOf(Window w) => PanelOf(w).FindControl<FileListControl>("List")!;
+
+        static string StatusOf(Window w) => PanelOf(w).FindControl<PanelStatus>("Status")!.FindControl<TextBlock>("SummaryText")!.Text ?? "";
+
+        [AvaloniaFact]
+        public void EmptyFolder_ListShowsHint_StatusShowsLeer()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string empty = env.Folder("leer");
+            string full = env.Folder("voll", "a.txt");
+            var (w, rt) = Open(env, empty, full);
+
+            string key = KeyDisplay.First(rt.Services.Keys, "file.mkdir")!;
+            Pump.Until(() => ListOf(w).EmptyHint != null && ListOf(w).HintRendered);
+            Assert.Equal($"Dieser Ordner ist leer – {key} legt einen Ordner an.", ListOf(w).EmptyHint);
+            Assert.StartsWith("leer", StatusOf(w));
+            Assert.DoesNotContain("markiert", StatusOf(w));
+            // die rechte Seite hat Einträge: kein Hinweis
+            Assert.Null(w.FindControl<FilePanel>("RightPanel")!.FindControl<FileListControl>("List")!.EmptyHint);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FilterHidesAll_ListShowsFilterHint()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string a = env.Folder("a", "alpha.txt", "beta.txt");
+            var (w, rt) = Open(env, a, a);
+            Assert.Null(ListOf(w).EmptyHint);
+
+            w.KeyTextInput("zzzz");
+            Pump.Until(() => ListOf(w).EmptyHint != null);
+            Assert.Equal("Kein Eintrag passt zum Filter – Esc hebt ihn auf.", ListOf(w).EmptyHint);
+            Pump.Until(() => ListOf(w).HintRendered);
+            Assert.Equal(0, rt.Ws.Left.Active.View.ShownCount);
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void QuickJump_NoHistory_ShowsHint()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            env.Start();
+            var d = new Aitri.Dialogs.QuickJumpDialog(new VisitStore(), new Favorites(), () => DateTime.UtcNow, "Strg+D");
+            var hint = d.FindControl<TextBlock>("NoMatch")!;
+            Assert.True(hint.IsVisible);
+            Assert.Equal("Noch keine Ordner besucht. Hier erscheinen zuletzt besuchte Ordner und Favoriten (Favoriten bearbeiten: Strg+D).", hint.Text);
+        }
+
+        [AvaloniaFact]
+        public void EmptyHint_FollowsRebinding()
+        {
+            using var env = new TestEnv();
+            L.Init("de");
+            string empty = env.Folder("leer");
+            var (w, rt) = Open(env, empty, empty);
+            Pump.Until(() => ListOf(w).EmptyHint != null);
+            string before = ListOf(w).EmptyHint!;
+
+            var keys = rt.Services.Keys;
+            keys.Set("file.mkdir", [new KeyChord(Mods.Ctrl | Mods.Alt, "M")]);
+            w.SetKeys(keys);
+            string now = KeyDisplay.First(keys, "file.mkdir")!;
+            Assert.Equal($"Dieser Ordner ist leer – {now} legt einen Ordner an.", ListOf(w).EmptyHint);
+            Assert.NotEqual(before, ListOf(w).EmptyHint);
+            w.Close();
+        }
+    }
+}

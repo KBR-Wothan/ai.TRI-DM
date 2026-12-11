@@ -36,6 +36,8 @@ namespace Aitri.Controls
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(Foreground), Brushes.Black);
         public static readonly StyledProperty<IBrush?> MutedForegroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MutedForeground), Brushes.Gray);
+        public static readonly StyledProperty<string?> EmptyHintProperty =
+            AvaloniaProperty.Register<FileListControl, string?>(nameof(EmptyHint));
         public static readonly StyledProperty<IBrush?> MarkedForegroundProperty =
             AvaloniaProperty.Register<FileListControl, IBrush?>(nameof(MarkedForeground), Brushes.Red);
         public static readonly StyledProperty<IBrush?> MarkedBackgroundProperty =
@@ -138,6 +140,8 @@ namespace Aitri.Controls
         }
 
         public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+        /// <summary>Hinweis für eine Liste ohne Einträge (B9): gedämpft, mittig unter der letzten Zeile gezeichnet; kein Klickziel, ohne Wirkung auf Cursor und Auswahl.</summary>
+        public string? EmptyHint { get => GetValue(EmptyHintProperty); set => SetValue(EmptyHintProperty, value); }
         public IBrush? MutedForeground { get => GetValue(MutedForegroundProperty); set => SetValue(MutedForegroundProperty, value); }
         public IBrush? MarkedForeground { get => GetValue(MarkedForegroundProperty); set => SetValue(MarkedForegroundProperty, value); }
         public IBrush? MarkedBackground { get => GetValue(MarkedBackgroundProperty); set => SetValue(MarkedBackgroundProperty, value); }
@@ -336,6 +340,7 @@ namespace Aitri.Controls
         {
             base.OnPropertyChanged(change);
             AvaloniaProperty p = change.Property;
+            if (p == EmptyHintProperty) InvalidateVisual();
             if (p == FontFamilyProperty || p == FontSizeProperty || p == CompactProperty || p == ForegroundProperty
                 || p == MutedForegroundProperty || p == MarkedForegroundProperty || p == MarkedBackgroundProperty
                 || p == MarkAccentForegroundProperty || p == MarkAccentBackgroundProperty || p == MarkStyleProperty

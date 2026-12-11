@@ -181,7 +181,8 @@ namespace Aitri
 
         /// <summary>Strg+G: Ordner aus Verlauf und Favoriten; Entf im Dialog entfernt Besuche.</summary>
         public async Task<string?> PickQuickJumpAsync()
-            => await _window.ShowOverlayAsync(new QuickJumpDialog(_rt.Services.Visits, _rt.Services.Favorites, () => DateTime.UtcNow)) as string;
+            => await _window.ShowOverlayAsync(new QuickJumpDialog(_rt.Services.Visits, _rt.Services.Favorites, () => DateTime.UtcNow,
+                KeyDisplay.First(_rt.Services.Keys, "nav.favorites"))) as string;
 
         /// <summary>Strg+D: Favoriten bearbeiten; mit OK übernommen und gleich gespeichert (nicht auf dem UI-Thread).</summary>
         public async Task EditFavoritesAsync()
