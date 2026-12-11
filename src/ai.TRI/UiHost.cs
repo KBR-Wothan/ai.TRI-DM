@@ -188,8 +188,7 @@ namespace Aitri
         {
             Favorites favorites = _rt.Services.Favorites;
             var dialog = new FavoritesDialog(favorites.Items, _rt.Ws.Active.Active.Path, favorites.Comparer, FavoriteKeyLabel);
-            List<Favorite>? result = await dialog.ShowAsync(_window);
-            if (result == null) return;
+            if (await _window.ShowOverlayAsync(dialog) is not List<Favorite> result) return;
             favorites.Items = result;
             await SaveAsync(SettingsStore.FavoritesFile, new Favorites { Items = new List<Favorite>(result) });
         }

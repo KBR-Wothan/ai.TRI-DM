@@ -70,13 +70,6 @@ namespace Aitri.Tests
 
         static FileListControl ListOf(Window w, string panel) => w.FindControl<FilePanel>(panel)!.FindControl<FileListControl>("List")!;
 
-        static T WaitForDialog<T>(Window owner) where T : Window
-        {
-            T? d = null;
-            Pump.Until(() => (d = owner.OwnedWindows.OfType<T>().FirstOrDefault(x => x.IsVisible)) != null);
-            return d!;
-        }
-
         // ---- Befehlspalette ----
 
         [AvaloniaFact]
@@ -382,21 +375,21 @@ namespace Aitri.Tests
             var (w, rt) = Open(env, a, a);
 
             Press(w, Key.D, PhysicalKey.D, RawInputModifiers.Control);
-            var d = WaitForDialog<FavoritesDialog>(w);
+            var d = WaitForOverlay<FavoritesDialog>(w);
             Pump.Until(() => d.FindControl<Button>("AddButton")!.IsFocused);   // ohne Favoriten: Fokus auf „hinzufügen“
-            d.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Alt);           // Zugriffstaste von „_Aktuellen Ordner hinzufügen“
-            d.KeyReleaseQwerty(PhysicalKey.A, RawInputModifiers.Alt);
+            w.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Alt);           // Zugriffstaste von „_Aktuellen Ordner hinzufügen“
+            w.KeyReleaseQwerty(PhysicalKey.A, RawInputModifiers.Alt);
             Pump.Until(() => d.Entries.Count == 1);
             Assert.Equal(new Favorite("lieblinge", a, null), d.Entries[0]);
 
-            d.KeyPressQwerty(PhysicalKey.Digit3, RawInputModifiers.None);     // Ziffer in der Liste = Taste Alt+3
-            d.KeyTextInput("3");
-            d.KeyReleaseQwerty(PhysicalKey.Digit3, RawInputModifiers.None);
+            w.KeyPressQwerty(PhysicalKey.Digit3, RawInputModifiers.None);     // Ziffer in der Liste = Taste Alt+3
+            w.KeyTextInput("3");
+            w.KeyReleaseQwerty(PhysicalKey.Digit3, RawInputModifiers.None);
             Pump.Until(() => d.Entries[0].Key == 3);
             Assert.Equal("Alt+3", d.FindControl<ComboBox>("KeyBox")!.SelectedItem as string);
 
-            d.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);      // Standardknopf OK
-            Pump.Until(() => !d.IsVisible);
+            w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);      // Standardknopf OK
+            Pump.Until(() => d.IsClosed);
             Assert.Equal(new[] { new Favorite("lieblinge", a, 3) }, rt.Services.Favorites.Items);
             Pump.Until(() => File.Exists(Path.Combine(env.SettingsDir, SettingsStore.FavoritesFile)));   // sofort gespeichert
             Assert.Equal(3, env.Store.Load<Favorites>(SettingsStore.FavoritesFile).Items.Single().Key);
@@ -420,31 +413,31 @@ namespace Aitri.Tests
 
             // Esc verwirft alle Änderungen
             Press(w, Key.D, PhysicalKey.D, RawInputModifiers.Control);
-            var d = WaitForDialog<FavoritesDialog>(w);
+            var d = WaitForOverlay<FavoritesDialog>(w);
             var list = d.FindControl<ListBox>("List")!;
             Pump.Until(() => list.IsKeyboardFocusWithin && list.SelectedIndex == 0);
-            d.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+            w.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
             Pump.Until(() => d.Entries[1].Name == "Eins");
-            d.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-            Pump.Until(() => !d.IsVisible);
+            w.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Pump.Until(() => d.IsClosed);
             Assert.Equal(start, rt.Services.Favorites.Items);
 
             // Drei nach oben, Taste 1 dorthin (Eins verliert sie), Name ändern, OK
             Press(w, Key.D, PhysicalKey.D, RawInputModifiers.Control);
-            d = WaitForDialog<FavoritesDialog>(w);
+            d = WaitForOverlay<FavoritesDialog>(w);
             list = d.FindControl<ListBox>("List")!;
             Pump.Until(() => list.IsKeyboardFocusWithin);
-            d.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
+            w.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
             Pump.Until(() => list.SelectedIndex == 2);
-            d.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
+            w.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
             Pump.Until(() => list.SelectedIndex == 1 && d.Entries[1].Name == "Drei");
-            d.KeyPressQwerty(PhysicalKey.Digit1, RawInputModifiers.None);
+            w.KeyPressQwerty(PhysicalKey.Digit1, RawInputModifiers.None);
             Pump.Until(() => d.Entries[1].Key == 1);
             Assert.Null(d.Entries[0].Key);
             d.FindControl<TextBox>("NameBox")!.Text = "Drittens";
             Pump.Until(() => d.Entries[1].Name == "Drittens");
             d.FindControl<Button>("OkButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Pump.Until(() => !d.IsVisible);
+            Pump.Until(() => d.IsClosed);
             Assert.Equal(new[] { new Favorite("Eins", f1, null), new Favorite("Drittens", f3, 1), new Favorite("Zwei", f2, null) },
                 rt.Services.Favorites.Items);
             w.Close();
@@ -460,12 +453,12 @@ namespace Aitri.Tests
             rt.Services.Favorites.Items = new List<Favorite> { new("Sicherung", a, null) };
 
             Press(w, Key.D, PhysicalKey.D, RawInputModifiers.Control);
-            var d = WaitForDialog<FavoritesDialog>(w);
+            var d = WaitForOverlay<FavoritesDialog>(w);
             Pump.Until(() => d.FindControl<ListBox>("List")!.SelectedIndex == 0);
             d.FindControl<TextBox>("PathBox")!.Text = "D:backup";
             Pump.Until(() => d.Entries[0].Path == "D:backup");
             d.FindControl<Button>("OkButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Pump.Until(() => !d.IsVisible);
+            Pump.Until(() => d.IsClosed);
             Assert.Equal(new[] { new Favorite("Sicherung", @"D:\backup", null) }, rt.Services.Favorites.Items);
             w.Close();
         }

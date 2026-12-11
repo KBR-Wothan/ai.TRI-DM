@@ -16,7 +16,14 @@ namespace Aitri
         /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs).</summary>
         public async Task ShowSettingsAsync()
             => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync, this));
+                PickProgramAsync, this, RunCommandAsync));
+
+        /// <summary>Führt einen Befehl über den Router (und damit den CommandRunner) aus – für die Knöpfe der Einstellungen; wartet nicht auf sein Ende.</summary>
+        Task RunCommandAsync(string id)
+        {
+            _window.Execute(id);
+            return Task.CompletedTask;
+        }
 
         /// <summary>Dateiauswahl des Systems für ein externes Programm (Gruppe „Programme“); liefert seinen lokalen Pfad (sonst null, mit Meldung).</summary>
         async Task<string?> PickProgramAsync()
