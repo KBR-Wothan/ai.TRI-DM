@@ -281,7 +281,7 @@ namespace Aitri.Core.Tests
             Assert.Equal("Text von Scan1.pdf", File.ReadAllText(Path.Combine(_e.JobDir, "Text", tsha + ".txt")));
 
             ProcessedRecord rec = Assert.IsType<ProcessedRecord>(_e.Processed.Find(Sha(data)));
-            Assert.Equal(new ProcessedRecord(Sha(data), _e.Clock.UtcNow, "Scan1.pdf", "Scan1.pdf", null, true), rec);
+            Assert.Equal(new ProcessedRecord(Sha(data), _e.Clock.UtcNow, "Scan1.pdf", "Scan1.pdf", null, true, tsha), rec);   // mit der SHA im Transfer (Minor 12)
 
             TransferEntry entry = Assert.Single(_e.Store.Read());
             Assert.Equal((transfer, tsha, Sha(data), "Scan1.pdf", TransferState.New, _e.Clock.UtcNow, Marks.None),
@@ -601,6 +601,70 @@ namespace Aitri.Core.Tests
             Assert.Equal(new IntakeResult(1, 0, 0, 0, null), r);
         }
 
+        /// <summary>
+        /// Minor 4 (Konzept 5.2 Nr. 4): Setzt der nächste Lauf einen abgebrochenen fort (Datei schon im Transfer, Eintrag fehlt), trägt der
+        /// neue Eintrag „Rechteschutz entfernt“ wie beim ungestörten Lauf – abgeleitet aus der Prüfung (Rechteschutz, nicht signiert, keine
+        /// E-Rechnung).
+        /// </summary>
+        [Fact]
+        public async Task Resume_RightsProtected_KeepsRightsRemovedMark()
+        {
+            byte[] data = Content("Scan1.pdf");
+            string scan = _e.Scan("Scan1.pdf", data);
+            _e.Pdf.Check("Scan1.pdf", FakePdfTools.Ok(rightsProtected: true));
+            _e.Pdf.Result("Scan1.pdf", new OcrResult("Text", true, [], [], RightsRemoved: true, LeftUnchanged: false));
+            // Absturz beim Wegräumen des Originals; dazu fehlt der Eintrag (wie nach einem Absturz zwischen Umbenennen und Eintrag)
+            _e.Fs.BeforeCall = (m, p) =>
+            {
+                if (m == nameof(IFileSystem.Rename) && string.Equals(p, scan, StringComparison.OrdinalIgnoreCase)) throw new CrashException();
+            };
+            await Assert.ThrowsAsync<CrashException>(() => _e.Run());
+            Assert.True(Assert.Single(_e.Store.Read()).Marks.HasFlag(Marks.RightsRemoved));
+            _e.Store.Update(list => list.Clear());
+            _e.Fs.BeforeCall = null;
+
+            await _e.Run();
+
+            TransferEntry entry = Assert.Single(_e.Store.Read());
+            Assert.Equal(Path.Combine(_e.Transfer, "Scan1.pdf"), entry.File);
+            Assert.True(entry.Marks.HasFlag(Marks.RightsRemoved), entry.Marks.ToString());
+            Assert.Single(_e.Pdf.OcrSources);   // fortgesetzt, nicht noch einmal erkannt
+        }
+
+        /// <summary>
+        /// Minor 12: Ein abgebrochener Vermerk (Original noch im Eingang, Umbenennen in den Transfer scheiterte) gilt nur dann als im Transfer
+        /// angekommen, wenn die Datei unter dem vermerkten Namen auch die vermerkte ist (SHA-256). Liegt dort inzwischen ein anderer Beleg gleichen
+        /// Namens, wird der Scan neu verarbeitet – nicht als „fertig“ nach „Originale“ geräumt, wo er aus dem Ablauf fiele.
+        /// </summary>
+        [Fact]
+        public async Task StaleRecord_OtherFileUnderTransferName_ProcessedAgain()
+        {
+            byte[] data = Content("Scan1.pdf");
+            string scan = _e.Scan("Scan1.pdf", data);
+            _e.Fs.FailAt(nameof(IFileSystem.Rename), 1, FsError.AccessDenied);   // Teildatei → Scan-Name scheitert, nach dem Vermerk
+            IntakeResult first = await _e.Run();
+            Assert.Equal(1, first.Waiting);
+            Assert.True(File.Exists(scan));
+            Assert.False(_e.Processed.Find(Sha(data))!.OriginalMoved);
+            Assert.Empty(Pdfs(_e.Transfer));
+            // ein anderer Beleg kommt unter demselben Namen in den Transfer (von Hand, oder ein bisheriger Eingang mit gleichem Scannernamen)
+            byte[] otherData = Content("ein ganz anderer Beleg");
+            string other = _e.T.File("Eingang/Transfer/Scan1.pdf", otherData);
+
+            IntakeResult r = await _e.Run();
+
+            Assert.Equal(1, r.ToTransfer);
+            Assert.Equal(["Scan1 (2).pdf", "Scan1.pdf"], Pdfs(_e.Transfer));
+            Assert.Equal(otherData, File.ReadAllBytes(other));
+            Assert.Empty(Files(_e.Input));
+            Assert.Equal(["Scan1.pdf"], Files(_e.Originals));
+            TransferEntry mine = _e.Store.Read().Single(e => SameText(e.SourceSha, Sha(data)));
+            Assert.Equal(Path.Combine(_e.Transfer, "Scan1 (2).pdf"), mine.File);
+            Assert.Equal(2, _e.Pdf.OcrSources.Count);   // neu erkannt
+        }
+
+        static bool SameText(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
         // ---------- Texterkennung ----------
 
         [Fact]
@@ -801,42 +865,49 @@ namespace Aitri.Core.Tests
             }
         }
 
+        /// <summary>
+        /// I1: Ablaufen lassen nur, was der Eingang selbst nach „Originale“ gebracht und vermerkt hat (Originale.json). Was schon dort lag oder
+        /// von Hand hineingelegt wurde, bleibt – nie in den Papierkorb, nie vorgemerkt, nie vermerkt –, auch nach über einem Jahr. Ein vermerktes
+        /// Original läuft nach seiner Liegezeit ab: in den Papierkorb bzw. ohne Papierkorb nur vorgemerkt (nie endgültig gelöscht); von Hand
+        /// entfernt, entfällt die Vormerkung.
+        /// </summary>
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public async Task OldOriginals_RecycledOrQueued_NeverDeleted(bool canRecycle)
+        public async Task OnlyRecordedOriginalsExpire_ForeignFilesStay(bool canRecycle)
         {
-            // Dateien, die schon in „Originale“ lagen, zählen ab dem Lauf, der sie zuerst sieht – nie sofort abgelaufen
             _e.CanRecycle = canRecycle;
-            string old = _e.T.File("Eingang/Originale/Alt.pdf", Content("Alt.pdf"), _e.Clock.UtcNow.AddDays(-400));
+            string foreign = _e.T.File("Eingang/Originale/Fremd.pdf", Content("Fremd.pdf"), _e.Clock.UtcNow.AddDays(-400));
+            _e.Scan("Scan1.pdf");
             await _e.Run();
-            Assert.True(File.Exists(old));
-            Assert.Empty(_e.Shell.RecycleCalls);
-            Assert.Empty(JobStatus.Load(_e.JobDir).OriginalsToDelete);
+            string original = Path.Combine(_e.Originals, "Scan1.pdf");
+            Assert.True(File.Exists(original));
 
             _e.Clock.Advance(TimeSpan.FromDays(2));
-            string young = _e.T.File("Eingang/Originale/Jung.pdf", Content("Jung.pdf"), _e.Clock.UtcNow.AddDays(-400));
-            await _e.Run();
-            _e.Clock.Advance(TimeSpan.FromDays(29));   // Alt 31 Tage gesehen, Jung 29
-
+            string later = _e.T.File("Eingang/Originale/Später.pdf", Content("Später.pdf"), _e.Clock.UtcNow);
+            _e.Clock.Advance(TimeSpan.FromDays(400));
             await _e.Run();
             await _e.Run();   // ein zweiter Lauf trägt nichts doppelt ein
 
-            Assert.True(File.Exists(young));
+            Assert.True(File.Exists(foreign));
+            Assert.True(File.Exists(later));
+            Dictionary<string, DateTime> since = new OriginalsSince(_e.JobDir, StringComparer.OrdinalIgnoreCase).Read();
+            Assert.DoesNotContain(foreign, since.Keys);
+            Assert.DoesNotContain(later, since.Keys);
             if (canRecycle)
             {
-                Assert.Equal([old], _e.Recycled);
-                Assert.False(File.Exists(old));
+                Assert.Equal([original], _e.Recycled);
+                Assert.False(File.Exists(original));
                 Assert.Empty(JobStatus.Load(_e.JobDir).OriginalsToDelete);
             }
             else
             {
                 Assert.Empty(_e.Shell.RecycleCalls);
-                Assert.True(File.Exists(old));   // nie endgültig gelöscht – nur zur Rückfrage vorgemerkt
-                Assert.Equal([old], JobStatus.Load(_e.JobDir).OriginalsToDelete);
+                Assert.True(File.Exists(original));   // nie endgültig gelöscht – nur zur Rückfrage vorgemerkt
+                Assert.Equal([original], JobStatus.Load(_e.JobDir).OriginalsToDelete);
 
                 // von Hand entfernt: der Vermerk entfällt
-                File.Delete(old);
+                File.Delete(original);
                 await _e.Run();
                 Assert.Empty(JobStatus.Load(_e.JobDir).OriginalsToDelete);
             }
@@ -1055,7 +1126,8 @@ namespace Aitri.Core.Tests
             _e.Job.Legacy.Originals = _e.T.Dir("Alt/Originale");
             string t = _e.T.File("Alt/Transfer/T.pdf", Content("T.pdf"), recent);
             string f = _e.T.File("Alt/Fehler/F.pdf", Content("F.pdf"), recent);
-            string o = _e.T.File("Alt/Originale/O.pdf", Content("O.pdf"), _e.Clock.UtcNow.AddDays(-40));   // zählt ab jetzt
+            string o = _e.T.File("Alt/Originale/O.pdf", Content("O.pdf"), _e.Clock.UtcNow.AddDays(-40));
+            new OriginalsSince(_e.JobDir, StringComparer.OrdinalIgnoreCase).Mark(o, _e.Clock.UtcNow);   // vom Eingang dorthin gebracht: zählt ab jetzt
 
             await _e.Run();
 

@@ -194,6 +194,85 @@ namespace Aitri.Core.Tests
             Assert.Equal(4, _runner.Calls.Count);
         }
 
+        /// <summary>Wie der echte Lauf: Eingang nicht erreichbar → Ergebnis mit <see cref="RunResult.InputUnreachable"/>, ohne den Zeitpunkt im Zustand.</summary>
+        void InputReachableAfter(int unreachableRuns, FakeClock clock)
+        {
+            int n = 0;
+            _runner.Result = (j, _) =>
+            {
+                if (Interlocked.Increment(ref n) <= unreachableRuns)
+                    return new RunResult(RunOutcome.DoneWithErrors, 0, 0, 0, 1, 0, 0, 0, 0m, "Eingang nicht verarbeitet", "lauf.csv", InputUnreachable: true);
+                JobStatus.Update(_store.DirOf(j.Name), x => x.LastRunUtc = clock.UtcNow);
+                return new RunResult(RunOutcome.Done, 0, 0, 0, 0, 0, 0, 0, 0m, "fertig", "lauf.csv");
+            };
+        }
+
+        /// <summary>
+        /// Minor 8: Ein fälliger (auch nachgeholter) Lauf, dessen Eingang nicht erreichbar war (NAS beim Anmelden noch nicht verbunden), zählt nicht
+        /// als Termin – der Zeitplaner versucht es wie bei „läuft schon“ bald erneut, mit wachsender Pause (1, 2, 4 … Minuten, höchstens eine
+        /// Stunde), bis der Lauf den Eingang erreicht; danach gilt der Plan wieder.
+        /// </summary>
+        [Fact]
+        public async Task Scheduler_InputUnreachable_RetriedNotConsumed()
+        {
+            Job("Belege", new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(7, 0)), lastRunUtc: Utc(2026, 12, 9, 6, 0));
+            var clock = new FakeClock(Utc(2026, 12, 10, 8, 30), Berlin);
+            InputReachableAfter(2, clock);
+            var s = new JobScheduler(_store, clock, _host);
+
+            await TickAndSettle(s);
+            Assert.Single(_runner.Calls);                 // nicht erreichbar
+            await TickAndSettle(s);
+            Assert.Single(_runner.Calls);                 // Pause, nicht bei jedem Tick
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await TickAndSettle(s);
+            Assert.Equal(2, _runner.Calls.Count);         // nach 1 min wieder versucht, noch nicht erreichbar
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await TickAndSettle(s);
+            Assert.Equal(2, _runner.Calls.Count);         // jetzt 2 min Pause
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await TickAndSettle(s);
+            Assert.Equal(3, _runner.Calls.Count);         // erreichbar: der Lauf des Tages
+            Assert.Equal(clock.UtcNow, JobStatus.Load(_store.DirOf("Belege")).LastRunUtc);
+
+            for (int i = 0; i < 10; i++)
+            {
+                clock.Advance(TimeSpan.FromMinutes(30));
+                await TickAndSettle(s);
+            }
+            Assert.Equal(3, _runner.Calls.Count);         // heute nichts mehr
+            Assert.All(_runner.Calls, c => Assert.Equal(RunReason.Schedule, c.Reason));
+        }
+
+        /// <summary>
+        /// Minor 8: Jobs „beim Anmelden“ startet der Infobereich über den Zeitplaner; war der Eingang dabei nicht erreichbar, versucht er es wie
+        /// oben erneut (Auslöser weiter „bei der Anmeldung“) – über die Uhr nie sonst.
+        /// </summary>
+        [Fact]
+        public async Task Scheduler_AtLogon_InputUnreachable_Retried()
+        {
+            Job("Belege", new Schedule(ScheduleKind.AtLogon));
+            var clock = new FakeClock(Utc(2026, 12, 10, 8, 30), Berlin);
+            InputReachableAfter(1, clock);
+            var s = new JobScheduler(_store, clock, _host);
+
+            s.StartAtLogon(CancellationToken.None);
+            await FakeJobRunner.Until(() => s.OpenRuns == 0);
+            Assert.Single(_runner.Calls);
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await TickAndSettle(s);
+            Assert.Equal(2, _runner.Calls.Count);
+            Assert.All(_runner.Calls, c => Assert.Equal(RunReason.Logon, c.Reason));
+
+            // erreicht: danach nie wieder über die Uhr
+            for (int i = 0; i < 10; i++)
+            {
+                clock.Advance(TimeSpan.FromHours(1));
+                await TickAndSettle(s);
+            }
+            Assert.Equal(2, _runner.Calls.Count);
+        }
+
         /// <summary>
         /// Läufe, die der Zeitplaner startet, enden mit seinem Abbruch (Infobereich beendet): über <see cref="JobScheduler.Tick(CancellationToken)"/>
         /// und über <see cref="JobScheduler.RunAsync"/>.

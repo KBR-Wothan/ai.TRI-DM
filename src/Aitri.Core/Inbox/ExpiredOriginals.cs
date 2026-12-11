@@ -124,6 +124,44 @@ namespace Aitri
             return new OriginalsDeletion(deleted.Count, problems, log.Path);
         }
 
+        /// <summary>
+        /// Die Dateien aus <paramref name="files"/>, die in <c>Originale.json</c> des Jobs vermerkt sind – vor dem „Verschieben“ eines Ordners
+        /// der Originale im Job-Fenster festgehalten (I1): ein Lauf während des Verschiebens vergisst die Vermerke am alten Ort. Nicht lesbar:
+        /// IOException. Dateizugriffe: nicht auf dem UI-Thread.
+        /// </summary>
+        public static IReadOnlyCollection<string> Recorded(IFileSystem fs, string jobDir, IEnumerable<string> files)
+        {
+            ArgumentNullException.ThrowIfNull(fs);
+            ArgumentNullException.ThrowIfNull(files);
+            Dictionary<string, DateTime> since = new OriginalsSince(jobDir, fs.NameComparer).Read();
+            return files.Where(f => since.ContainsKey(f)).Distinct(fs.NameComparer).ToList();
+        }
+
+        /// <summary>
+        /// Nach „Verschieben“ eines Ordners der Originale (I1): vermerkt die verschobenen Originale an ihrem neuen Ort, ab <paramref name="utc"/>
+        /// (die Liegezeit beginnt neu – die sichere Richtung), und vergisst den alten Ort. Nur, was vor dem Verschieben vermerkt war
+        /// (<paramref name="recorded"/>, aus <see cref="Recorded"/>): eine fremde Datei, die mitverschoben wurde, bleibt ohne Vermerk und läuft
+        /// nie ab. Stürzt ai.TRI zwischen Verschieben und Vermerk ab, bleibt das Original ohne Ablauf liegen. Nicht schreibbar: IOException.
+        /// </summary>
+        public static void RecordMoved(IFileSystem fs, string jobDir, IReadOnlyCollection<string> recorded, IReadOnlyList<(string From, string To)> moved, DateTime utc)
+        {
+            ArgumentNullException.ThrowIfNull(fs);
+            ArgumentNullException.ThrowIfNull(recorded);
+            ArgumentNullException.ThrowIfNull(moved);
+            var ours = moved.Where(m => recorded.Contains(m.From, fs.NameComparer)).ToList();
+            if (ours.Count == 0) return;
+            DateTime at = Utc(utc);
+            new OriginalsSince(jobDir, fs.NameComparer).Update(d =>
+            {
+                foreach ((string from, string to) in ours)
+                {
+                    d.Remove(from);
+                    d[to] = at;
+                }
+                return true;
+            });
+        }
+
         /// <summary>Darf <paramref name="path"/> jetzt endgültig gelöscht werden? (siehe Klasse). Lässt sich etwas nicht prüfen: nein.</summary>
         static bool IsDue(IFileSystem fs, InboxJob job, Dictionary<string, DateTime> since, string path, DateTime now)
         {

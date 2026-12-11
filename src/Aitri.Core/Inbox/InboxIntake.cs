@@ -45,7 +45,8 @@ namespace Aitri
     /// <see cref="OcrException"/>: bleibt, Fehlversuch gezählt (<c>Versuche.json</c>), beim dritten Fehlerordner.</item>
     /// </list>
     /// Danach: abgebrochene Läufe ohne Original im Eingang abschließen, Originale nach ihrer Liegezeit in „Originale“ (<c>Originale.json</c>,
-    /// nicht nach der Änderungszeit) in den Papierkorb (ohne Papierkorb nur vormerken, <see cref="JobStatus.OriginalsToDelete"/>),
+    /// nicht nach der Änderungszeit; nur Originale, die der Eingang selbst dorthin gebracht und vermerkt hat – fremde Dateien laufen nie ab)
+    /// in den Papierkorb (ohne Papierkorb nur vormerken, <see cref="JobStatus.OriginalsToDelete"/>),
     /// Transferordner mit <see cref="TransferStore"/> abgleichen (auch: nach Rückgängig zurückgekehrte Belege wieder in die Vorschlagsliste),
     /// leere bisherige Ordner vergessen.
     /// Nie als Eingang gelesen: Unterordner (auch die eingestellten und die Hilfsordner von Rückgängig), Teil- und Zwischendateien
@@ -175,7 +176,7 @@ namespace Aitri
             // 4. abgebrochene Läufe, deren Original nicht mehr im Eingang liegt
             Dictionary<string, HashSet<string>?> left = inputs.ToDictionary(d => d, d => InputNames(d, ct), StringComparer.Ordinal);
             if (left.Values.All(n => n != null))   // nur, wenn jeder Eingang gelesen ist
-                SettleRecords(run, left.Values.SelectMany(n => n!).ToHashSet(_fs.NameComparer));
+                await SettleRecordsAsync(run, left.Values.SelectMany(n => n!).ToHashSet(_fs.NameComparer), ct).ConfigureAwait(false);
 
             // 5. abgelaufene Originale, 6. Transferordner abgleichen
             ExpireOriginals(run, ct);
@@ -353,7 +354,7 @@ namespace Aitri
                 if (rec != null)
                 {
                     // ein abgebrochener Lauf: liegt die Datei schon im Transfer, nur das Original fertig wegräumen
-                    string? transferred = TransferredFile(run, rec, _transfer.Read());
+                    string? transferred = await TransferredFileAsync(run, rec, _transfer.Read(), ct).ConfigureAwait(false);
                     if (transferred != null)
                     {
                         await ResumeAsync(c, run, rec, check, transferred, ct).ConfigureAwait(false);
@@ -417,7 +418,7 @@ namespace Aitri
                 string tsha = await ShaAsync(part, ct).ConfigureAwait(false);
                 WriteText(tsha, r.Text);
                 string name = FreeName(dir, c.Name, withReason: false);
-                var rec = new ProcessedRecord(sha, firstUtc ?? _clock.UtcNow, c.Name, name, null, false);
+                var rec = new ProcessedRecord(sha, firstUtc ?? _clock.UtcNow, c.Name, name, null, false, tsha);
                 _processed.Upsert(rec);   // vor dem Umbenennen: ein Absturz danach bringt keine zweite Fassung in den Transfer
                 for (int i = 1; ; i++)
                 {
@@ -469,7 +470,7 @@ namespace Aitri
             {
                 string tsha = await ShaAsync(transferred, ct).ConfigureAwait(false);
                 DateTime now = _clock.UtcNow;
-                Marks marks = MarksOf(check, null);
+                Marks marks = ResumedMarks(check);
                 _transfer.Update(list =>
                 {
                     if (list.Any(e => IsLive(e) && SamePath(e.File, transferred))) return;
@@ -484,9 +485,12 @@ namespace Aitri
 
         /// <summary>
         /// Wo liegt die Datei eines (abgebrochenen) Vermerks im Transfer? Pfad der Datei; "" = schon abgelegt bzw. wird gerade abgelegt; null =
-        /// nicht im Transfer angekommen. Ist ein Ort nicht lesbar: FsException (dann wird nichts entschieden).
+        /// nicht im Transfer angekommen. Ohne Eintrag zählt eine Datei unter dem vermerkten Namen nur, wenn sie die vermerkte ist
+        /// (<see cref="ProcessedRecord.TransferSha"/>; Minor 12) – ein anderer Beleg gleichen Namens (von Hand hineingelegt, ein bisheriger
+        /// Eingang mit gleichem Scannernamen) nie; bei einem älteren Vermerk ohne SHA nur, wenn kein Eintrag sie einem anderen Scan zuschreibt.
+        /// Ist ein Ort nicht lesbar: IOException (dann wird nichts entschieden).
         /// </summary>
-        string? TransferredFile(Run run, ProcessedRecord rec, IReadOnlyList<TransferEntry> entries)
+        async Task<string?> TransferredFileAsync(Run run, ProcessedRecord rec, IReadOnlyList<TransferEntry> entries, CancellationToken ct)
         {
             if (!string.IsNullOrEmpty(rec.FinalPath)) return "";
             foreach (TransferEntry e in entries.Where(e => SameSha(e.SourceSha, rec.Sha)))
@@ -498,7 +502,12 @@ namespace Aitri
             foreach (string dir in TransferDirs(run))
             {
                 string f = FsPath.Combine(dir, rec.TransferName);
-                if (IsFile(f)) return f;
+                if (!IsFile(f)) continue;
+                if (rec.TransferSha is { Length: > 0 } tsha)
+                {
+                    if (SameSha(await ShaAsync(f, ct).ConfigureAwait(false), tsha)) return f;
+                }
+                else if (!entries.Any(e => SamePath(e.File, f) && e.SourceSha.Length > 0 && !SameSha(e.SourceSha, rec.Sha))) return f;
             }
             return null;
         }
@@ -532,7 +541,8 @@ namespace Aitri
                 EnsureDir(run.OriginalsDir);
                 string moved = await MoveAsync(c.Path, run.OriginalsDir, c.Name, withReason: false, ct).ConfigureAwait(false);
                 Log(c.Name, StepOriginal, L.T("aufgehoben"), note ?? "", c.Name, FsPath.Name(moved), moved);
-                // die Liegezeit zählt ab jetzt (nicht nach der Änderungszeit); scheitert der Vermerk, setzt ihn der Ablauf unten auf „jetzt“
+                // die Liegezeit zählt ab jetzt (nicht nach der Änderungszeit). Nur vermerkte Originale laufen ab (I1): scheitert der Vermerk
+                // (oder stürzt ai.TRI vorher ab), bleibt das Original ohne Ablauf liegen – die sichere Richtung
                 try { _since.Mark(moved, _clock.UtcNow); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log(c.Name, StepOriginal, L.T("Liegezeiten nicht gespeichert"), e.Message); }
             }
@@ -607,6 +617,14 @@ namespace Aitri
             return m;
         }
 
+        /// <summary>
+        /// Marken eines fortgesetzten Laufs, ohne Ergebnis der Texterkennung (Minor 4): „Rechteschutz entfernt“ aus der Prüfung abgeleitet –
+        /// die Texterkennung schreibt eine PDF mit Rechteschutz immer ohne ihn neu, außer signierte und E-Rechnungen, die Byte für Byte bleiben
+        /// (Konzept 5.2 Nr. 4, 5.4). Leere Seiten lassen sich so nicht wiederfinden.
+        /// </summary>
+        static Marks ResumedMarks(PdfCheck check)
+            => MarksOf(check, null) | (check.RightsProtected && !check.Signed && check.EInvoiceXml == null ? Marks.RightsRemoved : Marks.None);
+
         static string MarksText(Marks m) => m == Marks.None ? "" : m.ToString();
 
         /// <summary>Fehlversuche vergessen – scheitert das (Sperre), zählt der nächste Fehlversuch eben weiter; der Ablauf hängt nicht daran.</summary>
@@ -633,7 +651,7 @@ namespace Aitri
         /// abgeschlossen (sonst hielte ein später erneut eingelegter Scan sich für einen abgebrochenen Lauf); sonst kam nie etwas im Transfer an →
         /// Vermerk entfernt (sonst gälte der Scan fälschlich als „bereits verarbeitet“).
         /// </summary>
-        void SettleRecords(Run run, HashSet<string> present)
+        async Task SettleRecordsAsync(Run run, HashSet<string> present, CancellationToken ct)
         {
             try
             {
@@ -642,16 +660,18 @@ namespace Aitri
                 IReadOnlyList<TransferEntry> entries = _transfer.Read();
                 foreach (ProcessedRecord r in open)
                 {
+                    string? transferred;
                     try
                     {
-                        if (TransferredFile(run, r, entries) != null) _processed.Upsert(r with { OriginalMoved = true });
-                        else
-                        {
-                            _processed.Remove(r.Sha);
-                            Log(r.OriginalName, StepInput, L.T("Vermerk entfernt"), L.T("Ein früherer Lauf wurde abgebrochen; der Scan ist weder im Eingang noch im Transfer."));
-                        }
+                        transferred = await TransferredFileAsync(run, r, entries, ct).ConfigureAwait(false);
                     }
-                    catch (FsException) { }   // nicht zu entscheiden: beim nächsten Lauf
+                    catch (IOException) { continue; }   // nicht zu entscheiden: beim nächsten Lauf
+                    if (transferred != null) _processed.Upsert(r with { OriginalMoved = true });
+                    else
+                    {
+                        _processed.Remove(r.Sha);
+                        Log(r.OriginalName, StepInput, L.T("Vermerk entfernt"), L.T("Ein früherer Lauf wurde abgebrochen; der Scan ist weder im Eingang noch im Transfer."));
+                    }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -662,9 +682,11 @@ namespace Aitri
 
         /// <summary>
         /// Originale, die länger als <see cref="InboxJob.KeepDays"/> in „Originale“ liegen (<see cref="OriginalsSince"/>, nicht nach ihrer
-        /// Änderungszeit; eine Datei ohne Vermerk zählt ab jetzt), in den Papierkorb; wo es keinen gibt, nur in
-        /// <see cref="JobStatus.OriginalsToDelete"/> vormerken – ein Lauf löscht nie endgültig. Vermerke zu Dateien, die es nicht mehr gibt,
-        /// entfallen. Ein leerer bisheriger Originale-Ordner wird vergessen. Sind die Liegezeiten nicht lesbar, läuft nichts ab.
+        /// Änderungszeit), in den Papierkorb; wo es keinen gibt, nur in <see cref="JobStatus.OriginalsToDelete"/> vormerken – ein Lauf löscht
+        /// nie endgültig. Ablaufen kann nur, was vermerkt ist – was der Eingang selbst dorthin gebracht hat (bzw. „Verschieben“ des Ordners im
+        /// Job-Fenster mitgenommen hat, I1). Eine Datei ohne Vermerk (lag schon da, von Hand hineingelegt, Vermerk verloren) bleibt, wo sie ist,
+        /// und wird auch nicht vermerkt. Vermerke zu Dateien, die es nicht mehr gibt, entfallen. Ein leerer bisheriger Originale-Ordner wird
+        /// vergessen. Sind die Liegezeiten nicht lesbar, läuft nichts ab.
         /// </summary>
         void ExpireOriginals(Run run, CancellationToken ct)
         {
@@ -680,7 +702,6 @@ namespace Aitri
                 Log("", StepOriginals, L.T("nicht lesbar"), e.Message);
                 return;
             }
-            var firstSeen = new List<string>();
             var queue = new List<string>();
             var scanned = new List<(string Dir, HashSet<string> Names)>();
             foreach (string dir in OriginalsDirs(run))
@@ -704,9 +725,9 @@ namespace Aitri
                 var old = new List<string>();
                 foreach (FileEntry f in files)
                 {
+                    // ohne Vermerk: nicht vom Eingang hierher gebracht (oder Vermerk verloren) – bleibt und läuft nie ab (I1)
                     string path = FsPath.Combine(dir, f.Name);
-                    if (!since.TryGetValue(path, out DateTime entered)) firstSeen.Add(path);   // ohne Vermerk: zählt ab jetzt, nie sofort abgelaufen
-                    else if (entered < cutoff) old.Add(path);
+                    if (since.TryGetValue(path, out DateTime entered) && entered < cutoff) old.Add(path);
                 }
                 List<string> bin = old.Where(f => _p.Shell.CanRecycle(f)).ToList();
                 if (bin.Count > 0)
@@ -731,18 +752,12 @@ namespace Aitri
             bool Gone(string p) => scanned.Any(s => FsPath.Parent(p) is { } d && SamePath(d, s.Dir) && !s.Names.Contains(FsPath.Name(p)));
             try
             {
-                // Liegezeiten fortschreiben: zuerst gesehene ab jetzt, verschwundene (Papierkorb, von Hand entfernt) vergessen
-                if (firstSeen.Count > 0 || since.Keys.Any(Gone))
+                // Liegezeiten fortschreiben: verschwundene (Papierkorb, von Hand entfernt) vergessen
+                if (since.Keys.Any(Gone))
                 {
                     _since.Update(d =>
                     {
                         bool changed = false;
-                        foreach (string p in firstSeen)
-                        {
-                            if (d.ContainsKey(p)) continue;
-                            d[p] = now;
-                            changed = true;
-                        }
                         foreach (string p in d.Keys.Where(Gone).ToList()) changed |= d.Remove(p);
                         return changed;
                     });

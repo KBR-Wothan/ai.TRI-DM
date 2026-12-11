@@ -98,6 +98,61 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Neue Ordner, in denen schon Dateien liegen (I1) – je einer ein übersetzter Satz mit Zahl und Folge, für die Rückfrage vor dem
+        /// Speichern (Standard „Zurück“): Eingang, Transfer- und Originale-Ordner eines neuen Jobs (<paramref name="before"/> null) bzw. die
+        /// geänderten. Gezählt wird im neuen Ordner wie bei <see cref="FilesIn"/> (nur direkt darin, ohne Teil- und Zwischendateien); fehlt er
+        /// oder ist er leer: nichts. Lässt er sich nicht lesen, wird auch das genannt (dort könnten Dateien liegen). Der Fehlerordner zählt
+        /// nicht: Dateien darin bleiben. Liest Ordner: nicht auf dem UI-Thread.
+        /// </summary>
+        public static IReadOnlyList<string> Occupied(InboxJob? before, InboxJob after, IFileSystem fs)
+        {
+            ArgumentNullException.ThrowIfNull(after);
+            ArgumentNullException.ThrowIfNull(fs);
+            var list = new List<string>();
+            foreach (Role r in new[] { Role.Input, Role.Transfer, Role.Originals })
+            {
+                string now = PathOf(after, r);
+                if (now.Trim().Length == 0 || (before != null && Same(PathOf(before, r), now, fs.NameComparer))) continue;
+                string consequence = Consequence(r, after);
+                try
+                {
+                    int files = FilesIn(fs, now).Count;
+                    if (files > 0) list.Add(Filled(r, now, Format.Counts(files, 0)) + " " + consequence);
+                }
+                catch (FsException e)
+                {
+                    list.Add(Unchecked(r, now, e.Message) + " " + consequence);
+                }
+            }
+            return list;
+        }
+
+        static string Filled(Role r, string dir, string count) => r switch
+        {
+            Role.Input => L.F("Im Eingang „{0}“ liegen schon {1}.", dir, count),
+            Role.Transfer => L.F("Im Transferordner „{0}“ liegen schon {1}.", dir, count),
+            _ => L.F("Im Ordner der Originale „{0}“ liegen schon {1}.", dir, count),
+        };
+
+        static string Unchecked(Role r, string dir, string why) => r switch
+        {
+            Role.Input => L.F("Ob im Eingang „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).", dir, why),
+            Role.Transfer => L.F("Ob im Transferordner „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).", dir, why),
+            _ => L.F("Ob im Ordner der Originale „{0}“ schon Dateien liegen, ließ sich nicht prüfen ({1}).", dir, why),
+        };
+
+        /// <summary>Was mit Dateien geschieht, die schon im Ordner dieser Rolle liegen.</summary>
+        static string Consequence(Role r, InboxJob j) => r switch
+        {
+            Role.Input => j.KeepOriginals
+                ? L.F("Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner, ihre Originale nach „Originale“ und {0} in den Papierkorb.",
+                    j.KeepDays == 1 ? L.T("nach 1 Tag") : L.F("nach {0} Tagen", Math.Max(0, j.KeepDays)))
+                : L.T("Der nächste Lauf verarbeitet sie: Nicht-PDFs kommen in den Fehlerordner, PDFs texterkannt in den Transferordner und ihre Originale in den Papierkorb."),
+            Role.Transfer => L.T("Jede PDF darin kommt in die Vorschlagsliste und wird beim Ablegen ins Archiv verschoben."),
+            _ => L.T("Sie bleiben, wo sie sind – in den Papierkorb kommen nur Originale, die der Belegeingang selbst dorthin gebracht hat."),
+        };
+
+        /// <summary>
         /// Muss der Archivbestand nach dem Speichern neu eingelesen werden? Bei einem neuen Job (<paramref name="before"/> null) und wenn sich
         /// Archivwurzel, ausgeschlossene Ordner oder die Vorlage (sie zerlegt die Namen) geändert haben.
         /// </summary>
