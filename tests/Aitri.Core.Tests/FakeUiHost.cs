@@ -135,6 +135,18 @@ namespace Aitri.Core.Tests
             return Task.FromResult(KiChoice);
         }
 
+        /// <summary>Geöffnete Job-Fenster (der übergebene Job, null = neuer Job).</summary>
+        public List<InboxJob?> EditedJobs { get; } = new();
+        /// <summary>Antwort des Job-Fensters: der gespeicherte Job; Standard: nichts gespeichert.</summary>
+        public System.Func<InboxJob?, InboxJob?> EditJobAnswer { get; set; } = _ => null;
+
+        public Task<InboxJob?> EditJobAsync(InboxJob? job)
+        {
+            Calls.Add(nameof(EditJobAsync));
+            EditedJobs.Add(job);
+            return Task.FromResult(EditJobAnswer(job));
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         /// <summary>Texte, die in die Zwischenablage gelegt wurden.</summary>

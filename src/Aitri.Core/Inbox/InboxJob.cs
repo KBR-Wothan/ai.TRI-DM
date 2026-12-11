@@ -64,6 +64,16 @@ namespace Aitri
 
         public string OriginalsPath() => OriginalsDir.Length > 0 ? OriginalsDir : Path.Combine(InputDir, OriginalsFolder);
 
+        /// <summary>Tiefe Kopie über die Form der Job-Datei (das Job-Fenster bearbeitet eine Kopie; fehlende Werte wie beim Lesen auf die Vorgaben).</summary>
+        public InboxJob Clone()
+        {
+            string text = System.Text.Json.JsonSerializer.Serialize<JobDefinition>(this, JobStore.Json);
+            var copy = (InboxJob)(System.Text.Json.JsonSerializer.Deserialize<JobDefinition>(text, JobStore.Json)
+                ?? throw new System.Text.Json.JsonException(@"null"));
+            copy.Normalize();
+            return copy;
+        }
+
         /// <summary>
         /// Die wirksame Route: die eigene (<see cref="Route"/>, gilt dann allein – auch mit „Jedes Mal fragen“ und ohne Anbieter), sonst die der
         /// Funktion <see cref="KiFeature.Inbox"/> in ki.json; null, wenn es keine gibt. Dieselbe Regel wie <c>KiSettings.Resolve(f, route)</c>

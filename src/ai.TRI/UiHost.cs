@@ -14,7 +14,8 @@ namespace Aitri
     /// Was die Befehle von der Oberfläche brauchen (<see cref="IUiHost"/>): Meldungen, Beenden mit Rückfrage, Pfadeingabe, Befehlspalette,
     /// Schnellsprung, Favoriten, Laufwerksmenü, Musterabfrage, Befehlszeile, die Dialoge der Dateioperationen (Kopieren, Löschen, Name),
     /// Umbenennen in der Liste, Rückgängig (Rückfrage, Verlauf), Betrachterfenster, Infofenster und die Auftragsanzeige; Einstellungen, Tastenbelegung, Spalten und das Speichern der Einstellungsdateien
-    /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs.
+    /// stehen in UiHost.Settings.cs, die KI (Rückfrage vor dem Senden, Sendeweg <see cref="KiUi"/>, Gruppe „KI“) in UiHost.Ki.cs, das Job-Fenster
+    /// des Belegeingangs in UiHost.Jobs.cs.
     /// </summary>
     public sealed partial class UiHost : IUiHost
     {

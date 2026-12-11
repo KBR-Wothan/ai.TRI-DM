@@ -1129,3 +1129,207 @@
 1498	Message from ai.TRI
 1499	Click or Enter opens the receipt inbox · Esc closes
 1500	Folder without Recycle Bin: {0} ({1})
+1501	Please enter, in the short form field, the short form under which the entries are merged.
+1502	“{0}” merged into “{1}”: {2} entries.
+1503	The archive index could not be read: {0}
+1504	No archive index read yet – it is built when the job is saved and on every run.
+1505	No senders were found in the archive.
+1506	Insert placeholder {0}
+1507	off
+1508	every … minutes
+1509	daily at …
+1510	at sign-in
+1511	always via the proposal list
+1512	file confidently recognized ones automatically
+1513	New job – receipt inbox
+1514	Job “{0}” – receipt inbox
+1515	Save first – then the job has its sender list.
+1516	Save first – learning comes with the approvals.
+1517	As in the AI settings ({0})
+1518	no provider
+1519	Off – this job does not use AI
+1520	local
+1521	{0} (no longer set up)
+1522	this job’s own list
+1523	the list of the job “{0}”
+1524	the list of the job “{0}” (not found)
+1525	The template is invalid: {0}
+1526	Example from the archive: “{0}” becomes “{1}”
+1527	City Utilities
+1528	Electricity bill
+1529	Example: {0}
+1530	Without an AI provider this job sends nothing: the files are checked and text-recognized and wait in the transfer folder to be named by hand.
+1531	With ‘Ask every time’ this job cannot run without a window – schedule and automatic filing are therefore off.
+1532	as in the AI settings
+1533	No permission for runs without a window.
+1534	No permission for runs without a window – schedule and automatic filing ask for it when switched on.
+1535	Sending
+1536	without a window (schedule, check when ai.TRI opens)
+1537	filing confidently recognized receipts automatically
+1538	Allowed on {0}: {1} – to {2}, model {3}.
+1539	It does not cover the current settings (e.g. another provider, another model or more data) – without confirming again, the job sends nothing without a window.
+1540	Choose input folder
+1541	Choose archive folder
+1542	Choose transfer folder
+1543	Choose error folder
+1544	Choose originals folder
+1545	Only folders with a local path can be used.
+1546	The changes to the job are not saved.
+1547	Close and discard the changes?
+1548	_Discard
+1549	_Back
+1550	Permission granted – it applies once saved.
+1551	Permission granted.
+1552	The permission could not be fully revoked: {0} – schedule and automatic filing are off in the window; please save.
+1553	Permission revoked: schedule, “check when ai.TRI opens” and automatic filing are off.
+1554	Schedule, “check when ai.TRI opens” and automatic filing are off – without permission the job does not run without a window.
+1555	Checking …
+1556	The job could not be checked: {0}
+1557	Move to the new folder “{0}” or leave in the previous one? Files left there are still processed by the job until the folder is empty.
+1558	An earlier folder is already noted there whose files are still being processed – these files can therefore only be moved to “{0}”.
+1559	Moved receipts are proposed anew.
+1560	_Move
+1561	_Leave there
+1562	The files are moved to “{0}”.
+1563	The files stay there; the job keeps processing them.
+1564	Not saved.
+1565	Saving has these consequences:
+1566	_Save
+1567	Saving …
+1568	The job was not saved: {0}
+1569	Saved.
+1570	Please enter the time as hh:mm, e.g. 07:30.
+1571	Please enter at least one text recognition language, e.g. deu+eng.
+1572	The files from “{0}” could not be moved: {1} – they are still there.
+1573	Reading the archive … {0} files
+1574	Reading the archive …
+1575	Archive read: {0} in {1} folders.
+1576	Reading cancelled – the next run reads the archive.
+1577	The archive could not be read: {0}
+1578	The sender list could not be saved: {0}
+1579	The sender list could not be read: {0}
+1580	Sender list saved.
+1581	Learned – {0}
+1582	Nothing learned yet – that comes with the approvals in the proposal list.
+1583	What was learned could not be read: {0}
+1584	Correction: yes
+1585	Correction: no
+1586	other archive root – not used
+1587	The entry could not be deleted: {0}
+1588	Send this job’s data to the AI?
+1589	Permission for this job
+1590	No AI provider is set up for this job.
+1591	The permission could not be saved: {0}
+1592	Found in the archive: {0} spellings of senders in {1} groups. Similar spellings are grouped; the short form applies to all in the group. Nothing is renamed in the archive.
+1593	{0} ({1} files)
+1594	{0} senders added to the list.
+1595	{0} were already in it and stay as they are.
+1596	{0} skipped (not valid as a sender).
+1597	Please enter a short form or deselect the group (Space).
+1598	Jobs cannot be set up here.
+1599	The job “{0}” no longer exists – the permission was not saved.
+1600	The files cannot be moved here – they are still in {0}.
+1601	Permission revoked, schedule and automatic filing off: {0}
+1602	New job: after saving, the archive index is read; then the sender list can be filled from the archive – nothing is renamed in the archive.
+1603	The job will be called “{0}” – the settings file and folder of the job are renamed.
+1604	{0} “{1}” is not readable ({2}) – if files are still there, the job keeps showing them unless they are moved.
+1605	In the {0} “{1}” there are still {2}.
+1606	{0}: now “{1}” (previously “{2}”).
+1607	Archive folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
+1608	The archive index is read anew with the new settings.
+1609	Proposals already in the proposal list stay as they are and are marked “created before the settings changed”; “Propose again” creates them with the new settings.
+1610	Files already filed are not renamed or moved afterwards.
+1611	Sender list: the job now uses the list of the job “{0}”; its own list is kept.
+1612	Sender list: the job uses its own list again.
+1613	The permission for runs without a window is revoked – without a window the job sends nothing.
+1614	The permission for runs without a window now applies to the new settings.
+1615	Changes apply from the next run; a running run is not changed.
+1616	Please enter an input folder.
+1617	Please enter an archive folder.
+1618	the archive folder
+1619	The job’s folders need full paths – {0} “{1}” is not one.
+1620	The folders of the job contradict each other: {0} and {1} are the same folder ({2}).
+1621	The folders of the job contradict each other: {0} ({1}) lies inside another folder of the job – {2} ({3}).
+1622	The previous input folder
+1623	The previous transfer folder
+1624	The previous error folder
+1625	The previous originals folder
+1626	previous input folder
+1627	previous transfer folder
+1628	previous error folder
+1629	previous originals folder
+1630	Transfer folder
+1631	Error folder
+1632	Originals folder
+1633	_Merge
+1634	All entries with the short form of the selected row get the short form from the field
+1635	From the a_rchive …
+1636	Propose senders from the names in the archive – nothing is renamed in the archive
+1637	Merge: select a row and enter the valid short form in the short form field – all entries with the previous short form get it.
+1638	Receipt inbox job
+1639	The settings location is not writable: the job can only be viewed.
+1640	e.g. Receipt inbox private
+1641	_Input folder
+1642	where the scanner scans to
+1643	_Archive folder
+1644	top folder of the filing
+1645	_Transfer folder
+1646	_Error folder
+1647	Keep _originals
+1648	Keep originals, days
+1649	days, then to the Recycle Bin
+1650	Excluded archive folders
+1651	one folder per line relative to the archive folder, e.g. _Pictures
+1652	Schedule
+1653	S_chedule
+1654	minutes
+1655	Time
+1656	o’clock (hh:mm)
+1657	Check when ai.TRI o_pens
+1658	Te_xt recognition languages
+1659	Tesseract languages joined with +, e.g. deu+eng
+1660	Resolution (dpi)
+1661	Rotate and straighten pages
+1662	Skip existing text layer
+1663	Naming temp_late
+1664	_Hints for the AI
+1665	e.g. person initials: MM = Max Mustermann
+1666	Maximum name length (without extension)
+1667	Maximum name length
+1668	Maximum length of the whole target path
+1669	AI p_rovider
+1670	As_k every time
+1671	N_umber of pages for the AI (at most)
+1672	Also send page ima_ges
+1673	What is sent
+1674	Filing and permission
+1675	_Filing
+1676	Re_voke permission
+1677	Pre-authorization gone: schedule, “check when ai.TRI opens” and automatic filing off – nothing is sent without a window
+1678	Limits
+1679	PDF at most (MB)
+1680	PDF at most (pages)
+1681	Examples for the AI (at most)
+1682	Sender list and what was learned
+1683	Sender list to use
+1684	Sen_der list …
+1685	_What was learned …
+1686	Cancel reading
+1687	Enter: save · Alt+letter: field · Esc: close
+1688	Learned
+1689	Every approval in the proposal list: the AI’s proposal → final folder and name. Changed proposals (corrections) are preferred when choosing examples.
+1690	Learned approvals
+1691	Del: delete the selected entry · Enter or Esc: close
+1692	Without a window: the job runs on schedule or when ai.TRI opens and then sends without asking.
+1693	What is changed without asking: confidently recognized receipts are renamed and moved into existing archive folders – undoable and logged. New folders are never created automatically.
+1694	The permission applies only to this job, this provider and this model; it can be revoked in the job window at any time.
+1695	I _allow this for this job
+1696	_Confirm
+1697	Fill the sender list from the archive
+1698	Senders in the archive
+1699	_Short form
+1700	Short form of the group
+1701	Spe_lling
+1702	Spelling as short form
+1703	_Apply
+1704	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing

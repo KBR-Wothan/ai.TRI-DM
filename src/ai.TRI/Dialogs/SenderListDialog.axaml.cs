@@ -15,8 +15,10 @@ namespace Aitri.Dialogs
     /// Absenderliste bearbeiten (aus „Namen aus dem Inhalt“ im Mehrfach-Umbenennen; gezeigt in einem eigenen Fenster, damit der Dialog dahinter
     /// bleibt): Liste Langform → Kurzform, Felder für einen Eintrag, Hinzufügen (auch Eingabe in einem Feld; gleiche Langform ersetzt den
     /// Eintrag), Ändern (gewählte Zeile – eine Langform, die schon da ist, führt beide zusammen), Löschen (auch Entf in der Liste),
-    /// Importieren und Exportieren als Textdatei „Langform=Kurzform“ (gelesen und geschrieben im Hintergrund; ein Import ergänzt die Liste und
-    /// nennt übergangene Zeilen). Ergebnis: die bearbeitete Liste (OK, Eingabe außerhalb der Felder), null bei Esc/Abbrechen. Ganz per Tastatur.
+    /// Zusammenführen (alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld), Importieren und Exportieren als
+    /// Textdatei „Langform=Kurzform“ (gelesen und geschrieben im Hintergrund; ein Import ergänzt die Liste und nennt übergangene Zeilen) und –
+    /// aus dem Job-Fenster des Belegeingangs – „Aus dem Archiv …“ (Absendergruppen des Archivbestands; ergänzt nur neue Absender). Ergebnis:
+    /// die bearbeitete Liste (OK, Eingabe außerhalb der Felder), null bei Esc/Abbrechen. Ganz per Tastatur.
     /// </summary>
     public partial class SenderListDialog : Overlay
     {
@@ -27,6 +29,7 @@ namespace Aitri.Dialogs
 
         SenderList _list = new();
         bool _busy;
+        Func<Task<IReadOnlyList<SenderGroup>?>>? _archive;
 
         public SenderListDialog()
         {
@@ -35,8 +38,10 @@ namespace Aitri.Dialogs
             AddButton.Click += (_, _) => Add();
             ChangeButton.Click += (_, _) => Change();
             RemoveButton.Click += (_, _) => Remove();
+            MergeButton.Click += (_, _) => Merge();
             ImportButton.Click += (_, _) => _ = ImportAsync();
             ExportButton.Click += (_, _) => _ = ExportAsync();
+            ArchiveButton.Click += (_, _) => _ = FromArchiveAsync();
             OkButton.Click += (_, _) => Close(_list.Clone());
             CloseButton.Click += (_, _) => Cancel();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -48,6 +53,17 @@ namespace Aitri.Dialogs
         {
             _list = list.Clone();
             Refresh(-1);
+        }
+
+        /// <param name="list">Die Liste; bearbeitet wird eine Kopie.</param>
+        /// <param name="archive">
+        /// Absendergruppen aus dem Archivbestand des Jobs (<see cref="SenderSeeding.Groups"/>, liest im Hintergrund; null = noch kein Bestand
+        /// eingelesen) – mit ihr gibt es „Aus dem Archiv …“ (<see cref="Inbox.SenderSeedDialog"/>), das neue Absender ergänzt.
+        /// </param>
+        public SenderListDialog(SenderList list, Func<Task<IReadOnlyList<SenderGroup>?>> archive) : this(list)
+        {
+            _archive = archive;
+            ArchiveButton.IsVisible = true;
         }
 
         // für Tests
@@ -162,6 +178,77 @@ namespace Aitri.Dialogs
             if (_list.Entries.Count > 0) EntryList.ContainerFromIndex(EntryList.SelectedIndex)?.Focus(NavigationMethod.Tab);
             else LongInput.Focus(NavigationMethod.Tab);
             ShowHint(L.F("Gelöscht: {0}", removed), error: false);
+        }
+
+        /// <summary>
+        /// Zusammenführen (Konzept 5.6): alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld
+        /// (<see cref="SenderList.RenameShort"/>) – so fallen zwei Schreibweisen eines Absenders unter eine Kurzform.
+        /// </summary>
+        void Merge()
+        {
+            int i = EntryList.SelectedIndex;
+            if (i < 0 || i >= _list.Entries.Count)
+            {
+                ShowHint(L.T("Bitte erst einen Eintrag wählen."), error: true);
+                return;
+            }
+            string old = _list.Entries[i].Short, target = (ShortInput.Text ?? "").Trim();
+            if (string.Equals(old, target, StringComparison.Ordinal))
+            {
+                ShowHint(L.T("Bitte im Feld Kurzform die Kurzform eintragen, unter der die Einträge zusammengeführt werden."), error: true);
+                ShortInput.Focus(NavigationMethod.Tab);
+                return;
+            }
+            int count = _list.Entries.Count(e => SenderList.Same(e.Short, old));
+            try
+            {
+                _list.RenameShort(old, target);
+            }
+            catch (ArgumentException e)
+            {
+                ShowHint(e.Message, error: true);
+                return;
+            }
+            Refresh(i);
+            ShowHint(L.F("„{0}“ mit „{1}“ zusammengeführt: {2} Einträge.", old, target, count), error: false);
+        }
+
+        /// <summary>„Aus dem Archiv …“: Absendergruppen des Archivbestands zur Auswahl; neue Absender werden ergänzt, vorhandene bleiben, wie sie sind.</summary>
+        async Task FromArchiveAsync()
+        {
+            if (_busy || _archive is not { } archive) return;
+            IReadOnlyList<SenderGroup>? groups;
+            _busy = true;
+            try
+            {
+                groups = await archive();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (!IsClosed) ShowHint(L.F("Der Archivbestand ließ sich nicht lesen: {0}", ex.Message), error: true);
+                return;
+            }
+            finally
+            {
+                _busy = false;
+            }
+            if (IsClosed) return;
+            if (groups == null)
+            {
+                ShowHint(L.T("Noch kein Archivbestand eingelesen – er entsteht beim Speichern des Jobs und bei jedem Lauf."), error: true);
+                return;
+            }
+            if (groups.Count == 0)
+            {
+                ShowHint(L.T("Im Archiv wurden keine Absender gefunden."), error: false);
+                return;
+            }
+            if (TopLevel.GetTopLevel(this) is not Window owner) return;
+            if (await OverlayWindow.ShowAsync(owner, new Inbox.SenderSeedDialog(groups)) is not IReadOnlyList<(string Long, string Short)> chosen || IsClosed) return;
+            var (added, kept, skipped) = Inbox.SenderSeedDialog.AddNew(_list, chosen);
+            Refresh(-1);
+            ShowHint(Inbox.SenderSeedDialog.Summary(added, kept, skipped), error: skipped > 0);
+            LongInput.Focus(NavigationMethod.Tab);
         }
 
         // ---- Import / Export ----
