@@ -1448,3 +1448,5 @@
 2125	A folder “{0}” already exists here – it is now selected.
 2126	Name in the job: {0} (can be changed later with “Rename ...”)
 2127	Reading the state at the target …
+2128	The source folder “{0}” cannot be backed up: a folder name in its path ends with a space or a dot. Please rename that folder or choose the folder above it as the source.
+2131	Cloud account

@@ -155,26 +155,16 @@ namespace ToxArchiv
                 // Quellen wie BackupRunner.ScanSources: gleiche Regeln, gleicher Testhaken; nicht lesbare Quellen und Ordner
                 // werden genannt, ihre Einträge am Ziel gelten nicht als „nur am Ziel“
                 var warnings = new List<string>();
-                var rules = new ExcludeRules(job.Excludes, job.ExcludeJunk, null);
-                var src = new List<IndexEntry>();
+                var sc = BackupRunner.ScanSources(job, new Dictionary<string, IndexEntry>(), p, warnings, false);
+                var rules = sc.Rules;
+                var src = sc.Now;
                 var unreadable = new List<string>();
                 var skipped = new List<string>();
-                p.Text = L.T("Lese Quelle …");
-                foreach (var s in job.Sources)
+                foreach (var s in sc.Sources)
                 {
-                    string root = Path.GetFullPath(s.Path);
-                    int e;
-                    if (!Native.CanList(root, out e))
-                    {
-                        warnings.Add(L.F("Quelle nicht lesbar: {0} ({1})", root, Native.ErrText(e)));
-                        unreadable.Add(s.Name + "/");
-                        continue;
-                    }
-                    var skip = new List<string>();
-                    var unr = new List<string>();
-                    src.AddRange(SourceScan.Scan(root, s.Name, rules, job.DownloadOnline, p, warnings, skip, BackupRunner.TestLister, unr));
-                    foreach (var u in unr) unreadable.Add(s.Name + "/" + u);
-                    foreach (var x in skip) skipped.Add(s.Name + "/" + x);
+                    if (!s.Readable) { unreadable.Add(s.Name + "/"); continue; }
+                    foreach (var u in s.Unreadable) unreadable.Add(s.Name + "/" + u);
+                    foreach (var x in s.Skipped) skipped.Add(s.Name + "/" + x);
                 }
                 var online = new List<string>();
                 foreach (var n in src) if (n.Online) online.Add(n.Rel);
@@ -213,11 +203,10 @@ namespace ToxArchiv
         // Konfiguration) → „Anmeldung fehlt“; rclone mit der Konfiguration des Ziels und dem Testhaken des Laufs.
         static TargetFs Open(BackupTarget t, Progress p)
         {
-            if (t.IsCloud && (RcloneConfig.PasswordLost() || !RcloneConfig.Remotes().Contains(t.Remote ?? "")))
-                throw new TargetException(RcloneErrors.MissingText(t.Kind), RcloneProblem.AuthExpired);
-            var rc = Rclone.For(t);
-            rc.AfterRun = BackupRunner.TestAfterCall;
-            return new TargetFs(t, rc) { Progress = p };
+            Rclone rc;
+            var fs = BackupRunner.OpenTarget(t, p, out rc);
+            if (fs == null) throw new TargetException(RcloneErrors.MissingText(t.Kind), RcloneProblem.AuthExpired);
+            return fs;
         }
 
         /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind (JobStore), per Id. Die Vergleichsansicht ist nicht modal

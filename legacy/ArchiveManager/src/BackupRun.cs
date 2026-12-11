@@ -270,6 +270,18 @@ namespace ToxArchiv
             using (userLock) return RunLocked(job, target, o, p, rep);
         }
 
+        /// <summary>Zugriff aufs Ziel für Lauf und Vergleichsansicht: rclone mit der Konfiguration des Ziels und dem Testhaken
+        /// des Laufs. null bei einem Cloud-Ziel ohne nutzbare Anmeldung – das Kennwort der Konfiguration ist nicht lesbar, oder
+        /// das Konto (Remote) fehlt in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration).</summary>
+        internal static TargetFs OpenTarget(BackupTarget target, Progress p, out Rclone rc)
+        {
+            rc = null;
+            if (target.IsCloud && (RcloneConfig.PasswordLost() || !RcloneConfig.Remotes().Contains(target.Remote ?? ""))) return null;
+            rc = Rclone.For(target);
+            rc.AfterRun = TestAfterCall;
+            return new TargetFs(target, rc) { Progress = p };
+        }
+
         static RunReport RunLocked(BackupJob job, BackupTarget target, RunOptions o, Progress p, RunReport rep)
         {
             // Bis feststeht, dass der Zielordner erreichbar ist und diesem Job gehört, bleibt der Stempel leer: Endet der
@@ -301,11 +313,9 @@ namespace ToxArchiv
             {
                 // Cloud-Ziel ohne nutzbare Anmeldung: Kennwort der Konfiguration nicht lesbar, oder das Konto (Remote) fehlt
                 // in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration)
-                if (target.IsCloud && (RcloneConfig.PasswordLost() || !RcloneConfig.Remotes().Contains(target.Remote ?? "")))
-                    return Stop(rep, RunResult.AuthMissing, RcloneErrors.MissingText(target.Kind));
-                var rc = Rclone.For(target);
-                rc.AfterRun = TestAfterCall;
-                var fs = new TargetFs(target, rc) { Progress = p };
+                Rclone rc;
+                var fs = OpenTarget(target, p, out rc);
+                if (fs == null) return Stop(rep, RunResult.AuthMissing, RcloneErrors.MissingText(target.Kind));
                 var check = fs.Check();
                 if (!check.Ok) return Stop(rep, ResultOf(check.Problem), check.Message);
                 d = new Dest(fs, rc, target.Kind, rep);
@@ -354,6 +364,19 @@ namespace ToxArchiv
         // jeder Abgleich löschte die Dateien der anderen (AddSource vergibt nie doppelte Namen).
         // M9: auch ein Name mit Leerzeichen oder Punkt am Ende – als Wurzel einer Übertragung (Address) kürzt rclone ihn bei
         // lokalen Zielen, die Übertragung ginge in einen anderen Ordner.
+        // Endet ein Namensteil des Pfads mit Leerzeichen oder Punkt? ("." und ".." als ganze Teile zählen nicht: Path.GetFullPath
+        // löst sie auf; Laufwerk "C:" und der Vorsatz "\\?\" ebenso nicht.)
+        internal static bool OddPath(string path)
+        {
+            foreach (var part in (path ?? "").Split('\\', '/'))
+            {
+                if (part.Length == 0 || part == "." || part == ".." || part == "?") continue;
+                char c = part[part.Length - 1];
+                if (c == ' ' || c == '.') return true;
+            }
+            return false;
+        }
+
         internal static string InvalidSourceName(BackupJob job)
         {
             var invalid = Path.GetInvalidFileNameChars();
@@ -361,6 +384,11 @@ namespace ToxArchiv
             foreach (var s in job.Sources)
             {
                 string n = s.Name ?? "";
+                // Ein Quellordner, dessen Pfad einen Namen mit Leerzeichen oder Punkt am Ende enthält: rclone kürzt einen
+                // solchen Pfad als Wurzel einer Übertragung und läse einen anderen Ordner (oder keinen). Der Name der Quelle
+                // käme beim erneuten Hinzufügen wieder genauso heraus – deshalb hier der Hinweis, der wirklich hilft.
+                if (OddPath(s.Path))
+                    return L.F("Der Quellordner „{0}“ kann nicht gesichert werden: Ein Ordnername in seinem Pfad endet mit einem Leerzeichen oder Punkt. Bitte diesen Ordner umbenennen oder den Ordner darüber als Quelle wählen.", s.Path);
                 if (n.Trim().Trim('.').Length == 0 || n.IndexOfAny(invalid) >= 0 || n.EndsWith(" ", StringComparison.Ordinal) || n.EndsWith(".", StringComparison.Ordinal)
                     || string.Equals(n, TargetLayout.MirrorMarker, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(n, TargetLayout.MirrorMarker + ".tmp", StringComparison.OrdinalIgnoreCase))
@@ -922,6 +950,13 @@ namespace ToxArchiv
         // dürfen nicht als „gelöscht“ gelten und aus aktuell verschoben werden.
         internal static Scanned ScanSources(BackupJob job, Dictionary<string, IndexEntry> lastFiles, Progress p, RunReport rep)
         {
+            return ScanSources(job, lastFiles, p, rep.Warnings, true);
+        }
+
+        // Wie oben, für Lauf und Vergleichsansicht gemeinsam (gleiche Regeln, gleicher Testhaken). warnings: Ziel der
+        // Meldungen; keepsState: Die Meldung zu einer nicht lesbaren Quelle nennt, dass ihr Stand erhalten bleibt (Lauf).
+        internal static Scanned ScanSources(BackupJob job, Dictionary<string, IndexEntry> lastFiles, Progress p, List<string> warnings, bool keepsState)
+        {
             p.Text = L.T("Lese Quelle …");
             var sc = new Scanned
             {
@@ -940,12 +975,14 @@ namespace ToxArchiv
                 int e;
                 if (!Native.CanList(src.Root, out e))
                 {
-                    rep.Warnings.Add(L.F("Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})", src.Root, Native.ErrText(e)));
+                    warnings.Add(keepsState
+                        ? L.F("Quelle nicht lesbar, ihr bisheriger Stand bleibt erhalten: {0} ({1})", src.Root, Native.ErrText(e))
+                        : L.F("Quelle nicht lesbar: {0} ({1})", src.Root, Native.ErrText(e)));
                     carry(src.Name + "/");
                     continue;
                 }
                 src.Readable = true;
-                sc.Now.AddRange(SourceScan.Scan(src.Root, src.Name, sc.Rules, job.DownloadOnline, p, rep.Warnings, src.Skipped, TestLister, src.Unreadable));
+                sc.Now.AddRange(SourceScan.Scan(src.Root, src.Name, sc.Rules, job.DownloadOnline, p, warnings, src.Skipped, TestLister, src.Unreadable));
                 foreach (var u in src.Unreadable) carry(src.Name + "/" + u);
                 sc.Skipped += src.Skipped.Count;
             }
@@ -1357,6 +1394,23 @@ namespace ToxArchiv
             return rules;
         }
 
+        /// <summary>Hat die Zeile die Form einer Regel aus PartialRules – "+ /&lt;Ordner&gt;/*.csam-partial" oder
+        /// "+ /&lt;Ordner&gt;/**.csam-partial"? Der letzte Namensteil ist dann wörtlich "*.csam-partial" bzw. der Schluss
+        /// "**.csam-partial": Eine solche Regel trifft nur Dateien mit diesem Suffix, was auch immer davor steht. Eine
+        /// Mengenklammer "{…}" (in ihr trennte ein Komma Alternativen) lässt PartialRules nie ungeschützt stehen; eine Zeile
+        /// damit gilt nicht.</summary>
+        internal static bool IsPartialRule(string line)
+        {
+            if (string.IsNullOrEmpty(line) || !line.StartsWith(@"+ /", StringComparison.Ordinal)) return false;
+            if (!line.EndsWith(@"/*" + PartialSuffix, StringComparison.Ordinal) && !line.EndsWith(@"/**" + PartialSuffix, StringComparison.Ordinal)) return false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                if (line[i] == '\\') { i++; continue; }      // geschütztes Zeichen
+                if (line[i] == '{' || line[i] == '}') return false;
+            }
+            return true;
+        }
+
         // Übertragung (copy/sync) an ein lokales oder Netz-Ziel: Vor dem Aufruf notiert der Lauf die Regeln ihrer Ordner im
         // lokalen Zustand (endet der Prozess hart, räumt der nächste Lauf auf). Endet rclone nicht sauber (Abbruch, Fehler,
         // Ausnahme), räumt der Lauf sofort auf; sonst gibt es keine halben Dateien, und die Notiz entfällt (außer sie enthielt
@@ -1367,7 +1421,7 @@ namespace ToxArchiv
             string mark = Path.Combine(state, PartialFile);
             bool earlier = File.Exists(mark);
             var all = new List<string>();
-            if (earlier) foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (l.Length > 0 && !all.Contains(l)) all.Add(l);
+            if (earlier) foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (IsPartialRule(l) && !all.Contains(l)) all.Add(l);
             foreach (var l in rules) if (!all.Contains(l)) all.Add(l);
             WriteLocalAtomic(mark, s => { var b = new UTF8Encoding(false).GetBytes(string.Join("\n", all) + "\n"); s.Write(b, 0, b.Length); });
             RcloneResult r;
@@ -1394,7 +1448,9 @@ namespace ToxArchiv
             {
                 if (!File.Exists(mark)) return;
                 var rules = new List<string>();
-                foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (l.Length > 0) rules.Add(l);
+                // Nur Zeilen in der Form, die PartialRules schreibt: Eine verfälschte Zeile (z. B. "+ /aktuell/**") träfe sonst
+                // echte Dateien. Andere Zeilen werden übergangen und verschwinden mit der Notiz.
+                foreach (var l in File.ReadAllLines(mark, Encoding.UTF8)) if (IsPartialRule(l)) rules.Add(l);
                 if (rules.Count > 0)
                 {
                     rules.Add(@"- **");

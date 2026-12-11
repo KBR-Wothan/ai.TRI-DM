@@ -1977,3 +1977,5 @@
 2125	Einen Ordner „{0}“ gibt es hier schon – er ist jetzt ausgewählt.
 2126	Name im Auftrag: {0} (später änderbar mit „Umbenennen …“)
 2127	Lese den Stand am Ziel …
+2128	Der Quellordner „{0}“ kann nicht gesichert werden: Ein Ordnername in seinem Pfad endet mit einem Leerzeichen oder Punkt. Bitte diesen Ordner umbenennen oder den Ordner darüber als Quelle wählen.
+2131	Cloud-Konto
