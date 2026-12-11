@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aitri.Dialogs;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -11,7 +12,7 @@ using Xunit;
 namespace Aitri.Tests
 {
     /// <summary>
-    /// Einstellungen als Zentrale (Knöpfe „Tastenbelegung“, „Spalten“, „Favoriten“ in der Gruppe „Bedienung“) und die Favoriten als
+    /// Einstellungen als Zentrale (Knöpfe „Tastenbelegung“, „Spalten“, „Favoriten“ in der Gruppe „Anpassen“) und die Favoriten als
     /// Überlagerung im Hauptfenster (B8).
     /// </summary>
     public sealed class SettingsHubTests : IDisposable
@@ -76,7 +77,7 @@ namespace Aitri.Tests
 
             var s = OpenSettings(w);
             Assert.True(s.GroupVisible("operation"));
-            Assert.Equal("Bedienung", s.GroupHeader("operation"));
+            Assert.Equal("Anpassen", s.GroupHeader("operation"));
 
             Click(s.KeyMapButton);
             var keys = WaitForOverlay<KeyMapWindow>(w);
@@ -104,6 +105,29 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Die Gruppe der drei Knöpfe hat einen eigenen Namen, „Anpassen“ bzw. „Customize“ (nicht den Abschnitt „Bedienung“ des Infofensters,
+        /// englisch „How to use“); die Suche nach dem Gruppennamen zeigt genau die drei Knöpfe.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("de", "Anpassen", "anpassen")]
+        [InlineData("en", "Customize", "customize")]
+        public void Settings_HubGroup_OwnName_FoundBySearch(string lang, string header, string search)
+        {
+            L.Init(lang);
+            var s = new SettingsWindow();
+            var w = new Window { Width = 800, Height = 600, Content = s };   // erst im Fenster meldet das Suchfeld Änderungen
+            w.Show();
+            Assert.Equal(header, s.GroupHeader("operation"));
+            s.SearchBox.Text = search;
+            Pump.Until(() => !s.VisibleOptions.Contains("theme"));
+            Assert.Equal(new[] { "keyMap", "columns", "favorites" }, s.VisibleOptions);
+            Assert.True(s.GroupVisible("operation"));
+            Assert.False(s.GroupVisible("appearance"));
+            Assert.False(s.NoMatchVisible);
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void Settings_Search_FindsHubButtons()
         {
@@ -125,6 +149,40 @@ namespace Aitri.Tests
             s.SearchBox.Text = "";
             Pump.Until(() => s.VisibleOptions.Count > 3);
             Assert.Contains("keyMap", s.VisibleOptions);
+            w.Close();
+        }
+
+        /// <summary>
+        /// Hauptfenster in Mindestgröße (640×400): die Favoriten werden niedriger (die Liste schrumpft), „OK“ und „Abbrechen“ bleiben ganz im
+        /// Fenster – ohne Einträge und mit so vielen, dass die Liste blättern muss.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData(0)]
+        [InlineData(15)]
+        public void Favorites_MinWindow_OkAndCancelInside(int count)
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            var (w, rt) = Open(env, a, a);
+            rt.Services.Favorites.Items = Enumerable.Range(1, count).Select(i => new Favorite("Favorit " + i, a, null)).ToList();
+            w.Width = 640;
+            w.Height = 400;
+            Pump.Until(() => Math.Abs(w.Bounds.Width - 640) < 0.5 && Math.Abs(w.Bounds.Height - 400) < 0.5);
+
+            Press(w, Key.D, PhysicalKey.D, RawInputModifiers.Control);
+            var d = WaitForOverlay<FavoritesDialog>(w);
+            Pump.Until(() => d.AcceptsInput && d.OkButton.Bounds.Height > 0);
+            foreach (Button b in new[] { d.OkButton, d.CancelButton })
+            {
+                Point at = b.TranslatePoint(new Point(0, 0), w)!.Value;
+                var r = new Rect(at, b.Bounds.Size);
+                Assert.True(r.X >= 0 && r.Y >= 0 && r.Right <= w.Bounds.Width + 0.5 && r.Bottom <= w.Bounds.Height + 0.5,
+                    $"{b.Name} {r} liegt nicht im Fenster {w.Bounds.Size}");
+            }
+            var list = d.FindControl<ListBox>("List")!;
+            Assert.True(list.Bounds.Height >= 60, $"Liste {list.Bounds.Height:0} px");
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            WaitClosed(w);
             w.Close();
         }
 

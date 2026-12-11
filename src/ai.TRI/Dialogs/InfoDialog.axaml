@@ -17,7 +17,7 @@
         <StackPanel x:Name="ContentPanel" Spacing="4" Margin="0,0,12,0" />
       </ScrollViewer>
       <Button x:Name="CloseButtonCtl" Classes="accent" Grid.Row="2" HorizontalAlignment="Right" MinWidth="110" IsDefault="True"
-              Content="{l:Tr 'Schließen'}" />
+              Content="{l:Tr '_Schließen'}" />
     </Grid>
   </Border>
 </d:Overlay>

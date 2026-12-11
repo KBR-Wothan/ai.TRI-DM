@@ -212,13 +212,24 @@ namespace Aitri.Controls
 
         // ---- Maus ----
 
-        /// <summary>Kante unter dem Punkt (Index der Spalte links von ihr) oder -1.</summary>
-        int EdgeAt(double x, ColumnSlot[] slots)
+        /// <summary>
+        /// Ziehbare Kante unter dem Punkt (Index der Spalte links von ihr) oder -1. Kanten, deren Ziehen eine schmale Spalte
+        /// (<see cref="ColumnSlot.Compact"/>) ändern würde, zählen nicht: deren Breite ist fest, ein Ziehen hätte keine sichtbare Wirkung –
+        /// dort gibt es weder Ziehgriff noch Ziehen (ein Druck dort ist ein Klick auf die Spalte).
+        /// </summary>
+        internal static int EdgeAt(double x, ColumnSlot[] slots)
         {
+            int nameIndex = Array.FindIndex(slots, s => s.Id == FileColumns.Name);
             for (int i = 0; i < slots.Length - 1; i++)
-                if (Math.Abs(slots[i].X + slots[i].Width - x) <= Grip) return i;
+                if (Math.Abs(slots[i].X + slots[i].Width - x) <= Grip) return slots[ResizedBy(i, nameIndex)].Compact ? -1 : i;
             return -1;
         }
+
+        /// <summary>
+        /// Die Spalte, deren Breite das Ziehen an Kante <paramref name="edge"/> ändert: links vom Namen die Spalte links der Kante, rechts vom
+        /// Namen (dort sind die Spalten am rechten Rand verankert) die Spalte rechts der Kante.
+        /// </summary>
+        static int ResizedBy(int edge, int nameIndex) => edge < nameIndex ? edge : edge + 1;
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
@@ -243,9 +254,8 @@ namespace Aitri.Controls
             if (edge >= 0)
             {
                 int nameIndex = Array.FindIndex(slots, s => s.Id == FileColumns.Name);
-                // rechts vom Namen sind die Spalten am rechten Rand verankert: dort ändert sich die Spalte rechts der Kante
                 _resizeGrows = edge < nameIndex;
-                _resizeId = slots[_resizeGrows ? edge : edge + 1].Id;
+                _resizeId = slots[ResizedBy(edge, nameIndex)].Id;
                 _resizeStart = _columns.WidthOf(_resizeId);
                 _pressedColumn = null;
                 return;

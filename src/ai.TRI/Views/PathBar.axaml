@@ -28,6 +28,10 @@
     <Style Selector="Button.nav:disabled">
       <Setter Property="Opacity" Value="0.4" />
     </Style>
+    <!-- abgeblendet keine graue Kachel (FluentTheme färbt die Knopffläche sonst ein); die Schrift bleibt gedämpft -->
+    <Style Selector="Button.nav:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="Border.completion">
       <Setter Property="Padding" Value="8,2" />
       <Setter Property="Background" Value="Transparent" />

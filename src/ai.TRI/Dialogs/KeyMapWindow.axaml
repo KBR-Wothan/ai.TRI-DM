@@ -45,7 +45,7 @@
         <ComboBox x:Name="TemplateBox" Grid.Column="1" MinWidth="170" />
         <Button x:Name="ExportButton" Grid.Column="2" Margin="16,0,0,0" Content="{l:Tr '_Exportieren …'}" />
         <Button x:Name="ImportButton" Grid.Column="3" Content="{l:Tr '_Importieren …'}" />
-        <Button x:Name="CloseButton" Classes="accent" Grid.Column="5" MinWidth="96" IsDefault="True" Content="{l:Tr 'Schließen'}" />
+        <Button x:Name="CloseButton" Classes="accent" Grid.Column="5" MinWidth="96" IsDefault="True" Content="{l:Tr '_Schließen'}" />
       </Grid>
     </Grid>
   </Border>

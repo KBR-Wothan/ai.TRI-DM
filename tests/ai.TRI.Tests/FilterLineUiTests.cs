@@ -34,7 +34,67 @@ namespace Aitri.Tests
 
         static Border BarOf(Window w) => PanelOf(w).FindControl<Border>("FilterBar")!;
 
-        static string LabelOf(Window w) => PanelOf(w).FindControl<TextBlock>("FilterLabel")!.Text ?? "";
+        static TextBlock FilterOf(Window w) => PanelOf(w).FindControl<TextBlock>("FilterLabel")!;
+
+        static TextBlock CountOf(Window w) => PanelOf(w).FindControl<TextBlock>("FilterCount")!;
+
+        /// <summary>Die ganze Zeile als ein Text: „Filter · x von y sichtbar“ (links der Filter, rechts die Zahlen).</summary>
+        static string LabelOf(Window w) => FilterOf(w).Text is { } f ? f + " · " + CountOf(w).Text : "";
+
+        /// <summary>
+        /// Langer Filter im schmalen Panel: gekürzt wird nur der Filtertext (mit „…“), „x von y sichtbar“ steht rechts ganz und ungekürzt
+        /// vor dem ×.
+        /// </summary>
+        [AvaloniaFact]
+        public void FilterLine_LongFilter_TrimsFilterNotCounts()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "alpha.txt", "beta.txt", "gamma.txt");
+            var (w, rt) = Open(env, a, a);
+            w.Width = 640;
+            Pump.Until(() => System.Math.Abs(w.Bounds.Width - 640) < 0.5);
+            string longFilter = new string('q', 80);
+            w.KeyTextInput(longFilter);
+            Pump.Until(() => BarOf(w).IsVisible && rt.Ws.Left.Active.View.Filter == longFilter);
+            Pump.Until(() => CountOf(w).Bounds.Width > 0 && FilterOf(w).Bounds.Width > 0);
+
+            Assert.Equal(longFilter, FilterOf(w).Text);
+            Assert.Equal("0 von 3 sichtbar", CountOf(w).Text);
+            // die Zahlen: ganz gemessen, nicht gekürzt, im Balken links vom ×
+            TextBlock count = CountOf(w);
+            Assert.True(count.Bounds.Width + 0.5 >= count.DesiredSize.Width - count.Margin.Left - count.Margin.Right);
+            Assert.False(count.TextLayout.TextLines.Any(l => l.HasCollapsed));
+            var close = PanelOf(w).FindControl<Button>("FilterClose")!;
+            Assert.True(count.Bounds.Right <= close.Bounds.Left + 0.5, $"Zahlen {count.Bounds} überdecken × {close.Bounds}");
+            Assert.True(close.Bounds.Right <= BarOf(w).Bounds.Width + 0.5);
+            // der Filter wird gekürzt
+            Assert.True(FilterOf(w).TextLayout.TextLines.Any(l => l.HasCollapsed), "der lange Filter wird mit … gekürzt");
+            Assert.True(FilterOf(w).Bounds.Right <= count.Bounds.Left + 0.5);
+            w.Close();
+        }
+
+        /// <summary>Andere Schriftgröße oder kompakte Zeilen bei sichtbarer Filterzeile: sie ist gleich so hoch wie eine Zeile der Liste.</summary>
+        [AvaloniaFact]
+        public void FilterLine_Height_FollowsSettingsWhileVisible()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "alpha.txt", "beta.txt");
+            var (w, rt) = Open(env, a, a);
+            w.KeyTextInput("al");
+            Pump.Until(() => BarOf(w).IsVisible);
+            var list = PanelOf(w).FindControl<FileListControl>("List")!;
+            Assert.Equal(list.RowHeight, BarOf(w).Height);
+
+            PanelOf(w).ApplySettings(new AppSettings { FontSize = 24 });
+            Assert.True(list.RowHeight > 30);
+            Assert.Equal(list.RowHeight, BarOf(w).Height);
+
+            PanelOf(w).ApplySettings(new AppSettings { Compact = true, FontSize = 9 });
+            Assert.Equal(FileListControl.CompactRowHeight, list.RowHeight);
+            Assert.Equal(list.RowHeight, BarOf(w).Height);
+            Assert.True(BarOf(w).IsVisible);
+            w.Close();
+        }
 
         [AvaloniaFact]
         public void FilterLine_AppearsWhileTyping_DisappearsOnEsc()

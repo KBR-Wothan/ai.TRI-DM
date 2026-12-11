@@ -28,9 +28,10 @@
       <ScrollViewer Grid.Row="3" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,12,0">
 
-          <!-- Zentrale für Tastenbelegung, Spalten und Favoriten: der Knopf ersetzt die Einstellungen durch die jeweilige Überlagerung -->
+          <!-- Zentrale für Tastenbelegung, Spalten und Favoriten: der Knopf ersetzt die Einstellungen durch die jeweilige Überlagerung.
+               Eigener Gruppenname „Anpassen“ (nicht „Bedienung“: das ist der Abschnitt des Infofensters, englisch „How to use“) -->
           <StackPanel x:Name="OperationGroup" Spacing="4">
-            <TextBlock Classes="group" Margin="0,0,0,2" Text="{l:Tr 'Bedienung'}" />
+            <TextBlock Classes="group" Margin="0,0,0,2" Text="{l:Tr 'Anpassen'}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Name="KeyMapButton" Content="{l:Tr 'Tastenbeleg_ung …'}" />
               <Button x:Name="ColumnsButton" Content="{l:Tr 'Sp_alten …'}" />
@@ -91,7 +92,7 @@
             <StackPanel x:Name="EditorsSection" Spacing="4" Margin="0,6,0,0">
               <TextBlock x:Name="EditorsHeader" Classes="muted" Text="{l:Tr 'Editoren je Dateityp (F4)'}" />
               <StackPanel x:Name="EditorsList" Spacing="4" />
-              <Button x:Name="AddEditorButton" Content="{l:Tr '_Editor hinzufügen'}" />
+              <Button x:Name="AddEditorButton" Content="{l:Tr 'E_ditor hinzufügen'}" />
             </StackPanel>
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                        Text="{l:Tr 'Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.'}" />
@@ -111,7 +112,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="KiAddButton" Content="{l:Tr 'Anbieter h_inzufügen …'}" />
                 <Button x:Name="KiEditButton" Content="{l:Tr 'Anbieter _bearbeiten …'}" />
-                <Button x:Name="KiRemoveButton" Content="{l:Tr 'Anbieter entfernen'}" />
+                <Button x:Name="KiRemoveButton" Content="{l:Tr 'Anbieter _entfernen'}" />
               </StackPanel>
             </StackPanel>
             <StackPanel x:Name="KiRoutesSection" Spacing="6" Margin="0,6,0,0">
@@ -154,7 +155,7 @@
         <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
                    Text="{l:Tr 'Änderungen wirken sofort und werden gleich gespeichert. Eingabe im Suchfeld: zur ersten passenden Option · Esc: schließen'}" />
         <Button x:Name="CloseButton" Classes="accent" Grid.Column="1" MinWidth="96" IsDefault="True" VerticalAlignment="Bottom"
-                Content="{l:Tr 'Schließen'}" />
+                Content="{l:Tr 'S_chließen'}" />
       </Grid>
     </Grid>
   </Border>

@@ -157,6 +157,24 @@ namespace Aitri.Tests
 
         static Button Nav(Window w, string panel, string name) => BarOf(w, panel).FindControl<Button>(name)!;
 
+        /// <summary>Abgeblendete ◀ ▶ sind keine grauen Kacheln: die Knopffläche bleibt durchsichtig wie bei den bedienbaren, nur die Schrift ist gedämpft.</summary>
+        [AvaloniaFact]
+        public void PathBar_DisabledNavButtons_NoGreyTile()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            Button back = Nav(w, "LeftPanel", "NavBack"), up = Nav(w, "LeftPanel", "NavUp");
+            Assert.False(back.IsEnabled);   // frischer Tab: kein Verlauf
+            Assert.True(up.IsEnabled);
+            static Avalonia.Media.IBrush? Face(Button b) => b.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First(p => p.Name == "PART_ContentPresenter").Background;
+            Pump.Until(() => back.GetVisualDescendants().Any());
+            Avalonia.Media.IBrush? face = Face(back);
+            Assert.True(face == null || face is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"abgeblendet: {face}");
+            Assert.True(back.Opacity < 1);   // Schrift gedämpft
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void PathBar_NavButtons_EnabledFollowsHistory()
         {
