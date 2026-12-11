@@ -20,15 +20,17 @@ namespace Aitri.Documents.Tests
 {
     /// <summary>
     /// Lesen in einem eigenen Prozess: <see cref="IsolatedDocumentReader"/> mit aitri-docreader.exe aus dem Ausgabeordner der Tests (das
-    /// Testprojekt baut ihn über die Projektreferenz mit). Dieselbe Testklasse wie die übrigen Lesetests, also nie parallel zu den
-    /// Speichermessungen.
+    /// Testprojekt baut ihn über die Projektreferenz mit), abgeschottet gestartet; die Datei liest dieser Prozess (ai.TRI) über sein
+    /// Dateisystem. Dieselbe Testklasse wie die übrigen Lesetests, also nie parallel zu den Speichermessungen.
     /// </summary>
     public sealed partial class DocumentReaderTests
     {
         const string Unreadable = "Die Datei lässt sich nicht lesen: zu groß, zu aufwendig oder beschädigt.";
 
-        static IsolatedDocumentReader Isolated(TimeSpan? timeLimit = null, Action<int>? started = null)
-            => new(new WinProcessLauncher(), IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory))
+        static string Program => IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory);
+
+        IsolatedDocumentReader Isolated(TimeSpan? timeLimit = null, Action<int>? started = null, IProcessLauncher? launcher = null)
+            => new(launcher ?? new WinProcessLauncher(), _fs, Program)
             {
                 TimeLimit = timeLimit ?? IsolatedDocumentReader.DefaultTimeLimit,
                 Started = started,
@@ -188,7 +190,7 @@ namespace Aitri.Documents.Tests
                 Assert.Equal(path, outside.Path);
             }
 
-            // gesperrt (vom Leseprozess aus): wie im Dateisystem
+            // gesperrt (ai.TRI liest die Datei): wie im Dateisystem
             string locked = Write("gesperrt.txt", Encoding.UTF8.GetBytes("Inhalt"));
             using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
                 Assert.Equal(FsError.InUse, (await Assert.ThrowsAsync<FsException>(() => ReadIsolated(Isolated(), locked))).Error);
@@ -207,7 +209,7 @@ namespace Aitri.Documents.Tests
         [Fact]
         public async Task Isolated_ProgramMissing_ClearError()
         {
-            var reader = new IsolatedDocumentReader(new WinProcessLauncher(), Path.Combine(_dir, "aitri-docreader.exe"));
+            var reader = new IsolatedDocumentReader(new WinProcessLauncher(), _fs, Path.Combine(_dir, "aitri-docreader.exe"));
             string path = Write("notiz.txt", Encoding.UTF8.GetBytes("Inhalt"));
 
             var e = await Assert.ThrowsAsync<FsException>(() => ReadIsolated(reader, path));
@@ -236,6 +238,97 @@ namespace Aitri.Documents.Tests
             for (int cut = 0; cut < full.Length; cut++)
                 Assert.Throws<InvalidDataException>(() => DocReaderProtocol.ReadAnswer(full[..cut], "x.pdf", 100));
             Assert.Throws<InvalidDataException>(() => DocReaderProtocol.ReadAnswer(full, "x.pdf", 3));
+        }
+
+        // ---------- Dateien nur über ai.TRI, abgeschottet ----------
+
+        static bool Contains(byte[] haystack, byte[] needle) => haystack.AsSpan().IndexOf(needle) >= 0;
+
+        /// <summary>
+        /// ai.TRI liest die Datei über sein Dateisystem und schickt die Bytes; im Auftrag stehen nur Inhalt und Dateiname, nie der Ordner.
+        /// Der Leseprozess startet abgeschottet mit Speicher- und Zeitgrenze im Launcher und einem eigenen Arbeitsordner (TEMP), der danach
+        /// wieder weg ist.
+        /// </summary>
+        [Fact]
+        public async Task DocReader_RequestCarriesBytes_NoPath()
+        {
+            string folder = P("vertraulicher-ordner-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "brief.txt");
+            byte[] content = Encoding.UTF8.GetBytes("Grüße aus Köln – Rechnung 4711");
+            File.WriteAllBytes(path, content);
+            string root = P("temp");
+            Directory.CreateDirectory(root);
+            var launcher = new RecordingLauncher(new WinProcessLauncher(root));
+
+            DocumentContent c = await ReadIsolated(Isolated(launcher: launcher), path);
+
+            Assert.Equal("Grüße aus Köln – Rechnung 4711", c.Text);
+            AssertReadAndClosed();
+            RecordingLauncher.Start start = Assert.Single(launcher.Starts);
+            Assert.Equal(Program, start.Program);
+            Assert.Empty(start.Arguments);
+            Assert.Equal(root, Path.GetDirectoryName(start.Limits.WorkDir));
+            Assert.Equal(new ProcessLimits(IsolatedDocumentReader.DefaultMemoryLimit, IsolatedDocumentReader.DefaultTimeLimit, Sandboxed: true,
+                WorkDir: start.Limits.WorkDir), start.Limits);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+            byte[] request = start.Input.ToArray();
+            DocReaderProtocol.Request r = DocReaderProtocol.ReadRequest(new MemoryStream(request));
+            Assert.Equal(content, r.Content);
+            Assert.Equal("brief.txt", r.Name);
+            foreach (Encoding enc in new[] { Encoding.UTF8, Encoding.Unicode })
+            {
+                Assert.False(Contains(request, enc.GetBytes(folder)), "Ordner im Auftrag");
+                Assert.False(Contains(request, enc.GetBytes(Path.GetFileName(folder))), "Ordnername im Auftrag");
+            }
+        }
+
+        /// <summary>
+        /// Lange Pfade (über 260 Zeichen) und UNC-Pfade liest ai.TRI selbst über sein Dateisystem; der Leseprozess bekommt nur die Bytes. Der
+        /// UNC-Teil nutzt die administrative Freigabe des eigenen Rechners und entfällt, wo sie nicht erreichbar ist.
+        /// </summary>
+        [Fact]
+        public async Task DocReader_LongPathAndUnc_ReadByCaller()
+        {
+            string deep = _dir;
+            while (deep.Length < 300) deep = Path.Combine(deep, "ein-recht-langer-ordnername");
+            Directory.CreateDirectory(@"\\?\" + deep);
+            string longPath = Path.Combine(deep, "lang.txt");
+            File.WriteAllBytes(@"\\?\" + longPath, Encoding.UTF8.GetBytes("Text am langen Pfad"));
+            var launcher = new RecordingLauncher(new WinProcessLauncher());
+
+            Assert.Equal("Text am langen Pfad", (await ReadIsolated(Isolated(launcher: launcher), longPath)).Text);
+
+            string unc = @"\\localhost\" + _dir[0] + "$" + _dir[2..];
+            string uncPath = Path.Combine(unc, "netz.txt");
+            File.WriteAllBytes(P("netz.txt"), Encoding.UTF8.GetBytes("Text über die Freigabe"));
+            if (!File.Exists(uncPath))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Administrative Freigabe nicht erreichbar: UNC-Teil entfällt");
+                return;
+            }
+            Assert.Equal("Text über die Freigabe", (await ReadIsolated(Isolated(launcher: launcher), uncPath)).Text);
+            Assert.Equal(2, launcher.Starts.Count);
+            foreach (RecordingLauncher.Start s in launcher.Starts)
+                Assert.False(Contains(s.Input.ToArray(), Encoding.UTF8.GetBytes("ein-recht-langer-ordnername")) ||
+                    Contains(s.Input.ToArray(), Encoding.UTF8.GetBytes("localhost")), "Pfad im Auftrag");
+        }
+
+        /// <summary>
+        /// Der Leseprozess kennt keine Plattform (FinalM6): weder aitri-docreader.dll noch eine der eigenen Bibliotheken, die es lädt, verweist auf
+        /// Aitri.Platform.Windows; auch seine deps.json nennt sie nicht.
+        /// </summary>
+        [Fact]
+        public void HelperAssemblies_ReferenceNoPlatform()
+        {
+            IReadOnlyCollection<string> own = HelperReferences.OwnAssemblies(AppContext.BaseDirectory, "aitri-docreader");
+
+            Assert.Contains("Aitri.Documents", own);
+            Assert.Contains("Aitri.Core", own);
+            Assert.DoesNotContain("Aitri.Platform.Windows", own);
+            string deps = Path.Combine(AppContext.BaseDirectory, "aitri-docreader.deps.json");
+            Assert.True(File.Exists(deps));
+            Assert.DoesNotContain("Aitri.Platform.Windows", File.ReadAllText(deps));
         }
     }
 }

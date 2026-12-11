@@ -2,17 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri
 {
     /// <summary>
-    /// Startet Tesseract auf der Seite von ai.TRI über <see cref="IProcessLauncher"/> mit Speichergrenze (<see cref="MemoryLimit"/>), schließt
-    /// die Eingabe sofort, verwirft die Ausgabe und beendet den Prozess nach der Zeitgrenze. Tesseract liest das Seitenbild und schreibt seine
-    /// Ergebnisse (<c>&lt;base&gt;.osd</c>, <c>.pdf</c>, <c>.txt</c>) nur im Arbeitsordner; Sprachdaten immer über <c>--tessdata-dir</c>.
+    /// Startet Tesseract auf der Seite von ai.TRI über <see cref="IProcessLauncher"/>: abgeschottet, mit Speichergrenze (<see cref="MemoryLimit"/>)
+    /// und Zeitgrenze im Launcher, mit dem Arbeitsordner <paramref name="workDir"/> als Arbeitsverzeichnis. Schließt die Eingabe sofort und
+    /// verwirft die Ausgabe. Tesseract liest das Seitenbild und schreibt seine Ergebnisse (<c>&lt;base&gt;.osd</c>, <c>.pdf</c>, <c>.txt</c>)
+    /// nur im Arbeitsordner; alle Namen, die es bekommt, sind relativ dazu, auch die Sprachdaten (<c>--tessdata-dir</c>, siehe
+    /// <see cref="TessdataArgument"/>) – Tesseract verarbeitet Pfade nur in der ANSI-Codepage (Ruling R19).
     /// </summary>
-    internal sealed class TesseractRunner(IProcessLauncher launcher, string tesseractDir)
+    internal sealed class TesseractRunner(IProcessLauncher launcher, string tesseractDir, string workDir)
     {
         /// <summary>So viel Speicher darf Tesseract belegen (1 GB).</summary>
         public const long MemoryLimit = 1L << 30;
@@ -25,10 +28,32 @@ namespace Aitri
 
         public string Program => ToolPaths.TesseractExeIn(tesseractDir);
 
-        public string Tessdata => ToolPaths.TessdataIn(tesseractDir);
+        /// <summary>Die Sprachdaten, wie Tesseract sie bekommt: relativ zum Arbeitsordner (<see cref="TessdataArgument"/>).</summary>
+        public string Tessdata => TessdataArgument(workDir, ToolPaths.TessdataIn(tesseractDir));
 
         /// <summary>Testhaken: bekommt die Nummer jedes gestarteten Prozesses.</summary>
         internal Action<int>? Started { get; init; }
+
+        /// <summary>
+        /// Der Pfad der Sprachdaten <paramref name="tessdata"/> für <c>--tessdata-dir</c>, relativ zum Arbeitsordner <paramref name="work"/>:
+        /// der gemeinsame Anfang (etwa das Benutzerprofil, in dem Temp-Ordner und Programmordner oft liegen) fällt weg. Liegen beide auf
+        /// verschiedenen Laufwerken, der vollständige Pfad.
+        /// </summary>
+        public static string TessdataArgument(string work, string tessdata) => Path.GetRelativePath(work, tessdata);
+
+        /// <summary>
+        /// Lässt sich <paramref name="path"/> in der ANSI-Codepage darstellen (hin und zurück unverändert)? Nur so kann Tesseract den Pfad
+        /// öffnen. Außer unter Windows immer.
+        /// </summary>
+        public static bool FitsAnsiCodePage(string path)
+        {
+            if (!OperatingSystem.IsWindows()) return true;
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);   // gehört zur .NET-Laufzeit; mehrfach ist harmlos
+            Encoding ansi;
+            try { ansi = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage); }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException) { return Ascii.IsValid(path); }
+            return ansi.GetString(ansi.GetBytes(path)) == path;
+        }
 
         /// <summary>Lage der Seite (OSD): schreibt <c><paramref name="outputBase"/>.osd</c>.</summary>
         public IReadOnlyList<string> OrientationArguments(string image, string outputBase)
@@ -46,32 +71,37 @@ namespace Aitri
         public sealed record Outcome(int ExitCode, bool TimedOut, bool MemoryLimitHit);
 
         /// <summary>
-        /// Führt Tesseract aus und kehrt zurück, wenn es beendet ist. Lässt es sich nicht starten: die Ausnahme des Launchers. Abbruch über
-        /// <paramref name="ct"/> beendet es sofort (<see cref="OperationCanceledException"/>).
+        /// Führt Tesseract aus und kehrt zurück, wenn es beendet ist; nach <paramref name="timeLimit"/> beendet es der Launcher. Lässt es sich
+        /// nicht starten: die Ausnahme des Launchers. Abbruch über <paramref name="ct"/> beendet es sofort (<see cref="OperationCanceledException"/>).
         /// </summary>
         public async Task<Outcome> RunAsync(IReadOnlyList<string> arguments, TimeSpan timeLimit, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            ILimitedProcess process = launcher.Start(Program, arguments, new ProcessLimits(MemoryLimit));
+            ILimitedProcess process = launcher.Start(Program, arguments, new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir));
             using (process)
             {
                 Started?.Invoke(process.Id);
                 // Tesseract liest nichts von der Eingabe
                 try { process.Input.Dispose(); }
                 catch (IOException) { }
-                (bool _, bool timedOut, int exit) = await ProcessTimeLimit.RunAsync(process, timeLimit, ct, () => DiscardAsync(process.Output))
-                    .ConfigureAwait(false);
-                return new Outcome(exit, timedOut, process.MemoryLimitHit);
+                using (ct.Register(process.Kill))
+                {
+                    await DiscardAsync(process.Output).ConfigureAwait(false);
+                    try { await process.WaitForExitAsync(ct).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { }   // schon beendet (Kill oben)
+                }
+                int exit = await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);   // kein Prozess bleibt übrig
+                ct.ThrowIfCancellationRequested();
+                return new Outcome(exit, process.TimeLimitHit, process.MemoryLimitHit);
             }
         }
 
         /// <summary>Liest die Ausgabe bis zu ihrem Ende und verwirft sie (fester Puffer).</summary>
-        static async Task<bool> DiscardAsync(Stream output)
+        static async Task DiscardAsync(Stream output)
         {
             try { await output.CopyToAsync(Stream.Null).ConfigureAwait(false); }
             catch (IOException) { }
             catch (ObjectDisposedException) { }
-            return true;
         }
 
         /// <summary>
@@ -91,36 +121,6 @@ namespace Aitri
                     && double.TryParse(line[@"Orientation confidence:".Length..].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double c)) confidence = c;
             }
             return rotate is 90 or 180 or 270 && confidence >= OsdMinConfidence ? rotate.Value : 0;
-        }
-    }
-
-    /// <summary>
-    /// Zeitgrenze der Hilfsprozesse (PDF-Hilfsprogramm, Tesseract) – an genau dieser Stelle, bis der Launcher sie selbst kann (Task 6a):
-    /// eigener Zeitgeber ab dem Aufruf, danach <see cref="ILimitedProcess.Kill"/>.
-    /// </summary>
-    internal static class ProcessTimeLimit
-    {
-        /// <summary>
-        /// Führt <paramref name="exchange"/> (Ein- und Ausgabe) aus und wartet auf das Ende des Prozesses. Nach <paramref name="limit"/> oder
-        /// bei Abbruch über <paramref name="ct"/> wird er beendet (dann <see cref="OperationCanceledException"/>). Kehrt erst zurück, wenn er
-        /// beendet ist: Ergebnis von <paramref name="exchange"/>, ob die Zeitgrenze abgelaufen ist, Exit-Code.
-        /// </summary>
-        public static async Task<(T Value, bool TimedOut, int ExitCode)> RunAsync<T>(ILimitedProcess process, TimeSpan limit, CancellationToken ct,
-            Func<Task<T>> exchange)
-        {
-            using var timeout = new CancellationTokenSource(limit);
-            using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
-            T value;
-            // Abbruch und Zeitgrenze beenden den Prozess; damit enden auch seine Ein- und Ausgabe
-            using (either.Token.Register(process.Kill))
-            {
-                value = await exchange().ConfigureAwait(false);
-                try { await process.WaitForExitAsync(either.Token).ConfigureAwait(false); }
-                catch (OperationCanceledException) { }   // schon beendet (Kill oben)
-            }
-            int exit = await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);   // kein Prozess bleibt übrig
-            ct.ThrowIfCancellationRequested();
-            return (value, timeout.IsCancellationRequested, exit);
         }
     }
 }

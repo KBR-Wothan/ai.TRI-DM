@@ -928,6 +928,7 @@ namespace Aitri.Tests
             public bool EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void RunInTerminal(string? command, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public bool IsDangerousType(string path) => inner.IsDangerousType(map.Real(path));
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(map.Real(path));
             public IDirWatcher Watch(string dir) => inner.Watch(map.Real(dir));

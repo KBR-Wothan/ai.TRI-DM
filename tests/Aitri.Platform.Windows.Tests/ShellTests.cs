@@ -232,6 +232,26 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal(FsError.NotFound, ex.Error);
         }
 
+        /// <summary>
+        /// Gefährlich ist, was die Liste des Kerns nennt (auch Typen von macOS, die Windows nicht kennt) oder Windows selbst dafür hält
+        /// (AssocIsDangerous, z. B. .inf); ein Name ohne Endung und harmlose Typen nicht. Es zählt die Endung wie bei Windows.
+        /// </summary>
+        [Theory]
+        [InlineData("programm.exe", true)]
+        [InlineData("Skript.PS1", true)]
+        [InlineData("Rechner.app", true)]
+        [InlineData("start.command", true)]
+        [InlineData("treiber.inf", true)]
+        [InlineData("verknuepfung.scf", true)]
+        [InlineData("programm.exe.", true)]
+        [InlineData("rechnung.pdf", false)]
+        [InlineData("notiz.txt", false)]
+        [InlineData("brief.docx", false)]
+        [InlineData("liesmich", false)]
+        [InlineData("programm.exe.txt", false)]
+        public void IsDangerousType_CoreListAndWindows(string name, bool dangerous)
+            => Assert.Equal(dangerous, shell.IsDangerousType(Path.Combine(Path.GetTempPath(), "ordner.exe", name)));
+
         [Fact]
         public void BuildTerminalStart_WithWindowsTerminal_UsesWtAndCmdK()
         {

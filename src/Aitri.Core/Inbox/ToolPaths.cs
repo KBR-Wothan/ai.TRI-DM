@@ -6,7 +6,8 @@ namespace Aitri
     /// <summary>
     /// Wo die mitgelieferten Werkzeuge liegen (Tesseract für den Belegeingang): <c>&lt;exeDir&gt;/tools/tesseract</c>.
     /// Die Umgebungsvariable <c>AITRI_TESSERACT_DIR</c> hat Vorrang (Tests, Entwicklung). Tesseract wird immer mit
-    /// <c>--tessdata-dir</c> <see cref="TessdataDir"/> aufgerufen (kein eingebauter Pfad, kein TESSDATA_PREFIX).
+    /// <c>--tessdata-dir</c> auf <see cref="TessdataDir"/> aufgerufen (kein eingebauter Pfad, kein TESSDATA_PREFIX) – relativ zu seinem
+    /// Arbeitsordner, da es nur Pfade in der ANSI-Codepage verarbeitet (Ruling R19).
     /// </summary>
     public static class ToolPaths
     {

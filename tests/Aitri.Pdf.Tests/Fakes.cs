@@ -7,26 +7,42 @@ using System.Threading.Tasks;
 namespace Aitri.Pdf.Tests
 {
     /// <summary>
-    /// Startet die Programme über einen anderen Launcher (in den Tests den echten) und merkt sich jeden Start mit dem Prozess.
-    /// <paramref name="wrap"/> kann einen Prozess austauschen (Programm, Prozess → Ersatz), etwa um einen Absturz nachzubauen.
+    /// Startet die Programme über einen anderen Launcher (in den Tests den echten) und merkt sich jeden Start mit dem Prozess und jeden
+    /// angelegten Arbeitsordner. <paramref name="wrap"/> kann einen Prozess austauschen (Programm, Prozess → Ersatz), etwa um einen Absturz
+    /// nachzubauen; <paramref name="limits"/> die Grenzen eines Starts (Programm, Grenzen → Ersatz).
     /// </summary>
-    sealed class RecordingLauncher(IProcessLauncher inner, Func<string, ILimitedProcess, ILimitedProcess>? wrap = null) : IProcessLauncher
+    sealed class RecordingLauncher(IProcessLauncher inner, Func<string, ILimitedProcess, ILimitedProcess>? wrap = null,
+        Func<string, ProcessLimits, ProcessLimits>? limits = null) : IProcessLauncher
     {
         public sealed record Start(string Program, IReadOnlyList<string> Arguments, ProcessLimits Limits, WatchedProcess Process);
 
         readonly List<Start> _starts = [];
+        readonly List<string> _workDirs = [];
 
         public IReadOnlyList<Start> Starts
         {
             get { lock (_starts) return [.. _starts]; }
         }
 
-        ILimitedProcess IProcessLauncher.Start(string program, IReadOnlyList<string> arguments, ProcessLimits limits)
+        public IReadOnlyList<string> WorkDirs
         {
-            ILimitedProcess p = inner.Start(program, arguments, limits);
+            get { lock (_workDirs) return [.. _workDirs]; }
+        }
+
+        ILimitedProcess IProcessLauncher.Start(string program, IReadOnlyList<string> arguments, ProcessLimits given)
+        {
+            ProcessLimits used = limits?.Invoke(program, given) ?? given;
+            ILimitedProcess p = inner.Start(program, arguments, used);
             var watched = new WatchedProcess(wrap?.Invoke(program, p) ?? p);
-            lock (_starts) _starts.Add(new Start(program, [.. arguments], limits, watched));
+            lock (_starts) _starts.Add(new Start(program, [.. arguments], used, watched));
             return watched;
+        }
+
+        public string CreateWorkDir()
+        {
+            string dir = inner.CreateWorkDir();
+            lock (_workDirs) _workDirs.Add(dir);
+            return dir;
         }
     }
 
@@ -42,6 +58,7 @@ namespace Aitri.Pdf.Tests
         public Stream Input => _input ??= new WatchedInput(inner.Input);
         public Stream Output => inner.Output;
         public bool MemoryLimitHit => inner.MemoryLimitHit;
+        public bool TimeLimitHit => inner.TimeLimitHit;
 
         public Task<int> WaitForExitAsync(CancellationToken ct)
         {
@@ -92,6 +109,7 @@ namespace Aitri.Pdf.Tests
         public Stream Input => inner.Input;
         public Stream Output => _output ??= new Cut(inner.Output, keep);
         public bool MemoryLimitHit => inner.MemoryLimitHit;
+        public bool TimeLimitHit => inner.TimeLimitHit;
         public Task<int> WaitForExitAsync(CancellationToken ct) => inner.WaitForExitAsync(ct);
         public void Kill() => inner.Kill();
         public void Dispose() => inner.Dispose();
@@ -126,7 +144,10 @@ namespace Aitri.Pdf.Tests
         }
     }
 
-    /// <summary>Startet keine Programme, sondern liefert vorbereitete Prozesse und merkt sich, womit gestartet wurde.</summary>
+    /// <summary>
+    /// Startet keine Programme, sondern liefert vorbereitete Prozesse und merkt sich, womit gestartet wurde. Die Zeitgrenze
+    /// (<see cref="ProcessLimits.MaxRunTime"/>) wirkt wie beim echten Launcher: danach wird der Prozess beendet.
+    /// </summary>
     sealed class FakeLauncher(Func<FakeProcess> next) : IProcessLauncher
     {
         public List<(string Program, IReadOnlyList<string> Arguments, ProcessLimits Limits)> Starts { get; } = [];
@@ -138,8 +159,11 @@ namespace Aitri.Pdf.Tests
             Starts.Add((program, arguments, limits));
             FakeProcess p = next();
             Processes.Add(p);
+            if (limits.MaxRunTime is { } time) p.LimitTime(time);
             return p;
         }
+
+        public string CreateWorkDir() => throw new NotSupportedException("der nachgebaute Launcher legt keine Ordner an");
     }
 
     /// <summary>
@@ -151,6 +175,8 @@ namespace Aitri.Pdf.Tests
     {
         readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly byte[]? _answer = answer;
+        Timer? _timer;
+        int _timeLimitHit;
 
         public MemoryStream Received { get; } = new();
 
@@ -166,6 +192,17 @@ namespace Aitri.Pdf.Tests
 
         public bool MemoryLimitHit => memoryLimitHit;
 
+        public bool TimeLimitHit => Volatile.Read(ref _timeLimitHit) != 0;
+
+        /// <summary>Wie der Launcher: nach <paramref name="time"/> beendet, falls er dann noch läuft.</summary>
+        public void LimitTime(TimeSpan time)
+            => _timer = new Timer(_ =>
+            {
+                if (_exited.Task.IsCompleted) return;
+                Volatile.Write(ref _timeLimitHit, 1);
+                Kill();
+            }, null, time, Timeout.InfiniteTimeSpan);
+
         public async Task<int> WaitForExitAsync(CancellationToken ct)
         {
             await _exited.Task.WaitAsync(ct).ConfigureAwait(false);
@@ -178,7 +215,11 @@ namespace Aitri.Pdf.Tests
             _exited.TrySetResult();
         }
 
-        public void Dispose() => _exited.TrySetResult();
+        public void Dispose()
+        {
+            _timer?.Dispose();
+            _exited.TrySetResult();
+        }
 
         sealed class OutputStream(FakeProcess p) : Stream
         {

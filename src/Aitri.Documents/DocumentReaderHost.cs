@@ -6,17 +6,17 @@ using System.Threading.Tasks;
 namespace Aitri
 {
     /// <summary>
-    /// Der Leseprozess (aitri-docreader, gestartet von <see cref="IsolatedDocumentReader"/>): liest eine Anfrage von der Eingabe, das
-    /// Dokument mit <see cref="DocumentReader"/> über das Dateisystem dieses Prozesses und schreibt die Antwort auf die Ausgabe
-    /// (<see cref="DocReaderProtocol"/>). Fehler beim Lesen gehen als Antwort zurück (Exit-Code 0); ein Absturz, eine Speicher- oder
-    /// Zeitgrenze beendet nur diesen Prozess.
+    /// Der Leseprozess (aitri-docreader, gestartet von <see cref="IsolatedDocumentReader"/>, abgeschottet): liest eine Anfrage von der Eingabe –
+    /// darin die Bytes der Datei, die ai.TRI gelesen hat –, liest den Inhalt mit <see cref="DocumentReader"/> und schreibt die Antwort auf die
+    /// Ausgabe (<see cref="DocReaderProtocol"/>). Er öffnet keine Datei und braucht keine Plattform. Fehler beim Lesen gehen als Antwort zurück
+    /// (Exit-Code 0); ein Absturz, eine Speicher- oder Zeitgrenze beendet nur diesen Prozess.
     /// </summary>
     public static class DocumentReaderHost
     {
         /// <summary>Exit-Code: die Eingabe war keine gültige Anfrage.</summary>
         public const int ExitBadRequest = 2;
 
-        public static async Task<int> RunAsync(Stream input, Stream output, IFileSystem fs)
+        public static async Task<int> RunAsync(Stream input, Stream output)
         {
             DocReaderProtocol.Request request;
             try { request = DocReaderProtocol.ReadRequest(input); }
@@ -25,8 +25,10 @@ namespace Aitri
             byte[] answer;
             try
             {
-                DocumentContent c = await new DocumentReader(fs)
-                    .ReadAsync(request.Path, request.MaxPages, request.MaxChars, request.Images, CancellationToken.None).ConfigureAwait(false);
+                // der Puffer der Anfrage ohne weitere Kopie (sichtbar, damit DocumentReader ihn direkt nimmt)
+                var content = new MemoryStream(request.Content, 0, request.Content.Length, writable: false, publiclyVisible: true);
+                DocumentContent c = await new DocumentReader()
+                    .ReadAsync(content, request.Name, request.MaxPages, request.MaxChars, request.Images, CancellationToken.None).ConfigureAwait(false);
                 answer = DocReaderProtocol.Success(c);
             }
             catch (FsException e)

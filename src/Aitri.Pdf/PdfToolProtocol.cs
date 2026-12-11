@@ -15,15 +15,16 @@ namespace Aitri
     /// UTF-8 mit Längenangabe). Auftrag: Kennung, Version, Befehl, Daten des Befehls, Schlusskennung. Antwort: Kennung, Version, Befehl, Status,
     /// Daten, Schlusskennung – eine abgeschnittene Antwort (Absturz mitten im Schreiben) ist so erkennbar. Der Hilfsprozess öffnet keine Datei
     /// des Nutzers: Prüfung und Seitenbilder bekommen die Bytes der PDF im Auftrag, die Texterkennung arbeitet nur im Arbeitsordner, den ai.TRI
-    /// angelegt und in den es die Quelle kopiert hat (feste Dateinamen, siehe <see cref="SourceName"/>).
+    /// angelegt und in den es die Quelle kopiert hat – er ist das Arbeitsverzeichnis des (abgeschotteten) Hilfsprozesses, der Auftrag nennt
+    /// keinen Ordner, nur feste Dateinamen darin (siehe <see cref="SourceName"/>; Ruling R19).
     /// <list type="bullet">
     /// <item><see cref="Inspect"/>: maxPages (int), Länge (int), Bytes der PDF. Antwort: das Ergebnis (<see cref="PdfInspection"/>, ohne Texte).</item>
-    /// <item><see cref="Prepare"/>: Arbeitsordner, dpi, welche Seiten als Bild (<see cref="PageImages"/>). Liest <see cref="SourceName"/>,
-    /// schreibt <see cref="PageImageName"/> je gerenderter Seite. Antwort: je Seite <see cref="PreparedPage"/>.</item>
-    /// <item><see cref="Render"/>: Arbeitsordner, Seiten mit Drehung und dpi (<see cref="PageTurn"/>). Schreibt deren Bilder gedreht neu.
+    /// <item><see cref="Prepare"/>: dpi, welche Seiten als Bild (<see cref="PageImages"/>). Liest <see cref="SourceName"/>, schreibt
+    /// <see cref="PageImageName"/> je gerenderter Seite. Antwort: je Seite <see cref="PreparedPage"/>.</item>
+    /// <item><see cref="Render"/>: Seiten mit Drehung und dpi (<see cref="PageTurn"/>). Schreibt deren Bilder gedreht neu.
     /// Antwort: je Seite <see cref="RenderedPage"/>.</item>
-    /// <item><see cref="Graft"/>: Arbeitsordner, je Seite <see cref="GraftPage"/>. Liest <see cref="SourceName"/> und <see cref="OcrPdfName"/>,
-    /// schreibt <see cref="TargetName"/>. Antwort: Seitenzahl der neu geöffneten <see cref="TargetName"/>.</item>
+    /// <item><see cref="Graft"/>: je Seite <see cref="GraftPage"/>. Liest <see cref="SourceName"/> und <see cref="OcrPdfName"/>, schreibt
+    /// <see cref="TargetName"/>. Antwort: Seitenzahl der neu geöffneten <see cref="TargetName"/>.</item>
     /// <item><see cref="Images"/>: maxPages, dpi, längste Seite, Länge, Bytes der PDF. Antwort: die PNG-Bilder.</item>
     /// </list>
     /// Status <c>Unavailable</c>: was fehlt (technisch, z. B. „pdfium“); Status <c>Failed</c>: die Art des Fehlers (technisch).
@@ -31,7 +32,7 @@ namespace Aitri
     internal static class PdfToolProtocol
     {
         const int Magic = 0x54504941;   // "AIPT"
-        const byte Version = 1;
+        const byte Version = 2;
         const byte Ok = 0, Unavailable = 1, Failed = 2;
 
         /// <summary>Befehl: Eingangsprüfung.</summary>
@@ -105,10 +106,12 @@ namespace Aitri
         /// <summary>Eine Seite beim Zusammensetzen: um <paramref name="Rotation"/> Grad mehr drehen, Textebene darüberlegen.</summary>
         public sealed record GraftPage(int Rotation, bool Overlay);
 
-        /// <summary>Ein Auftrag, wie ihn der Hilfsprozess liest (je nach Befehl sind nur die passenden Werte gesetzt).</summary>
+        /// <summary>
+        /// Ein Auftrag, wie ihn der Hilfsprozess liest (je nach Befehl sind nur die passenden Werte gesetzt). Die Schritte der Texterkennung
+        /// arbeiten im Arbeitsverzeichnis des Prozesses.
+        /// </summary>
         public sealed record Request(byte Command, int MaxPages, byte[] Pdf)
         {
-            public string WorkDir { get; init; } = "";
             public int Dpi { get; init; }
             public PageImages Images { get; init; }
             public int MaxSide { get; init; }
@@ -156,18 +159,16 @@ namespace Aitri
             return [ms.ToArray(), pdf, tail];
         }
 
-        public static IReadOnlyList<ReadOnlyMemory<byte>> PrepareRequest(string workDir, int dpi, PageImages images)
+        public static IReadOnlyList<ReadOnlyMemory<byte>> PrepareRequest(int dpi, PageImages images)
             => Small(Prepare, w =>
             {
-                w.Write(workDir);
                 w.Write(dpi);
                 w.Write((byte)images);
             });
 
-        public static IReadOnlyList<ReadOnlyMemory<byte>> RenderRequest(string workDir, IReadOnlyList<PageTurn> turns)
+        public static IReadOnlyList<ReadOnlyMemory<byte>> RenderRequest(IReadOnlyList<PageTurn> turns)
             => Small(Render, w =>
             {
-                w.Write(workDir);
                 w.Write(turns.Count);
                 foreach (PageTurn t in turns)
                 {
@@ -177,10 +178,9 @@ namespace Aitri
                 }
             });
 
-        public static IReadOnlyList<ReadOnlyMemory<byte>> GraftRequest(string workDir, IReadOnlyList<GraftPage> pages)
+        public static IReadOnlyList<ReadOnlyMemory<byte>> GraftRequest(IReadOnlyList<GraftPage> pages)
             => Small(Graft, w =>
             {
-                w.Write(workDir);
                 w.Write(pages.Count);
                 foreach (GraftPage p in pages)
                 {
@@ -226,15 +226,13 @@ namespace Aitri
                 }
                 case Prepare:
                 {
-                    string work = WorkDir(r);
                     int dpi = r.ReadInt32();
                     var images = (PageImages)r.ReadByte();
                     if (dpi < OcrOptions.MinDpi || dpi > OcrOptions.MaxDpi || !Enum.IsDefined(images)) throw new InvalidDataException();
-                    return Closed(r, new Request(command, 0, []) { WorkDir = work, Dpi = dpi, Images = images });
+                    return Closed(r, new Request(command, 0, []) { Dpi = dpi, Images = images });
                 }
                 case Render:
                 {
-                    string work = WorkDir(r);
                     int count = Count(r);
                     var turns = new List<PageTurn>(count);
                     for (int k = 0; k < count; k++)
@@ -243,11 +241,10 @@ namespace Aitri
                         if (t.Page < 0 || t.Page >= MaxOcrPages || !IsQuarter(t.Rotation) || t.Dpi < 1 || t.Dpi > MaxDpi) throw new InvalidDataException();
                         turns.Add(t);
                     }
-                    return Closed(r, new Request(command, 0, []) { WorkDir = work, Turns = turns });
+                    return Closed(r, new Request(command, 0, []) { Turns = turns });
                 }
                 case Graft:
                 {
-                    string work = WorkDir(r);
                     int count = Count(r);
                     var pages = new List<GraftPage>(count);
                     for (int k = 0; k < count; k++)
@@ -256,7 +253,7 @@ namespace Aitri
                         if (!IsQuarter(p.Rotation)) throw new InvalidDataException();
                         pages.Add(p);
                     }
-                    return Closed(r, new Request(command, 0, []) { WorkDir = work, Pages = pages });
+                    return Closed(r, new Request(command, 0, []) { Pages = pages });
                 }
                 default:
                     throw new InvalidDataException();
@@ -270,14 +267,6 @@ namespace Aitri
             byte[] pdf = r.ReadBytes(length);
             if (pdf.Length != length || r.ReadInt32() != Magic) throw new InvalidDataException();
             return pdf;
-        }
-
-        /// <summary>Der Arbeitsordner: ein vollständiger Pfad (nie leer).</summary>
-        static string WorkDir(BinaryReader r)
-        {
-            string s = r.ReadString();
-            if (s.Length == 0 || s.Length > short.MaxValue || !Path.IsPathFullyQualified(s)) throw new InvalidDataException();
-            return s;
         }
 
         static int Count(BinaryReader r)

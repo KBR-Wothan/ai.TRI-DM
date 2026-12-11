@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -7,40 +8,66 @@ namespace Aitri
 {
     /// <summary>
     /// Anfrage und Antwort zwischen <see cref="IsolatedDocumentReader"/> und dem Leseprozess (<see cref="DocumentReaderHost"/>), binär
-    /// (Zeichenketten UTF-8 mit Längenangabe). Anfrage: Kennung, Pfad, maxPages, maxChars, Bilder ja/nein, Sprache. Antwort: Kennung, dann
-    /// entweder der Inhalt (Text, Seitenzahl, fehlende Textebene, Seitenbilder) oder ein Fehler (<see cref="FsError"/> und übersetzte
-    /// Meldung), zum Schluss noch einmal die Kennung – eine abgeschnittene Antwort (Absturz mitten im Schreiben) ist so erkennbar.
+    /// (Zeichenketten UTF-8 mit Längenangabe). Anfrage: Kennung, Version, Dateiname (ohne Ordner, für den Typ), maxPages, maxChars, Bilder
+    /// ja/nein, Sprache, Länge und Bytes der Datei, Schlusskennung – der Leseprozess öffnet keine Datei, ai.TRI hat sie gelesen. Antwort:
+    /// Kennung, dann entweder der Inhalt (Text, Seitenzahl, fehlende Textebene, Seitenbilder) oder ein Fehler (<see cref="FsError"/> und
+    /// übersetzte Meldung), zum Schluss noch einmal die Kennung – eine abgeschnittene Antwort (Absturz mitten im Schreiben) ist so erkennbar.
     /// </summary>
     static class DocReaderProtocol
     {
         const int Magic = 0x52444941;   // "AIDR"
-        const byte Version = 1;
+        const byte Version = 2;
         const byte Ok = 0, Failed = 1;
 
-        public sealed record Request(string Path, int MaxPages, int MaxChars, bool Images, string Language);
+        /// <summary>Höchstlänge des Dateinamens und der Sprache in einer Anfrage.</summary>
+        const int MaxNameChars = 1024, MaxLanguageChars = 32;
 
-        public static byte[] WriteRequest(Request r)
+        /// <summary>
+        /// Eine Anfrage: <paramref name="Content"/> = die Bytes der Datei (bei Text nur der Anfang, siehe
+        /// <see cref="IsolatedDocumentReader.Load"/>), <paramref name="Name"/> = ihr Name ohne Ordner (Typ aus der Endung).
+        /// </summary>
+        public sealed record Request(byte[] Content, string Name, int MaxPages, int MaxChars, bool Images, string Language);
+
+        /// <summary>Die Anfrage als Folge von Teilen (Kopf, Datei, Schluss) – so geht die Datei ohne weitere Kopie in die Eingabe.</summary>
+        public static IReadOnlyList<ReadOnlyMemory<byte>> WriteRequest(Request r)
         {
+            if (r.Content.Length > DocumentReader.MaxFileBytes) throw new ArgumentOutOfRangeException(nameof(r));
             var ms = new MemoryStream();
             using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
             {
                 w.Write(Magic);
                 w.Write(Version);
-                w.Write(r.Path);
+                w.Write(r.Name);
                 w.Write(r.MaxPages);
                 w.Write(r.MaxChars);
                 w.Write(r.Images);
                 w.Write(r.Language);
+                w.Write(r.Content.Length);
             }
-            return ms.ToArray();
+            var tail = new byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(tail, Magic);   // wie BinaryWriter
+            return [ms.ToArray(), r.Content, tail];
         }
 
-        /// <summary>Liest eine Anfrage; keine gültige → <see cref="InvalidDataException"/> bzw. <see cref="EndOfStreamException"/>.</summary>
+        /// <summary>
+        /// Liest eine Anfrage; keine gültige (auch: Name mit Ordner, unpassende Zahlen, Datei größer als <see cref="DocumentReader.MaxFileBytes"/>)
+        /// → <see cref="InvalidDataException"/> bzw. <see cref="EndOfStreamException"/>.
+        /// </summary>
         public static Request ReadRequest(Stream input)
         {
             using var r = new BinaryReader(input, Encoding.UTF8, leaveOpen: true);
             if (r.ReadInt32() != Magic || r.ReadByte() != Version) throw new InvalidDataException();
-            return new Request(r.ReadString(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean(), r.ReadString());
+            string name = r.ReadString();
+            int maxPages = r.ReadInt32(), maxChars = r.ReadInt32();
+            bool images = r.ReadBoolean();
+            string language = r.ReadString();
+            int length = r.ReadInt32();
+            if (name.Length == 0 || name.Length > MaxNameChars || name.IndexOfAny(['/', '\\', '\0']) >= 0 || maxPages < 1 || maxChars < 0
+                || language.Length > MaxLanguageChars || length < 0 || length > DocumentReader.MaxFileBytes)
+                throw new InvalidDataException();
+            byte[] content = r.ReadBytes(length);
+            if (content.Length != length || r.ReadInt32() != Magic) throw new InvalidDataException();
+            return new Request(content, name, maxPages, maxChars, images, language);
         }
 
         public static byte[] Success(DocumentContent c)
