@@ -23,8 +23,12 @@
         <Button x:Name="AddButton" Content="{l:Tr '_Hinzufügen'}" />
         <Button x:Name="ChangeButton" Content="{l:Tr 'Ä_ndern'}" />
         <Button x:Name="RemoveButton" Content="{l:Tr '_Löschen'}" />
+        <Button x:Name="MergeButton" Content="{l:Tr 'Zusammen_führen'}"
+                ToolTip.Tip="{l:Tr 'Alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld'}" />
         <Button x:Name="ImportButton" Margin="16,0,0,0" Content="{l:Tr '_Importieren …'}" />
         <Button x:Name="ExportButton" Content="{l:Tr '_Exportieren …'}" />
+        <Button x:Name="ArchiveButton" IsVisible="False" Content="{l:Tr 'Aus dem _Archiv …'}"
+                ToolTip.Tip="{l:Tr 'Absender aus den Namen im Archiv vorschlagen – im Archiv wird nichts umbenannt'}" />
       </StackPanel>
       <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
@@ -33,6 +37,8 @@
       </StackPanel>
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen'}" />
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Zusammenführen: Zeile wählen und im Feld Kurzform die gültige Kurzform eintragen – alle Einträge mit der bisherigen Kurzform bekommen sie.'}" />
     </StackPanel>
   </Border>
 </d:Overlay>

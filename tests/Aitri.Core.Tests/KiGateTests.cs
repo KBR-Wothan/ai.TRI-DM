@@ -154,6 +154,46 @@ namespace Aitri.Core.Tests
             Assert.Equal(KiGateResult.Denied, Gate(s).Check(KiFeature.Pattern, KiData.Content, false, "job-a"));
         }
 
+        /// <summary>
+        /// Ein Anbieter hat ein anderes Ziel (Task 14): die Zustimmungen der Jobs dieser Funktion zurücknehmen – auf Wunsch nur die für diesen
+        /// Anbieter; die Zustimmungen im Fenster, anderer Funktionen und (mit Anbieter) anderer Anbieter bleiben. Auch ein anderer Prozess sieht es.
+        /// </summary>
+        [Fact]
+        public void Gate_RevokeAllJobs_OnlyJobConsentsOfFeature()
+        {
+            var s = Settings();
+            s.Routes[KiFeature.Inbox] = new KiRoute { ProviderId = "claude" };
+            var g = Gate(s);
+            g.Confirm(Consent(KiData.Content, job: "job-a", f: KiFeature.Inbox));
+            g.Confirm(Consent(KiData.Content, job: "job-b", f: KiFeature.Inbox));
+            g.Confirm(Consent(KiData.Content, provider: "ollama", job: "job-c", f: KiFeature.Inbox));
+            g.Confirm(Consent(KiData.Content, f: KiFeature.Inbox));                 // im Fenster
+            g.Confirm(Consent(KiData.Names, job: "job-a"));                         // andere Funktion
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Inbox, KiData.Content, false, "job-a"));
+
+            // nur die des Anbieters „claude“
+            g.RevokeAllJobs(KiFeature.Inbox, "claude");
+            Assert.Equal(KiGateResult.Denied, Gate(s).Check(KiFeature.Inbox, KiData.Content, false, "job-a"));
+            Assert.Equal(KiGateResult.Denied, Gate(s).Check(KiFeature.Inbox, KiData.Content, false, "job-b"));
+            var rest = Store().Load<System.Collections.Generic.List<KiConsent>>(KiGate.ConsentFile)!;
+            Assert.Contains(rest, c => c.JobId == "job-c" && c.ProviderId == "ollama");
+            Assert.Contains(rest, c => c.Feature == KiFeature.Inbox && c.JobId == null);
+            Assert.Contains(rest, c => c.Feature == KiFeature.Pattern && c.JobId == "job-a");
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+
+            // ohne Anbieter: alle Aufträge der Funktion
+            g.RevokeAllJobs(KiFeature.Inbox);
+            rest = Store().Load<System.Collections.Generic.List<KiConsent>>(KiGate.ConsentFile)!;
+            Assert.DoesNotContain(rest, c => c.Feature == KiFeature.Inbox && c.JobId != null);
+            Assert.Contains(rest, c => c.Feature == KiFeature.Inbox && c.JobId == null);
+            Assert.Contains(rest, c => c.Feature == KiFeature.Pattern && c.JobId == "job-a");
+
+            // nicht speicherbar: IOException, nichts geändert
+            var readOnly = new KiGate(s, new SettingsStore(new SettingsPlace(_dir, false, false, null)), Ledger());
+            Assert.Throws<IOException>(() => readOnly.RevokeAllJobs(KiFeature.Pattern));
+            Assert.Equal(KiGateResult.Allowed, g.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+        }
+
         [Fact]
         public void Gate_BrokenConsentFile_KeptOnce_AsksAgain()
         {

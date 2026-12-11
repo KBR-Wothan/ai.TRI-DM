@@ -49,6 +49,14 @@ namespace Aitri.Dialogs
         /// <summary>Nimmt die gemerkten Zustimmungen dieser Funktionen zurück und meldet <paramref name="done"/>; false = gescheitert (gemeldet).</summary>
         Task<bool> RevokeAsync(IReadOnlyList<KiFeature> features, string done);
 
+        /// <summary>
+        /// Ein Anbieter hat ein anderes Ziel bekommen (Art, Adresse, „lokal“): die gemerkten Zustimmungen aller Funktionen im Fenster zurücknehmen,
+        /// ebenso die der Jobs für diesen Anbieter, und bei allen Jobs, deren wirksame Route ihn benutzt (nach <paramref name="settings"/>),
+        /// Vorautorisierung weg sowie Zeitplan und Automatik aus; meldet <paramref name="done"/> mit den betroffenen Jobs. false = gescheitert
+        /// (gemeldet).
+        /// </summary>
+        Task<bool> TargetChangedAsync(string providerId, KiSettings settings, string done);
+
         /// <summary>Verbrauch des laufenden Monats.</summary>
         Task<KiUsageMonth> UsageAsync();
     }
@@ -299,8 +307,10 @@ namespace Aitri.Dialogs
 
         /// <summary>
         /// Übernimmt eine Änderung aus dem Anbieter-Dialog. Hat sich bei einem bestehenden Anbieter geändert, wohin die Daten gehen (Art, Adresse,
-        /// lokal), werden zuerst die gemerkten Zustimmungen zurückgenommen – sonst gälte eine Zustimmung für einen ganz anderen Dienst; scheitert
-        /// das, bleibt alles beim Alten. Dann der Schlüssel (nur in der geschützten Ablage), dann die Einstellungen (gespeichert, dann übernommen).
+        /// lokal), werden zuerst die gemerkten Zustimmungen zurückgenommen – im Fenster und die der Jobs für diesen Anbieter; Jobs, die ihn
+        /// benutzen, verlieren ihre Vorautorisierung samt Zeitplan und Automatik (<see cref="IKiSettingsHost.TargetChangedAsync"/>) – sonst gälte
+        /// eine Zustimmung für einen ganz anderen Dienst; scheitert das, bleibt alles beim Alten. Dann der Schlüssel (nur in der geschützten
+        /// Ablage), dann die Einstellungen (gespeichert, dann übernommen).
         /// </summary>
         async Task ApplyProviderAsync(int index, KiProviderConfig? old, KiProviderEdit edit)
         {
@@ -309,7 +319,7 @@ namespace Aitri.Dialogs
                 || !string.Equals(old.BaseUrl.Trim().TrimEnd('/'), c.BaseUrl, StringComparison.Ordinal)))
             {
                 string done = L.F("{0} wurde geändert: vor dem nächsten Senden wird wieder gefragt.", DisplayName(c));
-                if (!await _kiHost!.RevokeAsync(Enum.GetValues<KiFeature>(), done)) return;
+                if (!await _kiHost!.TargetChangedAsync(old.Id, _ki.Clone(), done)) return;
             }
             if (edit.NewKey != null || edit.RemoveKey)
             {

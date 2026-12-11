@@ -117,6 +117,13 @@ namespace Aitri
         /// </summary>
         Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember);
 
+        /// <summary>
+        /// Job-Fenster des Belegeingangs (Konzept 5.1): einen Job einrichten (<paramref name="job"/> null) oder jede seiner Einstellungen ändern –
+        /// mit Prüfung und Meldung der Folgen beim Speichern, Vorautorisierung, Absenderliste und Gelerntem. Liefert den zuletzt gespeicherten
+        /// Stand des Jobs; null = nichts gespeichert.
+        /// </summary>
+        Task<InboxJob?> EditJobAsync(InboxJob? job);
+
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();
 

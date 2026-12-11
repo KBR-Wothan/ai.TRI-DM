@@ -1464,3 +1464,207 @@
 1498	Meldung von ai.TRI
 1499	Klick oder Enter öffnet den Belegeingang · Esc schließt
 1500	Ordner ohne Papierkorb: {0} ({1})
+1501	Bitte im Feld Kurzform die Kurzform eintragen, unter der die Einträge zusammengeführt werden.
+1502	„{0}“ mit „{1}“ zusammengeführt: {2} Einträge.
+1503	Der Archivbestand ließ sich nicht lesen: {0}
+1504	Noch kein Archivbestand eingelesen – er entsteht beim Speichern des Jobs und bei jedem Lauf.
+1505	Im Archiv wurden keine Absender gefunden.
+1506	Baustein {0} einfügen
+1507	aus
+1508	alle … Minuten
+1509	täglich um …
+1510	beim Anmelden
+1511	immer über die Vorschlagsliste
+1512	sicher erkannte automatisch ablegen
+1513	Neuer Job – Belegeingang
+1514	Job „{0}“ – Belegeingang
+1515	Erst speichern – dann gibt es die Absenderliste des Jobs.
+1516	Erst speichern – Gelerntes entsteht mit den Freigaben.
+1517	Wie in den KI-Einstellungen ({0})
+1518	kein Anbieter
+1519	Aus – dieser Job benutzt keine KI
+1520	lokal
+1521	{0} (nicht mehr eingerichtet)
+1522	die eigene Liste dieses Jobs
+1523	die Liste des Jobs „{0}“
+1524	die Liste des Jobs „{0}“ (nicht gefunden)
+1525	Die Vorlage ist fehlerhaft: {0}
+1526	Beispiel aus dem Archiv: „{0}“ wird zu „{1}“
+1527	Stadtwerke Musterstadt
+1528	Abrechnung Strom
+1529	Beispiel: {0}
+1530	Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand.
+1531	Mit ‚Jedes Mal fragen‘ kann dieser Job nicht ohne Fenster laufen – Zeitplan und automatisches Ablegen sind deshalb aus.
+1532	wie in den KI-Einstellungen
+1533	Keine Erlaubnis für Läufe ohne Fenster.
+1534	Keine Erlaubnis für Läufe ohne Fenster – Zeitplan und automatisches Ablegen fragen beim Einschalten danach.
+1535	Senden
+1536	ohne Fenster (Zeitplan, Beim Öffnen prüfen)
+1537	sicher erkannte Belege automatisch ablegen
+1538	Erlaubt am {0}: {1} – an {2}, Modell {3}.
+1539	Sie deckt die jetzigen Einstellungen nicht ab (z. B. anderer Anbieter, anderes Modell oder mehr Daten) – ohne erneute Bestätigung sendet der Job ohne Fenster nichts.
+1540	Eingangsordner wählen
+1541	Archivordner wählen
+1542	Transferordner wählen
+1543	Fehlerordner wählen
+1544	Ordner der Originale wählen
+1545	Nur Ordner mit einem lokalen Pfad lassen sich verwenden.
+1546	Die Änderungen am Job sind nicht gespeichert.
+1547	Schließen und die Änderungen verwerfen?
+1548	_Verwerfen
+1549	_Zurück
+1550	Erlaubnis erteilt – sie gilt mit dem Speichern.
+1551	Erlaubnis erteilt.
+1552	Die Erlaubnis ließ sich nicht ganz entziehen: {0} – Zeitplan und automatisches Ablegen sind im Fenster aus; bitte speichern.
+1553	Erlaubnis entzogen: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus.
+1554	Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus – ohne Erlaubnis läuft der Job nicht ohne Fenster.
+1555	Wird geprüft …
+1556	Der Job ließ sich nicht prüfen: {0}
+1557	In den neuen Ordner „{0}“ verschieben oder im bisherigen liegen lassen? Liegen gelassene Dateien arbeitet der Job dort weiter ab, bis der Ordner leer ist.
+1558	Dort ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden – diese Dateien lassen sich deshalb nur nach „{0}“ verschieben.
+1559	Verschobene Belege werden neu vorgeschlagen.
+1560	_Verschieben
+1561	_Liegen lassen
+1562	Die Dateien werden nach „{0}“ verschoben.
+1563	Die Dateien bleiben dort; der Job arbeitet sie weiter ab.
+1564	Nicht gespeichert.
+1565	Speichern hat diese Folgen:
+1566	_Speichern
+1567	Wird gespeichert …
+1568	Der Job wurde nicht gespeichert: {0}
+1569	Gespeichert.
+1570	Bitte die Uhrzeit als hh:mm eingeben, z. B. 07:30.
+1571	Bitte mindestens eine Sprache der Texterkennung angeben, z. B. deu+eng.
+1572	Die Dateien aus „{0}“ ließen sich nicht verschieben: {1} – sie liegen noch dort.
+1573	Archiv wird eingelesen … {0} Dateien
+1574	Archiv wird eingelesen …
+1575	Archiv eingelesen: {0} in {1} Ordnern.
+1576	Einlesen abgebrochen – der nächste Lauf liest das Archiv ein.
+1577	Das Archiv ließ sich nicht einlesen: {0}
+1578	Die Absenderliste ließ sich nicht speichern: {0}
+1579	Die Absenderliste ließ sich nicht lesen: {0}
+1580	Absenderliste gespeichert.
+1581	Gelernt – {0}
+1582	Noch nichts gelernt – das kommt mit den Freigaben in der Vorschlagsliste.
+1583	Das Gelernte ließ sich nicht lesen: {0}
+1584	Korrektur: ja
+1585	Korrektur: nein
+1586	andere Archivwurzel – wird nicht verwendet
+1587	Der Eintrag ließ sich nicht löschen: {0}
+1588	Daten dieses Jobs an die KI senden?
+1589	Erlaubnis für diesen Job
+1590	Für diesen Job ist kein KI-Anbieter eingerichtet.
+1591	Die Erlaubnis ließ sich nicht speichern: {0}
+1592	Im Archiv gefunden: {0} Schreibweisen von Absendern in {1} Gruppen. Ähnliche Schreibweisen sind zusammengefasst; die Kurzform gilt für alle in der Gruppe. Im Archiv wird nichts umbenannt.
+1593	{0} ({1} Dateien)
+1594	{0} Absender in die Liste übernommen.
+1595	{0} standen schon darin und bleiben, wie sie sind.
+1596	{0} übergangen (als Absender ungültig).
+1597	Bitte eine Kurzform eingeben oder die Gruppe abwählen (Leertaste).
+1598	Jobs lassen sich hier nicht einrichten.
+1599	Den Job „{0}“ gibt es nicht mehr – die Erlaubnis wurde nicht gespeichert.
+1600	Die Dateien lassen sich hier nicht verschieben – sie liegen noch in {0}.
+1601	Erlaubnis entzogen, Zeitplan und automatisches Ablegen aus: {0}
+1602	Neuer Job: Nach dem Speichern wird der Archivbestand eingelesen; danach lässt sich die Absenderliste aus dem Archiv befüllen – im Archiv wird dabei nichts umbenannt.
+1603	Der Job heißt künftig „{0}“ – Einstellungsdatei und Ordner des Jobs werden umbenannt.
+1604	{0} „{1}“ ist nicht lesbar ({2}) – falls dort noch Dateien liegen, zeigt der Job sie weiter an, solange sie nicht verschoben werden.
+1605	Im {0} „{1}“ liegen noch {2}.
+1606	{0}: jetzt „{1}“ (bisher „{2}“).
+1607	Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.
+1608	Der Archivbestand wird mit den neuen Einstellungen neu eingelesen.
+1609	Vorschläge, die schon in der Vorschlagsliste stehen, bleiben, wie sie sind, und werden als „vor Änderung der Einstellungen erstellt“ markiert; „Neu vorschlagen“ erzeugt sie mit den neuen Einstellungen.
+1610	Bereits abgelegte Dateien werden nicht nachträglich umbenannt oder verschoben.
+1611	Absenderliste: Der Job benutzt jetzt die Liste des Jobs „{0}“; seine eigene bleibt erhalten.
+1612	Absenderliste: Der Job benutzt jetzt wieder seine eigene Liste.
+1613	Die Erlaubnis für Läufe ohne Fenster ist entzogen – ohne Fenster sendet der Job nichts.
+1614	Die Erlaubnis für Läufe ohne Fenster gilt ab jetzt für die neuen Einstellungen.
+1615	Änderungen gelten ab dem nächsten Lauf; ein laufender Lauf wird nicht verändert.
+1616	Bitte einen Eingangsordner angeben.
+1617	Bitte einen Archivordner angeben.
+1618	der Archivordner
+1619	Die Ordner des Jobs brauchen vollständige Pfade – {0} „{1}“ ist keiner.
+1620	Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).
+1621	Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}).
+1622	Der bisherige Eingang
+1623	Der bisherige Transferordner
+1624	Der bisherige Fehlerordner
+1625	Der bisherige Ordner der Originale
+1626	bisherigen Eingang
+1627	bisherigen Transferordner
+1628	bisherigen Fehlerordner
+1629	bisherigen Ordner der Originale
+1630	Transferordner
+1631	Fehlerordner
+1632	Ordner der Originale
+1633	Zusammen_führen
+1634	Alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld
+1635	Aus dem _Archiv …
+1636	Absender aus den Namen im Archiv vorschlagen – im Archiv wird nichts umbenannt
+1637	Zusammenführen: Zeile wählen und im Feld Kurzform die gültige Kurzform eintragen – alle Einträge mit der bisherigen Kurzform bekommen sie.
+1638	Job des Belegeingangs
+1639	Der Einstellungsort ist nicht beschreibbar: der Job lässt sich nur ansehen.
+1640	z. B. Belegeingang privat
+1641	_Eingangsordner
+1642	dorthin scannt der Scanner
+1643	_Archivordner
+1644	oberster Ordner der Ablage
+1645	_Transferordner
+1646	_Fehlerordner
+1647	_Originale aufheben
+1648	Originale aufheben, Tage
+1649	Tage, danach in den Papierkorb
+1650	Ausgeschlossene Archivordner
+1651	je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder
+1652	Zeitplan
+1653	_Zeitplan
+1654	Minuten
+1655	Uhrzeit
+1656	Uhr (hh:mm)
+1657	Beim Öffnen von ai.TRI _prüfen
+1658	Spra_chen der Texterkennung
+1659	Sprachen von Tesseract, mit + verbunden, z. B. deu+eng
+1660	Auflösung (dpi)
+1661	Seiten drehen und geraderücken
+1662	Vorhandene Textebene überspringen
+1663	_Vorlage der Benennung
+1664	_Hinweise für die KI
+1665	z. B. Personenkürzel: MM = Max Mustermann
+1666	Höchstlänge Name (ohne Endung)
+1667	Höchstlänge Name
+1668	Höchstlänge ganzer Zielpfad
+1669	KI-Anbiete_r
+1670	_Jedes Mal fragen
+1671	Se_iten an die KI (höchstens)
+1672	Seitenbil_der zusätzlich senden
+1673	Was gesendet wird
+1674	Ablegen und Erlaubnis
+1675	Ab_legen
+1676	Erla_ubnis entziehen
+1677	Vorautorisierung weg: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus – ohne Fenster wird nichts gesendet
+1678	Grenzen
+1679	PDF höchstens (MB)
+1680	PDF höchstens (Seiten)
+1681	Beispiele für die KI (höchstens)
+1682	Absenderliste und Gelerntes
+1683	_Welche Absenderliste
+1684	A_bsenderliste …
+1685	_Gelernt …
+1686	Einlesen abbrechen
+1687	Eingabe: speichern · Alt+Buchstabe: Feld · Esc: schließen
+1688	Gelernt
+1689	Jede Freigabe in der Vorschlagsliste: Vorschlag der KI → endgültiger Ordner und Name. Geänderte Vorschläge (Korrektur) werden bei der Auswahl der Beispiele bevorzugt.
+1690	Gelernte Freigaben
+1691	Entf: gewählten Eintrag löschen · Eingabe oder Esc: schließen
+1692	Ohne Fenster: Der Job läuft nach Zeitplan bzw. beim Öffnen von ai.TRI und sendet dann ohne Rückfrage.
+1693	Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.
+1694	Die Erlaubnis gilt nur für diesen Job, diesen Anbieter und dieses Modell; sie lässt sich im Job-Fenster jederzeit entziehen.
+1695	Ich _erlaube das für diesen Job
+1696	_Bestätigen
+1697	Absenderliste aus dem Archiv befüllen
+1698	Absender im Archiv
+1699	_Kurzform
+1700	Kurzform der Gruppe
+1701	Schreib_weise
+1702	Schreibweise als Kurzform
+1703	Über_nehmen
+1704	Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen

@@ -85,6 +85,14 @@ namespace Aitri.Tests
         /// <summary>Gesetzt: OpenRead wartet darauf (höchstens 10 s), wie eine Datei auf einem hängenden Netzlaufwerk.</summary>
         public ManualResetEventSlim? OpenGate { get; set; }
 
+        /// <summary>Gesetzt: Pfade, für die Enumerate und Stat sofort „Netzwerkpfad nicht erreichbar“ melden (statt am echten Netz zu warten).</summary>
+        public Func<string, bool>? Unreachable { get; set; }
+
+        void ThrowIfUnreachable(string path)
+        {
+            if (Unreachable?.Invoke(path) == true) throw new FsException(FsError.NetworkUnreachable, path, "Netzwerkpfad nicht erreichbar (Test): " + path);
+        }
+
         sealed class DrivesFs(IFileSystem inner, FakePlatform owner) : IFileSystem
         {
             public IReadOnlyList<DriveEntry> Drives()
@@ -98,6 +106,7 @@ namespace Aitri.Tests
             public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
             {
                 owner.NoteUiThread("Enumerate", dir);
+                owner.ThrowIfUnreachable(dir);
                 return Checked(inner.Enumerate(dir, ct), dir);
             }
 
@@ -113,6 +122,7 @@ namespace Aitri.Tests
             public FileEntry? Stat(string path)
             {
                 owner.NoteUiThread("Stat", path);
+                owner.ThrowIfUnreachable(path);
                 return inner.Stat(path);
             }
 
@@ -221,8 +231,21 @@ namespace Aitri.Tests
     sealed class MemorySystemIntegration : ISystemIntegration
     {
         readonly System.Collections.Generic.Dictionary<string, string> _autostart = new(System.StringComparer.Ordinal);
+        readonly Avalonia.Threading.Dispatcher _ui = Avalonia.Threading.Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
         public bool Fails { get; set; }
-        public string ToUncPath(string path) => path;
+
+        /// <summary>Verbundene Netzlaufwerke: Laufwerk („X:“) → Freigabe („\\nas\freigabe“); ToUncPath ersetzt das Laufwerk am Anfang eines Pfads.</summary>
+        public System.Collections.Concurrent.ConcurrentDictionary<string, string> UncMap { get; } = new(System.StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Wurde ToUncPath je auf dem UI-Thread gerufen (die Plattform fragt dafür das System)?</summary>
+        public bool UncOnUiThread { get; private set; }
+
+        public string ToUncPath(string path)
+        {
+            if (_ui.CheckAccess()) UncOnUiThread = true;
+            if (path.Length >= 2 && UncMap.TryGetValue(path.Substring(0, 2), out string? unc)) return unc + path.Substring(2);
+            return path;
+        }
         public bool GetAutostart(string entryName)
         {
             if (Fails) throw new FsException(FsError.AccessDenied, "Run", "Zugriff verweigert (Test)");

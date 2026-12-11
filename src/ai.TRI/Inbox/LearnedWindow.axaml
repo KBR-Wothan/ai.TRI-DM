@@ -1,0 +1,24 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Inbox.LearnedWindow"
+           Width="760"
+           AutomationProperties.Name="{l:Tr 'Gelernt'}">
+  <!-- Gelerntes eines Jobs (Konzept 5.7): Datum, KI-Vorschlag → Endgültig, Korrektur ja/nein, neueste zuerst; Entf löscht einzeln -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="{l:Tr 'Jede Freigabe in der Vorschlagsliste: Vorschlag der KI → endgültiger Ordner und Name. Geänderte Vorschläge (Korrektur) werden bei der Auswahl der Beispiele bevorzugt.'}" />
+      <ListBox x:Name="EntryList" Height="280" AutomationProperties.Name="{l:Tr 'Gelernte Freigaben'}" />
+      <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="DeleteButton" MinWidth="110" Content="{l:Tr '_Löschen'}" />
+        <Button x:Name="CloseButton" MinWidth="110" IsDefault="True" Content="{l:Tr 'Schließen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Entf: gewählten Eintrag löschen · Eingabe oder Esc: schließen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

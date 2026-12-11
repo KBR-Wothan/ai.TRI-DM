@@ -190,6 +190,28 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Nimmt die Zustimmungen aller Aufträge (Jobs) dieser Funktion zurück – mit <paramref name="providerId"/> nur die für diesen Anbieter;
+        /// die für das Fenster bleiben. Für den Fall, dass ein Anbieter ein anderes Ziel bekommt (Art, Adresse, „lokal“): seit dem Ziel in der
+        /// Zustimmung (<see cref="KiConsent.Target"/>) gelten sie ohnehin nicht mehr, das Zurücknehmen räumt auf. Die Oberfläche gibt dabei den
+        /// geänderten Anbieter an: Jobs anderer Anbieter behalten Zustimmung und Vorautorisierung zusammen (sonst stünde bei ihnen eine
+        /// Vorautorisierung ohne Zustimmung, und sie sendeten still nichts mehr). Unter der Sperre der Datei wie <see cref="Confirm"/>.
+        /// Datei nicht lesbar, Sperre nicht erhalten oder Speichern nicht möglich → IOException, nichts geändert.
+        /// </summary>
+        public void RevokeAllJobs(KiFeature f, string? providerId = null)
+        {
+            lock (_sync)
+            {
+                using (WriteLock())
+                {
+                    List<KiConsent> list = LoadForChange();
+                    List<KiConsent> rest = list.Where(x => !(x.Feature == f && x.JobId != null
+                        && (providerId == null || string.Equals(x.ProviderId, providerId, StringComparison.Ordinal)))).ToList();
+                    if (rest.Count != list.Count) Save(rest);
+                }
+            }
+        }
+
+        /// <summary>
         /// Unter _sync, vor dem Ändern: die Sperre der Datei (wartet bis 2 s). Ohne <see cref="SettingsPlace.CanSave"/>, ohne Ordner oder ohne
         /// Sperre → IOException (nichts geändert).
         /// </summary>

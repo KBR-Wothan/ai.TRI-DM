@@ -1,0 +1,27 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Inbox.PreauthDialog"
+           Width="560">
+  <!-- Vorautorisierung eines Jobs (Konzept 5.8, Hauptkonzept 5.7a Regel 8): was gesendet wird, ohne Fenster, was ohne Rückfrage geändert
+       wird; Pflicht-Kästchen; Standardknopf und Fokus: Abbrechen -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="SendBlock" TextWrapping="Wrap" />
+      <TextBlock x:Name="DetailBlock" Classes="muted" TextWrapping="Wrap" />
+      <TextBlock x:Name="ScheduledBlock" TextWrapping="Wrap"
+                 Text="{l:Tr 'Ohne Fenster: Der Job läuft nach Zeitplan bzw. beim Öffnen von ai.TRI und sendet dann ohne Rückfrage.'}" />
+      <TextBlock x:Name="AutoBlock" TextWrapping="Wrap"
+                 Text="{l:Tr 'Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.'}" />
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Die Erlaubnis gilt nur für diesen Job, diesen Anbieter und dieses Modell; sie lässt sich im Job-Fenster jederzeit entziehen.'}" />
+      <CheckBox x:Name="AllowBox" Content="{l:Tr 'Ich _erlaube das für diesen Job'}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ConfirmButton" MinWidth="110" IsEnabled="False" Content="{l:Tr '_Bestätigen'}" />
+        <Button x:Name="CancelButton" MinWidth="110" IsDefault="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>
