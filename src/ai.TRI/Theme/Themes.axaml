@@ -15,6 +15,9 @@
       <SolidColorBrush x:Key="AitriCursorBackground" Color="#CCE4F7" />
       <SolidColorBrush x:Key="AitriInactiveCursorBrush" Color="#7A7A7A" />
       <SolidColorBrush x:Key="AitriMarkedBackground" Color="#FDECEE" />
+      <!-- Markierung in Akzentfarbe: Häkchen = Akzent, Zeilengrund = Akzent mit 22 % (hell) bzw. 35 % (dunkel) Deckkraft -->
+      <SolidColorBrush x:Key="AitriMarkAccentForeground" Color="{DynamicResource SystemAccentColor}" />
+      <SolidColorBrush x:Key="AitriMarkAccentBackground" Color="{DynamicResource SystemAccentColor}" Opacity="0.22" />
       <SolidColorBrush x:Key="AitriHeaderBackground" Color="#F6F6F6" />
       <SolidColorBrush x:Key="AitriSeparatorBrush" Color="#D6D6D6" />
       <SolidColorBrush x:Key="AitriTabBackground" Color="#E6E6E6" />
@@ -34,6 +37,8 @@
       <SolidColorBrush x:Key="AitriCursorBackground" Color="#173A5C" />
       <SolidColorBrush x:Key="AitriInactiveCursorBrush" Color="#8C8C8C" />
       <SolidColorBrush x:Key="AitriMarkedBackground" Color="#3A2224" />
+      <SolidColorBrush x:Key="AitriMarkAccentForeground" Color="{DynamicResource SystemAccentColorLight2}" />
+      <SolidColorBrush x:Key="AitriMarkAccentBackground" Color="{DynamicResource SystemAccentColor}" Opacity="0.35" />
       <SolidColorBrush x:Key="AitriHeaderBackground" Color="#202020" />
       <SolidColorBrush x:Key="AitriSeparatorBrush" Color="#3C3C3C" />
       <SolidColorBrush x:Key="AitriTabBackground" Color="#262626" />
