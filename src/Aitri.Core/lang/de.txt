@@ -1435,7 +1435,6 @@
 1466	Der Infobereich antwortet nicht – ob der Lauf dort angestellt wurde, ist unbekannt.
 1469	1 Original älter als {0} Tage endgültig löschen?
 1470	{0} Originale älter als {1} Tage endgültig löschen?
-1471	Ordner ohne Papierkorb: {0}
 1472	Endgültig _löschen
 1473	Die Originale ließen sich nicht löschen: {0}
 1474	1 Original endgültig gelöscht.
@@ -1464,3 +1463,4 @@
 1497	Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.
 1498	Meldung von ai.TRI
 1499	Klick oder Enter öffnet den Belegeingang · Esc schließt
+1500	Ordner ohne Papierkorb: {0} ({1})

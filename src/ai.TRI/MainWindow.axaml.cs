@@ -210,11 +210,15 @@ namespace Aitri
 
         NotificationWindow? _notice;
 
-        /// <summary>Zeigt Meldungen zu Jobs (eigenes kleines Fenster unten rechts, stiehlt keinen Fokus); Klick öffnet den Belegeingang hier.</summary>
-        void ShowNotices(IReadOnlyList<JobNotice> notices)
+        /// <summary>
+        /// Zeigt Meldungen zu Jobs (eigenes kleines Fenster unten rechts, stiehlt keinen Fokus); Klick öffnet den Belegeingang hier. False: nichts
+        /// gezeigt (das Hauptfenster ist zu oder nicht sichtbar) – dann bleiben sie ungemeldet.
+        /// </summary>
+        bool ShowNotices(IReadOnlyList<JobNotice> notices)
         {
-            if (!IsVisible) return;
+            if (!IsVisible || notices.Count == 0) return false;
             _notice = NotificationWindow.Show(_notice, notices, OpenInbox);
+            return true;
         }
 
         /// <summary>Der zuletzt angeforderte Job für den Belegeingang („“ = ohne Wahl), solange es das Belegeingang-Fenster noch nicht gibt.</summary>

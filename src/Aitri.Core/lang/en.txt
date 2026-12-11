@@ -1100,7 +1100,6 @@
 1466	The notification area does not answer – it is unknown whether the run was queued there.
 1469	Delete 1 original older than {0} days permanently?
 1470	Delete {0} originals older than {1} days permanently?
-1471	Folder without Recycle Bin: {0}
 1472	Delete _permanently
 1473	The originals could not be deleted: {0}
 1474	1 original deleted permanently.
@@ -1125,7 +1124,8 @@
 1493	ai.TRI is on a network drive – it may not be connected yet when you sign in, and the notification area then does not start. Better: put ai.TRI in a local program folder.
 1494	ai.TRI is on a removable drive – it may not be plugged in when you sign in, and the notification area then does not start. Better: put ai.TRI in a local program folder.
 1495	Jobs
-1496	Start in the notification area at sign-_in
+1496	_Start in the notification area at sign-in
 1497	Starts ai.TRI in the notification area at sign-in so that jobs run on schedule – the entry only exists while a job has a schedule.
 1498	Message from ai.TRI
 1499	Click or Enter opens the receipt inbox · Esc closes
+1500	Folder without Recycle Bin: {0} ({1})

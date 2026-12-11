@@ -28,8 +28,7 @@ namespace Aitri
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 ApplyTheme(tray.Runtime.Settings.Theme);
                 TrayHost host = TrayHost.Create(tray);
-                host.Exited += () => desktop.Shutdown();
-                desktop.Exit += (_, _) => host.Dispose();
+                WireTray(desktop, host);
                 host.Start(tray.AtLogon);
             }
             else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime main)
@@ -44,6 +43,18 @@ namespace Aitri
             }
             else L.Init(L.Detect());   // ohne Fenster (Tests): Sprache wie beim ersten Start
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>
+        /// Bindet den Infobereich an die Lebensdauer des Prozesses: „Beenden“ beendet ihn (<see cref="TrayHost.Exited"/>); Abmelden oder
+        /// Herunterfahren (<see cref="IClassicDesktopStyleApplicationLifetime.ShutdownRequested"/>) und das Ende des Prozesses brechen die Läufe
+        /// sauber ab, schließen den Kanal und geben tray.lock frei (<see cref="TrayHost.Dispose"/>).
+        /// </summary>
+        internal static void WireTray(IClassicDesktopStyleApplicationLifetime desktop, TrayHost host)
+        {
+            host.Exited += () => desktop.Shutdown();
+            desktop.ShutdownRequested += (_, _) => host.Dispose();
+            desktop.Exit += (_, _) => host.Dispose();
         }
 
         /// <summary>

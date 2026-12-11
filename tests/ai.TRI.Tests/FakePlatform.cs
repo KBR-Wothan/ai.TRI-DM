@@ -216,18 +216,29 @@ namespace Aitri.Tests
 {
     /// <summary>
     /// Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry); <see cref="ValueOf"/>: der gespeicherte
-    /// Befehl eines Eintrags.
+    /// Befehl eines Eintrags; mit <see cref="Fails"/> scheitern Lesen und Schreiben des Autostarts wie ohne Rechte.
     /// </summary>
     sealed class MemorySystemIntegration : ISystemIntegration
     {
         readonly System.Collections.Generic.Dictionary<string, string> _autostart = new(System.StringComparer.Ordinal);
+        public bool Fails { get; set; }
         public string ToUncPath(string path) => path;
-        public bool GetAutostart(string entryName) { lock (_autostart) return _autostart.ContainsKey(entryName); }
+        public bool GetAutostart(string entryName)
+        {
+            if (Fails) throw new FsException(FsError.AccessDenied, "Run", "Zugriff verweigert (Test)");
+            lock (_autostart) return _autostart.ContainsKey(entryName);
+        }
         public void SetAutostart(string entryName, string? commandLine)
         {
+            if (Fails) throw new FsException(FsError.AccessDenied, "Run", "Zugriff verweigert (Test)");
             lock (_autostart) { if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine; }
         }
         public string? ValueOf(string entryName) { lock (_autostart) return _autostart.GetValueOrDefault(entryName); }
         public void AttachParentConsole() { }
+
+        /// <summary>Gestartete Programme mit Argumenten (es startet nichts).</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<(string Program, string[] Arguments)> Started { get; } = new();
+        public void StartProgram(string program, System.Collections.Generic.IReadOnlyList<string> arguments)
+            => Started.Enqueue((program, System.Linq.Enumerable.ToArray(arguments)));
     }
 }

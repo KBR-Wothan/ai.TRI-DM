@@ -227,6 +227,10 @@ namespace Aitri.Core.Tests
         public string? ValueOf(string entryName) { lock (_autostart) return _autostart.GetValueOrDefault(entryName); }
         public int Writes { get { lock (_autostart) return _writes; } }
         public void AttachParentConsole() { }
+
+        /// <summary>Gestartete Programme mit Argumenten (es startet nichts).</summary>
+        public List<(string Program, IReadOnlyList<string> Arguments)> Started { get; } = new();
+        public void StartProgram(string program, IReadOnlyList<string> arguments) { lock (Started) Started.Add((program, arguments.ToList())); }
     }
 
     /// <summary>Kerntests starten keine Hilfsprogramme.</summary>
