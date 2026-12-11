@@ -21,8 +21,9 @@ namespace Aitri
     /// gekürzt wird nie.
     /// <list type="number">
     /// <item>Absender: die Kurzform der Liste (<see cref="SenderList.ShortFor"/>, auch aus der Langform); sonst als neu gemeldet (mit Langform)
-    /// → <see cref="Marks.NewSender"/>; sonst → <see cref="Marks.Invalid"/> „Unbekannter Absender ohne Neu-Markierung“. Kein Absender: keine
-    /// Marke, aber nie „sicher“.</item>
+    /// → <see cref="Marks.NewSender"/>; sonst (nur beim Vorschlag der KI) → <see cref="Marks.Invalid"/> „Unbekannter Absender ohne
+    /// Neu-Markierung“. Von Hand benannt (<see cref="Recheck"/>) ist ein unbekannter Absender immer neu. Kein Absender: keine Marke, aber nie
+    /// „sicher“. In die Absenderliste kommt ein neuer Absender erst mit der Freigabe (Konzept 5.6).</item>
     /// <item>Datum: unbekannt → <see cref="Marks.DateMissing"/>, nur das Jahr → <see cref="Marks.DateYearOnly"/>.</item>
     /// <item>Name: nach der Vorlage, mit der Endung der Datei im Transfer, repariert (<see cref="ContentNamer.RepairAndValidate"/> →
     /// <see cref="Marks.CharsReplaced"/>); zu lang → <see cref="Marks.TooLong"/> (nie gekürzt); sonst unbrauchbar → Invalid.</item>
@@ -46,13 +47,10 @@ namespace Aitri
         /// <summary>Marken, die „sicher“ nicht ausschließen (Konzept 5.7).</summary>
         const Marks SafeMarks = Marks.CharsReplaced | Marks.RightsRemoved | Marks.Signed | Marks.BlankPages | Marks.EInvoice;
 
-        /// <summary>Felder, deren Sicherheit für „sicher“ immer hoch sein muss (Konzept 5.5 Nr. 2); dazu die übrigen Bausteine der Vorlage.</summary>
-        static readonly string[] CoreFields = [@"absender", @"betreff", @"datum", FolderField];
-
         /// <summary>
         /// Prüft den Vorschlag der KI (Felder aus <see cref="ContentNamer.Parse"/> mit Ordner). <b>Sicher</b> (Konzept 5.7) genau dann: Absender
-        /// aus der Liste, Datum vollständig, Ordner vorhanden, die Sicherheit der KI hoch für Absender, Betreff, Datum, Ordner und jeden weiteren
-        /// Baustein der Vorlage (für leere, nicht benutzte Felder meldet die KI „low“ – die zählen nicht), mindestens ein Beispiel mit gleichem
+        /// aus der Liste, Datum vollständig, Ordner vorhanden, die Sicherheit der KI hoch für jedes Feld, das die Vorlage benutzt, und für den
+        /// Ordner (R25 – für leere, nicht benutzte Felder meldet die KI „low“; die zählen nicht), mindestens ein Beispiel mit gleichem
         /// Absender im selben Ordner, keine Marke außer <see cref="Marks.CharsReplaced"/>, <see cref="Marks.RightsRemoved"/>,
         /// <see cref="Marks.Signed"/>, <see cref="Marks.BlankPages"/>, <see cref="Marks.EInvoice"/> – und der Archivbestand stammt von der Wurzel
         /// des Jobs (sonst passen die Beispiele nicht). <paramref name="transferFile"/>: die Datei im Transfer (Endung, Inhaltsvergleich).
@@ -104,10 +102,14 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Prüft eine von Hand geänderte Zeile mit denselben Regeln: Name (ohne die Endung der Datei im Transfer bekommt er sie angehängt),
-        /// Ordner, Ziel; Absender und Datum per <see cref="SchemaNameParser"/> aus dem Namen. Ein neuer Absender des Vorschlags bleibt nur,
-        /// solange der Name ihn trägt. Nie „sicher“ – von Hand Geprüftes legt nur die Freigabe ab. Ursprünglicher Vorschlag der KI und Begründung
-        /// bleiben.
+        /// Prüft eine von Hand geänderte oder benannte Zeile (auch ohne Vorschlag der KI, Konzept 5.9) mit denselben Regeln: Name (ohne die
+        /// Endung der Datei im Transfer bekommt er sie angehängt), Ordner, Ziel; Absender und Datum per <see cref="SchemaNameParser"/> aus dem
+        /// Namen. Ein Absender aus der Liste (Lang- oder Kurzform) gilt wie bisher; einer, den die Liste nicht kennt, ist neu
+        /// (<see cref="Marks.NewSender"/>, nie ungültig – R27): Kurzform = der Absender im Namen, Langform = die Langform des Vorschlags, falls
+        /// er eine hat (die KI hatte ihn als neu gemeldet, der Nutzer hat die Kurzform korrigiert), sonst die Kurzform. In die Absenderliste
+        /// kommt er erst mit der Freigabe (Konzept 5.6). Ungültig nur, wenn die Absenderliste diesen Text gar nicht aufnehmen könnte (z. B. „=“
+        /// in der Langform, keine Buchstaben oder Ziffern) – mit ihrem Grund. Kein Absender im Namen: kein neuer. Nie „sicher“ – von Hand
+        /// Geprüftes legt nur die Freigabe ab. Ursprünglicher Vorschlag der KI und Begründung bleiben.
         /// </summary>
         public static CheckedProposal Recheck(Proposal edited, InboxJob job, SenderList senders, ArchiveIndex index, IFileSystem fs, string transferFile)
         {
@@ -126,15 +128,16 @@ namespace Aitri
             var (parsed, _, date, yearOnly) = SchemaNameParser.Parse(stem, run.Naming.Template);
             if (parsed != null && senders.ShortFor(parsed) == null)
             {
-                // nicht in der Liste: nur der neue Absender des Vorschlags, solange der Name ihn noch trägt
-                if (edited.NewSenderLong != null && edited.NewSenderShort != null
-                    && SenderSeeding.SenderKey(edited.NewSenderShort) == SenderSeeding.SenderKey(parsed))
+                // nicht in der Liste: neu – mit der Langform des Vorschlags, wenn er eine hat, sonst Lang- = Kurzform (R27)
+                string longForm = string.IsNullOrWhiteSpace(edited.NewSenderLong) ? parsed : edited.NewSenderLong.Trim();
+                try
                 {
+                    new SenderList().Add(longForm, parsed);   // nimmt die Absenderliste ihn auf? (wirft mit übersetzter Meldung)
                     run.Marks |= Marks.NewSender;
-                    p.NewSenderLong = edited.NewSenderLong;
-                    p.NewSenderShort = edited.NewSenderShort;
+                    p.NewSenderLong = longForm;
+                    p.NewSenderShort = parsed;
                 }
-                else run.Invalid(L.T("Unbekannter Absender ohne Neu-Markierung"));
+                catch (ArgumentException e) { run.Invalid(e.Message); }
             }
             if (date == null) run.Marks |= Marks.DateMissing;
             else if (yearOnly) run.Marks |= Marks.DateYearOnly;
@@ -145,11 +148,14 @@ namespace Aitri
             return run.Result(p, target);
         }
 
-        /// <summary>Hohe Sicherheit für Absender, Betreff, Datum, Ordner und jeden weiteren Baustein der Vorlage; ein fehlender Eintrag zählt als unsicher.</summary>
+        /// <summary>
+        /// Hohe Sicherheit für jedes Feld, das die Vorlage benutzt, und für den Ordner (immer das Ziel) – R25; ein fehlender Eintrag zählt als
+        /// unsicher.
+        /// </summary>
         static bool Sure(NamingFields f, string template)
         {
             if (f.Certainty == null) return false;
-            foreach (string k in CoreFields.Concat(NamingTemplate.UsedFields(template)).Distinct())
+            foreach (string k in NamingTemplate.UsedFields(template).Append(FolderField).Distinct())
                 if (!f.Certainty.TryGetValue(k, out Certainty c) || c != Certainty.High) return false;
             return true;
         }
