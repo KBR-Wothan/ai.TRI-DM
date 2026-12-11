@@ -55,6 +55,7 @@ namespace Aitri.Views
             PathLine.NavigateRequested += OnNavigateRequested;
             PathLine.EditEnded += FocusList;
             PathLine.Pressed += FocusList;
+            PathLine.NavCommandRequested += id => CommandRequested?.Invoke(id);   // macht das Panel aktiv und führt den Befehl aus
             PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
@@ -113,6 +114,9 @@ namespace Aitri.Views
         public event Action? CursorMoved;
 
         public bool ListHasFocus => List.IsFocused;
+
+        /// <summary>Die Pfadleiste dieses Panels ist gerade ein Textfeld (Strg+L).</summary>
+        public bool IsPathEditing => PathLine.IsEditing;
 
         /// <summary>Die Schnellansicht dieses Panels (sichtbar nur, solange sie die Liste ersetzt).</summary>
         public QuickView Quick => QuickPane;
@@ -187,6 +191,7 @@ namespace Aitri.Views
             SetActive(isActive);
             TabBar.Show(side, isActive);
             PathLine.SetPath(tab.Path, tab.View.ShowHidden);
+            PathLine.SetNavState(tab.History.CanBack, tab.History.CanForward, FsPath.Parent(tab.Path) != null);
             List.Folder = tab.Path;
             if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;
             else if (sameTab && _shownPath != tab.Path) List.ResetScroll();   // anderer Ordner im selben Tab: von oben
@@ -231,11 +236,15 @@ namespace Aitri.Views
         /// <summary>Befehl "Zuletzt besuchte Ordner": die Liste von "▾" der Pfadleiste.</summary>
         public void ShowRecentFolders() => PathLine.ShowRecentFolders();
 
-        /// <summary>Quelle der geltenden Tasten für das Rechtsklickmenü der Pfadleiste.</summary>
+        /// <summary>Quelle der geltenden Tasten für Rechtsklickmenü und ◀ ▶ ↑ der Pfadleiste und das × der Tabs.</summary>
         public Func<string, string?>? KeyOf
         {
             get => PathLine.KeyOf;
-            set => PathLine.KeyOf = value;
+            set
+            {
+                PathLine.KeyOf = value;
+                TabBar.KeyOf = value;
+            }
         }
 
         /// <summary>Freien Platz neu abfragen (nach einem Auftrag).</summary>
