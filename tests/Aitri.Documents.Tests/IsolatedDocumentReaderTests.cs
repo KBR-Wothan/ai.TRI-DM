@@ -270,7 +270,7 @@ namespace Aitri.Documents.Tests
             Assert.Empty(start.Arguments);
             Assert.Equal(root, Path.GetDirectoryName(start.Limits.WorkDir));
             Assert.Equal(new ProcessLimits(IsolatedDocumentReader.DefaultMemoryLimit, IsolatedDocumentReader.DefaultTimeLimit, Sandboxed: true,
-                WorkDir: start.Limits.WorkDir), start.Limits);
+                WorkDir: start.Limits.WorkDir, LowPriority: true), start.Limits);
             Assert.Empty(Directory.EnumerateFileSystemEntries(root));
             byte[] request = start.Input.ToArray();
             DocReaderProtocol.Request r = DocReaderProtocol.ReadRequest(new MemoryStream(request));

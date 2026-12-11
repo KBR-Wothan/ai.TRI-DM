@@ -25,7 +25,9 @@ namespace Aitri
         /// <summary>So viel Speicher darf der Leseprozess belegen (768 MB).</summary>
         public const long DefaultMemoryLimit = 768L << 20;
 
-        /// <summary>So lange darf das Lesen einer Datei dauern (60 s ab dem Start des Leseprozesses).</summary>
+        /// <summary>
+        /// So lange darf das Lesen einer Datei dauern (60 s ab dem Start des Leseprozesses, in einer <see cref="DocReaderSession"/> je Anfrage).
+        /// </summary>
         public static readonly TimeSpan DefaultTimeLimit = TimeSpan.FromSeconds(60);
 
         public long MemoryLimit { get; init; } = DefaultMemoryLimit;
@@ -70,19 +72,19 @@ namespace Aitri
             }
         }
 
-        static FsException StartFailed(string path, Exception e)
+        internal static FsException StartFailed(string path, Exception e)
             => new(FsError.Other, path, L.F("Das Programm zum Lesen von Dokumenten ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message));
 
         /// <summary>
-        /// Startet den Leseprozess abgeschottet mit Speicher- und Zeitgrenze und dem Arbeitsordner <paramref name="work"/>, schickt die Anfrage
-        /// und wertet die Antwort aus; kehrt erst zurück, wenn der Prozess beendet ist.
+        /// Startet den Leseprozess abgeschottet mit Speicher- und Zeitgrenze, niedriger Priorität und dem Arbeitsordner <paramref name="work"/>,
+        /// schickt die Anfrage und wertet die Antwort aus; kehrt erst zurück, wenn der Prozess beendet ist.
         /// </summary>
         async Task<DocumentContent> RunAsync(string path, IReadOnlyList<ReadOnlyMemory<byte>> request, int maxChars, string work, CancellationToken ct)
         {
             ILimitedProcess process;
             try
             {
-                process = launcher.Start(program, [], new ProcessLimits(MemoryLimit, TimeLimit, Sandboxed: true, WorkDir: work));
+                process = launcher.Start(program, [], new ProcessLimits(MemoryLimit, TimeLimit, Sandboxed: true, WorkDir: work, LowPriority: true));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -96,7 +98,7 @@ namespace Aitri
                 using (ct.Register(process.Kill))
                 {
                     answer = await ExchangeAsync(process, request, DocReaderProtocol.MaxAnswerBytes(maxChars)).ConfigureAwait(false);
-                    if (answer == null) process.Kill();   // mehr als eine gültige Antwort: nicht weiter zuhören
+                    if (answer == null) process.Kill();   // kein gültiger Rahmen (abgeschnitten, zu lang): nicht weiter zuhören
                     try { await process.WaitForExitAsync(ct).ConfigureAwait(false); }
                     catch (OperationCanceledException) { }   // schon beendet (Kill oben)
                 }
@@ -137,8 +139,9 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Schickt die Anfrage und liest die Ausgabe bis zu ihrem Ende (Prozess fertig oder beendet). Null, wenn sie länger würde als
-        /// <paramref name="max"/>. Ist der Prozess schon weg, scheitert das Schreiben still – die Ausgabe ist dann leer.
+        /// Schickt die eine Anfrage, schließt die Eingabe (danach beendet sich der Leseprozess nach seiner Antwort) und liest genau einen
+        /// Rahmen (Protokoll v3). Null, wenn keiner vollständig kommt (Absturz, Grenze, Abbruch) oder er länger wäre als <paramref name="max"/>.
+        /// Ist der Prozess schon weg, scheitert das Schreiben still – die Ausgabe ist dann leer.
         /// </summary>
         static async Task<byte[]?> ExchangeAsync(ILimitedProcess process, IReadOnlyList<ReadOnlyMemory<byte>> request, long max)
         {
@@ -149,19 +152,16 @@ namespace Aitri
             }
             catch (IOException) { }
             catch (ObjectDisposedException) { }
-            var answer = new MemoryStream();
-            var buffer = new byte[81920];
+            try { process.Input.Dispose(); }
+            catch (IOException) { }   // schon beendet: die Leitung ist zu
             try
             {
-                int n;
-                while ((n = await process.Output.ReadAsync(buffer).ConfigureAwait(false)) > 0)
-                {
-                    if (answer.Length + n > max) return null;
-                    answer.Write(buffer, 0, n);
-                }
+                return await DocReaderProtocol.ReadFrameAsync(process.Output, max).ConfigureAwait(false);
             }
-            catch (IOException) { }   // Leitung abgerissen: was bis dahin kam, wird geprüft
-            return answer.ToArray();
+            catch (InvalidDataException)
+            {
+                return null;
+            }
         }
     }
 }

@@ -340,7 +340,7 @@ namespace Aitri.Pdf.Tests
             Assert.Equal(2, tesseract.Count);   // Lage, dann Erkennung der gedrehten Seite
             string tessdata = Path.GetRelativePath(work, ToolPaths.TessdataIn(TesseractDir));
             Assert.False(Path.IsPathRooted(tessdata));
-            Assert.All(tesseract, s => Assert.Equal(new ProcessLimits(1L << 30, OcrOptions.DefaultPageTimeout, Sandboxed: true, WorkDir: work), s.Limits));
+            Assert.All(tesseract, s => Assert.Equal(new ProcessLimits(1L << 30, OcrOptions.DefaultPageTimeout, Sandboxed: true, WorkDir: work, LowPriority: true), s.Limits));
             Assert.Equal(TesseractRunner.MemoryLimit, tesseract[0].Limits.MaxMemoryBytes);
             Assert.All(tesseract, s => Assert.True(s.Process.InputClosedBeforeWait, "Eingabe sofort geschlossen"));
             Assert.Equal(new[] { "p0001.png", "p0001", "--psm", "0", "-l", "osd", "--tessdata-dir", tessdata }, tesseract[0].Arguments);

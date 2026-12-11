@@ -1510,3 +1510,6 @@
 1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
 1903	The identifier (“Id”) is missing or invalid.
 1904	The work folder contains a link instead of a file – not read: {0}
+1905	Reading it needs too much memory (over {0}).
+1906	Reading it takes too long (over {0} s).
+1907	The document is password-protected.
