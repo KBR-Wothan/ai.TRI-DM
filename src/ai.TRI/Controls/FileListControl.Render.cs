@@ -220,8 +220,20 @@ namespace Aitri.Controls
             _slots = _columns.Layout(width);
             _slotsWidth = width;
             _slotsColumnsVersion = _columns.Version;
-            _splitExt = _columns.Visible.Contains(FileColumns.Ext);
+            _splitExt = Array.Exists(_slots, s => s.Id == FileColumns.Ext);   // nach den gelegten Spalten: fällt "ext" weg, steht die Endung im Namen
             _layoutVersion++;
+        }
+
+        /// <summary>Die Spalten, wie sie für die jetzige Breite gelegt sind (für Tests).</summary>
+        internal ColumnSlot[] Slots
+        {
+            get { EnsureSlots(Bounds.Width); return _slots; }
+        }
+
+        /// <summary>Ob die Namen ohne Endung gezeichnet werden, weil die Spalte "ext" tatsächlich gelegt ist (für Tests).</summary>
+        internal bool SplitExt
+        {
+            get { EnsureSlots(Bounds.Width); return _splitExt; }
         }
 
         RowLayouts LayoutsFor(FileItem item)
@@ -250,7 +262,7 @@ namespace Aitri.Controls
             for (int c = 0; c < _slots.Length; c++)
             {
                 ColumnSlot slot = _slots[c];
-                string text = FileColumns.CellText(item, slot.Id, _culture, _splitExt);
+                string text = FileColumns.CellText(item, slot.Id, _culture, _splitExt, slot.Compact);
                 if (text.Length == 0)
                 {
                     r.Cells[c] = null;
