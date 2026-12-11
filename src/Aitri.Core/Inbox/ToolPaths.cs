@@ -11,18 +11,18 @@ namespace Aitri
     public static class ToolPaths
     {
         /// <summary>Name der Umgebungsvariable, die den Tesseract-Ordner festlegt.</summary>
-        public const string TesseractDirVariable = "AITRI_TESSERACT_DIR";
+        public const string TesseractDirVariable = @"AITRI_TESSERACT_DIR";
 
         public static string TesseractDir(string exeDir)
         {
             string? overrideDir = Environment.GetEnvironmentVariable(TesseractDirVariable);
             if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir;
-            return Path.Combine(exeDir, "tools", "tesseract");
+            return Path.Combine(exeDir, @"tools", @"tesseract");
         }
 
         public static string TesseractExe(string exeDir) =>
-            Path.Combine(TesseractDir(exeDir), OperatingSystem.IsWindows() ? "tesseract.exe" : "tesseract");
+            Path.Combine(TesseractDir(exeDir), OperatingSystem.IsWindows() ? @"tesseract.exe" : @"tesseract");
 
-        public static string TessdataDir(string exeDir) => Path.Combine(TesseractDir(exeDir), "tessdata");
+        public static string TessdataDir(string exeDir) => Path.Combine(TesseractDir(exeDir), @"tessdata");
     }
 }

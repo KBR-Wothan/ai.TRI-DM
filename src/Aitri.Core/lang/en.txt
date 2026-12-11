@@ -799,7 +799,6 @@
 1145	{0} pages (at most {1})
 1146	JavaScript
 1147	launch action (/Launch)
-1148	automatic action on opening
 1149	embedded file without a name
 1150	embedded file {0} (no readable invoice XML)
 1151	embedded file {0} (invoice XML over {1})
@@ -807,3 +806,6 @@
 1153	without a name
 1154	and {0} more
 1155	{0} embedded files: {1}
+1158	automatic action (/OpenAction or /AA)
+1159	multimedia or 3D content ({0})
+1160	content that cannot be checked ({0})
