@@ -108,7 +108,9 @@ namespace Aitri
         /// <summary>
         /// Arbeitet den Job einmal ab (siehe Klasse). Die Einstellungen werden sofort kopiert: was danach an <paramref name="job"/> oder an der
         /// Job-Datei geändert wird, gilt erst beim nächsten Lauf. Abbruch: <see cref="OperationCanceledException"/> (was erledigt ist, bleibt; das
-        /// Protokoll sagt es; der Zustand bleibt der des letzten ganzen Laufs). Jeder andere Fehler wird zu <see cref="RunOutcome.Failed"/>.
+        /// Protokoll sagt es; der Zustand bleibt der des letzten ganzen Laufs) – außer während des Auffrischens des Archivbestands am Ende (N2):
+        /// dann endet nur das Einlesen, und der Lauf schließt mit Ergebnis, Zustand und Meldung ab. Jeder andere Fehler wird zu
+        /// <see cref="RunOutcome.Failed"/>.
         /// </summary>
         public Task<RunResult> RunAsync(JobDefinition job, RunReason reason, CancellationToken ct)
         {
@@ -277,7 +279,8 @@ namespace Aitri
             CleanTexts(run);
 
             // Archivbestand auffrischen (I4): nur nach Arbeit – etwas abgelegt (dann immer, der neue Beleg soll im Bestand stehen) oder benannt
-            // (lokal immer, dort nur geänderte Ordner; auf einem Netzlaufwerk höchstens stündlich, Konzept 5.3: dort der ganze Baum)
+            // (lokal immer, dort nur geänderte Ordner; auf einem Netzlaufwerk höchstens stündlich, Konzept 5.3: dort der ganze Baum); ein Abbruch
+            // dabei beendet nur das Einlesen, Finish läuft trotzdem (N2)
             if (!walked && (run.AutoFiled > 0 || (named && WalkDue(index, j)))) await RefreshIndexAsync(run, index, ct).ConfigureAwait(false);
             return Finish(run, null, null);
         }
@@ -971,7 +974,9 @@ namespace Aitri
 
         /// <summary>
         /// Liest den Archivbestand nach der Arbeit des Laufs neu ein (aus dem bisherigen Stand <paramref name="previous"/>, lokal nur geänderte
-        /// Ordner) und speichert ihn; scheitert es, steht das im Protokoll – der Lauf benutzt ohnehin den zuletzt fertigen Stand.
+        /// Ordner) und speichert ihn; scheitert es, steht das im Protokoll – der Lauf benutzt ohnehin den zuletzt fertigen Stand. Ein Abbruch
+        /// hier (Infobereich beenden, Abmelden, Strg+C bei <c>--job</c>; N2) beendet nur das Einlesen: nichts wird gespeichert, der bisherige
+        /// Stand bleibt, und der Lauf, der seine Arbeit schon getan hat, schließt mit Zustand und Meldung ab.
         /// </summary>
         async Task RefreshIndexAsync(Run run, ArchiveIndex? previous, CancellationToken ct)
         {
@@ -983,6 +988,11 @@ namespace Aitri
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Log(run.Log, "", StepArchive, L.T("nicht eingelesen"), e.Message, target: Root(run.Job));
+                return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Log(run.Log, "", StepArchive, L.T("nicht eingelesen"), L.T("abgebrochen"), target: Root(run.Job));
                 return;
             }
             SaveIndex(index, run);
