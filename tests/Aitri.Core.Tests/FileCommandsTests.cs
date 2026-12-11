@@ -256,7 +256,8 @@ namespace Aitri.Core.Tests
             var c = Assert.Single(e.Ui.DeleteConfirms);
             Assert.False(c.Permanent);
             Assert.False(c.NoRecycle);
-            Assert.Equal(new DeleteSummary(1, 1, 3), c.Summary);          // nur die gewählten Einträge, Ordner nicht durchgezählt
+            Assert.Equal((1, 1, 3L), (c.Summary.Files, c.Summary.Folders, c.Summary.Bytes));   // nur die gewählten Einträge, Ordner nicht durchgezählt
+            Assert.Equal(new[] { "sub", "a.txt" }, c.Summary.Names);   // in Panelreihenfolge
             Assert.Empty(e.Queue.Jobs);
             Assert.Empty(e.Shell.RecycleCalls);
             Assert.True(File.Exists(e.T.P("L/a.txt")));
@@ -305,7 +306,8 @@ namespace Aitri.Core.Tests
             e.Ui.ConfirmDeleteResult = false;
             Assert.True(await e.Run("file.delete"));
             var c = Assert.Single(e.Ui.DeleteConfirms);
-            Assert.Equal((new DeleteSummary(2, 1, 4), false, true), c);   // vollständig gezählt: a.txt, sub, sub\s.txt
+            Assert.Equal(((2, 1, 4L), false, true), ((c.Summary.Files, c.Summary.Folders, c.Summary.Bytes), c.Permanent, c.NoRecycle));   // vollständig gezählt: a.txt, sub, sub\s.txt
+            Assert.Equal(new[] { "sub", "a.txt" }, c.Summary.Names);   // in Panelreihenfolge   // genannt werden nur die gewählten Einträge
             Assert.Empty(e.Queue.Jobs);
             Assert.True(File.Exists(e.T.P("L/a.txt")));
 
@@ -329,7 +331,8 @@ namespace Aitri.Core.Tests
             Assert.True(await e.Run("file.delete"));
 
             // eine Rückfrage, sie zählt nur, was endgültig gelöscht würde
-            Assert.Equal((new DeleteSummary(1, 1, 1), false, true), Assert.Single(e.Ui.DeleteConfirms));
+            var nb = Assert.Single(e.Ui.DeleteConfirms);
+            Assert.Equal(((1, 1, 1L), false, true), ((nb.Summary.Files, nb.Summary.Folders, nb.Summary.Bytes), nb.Permanent, nb.NoRecycle));
             var jobs = (await e.AllJobsDone()).Cast<DeleteJob>().ToArray();
             Assert.Equal(2, jobs.Length);
             Assert.Equal(new[] { e.T.P("L/a.txt") }, jobs.Single(j => !j.Permanent).Paths);
@@ -348,7 +351,9 @@ namespace Aitri.Core.Tests
 
             e.Ui.ConfirmDeleteResult = false;
             Assert.True(await e.Run("file.deletePermanent"));
-            Assert.Equal((new DeleteSummary(3, 1, 6), true, false), Assert.Single(e.Ui.DeleteConfirms));
+            var pc = Assert.Single(e.Ui.DeleteConfirms);
+            Assert.Equal(((3, 1, 6L), true, false), ((pc.Summary.Files, pc.Summary.Folders, pc.Summary.Bytes), pc.Permanent, pc.NoRecycle));
+            Assert.Equal(3, pc.Summary.Names.Count);
             Assert.Empty(e.Queue.Jobs);
             Assert.True(File.Exists(e.T.P("L/a.txt")));
 

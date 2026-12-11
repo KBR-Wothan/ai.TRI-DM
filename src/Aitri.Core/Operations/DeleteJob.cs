@@ -6,8 +6,11 @@ using System.Threading.Tasks;
 
 namespace Aitri
 {
-    /// <summary>Anzahl Dateien und Ordner und Gesamtgröße der Dateien (für die Rückfrage vor dem Löschen).</summary>
-    public sealed record DeleteSummary(int Files, int Folders, long Bytes);
+    /// <summary>
+    /// Anzahl Dateien und Ordner und Gesamtgröße der Dateien (für die Rückfrage vor dem Löschen) sowie die Namen der ausgewählten Einträge
+    /// (nicht rekursiv; aus der Auswahl, ohne Dateizugriff) – der Dialog nennt, was betroffen ist.
+    /// </summary>
+    public sealed record DeleteSummary(int Files, int Folders, long Bytes, IReadOnlyList<string> Names);
 
     /// <summary>
     /// Löscht Dateien und Ordner.
@@ -96,7 +99,7 @@ namespace Aitri
                     }
                 }
             }
-            return new DeleteSummary(files, folders, bytes);
+            return new DeleteSummary(files, folders, bytes, paths.Select(FsPath.Name).ToList());
         }
 
         protected internal override Task RunAsync(JobContext ctx)

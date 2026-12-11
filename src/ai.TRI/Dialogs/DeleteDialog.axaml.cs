@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Aitri.Controls;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -9,9 +10,10 @@ namespace Aitri.Dialogs
     /// <summary>
     /// Rückfrage vor dem Löschen (<see cref="IUiHost.ConfirmDeleteAsync"/>); liefert true = löschen.
     /// <list type="bullet">
-    /// <item>Papierkorb: „1 Element / {n} Elemente in den Papierkorb verschieben?“, Standard „In den Papierkorb“ (lässt sich zurückholen);
+    /// <item>Oben steht, was betroffen ist (B3): „1 Element: {Name}“ bzw. „{n} markierte Elemente“, darunter die Namen (bis zu fünf) und die Anzahl samt Größe, nie „0 Ordner“.</item>
+    /// <item>Papierkorb: „In den Papierkorb verschieben?“, Standard „In den Papierkorb“ (lässt sich zurückholen);
     /// Kästchen „Nicht mehr fragen“ (<see cref="DontAskAgain"/>).</item>
-    /// <item>Endgültig: „{1 Datei | n Dateien} und {1 Ordner | n Ordner} ({Größe}) endgültig löschen? Das lässt sich nicht rückgängig
+    /// <item>Endgültig: „Endgültig löschen? Das lässt sich nicht rückgängig
     /// machen.“ – Standard und Fokus auf <b>Abbrechen</b>: Enter (mit jeder Umschalttaste) löscht nie, gelöscht wird nur mit „Endgültig
     /// löschen“ (Leertaste auf dem Knopf, Alt+E, Klick).</item>
     /// <item>Ohne Papierkorb (z. B. Netzlaufwerk): dieselbe Zählung, endgültig löschen ja/nein – Standard und Fokus auf <b>Nein</b>; Nein
@@ -44,15 +46,15 @@ namespace Aitri.Dialogs
 
         public DeleteDialog(DeleteSummary s, bool permanent, bool noRecycle) : this()
         {
-            string size = Format.Size(s.Bytes, FileColumns.Culture);
-            string files = Files(s.Files), folders = Folders(s.Folders);
+            bool measured = permanent || noRecycle;   // nur dann sind Ordner samt Inhalt gezählt (sonst nur die gewählten Einträge)
+            AffectedBlock.Text = Affected(s, measured);
             string heading;
-            if (permanent || noRecycle)
+            if (measured)
             {
                 heading = permanent ? L.T("Endgültig löschen") : L.T("Kein Papierkorb");
                 MessageBlock.Text = permanent
-                    ? L.F("{0} und {1} ({2}) endgültig löschen? Das lässt sich nicht rückgängig machen.", files, folders, size)
-                    : L.F("{0} und {1} ({2}) können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.", files, folders, size);
+                    ? L.T("Endgültig löschen? Das lässt sich nicht rückgängig machen.")
+                    : L.T("Diese Einträge können nicht in den Papierkorb (z. B. auf einem Netzlaufwerk). Endgültig löschen? Das lässt sich nicht rückgängig machen. Nein bricht das ganze Löschen ab – dann wird nichts gelöscht, auch nichts in den Papierkorb gelegt.");
                 DeleteButtonCtl.Content = permanent ? L.T("_Endgültig löschen") : L.T("_Ja, endgültig löschen");
                 DeleteButtonCtl.Classes.Add("danger");
                 CancelButtonCtl.Content = permanent ? L.T("Abbrechen") : L.T("_Nein");
@@ -63,8 +65,7 @@ namespace Aitri.Dialogs
             else
             {
                 heading = L.T("In den Papierkorb");
-                int n = s.Files + s.Folders;
-                MessageBlock.Text = n == 1 ? L.T("1 Element in den Papierkorb verschieben?") : L.F("{0} Elemente in den Papierkorb verschieben?", n);
+                MessageBlock.Text = L.T("In den Papierkorb verschieben?");
                 DeleteButtonCtl.Content = L.T("In den _Papierkorb");
                 DeleteButtonCtl.IsDefault = true;
                 CancelButtonCtl.Content = L.T("Abbrechen");
@@ -75,17 +76,29 @@ namespace Aitri.Dialogs
             AutomationProperties.SetName(this, heading);
         }
 
-        /// <summary>„1 Datei“ / „{n} Dateien“ – Einzahl und Mehrzahl als eigene Texte (Ruling R27).</summary>
-        static string Files(int n) => n == 1 ? L.T("1 Datei") : L.F("{0} Dateien", n);
-
-        /// <summary>„1 Ordner“ / „{n} Ordner“ (im Deutschen gleich, im Englischen nicht).</summary>
-        static string Folders(int n) => n == 1 ? L.T("1 Ordner") : L.F("{0} Ordner", n);
+        /// <summary>
+        /// Was betroffen ist (B3), nur aus der Auswahl im Speicher: Kopfzeile „1 Element: {Name}“ bzw. „{n} markierte Elemente“, bei mehreren
+        /// darunter die Namen (<see cref="Format.Names"/>), dann die Anzahl (<see cref="Format.Counts"/>) mit Größe – nie „0 Dateien“. Lange
+        /// Namen erscheinen gekürzt (<see cref="Format.Shorten"/>). Die Größe nur, wenn gezählt wurde oder keine Ordner
+        /// dabei sind (ihr Inhalt ist ungezählt).
+        /// </summary>
+        static string Affected(DeleteSummary s, bool measured)
+        {
+            int n = s.Names.Count > 0 ? s.Names.Count : s.Files + s.Folders;
+            var lines = new List<string> { n == 1 && s.Names.Count == 1 ? L.F("1 Element: {0}", Format.Shorten(s.Names[0])) : L.F("{0} markierte Elemente", n) };
+            if (s.Names.Count > 1) lines.Add(Format.Names(s.Names));
+            string counts = Format.Counts(s.Files, s.Folders);
+            if (counts.Length > 0)
+                lines.Add(measured || s.Folders == 0 ? counts + " (" + Format.Size(s.Bytes, FileColumns.Culture) + ")" : counts);
+            return string.Join("\n", lines);
+        }
 
         /// <summary>„Nicht mehr fragen“ ist angekreuzt (nur beim Papierkorb).</summary>
         public bool DontAskAgain => DontAsk.IsVisible && DontAsk.IsChecked == true;
 
         // für Tests
         internal string MessageText => MessageBlock.Text ?? "";
+        internal string AffectedText => AffectedBlock.Text ?? "";
         internal CheckBox DontAskBox => DontAsk;
         internal Button DeleteButton => DeleteButtonCtl;
         internal Button CancelButton => CancelButtonCtl;

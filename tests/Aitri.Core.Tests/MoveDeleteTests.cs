@@ -680,7 +680,8 @@ namespace Aitri.Core.Tests
             var s = DeleteJob.Measure(TestPlatform.Windows().Fs, [einzeln, d, leer, t.P("fehlt.txt")], Ct);
 
             // Dateien: einzeln, a, b, c; Ordner: D, sub, Link, Leer; Bytes: 3 + 5 + 7 + 11
-            Assert.Equal(new DeleteSummary(4, 4, 26), s);
+            Assert.Equal((4, 4, 26L), (s.Files, s.Folders, s.Bytes));
+            Assert.Equal(new[] { FsPath.Name(einzeln), FsPath.Name(d), "Leer", "fehlt.txt" }, s.Names);   // Namen der gewählten Pfade, auch fehlende
 
             using var cts = new CancellationTokenSource();
             cts.Cancel();

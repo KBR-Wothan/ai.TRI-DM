@@ -130,6 +130,8 @@ namespace Aitri.Core.Tests
                 ["nav.openInLeft"] = "Ctrl+Left",
                 ["nav.openInRight"] = "Ctrl+Right",
                 ["nav.editPath"] = "Ctrl+L",
+                ["nav.copyPath"] = "Ctrl+Shift+C",
+                ["nav.recentFolders"] = "",
                 ["panel.switch"] = "Tab",
                 ["panel.swap"] = "Ctrl+U",
                 ["tab.new"] = "Ctrl+T",
@@ -156,6 +158,7 @@ namespace Aitri.Core.Tests
                 ["app.keymap"] = "",
                 ["app.queue"] = "Ctrl+J",
                 ["app.quit"] = "Alt+F4",
+                ["app.info"] = "",
                 ["history.clear"] = "",
                 ["file.copy"] = "F5",
                 ["file.move"] = "F6",
@@ -176,6 +179,9 @@ namespace Aitri.Core.Tests
                 ["view.fileBuiltin"] = "Shift+F3",
                 ["view.quick"] = "Ctrl+Q",
                 ["edit.file"] = "F4",
+                ["tab.duplicate"] = "",
+                ["tab.closeOthers"] = "",
+                ["app.contextMenu"] = "Apps, Shift+F10",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -459,6 +465,26 @@ namespace Aitri.Core.Tests
             Assert.True(m.IsReachable("app.palette"));
             m.Set("app.palette", Array.Empty<KeyChord>());
             Assert.False(m.IsReachable("app.palette"));
+        }
+
+        /// <summary>
+        /// I1: Angezeigt werden nur Tasten, die beim Drücken auch zum Befehl führen. Legt eine eigene Änderung Strg+Umschalt+C auf einen
+        /// anderen Befehl, hat „Pfad kopieren“ keine wirksame Taste mehr; bei mehreren Tasten bleibt die nicht verdeckte.
+        /// </summary>
+        [Fact]
+        public void KeyMap_Effective_OnlyKeysThatLeadToTheCommand()
+        {
+            var m = KeyMap.FromTemplate("commander");
+            Assert.Equal(new[] { K("Ctrl+Shift+C") }, m.Effective("nav.copyPath"));
+            Assert.Empty(m.Effective("cmdline.run"));
+
+            m.Set("file.copy", new[] { K("F5"), K("Ctrl+Shift+C") });
+            Assert.Empty(m.Effective("nav.copyPath"));
+            Assert.Equal(new[] { K("Ctrl+Shift+C") }, m.For("nav.copyPath"));        // die Belegung selbst bleibt (die Tastenbelegung zeigt den Konflikt)
+            Assert.Equal(new[] { K("F5"), K("Ctrl+Shift+C") }, m.Effective("file.copy"));
+
+            m.Set("nav.refresh", new[] { K("Insert") });                              // verdeckt die erste Taste von „Markieren“
+            Assert.Equal(new[] { K("Space") }, m.Effective("sel.toggle"));
         }
 
         [Fact]
