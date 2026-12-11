@@ -73,8 +73,9 @@ namespace Aitri
             ReadOnlyMemory<byte>? pdf = await ReadAsync(path, entry.Size, limit, ct).ConfigureAwait(false);
             if (pdf == null) return TooLarge(limit + 1, limit);   // beim Lesen über die Grenze gewachsen
 
+            // startet der Hilfsprozess nicht oder ist er unvollständig, ist nicht die Datei schuld: PdfToolsUnavailableException (eine FsException)
             Run run = await RunAsync(PdfToolProtocol.InspectRequest(pdf.Value, maxPages), PdfToolProtocol.MaxAnswerBytes, null, InspectTimeLimit, ct,
-                e => new FsException(FsError.Other, path, L.F("Das Programm zur PDF-Prüfung ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message)))
+                e => new PdfToolsUnavailableException(path, L.F("Das Programm zur PDF-Prüfung ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message)))
                 .ConfigureAwait(false);
             if (run.Answer != null)
             {
@@ -88,7 +89,7 @@ namespace Aitri
                 }
                 catch (PdfToolUnavailableException e)
                 {
-                    throw new FsException(FsError.Other, path, L.F("Das Programm zur PDF-Prüfung ({0}) ist unvollständig: {1} fehlt.",
+                    throw new PdfToolsUnavailableException(path, L.F("Das Programm zur PDF-Prüfung ({0}) ist unvollständig: {1} fehlt.",
                         ProgramName, PdfInspection.Shown(e.Message)));
                 }
                 catch (InvalidDataException) { }   // unvollständig: Absturz, Grenze oder unpassende Antwort
@@ -164,7 +165,8 @@ namespace Aitri
         {
             Validate(o);
             ct.ThrowIfCancellationRequested();
-            if (ProgramMissing() is { } noProgram) throw new OcrException(noProgram);
+            // fehlende, nicht startbare oder unvollständige Werkzeuge: PdfToolsUnavailableException, nie OcrException (kein Fehlversuch der Datei)
+            if (ProgramMissing() is { } noProgram) throw new PdfToolsUnavailableException(program, noProgram);
             ReadOnlyMemory<byte> data = await ReadSourceAsync(source, ct).ConfigureAwait(false);
             string work = CreateWorkDir();
             bool targetCreated = false, done = false;
@@ -177,10 +179,11 @@ namespace Aitri
                 bool keep = check.Signed || check.EInvoiceXml != null;
                 PdfToolProtocol.PageImages images = keep || (check.TextOnEveryPage && o.SkipIfText) ? PdfToolProtocol.PageImages.None
                     : o.SkipIfText ? PdfToolProtocol.PageImages.WithoutText : PdfToolProtocol.PageImages.All;
+                // Tesseract fehlt, Sprachdaten der eingestellten Sprachen fehlen, Pfad nicht darstellbar: wie Unavailable()
                 if (images != PdfToolProtocol.PageImages.None
                     && (TesseractMissing(o.Languages.Split('+').Concat(o.AutoRotate ? new[] { @"osd" } : Array.Empty<string>())) ?? TessdataProblem(work))
                     is { } noTesseract)
-                    throw new OcrException(noTesseract);
+                    throw new PdfToolsUnavailableException(ToolPaths.TesseractExeIn(TesseractDir), noTesseract);
                 IReadOnlyList<PdfToolProtocol.PreparedPage> pages = await PrepareAsync(work, check.Pages, o.Dpi, images, ct).ConfigureAwait(false);
                 List<int> rendered = Enumerable.Range(0, pages.Count).Where(k => pages[k].Dpi > 0).ToList();
                 if (rendered.Count == 0)
@@ -278,18 +281,22 @@ namespace Aitri
             return new OcrResult(Join(texts), true, rotated, blank, rightsProtected, false);
         }
 
-        /// <summary>Ein Lauf von Tesseract für Seite <paramref name="page"/> (ab 0); Speicher- oder Zeitgrenze → <see cref="OcrException"/>.</summary>
+        /// <summary>
+        /// Ein Lauf von Tesseract für Seite <paramref name="page"/> (ab 0); Speicher- oder Zeitgrenze → <see cref="OcrException"/>. Startet
+        /// Tesseract gar nicht (gesperrt, beschädigt): <see cref="PdfToolsUnavailableException"/> – die Datei ist nicht schuld.
+        /// </summary>
         static async Task<TesseractRunner.Outcome> TesseractAsync(TesseractRunner tesseract, IReadOnlyList<string> arguments, int page, TimeSpan timeLimit,
             CancellationToken ct)
         {
             TesseractRunner.Outcome r;
             try
             {
-                r = await tesseract.RunAsync(arguments, timeLimit, ct).ConfigureAwait(false);
+                r = await tesseract.RunAsync(arguments, timeLimit, ct).ConfigureAwait(false);   // wirft nur beim Start
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                throw new OcrException(L.F("Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: {0}", e.Message));
+                throw new PdfToolsUnavailableException(tesseract.Program,
+                    L.F("Das Programm zur Texterkennung (Tesseract) lässt sich nicht starten: {0}", e.Message));
             }
             if (r.MemoryLimitHit)
                 throw new OcrException(OcrAborted(L.F("Tesseract braucht für Seite {0} zu viel Speicher (über {1})", page + 1,
@@ -348,18 +355,20 @@ namespace Aitri
 
         Task<T> OcrHelperAsync<T>(IReadOnlyList<ReadOnlyMemory<byte>> request, int maxAnswer, string? workDir, TimeSpan timeLimit, Func<byte[], T> read,
             CancellationToken ct)
-            => HelperAsync(request, maxAnswer, workDir, timeLimit, read, message => new OcrException(message), OcrAborted, ct);
+            => HelperAsync(request, maxAnswer, workDir, timeLimit, read, program, message => new OcrException(message), OcrAborted, ct);
 
         /// <summary>
         /// Ein Auftrag an den Hilfsprozess (Arbeitsverzeichnis <paramref name="workDir"/>, falls er dort arbeitet) und seine ausgewertete
-        /// Antwort (<paramref name="read"/>). Lässt er sich nicht starten, fehlt ihm etwas, scheitert er oder antwortet er nicht gültig
-        /// (Absturz, Speicher- oder Zeitgrenze): <paramref name="fail"/> mit der Meldung.
+        /// Antwort (<paramref name="read"/>). Lässt er sich nicht starten oder fehlt ihm etwas: <see cref="PdfToolsUnavailableException"/>
+        /// (Pfad <paramref name="subject"/>) – das liegt nicht an der Datei. Scheitert er oder antwortet er nicht gültig (Absturz, Speicher- oder
+        /// Zeitgrenze): <paramref name="fail"/> mit der Meldung.
         /// </summary>
         async Task<T> HelperAsync<T>(IReadOnlyList<ReadOnlyMemory<byte>> request, int maxAnswer, string? workDir, TimeSpan timeLimit, Func<byte[], T> read,
-            Func<string, Exception> fail, Func<string, string> aborted, CancellationToken ct)
+            string subject, Func<string, Exception> fail, Func<string, string> aborted, CancellationToken ct)
         {
             Run run = await RunAsync(request, maxAnswer, workDir, timeLimit, ct,
-                e => fail(L.F("Das PDF-Hilfsprogramm ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message))).ConfigureAwait(false);
+                e => new PdfToolsUnavailableException(subject, L.F("Das PDF-Hilfsprogramm ({0}) lässt sich nicht starten: {1}", ProgramName, e.Message)))
+                .ConfigureAwait(false);
             if (run.Answer != null)
             {
                 try
@@ -368,7 +377,8 @@ namespace Aitri
                 }
                 catch (PdfToolUnavailableException e)
                 {
-                    throw fail(L.F("Das PDF-Hilfsprogramm ({0}) ist unvollständig: {1} fehlt.", ProgramName, PdfInspection.Shown(e.Message)));
+                    throw new PdfToolsUnavailableException(subject,
+                        L.F("Das PDF-Hilfsprogramm ({0}) ist unvollständig: {1} fehlt.", ProgramName, PdfInspection.Shown(e.Message)));
                 }
                 catch (PdfToolFailedException e) when (e.Message == nameof(OutOfMemoryException))
                 {
@@ -450,9 +460,16 @@ namespace Aitri
 
         /// <summary>
         /// Ein neuer, leerer Arbeitsordner vom Launcher (dort dürfen die abgeschotteten Hilfsprozesse schreiben); scheitert das:
-        /// <see cref="FsException"/>.
+        /// <see cref="PdfToolsUnavailableException"/> mit derselben Meldung wie <see cref="Unavailable"/> – die Datei ist nicht schuld.
         /// </summary>
-        string CreateWorkDir() => launcher.CreateWorkDir();
+        string CreateWorkDir()
+        {
+            try { return launcher.CreateWorkDir(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new PdfToolsUnavailableException(program, L.F("Die Texterkennung kann keinen Arbeitsordner anlegen: {0}", e.Message));
+            }
+        }
 
         static async Task WriteWorkFileAsync(string path, ReadOnlyMemory<byte> data, CancellationToken ct)
         {
@@ -542,7 +559,7 @@ namespace Aitri
             ReadOnlyMemory<byte> pdf = await ReadAsync(path, entry.Size, limit, ct).ConfigureAwait(false)
                 ?? throw new FsException(FsError.Other, path, SizeOver(limit + 1, limit));
             return await HelperAsync(PdfToolProtocol.ImagesRequest(pdf, pages, dpi, maxSide), PdfToolProtocol.MaxImagesAnswerBytes(pages), null, StepTime(pages, 10),
-                data => PdfToolProtocol.ReadImagesAnswer(data, pages), message => new FsException(FsError.Other, path, message),
+                data => PdfToolProtocol.ReadImagesAnswer(data, pages), path, message => new FsException(FsError.Other, path, message),
                 reason => L.F("Seitenbilder abgebrochen: {0}", reason), ct).ConfigureAwait(false);
         }
 

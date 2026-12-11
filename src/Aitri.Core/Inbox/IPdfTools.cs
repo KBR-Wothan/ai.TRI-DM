@@ -43,8 +43,20 @@ namespace Aitri
     /// </summary>
     public sealed record OcrResult(string Text, bool OcrDone, IReadOnlyList<int> RotatedPages, IReadOnlyList<int> BlankPages, bool RightsRemoved, bool LeftUnchanged);
 
-    /// <summary>Die Texterkennung ist fehlgeschlagen (Werkzeug fehlt, Absturz, Grenze, unbrauchbare Antwort); die Meldung ist übersetzt.</summary>
+    /// <summary>
+    /// Die Texterkennung dieser Datei ist fehlgeschlagen (Absturz, Speicher- oder Zeitgrenze, unbrauchbare Antwort); die Meldung ist übersetzt.
+    /// Zählt als Fehlversuch der Datei. Fehlende oder nicht startbare Werkzeuge sind <see cref="PdfToolsUnavailableException"/>.
+    /// </summary>
     public sealed class OcrException(string message) : Exception(message);
+
+    /// <summary>
+    /// Die Werkzeuge der PDF-Arbeit sind nicht verfügbar: das PDF-Hilfsprogramm oder Tesseract fehlt, lässt sich nicht starten (z. B. von
+    /// AppLocker/WDAC gesperrt) oder ist unvollständig, Sprachdaten fehlen, der Pfad dorthin ist nicht darstellbar, es gibt keinen
+    /// Arbeitsordner. Die Datei ist nicht schuld: wie bei <see cref="IPdfTools.Unavailable"/> bleibt sie liegen, kein Fehlversuch wird
+    /// gezählt. <see cref="Exception.Message"/> ist übersetzt und für den Nutzer; <see cref="FsException.Path"/> ist die betroffene Datei
+    /// bzw. das Programm, das nicht startet.
+    /// </summary>
+    public sealed class PdfToolsUnavailableException(string path, string message) : FsException(FsError.Other, path, message);
 
     /// <summary>
     /// PDF-Arbeit des Belegeingangs. Die PDF selbst liest nie der Prozess von ai.TRI, sondern ein begrenzter Hilfsprozess (siehe
@@ -56,8 +68,9 @@ namespace Aitri
         /// Prüft die PDF <paramref name="path"/>: Endung, Größe (über <paramref name="maxBytes"/> → <see cref="PdfVerdict.TooLarge"/>, ohne
         /// zu lesen), Signatur, Öffnen, Seitenzahl (über <paramref name="maxPages"/> → <see cref="PdfVerdict.TooLarge"/>), Darstellbarkeit
         /// jeder Seite und aktive Inhalte. Bricht die Prüfung im Hilfsprozess ab (Absturz, Speicher- oder Zeitgrenze), ist das Ergebnis
-        /// <see cref="PdfVerdict.Damaged"/>. Lässt sich die Datei nicht lesen oder der Hilfsprozess gar nicht starten:
-        /// <see cref="FsException"/> (die Datei bleibt liegen). Abbruch über <paramref name="ct"/>: <see cref="System.OperationCanceledException"/>.
+        /// <see cref="PdfVerdict.Damaged"/>. Lässt sich die Datei nicht lesen: <see cref="FsException"/>; startet der Hilfsprozess gar nicht
+        /// oder ist er unvollständig: <see cref="PdfToolsUnavailableException"/> (in beiden Fällen bleibt die Datei liegen). Abbruch über
+        /// <paramref name="ct"/>: <see cref="System.OperationCanceledException"/>.
         /// </summary>
         Task<PdfCheck> InspectAsync(string path, long maxBytes, int maxPages, CancellationToken ct);
 
@@ -65,9 +78,11 @@ namespace Aitri
         /// Schreibt <paramref name="source"/> durchsuchbar nach <paramref name="target"/> (neue Datei; <paramref name="source"/> bleibt
         /// unverändert): Seiten ohne Text werden erkannt, eine unsichtbare Textebene über die unveränderten Seiten gelegt (Konzept 5.4).
         /// Signierte PDFs und E-Rechnungen werden nie neu geschrieben, sondern Byte für Byte kopiert, ebenso PDFs mit Text auf jeder Seite
-        /// ohne Rechteschutz (bei <see cref="OcrOptions.SkipIfText"/>). Fehler der Texterkennung: <see cref="OcrException"/>; Fehler beim
-        /// Lesen der Quelle oder Schreiben des Ziels: <see cref="FsException"/>; Abbruch: <see cref="OperationCanceledException"/>. In jedem
-        /// Fehlerfall gibt es kein Ziel.
+        /// ohne Rechteschutz (bei <see cref="OcrOptions.SkipIfText"/>). Fehler der Texterkennung an dieser Datei: <see cref="OcrException"/>;
+        /// Werkzeuge nicht verfügbar (PDF-Hilfsprogramm oder Tesseract fehlt, startet nicht oder ist unvollständig, Sprachdaten der
+        /// <see cref="OcrOptions.Languages"/> fehlen, Pfad nicht darstellbar, kein Arbeitsordner): <see cref="PdfToolsUnavailableException"/>
+        /// – nie <see cref="OcrException"/>, denn die Datei ist nicht schuld; Fehler beim Lesen der Quelle oder Schreiben des Ziels:
+        /// <see cref="FsException"/>; Abbruch: <see cref="OperationCanceledException"/>. In jedem Fehlerfall gibt es kein Ziel.
         /// </summary>
         Task<OcrResult> MakeSearchableAsync(string source, string target, OcrOptions o, CancellationToken ct);
 

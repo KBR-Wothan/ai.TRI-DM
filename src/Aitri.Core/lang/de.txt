@@ -1239,8 +1239,6 @@
 1267	shlwapi.dll
 1268	Abschottung nicht möglich ({0})
 1269	Der Job hat keinen Eingangsordner.
-1270	nicht gelesen
-1271	Der Eingang ist zugleich als Transfer-, Fehler- oder Originale-Ordner eingestellt.
 1272	nicht lesbar
 1273	Die Datei hat sich während der Wartezeit geändert (wird noch geschrieben).
 1274	Die Datei ist noch in Benutzung (wird noch geschrieben).
@@ -1294,3 +1292,17 @@
 1322	Datei
 1323	wartet
 1324	Die beschädigte Datei {0} ließ sich nicht sichern.
+1325	Lauf abgebrochen
+1326	der Eingang
+1327	der bisherige Eingang
+1328	der Transferordner
+1329	der bisherige Transferordner
+1330	der Fehlerordner
+1331	der bisherige Fehlerordner
+1332	der Ordner der Originale
+1333	der bisherige Ordner der Originale
+1334	Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}). Der Lauf hat nichts angefasst.
+1335	Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}). Der Lauf hat nichts angefasst.
+1336	Liegezeiten nicht gespeichert
+1337	beide Exemplare bleiben
+1338	Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.
