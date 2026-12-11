@@ -66,5 +66,22 @@ namespace Aitri.Core.Tests
             v.SetCriteria(c);
             Assert.Equal("*.pdf · 1 von 2 sichtbar", FilterLine.Text(v, De));
         }
+
+        /// <summary>Die Oberfläche zeigt Filter und Zahlen getrennt (nur der Filter wird gekürzt).</summary>
+        [Fact]
+        public void FilterLine_Parts_FilterAndCountSeparate()
+        {
+            L.Init("de");
+            var v = Make(Enumerable.Range(0, 12_000).Select(i => F("datei" + i)).ToArray());
+            Assert.Null(FilterLine.Parts(v, De));
+            v.SetFilter("datei1");
+            var parts = FilterLine.Parts(v, De);
+            Assert.NotNull(parts);
+            Assert.Equal("datei1", parts!.Value.Filter);
+            Assert.Equal(v.ShownCount.ToString("N0", De) + " von 12.000 sichtbar", parts.Value.Count);
+            L.Init("en");
+            Assert.Equal(v.ShownCount.ToString("N0", De) + " of 12.000 visible", FilterLine.Parts(v, De)!.Value.Count);
+            L.Init("de");
+        }
     }
 }

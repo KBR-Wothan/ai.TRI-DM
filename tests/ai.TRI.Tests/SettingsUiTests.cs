@@ -177,7 +177,7 @@ namespace Aitri.Tests
             Press(w, Key.Space, PhysicalKey.Space);
             Pump.Until(() => rt.Services.Settings.ShowHidden);
 
-            // Tab-Reihenfolge wie gezeigt: Suchfeld, die drei Knöpfe von „Bedienung“, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
+            // Tab-Reihenfolge wie gezeigt: Suchfeld, die drei Knöpfe von „Anpassen“, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
             s.SearchBox.Text = "";
             s.SearchBox.Focus(NavigationMethod.Tab);
             foreach (Button hub in new[] { s.KeyMapButton, s.ColumnsButton, s.FavoritesButton })
@@ -259,6 +259,9 @@ namespace Aitri.Tests
                 }
                 Assert.True(keys.Count >= 15, $"{lang}: zu wenige Zugriffstasten gefunden ({keys.Count})");
                 Assert.Contains(keys, k => k.Text == L.T("_Markierung"));
+                // jeder Knopf hat eine (auch „Anbieter entfernen“ und „Schließen“)
+                foreach (Button b in s.GetLogicalDescendants().OfType<Button>())
+                    Assert.True((b.Content as string ?? "").Contains('_'), $"{lang}: {b.Name} „{b.Content}“ ohne Zugriffstaste");
                 foreach (var g in keys.GroupBy(k => k.Key).Where(g => g.Count() > 1))
                     Assert.Fail($"{lang}: Zugriffstaste „{g.Key}“ doppelt: {string.Join(" | ", g.Select(k => k.Text))}");
             }
@@ -352,7 +355,7 @@ namespace Aitri.Tests
             // die offene Überlagerung selbst: Überschriften, Auswahllisten, Knöpfe, Suchfeld
             Assert.Equal("Appearance", s.GroupHeader("appearance"));
             Assert.Equal("Dark", s.ThemeItems[2]);
-            Assert.Equal("Close", s.CloseButton.Content);
+            Assert.Equal("_Close", s.CloseButton.Content);
             Assert.Equal("Search settings …", s.SearchBox.PlaceholderText);
             Assert.Same(s, Overlays(w).Current);
             // das Fenster dahinter: F-Tasten-Leiste, Statuszeile, Spaltenkopf, Pfadleiste, Bedienhilfen

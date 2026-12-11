@@ -410,7 +410,8 @@ namespace Aitri.Tests
 
             w.KeyTextInput("b");
             Pump.Until(() => filter.Text != null);
-            Assert.Equal(L.F("{0} · {1} von {2} sichtbar", "b", 1, 2), filter.Text);
+            Assert.Equal("b", filter.Text);
+            Assert.Equal(L.F("{0} von {1} sichtbar", 1, 2), PanelOf(w, "LeftPanel").FindControl<TextBlock>("FilterCount")!.Text);
             w.Close();
         }
 

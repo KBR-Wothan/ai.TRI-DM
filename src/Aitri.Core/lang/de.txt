@@ -770,7 +770,6 @@
 798	Betrachter je Dateityp (F3)
 799	Betrachter _hinzufügen
 800	Editoren je Dateityp (F4)
-801	_Editor hinzufügen
 802	Endungen durch ; getrennt (z. B. jpg;png). In den Argumenten steht %1 für die Datei; fehlt es, wird sie angehängt. Ohne passende Regel: eingebauter Betrachter bzw. Bearbeiten mit dem Programm des Systems.
 803	Dateiinhalt
 804	_Suchen:
@@ -882,13 +881,11 @@
 916	Schlüssel _entfernen
 917	_Verbindung testen
 918	Der Schlüssel wird nur geschützt für diesen Benutzer gespeichert und nie wieder angezeigt. Leer lassen: der gespeicherte bleibt.
-919	Übernehmen
 920	KI
 921	Der Einstellungsort ist nicht beschreibbar: die KI-Einstellungen lassen sich nur ansehen, Schlüssel werden nicht gespeichert.
 922	Noch kein Anbieter eingerichtet – ohne Anbieter bleiben alle KI-Funktionen ausgeblendet.
 923	Anbieter h_inzufügen …
 924	Anbieter _bearbeiten …
-925	Anbieter entfernen
 926	Funktionen mit KI: Anbieter, Modell, jedes Mal fragen
 927	Monats_limit (USD)
 928	kein Limit
@@ -1158,7 +1155,6 @@
 1198	Menu
 1199	Der Eintrag ist nicht mehr da.
 1200	Der Tab ist nicht mehr aktiv.
-1201	{0} · {1} von {2} sichtbar
 1202	Filter aufheben (Esc)
 1203	mark
 1204	Akzentfarbe mit Häkchen
@@ -1198,3 +1194,9 @@
 1238	Kein Eintrag passt zum Filter – Esc hebt ihn auf.
 1239	Noch keine Ordner besucht. Hier erscheinen zuletzt besuchte Ordner und Favoriten (Favoriten bearbeiten: {0}).
 1240	Noch keine Ordner besucht. Hier erscheinen zuletzt besuchte Ordner und Favoriten.
+1241	{0} von {1} sichtbar
+1242	_Übernehmen
+1243	Anpassen
+1244	E_ditor hinzufügen
+1245	Anbieter _entfernen
+1246	S_chließen

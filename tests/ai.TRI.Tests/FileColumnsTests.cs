@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Aitri.Controls;
+using Avalonia.Headless.XUnit;
 using Xunit;
 
 namespace Aitri.Tests
@@ -47,6 +48,26 @@ namespace Aitri.Tests
             Assert.True(Of(s, "size").Compact);
             Assert.Equal(76, Of(s, "modified").Width);
             Assert.True(Of(s, "modified").Compact);
+        }
+
+        /// <summary>
+        /// Schmale Stufe: an den Kanten von Größe und Datum (feste schmale Breite) gibt es keinen Ziehgriff – ein Ziehen hätte keine sichtbare
+        /// Wirkung; die Endung (nicht schmal) lässt sich weiter ziehen. Bei breitem Fenster sind alle Kanten ziehbar.
+        /// </summary>
+        [AvaloniaFact]   // ColumnHeader legt beim ersten Zugriff seinen Mauszeiger an: braucht die Testanwendung
+        public void EdgeAt_CompactSlots_NoGrip()
+        {
+            // 400: name 0–182, ext 182–246, size 246–310 (schmal), modified 310–386 (schmal)
+            ColumnSlot[] s = Cols("name", "ext", "size", "modified").Layout(400);
+            Assert.Equal(0, ColumnHeader.EdgeAt(182, s));       // Name|Endung: ändert die Endung
+            Assert.Equal(-1, ColumnHeader.EdgeAt(246, s));      // Endung|Größe: ändert die schmale Größe
+            Assert.Equal(-1, ColumnHeader.EdgeAt(248, s));      // auch innerhalb des Griffbereichs
+            Assert.Equal(-1, ColumnHeader.EdgeAt(310, s));      // Größe|Geändert: ändert das schmale Datum
+
+            ColumnSlot[] wide = Cols("name", "ext", "size", "modified").Layout(1000);
+            Assert.All(wide, x => Assert.False(x.Compact));
+            for (int i = 0; i < wide.Length - 1; i++)
+                Assert.Equal(i, ColumnHeader.EdgeAt(wide[i].X + wide[i].Width, wide));
         }
 
         [Fact]

@@ -174,6 +174,7 @@ namespace Aitri.Views
             }
             List.InvalidateTexts();
             Header.InvalidateTexts();
+            FilterBar.Height = List.RowHeight;   // auch eine gerade sichtbare Filterzeile folgt Schriftgröße und kompakten Zeilen
         }
 
         /// <summary>Sprache umgeschaltet: was Pfadleiste und Statuszeile selbst gesetzt haben, neu (den Rest zeigt <see cref="Show"/>).</summary>
@@ -280,13 +281,17 @@ namespace Aitri.Views
             List.EmptyHint = EmptyHint.ForList(_tab.View, loading, KeyOf?.Invoke("file.mkdir"), KeyOf?.Invoke("view.hidden"));
         }
 
-        /// <summary>Filterzeile über dem Spaltenkopf: nur solange der Tab einen Filter hat (jeder Tab hat seinen eigenen).</summary>
+        /// <summary>
+        /// Filterzeile über dem Spaltenkopf: nur solange der Tab einen Filter hat (jeder Tab hat seinen eigenen). Links der Filter (gekürzt,
+        /// wenn der Platz nicht reicht), rechts „x von y sichtbar“ ungekürzt.
+        /// </summary>
         void UpdateFilterLine()
         {
-            string? text = _tab == null ? null : FilterLine.Text(_tab.View, FileColumns.Culture);
-            FilterBar.IsVisible = text != null;
-            FilterLabel.Text = text;
-            if (text != null) FilterBar.Height = List.RowHeight;
+            var parts = _tab == null ? null : FilterLine.Parts(_tab.View, FileColumns.Culture);
+            FilterBar.IsVisible = parts != null;
+            FilterLabel.Text = parts?.Filter;
+            FilterCount.Text = parts?.Count;
+            if (parts != null) FilterBar.Height = List.RowHeight;
         }
 
         /// <summary>× der Filterzeile: Text- und Kriterienfilter aufheben; der Fokus bleibt in der Liste.</summary>

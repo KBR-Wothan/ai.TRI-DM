@@ -296,7 +296,7 @@
 558	Th_eme
 559	List _font
 560	List font si_ze
-561	Compact _rows
+561	Compact ro_ws
 562	Language
 563	Interface _language
 564	Show _hidden files
@@ -465,7 +465,6 @@
 798	Viewers per file type (F3)
 799	Add _viewer
 800	Editors per file type (F4)
-801	Add e_ditor
 802	Separate extensions with ; (e.g. jpg;png). In the arguments, %1 stands for the file; without %1 the file is appended. Without a matching rule: built-in viewer, or editing with the system's program.
 803	File content
 804	_Find:
@@ -575,13 +574,11 @@
 916	_Remove key
 917	Test _connection
 918	The key is stored only in protected form for this user and is never shown again. Leave empty to keep the stored one.
-919	Apply
 920	AI
 921	The settings folder is not writable: the AI settings can only be viewed, and keys are not saved.
 922	No provider set up yet – without a provider, all AI functions stay hidden.
 923	Add _provider …
 924	Ed_it provider …
-925	Remove provider
 926	Functions with AI: provider, model, ask every time
 927	_Monthly limit (USD)
 928	no limit
@@ -825,7 +822,6 @@
 1197	Menu key
 1199	The entry is no longer there.
 1200	The tab is no longer active.
-1201	{0} · {1} of {2} visible
 1202	Clear filter (Esc)
 1204	Accent colour with check mark
 1205	Red with check mark
@@ -847,7 +843,7 @@
 1222	_OK
 1227	No favorites yet. “Add current folder” adds the current folder.
 1228	Key _bindings …
-1229	_Columns …
+1229	Col_umns …
 1230	Fav_orites …
 1231	Keep _attributes
 1232	Move _up
@@ -859,3 +855,9 @@
 1238	No entry matches the filter – Esc clears it.
 1239	No folders visited yet. Recently visited folders and favorites appear here (edit favorites: {0}).
 1240	No folders visited yet. Recently visited folders and favorites appear here.
+1241	{0} of {1} visible
+1242	_Apply
+1243	Customize
+1244	Add e_ditor
+1245	_Remove provider
+1246	_Close
