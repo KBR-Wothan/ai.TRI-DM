@@ -582,7 +582,8 @@ namespace Aitri.Tests
             Assert.Equal(a, ToolTip.GetTip(strip.Items[0]));
 
             // Klick wechselt, mittlere Taste schließt
-            Click(w, At(strip.Items[0], CenterOf(strip.Items[0]), w));
+            var title0 = (Control)((StackPanel)strip.Items[0].Child!).Children[0];   // der Titel; rechts daneben liegt das ×
+            Click(w, At(title0, CenterOf(title0), w));
             Pump.Until(() => rt.Ws.Left.ActiveIndex == 0 && strip.Items[0].Classes.Contains("active"));
             Click(w, At(strip.Items[1], CenterOf(strip.Items[1]), w), MouseButton.Middle);
             Pump.Until(() => rt.Ws.Left.Tabs.Count == 1 && strip.Items.Count == 1);

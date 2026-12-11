@@ -39,6 +39,42 @@ namespace Aitri
             // wird beim Eintreffen; die Prüfung läuft als eigener Auftrag erst, wenn die Taste bzw. der Klick ganz verarbeitet ist.
             AddHandler(KeyDownEvent, (_, _) => ScheduleBarRefresh(), RoutingStrategies.Tunnel, handledEventsToo: true);
             AddHandler(PointerReleasedEvent, (_, _) => ScheduleBarRefresh(), RoutingStrategies.Tunnel, handledEventsToo: true);
+            // Zurück/Vor-Tasten der Maus: auch dort, wo die Liste Klicks selbst behandelt
+            AddHandler(PointerPressedEvent, OnMouseNavButton, RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
+
+        const string BackCommand = "nav.back", ForwardCommand = "nav.forward";
+
+        /// <summary>
+        /// Zurück-/Vor-Taste der Maus (XButton1/XButton2): nav.back bzw. nav.forward auf dem Panel unter dem Mauszeiger; liegt er über dem
+        /// anderen Panel, wird dieses zuerst aktiv (wie ein Linksklick). Ohne Verlauf meldet der Befehl den Grund wie bei der Taste. Solange
+        /// eine Überlagerung offen ist, tut die Taste nichts und wird verschluckt (auch ein Klick auf eine Zeile der Palette bliebe sonst wirksam);
+        /// bei der Bearbeitung einer Pfadleiste tut sie nichts, das Ereignis bleibt unbehandelt (die Liste ignoriert diese Tasten, nimmt also
+        /// nicht den Fokus). Auf dem Mac gibt es die Tasten nicht – nur Zusatz.
+        /// </summary>
+        void OnMouseNavButton(object? sender, PointerPressedEventArgs e)
+        {
+            PointerPointProperties p = e.GetCurrentPoint(this).Properties;
+            string? command = p.IsXButton1Pressed ? BackCommand : p.IsXButton2Pressed ? ForwardCommand : null;
+            if (command == null || _router == null) return;
+            if (Overlays.Current != null)
+            {
+                e.Handled = true;   // der Überlagerung gehört alles: weder die Liste noch eine Zeile oder der Hintergrund der Überlagerung sehen die Taste
+                return;
+            }
+            if (LeftPanel.IsPathEditing || RightPanel.IsPathEditing) return;
+            FilePanel? under = PanelUnder(e);
+            e.Handled = true;
+            under?.FocusList();   // macht das Panel aktiv, wenn es das nicht schon ist
+            _router.Execute(command);
+        }
+
+        /// <summary>Das Panel unter dem Mauszeiger; null, wenn er über keinem liegt (dann gilt das aktive).</summary>
+        FilePanel? PanelUnder(PointerEventArgs e)
+        {
+            foreach (FilePanel panel in new[] { LeftPanel, RightPanel })
+                if (new Rect(panel.Bounds.Size).Contains(e.GetPosition(panel))) return panel;
+            return null;
         }
 
         /// <summary>

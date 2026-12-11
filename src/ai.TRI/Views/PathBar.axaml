@@ -4,7 +4,7 @@
              xmlns:views="using:Aitri.Views"
              x:Class="Aitri.Views.PathBar">
   <UserControl.Styles>
-    <Style Selector="Button.segment, Button.drop">
+    <Style Selector="Button.segment, Button.drop, Button.nav">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="MinHeight" Value="0" />
@@ -18,6 +18,16 @@
       <Setter Property="Padding" Value="2,2,4,2" />
       <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
     </Style>
+    <!-- ◀ ▶ ↑ vor der Pfadleiste: je 24 px breit -->
+    <Style Selector="Button.nav">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+    </Style>
+    <Style Selector="Button.nav:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
     <Style Selector="Border.completion">
       <Setter Property="Padding" Value="8,2" />
       <Setter Property="Background" Value="Transparent" />
@@ -29,15 +39,21 @@
       <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
     </Style>
   </UserControl.Styles>
-  <Grid Margin="4,2,4,2" MinHeight="26" ColumnDefinitions="*,Auto">
+  <Grid Margin="4,2,4,2" MinHeight="26" ColumnDefinitions="Auto,*,Auto">
+    <!-- Zurück, Vor, übergeordneter Ordner (wie die Befehle nav.back, nav.forward, nav.parent); bleiben auch bei der Eingabe sichtbar -->
+    <StackPanel Orientation="Horizontal" Margin="0,0,2,0">
+      <Button x:Name="NavBack" Classes="nav" Content="◀" Focusable="False" />
+      <Button x:Name="NavForward" Classes="nav" Content="▶" Focusable="False" />
+      <Button x:Name="NavUp" Classes="nav" Content="↑" Focusable="False" />
+    </StackPanel>
     <!-- Segmente: Klick wechselt dorthin, ▾ zeigt die Geschwisterordner; zu lange Pfade bleiben rechts sichtbar -->
-    <views:TailPanel x:Name="Segments" ClipToBounds="True" Background="Transparent">
+    <views:TailPanel x:Name="Segments" Grid.Column="1" ClipToBounds="True" Background="Transparent">
       <StackPanel x:Name="SegmentHost" Orientation="Horizontal" />
     </views:TailPanel>
     <!-- Strg+L: Texteingabe mit Vervollständigung (Enter wechselt, Esc stellt die Segmente wieder her) -->
-    <TextBox x:Name="Edit" IsVisible="False" MinHeight="0" Padding="6,3"
+    <TextBox x:Name="Edit" Grid.Column="1" IsVisible="False" MinHeight="0" Padding="6,3"
              AutomationProperties.Name="{l:Tr 'Pfad eingeben'}" />
-    <Popup x:Name="CompletionPopup" Placement="BottomEdgeAlignedLeft"
+    <Popup x:Name="CompletionPopup" Grid.Column="1" Placement="BottomEdgeAlignedLeft"
            IsLightDismissEnabled="False">
       <Border Background="{DynamicResource AitriPanelBackground}" BorderBrush="{DynamicResource AitriPanelBorderBrush}"
               BorderThickness="1" MinWidth="200" MaxHeight="320">
@@ -47,7 +63,7 @@
       </Border>
     </Popup>
     <!-- ▾ ganz rechts: die zuletzt besuchten Ordner (Verlauf des Schnellsprungs); per Tastatur: Strg+L, dann F4 oder Alt+Abwärts -->
-    <Button x:Name="RecentButton" Grid.Column="1" Classes="drop" Content="▾" Focusable="False" Margin="2,0,0,0"
+    <Button x:Name="RecentButton" Grid.Column="2" Classes="drop" Content="▾" Focusable="False" Margin="2,0,0,0"
             AutomationProperties.Name="{l:Tr 'Zuletzt besuchte Ordner'}" />
   </Grid>
 </UserControl>

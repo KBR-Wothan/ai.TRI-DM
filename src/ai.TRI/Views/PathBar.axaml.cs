@@ -60,6 +60,7 @@ namespace Aitri.Views
                 Pressed?.Invoke();
                 ShowRecent();
             };
+            InitNavButtons();
             ToolTip.SetTip(RecentButton, RecentTip);
             InitContextMenu();
             Edit.TextChanged += (_, _) =>
@@ -88,6 +89,9 @@ namespace Aitri.Views
 
         /// <summary>Ein Segment oder "▾" wurde angeklickt (das Panel wird aktiv).</summary>
         public event Action? Pressed;
+
+        /// <summary>◀ ▶ ↑ angeklickt: die Befehls-Id (nav.back, nav.forward, nav.parent); das Hauptfenster führt sie auf diesem Panel aus.</summary>
+        public event Action<string>? NavCommandRequested;
 
         /// <summary>Rechtsklickmenü „Pfad kopieren“: der Ordnerpfad soll in die Zwischenablage (das Hauptfenster legt ihn ab und meldet es).</summary>
         public event Action<string>? CopyPathRequested;
@@ -126,11 +130,63 @@ namespace Aitri.Views
             foreach (Button drop in _drops) ToolTip.SetTip(drop, DropTip);
             ToolTip.SetTip(RecentButton, RecentTip);
             RefreshContextMenu();
+            RefreshNavButtons();
         }
 
         static string DropTip => L.T("Ordner auf dieser Ebene");
 
         static string RecentTip => L.T("Zuletzt besuchte Ordner");
+
+        // ---- ◀ ▶ ↑ vor der Pfadleiste ----
+
+        const string BackCommand = "nav.back", ForwardCommand = "nav.forward", ParentCommand = "nav.parent";
+
+        (Button Button, string Command, string Name)[] NavButtons => new[]
+        {
+            (NavBack, BackCommand, L.T("Zurück")),
+            (NavForward, ForwardCommand, L.T("Vor")),
+            (NavUp, ParentCommand, L.T("Übergeordneter Ordner")),
+        };
+
+        void InitNavButtons()
+        {
+            foreach ((Button button, string command, _) in NavButtons)
+            {
+                string id = command;
+                ToolTip.SetShowOnDisabled(button, true);
+                button.Click += (_, _) =>
+                {
+                    Pressed?.Invoke();
+                    NavCommandRequested?.Invoke(id);
+                };
+            }
+            // die Taste kann umbelegt worden sein: der Hinweis folgt ihr, sobald die Maus über die Leiste fährt
+            AddHandler(PointerMovedEvent, (_, _) => RefreshNavButtons(), RoutingStrategies.Bubble, handledEventsToo: true);
+            RefreshNavButtons();
+        }
+
+        /// <summary>Verfügbarkeit von ◀ ▶ ↑ (vom Panel nach jedem Ordner- und Tab-Wechsel gesetzt; billig, nur Speicher).</summary>
+        public void SetNavState(bool canBack, bool canForward, bool canUp)
+        {
+            NavBack.IsEnabled = canBack;
+            NavForward.IsEnabled = canForward;
+            NavUp.IsEnabled = canUp;
+            RefreshNavButtons();
+        }
+
+        /// <summary>Hinweis (Befehlsname und geltende Taste) und Name für die Sprachausgabe der drei Knöpfe.</summary>
+        void RefreshNavButtons()
+        {
+            foreach ((Button button, string command, string name) in NavButtons)
+            {
+                string tip = WithKeyText(name, KeyOf?.Invoke(command));
+                if (!Equals(ToolTip.GetTip(button), tip)) ToolTip.SetTip(button, tip);
+                Avalonia.Automation.AutomationProperties.SetName(button, name);
+            }
+        }
+
+        /// <summary>"Zurück (Alt+←)"; ohne Taste nur der Name.</summary>
+        static string WithKeyText(string name, string? key) => string.IsNullOrEmpty(key) ? name : name + @" (" + key + @")";
 
         // ---- Maus: freie Fläche, Rechtsklick, zuletzt besuchte Ordner ----
 
