@@ -317,17 +317,18 @@ namespace Aitri.Tests
 
             Assert.Equal(new[]
             {
-                "FA Musterstadt - Bescheid - 231013.pdf", "FA Musterstadt - Bescheid - 231013.pdf", "FA Musterstadt - Termin 12:30 - 231013.pdf",
+                "FA Musterstadt - Bescheid - 231013.pdf", "FA Musterstadt - Bescheid - 231013.pdf", "FA Musterstadt - Termin 12-30 - 231013.pdf",
                 "FA Musterstadt - Bescheid über die Feststellung des Grundsteuerwerts - 231013.pdf",
-            }, d.NewNames);                                                                                   // nichts repariert, nichts gekürzt
-            Assert.Equal(new[] { RenameState.Duplicate, RenameState.Duplicate, RenameState.Invalid, RenameState.Invalid }, d.Rows.Select(r => r.State));
-            Assert.Equal("Der Name darf das Zeichen : nicht enthalten", d.Rows[2].Message);
+            }, d.NewNames);                                                                                   // Zeichen repariert, nichts gekürzt
+            Assert.Equal(new[] { RenameState.Duplicate, RenameState.Duplicate, RenameState.Ok, RenameState.Invalid }, d.Rows.Select(r => r.State));
+            Assert.Null(d.Rows[2].Message);
+            Assert.Equal("Vorschlag der KI · Zeichen ersetzt", d.RowNotes[2]);
             Assert.Equal($"Name zu lang: {d.NewNames[3].Length} Zeichen, höchstens 50", d.Rows[3].Message);
-            Assert.Equal(4, d.ConflictCount);
-            Assert.True(d.RedCells >= 4);
+            Assert.Equal(3, d.ConflictCount);
+            Assert.True(d.RedCells >= 3);
             var execute = Ctl<Button>(d, "ExecuteButton");
             Assert.False(execute.IsEnabled);
-            Assert.Equal("4 Konflikte – erst beheben", d.Status);
+            Assert.Equal("3 Konflikte – erst beheben", d.Status);
 
             // Enter führt nichts aus
             Ctl<TextBox>(d, "ContentTemplateInput").Focus(NavigationMethod.Tab);

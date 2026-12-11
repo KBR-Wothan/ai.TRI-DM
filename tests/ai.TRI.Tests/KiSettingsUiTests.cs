@@ -31,6 +31,9 @@ namespace Aitri.Tests
     {
         const string Secret = "sk-ant-geheim-0123456789";
 
+        // Minor 5: die Texte werden deutsch verglichen – nicht davon abhängen, welche Sprache ein Test davor hinterließ
+        public KiSettingsUiTests() => L.Init("de");
+
         public void Dispose() => L.Init(L.Detect());
 
         // ---- Hilfen ----

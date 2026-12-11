@@ -157,6 +157,25 @@ namespace Aitri.Ki.Tests
             Assert.Empty(h.Requests);
         }
 
+        /// <summary>
+        /// „Lokal“ zählt nur mit lokaler Adresse (<see cref="KiProviderConfig.StaysLocal"/>): ein von Hand als lokal markierter entfernter
+        /// Dienst braucht für die Probe einen Schlüssel, und die Verbindungsmeldung behandelt ihn wie jeden entfernten Dienst.
+        /// </summary>
+        [Fact]
+        public async Task OpenAi_MarkedLocalButRemote_NoKey_TestSendsNothing()
+        {
+            var h = new RecordingHandler();
+            KiProviderConfig fake = Config("https://api.example.com/v1", local: true);
+            IKiProvider p = KiProviderFactory.Create(fake, Secrets(null), h);
+
+            Assert.Equal("Für Ollama ist kein Schlüssel gespeichert.",
+                await p.TestAsync("gpt-5-mini", Ct, (_, _) => throw new InvalidOperationException("ohne Anfrage kein Verbrauch")));
+            Assert.Empty(h.Requests);
+
+            Assert.Equal("Keine Verbindung zu Ollama – bitte die Netzverbindung prüfen.", KiProviderSupport.ConnectionError(fake, null).Message);
+            Assert.Equal("Keine Verbindung zu Ollama – läuft der Dienst unter http://localhost:11434/v1/?", KiProviderSupport.ConnectionError(Config(), null).Message);
+        }
+
         [Fact]
         public async Task OpenAi_Timeout_TotalLimit_FriendlyMessage()
         {

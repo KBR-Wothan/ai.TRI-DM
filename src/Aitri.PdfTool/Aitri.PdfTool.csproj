@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PDF-Hilfsprozess: ai.TRI lässt PDFs nur in diesem eigenen Prozess prüfen (Speicher- und Zeitgrenze, ein Absturz trifft nur ihn).
+       Er bekommt die Bytes über die Eingabe und öffnet keine Datei selbst, braucht also keine Plattform (FinalM6). Liegt neben ai.TRI.exe. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aitri-pdftool</AssemblyName>
+    <RootNamespace>Aitri</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Der GC richtet seine Grenze nach der Speichergrenze des Job Objects (sonst 75 % davon) und meldete "zu wenig Speicher", bevor der
+         Job es tut. Mit 99 % (100 nimmt der GC nicht an) erreicht der Prozess die Grenze des Jobs: der meldet sie, ai.TRI beendet ihn. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimitPercent" Value="99" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Aitri.Pdf\Aitri.Pdf.csproj" />
+  </ItemGroup>
+</Project>

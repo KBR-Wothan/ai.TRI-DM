@@ -27,6 +27,8 @@ namespace Aitri.Dialogs
         Language,
         /// <summary>Versteckte Dateien in allen Tabs.</summary>
         Hidden,
+        /// <summary>„Infobereich beim Anmelden starten“: Autostart-Eintrag nach der Regel prüfen (<see cref="AutostartPolicy"/>).</summary>
+        Autostart,
     }
 
     /// <summary>
@@ -34,7 +36,8 @@ namespace Aitri.Dialogs
     /// und die Unterüberschrift zählen mit), darunter die Gruppen Anpassen (Knöpfe zu Tastenbelegung, Spalten, Favoriten), Aussehen (Thema,
     /// Schriftart, Schriftgröße, Markierung, kompakte Zeilen), Sprache, Dateien (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
     /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
-    /// Funktionen, Monatslimit, Verbrauch) und Speicherort (Ordner, portabel oder APPDATA,
+    /// Funktionen, Monatslimit, Verbrauch), Jobs („Infobereich beim Anmelden starten“; beim Einschalten Hinweise, z. B. wenn die exe auf einem
+    /// Netzlaufwerk liegt) und Speicherort (Ordner, portabel oder APPDATA,
     /// Hinweis, wenn nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet,
     /// der sie anwendet und speichert – ein „Abbrechen“ gibt es deshalb nicht: Enter (Standardknopf „Schließen“) und Esc schließen. Enter oder
     /// ↓ im Suchfeld springen zur ersten passenden Option; Zugriffstasten mit Alt.
@@ -57,6 +60,7 @@ namespace Aitri.Dialogs
         List<string> _fonts = new();
         Action<SettingsEffect> _changed = _ => { };
         Func<Task<string?>>? _pickProgram;
+        Func<Task<IReadOnlyList<string>>>? _autostartHints;
         Func<string, Task> _runCommand = _ => Task.CompletedTask;
         bool _portable;
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
@@ -72,7 +76,7 @@ namespace Aitri.Dialogs
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
                 ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
-                ["place"] = PlaceGroup,
+                [@"jobs"] = JobsGroup, ["place"] = PlaceGroup,
             };
             _options.AddRange(new Option[]
             {
@@ -93,6 +97,7 @@ namespace Aitri.Dialogs
                 new("copyOnlyNewer", OnlyNewerBox, OnlyNewerBox, OnlyNewerBox, FilesGroup, CopyHeader),
                 new("viewers", ViewersSection, ViewersHeader, AddViewerButton, ProgramsGroup),
                 new("editors", EditorsSection, EditorsHeader, AddEditorButton, ProgramsGroup),
+                new(@"trayAtLogon", TrayAtLogonBox, TrayAtLogonBox, TrayAtLogonBox, JobsGroup),
                 new("place", PlaceRow, PlaceLabel, null, PlaceGroup),
             });
             AddViewerButton.Click += (_, _) => AddRule(viewers: true);
@@ -130,6 +135,7 @@ namespace Aitri.Dialogs
             KeepTimesBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.KeepTimes = KeepTimesBox.IsChecked == true);
             KeepAttributesBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.KeepAttributes = KeepAttributesBox.IsChecked == true);
             OnlyNewerBox.IsCheckedChanged += (_, _) => Apply(SettingsEffect.Other, () => _s.Copy.OnlyNewer = OnlyNewerBox.IsChecked == true);
+            TrayAtLogonBox.IsCheckedChanged += (_, _) => OnTrayAtLogonChanged();
         }
 
         /// <param name="settings">Die geltenden Einstellungen; das Fenster ändert sie direkt.</param>
@@ -138,13 +144,19 @@ namespace Aitri.Dialogs
         /// <param name="changed">Nach jeder Änderung (UI-Thread): anwenden und speichern.</param>
         /// <param name="pickProgram">Dateiauswahl für ein Programm (Knopf „…“); liefert den Pfad oder null. Ohne: nur eintippen.</param>
         /// <param name="ki">Die KI-Einstellungen (Gruppe „KI“); ohne: keine solche Gruppe.</param>
+        /// <param name="autostartHints">
+        /// Hinweise beim Einschalten von „Infobereich beim Anmelden starten“ (ermittelt im Hintergrund: exe auf Netzlaufwerk oder
+        /// Wechseldatenträger, kein Job mit Zeitplan); ohne: keine Hinweise.
+        /// </param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
-            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<string, Task>? runCommand = null) : this()
+            Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<Task<IReadOnlyList<string>>>? autostartHints = null,
+            Func<string, Task>? runCommand = null) : this()
         {
             if (runCommand != null) _runCommand = runCommand;
             _s = settings;
             _changed = changed;
             _pickProgram = pickProgram;
+            _autostartHints = autostartHints;
             _fonts = fonts.ToList();
             if (settings.FontFamily.Length > 0 && !_fonts.Contains(settings.FontFamily, StringComparer.OrdinalIgnoreCase))
                 _fonts.Insert(0, settings.FontFamily);   // von Hand eingetragen oder nicht (mehr) installiert: bleibt wählbar
@@ -161,6 +173,7 @@ namespace Aitri.Dialogs
                 KeepTimesBox.IsChecked = settings.Copy.KeepTimes;
                 KeepAttributesBox.IsChecked = settings.Copy.KeepAttributes;
                 OnlyNewerBox.IsChecked = settings.Copy.OnlyNewer;
+                TrayAtLogonBox.IsChecked = settings.TrayAtLogon;
                 PlacePath.Text = place.Dir;
                 PlaceWarning.IsVisible = !place.CanSave;
             }
@@ -227,6 +240,38 @@ namespace Aitri.Dialogs
             {
                 if (!IsClosed) ShowChoices();
             });
+        }
+
+        /// <summary>
+        /// „Infobereich beim Anmelden starten“: speichern und den Autostart-Eintrag prüfen lassen (<see cref="SettingsEffect.Autostart"/>);
+        /// beim Einschalten die Hinweise (Netzlaufwerk, Wechseldatenträger, kein Job mit Zeitplan) unter dem Schalter, beim Ausschalten weg.
+        /// </summary>
+        void OnTrayAtLogonChanged()
+        {
+            if (_updating) return;
+            bool on = TrayAtLogonBox.IsChecked == true;
+            Apply(SettingsEffect.Autostart, () => _s.TrayAtLogon = on);
+            TrayAtLogonHint.IsVisible = false;
+            TrayAtLogonHint.Text = "";
+            if (on && _autostartHints != null) _ = ShowAutostartHintsAsync(_autostartHints);
+        }
+
+        async Task ShowAutostartHintsAsync(Func<Task<IReadOnlyList<string>>> hints)
+        {
+            IReadOnlyList<string> found;
+            try
+            {
+                found = await hints();
+            }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: ohne Hinweis bleibt der Schalter, wie er ist
+                Trace.TraceWarning(@"SettingsWindow: autostart hints " + ex.GetType().Name);
+                return;
+            }
+            if (IsClosed || TrayAtLogonBox.IsChecked != true || found.Count == 0) return;
+            TrayAtLogonHint.Text = string.Join(" ", found);
+            TrayAtLogonHint.IsVisible = true;
         }
 
         /// <summary>Auswahllisten und Art des Speicherorts in der eingestellten Sprache, mit der geltenden Wahl.</summary>

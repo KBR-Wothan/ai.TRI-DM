@@ -19,6 +19,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class CopyJobTests
     {
+        public CopyJobTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
         static readonly DateTime T0 = new(2021, 3, 4, 5, 6, 8, DateTimeKind.Utc);
 

@@ -60,6 +60,12 @@ namespace Aitri
         /// <summary>„Verbindung testen“ in den KI-Einstellungen (die Anbieter zum Senden bekommt nur der <see cref="KiService"/>).</summary>
         public KiConnectionTest KiTest { get; }
 
+        /// <summary>
+        /// Die laufende exe (für den Autostart-Eintrag <c>"&lt;exe&gt;" --tray --autostart</c> und den Hinweis zu Netzlaufwerk/Wechseldatenträger);
+        /// Tests setzen einen eigenen Pfad.
+        /// </summary>
+        public string ExePath { get; internal set; } = AppInfo.ExePath;
+
         /// <summary>Die geladene Sitzung (Fenster, Spaltenbreiten, Bereich); die Tabs stehen danach im Arbeitsbereich.</summary>
         public SessionState Session { get; }
 

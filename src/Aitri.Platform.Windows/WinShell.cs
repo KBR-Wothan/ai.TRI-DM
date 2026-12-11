@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 namespace Aitri.Platform.Windows
@@ -37,6 +38,21 @@ namespace Aitri.Platform.Windows
 
         public void OpenWith(string program, string arguments, string path, string workingDir)
             => Start(BuildOpenWith(program, arguments, path, workingDir), program);
+
+        /// <summary>
+        /// Die Liste des Kerns (<see cref="ViewCommands.IsActiveType"/>, auch Typen anderer Systeme) oder was Windows selbst für gefährlich
+        /// hält (AssocIsDangerous: die Liste der Anlagenverwaltung und Typen mit „immer unsicher“). Ohne Endung: nein (Windows nennt die
+        /// leere Endung gefährlich, startet eine Datei ohne Endung aber nicht).
+        /// </summary>
+        public bool IsDangerousType(string path)
+        {
+            if (ViewCommands.IsActiveType(path)) return true;
+            string extension = ViewCommands.TypeExtension(path);
+            return extension.Length > 1 && AssocIsDangerous(extension);
+        }
+
+        [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        static extern bool AssocIsDangerous(string type);
 
         /// <summary>
         /// Aufruf eines externen Programms: mit Ordner angegeben direkt (kein Umweg über die Shell, kein zusätzliches Fenster), nur als
@@ -106,7 +122,12 @@ namespace Aitri.Platform.Windows
 
         static void Start(ProcessStartInfo psi, string path)
         {
-            try { using var p = Process.Start(psi); }
+            try
+            {
+                // ohne Shell vererbt Process.Start alle vererbbaren Griffe: nicht, während ein Hilfsprozess gerade seine Leitungen bekommt
+                if (psi.UseShellExecute) { using var p = Process.Start(psi); }
+                else lock (WinProcessLauncher.StartLock) { using var p = Process.Start(psi); }
+            }
             catch (Win32Exception ex) { throw WinErrors.Make(ex.NativeErrorCode, path); }
         }
 

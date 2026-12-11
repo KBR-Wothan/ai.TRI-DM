@@ -863,3 +863,650 @@
 1246	_Close
 1247	Unsaved changes – Esc discards them.
 1248	Filter
+1249	The jobs could not be read: {0}
+1250	There is no job “{0}”.
+1251	Run by the notification area process.
+1252	Log: {0}
+1253	Usage: ai.TRI.exe --job \"<job name>\"
+1254	Run failed: {0}
+1255	Esc: cancel – nothing is changed.
+1256	Characters replaced
+1257	Please enter, in the short form field, the short form under which the entries are merged.
+1258	“{0}” merged into “{1}”: {2} entries.
+1259	The archive index could not be read: {0}
+1260	No archive index read yet – it is built when the job is saved and on every run.
+1261	No senders were found in the archive.
+1262	The archive inventory does not know any folders yet.
+1263	New folder “{0}”
+1264	being filed
+1265	kept in transfer
+1266	no proposal yet – name it by hand (F2) or “Propose again”
+1267	changed by hand, not saved
+1268	invalid
+1269	New sender
+1270	new folder
+1271	Date missing
+1272	Date: only the year recognised
+1273	Name taken at the target – with a suffix
+1274	Name too long
+1275	Target path too long
+1276	already in the archive
+1277	created before the settings changed
+1278	brought back from the archive
+1279	Rights protection removed
+1280	digitally signed
+1281	e-invoice
+1282	blank pages
+1283	1 safe receipt ticked.
+1284	{0} safe receipts ticked.
+1285	{0} cannot be viewed: {1}
+1286	Approval is already in progress – one moment, please.
+1287	Nothing to approve – tick rows with the space bar.
+1288	is already being filed
+1289	created before the settings changed – please check or propose again
+1290	Not approved: {0}
+1291	The job’s settings have changed – the list has been reloaded.
+1292	Nothing approved.
+1293	Receipts cannot be filed here.
+1294	{0}: {1} in the queue – undo with Ctrl+Z in the main window.
+1295	1 receipt
+1296	{0} receipts
+1297	{0}: already in the archive
+1298	Filed: {0} – undo with Ctrl+Z in the main window.
+1299	Filing cancelled.
+1300	{0} kept in transfer – not preselected, never filed automatically.
+1301	The proposal list could not be changed: {0}
+1302	{0} to the recycle bin?
+1303	No recycle bin: {0} would be deleted permanently – this cannot be undone. Delete permanently?
+1304	Delete _permanently
+1305	{0} discarded.
+1306	{0} discarded. {1}
+1307	“Propose again” needs an AI provider – without AI the receipts can be named by hand (F2) and filed.
+1308	“Propose again” is not possible here.
+1309	Propose again for {0} – note for the AI (optional), e.g. “is a reminder, not a notice”
+1310	Proposing again: {0} …
+1311	Proposed again: {0}.
+1312	The job “{0}” no longer exists.
+1313	Receipt inbox
+1314	The receipt inbox could not be read: {0}
+1315	The error folder could not be read: {0}
+1316	Receipt inbox – {0}
+1317	{0} in transfer · {1} in the error folder
+1318	_Errors ({0})
+1319	No rejected files.
+1320	No receipts in transfer.
+1321	Reason: {0}
+1322	_Approve ({0})
+1323	Ctrl+Enter: retry · F3: view · Del: to the recycle bin · Ctrl+E: back to the proposal list · F9: process now · Esc: close
+1324	Space: tick on/off · Ctrl+A: all safe ones · F2: name · Ctrl+O: target · F3: view PDF · Ctrl+Enter: approve · Ctrl+R: propose again · Ctrl+L: keep in transfer · Del: recycle bin · Ctrl+E: errors · F9: process now · Esc: close
+1325	not checked – the archive inventory is not readable
+1326	cannot be checked: {0}
+1327	{0}: cannot be checked – {1}
+1328	{0}: the receipt has changed in the meantime – nothing applied.
+1329	{0}: checked.
+1330	{0}: checked – {1}
+1331	Reading the archive …
+1332	Archive not readable: {0}
+1333	“{0}” has already been processed ({1}). Process it again anyway? The note that this content has been processed will be removed.
+1334	already processed
+1335	_Process again
+1336	“{0}” is back in the input folder – “Process now” (F9) processes it.
+1337	“{0}” could not be put back: {1}
+1338	Files cannot be deleted here.
+1339	“{0}” to the recycle bin?
+1340	No recycle bin: “{0}” would be deleted permanently – this cannot be undone. Delete permanently?
+1341	“{0}” deleted.
+1342	“{0}”: not deleted – see the queue.
+1343	Which job?
+1344	Enter: choose · Esc: cancel
+1345	Insert placeholder {0}
+1346	off
+1347	every … minutes
+1348	daily at …
+1349	at sign-in
+1350	always via the proposal list
+1351	file confidently recognized ones automatically
+1352	Because of ‘Ask every time’, schedule and automatic filing are off here – in the job file only once saved.
+1353	New job – receipt inbox
+1354	Job “{0}” – receipt inbox
+1355	Save first – then the job has its sender list.
+1356	Save first – learning comes with the approvals.
+1357	As in the AI settings ({0})
+1358	no provider
+1359	Off – this job does not use AI
+1360	local
+1361	{0} (no longer set up)
+1362	this job’s own list
+1363	the list of the job “{0}”
+1364	the list of the job “{0}” (not found)
+1365	The template is invalid: {0}
+1366	Example from the archive: “{0}” becomes “{1}”
+1367	City Utilities
+1368	Electricity bill
+1369	Example: {0}
+1370	Without an AI provider this job sends nothing: the files are checked and text-recognized and wait in the transfer folder to be named by hand.
+1372	as in the AI settings
+1373	No permission for runs without a window.
+1374	No permission for runs without a window – schedule and automatic filing ask for it when switched on.
+1375	Sending
+1376	without a window (schedule, check when ai.TRI opens)
+1377	filing confidently recognized receipts automatically
+1378	Allowed on {0}: {1} – to {2}, model {3}.
+1379	It does not cover the current settings (e.g. another provider, another model or more data) – without confirming again, the job sends nothing without a window.
+1380	Choose input folder
+1381	Choose archive folder
+1382	Choose transfer folder
+1383	Choose error folder
+1384	Choose originals folder
+1385	Only folders with a local path can be used.
+1386	The changes to the job are not saved.
+1387	Close and discard the changes?
+1388	_Discard
+1389	_Back
+1390	Permission granted – it applies once saved.
+1391	Permission granted.
+1392	Permission revoked: schedule, “check when ai.TRI opens” and automatic filing are off.
+1393	The consent is revoked, but the job file could not be changed ({0}).
+1394	Schedule and automatic filing are still on there – without consent the job still sends nothing without a window. Please save once the file is writable again.
+1395	The consent could not be revoked ({0}).
+1396	In the job file the permission is gone anyway – without a window the job sends nothing.
+1397	The permission could not be revoked: {0}; {1}
+1398	Schedule and automatic filing are off only in the window – please try again or save.
+1399	Schedule, “check when ai.TRI opens” and automatic filing are off – without permission the job does not run without a window.
+1400	Checking …
+1401	The job could not be checked: {0}
+1402	Move to the new folder “{0}” or leave in the previous one? Files left there are still processed by the job until the folder is empty.
+1403	Leaving them there is not possible here: {0} The files can therefore only be moved to “{1}”.
+1404	Moved receipts are proposed anew.
+1405	_Leave there
+1406	Not saved.
+1407	Saving has these consequences:
+1408	_Save
+1409	Saving …
+1410	The job was not saved: {0}
+1411	Saved.
+1412	Please enter the time as hh:mm, e.g. 07:30.
+1413	Please enter at least one text recognition language, e.g. deu+eng.
+1414	The files from “{0}” could not be moved: {1} – they are still there.
+1415	Reading the archive … {0} files
+1416	Archive read: {0} in {1} folders.
+1417	Reading cancelled – the next run reads the archive.
+1418	The archive could not be read: {0}
+1419	The sender list could not be saved: {0}
+1420	The sender list could not be read: {0}
+1421	Sender list saved.
+1422	Learned – {0}
+1423	Nothing learned yet – that comes with the approvals in the proposal list.
+1424	What was learned could not be read: {0}
+1425	Correction: yes
+1426	Correction: no
+1427	other archive root – not used
+1428	The entry could not be deleted: {0}
+1429	Send this job’s data to the AI?
+1430	Permission for this job
+1431	No AI provider is set up for this job.
+1432	The permission could not be saved: {0}
+1433	Found in the archive: {0} spellings of senders in {1} groups. Similar spellings are grouped; the short form applies to all in the group. Nothing is renamed in the archive.
+1434	{0} senders added to the list.
+1435	{0} were already in it and stay as they are.
+1436	{0} skipped (not valid as a sender).
+1437	Please enter a short form or deselect the group (Space).
+1438	Folder without Recycle Bin: {0} ({1})
+1439	The originals could not be deleted: {0}
+1440	1 original deleted permanently.
+1441	{0} originals deleted permanently.
+1442	Not deleted: {0}
+1443	Open receipt inbox
+1444	ai.TRI could not be opened: {0}
+1445	Process now
+1446	{0}: running …
+1447	Jobs cannot be set up here.
+1448	The job “{0}” no longer exists – the permission was not saved.
+1449	The files cannot be moved here – they are still in {0}.
+1450	all jobs of this provider
+1451	Permission revoked, schedule and automatic filing off: {0}
+1452	Permission could not be revoked: {0}
+1453	({0}) – their consent is gone anyway: without a window they send nothing until the permission is granted again in the job window.
+1454	No job has a schedule yet – the entry is created as soon as one gets one.
+1455	The autostart entry could not be changed: {0}
+1456	Receipt inbox: new job …
+1457	receipts scans inbox mail input ocr text recognition file filing archive
+1460	Receipt inbox: process now
+1463	Receipt inbox: edit job …
+1464	No receipt inbox set up yet – create one with “{0}”.
+1465	{0}: handed over to ai.TRI in the notification area.
+1466	{0}: running right now – the list shows the result as soon as the run is finished.
+1467	{0}: run started.
+1468	Jobs cannot be processed here.
+1469	Undo is already being checked.
+1470	Undo cancelled – nothing changed.
+1471	Skipped, already being undone: “{0}”
+1472	Skipped, cannot be undone: “{0}” – {1}
+1473	No older open action can be undone either.
+1474	Checking undo …
+1475	No archive root set.
+1476	Folder is excluded from the archive
+1477	There is a file instead of a folder in the folder path
+1478	More than one new folder level
+1479	Folder outside the archive
+1480	older than 1 day
+1481	older than {0} days
+1482	Delete 1 original older than 1 day permanently?
+1483	Delete 1 original older than {0} days permanently?
+1484	Delete {0} originals older than 1 day permanently?
+1485	Delete {0} originals older than {1} days permanently?
+1486	not deleted
+1487	Changed, replaced or no longer expired in the meantime.
+1488	deleted permanently
+1489	after confirmation in the window
+1490	Originals
+1491	A row without an entry.
+1492	{0}: {1} folders created
+1493	{0}: {1} receipts filed
+1494	The file is no longer in the transfer folder.
+1495	The file in the transfer folder has changed since the proposal.
+1496	No free name in the target folder
+1497	The entry is no longer in the proposal list.
+1498	The receipt is already being filed or has been filed.
+1499	Archive root not reachable: {0}
+1500	Target folder missing: {0}
+1501	New folders are only created on approval, never by an automatic run.
+1502	Filed, but not everything was recorded: {0}
+1503	{0}: {1} receipts to the recycle bin
+1504	A different file now has this name – nothing discarded.
+1505	No recycle bin – “{0}” can only be deleted permanently.
+1506	Another process is currently filing receipts of this job – please try again later.
+1507	{0}: file {1} receipts
+1508	Already in the archive: {0}
+1509	Reason: {0}
+1510	The job has no input folder.
+1511	run aborted
+1512	The run has not touched anything.
+1513	not readable
+1514	The file changed during the waiting time (still being written).
+1515	The file is still in use (still being written).
+1516	Text recognition failed: {0}
+1517	failed
+1518	{0} (attempt {1} of {2}; the file stays in the input folder)
+1519	to the transfer folder
+1520	resumed
+1521	An earlier run was aborted before the original was cleared away.
+1522	to the Recycle Bin
+1523	The original could not be moved to the Recycle Bin ({0}) and is in {1}.
+1524	No Recycle Bin: the original is in {0}.
+1525	kept
+1526	retention times not saved
+1527	to the error folder
+1528	reason not written
+1529	Time: {0}
+1530	Job: {0}
+1531	not a PDF
+1532	damaged: {0}
+1533	damaged
+1534	password-protected
+1535	contains active content: {0}
+1536	contains active content
+1537	too large for the receipt inbox
+1538	already processed on {0} as {1}
+1539	note removed
+1540	An earlier run was aborted; the scan is neither in the input folder nor in the transfer folder.
+1541	not completed
+1542	not moved to the Recycle Bin
+1543	queued
+1544	No Recycle Bin: will be deleted only after confirmation in the window.
+1545	not queued
+1546	new in the transfer folder
+1547	content changed
+1548	entry removed
+1549	taken back – please check
+1550	back from the archive
+1551	The filing was undone; the proposal applies again.
+1552	Learned entry not removed
+1553	previous folder empty – dropped
+1554	both copies kept
+1555	{0} is not a folder.
+1556	created
+1557	Input
+1558	Check
+1559	Text recognition
+1560	Transfer
+1561	Original
+1562	Reconciliation
+1563	File
+1564	waiting
+1565	is being filed right now
+1566	no name or target yet – name it first (F2) or choose a target (Ctrl+O)
+1567	at most 1 page
+1568	at most {0} pages
+1569	Sent to {0}: text of the scanned documents ({1}) or page images, the sender list, your hints for the AI, names and folder paths from the archive (relative to the root). These may include medical letters, payslips and tax documents.
+1570	Sent to {0}: text of the scanned documents ({1}), the sender list, your hints for the AI, names and folder paths from the archive (relative to the root). These may include medical letters, payslips and tax documents.
+1571	{0} is set up as local – the data stays on this computer or local network.
+1572	“{0}” is not a receipt inbox job.
+1573	The settings are read-only (self-test) – no run, nothing written.
+1574	The job “{0}” has no valid input folder.
+1575	The job “{0}” has no valid archive folder.
+1576	The job “{0}” is already running – this run is skipped.
+1577	The run could not be started: {0}
+1578	started
+1579	cancelled
+1580	What is done stays done; the next run continues.
+1581	not processed
+1582	skipped
+1583	Proposal list not read
+1584	Status not saved
+1585	Run stopped: {0}
+1586	Input folder not processed: {0}
+1587	Text recognition not available – the scans wait in the input folder: {0}
+1588	Without a usable AI proposal after three attempts (please name by hand): {0}
+1589	{0} new in the transfer folder
+1590	1 proposal
+1591	{0} proposals
+1592	{0} filed automatically
+1593	{0} to the error folder
+1594	1 error
+1595	{0} errors
+1596	waiting in the input folder: {0}
+1597	Nothing new
+1598	Open in the proposal list: {0}
+1599	consent missing
+1600	Consent missing – receipts wait in the transfer folder
+1601	monthly limit reached
+1602	Monthly limit reached – receipts wait in the transfer folder
+1603	1 receipt filed automatically
+1604	{0} receipts filed automatically
+1605	1 receipt awaits approval
+1606	{0} receipts await approval
+1607	{0} – 1 receipt waits in the transfer folder
+1608	{0} – {1} receipts wait in the transfer folder
+1609	done
+1610	done, with errors
+1611	naming skipped
+1612	failed
+1613	by schedule
+1614	at program start
+1615	at sign-in
+1616	from the command line
+1617	manually
+1618	no AI provider
+1619	Usage: {0} tokens in, {1} tokens out, estimated {2} USD.
+1620	Usage: {0} tokens in, {1} tokens out, cost unknown.
+1621	The job “{0}” is running – proposals can be requested again after the run.
+1622	Propose again
+1623	proposal (safe)
+1624	proposal (check)
+1625	The entry has changed in the meantime – the proposal was not applied.
+1626	no proposal
+1627	no longer automatic
+1628	The AI gave no usable proposal three times – please name it by hand or use ‘Propose again’.
+1629	Note not saved
+1630	Handled in the proposal list in the meantime – nothing sent.
+1631	Settings changed
+1632	{0} proposals were made before the settings changed – no longer preselected, never filed automatically.
+1633	already in the archive
+1634	filed automatically
+1635	not filed
+1636	Folders not readable
+1637	not read
+1638	Job not saved
+1639	Error folder not readable
+1640	Run
+1641	Naming
+1642	Filing
+1643	Archive
+1644	New job: after saving, the archive index is read; then the sender list can be filled from the archive – nothing is renamed in the archive.
+1645	The job will be called “{0}” – the settings file and folder of the job are renamed.
+1646	{0} “{1}” is not readable ({2}) – if files are still there, the job keeps showing them unless they are moved.
+1647	In the {0} “{1}” there are still {2}.
+1648	{0}: now “{1}” (previously “{2}”).
+1649	Archive folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
+1650	The archive index is read anew with the new settings.
+1651	Proposals already in the proposal list stay as they are and are marked “created before the settings changed”; “Propose again” creates them with the new settings.
+1652	Files already filed are not renamed or moved afterwards.
+1653	Sender list: the job now uses the list of the job “{0}”; its own list is kept.
+1654	Sender list: the job uses its own list again.
+1655	The permission for runs without a window is revoked – without a window the job sends nothing.
+1656	The permission for runs without a window now applies to the new settings.
+1657	Changes apply from the next run; a running run is not changed.
+1658	An earlier folder is already noted for this role whose files are still being processed.
+1659	The files are moved to “{0}”; anything left behind (conflict, error, cancel) is still processed by the job in the previous folder until it is empty.
+1660	The files are moved to “{0}”.
+1661	The files stay there; the job keeps processing them.
+1662	Please enter an input folder.
+1663	Please enter an archive folder.
+1664	the input folder
+1665	the archive folder
+1666	the transfer folder
+1667	the error folder
+1668	the originals folder
+1669	The job’s folders need full paths – {0} “{1}” is not one.
+1670	The previous input folder
+1671	The previous transfer folder
+1672	The previous error folder
+1673	The previous originals folder
+1674	previous input folder
+1675	previous transfer folder
+1676	previous error folder
+1677	previous originals folder
+1678	Transfer folder
+1679	Error folder
+1680	Originals folder
+1681	the previous input folder
+1682	the previous transfer folder
+1683	the previous error folder
+1684	the previous originals folder
+1685	The folders of the job contradict each other: {0} and {1} are the same folder ({2}).
+1686	The folders of the job contradict each other: {0} ({1}) lies inside another folder of the job – {2} ({3}).
+1687	Unknown sender not marked as new
+1688	No name
+1689	The damaged file {0} could not be backed up.
+1690	Path is too short
+1691	The copy does not match the original.
+1692	The source could not be deleted ({0}) or checked ({1}); the verified copy is in {2}.
+1693	ai.TRI is on a network drive – it may not be connected yet when you sign in, and the notification area then does not start. Better: put ai.TRI in a local program folder.
+1694	ai.TRI is on a removable drive – it may not be plugged in when you sign in, and the notification area then does not start. Better: put ai.TRI in a local program folder.
+1695	Another process already accepts runs for this settings folder.
+1696	Request too long (at most {0} bytes).
+1697	Request is not valid UTF-8.
+1698	Request is not JSON.
+1699	Request without a command.
+1700	Request without a job.
+1701	Request without a valid trigger.
+1702	“wait” must be true or false.
+1703	Unknown command.
+1704	The notification area does not answer – it is unknown whether the run was queued there.
+1705	The notification area declined the run: {0}
+1706	Handed over to the notification area – the run follows there.
+1707	The connection to the notification area broke off – result unknown, see the job's log.
+1708	Run cancelled.
+1709	There is no way to run the job “{0}” here.
+1710	{0}: run
+1711	The jobs folder cannot be read: {0}
+1712	The job file {0} does not have a valid name and is not loaded.
+1713	The job file {0} cannot be read: {1}
+1714	The job file {0} is damaged and is not loaded: {1}
+1715	The job file {0} has the same ID as the job “{1}” and is not loaded.
+1716	“{0}” is not possible as a job name.
+1717	Please enter a name for the job.
+1718	“{0}” is not possible as a job name – “{1}”, for example, would work.
+1719	A job named “{0}” already exists.
+1720	This job already exists as “{0}” – nothing was saved.
+1721	The job “{0}” has since been renamed to “{1}” – nothing was saved.
+1722	The job file {0} is damaged and is not overwritten.
+1723	“{0}” now holds a different job – nothing was saved.
+1724	The job “{0}” no longer exists – nothing was renamed.
+1725	The job “{0}” is running – it can be renamed after the run.
+1726	The folder of the job “{0}” could not be renamed: {1}
+1727	Usage file damaged – runs without a window send nothing until it has been checked
+1728	Not undone – it still contains something that could not be undone
+1729	the extension is not .pdf
+1730	The PDF checking program ({0}) cannot be started: {1}
+1731	The PDF checking program ({0}) is incomplete: {1} is missing.
+1732	{0} (at most {1})
+1733	check aborted: needs too much memory (over {0})
+1734	check aborted: takes too long (over {0} s)
+1735	check aborted: the checking program gave no valid answer
+1736	The PDF helper program ({0}) is missing.
+1737	Text recognition cannot create a work folder: {0}
+1738	Text recognition cannot read the program folder: the path contains characters that Tesseract cannot handle. Please move ai.TRI to a folder with a simple name.
+1739	The text recognition program (Tesseract) is missing.
+1740	Language data for text recognition (Tesseract) is missing: {0}
+1741	Tesseract could not recognize page {0} (error code {1})
+1742	Tesseract wrote no result for page {0}
+1743	The text recognition program (Tesseract) cannot be started: {0}
+1744	Tesseract needs too much memory for page {0} (over {1})
+1745	Tesseract takes too long for page {0} (over {1} s)
+1746	Text recognition aborted: {0}
+1747	Text recognition not possible: {0}
+1748	the new PDF has {0} pages instead of {1}
+1749	The PDF helper program ({0}) cannot be started: {1}
+1750	The PDF helper program ({0}) is incomplete: {1} is missing.
+1751	the PDF helper program reports an error ({0})
+1752	the PDF helper program needs too much memory (over {0})
+1753	the PDF helper program takes too long (over {0} s)
+1754	the PDF helper program gave no valid answer
+1755	Page images aborted: {0}
+1756	no PDF signature (%PDF-) in the first 1,024 bytes
+1757	opens only with a password
+1758	cannot be opened: {0}
+1759	no page
+1760	page {0} cannot be rendered
+1761	check aborted: {0}
+1762	{0} pages (at most {1})
+1763	JavaScript
+1764	launch action (/Launch)
+1765	automatic action (/OpenAction or /AA)
+1766	multimedia or 3D content ({0})
+1767	content that cannot be checked ({0})
+1768	embedded file without a name
+1769	embedded file {0} (no readable invoice XML)
+1770	embedded file {0} (invoice XML over {1})
+1771	embedded file {0}
+1772	without a name
+1773	and {0} more
+1774	{0} embedded files: {1}
+1775	The work folder for helper programs cannot be set up: {0}
+1776	isolation not possible ({0})
+1779	_Merge
+1780	All entries with the short form of the selected row get the short form from the field
+1781	From the a_rchive …
+1782	Propose senders from the names in the archive – nothing is renamed in the archive
+1783	Merge: select a row and enter the valid short form in the short form field – all entries with the previous short form get it.
+1784	Jobs
+1786	Starts ai.TRI in the notification area at sign-in so that jobs run on schedule – the entry only exists while a job has a schedule.
+1787	Choose target folder
+1788	Type parts of the folder – or a new folder with its parent
+1789	↑/↓: choose · Enter: apply · Esc: cancel · ★: new folder, created only on approval
+1790	Receipt _inbox
+1791	Receipt inbox job
+1792	_Process now (F9)
+1793	_Job …
+1794	Propose a_gain
+1795	_Keep in transfer
+1796	Retr_y
+1797	_View PDF
+1798	Na_me
+1799	Name of the receipt without extension
+1800	Target
+1801	Target folder below the archive folder
+1802	_Folder … (Ctrl+O)
+1803	Proposal list
+1804	Rejected files
+1805	The settings location is not writable: the job can only be viewed.
+1806	e.g. Receipt inbox private
+1807	_Input folder
+1808	where the scanner scans to
+1809	_Archive folder
+1810	top folder of the filing
+1811	_Transfer folder
+1812	_Error folder
+1813	_Keep originals
+1814	Keep originals, days
+1815	days, then to the Recycle Bin
+1816	Excluded archive folders
+1817	one folder per line relative to the archive folder, e.g. _Pictures
+1818	Schedule
+1819	Sched_ule
+1820	minutes
+1821	Time
+1822	o’clock (hh:mm)
+1823	Check when ai.TRI o_pens
+1824	Te_xt recognition languages
+1825	Tesseract languages joined with +, e.g. deu+eng
+1826	Resolution (dpi)
+1827	Rotate and straighten pages
+1828	Skip existing text layer
+1829	Naming temp_late
+1830	_Hints for the AI
+1831	e.g. person initials: MM = Max Mustermann
+1832	Maximum name length (no ext.)
+1833	Maximum name length
+1834	Maximum target path length
+1835	AI p_rovider
+1836	Ask ever_y time
+1837	Num_ber of AI pages (at most)
+1838	Also send page ima_ges
+1839	What is sent
+1840	Filing and permission
+1841	_Filing
+1842	Re_voke permission
+1843	Pre-authorization gone: schedule, “check when ai.TRI opens” and automatic filing off – nothing is sent without a window
+1844	Limits
+1845	PDF at most (MB)
+1846	PDF at most (pages)
+1847	Examples for the AI (at most)
+1848	Sender list and what was learned
+1849	Sender list from _job
+1850	Sen_der list …
+1851	_What was learned …
+1852	St_op reading
+1853	Enter: save · Alt+letter: field · Esc: close
+1854	Learned
+1855	Every approval in the proposal list: the AI’s proposal → final folder and name. Changed proposals (corrections) are preferred when choosing examples.
+1856	Learned approvals
+1857	Del: delete the selected entry · Enter or Esc: close
+1858	Without a window: the job runs on schedule or when ai.TRI opens and then sends without asking.
+1859	What is changed without asking: confidently recognized receipts are renamed and moved into existing archive folders – undoable and logged. New folders are never created automatically.
+1860	The permission applies only to this job, this provider and this model; it can be revoked in the job window at any time.
+1861	I _allow this for this job
+1862	_Confirm
+1863	Fill the sender list from the archive
+1864	Senders in the archive
+1865	_Short form
+1866	Short form of the group
+1867	Spe_lling
+1868	Spelling as short form
+1869	_Apply
+1870	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
+1871	Message from ai.TRI
+1872	Click or Enter opens the receipt inbox · Esc closes
+1874	Start automaticall_y in the notification area at sign-in
+1875	Save anyway?
+1876	A different file with this name is now at the destination – please check.
+1877	back to the proposal list
+1878	Archive index not saved
+1879	recognized text not cleaned up
+1880	cleaned up
+1881	Recognized text without an entry in the proposal list deleted: {0}
+1882	The input folder “{0}” already contains {1}.
+1883	The transfer folder “{0}” already contains {1}.
+1884	The originals folder “{0}” already contains {1}.
+1885	Whether the input folder “{0}” already contains files could not be checked ({1}).
+1886	Whether the transfer folder “{0}” already contains files could not be checked ({1}).
+1887	Whether the originals folder “{0}” already contains files could not be checked ({1}).
+1888	The next run will process them: non-PDFs go to the error folder, PDFs go to the transfer folder with recognized text, and their originals go to “Originale” and {0} to the Recycle Bin.
+1889	after 1 day
+1890	after {0} days
+1891	The next run will process them: non-PDFs go to the error folder, PDFs go to the transfer folder with recognized text, and their originals go to the Recycle Bin.
+1892	Every PDF in it goes to the proposal list and is moved into the archive when filed.
+1893	They stay where they are – only originals that the receipt inbox put there itself go to the Recycle Bin.
+1894	Schedule and automatic filing are off.
+1895	No receipt inbox job loaded: {0}
+1896	{0}: 1 receipt filed
+1897	{0}: 1 receipt to the recycle bin
+1898	{0}: file 1 receipt
+1899	“Ask every time”: the receipt inbox does not send to the AI – receipts wait in the transfer folder to be named by hand
+1900	With ‘Ask every time’ the receipt inbox never sends to the AI – not even from the window. Receipts can be named by hand.
+1901	“Ask every time”: no request to the AI
+1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
+1903	The identifier (“Id”) is missing or invalid.
+1904	The work folder contains a link instead of a file – not read: {0}

@@ -1,7 +1,7 @@
 # Release-Paket (build.cmd release):
 #   1. nur aus dem eingecheckten Stand (git status muss leer sein)
 #   2. dotnet publish wie build.cmd, aber ohne Debug-Dateien, deterministisch, Quellpfade neutral (PathMap -> C:\src)
-#   3. Lizenzen und Anleitung in den Ordner (Links der Anleitung auf Dateien, die nur im Repository liegen, -> GitHub),
+#   3. Lizenzen, Anleitung und Tesseract (tools\tesseract, aus tools\get-tools.ps1) in den Ordner (Links der Anleitung auf Dateien, die nur im Repository liegen, -> GitHub),
 #      Debug-Dateien der Fremdbibliotheken (*.pdb) entfernen; jede Datei muss eine eigene sein oder in THIRD-PARTY-NOTICES.md stehen
 #   4. jede Datei auf Benutzername, Rechnername, Build-Pfade und UNC-Pfade pruefen - ein Fund bricht ab (ohne Zip)
 #   5. Zip publish\ai.TRI-<Version>-win-x64.zip (Ordner ai.TRI, Zeitstempel = Zeit des Commits) und SHA-256
@@ -53,6 +53,11 @@ if ($LASTEXITCODE -ne 0) { Stop-Release 'dotnet publish fehlgeschlagen.' }
 Get-ChildItem $out -Recurse -Filter *.pdb | Remove-Item
 foreach ($f in 'LICENSE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $root $f) $out }
 Copy-Item (Join-Path $root 'licenses') (Join-Path $out 'licenses') -Recurse
+# Tesseract (Werkzeug fuer den Belegeingang, Fremdbestandteil: tools\tesseract mit tessdata, licenses, VERSION.txt) ins Paket nach
+# tools\tesseract. Vor 3b, damit jede Datei dort in THIRD-PARTY-NOTICES.md stehen muss; vor 4, damit sie mitgeprueft wird.
+& (Join-Path $root 'tools\get-tools.ps1')
+if ($LASTEXITCODE -ne 0) { Stop-Release 'get-tools.ps1 fehlgeschlagen (Tesseract fehlt).' }
+Copy-Item (Join-Path $root 'tools\tesseract') (Join-Path $out 'tools\tesseract') -Recurse
 # README im Paket: relative Links auf Dateien, die nicht im Paket liegen (docs/...), zeigen auf dieselbe Datei im Repository auf
 # GitHub; Links auf mitgelieferte Dateien (LICENSE, THIRD-PARTY-NOTICES.md) bleiben relativ.
 $repoUrl = 'https://github.com/KBR-Wothan/ai.TRI-DM/blob/main/'
@@ -73,6 +78,8 @@ $ownFiles = 'ai.TRI.exe', 'ai.TRI.dll', 'Aitri.Core.dll', 'Aitri.Ki.dll', 'Aitri
     'ai.TRI.runtimeconfig.json',
     # Leseprozess (Dokumente werden in einem eigenen Prozess gelesen)
     'aitri-docreader.exe', 'aitri-docreader.dll', 'aitri-docreader.deps.json', 'aitri-docreader.runtimeconfig.json',
+    # PDF-Hilfsprozess des Belegeingangs (PDFs werden nur in diesem eigenen Prozess geprueft)
+    'Aitri.Pdf.dll', 'aitri-pdftool.exe', 'aitri-pdftool.dll', 'aitri-pdftool.deps.json', 'aitri-pdftool.runtimeconfig.json',
     'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md'
 $noticesText = [IO.File]::ReadAllText((Join-Path $out 'THIRD-PARTY-NOTICES.md'), $utf8)
 $unlisted = @(foreach ($file in Get-ChildItem $out -Recurse -File) {

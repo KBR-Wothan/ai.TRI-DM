@@ -12,8 +12,10 @@ namespace Aitri
     /// <summary>
     /// Verbrauchszähler je Monat (UTC) in <c>ki-usage-&lt;jjjj-MM&gt;.json</c> im Einstellungsordner: je Anbieter und Modell Anfragen, Tokens und
     /// geschätzte Kosten. Mehrere Prozesse zählen gemeinsam: Lesen, Ändern und Schreiben geschehen vollständig unter der Sperrdatei
-    /// <c>&lt;Datei&gt;.lock</c> (<see cref="FileLock"/>, bis 2 s), geschrieben wird atomar über eine ".tmp"-Datei. Eine kaputte Datei bleibt als
-    /// <c>&lt;Datei&gt;.defekt-&lt;Zeitstempel&gt;</c> erhalten; gezählt wird dann neu. Datei- und Sperrzugriffe: nicht auf dem UI-Thread.
+    /// <c>&lt;Datei&gt;.lock</c> (<see cref="FileLock"/>, bis 2 s), geschrieben wird atomar über eine ".tmp"-Datei. Eine kaputte Datei wird nie
+    /// überschrieben: <see cref="Add"/> legt sie als <c>&lt;Datei&gt;.defekt-&lt;JJJJMMTT-hhmmss&gt;</c> beiseite und zählt in einer neuen weiter;
+    /// solange sie daliegt, gilt der Monat als beschädigt (<see cref="IsDamaged"/> – der Nutzer prüft und löscht sie). Datei- und Sperrzugriffe:
+    /// nicht auf dem UI-Thread.
     /// </summary>
     public sealed class KiUsageLedger
     {
@@ -39,17 +41,21 @@ namespace Aitri
         public static string FileName(DateTime utc)
             => @"ki-usage-" + Utc(utc).ToString(@"yyyy-MM", CultureInfo.InvariantCulture) + @".json";
 
-        /// <summary>Bucht eine Anfrage im laufenden Monat. costUsd null: Modell ohne Preis (nur Tokens). Sperre nicht erhalten → IOException.</summary>
+        /// <summary>
+        /// Bucht eine Anfrage im laufenden Monat. costUsd null: Modell ohne Preis (nur Tokens). Sperre nicht erhalten oder Datei nicht lesbar →
+        /// IOException, nichts geändert. Ist die Datei kaputt, wird sie zuerst beiseitegelegt (nie überschrieben), gezählt wird neu.
+        /// </summary>
         public void Add(string providerId, string model, KiUsage u, decimal? costUsd)
         {
-            string path = Path.Combine(_dir, FileName(_utcNow()));
+            DateTime now = _utcNow();
+            string path = Path.Combine(_dir, FileName(now));
             Directory.CreateDirectory(_dir);
             using (FileLock.Acquire(path, LockTimeout))
             {
                 UsageFile? data = Read(path);
                 if (data == null)
                 {
-                    KeepBroken(path);
+                    SetAside(path, now);
                     data = new UsageFile();
                 }
                 Entry? e = data.Entries.Find(x => x.Provider == providerId && x.Model == model);
@@ -65,7 +71,8 @@ namespace Aitri
 
         /// <summary>
         /// Verbrauch des Monats von <paramref name="utc"/> je Anbieter und Modell (nach Anbieter, dann Modell sortiert). Cost: Summe der gebuchten
-        /// Kosten; null, wenn keine Anfrage einen Preis hatte. Eine kaputte Datei zählt hier als leer (gesichert wird sie beim nächsten Buchen).
+        /// Kosten; null, wenn keine Anfrage einen Preis hatte. Eine kaputte Datei zählt hier als leer (beiseitegelegt wird sie beim nächsten Buchen;
+        /// ob der Monat verlässlich gezählt ist, sagt <see cref="IsDamaged"/>).
         /// </summary>
         public IReadOnlyList<(string Provider, string Model, long Requests, long In, long Out, decimal? Cost)> Month(DateTime utc)
         {
@@ -83,6 +90,26 @@ namespace Aitri
 
         /// <summary>Geschätzte Kosten des Monats in USD (Anfragen ohne Preis zählen nicht mit).</summary>
         public decimal MonthCostUsd(DateTime utc) => Month(utc).Sum(e => e.Cost ?? 0m);
+
+        /// <summary>
+        /// Ist der Zähler des Monats von <paramref name="utc"/> nicht verlässlich? Ja, wenn die Monatsdatei kaputt (kein gültiger Inhalt) oder
+        /// nicht lesbar ist (gesperrt, kein Zugriff, Sperre nicht erhalten) oder wenn eine beiseitegelegte Datei dieses Monats
+        /// (<c>&lt;Datei&gt;.defekt-…</c>) daliegt – bis der Nutzer sie geprüft und gelöscht hat. Fehlt die Datei, ist nichts beschädigt.
+        /// Ändert nichts (legt höchstens die Sperrdatei an). Dateizugriff: nicht auf dem UI-Thread.
+        /// </summary>
+        public bool IsDamaged(DateTime utc)
+        {
+            string name = FileName(utc);
+            string path = Path.Combine(_dir, name);
+            try
+            {
+                if (Directory.Exists(_dir) && Directory.EnumerateFiles(_dir, name + @".defekt-*").Any()) return true;
+                if (!File.Exists(path)) return false;
+                using (FileLock.Acquire(path, LockTimeout))
+                    return File.Exists(path) && Read(path) == null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+        }
 
         static DateTime Utc(DateTime t) => t.Kind == DateTimeKind.Local ? t.ToUniversalTime() : t;
 
@@ -120,15 +147,18 @@ namespace Aitri
             }
         }
 
-        /// <summary>Unter der Sperre: kaputte Datei als "&lt;Datei&gt;.defekt-&lt;Zeitstempel&gt;" sichern. Gelingt das nicht: Ausnahme – nie still überschreiben.</summary>
-        static void KeepBroken(string path)
+        /// <summary>
+        /// Unter der Sperre: kaputte Datei als "&lt;Datei&gt;.defekt-&lt;JJJJMMTT-hhmmss&gt;" (Uhr des Zählers) beiseitelegen – umbenannt, nie
+        /// überschrieben. Gelingt das nicht: Ausnahme, die Datei bleibt, wie sie ist.
+        /// </summary>
+        static void SetAside(string path, DateTime utc)
         {
-            string stamp = DateTime.UtcNow.ToString(@"yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            string stamp = Utc(utc).ToString(@"yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             for (int n = 1; n <= MaxBrokenCopies; n++)
             {
-                string copy = path + @".defekt-" + stamp + (n == 1 ? "" : "-" + n.ToString(CultureInfo.InvariantCulture));
-                if (File.Exists(copy)) continue;
-                File.Copy(path, copy, overwrite: false);
+                string aside = path + @".defekt-" + stamp + (n == 1 ? "" : "-" + n.ToString(CultureInfo.InvariantCulture));
+                if (File.Exists(aside)) continue;
+                File.Move(path, aside, overwrite: false);
                 return;
             }
             throw new IOException(L.T("Die kaputte Verbrauchsdatei ließ sich nicht sichern: ") + path);

@@ -31,6 +31,7 @@ namespace Aitri.Tests
         public IShell Shell { get; }
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Gesetzt, sobald ein Stat unter dem hängenden Pfad wartet.</summary>
         public ManualResetEventSlim StatBlocked { get; } = new(false);
@@ -80,6 +81,7 @@ namespace Aitri.Tests
                 => inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
             public long FreeSpace(string dir) => inner.FreeSpace(dir);
             public bool SameVolume(string a, string b) => inner.SameVolume(a, b);
+            public bool IsInUse(string path) => inner.IsInUse(path);
             public bool IsNetwork(string path) => inner.IsNetwork(path);
             public IReadOnlyList<DriveEntry> Drives() => inner.Drives();
             public string? ValidateName(string name) => inner.ValidateName(name);
@@ -101,6 +103,7 @@ namespace Aitri.Tests
             public bool EditWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void OpenWith(string program, string arguments, string path, string workingDir) => throw new NotSupportedException("Tests öffnen keine Programme");
             public void RunInTerminal(string? command, string workingDir) => inner.RunInTerminal(command, workingDir);
+            public bool IsDangerousType(string path) => inner.IsDangerousType(path);
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(path);
         }

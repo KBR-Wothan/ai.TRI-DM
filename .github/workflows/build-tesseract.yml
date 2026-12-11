@@ -20,6 +20,9 @@ env:
   VCPKG_COMMIT: ce8bee37fe721f950c78224cda5983aef6626ad5
   # triplets/community: x64, Visual-C++-Laufzeit und Bibliotheken statisch, nur Release
   VCPKG_TRIPLET: x64-windows-static-release
+  # genau diese Ports des Ziel-Triplets (alle statisch in tesseract.exe); giflib, libwebp und openjpeg kommen über die
+  # Standard-Features von leptonica (gif, webp, openjpeg), die tesseract anfordert - leptonica[core] hebt sie nicht auf
+  EXPECTED_PORTS: giflib leptonica libjpeg-turbo libpng libwebp openjpeg tesseract tiff zlib
   # Sprachdaten: deu und eng aus tessdata_best, osd aus tessdata (Blob-Kennungen je Datei im Schritt "Sprachdaten holen")
   TESSDATA_BEST_COMMIT: e12c65a915945e4c28e237a9b52bc4a8f39a0cec
   TESSDATA_COMMIT: ced78752cc61322fb554c280d13360b35b8684e4
@@ -95,8 +98,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          # ohne libcurl, libarchive, Trainingswerkzeuge und OpenMP; [core] schaltet die Standard-Features ab (auch bei leptonica,
-          # das tesseract sonst mit gif/openjpeg/webp anfordern würde)
+          # ohne libcurl, libarchive, Trainingswerkzeuge und OpenMP: tesseract[core] und tiff[core] schalten deren Standard-Features
+          # ab. Bei leptonica bleiben gif, openjpeg und webp an, weil tesseract leptonica mit Standard-Features anfordert (erster Lauf
+          # 2026-12-10); das ist zugelassen, die Portliste prüft der nächste Schritt (EXPECTED_PORTS).
           & 'D:\v\vcpkg.exe' install 'tesseract[core]' 'leptonica[core]' 'tiff[core]' --triplet $env:VCPKG_TRIPLET `
               '--x-buildtrees-root=D:\b' '--x-install-root=D:\i' --disable-metrics
 
@@ -116,16 +120,20 @@ jobs:
           $ports = @($installed.Values | Where-Object { $_.triplet -eq $triplet } | Sort-Object { $_.package_name })
           if ($ports.Count -eq 0) { throw "vcpkg list nennt keine Ports für $triplet." }
           $names = @($ports | ForEach-Object { $_.package_name })
-          Write-Host "Ports ($triplet): $($names -join ', ')"
-          foreach ($need in 'tesseract', 'leptonica', 'libjpeg-turbo', 'libpng', 'tiff', 'zlib') {
-              if ($names -cnotcontains $need) { throw "Port $need fehlt." }
+          $shownPorts = @($ports | ForEach-Object { if (@($_.features).Count -gt 0) { "$($_.package_name)[$(@($_.features) -join ',')]" } else { $_.package_name } })
+          Write-Host "Ports ($triplet): $($shownPorts -join ', ')"
+          # die Portliste muss genau EXPECTED_PORTS sein - ein zusätzlicher (z. B. curl, libarchive) oder fehlender Port bricht ab
+          $expectedPorts = @($env:EXPECTED_PORTS -split '\s+' | Where-Object { $_ })
+          if ($expectedPorts.Count -eq 0) { throw 'EXPECTED_PORTS ist leer.' }
+          $missing = @($expectedPorts | Where-Object { $names -cnotcontains $_ })
+          $extra = @($names | Where-Object { $expectedPorts -cnotcontains $_ })
+          if ($missing.Count -gt 0 -or $extra.Count -gt 0) {
+              throw "Die Portliste weicht ab - fehlt: [$($missing -join ', ')], zusätzlich: [$($extra -join ', ')]."
           }
-          foreach ($forbidden in 'curl', 'libarchive') {
-              if ($names -contains $forbidden) { throw "Port $forbidden ist mitgebaut worden - er soll nicht in tesseract.exe." }
-          }
-          foreach ($p in $ports | Where-Object { $_.package_name -in 'tesseract', 'leptonica', 'tiff' }) {
-              if (@($p.features).Count -gt 0) { throw "$($p.package_name) wurde mit Features gebaut: $(@($p.features) -join ', ') (erwartet: [core])." }
-          }
+          # tesseract ohne libcurl, libarchive und Trainingswerkzeuge
+          $tesseractPort = @($ports | Where-Object { $_.package_name -ceq 'tesseract' })[0]
+          $badFeatures = @(@($tesseractPort.features) | Where-Object { $_ -in 'curl', 'libarchive', 'training-tools' })
+          if ($badFeatures.Count -gt 0) { throw "tesseract wurde mit Features gebaut, die nicht hinein sollen: $($badFeatures -join ', ')." }
 
           # Lizenzen: Kennungen aus den SPDX-Angaben, die vcpkg je Port schreibt (share/<port>/vcpkg.spdx.json, licenseConcluded)
           $allowed = 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'MIT', 'Zlib', 'libpng-2.0', 'Libpng', 'libtiff', 'IJG'
@@ -173,7 +181,8 @@ jobs:
               }
               Copy-Item -LiteralPath $copyright -Destination "$pkg\licenses\$name-copyright.txt"
               $portVersion = if ([int]$p.port_version -gt 0) { "$($p.version)#$($p.port_version)" } else { $p.version }
-              $lines.Add("  $name $portVersion - $shown")
+              $portFeatures = if (@($p.features).Count -gt 0) { " [$(@($p.features) -join ',')]" } else { '' }
+              $lines.Add("  $name $portVersion$portFeatures - $shown")
               Write-Host "Lizenz ${name}: $shown (copyright SHA-256 $hash)"
           }
           if ($problems.Count -gt 0) {
@@ -196,9 +205,20 @@ jobs:
           $vs = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)[0]
           if (-not $vs) { throw 'Visual Studio mit den C++-Werkzeugen für x64 nicht gefunden (vswhere).' }
           $vsVersion = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion)[0]
-          $msvc = (Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') | Select-Object -First 1).Trim()
+          # Standardversion der C++-Werkzeuge (die vcpkg benutzt); fehlt die Angabe, die höchste installierte Version mit dumpbin
+          $msvc = $null
+          $defaultFile = Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
+          if (Test-Path -LiteralPath $defaultFile -PathType Leaf) {
+              $msvc = ([string](Get-Content -LiteralPath $defaultFile | Select-Object -First 1)).Trim()
+          }
+          if (-not $msvc -or -not (Test-Path -LiteralPath (Join-Path $vs "VC\Tools\MSVC\$msvc\bin\Hostx64\x64\dumpbin.exe") -PathType Leaf)) {
+              $msvc = @(Get-ChildItem -LiteralPath (Join-Path $vs 'VC\Tools\MSVC') -Directory |
+                  Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\x64\dumpbin.exe')) } |
+                  Sort-Object { [version]$_.Name } | Select-Object -Last 1 | ForEach-Object { $_.Name })[0]
+          }
+          if (-not $msvc) { throw "dumpbin nicht gefunden (unter $vs\VC\Tools\MSVC)." }
           $dumpbin = Join-Path $vs "VC\Tools\MSVC\$msvc\bin\Hostx64\x64\dumpbin.exe"
-          if (-not (Test-Path -LiteralPath $dumpbin -PathType Leaf)) { throw "dumpbin nicht gefunden ($dumpbin)." }
+          Write-Host "dumpbin: $dumpbin"
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "TS_MSVC=MSVC $msvc (Visual Studio $vsVersion)"
 
           $out = @(& $dumpbin /nologo /dependents $exe)
@@ -370,14 +390,17 @@ jobs:
           [IO.File]::WriteAllText("$pkg\VERSION.txt", (($info -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
           Get-Content -LiteralPath "$pkg\VERSION.txt" | ForEach-Object { Write-Host $_ }
 
-          # Vollständigkeit
-          $expected = 'tesseract.exe', 'VERSION.txt', 'tessdata/deu.traineddata', 'tessdata/eng.traineddata', 'tessdata/osd.traineddata',
-              'licenses/tessdata-LICENSE.txt', 'licenses/tessdata_best-LICENSE.txt', 'licenses/tesseract-copyright.txt',
-              'licenses/leptonica-copyright.txt', 'licenses/libjpeg-turbo-copyright.txt', 'licenses/libpng-copyright.txt',
-              'licenses/tiff-copyright.txt', 'licenses/zlib-copyright.txt'
-          $files = @(Get-ChildItem -LiteralPath $pkg -Recurse -File)
+          # Inhalt: genau diese Dateien - feste Teile und je Port aus EXPECTED_PORTS seine Lizenzdatei
+          $expected = @('tesseract.exe', 'VERSION.txt', 'tessdata/deu.traineddata', 'tessdata/eng.traineddata', 'tessdata/osd.traineddata',
+              'licenses/tessdata-LICENSE.txt', 'licenses/tessdata_best-LICENSE.txt') +
+              @($env:EXPECTED_PORTS -split '\s+' | Where-Object { $_ } | ForEach-Object { "licenses/$_-copyright.txt" })
+          $files = @(Get-ChildItem -LiteralPath $pkg -Recurse -File -Force)
           $entries = @($files | ForEach-Object { $_.FullName.Substring($pkg.Length + 1).Replace('\', '/') })
-          foreach ($e in $expected) { if ($entries -cnotcontains $e) { throw "Im Paket fehlt $e." } }
+          $missingFiles = @($expected | Where-Object { $entries -cnotcontains $_ })
+          $extraFiles = @($entries | Where-Object { $expected -cnotcontains $_ })
+          if ($missingFiles.Count -gt 0 -or $extraFiles.Count -gt 0) {
+              throw "Paketinhalt weicht ab - fehlt: [$($missingFiles -join ', ')], zusätzlich: [$($extraFiles -join ', ')]."
+          }
 
           # Byte-Suche wie tools/release.ps1 (3c/4): jede Datei als Bytes, in ASCII/UTF-8 und UTF-16LE, ohne Groß-/Kleinschreibung
           $latin1 = [System.Text.Encoding]::GetEncoding(28591)

@@ -17,6 +17,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class UndoRecordingTests
     {
+        public UndoRecordingTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
         static readonly IFileSystem Fs = TestPlatform.Windows().Fs;
         static CancellationToken Ct => TestContext.Current.CancellationToken;

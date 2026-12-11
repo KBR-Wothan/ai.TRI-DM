@@ -15,6 +15,8 @@ namespace Aitri.Core.Tests
     [SupportedOSPlatform("windows")]
     public class ExternalToolsTests
     {
+        public ExternalToolsTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static ToolRule Rule(string ext, string program, string args = "%1") => new() { Extensions = ext, Program = program, Arguments = args };
 
         // ---- Regeln ----
@@ -238,14 +240,77 @@ namespace Aitri.Core.Tests
             Assert.Single(e.Shell.Opened);
         }
 
-        /// <summary>Die Liste der ausführbaren bzw. aktiven Typen (mindestens die aus Ruling R40), auch mit Punkten/Leerzeichen am Ende.</summary>
+        /// <summary>
+        /// Die Liste der ausführbaren bzw. aktiven Typen (mindestens die aus Ruling R40 und die Ergänzungen aus Task 6a, auch die Typen von
+        /// macOS), auch mit Punkten/Leerzeichen am Ende.
+        /// </summary>
         [Theory]
         [InlineData("a.exe")] [InlineData("a.msi")] [InlineData("a.msp")] [InlineData("a.com")] [InlineData("a.scr")] [InlineData("a.bat")]
         [InlineData("a.cmd")] [InlineData("a.ps1")] [InlineData("a.psm1")] [InlineData("a.vbs")] [InlineData("a.vbe")] [InlineData("a.js")]
         [InlineData("a.jse")] [InlineData("a.wsf")] [InlineData("a.wsh")] [InlineData("a.hta")] [InlineData("a.cpl")] [InlineData("a.lnk")]
         [InlineData("a.url")] [InlineData("a.appref-ms")] [InlineData("a.reg")] [InlineData("a.jar")] [InlineData("A.EXE")]
         [InlineData("a.exe.")] [InlineData("a.exe ")] [InlineData(".bat")]
+        [InlineData("a.msc")] [InlineData("a.pif")] [InlineData("a.msix")] [InlineData("a.appx")]
+        [InlineData("a.app")] [InlineData("a.command")] [InlineData("a.pkg")] [InlineData("a.dmg")] [InlineData("a.tool")] [InlineData("a.workflow")]
+        [InlineData("a.sh")] [InlineData("Rechner.APP")]
         public void ActiveTypes_Recognized(string name) => Assert.True(ViewCommands.IsActiveType(name), name);
+
+        /// <summary>
+        /// F4 auf einem ausführbaren Typ ohne „Bearbeiten“ (auch Typen von macOS): nie mit dem Standardprogramm öffnen (das hieße: starten),
+        /// sondern die Meldung. Gefragt wird die Shell (<see cref="IShell.IsDangerousType"/>), die die Liste des Kerns kennt.
+        /// </summary>
+        [Theory]
+        [InlineData("programm.exe")]
+        [InlineData("start.appref-ms")]
+        [InlineData("seite.hta")]
+        [InlineData("Rechner.app")]
+        [InlineData("skript.command")]
+        public async Task Edit_DangerousTypes_NotOpened(string name)
+        {
+            using var e = await Setup();
+            e.T.File("L/" + name, "x");
+            await e.Left.RefreshAsync();
+            e.Shell.HasEditVerb = _ => false;
+            e.Select(name);
+
+            Assert.True(await e.Run("edit.file"));
+
+            Assert.Equal((L.T("Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet."), false), Assert.Single(e.Ui.Notes));
+            Assert.Empty(e.Shell.Opened);
+            Assert.Equal(e.T.P("L/" + name), Assert.Single(e.Shell.DangerousAsked));
+        }
+
+        /// <summary>Hält die Shell einen Typ für gefährlich, den die Liste nicht kennt (Windows: AssocIsDangerous), öffnet F4 ihn ebenso nicht.</summary>
+        [Fact]
+        public async Task Edit_ShellSaysDangerous_NotOpened()
+        {
+            using var e = await Setup();
+            e.T.File("L/einstellung.xyz", "x");
+            await e.Left.RefreshAsync();
+            e.Shell.HasEditVerb = _ => false;
+            e.Shell.IsDangerous = p => p.EndsWith(".xyz", StringComparison.Ordinal);
+            e.Select("einstellung.xyz");
+
+            Assert.True(await e.Run("edit.file"));
+
+            Assert.Equal((L.T("Für diesen Dateityp ist kein Bearbeiten-Programm eingerichtet."), false), Assert.Single(e.Ui.Notes));
+            Assert.Empty(e.Shell.Opened);
+        }
+
+        /// <summary>Ein harmloser Typ ohne „Bearbeiten“ (PDF) öffnet mit dem Standardprogramm, ohne Meldung.</summary>
+        [Fact]
+        public async Task Edit_Pdf_Opened()
+        {
+            using var e = await Setup();
+            e.Shell.HasEditVerb = _ => false;
+            e.Select("b.pdf");
+
+            Assert.True(await e.Run("edit.file"));
+
+            Assert.Equal(e.T.P("L/b.pdf"), Assert.Single(e.Shell.Opened));
+            Assert.Equal(e.T.P("L/b.pdf"), Assert.Single(e.Shell.DangerousAsked));
+            Assert.Empty(e.Ui.Notes);
+        }
 
         [Theory]
         [InlineData("a.txt")] [InlineData("a.pdf")] [InlineData("a.docx")] [InlineData("exe")] [InlineData("a.exe.txt")] [InlineData("a")]

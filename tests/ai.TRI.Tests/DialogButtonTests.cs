@@ -59,6 +59,11 @@ namespace Aitri.Tests
                 ("KiProviderDialog", new KiProviderDialog()),
                 ("KeyMapWindow", new KeyMapWindow()),
                 ("InfoDialog", new InfoDialog()),
+                // Stand 3 (R50): dieselben Regeln
+                ("JobWindow", new Aitri.Inbox.JobWindow()),
+                ("SenderSeedDialog", new Aitri.Inbox.SenderSeedDialog()),
+                ("LearnedWindow", new Aitri.Inbox.LearnedWindow()),
+                ("InboxWindow", new Aitri.Inbox.InboxWindow()),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
@@ -74,12 +79,41 @@ namespace Aitri.Tests
             return list;
         }
 
+        /// <summary>„…“ (Ordner wählen) und Bausteine wie „{Absender}“: ohne Buchstaben bzw. in geschweiften Klammern.</summary>
+        static bool IsSymbolOrToken(string text)
+            => text.Length > 0 && (!text.Any(char.IsLetter) || (text.StartsWith('{') && text.EndsWith('}')));
+
         [AvaloniaFact]
         public void DialogButtons_DefaultIsAccent_UnlessCancel()
         {
             foreach ((string name, Control dialog) in All())
                 foreach (Button b in Buttons(dialog).Where(b => b.IsDefault))
                     Assert.True(b.Classes.Contains("accent") == !IsCancelRole(b), $"{name}: {b.Name} (Standardknopf)");
+        }
+
+        /// <summary>
+        /// R50: Die Fenster aus Stand 3 folgen den Knopfregeln von 3.1 – Standardknopf in Akzentfarbe (Job-Fenster „Speichern“, Erstbefüllung
+        /// „Übernehmen“, Gelernt „Schließen“), „Freigeben“ im Belegeingang in Akzentfarbe, „Schließen“ und „Einlesen abbrechen“ mit Zugriffstaste,
+        /// „Abbrechen“ der Erstbefüllung als Abbrechen-Knopf. Auf Deutsch und Englisch.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("de")]
+        [InlineData("en")]
+        public void Stand3Dialogs_ButtonRules(string lang)
+        {
+            L.Init(lang);
+            var job = new Aitri.Inbox.JobWindow();
+            Assert.True(job.SaveButton.IsDefault);
+            Assert.Contains("accent", job.SaveButton.Classes);
+            Assert.Equal(L.T("S_chließen"), job.CloseButton.Content);
+            Assert.Contains('_', job.CancelReadButton.Content as string ?? "");
+            var seed = new Aitri.Inbox.SenderSeedDialog();
+            Assert.Contains("accent", seed.ApplyButton.Classes);
+            Assert.True(seed.CancelButton.IsCancel);
+            var learned = new Aitri.Inbox.LearnedWindow();
+            Assert.Contains("accent", learned.CloseButton.Classes);
+            Assert.Contains('_', learned.CloseButton.Content as string ?? "");
+            Assert.Contains("accent", new Aitri.Inbox.InboxWindow().ApproveButton.Classes);
         }
 
         [AvaloniaFact]
@@ -110,6 +144,8 @@ namespace Aitri.Tests
                 foreach (Button b in Buttons(dialog))
                 {
                     string text = b.Content as string ?? "";
+                    // Symbol- und Bausteinknöpfe („…“ neben einem Feld mit beschrifteter Taste, „{Absender}“) tragen keine Zugriffstaste
+                    if (IsSymbolOrToken(text)) continue;
                     int count = text.Count(c => c == '_');
                     bool toggle = b is Avalonia.Controls.Primitives.ToggleButton;
                     if (toggle) Assert.True(count <= 1, $"{lang} {name}: {text}");   // Kästchen/Wahlknöpfe: „(_KI)“ ist dort geduldet

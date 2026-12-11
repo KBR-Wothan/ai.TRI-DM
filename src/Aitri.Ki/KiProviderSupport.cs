@@ -47,9 +47,12 @@ namespace Aitri
 
         public static string InvalidAnswer() => L.T("Die KI hat keine gültige Antwort im verlangten Format geliefert.");
 
-        public static string Refused(string? category) => string.IsNullOrWhiteSpace(category)
-            ? L.T("Die KI hat die Anfrage abgelehnt.")
-            : L.F("Die KI hat die Anfrage abgelehnt (Kategorie: {0}).", category);
+        /// <summary>Meldung zu einer Ablehnung: fester Text, höchstens mit der Kategorie (<see cref="KiSafeMessage.Refused"/>).</summary>
+        public static string Refused(string? category) => KiSafeMessage.Refused(category);
+
+        /// <summary>Ergebnis einer Ablehnung: ohne JSON, mit Meldung, als Ablehnung gekennzeichnet und mit der Kategorie des Anbieters.</summary>
+        public static KiResult Refusal(KiUsage usage, string model, string? category)
+            => new(null, usage, model, Refused(category), IsRefusal: true, RefusalCategory: category);
 
         /// <summary>Kleinste Probeanfrage: verlangt nur <c>{"ok": true}</c> und schickt keine Daten des Benutzers.</summary>
         public static KiRequest TestRequest()
@@ -119,7 +122,7 @@ namespace Aitri
         public static HttpRequestException ConnectionError(KiProviderConfig c, Exception? inner)
         {
             string name = DisplayName(c);
-            string message = c.IsLocal && !string.IsNullOrWhiteSpace(c.BaseUrl)
+            string message = c.StaysLocal() && !string.IsNullOrWhiteSpace(c.BaseUrl)
                 ? L.F("Keine Verbindung zu {0} – läuft der Dienst unter {1}?", name, c.BaseUrl)
                 : L.F("Keine Verbindung zu {0} – bitte die Netzverbindung prüfen.", name);
             return new HttpRequestException(HttpRequestError.ConnectionError, message, inner);

@@ -3,7 +3,11 @@ using Xunit;
 
 namespace Aitri.Core.Tests
 {
-    /// <summary>Tests, die die eingestellte Sprache (<see cref="L"/>, global) ändern oder von ihr abhängen, laufen nacheinander.</summary>
+    /// <summary>
+    /// Tests, die die eingestellte Sprache (<see cref="L"/>, global) ändern oder von ihr abhängen, laufen nacheinander. Die Reihenfolge der
+    /// Klassen ist nicht fest: jede Klasse setzt die Sprache, die sie erwartet, selbst (Konstruktor), und wer auf eine andere umstellt, stellt
+    /// sie in <c>finally</c> bzw. <c>Dispose</c> wieder her.
+    /// </summary>
     [CollectionDefinition(Name)]
     public sealed class LanguageCollection
     {
@@ -11,8 +15,12 @@ namespace Aitri.Core.Tests
     }
 
     [Collection(LanguageCollection.Name)]
-    public class LangTests
+    public sealed class LangTests : System.IDisposable
     {
+        public LangTests() => L.Init("de");
+
+        public void Dispose() => L.Init("de");
+
         [Fact]
         public void Init_En_TranslatesKnownText()
         {

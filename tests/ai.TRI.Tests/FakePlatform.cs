@@ -38,6 +38,7 @@ namespace Aitri.Tests
         public IShell Shell { get; }
         public ISecretStore Secrets => Memory;
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Die geschützten Werte (nur im Speicher).</summary>
         public MemorySecretStore Memory { get; } = new();
@@ -84,6 +85,24 @@ namespace Aitri.Tests
         /// <summary>Gesetzt: OpenRead wartet darauf (höchstens 10 s), wie eine Datei auf einem hängenden Netzlaufwerk.</summary>
         public ManualResetEventSlim? OpenGate { get; set; }
 
+        /// <summary>Gesetzt: Pfade, für die Enumerate und Stat sofort „Netzwerkpfad nicht erreichbar“ melden (statt am echten Netz zu warten).</summary>
+        public Func<string, bool>? Unreachable { get; set; }
+
+        /// <summary>Gesetzt (mit <see cref="EnumerateGate"/>): Enumerate dieser Ordner wartet auf das Gate – abbrechbar über den Token, wie ein langsames Netzlaufwerk.</summary>
+        public Func<string, bool>? EnumerateGated { get; set; }
+
+        public ManualResetEventSlim? EnumerateGate { get; set; }
+
+        /// <summary>So oft wurde ein Ordner aufgezählt, für den <see cref="EnumerateGated"/> gilt.</summary>
+        public int EnumerateGatedCalls => Volatile.Read(ref _enumerateGatedCalls);
+
+        int _enumerateGatedCalls;
+
+        void ThrowIfUnreachable(string path)
+        {
+            if (Unreachable?.Invoke(path) == true) throw new FsException(FsError.NetworkUnreachable, path, "Netzwerkpfad nicht erreichbar (Test): " + path);
+        }
+
         /// <summary>Ordner, deren Lesen mit „Zugriff verweigert“ scheitert (Lesefehler im Tab).</summary>
         public HashSet<string> DeniedDirs { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -100,7 +119,13 @@ namespace Aitri.Tests
             public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
             {
                 owner.NoteUiThread("Enumerate", dir);
+                owner.ThrowIfUnreachable(dir);
                 if (owner.DeniedDirs.Contains(dir)) throw new FsException(FsError.AccessDenied, dir, "Zugriff verweigert");
+                if (owner.EnumerateGated?.Invoke(dir) == true)
+                {
+                    Interlocked.Increment(ref owner._enumerateGatedCalls);
+                    owner.EnumerateGate?.Wait(ct);
+                }
                 return Checked(inner.Enumerate(dir, ct), dir);
             }
 
@@ -116,6 +141,7 @@ namespace Aitri.Tests
             public FileEntry? Stat(string path)
             {
                 owner.NoteUiThread("Stat", path);
+                owner.ThrowIfUnreachable(path);
                 return inner.Stat(path);
             }
 
@@ -138,6 +164,7 @@ namespace Aitri.Tests
                 => inner.SetMetadata(path, modifiedUtc, createdUtc, attributes);
             public long FreeSpace(string dir) => owner.FreeSpaceResult ?? inner.FreeSpace(dir);
             public bool SameVolume(string a, string b) => inner.SameVolume(a, b);
+            public bool IsInUse(string path) => inner.IsInUse(path);
             public bool IsNetwork(string path) => inner.IsNetwork(path);
             public string? ValidateName(string name) => inner.ValidateName(name);
         }
@@ -165,6 +192,7 @@ namespace Aitri.Tests
                 return true;
             }
             public void OpenWith(string program, string arguments, string path, string workingDir) => owner.OpenWithCalls.Enqueue((program, arguments, path, workingDir));
+            public bool IsDangerousType(string path) => inner.IsDangerousType(path);
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => owner.WhoLocksResult ?? inner.WhoLocks(path);
             public IDirWatcher Watch(string dir) => inner.Watch(dir);
@@ -210,5 +238,49 @@ namespace Aitri.Tests
                 else _values[name] = value;
             }
         }
+    }
+}
+
+namespace Aitri.Tests
+{
+    /// <summary>
+    /// Autostart nur im Speicher, Pfade unverändert, keine Konsole (Tests berühren nie die Registry); <see cref="ValueOf"/>: der gespeicherte
+    /// Befehl eines Eintrags; mit <see cref="Fails"/> scheitern Lesen und Schreiben des Autostarts wie ohne Rechte.
+    /// </summary>
+    sealed class MemorySystemIntegration : ISystemIntegration
+    {
+        readonly System.Collections.Generic.Dictionary<string, string> _autostart = new(System.StringComparer.Ordinal);
+        readonly Avalonia.Threading.Dispatcher _ui = Avalonia.Threading.Dispatcher.UIThread;   // beim Anlegen festgehalten (siehe FakePlatform.Ui)
+        public bool Fails { get; set; }
+
+        /// <summary>Verbundene Netzlaufwerke: Laufwerk („X:“) → Freigabe („\\nas\freigabe“); ToUncPath ersetzt das Laufwerk am Anfang eines Pfads.</summary>
+        public System.Collections.Concurrent.ConcurrentDictionary<string, string> UncMap { get; } = new(System.StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Wurde ToUncPath je auf dem UI-Thread gerufen (die Plattform fragt dafür das System)?</summary>
+        public bool UncOnUiThread { get; private set; }
+
+        public string ToUncPath(string path)
+        {
+            if (_ui.CheckAccess()) UncOnUiThread = true;
+            if (path.Length >= 2 && UncMap.TryGetValue(path.Substring(0, 2), out string? unc)) return unc + path.Substring(2);
+            return path;
+        }
+        public bool GetAutostart(string entryName)
+        {
+            if (Fails) throw new FsException(FsError.AccessDenied, "Run", "Zugriff verweigert (Test)");
+            lock (_autostart) return _autostart.ContainsKey(entryName);
+        }
+        public void SetAutostart(string entryName, string? commandLine)
+        {
+            if (Fails) throw new FsException(FsError.AccessDenied, "Run", "Zugriff verweigert (Test)");
+            lock (_autostart) { if (commandLine == null) _autostart.Remove(entryName); else _autostart[entryName] = commandLine; }
+        }
+        public string? ValueOf(string entryName) { lock (_autostart) return _autostart.GetValueOrDefault(entryName); }
+        public void AttachParentConsole() { }
+
+        /// <summary>Gestartete Programme mit Argumenten (es startet nichts).</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<(string Program, string[] Arguments)> Started { get; } = new();
+        public void StartProgram(string program, System.Collections.Generic.IReadOnlyList<string> arguments)
+            => Started.Enqueue((program, System.Linq.Enumerable.ToArray(arguments)));
     }
 }

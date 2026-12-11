@@ -59,7 +59,10 @@ namespace Aitri.Core.Tests
             if (error != null) throw new FsException(error.Value, path, "Testfehler " + error);
         }
 
-        public StringComparer NameComparer => inner.NameComparer;
+        /// <summary>Ersetzt, wenn gesetzt, den Namensvergleich (z. B. ein Dateisystem mit Groß-/Kleinschreibung).</summary>
+        public StringComparer? Comparer { get; set; }
+
+        public StringComparer NameComparer => Comparer ?? inner.NameComparer;
 
         /// <summary>Ersetzt, wenn gesetzt, die Einträge von Enumerate: bekommt Ordner und die echten Einträge (z. B. um mittendrin abzubrechen).</summary>
         public Func<string, IEnumerable<FileEntry>, IEnumerable<FileEntry>>? EnumerateHook { get; set; }
@@ -111,7 +114,11 @@ namespace Aitri.Core.Tests
 
         public long FreeSpace(string dir) { Hit(nameof(FreeSpace), dir); return FreeSpaceResult ?? inner.FreeSpace(dir); }
         public bool SameVolume(string a, string b) { Hit(nameof(SameVolume), a); return SameVolumeResult ?? inner.SameVolume(a, b); }
-        public bool IsNetwork(string path) => inner.IsNetwork(path);
+        public bool IsInUse(string path) { Hit(nameof(IsInUse), path); return inner.IsInUse(path); }
+        /// <summary>Gesetzt: Antwort von <see cref="IsNetwork"/> (z. B. eine Archivwurzel „auf dem NAS“); sonst die des echten Dateisystems.</summary>
+        public Func<string, bool>? IsNetworkFunc { get; set; }
+
+        public bool IsNetwork(string path) => IsNetworkFunc?.Invoke(path) ?? inner.IsNetwork(path);
         public IReadOnlyList<DriveEntry> Drives() => inner.Drives();
         public string? ValidateName(string name) => inner.ValidateName(name);
 
@@ -163,6 +170,7 @@ namespace Aitri.Core.Tests
         public IShell Shell => shell;
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
+        public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
 
         /// <summary>Dateisystem und Shell von Windows, geschützte Werte nur im Speicher.</summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]

@@ -16,5 +16,7 @@
   <ItemGroup>
     <!-- KI-Anbieter für Tests, gemeinsam mit den Kerntests (nie ein Netzaufruf) -->
     <Compile Include="..\Aitri.Core.Tests\FakeKiProvider.cs" Link="FakeKiProvider.cs" />
+    <!-- Ausführung eines Jobs für Tests (arbeitet nichts ab), gemeinsam mit den Kerntests -->
+    <Compile Include="..\Aitri.Core.Tests\FakeJobRunner.cs" Link="FakeJobRunner.cs" />
   </ItemGroup>
 </Project>

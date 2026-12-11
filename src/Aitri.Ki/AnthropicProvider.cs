@@ -141,7 +141,7 @@ namespace Aitri
             }
 
             if (m.StopReason == Refusal)
-                return new KiResult(null, usage, answered, KiProviderSupport.Refused(m.StopDetails?.Category));
+                return KiProviderSupport.Refusal(usage, answered, m.StopDetails?.Category);
 
             var text = new StringBuilder();
             foreach (BetaContentBlock b in m.Content)

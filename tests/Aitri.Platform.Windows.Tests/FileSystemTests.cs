@@ -310,6 +310,20 @@ namespace Aitri.Platform.Windows.Tests
         }
 
         [Fact]
+        public void IsInUse_ExclusiveHandleElsewhere_True_FreeFalse()
+        {
+            using var t = new TempDir();
+            string f = t.P("scan.pdf");
+            File.WriteAllText(f, "x");
+            Assert.False(fs.IsInUse(f));
+            using (new FileStream(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.True(fs.IsInUse(f));
+            Assert.False(fs.IsInUse(f));
+            var ex = Assert.Throws<FsException>(() => fs.IsInUse(t.P("fehlt.pdf")));
+            Assert.Equal(FsError.NotFound, ex.Error);
+        }
+
+        [Fact]
         public void OpenRead_LockedFile_ThrowsInUse()
         {
             using var t = new TempDir();

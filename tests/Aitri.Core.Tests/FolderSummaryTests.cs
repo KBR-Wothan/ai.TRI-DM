@@ -38,12 +38,16 @@ namespace Aitri.Core.Tests
         }
 
         [Fact]
-        public async Task Measure_RunsOffCallingThread()
+        public void Measure_RunsOffCallingThread()
         {
             var fs = new FakeFileSystem().AddDir(@"C:\q", FakeFileSystem.File("a", 1));
-            int me = Environment.CurrentManagedThreadId;
-            await FolderSummary.MeasureAsync(fs, @"C:\q", CancellationToken.None);
+            // eigener Thread: ein Pool-Thread kann die Arbeit nach dem await selbst übernehmen und wäre dann kein Beleg
+            int me = -1;
+            var caller = new Thread(() => { me = Environment.CurrentManagedThreadId; FolderSummary.MeasureAsync(fs, @"C:\q", CancellationToken.None).GetAwaiter().GetResult(); });
+            caller.Start();
+            caller.Join();
             Assert.DoesNotContain(me, fs.EnumerateThreads);
+            Assert.NotEmpty(fs.EnumerateThreads);
         }
 
         [Fact]

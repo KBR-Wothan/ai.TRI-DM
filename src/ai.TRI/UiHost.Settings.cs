@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
@@ -16,13 +18,80 @@ namespace Aitri
         /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs).</summary>
         public async Task ShowSettingsAsync()
             => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync, this, RunCommandAsync));
+                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync));
 
         /// <summary>Führt einen Befehl über den Router (und damit den CommandRunner) aus – für die Knöpfe der Einstellungen; wartet nicht auf sein Ende.</summary>
         Task RunCommandAsync(string id)
         {
             _window.Execute(id);
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Hinweise beim Einschalten von „Infobereich beim Anmelden starten“ (im Hintergrund): die exe liegt auf einem Netzlaufwerk oder
+        /// Wechseldatenträger (<see cref="AutostartPolicy.LocationHint"/>), kein Job hat einen Zeitplan (dann gibt es den Eintrag noch nicht).
+        /// </summary>
+        Task<IReadOnlyList<string>> AutostartHintsAsync()
+        {
+            IFileSystem fs = _rt.Platform.Fs;
+            string exe = _rt.ExePath;
+            JobStore? jobs = _rt.Services.Jobs;
+            return Task.Run<IReadOnlyList<string>>(() =>
+            {
+                var hints = new List<string>();
+                if (AutostartPolicy.LocationHint(fs, exe) is { } where) hints.Add(where);
+                bool scheduled;
+                try
+                {
+                    scheduled = jobs != null && AutostartPolicy.ShouldExist(true, jobs.All());
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    scheduled = true;   // nicht zu sagen: kein Hinweis
+                }
+                if (!scheduled) hints.Add(L.T("Noch hat kein Job einen Zeitplan – der Eintrag entsteht, sobald einer einen bekommt."));
+                return hints;
+            });
+        }
+
+        Task _autostartApplied = Task.CompletedTask;   // das zuletzt angestoßene Prüfen des Autostarts (UI-Thread; wirft nie)
+
+        /// <summary>
+        /// Autostart-Eintrag nach der Regel (<see cref="AutostartPolicy"/>: nur, wenn der Nutzer ihn will und ein Job einen Zeitplan hat; sonst
+        /// entfernt) – nach dem Umschalten in den Einstellungen und nach dem Speichern jedes Jobs (Job-Fenster, Task 14). Im Hintergrund, der
+        /// Reihe nach (der zuletzt angestoßene Stand gilt); scheitert es, steht der Grund in der Meldungszeile. Ohne beschreibbaren
+        /// Einstellungsort (Selbsttest) geschieht nichts. Vom UI-Thread aufrufen.
+        /// </summary>
+        internal async Task ApplyAutostartAsync()
+        {
+            if (!_rt.Store.Place.CanSave || _rt.Services.Jobs is not { } jobs) return;
+            bool wants = _rt.Services.Settings.TrayAtLogon;
+            string dir = _rt.Store.Place.Dir, exe = _rt.ExePath;
+            ISystemIntegration system = _rt.Platform.Integration;
+            Task previous = _autostartApplied;
+            var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _autostartApplied = mine.Task;
+            try
+            {
+                await previous;
+                string? error = await Task.Run(() =>
+                {
+                    try
+                    {
+                        AutostartPolicy.Apply(system, dir, exe, AutostartPolicy.ShouldExist(wants, jobs.All()));
+                        return null;
+                    }
+                    catch (Exception e) when (e is FsException or IOException or UnauthorizedAccessException)
+                    {
+                        return e.Message;
+                    }
+                });
+                if (error != null) Notify(L.F("Der Autostart-Eintrag ließ sich nicht ändern: {0}", error), error: true);
+            }
+            finally
+            {
+                mine.TrySetResult();
+            }
         }
 
         /// <summary>Dateiauswahl des Systems für ein externes Programm (Gruppe „Programme“); liefert seinen lokalen Pfad (sonst null, mit Meldung).</summary>
@@ -59,6 +128,9 @@ namespace Aitri
                     break;
                 case SettingsEffect.Hidden:
                     _window.ApplyShowHidden(s.ShowHidden);
+                    break;
+                case SettingsEffect.Autostart:
+                    _ = ApplyAutostartAsync();
                     break;
             }
             _ = SaveSettingsAsync();

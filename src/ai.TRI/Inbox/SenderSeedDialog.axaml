@@ -1,0 +1,30 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Inbox.SenderSeedDialog"
+           Width="640"
+           AutomationProperties.Name="{l:Tr 'Absenderliste aus dem Archiv befüllen'}">
+  <!-- Erstbefüllung der Absenderliste (Konzept 5.6): Gruppen ähnlicher Schreibweisen mit Häufigkeit; je Gruppe an/ab (Leertaste) und die
+       Kurzform (wählen oder eintippen). Im Archiv wird nichts umbenannt. -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Absenderliste aus dem Archiv befüllen'}" />
+      <TextBlock x:Name="InfoBlock" Classes="muted" TextWrapping="Wrap" />
+      <ListBox x:Name="GroupList" Height="240" AutomationProperties.Name="{l:Tr 'Absender im Archiv'}" />
+      <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
+        <Label x:Name="ShortLabel" VerticalAlignment="Center" Padding="0" Content="{l:Tr '_Kurzform'}" />
+        <TextBox x:Name="ShortBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Kurzform der Gruppe'}" />
+        <Label x:Name="SpellingLabel" Grid.Column="2" VerticalAlignment="Center" Padding="0" Content="{l:Tr 'Schreib_weise'}" />
+        <ComboBox x:Name="SpellingBox" Grid.Column="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Schreibweise als Kurzform'}" />
+      </Grid>
+      <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ApplyButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr 'Über_nehmen'}" />
+        <Button x:Name="CancelButton" MinWidth="110" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>
