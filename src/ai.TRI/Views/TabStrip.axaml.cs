@@ -9,7 +9,8 @@ namespace Aitri.Views
 {
     /// <summary>
     /// Tab-Leiste eines Panels: je Tab der Ordnername (voller Pfad als Hinweis), der aktive hervorgehoben; Klick wechselt, mittlere
-    /// Maustaste schließt, "+" legt einen neuen Tab an. Nicht fokussierbar – die Tastatur bleibt in der Liste (Strg+T, Strg+W,
+    /// Maustaste schließt, Rechtsklick meldet <see cref="TabMenuRequested"/> (Schließen, Duplizieren, andere schließen), "+" legt einen
+    /// neuen Tab an. Nicht fokussierbar – die Tastatur bleibt in der Liste (Strg+T, Strg+W,
     /// Strg+Tab sind Befehle). Baut sich nur neu auf, wenn sich Tabs, Pfade oder der aktive Tab geändert haben.
     /// </summary>
     public partial class TabStrip : UserControl
@@ -19,6 +20,8 @@ namespace Aitri.Views
         readonly List<Border> _items = new();
         string _signature = "";
         bool _panelActive;
+        int _menuTab = -1;          // Rechtsklick auf diesen Tab gedrückt: das Menü öffnet beim Loslassen
+        MouseButton _menuButton;
 
         public TabStrip()
         {
@@ -33,6 +36,12 @@ namespace Aitri.Views
         public event Action<int>? TabCloseRequested;
 
         public event Action? NewTabRequested;
+
+        /// <summary>Rechtsklick (bzw. Strg+Klick in der Mac-Vorlage) auf einen Tab losgelassen (Index): das Panel zeigt sein Menü.</summary>
+        public event Action<int>? TabMenuRequested;
+
+        /// <summary>Strg+Klick wirkt wie ein Rechtsklick (Mac-Vorlage).</summary>
+        public bool CtrlClickIsRightClick { get; set; }
 
         /// <summary>Die Tab-Felder (für Tests).</summary>
         internal IReadOnlyList<Border> Items => _items;
@@ -73,6 +82,7 @@ namespace Aitri.Views
                 item.Classes.Set(PanelActiveClass, _panelActive);
                 ToolTip.SetTip(item, path);
                 item.PointerPressed += OnTabPressed;
+                item.PointerReleased += OnTabReleased;
                 ItemsHost.Children.Insert(i, item);
                 _items.Add(item);
             }
@@ -89,10 +99,26 @@ namespace Aitri.Views
         {
             if (sender is not Border { Tag: int index }) return;
             PointerPointProperties p = e.GetCurrentPoint(this).Properties;
-            if (p.IsLeftButtonPressed) TabClicked?.Invoke(index);
+            _menuTab = -1;
+            if (Controls.CommandMenu.IsMenuPress(p, e.KeyModifiers, CtrlClickIsRightClick))
+            {
+                // das Menü erscheint beim Loslassen
+                _menuTab = index;
+                _menuButton = p.IsRightButtonPressed ? MouseButton.Right : MouseButton.Left;
+            }
+            else if (p.IsLeftButtonPressed) TabClicked?.Invoke(index);
             else if (p.IsMiddleButtonPressed) TabCloseRequested?.Invoke(index);
             else return;
             e.Handled = true;
+        }
+
+        void OnTabReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            int index = _menuTab;
+            _menuTab = -1;
+            if (index < 0 || e.InitialPressMouseButton != _menuButton) return;
+            e.Handled = true;
+            TabMenuRequested?.Invoke(index);
         }
     }
 }

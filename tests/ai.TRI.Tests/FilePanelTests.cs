@@ -597,7 +597,7 @@ namespace Aitri.Tests
         // ---- Maus ----
 
         [AvaloniaFact]
-        public void Mouse_CtrlShiftRightClick_Mark_DoubleClickOpens()
+        public void Mouse_CtrlShiftClick_Mark_RightClickKeepsMarks_DoubleClickOpens()
         {
             using var env = new TestEnv();
             string a = env.Folder("a", "a1.txt", "a2.txt", "a3.txt", "a4.txt");
@@ -613,7 +613,13 @@ namespace Aitri.Tests
             Click(w, RowPoint(list, 3, w), mods: RawInputModifiers.Control);       // a2 markiert
             Click(w, RowPoint(list, 5, w), mods: RawInputModifiers.Shift);         // a2 … a4 markiert
             Assert.Equal(new[] { "a2.txt", "a3.txt", "a4.txt" }, view.Visible.Where(x => x.Marked).Select(x => x.Entry.Name));
-            Click(w, RowPoint(list, 2, w), MouseButton.Right);                    // a1 dazu
+            Click(w, RowPoint(list, 2, w), MouseButton.Right);                    // Rechtsklick: Cursor auf a1, Menü, Markierung bleibt (A2)
+            Assert.Equal("a1.txt", view.Current!.Entry.Name);
+            Assert.Equal(3, view.Visible.Count(x => x.Marked));
+            Assert.NotNull(w.OpenMenu);
+            w.OpenMenu!.Close();
+            Pump.Until(() => w.OpenMenu == null);
+            Click(w, RowPoint(list, 2, w), mods: RawInputModifiers.Control);       // a1 dazu
             Assert.Equal(4, view.Visible.Count(x => x.Marked));
             Click(w, RowPoint(list, 3, w), mods: RawInputModifiers.Control);       // a2 wieder weg
             Assert.Equal(3, view.Visible.Count(x => x.Marked));

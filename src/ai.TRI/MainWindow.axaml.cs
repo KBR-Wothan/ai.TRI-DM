@@ -15,7 +15,7 @@ using Avalonia.VisualTree;
 namespace Aitri
 {
     /// <summary>
-    /// Hauptfenster: eigene Titelleiste, (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
+    /// Hauptfenster: eigene Titelleiste (MainWindow.TitleBar.cs), (ausgeblendete) Bereichsumschaltung, zwei Panels (Ziehen und Ablegen über den
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
     /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Beim Schließen
@@ -48,6 +48,7 @@ namespace Aitri
             InitializeComponent();
             Title = AppInfo.Title;
             TitleText.Text = Title;
+            InitTitleBarLayout();
             _messageTimer.Tick += (_, _) =>
             {
                 _messageTimer.Stop();
@@ -58,12 +59,15 @@ namespace Aitri
         public MainWindow(AppRuntime rt) : this()
         {
             _rt = rt;
-            _ui = new UiHost(this, rt);
-            _router = new KeyRouter(rt.Commands, rt.Services.Keys, NewContext) { IsBypassed = () => !PanelAreaHasKeyboard() };
+            UiHost ui = _ui = new UiHost(this, rt);
+            // alle Bedienstellen führen Befehle über den Router bzw. diesen Runner aus: nicht verfügbar heißt Grund in der Meldungszeile
+            var runner = new CommandRunner(rt.Commands, NewContext, m => ui.Notify(m));
+            _router = new KeyRouter(runner, rt.Services.Keys) { IsBypassed = () => !PanelAreaHasKeyboard() };
             _router.Acted += SyncPanels;
             AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
             InitBars(rt, _router);
+            InitTitleBar(_router);
             // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
             var icons = new IconCache(rt.Platform.Shell, a => _uiDispatcher.Post(a, DispatcherPriority.Background));
@@ -80,12 +84,22 @@ namespace Aitri
                     _router.Execute(id);
                 };
                 panel.TabsChanged += SyncPanels;
+                FilePanel menuPanel = panel;
+                panel.MenuRequested += (kind, item) => ShowPanelMenu(menuPanel, kind, item);
+                panel.RecentFolders = () => RecentFolders(rt, side);
+                panel.KeyOf = id => KeyDisplay.First(Keys, id);
+                panel.CopyTextRequested += text =>
+                {
+                    OnPanelFocused(side);
+                    _ = CopyTextAsync(ui, text);
+                };
                 panel.CursorMoved += () =>
                 {
                     if (rt.Ws.ActiveSide == side) UpdateQuickView();   // nur der Cursor des aktiven Panels wird gefolgt
                 };
                 dragDrop.Attach(panel, side);
             }
+            ApplyCtrlClick();
             Queue.FocusReturnRequested += () => ActivePanel.FocusList();
             if (rt.Services.Queue is { } queue)
             {
@@ -156,7 +170,11 @@ namespace Aitri
         internal KiUi Ki => _ui!.Ki;
 
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
-        internal CommandContext NewContext() => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services };
+        internal CommandContext NewContext() => NewContext(currentOnly: false);
+
+        /// <summary>Wie <see cref="NewContext()"/>; <paramref name="currentOnly"/>: Auswahlbefehle wirken nur auf die Cursorzeile (Rechtsklickmenü).</summary>
+        internal CommandContext NewContext(bool currentOnly)
+            => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services, CurrentOnly = currentOnly };
 
         // ---- Start ----
 
@@ -205,6 +223,36 @@ namespace Aitri
         // ---- Panels ----
 
         FilePanel ActivePanel => _rt!.Ws.ActiveSide == Side.Left ? LeftPanel : RightPanel;
+
+        const int MaxRecentFolders = 15;
+
+        /// <summary>Die zuletzt besuchten Ordner (Verlauf des Schnellsprungs, neueste zuerst) für "▾" der Pfadleiste, ohne den gerade offenen Ordner der Seite.</summary>
+        static IReadOnlyList<string> RecentFolders(AppRuntime rt, Side side)
+        {
+            VisitStore visits = rt.Services.Visits;
+            string current = FsPath.Normalize((side == Side.Left ? rt.Ws.Left : rt.Ws.Right).Active.Path);
+            return visits.All
+                .OrderByDescending(v => v.LastUtc)
+                .Select(v => v.Path)
+                .Where(p => !visits.Comparer.Equals(FsPath.Normalize(p), current))
+                .Take(MaxRecentFolders)
+                .ToList();
+        }
+
+        /// <summary>Rechtsklickmenü der Pfadleiste: Ordnerpfad in die Zwischenablage, mit Meldung (auch bei einem Fehler).</summary>
+        static async Task CopyTextAsync(UiHost ui, string text)
+        {
+            try
+            {
+                await ui.CopyTextAsync(text);
+                ui.Notify(L.T("Pfad kopiert"));
+            }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme: die Zwischenablage kann von einem anderen Programm gesperrt sein; der Grund kommt in die Meldungszeile
+                ui.Notify(ex.Message, error: true);
+            }
+        }
 
         /// <summary>Klick oder Fokus in einer Liste macht deren Seite aktiv; nur der Rahmen ändert sich, der Klick setzt danach den Cursor.</summary>
         void OnPanelFocused(Side side)
@@ -260,6 +308,9 @@ namespace Aitri
 
         /// <summary>Strg+L: die Pfadleiste des aktiven Panels wird zur Texteingabe.</summary>
         public void EditPath() => ActivePanel.BeginPathEdit();
+
+        /// <summary>Befehl "Zuletzt besuchte Ordner": die Liste von "▾" der Pfadleiste des aktiven Panels.</summary>
+        public void ShowRecentFolders() => ActivePanel.ShowRecentFolders();
 
         /// <summary>Nach geänderten Einstellungen (Spalten, Schrift, Zeilenhöhe, Sprache): beide Listen und die F-Tasten-Leiste neu aufbauen.</summary>
         public void ApplyListSettings()
@@ -368,7 +419,11 @@ namespace Aitri
         {
             base.OnPropertyChanged(change);
             if (change.Property == WindowStateProperty && WindowState != WindowState.Minimized) _wasMaximized = WindowState == WindowState.Maximized;
-            else if (change.Property == ClientSizeProperty) RememberNormalLater();
+            else if (change.Property == ClientSizeProperty)
+            {
+                RememberNormalLater();
+                UpdatePaletteFieldVisibility();
+            }
         }
 
         /// <summary>

@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aitri.Controls;
+using Aitri.Views;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+
+namespace Aitri
+{
+    // Die Rechtsklickmenüs der Panels (A2), gebaut aus den Befehlen (CommandMenu). Zeile: Rechtsklick auf eine markierte Zeile wirkt auf alle
+    // Markierten, auf eine nicht markierte nur auf sie (CommandContext.CurrentOnly) – der Cursor steht schon darauf, die Markierung bleibt.
+    // Verfügbarkeit und Ausführung benutzen dieselbe Auswahl (R1). Kontextmenü-Taste/Umschalt+F10 (Befehl app.contextMenu) öffnen das Menü
+    // der Cursorzeile. Die Pfadleiste hat ihr eigenes Menü (PathBar).
+    public partial class MainWindow
+    {
+        static readonly CommandMenuEntry Sep = CommandMenuEntry.Separator;
+
+        ContextMenu? _menu;
+
+        /// <summary>Das zuletzt geöffnete Rechtsklickmenü, solange es offen ist (für Tests).</summary>
+        internal ContextMenu? OpenMenu => _menu is { IsOpen: true } m ? m : null;
+
+        /// <summary>Strg+Klick wirkt in der Mac-Vorlage wie ein Rechtsklick; nach dem Wechsel der Tastenbelegung neu.</summary>
+        void ApplyCtrlClick()
+        {
+            bool mac = Keys.Template == KeyMapTemplates.Mac;
+            LeftPanel.CtrlClickIsRightClick = mac;
+            RightPanel.CtrlClickIsRightClick = mac;
+        }
+
+        /// <summary>Befehl app.contextMenu: das Menü der Cursorzeile des aktiven Panels, an der Zeile (nicht am Mauszeiger).</summary>
+        internal void ShowCursorMenu()
+        {
+            PanelTab tab = _rt!.Ws.Active.Active;
+            FileItem? item = tab.View.Current;
+            ShowPanelMenu(ActivePanel, item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item, atCursor: true);
+        }
+
+        /// <summary>Baut das Menü für die Stelle und öffnet es (am Mauszeiger, bzw. mit <paramref name="atCursor"/> an der Cursorzeile).</summary>
+        void ShowPanelMenu(FilePanel panel, PanelMenu kind, FileItem? item, bool atCursor = false)
+        {
+            if (_rt == null) return;
+            PanelTab tab = _rt.Ws.Active.Active;
+            bool currentOnly = false;
+            string? title = null;
+            Func<bool>? unchanged = null;   // Zeile bzw. Tab: gilt das vom Öffnen noch?
+            string gone = "";               // die Meldung, wenn nicht
+            IReadOnlyList<CommandMenuEntry> entries;
+            Control target = panel.FileList;
+            switch (kind)
+            {
+                case PanelMenu.Row when item != null:
+                    // nicht markiert: nur diese Zeile, auch wenn andere markiert sind
+                    currentOnly = !item.Marked;
+                    IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
+                    title = items.Count == 1 ? Format.Shorten(items[0].Entry.Name) : L.F("{0} markierte Elemente", items.Count);
+                    entries = RowEntries(items.Count > 1);
+                    // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13)
+                    string cursor = item.Entry.Name;
+                    string[] names = items.Select(i => i.Entry.Name).ToArray();
+                    bool only = currentOnly;
+                    unchanged = () => SameSelection(tab, cursor, names, only);
+                    gone = L.T("Der Eintrag ist nicht mehr da.");
+                    break;
+                case PanelMenu.Header:
+                    target = panel.ColumnHeaderControl;
+                    entries = new[] { new CommandMenuEntry("view.columns", "Spalten wählen …") };
+                    break;
+                case PanelMenu.Tab:
+                    target = panel.Tabs;
+                    entries = new[]
+                    {
+                        new CommandMenuEntry("tab.close", "Schließen"),
+                        new CommandMenuEntry("tab.duplicate", "Duplizieren"),
+                        new CommandMenuEntry("tab.closeOthers", "Andere schließen"),
+                    };
+                    // der Tab, auf den geklickt wurde (er ist jetzt aktiv): wird bis zum Klick ein anderer aktiv, wirkt das Menü nicht mehr
+                    PanelTab clicked = (ReferenceEquals(panel, LeftPanel) ? _rt.Ws.Left : _rt.Ws.Right).Active;
+                    unchanged = () => ReferenceEquals(_rt!.Ws.Active.Active, clicked);
+                    gone = L.T("Der Tab ist nicht mehr aktiv.");
+                    break;
+                default:
+                    entries = new[]
+                    {
+                        new CommandMenuEntry("file.mkdir"),
+                        new CommandMenuEntry("file.newFile"),
+                        Sep,
+                        new CommandMenuEntry("nav.refresh"),
+                        Sep,
+                        new CommandMenuEntry("view.hidden", "Ausgeblendete Dateien", () => tab.View.ShowHidden),
+                        new CommandMenuEntry("view.columns", "Spalten …"),
+                    };
+                    break;
+            }
+            _menu?.Close();
+            ContextMenu menu = CommandMenu.Build(title, entries, _rt.Commands, NewContext(currentOnly), Keys, id => RunFromMenu(id, currentOnly, unchanged, gone));
+            if (atCursor)
+            {
+                // per Tastatur: unter dem Namen der Cursorzeile (ohne sichtbare Zeile oben an der Liste)
+                FileListControl list = panel.FileList;
+                Rect at = list.View is { } v && list.NameCellRect(v.Cursor) is { } r ? r : new Rect(0, 0, 1, 1);
+                menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+                menu.PlacementRect = at;
+                // Avalonia schließt ein offenes Kontextmenü beim Loslassen der Kontextmenü-Taste bzw. von Umschalt+F10; das Loslassen der
+                // Taste, die es gerade geöffnet hat (der Befehl läuft beim Drücken), darf es nicht gleich wieder schließen – nur dieses eine
+                // Loslassen: jeder Tastendruck im Menü beendet die Ausnahme
+                bool first = true;
+                menu.AddHandler(KeyDownEvent, (_, _) => first = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+                menu.AddHandler(KeyUpEvent, (_, e) =>
+                {
+                    if (first && e.Key is Key.Apps or Key.F10) e.Handled = true;
+                    first = false;
+                }, RoutingStrategies.Tunnel);
+            }
+            _menu = menu;
+            menu.Open(target);
+        }
+
+        /// <summary>
+        /// Auf einem Eintrag: Öffnen · Ansehen · Bearbeiten | Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den
+        /// Papierkorb · Endgültig löschen | Pfad kopieren | Neuer Ordner.
+        /// </summary>
+        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several) => new[]
+        {
+            new CommandMenuEntry("nav.open"),
+            new CommandMenuEntry("view.file"),
+            new CommandMenuEntry("edit.file"),
+            Sep,
+            new CommandMenuEntry("file.copy"),
+            new CommandMenuEntry("file.move"),
+            new CommandMenuEntry(several ? "file.multiRename" : "file.rename"),
+            Sep,
+            new CommandMenuEntry("file.delete"),
+            new CommandMenuEntry("file.deletePermanent"),
+            Sep,
+            new CommandMenuEntry("nav.copyPath"),
+            Sep,
+            new CommandMenuEntry("file.mkdir"),
+        };
+
+        /// <summary>
+        /// Ein Eintrag wurde gewählt: erst nach dem Schließen des Menüs ausführen (seine Fokus-Rückgabe nähme einem Dialog sonst gleich den
+        /// Fokus), mit derselben Auswahl wie beim Öffnen; ein inzwischen nicht mehr verfügbarer Befehl meldet seinen Grund. Hat sich die
+        /// Auswahl eines Zeilenmenüs seitdem geändert (<paramref name="unchanged"/>: Eintrag verschwunden, anderer Tab …) bzw. ist beim
+        /// Tab-Menü ein anderer Tab aktiv geworden, wird nichts ausgeführt, nur <paramref name="gone"/> gemeldet (R13).
+        /// </summary>
+        void RunFromMenu(string id, bool currentOnly, Func<bool>? unchanged, string gone)
+            => _uiDispatcher.Post(() =>
+            {
+                if (unchanged != null && !unchanged())
+                {
+                    _ui!.Notify(gone, error: true);
+                    return;
+                }
+                _router!.Execute(id, NewContext(currentOnly));
+            }, DispatcherPriority.Input);
+
+        /// <summary>
+        /// Wirkt ein Zeilenmenü noch auf dasselbe wie beim Öffnen? Derselbe Tab ist aktiv, der Cursor steht auf dem Eintrag mit dem
+        /// Namen <paramref name="cursor"/>, und die Auswahl (<see cref="CommandSelection"/>) hat dieselben Namen (Reihenfolge egal).
+        /// Nur aus der Ansicht, ohne Dateizugriff.
+        /// </summary>
+        bool SameSelection(PanelTab tab, string cursor, string[] names, bool currentOnly)
+        {
+            if (!ReferenceEquals(_rt!.Ws.Active.Active, tab)) return false;
+            if (tab.View.Current is not { IsParent: false } cur || !string.Equals(cur.Entry.Name, cursor, StringComparison.Ordinal)) return false;
+            string[] now = CommandSelection.Items(NewContext(currentOnly)).Select(i => i.Entry.Name).ToArray();
+            return now.Length == names.Length && now.Order(StringComparer.Ordinal).SequenceEqual(names.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        }
+    }
+}

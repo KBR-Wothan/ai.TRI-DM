@@ -11,7 +11,8 @@ $dst = if ($env:AITRI_BUILD_DIR) { $env:AITRI_BUILD_DIR } else { Join-Path $env:
 if ($LASTEXITCODE -ne 0) { exit 1 }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
-foreach ($d in 'src', 'tests', 'tools') {
+# assets\logo: Programmsymbol und Titelleistenzeichen, im csproj von dort verlinkt
+foreach ($d in 'src', 'tests', 'tools', 'assets\logo') {
     # bin/obj nicht spiegeln und beim Spiegeln nicht loeschen
     robocopy (Join-Path $root $d) (Join-Path $dst $d) /MIR /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { Write-Host "robocopy $d fehlgeschlagen ($LASTEXITCODE)"; exit 1 }

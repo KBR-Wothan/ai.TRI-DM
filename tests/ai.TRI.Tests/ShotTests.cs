@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Aitri.Controls;
 using Aitri.Dialogs;
 using Aitri.Platform.Windows;
 using Aitri.Testing;
@@ -215,6 +216,68 @@ namespace Aitri.Tests
         [AvaloniaFact]
         [SupportedOSPlatform("windows")]
         public void Shots_UndoHistory() => Variants("undo-history", 20_000, RenderUndoHistory);
+
+        // ==== Stand 2.1: Rechtsklickmenüs, Infofenster, Löschdialog mit Namen (Titelleiste und F-Tasten-Leiste zeigt schon "main") ====
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_ContextMenus()
+        {
+            Variants("menu-row", 20_000, (lang, theme, file) => RenderStage21(lang, theme, file, Stage21.RowMenu));
+            Variants("menu-empty", 20_000, (lang, theme, file) => RenderStage21(lang, theme, file, Stage21.EmptyMenu));
+            Variants("menu-tab", 20_000, (lang, theme, file) => RenderStage21(lang, theme, file, Stage21.TabMenu));
+        }
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_Info() => Variants("info", 20_000, (lang, theme, file) => RenderStage21(lang, theme, file, Stage21.Info));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_DeleteWithNames() => Variants("delete-names", 20_000, (lang, theme, file) => RenderStage21(lang, theme, file, Stage21.Delete));
+
+        enum Stage21 { RowMenu, EmptyMenu, TabMenu, Info, Delete }
+
+        [SupportedOSPlatform("windows")]
+        static void RenderStage21(string lang, ThemeMode theme, string? file, Stage21 kind)
+        {
+            using var env = new TestEnv();
+            Sample s = lang == "de" ? Sample.German : Sample.English;
+            s.Create(env.Data);
+            string left = @"D:\" + s.Left, photos = @"D:\" + s.Right;
+            var platform = new MappedPlatform(@"D:\", env.Data, s.DriveLabel);
+            var (w, rt) = StartMain(env, platform, lang, theme, left, photos);
+            DirectoryView view = rt.Ws.Left.Active.View;
+            foreach (string n in new[] { s.LeftFiles[0], s.LeftFiles[1], s.LeftFiles[3] })
+            {
+                Assert.True(view.TrySelect(n), n);
+                Press(w, Key.Insert, PhysicalKey.Insert);
+            }
+            var panel = w.FindControl<Aitri.Views.FilePanel>("LeftPanel")!;
+            FileListControl list = panel.FileList;
+            Point Row(string name) => list.TranslatePoint(list.RowRect(view.Visible.ToList().FindIndex(i => !i.IsParent && i.Entry.Name == name))!.Value.Center, w)!.Value;
+            void RightClick(Point at)
+            {
+                w.MouseDown(at, MouseButton.Right);
+                w.MouseUp(at, MouseButton.Right);
+                Pump.Until(() => w.OpenMenu != null);
+            }
+            switch (kind)
+            {
+                case Stage21.RowMenu: RightClick(Row(s.LeftFiles[1])); break;
+                case Stage21.EmptyMenu: RightClick(list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height - 4), w)!.Value); break;
+                case Stage21.TabMenu:
+                    var tab = panel.FindControl<Aitri.Views.TabStrip>("TabBar")!.Items[0];
+                    RightClick(tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), w)!.Value);
+                    break;
+                case Stage21.Info: w.Execute("app.info"); { var d = WaitForOverlay<InfoDialog>(w); Pump.Until(() => d.AcceptsInput); } break;
+                case Stage21.Delete: w.Execute("file.deletePermanent"); { var d = WaitForOverlay<DeleteDialog>(w); Pump.Until(() => d.AcceptsInput); } break;
+            }
+            Shoot(w, lang, file);
+            if (w.OpenMenu != null) { w.OpenMenu.Close(); Pump.Until(() => w.OpenMenu == null); }
+            else { Press(w, Key.Escape, PhysicalKey.Escape); Pump.Until(() => Overlays(w).Current == null); }
+            w.Close();
+        }
 
         /// <summary>
         /// Startet das Hauptfenster in Sprache und Thema mit je einem Tab links und rechts (Pfade unter „D:\“); <paramref name="ki"/> beantwortet

@@ -21,11 +21,14 @@ namespace Aitri.Tests
         public Task<string?> PickDriveAsync(Side side) => None<string>(nameof(PickDriveAsync));
         public Task<string?> AskPatternAsync(bool mark) => None<string>(nameof(AskPatternAsync));
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
+        public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
         public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
+        public Task ShowContextMenuAsync() => Done(nameof(ShowContextMenuAsync));
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) => None<CopyRequest>(nameof(AskCopyAsync));
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle) { Calls.Add(nameof(ConfirmDeleteAsync)); return Task.FromResult(false); }
         public Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate) => None<string>(nameof(AskNameAsync));
@@ -38,6 +41,7 @@ namespace Aitri.Tests
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
         { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }
         public Task QuitAsync() => Done(nameof(QuitAsync));
+        public Task CopyTextAsync(string text) => Done(nameof(CopyTextAsync));
         public void Notify(string message, bool error = false) => Calls.Add(nameof(Notify) + ": " + message);
     }
 }
