@@ -183,6 +183,20 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Rückfall der Häkchenfarbe: reicht die Richtung nach dem Panelgrund nicht (heller Panelgrund, aber ein dunkler zweiter Grund – Schwarz
+        /// schafft gegen diesen keine 3:1), wird die andere Richtung genommen; das Ergebnis reicht gegen alle Gründe.
+        /// </summary>
+        [AvaloniaFact]
+        public void MarkContrast_FirstDirectionFails_TakesTheOther()
+        {
+            Color panel = Color.Parse("#808080"), dark = Color.Parse("#303030"), check = Color.Parse("#606060");
+            Assert.True(MarkContrast.Ratio(Colors.Black, dark) < MarkContrast.Minimum);   // abdunkeln kann gegen den dunklen Grund nicht reichen
+            Color c = MarkContrast.Readable(check, new[] { panel, dark });
+            Assert.True(MarkContrast.Ratio(c, panel) >= MarkContrast.Minimum, $"{c} gegen Panel {MarkContrast.Ratio(c, panel):0.00}");
+            Assert.True(MarkContrast.Ratio(c, dark) >= MarkContrast.Minimum, $"{c} gegen dunklen Grund {MarkContrast.Ratio(c, dark):0.00}");
+        }
+
         /// <summary>Alle Zeichenschritte in ihrer Reihenfolge; <c>Nested</c>: innerhalb einer verschobenen Gruppe (Häkchen und Symbole).</summary>
         static IEnumerable<(Drawing Drawing, bool Nested)> Steps(DrawingGroup group, bool nested = false)
         {
