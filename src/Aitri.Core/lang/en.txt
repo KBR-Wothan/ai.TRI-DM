@@ -986,3 +986,22 @@
 1351	Folder outside the archive
 1352	No free name in the target folder
 1353	Usage file damaged – runs without a window send nothing until it has been checked
+1354	A row without an entry.
+1355	{0}: {1} folders created
+1356	{0}: {1} receipts filed
+1357	The file in the transfer folder has changed since the proposal.
+1358	The entry is no longer in the proposal list.
+1359	The receipt is already being filed or has been filed.
+1360	Archive root not reachable: {0}
+1361	Target folder missing: {0}
+1362	New folders are only created on approval, never by an automatic run.
+1363	Filed, but not everything was recorded: {0}
+1364	{0}: {1} receipts to the recycle bin
+1365	No recycle bin – “{0}” can only be deleted permanently.
+1366	Another process is currently filing receipts of this job – please try again later.
+1367	{0}: file {1} receipts
+1368	Already in the archive: {0}
+1369	back from the archive
+1370	The filing was undone; the proposal applies again.
+1371	Learned entry not removed
+1372	Not undone – it still contains something that could not be undone

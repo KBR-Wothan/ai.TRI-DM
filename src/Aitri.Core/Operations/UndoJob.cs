@@ -23,9 +23,12 @@ namespace Aitri
     /// </list>
     /// Fehler einzelner Schritte gehen über die üblichen Rückfragen (Wiederholen, Überspringen …). Als rückgängig gemacht vermerkt
     /// (<see cref="UndoJournal.MarkUndone"/>) wird die Aktion nur, wenn alle Schritte erledigt sind; sonst bleibt sie offen, die Issues
-    /// nennen, was nicht zurückgenommen ist, und das Journal vermerkt die erledigten Schritte (<see cref="UndoJournal.MarkStepsUndone"/>,
-    /// auch nach Abbruch): ein neuer Versuch übergeht sie (<see cref="UndoAction.UndoneSteps"/>) und nimmt genau den Rest zurück.
-    /// Die Rücknahme selbst wird nicht als neue Aktion aufgezeichnet.
+    /// nennen, was nicht zurückgenommen ist, und das Journal vermerkt die erledigten Schritte
+    /// (<see cref="UndoJournal.MarkStepsUndone(Guid, IEnumerable{int}, IReadOnlyList{UndoStepStamp})"/>, auch nach Abbruch): ein neuer Versuch übergeht sie (<see cref="UndoAction.UndoneSteps"/>) und nimmt genau den Rest zurück. Damit das
+    /// auch bei zusammengesetzten Aktionen geht (Ordner angelegt, Belege hinein verschoben): ein Ordner, in dem noch ein nicht
+    /// zurückgenommener Eintrag liegt, bleibt stehen (er nähme ihn sonst mit), und offene Ordner-Schritte, aus denen schon etwas
+    /// zurückgeholt wurde, bekommen in derselben Zeile neue Stempel (<see cref="UndoStepStamp"/>) – geprüft wird beim nächsten Versuch gegen
+    /// diese. Die Rücknahme selbst wird nicht als neue Aktion aufgezeichnet.
     /// </summary>
     public sealed class UndoJob : Job
     {
@@ -83,6 +86,12 @@ namespace Aitri
                         foreach (int r in renamed) done[r] = back;
                         finished += renamed.Length;
                     }
+                    else if (HoldsOpenStep(steps, done, i))
+                    {
+                        // ein Ordner, in dem noch liegt, was sich nicht zurücknehmen ließ: er bliebe sonst nicht leer zurück, sondern nähme es mit
+                        AddIssue(new JobIssue(s.To, L.T("Nicht zurückgenommen – darin liegt noch, was sich nicht zurücknehmen ließ")));
+                        finished++;
+                    }
                     else
                     {
                         done[i] = await UndoStepAsync(ctx, errors, s).ConfigureAwait(false);
@@ -119,8 +128,22 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Ein Ordner-Schritt (Copied, Created, Moved), in dessen Ordner ein späterer Schritt liegt, der (noch) nicht zurückgenommen ist? Den
+        /// Ordner jetzt in den Papierkorb zu legen bzw. zurückzuverschieben, nähme diesen Eintrag mit – er bleibt bis zum nächsten Versuch.
+        /// </summary>
+        bool HoldsOpenStep(IReadOnlyList<UndoStep> steps, bool[] done, int i)
+        {
+            UndoStep s = steps[i];
+            if (s.Stamp is not { IsDir: true } || s.Kind is not (UndoStepKind.Copied or UndoStepKind.Created or UndoStepKind.Moved)) return false;
+            for (int j = i + 1; j < steps.Count; j++)
+                if (!done[j] && FsPath.IsSameOrInside(s.To, Where(steps[j]), _platform.Fs.NameComparer)) return true;
+            return false;
+        }
+
+        /// <summary>
         /// Alle Schritte erledigt: die Aktion als zurückgenommen vermerken. Sonst die in diesem Lauf erledigten Schritte, damit die Aktion offen
-        /// bleibt, ein neuer Versuch sie aber nicht als „verändert“ ablehnt. Scheitert das Schreiben (Sperre), wird es ein Issue.
+        /// bleibt, ein neuer Versuch sie aber nicht als „verändert“ ablehnt – in derselben Zeile mit neuen Stempeln der offenen Ordner-Schritte,
+        /// in denen dieser Lauf etwas zurückgenommen hat (<see cref="Restamp"/>). Scheitert das Schreiben (Sperre), wird es ein Issue.
         /// </summary>
         void Record(bool[] done, HashSet<int> before)
         {
@@ -128,12 +151,36 @@ namespace Aitri
             try
             {
                 if (done.All(d => d)) _journal.MarkUndone(Action.Id);
-                else if (now.Length > 0) _journal.MarkStepsUndone(Action.Id, now);
+                else if (now.Length > 0) _journal.MarkStepsUndone(Action.Id, now, Restamp(done, now));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 AddIssue(new JobIssue(Where(Action.Steps[0]), L.F("Zurückgenommen, aber im Verlauf nicht vermerkt: {0}", e.Message)));
             }
+        }
+
+        /// <summary>
+        /// Nach einer Teilrücknahme: offene Ordner-Schritte, in deren Ordner (oder an deren Ort) ein in diesem Lauf zurückgenommener Schritt
+        /// lag, passen nicht mehr zu ihrem Stempel und ihrer Zusammenfassung – der Rest ließe sich sonst nie zurücknehmen. Sie bekommen beides
+        /// neu, so wie der Ordner jetzt ist (<see cref="UndoRecorder.StampFolder"/>); was sich nicht lesen lässt, bleibt beim alten (der nächste
+        /// Versuch lehnt dann ab, statt etwas Unbekanntes anzufassen). Andere Ordner bleiben unberührt: eine Änderung dort bemerkt die
+        /// Vorprüfung weiter.
+        /// </summary>
+        IReadOnlyList<UndoStepStamp> Restamp(bool[] done, int[] now)
+        {
+            IReadOnlyList<UndoStep> steps = Action.Steps;
+            IFileSystem fs = _platform.Fs;
+            string[] touched = now.SelectMany(i => new[] { steps[i].From, steps[i].To }).Where(p => !string.IsNullOrEmpty(p)).ToArray();
+            var list = new List<UndoStepStamp>();
+            for (int i = 0; i < steps.Count; i++)
+            {
+                UndoStep s = steps[i];
+                if (done[i] || s.Stamp is not { IsDir: true } || s.Kind is not (UndoStepKind.Copied or UndoStepKind.Created or UndoStepKind.Moved)) continue;
+                if (!touched.Any(p => FsPath.IsSameOrInside(s.To, p, fs.NameComparer))) continue;
+                var (stamp, tree) = UndoRecorder.StampFolder(fs, s.To);
+                if (stamp != null || tree != null) list.Add(new UndoStepStamp(i, stamp, tree));
+            }
+            return list;
         }
 
         Task<bool> UndoStepAsync(JobContext ctx, JobErrors errors, UndoStep s) => s.Kind switch

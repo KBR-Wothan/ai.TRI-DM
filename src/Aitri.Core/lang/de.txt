@@ -1321,3 +1321,22 @@
 1351	Ordner außerhalb des Archivs
 1352	Kein freier Name im Zielordner
 1353	Verbrauchsdatei beschädigt – Läufe ohne Fenster senden nichts, bis sie geprüft ist
+1354	Eine Zeile ohne Eintrag.
+1355	{0}: {1} Ordner angelegt
+1356	{0}: {1} Belege abgelegt
+1357	Die Datei im Transferordner hat sich seit dem Vorschlag geändert.
+1358	Der Eintrag ist nicht mehr in der Vorschlagsliste.
+1359	Der Beleg wird schon abgelegt oder ist abgelegt.
+1360	Archivwurzel nicht erreichbar: {0}
+1361	Zielordner fehlt: {0}
+1362	Neue Ordner legt nur die Freigabe an, nie ein automatischer Lauf.
+1363	Abgelegt, aber nicht alles vermerkt: {0}
+1364	{0}: {1} Belege in den Papierkorb
+1365	Kein Papierkorb – „{0}“ lässt sich nur endgültig löschen.
+1366	Gerade legt ein anderer Vorgang Belege dieses Jobs ab – bitte später noch einmal.
+1367	{0}: {1} Belege ablegen
+1368	Bereits im Archiv: {0}
+1369	zurück aus dem Archiv
+1370	Die Ablage wurde rückgängig gemacht; der Vorschlag gilt wieder.
+1371	Gelerntes nicht entfernt
+1372	Nicht zurückgenommen – darin liegt noch, was sich nicht zurücknehmen ließ
