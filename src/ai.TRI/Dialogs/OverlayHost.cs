@@ -57,8 +57,11 @@ namespace Aitri.Dialogs
         {
             base.OnPointerPressed(e);
             if (Current == null || !ReferenceEquals(e.Source, this)) return;
-            Current.RequestCancel();
+            Current.DismissByPointer(Notice);
             e.Handled = true;
         }
+
+        /// <summary>Meldung an den Nutzer (Meldungszeile des Hauptfensters), z. B. dass ein Klick daneben ungespeicherte Änderungen nicht verwirft.</summary>
+        public Action<string>? Notice { get; set; }
     }
 }

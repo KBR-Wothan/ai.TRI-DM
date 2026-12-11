@@ -114,6 +114,34 @@ namespace Aitri.Dialogs
             if (CanCancel && AcceptsInput) Cancel();
         }
 
+        /// <summary>
+        /// Der Nutzer hat neben die Überlagerung geklickt (oder ihr Fenster über die Titelleiste geschlossen): ohne ungespeicherte Änderungen
+        /// wie <see cref="RequestCancel"/>; mit ihnen bleibt sie offen und <paramref name="notify"/> (sowie <see cref="ShowUnsavedHint"/>) sagt,
+        /// wie es weitergeht – Esc und „Abbrechen“ verwerfen weiter ohne Rückfrage. Liefert true, wenn sie offen bleibt.
+        /// </summary>
+        internal bool DismissByPointer(Action<string>? notify)
+        {
+            if (IsClosed || !AcceptsInput || !CanCancel) return !IsClosed;
+            if (!HasUnsavedChanges)
+            {
+                Cancel();
+                return false;
+            }
+            string text = L.T("Ungespeicherte Änderungen – Esc verwirft sie, Enter übernimmt.");
+            notify?.Invoke(text);
+            ShowUnsavedHint(text);
+            return true;
+        }
+
+        /// <summary>Hat die Überlagerung Änderungen gesammelt, die erst „OK“ übernimmt? Dann verwirft ein Klick daneben sie nicht.</summary>
+        protected virtual bool HasUnsavedChanges => false;
+
+        /// <summary>Für Tests: <see cref="HasUnsavedChanges"/>.</summary>
+        internal bool HasUnsaved => HasUnsavedChanges;
+
+        /// <summary>Zeigt den Hinweis zu ungespeicherten Änderungen in der Überlagerung selbst (z. B. in einem eigenen Fenster ohne Meldungszeile).</summary>
+        protected virtual void ShowUnsavedHint(string text) { }
+
         /// <summary>Eine neue Überlagerung nimmt den Platz ein.</summary>
         internal void Displace()
         {
