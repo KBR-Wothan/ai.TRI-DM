@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -242,6 +243,98 @@ namespace Aitri.Core.Tests
             }
             Assert.Equal(3, _runner.Calls.Count);         // heute nichts mehr
             Assert.All(_runner.Calls, c => Assert.Equal(RunReason.Schedule, c.Reason));
+        }
+
+        /// <summary>
+        /// Wie der echte Lauf, der Eingang erreichbar erst, wenn <paramref name="reachable"/> es sagt; jeder Versuch steht mit seiner Zeit in
+        /// <paramref name="tries"/> (unter dessen Sperre).
+        /// </summary>
+        void InputReachableWhen(Func<bool> reachable, List<DateTime> tries, FakeClock clock)
+        {
+            _runner.Result = (j, _) =>
+            {
+                lock (tries) tries.Add(clock.UtcNow);
+                if (!reachable())
+                    return new RunResult(RunOutcome.DoneWithErrors, 0, 0, 0, 1, 0, 0, 0, 0m, "Eingang nicht verarbeitet", "lauf.csv", InputUnreachable: true);
+                JobStatus.Update(_store.DirOf(j.Name), x => x.LastRunUtc = clock.UtcNow);
+                return new RunResult(RunOutcome.Done, 0, 0, 0, 0, 0, 0, 0, 0m, "fertig", "lauf.csv");
+            };
+        }
+
+        /// <summary>Tickt alle <see cref="JobScheduler.Interval"/>, solange die Uhr nicht nach <paramref name="until"/> steht.</summary>
+        static async Task TickUntil(JobScheduler s, FakeClock clock, DateTime until)
+        {
+            while (clock.UtcNow <= until)
+            {
+                await TickAndSettle(s);
+                clock.Advance(JobScheduler.Interval);
+            }
+        }
+
+        /// <summary>
+        /// N1: Bei „alle N Minuten“ ist die Pause nach unerreichbarem Eingang höchstens das Intervall des Jobs (bei „alle 15 Minuten“: 1, 2, 4, 8,
+        /// dann 15 Minuten) – kommt der Eingang zurück, läuft der Job spätestens nach einem Intervall. „Täglich um“ wartet wie bisher bis zu
+        /// einer Stunde (1, 2, 4 … 32, 60 Minuten), „alle 120 Minuten“ ebenso höchstens eine Stunde.
+        /// </summary>
+        [Theory]
+        [InlineData(ScheduleKind.EveryMinutes, 15, new[] { 1, 2, 4, 8, 15, 15, 15 })]
+        [InlineData(ScheduleKind.EveryMinutes, 120, new[] { 1, 2, 4, 8, 16, 32, 60, 60 })]
+        [InlineData(ScheduleKind.DailyAt, 0, new[] { 1, 2, 4, 8, 16, 32, 60, 60 })]
+        public async Task Scheduler_InputUnreachable_PauseAtMostInterval(ScheduleKind kind, int minutes, int[] pauses)
+        {
+            Schedule plan = kind == ScheduleKind.DailyAt ? new Schedule(kind, At: new TimeOnly(7, 0)) : new Schedule(kind, minutes);
+            Job("Belege", plan, lastRunUtc: Utc(2026, 12, 9, 6, 0));   // fällig
+            var clock = new FakeClock(Utc(2026, 12, 10, 8, 30), Berlin);
+            var tries = new List<DateTime>();
+            bool reachable = false;
+            InputReachableWhen(() => Volatile.Read(ref reachable), tries, clock);
+            var s = new JobScheduler(_store, clock, _host);
+
+            // Eingang lange nicht erreichbar: die Pausen zwischen den Versuchen
+            DateTime start = clock.UtcNow;
+            await TickUntil(s, clock, start + TimeSpan.FromMinutes(pauses.Sum()));
+            DateTime[] seen;
+            lock (tries) seen = tries.ToArray();
+            Assert.Equal(pauses, seen.Zip(seen.Skip(1), (a, b) => (int)(b - a).TotalMinutes).ToArray());
+
+            // der Eingang ist zurück: der Lauf kommt spätestens nach der längsten Pause (bei „alle 15 Minuten“: nach 15 Minuten)
+            DateTime back = clock.UtcNow;
+            Volatile.Write(ref reachable, true);
+            TimeSpan most = TimeSpan.FromMinutes(pauses.Max());
+            await TickUntil(s, clock, back + most);
+            DateTime ran;
+            lock (tries) ran = tries.First(t => t >= back);
+            Assert.InRange(ran - back, TimeSpan.Zero, most);
+            Assert.Equal(ran, JobStatus.Load(_store.DirOf("Belege")).LastRunUtc);
+        }
+
+        /// <summary>
+        /// N1: Wird ein Job während einer langen Pause nach unerreichbarem Eingang auf „alle 15 Minuten“ umgestellt (Jobs bleiben änderbar), gilt
+        /// die Grenze sofort: der nächste Versuch kommt spätestens nach 15 Minuten, nicht erst nach der alten Pause.
+        /// </summary>
+        [Fact]
+        public async Task Scheduler_InputUnreachable_ChangedToEveryMinutes_PauseCapped()
+        {
+            Job("Belege", new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(7, 0)), lastRunUtc: Utc(2026, 12, 9, 6, 0));
+            var clock = new FakeClock(Utc(2026, 12, 10, 8, 30), Berlin);
+            var tries = new List<DateTime>();
+            InputReachableWhen(() => false, tries, clock);
+            var s = new JobScheduler(_store, clock, _host);
+
+            // Versuche nach 1, 2, 4, 8, 16 Minuten – danach 32 Minuten Pause
+            await TickUntil(s, clock, clock.UtcNow + TimeSpan.FromMinutes(31));
+            lock (tries) Assert.Equal(6, tries.Count);
+
+            var job = (InboxJob)_store.Get("Belege")!;
+            job.Schedule = new Schedule(ScheduleKind.EveryMinutes, 15);
+            _store.Save(job, job.Name);
+            DateTime changed = clock.UtcNow;
+            await TickUntil(s, clock, changed + TimeSpan.FromMinutes(15));
+            lock (tries)
+            {
+                Assert.True(tries.Count > 6);
+                Assert.InRange(tries[6] - changed, TimeSpan.Zero, TimeSpan.FromMinutes(15));
+            }
         }
 
         /// <summary>
