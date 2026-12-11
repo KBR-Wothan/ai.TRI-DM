@@ -24,6 +24,7 @@ namespace Aitri
         void InitBars(AppRuntime rt, KeyRouter router)
         {
             Overlays.Closed += () => ActivePanel.FocusList();
+            Overlays.Notice = text => ShowMessage(text, error: false);
             AddHandler(KeyDownEvent, OnOverlayGuard, RoutingStrategies.Tunnel);
             FKeys.Init(rt.Commands, () => router.Keys, NewContext, id =>
             {
