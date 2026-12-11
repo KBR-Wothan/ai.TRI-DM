@@ -28,6 +28,16 @@
       <ScrollViewer Grid.Row="3" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,12,0">
 
+          <!-- Zentrale für Tastenbelegung, Spalten und Favoriten: der Knopf ersetzt die Einstellungen durch die jeweilige Überlagerung -->
+          <StackPanel x:Name="OperationGroup" Spacing="4">
+            <TextBlock Classes="group" Margin="0,0,0,2" Text="{l:Tr 'Bedienung'}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="KeyMapButton" Content="{l:Tr 'Tastenbeleg_ung …'}" />
+              <Button x:Name="ColumnsButton" Content="{l:Tr 'Sp_alten …'}" />
+              <Button x:Name="FavoritesButton" Content="{l:Tr 'Fav_oriten …'}" />
+            </StackPanel>
+          </StackPanel>
+
           <StackPanel x:Name="AppearanceGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Aussehen'}" />
             <Grid x:Name="ThemeRow" ColumnDefinitions="220,*">
@@ -66,7 +76,7 @@
             <CheckBox x:Name="VerifyBox" Content="{l:Tr '_Prüfsumme'}"
                       ToolTip.Tip="{l:Tr 'Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)'}" />
             <CheckBox x:Name="KeepTimesBox" Content="{l:Tr '_Zeiten übernehmen'}" />
-            <CheckBox x:Name="KeepAttributesBox" Content="{l:Tr '_Attribute übernehmen'}" />
+            <CheckBox x:Name="KeepAttributesBox" Content="{l:Tr 'Attribute _übernehmen'}" />
             <CheckBox x:Name="OnlyNewerBox" Content="{l:Tr 'Nur _neuere überschreiben'}" />
           </StackPanel>
 

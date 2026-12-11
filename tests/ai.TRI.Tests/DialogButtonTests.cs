@@ -59,6 +59,7 @@ namespace Aitri.Tests
                 ("DeleteDialog ohne Papierkorb", Delete(permanent: false, noRecycle: true)),
                 ("MultiRenameDialog", new MultiRenameDialog()),
                 ("ColumnsDialog", new ColumnsDialog(new[] { "Name" }, _ => { })),
+                ("FavoritesDialog", new FavoritesDialog()),
             };
             // alle Textpaare, mit denen das Programm Rückfragen stellt (Text aus dem Code, daher hier über L.T)
             (string, string)[] pairs =
