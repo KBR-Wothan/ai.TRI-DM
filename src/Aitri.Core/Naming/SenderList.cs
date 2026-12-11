@@ -75,6 +75,62 @@ namespace Aitri
             if (at >= 0) _entries.RemoveAt(at);
         }
 
+        /// <summary>
+        /// Gibt allen Einträgen, deren Kurzform <paramref name="oldShort"/> ist (verglichen wie <see cref="ShortFor"/>), die Kurzform
+        /// <paramref name="newShort"/>; gab es <paramref name="newShort"/> schon, fallen beide Gruppen zusammen. Reihenfolge und Langformen bleiben.
+        /// Ungültige neue Kurzform (leer, zu lang, Steuerzeichen, Pfadtrenner, ohne Buchstaben oder Ziffern): <see cref="ArgumentException"/>;
+        /// gibt es die alte Kurzform nicht, geschieht sonst nichts.
+        /// </summary>
+        public void RenameShort(string oldShort, string newShort)
+        {
+            string n = (newShort ?? "").Trim();
+            new SenderList().Add("x", n);   // prüft die neue Kurzform wie Add (wirft mit übersetzter Meldung)
+            string key = Key(oldShort ?? "");
+            if (key.Length == 0) return;
+            for (int i = 0; i < _entries.Count; i++)
+                if (Key(_entries[i].Short) == key) _entries[i] = (_entries[i].Long, n);
+        }
+
+        /// <summary>
+        /// Dreifach zusammengeführt (Absenderliste über Prozesse, Konzept 5.6): <paramref name="baseline"/> = Stand, als die Bearbeitung begann,
+        /// <paramref name="mine"/> = Ergebnis der Bearbeitung, <paramref name="theirs"/> = Stand jetzt. Eigene Änderungen, Zugänge und Löschungen
+        /// gegenüber der Grundlage gewinnen; was ein anderer inzwischen hinzugefügt oder (an einem von mir unberührten Eintrag) geändert oder
+        /// gelöscht hat, bleibt. Eintrag = Langform (verglichen wie <see cref="ShortFor"/>). Reihenfolge: die des aktuellen Stands, eigene
+        /// Zugänge am Ende.
+        /// </summary>
+        internal static SenderList Merge(SenderList baseline, SenderList mine, SenderList theirs)
+        {
+            Dictionary<string, (string Long, string Short)> Index(SenderList l)
+            {
+                var d = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+                foreach (var e in l.Entries) d[Key(e.Long)] = e;
+                return d;
+            }
+            var b = Index(baseline);
+            var m = Index(mine);
+            var result = new SenderList();
+            bool MineChanged(string key)
+            {
+                bool inMine = m.TryGetValue(key, out var mv);
+                return b.TryGetValue(key, out var bv) ? !inMine || mv != bv : inMine;
+            }
+            foreach (var (longForm, shortForm) in theirs.Entries)
+            {
+                string key = Key(longForm);
+                if (!MineChanged(key)) result.Add(longForm, shortForm);
+                else if (m.TryGetValue(key, out var mv)) result.Add(mv.Long, mv.Short);
+                // sonst: von mir gelöscht
+            }
+            foreach (var (longForm, shortForm) in mine.Entries)
+            {
+                string key = Key(longForm);
+                if (result.IndexOf(longForm) >= 0 || !MineChanged(key)) continue;
+                result.Add(longForm, shortForm);
+            }
+            return result;
+        }
+
+
         /// <summary>Als Text: je Eintrag eine Zeile „Langform=Kurzform“.</summary>
         public string Export()
         {
@@ -139,7 +195,7 @@ namespace Aitri
         }
 
         /// <summary>Vergleichsschlüssel: nur Buchstaben und Ziffern, klein, Unicode zusammengesetzt (NFC).</summary>
-        static string Key(string s)
+        internal static string Key(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
             string n = s.Normalize(NormalizationForm.FormC);

@@ -163,7 +163,7 @@ namespace Aitri
         }
 
         /// <summary>Unter der Sperre: kaputte Datei als „&lt;Datei&gt;.defekt-&lt;Zeit&gt;“ kopieren. Gelingt das nicht: IOException – nie still überschreiben.</summary>
-        static void KeepBroken(string path)
+        internal static void KeepBroken(string path)
         {
             string stamp = DateTime.UtcNow.ToString(@"yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             for (int n = 1; n <= MaxBrokenCopies; n++)
