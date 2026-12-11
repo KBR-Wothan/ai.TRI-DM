@@ -6,10 +6,12 @@ using System.Threading.Tasks;
 namespace Aitri
 {
     /// <summary>
-    /// Der Leseprozess (aitri-docreader, gestartet von <see cref="IsolatedDocumentReader"/>, abgeschottet): liest eine Anfrage von der Eingabe –
-    /// darin die Bytes der Datei, die ai.TRI gelesen hat –, liest den Inhalt mit <see cref="DocumentReader"/> und schreibt die Antwort auf die
-    /// Ausgabe (<see cref="DocReaderProtocol"/>). Er öffnet keine Datei und braucht keine Plattform. Fehler beim Lesen gehen als Antwort zurück
-    /// (Exit-Code 0); ein Absturz, eine Speicher- oder Zeitgrenze beendet nur diesen Prozess.
+    /// Der Leseprozess (aitri-docreader, gestartet von <see cref="IsolatedDocumentReader"/> oder <see cref="DocReaderSession"/>, abgeschottet):
+    /// liest Anfragen von der Eingabe – darin die Bytes der Datei, die ai.TRI gelesen hat –, eine nach der anderen, bis die Eingabe endet; je
+    /// Anfrage liest er den Inhalt für die KI oder den Text für den Index mit <see cref="DocumentReader"/> und schreibt die Antwort als Rahmen
+    /// auf die Ausgabe (<see cref="DocReaderProtocol"/>). Er öffnet keine Datei und braucht keine Plattform. Fehler beim Lesen gehen als
+    /// Antwort zurück; endet die Eingabe vor einer neuen Anfrage, endet er mit Exit-Code 0. Ein Absturz, eine Speicher- oder Zeitgrenze beendet
+    /// nur diesen Prozess.
     /// </summary>
     public static class DocumentReaderHost
     {
@@ -18,31 +20,62 @@ namespace Aitri
 
         public static async Task<int> RunAsync(Stream input, Stream output)
         {
-            DocReaderProtocol.Request request;
-            try { request = DocReaderProtocol.ReadRequest(input); }
-            catch (Exception e) when (e is IOException or InvalidDataException or FormatException) { return ExitBadRequest; }
-            L.Init(request.Language);
-            byte[] answer;
+            var reader = new DocumentReader();
+            string? language = null;
+            while (true)
+            {
+                DocReaderProtocol.Request? request;
+                try { request = DocReaderProtocol.TryReadRequest(input); }
+                catch (Exception e) when (e is IOException or InvalidDataException or FormatException) { return ExitBadRequest; }
+                if (request == null) return 0;   // sauberes Ende der Eingabe
+                if (request.Language != language)
+                {
+                    L.Init(request.Language);
+                    language = request.Language;
+                }
+                byte[] answer = request.Kind == DocReaderProtocol.RequestKind.IndexText
+                    ? await IndexTextAsync(reader, request).ConfigureAwait(false)
+                    : await ContentAsync(reader, request).ConfigureAwait(false);
+                await DocReaderProtocol.WriteFrameAsync(output, answer).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Der Puffer der Anfrage ohne weitere Kopie (sichtbar, damit DocumentReader ihn direkt nimmt).</summary>
+        static MemoryStream ContentOf(DocReaderProtocol.Request r) => new(r.Content, 0, r.Content.Length, writable: false, publiclyVisible: true);
+
+        static async Task<byte[]> ContentAsync(DocumentReader reader, DocReaderProtocol.Request request)
+        {
             try
             {
-                // der Puffer der Anfrage ohne weitere Kopie (sichtbar, damit DocumentReader ihn direkt nimmt)
-                var content = new MemoryStream(request.Content, 0, request.Content.Length, writable: false, publiclyVisible: true);
-                DocumentContent c = await new DocumentReader()
-                    .ReadAsync(content, request.Name, request.MaxPages, request.MaxChars, request.Images, CancellationToken.None).ConfigureAwait(false);
-                answer = DocReaderProtocol.Success(c);
+                DocumentContent c = await reader.ReadAsync(ContentOf(request), request.Name, request.MaxPages, request.MaxChars, request.Images,
+                    CancellationToken.None).ConfigureAwait(false);
+                return DocReaderProtocol.Success(c);
             }
             catch (FsException e)
             {
-                answer = DocReaderProtocol.Failure(e.Error, e.Message);
+                return DocReaderProtocol.Failure(e.Error, e.Message);
             }
             catch (Exception e)
             {
                 // unerwartet (z. B. ungültige Werte in der Anfrage): die Meldung nennt nur die Art
-                answer = DocReaderProtocol.Failure(FsError.Other, L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name));
+                return DocReaderProtocol.Failure(FsError.Other, L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name));
             }
-            await output.WriteAsync(answer).ConfigureAwait(false);
-            await output.FlushAsync().ConfigureAwait(false);
-            return 0;
+        }
+
+        /// <summary>Text für den Index, höchstens so viele Seiten und Zeichen wie verlangt und wie <see cref="IndexLimits"/> erlaubt.</summary>
+        static async Task<byte[]> IndexTextAsync(DocumentReader reader, DocReaderProtocol.Request request)
+        {
+            IndexText t;
+            try
+            {
+                t = await reader.ReadIndexTextAsync(ContentOf(request), request.Name, Math.Min(request.MaxPages, IndexLimits.MaxPages),
+                    Math.Min(request.MaxChars, IndexLimits.MaxChars), CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                t = new IndexText([], false, false, TextState.Unreadable, L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name));
+            }
+            return DocReaderProtocol.IndexAnswer(t);
         }
     }
 }

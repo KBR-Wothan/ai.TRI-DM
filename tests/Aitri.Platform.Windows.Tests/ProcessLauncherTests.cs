@@ -229,20 +229,34 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Contains("wiederhergestellt", rest);
         }
 
-        /// <summary>Er läuft mit niedrigerer Priorität als ai.TRI (BELOW_NORMAL_PRIORITY_CLASS).</summary>
+        /// <summary>
+        /// Mit <see cref="ProcessLimits.LowPriority"/> läuft er mit niedrigerer Priorität als ai.TRI (BELOW_NORMAL_PRIORITY_CLASS über das Job
+        /// Object), abgeschottet wie offen. Gegenprobe: ohne läuft er – auch abgeschottet – mit normaler Priorität (bzw. der von ai.TRI, falls
+        /// die schon niedriger ist), so kann eine Suche, auf die der Nutzer wartet, schneller lesen als der Index im Hintergrund.
+        /// </summary>
         [Fact]
-        public async Task Sandboxed_BelowNormalPriority()
+        public async Task Launcher_LowPriority_BelowNormal()
         {
             using var t = new TempDir();
             WinProcessLauncher launcher = Launcher(t);
-            // „set /p“ wartet auf eine Zeile der Eingabe: der Prozess läuft, bis sie geschlossen wird
-            using ILimitedProcess p = launcher.Start(Cmd, ["/d", "/c", "set", "/p", "x="], new ProcessLimits(Memory));
-            ProcessPriorityClass priority;
-            using (Process q = Process.GetProcessById(p.Id)) priority = q.PriorityClass;
-            p.Input.Dispose();
-            await p.WaitForExitAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            async Task<ProcessPriorityClass> PriorityAsync(ProcessLimits limits)
+            {
+                // „set /p“ wartet auf eine Zeile der Eingabe: der Prozess läuft, bis sie geschlossen wird
+                using ILimitedProcess p = launcher.Start(Cmd, ["/d", "/c", "set", "/p", "x="], limits);
+                ProcessPriorityClass priority;
+                using (Process q = Process.GetProcessById(p.Id)) priority = q.PriorityClass;
+                p.Input.Dispose();
+                await p.WaitForExitAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+                return priority;
+            }
+            ProcessPriorityClass own;
+            using (Process self = Process.GetCurrentProcess()) own = self.PriorityClass;
+            ProcessPriorityClass normal = own is ProcessPriorityClass.Idle or ProcessPriorityClass.BelowNormal ? own : ProcessPriorityClass.Normal;
 
-            Assert.Equal(ProcessPriorityClass.BelowNormal, priority);
+            Assert.Equal(ProcessPriorityClass.BelowNormal, await PriorityAsync(new ProcessLimits(Memory, LowPriority: true)));
+            Assert.Equal(ProcessPriorityClass.BelowNormal, await PriorityAsync(new ProcessLimits(Memory, Sandboxed: false, LowPriority: true)));
+            Assert.Equal(normal, await PriorityAsync(new ProcessLimits(Memory)));
+            Assert.Equal(normal, await PriorityAsync(new ProcessLimits(Memory, Sandboxed: false)));
         }
 
         /// <summary>Die Zeitgrenze (Wanduhr ab dem Start) beendet einen hängenden Prozess; wer rechtzeitig fertig ist, hat sie nicht erreicht.</summary>

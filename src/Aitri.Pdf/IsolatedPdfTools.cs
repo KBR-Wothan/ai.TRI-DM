@@ -647,7 +647,7 @@ namespace Aitri
             ILimitedProcess process;
             try
             {
-                process = launcher.Start(program, [], new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir));
+                process = launcher.Start(program, [], new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir, LowPriority: true));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
