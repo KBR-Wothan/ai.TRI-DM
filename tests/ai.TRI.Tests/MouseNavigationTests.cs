@@ -268,6 +268,30 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Mausbewegung über der Pfadleiste: die Hinweise von ◀ ▶ ↑ werden nur neu gesetzt, wenn ein anderer Knopf überfahren wird, nicht bei jeder Bewegung.</summary>
+        [AvaloniaFact]
+        public void PathBar_NavTips_RefreshOnlyWhenHoveredButtonChanges()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            var (w, rt) = Open(env, a, a);
+            var bar = BarOf(w, "LeftPanel");
+            Point back = CenterIn(Nav(w, "LeftPanel", "NavBack"), w);
+            w.MouseMove(back);
+            Pump.Until(() => true);
+            int n = bar.NavRefreshCount;
+
+            w.MouseMove(back + new Vector(1, 0));
+            w.MouseMove(back + new Vector(-1, 1));
+            Pump.Until(() => true);
+            Assert.Equal(n, bar.NavRefreshCount);                 // derselbe Knopf: nichts neu
+
+            w.MouseMove(CenterIn(Nav(w, "LeftPanel", "NavUp"), w));
+            Pump.Until(() => true);
+            Assert.Equal(n + 1, bar.NavRefreshCount);             // ein anderer Knopf: einmal neu
+            w.Close();
+        }
+
         // ---- × am Tab ----
 
         [AvaloniaFact]
