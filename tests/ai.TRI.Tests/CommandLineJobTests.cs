@@ -106,6 +106,31 @@ namespace Aitri.Tests
             Assert.False(Directory.Exists(LogDir(rt.SettingsDir, "Belege")));   // dieser Prozess lief nicht selbst
         }
 
+        /// <summary>
+        /// Ein langlebiger Prozess ohne Fenster (Infobereich) liest ki.json zu Beginn jedes Laufs neu: im Fenster geänderte KI-Einstellungen
+        /// gelten ab dem nächsten Lauf.
+        /// </summary>
+        [Fact]
+        public async Task Headless_KiJsonChangedBetweenRuns_NextRunUsesIt()
+        {
+            static KiSettings Ki(string model) => new()
+            {
+                Providers = { new KiProviderConfig { Id = "claude", Name = "Claude", Kind = KiProviderKind.Anthropic } },
+                Routes = { [KiFeature.Inbox] = new KiRoute { ProviderId = "claude", Model = model } },
+            };
+            _env.Store.Save(KiSettings.FileName, Ki("modell-1"));
+            SaveJob(_env.SettingsDir, "Belege");
+            HeadlessRuntime rt = HeadlessRuntime.Create(_env.ExeDir, null, (c, s) => new FakeKiProvider());
+            string Model() => rt.Ki.Settings.Routes[KiFeature.Inbox].Model;
+            Assert.Equal("modell-1", Model());
+
+            _env.Store.Save(KiSettings.FileName, Ki("modell-2"));   // im Fenster geändert, der Infobereich läuft weiter
+            Assert.Equal("modell-1", Model());                      // erst der nächste Lauf
+            RunResult r = await rt.Host.RunAsync("Belege", RunReason.Schedule, TestContext.Current.CancellationToken);
+            Assert.Equal(RunOutcome.Done, r.Outcome);
+            Assert.Equal("modell-2", Model());
+        }
+
         [Theory]
         [InlineData(RunOutcome.Done, 0)]
         [InlineData(RunOutcome.DoneWithErrors, 1)]

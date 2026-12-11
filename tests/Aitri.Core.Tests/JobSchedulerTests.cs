@@ -37,11 +37,11 @@ namespace Aitri.Core.Tests
             if (lastRunUtc != null) JobStatus.Update(_store.DirOf(name), x => x.LastRunUtc = lastRunUtc);
         }
 
-        /// <summary>Tick, dann warten, bis kein gestarteter Lauf mehr offen ist.</summary>
-        async Task TickAndSettle(JobScheduler s, params string[] jobs)
+        /// <summary>Tick, dann warten, bis jeder gestartete Lauf zu Ende ist und der Zeitplaner sein Ergebnis verarbeitet hat.</summary>
+        static async Task TickAndSettle(JobScheduler s)
         {
             s.Tick();
-            await FakeJobRunner.Until(() => jobs.All(j => !_host.IsBusy(j)));
+            await FakeJobRunner.Until(() => s.OpenRuns == 0);
         }
 
         [Fact]
@@ -55,20 +55,20 @@ namespace Aitri.Core.Tests
             _runner.OnRun = j => JobStatus.Update(_store.DirOf(j.Name), x => x.LastRunUtc = clock.UtcNow);
             var s = new JobScheduler(_store, clock, _host);
 
-            await TickAndSettle(s, "Belege");
+            await TickAndSettle(s);
             Assert.Equal(new[] { ("Belege", RunReason.Schedule) }, _runner.Calls);
 
             // die nächsten 59½ Minuten, alle 30 s ein Tick: nichts mehr
             for (int i = 0; i < 119; i++)
             {
                 clock.Advance(TimeSpan.FromSeconds(30));
-                await TickAndSettle(s, "Belege");
+                await TickAndSettle(s);
             }
             Assert.Single(_runner.Calls);
 
             // nach einer Stunde: der nächste Lauf
             clock.Advance(TimeSpan.FromSeconds(30));
-            await TickAndSettle(s, "Belege");
+            await TickAndSettle(s);
             Assert.Equal(2, _runner.Calls.Count);
             Assert.All(_runner.Calls, c => Assert.Equal("Belege", c.Job));
         }
@@ -80,24 +80,24 @@ namespace Aitri.Core.Tests
             Job("Belege", new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(7, 0)), lastRunUtc: Utc(2026, 12, 9, 6, 0));
             var clock = new FakeClock(Utc(2026, 12, 10, 5, 59), Berlin);   // 06:59: noch nicht
             var s = new JobScheduler(_store, clock, _host);
-            await TickAndSettle(s, "Belege");
+            await TickAndSettle(s);
             Assert.Empty(_runner.Calls);
 
             clock.UtcNow = Utc(2026, 12, 10, 8, 30);   // 09:30 nach dem Aufwachen: einmal nachholen
-            await TickAndSettle(s, "Belege");
+            await TickAndSettle(s);
             Assert.Equal(new[] { ("Belege", RunReason.Schedule) }, _runner.Calls);
 
-            // der Lauf schreibt hier keinen Zustand (z. B. „läuft schon“ in einem anderen Prozess): trotzdem kein zweiter Start heute
+            // der Lauf schreibt hier keinen Zustand (z. B. ungültig, gescheitert): trotzdem kein zweiter Start heute („läuft schon“: siehe unten)
             for (int i = 0; i < 10; i++)
             {
                 clock.Advance(TimeSpan.FromMinutes(30));
-                await TickAndSettle(s, "Belege");
+                await TickAndSettle(s);
             }
             Assert.Single(_runner.Calls);
 
             // morgen 07:00 wieder
             clock.UtcNow = Utc(2026, 12, 11, 6, 0);
-            await TickAndSettle(s, "Belege");
+            await TickAndSettle(s);
             Assert.Equal(2, _runner.Calls.Count);
         }
 
@@ -109,14 +109,14 @@ namespace Aitri.Core.Tests
             _runner.Hold = true;
             var s = new JobScheduler(_store, clock, _host);
 
-            s.Tick();
+            s.Tick(TestContext.Current.CancellationToken);
             await _runner.WaitForCallsAsync(1);
             Assert.True(_host.IsBusy("Belege"));
             // er läuft noch, ist aber längst wieder fällig: nicht noch einmal gestartet, auch nicht in die Warteschlange
             for (int i = 0; i < 10; i++)
             {
                 clock.Advance(TimeSpan.FromMinutes(5));
-                s.Tick();
+                s.Tick(TestContext.Current.CancellationToken);
             }
             await Task.Delay(50, TestContext.Current.CancellationToken);
             Assert.Single(_runner.Calls);
@@ -127,7 +127,7 @@ namespace Aitri.Core.Tests
 
             // fertig: beim nächsten Tick wieder fällig
             _runner.Hold = false;
-            await TickAndSettle(s, "Belege");
+            await TickAndSettle(s);
             Assert.Equal(2, _runner.Calls.Count);
         }
 
@@ -139,9 +139,98 @@ namespace Aitri.Core.Tests
             var readOnly = new JobStore(new SettingsPlace(_t.P("Einstellungen"), false, false, null));
             var host = new JobHost(readOnly, [_runner]);
             var s = new JobScheduler(readOnly, new FakeClock(Utc(2026, 12, 10, 11, 0), Berlin), host);
-            s.Tick();
+            s.Tick(TestContext.Current.CancellationToken);
             await Task.Delay(50, TestContext.Current.CancellationToken);
             Assert.Empty(_runner.Calls);
+        }
+
+        /// <summary>
+        /// „Läuft schon“ ohne Lauf: die Laufsperre hält etwas, das keinen Zustand schreibt (z. B. „Neu vorschlagen“). Der Zeitplaner versucht es
+        /// nach kurzer Pause (1 min) wieder, bis die Sperre frei ist – nicht erst zum nächsten Termin; danach gilt der Plan wie sonst.
+        /// </summary>
+        [Fact]
+        public async Task Scheduler_Busy_RetriesWhenLockFree()
+        {
+            // täglich um 07:00, zuletzt gestern; jetzt 09:30 – fällig
+            Job("Belege", new Schedule(ScheduleKind.DailyAt, At: new TimeOnly(7, 0)), lastRunUtc: Utc(2026, 12, 9, 6, 0));
+            var clock = new FakeClock(Utc(2026, 12, 10, 8, 30), Berlin);
+            // wie der echte Lauf: belegte Laufsperre → Busy ohne Zustand, sonst Zeit des Laufs in den Zustand
+            _runner.Result = (j, _) =>
+            {
+                using IDisposable? run = RunLock.TryAcquire(_store.DirOf(j.Name));
+                if (run == null) return new RunResult(RunOutcome.Busy, 0, 0, 0, 0, 0, 0, 0, 0m, "läuft schon", null);
+                JobStatus.Update(_store.DirOf(j.Name), x => x.LastRunUtc = clock.UtcNow);
+                return new RunResult(RunOutcome.Done, 0, 0, 0, 0, 0, 0, 0, 0m, "fertig", null);
+            };
+            var s = new JobScheduler(_store, clock, _host);
+            IDisposable? held = RunLock.TryAcquire(_store.DirOf("Belege"));
+            Assert.NotNull(held);
+
+            await TickAndSettle(s);
+            Assert.Single(_runner.Calls);   // Busy
+            await TickAndSettle(s);
+            clock.Advance(TimeSpan.FromSeconds(30));
+            await TickAndSettle(s);
+            Assert.Single(_runner.Calls);   // kurze Pause, nicht bei jedem Tick
+            clock.Advance(TimeSpan.FromSeconds(30));
+            await TickAndSettle(s);
+            Assert.Equal(2, _runner.Calls.Count);   // nach 1 min wieder versucht, noch belegt
+
+            held!.Dispose();
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await TickAndSettle(s);
+            Assert.Equal(3, _runner.Calls.Count);   // Sperre frei: der Lauf
+            Assert.Equal(clock.UtcNow, JobStatus.Load(_store.DirOf("Belege")).LastRunUtc);
+
+            // heute nichts mehr, morgen wieder
+            for (int i = 0; i < 10; i++)
+            {
+                clock.Advance(TimeSpan.FromMinutes(30));
+                await TickAndSettle(s);
+            }
+            Assert.Equal(3, _runner.Calls.Count);
+            clock.UtcNow = Utc(2026, 12, 11, 6, 0);
+            await TickAndSettle(s);
+            Assert.Equal(4, _runner.Calls.Count);
+        }
+
+        /// <summary>
+        /// Läufe, die der Zeitplaner startet, enden mit seinem Abbruch (Infobereich beendet): über <see cref="JobScheduler.Tick(CancellationToken)"/>
+        /// und über <see cref="JobScheduler.RunAsync"/>.
+        /// </summary>
+        [Fact]
+        public async Task Scheduler_Cancelled_StopsItsRuns()
+        {
+            Job("Belege", new Schedule(ScheduleKind.EveryMinutes, 1));
+            var clock = new FakeClock(Utc(2026, 12, 10, 11, 0), Berlin);
+            var finished = new System.Collections.Concurrent.ConcurrentQueue<RunResult>();
+            _host.Finished += (_, r) => finished.Enqueue(r);
+            _runner.Hold = true;
+            var s = new JobScheduler(_store, clock, _host);
+
+            using (var cts = new CancellationTokenSource())
+            {
+                s.Tick(cts.Token);
+                await _runner.WaitForCallsAsync(1);
+                Assert.True(_host.IsBusy("Belege"));
+                cts.Cancel();
+                await FakeJobRunner.Until(() => !_host.IsBusy("Belege") && s.OpenRuns == 0 && finished.Count == 1);   // „abgebrochen“ meldet der Host nach dem Ende des Laufs
+            }
+            Assert.Equal(RunOutcome.Failed, Assert.Single(finished).Outcome);   // „Lauf abgebrochen“
+
+            // der Zeitplan selbst: tickt (die Uhr wartet hier kurz echt), sein Abbruch beendet ihn und seinen Lauf
+            clock.OnDelay = _ => Thread.Sleep(5);
+            clock.Advance(TimeSpan.FromMinutes(5));
+            using (var cts = new CancellationTokenSource())
+            {
+                Task loop = s.RunAsync(cts.Token);
+                await _runner.WaitForCallsAsync(2);
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loop);
+                await FakeJobRunner.Until(() => !_host.IsBusy("Belege") && s.OpenRuns == 0 && finished.Count == 2);
+            }
+            Assert.Equal(2, finished.Count);
+            Assert.Equal(2, _runner.Calls.Count);
         }
     }
 }
