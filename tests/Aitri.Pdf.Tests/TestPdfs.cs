@@ -17,7 +17,7 @@ namespace Aitri.Pdf.Tests
     /// gezeichnete Bilder (A4, 300 dpi). Was PDFsharp nicht schreibt (keine Seite, falsche Seitenzahl, präparierte Dateien), entsteht von Hand.
     /// Nur neutrale Wörter und erfundene Angaben (Musterfirma, Musterstadt).
     /// </summary>
-    static class TestPdfs
+    static partial class TestPdfs
     {
         static TestPdfs() => GlobalFontSettings.UseWindowsFontsUnderWindows = true;
 
@@ -450,6 +450,23 @@ namespace Aitri.Pdf.Tests
                 ["signiert"] = (Signed, 200),
                 ["keine-seite"] = (NoPages, 200),
                 ["seite-fehlt"] = (MissingPage, 200),
+                ["querverweisstrom-javascript"] = (XrefStreamJavaScript, 200),
+                ["hybrid-javascript"] = (HybridJavaScript, 200),
+                ["hybrid-verstecktes-javascript"] = (HybridHiddenJavaScript, 200),
+                ["hybrid-harmlos"] = (HybridBenign, 200),
+                ["nachtrag-javascript"] = (IncrementalOpenAction, 200),
+                ["nachtrag-harmlos"] = (IncrementalBenign, 200),
+                ["name-mit-raute"] = (EscapedJavaScriptName, 200),
+                ["ziel-fehlt"] = (OpenActionUnresolvable, 200),
+                ["direkt-verschluesselt"] = (() => DirectEncrypt(), 200),
+                ["direkt-verschluesselt-kennwort"] = (() => DirectEncrypt("geheim"), 200),
+                ["xfa"] = (() => Xfa(asArray: true), 200),
+                ["uri-beim-oeffnen"] = (() => AutomaticAction("öffnen", "URI"), 200),
+                ["goto-beim-oeffnen"] = (() => AutomaticAction("öffnen", "GoTo"), 200),
+                ["richmedia"] = (() => MediaAnnotation("RichMedia"), 200),
+                ["verwandte-datei"] = (InvoiceWithRelatedFile, 200),
+                ["verschluesselter-objektstrom"] = (() => EncryptedObjectStream(javaScript: true), 200),
+                ["verschluesselt-hybrid"] = (() => EncryptedObjectStream(javaScript: false, hybrid: true), 200),
             };
     }
 }

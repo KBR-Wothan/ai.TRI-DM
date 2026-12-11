@@ -12,7 +12,7 @@ namespace Aitri.Platform.Windows
     public sealed class WinSystemIntegration : ISystemIntegration
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string Mpr = "mpr.dll", K32 = "kernel32.dll";
+        const string Mpr = @"mpr.dll", K32 = @"kernel32.dll";
         const int UNIVERSAL_NAME_INFO_LEVEL = 1, ERROR_MORE_DATA = 234;
         const uint ATTACH_PARENT_PROCESS = 0xFFFFFFFF;
         const int STD_OUTPUT_HANDLE = -11, STD_ERROR_HANDLE = -12;
@@ -94,7 +94,7 @@ namespace Aitri.Platform.Windows
             // eine Umleitung (> datei, | ) bleibt bestehen; nur ein fehlendes Handle wird mit der Konsole belegt
             if (cur == IntPtr.Zero || cur == new IntPtr(-1))
             {
-                SafeFileHandle h = CreateFileW("CONOUT$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+                SafeFileHandle h = CreateFileW(@"CONOUT$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
                 if (h.IsInvalid) return;
                 SetStdHandle(which, h.DangerousGetHandle());   // Handle bleibt bis Prozessende offen
                 GC.SuppressFinalize(h);

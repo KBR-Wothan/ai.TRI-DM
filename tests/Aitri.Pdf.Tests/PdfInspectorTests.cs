@@ -148,7 +148,7 @@ namespace Aitri.Pdf.Tests
             PdfCheck c = Check(JavaScriptOpenAction());
 
             Assert.Equal(PdfVerdict.ActiveContent, c.Verdict);
-            Assert.Equal("JavaScript, automatische Aktion beim Öffnen", c.Detail);
+            Assert.Equal("JavaScript, automatische Aktion (/OpenAction oder /AA)", c.Detail);
             Assert.Equal(1, c.Pages);
         }
 
@@ -288,7 +288,8 @@ namespace Aitri.Pdf.Tests
             PdfCheck c = Check(WithFiles([new("factur-x.xml", FacturXXml())], javaScript: true));
 
             Assert.Equal(PdfVerdict.ActiveContent, c.Verdict);
-            Assert.Equal("JavaScript, automatische Aktion beim Öffnen", c.Detail);
+            // die Rechnungs-XML selbst ist lesbar, wird aber genannt (Festlegung R16)
+            Assert.Equal("JavaScript, automatische Aktion (/OpenAction oder /AA), eingebettete Datei factur-x.xml", c.Detail);
             Assert.Null(c.EInvoiceXml);
         }
     }

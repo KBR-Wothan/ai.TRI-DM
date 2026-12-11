@@ -35,14 +35,21 @@ namespace Aitri
     /// <summary>Art eines aktiven Inhalts.</summary>
     internal enum PdfActiveKind : byte
     {
-        /// <summary><c>/JavaScript</c> oder <c>/JS</c> irgendwo in der Datei.</summary>
+        /// <summary><c>/JavaScript</c>, <c>/JS</c> oder ein XFA-Formular (<c>/XFA</c>) irgendwo in der Datei.</summary>
         JavaScript = 1,
         /// <summary>Aktion <c>/Launch</c> (startet ein Programm oder öffnet eine Datei).</summary>
         Launch = 2,
-        /// <summary><c>/OpenAction</c> oder <c>/AA</c> mit Skript- oder Start-Aktion (läuft ohne Zutun beim Öffnen oder bei einem Ereignis).</summary>
+        /// <summary>
+        /// <c>/OpenAction</c> oder <c>/AA</c> mit einer Aktion außer <c>/GoTo</c> und <c>/Named</c> oder mit einem Ziel, das sich nicht
+        /// auflösen lässt (läuft ohne Zutun beim Öffnen oder bei einem Ereignis).
+        /// </summary>
         AutoAction = 3,
         /// <summary>Eingebettete Datei (ein Dateistrom); Name aus <c>/UF</c>, sonst <c>/F</c>.</summary>
         EmbeddedFile = 4,
+        /// <summary>Multimedia- oder 3D-Anmerkung; Name: die Unterarten (z. B. „RichMedia, 3D“).</summary>
+        Media = 5,
+        /// <summary>Inhalt, den die Prüfung nicht sieht (siehe <see cref="PdfRawScan"/>); Name: die betroffenen Namen bzw. Objektströme.</summary>
+        Unchecked = 6,
     }
 
     /// <summary>Warum eine einzelne eingebettete Datei mit dem Namen einer Rechnungs-XML nicht als E-Rechnung gilt.</summary>
@@ -113,7 +120,11 @@ namespace Aitri
             var parts = new List<string>();
             if (Active.Any(a => a.Kind == PdfActiveKind.JavaScript)) parts.Add(L.T("JavaScript"));
             if (Active.Any(a => a.Kind == PdfActiveKind.Launch)) parts.Add(L.T("Start-Aktion (/Launch)"));
-            if (Active.Any(a => a.Kind == PdfActiveKind.AutoAction)) parts.Add(L.T("automatische Aktion beim Öffnen"));
+            if (Active.Any(a => a.Kind == PdfActiveKind.AutoAction)) parts.Add(L.T("automatische Aktion (/OpenAction oder /AA)"));
+            foreach (PdfActiveItem a in Active.Where(a => a.Kind == PdfActiveKind.Media))
+                parts.Add(L.F("Multimedia- oder 3D-Inhalt ({0})", Shown(a.Name ?? "")));
+            foreach (PdfActiveItem a in Active.Where(a => a.Kind == PdfActiveKind.Unchecked))
+                parts.Add(L.F("Inhalte, die sich nicht prüfen lassen ({0})", Shown(a.Name ?? "")));
             var files = Active.Where(a => a.Kind == PdfActiveKind.EmbeddedFile).ToList();
             int total = Math.Max(EmbeddedFiles, files.Count);
             if (files.Count == 1 && total == 1)

@@ -1105,11 +1105,6 @@
 1124	Der Job „{0}“ heißt inzwischen „{1}“ – nichts gespeichert.
 1125	Unter „{0}“ liegt inzwischen ein anderer Job – nichts gespeichert.
 1126	Den Job „{0}“ gibt es nicht mehr – nichts umbenannt.
-1127	AITRI_TESSERACT_DIR
-1128	tools
-1129	tesseract
-1130	tesseract.exe
-1131	tessdata
 1132	die Endung ist nicht .pdf
 1133	Das Programm zur PDF-Prüfung ({0}) ist unvollständig: {1} fehlt.
 1134	{0} (höchstens {1})
@@ -1126,7 +1121,6 @@
 1145	{0} Seiten (höchstens {1})
 1146	JavaScript
 1147	Start-Aktion (/Launch)
-1148	automatische Aktion beim Öffnen
 1149	eingebettete Datei ohne Namen
 1150	eingebettete Datei {0} (keine lesbare Rechnungs-XML)
 1151	eingebettete Datei {0} (Rechnungs-XML über {1})
@@ -1134,5 +1128,6 @@
 1153	ohne Namen
 1154	und {0} weitere
 1155	{0} eingebettete Dateien: {1}
-1156	mpr.dll
-1157	CONOUT$
+1158	automatische Aktion (/OpenAction oder /AA)
+1159	Multimedia- oder 3D-Inhalt ({0})
+1160	Inhalte, die sich nicht prüfen lassen ({0})
