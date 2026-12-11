@@ -161,7 +161,7 @@ namespace Aitri.Tests
                     Redraw(list);
                     Pump.Until(() => list.ChecksRendered == 1);
 
-                    // das Häkchen wird nach Cursor und Zeilengrund gezeichnet (Zeichenreihenfolge in Render); gegen die Cursorzeile mit Markierung mindestens 2,5:1 (wie der Rahmen der inaktiven Cursorzeile), gegen den Panelgrund 3:1
+                    // das Häkchen wird nach Cursor und Zeilengrund gezeichnet (Zeichenreihenfolge in Render); gegen die Cursorzeile mit Markierung und gegen den Panelgrund mindestens 3:1 (WCAG Nicht-Text-Kontrast)
                     ISolidColorBrush check = BrushResource(w, "AitriMarkAccentForeground", theme);
                     ISolidColorBrush tint = BrushResource(w, "AitriMarkAccentBackground", theme);
                     Color cursorBg = BrushResource(w, "AitriCursorBackground", theme).Color;
@@ -170,8 +170,13 @@ namespace Aitri.Tests
                     Assert.Equal(mode == ThemeMode.Light ? 0.22 : 0.35, tint.Opacity, 3);
                     Color underCheck = Over(tint.Color, tint.Opacity, cursorBg);   // Cursorgrund, darüber der Zeilengrund
                     Assert.NotEqual(cursorBg, underCheck);                         // Markierung ist auf der Cursorzeile zu sehen
-                    Assert.True(Contrast(check.Color, underCheck) >= 2.5, $"{mode}: Häkchen auf Cursor+Markierung {Contrast(check.Color, underCheck):0.00}");
+                    Assert.True(Contrast(check.Color, underCheck) >= 3.0, $"{mode}: Häkchen auf Cursor+Markierung {Contrast(check.Color, underCheck):0.00}");
                     Assert.True(Contrast(check.Color, BrushResource(w, "AitriPanelBackground", theme).Color) >= 3.0, $"{mode}: Häkchen auf Panelgrund");
+                    // Rot: Häkchen = AitriMarkedForeground; Cursor liegt dort über dem Zeilengrund
+                    Color red = BrushResource(w, "AitriMarkedForeground", theme).Color;
+                    Assert.True(Contrast(red, cursorBg) >= 3.0, $"{mode}: rotes Häkchen auf Cursor");
+                    Assert.True(Contrast(red, BrushResource(w, "AitriPanelBackground", theme).Color) >= 3.0, $"{mode}: rotes Häkchen auf Panelgrund");
+                    Assert.True(Contrast(red, BrushResource(w, "AitriMarkedBackground", theme).Color) >= 3.0, $"{mode}: rotes Häkchen auf Zeilengrund");
                 }
             }
             finally { App.ApplyTheme(ThemeMode.System); }

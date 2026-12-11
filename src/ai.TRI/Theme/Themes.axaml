@@ -15,8 +15,8 @@
       <SolidColorBrush x:Key="AitriCursorBackground" Color="#CCE4F7" />
       <SolidColorBrush x:Key="AitriInactiveCursorBrush" Color="#7A7A7A" />
       <SolidColorBrush x:Key="AitriMarkedBackground" Color="#FDECEE" />
-      <!-- Markierung in Akzentfarbe: Häkchen = Akzent, Zeilengrund = Akzent mit 22 % (hell) bzw. 35 % (dunkel) Deckkraft -->
-      <SolidColorBrush x:Key="AitriMarkAccentForeground" Color="{DynamicResource SystemAccentColor}" />
+      <!-- Markierung in Akzentfarbe: Häkchen = Akzent (hell: dunkler, für 3:1 auf Cursorzeile), Zeilengrund = Akzent mit 22 % (hell) bzw. 35 % (dunkel) Deckkraft -->
+      <SolidColorBrush x:Key="AitriMarkAccentForeground" Color="{DynamicResource SystemAccentColorDark1}" />
       <SolidColorBrush x:Key="AitriMarkAccentBackground" Color="{DynamicResource SystemAccentColor}" Opacity="0.22" />
       <SolidColorBrush x:Key="AitriHeaderBackground" Color="#F6F6F6" />
       <SolidColorBrush x:Key="AitriSeparatorBrush" Color="#D6D6D6" />
