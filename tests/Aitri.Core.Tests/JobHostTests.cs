@@ -149,6 +149,79 @@ namespace Aitri.Core.Tests
             Assert.Equal(RunOutcome.Done, (await host.RunAsync("Belege", RunReason.Manual, Ct)).Outcome);
         }
 
+        /// <summary>Alles abbrechen (Infobereich endet): laufender und wartende Läufe enden, ihre Wartenden bekommen den Abbruch; danach geht es weiter.</summary>
+        [Fact]
+        public async Task Host_CancelAll_StopsRunningAndWaiting()
+        {
+            var runner = new FakeJobRunner { Hold = true };
+            var host = new JobHost(WithJobs("A", "B"), [runner]);
+            Task<RunResult> a = host.RunAsync("A", RunReason.Schedule, CancellationToken.None);
+            Task<RunResult> b = host.RunAsync("B", RunReason.Schedule, CancellationToken.None);
+            await runner.WaitForCallsAsync(1);
+
+            host.CancelAll();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => b.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            Assert.False(host.IsBusy("A") || host.IsBusy("B"));
+            Assert.Single(runner.Calls);   // B hat nie begonnen
+            runner.Hold = false;
+            Assert.Equal(RunOutcome.Done, (await host.RunAsync("B", RunReason.Manual, Ct)).Outcome);
+        }
+
+        /// <summary>
+        /// KI-Einstellungen je Lauf (Konzept 5.1: Änderungen gelten ab dem nächsten Lauf): vor jedem Lauf wird ki.json neu gelesen; eine Änderung
+        /// während eines Laufs ändert ihn nicht. Eine kaputte ki.json wird nur einmal gesichert, nicht bei jedem Lauf.
+        /// </summary>
+        [Fact]
+        public async Task Host_KiSettingsFreshPerRun_NotDuringRun()
+        {
+            JobStore jobs = WithJobs("Belege");
+            var store = new SettingsStore(new SettingsPlace(SettingsDir, false, true, null));
+            static KiSettings Ki(string model) => new()
+            {
+                Providers = { new KiProviderConfig { Id = "claude", Name = "Claude", Kind = KiProviderKind.Anthropic } },
+                Routes = { [KiFeature.Inbox] = new KiRoute { ProviderId = "claude", Model = model } },
+            };
+            store.Save(KiSettings.FileName, Ki("modell-1"));
+            KiSettings first = store.Load<KiSettings>(KiSettings.FileName).Clone();
+            var ledger = new KiUsageLedger(SettingsDir);
+            var ki = new KiService(first, new KiGate(first, store, ledger), ledger, _ => new FakeKiProvider(), new MemorySecretStore());
+            var fake = new FakeJobRunner();
+            var seen = new List<(string When, string Model)>();
+            string Model() => ki.Settings.Routes[KiFeature.Inbox].Model;
+            fake.OnStart = _ => { lock (seen) seen.Add(("Beginn", Model())); };
+            fake.OnRun = _ => { lock (seen) seen.Add(("Ende", Model())); };
+            var host = new JobHost(jobs, [new FreshKiSettingsRunner(fake, ki, store)]);
+
+            await host.RunAsync("Belege", RunReason.Schedule, Ct);
+            store.Save(KiSettings.FileName, Ki("modell-2"));   // im Fenster geändert
+            await host.RunAsync("Belege", RunReason.Schedule, Ct);
+
+            // Änderung während des Laufs: gilt erst beim nächsten
+            fake.Hold = true;
+            Task<RunResult> during = host.RunAsync("Belege", RunReason.Schedule, Ct);
+            await fake.WaitForCallsAsync(3);
+            store.Save(KiSettings.FileName, Ki("modell-3"));
+            fake.Release();
+            await during;
+            fake.Hold = false;
+            await host.RunAsync("Belege", RunReason.Schedule, Ct);
+
+            lock (seen)
+                Assert.Equal(new[]
+                {
+                    ("Beginn", "modell-1"), ("Ende", "modell-1"), ("Beginn", "modell-2"), ("Ende", "modell-2"),
+                    ("Beginn", "modell-2"), ("Ende", "modell-2"), ("Beginn", "modell-3"), ("Ende", "modell-3"),
+                }, seen);
+
+            // kaputt: wie beim Start Vorgaben (keine KI), gesichert genau einmal
+            File.WriteAllText(Path.Combine(SettingsDir, KiSettings.FileName), "{ kaputt");
+            for (int i = 0; i < 3; i++) await host.RunAsync("Belege", RunReason.Schedule, Ct);
+            Assert.Empty(ki.Settings.Providers);
+            Assert.Single(Directory.GetFiles(SettingsDir, "ki.defekt*.json"));
+        }
+
         /// <summary>In der Warteschlange: „{Job}: Lauf“, Ergebnis am Auftrag; was nicht ganz gelang, steht in den Problemen.</summary>
         [Fact]
         public async Task RunJob_InQueue_TitleResultIssues()

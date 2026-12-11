@@ -1432,3 +1432,4 @@
 1463	Lauf abgebrochen.
 1464	Für den Job „{0}“ gibt es hier keine Ausführung.
 1465	{0}: Lauf
+1466	Der Infobereich antwortet nicht – ob der Lauf dort angestellt wurde, ist unbekannt.

@@ -140,6 +140,96 @@ namespace Aitri.Core.Tests
             Assert.Equal(RunOutcome.InvalidJob, missing!.Outcome);
         }
 
+        /// <summary>
+        /// Ein Infobereich-Prozess nimmt an, antwortet aber nicht: „ping“ und „run“ ohne Warten geben nach kurzer Zeit auf (kein Infobereich
+        /// bzw. gescheitert), statt den Aufrufer festzuhalten; „run“ mit Warten wartet weiter, bis die Verbindung abbricht.
+        /// </summary>
+        [Fact]
+        public async Task Channel_ServerAcceptsButHangs_PingAndNoWaitGiveUp()
+        {
+            string pipe = TestPipe();
+            using var stop = new CancellationTokenSource();
+            var accepted = new System.Collections.Concurrent.ConcurrentBag<NamedPipeServerStream>();
+            // stummer Server: nimmt jede Verbindung an, liest nichts, schreibt nichts
+            Task silent = Task.Run(async () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    var s = new NamedPipeServerStream(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    try { await s.WaitForConnectionAsync(stop.Token); }
+                    catch (OperationCanceledException) { s.Dispose(); return; }
+                    accepted.Add(s);
+                }
+            }, Ct);
+            TimeSpan wait = TimeSpan.FromMilliseconds(300);
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                Assert.False(await JobChannelClient.TryPingAsync(pipe, wait, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct));
+                Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), "ping: " + sw.Elapsed.TotalMilliseconds + " ms");
+
+                sw.Restart();
+                RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, wait: false, wait, Ct)
+                    .WaitAsync(TimeSpan.FromSeconds(5), Ct);
+                Assert.Equal(RunOutcome.Failed, r!.Outcome);
+                Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), "run: " + sw.Elapsed.TotalMilliseconds + " ms");
+
+                // mit Warten: keine Zeitgrenze (ein Lauf darf lange dauern)
+                Task<RunResult?> waiting = JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, wait: true, wait, Ct);
+                await Task.Delay(1000, Ct);
+                Assert.False(waiting.IsCompleted);
+                await FakeJobRunner.Until(() => accepted.Count == 3);
+                foreach (NamedPipeServerStream s in accepted) s.Dispose();   // der Infobereich endet
+                Assert.Equal(RunOutcome.Failed, (await waiting.WaitAsync(TimeSpan.FromSeconds(10), Ct))!.Outcome);
+            }
+            finally
+            {
+                stop.Cancel();
+                await silent;
+                foreach (NamedPipeServerStream s in accepted) s.Dispose();
+            }
+            Assert.Equal(TimeSpan.FromSeconds(5), JobChannelClient.ResponseTimeout);   // im Programm: wenige Sekunden
+        }
+
+        /// <summary>
+        /// Zwischen zwei Verbindungen gibt es keinen Moment ohne eigene Instanz der Pipe: sonst könnte ein anderer (Benutzer) den Namen anlegen,
+        /// und der Infobereich bekäme ihn nie wieder. Geprüft nach jeder Verbindung, wenn ihre Bearbeitung schon zu Ende ist – auch nach einer, die
+        /// schon beim Aufbau wieder weg war.
+        /// </summary>
+        [Fact]
+        public async Task Channel_FastConnection_NameNeverFree()
+        {
+            (JobHost host, _) = Host("Belege");
+            string pipe = TestPipe();
+            using var server = new JobChannelServer(pipe, host);
+            var stolen = new System.Collections.Concurrent.ConcurrentQueue<bool>();
+            server.AfterHandOff = async handled =>
+            {
+                await handled;   // die Verbindung ist bearbeitet und geschlossen
+                try
+                {
+                    using var thief = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance);
+                    stolen.Enqueue(true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    stolen.Enqueue(false);
+                }
+            };
+            server.Start();
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.True(await JobChannelClient.TryPingAsync(pipe, Ct));
+                using (var c = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                    await c.ConnectAsync(1000, Ct);   // verbinden und gleich wieder weg
+            }
+            await FakeJobRunner.Until(() => stolen.Count >= 10);
+            Assert.DoesNotContain(true, stolen);
+            Assert.True(await JobChannelClient.TryPingAsync(pipe, Ct));
+        }
+
         [Fact]
         public async Task Channel_OtherSettingsDir_OtherPipe()
         {

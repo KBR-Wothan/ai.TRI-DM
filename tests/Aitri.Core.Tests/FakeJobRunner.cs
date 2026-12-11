@@ -23,7 +23,10 @@ namespace Aitri.Testing
         /// <summary>Jeder Lauf wartet auf <see cref="Release"/>.</summary>
         public bool Hold { get; set; }
 
-        /// <summary>Wird im Lauf aufgerufen (z. B. Zustand schreiben wie der echte Lauf).</summary>
+        /// <summary>Wird zu Beginn des Laufs aufgerufen (vor dem Warten auf <see cref="Release"/>).</summary>
+        public Action<JobDefinition>? OnStart { get; set; }
+
+        /// <summary>Wird im Lauf aufgerufen, nach dem Warten (z. B. Zustand schreiben wie der echte Lauf).</summary>
         public Action<JobDefinition>? OnRun { get; set; }
 
         /// <summary>Das Ergebnis eines Laufs; ohne: Done mit kleinen Zahlen und „Testlauf: &lt;Job&gt;“.</summary>
@@ -45,6 +48,7 @@ namespace Aitri.Testing
             }
             try
             {
+                OnStart?.Invoke(job);
                 if (Hold) await _release.WaitAsync(ct).ConfigureAwait(false);
                 else await Task.Yield();
                 OnRun?.Invoke(job);
