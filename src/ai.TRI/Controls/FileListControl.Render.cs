@@ -54,9 +54,9 @@ namespace Aitri.Controls
         internal int RowsRendered { get; private set; }
         internal int NeutralIconsRendered { get; private set; }
         internal int BitmapIconsRendered { get; private set; }
-        /// <summary>Beim letzten Zeichnen: gezeichnete Häkchen und ihr Pinsel (für Tests).</summary>
         /// <summary>Beim letzten Zeichnen wurde der Hinweis für die leere Liste gezeichnet (für Tests).</summary>
         internal bool HintRendered { get; private set; }
+        /// <summary>Beim letzten Zeichnen: gezeichnete Häkchen und ihr Pinsel (für Tests).</summary>
         internal int ChecksRendered { get; private set; }
         internal IBrush? LastCheckBrush { get; private set; }
         /// <summary>Nur für Tests: wird gesetzt, dann hält das Zeichnen je Zeile die x-Stelle des Namenstexts fest.</summary>
