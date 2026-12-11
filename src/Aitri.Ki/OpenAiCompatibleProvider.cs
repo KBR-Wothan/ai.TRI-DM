@@ -150,7 +150,7 @@ namespace Aitri
 
             bool refused = (message.TryGetProperty(@"refusal", out JsonElement refusal) && refusal.ValueKind == JsonValueKind.String)
                 || (choice.TryGetProperty(@"finish_reason", out JsonElement finish) && finish.ValueKind == JsonValueKind.String && finish.GetString() == @"content_filter");
-            if (refused) return new KiResult(null, usage, answered, KiProviderSupport.Refused(null));
+            if (refused) return KiProviderSupport.Refusal(usage, answered, null);
 
             JsonElement? json = message.TryGetProperty(@"content", out JsonElement c) && c.ValueKind == JsonValueKind.String
                 ? KiProviderSupport.ParseJson(c.GetString()) : null;

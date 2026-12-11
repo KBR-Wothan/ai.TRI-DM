@@ -123,6 +123,29 @@ namespace Aitri.Core.Tests
                 Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot(id, c2));
         }
 
+        /// <summary>
+        /// I2: Gibt es keinen Job, weil sich eine Job-Datei nicht laden lässt (von Hand bearbeitet, Synchronisationskonflikt, neuere Fassung), sagen
+        /// die Befehle nicht „Noch kein Belegeingang eingerichtet“, sondern nennen die Datei und den Grund – als Fehler.
+        /// </summary>
+        [Fact]
+        public async Task NoJob_DamagedJobFile_MessageNamesFile()
+        {
+            var (r, c, ui) = Commands();
+            _t.File("Einstellungen/Jobs/Belege privat.json", "{ von Hand kaputt bearbeitet");
+
+            foreach (string id in new[] { "inbox.open", "inbox.runNow", "inbox.editJob" }) Assert.True(await r.ExecuteAsync(id, c));
+
+            Assert.Equal(3, ui.Notes.Count);
+            Assert.All(ui.Notes, n =>
+            {
+                Assert.True(n.Error);
+                Assert.StartsWith(L.F("Kein Job des Belegeingangs geladen: {0}", ""), n.Message);
+                Assert.Contains("Belege privat.json", n.Message);
+                Assert.DoesNotContain(NoJob, n.Message);
+            });
+            Assert.Empty(ui.OpenedInboxes);
+        }
+
         /// <summary>Mehrere Jobs: erst wählen, dann der gewählte; einer: ohne Wahl; Wahl abgebrochen: nichts.</summary>
         [Fact]
         public async Task Palette_InboxCommands_PickJobWhenSeveral()

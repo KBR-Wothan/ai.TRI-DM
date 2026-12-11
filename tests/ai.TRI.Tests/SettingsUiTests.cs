@@ -277,6 +277,32 @@ namespace Aitri.Tests
             finally { L.Init(L.Detect()); }
         }
 
+        /// <summary>
+        /// I5 (R49): Lange bestehende Zugriffstasten bleiben – „Rückfrage vor dem Löschen in den Papierkorb“ ist auf Deutsch Alt+R (seit Stand 1),
+        /// auf Englisch Alt+S (Stand von main). Das Kästchen des Infobereichs (es ändert den Autostart-Eintrag) hat eine eigene, freie Taste:
+        /// Alt+J bzw. Alt+Y – Muskelgedächtnis ändert keine Systemeinstellung.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("de", 'r', 'j')]
+        [InlineData("en", 's', 'y')]
+        public void Settings_AccessKeys_LongStandingKept(string lang, char recycle, char tray)
+        {
+            L.Init(lang);
+            try
+            {
+                var s = new SettingsWindow();
+                static char Key(CheckBox b)
+                {
+                    string text = b.Content as string ?? "";
+                    int at = text.IndexOf('_');
+                    return at >= 0 && at + 1 < text.Length ? char.ToLowerInvariant(text[at + 1]) : '\0';
+                }
+                Assert.Equal(recycle, Key(s.FindControl<CheckBox>("RecycleBox")!));
+                Assert.Equal(tray, Key(s.FindControl<CheckBox>("TrayAtLogonBox")!));
+            }
+            finally { L.Init(L.Detect()); }
+        }
+
         [AvaloniaFact]
         public void Settings_FilesOptions_ApplyToAllTabs_Saved()
         {

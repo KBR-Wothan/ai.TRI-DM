@@ -75,6 +75,8 @@ namespace Aitri
         IDisposable? _instance;
         JobChannelServer? _server;
         List<string> _jobNames = new();
+        IReadOnlyList<string> _jobProblems = [];   // Job-Dateien, die sich nicht laden ließen (I2); nur UI-Thread
+        string _shownProblems = "";                 // zuletzt gemeldet (je Änderung einmal); nur UI-Thread
         Task _checks = Task.CompletedTask;
         int _openRuns;
         long _lastClick;          // Zeitpunkt (Stopwatch) des letzten Klicks aufs Symbol, der etwas öffnete; nur UI-Thread
@@ -389,7 +391,7 @@ namespace Aitri
             TimeSpan shown = RunningDelay - TimeSpan.FromMilliseconds(50);   // die Uhr der Wartezeit geht nicht genau gleich
             string? runningJob = _running.Where(kv => Stopwatch.GetElapsedTime(kv.Value, now) >= shown).Select(kv => kv.Key).FirstOrDefault();
             TrayState s = runningJob != null ? TrayState.Running
-                : _views.Values.Any(v => v.Outcome is RunOutcome.Failed or RunOutcome.DoneWithErrors or RunOutcome.InvalidJob) ? TrayState.Error
+                : _jobProblems.Count > 0 || _views.Values.Any(v => v.Outcome is RunOutcome.Failed or RunOutcome.DoneWithErrors or RunOutcome.InvalidJob) ? TrayState.Error
                 : _views.Values.Any(v => v.Pending > 0 || v.Outcome == RunOutcome.KiSkipped) ? TrayState.Waiting
                 : TrayState.Idle;
             Icon.ToolTipText = ToolTip(runningJob);
@@ -399,10 +401,14 @@ namespace Aitri
             StateChanged?.Invoke();
         }
 
-        /// <summary>„ai.TRI“ und darunter der laufende Job bzw. die letzte Zusammenfassung, gekürzt auf die Grenze des Infobereichs.</summary>
+        /// <summary>
+        /// „ai.TRI“ und darunter der laufende Job, sonst eine Job-Datei, die sich nicht laden lässt (I2: der Job liefe sonst still nicht), sonst
+        /// die letzte Zusammenfassung – gekürzt auf die Grenze des Infobereichs.
+        /// </summary>
         string ToolTip(string? runningJob)
         {
             string? line = runningJob != null ? L.F("{0}: läuft …", runningJob)
+                : _jobProblems.Count > 0 ? string.Join(" ", _jobProblems)
                 : _views.Where(kv => kv.Value.Summary.Length > 0).OrderByDescending(kv => kv.Value.When).Select(kv => L.F("{0}: {1}", kv.Key, kv.Value.Summary))
                     .FirstOrDefault();
             string text = line == null ? AppInfo.Name : AppInfo.Name + "\n" + line;
@@ -446,14 +452,17 @@ namespace Aitri
         /// <summary>
         /// Liest Jobs und Zustände (Thread des Pools) und führt Menü und Symbol nach (UI-Thread); jede gespeicherte Meldung, die noch nicht
         /// gezeigt ist (etwa von <c>--job</c> oder einem Fenster ohne Infobereich, oder weil das Zeigen eben nicht ging), zeigt es – danach ist sie
-        /// gemeldet und kommt nicht wieder. Sind die Jobs nicht lesbar, bleibt alles, wie es ist.
+        /// gemeldet und kommt nicht wieder. Job-Dateien, die sich nicht laden lassen (I2), stehen im Tooltip, färben das Symbol „Fehler“ und
+        /// kommen als Meldung – einmal je Änderung. Sind die Jobs nicht lesbar, bleibt alles, wie es ist.
         /// </summary>
         async Task RefreshOnceAsync()
         {
             IReadOnlyList<JobDefinition> jobs;
+            IReadOnlyList<string> problems;
             try
             {
                 jobs = _jobs.All();
+                problems = _jobs.Problems;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -475,12 +484,29 @@ namespace Aitri
             await _ui.InvokeAsync(() =>
             {
                 if (_disposed) return;
+                _jobProblems = problems;
                 Merge(statuses);
                 Loaded = true;
                 if (notices.Count > 0) shown = Show(notices);
+                ShowProblems();
             });
             if (shown)
                 foreach (JobNotice n in notices) JobNotices.MarkNotified(_jobs, n);   // nur, was wirklich gezeigt wurde
+        }
+
+        /// <summary>
+        /// Job-Dateien, die sich nicht laden lassen, als Meldung (UI-Thread) – nur, wenn sie sich seit der letzten gezeigten geändert haben (nicht
+        /// bei jedem Neulesen); sind sie behoben, wird beim nächsten Mal wieder gemeldet.
+        /// </summary>
+        void ShowProblems()
+        {
+            string text = string.Join(" ", _jobProblems);
+            if (text.Length == 0)
+            {
+                _shownProblems = "";
+                return;
+            }
+            if (text != _shownProblems && Show([new JobNotice(AppInfo.Name, text, false)])) _shownProblems = text;
         }
 
         /// <summary>Übernimmt gelesene Jobs und Zustände (UI-Thread): Menü bei neuen Namen, Ergebnisse aus dem Zustand, außer ein neuerer Lauf ohne Zustand gilt noch.</summary>

@@ -332,7 +332,8 @@ namespace Aitri.Inbox
                 : L.T("Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand.");
 
             bool locked = Locked(ki);
-            AskEveryTimeHint.Text = L.T("Mit ‚Jedes Mal fragen‘ kann dieser Job nicht ohne Fenster laufen – Zeitplan und automatisches Ablegen sind deshalb aus.");
+            // I3: der Belegeingang sendet mit „Jedes Mal fragen“ nie – auch nicht aus dem Fenster (es gibt dort keine Rückfrage je Senden)
+            AskEveryTimeHint.Text = InboxRunner.AskEveryTimeText + " " + L.T("Zeitplan und automatisches Ablegen sind aus.");
             AskEveryTimeHint.IsVisible = locked;
             ScheduleBox.IsEnabled = RunOnStartBox.IsEnabled = FilingBox.IsEnabled = !locked && !_readOnly;
 

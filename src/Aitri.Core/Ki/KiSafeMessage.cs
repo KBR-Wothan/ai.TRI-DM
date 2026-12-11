@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 
@@ -11,6 +12,16 @@ namespace Aitri
     /// </summary>
     public static class KiSafeMessage
     {
+        /// <summary>
+        /// Meldung zu einer Ablehnung der KI: ein fester Text, mit der Kategorie des Anbieters nur, wenn sie ein schlichtes Kennwort ist
+        /// (Buchstaben, Ziffern, „_“, „-“, „.“, höchstens 40 Zeichen). Nie der Text der Antwort – er kann Inhalt des Dokuments wiedergeben
+        /// (Minor 15). Übersetzt.
+        /// </summary>
+        public static string Refused(string? category)
+            => category is { Length: > 0 and <= 40 } c && c.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-' or '.')
+                ? L.F("Die KI hat die Anfrage abgelehnt (Kategorie: {0}).", c)
+                : L.T("Die KI hat die Anfrage abgelehnt.");
+
         /// <summary>
         /// Text einer Ausnahme für eine Meldung: bei bekannten Arten (Datei, Sperre, Ablage, Schutz, Netz, KI) ihre übersetzte Meldung, sonst nur
         /// die Art des Fehlers (ein unbekannter Text könnte Geheimes enthalten); ein bekannter Schlüssel <paramref name="secret"/> wird nie

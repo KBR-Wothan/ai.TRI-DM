@@ -300,6 +300,7 @@
 562	Language
 563	Interface _language
 564	Show _hidden files
+565	A_sk before moving to the Recycle Bin
 566	Defaults for copying and moving
 567	Storage location
 568	Settings folder
@@ -984,7 +985,6 @@
 1368	Electricity bill
 1369	Example: {0}
 1370	Without an AI provider this job sends nothing: the files are checked and text-recognized and wait in the transfer folder to be named by hand.
-1371	With ‘Ask every time’ this job cannot run without a window – schedule and automatic filing are therefore off.
 1372	as in the AI settings
 1373	No permission for runs without a window.
 1374	No permission for runs without a window – schedule and automatic filing ask for it when switched on.
@@ -1419,13 +1419,13 @@
 1810	top folder of the filing
 1811	_Transfer folder
 1812	_Error folder
-1813	Keep _originals
+1813	_Keep originals
 1814	Keep originals, days
 1815	days, then to the Recycle Bin
 1816	Excluded archive folders
 1817	one folder per line relative to the archive folder, e.g. _Pictures
 1818	Schedule
-1819	S_chedule
+1819	Sched_ule
 1820	minutes
 1821	Time
 1822	o’clock (hh:mm)
@@ -1442,8 +1442,8 @@
 1833	Maximum name length
 1834	Maximum target path length
 1835	AI p_rovider
-1836	As_k every time
-1837	N_umber of AI pages (at most)
+1836	Ask ever_y time
+1837	Num_ber of AI pages (at most)
 1838	Also send page ima_ges
 1839	What is sent
 1840	Filing and permission
@@ -1458,7 +1458,7 @@
 1849	Sender list from _job
 1850	Sen_der list …
 1851	_What was learned …
-1852	Cancel reading
+1852	St_op reading
 1853	Enter: save · Alt+letter: field · Esc: close
 1854	Learned
 1855	Every approval in the proposal list: the AI’s proposal → final folder and name. Changed proposals (corrections) are preferred when choosing examples.
@@ -1479,8 +1479,7 @@
 1870	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
 1871	Message from ai.TRI
 1872	Click or Enter opens the receipt inbox · Esc closes
-1873	Ask before moving to the Rec_ycle Bin
-1874	_Start in the notification area at sign-in
+1874	Start automaticall_y in the notification area at sign-in
 1875	Save anyway?
 1876	A different file with this name is now at the destination – please check.
 1877	back to the proposal list
@@ -1500,3 +1499,13 @@
 1891	The next run will process them: non-PDFs go to the error folder, PDFs go to the transfer folder with recognized text, and their originals go to the Recycle Bin.
 1892	Every PDF in it goes to the proposal list and is moved into the archive when filed.
 1893	They stay where they are – only originals that the receipt inbox put there itself go to the Recycle Bin.
+1894	Schedule and automatic filing are off.
+1895	No receipt inbox job loaded: {0}
+1896	{0}: 1 receipt filed
+1897	{0}: 1 receipt to the recycle bin
+1898	{0}: file 1 receipt
+1899	“Ask every time”: the receipt inbox does not send to the AI – receipts wait in the transfer folder to be named by hand
+1900	With ‘Ask every time’ the receipt inbox never sends to the AI – not even from the window. Receipts can be named by hand.
+1901	“Ask every time”: no request to the AI
+1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
+1903	The identifier (“Id”) is missing or invalid.

@@ -84,6 +84,29 @@ namespace Aitri.Core.Tests
             Assert.All(rows.Skip(1), r => Assert.StartsWith("2026-12-10 14:05:", r[0]));
         }
 
+        /// <summary>
+        /// Minor 14: Ein Feld, das mit = + - @ (oder Tabulator, Wagenrücklauf) beginnt, nähme ein Tabellenprogramm als Formel – Namen und Gründe
+        /// können von der KI oder aus dem Dokument kommen. Mit einem ' davor bleibt es Text; alles andere bleibt unverändert.
+        /// </summary>
+        [Fact]
+        public void RunLog_FormulaFields_PrefixedWithApostrophe()
+        {
+            string jobDir = _t.P("Jobs/Belege");
+            string path;
+            using (var log = new RunLog(jobDir, new DateTime(2026, 12, 10, 14, 5, 9)))
+            {
+                path = log.Path;
+                log.Add("=HYPERLINK(\"http://x\")", "+SUMME(A1)", "-2+3", "@heute", "\tTab", "\rRücklauf", "normal - mit Strich");
+            }
+
+            List<List<string>> rows = ParseCsv(File.ReadAllText(path, Encoding.UTF8));
+            Assert.Equal(new[] { "'=HYPERLINK(\"http://x\")", "'+SUMME(A1)", "'-2+3", "'@heute", "'\tTab", "'\rRücklauf", "normal - mit Strich" },
+                rows[1].Skip(1));
+            Assert.Equal("'=x", RunLog.Escape("=x"));
+            Assert.Equal("\"'=a;b\"", RunLog.Escape("=a;b"));   // erst der Schutz, dann RFC 4180
+            Assert.Equal("Scan.pdf", RunLog.Escape("Scan.pdf"));
+        }
+
         [Fact]
         public void RunLog_SameSecond_NewFile_NeverOverwrites()
         {
