@@ -42,17 +42,21 @@ namespace Aitri
         public static string TessdataArgument(string work, string tessdata) => Path.GetRelativePath(work, tessdata);
 
         /// <summary>
-        /// Lässt sich <paramref name="path"/> in der ANSI-Codepage darstellen (hin und zurück unverändert)? Nur so kann Tesseract den Pfad
-        /// öffnen. Außer unter Windows immer.
+        /// Lässt sich <paramref name="path"/> in der ANSI-Codepage des Systems darstellen (hin und zurück unverändert)? Nur so kann Tesseract
+        /// den Pfad öffnen: es wandelt Argumente und Pfade mit der Codepage des Prozesses (GetACP, Gebietsschema des Systems) – nicht mit der
+        /// der Formatkultur. Codepage 0 liefert über den CodePages-Provider genau diese (CP_ACP); ist sie UTF-8 (Beta-Option von Windows),
+        /// passt alles. Ein nicht darstellbares Zeichen meldet die strenge Umwandlung als Fehler (statt es still durch „?“ zu ersetzen).
+        /// Außer unter Windows immer.
         /// </summary>
         public static bool FitsAnsiCodePage(string path)
         {
             if (!OperatingSystem.IsWindows()) return true;
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);   // gehört zur .NET-Laufzeit; mehrfach ist harmlos
             Encoding ansi;
-            try { ansi = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage); }
+            try { ansi = Encoding.GetEncoding(0, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback); }
             catch (Exception e) when (e is ArgumentException or NotSupportedException) { return Ascii.IsValid(path); }
-            return ansi.GetString(ansi.GetBytes(path)) == path;
+            try { return ansi.GetString(ansi.GetBytes(path)) == path; }
+            catch (Exception e) when (e is EncoderFallbackException or DecoderFallbackException) { return false; }
         }
 
         /// <summary>Lage der Seite (OSD): schreibt <c><paramref name="outputBase"/>.osd</c>.</summary>
