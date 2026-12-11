@@ -85,9 +85,11 @@ namespace Aitri
         /// <summary>
         /// Text für den Index je Seite (Seite n in Pages[n − 1]; eine Seite über dem Budget oder mit einem Fehler von PdfPig bleibt leer,
         /// die Nummern stimmen weiter): die ersten <paramref name="maxPages"/> Seiten, zusammen höchstens <paramref name="maxChars"/> Zeichen
-        /// – die Seite, die darüber käme, wird gekürzt, danach endet es (gekürzt). Weniger als <see cref="MinTextChars"/> Zeichen (ohne
-        /// Leerraum) auf allen gelesenen Seiten: <see cref="TextState.NoTextLayer"/>. Nichts lesbar und eine Seite zu groß:
-        /// <see cref="DocumentLimitException"/> (wie <see cref="ReadPdf"/>).
+        /// – die Seite, die darüber käme, wird gekürzt, danach endet es (gekürzt). Ist das Budget der ganzen Datei (<see cref="PdfBudget"/>)
+        /// nach Seiten mit zusammen mindestens <see cref="MinTextChars"/> Zeichen aufgebraucht, bleiben die gelesenen Seiten, ebenfalls gekürzt
+        /// (anders als <see cref="ReadPdf"/>, das für die KI nur die ersten Seiten liest). Weniger als <see cref="MinTextChars"/> Zeichen (ohne
+        /// Leerraum) auf allen gelesenen Seiten: <see cref="TextState.NoTextLayer"/>. Nichts lesbar und eine Seite zu groß, oder das Budget der
+        /// Datei aufgebraucht, bevor genug Text da war: <see cref="DocumentLimitException"/> (zu groß).
         /// </summary>
         IndexText PdfIndexText(byte[] data, int maxPages, int maxChars, CancellationToken ct)
         {
@@ -101,7 +103,20 @@ namespace Aitri
             for (int i = 1; i <= Math.Min(maxPages, pdf.Total); i++)
             {
                 ct.ThrowIfCancellationRequested();
-                (PageState state, string raw) = pdf.Read(i);
+                PageState state;
+                string raw;
+                try
+                {
+                    (state, raw) = pdf.Read(i);
+                }
+                catch (Exception e) when (budget.Exceeded && e is not OperationCanceledException)
+                {
+                    // das Budget der ganzen Datei (Schriften, Objektströme …) ist aufgebraucht: die gelesenen Seiten bleiben, der Rest fehlt –
+                    // „mehr wird abgeschnitten und als gekürzt vermerkt“ (Konzept 5.2); ohne genug Text bis hierher ist die Datei zu groß
+                    if (letters < MinTextChars) throw new DocumentLimitException();
+                    truncated = true;
+                    break;
+                }
                 overBudget |= state == PageState.OverBudget;
                 string text = IndexClean(raw);
                 bool over = chars + text.Length > maxChars;

@@ -43,18 +43,23 @@ namespace Aitri
         public static bool IsUnsupportedDocument(string name) => Extension(name) is @".doc" or @".docm" or @".dot" or @".odt" or @".rtf"
             or @".xls" or @".xlsx" or @".ppt" or @".pptx" or @".eml" or @".msg";
 
-        static string Extension(string name)
+        /// <summary>
+        /// Die Endung des Namens am Ende von <paramref name="path"/>, klein geschrieben, mit Punkt (z. B. „.pdf“); "" ohne Endung (auch bei
+        /// „.profile“). Die eine Stelle, an der der Dateityp aus dem Namen gelesen wird – auch der Leser (<c>DocumentReader</c>) nutzt sie.
+        /// </summary>
+        public static string Extension(string path)
         {
-            string n = FsPath.Name(name);
+            string n = FsPath.Name(path);
             int dot = n.LastIndexOf('.');
             return dot > 0 ? n[dot..].ToLowerInvariant() : "";
         }
     }
 
     /// <summary>
-    /// Liest den Text einer Datei für den Index. Dateifehler (fehlt, gesperrt, beschädigt, zu groß …) kommen nie als
-    /// <see cref="FsException"/>, sondern als <see cref="IndexText.State"/> mit Grund; ein Abbruch über ct als
-    /// <see cref="System.OperationCanceledException"/>.
+    /// Liest den Text einer Datei für den Index. Dateifehler (fehlt, gesperrt, beschädigt, zu groß, kennwortgeschützt …) kommen nie als
+    /// Ausnahme, sondern als <see cref="IndexText.State"/> mit Grund. Ausnahmen gibt es nur zwei: ein Abbruch über ct
+    /// (<see cref="System.OperationCanceledException"/>), und lässt sich der Leser selbst nicht starten (kein Dateifehler, z. B. fehlt das
+    /// Leseprogramm): <see cref="FsException"/> – der Aufrufer behandelt das für alle Dateien, nicht als Zustand einer Datei.
     /// </summary>
     public interface IIndexTextReader
     {
