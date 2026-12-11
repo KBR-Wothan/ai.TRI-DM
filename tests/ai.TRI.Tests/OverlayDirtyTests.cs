@@ -18,7 +18,7 @@ namespace Aitri.Tests
     /// </summary>
     public sealed class OverlayDirtyTests : IDisposable
     {
-        const string Hint = "Ungespeicherte Änderungen – Esc verwirft sie, OK übernimmt.";
+        const string Hint = "Ungespeicherte Änderungen – Esc verwirft sie.";
 
         public OverlayDirtyTests() => L.Init("de");
         public void Dispose() => L.Init(L.Detect());
