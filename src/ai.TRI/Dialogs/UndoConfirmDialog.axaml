@@ -20,7 +20,7 @@
         </ScrollViewer>
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="UndoButtonCtl" MinWidth="140" IsDefault="True" Content="{l:Tr '_Rückgängig machen'}" />
+        <Button x:Name="UndoButtonCtl" Classes="accent" MinWidth="140" IsDefault="True" Content="{l:Tr '_Rückgängig machen'}" />
         <Button x:Name="CloseButtonCtl" MinWidth="120" Content="{l:Tr 'Abbrechen'}" />
       </StackPanel>
     </StackPanel>

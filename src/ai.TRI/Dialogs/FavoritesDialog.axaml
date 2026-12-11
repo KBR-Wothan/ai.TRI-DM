@@ -27,7 +27,7 @@
       <ComboBox x:Name="KeyBox" Grid.Row="2" Grid.Column="1" MinWidth="160" />
     </Grid>
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
-      <Button x:Name="OkButton" MinWidth="96" IsDefault="True" Content="{l:Tr 'OK'}" />
+      <Button x:Name="OkButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr 'OK'}" />
       <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
     </StackPanel>
   </Grid>

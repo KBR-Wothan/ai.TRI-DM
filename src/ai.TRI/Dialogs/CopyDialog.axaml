@@ -21,12 +21,13 @@
         <CheckBox x:Name="OnlyNewer" Grid.Row="1" Grid.Column="1" Content="{l:Tr 'Nur _neuere überschreiben'}" />
       </Grid>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-        <Button x:Name="QueueButton" MinWidth="130" IsDefault="True" Content="{l:Tr 'In _Warteschlange'}" />
-        <Button x:Name="ParallelButton" MinWidth="130" Content="{l:Tr '_Sofort parallel'}" />
+        <Button x:Name="QueueButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Kopieren'}" />
+        <Button x:Name="ParallelButton" MinWidth="130" Content="{l:Tr '_Sofort starten'}" />
         <Button x:Name="CancelButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
       </StackPanel>
+      <TextBlock x:Name="ExplainBlock" TextWrapping="Wrap" />
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                 Text="{l:Tr 'Eingabe: in die Warteschlange · Alt+S: sofort parallel · ↓/Tab: Ordnervorschläge · Esc: abbrechen'}" />
+                 Text="{l:Tr 'Eingabe: bestätigen · Alt+S: sofort starten · ↓/Tab: Ordnervorschläge · Esc: abbrechen'}" />
     </StackPanel>
   </Border>
 </d:Overlay>

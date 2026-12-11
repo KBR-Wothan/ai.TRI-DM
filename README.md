@@ -160,7 +160,7 @@ Datei und in keinem Export.
 - **Schnellsprung Strg+G** zu häufig und zuletzt besuchten Ordnern; **Favoriten** bearbeiten mit Strg+D, aufrufen mit
   Alt+1 … Alt+9.
 - **Kopieren F5 / Verschieben F6** in das andere Panel: Ziel und Optionen im Dialog, dann mit Eingabe in die Warteschlange oder mit
-  Alt+S sofort parallel. Fortschritt, Anhalten und Abbrechen in der Auftragsanzeige (Strg+J). Bei Konflikten fragt der Auftrag nach:
+  Alt+S sofort starten (parallel zu anderen). Fortschritt, Anhalten und Abbrechen in der Auftragsanzeige (Strg+J). Bei Konflikten fragt der Auftrag nach:
   Überspringen, Überschreiben, Nur wenn neuer oder Umbenennen, auf Wunsch für alle weiteren. Geschrieben wird in eine versteckte
   Teildatei, die erst am Ende ihren Namen bekommt; beim Verschieben wird die Quelle erst gelöscht, wenn die Kopie vollständig auf
   dem Ziel steht.
