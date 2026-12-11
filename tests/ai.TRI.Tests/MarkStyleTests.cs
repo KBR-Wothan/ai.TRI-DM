@@ -167,7 +167,7 @@ namespace Aitri.Tests
                     Color cursorBg = BrushResource(w, "AitriCursorBackground", theme).Color;
                     Assert.Equal(check.Color, ColorOf(list.LastCheckBrush));
                     Assert.NotEqual(default, tint.Color);
-                    Assert.Equal(mode == ThemeMode.Light ? 0.22 : 0.35, tint.Opacity, 3);
+                    Assert.Equal(mode == ThemeMode.Light ? 0.12 : 0.20, tint.Opacity, 3);
                     Color underCheck = Over(tint.Color, tint.Opacity, cursorBg);   // Cursorgrund, darüber der Zeilengrund
                     Assert.NotEqual(cursorBg, underCheck);                         // Markierung ist auf der Cursorzeile zu sehen
                     Assert.True(Contrast(check.Color, underCheck) >= 3.0, $"{mode}: Häkchen auf Cursor+Markierung {Contrast(check.Color, underCheck):0.00}");
@@ -181,6 +181,34 @@ namespace Aitri.Tests
             }
             finally { App.ApplyTheme(ThemeMode.System); }
             w.Close();
+        }
+
+        static int MaxChannelDiff(Color a, Color b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+
+        /// <summary>
+        /// Die Tönung markierter Zeilen gleicht nicht der Cursorfarbe (R12): Tönung über dem Panelgrund und Cursorgrund unterscheiden sich in
+        /// mindestens einem Farbkanal um 20 (von 255), ebenso eine unmarkierte Cursorzeile und eine markierte Zeile ohne Cursor – die
+        /// Cursorzeile zwischen markierten Zeilen bleibt so erkennbar. Hell und dunkel, mit der Standard-Akzentfarbe.
+        /// </summary>
+        [AvaloniaFact]
+        public void MarkTint_DiffersClearlyFromCursor_LightAndDark()
+        {
+            var w = new Window();
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                ISolidColorBrush tint = BrushResource(w, "AitriMarkAccentBackground", theme);
+                Color panel = BrushResource(w, "AitriPanelBackground", theme).Color;
+                Color cursor = BrushResource(w, "AitriCursorBackground", theme).Color;
+                Color tintOverPanel = Over(tint.Color, tint.Opacity, panel);
+                Assert.True(MaxChannelDiff(tintOverPanel, cursor) >= 20, $"{theme}: Tönung {tintOverPanel} gegen Cursor {cursor}");
+
+                // so wie gezeichnet: unmarkierte Cursorzeile = Cursorgrund (deckend) auf dem Panel; markierte Zeile ohne Cursor = Tönung auf dem Panel
+                Color unmarkedCursorRow = Over(cursor, cursor.A / 255.0, panel);
+                Color markedRow = tintOverPanel;
+                Assert.True(MaxChannelDiff(unmarkedCursorRow, markedRow) >= 20, $"{theme}: Cursorzeile {unmarkedCursorRow} gegen markierte Zeile {markedRow}");
+                // und die markierte Cursorzeile (Tönung über dem Cursorgrund) hebt sich ebenso von den markierten Nachbarn ab
+                Assert.True(MaxChannelDiff(Over(tint.Color, tint.Opacity, cursor), markedRow) >= 20, $"{theme}: markierte Cursorzeile gegen markierte Zeile");
+            }
         }
 
         /// <summary>Das Umbenennen-Feld (F2) beginnt am gezeichneten Namen (abzüglich seines Innenabstands von 4 px), nicht über dem Symbol – mit und ohne Markierung.</summary>
