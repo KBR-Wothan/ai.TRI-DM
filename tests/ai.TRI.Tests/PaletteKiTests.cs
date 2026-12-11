@@ -119,7 +119,7 @@ namespace Aitri.Tests
         static bool MessageIsError(Window w) => w.FindControl<TextBlock>("MessageText")!.Classes.Contains("error");
 
         static TextBlock FilterTextOf(Window w)
-            => w.FindControl<FilePanel>("LeftPanel")!.FindControl<PanelStatus>("Status")!.FindControl<TextBlock>("FilterText")!;
+            => w.FindControl<FilePanel>("LeftPanel")!.FindControl<TextBlock>("FilterLabel")!;
 
         static string[] Names(DirectoryView v) => v.Visible.Select(i => i.Entry.Name).ToArray();
 
@@ -287,8 +287,8 @@ namespace Aitri.Tests
             Pump.Until(() => view.Criteria != null);
             Assert.Equal(new[] { "..", "belegablage", "gross.pdf" }, Names(view));
             var filter = FilterTextOf(w);
-            Pump.Until(() => filter.IsVisible);
-            Assert.Equal("Filter: " + summary.Substring("Filter: ".Length), filter.Text);
+            Pump.Until(() => filter.Text != null);
+            Assert.Equal(summary.Substring("Filter: ".Length) + " · 2 von 5 sichtbar", filter.Text);
             Assert.Equal(2, fake.Calls.Count);
             Assert.False(platform.Memory.UsedOnUiThread);
             Assert.Empty(platform.FsUiThreadCalls);
@@ -563,22 +563,22 @@ namespace Aitri.Tests
             Pump.Until(() => palette.Preview != null);
             Press(w, Key.Enter, PhysicalKey.Enter);
             WaitClosed(w);
-            Pump.Until(() => filter.IsVisible);
-            Assert.Equal("Filter: *.pdf", filter.Text);
+            Pump.Until(() => filter.Text != null);
+            Assert.Equal("*.pdf · 2 von 3 sichtbar", filter.Text);
             Assert.Equal(new[] { "..", "sub", "eins.pdf" }, Names(view));
 
             // Textfilter dazu (UND): die Statuszeile zeigt beides
             w.KeyTextInput("e");
             Pump.Until(() => view.Filter == "e");
             Assert.Equal(new[] { "..", "eins.pdf" }, Names(view));
-            Pump.Until(() => filter.Text == "Filter: e, *.pdf");
+            Pump.Until(() => filter.Text == "e, *.pdf · 1 von 3 sichtbar");
 
             // Esc in der Liste leert Text- und Kriterienfilter
             Press(w, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => view.Criteria == null);
             Assert.Equal("", view.Filter);
             Assert.Equal(new[] { "..", "sub", "eins.pdf", "zwei.txt" }, Names(view));
-            Pump.Until(() => !filter.IsVisible);
+            Pump.Until(() => filter.Text == null);
 
             // ein Ordnerwechsel leert den Kriterienfilter wie den Textfilter
             fake.Reply(Plan(Act("filter", Crit(ext: """["txt"]"""))));
@@ -592,7 +592,7 @@ namespace Aitri.Tests
             Pump.Until(() => tab.Path.EndsWith("sub", StringComparison.OrdinalIgnoreCase) && tab.State == LoadState.Idle);
             Assert.Null(view.Criteria);
             Assert.Equal(new[] { "..", "drin.pdf" }, Names(view));
-            Pump.Until(() => !filter.IsVisible);
+            Pump.Until(() => filter.Text == null);
             w.Close();
         }
     }

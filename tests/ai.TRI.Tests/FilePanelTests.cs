@@ -400,17 +400,17 @@ namespace Aitri.Tests
             var (w, rt) = Open(env, a, a);
             var status = PanelOf(w, "LeftPanel").FindControl<PanelStatus>("Status")!;
             var free = status.FindControl<TextBlock>("FreeText")!;
-            var filter = status.FindControl<TextBlock>("FilterText")!;
+            var filter = PanelOf(w, "LeftPanel").FindControl<TextBlock>("FilterLabel")!;
 
             string Expected() => L.F("{0} frei", Format.Size(rt.Platform.Fs.FreeSpace(a), FileColumns.Culture));
             string before = Expected();
             Pump.Until(() => !string.IsNullOrEmpty(free.Text));
             Assert.Contains(free.Text, new[] { before, Expected() });   // dazwischen kann sich der freie Platz ändern
-            Assert.False(filter.IsVisible);
+            Assert.False(PanelOf(w, "LeftPanel").FindControl<Border>("FilterBar")!.IsVisible);
 
             w.KeyTextInput("b");
-            Pump.Until(() => filter.IsVisible);
-            Assert.Equal(L.F("Filter: {0}", "b"), filter.Text);
+            Pump.Until(() => filter.Text != null);
+            Assert.Equal(L.F("{0} · {1} von {2} sichtbar", "b", 1, 2), filter.Text);
             w.Close();
         }
 

@@ -838,3 +838,5 @@
 1197	Menu key
 1199	The entry is no longer there.
 1200	The tab is no longer active.
+1201	{0} · {1} of {2} visible
+1202	Clear filter (Esc)
