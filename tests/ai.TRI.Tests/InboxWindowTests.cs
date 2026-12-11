@@ -319,6 +319,7 @@ namespace Aitri.Tests
             InboxJob j = SaveJob();
             string v = j.SettingsVersion(new KiSettings());
             Transfer(j, "Scan0001.pdf", P(StromName, "Versicherung"), v);
+            Transfer(j, "Scan0002.pdf", P("Stadtwerke Musterstadt - Abschlag - 261201.pdf", "Versicherung"), v);
             var (w, _) = Open(new FakePlatform());
             InboxWindow iw = Inbox(w);
             Select(iw, "Scan0001.pdf");
@@ -340,13 +341,27 @@ namespace Aitri.Tests
             Pump.Until(() => !dw.IsVisible);
             Settle(iw);
 
-            TransferEntry e = Entries().Single();
+            TransferEntry e = Entries().Single(x => x.OriginalName == "Scan0001.pdf");
             Assert.Equal(Path.Combine("Haus", "Wasser"), e.Proposal!.Folder);
             Assert.True(e.Proposal.NewFolder);
             InboxRow row = Row(iw, "Scan0001.pdf");
             Assert.Contains("★ neuer Ordner", row.Details);
             Assert.True(row.Checked);
             Assert.False(Directory.Exists(Path.Combine(j.ArchiveRoot, "Haus", "Wasser")));   // angelegt erst mit der Freigabe
+
+            // abgelegt (der neue Ordner entsteht): die Ordnerauswahl kennt ihn danach als vorhanden (M11), die Meldung bleibt stehen
+            Ctrl(iw, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => iw.Rows.Count == 1 && iw.Status.StartsWith("Abgelegt", StringComparison.Ordinal) && iw.Idle, 30000);
+            Assert.True(File.Exists(Path.Combine(j.ArchiveRoot, "Haus", "Wasser", StromName)));
+            Assert.StartsWith("Abgelegt: 1 Beleg", iw.Status);
+            Select(iw, "Scan0002.pdf");
+            Ctrl(iw, Key.O, PhysicalKey.O);
+            (dw, pick) = WaitForDialog<FolderPickDialog>(iw);
+            Assert.Contains(new FolderChoice(Path.Combine("Haus", "Wasser"), false), pick.Choices);
+            Assert.DoesNotContain(pick.Choices, c => c.IsNew);
+            Assert.StartsWith("Abgelegt: 1 Beleg", iw.Status);
+            Press(dw, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !dw.IsVisible);
             iw.Close();
             w.Close();
         }
@@ -377,7 +392,7 @@ namespace Aitri.Tests
             string filed = Path.Combine(j.ArchiveRoot, Strom, StromName);
             Assert.True(File.Exists(filed));
             Assert.False(File.Exists(a.File));
-            Pump.Until(() => iw.Rows.Count == 1 && iw.Idle);
+            Pump.Until(() => iw.Rows.Count == 1 && iw.Status.StartsWith("Abgelegt", StringComparison.Ordinal) && iw.Idle);
             Assert.Equal("Scan0002.pdf", iw.Rows[0].Scan);
             Assert.StartsWith("Abgelegt: 1 Beleg – Rückgängig mit Strg+Z im Hauptfenster.", iw.Status);
             Assert.Single(new LearnedStore(JobDir()).All());
@@ -439,6 +454,7 @@ namespace Aitri.Tests
 
             Ctrl(iw, Key.R, PhysicalKey.R);
             var (dw, hint) = WaitForDialog<NameDialog>(iw);
+            Assert.StartsWith("Neu vorschlagen für 1 Beleg –", hint.Heading);           // wie viele Anfragen es werden (M10)
             Type(dw, "ist eine Mahnung, kein Bescheid");
             Press(dw, Key.Enter, PhysicalKey.Enter);
             Pump.Until(() => !dw.IsVisible);
@@ -797,6 +813,213 @@ namespace Aitri.Tests
             Press(iw, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !iw.IsVisible);
             Assert.Null(w.Inbox);
+            w.Close();
+        }
+
+        // ---------- Fix-Runde 1 ----------
+
+        /// <summary>Hält die Warteschlange auf, bis der Test ihn freigibt (dahinter eingereihte Aufträge warten).</summary>
+        sealed class BlockingJob : Job
+        {
+            readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public override string Title => "Blocker";
+
+            public void Release() => _gate.TrySetResult();
+
+            protected override Task RunAsync(JobContext ctx) => _gate.Task.WaitAsync(ctx.Token);
+        }
+
+        /// <summary>
+        /// I1: Der Job wird anderswo geändert (Job-Fenster aus der Palette des Hauptfensters, anderer Prozess), während der Belegeingang offen ist –
+        /// hier eine neue Archivwurzel. Strg+Eingabe liest den Job frisch: abgelegt wird unter der neuen Wurzel, nie unter der alten; ein Vorschlag,
+        /// der dadurch „vor Änderung der Einstellungen erstellt“ ist, geht nicht mit und wird so gezeigt.
+        /// </summary>
+        [AvaloniaFact]
+        public void Approve_JobChangedElsewhere_NeverOldRoot()
+        {
+            InboxJob j = SaveJob();
+            string oldRoot = j.ArchiveRoot;
+            TransferEntry ki = Transfer(j, "Scan0001.pdf", P(StromName, "Versicherung", safe: true), j.SettingsVersion(new KiSettings()));
+            Proposal byHand = P("Max Mustermann - Brief - 261201.pdf", "Versicherung");
+            byHand.Manual = true;
+            Transfer(j, "Scan0002.pdf", byHand, null);
+            var (w, rt) = Open(new FakePlatform());
+            InboxWindow iw = Inbox(w);
+            Select(iw, "Scan0002.pdf");
+            Press(iw, Key.Space, PhysicalKey.Space);
+            Assert.Equal([true, true], iw.Rows.Select(r => r.Checked));
+
+            string newRoot = _env.Folder("Neues Archiv");
+            Directory.CreateDirectory(Path.Combine(newRoot, "Versicherung"));
+            var changed = (InboxJob)Store().Get("Belege")!;
+            changed.ArchiveRoot = newRoot;
+            Store().Save(changed, "Belege");
+
+            Ctrl(iw, Key.Enter, PhysicalKey.Enter);
+            FilingJob? filing = null;
+            Pump.Until(() => (filing = rt.Services.Queue!.Jobs.OfType<FilingJob>().FirstOrDefault()) != null);
+            Assert.Contains("Die Einstellungen des Jobs haben sich geändert", iw.Status);
+            Assert.Contains("Scan0001.pdf: vor Änderung der Einstellungen erstellt", iw.Status);
+            Pump.Until(() => filing!.IsFinished, 30000);
+            Assert.Equal(JobState.Done, filing!.State);
+            Assert.Single(filing.Outcomes);
+            Assert.True(File.Exists(Path.Combine(newRoot, "Versicherung", "Max Mustermann - Brief - 261201.pdf")));
+            Assert.False(File.Exists(Path.Combine(oldRoot, "Versicherung", "Max Mustermann - Brief - 261201.pdf")));
+            Assert.False(File.Exists(Path.Combine(oldRoot, "Versicherung", StromName)));
+            Assert.True(File.Exists(ki.File));
+            Pump.Until(() => iw.Rows.Count == 1 && iw.Idle);
+            InboxRow old = Row(iw, "Scan0001.pdf");
+            Assert.False(old.Checked);
+            Assert.Equal("⚠", old.State);
+            Assert.Contains("vor Änderung der Einstellungen erstellt", old.Details);
+            Assert.Equal(newRoot, iw.Job!.ArchiveRoot);
+            iw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// Zweimal schnell Strg+Eingabe, und noch einmal, während der Auftrag in der Warteschlange wartet: genau ein Ablage-Auftrag, die weiteren
+        /// sagen es in der Meldungszeile; abgelegt wird einmal.
+        /// </summary>
+        [AvaloniaFact]
+        public void Approve_Twice_OneFilingJob()
+        {
+            InboxJob j = SaveJob();
+            Transfer(j, "Scan0001.pdf", P(StromName, Strom, safe: true), j.SettingsVersion(new KiSettings()));
+            var (w, rt) = Open(new FakePlatform());
+            InboxWindow iw = Inbox(w);
+            var blocker = new BlockingJob();
+            rt.Services.Queue!.Enqueue(blocker);
+
+            Ctrl(iw, Key.Enter, PhysicalKey.Enter);
+            Ctrl(iw, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => rt.Services.Queue.Jobs.OfType<FilingJob>().Any() && iw.Idle);
+            Ctrl(iw, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => iw.Idle);
+            Assert.Contains("Scan0001.pdf: wird schon abgelegt", iw.Status);
+            FilingJob filing = Assert.Single(rt.Services.Queue.Jobs.OfType<FilingJob>());
+
+            blocker.Release();
+            Pump.Until(() => filing.IsFinished, 30000);
+            Assert.Equal(JobState.Done, filing.State);
+            Assert.True(File.Exists(Path.Combine(j.ArchiveRoot, Strom, StromName)));
+            Assert.Single(rt.Services.Queue.Jobs.OfType<FilingJob>());
+            iw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// M1: Strg+A kreuzt sichere Vorschläge der jetzigen Fassung und von Hand geprüfte an – keinen von Hand geprüften, der aus dem Archiv
+        /// zurückgeholt wurde („erst nach einem Blick darauf“), und keinen „vor Änderung der Einstellungen erstellten“.
+        /// </summary>
+        [AvaloniaFact]
+        public void CtrlA_SafeAndHandChecked_NotReturnedOrOld()
+        {
+            InboxJob j = SaveJob();
+            string v = j.SettingsVersion(new KiSettings());
+            Proposal Hand(string name)
+            {
+                Proposal p = P(name, "Versicherung");
+                p.Manual = true;
+                return p;
+            }
+            Transfer(j, "Scan0001.pdf", P(StromName, Strom, safe: true), v);
+            Transfer(j, "Scan0002.pdf", Hand("Max Mustermann - Brief - 261201.pdf"), null);
+            Transfer(j, "Scan0003.pdf", Hand("Max Mustermann - Brief - 261202.pdf"), null, marks: Marks.Returned);
+            Transfer(j, "Scan0004.pdf", P("Stadtwerke Musterstadt - Abschlag - 261201.pdf", Strom, safe: true), v, marks: Marks.OldSettings);
+            var (w, _) = Open(new FakePlatform());
+            InboxWindow iw = Inbox(w);
+            Assert.Equal([true, false, false, false], iw.Rows.Select(r => r.Checked));
+
+            Ctrl(iw, Key.A, PhysicalKey.A);
+            Assert.Equal([true, true, false, false], iw.Rows.Select(r => r.Checked));
+            iw.Close();
+            w.Close();
+        }
+
+        /// <summary>M5: Esc bei aufgeklappter Job-Auswahl klappt sie zu – das Fenster bleibt; das nächste Esc schließt es.</summary>
+        [AvaloniaFact]
+        public void Esc_ClosesJobDropdownNotWindow()
+        {
+            SaveJob();
+            var (w, _) = Open(new FakePlatform());
+            InboxWindow iw = Inbox(w);
+            iw.JobBox.Focus(NavigationMethod.Tab);
+            iw.JobBox.IsDropDownOpen = true;
+            Pump.Until(() => iw.JobBox.IsDropDownOpen);
+
+            Press(iw, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !iw.JobBox.IsDropDownOpen);
+            Assert.True(iw.IsVisible);
+
+            Press(iw, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !iw.IsVisible);
+            w.Close();
+        }
+
+        /// <summary>M12: Ohne Job sagt F9 im Belegeingang dasselbe wie der Befehl der Palette – als Hinweis, nicht als Fehler.</summary>
+        [AvaloniaFact]
+        public void F9_NoJob_HintLikePalette()
+        {
+            var (w, _) = Open(new FakePlatform());
+            InboxWindow iw = Inbox(w);
+            Assert.Null(iw.Job);
+            Assert.Equal(InboxCommands.NoJobText, iw.EmptyText.Text);
+
+            Press(iw, Key.F9, PhysicalKey.F9);
+            Assert.Equal("Noch kein Belegeingang eingerichtet – mit „Belegeingang: neuer Job …“ anlegen.", iw.Status);
+            Assert.False(iw.StatusText.Classes.Contains(RenameRowView.ErrorClass));
+            iw.Close();
+            w.Close();
+        }
+
+        /// <summary>
+        /// M7: „In den Papierkorb“ im Bereich „Fehler“: die Datei samt Begründung über den Papierkorb (Standard Ja); ohne Papierkorb erst
+        /// „Endgültig löschen“ mit Standard Nein, dann gelöscht – samt Begründung.
+        /// </summary>
+        [AvaloniaFact]
+        public void Errors_DeleteToRecycleBin_PermanentDefaultNo()
+        {
+            InboxJob j = SaveJob();
+            string errors = Directory.CreateDirectory(j.ErrorPath()).FullName;
+            string doppelt = Path.Combine(errors, "doppelt.pdf"), kaputt = Path.Combine(errors, "kaputt.pdf");
+            File.WriteAllText(doppelt, "%PDF-1.7 Musterstadt");
+            File.WriteAllText(doppelt + ".txt", "Grund: bereits verarbeitet\n");
+            File.WriteAllText(kaputt, "kein PDF");
+            File.WriteAllText(kaputt + ".txt", "Grund: beschädigt\n");
+            var platform = new FakePlatform { CanRecycleResult = true };
+            var (w, _) = Open(platform);
+            InboxWindow iw = Inbox(w);
+            Ctrl(iw, Key.E, PhysicalKey.E);
+            Assert.True(iw.ErrorList.IsKeyboardFocusWithin);
+            Assert.Equal(0, iw.ErrorList.SelectedIndex);
+
+            Press(iw, Key.Delete, PhysicalKey.Delete);
+            ConfirmDialog d = WaitForConfirm(iw, "„doppelt.pdf“ in den Papierkorb?");
+            Assert.True(d.FindControl<Button>("YesButton")!.IsDefault);
+            Press(d, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => platform.Recycled.Contains(doppelt) && platform.Recycled.Contains(doppelt + ".txt"));   // Ersatz-Papierkorb: nur aufgezeichnet
+
+            platform.CanRecycleResult = false;
+            Pump.Until(() => iw.Idle);
+            iw.ErrorList.SelectedIndex = 1;
+            Pump.Until(() => iw.ErrorList.ContainerFromIndex(1) != null);
+            iw.ErrorList.ContainerFromIndex(1)!.Focus(NavigationMethod.Tab);
+            Press(iw, Key.Delete, PhysicalKey.Delete);
+            d = WaitForConfirm(iw, "Kein Papierkorb: „kaputt.pdf“");
+            Assert.True(d.FindControl<Button>("NoButton")!.IsDefault);
+            Press(d, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => !d.IsVisible && iw.Idle);
+            Assert.True(File.Exists(kaputt));
+
+            iw.ErrorList.ContainerFromIndex(1)!.Focus(NavigationMethod.Tab);
+            Press(iw, Key.Delete, PhysicalKey.Delete);
+            d = WaitForConfirm(iw, "Kein Papierkorb: „kaputt.pdf“");
+            Click(d.FindControl<Button>("YesButton")!);
+            Pump.Until(() => !File.Exists(kaputt) && !File.Exists(kaputt + ".txt"), 30000);
+            Assert.DoesNotContain(kaputt, platform.Recycled);
+            iw.Close();
             w.Close();
         }
 

@@ -17,6 +17,9 @@ namespace Aitri.Inbox
     {
         const int MaxNamesInQuestion = 5;
 
+        bool _approving;   // eine Freigabe wird gerade zusammengestellt (bis sie in der Warteschlange steht)
+        HashSet<string> _inFlight = new(StringComparer.OrdinalIgnoreCase);   // Zeilen (Key), deren Ablage in der Warteschlange wartet oder läuft
+
         // ---- Tasten ----
 
         void OnKeyDown(object? sender, KeyEventArgs e)
@@ -34,6 +37,7 @@ namespace Aitri.Inbox
             }
             if (none && e.Key == Key.Escape)
             {
+                if (JobBox.IsDropDownOpen) return;   // die aufgeklappte Job-Auswahl schließt Esc selbst, nicht das Fenster
                 e.Handled = true;
                 Close();
                 return;
@@ -111,17 +115,15 @@ namespace Aitri.Inbox
         }
 
         /// <summary>
-        /// Strg+A: alle sicheren ankreuzen – sicher ohne „alte Einstellungen“, nicht ungültig, nicht zurückgestellt –, dazu von Hand geprüfte, die
-        /// nicht ungültig sind. Die übrigen Kreuze bleiben.
+        /// Strg+A: alle sicheren ankreuzen – sicher ohne „alte Einstellungen“, nicht ungültig, nicht zurückgestellt (<see cref="InboxList.Preselected"/>)
+        /// –, dazu von Hand geprüfte, gültige (<see cref="InboxList.CheckedByHand"/>: nicht zurückgeholt, nicht alt). Die übrigen Kreuze bleiben.
         /// </summary>
         void SelectSafe()
         {
             int n = 0;
             foreach (InboxRow r in _rows.Where(r => r.IsOpen && r.Draft == null))
             {
-                TransferEntry e = r.Entry;
-                bool manual = e.State == TransferState.Proposed && e.Proposal != null && e.SettingsVersion == null && (e.Marks & Marks.Invalid) == 0;
-                if (!InboxList.Preselected(e, _version) && !manual) continue;
+                if (!InboxList.Preselected(r.Entry, _version) && !InboxList.CheckedByHand(r.Entry)) continue;
                 r.Checked = true;
                 n++;
             }
@@ -158,11 +160,37 @@ namespace Aitri.Inbox
 
         /// <summary>
         /// Strg+Eingabe: die Zeilen als ein <see cref="FilingJob"/> (mit Lernen) in die Warteschlange; eine Rückgängig-Aktion, Strg+Z im
-        /// Hauptfenster. Zeilen ohne Name oder Ziel, ungültige und nur im Fenster geänderte gehen nicht mit (die Meldung nennt sie).
+        /// Hauptfenster. Vorher wird der Job frisch gelesen (<see cref="SyncJobAsync"/>): abgelegt wird immer mit den gespeicherten Einstellungen
+        /// (Archivwurzel …); haben sie sich seit der Anzeige geändert, gehen Vorschläge, die dadurch „vor Änderung der Einstellungen erstellt“
+        /// wurden, nicht mit – die Liste zeigt sie dann so. Zeilen ohne Name oder Ziel, ungültige, nur im Fenster geänderte und solche, die
+        /// schon abgelegt werden, gehen ebenfalls nicht mit (die Meldung nennt sie). Eine zweite Freigabe, solange die erste noch zusammengestellt
+        /// wird, startet nichts.
         /// </summary>
         async Task ApproveAsync()
         {
             if (_host is not { } host || _job == null) return;
+            if (_approving)
+            {
+                ShowStatus(L.T("Die Freigabe läuft schon – bitte einen Moment."), error: false);
+                return;
+            }
+            _approving = true;
+            try
+            {
+                await ApproveCoreAsync(host);
+            }
+            finally
+            {
+                _approving = false;
+            }
+        }
+
+        async Task ApproveCoreAsync(IInboxWindowHost host)
+        {
+            string shownVersion = _version;
+            bool? synced = await SyncJobAsync();
+            if (synced == null || _job == null) return;
+            bool current = synced.Value;
             List<InboxRow> targets = Targets();
             if (targets.Count == 0)
             {
@@ -170,14 +198,27 @@ namespace Aitri.Inbox
                 return;
             }
             var rows = new List<FileRow>();
+            var chosen = new List<InboxRow>();
             var skipped = new List<string>();
             foreach (InboxRow t in targets)
             {
-                if (t.Draft != null) skipped.Add(L.F("{0}: {1}", t.Scan, t.DraftProblem ?? L.T("ungültig")));
-                else if (InboxList.RowFor(t.Entry, out string? why) is { } r) rows.Add(r);
+                if (_inFlight.Contains(t.Key)) skipped.Add(L.F("{0}: {1}", t.Scan, L.T("wird schon abgelegt")));
+                else if (!current && InboxList.IsOld(t.Entry, _version) && !InboxList.IsOld(t.Entry, shownVersion))
+                {
+                    // eben noch aktuell, jetzt (nach geänderten Einstellungen) nicht mehr: nicht ungesehen ablegen
+                    t.Checked = false;
+                    skipped.Add(L.F("{0}: {1}", t.Scan, L.T("vor Änderung der Einstellungen erstellt – bitte prüfen oder neu vorschlagen")));
+                }
+                else if (t.Draft != null) skipped.Add(L.F("{0}: {1}", t.Scan, t.DraftProblem ?? L.T("ungültig")));
+                else if (InboxList.RowFor(t.Entry, out string? why) is { } r)
+                {
+                    rows.Add(r);
+                    chosen.Add(t);
+                }
                 else skipped.Add(L.F("{0}: {1}", t.Scan, why ?? ""));
             }
             string skippedText = skipped.Count == 0 ? "" : " " + L.F("Nicht freigegeben: {0}", string.Join("; ", skipped));
+            if (!current) skippedText = " " + L.T("Die Einstellungen des Jobs haben sich geändert – die Liste ist neu geladen.") + skippedText;
             if (rows.Count == 0)
             {
                 ShowStatus(L.T("Nichts freigegeben.") + skippedText, error: true);
@@ -195,18 +236,22 @@ namespace Aitri.Inbox
             Filer filer = await Task.Run(() => new Filer(p, job, dir, undo, new LearnedStore(dir)));
             var filing = new FilingJob(filer, rows, job.Name);
             queue.Enqueue(filing);
+            var keys = chosen.Select(t => t.Key).ToList();
+            foreach (string k in keys) _inFlight.Add(k);
             foreach (InboxRow t in targets) t.Checked = false;
             UpdateButtons();
             ShowStatus(L.F("{0}: {1} in der Warteschlange – Rückgängig mit Strg+Z im Hauptfenster.", job.Name, Count(rows.Count)) + skippedText,
                 error: skipped.Count > 0);
-            _ = ReportFilingAsync(filing);
+            _ = ReportFilingAsync(filing, keys);
         }
 
         static string Count(int n) => n == 1 ? L.T("1 Beleg") : L.F("{0} Belege", n);
 
-        async Task ReportFilingAsync(FilingJob filing)
+        /// <summary>Nach dem Ablegen: Ergebnis in die Meldungszeile, die Zeilen wieder frei, Archivbestand auffrischen (neue Ordner), neu laden.</summary>
+        async Task ReportFilingAsync(FilingJob filing, IReadOnlyList<string> keys)
         {
             await filing.Completion;
+            foreach (string k in keys) _inFlight.Remove(k);
             if (_closed) return;
             IReadOnlyList<FileOutcome> outcomes = filing.Outcomes;
             int filed = outcomes.Count(o => o.FinalPath != null && !o.AlreadyInArchive);
@@ -216,6 +261,7 @@ namespace Aitri.Inbox
             string text = L.F("Abgelegt: {0} – Rückgängig mit Strg+Z im Hauptfenster.", Count(filed));
             if (filing.State == JobState.Cancelled) text = L.T("Ablegen abgebrochen.");
             ShowStatus(problems.Count == 0 ? text : text + " " + string.Join("; ", problems), error: problems.Count > 0);
+            if (filed > 0) RefreshIndexLater();
             await LoadAsync();
         }
 
@@ -248,6 +294,7 @@ namespace Aitri.Inbox
         async Task DeleteAsync()
         {
             if (_host is not { } host || _job == null) return;
+            if (await SyncJobAsync() == null || _job == null) return;   // Transfer- und Job-Ordner wie gespeichert
             List<InboxRow> targets = Targets();
             if (targets.Count == 0) return;
             IShell shell = host.Platform.Shell;
@@ -306,8 +353,12 @@ namespace Aitri.Inbox
                 ShowStatus(L.T("„Neu vorschlagen“ ist hier nicht möglich."), error: true);
                 return;
             }
-            var ask = new NameDialog(L.T("Neu vorschlagen – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“"), "", _ => null);
-            if (await OverlayWindow.ShowAsync(this, ask) is not string hint || _closed || await FreshJobAsync() is not { } job) return;
+            // die Zahl steht im Titel: angekreuzt sind womöglich auch die vorbelegten sicheren Zeilen – jede ist eine bezahlte Anfrage
+            var ask = new NameDialog(L.F("Neu vorschlagen für {0} – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“",
+                Count(targets.Count)), "", _ => null);
+            if (await OverlayWindow.ShowAsync(this, ask) is not string hint || _closed) return;
+            if (await SyncJobAsync() == null || _job == null) return;
+            InboxJob job = _job.Clone();
             if (await Task.Run(() => InboxCommands.NeedsSendAuthorization(ki, job))
                 && !await host.AuthorizeSendAsync(this, job, m => ShowStatus(m, error: true)))
             {
@@ -325,7 +376,7 @@ namespace Aitri.Inbox
                 string text = L.F("Neu vorgeschlagen: {0}.", Count(now.Count(e => e.Proposal != null && e.Note == null)));
                 ShowStatus(notes.Count == 0 ? text : text + " " + string.Join("; ", notes), error: notes.Count > 0);
                 await LoadAsync();
-                foreach (InboxRow row in _rows.Where(r => now.Any(e => InboxRow.Of(e) == r.Key))) row.Checked = InboxList.Preselected(row.Entry, _version);
+                foreach (InboxRow row in _rows.Where(r => now.Any(e => _names.Equals(InboxRow.Of(e), r.Key)))) row.Checked = InboxList.Preselected(row.Entry, _version);
                 UpdateButtons();
             }
             catch (OperationCanceledException) { }
@@ -347,27 +398,42 @@ namespace Aitri.Inbox
             if (_host is not { } host) return;
             if (_job == null)
             {
-                ShowStatus(InboxCommands.NoJobText, error: true);
+                ShowStatus(InboxCommands.NoJobText, error: false);   // wie der Befehl der Palette: ein Hinweis, kein Fehler
                 return;
             }
-            if (await FreshJobAsync() is not { } job) return;
-            await InboxCommands.RunNowAsync(host.Services, job, j => host.AuthorizeSendAsync(this, j, m => ShowStatus(m, error: true)),
+            if (await SyncJobAsync() == null || _job == null) return;
+            await InboxCommands.RunNowAsync(host.Services, _job.Clone(), j => host.AuthorizeSendAsync(this, j, m => ShowStatus(m, error: true)),
                 (m, error) => ShowStatus(m, error));
             await LoadAsync();   // eine eben erteilte Erlaubnis steht jetzt in der Job-Datei
         }
 
         /// <summary>
-        /// Der gezeigte Job, wie er jetzt gespeichert ist (im Hintergrund gelesen – das Job-Fenster oder eine eben erteilte Erlaubnis kann ihn
-        /// geändert haben); gibt es ihn nicht mehr: Meldung, null.
+        /// Vor einer Aktion mit Folgen (Freigeben, Papierkorb, Prüfen von Hand, Ordnerauswahl, Erneut versuchen, Neu vorschlagen, Jetzt abarbeiten):
+        /// den gezeigten Job und die Fassung seiner Einstellungen frisch lesen (im Hintergrund). Das Job-Fenster des Hauptfensters oder ein anderer
+        /// Prozess kann ihn geändert haben, und weder die Job-Datei noch ki.json werden überwacht. Weicht etwas vom gezeigten Stand ab, wird neu
+        /// geladen (Liste, Fassung, Archivbestand); gibt es ihn nicht mehr, sagt die Meldungszeile es, und das Fenster zeigt danach einen anderen
+        /// bzw. keinen. True: der gezeigte Stand galt noch; false: neu geladen (derselbe Job); null: den Job gibt es nicht mehr bzw. das Fenster ist
+        /// zu – dann darf die Aktion nichts tun (sie wirkte sonst auf einen anderen Job).
         /// </summary>
-        async Task<InboxJob?> FreshJobAsync()
+        async Task<bool?> SyncJobAsync()
         {
-            if (_host?.Services.Jobs is not { } store || _job == null) return null;
-            string name = _job.Name;
-            if (await Task.Run(() => store.Get(name)) is InboxJob fresh) return fresh;
-            ShowStatus(L.F("Den Job „{0}“ gibt es nicht mehr.", name), error: true);
+            if (_host is not { } host || host.Services.Jobs is not { } store || _job is not { } shown) return null;
+            KiSettings ki = host.Services.Ki?.Settings ?? new KiSettings();
+            Guid id = shown.Id;
+            var (fresh, version) = await Task.Run(() =>
+            {
+                InboxJob? j = store.All().OfType<InboxJob>().FirstOrDefault(x => x.Id == id);
+                return (j, j?.SettingsVersion(ki));
+            });
+            if (_closed) return null;
+            if (fresh != null && version == _version && fresh.SameSettings(shown)) return true;
             await LoadAsync();
-            return null;
+            if (fresh == null)
+            {
+                ShowStatus(L.F("Den Job „{0}“ gibt es nicht mehr.", shown.Name), error: true);
+                return null;
+            }
+            return _closed || _job?.Id != id ? null : false;
         }
 
         /// <summary>„Job …“: das Job-Fenster über dem Belegeingang (ohne Job: einen neuen einrichten); danach neu laden.</summary>

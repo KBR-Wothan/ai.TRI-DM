@@ -30,12 +30,16 @@ namespace Aitri
     /// <summary>
     /// Vorschlag für eine Datei: Name (mit Endung) und Ordner relativ zur Archivwurzel, wie sie jetzt gelten (von Hand änderbar), dazu der
     /// ursprüngliche Vorschlag der KI, ihre Begründung, ein neuer Absender (Lang-/Kurzform), ein Problem der Prüfung, „sicher“ und „neuer Ordner“.
+    /// <see cref="Manual"/>: in der Vorschlagsliste von Hand geändert und lokal geprüft (<see cref="InboxList.ApplyManual"/>), nicht von der KI.
     /// </summary>
     public sealed class Proposal
     {
         public string Name = "", Folder = "", KiName = "", KiFolder = "", Reason = "";
         public string? NewSenderLong, NewSenderShort, Problem;
-        public bool Safe, NewFolder;
+        public bool Safe, NewFolder, Manual;
+
+        /// <summary>Eine unabhängige Kopie.</summary>
+        public Proposal Copy() => (Proposal)MemberwiseClone();
     }
 
     /// <summary>

@@ -94,6 +94,14 @@ namespace Aitri
             return copy;
         }
 
+        /// <summary>Dieselben Einstellungen wie <paramref name="other"/> (verglichen in der Form der Job-Datei, auch Name und Id)?</summary>
+        public bool SameSettings(InboxJob other)
+        {
+            ArgumentNullException.ThrowIfNull(other);
+            return string.Equals(System.Text.Json.JsonSerializer.Serialize<JobDefinition>(this, JobStore.Json),
+                System.Text.Json.JsonSerializer.Serialize<JobDefinition>(other, JobStore.Json), StringComparison.Ordinal);
+        }
+
         /// <summary>
         /// Die wirksame Route: die eigene (<see cref="Route"/>, gilt dann allein – auch mit „Jedes Mal fragen“ und ohne Anbieter), sonst die der
         /// Funktion <see cref="KiFeature.Inbox"/> in ki.json; null, wenn es keine gibt. Dieselbe Regel wie <c>KiSettings.Resolve(f, route)</c>

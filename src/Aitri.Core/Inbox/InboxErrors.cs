@@ -26,7 +26,7 @@ namespace Aitri
 
         /// <summary>
         /// Die Dateien im Fehlerordner des Jobs und im vermerkten bisherigen (<see cref="LegacyDirs.Error"/>), nach Namen sortiert; ohne die
-        /// Begründungen (eine „.txt“, deren Name ohne „.txt“ daneben liegt), ohne Ordner und Teildateien. Ein Ordner, den es (noch) nicht gibt,
+        /// Begründungen (auch verwaiste, <see cref="IsReason"/>), ohne Ordner und Teildateien. Ein Ordner, den es (noch) nicht gibt,
         /// ist leer. Lässt sich einer nicht lesen: <see cref="FsException"/>.
         /// </summary>
         public static IReadOnlyList<ErrorFile> List(IFileSystem fs, InboxJob job)
@@ -43,14 +43,25 @@ namespace Aitri
                 var names = new HashSet<string>(entries.Select(e => e.Name), fs.NameComparer);
                 foreach (FileEntry e in entries.OrderBy(e => e.Name, fs.NameComparer))
                 {
-                    bool isReason = e.Name.EndsWith(ReasonSuffix, StringComparison.OrdinalIgnoreCase) && names.Contains(e.Name[..^ReasonSuffix.Length]);
-                    if (isReason) continue;
+                    if (IsReason(e.Name, names)) continue;
                     string path = FsPath.Combine(dir, e.Name);
                     string reason = names.Contains(e.Name + ReasonSuffix) ? ReadReason(fs, path + ReasonSuffix) : "";
                     result.Add(new ErrorFile(path, reason));
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// Eine Begründung „&lt;Name&gt;.txt“ der Eingangsprüfung, keine abgewiesene Datei: die Datei &lt;Name&gt; liegt daneben – oder sie fehlt (die Datei
+        /// wurde von Hand weggenommen), &lt;Name&gt; hat selbst eine Endung („x.pdf.txt“) und es gibt keine Begründung zu dieser „.txt“ (eine
+        /// abgewiesene „.txt“ hätte eine). So erscheint eine verwaiste Begründung nie als abgewiesene Datei und kommt nie in den Eingang.
+        /// </summary>
+        static bool IsReason(string name, HashSet<string> names)
+        {
+            if (!name.EndsWith(ReasonSuffix, StringComparison.OrdinalIgnoreCase)) return false;
+            string stem = name[..^ReasonSuffix.Length];
+            return names.Contains(stem) || (Path.HasExtension(stem) && !names.Contains(name + ReasonSuffix));
         }
 
         /// <summary>
@@ -91,15 +102,32 @@ namespace Aitri
         /// „Erneut versuchen“: legt die Datei in den Eingang zurück – unter dem ersten freien Namen („Name (2).pdf“ …), nie ersetzt, über
         /// <see cref="VerifiedMove"/> (auch über Laufwerke) – und löscht danach ihre Begründung. Mit <paramref name="forgetSha"/> (nur nach
         /// Rückfrage, Grund „bereits verarbeitet“) wird vorher der Vermerk in Verarbeitet.json entfernt, sonst wiese der nächste Lauf sie wieder
-        /// ab. Gibt den neuen Pfad im Eingang zurück. Fehler: <see cref="FsException"/> (die Datei bleibt im Fehlerordner) bzw. IOException.
+        /// ab; wird die Datei dann nicht zurückgelegt (Fehler, Abbruch), kommt der Vermerk wieder. Gibt den neuen Pfad im Eingang zurück. Fehler:
+        /// <see cref="FsException"/> (die Datei bleibt im Fehlerordner) bzw. IOException.
         /// </summary>
         public static async Task<string> RetryAsync(IFileSystem fs, InboxJob job, string jobDir, string path, string? forgetSha, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(fs);
             ArgumentNullException.ThrowIfNull(job);
             ArgumentException.ThrowIfNullOrEmpty(path);
-            if (forgetSha != null) new ProcessedList(jobDir).Remove(forgetSha);
-            string input = job.InputDir;
+            var processed = new ProcessedList(jobDir);
+            ProcessedRecord? forgotten = forgetSha != null ? processed.Find(forgetSha) : null;
+            if (forgotten != null) processed.Remove(forgotten.Sha);
+            try
+            {
+                return await MoveBackAsync(fs, job.InputDir, path, ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                // nicht zurückgelegt (Fehler, Abbruch): der Duplikatschutz kommt wieder – die Datei liegt ja noch im Fehlerordner
+                if (forgotten != null) processed.Upsert(forgotten);
+                throw;
+            }
+        }
+
+        /// <summary>In den Eingang unter dem ersten freien Namen (entsteht er inzwischen, der nächste), dann die Begründung löschen.</summary>
+        static async Task<string> MoveBackAsync(IFileSystem fs, string input, string path, CancellationToken ct)
+        {
             string name = FsPath.Name(path);
             for (int i = 1; ; i++)
             {

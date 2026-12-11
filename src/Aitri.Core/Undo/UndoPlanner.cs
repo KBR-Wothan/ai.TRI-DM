@@ -16,6 +16,12 @@ namespace Aitri
         /// Inhalts (ältere Aufzeichnung) z. B. „Ordner „X“ mit n Einträgen wandert in den Papierkorb.“ Übersetzt, je Ordner eine Zeile.
         /// </summary>
         public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+        /// <summary>
+        /// So viele neuere offene Aktionen hat Strg+Z übersprungen, um diese anzubieten (die Hinweise nennen sie). Dann ist in der Rückfrage
+        /// „Abbrechen“ der Standard – ein gewohntes Strg+Z, Eingabe nimmt nie unbemerkt eine ältere Aktion zurück.
+        /// </summary>
+        public int Skipped { get; init; }
     }
 
     /// <summary>Ein Hindernis der Rücknahme: der betroffene Pfad und der übersetzte Grund.</summary>
@@ -154,8 +160,9 @@ namespace Aitri
                 case UndoStepKind.Created:
                 {
                     if (CheckPresent(state, s) is { } missing) return missing;
-                    if (CheckContent(fs, state, s, notes, ct) is { } changed) return changed;
+                    // die billige Frage zuerst: ohne Papierkorb muss niemand den ganzen Baum (womöglich auf einem NAS) durchlaufen
                     if (!Ask(() => p.Shell.CanRecycle(s.To))) return new UndoProblem(s.To, L.T("Kein Papierkorb – würde endgültig gelöscht"));
+                    if (CheckContent(fs, state, s, notes, ct) is { } changed) return changed;
                     state.Free(s.To);
                     return null;
                 }

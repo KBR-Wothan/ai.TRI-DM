@@ -1724,7 +1724,6 @@
 1764	{0} verworfen. {1}
 1765	„Neu vorschlagen“ braucht einen KI-Anbieter – ohne KI lassen sich die Belege von Hand benennen (F2) und ablegen.
 1766	„Neu vorschlagen“ ist hier nicht möglich.
-1767	Neu vorschlagen – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“
 1768	Neu vorschlagen: {0} …
 1769	Neu vorgeschlagen: {0}.
 1770	Der Belegeingang ließ sich nicht lesen: {0}
@@ -1787,3 +1786,10 @@
 1827	Vorschlagsliste
 1828	Abgewiesene Dateien
 1829	Den Job „{0}“ gibt es nicht mehr.
+1830	Die Freigabe läuft schon – bitte einen Moment.
+1831	wird schon abgelegt
+1832	vor Änderung der Einstellungen erstellt – bitte prüfen oder neu vorschlagen
+1833	Die Einstellungen des Jobs haben sich geändert – die Liste ist neu geladen.
+1834	Neu vorschlagen für {0} – Hinweis für die KI (optional), z. B. „ist eine Mahnung, kein Bescheid“
+1835	{0}: läuft gerade – die Liste zeigt das Ergebnis, sobald der Lauf fertig ist.
+1836	Übersprungen, wird schon rückgängig gemacht: „{0}“

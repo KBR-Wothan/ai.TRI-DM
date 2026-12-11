@@ -1389,7 +1389,6 @@
 1764	{0} discarded. {1}
 1765	“Propose again” needs an AI provider – without AI the receipts can be named by hand (F2) and filed.
 1766	“Propose again” is not possible here.
-1767	Propose again – note for the AI (optional), e.g. “is a reminder, not a notice”
 1768	Proposing again: {0} …
 1769	Proposed again: {0}.
 1770	The receipt inbox could not be read: {0}
@@ -1448,3 +1447,10 @@
 1827	Proposal list
 1828	Rejected files
 1829	The job “{0}” no longer exists.
+1830	Approval is already in progress – one moment, please.
+1831	is already being filed
+1832	created before the settings changed – please check or propose again
+1833	The job’s settings have changed – the list has been reloaded.
+1834	Propose again for {0} – note for the AI (optional), e.g. “is a reminder, not a notice”
+1835	{0}: running right now – the list shows the result as soon as the run is finished.
+1836	Skipped, already being undone: “{0}”

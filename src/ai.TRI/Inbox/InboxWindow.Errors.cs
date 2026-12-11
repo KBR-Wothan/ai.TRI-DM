@@ -42,6 +42,8 @@ namespace Aitri.Inbox
         async Task RetryAsync()
         {
             if (_host is not { } host || _job == null || CurrentError is not { } f) return;
+            // zurück in den Eingang, wie er jetzt gespeichert ist (der Job kann anderswo geändert sein)
+            if (await SyncJobAsync() == null || _job == null || !_errors.Contains(f)) return;
             IFileSystem fs = host.Platform.Fs;
             InboxJob job = _job.Clone();
             string dir = _jobDir;

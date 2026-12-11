@@ -19,8 +19,9 @@ namespace Aitri
     /// <item>Solange eine Vorprüfung oder Rückfrage läuft, startet ein zweites Strg+Z (oder der Verlauf) keine zweite – Hinweis „Rückgängig wird
     /// schon geprüft.“.</item>
     /// <item>Strg+Z überspringt offene Aktionen, die sich nicht zurücknehmen lassen (z. B. ein neuer Ordner auf einem Laufwerk ohne Papierkorb, der
-    /// nach der Rücknahme der Ablage stehen blieb), und bietet die neueste an, die geht; die Rückfrage nennt die übersprungenen. Geht keine, zeigt
-    /// sie die neueste mit ihren Problemen (nur „Schließen“).</item>
+    /// nach der Rücknahme der Ablage stehen blieb) und solche, deren Rücknahme schon wartet oder läuft, und bietet die neueste an, die geht; die
+    /// Rückfrage nennt die übersprungenen und hat dann „Abbrechen“ als Standard. Geht keine, zeigt sie die neueste mit ihren Problemen (nur
+    /// „Schließen“) bzw. meldet, dass sie schon zurückgenommen wird.</item>
     /// </list>
     /// Nach der Rückfrage prüft der <see cref="UndoJob"/> wie bisher erneut, bevor er etwas bewegt.
     /// </summary>
@@ -75,37 +76,57 @@ namespace Aitri
         static async Task UndoLastCoreAsync(CommandContext c, UndoJournal journal)
         {
             IPlatform p = c.Platform;
-            var (ok, found) = await ReadAsync(c, ct => Task.Run(() => FindUndoable(p, journal, ct), ct));
+            // Aktionen, deren Rücknahme schon wartet oder läuft (UI-Thread: die Warteschlange gehört ihm)
+            var inFlight = c.Services.Queue!.Jobs.OfType<UndoJob>().Where(u => !u.IsFinished).Select(u => u.Action.Id).ToHashSet();
+            var (ok, found) = await ReadAsync(c, ct => Task.Run(() => FindUndoable(p, journal, inFlight, ct), ct));
             if (!ok) return;
-            if (found is not { } f)
+            switch (found)
             {
-                c.Ui.Notify(L.T("Nichts rückgängig zu machen"));
-                return;
+                case null:
+                    c.Ui.Notify(L.T("Nichts rückgängig zu machen"));
+                    return;
+                case { Action: null }:
+                    c.Ui.Notify(L.T("Diese Aktion wird schon rückgängig gemacht."));
+                    return;
+                default:
+                    await ConfirmAndEnqueueAsync(c, journal, found.Action, found.Check!);
+                    return;
             }
-            await ConfirmAndEnqueueAsync(c, journal, f.Action, f.Check);
         }
+
+        /// <summary>Ergebnis der Suche von Strg+Z: die angebotene Aktion mit ihrer Prüfung; Action null = die neueste wird schon zurückgenommen.</summary>
+        sealed record Found(UndoAction? Action, UndoCheck? Check);
 
         /// <summary>
         /// Die neueste offene Aktion, die sich zurücknehmen lässt (geprüft werden höchstens <see cref="HistorySize"/> offene), mit ihrer Prüfung;
-        /// die übersprungenen neueren stehen als Hinweise darin. Geht keine: die neueste mit ihren Problemen (und dem Hinweis, dass auch keine
-        /// ältere geht, als letzte Zeile der Probleme, wenn es ältere gab). Keine offene: null. Liest Journal und Dateisystem – nie auf dem UI-Thread.
+        /// die übersprungenen neueren stehen als Hinweise darin (<see cref="UndoCheck.Skipped"/>): solche, deren Rücknahme schon wartet oder läuft
+        /// (<paramref name="inFlight"/>, ohne Vorprüfung), und solche, deren Vorprüfung scheitert. Geht keine: wird die neueste schon
+        /// zurückgenommen, Action null; sonst die neueste prüfbare mit ihren Problemen (und, gab es ältere, als letzte Problemzeile dem Hinweis,
+        /// dass auch keine ältere geht). Keine offene: null. Liest Journal und Dateisystem – nie auf dem UI-Thread.
         /// </summary>
-        static (UndoAction Action, UndoCheck Check)? FindUndoable(IPlatform p, UndoJournal journal, CancellationToken ct)
+        static Found? FindUndoable(IPlatform p, UndoJournal journal, IReadOnlySet<Guid> inFlight, CancellationToken ct)
         {
             List<UndoAction> open = journal.Recent(int.MaxValue).Where(x => !x.Undone).Select(x => x.Action).Take(HistorySize).ToList();
             if (open.Count == 0) return null;
             var skipped = new List<string>();
-            UndoCheck? newestCheck = null;
+            (UndoAction Action, UndoCheck Check)? blocked = null;
             foreach (UndoAction a in open)
             {
                 ct.ThrowIfCancellationRequested();
+                if (inFlight.Contains(a.Id))
+                {
+                    skipped.Add(L.F("Übersprungen, wird schon rückgängig gemacht: „{0}“", a.Title));
+                    continue;
+                }
                 UndoCheck check = UndoPlanner.Check(p, a, ct);
-                newestCheck ??= check;
-                if (check.CanUndo) return (a, skipped.Count == 0 ? check : check with { Notes = skipped.Concat(check.Notes).ToArray() });
+                if (check.CanUndo)
+                    return new Found(a, skipped.Count == 0 ? check : check with { Notes = skipped.Concat(check.Notes).ToArray(), Skipped = skipped.Count });
+                blocked ??= (a, check);
                 skipped.Add(L.F("Übersprungen, lässt sich nicht rückgängig machen: „{0}“ – {1}", a.Title, check.Problems.FirstOrDefault() ?? ""));
             }
-            return open.Count == 1 ? (open[0], newestCheck!)
-                : (open[0], newestCheck! with { Problems = newestCheck.Problems.Append(L.T("Auch keine ältere offene Aktion lässt sich rückgängig machen.")).ToArray() });
+            if (inFlight.Contains(open[0].Id) || blocked is not { } b) return new Found(null, null);
+            return open.Count == 1 ? new Found(b.Action, b.Check)
+                : new Found(b.Action, b.Check with { Problems = b.Check.Problems.Append(L.T("Auch keine ältere offene Aktion lässt sich rückgängig machen.")).ToArray() });
         }
 
         static async Task HistoryCoreAsync(CommandContext c, UndoJournal journal)
