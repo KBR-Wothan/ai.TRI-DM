@@ -92,6 +92,18 @@ namespace Aitri.Core.Tests
             Terminals.Add((command, workingDir));
         }
 
+        /// <summary>Ersatz für die Frage nach gefährlichen Typen; Standard: an die echte Shell durchreichen (Liste des Kerns und des Systems).</summary>
+        public Func<string, bool>? IsDangerous { get; set; }
+
+        /// <summary>Pfade, für die nach einem gefährlichen Typ gefragt wurde.</summary>
+        public List<string> DangerousAsked { get; } = new();
+
+        public bool IsDangerousType(string path)
+        {
+            lock (_lock) DangerousAsked.Add(path);
+            return IsDangerous != null ? IsDangerous(path) : inner.IsDangerousType(path);
+        }
+
         public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(path, isDir, size);
         public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(path);
         public IDirWatcher Watch(string dir) => inner.Watch(dir);

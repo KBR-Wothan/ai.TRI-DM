@@ -25,13 +25,9 @@ namespace Aitri.Documents.Tests
     {
         readonly string _dir = Path.Combine(Path.GetTempPath(), "aitri-test-" + Guid.NewGuid().ToString("N"));
         readonly TrackingFs _fs = new();
-        readonly DocumentReader _reader;
+        readonly DocumentReader _reader = new();
 
-        public DocumentReaderTests()
-        {
-            Directory.CreateDirectory(_dir);
-            _reader = new DocumentReader(_fs);
-        }
+        public DocumentReaderTests() => Directory.CreateDirectory(_dir);
 
         public void Dispose()
         {
@@ -46,8 +42,18 @@ namespace Aitri.Documents.Tests
             return P(name);
         }
 
-        Task<DocumentContent> Read(string path, int maxPages = 5, int maxChars = IDocumentReader.DefaultMaxChars, bool images = true)
-            => _reader.ReadAsync(path, maxPages, maxChars, images, TestContext.Current.CancellationToken);
+        /// <summary>
+        /// Liest im Prozess wie der Leseprozess, nachdem ai.TRI die Datei geholt hat: ohne Lesen, was sich ohne Lesen sagen lässt; sonst die
+        /// Datei über das Dateisystem (<see cref="IsolatedDocumentReader.Load"/>, Ruling R31) und den Inhalt mit <see cref="DocumentReader"/>.
+        /// </summary>
+        async Task<DocumentContent> Read(string path, int maxPages = 5, int maxChars = IDocumentReader.DefaultMaxChars, bool images = true,
+            DocumentReader? reader = null, CancellationToken? ct = null)
+        {
+            CancellationToken token = ct ?? TestContext.Current.CancellationToken;
+            if (DocumentReader.WithoutReading(path, images) is { } nothing) return nothing;
+            byte[] content = IsolatedDocumentReader.Load(_fs, path, maxChars, token);
+            return await (reader ?? _reader).ReadAsync(new MemoryStream(content), path, maxPages, maxChars, images, token);
+        }
 
         /// <summary>Jede Datei wurde über das Dateisystem geöffnet und danach wieder geschlossen.</summary>
         void AssertReadAndClosed()
@@ -428,7 +434,8 @@ namespace Aitri.Documents.Tests
             string path = Write("text.txt", Encoding.UTF8.GetBytes("Inhalt"));
             using var cts = new CancellationTokenSource();
             cts.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _reader.ReadAsync(path, 5, 100, true, cts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Read(path, 5, 100, true, ct: cts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _reader.ReadAsync(new MemoryStream(new byte[10]), path, 5, 100, true, cts.Token));
         }
 
         // ---------- Hilfen ----------

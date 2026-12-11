@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -109,13 +110,43 @@ namespace Aitri
         Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index);
 
         /// <summary>
-        /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend"/>:
+        /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend(KiFeature, KiData)"/>:
         /// welche Datenarten an welchen Anbieter gehen) – immer, auch wenn nur das Monatslimit der Grund ist – und bei erreichtem Limit
         /// (<paramref name="limitReached"/> nicht null) zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen „Für diese
         /// Funktion nicht mehr fragen“ gibt es nur mit <paramref name="canRemember"/> (nicht bei „jedes Mal fragen“). Standard ist Abbrechen;
         /// Eingaben gleich nach dem Erscheinen zählen nicht. Liefert die Wahl; Abbrechen heißt: nichts senden.
         /// </summary>
         Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember);
+
+        /// <summary>
+        /// Job-Fenster des Belegeingangs (Konzept 5.1): einen Job einrichten (<paramref name="job"/> null) oder jede seiner Einstellungen ändern –
+        /// mit Prüfung und Meldung der Folgen beim Speichern, Vorautorisierung, Absenderliste und Gelerntem. Liefert den zuletzt gespeicherten
+        /// Stand des Jobs; null = nichts gespeichert.
+        /// </summary>
+        Task<InboxJob?> EditJobAsync(InboxJob? job);
+
+        /// <summary>
+        /// Belegeingang-Fenster (Konzept 5.8) öffnen – oder, ist es schon offen, nach vorn holen – mit dem Job <paramref name="jobName"/> (null =
+        /// der schon gewählte bzw. der erste). Fertig, sobald das Fenster offen ist.
+        /// </summary>
+        Task OpenInboxAsync(string? jobName);
+
+        /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
+        Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
+
+        /// <summary>
+        /// Vorautorisierung nur fürs Senden beim ersten „Jetzt abarbeiten“ ohne Zustimmung (Konzept 5.8): derselbe Dialog wie im Job-Fenster.
+        /// Bestätigt und gespeichert (Zustimmung des Jobs im Tor, dann die Vorautorisierung in der Job-Datei; <paramref name="job"/> bekommt sie):
+        /// true. Abgebrochen oder nicht speicherbar (mit Meldung): false.
+        /// </summary>
+        Task<bool> AuthorizeSendAsync(InboxJob job);
+
+        /// <summary>
+        /// Führt <paramref name="work"/> aus (es arbeitet im Hintergrund). Dauert es länger als 300 ms, zeigt die Oberfläche bis zum Ende einen
+        /// Wartehinweis mit <paramref name="busyText"/> (übersetzt) und „Abbrechen“ (Esc); Abbrechen bricht den Token ab. Liefert das Ergebnis;
+        /// abgebrochen: <see cref="OperationCanceledException"/>.
+        /// </summary>
+        Task<T> RunCancelableAsync<T>(string busyText, Func<CancellationToken, Task<T>> work);
 
         /// <summary>Beendet das Programm (mit den üblichen Rückfragen, z. B. bei laufenden Aufträgen).</summary>
         Task QuitAsync();

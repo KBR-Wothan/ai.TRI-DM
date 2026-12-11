@@ -12,21 +12,49 @@ namespace Aitri
         /// <summary>Selbsttest aus der Kommandozeile (siehe <see cref="Aitri.SelfTest"/>); null = normaler Start.</summary>
         public SelfTestRequest? SelfTest { get; init; }
 
+        /// <summary><c>--inbox</c>: nach dem ersten Bild den Belegeingang öffnen (<see cref="IUiHost.OpenInboxAsync"/>); null = normaler Start.</summary>
+        internal InboxStart? Inbox { get; init; }
+
+        /// <summary><c>--tray</c>: der Infobereich-Prozess – kein Hauptfenster, nur <see cref="TrayHost"/>; null = normaler Start.</summary>
+        internal TrayStart? Tray { get; init; }
+
         public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
         public override void OnFrameworkInitializationCompleted()
         {
-            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && Tray is { } tray)
+            {
+                // Infobereich: endet nur über „Beenden“ (oder das Abmelden), nie mit einem Fenster
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                ApplyTheme(tray.Runtime.Settings.Theme);
+                TrayHost host = TrayHost.Create(tray);
+                WireTray(desktop, host);
+                host.Start(tray.AtLogon);
+            }
+            else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime main)
             {
                 AppRuntime rt = CreateRuntime(AppContext.BaseDirectory, SelfTest);
-                desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                main.ShutdownMode = ShutdownMode.OnMainWindowClose;
                 MainWindow w = CreateMainWindow(rt);
                 if (SelfTest is { } st)
-                    w.FirstFrameRendered += () => desktop.TryShutdown(Aitri.SelfTest.ReportStart(st, rt.StartupTime));
-                desktop.MainWindow = w;
+                    w.FirstFrameRendered += () => main.TryShutdown(Aitri.SelfTest.ReportStart(st, rt.StartupTime));
+                if (Inbox is { } inbox) w.FirstFrameRendered += () => _ = w.NewContext().Ui.OpenInboxAsync(inbox.Job);
+                main.MainWindow = w;
             }
             else L.Init(L.Detect());   // ohne Fenster (Tests): Sprache wie beim ersten Start
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>
+        /// Bindet den Infobereich an die Lebensdauer des Prozesses: „Beenden“ beendet ihn (<see cref="TrayHost.Exited"/>); Abmelden oder
+        /// Herunterfahren (<see cref="IClassicDesktopStyleApplicationLifetime.ShutdownRequested"/>) und das Ende des Prozesses brechen die Läufe
+        /// sauber ab, schließen den Kanal und geben tray.lock frei (<see cref="TrayHost.Dispose"/>).
+        /// </summary>
+        internal static void WireTray(IClassicDesktopStyleApplicationLifetime desktop, TrayHost host)
+        {
+            host.Exited += () => desktop.Shutdown();
+            desktop.ShutdownRequested += (_, _) => host.Dispose();
+            desktop.Exit += (_, _) => host.Dispose();
         }
 
         /// <summary>

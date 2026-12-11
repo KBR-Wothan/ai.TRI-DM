@@ -12,6 +12,8 @@
     <!-- Symbol der Fenster und Zeichen in der Titelleiste (16/20/24/32 px für 100–200 %), per Link aus assets/logo, keine Kopie -->
     <AvaloniaResource Include="..\..\assets\logo\aitri.ico" Link="Assets\aitri.ico" />
     <AvaloniaResource Include="..\..\assets\logo\png\aitri-symbol-16.png;..\..\assets\logo\png\aitri-symbol-20.png;..\..\assets\logo\png\aitri-symbol-24.png;..\..\assets\logo\png\aitri-symbol-32.png" Link="Assets\%(Filename)%(Extension)" />
+    <!-- Symbol im Infobereich je Zustand (ruhend, läuft, Belege warten, Fehler): 32 px, das Programmsymbol mit Zeichen unten rechts -->
+    <AvaloniaResource Include="Assets\Tray\tray-idle.png;Assets\Tray\tray-running.png;Assets\Tray\tray-waiting.png;Assets\Tray\tray-error.png" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.1" />
@@ -25,6 +27,8 @@
     <ProjectReference Include="..\Aitri.Documents\Aitri.Documents.csproj" />
     <!-- Leseprozess: aitri-docreader.exe liegt im Programmordner neben ai.TRI.exe (beim Bauen und beim Publish) -->
     <ProjectReference Include="..\Aitri.DocReader\Aitri.DocReader.csproj" />
+    <!-- PDF-Hilfsprozess des Belegeingangs: aitri-pdftool.exe liegt ebenso im Programmordner neben ai.TRI.exe -->
+    <ProjectReference Include="..\Aitri.PdfTool\Aitri.PdfTool.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Testhaken der Oberfläche (Zeichenzähler der Liste, Vorschläge der Pfadleiste) -->

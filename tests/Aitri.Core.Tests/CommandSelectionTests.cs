@@ -14,6 +14,8 @@ namespace Aitri.Core.Tests
     [Collection(LanguageCollection.Name)]
     public class CommandSelectionTests
     {
+        public CommandSelectionTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
+
         static readonly string Root = Path.Combine(Path.GetTempPath(), "aitri-fake-sel");
         static string P(params string[] parts) => parts.Aggregate(Root, FsPath.Combine);
 

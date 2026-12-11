@@ -135,6 +135,64 @@ namespace Aitri.Core.Tests
             return Task.FromResult(KiChoice);
         }
 
+        /// <summary>Geöffnete Job-Fenster (der übergebene Job, null = neuer Job).</summary>
+        public List<InboxJob?> EditedJobs { get; } = new();
+        /// <summary>Antwort des Job-Fensters: der gespeicherte Job; Standard: nichts gespeichert.</summary>
+        public System.Func<InboxJob?, InboxJob?> EditJobAnswer { get; set; } = _ => null;
+
+        public Task<InboxJob?> EditJobAsync(InboxJob? job)
+        {
+            Calls.Add(nameof(EditJobAsync));
+            EditedJobs.Add(job);
+            return Task.FromResult(EditJobAnswer(job));
+        }
+
+        /// <summary>Geöffnete Belegeingang-Fenster (der gewünschte Job).</summary>
+        public List<string?> OpenedInboxes { get; } = new();
+
+        public Task OpenInboxAsync(string? jobName)
+        {
+            Calls.Add(nameof(OpenInboxAsync));
+            OpenedInboxes.Add(jobName);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Gezeigte Jobwahlen (die angebotenen Namen).</summary>
+        public List<IReadOnlyList<string>> JobPicks { get; } = new();
+        /// <summary>Antwort der Jobwahl; Standard: abgebrochen.</summary>
+        public System.Func<IReadOnlyList<string>, string?> PickJobAnswer { get; set; } = _ => null;
+
+        public Task<string?> PickJobAsync(IReadOnlyList<string> jobNames)
+        {
+            Calls.Add(nameof(PickJobAsync));
+            JobPicks.Add(jobNames);
+            return Task.FromResult(PickJobAnswer(jobNames));
+        }
+
+        /// <summary>Gefragte Vorautorisierungen „nur Senden“ (der Job).</summary>
+        public List<InboxJob> Authorizations { get; } = new();
+        /// <summary>Antwort der Vorautorisierung; Standard: abgebrochen.</summary>
+        public bool AuthorizeResult { get; set; }
+
+        public Task<bool> AuthorizeSendAsync(InboxJob job)
+        {
+            Calls.Add(nameof(AuthorizeSendAsync));
+            Authorizations.Add(job);
+            return Task.FromResult(AuthorizeResult);
+        }
+
+        /// <summary>Wartehinweise (Text), wie sie gezeigt würden; die Arbeit läuft mit <see cref="BusyToken"/>.</summary>
+        public List<string> BusyTexts { get; } = new();
+        /// <summary>Abbruch, den die Arbeit hinter einem Wartehinweis bekommt (wie „Abbrechen“ im Hinweis); Standard: keiner.</summary>
+        public System.Threading.CancellationToken BusyToken { get; set; }
+
+        public Task<T> RunCancelableAsync<T>(string busyText, System.Func<System.Threading.CancellationToken, Task<T>> work)
+        {
+            Calls.Add(nameof(RunCancelableAsync));
+            BusyTexts.Add(busyText);
+            return work(BusyToken);
+        }
+
         public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
         public Task QuitAsync() => Done(nameof(QuitAsync));
         /// <summary>Texte, die in die Zwischenablage gelegt wurden.</summary>
