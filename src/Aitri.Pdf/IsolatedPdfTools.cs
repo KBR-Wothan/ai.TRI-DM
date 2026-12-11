@@ -430,11 +430,11 @@ namespace Aitri
         }
 
         /// <summary>Eine kleine Textdatei von Tesseract aus dem Arbeitsordner (höchstens <paramref name="maxBytes"/>, UTF-8); fehlt sie: null.</summary>
-        static string? ReadSmallText(string path, int maxBytes)
+        internal static string? ReadSmallText(string path, int maxBytes)
         {
             try
             {
-                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using FileStream file = OpenWorkFile(path);
                 var buffer = new byte[(int)Math.Min(file.Length, maxBytes)];
                 int n = file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
                 return Encoding.UTF8.GetString(buffer, 0, n);
@@ -443,6 +443,36 @@ namespace Aitri
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Öffnet eine Datei, die ein Hilfsprozess in seinen Arbeitsordner geschrieben hat, zum Lesen – nie eine Verknüpfung (Minor 11): Wo ein
+        /// Prozess niedriger Integritätsstufe symbolische Verknüpfungen anlegen darf (Entwicklermodus), brächte ein übernommener Hilfsprozess
+        /// ai.TRI sonst dazu, eine Datei des Nutzers in den Transfer oder in den Text für die KI zu kopieren. Geprüft wird vor und nach dem
+        /// Öffnen (die Datei selbst und ihr Ordner); ist es eine Verknüpfung: <see cref="IOException"/>, nichts gelesen.
+        /// </summary>
+        internal static FileStream OpenWorkFile(string path)
+        {
+            RejectLink(path);
+            var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            try
+            {
+                RejectLink(path);
+                return file;
+            }
+            catch
+            {
+                file.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>Ist die Datei oder ihr Ordner eine Verknüpfung (Reparse-Punkt): <see cref="IOException"/>.</summary>
+        static void RejectLink(string path)
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0
+                || (Path.GetDirectoryName(path) is { Length: > 0 } dir && (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0))
+                throw new IOException(L.F("Im Arbeitsordner liegt eine Verknüpfung statt einer Datei – nicht gelesen: {0}", Path.GetFileName(path)));
         }
 
         // ---------- Dateien: Quelle, Arbeitsordner, Ziel ----------
@@ -484,12 +514,15 @@ namespace Aitri
             }
         }
 
-        /// <summary>Kopiert die Ziel-PDF aus dem Arbeitsordner über das Dateisystem von ai.TRI nach <paramref name="target"/>.</summary>
+        /// <summary>
+        /// Kopiert die Ziel-PDF aus dem Arbeitsordner über das Dateisystem von ai.TRI nach <paramref name="target"/> – nie über eine Verknüpfung
+        /// (<see cref="OpenWorkFile"/>).
+        /// </summary>
         async Task CopyTargetAsync(string work, string target, Action created, CancellationToken ct)
         {
             string path = Path.Combine(work, PdfToolProtocol.TargetName);
             FileStream input;
-            try { input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+            try { input = OpenWorkFile(path); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new FsException(FsError.Other, path, e.Message); }
             using (input) await WriteTargetAsync(target, s => input.CopyToAsync(s, ct), created).ConfigureAwait(false);
         }

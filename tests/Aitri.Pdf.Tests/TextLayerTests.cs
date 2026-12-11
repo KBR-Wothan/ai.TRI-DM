@@ -45,6 +45,41 @@ namespace Aitri.Pdf.Tests
             return (r, File.ReadAllBytes(target));
         }
 
+        /// <summary>Je Seite der letzte Inhaltsstrom (ungefiltert, als ASCII) – der Abschluss, den die Textebene anhängt.</summary>
+        static List<string> LastContentStreams(byte[] pdf)
+        {
+            using PdfDocument doc = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf, false), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            var list = new List<string>();
+            foreach (PdfPage page in doc.Pages)
+            {
+                PdfItem? contents = page.Elements["/Contents"];
+                PdfItem last = ((contents is PdfSharp.Pdf.Advanced.PdfReference r ? r.Value : contents) as PdfArray)?.Elements.Last() ?? contents!;
+                var d = (PdfDictionary)(last is PdfSharp.Pdf.Advanced.PdfReference lr ? lr.Value : last);
+                list.Add(System.Text.Encoding.ASCII.GetString(d.Stream.UnfilteredValue));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Minor 2: Der Abschluss-Strom der Textebene („Q“ des eingeschlossenen Seiteninhalts, dann die Form) beginnt mit einem Zeilenumbruch –
+        /// endet der Inhaltsstrom der Seite ohne Leerraum (z. B. „… ET“), entstünde beim Aneinanderhängen sonst „ETQ“, das ein strenger Leser
+        /// nicht versteht. Die Ausgabe bleibt dauerhaft im Archiv.
+        /// </summary>
+        [Fact]
+        public async Task ClosingStream_StartsWithNewline()
+        {
+            (OcrResult r, byte[] target) = await OcrAsync(TestPdfs.OcrScan(new TestPdfs.ScanSpec(), new TestPdfs.ScanSpec(PageRotate: 90)));
+
+            Assert.True(r.OcrDone);
+            List<string> closing = LastContentStreams(target);
+            Assert.Equal(2, closing.Count);
+            Assert.All(closing, c =>
+            {
+                Assert.StartsWith("\nQ\n", c);
+                Assert.Contains(" Do\n", c);
+            });
+        }
+
         [Fact]
         public async Task ImageStreams_ByteEqual_BeforeAfter()
         {

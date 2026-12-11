@@ -118,6 +118,40 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal(work + ";" + work, File.ReadAllText(Path.Combine(work, "temp.txt")).Trim());
         }
 
+        /// <summary>
+        /// Minor 10: Ein abgeschotteter Prozess bekommt nur eine kleine, feste Umgebung (Systemordner, TEMP/TMP im Arbeitsordner, was .NET
+        /// braucht) – keine Variablen von ai.TRI, in denen Geheimes stehen kann (Schlüssel in Umgebungsvariablen). Gegenprobe: ohne Abschottung
+        /// sieht derselbe Aufruf die Variable.
+        /// </summary>
+        [Fact]
+        public async Task Sandboxed_MinimalEnvironment_ParentVariableAbsent()
+        {
+            using var t = new TempDir();
+            WinProcessLauncher launcher = Launcher(t);
+            string work = launcher.CreateWorkDir();
+            string marker = "AITRI_TEST_GEHEIM_" + Guid.NewGuid().ToString("N");
+            Environment.SetEnvironmentVariable(marker, "streng-geheim");
+            try
+            {
+                (int exit, _) = await RunAsync(launcher, Cmd, new ProcessLimits(Memory, WorkDir: work), "/d", "/c", "set", ">", "umgebung.txt");
+                Assert.Equal(0, exit);
+                string env = File.ReadAllText(Path.Combine(work, "umgebung.txt"));
+                Assert.DoesNotContain(marker, env, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("streng-geheim", env, StringComparison.Ordinal);
+                Assert.Contains("SystemRoot=" + Environment.GetEnvironmentVariable("SystemRoot"), env, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("TEMP=" + work, env, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("TMP=" + work, env, StringComparison.OrdinalIgnoreCase);
+
+                (exit, _) = await RunAsync(launcher, Cmd, new ProcessLimits(Memory, Sandboxed: false, WorkDir: work), "/d", "/c", "set", ">", "ohne.txt");
+                Assert.Equal(0, exit);
+                Assert.Contains(marker + "=streng-geheim", File.ReadAllText(Path.Combine(work, "ohne.txt")), StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(marker, null);
+            }
+        }
+
         /// <summary>Er startet keine weiteren Programme (Job Object: ein Prozess). Gegenprobe: ohne Abschottung startet das zweite cmd.</summary>
         [Fact]
         public async Task Sandboxed_CannotStartChildProcess()
