@@ -13,12 +13,21 @@ namespace Aitri
     /// Programmstart: Einstellungsort bestimmen, Einstellungen, Sitzung, Tastenbelegung und Favoriten laden, Sprache setzen,
     /// Plattform anlegen, Befehle registrieren, Tabs der Sitzung wiederherstellen. Der Besuchsverlauf kommt erst nach dem ersten
     /// Bild (<see cref="AppRuntime.CompleteStartup"/>). Läuft auf dem UI-Thread, bevor das Fenster erscheint; auf einen Ordner der
-    /// Sitzung (z. B. ein hängendes Netzlaufwerk) wartet er nie.
+    /// Sitzung (z. B. ein hängendes Netzlaufwerk) wartet er nie. Was ohne Oberfläche gleich aufgebaut wird, teilen Hauptfenster und Läufe ohne
+    /// Fenster (<see cref="CreateBasics"/>, <see cref="HeadlessRuntime"/>).
     /// </summary>
     public static class Startup
     {
         /// <summary>Fortschritt der Aufträge erreicht die Oberfläche höchstens zehnmal je Sekunde.</summary>
         static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
+
+        /// <summary>
+        /// Was Hauptfenster und Läufe ohne Fenster gleich aufbauen, ohne Oberfläche: Einstellungsort und -speicher, Einstellungen (Sprache gesetzt),
+        /// Hinweis zum Einstellungsort (in der gewählten Sprache, sonst null), Plattform, KI-Dienst samt den Bauern der Anbieter, den isolierten
+        /// Dokumentleser und den Rückgängig-Verlauf (null, wo nicht gespeichert werden darf).
+        /// </summary>
+        internal sealed record Basics(SettingsPlace Place, SettingsStore Store, AppSettings Settings, string? Warning, IPlatform Platform,
+            KiService Ki, Func<KiProviderConfig, ISecretStore, IKiProvider> Providers, IDocumentReader Documents, UndoJournal? Undo);
 
         /// <param name="platform">Nur für Tests; null = die Plattform dieses Betriebssystems.</param>
         /// <param name="readOnlySettings">
@@ -29,21 +38,15 @@ namespace Aitri
         public static AppRuntime Create(string exeDir, IPlatform? platform = null, bool readOnlySettings = false,
             Func<KiProviderConfig, ISecretStore, IKiProvider>? kiProviders = null)
         {
-            string systemLanguage = L.Detect();
-            L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
-            SettingsPlace place = ResolvePlace(exeDir);
-            if (readOnlySettings) place = place with { CanSave = false };
-            var store = new SettingsStore(place);
-
-            AppSettings settings = Repair(store.Load<AppSettings>(SettingsStore.SettingsFile));
-            L.Init(settings.Language.Length > 0 ? settings.Language : systemLanguage);
-            string? warning = place.Warning;
-            if (warning != null && L.Current != systemLanguage)
-                warning = ResolvePlace(exeDir).Warning ?? warning;   // in der gewählten Sprache
+            Basics b = CreateBasics(exeDir, platform, readOnlySettings, kiProviders);
+            SettingsPlace place = b.Place;
+            SettingsStore store = b.Store;
+            AppSettings settings = b.Settings;
+            string? warning = b.Warning;
+            platform = b.Platform;
 
             SessionState session = Repair(store.Load<SessionState>(SettingsStore.SessionFile));
             bool hasSession = File.Exists(Path.Combine(place.Dir, SettingsStore.SessionFile));
-            platform ??= CreatePlatform(place.Dir);
             string home = Home(platform);
             List<TabState> left = session.LeftTabs.Count > 0 ? session.LeftTabs : [new TabState()];
             List<TabState> right = session.RightTabs.Count > 0 ? session.RightTabs : [new TabState()];
@@ -71,15 +74,11 @@ namespace Aitri
                 Keys = keys,
                 Settings = settings,
                 Queue = new JobQueue(prompt, ProgressInterval),
-                // undo.jsonl neben den Einstellungen; wo nicht gespeichert werden darf (Selbsttest, schreibgeschützt), wird nichts aufgezeichnet
-                Undo = place.CanSave ? new UndoJournal(place.Dir) : null,
-                // Text und Seitenbilder für „Namen aus dem Inhalt“: gelesen in einem eigenen, abgeschotteten Prozess (aitri-docreader neben
-                // ai.TRI) mit Speicher- und Zeitgrenze – eine präparierte Datei kann ai.TRI nicht zum Absturz bringen. Die Datei liest ai.TRI
-                // über sein Dateisystem und schickt die Bytes.
-                Documents = new IsolatedDocumentReader(platform.Processes, platform.Fs, IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory)),
+                Undo = b.Undo,
+                Documents = b.Documents,
             };
-            Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
-            KiService ki = CreateKi(store, platform.Secrets, providers);
+            Func<KiProviderConfig, ISecretStore, IKiProvider> providers = b.Providers;
+            KiService ki = b.Ki;
             services.Ki = ki;
             // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem
             KiConnectionTest kiTest = (provider, secrets, model, ct)
@@ -92,6 +91,39 @@ namespace Aitri
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
             return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest);
+        }
+
+        /// <summary>
+        /// Der Teil des Starts ohne Oberfläche (<see cref="Basics"/>), gemeinsam für Hauptfenster und <see cref="HeadlessRuntime"/>: Sprache des
+        /// Systems setzen, Einstellungsort bestimmen (<paramref name="readOnlySettings"/>: nichts schreiben), Einstellungen laden und ihre Sprache
+        /// setzen, Plattform anlegen (<paramref name="platform"/> nur für Tests), KI-Dienst (<see cref="CreateKi"/>), isolierter Dokumentleser
+        /// und Rückgängig-Verlauf. Liest Einstellungsdateien.
+        /// </summary>
+        internal static Basics CreateBasics(string exeDir, IPlatform? platform, bool readOnlySettings,
+            Func<KiProviderConfig, ISecretStore, IKiProvider>? kiProviders)
+        {
+            string systemLanguage = L.Detect();
+            L.Init(systemLanguage);   // für Hinweise, die schon vor dem Lesen der Einstellungen entstehen
+            SettingsPlace place = ResolvePlace(exeDir);
+            if (readOnlySettings) place = place with { CanSave = false };
+            var store = new SettingsStore(place);
+
+            AppSettings settings = Repair(store.Load<AppSettings>(SettingsStore.SettingsFile));
+            L.Init(settings.Language.Length > 0 ? settings.Language : systemLanguage);
+            string? warning = place.Warning;
+            if (warning != null && L.Current != systemLanguage)
+                warning = ResolvePlace(exeDir).Warning ?? warning;   // in der gewählten Sprache
+
+            platform ??= CreatePlatform(place.Dir);
+            Func<KiProviderConfig, ISecretStore, IKiProvider> providers = kiProviders ?? ((c, s) => KiProviderFactory.Create(c, s));
+            KiService ki = CreateKi(store, platform.Secrets, providers);
+            // Text und Seitenbilder für „Namen aus dem Inhalt“ und den Belegeingang: gelesen in einem eigenen, abgeschotteten Prozess
+            // (aitri-docreader neben ai.TRI) mit Speicher- und Zeitgrenze – eine präparierte Datei kann ai.TRI nicht zum Absturz bringen. Die
+            // Datei liest ai.TRI über sein Dateisystem und schickt die Bytes.
+            IDocumentReader documents = new IsolatedDocumentReader(platform.Processes, platform.Fs, IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory));
+            // undo.jsonl neben den Einstellungen; wo nicht gespeichert werden darf (Selbsttest, schreibgeschützt), wird nichts aufgezeichnet
+            UndoJournal? undo = place.CanSave ? new UndoJournal(place.Dir) : null;
+            return new Basics(place, store, settings, warning, platform, ki, providers, documents, undo);
         }
 
         /// <summary>

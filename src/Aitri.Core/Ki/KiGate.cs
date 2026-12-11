@@ -36,14 +36,25 @@ namespace Aitri
     /// Entscheidet vor jeder Anfrage, ob gesendet werden darf (Grundregeln 3, 5, 7, 8). Eine Zustimmung gilt je Funktion und Anbieter für die
     /// genannten Datenarten und nur für das Ziel des Anbieters beim Zustimmen (<see cref="KiConsent.Target"/>, Art und Adresse); fragt eine
     /// Anfrage mehr Datenarten an, wechselt der Anbieter oder hat er inzwischen ein anderes Ziel, ist neu zuzustimmen. Zustimmungen stehen nur in
-    /// <see cref="ConsentFile"/> (über den <see cref="SettingsStore"/>); jede Prüfung sieht nach, ob sich die Datei geändert hat – ein anderer
-    /// Prozess kann zugestimmt oder widerrufen haben. Ist sie nicht lesbar, gilt bei der Prüfung keine Zustimmung (nichts wird gesendet);
-    /// Zustimmen und Widerrufen werfen dann eine IOException, ebenso wenn nicht gespeichert werden kann – nie gilt etwas nur scheinbar.
-    /// Liest und schreibt Dateien: nicht auf dem UI-Thread.
+    /// <see cref="ConsentFile"/> (über den <see cref="SettingsStore"/>), gemeinsam für alle Prozesse eines Einstellungsorts (Infobereich und
+    /// Fenster):
+    /// <list type="bullet">
+    /// <item>Jede Prüfung liest die Datei neu ein – immer, nicht nur bei geänderter Änderungszeit oder Größe: ein anderer Prozess kann zugestimmt
+    /// oder widerrufen haben, auch hin und zurück in derselben Sekunde (A-B-A). Neu ausgewertet wird, wenn sich der Inhalt geändert hat.</item>
+    /// <item>Zustimmen und Widerrufen lesen den Stand, ändern ihn und ersetzen die Datei atomar – alles unter der Sperre
+    /// &lt;Datei&gt;.lock (<see cref="FileLock"/>, bis 2 s); so geht keine Änderung eines anderen Prozesses verloren. Auch die Prüfung liest unter
+    /// der Sperre (ein offener Leser verhinderte sonst das Ersetzen). Ohne <see cref="SettingsPlace.CanSave"/> wird nie gesperrt: dort schreibt
+    /// niemand.</item>
+    /// </list>
+    /// Ist die Datei nicht lesbar oder die Sperre nicht zu bekommen, gilt bei der Prüfung keine Zustimmung (nichts wird gesendet); Zustimmen und
+    /// Widerrufen werfen dann eine IOException, ebenso wenn nicht gespeichert werden kann – nie gilt etwas nur scheinbar. Liest und schreibt
+    /// Dateien: nicht auf dem UI-Thread.
     /// </summary>
     public sealed class KiGate
     {
         public const string ConsentFile = @"ki-consent.json";
+
+        static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
         /// <summary>
         /// Grund, aus dem ein Lauf ohne Fenster nichts sendet, solange die Verbrauchsdatei des Monats beschädigt ist und ein Monatslimit gilt
@@ -135,7 +146,8 @@ namespace Aitri
         /// (<see cref="KiProviderConfig.TargetKey"/> des Anbieters mit dieser Id; gibt es ihn nicht, ein leeres Ziel – die Zustimmung gilt dann
         /// nie); ein mitgegebenes Ziel zählt nicht. Eine frühere Zustimmung für dieselbe Funktion, denselben Anbieter und denselben Auftrag wird
         /// ersetzt – bei gleichem Ziel um die neuen Datenarten erweitert (zugestimmt ist beides), bei anderem nicht (sie galt einem anderen
-        /// Ziel). Datei nicht lesbar oder Speichern nicht möglich → IOException, nichts geändert.
+        /// Ziel). Gelesen, geändert und geschrieben wird unter der Sperre der Datei – Zustimmungen anderer Prozesse bleiben erhalten. Datei nicht
+        /// lesbar, Sperre nicht erhalten oder Speichern nicht möglich → IOException, nichts geändert.
         /// </summary>
         public void Confirm(KiConsent c)
         {
@@ -147,28 +159,56 @@ namespace Aitri
             string target = s.Providers?.Find(x => x != null && string.Equals(x.Id, id, StringComparison.Ordinal))?.TargetKey() ?? "";
             lock (_sync)
             {
-                List<KiConsent> list = LoadForChange();
-                KiData sends = c.Sends;
-                foreach (KiConsent old in list.Where(x => Same(x, c.Feature, id, job) && target.Length > 0 && string.Equals(x.Target, target, StringComparison.Ordinal)))
-                    sends |= old.Sends;
-                Save(list.Where(x => !Same(x, c.Feature, id, job)).Append(c with { Sends = sends, JobId = job, Target = target }).ToList());
+                using (WriteLock())
+                {
+                    List<KiConsent> list = LoadForChange();
+                    KiData sends = c.Sends;
+                    foreach (KiConsent old in list.Where(x => Same(x, c.Feature, id, job) && target.Length > 0 && string.Equals(x.Target, target, StringComparison.Ordinal)))
+                        sends |= old.Sends;
+                    Save(list.Where(x => !Same(x, c.Feature, id, job)).Append(c with { Sends = sends, JobId = job, Target = target }).ToList());
+                }
             }
         }
 
         /// <summary>
         /// Nimmt die Zustimmungen dieser Funktion zurück (bei allen Anbietern): ohne Auftrag die für das Fenster, sonst die dieses Auftrags.
-        /// Datei nicht lesbar oder Speichern nicht möglich → IOException, nichts geändert.
+        /// Unter der Sperre der Datei wie <see cref="Confirm"/>. Datei nicht lesbar, Sperre nicht erhalten oder Speichern nicht möglich →
+        /// IOException, nichts geändert.
         /// </summary>
         public void Revoke(KiFeature f, string? jobId)
         {
             jobId = Norm(jobId);
             lock (_sync)
             {
-                List<KiConsent> list = LoadForChange();
-                List<KiConsent> rest = list.Where(x => !(x.Feature == f && x.JobId == jobId)).ToList();
-                if (rest.Count != list.Count) Save(rest);
+                using (WriteLock())
+                {
+                    List<KiConsent> list = LoadForChange();
+                    List<KiConsent> rest = list.Where(x => !(x.Feature == f && x.JobId == jobId)).ToList();
+                    if (rest.Count != list.Count) Save(rest);
+                }
             }
         }
+
+        /// <summary>
+        /// Unter _sync, vor dem Ändern: die Sperre der Datei (wartet bis 2 s). Ohne <see cref="SettingsPlace.CanSave"/>, ohne Ordner oder ohne
+        /// Sperre → IOException (nichts geändert).
+        /// </summary>
+        IDisposable WriteLock()
+        {
+            if (!_store.Place.CanSave) throw NotSaved(null);
+            try
+            {
+                Directory.CreateDirectory(_store.Place.Dir);
+                return FileLock.Acquire(FilePath, LockTimeout);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw NotSaved(e); }
+        }
+
+        /// <summary>
+        /// Unter _sync, zum Prüfen: die Sperre der Datei, wenn es sie gibt und gespeichert werden darf (sonst schreibt niemand: null). Nicht
+        /// erhalten → IOException.
+        /// </summary>
+        IDisposable? ReadLock() => _store.Place.CanSave && File.Exists(FilePath) ? FileLock.Acquire(FilePath, LockTimeout) : null;
 
         static string? Norm(string? jobId) => string.IsNullOrEmpty(jobId) ? null : jobId;
 
@@ -181,21 +221,28 @@ namespace Aitri
                 && c.Target.Length > 0 && string.Equals(c.Target, target, StringComparison.Ordinal) && (c.Sends & sends) == sends;
 
         /// <summary>
-        /// Unter _sync, zum Prüfen: die Zustimmungen aus der Datei (nicht lesbar → keine). Neu geladen wird nur, wenn sich der Inhalt geändert hat:
-        /// eine kaputte Datei wird so einmal gesichert, nicht bei jeder Prüfung wieder.
+        /// Unter _sync, zum Prüfen: die Zustimmungen aus der Datei, bei jeder Prüfung neu gelesen (unter der Sperre der Datei); nicht lesbar oder
+        /// Sperre nicht erhalten → keine. Neu ausgewertet wird nur, wenn sich der Inhalt geändert hat – verglichen wird der ganze Text, nicht
+        /// Änderungszeit oder Größe (A-B-A); eine kaputte Datei wird so einmal gesichert, nicht bei jeder Prüfung wieder.
         /// </summary>
         List<KiConsent> Current()
         {
-            string? text;
-            try { text = ReadText(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { text = null; }
-            return FromText(text);
+            IDisposable? held;
+            try { held = ReadLock(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }   // ein anderer Prozess schreibt zu lange: nichts senden
+            using (held)
+            {
+                string? text;
+                try { text = ReadText(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { text = null; }
+                return FromText(text);
+            }
         }
 
         /// <summary>
-        /// Unter _sync, vor dem Ändern: der aktuelle Stand aus der Datei. Kann nicht gespeichert werden, ist die Datei vorhanden, aber nicht lesbar
-        /// (gesperrt, kein Zugriff – nicht so tun, als wäre sie leer), oder würde der SettingsStore sie nicht überschreiben (kaputt und nicht zu
-        /// sichern) → IOException.
+        /// Unter _sync und der Sperre der Datei, vor dem Ändern: der aktuelle Stand aus der Datei, frisch gelesen. Kann nicht gespeichert werden,
+        /// ist die Datei vorhanden, aber nicht lesbar (gesperrt, kein Zugriff – nicht so tun, als wäre sie leer), oder würde der SettingsStore sie
+        /// nicht überschreiben (kaputt und nicht zu sichern) → IOException.
         /// </summary>
         List<KiConsent> LoadForChange()
         {
@@ -227,7 +274,10 @@ namespace Aitri
                 .Select(c => c with { JobId = Norm(c.JobId), Target = c.Target ?? "" })   // Zeilen aus Stand 2 ohne Ziel: gelten für keines
                 .ToList();
 
-        /// <summary>Unter _sync, nach <see cref="LoadForChange"/>: schreibt; erst danach gilt der neue Stand.</summary>
+        /// <summary>
+        /// Unter _sync und der Sperre der Datei, nach <see cref="LoadForChange"/>: ersetzt die Datei atomar (<see cref="SettingsStore.Save{T}"/>:
+        /// „.tmp“ schreiben, dann darüber verschieben); erst danach gilt der neue Stand.
+        /// </summary>
         void Save(List<KiConsent> list)
         {
             if (_store.Unreadable.Contains(ConsentFile)) throw NotSaved(null);   // SettingsStore.Save übersähe die Datei still

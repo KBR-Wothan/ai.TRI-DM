@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -247,6 +250,96 @@ namespace Aitri.Core.Tests
             // wieder lesbar: Widerrufen wirkt und ist gespeichert
             g.Revoke(KiFeature.Pattern, "job-a");
             Assert.Equal(KiGateResult.Denied, Gate(s).Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+        }
+
+        // ---- über Prozesse: zwei Wächter auf demselben Einstellungsort stehen für Infobereich- und Fensterprozess ----
+
+        /// <summary>Der Fensterprozess stimmt zu bzw. widerruft: der Infobereich-Prozess sieht es bei der nächsten Prüfung, ohne Neustart.</summary>
+        [Fact]
+        public void Consent_ConfirmedInOtherProcess_SeenWithoutRestart()
+        {
+            KiGate window = Gate(Settings()), tray = Gate(Settings());
+            Assert.Equal(KiGateResult.Denied, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.NeedsConsent, tray.Check(KiFeature.Pattern, KiData.Names, true, null));
+
+            window.Confirm(Consent(KiData.Names, job: "job-a"));
+            window.Confirm(Consent(KiData.Names));
+            Assert.Equal(KiGateResult.Allowed, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.Allowed, tray.Check(KiFeature.Pattern, KiData.Names, true, null));
+
+            window.Revoke(KiFeature.Pattern, "job-a");
+            Assert.Equal(KiGateResult.Denied, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.Allowed, tray.Check(KiFeature.Pattern, KiData.Names, true, null));
+
+            // und umgekehrt: was der Infobereich-Prozess speichert, gilt im Fenster
+            tray.Confirm(Consent(KiData.Content, job: "job-b"));
+            Assert.Equal(KiGateResult.Allowed, window.Check(KiFeature.Pattern, KiData.Content, false, "job-b"));
+            Assert.Equal(KiGateResult.Allowed, window.Check(KiFeature.Pattern, KiData.Names, true, null));
+        }
+
+        /// <summary>
+        /// Zwei Prozesse stimmen gleichzeitig zu (je 25 Aufträge): keine Zustimmung geht verloren, keiner bekommt einen Fehler – Lesen, Ändern und
+        /// Schreiben geschehen unter der Sperre der Datei, geschrieben wird atomar.
+        /// </summary>
+        [Fact]
+        public async Task Consent_TwoProcessesConfirm_NoneLost()
+        {
+            const int each = 25;
+            KiGate a = Gate(Settings()), b = Gate(Settings());
+            using var start = new Barrier(2);
+            var errors = new ConcurrentQueue<Exception>();
+            void ConfirmAll(KiGate g, string prefix)
+            {
+                start.SignalAndWait(TimeSpan.FromSeconds(10));
+                for (int i = 0; i < each; i++)
+                {
+                    try { g.Confirm(Consent(KiData.Names, job: prefix + i)); }
+                    catch (Exception e) { errors.Enqueue(e); }
+                }
+            }
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            await Task.WhenAll(Task.Run(() => ConfirmAll(a, "a-"), ct), Task.Run(() => ConfirmAll(b, "b-"), ct));
+
+            Assert.Empty(errors);
+            KiGate fresh = Gate(Settings());
+            for (int i = 0; i < each; i++)
+            {
+                Assert.Equal(KiGateResult.Allowed, fresh.Check(KiFeature.Pattern, KiData.Names, false, "a-" + i));
+                Assert.Equal(KiGateResult.Allowed, fresh.Check(KiFeature.Pattern, KiData.Names, false, "b-" + i));
+            }
+            Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+        }
+
+        /// <summary>
+        /// A-B-A: Ein anderer Prozess widerruft und stimmt in derselben Sekunde neu zu, die Datei hat danach dieselbe Größe und Änderungszeit
+        /// wie vorher. Ein Vergleich über Zeit oder Größe sähe keinen der Wechsel; das Tor liest die Datei vor jeder Prüfung neu.
+        /// </summary>
+        [Fact]
+        public void Consent_RevokedAndReconfirmedWithinSameSecond_Seen()
+        {
+            KiGate window = Gate(Settings()), tray = Gate(Settings());
+            string file = Path.Combine(_dir, KiGate.ConsentFile);
+            var when = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+            window.Confirm(new KiConsent(KiFeature.Pattern, "claude", KiData.Names, when, "job-a"));
+            File.SetLastWriteTimeUtc(file, when);
+            long size = new FileInfo(file).Length;
+            Assert.Equal(KiGateResult.Allowed, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+
+            // A → B: job-a widerrufen, dafür job-b (gleich lang) – gleiche Größe, gleiche Änderungszeit
+            window.Revoke(KiFeature.Pattern, "job-a");
+            window.Confirm(new KiConsent(KiFeature.Pattern, "claude", KiData.Names, when, "job-b"));
+            File.SetLastWriteTimeUtc(file, when);
+            Assert.Equal(size, new FileInfo(file).Length);
+            Assert.Equal(KiGateResult.Denied, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.Allowed, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-b"));
+
+            // B → A: wieder wie zuerst, in derselben Sekunde
+            window.Revoke(KiFeature.Pattern, "job-b");
+            window.Confirm(new KiConsent(KiFeature.Pattern, "claude", KiData.Names, when, "job-a"));
+            File.SetLastWriteTimeUtc(file, when);
+            Assert.Equal(size, new FileInfo(file).Length);
+            Assert.Equal(KiGateResult.Allowed, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-a"));
+            Assert.Equal(KiGateResult.Denied, tray.Check(KiFeature.Pattern, KiData.Names, false, "job-b"));
         }
     }
 }

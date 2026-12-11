@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Aitri.Testing
+{
+    /// <summary>
+    /// Ausführung eines Jobs für Tests (Art „belegeingang“, arbeitet nichts ab): zeichnet jeden Lauf auf, zählt gleichzeitige Läufe und liefert
+    /// <see cref="Result"/>. Mit <see cref="Hold"/> wartet jeder Lauf, bis <see cref="Release"/> ihn freigibt (oder er abgebrochen wird).
+    /// Gemeinsam für die Kerntests und die Tests der Oberfläche.
+    /// </summary>
+    public sealed class FakeJobRunner : IJobRunner
+    {
+        readonly object _sync = new();
+        readonly List<(string Job, RunReason Reason)> _calls = new();
+        readonly SemaphoreSlim _release = new(0);
+        int _running, _maxParallel;
+
+        public string Kind => @"belegeingang";
+
+        /// <summary>Jeder Lauf wartet auf <see cref="Release"/>.</summary>
+        public bool Hold { get; set; }
+
+        /// <summary>Wird im Lauf aufgerufen (z. B. Zustand schreiben wie der echte Lauf).</summary>
+        public Action<JobDefinition>? OnRun { get; set; }
+
+        /// <summary>Das Ergebnis eines Laufs; ohne: Done mit kleinen Zahlen und „Testlauf: &lt;Job&gt;“.</summary>
+        public Func<JobDefinition, RunReason, RunResult>? Result { get; set; }
+
+        /// <summary>Alle Läufe in ihrer Reihenfolge: Name des Jobs, Auslöser.</summary>
+        public IReadOnlyList<(string Job, RunReason Reason)> Calls { get { lock (_sync) return _calls.ToArray(); } }
+
+        /// <summary>Höchstzahl gleichzeitiger Läufe bisher.</summary>
+        public int MaxParallel { get { lock (_sync) return _maxParallel; } }
+
+        public async Task<RunResult> RunAsync(JobDefinition job, RunReason reason, CancellationToken ct)
+        {
+            lock (_sync)
+            {
+                _calls.Add((job.Name, reason));
+                _running++;
+                _maxParallel = Math.Max(_maxParallel, _running);
+            }
+            try
+            {
+                if (Hold) await _release.WaitAsync(ct).ConfigureAwait(false);
+                else await Task.Yield();
+                OnRun?.Invoke(job);
+                return Result?.Invoke(job, reason)
+                    ?? new RunResult(RunOutcome.Done, 1, 2, 0, 0, 0, 10, 20, 0.01m, "Testlauf: " + job.Name, null);
+            }
+            finally
+            {
+                lock (_sync) _running--;
+            }
+        }
+
+        /// <summary>Gibt <paramref name="n"/> wartende (oder künftige) Läufe frei.</summary>
+        public void Release(int n = 1) => _release.Release(n);
+
+        /// <summary>Wartet (höchstens 10 s), bis insgesamt <paramref name="count"/> Läufe begonnen haben.</summary>
+        public async Task WaitForCallsAsync(int count)
+        {
+            var sw = Stopwatch.StartNew();
+            while (Calls.Count < count)
+            {
+                if (sw.Elapsed > TimeSpan.FromSeconds(10)) throw new TimeoutException("Läufe begonnen: " + Calls.Count + " statt " + count);
+                await Task.Delay(5).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Wartet (höchstens 10 s), bis die Bedingung gilt.</summary>
+        public static async Task Until(Func<bool> done)
+        {
+            var sw = Stopwatch.StartNew();
+            while (!done())
+            {
+                if (sw.Elapsed > TimeSpan.FromSeconds(10)) throw new TimeoutException("Bedingung nicht erreicht");
+                await Task.Delay(5).ConfigureAwait(false);
+            }
+        }
+    }
+}

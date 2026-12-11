@@ -305,7 +305,10 @@ namespace Aitri.Core.Tests
             Assert.DoesNotContain("sk-", json);
             Assert.DoesNotContain("key", json, StringComparison.OrdinalIgnoreCase);   // auch kein Feld dafür
             Assert.DoesNotContain(Key, File.ReadAllText(Path.Combine(_dir, KiGate.ConsentFile)));
-            Assert.Equal(new[] { KiSettings.FileName, KiGate.ConsentFile }.OrderBy(n => n), Directory.GetFiles(_dir).Select(Path.GetFileName).OrderBy(n => n));
+            // dazu nur die (leere) Sperrdatei der Zustimmungen, die Prozesse gemeinsam benutzen
+            string consentLock = KiGate.ConsentFile + ".lock";
+            Assert.Equal(new[] { KiSettings.FileName, KiGate.ConsentFile, consentLock }.OrderBy(n => n), Directory.GetFiles(_dir).Select(Path.GetFileName).OrderBy(n => n));
+            Assert.Equal(0, new FileInfo(Path.Combine(_dir, consentLock)).Length);
 
             var back = Store().Load<KiSettings>(KiSettings.FileName);
             Assert.Equal(s.Providers.Select(p => (p.Id, p.Name, p.Kind, p.BaseUrl, p.IsLocal, p.DefaultModel)),

@@ -1077,3 +1077,23 @@
 1443	no longer automatic
 1444	The AI gave no usable proposal three times – please name it by hand or use ‘Propose again’.
 1445	Handled in the proposal list in the meantime – nothing sent.
+1446	The jobs could not be read: {0}
+1447	There is no job “{0}”.
+1448	Run by the notification area process.
+1449	Log: {0}
+1450	Usage: ai.TRI.exe --job \"<job name>\"
+1451	Another process already accepts runs for this settings folder.
+1452	Request too long (at most {0} bytes).
+1453	Request is not valid UTF-8.
+1454	Request is not JSON.
+1455	Request without a command.
+1456	Request without a job.
+1457	Request without a valid trigger.
+1458	“wait” must be true or false.
+1459	Unknown command.
+1460	The notification area declined the run: {0}
+1461	Handed over to the notification area – the run follows there.
+1462	The connection to the notification area broke off – result unknown, see the job's log.
+1463	Run cancelled.
+1464	There is no way to run the job “{0}” here.
+1465	{0}: run
