@@ -1854,3 +1854,4 @@
 1901	„Jedes Mal fragen“: keine Anfrage an die KI
 1902	Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.
 1903	Die Kennung („Id“) fehlt oder ist ungültig.
+1904	Im Arbeitsordner liegt eine Verknüpfung statt einer Datei – nicht gelesen: {0}

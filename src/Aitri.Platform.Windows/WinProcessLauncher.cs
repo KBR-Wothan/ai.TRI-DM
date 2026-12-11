@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
@@ -28,7 +29,8 @@ namespace Aitri.Platform.Windows
     /// ohne Abschottung. Das Netz lässt sich so nicht sperren (README).
     /// </para>
     /// Ein- und Ausgabe sind anonyme Leitungen; vererbt werden nur genau diese Griffe (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), die Fehlerausgabe
-    /// geht nach NUL. Umgebung: wie die von ai.TRI, dazu <c>DOTNET_EnableDiagnostics=0</c> und mit Arbeitsordner TEMP/TMP dorthin.
+    /// geht nach NUL. Umgebung: abgeschottet nur eine kleine, feste Auswahl (Systemordner, Programmordner, .NET – keine Variablen, in denen
+    /// Geheimes stehen kann), sonst die von ai.TRI; dazu <c>DOTNET_EnableDiagnostics=0</c> und mit Arbeitsordner TEMP/TMP dorthin.
     /// </summary>
     [SupportedOSPlatform("windows")]
     public sealed class WinProcessLauncher : IProcessLauncher
@@ -205,7 +207,7 @@ namespace Aitri.Platform.Windows
             if (string.IsNullOrEmpty(dir)) dir = null;
             uint flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_DEFAULT_ERROR_MODE
                 | (token != null ? BELOW_NORMAL_PRIORITY_CLASS : 0);
-            IntPtr environment = Marshal.StringToHGlobalUni(EnvironmentBlock(limits.WorkDir));
+            IntPtr environment = Marshal.StringToHGlobalUni(EnvironmentBlock(limits.WorkDir, minimal: token != null));
             IntPtr attributes = IntPtr.Zero, handles = IntPtr.Zero;
             bool attributesReady = false;
             try
@@ -260,11 +262,31 @@ namespace Aitri.Platform.Windows
             }
         }
 
-        /// <summary>Umgebung des Kindprozesses: die von ai.TRI, dazu DOTNET_EnableDiagnostics=0, mit Arbeitsordner TEMP und TMP dorthin.</summary>
-        internal static string EnvironmentBlock(string? workDir)
+        /// <summary>
+        /// Was ein abgeschotteter Hilfsprozess aus der Umgebung von ai.TRI bekommt (Minor 10): Systemordner, Prozessor, die Programmordner und
+        /// wo .NET liegt – sonst nichts. Eine Variable, in der Geheimes steht (ein Schlüssel, ein Kennwort), sähe ein übernommener Hilfsprozess
+        /// sonst und könnte sie über das Netz schicken (das Netz sperrt die Abschottung nicht).
+        /// </summary>
+        static readonly string[] SandboxVariables =
+        [
+            @"SystemRoot", @"windir", @"SystemDrive", @"ComSpec", @"PATHEXT", @"OS", @"NUMBER_OF_PROCESSORS", @"PROCESSOR_ARCHITECTURE",
+            @"PROCESSOR_IDENTIFIER", @"PROCESSOR_LEVEL", @"PROCESSOR_REVISION", @"ProgramFiles", @"ProgramFiles(x86)", @"ProgramW6432",
+            @"CommonProgramFiles", @"CommonProgramFiles(x86)", @"CommonProgramW6432", @"ProgramData", @"ALLUSERSPROFILE",
+            @"DOTNET_ROOT", @"DOTNET_ROOT(x86)", @"DOTNET_ROOT_X64", @"DOTNET_ROOT_X86", @"DOTNET_ROOT_ARM64", @"TEMP", @"TMP",
+        ];
+
+        /// <summary>
+        /// Umgebung des Kindprozesses: abgeschottet (<paramref name="minimal"/>) nur <see cref="SandboxVariables"/>, sonst die von ai.TRI; dazu
+        /// DOTNET_EnableDiagnostics=0, mit Arbeitsordner TEMP und TMP dorthin.
+        /// </summary>
+        internal static string EnvironmentBlock(string? workDir, bool minimal)
         {
             var vars = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (DictionaryEntry e in Environment.GetEnvironmentVariables()) vars[(string)e.Key] = e.Value as string ?? "";
+            foreach (DictionaryEntry e in Environment.GetEnvironmentVariables())
+            {
+                string key = (string)e.Key;
+                if (!minimal || SandboxVariables.Contains(key, StringComparer.OrdinalIgnoreCase)) vars[key] = e.Value as string ?? "";
+            }
             vars[@"DOTNET_EnableDiagnostics"] = @"0";
             if (workDir != null)
             {
