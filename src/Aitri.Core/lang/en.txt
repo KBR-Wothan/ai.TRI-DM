@@ -903,3 +903,59 @@
 1263	Text recognition cannot read the program folder: the path contains characters that Tesseract cannot handle. Please move ai.TRI to a folder with a simple name.
 1264	The work folder for helper programs cannot be set up: {0}
 1268	isolation not possible ({0})
+1269	The job has no input folder.
+1270	not read
+1271	The input folder is also set as the transfer, error or originals folder.
+1272	not readable
+1273	The file changed during the waiting time (still being written).
+1274	The file is still in use (still being written).
+1275	Text recognition failed: {0}
+1276	failed
+1277	{0} (attempt {1} of {2}; the file stays in the input folder)
+1278	to the transfer folder
+1279	resumed
+1280	An earlier run was aborted before the original was cleared away.
+1281	to the Recycle Bin
+1282	The original could not be moved to the Recycle Bin ({0}) and is in {1}.
+1283	No Recycle Bin: the original is in {0}.
+1284	kept
+1285	to the error folder
+1286	reason not written
+1287	Reason: {0}
+1288	Time: {0}
+1289	Job: {0}
+1290	not a PDF
+1291	damaged: {0}
+1292	damaged
+1293	password-protected
+1294	contains active content: {0}
+1295	contains active content
+1296	too large for the receipt inbox
+1297	already processed on {0} as {1}
+1298	note removed
+1299	An earlier run was aborted; the scan is neither in the input folder nor in the transfer folder.
+1300	not completed
+1301	not moved to the Recycle Bin
+1302	older than {0} days
+1303	queued
+1304	No Recycle Bin: will be deleted only after confirmation in the window.
+1305	not queued
+1306	new in the transfer folder
+1307	content changed
+1308	entry removed
+1309	The file is no longer in the transfer folder.
+1310	previous folder empty – dropped
+1311	Path is too short
+1312	The copy does not match the original.
+1313	{0} is not a folder.
+1314	created
+1315	Input
+1316	Check
+1317	Text recognition
+1318	Transfer
+1319	Original
+1320	Originals
+1321	Reconciliation
+1322	File
+1323	waiting
+1324	The damaged file {0} could not be backed up.

@@ -33,6 +33,9 @@ namespace Aitri.Core.Tests
             lock (_sync) _utcNow += t;
         }
 
+        /// <summary>Wird bei jedem <see cref="Delay"/> nach dem Vorstellen der Uhr aufgerufen – was während der Wartezeit geschieht.</summary>
+        public Action<TimeSpan>? OnDelay { get; set; }
+
         public Task Delay(TimeSpan t, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -41,6 +44,7 @@ namespace Aitri.Core.Tests
                 Delays.Add(t);
                 _utcNow += t;
             }
+            OnDelay?.Invoke(t);
             return Task.CompletedTask;
         }
     }
