@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 
 namespace Aitri.Views
@@ -22,11 +24,17 @@ namespace Aitri.Views
         bool _panelActive;
         int _menuTab = -1;          // Rechtsklick auf diesen Tab gedrückt: das Menü öffnet beim Loslassen
         MouseButton _menuButton;
+        long _closedAt = -1_000_000;   // Zeitpunkt (Environment.TickCount64) des letzten Schließens per ×
 
         public TabStrip()
         {
             InitializeComponent();
-            NewTabButton.Click += (_, _) => NewTabRequested?.Invoke();
+            NewTabButton.Click += (_, _) =>
+            {
+                // ein Doppelklick auf das × des letzten Tabs: der zweite Klick träfe das nachgerückte "+" und legte einen Tab an
+                if (Environment.TickCount64 - _closedAt < Dialogs.Overlay.PromptInputGuard.TotalMilliseconds) return;
+                NewTabRequested?.Invoke();
+            };
         }
 
         /// <summary>Klick auf einen Tab (Index).</summary>
@@ -46,7 +54,10 @@ namespace Aitri.Views
         /// <summary>Die Tab-Felder (für Tests).</summary>
         internal IReadOnlyList<Border> Items => _items;
 
-        internal string TitleOf(int i) => (_items[i].Child as TextBlock)?.Text ?? "";
+        internal string TitleOf(int i) => (_items[i].Child as StackPanel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text ?? "";
+
+        /// <summary>Quelle der geltenden Tasten (für den Hinweis des ×); ohne Quelle zeigt er nur den Namen.</summary>
+        public Func<string, string?>? KeyOf { get; set; }
 
         /// <summary>Zeigt die Tabs der Seite; <paramref name="panelActive"/>: der aktive Tab bekommt die Akzentfarbe.</summary>
         public void Show(PanelSide side, bool panelActive)
@@ -72,11 +83,11 @@ namespace Aitri.Views
             for (int i = 0; i < side.Tabs.Count; i++)
             {
                 string path = side.Tabs[i].Path;
-                var item = new Border
-                {
-                    Child = new TextBlock { Text = Title(path), VerticalAlignment = VerticalAlignment.Center },
-                    Tag = i,
-                };
+                var content = new StackPanel { Orientation = Orientation.Horizontal };
+                content.Children.Add(new TextBlock { Text = Title(path), VerticalAlignment = VerticalAlignment.Center });
+                var item = new Border { Child = content, Tag = i };
+                // × nur, wenn es etwas zu schließen gibt: der letzte Tab bleibt immer
+                if (side.Tabs.Count > 1) content.Children.Add(NewCloseButton(item));
                 item.Classes.Add(TabClass);
                 item.Classes.Set(ActiveClass, i == side.ActiveIndex);
                 item.Classes.Set(PanelActiveClass, _panelActive);
@@ -86,6 +97,43 @@ namespace Aitri.Views
                 ItemsHost.Children.Insert(i, item);
                 _items.Add(item);
             }
+        }
+
+        /// <summary>Das × am rechten Rand eines Tabs: schließt genau diesen Tab (derselbe Weg wie die mittlere Maustaste), wählt ihn nicht vorher aus.</summary>
+        Button NewCloseButton(Border item)
+        {
+            var close = new Button
+            {
+                Content = "×",
+                Width = 14,
+                Height = 14,
+                Focusable = false,
+                IsTabStop = false,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            close.Classes.Add(@"close");
+            RefreshCloseTip(close);
+            Avalonia.Automation.AutomationProperties.SetName(close, CloseName);
+            // zweiter Klick eines Doppelklicks: der Tab darunter ist nachgerückt, er wird nicht gleich mitgeschlossen
+            bool secondClick = false;
+            close.AddHandler(PointerPressedEvent, (_, e) => secondClick = e.ClickCount >= 2, RoutingStrategies.Tunnel, handledEventsToo: true);
+            close.Click += (_, _) =>
+            {
+                if (secondClick || item.Tag is not int index) return;
+                _closedAt = Environment.TickCount64;
+                TabCloseRequested?.Invoke(index);
+            };
+            // die Taste kann umbelegt worden sein: der Hinweis folgt ihr, sobald die Maus über den Tab fährt
+            item.PointerEntered += (_, _) => RefreshCloseTip(close);
+            return close;
+        }
+
+        static string CloseName => L.T("Tab schließen");
+
+        void RefreshCloseTip(Button close)
+        {
+            string? key = KeyOf?.Invoke("tab.close");
+            ToolTip.SetTip(close, string.IsNullOrEmpty(key) ? CloseName : CloseName + @" (" + key + @")");
         }
 
         static string Title(string path)
