@@ -59,6 +59,9 @@ namespace ToxArchiv
             // beanspruchte Quellordner (ohne Groß-/Kleinschreibung); null = ältere Datei ohne "quellen=": dann gelten
             // Ordner, die es am Ziel schon gibt, als beansprucht
             public HashSet<string> Sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Nur ohne Verwaltungsdatei: die Auflistung der Zielwurzel aus CheckOwner samt doppelter Namen, für Claim
+            public Dictionary<string, TargetEntry> Root;
+            public List<string> RootDuplicates;
         }
 
         /// <summary>Führt den Lauf aus, nachdem BackupRunner Quellnamen (R26) und Ziel geprüft (Check) und die Sperren
@@ -335,7 +338,20 @@ namespace ToxArchiv
                 else m.Sources = null;
                 return m;
             }
-            return new Marker();
+            // Noch keine Verwaltungsdatei: Der Ordner ist für diesen Auftrag neu. Liegt dort eine Sicherung mit Zeitreise ohne
+            // job.txt (ein Lauf der Stufe 1, der vor dem Schreiben der Bindung endete, oder eine von Hand entfernte job.txt),
+            // erkennt man sie an ihren Ordnern: _archivemanager, oder aktuell und versionen zusammen. Ein Spiegel dürfte sie
+            // sonst beanspruchen, und der ursprüngliche Auftrag scheiterte danach.
+            var root = d.List("", false);
+            TargetEntry e;
+            bool meta = root.TryGetValue(TargetLayout.Meta, out e) && e.IsDir;
+            bool cur = root.TryGetValue(TargetLayout.Current, out e) && e.IsDir;
+            bool ver = root.TryGetValue(TargetLayout.Versions, out e) && e.IsDir;
+            if (meta || cur && ver)
+                throw new BackupRunner.RunFailed(L.F("Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.",
+                    d.Fs.Display(meta ? TargetLayout.Meta : TargetLayout.Current)));
+            // Claim braucht dieselbe Auflistung gleich danach: mitgeben statt ein zweites Mal aufzulisten
+            return new Marker { Root = root, RootDuplicates = new List<string>(d.Fs.Duplicates) };
         }
 
         // R24 (schließt R23 ein): Bevor der Lauf zum ersten Mal in den Ordner einer Quelle schreibt, beansprucht er ihn in der
@@ -355,13 +371,21 @@ namespace ToxArchiv
                 if (src.Readable && !src.Unreadable.Contains("") && (m.Sources == null || !m.Sources.Contains(src.Name)))
                     todo.Add(src.Name);
             if (todo.Count == 0) return;
-            var root = d.List("", false);
+            // Auflistung der Zielwurzel: die aus CheckOwner (Ordner ohne Verwaltungsdatei, einmal verwendbar), sonst eine neue
+            var root = m.Root;
+            List<string> dups = m.RootDuplicates;
+            m.Root = null; m.RootDuplicates = null;
+            if (root == null)
+            {
+                root = d.List("", false);
+                dups = new List<string>(d.Fs.Duplicates);
+            }
             // I2: Liefert die Auflistung einen Namen mehrfach (Google Drive: auch nur in der Schreibweise verschieden), gilt nur
             // der erste Eintrag – wäre das ein leerer Ordner, gälte der Name als frei, und rclone gliche danach in den anderen,
             // fremden ab. Ein solcher Name ist deshalb belegt (vor jedem weiteren Aufruf festhalten: der überschreibt Duplicates).
             var twice = new List<string>();
             foreach (var q in todo)
-                foreach (var dup in d.Fs.Duplicates)
+                foreach (var dup in dups)
                     if (string.Equals(dup, q, StringComparison.OrdinalIgnoreCase)) { twice.Add(q); break; }
             if (twice.Count > 0)
                 throw new BackupRunner.RunFailed(L.F("Im Zielordner gibt es mehrere Ordner mit dem Namen einer Quelle, nur in der Schreibweise verschieden: {0} – bitte sie zusammenführen oder einen anderen Zielordner wählen.", string.Join(", ", twice)));

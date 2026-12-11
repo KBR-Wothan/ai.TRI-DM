@@ -993,6 +993,42 @@ namespace ToxArchiv.Tests
             }
         }
 
+        // Zeitreise-Ordner ohne job.txt (ein Lauf der Stufe 1, der vor dem Schreiben der Bindung endete, oder eine von Hand
+        // entfernte job.txt): Ein Spiegel darf ihn nicht beanspruchen – erkannt an _archivemanager bzw. aktuell + versionen.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TimeTravelFolderWithoutJobTxt_MirrorFails_ChangesNothing(bool meta)
+        {
+            Src("a.txt", "eins", M1);
+            Directory.CreateDirectory(Ziel(@"aktuell\Andere"));
+            File.WriteAllText(Ziel(@"aktuell\Andere\x.txt"), "andere");
+            Directory.CreateDirectory(Ziel(meta ? @"_archivemanager\staende" : "versionen"));
+            string name = meta ? "_archivemanager" : "aktuell";
+            string shown = remote ? "/ziel/" + name : Ziel(name);
+            var ziel = Bytes(zielDir);
+
+            var r = Run(Job(), 1);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(new[] { L.F("Im Zielordner liegt eine Sicherung mit Zeitreise ({0}) – bitte einen eigenen Zielordner wählen.", shown) }, r.Errors.ToArray());
+            Assert.True(string.IsNullOrEmpty(r.Stamp));
+            Assert.Equal(ziel, Bytes(zielDir));
+            Assert.False(File.Exists(Marker));
+        }
+
+        // Ein Ordner „aktuell“ allein ist keine Sicherung mit Zeitreise: Der Spiegel läuft (den fremden Ordner fasst er nie an)
+        [Fact]
+        public void FolderNamedAktuellAlone_MirrorRuns()
+        {
+            Src("a.txt", "eins", M1);
+            Directory.CreateDirectory(Ziel("aktuell"));
+            File.WriteAllText(Ziel(@"aktuell\fremd.txt"), "fremd");
+            AssertOk(Run(Job(), 1));
+            Assert.True(File.Exists(Marker));
+            Assert.Equal("fremd", File.ReadAllText(Ziel(@"aktuell\fremd.txt")));
+            Assert.Equal("eins", File.ReadAllText(Ziel(@"Docs\a.txt")));
+        }
+
         // R25: ein Spiegel-Ordner ist für eine Sicherung mit Zeitreise tabu (auch nur die .tmp der Verwaltungsdatei)
         [Fact]
         public void MirrorBinding_TimeTravelFails_ChangesNothing()
