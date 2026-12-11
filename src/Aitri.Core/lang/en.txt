@@ -966,8 +966,6 @@
 1331	the previous error folder
 1332	the originals folder
 1333	the previous originals folder
-1334	The folders of the job contradict each other: {0} and {1} are the same folder ({2}). The run has not touched anything.
-1335	The folders of the job contradict each other: {0} ({1}) lies inside another folder of the job – {2} ({3}). The run has not touched anything.
 1336	retention times not saved
 1337	both copies kept
 1338	The source could not be deleted ({0}) or checked ({1}); the verified copy is in {2}.
@@ -1180,13 +1178,11 @@
 1549	_Back
 1550	Permission granted – it applies once saved.
 1551	Permission granted.
-1552	The permission could not be fully revoked: {0} – schedule and automatic filing are off in the window; please save.
 1553	Permission revoked: schedule, “check when ai.TRI opens” and automatic filing are off.
 1554	Schedule, “check when ai.TRI opens” and automatic filing are off – without permission the job does not run without a window.
 1555	Checking …
 1556	The job could not be checked: {0}
 1557	Move to the new folder “{0}” or leave in the previous one? Files left there are still processed by the job until the folder is empty.
-1558	An earlier folder is already noted there whose files are still being processed – these files can therefore only be moved to “{0}”.
 1559	Moved receipts are proposed anew.
 1560	_Move
 1561	_Leave there
@@ -1221,7 +1217,6 @@
 1590	No AI provider is set up for this job.
 1591	The permission could not be saved: {0}
 1592	Found in the archive: {0} spellings of senders in {1} groups. Similar spellings are grouped; the short form applies to all in the group. Nothing is renamed in the archive.
-1593	{0} ({1} files)
 1594	{0} senders added to the list.
 1595	{0} were already in it and stay as they are.
 1596	{0} skipped (not valid as a sender).
@@ -1311,7 +1306,7 @@
 1680	PDF at most (pages)
 1681	Examples for the AI (at most)
 1682	Sender list and what was learned
-1683	Sender list to use
+1683	Sender list from _job
 1684	Sen_der list …
 1685	_What was learned …
 1686	Cancel reading
@@ -1334,3 +1329,16 @@
 1703	_Apply
 1704	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
 1705	The files are moved to “{0}”; anything left behind (conflict, error, cancel) is still processed by the job in the previous folder until it is empty.
+1706	Because of ‘Ask every time’, schedule and automatic filing are off here – in the job file only once saved.
+1707	The consent is revoked, but the job file could not be changed ({0}).
+1708	Schedule and automatic filing are still on there – without consent the job still sends nothing without a window. Please save once the file is writable again.
+1709	The consent could not be revoked ({0}).
+1710	In the job file the permission is gone anyway – without a window the job sends nothing.
+1711	The permission could not be revoked: {0}; {1}
+1712	Schedule and automatic filing are off only in the window – please try again or save.
+1713	Leaving them there is not possible here: {0} The files can therefore only be moved to “{1}”.
+1714	all jobs of this provider
+1715	Permission could not be revoked: {0}
+1716	({0}) – their consent is gone anyway: without a window they send nothing until the permission is granted again in the job window.
+1717	The run has not touched anything.
+1718	An earlier folder is already noted for this role whose files are still being processed.

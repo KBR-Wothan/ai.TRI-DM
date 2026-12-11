@@ -64,6 +64,14 @@ namespace Aitri
 
         public string OriginalsPath() => OriginalsDir.Length > 0 ? OriginalsDir : Path.Combine(InputDir, OriginalsFolder);
 
+        /// <summary>Wie <see cref="JobDefinition.SwitchUnattendedOff"/>, dazu automatisches Ablegen aus (nur noch über die Vorschlagsliste).</summary>
+        public override bool SwitchUnattendedOff()
+        {
+            bool changed = Filing != FilingMode.ProposalList;
+            Filing = FilingMode.ProposalList;
+            return base.SwitchUnattendedOff() | changed;
+        }
+
         /// <summary>Tiefe Kopie über die Form der Job-Datei (das Job-Fenster bearbeitet eine Kopie; fehlende Werte wie beim Lesen auf die Vorgaben).</summary>
         public InboxJob Clone()
         {

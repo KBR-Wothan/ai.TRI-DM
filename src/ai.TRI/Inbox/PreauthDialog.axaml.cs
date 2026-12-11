@@ -71,7 +71,7 @@ namespace Aitri.Inbox
             string details = provider == null ? "" : InboxPrivacy.Describe(provider, (job.Naming ?? new NamingProfile()).MaxPages, job.SendPageImages);
             if (await OverlayWindow.ShowAsync(owner, new PreauthDialog(send, details, needs.Scheduled, needs.AutoChanges)) is not true) return null;
             DateTime now = DateTime.UtcNow;
-            var consent = new KiConsent(KiFeature.Inbox, needs.ProviderId, needs.Sends, now, job.Id.ToString("N"));
+            var consent = new KiConsent(KiFeature.Inbox, needs.ProviderId, needs.Sends, now, job.Id.ToString(@"N"));
             try
             {
                 await Task.Run(() => ki.Gate.Confirm(consent));

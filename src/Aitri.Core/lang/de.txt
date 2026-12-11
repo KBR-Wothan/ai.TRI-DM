@@ -1301,8 +1301,6 @@
 1331	der bisherige Fehlerordner
 1332	der Ordner der Originale
 1333	der bisherige Ordner der Originale
-1334	Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}). Der Lauf hat nichts angefasst.
-1335	Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}). Der Lauf hat nichts angefasst.
 1336	Liegezeiten nicht gespeichert
 1337	beide Exemplare bleiben
 1338	Die Quelle ließ sich nicht löschen ({0}) und nicht prüfen ({1}); die geprüfte Kopie liegt in {2}.
@@ -1515,13 +1513,11 @@
 1549	_Zurück
 1550	Erlaubnis erteilt – sie gilt mit dem Speichern.
 1551	Erlaubnis erteilt.
-1552	Die Erlaubnis ließ sich nicht ganz entziehen: {0} – Zeitplan und automatisches Ablegen sind im Fenster aus; bitte speichern.
 1553	Erlaubnis entzogen: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus.
 1554	Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus – ohne Erlaubnis läuft der Job nicht ohne Fenster.
 1555	Wird geprüft …
 1556	Der Job ließ sich nicht prüfen: {0}
 1557	In den neuen Ordner „{0}“ verschieben oder im bisherigen liegen lassen? Liegen gelassene Dateien arbeitet der Job dort weiter ab, bis der Ordner leer ist.
-1558	Dort ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden – diese Dateien lassen sich deshalb nur nach „{0}“ verschieben.
 1559	Verschobene Belege werden neu vorgeschlagen.
 1560	_Verschieben
 1561	_Liegen lassen
@@ -1556,7 +1552,6 @@
 1590	Für diesen Job ist kein KI-Anbieter eingerichtet.
 1591	Die Erlaubnis ließ sich nicht speichern: {0}
 1592	Im Archiv gefunden: {0} Schreibweisen von Absendern in {1} Gruppen. Ähnliche Schreibweisen sind zusammengefasst; die Kurzform gilt für alle in der Gruppe. Im Archiv wird nichts umbenannt.
-1593	{0} ({1} Dateien)
 1594	{0} Absender in die Liste übernommen.
 1595	{0} standen schon darin und bleiben, wie sie sind.
 1596	{0} übergangen (als Absender ungültig).
@@ -1669,3 +1664,16 @@
 1703	Über_nehmen
 1704	Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen
 1705	Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.
+1706	Wegen ‚Jedes Mal fragen‘ sind Zeitplan und automatisches Ablegen hier aus – erst mit dem Speichern auch in der Job-Datei.
+1707	Die Zustimmung ist zurückgenommen, aber die Job-Datei ließ sich nicht ändern ({0}).
+1708	Dort stehen Zeitplan und automatisches Ablegen noch an – ohne Zustimmung sendet der Job ohne Fenster trotzdem nichts. Bitte speichern, sobald die Datei wieder beschreibbar ist.
+1709	Die Zustimmung ließ sich nicht zurücknehmen ({0}).
+1710	In der Job-Datei ist die Erlaubnis trotzdem weg – ohne Fenster sendet der Job nichts.
+1711	Die Erlaubnis ließ sich nicht entziehen: {0}; {1}
+1712	Zeitplan und automatisches Ablegen sind nur im Fenster aus – bitte erneut versuchen oder speichern.
+1713	Liegen lassen geht hier nicht: {0} Die Dateien lassen sich deshalb nur nach „{1}“ verschieben.
+1714	alle Jobs dieses Anbieters
+1715	Erlaubnis konnte nicht entzogen werden: {0}
+1716	({0}) – ihre Zustimmung ist trotzdem weg: ohne Fenster senden sie nichts, bis die Erlaubnis im Job-Fenster neu erteilt ist.
+1717	Der Lauf hat nichts angefasst.
+1718	Für diese Rolle ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden.

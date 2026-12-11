@@ -108,23 +108,38 @@ namespace Aitri
             if (before == null) return true;
             if (!Same(before.ArchiveRoot, after.ArchiveRoot, names)) return true;
             if (!string.Equals(before.Naming?.Template, after.Naming?.Template, StringComparison.Ordinal)) return true;
-            static List<string> Excl(InboxJob j) => (j.Excluded ?? []).Select(e => (e ?? "").Trim()).Where(e => e.Length > 0)
-                .OrderBy(e => e, StringComparer.OrdinalIgnoreCase).ToList();
-            return !Excl(before).SequenceEqual(Excl(after), StringComparer.OrdinalIgnoreCase);
+            List<string> Excl(InboxJob j) => (j.Excluded ?? []).Select(e => (e ?? "").Trim()).Where(e => e.Length > 0)
+                .OrderBy(e => e, names).ToList();
+            return !Excl(before).SequenceEqual(Excl(after), names);
+        }
+
+        /// <summary>
+        /// Warum sich der bisherige Ordner einer Folge mit <see cref="JobChange.OldDir"/> nicht vermerken lässt (übersetzt) – null, wenn es geht.
+        /// Nicht: für seine Rolle ist schon ein anderer bisheriger Ordner vermerkt, oder der Job würde mit dem Vermerk ungültig
+        /// (<see cref="Validate"/>, z. B. ein neuer Eingang in einem Unterordner des bisherigen). Dann bietet das Job-Fenster „liegen lassen“ gar
+        /// nicht erst an (M6). Prüft an einer Kopie, <paramref name="after"/> bleibt unverändert.
+        /// </summary>
+        public static string? KeepProblem(InboxJob before, InboxJob after, JobChange change, StringComparer names)
+        {
+            ArgumentNullException.ThrowIfNull(after);
+            InboxJob probe = after.Clone();
+            if (!KeepOld(before, probe, change, names))
+                return L.T("Für diese Rolle ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden.");
+            return Validate(probe, names);
         }
 
         /// <summary>
         /// Setzt die Wahl zu einer Folge mit <see cref="JobChange.OldDir"/> um und liefert den Satz für die Meldung der Folgen (Folge + Wahl).
-        /// Beide Wahlen vermerken den bisherigen Ordner in <see cref="InboxJob.Legacy"/> von <paramref name="after"/>, wenn für seine Rolle kein
-        /// anderer vermerkt ist (<see cref="KeepOld"/>): „liegen lassen“, damit der Job die Dateien dort weiter abarbeitet; „verschieben“
-        /// (<paramref name="move"/>, Auftrag in der Warteschlange) ebenso (Ruling R37) – was der Auftrag nicht verschiebt (Konflikt, Fehler,
-        /// Abbruch), arbeitet der Job dort weiter ab, und ist der Ordner leer, vergisst ihn der nächste Lauf. Ist schon ein anderer vermerkt,
-        /// bleibt dieser Vermerk: dann wird nur verschoben, und „liegen lassen“ geht nicht (null, nichts geändert).
+        /// Beide Wahlen vermerken den bisherigen Ordner in <see cref="InboxJob.Legacy"/> von <paramref name="after"/>, wenn das geht
+        /// (<see cref="KeepProblem"/>): „liegen lassen“, damit der Job die Dateien dort weiter abarbeitet; „verschieben“ (<paramref name="move"/>,
+        /// Auftrag in der Warteschlange) ebenso (Ruling R37) – was der Auftrag nicht verschiebt (Konflikt, Fehler, Abbruch), arbeitet der Job dort
+        /// weiter ab, und ist der Ordner leer, vergisst ihn der nächste Lauf. Geht es nicht (schon ein anderer vermerkt, oder der Job würde
+        /// ungültig), wird nur verschoben, ohne Vermerk; „liegen lassen“ geht dann nicht (null, nichts geändert).
         /// </summary>
         public static string? Decide(InboxJob before, InboxJob after, JobChange change, bool move, StringComparer names)
         {
             ArgumentNullException.ThrowIfNull(change);
-            bool noted = KeepOld(before, after, change, names);
+            bool noted = KeepProblem(before, after, change, names) == null && KeepOld(before, after, change, names);
             if (move)
                 return change.Message + " " + (noted
                     ? L.F("Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.", change.NewDir ?? "")
@@ -199,39 +214,8 @@ namespace Aitri
                     return L.F("Die Ordner des Jobs brauchen vollständige Pfade – {0} „{1}“ ist keiner.", role, path);
             }
 
-            const int Archive = 4;
-            var dirs = new List<(int Kind, bool Legacy, string Role, string Path)>
-            {
-                ((int)Role.Input, false, L.T("der Eingang"), j.InputDir),
-                ((int)Role.Transfer, false, L.T("der Transferordner"), j.TransferPath()),
-                ((int)Role.Error, false, L.T("der Fehlerordner"), j.ErrorPath()),
-                ((int)Role.Originals, false, L.T("der Ordner der Originale"), j.OriginalsPath()),
-                (Archive, false, L.T("der Archivordner"), j.ArchiveRoot),
-            };
-            LegacyDirs l = j.Legacy ?? new LegacyDirs();
-            void AddLegacy(Role r, string role, string? dir)
-            {
-                if (!string.IsNullOrWhiteSpace(dir)) dirs.Add(((int)r, true, role, dir));
-            }
-            AddLegacy(Role.Input, L.T("der bisherige Eingang"), l.Input);
-            AddLegacy(Role.Transfer, L.T("der bisherige Transferordner"), l.Transfer);
-            AddLegacy(Role.Error, L.T("der bisherige Fehlerordner"), l.Error);
-            AddLegacy(Role.Originals, L.T("der bisherige Ordner der Originale"), l.Originals);
-
-            foreach (var a in dirs)
-            {
-                foreach (var b in dirs)
-                {
-                    if (a.Kind == b.Kind) continue;   // dieselbe Rolle (jetzt und bisher) darf gleich sein
-                    if (Same(a.Path, b.Path, names))
-                        return L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).", a.Role, b.Role, a.Path);
-                    if (!FsPath.IsSameOrInside(a.Path, b.Path, names)) continue;
-                    // erlaubt: Transfer, Fehler, Originale als Vorgabe-Unterordner ihrer Rolle im Eingang (jetzt oder bisher)
-                    if (a.Kind == (int)Role.Input && b.Kind != Archive && Same(b.Path, FsPath.Combine(a.Path, DefaultFolder((Role)b.Kind)), names)) continue;
-                    return L.F("Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}).", b.Role, b.Path, a.Role, a.Path);
-                }
-            }
-            return null;
+            // dieselbe Prüfung wie im Lauf (InboxIntake), hier streng und mit der Archivwurzel
+            return JobFolders.Conflict(JobFolders.Of(j, archive: true), names, strict: true);
         }
 
         // ---------- Rollen ----------
@@ -261,13 +245,6 @@ namespace Aitri
                 default: j.Legacy.Originals = dir; break;
             }
         }
-
-        static string DefaultFolder(Role r) => r switch
-        {
-            Role.Transfer => InboxJob.TransferFolder,
-            Role.Error => InboxJob.ErrorFolder,
-            _ => InboxJob.OriginalsFolder,
-        };
 
         static string OldName(Role r) => r switch
         {

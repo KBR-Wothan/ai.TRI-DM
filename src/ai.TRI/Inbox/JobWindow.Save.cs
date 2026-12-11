@@ -17,7 +17,6 @@ namespace Aitri.Inbox
     /// </summary>
     public partial class JobWindow
     {
-        static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(200);
 
         CancellationTokenSource? _reading;
         Task? _readTask;
@@ -84,8 +83,9 @@ namespace Aitri.Inbox
                 return;
             }
 
-            // Ordner mit Dateien: verschieben (Warteschlange) oder liegen lassen; beide vermerken den bisherigen Ordner, wenn für seine Rolle kein
-            // anderer vermerkt ist (R37: was der Auftrag nicht verschiebt, arbeitet der Job dort weiter ab) – sonst gibt es nur „verschieben“
+            // Ordner mit Dateien: verschieben (Warteschlange) oder liegen lassen; beide vermerken den bisherigen Ordner, wenn das geht (R37: was der
+            // Auftrag nicht verschiebt, arbeitet der Job dort weiter ab). Angeboten wird nur, was den Job gültig lässt – vor der Frage geprüft (M6):
+            // ginge „liegen lassen“ nicht (schon ein anderer vermerkt, oder ungültig), gibt es nur „verschieben“ (ohne Vermerk), mit dem Grund
             var moves = new List<JobChange>();
             foreach (JobChange c in check.Changes)
             {
@@ -94,10 +94,11 @@ namespace Aitri.Inbox
                     notes.Add(c.Message);
                     continue;
                 }
-                bool canKeep = JobChanges.KeepOld(before, job.Clone(), c, names);
+                string? keepProblem = JobChanges.KeepProblem(before, job, c, names);
+                bool canKeep = keepProblem == null;
                 string question = c.Message + "\n" + (canKeep
                     ? L.F("In den neuen Ordner „{0}“ verschieben oder im bisherigen liegen lassen? Liegen gelassene Dateien arbeitet der Job dort weiter ab, bis der Ordner leer ist.", c.NewDir)
-                    : L.F("Dort ist schon ein früherer Ordner vermerkt, dessen Dateien noch abgearbeitet werden – diese Dateien lassen sich deshalb nur nach „{0}“ verschieben.", c.NewDir));
+                    : L.F("Liegen lassen geht hier nicht: {0} Die Dateien lassen sich deshalb nur nach „{1}“ verschieben.", keepProblem!, c.NewDir));
                 if (names.Equals(FsPath.Normalize(c.OldDir), FsPath.Normalize(before.TransferPath())))
                     question += "\n" + L.T("Verschobene Belege werden neu vorgeschlagen.");
                 bool move = await AskAsync(question, L.T("_Verschieben"), canKeep ? L.T("_Liegen lassen") : L.T("_Zurück"), yesIsDefault: false);
@@ -110,7 +111,7 @@ namespace Aitri.Inbox
                 if (move) moves.Add(c);
                 notes.Add(JobChanges.Decide(before, job, c, move, names) ?? c.Message);
             }
-            // die bisherigen Ordner zählen mit: sie dürfen keinem jetzigen widersprechen
+            // nur noch zur Sicherheit: die Vermerke sind vorab geprüft (KeepProblem), der Job bleibt gültig
             if (JobChanges.Validate(job, names) is { } legacyProblem)
             {
                 ShowStatus(legacyProblem, error: true);
@@ -145,7 +146,8 @@ namespace Aitri.Inbox
             _draft = job.Clone();
             Fill();
             MarkClean();
-            ShowStatus(L.T("Gespeichert."), error: false);
+            // ein neuer Job hatte keine Meldung „Speichern / Zurück“: seine Folgen stehen in der Statuszeile (M2) – auch eine eben abgelehnte Erlaubnis
+            ShowStatus(before == null && notes.Count > 0 ? L.T("Gespeichert.") + " " + string.Join(" ", notes) : L.T("Gespeichert."), error: false);
 
             foreach (JobChange m in moves) await EnqueueMoveAsync(host, m);
             _ = host.ApplyAutostartAsync();
@@ -242,7 +244,11 @@ namespace Aitri.Inbox
 
         // ---------- Archiv einlesen, Erstbefüllung ----------
 
-        /// <summary>Liest den Archivbestand im Hintergrund neu ein (Fortschritt, „Einlesen abbrechen“); danach bei einem neuen Job die Erstbefüllung.</summary>
+        /// <summary>
+        /// Liest den Archivbestand im Hintergrund neu ein (Fortschritt, „Einlesen abbrechen“); danach bei einem neuen Job die Erstbefüllung. Ein
+        /// noch laufendes Einlesen wird abgebrochen und endet still: Fortschritt, Statuszeile und gespeicherter Bestand gehören nur dem jeweils
+        /// letzten (M4). Das Ergebnis kommt hinter den Text vom Speichern in die Statuszeile.
+        /// </summary>
         void StartReading(InboxJob job, bool offerSeeding)
         {
             _reading?.Cancel();
@@ -254,51 +260,78 @@ namespace Aitri.Inbox
         async Task ReadArchiveAsync(InboxJob job, bool offerSeeding, CancellationTokenSource cts)
         {
             if (_host is not { } host) return;
+            bool Current() => ReferenceEquals(_reading, cts);
             IFileSystem fs = host.Platform.Fs;
             string jobDir = host.Jobs.DirOf(job.Name);
-            var progress = new LatestCount();
-            var timer = new DispatcherTimer { Interval = ProgressInterval };
-            timer.Tick += (_, _) => ReadText.Text = L.F("Archiv wird eingelesen … {0} Dateien", progress.Value);
+            CancellationToken ct = cts.Token;
+            var progress = new LatestCount(Dispatcher.UIThread, n =>
+            {
+                if (Current()) ReadText.Text = L.F("Archiv wird eingelesen … {0} Dateien", n);
+            });
             ReadText.Text = L.T("Archiv wird eingelesen …");
             ReadPanel.IsVisible = true;
-            timer.Start();
             ArchiveIndex? index = null;
             try
             {
-                index = await ArchiveIndex.BuildAsync(fs, FsPath.Normalize(job.ArchiveRoot), job.Excluded, job.Naming.Template, null, progress, cts.Token);
+                index = await ArchiveIndex.BuildAsync(fs, FsPath.Normalize(job.ArchiveRoot), job.Excluded, job.Naming.Template, null, progress, ct);
+                ct.ThrowIfCancellationRequested();   // abgelöst, abgebrochen oder Fenster zu: nichts mehr speichern
                 ArchiveIndex built = index;
                 await Task.Run(() => built.Save(jobDir));
-                ShowStatus(L.F("Archiv eingelesen: {0} in {1} Ordnern.", index.Files.Count == 1 ? L.T("1 Datei") : L.F("{0} Dateien", index.Files.Count), index.Folders.Count)
-                    + (index.Skipped.Count > 0 ? " " + L.F("Nicht lesbar: {0}", Format.Names(index.Skipped.ToList())) : ""), error: index.Skipped.Count > 0);
-                _examples = index.Files.Where(f => !string.IsNullOrWhiteSpace(f.Sender)).Take(2).ToList();
-                if (!IsClosed) ShowTemplate();
+                if (Current())
+                {
+                    AppendStatus(L.F("Archiv eingelesen: {0} in {1} Ordnern.", index.Files.Count == 1 ? L.T("1 Datei") : L.F("{0} Dateien", index.Files.Count), index.Folders.Count)
+                        + (index.Skipped.Count > 0 ? " " + L.F("Nicht lesbar: {0}", Format.Names(index.Skipped.ToList())) : ""), error: index.Skipped.Count > 0);
+                    _examples = index.Files.Where(f => !string.IsNullOrWhiteSpace(f.Sender)).Take(2).ToList();
+                    if (!IsClosed) ShowTemplate();
+                }
             }
             catch (OperationCanceledException)
             {
                 index = null;
-                ShowStatus(L.T("Einlesen abgebrochen – der nächste Lauf liest das Archiv ein."), error: false);
+                if (Current()) AppendStatus(L.T("Einlesen abgebrochen – der nächste Lauf liest das Archiv ein."), error: false);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 index = null;
-                ShowStatus(L.F("Das Archiv ließ sich nicht einlesen: {0}", e.Message), error: true);
+                if (Current()) AppendStatus(L.F("Das Archiv ließ sich nicht einlesen: {0}", e.Message), error: true);
             }
             finally
             {
-                timer.Stop();
-                ReadPanel.IsVisible = false;
-                if (ReferenceEquals(_reading, cts)) _reading = null;
+                if (Current())
+                {
+                    ReadPanel.IsVisible = false;
+                    _reading = null;
+                }
                 cts.Dispose();
             }
             if (offerSeeding && index != null && !IsClosed) await SeedSendersAsync(job, jobDir, index);
         }
 
-        /// <summary>Fortschritt des Einlesens: nur die letzte Zahl (aus jedem Thread); gezeigt wird sie im Takt des Fensters.</summary>
-        sealed class LatestCount : IProgress<int>
+        /// <summary>Hängt an die Statuszeile an (Ergebnis des Einlesens hinter dem Text vom Speichern); ein Fehler färbt sie.</summary>
+        void AppendStatus(string text, bool error)
         {
-            int _value;
-            public int Value => Volatile.Read(ref _value);
-            public void Report(int value) => Volatile.Write(ref _value, value);
+            string now = StatusMessage;
+            ShowStatus(now.Length == 0 ? text : now + " " + text, error || StatusIsError);
+        }
+
+        /// <summary>
+        /// Fortschritt des Einlesens aus dem Hintergrund: merkt nur die letzte Zahl und hat höchstens eine Anzeige auf dem UI-Thread ausstehend –
+        /// die zeigt dann die neueste. So geht keine letzte Zahl verloren, und viele Meldungen fluten die Oberfläche nicht.
+        /// </summary>
+        sealed class LatestCount(Dispatcher ui, Action<int> show) : IProgress<int>
+        {
+            int _value, _queued;
+
+            public void Report(int value)
+            {
+                Volatile.Write(ref _value, value);
+                if (Interlocked.Exchange(ref _queued, 1) == 1) return;
+                ui.Post(() =>
+                {
+                    Volatile.Write(ref _queued, 0);
+                    show(Volatile.Read(ref _value));
+                }, DispatcherPriority.Background);
+            }
         }
 
         /// <summary>Absender-Erstbefüllung (Konzept 5.6): Gruppen aus dem Archiv zur Auswahl; die gewählten kommen in die eigene Liste des Jobs.</summary>
@@ -308,7 +341,7 @@ namespace Aitri.Inbox
             if (IsClosed) return;
             if (groups.Count == 0)
             {
-                ShowStatus(StatusMessage + " " + L.T("Im Archiv wurden keine Absender gefunden."), StatusIsError);
+                AppendStatus(L.T("Im Archiv wurden keine Absender gefunden."), error: false);
                 return;
             }
             if (Owner() is not { } owner) return;
@@ -325,11 +358,11 @@ namespace Aitri.Inbox
                     senders.Save(edited, baseline);
                     return counts;
                 });
-                ShowStatus(SenderSeedDialog.Summary(added, kept, skipped), error: skipped > 0);
+                AppendStatus(SenderSeedDialog.Summary(added, kept, skipped), error: skipped > 0);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                ShowStatus(L.F("Die Absenderliste ließ sich nicht speichern: {0}", e.Message), error: true);
+                AppendStatus(L.F("Die Absenderliste ließ sich nicht speichern: {0}", e.Message), error: true);
             }
             finally { SetBusy(false); }
         }

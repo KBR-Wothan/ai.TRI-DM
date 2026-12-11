@@ -53,12 +53,14 @@ namespace Aitri.Inbox
     /// <item><b>Vorautorisierung</b> (Regel 8): Einschalten von Zeitplan, „Beim Öffnen prüfen“ oder automatischem Ablegen, und jede Änderung,
     /// nach der die Vorautorisierung das Nötige nicht mehr deckt (<see cref="JobDefinition.PreauthCovers"/>), öffnet den
     /// <see cref="PreauthDialog"/>; abgebrochen oder nicht speicherbar bleiben die Schalter aus. „Erlaubnis entziehen“ nimmt sie sofort
-    /// zurück (gespeichert) und schaltet Zeitplan und Automatik aus. Hat die wirksame Route „Jedes Mal fragen“, sagt das Fenster es dauerhaft
-    /// und lässt die Schalter aus (R23).</item>
+    /// zurück (Tor, dann Job-Datei) und schaltet Zeitplan und Automatik aus. Hat die wirksame Route „Jedes Mal fragen“ (mit Anbieter), sagt
+    /// das Fenster es dauerhaft und lässt die Schalter aus (R23) – stehen sie in der Job-Datei noch an, gilt das als ungespeichert
+    /// (JobWindow.Preauth.cs).</item>
     /// <item><b>Speichern</b> (JobWindow.Save.cs): prüft Pflichtfelder und Ordner (<see cref="JobChanges.Validate"/>), löst Netzlaufwerke in
-    /// UNC-Pfade auf, prüft den Namen, nennt die Folgen (<see cref="JobChanges.Describe"/>) und fragt bei Ordnern mit Dateien „verschieben“
-    /// (Warteschlange) oder „liegen lassen“ – beide vermerken den bisherigen Ordner, wenn frei (R37); danach Autostart, bei neuer Archivwurzel Neu-Einlesen im Hintergrund und bei
-    /// einem neuen Job die Absender-Erstbefüllung (<see cref="SenderSeedDialog"/>).</item>
+    /// UNC-Pfade auf, prüft den Namen, nennt die Folgen (<see cref="JobChanges.Describe"/>; neuer Job: in der Statuszeile) und fragt bei
+    /// Ordnern mit Dateien „verschieben“ (Warteschlange) oder „liegen lassen“ – nur, was den Job gültig lässt; beide vermerken den bisherigen
+    /// Ordner, wenn das geht (R37); danach Autostart, bei neuer Archivwurzel Neu-Einlesen im Hintergrund (abbrechbar; Schließen bricht ab)
+    /// und bei einem neuen Job die Absender-Erstbefüllung (<see cref="SenderSeedDialog"/>).</item>
     /// </list>
     /// Nach dem Speichern bleibt das Fenster offen; Absenderliste und Gelerntes gibt es, sobald der Job gespeichert ist. Esc bzw. „Schließen“
     /// fragt bei ungespeicherten Änderungen nach. Ergebnis: <see cref="Saved"/>. Keine Datei-, Netz- oder Registry-Zugriffe auf dem UI-Thread.
@@ -112,20 +114,20 @@ namespace Aitri.Inbox
         public JobWindow(InboxJob? job, IJobWindowHost host) : this()
         {
             _host = host;
-            _draft = job?.Clone() ?? new InboxJob();
+            _draft = (job ?? new InboxJob()).Clone();
             _baseline = job?.Clone();
             _oldName = job?.Name;
             _readOnly = !host.Jobs.CanSave;
             KiSettings ki = host.KiSettings;
-            if (Locked(ki))
-            {
-                // mit „Jedes Mal fragen“ läuft ohne Fenster nichts: so zeigen, wie es gilt (und so speichern)
-                Off(_draft);
-                if (_baseline != null) Off(_baseline);
-            }
+            string stored = Snapshot(_draft);
+            // mit „Jedes Mal fragen“ läuft ohne Fenster nichts: so zeigen, wie es gilt – und ungespeichert (M8), damit Schließen fragt und
+            // Speichern es auch in die Job-Datei schreibt
+            bool forced = Locked(ki) && _draft.SwitchUnattendedOff();
             BuildProviderItems(ki);
             Fill();
-            MarkClean();
+            _clean = stored;
+            if (forced)
+                ShowStatus(L.T("Wegen ‚Jedes Mal fragen‘ sind Zeitplan und automatisches Ablegen hier aus – erst mit dem Speichern auch in der Job-Datei."), error: false);
             _ = LoadAsync();
         }
 
@@ -136,14 +138,8 @@ namespace Aitri.Inbox
         internal InboxJob Draft => _draft;
         internal bool Ready { get; private set; }
         internal bool Idle => _busy == 0 && _preauthChain.IsCompleted && (_readTask?.IsCompleted ?? true);
-        internal bool Dirty
-        {
-            get
-            {
-                PullTexts();
-                return !string.Equals(Snapshot(_draft), _clean, StringComparison.Ordinal);
-            }
-        }
+        /// <summary>Gibt es ungespeicherte Änderungen? Vergleicht den Entwurf samt dem, was gerade in den Textfeldern steht – ohne etwas zu ändern.</summary>
+        internal bool Dirty => !string.Equals(Snapshot(Pulled()), _clean, StringComparison.Ordinal);
         internal string StatusMessage => StatusText.Text ?? "";
         internal bool StatusIsError => StatusText.Classes.Contains(RenameRowView.ErrorClass);
         internal int ProviderIndexOf(string id) => _providerIds.IndexOf(id);
@@ -208,7 +204,7 @@ namespace Aitri.Inbox
                 PagesBox.Value = Math.Clamp(n.MaxPages, NamingProfile.MinPages, NamingProfile.MaxPagesLimit);
                 ProviderBox.SelectedIndex = Math.Max(0, ProviderIndex(j.Route));
                 ModelBox.Text = j.Route?.Model ?? "";
-                AskEveryTimeBox.IsChecked = j.Route?.AskEveryTime == true;
+                AskEveryTimeBox.IsChecked = j.Route is { AskEveryTime: true, ProviderId.Length: > 0 };
                 ImagesBox.IsChecked = j.SendPageImages;
                 FilingBox.SelectedIndex = j.Filing == FilingMode.AutoSafe ? 1 : 0;
                 MaxMbBox.Value = j.MaxMb;
@@ -465,13 +461,13 @@ namespace Aitri.Inbox
                 KiRoute? before = _draft.Route;
                 if (id == null) _draft.Route = null;
                 else if (before == null || !string.Equals(before.ProviderId, id, StringComparison.Ordinal))
-                    _draft.Route = new KiRoute { ProviderId = id, Effort = before?.Effort ?? "", AskEveryTime = AskEveryTimeBox.IsChecked == true };
+                    _draft.Route = new KiRoute { ProviderId = id, Effort = before?.Effort ?? "", AskEveryTime = id.Length > 0 && AskEveryTimeBox.IsChecked == true };   // „Aus“: ohne Anbieter kein „Jedes Mal fragen“ (I1)
                 _updating = true;
                 try
                 {
                     // ein Modell gehört zu seinem Anbieter
                     ModelBox.Text = _draft.Route?.Model ?? "";
-                    AskEveryTimeBox.IsChecked = _draft.Route?.AskEveryTime == true;
+                    AskEveryTimeBox.IsChecked = _draft.Route is { AskEveryTime: true, ProviderId.Length: > 0 };
                 }
                 finally { _updating = false; }
                 KiRelevantChange();
@@ -506,32 +502,49 @@ namespace Aitri.Inbox
         /// <summary>Je Zeile ein Eintrag, ohne Leerraum außen und ohne leere Zeilen.</summary>
         static List<string> Lines(string? text) => (text ?? "").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
 
+        bool TryParseAt(out TimeOnly at)
+            => TimeOnly.TryParseExact((AtBox.Text ?? "").Trim(), [@"HH:mm", @"H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out at);
+
         void PullAt()
         {
-            _atInvalid = !TimeOnly.TryParseExact((AtBox.Text ?? "").Trim(), [@"HH:mm", @"H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly at);
+            _atInvalid = !TryParseAt(out TimeOnly at);
             if (!_atInvalid) _draft.Schedule = _draft.Schedule with { At = at };
         }
 
         /// <summary>
-        /// Die Textfelder in den Entwurf – vor Speichern, Schließen und dem Vergleich auf Ungespeichertes: TextChanged kommt erst über die
-        /// Warteschlange des UI-Threads, ein eben gesetzter Text stünde sonst noch nicht darin. Die Felder zeigen immer den Entwurf (das Fenster
-        /// setzt beide zusammen), das Übernehmen ändert also nur, was eingegeben ist.
+        /// Die Textfelder in den Entwurf – vor Speichern und Schließen: TextChanged kommt erst über die Warteschlange des UI-Threads, ein eben
+        /// gesetzter Text stünde sonst noch nicht darin. Die Felder zeigen immer den Entwurf (das Fenster setzt beide zusammen), das Übernehmen
+        /// ändert also nur, was eingegeben ist.
         /// </summary>
         void PullTexts()
         {
             if (_updating || _host == null) return;
-            _draft.Name = NameBox.Text ?? "";
-            _draft.InputDir = InputBox.Text ?? "";
-            _draft.ArchiveRoot = ArchiveBox.Text ?? "";
-            _draft.TransferDir = TransferBox.Text ?? "";
-            _draft.ErrorDir = ErrorBox.Text ?? "";
-            _draft.OriginalsDir = OriginalsBox.Text ?? "";
-            _draft.Excluded = Lines(ExcludedBox.Text);
-            _draft.OcrLanguages = OcrLanguagesBox.Text ?? "";
-            _draft.Naming.Template = TemplateBox.Text ?? "";
-            _draft.Naming.Hints = HintsBox.Text ?? "";
-            if (_draft.Route != null) _draft.Route.Model = (ModelBox.Text ?? "").Trim();
-            PullAt();
+            CopyTexts(_draft);
+            _atInvalid = !TryParseAt(out _);
+        }
+
+        /// <summary>Eine Kopie des Entwurfs mit dem, was gerade in den Textfeldern steht – der Entwurf selbst bleibt (für <see cref="Dirty"/>).</summary>
+        InboxJob Pulled()
+        {
+            InboxJob j = _draft.Clone();
+            if (!_updating && _host != null) CopyTexts(j);
+            return j;
+        }
+
+        void CopyTexts(InboxJob j)
+        {
+            j.Name = NameBox.Text ?? "";
+            j.InputDir = InputBox.Text ?? "";
+            j.ArchiveRoot = ArchiveBox.Text ?? "";
+            j.TransferDir = TransferBox.Text ?? "";
+            j.ErrorDir = ErrorBox.Text ?? "";
+            j.OriginalsDir = OriginalsBox.Text ?? "";
+            j.Excluded = Lines(ExcludedBox.Text);
+            j.OcrLanguages = OcrLanguagesBox.Text ?? "";
+            j.Naming.Template = TemplateBox.Text ?? "";
+            j.Naming.Hints = HintsBox.Text ?? "";
+            if (j.Route != null) j.Route.Model = (ModelBox.Text ?? "").Trim();
+            if (TryParseAt(out TimeOnly at)) j.Schedule = j.Schedule with { At = at };
         }
 
         void InsertToken(string token)
@@ -585,174 +598,14 @@ namespace Aitri.Inbox
                 if (!discard || IsClosed) return;
             }
             ForgetUnsavedConsent();
+            _reading?.Cancel();   // ein laufendes Einlesen endet mit dem Fenster – der nächste Lauf liest das Archiv ein (M4)
             Close(Saved);
-        }
-
-        /// <summary>Ein neuer Job, der nie gespeichert wurde, hinterlässt keine Zustimmung im Tor (im Hintergrund, Fehler nur im Protokoll).</summary>
-        void ForgetUnsavedConsent()
-        {
-            if (!_consentForNewJob || _oldName != null || _host?.Ki is not { } ki) return;
-            _consentForNewJob = false;
-            string jobId = _draft.Id.ToString(@"N");
-            _ = Task.Run(() =>
-            {
-                try { ki.Gate.Revoke(KiFeature.Inbox, jobId); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.TraceWarning(@"JobWindow: " + e.GetType().Name); }
-            });
         }
 
         Task<bool> AskAsync(string message, string yes, string no, bool yesIsDefault)
             => Owner() is { } owner ? ConfirmDialog.AskAsync(owner, message, yes, no, yesIsDefault) : Task.FromResult(false);
 
         void SetBusy(bool busy) => _busy = Math.Max(0, _busy + (busy ? 1 : -1));
-
-        // ---------- Vorautorisierung ----------
-
-        /// <summary>„Jedes Mal fragen“ auf der wirksamen Route: ohne Fenster läuft nichts (R23).</summary>
-        bool Locked(KiSettings ki) => _draft.EffectiveRoute(ki) is { AskEveryTime: true };
-
-        /// <summary>Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus.</summary>
-        static void Off(InboxJob j)
-        {
-            j.Schedule = j.Schedule with { Kind = ScheduleKind.Off };
-            j.RunOnAppStart = false;
-            j.Filing = FilingMode.ProposalList;
-        }
-
-        void SwitchesOff()
-        {
-            Off(_draft);
-            bool updating = _updating;
-            _updating = true;
-            try
-            {
-                ScheduleBox.SelectedIndex = 0;
-                RunOnStartBox.IsChecked = false;
-                FilingBox.SelectedIndex = 0;
-            }
-            finally { _updating = updating; }
-            ShowSchedule();
-        }
-
-        /// <summary>Nach einer Änderung, die mehr senden oder ohne Rückfrage ändern lassen kann: der Reihe nach prüfen, ob die Erlaubnis noch reicht.</summary>
-        void KiRelevantChange()
-        {
-            ShowKi();
-            Task previous = _preauthChain;
-            _preauthChain = CheckAfterAsync(previous);
-        }
-
-        async Task CheckAfterAsync(Task previous)
-        {
-            await previous;
-            if (!IsClosed) await EnsurePreauthAsync();
-        }
-
-        /// <summary>
-        /// Mit „Jedes Mal fragen“: Schalter aus. Sonst, wenn Zeitplan, „Beim Öffnen prüfen“ oder Automatik an sind, ein Anbieter gilt und die
-        /// Vorautorisierung das nicht deckt: fragen (<see cref="PreauthDialog"/>); abgebrochen oder nicht gespeichert: Schalter aus. False, wenn
-        /// dabei Schalter ausgeschaltet wurden. Ohne Anbieter sendet der Job nichts – dann braucht er keine Erlaubnis.
-        /// </summary>
-        async Task<bool> EnsurePreauthAsync()
-        {
-            if (_host == null) return true;
-            KiSettings ki = _host.KiSettings;
-            JobPreauth needs = _draft.Needs(ki);
-            bool switchesOn = needs.Scheduled || needs.AutoChanges;
-            if (Locked(ki))
-            {
-                bool wasOn = switchesOn;
-                SwitchesOff();
-                ShowKi();
-                return !wasOn;
-            }
-            if (!switchesOn || needs.ProviderId.Length == 0 || _draft.PreauthCovers(ki)) return true;
-            bool ok = await AuthorizeAsync();
-            if (!ok) SwitchesOff();
-            ShowKi();
-            return ok;
-        }
-
-        /// <summary>Vorautorisierung erfragen; bestätigt und gespeichert (Zustimmung im Tor) steht sie im Entwurf – gespeichert wird sie mit dem Job.</summary>
-        async Task<bool> AuthorizeAsync()
-        {
-            if (_host?.Ki is not { } ki || Owner() is not { } owner) return false;
-            SetBusy(true);
-            try
-            {
-                string? failed = null;
-                JobPreauth? p = await PreauthDialog.AskAsync(owner, _draft, ki, m => failed = m);
-                if (p == null)
-                {
-                    if (failed != null) ShowStatus(failed, error: true);
-                    return false;
-                }
-                _draft.Preauth = p;
-                if (_oldName == null) _consentForNewJob = true;
-                ShowStatus(_oldName == null || Dirty ? L.T("Erlaubnis erteilt – sie gilt mit dem Speichern.") : L.T("Erlaubnis erteilt."), error: false);
-                return true;
-            }
-            finally { SetBusy(false); }
-        }
-
-        /// <summary>
-        /// „Erlaubnis entziehen“: sofort und ohne Rückfrage (es wird nur weniger erlaubt) – Vorautorisierung weg, Zeitplan, „Beim Öffnen prüfen“
-        /// und Automatik aus, im Entwurf und in der gespeicherten Job-Datei (nur diese Felder, <see cref="JobStore.Update"/>), Zustimmung des Jobs
-        /// im Tor zurückgenommen; danach folgt der Autostart. Im Hintergrund.
-        /// </summary>
-        async Task RevokeAsync()
-        {
-            if (_host is not { } host || _readOnly) return;
-            await _preauthChain;
-            if (_busy > 0 || IsClosed) return;
-            SetBusy(true);
-            try
-            {
-                _draft.Preauth = null;
-                SwitchesOff();
-                ShowKi();
-                Guid id = _draft.Id;
-                string jobId = id.ToString(@"N");
-                bool stored = _oldName != null;
-                JobStore store = host.Jobs;
-                KiGate? gate = host.Ki?.Gate;
-                (bool Updated, string? Error) r = await Task.Run(() =>
-                {
-                    bool updated = false;
-                    try
-                    {
-                        if (stored)
-                            updated = store.Update(id, j =>
-                            {
-                                if (j is not InboxJob x) return false;
-                                x.Preauth = null;
-                                Off(x);
-                                return true;
-                            });
-                        gate?.Revoke(KiFeature.Inbox, jobId);
-                        return (updated, (string?)null);
-                    }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                    {
-                        return (updated, e.Message);
-                    }
-                });
-                if (r.Updated && _baseline != null)
-                {
-                    // der gespeicherte Stand hat sich geändert: ungespeichert bleibt nur, was sonst noch geändert ist
-                    _baseline.Preauth = null;
-                    Off(_baseline);
-                    Saved = _baseline.Clone();
-                    _clean = Snapshot(_baseline);
-                }
-                _consentForNewJob = false;
-                ShowStatus(r.Error != null
-                    ? L.F("Die Erlaubnis ließ sich nicht ganz entziehen: {0} – Zeitplan und automatisches Ablegen sind im Fenster aus; bitte speichern.", r.Error)
-                    : L.T("Erlaubnis entzogen: Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen sind aus."), r.Error != null);
-                await host.ApplyAutostartAsync();
-            }
-            finally { SetBusy(false); }
-        }
 
         // ---------- Laden ----------
 

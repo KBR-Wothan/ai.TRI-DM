@@ -268,28 +268,53 @@ namespace Aitri
         /// Anbieter mit anderem Ziel (Art, Adresse, „lokal“): im Hintergrund die Zustimmungen aller Funktionen im Fenster zurücknehmen, die der
         /// Jobs für diesen Anbieter (<see cref="KiGate.RevokeAllJobs"/> – Jobs anderer Anbieter behalten Zustimmung und Vorautorisierung
         /// zusammen), und bei jedem Job, dessen wirksame Route ihn benutzt, Vorautorisierung, Zeitplan, „Beim Öffnen prüfen“ und Automatik aus
-        /// (in der Job-Datei, <see cref="JobStore.Update"/>). Meldung mit den betroffenen Jobs; danach folgt der Autostart. Seit Task 9 gilt eine
-        /// Zustimmung ohnehin nur für ihr Ziel – das hier räumt auf und sagt es.
+        /// (in der Job-Datei, <see cref="JobStore.Update"/> mit <see cref="JobDefinition.WithdrawPreauth"/>). Meldung mit den betroffenen Jobs;
+        /// danach folgt der Autostart. Seit Task 9 gilt eine Zustimmung ohnehin nur für ihr Ziel – das hier räumt auf und sagt es.
+        /// <para>Scheitert das Zurücknehmen im Tor, bleibt alles beim Alten (false, die Anbieteränderung entfällt). Lässt sich danach die Datei eines
+        /// Jobs nicht ändern (Sperre, schreibgeschützt), geht es mit den übrigen weiter (M3); die Meldung nennt ihn. Seine Zustimmung ist dann
+        /// schon weg, der nächste Lauf sendet nichts, und mit dem neuen Ziel deckt seine Vorautorisierung nichts mehr – das Job-Fenster sagt es.
+        /// Die Anbieteränderung gilt (true).</para>
         /// </summary>
         async Task<bool> IKiSettingsHost.TargetChangedAsync(string providerId, KiSettings settings, string done)
         {
             if (_rt.Services.Ki is not { } ki) return false;
             JobStore? jobs = _rt.Services.Jobs;
-            List<string> affected;
+            (List<string> Withdrawn, List<string> Failed, string? FirstError) r;
             try
             {
-                affected = await Task.Run(() =>
+                r = await Task.Run(() =>
                 {
                     foreach (KiFeature f in Enum.GetValues<KiFeature>()) ki.Gate.Revoke(f, null);
                     ki.Gate.RevokeAllJobs(KiFeature.Inbox, providerId);
-                    var names = new List<string>();
-                    if (jobs == null) return names;
-                    foreach (JobDefinition j in jobs.All())
+                    var withdrawn = new List<string>();
+                    var failed = new List<string>();
+                    string? firstError = null;
+                    if (jobs == null) return (withdrawn, failed, firstError);
+                    IReadOnlyList<JobDefinition> all;
+                    try
+                    {
+                        all = jobs.All();
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        // die Jobs sind nicht zu lesen: ihre Zustimmungen sind schon weg, und mit dem neuen Ziel deckt keine Vorautorisierung mehr
+                        failed.Add(L.T("alle Jobs dieses Anbieters"));
+                        return (withdrawn, failed, (string?)e.Message);
+                    }
+                    foreach (JobDefinition j in all)
                     {
                         if (!string.Equals(j.EffectiveRoute(settings)?.ProviderId, providerId, StringComparison.Ordinal)) continue;
-                        if (jobs.Update(j.Id, WithdrawPreauth)) names.Add(j.Name);
+                        try
+                        {
+                            if (jobs.Update(j.Id, x => x.WithdrawPreauth())) withdrawn.Add(j.Name);
+                        }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                        {
+                            failed.Add(j.Name);
+                            firstError ??= e.Message;
+                        }
                     }
-                    return names;
+                    return (withdrawn, failed, firstError);
                 });
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -297,21 +322,14 @@ namespace Aitri
                 Notify(ex.Message, error: true);
                 return false;
             }
-            Notify(affected.Count == 0 ? done : done + " " + L.F("Erlaubnis entzogen, Zeitplan und automatisches Ablegen aus: {0}", Format.Names(affected)));
-            if (affected.Count > 0) _ = ApplyAutostartAsync();
+            string message = done;
+            if (r.Withdrawn.Count > 0) message += " " + L.F("Erlaubnis entzogen, Zeitplan und automatisches Ablegen aus: {0}", Format.Names(r.Withdrawn));
+            if (r.Failed.Count > 0)
+                message += " " + L.F("Erlaubnis konnte nicht entzogen werden: {0}", Format.Names(r.Failed)) + " "
+                    + L.F("({0}) – ihre Zustimmung ist trotzdem weg: ohne Fenster senden sie nichts, bis die Erlaubnis im Job-Fenster neu erteilt ist.", r.FirstError ?? "");
+            Notify(message, error: r.Failed.Count > 0);
+            if (r.Withdrawn.Count > 0) _ = ApplyAutostartAsync();
             return true;
-        }
-
-        /// <summary>Vorautorisierung weg, Zeitplan, „Beim Öffnen prüfen“ und automatisches Ablegen aus; true, wenn sich etwas geändert hat.</summary>
-        static bool WithdrawPreauth(JobDefinition j)
-        {
-            bool auto = j is InboxJob { Filing: FilingMode.AutoSafe };
-            bool changed = j.Preauth != null || j.Schedule.Kind != ScheduleKind.Off || j.RunOnAppStart || auto;
-            j.Preauth = null;
-            j.Schedule = j.Schedule with { Kind = ScheduleKind.Off };
-            j.RunOnAppStart = false;
-            if (j is InboxJob inbox) inbox.Filing = FilingMode.ProposalList;
-            return changed;
         }
 
         async Task<KiUsageMonth> IKiSettingsHost.UsageAsync()
