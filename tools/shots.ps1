@@ -15,7 +15,7 @@ function Get-Shots([string]$dir) {
     }
 }
 $root = Split-Path -Parent $PSScriptRoot
-$dst = Join-Path $env:LOCALAPPDATA 'Temp\aitri-build'
+$dst = if ($env:AITRI_BUILD_DIR) { $env:AITRI_BUILD_DIR } else { Join-Path $env:LOCALAPPDATA 'Temp\aitri-build' }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
