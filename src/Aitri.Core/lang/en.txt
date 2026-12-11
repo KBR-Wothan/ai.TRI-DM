@@ -1005,3 +1005,5 @@
 1370	The filing was undone; the proposal applies again.
 1371	Learned entry not removed
 1372	Not undone – it still contains something that could not be undone
+1373	A different file now has this name – nothing discarded.
+1374	taken back – please check

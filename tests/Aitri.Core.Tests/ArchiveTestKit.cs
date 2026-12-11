@@ -15,7 +15,10 @@ namespace Aitri.Core.Tests
         public bool Network { get; set; }
         public Dictionary<string, DateTime> Mtimes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public StringComparer NameComparer => Inner.NameComparer;
+        /// <summary>Ersetzt, wenn gesetzt, den Namensvergleich (z. B. ein Dateisystem mit Groß-/Kleinschreibung).</summary>
+        public StringComparer? Comparer { get; set; }
+
+        public StringComparer NameComparer => Comparer ?? Inner.NameComparer;
 
         public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
         {
@@ -44,7 +47,10 @@ namespace Aitri.Core.Tests
         public bool IsInUse(string path) => Inner.IsInUse(path);
         public bool SameVolume(string a, string b) => Inner.SameVolume(a, b);
         public IReadOnlyList<DriveEntry> Drives() => Inner.Drives();
-        public string? ValidateName(string name) => Inner.ValidateName(name);
+        /// <summary>Ersetzt, wenn gesetzt, die Namensprüfung (null = gültig).</summary>
+        public Func<string, string?>? ValidateHook { get; set; }
+
+        public string? ValidateName(string name) => ValidateHook != null ? ValidateHook(name) : Inner.ValidateName(name);
     }
 
     /// <summary>Baut einen <see cref="ArchiveIndex"/> aus einer Liste von Ordnern und Dateien (im Speicher, ohne Datenträger).</summary>
