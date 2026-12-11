@@ -179,23 +179,14 @@ namespace Aitri
             => KindOf(path) == Kind.Image && !images ? new DocumentContent("", [], 1, true) : null;
 
         /// <summary>„Dateityp wird nicht unterstützt“ für eine Datei, deren Text nicht in den Index kommt (<see cref="ContentTypes.IsIndexed"/>).</summary>
-        internal static IndexText NotIndexed(string path)
-        {
-            string name = FsPath.Name(path);
-            int dot = name.LastIndexOf('.');
-            string ext = dot > 0 ? name[dot..].ToLowerInvariant() : "";
-            return Failed(TextState.Unsupported, L.F("Dateityp „{0}“ wird zum Lesen des Inhalts nicht unterstützt.", ext.Length > 0 ? ext : name));
-        }
+        internal static IndexText NotIndexed(string path) => Failed(TextState.Unsupported, NotSupported(path));
 
         /// <summary>Kein Text, nur der Zustand mit Grund.</summary>
         internal static IndexText Failed(TextState state, string reason) => new([], false, false, state, reason);
 
+        /// <summary>Der Typ aus der Endung (<see cref="ContentTypes.Extension"/>, dieselbe Stelle wie für den Index).</summary>
         static Kind KindOf(string path)
-        {
-            string name = FsPath.Name(path);
-            int dot = name.LastIndexOf('.');
-            string ext = dot > 0 ? name[dot..].ToLowerInvariant() : "";
-            return ext switch
+            => ContentTypes.Extension(path) switch
             {
                 @".pdf" => Kind.Pdf,
                 @".docx" => Kind.Word,
@@ -203,9 +194,14 @@ namespace Aitri
                 @".pptx" => Kind.PowerPoint,
                 @".txt" or @".md" or @".csv" => Kind.Text,
                 @".png" or @".jpg" or @".jpeg" => Kind.Image,
-                _ => throw new FsException(FsError.Other, path,
-                    L.F("Dateityp „{0}“ wird zum Lesen des Inhalts nicht unterstützt.", ext.Length > 0 ? ext : name)),
+                _ => throw new FsException(FsError.Other, path, NotSupported(path)),
             };
+
+        /// <summary>„Dateityp „.xyz“ wird … nicht unterstützt“ (ohne Endung mit dem Namen).</summary>
+        static string NotSupported(string path)
+        {
+            string ext = ContentTypes.Extension(path);
+            return L.F("Dateityp „{0}“ wird zum Lesen des Inhalts nicht unterstützt.", ext.Length > 0 ? ext : FsPath.Name(path));
         }
 
         DocumentContent Read(Stream content, string path, Kind kind, int maxPages, int maxChars, bool images, CancellationToken ct)

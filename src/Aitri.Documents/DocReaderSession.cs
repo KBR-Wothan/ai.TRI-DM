@@ -15,12 +15,16 @@ namespace Aitri
     /// Dateien, nach jeder Antwort ohne Text (Zustand weder <see cref="TextState.Indexed"/> noch <see cref="TextState.NoTextLayer"/>) und nach
     /// jeder Grenze. Grenzen je Datei: Zeit <see cref="TimeLimit"/> je Anfrage (danach wird der Prozess beendet: „dauert zu lange“), Speicher
     /// – den misst das System je Prozess; erreicht ihn ein Prozess, der schon Dateien gelesen hat, liest ein frischer die Datei noch einmal,
-    /// erst dort heißt es <see cref="TextState.TooLarge"/> (F8). Ein Absturz oder eine unvollständige Antwort: <see cref="TextState.Unreadable"/>.
-    /// Die Datei liest ai.TRI selbst über <paramref name="fs"/> (wie <see cref="IsolatedDocumentReader.Load"/>); fehlt sie, ist sie gesperrt
-    /// oder zu groß, ist das ohne Leseprozess klar. Ein Abbruch über ct beendet den Prozess sofort. Lässt sich der Leseprozess nicht starten,
-    /// kommt das als <see cref="FsException"/> (kein Fehler der Datei). Anfragen einer Sitzung laufen nacheinander; alle Datei- und
-    /// Prozessaufrufe laufen im Hintergrund, nie auf dem aufrufenden (UI-)Thread. Plattformneutral: gestartet wird über
-    /// <see cref="IProcessLauncher"/>, die Priorität bestimmt <see cref="LowPriority"/>.
+    /// erst dort heißt es <see cref="TextState.TooLarge"/> (F8; die Speichergrenze zählt auch dann, wenn der Leser vorher selbst noch „zu
+    /// große Datenmengen“ gemeldet hat). Ebenso einen frischen Versuch bekommt eine Datei, deren Anfrage einen gebrauchten Prozess nicht mehr
+    /// erreicht (er ist zwischen zwei Anfragen gestorben). Ein Absturz oder eine unvollständige Antwort: <see cref="TextState.Unreadable"/>;
+    /// eine unerwartete Ausnahme geht an den Aufrufer, der Prozess wird dabei beendet. Die Datei liest ai.TRI selbst über <paramref name="fs"/>
+    /// (wie <see cref="IsolatedDocumentReader.Load"/>); fehlt sie, ist sie gesperrt oder zu groß, ist das ohne Leseprozess klar. Ein Abbruch
+    /// über ct beendet den Prozess sofort. Lässt sich der Leseprozess nicht starten, kommt das als <see cref="FsException"/> (kein Fehler
+    /// der Datei). Anfragen einer Sitzung warten in einer Schlange und laufen nacheinander; die Datei wird erst gelesen, wenn ihre Anfrage
+    /// dran ist – ai.TRI hält je Sitzung höchstens eine Datei im Speicher. Alle Datei- und Prozessaufrufe laufen im Hintergrund, nie auf dem
+    /// aufrufenden (UI-)Thread. Plattformneutral: gestartet wird über <see cref="IProcessLauncher"/>, die Priorität bestimmt
+    /// <see cref="LowPriority"/>.
     /// </summary>
     public sealed class DocReaderSession(IProcessLauncher launcher, IFileSystem fs, string program) : IIndexTextReader, IAsyncDisposable
     {
@@ -53,25 +57,26 @@ namespace Aitri
 
         async Task<IndexText> ReadCoreAsync(string path, CancellationToken ct)
         {
-            byte[] content;
-            try
-            {
-                content = IsolatedDocumentReader.Load(fs, path, IndexLimits.MaxChars, ct);
-            }
-            catch (DocumentReader.FileTooLargeException e)
-            {
-                return DocumentReader.Failed(TextState.TooLarge, e.Message);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return DocumentReader.Failed(TextState.Unreadable, e.Message);   // fehlt, gesperrt, keine Rechte – wie im Dateisystem
-            }
-            IReadOnlyList<ReadOnlyMemory<byte>> request = DocReaderProtocol.WriteRequest(new DocReaderProtocol.Request(content, FsPath.Name(path),
-                IndexLimits.MaxPages, IndexLimits.MaxChars, false, L.Current, DocReaderProtocol.RequestKind.IndexText));
+            // erst in der Schlange warten, dann die Datei lesen: wer wartet, hält keine Datei im Speicher (M3)
             await _gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
+                byte[] content;
+                try
+                {
+                    content = IsolatedDocumentReader.Load(fs, path, IndexLimits.MaxChars, ct);
+                }
+                catch (DocumentReader.FileTooLargeException e)
+                {
+                    return DocumentReader.Failed(TextState.TooLarge, e.Message);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return DocumentReader.Failed(TextState.Unreadable, e.Message);   // fehlt, gesperrt, keine Rechte – wie im Dateisystem
+                }
+                IReadOnlyList<ReadOnlyMemory<byte>> request = DocReaderProtocol.WriteRequest(new DocReaderProtocol.Request(content,
+                    FsPath.Name(path), IndexLimits.MaxPages, IndexLimits.MaxChars, false, L.Current, DocReaderProtocol.RequestKind.IndexText));
                 return await ServeAsync(path, request, ct).ConfigureAwait(false);
             }
             finally
@@ -88,36 +93,52 @@ namespace Aitri
             {
                 ILimitedProcess process = Running(path);
                 bool fresh = _served == 0;
-                (IndexText? answer, bool timedOut) = await ExchangeAsync(process, request, ct).ConfigureAwait(false);
-                if (answer != null && !timedOut && !ct.IsCancellationRequested)
+                Exchange x;
+                try
                 {
-                    _served++;
-                    if (answer.State is not (TextState.Indexed or TextState.NoTextLayer) || _served >= IndexLimits.FilesPerProcess)
-                        await StopAsync().ConfigureAwait(false);
+                    x = await ExchangeAsync(process, request, ct).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // unerwartet (M2): nie bleibt ein Prozess mitten in einer Antwort stehen – die nächste Anfrage bekommt einen neuen
+                    await StopAsync().ConfigureAwait(false);
+                    throw;
+                }
+                IndexText? answer = x.Answer;
+                if (answer?.State is TextState.Indexed or TextState.NoTextLayer && !x.TimedOut && !ct.IsCancellationRequested)
+                {
+                    if (++_served >= IndexLimits.FilesPerProcess) await StopAsync().ConfigureAwait(false);
                     return answer;
                 }
-                // keine (verwertbare) Antwort, oder eine Grenze hat zugeschlagen: dieser Prozess ist am Ende
+                // eine Antwort ohne Text, keine (gültige) Antwort oder eine Grenze: dieser Prozess ist am Ende
                 bool memory = await StopAsync().ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                if (answer != null) return answer;   // vollständig, kurz bevor die Zeitgrenze kam
-                if (memory)
+                if (answer?.State is TextState.Indexed or TextState.NoTextLayer) return answer;   // vollständig, kurz bevor die Zeitgrenze kam
+                // Speichergrenze – auch wenn der Leser vorher selbst noch „zu große Datenmengen“ gemeldet hat (M1) – oder die Anfrage kam nicht
+                // an, weil der Prozess schon weg war (M2): in einem Prozess, der schon Dateien gelesen hat, einmal frisch versuchen (F8: auch
+                // Reste früherer Dateien zählen zur Grenze)
+                if (!fresh && !retried && (memory || (!x.Delivered && !x.TimedOut)))
                 {
-                    // die Grenze gilt je Prozess: auch Reste früherer Dateien zählen mit – ein frischer Prozess versucht es noch einmal
-                    if (!fresh && !retried)
-                    {
-                        retried = true;
-                        continue;
-                    }
+                    retried = true;
+                    continue;
+                }
+                if (memory)
                     return DocumentReader.Failed(TextState.TooLarge, L.F("Das Lesen braucht zu viel Speicher (über {0}).",
                         Format.Size(MemoryLimit, CultureInfo.CurrentCulture)));
-                }
-                if (timedOut)
+                if (answer != null) return answer;   // ohne Text: beschädigt, kennwortgeschützt, zu groß …
+                if (x.TimedOut)
                     return DocumentReader.Failed(TextState.Unreadable, L.F("Das Lesen dauert zu lange (über {0} s).",
                         Math.Max(1, (int)Math.Round(TimeLimit.TotalSeconds))));
                 Trace.TraceWarning(@"DocReaderSession: Leseprozess ohne gültige Antwort beendet");
                 return DocumentReader.Failed(TextState.Unreadable, L.T("Die Datei lässt sich nicht lesen: zu groß, zu aufwendig oder beschädigt."));
             }
         }
+
+        /// <summary>
+        /// Ergebnis eines Austauschs: die Antwort (null: keine gültige), ob die Zeitgrenze zugeschlagen hat und ob die Anfrage den Prozess
+        /// erreicht hat (false: Schreiben gescheitert, er war schon weg).
+        /// </summary>
+        readonly record struct Exchange(IndexText? Answer, bool TimedOut, bool Delivered);
 
         /// <summary>
         /// Der laufende Leseprozess oder ein neuer: abgeschottet, mit Speichergrenze, ohne Zeitgrenze im Launcher (die gilt je Anfrage), mit
@@ -152,12 +173,13 @@ namespace Aitri
 
         /// <summary>
         /// Schickt eine Anfrage und liest genau einen Rahmen als Antwort. Nach <see cref="TimeLimit"/> (ab dem Senden) oder bei einem Abbruch
-        /// über <paramref name="ct"/> wird der Prozess beendet; damit enden auch Ein- und Ausgabe. Antwort null: keine (gültige).
+        /// über <paramref name="ct"/> wird der Prozess beendet; damit enden auch Ein- und Ausgabe. Scheitert schon das Schreiben, war der
+        /// Prozess weg: dann wird nicht auf eine Antwort gewartet.
         /// </summary>
-        async Task<(IndexText? Answer, bool TimedOut)> ExchangeAsync(ILimitedProcess process, IReadOnlyList<ReadOnlyMemory<byte>> request,
-            CancellationToken ct)
+        async Task<Exchange> ExchangeAsync(ILimitedProcess process, IReadOnlyList<ReadOnlyMemory<byte>> request, CancellationToken ct)
         {
             int timedOut = 0;
+            bool delivered = true;
             IndexText? answer = null;
             using (var timer = new CancellationTokenSource(TimeLimit))
             using (timer.Token.Register(() =>
@@ -172,17 +194,22 @@ namespace Aitri
                     foreach (ReadOnlyMemory<byte> part in request) await process.Input.WriteAsync(part).ConfigureAwait(false);
                     await process.Input.FlushAsync().ConfigureAwait(false);
                 }
-                catch (IOException) { }   // schon beendet: die Ausgabe ist dann leer
-                catch (ObjectDisposedException) { }
-                try
+                catch (Exception e) when (e is IOException or ObjectDisposedException)
                 {
-                    answer = DocReaderProtocol.ReadIndexAnswer(await DocReaderProtocol.ReadFrameAsync(process.Output, DocReaderProtocol.MaxIndexAnswerBytes)
-                        .ConfigureAwait(false));
+                    delivered = false;   // schon beendet
                 }
-                catch (InvalidDataException) { }   // unvollständig: Absturz, Grenze, Abbruch
+                if (delivered)
+                {
+                    try
+                    {
+                        answer = DocReaderProtocol.ReadIndexAnswer(await DocReaderProtocol.ReadFrameAsync(process.Output,
+                            DocReaderProtocol.MaxIndexAnswerBytes).ConfigureAwait(false));
+                    }
+                    catch (InvalidDataException) { }   // unvollständig: Absturz, Grenze, Abbruch
+                }
             }
             // erst nach dem Abmelden gelesen: kommt die Zeitgrenze nicht mehr, steht hier ihr endgültiger Wert
-            return (answer, Volatile.Read(ref timedOut) != 0);
+            return new Exchange(answer, Volatile.Read(ref timedOut) != 0, delivered);
         }
 
         /// <summary>
