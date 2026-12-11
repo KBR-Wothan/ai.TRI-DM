@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Aitri
 {
@@ -232,6 +233,8 @@ namespace Aitri
         }
 
         /// <summary>Ordner immer oben; dann nach Schlüssel (bei Ordnern mit Größe: nur Name); bei Gleichstand nach Name.</summary>
+        // Heiße Vergleichsmethode: sofort voll optimiert übersetzen (ReadyToRun-Code wäre beim ersten Sortieren langsamer).
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         int Compare(FileItem a, FileItem b)
         {
             bool da = a.Entry.IsDir, db = b.Entry.IsDir;
