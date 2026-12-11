@@ -8,11 +8,13 @@ namespace Aitri
         /// <summary>
         /// Ohne Angaben: das Programm. <c>--selftest …</c>: Selbsttest (siehe <see cref="SelfTest"/>) – <c>perf</c> ohne Fenster,
         /// <c>start</c> mit dem normalen Fenster. Ungültige Angaben dazu beenden mit Exit <see cref="SelfTest.ErrorExit"/> und einer
-        /// Meldung auf stderr, ohne ein Fenster zu öffnen.
+        /// Meldung auf stderr, ohne ein Fenster zu öffnen. <c>--job "&lt;Name&gt;"</c>: den Job einmal abarbeiten, ohne Fenster und bevor
+        /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs.
         /// </summary>
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == CommandLineJob.Option) return CommandLineJob.RunFromArgs(args);
             SelfTestRequest? selfTest = null;
             if (args.Length > 0 && args[0] == SelfTest.Option)
             {
