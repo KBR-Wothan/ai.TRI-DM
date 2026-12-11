@@ -1340,3 +1340,5 @@
 1370	Die Ablage wurde rückgängig gemacht; der Vorschlag gilt wieder.
 1371	Gelerntes nicht entfernt
 1372	Nicht zurückgenommen – darin liegt noch, was sich nicht zurücknehmen ließ
+1373	Unter diesem Namen liegt inzwischen eine andere Datei – nichts verworfen.
+1374	zurückgeholt – bitte prüfen

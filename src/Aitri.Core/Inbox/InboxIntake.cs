@@ -808,7 +808,8 @@ namespace Aitri
         /// <see cref="TransferState.Filing"/>, das gerade ein anderer Prozess ablegt). Ist ein Ordner nicht lesbar, bleiben seine Einträge.
         /// <para>Rückkehr nach Rückgängig (Konzept 5.8): Hat eine Datei ohne passenden Eintrag die SHA eines abgelegten Eintrags
         /// (<see cref="TransferState.Filed"/>), kam die Ablage zurück – der Eintrag wird wieder <see cref="TransferState.Proposed"/> mit dem
-        /// alten Vorschlag (ohne Vorschlag <see cref="TransferState.New"/>), das Ziel gilt nicht mehr (<see cref="TransferEntry.FiledPath"/>,
+        /// alten Vorschlag (ohne Vorschlag <see cref="TransferState.New"/>), aber nie mehr „sicher“ (<see cref="Proposal.Safe"/> false, Notiz
+        /// „zurückgeholt – bitte prüfen“: kein automatisches Ablegen, nicht vorbelegt), das Ziel gilt nicht mehr (<see cref="TransferEntry.FiledPath"/>,
         /// <see cref="ProcessedRecord.FinalPath"/>), das Gelernte zu dieser SHA wird entfernt (<see cref="LearnedStore.Remove"/>); ein mit der
         /// Ablage übernommener Absender bleibt in der Liste.</para>
         /// Geändert wird unter der Sperre auf dem frisch gelesenen Stand: was ein anderer Prozess inzwischen geändert hat, bleibt.
@@ -897,6 +898,9 @@ namespace Aitri
                         x.State = x.Proposal != null ? TransferState.Proposed : TransferState.New;
                         x.File = path;
                         x.FiledPath = null;
+                        // vom Nutzer zurückgeholt: nie wieder von selbst abgelegt, nicht vorbelegt – erst nach einem Blick darauf
+                        if (x.Proposal != null) x.Proposal.Safe = false;
+                        x.Note = L.T("zurückgeholt – bitte prüfen");
                     }
                     if (legacy != null) legacyLeft = list.Count(x => IsLive(x) && InDir(x.File, legacy));
                 });

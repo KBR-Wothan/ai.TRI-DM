@@ -59,7 +59,10 @@ namespace Aitri.Core.Tests
             if (error != null) throw new FsException(error.Value, path, "Testfehler " + error);
         }
 
-        public StringComparer NameComparer => inner.NameComparer;
+        /// <summary>Ersetzt, wenn gesetzt, den Namensvergleich (z. B. ein Dateisystem mit Groß-/Kleinschreibung).</summary>
+        public StringComparer? Comparer { get; set; }
+
+        public StringComparer NameComparer => Comparer ?? inner.NameComparer;
 
         /// <summary>Ersetzt, wenn gesetzt, die Einträge von Enumerate: bekommt Ordner und die echten Einträge (z. B. um mittendrin abzubrechen).</summary>
         public Func<string, IEnumerable<FileEntry>, IEnumerable<FileEntry>>? EnumerateHook { get; set; }
