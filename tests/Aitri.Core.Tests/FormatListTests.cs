@@ -3,6 +3,7 @@ using Xunit;
 namespace Aitri.Core.Tests
 {
     /// <summary>Namens- und Zähltexte der Dialoge (B3): was betroffen ist, steht im Dialog.</summary>
+    [Xunit.Collection(LanguageCollection.Name)]
     public class FormatListTests : System.IDisposable
     {
         public FormatListTests() => L.Init("de");
