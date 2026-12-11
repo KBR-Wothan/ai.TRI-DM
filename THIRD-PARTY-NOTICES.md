@@ -5,12 +5,14 @@ taken from its NuGet package metadata (`license` element of the `.nuspec`, or th
 itself is not shipped (the program is framework-dependent).
 
 Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, `ai.TRI.dll`, `Aitri.Core.dll`, `Aitri.Ki.dll`,
-`Aitri.Documents.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document reading process
-`aitri-docreader.exe` with `aitri-docreader.dll`, `aitri-docreader.deps.json` and `aitri-docreader.runtimeconfig.json`, `LICENSE`,
-`README.md`, this file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while building and not shipped:
-`Avalonia.BuildServices`, the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp (including
-`SkiaSharp.NativeAssets.Linux.NoDependencies`), and the Linux and macOS native assets of PDFium (`bblanchon.PDFium.Linux`,
-`bblanchon.PDFium.macOS`).
+`Aitri.Documents.dll`, `Aitri.Pdf.dll`, `Aitri.Platform.Windows.dll`, `ai.TRI.deps.json`, `ai.TRI.runtimeconfig.json`, the document
+reading process `aitri-docreader.exe` with `aitri-docreader.dll`, `aitri-docreader.deps.json` and `aitri-docreader.runtimeconfig.json`,
+the PDF checking process `aitri-pdftool.exe` with `aitri-pdftool.dll`, `aitri-pdftool.deps.json` and `aitri-pdftool.runtimeconfig.json`,
+`LICENSE`, `README.md`, this file) or named in this document; the release build (`build.cmd release`) fails otherwise. Used only while
+building and not shipped: `Avalonia.BuildServices`, the Linux, macOS and WebAssembly native assets of SkiaSharp and HarfBuzzSharp
+(including `SkiaSharp.NativeAssets.Linux.NoDependencies`), the Linux and macOS native assets of PDFium (`bblanchon.PDFium.Linux`,
+`bblanchon.PDFium.macOS`), and the parts `PdfSharp.WPFonts`, `PdfSharp.Quality` and `PdfSharp.Snippets` of the package `PDFsharp`
+(see below).
 
 | Package (version) | Files in the program folder | License | Copyright | Source |
 |---|---|---|---|---|
@@ -41,6 +43,10 @@ Every file in the program folder is either part of ai.TRI itself (`ai.TRI.exe`, 
 | DocumentFormat.OpenXml (3.5.1) | DocumentFormat.OpenXml.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/Open-XML-SDK |
 | DocumentFormat.OpenXml.Framework (3.5.1) | DocumentFormat.OpenXml.Framework.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/Open-XML-SDK |
 | System.IO.Packaging (10.0.2) | System.IO.Packaging.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
+| PDFsharp (6.2.4) | PdfSharp.dll, PdfSharp.System.dll, PdfSharp.Shared.dll, PdfSharp.BarCodes.dll, PdfSharp.Charting.dll, PdfSharp.Cryptography.dll | MIT (6.2.4 is the last version under MIT, see below) | Copyright (c) 2001-2026 empira Software GmbH, Troisdorf (Cologne Area), Germany | https://github.com/empira/PDFsharp |
+| Microsoft.Extensions.Logging.Abstractions (8.0.3) | Microsoft.Extensions.Logging.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/runtime |
+| Microsoft.Extensions.DependencyInjection.Abstractions (8.0.2) | Microsoft.Extensions.DependencyInjection.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/runtime |
+| System.Security.Cryptography.Pkcs (10.0.16) | System.Security.Cryptography.Pkcs.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
 
 The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
 libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and
@@ -70,6 +76,17 @@ of the program folder. This software is based in part on the work of the Indepen
 FreeType: `libSkiaSharp.dll` and `pdfium.dll` both contain the FreeType font engine (FreeType License, see the two license files
 named above). This software is based in part on the work of the FreeType Team (https://freetype.org). Portions of this software are
 copyright © 1996-2025 The FreeType Project (https://freetype.org). All rights reserved.
+
+PDFsharp is used only by the PDF checking process `aitri-pdftool.exe` (inbox function). Version 6.2.4 is licensed under the MIT
+License (`license` element of the `.nuspec`; the package contains no license file, the license file of the PDFsharp repository at the
+tag `v6.2.4` carries the copyright line given in the table); from version 6.5.0 on, PDFsharp is offered under the AGPL-3.0 or a
+commercial license, which is why ai.TRI stays on 6.2.4. `PdfSharp.dll` contains the ICC profile `sRGB2014.icc` (Copyright
+International Color Consortium, 2015), which under the ICC's license terms for its profiles "may be copied, distributed, embedded,
+made, used, and sold without restriction" (https://registry.color.org/profile-library/#license). The package also contains `PdfSharp.WPFonts`
+(six Segoe WP fonts from an early Windows Phone SDK, whose license is not stated in the package) and the development aids
+`PdfSharp.Quality` and `PdfSharp.Snippets`, which depend on it; ai.TRI does not use them and they are not part of the program folder.
+PDFsharp requires `System.Security.Cryptography.Pkcs` 8.0.1, which has known vulnerabilities (CVE-2026-70162, CVE-2026-84008);
+ai.TRI ships the fixed version 10.0.16 instead.
 
 ## Tesseract OCR (tools/tesseract)
 

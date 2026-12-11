@@ -783,3 +783,27 @@
 1124	The job “{0}” has since been renamed to “{1}” – nothing was saved.
 1125	“{0}” now holds a different job – nothing was saved.
 1126	The job “{0}” no longer exists – nothing was renamed.
+1132	the extension is not .pdf
+1133	The PDF checking program ({0}) is incomplete: {1} is missing.
+1134	{0} (at most {1})
+1135	check aborted: needs too much memory (over {0})
+1136	check aborted: takes too long (over {0} s)
+1137	check aborted: the checking program gave no valid answer
+1138	The PDF checking program ({0}) cannot be started: {1}
+1139	no PDF signature (%PDF-) in the first 1,024 bytes
+1140	opens only with a password
+1141	cannot be opened: {0}
+1142	no page
+1143	page {0} cannot be rendered
+1144	check aborted: {0}
+1145	{0} pages (at most {1})
+1146	JavaScript
+1147	launch action (/Launch)
+1148	automatic action on opening
+1149	embedded file without a name
+1150	embedded file {0} (no readable invoice XML)
+1151	embedded file {0} (invoice XML over {1})
+1152	embedded file {0}
+1153	without a name
+1154	and {0} more
+1155	{0} embedded files: {1}
