@@ -675,7 +675,8 @@ namespace Aitri.Tests
 
         /// <summary>
         /// Ordner geändert, im bisherigen liegen Dateien: Frage „verschieben“ oder „liegen lassen“. Liegen lassen vermerkt den bisherigen Ordner
-        /// (der Job arbeitet ihn weiter ab); verschieben geht über die Warteschlange.
+        /// (der Job arbeitet ihn weiter ab); verschieben geht über die Warteschlange und vermerkt ihn ebenso, wenn für die Rolle kein anderer
+        /// vermerkt ist (R37); sonst gibt es nur „verschieben“, und der Vermerk bleibt.
         /// </summary>
         [AvaloniaFact]
         public void FolderChangedWithFiles_MoveOrKeep_KeepSetsLegacy()
@@ -712,15 +713,32 @@ namespace Aitri.Tests
             Assert.Contains(L.T("Verschobene Belege werden neu vorgeschlagen."), move.Message);
             Answer(move, yes: true);
             summary = WaitForConfirm(w, Summary);
-            Assert.Contains(L.F("Die Dateien werden nach „{0}“ verschoben.", transfer), summary.Message);
+            Assert.Contains(L.F("Die Dateien werden nach „{0}“ verschoben; was dabei liegen bleibt (Konflikt, Fehler, Abbruch), arbeitet der Job im bisherigen Ordner weiter ab, bis er leer ist.", transfer), summary.Message);
             Answer(summary, yes: true);
             Pump.Until(() => jw.Idle && File.Exists(Path.Combine(transfer, "beleg.pdf")));
             Assert.False(File.Exists(Path.Combine(oldTransfer, "beleg.pdf")));
             saved = Load("Belege");
             Assert.Equal(transfer, saved.TransferDir);
-            Assert.Null(saved.Legacy.Transfer);
+            // R37: auch verschoben bleibt der bisherige Ordner vermerkt – was der Auftrag nicht schafft, arbeitet der Job dort weiter ab
+            Assert.Equal(oldTransfer, saved.Legacy.Transfer);
             Assert.Equal(job.InputDir, saved.Legacy.Input);
             Assert.Contains(rt.Services.Queue!.Jobs, j => j is MoveJob);
+
+            // Eingang noch einmal geändert, der vermerkte bisherige Eingang ist noch nicht abgearbeitet: nur verschieben, sein Vermerk bleibt
+            File.WriteAllText(Path.Combine(neu, "scan3.pdf"), "%PDF-1.4");
+            string third = _env.Folder("Dritter Eingang");
+            jw.InputBox.Text = third;
+            Click(jw.SaveButton);
+            ConfirmDialog only = WaitForConfirm(w, L.F("Im {0} „{1}“ liegen noch {2}.", L.T("bisherigen Eingang"), neu, Format.Counts(1, 0)));
+            Assert.Equal(L.T("_Zurück"), only.FindControl<Button>("NoButton")!.Content);
+            Answer(only, yes: true);
+            summary = WaitForConfirm(w, Summary);
+            Assert.Contains(L.F("Die Dateien werden nach „{0}“ verschoben.", third), summary.Message);
+            Answer(summary, yes: true);
+            Pump.Until(() => jw.Idle && File.Exists(Path.Combine(third, "scan3.pdf")));
+            saved = Load("Belege");
+            Assert.Equal(third, saved.InputDir);
+            Assert.Equal(job.InputDir, saved.Legacy.Input);
             w.Close();
         }
 
