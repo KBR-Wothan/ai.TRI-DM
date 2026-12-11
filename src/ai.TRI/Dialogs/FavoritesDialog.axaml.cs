@@ -71,9 +71,16 @@ namespace Aitri.Dialogs
             _keyLabel = keyLabel;
             KeyBox.ItemsSource = new[] { "–" }.Concat(Enumerable.Range(1, 9).Select(keyLabel)).ToList();
             foreach (Favorite f in items) AddRow(f);
+            _initial = _items.ToArray();
             if (_items.Count > 0) List.SelectedIndex = 0;
             ShowSelected();
         }
+
+        /// <summary>Die Favoriten beim Öffnen: Vergleichsstand für ungespeicherte Änderungen (Ändern und Zurückändern zählt nicht).</summary>
+        Favorite[] _initial = Array.Empty<Favorite>();
+
+        /// <summary>Die Liste weicht vom Stand beim Öffnen ab.</summary>
+        protected override bool HasUnsavedChanges => !_items.SequenceEqual(_initial);
 
         /// <summary>Die Einträge, wie sie gerade im Dialog stehen (für Tests).</summary>
         internal IReadOnlyList<Favorite> Entries => _items.ToList();
