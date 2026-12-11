@@ -40,19 +40,37 @@ namespace Aitri.Controls
 
         /// <summary>
         /// <paramref name="check"/> selbst, wenn es gegen alle <paramref name="grounds"/> mindestens <see cref="Minimum"/> hat; sonst in Schritten
-        /// von 5 % zum Schwarz bzw. Weiß hin gemischt, bis es reicht. Die Richtung bestimmt der erste Grund (der Panelgrund): hell → dunkler.
+        /// von 5 % zum Schwarz bzw. Weiß hin gemischt, bis es reicht. Zuerst in der Richtung, die der erste Grund (der Panelgrund) nahelegt
+        /// (hell → dunkler); reicht sie nicht, in der anderen. Reicht keine, die der beiden Grenzfarben, deren schwächster Kontrast größer ist.
         /// </summary>
         public static Color Readable(Color check, IReadOnlyList<Color> grounds)
         {
             if (grounds.Count == 0 || Enough(check, grounds)) return check;
             // bei einer Leuchtdichte von 0,179 kontrastieren Schwarz und Weiß gleich stark
-            Color target = Luminance(grounds[0]) > 0.179 ? Colors.Black : Colors.White;
-            for (int step = 1; step < 20; step++)
+            Color first = Luminance(grounds[0]) > 0.179 ? Colors.Black : Colors.White;
+            Color second = first == Colors.Black ? Colors.White : Colors.Black;
+            if (Toward(check, first, grounds) is { } c1) return c1;
+            if (Toward(check, second, grounds) is { } c2) return c2;
+            return Weakest(second, grounds) > Weakest(first, grounds) ? second : first;
+        }
+
+        /// <summary>Die erste Mischung in Schritten von 5 % zu <paramref name="target"/> hin (bis zu ihm selbst), die reicht; null, wenn keine.</summary>
+        static Color? Toward(Color check, Color target, IReadOnlyList<Color> grounds)
+        {
+            for (int step = 1; step <= 20; step++)
             {
                 Color c = Over(target, step / 20.0, check);
                 if (Enough(c, grounds)) return c;
             }
-            return target;
+            return null;
+        }
+
+        /// <summary>Der schwächste Kontrast der Farbe gegen die Gründe.</summary>
+        static double Weakest(Color c, IReadOnlyList<Color> grounds)
+        {
+            double min = double.MaxValue;
+            foreach (Color g in grounds) min = Math.Min(min, Ratio(c, g));
+            return min;
         }
 
         static bool Enough(Color c, IReadOnlyList<Color> grounds)

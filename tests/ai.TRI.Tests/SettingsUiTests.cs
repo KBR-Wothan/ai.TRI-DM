@@ -267,7 +267,8 @@ namespace Aitri.Tests
                     keys.Add((char.ToLowerInvariant(text[at + 1]), text));
                 }
                 Assert.True(keys.Count >= 15, $"{lang}: zu wenige Zugriffstasten gefunden ({keys.Count})");
-                Assert.Contains(keys, k => k.Text == L.T("_Markierung"));                // jeder Knopf hat eine (auch „Anbieter entfernen“ und „Schließen“)
+                Assert.Contains(keys, k => k.Text == L.T("_Markierung"));
+                // jeder Knopf hat eine (auch „Anbieter entfernen“ und „Schließen“)
                 foreach (Button b in s.GetLogicalDescendants().OfType<Button>())
                     Assert.True((b.Content as string ?? "").Contains('_'), $"{lang}: {b.Name} „{b.Content}“ ohne Zugriffstaste");
                 foreach (var g in keys.GroupBy(k => k.Key).Where(g => g.Count() > 1))
