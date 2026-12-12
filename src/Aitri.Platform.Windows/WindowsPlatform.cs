@@ -11,5 +11,8 @@ namespace Aitri.Platform.Windows
         public ISecretStore Secrets { get; } = new WinSecretStore(settingsDir);
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new WinSystemIntegration();
+
+        /// <summary>Everything über sein IPC-Fenster (nichts von Everything ausgeliefert); der Hintergrund-Thread startet erst beim ersten Fragen.</summary>
+        public IEverything? Everything { get; } = new EverythingClient();
     }
 }
