@@ -441,6 +441,32 @@ public sealed class IndexerTests : IAsyncLifetime
         await Until(() => Entry(P("m.pdf")) != null, "Meldung der neuen Überwachung");
     }
 
+    /// <summary>
+    /// Verschwindet die Wurzel selbst (Laufwerksbuchstabe eines Netzlaufwerks weg – Windows meldet dann „nicht gefunden“ statt „Netz weg“), ist
+    /// eine gemeldete Datei nicht „gelöscht“: nichts wird entfernt, der Suchort wird abgeglichen und gilt als nicht erreichbar.
+    /// </summary>
+    [Fact]
+    public async Task Watch_RootVanished_FileNotFound_NothingRemoved()
+    {
+        _fs.AddDir(_root, F("a.pdf"), F("b.pdf"), D("Sub"));
+        _fs.AddDir(P("Sub"), F("c.pdf"));
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        await ix.ReconcileAsync(null, Ct);
+        FakeDirWatcher w = _shell.TreeWatchers.Single(x => x.Dir == _root);
+
+        _fs.RemoveDir(_root);                                        // Wurzel weg: jeder Stat darunter sagt „nicht gefunden“
+        _fs.RemoveDir(P("Sub"));
+        w.Raise(new DirChange(DirChangeKind.Changed, "a.pdf", null),
+            new DirChange(DirChangeKind.Created, Path.Combine("Sub", "c.pdf"), null));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+
+        await Until(() => _store.RootOf(_root) is { Reachable: false }, "Suchort nicht erreichbar");
+        await Until(() => !ix.Progress.Running, "Abgleich fertig");
+        Assert.Equal(new[] { P("a.pdf"), P("b.pdf"), P("Sub", "c.pdf") }, Paths().Order());   // nichts entfernt
+        Assert.Equal(new[] { "Text von a.pdf" }, _store.PageTexts(P("a.pdf")));
+    }
+
     /// <summary>M4: hängt ein Netzlaufwerk beim Übernehmen einer Änderung, werden Änderungen anderer (lokaler) Suchorte trotzdem übernommen.</summary>
     [Fact]
     public async Task Watch_HangingRoot_OtherRootStillApplied()
