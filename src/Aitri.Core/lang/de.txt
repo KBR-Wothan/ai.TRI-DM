@@ -1873,3 +1873,10 @@
 1920	_Ordner
 1921	_Fundstelle
 1922	Seite {0}: 
+1923	In der flachen Ansicht gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.
+1924	Im Suchergebnis gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.
+1925	Nach Erstellungsdatum sortieren
+1926	erstellt angelegt
+1927	Nach Ordner sortieren
+1928	ordner pfad fundort speicherort
+1929	Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht.

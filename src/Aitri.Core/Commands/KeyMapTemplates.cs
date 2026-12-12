@@ -55,6 +55,8 @@ view.sortName       Ctrl+F3
 view.sortExt        Ctrl+F4
 view.sortDate       Ctrl+F5
 view.sortSize       Ctrl+F6
+view.sortCreated    Ctrl+F7
+view.sortFolder     Ctrl+F8
 sel.toggle          Insert, Space
 sel.pattern         Add
 sel.unpattern       Subtract
@@ -85,7 +87,8 @@ app.contextMenu     Apps, Shift+F10
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
-        // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren. Strg+←/→ (Mission Control) und Cmd+H/M (System) sind gemieden.
+        // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren (3: Ordner, nur Listen; 4: Erstellt). Strg+←/→ (Mission Control) und
+        // Cmd+H/M (System) sind gemieden.
         // „Gehe zu Ordner des Eintrags“: Umschalt+Enter wie unter Windows, dazu Cmd+Umschalt+↑ (der umschließende Ordner, wie Cmd+↑ im Finder).
         const string MacTable = @"
 nav.open            Meta+Down, Meta+O
@@ -123,6 +126,8 @@ view.sortName       Ctrl+Alt+Meta+D1
 view.sortExt        Ctrl+Alt+Meta+D2
 view.sortDate       Ctrl+Alt+Meta+D5
 view.sortSize       Ctrl+Alt+Meta+D6
+view.sortCreated    Ctrl+Alt+Meta+D4
+view.sortFolder     Ctrl+Alt+Meta+D3
 sel.toggle          Space, Meta+Shift+Space
 sel.pattern         Add, Meta+Alt+OemPlus
 sel.unpattern       Subtract, Meta+Alt+OemMinus

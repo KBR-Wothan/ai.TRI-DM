@@ -37,6 +37,26 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Wie ein Eintrag in Rückfragen und Titeln heißt: sein Name – in einer Liste, in der der Name mehrmals vorkommt (gleiche Namen aus
+        /// verschiedenen Ordnern), mit dem Text der Spalte „Ordner“ davor (z. B. „B\Rechnung.pdf“), damit klar ist, welcher gemeint ist.
+        /// </summary>
+        public static string DisplayName(PanelTab tab, FileItem item) => DisplayNames(tab, [item])[0];
+
+        /// <summary><see cref="DisplayName"/> für mehrere Einträge (die Namen der Liste werden einmal gezählt).</summary>
+        public static IReadOnlyList<string> DisplayNames(PanelTab tab, IReadOnlyList<FileItem> items)
+        {
+            var names = new string[items.Count];
+            IReadOnlySet<string> twice = tab.View.AmbiguousNames();
+            for (int i = 0; i < names.Length; i++)
+            {
+                FileItem item = items[i];
+                string name = item.Entry.Name;
+                names[i] = twice.Contains(name) && item.FolderText is { } folder ? FsPath.Combine(folder, name) : name;
+            }
+            return names;
+        }
+
+        /// <summary>
         /// Grund, warum Kopieren und Verschieben kein Ziel haben: das inaktive Panel zeigt eine Liste (Suchergebnis, flache Ansicht), keinen
         /// Ordner. Sonst null.
         /// </summary>
@@ -51,8 +71,16 @@ namespace Aitri
         {
             if (c.Ws.Active.Active.List is not { } list) return null;
             IReadOnlyList<KeyChord> keys = c.Services.Keys.Effective(GotoFolderCommand);
-            string key = keys.Count > 0 ? keys[0].Display(OperatingSystem.IsMacOS()) : L.F("„{0}“", L.T("Gehe zu Ordner des Eintrags"));
-            return list.Kind == ListKind.Flat
+            bool flat = list.Kind == ListKind.Flat;
+            if (keys.Count == 0)
+            {
+                // ohne Taste: der Befehl beim Namen, ganz in der Sprache übersetzt (samt deren Anführungszeichen)
+                return flat
+                    ? L.T("In der flachen Ansicht gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.")
+                    : L.T("Im Suchergebnis gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.");
+            }
+            string key = keys[0].Display(OperatingSystem.IsMacOS());
+            return flat
                 ? L.F("In der flachen Ansicht gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.", key)
                 : L.F("Im Suchergebnis gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.", key);
         }

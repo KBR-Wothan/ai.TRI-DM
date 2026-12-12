@@ -211,6 +211,7 @@ namespace Aitri.Core.Tests
                 "nav.gotoFolder",   // Stand 4: wechselt nur in der App in einen Ordner (neuer Tab), ändert keine Datei
                 "panel.switch", "panel.swap", "tab.new", "tab.next", "tab.prev",
                 "view.hidden", "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.columns", "view.fileBuiltin", "view.quick",
+                "view.sortCreated", "view.sortFolder",   // Stand 4: Sortieren nach Erstellt und nach Ordner (nur Listen)
                 "sel.toggle", "sel.pattern", "sel.unpattern", "sel.invert", "sel.all", "sel.none",
                 "app.queue",
             }.Concat(Enumerable.Range(1, 9).Select(n => "nav.favorite" + n)).Order(StringComparer.Ordinal).ToArray();

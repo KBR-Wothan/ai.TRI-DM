@@ -16,6 +16,10 @@ namespace Aitri
         SortKey _folderSort = SortKey.Name;   // Sortierung des Ordners, bevor die Liste kam (gilt nach dem Verlassen wieder)
         bool _folderDescending;
         string? _folderPath;                  // Ordner des Tabs, bevor die Liste kam
+        // eigene Änderungen, die während eines Laufs der Quelle kamen (je Stapel, in ihrer Reihenfolge): die Quelle sah noch den alten Stand –
+        // nach jedem Übernehmen aus dem Lauf (Block, Ersetzen, Ende des erneuten Laufs) werden sie auf das Übernommene noch einmal angewandt
+        readonly List<IReadOnlyList<PathChange>> _runChanges = new();
+        bool _listRunning;
 
         /// <summary>Die Quelle der gezeigten Liste; null, wenn der Tab einen Ordner zeigt.</summary>
         public ListSource? List => _list;
@@ -66,6 +70,8 @@ namespace Aitri
             State = LoadState.Loading;
             Error = null;
             Partial = true;      // bis die Quelle vollständig fertig ist
+            _runChanges.Clear();
+            _listRunning = true;
             Raise();
             return RunList(gen, cts, source, rerun: false);
         }
@@ -87,11 +93,14 @@ namespace Aitri
 
         /// <summary>
         /// Eigene Änderungen (<see cref="OwnChanges"/>) nachführen: nur in einer Liste (einen Ordner hält seine Ordnerüberwachung aktuell),
-        /// siehe <see cref="DirectoryView.ApplyPathChanges"/>. Vom Dispatcher-Thread.
+        /// siehe <see cref="DirectoryView.ApplyPathChanges"/>. Läuft die Quelle gerade (erster Lauf, Strg+R, vor einem Ersetzen), merkt sich der
+        /// Tab den Stapel und wendet ihn auf alles an, was der Lauf noch übernimmt – sonst brächte dessen alter Stand Gelöschtes zurück bzw.
+        /// Verschobenes an den alten Ort. Vom Dispatcher-Thread.
         /// </summary>
         public void ApplyPathChanges(IReadOnlyList<PathChange> changes)
         {
             if (_list == null || changes.Count == 0) return;
+            if (_listRunning) _runChanges.Add(changes);
             View.ApplyPathChanges(changes, _fs.NameComparer);
             Raise();
         }
@@ -123,6 +132,8 @@ namespace Aitri
             }
             State = LoadState.Loading;
             Error = null;
+            _runChanges.Clear();
+            _listRunning = true;
             Raise();
             return RunList(gen, cts, source, rerun: true);
         }
@@ -149,7 +160,7 @@ namespace Aitri
                         collected.AddRange(chunk);
                         return;
                     }
-                    View.AddListEntries(chunk, baseDir);
+                    View.AddListEntries(chunk, baseDir, _runChanges);
                     string? now = View.Current?.Key;
                     if (now == null || autoCursor == null || string.Equals(now, autoCursor, StringComparison.Ordinal))
                     {
@@ -167,7 +178,7 @@ namespace Aitri
                         collected.AddRange(all);
                         return;
                     }
-                    View.SetListEntries(all, baseDir);
+                    View.SetListEntries(all, baseDir, _runChanges);
                     Raise();
                 }));
 
@@ -180,6 +191,8 @@ namespace Aitri
             await PostAsync(() =>
             {
                 if (_disposed || gen != _gen) return false;   // ein neuerer Lauf oder ein Ordner hat übernommen
+                _listRunning = false;
+                if (failure != null) _runChanges.Clear();   // abgebrochen oder gescheitert: das Gezeigte ist schon nachgeführt
                 if (failure is OperationCanceledException)
                 {
                     if (collected == null)
@@ -198,7 +211,8 @@ namespace Aitri
                     Raise();
                     return false;
                 }
-                if (collected != null) View.SetListEntries(collected, baseDir);
+                if (collected != null) View.SetListEntries(collected, baseDir, _runChanges);
+                _runChanges.Clear();   // alles übernommen: ab jetzt gilt das Nachführen allein
                 State = LoadState.Idle;
                 Error = null;
                 Partial = false;

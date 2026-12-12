@@ -225,6 +225,12 @@ namespace Aitri
             Add(r, "view.sortExt", "Nach Endung sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Ext)), kiDirect: true);
             Add(r, "view.sortDate", "Nach Datum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Modified)), kiDirect: true);
             Add(r, "view.sortSize", "Nach Größe sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Size)), kiDirect: true);
+            Add(r, @"view.sortCreated", "Nach Erstellungsdatum sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(SortKey.Created)),
+                kiDirect: true, keywords: "erstellt angelegt");
+            // die Spalte „Ordner“ gibt es nur in Listen (Suchergebnis, flache Ansicht)
+            Add(r, @"view.sortFolder", "Nach Ordner sortieren", ViewCat, c => Tab(c).IsList, c => Sync(() => View(c).SetSort(SortKey.Folder)),
+                kiDirect: true, keywords: "ordner pfad fundort speicherort",
+                whyNot: _ => L.T("Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht."));
             Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync(), kiDirect: true);
         }
 

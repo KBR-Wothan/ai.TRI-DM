@@ -125,14 +125,15 @@ namespace Aitri
             static string Quoted(string s) => @"„" + s + @"“";
             switch (id)
             {
+                // gleiche Namen aus verschiedenen Ordnern (Listen-Tab): mit dem Ordner, damit klar ist, welcher Eintrag gemeint ist
                 case @"nav.open" or @"file.openDefault" or @"edit.file" or @"view.file" or @"file.rename":
-                    return v.Current is { IsParent: false } cur ? Quoted(cur.Entry.Name) : null;
+                    return v.Current is { IsParent: false } cur ? Quoted(CommandSelection.DisplayName(tab, cur)) : null;
                 case @"file.copy" or @"file.move" or @"file.delete" or @"file.deletePermanent" or @"file.multiRename":
                     IReadOnlyList<FileItem> items = v.MarkedOrCurrent();
                     return items.Count switch
                     {
                         0 => null,
-                        1 => Quoted(items[0].Entry.Name),
+                        1 => Quoted(CommandSelection.DisplayName(tab, items[0])),
                         _ => L.F("{0} Einträge", items.Count),
                     };
                 case @"file.mkdir" or @"file.newFile":
