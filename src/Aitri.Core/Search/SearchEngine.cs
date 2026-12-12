@@ -289,7 +289,7 @@ namespace Aitri
                     {
                         IndexGone(x);
                     }
-                    if (root != null && IndexEnters(s, root) && FromIndex(s, root))
+                    if (root != null && await IndexEntersAsync(s, root).ConfigureAwait(false) && FromIndex(s, root))
                     {
                         // im aktuellen bzw. markierten Ordner auch, was der Suchort ausschließt (bei „alle Suchorte“ gelten die Ausschlüsse)
                         if (!s.Location)
@@ -305,17 +305,54 @@ namespace Aitri
             /// <summary>
             /// I1: betritt der Indexer den aktuellen bzw. markierten Ordner überhaupt? Nicht, wenn er selbst oder ein Ordner zwischen Suchort und ihm
             /// versteckt, ein Systemordner, ein Papierkorb oder ein Link ist – dort hätte der Index nichts, das leere Ergebnis wäre still falsch: dann
-            /// wird durchlaufen. Je Ordner ein Stat (im Hintergrund). Lässt sich ein Ordner nicht fragen oder fehlt er, wird ebenfalls durchlaufen
-            /// (der Durchlauf meldet das als Lücke) – außer der Suchort ist ohnehin als nicht erreichbar bekannt: dann zeigt der Index, was er hat.
+            /// wird durchlaufen. Je Ordner ein Stat auf einem eigenen Thread unter dem Wächter (Review Focus 2): kommt die Prüfung
+            /// <see cref="ScopeTimeout"/> lang nicht weiter (hängendes Netzlaufwerk), wird sie aufgegeben und durchlaufen – nie aus dem Index; der
+            /// Durchlauf hat seinen eigenen Wächter und meldet den Ort, wenn er auch hängt, als nicht erreichbar. Lässt sich ein Ordner nicht fragen
+            /// oder fehlt er, wird ebenfalls durchlaufen (der Durchlauf meldet das als Lücke) – außer der Suchort ist ohnehin als nicht erreichbar
+            /// bekannt: dann zeigt der Index, was er hat.
             /// </summary>
-            bool IndexEnters(Scope s, IndexRoot root)
+            async Task<bool> IndexEntersAsync(Scope s, IndexRoot root)
             {
                 if (s.Location || !root.Reachable) return true;
+                using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+                CancellationToken token = checkCts.Token;
+                long progress = 0;
+                Task<bool> check = OnThread(() => IndexEnters(s, root, () => Interlocked.Increment(ref progress), token), @"aitri-search-check");
+                long seen = 0;
+                while (true)
+                {
+                    Task first;
+                    using (var timer = CancellationTokenSource.CreateLinkedTokenSource(_ct))
+                    {
+                        first = await Task.WhenAny(check, _e._clock.Delay(ScopeTimeout, timer.Token)).ConfigureAwait(false);
+                        timer.Cancel();
+                    }
+                    if (first == check) return await check.ConfigureAwait(false);
+                    if (_ct.IsCancellationRequested)
+                    {
+                        Observe(check);
+                        _ct.ThrowIfCancellationRequested();
+                    }
+                    long now = Interlocked.Read(ref progress);
+                    if (now == seen)
+                    {
+                        checkCts.Cancel();   // aufgeben; der hängende Stat liefert nichts mehr
+                        Observe(check);
+                        Trace.TraceInformation(@"SearchEngine: Ordnerprüfung vor dem Index hängt, Ordner wird durchlaufen: " + s.Path);
+                        return false;
+                    }
+                    seen = now;
+                }
+            }
+
+            /// <summary>Die Prüfung zu <see cref="IndexEntersAsync"/> (auf eigenem Thread): <paramref name="tick"/> nach jedem Stat.</summary>
+            bool IndexEnters(Scope s, IndexRoot root, Action tick, CancellationToken token)
+            {
                 var rules = new WalkRules(_settings.SkipHidden, []);
                 string top = FsPath.Normalize(root.Path);
                 for (string? p = s.Path; p != null && !_cmp.Equals(p, top) && FsPath.IsSameOrInside(top, p, _cmp); p = FsPath.Parent(p))
                 {
-                    _ct.ThrowIfCancellationRequested();
+                    token.ThrowIfCancellationRequested();
                     FileEntry? e;
                     try
                     {
@@ -325,6 +362,7 @@ namespace Aitri
                     {
                         return false;
                     }
+                    tick();
                     if (e is not { IsDir: true } || e.IsLink || rules.Skips(e)) return false;
                 }
                 return true;

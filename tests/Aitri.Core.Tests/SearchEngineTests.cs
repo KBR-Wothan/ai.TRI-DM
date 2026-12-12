@@ -748,6 +748,28 @@ namespace Aitri.Core.Tests
             Assert.True(gaps.UsedIndex);                                             // Rechnungen weiter aus dem Index
         }
 
+        /// <summary>
+        /// Review Focus 2 für I1: hängt die Prüfung eines Ordners zwischen Suchort und aktuellem Ordner (Stat auf einem hängenden Netzlaufwerk),
+        /// gibt der Wächter sie nach <see cref="SearchEngine.ScopeTimeout"/> auf – der Index wird nicht benutzt, der Ordner wird durchlaufen.
+        /// </summary>
+        [Fact]
+        public async Task Engine_IndexCheck_HangingStat_WalkedAfterTimeout()
+        {
+            MemIndex ix = Index();
+            var clock = new FakeClock(March) { HoldDelays = true };
+            using FakeFileSystem.StatBlock hang = _fs.BlockStat(P("Rechnungen"));
+            var engine = new SearchEngine(_fs, () => ix, _pool, null, () => _settings, clock);
+            var hits = new Hits();
+            var gaps = new SearchGaps();
+            Task run = engine.RunAsync(Q("Musterstadt", folders: [P("Rechnungen")]), hits.Add, gaps, Ct);
+            await Until(() => hang.Entered.IsSet && clock.Waiting(SearchEngine.ScopeTimeout) == 1, "Prüfung hängt, Wächter wartet");
+            clock.Advance(SearchEngine.ScopeTimeout);
+            await run.WaitAsync(Wait, Ct);
+            Assert.Equal(new[] { P("Rechnungen", "R-1043.pdf"), P("Rechnungen", "R-2000.pdf") }, hits.Paths);
+            Assert.False(gaps.UsedIndex);
+            Assert.NotEmpty(_reader.Calls);                                          // Text aus dem Leseprozess, nicht aus dem Index
+        }
+
         /// <summary>I2: ein innerer Suchort im Erstaufbau macht das Ergebnis unvollständig – auch wenn der äußere fertig ist.</summary>
         [Fact]
         public async Task Engine_NestedRootIncomplete_Noted()
