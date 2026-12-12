@@ -32,6 +32,7 @@ namespace Aitri.Tests
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
+        public IEverything? Everything => null;
 
         /// <summary>Gesetzt, sobald ein Stat unter dem hängenden Pfad wartet.</summary>
         public ManualResetEventSlim StatBlocked { get; } = new(false);

@@ -12,5 +12,11 @@ namespace Aitri
 
         /// <summary>Autostart, Netzpfade, Konsole (nicht „System“ genannt: das verdeckt den Namensraum System).</summary>
         ISystemIntegration Integration { get; }
+
+        /// <summary>
+        /// Die Namenssuche einer laufenden Everything-Instanz (Konzept 5.3); null, wo es sie nicht gibt (andere Betriebssysteme, Tests). Ob
+        /// Everything gerade läuft, sagt erst <see cref="IEverything.IsRunning"/> – nie auf dem UI-Thread fragen.
+        /// </summary>
+        IEverything? Everything { get; }
     }
 }
