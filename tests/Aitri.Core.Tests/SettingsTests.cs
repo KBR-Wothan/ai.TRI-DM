@@ -210,6 +210,73 @@ namespace Aitri.Core.Tests
             Assert.Equal(MarkStyle.Accent, old.Mark);
         }
 
+        /// <summary>
+        /// Stand 4: Einstellungen der Suche (Suchorte mit Ausschlüssen, versteckte Ordner überspringen, einmaliger Archiv-Hinweis) – Vorgaben,
+        /// Speichern und Laden, eine alte settings.json ohne „Search“ bekommt die Vorgaben.
+        /// </summary>
+        [Fact]
+        public void Settings_Search_DefaultsAndRoundTrip()
+        {
+            var fresh = new AppSettings();
+            Assert.NotNull(fresh.Search);
+            Assert.Empty(fresh.Search.Locations);
+            Assert.True(fresh.Search.SkipHidden);
+            Assert.False(fresh.Search.ArchiveHintShown);
+            Assert.Equal("", new SearchLocation().Path);
+            Assert.Empty(new SearchLocation().Excluded);
+
+            string dir = Sub("cfg-search");
+            var store = new SettingsStore(Place(dir));
+            var s = new AppSettings();
+            s.Search.Locations.Add(new SearchLocation { Path = @"D:\Archiv", Excluded = [@"D:\Archiv\Alt", @"D:\Archiv\Kopie"] });
+            s.Search.Locations.Add(new SearchLocation { Path = @"E:\Rechnungen" });
+            s.Search.SkipHidden = false;
+            s.Search.ArchiveHintShown = true;
+            store.Save(SettingsStore.SettingsFile, s);
+
+            AppSettings back = store.Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.Equal(2, back.Search.Locations.Count);
+            Assert.Equal(@"D:\Archiv", back.Search.Locations[0].Path);
+            Assert.Equal(new[] { @"D:\Archiv\Alt", @"D:\Archiv\Kopie" }, back.Search.Locations[0].Excluded);
+            Assert.Equal(@"E:\Rechnungen", back.Search.Locations[1].Path);
+            Assert.Empty(back.Search.Locations[1].Excluded);
+            Assert.False(back.Search.SkipHidden);
+            Assert.True(back.Search.ArchiveHintShown);
+
+            File.WriteAllText(Path.Combine(dir, SettingsStore.SettingsFile), "{ \"FontSize\": 15 }");   // Fassung vor Stand 4
+            AppSettings old = new SettingsStore(Place(dir)).Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.Empty(old.Search.Locations);
+            Assert.True(old.Search.SkipHidden);
+            Assert.False(old.Search.ArchiveHintShown);
+        }
+
+        /// <summary>F9: die Kopie zum Speichern im Hintergrund teilt keine Liste der Suche (auch nicht die Ausschlüsse eines Suchorts).</summary>
+        [Fact]
+        public void Settings_Search_CloneIndependent()
+        {
+            var s = new AppSettings();
+            s.Search.Locations.Add(new SearchLocation { Path = @"D:\Archiv", Excluded = [@"D:\Archiv\Alt"] });
+
+            AppSettings c = s.Clone();
+            Assert.NotSame(s.Search, c.Search);
+            Assert.NotSame(s.Search.Locations, c.Search.Locations);
+            Assert.NotSame(s.Search.Locations[0], c.Search.Locations[0]);
+            Assert.NotSame(s.Search.Locations[0].Excluded, c.Search.Locations[0].Excluded);
+            Assert.Equal(@"D:\Archiv", c.Search.Locations[0].Path);
+            Assert.Equal(new[] { @"D:\Archiv\Alt" }, c.Search.Locations[0].Excluded);
+
+            c.Search.SkipHidden = false;
+            c.Search.ArchiveHintShown = true;
+            c.Search.Locations[0].Path = @"D:\Anders";
+            c.Search.Locations[0].Excluded.Add(@"D:\Archiv\Neu");
+            c.Search.Locations.Add(new SearchLocation { Path = @"E:\Rechnungen" });
+
+            Assert.True(s.Search.SkipHidden);
+            Assert.False(s.Search.ArchiveHintShown);
+            Assert.Equal(@"D:\Archiv", Assert.Single(s.Search.Locations).Path);
+            Assert.Equal(new[] { @"D:\Archiv\Alt" }, s.Search.Locations[0].Excluded);
+        }
+
         [Fact]
         public void Save_Failure_LeavesNoTmpAndKeepsNothingBroken()
         {
