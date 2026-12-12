@@ -63,6 +63,9 @@ namespace Aitri.Tests
                 ("KiProviderDialog", new KiProviderDialog()),
                 ("KeyMapWindow", new KeyMapWindow()),
                 ("InfoDialog", new InfoDialog()),
+                // Stand 4: Suche
+                ("SearchDialog", new SearchDialog()),
+                ("GapListDialog", new GapListDialog()),
                 // Stand 3 (R50): dieselben Regeln
                 ("JobWindow", new Aitri.Inbox.JobWindow()),
                 ("SenderSeedDialog", new Aitri.Inbox.SenderSeedDialog()),

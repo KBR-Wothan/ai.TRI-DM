@@ -115,11 +115,36 @@ namespace Aitri.Core.Tests
 
         /// <summary>Geöffnete eingebaute Betrachter (Dateien des Panels, Index der gezeigten).</summary>
         public List<(IReadOnlyList<string> Files, int Index)> ViewerOpens { get; } = new();
+        /// <summary>Optionen der geöffneten Betrachter (Suchbegriff, Dokumentseiten), in derselben Reihenfolge wie <see cref="ViewerOpens"/>.</summary>
+        public List<ViewerOptions?> ViewerOptionsSeen { get; } = new();
 
-        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null)
         {
             Calls.Add(nameof(OpenViewerAsync));
             ViewerOpens.Add((panelFiles, index));
+            ViewerOptionsSeen.Add(options);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Vorschläge des Suchdialogs.</summary>
+        public List<SearchQuery> SearchProposals { get; } = new();
+        /// <summary>Antwort des Suchdialogs auf den Vorschlag; Standard: abgebrochen.</summary>
+        public System.Func<SearchQuery, SearchQuery?> SearchAnswer { get; set; } = _ => null;
+
+        public Task<SearchQuery?> AskSearchAsync(SearchQuery proposal)
+        {
+            Calls.Add(nameof(AskSearchAsync));
+            SearchProposals.Add(proposal);
+            return Task.FromResult(SearchAnswer(proposal));
+        }
+
+        /// <summary>Gezeigte Lückenlisten (die Suche des Listen-Tabs).</summary>
+        public List<SearchSource> GapsShown { get; } = new();
+
+        public Task ShowGapsAsync(SearchSource s)
+        {
+            Calls.Add(nameof(ShowGapsAsync));
+            GapsShown.Add(s);
             return Task.CompletedTask;
         }
 

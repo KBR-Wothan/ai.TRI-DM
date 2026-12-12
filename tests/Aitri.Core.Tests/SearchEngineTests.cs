@@ -505,7 +505,8 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { a, b }, _reader.Calls.Order());
             Assert.Equal(0, walked);
 
-            (hits, _) = await Run(Engine(Index(), new FakeEverything(false, a, b)), Q("", "*.pdf", folders: [Lokal]));
+            (hits, SearchGaps notRunning) = await Run(Engine(Index(), new FakeEverything(false, a, b)), Q("", "*.pdf", folders: [Lokal]));
+            Assert.False(notRunning.UsedEverything);   // Everything läuft nicht: kein Hinweis
             Assert.Equal(new[] { a, b, c }, hits.Paths);
             Assert.True(walked > 0);
 
@@ -906,6 +907,7 @@ namespace Aitri.Core.Tests
             (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
             Assert.Equal(new[] { a, b }, hits.Paths);
             Assert.Equal(new[] { Lokal }, gaps.EverythingMismatch);
+            Assert.False(gaps.UsedEverything);   // S4-R28: der Ort wurde durchlaufen, Everything gab hier keine Namen
             Assert.Equal(0, gaps.Count);
             Assert.Empty(gaps.Problems);
             Assert.NotEmpty(everything.Patterns);
@@ -924,6 +926,7 @@ namespace Aitri.Core.Tests
             (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
             Assert.Equal(new[] { a }, hits.Paths);
             Assert.Empty(gaps.EverythingMismatch);
+            Assert.True(gaps.UsedEverything);    // S4-R28: die Kopfzeile sagt „Namen über Everything“
         }
 
         /// <summary>

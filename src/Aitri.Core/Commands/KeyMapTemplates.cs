@@ -8,7 +8,7 @@ namespace Aitri
     /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
     /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
-    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+F, Cmd+Alt+Y.
+    /// Die Mac-Kürzel aus dem Konzept 5.3 (Cmd+F Suchen, Cmd+Alt+Y Schnellansicht) sind vergeben.
     /// </para>
     /// </summary>
     public static class KeyMapTemplates
@@ -58,6 +58,7 @@ view.sortSize       Ctrl+F6
 view.sortCreated    Ctrl+F7
 view.sortFolder     Ctrl+F8
 view.flat           Ctrl+B
+search.open         Alt+F7
 sel.toggle          Insert, Space
 sel.pattern         Add
 sel.unpattern       Subtract
@@ -131,6 +132,7 @@ view.sortSize       Ctrl+Alt+Meta+D6
 view.sortCreated    Ctrl+Alt+Meta+D4
 view.sortFolder     Ctrl+Alt+Meta+D3
 view.flat           Meta+B
+search.open         Meta+F
 sel.toggle          Space, Meta+Shift+Space
 sel.pattern         Add, Meta+Alt+OemPlus
 sel.unpattern       Subtract, Meta+Alt+OemMinus

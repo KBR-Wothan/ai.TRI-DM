@@ -18,13 +18,16 @@ namespace Aitri.Viewer
     /// W Zeilenumbruch, F7 (Mac: Cmd+F) Suchzeile, darin Enter sucht (nochmals Enter: weiter), Umschalt+F7 (Cmd+G) weitersuchen, N / P
     /// nächste / vorige Datei des Panels, + / − / 0 zoomen bzw. einpassen (Bild; auch Strg+Mausrad), Esc schließt die offene Suchzeile,
     /// sonst das Fenster. Was in der Suchzeile getippt wird, gehört ihr (N, P, W, Ziffern wirken dort nicht als Befehl). Lage und Größe stehen in der
-    /// Sitzung (<see cref="SessionState.Viewer"/>) und gelten für das nächste Betrachterfenster.
+    /// Sitzung (<see cref="SessionState.Viewer"/>) und gelten für das nächste Betrachterfenster. Aus einem Suchergebnis
+    /// (<see cref="ViewerOptions"/>): PDF/.docx als Dokumenttext, der Suchbegriff in der Suchzeile, das erste Vorkommen markiert; F7 öffnet die
+    /// gefüllte Zeile wieder und springt gleich weiter.
     /// </summary>
     public partial class ViewerWindow : Window
     {
         readonly IReadOnlyList<string> _files = Array.Empty<string>();
         readonly CancellationTokenSource _closed = new();
         readonly SessionState? _session;
+        readonly ViewerOptions? _options;
         int _index;
         string? _lastSearch;
         WindowBox _normal = new();     // Lage und Größe im Zustand "normal" (nicht maximiert)
@@ -47,8 +50,13 @@ namespace Aitri.Viewer
         /// <param name="files">Die Dateien des Panels (vollständige Pfade, Panelreihenfolge); N / P blättern darin.</param>
         /// <param name="index">Die zuerst gezeigte.</param>
         /// <param name="session">Lage und Größe kommen aus <see cref="SessionState.Viewer"/> und werden dort fortgeschrieben.</param>
-        public ViewerWindow(IFileSystem fs, IReadOnlyList<string> files, int index, SessionState session) : this()
+        /// <param name="options">
+        /// Aus einem Suchergebnis (Konzept 5.3): PDF/.docx als Dokumenttext; der Suchbegriff steht in der Suchzeile, das erste Vorkommen ist
+        /// markiert, Enter bzw. Umschalt+F7 (Cmd+G) springt weiter, F7 (Cmd+F) öffnet die Zeile wieder und springt in einem Druck weiter (F28).
+        /// </param>
+        public ViewerWindow(IFileSystem fs, IReadOnlyList<string> files, int index, SessionState session, ViewerOptions? options = null) : this()
         {
+            _options = options;
             _files = files;
             _index = Math.Clamp(index, 0, Math.Max(0, files.Count - 1));
             _session = session;
@@ -86,7 +94,19 @@ namespace Aitri.Viewer
             PositionText.Text = (_index + 1).ToString(CultureInfo.CurrentCulture) + " / " + _files.Count.ToString(CultureInfo.CurrentCulture);
             try
             {
-                await View.ShowAsync(path, _closed.Token);
+                await View.ShowAsync(path, _closed.Token, _options?.DocumentPages);
+                // aus einem Suchergebnis: der Begriff in der Suchzeile, das erste Vorkommen markiert (Enter springt weiter)
+                if (_options?.FindText is { Length: > 0 } find && !_closed.IsCancellationRequested && string.Equals(CurrentPath, path, StringComparison.Ordinal))
+                {
+                    SearchBox.Text = find;
+                    SearchBar.IsVisible = true;
+                    await FindAsync(next: false);
+                    if (SearchBar.IsVisible)
+                    {
+                        SearchBox.Focus(NavigationMethod.Tab);
+                        SearchBox.CaretIndex = find.Length;
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -166,7 +186,13 @@ namespace Aitri.Viewer
                 return;
             }
             if (findNext) _ = FindAsync(next: true);
-            else if ((e.Key == Key.F7 && none) || (e.Key == Key.F && cmd)) ShowSearch();
+            else if ((e.Key == Key.F7 && none) || (e.Key == Key.F && cmd))
+            {
+                // F28: aus einem Suchergebnis öffnet F7 die gefüllte Zeile und springt in einem Druck weiter
+                bool prefilled = _options?.FindText != null && !string.IsNullOrEmpty(SearchBox.Text);
+                ShowSearch();
+                if (prefilled) _ = FindAsync(next: true);
+            }
             else if (e.Key == Key.Escape && none)
             {
                 if (SearchBar.IsVisible) HideSearch();

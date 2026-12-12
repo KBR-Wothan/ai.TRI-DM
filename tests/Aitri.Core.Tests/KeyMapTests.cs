@@ -20,6 +20,7 @@ namespace Aitri.Core.Tests
             UndoCommands.Register(r);
             ViewCommands.Register(r);
             InboxCommands.Register(r);
+            SearchCommands.Register(r);
             return r;
         }
 
@@ -197,6 +198,9 @@ namespace Aitri.Core.Tests
                 // Suchindex: nur über die Palette (Anhalten auch per Klick in der Statuszeile)
                 ["index.update"] = "",
                 ["index.pause"] = "",
+                // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
+                ["search.open"] = "Alt+F7",
+                ["search.gaps"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

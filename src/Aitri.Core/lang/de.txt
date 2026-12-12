@@ -1932,3 +1932,89 @@
 1979	Dokumenttext lässt sich nicht lesen ({0}) – Dokumente ohne Index nicht durchsucht
 1980	Suche: {0}
 1981	Ort nicht erreichbar
+1982	Nicht durchsuchte Dateien
+1983	Alle Dateien wurden durchsucht.
+1984	Ergebnis unvollständig: {0}
+1985	Everything kannte anders – selbst durchsucht ({0})
+1986	Teilwort
+1987	Regulärer Ausdruck
+1988	beliebig
+1989	heute
+1990	letzte 7 Tage
+1991	letzte 30 Tage
+1992	dieses Jahr
+1993	alle
+1994	Dokumente (PDF/Word)
+1995	eigene Endungen
+1996	markierte Ordner ({0})
+1997	markierte Ordner (keine markiert)
+1998	aktueller Ordner mit Unterordnern
+1999	alle Suchorte
+2000	Größe nicht lesbar: {0}
+2001	Datum nicht lesbar: {0}
+2002	Bitte mindestens eine Endung angeben (z. B. txt; md).
+2003	Der Index für „{0}“ wird im Hintergrund aufgebaut.
+2004	Der Index ließ sich nicht anlegen: {0}
+2005	Die zuletzt benutzten Suchen konnten nicht gespeichert werden: {0}
+2006	— Seite {0} —
+2007	Dokumenttext wird gelesen …
+2008	Dokumenttext
+2009	1 Seite
+2010	{0} Seiten
+2011	suche finden inhalt volltext text dateien
+2012	In diesem Fenster gibt es keine Suche.
+2013	suche lücken nicht durchsucht gründe scan verschlüsselt fehlt unvollständig
+2014	Die Liste der nicht durchsuchten Dateien gibt es nur in einem Suchergebnis.
+2015	Scan ohne Textebene
+2016	verschlüsselt/geschützt
+2017	zu groß
+2018	Format nicht unterstützt
+2019	Index noch unvollständig
+2020	1 Datei nicht durchsucht
+2021	{0} Dateien nicht durchsucht
+2022	Everything kannte {0} anders – dort selbst durchsucht
+2023	1 Treffer
+2024	{0} Treffer
+2025	mit Index
+2026	ohne Index
+2027	sucht …
+2028	unvollständig
+2029	Namen über Everything – dessen Ausschlüsse gelten
+2030	Name: {0}
+2031	Text _erkennen
+2032	Tab: zur nächsten Überschrift · Leertaste: auf- und zuklappen · Esc: schließen
+2033	Enthält Te_xt:
+2034	Enthält Text
+2035	Wörter müssen alle vorkommen; „…“ für einen genauen Ausdruck, - davor schließt aus, oder zwischen zwei Begriffen: einer genügt
+2036	_als
+2037	Art des Namens
+2038	_Größe von:
+2039	Größe von
+2040	z. B. 500 KB oder 2 MB
+2041	_bis:
+2042	Größe bis
+2043	Geändert _von:
+2044	Geändert von
+2045	bi_s:
+2046	Geändert bis
+2047	_Zeitraum:
+2048	Zeitraum
+2049	_Typ:
+2050	Typ
+2051	_Endungen:
+2052	z. B. txt; md – nur mit Typ „eigene Endungen“
+2053	Attribute:
+2054	Sch_reibgeschützt
+2055	Verstec_kt
+2056	S_ystem
+2057	Arc_hiv
+2058	_Wo:
+2059	Wo
+2060	In_dex verwenden
+2061	Aus: alle Dateien frisch lesen (langsamer)
+2062	Für diesen Ordner einen _Index anlegen
+2063	Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; diese Suche läuft gleich ohne Index.
+2064	Für diesen Ordner gibt es keinen Index – gesucht wird ohne Index.
+2065	S_uchen
+2066	Eingabe: suchen · ↓ im Textfeld: zuletzt benutzte Suchen · Esc: abbrechen
+2067	Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)

@@ -14,6 +14,9 @@ namespace Aitri
         public const string SettingsFile = "settings.json", SessionFile = "session.json", KeysFile = "keys.json",
             FavoritesFile = "favorites.json", VisitsFile = "visits.json";
 
+        /// <summary>Die zuletzt benutzten Suchen (<see cref="RecentSearches"/>), nur lokal.</summary>
+        public const string SearchesFile = @"searches.json";
+
         static readonly JsonSerializerOptions Options = new()
         {
             WriteIndented = true,

@@ -107,9 +107,20 @@ namespace Aitri
         /// <summary>
         /// Eingebauter Betrachter (F3, Umschalt+F3) in einem eigenen Fenster für <c>panelFiles[index]</c>; N/P blättern darin durch die
         /// Dateien des Panels (<paramref name="panelFiles"/>: vollständige Pfade in Panelreihenfolge, ohne Ordner). Fertig, sobald das
-        /// Fenster offen ist – gelesen wird danach im Hintergrund.
+        /// Fenster offen ist – gelesen wird danach im Hintergrund. <paramref name="options"/> (aus einem Suchergebnis): Suchbegriff in der Suchzeile,
+        /// erstes Vorkommen markiert, PDF/.docx als gelesener Text (<see cref="ViewerKind.Document"/>).
         /// </summary>
-        Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index);
+        Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null);
+
+        /// <summary>
+        /// Suchdialog (Alt+F7, Konzept 5.3) mit dem Vorschlag (aktueller Ordner samt Unterordnern, „Index verwenden“ an); liefert die bestätigte
+        /// Suche, null = abgebrochen. Bietet er für den aktuellen Ordner „Index anlegen“ an und wird das gewählt, legt die Oberfläche den Suchort
+        /// an (im Hintergrund) und die gelieferte Suche läuft sofort ohne Index.
+        /// </summary>
+        Task<SearchQuery?> AskSearchAsync(SearchQuery proposal);
+
+        /// <summary>Die Dateien, die die Suche <paramref name="s"/> nicht durchsucht hat, je Grund (Lückenzeile, <c>search.gaps</c>).</summary>
+        Task ShowGapsAsync(SearchSource s);
 
         /// <summary>
         /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend(KiFeature, KiData)"/>:
