@@ -39,6 +39,7 @@ namespace Aitri.Tests
         public ISecretStore Secrets => Memory;
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
+        public IEverything? Everything => null;
 
         /// <summary>Die geschützten Werte (nur im Speicher).</summary>
         public MemorySecretStore Memory { get; } = new();

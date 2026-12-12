@@ -195,6 +195,7 @@ public sealed class IndexerTests : IAsyncLifetime
         public ISecretStore Secrets { get; } = new MemorySecretStore();
         public IProcessLauncher Processes { get; } = new NoProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
+        public IEverything? Everything => null;
     }
 
     // ---- Erstaufbau ----
