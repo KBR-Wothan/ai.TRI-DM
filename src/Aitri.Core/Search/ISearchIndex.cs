@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Eine Datei im Suchindex: <paramref name="Path"/> ist der volle Pfad, <paramref name="Entry"/> die gespeicherten Angaben (Name, Größe,
+    /// Änderungszeit, Attribute). <paramref name="State"/>/<paramref name="Reason"/>: Zustand des Textes und, wenn es keinen gibt, der
+    /// übersetzte Grund. <paramref name="Truncated"/>: Text nach den Grenzen gekürzt. <paramref name="Ocr"/>: der Text kommt aus der
+    /// Texterkennung (Datei <c>Ocr\&lt;sha&gt;.txt</c>). <paramref name="Sha"/>: SHA-256 der Datei (Hex, klein), wenn bekannt.
+    /// </summary>
+    public sealed record IndexedFile(long Id, string Path, FileEntry Entry, TextState State, string? Reason, bool Truncated, bool Ocr, string? Sha);
+
+    /// <summary>
+    /// Ein Suchort im Index: Ordner, ausgeschlossene Ordner (volle Pfade), ob der Erstaufbau fertig ist (<paramref name="Complete"/>) und
+    /// ob der Ort zuletzt erreichbar war. <paramref name="Files"/>: alle Dateien; <paramref name="Documents"/>: davon Dateien mit Text für den
+    /// Index (<see cref="ContentTypes.IsIndexed"/>); <paramref name="Pending"/>: davon noch nicht gelesene.
+    /// </summary>
+    public sealed record IndexRoot(string Path, IReadOnlyList<string> Excluded, bool Complete, bool Reachable, long Files, long Documents, long Pending);
+
+    /// <summary>
+    /// Wo der Suchindex liegt (Konzept 5.2): im Einstellungsordner unter <c>Index</c>, wenn dieser auf einem lokalen Laufwerk liegt; sonst im
+    /// lokalen Programmdatenordner des Benutzers (<paramref name="Fallback"/> = true) – SQLite ist auf Netz- und Wechsellaufwerken nicht
+    /// verlässlich.
+    /// </summary>
+    public sealed record IndexPlace(string Dir, bool Fallback)
+    {
+        /// <summary>Name des Ordners, in dem der Index liegt.</summary>
+        public const string FolderName = @"Index";
+
+        /// <summary>Die Datenbank (SQLite, WAL).</summary>
+        public string DbFile => FsPath.Combine(Dir, @"index.db");
+
+        /// <summary>Erkannte Texte (Texterkennung): je Datei <c>&lt;sha256&gt;.txt</c>.</summary>
+        public string OcrDir => FsPath.Combine(Dir, @"Ocr");
+
+        /// <summary>
+        /// <c>&lt;settingsDir&gt;/Index</c>, wenn der Einstellungsordner nicht auf einem Netzlaufwerk (<see cref="IFileSystem.IsNetwork"/>)
+        /// und nicht auf einem Wechsel- oder Netzlaufwerk laut <see cref="IFileSystem.Drives"/> liegt; sonst
+        /// <c>&lt;localAppDataDir&gt;/ai.TRI/Index</c> (unter Windows übergibt ai.TRI <c>%LOCALAPPDATA%</c>). Lässt sich die Art des Laufwerks
+        /// nicht feststellen (Fehler beim Fragen), gilt der lokale Ordner – er ist immer verlässlich. Fragt das Dateisystem: nicht auf dem
+        /// UI-Thread aufrufen (ein getrenntes Netzlaufwerk kann hängen).
+        /// </summary>
+        public static IndexPlace Resolve(string settingsDir, IFileSystem fs, string localAppDataDir)
+        {
+            bool local;
+            try
+            {
+                local = !fs.IsNetwork(settingsDir) && DriveOf(settingsDir, fs)?.Kind is not (DriveKind.Removable or DriveKind.Network);
+            }
+            catch (Exception e) when (e is FsException or IOException or UnauthorizedAccessException)
+            {
+                local = false;
+            }
+            return local
+                ? new IndexPlace(FsPath.Combine(FsPath.Normalize(settingsDir), FolderName), false)
+                : new IndexPlace(FsPath.Combine(FsPath.Combine(FsPath.Normalize(localAppDataDir), SettingsLocation.AppFolder), FolderName), true);
+        }
+
+        /// <summary>Das Laufwerk, auf dem <paramref name="path"/> liegt (die längste passende Wurzel), oder null.</summary>
+        static DriveEntry? DriveOf(string path, IFileSystem fs)
+        {
+            DriveEntry? best = null;
+            foreach (DriveEntry d in fs.Drives())
+                if (FsPath.IsSameOrInside(d.Root, path, fs.NameComparer) && (best == null || FsPath.Normalize(d.Root).Length > FsPath.Normalize(best.Root).Length))
+                    best = d;
+            return best;
+        }
+    }
+
+    /// <summary>
+    /// Der Suchindex zum Lesen (Konzept 5.2): Dateien der Suchorte mit Metadaten und, für Dokumente, Text je Seite. Lesen ist aus mehreren
+    /// Threads zugleich möglich und sieht immer den zuletzt bestätigten Stand. Alle Aufrufe lesen die Datenbank: nicht auf dem UI-Thread.
+    /// Pfade werden nach <see cref="IFileSystem.NameComparer"/> verglichen.
+    /// </summary>
+    public interface ISearchIndex : IDisposable
+    {
+        IndexPlace Place { get; }
+
+        /// <summary>Hält dieser Prozess die Schreibsperre (Erstaufbau, Überwachung, Abgleich)? Sonst liest er nur.</summary>
+        bool IsWriter { get; }
+
+        /// <summary>Alle Suchorte mit Zählern, nach Pfad sortiert.</summary>
+        IReadOnlyList<IndexRoot> Roots();
+
+        /// <summary>Der (innerste) Suchort, in dem <paramref name="path"/> liegt; null, wenn keiner.</summary>
+        IndexRoot? RootOf(string path);
+
+        /// <summary>Alle Dateien in <paramref name="dir"/> und darunter, nach Ordner und Name sortiert (träge gelesen).</summary>
+        IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct);
+
+        /// <summary>
+        /// Ids der Dateien, deren Text <paramref name="literal"/> enthält (ohne Groß-/Kleinschreibung, Umlaute nicht gefaltet), über FTS5. Der
+        /// Text wird immer wörtlich gesucht – nie als Suchsyntax. Mindestens 3 Zeichen (sonst <see cref="ArgumentException"/>). Nur Dateien in
+        /// einem der Ordner <paramref name="scopes"/> (samt Unterordnern); eine leere Liste heißt: alle.
+        /// </summary>
+        IReadOnlySet<long> FilesContaining(string literal, IReadOnlyList<string> scopes, CancellationToken ct);
+
+        /// <summary>Ids aller Dateien mit Text (<see cref="TextState.Indexed"/>) in <paramref name="scopes"/> (leer = alle) – für Suchen nur mit kurzen Wörtern.</summary>
+        IReadOnlySet<long> AllTextFiles(IReadOnlyList<string> scopes, CancellationToken ct);
+
+        IndexedFile? Get(long id);
+
+        /// <summary>Text der Datei je Seite; null, wenn sie nicht im Index ist oder (noch) keinen Text hat.</summary>
+        IReadOnlyList<string>? PageTexts(string path);
+
+        /// <summary>Größe des Index auf dem Datenträger in Byte (Datenbank samt WAL und erkannte Texte).</summary>
+        long SizeBytes();
+    }
+}

@@ -1553,3 +1553,7 @@
 1945	Source and target are the same folder: {0} and {1} more
 1946	1 entry was already in its target folder and was left out.
 1947	{0} entries were already in their target folders and were left out.
+1948	The search index cannot be created in {0}: the drive does not allow the required write mode (WAL) (reported: {1}).
+1949	The search index cannot be read right now – searching without the index.
+1950	The search index in {0} could not be created again.
+1951	The search index was damaged and is being rebuilt. The old file is at {0}.

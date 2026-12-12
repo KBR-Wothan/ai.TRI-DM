@@ -1,0 +1,783 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using Microsoft.Data.Sqlite;
+using SQLitePCL;
+
+namespace Aitri;
+
+/// <summary>
+/// Der Suchindex in einer SQLite-Datei (Konzept 5.2): alle Dateien der Suchorte mit Metadaten, für Dokumente der Text je Seite mit einem
+/// FTS5-Trigramm-Index. Pfade werden nach <see cref="IFileSystem.NameComparer"/> verglichen (Kollation <c>aitri</c>); jede Datei gehört zu
+/// ihrem innersten Suchort.
+/// <para>Threads (ein Speicher wird vom Indexer und zugleich von Suche, flacher Ansicht und Einstellungen benutzt): Geschrieben wird über die
+/// eine Schreibverbindung unter einer Sperre; mehrere Schreibaufrufe in einer Transaktion über <see cref="Batch"/>. Jeder Leseaufruf hat
+/// für seine Dauer eine eigene Verbindung nur zum Lesen, die er mit keinem anderen Thread teilt (ruhende werden wiederverwendet) – er wartet
+/// nicht auf einen laufenden Stapel und sieht den zuletzt bestätigten Stand (WAL).</para>
+/// <para>Alle Aufrufe lesen oder schreiben die Datenbank: nicht auf dem UI-Thread.</para>
+/// </summary>
+public sealed partial class IndexStore : ISearchIndex
+{
+    const string FileColumns = @"id, dir, name, size, mtime_ticks, attrs, state, reason, truncated, ocr, sha";
+
+    /// <summary>SHA-256 als 64 Hex-Zeichen, klein – auch der Name der erkannten Texte (<c>Ocr\&lt;sha&gt;.txt</c>).</summary>
+    static readonly Regex ShaPattern = new(@"^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
+
+    /// <summary>SQLITE_INTERRUPT: eine Abfrage wurde über das Abbruch-Token unterbrochen.</summary>
+    const int Interrupted = 9;
+
+    readonly StringComparer _cmp;
+    /// <summary>Schreibverbindung (nur beim Schreiber); alles daran nur unter <see cref="_write"/>.</summary>
+    readonly SqliteConnection? _w;
+    readonly object _write = new();
+    /// <summary>Vorbereitete Befehle der Schreibverbindung, je SQL einer.</summary>
+    readonly Dictionary<string, SqliteCommand> _cmds = new(StringComparer.Ordinal);
+    SqliteTransaction? _tx;
+    /// <summary>Suchorte (Id, Pfad) der Schreibverbindung; null = neu lesen.</summary>
+    List<RootRow>? _roots;
+    /// <summary>Erkannte Texte, die erst nach dem Bestätigen der laufenden Transaktion gelöscht werden.</summary>
+    List<string>? _ocrAfterCommit;
+    /// <summary>Ruhende Leseverbindungen (siehe <see cref="Read"/>).</summary>
+    readonly Stack<SqliteConnection> _idle = new();
+    const int MaxIdle = 4;
+    volatile bool _disposed;
+
+    sealed record RootRow(long Id, string Path);
+
+    IndexStore(IndexPlace place, StringComparer cmp, SqliteConnection? writer)
+    {
+        Place = place;
+        _cmp = cmp;
+        _w = writer;
+    }
+
+    public IndexPlace Place { get; }
+
+    public bool IsWriter => _w != null;
+
+    // ================================================================ Schreiben
+
+    /// <summary>
+    /// Führt <paramref name="write"/> als eine Transaktion aus: alles oder nichts – eine Ausnahme nimmt alles darin zurück und wird
+    /// weitergegeben –, und 100.000 Zeilen kosten eine Bestätigung statt 100.000. Nur synchron (kein await darin) und nur mit Aufrufen dieses
+    /// Speichers; ein Stapel im Stapel gehört zum äußeren. Leser sehen den Stapel erst nach dem Bestätigen; erkannte Texte, die
+    /// <see cref="RemoveRoot"/> verwaist, werden erst danach gelöscht.
+    /// </summary>
+    public void Batch(Action write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        Write(write);
+    }
+
+    /// <summary>
+    /// Legt einen Suchort an (unvollständig, erreichbar) bzw. ändert seine Ausschlüsse; geänderte Ausschlüsse machen ihn unvollständig (der
+    /// Abgleich holt nach bzw. entfernt). Liegt er in einem anderen Suchort, gehen dessen Einträge darunter an den neuen über.
+    /// </summary>
+    public void AddRoot(string path, IReadOnlyList<string> excluded)
+    {
+        ArgumentNullException.ThrowIfNull(excluded);
+        string p = N(path);
+        List<string> ex = excluded.Select(N).Distinct(_cmp).ToList();
+        string json = JsonSerializer.Serialize(ex);
+        Write(() =>
+        {
+            RootRow? root = RootRows().Find(r => _cmp.Equals(r.Path, p));
+            if (root != null)
+            {
+                List<string> before = ParseExcluded(Cmd(@"SELECT excluded_json FROM roots WHERE id = $r", (@"$r", root.Id)).ExecuteScalar() as string ?? @"[]");
+                if (before.Count == ex.Count && before.All(b => ex.Contains(b, _cmp))) return;
+                Cmd(@"UPDATE roots SET excluded_json = $e, complete = 0 WHERE id = $r", (@"$e", json), (@"$r", root.Id)).ExecuteNonQuery();
+                return;
+            }
+            long id = (long)Cmd(@"INSERT INTO roots(path, excluded_json, complete, reachable) VALUES ($p, $e, 0, 1) RETURNING id",
+                (@"$p", p), (@"$e", json)).ExecuteScalar()!;
+            _roots = null;
+            // verschachtelt: Einträge darunter gehörten bisher einem äußeren Suchort – nicht die eines noch tieferen, die bleiben dort
+            var seen = new HashSet<string>(_cmp);
+            foreach ((long fid, string dir, string name) in SubtreeRows(p))
+            {
+                string file = FsPath.Combine(dir, name);
+                if (RootFor(file)?.Id != id) continue;
+                if (seen.Add(file)) Cmd(@"UPDATE files SET root_id = $r WHERE id = $id", (@"$r", id), (@"$id", fid)).ExecuteNonQuery();
+                else Delete(fid);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Entfernt einen Suchort samt seinen Einträgen (Konzept 5.2: er verliert sie). Erkannte Texte (<c>Ocr\&lt;sha&gt;.txt</c>) werden nur
+    /// gelöscht, wenn ihre Prüfsumme in diesem Suchort vorkam und in keinem verbleibenden Eintrag – einen anderswo benutzten oder fremden
+    /// Text löscht er nie. Liegt der Suchort in einem anderen (und dort nicht ausgeschlossen), gehen seine Einträge an diesen zurück.
+    /// </summary>
+    public void RemoveRoot(string path)
+    {
+        string p = N(path);
+        Write(() =>
+        {
+            RootRow? root = RootRows().Find(r => _cmp.Equals(r.Path, p));
+            if (root == null) return;
+            RootRow? outer = Innermost(RootRows().Where(r => r.Id != root.Id), root.Path, r => r.Path);
+            if (outer != null && ParseExcluded(Cmd(@"SELECT excluded_json FROM roots WHERE id = $r", (@"$r", outer.Id)).ExecuteScalar() as string ?? @"[]")
+                .Any(x => FsPath.IsSameOrInside(x, root.Path, _cmp)))
+                outer = null;
+            if (outer != null)
+                Cmd(@"UPDATE files SET root_id = $o WHERE root_id = $r", (@"$o", outer.Id), (@"$r", root.Id)).ExecuteNonQuery();
+            else
+            {
+                var orphans = new List<string>();
+                using (SqliteDataReader r = Cmd(@"SELECT DISTINCT f.sha FROM files f WHERE f.root_id = $r AND f.sha IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM files o WHERE o.sha = f.sha AND o.root_id <> $r)", (@"$r", root.Id)).ExecuteReader())
+                    while (r.Read()) orphans.Add(r.GetString(0));
+                (_ocrAfterCommit ??= []).AddRange(orphans);
+            }
+            Cmd(@"DELETE FROM roots WHERE id = $r", (@"$r", root.Id)).ExecuteNonQuery();   // ON DELETE CASCADE: Dateien, Seiten, FTS
+            _roots = null;
+        });
+    }
+
+    /// <summary>Setzt „vollständig“ und/oder „erreichbar“ eines Suchorts (null = unverändert).</summary>
+    public void SetRootState(string path, bool? complete, bool? reachable)
+    {
+        string p = N(path);
+        Write(() => Cmd(@"UPDATE roots SET complete = coalesce($c, complete), reachable = coalesce($re, reachable) WHERE path = $p",
+            (@"$c", Bit(complete)), (@"$re", Bit(reachable)), (@"$p", p)).ExecuteNonQuery());
+    }
+
+    /// <summary>
+    /// Trägt eine Datei mit ihren Metadaten ein oder führt sie nach. true = ihr Text muss (neu) gelesen werden: ein Dokument
+    /// (<see cref="ContentTypes.IsIndexed"/>), das neu ist oder dessen Größe oder Änderungszeit sich geändert hat – sein alter Text gilt
+    /// dann nicht mehr (Zustand <see cref="TextState.Pending"/>). Liegt die Datei in keinem Suchort: nichts, false.
+    /// </summary>
+    public bool UpsertMeta(string path, FileEntry e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (e.IsDir) throw new ArgumentException(@"Der Suchindex führt nur Dateien, keine Ordner.", nameof(e));
+        (string dir, string name) = Split(path);
+        bool doc = ContentTypes.IsIndexed(name);
+        long size = e.Size, ticks = e.ModifiedUtc.Ticks, attrs = AttrsOf(e);
+        bool needsText = false;
+        Write(() =>
+        {
+            RootRow? root = RootFor(FsPath.Combine(dir, name));
+            if (root == null) return;
+            long? id = null;
+            long oldSize = 0, oldTicks = 0, oldAttrs = 0;
+            string oldName = "";
+            using (SqliteDataReader r = Cmd(@"SELECT id, size, mtime_ticks, attrs, name FROM files WHERE root_id = $r AND dir = $d AND name = $n",
+                (@"$r", root.Id), (@"$d", dir), (@"$n", name)).ExecuteReader())
+                if (r.Read()) (id, oldSize, oldTicks, oldAttrs, oldName) = (r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3), r.GetString(4));
+            if (id == null)
+            {
+                Cmd(@"INSERT INTO files(root_id, dir, name, ext, size, mtime_ticks, attrs, state) VALUES ($r, $d, $n, $x, $s, $m, $a, $st)",
+                    (@"$r", root.Id), (@"$d", dir), (@"$n", name), (@"$x", ContentTypes.Extension(name)), (@"$s", size), (@"$m", ticks),
+                    (@"$a", attrs), (@"$st", InitialState(name).ToString())).ExecuteNonQuery();
+                needsText = doc;
+                return;
+            }
+            bool changed = oldSize != size || oldTicks != ticks;
+            if (changed && doc)
+            {
+                Cmd(@"DELETE FROM pages WHERE file_id = $id", (@"$id", id)).ExecuteNonQuery();
+                Cmd(@"UPDATE files SET name = $n, size = $s, mtime_ticks = $m, attrs = $a, state = 'Pending', reason = NULL, truncated = 0, ocr = 0, sha = NULL
+                    WHERE id = $id", (@"$n", name), (@"$s", size), (@"$m", ticks), (@"$a", attrs), (@"$id", id)).ExecuteNonQuery();
+                needsText = true;
+            }
+            else if (changed || oldAttrs != attrs || !string.Equals(oldName, name, StringComparison.Ordinal))
+                Cmd(@"UPDATE files SET name = $n, size = $s, mtime_ticks = $m, attrs = $a WHERE id = $id",
+                    (@"$n", name), (@"$s", size), (@"$m", ticks), (@"$a", attrs), (@"$id", id)).ExecuteNonQuery();
+        });
+        return needsText;
+    }
+
+    /// <summary>
+    /// Speichert das Ergebnis des Lesens: der Text je Seite (nur bei <see cref="TextState.Indexed"/>; ersetzt den bisherigen vollständig),
+    /// Zustand, Grund, „gekürzt“, ob er aus der Texterkennung kommt, und die Prüfsumme (64 Hex-Zeichen, sonst
+    /// <see cref="ArgumentException"/>). Ist die Datei inzwischen nicht mehr im Index: nichts.
+    /// </summary>
+    public void SetText(string path, IndexText t, string? sha, bool ocr)
+    {
+        ArgumentNullException.ThrowIfNull(t);
+        (string dir, string name) = Split(path);
+        string? hash = sha == null ? null : NormalizeSha(sha);
+        Write(() =>
+        {
+            foreach ((long id, _) in RowsAt(dir, name))
+            {
+                Cmd(@"DELETE FROM pages WHERE file_id = $id", (@"$id", id)).ExecuteNonQuery();
+                if (t.State == TextState.Indexed)
+                    for (int i = 0; i < t.Pages.Count; i++)
+                        Cmd(@"INSERT INTO pages(file_id, page, text) VALUES ($id, $p, $t)", (@"$id", id), (@"$p", i + 1), (@"$t", t.Pages[i] ?? "")).ExecuteNonQuery();
+                Cmd(@"UPDATE files SET state = $st, reason = $re, truncated = $tr, ocr = $o, sha = $sha WHERE id = $id",
+                    (@"$st", t.State.ToString()), (@"$re", t.Reason), (@"$tr", t.Truncated ? 1 : 0), (@"$o", ocr ? 1 : 0), (@"$sha", hash),
+                    (@"$id", id)).ExecuteNonQuery();
+            }
+        });
+    }
+
+    /// <summary>Entfernt eine Datei oder einen ganzen Ordner samt Unterordnern ('_' und '%' im Namen sind gewöhnliche Zeichen).</summary>
+    public void Remove(string path)
+    {
+        string p = N(path);
+        Write(() =>
+        {
+            var ids = new HashSet<long>(SubtreeRows(p).Select(x => x.Id));
+            if (FsPath.Parent(p) is { } dir) ids.UnionWith(RowsAt(dir, FsPath.Name(p)).Select(x => x.Id));
+            foreach (long id in ids) Delete(id);
+        });
+    }
+
+    /// <summary>
+    /// Führt eine umbenannte oder verschobene Datei bzw. einen ganzen Ordner nach: dieselben Einträge mit neuem Pfad, ihr Text bleibt. Was am
+    /// Ziel stand, ist überholt und entfällt; was dabei aus allen Suchorten hinausgeht, ebenso. Wechselt eine Datei durch den neuen Namen
+    /// zwischen Dokument und Nicht-Dokument, gilt ihr Text nicht mehr (Dokument: neu lesen).
+    /// </summary>
+    public void Move(string from, string to)
+    {
+        string f = N(from), t = N(to);
+        Write(() =>
+        {
+            List<(long Id, string Name)> file = FsPath.Parent(f) is { } fromDir ? RowsAt(fromDir, FsPath.Name(f)) : [];
+            List<(long Id, string Dir, string Name)> subtree = SubtreeRows(f);
+            if (file.Count == 0 && subtree.Count == 0) return;
+            if (!_cmp.Equals(f, t))
+            {
+                var stale = new HashSet<long>(SubtreeRows(t).Select(x => x.Id));
+                if (FsPath.Parent(t) is { } td) stale.UnionWith(RowsAt(td, FsPath.Name(t)).Select(x => x.Id));
+                stale.ExceptWith(file.Select(x => x.Id));
+                stale.ExceptWith(subtree.Select(x => x.Id));
+                foreach (long id in stale) Delete(id);
+            }
+            string? toDir = FsPath.Parent(t);
+            foreach ((long id, string oldName) in file)
+            {
+                if (toDir == null) { Delete(id); continue; }
+                string newName = FsPath.Name(t);
+                if (!MoveRow(id, toDir, newName)) continue;
+                if (ContentTypes.IsIndexed(oldName) == ContentTypes.IsIndexed(newName) && InitialState(oldName) == InitialState(newName)) continue;
+                Cmd(@"DELETE FROM pages WHERE file_id = $id", (@"$id", id)).ExecuteNonQuery();
+                Cmd(@"UPDATE files SET state = $st, reason = NULL, truncated = 0, ocr = 0 WHERE id = $id",
+                    (@"$st", InitialState(newName).ToString()), (@"$id", id)).ExecuteNonQuery();
+            }
+            foreach ((long id, string dir, string name) in subtree)
+            {
+                string rel = FsPath.RelativeTo(f, dir, _cmp) ?? "";
+                MoveRow(id, rel.Length == 0 ? t : FsPath.Combine(t, rel), name);
+            }
+        });
+    }
+
+    /// <summary>Dokumente, deren Text noch zu lesen ist (<see cref="TextState.Pending"/>), höchstens <paramref name="max"/>, älteste zuerst.</summary>
+    public IReadOnlyList<IndexedFile> PendingTexts(int max)
+    {
+        var list = new List<IndexedFile>();
+        Write(() =>
+        {
+            if (max <= 0) return;
+            using SqliteDataReader r = Cmd(@"SELECT " + FileColumns + @" FROM files WHERE state = 'Pending' ORDER BY id LIMIT $max", (@"$max", max)).ExecuteReader();
+            while (r.Read()) list.Add(ReadFile(r));
+        });
+        return list;
+    }
+
+    /// <summary>
+    /// Leert den ganzen Index (Suchorte, Dateien, Texte) und gibt den Platz frei; erkannte Texte (<c>Ocr\&lt;sha&gt;.txt</c>) werden
+    /// gelöscht, andere Dateien im Ordner bleiben. Nicht innerhalb eines <see cref="Batch"/>.
+    /// </summary>
+    public void Clear()
+    {
+        lock (_write)
+        {
+            SqliteConnection w = Writable();
+            if (_tx != null) throw new InvalidOperationException(@"Den ganzen Suchindex leeren geht nicht innerhalb eines Stapels.");
+            DisposeCommands();
+            Exec(w, @"PRAGMA foreign_keys=OFF");                 // DROP ohne Löschen Zeile für Zeile; geht nur außerhalb einer Transaktion
+            try
+            {
+                using SqliteTransaction tx = w.BeginTransaction();
+                using (SqliteCommand cmd = w.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    cmd.CommandText = DropSql + SchemaSql;
+                    cmd.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }
+            finally
+            {
+                _roots = null;
+                Exec(w, @"PRAGMA foreign_keys=ON");
+            }
+            try
+            {
+                Exec(w, @"VACUUM");
+                Exec(w, @"PRAGMA wal_checkpoint(TRUNCATE)");
+            }
+            catch (SqliteException) { }      // gibt nur Platz frei; liest gerade ein anderes Fenster, bleibt die Datei vorerst groß
+        }
+        DeleteAllOcr();
+    }
+
+    // ================================================================ Lesen
+
+    public IReadOnlyList<IndexRoot> Roots()
+    {
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using SqliteCommand cmd = c.CreateCommand();
+        cmd.CommandText = @"SELECT r.path, r.excluded_json, r.complete, r.reachable, count(f.id),
+            coalesce(sum(f.state NOT IN ('None', 'Unsupported')), 0), coalesce(sum(f.state = 'Pending'), 0)
+            FROM roots r LEFT JOIN files f ON f.root_id = r.id GROUP BY r.id ORDER BY r.path";
+        var list = new List<IndexRoot>();
+        using SqliteDataReader r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new IndexRoot(r.GetString(0), ParseExcluded(r.GetString(1)), r.GetInt64(2) != 0, r.GetInt64(3) != 0, r.GetInt64(4), r.GetInt64(5),
+                r.GetInt64(6)));
+        return list;
+    }
+
+    public IndexRoot? RootOf(string path) => Innermost(Roots(), N(path), r => r.Path);
+
+    public IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct)
+    {
+        string d = N(dir);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Walk(d, ct);
+    }
+
+    IEnumerable<IndexedFile> Walk(string dir, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using CancellationTokenRegistration reg = Interruptible(c, ct);
+        var rootIds = new List<long>();
+        using (SqliteCommand rc = c.CreateCommand())
+        {
+            rc.CommandText = @"SELECT id, path FROM roots";
+            using SqliteDataReader rr = Run(rc, ct);
+            while (Next(rr, ct))
+                if (Touches(rr.GetString(1), dir)) rootIds.Add(rr.GetInt64(0));
+        }
+        if (rootIds.Count == 0) yield break;
+        (string lo, string hi) = Below(dir);
+        using SqliteCommand cmd = c.CreateCommand();
+        cmd.CommandText = @"SELECT " + FileColumns + @" FROM files WHERE root_id IN ("
+            + string.Join(@",", rootIds.Select(i => i.ToString(CultureInfo.InvariantCulture)))
+            + @") AND (dir = $d OR (dir >= $lo AND dir < $hi)) ORDER BY dir, name";
+        cmd.Parameters.AddWithValue(@"$d", dir);
+        cmd.Parameters.AddWithValue(@"$lo", lo);
+        cmd.Parameters.AddWithValue(@"$hi", hi);
+        using SqliteDataReader r = Run(cmd, ct);
+        string? last = null;
+        while (Next(r, ct))
+        {
+            if (!FsPath.IsSameOrInside(dir, r.GetString(1), _cmp)) continue;
+            IndexedFile f = ReadFile(r);
+            if (last != null && _cmp.Equals(last, f.Path)) continue;   // nur zur Sicherheit: jede Datei gehört genau einem Suchort
+            last = f.Path;
+            yield return f;
+        }
+    }
+
+    public IReadOnlySet<long> FilesContaining(string literal, IReadOnlyList<string> scopes, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(literal);
+        if (literal.EnumerateRunes().Count() < 3) throw new ArgumentException(@"Die Volltextsuche braucht mindestens 3 Zeichen.", nameof(literal));
+        // immer ein in Anführungszeichen gesetztes Literal (darin " verdoppelt): Nutzertext ist nie FTS5-Syntax
+        string match = '"' + literal.Replace(@"""", @"""""", StringComparison.Ordinal) + '"';
+        return Ids(@"SELECT DISTINCT f.id, f.dir FROM pages_fts JOIN pages p ON p.id = pages_fts.rowid JOIN files f ON f.id = p.file_id
+            WHERE pages_fts MATCH $q", @"f.dir", scopes, ct, (@"$q", match));
+    }
+
+    public IReadOnlySet<long> AllTextFiles(IReadOnlyList<string> scopes, CancellationToken ct)
+        => Ids(@"SELECT id, dir FROM files WHERE state = 'Indexed'", @"dir", scopes, ct);
+
+    public IndexedFile? Get(long id)
+    {
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using SqliteCommand cmd = c.CreateCommand();
+        cmd.CommandText = @"SELECT " + FileColumns + @" FROM files WHERE id = $id";
+        cmd.Parameters.AddWithValue(@"$id", id);
+        using SqliteDataReader r = cmd.ExecuteReader();
+        return r.Read() ? ReadFile(r) : null;
+    }
+
+    public IReadOnlyList<string>? PageTexts(string path)
+    {
+        (string dir, string name) = Split(path);
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using SqliteCommand cmd = c.CreateCommand();
+        // eine Abfrage: ein Stand, auch wenn der Schreiber den Text gerade ersetzt
+        cmd.CommandText = @"SELECT f.id, p.text FROM files f LEFT JOIN pages p ON p.file_id = f.id
+            WHERE f.name = $n AND f.dir = $d AND f.state = 'Indexed' ORDER BY f.id, p.page";
+        cmd.Parameters.AddWithValue(@"$n", name);
+        cmd.Parameters.AddWithValue(@"$d", dir);
+        using SqliteDataReader r = cmd.ExecuteReader();
+        List<string>? pages = null;
+        long first = 0;
+        while (r.Read())
+        {
+            if (pages == null) { pages = []; first = r.GetInt64(0); }
+            else if (r.GetInt64(0) != first) break;
+            if (!r.IsDBNull(1)) pages.Add(r.GetString(1));
+        }
+        return pages;
+    }
+
+    public long SizeBytes()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        long sum = 0;
+        foreach (string f in new[] { Place.DbFile, Place.DbFile + @"-wal", Place.DbFile + @"-shm" })
+        {
+            var fi = new FileInfo(f);
+            if (fi.Exists) sum += fi.Length;
+        }
+        if (Directory.Exists(Place.OcrDir))
+        {
+            try { sum += new DirectoryInfo(Place.OcrDir).EnumerateFiles().Sum(fi => fi.Length); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        return sum;
+    }
+
+    public void Dispose()
+    {
+        lock (_write)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            DisposeCommands();
+            _w?.Dispose();
+        }
+        lock (_idle)
+            while (_idle.Count > 0) _idle.Pop().Dispose();
+    }
+
+    // ================================================================ Hilfen: Schreiben (nur unter _write)
+
+    /// <summary>Eine Transaktion um <paramref name="work"/>, außer es läuft schon eine (dann gehört es zu ihr).</summary>
+    void Write(Action work)
+    {
+        lock (_write)
+        {
+            SqliteConnection w = Writable();
+            if (_tx != null)
+            {
+                work();
+                return;
+            }
+            SqliteTransaction tx = w.BeginTransaction();
+            _tx = tx;
+            bool committed = false;
+            List<string>? orphans;
+            try
+            {
+                work();
+                tx.Commit();
+                committed = true;
+            }
+            finally
+            {
+                _tx = null;
+                orphans = _ocrAfterCommit;
+                _ocrAfterCommit = null;
+                if (!committed)
+                {
+                    _roots = null;                                 // ein zurückgenommenes AddRoot/RemoveRoot gilt nicht
+                    try { tx.Rollback(); }
+                    catch (Exception e) when (e is SqliteException or InvalidOperationException) { }
+                }
+                tx.Dispose();
+            }
+            if (orphans != null) DeleteOcr(orphans);
+        }
+    }
+
+    SqliteConnection Writable()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _w ?? throw new InvalidOperationException(@"Der Suchindex ist nur lesend geöffnet – es schreibt ein anderer Prozess.");
+    }
+
+    /// <summary>Ein vorbereiteter, wiederverwendeter Befehl der Schreibverbindung mit diesen Parametern.</summary>
+    SqliteCommand Cmd(string sql, params (string Name, object? Value)[] args)
+    {
+        if (!_cmds.TryGetValue(sql, out SqliteCommand? c))
+        {
+            c = _w!.CreateCommand();
+            c.CommandText = sql;
+            _cmds[sql] = c;
+        }
+        c.Transaction = _tx;
+        c.Parameters.Clear();
+        foreach ((string name, object? value) in args) c.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        return c;
+    }
+
+    void DisposeCommands()
+    {
+        foreach (SqliteCommand c in _cmds.Values) c.Dispose();
+        _cmds.Clear();
+    }
+
+    List<RootRow> RootRows()
+    {
+        if (_roots != null) return _roots;
+        var list = new List<RootRow>();
+        using (SqliteDataReader r = Cmd(@"SELECT id, path FROM roots").ExecuteReader())
+            while (r.Read()) list.Add(new RootRow(r.GetInt64(0), r.GetString(1)));
+        return _roots = list;
+    }
+
+    RootRow? RootFor(string path) => Innermost(RootRows(), path, r => r.Path);
+
+    /// <summary>Zeilen mit genau diesem Ordner und Namen (Id, gespeicherter Name).</summary>
+    List<(long Id, string Name)> RowsAt(string dir, string name)
+    {
+        var rows = new List<(long, string)>();
+        using SqliteDataReader r = Cmd(@"SELECT id, name FROM files WHERE name = $n AND dir = $d", (@"$n", name), (@"$d", dir)).ExecuteReader();
+        while (r.Read()) rows.Add((r.GetInt64(0), r.GetString(1)));
+        return rows;
+    }
+
+    /// <summary>Zeilen in <paramref name="dir"/> und darunter, über alle Suchorte, die den Ordner berühren.</summary>
+    List<(long Id, string Dir, string Name)> SubtreeRows(string dir)
+    {
+        var rows = new List<(long, string, string)>();
+        (string lo, string hi) = Below(dir);
+        foreach (RootRow root in RootRows().Where(r => Touches(r.Path, dir)).ToList())
+        {
+            using SqliteDataReader r = Cmd(@"SELECT id, dir, name FROM files WHERE root_id = $r AND (dir = $d OR (dir >= $lo AND dir < $hi))",
+                (@"$r", root.Id), (@"$d", dir), (@"$lo", lo), (@"$hi", hi)).ExecuteReader();
+            while (r.Read())
+                if (FsPath.IsSameOrInside(dir, r.GetString(1), _cmp)) rows.Add((r.GetInt64(0), r.GetString(1), r.GetString(2)));
+        }
+        return rows;
+    }
+
+    /// <summary>Setzt Ordner und Namen einer Zeile und ordnet sie ihrem (innersten) Suchort zu; false = aus allen Suchorten hinaus, entfernt.</summary>
+    bool MoveRow(long id, string dir, string name)
+    {
+        RootRow? root = RootFor(FsPath.Combine(dir, name));
+        if (root == null)
+        {
+            Delete(id);
+            return false;
+        }
+        Cmd(@"UPDATE files SET root_id = $r, dir = $d, name = $n, ext = $x WHERE id = $id",
+            (@"$r", root.Id), (@"$d", dir), (@"$n", name), (@"$x", ContentTypes.Extension(name)), (@"$id", id)).ExecuteNonQuery();
+        return true;
+    }
+
+    void Delete(long id) => Cmd(@"DELETE FROM files WHERE id = $id", (@"$id", id)).ExecuteNonQuery();   // Seiten und FTS über CASCADE/Trigger
+
+    void DeleteOcr(IEnumerable<string> shas)
+    {
+        foreach (string sha in shas)
+            if (ShaPattern.IsMatch(sha)) TryDelete(FsPath.Combine(Place.OcrDir, sha + @".txt"));
+    }
+
+    void DeleteAllOcr()
+    {
+        if (!Directory.Exists(Place.OcrDir)) return;
+        try
+        {
+            foreach (string f in Directory.EnumerateFiles(Place.OcrDir))
+            {
+                string n = FsPath.Name(f);
+                if (n.EndsWith(@".txt", StringComparison.Ordinal) && ShaPattern.IsMatch(n[..^4])) TryDelete(f);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Löschen eines erkannten Textes: scheitert es, bleibt die Datei liegen (verwaist, aber nichts geht verloren).</summary>
+    static void TryDelete(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    static void Exec(SqliteConnection c, string sql)
+    {
+        using SqliteCommand cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    // ================================================================ Hilfen: Lesen
+
+    /// <summary>
+    /// Eine Verbindung nur zum Lesen (mit Kollation), die dieser Aufruf allein benutzt – kein Thread teilt sie mit einem anderen. Ruhende
+    /// Verbindungen werden wiederverwendet (höchstens <see cref="MaxIdle"/>): eine neue zu öffnen (Schema lesen, Kollation anmelden) kostet
+    /// etwa eine Millisekunde, und die Suche fragt den Text jeder Kandidatendatei einzeln ab.
+    /// </summary>
+    Lease Read()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        SqliteConnection? c = null;
+        lock (_idle)
+            if (_idle.Count > 0) c = _idle.Pop();
+        return new Lease(this, c ?? Connect(Place.DbFile, _cmp, readOnly: true));
+    }
+
+    void Return(SqliteConnection c)
+    {
+        lock (_idle)
+        {
+            if (!_disposed && _idle.Count < MaxIdle)
+            {
+                _idle.Push(c);
+                return;
+            }
+        }
+        c.Dispose();
+    }
+
+    /// <summary>Eine geliehene Leseverbindung; Dispose gibt sie zurück.</summary>
+    sealed class Lease(IndexStore store, SqliteConnection c) : IDisposable
+    {
+        SqliteConnection? _c = c;
+
+        public SqliteConnection Connection => _c ?? throw new ObjectDisposedException(nameof(Lease));
+
+        public void Dispose()
+        {
+            SqliteConnection? c = Interlocked.Exchange(ref _c, null);
+            if (c != null) store.Return(c);
+        }
+    }
+
+    /// <summary>Ein Abbruch über <paramref name="ct"/> unterbricht auch eine lange laufende Abfrage (sqlite3_interrupt).</summary>
+    static CancellationTokenRegistration Interruptible(SqliteConnection c, CancellationToken ct)
+        => ct.CanBeCanceled ? ct.Register(static s => raw.sqlite3_interrupt(((SqliteConnection)s!).Handle), c) : default;
+
+    static SqliteDataReader Run(SqliteCommand cmd, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try { return cmd.ExecuteReader(); }
+        catch (SqliteException e) when (e.SqliteErrorCode == Interrupted && ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
+    }
+
+    static bool Next(SqliteDataReader r, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try { return r.Read(); }
+        catch (SqliteException e) when (e.SqliteErrorCode == Interrupted && ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
+    }
+
+    /// <summary>Ids (Spalte 0) aus <paramref name="sql"/>, eingegrenzt auf Dateien in <paramref name="scopes"/> (Ordnerspalte 1; leer = alle).</summary>
+    HashSet<long> Ids(string sql, string dirColumn, IReadOnlyList<string> scopes, CancellationToken ct, params (string Name, object? Value)[] args)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ct.ThrowIfCancellationRequested();
+        List<string> sc = scopes.Select(N).ToList();
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using CancellationTokenRegistration reg = Interruptible(c, ct);
+        using SqliteCommand cmd = c.CreateCommand();
+        var sb = new StringBuilder(sql);
+        for (int i = 0; i < sc.Count; i++)
+        {
+            (string lo, string hi) = Below(sc[i]);
+            string n = i.ToString(CultureInfo.InvariantCulture);
+            sb.Append(i == 0 ? @" AND (" : @" OR ").Append($@"({dirColumn} = $s{n} OR ({dirColumn} >= $l{n} AND {dirColumn} < $h{n}))");
+            cmd.Parameters.AddWithValue(@"$s" + n, sc[i]);
+            cmd.Parameters.AddWithValue(@"$l" + n, lo);
+            cmd.Parameters.AddWithValue(@"$h" + n, hi);
+        }
+        if (sc.Count > 0) sb.Append(')');
+        cmd.CommandText = sb.ToString();
+        foreach ((string name, object? value) in args) cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        var ids = new HashSet<long>();
+        using SqliteDataReader r = Run(cmd, ct);
+        while (Next(r, ct))
+            if (sc.Count == 0 || sc.Exists(s => FsPath.IsSameOrInside(s, r.GetString(1), _cmp))) ids.Add(r.GetInt64(0));
+        return ids;
+    }
+
+    static IndexedFile ReadFile(SqliteDataReader r)
+    {
+        string dir = r.GetString(1), name = r.GetString(2);
+        var attrs = (FileAttributes)r.GetInt64(5);
+        var e = new FileEntry
+        {
+            Name = name,
+            Kind = EntryKind.File,
+            Size = r.GetInt64(3),
+            ModifiedUtc = new DateTime(r.GetInt64(4), DateTimeKind.Utc),
+            Attributes = attrs,
+            IsHidden = (attrs & FileAttributes.Hidden) != 0,
+            IsSystem = (attrs & FileAttributes.System) != 0,
+        };
+        return new IndexedFile(r.GetInt64(0), FsPath.Combine(dir, name), e, ParseState(r.GetString(6)), r.IsDBNull(7) ? null : r.GetString(7),
+            r.GetInt64(8) != 0, r.GetInt64(9) != 0, r.IsDBNull(10) ? null : r.GetString(10));
+    }
+
+    // ================================================================ Hilfen: Pfade und Werte
+
+    static string N(string path)
+    {
+        if (string.IsNullOrEmpty(path)) throw new ArgumentException(@"Leerer Pfad.", nameof(path));
+        return FsPath.Normalize(path);
+    }
+
+    static (string Dir, string Name) Split(string path)
+    {
+        string p = N(path);
+        string? dir = FsPath.Parent(p);
+        if (dir == null) throw new ArgumentException(@"Kein Pfad einer Datei: " + path, nameof(path));
+        return (dir, FsPath.Name(p));
+    }
+
+    /// <summary>Liegt der Suchort <paramref name="root"/> über, in oder auf <paramref name="dir"/>?</summary>
+    bool Touches(string root, string dir) => FsPath.IsSameOrInside(root, dir, _cmp) || FsPath.IsSameOrInside(dir, root, _cmp);
+
+    /// <summary>Der innerste Eintrag, dessen Pfad <paramref name="path"/> enthält (oder gleich ist); null, wenn keiner.</summary>
+    T? Innermost<T>(IEnumerable<T> roots, string path, Func<T, string> pathOf) where T : class
+    {
+        T? best = null;
+        foreach (T r in roots)
+            if (FsPath.IsSameOrInside(pathOf(r), path, _cmp) && (best == null || pathOf(r).Length > pathOf(best).Length)) best = r;
+        return best;
+    }
+
+    /// <summary>
+    /// Grenzen für „liegt unter <paramref name="dir"/>“: Pfade, die mit dem Ordner und einem Trennzeichen beginnen, liegen nach der Kollation
+    /// in [lo, hi) – hi ist das Zeichen nach dem Trennzeichen. Statt LIKE, bei dem '_' und '%' im Ordnernamen Platzhalter wären und das Ä/ä
+    /// nicht gleich behandelt. Das Ergebnis wird zusätzlich mit <see cref="FsPath.IsSameOrInside"/> geprüft.
+    /// </summary>
+    static (string Lo, string Hi) Below(string dir)
+    {
+        char sep = FsPath.Separator;
+        string prefix = dir.Length > 0 && dir[^1] == sep ? dir : dir + sep;
+        return (prefix, prefix[..^1] + (char)(sep + 1));
+    }
+
+    static TextState InitialState(string name)
+        => ContentTypes.IsIndexed(name) ? TextState.Pending : ContentTypes.IsUnsupportedDocument(name) ? TextState.Unsupported : TextState.None;
+
+    static TextState ParseState(string s) => Enum.TryParse(s, out TextState st) && Enum.IsDefined(st) ? st : TextState.Pending;
+
+    /// <summary>Attribute samt „versteckt“/„System“ der Plattform (unter macOS etwa ein Punkt am Namensanfang) – so kommen sie zurück.</summary>
+    static long AttrsOf(FileEntry e)
+        => (long)(e.Attributes | (e.IsHidden ? FileAttributes.Hidden : 0) | (e.IsSystem ? FileAttributes.System : 0));
+
+    static object? Bit(bool? b) => b is null ? null : b.Value ? 1 : 0;
+
+    static string NormalizeSha(string sha)
+    {
+        string s = sha.ToLowerInvariant();
+        if (!ShaPattern.IsMatch(s)) throw new ArgumentException(@"Keine SHA-256-Prüfsumme (64 Hex-Zeichen): " + sha, nameof(sha));
+        return s;
+    }
+}
