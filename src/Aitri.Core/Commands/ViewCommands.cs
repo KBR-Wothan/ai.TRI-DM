@@ -7,7 +7,8 @@ namespace Aitri
     /// <summary>
     /// Ansehen und Bearbeiten der Datei unter dem Cursor. <c>view.file</c> (F3 / Cmd+Y): passende Betrachterregel
     /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
-    /// den Dateien des Panels zum Blättern). <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
+    /// den Dateien des Panels zum Blättern; im Suchergebnis mit Suchbegriff und Dokumenttext, <see cref="SearchCommands.ViewerOptionsFor"/>).
+    /// <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
     /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems; kennt der Typ
     /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IShell.IsDangerousType"/>:
     /// <see cref="IsActiveType"/> und was das System dafür hält), die so gestartet würden: dann nur eine Meldung.
@@ -96,7 +97,9 @@ namespace Aitri
                 if (ReferenceEquals(item, current)) index = files.Count;
                 files.Add(tab.PathOf(item));
             }
-            await c.Ui.OpenViewerAsync(files, index);
+            // im Suchergebnis (Konzept 5.3): mit dem Suchbegriff und dem Dokumenttext aus Index bzw. Leseprozess
+            ViewerOptions? options = tab.List is SearchSource search ? SearchCommands.ViewerOptionsFor(c, search) : null;
+            await c.Ui.OpenViewerAsync(files, index, options);
         }
 
         static async Task EditAsync(CommandContext c)

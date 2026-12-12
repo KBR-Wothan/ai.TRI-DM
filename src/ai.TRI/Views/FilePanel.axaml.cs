@@ -22,6 +22,7 @@ namespace Aitri.Views
     {
         const string ActiveClass = "active";
         const string NewTabCommand = "tab.new";
+        const string GapsCommand = @"search.gaps";
 
         PanelSide? _side;
         PanelTab? _tab;
@@ -60,6 +61,12 @@ namespace Aitri.Views
             PathLine.NavCommandRequested += id => CommandRequested?.Invoke(id);   // macht das Panel aktiv und führt den Befehl aus
             PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
+            SearchHead.CancelRequested += () => _tab?.CancelLoad();   // wie Esc: Gefundenes bleibt
+            SearchFoot.GapsRequested += () =>
+            {
+                FocusList();   // macht das Panel aktiv; der Befehl wirkt auf seinen Tab
+                CommandRequested?.Invoke(GapsCommand);
+            };
             FilterClose.Click += (_, _) => ClearFilter();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
@@ -222,6 +229,8 @@ namespace Aitri.Views
             _shownList = tab.List;
             Header.SetSort(tab.View.Sort, tab.View.Descending);
             Status.Update(tab);
+            SearchHead.Show(tab);
+            SearchFoot.Show(tab);
             UpdateFilterLine();
             UpdateEmptyHint();
         }

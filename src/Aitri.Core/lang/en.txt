@@ -1587,3 +1587,89 @@
 1979	Document text cannot be read ({0}) – documents not searched without the index
 1980	Search: {0}
 1981	Location not reachable
+1982	Files not searched
+1983	All files were searched.
+1984	Result incomplete: {0}
+1985	Everything knew it differently – searched directly ({0})
+1986	Part of name
+1987	Regular expression
+1988	any time
+1989	today
+1990	last 7 days
+1991	last 30 days
+1992	this year
+1993	all
+1994	Documents (PDF/Word)
+1995	own extensions
+1996	marked folders ({0})
+1997	marked folders (none marked)
+1998	current folder and subfolders
+1999	all search locations
+2000	Size cannot be read: {0}
+2001	Date cannot be read: {0}
+2002	Please enter at least one extension (e.g. txt; md).
+2003	The index for “{0}” is being built in the background.
+2004	The index could not be created: {0}
+2005	The recent searches could not be saved: {0}
+2006	— Page {0} —
+2007	Reading document text …
+2008	Document text
+2009	1 page
+2010	{0} pages
+2011	search find content full text text files
+2012	There is no search in this window.
+2013	search gaps not searched reasons scan encrypted missing incomplete
+2014	The list of files not searched exists only in a search result.
+2015	Scan without text layer
+2016	encrypted/protected
+2017	too large
+2018	format not supported
+2019	index not yet complete
+2020	1 file not searched
+2021	{0} files not searched
+2022	Everything knew {0} differently – searched there directly
+2023	1 hit
+2024	{0} hits
+2025	with index
+2026	without index
+2027	searching …
+2028	incomplete
+2029	names via Everything – its exclusions apply
+2030	Name: {0}
+2031	_Recognize text
+2032	Tab: next heading · Space: expand and collapse · Esc: close
+2033	Containing _text:
+2034	Containing text
+2035	All words must occur; “…” for an exact phrase, - in front excludes, or between two terms: one is enough
+2036	_as
+2037	Kind of name
+2038	_Size from:
+2039	Size from
+2040	e.g. 500 KB or 2 MB
+2041	t_o:
+2042	Size to
+2043	Modified _from:
+2044	Modified from
+2045	_until:
+2046	Modified until
+2047	_Period:
+2048	Period
+2049	T_ype:
+2050	Type
+2051	_Extensions:
+2052	e.g. txt; md – only with type “own extensions”
+2053	Attributes:
+2054	_Read-only
+2055	_Hidden
+2056	Syste_m
+2057	Archi_ve
+2058	_Where:
+2059	Where
+2060	Use in_dex
+2061	Off: read all files afresh (slower)
+2062	Create an _index for this folder
+2063	Adds the folder as a search location and builds the index in the background; this search runs right away without the index.
+2064	There is no index for this folder – searching without the index.
+2065	Sear_ch
+2066	Enter: search · ↓ in the text field: recent searches · Esc: cancel
+2067	Shows the files not searched by reason (also from the command palette: “Files not searched”)

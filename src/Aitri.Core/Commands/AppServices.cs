@@ -54,5 +54,12 @@ namespace Aitri
         /// Die Leseprozesse für Dokumenttext, höchstens zwei für Indexer und Suche ohne Index zusammen (<see cref="ReaderPool"/>); null = ohne.
         /// </summary>
         public ReaderPool? Readers;
+        /// <summary>
+        /// Der Suchlauf (Konzept 5.3) mit Index, Leseprozessen und Everything dieses Fensters; null = keine Suche (z. B. in Befehlstests ohne
+        /// Suche).
+        /// </summary>
+        public SearchEngine? Search;
+        /// <summary>Die zuletzt benutzten Suchen (searches.json); null = keine merken.</summary>
+        public RecentSearches? Searches;
     }
 }

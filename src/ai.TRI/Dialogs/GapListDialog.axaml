@@ -1,0 +1,31 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.GapListDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="720">
+  <d:Overlay.Styles>
+    <Style Selector="StackPanel#SectionsPanel TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Lückenliste eines Suchergebnisses (Konzept 5.3): je Grund eine Überschrift mit Zahl, aufklappbar (Leertaste/Enter) mit den Pfaden;
+       dazu Hinweise zum ganzen Lauf und Orte, an denen Everything anderes kannte -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Nicht durchsuchte Dateien'}" />
+      <TextBlock x:Name="SummaryBlock" TextWrapping="Wrap" Foreground="{DynamicResource AitriForeground}" />
+      <TextBlock x:Name="ProblemsBlock" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <ScrollViewer MaxHeight="440" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="SectionsPanel" Spacing="4" />
+      </ScrollViewer>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <!-- „Text erkennen“ für Scans ohne Textebene kommt mit Task 10 -->
+        <Button x:Name="RecognizeButton" MinWidth="110" IsVisible="False" Content="{l:Tr 'Text _erkennen'}" />
+        <Button x:Name="CloseButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr 'S_chließen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Tab: zur nächsten Überschrift · Leertaste: auf- und zuklappen · Esc: schließen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>
