@@ -110,17 +110,39 @@ namespace Aitri
 
         /// <summary>
         /// Legt einen Zielordner samt fehlender übergeordneter an – je Ordner einmal im Auftrag (danach gilt die erste Antwort); scheitert es,
-        /// die übliche Rückfrage. Ist dabei ein Ordner neu entstanden, kommt der oberste davon zu <see cref="CreatedRoots"/> (außer er liegt in
-        /// einem, der dort schon steht). False: übersprungen, die Ursache steht in den Issues.
+        /// die übliche Rückfrage. Was dabei neu entstanden ist, kommt zu <see cref="CreatedRoots"/> (nur der oberste) – auch, wenn danach ein
+        /// tieferer Ordner scheitert und übersprungen wird, und über „Wiederholen“ hinweg: sonst blieben bei der Rücknahme leere Ordner stehen
+        /// (M1). False: übersprungen, die Ursache steht in den Issues.
         /// </summary>
         internal async Task<bool> EnsureTargetAsync(string dir)
         {
             string key = FsPath.Normalize(dir);
             if (_targets.TryGetValue(key, out bool ready)) return ready;
-            var (ok, top) = await _errors.TryAsync(dir, () => EnsureTree(dir)).ConfigureAwait(false);
-            if (ok && top != null && !_createdRoots.Exists(r => FsPath.IsSameOrInside(r, top, _fs.NameComparer))) _createdRoots.Add(top);
-            _targets[key] = ok;
-            return ok;
+            var created = new List<string>();
+            try
+            {
+                var (ok, _) = await _errors.TryAsync(dir, () =>
+                {
+                    EnsureTree(dir, created);
+                    return true;
+                }).ConfigureAwait(false);
+                _targets[key] = ok;
+                return ok;
+            }
+            finally
+            {
+                // auch nach „Abbrechen“ in der Rückfrage: was schon angelegt ist, gehört zur Aktion
+                foreach (string c in created) AddRoot(c);
+            }
+        }
+
+        /// <summary>Ein neu angelegter Ordner: Wurzel, außer er liegt in einer; Wurzeln, die in ihm liegen, gehen in ihm auf.</summary>
+        void AddRoot(string dir)
+        {
+            StringComparer cmp = _fs.NameComparer;
+            if (_createdRoots.Exists(r => FsPath.IsSameOrInside(r, dir, cmp))) return;
+            _createdRoots.RemoveAll(r => FsPath.IsSameOrInside(dir, r, cmp));
+            _createdRoots.Add(dir);
         }
 
         /// <summary>
@@ -140,10 +162,16 @@ namespace Aitri
             {
                 _ctx.Token.ThrowIfCancellationRequested();
                 await _ctx.WaitIfPausedAsync().ConfigureAwait(false);
-                string? parent = !ok || it.Unreadable ? null
-                    : it.Parent >= 0 ? plan.Items[it.Parent].TargetPath
-                    : targetFor == null ? targetDir
-                    : await EnsureTargetAsync(targetFor(it.SourceIndex)).ConfigureAwait(false) ? targetFor(it.SourceIndex) : null;
+                string? parent;
+                if (!ok || it.Unreadable) parent = null;
+                else if (it.Parent >= 0) parent = plan.Items[it.Parent].TargetPath;
+                else if (targetFor == null) parent = targetDir;
+                else
+                {
+                    // Ziel der Quelle (Ordnerstruktur): angelegt, wenn ihr erster Eintrag dran ist
+                    string dir = targetFor(it.SourceIndex);
+                    parent = await EnsureTargetAsync(dir).ConfigureAwait(false) ? dir : null;
+                }
                 if (parent == null)
                 {
                     // Zielordner fehlt (übersprungen) bzw. Ordner nicht lesbar: Inhalt gilt als erledigt, die Ursache steht schon in den Issues
@@ -169,19 +197,19 @@ namespace Aitri
 
         /// <summary>
         /// Legt einen Ordner samt fehlender übergeordneter an; ein vorhandener Ordner ist in Ordnung, eine Datei gleichen Namens nicht.
-        /// Liefert den obersten neu angelegten Ordner (null = es gab den Ordner schon).
+        /// Jeder neu angelegte Ordner kommt sofort (von außen nach innen) in <paramref name="created"/> – auch wenn danach ein tieferer
+        /// scheitert (die Ausnahme geht weiter).
         /// </summary>
-        internal string? EnsureTree(string dir)
+        internal void EnsureTree(string dir, List<string> created)
         {
             FileEntry? e = _fs.Stat(dir);
             if (e != null)
             {
-                if (e.IsDir) return null;
+                if (e.IsDir) return;
                 throw JobErrors.AlreadyExists(dir);
             }
-            string? parent = FsPath.Parent(dir);
-            string? top = parent != null ? EnsureTree(parent) : null;
-            return CreateOrMerge(dir) ? top ?? dir : top;
+            if (FsPath.Parent(dir) is { } parent) EnsureTree(parent, created);
+            if (CreateOrMerge(dir)) created.Add(dir);
         }
 
         /// <summary>True = neu angelegt, false = Ordner war schon da (hineinkopieren).</summary>

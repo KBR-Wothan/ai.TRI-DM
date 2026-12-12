@@ -20,5 +20,26 @@ namespace Aitri
         /// <summary>Zielordner der Quelle Nummer <paramref name="sourceIndex"/>: <see cref="TargetDir"/>, mit Unterordnern deren für sie darunter.</summary>
         public string TargetFor(int sourceIndex)
             => TargetSubdirs is { } subdirs && subdirs[sourceIndex] is { Length: > 0 } sub ? FsPath.Combine(TargetDir, sub) : TargetDir;
+
+        /// <summary>
+        /// Aus einem Listen-Tab: dessen Ausgangsordner (<see cref="ListSource.BaseDir"/>) – der Dialog nennt ihn als Herkunft und nimmt
+        /// relative Ziele von dort aus. Null: kein Listen-Tab, bzw. eine Liste über mehrere Orte (dann nur vollständige Ziele).
+        /// </summary>
+        public string? ListBaseDir { get; init; }
+
+        /// <summary>Derselbe Auftrag ohne die Quellen mit diesen Nummern (samt ihren Unterordnern); alles andere bleibt.</summary>
+        public CopyRequest Without(IReadOnlyCollection<int> sourceIndices)
+        {
+            var skip = new HashSet<int>(sourceIndices);
+            var sources = new List<string>();
+            List<string>? subdirs = TargetSubdirs == null ? null : new List<string>();
+            for (int i = 0; i < Sources.Count; i++)
+            {
+                if (skip.Contains(i)) continue;
+                sources.Add(Sources[i]);
+                subdirs?.Add(TargetSubdirs![i]);
+            }
+            return this with { Sources = sources, TargetSubdirs = subdirs };
+        }
     }
 }

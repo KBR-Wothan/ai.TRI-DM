@@ -1546,3 +1546,10 @@
 1938	The subfolder “{0}” is not valid: {1}
 1939	Keep _folder structure
 1940	Each file arrives with its folder relative to the list's starting folder; missing folders are created.
+1941	from {0} and its subfolders
+1942	from {0} folders
+1943	The list comes from several locations – please enter a full target folder.
+1944	Source and target are the same folder: {0}
+1945	Source and target are the same folder: {0} and {1} more
+1946	1 entry was already in its target folder and was left out.
+1947	{0} entries were already in their target folders and were left out.

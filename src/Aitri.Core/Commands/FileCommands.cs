@@ -74,7 +74,14 @@ namespace Aitri
         /// hinten in die Warteschlange oder – wenn im Dialog gewählt – sofort parallel. Aus einem Listen-Tab (Konzept 5.1) bringt der Vorschlag
         /// je Quelle ihren Ordner relativ zum Ausgangsordner der Liste mit (<see cref="CopyRequest.TargetSubdirs"/>, ohne einen: direkt ins
         /// Ziel) und <see cref="CopyRequest.FromList"/>: der Dialog zeigt den Schalter „Ordnerstruktur beibehalten“ und gibt die Unterordner
-        /// nur zurück, wenn er an ist – sonst flach, alles direkt in den Zielordner.
+        /// nur zurück, wenn er an ist – sonst flach, alles direkt in den Zielordner. Ebenso den Ausgangsordner der Liste
+        /// (<see cref="CopyRequest.ListBaseDir"/>: Herkunft und Bezug relativer Ziele im Dialog).
+        /// <para>
+        /// Aus einer Liste fällt weg, was schon in seinem Zielordner liegt (<see cref="OpChecks.AlreadyInTarget"/>, S4-R14): Verschieben hätte
+        /// nichts zu tun, Kopieren legte nur „Name (2)“ an. Die übrigen laufen wie gewohnt, eine Meldung nennt die Zahl der ausgelassenen.
+        /// Liegen alle schon dort, kommt kein Auftrag, sondern „Quelle und Ziel sind derselbe Ordner“ mit dem (ersten) Eintrag. Aus einem
+        /// Ordner-Tab bleibt alles wie bisher (Kopie in den eigenen Ordner: „Name (2)“).
+        /// </para>
         /// </summary>
         static async Task TransferAsync(CommandContext c, bool move)
         {
@@ -87,9 +94,24 @@ namespace Aitri
             List<string>? subdirs = tab.IsList ? items.Select(i => i.RelDir ?? "").ToList() : null;
             // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
             var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false,
-                TargetSubdirs: subdirs, FromList: tab.IsList);
+                TargetSubdirs: subdirs, FromList: tab.IsList) { ListBaseDir = tab.List?.BaseDir };
             CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
             if (req == null) return;
+            int skipped = 0;
+            if (req.FromList && OpChecks.AlreadyInTarget(req, c.Platform.Fs.NameComparer) is { Count: > 0 } inPlace)
+            {
+                if (inPlace.Count == req.Sources.Count)
+                {
+                    // nichts zu tun: welcher Eintrag (bei gleichen Namen in der Liste mit seinem Ordner)
+                    string first = ShownName(tab, items, req.Sources[0], c.Platform.Fs.NameComparer);
+                    c.Ui.Notify(inPlace.Count == 1
+                        ? L.F("Quelle und Ziel sind derselbe Ordner: {0}", first)
+                        : L.F("Quelle und Ziel sind derselbe Ordner: {0} und {1} weitere", first, inPlace.Count - 1), error: true);
+                    return;
+                }
+                req = req.Without(inPlace);
+                skipped = inPlace.Count;
+            }
             string? invalid = OpChecks.Validate(req, c.Platform.Fs);
             if (invalid != null)
             {
@@ -99,6 +121,19 @@ namespace Aitri
             Job job = req.Move ? new MoveJob(c.Platform, req, c.Services.Undo) : new CopyJob(c.Platform, req, c.Services.Undo);
             if (req.StartNow) queue.StartNow(job);
             else queue.Enqueue(job);
+            if (skipped > 0)
+                c.Ui.Notify(skipped == 1
+                    ? L.T("1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen.")
+                    : L.F("{0} Einträge lagen schon in ihrem Zielordner und wurden ausgelassen.", skipped));
+        }
+
+        /// <summary>Wie die Rückfragen einen Eintrag nennen (<see cref="CommandSelection.DisplayNames"/>); ist der Pfad nicht unter den Einträgen, sein Name.</summary>
+        static string ShownName(PanelTab tab, IReadOnlyList<FileItem> items, string path, StringComparer cmp)
+        {
+            IReadOnlyList<string> shown = CommandSelection.DisplayNames(tab, items);
+            for (int i = 0; i < items.Count; i++)
+                if (cmp.Equals(FsPath.Normalize(tab.PathOf(items[i])), FsPath.Normalize(path))) return shown[i];
+            return FsPath.Name(path);
         }
 
         /// <summary>

@@ -34,6 +34,7 @@ namespace Aitri.Core.Tests
             public required AppServices S;
             public required StubShell Shell;
             public required IPlatform P;
+            public required FaultyFileSystem Fs;
             public required UndoJournal J;
             public PanelTab Left => Ws.Left.Active;
             public JobQueue Queue => S.Queue!;
@@ -117,7 +118,7 @@ namespace Aitri.Core.Tests
             FileCommands.Register(r);
             return new Env
             {
-                T = t, Ws = ws, R = r, Ui = ui, S = s, Shell = shell, P = platform, J = journal,
+                T = t, Ws = ws, R = r, Ui = ui, S = s, Shell = shell, P = platform, Fs = fs, J = journal,
                 C = new CommandContext { Ws = ws, Platform = platform, Ui = ui, Services = s },
             };
         }
@@ -436,6 +437,169 @@ namespace Aitri.Core.Tests
             Assert.Equal(ziel, keep.TargetFor(0));
             Assert.Equal(Path.Combine(ziel, "B", "C"), keep.TargetFor(1));
             Assert.Equal(Path.Combine(ziel, "B", "C"), (keep with { TargetDir = ziel + Path.DirectorySeparatorChar }).TargetFor(1));
+        }
+
+        // ==== Fix-Runde 1 ====
+
+        /// <summary><see cref="CopyRequest.Without"/>: Quellen samt ihren Unterordnern fallen gemeinsam weg, alles andere bleibt.</summary>
+        [Fact]
+        public void CopyRequest_Without_KeepsSubdirsInStep()
+        {
+            string ziel = Path.Combine(Path.GetTempPath(), "Ziel");
+            var r = new CopyRequest(["a", "b", "c"], ziel, new CopyDefaults(), Move: true, StartNow: false, TargetSubdirs: ["A", "B", "C"], FromList: true)
+            {
+                ListBaseDir = Path.GetTempPath(),
+            };
+            CopyRequest rest = r.Without([0, 2]);
+            Assert.Equal(new[] { "b" }, rest.Sources);
+            Assert.Equal(new[] { "B" }, rest.TargetSubdirs);
+            Assert.Equal((ziel, true, true, Path.GetTempPath()), (rest.TargetDir, rest.Move, rest.FromList, rest.ListBaseDir));
+            Assert.Same(r.Options, rest.Options);
+            var flat = r with { TargetSubdirs = null };
+            Assert.Null(flat.Without([1]).TargetSubdirs);
+            Assert.Equal(new[] { "a", "c" }, flat.Without([1]).Sources);
+        }
+
+        /// <summary>
+        /// (a) Verschieben aus einer Liste nach Archiv\A: x.pdf liegt schon dort – es wird ausgelassen (nichts zu tun), die anderen werden
+        /// verschoben, die Meldung nennt die Zahl der ausgelassenen.
+        /// </summary>
+        [Fact]
+        public async Task MoveFromList_OneAlreadyInTarget_RestMoved_OneReported()
+        {
+            using var e = await Setup();
+            e.Ui.CopyAnswer = p => p with { TargetDir = e.T.P("Archiv/A"), TargetSubdirs = null };
+
+            Assert.True(await e.Run("file.move"));
+
+            var job = Assert.IsType<MoveJob>(Assert.Single(await e.AllJobsDone()));
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(new[] { e.T.P("Archiv/B/C/y.pdf"), e.T.P("Archiv/eins.txt") }, job.Request.Sources.Order(StringComparer.OrdinalIgnoreCase));
+            Assert.Equal(new[] { "A/", "A/eins.txt:1", "A/x.pdf:xx", "A/y.pdf:yyy", "B/", "B/C/" }, Tree(e.T.P("Archiv")));
+            Assert.Equal((L.T("1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen."), false), Assert.Single(e.Ui.Notes));
+        }
+
+        /// <summary>(a) Kopieren aus einer Liste nach Archiv\B\C: y.pdf liegt schon dort – kein „y (2).pdf“, die anderen werden kopiert.</summary>
+        [Fact]
+        public async Task CopyFromList_OneAlreadyInTarget_NoDuplicate()
+        {
+            using var e = await Setup();
+            e.Ui.CopyAnswer = p => p with { TargetDir = e.T.P("Archiv/B/C"), TargetSubdirs = null };
+
+            Assert.True(await e.Run("file.copy"));
+
+            var job = Assert.IsType<CopyJob>(Assert.Single(await e.AllJobsDone()));
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(new[] { "eins.txt:1", "x.pdf:xx", "y.pdf:yyy" }, Tree(e.T.P("Archiv/B/C")));
+            Assert.Equal((L.T("1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen."), false), Assert.Single(e.Ui.Notes));
+            Assert.Equal(new[] { "Copied Archiv/B/C/eins.txt", "Copied Archiv/B/C/x.pdf" }, Steps(Assert.Single(e.J.Recent()).Action, e.T).Order(StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// (a) Liegen alle Einträge schon in ihrem Ziel (Ordnerstruktur zurück in den Ausgangsordner), gibt es nichts zu tun: die Meldung
+        /// „Quelle und Ziel sind derselbe Ordner“ nennt den ersten Eintrag und die Zahl der übrigen bzw. den einen – kein Auftrag. Für
+        /// Kopieren wie für Verschieben.
+        /// </summary>
+        [Theory]
+        [InlineData("file.copy")]
+        [InlineData("file.move")]
+        public async Task List_AllAlreadyInTarget_SameFolderMessage_NamesEntry(string id)
+        {
+            using var e = await Setup();
+            e.Ui.CopyAnswer = p => p with { TargetDir = e.T.P("Archiv") };   // mit Ordnerstruktur: jede Datei in ihren eigenen Ordner
+
+            Assert.True(await e.Run(id));
+
+            string first = FsPath.Name(e.Ui.CopyProposals[0].Sources[0]);
+            Assert.Equal((L.F("Quelle und Ziel sind derselbe Ordner: {0} und {1} weitere", first, 2), true), Assert.Single(e.Ui.Notes));
+            Assert.Empty(e.Queue.Jobs);
+
+            // nur ein Eintrag, flach in seinen eigenen Ordner
+            e.Ui.Notes.Clear();
+            e.Left.View.UnmarkAll();
+            Assert.True(e.Left.View.TrySelectPath(e.T.P("Archiv/A/x.pdf")));
+            e.Ui.CopyAnswer = p => p with { TargetDir = e.T.P("Archiv/A"), TargetSubdirs = null };
+            Assert.True(await e.Run(id));
+            Assert.Equal((L.F("Quelle und Ziel sind derselbe Ordner: {0}", "x.pdf"), true), Assert.Single(e.Ui.Notes));
+            Assert.Empty(e.Queue.Jobs);
+            Assert.Equal(Original, Tree(e.T.P("Archiv")));
+        }
+
+        /// <summary>
+        /// Aus einem Ordner-Tab bleibt es beim Bisherigen: Kopieren in den eigenen Ordner legt „Name (2)“ an, Verschieben dorthin meldet
+        /// „Quelle und Ziel sind derselbe Ordner.“ ohne Namen.
+        /// </summary>
+        [Fact]
+        public async Task FolderTab_IntoOwnFolder_Unchanged()
+        {
+            using var e = await Setup(new ScriptedPrompt().Conflict(ConflictChoice.Rename));
+            await e.Left.LeaveListAsync().WaitAsync(Timeout, Ct);
+            Assert.True(e.Left.View.TrySelect("eins.txt"));
+            e.Ui.CopyAnswer = p => p with { TargetDir = e.T.P("Archiv") };
+
+            Assert.True(await e.Run("file.copy"));
+            Assert.Equal(JobState.Done, Assert.Single(await e.AllJobsDone()).State);
+            Assert.Equal("1", File.ReadAllText(e.T.P("Archiv/eins (2).txt")));
+            Assert.Empty(e.Ui.Notes);
+
+            Assert.True(await e.Run("file.move"));
+            Assert.Equal((L.T("Quelle und Ziel sind derselbe Ordner."), true), Assert.Single(e.Ui.Notes));
+            Assert.Single(e.Queue.Jobs);
+        }
+
+        /// <summary>
+        /// M1: Ziel\B wird angelegt, Ziel\B\C scheitert. Ob übersprungen, nach „Wiederholen“ doch angelegt oder der Auftrag mit „Abbrechen“
+        /// beendet – Ziel\B gehört zur Rückgängig-Aktion (als oberster angelegter Ordner), die Rücknahme lässt keinen leeren Ordner zurück.
+        /// </summary>
+        [Theory]
+        [InlineData(ErrorAnswer.Skip)]
+        [InlineData(ErrorAnswer.Retry)]
+        [InlineData(ErrorAnswer.Abort)]
+        public async Task KeepStructure_DeeperFolderFails_CreatedParentStaysInUndo(ErrorAnswer answer)
+        {
+            bool retry = answer == ErrorAnswer.Retry;
+            using var e = await Setup(new ScriptedPrompt().Error(answer));
+            int failures = 0;
+            string deep = e.T.P("Ziel/B/C");
+            e.Fs.BeforeCall = (m, path) =>
+            {
+                if (m == nameof(IFileSystem.CreateDirectory) && string.Equals(path, deep, StringComparison.OrdinalIgnoreCase) && (!retry || failures++ == 0))
+                    throw new FsException(FsError.AccessDenied, path, "verweigert");
+            };
+
+            Assert.True(await e.Run("file.copy"));
+
+            Job job = Assert.Single(await e.AllJobsDone());
+            Assert.Equal(answer switch { ErrorAnswer.Retry => JobState.Done, ErrorAnswer.Abort => JobState.Failed, _ => JobState.DoneWithIssues }, job.State);
+            Assert.Equal(retry ? Original : new[] { "A/", "A/x.pdf:xx", "B/", "eins.txt:1" }, Tree(e.Ziel));
+            UndoAction act = Assert.Single(e.J.Recent()).Action;
+            Assert.Equal(new[] { "Copied Ziel/eins.txt", "Created Ziel/A", "Created Ziel/B" }, Steps(act, e.T).Order(StringComparer.Ordinal));
+
+            e.Fs.BeforeCall = null;
+            Assert.Equal(JobState.Done, (await e.Undo()).State);
+            Assert.Empty(Tree(e.Ziel));
+        }
+
+        /// <summary>
+        /// M3: mit Ordnerstruktur in einen vorhandenen Unterordner, der schon eine gleichnamige Datei hat – die übliche Konfliktfrage, nichts
+        /// wird überschrieben (hier: Überspringen); beim Verschieben bleibt die Quelle.
+        /// </summary>
+        [Theory]
+        [InlineData("file.copy")]
+        [InlineData("file.move")]
+        public async Task KeepStructure_ExistingSameNameInSubfolder_Asked_NothingOverwritten(string id)
+        {
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Skip);
+            using var e = await Setup(prompt);
+            e.T.File("Ziel/A/x.pdf", "alt");
+
+            Assert.True(await e.Run(id));
+
+            Assert.NotEqual(JobState.Failed, Assert.Single(await e.AllJobsDone()).State);
+            ConflictInfo asked = Assert.Single(prompt.Conflicts);
+            Assert.Equal((e.T.P("Archiv/A/x.pdf"), e.T.P("Ziel/A/x.pdf")), (asked.SourcePath, asked.TargetPath));
+            Assert.Equal(new[] { "A/", "A/x.pdf:alt", "B/", "B/C/", "B/C/y.pdf:yyy", "eins.txt:1" }, Tree(e.Ziel));
+            Assert.Equal("xx", File.ReadAllText(e.T.P("Archiv/A/x.pdf")));
         }
     }
 }

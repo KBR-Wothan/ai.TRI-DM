@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Versioning;
 using Aitri.Dialogs;
 using Avalonia.Controls;
@@ -96,6 +97,84 @@ namespace Aitri.Tests
             L.Init("en");
             var (dlg, w) = Show(Proposal(fromList: true));
             Assert.Equal("Keep _folder structure", dlg.KeepStructureBox.Content);
+            w.Close();
+        }
+
+        // ==== Fix-Runde 1 (b) ====
+
+        static CopyRequest ListProposal(string? baseDir, params string[] sources)
+            => new(sources, Path.GetTempPath(), new CopyDefaults(), Move: false, StartNow: false, TargetSubdirs: sources.Select(_ => "").ToList(),
+                FromList: true) { ListBaseDir = baseDir };
+
+        static string Line(CopyDialog dlg) => dlg.SourceText.Split('\n').Last();
+
+        /// <summary>
+        /// Die Zeile „aus …“ für Quellen aus einer Liste: liegen sie nicht in einem Ordner, „aus {Ausgangsordner} und Unterordnern“ (alle unter
+        /// dem Ausgangsordner der Liste, z. B. flache Ansicht) bzw. „aus {n} Ordnern“; in einem Ordner wie bisher dieser Ordner. Auch auf Englisch.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("de")]
+        [InlineData("en")]
+        public void CopyDialog_ListSources_SourceLine(string lang)
+        {
+            L.Init(lang);
+            string a = Path.Combine(Root, "A", "x.pdf"), c = Path.Combine(Root, "B", "C", "y.pdf"), outside = Path.Combine(Path.GetTempPath(), "woanders", "z.pdf");
+
+            var (dlg, w) = Show(ListProposal(Root, a, c));
+            Assert.Equal(L.F("aus {0} und Unterordnern", Root), Line(dlg));
+            w.Close();
+
+            (dlg, w) = Show(ListProposal(null, a, c));   // Suche über mehrere Orte
+            Assert.Equal(L.F("aus {0} Ordnern", 2), Line(dlg));
+            w.Close();
+
+            (dlg, w) = Show(ListProposal(Root, a, c, outside));   // ein Eintrag liegt (nach einem Verschieben) außerhalb
+            Assert.Equal(L.F("aus {0} Ordnern", 3), Line(dlg));
+            w.Close();
+
+            (dlg, w) = Show(ListProposal(Root, a, Path.Combine(Root, "A", "w.pdf")));   // alle in einem Ordner
+            Assert.Equal(L.F("aus {0}", Path.Combine(Root, "A")), Line(dlg));
+            w.Close();
+
+            if (lang == "en")
+            {
+                (dlg, w) = Show(ListProposal(Root, a, c));
+                Assert.Equal("from " + Root + " and its subfolders", Line(dlg));
+                w.Close();
+            }
+        }
+
+        /// <summary>
+        /// Relative Ziele: aus einer Liste vom Ausgangsordner der Liste aus (nicht vom Ordner der ersten Quelle); ohne Ausgangsordner (Suche
+        /// über mehrere Orte) nur ein vollständiger Pfad, sonst ein Hinweis und der Dialog bleibt offen. Aus einem Ordner-Tab wie bisher.
+        /// </summary>
+        [AvaloniaFact]
+        public void CopyDialog_ListSources_RelativeTarget()
+        {
+            string a = Path.Combine(Root, "A", "x.pdf"), c = Path.Combine(Root, "B", "C", "y.pdf");
+
+            var (dlg, w) = Show(ListProposal(Root, c, a));
+            dlg.TargetBox.Text = "Ziel";
+            Assert.Equal(Path.Combine(Root, "Ziel"), Submit(dlg).TargetDir);
+            w.Close();
+
+            (dlg, w) = Show(ListProposal(null, c, a));
+            foreach (string relative in new[] { "Ziel", Path.Combine("..", "Ziel"), Path.DirectorySeparatorChar + "Ziel" })
+            {
+                dlg.TargetBox.Text = relative;
+                dlg.FindControl<Button>("QueueButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.False(dlg.Result.IsCompleted, relative);
+                Assert.Equal(L.T("Die Liste stammt aus mehreren Orten – bitte einen vollständigen Zielordner angeben."), dlg.TargetErrorText);
+            }
+            string full = Path.Combine(Path.GetTempPath(), "Ziel");
+            dlg.TargetBox.Text = full;
+            Assert.Equal(full, Submit(dlg).TargetDir);
+            w.Close();
+
+            // Ordner-Tab: vom Ordner der Quellen aus
+            (dlg, w) = Show(Proposal(fromList: false) with { Sources = [a] });
+            dlg.TargetBox.Text = "Ziel";
+            Assert.Equal(Path.Combine(Root, "A", "Ziel"), Submit(dlg).TargetDir);
             w.Close();
         }
     }
