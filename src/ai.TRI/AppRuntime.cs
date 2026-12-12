@@ -162,13 +162,20 @@ namespace Aitri
 
         /// <summary>
         /// Beendet Laden und Ordnerüberwachung aller Tabs, dann den Suchindex (Indexer, Datenbank, Schreibsperre – ein anderes Fenster übernimmt)
-        /// und die Leseprozesse; das Schließen läuft im Hintergrund, gewartet wird höchstens <see cref="IndexStopWait"/>.
+        /// und die Leseprozesse; das Schließen läuft im Hintergrund, gewartet wird höchstens <see cref="IndexStopWait"/>. Zuletzt die Plattform
+        /// (M7: der Thread der Everything-Anbindung), wenn sie sich beenden lässt.
         /// </summary>
         public void Dispose()
         {
             if (Services.Queue is { } queue) queue.Changed -= Services.Changes.ReportFinished;
             Services.Changes.Changed -= OnOwnChanges;
             foreach (var t in Ws.Left.Tabs.Concat(Ws.Right.Tabs)) t.Dispose();
+            StopSearch();
+            (Platform as IDisposable)?.Dispose();
+        }
+
+        void StopSearch()
+        {
             SearchHost? search = Search;
             ReaderPool? readers = Services.Readers;
             if (search == null && readers == null) return;

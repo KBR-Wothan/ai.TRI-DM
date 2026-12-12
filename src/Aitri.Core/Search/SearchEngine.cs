@@ -289,14 +289,23 @@ namespace Aitri
                     {
                         IndexGone(x);
                     }
-                    if (root != null && await IndexEntersAsync(s, root).ConfigureAwait(false) && FromIndex(s, root))
+                    if (root != null)
                     {
-                        // im aktuellen bzw. markierten Ordner auch, was der Suchort ausschließt (bei „alle Suchorte“ gelten die Ausschlüsse)
-                        if (!s.Location)
-                            foreach (string x in root.Excluded)
-                                if (FsPath.IsSameOrInside(s.Path, x, _cmp) && !_cmp.Equals(FsPath.Normalize(x), s.Path))
-                                    await WalkAsync(FsPath.Normalize(x), [], s.Path).ConfigureAwait(false);
-                        return;
+                        bool? enters = await IndexEntersAsync(s, root).ConfigureAwait(false);
+                        if (enters == null)
+                        {
+                            Gap(GapReason.Unreachable, s.Path);   // M6: nach einmal ScopeTimeout, kein zweiter Versuch per Durchlauf
+                            return;
+                        }
+                        if (enters.Value && FromIndex(s, root))
+                        {
+                            // im aktuellen bzw. markierten Ordner auch, was der Suchort ausschließt (bei „alle Suchorte“ gelten die Ausschlüsse)
+                            if (!s.Location)
+                                foreach (string x in root.Excluded)
+                                    if (FsPath.IsSameOrInside(s.Path, x, _cmp) && !_cmp.Equals(FsPath.Normalize(x), s.Path))
+                                        await WalkAsync(FsPath.Normalize(x), [], s.Path).ConfigureAwait(false);
+                            return;
+                        }
                     }
                 }
                 await WalkAsync(s.Path, s.Excluded, s.Path).ConfigureAwait(false);
@@ -306,12 +315,12 @@ namespace Aitri
             /// I1: betritt der Indexer den aktuellen bzw. markierten Ordner überhaupt? Nicht, wenn er selbst oder ein Ordner zwischen Suchort und ihm
             /// versteckt, ein Systemordner, ein Papierkorb oder ein Link ist – dort hätte der Index nichts, das leere Ergebnis wäre still falsch: dann
             /// wird durchlaufen. Je Ordner ein Stat auf einem eigenen Thread unter dem Wächter (Review Focus 2): kommt die Prüfung
-            /// <see cref="ScopeTimeout"/> lang nicht weiter (hängendes Netzlaufwerk), wird sie aufgegeben und durchlaufen – nie aus dem Index; der
-            /// Durchlauf hat seinen eigenen Wächter und meldet den Ort, wenn er auch hängt, als nicht erreichbar. Lässt sich ein Ordner nicht fragen
-            /// oder fehlt er, wird ebenfalls durchlaufen (der Durchlauf meldet das als Lücke) – außer der Suchort ist ohnehin als nicht erreichbar
+            /// <see cref="ScopeTimeout"/> lang nicht weiter (hängendes Netzlaufwerk), wird sie aufgegeben: null, der Ort gilt als nicht erreichbar
+            /// (M6: einmal die Wartezeit, kein zweiter Versuch per Durchlauf, nie aus dem Index). Lässt sich ein Ordner nicht fragen
+            /// oder fehlt er, wird durchlaufen (der Durchlauf meldet das als Lücke) – außer der Suchort ist ohnehin als nicht erreichbar
             /// bekannt: dann zeigt der Index, was er hat.
             /// </summary>
-            async Task<bool> IndexEntersAsync(Scope s, IndexRoot root)
+            async Task<bool?> IndexEntersAsync(Scope s, IndexRoot root)
             {
                 if (s.Location || !root.Reachable) return true;
                 using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(_ct);
@@ -338,8 +347,8 @@ namespace Aitri
                     {
                         checkCts.Cancel();   // aufgeben; der hängende Stat liefert nichts mehr
                         Observe(check);
-                        Trace.TraceInformation(@"SearchEngine: Ordnerprüfung vor dem Index hängt, Ordner wird durchlaufen: " + s.Path);
-                        return false;
+                        Trace.TraceInformation(@"SearchEngine: Ordnerprüfung vor dem Index hängt, Ort nicht erreichbar: " + s.Path);
+                        return null;
                     }
                     seen = now;
                 }
@@ -717,6 +726,8 @@ namespace Aitri
             /// Die Namenssuche über Everything (auf dem Thread des Wächters). Erst den Ort selbst fragen: fehlt er oder lässt er sich nicht fragen →
             /// Lücke „nicht erreichbar“; kennt Everything ihn nicht (I3: z. B. Netz- oder Wechsellaufwerk) → false, der Ort wird durchlaufen. Treffer
             /// in Ordnern, die der Durchlauf überspringt (versteckt, System, Link, ausgeschlossen – M3), zählen nicht. Scheitert Everything: false.
+            /// Probe (S4-R28 (3)): die oberste Ebene des Ortes wird einmal selbst gelesen; weicht Everythings Antwort dort ab (in Everything
+            /// ausgeschlossen, versteckte Dateien nicht erfasst …), ist das in <see cref="SearchGaps.EverythingMismatch"/> vermerkt und es gilt false.
             /// </summary>
             bool FromEverything(IEverything ev, IReadOnlyList<string> patterns, string dir, IReadOnlyList<string> excluded, string scope,
                 ChannelWriter<(string Path, FileEntry Entry)> docs, Action tick, CancellationToken token)
@@ -749,11 +760,32 @@ namespace Aitri
                 if (!covers) return false;
 
                 var rules = new WalkRules(_settings.SkipHidden, excluded);
+                // Probe (S4-R28 (3)): die oberste Ebene einmal selbst lesen – kennt Everything dort anderes (in Everything ausgeschlossen,
+                // versteckte oder Systemdateien nicht erfasst …), wird der Ort durchlaufen
+                var listing = new List<FileEntry>();
+                try
+                {
+                    foreach (FileEntry e in _e._fs.Enumerate(dir, token))
+                    {
+                        tick();
+                        listing.Add(e);
+                    }
+                }
+                catch (Exception x) when (IsFsError(x))
+                {
+                    return false;   // der Durchlauf meldet es als Lücke
+                }
+                bool Counts(FileEntry e)
+                    => !e.IsDir || (!rules.Skips(e) && !excluded.Any(x => _cmp.Equals(FsPath.Normalize(x), FsPath.Combine(dir, e.Name))));
                 var skipped = new Dictionary<string, bool>(_cmp);   // je Ordner: übersprungen? (einmal gefragt)
                 try
                 {
                     foreach (string pattern in patterns)
                     {
+                        var expected = new HashSet<string>(_cmp);
+                        foreach (FileEntry e in listing)
+                            if (Counts(e) && WildcardPattern.IsMatch(e.Name, pattern)) expected.Add(e.Name);
+                        var got = new HashSet<string>(_cmp);
                         IAsyncEnumerator<string> names = ev.FindNamesAsync(pattern, [dir], token).GetAsyncEnumerator(token);
                         try
                         {
@@ -775,12 +807,20 @@ namespace Aitri
                                     continue;
                                 }
                                 tick();
-                                if (e != null) Consider(path, e, scope, docs);
+                                if (e == null || (e.IsDir && rules.Skips(e))) continue;   // wie der Durchlauf: übersprungene Ordner erscheinen nicht
+                                if (_cmp.Equals(FsPath.Parent(path), dir) && WildcardPattern.IsMatch(e.Name, pattern)) got.Add(e.Name);
+                                Consider(path, e, scope, docs);
                             }
                         }
                         finally
                         {
                             names.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                        }
+                        if (!expected.SetEquals(got))
+                        {
+                            Trace.TraceInformation(@"SearchEngine: Everything kennt die oberste Ebene anders als der Ordner, wird durchlaufen: " + dir);
+                            if (_open) _gaps.AddEverythingMismatch(dir);
+                            return false;   // schon Geliefertes zählt nicht doppelt (Hit)
                         }
                     }
                 }

@@ -476,19 +476,23 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
-        /// Everything beantwortet die Namenssuche an einem Ort ohne Index (kein Ordnerdurchlauf); mit Text prüft die Inhaltssuche nur diese
-        /// Treffer. Läuft Everything nicht, wird der Ordner durchlaufen.
+        /// Everything beantwortet die Namenssuche an einem Ort ohne Index (kein Ordnerdurchlauf; nur die oberste Ebene liest die Probe einmal);
+        /// mit Text prüft die Inhaltssuche nur diese Treffer. Läuft Everything nicht, wird der Ordner durchlaufen.
         /// </summary>
         [Fact]
         public async Task Engine_Everything_AnswersNames_ContentFiltersThose()
         {
-            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.pdf"), c = FsPath.Combine(Lokal, "c.pdf");
+            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.pdf"), c = FsPath.Combine(FsPath.Combine(Lokal, "Neu"), "c.pdf");
             File(Lokal, F("a.pdf"), Text(true, "Vertrag Musterstadt"));
             File(Lokal, F("b.pdf"), Text(true, "Rechnung"));
-            File(Lokal, F("c.pdf"), Text(true, "Vertrag"));                          // Everything kennt c.pdf (noch) nicht
+            File(FsPath.Combine(Lokal, "Neu"), F("c.pdf"), Text(true, "Vertrag"));   // Everything kennt Neu\c.pdf (noch) nicht
             SyncFs();
             int walked = 0;
-            _fs.Reading = dir => { if (FsPath.IsSameOrInside(Lokal, dir, StringComparer.OrdinalIgnoreCase)) Interlocked.Increment(ref walked); };
+            _fs.Reading = dir =>
+            {
+                if (FsPath.IsSameOrInside(Lokal, dir, StringComparer.OrdinalIgnoreCase) && !dir.Equals(Lokal, StringComparison.OrdinalIgnoreCase))
+                    Interlocked.Increment(ref walked);   // die oberste Ebene liest die Probe
+            };
             var everything = new FakeEverything(true, a, b);
 
             (Hits hits, _) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
@@ -749,25 +753,38 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
-        /// Review Focus 2 für I1: hängt die Prüfung eines Ordners zwischen Suchort und aktuellem Ordner (Stat auf einem hängenden Netzlaufwerk),
-        /// gibt der Wächter sie nach <see cref="SearchEngine.ScopeTimeout"/> auf – der Index wird nicht benutzt, der Ordner wird durchlaufen.
+        /// Review Focus 2 für I1 (M6): hängt die Prüfung eines Ordners zwischen Suchort und aktuellem Ordner (Stat auf einem hängenden
+        /// Netzlaufwerk), gilt der Ordner nach <see cref="SearchEngine.ScopeTimeout"/> als nicht erreichbar – einmal 10 s, nicht 20 s: kein
+        /// zweiter Versuch per Durchlauf (der hinge ebenso), nie aus dem Index.
         /// </summary>
         [Fact]
-        public async Task Engine_IndexCheck_HangingStat_WalkedAfterTimeout()
+        public async Task Engine_IndexCheck_HangingStat_UnreachableAfterOneTimeout()
         {
             MemIndex ix = Index();
             var clock = new FakeClock(March) { HoldDelays = true };
             using FakeFileSystem.StatBlock hang = _fs.BlockStat(P("Rechnungen"));
-            var engine = new SearchEngine(_fs, () => ix, _pool, null, () => _settings, clock);
-            var hits = new Hits();
-            var gaps = new SearchGaps();
-            Task run = engine.RunAsync(Q("Musterstadt", folders: [P("Rechnungen")]), hits.Add, gaps, Ct);
-            await Until(() => hang.Entered.IsSet && clock.Waiting(SearchEngine.ScopeTimeout) == 1, "Prüfung hängt, Wächter wartet");
-            clock.Advance(SearchEngine.ScopeTimeout);
-            await run.WaitAsync(Wait, Ct);
-            Assert.Equal(new[] { P("Rechnungen", "R-1043.pdf"), P("Rechnungen", "R-2000.pdf") }, hits.Paths);
-            Assert.False(gaps.UsedIndex);
-            Assert.NotEmpty(_reader.Calls);                                          // Text aus dem Leseprozess, nicht aus dem Index
+            var walkHang = new ManualResetEventSlim(false);
+            _fs.Reading = dir =>
+            {
+                if (string.Equals(dir, P("Rechnungen"), StringComparison.OrdinalIgnoreCase)) walkHang.Wait();
+            };
+            try
+            {
+                var engine = new SearchEngine(_fs, () => ix, _pool, null, () => _settings, clock);
+                var hits = new Hits();
+                var gaps = new SearchGaps();
+                Task run = engine.RunAsync(Q("Musterstadt", folders: [P("Rechnungen")]), hits.Add, gaps, Ct);
+                await Until(() => hang.Entered.IsSet && clock.Waiting(SearchEngine.ScopeTimeout) == 1, "Prüfung hängt, Wächter wartet");
+                clock.Advance(SearchEngine.ScopeTimeout);
+                await run.WaitAsync(Wait, Ct);
+                Assert.Empty(hits.All);
+                Assert.False(gaps.UsedIndex);
+                Assert.Equal(new[] { P("Rechnungen") }, gaps.ByReason[GapReason.Unreachable]);
+            }
+            finally
+            {
+                walkHang.Set();
+            }
         }
 
         /// <summary>I2: ein innerer Suchort im Erstaufbau macht das Ergebnis unvollständig – auch wenn der äußere fertig ist.</summary>
@@ -872,6 +889,41 @@ namespace Aitri.Core.Tests
             await run.WaitAsync(Wait, Ct);
             Assert.Equal(new[] { a }, hits.Paths);
             Assert.Equal(new[] { Lokal }, gaps.ByReason[GapReason.Unreachable]);
+        }
+
+        /// <summary>
+        /// Probe (S4-R28 (3)): fehlt Everything auf der obersten Ebene des Ortes etwas (z. B. eine versteckte Datei, die Everything nicht erfasst),
+        /// wird der Ort durchlaufen – vollständig, ohne Doppelte; vermerkt, aber kein „unvollständig“.
+        /// </summary>
+        [Fact]
+        public async Task Engine_Everything_TopLevelDiffers_WalkedAndNoted()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.pdf");
+            File(Lokal, F("a.pdf"));
+            File(Lokal, F("b.pdf", attrs: FileAttributes.Archive | FileAttributes.Hidden));
+            SyncFs();
+            var everything = new FakeEverything(true, a);
+            (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Equal(new[] { a, b }, hits.Paths);
+            Assert.Equal(new[] { Lokal }, gaps.EverythingMismatch);
+            Assert.Equal(0, gaps.Count);
+            Assert.Empty(gaps.Problems);
+            Assert.NotEmpty(everything.Patterns);
+        }
+
+        /// <summary>Probe: stimmt die oberste Ebene, beantwortet Everything den Ort (tiefer wird nicht verglichen) – nichts vermerkt.</summary>
+        [Fact]
+        public async Task Engine_Everything_TopLevelSame_EverythingAnswers()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), gone = FsPath.Combine(Lokal, "geloescht.pdf");
+            File(Lokal, F("a.pdf"));
+            File(Lokal, F("c.txt"));
+            File(FsPath.Combine(Lokal, "Unter"), F("t.pdf"));
+            SyncFs();
+            var everything = new FakeEverything(true, a, gone);                         // Unter\t.pdf fehlt; geloescht.pdf gibt es nicht mehr
+            (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Equal(new[] { a }, hits.Paths);
+            Assert.Empty(gaps.EverythingMismatch);
         }
 
         /// <summary>
