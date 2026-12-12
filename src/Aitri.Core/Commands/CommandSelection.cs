@@ -7,7 +7,8 @@ namespace Aitri
     /// Worauf ein Auswahlbefehl (Kopieren, Verschieben, Löschen, Mehrfach-Umbenennen, Pfad kopieren) wirkt – die eine Stelle dafür, für die
     /// Prüfung der Verfügbarkeit (samt Grund) genauso wie für die Ausführung (R1): mit <see cref="CommandContext.CurrentOnly"/> nur die
     /// Zeile unter dem Cursor (nicht ".."), sonst die sichtbaren Markierten bzw. ohne Markierung die Cursorzeile
-    /// (<see cref="DirectoryView.MarkedOrCurrent"/>). Liest nur die Ansicht, nie das Dateisystem.
+    /// (<see cref="DirectoryView.MarkedOrCurrent"/>). Pfade kommen immer vom Eintrag (<see cref="PanelTab.PathOf"/>): in einem Listen-Tab hat
+    /// jeder seinen eigenen Ordner. Liest nur die Ansicht, nie das Dateisystem.
     /// </summary>
     public static class CommandSelection
     {
@@ -17,5 +18,46 @@ namespace Aitri
             if (!c.CurrentOnly) return view.MarkedOrCurrent();
             return view.Current is { IsParent: false } cur ? new[] { cur } : Array.Empty<FileItem>();
         }
+
+        /// <summary>Die vollen Pfade von <see cref="Items"/> (leer, wenn nichts gewählt ist).</summary>
+        public static IReadOnlyList<string> Paths(CommandContext c)
+        {
+            PanelTab tab = c.Ws.Active.Active;
+            IReadOnlyList<FileItem> items = Items(c);
+            var paths = new string[items.Count];
+            for (int i = 0; i < paths.Length; i++) paths[i] = tab.PathOf(items[i]);
+            return paths;
+        }
+
+        /// <summary>Voller Pfad des Eintrags unter dem Cursor; null bei "..", leerer Liste.</summary>
+        public static string? CurrentPath(CommandContext c)
+        {
+            PanelTab tab = c.Ws.Active.Active;
+            return tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null;
+        }
+
+        /// <summary>
+        /// Grund, warum Kopieren und Verschieben kein Ziel haben: das inaktive Panel zeigt eine Liste (Suchergebnis, flache Ansicht), keinen
+        /// Ordner. Sonst null.
+        /// </summary>
+        public static string? NoTargetReason(CommandContext c)
+            => c.Ws.Inactive.Active.IsList ? L.T("Das andere Panel zeigt eine Liste – dort zuerst einen Ordner öffnen.") : null;
+
+        /// <summary>
+        /// Grund, warum ein Befehl, der den Ordner des Tabs als Ziel braucht (Neuer Ordner, Neue Datei), im aktiven Tab nicht geht: er zeigt
+        /// eine Liste. Nennt die Taste von „Gehe zu Ordner des Eintrags“ (<c>nav.gotoFolder</c>). Sonst null.
+        /// </summary>
+        public static string? NoFolderReason(CommandContext c)
+        {
+            if (c.Ws.Active.Active.List is not { } list) return null;
+            IReadOnlyList<KeyChord> keys = c.Services.Keys.Effective(GotoFolderCommand);
+            string key = keys.Count > 0 ? keys[0].Display(OperatingSystem.IsMacOS()) : L.F("„{0}“", L.T("Gehe zu Ordner des Eintrags"));
+            return list.Kind == ListKind.Flat
+                ? L.F("In der flachen Ansicht gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.", key)
+                : L.F("Im Suchergebnis gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.", key);
+        }
+
+        /// <summary>„Gehe zu Ordner des Eintrags“: seine Taste nennt <see cref="NoFolderReason"/>.</summary>
+        const string GotoFolderCommand = @"nav.gotoFolder";
     }
 }

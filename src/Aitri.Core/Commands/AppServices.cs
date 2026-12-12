@@ -9,6 +9,11 @@ namespace Aitri
         public AppSettings Settings = new();
         /// <summary>Warteschlange der Dateiaufträge; null, solange die Oberfläche keine angelegt hat (z. B. in Befehlstests).</summary>
         public JobQueue? Queue;
+        /// <summary>
+        /// Pfadänderungen durch ai.TRI selbst (fertige Aufträge, Umbenennen in der Liste) für die Listen-Tabs, die keine Ordnerüberwachung
+        /// haben; die Oberfläche verbindet sie mit der Warteschlange und dem Arbeitsbereich.
+        /// </summary>
+        public OwnChanges Changes = new();
         /// <summary>Rückgängig-Journal (undo.jsonl im Einstellungsordner); null = nichts aufzeichnen (Einstellungen nur lesen, Befehlstests).</summary>
         public UndoJournal? Undo;
         /// <summary>

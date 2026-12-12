@@ -72,11 +72,13 @@ namespace Aitri
         Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
 
         /// <summary>
-        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit
+        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2); <paramref name="path"/> ist sein voller Pfad
+        /// (<see cref="CommandSelection.CurrentPath"/>, in einem Listen-Tab im Ordner des Eintrags). Übernommen wird mit
         /// <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> und dem Rückgängig-Journal der Dienste
-        /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen.
+        /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen
+        /// (ein Listen-Tab bekommt die Änderung über <see cref="AppServices.Changes"/>).
         /// </summary>
-        Task BeginInlineRenameAsync();
+        Task BeginInlineRenameAsync(string path);
 
         /// <summary>
         /// Rückfrage vor dem Rückgängigmachen: Titel der Aktion, Anzahl der Schritte, Zeit und Herkunft. Fand die Vorprüfung

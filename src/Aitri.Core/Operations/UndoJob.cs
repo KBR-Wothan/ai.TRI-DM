@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -110,7 +111,32 @@ namespace Aitri
                 // auch nach Abbruch: was zurückgenommen ist, steht im Journal – der nächste Versuch nimmt genau den Rest
                 NameTheRest(steps, done);
                 Record(done, before);
+                Volatile.Write(ref _changes, Reversed(steps, done, before));
             }
+        }
+
+        IReadOnlyList<PathChange> _changes = [];
+
+        /// <summary>
+        /// Nach dem Lauf (auch nach Abbruch): die Umkehrung der in diesem Lauf zurückgenommenen Schritte – Verschobenes und Umbenanntes zurück
+        /// (To → From), Kopiertes und Angelegtes entfernt. Aus dem Papierkorb Zurückgeholtes ist neu und fehlt.
+        /// </summary>
+        public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
+
+        static List<PathChange> Reversed(IReadOnlyList<UndoStep> steps, bool[] done, HashSet<int> before)
+        {
+            var list = new List<PathChange>();
+            for (int i = steps.Count - 1; i >= 0; i--)
+            {
+                if (!done[i] || before.Contains(i)) continue;
+                UndoStep s = steps[i];
+                switch (s.Kind)
+                {
+                    case UndoStepKind.Moved or UndoStepKind.Renamed: list.Add(new PathChange(s.To, s.From)); break;
+                    case UndoStepKind.Copied or UndoStepKind.Created: list.Add(new PathChange(s.To, null)); break;
+                }
+            }
+            return list;
         }
 
         /// <summary>Wo der Eintrag eines Schritts jetzt liegt (für Fortschritt und Issues).</summary>

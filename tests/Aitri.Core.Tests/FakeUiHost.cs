@@ -193,7 +193,15 @@ namespace Aitri.Core.Tests
             return work(BusyToken);
         }
 
-        public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
+        /// <summary>Pfade, für die das Umbenennen in der Liste begann.</summary>
+        public List<string> RenamePaths { get; } = new();
+
+        public Task BeginInlineRenameAsync(string path)
+        {
+            RenamePaths.Add(path);
+            return Done(nameof(BeginInlineRenameAsync));
+        }
+
         public Task QuitAsync() => Done(nameof(QuitAsync));
         /// <summary>Texte, die in die Zwischenablage gelegt wurden.</summary>
         public List<string> Copied { get; } = new();

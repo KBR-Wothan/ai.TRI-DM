@@ -88,6 +88,33 @@ namespace Aitri
             return c.Length >= p.Length && cmp.Equals(c.Substring(0, p.Length), p);
         }
 
+        /// <summary>
+        /// <paramref name="path"/> relativ zu <paramref name="parent"/>: "" bei gleichem Pfad, sonst der Rest darunter (z. B. "B\C"); null,
+        /// wenn der Pfad nicht darunter liegt. Vergleich über cmp.
+        /// </summary>
+        public static string? RelativeTo(string parent, string path, StringComparer cmp)
+        {
+            string p = Trim(parent, out _), c = Trim(path, out _);
+            if (cmp.Equals(p, c)) return "";
+            if (p.Length == 0 || p[^1] != Sep) p += Sep;
+            return c.Length > p.Length && cmp.Equals(c.Substring(0, p.Length), p) ? c.Substring(p.Length) : null;
+        }
+
+        /// <summary>
+        /// Der Name des obersten Eintrags direkt in <paramref name="parent"/>, unter dem <paramref name="path"/> liegt (bei "A\B\C\x.txt"
+        /// unter "A": "B"); null, wenn der Pfad nicht darunter liegt oder gleich ist.
+        /// </summary>
+        public static string? TopBelow(string parent, string path, StringComparer cmp)
+        {
+            string? rel = RelativeTo(parent, path, cmp);
+            if (string.IsNullOrEmpty(rel)) return null;
+            int i = rel.IndexOf(Sep);
+            return i < 0 ? rel : rel.Substring(0, i);
+        }
+
+        /// <summary>Ist das Zeichen ein Trennzeichen (auch das andere der Plattform)?</summary>
+        public static bool IsSeparator(char c) => IsSep(c);
+
         /// <summary>Laufwerk ohne Trennzeichen danach: "D:" oder "D:backup" (relativ zum aktuellen Ordner des Laufwerks).</summary>
         public static bool IsDriveRelative(string path)
             => path.Length >= 2 && path[1] == ':' && (path.Length == 2 || !IsSep(path[2]));

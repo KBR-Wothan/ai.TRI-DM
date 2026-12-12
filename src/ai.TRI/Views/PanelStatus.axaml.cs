@@ -69,6 +69,7 @@ namespace Aitri.Views
             bool partial = tab.Partial && !loading;
             PartialNotice.IsVisible = partial;
             PartialText.Text = !partial ? null
+                : tab.IsList && tab.Cancelled ? L.T("Abgebrochen – Liste unvollständig")   // Esc beim Einlesen einer Liste: die Teilliste bleibt
                 : RefreshKey?.Invoke() is { Length: > 0 } key ? L.F("Unvollständig – {0} lädt neu", key) : L.T("Unvollständig");
 
             if (loading) SummaryText.Text = L.T("Wird gelesen …");
