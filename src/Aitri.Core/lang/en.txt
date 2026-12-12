@@ -1541,3 +1541,8 @@
 1933	Flat: {0}
 1934	Not readable: {0} – list incomplete
 1935	{0} folders not readable – list incomplete
+1936	Each source needs exactly one subfolder at the destination.
+1937	The subfolder “{0}” is not allowed as a destination (only folder names below the destination folder).
+1938	The subfolder “{0}” is not valid: {1}
+1939	Keep _folder structure
+1940	Each file arrives with its folder relative to the list's starting folder; missing folders are created.
