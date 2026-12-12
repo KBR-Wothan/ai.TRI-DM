@@ -21,6 +21,7 @@ namespace Aitri
         readonly Dictionary<GapReason, List<string>> _byReason = [];
         readonly Dictionary<GapReason, HashSet<string>> _seen = [];
         readonly List<string> _problems = [];
+        readonly List<string> _everythingMismatch = [];
         int _count;
         bool _usedIndex;
 
@@ -80,6 +81,28 @@ namespace Aitri
             get { lock (_lock) return _problems.ToArray(); }
         }
 
+        /// <summary>
+        /// Probe (S4-R28 (3)): Everything kannte die oberste Ebene dieses Ortes anders als der Ordner selbst (dort etwas ausgeschlossen, versteckte
+        /// Dateien nicht erfasst …) – der Ort wurde deshalb durchlaufen. Kein Hinweis auf ein unvollständiges Ergebnis; jeder Ort einmal.
+        /// </summary>
+        internal void AddEverythingMismatch(string dir)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(dir);
+            dir = FsPath.Normalize(dir);
+            lock (_lock)
+            {
+                if (_everythingMismatch.Contains(dir, _names)) return;
+                _everythingMismatch.Add(dir);
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>Orte, an denen Everything wegen einer abweichenden obersten Ebene nicht benutzt wurde (eine Kopie).</summary>
+        public IReadOnlyList<string> EverythingMismatch
+        {
+            get { lock (_lock) return _everythingMismatch.ToArray(); }
+        }
+
         /// <summary>Der Lauf hat (zumindest für einen Ort) den Index benutzt.</summary>
         public bool UsedIndex
         {
@@ -99,6 +122,7 @@ namespace Aitri
                 _byReason.Clear();
                 _seen.Clear();
                 _problems.Clear();
+                _everythingMismatch.Clear();
                 _count = 0;
                 _usedIndex = false;
             }

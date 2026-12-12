@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,9 +37,10 @@ namespace Aitri.Platform.Windows
     /// <c>WM_COPYDATA</c> an ein eigenes, unsichtbares Fenster auf einem eigenen Thread (<see cref="WinEverythingIpc"/>). Von Everything wird
     /// nichts ausgeliefert. Jede Anfrage hat eine Zeitgrenze (<see cref="RequestTimeout"/>); keine, eine späte oder eine kaputte Antwort heißt
     /// „nicht verfügbar“ (<see cref="IsRunning"/> und <see cref="Covers"/>: false, <see cref="FindNamesAsync"/>: Ausnahme – nie still leer).
+    /// Suchen gehen nacheinander an Everything (M1: es beantwortet je Fenster nur eine; eine neue bräche die laufende ab).
     /// </summary>
     [SupportedOSPlatform("windows")]
-    public sealed class EverythingClient : IEverything
+    public sealed class EverythingClient : IEverything, IDisposable
     {
         /// <summary>Zeitgrenze je Anfrage an Everything.</summary>
         public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(2);
@@ -56,6 +58,11 @@ namespace Aitri.Platform.Windows
         readonly IEverythingIpc _ipc;
         readonly TimeSpan _timeout;
         readonly int _pageSize;
+        /// <summary>M1: höchstens eine Suche zugleich bei Everything.</summary>
+        readonly SemaphoreSlim _lane = new(1, 1);
+
+        /// <summary>Die Win32-Seite (für Tests).</summary>
+        internal IEverythingIpc Ipc => _ipc;
 
         /// <summary>Über das IPC-Fenster; der Hintergrund-Thread startet erst bei der ersten Anfrage.</summary>
         public EverythingClient() : this(new WinEverythingIpc(), RequestTimeout) { }
@@ -66,6 +73,9 @@ namespace Aitri.Platform.Windows
             _timeout = timeout;
             _pageSize = pageSize;
         }
+
+        /// <summary>M7: beendet den Thread der Anbindung (beim Beenden des Programms über die Plattform).</summary>
+        public void Dispose() => (_ipc as IDisposable)?.Dispose();
 
         /// <summary>Everything läuft, antwortet rechtzeitig und hat seine Datenbank geladen. Nie eine Ausnahme.</summary>
         public bool IsRunning()
@@ -83,7 +93,8 @@ namespace Aitri.Platform.Windows
 
         /// <summary>
         /// Nur ein Ordner auf einem Laufwerk mit Buchstaben, dessen NTFS-Datenträger Everything erfasst, und den Everything selbst kennt (in Everything
-        /// ausgeschlossene Ordner fehlen in seiner Datenbank); Netzpfade nie. Im Zweifel (keine, späte oder kaputte Antwort): false.
+        /// ausgeschlossene Ordner fehlen in seiner Datenbank); Netzpfade nie. Die Wurzel eines Laufwerks nur, wenn Everything darunter tatsächlich
+        /// etwas kennt (I1: Probe mit <c>path:</c>, nur die Zahl). Im Zweifel (keine, späte oder kaputte Antwort): false.
         /// </summary>
         public bool Covers(string dir)
         {
@@ -93,18 +104,25 @@ namespace Aitri.Platform.Windows
                 if (!IsDrivePath(d)) return false;
                 uint drive = (uint)(char.ToUpperInvariant(d[0]) - 'A');
                 if (Command(IsNtfsDriveIndexed, drive) is not > 0) return false;
-                if (d.Length == 3) return true;   // die Wurzel des Laufwerks
+                if (d.Length == 3)
+                {
+                    // die Wurzel: Everything muss dort etwas kennen (eine leere Antwort wäre still falsch)
+                    (uint count, _) = Query(@"path:" + Quote(d), 0, 0, CancellationToken.None).GetAwaiter().GetResult();
+                    return count > 0;
+                }
                 int cut = d.LastIndexOf('\\');
                 string parent = cut == 2 ? d[..3] : d[..cut];
                 string? search = FolderSearch(parent, d[(cut + 1)..]);
                 if (search == null) return false;
+                uint? first = null;
                 for (uint offset = 0; ;)
                 {
-                    (uint total, string[] paths) = Query(search, offset, CancellationToken.None).GetAwaiter().GetResult();
+                    (uint total, string[] paths) = Query(search, offset, (uint)_pageSize, CancellationToken.None).GetAwaiter().GetResult();
+                    SameTotal(ref first, total);
                     foreach (string p in paths)
                         if (string.Equals(TrimDir(p), d, StringComparison.OrdinalIgnoreCase)) return true;
                     offset += (uint)paths.Length;
-                    if (paths.Length < _pageSize || offset >= total) return false;
+                    if (offset >= total) return false;
                 }
             }
             catch (Exception x)
@@ -131,19 +149,31 @@ namespace Aitri.Platform.Windows
                 string? search = NameSearch(pattern, scope);
                 if (search == null) continue;
                 string prefix = scope.EndsWith('\\') ? scope : scope + @"\";
+                uint? first = null;
                 for (uint offset = 0; ;)
                 {
                     ct.ThrowIfCancellationRequested();
-                    (uint total, string[] paths) = await Query(search, offset, ct).ConfigureAwait(false);
+                    (uint total, string[] paths) = await Query(search, offset, (uint)_pageSize, ct).ConfigureAwait(false);
+                    SameTotal(ref first, total);
                     foreach (string p in paths)
                     {
                         ct.ThrowIfCancellationRequested();
                         if (p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && seen.Add(p)) yield return p;
                     }
                     offset += (uint)paths.Length;
-                    if (paths.Length < _pageSize || offset >= total) break;
+                    if (offset >= total) break;   // Parse prüft: jeder Teil bringt genau min(Höchstzahl, Rest) Einträge
                 }
             }
+        }
+
+        /// <summary>
+        /// I2: ändert sich die Gesamtzahl zwischen zwei Teilen (Everythings Datenbank hat sich geändert), verschieben sich die Versätze – ein Eintrag
+        /// könnte fehlen: nicht verfügbar.
+        /// </summary>
+        static void SameTotal(ref uint? first, uint total)
+        {
+            if (first is { } t && t != total) throw new EverythingUnavailableException(@"Everything änderte sich zwischen zwei Teilen der Antwort");
+            first = total;
         }
 
         // ------------------------------------------------------------ Suchtext
@@ -151,13 +181,16 @@ namespace Aitri.Platform.Windows
         /// <summary>In Anführungszeichen; null, wenn der Text selbst eines enthält (kein Windows-Name kann das).</summary>
         static string? Quote(string s) => s.Contains('"') ? null : "\"" + s + "\"";
 
-        /// <summary>Ort als Teil des Pfads (mit <c>\</c> am Ende) und Name ganz: <c>"C:\Archiv\" wfn:"*.pdf"</c>.</summary>
+        /// <summary>
+        /// Ort als Teil des Pfads (mit <c>\</c> am Ende) und Name ganz: <c>path:"C:\Archiv\" wfn:"*.pdf"</c>. <c>path:</c> erzwingt den Abgleich mit dem
+        /// Pfad für diesen Begriff (I1) – sonst hinge er an Everythings Einstellung „Pfad abgleichen, wenn der Begriff \ enthält“.
+        /// </summary>
         internal static string? NameSearch(string pattern, string scope)
-            => Quote(scope.EndsWith('\\') ? scope : scope + @"\") is { } s && Quote(pattern) is { } p ? s + @" wfn:" + p : null;
+            => Quote(scope.EndsWith('\\') ? scope : scope + @"\") is { } s && Quote(pattern) is { } p ? @"path:" + s + @" wfn:" + p : null;
 
-        /// <summary>Ein Ordner mit genau diesem Namen unter <paramref name="parent"/>: <c>folder: "C:\" wfn:"Archiv"</c>.</summary>
+        /// <summary>Ein Ordner mit genau diesem Namen unter <paramref name="parent"/>: <c>folder: path:"C:\" wfn:"Archiv"</c>.</summary>
         static string? FolderSearch(string parent, string name)
-            => Quote(parent.EndsWith('\\') ? parent : parent + @"\") is { } s && Quote(name) is { } n ? @"folder: " + s + @" wfn:" + n : null;
+            => Quote(parent.EndsWith('\\') ? parent : parent + @"\") is { } s && Quote(name) is { } n ? @"folder: path:" + s + @" wfn:" + n : null;
 
         static string TrimDir(string dir)
         {
@@ -174,10 +207,23 @@ namespace Aitri.Platform.Windows
         uint? Command(uint command, uint param) => Limited(t => _ipc.SendCommandAsync(command, param, _timeout, t), CancellationToken.None)
             .GetAwaiter().GetResult();
 
-        async Task<(uint Total, string[] Paths)> Query(string search, uint offset, CancellationToken ct)
+        /// <summary>
+        /// Eine Suche (ein Teil der Antwort). M1: nacheinander – das Warten auf die vorige zählt mit eigener Zeitgrenze; wer zu lange wartet,
+        /// bekommt „nicht verfügbar“ (die Suche durchläuft dann selbst), nie bricht eine Suche eine andere ab.
+        /// </summary>
+        async Task<(uint Total, string[] Paths)> Query(string search, uint offset, uint max, CancellationToken ct)
         {
-            byte[]? reply = await Limited(t => _ipc.QueryAsync(BuildQuery(search, offset, (uint)_pageSize), _timeout, t), ct).ConfigureAwait(false);
-            return Parse(reply, offset, (uint)_pageSize);
+            if (!await _lane.WaitAsync(_timeout, ct).ConfigureAwait(false))
+                throw new EverythingUnavailableException(@"Everything ist mit einer anderen Suche beschäftigt");
+            try
+            {
+                byte[]? reply = await Limited(t => _ipc.QueryAsync(BuildQuery(search, offset, max), _timeout, t), ct).ConfigureAwait(false);
+                return Parse(reply, offset, max);
+            }
+            finally
+            {
+                _lane.Release();
+            }
         }
 
         /// <summary>Eine Anfrage mit Zeitgrenze: zu spät oder gescheitert → <see cref="EverythingUnavailableException"/>; Abbruch bleibt Abbruch.</summary>
@@ -225,7 +271,8 @@ namespace Aitri.Platform.Windows
 
         /// <summary>
         /// Liest EVERYTHING_IPC_LIST2: je Eintrag (Merkmale, Versatz) und am Versatz – nach Name und Pfad, falls mitgeliefert – der volle Pfad als
-        /// Länge + UTF-16 + Nullzeichen. Alles wird gegen die Länge der Antwort geprüft; was nicht passt, heißt „nicht verfügbar“.
+        /// Länge + UTF-16 + Nullzeichen. Alles wird gegen die Länge der Antwort geprüft, die Zahl der Einträge gegen Gesamtzahl, Beginn und
+        /// Höchstzahl (I2); was nicht passt, heißt „nicht verfügbar“.
         /// </summary>
         internal static (uint Total, string[] Paths) Parse(byte[]? data, uint offset, uint max)
         {
@@ -234,6 +281,8 @@ namespace Aitri.Platform.Windows
             uint total = U32(data, 0), count = U32(data, 4), first = U32(data, 8), request = U32(data, 12);
             if (first != offset) throw Malformed(@"falscher Beginn");
             if (count > max) throw Malformed(@"mehr Einträge als verlangt");
+            // I2: die Zahlen müssen aufgehen – weniger als verlangt, obwohl mehr gefunden, hieße still unvollständig
+            if (offset > total || count != Math.Min(max, total - offset)) throw Malformed(@"Zahlen passen nicht zusammen");
             if ((request & RequestFullPath) == 0) throw Malformed(@"ohne vollen Pfad");
             if (ListHeaderSize + (long)count * ItemSize > data.Length) throw Malformed(@"Einträge über das Ende");
             var paths = new string[count];
@@ -268,8 +317,8 @@ namespace Aitri.Platform.Windows
 
     /// <summary>
     /// Die Win32-Seite: ein eigener Hintergrund-Thread mit unsichtbarem Nachrichtenfenster (<c>HWND_MESSAGE</c>) und Nachrichtenschleife – nie der
-    /// UI-Thread. Anfragen laufen nacheinander auf diesem Thread (Everything beantwortet je Fenster nur eine Suche); die Antwort kommt als
-    /// <c>WM_COPYDATA</c> mit der Kennung der Anfrage, eine verspätete Antwort auf eine frühere Anfrage wird verworfen.
+    /// UI-Thread. Anfragen laufen nacheinander auf diesem Thread; die Antwort kommt als <c>WM_COPYDATA</c> mit der zufälligen Kennung der offenen
+    /// Suche (M3) – jede andere Antwort (verspätet, fremd) wird verworfen. <see cref="Dispose"/> beendet Fenster und Thread (M7).
     /// </summary>
     [SupportedOSPlatform("windows")]
     internal sealed class WinEverythingIpc : IEverythingIpc, IDisposable
@@ -281,12 +330,22 @@ namespace Aitri.Platform.Windows
         const uint WakeMessage = WM_APP + 1;
         const uint SMTO_ABORTIFHUNG = 0x0002, MSGFLT_ALLOW = 1;
         const uint CopyDataQuery2W = 18;
-        /// <summary>Größte angenommene Antwort; mehr gilt als unverständlich.</summary>
-        const int MaxReplyBytes = 256 * 1024 * 1024;
+        /// <summary>Größte angenommene Antwort (Minor 4); mehr gilt als unverständlich.</summary>
+        const int MaxReplyBytes = 64 * 1024 * 1024;
         static readonly IntPtr HwndMessage = new(-3);
 
+        /// <summary>Eine Arbeit für den eigenen Thread: läuft genau einmal – oder wird aufgegeben (Wecken gescheitert, beendet).</summary>
+        sealed class Work(Action run, Action abandon)
+        {
+            int _claimed;
+            bool Claim() => Interlocked.Exchange(ref _claimed, 1) == 0;
+            public void Run() { if (Claim()) run(); }
+            public void Abandon() { if (Claim()) abandon(); }
+        }
+
         readonly object _lock = new();
-        readonly ConcurrentQueue<Action> _work = new();
+        readonly ConcurrentQueue<Work> _work = new();
+        readonly ManualResetEventSlim _ready = new(false);
         readonly WndProc _proc;   // hält den Rückruf für das Fenster am Leben
         Thread? _thread;
         IntPtr _hwnd;
@@ -294,7 +353,6 @@ namespace Aitri.Platform.Windows
         bool _disposed;
 
         // nur auf dem eigenen Thread
-        uint _nextId;
         uint _pendingId;
         TaskCompletionSource<byte[]?>? _pending;
 
@@ -302,6 +360,15 @@ namespace Aitri.Platform.Windows
 
         /// <summary>Der Thread der Anbindung (0, solange er nicht gestartet ist).</summary>
         internal int ThreadId => Volatile.Read(ref _threadId);
+
+        /// <summary>Der Thread der Anbindung (null, solange er nicht gestartet ist; für Tests).</summary>
+        internal Thread? IpcThread
+        {
+            get { lock (_lock) return _thread; }
+        }
+
+        /// <summary>Für Tests: läuft auf dem eigenen Thread, bevor das Fenster entsteht (ein langsamer Start).</summary>
+        internal Action? BeforeWindow { get; init; }
 
         public Task<uint?> SendCommandAsync(uint command, uint param, TimeSpan timeout, CancellationToken ct) => Post<uint?>(tcs =>
         {
@@ -313,7 +380,7 @@ namespace Aitri.Platform.Windows
             }
             IntPtr ok = SendMessageTimeoutW(target, WM_USER, (IntPtr)command, (IntPtr)param, SMTO_ABORTIFHUNG, Ms(timeout), out IntPtr result);
             tcs.TrySetResult(ok == IntPtr.Zero ? null : unchecked((uint)(long)result));
-        }, ct);
+        }, timeout, ct);
 
         public Task<byte[]?> QueryAsync(byte[] request, TimeSpan timeout, CancellationToken ct) => Post<byte[]?>(tcs =>
         {
@@ -323,12 +390,12 @@ namespace Aitri.Platform.Windows
                 tcs.TrySetResult(null);
                 return;
             }
-            uint id = unchecked(++_nextId);
-            if (id == 0) id = ++_nextId;
+            uint id = NewId();
             byte[] req = (byte[])request.Clone();
             BitConverter.TryWriteBytes(req.AsSpan(0, 4), unchecked((uint)(long)_hwnd));   // Fensterkennungen passen in 32 Bit (auch x64)
             BitConverter.TryWriteBytes(req.AsSpan(4, 4), id);
-            _pending?.TrySetResult(null);   // eine frühere Suche bricht Everything mit der neuen ab
+            // eine frühere, noch offene Suche bricht Everything mit dieser ab (der Aufrufer schickt nacheinander – M1 –, sie ist also schon aufgegeben)
+            _pending?.TrySetResult(null);
             _pending = tcs;
             _pendingId = id;
             ct.Register(() => tcs.TrySetCanceled(ct));
@@ -347,15 +414,28 @@ namespace Aitri.Platform.Windows
             {
                 pin.Free();
             }
-        }, ct);
+        }, timeout, ct);
 
+        /// <summary>M3: zufällige Kennung (nicht 0, nicht die vorige) – eine fremde Antwort kann sie nicht erraten.</summary>
+        uint NewId()
+        {
+            uint id;
+            do id = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4)); while (id == 0 || id == _pendingId);
+            return id;
+        }
+
+        /// <summary>M7: schließt Fenster und Thread; offene und spätere Anfragen bekommen null.</summary>
         public void Dispose()
         {
+            IntPtr hwnd;
             lock (_lock)
             {
+                if (_disposed) return;
                 _disposed = true;
-                if (_hwnd != IntPtr.Zero) PostMessageW(_hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                hwnd = _hwnd;
             }
+            if (hwnd != IntPtr.Zero) PostMessageW(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            while (_work.TryDequeue(out Work? w)) w.Abandon();
         }
 
         static uint Ms(TimeSpan t) => (uint)Math.Clamp(t.TotalMilliseconds, 1, int.MaxValue);
@@ -370,14 +450,17 @@ namespace Aitri.Platform.Windows
             return IntPtr.Zero;
         }
 
-        /// <summary>Führt <paramref name="work"/> auf dem eigenen Thread aus. Ohne Fenster (Start gescheitert): null bzw. Vorgabe.</summary>
-        Task<T> Post<T>(Action<TaskCompletionSource<T>> work, CancellationToken ct)
+        /// <summary>
+        /// Führt <paramref name="work"/> auf dem eigenen Thread aus. Ohne Fenster (Start gescheitert, noch nicht fertig innerhalb von
+        /// <paramref name="timeout"/> – M5 –, beendet): null bzw. Vorgabe.
+        /// </summary>
+        Task<T> Post<T>(Action<TaskCompletionSource<T>> work, TimeSpan timeout, CancellationToken ct)
         {
             if (ct.IsCancellationRequested) return Task.FromCanceled<T>(ct);
-            IntPtr hwnd = EnsureStarted();
+            IntPtr hwnd = EnsureStarted(timeout, ct);
             if (hwnd == IntPtr.Zero) return Task.FromResult<T>(default!);
             var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _work.Enqueue(() =>
+            var item = new Work(() =>
             {
                 if (ct.IsCancellationRequested)
                 {
@@ -392,33 +475,44 @@ namespace Aitri.Platform.Windows
                 {
                     tcs.TrySetException(x);
                 }
-            });
-            if (!PostMessageW(hwnd, WakeMessage, IntPtr.Zero, IntPtr.Zero)) tcs.TrySetResult(default!);
+            }, () => tcs.TrySetResult(default!));
+            _work.Enqueue(item);
+            if (!PostMessageW(hwnd, WakeMessage, IntPtr.Zero, IntPtr.Zero)) item.Abandon();   // Minor 2: läuft dann nie mehr
             return tcs.Task;
         }
 
-        IntPtr EnsureStarted()
+        /// <summary>Startet den Thread beim ersten Mal; wartet höchstens <paramref name="timeout"/> auf das Fenster (M5: innerhalb der Zeitgrenze).</summary>
+        IntPtr EnsureStarted(TimeSpan timeout, CancellationToken ct)
         {
-            ManualResetEventSlim ready;
             lock (_lock)
             {
                 if (_disposed) return IntPtr.Zero;
-                if (_thread != null) return _hwnd;
-                ready = new ManualResetEventSlim(false);
-                _thread = new Thread(() => Loop(ready)) { IsBackground = true, Name = @"aitri-everything" };
-                _thread.Start();
+                if (_thread == null)
+                {
+                    _thread = new Thread(Loop) { IsBackground = true, Name = @"aitri-everything" };
+                    _thread.Start();
+                }
             }
-            ready.Wait(TimeSpan.FromSeconds(5));
-            lock (_lock) return _hwnd;
+            try
+            {
+                if (!_ready.Wait(timeout, ct)) return IntPtr.Zero;
+            }
+            catch (OperationCanceledException)
+            {
+                return IntPtr.Zero;
+            }
+            lock (_lock) return _disposed ? IntPtr.Zero : _hwnd;
         }
 
-        void Loop(ManualResetEventSlim ready)
+        void Loop()
         {
+            IntPtr hwnd = IntPtr.Zero;
+            string cls = @"aitri-everything-" + Guid.NewGuid().ToString("N");
+            IntPtr inst = GetModuleHandleW(null);
             try
             {
                 Volatile.Write(ref _threadId, Environment.CurrentManagedThreadId);
-                IntPtr inst = GetModuleHandleW(null);
-                string cls = @"aitri-everything-" + Guid.NewGuid().ToString("N");
+                BeforeWindow?.Invoke();
                 var wc = new WNDCLASSEXW
                 {
                     cbSize = (uint)Marshal.SizeOf<WNDCLASSEXW>(),
@@ -431,26 +525,42 @@ namespace Aitri.Platform.Windows
                     Trace.TraceWarning(@"Everything: Fensterklasse nicht angelegt: " + Marshal.GetLastWin32Error());
                     return;
                 }
-                IntPtr hwnd = CreateWindowExW(0, cls, @"", 0, 0, 0, 0, 0, HwndMessage, IntPtr.Zero, inst, IntPtr.Zero);
+                hwnd = CreateWindowExW(0, cls, @"", 0, 0, 0, 0, 0, HwndMessage, IntPtr.Zero, inst, IntPtr.Zero);
                 if (hwnd == IntPtr.Zero)
                 {
                     Trace.TraceWarning(@"Everything: Fenster nicht angelegt: " + Marshal.GetLastWin32Error());
                     return;
                 }
-                // die Antwort darf auch kommen, wenn ai.TRI mit höheren Rechten läuft als Everything
-                ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
-                lock (_lock) _hwnd = hwnd;
+                // M3: nur nötig, wenn ai.TRI mit höheren Rechten läuft als Everything – sonst blockt Windows (UIPI) die Antwort von Everything.
+                // Ohne erhöhte Rechte bleibt der Filter zu: dann kann auch kein Prozess mit niedrigeren Rechten Antworten unterschieben.
+                if (Environment.IsPrivilegedProcess) ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
+                lock (_lock)
+                {
+                    _hwnd = hwnd;
+                    if (_disposed) PostMessageW(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+            catch (Exception x)
+            {
+                Trace.TraceWarning(@"Everything: Start gescheitert: " + x.Message);
             }
             finally
             {
-                ready.Set();
+                _ready.Set();
             }
-            while (GetMessageW(out MSG m, IntPtr.Zero, 0, 0) > 0)
+            if (hwnd != IntPtr.Zero)
+                while (GetMessageW(out MSG m, IntPtr.Zero, 0, 0) > 0)
+                {
+                    TranslateMessage(ref m);
+                    DispatchMessageW(ref m);
+                }
+            lock (_lock)
             {
-                TranslateMessage(ref m);
-                DispatchMessageW(ref m);
+                _hwnd = IntPtr.Zero;
+                _disposed = true;
             }
-            lock (_lock) _hwnd = IntPtr.Zero;
+            while (_work.TryDequeue(out Work? w)) w.Abandon();
+            UnregisterClassW(cls, inst);
         }
 
         IntPtr Proc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
@@ -460,7 +570,7 @@ namespace Aitri.Platform.Windows
                 switch (msg)
                 {
                     case WakeMessage:
-                        while (_work.TryDequeue(out Action? a)) a();
+                        while (_work.TryDequeue(out Work? w)) w.Run();
                         return IntPtr.Zero;
                     case WM_COPYDATA:
                         return OnCopyData(lParam) ? (IntPtr)1 : IntPtr.Zero;
@@ -468,6 +578,8 @@ namespace Aitri.Platform.Windows
                         DestroyWindow(hwnd);
                         return IntPtr.Zero;
                     case WM_DESTROY:
+                        _pending?.TrySetResult(null);
+                        _pending = null;
                         PostQuitMessage(0);
                         return IntPtr.Zero;
                 }
@@ -480,7 +592,7 @@ namespace Aitri.Platform.Windows
             return DefWindowProcW(hwnd, msg, wParam, lParam);
         }
 
-        /// <summary>Die Antwort auf die laufende Suche (Kennung passt) kopieren; alles andere verwerfen.</summary>
+        /// <summary>Die Antwort auf die offene Suche (Kennung passt) kopieren; jede andere verwerfen (M3).</summary>
         bool OnCopyData(IntPtr lParam)
         {
             if (lParam == IntPtr.Zero || _pending is not { } pending) return false;
@@ -540,7 +652,7 @@ namespace Aitri.Platform.Windows
             public uint lPrivate;
         }
 
-        const string U32 = "user32.dll";
+        const string U32 = @"user32.dll";
 
         [DllImport(U32, CharSet = CharSet.Unicode, ExactSpelling = true)]
         static extern IntPtr FindWindowW(string lpClassName, string? lpWindowName);
@@ -565,6 +677,10 @@ namespace Aitri.Platform.Windows
         [DllImport(U32, ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         static extern bool DestroyWindow(IntPtr hWnd);
+
+        [DllImport(U32, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        static extern bool UnregisterClassW(string className, IntPtr instance);
 
         [DllImport(U32, ExactSpelling = true)]
         static extern IntPtr DefWindowProcW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
