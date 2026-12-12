@@ -16,27 +16,32 @@ namespace Aitri;
 /// <item><b>Suchorte</b> kommen aus den Einstellungen (F21: maßgeblich): beim Start werden fehlende angelegt und Ausschlüsse übernommen;
 /// Suchorte im Index, die dort nicht stehen, werden weder durchsucht noch gelöscht (die Einstellungen könnten eine ältere Kopie sein).
 /// Je Durchgang eine Momentaufnahme der Einstellungen (F9).</item>
-/// <item><b>Abgleich</b> (<see cref="ReconcileAsync"/>) beim Start und alle <see cref="ReconcileEvery"/>: Erreichbarkeit
-/// (<see cref="IFileSystem.Stat"/> mit <see cref="RootTimeout"/>), dann ein voller Durchlauf ohne übersprungene Ordner (Review Focus 1) mit
-/// <see cref="TreeWalker"/> (versteckte und Systemordner nach <see cref="SearchSettings.SkipHidden"/>, Ausschlüsse und innere Suchorte nicht
-/// betreten), Vergleich von Größe und Änderungszeit (<see cref="IndexStore.UpsertMeta"/>), danach werden verschwundene Einträge entfernt –
-/// nur nach einem Durchlauf, der den Ordner vollständig gelesen hat, und nie unter einem Ordner, der sich nicht (ganz) lesen ließ.</item>
-/// <item><b>Nicht erreichbar</b>: Stat liefert nichts, scheitert oder dauert länger als <see cref="RootTimeout"/>, oder der Durchlauf kommt
-/// <see cref="RootTimeout"/> lang nicht weiter (Review Focus 2) → <see cref="IndexRoot.Reachable"/> = false, nichts wird entfernt, die
-/// Überwachung endet; der nächste Abgleich prüft erneut.</item>
-/// <item><b>Überwachung</b> je erreichbarem Suchort über <see cref="IShell.WatchTree"/>, Änderungen <see cref="WatchDelay"/> gebündelt:
-/// neu/geändert → Metadaten (und Text, wenn nötig), gelöscht → entfernt, umbenannt → nachgeführt; Überlauf → Abgleich dieses Suchorts.
-/// Dazu der Ordner der erkannten Texte (<see cref="OcrStore"/>): ein neuer Text gilt für alle Einträge mit dieser Prüfsumme.</item>
+/// <item><b>Abgleich</b> beim Start und alle <see cref="ReconcileEvery"/> – unabhängig vom Lesen der Dokumenttexte (angehalten oder ein
+/// langer Rückstau halten ihn nicht auf): Erreichbarkeit (<see cref="IFileSystem.Stat"/> mit <see cref="RootTimeout"/>), dann ein voller
+/// Durchlauf ohne übersprungene Ordner (Review Focus 1) mit <see cref="TreeWalker"/> (versteckte und Systemordner nach
+/// <see cref="SearchSettings.SkipHidden"/>, Ausschlüsse und innere Suchorte nicht betreten), Vergleich von Größe und Änderungszeit
+/// (<see cref="IndexStore.UpsertMeta"/>), danach werden verschwundene Einträge entfernt – nur nach einem Durchlauf, der den Ordner
+/// vollständig gelesen hat, und nie unter einem Ordner, der sich nicht (ganz) lesen ließ.</item>
+/// <item><b>Nicht erreichbar</b>: Stat liefert nichts, scheitert oder dauert länger als <see cref="RootTimeout"/>, oder das Aufzählen kommt
+/// <see cref="RootTimeout"/> lang nicht weiter (Warten auf die Datenbank zählt nicht; Review Focus 2) → <see cref="IndexRoot.Reachable"/> =
+/// false, nichts wird entfernt, die Überwachung endet; der nächste Abgleich prüft erneut.</item>
+/// <item><b>Überwachung</b> je erreichbarem Suchort über <see cref="IShell.WatchTree"/>, Änderungen <see cref="WatchDelay"/> gebündelt und je
+/// Suchort auf einem eigenen Thread übernommen (ein hängendes Netzlaufwerk hält die übrigen Suchorte nicht auf): neu/geändert → Metadaten (und
+/// Text, wenn nötig), gelöscht oder „nicht gefunden“ → entfernt, umbenannt → nachgeführt. Lässt sich ein Pfad gerade nicht fragen (Netz,
+/// Zugriff), bleibt alles, und der Suchort wird abgeglichen. Überlauf oder Fehler der Überwachung → sie wird neu angelegt und der Suchort
+/// abgeglichen. Dazu der Ordner der erkannten Texte (<see cref="OcrStore"/>): ein neuer oder geänderter Text gilt für alle Einträge mit
+/// dieser Prüfsumme.</item>
 /// <item><b>Dokumenttext</b> liest der <see cref="ReaderPool"/> (niedrige Priorität, Vorrang hat die Suche ohne Index), höchstens zwei
-/// zugleich; anhaltbar (<see cref="Pause"/>). Ohne Textebene: SHA-256 der Datei (hier, nur die Prüfsumme) – steht sie im
+/// zugleich; anhaltbar (<see cref="Pause"/>, nur das Lesen). Ohne Textebene: SHA-256 der Datei (hier, nur die Prüfsumme) – steht sie im
 /// <see cref="OcrStore"/>, kommt der Text von dort. Lässt sich der Leseprozess nicht starten (<see cref="FsException"/>, S4-R3), bleiben die
 /// Dokumente zu lesen, <see cref="IndexProgress.Problem"/> sagt warum, und der nächste Abgleich versucht es wieder.</item>
-/// <item>Ein Suchort gilt als vollständig (<see cref="IndexRoot.Complete"/>), wenn sein Durchlauf ganz gelesen hat und der letzte Text da
-/// ist.</item>
+/// <item>Ein Suchort gilt als vollständig (<see cref="IndexRoot.Complete"/>), wenn sein letzter Durchlauf ganz gelesen hat und der letzte Text
+/// da ist – gesetzt am Ende eines Lesedurchgangs.</item>
 /// </list>
-/// Erreichbarkeit, Durchlauf und Überwachung laufen auf eigenen Threads niedriger Priorität (ein hängendes Netzlaufwerk hält keinen Thread
-/// des Pools fest; F35: die Priorität von Pool-Threads wird nie geändert), Lesen und Speichern im Hintergrund; nichts davon auf dem
-/// UI-Thread.
+/// Threads: Erreichbarkeit, Durchlauf, Übernahme der Änderungen und die Prüfsumme laufen auf eigenen Threads niedriger Priorität (F35: die
+/// Priorität von Pool-Threads wird nie geändert; ein hängendes Netzlaufwerk hält dort keinen Thread des Pools fest). Die Bytes einer Datei für
+/// den Leseprozess liest der <see cref="ReaderPool"/> bzw. <c>DocReaderSession</c> auf einem Thread des Pools – hängt dort ein Netzlaufwerk,
+/// hält das einen Pool-Thread, bis das System den Aufruf beendet. Nichts davon auf dem UI-Thread.
 /// </summary>
 public sealed class Indexer : IAsyncDisposable
 {
@@ -52,6 +57,9 @@ public sealed class Indexer : IAsyncDisposable
     /// <summary>So viele Dokumente liest der Indexer zugleich (der Pool begrenzt die Leseprozesse ohnehin).</summary>
     const int Workers = 2;
 
+    /// <summary>Schlüssel der Übernahme-Warteschlange für erkannte Texte (die übrigen heißen wie ihr Suchort).</summary>
+    const string OcrLane = "";
+
     readonly IndexStore _store;
     readonly IPlatform _platform;
     readonly ReaderPool _readers;
@@ -66,14 +74,15 @@ public sealed class Indexer : IAsyncDisposable
     readonly Dictionary<string, IDirWatcher> _watchers;
     /// <summary>Suchorte, die beim letzten Prüfen erreichbar waren – nur deren Dokumente werden gelesen.</summary>
     readonly HashSet<string> _reachable;
+    /// <summary>Suchorte, deren letzter Durchlauf vollständig gelesen hat: vollständig, sobald kein Text mehr fehlt.</summary>
+    readonly HashSet<string> _walkedComplete;
     IDirWatcher? _ocrWatcher;
     /// <summary>Gesammelte Änderungen der Überwachung (Suchort, Änderung) und erkannte Texte, bis zum nächsten Bündel.</summary>
     readonly List<(string Root, DirChange Change)> _changes = [];
     readonly HashSet<string> _ocrChanges = new(StringComparer.Ordinal);
     bool _ocrOverflow, _flushScheduled;
-    /// <summary>Arbeiten der Überwachung nacheinander auf einem eigenen Thread (ein hängender Stat hält nur sie auf).</summary>
-    readonly BlockingCollection<Action> _apply = new();
-    Thread? _applyThread;
+    /// <summary>Übernahme der Änderungen je Suchort (und für erkannte Texte) nacheinander auf je einem eigenen Thread.</summary>
+    readonly Dictionary<string, Lane> _lanes;
     // Lesen von Dokumenttext
     readonly SemaphoreSlim _textSignal = new(0, 1);
     List<TaskCompletionSource> _textWaiters = [];
@@ -103,6 +112,8 @@ public sealed class Indexer : IAsyncDisposable
         _settings = settings;
         _watchers = new Dictionary<string, IDirWatcher>(Cmp);
         _reachable = new HashSet<string>(Cmp);
+        _walkedComplete = new HashSet<string>(Cmp);
+        _lanes = new Dictionary<string, Lane>(Cmp);
         _resume.SetResult();
     }
 
@@ -124,7 +135,7 @@ public sealed class Indexer : IAsyncDisposable
     public event Action? Changed;
 
     /// <summary>
-    /// Beginnt die Arbeit im Hintergrund: Suchorte aus den Einstellungen übernehmen, erkannte Texte nachtragen, Abgleich – danach alle
+    /// Beginnt die Arbeit im Hintergrund: Suchorte aus den Einstellungen übernehmen, fehlende erkannte Texte nachtragen, Abgleich – danach alle
     /// <see cref="ReconcileEvery"/>. Kehrt sofort zurück.
     /// </summary>
     public void Start()
@@ -150,7 +161,12 @@ public sealed class Indexer : IAsyncDisposable
                 {
                     SyncRoots(Snapshot());
                     WatchOcr();
-                    foreach (string sha in _ocr.AllShas()) IngestOcr(sha);   // erkannte Texte, die abgelegt wurden, als niemand schrieb
+                    // M1: nur, was noch fehlt (abgelegt, als niemand schrieb) – schon übernommene Texte nicht bei jedem Start neu schreiben
+                    foreach (string sha in _ocr.AllShas())
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        IngestOcr(sha, replace: false);
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -161,7 +177,10 @@ public sealed class Indexer : IAsyncDisposable
             {
                 try
                 {
-                    await ReconcileAsync(null, ct).ConfigureAwait(false);
+                    // I1: nur der Durchlauf – das Lesen der Texte (angehalten, Rückstau) hält den nächsten Abgleich nicht auf
+                    SearchSettings s = Snapshot();
+                    List<SearchLocation> all = Locations(s);
+                    await WalkPassAsync(all, all, s.SkipHidden, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -181,7 +200,7 @@ public sealed class Indexer : IAsyncDisposable
         }
     }
 
-    /// <summary>Hilfsthreads für Überwachung und Text (einmal).</summary>
+    /// <summary>Lesen der Texte im Hintergrund (einmal).</summary>
     void EnsureWorkers()
     {
         lock (_lock)
@@ -189,8 +208,6 @@ public sealed class Indexer : IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_workers) return;
             _workers = true;
-            _applyThread = new Thread(ApplyLoop) { IsBackground = true, Name = @"aitri-index-watch", Priority = ThreadPriority.BelowNormal };
-            _applyThread.Start();
         }
         CancellationToken ct = _stop.Token;
         _pump = Task.Run(() => PumpAsync(ct), ct);
@@ -201,18 +218,27 @@ public sealed class Indexer : IAsyncDisposable
     /// <summary>Eine unabhängige Kopie der Einstellungen (sie gilt für einen ganzen Durchgang).</summary>
     SearchSettings Snapshot() => (_settings() ?? new SearchSettings()).Clone();
 
-    /// <summary>Die Suchorte der Einstellungen (Pfade normalisiert, leere ausgelassen, jeder einmal).</summary>
+    /// <summary>
+    /// Ein Suchort in der Form, in der der Indexer mit ihm arbeitet: Pfad und Ausschlüsse normalisiert, leere Ausschlüsse ausgelassen; null für
+    /// einen leeren Pfad. Die eine Stelle dafür (Einstellungen und <see cref="AddLocationAsync"/>).
+    /// </summary>
+    static SearchLocation? Normalized(SearchLocation? l)
+    {
+        if (l == null || string.IsNullOrWhiteSpace(l.Path)) return null;
+        return new SearchLocation
+        {
+            Path = FsPath.Normalize(l.Path),
+            Excluded = (l.Excluded ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(FsPath.Normalize).ToList(),
+        };
+    }
+
+    /// <summary>Die Suchorte der Einstellungen (normalisiert, leere ausgelassen, jeder einmal).</summary>
     List<SearchLocation> Locations(SearchSettings s)
     {
         var list = new List<SearchLocation>();
         var seen = new HashSet<string>(Cmp);
         foreach (SearchLocation? l in s.Locations ?? [])
-        {
-            if (l == null || string.IsNullOrWhiteSpace(l.Path)) continue;
-            string p = FsPath.Normalize(l.Path);
-            if (!seen.Add(p)) continue;
-            list.Add(new SearchLocation { Path = p, Excluded = (l.Excluded ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(FsPath.Normalize).ToList() });
-        }
+            if (Normalized(l) is { } n && seen.Add(n.Path)) list.Add(n);
         return list;
     }
 
@@ -228,23 +254,36 @@ public sealed class Indexer : IAsyncDisposable
 
     /// <summary>
     /// Gleicht den Suchort <paramref name="root"/> (null: alle Suchorte der Einstellungen) mit dem Dateisystem ab und liest danach die
-    /// Dokumente, deren Text fehlt; fertig, wenn beides durch ist (angehalten: erst nach dem Fortsetzen). Ein Suchort, der nicht in den
-    /// Einstellungen steht, wird nicht abgeglichen.
+    /// Dokumente, deren Text fehlt; fertig, wenn beides durch ist (angehalten: erst nach dem Fortsetzen). Der Abgleich alle 15 Minuten wartet
+    /// dagegen nicht auf die Texte. Ein Suchort, der nicht in den Einstellungen steht, wird nicht abgeglichen.
     /// </summary>
     public Task ReconcileAsync(string? root, CancellationToken ct)
     {
         SearchSettings s = Snapshot();
         List<SearchLocation> all = Locations(s);
-        List<SearchLocation> these = root == null ? all : all.Where(l => Cmp.Equals(l.Path, FsPath.Normalize(root))).ToList();
-        return ReconcileCoreAsync(these, all, s.SkipHidden, ct);
+        return ReconcileCoreAsync(These(all, root), all, s.SkipHidden, ct);
     }
 
+    List<SearchLocation> These(List<SearchLocation> all, string? root)
+        => root == null ? all : all.Where(l => Cmp.Equals(l.Path, FsPath.Normalize(root))).ToList();
+
+    /// <summary>Durchlauf und danach die Texte (für ausdrückliche Aufrufe: „fertig“ heißt dann auch „Texte gelesen“).</summary>
     async Task ReconcileCoreAsync(IReadOnlyList<SearchLocation> these, IReadOnlyList<SearchLocation> all, bool skipHidden, CancellationToken ct)
+    {
+        await WalkPassAsync(these, all, skipHidden, ct).ConfigureAwait(false);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
+        await TextsAsync().WaitAsync(linked.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ein Abgleich ohne die Texte abzuwarten (I1): je Suchort Erreichbarkeit, Durchlauf, Entfernen – dann wird das Lesen geweckt. Ob ein Suchort
+    /// vollständig ist, entscheidet das Ende des nächsten Lesedurchgangs (<see cref="MarkComplete"/>).
+    /// </summary>
+    async Task WalkPassAsync(IReadOnlyList<SearchLocation> these, IReadOnlyList<SearchLocation> all, bool skipHidden, CancellationToken ct)
     {
         EnsureWorkers();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
         CancellationToken token = linked.Token;
-        var walked = new List<string>();
         await _pass.WaitAsync(token).ConfigureAwait(false);
         lock (_lock)
         {
@@ -267,18 +306,14 @@ public sealed class Indexer : IAsyncDisposable
                         continue;
                     }
                     Reachable(l.Path);
-                    switch (await WalkAsync(l, all, skipHidden, token).ConfigureAwait(false))
+                    Walked walked = await WalkAsync(l, all, skipHidden, token).ConfigureAwait(false);
+                    lock (_lock)
                     {
-                        case Walked.Complete:
-                            walked.Add(l.Path);
-                            break;
-                        case Walked.Partial:
-                            _store.SetRootState(l.Path, complete: false, reachable: null);
-                            break;
-                        default:
-                            Unreachable(l.Path);
-                            break;
+                        if (walked == Walked.Complete) _walkedComplete.Add(l.Path);
+                        else _walkedComplete.Remove(l.Path);
                     }
+                    if (walked == Walked.Partial) _store.SetRootState(l.Path, complete: false, reachable: null);
+                    else if (walked == Walked.Unreachable) Unreachable(l.Path);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -294,15 +329,21 @@ public sealed class Indexer : IAsyncDisposable
             _pass.Release();
             Raise();
         }
-        await TextsAsync().WaitAsync(token).ConfigureAwait(false);
-        foreach (string root in walked)
-        {
-            bool reachable;
-            lock (_lock) reachable = _reachable.Contains(root);
-            if (reachable && _store.RootOf(root) is { Pending: 0, Complete: false } r && Cmp.Equals(r.Path, root))
+        RequestTexts();
+    }
+
+    /// <summary>
+    /// Am Ende eines Lesedurchgangs: ein Suchort, dessen letzter Durchlauf ganz gelesen hat, der erreichbar ist und dem kein Text mehr fehlt, gilt
+    /// als vollständig („Complete erst nach dem letzten Text“).
+    /// </summary>
+    void MarkComplete()
+    {
+        List<string> roots;
+        lock (_lock) roots = _walkedComplete.Where(_reachable.Contains).ToList();
+        foreach (string root in roots)
+            if (_store.RootOf(root) is { Pending: 0, Complete: false } r && Cmp.Equals(r.Path, root))
                 _store.SetRootState(root, complete: true, reachable: null);
-        }
-        Raise();
+        if (roots.Count > 0) Raise();
     }
 
     /// <summary>
@@ -348,6 +389,7 @@ public sealed class Indexer : IAsyncDisposable
         lock (_lock)
         {
             _reachable.Remove(root);
+            _walkedComplete.Remove(root);
             _watchers.Remove(root, out w);
         }
         w?.Dispose();
@@ -358,14 +400,14 @@ public sealed class Indexer : IAsyncDisposable
     enum Walked { Complete, Partial, Unreachable }
 
     /// <summary>
-    /// Der Durchlauf eines Suchorts auf einem eigenen Thread; dieser Thread wacht: Kommt der Durchlauf <see cref="RootTimeout"/> lang nicht
-    /// weiter (kein Eintrag gelesen), gilt der Suchort als nicht erreichbar – der Durchlauf wird abgebrochen und entfernt nichts.
+    /// Der Durchlauf eines Suchorts auf einem eigenen Thread; dieser Thread wacht: Liest das Aufzählen <see cref="RootTimeout"/> lang keinen
+    /// Eintrag, gilt der Suchort als nicht erreichbar – der Durchlauf wird abgebrochen und entfernt nichts. Wartet der Durchlauf gerade auf die
+    /// Datenbank (Schreibsperre, langsame Platte), zählt das nicht als Stocken (M3).
     /// </summary>
     async Task<Walked> WalkAsync(SearchLocation l, IReadOnlyList<SearchLocation> all, bool skipHidden, CancellationToken ct)
     {
         using var walkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        long progress = 0;
-        var walk = new Walk(this, l, all, skipHidden, () => Interlocked.Increment(ref progress));
+        var walk = new Walk(this, l, all, skipHidden);
         CancellationToken walkToken = walkCts.Token;
         Task<Walked> run = OnThread(() => walk.Run(walkToken), @"aitri-index-walk");
         long seen = 0;
@@ -380,8 +422,8 @@ public sealed class Indexer : IAsyncDisposable
             }
             if (first == run) break;
             ct.ThrowIfCancellationRequested();
-            long now = Interlocked.Read(ref progress);
-            if (now == seen)
+            long now = walk.Progress;
+            if (now == seen && !walk.InStore)
             {
                 walkCts.Cancel();   // hängt: aufgeben, was der Thread noch tut, schreibt nichts mehr
                 Observe(run);
@@ -393,7 +435,7 @@ public sealed class Indexer : IAsyncDisposable
     }
 
     /// <summary>Ein Durchlauf eines Suchorts (auf dem Thread des Durchlaufs).</summary>
-    sealed class Walk(Indexer ix, SearchLocation loc, IReadOnlyList<SearchLocation> all, bool skipHidden, Action tick)
+    sealed class Walk(Indexer ix, SearchLocation loc, IReadOnlyList<SearchLocation> all, bool skipHidden)
     {
         readonly HashSet<string> _seen = new(ix.Cmp);
         /// <summary>Ordner, deren Inhalt der Durchlauf vollständig gelesen hat.</summary>
@@ -401,6 +443,29 @@ public sealed class Indexer : IAsyncDisposable
         readonly List<string> _failed = [];
         readonly List<(string Path, FileEntry Entry)> _batch = new(WalkBatch);
         WalkRules _rules = null!;
+        long _progress;
+        volatile bool _inStore;
+
+        /// <summary>So viele Schritte hat der Durchlauf gemacht (gelesene Einträge, Prüfungen, Stapel).</summary>
+        public long Progress => Interlocked.Read(ref _progress);
+
+        /// <summary>Wartet gerade auf die Datenbank – kein Stocken des Suchorts.</summary>
+        public bool InStore => _inStore;
+
+        void Tick() => Interlocked.Increment(ref _progress);
+
+        /// <summary>Ein Aufruf der Datenbank: davor und danach ein Schritt, dazwischen „wartet auf die Datenbank“.</summary>
+        void Store(Action work)
+        {
+            Tick();
+            _inStore = true;
+            try { work(); }
+            finally
+            {
+                _inStore = false;
+                Tick();
+            }
+        }
 
         public Walked Run(CancellationToken ct)
         {
@@ -413,7 +478,7 @@ public sealed class Indexer : IAsyncDisposable
             _visited.Add(root);
             foreach (WalkItem item in TreeWalker.Walk(ix.Fs, root, _rules, includeDirs: true, (dir, _) => _failed.Add(dir), ct))
             {
-                tick();
+                Tick();
                 string path = FsPath.Combine(item.Dir, item.Entry.Name);
                 if (item.Entry.IsDir)
                 {
@@ -436,11 +501,11 @@ public sealed class Indexer : IAsyncDisposable
             if (_batch.Count == 0) return;
             ct.ThrowIfCancellationRequested();   // aufgegeben (hängt) oder beendet: nichts mehr schreiben
             int docs = 0;
-            ix._store.Batch(() =>
+            Store(() => ix._store.Batch(() =>
             {
                 foreach ((string path, FileEntry e) in _batch)
                     if (ix._store.UpsertMeta(path, e)) docs++;
-            });
+            }));
             _batch.Clear();
             ix.AddTotal(docs);
         }
@@ -454,14 +519,17 @@ public sealed class Indexer : IAsyncDisposable
         {
             string root = loc.Path;
             var candidates = new List<string>();
-            foreach (IndexedFile f in ix._store.FilesUnder(root, ct))   // zügig: nur die Pfade sammeln
-                if (!_seen.Contains(f.Path)) candidates.Add(f.Path);
+            Store(() =>
+            {
+                foreach (IndexedFile f in ix._store.FilesUnder(root, ct))   // zügig: nur die Pfade sammeln
+                    if (!_seen.Contains(f.Path)) candidates.Add(f.Path);
+            });
             var gone = new List<string>();
             var keep = new List<(string, FileEntry)>();
             foreach (string path in candidates)
             {
                 ct.ThrowIfCancellationRequested();
-                tick();
+                Tick();
                 if (_failed.Exists(d => FsPath.IsSameOrInside(d, path, ix.Cmp))) continue;      // nicht gelesen: bleibt
                 if (!ix.Cmp.Equals(Owner(path), root)) continue;                                 // gehört einem anderen Suchort
                 switch (Check(path, out FileEntry? e))
@@ -472,11 +540,11 @@ public sealed class Indexer : IAsyncDisposable
             }
             ct.ThrowIfCancellationRequested();
             if (gone.Count == 0 && keep.Count == 0) return;
-            ix._store.Batch(() =>
+            Store(() => ix._store.Batch(() =>
             {
                 foreach (string p in gone) ix._store.Remove(p);
                 foreach ((string p, FileEntry e) in keep) ix._store.UpsertMeta(p, e);
-            });
+            }));
             if (keep.Count > 0) ix.RequestTexts();
         }
 
@@ -488,21 +556,24 @@ public sealed class Indexer : IAsyncDisposable
         bool? Check(string path, out FileEntry? entry)
         {
             entry = null;
-            FileEntry? e;
-            try { e = ix.Fs.Stat(path); }
-            catch (Exception ex) when (IsFsError(ex)) { return null; }
-            if (e == null || e.IsDir) return true;
+            switch (ix.Lookup(path, out FileEntry? e))
+            {
+                case Found.Unknown: return null;
+                case Found.Gone: return true;
+            }
+            if (e!.IsDir) return true;
             entry = e;
             if (FsPath.Parent(path) is not { } parent || _visited.Contains(parent)) return false;   // Ordner gelesen, Datei kam danach
             // der erste nicht gelesene Ordner auf dem Weg vom Suchort zur Datei: nach den Regeln übersprungen oder neu?
             string? first = parent;
             for (string? p = parent; p != null && !_visited.Contains(p); p = FsPath.Parent(p)) first = p;
             if (first == null) return null;
-            FileEntry? dir;
-            try { dir = ix.Fs.Stat(first); }
-            catch (Exception ex) when (IsFsError(ex)) { return null; }
-            if (dir == null) return true;
-            return dir.IsLink || _rules.Skips(dir) || _rules.ExcludedDirs.Any(x => FsPath.IsSameOrInside(x, first, ix.Cmp));
+            switch (ix.Lookup(first, out FileEntry? dir))
+            {
+                case Found.Unknown: return null;
+                case Found.Gone: return true;
+            }
+            return dir!.IsLink || _rules.Skips(dir) || _rules.ExcludedDirs.Any(x => FsPath.IsSameOrInside(x, first, ix.Cmp));
         }
 
         /// <summary>Der Suchort der Einstellungen, dem <paramref name="path"/> gehört (innerster, der ihn nicht ausschließt); null = keiner.</summary>
@@ -516,6 +587,27 @@ public sealed class Indexer : IAsyncDisposable
                 if (best == null || l.Path.Length > best.Path.Length) best = l;
             }
             return best?.Path;
+        }
+    }
+
+    /// <summary>Was das Dateisystem zu einem Pfad sagt: da, sicher weg („nicht gefunden“) oder unklar (Netz weg, Zugriff verweigert …).</summary>
+    enum Found { Exists, Gone, Unknown }
+
+    Found Lookup(string path, out FileEntry? entry)
+    {
+        entry = null;
+        try
+        {
+            entry = Fs.Stat(path);
+            return entry == null ? Found.Gone : Found.Exists;
+        }
+        catch (FsException e) when (e.Error == FsError.NotFound)
+        {
+            return Found.Gone;
+        }
+        catch (Exception e) when (IsFsError(e))
+        {
+            return Found.Unknown;
         }
     }
 
@@ -535,7 +627,7 @@ public sealed class Indexer : IAsyncDisposable
             Trace.TraceWarning(@"Indexer: Überwachung von " + root + @" nicht möglich: " + e.Message);
             return;   // der Abgleich alle 15 Minuten holt nach
         }
-        w.Changed += changes => OnChanged(root, changes);
+        w.Changed += changes => OnChanged(root, w, changes);
         bool keep;
         lock (_lock)
         {
@@ -569,11 +661,12 @@ public sealed class Indexer : IAsyncDisposable
         }
     }
 
-    void OnChanged(string root, IReadOnlyList<DirChange> changes)
+    void OnChanged(string root, IDirWatcher from, IReadOnlyList<DirChange> changes)
     {
         lock (_lock)
         {
-            if (_disposed || !_watchers.ContainsKey(root)) return;
+            // nur die aktuelle Überwachung des Suchorts zählt (eine ersetzte meldet nichts mehr)
+            if (_disposed || !_watchers.TryGetValue(root, out IDirWatcher? current) || !ReferenceEquals(current, from)) return;
             foreach (DirChange c in changes) _changes.Add((root, c));
         }
         ScheduleFlush();
@@ -628,113 +721,171 @@ public sealed class Indexer : IAsyncDisposable
             _ocrOverflow = false;
             if (_disposed) return;
         }
-        Post(() =>
+        // M4: je Suchort eine eigene Warteschlange – hängt ein Netzlaufwerk, warten nur seine Änderungen
+        foreach (IGrouping<string, (string Root, DirChange Change)> group in changes.GroupBy(c => c.Root, Cmp))
         {
-            Apply(changes);
-            foreach (string sha in overflow ? _ocr.AllShas() : shas) IngestOcr(sha);
-        });
+            string root = group.Key;
+            List<DirChange> list = group.Select(c => c.Change).ToList();
+            LaneOf(root)?.Post(() => Apply(root, list));
+        }
+        if (overflow || shas.Count > 0)
+            LaneOf(OcrLane)?.Post(() =>
+            {
+                foreach (string sha in overflow ? _ocr.AllShas() : shas)
+                {
+                    if (_stop.IsCancellationRequested) return;
+                    IngestOcr(sha, replace: true);   // neu oder geändert: auch ein schon übernommener Text wird ersetzt
+                }
+            });
     }
 
-    /// <summary>Reiht Arbeit der Überwachung ein (auf ihrem Thread, nacheinander).</summary>
-    void Post(Action work)
+    /// <summary>Die Warteschlange (mit eigenem Thread) für <paramref name="key"/>; null nach dem Beenden.</summary>
+    Lane? LaneOf(string key)
     {
-        try { _apply.Add(work); }
-        catch (InvalidOperationException) { }   // beendet
-    }
-
-    void ApplyLoop()
-    {
-        foreach (Action work in _apply.GetConsumingEnumerable())
+        lock (_lock)
         {
-            if (_stop.IsCancellationRequested) return;
-            try { work(); }
-            catch (Exception e) when (_stop.IsCancellationRequested && e is ObjectDisposedException or OperationCanceledException) { return; }
-            catch (Exception e) { Trace.TraceError(@"Indexer: Überwachung warf " + e); }
+            if (_disposed) return null;
+            if (!_lanes.TryGetValue(key, out Lane? lane))
+                _lanes[key] = lane = new Lane(key.Length == 0 ? @"aitri-index-ocr" : @"aitri-index-watch", _stop.Token);
+            return lane;
         }
     }
 
-    /// <summary>Übernimmt Änderungen der Überwachung (auf ihrem Thread).</summary>
-    void Apply(List<(string Root, DirChange Change)> changes)
+    /// <summary>Arbeiten nacheinander auf einem eigenen Thread niedriger Priorität.</summary>
+    sealed class Lane : IDisposable
+    {
+        readonly BlockingCollection<Action> _queue = new();
+
+        public Lane(string name, CancellationToken stop)
+        {
+            var t = new Thread(() =>
+            {
+                foreach (Action work in _queue.GetConsumingEnumerable())
+                {
+                    if (stop.IsCancellationRequested) return;
+                    try { work(); }
+                    catch (Exception e) when (stop.IsCancellationRequested && e is ObjectDisposedException or OperationCanceledException) { return; }
+                    catch (Exception e) { Trace.TraceError(@"Indexer: Überwachung warf " + e); }
+                }
+            })
+            { IsBackground = true, Name = name, Priority = ThreadPriority.BelowNormal };
+            t.Start();
+        }
+
+        public void Post(Action work)
+        {
+            try { _queue.Add(work); }
+            catch (InvalidOperationException) { }   // beendet
+        }
+
+        public void Dispose() => _queue.CompleteAdding();
+    }
+
+    /// <summary>Übernimmt Änderungen der Überwachung eines Suchorts (auf seiner Warteschlange).</summary>
+    void Apply(string root, List<DirChange> changes)
     {
         if (changes.Count == 0) return;
         SearchSettings s = Snapshot();
-        List<SearchLocation> all = Locations(s);
-        var overflow = new HashSet<string>(Cmp);
-        var skipped = new Dictionary<string, bool>(Cmp);   // je Ordner: übersprungen? (einmal je Bündel gefragt)
-        bool texts = false;
-        foreach ((string root, DirChange c) in changes)
+        SearchLocation? loc = Locations(s).Find(l => Cmp.Equals(l.Path, root));
+        if (loc == null) return;                                       // nicht mehr in den Einstellungen
+        var rules = new WalkRules(s.SkipHidden, loc.Excluded);
+        var skipped = new Dictionary<string, bool>(Cmp);              // je Ordner: übersprungen? (einmal je Bündel gefragt)
+        bool texts = false, renew = false, reconcile = false;
+        foreach (DirChange c in changes)
         {
             if (_stop.IsCancellationRequested) return;
             lock (_lock)
-                if (!_watchers.ContainsKey(root)) continue;            // inzwischen nicht erreichbar oder entfernt
-            SearchLocation? loc = all.Find(l => Cmp.Equals(l.Path, root));
-            if (loc == null) continue;
+                if (!_watchers.ContainsKey(root)) return;              // inzwischen nicht erreichbar oder entfernt
             if (c.Kind == DirChangeKind.Overflow || string.IsNullOrEmpty(c.Name))
             {
-                overflow.Add(root);
-                continue;
+                renew = true;                                          // Überlauf oder Fehler: die Überwachung meldet vielleicht nichts mehr
+                break;
             }
-            if (overflow.Contains(root)) continue;                     // der Abgleich holt ohnehin alles nach
-            var rules = new WalkRules(s.SkipHidden, loc.Excluded);
             string path = FsPath.Combine(root, c.Name);
             try
             {
+                Updated u;
                 switch (c.Kind)
                 {
                     case DirChangeKind.Deleted:
                         _store.Remove(path);
-                        break;
+                        continue;
                     case DirChangeKind.Renamed when !string.IsNullOrEmpty(c.OldName):
                         _store.Move(FsPath.Combine(root, c.OldName), path);
-                        texts |= Update(root, path, rules, created: true, skipped);
+                        u = Update(root, path, rules, created: true, skipped);
                         break;
                     default:
-                        texts |= Update(root, path, rules, created: c.Kind is DirChangeKind.Created or DirChangeKind.Renamed, skipped);
+                        u = Update(root, path, rules, created: c.Kind is DirChangeKind.Created or DirChangeKind.Renamed, skipped);
                         break;
                 }
+                texts |= u.Texts;
+                reconcile |= u.Unclear;
             }
             catch (Exception e) when (IsFsError(e))
             {
                 Trace.TraceWarning(@"Indexer: Änderung an " + path + @" nicht übernommen: " + e.Message);
+                reconcile = true;
             }
         }
         if (texts) RequestTexts();
-        foreach (string root in overflow) Background(ReconcileAsync(root, _stop.Token), @"Abgleich nach Überlauf");
+        if (renew)
+        {
+            // M2: die alte Überwachung weg, der Abgleich legt eine neue an, wenn der Suchort erreichbar ist
+            IDirWatcher? old;
+            lock (_lock) _watchers.Remove(root, out old);
+            old?.Dispose();
+        }
+        // I2: unklar (Netz, Zugriff) oder Überlauf: der Abgleich des Suchorts klärt – mit den Regeln für nicht erreichbare Orte
+        if (renew || reconcile) Background(WalkRootAsync(root), @"Abgleich nach Überwachung");
     }
+
+    /// <summary>Durchlauf eines Suchorts der Einstellungen ohne auf die Texte zu warten.</summary>
+    Task WalkRootAsync(string root)
+    {
+        SearchSettings s = Snapshot();
+        List<SearchLocation> all = Locations(s);
+        return WalkPassAsync(These(all, root), all, s.SkipHidden, _stop.Token);
+    }
+
+    /// <summary>Ergebnis einer übernommenen Änderung: Text muss gelesen werden; unklar (Fehler beim Fragen – nichts entfernt).</summary>
+    readonly record struct Updated(bool Texts, bool Unclear);
 
     /// <summary>
     /// Eine neue oder geänderte Datei bzw. ein neuer Ordner (samt Inhalt, z. B. hineinverschoben): Metadaten übernehmen. Was in einem Ordner liegt,
-    /// den die Regeln überspringen, oder nicht mehr da ist, fällt heraus. true = Text muss gelesen werden.
+    /// den die Regeln überspringen, oder „nicht gefunden“ wird, fällt heraus; lässt sich ein Pfad nicht fragen, bleibt alles (unklar).
     /// </summary>
-    bool Update(string root, string path, WalkRules rules, bool created, Dictionary<string, bool> skipped)
+    Updated Update(string root, string path, WalkRules rules, bool created, Dictionary<string, bool> skipped)
     {
-        if (InSkippedFolder(root, path, rules, skipped))
+        switch (InSkippedFolder(root, path, rules, skipped))
         {
-            _store.Remove(path);
-            return false;
+            case null: return new Updated(false, true);
+            case true:
+                _store.Remove(path);
+                return default;
         }
-        FileEntry? e = TryStat(path);
-        if (e == null)
+        switch (Lookup(path, out FileEntry? e))
         {
-            _store.Remove(path);
-            return false;
+            case Found.Unknown: return new Updated(false, true);
+            case Found.Gone:
+                _store.Remove(path);
+                return default;
         }
-        if (!e.IsDir) return _store.UpsertMeta(path, e);
+        if (!e!.IsDir) return new Updated(_store.UpsertMeta(path, e), false);
         if (e.IsLink || rules.Skips(e))
         {
             _store.Remove(path);
-            return false;
+            return default;
         }
-        if (!created) return false;                                    // nur die Ordnerzeit hat sich geändert
-        bool texts = false;
+        if (!created) return default;                                  // nur die Ordnerzeit hat sich geändert
+        bool texts = false, unclear = false;
         var batch = new List<(string, FileEntry)>();
-        foreach (WalkItem item in TreeWalker.Walk(Fs, path, rules, includeDirs: false, (_, _) => { }, _stop.Token))
+        foreach (WalkItem item in TreeWalker.Walk(Fs, path, rules, includeDirs: false, (_, _) => unclear = true, _stop.Token))
         {
             batch.Add((FsPath.Combine(item.Dir, item.Entry.Name), item.Entry));
             if (batch.Count >= WalkBatch) texts |= Upsert(batch);
         }
         texts |= Upsert(batch);
-        return texts;
+        return new Updated(texts, unclear);
     }
 
     bool Upsert(List<(string Path, FileEntry Entry)> batch)
@@ -751,33 +902,43 @@ public sealed class Indexer : IAsyncDisposable
         return docs > 0;
     }
 
-    /// <summary>Liegt <paramref name="path"/> unter dem Suchort in einem Ordner, den der Durchlauf überspringt (versteckt, System, Link)?</summary>
-    bool InSkippedFolder(string root, string path, WalkRules rules, Dictionary<string, bool> skipped)
+    /// <summary>
+    /// Liegt <paramref name="path"/> unter dem Suchort in einem Ordner, den der Durchlauf überspringt (versteckt, System, Link)? null: ein
+    /// Ordner auf dem Weg ließ sich nicht fragen (unklar).
+    /// </summary>
+    bool? InSkippedFolder(string root, string path, WalkRules rules, Dictionary<string, bool> skipped)
     {
         for (string? dir = FsPath.Parent(path); dir != null && !Cmp.Equals(dir, root) && FsPath.IsSameOrInside(root, dir, Cmp); dir = FsPath.Parent(dir))
         {
             if (!skipped.TryGetValue(dir, out bool skip))
             {
-                FileEntry? e = TryStat(dir);
-                skipped[dir] = skip = e != null && (e.IsLink || rules.Skips(e));
+                switch (Lookup(dir, out FileEntry? e))
+                {
+                    case Found.Unknown: return null;
+                    case Found.Gone: skip = false; break;                  // weg: die Datei darunter auch – das klärt ihr eigener Stat
+                    default: skip = e!.IsLink || rules.Skips(e); break;
+                }
+                skipped[dir] = skip;
             }
             if (skip) return true;
         }
         return false;
     }
 
-    /// <summary>Ein neuer erkannter Text: für alle Einträge mit dieser Prüfsumme, die keinen eigenen Text haben.</summary>
-    void IngestOcr(string sha)
+    /// <summary>
+    /// Ein erkannter Text für alle Einträge mit dieser Prüfsumme: für die ohne eigenen Text (<see cref="TextState.NoTextLayer"/>) und – mit
+    /// <paramref name="replace"/> (der Text ist neu oder geändert) – auch für die, die schon einen erkannten Text haben.
+    /// </summary>
+    void IngestOcr(string sha, bool replace)
     {
         if (!OcrStore.IsSha(sha)) return;
-        IReadOnlyList<IndexedFile> files = _store.FilesWithSha(sha);
+        List<IndexedFile> files = _store.FilesWithSha(sha)
+            .Where(f => f.State == TextState.NoTextLayer || (replace && f.State == TextState.Indexed && f.Ocr)).ToList();
         if (files.Count == 0) return;
         IReadOnlyList<string>? pages = _ocr.TryRead(sha);
         if (pages == null) return;
         IndexText t = FromOcr(pages);
-        foreach (IndexedFile f in files)
-            if (f.State == TextState.NoTextLayer || (f.State == TextState.Indexed && f.Ocr))
-                _store.SetText(f.Path, t, sha, ocr: true, f.Entry);
+        foreach (IndexedFile f in files) _store.SetText(f.Path, t, sha, ocr: true, f.Entry);
         Raise();
     }
 
@@ -842,6 +1003,7 @@ public sealed class Indexer : IAsyncDisposable
                 try
                 {
                     await ReadTextsAsync(ct).ConfigureAwait(false);
+                    await Task.Run(MarkComplete, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -962,7 +1124,7 @@ public sealed class Indexer : IAsyncDisposable
             bool ocr = false;
             if (t.State == TextState.NoTextLayer)
             {
-                sha = await Task.Run(() => Hash(f.Path, ct), ct).ConfigureAwait(false);
+                sha = await OnThread(() => Hash(f.Path, ct), @"aitri-index-hash").ConfigureAwait(false);
                 if (sha != null && _ocr.TryRead(sha) is { } pages)
                 {
                     t = FromOcr(pages);
@@ -1017,7 +1179,7 @@ public sealed class Indexer : IAsyncDisposable
 
     // ================================================================ Bedienung
 
-    /// <summary>Hält das Lesen von Dokumenttext an; laufende Dateien werden fertig gelesen.</summary>
+    /// <summary>Hält das Lesen von Dokumenttext an; laufende Dateien werden fertig gelesen. Abgleich und Überwachung laufen weiter.</summary>
     public void Pause()
     {
         lock (_lock)
@@ -1047,20 +1209,22 @@ public sealed class Indexer : IAsyncDisposable
 
     /// <summary>
     /// Nimmt einen Suchort auf (bzw. übernimmt geänderte Ausschlüsse) und beginnt seinen Erstaufbau im Hintergrund; fertig, sobald er im Index
-    /// steht. Der Aufrufer trägt ihn auch in die Einstellungen ein (F21).
+    /// steht. Der Suchort muss <b>vorher</b> in den Einstellungen stehen (F21: sie sind maßgeblich – sonst würden Abgleich, Überwachung und
+    /// Lesen ihn übergehen); sonst <see cref="InvalidOperationException"/> mit Grund, und nichts ändert sich. Es gelten Pfad und Ausschlüsse
+    /// aus den Einstellungen.
     /// </summary>
     public Task AddLocationAsync(SearchLocation l)
     {
         ArgumentNullException.ThrowIfNull(l);
         ArgumentException.ThrowIfNullOrWhiteSpace(l.Path);
-        var loc = new SearchLocation { Path = FsPath.Normalize(l.Path), Excluded = (l.Excluded ?? []).Select(FsPath.Normalize).ToList() };
+        SearchSettings s = Snapshot();
+        List<SearchLocation> all = Locations(s);
+        string path = FsPath.Normalize(l.Path);
+        SearchLocation loc = all.Find(x => Cmp.Equals(x.Path, path))
+            ?? throw new InvalidOperationException(L.F("Der Suchort {0} steht nicht in den Einstellungen.", path));
         return Task.Run(() =>
         {
             _store.AddRoot(loc.Path, loc.Excluded);
-            SearchSettings s = Snapshot();
-            List<SearchLocation> all = Locations(s);
-            all.RemoveAll(x => Cmp.Equals(x.Path, loc.Path));
-            all.Add(loc);
             Background(ReconcileCoreAsync([loc], all, s.SkipHidden, _stop.Token), @"Erstaufbau");
         });
     }
@@ -1073,12 +1237,16 @@ public sealed class Indexer : IAsyncDisposable
         return Task.Run(async () =>
         {
             IDirWatcher? w;
+            Lane? lane;
             lock (_lock)
             {
                 _reachable.Remove(root);
+                _walkedComplete.Remove(root);
                 _watchers.Remove(root, out w);
+                _lanes.Remove(root, out lane);
             }
             w?.Dispose();
+            lane?.Dispose();
             await _pass.WaitAsync(_stop.Token).ConfigureAwait(false);
             try { _store.RemoveRoot(root); }
             finally { _pass.Release(); }
@@ -1099,6 +1267,11 @@ public sealed class Indexer : IAsyncDisposable
             {
                 if (root == null) _store.Clear();
                 else _store.RemoveRoot(root);
+                lock (_lock)
+                {
+                    if (root == null) _walkedComplete.Clear();
+                    else _walkedComplete.Remove(root);
+                }
                 SyncRoots(Snapshot());
             }
             finally { _pass.Release(); }
@@ -1126,12 +1299,6 @@ public sealed class Indexer : IAsyncDisposable
     {
         try { Changed?.Invoke(); }
         catch (Exception e) { Trace.TraceError(@"Indexer: Changed warf " + e); }
-    }
-
-    FileEntry? TryStat(string path)
-    {
-        try { return Fs.Stat(path); }
-        catch (Exception e) when (IsFsError(e)) { return null; }
     }
 
     static bool IsFsError(Exception e) => e is FsException or IOException or UnauthorizedAccessException;
@@ -1165,6 +1332,7 @@ public sealed class Indexer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         List<IDirWatcher> watchers;
+        List<Lane> lanes;
         lock (_lock)
         {
             if (_disposed) return;
@@ -1173,10 +1341,12 @@ public sealed class Indexer : IAsyncDisposable
             _watchers.Clear();
             if (_ocrWatcher != null) watchers.Add(_ocrWatcher);
             _ocrWatcher = null;
+            lanes = [.. _lanes.Values];
+            _lanes.Clear();
         }
         _stop.Cancel();
         foreach (IDirWatcher w in watchers) w.Dispose();
-        _apply.CompleteAdding();
+        foreach (Lane lane in lanes) lane.Dispose();
         var tasks = new List<Task>();
         if (_loop != null) tasks.Add(_loop);
         if (_pump != null) tasks.Add(_pump);

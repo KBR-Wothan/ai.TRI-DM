@@ -35,6 +35,7 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
     Indexer? _indexer;
     IDisposable? _writerLock;
     string? _lastNotice;
+    volatile string? _failure;
     Task _run = Task.CompletedTask;
     bool _disposed;
 
@@ -85,6 +86,8 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
 
     public bool IsWriter => _store is { IsWriter: true };
 
+    public string? Failure => _failure;
+
     public IndexProgress Progress => _indexer?.Progress ?? IndexProgress.Idle;
 
     public event Action? Changed;
@@ -108,7 +111,7 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
         catch (Exception e)
         {
             Trace.TraceError(@"SearchHost: " + e);
-            Notice(L.F("Der Suchindex steht nicht zur Verfügung: {0}", e.Message));
+            Fail(L.F("Der Suchindex steht nicht zur Verfügung: {0}", e.Message));
         }
         finally
         {
@@ -126,7 +129,7 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Notice(L.F("Der Suchindex lässt sich in {0} nicht anlegen: {1}", place.Dir, e.Message));
+            Fail(L.F("Der Suchindex lässt sich in {0} nicht anlegen: {1}", place.Dir, e.Message));
             return false;
         }
         if (held == null) return false;
@@ -154,6 +157,7 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
             }
             indexer.Changed += Raise;
             indexer.Start();
+            _failure = null;
             _ready.TrySetResult();
             Raise();
             return true;
@@ -163,7 +167,7 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
         {
             store?.Dispose();
             held.Dispose();
-            Notice(e.Message);
+            Fail(e.Message);
             return false;
         }
         catch
@@ -179,7 +183,7 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
         try
         {
             IndexStore? store = IndexStore.Open(place, _platform.Fs, writer: false, out string? notice);
-            if (notice != null) Notice(notice);
+            if (notice != null) Fail(notice);          // beschädigt: in diesem Fenster ohne Index
             if (store == null) return;
             lock (_lock)
             {
@@ -190,15 +194,17 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
                 }
                 _store = store;
             }
+            _failure = null;
             Raise();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
         {
-            Notice(L.F("Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}", e.Message));
+            Fail(L.F("Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}", e.Message));
         }
     }
 
-    Indexer Writer() => _indexer ?? throw new InvalidOperationException(L.T("Der Index wird von einem anderen ai.TRI-Fenster gepflegt."));
+    /// <summary>Der Indexer dieses Fensters; ohne: der Grund (gescheitert bzw. ein anderes Fenster schreibt) als <see cref="InvalidOperationException"/>.</summary>
+    Indexer Writer() => _indexer ?? throw new InvalidOperationException(_failure ?? L.T("Der Index wird von einem anderen ai.TRI-Fenster gepflegt."));
 
     public Task UpdateNowAsync() => Writer().UpdateNowAsync();
 
@@ -211,6 +217,14 @@ public sealed class SearchHost : IIndexControl, IAsyncDisposable
     public Task RemoveLocationAsync(string path) => Writer().RemoveLocationAsync(path);
 
     public Task DeleteIndexAsync(string? location) => Writer().DeleteIndexAsync(location);
+
+    /// <summary>Dieses Fenster hat keinen (brauchbaren) Index: Grund merken (<see cref="Failure"/>) und melden.</summary>
+    void Fail(string text)
+    {
+        _failure = text;
+        Notice(text);
+        Raise();
+    }
 
     void Notice(string text)
     {

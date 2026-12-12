@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Core.Tests;
@@ -134,6 +135,31 @@ public sealed class SearchHostTests : IAsyncLifetime
         finally
         {
             gate.Set();
+            await h.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// M5: lässt sich der Index gar nicht anlegen (hier liegt eine Datei, wo sein Ordner hin soll), nennt das Fenster den Grund
+    /// (<see cref="IIndexControl.Failure"/>) – es ist kein lesendes Fenster neben einem schreibenden.
+    /// </summary>
+    [Fact]
+    public async Task Host_PlaceUnusable_FailureReported()
+    {
+        File.WriteAllText(_place.Dir, "kein Ordner");
+        await using ReaderPool pool = Pool();
+        SearchHost h = Start(Clock(), pool);
+        try
+        {
+            await h.WhenReady.WaitAsync(Wait, Ct);
+            Assert.False(h.IsWriter);
+            Assert.Null(h.Index);
+            Assert.NotNull(h.Failure);
+            Assert.Contains(_place.Dir, h.Failure);
+            Assert.Equal(h.Failure, Assert.Single(_notices));
+        }
+        finally
+        {
             await h.DisposeAsync();
         }
     }
