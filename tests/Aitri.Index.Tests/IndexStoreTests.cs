@@ -70,7 +70,7 @@ public sealed class IndexStoreTests : IDisposable
     static void Doc(IndexStore s, string path, params string[] pages)
     {
         s.UpsertMeta(path, F(FsPath.Name(path)));
-        if (pages.Length > 0) s.SetText(path, Pages(pages), null, false);
+        if (pages.Length > 0) s.SetText(path, Pages(pages), null, false, F(FsPath.Name(path)));
     }
 
     static string[] PathsUnder(ISearchIndex s, string dir) => s.FilesUnder(dir, Ct).Select(f => f.Path).ToArray();
@@ -106,7 +106,7 @@ public sealed class IndexStoreTests : IDisposable
         Assert.True(s.UpsertMeta(pdf, F("R-1043.pdf", 100)));                      // neues Dokument: Text lesen
         Assert.False(s.UpsertMeta(pdf, F("R-1043.pdf", 100)));                     // unverändert
         Assert.True(s.UpsertMeta(pdf, F("R-1043.pdf", 120)));                      // Größe geändert
-        s.SetText(pdf, Pages("Rechnung"), null, false);
+        s.SetText(pdf, Pages("Rechnung"), null, false, F("R-1043.pdf", 120));
         Assert.False(s.UpsertMeta(pdf, F("R-1043.pdf", 120)));
         Assert.True(s.UpsertMeta(pdf, F("R-1043.pdf", 120, March.AddSeconds(1))));   // Zeit geändert
         Assert.Null(s.PageTexts(pdf));                                              // alter Text gilt nicht mehr
@@ -137,7 +137,7 @@ public sealed class IndexStoreTests : IDisposable
         IndexRoot r = Assert.Single(s.Roots());
         Assert.Equal((3L, 1L, 1L), (r.Files, r.Documents, r.Pending));
         Assert.Equal(p.Id, Assert.Single(s.PendingTexts(10)).Id);
-        s.SetText(pdf, new IndexText([], false, false, TextState.Protected, "kennwortgeschützt"), null, false);
+        s.SetText(pdf, new IndexText([], false, false, TextState.Protected, "kennwortgeschützt"), null, false, F("R-1043.pdf", 120, March.AddSeconds(1)));
         Assert.Empty(s.PendingTexts(10));
         IndexedFile prot = s.Get(p.Id)!;
         Assert.Equal((TextState.Protected, "kennwortgeschützt"), (prot.State, prot.Reason));
@@ -152,10 +152,10 @@ public sealed class IndexStoreTests : IDisposable
         string vertrag = P("Verträge/Mietvertrag.pdf"), rechnung = P("Rechnungen/R-1043.pdf"), scan = P("Rechnungen/Scan.pdf");
         s.UpsertMeta(vertrag, F("Mietvertrag.pdf"));
         s.SetText(vertrag, new IndexText(["Mietvertrag Musterstadt", "Die Kündigungsfrist beträgt drei Monate."], true, true, TextState.Indexed, null),
-            Sha('a'), false);
+            Sha('a'), false, F("Mietvertrag.pdf"));
         Doc(s, rechnung, "Rechnung R-1043 über 120 Euro");
         s.UpsertMeta(scan, F("Scan.pdf"));
-        s.SetText(scan, new IndexText([], true, false, TextState.NoTextLayer, "keine Textebene"), Sha('b'), false);
+        s.SetText(scan, new IndexText([], true, false, TextState.NoTextLayer, "keine Textebene"), Sha('b'), false, F("Scan.pdf"));
 
         long id = IdOf(s, vertrag);
         Assert.Equal(new[] { id }, s.FilesContaining("kündig", [_root], Ct));
@@ -176,7 +176,7 @@ public sealed class IndexStoreTests : IDisposable
         Assert.Equal(new[] { IdOf(s, rechnung) }, s.AllTextFiles([P("Rechnungen")], Ct));
 
         // neuer Text ersetzt den alten vollständig
-        s.SetText(vertrag, Pages("Nachtrag"), Sha('a'), false);
+        s.SetText(vertrag, Pages("Nachtrag"), Sha('a'), false, F("Mietvertrag.pdf"));
         Assert.Empty(s.FilesContaining("kündig", [], Ct));
         Assert.Equal(new[] { "Nachtrag" }, s.PageTexts(vertrag));
         using (var cts = new CancellationTokenSource())
@@ -217,7 +217,7 @@ public sealed class IndexStoreTests : IDisposable
         Assert.True(s.UpsertMeta(upper, F("ÄRGER.pdf")));
         Assert.False(s.UpsertMeta(lower, F("ärger.pdf")));         // dieselbe Datei
         Assert.Single(s.FilesUnder(_root, Ct));
-        s.SetText(lower, Pages("Beschwerde"), null, false);
+        s.SetText(lower, Pages("Beschwerde"), null, false, F("ärger.pdf"));
         Assert.Equal(new[] { "Beschwerde" }, s.PageTexts(upper));
         Assert.Single(s.FilesUnder(P("ÄRGER"), Ct));
         Assert.Single(s.FilesContaining("beschwerde", [P("ärger")], Ct));
@@ -312,11 +312,11 @@ public sealed class IndexStoreTests : IDisposable
 
         IndexText ocrText(string t) => new([t], true, false, TextState.Indexed, null);
         s.UpsertMeta(P("scan1.pdf"), F("scan1.pdf"));
-        s.SetText(P("scan1.pdf"), ocrText("nur hier erkannt"), Sha('1'), ocr: true);
+        s.SetText(P("scan1.pdf"), ocrText("nur hier erkannt"), Sha('1'), ocr: true, F("scan1.pdf"));
         s.UpsertMeta(P("scan2.pdf"), F("scan2.pdf"));
-        s.SetText(P("scan2.pdf"), ocrText("geteilt erkannt"), Sha('2'), ocr: true);
+        s.SetText(P("scan2.pdf"), ocrText("geteilt erkannt"), Sha('2'), ocr: true, F("scan2.pdf"));
         s.UpsertMeta(FsPath.Combine(belege, "kopie.pdf"), F("kopie.pdf"));
-        s.SetText(FsPath.Combine(belege, "kopie.pdf"), ocrText("geteilt erkannt"), Sha('2'), ocr: true);
+        s.SetText(FsPath.Combine(belege, "kopie.pdf"), ocrText("geteilt erkannt"), Sha('2'), ocr: true, F("kopie.pdf"));
         Directory.CreateDirectory(_place.OcrDir);
         string only = FsPath.Combine(_place.OcrDir, Sha('1') + ".txt"), shared = FsPath.Combine(_place.OcrDir, Sha('2') + ".txt");
         string foreign = FsPath.Combine(_place.OcrDir, Sha('3') + ".txt");    // gehört keinem Eintrag dieses Suchorts
@@ -393,7 +393,7 @@ public sealed class IndexStoreTests : IDisposable
         using IndexStore s = Writer();
         s.AddRoot(_root, []);
         Doc(s, P("scan.pdf"));
-        s.SetText(P("scan.pdf"), Pages("erkannt"), Sha('1'), ocr: true);
+        s.SetText(P("scan.pdf"), Pages("erkannt"), Sha('1'), ocr: true, F("scan.pdf"));
         Directory.CreateDirectory(_place.OcrDir);
         string ocr = FsPath.Combine(_place.OcrDir, Sha('1') + ".txt");
         File.WriteAllText(ocr, "erkannt");
@@ -431,7 +431,7 @@ public sealed class IndexStoreTests : IDisposable
         using IndexStore s = Writer();
         s.AddRoot(_root, []);
         for (int i = 0; i < 20; i++) Doc(s, P($"{i}.pdf"), "Text " + new string('x', 2000));
-        s.SetText(P("0.pdf"), Pages("erkannt"), Sha('1'), ocr: true);
+        s.SetText(P("0.pdf"), Pages("erkannt"), Sha('1'), ocr: true, F("0.pdf"));
         Directory.CreateDirectory(_place.OcrDir);
         File.WriteAllText(FsPath.Combine(_place.OcrDir, Sha('1') + ".txt"), "erkannt");
         File.WriteAllText(FsPath.Combine(_place.OcrDir, "notiz.md"), "keine erkannte Datei");
@@ -685,5 +685,297 @@ public sealed class IndexStoreTests : IDisposable
         s.Dispose();
         Assert.Throws<ObjectDisposedException>(() => s.Roots());
         Assert.Throws<ObjectDisposedException>(() => s.UpsertMeta(P("a.pdf"), F("a.pdf")));
+    }
+
+    // ---- Fix-Runde 1 ----
+
+    /// <summary>
+    /// I1: Ausschlüsse gelten überall. Eine Datei gehört dem innersten Suchort, der sie nicht ausschließt; schließen alle sie aus, hat sie
+    /// keine Zeile. Wird ein innerer Suchort entfernt, bekommt der äußere nur, was er nicht ausschließt (und wird unvollständig); der Rest
+    /// wird gelöscht, samt der erkannten Texte, die sonst niemand benutzt.
+    /// </summary>
+    [Fact]
+    public void Store_Exclusions_NestedRoots_HonouredEverywhere()
+    {
+        string inner = P("Belege");
+        using IndexStore s = Writer();
+        s.AddRoot(_root, [P("Belege/Privat")]);
+        Doc(s, P("Belege/y.pdf"), "geteilt");
+        Assert.False(s.UpsertMeta(P("Belege/Privat/vorher.pdf"), F("vorher.pdf")));   // nur der äußere Suchort, und der schließt aus
+        Assert.Empty(s.FilesUnder(P("Belege/Privat"), Ct));
+
+        s.AddRoot(inner, [P("Belege/Intern")]);
+        long Files(string root) => s.Roots().Single(x => x.Path == root).Files;
+        Assert.Equal((0L, 1L), (Files(_root), Files(inner)));                          // y geht an den inneren
+        Doc(s, P("Belege/Privat/x.pdf"));
+        s.SetText(P("Belege/Privat/x.pdf"), Pages("privat"), Sha('1'), ocr: true, F("x.pdf"));
+        Doc(s, P("Belege/Intern/z.pdf"), "intern");                                       // den schließt der innere aus: der äußere
+        Assert.Equal(inner, s.RootOf(P("Belege/Privat/x.pdf"))?.Path);
+        Assert.Equal(_root, s.RootOf(P("Belege/Intern/z.pdf"))?.Path);
+        Assert.Equal((1L, 2L), (Files(_root), Files(inner)));
+        Directory.CreateDirectory(_place.OcrDir);
+        string ocr = FsPath.Combine(_place.OcrDir, Sha('1') + ".txt");
+        File.WriteAllText(ocr, "privat");
+        s.SetRootState(_root, complete: true, reachable: null);
+
+        s.RemoveRoot(inner);
+        Assert.Equal(new[] { P("Belege/Intern/z.pdf"), P("Belege/y.pdf") }.Order(), PathsUnder(s, _root).Order());   // y zurück, x nicht
+        Assert.Empty(s.FilesUnder(P("Belege/Privat"), Ct));
+        Assert.Empty(s.FilesContaining("privat", [], Ct));
+        Assert.False(File.Exists(ocr));
+        Assert.False(Assert.Single(s.Roots()).Complete);                                  // hat Einträge bekommen: neu abgleichen
+
+        // geänderte Ausschlüsse: was jetzt ausgeschlossen ist, fällt heraus
+        s.AddRoot(_root, [P("Belege/Privat"), P("Belege/Intern")]);
+        Assert.Equal(new[] { P("Belege/y.pdf") }, PathsUnder(s, _root));
+        // in einen ausgeschlossenen Ordner verschoben: nicht mehr im Index
+        s.Move(P("Belege/y.pdf"), P("Belege/Privat/y.pdf"));
+        Assert.Empty(s.FilesUnder(_root, Ct));
+        s.Dispose();
+        AssertFtsConsistent();
+    }
+
+    /// <summary>M1 (Review Focus 4): Zeichen mit Bedeutung in FTS5 werden wörtlich gesucht – und auch gefunden.</summary>
+    [Fact]
+    public void Store_FtsSyntaxCharacters_FoundLiterally()
+    {
+        using IndexStore s = Writer();
+        s.AddRoot(_root, []);
+        string odd = P("Sonderzeichen.pdf");
+        Doc(s, odd, "Vermerk R-1043 AND x; Abstand NEAR(x, y); Zitat \"a\"b; Muster *ab*; Feld col:wert");
+        Doc(s, P("Brief.pdf"), "Rechnung Musterstadt");
+        long id = IdOf(s, odd);
+        foreach (string literal in new[] { "AND", "R-1043 AND x", "NEAR(", "NEAR(x, y)", "\"a\"b", "\"a\"", "*ab*", "*ab", "col:wert", "col:" })
+            Assert.Equal(new[] { id }, s.FilesContaining(literal, [], Ct));
+        Assert.Empty(s.FilesContaining("NEAR(y", [], Ct));
+        Assert.Empty(s.FilesContaining("col:feld", [], Ct));
+        Assert.Empty(s.FilesContaining("\"x\"", [], Ct));
+    }
+
+    /// <summary>M4: Verschieben in einen vorhandenen Ordner ersetzt nur gleichnamige Einträge; die übrigen dort bleiben.</summary>
+    [Fact]
+    public void Store_Move_IntoExistingFolder_OnlyCollisionsReplaced()
+    {
+        using IndexStore s = Writer();
+        s.AddRoot(_root, []);
+        Doc(s, P("Neu/x.pdf"), "neues x");
+        Doc(s, P("Neu/sub/y.pdf"), "neues y");
+        Doc(s, P("Ziel/x.pdf"), "altes x");
+        Doc(s, P("Ziel/behalten.pdf"), "bleibt");
+        Doc(s, P("Ziel/sub/z.pdf"), "bleibt auch");
+        long x = IdOf(s, P("Neu/x.pdf"));
+
+        s.Move(P("Neu"), P("Ziel"));
+        Assert.Equal(new[] { P("Ziel/behalten.pdf"), P("Ziel/x.pdf"), P("Ziel/sub/y.pdf"), P("Ziel/sub/z.pdf") }.Order(),
+            PathsUnder(s, P("Ziel")).Order());
+        Assert.Equal(x, IdOf(s, P("Ziel/x.pdf")));
+        Assert.Equal(new[] { "neues x" }, s.PageTexts(P("Ziel/x.pdf")));
+        Assert.Empty(s.FilesContaining("altes x", [], Ct));
+        Assert.Empty(s.FilesUnder(P("Neu"), Ct));
+        s.Dispose();
+        AssertFtsConsistent();
+    }
+
+    /// <summary>
+    /// M5 (Vertrag für Task 6): SetText bekommt die Angaben, mit denen die Datei gelesen wurde. Hat sie sich seitdem geändert (UpsertMeta mit
+    /// neuer Größe oder Zeit), wird der alte Text nicht als „indiziert“ gespeichert, die Datei bleibt zu lesen.
+    /// </summary>
+    [Fact]
+    public void Store_SetText_StaleMeta_NotIndexed_StaysPending()
+    {
+        using IndexStore s = Writer();
+        s.AddRoot(_root, []);
+        string pdf = P("Scan-1.pdf");
+        Assert.True(s.UpsertMeta(pdf, F("Scan-1.pdf", 100)));
+        FileEntry read = Assert.Single(s.PendingTexts(10)).Entry;           // so hat der Indexer sie gelesen
+        Assert.True(s.UpsertMeta(pdf, F("Scan-1.pdf", 120)));               // inzwischen neu geschrieben
+
+        Assert.False(s.SetText(pdf, Pages("alter Inhalt"), Sha('1'), false, read));
+        IndexedFile f = Assert.Single(s.PendingTexts(10));
+        Assert.Equal((TextState.Pending, (string?)null), (f.State, f.Sha));
+        Assert.Null(s.PageTexts(pdf));
+        Assert.Empty(s.FilesContaining("alter Inhalt", [], Ct));
+        Assert.False(s.SetText(pdf, Pages("alter Inhalt"), null, false, F("Scan-1.pdf", 120, March.AddMinutes(-1))));   // nur die Zeit anders
+
+        Assert.True(s.SetText(pdf, Pages("neuer Inhalt"), null, false, f.Entry));
+        Assert.Equal(new[] { "neuer Inhalt" }, s.PageTexts(pdf));
+        Assert.Empty(s.PendingTexts(10));
+        Assert.False(s.SetText(P("weg.pdf"), Pages("x"), null, false, F("weg.pdf")));   // nicht (mehr) im Index
+    }
+
+    /// <summary>Seiten, deren Lesen an einer Stelle scheitert – eine Schreibmethode bricht mittendrin ab.</summary>
+    sealed class FailingPages(int failAt, params string[] pages) : IReadOnlyList<string>
+    {
+        public string this[int index] => index == failAt ? throw new InvalidOperationException("Lesefehler") : pages[index];
+        public int Count => pages.Length;
+        public IEnumerator<string> GetEnumerator() { for (int i = 0; i < Count; i++) yield return this[i]; }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    /// <summary>
+    /// M6: In einem Stapel nimmt ein Fehler nur seinen Teil zurück (SAVEPOINT): eine Schreibmethode, die mittendrin scheitert, hinterlässt
+    /// nichts, ein gescheiterter innerer Stapel ebenso – der Rest des äußeren Stapels gilt.
+    /// </summary>
+    [Fact]
+    public void Store_Batch_NestedFailure_OnlyItsPartRolledBack()
+    {
+        string ocr = FsPath.Combine(_place.OcrDir, Sha('1') + ".txt");
+        using IndexStore s = Writer();
+        s.AddRoot(_root, []);
+        Doc(s, P("alt.pdf"));
+        s.SetText(P("alt.pdf"), Pages("alter Text"), Sha('1'), ocr: true, F("alt.pdf"));
+        Directory.CreateDirectory(_place.OcrDir);
+        File.WriteAllText(ocr, "alter Text");
+
+        s.Batch(() =>
+        {
+            Doc(s, P("eins.pdf"), "Stapel eins");
+            Assert.Throws<InvalidOperationException>(() => s.SetText(P("alt.pdf"),
+                new IndexText(new FailingPages(1, "neu 1", "neu 2"), true, false, TextState.Indexed, null), null, false, F("alt.pdf")));
+            Assert.Throws<InvalidOperationException>(() => s.Batch(() =>
+            {
+                Doc(s, P("zwei.pdf"), "Stapel zwei");
+                s.RemoveRoot(_root);
+                throw new InvalidOperationException("Absicht");
+            }));
+            Doc(s, P("drei.pdf"), "Stapel drei");
+        });
+        Assert.Equal(new[] { P("alt.pdf"), P("drei.pdf"), P("eins.pdf") }, PathsUnder(s, _root));
+        Assert.Equal(new[] { "alter Text" }, s.PageTexts(P("alt.pdf")));
+        IndexedFile alt = s.Get(IdOf(s, P("alt.pdf")))!;
+        Assert.Equal((TextState.Indexed, Sha('1'), true), (alt.State, alt.Sha, alt.Ocr));
+        Assert.Empty(s.FilesContaining("neu 1", [], Ct));
+        Assert.Single(s.Roots());
+        Assert.True(File.Exists(ocr));                                    // das zurückgenommene RemoveRoot löscht nichts
+        s.Dispose();
+        AssertFtsConsistent();
+    }
+
+    /// <summary>M9: RootOf achtet auf Ausschlüsse (ausgeschlossener Ordner = kein Index) und zählt nur den gefundenen Suchort.</summary>
+    [Fact]
+    public void Store_RootOf_HonoursExclusions_CountsThatRoot()
+    {
+        using IndexStore s = Writer();
+        s.AddRoot(_root, [P("Privat")]);
+        s.AddRoot(_t.P("Belege"), []);
+        Doc(s, P("a.pdf"), "Text");
+        Doc(s, P("b.jpg"));
+        Doc(s, P("c.pdf"));
+        Doc(s, _t.P("Belege/d.pdf"), "Beleg");
+        IndexRoot? r = s.RootOf(P("x/y.pdf"));
+        Assert.NotNull(r);
+        Assert.Equal((_root, 3L, 2L, 1L, false, true), (r.Path, r.Files, r.Documents, r.Pending, r.Complete, r.Reachable));
+        Assert.Equal(new[] { P("Privat") }, r.Excluded);
+        Assert.Null(s.RootOf(P("Privat")));
+        Assert.Null(s.RootOf(P("Privat/z.pdf")));
+        Assert.Equal(1L, s.RootOf(_t.P("Belege"))?.Files);
+    }
+
+    /// <summary>M3: Ist die beschädigte Datei offen (ein anderes Programm), scheitert das Umbenennen; -wal und -shm kommen zurück.</summary>
+    [Fact]
+    public void Store_Corrupt_RenameBlocked_RolledBack()
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Skip("Nur unter Windows sperrt eine offene Datei das Umbenennen.");
+        using (IndexStore w = Writer())
+        {
+            w.AddRoot(_root, []);
+            for (int i = 0; i < 30; i++) Doc(w, P($"{i}.pdf"), "Kündigung");
+        }
+        CorruptFilesTable();
+        byte[] before = File.ReadAllBytes(_place.DbFile);
+
+        IOException e;
+        using (new FileStream(_place.DbFile, FileMode.Open, FileAccess.Read, FileShare.Read))    // ohne FileShare.Delete
+            e = Assert.Throws<IOException>(() => IndexStore.Open(_place, _fs, writer: true, out _));
+        Assert.Contains(_place.DbFile, e.Message);
+        Assert.Empty(Defekt());                                                                 // alles zurückbenannt
+        Assert.Equal(before, File.ReadAllBytes(_place.DbFile));
+        Assert.True(File.Exists(_place.DbFile + "-wal"));
+        Assert.True(File.Exists(_place.DbFile + "-shm"));
+
+        IndexStore? s = IndexStore.Open(_place, _fs, writer: true, out string? notice);         // nicht mehr offen: jetzt klappt es
+        Assert.NotNull(s);
+        using (s) Assert.Contains(FsPath.Combine(_place.Dir, MovedDb()), notice);
+    }
+
+    /// <summary>M3: Lässt sich beim Zurücknehmen eine Datei nicht zurückbenennen, nennt die Ausnahme sie – nichts wird still verschluckt.</summary>
+    [Fact]
+    public void MoveAside_RenameBackFails_NamesStrandedFiles()
+    {
+        Directory.CreateDirectory(_place.Dir);
+        foreach (string suffix in new[] { "", "-wal", "-shm" }) File.WriteAllText(_place.DbFile + suffix, "Inhalt" + suffix);
+        void Move(string from, string to)
+        {
+            if (from == _place.DbFile) throw new IOException("gesperrt");
+            if (to == _place.DbFile + "-wal") throw new IOException("zurück gesperrt");
+            File.Move(from, to);
+        }
+        IOException e = Assert.Throws<IOException>(() => IndexStore.MoveAside(_place, Move));
+        string stranded = FsPath.Combine(_place.Dir, Assert.Single(Defekt()));
+        Assert.EndsWith(".db-wal", stranded);
+        Assert.Contains(stranded, e.Message);
+        Assert.Equal("Inhalt-wal", File.ReadAllText(stranded));
+        Assert.Equal("Inhalt-shm", File.ReadAllText(_place.DbFile + "-shm"));                 // zurückbenannt
+        Assert.Equal("Inhalt", File.ReadAllText(_place.DbFile));
+
+        // gelingt das Zurückbenennen: alles wieder am Platz, die Meldung nennt die Datei
+        File.Move(stranded, _place.DbFile + "-wal");
+        IOException e2 = Assert.Throws<IOException>(() => IndexStore.MoveAside(_place, (from, to) =>
+        {
+            if (from == _place.DbFile) throw new IOException("gesperrt");
+            File.Move(from, to);
+        }));
+        Assert.Empty(Defekt());
+        Assert.Contains(_place.DbFile, e2.Message);
+        Assert.Equal("Inhalt-wal", File.ReadAllText(_place.DbFile + "-wal"));
+    }
+
+    /// <summary>M3: Scheitert das Anlegen der neuen Datei, nachdem die alte beiseitegelegt ist, nennt die Ausnahme die beiseitegelegte.</summary>
+    [Fact]
+    public void OpenWriter_FailsAfterMoveAside_NamesMovedFile()
+    {
+        Directory.CreateDirectory(_place.DbFile);                    // an der Stelle der neuen Datei liegt ein Ordner: Anlegen scheitert
+        string moved = FsPath.Combine(_place.Dir, "index.defekt-20260101-000000.db");
+        IOException e = Assert.Throws<IOException>(() => IndexStore.OpenWriter(_place, _fs.NameComparer, [], moved).Dispose());
+        Assert.Contains(moved, e.Message);
+    }
+}
+
+/// <summary>Allein (nie parallel zu anderen Tests): schaltet die Sprache um.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class IndexLanguageCollection
+{
+    public const string Name = "Suchindex: Sprache";
+}
+
+/// <summary>M8: Meldungen, die bis zur Oberfläche kommen können, sind übersetzt.</summary>
+[Collection(IndexLanguageCollection.Name)]
+public sealed class IndexLanguageTests : IDisposable
+{
+    readonly TempTree _t = new("aitri-index-lang-");
+
+    public void Dispose()
+    {
+        L.Init("de");
+        SqliteConnection.ClearAllPools();
+        _t.Dispose();
+    }
+
+    [Fact]
+    public void Messages_ReachingTheUser_Translated()
+    {
+        var fs = new FakeFileSystem();
+        var place = new IndexPlace(_t.P("Index"), false);
+        using (IndexStore? w = IndexStore.Open(place, fs, writer: true, out _)) Assert.NotNull(w);
+        L.Init("en");
+        IndexStore? r = IndexStore.Open(place, fs, writer: false, out _);
+        Assert.NotNull(r);
+        using (r)
+        {
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => r.AddRoot(_t.P("Archiv"), []));
+            Assert.Equal("The index is maintained by another ai.TRI window.", e.Message);
+        }
+        IOException wal = Assert.Throws<IOException>(() => IndexDb.Open(@":memory:", readOnly: false).Dispose());
+        Assert.StartsWith("The search index cannot be created in :memory:", wal.Message);
     }
 }

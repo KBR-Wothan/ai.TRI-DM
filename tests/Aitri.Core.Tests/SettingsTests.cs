@@ -280,7 +280,8 @@ namespace Aitri.Core.Tests
         /// <summary>
         /// Konzept 5.2 (Datenschutz): Der Suchindex steht nie in settings.json – er liegt in eigenem Ordner <c>Index</c>, wird nicht mit den
         /// Einstellungen exportiert und nie gesendet. Geprüft an den Typen (kein Feld der Einstellungen hat einen Typ des Index) und an der
-        /// gespeicherten Datei (kein Schlüssel eines Index, nur die Suchorte selbst; das Speichern legt nichts außer settings.json an).
+        /// gespeicherten Datei: das Speichern legt nichts außer settings.json an, kein Schlüssel heißt wie Indexdaten (genau, nicht als
+        /// Wortteil – „TabIndex“ oder „ContextMenu“ wären harmlos), und kein Wert nennt die Datenbank oder den Ordner des Index.
         /// </summary>
         [Fact]
         public void Settings_NeverContainIndexData()
@@ -309,18 +310,35 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { SettingsStore.SettingsFile }, Directory.GetFileSystemEntries(dir).Select(Path.GetFileName));
             string json = File.ReadAllText(Path.Combine(dir, SettingsStore.SettingsFile));
             var keys = new List<string>();
-            void Keys(System.Text.Json.JsonElement e)
+            var values = new List<string>();
+            void WalkJson(System.Text.Json.JsonElement e)
             {
                 if (e.ValueKind == System.Text.Json.JsonValueKind.Object)
-                    foreach (var p in e.EnumerateObject()) { keys.Add(p.Name); Keys(p.Value); }
+                    foreach (var p in e.EnumerateObject()) { keys.Add(p.Name); WalkJson(p.Value); }
                 else if (e.ValueKind == System.Text.Json.JsonValueKind.Array)
-                    foreach (var i in e.EnumerateArray()) Keys(i);
+                    foreach (var i in e.EnumerateArray()) WalkJson(i);
+                else if (e.ValueKind == System.Text.Json.JsonValueKind.String)
+                    values.Add(e.GetString()!);
             }
-            using (var doc = System.Text.Json.JsonDocument.Parse(json)) Keys(doc.RootElement);
+            using (var doc = System.Text.Json.JsonDocument.Parse(json)) WalkJson(doc.RootElement);
             Assert.Contains("Locations", keys);
-            foreach (string k in keys)
-                foreach (string bad in new[] { "Index", "Page", "Text", "Sha", "Ocr", "Fts", "Db" })
-                    Assert.False(k.Contains(bad, StringComparison.OrdinalIgnoreCase), $"Schlüssel {k} in settings.json sieht nach Indexdaten aus");
+            Assert.Contains(@"D:\Archiv\Alt", values);
+
+            // Schlüssel, unter denen Indexzeilen, Seitentext oder der Ort der Datenbank stünden – genau so geschrieben
+            var indexKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Index", "SearchIndex", "IndexPlace", "IndexDir", "DbFile", "OcrDir", "Roots", "Files", "Pages", "PageTexts", "Text", "Texts",
+                "Sha", "Ocr", "Fts",
+            };
+            Assert.DoesNotContain(keys, indexKeys.Contains);
+            // kein Wert nennt die Datenbank oder einen Pfad im Ordner des Index (der läge neben settings.json)
+            IndexPlace place = IndexPlace.Resolve(dir, new FakeFileSystem(), dir);
+            Assert.Equal(Path.Combine(dir, "Index"), place.Dir);
+            foreach (string v in values)
+            {
+                Assert.DoesNotContain("index.db", v, StringComparison.OrdinalIgnoreCase);
+                Assert.False(FsPath.IsSameOrInside(place.Dir, v, StringComparer.OrdinalIgnoreCase), $"Wert {v} liegt im Ordner des Index");
+            }
         }
 
         [Fact]
