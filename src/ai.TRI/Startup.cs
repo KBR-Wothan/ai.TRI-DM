@@ -98,7 +98,34 @@ namespace Aitri
             Action<Action> post = a => ui.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
-            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest);
+            var indexNotices = new NoticeRelay();
+            SearchHost? search = StartSearch(place, platform, services, indexNotices);
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest)
+            {
+                Search = search,
+                IndexNotices = indexNotices,
+            };
+        }
+
+        /// <summary>
+        /// Leseprozesse für Dokumenttext (höchstens zwei für Indexer und Suche ohne Index zusammen, F40: je ai.TRI-Prozess; der Einzelleser für KI
+        /// und Belegeingang zählt nicht mit) und der Suchindex des Hauptfensters (Konzept 5.2). <see cref="SearchHost.Start(Func{IndexPlace}, IPlatform, ReaderPool, IClock, Func{SearchSettings}, Action{string})"/>
+        /// kehrt sofort zurück – Ort, Sperre und Öffnen laufen im Hintergrund (F10). Ohne Speichern (Selbsttest, schreibgeschützter
+        /// Einstellungsort) gibt es keinen Index; der Infobereich-Prozess (<c>--tray</c>) kommt hier nie vorbei. Die Einstellungen der Suche
+        /// werden je Durchgang frisch geholt (das Einstellungsfenster ersetzt sie, F9).
+        /// </summary>
+        static SearchHost? StartSearch(SettingsPlace place, IPlatform platform, AppServices services, NoticeRelay notices)
+        {
+            string program = IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory);
+            services.Readers = new ReaderPool(low => new DocReaderSession(platform.Processes, platform.Fs, program) { LowPriority = low });
+            if (!place.CanSave) return null;
+            string settingsDir = place.Dir;
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(local)) local = settingsDir;
+            SearchHost search = SearchHost.Start(() => IndexPlace.Resolve(settingsDir, platform.Fs, local), platform, services.Readers, SystemClock.Instance,
+                () => services.Settings.Search ?? new SearchSettings(), notices.Post);
+            services.IndexControl = search;
+            return search;
         }
 
         /// <summary>

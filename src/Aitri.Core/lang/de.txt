@@ -1906,3 +1906,20 @@
 1953	Der beschädigte Suchindex liegt jetzt unter {0}, ein neuer ließ sich aber nicht anlegen: {1}
 1954	Der beschädigte Suchindex {0} ließ sich nicht beiseitelegen, und diese Dateien ließen sich nicht zurückbenennen: {1}
 1955	Der beschädigte Suchindex {0} ließ sich nicht umbenennen: {1}
+1956	Klicken setzt den Aufbau des Index fort.
+1957	Klicken hält den Aufbau des Index an.
+1958	Index: {0}
+1959	Index: {0} von {1}
+1960	Index angehalten
+1961	Suche
+1962	Index jetzt aktualisieren
+1963	index suchindex aktualisieren neu einlesen
+1964	Index anhalten oder fortsetzen
+1965	index suchindex anhalten pause fortsetzen weiter
+1966	In diesem Fenster gibt es keinen Suchindex.
+1967	Der Suchindex wird gerade geöffnet.
+1968	Der Index wird aktualisiert.
+1969	Dokumenttext lässt sich gerade nicht lesen: {0}
+1970	Der Suchindex steht nicht zur Verfügung: {0}
+1971	Der Suchindex lässt sich in {0} nicht anlegen: {1}
+1972	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}

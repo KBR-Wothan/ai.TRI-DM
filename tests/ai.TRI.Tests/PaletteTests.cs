@@ -158,6 +158,9 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             string a = env.Folder("a", "eins.txt");
             var (w, rt) = Open(env, a, a);
+            // der Suchindex öffnet sich im Hintergrund; seine Befehle (index.update, index.pause) gibt es erst danach – sonst zählten Palette
+            // und Prüfung unterschiedlich viele verfügbare Befehle
+            Pump.Until(() => rt.Services.IndexControl is not { Ready: false });
 
             Press(w, Key.F6, PhysicalKey.F6, RawInputModifiers.Control);   // nach Größe sortieren
             Pump.Until(() => rt.Commands.Recent.FirstOrDefault() == "view.sortSize");

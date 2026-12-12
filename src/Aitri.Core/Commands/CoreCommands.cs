@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -17,6 +19,7 @@ namespace Aitri
         const string SelCat = "Markierung";
         const string CmdLineCat = "Befehlszeile";
         const string AppCat = "Programm";
+        const string SearchCat = "Suche";
 
         static readonly string[] FavoriteNames =
             { "Favorit 1", "Favorit 2", "Favorit 3", "Favorit 4", "Favorit 5", "Favorit 6", "Favorit 7", "Favorit 8", "Favorit 9" };
@@ -32,6 +35,7 @@ namespace Aitri
             RegisterSelection(r);
             RegisterCommandLine(r);
             RegisterApp(r);
+            RegisterIndex(r);
         }
 
         // ---- Navigation ----
@@ -282,6 +286,47 @@ namespace Aitri
             Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync(), keywords: "über version lizenz hilfe");
             // wie ein Rechtsklick auf die Cursorzeile (Kontextmenü-Taste, Umschalt+F10; Mac: eigene Taste)
             Add(r, "app.contextMenu", "Rechtsklickmenü", AppCat, Always, c => c.Ui.ShowContextMenuAsync(), inPalette: false);
+        }
+
+        // ---- Suchindex ----
+
+        static void RegisterIndex(CommandRegistry r)
+        {
+            // nur das Fenster mit der Schreibsperre pflegt den Index (Konzept 5.2); die übrigen nennen den Grund
+            Add(r, @"index.update", "Index jetzt aktualisieren", SearchCat, c => IndexWriter(c) != null, UpdateIndexAsync,
+                keywords: "index suchindex aktualisieren neu einlesen", whyNot: IndexWhyNot);
+            Add(r, @"index.pause", "Index anhalten oder fortsetzen", SearchCat, c => IndexWriter(c) != null, ToggleIndexPause,
+                keywords: "index suchindex anhalten pause fortsetzen weiter", whyNot: IndexWhyNot);
+        }
+
+        /// <summary>Der Suchindex dieses Fensters, wenn es ihn pflegt; sonst null.</summary>
+        static IIndexControl? IndexWriter(CommandContext c) => c.Services.IndexControl is { Ready: true, IsWriter: true } x ? x : null;
+
+        static string? IndexWhyNot(CommandContext c) => c.Services.IndexControl switch
+        {
+            null => L.T("In diesem Fenster gibt es keinen Suchindex."),
+            { Ready: false } => L.T("Der Suchindex wird gerade geöffnet."),
+            _ => L.T("Der Index wird von einem anderen ai.TRI-Fenster gepflegt."),
+        };
+
+        /// <summary>„Index jetzt aktualisieren“: Abgleich aller Suchorte im Hintergrund; den Stand zeigt die Statuszeile.</summary>
+        static Task UpdateIndexAsync(CommandContext c)
+        {
+            IIndexControl index = IndexWriter(c)!;
+            c.Ui.Notify(L.T("Der Index wird aktualisiert."));
+            Task run = index.UpdateNowAsync();
+            run.ContinueWith(t => Trace.TraceError(@"index.update: " + t.Exception?.GetBaseException()), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Hält das Lesen von Dokumenttext an bzw. setzt es fort (wie ein Klick auf den Stand in der Statuszeile).</summary>
+        static Task ToggleIndexPause(CommandContext c)
+        {
+            IIndexControl index = IndexWriter(c)!;
+            if (index.Progress.Paused) index.Resume();
+            else index.Pause();
+            return Task.CompletedTask;
         }
 
         // ---- Hilfen ----

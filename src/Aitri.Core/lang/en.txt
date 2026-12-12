@@ -1561,3 +1561,20 @@
 1953	The damaged search index is now at {0}, but a new one could not be created: {1}
 1954	The damaged search index {0} could not be moved aside, and these files could not be renamed back: {1}
 1955	The damaged search index {0} could not be renamed: {1}
+1956	Click to resume building the index.
+1957	Click to pause building the index.
+1958	Index: {0}
+1959	Index: {0} of {1}
+1960	Index paused
+1961	Search
+1962	Update index now
+1963	index search index update refresh reread
+1964	Pause or resume index
+1965	index search index pause resume continue
+1966	This window has no search index.
+1967	The search index is being opened.
+1968	The index is being updated.
+1969	Document text cannot be read right now: {0}
+1970	The search index is not available: {0}
+1971	The search index cannot be created in {0}: {1}
+1972	The search index cannot be read right now – searching without the index: {0}
