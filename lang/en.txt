@@ -1454,3 +1454,6 @@
 2153	There is no encrypted backup at the destination.
 2154	The backup at the destination is locked: another run is still working there, or a run was cancelled.
 2155	Some files could not be backed up.
+2156	restic could not be started ({0}): {1}
+2157	restic could not be attached to the child process management and was ended.
+2158	Encryption (restic) could not be started.

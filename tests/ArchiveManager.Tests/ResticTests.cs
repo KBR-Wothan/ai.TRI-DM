@@ -239,6 +239,42 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void Run_ResticMissing_ReturnsNotStarted_NoException()
+        {
+            string missing = Path.Combine(dir.Path, "gibt es nicht", "restic.exe");
+            BackupPaths.ResticOverride = missing;
+            var r = Restic.For(Local(), Pw);
+            var res = r.Run(A("init"), new Progress());
+            Assert.Equal(-2, res.ExitCode);
+            Assert.Equal(ResticProblem.NotStarted, ResticErrors.Classify(res));
+            Assert.Single(res.Errors);
+            Assert.Contains(missing, res.Errors[0]);
+            Assert.DoesNotContain("heim", res.Errors[0]);
+            Assert.False(Directory.Exists(Path.Combine(dir.Path, "repo")));
+        }
+
+        [Fact]
+        public void Run_BindToJobFails_RunDoesNotProceed()
+        {
+            var r = Restic.For(Local(), Pw);
+            int pid = 0;
+            r.BindToJob = p => { pid = p.Id; return false; };
+            var res = r.Run(A("init"), new Progress());
+            Assert.Equal(-2, res.ExitCode);
+            Assert.Equal(ResticProblem.NotStarted, ResticErrors.Classify(res));
+            Assert.Single(res.Errors);
+            Assert.NotEqual(0, pid);
+            try { using var alive = Process.GetProcessById(pid); Assert.True(alive.HasExited, "restic lief nach dem gescheiterten Binden weiter"); }
+            catch (ArgumentException) { }   // Prozess nicht mehr vorhanden
+        }
+
+        [Fact]
+        public void For_NullTarget_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => Restic.For(null, Pw));
+        }
+
+        [Fact]
         public void Run_AfterRun_CanReplaceResult()
         {
             var r = Restic.For(Local(), Pw);
@@ -252,6 +288,7 @@ namespace ToxArchiv.Tests
         [InlineData(11, ResticProblem.Locked)]
         [InlineData(3, ResticProblem.Incomplete)]
         [InlineData(-1, ResticProblem.Cancelled)]
+        [InlineData(-2, ResticProblem.NotStarted)]
         [InlineData(0, ResticProblem.None)]
         [InlineData(1, ResticProblem.None)]
         public void Classify_ExitCodes(int code, ResticProblem expected)

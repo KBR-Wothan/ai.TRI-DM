@@ -9,14 +9,16 @@ using System.Text.RegularExpressions;
 
 namespace ToxArchiv
 {
-    /// <summary>Ergebnis eines restic-Aufrufs. ExitCode -1: abgebrochen.</summary>
+    /// <summary>Ergebnis eines restic-Aufrufs. ExitCode -1: abgebrochen; -2: gar nicht gestartet (restic.exe fehlt oder lässt sich
+    /// nicht starten, oder der Prozess ließ sich nicht an ChildJob.Tree binden) – dann steht der Grund in Errors.</summary>
     public sealed class ResticResult
     {
         public int ExitCode;
         /// <summary>Alles, was restic auf der Standardausgabe schreibt und was nicht Fortschritt, Fehler oder Zusammenfassung des
         /// Sicherns ist (z. B. die Ausgabe von "cat config" oder "snapshots --json"), Zeile für Zeile.</summary>
         public string StdOut = "";
-        /// <summary>Fehlermeldungen (bei Rückgabewert ungleich 0), Namen von Remotes durch den Kontonamen ersetzt.</summary>
+        /// <summary>Fehlermeldungen, Namen von Remotes durch den Kontonamen ersetzt: JSON-Fehler von restic immer; Klartext von
+        /// Standardfehler und die Meldung "exit_error" nur bei Rückgabewert ungleich 0; bei -2 der Grund des Nichtstartens.</summary>
         public List<string> Errors = new List<string>();
         /// <summary>Pfade der Dateien, die restic nicht lesen konnte (Rückgabewert 3).</summary>
         public List<string> FailedPaths = new List<string>();
@@ -40,21 +42,26 @@ namespace ToxArchiv
         /// <summary>Zusätzliche Umgebungsvariablen nur für den Kindprozess; sie gelten zuletzt und dürfen alles überschreiben.</summary>
         public readonly Dictionary<string, string> ExtraEnv = new Dictionary<string, string>();
 
-        /// <summary>Für Tests: je Aufruf eine Zeile, die Argumente des Aufrufers mit Leerzeichen verbunden.</summary>
+        /// <summary>Für Tests: je Aufruf eine Zeile, die Argumente des Aufrufers mit Leerzeichen verbunden – auch für einen Aufruf,
+        /// der nicht gestartet werden konnte (ExitCode -2).</summary>
         public readonly List<string> CallLog = new List<string>();
 
         /// <summary>Nur für Tests: wird auf das Ergebnis jedes Aufrufs angewendet und darf es ersetzen.</summary>
         internal Func<ResticResult, ResticResult> AfterRun;
+
+        /// <summary>Nur für Tests: bindet den gestarteten Prozess an das Job-Objekt (false: gescheitert). Vorgabe: ChildJob.Tree.</summary>
+        internal Func<Process, bool> BindToJob = p => ChildJob.Tree.Add(p);
 
         /// <summary>Bildwiederholrate der Statuszeilen; ohne sie meldet restic ohne Terminal keinen Fortschritt.</summary>
         const string ProgressFps = "2";
 
         Restic(BackupTarget t, string password)
         {
+            if (t == null) throw new ArgumentNullException("t");
             exe = BackupPaths.Restic;
             target = t;
             this.password = password;
-            if (t != null && t.IsCloud)
+            if (t.IsCloud)
             {
                 rcloneProgram = BackupPaths.Rclone;
                 rcloneConfig = RcloneConfig.FilePath;
@@ -129,9 +136,26 @@ namespace ToxArchiv
 
             using (var proc = new Process { StartInfo = psi })
             {
-                proc.Start();
-                // Endet das Programm hart, beendet Windows restic und das von ihm gestartete rclone mit
-                ChildJob.Tree.Add(proc);
+                try { proc.Start(); }
+                catch (Exception ex)
+                {
+                    // restic.exe fehlt oder lässt sich nicht starten: kein Ausnahmefall für den Aufrufer
+                    res.ExitCode = -2;
+                    res.Errors.Add(L.F("restic konnte nicht gestartet werden ({0}): {1}", exe, ex.Message));
+                    return res;
+                }
+                // Endet das Programm hart, beendet Windows restic und das von ihm gestartete rclone mit. Zwischen Process.Start und
+                // der Zuordnung liegt ein kurzes Fenster; ein in dieser Zeit gestarteter Prozess gehörte nicht zum Job-Objekt.
+                // restic startet rclone aber erst, nachdem es seine Optionen gelesen und das Repository geöffnet hat (Millisekunden
+                // später); die Zuordnung ist bis dahin längst erfolgt. Misslingt sie, darf der Lauf nicht weitergehen: sonst ließe
+                // sich restic nach hartem Ende des Programms nicht mehr mit beenden und schriebe weiter ins Ziel.
+                if (!BindToJob(proc) && OperatingSystem.IsWindows() && !proc.HasExited)
+                {
+                    try { proc.Kill(true); proc.WaitForExit(5000); } catch (Exception) { }
+                    res.ExitCode = -2;
+                    res.Errors.Add(L.T("restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet."));
+                    return res;
+                }
                 try
                 {
                     if (stdin != null)

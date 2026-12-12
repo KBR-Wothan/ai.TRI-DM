@@ -2003,3 +2003,6 @@
 2153	Am Ziel gibt es keine verschlüsselte Sicherung.
 2154	Die Sicherung am Ziel ist gesperrt: Dort arbeitet noch ein anderer Lauf, oder ein Lauf wurde abgebrochen.
 2155	Einige Dateien konnten nicht gesichert werden.
+2156	restic konnte nicht gestartet werden ({0}): {1}
+2157	restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet.
+2158	Die Verschlüsselung (restic) konnte nicht gestartet werden.
