@@ -1979,3 +1979,27 @@
 2127	Lese den Stand am Ziel …
 2128	Der Quellordner „{0}“ kann nicht gesichert werden: Ein Ordnername in seinem Pfad endet mit einem Leerzeichen oder Punkt. Bitte diesen Ordner umbenennen oder den Ordner darüber als Quelle wählen.
 2131	Cloud-Konto
+2132	restic.exe
+2133	restic-cache
+2134	rclone:
+2135	--json
+2136	--cache-dir
+2137	RESTIC_
+2138	RESTIC_PASSWORD
+2139	RESTIC_PROGRESS_FPS
+2140	\"rclone.program=\"\"
+2141	message_type
+2142	bytes_done
+2143	total_bytes
+2144	files_done
+2145	verbose_status
+2146	message
+2147	item
+2148	summary
+2149	data_added
+2150	snapshot_id
+2151	exit_error
+2152	Das Kennwort passt nicht zur Sicherung am Ziel.
+2153	Am Ziel gibt es keine verschlüsselte Sicherung.
+2154	Die Sicherung am Ziel ist gesperrt: Dort arbeitet noch ein anderer Lauf, oder ein Lauf wurde abgebrochen.
+2155	Einige Dateien konnten nicht gesichert werden.

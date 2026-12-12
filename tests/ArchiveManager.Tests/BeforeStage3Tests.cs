@@ -74,6 +74,56 @@ namespace ToxArchiv.Tests
             }
         }
 
+        // cmd wartet auf eine Eingabe, wird an das Job-Objekt gebunden und startet erst dann ping (ein Enkel des Tests).
+        // grandchildBound: ob der Enkel zum Job gehört. Danach wird das Job-Objekt geschlossen; liefert, ob der Enkel noch lebt.
+        static bool GrandchildSurvivesClosingJob(bool includeChildren, out bool grandchildBound)
+        {
+            var before = new HashSet<int>(Process.GetProcessesByName("ping").Select(x => x.Id));
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c set /p x= & ping -n 60 127.0.0.1")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true };
+            using (var cmd = Process.Start(psi))
+            {
+                var job = new ChildJob(includeChildren);
+                Process ping = null;
+                try
+                {
+                    Assert.True(job.Add(cmd));
+                    cmd.StandardInput.WriteLine("weiter");
+                    cmd.StandardInput.Flush();
+                    var until = DateTime.UtcNow.AddSeconds(15);
+                    while (ping == null && DateTime.UtcNow < until)
+                    {
+                        ping = Process.GetProcessesByName("ping").FirstOrDefault(x => !before.Contains(x.Id));
+                        if (ping == null) System.Threading.Thread.Sleep(50);
+                    }
+                    Assert.NotNull(ping);
+                    grandchildBound = job.Contains(ping);
+                }
+                finally { job.Dispose(); }
+                using (ping)
+                {
+                    Assert.True(cmd.WaitForExit(10000), "der gebundene Prozess lief nach dem Schließen des Job-Objekts weiter");
+                    bool survives = !ping.WaitForExit(includeChildren ? 10000 : 700);
+                    if (survives) { try { ping.Kill(); } catch (Exception) { } }
+                    return survives;
+                }
+            }
+        }
+
+        [Fact]
+        public void ChildJob_Tree_KillsGrandchild()
+        {
+            Assert.False(GrandchildSurvivesClosingJob(true, out bool bound), "der Enkel lief nach dem Schließen des Job-Objekts weiter");
+            Assert.True(bound, "der Enkel gehört nicht zum Job-Objekt");
+        }
+
+        [Fact]
+        public void ChildJob_WithoutTree_GrandchildSurvives()
+        {
+            Assert.True(GrandchildSurvivesClosingJob(false, out bool bound), "der Enkel wurde mit beendet");
+            Assert.False(bound);
+        }
+
         [Fact]
         public void Rclone_RunningProcess_IsBoundToSharedJob()
         {
