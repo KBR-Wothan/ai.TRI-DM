@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace ToxArchiv.Tests
+{
+    /// <summary>ResticRepo: Erkennen, Anlegen, Öffnen, Marken, Schlüssel, Sperren und die Bindung eines Ziels an sein Repository,
+    /// gegen das echte tools\restic.exe mit einem lokalen Ziel.</summary>
+    [Collection("BackupPaths")]
+    public class ResticRepoTests : IDisposable
+    {
+        const string Pw = "geüheim \"$x\" %PATH%";
+        const string NewPw = "nüu \"$%PATH%\" y";
+
+        readonly TestDir dir = new TestDir();
+
+        public ResticRepoTests()
+        {
+            BackupPaths.DataDirOverride = Path.Combine(dir.Path, "daten");
+            BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+            BackupPaths.ResticOverride = Path.Combine(TestEnv.RepoRoot, "tools", "restic.exe");
+            BackupPaths.ResticCacheOverride = Path.Combine(dir.Path, "cache");
+        }
+
+        public void Dispose()
+        {
+            ResticRepo.OwnHost = null;
+            ResticRepo.Created = null;
+            BackupPaths.DataDirOverride = TestData.Default;
+            BackupPaths.RcloneOverride = null;
+            BackupPaths.ResticOverride = null;
+            BackupPaths.ResticCacheOverride = null;
+            dir.Dispose();
+        }
+
+        string RepoPath { get { return Path.Combine(dir.Path, "repo"); } }
+
+        BackupTarget Local(string name = "repo")
+        {
+            return new BackupTarget { Name = "Lokal", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, name) };
+        }
+
+        RepoPlace Probe(BackupTarget t, out string message)
+        {
+            return ResticRepo.Probe(t, new Progress(), out message);
+        }
+
+        string WriteList(params string[] files)
+        {
+            string path = Path.Combine(dir.Path, "liste-" + Guid.NewGuid().ToString("N") + ".bin");
+            File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(string.Concat(files.Select(f => f + "\0"))));
+            return path;
+        }
+
+        // ein Stand mit der Marke, über denselben Weg wie später der Lauf
+        void Backup(BackupTarget t, string tag, string file)
+        {
+            var r = Restic.For(t, Pw).Run(new[] { "backup", "--files-from-raw", WriteList(file), "--tag", tag }, new Progress());
+            Assert.True(r.ExitCode == 0, "Rückgabewert " + r.ExitCode + ": " + string.Join(" | ", r.Errors));
+        }
+
+        // ---------- Probe ----------
+
+        [Fact]
+        public void Probe_EmptyFolder_Empty()
+        {
+            Directory.CreateDirectory(RepoPath);
+            Assert.Equal(RepoPlace.Empty, Probe(Local(), out string msg));
+            Assert.Equal("", msg);
+        }
+
+        [Fact]
+        public void Probe_AfterInit_Repository()
+        {
+            Directory.CreateDirectory(RepoPath);
+            ResticRepo.Init(Local(), Pw, new Progress());
+            Assert.Equal(RepoPlace.Repository, Probe(Local(), out string msg));
+            Assert.Equal("", msg);
+        }
+
+        [Fact]
+        public void Probe_TimeTravelFolder_Foreign()
+        {
+            dir.Make(@"repo\aktuell\Quelle\a.txt", "a");
+            Directory.CreateDirectory(Path.Combine(RepoPath, "versionen"));
+            dir.Make(@"repo\_archivemanager\job.txt", "x");
+            Assert.Equal(RepoPlace.Foreign, Probe(Local(), out string msg));
+            Assert.NotEqual("", msg);
+        }
+
+        [Fact]
+        public void Probe_MirrorMarker_Foreign()
+        {
+            dir.Make(@"repo\_ArchiveManager-Spiegel.txt", "x");
+            Assert.Equal(RepoPlace.Foreign, Probe(Local(), out string msg));
+            Assert.NotEqual("", msg);
+        }
+
+        [Fact]
+        public void Probe_FolderWithOneForeignFile_Foreign()
+        {
+            dir.Make(@"repo\urlaub.jpg", "x");
+            Assert.Equal(RepoPlace.Foreign, Probe(Local(), out string msg));
+            Assert.NotEqual("", msg);
+        }
+
+        [Fact]
+        public void Probe_MissingFolder_Unreachable()
+        {
+            Assert.Equal(RepoPlace.Unreachable, Probe(Local("gibt-es-nicht"), out string msg));
+            Assert.NotEqual("", msg);
+        }
+
+        // ---------- Init und Open ----------
+
+        [Fact]
+        public void Init_ReturnsId_OpenReturnsSameId()
+        {
+            string id = ResticRepo.Init(Local(), Pw, new Progress());
+            Assert.Equal(64, id.Length);
+            Assert.Equal(id, ResticRepo.Open(Local(), Pw, new Progress()));
+        }
+
+        [Fact]
+        public void Open_WrongPassword_ThrowsWrongPassword()
+        {
+            ResticRepo.Init(Local(), Pw, new Progress());
+            var ex = Assert.Throws<ResticException>(() => ResticRepo.Open(Local(), "falsch", new Progress()));
+            Assert.Equal(ResticProblem.WrongPassword, ex.Problem);
+            Assert.Equal(ResticErrors.Text(ResticProblem.WrongPassword), ex.Message);
+        }
+
+        [Fact]
+        public void Open_NoRepo_ThrowsNoRepository()
+        {
+            var ex = Assert.Throws<ResticException>(() => ResticRepo.Open(Local("gibt-es-nicht"), Pw, new Progress()));
+            Assert.Equal(ResticProblem.NoRepository, ex.Problem);
+        }
+
+        // ---------- Marken und Stände ----------
+
+        [Fact]
+        public void Tags_TwoJobsInOneRepo_ReturnsBoth()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            string f = dir.Make(@"q\a.txt", "a");
+            Backup(t, "csam-bbbb2222", f);
+            Backup(t, "csam-aaaa1111", f);
+            Backup(t, "csam-aaaa1111", f);
+            Backup(t, "fremd", f);
+            Assert.Equal(new[] { "csam-aaaa1111", "csam-bbbb2222" }, ResticRepo.Tags(t, Pw, new Progress()));
+        }
+
+        [Fact]
+        public void Info_CountsOnlyOwnTag()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            string f = dir.Make(@"q\a.txt", "a");
+            Backup(t, "csam-aaaa1111", f);
+            dir.Make(@"q\a.txt", "geändert");
+            Backup(t, "csam-aaaa1111", f);
+            Backup(t, "csam-bbbb2222", f);
+            var own = ResticRepo.Info(t, Pw, "csam-aaaa1111", new Progress());
+            Assert.Equal(2, own.Snapshots);
+            Assert.NotNull(own.Last);
+            Assert.True(Math.Abs((DateTime.Now - own.Last.Value).TotalMinutes) < 5);
+            var none = ResticRepo.Info(t, Pw, "csam-gibtesnicht", new Progress());
+            Assert.Equal(0, none.Snapshots);
+            Assert.Null(none.Last);
+        }
+
+        // ---------- Schlüssel ----------
+
+        [Fact]
+        public void AddKey_ThenOpenWithNew_Works_OldStillWorks()
+        {
+            var t = Local();
+            string id = ResticRepo.Init(t, Pw, new Progress());
+            string keyId = ResticRepo.AddKey(t, Pw, NewPw, new Progress());
+            Assert.False(string.IsNullOrEmpty(keyId));
+            Assert.NotEqual(keyId, ResticRepo.CurrentKey(t, Pw, new Progress()));
+            Assert.Equal(keyId, ResticRepo.CurrentKey(t, NewPw, new Progress()));
+            Assert.Equal(id, ResticRepo.Open(t, NewPw, new Progress()));
+            Assert.Equal(id, ResticRepo.Open(t, Pw, new Progress()));
+        }
+
+        [Fact]
+        public void RemoveKey_OldNoLongerOpens()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            string oldKey = ResticRepo.CurrentKey(t, Pw, new Progress());
+            ResticRepo.AddKey(t, Pw, NewPw, new Progress());
+            // der Schlüssel in Benutzung lässt sich nicht entfernen: mit dem neuen Kennwort den alten
+            ResticRepo.RemoveKey(t, NewPw, oldKey, new Progress());
+            var ex = Assert.Throws<ResticException>(() => ResticRepo.Open(t, Pw, new Progress()));
+            Assert.Equal(ResticProblem.WrongPassword, ex.Problem);
+            Assert.NotEqual("", ResticRepo.Open(t, NewPw, new Progress()));
+        }
+
+        [Fact]
+        public void AddKey_NewPasswordNotInCallLog()
+        {
+            var seen = new List<Restic>();
+            var results = new List<ResticResult>();
+            ResticRepo.Created = r =>
+            {
+                seen.Add(r);
+                r.AfterRun = res => { lock (results) results.Add(res); return res; };
+            };
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            ResticRepo.AddKey(t, Pw, NewPw, new Progress());
+            Assert.NotEmpty(seen);
+            foreach (var r in seen)
+                foreach (string line in r.CallLog)
+                {
+                    Assert.DoesNotContain("PATH", line);
+                    Assert.DoesNotContain("nüu", line);
+                }
+            foreach (var res in results)
+            {
+                Assert.DoesNotContain("nüu", string.Join(" ", res.Args));
+                Assert.DoesNotContain("nüu", res.StdOut);
+                Assert.DoesNotContain(res.Errors, e => e.Contains("nüu"));
+            }
+        }
+
+        // ---------- Sperren ----------
+
+        // Startet einen langsamen Lauf (Begrenzung) und wartet auf seine Sperre
+        string StartBackupHoldingLock(BackupTarget t, out Task<ResticResult> run, out Progress p)
+        {
+            string big = Path.Combine(dir.Path, "q", "gross.bin");
+            Directory.CreateDirectory(Path.GetDirectoryName(big));
+            var buf = new byte[1024 * 1024];
+            new Random(11).NextBytes(buf);
+            using (var fs = File.Create(big)) for (int i = 0; i < 20; i++) fs.Write(buf, 0, buf.Length);
+            string locks = Path.Combine(t.Path, "locks");
+            var prog = new Progress();
+            p = prog;
+            run = Task.Run(() => Restic.For(t, Pw).Run(new[] { "backup", "--files-from-raw", WriteList(big), "--limit-upload", "50" }, prog));
+            Assert.True(ResticProbeTests.Wait(() => Directory.Exists(locks) && Directory.GetFiles(locks).Length == 1, 30000), "Sperre wurde nicht angelegt");
+            return locks;
+        }
+
+        // Beendet den Lauf hart (Abbruch: Kill des Prozessbaums); die Sperre bleibt liegen
+        static void Kill(Task<ResticResult> run, Progress p, string locks)
+        {
+            p.Cancel = true;
+            Assert.True(run.Wait(30000));
+            Assert.Equal(-1, run.Result.ExitCode);
+            Assert.Single(Directory.GetFiles(locks));
+        }
+
+        static void Stop(Task<ResticResult> run) { run.Wait(30000); }
+
+        string KillBackupHoldingLock(BackupTarget t)
+        {
+            string locks = StartBackupHoldingLock(t, out var run, out var p);
+            Kill(run, p, locks);
+            return locks;
+        }
+
+        [Fact]
+        public void Unlock_OwnStaleLockAfterKilledBackup_Removed()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            string locks = KillBackupHoldingLock(t);
+
+            ResticRepo.Unlock(t, Pw, new Progress());
+            Assert.Empty(Directory.GetFiles(locks));
+
+            // und ein folgender Lauf klappt
+            string f = dir.Make(@"q\klein.txt", "x");
+            Backup(t, "csam-aaaa1111", f);
+        }
+
+        [Fact]
+        public void Unlock_OwnHostFreshLock_RemovedWithRemoveAll()
+        {
+            // Vertrag: Wer Unlock aufruft, hält die Sperre des Programms; eine frische Sperre dieses Rechners stammt dann nicht von
+            // einem laufenden Lauf von uns und wird ohne Wartezeit entfernt (das gewöhnliche unlock ließe die eines lebenden
+            // Prozesses liegen). Hier hält ein Lauf sie noch; er wird danach beendet.
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            string locks = StartBackupHoldingLock(t, out var run, out var p);
+            try
+            {
+                ResticRepo.Unlock(t, Pw, new Progress());
+                Assert.Empty(Directory.GetFiles(locks));
+            }
+            finally
+            {
+                p.Cancel = true;
+                Stop(run);
+            }
+        }
+
+        [Fact]
+        public void Unlock_NoLocks_NothingHappens()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            ResticRepo.Unlock(t, Pw, new Progress());
+            string f = dir.Make(@"q\klein.txt", "x");
+            Backup(t, "csam-aaaa1111", f);
+        }
+
+        [Fact]
+        public void Unlock_ForeignHostLock_Kept()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            // Ein Lauf hält gerade seine Sperre. Für dieses Programm gilt ein anderer Rechnername als der, den restic in die
+            // Sperre geschrieben hat: sie gehört dann einem fremden Rechner. Nur das gewöhnliche unlock läuft, und das lässt
+            // die Sperre eines lebenden, frischen Laufs liegen ("--remove-all" hätte sie gelöscht).
+            string locks = StartBackupHoldingLock(t, out var run, out var p);
+            try
+            {
+                ResticRepo.OwnHost = "ein-anderer-rechner";
+                ResticRepo.Unlock(t, Pw, new Progress());
+                Assert.Single(Directory.GetFiles(locks));
+            }
+            finally
+            {
+                p.Cancel = true;
+                Stop(run);
+            }
+        }
+
+        // ---------- Bindung ----------
+
+        [Fact]
+        public void Binding_WriteRead_RoundTrip()
+        {
+            ResticRepo.WriteBinding("j1", "z1", new RepoBinding { RepoId = new string('a', 64), Tag = "csam-j0" });
+            var b = ResticRepo.ReadBinding("j1", "z1");
+            Assert.NotNull(b);
+            Assert.Equal(new string('a', 64), b.RepoId);
+            Assert.Equal("csam-j0", b.Tag);
+            // ersetzt, keine Zwischendatei bleibt
+            ResticRepo.WriteBinding("j1", "z1", new RepoBinding { RepoId = "b", Tag = "csam-j1" });
+            Assert.Equal("csam-j1", ResticRepo.ReadBinding("j1", "z1").Tag);
+            Assert.Empty(Directory.GetFiles(BackupPaths.TargetState("j1", "z1"), "*.tmp"));
+            // je Ziel getrennt
+            Assert.Null(ResticRepo.ReadBinding("j1", "z2"));
+        }
+
+        [Fact]
+        public void ReadBinding_Missing_Null()
+        {
+            Assert.Null(ResticRepo.ReadBinding("gibt", "es-nicht"));
+        }
+
+        [Fact]
+        public void DefaultTag_IsCsamPlusJobId()
+        {
+            Assert.Equal("csam-ab12", ResticRepo.DefaultTag(new BackupJob { Id = "ab12" }));
+        }
+
+        [Fact]
+        public void ApplyPending_WritesBinding_ClearsFields()
+        {
+            var job = new BackupJob { Id = "j1" };
+            job.Targets.Add(new BackupTarget { Id = "z1", PendingRepoId = "rid1", PendingTag = "csam-fremd" });
+            job.Targets.Add(new BackupTarget { Id = "z2", PendingRepoId = "rid2" });                  // ohne Marke: die des Auftrags
+            job.Targets.Add(new BackupTarget { Id = "z3", PendingTag = "csam-ohne-kennung" });        // Marke ohne Kennung: ignoriert
+            job.Targets.Add(new BackupTarget { Id = "z4" });
+            JobSecret.ApplyPending(job);
+            Assert.Equal("rid1", ResticRepo.ReadBinding("j1", "z1").RepoId);
+            Assert.Equal("csam-fremd", ResticRepo.ReadBinding("j1", "z1").Tag);
+            Assert.Equal("rid2", ResticRepo.ReadBinding("j1", "z2").RepoId);
+            Assert.Equal("csam-j1", ResticRepo.ReadBinding("j1", "z2").Tag);
+            Assert.Null(ResticRepo.ReadBinding("j1", "z3"));
+            Assert.Null(ResticRepo.ReadBinding("j1", "z4"));
+            Assert.All(job.Targets.Take(2), t => { Assert.Null(t.PendingRepoId); Assert.Null(t.PendingTag); });
+            // nochmals: nichts mehr zu tun, Bindung unverändert
+            JobSecret.ApplyPending(job);
+            Assert.Equal("rid1", ResticRepo.ReadBinding("j1", "z1").RepoId);
+        }
+    }
+}

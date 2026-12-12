@@ -2020,3 +2020,31 @@
 2170	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
 2171	Das Kennwort darf keine Steuerzeichen enthalten.
 2172	Kein Vergleich für StoreMode 
+2173	csam-
+2174	keys
+2175	Im Zielordner liegt schon eine Sicherung ohne Verschlüsselung. Bitte einen leeren Ordner wählen.
+2176	Der Zielordner ist nicht leer und enthält keine verschlüsselte Sicherung. Bitte einen leeren Ordner wählen.
+2177	init
+2178	cat
+2179	Die Antwort der Sicherung am Ziel ist nicht lesbar: {0}
+2180	snapshots
+2181	--tag
+2182	tags
+2183	time
+2184	Kennwort leer oder mit Zeilenumbruch
+2185	newPassword
+2186	key
+2187	add
+2188	Der neue Schlüssel wurde nicht gefunden.
+2189	Der Schlüssel der Sicherung wurde nicht gefunden.
+2190	Schlüsselkennung fehlt
+2191	keyId
+2192	list
+2193	current
+2194	locks
+2195	unlock
+2196	--remove-all
+2197	lock
+2198	hostname
+2199	repo.txt
+2200	restic meldet einen Fehler ({0}): {1}

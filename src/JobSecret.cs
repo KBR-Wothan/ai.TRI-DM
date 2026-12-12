@@ -97,14 +97,26 @@ namespace ToxArchiv
             return null;
         }
 
-        /// <summary>Legt beim Speichern des Auftrags ab, was der Assistent vorbereitet hat: das neue Kennwort (danach ist das
-        /// Feld leer). Kennung und Marke je Ziel kommen mit dem Repository-Binden dazu.</summary>
+        /// <summary>Legt beim Speichern des Auftrags ab, was der Assistent vorbereitet hat: das neue Kennwort und je Ziel die
+        /// Repository-Kennung mit ihrer Marke (ohne Marke die des Auftrags); danach sind die Felder leer. Eine Marke ohne
+        /// Kennung bleibt unbeachtet.</summary>
         public static void ApplyPending(BackupJob job)
         {
             if (!string.IsNullOrEmpty(job.PendingPassword))
             {
                 Write(job.Id, job.PendingPassword);
                 job.PendingPassword = null;
+            }
+            foreach (var t in job.Targets)
+            {
+                if (string.IsNullOrEmpty(t.PendingRepoId)) continue;
+                ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding
+                {
+                    RepoId = t.PendingRepoId,
+                    Tag = string.IsNullOrEmpty(t.PendingTag) ? ResticRepo.DefaultTag(job) : t.PendingTag
+                });
+                t.PendingRepoId = null;
+                t.PendingTag = null;
             }
         }
     }

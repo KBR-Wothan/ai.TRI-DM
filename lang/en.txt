@@ -1463,3 +1463,9 @@
 2169	The password must be at least {0} characters long.
 2170	The password must not begin or end with a space.
 2171	The password must not contain control characters.
+2175	The target folder already contains an unencrypted backup. Please choose an empty folder.
+2176	The target folder is not empty and does not contain an encrypted backup. Please choose an empty folder.
+2179	The reply from the backup at the target cannot be read: {0}
+2188	The new key was not found.
+2189	The key of the backup was not found.
+2200	restic reports an error ({0}): {1}
