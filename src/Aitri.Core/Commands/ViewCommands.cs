@@ -11,13 +11,15 @@ namespace Aitri
     /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems; kennt der Typ
     /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IShell.IsDangerousType"/>:
     /// <see cref="IsActiveType"/> und was das System dafür hält), die so gestartet würden: dann nur eine Meldung.
-    /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus.
+    /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus. <c>view.flat</c> (Strg+B / Cmd+B): flache Ansicht
+    /// ein/aus (<see cref="ToggleFlatAsync"/>).
     /// Programme starten nicht auf dem UI-Thread (ein Netzlaufwerk kann hängen); startet eins nicht, erscheint eine Fehlermeldung.
     /// Auf einem Ordner öffnet F3 nichts und sagt das.
     /// </summary>
     public static class ViewCommands
     {
         const string FilesCat = "Dateien";
+        const string ViewCat = "Ansicht";
 
         public static void Register(CommandRegistry r)
         {
@@ -28,6 +30,27 @@ namespace Aitri
             r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat, KiDirect: true), _ => true, ToggleQuick);
             // auf einem Ordner: Vorgabetext
             r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync, NoEntry("Bearbeiten"));
+            // flache Ansicht (Konzept 5.4): liest nur, ändert keine Datei – direkt für die KI-Palette
+            r.Add(new CommandDef(@"view.flat", "Flache Ansicht", ViewCat, KiDirect: true, Keywords: "flach alle dateien unterordner rekursiv"),
+                c => Tab(c).List is not { Kind: ListKind.Search }, ToggleFlatAsync,
+                c => Tab(c).List is { Kind: ListKind.Search } ? L.T("Die flache Ansicht gilt für Ordner.") : null);
+        }
+
+        /// <summary>
+        /// <c>view.flat</c> (Strg+B / Cmd+B): auf einem Ordner-Tab alle Dateien darunter als Listen-Tab „Flach: …“ (<see cref="FlatSource"/>,
+        /// Regeln wie der Index: versteckte und Systemordner nach <see cref="SearchSettings.SkipHidden"/>, Links und Junctions nie verfolgt); auf
+        /// einem flachen Listen-Tab zurück in den Ordner, der Cursor auf dem Ordner, der die aktuelle Datei enthält (bzw. auf ihr). Im
+        /// Suchergebnis nicht verfügbar. Das Einlesen läuft im Hintergrund; die Aufgabe endet, wenn die Liste fertig, abgebrochen oder gescheitert
+        /// ist.
+        /// </summary>
+        static Task ToggleFlatAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.List is { Kind: ListKind.Flat }) return tab.LeaveListAsync(CommandSelection.CurrentPath(c));
+            if (tab.IsList) return Task.CompletedTask;
+            // Ausschlüsse der Suchorte gelten nur für den Index: die flache Ansicht zeigt alle Dateien unter dem Ordner
+            var rules = new WalkRules(c.Services.Settings.Search.SkipHidden, Array.Empty<string>());
+            return tab.ShowListAsync(new FlatSource(c.Platform.Fs, tab.Path, rules));
         }
 
         /// <summary>
