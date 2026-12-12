@@ -1880,3 +1880,9 @@
 1927	Nach Ordner sortieren
 1928	ordner pfad fundort speicherort
 1929	Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht.
+1930	Flache Ansicht
+1931	flach alle dateien unterordner rekursiv
+1932	Die flache Ansicht gilt für Ordner.
+1933	Flach: {0}
+1934	Nicht lesbar: {0} – Liste unvollständig
+1935	{0} Ordner nicht lesbar – Liste unvollständig

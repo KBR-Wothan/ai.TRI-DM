@@ -1535,3 +1535,9 @@
 1927	Sort by folder
 1928	folder path location
 1929	Sorting by folder is only available in search results and the flat view.
+1930	Flat view
+1931	flat all files subfolders recursive
+1932	The flat view applies to folders.
+1933	Flat: {0}
+1934	Not readable: {0} – list incomplete
+1935	{0} folders not readable – list incomplete

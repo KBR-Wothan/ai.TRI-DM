@@ -149,6 +149,7 @@ namespace Aitri.Core.Tests
                 ["view.sortSize"] = "Ctrl+F6",
                 ["view.sortCreated"] = "Ctrl+F7",
                 ["view.sortFolder"] = "Ctrl+F8",
+                ["view.flat"] = "Ctrl+B",
                 ["view.columns"] = "",
                 ["sel.toggle"] = "Insert, Space",
                 ["sel.pattern"] = "Add",

@@ -16,7 +16,7 @@ namespace Aitri
     public enum ListKind { Search, Flat }
 
     /// <summary>
-    /// Wohin eine Listenquelle ihre Einträge liefert. Beide Aufrufe kommen aus dem Lauf der Quelle (Hintergrund); wer eine Oberfläche hat,
+    /// Wohin eine Listenquelle ihre Einträge liefert. Alle Aufrufe kommen aus dem Lauf der Quelle (Hintergrund); wer eine Oberfläche hat,
     /// marshalt selbst (<see cref="PanelTab"/>). Eine übergebene Liste gehört danach der Senke: die Quelle verändert sie nicht mehr.
     /// </summary>
     public interface IListSink
@@ -29,6 +29,13 @@ namespace Aitri
         /// auf Einträgen, die es weiter gibt (über den vollen Pfad).
         /// </summary>
         void Replace(IReadOnlyList<ListEntry> all);
+
+        /// <summary>
+        /// Der Lauf geht zu Ende, aber der Liste fehlt etwas, das sich nicht lesen ließ (z. B. ein Ordner der flachen Ansicht): sie gilt danach
+        /// als unvollständig (<see cref="PanelTab.Partial"/>), <paramref name="reason"/> (übersetzt) steht in der Statuszeile
+        /// (<see cref="PanelTab.IncompleteReason"/>). Im Lauf vor dessen Ende aufzurufen; mehrmals: der letzte Grund gilt. Nie still übergehen.
+        /// </summary>
+        void Incomplete(string reason);
     }
 
     /// <summary>

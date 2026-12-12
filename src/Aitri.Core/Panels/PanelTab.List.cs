@@ -29,6 +29,13 @@ namespace Aitri
         /// <summary>Das Einlesen der Liste wurde abgebrochen (Esc): sie ist unvollständig (Teilliste). Gilt bis zum nächsten vollständigen Lauf.</summary>
         public bool Cancelled => _cancelled;
 
+        /// <summary>
+        /// Warum die Liste nach einem zu Ende gelaufenen Lauf trotzdem unvollständig ist – von der Quelle (<see cref="IListSink.Incomplete"/>,
+        /// z. B. „Nicht lesbar: B\C – Liste unvollständig“), für die Statuszeile; dann ist auch <see cref="Partial"/> gesetzt. Null: vollständig,
+        /// abgebrochen (<see cref="Cancelled"/>), gescheitert oder kein Listen-Tab. Gilt bis zum nächsten vollständigen Lauf.
+        /// </summary>
+        public string? IncompleteReason { get; private set; }
+
         /// <summary>Voller Pfad eines Eintrags: in einer Liste sein eigener Ordner, sonst der Ordner des Tabs, dann der Name.</summary>
         public string PathOf(FileItem item) => item.FullPath ?? FsPath.Combine(_path, item.Entry.Name);
 
@@ -61,6 +68,7 @@ namespace Aitri
             }
             _list = source;
             _cancelled = false;
+            IncompleteReason = null;
             if (source.BaseDir is { Length: > 0 } baseDir) _path = FsPath.Normalize(baseDir);
             View.UnmarkAll();
             View.ClearFilters();
@@ -111,6 +119,7 @@ namespace Aitri
             if (_list == null) return;
             _list = null;
             _cancelled = false;
+            IncompleteReason = null;
             _folderPath = null;
             View.SetSort(_folderSort, _folderDescending);
         }
@@ -150,6 +159,8 @@ namespace Aitri
             string? baseDir = source.BaseDir;
             List<ListEntry>? collected = rerun ? new List<ListEntry>() : null;
             string? autoCursor = null;   // Pfad, auf den wir den Cursor selbst gesetzt haben (solange der Nutzer ihn nicht bewegt)
+            // Grund der Quelle, warum die Liste unvollständig bleibt: gesetzt im Lauf (vor dessen Ende), gelesen erst nach dem Ende
+            string? incomplete = null;
 
             var sink = new Sink(
                 chunk => Post(() =>
@@ -180,7 +191,8 @@ namespace Aitri
                     }
                     View.SetListEntries(all, baseDir, _runChanges);
                     Raise();
-                }));
+                }),
+                reason => incomplete = reason);
 
             Exception? failure = null;
             try { await Task.Run(() => source.RunAsync(sink, cts.Token), cts.Token).ConfigureAwait(false); }
@@ -215,7 +227,8 @@ namespace Aitri
                 _runChanges.Clear();   // alles übernommen: ab jetzt gilt das Nachführen allein
                 State = LoadState.Idle;
                 Error = null;
-                Partial = false;
+                IncompleteReason = incomplete;   // z. B. ein Ordner war nicht lesbar: unvollständig, obwohl der Lauf zu Ende ging
+                Partial = incomplete != null;
                 _cancelled = false;
                 Raise();
                 return true;
@@ -223,7 +236,7 @@ namespace Aitri
         }
 
         /// <summary>Gibt die Blöcke der Quelle weiter (leere fallen weg).</summary>
-        sealed class Sink(Action<IReadOnlyList<ListEntry>> add, Action<IReadOnlyList<ListEntry>> replace) : IListSink
+        sealed class Sink(Action<IReadOnlyList<ListEntry>> add, Action<IReadOnlyList<ListEntry>> replace, Action<string> incomplete) : IListSink
         {
             public void Add(IReadOnlyList<ListEntry> chunk)
             {
@@ -231,6 +244,12 @@ namespace Aitri
             }
 
             public void Replace(IReadOnlyList<ListEntry> all) => replace(all);
+
+            public void Incomplete(string reason)
+            {
+                ArgumentException.ThrowIfNullOrEmpty(reason);
+                incomplete(reason);
+            }
         }
     }
 }
