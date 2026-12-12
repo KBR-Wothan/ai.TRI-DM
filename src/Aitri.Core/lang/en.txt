@@ -1579,3 +1579,11 @@
 1971	The search index cannot be created in {0}: {1}
 1972	The search index cannot be read right now – searching without the index: {0}
 1973	The search location {0} is not in the settings.
+1974	No search locations set up – add a search location first
+1975	The index became unavailable during the search – continued without the index, result may be incomplete
+1976	The index for {0} is still being built – result may be incomplete
+1977	The regular expression for the name takes too long – search cancelled
+1978	no reader process
+1979	Document text cannot be read ({0}) – documents not searched without the index
+1980	Search: {0}
+1981	Location not reachable

@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Aitri
+{
+    /// <summary>
+    /// Warum eine Datei bei einer Inhaltssuche nicht durchsucht wurde (Konzept 5.3, „ehrlich über Lücken“): Scan ohne Textebene, verschlüsselt,
+    /// zu groß, Format nicht unterstützt, nicht lesbar, Ort nicht erreichbar, Index noch unvollständig.
+    /// </summary>
+    public enum GapReason { NoTextLayer, Protected, TooLarge, Unsupported, Unreadable, Unreachable, IndexIncomplete }
+
+    /// <summary>
+    /// Was ein Suchlauf über sich selbst sagt: die Lücken je Grund (Pfade; ein Pfad je Grund einmal), dazu Hinweise zum ganzen Lauf
+    /// (<see cref="Problems"/>, übersetzt – z. B. das Leseprogramm ließ sich nicht starten oder der Index fiel mitten im Lauf weg: das Ergebnis gilt
+    /// dann nie als vollständig) und ob der Index benutzt wurde. Aus beliebigen Threads; <see cref="Changed"/> kommt aus dem Thread des Laufs.
+    /// </summary>
+    public sealed class SearchGaps
+    {
+        readonly object _lock = new();
+        readonly Dictionary<GapReason, List<string>> _byReason = [];
+        readonly Dictionary<GapReason, HashSet<string>> _seen = [];
+        readonly List<string> _problems = [];
+        int _count;
+        bool _usedIndex;
+
+        /// <summary>Lücken oder Hinweise haben sich geändert.</summary>
+        public event Action? Changed;
+
+        public void Add(GapReason r, string path)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(path);
+            lock (_lock)
+            {
+                if (!_seen.TryGetValue(r, out HashSet<string>? seen)) _seen[r] = seen = new HashSet<string>(StringComparer.Ordinal);
+                if (!seen.Add(path)) return;
+                if (!_byReason.TryGetValue(r, out List<string>? list)) _byReason[r] = list = [];
+                list.Add(path);
+                _count++;
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>So viele Dateien (bzw. Orte) wurden nicht durchsucht.</summary>
+        public int Count
+        {
+            get { lock (_lock) return _count; }
+        }
+
+        /// <summary>Die Lücken je Grund (eine Kopie).</summary>
+        public IReadOnlyDictionary<GapReason, IReadOnlyList<string>> ByReason
+        {
+            get
+            {
+                lock (_lock) return _byReason.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value.ToArray());
+            }
+        }
+
+        /// <summary>Ein Hinweis zum ganzen Lauf (übersetzt); jeder Text einmal. Mit einem Hinweis gilt das Ergebnis als unvollständig.</summary>
+        public void Problem(string reason)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(reason);
+            lock (_lock)
+            {
+                if (_problems.Contains(reason)) return;
+                _problems.Add(reason);
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>Hinweise zum ganzen Lauf (eine Kopie).</summary>
+        public IReadOnlyList<string> Problems
+        {
+            get { lock (_lock) return _problems.ToArray(); }
+        }
+
+        /// <summary>Der Lauf hat (zumindest für einen Ort) den Index benutzt.</summary>
+        public bool UsedIndex
+        {
+            get { lock (_lock) return _usedIndex; }
+        }
+
+        internal void SetUsedIndex()
+        {
+            lock (_lock) _usedIndex = true;
+        }
+
+        /// <summary>Alles vergessen (vor einem neuen Lauf derselben Suche).</summary>
+        public void Clear()
+        {
+            lock (_lock)
+            {
+                _byReason.Clear();
+                _seen.Clear();
+                _problems.Clear();
+                _count = 0;
+                _usedIndex = false;
+            }
+            Changed?.Invoke();
+        }
+    }
+}

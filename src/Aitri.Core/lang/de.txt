@@ -1924,3 +1924,11 @@
 1971	Der Suchindex lässt sich in {0} nicht anlegen: {1}
 1972	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}
 1973	Der Suchort {0} steht nicht in den Einstellungen.
+1974	Keine Suchorte eingerichtet – zuerst einen Suchort anlegen
+1975	Der Index war während der Suche nicht mehr verfügbar – ohne Index weitergesucht, Ergebnis womöglich unvollständig
+1976	Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig
+1977	Der reguläre Ausdruck für den Namen braucht zu lange – Suche abgebrochen
+1978	kein Leseprozess
+1979	Dokumenttext lässt sich nicht lesen ({0}) – Dokumente ohne Index nicht durchsucht
+1980	Suche: {0}
+1981	Ort nicht erreichbar
