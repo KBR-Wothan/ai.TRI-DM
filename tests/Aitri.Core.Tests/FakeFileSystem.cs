@@ -61,9 +61,13 @@ namespace Aitri.Core.Tests
             return g;
         }
 
+        /// <summary>Wird zu Beginn jedes Lesens eines Ordners aufgerufen, auf dem lesenden Thread, mit dem Pfad des Ordners.</summary>
+        public Action<string>? Reading { get; set; }
+
         public IEnumerable<FileEntry> Enumerate(string dir, CancellationToken ct)
         {
             EnumerateThreads.Add(Environment.CurrentManagedThreadId);
+            Reading?.Invoke(dir);
             List<FileEntry> snapshot;
             int delay;
             FsException? error;

@@ -128,6 +128,37 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { P("Archiv", "A", "Rechnung.pdf"), P("Archiv", "eins.txt") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
         }
 
+        /// <summary>
+        /// Esc gleich nach einem Fund: was gefunden ist, aber noch auf den nächsten Block wartet (bis zu 100 ms), erscheint trotzdem – in der
+        /// Quelle und in der Teilliste des Tabs („Gefundenes bleibt“). Abgebrochen wird, sobald B gelesen wird: eins.txt und A\Rechnung.pdf sind
+        /// dann gefunden, der Zeitgeber hat sie noch nicht geliefert.
+        /// </summary>
+        [Fact]
+        public async Task Flat_CancelRightAfterFinds_FoundEntriesKept()
+        {
+            string[] found = { P("Archiv", "A", "Rechnung.pdf"), P("Archiv", "eins.txt") };
+
+            // die Quelle allein
+            var fs = ArchiveFs();
+            using var gate = fs.Block(P("Archiv", "B"));
+            using var cts = new CancellationTokenSource();
+            fs.Reading = dir => { if (dir == P("Archiv", "B")) cts.Cancel(); };
+            var sink = new Collect();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new FlatSource(fs, P("Archiv"), Rules).RunAsync(sink, cts.Token).WaitAsync(Timeout, Ct));
+            Assert.Equal(found, sink.All.Select(e => FsPath.Combine(e.Dir, e.Entry.Name)).Order(StringComparer.OrdinalIgnoreCase));
+
+            // im Tab (Esc im selben Moment): die Teilliste enthält beide
+            var fs2 = ArchiveFs();
+            using var gate2 = fs2.Block(P("Archiv", "B"));
+            using PanelTab tab = await TabAt(new FakePlatform(fs2), P("Archiv"));
+            fs2.Reading = dir => { if (dir == P("Archiv", "B")) tab.CancelLoad(); };
+            await tab.ShowListAsync(new FlatSource(fs2, P("Archiv"), Rules)).WaitAsync(Timeout, Ct);
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.True(tab.Cancelled);
+            Assert.True(tab.Partial);
+            Assert.Equal(found, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+        }
+
         [Fact]
         public async Task Flat_100kFiles_AllLoaded_SortFolderThenName()
         {
@@ -308,6 +339,24 @@ namespace Aitri.Core.Tests
             e.S.Settings.Search.SkipHidden = false;
             Assert.True(await e.Run("view.flat"));
             Assert.Contains(P("Archiv", ".intern", "intern.txt"), Paths(e.Left));
+        }
+
+        /// <summary>Von Hand bearbeitete Einstellungen mit <c>"Search": null</c>: Strg+B wirft nicht, es gelten die Vorgaben (versteckte übersprungen).</summary>
+        [Fact]
+        public async Task FlatCommand_SearchSettingsNull_UsesDefaults()
+        {
+            var fs = ArchiveFs();
+            fs.Add(P("Archiv"), new FileEntry { Name = ".intern", Kind = EntryKind.Directory, IsHidden = true });
+            fs.AddDir(P("Archiv", ".intern"), F("intern.txt"));
+            using var e = await Setup(fs);
+            e.S.Settings.Search = null!;
+
+            Assert.True(await e.Run("view.flat"));
+            Assert.Empty(((FakeUiHost)e.C.Ui).Notes);
+            Assert.Equal(ListKind.Flat, e.Left.List?.Kind);
+            Assert.Equal(LoadState.Idle, e.Left.State);
+            Assert.Equal(4, e.Left.View.Visible.Count);
+            Assert.DoesNotContain(P("Archiv", ".intern", "intern.txt"), Paths(e.Left));
         }
     }
 }
