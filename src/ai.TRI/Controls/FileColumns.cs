@@ -13,17 +13,30 @@ namespace Aitri.Controls
     public readonly record struct ColumnSlot(string Id, double X, double Width, bool Compact = false);
 
     /// <summary>
+    /// Text der Spalte „Fundstelle“ (<see cref="FileColumns.HitParts"/>): <paramref name="NoteLength"/> Zeichen Hinweis vorn (gedämpft),
+    /// <paramref name="Marks"/> die Stellen des Suchbegriffs im ganzen Text (halbfett in Akzentfarbe).
+    /// </summary>
+    public sealed record HitText(string Text, int NoteLength, IReadOnlyList<(int Start, int Length)> Marks);
+
+    /// <summary>
     /// Die Spalten der Dateiliste, gemeinsam für beide Panels und ihre Spaltenköpfe: welche gezeigt werden
     /// (<see cref="AppSettings.Columns"/>, Reihenfolge wie dort), wie breit sie sind (<see cref="SessionState.ColumnWidths"/>; das
     /// Wörterbuch wird an Ort und Stelle fortgeschrieben und mit der Sitzung gespeichert) und was in einer Zelle steht.
-    /// "name" ist immer dabei und bekommt den Platz, den die übrigen (fest breiten) Spalten lassen. Läuft auf dem UI-Thread.
+    /// "name" ist immer dabei und bekommt den Platz, den die übrigen (fest breiten) Spalten lassen. Listen-Tabs (Suchergebnis, flache Ansicht)
+    /// haben eine eigene Instanz (<c>list</c>: <see cref="AppSettings.ListColumns"/>, dasselbe Breiten-Wörterbuch) mit den zusätzlichen
+    /// Spalten „Ordner“ und „Fundstelle“. Läuft auf dem UI-Thread.
     /// </summary>
     public sealed class FileColumns
     {
         public const string Name = "name", Ext = "ext", Size = "size", Modified = "modified", Created = "created", Attributes = "attributes";
+        /// <summary>Nur in Listen-Tabs: Ordner des Eintrags (relativ zum Ausgangsordner) und Fundstelle.</summary>
+        public const string Folder = @"folder", Hit = @"hit";
 
-        /// <summary>Alle Spalten, die es gibt (die Spaltenauswahl bietet diese an).</summary>
+        /// <summary>Alle Spalten der Ordner-Tabs (die Spaltenauswahl bietet diese an).</summary>
         public static readonly IReadOnlyList<string> All = [Name, Ext, Size, Modified, Created, Attributes];
+
+        /// <summary>Alle Spalten der Listen-Tabs: <see cref="All"/>, „Ordner“, „Fundstelle“.</summary>
+        public static readonly IReadOnlyList<string> ListAll = [.. All, Folder, Hit];
 
         /// <summary>Rechts frei für die Bildlaufleiste der Liste; Kopf und Liste rechnen gleich, damit die Spalten übereinander stehen.</summary>
         public const double ScrollBarReserve = 14;
@@ -35,22 +48,36 @@ namespace Aitri.Controls
         /// <summary>Schmale Stufe: Breite der Datumsspalten (Kurzdatum) und Höchstbreite der Größenspalte.</summary>
         public const double CompactDateWidth = 76, CompactSizeWidth = 64;
 
-        /// <summary>Reihenfolge, in der Spalten bei Platzmangel wegfallen: zuerst Attribute, zuletzt Geändert.</summary>
-        public static readonly IReadOnlyList<string> HideOrder = [Attributes, Created, Ext, Size, Modified];
+        static readonly IReadOnlyList<string> FolderHideOrder = [Attributes, Created, Ext, Size, Modified];
+        static readonly IReadOnlyList<string> ListHideOrder = [Attributes, Created, Ext, Hit, Size, Modified, Folder];
 
         static readonly Dictionary<string, double> Defaults = new()
         {
-            [Ext] = 64, [Size] = 92, [Modified] = 124, [Created] = 124, [Attributes] = 56,
+            [Ext] = 64, [Size] = 92, [Modified] = 124, [Created] = 124, [Attributes] = 56, [Folder] = 180, [Hit] = 240,
         };
 
         readonly IDictionary<string, double> _widths;
+        readonly IReadOnlyList<string> _allowed;
         string[] _visible = [Name];
 
-        public FileColumns(IEnumerable<string>? visible = null, IDictionary<string, double>? widths = null)
+        /// <param name="list">Spalten der Listen-Tabs: auch „Ordner“ und „Fundstelle“, eigene Reihenfolge beim Weglassen.</param>
+        public FileColumns(IEnumerable<string>? visible = null, IDictionary<string, double>? widths = null, bool list = false)
         {
             _widths = widths ?? new Dictionary<string, double>();
-            SetVisible(visible ?? new AppSettings().Columns);
+            IsList = list;
+            _allowed = list ? ListAll : All;
+            HideOrder = list ? ListHideOrder : FolderHideOrder;
+            SetVisible(visible ?? (list ? new AppSettings().ListColumns : new AppSettings().Columns));
         }
+
+        /// <summary>Die Spalten der Listen-Tabs.</summary>
+        public bool IsList { get; }
+
+        /// <summary>
+        /// Reihenfolge, in der Spalten bei Platzmangel wegfallen: Ordner-Tabs zuerst Attribute, zuletzt Geändert; Listen zuerst Attribute,
+        /// Erstellt, Endung, Fundstelle, zuletzt Ordner.
+        /// </summary>
+        public IReadOnlyList<string> HideOrder { get; }
 
         /// <summary>Die gezeigten Spalten in ihrer Reihenfolge.</summary>
         public IReadOnlyList<string> Visible => _visible;
@@ -60,14 +87,14 @@ namespace Aitri.Controls
 
         public event Action? Changed;
 
-        /// <summary>Übernimmt die Auswahl: unbekannte und doppelte Namen fallen weg, fehlt "name", kommt es nach vorn.</summary>
+        /// <summary>Übernimmt die Auswahl: unbekannte (auch die der anderen Tab-Art) und doppelte Namen fallen weg, fehlt "name", kommt es nach vorn.</summary>
         public void SetVisible(IEnumerable<string> ids)
         {
             var list = new List<string>();
             foreach (string? raw in ids)
             {
                 string id = (raw ?? "").Trim().ToLowerInvariant();
-                if (All.Contains(id) && !list.Contains(id)) list.Add(id);
+                if (_allowed.Contains(id) && !list.Contains(id)) list.Add(id);
             }
             if (!list.Contains(Name)) list.Insert(0, Name);
             if (list.SequenceEqual(_visible)) return;
@@ -97,12 +124,14 @@ namespace Aitri.Controls
         /// Spalten von links nach rechts für eine Gesamtbreite (abzüglich des Platzes der Bildlaufleiste). Der Name hat Vorrang:
         /// reicht der Platz nicht für <see cref="NameComfortWidth"/>, werden zuerst Datum und Größe schmaler (<see cref="ColumnSlot.Compact"/>),
         /// dann Spalten in <see cref="HideOrder"/> weggelassen (sie fehlen im Ergebnis); der Name bekommt den Rest, mindestens
-        /// <see cref="MinNameWidth"/>. Gespeicherte Breiten und die Auswahl bleiben unverändert.
+        /// <see cref="MinNameWidth"/>. Ohne <paramref name="hits"/> (die Liste hat keine Fundstellen) wird „Fundstelle“ nicht gelegt.
+        /// Gespeicherte Breiten und die Auswahl bleiben unverändert.
         /// </summary>
-        public ColumnSlot[] Layout(double totalWidth)
+        public ColumnSlot[] Layout(double totalWidth, bool hits = true)
         {
             double avail = Math.Max(0, totalWidth - ScrollBarReserve);
             var shown = new List<string>(_visible);
+            if (!hits) shown.Remove(Hit);
             bool compact = false;
             if (avail - FixedSum(shown, false) < NameComfortWidth)
             {
@@ -165,10 +194,12 @@ namespace Aitri.Controls
             Modified => L.T("Geändert"),
             Created => L.T("Erstellt"),
             Attributes => L.T("Attribute"),
+            Folder => L.T("Ordner"),
+            Hit => L.T("Fundstelle"),
             _ => id,
         };
 
-        /// <summary>Sortierschlüssel der Spalte; null = nicht sortierbar (Attribute).</summary>
+        /// <summary>Sortierschlüssel der Spalte; null = nicht sortierbar (Attribute, Fundstelle).</summary>
         public static SortKey? SortKeyOf(string id) => id switch
         {
             Name => SortKey.Name,
@@ -176,6 +207,7 @@ namespace Aitri.Controls
             Size => SortKey.Size,
             Modified => SortKey.Modified,
             Created => SortKey.Created,
+            Folder => SortKey.Folder,
             _ => null,
         };
 
@@ -196,7 +228,7 @@ namespace Aitri.Controls
         /// <summary>
         /// Text einer Zelle. Ordner zeigen "&lt;Ordner&gt;" als Größe, ".." nur seinen Namen. <paramref name="splitExt"/> (die Spalte
         /// "ext" ist tatsächlich gelegt): der Name einer Datei steht ohne ihre Endung da (Commander-Gewohnheit). <paramref name="compact"/>:
-        /// Datumsangaben kurz (<see cref="Format.ShortDate"/>).
+        /// Datumsangaben kurz (<see cref="Format.ShortDate"/>). „Ordner“: <see cref="FileItem.FolderText"/>; „Fundstelle“: <see cref="HitParts"/>.
         /// </summary>
         public static string CellText(FileItem item, string id, CultureInfo c, bool splitExt, bool compact = false)
         {
@@ -210,8 +242,33 @@ namespace Aitri.Controls
                 Modified => compact ? Format.ShortDate(e.ModifiedUtc, c) : Format.Date(e.ModifiedUtc, c),
                 Created => compact ? Format.ShortDate(e.CreatedUtc, c) : Format.Date(e.CreatedUtc, c),
                 Attributes => AttributeText(e.Attributes),
+                Folder => item.FolderText ?? "",
+                Hit => HitParts(item)?.Text ?? "",
                 _ => "",
             };
+        }
+
+        /// <summary>
+        /// Die Spalte „Fundstelle“: vorn der Hinweis des Eintrags (z. B. „Ort nicht erreichbar“), dann „Seite {0}: “ (ohne Seitenzahl nicht)
+        /// und der Ausschnitt; die Stellen des Suchbegriffs auf den ganzen Text umgerechnet. Null ohne Fundstelle und Hinweis.
+        /// (Ausgeschrieben statt „S. {0}: “: tools\lang.ps1 sammelt nur Texte mit zwei Buchstaben in Folge – „S.“ bliebe im Englischen stehen.)
+        /// </summary>
+        public static HitText? HitParts(FileItem item)
+        {
+            if (item.Hit == null && string.IsNullOrEmpty(item.Note)) return null;
+            string note = item.Note ?? "";
+            string head = note.Length > 0 && item.Hit != null ? note + " " : note;
+            if (item.Hit is not { } hit) return new HitText(head, note.Length, []);
+            string page = hit.Page is { } p ? L.F("Seite {0}: ", p) : "";
+            int offset = head.Length + page.Length;
+            var marks = new List<(int Start, int Length)>(hit.Marks.Count);
+            foreach ((int start, int length) in hit.Marks)
+            {
+                // nur Stellen, die im Ausschnitt liegen
+                if (start < 0 || length <= 0 || start + length > hit.Text.Length) continue;
+                marks.Add((offset + start, length));
+            }
+            return new HitText(head + page + hit.Text, note.Length, marks);
         }
 
         /// <summary>"rahs" mit "-" für nicht gesetzte: schreibgeschützt, Archiv, versteckt, System.</summary>

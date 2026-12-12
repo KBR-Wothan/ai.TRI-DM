@@ -139,14 +139,22 @@ namespace Aitri
         /// <summary>Tastenbelegung (Befehl app.keymap).</summary>
         public async Task ShowKeyMapAsync() => await _window.ShowOverlayAsync(new KeyMapWindow(_rt.Commands.All, this));
 
-        /// <summary>Spaltenauswahl (Befehl view.columns): wirkt sofort in beiden Panels.</summary>
+        /// <summary>
+        /// Spaltenauswahl (Befehl view.columns): wirkt sofort in beiden Panels. Zeigt der aktive Tab eine Liste, gilt sie den Spalten der
+        /// Listen-Tabs (mit „Ordner“ und „Fundstelle“), sonst denen der Ordner-Tabs.
+        /// </summary>
         public async Task ShowColumnsAsync()
-            => await _window.ShowOverlayAsync(new ColumnsDialog(_rt.Services.Settings.Columns, columns =>
+        {
+            AppSettings s = _rt.Services.Settings;
+            bool list = _rt.Ws.Active.Active.IsList;
+            await _window.ShowOverlayAsync(new ColumnsDialog(list ? s.ListColumns : s.Columns, columns =>
             {
-                _rt.Services.Settings.Columns = columns.ToList();
+                if (list) s.ListColumns = columns.ToList();
+                else s.Columns = columns.ToList();
                 _window.ApplyListSettings();
                 _ = SaveSettingsAsync();
-            }));
+            }, list));
+        }
 
         // ---- Tastenbelegung ----
 

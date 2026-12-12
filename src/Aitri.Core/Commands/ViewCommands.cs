@@ -56,7 +56,8 @@ namespace Aitri
                 c.Ui.Notify(L.T("Ordner lassen sich nicht ansehen."));
                 return;
             }
-            string dir = tab.Path, path = FsPath.Combine(dir, current.Entry.Name);
+            // in einer Liste: jeder Eintrag mit seinem eigenen Ordner (auch als Arbeitsordner des externen Programms)
+            string path = tab.PathOf(current), dir = FsPath.Parent(path) ?? tab.Path;
             if (!builtin && c.Services.Settings.Tools.ViewerFor(current.Entry.Name) is { } rule)
             {
                 await StartAsync(c, rule, path, dir);
@@ -68,7 +69,7 @@ namespace Aitri
             {
                 if (item.IsParent || item.Entry.IsDir) continue;
                 if (ReferenceEquals(item, current)) index = files.Count;
-                files.Add(FsPath.Combine(dir, item.Entry.Name));
+                files.Add(tab.PathOf(item));
             }
             await c.Ui.OpenViewerAsync(files, index);
         }
@@ -79,7 +80,7 @@ namespace Aitri
             string name = FsPath.Name(path);
             if (c.Services.Settings.Tools.EditorFor(name) is { } rule)
             {
-                await StartAsync(c, rule, path, Tab(c).Path);
+                await StartAsync(c, rule, path, FsPath.Parent(path) ?? Tab(c).Path);
                 return;
             }
             IShell shell = c.Platform.Shell;
@@ -150,9 +151,9 @@ namespace Aitri
             }
         }
 
-        /// <summary>Vollständiger Pfad der Datei unter dem Cursor; null bei Ordner, "..", leerer Liste.</summary>
+        /// <summary>Vollständiger Pfad der Datei unter dem Cursor (in einer Liste in ihrem eigenen Ordner); null bei Ordner, "..", leerer Liste.</summary>
         static string? CurrentFile(CommandContext c)
-            => Tab(c).View.Current is { IsParent: false } cur && !cur.Entry.IsDir ? FsPath.Combine(Tab(c).Path, cur.Entry.Name) : null;
+            => Tab(c).View.Current is { IsParent: false, Entry.IsDir: false } ? CommandSelection.CurrentPath(c) : null;
 
         static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
     }

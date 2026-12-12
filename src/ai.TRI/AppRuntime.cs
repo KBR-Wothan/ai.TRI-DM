@@ -26,6 +26,8 @@ namespace Aitri
         static readonly TimeSpan ExitSaveWait = TimeSpan.FromSeconds(5);
 
         readonly IReadOnlyList<string> _startNotices;
+        // beim Anlegen (UI-Thread) festgehalten: eigene Pfadänderungen kommen aus dem Hintergrund (fertige Aufträge)
+        readonly Avalonia.Threading.Dispatcher _ui = Avalonia.Threading.Dispatcher.UIThread;
         bool _completed;
         bool _visitsLoaded;     // erst dann darf visits.json geschrieben werden (sonst ginge der gespeicherte Verlauf verloren)
 
@@ -43,6 +45,17 @@ namespace Aitri
             _startNotices = startNotices;
             JobPrompt = jobPrompt;
             KiTest = kiTest;
+            // Listen-Tabs führen nach, was ai.TRI selbst verschiebt, umbenennt oder löscht: jeder fertige Auftrag meldet seine Pfadänderungen
+            // genau einmal (OwnChanges.ReportFinished), angewandt wird auf dem UI-Thread
+            if (services.Queue is { } queue) queue.Changed += services.Changes.ReportFinished;
+            services.Changes.Changed += OnOwnChanges;
+        }
+
+        /// <summary>Eigene Pfadänderungen (von jedem Thread): an die Listen-Tabs, auf dem UI-Thread.</summary>
+        void OnOwnChanges(IReadOnlyList<PathChange> changes)
+        {
+            if (_ui.CheckAccess()) Ws.ApplyPathChanges(changes);
+            else _ui.Post(() => Ws.ApplyPathChanges(changes), Avalonia.Threading.DispatcherPriority.Background);
         }
 
         public Workspace Ws { get; }
@@ -108,10 +121,9 @@ namespace Aitri
             s.Width = p.Width;
             s.Height = p.Height;
             s.Maximized = p.Maximized;
-            s.LeftTabs = Tabs(Ws.Left);
-            s.RightTabs = Tabs(Ws.Right);
-            s.LeftActive = Ws.Left.ActiveIndex;
-            s.RightActive = Ws.Right.ActiveIndex;
+            // nur Ordner-Tabs (Listen werden nicht wiederhergestellt); der aktive zeigt auf den passenden gespeicherten
+            s.LeftTabs = TabState.FromSide(Ws.Left, out s.LeftActive);
+            s.RightTabs = TabState.FromSide(Ws.Right, out s.RightActive);
             s.ActiveSide = Ws.ActiveSide;
         }
 
@@ -135,12 +147,11 @@ namespace Aitri
             Saver.SaveNow(files, ExitSaveWait);
         }
 
-        static List<TabState> Tabs(PanelSide side)
-            => side.Tabs.Select(t => new TabState { Path = t.Path, Sort = t.View.Sort, Descending = t.View.Descending }).ToList();
-
         /// <summary>Beendet Laden und Ordnerüberwachung aller Tabs.</summary>
         public void Dispose()
         {
+            if (Services.Queue is { } queue) queue.Changed -= Services.Changes.ReportFinished;
+            Services.Changes.Changed -= OnOwnChanges;
             foreach (var t in Ws.Left.Tabs.Concat(Ws.Right.Tabs)) t.Dispose();
         }
     }

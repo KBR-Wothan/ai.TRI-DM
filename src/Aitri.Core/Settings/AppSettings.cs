@@ -33,6 +33,8 @@ namespace Aitri
         public bool ShowHidden;
         public bool ConfirmRecycle = true;
         public List<string> Columns = ["name", "ext", "size", "modified"];
+        /// <summary>Spalten der Listen-Tabs (Suchergebnis, flache Ansicht); „folder“ und „hit“ gibt es nur hier.</summary>
+        public List<string> ListColumns = [@"name", @"folder", @"hit", @"size", @"modified"];
         public CopyDefaults Copy = new();
         /// <summary>Externe Betrachter (F3) und Editoren (F4) je Dateityp.</summary>
         public ExternalTools Tools = new();
@@ -47,6 +49,7 @@ namespace Aitri
         {
             var c = (AppSettings)MemberwiseClone();
             c.Columns = new List<string>(Columns);
+            c.ListColumns = new List<string>(ListColumns);
             c.Copy = Copy.Clone();
             c.Tools = Tools.Clone();
             return c;

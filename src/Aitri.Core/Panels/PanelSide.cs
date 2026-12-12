@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Aitri
 {
@@ -30,15 +31,23 @@ namespace Aitri
         /// Legt einen Tab an, macht ihn aktiv und beginnt ihn zu laden. Ohne Pfad: der Ordner des aktiven Tabs (sonst der Startordner). Mit
         /// <paramref name="countVisit"/> = false zählt das erste Anzeigen nicht als Besuch (Tab duplizieren).
         /// </summary>
-        public PanelTab NewTab(string? path = null, bool countVisit = true)
+        public PanelTab NewTab(string? path = null, bool countVisit = true) => AddTab(path, countVisit, null).Tab;
+
+        /// <summary>
+        /// Wie <see cref="NewTab"/> für <paramref name="path"/>, der Cursor danach auf dem Eintrag <paramref name="select"/> („Gehe zu Ordner
+        /// des Eintrags“). Die Aufgabe endet, wenn der Ordner gelesen ist.
+        /// </summary>
+        public Task OpenTabAsync(string path, string? select) => AddTab(path, true, select).Load;
+
+        (PanelTab Tab, Task Load) AddTab(string? path, bool countVisit, string? select)
         {
             var tab = new PanelTab(_platform, path ?? (Tabs.Count > 0 ? Active.Path : _startPath), _post);
             if (_visited != null) tab.Visited += _visited;
             if (!countVisit) tab.SkipNextVisit(tab.Path);
             Tabs.Add(tab);
             ActiveIndex = Tabs.Count - 1;
-            _ = tab.NavigateAsync(tab.Path);
-            return tab;
+            Task load = tab.NavigateAsync(tab.Path, select: select);
+            return (tab, load);
         }
 
         /// <summary>Schließt einen Tab (und seine Ordnerüberwachung); der letzte bleibt.</summary>

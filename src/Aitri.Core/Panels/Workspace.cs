@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -57,14 +58,28 @@ namespace Aitri
         /// <summary>Tauscht die Tabs der beiden Seiten; die aktive Seite bleibt, wo sie war.</summary>
         public void SwapSides() => (Left, Right) = (Right, Left);
 
-        /// <summary>Öffnet den Ordner unter dem Cursor des aktiven Panels im aktiven Tab der Zielseite ("..": den übergeordneten Ordner). Auf einer Datei geschieht nichts.</summary>
+        /// <summary>
+        /// Eigene Pfadänderungen (<see cref="OwnChanges"/>) an alle Listen-Tabs beider Seiten (<see cref="PanelTab.ApplyPathChanges"/>).
+        /// Vom Dispatcher-Thread (die Tabs ändern sich nur dort).
+        /// </summary>
+        public void ApplyPathChanges(IReadOnlyList<PathChange> changes)
+        {
+            if (changes.Count == 0) return;
+            foreach (PanelTab t in Left.Tabs) t.ApplyPathChanges(changes);
+            foreach (PanelTab t in Right.Tabs) t.ApplyPathChanges(changes);
+        }
+
+        /// <summary>
+        /// Öffnet den Ordner unter dem Cursor des aktiven Panels im aktiven Tab der Zielseite ("..": den übergeordneten Ordner; in einer Liste
+        /// der Ordner-Eintrag mit seinem Pfad). Auf einer Datei geschieht nichts.
+        /// </summary>
         public Task OpenInOtherAsync(Side target)
         {
             var src = Active.Active;
             var cur = src.View.Current;
             string? path = cur == null ? null
                 : cur.IsParent ? FsPath.Parent(src.Path)
-                : cur.Entry.IsDir ? FsPath.Combine(src.Path, cur.Entry.Name)
+                : cur.Entry.IsDir ? src.PathOf(cur)
                 : null;
             if (path == null) return Task.CompletedTask;
             return (target == Side.Left ? Left : Right).Active.NavigateAsync(path);

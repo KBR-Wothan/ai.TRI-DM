@@ -9,16 +9,18 @@ namespace Aitri
     public enum LoadState { Idle, Loading, Slow, Failed }
 
     /// <summary>
-    /// Ein Tab eines Panels: Ordner, Ansicht, Verlauf und Ladezustand. Der Ordner wird über <see cref="IShell.Watch"/> beobachtet.
+    /// Ein Tab eines Panels: Ordner, Ansicht, Verlauf und Ladezustand. Der Ordner wird über <see cref="IShell.Watch"/> beobachtet. Statt
+    /// eines Ordners kann der Tab eine Liste zeigen (Suchergebnis, flache Ansicht: <see cref="ShowListAsync"/>, PanelTab.List.cs).
     /// <para>
     /// Threads: Laden und Ordnerüberwachung laufen im Hintergrund. Jede Änderung an <see cref="View"/>, am Zustand und jedes
     /// <see cref="Changed"/> geht durch den Dispatcher <c>post</c> (Oberfläche: deren UI-Thread; Standard: sofort, unter einer Sperre).
-    /// <c>NavigateAsync</c>, <c>GoUpAsync</c>, <c>RefreshAsync</c>, <c>CancelLoad</c> und <c>Dispose</c> ruft man vom Dispatcher-Thread aus auf.
+    /// <c>NavigateAsync</c>, <c>GoUpAsync</c>, <c>RefreshAsync</c>, <c>CancelLoad</c>, <c>ShowListAsync</c>, <c>LeaveListAsync</c>,
+    /// <c>ApplyPathChanges</c> und <c>Dispose</c> ruft man vom Dispatcher-Thread aus auf.
     /// In einer über <c>post</c> ausgeführten Aktion läuft nie ein Aufruf ins Dateisystem oder in die Shell (Stat, Watch, Aufzählen):
     /// das geschieht auf dem Thread-Pool bzw. dem Thread der Ordnerüberwachung, der Dispatcher bekommt nur fertige Ergebnisse.
     /// </para>
     /// </summary>
-    public sealed class PanelTab : IDisposable
+    public sealed partial class PanelTab : IDisposable
     {
         /// <summary>Ab so vielen geänderten Namen in einem Stapel wird neu gelesen, statt jeden einzeln zu prüfen.</summary>
         const int MaxStatPerBatch = 500;
@@ -73,9 +75,13 @@ namespace Aitri
 
         // ---- Befehle ----
 
-        /// <summary>Öffnet einen Ordner; ein laufendes Laden wird abgebrochen. Bei einem Fehler bleibt der alte Inhalt stehen und <see cref="State"/> ist Failed.</summary>
-        public Task NavigateAsync(string path, bool addToHistory = true)
-            => StartLoad(path, addToHistory ? HistoryStep.Add : HistoryStep.None, null);
+        /// <summary>
+        /// Öffnet einen Ordner (zeigt der Tab eine Liste, verlässt er sie, sobald der Ordner da ist); ein laufendes Laden wird abgebrochen.
+        /// Mit <paramref name="select"/> steht der Cursor danach auf dem Eintrag dieses Namens. Bei einem Fehler bleibt der alte Inhalt stehen
+        /// und <see cref="State"/> ist Failed.
+        /// </summary>
+        public Task NavigateAsync(string path, bool addToHistory = true, string? select = null)
+            => StartLoad(path, addToHistory ? HistoryStep.Add : HistoryStep.None, select);
 
         /// <summary>
         /// Das nächste Anzeigen von <paramref name="path"/> meldet keinen <see cref="Visited"/> (ein duplizierter Tab ist kein neuer Besuch).
@@ -103,7 +109,8 @@ namespace Aitri
             return p == null ? Task.CompletedTask : StartLoad(p, HistoryStep.Forward, null);
         }
 
-        public Task RefreshAsync() => StartLoad(_path, HistoryStep.None, null);
+        /// <summary>Liest den Ordner neu; in einem Listen-Tab führt es die Quelle erneut aus (Markierung und Cursor bleiben über den Pfad).</summary>
+        public Task RefreshAsync() => _list != null ? RerunListAsync() : StartLoad(_path, HistoryStep.None, null);
 
         public void CancelLoad()
         {
@@ -140,7 +147,8 @@ namespace Aitri
                 gen = ++_gen;
                 cts = _cts = new CancellationTokenSource();
                 _dirty = false;
-                sameDir = _loaded && _fs.NameComparer.Equals(target, _path);
+                // eine Liste zeigt nicht den Ordner: ihn zu laden ist kein Neu-Laden, sondern ein Wechsel
+                sameDir = _loaded && _list == null && _fs.NameComparer.Equals(target, _path);
             }
             return RunLoad(gen, cts, target, step, selectName, sameDir);
         }
@@ -211,6 +219,7 @@ namespace Aitri
                     View.UnmarkAll();
                     if (View.Filter.Length > 0 || View.Criteria != null) View.ClearFilters();   // anderer Ordner: alte Filter gelten nicht mehr
                     View.SetEntries(chunk, hasParent);
+                    EndList();           // zeigte der Tab eine Liste, ist sie jetzt verlassen
                     View.Cursor = 0;
                     CommitPath(target, step, pendingWatcher);
                 }

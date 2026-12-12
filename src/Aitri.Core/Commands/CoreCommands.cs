@@ -40,13 +40,21 @@ namespace Aitri
         {
             // „Öffnen“ startet bei einer Datei ein Programm: nicht direkt für die KI-Palette (kiDirect), die übrigen bleiben in der App
             Add(r, "nav.open", "Öffnen", Nav, c => View(c).Current != null, OpenCurrentAsync);
-            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => FsPath.Parent(Tab(c).Path) != null, c => Tab(c).GoUpAsync(), kiDirect: true,
+            // in einer Liste führen „hoch“ und „zurück“ in den Ordner der Liste, mit dem Cursor auf dem, was den Eintrag enthält
+            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => Tab(c).IsList || FsPath.Parent(Tab(c).Path) != null,
+                c => Tab(c).IsList ? Tab(c).LeaveListAsync(CommandSelection.CurrentPath(c)) : Tab(c).GoUpAsync(), kiDirect: true,
                 keywords: "hoch nach oben übergeordnet");
             Add(r, "nav.root", "Zur Wurzel", Nav,
                 c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
                 c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)), kiDirect: true);
-            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).History.CanBack, c => Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
-            Add(r, "nav.forward", "Vor", Nav, c => Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true, whyNot: NoHistory);
+            Add(r, "nav.back", "Zurück", Nav, c => Tab(c).IsList || Tab(c).History.CanBack,
+                c => Tab(c).IsList ? Tab(c).LeaveListAsync(CommandSelection.CurrentPath(c)) : Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
+            Add(r, "nav.forward", "Vor", Nav, c => !Tab(c).IsList && Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true,
+                whyNot: c => Tab(c).IsList ? L.T("In einer Liste gibt es kein Vor – Zurück führt in ihren Ordner.") : NoHistory(c));
+            Add(r, @"nav.gotoFolder", "Gehe zu Ordner des Eintrags", Nav, c => Tab(c).IsList && HasCurrentEntry(c), GotoFolderAsync, kiDirect: true,
+                keywords: "ordner öffnen fundort speicherort enthaltender",
+                whyNot: c => Tab(c).IsList ? CommandRegistry.NoEntry("Gehe zu Ordner des Eintrags")
+                    : L.T("Hier steht jeder Eintrag schon in seinem Ordner – „Gehe zu Ordner des Eintrags“ gibt es im Suchergebnis und in der flachen Ansicht."));
             Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync(), kiDirect: true);
             Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left), kiDirect: true);
             Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right), kiDirect: true);
@@ -81,9 +89,25 @@ namespace Aitri
             var cur = tab.View.Current;
             if (cur == null) return Task.CompletedTask;
             if (cur.IsParent) return tab.GoUpAsync();
-            string path = FsPath.Combine(tab.Path, cur.Entry.Name);
-            if (cur.Entry.IsDir) return tab.NavigateAsync(path);
+            string path = tab.PathOf(cur);
+            if (cur.Entry.IsDir) return tab.NavigateAsync(path);   // verlässt eine Liste im selben Tab
             return FileCommands.OpenWithDefaultAsync(c, path);
+        }
+
+        /// <summary>
+        /// „Gehe zu Ordner des Eintrags“ (nur in Listen-Tabs): neuer Tab im selben Panel mit dem Ordner des Eintrags, der Cursor auf ihm;
+        /// versteckte Einträge wie im Tab, aus dem er kommt. Die Liste bleibt in ihrem Tab.
+        /// </summary>
+        static Task GotoFolderAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.View.Current is not { IsParent: false } cur) return Task.CompletedTask;
+            string path = tab.PathOf(cur);
+            string dir = FsPath.Parent(path) ?? path;
+            bool hidden = tab.View.ShowHidden;
+            Task load = c.Ws.Active.OpenTabAsync(dir, cur.Entry.Name);
+            c.Ws.Active.Active.View.ShowHidden = hidden;
+            return load;
         }
 
         /// <summary>Laufwerksmenü der Seite; die gewählte Seite wird aktiv und zeigt den Ordner.</summary>
@@ -126,7 +150,7 @@ namespace Aitri
             var cur = tab.View.Current;
             if (cur == null) return null;
             if (cur.IsParent) return FsPath.Parent(tab.Path);
-            return cur.Entry.IsDir ? FsPath.Combine(tab.Path, cur.Entry.Name) : null;
+            return cur.Entry.IsDir ? tab.PathOf(cur) : null;
         }
 
         // ---- Panels und Tabs ----
@@ -156,7 +180,8 @@ namespace Aitri
 
         /// <summary>
         /// Neuer Tab mit dem Ordner des aktiven, gleich dahinter und aktiv; versteckte Dateien und Sortierung wie im Original (Markierung und
-        /// Filter nicht). Das ist kein neuer Besuch: der Besuchsverlauf zählt den Ordner nicht noch einmal.
+        /// Filter nicht). Das ist kein neuer Besuch: der Besuchsverlauf zählt den Ordner nicht noch einmal. Von einer Liste wird ihr Ordner
+        /// dupliziert (als Ordner-Tab, nach Name statt nach Ordner sortiert).
         /// </summary>
         static void DuplicateTab(PanelSide side)
         {
@@ -164,7 +189,8 @@ namespace Aitri
             PanelTab original = side.Active;
             PanelTab copy = side.NewTab(original.Path, countVisit: false);   // kein neuer Besuch
             copy.View.ShowHidden = original.View.ShowHidden;
-            copy.View.SetSort(original.View.Sort, original.View.Descending);
+            if (original.View.Sort == SortKey.Folder) copy.View.SetSort(SortKey.Name, false);
+            else copy.View.SetSort(original.View.Sort, original.View.Descending);
             side.Tabs.RemoveAt(side.Tabs.Count - 1);
             side.Tabs.Insert(at + 1, copy);
             side.ActiveIndex = at + 1;
@@ -230,7 +256,7 @@ namespace Aitri
             Add(r, "cmdline.insertName", "Namen in Befehlszeile", CmdLineCat, HasCurrentEntry,
                 c => c.Ui.FocusCommandLineAsync(Quote(View(c).Current!.Entry.Name) + " "));
             Add(r, "cmdline.insertPath", "Pfad in Befehlszeile", CmdLineCat, HasCurrentEntry,
-                c => c.Ui.FocusCommandLineAsync(Quote(FsPath.Combine(Tab(c).Path, View(c).Current!.Entry.Name)) + " "));
+                c => c.Ui.FocusCommandLineAsync(Quote(CommandSelection.CurrentPath(c)!) + " "));
         }
 
         static bool HasCurrentEntry(CommandContext c) => View(c).Current is { IsParent: false };

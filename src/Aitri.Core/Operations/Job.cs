@@ -55,6 +55,12 @@ namespace Aitri
         public bool IsFinished => _state is JobState.Done or JobState.DoneWithIssues or JobState.Failed or JobState.Cancelled;
 
         /// <summary>
+        /// Pfade, die der Auftrag verschoben, umbenannt oder entfernt hat (für die Listen-Tabs, <see cref="OwnChanges"/>); gültig, sobald er
+        /// fertig ist (<see cref="IsFinished"/>), auch nach Abbruch oder Fehler für das bis dahin Erledigte. Neu Angelegtes fehlt.
+        /// </summary>
+        public virtual IReadOnlyList<PathChange> PathChanges => [];
+
+        /// <summary>
         /// Die eigentliche Arbeit. Normales Ende = Done bzw. DoneWithIssues (wenn <see cref="Issues"/> nicht leer ist);
         /// Abbruch über <see cref="JobContext.Token"/> = Cancelled; jede andere Ausnahme = Failed.
         /// </summary>

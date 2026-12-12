@@ -159,7 +159,7 @@ namespace Aitri.Controls
         /// <summary>Grund des Panels unter der (durchsichtigen) Liste: gegen ihn wird das Häkchen lesbar gehalten (<see cref="MarkContrast"/>).</summary>
         public IBrush? PanelBackground { get => GetValue(PanelBackgroundProperty); set => SetValue(PanelBackgroundProperty, value); }
 
-        /// <summary>Spalten (gemeinsam mit dem Spaltenkopf und dem anderen Panel).</summary>
+        /// <summary>Spalten (gemeinsam mit dem Spaltenkopf und dem anderen Panel; Ordner- und Listen-Tabs haben je eigene).</summary>
         public FileColumns Columns
         {
             get => _columns;
@@ -169,6 +169,7 @@ namespace Aitri.Controls
                 _columns.Changed -= OnColumnsChanged;
                 _columns = value;
                 _columns.Changed += OnColumnsChanged;
+                _slotsWidth = -1;   // die Versionsnummer der anderen Spalten sagt nichts über diese: neu legen
                 OnColumnsChanged();
             }
         }
@@ -187,8 +188,23 @@ namespace Aitri.Controls
             }
         }
 
-        /// <summary>Ordner der Ansicht (für die Symbole der Einträge).</summary>
+        /// <summary>Ordner der Ansicht (für die Symbole der Einträge; in einer Liste hat jeder Eintrag seinen eigenen).</summary>
         public string? Folder { get; set; }
+
+        /// <summary>Die gezeigte Liste hat Fundstellen: die Spalte „Fundstelle“ wird gelegt (sonst nicht, auch wenn sie gewählt ist).</summary>
+        public bool ShowHits
+        {
+            get => _showHits;
+            set
+            {
+                if (_showHits == value) return;
+                _showHits = value;
+                InvalidateRows();
+                InvalidateVisual();
+            }
+        }
+
+        bool _showHits;
 
         /// <summary>Doppelklick auf einen Eintrag (der Cursor steht dann darauf).</summary>
         public event Action<FileItem>? ItemActivated;

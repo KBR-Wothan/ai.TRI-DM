@@ -134,6 +134,7 @@ namespace Aitri.Core.Tests
                 ["nav.openInRight"] = "Ctrl+Right",
                 ["nav.editPath"] = "Ctrl+L",
                 ["nav.copyPath"] = "Ctrl+Shift+C",
+                ["nav.gotoFolder"] = "Shift+Enter",
                 ["nav.recentFolders"] = "",
                 ["panel.switch"] = "Tab",
                 ["panel.swap"] = "Ctrl+U",

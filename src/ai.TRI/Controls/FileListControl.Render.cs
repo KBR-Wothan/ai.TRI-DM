@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Utilities;
 
 namespace Aitri.Controls
 {
@@ -22,6 +23,7 @@ namespace Aitri.Controls
         sealed class RowLayouts
         {
             public FileEntry? Entry;
+            public string? Folder;   // Spalte „Ordner“ (Listen-Tabs: ändert sich, wenn der Eintrag nachgeführt wird)
             public bool Marked;
             public int Version = -1;
             public int Frame;
@@ -43,6 +45,7 @@ namespace Aitri.Controls
         ColumnSlot[] _slots = [];
         double _slotsWidth = -1;
         int _slotsColumnsVersion = -1;
+        bool _slotsHits;
         bool _splitExt;
         bool _styleReady;
         Typeface _typeface, _markedTypeface;
@@ -169,7 +172,8 @@ namespace Aitri.Controls
                                 LastCheckBrush = _checkPen.Brush;
                             }
                             if (item.IsParent) DrawGlyph(ctx, ParentGeometry, MutedForeground, null, iconX, iy);
-                            else if (folder != null && icons?.Get(folder, item, pixels) is { } image)
+                            // in einer Liste liegt jeder Eintrag in seinem eigenen Ordner
+                            else if ((item.Dir ?? folder) is { } dir && icons?.Get(dir, item, pixels) is { } image)
                             {
                                 ctx.DrawImage(image, new Rect(iconX, iy, IconSize, IconSize));
                                 bitmaps++;
@@ -270,10 +274,12 @@ namespace Aitri.Controls
 
         void EnsureSlots(double width)
         {
-            if (width == _slotsWidth && _columns.Version == _slotsColumnsVersion) return;
-            _slots = _columns.Layout(width);
+            bool hits = ShowHits;
+            if (width == _slotsWidth && _columns.Version == _slotsColumnsVersion && hits == _slotsHits) return;
+            _slots = _columns.Layout(width, hits);
             _slotsWidth = width;
             _slotsColumnsVersion = _columns.Version;
+            _slotsHits = hits;
             _splitExt = Array.Exists(_slots, s => s.Id == FileColumns.Ext);   // nach den gelegten Spalten: fällt "ext" weg, steht die Endung im Namen
             _layoutVersion++;
         }
@@ -297,7 +303,8 @@ namespace Aitri.Controls
                 r = new RowLayouts();
                 _rows.Add(item, r);
             }
-            if (r.Version != _layoutVersion || !ReferenceEquals(r.Entry, item.Entry) || r.Marked != item.Marked) Build(r, item);
+            if (r.Version != _layoutVersion || !ReferenceEquals(r.Entry, item.Entry) || r.Marked != item.Marked
+                || !ReferenceEquals(r.Folder, item.FolderText)) Build(r, item);
             r.Frame = _frame;
             return r;
         }
@@ -305,6 +312,7 @@ namespace Aitri.Controls
         void Build(RowLayouts r, FileItem item)
         {
             r.Entry = item.Entry;
+            r.Folder = item.FolderText;
             r.Marked = item.Marked;
             r.Version = _layoutVersion;
             if (r.Cells.Length != _slots.Length)
@@ -330,8 +338,24 @@ namespace Aitri.Controls
                 double max = Math.Max(1, slot.Width - 2 * CellPadding - (slot.Id == FileColumns.Name ? NameInset : 0));
                 r.Cells[c] = new TextLayout(text, face, fontSize, fg,
                     textAlignment: FileColumns.IsRightAligned(slot.Id) ? TextAlignment.Right : TextAlignment.Left,
-                    textWrapping: TextWrapping.NoWrap, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: max);
+                    textWrapping: TextWrapping.NoWrap, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: max,
+                    textStyleOverrides: slot.Id == FileColumns.Hit ? HitStyles(item, face, fontSize) : null);
             }
+        }
+
+        /// <summary>
+        /// Spalte „Fundstelle“: der Hinweis vorn gedämpft, die Stellen des Suchbegriffs halbfett in der Akzentfarbe (<see cref="FileColumns.HitParts"/>).
+        /// </summary>
+        IReadOnlyList<ValueSpan<TextRunProperties>>? HitStyles(FileItem item, Typeface face, double fontSize)
+        {
+            if (FileColumns.HitParts(item) is not { } parts || (parts.NoteLength == 0 && parts.Marks.Count == 0)) return null;
+            var spans = new List<ValueSpan<TextRunProperties>>(parts.Marks.Count + 1);
+            if (parts.NoteLength > 0)
+                spans.Add(new ValueSpan<TextRunProperties>(0, parts.NoteLength, new GenericTextRunProperties(face, fontSize, foregroundBrush: MutedForeground)));
+            IBrush? accent = MarkAccentForeground ?? Foreground;
+            foreach ((int start, int length) in parts.Marks)
+                spans.Add(new ValueSpan<TextRunProperties>(start, length, new GenericTextRunProperties(_markedTypeface, fontSize, foregroundBrush: accent)));
+            return spans;
         }
 
         /// <summary>Behält nur die Layouts der eben gezeichneten Zeilen (der Speicher wächst nie über eine Bildschirmseite).</summary>
