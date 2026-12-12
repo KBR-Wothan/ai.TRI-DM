@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
@@ -192,6 +193,25 @@ namespace Aitri.Tests
             Press(w, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => Overlays(w).Current == null);
             w.Close();
+        }
+
+        /// <summary>M7: Eine von Hand bearbeitete settings.json mit leeren oder unbekannten Spalten bringt die Spaltenauswahl nicht zum Absturz.</summary>
+        [AvaloniaFact]
+        public void ColumnsDialog_NullOrUnknownIds_Tolerated()
+        {
+            IReadOnlyList<string>? changed = null;
+            var dialog = new ColumnsDialog(new string?[] { null, " Folder ", "bogus", "size", null }!, ids => changed = ids, list: true);
+            Assert.Equal(true, dialog.Box("name").IsChecked);
+            Assert.Equal(true, dialog.Box("folder").IsChecked);
+            Assert.Equal(true, dialog.Box("size").IsChecked);
+            Assert.Equal(false, dialog.Box("hit").IsChecked);
+
+            dialog.Box("hit").IsChecked = true;
+            Assert.Equal(new[] { "name", "folder", "size", "hit" }, changed);   // gezeigte in ihrer Reihenfolge, „Name“ vorn, neu gewählte dahinter
+
+            var folderTab = new ColumnsDialog(new string?[] { null, "ext" }!, _ => { });
+            Assert.Equal(true, folderTab.Box("ext").IsChecked);
+            Assert.False(folderTab.Box("folder").IsVisible);
         }
 
         // ---- Esc während des Einlesens ----

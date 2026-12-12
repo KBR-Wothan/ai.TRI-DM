@@ -52,8 +52,9 @@ namespace Aitri
         IReadOnlyList<PathChange> _changes = [];
 
         /// <summary>
-        /// Nach dem Lauf: <see cref="MovedFiles"/> und die obersten ganz verschobenen Ordner (über Laufwerke: Quellordner danach entfernt) –
-        /// ein Listen-Tab gibt allem darunter den neuen Ort.
+        /// Nach dem Lauf: <see cref="MovedFiles"/>, die obersten ganz verschobenen Ordner (über Laufwerke: Quellordner danach entfernt; beim
+        /// Zusammenführen auf demselben Laufwerk der geleerte Quellordner) – ein Listen-Tab gibt allem darunter den neuen Ort – und die
+        /// Verschiebungen, die ein vorhandenes Ziel ersetzt haben (Überschreiben; in <see cref="MovedFiles"/> fehlen sie bewusst).
         /// </summary>
         public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
 
@@ -81,7 +82,8 @@ namespace Aitri
                 mover.Record();
                 IReadOnlyList<(string From, string To)> moved = mover.Moved();
                 Volatile.Write(ref _moved, moved);
-                Volatile.Write(ref _changes, mover.MovedFolders().Concat(moved.Select(m => new PathChange(m.From, m.To))).ToList());
+                Volatile.Write(ref _changes, mover.MovedFolders().Concat(moved.Select(m => new PathChange(m.From, m.To)))
+                    .Concat(mover.OtherChanges()).ToList());
                 undo.Commit(this, Request.TargetDir);
             }
         }
@@ -97,6 +99,12 @@ namespace Aitri
             readonly HashSet<PlanItem> _movedFiles = new();
             readonly HashSet<PlanItem> _emptied = new();
             readonly List<(string From, string To)> _renamed = new();
+            // nur für die Listen-Tabs (PathChanges), nicht für Journal und MovedFiles: Verschiebungen, die ein Ziel ersetzt haben, und
+            // Quellordner, die nach dem Zusammenführen auf demselben Laufwerk entfernt wurden
+            readonly List<PathChange> _other = new();
+
+            /// <summary>Ersetzte Ziele und zusammengeführte (danach entfernte) Quellordner, Quelle → Ziel.</summary>
+            public IReadOnlyList<PathChange> OtherChanges() => _other;
 
             /// <summary>
             /// Schritte <see cref="UndoStepKind.Moved"/> je oberstem vollständig verschobenen Eintrag: über Laufwerke ein neu angelegter Zielordner,
@@ -187,12 +195,19 @@ namespace Aitri
                 if (check.Keep)
                 {
                     if (check.Issue != null) job.AddIssue(new JobIssue(src, check.Issue));
-                    else if (!copy.Replaced) _movedFiles.Add(item);     // Quelle schon weg: die Kopie am Ziel ist jetzt der Eintrag
+                    else Arrived(item, copy);     // Quelle schon weg: die Kopie am Ziel ist jetzt der Eintrag
                     return;
                 }
                 // scheitert das Löschen, bleiben Kopie und Quelle (Rückfrage; übersprungen steht in den Issues)
                 var (deleted, _) = await errors.TryAsync(src, () => { JobErrors.IfPresent(src, () => fs.DeleteFile(src)); return true; }).ConfigureAwait(false);
-                if (deleted && !copy.Replaced) _movedFiles.Add(item);
+                if (deleted) Arrived(item, copy);
+            }
+
+            /// <summary>Die Datei ist ganz am Ziel, die Quelle weg: verschoben (MovedFiles, Journal) – oder, hat sie ein Ziel ersetzt, nur für die Listen.</summary>
+            void Arrived(PlanItem item, FileCopyResult copy)
+            {
+                if (!copy.Replaced) _movedFiles.Add(item);
+                else _other.Add(new PathChange(item.SourcePath, copy.TargetPath));
             }
 
             /// <summary>Keep: Quelle nicht löschen (mit Grund als Issue; ohne Grund, wenn sie schon weg ist).</summary>
@@ -292,8 +307,12 @@ namespace Aitri
                     // Überschreiben: nur eine Datei durch eine Datei; einen Ordner ersetzt Verschieben nie
                     if (!entry.IsDir && !existing.IsDir)
                     {
-                        // ersetzt: lässt sich nicht zurücknehmen – kein Schritt, nur der Hinweis im Titel
-                        if (await RenameAsync(src, dest, replace: true).ConfigureAwait(false) == RenameOutcome.Moved) undo.NoteOverwritten();
+                        // ersetzt: lässt sich nicht zurücknehmen – kein Schritt, nur der Hinweis im Titel; die Listen führen den Eintrag nach
+                        if (await RenameAsync(src, dest, replace: true).ConfigureAwait(false) == RenameOutcome.Moved)
+                        {
+                            undo.NoteOverwritten();
+                            _other.Add(new PathChange(src, dest));
+                        }
                         return;
                     }
                     if (!await errors.HandleAsync(dest, JobErrors.AlreadyExists(dest)).ConfigureAwait(false)) return;
@@ -312,7 +331,8 @@ namespace Aitri
                     await MoveItemAsync(FsPath.Combine(srcDir, c.Name), c, destDir).ConfigureAwait(false);
                     ctx.Report(p => p.FilesDone++);
                 }
-                await RemoveIfEmptyAsync(srcDir).ConfigureAwait(false);
+                // geleert und entfernt: ein Listen-Tab, der den Quellordner selbst zeigt, bekommt den Zielordner (der Inhalt ist schon gemeldet)
+                if (await RemoveIfEmptyAsync(srcDir).ConfigureAwait(false)) _other.Add(new PathChange(srcDir, destDir));
             }
 
             async Task<RenameOutcome> RenameAsync(string src, string dest, bool replace)

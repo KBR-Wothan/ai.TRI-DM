@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Aitri
 {
@@ -164,7 +165,14 @@ namespace Aitri
         /// "..". Markierungen und Cursor bleiben auf Einträgen, die es weiter gibt (über den vollen Pfad) – so ersetzt eine Quelle ihre Liste
         /// (Index, dann Durchlauf; Strg+R), ohne dass die Auswahl verloren geht. Ein Pfad, der doppelt kommt, zählt einmal (der erste).
         /// </summary>
-        public void SetListEntries(IEnumerable<ListEntry> entries, string? baseDir)
+        public void SetListEntries(IEnumerable<ListEntry> entries, string? baseDir) => SetListEntries(entries, baseDir, null);
+
+        /// <summary>
+        /// Wie <see cref="SetListEntries(IEnumerable{ListEntry}, string?)"/>; vorher werden die neuen Einträge um <paramref name="pending"/>
+        /// nachgeführt (eigene Änderungen, die während des Laufs der Quelle kamen – sie sah noch den alten Stand), der Reihe nach je Stapel.
+        /// Erst danach zählen Markierung und Cursor über den Pfad: ein markierter, inzwischen verschobener Eintrag bleibt markiert.
+        /// </summary>
+        internal void SetListEntries(IEnumerable<ListEntry> entries, string? baseDir, IReadOnlyList<IReadOnlyList<PathChange>>? pending)
         {
             string? keep = CurrentKey();
             var oldMarked = new HashSet<string>(_cmp);
@@ -175,33 +183,34 @@ namespace Aitri
             _parent = null;
             _all.Clear();
             _byKey = new Dictionary<string, FileItem>(_cmp);
-            foreach (ListEntry e in entries)
+            foreach (FileItem item in Pending(entries.Select(NewItem).ToList(), pending))
             {
-                FileItem item = NewItem(e);
                 if (!_byKey.TryAdd(item.Key, item)) continue;
                 item.Marked = oldMarked.Contains(item.Key);
                 _all.Add(item);
             }
-            _all.Sort(CompareList);
+            SortList();
             Rebuild(keep);
         }
 
         /// <summary>
         /// Weitere Einträge einer Liste (ein Block der Quelle); ein Pfad, den es schon gibt, bekommt den neuen Eintrag (Markierung bleibt).
-        /// Zeigt die Ansicht noch keine Liste, beginnt sie eine (wie <see cref="SetListEntries"/>).
+        /// Zeigt die Ansicht noch keine Liste, beginnt sie eine (wie <see cref="SetListEntries(IEnumerable{ListEntry}, string?)"/>).
         /// </summary>
-        public void AddListEntries(IReadOnlyList<ListEntry> chunk, string? baseDir)
+        public void AddListEntries(IReadOnlyList<ListEntry> chunk, string? baseDir) => AddListEntries(chunk, baseDir, null);
+
+        /// <summary>Wie <see cref="AddListEntries(IReadOnlyList{ListEntry}, string?)"/>, die neuen Einträge vorher um <paramref name="pending"/> nachgeführt.</summary>
+        internal void AddListEntries(IReadOnlyList<ListEntry> chunk, string? baseDir, IReadOnlyList<IReadOnlyList<PathChange>>? pending)
         {
             if (!_list)
             {
-                SetListEntries(chunk, baseDir);
+                SetListEntries(chunk, baseDir, pending);
                 return;
             }
             string? keep = CurrentKey();
             var add = new List<FileItem>(chunk.Count);
-            foreach (ListEntry e in chunk)
+            foreach (FileItem item in Pending(chunk.Select(NewItem).ToList(), pending))
             {
-                FileItem item = NewItem(e);
                 if (_byKey.TryGetValue(item.Key, out FileItem? existing))
                 {
                     int ei = _all.IndexOf(existing);
@@ -221,6 +230,69 @@ namespace Aitri
         }
 
         FileItem NewItem(ListEntry e) => FileItem.ForList(e, FsPath.Normalize(e.Dir), _baseDir, _cmp);
+
+        /// <summary>Führt neue Listenzeilen um die Stapel <paramref name="pending"/> nach (der Reihe nach); entfernte fallen weg.</summary>
+        List<FileItem> Pending(List<FileItem> items, IReadOnlyList<IReadOnlyList<PathChange>>? pending)
+        {
+            if (pending == null || pending.Count == 0) return items;
+            foreach (IReadOnlyList<PathChange> batch in pending)
+            {
+                if (batch.Count == 0) continue;
+                var map = new PathMap(batch, _cmp);
+                items.RemoveAll(item =>
+                {
+                    if (!map.TryMap(item.Key, out string? to)) return false;
+                    if (to == null) return true;
+                    item.Relocate(to, _baseDir, _cmp);
+                    return false;
+                });
+            }
+            return items;
+        }
+
+        /// <summary>Listenmodus: ganze Liste neu sortieren (gezählt für Tests: Nachführen, das nur entfernt, sortiert nicht).</summary>
+        void SortList()
+        {
+            _all.Sort(CompareList);
+            ListSorts++;
+        }
+
+        /// <summary>Wie oft die Liste ganz neu sortiert wurde (für Tests).</summary>
+        internal int ListSorts { get; private set; }
+
+        /// <summary>
+        /// Ein Stapel <see cref="PathChange"/> als gleichzeitige Abbildung alter auf neue Pfade: ein Pfad selbst oder sein tiefster Vorfahr,
+        /// der sich geändert hat. Vorfahren werden ohne Teilzeichenketten nachgeschlagen, wo der Vergleicher Spannen kann.
+        /// </summary>
+        sealed class PathMap
+        {
+            readonly Dictionary<string, string?> _map;
+            readonly Dictionary<string, string?>.AlternateLookup<ReadOnlySpan<char>> _lookup;
+            readonly bool _spans;
+
+            public PathMap(IReadOnlyList<PathChange> changes, StringComparer cmp)
+            {
+                _map = new Dictionary<string, string?>(cmp);
+                foreach (PathChange ch in changes) _map[FsPath.Normalize(ch.From)] = ch.To == null ? null : FsPath.Normalize(ch.To);
+                _spans = _map.TryGetAlternateLookup(out _lookup);
+            }
+
+            /// <summary>True, wenn der Pfad betroffen ist; <paramref name="to"/> ist dann sein neuer Pfad oder null (entfernt).</summary>
+            public bool TryMap(string key, out string? to)
+            {
+                if (_map.TryGetValue(key, out to)) return true;
+                for (int i = key.Length - 1; i > 0; i--)
+                {
+                    if (!FsPath.IsSeparator(key[i])) continue;
+                    bool found = _spans ? _lookup.TryGetValue(key.AsSpan(0, i), out to) : _map.TryGetValue(key.Substring(0, i), out to);
+                    if (!found) continue;
+                    if (to != null) to += key.Substring(i);
+                    return true;
+                }
+                to = null;
+                return false;
+            }
+        }
 
         void Merge(List<FileItem> add)
         {
@@ -313,41 +385,24 @@ namespace Aitri
         /// <summary>
         /// Führt eigene Änderungen nach (Listenmodus; im Ordnermodus sorgt die Ordnerüberwachung dafür): ein entfernter Pfad nimmt den Eintrag
         /// (und alles darunter) heraus; ein verschobener bzw. umbenannter gibt dem Eintrag – und allem unter einem verschobenen Ordner – den
-        /// neuen Pfad (Markierung und Cursor bleiben). Neue Dateien erscheinen nicht. Je Eintrag gilt die tiefste passende Änderung; Pfade
-        /// werden über <paramref name="cmp"/> verglichen.
+        /// neuen Pfad (Markierung und Cursor bleiben). Neue Dateien erscheinen nicht. Der Stapel ist eine gleichzeitige Abbildung alter auf
+        /// neue Pfade (<see cref="Job.PathChanges"/>); je Eintrag gilt die tiefste passende Änderung; Pfade werden über <paramref name="cmp"/>
+        /// verglichen. Neu sortiert wird nur, wenn ein Eintrag einen neuen Pfad bekam – Entfernen erhält die Reihenfolge.
         /// </summary>
         public void ApplyPathChanges(IReadOnlyList<PathChange> changes, StringComparer cmp)
         {
             if (!_list || changes.Count == 0 || _all.Count == 0) return;
-            var map = new Dictionary<string, string?>(cmp);
-            foreach (PathChange ch in changes) map[FsPath.Normalize(ch.From)] = ch.To == null ? null : FsPath.Normalize(ch.To);
-            // Vorfahren eines Pfads ohne Teilzeichenketten nachschlagen (die Vergleicher der Plattform können Spannen)
-            bool spans = map.TryGetAlternateLookup(out Dictionary<string, string?>.AlternateLookup<ReadOnlySpan<char>> lookup);
-
+            var map = new PathMap(changes, cmp);
             var hits = new List<(FileItem Item, string? NewPath)>();
             foreach (FileItem item in _all)
-            {
-                string key = item.Key;
-                if (map.TryGetValue(key, out string? to))
-                {
-                    hits.Add((item, to));
-                    continue;
-                }
-                for (int i = key.Length - 1; i > 0; i--)
-                {
-                    if (!FsPath.IsSeparator(key[i])) continue;
-                    bool found = spans ? lookup.TryGetValue(key.AsSpan(0, i), out to) : map.TryGetValue(key.Substring(0, i), out to);
-                    if (!found) continue;
-                    hits.Add((item, to == null ? null : to + key.Substring(i)));
-                    break;
-                }
-            }
+                if (map.TryMap(item.Key, out string? to)) hits.Add((item, to));
             if (hits.Count == 0) return;
 
             FileItem? current = Current;
             int oldCursor = _cursor;
             foreach (var (item, _) in hits) _byKey.Remove(item.Key);
             var gone = new HashSet<FileItem>(ReferenceEqualityComparer.Instance);
+            bool relocated = false;
             foreach (var (item, newPath) in hits)
             {
                 if (newPath == null)
@@ -356,12 +411,13 @@ namespace Aitri
                     continue;
                 }
                 item.Relocate(newPath, _baseDir, _cmp);
+                relocated = true;
                 // am Ziel stand schon ein Eintrag der Liste (ersetzt): der nachgeführte bleibt, mit seiner Markierung
                 if (_byKey.TryGetValue(item.Key, out FileItem? replaced) && !ReferenceEquals(replaced, item)) gone.Add(replaced);
                 _byKey[item.Key] = item;
             }
             if (gone.Count > 0) _all.RemoveAll(gone.Contains);
-            _all.Sort(CompareList);
+            if (relocated) SortList();
             Rebuild(current != null && !gone.Contains(current) ? current.Key : null, oldCursor);
         }
 
@@ -375,7 +431,7 @@ namespace Aitri
             Sort = k;
             Descending = descending;
             string? keep = CurrentKey();
-            if (_list) _all.Sort(CompareList);
+            if (_list) SortList();
             else _all.Sort(Compare);
             Rebuild(keep);
         }
@@ -526,6 +582,20 @@ namespace Aitri
             var names = new string[_byKey.Count];
             _byKey.Keys.CopyTo(names, 0);
             return names;
+        }
+
+        /// <summary>
+        /// Listenmodus: die Namen, die mehrmals vorkommen (gleiche Namen aus verschiedenen Ordnern, auch ausgeblendete), Vergleich wie die
+        /// Ansicht; im Ordnermodus leer (Namen sind dort eindeutig). Für Anzeigen, die sagen müssen, welcher Eintrag gemeint ist.
+        /// </summary>
+        public IReadOnlySet<string> AmbiguousNames()
+        {
+            var twice = new HashSet<string>(_cmp);
+            if (!_list) return twice;
+            var seen = new HashSet<string>(_cmp);
+            foreach (FileItem i in _all)
+                if (!seen.Add(i.Entry.Name)) twice.Add(i.Entry.Name);
+            return twice;
         }
 
         /// <summary>Sichtbare Markierte (ohne ".."); ohne Markierung der Eintrag unter dem Cursor.</summary>

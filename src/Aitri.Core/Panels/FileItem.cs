@@ -69,15 +69,7 @@ namespace Aitri
         {
             if (this is not ListItem l) return;
             string name = FsPath.Name(newPath);
-            if (!string.Equals(name, Entry.Name, StringComparison.Ordinal))
-            {
-                FileEntry e = Entry;
-                SetEntry(new FileEntry
-                {
-                    Name = name, Kind = e.Kind, Size = e.Size, ModifiedUtc = e.ModifiedUtc, CreatedUtc = e.CreatedUtc, Attributes = e.Attributes,
-                    IsLink = e.IsLink, IsCloudPlaceholder = e.IsCloudPlaceholder, IsHidden = e.IsHidden, IsSystem = e.IsSystem,
-                });
-            }
+            if (!string.Equals(name, Entry.Name, StringComparison.Ordinal)) SetEntry(Entry.WithName(name));   // alle übrigen Angaben gehen mit
             l.Place(FsPath.Parent(newPath) ?? newPath, null, baseDir, cmp, l.Part.Hit, l.Part.Note);
         }
 

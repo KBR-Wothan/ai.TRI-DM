@@ -396,5 +396,247 @@ namespace Aitri.Core.Tests
             c.ListColumns.Remove("hit");
             Assert.Contains("hit", s.ListColumns);
         }
+
+        // ==== Fix-Runde 1 ====
+
+        static async Task WaitUntil(Func<bool> cond)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (!cond())
+            {
+                if (sw.ElapsedMilliseconds > 10000) throw new TimeoutException("Bedingung nicht erfüllt");
+                await Task.Delay(5, Ct);
+            }
+        }
+
+        /// <summary>Listen-Tab über <paramref name="root"/> am echten Dateisystem, verbunden mit OwnChanges und einer Warteschlange.</summary>
+        static async Task<(Workspace Ws, PanelTab Tab, JobQueue Queue)> TrackedList(IPlatform platform, string root, ScriptedPrompt prompt,
+            params ListEntry[] entries)
+        {
+            var ws = new Workspace(platform, root);
+            await ws.Left.Active.NavigateAsync(root);
+            PanelTab tab = ws.Left.Active;
+            await tab.ShowListAsync(new TestListSource("Suche: x", root, entries));
+            var changes = new OwnChanges();
+            changes.Changed += ws.ApplyPathChanges;
+            var queue = new JobQueue(prompt, TimeSpan.FromMilliseconds(50));
+            queue.Changed += changes.ReportFinished;
+            return (ws, tab, queue);
+        }
+
+        /// <summary>
+        /// I1: Verschieben, das ein vorhandenes Ziel ersetzt (Überschreiben), führt den Eintrag nach – auf demselben Laufwerk und über Laufwerke;
+        /// der ersetzte Zieleintrag der Liste bleibt nicht als zweiter, veralteter Eintrag stehen, die Markierung geht mit.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        [SupportedOSPlatform("windows")]
+        public async Task MoveOverwrite_EntryFollows_NoStaleEntry(bool sameVolume)
+        {
+            using var t = new TempTree("aitri-list-");
+            string a = t.File("A/x.txt", "neu"), z = t.File("Z/x.txt", "alt");
+            var win = TestPlatform.Windows();
+            var fs = new FaultyFileSystem(win.Fs) { SameVolumeResult = sameVolume };
+            var platform = new TestPlatform(fs, win.Shell);
+            var (ws, tab, queue) = await TrackedList(platform, t.Root, new ScriptedPrompt().Conflict(ConflictChoice.Overwrite, forAll: true),
+                E(t.P("A"), "x.txt"), E(t.P("Z"), "x.txt"));
+            try
+            {
+                Assert.True(tab.View.TrySelectPath(a));
+                tab.View.ToggleMark();
+
+                var move = (MoveJob)await Run(queue, new MoveJob(platform, new CopyRequest([a], t.P("Z"), new CopyDefaults(), Move: true, StartNow: false)));
+
+                Assert.Contains(new PathChange(a, z), move.PathChanges);
+                Assert.DoesNotContain(move.MovedFiles, m => m.From == a);        // MovedFiles bleibt, wie es war (ersetzte Ziele fehlen dort)
+                FileItem only = Assert.Single(tab.View.Visible);
+                Assert.Equal(z, tab.PathOf(only));
+                Assert.True(only.Marked);
+                Assert.Equal("neu", File.ReadAllText(z));
+            }
+            finally
+            {
+                foreach (PanelTab x in ws.Left.Tabs.Concat(ws.Right.Tabs)) x.Dispose();
+            }
+        }
+
+        /// <summary>M1: Verschieben in einen gleichnamigen Ordner (Zusammenführen auf demselben Laufwerk) meldet auch den Quellordner selbst.</summary>
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public async Task MergeMove_SameVolume_ReportsSourceFolder()
+        {
+            using var t = new TempTree("aitri-list-");
+            string c = t.File("Q/Sub/c.txt", "c");
+            t.Dir("Z/Sub");
+            var win = TestPlatform.Windows();
+            var platform = new TestPlatform(win.Fs, win.Shell);
+            var (ws, tab, queue) = await TrackedList(platform, t.Root, new ScriptedPrompt(),
+                TestListSource.Entry(t.P("Q"), "Sub", isDir: true), E(t.P("Q/Sub"), "c.txt"));
+            try
+            {
+                var move = await Run(queue, new MoveJob(platform, new CopyRequest([t.P("Q/Sub")], t.P("Z"), new CopyDefaults(), Move: true, StartNow: false)));
+
+                Assert.False(Directory.Exists(t.P("Q/Sub")));
+                Assert.Contains(new PathChange(t.P("Q/Sub"), t.P("Z/Sub")), move.PathChanges);
+                Assert.Equal(new[] { t.P("Z/Sub"), t.P("Z/Sub/c.txt") }, Paths(tab));
+            }
+            finally
+            {
+                foreach (PanelTab x in ws.Left.Tabs.Concat(ws.Right.Tabs)) x.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// M3 (Review Focus 3): zwei gleichnamige Einträge in verschiedenen Ordnern – Umbenennen bzw. Verschieben nur des einen führt nur ihn nach;
+        /// der andere bleibt unberührt, die Markierung bleibt am richtigen.
+        /// </summary>
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public async Task SameNameTwoFolders_RenameAndMove_OnlyThatEntryFollows()
+        {
+            using var t = new TempTree("aitri-list-");
+            string a = t.File("A/Rechnung.pdf", "a"), b = t.File("B/Rechnung.pdf", "b");
+            t.Dir("Z");
+            var win = TestPlatform.Windows();
+            var platform = new TestPlatform(win.Fs, win.Shell);
+            var (ws, tab, queue) = await TrackedList(platform, t.Root, new ScriptedPrompt(), E(t.P("A"), "Rechnung.pdf"), E(t.P("B"), "Rechnung.pdf"));
+            try
+            {
+                Assert.True(tab.View.TrySelectPath(b));
+                tab.View.ToggleMark();
+                FileItem Item(string path) => tab.View.Visible.Single(i => tab.PathOf(i) == path);
+
+                // Umbenennen nur von B\Rechnung.pdf
+                var item = new RenameItem(b, new FileEntry { Name = "Rechnung.pdf", Kind = EntryKind.File, Size = 1 });
+                await Run(queue, new RenameJob(platform, [new RenameRow(item, "Rechnung-B.pdf", RenameState.Ok, null)], null));
+                string renamed = t.P("B/Rechnung-B.pdf");
+                Assert.Equal(new[] { a, renamed }.Order(StringComparer.OrdinalIgnoreCase), Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+                Assert.True(Item(renamed).Marked);
+                Assert.False(Item(a).Marked);
+                Assert.Equal("Rechnung.pdf", Item(a).Entry.Name);
+
+                // Verschieben nur des (umbenannten) B-Eintrags; A bleibt, wo er ist
+                await Run(queue, new MoveJob(platform, new CopyRequest([renamed], t.P("Z"), new CopyDefaults(), Move: true, StartNow: false)));
+                string moved = t.P("Z/Rechnung-B.pdf");
+                Assert.Equal(new[] { a, moved }.Order(StringComparer.OrdinalIgnoreCase), Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+                Assert.True(Item(moved).Marked);
+                Assert.False(Item(a).Marked);
+                Assert.Equal(t.P("A"), Item(a).Dir);
+            }
+            finally
+            {
+                foreach (PanelTab x in ws.Left.Tabs.Concat(ws.Right.Tabs)) x.Dispose();
+            }
+        }
+
+        /// <summary>I2: eine eigene Änderung während Strg+R (die Quelle sah noch den alten Stand) gilt auch nach dem Ende des Laufs.</summary>
+        [Fact]
+        public async Task Rerun_DeleteAndMoveDuringRun_KeptAfterCommit()
+        {
+            var (tab, _) = await Archive();
+            using var __ = tab;
+            var src = Search(E(P("Archiv", "A"), "a.pdf"), E(P("Archiv", "B"), "b.pdf"), E(P("Archiv", "B"), "c.pdf"));
+            src.Chunk = 1;
+            await tab.ShowListAsync(src);
+            Assert.True(tab.View.TrySelectPath(P("Archiv", "A", "a.pdf")));
+            tab.View.ToggleMark();
+            using var hold = new ManualResetEventSlim(false);
+            src.HoldAfterFirst = hold;   // der erneute Lauf wartet nach dem ersten Block – er liefert danach den Stand von vorher
+
+            Task rerun = tab.RefreshAsync();
+            await WaitUntil(() => src.Runs == 2);
+            tab.ApplyPathChanges([new PathChange(P("Archiv", "B", "b.pdf"), null)]);
+            tab.ApplyPathChanges([new PathChange(P("Archiv", "A", "a.pdf"), P("Archiv", "B", "a2.pdf"))]);
+            Assert.Equal(new[] { P("Archiv", "B", "a2.pdf"), P("Archiv", "B", "c.pdf") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+            hold.Set();
+            await rerun.WaitAsync(Timeout, Ct);
+
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.Equal(new[] { P("Archiv", "B", "a2.pdf"), P("Archiv", "B", "c.pdf") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+            Assert.True(tab.View.Visible.Single(i => tab.PathOf(i) == P("Archiv", "B", "a2.pdf")).Marked);
+
+            // nach dem Lauf gilt wieder, was die Quelle liefert (die Änderungen sind abgearbeitet)
+            src.HoldAfterFirst = null;
+            src.Next = () => [E(P("Archiv", "B"), "c.pdf"), E(P("Archiv", "B"), "neu.pdf")];
+            await tab.RefreshAsync();
+            Assert.Equal(new[] { P("Archiv", "B", "c.pdf"), P("Archiv", "B", "neu.pdf") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// I2: eine eigene Änderung zwischen dem ersten Ergebnis und dem Ersetzen (Replace, z. B. Index, dann Durchlauf) – der neue Pfad und die
+        /// Markierung bleiben, ein gelöschter Eintrag kommt nicht wieder; auch ein später eintreffender Block bringt den alten Pfad nicht zurück.
+        /// </summary>
+        [Fact]
+        public async Task Replace_MoveAndDeleteDuringRun_KeptAfterReplace()
+        {
+            var (tab, _) = await Archive();
+            using var __ = tab;
+            using var gate = new ManualResetEventSlim(false);
+            var src = Search();
+            src.Script = async (sink, ct) =>
+            {
+                sink.Add([E(P("Archiv", "A"), "a.pdf"), E(P("Archiv", "B"), "b.pdf")]);
+                await Task.Run(() => gate.Wait(ct), ct);
+                // der Durchlauf sah noch den alten Stand
+                sink.Replace([E(P("Archiv", "A"), "a.pdf"), E(P("Archiv", "B"), "b.pdf"), E(P("Archiv", "B"), "c.pdf")]);
+                sink.Add([E(P("Archiv", "A"), "a.pdf")]);
+            };
+            Task shown = tab.ShowListAsync(src);
+            await WaitUntil(() => tab.View.Visible.Count == 2);
+            Assert.True(tab.View.TrySelectPath(P("Archiv", "A", "a.pdf")));
+            tab.View.ToggleMark();
+            tab.ApplyPathChanges([new PathChange(P("Archiv", "A", "a.pdf"), P("Archiv", "B", "a2.pdf")), new PathChange(P("Archiv", "B", "b.pdf"), null)]);
+            gate.Set();
+            await shown.WaitAsync(Timeout, Ct);
+
+            Assert.Equal(new[] { P("Archiv", "B", "a2.pdf"), P("Archiv", "B", "c.pdf") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+            Assert.True(tab.View.Visible.Single(i => tab.PathOf(i) == P("Archiv", "B", "a2.pdf")).Marked);
+            Assert.Equal(P("Archiv", "B", "a2.pdf"), tab.PathOf(tab.View.Current!));
+        }
+
+        /// <summary>M4: Umbenennen eines Eintrags kopiert alle übrigen Angaben (auch künftige Felder) – keine Kopie Feld für Feld.</summary>
+        [Fact]
+        public void FileEntry_WithName_KeepsEveryOtherProperty()
+        {
+            var e = new FileEntry { Name = "a.txt" };
+            foreach (var p in typeof(FileEntry).GetProperties().Where(p => p.CanWrite && p.Name != nameof(FileEntry.Name)))
+            {
+                object value = p.PropertyType switch
+                {
+                    var t when t == typeof(bool) => true,
+                    var t when t == typeof(long) => 4711L,
+                    var t when t == typeof(DateTime) => new DateTime(2026, 12, 11, 8, 30, 0, DateTimeKind.Utc),
+                    var t when t == typeof(FileAttributes) => FileAttributes.ReadOnly | FileAttributes.Archive,
+                    var t when t == typeof(EntryKind) => EntryKind.Directory,
+                    var t => throw new InvalidOperationException("Testwert für " + t + " fehlt"),
+                };
+                p.SetValue(e, value);
+            }
+            FileEntry n = e.WithName("b.txt");
+            Assert.Equal("b.txt", n.Name);
+            Assert.Equal("a.txt", e.Name);
+            Assert.NotSame(e, n);
+            foreach (var p in typeof(FileEntry).GetProperties().Where(p => p.Name != nameof(FileEntry.Name)))
+                Assert.Equal(p.GetValue(e), p.GetValue(n));
+        }
+
+        /// <summary>M5: Nachführen, das nur entfernt, sortiert die Liste nicht neu (die Reihenfolge bleibt beim Entfernen erhalten).</summary>
+        [Fact]
+        public async Task ApplyPathChanges_RemovalsOnly_NoResort()
+        {
+            var (tab, _) = await Archive();
+            using var __ = tab;
+            await tab.ShowListAsync(Search(E(P("Archiv", "A"), "a.pdf"), E(P("Archiv", "B"), "b.pdf"), E(P("Archiv", "B"), "c.pdf")));
+            int sorts = tab.View.ListSorts;
+
+            tab.ApplyPathChanges([new PathChange(P("Archiv", "B", "b.pdf"), null)]);
+            Assert.Equal(sorts, tab.View.ListSorts);
+            Assert.Equal(new[] { P("Archiv", "A", "a.pdf"), P("Archiv", "B", "c.pdf") }, Paths(tab));
+
+            tab.ApplyPathChanges([new PathChange(P("Archiv", "A", "a.pdf"), P("Archiv", "B", "z.pdf"))]);
+            Assert.Equal(sorts + 1, tab.View.ListSorts);
+            Assert.Equal(new[] { P("Archiv", "B", "c.pdf"), P("Archiv", "B", "z.pdf") }, Paths(tab));
+        }
     }
 }

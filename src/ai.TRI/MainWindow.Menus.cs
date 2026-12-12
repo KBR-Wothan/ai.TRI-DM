@@ -57,7 +57,7 @@ namespace Aitri
                     // nicht markiert: nur diese Zeile, auch wenn andere markiert sind
                     currentOnly = !item.Marked;
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
-                    title = items.Count == 1 ? Format.Shorten(items[0].Entry.Name) : L.F("{0} markierte Elemente", items.Count);
+                    title = items.Count == 1 ? Format.Shorten(CommandSelection.DisplayName(tab, items[0])) : L.F("{0} markierte Elemente", items.Count);
                     entries = RowEntries(items.Count > 1, tab.IsList);
                     // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13);
                     // über die vollen Pfade – in einer Liste können gleiche Namen aus verschiedenen Ordnern stehen

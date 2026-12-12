@@ -57,6 +57,17 @@ namespace Aitri
         /// <summary>
         /// Pfade, die der Auftrag verschoben, umbenannt oder entfernt hat (für die Listen-Tabs, <see cref="OwnChanges"/>); gültig, sobald er
         /// fertig ist (<see cref="IsFinished"/>), auch nach Abbruch oder Fehler für das bis dahin Erledigte. Neu Angelegtes fehlt.
+        /// <para>
+        /// Vertrag: die Liste ist <b>eine gleichzeitige Abbildung alter auf endgültige Pfade</b> (<see cref="DirectoryView.ApplyPathChanges"/>
+        /// wendet sie in einem Durchgang an – so stimmen auch Tausch und Ringe aus <see cref="RenameBatch"/>). Je ursprünglichem Pfad höchstens
+        /// ein Eintrag, mit seinem <b>letzten</b> Ort (<c>To</c>) bzw. null, wenn er weg ist; Zwischenschritte (A→B, dann B→C) meldet der
+        /// Auftrag als A→C, nicht als zwei Einträge. Ein Ordner steht für alles darunter; ein Eintrag für einen tieferen Pfad hat Vorrang.
+        /// </para>
+        /// <para>
+        /// Liefern: <see cref="MoveJob"/>, <see cref="DeleteJob"/>, <see cref="RenameJob"/>, <see cref="UndoJob"/>. Noch nicht: das Ablegen des
+        /// Belegeingangs (FilingJob) und die Läufe der Jobs (JobRunJob, z. B. Löschen im Spiegel) – auch das sind Änderungen durch ai.TRI selbst;
+        /// bis sie liefern, sehen Listen-Tabs sie erst nach Strg+R.
+        /// </para>
         /// </summary>
         public virtual IReadOnlyList<PathChange> PathChanges => [];
 
