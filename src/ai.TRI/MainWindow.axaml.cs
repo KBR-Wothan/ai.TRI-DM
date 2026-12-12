@@ -116,6 +116,12 @@ namespace Aitri
                     rt.JobPrompt.Detach();
                 };
             }
+            if (rt.Services.IndexControl is { } index)
+            {
+                // Stand des Suchindex in der Statuszeile („Index: 1.240 von 8.300“, Klick hält an bzw. setzt fort)
+                Queue.InitIndex(index);
+                Closed += (_, _) => Queue.DetachIndex();
+            }
             ApplyPlacement(rt);
             PositionChanged += (_, _) => RememberNormalLater();
             Opened += OnOpened;
@@ -196,6 +202,8 @@ namespace Aitri
         {
             IReadOnlyList<string> notices = _rt!.CompleteStartup(Startup.SinceProcessStart());
             if (notices.Count > 0) _ui!.Notify(string.Join(" ", notices), error: true);
+            // Hinweise des Suchindex (z. B. beschädigt und neu aufgebaut), auch solche, die schon vor dem ersten Bild entstanden sind
+            _rt.IndexNotices.Attach(text => _ui!.Notify(text, error: true));
             // Jobs: „Beim Öffnen prüfen“, Meldungen ohne Infobereich, vorgemerkte Originale (alles im Hintergrund, Rückfragen als Dialog)
             StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance)
                 .RunAsync();

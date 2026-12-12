@@ -7,7 +7,10 @@ using System.Threading;
 
 namespace Aitri.Platform.Windows
 {
-    /// <summary>Überwacht einen Ordner mit FileSystemWatcher und bündelt die Meldungen im 200-ms-Takt.</summary>
+    /// <summary>
+    /// Überwacht einen Ordner mit FileSystemWatcher und bündelt die Meldungen im 200-ms-Takt. Mit <c>recursive</c> samt Unterordnern: die
+    /// Namen sind dann relativ zum Ordner, mit Trennzeichen (so liefert sie FileSystemWatcher).
+    /// </summary>
     [SupportedOSPlatform("windows")]
     sealed class WinDirWatcher : IDirWatcher
     {
@@ -20,7 +23,7 @@ namespace Aitri.Platform.Windows
 
         public event Action<IReadOnlyList<DirChange>> Changed = delegate { };
 
-        public WinDirWatcher(string dir)
+        public WinDirWatcher(string dir, bool recursive = false)
         {
             timer = new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
             try
@@ -29,7 +32,7 @@ namespace Aitri.Platform.Windows
                 {
                     InternalBufferSize = 64 * 1024,
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.Attributes,
-                    IncludeSubdirectories = false,
+                    IncludeSubdirectories = recursive,
                 };
             }
             catch (Exception ex) when (ex is ArgumentException or IOException)

@@ -231,6 +231,93 @@ namespace Aitri.Core.Tests
             Assert.Empty(tab.View.Visible);
         }
 
+        // ---- aus dem Index ----
+
+        /// <summary>Ein Suchindex mit einem Suchort (vollständig oder nicht) und diesen Dateien; zählt, wie oft die Dateien gefragt wurden.</summary>
+        sealed class FakeIndex(string root, bool complete, params IndexedFile[] files) : ISearchIndex
+        {
+            int _filesUnder;
+            public int FilesUnderCalls => Volatile.Read(ref _filesUnder);
+            public IndexPlace Place { get; } = new(Path.Combine(Path.GetTempPath(), "aitri-fake-flat-index"), false);
+            public bool IsWriter => false;
+            IndexRoot Root => new(root, [], complete, true, files.Length, 0, 0);
+            public IReadOnlyList<IndexRoot> Roots() => [Root];
+            public IndexRoot? RootOf(string path) => FsPath.IsSameOrInside(root, path, StringComparer.OrdinalIgnoreCase) ? Root : null;
+            public IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct)
+            {
+                Interlocked.Increment(ref _filesUnder);
+                return files.Where(f => FsPath.IsSameOrInside(dir, f.Path, StringComparer.OrdinalIgnoreCase)).ToList();
+            }
+            public IReadOnlySet<long> FilesContaining(string literal, IReadOnlyList<string> scopes, CancellationToken ct) => throw new NotSupportedException();
+            public IReadOnlySet<long> AllTextFiles(IReadOnlyList<string> scopes, CancellationToken ct) => throw new NotSupportedException();
+            public IndexedFile? Get(long id) => throw new NotSupportedException();
+            public IReadOnlyList<string>? PageTexts(string path) => throw new NotSupportedException();
+            public long SizeBytes() => 0;
+            public void Dispose() { }
+        }
+
+        static IndexedFile Indexed(long id, string path, long size = 1)
+            => new(id, path, new FileEntry { Name = FsPath.Name(path), Kind = EntryKind.File, Size = size }, TextState.None, null, false, false, null);
+
+        /// <summary>
+        /// Konzept 5.4: liegt der Ordner in einem vollständigen Suchort, steht die Liste sofort aus dem Index da; der Durchlauf ersetzt sie danach
+        /// mit einem Mal (was es nicht mehr gibt, fällt heraus, Angaben werden frisch) – Markierungen bleiben über den Pfad.
+        /// </summary>
+        [Fact]
+        public async Task Flat_FromIndex_ThenReplacedByWalk_MarksKept()
+        {
+            var fs = ArchiveFs();
+            var index = new FakeIndex(P("Archiv"), complete: true,
+                Indexed(1, P("Archiv", "eins.txt")), Indexed(2, P("Archiv", "A", "Rechnung.pdf"), size: 99), Indexed(3, P("Archiv", "B", "Rechnung.pdf")),
+                Indexed(4, P("Archiv", "B", "C", "Notiz.txt")), Indexed(5, P("Archiv", "alt.txt")));   // alt.txt gibt es nicht mehr
+            using PanelTab tab = await TabAt(new FakePlatform(fs), P("Archiv"));
+            ManualResetEventSlim walk = fs.Block(P("Archiv"));                                        // der Durchlauf stockt
+            try
+            {
+                Task run = tab.ShowListAsync(new FlatSource(fs, P("Archiv"), Rules, () => index));
+                await WaitUntil(() => tab.View.Visible.Count == 5);
+                Assert.True(tab.IsList);
+                Assert.Equal(LoadState.Loading, tab.State);
+                Assert.Equal(99, tab.View.Visible.Single(i => tab.PathOf(i) == P("Archiv", "A", "Rechnung.pdf")).Entry.Size);
+                Assert.Equal("A", tab.View.Visible.Single(i => tab.PathOf(i) == P("Archiv", "A", "Rechnung.pdf")).FolderText);
+                foreach (string marked in new[] { P("Archiv", "A", "Rechnung.pdf"), P("Archiv", "alt.txt") })
+                {
+                    Assert.True(tab.View.TrySelectPath(marked));
+                    tab.View.ToggleMark();
+                }
+
+                walk.Set();
+                await run.WaitAsync(Timeout, Ct);
+                Assert.Equal(LoadState.Idle, tab.State);
+                Assert.Equal(new[] { P("Archiv", "A", "Rechnung.pdf"), P("Archiv", "B", "C", "Notiz.txt"), P("Archiv", "B", "Rechnung.pdf"), P("Archiv", "eins.txt") },
+                    Paths(tab).Order());
+                Assert.Equal(new[] { P("Archiv", "A", "Rechnung.pdf") }, tab.View.Visible.Where(i => i.Marked).Select(tab.PathOf));
+                Assert.Equal(1, tab.View.Visible.Single(i => tab.PathOf(i) == P("Archiv", "A", "Rechnung.pdf")).Entry.Size);   // frisch aus dem Ordner
+                Assert.False(tab.Partial);
+            }
+            finally
+            {
+                walk.Set();
+            }
+        }
+
+        /// <summary>Ist der Suchort noch im Erstaufbau (unvollständig) oder liegt der Ordner in keinem, kommt die Liste nur aus dem Durchlauf.</summary>
+        [Fact]
+        public async Task Flat_IndexIncomplete_WalkOnly()
+        {
+            var fs = ArchiveFs();
+            var index = new FakeIndex(P("Archiv"), complete: false, Indexed(5, P("Archiv", "alt.txt")));
+            using PanelTab tab = await TabAt(new FakePlatform(fs), P("Archiv"));
+
+            await tab.ShowListAsync(new FlatSource(fs, P("Archiv"), Rules, () => index)).WaitAsync(Timeout, Ct);
+            Assert.Equal(4, tab.View.Visible.Count);
+            Assert.DoesNotContain(P("Archiv", "alt.txt"), Paths(tab));
+            Assert.Equal(0, index.FilesUnderCalls);
+
+            await tab.ShowListAsync(new FlatSource(fs, P("Archiv"), Rules, () => null)).WaitAsync(Timeout, Ct);   // ohne Index
+            Assert.Equal(4, tab.View.Visible.Count);
+        }
+
         // ---- Befehl view.flat ----
 
         sealed class Env : IDisposable

@@ -18,7 +18,37 @@ namespace Aitri
     /// und ohne weiche Trennstriche (U+00AD), damit die Suche mit und ohne Index denselben Text sieht. <paramref name="Reason"/>: übersetzter
     /// Grund, wenn es keinen Text gibt (sonst null).
     /// </summary>
-    public sealed record IndexText(IReadOnlyList<string> Pages, bool Paged, bool Truncated, TextState State, string? Reason);
+    public sealed record IndexText(IReadOnlyList<string> Pages, bool Paged, bool Truncated, TextState State, string? Reason)
+    {
+        /// <summary>Weicher Trennstrich (U+00AD), als Zeichen geschrieben (ein Text-Literal hielte das Sprachwerkzeug für übersetzbar).</summary>
+        static readonly string SoftHyphen = new('\u00AD', 1);
+
+        /// <summary>
+        /// Text für den Index (F4): Unicode-Normalform C (ein zerlegter Umlaut wird zusammengesetzt) und ohne weiche Trennstriche (U+00AD) –
+        /// Index und Suche ohne Index vergleichen ordinal ohne Groß/Klein und sehen so denselben Text. Einzelne Ersatzzeichen (ungültiges
+        /// Unicode, lässt sich nicht normalisieren) werden zu U+FFFD. Gilt für gelesenen und für erkannten Text (<see cref="OcrStore"/>).
+        /// </summary>
+        public static string Clean(string text)
+        {
+            if (text.Contains(SoftHyphen[0])) text = text.Replace(SoftHyphen, "", System.StringComparison.Ordinal);
+            try
+            {
+                return text.Normalize(System.Text.NormalizationForm.FormC);
+            }
+            catch (System.ArgumentException)
+            {
+                var sb = new System.Text.StringBuilder(text.Length);
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) sb.Append(c).Append(text[++i]);
+                    else sb.Append(char.IsSurrogate(c) ? '\uFFFD' : c);
+                }
+                try { return sb.ToString().Normalize(System.Text.NormalizationForm.FormC); }
+                catch (System.ArgumentException) { return sb.ToString(); }
+            }
+        }
+    }
 
     /// <summary>Grenzen des Index je Datei und des Leseprozesses (Konzept 5.2).</summary>
     public static class IndexLimits

@@ -51,7 +51,8 @@ namespace Aitri
             // Ausschlüsse der Suchorte gelten nur für den Index: die flache Ansicht zeigt alle Dateien unter dem Ordner
             // von Hand bearbeitete Einstellungen ohne Gruppe „Suche“ ("Search": null): es gelten die Vorgaben
             var rules = new WalkRules((c.Services.Settings.Search ?? new SearchSettings()).SkipHidden, Array.Empty<string>());
-            return tab.ShowListAsync(new FlatSource(c.Platform.Fs, tab.Path, rules));
+            // liegt der Ordner in einem vollständigen Suchort, kommt die Liste zuerst aus dem Index (F1: der Index, wie er beim Lauf gerade ist)
+            return tab.ShowListAsync(new FlatSource(c.Platform.Fs, tab.Path, rules, () => c.Services.Index));
         }
 
         /// <summary>

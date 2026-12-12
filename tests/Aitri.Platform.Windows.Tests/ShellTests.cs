@@ -224,6 +224,44 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal(0, calls);
         }
 
+        /// <summary>Überwachung samt Unterordnern (Suchindex): Änderungen tief unten kommen mit dem Pfad relativ zum Ordner, mit Trennzeichen.</summary>
+        [Fact]
+        public void WatchTree_Windows_ReportsNestedRelativeNames()
+        {
+            using var t = new TempDir();
+            Directory.CreateDirectory(t.P(Path.Combine("A", "B")));
+            File.WriteAllText(t.P(Path.Combine("A", "alt.txt")), "x");
+            using var w = shell.WatchTree(t.Path);
+            var seen = new List<DirChange>();
+            using var created = new ManualResetEventSlim();
+            using var renamed = new ManualResetEventSlim();
+            w.Changed += list =>
+            {
+                lock (seen) seen.AddRange(list);
+                if (list.Any(c => c.Kind == DirChangeKind.Created && c.Name == Path.Combine("A", "B", "neu.pdf"))) created.Set();
+                if (list.Any(c => c.Kind == DirChangeKind.Renamed && c.Name == Path.Combine("A", "neu.txt"))) renamed.Set();
+            };
+            File.WriteAllText(t.P(Path.Combine("A", "B", "neu.pdf")), "x");
+            File.Move(t.P(Path.Combine("A", "alt.txt")), t.P(Path.Combine("A", "neu.txt")));
+
+            Assert.True(created.Wait(2000, TestContext.Current.CancellationToken), "kein Created für A\\B\\neu.pdf: " + Describe(seen));
+            Assert.True(renamed.Wait(2000, TestContext.Current.CancellationToken), "kein Renamed für A\\neu.txt: " + Describe(seen));
+            lock (seen) Assert.Equal(Path.Combine("A", "alt.txt"), seen.First(c => c.Kind == DirChangeKind.Renamed).OldName);
+
+            // der einfache Watch bleibt bei einem Ordner
+            using var flat = shell.Watch(t.Path);
+            int nested = 0;
+            flat.Changed += list => Interlocked.Add(ref nested, list.Count(c => c.Name.Contains(Path.DirectorySeparatorChar)));
+            File.WriteAllText(t.P(Path.Combine("A", "B", "zwei.pdf")), "x");
+            Thread.Sleep(500);
+            Assert.Equal(0, nested);
+        }
+
+        static string Describe(List<DirChange> seen)
+        {
+            lock (seen) return string.Join("; ", seen.Select(c => c.Kind + " " + c.Name));
+        }
+
         [Fact]
         public void Watch_MissingFolder_ThrowsNotFound()
         {

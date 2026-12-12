@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -147,12 +148,83 @@ namespace Aitri
             Saver.SaveNow(files, ExitSaveWait);
         }
 
-        /// <summary>Beendet Laden und Ordnerüberwachung aller Tabs.</summary>
+        /// <summary>
+        /// Der Suchindex dieses Fensters (Konzept 5.2; null ohne Speichern, z. B. im Selbsttest); dieselbe Instanz steht als
+        /// <see cref="AppServices.IndexControl"/> in den Diensten.
+        /// </summary>
+        internal SearchHost? Search { get; init; }
+
+        /// <summary>Hinweise des Suchindex (beschädigt und neu aufgebaut, nicht lesbar …): gesammelt, bis das Fenster sie zeigt.</summary>
+        internal NoticeRelay IndexNotices { get; init; } = new();
+
+        /// <summary>So lange wartet das Beenden höchstens darauf, dass der Suchindex geschlossen und seine Leseprozesse beendet sind.</summary>
+        static readonly TimeSpan IndexStopWait = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// Beendet Laden und Ordnerüberwachung aller Tabs, dann den Suchindex (Indexer, Datenbank, Schreibsperre – ein anderes Fenster übernimmt)
+        /// und die Leseprozesse; das Schließen läuft im Hintergrund, gewartet wird höchstens <see cref="IndexStopWait"/>.
+        /// </summary>
         public void Dispose()
         {
             if (Services.Queue is { } queue) queue.Changed -= Services.Changes.ReportFinished;
             Services.Changes.Changed -= OnOwnChanges;
             foreach (var t in Ws.Left.Tabs.Concat(Ws.Right.Tabs)) t.Dispose();
+            SearchHost? search = Search;
+            ReaderPool? readers = Services.Readers;
+            if (search == null && readers == null) return;
+            Task stop = Task.Run(async () =>
+            {
+                if (search != null) await search.DisposeAsync().ConfigureAwait(false);
+                if (readers != null) await readers.DisposeAsync().ConfigureAwait(false);
+            });
+            try
+            {
+                if (!stop.Wait(IndexStopWait)) Trace.TraceWarning(@"AppRuntime: Suchindex beim Beenden nicht rechtzeitig geschlossen");
+            }
+            catch (AggregateException e)
+            {
+                Trace.TraceError(@"AppRuntime: Schließen des Suchindex warf " + e.GetBaseException());
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hinweise aus dem Hintergrund (Suchindex), die entstehen können, bevor die Oberfläche sie zeigt: gesammelt, bis ein Empfänger angemeldet
+    /// ist (<see cref="Attach"/>), danach gleich weitergegeben. Aus jedem Thread.
+    /// </summary>
+    internal sealed class NoticeRelay
+    {
+        readonly object _lock = new();
+        List<string>? _pending = [];
+        Action<string>? _target;
+
+        public void Post(string text)
+        {
+            Action<string>? target;
+            lock (_lock)
+            {
+                target = _target;
+                if (target == null)
+                {
+                    _pending?.Add(text);
+                    return;
+                }
+            }
+            target(text);
+        }
+
+        /// <summary>Ab jetzt an <paramref name="target"/>; was schon gesammelt ist, zuerst.</summary>
+        public void Attach(Action<string> target)
+        {
+            ArgumentNullException.ThrowIfNull(target);
+            List<string> pending;
+            lock (_lock)
+            {
+                _target = target;
+                pending = _pending ?? [];
+                _pending = null;
+            }
+            foreach (string text in pending) target(text);
         }
     }
 }
