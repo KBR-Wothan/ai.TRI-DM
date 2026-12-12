@@ -556,7 +556,7 @@ public sealed class Indexer : IAsyncDisposable
         bool? Check(string path, out FileEntry? entry)
         {
             entry = null;
-            switch (ix.Lookup(path, out FileEntry? e))
+            switch (ix.LookupUnder(loc.Path, path, out FileEntry? e))
             {
                 case Found.Unknown: return null;
                 case Found.Gone: return true;
@@ -568,7 +568,7 @@ public sealed class Indexer : IAsyncDisposable
             string? first = parent;
             for (string? p = parent; p != null && !_visited.Contains(p); p = FsPath.Parent(p)) first = p;
             if (first == null) return null;
-            switch (ix.Lookup(first, out FileEntry? dir))
+            switch (ix.LookupUnder(loc.Path, first, out FileEntry? dir))
             {
                 case Found.Unknown: return null;
                 case Found.Gone: return true;
@@ -609,6 +609,21 @@ public sealed class Indexer : IAsyncDisposable
         {
             return Found.Unknown;
         }
+    }
+
+    /// <summary>
+    /// Wie <see cref="Lookup"/> für einen Pfad unter dem Suchort <paramref name="root"/> – „nicht gefunden“ gilt aber nur, wenn der Suchort selbst
+    /// noch da ist: verschwindet ein Netzlaufwerk samt Laufwerksbuchstaben, meldet Windows für jede Datei darunter „Pfad nicht gefunden“. Ist die
+    /// Wurzel nicht (als Ordner) erreichbar, ist das Ergebnis unklar – nichts wird entfernt, der Abgleich des Suchorts klärt.
+    /// </summary>
+    Found LookupUnder(string root, string path, out FileEntry? entry)
+    {
+        Found f = Lookup(path, out entry);
+        if (f != Found.Gone) return f;
+        if (Lookup(root, out FileEntry? r) == Found.Exists && r!.IsDir) return Found.Gone;
+        Trace.TraceInformation(@"Indexer: " + path + @" nicht gefunden, der Suchort ist aber nicht erreichbar – bleibt");
+        entry = null;
+        return Found.Unknown;
     }
 
     // ================================================================ Überwachung
@@ -863,7 +878,7 @@ public sealed class Indexer : IAsyncDisposable
                 _store.Remove(path);
                 return default;
         }
-        switch (Lookup(path, out FileEntry? e))
+        switch (LookupUnder(root, path, out FileEntry? e))
         {
             case Found.Unknown: return new Updated(false, true);
             case Found.Gone:
