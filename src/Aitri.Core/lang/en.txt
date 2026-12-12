@@ -1578,3 +1578,4 @@
 1970	The search index is not available: {0}
 1971	The search index cannot be created in {0}: {1}
 1972	The search index cannot be read right now – searching without the index: {0}
+1973	The search location {0} is not in the settings.

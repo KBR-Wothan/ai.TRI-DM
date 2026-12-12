@@ -89,28 +89,29 @@ namespace Aitri.Tests
         // ---------- Suchindex ----------
 
         /// <summary>
-        /// Konzept 5.2/8: der Infobereich-Prozess (<c>--tray</c>) pflegt den Suchindex nicht – er legt keinen SearchHost an (kein Ordner
-        /// <c>Index</c>, keine Schreibsperre); was er ablegt, holt der Abgleich beim nächsten Fensterstart nach. Ein Hauptfenster dagegen schreibt.
+        /// Konzept 5.2/8: der Infobereich-Prozess (<c>--tray</c>) pflegt den Suchindex nicht – er legt keinen SearchHost an und hält keine
+        /// Schreibsperre; was er ablegt, holt der Abgleich beim nächsten Fensterstart nach. Belegt über die Bedingung, nicht über eine Wartezeit:
+        /// ein Hauptfenster, das neben dem laufenden Infobereich startet, wird Schreiber (hielte der Infobereich die Sperre, läse es nur).
         /// </summary>
         [AvaloniaFact]
         public void Host_TrayProcess_NoIndex()
         {
             string indexDir = Path.Combine(_env.SettingsDir, IndexPlace.FolderName);
+            AppRuntime? main = null;
             int exit = TrayMode.Run(_env.ExeDir, ["--tray"], start =>
             {
-                Thread.Sleep(300);          // ein SearchHost legte den Ordner im Hintergrund an
-                Pump.Until(() => true);
-                Assert.False(Directory.Exists(indexDir));
+                Assert.False(Directory.Exists(indexDir));   // die Laufzeit des Infobereichs steht, ohne Index
+                main = _env.Start(new FakePlatform());
+                IIndexControl control = Assert.IsAssignableFrom<IIndexControl>(main.Services.IndexControl);
+                Pump.Until(() => control.Ready);
+                Assert.True(control.IsWriter);
+                Assert.Null(control.Failure);
                 return 0;
             });
             Assert.Equal(0, exit);
-            Assert.False(Directory.Exists(indexDir));
-
-            AppRuntime rt = _env.Start(new FakePlatform());
-            IIndexControl control = Assert.IsAssignableFrom<IIndexControl>(rt.Services.IndexControl);
-            Pump.Until(() => control.IsWriter);
+            Assert.NotNull(main);
             Assert.True(File.Exists(Path.Combine(indexDir, "index.db")));
-            Assert.NotNull(rt.Services.Index);
+            Assert.NotNull(main!.Services.Index);
         }
 
         // ---------- eine Instanz ----------

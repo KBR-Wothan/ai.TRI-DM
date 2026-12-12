@@ -33,6 +33,12 @@ namespace Aitri
         /// <summary>Dieses Fenster pflegt den Index (hält die Schreibsperre); sonst liest es nur.</summary>
         bool IsWriter { get; }
 
+        /// <summary>
+        /// Warum dieses Fenster keinen Index hat (übersetzt), wenn er sich nicht anlegen, öffnen oder lesen ließ – nicht, weil ein anderes Fenster
+        /// schreibt; null, wenn nichts gescheitert ist.
+        /// </summary>
+        string? Failure { get; }
+
         IndexProgress Progress { get; }
 
         /// <summary><see cref="Index"/>, <see cref="IsWriter"/> oder <see cref="Progress"/> haben sich geändert (aus beliebigem Thread).</summary>
@@ -48,7 +54,8 @@ namespace Aitri
 
         /// <summary>
         /// Nimmt einen Suchort in den Index auf (bzw. übernimmt geänderte Ausschlüsse) und beginnt den Erstaufbau im Hintergrund; fertig, sobald er
-        /// angelegt ist. Der Aufrufer trägt ihn auch in die Einstellungen ein – sie sind maßgeblich (F21).
+        /// angelegt ist. Der Suchort muss <b>vorher</b> in den Einstellungen stehen – sie sind maßgeblich (F21), es gelten Pfad und Ausschlüsse von
+        /// dort; sonst <see cref="System.InvalidOperationException"/> mit Grund, und nichts ändert sich.
         /// </summary>
         Task AddLocationAsync(SearchLocation l);
 

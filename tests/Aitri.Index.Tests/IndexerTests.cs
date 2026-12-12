@@ -34,6 +34,7 @@ public sealed class IndexerTests : IAsyncLifetime
     readonly SearchSettings _settings = new();
     readonly List<Indexer> _indexers = [];
     readonly string _root = Path.Combine(Path.GetTempPath(), "aitri-fake-index", "Archiv");
+    readonly string _root2 = Path.Combine(Path.GetTempPath(), "aitri-fake-index", "Lokal");
     IPlatform _platform;
     ReaderPool _pool = null!;
     IndexPlace _place = null!;
@@ -111,7 +112,24 @@ public sealed class IndexerTests : IAsyncLifetime
         _clock.Advance(t);
     }
 
-    IndexedFile? Entry(string path) => _store.FilesUnder(_root, Ct).FirstOrDefault(f => _fs.NameComparer.Equals(f.Path, path));
+    IndexedFile? Entry(string path) => EntryUnder(_root, path);
+
+    IndexedFile? EntryUnder(string root, string path) => _store.FilesUnder(root, Ct).FirstOrDefault(f => _fs.NameComparer.Equals(f.Path, path));
+
+    /// <summary>Ids der gespeicherten Seiten einer Datei – neu geschrieben, wenn sie sich ändern.</summary>
+    long[] PageIds(string path)
+    {
+        long id = Entry(path)!.Id;
+        using SqliteConnection c = IndexDb.Open(_place.DbFile, readOnly: true);
+        c.CreateCollation(@"aitri", (a, b) => _fs.NameComparer.Compare(a, b));
+        using SqliteCommand cmd = c.CreateCommand();
+        cmd.CommandText = @"SELECT id FROM pages WHERE file_id = $f ORDER BY id";
+        cmd.Parameters.AddWithValue(@"$f", id);
+        var ids = new List<long>();
+        using SqliteDataReader r = cmd.ExecuteReader();
+        while (r.Read()) ids.Add(r.GetInt64(0));
+        return [.. ids];
+    }
 
     string[] Paths() => _store.FilesUnder(_root, Ct).Select(f => f.Path).ToArray();
 
@@ -355,6 +373,99 @@ public sealed class IndexerTests : IAsyncLifetime
         Assert.Equal(new[] { P("b.pdf"), P("n.pdf") }, Paths().Order());
     }
 
+    /// <summary>
+    /// I2: lässt sich ein gemeldeter Ordner gerade nicht fragen (Netz weg, Zugriff verweigert), ist er nicht „gelöscht“: nichts darunter wird
+    /// entfernt, die Texte bleiben – der Suchort wird abgeglichen (dort gelten die Regeln für nicht erreichbare Orte). Nur „nicht gefunden“
+    /// entfernt.
+    /// </summary>
+    [Fact]
+    public async Task Watch_StatFails_NothingRemoved()
+    {
+        _fs.AddDir(_root, D("Sub"), F("weg.pdf"));
+        _fs.AddDir(P("Sub"), F("a.pdf"), F("b.pdf"));
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        await ix.ReconcileAsync(null, Ct);
+        FakeDirWatcher w = _shell.TreeWatchers.Single(x => x.Dir == _root);
+        var walks = 0;
+        _fs.Reading = dir => { if (dir == _root) Interlocked.Increment(ref walks); };
+
+        _fs.StatThrowsFor = "Sub";                                   // Ordner gerade nicht abfragbar (Zugriff verweigert)
+        _fs.AddDir(_root, D("Sub"), F("neu.pdf"));                   // weg.pdf wirklich gelöscht, neu.pdf dazu
+        _fs.AddDir(P("Sub"), F("a.pdf"), F("c.pdf"));                // b.pdf heißt jetzt c.pdf
+        w.Raise(new DirChange(DirChangeKind.Changed, "Sub", null),
+            new DirChange(DirChangeKind.Renamed, Path.Combine("Sub", "c.pdf"), Path.Combine("Sub", "b.pdf")),
+            new DirChange(DirChangeKind.Changed, "weg.pdf", null),
+            new DirChange(DirChangeKind.Created, "neu.pdf", null));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+
+        await Until(() => Entry(P("neu.pdf")) != null, "Bündel übernommen");
+        Assert.NotNull(Entry(P("Sub", "a.pdf")));                   // nichts unter dem Ordner entfernt
+        Assert.Equal(new[] { "Text von a.pdf" }, _store.PageTexts(P("Sub", "a.pdf")));
+        Assert.Equal(new[] { "Text von b.pdf" }, _store.PageTexts(P("Sub", "c.pdf")));   // umbenannt: nachgeführt, Text behalten
+        Assert.Null(Entry(P("weg.pdf")));                           // „nicht gefunden“: entfernt
+        await Until(() => Volatile.Read(ref walks) > 0, "Abgleich des Suchorts nach dem Fehler");
+        await Until(() => !ix.Progress.Running, "Abgleich fertig");
+        Assert.Equal(new[] { P("neu.pdf"), P("Sub", "a.pdf"), P("Sub", "c.pdf") }, Paths().Order());
+        Assert.Equal(1, _reader.CallsFor(P("Sub", "a.pdf")));        // Texte behalten, nicht neu gelesen
+        _fs.StatThrowsFor = null;
+    }
+
+    /// <summary>
+    /// M2: meldet die Überwachung einen Fehler (Überlauf oder Ordner nicht mehr erreichbar – danach meldet FileSystemWatcher nichts mehr), wird
+    /// sie neu angelegt, solange der Suchort erreichbar ist, und der Suchort abgeglichen.
+    /// </summary>
+    [Fact]
+    public async Task Watch_Error_WatcherRecreatedAndReconciled()
+    {
+        _fs.AddDir(_root, F("a.pdf"));
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        await ix.ReconcileAsync(null, Ct);
+        FakeDirWatcher first = _shell.TreeWatchers.Single(x => x.Dir == _root);
+
+        _fs.AddDir(_root, F("a.pdf"), F("n.pdf"));
+        first.Raise(new DirChange(DirChangeKind.Overflow, "", null));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+
+        await Until(() => _shell.TreeWatchers.Length == 2 && Entry(P("n.pdf")) != null, "neue Überwachung und Abgleich");
+        Assert.True(first.Disposed);
+        FakeDirWatcher second = _shell.TreeWatchers[^1];
+        Assert.False(second.Disposed);
+        Assert.Equal(_root, second.Dir);
+
+        // die neue Überwachung wirkt
+        _fs.AddDir(_root, F("a.pdf"), F("n.pdf"), F("m.pdf"));
+        second.Raise(new DirChange(DirChangeKind.Created, "m.pdf", null));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+        await Until(() => Entry(P("m.pdf")) != null, "Meldung der neuen Überwachung");
+    }
+
+    /// <summary>M4: hängt ein Netzlaufwerk beim Übernehmen einer Änderung, werden Änderungen anderer (lokaler) Suchorte trotzdem übernommen.</summary>
+    [Fact]
+    public async Task Watch_HangingRoot_OtherRootStillApplied()
+    {
+        _fs.AddDir(_root, F("x.pdf"));
+        _fs.AddDir(_root2, F("lokal.pdf"));
+        Locate(_root);
+        Locate(_root2);
+        Indexer ix = NewIndexer();
+        await ix.ReconcileAsync(null, Ct);
+        FakeDirWatcher net = _shell.TreeWatchers.Single(x => x.Dir == _root), local = _shell.TreeWatchers.Single(x => x.Dir == _root2);
+
+        _fs.AddDir(_root, F("x.pdf", 300));
+        _fs.AddDir(_root2, F("lokal.pdf"), F("neu.pdf"));
+        using FakeFileSystem.StatBlock hang = _fs.BlockStat(P("x.pdf"));
+        net.Raise(new DirChange(DirChangeKind.Changed, "x.pdf", null));
+        local.Raise(new DirChange(DirChangeKind.Created, "neu.pdf", null));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+
+        await Until(() => hang.Entered.IsSet, "Netzlaufwerk hängt");
+        await Until(() => EntryUnder(_root2, FsPath.Combine(_root2, "neu.pdf")) != null, "lokale Änderung trotz hängendem Netzlaufwerk");
+        hang.Dispose();
+        await Until(() => Entry(P("x.pdf"))?.Entry.Size == 300, "hängende Änderung danach übernommen");
+    }
+
     // ---- Abgleich ----
 
     /// <summary>
@@ -409,6 +520,105 @@ public sealed class IndexerTests : IAsyncLifetime
 
         await Until(() => _store.PageTexts(P("b.pdf")) != null, "Abgleich nach 15 Minuten");
         await Until(() => _clock.Waiting(Indexer.ReconcileEvery) == 1, "nächster Abgleich geplant");
+    }
+
+    /// <summary>
+    /// I1: „Anhalten“ hält nur das Lesen von Dokumenttext an – der Abgleich alle 15 Minuten läuft weiter (neue Dateien, nicht erreichbare
+    /// Suchorte, verpasste Änderungen); fortgesetzt, kommen die Texte nach und der Suchort wird vollständig.
+    /// </summary>
+    [Fact]
+    public async Task Reconcile_WhilePaused_StillEveryFifteenMinutes()
+    {
+        _fs.AddDir(_root, F("a.pdf"));
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        ix.Start();
+        await Until(() => _store.RootOf(_root) is { Complete: true } && _clock.Waiting(Indexer.ReconcileEvery) == 1, "Erstaufbau");
+
+        ix.Pause();
+        _fs.AddDir(_root, F("a.pdf"), F("b.pdf"));
+        _clock.Advance(Indexer.ReconcileEvery);
+        await Until(() => Entry(P("b.pdf")) != null && _clock.Waiting(Indexer.ReconcileEvery) == 1, "Abgleich trotz Anhalten, nächster geplant");
+        Assert.Equal(TextState.Pending, Entry(P("b.pdf"))!.State);   // Text erst nach dem Fortsetzen
+        Assert.Equal(0, _reader.CallsFor(P("b.pdf")));
+
+        _fs.AddDir(_root, F("a.pdf"), F("b.pdf"), F("c.pdf"));
+        _clock.Advance(Indexer.ReconcileEvery);
+        await Until(() => Entry(P("c.pdf")) != null && _clock.Waiting(Indexer.ReconcileEvery) == 1, "wieder 15 Minuten später");
+        Assert.True(ix.Progress.Paused);
+
+        ix.Resume();
+        await Until(() => _store.PageTexts(P("b.pdf")) != null && _store.PageTexts(P("c.pdf")) != null, "Texte nach dem Fortsetzen");
+        await Until(() => _store.RootOf(_root) is { Complete: true, Pending: 0 }, "vollständig");
+    }
+
+    /// <summary>I1: ein langer Rückstau an Dokumenttext (z. B. Dateien, die bis zur Zeitgrenze brauchen) hält den Abgleich alle 15 Minuten nicht auf.</summary>
+    [Fact]
+    public async Task Reconcile_LongTextBacklog_StillEveryFifteenMinutes()
+    {
+        _fs.AddDir(_root, F("a.pdf"), F("b.pdf"));
+        _reader.Block(P("a.pdf"), P("b.pdf"));                       // das Lesen dauert
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        ix.Start();
+        await Until(() => _reader.Active == 2 && _clock.Waiting(Indexer.ReconcileEvery) == 1, "nächster Abgleich geplant, obwohl Texte fehlen");
+        Assert.False(_store.RootOf(_root)!.Complete);
+
+        _fs.AddDir(_root, F("a.pdf"), F("b.pdf"), F("c.pdf"));
+        _clock.Advance(Indexer.ReconcileEvery);
+        await Until(() => Entry(P("c.pdf")) != null && _clock.Waiting(Indexer.ReconcileEvery) == 1, "Abgleich während des Rückstaus");
+
+        _reader.ReleaseAll();
+        await Until(() => _store.PageTexts(P("c.pdf")) != null && _store.RootOf(_root) is { Complete: true }, "Rückstau abgearbeitet, vollständig");
+    }
+
+    /// <summary>
+    /// M3: wartet der Durchlauf auf die Datenbank (Schreibsperre, langsame Platte), ist das kein Stocken des Suchorts – er bleibt erreichbar.
+    /// </summary>
+    [Fact]
+    public async Task Reconcile_SlowStoreWrite_NotUnreachable()
+    {
+        _fs.AddDir(_root, F("a.pdf"));
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        using var holding = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        Thread? blocker = null;
+        _fs.Reading = dir =>
+        {
+            if (dir != _root || blocker != null) return;
+            // ein anderer Schreiber hält die Datenbank, während der Durchlauf schreiben will
+            blocker = new Thread(() => _store.Batch(() =>
+            {
+                holding.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            })) { IsBackground = true };
+            blocker.Start();
+            holding.Wait(TimeSpan.FromSeconds(10));
+        };
+        try
+        {
+            Task run = ix.ReconcileAsync(null, Ct);
+            await Until(() => holding.IsSet && _clock.Waiting(Indexer.RootTimeout) == 1, "Durchlauf wartet auf die Datenbank");
+            for (int i = 0; i < 3; i++)
+            {
+                await Until(() => _clock.Waiting(Indexer.RootTimeout) == 1, "Wächter wartet");
+                _clock.Advance(Indexer.RootTimeout);
+                await Task.Delay(30, Ct);
+            }
+            Assert.False(run.IsCompleted);
+            Assert.True(_store.RootOf(_root)!.Reachable);
+            release.Set();
+            await run.WaitAsync(Wait, Ct);
+        }
+        finally
+        {
+            release.Set();
+        }
+        IndexRoot root = _store.RootOf(_root)!;
+        Assert.True(root.Reachable);
+        Assert.True(root.Complete);
+        Assert.Equal(new[] { "Text von a.pdf" }, _store.PageTexts(P("a.pdf")));
     }
 
     /// <summary>
@@ -566,5 +776,59 @@ public sealed class IndexerTests : IAsyncLifetime
         Assert.Equal(new[] { "erkannt in Musterstadt" }, _store.PageTexts(P("B", "Kopie.pdf")));
         Assert.Equal(TextState.NoTextLayer, Entry(P("C", "Anders.pdf"))!.State);
         Assert.Equal(2, _store.FilesContaining("Musterstadt", [], Ct).Count);
+    }
+
+    /// <summary>
+    /// M1: beim Start werden erkannte Texte nur dort übernommen, wo noch keiner im Index steht (z. B. in einem anderen Fenster erkannt,
+    /// während niemand schrieb) – schon übernommene werden nicht bei jedem Start neu geschrieben.
+    /// </summary>
+    [Fact]
+    public async Task Ocr_Start_OnlyMissingTextsIngested()
+    {
+        byte[] scan = Encoding.UTF8.GetBytes("scan-inhalt"), other = Encoding.UTF8.GetBytes("anderer scan");
+        _fs.AddDir(_root, F("Scan.pdf", scan.Length), F("Neu.pdf", other.Length));
+        _fs.SetContent(P("Scan.pdf"), scan);
+        _fs.SetContent(P("Neu.pdf"), other);
+        _reader.Read = _ => new IndexText([], Paged: true, Truncated: false, TextState.NoTextLayer, "ohne Textebene");
+        _ocr.Write(Sha(scan), ["schon erkannt"]);
+        Locate(_root);
+        Indexer first = NewIndexer();
+        await first.ReconcileAsync(null, Ct);
+        Assert.True(Entry(P("Scan.pdf"))!.Ocr);
+        Assert.Equal(TextState.NoTextLayer, Entry(P("Neu.pdf"))!.State);
+        await Stop(first);
+        long[] before = PageIds(P("Scan.pdf"));
+        _ocr.Write(Sha(other), ["inzwischen erkannt"]);            // in einem anderen Fenster erkannt, während niemand schrieb
+
+        Indexer second = NewIndexer();
+        second.Start();
+        await Until(() => Entry(P("Neu.pdf"))!.State == TextState.Indexed && _clock.Waiting(Indexer.ReconcileEvery) == 1, "Start fertig");
+        Assert.Equal(new[] { "inzwischen erkannt" }, _store.PageTexts(P("Neu.pdf")));
+        Assert.Equal(before, PageIds(P("Scan.pdf")));                // nicht neu geschrieben
+        Assert.Equal(new[] { "schon erkannt" }, _store.PageTexts(P("Scan.pdf")));
+    }
+
+    // ---- Suchort aufnehmen ----
+
+    /// <summary>
+    /// M6: ein Suchort wird nur aufgenommen, wenn er vorher in den Einstellungen steht (sie sind maßgeblich, F21) – sonst eine Ausnahme mit
+    /// Grund, und nichts ändert sich. Leere Ausschlüsse (von Hand bearbeitete Einstellungen) fallen weg; es gelten die der Einstellungen.
+    /// </summary>
+    [Fact]
+    public async Task AddLocation_MustBeInSettings_BlankExclusionsIgnored()
+    {
+        _fs.AddDir(_root, F("a.pdf"), D("Privat"));
+        _fs.AddDir(P("Privat"), F("geheim.pdf"));
+        Indexer ix = NewIndexer();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => ix.AddLocationAsync(new SearchLocation { Path = _root }));
+        Assert.Equal("Der Suchort " + _root + " steht nicht in den Einstellungen.", ex.Message);
+        Assert.Empty(_store.Roots());
+
+        _settings.Locations.Add(new SearchLocation { Path = _root, Excluded = ["", "  ", P("Privat")] });
+        await ix.AddLocationAsync(new SearchLocation { Path = _root + Path.DirectorySeparatorChar, Excluded = ["  "] });
+        Assert.Equal(new[] { P("Privat") }, _store.Roots().Single().Excluded);
+        await Until(() => _store.RootOf(_root) is { Complete: true }, "Erstaufbau");
+        Assert.Equal(new[] { P("a.pdf") }, Paths());
     }
 }

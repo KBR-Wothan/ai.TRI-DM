@@ -305,6 +305,7 @@ namespace Aitri
         static string? IndexWhyNot(CommandContext c) => c.Services.IndexControl switch
         {
             null => L.T("In diesem Fenster gibt es keinen Suchindex."),
+            { Failure: { } why } => why,                         // M5: hier gescheitert – nicht „ein anderes Fenster“
             { Ready: false } => L.T("Der Suchindex wird gerade geöffnet."),
             _ => L.T("Der Index wird von einem anderen ai.TRI-Fenster gepflegt."),
         };
