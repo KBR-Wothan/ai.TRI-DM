@@ -40,8 +40,10 @@ namespace Aitri
         /// <c>&lt;settingsDir&gt;/Index</c>, wenn der Einstellungsordner nicht auf einem Netzlaufwerk (<see cref="IFileSystem.IsNetwork"/>)
         /// und nicht auf einem Wechsel- oder Netzlaufwerk laut <see cref="IFileSystem.Drives"/> liegt; sonst
         /// <c>&lt;localAppDataDir&gt;/ai.TRI/Index</c> (unter Windows übergibt ai.TRI <c>%LOCALAPPDATA%</c>). Lässt sich die Art des Laufwerks
-        /// nicht feststellen (Fehler beim Fragen), gilt der lokale Ordner – er ist immer verlässlich. Fragt das Dateisystem: nicht auf dem
-        /// UI-Thread aufrufen (ein getrenntes Netzlaufwerk kann hängen).
+        /// nicht feststellen (Fehler beim Fragen), gilt der lokale Ordner – er ist immer verlässlich.
+        /// <para>Vertrag für Task 6: nur im Hintergrund aufrufen (F10). <see cref="IFileSystem.Drives"/> fragt jedes Laufwerk ab – ein
+        /// getrenntes Netzlaufwerk oder ein schlafendes USB-/DVD-Laufwerk kann das um Sekunden verzögern, auch wenn die Einstellungen lokal
+        /// liegen. Bis der Ort feststeht, gibt es keinen Index (Suche ohne Index).</para>
         /// </summary>
         public static IndexPlace Resolve(string settingsDir, IFileSystem fs, string localAppDataDir)
         {
@@ -85,10 +87,16 @@ namespace Aitri
         /// <summary>Alle Suchorte mit Zählern, nach Pfad sortiert.</summary>
         IReadOnlyList<IndexRoot> Roots();
 
-        /// <summary>Der (innerste) Suchort, in dem <paramref name="path"/> liegt; null, wenn keiner.</summary>
+        /// <summary>
+        /// Der Suchort, dem <paramref name="path"/> gehört: der innerste, der ihn enthält und nicht ausschließt; null, wenn keiner (auch für einen
+        /// ausgeschlossenen Ordner – dort gibt es keinen Index). Zählt nur diesen Suchort.
+        /// </summary>
         IndexRoot? RootOf(string path);
 
-        /// <summary>Alle Dateien in <paramref name="dir"/> und darunter, nach Ordner und Name sortiert (träge gelesen).</summary>
+        /// <summary>
+        /// Alle Dateien in <paramref name="dir"/> und darunter, nach Ordner und Name sortiert (träge gelesen). Zügig aufzählen: solange die
+        /// Aufzählung läuft, hält sie einen Lesestand der Datenbank offen (beim SQLite-Index wächst so lange das -wal).
+        /// </summary>
         IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct);
 
         /// <summary>

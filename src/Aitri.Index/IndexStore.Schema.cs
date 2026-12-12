@@ -85,6 +85,11 @@ PRAGMA user_version = 1;";
     /// -shm) in <c>index.defekt-&lt;yyyyMMdd-HHmmss&gt;.db</c> um, legt eine neue an (die Suchorte, soweit lesbar, unvollständig) und meldet
     /// das in <paramref name="notice"/>. Ein Leser bekommt dann null und den Hinweis, dass ohne Index gesucht wird; gibt es noch keinen
     /// Index, null ohne Hinweis. Andere Fehler (z. B. kein Zugriff, Platte voll, WAL nicht möglich) kommen als Ausnahme.
+    /// <para>Vertrag für Task 6: im Hintergrund aufrufen (F10) – <c>quick_check</c> liest bei jedem Öffnen die ganze Datei, auch für Leser. Vor
+    /// dem Öffnen als Schreiber (Übernahme) den Leser-Speicher dieses Prozesses entsorgen: seine ruhenden Leseverbindungen halten die Datei
+    /// offen, unter Windows ließe sich eine beschädigte Datei dann nicht umbenennen. Eine <see cref="IOException"/> heißt „vorerst kein
+    /// Index“; ihre (übersetzte) Meldung nennt die Datei – auch eine schon beiseitegelegte oder eine, die sich nicht zurückbenennen ließ –
+    /// und gehört dem Nutzer gezeigt.</para>
     /// </summary>
     public static IndexStore? Open(IndexPlace place, IFileSystem fs, bool writer, out string? notice)
     {
@@ -125,17 +130,33 @@ PRAGMA user_version = 1;";
             if (health == Health.Broken) moved = MoveAside(place);
         }
 
-        SqliteConnection w = Connect(place.DbFile, cmp, readOnly: false);
-        try
-        {
-            // geprüft ist schon (lesend); hier nur: neu → Schema anlegen
-            Health health = Inspect(w, fullCheck: false);
-            if (health == Health.Empty) CreateSchema(w, salvaged);
-            else if (moved != null || health != Health.Ok) throw new IOException(L.F("Der Suchindex in {0} ließ sich nicht neu anlegen.", place.Dir));
-        }
-        catch { w.Dispose(); throw; }
+        SqliteConnection w = OpenWriter(place, cmp, salvaged, moved);
         if (moved != null) notice = L.F("Der Suchindex war beschädigt und wird neu aufgebaut. Die alte Datei liegt unter {0}.", moved);
         return new IndexStore(place, cmp, w);
+    }
+
+    /// <summary>
+    /// Die Schreibverbindung; legt bei einer neuen Datei das Schema an (samt geretteter Suchorte). Geprüft ist schon (lesend).
+    /// </summary>
+    internal static SqliteConnection OpenWriter(IndexPlace place, StringComparer cmp, IReadOnlyList<(string Path, string Excluded)> salvaged, string? moved)
+    {
+        try
+        {
+            SqliteConnection w = Connect(place.DbFile, cmp, readOnly: false);
+            try
+            {
+                Health health = Inspect(w, fullCheck: false);
+                if (health == Health.Empty) CreateSchema(w, salvaged);
+                else if (moved != null || health != Health.Ok) throw new IOException(L.F("Der Suchindex in {0} ließ sich nicht neu anlegen.", place.Dir));
+            }
+            catch { w.Dispose(); throw; }
+            return w;
+        }
+        catch (Exception e) when (moved != null)
+        {
+            // die alte Datei ist schon beiseitegelegt: das muss der Nutzer erfahren, auch wenn die neue nicht entsteht
+            throw new IOException(L.F("Der beschädigte Suchindex liegt jetzt unter {0}, ein neuer ließ sich aber nicht anlegen: {1}", moved, e.Message), e);
+        }
     }
 
     /// <summary>
@@ -223,11 +244,13 @@ PRAGMA user_version = 1;";
     /// <summary>
     /// Benennt die beschädigte Datei samt -wal und -shm um (gleicher Stamm, so gehören sie weiter zusammen) und gibt den neuen Pfad der
     /// Datenbank zurück. Erst -wal und -shm, zuletzt die Datenbank: so liegt nie ein altes -wal neben einer neuen, leeren Datenbank (SQLite
-    /// löschte es). Scheitert ein Schritt (Datei von einem anderen Fenster geöffnet), wird das schon Umbenannte zurückbenannt und die
-    /// Ausnahme weitergegeben – nichts bleibt halb umbenannt liegen.
+    /// löschte es). Scheitert ein Schritt (Datei von einem anderen Fenster geöffnet), wird das schon Umbenannte zurückbenannt und eine
+    /// <see cref="IOException"/> nennt die Datei; lässt sich dabei etwas nicht zurückbenennen, nennt sie auch diese Dateien – nichts wird
+    /// still verschluckt. <paramref name="move"/>: nur für Tests (Umbenennen und Zurückbenennen).
     /// </summary>
-    static string MoveAside(IndexPlace place)
+    internal static string MoveAside(IndexPlace place, Action<string, string>? move = null)
     {
+        move ??= MoveWithRetry;
         string stamp = DateTime.Now.ToString(@"yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         string target = FsPath.Combine(place.Dir, @"index.defekt-" + stamp + @".db");
         for (int n = 2; File.Exists(target) || File.Exists(target + @"-wal") || File.Exists(target + @"-shm"); n++)
@@ -239,18 +262,22 @@ PRAGMA user_version = 1;";
             {
                 string from = place.DbFile + suffix;
                 if (!File.Exists(from)) continue;
-                MoveWithRetry(from, target + suffix);
+                move(from, target + suffix);
                 done.Add((from, target + suffix));
             }
         }
-        catch
+        catch (Exception e)
         {
+            var stranded = new List<string>();
             for (int i = done.Count - 1; i >= 0; i--)
             {
-                try { File.Move(done[i].To, done[i].From); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                try { move(done[i].To, done[i].From); }
+                catch (Exception back) when (back is IOException or UnauthorizedAccessException) { stranded.Add(done[i].To); }
             }
-            throw;
+            if (stranded.Count > 0)
+                throw new IOException(L.F("Der beschädigte Suchindex {0} ließ sich nicht beiseitelegen, und diese Dateien ließen sich nicht zurückbenennen: {1}",
+                    place.DbFile, string.Join(@", ", stranded)), e);
+            throw new IOException(L.F("Der beschädigte Suchindex {0} ließ sich nicht umbenennen: {1}", place.DbFile, e.Message), e);
         }
         return target;
     }

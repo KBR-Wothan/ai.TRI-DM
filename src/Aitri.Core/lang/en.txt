@@ -1557,3 +1557,7 @@
 1949	The search index cannot be read right now – searching without the index.
 1950	The search index in {0} could not be created again.
 1951	The search index was damaged and is being rebuilt. The old file is at {0}.
+1952	The index is maintained by another ai.TRI window.
+1953	The damaged search index is now at {0}, but a new one could not be created: {1}
+1954	The damaged search index {0} could not be moved aside, and these files could not be renamed back: {1}
+1955	The damaged search index {0} could not be renamed: {1}
