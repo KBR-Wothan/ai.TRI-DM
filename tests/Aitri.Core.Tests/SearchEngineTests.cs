@@ -34,6 +34,8 @@ namespace Aitri.Core.Tests
         readonly SearchSettings _settings = new();
         readonly ReaderPool _pool;
         readonly Dictionary<string, (FileEntry Entry, IndexText? Text, TextState State)> _files = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Merkmale von Ordnern (versteckt, Link), gesetzt beim Anlegen durch <see cref="SyncFs"/>.</summary>
+        readonly Dictionary<string, Action<FileEntry>> _dirFlags = new(StringComparer.OrdinalIgnoreCase);
 
         public SearchEngineTests()
         {
@@ -99,7 +101,9 @@ namespace Aitri.Core.Tests
                 if (parent != null && FsPath.IsSameOrInside(Base, parent, StringComparer.OrdinalIgnoreCase) && !parent.Equals(Base, StringComparison.OrdinalIgnoreCase))
                 {
                     Ensure(parent);
-                    dirs[parent].Add(D(FsPath.Name(dir)));
+                    FileEntry d = D(FsPath.Name(dir));
+                    if (_dirFlags.TryGetValue(dir, out Action<FileEntry>? flag)) flag(d);
+                    dirs[parent].Add(d);
                 }
             }
             foreach ((string path, (FileEntry e, _, _)) in _files)
@@ -205,11 +209,39 @@ namespace Aitri.Core.Tests
                 return best;
             }
 
+            /// <summary>Nach so vielen Dateien hält <see cref="FilesUnder"/> an, bis <see cref="Hold"/> gesetzt ist (wie eine lange Aufzählung).</summary>
+            public int HoldAt { get; set; } = int.MaxValue;
+            public ManualResetEventSlim Hold { get; } = new(false);
+            public int BatchCalls, SingleCalls;
+
             public IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct)
             {
                 Check();
-                return _files.Where(f => FsPath.IsSameOrInside(dir, f.File.Path, StringComparer.OrdinalIgnoreCase)).Select(f => f.File)
+                List<IndexedFile> list = _files.Where(f => FsPath.IsSameOrInside(dir, f.File.Path, StringComparer.OrdinalIgnoreCase)).Select(f => f.File)
                     .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
+                return Lazy(list, ct);
+            }
+
+            IEnumerable<IndexedFile> Lazy(List<IndexedFile> list, CancellationToken ct)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (i == HoldAt) Hold.Wait(ct);
+                    yield return list[i];
+                }
+            }
+
+            public IReadOnlyDictionary<long, IReadOnlyList<string>> PageTexts(IReadOnlyList<long> ids, CancellationToken ct)
+            {
+                Check();
+                Interlocked.Increment(ref BatchCalls);
+                var result = new Dictionary<long, IReadOnlyList<string>>();
+                foreach (long id in ids)
+                {
+                    IndexedFile? f = _files.FirstOrDefault(x => x.File.Id == id).File;
+                    if (f != null && Text(f.Path) is { } pages) result[id] = pages;
+                }
+                return result;
             }
 
             bool InScopes(string path, IReadOnlyList<string> scopes)
@@ -234,6 +266,12 @@ namespace Aitri.Core.Tests
             public IndexedFile? Get(long id) { Check(); return _files.FirstOrDefault(f => f.File.Id == id).File; }
 
             public IReadOnlyList<string>? PageTexts(string path)
+            {
+                Interlocked.Increment(ref SingleCalls);
+                return Text(path);
+            }
+
+            IReadOnlyList<string>? Text(string path)
             {
                 Check();
                 if (DisposeAfterPageTexts is { } max && Interlocked.Increment(ref _calls) > max)
@@ -266,7 +304,10 @@ namespace Aitri.Core.Tests
         sealed class FakeEverything(bool running, params string[] paths) : IEverything
         {
             public ConcurrentQueue<string> Patterns { get; } = new();
+            /// <summary>Welche Ordner Everything kennt (Vorgabe: alle).</summary>
+            public Func<string, bool> Covered { get; init; } = _ => true;
             public bool IsRunning() => running;
+            public bool Covers(string dir) => Covered(dir);
 
             public async IAsyncEnumerable<string> FindNamesAsync(string pattern, IReadOnlyList<string> scopes, [EnumeratorCancellation] CancellationToken ct)
             {
@@ -675,6 +716,218 @@ namespace Aitri.Core.Tests
             (Hits hits, SearchGaps gaps) = await Run(Engine(Index(complete: false)), Q("Musterstadt"));
             Assert.Equal(3, hits.All.Count);
             Assert.NotEmpty(gaps.Problems);
+        }
+
+        // ---- Fix-Runde 1 ----
+
+        /// <summary>
+        /// I1: ein aktueller bzw. markierter Ordner, den der Index nie betritt (versteckt, Link – oder darunter), wird durchlaufen: der Index
+        /// hätte dort nichts und das leere Ergebnis wäre still falsch.
+        /// </summary>
+        [Fact]
+        public async Task Engine_CurrentFolderHiddenOrLink_InsideLocation_Walked()
+        {
+            MemIndex ix = Index();                                                   // der Indexer betritt beide Ordner nicht
+            _dirFlags[P("Versteckt")] = d => d.IsHidden = true;
+            _dirFlags[P("Verknuepft")] = d => d.IsLink = true;
+            File(P("Versteckt"), F("w.pdf"), Text(true, "Musterstadt"));
+            File(P("Versteckt", "Unter"), F("v.pdf"), Text(true, "Musterstadt"));
+            File(P("Verknuepft"), F("l.pdf"), Text(true, "Musterstadt"));
+            SyncFs();
+
+            (Hits hits, SearchGaps gaps) = await Run(Engine(ix), Q("Musterstadt", folders: [P("Versteckt")]));
+            Assert.Equal(new[] { P("Versteckt", "Unter", "v.pdf"), P("Versteckt", "w.pdf") }, hits.Paths);
+            Assert.False(gaps.UsedIndex);
+            (hits, _) = await Run(Engine(ix), Q("Musterstadt", folders: [P("Versteckt", "Unter")]));
+            Assert.Equal(new[] { P("Versteckt", "Unter", "v.pdf") }, hits.Paths);
+            (hits, _) = await Run(Engine(ix), Q("", "*.pdf", folders: [P("Verknuepft")]));
+            Assert.Equal(new[] { P("Verknuepft", "l.pdf") }, hits.Paths);
+            (hits, gaps) = await Run(Engine(ix), Q("Musterstadt", where: SearchWhere.MarkedFolders, folders: [P("Versteckt"), P("Rechnungen")]));
+            Assert.Equal(new[] { P("Rechnungen", "R-1043.pdf"), P("Rechnungen", "R-2000.pdf"), P("Versteckt", "Unter", "v.pdf"), P("Versteckt", "w.pdf") },
+                hits.Paths);
+            Assert.True(gaps.UsedIndex);                                             // Rechnungen weiter aus dem Index
+        }
+
+        /// <summary>I2: ein innerer Suchort im Erstaufbau macht das Ergebnis unvollständig – auch wenn der äußere fertig ist.</summary>
+        [Fact]
+        public async Task Engine_NestedRootIncomplete_Noted()
+        {
+            MemIndex ix = Index();
+            ix.Roots.Add(new IndexRoot(P("Rechnungen"), [], false, true, 0, 0, 0));
+            (Hits hits, SearchGaps gaps) = await Run(Engine(ix), Q("Musterstadt"));
+            Assert.Equal(3, hits.All.Count);
+            Assert.Contains(gaps.Problems, p => p.Contains(P("Rechnungen")));
+
+            _settings.Locations.Add(new SearchLocation { Path = P("Rechnungen") });
+            (_, gaps) = await Run(Engine(ix), Q("Musterstadt", where: SearchWhere.AllLocations));
+            Assert.Contains(gaps.Problems, p => p.Contains(P("Rechnungen")));
+
+            (_, gaps) = await Run(Engine(ix), Q("Musterstadt", folders: [P("Briefe")]));   // berührt den inneren Suchort nicht
+            Assert.Empty(gaps.Problems);
+        }
+
+        /// <summary>I3: kennt Everything den Ordner nicht (z. B. Netzlaufwerk), wird durchlaufen – eine leere Antwort wäre still falsch.</summary>
+        [Fact]
+        public async Task Engine_Everything_FolderNotCovered_Walked()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.pdf");
+            File(Lokal, F("a.pdf"), Text(true, "x"));
+            File(Lokal, F("b.pdf"), Text(true, "y"));
+            SyncFs();
+            var everything = new FakeEverything(true) { Covered = dir => !dir.StartsWith(Lokal, StringComparison.OrdinalIgnoreCase) };
+            (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Equal(new[] { a, b }, hits.Paths);
+            Assert.Empty(everything.Patterns);
+            Assert.Equal(0, gaps.Count);
+        }
+
+        /// <summary>I3: ein nicht erreichbarer Ordner wird auch mit Everything als Lücke gemeldet.</summary>
+        [Fact]
+        public async Task Engine_Everything_ScopeUnreachable_Gap()
+        {
+            var everything = new FakeEverything(true);
+            (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Empty(hits.All);
+            Assert.Equal(new[] { Lokal }, gaps.ByReason[GapReason.Unreachable]);
+        }
+
+        /// <summary>I3: mehrere Muster („*.pdf;*.docx“) gehen einzeln an Everything; „*.*“ heißt alles.</summary>
+        [Fact]
+        public async Task Engine_Everything_SemicolonPatterns_OneQueryEach()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.docx"), c = FsPath.Combine(Lokal, "c.txt"), d = FsPath.Combine(Lokal, "Liesmich");
+            File(Lokal, F("a.pdf"));
+            File(Lokal, F("b.docx"));
+            File(Lokal, F("c.txt"));
+            File(Lokal, F("Liesmich"));
+            SyncFs();
+            var everything = new FakeEverything(true, a, b, c, d);
+            (Hits hits, _) = await Run(Engine(Index(), everything), Q("", " *.pdf ; *.docx;", folders: [Lokal]));
+            Assert.Equal(new[] { a, b }, hits.Paths);
+            Assert.Equal(new[] { "*.pdf", "*.docx" }, everything.Patterns);
+
+            var all = new FakeEverything(true, a, b, c, d);
+            (hits, _) = await Run(Engine(Index(), all), Q("", "*.*", folders: [Lokal]));
+            Assert.Equal(new[] { a, b, c, d }, hits.Paths);
+            Assert.Equal(new[] { "*" }, all.Patterns);
+        }
+
+        /// <summary>M3: Everything-Treffer in versteckten Ordnern zählen nicht (wie Durchlauf und Index).</summary>
+        [Fact]
+        public async Task Engine_Everything_SkipsHiddenFolders()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), x = FsPath.Combine(FsPath.Combine(FsPath.Combine(Lokal, "Versteckt"), "Tief"), "x.pdf");
+            _dirFlags[FsPath.Combine(Lokal, "Versteckt")] = e => e.IsHidden = true;
+            File(Lokal, F("a.pdf"));
+            File(FsPath.Combine(FsPath.Combine(Lokal, "Versteckt"), "Tief"), F("x.pdf"));
+            SyncFs();
+            (Hits hits, _) = await Run(Engine(Index(), new FakeEverything(true, a, x)), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Equal(new[] { a }, hits.Paths);
+            (hits, _) = await Run(Engine(Index(), new FakeEverything(false)), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Equal(new[] { a }, hits.Paths);                                    // gleich wie der Durchlauf
+        }
+
+        /// <summary>M3: hängt das Abfragen eines Everything-Treffers, gilt der Ort nach der Wartezeit als nicht erreichbar; Gefundenes bleibt.</summary>
+        [Fact]
+        public async Task Engine_Everything_HangingStat_UnreachableAfterTimeout()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.pdf");
+            File(Lokal, F("a.pdf"));
+            File(Lokal, F("b.pdf"));
+            SyncFs();
+            var clock = new FakeClock(March) { HoldDelays = true };
+            using FakeFileSystem.StatBlock hang = _fs.BlockStat(b);
+            var engine = new SearchEngine(_fs, () => null, _pool, new FakeEverything(true, a, b), () => _settings, clock);
+            var hits = new Hits();
+            var gaps = new SearchGaps();
+            Task run = engine.RunAsync(Q("", "*.pdf", folders: [Lokal]), hits.Add, gaps, Ct);
+            await Until(() => hang.Entered.IsSet && hits.All.Count == 1, "a gefunden, b hängt");
+            for (int i = 0; i < 5 && !run.IsCompleted; i++)
+            {
+                await Until(() => run.IsCompleted || clock.Waiting(SearchEngine.ScopeTimeout) == 1, "Wartezeit");
+                if (!run.IsCompleted) clock.Advance(SearchEngine.ScopeTimeout);
+            }
+            await run.WaitAsync(Wait, Ct);
+            Assert.Equal(new[] { a }, hits.Paths);
+            Assert.Equal(new[] { Lokal }, gaps.ByReason[GapReason.Unreachable]);
+        }
+
+        /// <summary>
+        /// M1: die ersten Treffer aus dem Index kommen, bevor die Aufzählung des Ortes fertig ist; der Text der Kandidaten wird blockweise gelesen,
+        /// nicht Datei für Datei.
+        /// </summary>
+        [Fact]
+        public async Task Engine_Index_FirstHitsBeforeListingEnds_TextsInBatches()
+        {
+            for (int i = 0; i < 600; i++) File(P("Viele"), F("Dok" + i.ToString("D3") + ".pdf"), Text(true, "Musterstadt Nummer " + i));
+            SyncFs();
+            MemIndex ix = Index();
+            ix.HoldAt = 300;
+            try
+            {
+                var hits = new Hits();
+                Task run = Engine(ix).RunAsync(Q("Musterstadt"), hits.Add, new SearchGaps(), Ct);
+                await Until(() => hits.All.Count > 0, "erste Treffer vor dem Ende der Aufzählung");
+                Assert.False(run.IsCompleted);
+                ix.Hold.Set();
+                await run.WaitAsync(Wait, Ct);
+                Assert.Equal(603, hits.All.Count);
+                Assert.Equal(0, ix.SingleCalls);
+                Assert.InRange(ix.BatchCalls, 2, 20);
+            }
+            finally
+            {
+                ix.Hold.Set();
+            }
+        }
+
+        /// <summary>M2: „alle Suchorte“ ohne Index beachtet auch die Ausschlüsse eines inneren Suchorts – gleiches Ergebnis wie mit Index.</summary>
+        [Fact]
+        public async Task Engine_AllLocations_NestedExclusions_SameWithoutIndex()
+        {
+            string alt = P("Rechnungen", "Alt");
+            File(alt, F("Alt-1.pdf"), Text(true, "Musterstadt alt"));
+            SyncFs();
+            _settings.Locations.Add(new SearchLocation { Path = P("Rechnungen"), Excluded = [alt] });
+            MemIndex ix = Index(R, true, true, alt);
+            ix.Roots[0] = new IndexRoot(R, [], true, true, 0, 0, 0);
+            ix.Roots.Add(new IndexRoot(P("Rechnungen"), [alt], true, true, 0, 0, 0));
+
+            (Hits a, _) = await Run(Engine(ix), Q("Musterstadt", where: SearchWhere.AllLocations));
+            (Hits b, _) = await Run(Engine(ix), Q("Musterstadt", where: SearchWhere.AllLocations, useIndex: false));
+            Assert.Equal(Rows(a), Rows(b));
+            Assert.DoesNotContain(FsPath.Combine(alt, "Alt-1.pdf"), b.Paths);
+            Assert.Equal(3, b.All.Count);
+        }
+
+        /// <summary>M4: Lücken zählen jeden Pfad einmal – verglichen wie im Dateisystem (Groß/Klein, Trennzeichen am Ende).</summary>
+        [Fact]
+        public void Gaps_SamePathDifferentSpelling_CountedOnce()
+        {
+            var g = new SearchGaps(StringComparer.OrdinalIgnoreCase);
+            g.Add(GapReason.Unreadable, P("Kaputt.pdf"));
+            g.Add(GapReason.Unreadable, P("KAPUTT.PDF"));
+            g.Add(GapReason.Unreachable, R + Path.DirectorySeparatorChar);
+            g.Add(GapReason.Unreachable, R);
+            Assert.Equal(2, g.Count);
+
+            var source = new SearchSource(Engine(null), Q("x"), "x");
+            source.Gaps.Add(GapReason.Unreadable, P("Kaputt.pdf"));
+            source.Gaps.Add(GapReason.Unreadable, P("kaputt.pdf"));
+            Assert.Equal(1, source.Gaps.Count);
+        }
+
+        /// <summary>M5: ein ausgeschlossener Unterordner, der sich nicht lesen lässt, ist „nicht lesbar“ – nicht „Ort nicht erreichbar“.</summary>
+        [Fact]
+        public async Task Engine_ExcludedSubfolderUnreadable_ReportedUnreadable()
+        {
+            File(P("Temp"), F("Entwurf.pdf"), Text(true, "Musterstadt"));
+            SyncFs();
+            _settings.Locations[0].Excluded.Add(P("Temp"));
+            _fs.Fail(P("Temp"));
+            (_, SearchGaps gaps) = await Run(Engine(Index(R, true, true, P("Temp"))), Q("Musterstadt"));
+            Assert.Equal(new[] { P("Kaputt.pdf"), P("Temp") }, gaps.ByReason[GapReason.Unreadable].Order(StringComparer.OrdinalIgnoreCase));
+            Assert.DoesNotContain(GapReason.Unreachable, gaps.ByReason.Keys);
         }
 
         // ---- Listenquelle ----
