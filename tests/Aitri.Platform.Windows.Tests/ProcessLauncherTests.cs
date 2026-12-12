@@ -26,6 +26,9 @@ namespace Aitri.Platform.Windows.Tests
     {
         const long Memory = 256L << 20;
 
+        /// <summary>Umgebungsvariable: nur mit dem Wert 1 läuft der Test, der die echte Zwischenablage benutzt.</summary>
+        const string ClipboardOptIn = "AITRI_TEST_CLIPBOARD";
+
         static readonly string Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
 
         static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -178,10 +181,14 @@ namespace Aitri.Platform.Windows.Tests
         /// ein Prozess ohne Abschottung einen bekannten Text hinein (und bestätigt, dass er ihn liest) und stellt danach den vorigen Inhalt
         /// wieder her (alle lesbaren Formate). Hinweis: Leeren kann ein abgeschotteter Prozess die Zwischenablage trotzdem (Windows zählt
         /// EmptyClipboard nicht zum Schreiben) – deshalb die Wiederherstellung.
+        /// <para>Nur auf Wunsch (S4-R16): Der Test benutzt die echte Zwischenablage des angemeldeten Nutzers. Je nach deren Inhalt scheitert er,
+        /// und die Wiederherstellung kann misslingen. Deshalb läuft er nur mit der Umgebungsvariable <c>AITRI_TEST_CLIPBOARD=1</c>.</para>
         /// </summary>
         [Fact]
         public async Task Sandboxed_NoClipboardAccess()
         {
+            if (Environment.GetEnvironmentVariable(ClipboardOptIn) != "1")
+                Assert.Skip($"Benutzt die echte Zwischenablage (überschreibt sie und stellt sie danach wieder her). Einschalten: Umgebungsvariable {ClipboardOptIn}=1 setzen.");
             string ps = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
             if (!File.Exists(ps)) Assert.Skip("Windows PowerShell fehlt");
             using var t = new TempDir();
