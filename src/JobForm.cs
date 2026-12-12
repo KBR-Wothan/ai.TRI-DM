@@ -197,7 +197,7 @@ namespace ToxArchiv
             g.Rows[index].Selected = true;
         }
 
-        static string ModeText(StoreMode m) { return m == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise"); }
+        static string ModeText(StoreMode m) { return BackupStatus.ModeText(m); }
 
         string AccountName(BackupTarget t)
         {
@@ -253,11 +253,21 @@ namespace ToxArchiv
         /// „versionen“; Spiegel: der Ordner verschwindet aus dem Spiegel). Leer, wenn der Auftrag noch kein Ziel hat.</summary>
         internal static string RemoveNote(BackupJob job)
         {
-            bool time = false, mirror = false;
-            foreach (var t in job.Targets) { if (t.Mode == StoreMode.Mirror) mirror = true; else time = true; }
+            bool time = false, mirror = false, encrypted = false;
+            foreach (var t in job.Targets)
+            {
+                switch (t.Mode)
+                {
+                    case StoreMode.TimeTravel: time = true; break;
+                    case StoreMode.Mirror: mirror = true; break;
+                    case StoreMode.Encrypted: encrypted = true; break;
+                    default: throw new NotSupportedException("StoreMode " + t.Mode);
+                }
+            }
             string n = "";
             if (time) n += "\r\n\r\n" + L.T("Ihre Dateien werden beim nächsten Lauf am Ziel nach „versionen“ verschoben und bleiben dort erhalten.");
             if (mirror) n += "\r\n\r\n" + L.T("Ihr Ordner wird beim nächsten Lauf aus dem Spiegel entfernt.");
+            if (encrypted) n += "\r\n\r\n" + L.T("In der verschlüsselten Sicherung fehlt der Ordner ab dem nächsten Lauf; frühere Stände enthalten ihn weiter.");
             return n;
         }
 

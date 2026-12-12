@@ -103,7 +103,13 @@ namespace ToxArchiv
         /// Rückgabe: Pfad zur Anzeige – bei Cloud-Zielen der Ordner beim Anbieter, ohne Remote-Namen.</summary>
         public static string WriteTarget(RunReport r, BackupTarget t)
         {
-            if (t.Mode == StoreMode.Mirror) return null;
+            switch (t.Mode)
+            {
+                case StoreMode.Mirror: return null;
+                case StoreMode.Encrypted: return null;   // am verschlüsselten Ziel liegt nichts Lesbares, nur das Repository
+                case StoreMode.TimeTravel: break;
+                default: throw new NotSupportedException("StoreMode " + t.Mode);
+            }
             if (r.DryRun || r.Cancelled || string.IsNullOrEmpty(r.Stamp) || !TargetUsable(r.Result)) return null;
             var fs = new TargetFs(t, Rclone.For(t));
             const string dir = TargetLayout.Meta + "/" + TargetLayout.Logs;

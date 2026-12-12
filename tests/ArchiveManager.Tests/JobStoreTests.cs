@@ -52,6 +52,49 @@ namespace ToxArchiv.Tests
             Assert.False(j.Active);
         }
 
+        [Fact]
+        public void SaveLoad_RoundTrip_EncryptedTarget_KeepsConfirmedAndOldKeyId()
+        {
+            var j = Sample();
+            j.Targets[0].Mode = StoreMode.Encrypted;
+            j.Targets[0].SheetConfirmed = true;
+            j.Targets[0].OldKeyId = "abc123";
+            JobStore.Save(new List<BackupJob> { j });
+            var l = JobStore.Load()[0];
+            Assert.Equal(StoreMode.Encrypted, l.Targets[0].Mode);
+            Assert.True(l.Targets[0].SheetConfirmed);
+            Assert.Equal("abc123", l.Targets[0].OldKeyId);
+            Assert.False(l.Targets[1].SheetConfirmed);
+            Assert.Equal("", l.Targets[1].OldKeyId);
+        }
+
+        [Fact]
+        public void Save_NeverWritesPendingFields()
+        {
+            var j = Sample();
+            j.Targets[0].Mode = StoreMode.Encrypted;
+            j.PendingPassword = "Geheim-Wert-4711";
+            j.Targets[0].PendingRepoId = "repo-kennung-0815";
+            j.Targets[0].PendingTag = "csam-j1";
+            JobStore.Save(new List<BackupJob> { j });
+            string json = System.IO.File.ReadAllText(System.IO.Path.Combine(dir.Path, "jobs.json"));
+            Assert.DoesNotContain("Pending", json);
+            Assert.DoesNotContain("Geheim-Wert-4711", json);
+            Assert.DoesNotContain("repo-kennung-0815", json);
+            var l = JobStore.Load()[0];
+            Assert.Null(l.PendingPassword);
+            Assert.Null(l.Targets[0].PendingRepoId);
+        }
+
+        [Fact]
+        public void HasEncrypted_TrueOnlyWithEncryptedTarget()
+        {
+            var j = Sample();
+            Assert.False(j.HasEncrypted);
+            j.Targets[1].Mode = StoreMode.Encrypted;
+            Assert.True(j.HasEncrypted);
+        }
+
         void WriteJobs(string json)
         {
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir.Path, "jobs.json"), json);

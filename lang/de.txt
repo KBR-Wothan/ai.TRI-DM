@@ -2006,3 +2006,17 @@
 2156	restic konnte nicht gestartet werden ({0}): {1}
 2157	restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet.
 2158	Die Verschlüsselung (restic) konnte nicht gestartet werden.
+2159	StoreMode 
+2160	Verschlüsselte Ziele werden noch nicht gesichert.
+2161	verschlüsselt
+2162	In der verschlüsselten Sicherung fehlt der Ordner ab dem nächsten Lauf; frühere Stände enthalten ihn weiter.
+2163	CSS ArchiveManager restic
+2164	ABCDEFGHJKLMNPQRSTUVWXYZ23456789
+2165	kennwort
+2166	.pass
+2167	Kennwort fehlt
+2168	password
+2169	Das Kennwort muss mindestens {0} Zeichen lang sein.
+2170	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
+2171	Das Kennwort darf keine Steuerzeichen enthalten.
+2172	Kein Vergleich für StoreMode 

@@ -1457,3 +1457,9 @@
 2156	restic could not be started ({0}): {1}
 2157	restic could not be attached to the child process management and was ended.
 2158	Encryption (restic) could not be started.
+2160	Encrypted destinations are not backed up yet.
+2161	encrypted
+2162	The folder will be missing from the encrypted backup from the next run on; earlier versions still contain it.
+2169	The password must be at least {0} characters long.
+2170	The password must not begin or end with a space.
+2171	The password must not contain control characters.

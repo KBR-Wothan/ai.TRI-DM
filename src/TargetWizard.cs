@@ -749,7 +749,7 @@ namespace ToxArchiv
         {
             lblHead.Text = L.T("Verbindungstest");
             lblTestTarget.Text = L.F("Ziel: {0}", Where());
-            lblSummary.Text = L.F("Ablageart: {0}", mode == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise")) + "\r\n" +
+            lblSummary.Text = L.F("Ablageart: {0}", BackupStatus.ModeText(mode)) + "\r\n" +
                 L.F("Name im Auftrag: {0} (später änderbar mit „Umbenennen …“)", NewName());
             lblReadable.Visible = TargetSetup.IsCloud(kind);
             lblSaveError.Text = "";

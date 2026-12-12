@@ -367,6 +367,60 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void ModeText_Encrypted()
+        {
+            Assert.Equal(L.T("verschlüsselt"), BackupStatus.ModeText(StoreMode.Encrypted));
+            Assert.NotEqual(BackupStatus.ModeText(StoreMode.Mirror), BackupStatus.ModeText(StoreMode.Encrypted));
+            Assert.NotEqual(BackupStatus.ModeText(StoreMode.TimeTravel), BackupStatus.ModeText(StoreMode.Encrypted));
+        }
+
+        [Fact]
+        public void WriteTarget_Encrypted_ReturnsNull_WritesNothing()
+        {
+            string target = Path.Combine(dir.Path, "ziel");
+            Directory.CreateDirectory(target);
+            var t = new BackupTarget { Name = "Ziel", Path = target, Mode = StoreMode.Encrypted };
+            var r = new RunReport { JobName = "A", TargetName = "Ziel", Stamp = "2026-12-09_140000", Start = DateTime.Now, End = DateTime.Now, Result = RunResult.Failed };
+            Assert.Null(BackupLog.WriteTarget(r, t));
+            Assert.Empty(Directory.GetFileSystemEntries(target));
+        }
+
+        [Fact]
+        public void OpenTarget_Encrypted_OpensOnlyTheRoot()
+        {
+            string root = Path.Combine(dir.Path, "ziel");
+            var t = new BackupTarget { Path = root, Mode = StoreMode.Encrypted };
+            var job = new BackupJob();
+            job.AddSource(@"C:\Daten\Fotos");
+            var p = BackupStatus.OpenTarget(job, t, x => true);
+            Assert.Equal(root, p.Path);
+            Assert.False(p.Select);
+        }
+
+        [Fact]
+        public void RemoveNote_Encrypted_SaysOlderVersionsStay()
+        {
+            var job = new BackupJob();
+            Assert.Equal("", JobForm.RemoveNote(job));
+            job.Targets.Add(new BackupTarget { Mode = StoreMode.Encrypted });
+            string n = JobForm.RemoveNote(job);
+            Assert.NotEqual("", n);
+            Assert.DoesNotContain("versionen", n);
+            Assert.DoesNotContain("Spiegel", n);
+        }
+
+        [Fact]
+        public void TargetCompare_Encrypted_IsNotSupported()
+        {
+            var t = new BackupTarget { Mode = StoreMode.Encrypted };
+            var job = new BackupJob();
+            var s = job.AddSource(@"C:\Daten\Fotos");
+            Assert.Throws<NotSupportedException>(() => TargetCompare.TargetDir(t, s));
+            Assert.Throws<NotSupportedException>(() => TargetCompare.Place(job, t, "", true));
+            Assert.Throws<NotSupportedException>(() => TargetCompare.Run(job, t, new Progress()));
+        }
+
+        [Fact]
         public void WriteTarget_CancelledRun_WritesNothingAtTarget()
         {
             string target = Path.Combine(dir.Path, "ziel");

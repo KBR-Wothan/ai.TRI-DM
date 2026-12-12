@@ -336,8 +336,14 @@ namespace ToxArchiv
                 // Spiegel: eigene Zielbindung über die Verwaltungsdatei statt _archivemanager/job.txt, eigener Ablauf. Den
                 // Stempel setzt MirrorRunner erst nach der Prüfung der Bindung (Protokolle schreibt ein Spiegel ohnehin
                 // nur lokal).
-                if (target.Mode == StoreMode.Mirror) MirrorRunner.Run(job, d.Fs, state, o, p, rep);
-                else RunTimeTravel(job, d, state, stamp, o, p, rep);
+                switch (target.Mode)
+                {
+                    case StoreMode.Mirror: MirrorRunner.Run(job, d.Fs, state, o, p, rep); break;
+                    case StoreMode.TimeTravel: RunTimeTravel(job, d, state, stamp, o, p, rep); break;
+                    // der Laufweg für verschlüsselte Ziele (ResticRunner) kommt in einer späteren Aufgabe des Plans
+                    case StoreMode.Encrypted: throw new NotSupportedException("Verschlüsselte Ziele werden noch nicht gesichert.");
+                    default: throw new NotSupportedException("StoreMode " + target.Mode);
+                }
             }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }

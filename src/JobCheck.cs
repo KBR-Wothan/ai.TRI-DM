@@ -183,7 +183,8 @@ namespace ToxArchiv
             return (dir + "/").StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Gibt es mindestens ein Ziel mit Zeitreise? Sonst hält der Auftrag keine älteren Fassungen vor.</summary>
+        /// <summary>Gibt es mindestens ein Ziel mit Zeitreise? Sonst hält der Auftrag keine älteren Fassungen vor. Ein
+        /// verschlüsseltes Ziel zählt nicht (Stufe 3 hat keine Aufbewahrung und kein Wiederherstellen in der Oberfläche).</summary>
         public static bool HasTimeTravel(BackupJob job)
         {
             foreach (var t in job.Targets) if (t.Mode == StoreMode.TimeTravel) return true;

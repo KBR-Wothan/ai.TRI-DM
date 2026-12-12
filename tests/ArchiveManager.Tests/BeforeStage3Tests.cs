@@ -330,6 +330,18 @@ namespace ToxArchiv.Tests
             var c = job.Clone();
             Assert.False(ReferenceEquals(job, c));
             AssertSame(job, c, "job");
+            // Die Felder mit [JsonIgnore] (Pending…) sind öffentliche Felder und werden von Fill/AssertSame mitgeprüft; hier
+            // zusätzlich ausdrücklich, damit ein späteres Filtern nach JSON-Feldern sie nicht aus dem Test fallen lässt.
+            Assert.False(string.IsNullOrEmpty(job.PendingPassword));
+            Assert.Equal(job.PendingPassword, c.PendingPassword);
+            for (int i = 0; i < job.Targets.Count; i++)
+            {
+                Assert.False(string.IsNullOrEmpty(job.Targets[i].PendingRepoId));
+                Assert.Equal(job.Targets[i].PendingRepoId, c.Targets[i].PendingRepoId);
+                Assert.Equal(job.Targets[i].PendingTag, c.Targets[i].PendingTag);
+                Assert.Equal(job.Targets[i].SheetConfirmed, c.Targets[i].SheetConfirmed);
+                Assert.Equal(job.Targets[i].OldKeyId, c.Targets[i].OldKeyId);
+            }
         }
 
         // ---------- Quellordner mit Leerzeichen oder Punkt am Ende: ehrlicher Hinweis ----------

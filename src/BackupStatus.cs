@@ -247,7 +247,16 @@ namespace ToxArchiv
             }
         }
 
-        public static string ModeText(StoreMode m) { return m == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise"); }
+        public static string ModeText(StoreMode m)
+        {
+            switch (m)
+            {
+                case StoreMode.TimeTravel: return L.T("mit Zeitreise");
+                case StoreMode.Mirror: return L.T("Spiegel");
+                case StoreMode.Encrypted: return L.T("verschlüsselt");
+                default: throw new NotSupportedException("StoreMode " + m);
+            }
+        }
 
         /// <summary>Zähler eines Laufs, nur die von null verschiedenen: „128 neu, 3 geändert, 1 gelöscht, 2 Warnungen“; ohne
         /// Änderungen „keine Änderungen“. Für abgebrochene Läufe nicht verwenden (History, Finished): ihre Zähler sind geplant.</summary>
@@ -403,9 +412,16 @@ namespace ToxArchiv
             if (t.IsCloud) { plan.Url = TargetSetup.WebUrl(t); return plan; }
             string root = t.Path ?? "";
             if (root.Length == 0) return plan;
-            string inner = t.Mode == StoreMode.Mirror
-                ? (job != null && job.Sources.Count > 0 && !string.IsNullOrEmpty(job.Sources[0].Name) ? Path.Combine(root, job.Sources[0].Name) : null)
-                : Path.Combine(root, TargetLayout.Current);
+            string inner;
+            switch (t.Mode)
+            {
+                case StoreMode.Mirror:
+                    inner = job != null && job.Sources.Count > 0 && !string.IsNullOrEmpty(job.Sources[0].Name) ? Path.Combine(root, job.Sources[0].Name) : null;
+                    break;
+                case StoreMode.TimeTravel: inner = Path.Combine(root, TargetLayout.Current); break;
+                case StoreMode.Encrypted: inner = null; break;   // nur das Repository, darin nichts zum Ansehen
+                default: throw new NotSupportedException("StoreMode " + t.Mode);
+            }
             Func<string, bool> exists = p => { try { return dirExists(p); } catch (Exception) { return false; } };
             if (inner != null && exists(inner)) { plan.Path = inner; plan.Select = true; }
             else if (exists(root)) plan.Path = root;

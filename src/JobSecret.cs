@@ -1,0 +1,107 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace ToxArchiv
+{
+    /// <summary>Das Kennwort der verschlüsselten Sicherung je Auftrag: <c>&lt;DataDir&gt;\kennwort\&lt;Auftrag&gt;.pass</c>, mit DPAPI
+    /// für den Benutzer geschützt (wie rclone.pass). Es steht nie in jobs.json; restic bekommt es nur über die Umgebung
+    /// seines Kindprozesses.</summary>
+    public static class JobSecret
+    {
+        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CSS ArchiveManager restic");
+        const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // ohne I, O, 0, 1: gut lesbar und abzuschreiben
+        const int Groups = 6, GroupLength = 5;                         // 30 Zeichen zu je 5 Bit = 150 Bit
+        const int MinLength = 12;
+
+        static string Dir { get { return Path.Combine(BackupPaths.DataDir, "kennwort"); } }
+        static string FileOf(string jobId) { return Path.Combine(Dir, jobId + ".pass"); }
+
+        /// <summary>Das Kennwort des Auftrags; null, wenn die Datei fehlt oder sich nicht entschlüsseln lässt (kein Base64,
+        /// DPAPI lehnt ab: anderer Benutzer oder Rechner). Ein Lesefehler (Datei gesperrt, Zugriff verweigert …) geht als
+        /// Ausnahme an den Aufrufer: Er ist kein Verlust.</summary>
+        public static string Read(string jobId)
+        {
+            string f = FileOf(jobId);
+            if (!File.Exists(f)) return null;
+            string text;
+            try { text = File.ReadAllText(f); }
+            catch (FileNotFoundException) { return null; }       // eben entfernt: fehlt
+            catch (DirectoryNotFoundException) { return null; }
+            try
+            {
+                return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(text.Trim()), Entropy, DataProtectionScope.CurrentUser));
+            }
+            catch (CryptographicException) { return null; }
+            catch (FormatException) { return null; }
+        }
+
+        /// <summary>Es gibt eine Kennwortdatei, aber sie lässt sich nicht entschlüsseln (anderer Benutzer oder Rechner,
+        /// beschädigt). Fehlt die Datei, ist das noch nicht „verloren“. Lesefehler wie bei <see cref="Read"/>.</summary>
+        public static bool Lost(string jobId)
+        {
+            return File.Exists(FileOf(jobId)) && Read(jobId) == null;
+        }
+
+        /// <summary>Legt das Kennwort ab (ersetzt ein vorhandenes), atomar über eine Zwischendatei im selben Ordner.</summary>
+        public static void Write(string jobId, string password)
+        {
+            if (string.IsNullOrEmpty(password)) throw new ArgumentException("Kennwort fehlt", "password");
+            string f = FileOf(jobId);
+            Directory.CreateDirectory(Dir);
+            string enc = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(password), Entropy, DataProtectionScope.CurrentUser));
+            string tmp = f + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(tmp, enc, new UTF8Encoding(false));
+            try { File.Move(tmp, f, true); }
+            catch (Exception)
+            {
+                try { File.Delete(tmp); } catch (Exception) { }
+                throw;
+            }
+        }
+
+        /// <summary>Entfernt die Kennwortdatei des Auftrags (fehlt sie, geschieht nichts).</summary>
+        public static void Delete(string jobId)
+        {
+            File.Delete(FileOf(jobId));
+        }
+
+        /// <summary>Ein neues Kennwort: 6 Gruppen zu 5 Zeichen aus einem Alphabet ohne leicht zu verwechselnde Zeichen, mit
+        /// „-“ verbunden (150 Bit), aus dem Zufallsgenerator des Systems.</summary>
+        public static string Generate()
+        {
+            var sb = new StringBuilder();
+            for (int g = 0; g < Groups; g++)
+            {
+                if (g > 0) sb.Append('-');
+                for (int i = 0; i < GroupLength; i++) sb.Append(Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)]);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Prüft ein eingegebenes Kennwort: Text, was nicht stimmt, sonst null. Verlangt mindestens 12 Zeichen, kein
+        /// Leerraum am Anfang oder Ende (er fiele beim Abtippen nicht auf) und keine Steuerzeichen.</summary>
+        public static string EntryError(string password)
+        {
+            if (password == null || password.Length < MinLength)
+                return L.F("Das Kennwort muss mindestens {0} Zeichen lang sein.", MinLength);
+            if (char.IsWhiteSpace(password[0]) || char.IsWhiteSpace(password[password.Length - 1]))
+                return L.T("Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.");
+            foreach (char c in password)
+                if (char.IsControl(c)) return L.T("Das Kennwort darf keine Steuerzeichen enthalten.");
+            return null;
+        }
+
+        /// <summary>Legt beim Speichern des Auftrags ab, was der Assistent vorbereitet hat: das neue Kennwort (danach ist das
+        /// Feld leer). Kennung und Marke je Ziel kommen mit dem Repository-Binden dazu.</summary>
+        public static void ApplyPending(BackupJob job)
+        {
+            if (!string.IsNullOrEmpty(job.PendingPassword))
+            {
+                Write(job.Id, job.PendingPassword);
+                job.PendingPassword = null;
+            }
+        }
+    }
+}
