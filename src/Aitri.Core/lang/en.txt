@@ -1528,3 +1528,10 @@
 1920	_Folder
 1921	Ma_tch
 1922	Page {0}: 
+1923	The flat view has no target folder – use “Go to entry's folder” to go to the entry's folder.
+1924	Search results have no target folder – use “Go to entry's folder” to go to the entry's folder.
+1925	Sort by creation date
+1926	created added
+1927	Sort by folder
+1928	folder path location
+1929	Sorting by folder is only available in search results and the flat view.

@@ -47,9 +47,12 @@ namespace Aitri.Dialogs
         {
             _changed = changed;
             _ids = list ? FileColumns.ListAll : FileColumns.All;
-            var shown = new HashSet<string>(visible, StringComparer.OrdinalIgnoreCase);
-            // Reihenfolge beim Melden: die gezeigten wie bisher, dahinter die übrigen in der Reihenfolge des Dialogs
-            _order = visible.Select(v => v.Trim().ToLowerInvariant()).Where(_ids.Contains).Distinct().ToList();
+            // eine von Hand bearbeitete settings.json darf leere, unbekannte oder anders geschriebene Einträge haben (wie FileColumns.SetVisible)
+            List<string> given = visible.Select(v => (v ?? "").Trim().ToLowerInvariant()).Where(_ids.Contains).Distinct().ToList();
+            var shown = new HashSet<string>(given, StringComparer.Ordinal);
+            // Reihenfolge beim Melden: „Name“ vorn (wie FileColumns), die gezeigten wie bisher, dahinter die übrigen in der Reihenfolge des Dialogs
+            _order = given;
+            if (!_order.Contains(FileColumns.Name)) _order.Insert(0, FileColumns.Name);
             _order.AddRange(_ids.Where(id => !_order.Contains(id)));
             _updating = true;
             try

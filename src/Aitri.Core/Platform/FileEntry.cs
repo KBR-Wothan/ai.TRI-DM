@@ -21,5 +21,16 @@ namespace Aitri
         public bool IsHidden { get; set; }
         public bool IsSystem { get; set; }
         public bool IsDir => Kind == EntryKind.Directory;
+
+        /// <summary>
+        /// Eine Kopie mit anderem Namen (umbenannt oder verschoben); alle übrigen Angaben – auch später hinzukommende – gehen mit
+        /// (<see cref="object.MemberwiseClone"/>). Der Eintrag selbst bleibt unverändert (er kann geteilt sein).
+        /// </summary>
+        public FileEntry WithName(string name)
+        {
+            var copy = (FileEntry)MemberwiseClone();
+            copy.Name = name;
+            return copy;
+        }
     }
 }

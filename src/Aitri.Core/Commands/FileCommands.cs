@@ -122,12 +122,17 @@ namespace Aitri
             if (queue == null || items.Count == 0) return;
             PanelTab tab = Tab(c);
             var paths = items.Select(tab.PathOf).ToList();   // in einer Liste jeder mit seinem eigenen Ordner
+            // die Namen in der Rückfrage: bei gleichen Namen aus verschiedenen Ordnern mit dem Ordner (welche „Rechnung.pdf“?)
+            IReadOnlyList<string> shown = CommandSelection.DisplayNames(tab, items);
+            var shownOf = new Dictionary<string, string>(c.Platform.Fs.NameComparer);
+            for (int i = 0; i < paths.Count; i++) shownOf.TryAdd(paths[i], shown[i]);
+            DeleteSummary Named(DeleteSummary s, IReadOnlyList<string> of) => s with { Names = of.Select(p => shownOf[p]).ToList() };
             if (!await ConfirmPartialAsync(c)) return;
             IPlatform platform = c.Platform;
             if (permanent)
             {
                 DeleteSummary all = await Task.Run(() => DeleteJob.Measure(platform.Fs, paths, CancellationToken.None));
-                if (!await c.Ui.ConfirmDeleteAsync(all, permanent: true, noRecycle: false)) return;
+                if (!await c.Ui.ConfirmDeleteAsync(Named(all, paths), permanent: true, noRecycle: false)) return;
                 queue.Enqueue(new DeleteJob(platform, paths, permanent: true, c.Services.Undo));
                 return;
             }
@@ -138,17 +143,20 @@ namespace Aitri
             {
                 // ohne Papierkorb würde endgültig gelöscht: das nur nach ausdrücklicher Bestätigung
                 DeleteSummary s = await Task.Run(() => DeleteJob.Measure(platform.Fs, noBin, CancellationToken.None));
-                if (!await c.Ui.ConfirmDeleteAsync(s, permanent: false, noRecycle: true)) return;
+                if (!await c.Ui.ConfirmDeleteAsync(Named(s, noBin), permanent: false, noRecycle: true)) return;
             }
-            else if (c.Services.Settings.ConfirmRecycle && !await c.Ui.ConfirmDeleteAsync(Shallow(items), permanent: false, noRecycle: false)) return;
+            else if (c.Services.Settings.ConfirmRecycle && !await c.Ui.ConfirmDeleteAsync(Shallow(items, shown), permanent: false, noRecycle: false)) return;
             if (bin.Count > 0) queue.Enqueue(new DeleteJob(platform, bin, permanent: false, c.Services.Undo));
             if (noBin.Count > 0) queue.Enqueue(new DeleteJob(platform, noBin, permanent: true, c.Services.Undo));
         }
 
-        /// <summary>Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt.</summary>
-        static DeleteSummary Shallow(IReadOnlyList<FileItem> items)
+        /// <summary>
+        /// Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt; die Namen wie
+        /// angezeigt (<see cref="CommandSelection.DisplayNames"/>).
+        /// </summary>
+        static DeleteSummary Shallow(IReadOnlyList<FileItem> items, IReadOnlyList<string> names)
             => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size),
-                items.Select(i => i.Entry.Name).ToList());
+                names.ToList());
 
         // ---- Anlegen ----
 

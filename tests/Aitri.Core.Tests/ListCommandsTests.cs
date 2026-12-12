@@ -335,5 +335,99 @@ namespace Aitri.Core.Tests
                 Assert.Empty(m.Conflicts());
             }
         }
+
+        // ==== Fix-Runde 1 ====
+
+        /// <summary>
+        /// M2: Sortieren nach „Ordner“ ist ein Befehl (nur in Listen, sonst mit Grund), ebenso nach Erstellungsdatum; beide mit Suchwörtern und
+        /// Tasten in beiden Vorlagen, ohne Konflikt.
+        /// </summary>
+        [Fact]
+        public async Task SortFolder_And_SortCreated_AreCommands()
+        {
+            using var e = await Setup();
+            foreach (string id in new[] { "view.sortFolder", "view.sortCreated" })
+            {
+                CommandDef def = e.R.All.Single(d => d.Id == id);
+                Assert.Equal("Ansicht", def.Category);
+                Assert.True(def.KiDirect);
+                Assert.False(def.ModifiesFiles);
+                Assert.NotEmpty(def.Keywords);
+                foreach (string template in KeyMapTemplates.Names)
+                {
+                    var m = KeyMap.FromTemplate(template);
+                    Assert.NotEmpty(m.For(id));
+                    Assert.Empty(m.Conflicts());
+                }
+            }
+
+            e.Left.View.SetSort(SortKey.Name);
+            Assert.True(await e.Run("view.sortFolder"));
+            Assert.Equal(SortKey.Folder, e.Left.View.Sort);
+            Assert.False(e.Left.View.Descending);
+            Assert.True(await e.Run("view.sortFolder"));   // noch einmal: absteigend
+            Assert.True(e.Left.View.Descending);
+            Assert.True(await e.Run("view.sortCreated"));
+            Assert.Equal(SortKey.Created, e.Left.View.Sort);
+
+            // im Ordner-Tab gibt es keine Spalte „Ordner“
+            e.Ws.Switch();
+            Assert.False(e.R.CanExecute("view.sortFolder", e.C));
+            Assert.Equal(L.T("Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht."), e.R.WhyNot("view.sortFolder", e.C));
+            Assert.True(await e.Run("view.sortCreated"));
+            Assert.Equal(SortKey.Created, e.Right.View.Sort);
+        }
+
+        /// <summary>
+        /// M6: Mehrere gleichnamige Einträge in einer Liste – die Rückfragen nennen den Ordner dazu (welche „Rechnung.pdf“ gemeint ist); ein
+        /// eindeutiger Name bleibt kurz.
+        /// </summary>
+        [Fact]
+        public async Task Delete_SameNamedEntries_ConfirmationNamesFolder()
+        {
+            using var e = await Setup();
+            e.S.Settings.ConfirmRecycle = true;
+            e.Ui.ConfirmDeleteResult = false;   // nur die Rückfrage
+            e.Left.View.MarkAll();
+            string a = FsPath.Combine("A", "Rechnung.pdf"), b = FsPath.Combine("B", "Rechnung.pdf");
+
+            Assert.True(await e.Run("file.delete"));
+            Assert.Equal(new[] { a, b, "Notiz.txt" }.Order(), Assert.Single(e.Ui.DeleteConfirms).Summary.Names.Order());
+
+            Assert.True(await e.Run("file.deletePermanent"));   // gezählt im Hintergrund – die Namen ebenso
+            Assert.Equal(new[] { a, b, "Notiz.txt" }.Order(), e.Ui.DeleteConfirms[1].Summary.Names.Order());
+            Assert.Empty(e.Queue.Jobs);
+
+            // die Anzeige eines einzelnen Eintrags (Rechtsklickmenü, Rückfrage der Befehlspalette)
+            PanelTab tab = e.Left;
+            Assert.Equal(b, CommandSelection.DisplayName(tab, tab.View.Visible.Single(i => tab.PathOf(i) == e.B)));
+            Assert.Equal("Notiz.txt", CommandSelection.DisplayName(tab, tab.View.Visible.Single(i => tab.PathOf(i) == e.Notiz)));
+            // im Ordner-Tab immer nur der Name
+            await tab.LeaveListAsync();
+            Assert.True(tab.View.TrySelect("A"));
+            Assert.Equal("A", CommandSelection.DisplayName(tab, tab.View.Current!));
+        }
+
+        /// <summary>M9: Ohne Taste für „Gehe zu Ordner des Eintrags“ nennt der Grund den Befehl – im Englischen ohne deutsche Anführungszeichen.</summary>
+        [Fact]
+        public async Task Mkdir_NoGotoKey_ReasonNamesCommand_NoGermanQuotesInEnglish()
+        {
+            using var e = await Setup();
+            e.S.Keys.Set("nav.gotoFolder", Array.Empty<KeyChord>());
+            Assert.Equal(L.T("Im Suchergebnis gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln."),
+                e.R.WhyNot("file.mkdir", e.C));
+            try
+            {
+                L.Init("en");
+                string reason = e.R.WhyNot("file.mkdir", e.C)!;
+                Assert.DoesNotContain("„", reason);
+                Assert.DoesNotContain("“", reason.Replace("“Go to entry's folder”", ""));
+                Assert.Contains("Go to entry's folder", reason);
+            }
+            finally
+            {
+                L.Init("de");
+            }
+        }
     }
 }
