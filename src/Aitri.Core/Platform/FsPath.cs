@@ -16,6 +16,12 @@ namespace Aitri
 
         static bool IsSep(char c) => c == Sep || c == Alt;
 
+        /// <summary>
+        /// Das Trennzeichen, mit dem <see cref="Normalize"/> und <see cref="Combine"/> Pfade schreiben – für Abfragen, die einen Teilbaum über
+        /// den Anfang des Pfads eingrenzen (Suchindex).
+        /// </summary>
+        public static char Separator => Sep;
+
         static string Norm(string p) => Alt == Sep ? p : p.Replace(Alt, Sep);
 
         /// <summary>

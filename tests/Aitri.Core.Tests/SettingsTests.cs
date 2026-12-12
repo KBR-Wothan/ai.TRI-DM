@@ -277,6 +277,52 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { @"D:\Archiv\Alt" }, s.Search.Locations[0].Excluded);
         }
 
+        /// <summary>
+        /// Konzept 5.2 (Datenschutz): Der Suchindex steht nie in settings.json – er liegt in eigenem Ordner <c>Index</c>, wird nicht mit den
+        /// Einstellungen exportiert und nie gesendet. Geprüft an den Typen (kein Feld der Einstellungen hat einen Typ des Index) und an der
+        /// gespeicherten Datei (kein Schlüssel eines Index, nur die Suchorte selbst; das Speichern legt nichts außer settings.json an).
+        /// </summary>
+        [Fact]
+        public void Settings_NeverContainIndexData()
+        {
+            var indexTypes = new HashSet<Type>
+            {
+                typeof(ISearchIndex), typeof(IndexedFile), typeof(IndexRoot), typeof(IndexPlace), typeof(IndexText), typeof(TextState),
+            };
+            var seen = new HashSet<Type>();
+            void Walk(Type t, string where)
+            {
+                if (!seen.Add(t)) return;
+                Assert.False(indexTypes.Contains(t), $"{where} hat den Typ {t.Name} des Suchindex");
+                if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) Walk(a, where);
+                if (t.IsArray) Walk(t.GetElementType()!, where);
+                if (t.Namespace != typeof(AppSettings).Namespace) return;
+                foreach (var f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) Walk(f.FieldType, t.Name + "." + f.Name);
+                foreach (var p in t.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) Walk(p.PropertyType, t.Name + "." + p.Name);
+            }
+            Walk(typeof(AppSettings), nameof(AppSettings));
+
+            string dir = Sub("cfg-index");
+            var s = new AppSettings();
+            s.Search.Locations.Add(new SearchLocation { Path = @"D:\Archiv", Excluded = [@"D:\Archiv\Alt"] });
+            new SettingsStore(Place(dir)).Save(SettingsStore.SettingsFile, s);
+            Assert.Equal(new[] { SettingsStore.SettingsFile }, Directory.GetFileSystemEntries(dir).Select(Path.GetFileName));
+            string json = File.ReadAllText(Path.Combine(dir, SettingsStore.SettingsFile));
+            var keys = new List<string>();
+            void Keys(System.Text.Json.JsonElement e)
+            {
+                if (e.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    foreach (var p in e.EnumerateObject()) { keys.Add(p.Name); Keys(p.Value); }
+                else if (e.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    foreach (var i in e.EnumerateArray()) Keys(i);
+            }
+            using (var doc = System.Text.Json.JsonDocument.Parse(json)) Keys(doc.RootElement);
+            Assert.Contains("Locations", keys);
+            foreach (string k in keys)
+                foreach (string bad in new[] { "Index", "Page", "Text", "Sha", "Ocr", "Fts", "Db" })
+                    Assert.False(k.Contains(bad, StringComparison.OrdinalIgnoreCase), $"Schlüssel {k} in settings.json sieht nach Indexdaten aus");
+        }
+
         [Fact]
         public void Save_Failure_LeavesNoTmpAndKeepsNothingBroken()
         {
