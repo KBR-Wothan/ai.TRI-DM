@@ -134,6 +134,7 @@ namespace Aitri.Tests
             public IndexPlace? Place => null;
             public ISearchIndex? Index => null;
             public bool Ready => true;
+            public string? Failure => null;
             public bool IsWriter => true;
             public IndexProgress Progress { get; set; } = IndexProgress.Idle;
             public int Pauses, Resumes;
@@ -183,7 +184,7 @@ namespace Aitri.Tests
             }
             finally
             {
-                bar.Detach();
+                bar.DetachIndex();
                 w.Close();
             }
         }

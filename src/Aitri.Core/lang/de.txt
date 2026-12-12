@@ -1923,3 +1923,4 @@
 1970	Der Suchindex steht nicht zur Verfügung: {0}
 1971	Der Suchindex lässt sich in {0} nicht anlegen: {1}
 1972	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}
+1973	Der Suchort {0} steht nicht in den Einstellungen.

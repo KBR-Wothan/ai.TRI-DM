@@ -587,6 +587,7 @@ namespace Aitri.Core.Tests
             public ISearchIndex? Index => null;
             public bool Ready { get; set; } = true;
             public bool IsWriter { get; set; }
+            public string? Failure { get; set; }
             public IndexProgress Progress { get; set; } = IndexProgress.Idle;
             public int Updates, Pauses, Resumes;
             public event Action? Changed;
@@ -636,6 +637,24 @@ namespace Aitri.Core.Tests
             Assert.Equal("index suchindex aktualisieren neu einlesen", def.Keywords);
             Assert.True(def.InPalette);
             Assert.False(def.KiDirect);
+        }
+
+        /// <summary>
+        /// M5: hat dieses Fenster keinen Index, weil er sich nicht öffnen oder anlegen ließ, nennt der Befehl diesen Grund – nicht „ein anderes
+        /// Fenster pflegt ihn“.
+        /// </summary>
+        [Fact]
+        public async Task IndexUpdate_HostFailed_ShowsFailure()
+        {
+            var e = await Setup();
+            var control = new FakeIndexControl { IsWriter = false, Failure = "Der Suchindex lässt sich in X nicht anlegen: Zugriff verweigert" };
+            e.S.IndexControl = control;
+
+            Assert.False(e.R.CanExecute("index.update", e.C));
+            Assert.Equal("Der Suchindex lässt sich in X nicht anlegen: Zugriff verweigert", e.R.WhyNot("index.update", e.C));
+            Assert.Equal("Der Suchindex lässt sich in X nicht anlegen: Zugriff verweigert", e.R.WhyNot("index.pause", e.C));
+            Assert.False(await e.Run("index.update"));
+            Assert.Equal(0, control.Updates);
         }
 
         /// <summary>„Index anhalten/fortsetzen“ (auch per Klick in der Statuszeile): hält das Lesen von Dokumenttext an bzw. setzt es fort.</summary>
