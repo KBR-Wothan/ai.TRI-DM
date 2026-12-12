@@ -20,7 +20,8 @@ namespace Aitri.Dialogs
     /// Vorschlag (Ordner des anderen Panels), bearbeitbar, mit Ordnervorschlägen (↓/↑ wählen, Tab übernimmt; gelesen nie auf dem UI-Thread,
     /// erst wenn das Tippen ruht) – und die Kästchen Prüfsumme, Zeiten, Attribute, Nur neuere überschreiben (vorbelegt aus dem Vorschlag).
     /// „Kopieren“ bzw. „Verschieben“ (Enter, in die Warteschlange) oder „Sofort starten“ (Alt+S, sofort und parallel) liefern die geänderte <see cref="CopyRequest"/>, Esc null. Die Größe wird
-    /// im Hintergrund gezählt und nachgetragen; Enter wartet nicht darauf. Relative Ziele gelten vom Ordner der Quellen aus.
+    /// im Hintergrund gezählt und nachgetragen; Enter wartet nicht darauf. Relative Ziele gelten vom Ordner der Quellen aus, aus einer Liste
+    /// von ihrem Ausgangsordner (<see cref="CopyRequest.ListBaseDir"/>; ohne einen nur vollständige Pfade).
     /// Aus einem Listen-Tab (<see cref="CopyRequest.FromList"/>, Konzept 5.1) gibt es den Schalter „Ordnerstruktur beibehalten“ (Alt+B,
     /// Vorgabe aus): an, liefert der Dialog die Unterordner des Vorschlags (<see cref="CopyRequest.TargetSubdirs"/>); aus, keine – flach.
     /// </summary>
@@ -79,7 +80,7 @@ namespace Aitri.Dialogs
                 ? L.T("Verschieben reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.")
                 : L.T("Kopieren reiht den Auftrag in die Warteschlange ein; Sofort starten läuft gleich und parallel zu anderen.");
             _what = proposal.Sources.Count == 1 ? Format.Shorten(FsPath.Name(proposal.Sources[0])) : "";
-            ShowSource(proposal.Sources);
+            ShowSource(proposal, fs.NameComparer);
             ShowSummary();
             SetTarget(proposal.TargetDir);
             CopyDefaults o = proposal.Options;
@@ -102,6 +103,7 @@ namespace Aitri.Dialogs
         internal CheckBox KeepAttributesBox => KeepAttributes;
         internal CheckBox OnlyNewerBox => OnlyNewer;
         internal CheckBox KeepStructureBox => KeepStructure;
+        internal string TargetErrorText => TargetError.IsVisible ? TargetError.Text ?? "" : "";
         internal IReadOnlyList<string> SuggestionNames => _suggestions;
 
         public override void FocusInitial()
@@ -116,13 +118,26 @@ namespace Aitri.Dialogs
             Summary.Text = n == 1 ? L.F("„{0}“ ({1}) nach:", _what, _size) : L.F("{0} markierte Elemente ({1}) nach:", n, _size);
         }
 
-        /// <summary>Die Quelle (Konzept 5.4): die Namen der Quellen (<see cref="Format.Names"/>) und ihr Ordner – aus der Auswahl, ohne Dateizugriff.</summary>
-        void ShowSource(IReadOnlyList<string> sources)
+        /// <summary>Die Quelle (Konzept 5.4): die Namen der Quellen (<see cref="Format.Names"/>) und ihre Herkunft (<see cref="From"/>) – aus der Auswahl, ohne Dateizugriff.</summary>
+        void ShowSource(CopyRequest proposal, StringComparer cmp)
         {
+            IReadOnlyList<string> sources = proposal.Sources;
             if (sources.Count == 0) return;
             string names = Format.Names(sources.Select(FsPath.Name).ToList());
-            string? dir = FsPath.Parent(sources[0]);
-            SourceBlock.Text = dir == null ? names : names + "\n" + L.F("aus {0}", dir);
+            SourceBlock.Text = From(proposal, cmp) is { } from ? names + "\n" + from : names;
+        }
+
+        /// <summary>
+        /// „aus …“: der Ordner der Quellen. Aus einer Liste mit Quellen in mehreren Ordnern (S4-R14): liegen alle unter ihrem Ausgangsordner
+        /// (z. B. flache Ansicht), „aus {Ausgangsordner} und Unterordnern“, sonst „aus {n} Ordnern“. Null bei einer Wurzel als Quelle.
+        /// </summary>
+        static string? From(CopyRequest p, StringComparer cmp)
+        {
+            var dirs = new HashSet<string>(cmp);
+            foreach (string s in p.Sources) dirs.Add(FsPath.Normalize(FsPath.Parent(s) ?? s));
+            if (!p.FromList || dirs.Count == 1) return FsPath.Parent(p.Sources[0]) is { } dir ? L.F("aus {0}", dir) : null;
+            if (p.ListBaseDir is { } baseDir && p.Sources.All(s => FsPath.IsSameOrInside(baseDir, s, cmp))) return L.F("aus {0} und Unterordnern", baseDir);
+            return L.F("aus {0} Ordnern", dirs.Count);
         }
 
         /// <summary>Hintergrund: Größe aller Quellen (samt Ordnerinhalt); erscheint, sobald gezählt, solange der Dialog offen ist.</summary>
@@ -153,13 +168,19 @@ namespace Aitri.Dialogs
         void Submit(bool startNow)
         {
             if (_proposal == null) return;
-            string baseDir = FsPath.Parent(_proposal.Sources.FirstOrDefault() ?? "") ?? _proposal.TargetDir;
-            string? target = PathBar.Resolve(Target.Text ?? "", baseDir);
+            // relative Ziele: vom Ordner der Quellen aus; aus einer Liste von ihrem Ausgangsordner – ohne einen (Suche über mehrere Orte) gibt
+            // es keinen Bezug, dann nur vollständige Pfade
+            string text = Target.Text ?? "";
+            string? baseDir = _proposal.FromList ? _proposal.ListBaseDir : FsPath.Parent(_proposal.Sources.FirstOrDefault() ?? "") ?? _proposal.TargetDir;
+            if (baseDir == null && text.Trim().Length > 0 && !PathBar.IsAbsolute(text))
+            {
+                ShowTargetError(L.T("Die Liste stammt aus mehreren Orten – bitte einen vollständigen Zielordner angeben."));
+                return;
+            }
+            string? target = PathBar.Resolve(text, baseDir ?? "");
             if (target == null)
             {
-                TargetError.Text = L.T("Bitte einen Zielordner angeben.");
-                TargetError.IsVisible = true;
-                Target.Focus(NavigationMethod.Tab);
+                ShowTargetError(L.T("Bitte einen Zielordner angeben."));
                 return;
             }
             var options = new CopyDefaults
@@ -172,6 +193,13 @@ namespace Aitri.Dialogs
             // die Unterordner je Quelle nur mit „Ordnerstruktur beibehalten“; sonst flach (F24)
             IReadOnlyList<string>? subdirs = _proposal.FromList && KeepStructure.IsChecked == true ? _proposal.TargetSubdirs : null;
             Close(_proposal with { TargetDir = target, Options = options, StartNow = startNow, TargetSubdirs = subdirs });
+        }
+
+        void ShowTargetError(string message)
+        {
+            TargetError.Text = message;
+            TargetError.IsVisible = true;
+            Target.Focus(NavigationMethod.Tab);
         }
 
         void OnTargetKeyDown(object? sender, KeyEventArgs e)
