@@ -86,6 +86,33 @@ namespace Aitri.Tests
                 Path.Combine(jobDir, RunLog.FolderName, "lauf.csv"));
         }
 
+        // ---------- Suchindex ----------
+
+        /// <summary>
+        /// Konzept 5.2/8: der Infobereich-Prozess (<c>--tray</c>) pflegt den Suchindex nicht – er legt keinen SearchHost an (kein Ordner
+        /// <c>Index</c>, keine Schreibsperre); was er ablegt, holt der Abgleich beim nächsten Fensterstart nach. Ein Hauptfenster dagegen schreibt.
+        /// </summary>
+        [AvaloniaFact]
+        public void Host_TrayProcess_NoIndex()
+        {
+            string indexDir = Path.Combine(_env.SettingsDir, IndexPlace.FolderName);
+            int exit = TrayMode.Run(_env.ExeDir, ["--tray"], start =>
+            {
+                Thread.Sleep(300);          // ein SearchHost legte den Ordner im Hintergrund an
+                Pump.Until(() => true);
+                Assert.False(Directory.Exists(indexDir));
+                return 0;
+            });
+            Assert.Equal(0, exit);
+            Assert.False(Directory.Exists(indexDir));
+
+            AppRuntime rt = _env.Start(new FakePlatform());
+            IIndexControl control = Assert.IsAssignableFrom<IIndexControl>(rt.Services.IndexControl);
+            Pump.Until(() => control.IsWriter);
+            Assert.True(File.Exists(Path.Combine(indexDir, "index.db")));
+            Assert.NotNull(rt.Services.Index);
+        }
+
         // ---------- eine Instanz ----------
 
         [AvaloniaFact]

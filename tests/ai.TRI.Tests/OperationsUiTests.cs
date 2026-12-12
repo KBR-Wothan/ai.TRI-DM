@@ -126,6 +126,68 @@ namespace Aitri.Tests
             }
         }
 
+        // ---- Suchindex in der Statuszeile ----
+
+        /// <summary>Steuerung des Suchindex für die Statuszeile: Stand von Hand, zählt Anhalten und Fortsetzen.</summary>
+        sealed class StatusIndexControl : IIndexControl
+        {
+            public IndexPlace? Place => null;
+            public ISearchIndex? Index => null;
+            public bool Ready => true;
+            public bool IsWriter => true;
+            public IndexProgress Progress { get; set; } = IndexProgress.Idle;
+            public int Pauses, Resumes;
+            public event Action? Changed;
+            public void Raise() => Changed?.Invoke();
+            public Task UpdateNowAsync() => Task.CompletedTask;
+            public void Pause() => Pauses++;
+            public void Resume() => Resumes++;
+            public Task AddLocationAsync(SearchLocation l) => throw new NotSupportedException();
+            public Task RemoveLocationAsync(string path) => throw new NotSupportedException();
+            public Task DeleteIndexAsync(string? location) => throw new NotSupportedException();
+        }
+
+        /// <summary>
+        /// Konzept 5.2: „Index: 1.240 von 8.300“ in der Statuszeile (Tausenderpunkt), auch ohne Aufträge; ein Klick hält an bzw. setzt fort;
+        /// fertig verschwindet die Anzeige. Lässt sich Dokumenttext gerade nicht lesen, steht der Grund da.
+        /// </summary>
+        [AvaloniaFact]
+        public void QueueBar_IndexProgress_ShownClickPauses()
+        {
+            L.Init("de");
+            var control = new StatusIndexControl { Progress = new IndexProgress(true, false, 1240, 8300, Path.Combine(Path.GetTempPath(), "Archiv")) };
+            var bar = new QueueBar();
+            var w = new Window { Content = bar, Width = 800, Height = 200 };
+            w.Show();
+            try
+            {
+                bar.InitIndex(control);
+                Pump.Until(() => bar.IsVisible && bar.IndexText == "Index: 1.240 von 8.300");
+                Assert.True(bar.IndexButton.IsVisible);
+                Click(bar.IndexButton);
+                Assert.Equal(1, control.Pauses);
+
+                control.Progress = new IndexProgress(true, true, 1240, 8300, null);
+                control.Raise();
+                Pump.Until(() => bar.IndexText == "Index: 1.240 von 8.300 · angehalten");
+                Click(bar.IndexButton);
+                Assert.Equal(1, control.Resumes);
+
+                control.Progress = new IndexProgress(false, false, 0, 0, null, "Dokumenttext lässt sich gerade nicht lesen: fehlt");
+                control.Raise();
+                Pump.Until(() => bar.IndexText == "Index: Dokumenttext lässt sich gerade nicht lesen: fehlt");
+
+                control.Progress = IndexProgress.Idle;                   // fertig: keine Anzeige, ohne Aufträge auch keine Statuszeile
+                control.Raise();
+                Pump.Until(() => !bar.IsVisible);
+            }
+            finally
+            {
+                bar.Detach();
+                w.Close();
+            }
+        }
+
         // ---- Kopierdialog ----
 
         [AvaloniaFact]

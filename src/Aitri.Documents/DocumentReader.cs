@@ -123,9 +123,6 @@ namespace Aitri
             }
         }
 
-        /// <summary>Weicher Trennstrich (U+00AD), als Zeichen geschrieben (ein Text-Literal hielte das Sprachwerkzeug für übersetzbar).</summary>
-        static readonly string SoftHyphen = new('\u00AD', 1);
-
         /// <summary>Eine „Seite“ ohne Nummer (docx, Textdatei): bereinigt, höchstens <paramref name="maxChars"/> Zeichen.</summary>
         static IndexText OnePage(string raw, int maxChars)
         {
@@ -134,31 +131,8 @@ namespace Aitri
             return new IndexText([Truncate(text, maxChars)], false, truncated, TextState.Indexed, null);
         }
 
-        /// <summary>
-        /// Text für den Index (F4): Unicode-Normalform C (ein zerlegter Umlaut wird zusammengesetzt) und ohne weiche Trennstriche (U+00AD) –
-        /// Index und Suche ohne Index vergleichen ordinal ohne Groß/Klein und sehen so denselben Text. Einzelne Ersatzzeichen (ungültiges
-        /// Unicode, lässt sich nicht normalisieren) werden zu U+FFFD.
-        /// </summary>
-        internal static string IndexClean(string text)
-        {
-            if (text.Contains(SoftHyphen[0])) text = text.Replace(SoftHyphen, "", StringComparison.Ordinal);
-            try
-            {
-                return text.Normalize(NormalizationForm.FormC);
-            }
-            catch (ArgumentException)
-            {
-                var sb = new StringBuilder(text.Length);
-                for (int i = 0; i < text.Length; i++)
-                {
-                    char c = text[i];
-                    if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) sb.Append(c).Append(text[++i]);
-                    else sb.Append(char.IsSurrogate(c) ? '\uFFFD' : c);
-                }
-                try { return sb.ToString().Normalize(NormalizationForm.FormC); }
-                catch (ArgumentException) { return sb.ToString(); }
-            }
-        }
+        /// <summary>Text für den Index (F4): wie <see cref="IndexText.Clean"/> – die eine Stelle dafür.</summary>
+        internal static string IndexClean(string text) => IndexText.Clean(text);
 
         /// <summary>
         /// So viel einer Datei braucht das Lesen höchstens: bei Text der Anfang (<paramref name="cut"/> = true, längere Dateien werden dort

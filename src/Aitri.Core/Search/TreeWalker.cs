@@ -12,7 +12,15 @@ namespace Aitri
     /// verbirgt die Ansicht. <paramref name="ExcludedDirs"/>: volle Pfade von Ordnern, die nie betreten werden (verglichen nach
     /// <see cref="IFileSystem.NameComparer"/>; ein Trennzeichen am Ende ist egal).
     /// </summary>
-    public sealed record WalkRules(bool SkipHidden, IReadOnlyList<string> ExcludedDirs);
+    public sealed record WalkRules(bool SkipHidden, IReadOnlyList<string> ExcludedDirs)
+    {
+        /// <summary>Überspringt der Durchlauf diesen Ordner wegen <see cref="SkipHidden"/> (versteckt, System, Papierkorb)? Ausschlüsse zählen hier nicht.</summary>
+        public bool Skips(FileEntry dir)
+        {
+            ArgumentNullException.ThrowIfNull(dir);
+            return SkipHidden && ArchiveIndex.IsHiddenFolder(dir.Name, dir);
+        }
+    }
 
     /// <summary>Ein Eintrag des Durchlaufs: der Ordner, in dem er liegt (voller Pfad), und der Eintrag selbst.</summary>
     public sealed record WalkItem(string Dir, FileEntry Entry);
@@ -45,10 +53,10 @@ namespace Aitri
             var excluded = new HashSet<string>(fs.NameComparer);
             foreach (string dir in rules.ExcludedDirs ?? Array.Empty<string>())
                 if (!string.IsNullOrEmpty(dir)) excluded.Add(FsPath.Normalize(dir));
-            return Run(fs, FsPath.Normalize(root), rules.SkipHidden, excluded, includeDirs, onError, ct);
+            return Run(fs, FsPath.Normalize(root), rules, excluded, includeDirs, onError, ct);
         }
 
-        static IEnumerable<WalkItem> Run(IFileSystem fs, string root, bool skipHidden, HashSet<string> excluded, bool includeDirs,
+        static IEnumerable<WalkItem> Run(IFileSystem fs, string root, WalkRules rules, HashSet<string> excluded, bool includeDirs,
             Action<string, FsException>? onError, CancellationToken ct)
         {
             var pending = new Stack<string>();
@@ -71,7 +79,7 @@ namespace Aitri
                             yield return new WalkItem(dir, e);
                             continue;
                         }
-                        if (skipHidden && ArchiveIndex.IsHiddenFolder(e.Name, e)) continue;
+                        if (rules.Skips(e)) continue;
                         string path = FsPath.Combine(dir, e.Name);
                         if (excluded.Contains(path)) continue;
                         if (includeDirs) yield return new WalkItem(dir, e);

@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
@@ -26,9 +25,6 @@ namespace Aitri;
 public sealed partial class IndexStore : ISearchIndex
 {
     const string FileColumns = @"id, dir, name, size, mtime_ticks, attrs, state, reason, truncated, ocr, sha";
-
-    /// <summary>SHA-256 als 64 Hex-Zeichen, klein – auch der Name der erkannten Texte (<c>Ocr\&lt;sha&gt;.txt</c>).</summary>
-    static readonly Regex ShaPattern = new(@"^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
 
     /// <summary>SQLITE_INTERRUPT: eine Abfrage wurde über das Abbruch-Token unterbrochen.</summary>
     const int Interrupted = 9;
@@ -52,6 +48,8 @@ public sealed partial class IndexStore : ISearchIndex
     readonly Stack<SqliteConnection> _idle = new();
     const int MaxIdle = 4;
     volatile bool _disposed;
+    /// <summary>Die erkannten Texte (<c>Ocr\&lt;sha&gt;.txt</c>): gelöscht wird nur über sie (F13, die eine Stelle für diese Dateien).</summary>
+    readonly OcrStore _ocr;
 
     /// <summary>Ein Suchort: Id, Pfad, ausgeschlossene Ordner (beim Lesen auch die Zustände).</summary>
     sealed record RootRow(long Id, string Path, IReadOnlyList<string> Excluded, bool Complete = false, bool Reachable = true);
@@ -61,6 +59,7 @@ public sealed partial class IndexStore : ISearchIndex
         Place = place;
         _cmp = cmp;
         _w = writer;
+        _ocr = new OcrStore(place.OcrDir);
     }
 
     public IndexPlace Place { get; }
@@ -288,16 +287,35 @@ public sealed partial class IndexStore : ISearchIndex
         });
     }
 
-    /// <summary>Dokumente, deren Text noch zu lesen ist (<see cref="TextState.Pending"/>), höchstens <paramref name="max"/>, älteste zuerst.</summary>
-    public IReadOnlyList<IndexedFile> PendingTexts(int max)
+    /// <summary>
+    /// Dokumente, deren Text noch zu lesen ist (<see cref="TextState.Pending"/>), höchstens <paramref name="max"/>, älteste zuerst – mit
+    /// <paramref name="afterId"/> nur die danach (zum Weiterblättern, wenn der Aufrufer manche auslässt, z. B. eines nicht erreichbaren
+    /// Suchorts).
+    /// </summary>
+    public IReadOnlyList<IndexedFile> PendingTexts(int max, long afterId = 0)
     {
         var list = new List<IndexedFile>();
         Write(() =>
         {
             if (max <= 0) return;
-            using SqliteDataReader r = Cmd(@"SELECT " + FileColumns + @" FROM files WHERE state = 'Pending' ORDER BY id LIMIT $max", (@"$max", max)).ExecuteReader();
+            using SqliteDataReader r = Cmd(@"SELECT " + FileColumns + @" FROM files WHERE state = 'Pending' AND id > $after ORDER BY id LIMIT $max",
+                (@"$after", afterId), (@"$max", max)).ExecuteReader();
             while (r.Read()) list.Add(ReadFile(r));
         });
+        return list;
+    }
+
+    /// <summary>Alle Einträge mit dieser Prüfsumme (z. B. Kopien desselben Scans), älteste zuerst – für einen neu erkannten Text.</summary>
+    public IReadOnlyList<IndexedFile> FilesWithSha(string sha)
+    {
+        string s = NormalizeSha(sha);
+        using Lease lease = Read();
+        using SqliteCommand cmd = lease.Connection.CreateCommand();
+        cmd.CommandText = @"SELECT " + FileColumns + @" FROM files WHERE sha = $s ORDER BY id";
+        cmd.Parameters.AddWithValue(@"$s", s);
+        var list = new List<IndexedFile>();
+        using SqliteDataReader r = cmd.ExecuteReader();
+        while (r.Read()) list.Add(ReadFile(r));
         return list;
     }
 
@@ -724,32 +742,14 @@ public sealed partial class IndexStore : ISearchIndex
 
     void Delete(long id) => Cmd(@"DELETE FROM files WHERE id = $id", (@"$id", id)).ExecuteNonQuery();   // Seiten und FTS über CASCADE/Trigger
 
+    /// <summary>Löscht erkannte Texte über <see cref="OcrStore"/>: scheitert es, bleibt die Datei liegen (verwaist, aber nichts geht verloren).</summary>
     void DeleteOcr(IEnumerable<string> shas)
     {
         foreach (string sha in shas)
-            if (ShaPattern.IsMatch(sha)) TryDelete(FsPath.Combine(Place.OcrDir, sha + @".txt"));
+            if (OcrStore.IsSha(sha)) _ocr.Delete(sha);
     }
 
-    void DeleteAllOcr()
-    {
-        if (!Directory.Exists(Place.OcrDir)) return;
-        try
-        {
-            foreach (string f in Directory.EnumerateFiles(Place.OcrDir))
-            {
-                string n = FsPath.Name(f);
-                if (n.EndsWith(@".txt", StringComparison.Ordinal) && ShaPattern.IsMatch(n[..^4])) TryDelete(f);
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
-
-    /// <summary>Löschen eines erkannten Textes: scheitert es, bleibt die Datei liegen (verwaist, aber nichts geht verloren).</summary>
-    static void TryDelete(string file)
-    {
-        try { File.Delete(file); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
+    void DeleteAllOcr() => DeleteOcr(_ocr.AllShas());
 
     static void Exec(SqliteConnection c, string sql)
     {
@@ -916,7 +916,7 @@ public sealed partial class IndexStore : ISearchIndex
     static string NormalizeSha(string sha)
     {
         string s = sha.ToLowerInvariant();
-        if (!ShaPattern.IsMatch(s)) throw new ArgumentException(@"Not a SHA-256 checksum (64 hex characters): " + sha, nameof(sha));
+        if (!OcrStore.IsSha(s)) throw new ArgumentException(@"Not a SHA-256 checksum (64 hex characters): " + sha, nameof(sha));
         return s;
     }
 }

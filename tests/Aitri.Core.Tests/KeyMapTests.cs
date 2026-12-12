@@ -194,6 +194,9 @@ namespace Aitri.Core.Tests
                 ["inbox.runNow"] = "",
                 ["inbox.newJob"] = "",
                 ["inbox.editJob"] = "",
+                // Suchindex: nur über die Palette (Anhalten auch per Klick in der Statuszeile)
+                ["index.update"] = "",
+                ["index.pause"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

@@ -1358,6 +1358,7 @@ namespace Aitri.Tests
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(map.Real(path));
             public IDirWatcher Watch(string dir) => inner.Watch(map.Real(dir));
+            public IDirWatcher WatchTree(string dir) => inner.WatchTree(map.Real(dir));
         }
     }
 }

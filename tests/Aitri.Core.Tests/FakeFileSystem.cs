@@ -106,10 +106,50 @@ namespace Aitri.Core.Tests
         /// <summary>Stat wartet, bis das Gate geöffnet wird.</summary>
         public ManualResetEventSlim? StatGate { get; set; }
 
+        readonly Dictionary<string, StatBlock> _statBlocks = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Stat genau dieses Pfads hängt (wie ein getrenntes Netzlaufwerk), bis der Block freigegeben wird – Dispose, z. B. im finally: nie
+        /// bleibt ein Thread stecken. <see cref="StatBlock.Entered"/>: ein Stat wartet gerade. Anders als <see cref="StatGate"/> nur für einen Pfad.
+        /// </summary>
+        public StatBlock BlockStat(string path)
+        {
+            var b = new StatBlock(() => { lock (_lock) _statBlocks.Remove(path); });
+            lock (_lock) _statBlocks[path] = b;
+            return b;
+        }
+
+        public sealed class StatBlock(Action remove) : IDisposable
+        {
+            internal readonly ManualResetEventSlim Gate = new(false);
+
+            /// <summary>Gesetzt, sobald ein Stat an diesem Block wartet.</summary>
+            public ManualResetEventSlim Entered { get; } = new(false);
+
+            /// <summary>Gibt frei: wartende und spätere Stat-Aufrufe laufen weiter.</summary>
+            public void Dispose()
+            {
+                remove();
+                Gate.Set();
+            }
+        }
+
+        readonly Dictionary<string, byte[]> _content = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Inhalt einer Datei für <see cref="OpenRead"/> (der Eintrag im Ordner kommt weiter über <see cref="AddDir"/>).</summary>
+        public void SetContent(string path, byte[] content) { lock (_lock) _content[path] = content; }
+
         public FileEntry? Stat(string path)
         {
             StatThreads.Add(Environment.CurrentManagedThreadId);
             StatGate?.Wait();
+            StatBlock? block;
+            lock (_lock) _statBlocks.TryGetValue(path, out block);
+            if (block != null)
+            {
+                block.Entered.Set();
+                block.Gate.Wait();
+            }
             if (StatThrowsFor != null && NameComparer.Equals(FsPath.Name(path), StatThrowsFor)) throw new FsException(FsError.AccessDenied, path, "Zugriff verweigert");
             lock (_lock)
             {
@@ -127,7 +167,13 @@ namespace Aitri.Core.Tests
         public bool IsSameFile(string a, string b) => Stat(a) != null && NameComparer.Equals(FsPath.Normalize(a), FsPath.Normalize(b));
         public void DeleteFile(string path) => throw new NotSupportedException();
         public void DeleteEmptyDirectory(string path) => throw new NotSupportedException();
-        public Stream OpenRead(string path) => throw new NotSupportedException();
+        /// <summary>Nur Dateien mit Inhalt aus <see cref="SetContent"/>; sonst nicht unterstützt.</summary>
+        public Stream OpenRead(string path)
+        {
+            lock (_lock)
+                if (_content.TryGetValue(path, out byte[]? content)) return new MemoryStream(content, writable: false);
+            throw new NotSupportedException();
+        }
         public Stream Create(string path, bool overwrite) => throw new NotSupportedException();
         public void SetMetadata(string path, DateTime modifiedUtc, DateTime createdUtc, FileAttributes? attributes) => throw new NotSupportedException();
         public long FreeSpace(string dir) => -1;
@@ -169,6 +215,19 @@ namespace Aitri.Core.Tests
             WatchGate?.Wait();
             var w = new FakeDirWatcher(dir);
             lock (Watchers) Watchers.Add(w);
+            return w;
+        }
+
+        readonly List<FakeDirWatcher> _treeWatchers = new();
+
+        /// <summary>Überwachungen samt Unterordnern (<see cref="WatchTree"/>), in der Reihenfolge des Anlegens.</summary>
+        public FakeDirWatcher[] TreeWatchers { get { lock (_treeWatchers) return _treeWatchers.ToArray(); } }
+
+        public IDirWatcher WatchTree(string dir)
+        {
+            WatchThreads.Add(Environment.CurrentManagedThreadId);
+            var w = new FakeDirWatcher(dir);
+            lock (_treeWatchers) _treeWatchers.Add(w);
             return w;
         }
 

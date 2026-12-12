@@ -95,6 +95,12 @@ namespace Aitri.Tests
                 return inner.Watch(dir);
             }
 
+            public IDirWatcher WatchTree(string dir)
+            {
+                if (Hangs(root, dir)) gate.Wait();
+                return inner.WatchTree(dir);
+            }
+
             public bool CanRecycle(string path) => inner.CanRecycle(path);
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths) => inner.Recycle(paths);
             public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => inner.RestoreFromRecycleBin(originalPath, recycledAfterUtc);

@@ -40,5 +40,19 @@ namespace Aitri
         /// dorthin, wenn einer läuft; null = Läufe nur hier (<see cref="Host"/>).
         /// </summary>
         public string? JobPipe;
+        /// <summary>
+        /// Der Suchindex dieses Fensters (Konzept 5.2): Schreiber oder Leser, Fortschritt, Bedienung; null = ohne Index (Infobereich, Selbsttest,
+        /// Befehlstests).
+        /// </summary>
+        public IIndexControl? IndexControl;
+        /// <summary>
+        /// Der Index zum Lesen, wie er gerade ist (er kann wechseln: Übernahme, Beschädigung, Löschen – F1): je Lauf einmal holen; null = ohne
+        /// Index suchen.
+        /// </summary>
+        public ISearchIndex? Index => IndexControl?.Index;
+        /// <summary>
+        /// Die Leseprozesse für Dokumenttext, höchstens zwei für Indexer und Suche ohne Index zusammen (<see cref="ReaderPool"/>); null = ohne.
+        /// </summary>
+        public ReaderPool? Readers;
     }
 }
