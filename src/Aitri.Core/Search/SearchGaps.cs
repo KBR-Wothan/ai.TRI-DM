@@ -24,15 +24,21 @@ namespace Aitri
         int _count;
         bool _usedIndex;
 
+        readonly StringComparer _names;
+
+        /// <param name="names">Vergleich der Pfade wie im Dateisystem (<see cref="IFileSystem.NameComparer"/>, M4); Vorgabe ordinal.</param>
+        public SearchGaps(StringComparer? names = null) => _names = names ?? StringComparer.Ordinal;
+
         /// <summary>Lücken oder Hinweise haben sich geändert.</summary>
         public event Action? Changed;
 
         public void Add(GapReason r, string path)
         {
             ArgumentException.ThrowIfNullOrEmpty(path);
+            path = FsPath.Normalize(path);
             lock (_lock)
             {
-                if (!_seen.TryGetValue(r, out HashSet<string>? seen)) _seen[r] = seen = new HashSet<string>(StringComparer.Ordinal);
+                if (!_seen.TryGetValue(r, out HashSet<string>? seen)) _seen[r] = seen = new HashSet<string>(_names);
                 if (!seen.Add(path)) return;
                 if (!_byReason.TryGetValue(r, out List<string>? list)) _byReason[r] = list = [];
                 list.Add(path);

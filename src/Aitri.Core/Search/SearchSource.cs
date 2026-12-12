@@ -28,6 +28,7 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(engine);
             ArgumentNullException.ThrowIfNull(q);
             _engine = engine;
+            Gaps = new SearchGaps(engine.NameComparer);
             Query = q;
             _term = !string.IsNullOrWhiteSpace(termForTitle) ? termForTitle : !string.IsNullOrWhiteSpace(q.Text) ? q.Text : q.Name ?? "";
             TextQuery text = TextQuery.Parse(q.Text ?? "", L.Current);
@@ -43,7 +44,7 @@ namespace Aitri
         public string? FindText { get; }
 
         /// <summary>Lücken und Hinweise des letzten bzw. laufenden Laufs.</summary>
-        public SearchGaps Gaps { get; } = new();
+        public SearchGaps Gaps { get; }
 
         /// <summary>Dauer des letzten bzw. laufenden Laufs.</summary>
         public TimeSpan Elapsed => _watch.Elapsed;

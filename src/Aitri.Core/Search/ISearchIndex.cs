@@ -114,6 +114,12 @@ namespace Aitri
         /// <summary>Text der Datei je Seite; null, wenn sie nicht im Index ist oder (noch) keinen Text hat.</summary>
         IReadOnlyList<string>? PageTexts(string path);
 
+        /// <summary>
+        /// Text mehrerer Dateien je Seite in einer Abfrage (Suche: Kandidaten blockweise statt einzeln, M1), nach Id. Fehlt eine Id, ist die Datei
+        /// nicht (mehr) im Index oder hat (noch) keinen Text.
+        /// </summary>
+        IReadOnlyDictionary<long, IReadOnlyList<string>> PageTexts(IReadOnlyList<long> ids, CancellationToken ct);
+
         /// <summary>Größe des Index auf dem Datenträger in Byte (Datenbank samt WAL und erkannte Texte).</summary>
         long SizeBytes();
     }

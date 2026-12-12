@@ -15,15 +15,18 @@ namespace Aitri
     /// <summary>
     /// Der Suchlauf (Konzept 5.3), oberflächenfrei. Je Ort der Suche (<see cref="SearchWhere"/>; verschachtelte Orte nur einmal):
     /// <list type="bullet">
-    /// <item><b>Mit Index</b> (Schalter an, der Ort liegt in einem Suchort, Typ nicht „Ordner“ – F5): Kandidaten über FTS5 (je Wort ab 3 Zeichen
-    /// <see cref="ISearchIndex.FilesContaining"/>, eine Phrase in ihre Wörter geteilt und UND-verknüpft – F3; nur kurze Wörter:
-    /// <see cref="ISearchIndex.AllTextFiles"/>), Merkmale über die gespeicherten Angaben vorgefiltert, dann jede Kandidatendatei mit
-    /// <see cref="TextMatcher"/> über ihre Seiten geprüft. Im aktuellen bzw. markierten Ordner werden Unterordner, die der Suchort ausschließt,
-    /// zusätzlich ohne Index durchsucht. Treffer aus nicht erreichbaren Suchorten werden gezeigt und gekennzeichnet.</item>
-    /// <item><b>Ohne Index</b>: <see cref="TreeWalker"/> (Regeln wie der Index), Kandidaten nach Merkmalen vorgefiltert, Dokumente über den
-    /// <see cref="ReaderPool"/> (<c>interactive</c>), dann <see cref="TextMatcher"/> – dasselbe Ergebnis wie mit Index. Läuft Everything und gibt es
-    /// ein Namensmuster, beantwortet Everything die Namenssuche. Kommt das Lesen eines Ortes <see cref="ScopeTimeout"/> lang nicht weiter, gilt er als
-    /// nicht erreichbar (Lücke), und die Suche geht weiter.</item>
+    /// <item><b>Mit Index</b> (Schalter an, der Ort liegt in einem Suchort und der Indexer betritt ihn – nicht versteckt, kein Link, auch kein Ordner
+    /// darüber, I1 –, Typ nicht „Ordner“ – F5): Kandidaten über FTS5 (je Wort ab 3 Zeichen <see cref="ISearchIndex.FilesContaining"/>, eine
+    /// Phrase in ihre Wörter geteilt und UND-verknüpft – F3; nur kurze Wörter: <see cref="ISearchIndex.AllTextFiles"/>), Merkmale über die
+    /// gespeicherten Angaben vorgefiltert, dann der Text der Kandidaten blockweise gelesen (M1: erste Treffer schon während der Aufzählung) und mit
+    /// <see cref="TextMatcher"/> geprüft. Im aktuellen bzw. markierten Ordner werden Unterordner, die der Suchort ausschließt, zusätzlich ohne Index
+    /// durchsucht. Treffer aus nicht erreichbaren Suchorten werden gezeigt und gekennzeichnet; ist ein berührter Suchort (auch ein innerer, I2)
+    /// noch im Aufbau, gilt das Ergebnis als unvollständig.</item>
+    /// <item><b>Ohne Index</b>: <see cref="TreeWalker"/> (Regeln wie der Index, auch die Ausschlüsse innerer Suchorte – M2), Kandidaten nach
+    /// Merkmalen vorgefiltert, Dokumente über den <see cref="ReaderPool"/> (<c>interactive</c>), dann <see cref="TextMatcher"/> – dasselbe Ergebnis
+    /// wie mit Index. Läuft Everything, kennt es den Ort (I3) und gibt es ein Namensmuster, beantwortet Everything die Namenssuche (je Muster eine
+    /// Anfrage; Treffer in übersprungenen Ordnern zählen nicht – M3). Kommt das Lesen eines Ortes (Durchlauf oder Everything)
+    /// <see cref="ScopeTimeout"/> lang nicht weiter, gilt er als nicht erreichbar (Lücke), und die Suche geht weiter.</item>
     /// </list>
     /// Index und Einstellungen werden je Lauf einmal geholt (F1). Fällt der Index mitten im Lauf weg (entsorgt, nicht lesbar), geht es für den Rest
     /// ohne Index weiter – das Ergebnis gilt dann nie als vollständig (<see cref="SearchGaps.Problems"/>). Treffer kommen stückweise (spätestens
@@ -108,16 +111,12 @@ namespace Aitri
         static void Observe(Task t) => t.ContinueWith(static x => _ = x.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 
         /// <summary>Eine Arbeit auf einem eigenen Thread (ein hängendes Dateisystem blockiert keinen Thread des Pools).</summary>
-        static Task OnThread(Action work, string name)
+        static Task<T> OnThread<T>(Func<T> work, string name)
         {
-            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
             var t = new Thread(() =>
             {
-                try
-                {
-                    work();
-                    tcs.TrySetResult();
-                }
+                try { tcs.TrySetResult(work()); }
                 catch (OperationCanceledException e) { tcs.TrySetCanceled(e.CancellationToken); }
                 catch (Exception e) { tcs.TrySetException(e); }
             })
@@ -125,6 +124,8 @@ namespace Aitri
             t.Start();
             return tcs.Task;
         }
+
+        static bool IsFsError(Exception x) => x is FsException or IOException or UnauthorizedAccessException;
 
         /// <summary>Ein Ort der Suche: Ordner, darunter ausgeschlossene Ordner (nur bei Suchorten), ist er ein Suchort der Einstellungen.</summary>
         sealed record Scope(string Path, IReadOnlyList<string> Excluded, bool Location);
@@ -247,20 +248,31 @@ namespace Aitri
                         if (!string.IsNullOrWhiteSpace(f)) raw.Add(new Scope(FsPath.Normalize(f), [], false));
 
                 // ein Ort, der in einem anderen liegt (und dort nicht ausgeschlossen ist), wird mit diesem durchsucht
-                var result = new List<Scope>();
+                var cover = new int[raw.Count];
                 for (int i = 0; i < raw.Count; i++)
                 {
-                    Scope s = raw[i];
-                    bool covered = false;
-                    for (int j = 0; j < raw.Count && !covered; j++)
+                    cover[i] = -1;
+                    for (int j = 0; j < raw.Count && cover[i] < 0; j++)
                     {
                         Scope r = raw[j];
-                        if (i == j || !FsPath.IsSameOrInside(r.Path, s.Path, _cmp)) continue;
-                        if (_cmp.Equals(r.Path, s.Path) && j > i) continue;   // derselbe Ort: der erste bleibt
-                        covered = !r.Excluded.Any(x => FsPath.IsSameOrInside(x, s.Path, _cmp));
+                        if (i == j || !FsPath.IsSameOrInside(r.Path, raw[i].Path, _cmp)) continue;
+                        if (_cmp.Equals(r.Path, raw[i].Path) && j > i) continue;   // derselbe Ort: der erste bleibt
+                        if (!r.Excluded.Any(x => FsPath.IsSameOrInside(x, raw[i].Path, _cmp))) cover[i] = j;
                     }
-                    if (!covered) result.Add(s);
                 }
+                // M2: die Ausschlüsse eines umfassten Suchorts gelten im umfassenden weiter (wie im Index: dort ist dieser Teil nie gelesen)
+                var excluded = new List<string>[raw.Count];
+                for (int i = 0; i < raw.Count; i++) excluded[i] = [.. raw[i].Excluded];
+                for (int i = 0; i < raw.Count; i++)
+                {
+                    if (cover[i] < 0) continue;
+                    int keeper = cover[i];
+                    for (int guard = 0; cover[keeper] >= 0 && guard < raw.Count; guard++) keeper = cover[keeper];
+                    excluded[keeper].AddRange(raw[i].Excluded);
+                }
+                var result = new List<Scope>();
+                for (int i = 0; i < raw.Count; i++)
+                    if (cover[i] < 0) result.Add(raw[i] with { Excluded = excluded[i] });
                 return result;
             }
 
@@ -277,7 +289,7 @@ namespace Aitri
                     {
                         IndexGone(x);
                     }
-                    if (root != null && FromIndex(s, root))
+                    if (root != null && IndexEnters(s, root) && FromIndex(s, root))
                     {
                         // im aktuellen bzw. markierten Ordner auch, was der Suchort ausschließt (bei „alle Suchorte“ gelten die Ausschlüsse)
                         if (!s.Location)
@@ -288,6 +300,34 @@ namespace Aitri
                     }
                 }
                 await WalkAsync(s.Path, s.Excluded, s.Path).ConfigureAwait(false);
+            }
+
+            /// <summary>
+            /// I1: betritt der Indexer den aktuellen bzw. markierten Ordner überhaupt? Nicht, wenn er selbst oder ein Ordner zwischen Suchort und ihm
+            /// versteckt, ein Systemordner, ein Papierkorb oder ein Link ist – dort hätte der Index nichts, das leere Ergebnis wäre still falsch: dann
+            /// wird durchlaufen. Je Ordner ein Stat (im Hintergrund). Lässt sich ein Ordner nicht fragen oder fehlt er, wird ebenfalls durchlaufen
+            /// (der Durchlauf meldet das als Lücke) – außer der Suchort ist ohnehin als nicht erreichbar bekannt: dann zeigt der Index, was er hat.
+            /// </summary>
+            bool IndexEnters(Scope s, IndexRoot root)
+            {
+                if (s.Location || !root.Reachable) return true;
+                var rules = new WalkRules(_settings.SkipHidden, []);
+                string top = FsPath.Normalize(root.Path);
+                for (string? p = s.Path; p != null && !_cmp.Equals(p, top) && FsPath.IsSameOrInside(top, p, _cmp); p = FsPath.Parent(p))
+                {
+                    _ct.ThrowIfCancellationRequested();
+                    FileEntry? e;
+                    try
+                    {
+                        e = _e._fs.Stat(p);
+                    }
+                    catch (Exception x) when (IsFsError(x))
+                    {
+                        return false;
+                    }
+                    if (e is not { IsDir: true } || e.IsLink || rules.Skips(e)) return false;
+                }
+                return true;
             }
 
             // ------------------------------------------------------------ mit Index
@@ -302,7 +342,13 @@ namespace Aitri
                 Problem(L.T("Der Index war während der Suche nicht mehr verfügbar – ohne Index weitergesucht, Ergebnis womöglich unvollständig"));
             }
 
-            /// <summary>Sucht einen Ort über den Index; false, wenn der Index dabei wegfiel (dann wird der Ort durchlaufen).</summary>
+            /// <summary>Text der ersten Kandidaten früh (erste Treffer), danach in großen Blöcken (M1).</summary>
+            const int FirstTextBatch = 16, TextBatch = 200;
+
+            /// <summary>
+            /// Sucht einen Ort über den Index; false, wenn der Index dabei wegfiel (dann wird der Ort durchlaufen). Treffer erscheinen schon während
+            /// der Aufzählung: der Text der Kandidaten wird blockweise gelesen (M1).
+            /// </summary>
             bool FromIndex(Scope s, IndexRoot root)
             {
                 ISearchIndex index = _index!;
@@ -311,10 +357,35 @@ namespace Aitri
                 {
                     _gaps.SetUsedIndex();
                     if (_roots.Count == 0) _roots = index.Roots();
-                    if (!root.Complete) Problem(L.F("Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig", root.Path));
+                    // I2: der Suchort, dem der Ort gehört, und jeder innere Suchort darin muss fertig aufgebaut sein – sonst fehlt womöglich etwas
+                    foreach (IndexRoot r in _roots.Prepend(root))
+                    {
+                        bool owner = ReferenceEquals(r, root);
+                        bool inner = !_cmp.Equals(FsPath.Normalize(r.Path), s.Path) && FsPath.IsSameOrInside(s.Path, r.Path, _cmp)
+                            && !s.Excluded.Any(x => FsPath.IsSameOrInside(x, r.Path, _cmp));
+                        if ((owner || inner) && !r.Complete) Problem(L.F("Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig", r.Path));
+                    }
                     IReadOnlySet<long>? candidates = _content ? Candidates(index, s.Path) : null;
-                    var verify = new List<IndexedFile>();
-                    // zügig aufzählen (die Aufzählung hält einen Lesestand offen): Text erst danach
+                    var batch = new List<IndexedFile>();
+                    int batchSize = FirstTextBatch;
+                    void Verify()
+                    {
+                        if (batch.Count == 0) return;
+                        IReadOnlyDictionary<long, IReadOnlyList<string>> texts = index.PageTexts(batch.ConvertAll(f => f.Id), _ct);
+                        foreach (IndexedFile f in batch)
+                        {
+                            if (!texts.TryGetValue(f.Id, out IReadOnlyList<string>? pages))
+                            {
+                                gaps.Add((GapReason.IndexIncomplete, f.Path));   // eben geändert: noch nicht wieder gelesen
+                                continue;
+                            }
+                            if (TextMatcher.Matches(_text, pages))
+                                Hit(f.Path, f.Entry, TextMatcher.FirstSnippet(_text, pages, IsPaged(f.Path)), Unreachable(f.Path, root), s.Path);
+                        }
+                        batch.Clear();
+                        batchSize = TextBatch;
+                    }
+
                     foreach (IndexedFile f in index.FilesUnder(s.Path, _ct))
                     {
                         _ct.ThrowIfCancellationRequested();
@@ -328,7 +399,9 @@ namespace Aitri
                         switch (f.State)
                         {
                             case TextState.Indexed:
-                                if (candidates!.Contains(f.Id)) verify.Add(f);
+                                if (!candidates!.Contains(f.Id)) break;
+                                batch.Add(f);
+                                if (batch.Count >= batchSize) Verify();
                                 break;
                             case TextState.Pending:
                                 gaps.Add((GapReason.IndexIncomplete, f.Path));
@@ -341,18 +414,7 @@ namespace Aitri
                                 break;
                         }
                     }
-                    foreach (IndexedFile f in verify)
-                    {
-                        _ct.ThrowIfCancellationRequested();
-                        IReadOnlyList<string>? pages = index.PageTexts(f.Path);
-                        if (pages == null)
-                        {
-                            gaps.Add((GapReason.IndexIncomplete, f.Path));   // eben geändert: noch nicht wieder gelesen
-                            continue;
-                        }
-                        if (TextMatcher.Matches(_text, pages))
-                            Hit(f.Path, f.Entry, TextMatcher.FirstSnippet(_text, pages, IsPaged(f.Path)), Unreachable(f.Path, root), s.Path);
-                    }
+                    Verify();
                 }
                 catch (Exception x) when (IsIndexGone(x))
                 {
@@ -473,28 +535,45 @@ namespace Aitri
 
             async Task WalkAsync(string dir, IReadOnlyList<string> excluded, string scope)
             {
-                if (_e._everything is { } ev && !string.IsNullOrEmpty(_q.Name) && _q.NameMode != NameMode.Regex && EverythingRunning(ev)
-                    && await FromEverythingAsync(ev, dir, excluded, scope).ConfigureAwait(false))
+                if (_e._everything is { } ev && EverythingPatterns() is { Count: > 0 } patterns && EverythingRunning(ev)
+                    && await WatchedAsync(dir, scope, (docs, tick, token) => FromEverything(ev, patterns, dir, excluded, scope, docs, tick, token))
+                        .ConfigureAwait(false))
                     return;
 
+                await WatchedAsync(dir, scope, (docs, tick, token) =>
+                {
+                    var rules = new WalkRules(_settings.SkipHidden, excluded);
+                    foreach (WalkItem item in TreeWalker.Walk(_e._fs, dir, rules, includeDirs: _folders, (d, x) =>
+                    {
+                        tick();
+                        WalkError(scope, d, x);
+                    }, token))
+                    {
+                        tick();
+                        Consider(FsPath.Combine(item.Dir, item.Entry.Name), item.Entry, scope, docs);
+                    }
+                    return true;
+                }).ConfigureAwait(false);
+            }
+
+            /// <summary>
+            /// Lässt <paramref name="produce"/> (Durchlauf oder Everything) auf einem eigenen Thread laufen und liest die Dokumente, die es findet.
+            /// Ein Wächter: kommt es <see cref="ScopeTimeout"/> lang nicht weiter (kein <c>tick</c>), gilt <paramref name="dir"/> als nicht erreichbar
+            /// (Review Focus 2) – es wird aufgegeben, Gefundenes bleibt. Rückgabe: was <paramref name="produce"/> sagt (false = es konnte den Ort nicht
+            /// beantworten, der Aufrufer durchläuft ihn); aufgegeben: true.
+            /// </summary>
+            async Task<bool> WatchedAsync(string dir, string scope,
+                Func<ChannelWriter<(string Path, FileEntry Entry)>, Action, CancellationToken, bool> produce)
+            {
                 var docs = Channel.CreateUnbounded<(string Path, FileEntry Entry)>(new UnboundedChannelOptions { SingleWriter = true });
                 using var walkCts = CancellationTokenSource.CreateLinkedTokenSource(_ct);
                 CancellationToken token = walkCts.Token;
                 long progress = 0;
-                Task walker = OnThread(() =>
+                Task<bool> producer = OnThread(() =>
                 {
                     try
                     {
-                        var rules = new WalkRules(_settings.SkipHidden, excluded);
-                        foreach (WalkItem item in TreeWalker.Walk(_e._fs, dir, rules, includeDirs: _folders, (d, x) =>
-                        {
-                            Interlocked.Increment(ref progress);
-                            WalkError(dir, d, x);
-                        }, token))
-                        {
-                            Interlocked.Increment(ref progress);
-                            Consider(FsPath.Combine(item.Dir, item.Entry.Name), item.Entry, scope, docs.Writer);
-                        }
+                        return produce(docs.Writer, () => Interlocked.Increment(ref progress), token);
                     }
                     finally
                     {
@@ -503,23 +582,22 @@ namespace Aitri
                 }, @"aitri-search-walk");
                 Task reading = ReadDocsAsync(docs.Reader, scope);
 
-                // Wächter: kommt das Lesen des Ortes ScopeTimeout lang nicht weiter, gilt er als nicht erreichbar (Review Focus 2)
                 long seen = 0;
                 while (true)
                 {
                     Task first;
                     using (var timer = CancellationTokenSource.CreateLinkedTokenSource(_ct))
                     {
-                        first = await Task.WhenAny(walker, _e._clock.Delay(ScopeTimeout, timer.Token)).ConfigureAwait(false);
+                        first = await Task.WhenAny(producer, _e._clock.Delay(ScopeTimeout, timer.Token)).ConfigureAwait(false);
                         timer.Cancel();
                     }
-                    if (first == walker) break;
+                    if (first == producer) break;
                     _ct.ThrowIfCancellationRequested();
                     long now = Interlocked.Read(ref progress);
                     if (now == seen)
                     {
                         walkCts.Cancel();   // aufgeben; was der Thread noch tut, liefert nichts mehr
-                        Observe(walker);
+                        Observe(producer);
                         docs.Writer.TryComplete();
                         Trace.TraceInformation(@"SearchEngine: Ort nicht erreichbar (keine Antwort): " + dir);
                         Gap(GapReason.Unreachable, dir);
@@ -528,27 +606,32 @@ namespace Aitri
                     seen = now;
                 }
 
-                Exception? walkError = null;
-                if (walker.IsCompleted)
+                bool result = true;
+                Exception? error = null;
+                if (producer.IsCompleted)
                 {
                     try
                     {
-                        await walker.ConfigureAwait(false);
+                        result = await producer.ConfigureAwait(false);
                     }
                     catch (Exception x)
                     {
-                        walkError = x;
+                        error = x;
                     }
                 }
                 await reading.ConfigureAwait(false);
-                if (walkError != null) ExceptionDispatchInfo.Throw(walkError);
+                if (error != null) ExceptionDispatchInfo.Throw(error);
+                return result;
             }
 
-            /// <summary>Ein Ordner ließ sich nicht lesen: der Ort selbst → nicht erreichbar; ein Unterordner → nicht lesbar. Nie still.</summary>
-            void WalkError(string scopeDir, string dir, FsException x)
+            /// <summary>
+            /// Ein Ordner ließ sich nicht lesen: der Ort der Suche selbst → nicht erreichbar; jeder andere (auch ein eigens durchlaufener,
+            /// ausgeschlossener Unterordner, M5) → nicht lesbar. Nie still.
+            /// </summary>
+            void WalkError(string scope, string dir, FsException x)
             {
                 Trace.TraceInformation(@"SearchEngine: nicht lesbar: " + dir + @": " + x.Message);
-                if (_cmp.Equals(FsPath.Normalize(dir), FsPath.Normalize(scopeDir))) Gap(GapReason.Unreachable, scopeDir);
+                if (_cmp.Equals(FsPath.Normalize(dir), FsPath.Normalize(scope))) Gap(GapReason.Unreachable, scope);
                 else Gap(GapReason.Unreadable, dir);
             }
 
@@ -567,44 +650,133 @@ namespace Aitri
                 return _everythingRunning.Value;
             }
 
-            /// <summary>Die Namenssuche über Everything; false, wenn Everything dabei scheitert (dann wird der Ort durchlaufen).</summary>
-            async Task<bool> FromEverythingAsync(IEverything ev, string dir, IReadOnlyList<string> excluded, string scope)
+            /// <summary>
+            /// Die Muster für Everything, je eines: „Muster“ an <c>;</c> geteilt (I3; „*.*“ heißt alles), „Teil des Namens“ als <c>*Teil*</c>. Leer:
+            /// Everything wird nicht gefragt (kein Name, regulärer Ausdruck oder ein Teil mit <c>;</c>).
+            /// </summary>
+            IReadOnlyList<string> EverythingPatterns()
             {
-                string pattern = _q.NameMode == NameMode.Contains ? @"*" + _q.Name + @"*" : _q.Name;
-                var docs = Channel.CreateUnbounded<(string Path, FileEntry Entry)>(new UnboundedChannelOptions { SingleWriter = true });
-                Task reading = ReadDocsAsync(docs.Reader, scope);
-                bool ok = true;
+                if (string.IsNullOrWhiteSpace(_q.Name)) return [];
+                switch (_q.NameMode)
+                {
+                    case NameMode.Contains:
+                        return _q.Name.Contains(';') ? [] : [@"*" + _q.Name + @"*"];
+                    case NameMode.Pattern:
+                        var list = new List<string>();
+                        foreach (string raw in _q.Name.Split(';'))
+                        {
+                            string p = raw.Trim();
+                            if (p == @"*.*") p = @"*";
+                            if (p.Length > 0 && !list.Contains(p, StringComparer.OrdinalIgnoreCase)) list.Add(p);
+                        }
+                        return list;
+                    default:
+                        return [];
+                }
+            }
+
+            /// <summary>
+            /// Die Namenssuche über Everything (auf dem Thread des Wächters). Erst den Ort selbst fragen: fehlt er oder lässt er sich nicht fragen →
+            /// Lücke „nicht erreichbar“; kennt Everything ihn nicht (I3: z. B. Netz- oder Wechsellaufwerk) → false, der Ort wird durchlaufen. Treffer
+            /// in Ordnern, die der Durchlauf überspringt (versteckt, System, Link, ausgeschlossen – M3), zählen nicht. Scheitert Everything: false.
+            /// </summary>
+            bool FromEverything(IEverything ev, IReadOnlyList<string> patterns, string dir, IReadOnlyList<string> excluded, string scope,
+                ChannelWriter<(string Path, FileEntry Entry)> docs, Action tick, CancellationToken token)
+            {
+                FileEntry? top;
                 try
                 {
-                    await foreach (string path in ev.FindNamesAsync(pattern, [dir], _ct).ConfigureAwait(false))
+                    top = _e._fs.Stat(dir);
+                }
+                catch (Exception x) when (IsFsError(x))
+                {
+                    top = null;
+                }
+                tick();
+                if (top is not { IsDir: true })
+                {
+                    Gap(GapReason.Unreachable, dir);
+                    return true;
+                }
+                bool covers;
+                try
+                {
+                    covers = ev.Covers(dir);
+                }
+                catch (Exception x) when (x is not OperationCanceledException)
+                {
+                    Trace.TraceWarning(@"SearchEngine: Everything nicht nutzbar: " + x.Message);
+                    covers = false;
+                }
+                if (!covers) return false;
+
+                var rules = new WalkRules(_settings.SkipHidden, excluded);
+                var skipped = new Dictionary<string, bool>(_cmp);   // je Ordner: übersprungen? (einmal gefragt)
+                try
+                {
+                    foreach (string pattern in patterns)
                     {
-                        _ct.ThrowIfCancellationRequested();
-                        if (!FsPath.IsSameOrInside(dir, path, _cmp) || excluded.Any(x => FsPath.IsSameOrInside(x, path, _cmp))) continue;
-                        FileEntry? e;
+                        IAsyncEnumerator<string> names = ev.FindNamesAsync(pattern, [dir], token).GetAsyncEnumerator(token);
                         try
                         {
-                            e = _e._fs.Stat(path);
+                            while (names.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+                            {
+                                tick();
+                                token.ThrowIfCancellationRequested();
+                                string path = FsPath.Normalize(names.Current);
+                                if (_cmp.Equals(path, dir) || !FsPath.IsSameOrInside(dir, path, _cmp)) continue;
+                                if (excluded.Any(x => FsPath.IsSameOrInside(x, path, _cmp)) || InSkippedFolder(dir, path, rules, skipped)) continue;
+                                FileEntry? e;
+                                try
+                                {
+                                    e = _e._fs.Stat(path);
+                                }
+                                catch (Exception x) when (IsFsError(x))
+                                {
+                                    Gap(GapReason.Unreadable, path);
+                                    continue;
+                                }
+                                tick();
+                                if (e != null) Consider(path, e, scope, docs);
+                            }
                         }
-                        catch (Exception x) when (x is FsException or IOException or UnauthorizedAccessException)
+                        finally
                         {
-                            Gap(GapReason.Unreadable, path);
-                            continue;
+                            names.DisposeAsync().AsTask().GetAwaiter().GetResult();
                         }
-                        if (e != null) Consider(path, e, scope, docs.Writer);
                     }
                 }
                 catch (Exception x) when (x is not OperationCanceledException and not SearchAbortedException)
                 {
                     Trace.TraceWarning(@"SearchEngine: Everything scheiterte, Ordner wird durchlaufen: " + x.Message);
                     _everythingRunning = false;
-                    ok = false;
+                    return false;
                 }
-                finally
+                return true;
+            }
+
+            /// <summary>Liegt <paramref name="path"/> unter <paramref name="dir"/> in einem Ordner, den der Durchlauf überspringt (versteckt, System, Link)?</summary>
+            bool InSkippedFolder(string dir, string path, WalkRules rules, Dictionary<string, bool> skipped)
+            {
+                for (string? p = FsPath.Parent(path); p != null && !_cmp.Equals(p, dir) && FsPath.IsSameOrInside(dir, p, _cmp); p = FsPath.Parent(p))
                 {
-                    docs.Writer.TryComplete();
+                    if (!skipped.TryGetValue(p, out bool skip))
+                    {
+                        FileEntry? e;
+                        try
+                        {
+                            e = _e._fs.Stat(p);
+                        }
+                        catch (Exception x) when (IsFsError(x))
+                        {
+                            e = null;
+                        }
+                        skip = e is not { IsDir: true } || e.IsLink || rules.Skips(e);   // nicht zu fragen: lieber weglassen als falsch zeigen
+                        skipped[p] = skip;
+                    }
+                    if (skip) return true;
                 }
-                await reading.ConfigureAwait(false);
-                return ok;
+                return false;
             }
 
             /// <summary>Liest die Dokumente (höchstens <see cref="Parallel"/> zugleich) und prüft sie.</summary>

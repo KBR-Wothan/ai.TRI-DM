@@ -252,6 +252,7 @@ namespace Aitri.Core.Tests
             public IReadOnlySet<long> AllTextFiles(IReadOnlyList<string> scopes, CancellationToken ct) => throw new NotSupportedException();
             public IndexedFile? Get(long id) => throw new NotSupportedException();
             public IReadOnlyList<string>? PageTexts(string path) => throw new NotSupportedException();
+            public IReadOnlyDictionary<long, IReadOnlyList<string>> PageTexts(IReadOnlyList<long> ids, CancellationToken ct) => throw new NotSupportedException();
             public long SizeBytes() => 0;
             public void Dispose() { }
         }
