@@ -3,14 +3,20 @@ using System.Collections.Generic;
 
 namespace Aitri
 {
-    public enum SortKey { Name, Ext, Modified, Size, Created }
+    /// <summary>Sortierschlüssel; <c>Folder</c> (Listen-Tabs): Text der Spalte „Ordner“, dann Name.</summary>
+    public enum SortKey { Name, Ext, Modified, Size, Created, Folder }
 
     public sealed record SelectionSummary(int Marked, int Total, long MarkedBytes);
 
     /// <summary>
-    /// Sicht auf einen Ordner: sortierte Gesamtliste plus gefilterte, sichtbare Liste (".." immer oben). Gefiltert wird nach Text
-    /// (<see cref="Filter"/>) und zugleich nach Kriterien (<see cref="Criteria"/>, UND-verknüpft).
+    /// Sicht auf einen Ordner bzw. eine Liste: sortierte Gesamtliste plus gefilterte, sichtbare Liste (im Ordner ".." immer oben). Gefiltert
+    /// wird nach Text (<see cref="Filter"/>) und zugleich nach Kriterien (<see cref="Criteria"/>, UND-verknüpft).
     /// Filtern sortiert nicht neu; Markierungen hängen an den Einträgen und überleben Sortieren, Filtern und Neuladen.
+    /// <para>
+    /// Ordnermodus (<see cref="SetEntries"/>): Einträge sind über ihren Namen eindeutig. Listenmodus (<see cref="SetListEntries"/>, Listen-Tabs:
+    /// Suchergebnis, flache Ansicht): Einträge aus vielen Ordnern, eindeutig über den vollen Pfad (<see cref="FileItem.FullPath"/>), ohne "..".
+    /// Markierungen, Cursor, <see cref="AllNames"/> und Summen arbeiten über diesen Schlüssel.
+    /// </para>
     /// </summary>
     public sealed class DirectoryView
     {
@@ -18,24 +24,29 @@ namespace Aitri
         readonly NaturalComparer _natural = new();
         readonly List<FileItem> _all = new();       // sortiert, ohne ".."
         readonly List<FileItem> _visible = new();   // ".." + gefilterte _all
-        Dictionary<string, FileItem> _byName;
+        Dictionary<string, FileItem> _byKey;        // Ordnermodus: Name; Listenmodus: voller Pfad
         FileItem? _parent;
         int _cursor;
         int _unfiltered;   // UnfilteredCount, beim Neuaufbau gezählt
         string _filter = "";
         FilterCriteria? _criteria;
         bool _showHidden;
+        bool _list;        // Listenmodus
+        string? _baseDir;  // Ausgangsordner der Liste (einheitlich geschrieben), null = mehrere Orte
 
         public DirectoryView(StringComparer cmp)
         {
             _cmp = cmp;
-            _byName = new Dictionary<string, FileItem>(cmp);
+            _byKey = new Dictionary<string, FileItem>(cmp);
         }
 
         public IReadOnlyList<FileItem> Visible => _visible;
         public SortKey Sort { get; private set; } = SortKey.Name;
         public bool Descending { get; private set; }
         public string Filter => _filter;
+
+        /// <summary>Die Ansicht zeigt eine Liste (Einträge über den vollen Pfad), keinen Ordner.</summary>
+        public bool IsList => _list;
 
         /// <summary>Einträge in <see cref="Visible"/> ohne ".." (Filter und Versteckt-Regel angewandt).</summary>
         public int ShownCount => _parent != null ? _visible.Count - 1 : _visible.Count;
@@ -71,6 +82,18 @@ namespace Aitri
             return false;
         }
 
+        /// <summary>
+        /// Setzt den Cursor auf den sichtbaren Eintrag mit diesem vollen Pfad (Listenmodus); im Ordnermodus zählt nur der Name (die Ansicht
+        /// kennt ihren Ordner nicht). False (Cursor bleibt), wenn es ihn nicht gibt oder er ausgeblendet ist.
+        /// </summary>
+        public bool TrySelectPath(string fullPath)
+        {
+            string key = _list ? FsPath.Normalize(fullPath) : FsPath.Name(fullPath);
+            for (int k = 0; k < _visible.Count; k++)
+                if (!_visible[k].IsParent && _cmp.Equals(_visible[k].Key, key)) { _cursor = k; return true; }
+            return false;
+        }
+
         public bool ShowHidden
         {
             get => _showHidden;
@@ -78,29 +101,31 @@ namespace Aitri
             {
                 if (_showHidden == value) return;
                 _showHidden = value;
-                Rebuild(CurrentName());
+                Rebuild(CurrentKey());
             }
         }
 
         int Clamp(int v) => _visible.Count == 0 ? 0 : Math.Max(0, Math.Min(v, _visible.Count - 1));
 
-        string? CurrentName() => Current?.Entry.Name;
+        string? CurrentKey() => Current?.Key;
 
         // ---- Laden ----
 
         public void SetEntries(IEnumerable<FileEntry> entries, bool hasParent)
         {
-            string? keep = CurrentName();
+            string? keep = CurrentKey();
             var oldMarked = new HashSet<string>(_cmp);
-            foreach (var i in _all) if (i.Marked) oldMarked.Add(i.Entry.Name);
+            foreach (var i in _all) if (i.Marked) oldMarked.Add(i.Key);
 
+            _list = false;
+            _baseDir = null;
             _all.Clear();
-            _byName = new Dictionary<string, FileItem>(_cmp);
+            _byKey = new Dictionary<string, FileItem>(_cmp);
             foreach (var e in entries)
             {
-                if (_byName.ContainsKey(e.Name)) continue;
+                if (_byKey.ContainsKey(e.Name)) continue;
                 var item = new FileItem(e) { Marked = oldMarked.Contains(e.Name) };
-                _byName[e.Name] = item;
+                _byKey[e.Name] = item;
                 _all.Add(item);
             }
             _all.Sort(Compare);
@@ -110,11 +135,11 @@ namespace Aitri
 
         public void AddEntries(IReadOnlyList<FileEntry> chunk)
         {
-            string? keep = CurrentName();
+            string? keep = CurrentKey();
             var add = new List<FileItem>(chunk.Count);
             foreach (var e in chunk)
             {
-                if (_byName.TryGetValue(e.Name, out var existing))
+                if (_byKey.TryGetValue(e.Name, out var existing))
                 {
                     int ei = _all.IndexOf(existing);
                     if (ei >= 0) _all.RemoveAt(ei);
@@ -123,7 +148,7 @@ namespace Aitri
                     continue;
                 }
                 var item = new FileItem(e);
-                _byName[e.Name] = item;
+                _byKey[e.Name] = item;
                 add.Add(item);
             }
             if (add.Count > 0)
@@ -134,12 +159,84 @@ namespace Aitri
             Rebuild(keep);
         }
 
+        /// <summary>
+        /// Zeigt eine Liste (Listen-Tab) mit dem Ausgangsordner <paramref name="baseDir"/> (null = mehrere Orte; für die Spalte „Ordner“). Ohne
+        /// "..". Markierungen und Cursor bleiben auf Einträgen, die es weiter gibt (über den vollen Pfad) – so ersetzt eine Quelle ihre Liste
+        /// (Index, dann Durchlauf; Strg+R), ohne dass die Auswahl verloren geht. Ein Pfad, der doppelt kommt, zählt einmal (der erste).
+        /// </summary>
+        public void SetListEntries(IEnumerable<ListEntry> entries, string? baseDir)
+        {
+            string? keep = CurrentKey();
+            var oldMarked = new HashSet<string>(_cmp);
+            foreach (var i in _all) if (i.Marked) oldMarked.Add(i.Key);
+
+            _list = true;
+            _baseDir = baseDir == null ? null : FsPath.Normalize(baseDir);
+            _parent = null;
+            _all.Clear();
+            _byKey = new Dictionary<string, FileItem>(_cmp);
+            foreach (ListEntry e in entries)
+            {
+                FileItem item = NewItem(e);
+                if (!_byKey.TryAdd(item.Key, item)) continue;
+                item.Marked = oldMarked.Contains(item.Key);
+                _all.Add(item);
+            }
+            _all.Sort(CompareList);
+            Rebuild(keep);
+        }
+
+        /// <summary>
+        /// Weitere Einträge einer Liste (ein Block der Quelle); ein Pfad, den es schon gibt, bekommt den neuen Eintrag (Markierung bleibt).
+        /// Zeigt die Ansicht noch keine Liste, beginnt sie eine (wie <see cref="SetListEntries"/>).
+        /// </summary>
+        public void AddListEntries(IReadOnlyList<ListEntry> chunk, string? baseDir)
+        {
+            if (!_list)
+            {
+                SetListEntries(chunk, baseDir);
+                return;
+            }
+            string? keep = CurrentKey();
+            var add = new List<FileItem>(chunk.Count);
+            foreach (ListEntry e in chunk)
+            {
+                FileItem item = NewItem(e);
+                if (_byKey.TryGetValue(item.Key, out FileItem? existing))
+                {
+                    int ei = _all.IndexOf(existing);
+                    if (ei >= 0) _all.RemoveAt(ei);
+                    else add.Remove(existing);   // im selben Block schon einmal
+                    item.Marked = existing.Marked;
+                }
+                _byKey[item.Key] = item;
+                add.Add(item);
+            }
+            if (add.Count > 0)
+            {
+                add.Sort(CompareList);
+                Merge(add);
+            }
+            Rebuild(keep);
+        }
+
+        FileItem NewItem(ListEntry e) => FileItem.ForList(e, FsPath.Normalize(e.Dir), _baseDir, _cmp);
+
         void Merge(List<FileItem> add)
         {
             var merged = new List<FileItem>(_all.Count + add.Count);
             int i = 0, j = 0;
-            while (i < _all.Count && j < add.Count)
-                merged.Add(Compare(_all[i], add[j]) <= 0 ? _all[i++] : add[j++]);
+            // je Modus eine eigene Schleife: der Ordnermodus vergleicht genau wie vor den Listen (ohne zusätzliche Abfrage je Vergleich)
+            if (_list)
+            {
+                while (i < _all.Count && j < add.Count)
+                    merged.Add(CompareList(_all[i], add[j]) <= 0 ? _all[i++] : add[j++]);
+            }
+            else
+            {
+                while (i < _all.Count && j < add.Count)
+                    merged.Add(Compare(_all[i], add[j]) <= 0 ? _all[i++] : add[j++]);
+            }
             while (i < _all.Count) merged.Add(_all[i++]);
             while (j < add.Count) merged.Add(add[j++]);
             _all.Clear();
@@ -149,7 +246,7 @@ namespace Aitri
         /// <summary>Wendet Änderungen aus der Ordnerüberwachung an. <c>stat</c> liefert den aktuellen Eintrag oder null (weg). Overflow behandelt der Aufrufer.</summary>
         public void Apply(IReadOnlyList<DirChange> changes, Func<string, FileEntry?> stat)
         {
-            string? keepName = CurrentName();
+            string? keepName = CurrentKey();
             int oldCursor = _cursor;
             bool any = false;
             foreach (var ch in changes)
@@ -176,7 +273,7 @@ namespace Aitri
 
         FileItem? Remove(string name)
         {
-            if (!_byName.Remove(name, out var it)) return null;
+            if (!_byKey.Remove(name, out var it)) return null;
             int idx = _all.IndexOf(it);
             if (idx >= 0) _all.RemoveAt(idx);
             return it;
@@ -187,7 +284,7 @@ namespace Aitri
         {
             var e = stat(name);
             if (e == null) return Remove(name) != null;
-            if (_byName.TryGetValue(name, out var item))
+            if (_byKey.TryGetValue(name, out var item))
             {
                 int idx = _all.IndexOf(item);
                 if (idx >= 0) _all.RemoveAt(idx);
@@ -196,11 +293,12 @@ namespace Aitri
             else
             {
                 item = new FileItem(e) { Marked = marked };
-                _byName[name] = item;
+                _byKey[name] = item;
             }
             InsertSorted(item);
             return true;
         }
+
         void InsertSorted(FileItem item)
         {
             int lo = 0, hi = _all.Count;
@@ -212,6 +310,61 @@ namespace Aitri
             _all.Insert(lo, item);
         }
 
+        /// <summary>
+        /// Führt eigene Änderungen nach (Listenmodus; im Ordnermodus sorgt die Ordnerüberwachung dafür): ein entfernter Pfad nimmt den Eintrag
+        /// (und alles darunter) heraus; ein verschobener bzw. umbenannter gibt dem Eintrag – und allem unter einem verschobenen Ordner – den
+        /// neuen Pfad (Markierung und Cursor bleiben). Neue Dateien erscheinen nicht. Je Eintrag gilt die tiefste passende Änderung; Pfade
+        /// werden über <paramref name="cmp"/> verglichen.
+        /// </summary>
+        public void ApplyPathChanges(IReadOnlyList<PathChange> changes, StringComparer cmp)
+        {
+            if (!_list || changes.Count == 0 || _all.Count == 0) return;
+            var map = new Dictionary<string, string?>(cmp);
+            foreach (PathChange ch in changes) map[FsPath.Normalize(ch.From)] = ch.To == null ? null : FsPath.Normalize(ch.To);
+            // Vorfahren eines Pfads ohne Teilzeichenketten nachschlagen (die Vergleicher der Plattform können Spannen)
+            bool spans = map.TryGetAlternateLookup(out Dictionary<string, string?>.AlternateLookup<ReadOnlySpan<char>> lookup);
+
+            var hits = new List<(FileItem Item, string? NewPath)>();
+            foreach (FileItem item in _all)
+            {
+                string key = item.Key;
+                if (map.TryGetValue(key, out string? to))
+                {
+                    hits.Add((item, to));
+                    continue;
+                }
+                for (int i = key.Length - 1; i > 0; i--)
+                {
+                    if (!FsPath.IsSeparator(key[i])) continue;
+                    bool found = spans ? lookup.TryGetValue(key.AsSpan(0, i), out to) : map.TryGetValue(key.Substring(0, i), out to);
+                    if (!found) continue;
+                    hits.Add((item, to == null ? null : to + key.Substring(i)));
+                    break;
+                }
+            }
+            if (hits.Count == 0) return;
+
+            FileItem? current = Current;
+            int oldCursor = _cursor;
+            foreach (var (item, _) in hits) _byKey.Remove(item.Key);
+            var gone = new HashSet<FileItem>(ReferenceEqualityComparer.Instance);
+            foreach (var (item, newPath) in hits)
+            {
+                if (newPath == null)
+                {
+                    gone.Add(item);
+                    continue;
+                }
+                item.Relocate(newPath, _baseDir, _cmp);
+                // am Ziel stand schon ein Eintrag der Liste (ersetzt): der nachgeführte bleibt, mit seiner Markierung
+                if (_byKey.TryGetValue(item.Key, out FileItem? replaced) && !ReferenceEquals(replaced, item)) gone.Add(replaced);
+                _byKey[item.Key] = item;
+            }
+            if (gone.Count > 0) _all.RemoveAll(gone.Contains);
+            _all.Sort(CompareList);
+            Rebuild(current != null && !gone.Contains(current) ? current.Key : null, oldCursor);
+        }
+
         // ---- Sortieren und Filtern ----
 
         public void SetSort(SortKey k) => SetSort(k, k == Sort && !Descending);
@@ -221,22 +374,23 @@ namespace Aitri
         {
             Sort = k;
             Descending = descending;
-            string? keep = CurrentName();
-            _all.Sort(Compare);
+            string? keep = CurrentKey();
+            if (_list) _all.Sort(CompareList);
+            else _all.Sort(Compare);
             Rebuild(keep);
         }
 
         public void SetFilter(string text)
         {
             _filter = text ?? "";
-            Rebuild(CurrentName());
+            Rebuild(CurrentKey());
         }
 
         /// <summary>Setzt den Kriterienfilter (null = keiner); er wirkt zusätzlich zum Textfilter (UND).</summary>
         public void SetCriteria(FilterCriteria? c)
         {
             _criteria = c;
-            Rebuild(CurrentName());
+            Rebuild(CurrentKey());
         }
 
         /// <summary>Leert Text- und Kriterienfilter (Esc in der Liste, Ordnerwechsel).</summary>
@@ -244,10 +398,14 @@ namespace Aitri
         {
             _filter = "";
             _criteria = null;
-            Rebuild(CurrentName());
+            Rebuild(CurrentKey());
         }
 
-        /// <summary>Ordner immer oben; dann nach Schlüssel (bei Ordnern mit Größe: nur Name); bei Gleichstand nach Name.</summary>
+        /// <summary>
+        /// Ordnermodus: Ordner immer oben; dann nach Schlüssel (bei Ordnern mit Größe: nur Name); bei Gleichstand nach Name. Unverändert wie
+        /// vor den Listen – sortiert wird hier oft über 100.000 Einträge (Konzept 5.7); <see cref="SortKey.Folder"/> gibt es im Ordner nicht
+        /// (es fiele auf den Namen zurück).
+        /// </summary>
         int Compare(FileItem a, FileItem b)
         {
             bool da = a.Entry.IsDir, db = b.Entry.IsDir;
@@ -265,6 +423,31 @@ namespace Aitri
             return Sort == SortKey.Name ? 0 : _natural.Compare(a.Entry.Name, b.Entry.Name);
         }
 
+        /// <summary>
+        /// Listenmodus: wie <see cref="Compare"/>, dazu „Ordner“ (der Text der Spalte, Pfadtrennzeichen vor jedem anderen Zeichen –
+        /// <see cref="FileItem.FolderKey"/>, dann Name); bei Gleichstand nach Name und danach nach Ordner (gleiche Namen aus verschiedenen
+        /// Ordnern stehen fest).
+        /// </summary>
+        int CompareList(FileItem a, FileItem b)
+        {
+            int r;
+            if (Sort == SortKey.Folder)
+            {
+                bool da = a.Entry.IsDir, db = b.Entry.IsDir;
+                if (da != db) return da ? -1 : 1;
+                r = _natural.Compare(a.FolderKey ?? "", b.FolderKey ?? "");
+                if (r != 0) return Descending ? -r : r;
+                r = _natural.Compare(a.Entry.Name, b.Entry.Name);
+            }
+            else
+            {
+                r = Compare(a, b);
+                if (r != 0) return r;
+                r = _natural.Compare(a.FolderKey ?? "", b.FolderKey ?? "");
+            }
+            return r != 0 ? r : string.CompareOrdinal(a.Key, b.Key);
+        }
+
         bool IsShown(FileItem i)
             => _showHidden || !(i.Entry.IsHidden || i.Entry.IsSystem);
 
@@ -273,7 +456,7 @@ namespace Aitri
             => (_filter.Length == 0 || i.Entry.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase))
                 && (_criteria == null || _criteria.Shows(i.Entry));
 
-        void Rebuild(string? keepName, int fallbackCursor = -1)
+        void Rebuild(string? keepKey, int fallbackCursor = -1)
         {
             int oldCursor = fallbackCursor >= 0 ? fallbackCursor : _cursor;
             _visible.Clear();
@@ -288,9 +471,9 @@ namespace Aitri
             _unfiltered = unfiltered;
 
             int idx = -1;
-            if (keepName != null)
+            if (keepKey != null)
                 for (int k = 0; k < _visible.Count; k++)
-                    if (_cmp.Equals(_visible[k].Entry.Name, keepName)) { idx = k; break; }
+                    if (_cmp.Equals(_visible[k].Key, keepKey)) { idx = k; break; }
             _cursor = Clamp(idx >= 0 ? idx : oldCursor);
         }
 
@@ -335,13 +518,13 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Die Namen aller Einträge des Ordners (auch ausgeblendete und weggefilterte, ohne ".."), als Kopie – auch auf anderen Threads
-        /// benutzbar. Für die Prüfung „gibt es den Namen hier schon?“ ohne Dateisystemzugriff.
+        /// Die Schlüssel aller Einträge (auch ausgeblendete und weggefilterte, ohne "..") als Kopie – auch auf anderen Threads benutzbar. Im
+        /// Ordnermodus die Namen (für die Prüfung „gibt es den Namen hier schon?“ ohne Dateisystemzugriff), im Listenmodus die vollen Pfade.
         /// </summary>
         public string[] AllNames()
         {
-            var names = new string[_byName.Count];
-            _byName.Keys.CopyTo(names, 0);
+            var names = new string[_byKey.Count];
+            _byKey.Keys.CopyTo(names, 0);
             return names;
         }
 
@@ -385,4 +568,3 @@ namespace Aitri
         }
     }
 }
-

@@ -11,10 +11,10 @@ using Avalonia.Layout;
 namespace Aitri.Views
 {
     /// <summary>
-    /// Tab-Leiste eines Panels: je Tab der Ordnername (voller Pfad als Hinweis), der aktive hervorgehoben; Klick wechselt, mittlere
-    /// Maustaste schließt, Rechtsklick meldet <see cref="TabMenuRequested"/> (Schließen, Duplizieren, andere schließen), "+" legt einen
-    /// neuen Tab an. Nicht fokussierbar – die Tastatur bleibt in der Liste (Strg+T, Strg+W,
-    /// Strg+Tab sind Befehle). Baut sich nur neu auf, wenn sich Tabs, Pfade oder der aktive Tab geändert haben.
+    /// Tab-Leiste eines Panels: je Tab der Ordnername (voller Pfad als Hinweis) bzw. bei einer Liste ihr Titel („Suche: …“, Hinweis: der
+    /// Ausgangsordner), der aktive hervorgehoben; Klick wechselt, mittlere Maustaste schließt, Rechtsklick meldet <see cref="TabMenuRequested"/>
+    /// (Schließen, Duplizieren, andere schließen), "+" legt einen neuen Tab an. Nicht fokussierbar – die Tastatur bleibt in der Liste
+    /// (Strg+T, Strg+W, Strg+Tab sind Befehle). Baut sich nur neu auf, wenn sich Tabs, Pfade, Titel oder der aktive Tab geändert haben.
     /// </summary>
     public partial class TabStrip : UserControl
     {
@@ -66,7 +66,8 @@ namespace Aitri.Views
         {
             var sig = new StringBuilder();
             sig.Append(side.ActiveIndex).Append('|');
-            foreach (PanelTab t in side.Tabs) sig.Append(t.Path).Append('\n');
+            // ein Listen-Tab zeigt seinen Titel („Suche: …“), der sich ändern kann, ohne dass sich der Pfad ändert
+            foreach (PanelTab t in side.Tabs) sig.Append(t.Path).Append('|').Append(t.List?.Title).Append('\n');
             string s = sig.ToString();
             if (s != _signature)
             {
@@ -84,16 +85,18 @@ namespace Aitri.Views
             _items.Clear();
             for (int i = 0; i < side.Tabs.Count; i++)
             {
-                string path = side.Tabs[i].Path;
+                PanelTab tab = side.Tabs[i];
+                string path = tab.Path;
                 var content = new StackPanel { Orientation = Orientation.Horizontal };
-                content.Children.Add(new TextBlock { Text = Title(path), VerticalAlignment = VerticalAlignment.Center });
+                content.Children.Add(new TextBlock { Text = tab.List?.Title ?? Title(path), VerticalAlignment = VerticalAlignment.Center });
                 var item = new Border { Child = content, Tag = i };
                 // × nur, wenn es etwas zu schließen gibt: der letzte Tab bleibt immer
                 if (side.Tabs.Count > 1) content.Children.Add(NewCloseButton(item));
                 item.Classes.Add(TabClass);
                 item.Classes.Set(ActiveClass, i == side.ActiveIndex);
                 item.Classes.Set(PanelActiveClass, _panelActive);
-                ToolTip.SetTip(item, path);
+                // Hinweis: der Ordner bzw. der Ausgangsordner der Liste (ohne einen – mehrere Orte – ihr Titel)
+                ToolTip.SetTip(item, tab.List is { } list ? list.BaseDir ?? list.Title : path);
                 item.PointerPressed += OnTabPressed;
                 item.PointerReleased += OnTabReleased;
                 ItemsHost.Children.Insert(i, item);

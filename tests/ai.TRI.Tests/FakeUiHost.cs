@@ -35,7 +35,7 @@ namespace Aitri.Tests
         public Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check) { Calls.Add(nameof(ConfirmUndoAsync)); return Task.FromResult(false); }
         public Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent) => None<UndoAction>(nameof(PickUndoAsync));
         public Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items) => None<IReadOnlyList<RenameRow>>(nameof(AskMultiRenameAsync));
-        public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
+        public Task BeginInlineRenameAsync(string path) => Done(nameof(BeginInlineRenameAsync));
         public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index) => Done(nameof(OpenViewerAsync));
         public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault) { Calls.Add(nameof(ConfirmAsync)); return Task.FromResult(false); }
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)

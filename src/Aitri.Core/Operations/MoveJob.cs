@@ -49,6 +49,14 @@ namespace Aitri
         /// </summary>
         public IReadOnlyList<(string From, string To)> MovedFiles => Volatile.Read(ref _moved);
 
+        IReadOnlyList<PathChange> _changes = [];
+
+        /// <summary>
+        /// Nach dem Lauf: <see cref="MovedFiles"/> und die obersten ganz verschobenen Ordner (über Laufwerke: Quellordner danach entfernt) –
+        /// ein Listen-Tab gibt allem darunter den neuen Ort.
+        /// </summary>
+        public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
+
         protected internal override async Task RunAsync(JobContext ctx)
         {
             IFileSystem fs = _platform.Fs;
@@ -71,7 +79,9 @@ namespace Aitri
             {
                 // auch nach Abbruch oder Fehler: was bis dahin verschoben ist
                 mover.Record();
-                Volatile.Write(ref _moved, mover.Moved());
+                IReadOnlyList<(string From, string To)> moved = mover.Moved();
+                Volatile.Write(ref _moved, moved);
+                Volatile.Write(ref _changes, mover.MovedFolders().Concat(moved.Select(m => new PathChange(m.From, m.To))).ToList());
                 undo.Commit(this, Request.TargetDir);
             }
         }
@@ -117,6 +127,14 @@ namespace Aitri
                 }
                 list.AddRange(_renamed);
                 return list;
+            }
+
+            /// <summary>Über Laufwerke: die obersten Ordner, deren Inhalt ganz am Ziel ist (Quellordner danach entfernt), Quelle → Ziel.</summary>
+            public IEnumerable<PathChange> MovedFolders()
+            {
+                if (_plan == null) yield break;
+                foreach (PlanItem it in _plan.Topmost(x => x.Entry.IsDir && x.TargetPath != null && _emptied.Contains(x)))
+                    yield return new PathChange(it.SourcePath, it.TargetPath);
             }
 
             public async Task RunAsync(IReadOnlyList<string> sources)

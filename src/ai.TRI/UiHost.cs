@@ -66,7 +66,9 @@ namespace Aitri
 
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
-        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Mit eingerichteter KI auch
+        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem; in einer Liste (Einträge aus
+        /// vielen Ordnern) sind es ihre vollen Pfade: was dort nicht steht, fällt erst beim Umbenennen auf (Rückfrage, nichts wird
+        /// überschrieben). Mit eingerichteter KI auch
         /// Muster aus Sprache im Suchfeld, Umbenennen nach Beispiel und Namen aus dem Inhalt (Dokumentleser, naming.json – gelesen und
         /// gespeichert im Hintergrund, Speichern der Reihe nach über <see cref="SettingsSaver"/>; gelesen wird erst, wenn ein angestoßenes
         /// Speichern – etwa der eben übernommene Absender des vorigen Dialogs – geschrieben ist, damit nie ein älterer Stand zurückkommt).
@@ -76,10 +78,14 @@ namespace Aitri
         {
             if (items.Count == 0) return null;
             IFileSystem fs = _rt.Platform.Fs;
+            PanelTab tab = _rt.Ws.Active.Active;
             string dir = FsPath.Normalize(FsPath.Parent(items[0].Path) ?? items[0].Path);
-            var names = new HashSet<string>(_rt.Ws.Active.Active.View.AllNames(), fs.NameComparer);
+            // Ordnermodus: die Namen des Ordners; Listenmodus: die vollen Pfade der Liste (DirectoryView.AllNames)
+            var names = new HashSet<string>(tab.View.AllNames(), fs.NameComparer);
+            bool list = tab.IsList;
             bool Exists(string target)
-                => FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
+                => list ? names.Contains(FsPath.Normalize(target))
+                    : FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
             ContentNaming? content = null;
             if (_rt.Services.Documents is { } documents)
             {
@@ -99,24 +105,27 @@ namespace Aitri
         }
 
         /// <summary>
-        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/>
-        /// auf dem Thread-Pool (aufgezeichnet im Rückgängig-Journal); danach wird der Ordner neu gelesen und der Cursor auf den neuen Namen
-        /// gesetzt (wenn das Panel noch dort steht). Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).
+        /// F2: Umbenennen in der Liste – der Eintrag <paramref name="path"/> (Cursorzeile; in einem Listen-Tab in seinem eigenen Ordner).
+        /// Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> auf dem Thread-Pool
+        /// (aufgezeichnet im Rückgängig-Journal) und an <see cref="AppServices.Changes"/> gemeldet (Listen-Tabs führen den Eintrag nach, der
+        /// Cursor bleibt darauf); ein Ordner-Tab wird neu gelesen und der Cursor auf den neuen Namen gesetzt (wenn das Panel noch dort steht).
+        /// Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).
         /// </summary>
-        public async Task BeginInlineRenameAsync()
+        public async Task BeginInlineRenameAsync(string path)
         {
             PanelTab tab = _rt.Ws.Active.Active;
             if (tab.View.Current is not { IsParent: false } item) return;
             IFileSystem fs = _rt.Platform.Fs;
             UndoJournal? undo = _rt.Services.Undo;
-            string dir = tab.Path, path = FsPath.Combine(dir, item.Entry.Name);
+            string dir = FsPath.Parent(path) ?? tab.Path, folder = tab.Path;
             string? undoFailed = null;
-            var editor = new Controls.InlineRename(item.Entry.Name, item.Entry.IsDir, fs.ValidateName,
+            var editor = new Controls.InlineRename(FsPath.Name(path), item.Entry.IsDir, fs.ValidateName,
                 name => Task.Run(() => FileOps.Rename(fs, path, name, undo, m => undoFailed = m)));
             _window.AnchorToCursor(editor);
             if (await _window.ShowOverlayAsync(editor) is not string newName) return;
             if (undoFailed != null) Notify(undoFailed, error: true);
-            if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
+            _rt.Services.Changes.Report([new PathChange(path, FsPath.Combine(dir, newName))]);
+            if (tab.IsList || !fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(folder))) return;
             await tab.RefreshAsync();
             tab.View.TrySelect(newName);
         }

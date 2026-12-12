@@ -35,7 +35,7 @@ namespace Aitri
         readonly UiHost? _ui;
         readonly KeyRouter? _router;
         readonly HashSet<PanelTab> _watched = new();
-        readonly FileColumns? _columns;
+        readonly FileColumns? _columns, _listColumns;
         readonly DispatcherTimer _messageTimer = new();
         // beim Anlegen (UI-Thread) festgehalten: Symbole und Aufträge melden sich aus dem Hintergrund (siehe Startup)
         readonly Dispatcher _uiDispatcher = Dispatcher.UIThread;
@@ -69,13 +69,14 @@ namespace Aitri
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
             InitBars(rt, _router);
             InitTitleBar(_router);
-            // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
+            // Spaltenbreiten der Sitzung (beide Panels und Ordner- wie Listen-Tabs teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
+            _listColumns = new FileColumns(rt.Services.Settings.ListColumns, rt.Session.ColumnWidths, list: true);
             var icons = new IconCache(rt.Platform.Shell, a => _uiDispatcher.Post(a, DispatcherPriority.Background));
             var dragDrop = new DragDropHandler(rt, _ui);
             foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
             {
-                panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, icons);
+                panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, _listColumns, icons);
                 panel.RefreshKey = () => KeyDisplay.First(Keys, RefreshCommand);
                 panel.Activated += () => OnPanelFocused(side);
                 panel.ItemActivated += () => _router.Execute(OpenCommand);
@@ -322,7 +323,7 @@ namespace Aitri
             quick.SetQuick(ws.QuickView);
             if (!ws.QuickView) return;
             PanelTab tab = ws.Active.Active;
-            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? FsPath.Combine(tab.Path, cur.Entry.Name) : null,
+            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null,   // in einer Liste: Ordner des Eintrags
                 tab.View.Current is { IsParent: false, Entry.IsDir: true });
         }
 
@@ -363,6 +364,7 @@ namespace Aitri
         {
             if (_rt == null) return;
             _columns?.SetVisible(_rt.Services.Settings.Columns);
+            _listColumns?.SetVisible(_rt.Services.Settings.ListColumns);
             LeftPanel.ApplySettings(_rt.Services.Settings);
             RightPanel.ApplySettings(_rt.Services.Settings);
             FKeys.Rebuild();

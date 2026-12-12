@@ -18,5 +18,7 @@
     <Compile Include="..\Aitri.Core.Tests\FakeKiProvider.cs" Link="FakeKiProvider.cs" />
     <!-- Ausführung eines Jobs für Tests (arbeitet nichts ab), gemeinsam mit den Kerntests -->
     <Compile Include="..\Aitri.Core.Tests\FakeJobRunner.cs" Link="FakeJobRunner.cs" />
+    <!-- Listenquelle für Listen-Tabs (Suchergebnis, flache Ansicht), gemeinsam mit den Kerntests -->
+    <Compile Include="..\Aitri.Core.Tests\TestListSource.cs" Link="TestListSource.cs" />
   </ItemGroup>
 </Project>

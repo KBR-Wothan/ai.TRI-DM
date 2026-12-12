@@ -1513,3 +1513,18 @@
 1905	Reading it needs too much memory (over {0}).
 1906	Reading it takes too long (over {0} s).
 1907	The document is password-protected.
+1908	Match
+1909	A list is not a target – open a folder there first.
+1910	Cancelled – list incomplete
+1911	The other panel shows a list – open a folder there first.
+1912	Go to entry's folder
+1913	The flat view has no target folder – press {0} to go to the entry's folder.
+1914	Search results have no target folder – press {0} to go to the entry's folder.
+1915	A list has no Forward – Back returns to its folder.
+1916	folder open location containing enclosing reveal
+1917	Every entry here is already in its folder – “Go to entry's folder” is available in search results and the flat view.
+1918	The list is incomplete – not all entries were read. Continue with the shown entries only?
+1919	The list is empty.
+1920	_Folder
+1921	Ma_tch
+1922	Page {0}: 

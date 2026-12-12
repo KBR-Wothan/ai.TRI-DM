@@ -43,6 +43,7 @@ nav.openInLeft      Ctrl+Left
 nav.openInRight     Ctrl+Right
 nav.editPath        Ctrl+L
 nav.copyPath        Ctrl+Shift+C
+nav.gotoFolder      Shift+Enter
 panel.switch        Tab
 panel.swap          Ctrl+U
 tab.new             Ctrl+T
@@ -85,6 +86,7 @@ app.contextMenu     Apps, Shift+F10
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
         // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren. Strg+←/→ (Mission Control) und Cmd+H/M (System) sind gemieden.
+        // „Gehe zu Ordner des Eintrags“: Umschalt+Enter wie unter Windows, dazu Cmd+Umschalt+↑ (der umschließende Ordner, wie Cmd+↑ im Finder).
         const string MacTable = @"
 nav.open            Meta+Down, Meta+O
 nav.parent          Meta+Up, Back
@@ -109,6 +111,7 @@ nav.openInLeft      Meta+Left
 nav.openInRight     Meta+Right
 nav.editPath        Meta+L
 nav.copyPath        Meta+Alt+C
+nav.gotoFolder      Shift+Enter, Meta+Shift+Up
 panel.switch        Tab
 panel.swap          Meta+U
 tab.new             Meta+T

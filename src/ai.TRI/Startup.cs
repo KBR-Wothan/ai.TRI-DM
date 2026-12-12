@@ -178,7 +178,7 @@ namespace Aitri
             {
                 DirectoryView v = side.Tabs[i].View;
                 TabState st = states[i];
-                if (Enum.IsDefined(st.Sort))
+                if (Enum.IsDefined(st.Sort) && st.Sort != SortKey.Folder)   // nach Ordner sortieren nur Listen (die nicht gespeichert werden)
                 {
                     if (v.Sort != st.Sort) v.SetSort(st.Sort);
                     if (v.Descending != st.Descending) v.SetSort(st.Sort);   // gleicher Schlüssel kehrt die Richtung um
@@ -273,6 +273,7 @@ namespace Aitri
             s.Language ??= d.Language;
             s.FontFamily ??= d.FontFamily;
             s.Columns ??= d.Columns;
+            s.ListColumns ??= d.ListColumns;
             s.Copy ??= d.Copy;
             s.Tools ??= d.Tools;
             s.Tools.Repair();

@@ -1858,3 +1858,18 @@
 1905	Das Lesen braucht zu viel Speicher (über {0}).
 1906	Das Lesen dauert zu lange (über {0} s).
 1907	Das Dokument ist kennwortgeschützt.
+1908	Fundstelle
+1909	Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen.
+1910	Abgebrochen – Liste unvollständig
+1911	Das andere Panel zeigt eine Liste – dort zuerst einen Ordner öffnen.
+1912	Gehe zu Ordner des Eintrags
+1913	In der flachen Ansicht gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.
+1914	Im Suchergebnis gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.
+1915	In einer Liste gibt es kein Vor – Zurück führt in ihren Ordner.
+1916	ordner öffnen fundort speicherort enthaltender
+1917	Hier steht jeder Eintrag schon in seinem Ordner – „Gehe zu Ordner des Eintrags“ gibt es im Suchergebnis und in der flachen Ansicht.
+1918	Die Liste ist unvollständig – nicht alle Einträge wurden eingelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?
+1919	Die Liste ist leer.
+1920	_Ordner
+1921	_Fundstelle
+1922	Seite {0}: 
