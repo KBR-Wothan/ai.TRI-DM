@@ -36,7 +36,7 @@ Ergebnis: `CSS ArchiveManager.exe` (eine Datei) im Projektordner.
 
 ## Sichern
 
-Der Bereich **Sichern** (Umschaltung `Prüfen | Sichern` oben im Hauptfenster) kopiert Quellordner mit Hilfe von [rclone](https://rclone.org) in ein oder mehrere Ziele. rclone wird von `build.cmd` (bzw. `tools\get-tools.ps1`) geladen, per Prüfsumme geprüft und als `tools\rclone.exe` neben die exe gelegt; es ist nicht Teil des Repositorys. Alles lässt sich über die Oberfläche bedienen, die Kommandozeile (siehe unten) ist ein zweiter Weg zu denselben Aufträgen.
+Der Bereich **Sichern** (Umschaltung `Prüfen | Sichern` oben im Hauptfenster) kopiert Quellordner mit Hilfe von [rclone](https://rclone.org) in ein oder mehrere Ziele. rclone und [restic](https://restic.net) (für die verschlüsselte Ablage, BSD-2-Lizenz) werden von `build.cmd` (bzw. `tools\get-tools.ps1`) geladen, per Prüfsumme geprüft und als `tools\rclone.exe` und `tools\restic.exe` neben die exe gelegt; sie sind nicht Teil des Repositorys. Alles lässt sich über die Oberfläche bedienen, die Kommandozeile (siehe unten) ist ein zweiter Weg zu denselben Aufträgen.
 
 **Bedienung**
 

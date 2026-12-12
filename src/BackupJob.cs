@@ -104,6 +104,8 @@ namespace ToxArchiv
     {
         public static string DataDirOverride;
         public static string RcloneOverride;
+        public static string ResticOverride;
+        public static string ResticCacheOverride;
 
         public static string DataDir
         {
@@ -124,6 +126,25 @@ namespace ToxArchiv
                 if (!string.IsNullOrEmpty(RcloneOverride)) return RcloneOverride;
                 // Ordner der exe (auch bei der veröffentlichten Einzeldatei), ohne Bezug zur Oberfläche
                 return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "rclone.exe");
+            }
+        }
+
+        public static string Restic
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticOverride)) return ResticOverride;
+                return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "restic.exe");
+            }
+        }
+
+        /// <summary>Zwischenspeicher von restic: lokal, nicht im wandernden Profil (Roaming).</summary>
+        public static string ResticCache
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticCacheOverride)) return ResticCacheOverride;
+                return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CSS ArchiveManager", "restic-cache");
             }
         }
 
