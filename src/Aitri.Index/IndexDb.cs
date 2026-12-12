@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.IO;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 
@@ -20,7 +22,11 @@ internal static class IndexDb
         }
     }
 
-    /// <summary>Öffnet die Datenbank. Der Schreiber legt sie an und stellt WAL ein; der Leser öffnet nur lesend.</summary>
+    /// <summary>
+    /// Öffnet die Datenbank. Der Schreiber legt sie an und stellt WAL ein; der Leser öffnet nur lesend. Lässt sich WAL nicht einstellen
+    /// (z. B. auf einem Laufwerk ohne gemeinsamen Speicher), gibt es eine <see cref="IOException"/> – nie still eine andere Betriebsart, denn
+    /// ohne WAL könnten Leser und Schreiber nicht gleichzeitig arbeiten.
+    /// </summary>
     public static SqliteConnection Open(string file, bool readOnly)
     {
         EnsureInit();
@@ -38,7 +44,15 @@ internal static class IndexDb
             Exec(c, @"PRAGMA foreign_keys=ON");
             if (!readOnly)
             {
-                Exec(c, @"PRAGMA journal_mode=WAL");
+                string mode;
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = @"PRAGMA journal_mode=WAL";
+                    mode = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
+                }
+                if (!string.Equals(mode, @"wal", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(L.F("Der Suchindex lässt sich in {0} nicht anlegen: Das Laufwerk erlaubt den nötigen Schreibmodus (WAL) nicht (gemeldet: {1}).",
+                        file, mode));
                 // WAL und ein jederzeit neu aufbaubarer Index: NORMAL ist sicher genug und deutlich schneller
                 Exec(c, @"PRAGMA synchronous=NORMAL");
             }

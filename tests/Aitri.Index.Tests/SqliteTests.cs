@@ -81,9 +81,22 @@ INSERT INTO t(x) VALUES ('Kündigungsfrist drei Monate');";
             using var r = IndexDb.Open(file, readOnly: true);
             using var cmd = r.CreateCommand();
             cmd.CommandText = @"INSERT INTO t(x) VALUES ('neu')";
-            Assert.Throws<SqliteException>((Action)(() => cmd.ExecuteNonQuery()));
+            SqliteException e = Assert.Throws<SqliteException>((Action)(() => cmd.ExecuteNonQuery()));
+            Assert.Equal(8, e.SqliteErrorCode);   // SQLITE_READONLY: am Nur-Lesen gescheitert, nicht an etwas anderem
         }
         finally { Cleanup(file); }
+    }
+
+    /// <summary>
+    /// Lässt sich WAL nicht einstellen (z. B. auf einem Laufwerk ohne gemeinsamen Speicher), meldet der Schreiber das deutlich, statt still in
+    /// einer anderen Betriebsart weiterzumachen. Nachgestellt mit einer Datenbank im Speicher: dort bleibt die Betriebsart „memory“.
+    /// </summary>
+    [Fact]
+    public void Writer_WalNotPossible_Throws()
+    {
+        IOException e = Assert.Throws<IOException>(() => IndexDb.Open(@":memory:", readOnly: false).Dispose());
+        Assert.Contains("WAL", e.Message);
+        Assert.Contains("memory", e.Message);
     }
 }
 
