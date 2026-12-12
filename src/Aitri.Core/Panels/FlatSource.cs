@@ -11,7 +11,8 @@ namespace Aitri
     /// erscheinen nicht, die Spalte „Ordner“ steht relativ zu <c>root</c> (<see cref="ListEntry.RelDir"/>). Durchlauf über
     /// <see cref="TreeWalker"/> mit <c>rules</c> (Links und Junctions nie verfolgt, versteckte und Systemordner nach Einstellung), im
     /// Hintergrund; Blöcke zu höchstens <see cref="ChunkSize"/> Einträgen, und spätestens alle <see cref="FlushInterval"/> erscheint, was
-    /// gefunden ist – auch wenn das Lesen eines Ordners gerade stockt. Abbruch (Esc): die Teilliste bleibt (<see cref="PanelTab"/>).
+    /// gefunden ist – auch wenn das Lesen eines Ordners gerade stockt. Abbruch (Esc): die Teilliste bleibt (<see cref="PanelTab"/>), samt allem,
+    /// was bis dahin gefunden war (der Rest des Puffers wird vor dem Ende noch geliefert).
     /// <para>
     /// Ein Unterordner, der sich nicht lesen lässt, wird nicht still übergangen: der Durchlauf geht weiter, am Ende meldet die Quelle die Liste
     /// als unvollständig (<see cref="IListSink.Incomplete"/>, mit dem Ordner bzw. der Zahl der Ordner). Ist schon <c>root</c> nicht lesbar,
@@ -84,6 +85,7 @@ namespace Aitri
                 }
             }, null, FlushInterval, FlushInterval))
             {
+                bool deliver = false;   // fertig oder abgebrochen: der Rest im Puffer erscheint noch (nicht bei einem Programmfehler)
                 try
                 {
                     string? lastDir = null, rel = null;
@@ -102,16 +104,25 @@ namespace Aitri
                             if (buffer.Count >= ChunkSize) Flush();
                         }
                     }
-                    ct.ThrowIfCancellationRequested();
-                    lock (gate) Flush();
+                    deliver = true;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    deliver = true;   // Abbruch (Esc): Gefundenes bleibt – auch, was noch auf den nächsten Block wartet
+                    throw;
                 }
                 finally
                 {
-                    // ein Zeitgeber, der gerade noch läuft, liefert danach nichts mehr
-                    lock (gate) open = false;
+                    // danach liefert auch ein Zeitgeber, der gerade noch läuft, nichts mehr
+                    lock (gate)
+                    {
+                        if (deliver) Flush();
+                        open = false;
+                    }
                 }
             }
 
+            ct.ThrowIfCancellationRequested();
             if (rootError != null) ExceptionDispatchInfo.Throw(rootError);
             if (unreadable.Count == 1)
                 sink.Incomplete(L.F("Nicht lesbar: {0} – Liste unvollständig", FsPath.RelativeTo(_root, unreadable[0], _fs.NameComparer) ?? unreadable[0]));

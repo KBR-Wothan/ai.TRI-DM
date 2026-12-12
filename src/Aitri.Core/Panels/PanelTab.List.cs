@@ -155,7 +155,9 @@ namespace Aitri
         /// </summary>
         async Task RunList(int gen, CancellationTokenSource cts, ListSource source, bool rerun)
         {
-            bool Stale() => gen != _gen || cts.IsCancellationRequested;
+            // verfallen nur, wenn ein neuerer Lauf, ein Ordner oder das Schließen übernommen hat; nach Esc (nur abgebrochen) gehört, was die
+            // Quelle bis zu ihrem Ende noch liefert (z. B. den Rest ihres Puffers), zur Teilliste – „Gefundenes bleibt“
+            bool Stale() => gen != _gen;
             string? baseDir = source.BaseDir;
             List<ListEntry>? collected = rerun ? new List<ListEntry>() : null;
             string? autoCursor = null;   // Pfad, auf den wir den Cursor selbst gesetzt haben (solange der Nutzer ihn nicht bewegt)
