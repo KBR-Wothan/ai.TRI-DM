@@ -41,6 +41,20 @@ namespace Aitri
             return null;
         }
 
+        /// <summary>
+        /// Die Nummern der Quellen, die schon in ihrem Zielordner liegen: ihr Ordner ist ihr Ziel (<see cref="CopyRequest.TargetFor"/>),
+        /// verglichen nach <paramref name="cmp"/>. Aus einem Listen-Tab haben sie nichts zu tun (Konzept 9, S4-R14): Verschieben ließe sie
+        /// liegen, Kopieren legte nur ein „Name (2)“ an. Passt die Zahl der Unterordner nicht, keine (das meldet <see cref="Validate(CopyRequest, IFileSystem)"/>).
+        /// </summary>
+        public static IReadOnlyList<int> AlreadyInTarget(CopyRequest r, StringComparer cmp)
+        {
+            var list = new List<int>();
+            if (r.TargetSubdirs != null && r.TargetSubdirs.Count != r.Sources.Count) return list;
+            for (int i = 0; i < r.Sources.Count; i++)
+                if (FsPath.Parent(r.Sources[i]) is { } dir && cmp.Equals(FsPath.Normalize(dir), FsPath.Normalize(r.TargetFor(i)))) list.Add(i);
+            return list;
+        }
+
         /// <summary>Eine Quelle gegen ihren Zielordner: vollständiger Pfad, kein Laufwerk, nicht in sich selbst, beim Verschieben nicht derselbe Ordner.</summary>
         static string? CheckSource(string s, string targetDir, StringComparer cmp, bool move)
         {

@@ -1891,3 +1891,10 @@
 1938	Der Unterordner „{0}“ ist ungültig: {1}
 1939	Ordnerstruktur _beibehalten
 1940	Jede Datei kommt mit ihrem Ordner relativ zum Ausgangsordner der Liste an; fehlende Ordner werden angelegt.
+1941	aus {0} und Unterordnern
+1942	aus {0} Ordnern
+1943	Die Liste stammt aus mehreren Orten – bitte einen vollständigen Zielordner angeben.
+1944	Quelle und Ziel sind derselbe Ordner: {0}
+1945	Quelle und Ziel sind derselbe Ordner: {0} und {1} weitere
+1946	1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen.
+1947	{0} Einträge lagen schon in ihrem Zielordner und wurden ausgelassen.

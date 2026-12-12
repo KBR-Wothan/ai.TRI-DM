@@ -246,3 +246,7 @@ Die Vergleichslogik (Durchlauf, Zustände, Verschobene erkennen, Angleich-Plan) 
 - Vergleichskern ohne Oberfläche, Grundlage für das MCP-Werkzeug; Stand 7 behält `TargetCompare` (Hauptkonzept 5.9), teilt höchstens die Ansicht.
 - Index schreibt nur ein Hauptfenster (Sperre), weitere lesen; Infobereich-Prozess pflegt ihn nicht.
 - Leistungsziele 5.8.
+
+### Festlegungen während der Umsetzung (Stand 4)
+- **Schon am Ziel (S4-R14):** Beim Kopieren/Verschieben aus einem Listen-Tab entfallen Einträge, die schon in ihrem Zielordner liegen – Verschieben hat nichts zu tun, Kopieren legt kein „Name (2)“ an; die übrigen laufen, eine Meldung nennt die Zahl der ausgelassenen. Liegen alle schon dort: „Quelle und Ziel sind derselbe Ordner“ mit dem ersten Eintrag (und der Zahl der übrigen). Ordner-Tabs unverändert.
+- **Angelegte Ordner beim Verschieben (S4-R13):** Mit „Ordnerstruktur beibehalten“ gehören die angelegten Ordner nur zur Rückgängig-Aktion, wenn das Ziel einen Papierkorb hat; sonst wäre die ganze Aktion nicht rücknehmbar (alles oder nichts), die leeren Ordner bleiben dann nach der Rücknahme stehen. Flaches Verschieben zeichnet einen neu angelegten Zielordner weiterhin nicht auf – der Unterschied ist gewollt.
