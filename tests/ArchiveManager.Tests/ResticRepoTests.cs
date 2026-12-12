@@ -29,7 +29,6 @@ namespace ToxArchiv.Tests
 
         public void Dispose()
         {
-            ResticRepo.OwnHost = null;
             ResticRepo.Created = null;
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
@@ -236,17 +235,17 @@ namespace ToxArchiv.Tests
         // ---------- Sperren ----------
 
         // Startet einen langsamen Lauf (Begrenzung) und wartet auf seine Sperre
-        string StartBackupHoldingLock(BackupTarget t, out Task<ResticResult> run, out Progress p)
+        string StartBackupHoldingLock(BackupTarget t, out Task<ResticResult> run, out Progress p, int megabytes = 20, string limitKiB = "50")
         {
             string big = Path.Combine(dir.Path, "q", "gross.bin");
             Directory.CreateDirectory(Path.GetDirectoryName(big));
             var buf = new byte[1024 * 1024];
             new Random(11).NextBytes(buf);
-            using (var fs = File.Create(big)) for (int i = 0; i < 20; i++) fs.Write(buf, 0, buf.Length);
+            using (var fs = File.Create(big)) for (int i = 0; i < megabytes; i++) fs.Write(buf, 0, buf.Length);
             string locks = Path.Combine(t.Path, "locks");
             var prog = new Progress();
             p = prog;
-            run = Task.Run(() => Restic.For(t, Pw).Run(new[] { "backup", "--files-from-raw", WriteList(big), "--limit-upload", "50" }, prog));
+            run = Task.Run(() => Restic.For(t, Pw).Run(new[] { "backup", "--files-from-raw", WriteList(big), "--limit-upload", limitKiB }, prog));
             Assert.True(ResticProbeTests.Wait(() => Directory.Exists(locks) && Directory.GetFiles(locks).Length == 1, 30000), "Sperre wurde nicht angelegt");
             return locks;
         }
@@ -260,7 +259,7 @@ namespace ToxArchiv.Tests
             Assert.Single(Directory.GetFiles(locks));
         }
 
-        static void Stop(Task<ResticResult> run) { run.Wait(30000); }
+        static ResticResult Finish(Task<ResticResult> run) { Assert.True(run.Wait(120000)); return run.Result; }
 
         string KillBackupHoldingLock(BackupTarget t)
         {
@@ -285,27 +284,6 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
-        public void Unlock_OwnHostFreshLock_RemovedWithRemoveAll()
-        {
-            // Vertrag: Wer Unlock aufruft, hält die Sperre des Programms; eine frische Sperre dieses Rechners stammt dann nicht von
-            // einem laufenden Lauf von uns und wird ohne Wartezeit entfernt (das gewöhnliche unlock ließe die eines lebenden
-            // Prozesses liegen). Hier hält ein Lauf sie noch; er wird danach beendet.
-            var t = Local();
-            ResticRepo.Init(t, Pw, new Progress());
-            string locks = StartBackupHoldingLock(t, out var run, out var p);
-            try
-            {
-                ResticRepo.Unlock(t, Pw, new Progress());
-                Assert.Empty(Directory.GetFiles(locks));
-            }
-            finally
-            {
-                p.Cancel = true;
-                Stop(run);
-            }
-        }
-
-        [Fact]
         public void Unlock_NoLocks_NothingHappens()
         {
             var t = Local();
@@ -316,27 +294,17 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
-        public void Unlock_ForeignHostLock_Kept()
+        public void Unlock_LiveLock_Kept()
         {
             var t = Local();
             ResticRepo.Init(t, Pw, new Progress());
-            // Ein Lauf hält gerade seine Sperre. Für dieses Programm gilt ein anderer Rechnername als der, den restic in die
-            // Sperre geschrieben hat: sie gehört dann einem fremden Rechner. Nur das gewöhnliche unlock läuft, und das lässt
-            // die Sperre eines lebenden, frischen Laufs liegen ("--remove-all" hätte sie gelöscht).
-            string locks = StartBackupHoldingLock(t, out var run, out var p);
-            try
-            {
-                ResticRepo.OwnHost = "ein-anderer-rechner";
-                ResticRepo.Unlock(t, Pw, new Progress());
-                Assert.Single(Directory.GetFiles(locks));
-            }
-            finally
-            {
-                p.Cancel = true;
-                Stop(run);
-            }
+            // Ein Lauf arbeitet und hält seine Sperre: das gewöhnliche unlock lässt sie liegen, der Lauf endet danach normal
+            string locks = StartBackupHoldingLock(t, out var run, out _, 2, "100");
+            ResticRepo.Unlock(t, Pw, new Progress());
+            Assert.Single(Directory.GetFiles(locks));
+            Assert.Equal(0, Finish(run).ExitCode);
+            Assert.Empty(Directory.GetFiles(locks));
         }
-
         // ---------- Bindung ----------
 
         [Fact]

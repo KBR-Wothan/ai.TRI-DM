@@ -2041,10 +2041,6 @@
 2191	keyId
 2192	list
 2193	current
-2194	locks
 2195	unlock
-2196	--remove-all
-2197	lock
-2198	hostname
 2199	repo.txt
 2200	restic meldet einen Fehler ({0}): {1}

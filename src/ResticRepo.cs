@@ -42,9 +42,6 @@ namespace ToxArchiv
     /// </summary>
     public static class ResticRepo
     {
-        /// <summary>Nur für Tests: der Rechnername, den <see cref="Unlock"/> als „dieser Rechner“ ansieht (sonst der des Systems).</summary>
-        internal static string OwnHost;
-
         /// <summary>Nur für Tests: wird mit jedem erzeugten Restic-Aufrufer aufgerufen (um CallLog und Ergebnisse zu prüfen).</summary>
         internal static Action<Restic> Created;
 
@@ -233,52 +230,13 @@ namespace ToxArchiv
 
         // ---------- Sperren ----------
 
-        /// <summary>Räumt Sperren ab, die ein hart beendeter Lauf zurückgelassen hat. Der Aufrufer hält die Sperre des Programms
-        /// (RunLock): Es läuft kein restic von uns. restic selbst räumt unter Windows eine solche Sperre erst nach 30 Minuten ab
-        /// (Abweichung 1 im Plan). Darum: Gibt es keine Sperre, geschieht nichts. Tragen alle den Rechnernamen dieses Rechners,
-        /// stammen sie von uns und werden mit "unlock --remove-all" entfernt. Gehört auch nur eine zu einem anderen Rechner (oder
-        /// ist sie nicht lesbar), läuft nur das gewöhnliche "unlock" (entfernt nur wirklich veraltete) und der Rest bleibt.</summary>
+        /// <summary>Räumt Sperren ab, die ein hart beendeter Lauf zurückgelassen hat: das gewöhnliche "restic unlock", sonst nichts
+        /// (nie "--remove-all": es löschte auch die Sperre eines lebenden restic, z. B. einer von Hand gestarteten Wiederherstellung).
+        /// Es entfernt die Sperre eines nicht mehr vorhandenen Prozesses sofort und lässt die eines lebenden Laufs liegen. Bleibt
+        /// eine Sperre, arbeitet ein anderes restic am Repository; der Lauf meldet dann "gesperrt" (ResticProblem.Locked).</summary>
         public static void Unlock(BackupTarget t, string password, Progress p)
         {
-            var ids = new List<string>();
-            var list = Call(t, password, p, null, "list", "locks");
-            foreach (string line in list.StdOut.Split('\n'))
-            {
-                string id = line.Trim();
-                if (id.Length > 0) ids.Add(id);
-            }
-            if (ids.Count == 0) return;
-
-            bool allOwn = true;
-            foreach (string id in ids)
-            {
-                string host = LockHost(t, password, p, id);
-                if (host == null || !IsOwnHost(host)) { allOwn = false; break; }
-            }
-            Call(t, password, p, null, allOwn ? new[] { "unlock", "--remove-all" } : new[] { "unlock" });
-        }
-
-        // Rechnername aus "cat lock <Kennung>"; null, wenn die Sperre nicht (mehr) lesbar ist
-        static string LockHost(BackupTarget t, string password, Progress p, string id)
-        {
-            var r = New(t, password).Run(new[] { "cat", "lock", id }, p);
-            if (r.ExitCode != 0) return null;
-            try
-            {
-                using (var doc = JsonDocument.Parse(r.StdOut))
-                    return doc.RootElement.TryGetProperty("hostname", out var h) && h.ValueKind == JsonValueKind.String ? h.GetString() : null;
-            }
-            catch (JsonException) { return null; }
-        }
-
-        // restic schreibt den Rechnernamen des Betriebssystems, nicht unbedingt in der Schreibweise von Environment.MachineName
-        static bool IsOwnHost(string host)
-        {
-            string own = OwnHost;
-            if (!string.IsNullOrEmpty(own)) return string.Equals(host, own, StringComparison.OrdinalIgnoreCase);
-            if (string.Equals(host, Environment.MachineName, StringComparison.OrdinalIgnoreCase)) return true;
-            try { return string.Equals(host, System.Net.Dns.GetHostName(), StringComparison.OrdinalIgnoreCase); }
-            catch (Exception) { return false; }
+            Call(t, password, p, null, "unlock");
         }
 
         // ---------- Bindung des Ziels an sein Repository ----------
