@@ -189,6 +189,30 @@ public sealed class IndexStoreTests : IDisposable
         AssertFtsConsistent();
     }
 
+    /// <summary>M1 (Suche): Text mehrerer Dateien in einer Abfrage – wie einzeln gefragt; ohne Text, unbekannt: fehlt; leerer Text: keine Seite.</summary>
+    [Fact]
+    public void Store_PageTexts_Batch_SameAsSingle()
+    {
+        using IndexStore s = Writer();
+        s.AddRoot(_root, []);
+        string a = P("a.pdf"), b = P("b.pdf"), scan = P("Scan.pdf"), leer = P("Leer.pdf");
+        Doc(s, a, "eins", "zwei");
+        Doc(s, b, "drei");
+        s.UpsertMeta(scan, F("Scan.pdf"));
+        s.SetText(scan, new IndexText([], true, false, TextState.NoTextLayer, "keine Textebene"), null, false, F("Scan.pdf"));
+        s.UpsertMeta(leer, F("Leer.pdf"));
+        s.SetText(leer, new IndexText([], true, false, TextState.Indexed, null), null, false, F("Leer.pdf"));
+
+        IReadOnlyDictionary<long, IReadOnlyList<string>> texts = s.PageTexts([IdOf(s, a), IdOf(s, b), IdOf(s, scan), IdOf(s, leer), 999_999], Ct);
+        Assert.Equal(new[] { IdOf(s, a), IdOf(s, b), IdOf(s, leer) }.Order(), texts.Keys.Order());
+        Assert.Equal(s.PageTexts(a), texts[IdOf(s, a)]);
+        Assert.Equal(new[] { "drei" }, texts[IdOf(s, b)]);
+        Assert.Empty(texts[IdOf(s, leer)]);
+        Assert.Empty(s.PageTexts([], Ct));
+        var many = Enumerable.Range(0, 1500).Select(i => (long)i + 1_000_000).Append(IdOf(s, b)).ToList();   // viele Ids: in Teilen gefragt
+        Assert.Equal(new[] { IdOf(s, b) }, s.PageTexts(many, Ct).Keys);
+    }
+
     [Fact]
     public void Store_CaseInsensitive_UmlautsNotFolded()
     {

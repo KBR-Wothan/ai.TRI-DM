@@ -14,8 +14,16 @@ namespace Aitri
         bool IsRunning();
 
         /// <summary>
-        /// Volle Pfade der Dateien und Ordner, deren Name <paramref name="pattern"/> erfüllt (Muster mit <c>*</c>/<c>?</c>, ohne Groß/Klein), in
-        /// <paramref name="scopes"/> samt Unterordnern.
+        /// Kennt Everything diesen Ordner (liegt er auf einem Laufwerk, das Everything erfasst – meist nur lokale NTFS-Laufwerke)? Nein: die
+        /// Suche durchläuft den Ordner selbst – eine leere Antwort für einen unbekannten Ordner wäre still falsch. Darf das System fragen.
+        /// </summary>
+        bool Covers(string dir);
+
+        /// <summary>
+        /// Volle Pfade der Dateien und Ordner, deren Name <paramref name="pattern"/> erfüllt, in <paramref name="scopes"/> samt Unterordnern.
+        /// <paramref name="pattern"/> ist <b>ein</b> Muster mit <c>*</c>/<c>?</c> (ohne Groß/Klein, ohne <c>;</c> – mehrere Muster fragt die Suche
+        /// einzeln); alle übrigen Zeichen, auch Leerzeichen, sind wörtlich gemeint: die Umsetzung setzt das Muster für Everything in
+        /// Anführungszeichen.
         /// </summary>
         IAsyncEnumerable<string> FindNamesAsync(string pattern, IReadOnlyList<string> scopes, CancellationToken ct);
     }

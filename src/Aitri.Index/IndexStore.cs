@@ -495,6 +495,41 @@ public sealed partial class IndexStore : ISearchIndex
         return pages;
     }
 
+    /// <summary>So viele Ids fragt <see cref="PageTexts(IReadOnlyList{long}, CancellationToken)"/> je Abfrage.</summary>
+    const int TextBatch = 500;
+
+    public IReadOnlyDictionary<long, IReadOnlyList<string>> PageTexts(IReadOnlyList<long> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var result = new Dictionary<long, IReadOnlyList<string>>();
+        if (ids.Count == 0) return result;
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using CancellationTokenRegistration reg = Interruptible(c, ct);
+        for (int i = 0; i < ids.Count; i += TextBatch)
+        {
+            using SqliteCommand cmd = c.CreateCommand();
+            // eine Abfrage je Teil: Text und Zustand aus einem Stand, auch wenn der Schreiber den Text gerade ersetzt
+            cmd.CommandText = @"SELECT f.id, p.text FROM files f LEFT JOIN pages p ON p.file_id = f.id WHERE f.id IN ("
+                + IdList(ids.Skip(i).Take(TextBatch)) + @") AND f.state = 'Indexed' ORDER BY f.id, p.page";
+            using SqliteDataReader r = Run(cmd, ct);
+            List<string>? pages = null;
+            long current = 0;
+            while (Next(r, ct))
+            {
+                long id = r.GetInt64(0);
+                if (pages == null || id != current)
+                {
+                    pages = [];
+                    current = id;
+                    result[id] = pages;
+                }
+                if (!r.IsDBNull(1)) pages.Add(r.GetString(1));
+            }
+        }
+        return result;
+    }
+
     public long SizeBytes()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

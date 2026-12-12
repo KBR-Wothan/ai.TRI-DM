@@ -153,11 +153,13 @@ namespace Aitri.Core.Tests
             if (StatThrowsFor != null && NameComparer.Equals(FsPath.Name(path), StatThrowsFor)) throw new FsException(FsError.AccessDenied, path, "Zugriff verweigert");
             lock (_lock)
             {
-                if (_dirs.ContainsKey(path)) return Dir(FsPath.Name(path));
+                // der Eintrag im übergeordneten Ordner (mit seinen Merkmalen: versteckt, Link …), sonst ein schlichter Ordner
                 string? parent = FsPath.Parent(path);
-                if (parent != null && _dirs.TryGetValue(parent, out var list))
-                    return list.FirstOrDefault(e => NameComparer.Equals(e.Name, FsPath.Name(path)));
-                return null;
+                FileEntry? inParent = parent != null && _dirs.TryGetValue(parent, out var list)
+                    ? list.FirstOrDefault(e => NameComparer.Equals(e.Name, FsPath.Name(path)))
+                    : null;
+                if (inParent != null) return inParent;
+                return _dirs.ContainsKey(path) ? Dir(FsPath.Name(path)) : null;
             }
         }
 
