@@ -60,6 +60,28 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void FreshDataDir_NoKennwortFolder_ReadLostDeleteAreHarmless()
+        {
+            Assert.False(Directory.Exists(Path.Combine(dir.Path, "kennwort")));
+            Assert.Null(JobSecret.Read("j1"));
+            Assert.False(JobSecret.Lost("j1"));
+            JobSecret.Delete("j1");
+            JobSecret.ApplyPending(new BackupJob { Id = "j1" });
+        }
+
+        [Fact]
+        public void Write_Failure_LeavesNoTempFile()
+        {
+            Assert.Throws<ArgumentException>(() => JobSecret.Write("j1", ""));
+            JobSecret.Write("j1", "abcdefghijkl");
+            // Zielname ist ein Ordner: das Ersetzen scheitert, die Zwischendatei darf nicht liegen bleiben
+            File.Delete(PassFile("j1"));
+            Directory.CreateDirectory(PassFile("j1"));
+            Assert.ThrowsAny<Exception>(() => JobSecret.Write("j1", "abcdefghijkl"));
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(PassFile("j1")), "*.tmp"));
+        }
+
+        [Fact]
         public void Delete_RemovesFile_AndIsHarmlessWhenMissing()
         {
             JobSecret.Write("j1", "abcdefghijkl");

@@ -52,8 +52,11 @@ namespace ToxArchiv
             Directory.CreateDirectory(Dir);
             string enc = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(password), Entropy, DataProtectionScope.CurrentUser));
             string tmp = f + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllText(tmp, enc, new UTF8Encoding(false));
-            try { File.Move(tmp, f, true); }
+            try
+            {
+                File.WriteAllText(tmp, enc, new UTF8Encoding(false));
+                File.Move(tmp, f, true);
+            }
             catch (Exception)
             {
                 try { File.Delete(tmp); } catch (Exception) { }
@@ -64,7 +67,8 @@ namespace ToxArchiv
         /// <summary>Entfernt die Kennwortdatei des Auftrags (fehlt sie, geschieht nichts).</summary>
         public static void Delete(string jobId)
         {
-            File.Delete(FileOf(jobId));
+            try { File.Delete(FileOf(jobId)); }
+            catch (DirectoryNotFoundException) { }   // Ordner „kennwort“ gibt es noch nicht: nichts zu entfernen
         }
 
         /// <summary>Ein neues Kennwort: 6 Gruppen zu 5 Zeichen aus einem Alphabet ohne leicht zu verwechselnde Zeichen, mit

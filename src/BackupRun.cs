@@ -341,7 +341,7 @@ namespace ToxArchiv
                     case StoreMode.Mirror: MirrorRunner.Run(job, d.Fs, state, o, p, rep); break;
                     case StoreMode.TimeTravel: RunTimeTravel(job, d, state, stamp, o, p, rep); break;
                     // der Laufweg für verschlüsselte Ziele (ResticRunner) kommt in einer späteren Aufgabe des Plans
-                    case StoreMode.Encrypted: throw new NotSupportedException("Verschlüsselte Ziele werden noch nicht gesichert.");
+                    case StoreMode.Encrypted: throw new NotSupportedException(L.T("Verschlüsselte Ziele werden noch nicht gesichert."));
                     default: throw new NotSupportedException("StoreMode " + target.Mode);
                 }
             }
