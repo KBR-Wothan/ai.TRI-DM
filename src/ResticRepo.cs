@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ToxArchiv
 {
@@ -17,6 +18,12 @@ namespace ToxArchiv
     /// <summary>Stände einer Marke im Repository.</summary>
     public sealed class RepoInfo { public int Snapshots; public DateTime? Last; }
 
+    /// <summary>Die gemerkte Zuordnung eines Ziels zu seinem Repository (repo.txt) ist vorhanden, aber nicht lesbar als Bindung.</summary>
+    public sealed class BindingDamagedException : Exception
+    {
+        public BindingDamagedException(string file)
+            : base(L.F("Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}", file)) { }
+    }
     /// <summary>Ein restic-Aufruf gegen das Repository ist gescheitert. Problem: Fehlerart nach Rückgabewert (None = sonstiger
     /// Fehler), Transport: Fehlerart des Übertragungswegs (Cloud). Die Meldung ist ein fertiger Text für den Benutzer.</summary>
     public sealed class ResticException : Exception
@@ -243,30 +250,46 @@ namespace ToxArchiv
 
         static string BindingFile(string jobId, string targetId) { return Path.Combine(BackupPaths.TargetState(jobId, targetId), "repo.txt"); }
 
-        /// <summary>Kennung und Marke, die dieses Ziel gemerkt hat; null, wenn es noch keine gemerkt hat (Datei fehlt).</summary>
+        static readonly Regex RepoIdPattern = new Regex("^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant);
+
+        // Gültig: Kennung genau 64 Hexzeichen, Marke nicht leer und ohne Zeilenumbruch
+        static bool ValidBinding(string repoId, string tag)
+        {
+            return repoId != null && RepoIdPattern.IsMatch(repoId) && !string.IsNullOrWhiteSpace(tag) && tag.IndexOfAny(new[] { '\r', '\n' }) < 0;
+        }
+
+        /// <summary>Kennung und Marke, die dieses Ziel gemerkt hat; null nur, wenn es noch keine gemerkt hat (Datei fehlt). Ist die
+        /// Datei da, aber keine gültige Bindung (leer, abgeschnitten, Kennung nicht 64 Hexzeichen, Marke fehlt), wirft das
+        /// <see cref="BindingDamagedException"/>: "beschädigt" ist weder "keine Bindung" (das ließe ein Repository still neu anlegen)
+        /// noch eine fremde Sicherung. Ein Lesefehler (Datei gesperrt, Zugriff verweigert …) geht unverändert an den Aufrufer, wie
+        /// bei <see cref="JobSecret.Read"/>: Er ist weder beschädigt noch fehlend.</summary>
         public static RepoBinding ReadBinding(string jobId, string targetId)
         {
             string f = BindingFile(jobId, targetId);
-            string[] lines;
-            try { lines = File.ReadAllText(f, Encoding.UTF8).Split('\n'); }
+            string text;
+            try { text = File.ReadAllText(f, Encoding.UTF8); }
             catch (FileNotFoundException) { return null; }
             catch (DirectoryNotFoundException) { return null; }
-            return new RepoBinding
-            {
-                RepoId = lines.Length > 0 ? lines[0].Trim() : "",
-                Tag = lines.Length > 1 ? lines[1].Trim() : ""
-            };
+            string[] lines = text.Split('\n');
+            string id = lines[0].Trim();
+            string tag = lines.Length > 1 ? lines[1].Trim() : "";
+            bool rest = true;                                   // dahinter nur Leerzeilen
+            for (int i = 2; i < lines.Length; i++) if (lines[i].Trim().Length > 0) rest = false;
+            if (!rest || !ValidBinding(id, tag)) throw new BindingDamagedException(f);
+            return new RepoBinding { RepoId = id, Tag = tag };
         }
 
-        /// <summary>Merkt Kennung (Zeile 1) und Marke (Zeile 2), atomar über eine Zwischendatei im selben Ordner.</summary>
+        /// <summary>Merkt Kennung (Zeile 1) und Marke (Zeile 2), atomar über eine Zwischendatei im selben Ordner. Eine ungültige
+        /// Bindung (Kennung nicht 64 Hexzeichen, Marke leer) wird nie geschrieben: ArgumentException.</summary>
         public static void WriteBinding(string jobId, string targetId, RepoBinding b)
         {
             if (b == null) throw new ArgumentNullException("b");
+            if (!ValidBinding(b.RepoId, b.Tag)) throw new ArgumentException("Kennung oder Marke der Bindung ungültig", "b");
             string f = BindingFile(jobId, targetId);
             string tmp = f + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                File.WriteAllText(tmp, (b.RepoId ?? "") + "\n" + (b.Tag ?? "") + "\n", new UTF8Encoding(false));
+                File.WriteAllText(tmp, b.RepoId + "\n" + b.Tag + "\n", new UTF8Encoding(false));
                 File.Move(tmp, f, true);
             }
             catch (Exception)
@@ -275,7 +298,6 @@ namespace ToxArchiv
                 throw;
             }
         }
-
         // ---------- Aufruf ----------
 
         // Ein restic-Aufruf; Rückgabewert ungleich 0 wird zur ResticException mit fertigem Text

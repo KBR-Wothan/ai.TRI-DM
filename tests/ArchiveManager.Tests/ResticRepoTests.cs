@@ -16,6 +16,7 @@ namespace ToxArchiv.Tests
     {
         const string Pw = "geüheim \"$x\" %PATH%";
         const string NewPw = "nüu \"$%PATH%\" y";
+        static readonly string Id1 = new string('1', 64), Id2 = new string('2', 64);
 
         readonly TestDir dir = new TestDir();
 
@@ -108,6 +109,23 @@ namespace ToxArchiv.Tests
             Assert.NotEqual("", msg);
         }
 
+        [Fact]
+        public void Probe_RepoPlusForeignFile_Repository()
+        {
+            Directory.CreateDirectory(RepoPath);
+            ResticRepo.Init(Local(), Pw, new Progress());
+            dir.Make(@"repo\urlaub.jpg", "x");
+            Assert.Equal(RepoPlace.Repository, Probe(Local(), out string msg));
+            Assert.Equal("", msg);
+        }
+
+        [Fact]
+        public void Probe_OnlyConfigNoKeys_Foreign()
+        {
+            dir.Make(@"repo\config", "x");
+            Assert.Equal(RepoPlace.Foreign, Probe(Local(), out string msg));
+            Assert.NotEqual("", msg);
+        }
         [Fact]
         public void Probe_MissingFolder_Unreachable()
         {
@@ -305,6 +323,7 @@ namespace ToxArchiv.Tests
             Assert.Equal(0, Finish(run).ExitCode);
             Assert.Empty(Directory.GetFiles(locks));
         }
+
         // ---------- Bindung ----------
 
         [Fact]
@@ -316,13 +335,67 @@ namespace ToxArchiv.Tests
             Assert.Equal(new string('a', 64), b.RepoId);
             Assert.Equal("csam-j0", b.Tag);
             // ersetzt, keine Zwischendatei bleibt
-            ResticRepo.WriteBinding("j1", "z1", new RepoBinding { RepoId = "b", Tag = "csam-j1" });
+            ResticRepo.WriteBinding("j1", "z1", new RepoBinding { RepoId = new string('b', 64), Tag = "csam-j1" });
             Assert.Equal("csam-j1", ResticRepo.ReadBinding("j1", "z1").Tag);
             Assert.Empty(Directory.GetFiles(BackupPaths.TargetState("j1", "z1"), "*.tmp"));
             // je Ziel getrennt
             Assert.Null(ResticRepo.ReadBinding("j1", "z2"));
         }
 
+        string BindingPath(string job, string target) { return Path.Combine(BackupPaths.TargetState(job, target), "repo.txt"); }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("\n")]
+        [InlineData("abc")]
+        public void ReadBinding_EmptyOrTruncatedFile_ThrowsDamaged(string content)
+        {
+            File.WriteAllText(BindingPath("j1", "z1"), content);
+            Assert.Throws<BindingDamagedException>(() => ResticRepo.ReadBinding("j1", "z1"));
+        }
+
+        [Fact]
+        public void ReadBinding_EmptyFile_ThrowsDamaged()
+        {
+            File.WriteAllText(BindingPath("j1", "z1"), "");
+            var ex = Assert.Throws<BindingDamagedException>(() => ResticRepo.ReadBinding("j1", "z1"));
+            Assert.Contains("repo.txt", ex.Message);
+        }
+
+        [Fact]
+        public void ReadBinding_OnlyTagLine_ThrowsDamaged()
+        {
+            File.WriteAllText(BindingPath("j1", "z1"), "\ncsam-j1\n");
+            Assert.Throws<BindingDamagedException>(() => ResticRepo.ReadBinding("j1", "z1"));
+            File.WriteAllText(BindingPath("j1", "z1"), Id1 + "\n");          // Kennung ohne Marke
+            Assert.Throws<BindingDamagedException>(() => ResticRepo.ReadBinding("j1", "z1"));
+        }
+
+        [Fact]
+        public void ReadBinding_GarbledId_ThrowsDamaged()
+        {
+            File.WriteAllText(BindingPath("j1", "z1"), "b\ncsam-j1\n");
+            Assert.Throws<BindingDamagedException>(() => ResticRepo.ReadBinding("j1", "z1"));
+            File.WriteAllText(BindingPath("j1", "z1"), new string('g', 64) + "\ncsam-j1\n");   // 64 Zeichen, aber kein Hex
+            Assert.Throws<BindingDamagedException>(() => ResticRepo.ReadBinding("j1", "z1"));
+        }
+
+        [Fact]
+        public void WriteBinding_InvalidId_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => ResticRepo.WriteBinding("j1", "z1", new RepoBinding { RepoId = "b", Tag = "csam-j1" }));
+            Assert.Throws<ArgumentException>(() => ResticRepo.WriteBinding("j1", "z1", new RepoBinding { RepoId = Id1, Tag = "" }));
+            Assert.Null(ResticRepo.ReadBinding("j1", "z1"));      // nichts geschrieben
+            Assert.Empty(Directory.GetFiles(BackupPaths.TargetState("j1", "z1")));
+        }
+
+        [Fact]
+        public void ApplyPending_InvalidRepoId_Throws()
+        {
+            var job = new BackupJob { Id = "j1" };
+            job.Targets.Add(new BackupTarget { Id = "z1", PendingRepoId = "kurz" });
+            Assert.Throws<ArgumentException>(() => JobSecret.ApplyPending(job));
+        }
         [Fact]
         public void ReadBinding_Missing_Null()
         {
@@ -339,21 +412,21 @@ namespace ToxArchiv.Tests
         public void ApplyPending_WritesBinding_ClearsFields()
         {
             var job = new BackupJob { Id = "j1" };
-            job.Targets.Add(new BackupTarget { Id = "z1", PendingRepoId = "rid1", PendingTag = "csam-fremd" });
-            job.Targets.Add(new BackupTarget { Id = "z2", PendingRepoId = "rid2" });                  // ohne Marke: die des Auftrags
+            job.Targets.Add(new BackupTarget { Id = "z1", PendingRepoId = Id1, PendingTag = "csam-fremd" });
+            job.Targets.Add(new BackupTarget { Id = "z2", PendingRepoId = Id2 });                  // ohne Marke: die des Auftrags
             job.Targets.Add(new BackupTarget { Id = "z3", PendingTag = "csam-ohne-kennung" });        // Marke ohne Kennung: ignoriert
             job.Targets.Add(new BackupTarget { Id = "z4" });
             JobSecret.ApplyPending(job);
-            Assert.Equal("rid1", ResticRepo.ReadBinding("j1", "z1").RepoId);
+            Assert.Equal(Id1, ResticRepo.ReadBinding("j1", "z1").RepoId);
             Assert.Equal("csam-fremd", ResticRepo.ReadBinding("j1", "z1").Tag);
-            Assert.Equal("rid2", ResticRepo.ReadBinding("j1", "z2").RepoId);
+            Assert.Equal(Id2, ResticRepo.ReadBinding("j1", "z2").RepoId);
             Assert.Equal("csam-j1", ResticRepo.ReadBinding("j1", "z2").Tag);
             Assert.Null(ResticRepo.ReadBinding("j1", "z3"));
             Assert.Null(ResticRepo.ReadBinding("j1", "z4"));
             Assert.All(job.Targets.Take(2), t => { Assert.Null(t.PendingRepoId); Assert.Null(t.PendingTag); });
             // nochmals: nichts mehr zu tun, Bindung unverändert
             JobSecret.ApplyPending(job);
-            Assert.Equal("rid1", ResticRepo.ReadBinding("j1", "z1").RepoId);
+            Assert.Equal(Id1, ResticRepo.ReadBinding("j1", "z1").RepoId);
         }
     }
 }

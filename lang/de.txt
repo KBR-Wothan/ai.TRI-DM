@@ -2044,3 +2044,6 @@
 2195	unlock
 2199	repo.txt
 2200	restic meldet einen Fehler ({0}): {1}
+2201	Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}
+2202	^[0-9a-fA-F]{64}$
+2203	Kennung oder Marke der Bindung ungültig

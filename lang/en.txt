@@ -1469,3 +1469,4 @@
 2188	The new key was not found.
 2189	The key of the backup was not found.
 2200	restic reports an error ({0}): {1}
+2201	The stored link between this target and its backup is damaged: {0}
