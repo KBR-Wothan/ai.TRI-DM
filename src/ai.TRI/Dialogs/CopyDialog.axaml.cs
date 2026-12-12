@@ -21,6 +21,8 @@ namespace Aitri.Dialogs
     /// erst wenn das Tippen ruht) – und die Kästchen Prüfsumme, Zeiten, Attribute, Nur neuere überschreiben (vorbelegt aus dem Vorschlag).
     /// „Kopieren“ bzw. „Verschieben“ (Enter, in die Warteschlange) oder „Sofort starten“ (Alt+S, sofort und parallel) liefern die geänderte <see cref="CopyRequest"/>, Esc null. Die Größe wird
     /// im Hintergrund gezählt und nachgetragen; Enter wartet nicht darauf. Relative Ziele gelten vom Ordner der Quellen aus.
+    /// Aus einem Listen-Tab (<see cref="CopyRequest.FromList"/>, Konzept 5.1) gibt es den Schalter „Ordnerstruktur beibehalten“ (Alt+B,
+    /// Vorgabe aus): an, liefert der Dialog die Unterordner des Vorschlags (<see cref="CopyRequest.TargetSubdirs"/>); aus, keine – flach.
     /// </summary>
     public partial class CopyDialog : Overlay
     {
@@ -85,6 +87,8 @@ namespace Aitri.Dialogs
             KeepTimes.IsChecked = o.KeepTimes;
             KeepAttributes.IsChecked = o.KeepAttributes;
             OnlyNewer.IsChecked = o.OnlyNewer;
+            KeepStructure.IsVisible = proposal.FromList;
+            KeepStructure.IsChecked = false;   // Konzept 5.1: standardmäßig flach
             _ = MeasureAsync(fs, proposal.Sources, _closed.Token);
         }
 
@@ -97,6 +101,7 @@ namespace Aitri.Dialogs
         internal CheckBox KeepTimesBox => KeepTimes;
         internal CheckBox KeepAttributesBox => KeepAttributes;
         internal CheckBox OnlyNewerBox => OnlyNewer;
+        internal CheckBox KeepStructureBox => KeepStructure;
         internal IReadOnlyList<string> SuggestionNames => _suggestions;
 
         public override void FocusInitial()
@@ -164,7 +169,9 @@ namespace Aitri.Dialogs
                 KeepAttributes = KeepAttributes.IsChecked == true,
                 OnlyNewer = OnlyNewer.IsChecked == true,
             };
-            Close(_proposal with { TargetDir = target, Options = options, StartNow = startNow });
+            // die Unterordner je Quelle nur mit „Ordnerstruktur beibehalten“; sonst flach (F24)
+            IReadOnlyList<string>? subdirs = _proposal.FromList && KeepStructure.IsChecked == true ? _proposal.TargetSubdirs : null;
+            Close(_proposal with { TargetDir = target, Options = options, StartNow = startNow, TargetSubdirs = subdirs });
         }
 
         void OnTargetKeyDown(object? sender, KeyEventArgs e)

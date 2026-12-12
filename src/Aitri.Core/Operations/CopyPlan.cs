@@ -13,8 +13,13 @@ namespace Aitri
         public required FileEntry Entry { get; init; }
         /// <summary>Name am Ziel (wie an der Quelle).</summary>
         public required string Name { get; init; }
-        /// <summary>Index des Ordners im Plan, in dem der Eintrag liegt; -1 = direkt im Zielordner.</summary>
+        /// <summary>Index des Ordners im Plan, in dem der Eintrag liegt; -1 = direkt im Zielordner (bzw. im Ziel seiner Quelle).</summary>
         public int Parent { get; init; } = -1;
+        /// <summary>
+        /// Nummer der Quelle im Auftrag, aus der der Eintrag stammt (auch alles in einem Quellordner hat ihre): ein oberster Eintrag kommt in
+        /// deren Ziel (<see cref="CopyRequest.TargetFor"/>).
+        /// </summary>
+        public int SourceIndex { get; init; }
         /// <summary>Ordner, dessen Inhalt nicht gelesen werden konnte (übersprungen): wird nicht angelegt.</summary>
         public bool Unreadable;
         /// <summary>Beim Ausführen: tatsächlicher Zielpfad; null = nicht kopiert bzw. Ordner nicht angelegt.</summary>
@@ -37,12 +42,18 @@ namespace Aitri
         public long BytesTotal { get; private set; }
         public int FilesTotal { get; private set; }
 
-        public static async Task<CopyPlan> BuildAsync(IFileSystem fs, JobContext ctx, JobErrors errors, Job job, IReadOnlyList<string> sources, bool move = false)
+        /// <summary>
+        /// Plant <paramref name="sources"/>; <paramref name="sourceIndices"/> (gleiche Länge): ihre Nummern im Auftrag, wenn es nur ein Teil
+        /// seiner Quellen ist (Verschieben über Laufwerke) – sonst gilt die Stelle in <paramref name="sources"/>.
+        /// </summary>
+        public static async Task<CopyPlan> BuildAsync(IFileSystem fs, JobContext ctx, JobErrors errors, Job job, IReadOnlyList<string> sources, bool move = false,
+            IReadOnlyList<int>? sourceIndices = null)
         {
             var plan = new CopyPlan { _move = move };
             var pending = new Stack<int>();
-            foreach (string src in sources)
+            for (int k = 0; k < sources.Count; k++)
             {
+                string src = sources[k];
                 await ctx.WaitIfPausedAsync().ConfigureAwait(false);
                 var (ok, entry) = await errors.TryAsync(src, () => fs.Stat(src) ?? throw JobErrors.NotFound(src)).ConfigureAwait(false);
                 if (!ok) continue;
@@ -51,7 +62,7 @@ namespace Aitri
                     job.AddIssue(new JobIssue(src, L.T("Ordnerverknüpfung wird über Laufwerke nicht verschoben")));
                     continue;
                 }
-                int idx = plan.Add(new PlanItem { SourcePath = src, Entry = entry!, Name = FsPath.Name(src) });
+                int idx = plan.Add(new PlanItem { SourcePath = src, Entry = entry!, Name = FsPath.Name(src), SourceIndex = sourceIndices?[k] ?? k });
                 if (entry!.IsDir) pending.Push(idx);
                 while (pending.Count > 0) await plan.ListAsync(fs, ctx, errors, job, pending.Pop(), pending).ConfigureAwait(false);
             }
@@ -105,20 +116,21 @@ namespace Aitri
                     job.AddIssue(new JobIssue(path, _move ? L.T("Ordnerverknüpfung wird nicht mitverschoben") : L.T("Ordnerverknüpfung wird nicht mitkopiert")));
                     continue;
                 }
-                int i = Add(new PlanItem { SourcePath = path, Entry = c, Name = c.Name, Parent = dirIndex });
+                int i = Add(new PlanItem { SourcePath = path, Entry = c, Name = c.Name, Parent = dirIndex, SourceIndex = dir.SourceIndex });
                 if (c.IsDir) pending.Push(i);
             }
         }
 
         /// <summary>
         /// Platzprüfung: fehlen am Ziel Byte (Gesamtgröße − dort schon vorhandene gleichnamige Dateien − freier Platz), wird gefragt.
-        /// False = Nutzer will nicht beginnen. Unbekannter freier Platz gilt als genug.
+        /// False = Nutzer will nicht beginnen. Unbekannter freier Platz gilt als genug. <paramref name="targetFor"/>: Ziel je Quelle (Unterordner
+        /// von <paramref name="targetDir"/>, <see cref="CopyRequest.TargetFor"/>); null = alles direkt in <paramref name="targetDir"/>.
         /// </summary>
-        public async Task<bool> ConfirmSpaceAsync(IFileSystem fs, JobContext ctx, Job job, string targetDir)
+        public async Task<bool> ConfirmSpaceAsync(IFileSystem fs, JobContext ctx, Job job, string targetDir, Func<int, string>? targetFor = null)
         {
             long free = fs.FreeSpace(targetDir);
             if (free < 0 || free >= BytesTotal) return true;
-            long missing = BytesTotal - ExistingTargetBytes(fs, targetDir, ctx.Token) - free;
+            long missing = BytesTotal - ExistingTargetBytes(fs, targetDir, targetFor, ctx.Token) - free;
             return missing <= 0 || await ctx.Prompt.AskLowSpaceAsync(job, missing).ConfigureAwait(false);
         }
 
@@ -126,7 +138,7 @@ namespace Aitri
         /// Größe der Dateien, die am Ziel unter gleichem Namen schon liegen und ersetzt würden. Nur eine Schätzung für die
         /// Platzprüfung: fehlende oder nicht lesbare Zielordner zählen als leer (dann wird eher zu früh gefragt als zu spät).
         /// </summary>
-        long ExistingTargetBytes(IFileSystem fs, string targetDir, CancellationToken ct)
+        long ExistingTargetBytes(IFileSystem fs, string targetDir, Func<int, string>? targetFor, CancellationToken ct)
         {
             var listings = new Dictionary<string, Dictionary<string, FileEntry>?>(fs.NameComparer);
             var targets = new string?[Items.Count];
@@ -135,7 +147,7 @@ namespace Aitri
             {
                 ct.ThrowIfCancellationRequested();
                 PlanItem it = Items[i];
-                string? parent = it.Parent < 0 ? targetDir : targets[it.Parent];
+                string? parent = it.Parent >= 0 ? targets[it.Parent] : targetFor?.Invoke(it.SourceIndex) ?? targetDir;
                 if (parent == null) continue;
                 if (Listing(fs, parent, listings, ct) is not { } listing || !listing.TryGetValue(it.Name, out FileEntry? existing)) continue;
                 string target = FsPath.Combine(parent, it.Name);

@@ -134,6 +134,12 @@ namespace Aitri
         public static string AnchorDrive(string path)
             => IsDriveRelative(path) ? path.Substring(0, 2) + Sep + path.Substring(2) : path;
 
+        /// <summary>
+        /// Zerlegt einen Pfad an jedem Trennzeichen (beide der Plattform), ohne etwas zu kürzen: leere Teile bleiben ("A\\B" → "A", "", "B";
+        /// "A\" → "A", ""). Für die Prüfung relativer Pfade, die genau so gemeint sein müssen, wie sie dastehen.
+        /// </summary>
+        public static string[] Split(string path) => Norm(path).Split(Sep);
+
         /// <summary>Zerlegt in Wurzel (falls vorhanden) und die Namen darunter, z. B. "C:\", "Daten", "Sich".</summary>
         public static string[] Segments(string path)
         {
