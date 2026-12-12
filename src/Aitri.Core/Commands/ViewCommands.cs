@@ -49,7 +49,8 @@ namespace Aitri
             if (tab.List is { Kind: ListKind.Flat }) return tab.LeaveListAsync(CommandSelection.CurrentPath(c));
             if (tab.IsList) return Task.CompletedTask;
             // Ausschlüsse der Suchorte gelten nur für den Index: die flache Ansicht zeigt alle Dateien unter dem Ordner
-            var rules = new WalkRules(c.Services.Settings.Search.SkipHidden, Array.Empty<string>());
+            // von Hand bearbeitete Einstellungen ohne Gruppe „Suche“ ("Search": null): es gelten die Vorgaben
+            var rules = new WalkRules((c.Services.Settings.Search ?? new SearchSettings()).SkipHidden, Array.Empty<string>());
             return tab.ShowListAsync(new FlatSource(c.Platform.Fs, tab.Path, rules));
         }
 

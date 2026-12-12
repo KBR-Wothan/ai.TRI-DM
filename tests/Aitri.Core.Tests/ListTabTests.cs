@@ -595,6 +595,33 @@ namespace Aitri.Core.Tests
             Assert.Equal(P("Archiv", "B", "a2.pdf"), tab.PathOf(tab.View.Current!));
         }
 
+        /// <summary>
+        /// Esc (Abbruch): was die Quelle noch vor ihrem Ende liefert (z. B. den Rest ihres Puffers), gehört zur Teilliste – „Gefundenes bleibt“.
+        /// </summary>
+        [Fact]
+        public async Task ListTab_Cancel_ChunkDeliveredBeforeEnd_Kept()
+        {
+            var (tab, _) = await Archive();
+            using var __ = tab;
+            var src = Search();
+            src.Script = (sink, ct) => Task.Run(() =>
+            {
+                sink.Add([E(P("Archiv", "A"), "a.pdf")]);
+                ct.WaitHandle.WaitOne();
+                sink.Add([E(P("Archiv", "B"), "b.pdf")]);   // nach dem Abbruch, vor dem Ende
+                ct.ThrowIfCancellationRequested();
+            });
+            Task shown = tab.ShowListAsync(src);
+            await WaitUntil(() => tab.View.Visible.Count == 1);
+            tab.CancelLoad();
+            await shown.WaitAsync(Timeout, Ct);
+
+            Assert.True(tab.Cancelled);
+            Assert.True(tab.Partial);
+            Assert.Equal(LoadState.Idle, tab.State);
+            Assert.Equal(new[] { P("Archiv", "A", "a.pdf"), P("Archiv", "B", "b.pdf") }, Paths(tab).Order(StringComparer.OrdinalIgnoreCase));
+        }
+
         /// <summary>M4: Umbenennen eines Eintrags kopiert alle übrigen Angaben (auch künftige Felder) – keine Kopie Feld für Feld.</summary>
         [Fact]
         public void FileEntry_WithName_KeepsEveryOtherProperty()
