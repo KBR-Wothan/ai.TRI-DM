@@ -21,8 +21,11 @@ namespace Aitri
     /// Verzweigung, subst), gilt es wie „Kopie in den eigenen Ordner“: nie überschreiben, nie mit sich selbst zusammenführen, und die
     /// Quelle wird nicht gelöscht.
     /// Was nicht verschoben wurde (übersprungen, Fehler, Abbruch), bleibt an der Quelle unberührt.
+    /// Mit Unterordnern (<see cref="CopyRequest.TargetSubdirs"/>, „Ordnerstruktur beibehalten“ aus einem Listen-Tab) kommt jede Quelle in
+    /// ihren eigenen Zielordner (<see cref="CopyRequest.TargetFor"/>), auf demselben Laufwerk wie über Laufwerke; fehlende werden angelegt.
     /// Mit Journal (und <see cref="CopyRequest.RecordUndo"/>) wird der Lauf als eine Rückgängig-Aktion aufgezeichnet (je oberstem
-    /// vollständig verschobenen Eintrag ein Schritt, auch nach Abbruch für das bis dahin Verschobene).
+    /// vollständig verschobenen Eintrag ein Schritt, auch nach Abbruch für das bis dahin Verschobene; mit Ordnerstruktur davor die angelegten
+    /// Ordner, wo es einen Papierkorb gibt – Einzelheiten bei Mover.Record).
     /// </summary>
     public sealed class MoveJob : Job
     {
@@ -62,7 +65,8 @@ namespace Aitri
         {
             IFileSystem fs = _platform.Fs;
             // auch hier, nicht nur im Befehl: ein ungültiger Auftrag fasst nichts an
-            string? invalid = OpChecks.Validate(Request.Sources, Request.TargetDir, fs.NameComparer, move: true);
+            // Verschieben ist es immer (auch wenn Move im Auftrag fehlt): die Prüfung für Verschieben
+            string? invalid = OpChecks.Validate(Request with { Move = true }, fs);
             if (invalid != null)
             {
                 AddIssue(new JobIssue(Request.TargetDir, invalid));
@@ -71,10 +75,10 @@ namespace Aitri
             var errors = new JobErrors(this, ctx, _platform.Shell);
             var copier = new FileCopier(fs, this, ctx, errors, Request.Options, move: true);
             var undo = new UndoRecorder(Request.RecordUndo ? _undo : null, Title, UndoRecorder.UserOrigin);
-            var mover = new Mover(this, fs, ctx, errors, copier, Request.TargetDir, undo);
+            var mover = new Mover(this, fs, _platform.Shell, ctx, errors, copier, Request, undo);
             try
             {
-                await mover.RunAsync(Request.Sources).ConfigureAwait(false);
+                await mover.RunAsync().ConfigureAwait(false);
             }
             finally
             {
@@ -89,9 +93,15 @@ namespace Aitri
         }
 
         /// <summary>Der eigentliche Ablauf eines Laufs.</summary>
-        sealed class Mover(MoveJob job, IFileSystem fs, JobContext ctx, JobErrors errors, FileCopier copier, string target, UndoRecorder undo)
+        sealed class Mover(MoveJob job, IFileSystem fs, IShell shell, JobContext ctx, JobErrors errors, FileCopier copier, CopyRequest request,
+            UndoRecorder undo)
         {
             enum RenameOutcome { Moved, Skipped, TargetAppeared }
+
+            string Target => request.TargetDir;
+
+            /// <summary>Ziel je Quelle (Ordnerstruktur, <see cref="CopyRequest.TargetFor"/>); null = alles direkt in den Zielordner.</summary>
+            Func<int, string>? PerSource => request.TargetSubdirs != null ? request.TargetFor : null;
 
             // für das Rückgängig-Journal: über Laufwerke der Plan, die verschobenen Dateien (Quelle gelöscht) und die danach entfernten
             // Quellordner; auf demselben Laufwerk die Umbenennungen
@@ -110,11 +120,21 @@ namespace Aitri
             /// Schritte <see cref="UndoStepKind.Moved"/> je oberstem vollständig verschobenen Eintrag: über Laufwerke ein neu angelegter Zielordner,
             /// dessen Quellordner danach entfernt wurde, für alles darin, sonst je verschobene Datei bzw. vollständig verschobener Unterordner;
             /// auf demselben Laufwerk je Umbenennung (beim Zusammenführen je Eintrag darin). Ersetzte Ziele bekommen keinen Schritt, nur den
-            /// Hinweis im Titel. Ein neu angelegter Zielordner selbst wird nicht aufgezeichnet: die Rücknahme würde sonst, wenn ein Eintrag
-            /// nicht zurück kann, ihn samt diesem Eintrag in den Papierkorb legen. Stempel nach dem Lauf.
+            /// Hinweis im Titel. Ein neu angelegter Zielordner selbst wird ohne Ordnerstruktur nicht aufgezeichnet (wie bisher: er bleibt nach
+            /// der Rücknahme stehen). Mit Ordnerstruktur (Konzept 5.1: die angelegten Ordner gehören zur selben Aktion) kommt davor je oberstem
+            /// angelegten Ordner (<see cref="FileCopier.CreatedRoots"/>) ein Schritt <see cref="UndoStepKind.Created"/> – die Rücknahme geht
+            /// rückwärts: erst die Einträge zurück, dann die geleerten Ordner in den Papierkorb; ein Ordner, in dem noch liegt, was nicht zurück
+            /// konnte, bleibt stehen (<see cref="UndoJob"/>). Nur wenn es dort einen Papierkorb gibt: sonst ließe sich die ganze Aktion nicht
+            /// zurücknehmen (alles oder nichts), die verschobenen Einträge also auch nicht – dann bleiben die leeren Ordner eben stehen.
+            /// Stempel nach dem Lauf.
             /// </summary>
             public void Record()
             {
+                if (request.TargetSubdirs != null)
+                {
+                    foreach (string root in copier.CreatedRoots)
+                        if (CanRecycle(root)) undo.AddAt(fs, UndoStepKind.Created, "", root);
+                }
                 if (_plan != null)
                 {
                     foreach (PlanItem it in _plan.Topmost(x => x.TargetPath != null
@@ -122,6 +142,13 @@ namespace Aitri
                         undo.AddAt(fs, UndoStepKind.Moved, it.SourcePath, it.TargetPath!);
                 }
                 foreach (var (from, to) in _renamed) undo.AddAt(fs, UndoStepKind.Moved, from, to);
+            }
+
+            /// <summary>Gibt es für den Ordner einen Papierkorb? Scheitert die Frage mit einem Dateifehler, gilt nein.</summary>
+            bool CanRecycle(string dir)
+            {
+                try { return shell.CanRecycle(dir); }
+                catch (Exception e) when (JobErrors.Classify(e, dir) != null) { return false; }
             }
 
             /// <summary>Ganz verschoben: über Laufwerke je Datei (Quelle gelöscht, Ziel nicht ersetzt), auf demselben Laufwerk je Umbenennung.</summary>
@@ -145,16 +172,18 @@ namespace Aitri
                     yield return new PathChange(it.SourcePath, it.TargetPath);
             }
 
-            public async Task RunAsync(IReadOnlyList<string> sources)
+            public async Task RunAsync()
             {
-                var (ok, _) = await errors.TryAsync(target, () => { copier.EnsureTree(target); return true; }).ConfigureAwait(false);
-                if (!ok) return;          // ohne Zielordner wird nichts verschoben; die Ursache steht in den Issues
-                var across = new List<string>();
-                var within = new List<string>();
-                foreach (string s in sources)
+                // ohne Zielordner wird nichts verschoben; die Ursache steht in den Issues
+                if (!await copier.EnsureTargetAsync(Target).ConfigureAwait(false)) return;
+                IReadOnlyList<string> sources = request.Sources;
+                var across = new List<int>();
+                var within = new List<int>();
+                for (int i = 0; i < sources.Count; i++)
                 {
-                    var (known, same) = await errors.TryAsync(s, () => fs.SameVolume(s, target)).ConfigureAwait(false);
-                    if (known) (same ? within : across).Add(s);
+                    string s = sources[i];
+                    var (known, same) = await errors.TryAsync(s, () => fs.SameVolume(s, Target)).ConfigureAwait(false);
+                    if (known) (same ? within : across).Add(i);
                 }
                 // über Laufwerke zuerst: der Plan setzt den Fortschritt, das Umbenennen zählt danach nur noch dazu
                 if (across.Count > 0) await MoveAcrossAsync(across).ConfigureAwait(false);
@@ -163,12 +192,14 @@ namespace Aitri
 
             // ---------- über Laufwerke: kopieren, prüfen, dann Quelle löschen ----------
 
-            async Task MoveAcrossAsync(List<string> sources)
+            /// <summary>Die Quellen mit diesen Nummern (im Auftrag) über Laufwerke.</summary>
+            async Task MoveAcrossAsync(List<int> indices)
             {
-                CopyPlan plan = await CopyPlan.BuildAsync(fs, ctx, errors, job, sources, move: true).ConfigureAwait(false);
+                var sources = indices.ConvertAll(i => request.Sources[i]);
+                CopyPlan plan = await CopyPlan.BuildAsync(fs, ctx, errors, job, sources, move: true, sourceIndices: indices).ConfigureAwait(false);
                 _plan = plan;
-                if (!await plan.ConfirmSpaceAsync(fs, ctx, job, target).ConfigureAwait(false)) ctx.CancelSelf();
-                await copier.ExecuteAsync(plan, target, DeleteSourceAsync).ConfigureAwait(false);
+                if (!await plan.ConfirmSpaceAsync(fs, ctx, job, Target, PerSource).ConfigureAwait(false)) ctx.CancelSelf();
+                await copier.ExecuteAsync(plan, Target, DeleteSourceAsync, PerSource).ConfigureAwait(false);
                 // geleerte Quellordner von innen nach außen (im Plan stehen übergeordnete vor ihrem Inhalt)
                 for (int i = plan.Items.Count - 1; i >= 0; i--)
                 {
@@ -251,14 +282,17 @@ namespace Aitri
 
             // ---------- selbes Laufwerk: umbenennen ----------
 
-            async Task MoveWithinAsync(List<string> sources)
+            /// <summary>Die Quellen mit diesen Nummern (im Auftrag) per Umbenennen, jede in ihr Ziel (mit Ordnerstruktur dort angelegt).</summary>
+            async Task MoveWithinAsync(List<int> indices)
             {
-                ctx.Report(p => p.FilesTotal += sources.Count);
-                foreach (string src in sources)
+                ctx.Report(p => p.FilesTotal += indices.Count);
+                foreach (int i in indices)
                 {
+                    string src = request.Sources[i];
                     await ctx.WaitIfPausedAsync().ConfigureAwait(false);
                     var (ok, entry) = await errors.TryAsync(src, () => fs.Stat(src) ?? throw JobErrors.NotFound(src)).ConfigureAwait(false);
-                    if (ok) await MoveItemAsync(src, entry!, target).ConfigureAwait(false);
+                    string dir = request.TargetFor(i);
+                    if (ok && await copier.EnsureTargetAsync(dir).ConfigureAwait(false)) await MoveItemAsync(src, entry!, dir).ConfigureAwait(false);
                     ctx.Report(p => p.FilesDone++);
                 }
             }

@@ -71,19 +71,26 @@ namespace Aitri
 
         /// <summary>
         /// Markierte (sonst der Eintrag unter dem Cursor) in den Ordner des inaktiven Panels: Dialog mit Vorschlag, prüfen, dann als Auftrag
-        /// hinten in die Warteschlange oder – wenn im Dialog gewählt – sofort parallel.
+        /// hinten in die Warteschlange oder – wenn im Dialog gewählt – sofort parallel. Aus einem Listen-Tab (Konzept 5.1) bringt der Vorschlag
+        /// je Quelle ihren Ordner relativ zum Ausgangsordner der Liste mit (<see cref="CopyRequest.TargetSubdirs"/>, ohne einen: direkt ins
+        /// Ziel) und <see cref="CopyRequest.FromList"/>: der Dialog zeigt den Schalter „Ordnerstruktur beibehalten“ und gibt die Unterordner
+        /// nur zurück, wenn er an ist – sonst flach, alles direkt in den Zielordner.
         /// </summary>
         static async Task TransferAsync(CommandContext c, bool move)
         {
             JobQueue? queue = c.Services.Queue;
-            var sources = CommandSelection.Paths(c).ToList();   // in einer Liste jeder mit seinem eigenen Ordner
+            PanelTab tab = Tab(c);
+            IReadOnlyList<FileItem> items = CommandSelection.Items(c);
+            var sources = items.Select(tab.PathOf).ToList();   // in einer Liste jeder mit seinem eigenen Ordner
             if (queue == null || sources.Count == 0) return;
             if (!await ConfirmPartialAsync(c)) return;
+            List<string>? subdirs = tab.IsList ? items.Select(i => i.RelDir ?? "").ToList() : null;
             // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
-            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false);
+            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false,
+                TargetSubdirs: subdirs, FromList: tab.IsList);
             CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
             if (req == null) return;
-            string? invalid = OpChecks.Validate(req.Sources, req.TargetDir, c.Platform.Fs.NameComparer, req.Move);
+            string? invalid = OpChecks.Validate(req, c.Platform.Fs);
             if (invalid != null)
             {
                 c.Ui.Notify(invalid, error: true);

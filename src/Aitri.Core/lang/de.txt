@@ -1886,3 +1886,8 @@
 1933	Flach: {0}
 1934	Nicht lesbar: {0} – Liste unvollständig
 1935	{0} Ordner nicht lesbar – Liste unvollständig
+1936	Zu jeder Quelle gehört genau ein Unterordner am Ziel.
+1937	Der Unterordner „{0}“ ist als Ziel nicht zulässig (nur Ordnernamen unter dem Zielordner).
+1938	Der Unterordner „{0}“ ist ungültig: {1}
+1939	Ordnerstruktur _beibehalten
+1940	Jede Datei kommt mit ihrem Ordner relativ zum Ausgangsordner der Liste an; fehlende Ordner werden angelegt.

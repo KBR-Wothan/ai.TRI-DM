@@ -68,6 +68,7 @@ namespace Aitri
             _move = move;
             _partTag = PartTag(job.Id);
             _ownParts = new HashSet<string>(fs.NameComparer);
+            _targets = new Dictionary<string, bool>(fs.NameComparer);
             // Option „nur neuere überschreiben“ beantwortet alle Konflikte im Voraus
             if (options.OnlyNewer) _forAll = new ConflictAnswer(ConflictChoice.OverwriteIfNewer, true);
         }
@@ -97,26 +98,55 @@ namespace Aitri
 
         // ---------- ganzer Plan ----------
 
-        /// <summary>Nach <see cref="ExecuteAsync"/>: oberster Ordner, den das Anlegen des Zielordners neu angelegt hat; null = es gab ihn schon.</summary>
-        public string? CreatedTargetRoot { get; private set; }
+        readonly List<string> _createdRoots = new();
+        readonly Dictionary<string, bool> _targets;   // Zielordner (einheitlich geschrieben, verglichen nach NameComparer) → bereit
+
+        /// <summary>
+        /// Die obersten Ordner, die das Anlegen der Zielordner (<see cref="EnsureTargetAsync"/>, auch aus <see cref="ExecuteAsync"/>) neu
+        /// angelegt hat, in der Reihenfolge des Anlegens; keiner liegt in einem anderen. Leer: es gab alle schon. Ein Ordner, in den nur
+        /// hineinkopiert wurde, steht nie hier.
+        /// </summary>
+        public IReadOnlyList<string> CreatedRoots => _createdRoots;
+
+        /// <summary>
+        /// Legt einen Zielordner samt fehlender übergeordneter an – je Ordner einmal im Auftrag (danach gilt die erste Antwort); scheitert es,
+        /// die übliche Rückfrage. Ist dabei ein Ordner neu entstanden, kommt der oberste davon zu <see cref="CreatedRoots"/> (außer er liegt in
+        /// einem, der dort schon steht). False: übersprungen, die Ursache steht in den Issues.
+        /// </summary>
+        internal async Task<bool> EnsureTargetAsync(string dir)
+        {
+            string key = FsPath.Normalize(dir);
+            if (_targets.TryGetValue(key, out bool ready)) return ready;
+            var (ok, top) = await _errors.TryAsync(dir, () => EnsureTree(dir)).ConfigureAwait(false);
+            if (ok && top != null && !_createdRoots.Exists(r => FsPath.IsSameOrInside(r, top, _fs.NameComparer))) _createdRoots.Add(top);
+            _targets[key] = ok;
+            return ok;
+        }
 
         /// <summary>
         /// Führt den Plan aus: Zielordner (samt fehlender übergeordneter) anlegen, Ordner vor ihrem Inhalt anlegen oder in vorhandene
         /// hineinkopieren, Dateien kopieren; zuletzt Zeiten/Attribute der selbst angelegten Ordner (von innen nach außen).
         /// <paramref name="onFileCopied"/> läuft nach jeder erfolgreich kopierten Datei (Verschieben löscht dort die Quelle).
-        /// Rückmeldung der Ziele: <see cref="PlanItem.TargetPath"/> und <see cref="PlanItem.Created"/>, <see cref="CreatedTargetRoot"/>.
+        /// <paramref name="targetFor"/>: Ziel je Quelle (<see cref="PlanItem.SourceIndex"/>, ein Unterordner von <paramref name="targetDir"/>,
+        /// <see cref="CopyRequest.TargetFor"/>) – jedes wird angelegt, wenn sein erster Eintrag dran ist; null = alles direkt in
+        /// <paramref name="targetDir"/>. Rückmeldung der Ziele: <see cref="PlanItem.TargetPath"/> und <see cref="PlanItem.Created"/>,
+        /// <see cref="CreatedRoots"/>.
         /// </summary>
-        public async Task ExecuteAsync(CopyPlan plan, string targetDir, Func<PlanItem, FileCopyResult, Task>? onFileCopied = null)
+        public async Task ExecuteAsync(CopyPlan plan, string targetDir, Func<PlanItem, FileCopyResult, Task>? onFileCopied = null,
+            Func<int, string>? targetFor = null)
         {
-            var (ok, _) = await _errors.TryAsync(targetDir, () => { CreatedTargetRoot ??= EnsureTree(targetDir); return true; }).ConfigureAwait(false);
+            bool ok = await EnsureTargetAsync(targetDir).ConfigureAwait(false);
             foreach (PlanItem it in plan.Items)
             {
                 _ctx.Token.ThrowIfCancellationRequested();
                 await _ctx.WaitIfPausedAsync().ConfigureAwait(false);
-                string? parent = !ok ? null : it.Parent < 0 ? targetDir : plan.Items[it.Parent].TargetPath;
-                if (parent == null || it.Unreadable)
+                string? parent = !ok || it.Unreadable ? null
+                    : it.Parent >= 0 ? plan.Items[it.Parent].TargetPath
+                    : targetFor == null ? targetDir
+                    : await EnsureTargetAsync(targetFor(it.SourceIndex)).ConfigureAwait(false) ? targetFor(it.SourceIndex) : null;
+                if (parent == null)
                 {
-                    // Zielordner fehlt (übersprungen): Inhalt gilt als erledigt, die Ursache steht schon in den Issues
+                    // Zielordner fehlt (übersprungen) bzw. Ordner nicht lesbar: Inhalt gilt als erledigt, die Ursache steht schon in den Issues
                     if (!it.Entry.IsDir) FileFinished(it.Entry.Size, 0);
                     continue;
                 }
