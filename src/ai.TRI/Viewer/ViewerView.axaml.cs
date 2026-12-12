@@ -54,7 +54,13 @@ namespace Aitri.Viewer
             public Task? Index;
             public Task<HexPager>? Hex;
             public Task<Decoded>? Image;
-            public long TextTop, HexTop;   // Bildlaufstand je Art
+            public long TextTop, HexTop, DocTop;   // Bildlaufstand je Art
+            // Dokumenttext (PDF/.docx aus einem Suchergebnis): UTF-8, Seiten getrennt; eigener Zeilenindex
+            public byte[]? Document;
+            public int DocumentPages;
+            public bool ReadingDocument;
+            public TextPager? Doc;
+            public Task? DocIndex;
 
             public CancellationToken Token => Cts.Token;
         }
@@ -119,7 +125,21 @@ namespace Aitri.Viewer
         public string Status => StatusText.Text ?? "";
 
         /// <summary>Der Zeilenindex der Textansicht ist fertig.</summary>
-        public bool IndexComplete => _s?.Text?.IndexComplete == true;
+        public bool IndexComplete => _s is { } s && PagerOf(s)?.IndexComplete == true;
+
+        /// <summary>Text oder Dokumenttext: Zeilen mit Index, Suchen geht.</summary>
+        static bool IsText(ViewerKind? mode) => mode is ViewerKind.Text or ViewerKind.Document;
+
+        /// <summary>Der Zeilenindex der gezeigten Art (Text der Datei bzw. Dokumenttext); null bei Hex und Bild.</summary>
+        static TextPager? PagerOf(Shown s) => s.Mode switch
+        {
+            ViewerKind.Document => s.Doc,
+            ViewerKind.Text => s.Text,
+            _ => null,
+        };
+
+        /// <summary>Der laufende bzw. letzte Indexlauf der gezeigten Art.</summary>
+        static Task? IndexOf(Shown s) => s.Mode == ViewerKind.Document ? s.DocIndex : s.Index;
 
         /// <summary>Ein Bild wird gezeigt.</summary>
         public bool HasImage => Picture.Source != null;
@@ -146,9 +166,12 @@ namespace Aitri.Viewer
         /// gibt sie frei. Fertig, sobald die Art geladen ist (der Textindex läuft dann weiter), gescheitert (Meldung), abgebrochen
         /// (<paramref name="ct"/>) oder von einer anderen Datei abgelöst. Ein Abbruch über <paramref name="ct"/> wirkt sofort (auch wenn das
         /// Lesen im Hintergrund noch hängt) und beendet auch Index und Dekodieren; die Statuszeile meldet danach nichts mehr als „wird gelesen“
-        /// – vor dem Lesen des Anfangs Abgebrochenes bleibt leer. Wirft nicht.
+        /// – vor dem Lesen des Anfangs Abgebrochenes bleibt leer. Wirft nicht. <paramref name="documentPages"/> (aus einem Suchergebnis): eine
+        /// PDF bzw. .docx erscheint als ihr gelesener Text (<see cref="ViewerKind.Document"/>, Seiten getrennt durch „— Seite {0} —“), gelesen auf
+        /// dem Thread-Pool (F16); liefert er nichts, wie sonst.
         /// </summary>
-        public async Task ShowAsync(string path, CancellationToken ct)
+        public async Task ShowAsync(string path, CancellationToken ct,
+            Func<string, CancellationToken, Task<IReadOnlyList<string>?>>? documentPages = null)
         {
             IFileSystem fs = _fs ?? throw new InvalidOperationException("ViewerView.Init fehlt");
             Release();
@@ -166,6 +189,12 @@ namespace Aitri.Viewer
                 s.HeadRead = true;
                 s.Length = length;
                 s.Encoding = EncodingDetector.Detect(head);
+                if (documentPages != null && ViewerOptions.IsDocument(s.Name) && await ReadDocumentAsync(s, documentPages))
+                {
+                    await LoadModeAsync(s, ViewerKind.Document);
+                    return;
+                }
+                if (!IsCurrent(s)) return;
                 await LoadModeAsync(s, ViewerKinds.Guess(s.Name, head));
             }
             catch (OperationCanceledException)
@@ -178,10 +207,56 @@ namespace Aitri.Viewer
             }
         }
 
-        /// <summary>Schaltet die Art um (1/2/3 im Fenster); erst, wenn der Anfang der Datei gelesen ist.</summary>
+        /// <summary>
+        /// Liest den Dokumenttext (Index bzw. Leseprozess, auf dem Thread-Pool) und legt ihn als UTF-8 ab; true, wenn es Text gibt. Scheitert das
+        /// Lesen, zeigt der Betrachter die Datei wie sonst (kein Fehler).
+        /// </summary>
+        async Task<bool> ReadDocumentAsync(Shown s, Func<string, CancellationToken, Task<IReadOnlyList<string>?>> documentPages)
+        {
+            s.ReadingDocument = true;
+            UpdateStatus();
+            try
+            {
+                string path = s.Path;
+                CancellationToken token = s.Token;
+                (byte[]? bytes, int pages) = await Task.Run(async () =>
+                {
+                    IReadOnlyList<string>? read = await documentPages(path, token).ConfigureAwait(false);
+                    return read is { Count: > 0 } ? (Encoding.UTF8.GetBytes(DocumentText(read)), read.Count) : ((byte[]?)null, 0);
+                }, token).WaitAsync(token);
+                if (bytes == null || !IsCurrent(s)) return false;
+                s.Document = bytes;
+                s.DocumentPages = pages;
+                return true;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Trace.TraceWarning(@"Betrachter: Dokumenttext von " + s.Path + @": " + e.Message);
+                return false;
+            }
+            finally
+            {
+                s.ReadingDocument = false;
+            }
+        }
+
+        /// <summary>Die Seiten untereinander, getrennt durch eine Zeile „— Seite {n} —“ vor jeder weiteren Seite.</summary>
+        internal static string DocumentText(IReadOnlyList<string> pages)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < pages.Count; i++)
+            {
+                if (i > 0) sb.Append('\n').Append(L.F("— Seite {0} —", i + 1)).Append('\n');
+                sb.Append((pages[i] ?? "").TrimEnd('\r', '\n'));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Schaltet die Art um (1/2/3 im Fenster); erst, wenn der Anfang der Datei gelesen ist. Dokumenttext nur, wenn es ihn gibt.</summary>
         public Task SetModeAsync(ViewerKind kind)
         {
             if (_s is not { HeadRead: true } s || s.Mode == kind) return Task.CompletedTask;
+            if (kind == ViewerKind.Document && s.Document == null) return Task.CompletedTask;
             return LoadModeAsync(s, kind);
         }
 
@@ -192,18 +267,19 @@ namespace Aitri.Viewer
         /// </summary>
         public async Task<string?> FindAsync(string text, bool next)
         {
-            if (_s is not { Mode: ViewerKind.Text, Text: { } pager } s) return L.T("Suchen geht nur in der Textansicht (1).");
+            if (_s is not { } s || !IsText(s.Mode) || PagerOf(s) is not { } pager) return L.T("Suchen geht nur in der Textansicht (1).");
             if (text.Length == 0) return null;
+            ViewerKind mode = s.Mode!.Value;
             long from = next && TextView.HighlightLine >= 0 ? TextView.HighlightLine + 1 : TextView.TopLine;
             // Index abgebrochen oder gescheitert: neu beginnen, sonst wartet die Suche vergeblich
-            if (s.Index is { IsCompleted: true } && !pager.IndexComplete) StartIndex(s);
+            if (IndexOf(s) is { IsCompleted: true } && !pager.IndexComplete) StartIndex(s);
             _find?.Cancel();
             var find = CancellationTokenSource.CreateLinkedTokenSource(s.Token);
             _find = find;
             try
             {
                 long? hit = await pager.FindAsync(text, from, matchCase: false, find.Token);
-                if (!IsCurrent(s) || s.Mode != ViewerKind.Text || find.IsCancellationRequested) return null;
+                if (!IsCurrent(s) || s.Mode != mode || find.IsCancellationRequested) return null;
                 if (hit is not { } line) return L.F("„{0}“ nicht gefunden", text);
                 TextView.Highlight(line, text);
                 return null;
@@ -290,6 +366,15 @@ namespace Aitri.Viewer
                         }
                         TextView.SetSource(new PagerLines(s.Text), s.TextTop);
                         break;
+                    case ViewerKind.Document:
+                        if (s.Doc == null)
+                        {
+                            byte[] doc = s.Document!;
+                            s.Doc = new TextPager(() => new MemoryStream(doc, writable: false), Encoding.UTF8);
+                            StartIndex(s);
+                        }
+                        TextView.SetSource(new PagerLines(s.Doc), s.DocTop);
+                        break;
                     case ViewerKind.Hex:
                         if (s.Hex is { IsFaulted: true } or { IsCanceled: true }) s.Hex = null;
                         s.Hex ??= Task.Run(() => new HexPager(s.Open), s.Token);
@@ -320,12 +405,15 @@ namespace Aitri.Viewer
         {
             if (s.Mode == ViewerKind.Text) s.TextTop = TextView.TopLine;
             else if (s.Mode == ViewerKind.Hex) s.HexTop = TextView.TopLine;
+            else if (s.Mode == ViewerKind.Document) s.DocTop = TextView.TopLine;
         }
 
+        /// <summary>Zeilenindex der gezeigten Art (Text der Datei bzw. Dokumenttext) im Hintergrund.</summary>
         void StartIndex(Shown s)
         {
-            Task index = s.Text!.IndexAsync(null, s.Token);
-            s.Index = index;
+            Task index = PagerOf(s)!.IndexAsync(null, s.Token);
+            if (s.Mode == ViewerKind.Document) s.DocIndex = index;
+            else s.Index = index;
             _poll.Start();
             _ = WatchIndexAsync(s, index);
         }
@@ -339,22 +427,22 @@ namespace Aitri.Viewer
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { }
             catch (Exception e)
             {
-                if (IsCurrent(s) && s.Mode == ViewerKind.Text) Fail(s, e);
+                if (IsCurrent(s) && IsText(s.Mode)) Fail(s, e);
             }
             if (!IsCurrent(s)) return;
-            if (s.Mode == ViewerKind.Text) TextView.Refresh();
+            if (IsText(s.Mode)) TextView.Refresh();
             UpdateStatus();
         }
 
         /// <summary>Während der Index läuft: neue Zeilen zeigen, Fortschritt in der Statuszeile.</summary>
         void OnPoll()
         {
-            if (_s is not { Index: { IsCompleted: false } } s)
+            if (_s is not { } s || IndexOf(s) is not { IsCompleted: false })
             {
                 _poll.Stop();
                 return;
             }
-            if (s.Mode == ViewerKind.Text) TextView.Refresh();
+            if (IsText(s.Mode)) TextView.Refresh();
             UpdateStatus();
         }
 
@@ -438,6 +526,7 @@ namespace Aitri.Viewer
             s.Outer.Dispose();
             s.Cts.Cancel();
             s.Text?.Dispose();
+            s.Doc?.Dispose();
             s.Image?.ContinueWith(t =>
             {
                 if (t.IsCompletedSuccessfully) t.Result.Bitmap.Dispose();
@@ -494,10 +583,20 @@ namespace Aitri.Viewer
 
         void UpdateStatus() => StatusText.Text = StatusFor(_s);
 
+        /// <summary>Zeilen bzw. Fortschritt des Zeilenindex.</summary>
+        static string LinesText(TextPager t, Task? index, System.Globalization.CultureInfo culture)
+        {
+            string lines = t.KnownLines.ToString("N0", culture);
+            return t.IndexComplete ? L.F("{0} Zeilen", lines)
+                : index is { IsCompleted: false } ? L.F("Index: {0} Zeilen …", lines)
+                : L.F("{0} Zeilen (Index unvollständig)", lines);
+        }
+
         string StatusFor(Shown? s)
         {
             if (s == null) return "";
             if (!s.HeadRead) return Message == null && !s.Token.IsCancellationRequested ? L.T("Wird gelesen …") : "";
+            if (s.ReadingDocument && s.Mode == null) return L.T("Dokumenttext wird gelesen …");
             var culture = FileColumns.Culture;
             var parts = new List<string>();
             switch (s.Mode)
@@ -505,13 +604,12 @@ namespace Aitri.Viewer
                 case ViewerKind.Text:
                     parts.Add(L.T("Text"));
                     parts.Add(EncodingName(s.Encoding));
-                    if (s.Text is { } t)
-                    {
-                        string lines = t.KnownLines.ToString("N0", culture);
-                        parts.Add(t.IndexComplete ? L.F("{0} Zeilen", lines)
-                            : s.Index is { IsCompleted: false } ? L.F("Index: {0} Zeilen …", lines)
-                            : L.F("{0} Zeilen (Index unvollständig)", lines));
-                    }
+                    if (s.Text is { } t) parts.Add(LinesText(t, s.Index, culture));
+                    break;
+                case ViewerKind.Document:
+                    parts.Add(L.T("Dokumenttext"));
+                    parts.Add(s.DocumentPages == 1 ? L.T("1 Seite") : L.F("{0} Seiten", s.DocumentPages.ToString("N0", culture)));
+                    if (s.Doc is { } d) parts.Add(LinesText(d, s.DocIndex, culture));
                     break;
                 case ViewerKind.Hex:
                     parts.Add(L.T("Hex"));

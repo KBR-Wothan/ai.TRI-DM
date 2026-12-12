@@ -231,6 +231,7 @@ namespace Aitri
                 SettingsStore.KeysFile => "Die Tastenbelegung konnte nicht gespeichert werden: {0}",
                 KiSettings.FileName => "Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.",
                 NamingStore.FileName => "Die Benennung (Vorlage, Hinweise, Absenderliste) konnte nicht gespeichert werden: {0}",
+                SettingsStore.SearchesFile => "Die zuletzt benutzten Suchen konnten nicht gespeichert werden: {0}",
                 _ => "Die Einstellungen konnten nicht gespeichert werden: {0}",
             };
             Notify(L.F(message, error.Message), error: true);

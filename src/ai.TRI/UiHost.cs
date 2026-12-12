@@ -36,6 +36,7 @@ namespace Aitri
             _rt.Saver.Failed += OnSaveFailed;   // Speichern im Hintergrund gescheitert: Meldung
             Ki = new KiUi(rt.Services.Ki, this, window.ShowBusy);
             _ = Ki.RefreshAvailabilityAsync();   // im Hintergrund; bis dahin zeigt keine Funktion einen KI-Eintrag
+            if (rt.Services.Searches is { } searches) searches.Changed += () => SaveSearches(searches);
         }
 
         // ---- Dateioperationen ----
@@ -172,11 +173,88 @@ namespace Aitri
         /// F3 / Umschalt+F3: Betrachterfenster (<see cref="Viewer.ViewerWindow"/>) über dem Hauptfenster, in Lage und Größe des letzten;
         /// wartet nicht, bis es geschlossen ist. Mehrere dürfen gleichzeitig offen sein.
         /// </summary>
-        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null)
         {
             if (panelFiles.Count == 0) return Task.CompletedTask;
-            new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session).Show(_window);
+            new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session, options).Show(_window);
             return Task.CompletedTask;
+        }
+
+        // ---- Suche ----
+
+        /// <summary>
+        /// Alt+F7: Suchdialog (<see cref="SearchDialog"/>) – alles aus dem Speicher (F16): „kein Index für diesen Ordner“ aus den Suchorten der
+        /// Einstellungen, der Grund, warum „Index anlegen“ hier nicht geht (F20/M5), die markierten Ordner des aktiven Panels und die zuletzt
+        /// benutzten Suchen. Wird „Index anlegen“ gewählt, legt <see cref="CreateIndexAsync"/> den Suchort im Hintergrund an; die gelieferte Suche
+        /// läuft gleich ohne Index.
+        /// </summary>
+        public async Task<SearchQuery?> AskSearchAsync(SearchQuery proposal)
+        {
+            AppServices s = _rt.Services;
+            StringComparer names = _rt.Platform.Fs.NameComparer;
+            PanelTab tab = _rt.Ws.Active.Active;
+            List<string> marked = tab.View.Visible.Where(i => !i.IsParent && i.Marked && i.Entry.IsDir).Select(tab.PathOf).ToList();
+            var context = new SearchDialogContext
+            {
+                HasIndex = folder => SearchForm.HasIndex(s.Settings.Search, folder, names),
+                IndexWhyNot = SearchForm.IndexWhyNot(s.IndexControl),
+                MarkedFolders = marked,
+                Recent = s.Searches?.All ?? [],
+            };
+            var dialog = new SearchDialog(proposal, context);
+            if (await _window.ShowOverlayAsync(dialog) is not SearchQuery q) return null;
+            if (dialog.CreateIndex && q.Folders.Count > 0) _ = CreateIndexAsync(q.Folders[0]);
+            return q;
+        }
+
+        /// <summary>
+        /// „Für diesen Ordner einen Index anlegen“ (F20, Task 6 M6): nur im Fenster, das den Index pflegt. Erst in die Einstellungen (sie sind
+        /// maßgeblich, F21; die Gruppe wird ersetzt, nicht verändert – F9), speichern, dann <see cref="IIndexControl.AddLocationAsync"/> im
+        /// Hintergrund. Scheitert es, eine Meldung.
+        /// </summary>
+        async Task CreateIndexAsync(string folder)
+        {
+            IIndexControl? control = _rt.Services.IndexControl;
+            string? why = SearchForm.IndexWhyNot(control);
+            if (control == null || why != null)
+            {
+                Notify(why ?? L.T("In diesem Fenster gibt es keinen Suchindex."), error: true);
+                return;
+            }
+            StringComparer names = _rt.Platform.Fs.NameComparer;
+            AppSettings settings = _rt.Services.Settings;
+            SearchSettings search = (settings.Search ?? new SearchSettings()).Clone();
+            SearchLocation? location = search.Locations.FirstOrDefault(l => l != null && names.Equals(FsPath.Normalize(l.Path), FsPath.Normalize(folder)));
+            if (location == null)
+            {
+                location = new SearchLocation { Path = folder };
+                search.Locations.Add(location);
+                settings.Search = search;
+                await SaveSettingsAsync();
+            }
+            SearchLocation add = location.Clone();
+            try
+            {
+                await Task.Run(() => control.AddLocationAsync(add));
+                Notify(L.F("Der Index für „{0}“ wird im Hintergrund aufgebaut.", FsPath.Name(folder)));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // bewusst jede Ausnahme: der Nutzer soll den Grund lesen (z. B. ein anderes Fenster hat das Schreiben übernommen)
+                Notify(L.F("Der Index ließ sich nicht anlegen: {0}", e.Message), error: true);
+            }
+        }
+
+        /// <summary>Die Lückenliste eines Suchergebnisses (Lückenzeile, <c>search.gaps</c>).</summary>
+        public async Task ShowGapsAsync(SearchSource s) => await _window.ShowOverlayAsync(new GapListDialog(s));
+
+        /// <summary>searches.json im Hintergrund – erst, wenn die Datei gelesen ist (sonst gingen ältere Suchen verloren).</summary>
+        void SaveSearches(RecentSearches searches)
+        {
+            if (!searches.Loaded) return;
+            RecentSearchesFile snapshot = searches.ToFile();
+            if (_dispatcher.CheckAccess()) _ = SaveAsync(SettingsStore.SearchesFile, snapshot);
+            else _dispatcher.Post(() => _ = SaveAsync(SettingsStore.SearchesFile, snapshot));
         }
 
         /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>

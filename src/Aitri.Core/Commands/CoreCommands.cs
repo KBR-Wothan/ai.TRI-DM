@@ -302,13 +302,8 @@ namespace Aitri
         /// <summary>Der Suchindex dieses Fensters, wenn es ihn pflegt; sonst null.</summary>
         static IIndexControl? IndexWriter(CommandContext c) => c.Services.IndexControl is { Ready: true, IsWriter: true } x ? x : null;
 
-        static string? IndexWhyNot(CommandContext c) => c.Services.IndexControl switch
-        {
-            null => L.T("In diesem Fenster gibt es keinen Suchindex."),
-            { Failure: { } why } => why,                         // M5: hier gescheitert – nicht „ein anderes Fenster“
-            { Ready: false } => L.T("Der Suchindex wird gerade geöffnet."),
-            _ => L.T("Der Index wird von einem anderen ai.TRI-Fenster gepflegt."),
-        };
+        /// <summary>M5: hier gescheitert – dieser Grund, nicht „ein anderes Fenster“ (eine Stelle für Befehle und den Suchdialog, F20).</summary>
+        static string? IndexWhyNot(CommandContext c) => SearchForm.IndexWhyNot(c.Services.IndexControl);
 
         /// <summary>„Index jetzt aktualisieren“: Abgleich aller Suchorte im Hintergrund; den Stand zeigt die Statuszeile.</summary>
         static Task UpdateIndexAsync(CommandContext c)

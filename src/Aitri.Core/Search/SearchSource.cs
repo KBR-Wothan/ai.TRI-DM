@@ -40,6 +40,9 @@ namespace Aitri
         /// <summary>Die Suche (Kopfzeile, zuletzt benutzte Suchen, erneut ausführen).</summary>
         public SearchQuery Query { get; }
 
+        /// <summary>Der Begriff des Titels (Kopfzeile): der Text, sonst der Name der Suche.</summary>
+        public string Term => _term;
+
         /// <summary>F25: Suchtext für den Betrachter (F3) – der erste Begriff, der vorkommen soll; null ohne Inhaltssuche.</summary>
         public string? FindText { get; }
 

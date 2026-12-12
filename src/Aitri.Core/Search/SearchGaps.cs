@@ -23,7 +23,7 @@ namespace Aitri
         readonly List<string> _problems = [];
         readonly List<string> _everythingMismatch = [];
         int _count;
-        bool _usedIndex;
+        bool _usedIndex, _usedEverything;
 
         readonly StringComparer _names;
 
@@ -114,6 +114,20 @@ namespace Aitri
             lock (_lock) _usedIndex = true;
         }
 
+        /// <summary>
+        /// S4-R28: Namen kamen (zumindest für einen Ort) von Everything – dort gelten dessen Ausschlüsse (was Everything nicht erfasst, fehlt). Die
+        /// Oberfläche sagt das in der Kopfzeile des Suchergebnisses.
+        /// </summary>
+        public bool UsedEverything
+        {
+            get { lock (_lock) return _usedEverything; }
+        }
+
+        internal void SetUsedEverything()
+        {
+            lock (_lock) _usedEverything = true;
+        }
+
         /// <summary>Alles vergessen (vor einem neuen Lauf derselben Suche).</summary>
         public void Clear()
         {
@@ -125,6 +139,7 @@ namespace Aitri
                 _everythingMismatch.Clear();
                 _count = 0;
                 _usedIndex = false;
+                _usedEverything = false;
             }
             Changed?.Invoke();
         }

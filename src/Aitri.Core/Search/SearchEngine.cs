@@ -830,6 +830,7 @@ namespace Aitri
                     _everythingRunning = false;
                     return false;
                 }
+                if (_open) _gaps.SetUsedEverything();   // S4-R28: hier gelten Everythings Ausschlüsse – die Kopfzeile sagt es
                 return true;
             }
 

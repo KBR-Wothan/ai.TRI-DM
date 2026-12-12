@@ -62,6 +62,7 @@ namespace Aitri
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
+            SearchCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
@@ -100,6 +101,7 @@ namespace Aitri
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
             var indexNotices = new NoticeRelay();
             SearchHost? search = StartSearch(place, platform, services, indexNotices);
+            CreateSearch(store, platform, services, post);
             return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest)
             {
                 Search = search,
@@ -126,6 +128,30 @@ namespace Aitri
                 () => services.Settings.Search ?? new SearchSettings(), notices.Post);
             services.IndexControl = search;
             return search;
+        }
+
+        /// <summary>
+        /// Die Suche des Hauptfensters (Konzept 5.3): Index (je Lauf frisch, F1), Leseprozesse, Everything der Plattform (F18; ob es läuft, fragt
+        /// erst der Suchlauf – nie der UI-Thread) und die Einstellungen der Suche; dazu die zuletzt benutzten Suchen. searches.json wird im
+        /// Hintergrund gelesen und auf dem UI-Thread übernommen (<see cref="RecentSearches.Load"/>); ohne Speichern bleibt die Liste leer.
+        /// </summary>
+        static void CreateSearch(SettingsStore store, IPlatform platform, AppServices services, Action<Action> post)
+        {
+            services.Search = new SearchEngine(platform.Fs, () => services.Index, services.Readers, platform.Everything,
+                () => services.Settings.Search ?? new SearchSettings(), SystemClock.Instance);
+            var searches = new RecentSearches();
+            services.Searches = searches;
+            _ = Task.Run(() =>
+            {
+                List<SearchQuery> items;
+                try { items = store.Load<RecentSearchesFile>(SettingsStore.SearchesFile).Items ?? []; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning(@"Startup: searches.json: " + ex.Message);
+                    items = [];
+                }
+                post(() => searches.Load(items));
+            });
         }
 
         /// <summary>
