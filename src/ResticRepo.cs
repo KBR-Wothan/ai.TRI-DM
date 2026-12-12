@@ -52,7 +52,8 @@ namespace ToxArchiv
         /// <summary>Nur für Tests: wird mit jedem erzeugten Restic-Aufrufer aufgerufen (um CallLog und Ergebnisse zu prüfen).</summary>
         internal static Action<Restic> Created;
 
-        static Restic New(BackupTarget t, string password)
+        /// <summary>Ein Restic-Aufrufer für das Ziel (auch für den Lauf, ResticRunner); ruft den Testhaken Created auf.</summary>
+        internal static Restic New(BackupTarget t, string password)
         {
             var r = Restic.For(t, password);
             var hook = Created;

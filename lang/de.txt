@@ -2007,7 +2007,6 @@
 2157	restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet.
 2158	Die Verschlüsselung (restic) konnte nicht gestartet werden.
 2159	StoreMode 
-2160	Verschlüsselte Ziele werden noch nicht gesichert.
 2161	verschlüsselt
 2162	In der verschlüsselten Sicherung fehlt der Ordner ab dem nächsten Lauf; frühere Stände enthalten ihn weiter.
 2163	CSS ArchiveManager restic
@@ -2047,3 +2046,36 @@
 2201	Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}
 2202	^[0-9a-fA-F]{64}$
 2203	Kennung oder Marke der Bindung ungültig
+2204	Stand: {0}
+2205	Stände am Ziel: {0}
+2206	Notfallblatt nicht bestätigt
+2207	Kennwort fehlt oder passt nicht
+2208	Sicherung am Ziel fehlt oder ist eine andere
+2209	restic fehlt: {0}
+2210	liste.bin
+2211	staende.txt
+2212	#CSAM-STAENDE 1
+2213	anzahl=
+2214	letzter=
+2215	Das Notfallblatt dieses Ziels ist noch nicht bestätigt. Ohne bestätigtes Notfallblatt wird nicht verschlüsselt gesichert.
+2216	Das Kennwort der verschlüsselten Sicherung ist auf diesem Rechner nicht lesbar (anderer Benutzer oder Rechner). Bitte das Kennwort vom Notfallblatt neu eingeben.
+2217	Für diesen Auftrag ist kein Kennwort der verschlüsselten Sicherung gespeichert.
+2218	Das gespeicherte Kennwort passt nicht zur verschlüsselten Sicherung am Ziel.
+2219	Am Ziel fehlt die verschlüsselte Sicherung dieses Auftrags, oder dort liegt eine andere. Es wird keine neue angelegt.
+2220	Quelle nicht erreichbar: {0}. Ein verschlüsselter Stand muss vollständig sein – die Quelle wieder erreichbar machen oder in einen eigenen Auftrag legen.
+2221	Prüfe die verschlüsselte Sicherung am Ziel …
+2222	Keine Dateien zu sichern – es wurde kein Stand angelegt.
+2223	Die Anzahl der Stände am Ziel ist nicht abrufbar: {0}
+2224	Lege die verschlüsselte Sicherung am Ziel an …
+2225	RepoPlace 
+2226	Entferne den Schlüssel des alten Kennworts …
+2227	Der Schlüssel des alten Kennworts wurde nicht entfernt, der nächste Lauf versucht es erneut: {0}
+2228	Der Schlüssel des alten Kennworts ist entfernt, der Auftrag ließ sich aber nicht speichern: {0}
+2229	backup
+2230	--group-by
+2231	host,tags
+2232	--force
+2233	Verschlüssele und übertrage Dateien …
+2234	Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}
+2235	Datei nicht gesichert: {0}
+2236	Die Sicherung am Ziel wird gerade von einem anderen Programm oder Rechner benutzt. Bitte später erneut versuchen.

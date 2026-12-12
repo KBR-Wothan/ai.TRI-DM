@@ -372,7 +372,7 @@ namespace ToxArchiv
                     bool running, waiting;
                     BackupStatus.QueueFlags(items, r.Job.Id, t.Id, out running, out waiting);
                     var e = Last(r.Job, t);
-                    states.Add(BackupStatus.Of(t, e, running, waiting, loginLost));
+                    states.Add(BackupStatus.Of(r.Job, t, e, running, waiting, loginLost));
                     lasts.Add(e);
                     if (e != null && (newest == null || e.Start > newest.Value)) newest = e.Start;
                 }
@@ -394,7 +394,7 @@ namespace ToxArchiv
                 bool running, waiting;
                 BackupStatus.QueueFlags(items, r.Job.Id, t.Id, out running, out waiting);
                 var e = Last(r.Job, t);
-                r.Status = BackupStatus.Of(t, e, running, waiting, loginLost);
+                r.Status = BackupStatus.Of(r.Job, t, e, running, waiting, loginLost);
                 gr.Cells[CName].Value = t.Name;
                 gr.Cells[CKind].Value = BackupStatus.KindShort(t.Kind);
                 gr.Cells[CWhere].Value = TargetSetup.Where(t, AccountName(t));

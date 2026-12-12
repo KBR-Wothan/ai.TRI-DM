@@ -117,13 +117,14 @@ namespace ToxArchiv.Tests
             var cloud = new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Archiv" };
             var local = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Sicherung" };
             var ok = new RunEntry { Result = RunResult.Ok };
-            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(cloud, ok, false, false, false));
-            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, ok, false, false, true));
-            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, null, false, false, true));
-            Assert.True(BackupStatus.NeedsLogin(BackupStatus.Of(cloud, ok, false, false, true)));
-            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(local, ok, false, false, true));
-            Assert.Equal(TargetStatus.Running, BackupStatus.Of(cloud, ok, true, false, true));
-            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(cloud, ok, false, true, true));
+            var job = new BackupJob { Name = "J" };
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, cloud, ok, false, false, false));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(job, cloud, ok, false, false, true));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(job, cloud, null, false, false, true));
+            Assert.True(BackupStatus.NeedsLogin(BackupStatus.Of(job, cloud, ok, false, false, true)));
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, local, ok, false, false, true));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(job, cloud, ok, true, false, true));
+            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(job, cloud, ok, false, true, true));
 
             // LoginLost liest den Zustand der Konfiguration (ohne rclone-Aufruf)
             Assert.False(BackupStatus.LoginLost());
@@ -133,6 +134,56 @@ namespace ToxArchiv.Tests
             Assert.False(BackupStatus.LoginLost());
             File.Delete(Path.Combine(data, "rclone.pass"));
             Assert.True(BackupStatus.LoginLost());
+        }
+
+        // Stufe 3: ein verschlüsseltes Ziel ohne bestätigtes Notfallblatt zeigt das sofort, auch ohne vorherigen Lauf
+        [Fact]
+        public void Status_UnconfirmedEncryptedTarget_SheetMissing()
+        {
+            var job = new BackupJob { Name = "J" };
+            var t = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            var ok = new RunEntry { Result = RunResult.Ok };
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, null, false, false, false));
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, ok, false, false, false));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(job, t, ok, true, false, false));
+            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(job, t, ok, false, true, false));
+            Assert.True(BackupStatus.IsError(TargetStatus.SheetMissing));
+            Assert.Equal(BackupStatus.Rank(TargetStatus.Failed), BackupStatus.Rank(TargetStatus.SheetMissing));
+            Assert.Equal("✖", BackupStatus.Symbol(TargetStatus.SheetMissing));
+            Assert.Equal(L.T("Notfallblatt nicht bestätigt"), BackupStatus.Text(TargetStatus.SheetMissing));
+            t.SheetConfirmed = true;
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, t, ok, false, false, false));
+            Assert.Equal(TargetStatus.Never, BackupStatus.Of(job, t, null, false, false, false));
+            // ein Ergebnis des Laufs wird zum Zustand
+            Assert.Equal(TargetStatus.RepoMismatch, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.RepoMismatch }, false, false, false));
+            Assert.True(BackupStatus.IsError(TargetStatus.RepoMismatch));
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.SheetMissing }, false, false, false));
+        }
+
+        [Fact]
+        public void Status_LostPassword_PasswordMissing()
+        {
+            var job = new BackupJob { Name = "J" };
+            var t = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted, SheetConfirmed = true };
+            var plain = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Offen" };
+            job.Targets.Add(t);
+            job.Targets.Add(plain);
+            var ok = new RunEntry { Result = RunResult.Ok };
+            // noch kein Kennwort abgelegt: nicht „verloren“ – das meldet erst der Lauf
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, t, ok, false, false, false));
+            // Kennwortdatei da, aber nicht entschlüsselbar (anderer Benutzer oder Rechner)
+            Directory.CreateDirectory(Path.Combine(data, "kennwort"));
+            File.WriteAllText(Path.Combine(data, "kennwort", job.Id + ".pass"), Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }));
+            Assert.True(JobSecret.Lost(job.Id));
+            Assert.Equal(TargetStatus.PasswordMissing, BackupStatus.Of(job, t, ok, false, false, false));
+            Assert.Equal(TargetStatus.PasswordMissing, BackupStatus.Of(job, t, null, false, false, false));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(job, t, ok, true, false, false));
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, plain, ok, false, false, false));
+            Assert.True(BackupStatus.IsError(TargetStatus.PasswordMissing));
+            Assert.Equal(L.T("Kennwort fehlt oder passt nicht"), BackupStatus.Text(TargetStatus.PasswordMissing));
+            Assert.Equal(TargetStatus.PasswordMissing, BackupStatus.Worst(new[] { TargetStatus.Ok, TargetStatus.PasswordMissing, TargetStatus.Unreachable }));
         }
 
         // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: die Warteschlange ist

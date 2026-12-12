@@ -95,7 +95,7 @@ Rückgabewerte:
 |------|-----------|
 | 0 | alle Ziele ohne Beanstandung gesichert |
 | 3 | Auftrag (oder Ziel) nicht gefunden |
-| 4 | `tools\rclone.exe` fehlt |
+| 4 | `tools\rclone.exe` fehlt, oder der Auftrag hat ein verschlüsseltes Ziel und `tools\restic.exe` fehlt |
 | 5 | `jobs.json` ist nicht lesbar |
 | 13 | mindestens ein Ziel mit Warnungen oder Fehlern |
 | 14 | mindestens ein Ziel nicht erreichbar |
@@ -103,8 +103,11 @@ Rückgabewerte:
 | 16 | Anmeldung abgelaufen oder fehlt (z. B. anderer Windows-Benutzer): in der Oberfläche „Neu anmelden“ |
 | 17 | Speicher beim Anbieter voll |
 | 18 | vom Unternehmen gesperrt (Firmenkonto) |
+| 19 | verschlüsseltes Ziel: Notfallblatt nicht bestätigt |
+| 20 | verschlüsseltes Ziel: Kennwort fehlt oder passt nicht |
+| 21 | verschlüsseltes Ziel: Sicherung am Ziel fehlt oder ist eine andere |
 
-Bei mehreren Zielen gilt der wichtigste Wert in der Reihenfolge 16 > 17 > 18 > 14 > 15 > 13 > 0; ein nicht erreichbares oder gesperrtes Ziel wird nicht verändert.
+Bei mehreren Zielen gilt der wichtigste Wert in der Reihenfolge 16 > 17 > 18 > 20 > 21 > 19 > 14 > 15 > 13 > 0; ein nicht erreichbares oder gesperrtes Ziel wird nicht verändert.
 
 Aufbau des Ziels mit Zeitreise (die Ordnernamen sind immer deutsch):
 

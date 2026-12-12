@@ -39,6 +39,9 @@ namespace ToxArchiv
             line(L.F("nur online: {0}", r.Online));
             line(L.F("Datenmenge: {0}", Fmt.Size(r.Bytes)));
             if (r.Corrected > 0) line(L.F("am Ziel korrigiert: {0}", r.Corrected));
+            // verschlüsseltes Ziel: der angelegte Stand (Kennung wie restic sie kurz zeigt) und die Anzahl der Stände
+            if (!string.IsNullOrEmpty(r.Snapshot)) line(L.F("Stand: {0}", r.Snapshot.Length > 8 ? r.Snapshot.Substring(0, 8) : r.Snapshot));
+            if (r.Snapshots > 0) line(L.F("Stände am Ziel: {0}", r.Snapshots));
 
             if (r.Planned.Count > 0)
             {
@@ -84,6 +87,9 @@ namespace ToxArchiv
                 case RunResult.QuotaFull: return L.T("Speicher voll");
                 case RunResult.Blocked: return L.T("Vom Unternehmen gesperrt");
                 case RunResult.AlreadyRunning: return L.T("Lauf läuft bereits");
+                case RunResult.SheetMissing: return L.T("Notfallblatt nicht bestätigt");
+                case RunResult.PasswordMissing: return L.T("Kennwort fehlt oder passt nicht");
+                case RunResult.RepoMismatch: return L.T("Sicherung am Ziel fehlt oder ist eine andere");
                 default: return L.T("Fehlgeschlagen");
             }
         }
@@ -167,7 +173,7 @@ namespace ToxArchiv
         }
     }
 
-    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 3 / 4 / 5 / 13-18 (siehe ExitCode).</summary>
+    /// <summary>Kommandozeile: --cli job &lt;Name|Id&gt; [ziel=…] [full=1] [dryrun=1]. Rückgabe 0 / 3 / 4 / 5 / 13-21 (siehe ExitCode).</summary>
     public static class BackupCli
     {
         public static int Run(string jobName, IDictionary<string, string> kv)
@@ -207,6 +213,11 @@ namespace ToxArchiv
                 Console.Error.WriteLine(L.F("rclone fehlt: {0}", BackupPaths.Rclone));
                 return 4;
             }
+            if (targets.Any(t => t.Mode == StoreMode.Encrypted) && !File.Exists(BackupPaths.Restic))
+            {
+                Console.Error.WriteLine(L.F("restic fehlt: {0}", BackupPaths.Restic));
+                return 4;
+            }
 
             bool full = get("full") == "1", dry = get("dryrun") == "1";
             var results = new List<RunResult>();
@@ -241,10 +252,12 @@ namespace ToxArchiv
             return ExitCode(results);
         }
 
-        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>
+        /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 20 &gt; 21 &gt; 19 &gt; 14 &gt; 15 &gt; 13 &gt; 0 (19 Notfallblatt
+        /// nicht bestätigt, 20 Kennwort fehlt oder passt nicht, 21 Sicherung am Ziel fehlt oder ist eine andere).</summary>
         public static int ExitCode(IEnumerable<RunResult> results)
         {
             bool auth = false, quota = false, blocked = false, unreach = false, running = false, other = false;
+            bool sheet = false, password = false, repo = false;
             foreach (var r in results)
                 switch (r)
                 {
@@ -255,11 +268,17 @@ namespace ToxArchiv
                     case RunResult.Blocked: blocked = true; break;
                     case RunResult.TargetUnreachable: unreach = true; break;
                     case RunResult.AlreadyRunning: running = true; break;
+                    case RunResult.SheetMissing: sheet = true; break;
+                    case RunResult.PasswordMissing: password = true; break;
+                    case RunResult.RepoMismatch: repo = true; break;
                     default: other = true; break;
                 }
             if (auth) return 16;
             if (quota) return 17;
             if (blocked) return 18;
+            if (password) return 20;
+            if (repo) return 21;
+            if (sheet) return 19;
             if (unreach) return 14;
             if (running) return 15;
             return other ? 13 : 0;

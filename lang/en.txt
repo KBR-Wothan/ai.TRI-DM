@@ -1457,7 +1457,6 @@
 2156	restic could not be started ({0}): {1}
 2157	restic could not be attached to the child process management and was ended.
 2158	Encryption (restic) could not be started.
-2160	Encrypted destinations are not backed up yet.
 2161	encrypted
 2162	The folder will be missing from the encrypted backup from the next run on; earlier versions still contain it.
 2169	The password must be at least {0} characters long.
@@ -1470,3 +1469,26 @@
 2189	The key of the backup was not found.
 2200	restic reports an error ({0}): {1}
 2201	The stored link between this target and its backup is damaged: {0}
+2204	Snapshot: {0}
+2205	Snapshots at the destination: {0}
+2206	Emergency sheet not confirmed
+2207	Password missing or wrong
+2208	Backup at the destination missing or a different one
+2209	restic missing: {0}
+2215	The emergency sheet of this destination has not been confirmed yet. Without a confirmed emergency sheet, no encrypted backup is made.
+2216	The password of the encrypted backup cannot be read on this computer (different user or computer). Please enter the password from the emergency sheet again.
+2217	No password of the encrypted backup is stored for this job.
+2218	The stored password does not match the encrypted backup at the destination.
+2219	The encrypted backup of this job is missing at the destination, or a different one is there. No new one is created.
+2220	Source not reachable: {0}. An encrypted snapshot must be complete – make the source reachable again or move it to a job of its own.
+2221	Checking the encrypted backup at the destination …
+2222	No files to back up – no snapshot was created.
+2223	The number of snapshots at the destination cannot be retrieved: {0}
+2224	Creating the encrypted backup at the destination …
+2226	Removing the key of the old password …
+2227	The key of the old password was not removed, the next run will try again: {0}
+2228	The key of the old password has been removed, but the job could not be saved: {0}
+2233	Encrypting and transferring files …
+2234	File not backed up – restic cannot read names ending with a space or a period: {0}
+2235	File not backed up: {0}
+2236	The backup at the destination is currently in use by another program or computer. Please try again later.

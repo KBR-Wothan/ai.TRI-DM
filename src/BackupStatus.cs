@@ -11,7 +11,9 @@ namespace ToxArchiv
     }
 
     /// <summary>Zustand eines Ziels in der Auftragsliste: aus dem letzten echten Lauf (Verlauf) und der Warteschlange.</summary>
-    public enum TargetStatus { Never, Ok, Warnings, Failed, AuthExpired, AuthMissing, QuotaFull, Blocked, Unreachable, Running, Waiting }
+    /// <summary>Zustand eines Ziels. Nur verschlüsselte Ziele: SheetMissing (Notfallblatt nicht bestätigt), PasswordMissing
+    /// (Kennwort fehlt oder passt nicht), RepoMismatch (Sicherung am Ziel fehlt oder ist eine andere).</summary>
+    public enum TargetStatus { Never, Ok, Warnings, Failed, AuthExpired, AuthMissing, QuotaFull, Blocked, Unreachable, Running, Waiting, SheetMissing, PasswordMissing, RepoMismatch }
 
     /// <summary>
     /// Was der Bereich „Sichern“ anzeigt und tut, ohne Bezug zur Oberfläche (späterer Umzug in das gemeinsame Programm):
@@ -33,14 +35,30 @@ namespace ToxArchiv
             return OfResult(lastReal.Result, lastReal.Cancelled);
         }
 
-        /// <summary>Zustand einer Zielzeile: wie Of(lastReal, running, waiting), dazu Spec 5.2 „Anmeldedaten verloren“ (M3): Ist
-        /// das Kennwort der Cloud-Konfiguration verloren (passwordLost, siehe LoginLost), zeigt jedes Cloud-Ziel sofort
-        /// „Anmeldung fehlt“ (mit „Neu anmelden“) – nicht erst nach dem nächsten Lauf. Läuft oder wartet es, gilt das.</summary>
-        public static TargetStatus Of(BackupTarget t, RunEntry lastReal, bool running, bool waiting, bool passwordLost)
+        /// <summary>Zustand einer Zielzeile: wie Of(lastReal, running, waiting); läuft oder wartet es, gilt das. Sonst, ohne auf
+        /// den nächsten Lauf zu warten: Ein verschlüsseltes Ziel ohne bestätigtes Notfallblatt zeigt „Notfallblatt nicht
+        /// bestätigt“, eines, dessen Kennwort auf diesem Rechner nicht entschlüsselbar ist (JobSecret.Lost), „Kennwort fehlt oder
+        /// passt nicht“. Dazu Spec 5.2 „Anmeldedaten verloren“ (M3): Ist das Kennwort der Cloud-Konfiguration verloren
+        /// (passwordLost, siehe LoginLost), zeigt jedes Cloud-Ziel „Anmeldung fehlt“ (mit „Neu anmelden“). Liest für
+        /// verschlüsselte Ziele die Kennwortdatei des Auftrags (ohne restic-Aufruf).</summary>
+        public static TargetStatus Of(BackupJob job, BackupTarget t, RunEntry lastReal, bool running, bool waiting, bool passwordLost)
         {
             var s = Of(lastReal, running, waiting);
-            if (passwordLost && t != null && t.IsCloud && s != TargetStatus.Running && s != TargetStatus.Waiting) return TargetStatus.AuthMissing;
+            if (s == TargetStatus.Running || s == TargetStatus.Waiting || t == null) return s;
+            if (t.Mode == StoreMode.Encrypted)
+            {
+                if (!t.SheetConfirmed) return TargetStatus.SheetMissing;
+                if (job != null && SecretLost(job.Id)) return TargetStatus.PasswordMissing;
+            }
+            if (passwordLost && t.IsCloud) return TargetStatus.AuthMissing;
             return s;
+        }
+
+        // Für die Anzeige gilt ein Lesefehler der Kennwortdatei nicht als Verlust – den meldet der nächste Lauf.
+        static bool SecretLost(string jobId)
+        {
+            try { return JobSecret.Lost(jobId); }
+            catch (Exception) { return false; }
         }
 
         /// <summary>Sind die Anmeldedaten der Cloud-Ziele verloren (RcloneConfig.PasswordLost: Konfiguration verschlüsselt,
@@ -64,6 +82,9 @@ namespace ToxArchiv
                 case RunResult.AuthMissing: return TargetStatus.AuthMissing;
                 case RunResult.QuotaFull: return TargetStatus.QuotaFull;
                 case RunResult.Blocked: return TargetStatus.Blocked;
+                case RunResult.SheetMissing: return TargetStatus.SheetMissing;
+                case RunResult.PasswordMissing: return TargetStatus.PasswordMissing;
+                case RunResult.RepoMismatch: return TargetStatus.RepoMismatch;
                 case RunResult.AlreadyRunning: return TargetStatus.Never;   // sagt nichts über das Ziel (LastReal überspringt es)
                 default: return TargetStatus.Failed;
             }
@@ -84,7 +105,8 @@ namespace ToxArchiv
         }
 
         /// <summary>Rangfolge für die Auftragszeile: läuft &gt; wartet &gt; Anmeldung abgelaufen = Anmeldung fehlt = Speicher voll =
-        /// gesperrt = Fehler &gt; nicht erreichbar &gt; Warnungen &gt; noch nie &gt; in Ordnung.</summary>
+        /// gesperrt = Notfallblatt nicht bestätigt = Kennwort fehlt = Sicherung am Ziel fehlt = Fehler &gt; nicht erreichbar &gt;
+        /// Warnungen &gt; noch nie &gt; in Ordnung.</summary>
         public static int Rank(TargetStatus s)
         {
             switch (s)
@@ -95,6 +117,9 @@ namespace ToxArchiv
                 case TargetStatus.AuthMissing:
                 case TargetStatus.QuotaFull:
                 case TargetStatus.Blocked:
+                case TargetStatus.SheetMissing:
+                case TargetStatus.PasswordMissing:
+                case TargetStatus.RepoMismatch:
                 case TargetStatus.Failed: return 5;
                 case TargetStatus.Unreachable: return 4;
                 case TargetStatus.Warnings: return 3;
@@ -124,7 +149,8 @@ namespace ToxArchiv
         public static bool IsError(TargetStatus s)
         {
             return s == TargetStatus.Failed || s == TargetStatus.AuthExpired || s == TargetStatus.AuthMissing ||
-                s == TargetStatus.QuotaFull || s == TargetStatus.Blocked || s == TargetStatus.Unreachable;
+                s == TargetStatus.QuotaFull || s == TargetStatus.Blocked || s == TargetStatus.Unreachable ||
+                s == TargetStatus.SheetMissing || s == TargetStatus.PasswordMissing || s == TargetStatus.RepoMismatch;
         }
 
         // ---------- Texte und Zeichen ----------
@@ -155,6 +181,9 @@ namespace ToxArchiv
                 case TargetStatus.QuotaFull: return L.T("Speicher beim Anbieter voll");
                 case TargetStatus.Blocked: return L.T("vom Unternehmen gesperrt");
                 case TargetStatus.Unreachable: return L.T("Ziel nicht erreichbar");
+                case TargetStatus.SheetMissing: return L.T("Notfallblatt nicht bestätigt");
+                case TargetStatus.PasswordMissing: return L.T("Kennwort fehlt oder passt nicht");
+                case TargetStatus.RepoMismatch: return L.T("Sicherung am Ziel fehlt oder ist eine andere");
                 case TargetStatus.Running: return L.T("läuft");
                 case TargetStatus.Waiting: return L.T("wartet");
                 default: return L.T("Fehler");
