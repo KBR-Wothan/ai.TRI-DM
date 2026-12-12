@@ -1902,3 +1902,7 @@
 1949	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index.
 1950	Der Suchindex in {0} ließ sich nicht neu anlegen.
 1951	Der Suchindex war beschädigt und wird neu aufgebaut. Die alte Datei liegt unter {0}.
+1952	Der Index wird von einem anderen ai.TRI-Fenster gepflegt.
+1953	Der beschädigte Suchindex liegt jetzt unter {0}, ein neuer ließ sich aber nicht anlegen: {1}
+1954	Der beschädigte Suchindex {0} ließ sich nicht beiseitelegen, und diese Dateien ließen sich nicht zurückbenennen: {1}
+1955	Der beschädigte Suchindex {0} ließ sich nicht umbenennen: {1}
