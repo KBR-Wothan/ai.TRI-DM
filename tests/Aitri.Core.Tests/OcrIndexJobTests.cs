@@ -254,20 +254,102 @@ namespace Aitri.Core.Tests
             Assert.Equal(scan, Assert.Single(job.Issues).Path);
         }
 
-        /// <summary>Kein Text erkannt (leere Seite): kein Eintrag – ein Eintrag hielte die Datei für erledigt –, aber ein Hinweis.</summary>
+        /// <summary>
+        /// I1: kein Text erkannt (leere Seite): kein Hinweis, sondern ein Vermerk (<c>.none</c>) unter der Prüfsumme – nie ein leerer Text, der
+        /// Index hielte die Datei sonst für gelesen. Der zweite Lauf erkennt nicht noch einmal; „Erneut erkennen“ tut es.
+        /// </summary>
         [Fact]
-        public async Task OcrJob_NoTextFound_IssueNoEntry()
+        public async Task OcrJob_BlankResult_MarkerWritten_NotRepeated_RetryRecognizesAgain()
         {
             string scan = Scan("Archiv/Leer.pdf", "leer");
+            string copy = Scan("Archiv/Kopie.pdf", "leer");
+            string sha = Sha(File.ReadAllBytes(scan));
             _pdf.Pages("Leer.pdf", "", "  ");
 
-            Job job = await Run(NewJob(scan));
+            var first = (OcrIndexJob)await Run(NewJob(scan));
 
-            Assert.Equal(JobState.DoneWithIssues, job.State);
-            Assert.Equal("Es wurde kein Text erkannt.", Assert.Single(job.Issues).Message);
-            Assert.Empty(_store.AllShas());
+            Assert.Equal(JobState.Done, first.State);
+            Assert.Empty(first.Issues);
+            Assert.Equal(1, first.Blank);
+            Assert.True(_store.IsBlank(sha));
+            Assert.Empty(_store.AllShas());                        // kein Text: der Index übernimmt nichts
+            Assert.Null(_store.TryRead(sha));
+
+            var second = (OcrIndexJob)await Run(NewJob(scan, copy));
+            Assert.Equal(new[] { scan }, _pdf.Recognized);         // nicht noch einmal (auch nicht die Kopie unter anderem Namen)
+            Assert.Equal(2, second.Skipped);
+
+            _pdf.Pages("Leer.pdf", "jetzt lesbar in Musterstadt");
+            var retry = (OcrIndexJob)await Run(new OcrIndexJob(_platform.Fs, _pdf, _store, [scan], OcrOptions.Default, retryBlank: true));
+            Assert.Equal(2, _pdf.Recognized.Count);
+            Assert.Equal(1, retry.Recognized);
+            Assert.False(_store.IsBlank(sha));                     // der Text ersetzt den Vermerk
+            Assert.Equal(new[] { "jetzt lesbar in Musterstadt" }, _store.TryRead(sha));
         }
 
+        /// <summary>„Erneut erkennen“ mit weiterhin leerem Ergebnis: Vermerk bleibt, keine Meldung; scheitert die Erkennung, bleibt der Vermerk liegen.</summary>
+        [Fact]
+        public async Task OcrJob_RetryBlank_StillBlank_MarkerKept()
+        {
+            string scan = Scan("Archiv/Leer.pdf", "leer");
+            string sha = Sha(File.ReadAllBytes(scan));
+            _store.WriteBlank(sha, "deu+eng");
+            _pdf.Pages("Leer.pdf", "");
+
+            var job = (OcrIndexJob)await Run(new OcrIndexJob(_platform.Fs, _pdf, _store, [scan], OcrOptions.Default, retryBlank: true));
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(1, job.Blank);
+            Assert.True(_store.IsBlank(sha));
+
+            _pdf.RecognizeThrows("Leer.pdf", new OcrException("abgebrochen"));
+            Job failed = await Run(new OcrIndexJob(_platform.Fs, _pdf, _store, [scan], OcrOptions.Default, retryBlank: true));
+            Assert.Equal(JobState.DoneWithIssues, failed.State);
+            Assert.True(_store.IsBlank(sha));
+        }
+
+        // ---------- Speicher der erkannten Texte: Vermerk ----------
+
+        [Fact]
+        public void OcrStore_BlankMarker_IgnoredByTextListing_DeletedWithText()
+        {
+            string sha = new string('a', 64), other = new string('b', 64);
+            _store.WriteBlank(sha, "deu+eng");
+            _store.Write(other, ["Text"]);
+
+            Assert.True(_store.IsBlank(sha));
+            Assert.False(_store.Has(sha));
+            Assert.True(_store.Has(other));
+            Assert.Equal(new[] { other }, _store.AllShas());               // der Vermerk ist kein erkannter Text
+            Assert.Null(OcrStore.ShaOf(sha + ".none"));                    // die Überwachung des Indexers sieht ihn nicht
+            Assert.Equal(new[] { sha }, _store.AllBlankShas());
+
+            _store.Write(sha, ["jetzt Text"]);                             // ein Text ersetzt den Vermerk
+            Assert.False(_store.IsBlank(sha));
+            _store.WriteBlank(sha, "deu");
+            _store.Delete(sha);                                            // zusammen mit dem Text
+            Assert.False(_store.IsBlank(sha));
+            Assert.False(_store.Has(sha));
+            Assert.Empty(_store.AllBlankShas());
+        }
+
+        // ---------- billige Verfügbarkeit (I2) ----------
+
+        [Fact]
+        public void SearchGaps_CountAndAny_NoCopy_StopAtFirstMatch()
+        {
+            var gaps = new SearchGaps();
+            for (int i = 0; i < 50_000; i++) gaps.Add(GapReason.NoTextLayer, @"C:\Archiv\Scan" + i + ".pdf");
+            gaps.Add(GapReason.Protected, @"C:\Archiv\Geheim.pdf");
+
+            Assert.Equal(50_000, gaps.CountOf(GapReason.NoTextLayer));
+            Assert.Equal(1, gaps.CountOf(GapReason.Protected));
+            Assert.Equal(0, gaps.CountOf(GapReason.NoTextFound));
+            int asked = 0;
+            Assert.True(gaps.Any(GapReason.NoTextLayer, p => { asked++; return p.EndsWith("Scan3.pdf", StringComparison.Ordinal); }));
+            Assert.Equal(4, asked);                                        // Scan0 … Scan3, dann Schluss
+            Assert.False(gaps.Any(GapReason.NoTextFound, _ => true));
+        }
         // ---------- Befehl ----------
 
         sealed class Control : IIndexControl
@@ -477,6 +559,51 @@ namespace Aitri.Core.Tests
             Assert.Equal(0, _pdf.UnavailableCalls);
         }
 
+        /// <summary>I1: „Erneut erkennen“ bietet nur Scans an, bei denen die Erkennung schon ohne Ergebnis lief; „Text erkennen“ lässt sie aus.</summary>
+        [Fact]
+        public async Task RecognizeAgainCommand_OnlyScansWithBlankResult()
+        {
+            await using Env e = await Setup();
+            CommandDef d = Assert.Single(e.R.All, x => x.Id == "search.recognizeAgain");
+            Assert.True(d.InPalette);
+            Assert.Empty(KeyMap.FromTemplate(KeyMapTemplates.Commander).For("search.recognizeAgain"));
+            Assert.Empty(KeyMap.FromTemplate(KeyMapTemplates.Mac).For("search.recognizeAgain"));
+            Assert.False(e.R.CanExecute("search.recognizeAgain", e.C));
+            Assert.Equal("Das Suchergebnis hat keine Scans, bei denen kein Text erkannt wurde.", e.R.WhyNot("search.recognizeAgain", e.C));
+
+            string blank = _t.P("Archiv/A/Scan.pdf");
+            e.Source.Gaps.Clear();
+            e.Source.Gaps.Add(GapReason.NoTextFound, blank);
+            Assert.False(e.R.CanExecute("search.recognize", e.C));          // nichts mit „ohne Textebene“ mehr
+            Assert.True(e.R.CanExecute("search.recognizeAgain", e.C));
+
+            Assert.True(await e.R.ExecuteAsync("search.recognizeAgain", e.C));
+            OcrIndexJob job = Assert.IsType<OcrIndexJob>(Assert.Single(e.S.Queue!.Jobs));
+            Assert.Equal(new[] { blank }, job.Files);
+            Assert.True(job.RetryBlank);
+        }
+
+        /// <summary>I2: die Prüfung für die Palette kopiert die Lücken nicht und hört beim ersten Scan im Suchort auf (50 000 Lücken).</summary>
+        [Fact]
+        public async Task RecognizeCommand_CanExecute_CheapWithManyGaps()
+        {
+            await using Env e = await Setup();
+            e.Source.Gaps.Clear();
+            e.Source.Gaps.Add(GapReason.NoTextLayer, _t.P("Archiv/A/Scan.pdf"));        // der erste liegt im Suchort
+            for (int i = 0; i < 50_000; i++) e.Source.Gaps.Add(GapReason.NoTextLayer, _t.P("Andere/Scan" + i + ".pdf"));
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++) Assert.True(e.R.CanExecute("search.recognize", e.C));
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.True(allocated < 2_000_000, "zu viel Speicher: " + allocated);      // eine Kopie der Lücken wären allein 400 KB je Aufruf
+            Assert.True(sw.ElapsedMilliseconds < 500, sw.ElapsedMilliseconds + " ms");
+        }
+
+        /// <summary>M2: nicht mehr Seiten erkennen, als der Index behält (2 000).</summary>
+        [Fact]
+        public void IndexLimits_OcrPageLimit_IsTheIndexLimit() => Assert.Equal(2000, IndexLimits.MaxPages);
         [Fact]
         public async Task PdfToolsStatus_Refresh_RaisesChangedOnlyOnChange()
         {

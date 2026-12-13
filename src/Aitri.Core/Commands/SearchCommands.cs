@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -30,58 +31,77 @@ namespace Aitri
                 c => Source(c) == null ? L.T("Die Liste der nicht durchsuchten Dateien gibt es nur in einem Suchergebnis.") : null);
             r.Add(new CommandDef(@"search.recognize", "Text erkennen (Scans im Suchergebnis)", SearchCat,
                     Keywords: "suche text erkennen ocr texterkennung scan lücken index tesseract"),
-                c => RecognizeFiles(c).Reason == null, RecognizeAsync, c => RecognizeFiles(c).Reason);
+                c => RecognizeWhyNot(c) == null, c => RecognizeAsync(c, GapReason.NoTextLayer), c => RecognizeWhyNot(c));
+            r.Add(new CommandDef(@"search.recognizeAgain", "Erneut erkennen (Scans ohne erkannten Text)", SearchCat,
+                    Keywords: "suche text erneut nochmal erkennen ocr texterkennung scan leer ohne ergebnis wiederholen"),
+                c => RecognizeWhyNot(c, GapReason.NoTextFound) == null, c => RecognizeAsync(c, GapReason.NoTextFound),
+                c => RecognizeWhyNot(c, GapReason.NoTextFound));
         }
 
         /// <summary>Die Scans eines Suchergebnisses, deren Text erkannt werden kann, oder der Grund, warum nichts geht (<see cref="RecognizeFiles"/>).</summary>
         public sealed record RecognizeOffer(IReadOnlyList<string> Files, int Outside, string? Reason);
 
         /// <summary>
-        /// Was <c>search.recognize</c> jetzt anbietet – nur aus dem Speicher (Lücken, Einstellungen, Zwischenspeicher der Werkzeuge), nie Dateien
-        /// oder Werkzeuge (F15, die Prüfung läuft auch im Palettenfilter auf dem UI-Thread). F13: nur Scans in einem Suchort (nicht in einem seiner
-        /// Ausschlüsse); der erkannte Text geht nur in den Speicher des Index, und ohne Suchort holte ihn niemand ab. F20: nur das Fenster, das den
-        /// Index pflegt.
+        /// Warum <c>search.recognize</c> (<paramref name="reason"/> = <see cref="GapReason.NoTextLayer"/>) bzw. <c>search.recognizeAgain</c>
+        /// (<see cref="GapReason.NoTextFound"/>) jetzt nicht geht; null = geht. Die billige Prüfung für Palette und Menüs (UI-Thread, I2): nur
+        /// Speicher, nie Dateien oder Werkzeuge (F15), keine Kopie der Lücken, und beim ersten Scan in einem Suchort ist Schluss. F13: nur Scans
+        /// in einem Suchort (nicht in einem seiner Ausschlüsse) – der Text geht nur in den Speicher des Index, und ohne Suchort holte ihn niemand
+        /// ab. F20: nur das Fenster, das den Index pflegt.
         /// </summary>
-        public static RecognizeOffer RecognizeFiles(CommandContext c)
+        public static string? RecognizeWhyNot(CommandContext c, GapReason reason = GapReason.NoTextLayer)
         {
-            if (Source(c) is not { } source) return Without(L.T("Text erkennen gibt es nur in einem Suchergebnis."));
-            if (!source.Gaps.ByReason.TryGetValue(GapReason.NoTextLayer, out IReadOnlyList<string>? scans) || scans.Count == 0)
-                return Without(L.T("Das Suchergebnis hat keine Scans ohne Textebene."));
+            bool again = reason == GapReason.NoTextFound;
+            if (Source(c) is not { } source) return L.T("Text erkennen gibt es nur in einem Suchergebnis.");
+            if (source.Gaps.CountOf(reason) == 0)
+                return again ? L.T("Das Suchergebnis hat keine Scans, bei denen kein Text erkannt wurde.") : L.T("Das Suchergebnis hat keine Scans ohne Textebene.");
             AppServices s = c.Services;
-            if (s.Queue == null || s.Pdf == null) return Without(L.T("In diesem Fenster gibt es keine Texterkennung."));
-            if (SearchForm.IndexWhyNot(s.IndexControl) is { } noIndex) return Without(noIndex);
-            if (s.IndexControl!.Place == null) return Without(L.T("Der Suchindex wird gerade geöffnet."));
+            if (s.Queue == null || s.Pdf == null) return L.T("In diesem Fenster gibt es keine Texterkennung.");
+            if (SearchForm.IndexWhyNot(s.IndexControl) is { } noIndex) return noIndex;
+            if (s.IndexControl!.Place == null) return L.T("Der Suchindex wird gerade geöffnet.");
             StringComparer names = c.Platform.Fs.NameComparer;
-            var inside = new List<string>();
-            foreach (string path in scans)
-                if (string.Equals(Path.GetExtension(FsPath.Name(path)), @".pdf", StringComparison.OrdinalIgnoreCase)
-                    && FsPath.Parent(path) is { } folder && SearchForm.HasIndex(s.Settings.Search, folder, names))
-                    inside.Add(path);
-            int outside = scans.Count - inside.Count;
-            if (inside.Count == 0) return new RecognizeOffer([], outside, L.T("Die Scans liegen in keinem Suchort – zuerst einen Index anlegen."));
-            string? tools = s.PdfStatus == null ? L.T("In diesem Fenster gibt es keine Texterkennung.") : s.PdfStatus.WhyNot();
-            return new RecognizeOffer(inside, outside, tools);
+            SearchSettings? search = s.Settings.Search;
+            if (!source.Gaps.Any(reason, p => Offered(p, search, names)))
+                return L.T("Die Scans liegen in keinem Suchort – zuerst einen Index anlegen.");
+            return s.PdfStatus == null ? L.T("In diesem Fenster gibt es keine Texterkennung.") : s.PdfStatus.WhyNot();
+        }
 
-            static RecognizeOffer Without(string reason) => new([], 0, reason);
+        /// <summary>Ein PDF in einem Suchort (nicht in einem seiner Ausschlüsse)? Nur Speicher.</summary>
+        static bool Offered(string path, SearchSettings? search, StringComparer names)
+            => string.Equals(Path.GetExtension(FsPath.Name(path)), @".pdf", StringComparison.OrdinalIgnoreCase)
+                && FsPath.Parent(path) is { } folder && SearchForm.HasIndex(search, folder, names);
+
+        /// <summary>
+        /// Was die Befehle jetzt anbieten, mit der vollen Liste: die Scans im Suchort und wie viele draußen bleiben. Nur für den Klick und die
+        /// Lückenliste – nicht für die Verfügbarkeit (<see cref="RecognizeWhyNot"/>, billig). Nur Speicher.
+        /// </summary>
+        public static RecognizeOffer RecognizeFiles(CommandContext c, GapReason reason = GapReason.NoTextLayer)
+        {
+            if (RecognizeWhyNot(c, reason) is { } why) return new RecognizeOffer([], 0, why);
+            IReadOnlyList<string> scans = Source(c)!.Gaps.ByReason[reason];
+            StringComparer names = c.Platform.Fs.NameComparer;
+            SearchSettings? search = c.Services.Settings.Search;
+            List<string> inside = scans.Where(p => Offered(p, search, names)).ToList();
+            return new RecognizeOffer(inside, scans.Count - inside.Count, null);
         }
 
         /// <summary>
-        /// „Text erkennen“: reiht einen <see cref="OcrIndexJob"/> für die Scans im Suchort ein. Den Text schreibt der Auftrag nur in den Speicher
-        /// der erkannten Texte; die Datei bleibt, wie sie ist, der Index übernimmt den Text (auch für Kopien) und die Suche findet ihn bei der
-        /// nächsten Suche.
+        /// „Text erkennen“ bzw. „Erneut erkennen“: reiht einen <see cref="OcrIndexJob"/> für die Scans im Suchort ein. Den Text schreibt der
+        /// Auftrag nur in den Speicher der erkannten Texte; die Datei bleibt, wie sie ist, der Index übernimmt den Text (auch für Kopien) und die
+        /// Suche findet ihn bei der nächsten Suche.
         /// </summary>
-        static Task RecognizeAsync(CommandContext c)
+        static Task RecognizeAsync(CommandContext c, GapReason reason)
         {
-            RecognizeOffer offer = RecognizeFiles(c);
+            RecognizeOffer offer = RecognizeFiles(c, reason);
+            if (offer.Reason != null || offer.Files.Count == 0) return Task.CompletedTask;
             AppServices s = c.Services;
-            var job = new OcrIndexJob(c.Platform.Fs, s.Pdf!, new OcrStore(s.IndexControl!.Place!.OcrDir), offer.Files, OcrOptions.Default);
+            var job = new OcrIndexJob(c.Platform.Fs, s.Pdf!, new OcrStore(s.IndexControl!.Place!.OcrDir), offer.Files, OcrOptions.Default,
+                retryBlank: reason == GapReason.NoTextFound);
             s.Queue!.Enqueue(job);
             c.Ui.Notify(offer.Outside > 0
                 ? L.F("Text erkennen: {0} Dateien eingereiht, {1} liegen in keinem Suchort und bleiben aus.", offer.Files.Count, offer.Outside)
                 : L.F("Text erkennen: {0} Dateien eingereiht.", offer.Files.Count));
             return Task.CompletedTask;
         }
-
 
         /// <summary>Die Suche des aktiven Tabs, wenn er ein Suchergebnis zeigt.</summary>
         static SearchSource? Source(CommandContext c) => c.Ws.Active.Active.List as SearchSource;

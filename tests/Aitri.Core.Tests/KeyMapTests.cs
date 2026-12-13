@@ -202,6 +202,7 @@ namespace Aitri.Core.Tests
                 ["search.open"] = "Alt+F7",
                 ["search.gaps"] = "",
                 ["search.recognize"] = "",
+                ["search.recognizeAgain"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

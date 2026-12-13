@@ -1686,7 +1686,6 @@
 2079	Recognize text: {0} files queued.
 2080	Recognize text ({0} files)
 2081	The file changed during text recognition – not saved.
-2082	No text was recognized.
 2083	The tools for text recognition cannot be checked: {0}
 2084	The tools for text recognition are still being checked.
 2085	Duplicate of {0}
@@ -1697,3 +1696,8 @@
 2090	Link or junction – contents not compared
 2091	Contents not read
 2092	Several entries that differ only in upper/lower case – not compared
+2093	Recognize again (scans without recognized text)
+2094	search text again retry recognize ocr text recognition scan blank no result repeat
+2095	The search result has no scans where no text was recognized.
+2096	Scan, text recognized – none found
+2098	Recognize _again

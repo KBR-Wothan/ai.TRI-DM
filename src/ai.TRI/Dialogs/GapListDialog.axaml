@@ -23,6 +23,7 @@
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <!-- „Text erkennen“ (search.recognize): nur sichtbar, wenn es Scans ohne Textebene gibt; ausgegraut mit dem Grund darüber -->
         <Button x:Name="RecognizeButton" MinWidth="110" IsVisible="False" Content="{l:Tr 'Text _erkennen'}" />
+        <Button x:Name="RecognizeAgainButton" MinWidth="110" IsVisible="False" Content="{l:Tr 'Er_neut erkennen'}" />
         <Button x:Name="CloseButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr 'S_chließen'}" />
       </StackPanel>
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
