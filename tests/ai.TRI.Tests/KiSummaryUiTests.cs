@@ -549,6 +549,26 @@ namespace Aitri.Tests
 
         // ---- KiTextDialog ----
 
+        /// <summary>Stand 5: solange die Zusammenfassung offen ist, meldet „Ordner aufräumen“ „läuft gerade“ statt still nichts zu tun.</summary>
+        [AvaloniaFact]
+        public void Organize_WhileSummaryOpen_ShowsBusyMessage()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "Rechnung R-1043.pdf", "Notiz.txt");
+            var fake = new FakeKiProvider().Reply(Reply);
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, new FakeDocuments());
+            Select(rt, "Rechnung R-1043.pdf");
+            KiTextDialog d = Summarize(w);
+
+            Task second = w.Host.RunKiToolAsync(KiTool.Organize);
+            Pump.Until(() => second.IsCompleted);
+
+            Assert.Equal("Eine andere KI-Funktion läuft gerade.", MessageOf(w));
+            Assert.Same(d, Overlays(w).Current);
+            Assert.Single(fake.Calls);
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void KiTextDialog_Copy_PutsTextOnClipboard()
         {
@@ -566,6 +586,25 @@ namespace Aitri.Tests
             string nl = Environment.NewLine;
             Assert.Equal("Eine Rechnung über 120 Euro, fällig am 15. Januar." + nl + nl + "• Betrag: 120 Euro" + nl + "• Fällig: 15. Januar", text);
             Assert.Same(d, Overlays(w).Current);                                                        // das Fenster bleibt offen
+            w.Close();
+        }
+
+        /// <summary>Stand 5: die Stichpunkte sind Einträge einer Liste, jeder mit dem Stichpunkt als Namen für Bildschirmleser.</summary>
+        [AvaloniaFact]
+        public void KiTextDialog_PointsAreListItemsWithNames()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "Rechnung R-1043.pdf");
+            var fake = new FakeKiProvider().Reply(Reply);
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, new FakeDocuments());
+            Select(rt, "Rechnung R-1043.pdf");
+            KiTextDialog d = Summarize(w);
+
+            ItemsControl list = d.PointItems;
+            Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(list)));
+            TextBlock[] items = list.Items.OfType<TextBlock>().ToArray();
+            Assert.Equal(new[] { "• Betrag: 120 Euro", "• Fällig: 15. Januar" }, items.Select(i => i.Text));
+            Assert.Equal(new[] { "Betrag: 120 Euro", "Fällig: 15. Januar" }, items.Select(Avalonia.Automation.AutomationProperties.GetName));
             w.Close();
         }
 

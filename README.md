@@ -536,7 +536,7 @@ Groß-/Kleinschreibung zählt wie im Dateisystem (Windows: nicht).
   „Mac-tauglich“ Cmd statt Strg. Solange die Ansicht offen ist, ruhen die übrigen Befehle (auch die Befehlspalette).
 - **Export (Strg+S):** Vorschlag `Vergleich-JJJJMMTT-hhmm.csv` im linken Ordner; eine vorhandene Datei wird nur nach Rückfrage (Vorgabe Nein)
   ersetzt. UTF-8 mit BOM, `;`-getrennt, Pfade relativ, Formeln neutralisiert wie im Protokoll des Belegeingangs. Der **Kopf ist fest
-  deutsch** (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht in der Sprache
+  deutsch** – der Kopf der CSV-Datei ist immer deutsch (technisch), egal in welcher Sprache die Oberfläche steht (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht in der Sprache
   der Oberfläche mit dem Symbol dahinter („links neuer (◀)“ bzw. „left newer (◀)“ – nie mit „=“ vorn, das ein Tabellenprogramm als Formel
   läse), **Datum und Zeit in Ortszeit** (`JJJJ-MM-TT hh:mm:ss`) – wer die Datei
   mit einem Skript liest, sollte das wissen.
@@ -653,7 +653,8 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   Anmeldung, hält das Holen von selbst an („Angehalten nach n von m: …“), statt denselben Fehler für jede Datei zu melden. Umbenannt
   wird erst mit „Umbenennen“ – als eine Rückgängig-Aktion; neue Absender kommen dann in die Liste.
 - **Zusammenfassen** (Strg+Umschalt+Q, Mac Cmd+Alt+U): fasst die Datei oder den Ordner **unter dem Cursor** zusammen – nur auf
-  Tastendruck, nie beim Bewegen des Cursors oder in der Schnellansicht. Das Ergebnis erscheint in einem eigenen Fenster mit Text,
+  Tastendruck, nie beim Bewegen des Cursors; auch bei offener Schnellansicht (dann die gezeigte Datei) fasst es nur auf Tastendruck
+  zusammen. Das Ergebnis erscheint in einem eigenen Fenster mit Text,
   Stichpunkten und der Angabe, was gesendet wurde („Gesendet: …“); **Kopieren** legt es in die Zwischenablage. Bei einer **Datei** liest
   der abgeschottete Leseprozess den **Text** (pdf, docx, xlsx, pptx, txt, md, csv; höchstens 30 Seiten und 20.000 Zeichen – mehr wird
   gekürzt, das Fenster sagt „Gekürzt: nur der Anfang wurde gesendet.“). **Seitenbilder werden nie gesendet**: ein Scan ohne Textebene
@@ -669,11 +670,14 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   – die Endung bleibt immer. Gesendet werden nur Namen, Größe und Datum der Dateien und die Namen vorhandener Unterordner, **nie
   Inhalte** (Abweichung vom Konzept: „auf Wunsch Inhalte“ gibt es in 4.1 nicht). Zielordner liegen immer unter dem Ordner, höchstens
   drei Ebenen tief. Die **Vorschau** zeigt die Zuordnung nach Zielordner gruppiert (neue Ordner mit „(neu)“, Unveränderte grau am
-  Ende); **F2** (Mac: **Cmd+R**) ändert Zielordner bzw. Namen einer Zeile, die **Leertaste** wählt eine Zeile ab, Strg+A wählt alle ohne
+  Ende); **F2** (Mac: **Cmd+R**) ändert Zielordner bzw. Namen einer Zeile, die **Leertaste** wählt eine Zeile ab, Strg+A (Mac: Cmd+A) wählt alle ohne
   Konflikt. Zeilen mit Konflikt oder unerlaubten Zeichen sind rot markiert und müssen geändert oder abgewählt werden. Erst
   **Ausführen** ändert etwas – als **ein Auftrag** in der Warteschlange und als **eine** Rückgängig-Aktion: **Strg+Z** nimmt alles auf
-  einmal zurück (die Dateien an ihren alten Platz, dann die neu angelegten leeren Ordner in den Papierkorb). Hat man inzwischen eine
-  eigene Datei in einen neu angelegten Ordner gelegt, lehnt die Rücknahme ab: nichts geht verloren, die Meldung nennt den Ordner.
+  einmal zurück (die Dateien an ihren alten Platz, dann die neu angelegten leeren Ordner in den Papierkorb – wo es einen Papierkorb
+  gibt; sonst bleiben sie leer stehen). Hat man inzwischen eine eigene Datei in einen neu angelegten Ordner gelegt, nimmt Strg+Z alles
+  Übrige zurück und lässt diesen Ordner mit der fremden Datei stehen: nichts geht verloren, der Hinweis nennt den Ordner („Ordner … bleibt
+  – darin liegt inzwischen anderes“). Das gilt nur für neu angelegte Ordner; ein kopierter oder verschobener Ordner, in dem seither
+  etwas geändert wurde, wird weiter nicht angefasst.
   Beim Ausführen wird jede Zeile neu geprüft: eine inzwischen geänderte Datei oder ein belegtes Ziel wird übersprungen. Es wird
   **nie etwas ersetzt oder gelöscht**.
 - **Fehler erklären** (Strg+Umschalt+E, Mac Cmd+Alt+E): erklärt Ursache und Lösung eines Dateifehlers in verständlichen Worten. Drei
@@ -1220,6 +1224,7 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Belegeingang: jetzt abarbeiten | – |
 | Belegeingang: neuer Job … / Job bearbeiten … | – |
 | Aufträge anzeigen | Strg+J |
+| Nach Updates suchen (öffnet die Seite der Veröffentlichungen im Browser; auch im Infofenster) | – |
 | Alle Aufträge anhalten / fortsetzen / abbrechen | – |
 | Befehlspalette | Strg+P |
 | Einstellungen | Strg+, |

@@ -116,6 +116,9 @@ namespace Aitri.Tests
         /// <summary>Aufrufe externer Programme (es startet nichts).</summary>
         public ConcurrentQueue<(string Program, string Arguments, string Path, string WorkingDir)> OpenWithCalls { get; } = new();
 
+        /// <summary>Mit dem Standardprogramm „geöffnete“ Pfade und Adressen (es startet nichts).</summary>
+        public ConcurrentQueue<string> OpenDefaultCalls { get; } = new();
+
         /// <summary>Zum Bearbeiten „geöffnete“ Pfade (es startet nichts).</summary>
         public ConcurrentQueue<string> Edited { get; } = new();
 
@@ -237,7 +240,7 @@ namespace Aitri.Tests
                 => owner.BinDir != null ? owner.BinRestore(originalPath) : throw new NotSupportedException("hier landet nichts im echten Papierkorb");
             public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => owner.BinDir != null && owner.BinHas(originalPath);
 
-            public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
+            public void OpenWithDefault(string path) => owner.OpenDefaultCalls.Enqueue(path);      // es startet nichts
             public bool EditWithDefault(string path)
             {
                 owner.Edited.Enqueue(path);

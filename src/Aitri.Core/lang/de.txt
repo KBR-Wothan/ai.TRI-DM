@@ -2798,3 +2798,11 @@
 2846	Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.
 2847	_Vorschlag holen
 2848	Ordner aufräumen geht nur in einem Ordner.
+2849	1 Aktion lässt sich nicht rückgängig machen (kein Papierkorb).
+2850	Die Seite {0} lässt sich nicht öffnen: {1}
+2851	app.checkUpdates
+2852	Nach Updates suchen
+2853	update aktualisierung neue version release download
+2854	Ordner {0} bleibt – darin liegt inzwischen anderes
+2855	Nach _Updates suchen
+2856	Stichpunkte

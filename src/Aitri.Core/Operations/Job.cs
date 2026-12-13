@@ -64,9 +64,9 @@ namespace Aitri
         /// Auftrag als A→C, nicht als zwei Einträge. Ein Ordner steht für alles darunter; ein Eintrag für einen tieferen Pfad hat Vorrang.
         /// </para>
         /// <para>
-        /// Liefern: <see cref="MoveJob"/>, <see cref="DeleteJob"/>, <see cref="RenameJob"/>, <see cref="UndoJob"/>, <see cref="OrganizeJob"/>.
-        /// Noch nicht: das Ablegen des
-        /// Belegeingangs (FilingJob) und die Läufe der Jobs (JobRunJob, z. B. Löschen im Spiegel) – auch das sind Änderungen durch ai.TRI selbst;
+        /// Liefern: <see cref="MoveJob"/>, <see cref="DeleteJob"/>, <see cref="RenameJob"/>, <see cref="UndoJob"/>, <see cref="OrganizeJob"/>, <see cref="FilingJob"/>.
+        /// Noch nicht:
+        /// die Läufe der Jobs (JobRunJob, z. B. Löschen im Spiegel) – auch das sind Änderungen durch ai.TRI selbst;
         /// bis sie liefern, sehen Listen-Tabs sie erst nach Strg+R.
         /// </para>
         /// </summary>

@@ -53,7 +53,7 @@ namespace Aitri
                 if (!i.IsParent && i.Marked) { anyMarked = true; break; }
             var r = new List<FileItem>();
             foreach (FileItem i in v.Visible)
-                if (!i.IsParent && !i.Entry.IsDir && (!anyMarked || i.Marked)) r.Add(i);
+                if (!i.IsParent && !i.Entry.IsDir && !i.Entry.IsLink && (!anyMarked || i.Marked)) r.Add(i);
             return r;
         }
 

@@ -52,6 +52,12 @@ namespace Aitri
         Task ShowInfoAsync();
 
         /// <summary>
+        /// „Nach Updates suchen“: öffnet die Seite der Veröffentlichungen des Repositorys im Browser (Standardprogramm für Adressen), im Hintergrund
+        /// – nie auf dem UI-Thread. ai.TRI fragt selbst nichts im Netz ab; ein Fehler kommt als Meldung.
+        /// </summary>
+        Task OpenReleasePageAsync();
+
+        /// <summary>
         /// Kopier-/Verschiebedialog (F5/F6) mit dem Vorschlag (Ziel = Ordner des inaktiven Panels, Optionen aus den Einstellungen);
         /// liefert die bestätigte, ggf. geänderte Anfrage.
         /// </summary>

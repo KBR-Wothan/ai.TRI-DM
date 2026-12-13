@@ -31,6 +31,7 @@ namespace Aitri.Core.Tests
         {
             string root = FindRoot();
             var found = new List<string>();
+            int scannedCs = 0, scannedAxaml = 0;      // der Lauf darf nicht „leer“ bestehen (falsche Wurzel, Dateiendungen, Filter)
             foreach (string top in new[] { @"src", @"tests" })
             {
                 string dir = Path.Combine(root, top);
@@ -42,6 +43,8 @@ namespace Aitri.Core.Tests
                     string rel = Path.GetRelativePath(root, file);
                     string[] parts = rel.Split(Path.DirectorySeparatorChar);
                     if (parts.Contains(@"bin") || parts.Contains(@"obj")) continue;
+                    if (ext == @".cs") scannedCs++;
+                    else scannedAxaml++;
                     int line = 1;
                     // ReadAllText entfernt das BOM am Dateianfang: das ist Kodierung, kein Literal im Text
                     foreach (char c in File.ReadAllText(file, Encoding.UTF8))
@@ -51,6 +54,7 @@ namespace Aitri.Core.Tests
                     }
                 }
             }
+            Assert.True(scannedCs > 0 && scannedAxaml > 0, $"Es wurden keine Dateien geprüft (.cs: {scannedCs}, .axaml: {scannedAxaml}); Wurzel: {root}");
             Assert.True(found.Count == 0, "Unsichtbare Zeichen als Literal:\n" + string.Join("\n", found));
         }
     }
