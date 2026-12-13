@@ -16,7 +16,7 @@
   <Border Classes="overlay" Padding="14,12">
     <StackPanel Spacing="8">
       <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Suchen'}" />
-      <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+      <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
         <Label x:Name="TextLabel" Content="{l:Tr 'Enthält Te_xt:'}" />
         <TextBox x:Name="TextInput" Grid.Column="1" Grid.ColumnSpan="3" AutomationProperties.Name="{l:Tr 'Enthält Text'}"
                  ToolTip.Tip="{l:Tr 'Wörter müssen alle vorkommen; „…“ für einen genauen Ausdruck, - davor schließt aus, oder zwischen zwei Begriffen: einer genügt'}" />
@@ -48,17 +48,18 @@
         <Label x:Name="ExtensionsLabel" Grid.Row="6" Grid.Column="2" Content="{l:Tr '_Endungen:'}" />
         <TextBox x:Name="ExtensionsInput" Grid.Row="6" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Endungen'}"
                  ToolTip.Tip="{l:Tr 'z. B. txt; md – nur mit Typ „eigene Endungen“'}" />
-        <TextBlock Grid.Row="6" VerticalAlignment="Center" Text="{l:Tr 'Attribute:'}" Foreground="{DynamicResource AitriForeground}" />
-        <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="10">
+        <!-- Attribute in einer eigenen Zeile über die ganze Breite: neben „Endungen“ ragten die vier Kästchen in die rechte Spalte -->
+        <TextBlock Grid.Row="7" VerticalAlignment="Center" Text="{l:Tr 'Attribute:'}" Foreground="{DynamicResource AitriForeground}" />
+        <StackPanel Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="10">
           <CheckBox x:Name="ReadOnlyInput" Content="{l:Tr 'Sch_reibgeschützt'}" />
           <CheckBox x:Name="HiddenInput" Content="{l:Tr 'Verstec_kt'}" />
           <CheckBox x:Name="SystemInput" Content="{l:Tr 'S_ystem'}" />
           <CheckBox x:Name="ArchiveInput" Content="{l:Tr 'Arc_hiv'}" />
         </StackPanel>
 
-        <Label x:Name="WhereLabel" Grid.Row="7" Content="{l:Tr '_Wo:'}" />
-        <ComboBox x:Name="WhereInput" Grid.Row="7" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Wo'}" />
-        <CheckBox x:Name="UseIndexInput" Grid.Row="7" Grid.Column="2" Grid.ColumnSpan="2" IsChecked="True" Content="{l:Tr 'In_dex verwenden'}"
+        <Label x:Name="WhereLabel" Grid.Row="8" Content="{l:Tr '_Wo:'}" />
+        <ComboBox x:Name="WhereInput" Grid.Row="8" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Wo'}" />
+        <CheckBox x:Name="UseIndexInput" Grid.Row="8" Grid.Column="2" Grid.ColumnSpan="2" IsChecked="True" Content="{l:Tr 'In_dex verwenden'}"
                   ToolTip.Tip="{l:Tr 'Aus: alle Dateien frisch lesen (langsamer)'}" />
       </Grid>
       <!-- ohne Index für den aktuellen Ordner: Hinweis und „Index anlegen“ (nur im Fenster, das den Index pflegt); gesucht wird trotzdem gleich -->
