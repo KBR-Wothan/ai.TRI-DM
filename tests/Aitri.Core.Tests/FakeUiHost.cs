@@ -148,6 +148,27 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        /// <summary>Vorschläge des Optionen-Overlays des Vergleichs.</summary>
+        public List<CompareSettings> CompareProposals { get; } = new();
+        /// <summary>Antwort des Optionen-Overlays; Standard: abgebrochen.</summary>
+        public System.Func<CompareSettings, CompareOptions?> CompareAnswer { get; set; } = _ => null;
+        /// <summary>Geöffnete Vergleichsansichten.</summary>
+        public List<(string Left, string Right, CompareOptions Options)> ComparesShown { get; } = new();
+
+        public Task<CompareOptions?> AskCompareAsync(CompareSettings s)
+        {
+            Calls.Add(nameof(AskCompareAsync));
+            CompareProposals.Add(s);
+            return Task.FromResult(CompareAnswer(s));
+        }
+
+        public Task ShowCompareAsync(string left, string right, CompareOptions o)
+        {
+            Calls.Add(nameof(ShowCompareAsync));
+            ComparesShown.Add((left, right, o));
+            return Task.CompletedTask;
+        }
+
         /// <summary>Rückfragen vor dem Senden an die KI (Funktion, Datenarten, Satz, erreichtes Limit, „nicht mehr fragen“ möglich).</summary>
         public List<(KiFeature Feature, KiData Sends, string Description, KiLimit? Limit, bool CanRemember)> KiConfirms { get; } = new();
         /// <summary>Antwort auf die Rückfrage vor dem Senden; Standard: abbrechen.</summary>

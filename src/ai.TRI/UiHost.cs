@@ -208,6 +208,34 @@ namespace Aitri
             return q;
         }
 
+        // ---- Ordnervergleich ----
+
+        /// <summary>
+        /// Umschalt+F2: Optionen des Vergleichs (<see cref="CompareOptionsDialog"/>) mit den gemerkten als Vorschlag. Bestätigt: die Wahl wird
+        /// gemerkt – die Gruppe ersetzt, nicht verändert (F9) – und settings.json im Hintergrund gespeichert.
+        /// </summary>
+        public async Task<CompareOptions?> AskCompareAsync(CompareSettings s)
+        {
+            if (await _window.ShowOverlayAsync(new CompareOptionsDialog(s)) is not CompareOptions o) return null;
+            _rt.Services.Settings.Compare = new CompareSettings
+            {
+                Recursive = o.Recursive,
+                DetectMoved = o.DetectMoved,
+                Content = o.Content,
+                IgnoreHourOffset = o.IgnoreHourOffset,
+                Excludes = [.. o.Excludes],
+            };
+            await SaveSettingsAsync();
+            return o;
+        }
+
+        /// <summary>Die Vergleichsansicht über beiden Panels (<see cref="Views.CompareView"/>); der Vergleich läuft im Hintergrund.</summary>
+        public Task ShowCompareAsync(string left, string right, CompareOptions o)
+        {
+            _window.ShowCompare(left, right, o);
+            return Task.CompletedTask;
+        }
+
         /// <summary>
         /// „Für diesen Ordner einen Index anlegen“ (F20, Task 6 M6): nur im Fenster, das den Index pflegt. Erst in die Einstellungen (sie sind
         /// maßgeblich, F21; die Gruppe wird ersetzt, nicht verändert – F9), speichern, dann <see cref="IIndexControl.AddLocationAsync"/> im

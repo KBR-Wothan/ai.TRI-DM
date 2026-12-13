@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             x:Class="Aitri.Views.CompareView"
+             IsVisible="False">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.colhead">
+      <Setter Property="Foreground" Value="{DynamicResource AitriMutedForeground}" />
+      <Setter Property="Margin" Value="4,2" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.colhead.active">
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+    <Style Selector="ToggleButton.filter">
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+    <Style Selector="Button.bar">
+      <Setter Property="Padding" Value="10,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Vergleichsansicht über beiden Panels (Konzept 5.5): Kopf mit Titel, Stand und Zählern, Filter „nur Unterschiede“ und je Zustand,
+       Spaltenköpfe (Links · Größe · Geändert · Zustand · Rechts · Größe · Geändert · Hinweis), die Liste (virtualisiert), unten die Tasten -->
+  <Border BorderThickness="1" CornerRadius="3" BorderBrush="{DynamicResource AitriActivePanelBrush}"
+          Background="{DynamicResource AitriPanelBackground}">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Padding="8,4" Background="{DynamicResource AitriFilterBackground}">
+        <StackPanel Spacing="3">
+          <DockPanel>
+            <Button x:Name="CancelButton" Classes="bar" DockPanel.Dock="Right" Focusable="False" IsTabStop="False" IsVisible="False"
+                    Content="{l:Tr 'Abbrechen'}" ToolTip.Tip="Esc" />
+            <TextBlock x:Name="TitleLine" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AitriForeground}" />
+          </DockPanel>
+          <TextBlock x:Name="StatusLine" TextWrapping="Wrap" Foreground="{DynamicResource AitriForeground}" />
+          <WrapPanel x:Name="FilterBar" Orientation="Horizontal">
+            <CheckBox x:Name="OnlyDiffInput" Focusable="False" IsTabStop="False" Margin="0,0,12,0" IsChecked="True"
+                      Content="{l:Tr 'nur Unterschiede'}" ToolTip.Tip="Alt+0" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="HintLine" DockPanel.Dock="Bottom" Classes="muted" FontSize="12" Margin="8,3" TextWrapping="Wrap" />
+      <Border DockPanel.Dock="Top" Background="{DynamicResource AitriHeaderBackground}"
+              BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AitriSeparatorBrush}">
+        <Grid x:Name="ColumnHead" ColumnDefinitions="3*,80,130,190,3*,80,130,2*">
+          <TextBlock x:Name="LeftHead" Classes="colhead" Text="{l:Tr 'Links'}" />
+          <TextBlock Grid.Column="1" Classes="colhead" TextAlignment="Right" Text="{l:Tr 'Größe'}" />
+          <TextBlock Grid.Column="2" Classes="colhead" Text="{l:Tr 'Geändert'}" />
+          <TextBlock Grid.Column="3" Classes="colhead" Text="{l:Tr 'Zustand'}" />
+          <TextBlock x:Name="RightHead" Grid.Column="4" Classes="colhead" Text="{l:Tr 'Rechts'}" />
+          <TextBlock Grid.Column="5" Classes="colhead" TextAlignment="Right" Text="{l:Tr 'Größe'}" />
+          <TextBlock Grid.Column="6" Classes="colhead" Text="{l:Tr 'Geändert'}" />
+          <TextBlock Grid.Column="7" Classes="colhead" Text="{l:Tr 'Hinweis'}" />
+        </Grid>
+      </Border>
+      <ListBox x:Name="RowList" SelectionMode="Single" Background="Transparent" IsTextSearchEnabled="False" AutomationProperties.Name="{l:Tr 'Vergleich'}" />
+    </DockPanel>
+  </Border>
+</UserControl>

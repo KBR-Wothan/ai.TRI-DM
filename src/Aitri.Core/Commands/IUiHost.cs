@@ -123,6 +123,20 @@ namespace Aitri
         Task ShowGapsAsync(SearchSource s);
 
         /// <summary>
+        /// Optionen des Ordnervergleichs (Umschalt+F2, Konzept 5.5) mit den gemerkten <paramref name="s"/> als Vorschlag: Unterordner,
+        /// Verschobene erkennen, Inhalt vergleichen, „1 Stunde Versatz ignorieren“, Ausschlüsse. Bestätigt, merkt die Oberfläche die Wahl in
+        /// <see cref="AppSettings.Compare"/> (ersetzt, F9) und speichert sie im Hintergrund. Null = abgebrochen.
+        /// </summary>
+        Task<CompareOptions?> AskCompareAsync(CompareSettings s);
+
+        /// <summary>
+        /// Zeigt die Vergleichsansicht über beiden Panels (die Panels bleiben darunter erhalten) und startet den Vergleich von
+        /// <paramref name="left"/> und <paramref name="right"/> im Hintergrund; fertig, sobald die Ansicht offen ist (Esc bricht den Vergleich ab
+        /// bzw. schließt die Ansicht).
+        /// </summary>
+        Task ShowCompareAsync(string left, string right, CompareOptions o);
+
+        /// <summary>
         /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend(KiFeature, KiData)"/>:
         /// welche Datenarten an welchen Anbieter gehen) – immer, auch wenn nur das Monatslimit der Grund ist – und bei erreichtem Limit
         /// (<paramref name="limitReached"/> nicht null) zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen „Für diese

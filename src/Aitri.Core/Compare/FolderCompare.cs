@@ -53,16 +53,17 @@ namespace Aitri
         /// <summary>
         /// Vergleicht zwei Seiten. <paramref name="onRows"/> bekommt die Zeilen, sobald sie endgültig sind (auf einem Hintergrund-Thread);
         /// <paramref name="progress"/> die Zahl der bisher gelesenen Einträge. Rückgabe: alle Zeilen. <paramref name="clock"/>: die Uhr des
-        /// Wächters (Tests); Vorgabe die des Rechners. Nichts davon läuft auf dem aufrufenden Thread (auch nicht das Paaren): die Seiten werden
-        /// auf eigenen Threads gelesen, der Rest im Pool.
+        /// Wächters (Tests); Vorgabe die des Rechners. <paramref name="detecting"/>: beide Seiten sind gelesen, jetzt werden Verschobene gesucht
+        /// (nur mit <see cref="CompareOptions.DetectMoved"/>; auf einem Hintergrund-Thread, für die Kopfzeile der Ansicht). Nichts davon läuft auf
+        /// dem aufrufenden Thread (auch nicht das Paaren): die Seiten werden auf eigenen Threads gelesen, der Rest im Pool.
         /// </summary>
         public static Task<IReadOnlyList<CompareRow>> RunAsync(ICompareSide left, ICompareSide right, CompareOptions o,
-            Action<IReadOnlyList<CompareRow>>? onRows, IProgress<int>? progress, CancellationToken ct, IClock? clock = null)
+            Action<IReadOnlyList<CompareRow>>? onRows, IProgress<int>? progress, CancellationToken ct, IClock? clock = null, Action? detecting = null)
         {
             ArgumentNullException.ThrowIfNull(left);
             ArgumentNullException.ThrowIfNull(right);
             ArgumentNullException.ThrowIfNull(o);
-            return Task.Run(() => new Run(left, right, o, onRows, progress, clock ?? SystemClock.Instance, ct).ExecuteAsync(), ct);
+            return Task.Run(() => new Run(left, right, o, onRows, progress, clock ?? SystemClock.Instance, ct, detecting).ExecuteAsync(), ct);
         }
 
         enum EvKind { Listing, Finished, Hung, Faulted }
@@ -73,7 +74,7 @@ namespace Aitri
         sealed record Listing(string Rel, List<FileEntry> Entries, FsException? Error);
 
         sealed class Run(ICompareSide left, ICompareSide right, CompareOptions o, Action<IReadOnlyList<CompareRow>>? onRows,
-            IProgress<int>? progress, IClock clock, CancellationToken ct)
+            IProgress<int>? progress, IClock clock, CancellationToken ct, Action? detecting)
         {
             const int Lx = 0, Rx = 1;
             readonly ICompareSide[] _sides = [left, right];
@@ -518,6 +519,7 @@ namespace Aitri
                 List<FolderMove> moves = [];
                 if (o.DetectMoved)
                 {
+                    detecting?.Invoke();
                     await HashAllAsync(MovedDetector.ToHash(_only[Lx], _only[Rx])).ConfigureAwait(false);
                     var left = _only[Lx].Where(f => f.Unreadable == null).ToList();
                     var right = _only[Rx].Where(f => f.Unreadable == null).ToList();

@@ -21,6 +21,7 @@ namespace Aitri.Core.Tests
             ViewCommands.Register(r);
             InboxCommands.Register(r);
             SearchCommands.Register(r);
+            CompareCommands.Register(r);
             return r;
         }
 
@@ -203,6 +204,8 @@ namespace Aitri.Core.Tests
                 ["search.gaps"] = "",
                 ["search.recognize"] = "",
                 ["search.recognizeAgain"] = "",
+                // Ordnervergleich: Umschalt+F2 (Mac Cmd+Umschalt+K)
+                ["compare.folders"] = "Shift+F2",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

@@ -38,6 +38,8 @@ namespace Aitri.Tests
         public Task BeginInlineRenameAsync(string path) => Done(nameof(BeginInlineRenameAsync));
         public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null) => Done(nameof(OpenViewerAsync));
         public Task<SearchQuery?> AskSearchAsync(SearchQuery proposal) => None<SearchQuery>(nameof(AskSearchAsync));
+        public Task<CompareOptions?> AskCompareAsync(CompareSettings s) => None<CompareOptions>(nameof(AskCompareAsync));
+        public Task ShowCompareAsync(string left, string right, CompareOptions o) => Done(nameof(ShowCompareAsync));
         public Task ShowGapsAsync(SearchSource s) => Done(nameof(ShowGapsAsync));
         public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault) { Calls.Add(nameof(ConfirmAsync)); return Task.FromResult(false); }
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
