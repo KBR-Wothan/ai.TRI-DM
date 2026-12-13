@@ -386,6 +386,36 @@ namespace Aitri
             const int FirstTextBatch = 16, TextBatch = 200;
 
             /// <summary>
+            /// Beginnt die Lückenabfrage (<see cref="ISearchIndex.FilesWithoutText"/>) hier – der erste Schritt legt ihren Lesestand fest, bevor
+            /// der Aufrufer die Kandidaten abfragt – und liest ihre übrigen Zeilen im Hintergrund (nacheinander, auf einer Verbindung).
+            /// </summary>
+            Task<List<IndexedFile>> StartGapScan(ISearchIndex index, string dir)
+            {
+                IEnumerator<IndexedFile> rows = index.FilesWithoutText(dir, _ct).GetEnumerator();
+                bool any;
+                try { any = rows.MoveNext(); }
+                catch
+                {
+                    rows.Dispose();
+                    throw;
+                }
+                CancellationToken ct = _ct;
+                return Task.Run(() =>
+                {
+                    using (rows)
+                    {
+                        var list = new List<IndexedFile>();
+                        for (bool more = any; more; more = rows.MoveNext())
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            list.Add(rows.Current);
+                        }
+                        return list;
+                    }
+                }, CancellationToken.None);
+            }
+
+            /// <summary>
             /// Sucht einen Ort über den Index; false, wenn der Index dabei wegfiel (dann wird der Ort durchlaufen). Treffer erscheinen schon während
             /// der Aufzählung: der Text der Kandidaten wird blockweise gelesen (M1).
             /// </summary>
@@ -393,6 +423,7 @@ namespace Aitri
             {
                 ISearchIndex index = _index!;
                 var gaps = new List<(GapReason Reason, string Path)>();   // erst, wenn der Index den Ort ganz beantwortet hat
+                Task<List<IndexedFile>>? gapScan = null;
                 try
                 {
                     _gaps.SetUsedIndex();
@@ -405,7 +436,6 @@ namespace Aitri
                             && !s.Excluded.Any(x => FsPath.IsSameOrInside(x, r.Path, _cmp));
                         if ((owner || inner) && !r.Complete) Problem(L.F("Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig", r.Path));
                     }
-                    IReadOnlySet<long>? candidates = _content ? Candidates(index, s.Path) : null;
                     var batch = new List<IndexedFile>();
                     int batchSize = FirstTextBatch;
                     void Verify()
@@ -423,16 +453,29 @@ namespace Aitri
                                 Hit(f.Path, f.Entry, TextMatcher.FirstSnippet(_text, pages, IsPaged(f.Path)), Unreachable(f.Path, root), s.Path);
                         }
                         batch.Clear();
-                        batchSize = TextBatch;
                     }
 
                     bool Skipped(IndexedFile f) => (s.Excluded.Count > 0 && s.Excluded.Any(x => FsPath.IsSameOrInside(x, f.Path, _cmp))) || !Selects(f.Entry);
 
-                    if (_content)
+                    if (!_content)
                     {
-                        // Inhaltssuche: von den Kandidaten aus (FTS5 bzw. alle Dateien mit Text), blockweise â€“ nie alle Dateien des Suchorts
-                        // aufzÃ¤hlen; die ersten Treffer erscheinen nach dem ersten Block
-                        long[] ids = candidates!.ToArray();
+                        foreach (IndexedFile f in index.FilesUnder(s.Path, _ct))
+                        {
+                            _ct.ThrowIfCancellationRequested();
+                            if (!Skipped(f)) Hit(f.Path, f.Entry, null, Unreachable(f.Path, root), s.Path);
+                        }
+                    }
+                    else
+                    {
+                        // Prüfung Task 15 (Minor 5): die Lückenabfrage beginnt vor der Kandidatenabfrage (ihr Lesestand ist der ältere) – eine
+                        // Datei, die dazwischen von „noch nicht gelesen“ zu „gelesen“ wechselt, ist so höchstens Lücke und Treffer zugleich, nie
+                        // keins von beiden. Sie läuft im Hintergrund weiter, damit die ersten Treffer nicht auf sie warten.
+                        gapScan = StartGapScan(index, s.Path);
+
+                        // von den Kandidaten aus (FTS5 bzw. alle Dateien mit Text), blockweise – nie alle Dateien des Suchorts aufzählen; die
+                        // ersten Treffer erscheinen nach dem ersten (kleinen) Block, danach große Blöcke, auch wenn die Merkmale die ersten
+                        // Blöcke ganz herausfiltern (Minor 3)
+                        long[] ids = Candidates(index, s.Path).ToArray();
                         Array.Sort(ids);
                         int at = 0;
                         while (at < ids.Length)
@@ -441,35 +484,32 @@ namespace Aitri
                             var chunk = new long[Math.Min(batchSize, ids.Length - at)];
                             Array.Copy(ids, at, chunk, 0, chunk.Length);
                             at += chunk.Length;
+                            batchSize = TextBatch;
                             foreach (IndexedFile f in index.FilesByIds(chunk, _ct))
                                 if (f.State == TextState.Indexed && !Skipped(f)) batch.Add(f);
                             Verify();
                         }
-                    }
 
-                    foreach (IndexedFile f in _content ? index.FilesWithoutText(s.Path, _ct) : index.FilesUnder(s.Path, _ct))
-                    {
-                        _ct.ThrowIfCancellationRequested();
-                        if (Skipped(f)) continue;
-                        if (!_content)
+                        Task<List<IndexedFile>> scan = gapScan;
+                        gapScan = null;
+                        foreach (IndexedFile f in scan.GetAwaiter().GetResult())
                         {
-                            Hit(f.Path, f.Entry, null, Unreachable(f.Path, root), s.Path);
-                            continue;
-                        }
-                        switch (f.State)
-                        {
-                            case TextState.Indexed:
-                                break;                              // schon Ã¼ber die Kandidaten geprÃ¼ft
-                            case TextState.Pending:
-                                gaps.Add((GapReason.IndexIncomplete, f.Path));
-                                break;
-                            case TextState.None:
-                                if (ContentTypes.IsUnsupportedDocument(f.Entry.Name)) gaps.Add((GapReason.Unsupported, f.Path));
-                                break;
-                            default:
-                                gaps.Add((f.State == TextState.NoTextLayer && f.Sha is { } sha && _ocrStore?.IsBlank(sha) == true
-                                    ? GapReason.NoTextFound : ReasonOf(f.State), f.Path));
-                                break;
+                            if (Skipped(f)) continue;
+                            switch (f.State)
+                            {
+                                case TextState.Indexed:
+                                    break;                              // über die Kandidaten geprüft
+                                case TextState.Pending:
+                                    gaps.Add((GapReason.IndexIncomplete, f.Path));
+                                    break;
+                                case TextState.None:
+                                    if (ContentTypes.IsUnsupportedDocument(f.Entry.Name)) gaps.Add((GapReason.Unsupported, f.Path));
+                                    break;
+                                default:
+                                    gaps.Add((f.State == TextState.NoTextLayer && f.Sha is { } sha && _ocrStore?.IsBlank(sha) == true
+                                        ? GapReason.NoTextFound : ReasonOf(f.State), f.Path));
+                                    break;
+                            }
                         }
                     }
                 }
@@ -477,6 +517,13 @@ namespace Aitri
                 {
                     IndexGone(x);
                     return false;
+                }
+                finally
+                {
+                    // abgebrochen oder gescheitert, bevor die Lücken abgeholt waren: die Abfrage endet mit dem Abbruch bzw. am Ende ihrer Zeilen
+                    if (gapScan != null)
+                        try { gapScan.Wait(); }
+                        catch (AggregateException) { }
                 }
                 foreach ((GapReason r, string p) in gaps) Gap(r, p);
                 return true;

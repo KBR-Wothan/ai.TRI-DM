@@ -214,6 +214,7 @@ namespace Aitri
                         _cancelled = true;   // Teilliste
                         Partial = true;
                     }
+                    View.PrepareSort();
                     State = LoadState.Idle;
                     Raise();
                     return false;
@@ -227,6 +228,7 @@ namespace Aitri
                 }
                 if (collected != null) View.SetListEntries(collected, baseDir, _runChanges);
                 _runChanges.Clear();   // alles übernommen: ab jetzt gilt das Nachführen allein
+                View.PrepareSort();   // Ränge für das Sortieren einmal am Ende des Ladens (Konzept 5.8), nicht beim ersten Sortieren
                 State = LoadState.Idle;
                 Error = null;
                 IncompleteReason = incomplete;   // z. B. ein Ordner war nicht lesbar: unvollständig, obwohl der Lauf zu Ende ging
