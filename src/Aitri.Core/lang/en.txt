@@ -1549,3 +1549,38 @@
 1944	Tidy up folder ({0})
 1945	Changed since the proposal
 1946	The name contains a character that looks like a slash.
+1947	AI explanation: {0}
+1948	The AI named {0} unknown files – not taken over.
+1949	In the folder (renamed only)
+1950	{0} (new)
+1951	Stay as they are
+1952	{0} files in {1} folders ({2} new) · {3} renamed · {4} stay
+1953	_Run ({0})
+1954	First change or deselect the rows marked in red.
+1955	Checking the folder …
+1956	No row selected.
+1957	stays
+1958	deselected
+1959	will be moved and renamed
+1960	will be moved
+1961	The folder could not be read again – it will be checked when running.
+1962	Organize {0} files in “{1}”
+1963	Please describe how the files should be organized.
+1964	The folder could not be read: {0}
+1965	The AI did not suggest any change.
+1966	Tidying up the folder – {0} undoes everything.
+1967	Tidying up the folder – “Undo” undoes everything.
+1968	Tidy up folder – preview
+1969	Target _folder:
+1970	New _name:
+1971	↑/↓: row · Space: deselect or select · Ctrl+A: select all without conflict · F2: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
+1972	Organize by?
+1973	By _kind (invoices, contracts, photos …)
+1974	By _year
+1975	By kind and y_ear
+1976	_Describe freely:
+1977	How the files should be organized
+1978	e.g. by customer, then by year
+1979	Files may be _renamed
+1980	Sent: names, size and date of the files and the names of the subfolders – no contents.
+1981	_Get suggestion
