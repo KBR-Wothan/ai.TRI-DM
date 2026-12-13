@@ -900,7 +900,7 @@ namespace Aitri
                 .Select(e => new FileRow(e, e.Proposal!.Name, e.Proposal.Folder, CreateFolder: false, NewSender: null))
                 .ToList();
             if (rows.Count == 0) return;
-            IReadOnlyList<FileOutcome> outcomes = await new Filer(_p, j, run.JobDir, _undo, learned: null)
+            IReadOnlyList<FileOutcome> outcomes = await new Filer(_p, j, run.JobDir, _undo, learned: null, DocStore.For(_store))
                 .FileAsync(rows, j.Name, null, ct).ConfigureAwait(false);
             foreach (FileOutcome o in outcomes)
             {

@@ -1855,3 +1855,72 @@
 1902	Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.
 1903	Die Kennung („Id“) fehlt oder ist ungültig.
 1904	Im Arbeitsordner liegt eine Verknüpfung statt einer Datei – nicht gelesen: {0}
+1905	Belegdaten prüfen
+1906	Belegdaten unbrauchbar: {0}
+1907	Feld „{0}“ passt nicht zum Belegtyp – nicht übernommen.
+1908	Feld „{0}“ doppelt – nur der erste Wert übernommen.
+1909	Feld „{0}“: Wert „{1}“ unbrauchbar – nicht übernommen.
+1910	Rechnung geht nicht auf: Netto {0} + USt {1} ≠ Brutto {2}.
+1911	Fälligkeit liegt vor dem Belegdatum.
+1912	Leistungszeitraum endet vor seinem Beginn.
+1913	Neue Ablesung liegt vor der alten.
+1914	Zählerstand neu ist kleiner als alt (Zählerwechsel?).
+1915	Verbrauch {0} passt nicht zur Differenz der Zählerstände ({1}).
+1916	Adressat ist eine Firma ({0}) – Mandant prüfen.
+1917	Mandant {0}
+1918	Belegdaten: {0}
+1919	Prüfen: {0}
+1920	Die Belegdaten ({0}) stammen aus einer neueren Fassung von ai.TRI und werden nicht geändert.
+1921	Belegdaten ({0}): {1}
+1922	Rechnung
+1923	Immobilienrechnung
+1924	Gebührenbescheid
+1925	Versorgerabrechnung
+1926	Vertrag, Police, Beitrag
+1927	Steuerbescheid
+1928	Fahrzeugbeleg
+1929	Darlehen, Kontoauszug
+1930	Gesundheitsrechnung
+1931	Bestellung, Mahnung, Reklamation
+1932	Sonstiges
+1933	Belegdatum
+1934	Leistung von
+1935	Leistung bis
+1936	Rechnungsnummer
+1937	Kundennummer
+1938	Vertragsnummer
+1939	Aktenzeichen
+1940	Kostenstelle
+1941	Kategorie
+1942	Netto
+1943	USt
+1944	Brutto
+1945	Währung
+1946	fällig am
+1947	Zahlungsart
+1948	Status bezahlt
+1949	Gebäude
+1950	Einheit
+1951	umlagefähig
+1952	Kostenart (BetrKV)
+1953	Lohnanteil
+1954	Gebührenart
+1955	Raten
+1956	Widerspruch bis
+1957	Zählernummer
+1958	Vertragskonto
+1959	Zählerstand alt
+1960	Ablesung alt
+1961	Zählerstand neu
+1962	Ablesung neu
+1963	Verbrauch
+1964	Arbeitspreis
+1965	Grundpreis
+1966	Nachzahlung (−: Guthaben)
+1967	neuer Abschlag
+1968	Laufzeit bis
+1969	Kündigungsfrist
+1970	nächster Kündigungstermin
+1971	Beitrag
+1972	Zahlweise
+1973	Beitragserhöhung

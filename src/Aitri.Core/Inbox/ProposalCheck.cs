@@ -63,6 +63,7 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(examples);
             var run = new Run(job, index, fs, transferFile);
             var p = new Proposal { Reason = f.Reason ?? "" };
+            CheckData(run, p, f.Data?.Copy(), f.DataProblem);
 
             // Absender: die KI schreibt mitunter die Langform oder meldet einen „neuen“, der schon in der Liste steht
             string? sender = f.Sender;
@@ -102,6 +103,17 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Belegdaten (Stufe A) an den Vorschlag: auf Plausibilität geprüft (<see cref="DocDataCheck"/>). Ist etwas zu prüfen oder waren sie
+        /// unbrauchbar: <see cref="Marks.DataCheck"/> – dann nie „sicher“ (es wird nichts ungeprüft gespeichert, was nicht aufgeht).
+        /// </summary>
+        static void CheckData(Run run, Proposal p, DocData? data, string? problem)
+        {
+            p.DataProblem = problem;
+            p.Data = data == null ? null : DocDataCheck.Check(data);
+            if (problem != null || p.Data?.NeedsReview == true) run.Marks |= Marks.DataCheck;
+        }
+
+        /// <summary>
         /// Prüft eine von Hand geänderte oder benannte Zeile (auch ohne Vorschlag der KI, Konzept 5.9) mit denselben Regeln: Name (ohne die
         /// Endung der Datei im Transfer bekommt er sie angehängt), Ordner, Ziel; Absender und Datum per <see cref="SchemaNameParser"/> aus dem
         /// Namen. Ein Absender aus der Liste (Lang- oder Kurzform) gilt wie bisher; einer, den die Liste nicht kennt, ist neu
@@ -117,6 +129,7 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(senders);
             var run = new Run(job, index, fs, transferFile);
             var p = new Proposal { KiName = edited.KiName ?? "", KiFolder = edited.KiFolder ?? "", Reason = edited.Reason ?? "" };
+            CheckData(run, p, edited.Data?.Copy(), edited.DataProblem);
 
             string name = (edited.Name ?? "").Trim();
             if (run.Extension.Length > 0 && !name.EndsWith(run.Extension, StringComparison.OrdinalIgnoreCase)) name += run.Extension;
