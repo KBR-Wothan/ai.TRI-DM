@@ -112,6 +112,9 @@ die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`,
 `verify`, `empty`, `wordcount`, `keycheck`).
 - **Zuerst Charakterisierungstests**: `SelfTest.cs` (611 Zeilen) in xUnit überführen und Engine/Rules/Refs/Content mit Testordnern
   festhalten – **vor** jedem Umbau. Ohne das ist „Tests bleiben grün“ für den Prüfkern wertlos.
+  *Stand U1 Teil 1:* `SelfTest.cs` liegt als `tests/Aitri.Resilienz.Tests/SelfTestChecks.cs` vor, je Bereich (words, ai, merge,
+  abbr) ein xUnit-Fall (`SelfTestTests`). Fenster-Logik, die der Selbsttest brauchte, steht jetzt oberflächenfrei in
+  `Proposals`/`AbbrEdit` (`src/Aitri.Resilienz/Proposals.cs`); die zwei WinForms-Fensterprüfungen kommen mit U3 zurück.
 - `Settings`/`AppPaths` → `SettingsStore`/`SettingsLocation` (Sektion „Prüfen“); Ideenspeicher in den ai.TRI-Datenordner.
 - `Ai.cs` **entfällt**: Kürzen mit KI über `Aitri.Ki` (KiGate, Monatslimit, Nachfrage, ein Schlüssel – Konzept 5.7a); neue `KiFeature`
   „Namen kürzen“, Tests mit dem nachgebauten Anbieter.
