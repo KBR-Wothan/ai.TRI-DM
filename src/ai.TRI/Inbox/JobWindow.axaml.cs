@@ -252,6 +252,7 @@ namespace Aitri.Inbox
             if (!_readOnly) return;
             SaveButton.IsEnabled = false;
             RevokeButton.IsEnabled = false;
+            ExcludedAdd.IsEnabled = OcrLanguageAdd.IsEnabled = false;
         }
 
         /// <summary>Anbieterwahl: wie in den KI-Einstellungen (mit dem Anbieter, der dort gilt), aus, jeder eingerichtete Anbieter; eine Id, die es nicht mehr gibt, bleibt sichtbar.</summary>

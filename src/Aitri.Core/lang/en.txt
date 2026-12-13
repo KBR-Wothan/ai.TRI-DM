@@ -2488,7 +2488,7 @@
 2897	The originals are kept for this many days.
 2898	empty = subfolder “Originale” in the input folder
 2899	The original scans are kept here while “Keep originals” is on. Empty = subfolder “Originale” in the input folder.
-2900	Fili_ng folder
+2900	_Archive (filing folder)
 2901	3. Naming and filing: top folder of your filing system. The AI proposes a folder inside it; filing moves the receipt there. The names of the existing files serve the AI as examples.
 2902	Excluded filing folders
 2903	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
