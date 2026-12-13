@@ -2806,3 +2806,7 @@
 2854	Ordner {0} bleibt – darin liegt inzwischen anderes
 2855	Nach _Updates suchen
 2856	Stichpunkte
+2858	Das Archiv ist beschädigt oder kein zip-Archiv
+2861	Der Eintrag hat einen absoluten Pfad
+2862	Der Eintrag nennt ein Laufwerk
+2863	Der Pfad enthält den Teil „{0}“

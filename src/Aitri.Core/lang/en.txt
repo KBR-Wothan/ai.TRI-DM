@@ -2457,3 +2457,7 @@
 2854	Folder {0} stays – something else has been put in it since
 2855	Check for _updates
 2856	Bullet points
+2858	The archive is damaged or not a zip archive
+2861	The entry has an absolute path
+2862	The entry names a drive
+2863	The path contains the part \"{0}\"
