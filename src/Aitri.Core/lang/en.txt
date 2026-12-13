@@ -1887,3 +1887,7 @@
 2298	Newly created, stays even after “Undo”: {0}.
 2299	“Undo” afterwards only reverts what happened on sides with a recycle bin, and the renaming – the sync cannot be reverted as a whole in one step.
 2300	{0} hidden rows stay unchanged.
+2302	The search self-test needs a folder: dir=<empty folder>
+2305	The index of the test could not be opened.
+2307	The compare found {0} equal files instead of {1} and {2} differences.
+2308	The search for {0} found {1} hits instead of {2}.
