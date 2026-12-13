@@ -44,7 +44,15 @@
       </Grid>
     </Border>
     <!-- Bereichsumschaltung (Strg+1 … Strg+3). Ein Bereich erscheint erst, wenn es ihn gibt; in Stand 1 bleibt die Zeile ausgeblendet. -->
-    <Border x:Name="AreaBar" Grid.Row="1" IsVisible="False" />
+    <!-- Darunter die Bereichsleiste: je Funktionsbereich ein Knopf mit Menü (Dateien, Belege, Wissen, Ziele & Aufgaben, Daten verteilen,
+         Resilienz); die Einträge sind die Befehle der Befehlspalette, Geplantes ist ausgegraut (MainWindow.FeatureBar.cs). -->
+    <StackPanel Grid.Row="1">
+      <Border x:Name="AreaBar" IsVisible="False" />
+      <Border x:Name="FeatureBarBorder" Padding="6,4,6,0">
+        <StackPanel x:Name="FeatureBar" Orientation="Horizontal" Spacing="6"
+                    AutomationProperties.Name="{l:Tr 'Funktionsbereiche'}" />
+      </Border>
+    </StackPanel>
     <Grid x:Name="PanelArea" Grid.Row="2" ColumnDefinitions="*,6,*" Margin="6,6,6,4">
       <views:FilePanel x:Name="LeftPanel" Grid.Column="0" AutomationProperties.Name="{l:Tr 'Linkes Panel'}" />
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" Focusable="False" />

@@ -328,6 +328,64 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        // ---- Bereichsleiste: Funktionsbereiche mit Menüs unter der Titelleiste ----
+
+        [AvaloniaFact]
+        public void FeatureBar_AreasInOrder_MenusHoldRegisteredCommands_PlannedDisabled()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            var bar = Find<StackPanel>(w, "FeatureBar");
+            Assert.True(bar.IsEffectivelyVisible);
+            var buttons = bar.Children.OfType<Button>().ToList();
+            Assert.Equal(new[] { "Dateien", "Belege", "Wissen", "Ziele & Aufgaben", "Daten verteilen", "Resilienz" },
+                buttons.Select(b => AutomationProperties.GetName(b)).ToArray());
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                Button b = buttons[i];
+                MainWindow.FeatureArea area = MainWindow.FeatureAreas[i];
+                Assert.False(b.Focusable, area.Name);
+                Assert.True(b.Bounds.Width > 0, area.Name);
+                var items = ((MenuFlyout)b.Flyout!).Items.OfType<MenuItem>().ToList();
+                Assert.Equal(area.Items.Count, items.Count);   // kein Befehl fehlt in der Registrierung
+                for (int k = 0; k < items.Count; k++)
+                {
+                    MainWindow.FeatureItem item = area.Items[k];
+                    if (item.CommandId is { } id)
+                    {
+                        Assert.Contains(rt.Commands.All, d => d.Id == id);
+                        Assert.Equal(id, items[k].Tag);
+                        Assert.True(items[k].IsEnabled, id);
+                    }
+                    else
+                        Assert.False(items[k].IsEnabled, item.Planned);
+                }
+            }
+            // Geplantes führt nichts aus und ist als solches benannt
+            var resilienz = ((MenuFlyout)buttons[5].Flyout!).Items.OfType<MenuItem>().Select(m => (string)m.Header!).ToArray();
+            Assert.Equal(new[] { "Prüfen (kommt noch)", "Daten sichern (kommt noch)" }, resilienz);
+
+            // Englisch: Leiste neu aufgebaut
+            L.Init("en");
+            w.Retranslate();
+            Assert.Equal("Files", AutomationProperties.GetName(Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First()));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FeatureBar_MenuItem_RunsCommand()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var dateien = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First();
+            var palette = ((MenuFlyout)dateien.Flyout!).Items.OfType<MenuItem>().First(m => (string?)m.Tag == "app.palette");
+            palette.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            var p = WaitForOverlay<CommandPalette>(w);
+            p.Cancel();
+            Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
         /// <summary>Review Focus 4: bei kleinster Fensterbreite liegen Zahnrad und Info links der Fensterknöpfe, mit 8 px Abstand.</summary>
         [AvaloniaFact]
         public void TitleButtons_NeverOverlapCaptionButtons_AtMinWidth()
