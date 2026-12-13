@@ -16,7 +16,7 @@ namespace Aitri
         IReadOnlyList<string> Findings, bool NeedsReview);
 
     /// <summary>
-    /// Die Datenbank der Belegdaten (Konzept „Daten aus Belegen“, Stufe A): eine SQLite-Datei &lt;Einstellungsort&gt;\Belegdaten.db – nichts wird
+    /// Die Datenbank der Belegdaten (Konzept „Daten aus Belegen“, Stufe A; Aufgaben und Fristen ab Stufe B, DocStore.Tasks.cs): eine SQLite-Datei &lt;Einstellungsort&gt;\Belegdaten.db – nichts wird
     /// in die Dokumente geschrieben (Entscheidung 11.12.2026). Ein Beleg ist über seine Prüfsumme zugeordnet, der Pfad wird nachgeführt –
     /// so verliert Umbenennen oder Verschieben außerhalb von ai.TRI den Bezug nicht. Jeder Datensatz trägt von Anfang an einen Mandanten
     /// (Vorgabe <see cref="DocTypes.DefaultClient"/>), damit Firmenbelege später ohne Umbau dazukommen.
@@ -27,10 +27,10 @@ namespace Aitri
     /// geändert. Fehler (gesperrt, kaputt, kein Zugriff) kommen als <see cref="IOException"/> mit übersetzter Meldung. Nicht auf dem UI-Thread.
     /// </para>
     /// </summary>
-    public sealed class DocStore
+    public sealed partial class DocStore
     {
         public const string FileName = @"Belegdaten.db";
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
         public const int BusyTimeoutSeconds = 10;
 
         const string Schema = @"
@@ -61,6 +61,30 @@ CREATE TABLE IF NOT EXISTS feld (
   seite INTEGER NOT NULL DEFAULT 0,
   fundstelle TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (beleg_id, name)
+);
+CREATE TABLE IF NOT EXISTS aufgabe (
+  id INTEGER PRIMARY KEY,
+  schluessel TEXT UNIQUE,
+  mandant TEXT NOT NULL DEFAULT 'privat',
+  titel TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'offen',
+  faellig TEXT,
+  erinnern TEXT,
+  herkunft TEXT NOT NULL DEFAULT 'hand',
+  regel TEXT NOT NULL DEFAULT '',
+  beleg_sha TEXT,
+  unsicher INTEGER NOT NULL DEFAULT 0,
+  grundlage TEXT NOT NULL DEFAULT '',
+  erstellt_utc TEXT NOT NULL,
+  geaendert_utc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_aufgabe_status ON aufgabe(status, faellig);
+CREATE INDEX IF NOT EXISTS ix_aufgabe_beleg ON aufgabe(beleg_sha);
+CREATE TABLE IF NOT EXISTS aufgabe_verlauf (
+  id INTEGER PRIMARY KEY,
+  aufgabe_id INTEGER NOT NULL REFERENCES aufgabe(id) ON DELETE CASCADE,
+  zeit_utc TEXT NOT NULL,
+  text TEXT NOT NULL
 );";
 
         readonly string _path;
@@ -87,7 +111,8 @@ CREATE TABLE IF NOT EXISTS feld (
 
         /// <summary>
         /// Speichert die Belegdaten eines abgelegten Belegs: neu, oder – gleiche Prüfsumme – ersetzt (Pfad, Typ, Felder …; „erfasst“ bleibt).
-        /// Legt Datei und Tabellen bei Bedarf an.
+        /// In derselben Transaktion leitet es die Aufgaben und Fristen ab (<see cref="TaskRules"/>, Stufe B) und schließt offene
+        /// Zahlungsaufgaben, die ein Folgebeleg als bezahlt ausweist. Legt Datei und Tabellen bei Bedarf an.
         /// </summary>
         public void Save(string sha, string path, DocData data, string? sender, string job)
         {
@@ -149,6 +174,7 @@ RETURNING id;";
                         ins.ExecuteNonQuery();
                     }
                 }
+                ApplyRules(c, tx, sha.ToLowerInvariant(), data, sender, now);
                 tx.Commit();
                 return 0;
             });
@@ -239,6 +265,7 @@ RETURNING id;";
 PRAGMA user_version = " + SchemaVersion.ToString(CultureInfo.InvariantCulture) + ";";
                         cmd.ExecuteNonQuery();
                     }
+                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben aus vorhandenen Belegen ableiten
                     tx.Commit();
                 }
                 return work(c);

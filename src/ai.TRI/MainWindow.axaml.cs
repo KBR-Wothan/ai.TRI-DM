@@ -225,6 +225,9 @@ namespace Aitri
         /// <summary>Das offene Belegeingang-Fenster dieses Hauptfensters, sonst null (für Tests).</summary>
         internal Inbox.InboxWindow? Inbox => _ui?.Inbox;
 
+        /// <summary>Das offene Aufgabenfenster, sonst null (für Tests).</summary>
+        internal Tasks.TasksWindow? TasksWindow => _ui?.TasksWindow;
+
         /// <summary>Holt das Hauptfenster nach vorn (minimiert: wiederhergestellt), z. B. bevor der Belegeingang darüber erscheint.</summary>
         internal void BringToFront()
         {

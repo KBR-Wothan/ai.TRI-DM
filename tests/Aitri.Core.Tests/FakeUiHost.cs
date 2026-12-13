@@ -157,6 +157,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenTasksAsync()
+        {
+            Calls.Add(nameof(OpenTasksAsync));
+            return Task.CompletedTask;
+        }
+
         /// <summary>Gezeigte Jobwahlen (die angebotenen Namen).</summary>
         public List<IReadOnlyList<string>> JobPicks { get; } = new();
         /// <summary>Antwort der Jobwahl; Standard: abgebrochen.</summary>

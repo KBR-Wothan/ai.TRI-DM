@@ -19,6 +19,7 @@ namespace Aitri
         const string Cat = "Belegeingang";
         const string NewJobName = "Belegeingang: neuer Job …";
         const string Words = "belege scans eingang posteingang texterkennung ocr ablegen archiv";
+        const string TaskWords = "fristen termine erinnerung zahlen rechnung kündigung widerspruch einspruch kalender ical tickets";
 
         public static void Register(CommandRegistry r)
         {
@@ -26,6 +27,7 @@ namespace Aitri
             r.Add(new CommandDef("inbox.runNow", "Belegeingang: jetzt abarbeiten", Cat, ModifiesFiles: true, Keywords: Words), HasJobs, RunNowAsync, WhyNot);
             r.Add(new CommandDef("inbox.newJob", NewJobName, Cat, Keywords: Words), HasJobs, c => c.Ui.EditJobAsync(null), WhyNot);
             r.Add(new CommandDef("inbox.editJob", "Belegeingang: Job bearbeiten …", Cat, Keywords: Words), HasJobs, EditJobAsync, WhyNot);
+            r.Add(new CommandDef("tasks.open", "Aufgaben öffnen", "Aufgaben", Keywords: TaskWords), HasJobs, c => c.Ui.OpenTasksAsync(), WhyNot);
         }
 
         /// <summary>„Noch kein Belegeingang eingerichtet – mit „Belegeingang: neuer Job …“ anlegen.“</summary>
