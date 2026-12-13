@@ -381,7 +381,7 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   | Zusammenfassen (Datei) | der gelesene **Text** (höchstens 20.000 Zeichen der ersten 30 Seiten) und der Dateiname; nie Seitenbilder, bei Scans ohne Text nichts |
   | Zusammenfassen (Ordner) | der Name des Ordners (nie sein voller Pfad) und eine Liste der Einträge: Pfad relativ zum Ordner, Größe, Änderungsdatum (höchstens 300 Einträge, 2 Ebenen); nie ein Inhalt |
   | Ordner aufräumen | Namen, Größe und Änderungsdatum der Dateien direkt im Ordner (höchstens 300), die Namen der vorhandenen Unterordner und Ihre Vorgabe, wonach geordnet werden soll (ob Umbenennen erlaubt ist, steht dabei); nie ein Inhalt |
-  | Fehler erklären | höchstens 5 Fehler: Art des Auftrags, Art des Fehlers, Meldung und Pfad – Benutzerordner und Benutzername ersetzt (`~`, `%USERNAME%`) – und ob ein Netzlaufwerk beteiligt ist; nie ein Inhalt |
+  | Fehler erklären | höchstens 5 Fehler: Art des Auftrags (ohne Zielordner), Art des Fehlers, Meldung und Pfad – Benutzerordner und Benutzername ersetzt (`~`, `%USERNAME%`) – und ob ein Netzlaufwerk beteiligt ist; nie ein Inhalt |
 
 - Ein **lokaler** Anbieter ist in der Rückfrage als „bleibt im eigenen Rechner bzw. Netz“ gekennzeichnet.
 - **Schlüssel** liegen nur in `secrets.dat`, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt – nie im Klartext, nie
@@ -447,7 +447,7 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
 - **Fehler erklären** (Strg+Umschalt+E, Mac Cmd+Alt+E): erklärt Ursache und Lösung eines Dateifehlers in verständlichen Worten. Drei
   Wege: der Knopf **„Erklären (KI)“** im Fehlerdialog eines Auftrags (die Erklärung erscheint im Dialog, der Auftrag wartet weiter),
   derselbe Knopf an einem beendeten Auftrag mit Problemen in der Warteschlange und die Taste für den jüngsten solchen Auftrag. Gesendet
-  werden höchstens fünf Fehler (gleiche Meldungen einmal): Art des Auftrags, Art des Fehlers, Meldung und Pfad – **ohne Benutzerordner**
+  werden höchstens fünf Fehler (gleiche Meldungen einmal): Art des Auftrags (ein Zielordner im Titel wird nicht gesendet), Art des Fehlers, Meldung und Pfad – **ohne Benutzerordner**
   (er wird durch `~` ersetzt, der Benutzername durch `%USERNAME%`) – und ob ein Netzlaufwerk beteiligt ist; nie ein Dateiinhalt.
   Fehler erklären ändert nie etwas.
 

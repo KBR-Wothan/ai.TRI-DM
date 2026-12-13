@@ -330,7 +330,7 @@ namespace Aitri.Tests
             Assert.Equal(new[] { "Lösung: Das Programm schließen und dann „Wiederholen“ wählen." }, d.PointTexts);
             Assert.Equal("Gesendet: " + rt.Services.Ki!.DescribeSend(KiFeature.ExplainError, KiData.Error), d.SentText);
             string sent = Sent(fake.Calls.Single().Request);
-            Assert.Contains(@"Verschieben nach ~\\Neu", sent);
+            Assert.Contains(@"Verschieben nach …", sent);                 // der Zielordner im Titel geht nicht hinaus
             Assert.Contains(@"~\\Bilder\\Urlaub 2024 001.jpg", sent);
             Assert.Contains("Mietvertrag Musterstraße 1.pdf", sent);
             AssertPrivate(sent, env, home);

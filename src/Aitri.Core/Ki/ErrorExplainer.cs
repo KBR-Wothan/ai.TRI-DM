@@ -114,13 +114,17 @@ The errors follow as JSON (""operation"" = what the user was doing, ""network"" 
             if (errors.Count == 0) throw new ArgumentException(@"no errors", nameof(items));
             var data = new JsonObject
             {
-                [@"operation"] = Cut(Anonymize(jobTitle ?? "", home), MaxTitle),
+                [@"operation"] = Cut(Anonymize(StripFolder(jobTitle ?? ""), home), MaxTitle),
                 [@"network"] = onNetwork,
                 [@"errors"] = errors,
             };
             return new KiRequest(KiFeature.ExplainError, string.Format(CultureInfo.InvariantCulture, Instruction, ContentNamer.Language()),
                 [new KiText(ToJson(data))], Schema, KiData.Error);
         }
+
+        /// <summary>Der Auftragstitel ohne Ordner: ab dem ersten Pfad (Laufwerk, UNC, „/“ nach Leerraum) bis zum Ende steht „…“; Titel nennen den Zielordner am Ende.</summary>
+        static string StripFolder(string title)
+            => Regex.Replace(title, @"(?<=^|\s)(?:[A-Za-z]:(?:[\\/]|$)|\\\\|/).*$", "…", RegexOptions.Singleline | RegexOptions.CultureInvariant, RegexTimeout);
 
         /// <summary>Höchstens <paramref name="max"/> Zeichen (sonst mit „…“; ein Ersatzpaar wird nie getrennt), einzelne Ersatzzeichen ersetzt.</summary>
         static string Cut(string s, int max)

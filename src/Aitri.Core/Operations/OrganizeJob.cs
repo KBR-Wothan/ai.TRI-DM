@@ -53,17 +53,22 @@ namespace Aitri
             {
                 if (!r.Selected || r.State == OrganizeState.Unchanged) continue;
                 if (r.State != OrganizeState.Ok)
-                    throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", r.Item.Name, r.Message ?? r.State.ToString()), nameof(rows));
+                    throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", DisplayText.Visible(r.Item.Name), r.Message ?? r.State.ToString()), nameof(rows));
                 // noch einmal ohne Vertrauen in die Zeile: nur relative Ordner unter der Wurzel, nur einfache Namen
                 string? folder = FolderOrganizer.NormalizeFolder(r.Folder, fs, out string? why);
                 if (folder == null || !string.Equals(folder, r.Folder, StringComparison.Ordinal))
-                    throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", r.Item.Name,
+                    throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", DisplayText.Visible(r.Item.Name),
                         why ?? L.T("Der Zielordner muss innerhalb des Ordners liegen.")), nameof(rows));
-                string? invalid = FileOps.CheckName(fs, r.Item.Name) ?? FileOps.CheckName(fs, r.TargetName);
-                if (invalid == null && r.TargetName.Contains(':')) invalid = L.T("Bitte nur einen Namen angeben, keinen Pfad.");
-                // wie die Prüfung: nichts Unsichtbares (Format-, Richtungs-, Tag-Zeichen) im Zielnamen, auch wenn die Zeile als Ok kommt
-                if (invalid == null && DisplayText.HasInvisible(r.TargetName)) invalid = L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen.");
-                if (invalid != null) throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", r.Item.Name, invalid), nameof(rows));
+                // Namensregeln nur für einen neuen Namen; der Quellname ist, wie er auf dem Datenträger liegt (kann Format- oder Sonderzeichen haben)
+                string? invalid = null;
+                if (r.NewName.Length > 0)
+                {
+                    invalid = FileOps.CheckName(fs, r.NewName);
+                    if (invalid == null && r.NewName.Contains(':')) invalid = L.T("Bitte nur einen Namen angeben, keinen Pfad.");
+                    // wie die Prüfung: nichts Unsichtbares (Format-, Richtungs-, Tag-Zeichen) im neuen Namen, auch wenn die Zeile als Ok kommt
+                    if (invalid == null && DisplayText.HasInvisible(r.NewName)) invalid = L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen.");
+                }
+                if (invalid != null) throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", DisplayText.Visible(r.Item.Name), invalid), nameof(rows));
                 if (folder.Length == 0 && string.Equals(r.TargetName, r.Item.Name, StringComparison.Ordinal)) continue;
                 list.Add(r);
             }
@@ -72,7 +77,7 @@ namespace Aitri
             OrganizeRow? twice = list.GroupBy(r => r.Item.Name, keys).Concat(list.GroupBy(r => r.RelativeTarget, keys))
                 .FirstOrDefault(g => g.Count() > 1)?.First();
             if (twice != null)
-                throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", twice.Item.Name, L.T("Mehrere Dateien haben dasselbe Ziel.")), nameof(rows));
+                throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", DisplayText.Visible(twice.Item.Name), L.T("Mehrere Dateien haben dasselbe Ziel.")), nameof(rows));
             _rows = list.ToArray();
         }
 

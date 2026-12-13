@@ -134,7 +134,7 @@ namespace Aitri.Core.Tests
             Assert.DoesNotContain(@"Q:\", all, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Q:/", all, StringComparison.OrdinalIgnoreCase);
             JsonObject data = Data(req);
-            Assert.Equal(@"Kopieren nach ~\Ablage", (string?)data["operation"]);
+            Assert.Equal("Kopieren nach …", (string?)data["operation"]);      // der Zielordner im Titel wird nicht gesendet
             Assert.False((bool)data["network"]!);
             JsonArray errors = data["errors"]!.AsArray();
             Assert.Equal(2, errors.Count);
@@ -143,6 +143,21 @@ namespace Aitri.Core.Tests
             Assert.Equal("AccessDenied", (string?)errors[0]!["kind"]);
             Assert.Equal("~/Bilder/Urlaub 2024 001.jpg", (string?)errors[1]!["path"]);
             Assert.Equal("InUse", (string?)errors[1]!["kind"]);
+        }
+
+        /// <summary>Review Minor 3: ein Zielordner im Auftragstitel (auch außerhalb des Benutzerordners, Netz, Unix) geht nicht hinaus.</summary>
+        [Theory]
+        [InlineData(@"Kopieren nach D:\Kunden\Muster GmbH", "Kopieren nach …")]
+        [InlineData(@"Verschieben nach \\server\freigabe\Kunden", "Verschieben nach …")]
+        [InlineData("Copy to /srv/kunden/Muster GmbH", "Copy to …")]
+        [InlineData("Verschieben nach D:", "Verschieben nach …")]
+        [InlineData("Ordner aufräumen (5)", "Ordner aufräumen (5)")]
+        [InlineData("Löschen", "Löschen")]
+        public void BuildRequest_JobTitle_FolderRemoved(string title, string expected)
+        {
+            KiRequest req = ErrorExplainer.BuildRequest(title, [new ErrorReportItem("a.txt", "Zugriff verweigert.", FsError.AccessDenied)], false, Home);
+            Assert.Equal(expected, (string?)Data(req)["operation"]);
+            Assert.DoesNotContain("Kunden", AllText(req));
         }
 
         [Fact]
