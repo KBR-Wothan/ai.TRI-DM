@@ -60,6 +60,7 @@ namespace Aitri.Tests
         }
         public Task QuitAsync() => Done(nameof(QuitAsync));
         public Task CopyTextAsync(string text) => Done(nameof(CopyTextAsync));
+        public Task RunKiToolAsync(KiTool tool) => Done(nameof(RunKiToolAsync) + ": " + tool);
         public void Notify(string message, bool error = false) => Calls.Add(nameof(Notify) + ": " + message);
     }
 }

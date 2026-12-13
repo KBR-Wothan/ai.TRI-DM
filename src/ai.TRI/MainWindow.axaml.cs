@@ -113,6 +113,7 @@ namespace Aitri
                 // Auftragsanzeige und Rückfragen der Aufträge (als Dialoge über dem Fenster)
                 queue.Changed += OnJobChanged;
                 Queue.Init(queue, rt.JobPrompt);
+                ui.AttachExplain(Queue, rt.JobPrompt);   // „Erklären (KI)“ an Auftragszeilen und im Fehlerdialog (Stand 4.1)
                 rt.JobPrompt.Attach(Overlays, queue);
                 Closed += (_, _) =>
                 {
@@ -187,6 +188,9 @@ namespace Aitri
 
         /// <summary>Die KI der Oberfläche: Verfügbarkeit je Funktion und der Sendeweg mit Rückfrage.</summary>
         internal KiUi Ki => _ui!.Ki;
+
+        /// <summary>Die Oberfläche der Befehle (für Tests, z. B. der erfundene Benutzerordner von „Fehler erklären“).</summary>
+        internal UiHost Host => _ui!;
 
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
         internal CommandContext NewContext() => NewContext(currentOnly: false);

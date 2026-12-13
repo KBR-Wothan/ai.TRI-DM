@@ -267,6 +267,32 @@ namespace Aitri.Core.Tests
             Assert.Empty(Ledger().Month(DateTime.UtcNow));
         }
 
+
+        /// <summary>Der Schlüssel steht nie in der Meldung eines Anbieters; Fehlercode bleibt, die innere Ausnahme fällt weg. Gespeichert mit Leerraum (die Anbieter senden ihn getrimmt), auch bei lokalen Anbietern (Bearer).</summary>
+        [Theory]
+        [InlineData("claude", "sk-geheim-0123", "sk-geheim-0123")]
+        [InlineData("claude", "  sk-geheim-0123\n", "sk-geheim-0123")]
+        [InlineData("ollama", "lokal-geheim-4567", "lokal-geheim-4567")]
+        [InlineData("ollama", "\tlokal-geheim-4567 ", "lokal-geheim-4567")]
+        public async Task Service_ProviderErrorWithKey_KeyScrubbed_StatusKept_InnerDropped(string provider, string stored, string sent)
+        {
+            _secrets.Set(KiService.KeyName(provider), stored);
+            var s = Settings();
+            var gate = new KiGate(s, Store(), Ledger());
+            KiFeature f = provider == "claude" ? KiFeature.Pattern : KiFeature.Palette;
+            KiData d = provider == "claude" ? KiData.Names | KiData.Sentence : KiData.Sentence;
+            gate.Confirm(Consent(f, d, provider));
+            var ki = Service(s, gate);
+
+            _fake.Fail(new HttpRequestException(HttpRequestError.Unknown, "Ungültiger Header: Bearer " + sent + " (abgelehnt)",
+                new InvalidOperationException("innen " + sent), System.Net.HttpStatusCode.Unauthorized));
+            var e = await Assert.ThrowsAsync<HttpRequestException>(() => ki.SendAsync(Request(f, d), true, null, TestContext.Current.CancellationToken));
+            Assert.DoesNotContain(sent, e.Message);
+            Assert.Contains("abgelehnt", e.Message);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, e.StatusCode);
+            Assert.Equal(HttpRequestError.Unknown, e.HttpRequestError);
+            Assert.Null(e.InnerException);
+        }
         [Fact]
         public void DescribeSend_Local_SaysStaysOnComputer()
         {
@@ -901,6 +927,62 @@ namespace Aitri.Core.Tests
             // gebucht: die kaputte Datei liegt beiseite, nie überschrieben
             Assert.Equal("{ kaputt", File.ReadAllText(Assert.Single(SetAside(now))));
             Assert.Equal(1L, Assert.Single(Ledger().Month(now)).Requests);
+        }
+
+        // ---- Stand 4.1: Zusammenfassen, Ordner aufräumen, Fehler erklären ----
+
+        [Fact]
+        public void DescribeSend_Error_NamesErrorData()
+        {
+            var s = Settings();
+            s.Routes[KiFeature.ExplainError] = new KiRoute { ProviderId = "claude" };
+            var ki = Service(s);
+            string text = ki.DescribeSend(KiFeature.ExplainError, KiData.Error);
+            Assert.Contains("Claude (Anthropic)", text);
+            Assert.Contains(L.T("Fehlermeldung und Pfad (ohne Benutzerordner)"), text);
+            Assert.DoesNotContain(L.T("Dateiinhalt (Text)"), text);
+            Assert.DoesNotContain(L.T("Dateinamen"), text);
+        }
+
+        [Fact]
+        public async Task Organize_DefaultEffortMedium()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            const KiData sends = KiData.Names | KiData.FileList | KiData.Sentence;
+            var s = Settings();
+            s.Routes[KiFeature.Organize] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(Consent(KiFeature.Organize, sends));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+
+            _fake.Reply("{}").Reply("{}");
+            await ki.SendAsync(Request(KiFeature.Organize, sends), true, null, ct);
+            Assert.Equal(("claude-opus-5-5", "medium"), (_fake.Calls[0].Model, _fake.Calls[0].Effort));
+            // ein eigener Aufwand der Route geht vor
+            s.Routes[KiFeature.Organize].Effort = "high";
+            await ki.SendAsync(Request(KiFeature.Organize, sends), true, null, ct);
+            Assert.Equal("high", _fake.Calls[1].Effort);
+        }
+
+        [Fact]
+        public async Task Summarize_DefaultEffortLow()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            s.Routes[KiFeature.Summarize] = new KiRoute { ProviderId = "claude" };
+            s.Routes[KiFeature.ExplainError] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(Consent(KiFeature.Summarize, KiData.Content | KiData.Names));
+            gate.Confirm(Consent(KiFeature.ExplainError, KiData.Error));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+
+            _fake.Reply("{}").Reply("{}");
+            await ki.SendAsync(Request(KiFeature.Summarize, KiData.Content | KiData.Names), true, null, ct);
+            await ki.SendAsync(Request(KiFeature.ExplainError, KiData.Error), true, null, ct);
+            Assert.Equal(new[] { "low", "low" }, _fake.Calls.Select(c => c.Effort));
+            Assert.Equal(new[] { KiFeature.Summarize, KiFeature.ExplainError }, _fake.Calls.Select(c => c.Request.Feature));
         }
     }
 }

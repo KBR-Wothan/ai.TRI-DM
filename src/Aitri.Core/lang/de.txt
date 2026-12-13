@@ -2711,3 +2711,90 @@
 2759	nur Unterschiede
 2760	Aktion
 2761	Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)
+2762	Die Erklärung ist fehlgeschlagen: {0}
+2763	_Erklären (KI)
+2764	Ursache: {0}
+2765	Lösung: {0}
+2766	↑/↓: Zeile · Leertaste: ab- oder anwählen · ⌘A: alle ohne Konflikt wählen · ⌘R: Zielordner bzw. Namen ändern (Eingabe übernimmt, Esc verwirft) · Eingabe: ausführen · Esc: abbrechen
+2767	Erklärung der KI: {0}
+2768	Die KI nannte {0} unbekannte Dateien – nicht übernommen.
+2769	Im Ordner (nur umbenannt)
+2770	{0} (neu)
+2771	Bleiben, wie sie sind
+2772	{0} Dateien in {1} Ordner ({2} neu) · {3} umbenannt · {4} bleiben
+2773	_Ausführen ({0})
+2774	Zuerst die rot markierten Zeilen ändern oder abwählen.
+2775	Prüfe den Ordner …
+2776	Keine Zeile gewählt.
+2777	bleibt
+2778	abgewählt
+2779	wird verschoben und umbenannt
+2780	wird verschoben
+2781	Der Ordner ließ sich nicht neu lesen – geprüft wird beim Ausführen.
+2782	{0} Dateien in „{1}“ ordnen
+2783	Bitte beschreiben, wonach geordnet werden soll.
+2784	Zusammenfassen
+2785	Ordner aufräumen
+2786	Fehler erklären
+2787	Kein Auftrag mit Fehlern in der Warteschlange.
+2788	Fehler erklärt: {0}
+2789	Gesendet: {0}
+2790	Eine andere KI-Funktion läuft gerade.
+2791	Ordner aufräumen braucht mindestens zwei Dateien.
+2792	Höchstens 300 Dateien auf einmal – bitte einen Teil markieren.
+2793	Lese den Ordner …
+2794	Der Ordner konnte nicht gelesen werden: {0}
+2795	Die KI hat keine Änderung vorgeschlagen.
+2796	Ordner aufräumen läuft – {0} nimmt alles zurück.
+2797	Ordner aufräumen läuft – „Rückgängig“ nimmt alles zurück.
+2798	Der Ordner ist leer.
+2799	Dokumente lassen sich hier nicht lesen.
+2800	Lese die Datei …
+2801	Überblick: {0}
+2802	Zusammenfassung: {0}
+2803	Gekürzt: nur ein Teil der Einträge wurde gesendet.
+2804	Gekürzt: nur der Anfang wurde gesendet.
+2805	In die Zwischenablage kopiert.
+2806	Erklären (KI)
+2807	Zusammenfassen (KI)
+2808	ki.summarize
+2809	zusammenfassung überblick inhalt kurz worum geht es ki
+2810	ki.organize
+2811	Ordner aufräumen (KI)
+2812	aufräumen ordnen sortieren struktur unterordner ki
+2813	ki.explainError
+2814	Letzten Fehler erklären (KI)
+2815	fehler erklären warum problem ursache lösung ki
+2816	Die KI hat diese Datei mehrfach zugeordnet.
+2817	Mehrere Dateien haben dasselbe Ziel.
+2818	Am Ziel liegt schon eine Datei oder ein Ordner.
+2819	Umbenennen ist nicht erlaubt.
+2820	Die Endung darf sich nicht ändern.
+2821	Dort liegt eine Datei.
+2822	Dort liegt eine Verknüpfung.
+2823	Der Zielordner enthält eine leere Ebene.
+2824	Der Name enthält unsichtbare Steuer- oder Formatzeichen.
+2825	Der Name enthält ein Zeichen, das wie ein Schrägstrich aussieht.
+2826	Der Zielordner ist zu lang (höchstens {0} Zeichen).
+2827	Der Zielordner muss innerhalb des Ordners liegen.
+2828	Höchstens {0} Ebenen unter dem Ordner.
+2829	Fehlermeldung und Pfad (ohne Benutzerordner)
+2830	Die Datei enthält keinen lesbaren Text (z. B. ein Scan) – Zusammenfassen braucht Text.
+2831	Ordner aufräumen ({0})
+2832	Seit dem Vorschlag geändert
+2833	Erklärung
+2834	Ordner aufräumen – Vorschau
+2835	Ziel_ordner:
+2836	Neuer _Name:
+2837	↑/↓: Zeile · Leertaste: ab- oder anwählen · Strg+A: alle ohne Konflikt wählen · F2: Zielordner bzw. Namen ändern (Eingabe übernimmt, Esc verwirft) · Eingabe: ausführen · Esc: abbrechen
+2838	Wonach ordnen?
+2839	Nach _Art (Rechnungen, Verträge, Fotos …)
+2840	Nach _Jahr
+2841	Nach Art und Ja_hr
+2842	_Frei beschreiben:
+2843	Wonach geordnet werden soll
+2844	z. B. nach Kunde, dann nach Jahr
+2845	Dateien dürfen _umbenannt werden
+2846	Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.
+2847	_Vorschlag holen
+2848	Ordner aufräumen geht nur in einem Ordner.
