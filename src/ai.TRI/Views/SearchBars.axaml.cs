@@ -60,7 +60,7 @@ namespace Aitri.Views
                 IsVisible = parts.Count > 0;
                 return;
             }
-            bool incomplete = tab.Cancelled || tab.IncompleteReason != null || tab.State == LoadState.Failed || gaps.Problems.Count > 0;
+            bool incomplete = tab.Cancelled || s.LastRunCancelled || tab.IncompleteReason != null || tab.State == LoadState.Failed || gaps.Problems.Count > 0;
             HeadLine.Text = SearchForm.Header(s.Term, s.Query, s.UsedIndex, s.Elapsed, s.HitCount, running, incomplete, gaps.UsedEverything,
                 FileColumns.Culture);
             CancelButton.IsVisible = running;

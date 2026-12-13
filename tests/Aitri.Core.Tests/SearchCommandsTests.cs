@@ -67,6 +67,7 @@ namespace Aitri.Core.Tests
             public required FakeUiHost Ui;
             public required AppServices S;
             public required MemReader Reader;
+            public required StubShell Shell;
 
             public async ValueTask DisposeAsync()
             {
@@ -80,7 +81,9 @@ namespace Aitri.Core.Tests
             _t.File("Archiv/A/Rechnung.pdf", "pdf");
             _t.File("Archiv/B/Vertrag.pdf", "pdf");
             _t.File("Archiv/B/Notiz.txt", "Die Rechnung kommt später.");
-            IPlatform p = TestPlatform.Windows();
+            IPlatform win = TestPlatform.Windows();
+            var shell = new StubShell(win.Shell);   // externe Programme nur aufgezeichnet
+            IPlatform p = new TestPlatform(win.Fs, shell);
             var ws = new Workspace(p, _t.P("Archiv"));
             await ws.Left.Active.NavigateAsync(_t.P("Archiv"));
             await ws.Right.Active.NavigateAsync(_t.P("Archiv"));
@@ -101,7 +104,7 @@ namespace Aitri.Core.Tests
             s.Search = new SearchEngine(p.Fs, () => s.Index, s.Readers, p.Everything, () => settings.Search ?? new SearchSettings());
             var ui = new FakeUiHost();
             var r = Registry();
-            return new Env { Ws = ws, R = r, Ui = ui, S = s, Reader = reader, C = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = s } };
+            return new Env { Ws = ws, R = r, Ui = ui, S = s, Reader = reader, Shell = shell, C = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = s } };
         }
 
         static async Task Until(Func<bool> cond, string what)
@@ -179,8 +182,11 @@ namespace Aitri.Core.Tests
             await Until(() => tab.State == LoadState.Idle && tab.View.Visible.Count == 2, "Suche fertig");
             string pdf = _t.P("Archiv/A/Rechnung.pdf");
             Assert.True(tab.View.TrySelectPath(pdf));
+            // S4-R31: eine Betrachterregel für .pdf gilt im Suchergebnis nicht – F3 öffnet immer den eingebauten mit Begriff und Text
+            e.S.Settings.Tools.Viewers.Add(new ToolRule { Extensions = "pdf", Program = "Anzeige.exe" });
 
             Assert.True(await e.R.ExecuteAsync("view.file", e.C));
+            Assert.Empty(e.Shell.OpenWithCalls);
             ViewerOptions options = Assert.Single(e.Ui.ViewerOptionsSeen)!;
             Assert.Equal("die Rechnung", options.FindText);
             Assert.Equal(pdf, e.Ui.ViewerOpens[0].Files[e.Ui.ViewerOpens[0].Index]);
@@ -189,11 +195,14 @@ namespace Aitri.Core.Tests
             // kein Text (nicht lesbar): null – der Betrachter zeigt die Datei wie sonst
             Assert.Null(await options.DocumentPages(_t.P("Archiv/B/Notiz.txt") + ".fehlt", Ct).WaitAsync(Timeout, Ct));
 
-            // im Ordner-Tab: der Betrachter wie bisher, ohne Optionen
+            // im Ordner-Tab: die Regel gilt (externes Programm); ohne Regel der Betrachter wie bisher, ohne Optionen
             e.Ws.Left.ActiveIndex = 0;
-            Assert.True(e.Ws.Left.Active.View.TrySelect("A"));
             await e.Ws.Left.Active.NavigateAsync(_t.P("Archiv/A"));
             Assert.True(e.Ws.Left.Active.View.TrySelect("Rechnung.pdf"));
+            Assert.True(await e.R.ExecuteAsync("view.file", e.C));
+            Assert.Equal("Anzeige.exe", Assert.Single(e.Shell.OpenWithCalls).Program);
+            Assert.Single(e.Ui.ViewerOptionsSeen);
+            e.S.Settings.Tools.Viewers.Clear();
             Assert.True(await e.R.ExecuteAsync("view.file", e.C));
             Assert.Null(e.Ui.ViewerOptionsSeen[1]);
         }
@@ -345,6 +354,16 @@ namespace Aitri.Core.Tests
             Assert.False(SearchForm.HasIndex(s, @"C:\Archiv2", cmp));
             Assert.False(SearchForm.HasIndex(s, @"D:\", cmp));
             Assert.False(SearchForm.HasIndex(null, @"C:\Archiv", cmp));
+
+            // M3: liegt der Ordner in einem Ausschluss eines Suchorts, gibt es kein „Index anlegen“ – mit Grund (die Ausnahme bleibt)
+            Assert.Equal(@"C:\Archiv", SearchForm.ExcludingLocation(s, @"C:\Archiv\Privat\Briefe", cmp));
+            Assert.Null(SearchForm.ExcludingLocation(s, @"C:\Archiv\2026", cmp));
+            Assert.Null(SearchForm.ExcludingLocation(s, @"D:\Neu", cmp));
+            Assert.Equal(@"Dieser Ordner ist im Suchort „C:\Archiv“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.",
+                SearchForm.CreateIndexWhyNot(new Control { Ready = true, IsWriter = true }, s, @"C:\Archiv\Privat", cmp));
+            Assert.Null(SearchForm.CreateIndexWhyNot(new Control { Ready = true, IsWriter = true }, s, @"D:\Neu", cmp));
+            Assert.Equal("Der Index wird von einem anderen ai.TRI-Fenster gepflegt.",
+                SearchForm.CreateIndexWhyNot(new Control { Ready = true }, s, @"C:\Archiv\Privat", cmp));
         }
 
         /// <summary>F20 mit M5: „Index anlegen“ nur im Fenster, das den Index pflegt; der Grund nennt ein Scheitern hier statt „anderes Fenster“.</summary>

@@ -2018,3 +2018,5 @@
 2065	S_uchen
 2066	Eingabe: suchen · ↓ im Textfeld: zuletzt benutzte Suchen · Esc: abbrechen
 2067	Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)
+2068	1 / 2 / 3 / 4: Text / Hex / Bild / Dokumenttext · W: Umbruch · {0}: Suchen · {1}: weitersuchen · N / P: nächste / vorige Datei · + / − / 0: Zoom · Esc: schließen
+2069	Dieser Ordner ist im Suchort „{0}“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.

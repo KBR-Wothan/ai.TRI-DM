@@ -7,7 +7,8 @@ namespace Aitri
     /// <summary>
     /// Ansehen und Bearbeiten der Datei unter dem Cursor. <c>view.file</c> (F3 / Cmd+Y): passende Betrachterregel
     /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
-    /// den Dateien des Panels zum Blättern; im Suchergebnis mit Suchbegriff und Dokumenttext, <see cref="SearchCommands.ViewerOptionsFor"/>).
+    /// den Dateien des Panels zum Blättern). Im Suchergebnis immer der eingebaute Betrachter, mit Suchbegriff und Dokumenttext
+    /// (<see cref="SearchCommands.ViewerOptionsFor"/>; S4-R31: Betrachterregeln gelten dort nicht).
     /// <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
     /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems; kennt der Typ
     /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IShell.IsDangerousType"/>:
@@ -84,7 +85,8 @@ namespace Aitri
             }
             // in einer Liste: jeder Eintrag mit seinem eigenen Ordner (auch als Arbeitsordner des externen Programms)
             string path = tab.PathOf(current), dir = FsPath.Parent(path) ?? tab.Path;
-            if (!builtin && c.Services.Settings.Tools.ViewerFor(current.Entry.Name) is { } rule)
+            // S4-R31: im Suchergebnis immer der eingebaute Betrachter (mit Suchbegriff und Dokumenttext) – Betrachterregeln gelten nur außerhalb
+            if (!builtin && tab.List is not SearchSource && c.Services.Settings.Tools.ViewerFor(current.Entry.Name) is { } rule)
             {
                 await StartAsync(c, rule, path, dir);
                 return;
