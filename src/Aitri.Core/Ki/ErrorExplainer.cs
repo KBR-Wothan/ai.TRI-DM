@@ -39,7 +39,7 @@ namespace Aitri
         // Profilordner beliebiger Konten: „X:\Users\Name“, „\\server\Users\Name“, „X:\Documents and Settings\Name“, „/Users/Name“, „/home/name“ –
         // der Name (bis zum nächsten Trenner) wird ersetzt
         static readonly Regex OtherProfiles = new(
-            @"(?<p>(?:\b[a-z]:|\\\\[^\\/\s]+)[\\/](?:Users|Documents and Settings)[\\/]|(?<![^\s""'(=„“‚‘«»:,;])/(?:Users|home)/)(?!%USERNAME%)[^\\/\r\n""<>|]+",
+            @"(?<p>(?:\b[a-z]:[\\/](?:Users|Documents and Settings)|(?:\\\\|//)(?:[^\\/\s""<>|]+[\\/])+?(?:Users|Documents and Settings|home))[\\/]|(?<![^\s""'(=„“‚‘«»:,;])/(?:Users|home)/)(?!%USERNAME%)[^\\/\r\n""<>|]+",
             Options, RegexTimeout);
 
         const string Instruction = @"You explain file errors to the user of a two-panel file manager on Windows. The user is not a technician. Reply only with JSON that matches the schema.

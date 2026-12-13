@@ -230,7 +230,7 @@ namespace Aitri
             {
                 res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
             }
-            catch (HttpRequestException ex) when (!provider.StaysLocal() && _secrets.Get(KeyName(provider.Id)) is { Length: > 0 } key
+            catch (HttpRequestException ex) when (_secrets.Get(KeyName(provider.Id))?.Trim() is { Length: > 0 } key   // die Anbieter senden den getrimmten Schlüssel, auch lokale (Bearer)
                 && ex.Message.Contains(key, StringComparison.Ordinal))
             {
                 // nie ein Schlüssel in einer Meldung, auch wenn ein Anbieter ihn mitschickt: Text ohne Schlüssel, ohne innere Ausnahme
