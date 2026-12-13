@@ -8,12 +8,16 @@ namespace Aitri
     /// Ein Eintrag einer Listenquelle: Ordner und Eintrag (zusammen der volle Pfad), <paramref name="RelDir"/> der Ordner relativ zum
     /// Ausgangsordner der Liste ("" = direkt darin; null = die Ansicht rechnet ihn selbst aus bzw. zeigt den vollen Ordner),
     /// <paramref name="Hit"/> die Fundstelle (nur Suchergebnisse mit Inhaltssuche), <paramref name="Note"/> ein Hinweis zum Eintrag
-    /// (z. B. „Ort nicht erreichbar“, gedämpft vor der Fundstelle).
+    /// (z. B. „Ort nicht erreichbar“, gedämpft vor der Fundstelle). <paramref name="Encrypted"/>: ein verschlüsselter Eintrag eines Archivs
+    /// (Symbol vor dem Namen, Hinweis „verschlüsselt“).
     /// </summary>
-    public sealed record ListEntry(string Dir, FileEntry Entry, string? RelDir = null, Snippet? Hit = null, string? Note = null);
+    public sealed record ListEntry(string Dir, FileEntry Entry, string? RelDir = null, Snippet? Hit = null, string? Note = null, bool Encrypted = false);
 
-    /// <summary>Art einer Liste: bestimmt Texte wie den Grund, warum ein Befehl ohne Zielordner hier nicht geht.</summary>
-    public enum ListKind { Search, Flat }
+    /// <summary>
+    /// Art einer Liste: bestimmt Texte wie den Grund, warum ein Befehl ohne Zielordner hier nicht geht. <see cref="Zip"/>: der Inhalt eines
+    /// zip-Archivs (<see cref="ZipSource"/>), nur lesend.
+    /// </summary>
+    public enum ListKind { Search, Flat, Zip }
 
     /// <summary>
     /// Wohin eine Listenquelle ihre Einträge liefert. Alle Aufrufe kommen aus dem Lauf der Quelle (Hintergrund); wer eine Oberfläche hat,
@@ -39,7 +43,8 @@ namespace Aitri
     }
 
     /// <summary>
-    /// Quelle eines Listen-Tabs (Konzept 5.1): Suchergebnis oder flache Ansicht – Einträge aus vielen Ordnern, jeder mit vollem Pfad.
+    /// Quelle eines Listen-Tabs (Konzept 5.1): Suchergebnis, flache Ansicht oder der Inhalt eines zip – Einträge mit vollem Pfad (im zip ein
+    /// virtueller Pfad im Archiv).
     /// <see cref="RunAsync"/> läuft im Hintergrund und darf mehrmals laufen (Strg+R führt die Quelle erneut aus); Abbruch über das Token
     /// (Esc) liefert eine Teilliste.
     /// </summary>
@@ -51,8 +56,18 @@ namespace Aitri
         /// <summary>Ausgangsordner (Spalte „Ordner“ relativ dazu, Ziel von „Zurück“); null = mehrere Orte.</summary>
         public abstract string? BaseDir { get; }
 
-        /// <summary>Suchergebnis oder flache Ansicht.</summary>
+        /// <summary>Suchergebnis, flache Ansicht oder zip-Archiv.</summary>
         public abstract ListKind Kind { get; }
+
+        /// <summary>
+        /// Der Ordner, in den das Verlassen der Liste führt (<see cref="PanelTab.LeaveListAsync"/>) und den Befehle nehmen, die einen echten
+        /// Ordner brauchen (<see cref="PanelTab.FolderPath"/>). Vorgabe: <see cref="BaseDir"/>; ein zip: der Ordner, in dem es liegt (sein
+        /// <see cref="BaseDir"/> ist ein Pfad im Archiv, den es auf dem Datenträger nicht gibt).
+        /// </summary>
+        public virtual string? HomeDir => BaseDir;
+
+        /// <summary>Sortierung beim Öffnen der Liste: Vorgabe nach Ordner; die Ordneransicht eines zip nach Name wie ein Ordner.</summary>
+        public virtual SortKey InitialSort => SortKey.Folder;
 
         /// <summary>Die Einträge haben Fundstellen: die Spalte „Fundstelle“ wird gelegt.</summary>
         public virtual bool HasHits => false;

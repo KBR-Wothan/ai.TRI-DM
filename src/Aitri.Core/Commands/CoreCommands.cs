@@ -20,6 +20,7 @@ namespace Aitri
         const string CmdLineCat = "Befehlszeile";
         const string AppCat = "Programm";
         const string SearchCat = "Suche";
+        const string FilesCat = "Dateien";
 
         static readonly string[] FavoriteNames =
             { "Favorit 1", "Favorit 2", "Favorit 3", "Favorit 4", "Favorit 5", "Favorit 6", "Favorit 7", "Favorit 8", "Favorit 9" };
@@ -36,6 +37,7 @@ namespace Aitri
             RegisterCommandLine(r);
             RegisterApp(r);
             RegisterIndex(r);
+            RegisterProperties(r);
         }
 
         // ---- Navigation ----
@@ -44,21 +46,27 @@ namespace Aitri
         {
             // „Öffnen“ startet bei einer Datei ein Programm: nicht direkt für die KI-Palette (kiDirect), die übrigen bleiben in der App
             Add(r, "nav.open", "Öffnen", Nav, c => View(c).Current != null, OpenCurrentAsync);
-            // in einer Liste führen „hoch“ und „zurück“ in den Ordner der Liste, mit dem Cursor auf dem, was den Eintrag enthält
-            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => Tab(c).IsList || FsPath.Parent(Tab(c).Path) != null,
-                c => Tab(c).IsList ? Tab(c).LeaveListAsync(CommandSelection.CurrentPath(c)) : Tab(c).GoUpAsync(), kiDirect: true,
+            // in einer Liste führen „hoch“ und „zurück“ in den Ordner der Liste, mit dem Cursor auf dem, was den Eintrag enthält; im zip eine
+            // Ebene höher im Archiv, an seiner Wurzel hinaus (Cursor auf dem Archiv) bzw. zurück ins äußere zip
+            Add(r, "nav.parent", "Übergeordneter Ordner", Nav, c => Tab(c).IsList || FsPath.Parent(Tab(c).Path) != null, UpAsync, kiDirect: true,
                 keywords: "hoch nach oben übergeordnet");
             Add(r, "nav.root", "Zur Wurzel", Nav,
                 c => FsPath.Parent(Tab(c).Path) != null && FsPath.Root(Tab(c).Path).Length > 0,
                 c => Tab(c).NavigateAsync(FsPath.Root(Tab(c).Path)), kiDirect: true);
             Add(r, "nav.back", "Zurück", Nav, c => Tab(c).IsList || Tab(c).History.CanBack,
-                c => Tab(c).IsList ? Tab(c).LeaveListAsync(CommandSelection.CurrentPath(c)) : Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
+                c => Tab(c).IsList ? UpAsync(c) : Tab(c).GoBackAsync(), kiDirect: true, whyNot: NoHistory);
             Add(r, "nav.forward", "Vor", Nav, c => !Tab(c).IsList && Tab(c).History.CanForward, c => Tab(c).GoForwardAsync(), kiDirect: true,
                 whyNot: c => Tab(c).IsList ? L.T("In einer Liste gibt es kein Vor – Zurück führt in ihren Ordner.") : NoHistory(c));
-            Add(r, @"nav.gotoFolder", "Gehe zu Ordner des Eintrags", Nav, c => Tab(c).IsList && HasCurrentEntry(c), GotoFolderAsync, kiDirect: true,
-                keywords: "ordner öffnen fundort speicherort enthaltender",
-                whyNot: c => Tab(c).IsList ? CommandRegistry.NoEntry("Gehe zu Ordner des Eintrags")
+            // in der Ordneransicht eines zip steht jeder Eintrag schon in seinem Ordner (wie im Ordner-Tab)
+            Add(r, @"nav.gotoFolder", "Gehe zu Ordner des Eintrags", Nav, c => Tab(c).IsList && !InZipFolder(c) && HasCurrentEntry(c), GotoFolderAsync,
+                kiDirect: true, keywords: "ordner öffnen fundort speicherort enthaltender",
+                whyNot: c => Tab(c).IsList && !InZipFolder(c) ? CommandRegistry.NoEntry("Gehe zu Ordner des Eintrags")
                     : L.T("Hier steht jeder Eintrag schon in seinem Ordner – „Gehe zu Ordner des Eintrags“ gibt es im Suchergebnis und in der flachen Ansicht."));
+            // jede Datei als zip öffnen (Konzept 5.1: .docx, .xlsx, .jar … öffnet Enter mit dem Standardprogramm)
+            Add(r, @"nav.openArchive", "Als Archiv öffnen", Nav, c => CurrentFileEntry(c) != null, OpenArchiveAsync, kiDirect: true,
+                keywords: "archiv zip öffnen entpacken inhalt",
+                whyNot: c => View(c).Current is { IsParent: false, Entry.IsDir: true } ? L.T("Als Archiv öffnen geht nur mit einer Datei.")
+                    : CommandRegistry.NoEntry("Als Archiv öffnen"));
             Add(r, "nav.refresh", "Neu laden", Nav, Always, c => Tab(c).RefreshAsync(), kiDirect: true);
             Add(r, "nav.drivesLeft", "Laufwerk links", Nav, Always, c => PickDriveAsync(c, Side.Left), kiDirect: true);
             Add(r, "nav.drivesRight", "Laufwerk rechts", Nav, Always, c => PickDriveAsync(c, Side.Right), kiDirect: true);
@@ -84,8 +92,9 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread,
-        /// siehe <see cref="FileCommands.OpenWithDefaultAsync"/>).
+        /// Ordner: hinein; "..": hinauf (Cursor auf den verlassenen Ordner); <c>.zip</c>: als Archiv zeigen (<see cref="ZipCommands.OpenAsync"/>);
+        /// andere Datei: mit dem Standardprogramm öffnen (nicht auf dem UI-Thread, siehe <see cref="FileCommands.OpenWithDefaultAsync"/>). Im zip:
+        /// <see cref="ZipCommands.OpenEntryAsync"/> (Ordner, inneres zip, sonst Ansehen).
         /// </summary>
         static Task OpenCurrentAsync(CommandContext c)
         {
@@ -93,18 +102,47 @@ namespace Aitri
             var cur = tab.View.Current;
             if (cur == null) return Task.CompletedTask;
             if (cur.IsParent) return tab.GoUpAsync();
+            if (tab.List is ZipSource zip) return ZipCommands.OpenEntryAsync(c, zip, cur);
             string path = tab.PathOf(cur);
             if (cur.Entry.IsDir) return tab.NavigateAsync(path);   // verlässt eine Liste im selben Tab
+            if (ZipCatalog.IsZipName(cur.Entry.Name)) return ZipCommands.OpenAsync(c, path, path, outer: null, anyName: false);
             return FileCommands.OpenWithDefaultAsync(c, path);
         }
 
+        /// <summary>„Als Archiv öffnen“ (Strg+Bild↓): die Datei unter dem Cursor als zip, gleich welche Endung; im zip als inneres zip.</summary>
+        static Task OpenArchiveAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.View.Current is not { IsParent: false, Entry.IsDir: false } cur) return Task.CompletedTask;
+            string path = tab.PathOf(cur);
+            if (tab.List is ZipSource zip)
+                return zip.NodeOf(path) is { } node ? ZipCommands.OpenNestedAsync(c, zip, node, path, anyName: true) : Task.CompletedTask;
+            return ZipCommands.OpenAsync(c, path, path, outer: null, anyName: true);
+        }
+
+        /// <summary>„Hoch“ und „Zurück“ in einer Liste: im zip <see cref="ZipCommands.UpAsync"/>, sonst die Liste verlassen; im Ordner hinauf.</summary>
+        static Task UpAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.List is ZipSource zip) return ZipCommands.UpAsync(c, zip);
+            return tab.IsList ? tab.LeaveListAsync(CommandSelection.CurrentPath(c)) : tab.GoUpAsync();
+        }
+
+        /// <summary>Die Ordneransicht eines zip (nicht flach, keine Namenssuche).</summary>
+        static bool InZipFolder(CommandContext c) => Tab(c).List is ZipSource { IsFlat: false, NameFilter: null };
+
+        /// <summary>Die Datei unter dem Cursor (kein Ordner, nicht "..").</summary>
+        static FileItem? CurrentFileEntry(CommandContext c) => View(c).Current is { IsParent: false, Entry.IsDir: false } cur ? cur : null;
+
         /// <summary>
         /// „Gehe zu Ordner des Eintrags“ (nur in Listen-Tabs): neuer Tab im selben Panel mit dem Ordner des Eintrags, der Cursor auf ihm;
-        /// versteckte Einträge wie im Tab, aus dem er kommt. Die Liste bleibt in ihrem Tab.
+        /// versteckte Einträge wie im Tab, aus dem er kommt. Die Liste bleibt in ihrem Tab. Im zip (flach, Namenssuche): sein Ordner im Archiv,
+        /// im selben Tab.
         /// </summary>
         static Task GotoFolderAsync(CommandContext c)
         {
             PanelTab tab = Tab(c);
+            if (tab.List is ZipSource zip) return ZipCommands.GotoFolderAsync(c, zip);
             if (tab.View.Current is not { IsParent: false } cur) return Task.CompletedTask;
             string path = tab.PathOf(cur);
             string dir = FsPath.Parent(path) ?? path;
@@ -152,7 +190,7 @@ namespace Aitri
         {
             var tab = Tab(c);
             var cur = tab.View.Current;
-            if (cur == null) return null;
+            if (cur == null || tab.List is ZipSource) return null;   // ein Ordner im zip ist kein Ordner auf dem Datenträger
             if (cur.IsParent) return FsPath.Parent(tab.Path);
             return cur.Entry.IsDir ? tab.PathOf(cur) : null;
         }
@@ -191,7 +229,7 @@ namespace Aitri
         {
             int at = side.ActiveIndex;
             PanelTab original = side.Active;
-            PanelTab copy = side.NewTab(original.Path, countVisit: false);   // kein neuer Besuch
+            PanelTab copy = side.NewTab(original.FolderPath, countVisit: false);   // kein neuer Besuch; aus einem zip: sein Ordner
             copy.View.ShowHidden = original.View.ShowHidden;
             if (original.View.Sort == SortKey.Folder) copy.View.SetSort(SortKey.Name, false);
             else copy.View.SetSort(original.View.Sort, original.View.Descending);
@@ -326,6 +364,21 @@ namespace Aitri
             if (index.Progress.Paused) index.Resume();
             else index.Pause();
             return Task.CompletedTask;
+        }
+
+        // ---- Eigenschaften ----
+
+        /// <summary>
+        /// „Eigenschaften“ (Alt+Enter / Cmd+I). Bisher nur im zip: die eigene Anzeige eines Eintrags (<see cref="ZipCommands.ShowInfoAsync"/>).
+        /// Das Eigenschaftenfenster von Windows für Ordner und Dateien bringt Task 7 (ShellCommands übernimmt dann diesen Befehl samt Tasten und
+        /// ruft für zip-Einträge weiter <see cref="IUiHost.ShowZipEntryInfoAsync"/>).
+        /// </summary>
+        static void RegisterProperties(CommandRegistry r)
+        {
+            Add(r, @"shell.properties", "Eigenschaften", FilesCat, c => ZipCommands.Current(c) != null, ZipCommands.ShowInfoAsync,
+                keywords: "eigenschaften info details größe gepackt datum",
+                whyNot: c => Tab(c).List is ZipSource ? CommandRegistry.NoEntry("Eigenschaften")
+                    : L.T("Eigenschaften gibt es bisher nur für Einträge in zip-Archiven."));
         }
 
         // ---- Hilfen ----

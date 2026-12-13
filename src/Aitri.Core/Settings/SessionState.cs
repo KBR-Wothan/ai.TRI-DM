@@ -29,7 +29,7 @@ namespace Aitri
             }
             if (saved.Count == 0)
             {
-                saved.Add(new TabState { Path = side.Active.Path, Sort = SortKey.Name });
+                saved.Add(new TabState { Path = side.Active.FolderPath, Sort = SortKey.Name });   // ein zip: der Ordner, in dem es liegt
                 active = 0;
             }
             else if (active < 0) active = before >= 0 ? before : 0;

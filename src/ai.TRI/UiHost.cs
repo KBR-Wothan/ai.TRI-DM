@@ -62,9 +62,13 @@ namespace Aitri
             return true;
         }
 
-        /// <summary>F7 / Umschalt+F4: Name abfragen; nur gültige Namen (Prüfung bei jedem Tastendruck).</summary>
-        public async Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate)
-            => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate)) as string;
+        /// <summary>F7 / Umschalt+F4: Name abfragen; nur gültige Namen (Prüfung bei jedem Tastendruck). Mit Hinweis unter dem Feld (Alt+F7 im zip).</summary>
+        public async Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate, string? hint = null)
+            => await _window.ShowOverlayAsync(new NameDialog(title, initial, validate, hint)) as string;
+
+        /// <summary>Alt+Enter im zip: die Angaben des Eintrags (<see cref="ZipEntryInfoDialog"/>, nur aus dem Speicher); Enter und Esc schließen.</summary>
+        public async Task ShowZipEntryInfoAsync(ZipNode node, string displayPath)
+            => await _window.ShowOverlayAsync(new ZipEntryInfoDialog(node, displayPath));
 
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste

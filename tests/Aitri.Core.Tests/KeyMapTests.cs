@@ -217,6 +217,9 @@ namespace Aitri.Core.Tests
                 ["overview.open"] = "",
                 ["bestand.open"] = "",
                 ["payments.open"] = "",
+                // zip (Stand 5): Als Archiv öffnen, Eigenschaften (bisher nur im zip)
+                ["nav.openArchive"] = "Ctrl+PageDown",
+                ["shell.properties"] = "Alt+Enter",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -348,8 +351,15 @@ namespace Aitri.Core.Tests
         public void Templates_ReferToRegisteredCommands(string template)
         {
             var ids = AllCommands().All.Select(d => d.Id).ToHashSet();
-            foreach (var id in KeyMapTemplates.Get(template).Keys) Assert.Contains(id, ids);
+            foreach (var id in KeyMapTemplates.Get(template).Keys)
+                if (!RegisteredLater.Contains(id)) Assert.Contains(id, ids);
         }
+
+        /// <summary>
+        /// Tasten, die schon in den Vorlagen stehen, deren Befehl aber erst eine spätere Aufgabe registriert: zip.pack und zip.unpack
+        /// (ArchiveCommands, Stand 5 Task 4) – ihre Tasten nennen die Gründe im zip schon jetzt. Task 4 leert die Liste.
+        /// </summary>
+        static readonly string[] RegisteredLater = { @"zip.pack", @"zip.unpack" };
 
         [Fact]
         public void FromTemplate_Unknown_Throws() => Assert.Throws<ArgumentException>(() => KeyMap.FromTemplate("emacs"));

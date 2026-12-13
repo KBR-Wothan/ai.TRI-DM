@@ -78,8 +78,15 @@ namespace Aitri
         /// <summary>
         /// Fragt einen Namen ab (Neuer Ordner, Neue Datei). <paramref name="validate"/> liefert null für einen gültigen Namen, sonst die übersetzte
         /// Meldung (reine Textprüfung, ohne Dateisystem, darf bei jedem Tastendruck laufen); der Dialog übernimmt nur gültige Namen.
+        /// <paramref name="hint"/> (übersetzt): ein Hinweis unter dem Feld, z. B. „Im zip wird nur nach Namen gesucht.“ (Alt+F7 im zip).
         /// </summary>
-        Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
+        Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate, string? hint = null);
+
+        /// <summary>
+        /// Eigenschaften eines Eintrags im zip (Alt+Enter, Konzept 5.1): Größe gepackt und entpackt, Datum, verschlüsselt ja/nein, Pfad im zip;
+        /// <paramref name="displayPath"/> ist das Archiv (beim inneren zip sein Pfad im äußeren). Nur aus dem Speicher, ohne Dateizugriff.
+        /// </summary>
+        Task ShowZipEntryInfoAsync(ZipNode node, string displayPath);
 
         /// <summary>
         /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2); <paramref name="path"/> ist sein voller Pfad

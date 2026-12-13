@@ -23,6 +23,8 @@ namespace Aitri.Views
         readonly List<string> _loaded = new();
         IFileSystem? _fs;
         CancellationTokenSource? _cts;
+        string? _zipFile;      // gezeigte Kopie eines zip-Eintrags im Temp-Ordner (gelöscht beim nächsten Eintrag bzw. Stop)
+        ZipTemp? _zipTemp;
         bool _hasTarget;
         string? _target;
         bool _targetIsDir;
@@ -68,6 +70,26 @@ namespace Aitri.Views
             _ = RunAsync(path, isDir, cts.Token);
         }
 
+        /// <summary>
+        /// Im zip (Konzept 5.1) dem Eintrag <paramref name="node"/> unter dem virtuellen Pfad <paramref name="path"/> folgen: eine Datei bis
+        /// <see cref="ZipTemp.QuickViewLimit"/> wird nach der Wartezeit in den Temp-Ordner entpackt (im Hintergrund) und gezeigt, die Kopie beim
+        /// nächsten Eintrag bzw. <see cref="Stop"/> wieder gelöscht; ein Ordner zeigt Anzahl und Größe aus dem Inhaltsverzeichnis, ein
+        /// verschlüsselter oder zu großer Eintrag einen Hinweis.
+        /// </summary>
+        public void FollowZip(string? path, ZipSource zip, ZipNode? node, ZipTemp temp)
+        {
+            if (_fs == null) throw new InvalidOperationException("QuickView.Init fehlt");
+            bool isDir = node?.IsDir ?? false;
+            if (_hasTarget && _target == path && (path == null || _targetIsDir == isDir)) return;
+            _hasTarget = true;
+            _target = path;
+            _targetIsDir = isDir;
+            _cts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _cts = cts;
+            _ = RunZipAsync(path, zip, node, temp, cts.Token);
+        }
+
         /// <summary>Beendet das Folgen: alles Laufende abbrechen, Datei freigeben, Anzeige leeren.</summary>
         public void Stop()
         {
@@ -76,8 +98,66 @@ namespace Aitri.Views
             _hasTarget = false;
             _target = null;
             Viewer.Clear();
+            DropTemp();
             ShowInfo("", "");
             SetInfoVisible(false);
+        }
+
+        /// <summary>Die gezeigte Kopie eines zip-Eintrags (nach dem Leeren der Anzeige) im Hintergrund löschen.</summary>
+        void DropTemp()
+        {
+            if (_zipFile is not { } file || _zipTemp is not { } temp) return;
+            _zipFile = null;
+            Viewer.Clear();
+            _ = Task.Run(() => temp.Release(file));
+        }
+
+        async Task RunZipAsync(string? path, ZipSource zip, ZipNode? node, ZipTemp temp, CancellationToken ct)
+        {
+            try
+            {
+                if (path == null || node == null)
+                {
+                    DropTemp();
+                    Viewer.Clear();
+                    ShowInfo("", L.T("Nichts zum Anzeigen."));
+                    return;
+                }
+                await Task.Delay(Delay, ct);
+                ct.ThrowIfCancellationRequested();
+                DropTemp();
+                var culture = FileColumns.Culture;
+                if (node.IsDir)
+                {
+                    Viewer.Clear();
+                    (long size, _, int files) = zip.Tree?.SizeOf(node.Inner) ?? (0, 0, 0);
+                    ShowInfo(node.Name, L.F("Dateien: {0}, Größe: {1}", files, Format.Size(size, culture)));
+                    return;
+                }
+                if (node.Encrypted || node.Size > temp.QuickViewLimit)
+                {
+                    Viewer.Clear();
+                    ShowInfo(node.Name, node.Encrypted ? ZipTemp.EncryptedError(node.Name, path).Message
+                        : L.F("Größer als {0} – mit F3 ansehen.", Format.Size(temp.QuickViewLimit, culture)));
+                    return;
+                }
+                string file = await temp.ExtractAsync(zip, node, ct);
+                if (ct.IsCancellationRequested)
+                {
+                    _ = Task.Run(() => temp.Release(file));   // inzwischen ein anderer Eintrag: die Kopie wird nicht gebraucht
+                    return;
+                }
+                _zipFile = file;
+                _zipTemp = temp;
+                SetInfoVisible(false);
+                _loaded.Add(file);
+                await Viewer.ShowAsync(file, ct);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception e)
+            {
+                if (!ct.IsCancellationRequested) ShowInfo(node?.Name ?? "", L.F("Nicht lesbar: {0}", e.Message));
+            }
         }
 
         async Task RunAsync(string? path, bool isDir, CancellationToken ct)
@@ -86,12 +166,14 @@ namespace Aitri.Views
             {
                 if (path == null)
                 {
+                    DropTemp();
                     Viewer.Clear();
                     ShowInfo("", L.T("Nichts zum Anzeigen."));
                     return;
                 }
                 await Task.Delay(Delay, ct);
                 ct.ThrowIfCancellationRequested();   // Timer schon gefeuert, Fortsetzung wartete in der Warteschlange: nicht mehr gültig
+                DropTemp();
                 string name = FsPath.Name(path);
                 if (isDir)
                 {

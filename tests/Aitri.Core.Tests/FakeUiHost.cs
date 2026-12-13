@@ -27,6 +27,8 @@ namespace Aitri.Core.Tests
         /// <summary>Namensabfragen (Titel, Vorbelegung); die Prüfung der letzten Abfrage steht in <see cref="NameValidator"/>.</summary>
         public List<(string Title, string Initial)> NameAsks { get; } = new();
         public System.Func<string, string?>? NameValidator { get; private set; }
+        /// <summary>Der Hinweis jeder Namensabfrage (null = ohne), in derselben Reihenfolge wie <see cref="NameAsks"/>.</summary>
+        public List<string?> NameHints { get; } = new();
         /// <summary>Eingegebener Name; null = abgebrochen.</summary>
         public string? NameResult { get; set; }
 
@@ -60,12 +62,22 @@ namespace Aitri.Core.Tests
             return Task.FromResult(ConfirmDeleteResult);
         }
 
-        public Task<string?> AskNameAsync(string title, string initial, System.Func<string, string?> validate)
+        public Task<string?> AskNameAsync(string title, string initial, System.Func<string, string?> validate, string? hint = null)
         {
             Calls.Add(nameof(AskNameAsync));
             NameAsks.Add((title, initial));
+            NameHints.Add(hint);
             NameValidator = validate;
             return Task.FromResult(NameResult);
+        }
+
+        /// <summary>Gezeigte Eigenschaften von zip-Einträgen (Eintrag, Archiv).</summary>
+        public List<(ZipNode Node, string DisplayPath)> ZipInfos { get; } = new();
+
+        public Task ShowZipEntryInfoAsync(ZipNode node, string displayPath)
+        {
+            ZipInfos.Add((node, displayPath));
+            return Done(nameof(ShowZipEntryInfoAsync));
         }
 
         /// <summary>Ja/Nein-Fragen (Text, Ja-Knopf, Nein-Knopf, Ja ist Standard).</summary>

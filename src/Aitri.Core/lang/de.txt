@@ -2810,3 +2810,34 @@
 2861	Der Eintrag hat einen absoluten Pfad
 2862	Der Eintrag nennt ein Laufwerk
 2863	Der Pfad enthält den Teil „{0}“
+2864	verschlüsselt
+2865	Eigenschaften: {0}
+2866	Pfad im zip
+2867	Größe entpackt
+2868	Größe gepackt
+2869	Verschlüsselt
+2870	nein
+2871	Dateien: {0}, Größe: {1}
+2872	Größer als {0} – mit F3 ansehen.
+2873	{0} ließ sich nicht lesen: {1}
+2874	Ordner lassen sich nicht einzeln entpacken.
+2875	{0}: verschlüsselt – mit einem anderen Programm entpacken
+2876	{0} lässt sich nicht entpacken: {1}
+2877	zip-Archive lassen sich nicht ändern – neu packen ({0}).
+2878	zip-Archive lassen sich nicht ändern – neu packen.
+2879	Einträge aus einem zip werden entpackt – mit {0} entpacken.
+2880	Einträge aus einem zip werden entpackt – mit „Entpacken“.
+2881	Als Archiv öffnen
+2882	archiv zip öffnen entpacken inhalt
+2883	Als Archiv öffnen geht nur mit einer Datei.
+2884	Eigenschaften
+2885	eigenschaften info details größe gepackt datum
+2886	Eigenschaften gibt es bisher nur für Einträge in zip-Archiven.
+2887	Dateien im zip lassen sich nur ansehen – zum Öffnen erst entpacken.
+2888	Das Archiv wird geprüft …
+2889	Keine zip-Datei: {0}
+2890	Das innere zip ist größer als 512 MB – erst entpacken.
+2891	{0} wird entpackt …
+2892	Im zip suchen
+2893	Bitte einen Namen oder ein Muster eingeben, z. B. *.pdf
+2894	Im zip wird nur nach Namen gesucht.
