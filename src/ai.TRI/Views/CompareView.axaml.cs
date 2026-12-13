@@ -36,7 +36,7 @@ namespace Aitri.Views
     {
         const string ActiveClass = @"active", MutedClass = @"muted", FilterClass = @"filter";
         const string ViewCommand = @"view.file", ViewBuiltinCommand = @"view.fileBuiltin";
-        const string Columns = @"3*,80,130,190,3*,80,130,2*";
+        const string Columns = @"3*,80,130,190,3*,80,130,150,2*";
         const double RowHeight = 24;
 
         readonly Dictionary<CompareState, ToggleButton> _filters = new();
@@ -51,6 +51,18 @@ namespace Aitri.Views
         Side _side = Side.Left;
         bool _syncing;
         Task _save = Task.CompletedTask;
+
+        // Angleichen (Task 13)
+        const string DangerBrush = @"AitriDangerBackground";
+        const string UndoCommand = @"undo.last";
+        IPlatform? _platform;
+        AppServices? _services;
+        Func<string, Task>? _runCommand;
+        IReadOnlyList<SyncItem> _items = [];
+        readonly Dictionary<CompareRow, SyncItem> _byRow = new(ReferenceEqualityComparer.Instance);
+        SyncTemplate _template = SyncTemplate.BothComplete;
+        bool _syncRunning;
+        SyncJob? _lastSync;
 
         /// <summary>Ein Lauf des Vergleichs: seine Liste, die noch nicht übernommenen Zeilen (aus dem Hintergrund) und der Abbruch.</summary>
         sealed class Run(CompareList list)
@@ -98,6 +110,17 @@ namespace Aitri.Views
             _ui = ui ?? throw new ArgumentNullException(nameof(ui));
         }
 
+        /// <summary>
+        /// Für das Angleichen: Plattform (Auftrag, Papierkorb), Dienste (Warteschlange, Rückgängig-Journal, Kopier-Einstellungen) und der Weg,
+        /// einen Befehl trotz offener Ansicht auszuführen (nur Strg+Z / Cmd+Z → <c>undo.last</c>). Ohne: Angleichen meldet „nicht verfügbar“.
+        /// </summary>
+        public void InitSync(IPlatform platform, AppServices services, Func<string, Task> runCommand)
+        {
+            _platform = platform ?? throw new ArgumentNullException(nameof(platform));
+            _services = services ?? throw new ArgumentNullException(nameof(services));
+            _runCommand = runCommand ?? throw new ArgumentNullException(nameof(runCommand));
+        }
+
         /// <summary>Die Ansicht wurde geschlossen (Esc); das Hauptfenster zeigt die Panels wieder.</summary>
         public event Action? Closed;
 
@@ -121,6 +144,9 @@ namespace Aitri.Views
         internal TextBlock SideHeader(Side s) => s == Side.Left ? LeftHead : RightHead;
         internal string RowText(int i) => string.Join(@" | ", CellTexts(_shown[i]));
         internal bool SaveCompleted => _save.IsCompleted;
+        internal SyncJob? LastSync => _lastSync;
+        internal bool SyncRunning => _syncRunning;
+        internal SyncTemplate Template => _template;
 
         /// <summary>Zeigt die Ansicht und startet den Vergleich im Hintergrund (ein laufender wird abgebrochen).</summary>
         public void Open(string left, string right, CompareOptions o)
@@ -132,6 +158,9 @@ namespace Aitri.Views
             _shown = [];
             _selected = 0;
             _side = Side.Left;
+            _items = [];
+            _byRow.Clear();
+            _template = SyncTemplate.BothComplete;
             IsVisible = true;
             _ = RunAsync(run, SideFactory(_fs, left), SideFactory(_fs, right), o);
             Refresh();
@@ -184,6 +213,7 @@ namespace Aitri.Views
                 run.Pending.Clear();
                 run.List.Entries = Volatile.Read(ref run.Entries);
                 run.List.Finish(CompareRunState.Done, all);
+                if (ReferenceEquals(run, _run)) Replan(SyncTemplate.BothComplete);
             }
             catch (OperationCanceledException) when (run.Cts.IsCancellationRequested)
             {
@@ -295,11 +325,16 @@ namespace Aitri.Views
             string view = KeyDisplay.First(k, ViewCommand) ?? KeyDisplay.First(k, ViewBuiltinCommand) ?? "–";
             return L.F("↑ ↓ Bild↑ Bild↓ Pos1 Ende: wählen · → ← Eingabe: Ordner auf/zu · Tab: Seite wechseln · {0}: ansehen · {1}: kopieren · {2}: als CSV speichern · {3} … {4}: Filter · Esc: abbrechen bzw. schließen",
                 view, new KeyChord(cmd, @"C").Display(KeyDisplay.Mac), new KeyChord(cmd, @"S").Display(KeyDisplay.Mac),
-                new KeyChord(Mods.Alt, @"D0").Display(KeyDisplay.Mac), new KeyChord(Mods.Alt, @"D9").Display(KeyDisplay.Mac));
+                new KeyChord(Mods.Alt, @"D0").Display(KeyDisplay.Mac), new KeyChord(Mods.Alt, @"D9").Display(KeyDisplay.Mac))
+                + @" · " + L.F("Leertaste: Aktion wechseln · {0}: Vorlage ({1}) · {2}: angleichen … · {3}: rückgängig",
+                    new KeyChord(cmd, @"T").Display(KeyDisplay.Mac), TemplateText(_template), new KeyChord(cmd, @"Enter").Display(KeyDisplay.Mac),
+                    new KeyChord(cmd, @"Z").Display(KeyDisplay.Mac));
         }
 
-        /// <summary>Die Texte der Zellen einer Zeile (Links, Größe, Geändert, Zustand, Rechts, Größe, Geändert, Hinweis).</summary>
-        static string[] CellTexts(CompareLine line)
+        static string TemplateText(SyncTemplate t) => t == SyncTemplate.RightLikeLeft ? L.T("Rechts wie links") : L.T("Beide ergänzen");
+
+        /// <summary>Die Texte der Zellen einer Zeile (Links, Größe, Geändert, Zustand, Rechts, Größe, Geändert, Aktion, Hinweis).</summary>
+        string[] CellTexts(CompareLine line)
         {
             CompareRow r = line.Row;
             string marker = line.HasChildren ? (line.Expanded ? @"▾ " : @"▸ ") : "";
@@ -308,6 +343,7 @@ namespace Aitri.Views
                 (r.Left != null || r.Right == null ? marker : "") + (r.Left ?? ""), SizeText(r.LeftEntry), DateText(r.LeftEntry),
                 CompareExport.StateLabel(r.State),
                 (r.Left == null && r.Right != null ? marker : "") + (r.Right ?? ""), SizeText(r.RightEntry), DateText(r.RightEntry),
+                Item(r) is { } it ? SyncTexts.Short(it) : "",
                 r.Note ?? "",
             ];
         }
@@ -316,7 +352,7 @@ namespace Aitri.Views
 
         static string DateText(FileEntry? e) => e == null || e.ModifiedUtc == default ? "" : Format.Date(e.ModifiedUtc, FileColumns.Culture);
 
-        static Control BuildRow(CompareLine line)
+        Control BuildRow(CompareLine line)
         {
             string[] cells = CellTexts(line);
             var grid = new Grid { ColumnDefinitions = ColumnDefinitions.Parse(Columns), MinHeight = RowHeight };
@@ -330,7 +366,9 @@ namespace Aitri.Views
                     Margin = new Thickness(c is 0 or 4 ? 4 + line.Depth * 16 : 4, 0, 4, 0),
                     TextAlignment = c is 1 or 5 ? Avalonia.Media.TextAlignment.Right : Avalonia.Media.TextAlignment.Left,
                 };
-                if (c == 7) t.Classes.Add(MutedClass);
+                if (c == 8) t.Classes.Add(MutedClass);
+                if (c == 7 && Item(line.Row) is { } it && SyncTexts.IsDanger(it))
+                    t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable(DangerBrush));
                 Grid.SetColumn(t, c);
                 grid.Children.Add(t);
             }
@@ -363,6 +401,7 @@ namespace Aitri.Views
                     case Key.Left: Collapse(); return true;
                     case Key.Enter: Toggle(); return true;
                     case Key.Tab: SwitchSide(); return true;
+                    case Key.Space: CycleAction(back: false); return true;
                 }
             if (m == KeyModifiers.Shift && e.Key == Key.Tab)
             {
@@ -382,6 +421,26 @@ namespace Aitri.Views
             if (cmd && e.Key == Key.S)
             {
                 if (_save.IsCompleted) _save = SaveAsync();
+                return true;
+            }
+            if (m == KeyModifiers.Shift && e.Key == Key.Space)
+            {
+                CycleAction(back: true);
+                return true;
+            }
+            if (cmd && e.Key is Key.Enter or Key.Return)
+            {
+                _ = SyncAsync();
+                return true;
+            }
+            if (cmd && e.Key == Key.T)
+            {
+                ToggleTemplate();
+                return true;
+            }
+            if (cmd && e.Key == Key.Z)
+            {
+                _ = UndoAsync();
                 return true;
             }
             if (m == KeyModifiers.Alt && Digit(e.Key) is { } d)
@@ -453,6 +512,165 @@ namespace Aitri.Views
         {
             _side = _side == Side.Left ? Side.Right : Side.Left;
             Refresh();
+        }
+
+        // ---- Angleichen (Konzept 5.6) ----
+
+        SyncItem? Item(CompareRow row) => _byRow.TryGetValue(row, out SyncItem? it) ? it : null;
+
+        /// <summary>Plant alle Zeilen neu nach der Vorlage (nach einem vollständigen Vergleich, beim Wechsel der Vorlage, nach dem Angleichen).</summary>
+        void Replan(SyncTemplate t)
+        {
+            _template = t;
+            _byRow.Clear();
+            _items = _list is { State: CompareRunState.Done } list ? SyncPlanner.Plan(list.Rows, t) : [];
+            foreach (SyncItem it in _items) _byRow.TryAdd(it.Row, it);
+            Rerender();
+        }
+
+        /// <summary>Die sichtbaren Zeilen neu zeichnen (die Aktion einer Zeile hat sich geändert); Auswahl und Fokus bleiben.</summary>
+        void Rerender()
+        {
+            if (_shown.Count > 0) _shown = [.. _shown];   // eine Kopie: Refresh setzt die Zeilen neu
+            Refresh();
+        }
+
+        /// <summary>Was das Angleichen gerade nicht erlaubt (Lauf, Auftrag, nicht verfügbar); null = geht.</summary>
+        string? SyncWhyNot()
+        {
+            if (_platform == null || _services?.Queue == null) return L.T("Angleichen ist hier nicht verfügbar.");
+            if (_syncRunning) return L.T("Das Angleichen läuft noch.");
+            if (_list is not { State: CompareRunState.Done }) return L.T("Angleichen geht erst nach einem vollständig gelaufenen Vergleich.");
+            return null;
+        }
+
+        /// <summary>Leertaste (rückwärts Umschalt+Leertaste): die nächste erlaubte Aktion der gewählten Zeile; bei einem Ordner auch für seinen Inhalt.</summary>
+        void CycleAction(bool back)
+        {
+            if (_ui == null || Current is not { } line) return;
+            if (SyncWhyNot() is { } why)
+            {
+                _ui.Notify(why);
+                return;
+            }
+            if (Item(line.Row) is not { } it) return;
+            SyncAction next = SyncPlanner.Next(it.Row, it.Action, back);
+            if (next == it.Action)
+            {
+                _ui.Notify(L.T("Für diese Zeile gibt es keine andere Aktion."));
+                return;
+            }
+            SyncPlanner.SetAction(it, next);
+            Rerender();
+        }
+
+        /// <summary>Strg+T (Cmd+T): Vorlage „Beide ergänzen“ ↔ „Rechts wie links“ (Spiegeln, löscht rechts); plant alle Zeilen neu.</summary>
+        void ToggleTemplate()
+        {
+            if (_ui == null) return;
+            if (SyncWhyNot() is { } why)
+            {
+                _ui.Notify(why);
+                return;
+            }
+            Replan(_template == SyncTemplate.BothComplete ? SyncTemplate.RightLikeLeft : SyncTemplate.BothComplete);
+            _ui.Notify(_template == SyncTemplate.RightLikeLeft
+                ? L.T("Vorlage „Rechts wie links“: rechts wird wie links – was nur rechts liegt, wird dort gelöscht (in den Papierkorb).")
+                : L.T("Vorlage „Beide ergänzen“: es wird nur kopiert, nichts gelöscht."));
+        }
+
+        /// <summary>
+        /// Strg+Eingabe (Cmd+Eingabe): Zähler im Hintergrund (Papierkorb je Ziel, F16), Vorschau, dann ein Auftrag „Angleichen“ in der
+        /// Warteschlange. Angeglichen werden nur die Zeilen, die der Filter zeigt (Ausgeblendetes bleibt, wie es ist). Danach werden die
+        /// betroffenen Zeilen im Hintergrund neu bestimmt (<see cref="SyncRefresh"/>); übersprungene tragen ihren Grund.
+        /// </summary>
+        async Task SyncAsync()
+        {
+            if (_ui == null || _fs == null) return;
+            if (SyncWhyNot() is { } why)
+            {
+                _ui.Notify(why);
+                return;
+            }
+            IUiHost ui = _ui;
+            CompareList list = _list!;
+            IPlatform platform = _platform!;
+            AppServices services = _services!;
+            IReadOnlyList<SyncItem> items = SyncPlanner.Effective(_items, r => list.IsShown(r.State));
+            if (items.All(i => i.Action == SyncAction.Ignore))
+            {
+                ui.Notify(L.T("Nichts anzugleichen – alle sichtbaren Zeilen stehen auf „nichts tun“."));
+                return;
+            }
+            _syncRunning = true;
+            try
+            {
+                SyncSummary summary = await Task.Run(() => SyncPlanner.Summarize(items, list.LeftRoot, list.RightRoot, platform.Shell.CanRecycle));
+                if (!ReferenceEquals(list, _list)) return;
+                if (!await ui.ConfirmSyncAsync(summary, items))
+                {
+                    ui.Notify(L.T("Angleichen abgebrochen – nichts verändert."));
+                    return;
+                }
+                var job = new SyncJob(platform, list.LeftRoot, list.RightRoot, items, services.Undo, services.Settings.Copy.Clone(),
+                    permanentConfirmed: summary.AnyNotUndoable);
+                _lastSync = job;
+                services.Queue!.Enqueue(job);
+                await job.Completion;
+                IFileSystem fs = _fs;
+                var replaced = new Dictionary<CompareRow, CompareRow?>(ReferenceEqualityComparer.Instance);
+                IReadOnlyList<CompareRow> rows = list.Rows.ToArray();
+                IReadOnlyList<CompareRow> fresh = await Task.Run(() => SyncRefresh.Rebuild(rows, items, job,
+                    SideFactory(fs, list.LeftRoot), SideFactory(fs, list.RightRoot), list.Options, replaced));
+                if (ReferenceEquals(list, _list))
+                {
+                    list.Replace(fresh, replaced);
+                    Replan(_template);
+                }
+                int skipped = job.Skipped.Count;
+                ui.Notify(job.State == JobState.Cancelled ? L.F("Angleichen abgebrochen: {0} übersprungen", skipped)
+                    : job.State == JobState.Failed ? L.F("Angleichen gescheitert: {0}", job.Issues.LastOrDefault()?.Message ?? "")
+                    : skipped == 0 ? L.T("Angleichen fertig.") : L.F("Angleichen fertig: {0} übersprungen (Grund in der Spalte „Hinweis“)", skipped),
+                    error: job.State is JobState.Failed);
+            }
+            catch (Exception x)
+            {
+                Trace.TraceError(@"Angleichen: " + x);
+                ui.Notify(L.F("Angleichen gescheitert: {0}", x.Message), error: true);
+            }
+            finally
+            {
+                _syncRunning = false;
+                FocusList();
+            }
+        }
+
+        /// <summary>
+        /// Strg+Z (Cmd+Z) in der Ansicht: der Befehl <c>undo.last</c> (Rückfrage wie sonst). War es die Aktion des letzten Angleichens, vergleicht
+        /// die Ansicht danach neu – die Zeilen stimmen sonst nicht mehr.
+        /// </summary>
+        async Task UndoAsync()
+        {
+            if (_runCommand == null || _ui == null) return;
+            if (_syncRunning)
+            {
+                _ui.Notify(L.T("Das Angleichen läuft noch."));
+                return;
+            }
+            try
+            {
+                await _runCommand(UndoCommand);
+                if (_lastSync?.UndoActionId is not Guid id || _services?.Queue is not { } queue || _list is not { } list) return;
+                UndoJob? undo = queue.Jobs.OfType<UndoJob>().LastOrDefault(j => j.Action.Id == id);
+                if (undo == null) return;
+                await undo.Completion;
+                if (ReferenceEquals(list, _list) && IsVisible) Open(list.LeftRoot, list.RightRoot, list.Options);
+            }
+            catch (Exception x)
+            {
+                Trace.TraceError(@"Vergleich, Rückgängig: " + x);
+                _ui.Notify(x.Message, error: true);
+            }
         }
 
         // ---- Betrachter, Kopieren, Speichern ----

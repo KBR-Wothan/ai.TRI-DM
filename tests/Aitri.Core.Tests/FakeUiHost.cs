@@ -169,6 +169,18 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        /// <summary>Gezeigte Vorschauen des Angleichens.</summary>
+        public List<(SyncSummary Summary, IReadOnlyList<SyncItem> Items)> SyncPreviews { get; } = new();
+        /// <summary>Antwort der Vorschau des Angleichens; Standard: abgebrochen.</summary>
+        public bool SyncAnswer { get; set; }
+
+        public Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items)
+        {
+            Calls.Add(nameof(ConfirmSyncAsync));
+            SyncPreviews.Add((s, items));
+            return Task.FromResult(SyncAnswer);
+        }
+
         /// <summary>Rückfragen vor dem Senden an die KI (Funktion, Datenarten, Satz, erreichtes Limit, „nicht mehr fragen“ möglich).</summary>
         public List<(KiFeature Feature, KiData Sends, string Description, KiLimit? Limit, bool CanRemember)> KiConfirms { get; } = new();
         /// <summary>Antwort auf die Rückfrage vor dem Senden; Standard: abbrechen.</summary>

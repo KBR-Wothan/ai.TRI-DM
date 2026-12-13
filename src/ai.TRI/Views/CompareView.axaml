@@ -25,7 +25,7 @@
     </Style>
   </UserControl.Styles>
   <!-- Vergleichsansicht über beiden Panels (Konzept 5.5): Kopf mit Titel, Stand und Zählern, Filter „nur Unterschiede“ und je Zustand,
-       Spaltenköpfe (Links · Größe · Geändert · Zustand · Rechts · Größe · Geändert · Hinweis), die Liste (virtualisiert), unten die Tasten -->
+       Spaltenköpfe (Links · Größe · Geändert · Zustand · Rechts · Größe · Geändert · Aktion · Hinweis), die Liste (virtualisiert), unten die Tasten -->
   <Border BorderThickness="1" CornerRadius="3" BorderBrush="{DynamicResource AitriActivePanelBrush}"
           Background="{DynamicResource AitriPanelBackground}">
     <DockPanel>
@@ -47,7 +47,7 @@
       <TextBlock x:Name="HintLine" DockPanel.Dock="Bottom" Classes="muted" FontSize="12" Margin="8,3" TextWrapping="Wrap" />
       <Border DockPanel.Dock="Top" Background="{DynamicResource AitriHeaderBackground}"
               BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AitriSeparatorBrush}">
-        <Grid x:Name="ColumnHead" ColumnDefinitions="3*,80,130,190,3*,80,130,2*">
+        <Grid x:Name="ColumnHead" ColumnDefinitions="3*,80,130,190,3*,80,130,150,2*">
           <TextBlock x:Name="LeftHead" Classes="colhead" Text="{l:Tr 'Links'}" />
           <TextBlock Grid.Column="1" Classes="colhead" TextAlignment="Right" Text="{l:Tr 'Größe'}" />
           <TextBlock Grid.Column="2" Classes="colhead" Text="{l:Tr 'Geändert'}" />
@@ -55,7 +55,8 @@
           <TextBlock x:Name="RightHead" Grid.Column="4" Classes="colhead" Text="{l:Tr 'Rechts'}" />
           <TextBlock Grid.Column="5" Classes="colhead" TextAlignment="Right" Text="{l:Tr 'Größe'}" />
           <TextBlock Grid.Column="6" Classes="colhead" Text="{l:Tr 'Geändert'}" />
-          <TextBlock Grid.Column="7" Classes="colhead" Text="{l:Tr 'Hinweis'}" />
+          <TextBlock Grid.Column="7" Classes="colhead" Text="{l:Tr 'Aktion'}" />
+          <TextBlock Grid.Column="8" Classes="colhead" Text="{l:Tr 'Hinweis'}" />
         </Grid>
       </Border>
       <ListBox x:Name="RowList" SelectionMode="Single" Background="Transparent" IsTextSearchEnabled="False" AutomationProperties.Name="{l:Tr 'Vergleich'}" />

@@ -73,6 +73,12 @@ namespace Aitri
             if (options.OnlyNewer) _forAll = new ConflictAnswer(ConflictChoice.OverwriteIfNewer, true);
         }
 
+        /// <summary>
+        /// Beantwortet alle künftigen Konflikte im Voraus (Angleichen: <see cref="ConflictChoice.Skip"/> – ein Ziel, das inzwischen entstanden
+        /// ist, wird nie ersetzt, sondern ohne Rückfrage übersprungen).
+        /// </summary>
+        internal void AnswerAllConflicts(ConflictAnswer answer) => _forAll = answer ?? throw new ArgumentNullException(nameof(answer));
+
         /// <summary>Kennung des Auftrags im Namen seiner Teildateien: die ersten 8 Hex-Ziffern von <see cref="Job.Id"/>.</summary>
         internal static string PartTag(Guid jobId) => jobId.ToString("N").Substring(0, 8);
 
@@ -349,6 +355,18 @@ namespace Aitri
                 if (outcome != Outcome.TargetAppeared) return result;
                 // das Ziel ist während des Kopierens entstanden: nichts ersetzen, sondern neu entscheiden
             }
+        }
+
+        /// <summary>
+        /// Ersetzt das vorhandene Ziel <paramref name="name"/> in <paramref name="targetDir"/> ohne Rückfrage – nur für Ziele, deren Ersetzen der
+        /// Nutzer schon bestätigt hat (Angleichen auf einer Seite ohne Papierkorb). Geschrieben wird wie immer in die Teildatei; erst danach
+        /// ersetzt sie das Ziel. Null = übersprungen (nach Fehler, steht in den Issues).
+        /// </summary>
+        internal async Task<FileCopyResult?> CopyReplacingAsync(string src, FileEntry srcEntry, string targetDir, string name)
+        {
+            _ctx.Report(p => p.CurrentFile = src);
+            var (_, result) = await CopyWithRetryAsync(src, srcEntry, targetDir, FsPath.Combine(targetDir, name), overwrite: true).ConfigureAwait(false);
+            return result;
         }
 
         /// <summary>Freier Zielpfad (overwrite false) oder vom Nutzer zum Überschreiben freigegebener (true); null = überspringen.</summary>

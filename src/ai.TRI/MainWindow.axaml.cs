@@ -105,6 +105,7 @@ namespace Aitri
             ApplyCtrlClick();
             Compare.Init(rt.Platform.Fs, () => Keys, ui);
             Compare.Closed += OnCompareClosed;
+            Compare.InitSync(rt.Platform, rt.Services, id => _router!.ExecuteFromView(id));
             Queue.FocusReturnRequested += FocusMain;
             if (rt.Services.Queue is { } queue)
             {
