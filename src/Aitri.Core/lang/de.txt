@@ -1333,7 +1333,6 @@
 1378	Erlaubt am {0}: {1} – an {2}, Modell {3}.
 1379	Sie deckt die jetzigen Einstellungen nicht ab (z. B. anderer Anbieter, anderes Modell oder mehr Daten) – ohne erneute Bestätigung sendet der Job ohne Fenster nichts.
 1380	Eingangsordner wählen
-1381	Archivordner wählen
 1382	Transferordner wählen
 1383	Fehlerordner wählen
 1384	Ordner der Originale wählen
@@ -1527,7 +1526,6 @@
 1572	„{0}“ ist kein Job des Belegeingangs.
 1573	Die Einstellungen werden nur gelesen (Selbsttest) – kein Lauf, nichts geschrieben.
 1574	Der Job „{0}“ hat keinen gültigen Eingangsordner.
-1575	Der Job „{0}“ hat keinen gültigen Archivordner.
 1576	Der Job „{0}“ läuft gerade – dieser Lauf entfällt.
 1577	Der Lauf ließ sich nicht beginnen: {0}
 1578	gestartet
@@ -1601,7 +1599,6 @@
 1646	{0} „{1}“ ist nicht lesbar ({2}) – falls dort noch Dateien liegen, zeigt der Job sie weiter an, solange sie nicht verschoben werden.
 1647	Im {0} „{1}“ liegen noch {2}.
 1648	{0}: jetzt „{1}“ (bisher „{2}“).
-1649	Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.
 1650	Der Archivbestand wird mit den neuen Einstellungen neu eingelesen.
 1651	Vorschläge, die schon in der Vorschlagsliste stehen, bleiben, wie sie sind, und werden als „vor Änderung der Einstellungen erstellt“ markiert; „Neu vorschlagen“ erzeugt sie mit den neuen Einstellungen.
 1652	Bereits abgelegte Dateien werden nicht nachträglich umbenannt oder verschoben.
@@ -1615,9 +1612,7 @@
 1660	Die Dateien werden nach „{0}“ verschoben.
 1661	Die Dateien bleiben dort; der Job arbeitet sie weiter ab.
 1662	Bitte einen Eingangsordner angeben.
-1663	Bitte einen Archivordner angeben.
 1664	der Eingang
-1665	der Archivordner
 1666	der Transferordner
 1667	der Fehlerordner
 1668	der Ordner der Originale
@@ -1752,7 +1747,6 @@
 1798	Na_me
 1799	Name des Belegs ohne Endung
 1800	Ziel
-1801	Zielordner unter dem Archivordner
 1802	_Ordner … (Strg+O)
 1803	Vorschlagsliste
 1804	Abgewiesene Dateien
@@ -1760,15 +1754,12 @@
 1806	z. B. Belegeingang privat
 1807	_Eingangsordner
 1808	dorthin scannt der Scanner
-1809	_Archivordner
 1810	oberster Ordner der Ablage
 1811	_Transferordner
 1812	_Fehlerordner
 1813	_Originale aufheben
 1814	Originale aufheben, Tage
 1815	Tage, danach in den Papierkorb
-1816	Ausgeschlossene Archivordner
-1817	je Zeile ein Ordner relativ zum Archivordner, z. B. _Bilder
 1818	Zeitplan
 1819	_Zeitplan
 1820	Minuten
@@ -1776,7 +1767,6 @@
 1822	Uhr (hh:mm)
 1823	Beim Öffnen von ai.TRI _prüfen
 1824	Sprachen der Texter_kennung
-1825	Sprachen von Tesseract, mit + verbunden, z. B. deu+eng
 1826	Auflösung (dpi)
 1827	Seiten drehen und geraderücken
 1828	Vorhandene Textebene überspringen
@@ -1810,7 +1800,6 @@
 1856	Gelernte Freigaben
 1857	Entf: gewählten Eintrag löschen · Eingabe oder Esc: schließen
 1858	Ohne Fenster: Der Job läuft nach Zeitplan bzw. beim Öffnen von ai.TRI und sendet dann ohne Rückfrage.
-1859	Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.
 1860	Die Erlaubnis gilt nur für diesen Job, diesen Anbieter und dieses Modell; sie lässt sich im Job-Fenster jederzeit entziehen.
 1861	Ich _erlaube das für diesen Job
 1862	_Bestätigen
@@ -2807,3 +2796,82 @@
 2856	Prüfen (kommt noch)
 2857	Daten sichern (kommt noch)
 2858	Funktionsbereiche
+2859	Bekannte Absender und ihre Schreibweise ansehen und bearbeiten
+2860	Ansehen, was der Job aus Ihren Korrekturen gelernt hat
+2861	Ablageordner wählen
+2862	Englisch
+2863	Französisch
+2864	Italienisch
+2865	Spanisch
+2866	Niederländisch
+2867	Polnisch
+2868	Portugiesisch
+2869	Dänisch
+2870	Schwedisch
+2871	Tschechisch
+2872	Türkisch
+2873	Fraktur
+2874	Ordner relativ zum Ablageordner, z. B. _Bilder
+2875	Ausgeschlossener Ablageordner
+2876	Ordner relativ zum Ablageordner, z. B. _Bilder oder Alt\\2010
+2877	Unterordner einschließen
+2878	An: Der Ordner und alle Ordner darunter sind ausgeschlossen. Aus: nur dieser Ordner – seine Unterordner bleiben mögliche Ziele.
+2879	Ausgeschlossenen Ordner entfernen
+2880	z. B. deu
+2881	Sprache der Texterkennung
+2882	Kürzel einer Sprache von Tesseract, z. B. deu, eng, fra, ita, spa, nld
+2883	Sprache entfernen
+2884	Bitte zuerst den Ablageordner angeben – ausgeschlossen werden Ordner darin.
+2885	Ausgeschlossenen Ablageordner wählen
+2886	„{0}“ liegt nicht im Ablageordner „{1}“ – ausschließen lassen sich nur Ordner darin.
+2887	Der Job „{0}“ hat keinen gültigen Ablageordner.
+2888	Ablageordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.
+2889	Bitte einen Ablageordner angeben.
+2890	der Ablageordner
+2891	Zielordner unter dem Ablageordner
+2892	Unter diesem Namen erscheint der Job in der Jobliste und im Menü „Belege“.
+2893	1. Scan: Hierhin legt der Scanner die PDFs. Der Job holt sie hier ab, sobald sie fertig geschrieben sind.
+2894	leer = Unterordner „Transfer“ im Eingangsordner
+2895	2. Texterkennung: Hier liegen die durchsuchbaren PDFs, bis die KI einen Namen vorgeschlagen hat und sie abgelegt sind. Leer = Unterordner „Transfer“ im Eingangsordner.
+2896	Original = der ursprüngliche Scan ohne Texterkennung. An: Er wird nach der Texterkennung für die eingestellten Tage aufgehoben – als Sicherheit, falls die Texterkennung etwas verdorben hat –, danach kommt er in den Papierkorb. Aus: sofort in den Papierkorb.
+2897	So viele Tage bleiben die Originale aufgehoben.
+2898	leer = Unterordner „Originale“ im Eingangsordner
+2899	Hier werden die ursprünglichen Scans aufgehoben, solange „Originale aufheben“ an ist. Leer = Unterordner „Originale“ im Eingangsordner.
+2900	_Ablageordner
+2901	3. Benennen und Ablegen: oberster Ordner Ihrer Ablage. Die KI schlägt einen Ordner darin vor, beim Ablegen kommt der Beleg dorthin. Die Namen der vorhandenen Dateien dienen der KI als Beispiele.
+2902	Ausgeschlossene Ablageordner
+2903	Ordner der Ablage, in die nie ein Beleg kommen soll, z. B. _Bilder. Angegeben relativ zum Ablageordner.
+2904	keine – jeder Ordner der Ablage kommt als Ziel in Frage
+2905	+ Ordner ausschließen …
+2906	Ausgeschlossenen Ablageordner hinzufügen
+2907	Einen Ordner der Ablage wählen, der nie Ziel sein soll
+2908	leer = Unterordner „Fehler“ im Eingangsordner
+2909	Bei Problemen: Was sich nicht verarbeiten lässt (kein PDF, beschädigt, schon verarbeitet, Texterkennung dreimal gescheitert), kommt hierher – mit einer .txt-Datei, die den Grund nennt. Leer = Unterordner „Fehler“ im Eingangsordner.
+2910	Sprachen, in denen die Belege geschrieben sind (Kürzel von Tesseract, z. B. deu = Deutsch, eng = Englisch). Jede weitere Sprache macht die Erkennung etwas langsamer.
+2911	+ Sprache
+2912	Sprache der Texterkennung hinzufügen
+2913	Eine weitere Sprache der Texterkennung hinzufügen
+2914	Mit dieser Auflösung werden die Seiten für die Texterkennung gelesen. 300 passt für die meisten Scans; mehr hilft bei kleiner Schrift, dauert aber länger.
+2915	Gedrehte oder schief gescannte Seiten vor der Texterkennung ausrichten.
+2916	Seiten, die schon Text enthalten (z. B. digital erzeugte PDFs), nicht noch einmal erkennen.
+2917	Aufbau der neuen Dateinamen. Die Bausteine in geschweiften Klammern füllt die KI aus; darunter steht ein Beispiel.
+2918	Zusätzliche Hinweise, die mit jeder Anfrage an die KI gehen, z. B. Kürzel von Personen oder Objekten.
+2919	Längster neuer Dateiname ohne „.pdf“ – längere Vorschläge werden gekürzt.
+2920	Längster ganzer Pfad aus Ablageordner, Unterordner und Dateiname – sehr lange Pfade machen unter Windows Probleme.
+2921	Welche KI Namen und Ordner vorschlägt. „Wie in den KI-Einstellungen“ nimmt den Anbieter, der dort für den Belegeingang eingestellt ist.
+2922	Modell des gewählten Anbieters; leer = Vorgabe des Anbieters.
+2923	So viele Seiten jedes Belegs gehen höchstens als Text an die KI.
+2924	Zusätzlich Bilder der Seiten an die KI senden – hilft bei schlecht erkanntem Text, sendet aber mehr Daten.
+2925	Vorschlagsliste: Sie prüfen jeden Vorschlag und geben ihn frei. Automatisch: sicher erkannte Belege werden ohne Rückfrage abgelegt – rückgängig machbar.
+2926	Wann der Job von selbst läuft. Aus = nur über „Jetzt abarbeiten“. Einschalten verlangt eine Erlaubnis, weil dann ohne Fenster an die KI gesendet wird.
+2927	Abstand zwischen zwei Läufen in Minuten
+2928	Uhrzeit des täglichen Laufs, z. B. 07:30
+2929	Bei jedem Start von ai.TRI einmal den Eingangsordner prüfen und abarbeiten.
+2930	Größere PDFs verarbeitet der Job nicht; sie kommen in den Fehlerordner.
+2931	PDFs mit mehr Seiten verarbeitet der Job nicht; sie kommen in den Fehlerordner.
+2932	So viele vorhandene Dateinamen aus der Ablage gehen höchstens als Beispiele an die KI.
+2933	Eigene Absenderliste dieses Jobs – oder die eines anderen Belegeingangs mitbenutzen.
+2934	Das Einlesen der Ablage abbrechen – der nächste Lauf liest sie dann ein.
+2935	Einstellungen prüfen und speichern (Eingabe)
+2936	Fenster schließen (Esc) – bei ungespeicherten Änderungen wird nachgefragt
+2937	Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Ablageordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.

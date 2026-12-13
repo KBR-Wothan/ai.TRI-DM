@@ -994,7 +994,6 @@
 1378	Allowed on {0}: {1} – to {2}, model {3}.
 1379	It does not cover the current settings (e.g. another provider, another model or more data) – without confirming again, the job sends nothing without a window.
 1380	Choose input folder
-1381	Choose archive folder
 1382	Choose transfer folder
 1383	Choose error folder
 1384	Choose originals folder
@@ -1184,7 +1183,6 @@
 1572	“{0}” is not a receipt inbox job.
 1573	The settings are read-only (self-test) – no run, nothing written.
 1574	The job “{0}” has no valid input folder.
-1575	The job “{0}” has no valid archive folder.
 1576	The job “{0}” is already running – this run is skipped.
 1577	The run could not be started: {0}
 1578	started
@@ -1258,7 +1256,6 @@
 1646	{0} “{1}” is not readable ({2}) – if files are still there, the job keeps showing them unless they are moved.
 1647	In the {0} “{1}” there are still {2}.
 1648	{0}: now “{1}” (previously “{2}”).
-1649	Archive folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
 1650	The archive index is read anew with the new settings.
 1651	Proposals already in the proposal list stay as they are and are marked “created before the settings changed”; “Propose again” creates them with the new settings.
 1652	Files already filed are not renamed or moved afterwards.
@@ -1272,9 +1269,7 @@
 1660	The files are moved to “{0}”.
 1661	The files stay there; the job keeps processing them.
 1662	Please enter an input folder.
-1663	Please enter an archive folder.
 1664	the input folder
-1665	the archive folder
 1666	the transfer folder
 1667	the error folder
 1668	the originals folder
@@ -1407,7 +1402,6 @@
 1798	Na_me
 1799	Name of the receipt without extension
 1800	Target
-1801	Target folder below the archive folder
 1802	_Folder … (Ctrl+O)
 1803	Proposal list
 1804	Rejected files
@@ -1415,15 +1409,12 @@
 1806	e.g. Receipt inbox private
 1807	_Input folder
 1808	where the scanner scans to
-1809	_Archive folder
 1810	top folder of the filing
 1811	_Transfer folder
 1812	_Error folder
 1813	_Keep originals
 1814	Keep originals, days
 1815	days, then to the Recycle Bin
-1816	Excluded archive folders
-1817	one folder per line relative to the archive folder, e.g. _Pictures
 1818	Schedule
 1819	Sched_ule
 1820	minutes
@@ -1431,7 +1422,6 @@
 1822	o’clock (hh:mm)
 1823	Check when ai.TRI o_pens
 1824	Te_xt recognition languages
-1825	Tesseract languages joined with +, e.g. deu+eng
 1826	Resolution (dpi)
 1827	Rotate and straighten pages
 1828	Skip existing text layer
@@ -1465,7 +1455,6 @@
 1856	Learned approvals
 1857	Del: delete the selected entry · Enter or Esc: close
 1858	Without a window: the job runs on schedule or when ai.TRI opens and then sends without asking.
-1859	What is changed without asking: confidently recognized receipts are renamed and moved into existing archive folders – undoable and logged. New folders are never created automatically.
 1860	The permission applies only to this job, this provider and this model; it can be revoked in the job window at any time.
 1861	I _allow this for this job
 1862	_Confirm
@@ -2458,3 +2447,82 @@
 2856	Verify (coming soon)
 2857	Back up data (coming soon)
 2858	Feature areas
+2859	View and edit known senders and their spelling
+2860	See what the job has learned from your corrections
+2861	Choose filing folder
+2862	English
+2863	French
+2864	Italian
+2865	Spanish
+2866	Dutch
+2867	Polish
+2868	Portuguese
+2869	Danish
+2870	Swedish
+2871	Czech
+2872	Turkish
+2873	Fraktur
+2874	Folder relative to the filing folder, e.g. _Pictures
+2875	Excluded filing folder
+2876	Folder relative to the filing folder, e.g. _Pictures or Old\\2010
+2877	Include subfolders
+2878	On: the folder and all folders below it are excluded. Off: only this folder – its subfolders remain possible targets.
+2879	Remove excluded folder
+2880	e.g. deu
+2881	Text recognition language
+2882	Tesseract language code, e.g. deu, eng, fra, ita, spa, nld
+2883	Remove language
+2884	Please enter the filing folder first – the excluded folders are folders inside it.
+2885	Choose excluded filing folder
+2886	“{0}” is not inside the filing folder “{1}” – only folders inside it can be excluded.
+2887	The job “{0}” has no valid filing folder.
+2888	Filing folder changed: the example index is read anew; learned entries with targets outside the new root are no longer used, but not deleted.
+2889	Please enter a filing folder.
+2890	the filing folder
+2891	Target folder below the filing folder
+2892	The job appears under this name in the job list and in the “Documents” menu.
+2893	1. Scan: the scanner puts the PDFs here. The job picks them up as soon as they are completely written.
+2894	empty = subfolder “Transfer” in the input folder
+2895	2. Text recognition: the searchable PDFs wait here until the AI has proposed a name and they have been filed. Empty = subfolder “Transfer” in the input folder.
+2896	Original = the original scan without text recognition. On: after text recognition it is kept for the set number of days – as a safeguard in case text recognition spoiled something – then it goes to the recycle bin. Off: straight to the recycle bin.
+2897	The originals are kept for this many days.
+2898	empty = subfolder “Originale” in the input folder
+2899	The original scans are kept here while “Keep originals” is on. Empty = subfolder “Originale” in the input folder.
+2900	Fili_ng folder
+2901	3. Naming and filing: top folder of your filing system. The AI proposes a folder inside it; filing moves the receipt there. The names of the existing files serve the AI as examples.
+2902	Excluded filing folders
+2903	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
+2904	none – every folder of the filing system can be a target
+2905	+ Exclude folder …
+2906	Add excluded filing folder
+2907	Choose a folder of the filing system that should never be a target
+2908	empty = subfolder “Fehler” in the input folder
+2909	When something goes wrong: whatever cannot be processed (not a PDF, damaged, already processed, text recognition failed three times) ends up here – with a .txt file stating the reason. Empty = subfolder “Fehler” in the input folder.
+2910	Languages the receipts are written in (Tesseract codes, e.g. deu = German, eng = English). Each additional language makes recognition a little slower.
+2911	+ Language
+2912	Add text recognition language
+2913	Add another text recognition language
+2914	Resolution at which pages are read for text recognition. 300 suits most scans; more helps with small print but takes longer.
+2915	Straighten rotated or skewed pages before text recognition.
+2916	Do not recognize pages again that already contain text (e.g. digitally created PDFs).
+2917	Structure of the new file names. The AI fills in the placeholders in curly braces; an example is shown below.
+2918	Additional hints sent to the AI with every request, e.g. abbreviations for people or properties.
+2919	Longest new file name without “.pdf” – longer proposals are shortened.
+2920	Longest full path of filing folder, subfolder and file name – very long paths cause problems on Windows.
+2921	Which AI proposes names and folders. “As in the AI settings” uses the provider set there for receipt intake.
+2922	Model of the chosen provider; empty = the provider's default.
+2923	At most this many pages of each receipt go to the AI as text.
+2924	Also send images of the pages to the AI – helps with poorly recognized text, but sends more data.
+2925	Proposal list: you check and approve every proposal. Automatic: confidently recognized receipts are filed without asking – undoable.
+2926	When the job runs by itself. Off = only via “Process now”. Switching it on requires a permission, because the job then sends to the AI without a window.
+2927	Interval between two runs in minutes
+2928	Time of the daily run, e.g. 07:30
+2929	Check and process the input folder once every time ai.TRI starts.
+2930	The job does not process larger PDFs; they go to the error folder.
+2931	The job does not process PDFs with more pages; they go to the error folder.
+2932	At most this many existing file names from the filing system go to the AI as examples.
+2933	This job's own sender list – or share the one of another receipt intake job.
+2934	Stop reading the filing system – the next run will read it then.
+2935	Check and save the settings (Enter)
+2936	Close the window (Esc) – asks if there are unsaved changes
+2937	What is changed without asking: confidently recognized receipts are renamed and moved into existing filing folders – undoable and logged. New folders are never created automatically.

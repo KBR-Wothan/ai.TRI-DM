@@ -71,7 +71,7 @@ namespace Aitri
             }
 
             if (!Same(before.ArchiveRoot, after.ArchiveRoot, names))
-                list.Add(Note(L.T("Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.")));
+                list.Add(Note(L.T("Ablageordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht.")));
             else if (NeedsReindex(before, after, names))
                 list.Add(Note(L.T("Der Archivbestand wird mit den neuen Einstellungen neu eingelesen.")));
 
@@ -258,10 +258,10 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(j);
             ArgumentNullException.ThrowIfNull(names);
             if (string.IsNullOrWhiteSpace(j.InputDir)) return L.T("Bitte einen Eingangsordner angeben.");
-            if (string.IsNullOrWhiteSpace(j.ArchiveRoot)) return L.T("Bitte einen Archivordner angeben.");
+            if (string.IsNullOrWhiteSpace(j.ArchiveRoot)) return L.T("Bitte einen Ablageordner angeben.");
             foreach (var (role, path) in new[]
             {
-                (L.T("der Eingang"), j.InputDir), (L.T("der Archivordner"), j.ArchiveRoot), (L.T("der Transferordner"), j.TransferDir),
+                (L.T("der Eingang"), j.InputDir), (L.T("der Ablageordner"), j.ArchiveRoot), (L.T("der Transferordner"), j.TransferDir),
                 (L.T("der Fehlerordner"), j.ErrorDir), (L.T("der Ordner der Originale"), j.OriginalsDir),
             })
             {

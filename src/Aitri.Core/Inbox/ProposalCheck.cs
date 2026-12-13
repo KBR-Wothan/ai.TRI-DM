@@ -255,7 +255,7 @@ namespace Aitri
             /// </summary>
             public Folder ResolveFolder(string? text)
             {
-                ResolvedFolder r = ArchiveFolder.Resolve(_fs, _root, _job.Excluded, text, repair: true, Spelling);
+                ResolvedFolder r = ArchiveFolder.Resolve(_fs, _root, _job.Excluded, text, repair: true, Spelling, _job.ExcludedFolderOnly);
                 if (r.Problem != null) Invalid(r.Problem);
                 if (r.Repaired) Marks |= Marks.CharsReplaced;
                 if (r.State == FolderState.New) Marks |= Marks.NewFolder;

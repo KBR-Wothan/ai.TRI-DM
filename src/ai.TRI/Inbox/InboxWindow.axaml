@@ -41,7 +41,7 @@
       <AutoCompleteBox x:Name="NameBox" Grid.Column="1" FilterMode="StartsWith" MinimumPrefixLength="1"
                        AutomationProperties.Name="{l:Tr 'Name des Belegs ohne Endung'}" />
       <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Ziel'}" />
-      <TextBox x:Name="FolderBox" Grid.Column="3" IsReadOnly="True" AutomationProperties.Name="{l:Tr 'Zielordner unter dem Archivordner'}" />
+      <TextBox x:Name="FolderBox" Grid.Column="3" IsReadOnly="True" AutomationProperties.Name="{l:Tr 'Zielordner unter dem Ablageordner'}" />
       <Button x:Name="FolderButton" Grid.Column="4" Content="{l:Tr '_Ordner … (Strg+O)'}" />
     </Grid>
     <TextBlock DockPanel.Dock="Bottom" x:Name="ReasonText" TextWrapping="Wrap" Margin="0,6,0,0" />

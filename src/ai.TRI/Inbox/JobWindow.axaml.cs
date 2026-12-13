@@ -12,6 +12,7 @@ using Aitri.Dialogs;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 
@@ -47,7 +48,7 @@ namespace Aitri.Inbox
 
     /// <summary>
     /// Das Job-Fenster des Belegeingangs (Konzept 5.1, 5.6, 5.8, 5.9; Hauptkonzept 5.6 „Jobs immer änderbar“): ein Fenster zum Einrichten und
-    /// zum Ändern mit allen Einstellungen der Tabelle 5.1 – Name; Ordner (eintippen oder „…“); Originale; ausgeschlossene Archivordner;
+    /// zum Ändern mit allen Einstellungen der Tabelle 5.1 – Name; Ordner (eintippen oder „…“); Originale; ausgeschlossene Ablageordner (Liste);
     /// Zeitplan und „Beim Öffnen prüfen“; Texterkennung; Vorlage mit Bausteinknöpfen und Live-Beispiel aus den ersten Archivnamen; Hinweise;
     /// Höchstlängen (Name ohne Endung, gespeichert mit Endung: Wert + 4); Anbieter und Modell (eigene Route oder die der KI-Einstellungen,
     /// „Jedes Mal fragen“); was die KI bekommt; Ablegen; Grenzen; Beispielzahl; eigene Absenderliste oder die eines anderen Jobs. Die Box „Was
@@ -94,7 +95,7 @@ namespace Aitri.Inbox
             foreach ((Label label, Control target) in new (Label, Control)[]
             {
                 (NameLabel, NameBox), (InputLabel, InputBox), (ArchiveLabel, ArchiveBox), (TransferLabel, TransferBox), (ErrorLabel, ErrorBox),
-                (ScheduleLabel, ScheduleBox), (OcrLanguagesLabel, OcrLanguagesBox), (TemplateLabel, TemplateBox), (HintsLabel, HintsBox),
+                (ScheduleLabel, ScheduleBox), (TemplateLabel, TemplateBox), (HintsLabel, HintsBox),
                 (ProviderLabel, ProviderBox), (ModelLabel, ModelBox), (PagesLabel, PagesBox), (FilingLabel, FilingBox), (SendersOfLabel, SendersOfBox),
             })
                 label.Target = target;
@@ -108,8 +109,30 @@ namespace Aitri.Inbox
             ScheduleBox.ItemsSource = new[] { L.T("aus"), L.T("alle … Minuten"), L.T("täglich um …"), L.T("beim Anmelden") };
             FilingBox.ItemsSource = new[] { L.T("immer über die Vorschlagsliste"), L.T("sicher erkannte automatisch ablegen") };
             PickFolder = PickWithSystemAsync;
+            CopyTipsToLabels();
             Wire();
+            WireLists();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        }
+
+        /// <summary>
+        /// Mouse-over-Hilfe auch auf den Beschriftungen: Eine Beschriftung ohne eigene Hilfe bekommt die des Felds – über
+        /// <see cref="Label.Target"/> oder, bei einer Beschriftung als Text, das Feld in derselben Zeile ihres Rasters.
+        /// </summary>
+        void CopyTipsToLabels()
+        {
+            foreach (Grid grid in this.GetLogicalDescendants().OfType<Grid>())
+            {
+                foreach (Control c in grid.Children)
+                {
+                    if (ToolTip.GetTip(c) != null || Grid.GetColumn(c) != 0) continue;
+                    Control? field = c is Label { Target: Control t } ? t
+                        : c is Label or TextBlock ? grid.Children.FirstOrDefault(x => x != c && Grid.GetRow(x) == Grid.GetRow(c) && Grid.GetColumn(x) == 1)
+                        : null;
+                    if (field is StackPanel panel) field = panel.Children.FirstOrDefault(x => ToolTip.GetTip(x) != null);
+                    if (field != null && ToolTip.GetTip(field) is { } tip) ToolTip.SetTip(c, tip);
+                }
+            }
         }
 
         /// <param name="job">Der zu ändernde Job (bearbeitet wird eine Kopie); null = neuer Job.</param>
@@ -170,8 +193,10 @@ namespace Aitri.Inbox
             Avalonia.Automation.AutomationProperties.SetName(this, Heading.Text);
             ReadOnlyHint.IsVisible = _readOnly;
             SendersButton.IsEnabled = LearnedButton.IsEnabled = _oldName != null && !_readOnly;
-            ToolTip.SetTip(SendersButton, _oldName == null ? L.T("Erst speichern – dann gibt es die Absenderliste des Jobs.") : null);
-            ToolTip.SetTip(LearnedButton, _oldName == null ? L.T("Erst speichern – Gelerntes entsteht mit den Freigaben.") : null);
+            ToolTip.SetTip(SendersButton, _oldName == null ? L.T("Erst speichern – dann gibt es die Absenderliste des Jobs.")
+                : L.T("Bekannte Absender und ihre Schreibweise ansehen und bearbeiten"));
+            ToolTip.SetTip(LearnedButton, _oldName == null ? L.T("Erst speichern – Gelerntes entsteht mit den Freigaben.")
+                : L.T("Ansehen, was der Job aus Ihren Korrekturen gelernt hat"));
         }
 
         /// <summary>Alle Felder aus dem Entwurf (ohne dass die Änderungsereignisse etwas übernehmen).</summary>
@@ -190,13 +215,12 @@ namespace Aitri.Inbox
                 OriginalsBox.Text = j.OriginalsDir;
                 KeepOriginalsBox.IsChecked = j.KeepOriginals;
                 KeepDaysBox.Value = j.KeepDays;
-                ExcludedBox.Text = string.Join("\n", j.Excluded);
                 ScheduleBox.SelectedIndex = (int)j.Schedule.Kind;
                 MinutesBox.Value = Math.Max(1, j.Schedule.Minutes);
                 AtBox.Text = j.Schedule.At.ToString(TimeFormat, CultureInfo.InvariantCulture);
                 _atInvalid = false;
                 RunOnStartBox.IsChecked = j.RunOnAppStart;
-                OcrLanguagesBox.Text = j.OcrLanguages;
+                FillLists(j);
                 OcrDpiBox.Value = j.OcrDpi;
                 OcrRotateBox.IsChecked = j.OcrRotate;
                 OcrSkipTextBox.IsChecked = j.OcrSkipText;
@@ -402,8 +426,6 @@ namespace Aitri.Inbox
             Text(OriginalsBox, v => _draft.OriginalsDir = v);
             Check(KeepOriginalsBox, v => _draft.KeepOriginals = v);
             Number(KeepDaysBox, v => _draft.KeepDays = v);
-            Text(ExcludedBox, v => _draft.Excluded = Lines(v));
-            Text(OcrLanguagesBox, v => _draft.OcrLanguages = v);
             Number(OcrDpiBox, v => _draft.OcrDpi = v);
             Check(OcrRotateBox, v => _draft.OcrRotate = v);
             Check(OcrSkipTextBox, v => _draft.OcrSkipText = v);
@@ -489,7 +511,7 @@ namespace Aitri.Inbox
 
             foreach ((Button pick, TextBox box, string title) in new (Button, TextBox, string)[]
             {
-                (InputPick, InputBox, L.T("Eingangsordner wählen")), (ArchivePick, ArchiveBox, L.T("Archivordner wählen")),
+                (InputPick, InputBox, L.T("Eingangsordner wählen")), (ArchivePick, ArchiveBox, L.T("Ablageordner wählen")),
                 (TransferPick, TransferBox, L.T("Transferordner wählen")), (ErrorPick, ErrorBox, L.T("Fehlerordner wählen")),
                 (OriginalsPick, OriginalsBox, L.T("Ordner der Originale wählen")),
             })
@@ -502,9 +524,6 @@ namespace Aitri.Inbox
             SaveButton.Click += (_, _) => _ = SaveAsync();
             CloseButton.Click += (_, _) => _ = CloseAsync();
         }
-
-        /// <summary>Je Zeile ein Eintrag, ohne Leerraum außen und ohne leere Zeilen.</summary>
-        static List<string> Lines(string? text) => (text ?? "").Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
 
         bool TryParseAt(out TimeOnly at)
             => TimeOnly.TryParseExact((AtBox.Text ?? "").Trim(), [@"HH:mm", @"H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out at);
@@ -543,8 +562,7 @@ namespace Aitri.Inbox
             j.TransferDir = TransferBox.Text ?? "";
             j.ErrorDir = ErrorBox.Text ?? "";
             j.OriginalsDir = OriginalsBox.Text ?? "";
-            j.Excluded = Lines(ExcludedBox.Text);
-            j.OcrLanguages = OcrLanguagesBox.Text ?? "";
+            CopyLists(j);
             j.Naming.Template = TemplateBox.Text ?? "";
             j.Naming.Hints = HintsBox.Text ?? "";
             if (j.Route != null) j.Route.Model = (ModelBox.Text ?? "").Trim();
