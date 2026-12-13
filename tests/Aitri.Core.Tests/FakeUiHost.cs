@@ -297,6 +297,9 @@ namespace Aitri.Core.Tests
             Copied.Add(text);
             return Done(nameof(CopyTextAsync));
         }
+        /// <summary>Gestartete KI-Werkzeuge von Stand 4.1, in Reihenfolge.</summary>
+        public List<KiTool> KiTools { get; } = new();
+        public Task RunKiToolAsync(KiTool tool) { KiTools.Add(tool); return Done(nameof(RunKiToolAsync)); }
         public void Notify(string message, bool error = false) => Notes.Add((message, error));
     }
 }

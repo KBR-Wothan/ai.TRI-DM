@@ -3,7 +3,7 @@
            xmlns:l="using:Aitri"
            xmlns:d="using:Aitri.Dialogs"
            x:Class="Aitri.Dialogs.ErrorDialog"
-           HorizontalAlignment="Center" VerticalAlignment="Center" Width="600">
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="700">
   <!-- Rückfrage eines Auftrags: eine Datei ging nicht. Datei, Grund, sperrende Programme; Wiederholen ist Standard -->
   <Border Classes="overlay" Padding="16,14">
     <StackPanel Spacing="10">
@@ -11,7 +11,11 @@
       <TextBlock x:Name="PathBlock" TextWrapping="Wrap" />
       <TextBlock x:Name="ReasonBlock" Classes="error" TextWrapping="Wrap" />
       <TextBlock x:Name="LockedByBlock" TextWrapping="Wrap" IsVisible="False" />
+      <!-- Fehler erklären (KI): Ursache und Lösung als Text, schreibgeschützt, im Fokusweg -->
+      <TextBox x:Name="ExplanationBox" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="200" IsVisible="False"
+               ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{l:Tr 'Erklärung'}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ExplainButton" MinWidth="110" IsVisible="False" Content="{l:Tr '_Erklären (KI)'}" />
         <Button x:Name="RetryButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr '_Wiederholen'}" />
         <Button x:Name="SkipButton" MinWidth="110" Content="{l:Tr 'Über_springen'}" />
         <Button x:Name="SkipAllButton" MinWidth="110" Content="{l:Tr '_Alle überspringen'}" />

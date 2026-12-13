@@ -75,7 +75,16 @@ namespace Aitri
         public Task<ConflictAnswer> AskConflictAsync(Job j, ConflictInfo c)
             => AskAsync<ConflictAnswer>(j, () => new ConflictDialog(j, c, _fs.ValidateName));
 
-        public Task<ErrorAnswer> AskErrorAsync(Job j, ErrorInfo e) => AskAsync<ErrorAnswer>(j, () => new ErrorDialog(j, e));
+        public Task<ErrorAnswer> AskErrorAsync(Job j, ErrorInfo e) => AskAsync<ErrorAnswer>(j, () => new ErrorDialog(j, e, ExplainFor(j, e)));
+
+        /// <summary>
+        /// Erklär-Weg für den Fehlerdialog („Erklären (KI)“, Stand 4.1), gesetzt von der Oberfläche; null = kein Knopf. Gefragt wird beim Zeigen
+        /// des Dialogs (UI-Thread) – liefert er für diesen Fehler null (Funktion nicht eingerichtet), fehlt der Knopf.
+        /// </summary>
+        internal Func<Job, ErrorInfo, Func<CancellationToken, Task<KiExplanation?>>?>? Explain { get; set; }
+
+        Func<CancellationToken, Task<KiExplanation?>>? ExplainFor(Job j, ErrorInfo e) => Explain?.Invoke(j, e);
+
 
         public Task<bool> AskLowSpaceAsync(Job j, long missingBytes) => AskAsync<bool>(j, () => new LowSpaceDialog(j, missingBytes));
 
