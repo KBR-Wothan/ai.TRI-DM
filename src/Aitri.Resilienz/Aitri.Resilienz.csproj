@@ -12,8 +12,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Anthropic" Version="13.19.0" />
-    <!-- DPAPI für KI-Schlüssel und rclone-Konfigurationskennwort (bis U1/U2 über ISecretStore) -->
+    <!-- DPAPI für das rclone-Konfigurationskennwort (bis U2 über ISecretStore); KI seit U1 über Aitri.Ki/KiService -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>

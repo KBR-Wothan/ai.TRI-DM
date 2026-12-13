@@ -370,36 +370,41 @@ namespace Aitri.Resilienz.Tests
                 new KeyValuePair<string, string>(@"Zusammenfassung", @"Zsfg"),
                 new KeyValuePair<string, string>(@"GmbH", @""),
             };
-            string json = Claude.ShortenInput(items, @"de", abbr);
+            string json = NameKi.ShortenInput(items, @"de", abbr);
             Check(json.Contains(@"""abbreviations"":[{""long"":""Zusammenfassung"",""short"":""Zsfg""},{""long"":""GmbH"",""short"":""""}]"),
                 @"ShortenInput: Liste mit Abkürzung und Wort zum Weglassen (" + json + @")");
             Check(json.Contains(@"""names"":[{""id"":1,") && json.Contains(@"""note_language"":""de"""), @"ShortenInput: Namen und Sprache wie bisher");
-            string json2 = Claude.ShortenInput(items, @"de", new List<KeyValuePair<string, string>>());
+            string json2 = NameKi.ShortenInput(items, @"de", new List<KeyValuePair<string, string>>());
             Check(!json2.Contains(@"abbreviations"), @"ShortenInput: ohne Liste kein Feld abbreviations (" + json2 + @")");
-            Check(!Claude.ShortenInput(items, @"de", null).Contains(@"abbreviations"), @"ShortenInput: null wie leere Liste");
-            Check(Claude.AskFirst, @"AskFirst: ab Werk an");
-            Settings.Set(@"KIRueckfrage", false);
-            Check(!Claude.AskFirst, @"AskFirst: aus nach KIRueckfrage=0");
-            Settings.Set(@"KIRueckfrage", true);
-            Check(Claude.AskFirst, @"AskFirst: wieder an");
-            Check(Claude.Instructions.Contains(@"""abbreviations"""), @"Anweisung nennt abbreviations");
+            Check(!NameKi.ShortenInput(items, @"de", null).Contains(@"abbreviations"), @"ShortenInput: null wie leere Liste");
+            // seit U1: Anfrage über KiService (Rückfrage, Schlüssel, Limit regelt ai.TRI) – Funktion und Datenart stehen fest
+            KiRequest req = NameKi.ShortenRequest(items, @"de", abbr);
+            Check(req.Feature == KiFeature.ShortenNames && req.Sends == KiData.Names, @"ShortenRequest: Funktion Namen kürzen, nur Namen");
+            var ai = new AiNames();
+            ai.Get(@"Zusammenfassung der Sitzung", 15, @"Ordner");
+            ai.Collecting = false;
+            NameKi.ApplyShorten(ai, System.Text.Json.JsonDocument.Parse(@"{""items"":[{""id"":1,""name"":""Zsfg Sitzung"",""note"":""gekürzt""}]}").RootElement);
+            Check(ai.Get(@"Zusammenfassung der Sitzung", 15, @"Ordner") == @"Zsfg Sitzung" && ai.Hit == @"gekürzt", @"ApplyShorten: gültiger Vorschlag übernommen");
+            NameKi.ApplyShorten(ai, System.Text.Json.JsonDocument.Parse(@"{""falsch"":1}").RootElement);
+            Check(ai.Answered == 1, @"ApplyShorten: unbrauchbare Antwort ändert nichts, keine Ausnahme");
+            Check(NameKi.Instructions.Contains(@"""abbreviations"""), @"Anweisung nennt abbreviations");
 
             // Ideenspeicher: KI-Vorschläge für einzelne Wörter (ohne echten Abruf)
-            string si = Claude.SuggestInput(new[] { @"Lohnsteuerbescheinigung" }, abbr, @"de");
+            string si = NameKi.SuggestInput(new[] { @"Lohnsteuerbescheinigung" }, abbr, @"de");
             Check(si.Contains(@"""words"":[""Lohnsteuerbescheinigung""]") && si.Contains(@"""abbreviations"":[{""long"":""Zusammenfassung"",""short"":""Zsfg""}]") && si.Contains(@"""note_language"":""de"""),
                 @"SuggestInput: Wörter, Abkürzungen als Vorbild (ohne Wörter zum Weglassen), Sprache (" + si + @")");
-            Check(Claude.SuggestInstructions.Contains(@"""words""") && Claude.SuggestInstructions.Contains(@"""note_language"""), @"Anweisung für Wortvorschläge");
+            Check(NameKi.SuggestInstructions.Contains(@"""words""") && NameKi.SuggestInstructions.Contains(@"""note_language"""), @"Anweisung für Wortvorschläge");
             string answer = @"{""items"":[" +
                 @"{""word"":""Lohnsteuerbescheinigung"",""short"":""LStB"",""note"":""übliche Abkürzung""}," +
                 @"{""word"":""Beitragsrechnung"",""short"":""Beitragsrechnungen"",""note"":""""}," +
                 @"{""word"":""Fremdwort"",""short"":""X"",""note"":""""}," +
                 @"{""word"":""Vertragsunterlagen"",""short"":""V/U"",""note"":""""}]}";
             var asked = new[] { @"Lohnsteuerbescheinigung", @"Beitragsrechnung", @"Vertragsunterlagen" };
-            Dictionary<string, KeyValuePair<string, string>> res = Claude.ParseSuggestions(answer, asked, new List<AbbrEntry>());
+            Dictionary<string, KeyValuePair<string, string>> res = NameKi.ParseSuggestions(answer, asked, new List<AbbrEntry>());
             Check(res.Count == 1 && res.ContainsKey(@"Lohnsteuerbescheinigung") && res[@"Lohnsteuerbescheinigung"].Key == @"LStB" && res[@"Lohnsteuerbescheinigung"].Value == @"übliche Abkürzung",
                 @"ParseSuggestions: nur gültige, angefragte Vorschläge (" + res.Count + @")");
-            Check(Claude.ParseSuggestions(answer, asked, new List<AbbrEntry> { E(@"lohnsteuerbescheinigung", @"Lst") }).Count == 0, @"ParseSuggestions: schon in der Liste → verworfen");
-            Check(Claude.ParseSuggestions(@"kein JSON", asked, new List<AbbrEntry>()).Count == 0, @"ParseSuggestions: unbrauchbare Antwort → nichts, keine Ausnahme");
+            Check(NameKi.ParseSuggestions(answer, asked, new List<AbbrEntry> { E(@"lohnsteuerbescheinigung", @"Lst") }).Count == 0, @"ParseSuggestions: schon in der Liste → verworfen");
+            Check(NameKi.ParseSuggestions(@"kein JSON", asked, new List<AbbrEntry>()).Count == 0, @"ParseSuggestions: unbrauchbare Antwort → nichts, keine Ausnahme");
         }
 
         // ---------- Bereich abbr: Abkürzungsliste in der ini ----------

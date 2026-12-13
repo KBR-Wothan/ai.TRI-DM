@@ -2464,26 +2464,6 @@
 2868	“{0}” is already in the list.
 2869	CSS ArchiveManager – abbreviations
 2870	Format: long form=short form; empty short form = word may be dropped when shortening
-2878	No API key entered.
-2879	The key contains spaces or line breaks – please paste only the key itself.
-2881	This is not an Anthropic API key – it starts with “sk-ant-”.
-2883	This is an admin key. AI shortening needs a regular API key (starts with “sk-ant-api”).
-2884	The key is too short – please paste it completely.
-2885	Key valid – model {0} is available.
-2886	Anthropic rejected the key – it is invalid, incomplete or has been revoked.
-2887	The key has no permission for model {0}.
-2888	The key is valid, but model {0} is not available for this account. Please choose another model.
-2889	Key valid (Anthropic currently reports many requests).
-2890	Anthropic reports an error:
-2891	No connection to Anthropic:
-2908	No API key for Claude stored. Please enter it under the gear icon or set the environment variable ANTHROPIC_API_KEY.
-2909	Asking Claude for suggestions … {0} of {1}
-2910	Claude rejected the API key. Please check the key under the gear icon.
-2911	The API key has no permission for this model.
-2912	Claude reports too many requests. Please try again later.
-2913	Claude reports an error:
-2914	No connection to Claude:
-2919	Asking Claude for abbreviations … {0} of {1}
 2921	Path contains a tab or line break: {0}
 2922	No backup state (header line missing).
 2923	Invalid line in state: {0}
@@ -2933,3 +2913,6 @@
 3675	Set the publishing status to “In production” – in the status “Testing”, sign-ins silently expire after 7 days.
 3676	Under “Credentials”, create an OAuth client ID of type “Desktop app”; enter the client ID and client secret here.
 3677	“{0}” is used by {1} target(s). To sign out, first remove these targets from their jobs.
+3684	Shorten names
+3686	Asking the AI for suggestions … {0} of {1}
+3688	Asking the AI for abbreviations … {0} of {1}
