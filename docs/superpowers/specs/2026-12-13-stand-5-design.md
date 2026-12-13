@@ -1,6 +1,6 @@
 # Konzept: Stand 5 von ai.TRI – zip, Werkzeuge, eigene Übersichten, MCP-Server (Ende Version 1)
 
-Stand: 2026-12-13 · Status: **Entwurf** (zur Freigabe durch den Autor)
+Stand: 2026-12-13 · Status: **freigegeben** (Autor, 2026-12-13)
 
 Gehört zu: [ai.TRI DATAmanager – Konzept](2026-12-09-dateimanager-design.md) (Hauptkonzept). Begriffe wie Kern, Plattformschicht, Warteschlange, Rückgängig, Leseprozess, Befehlsmodell und die Grundregeln der KI (5.7a) sind dort definiert und gelten hier unverändert, soweit dieses Konzept nichts anderes sagt. Es präzisiert die Abschnitte 5.5 (zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Explorer-Kontextmenü, Eigenschaften) und 5.7a (MCP-Server) und setzt auf Stand 4/4.1 ([Suche und Vergleich](2026-12-11-suche-vergleich-design.md)) und den Stufen A–F „Daten aus Belegen“ (Belegdaten, Aufgaben, Übersichten, Kontoumsätze) auf.
 
