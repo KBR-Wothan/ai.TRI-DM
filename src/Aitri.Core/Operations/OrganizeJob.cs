@@ -61,6 +61,8 @@ namespace Aitri
                         why ?? L.T("Der Zielordner muss innerhalb des Ordners liegen.")), nameof(rows));
                 string? invalid = FileOps.CheckName(fs, r.Item.Name) ?? FileOps.CheckName(fs, r.TargetName);
                 if (invalid == null && r.TargetName.Contains(':')) invalid = L.T("Bitte nur einen Namen angeben, keinen Pfad.");
+                // wie die Prüfung: nichts Unsichtbares (Format-, Richtungs-, Tag-Zeichen) im Zielnamen, auch wenn die Zeile als Ok kommt
+                if (invalid == null && DisplayText.HasInvisible(r.TargetName)) invalid = L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen.");
                 if (invalid != null) throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", r.Item.Name, invalid), nameof(rows));
                 if (folder.Length == 0 && string.Equals(r.TargetName, r.Item.Name, StringComparison.Ordinal)) continue;
                 list.Add(r);
