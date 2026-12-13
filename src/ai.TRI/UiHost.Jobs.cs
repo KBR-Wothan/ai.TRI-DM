@@ -47,6 +47,45 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Absenderliste eines Jobs direkt bearbeiten (Befehl „Belegeingang: Absenderliste …“): laden, Dialog über dem Hauptfenster, speichern –
+        /// Lesen und Schreiben im Hintergrund, Ergebnis als Meldung.
+        /// </summary>
+        public async Task EditSendersAsync(InboxJob job)
+        {
+            ArgumentNullException.ThrowIfNull(job);
+            if (_rt.Services.Jobs is not { } jobs)
+            {
+                Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
+                return;
+            }
+            string dir = jobs.DirOf(job.Name);
+            JobSenders senders = JobSenders.For(job, dir);
+            SenderList baseline;
+            try
+            {
+                baseline = await Task.Run(senders.Load);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Notify(L.F("Die Absenderliste ließ sich nicht lesen: {0}", e.Message), error: true);
+                return;
+            }
+            var dialog = new SenderListDialog(baseline,
+                () => Task.Run<IReadOnlyList<SenderGroup>?>(() => ArchiveIndex.Load(dir) is { } index ? SenderSeeding.Groups(index) : null));
+            _window.BringToFront();
+            if (await OverlayWindow.ShowAsync(_window, dialog) is not SenderList edited) return;
+            try
+            {
+                await Task.Run(() => senders.Save(edited, baseline));
+                Notify(L.T("Absenderliste gespeichert."), error: false);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                Notify(L.F("Die Absenderliste ließ sich nicht speichern: {0}", e.Message), error: true);
+            }
+        }
+
+        /// <summary>
         /// Belegeingang öffnen (Befehl, <c>--inbox</c>, Klick auf eine Meldung): holt das Hauptfenster nach vorn und zeigt das Belegeingang-Fenster
         /// davor – ist es schon offen, wird es nach vorn geholt und wechselt zum Job (null: bleibt beim gewählten).
         /// </summary>

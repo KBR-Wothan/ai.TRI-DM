@@ -153,6 +153,8 @@
             <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobereich bei _jeder Anmeldung starten'}"
                       ToolTip.Tip="{l:Tr 'Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.'}" />
             <TextBlock x:Name="TrayAtLogonHint" Classes="muted" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="False" />
+            <Button x:Name="SendersButton" HorizontalAlignment="Left" Content="{l:Tr 'Absenderliste ver_walten …'}"
+                    ToolTip.Tip="{l:Tr 'Absenderliste eines Belegeingang-Jobs ansehen und bearbeiten: Langformen, Kurzformen, zusammenführen, löschen, aus dem Archiv ergänzen'}" />
           </StackPanel>
 
           <StackPanel x:Name="PlaceGroup" Spacing="4">

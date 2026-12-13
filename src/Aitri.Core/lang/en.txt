@@ -725,7 +725,6 @@
 1086	_Add
 1087	_Change
 1088	_Delete
-1089	Enter in the fields: add · select a row: into the fields, then Change · Del in the list: delete · Enter elsewhere: apply · Esc: discard
 1091	Page images are not possible: the PDF library PDFium is missing.
 1092	Sender list saved – the naming template was not, it is invalid: {0}
 1093	Applies to this run: {0} files, one request per file.
@@ -2536,4 +2535,20 @@
 2948	Applies all checked groups (not just the selected line) to the job's sender list. Existing entries stay as they are; nothing is renamed in the archive.
 2949	Apply nothing – the sender list can be filled later at any time
 2950	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
-2951	Change later: “Documents” menu → “Receipt inbox: edit job …” → at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
+2953	sender senders list short form long form spelling companies names receipts
+2954	Receipt inbox: sender list …
+2956	{0} entries deleted.
+2957	Ctrl+click: mark further entries · Shift+click: mark a range · Delete or Del deletes all marked
+2958	How the sender is written in receipts or old file names, e.g. Stadtwerke Musterstadt GmbH
+2959	How the AI writes the sender in new file names, e.g. Stadtwerke
+2960	Add long form and short form from the fields as a new entry
+2961	Replace the selected row with the fields
+2962	Delete all marked entries
+2963	Add entries from a text file “long form=short form”
+2964	Save the list as a text file “long form=short form”
+2965	Apply and save the changes
+2966	Discard the changes
+2967	Enter in the fields: add · select a row: into the fields, then Change · Ctrl/Shift+click: mark several · Del in the list: delete marked · Enter elsewhere: apply · Esc: discard
+2968	Ad_just sender list …
+2969	View and edit the sender list of a receipt inbox job: long forms, short forms, merge, delete, add from the archive
+2970	Change later: Settings (gear) → Jobs → “Adjust sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.

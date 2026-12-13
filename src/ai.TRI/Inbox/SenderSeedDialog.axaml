@@ -38,7 +38,7 @@
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Klick auf den Haken oder Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: alle angehakten übernehmen · Esc: nichts übernehmen'}" />
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                 Text="{l:Tr 'Später ändern: Menü „Belege“ → „Belegeingang: Job bearbeiten …“ → ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.'}" />
+                 Text="{l:Tr 'Später ändern: Einstellungen (Zahnrad) → Jobs → „Absenderliste verwalten …“ – oder im Job-Fenster ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.'}" />
     </StackPanel>
   </Border>
 </d:Overlay>

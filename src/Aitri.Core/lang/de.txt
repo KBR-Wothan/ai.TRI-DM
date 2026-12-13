@@ -1047,7 +1047,6 @@
 1086	_Hinzufügen
 1087	Ä_ndern
 1088	_Löschen
-1089	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen
 1091	Seitenbilder sind nicht möglich: die PDF-Bibliothek PDFium fehlt.
 1092	Absenderliste gespeichert – die Vorlage der Benennung nicht, sie ist fehlerhaft: {0}
 1093	Gilt für diesen Durchgang: {0} Dateien, je Datei eine Anfrage.
@@ -2885,4 +2884,21 @@
 2948	Übernimmt alle angehakten Gruppen (nicht nur die markierte Zeile) in die Absenderliste des Jobs. Vorhandene Einträge bleiben, wie sie sind; im Archiv wird nichts umbenannt.
 2949	Nichts übernehmen – die Absenderliste lässt sich später jederzeit befüllen
 2950	Klick auf den Haken oder Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: alle angehakten übernehmen · Esc: nichts übernehmen
-2951	Später ändern: Menü „Belege“ → „Belegeingang: Job bearbeiten …“ → ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.
+2952	inbox.senders
+2953	absender absenderliste kurzform langform schreibweise firmen namen belege
+2954	Belegeingang: Absenderliste …
+2956	{0} Einträge gelöscht.
+2957	Strg+Klick: weitere Einträge markieren · Umschalt+Klick: Bereich markieren · Löschen bzw. Entf löscht alle markierten
+2958	Wie der Absender in Belegen oder alten Dateinamen geschrieben ist, z. B. Stadtwerke Musterstadt GmbH
+2959	So schreibt die KI den Absender in neue Dateinamen, z. B. Stadtwerke
+2960	Langform und Kurzform aus den Feldern als neuen Eintrag aufnehmen
+2961	Die gewählte Zeile durch die Felder ersetzen
+2962	Alle markierten Einträge löschen
+2963	Einträge aus einer Textdatei „Langform=Kurzform“ ergänzen
+2964	Die Liste als Textdatei „Langform=Kurzform“ speichern
+2965	Änderungen übernehmen und speichern
+2966	Änderungen verwerfen
+2967	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Strg/Umschalt+Klick: mehrere markieren · Entf in der Liste: markierte löschen · Eingabe sonst: übernehmen · Esc: verwerfen
+2968	Absenderliste ver_walten …
+2969	Absenderliste eines Belegeingang-Jobs ansehen und bearbeiten: Langformen, Kurzformen, zusammenführen, löschen, aus dem Archiv ergänzen
+2970	Später ändern: Einstellungen (Zahnrad) → Jobs → „Absenderliste verwalten …“ – oder im Job-Fenster ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.

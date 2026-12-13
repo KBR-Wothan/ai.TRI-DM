@@ -36,7 +36,7 @@ namespace Aitri.Dialogs
     /// und die Unterüberschrift zählen mit), darunter die Gruppen Anpassen (Knöpfe zu Tastenbelegung, Spalten, Favoriten), Aussehen (Thema,
     /// Schriftart, Schriftgröße, Markierung, kompakte Zeilen), Sprache, Dateien (versteckte anzeigen, Rückfrage Papierkorb, Vorgaben beim Kopieren), Programme (externe Betrachter und Editoren je Dateityp: Endungen,
     /// Programm – eintippen oder über die Dateiauswahl „…“ –, Argumente; hinzufügen, entfernen), KI (SettingsWindow.Ki.cs: Anbieter,
-    /// Funktionen, Monatslimit, Verbrauch), Jobs („Infobereich beim Anmelden starten“; beim Einschalten Hinweise, z. B. wenn die exe auf einem
+    /// Funktionen, Monatslimit, Verbrauch), Jobs („Infobereich beim Anmelden starten“, „Absenderliste verwalten …“; beim Einschalten Hinweise, z. B. wenn die exe auf einem
     /// Netzlaufwerk liegt) und Speicherort (Ordner, portabel oder APPDATA,
     /// Hinweis, wenn nicht gespeichert werden kann). Jede Änderung steht sofort in den <see cref="AppSettings"/> und wird dem Aufrufer gemeldet,
     /// der sie anwendet und speichert – ein „Abbrechen“ gibt es deshalb nicht: Enter (Standardknopf „Schließen“) und Esc schließen. Enter oder
@@ -110,6 +110,7 @@ namespace Aitri.Dialogs
             KeyMapButton.Click += (_, _) => RunHub("app.keymap");
             ColumnsButton.Click += (_, _) => RunHub("view.columns");
             FavoritesButton.Click += (_, _) => RunHub("nav.favorites");
+            SendersButton.Click += (_, _) => RunHub("inbox.senders");
 
             ThemeBox.SelectionChanged += (_, _) =>
             {

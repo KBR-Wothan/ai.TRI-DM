@@ -1223,6 +1223,26 @@ namespace Aitri.Tests
             Assert.NotNull(ToolTip.GetTip(sd.ApplyButton));
         }
 
+        /// <summary>Absenderliste: mehrere markierte Einträge (Strg/Umschalt+Klick) löscht „Löschen“ gemeinsam; einer: mit Namen gemeldet.</summary>
+        [AvaloniaFact]
+        public void SenderList_DeleteSeveralMarked()
+        {
+            var list = new SenderList();
+            list.Add("Alpha GmbH", "Alpha");
+            list.Add("Beta AG", "Beta");
+            list.Add("Gamma KG", "Gamma");
+            list.Add("Delta eG", "Delta");
+            var dialog = new SenderListDialog(list);
+            dialog.Mark(0, 2, 3);
+            Click(dialog.RemoveButton);
+            Assert.Equal(["Beta AG → Beta"], dialog.Lines);
+            Assert.Equal(L.F("{0} Einträge gelöscht.", 3), dialog.HintText);
+            dialog.Mark(0);
+            Click(dialog.RemoveButton);
+            Assert.Empty(dialog.Lines);
+            Assert.Equal(L.F("Gelöscht: {0}", "Beta AG"), dialog.HintText);
+        }
+
         /// <summary>Absenderliste: „Zusammenführen“ gibt allen Einträgen der Kurzform der gewählten Zeile die Kurzform aus dem Feld; „Aus dem Archiv …“ ergänzt.</summary>
         [AvaloniaFact]
         public void SenderList_Merge()
