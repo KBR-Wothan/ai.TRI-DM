@@ -152,6 +152,37 @@ namespace Aitri.Core.Tests
             }
         }
 
+        /// <summary>
+        /// Belegdaten (Stufe A): mit der Ablage in der Datenbank des Einstellungsorts gespeichert – unter der Prüfsumme der Datei, mit dem
+        /// Zielpfad, dem Absender aus dem Namen und dem Jobnamen; ohne Belegdaten oder ohne Datenbank nichts. In die Datei selbst wird nichts
+        /// geschrieben.
+        /// </summary>
+        [Fact]
+        public async Task File_DataSavedToStore_FileUnchanged()
+        {
+            _e.Job.Naming = new NamingProfile { Template = "{Absender} - {Betreff} - {Datum}" };
+            TransferEntry a = _e.Receipt("Scan0001.pdf", "Stadtwerke - Abrechnung Strom - 261204.pdf", @"Haus\Strom");
+            TransferEntry b = _e.Receipt("Scan0002.pdf", "Musterversicherung - Beitrag - 261201.pdf", "Versicherung");
+            var data = new DocData { Type = "versorgerabrechnung", Fields = [new DocField { Name = "brutto", Value = "119.00", Certainty = Certainty.High }] };
+            _e.Store.Update(l => l.Single(x => x.Sha == a.Sha).Proposal!.Data = data);
+            a = _e.Stored(a);
+            var docs = new DocStore(_e.T.P("Einstellungen"));
+            byte[] before = File.ReadAllBytes(a.File);
+
+            var job = new FilingJob(new Filer(_e.P, _e.Job, _e.JobDir, _e.J, _e.Learned, docs), [Row(a), Row(b)], _e.Job.Name);
+            await Run(job);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.All(job.Outcomes, o => Assert.Null(o.Problem));
+            DocRecord r = Assert.Single(docs.All());
+            Assert.Equal(a.Sha, r.Sha);
+            Assert.Equal(job.Outcomes[0].FinalPath, r.Path);
+            Assert.Equal(("versorgerabrechnung", "Stadtwerke", "Belege Test", DocTypes.DefaultClient), (r.Type, r.Sender, r.Job, r.Client));
+            Assert.Equal("119.00", r.Fields.Single().Value);
+            Assert.Equal(before, File.ReadAllBytes(job.Outcomes[0].FinalPath!));   // nichts in die Datei geschrieben
+            Assert.Null(docs.Get(b.Sha));
+        }
+
         /// <summary>Je Beleg genau ein Schritt „Moved“ vom Transfernamen zum endgültigen Namen – keine Ketten (Umbenennen, dann Verschieben).</summary>
         [Fact]
         public async Task File_OneMovedStepPerReceipt_NoChain()

@@ -47,11 +47,11 @@ building and not shipped: `Avalonia.BuildServices`, the Linux, macOS and WebAsse
 | Microsoft.Extensions.Logging.Abstractions (8.0.3) | Microsoft.Extensions.Logging.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/runtime |
 | Microsoft.Extensions.DependencyInjection.Abstractions (8.0.2) | Microsoft.Extensions.DependencyInjection.Abstractions.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/runtime |
 | System.Security.Cryptography.Pkcs (10.0.16) | System.Security.Cryptography.Pkcs.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
-| Microsoft.Data.Sqlite (10.0.16) | Microsoft.Data.Sqlite.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/dotnet |
+| Microsoft.Data.Sqlite.Core (10.0.16), via Microsoft.Data.Sqlite (10.0.16) | Microsoft.Data.Sqlite.dll | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/efcore |
 | SQLitePCLRaw.core (2.1.14) | SQLitePCLRaw.core.dll | Apache-2.0 | Copyright 2014-2024 SourceGear, LLC | https://github.com/ericsink/SQLitePCL.raw |
 | SQLitePCLRaw.bundle_e_sqlite3 (2.1.14) | SQLitePCLRaw.batteries_v2.dll | Apache-2.0 | Copyright 2014-2024 SourceGear, LLC | https://github.com/ericsink/SQLitePCL.raw |
 | SQLitePCLRaw.provider.e_sqlite3 (2.1.14) | SQLitePCLRaw.provider.e_sqlite3.dll | Apache-2.0 | Copyright 2014-2024 SourceGear, LLC | https://github.com/ericsink/SQLitePCL.raw |
-| SQLitePCLRaw.lib.e_sqlite3 (2.1.14) | e_sqlite3.dll (SQLite, built with FTS5) | Apache-2.0 (package); SQLite itself is in the public domain | Copyright 2014-2024 SourceGear, LLC (package); SQLite: none (public domain) | https://github.com/ericsink/SQLitePCL.raw, https://www.sqlite.org/copyright.html |
+| SQLitePCLRaw.lib.e_sqlite3 (2.1.14) | e_sqlite3.dll (SQLite with FTS5, built by SQLitePCLRaw; the native builds for other platforms are not shipped) | Apache-2.0 (build); SQLite itself is in the public domain | Copyright 2014-2024 SourceGear, LLC; SQLite: public domain, https://sqlite.org/copyright.html | https://github.com/ericsink/SQLitePCL.raw |
 
 The native libraries `libSkiaSharp.dll` and `libHarfBuzzSharp.dll` incorporate third-party material (Skia, HarfBuzz, FreeType,
 libpng, zlib, ICU and others). Their notices, as published by Microsoft in the packages `SkiaSharp.NativeAssets.Win32` and

@@ -200,6 +200,7 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `ki-consent.json` | gemerkte Zustimmungen („für diese Funktion nicht mehr fragen“) und die Erlaubnis jedes Jobs, je mit dem Ziel des Anbieters |
 | `ki-usage-<jjjj-MM>.json` | Verbrauch je Monat: Anfragen, Tokens und geschätzte Kosten je Anbieter und Modell |
 | `secrets.dat` | die Schlüssel der KI-Anbieter, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt |
+| `Belegdaten.db` | Belegdaten aus dem Belegeingang (SQLite): je abgelegtem Beleg Typ, Mandant, Beträge, Nummern, Daten, Zählerstände mit Sicherheit und Fundstelle. Enthält sensible Daten – gehört in die Sicherung. In die Dokumente selbst schreibt ai.TRI nichts |
 | `Jobs\<Name>.json` | Einstellungen eines Jobs (Belegeingang) |
 | `Jobs\<Name>\` | Ordner des Jobs: Listen, Zustand und Protokolle (siehe unten) |
 | `searches.json` | die zuletzt benutzten Suchen (höchstens 20; löschbar in der Gruppe „Suche“) |
@@ -818,6 +819,170 @@ Infobereich gleichzeitig etwas ändert.
 Ohne KI-Anbieter geht alles außer „Neu vorschlagen“: Belege ohne Vorschlag („noch kein Vorschlag“) benennt man mit F2 und Strg+O von
 Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
 
+### Belegdaten (Stufe A)
+
+Mit derselben Anfrage, die den Namen vorschlägt, liest die KI aus jedem Beleg **strukturierte Daten** ab: den **Belegtyp**
+(Rechnung, Immobilienrechnung, Gebührenbescheid, Versorgerabrechnung, Vertrag/Police/Beitrag; weitere Typen werden erkannt, tragen
+aber vorerst nur die gemeinsamen Felder), den **Adressaten** und die **Felder** (Belegdatum, Leistungszeitraum, Rechnungs-, Kunden-,
+Vertragsnummer, Aktenzeichen, Kostenstelle, Objekt, Kategorie, Netto/USt/Brutto, Währung, Fälligkeit, Zahlungsart; je Typ dazu z. B.
+Gebäude und Umlagefähigkeit, Raten und Widerspruchsfrist, Zählerstände, Verbrauch und Abschlag, Laufzeit und Kündigungstermin) – jedes
+Feld mit Sicherheit, Seite und Fundstelle. Gesendet wird dafür nichts zusätzlich.
+
+- **Die KI liest nur ab.** Rechnen und Vergleichen macht ai.TRI selbst: Brutto = Netto + USt, Fälligkeit nicht vor dem Belegdatum,
+  Zählerstand steigt, Verbrauch passt zur Differenz der Zählerstände. Geht etwas nicht auf oder ist der Adressat eine Firma, trägt der
+  Vorschlag die Marke **„Belegdaten prüfen“** und ist nie „sicher“ (wird also nie automatisch abgelegt). Unbrauchbare Felder fallen
+  weg, mit Hinweis; ein unbrauchbarer Teil „Belegdaten“ macht den Namensvorschlag nicht unbrauchbar.
+- **Mandant:** Jeder Datensatz trägt von Anfang an einen Mandanten, vorerst immer „privat“. Firmenbelege werden markiert, nie umgehängt.
+- **Anzeige:** In der Vorschlagsliste stehen die Belegdaten unter der Begründung („Belegdaten: Rechnung · Mandant privat · Brutto:
+  119,00 · …“, unsichere Werte mit „(?)“), darunter „Prüfen: …“ mit den Befunden.
+- **Speichern:** Mit dem Ablegen (Freigabe oder automatisch) kommen die Belegdaten in `Belegdaten.db` im Einstellungsort, zugeordnet
+  über die SHA-256 der abgelegten Datei (der Pfad wird nachgeführt). Ein erneutes Ablegen derselben Datei ersetzt den Datensatz.
+  Rückgängig nimmt den Datensatz nicht zurück; legt man den Beleg wieder ab, wird er ersetzt.
+- Bearbeiten der Belegdaten in der Liste folgt.
+
+### Aufgaben und Fristen (Stufe B)
+
+Aus den gespeicherten Belegdaten leiten **Regeln** (nicht die KI) Aufgaben ab – einfache Tickets mit Titel, Mandant, Zustand (offen,
+wartet, erledigt), Fälligkeit, Beleg, Herkunft (Regel oder von Hand) und einem Verlauf mit Notizen. Keine Zuweisung an Personen, keine
+Boards.
+
+| Regel | Wann | Fällig |
+|---|---|---|
+| Zahlung | Rechnung, Immobilien-, Gesundheits-, Versorgerrechnung (Nachzahlung &gt; 0), Gebührenbescheid ohne Raten – nicht bezahlt, keine Lastschrift/Karte/bar/verrechnet | Zahlungsziel; ohne Zahlungsziel nur bei ausdrücklicher Überweisung (ohne Datum) |
+| Rate | je Rate eines Gebührenbescheids | Ratendatum |
+| Widerspruch / Einspruch | Gebühren- bzw. Steuerbescheid | Frist laut Bescheid; sonst berechnet: Belegdatum + 4 Tage (Bekanntgabe) + 1 Monat, Wochenende → Montag, Feiertage nicht – immer **unsicher** |
+| Kündigung | Vertrag mit nächstem Kündigungstermin | Termin minus Kündigungsfrist („3 Monate“, „6 Wochen“, „30 Tage“); nicht lesbar: Termin, unsicher |
+| Sonderkündigung | Beitragserhöhung | Schreiben + 1 Monat, unsicher |
+| Vertragsende | Laufzeit bis | Laufzeitende |
+| Einreichen | Gesundheitsrechnung | ohne Datum |
+
+- **Nachrechenbar:** Jede Aufgabe trägt ihre **Grundlage** – Regel, Feld, Fundstelle (Seite und Textstelle) und „ohne Gewähr“.
+  Unsichere Fristen (unsicheres Feld, Belegdaten zu prüfen, berechnete Frist) sind als **(unsicher)** markiert, nie still übernommen.
+- **Kein Doppel:** Ein erneutes Ablegen desselben Belegs führt die Aufgabe nach (mit Vermerk im Verlauf), solange sie nicht erledigt
+  ist; erledigte bleiben erledigt. Trifft eine Regel nach geänderten Belegdaten nicht mehr zu, wird ihre Aufgabe mit Vermerk erledigt.
+- **Folgebeleg:** Ein Beleg desselben Absenders mit derselben Rechnungsnummer, der „bezahlt“ ausweist, erledigt die offene
+  Zahlungsaufgabe; eine Mahnung vermerkt sich im Verlauf.
+- **Aufgabenfenster:** Befehlspalette → **„Aufgaben öffnen“** (oder `ai.TRI.exe --tasks`, Menü des Infobereichs). Liste nach
+  Fälligkeit, Filter offen / fällig und überfällig / überfällig / erledigt / alle und je Mandant; rechts Grundlage, Beleg und Verlauf.
+  Erledigt, Wartet, Wieder öffnen, Notiz, neue Aufgabe von Hand, Fälligkeit setzen (Datum „TT.MM.JJJJ“, leer = ohne Datum), **F3**
+  öffnet den Beleg im Betrachter.
+- **Erinnerung:** Erinnert wird 7 Tage vor der Fälligkeit (Widerspruch/Einspruch 10, Verträge 30 Tage). Das Symbol im Infobereich zeigt
+  „Belege warten“, solange Aufgaben überfällig oder bald fällig sind; der Tooltip nennt sie, und eine Meldung kommt einmal je Änderung –
+  ein Klick darauf öffnet das Aufgabenfenster.
+- **iCal:** „iCal exportieren …“ schreibt die offenen Aufgaben mit Datum als `.ics` (ganztägig, mit Erinnerung). Der Kalender ist Zusatz,
+  nicht der Speicher – ein erneuter Export ersetzt die Termine.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `aufgabe`, `aufgabe_verlauf`). Eine Datei aus Stufe A wird beim ersten Öffnen angehoben;
+  dabei entstehen die Aufgaben der schon gespeicherten Belege.
+
+### Übersichten (Stufe C)
+
+Befehlspalette → **„Übersichten öffnen“**. Gerechnet wird bei jedem Öffnen (F5: neu) aus den gespeicherten Belegdaten – gepflegt, nicht
+einmalig erzeugt; die KI liest nur ab, gerechnet und verglichen wird lokal.
+
+| Übersicht | Inhalt |
+|---|---|
+| Rechnungen | Datum, Absender, Typ, Nummer, Kostenstelle, Objekt, Kategorie, Betrag, Stand (offen/bezahlt/unbekannt), Fällig; Summe |
+| Rechnungen je Jahr nach Absender / Kostenstelle / Objekt / Kategorie | Langzeitvergleich: eine Spalte je Jahr, Summe, sortiert nach Gesamtbetrag |
+| Fixkosten | wiederkehrende Kosten aus den Belegen (Kategorie „wiederkehrend“ oder gleicher Absender/Objekt/Zweck in mehreren Jahren) und aus der eingelesenen Fixkostenliste: wer, wofür, Objekt, Rhythmus, letzter Betrag, Summe je Jahr |
+| Zähler | Zählerliste und Zähler aus Versorgerabrechnungen, letzte Ablesung |
+| Ablesungen | je Zähler und Tag, aus Liste und Belegen; ein fallender Stand ist markiert |
+| Verbrauch / Arbeitspreis je Jahr | je Zähler; Verbrauch mehr als 30 % über oder unter dem Vorjahr ist markiert |
+
+- **Stand bezahlt:** „bezahlt“ im Beleg, Lastschrift/Karte/bar/verrechnet oder eine erledigte Zahlungsaufgabe; eine offene
+  Zahlungsaufgabe heißt „offen“, sonst „unbekannt“. Filter nach Mandant und Zahlungsstand.
+- **Beleg:** Jede Zeile mit Beleg öffnet ihn mit Doppelklick oder F3 (Langzeitvergleich: der jüngste Beleg der Gruppe).
+- **Export:** „CSV exportieren …“ – Semikolon, UTF-8 mit BOM, Zahlen wie angezeigt: öffnet sich in Excel direkt richtig.
+- **Excel-Listen einlesen:** „Zählerliste einlesen …“ und „Fixkostenliste einlesen …“ lesen `.xlsx` (erstes Arbeitsblatt) oder `.csv`
+  einmal ein; danach schreiben die Belege fort. Die Spalten werden an der Kopfzeile erkannt (eine der ersten zehn Zeilen):
+  Zählerliste mit **Zählernummer** (Pflicht), Objekt/Gebäude, Medium, Einheit, Versorger, Vertragskonto, Art, Notiz; Ablesungen als
+  Spalten mit Datum oder Jahr in der Überschrift oder als Spaltenpaar Ablesedatum + Zählerstand. Fixkostenliste mit **Wer/Empfänger**
+  (Pflicht), Wofür/Bezeichnung, Objekt, Kostenstelle, Betrag, Rhythmus/Zahlweise, Notiz. Erneutes Einlesen ersetzt gleiche Einträge;
+  übersprungene Zeilen nennt die Meldung. Ältere `.xls` vorher in Excel als `.xlsx` speichern.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `zaehler`, `ablesung`, `fixkosten`; Fassung 3).
+
+### Weitere Übersichten und Belegtypen (Stufe E)
+
+Die KI liest jetzt auch für die übrigen Belegtypen eigene Felder ab:
+
+| Belegtyp | Felder |
+|---|---|
+| Steuerbescheid | Steuerart, Steuerjahr, Steuernummer, festgesetzt, Nachzahlung (−: Erstattung), Vorauszahlung, Einspruch bis |
+| Fahrzeugbeleg | Kennzeichen, Kostenart, Kilometerstand, HU bis, Leasingende |
+| Darlehen, Kontoauszug | Stichtag, Rate, Zinsen, Tilgung, Restschuld |
+| Gesundheitsrechnung | Patient, Erstattung durch (PKV, GKV, Beihilfe), eingereicht, erstattet |
+| Bestellung, Mahnung | Bestellnummer, Mahnstufe, zu Rechnung, Mahngebühr |
+
+Neue Regeln: **HU** und **Leasingende** vormerken, **Mahnung klären** (Mahnstufe > 0), Einspruchsfrist aus dem Steuerbescheid; eine
+Gesundheitsrechnung, die als eingereicht oder erstattet ausgewiesen ist, bekommt keine Aufgabe „einreichen“.
+
+Neue Übersichten im Fenster „Übersichten“:
+
+| Übersicht | Inhalt |
+|---|---|
+| Offene Posten | nicht bezahlte Rechnungen mit Fälligkeit, Mahnungen (über Rechnungsnummer verkettet) und höchster Mahnstufe; überfällige markiert |
+| Nebenkosten (BetrKV) je Jahr | umlagefähige Kosten je Gebäude, Einheit und Kostenart; Jahr = Ende des Leistungszeitraums |
+| Verträge und Versicherungen | je Vertrag Beitrag, Zahlweise, Laufzeit, Kündigungstermin und -frist, Beitrag je Jahr; Erhöhung markiert |
+| Steuerbescheide | je Bescheid Jahr, Art, festgesetzt, Nachzahlung/Erstattung, Vorauszahlung, Einspruch bis |
+| Lohnanteile § 35a je Jahr | Lohnanteile aus Handwerker- und Dienstleistungsrechnungen je Absender und Objekt |
+| Fahrzeugkosten je Jahr | je Kennzeichen und Kostenart; letzter Kilometerstand, HU und Leasingende als Hinweis |
+| Darlehen | Tilgungsverlauf je Darlehen: Rate, Zinsen, Tilgung, Restschuld; Summen |
+| Gesundheit | Rechnungen mit Stand offen/eingereicht/erstattet, Eigenanteil; Summen je Jahr |
+
+### Kontoumsätze abgleichen (Stufe F)
+
+Befehl **„Kontoumsätze abgleichen“** (Befehlspalette, Kategorie Aufgaben). ai.TRI liest die Umsätze, die das Online-Banking als CSV
+exportiert, und gleicht die Abgänge mit den Rechnungen in den Belegdaten ab. **Kein Bankzugang, keine Buchung:** nur lesen, erinnern,
+zeigen, exportieren.
+
+- **Einlesen:** „Umsätze einlesen …“, eine oder mehrere Dateien (.csv, auch .xlsx). Die Spalten werden an ihren Namen erkannt –
+  Commerzbank (`Buchungstag; Wertstellung; Umsatzart; Buchungstext; Betrag; Währung; IBAN Kontoinhaber`), Sparkasse (CAMT-CSV mit
+  Soll/Haben oder Betrag), DKB, ING u. ä.; Vorspannzeilen vor der Kopfzeile werden übersprungen. Gläubiger-ID und Mandatsreferenz kommen
+  aus eigenen Spalten oder aus dem Verwendungszweck. Ein Umsatz, der schon eingelesen ist, wird erkannt (dieselbe Datei zweimal oder
+  überlappende Zeiträume schaden nicht).
+- **Abgleich:** ein Abgang passt zu einem Beleg mit Betrag (brutto; bei Abrechnung und Steuerbescheid die Nachzahlung), wenn das Datum
+  zwischen Belegdatum − 7 Tagen und Fälligkeit (sonst Belegdatum + 30) + 60 Tagen liegt und
+  - **sicher:** Betrag gleich und Rechnungs-, Kunden-, Vertragsnummer, Aktenzeichen oder Mandatsreferenz im Verwendungszweck – oder
+    gleiche Gläubiger-ID (Lastschrift);
+  - **wahrscheinlich:** Betrag gleich und der Absender steht bei der Gegenseite;
+  - **unsicher:** Nummer und Name passen, der Betrag nicht (Teilzahlung, Skonto).
+- Nur **sichere und eindeutige** Treffer (ein Umsatz – ein Beleg) ordnet ai.TRI selbst zu; alles andere steht unter **„Vorschläge
+  prüfen“** zum Bestätigen oder Ablehnen. Eine bestätigte Zuordnung erledigt die Zahlungsaufgabe des Belegs (mit Vermerk im Verlauf) und
+  die Rechnung gilt in den Übersichten als bezahlt. Ablehnen öffnet die Aufgabe wieder; ein abgelehntes Paar wird nie wieder vorgeschlagen.
+- **Ansichten:** Vorschläge prüfen, zugeordnete Zahlungen, Abgänge ohne Beleg (fehlt ein Beleg im Archiv?), Rechnungen ohne Zahlung,
+  alle Umsätze – jede als CSV.
+- Neue Belegfelder für alle Typen: **Gläubiger-ID** und **Mandatsreferenz** (aus Lastschriftankündigungen), damit Lastschriften sicher
+  zugeordnet werden. Belegdaten.db Fassung 5 (Tabellen `umsatz`, `zuordnung`).
+
+Nicht enthalten: Abruf per FinTS/HBCI (kommt nach V1; Zugangsdaten bleiben bei dir), Kontoauszug-PDFs aus dem Archiv als Umsatzquelle,
+eingehende Zahlungen (Erstattungen) gegen Belege.
+
+### Bestandsauswertung (Stufe D)
+
+Befehlspalette → **„Bestand auswerten“**. Wertet die schon abgelegten PDFs unter der Archivwurzel eines Belegeingang-Jobs nachträglich mit
+der KI aus – Absender und Belegdaten wie im Belegeingang (Stufe A), aber ohne Namen und Ordner. Route (Anbieter, Modell) und Absenderliste
+kommen aus dem gewählten Job.
+
+1. **Archiv durchsuchen:** findet alle PDFs unter der Archivwurzel (ohne ausgeschlossene Teilbäume, versteckte und Systemordner), bildet
+   je Datei die Prüfsumme und liest den Text der ersten Seiten **lokal** – nichts wird gesendet. Gleicher Inhalt an mehreren Orten ist
+   eine **Dublette** (ein Dokument mit weiteren Pfaden). Schon in den Belegdaten erfasste Dokumente und PDFs ohne Textebene (Scans) werden
+   markiert. Erneutes Suchen nimmt nur Neues dazu, Ergebnisse bleiben.
+2. **Kostenschätzung** (immer sichtbar): Zahl der zu sendenden Dokumente, geschätzte Tokens (Text ÷ 3 Zeichen je Token plus feste
+   Anweisung, 800 Token Antwort je Dokument), Preis des Modells aus den KI-Einstellungen, Verbrauch des Monats, Monatslimit und wie viele
+   Dokumente noch hineinpassen. Eine Schätzung – die tatsächlichen Kosten bucht der Verbrauchszähler wie immer.
+3. **Zustimmung erteilen …:** eigene Zustimmung für das Senden der Archivtexte (Text der ersten Seiten, Dateiname, Absenderliste; keine
+   Ordnerpfade), unabhängig von der des Belegeingangs. Seitenbilder von Scans nur, wenn der Job „Seitenbilder senden“ hat.
+4. **Auswerten starten:** in Häppchen – „Dokumente je Lauf“ (Vorgabe 50) und optional ein **Budget in USD** je Lauf. **Anhalten** wirkt
+   zwischen zwei Dokumenten; jedes Ergebnis ist sofort gespeichert, der nächste Lauf macht beim nächsten offenen Dokument weiter. Ein
+   gesperrter Versand (Zustimmung, Monatslimit) oder ein Netz-/Anmeldefehler beendet den Lauf, der Rest bleibt offen.
+5. **Prüfliste:** Die Ergebnisse landen **nicht** direkt in den Belegdaten. Je Vorschlag: **Übernehmen**, **Verwerfen** oder (bei Fehlern)
+   **Erneut versuchen**; **Alle sicheren übernehmen** übernimmt gesammelt, was sicher ist (Prüfung ohne Befund, alle Felder mit hoher
+   Sicherheit, Absender und bestimmter Belegtyp). Erst die Übernahme schreibt in `Belegdaten.db` (Herkunft „bestand“): Aufgaben und
+   Fristen, Übersichten und **Zählerstände aus Versorgerabrechnungen** ergeben sich daraus wie bei neuen Belegen.
+- **Dubletten:** Bei der Übernahme werden alle Pfade eines Inhalts als Orte des einen Belegs gespeichert (Mehrfachzuordnung) – keine Datei
+  wird verschoben oder gelöscht. „Dubletten als CSV …“ listet sie zum Aufräumen von Hand.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `bestand`, `beleg_ort`; Fassung 4). Batch-Anfragen des Anbieters (billiger, aber
+  verzögert) sind noch nicht eingebaut.
+
 ### Infobereich und Autostart
 
 - Läufe **nach Zeitplan** macht **ai.TRI im Infobereich**: `ai.TRI.exe --tray` startet ohne Hauptfenster mit einem Symbol im Infobereich
@@ -877,7 +1042,7 @@ Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
   $p.ExitCode
   ```
 
-- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang).
+- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang) und `ai.TRI.exe --tasks` (mit geöffnetem Aufgabenfenster).
 
 ### Datenschutz und Kosten
 
