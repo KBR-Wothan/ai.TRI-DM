@@ -1894,3 +1894,5 @@
 1941	Der Zielordner ist zu lang (höchstens {0} Zeichen).
 1942	Der Zielordner muss innerhalb des Ordners liegen.
 1943	Höchstens {0} Ebenen unter dem Ordner.
+1944	Ordner aufräumen ({0})
+1945	Seit dem Vorschlag geändert
