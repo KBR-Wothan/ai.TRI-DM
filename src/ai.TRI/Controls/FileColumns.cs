@@ -231,6 +231,7 @@ namespace Aitri.Controls
         /// Text einer Zelle. Ordner zeigen "&lt;Ordner&gt;" als Größe, ".." nur seinen Namen. <paramref name="splitExt"/> (die Spalte
         /// "ext" ist tatsächlich gelegt): der Name einer Datei steht ohne ihre Endung da (Commander-Gewohnheit). <paramref name="compact"/>:
         /// Datumsangaben kurz (<see cref="Format.ShortDate"/>). „Ordner“: <see cref="FileItem.FolderText"/>; „Fundstelle“: <see cref="HitParts"/>.
+        /// Ein verschlüsselter Eintrag eines zip (<see cref="FileItem.Encrypted"/>) hat <see cref="Locked"/> vor dem Namen.
         /// </summary>
         public static string CellText(FileItem item, string id, CultureInfo c, bool splitExt, bool compact = false)
         {
@@ -238,7 +239,7 @@ namespace Aitri.Controls
             FileEntry e = item.Entry;
             return id switch
             {
-                Name => splitExt && item.Ext.Length > 0 ? e.Name.Substring(0, e.Name.Length - item.Ext.Length - 1) : e.Name,
+                Name => (item.Encrypted ? Locked : "") + (splitExt && item.Ext.Length > 0 ? e.Name.Substring(0, e.Name.Length - item.Ext.Length - 1) : e.Name),
                 Ext => item.Ext,
                 Size => e.IsDir ? L.T("<Ordner>") : Format.Size(e.Size, c),
                 Modified => compact ? Format.ShortDate(e.ModifiedUtc, c) : Format.Date(e.ModifiedUtc, c),
@@ -249,6 +250,12 @@ namespace Aitri.Controls
                 _ => "",
             };
         }
+
+        /// <summary>Vor dem Namen eines verschlüsselten Eintrags (Schloss und Leerzeichen).</summary>
+        public const string Locked = "\U0001F512 ";
+
+        /// <summary>Hinweis beim Zeigen auf eine Zeile (Tooltip der Liste): „verschlüsselt“ bei einem verschlüsselten zip-Eintrag, sonst null.</summary>
+        public static string? TipOf(FileItem? item) => item is { IsParent: false, Encrypted: true } ? L.T("verschlüsselt") : null;
 
         /// <summary>
         /// Die Spalte „Fundstelle“: vorn der Hinweis des Eintrags (z. B. „Ort nicht erreichbar“), dann „Seite {0}: “ (ohne Seitenzahl nicht)

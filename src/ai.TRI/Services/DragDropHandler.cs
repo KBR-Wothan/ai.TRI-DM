@@ -20,7 +20,8 @@ namespace Aitri
     /// <item>Ziehen aus einer Liste: die markierten Einträge (bzw. der gezogene) – für die Panels als Pfadliste, für andere Programme als
     /// Dateien; aus einem Listen-Tab jeder mit seinem eigenen Ordner. Die Datei-Objekte holt <see cref="ResolveFilesAsync"/> nicht auf dem
     /// UI-Thread (sie prüfen, ob es den Pfad gibt).</item>
-    /// <item>Ein Listen-Tab (Suchergebnis, flache Ansicht) ist kein Ziel: Ablegen wird abgelehnt (mit Meldung).</item>
+    /// <item>Ein Listen-Tab (Suchergebnis, flache Ansicht, zip) ist kein Ziel: Ablegen wird abgelehnt (mit Meldung; beim zip nennt sie das Packen).
+    /// Aus einem zip-Tab wird nicht gezogen – das ist Entpacken (<see cref="CommandSelection.FromZipText"/>).</item>
     /// </list>
     /// </summary>
     public sealed class DragDropHandler
@@ -104,7 +105,9 @@ namespace Aitri
             if (!CanAccept(e.DataTransfer)) return;
             if (TabOf(side).IsList)
             {
-                _ui.Notify(L.T("Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen."), error: true);
+                // ein zip lässt sich nicht ändern (Konzept 5.1) – der Grund nennt das Packen
+                _ui.Notify(TabOf(side).List is ZipSource ? CommandSelection.ZipReadOnlyText(_rt.Services.Keys)
+                    : L.T("Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen."), error: true);
                 e.DragEffects = DragDropEffects.None;
                 return;
             }
@@ -150,6 +153,12 @@ namespace Aitri
         async Task StartDragAsync(FilePanel panel, Side side, PointerPressedEventArgs press, IReadOnlyList<FileItem> items)
         {
             if (_dragging || items.Count == 0) return;
+            if (TabOf(side).List is ZipSource)
+            {
+                // Ziehen aus einem zip ist Entpacken – bis es das gibt, der Grund (eine Stelle: CommandSelection.FromZipText)
+                _ui.Notify(CommandSelection.FromZipText(_rt.Services.Keys), error: true);
+                return;
+            }
             _dragging = true;
             try
             {

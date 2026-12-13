@@ -69,5 +69,10 @@ namespace Aitri
         public SearchEngine? Search;
         /// <summary>Die zuletzt benutzten Suchen (searches.json); null = keine merken.</summary>
         public RecentSearches? Searches;
+        /// <summary>
+        /// Temp-Ordner für angesehene Einträge aus zip-Archiven und innere zips; angelegt beim ersten Gebrauch (<see cref="ZipCommands.Temp"/>),
+        /// beim Beenden gelöscht (Hauptfenster). Null, solange kein zip-Eintrag angesehen wurde.
+        /// </summary>
+        public ZipTemp? ZipTemp;
     }
 }

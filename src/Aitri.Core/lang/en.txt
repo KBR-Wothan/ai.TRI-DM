@@ -2461,3 +2461,34 @@
 2861	The entry has an absolute path
 2862	The entry names a drive
 2863	The path contains the part \"{0}\"
+2864	encrypted
+2865	Properties: {0}
+2866	Path in zip
+2867	Size unpacked
+2868	Size packed
+2869	Encrypted
+2870	no
+2871	Files: {0}, size: {1}
+2872	Larger than {0} – view with F3.
+2873	{0} could not be read: {1}
+2874	Folders cannot be extracted individually.
+2875	{0}: encrypted – extract with another program
+2876	{0} cannot be extracted: {1}
+2877	zip archives cannot be changed – pack anew ({0}).
+2878	zip archives cannot be changed – pack anew.
+2879	Entries from a zip are extracted – extract with {0}.
+2880	Entries from a zip are extracted – use \"Extract\".
+2881	Open as archive
+2882	archive zip open extract unpack contents
+2883	Open as archive only works with a file.
+2884	Properties
+2885	properties info details size packed date
+2886	Properties are so far only available for entries in zip archives.
+2887	Files in a zip can only be viewed – extract them first to open them.
+2888	Checking the archive …
+2889	Not a zip file: {0}
+2890	The inner zip is larger than 512 MB – extract it first.
+2891	Extracting {0} …
+2892	Search in zip
+2893	Please enter a name or a pattern, e.g. *.pdf
+2894	Inside a zip, only names are searched.
