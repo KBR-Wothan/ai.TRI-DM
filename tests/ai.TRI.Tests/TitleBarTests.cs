@@ -328,6 +328,30 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        // ---- Funktionsleiste: sichtbare Einstiege neben der Befehlspalette ----
+
+        [AvaloniaFact]
+        public void FeatureBar_ShowsRegisteredCommands_NotFocusable_WithTooltips()
+        {
+            using var env = new TestEnv();
+            var (w, rt) = Open(env);
+            var bar = Find<StackPanel>(w, "FeatureBar");
+            Assert.True(bar.IsEffectivelyVisible);
+            var buttons = bar.Children.OfType<Button>().ToList();
+            Assert.Equal(MainWindow.FeatureCommands, buttons.Select(b => (string)b.Tag!).ToArray());
+            foreach (Button b in buttons)
+            {
+                string id = (string)b.Tag!;
+                Assert.Contains(rt.Commands.All, d => d.Id == id);
+                Assert.False(b.Focusable, id);
+                Assert.True(b.Bounds.Width > 0, id);
+                Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(b)), id);
+                Assert.Equal(ToolTip.GetTip(b), AutomationProperties.GetName(b));
+            }
+            Assert.Equal("Aufgaben öffnen", AutomationProperties.GetName(Find<Button>(w, "FeatureTasks")));
+            w.Close();
+        }
+
         /// <summary>Review Focus 4: bei kleinster Fensterbreite liegen Zahnrad und Info links der Fensterknöpfe, mit 8 px Abstand.</summary>
         [AvaloniaFact]
         public void TitleButtons_NeverOverlapCaptionButtons_AtMinWidth()

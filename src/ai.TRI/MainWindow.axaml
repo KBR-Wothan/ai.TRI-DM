@@ -44,7 +44,21 @@
       </Grid>
     </Border>
     <!-- Bereichsumschaltung (Strg+1 … Strg+3). Ein Bereich erscheint erst, wenn es ihn gibt; in Stand 1 bleibt die Zeile ausgeblendet. -->
-    <Border x:Name="AreaBar" Grid.Row="1" IsVisible="False" />
+    <!-- Darunter die Funktionsleiste: sichtbare Einstiege in Belegeingang, Aufgaben, Übersichten, Bestand und Kontoumsätze (dieselben Befehle
+         wie in der Befehlspalette, MainWindow.FeatureBar.cs). -->
+    <StackPanel Grid.Row="1">
+      <Border x:Name="AreaBar" IsVisible="False" />
+      <Border x:Name="FeatureBarBorder" Padding="6,4,6,0">
+        <StackPanel x:Name="FeatureBar" Orientation="Horizontal" Spacing="6"
+                    AutomationProperties.Name="{l:Tr 'Funktionen'}">
+          <Button x:Name="FeatureInbox" Tag="inbox.open" Focusable="False" Content="{l:Tr 'Belegeingang'}" />
+          <Button x:Name="FeatureTasks" Tag="tasks.open" Focusable="False" Content="{l:Tr 'Aufgaben'}" />
+          <Button x:Name="FeatureOverviews" Tag="overview.open" Focusable="False" Content="{l:Tr 'Übersichten'}" />
+          <Button x:Name="FeatureBestand" Tag="bestand.open" Focusable="False" Content="{l:Tr 'Bestand prüfen'}" />
+          <Button x:Name="FeaturePayments" Tag="payments.open" Focusable="False" Content="{l:Tr 'Kontoumsätze'}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
     <Grid x:Name="PanelArea" Grid.Row="2" ColumnDefinitions="*,6,*" Margin="6,6,6,4">
       <views:FilePanel x:Name="LeftPanel" Grid.Column="0" AutomationProperties.Name="{l:Tr 'Linkes Panel'}" />
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" Focusable="False" />
