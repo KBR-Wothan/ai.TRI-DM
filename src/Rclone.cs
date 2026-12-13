@@ -269,7 +269,8 @@ namespace ToxArchiv
 
         /// <summary>Benannte Pipe, aus der rclones --password-command das Kennwort liest: nur für den aktuellen Benutzer
         /// zugänglich, mit zufälligem Namen, nur für die Dauer eines rclone-Aufrufs. Das Kennwort steht weder in der
-        /// Umgebung noch auf der Kommandozeile (dort steht nur der Pipe-Name).</summary>
+        /// Umgebung noch auf der Kommandozeile (dort steht nur der Pipe-Name). Für eine spätere macOS-Portierung: das
+        /// Gegenstück ist eine FIFO mit Modus 0600 und `cat` als Befehl.</summary>
         sealed class PasswordPipe : IDisposable
         {
             readonly string name = "cssam-" + Guid.NewGuid().ToString("N");
@@ -282,19 +283,22 @@ namespace ToxArchiv
             public PasswordPipe(string password)
             {
                 data = Encoding.UTF8.GetBytes(password);
-                sec.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
+                using (var me = WindowsIdentity.GetCurrent())
+                    sec.AddAccessRule(new PipeAccessRule(me.User, PipeAccessRights.FullControl, AccessControlType.Allow));
                 // Mehrere Instanzen hören schon zu, bevor rclone startet: "cmd /c type" öffnet die Pipe zuerst zur Prüfung
                 // (diese Verbindung bekommt nichts) und dann zum Lesen; ein Leser, der keine hörende Instanz findet, scheitert
                 // mit „alle Pipeinstanzen ausgelastet“. Jede verbrauchte Instanz wird sofort ersetzt.
-                for (int i = 0; i < 4; i++) Listen();
+                for (int i = 0; i < 4; i++) Listen(i == 0);
             }
 
-            void Listen()
+            // first: nur die erste Instanz trägt FirstPipeInstance (der Name ist neu); Ersatzinstanzen dürfen es nicht.
+            void Listen(bool first = false)
             {
                 lock (listeners)
                 {
                     if (closed) return;
-                    var pipe = NamedPipeServerStreamAcl.Create(name, PipeDirection.Out, 16, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, sec);
+                    var opt = PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None);
+                    var pipe = NamedPipeServerStreamAcl.Create(name, PipeDirection.Out, 16, PipeTransmissionMode.Byte, opt, 0, 0, sec);
                     listeners.Add(Serve(pipe));   // läuft bis zum ersten await: die Instanz hört beim Zurückkehren zu
                 }
             }
@@ -306,7 +310,7 @@ namespace ToxArchiv
                     using (pipe)
                     {
                         await pipe.WaitForConnectionAsync(stop.Token);
-                        Listen();
+                        try { Listen(); } catch (Exception) { }   // scheitert der Ersatz, bekommt dieser Leser das Kennwort trotzdem
                         await pipe.WriteAsync(data, 0, data.Length, stop.Token);
                         await pipe.FlushAsync(stop.Token);
                         try { pipe.WaitForPipeDrain(); } catch (Exception) { }

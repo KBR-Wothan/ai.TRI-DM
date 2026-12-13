@@ -258,10 +258,14 @@ namespace ToxArchiv.Tests
         {
             string dump;
             MakeChildDumpConfig(out dump);
-            File.WriteAllText(Path.Combine(data, "rclone.pass"), "kein DPAPI-Inhalt");   // Kennwort verloren
-            var s = RcloneConfig.Reconnect("kind", new Progress());
-            Assert.True(s.Failed);
+            // falsches Kennwort über den Pipe-Weg gegen die verschlüsselte Konfiguration
+            var rc = new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, "falsches-Kennwort") { PasswordViaPipe = true };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = rc.Run(new List<string> { "lsd", "kind:" }, new Progress());
+            sw.Stop();
+            Assert.NotEqual(0, r.ExitCode);
             Assert.False(File.Exists(dump));
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), "dauerte " + sw.Elapsed);
         }
 
         [Fact]

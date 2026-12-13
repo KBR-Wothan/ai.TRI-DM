@@ -2,7 +2,7 @@
 
 Diese Liste ist für den Test mit **echten Konten**. Gefragt ist, ob der Browser, den rclone bei der Anmeldung startet, das Kennwort der rclone-Konfiguration (`RCLONE_CONFIG_PASS`) in seiner Umgebung hat. Er soll es nicht haben. Die Anmeldung im Browser kann kein automatischer Test ersetzen; der Test `Login_Calls_HaveNoConfigPassInEnvironment` prüft nur, dass ein von rclone gestarteter Kindprozess das Kennwort nicht erbt.
 
-Hintergrund: Bei der Anmeldung (neues Konto, neu anmelden) übergibt das Programm das Kennwort nicht mehr als Umgebungsvariable `RCLONE_CONFIG_PASS`, sondern lässt rclone es mit `--password-command` aus einer Pipe lesen, die nur der aktuelle Benutzer öffnen kann und die nur für die Dauer eines rclone-Aufrufs besteht. rclone setzt die Variable danach nicht selbst (mit rclone 1.76.0 geprüft). Gestartet wird `cmd.exe /d /c type \\.\pipe\cssam-<Zufall>`; ein Kennwort steht nicht auf der Kommandozeile.
+Hintergrund: Bei der Anmeldung (neues Konto, neu anmelden) übergibt das Programm das Kennwort nicht mehr als Umgebungsvariable `RCLONE_CONFIG_PASS`, sondern lässt rclone es mit `--password-command` aus einer Pipe lesen, die nur der aktuelle Benutzer öffnen kann und die nur für die Dauer eines rclone-Aufrufs besteht. rclone setzt die Variable danach nicht selbst (mit rclone 1.76.0 geprüft). Gestartet wird `cmd.exe /d /c type \\.\pipe\cssam-<Zufall>`; ein Kennwort steht nicht auf der Kommandozeile. Während eines Anmeldeschritts könnte ein Prozess desselben Benutzers, der den zufälligen Pipe-Namen von der Kommandozeile erfährt, das Kennwort lesen – nicht schwächer als zuvor die Umgebungsvariable.
 
 Hinweise vorab
 
@@ -21,7 +21,8 @@ Anbieter: ☐ Dropbox   ☐ OneDrive   ☐ Google Drive
 2. ☐ Bereich **Sichern** → Ziel hinzufügen → Anbieter wählen → **Anmelden …**. Solange „Bitte im Browser anmelden …“ steht (nicht anmelden), in Process Explorer den neuen Browser-Prozess und den Prozess `rclone.exe` suchen.
    Erwartet: Bei `rclone.exe` die Kommandozeile mit `--password-command` und `\\.\pipe\cssam-…`, kein Kennwort darin. Im Reiter **Environment** von `rclone.exe` **kein** `RCLONE_CONFIG_PASS`, aber `RCLONE_CONFIG` mit dem Pfad der Konfiguration.
 3. ☐ Dasselbe beim Browser-Prozess (Reiter **Environment**).
-   Erwartet: **Kein** `RCLONE_CONFIG_PASS` (und keine andere Variable mit dem Kennwort).
+   Erwartet: **Kein** `RCLONE_CONFIG_PASS` (und keine andere Variable mit dem Kennwort) – **aber nur aussagekräftig, wenn die Umgebung des Browsers `RCLONE_CONFIG` enthält** (das hat `rclone.exe`, siehe Schritt 2). Fehlt auch `RCLONE_CONFIG`, ist der Browser nicht als Kind von rclone gestartet worden (schon laufender Browser, Übergabe an einen vorhandenen Prozess): Ergebnis **nicht aussagekräftig**, nicht „bestanden“. Dann alle Browserfenster und -prozesse schließen und Schritt 2 und 3 wiederholen.
+   Gegenprobe (optional): Schritt 3 einmal mit der alten Fassung 1.8.2 wiederholen; dort muss `RCLONE_CONFIG_PASS` im Browser sichtbar sein. Sieht man es auch dort nicht, taugt der Versuchsaufbau nicht.
 4. ☐ Im Browser anmelden und freigeben.
    Erwartet: Das Programm geht von selbst weiter und legt das Konto an (Anmeldung wie vor der Änderung, keine Meldung über ein fehlendes oder falsches Kennwort).
 
