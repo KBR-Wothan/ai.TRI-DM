@@ -520,23 +520,58 @@ namespace Aitri.Core.Tests
             Assert.True(Assert.Single(e.J.Recent()).Undone);
         }
 
-        /// <summary>Kopieren in einen noch nicht vorhandenen Zielordner (ein Schritt „Created“ für ihn): eine Änderung darin wird ebenso bemerkt.</summary>
+        /// <summary>
+        /// Kopieren in einen noch nicht vorhandenen Zielordner (ein Schritt „Created“ für ihn, dazu „Copied“ je oberstem Eintrag darin): ändert
+        /// jemand eine kopierte Datei, wird die Rücknahme abgelehnt – nichts kommt in den Papierkorb.
+        /// </summary>
         [Fact]
-        public async Task CreatedTargetFolder_ChangedInside_Rejected()
+        public async Task CreatedTargetFolder_CopiedFileChanged_Rejected()
         {
             using var e = new Env();
             string a = e.T.File("quelle/a.txt", "a");
             await Run(new CopyJob(e.P, Req([a], e.T.P("kopie/neu/tief")), e.J));
             UndoAction act = e.Latest;
-            UndoStep step = Assert.Single(act.Steps);
-            Assert.Equal(UndoStepKind.Created, step.Kind);
+            UndoStep step = Assert.Single(act.Steps, s => s.Kind == UndoStepKind.Created);
             Assert.Equal((1L, 2L, 1L), (step.Tree!.Files, step.Tree.Dirs, step.Tree.Bytes));
+            Assert.Equal(e.T.P("kopie/neu/tief/a.txt"), Assert.Single(act.Steps, s => s.Kind == UndoStepKind.Copied).To);
             Assert.True(UndoPlanner.Check(e.P, act).CanUndo);
 
-            File.WriteAllText(e.T.P("kopie/neu/tief/eigene Arbeit.txt"), "nicht verlieren");
+            File.WriteAllText(e.T.P("kopie/neu/tief/a.txt"), "bearbeitet, länger als vorher");
             UndoCheck c = UndoPlanner.Check(e.P, act);
             Assert.False(c.CanUndo);
-            Assert.Equal(L.T("Seither verändert") + ": " + e.T.P("kopie"), Assert.Single(c.Problems));
+            Assert.Contains(L.T("Seither verändert") + ": " + e.T.P("kopie/neu/tief/a.txt"), c.Problems);
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.Empty(e.Bin.Recycled);
+        }
+
+        /// <summary>
+        /// Stand 5: Kopieren in einen neu angelegten Zielordner, darin liegt seither eine fremde Datei. Die Rücknahme entfernt die Kopien (Papierkorb),
+        /// lässt den Ordner mit der fremden Datei stehen und nennt ihn; die Fremde Datei wird nie angefasst.
+        /// </summary>
+        [Fact]
+        public async Task Undo_CopyIntoNewFolder_ForeignFileAdded_CopiesRemoved_FolderKept()
+        {
+            using var e = new Env();
+            string a = e.T.File("quelle/a.txt", "a"), b = e.T.File("quelle/b.txt", "bb");
+            await Run(new CopyJob(e.P, Req([a, b], e.T.P("kopie/neu/tief")), e.J));
+            UndoAction act = e.Latest;
+            string foreign = e.T.File("kopie/neu/tief/eigene Arbeit.txt", "nicht verlieren");
+            string root = e.T.P("kopie");
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.True(c.CanUndo, string.Join(" | ", c.Problems));
+            Assert.Equal(L.F("Ordner {0} bleibt – darin liegt inzwischen anderes", root), Assert.Single(c.Notes));
+            Job undo = await Run(new UndoJob(e.P, e.J, act));
+
+            Assert.Equal(JobState.DoneWithIssues, undo.State);
+            Assert.Equal("nicht verlieren", File.ReadAllText(foreign));
+            Assert.False(File.Exists(e.T.P("kopie/neu/tief/a.txt")));
+            Assert.False(File.Exists(e.T.P("kopie/neu/tief/b.txt")));
+            Assert.Equal(new[] { e.T.P("kopie/neu/tief/a.txt"), e.T.P("kopie/neu/tief/b.txt") }.Order(StringComparer.Ordinal), e.Bin.Items.Order(StringComparer.Ordinal));
+            Assert.DoesNotContain(root, e.Bin.Items);
+            Assert.True(File.Exists(a) && File.Exists(b));                                   // die Quellen bleiben
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
         }
 
         /// <summary>
@@ -561,14 +596,16 @@ namespace Aitri.Core.Tests
 
             Assert.Equal(JobState.Done, copy.State);
             UndoAction act = e.Latest;
-            UndoStep step = Assert.Single(act.Steps);
-            Assert.Equal((UndoStepKind.Created, root), (step.Kind, step.To));
+            UndoStep step = Assert.Single(act.Steps, s => s.Kind == UndoStepKind.Created);
+            Assert.Equal(root, step.To);
+            Assert.Equal(2, act.Steps.Count(s => s.Kind == UndoStepKind.Copied));
             Assert.True(step.Stamp!.Matches(FileStamp.From(Fs.Stat(root)!)));
             UndoCheck c = UndoPlanner.Check(e.P, act);
             Assert.True(c.CanUndo, string.Join(" | ", c.Problems));
             Job undo = await Run(new UndoJob(e.P, e.J, act));
             Assert.Equal(JobState.Done, undo.State);
-            Assert.Equal(new[] { root }, e.Bin.Items);
+            Assert.Equal(3, e.Bin.Items.Length);                 // die zwei Kopien einzeln, zuletzt der Ordner
+            Assert.Equal(root, e.Bin.Items[^1]);
         }
 
         /// <summary>
