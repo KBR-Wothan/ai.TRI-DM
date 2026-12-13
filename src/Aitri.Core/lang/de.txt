@@ -1881,3 +1881,16 @@
 1928	Gekürzt: nur der Anfang wurde gesendet.
 1929	Gesendet: {0}
 1930	In die Zwischenablage kopiert.
+1931	Höchstens 300 Dateien auf einmal – bitte einen Teil markieren.
+1932	Die KI hat diese Datei mehrfach zugeordnet.
+1933	Mehrere Dateien haben dasselbe Ziel.
+1934	Am Ziel liegt schon eine Datei oder ein Ordner.
+1935	Umbenennen ist nicht erlaubt.
+1936	Die Endung darf sich nicht ändern.
+1937	Dort liegt eine Datei.
+1938	Dort liegt eine Verknüpfung.
+1939	Der Zielordner enthält eine leere Ebene.
+1940	Der Name enthält unsichtbare Steuer- oder Formatzeichen.
+1941	Der Zielordner ist zu lang (höchstens {0} Zeichen).
+1942	Der Zielordner muss innerhalb des Ordners liegen.
+1943	Höchstens {0} Ebenen unter dem Ordner.

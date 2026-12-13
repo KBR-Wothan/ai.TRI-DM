@@ -1533,3 +1533,16 @@
 1928	Shortened: only the beginning was sent.
 1929	Sent: {0}
 1930	Copied to the clipboard.
+1931	At most 300 files at once – please select some of them.
+1932	The AI assigned this file more than once.
+1933	Several files have the same destination.
+1934	A file or folder already exists at the destination.
+1935	Renaming is not allowed.
+1936	The extension must not change.
+1937	There is a file there.
+1938	There is a link there.
+1939	The destination folder contains an empty level.
+1940	The name contains invisible control or format characters.
+1941	The destination folder is too long (at most {0} characters).
+1942	The destination folder must be inside the folder.
+1943	At most {0} levels below the folder.
