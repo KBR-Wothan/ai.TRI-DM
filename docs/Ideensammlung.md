@@ -5,6 +5,7 @@ Rückmeldungen und Vorschläge, die noch keinem Stand zugeordnet sind. Gesammelt
 
 - Abschnitt A: Wünsche aus dem Test von Hand.
 - Abschnitt B: Vorschläge aus einer Durchsicht aller Fenster (noch nicht bestätigt).
+- Abschnitt C: Ideen aus den Konzepten, die der Autor bewusst auf später gelegt hat.
 
 ## A. Aus dem Test von Hand
 
@@ -154,3 +155,17 @@ Bewährt und so lassen:
 - „Abbrechen“ als Standard beim endgültigen Löschen.
 - Befehlspalette mit Tasten und zuletzt benutzten Befehlen.
 - Helles und dunkles Thema.
+
+## C. Für später
+
+### C1. Belegdaten über MCP ändern (zurückgestellt am 2026-12-13)
+
+Im Konzept für Stand 5 hat der Autor für den MCP-Server Ausbaustufe B gewählt: KI-Programme wie Claude Desktop lesen
+Dateien und Belegdaten, ändern dürfen sie nur Dateien, und das nur über einen bestätigten Plan. Ausbaustufe C kommt später:
+
+- **Belegdaten ändern, ebenfalls nur über Plan und Bestätigung:** Beleg als bezahlt markieren, Felder korrigieren, Aufgaben
+  anlegen, erledigen oder mit einer Notiz versehen. Beispiel: „Leg mir eine Aufgabe an: Kfz-Versicherung vergleichen bis 30.11.“
+- **Bestandsauswertung über das KI-Programm:** Claude Desktop liest alte Belege über ai.TRI und schlägt ihre Daten zur
+  Übernahme vor, statt dass ai.TRI selbst eine bezahlte API anfragt. Die Ergebnisse landen in derselben Prüfliste wie bei
+  „Bestand auswerten“ (Stufe D) und werden erst nach Übernahme gespeichert.
+- Es gelten dieselben Regeln wie für Dateien: nur freigegebene Mandanten, alles im Verlauf, jede Änderung rückgängig machbar.
