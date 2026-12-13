@@ -25,6 +25,8 @@ namespace Aitri.Controls
             public FileEntry? Entry;
             public string? Folder;   // Spalte „Ordner“ (Listen-Tabs: ändert sich, wenn der Eintrag nachgeführt wird)
             public bool Marked;
+            public FolderSize? DirSize;   // Größenzelle eines Ordners: ändert sich, wenn sie berechnet wird
+            public bool DirSizePending;
             public int Version = -1;
             public int Frame;
             public IBrush? Fg;
@@ -304,7 +306,7 @@ namespace Aitri.Controls
                 _rows.Add(item, r);
             }
             if (r.Version != _layoutVersion || !ReferenceEquals(r.Entry, item.Entry) || r.Marked != item.Marked
-                || !ReferenceEquals(r.Folder, item.FolderText)) Build(r, item);
+                || !ReferenceEquals(r.Folder, item.FolderText) || !ReferenceEquals(r.DirSize, item.DirSize) || r.DirSizePending != item.DirSizePending) Build(r, item);
             r.Frame = _frame;
             return r;
         }
@@ -314,6 +316,8 @@ namespace Aitri.Controls
             r.Entry = item.Entry;
             r.Folder = item.FolderText;
             r.Marked = item.Marked;
+            r.DirSize = item.DirSize;
+            r.DirSizePending = item.DirSizePending;
             r.Version = _layoutVersion;
             if (r.Cells.Length != _slots.Length)
             {

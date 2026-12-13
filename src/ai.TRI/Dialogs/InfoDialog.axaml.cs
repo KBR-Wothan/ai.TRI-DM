@@ -29,7 +29,7 @@ namespace Aitri.Dialogs
         /// <summary>Die Befehle, deren Tasten „Bedienung“ nennt, in dieser Reihenfolge.</summary>
         static readonly string[] KeyCommands =
         {
-            "app.palette", "cmdline.focus", "nav.quickJump", "panel.switch", "sel.toggle", "view.file", "edit.file", "file.copy",
+            "app.palette", "cmdline.focus", "nav.quickJump", "panel.switch", "sel.toggleSize", "view.file", "edit.file", "file.copy",
             "file.move", "file.mkdir", "file.rename", "file.delete", "undo.last", "app.settings", "app.quit",
         };
 

@@ -215,6 +215,8 @@ namespace Aitri.Core.Tests
                 "view.sortCreated", "view.sortFolder",   // Stand 4: Sortieren nach Erstellt und nach Ordner (nur Listen)
                 "view.flat",   // Stand 4: zeigt die Dateien eines Ordners als Liste (bzw. zurück), liest nur, ändert keine Datei
                 "sel.toggle", "sel.pattern", "sel.unpattern", "sel.invert", "sel.all", "sel.none",
+                "sel.toggleSize",   // Stand 5: markiert wie sel.toggle und berechnet die Größe eines Ordners (liest nur)
+                "dir.sizesAll",     // Stand 5: berechnet alle Ordnergrößen der Ansicht (liest nur, Esc bricht ab)
                 "app.queue",
             }.Concat(Enumerable.Range(1, 9).Select(n => "nav.favorite" + n)).Order(StringComparer.Ordinal).ToArray();
             Assert.Equal(expected, direct);
