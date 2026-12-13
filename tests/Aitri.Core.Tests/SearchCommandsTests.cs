@@ -378,6 +378,58 @@ namespace Aitri.Core.Tests
             Assert.Equal("In diesem Fenster gibt es keinen Suchindex.", SearchForm.IndexWhyNot(null));
         }
 
+        /// <summary>
+        /// F19: „Suchorte verwalten“ (Palette, ohne Taste) öffnet die Einstellungen in der Gruppe „Suche“ – auch in einem Fenster, das den Index
+        /// nicht pflegt (dort ist das Ändern gesperrt und nennt den Grund).
+        /// </summary>
+        [Fact]
+        public async Task SearchLocations_Command_OpensGroup()
+        {
+            await using Env e = await Setup();
+            CommandDef d = Assert.Single(e.R.All, x => x.Id == "search.locations");
+            Assert.Equal("Suchorte verwalten", d.Name);
+            Assert.True(d.InPalette);
+            Assert.Contains("suchorte", d.Keywords);
+            Assert.Contains("ausschlüsse", d.Keywords);
+            Assert.Empty(KeyMap.FromTemplate(KeyMapTemplates.Commander).For("search.locations"));
+            Assert.Empty(KeyMap.FromTemplate(KeyMapTemplates.Mac).For("search.locations"));
+
+            Assert.True(await e.R.ExecuteAsync("search.locations", e.C));
+            e.S.IndexControl = new Control { Ready = true, IsWriter = false };
+            Assert.True(await e.R.ExecuteAsync("search.locations", e.C));
+            Assert.Equal(new string?[] { "search", "search" }, e.Ui.SettingsGroups);
+            Assert.Equal("search", SearchCommands.SettingsGroup);
+        }
+
+        /// <summary>
+        /// Einmaliger Hinweis beim Start: Archivwurzeln der Belegeingang-Jobs, die noch kein Suchort sind – je Ordner einmal, ohne leere oder
+        /// relative; eine Wurzel in einem Suchort zählt als durchsuchbar, eine in seinen Ausschlüssen wird nicht angeboten (kein Suchort im
+        /// Ausschluss). Nur Speicher.
+        /// </summary>
+        [Fact]
+        public void SearchForm_UnsearchedArchives()
+        {
+            var s = new SearchSettings
+            {
+                Locations = [new SearchLocation { Path = @"D:\Archiv" }, new SearchLocation { Path = @"E:\Belege", Excluded = [@"E:\Belege\Alt"] }],
+            };
+            JobDefinition[] jobs =
+            [
+                new InboxJob { Name = "Im Suchort", ArchiveRoot = @"D:\Archiv\2026" },
+                new InboxJob { Name = "Neu", ArchiveRoot = @"F:\Belegarchiv" },
+                new InboxJob { Name = "Doppelt", ArchiveRoot = @"f:\belegarchiv\" },
+                new InboxJob { Name = "Leer", ArchiveRoot = "  " },
+                new InboxJob { Name = "Relativ", ArchiveRoot = "Archiv" },
+                new InboxJob { Name = "Ausgeschlossen", ArchiveRoot = @"E:\Belege\Alt\2025" },
+                new InboxJob { Name = "Zweiter", ArchiveRoot = @"G:\Ablage" },
+            ];
+            StringComparer cmp = StringComparer.OrdinalIgnoreCase;
+            Assert.Equal(new[] { @"F:\Belegarchiv", @"G:\Ablage" }, SearchForm.UnsearchedArchives(s, jobs, cmp));
+            Assert.Equal(new[] { @"D:\Archiv\2026", @"F:\Belegarchiv", @"E:\Belege\Alt\2025", @"G:\Ablage" },
+                SearchForm.UnsearchedArchives(null, jobs, cmp));
+            Assert.Empty(SearchForm.UnsearchedArchives(s, [], cmp));
+        }
+
         sealed class Control : IIndexControl
         {
             public IndexPlace? Place => null;

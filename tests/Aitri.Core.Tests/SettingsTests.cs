@@ -222,6 +222,7 @@ namespace Aitri.Core.Tests
             Assert.Empty(fresh.Search.Locations);
             Assert.True(fresh.Search.SkipHidden);
             Assert.False(fresh.Search.ArchiveHintShown);
+            Assert.True(fresh.Search.UseEverything);
             Assert.Equal("", new SearchLocation().Path);
             Assert.Empty(new SearchLocation().Excluded);
 
@@ -232,6 +233,7 @@ namespace Aitri.Core.Tests
             s.Search.Locations.Add(new SearchLocation { Path = @"E:\Rechnungen" });
             s.Search.SkipHidden = false;
             s.Search.ArchiveHintShown = true;
+            s.Search.UseEverything = false;
             store.Save(SettingsStore.SettingsFile, s);
 
             AppSettings back = store.Load<AppSettings>(SettingsStore.SettingsFile);
@@ -242,12 +244,14 @@ namespace Aitri.Core.Tests
             Assert.Empty(back.Search.Locations[1].Excluded);
             Assert.False(back.Search.SkipHidden);
             Assert.True(back.Search.ArchiveHintShown);
+            Assert.False(back.Search.UseEverything);
 
             File.WriteAllText(Path.Combine(dir, SettingsStore.SettingsFile), "{ \"FontSize\": 15 }");   // Fassung vor Stand 4
             AppSettings old = new SettingsStore(Place(dir)).Load<AppSettings>(SettingsStore.SettingsFile);
             Assert.Empty(old.Search.Locations);
             Assert.True(old.Search.SkipHidden);
             Assert.False(old.Search.ArchiveHintShown);
+            Assert.True(old.Search.UseEverything);
         }
 
         /// <summary>F9: die Kopie zum Speichern im Hintergrund teilt keine Liste der Suche (auch nicht die Ausschlüsse eines Suchorts).</summary>

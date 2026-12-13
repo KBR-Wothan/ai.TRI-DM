@@ -1,0 +1,79 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.SearchSettingsWindow"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,16" Width="640"
+           AutomationProperties.Name="{l:Tr 'Suche'}">
+  <d:Overlay.Styles>
+    <Style Selector="Label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Einstellungsgruppe „Suche“ (Befehl search.locations, Knopf in den Einstellungen): Suchorte mit Zustand, Ausschlüsse des gewählten
+       Suchorts, Schalter, Ort und Größe des Index, Löschen. Im Leser-Fenster ist Ändern gesperrt (Grund oben). Jede Änderung wirkt sofort. -->
+  <Border Classes="overlay" Padding="14,12">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock FontWeight="SemiBold" Margin="0,0,0,8" Text="{l:Tr 'Suche'}" />
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="4" Margin="0,0,12,0">
+          <TextBlock x:Name="LockHint" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+
+          <Label x:Name="LocationsLabel" Content="{l:Tr 'Such_orte'}" />
+          <ListBox x:Name="LocationsList" MaxHeight="160" AutomationProperties.Name="{l:Tr 'Suchorte'}" />
+          <TextBlock x:Name="NoLocations" Classes="muted" TextWrapping="Wrap"
+                     Text="{l:Tr 'Noch kein Suchort – ohne Suchort wird ohne Index gesucht.'}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <TextBox x:Name="LocationBox" PlaceholderText="{l:Tr 'Ordner (Pfad) – leer: Ordner wählen'}"
+                     AutomationProperties.Name="{l:Tr 'Neuer Suchort (Pfad)'}" />
+            <Button x:Name="AddLocationButton" Grid.Column="1" Content="{l:Tr 'Suchort _hinzufügen …'}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="RemoveLocationButton" Content="{l:Tr 'Suchort _entfernen'}" />
+            <Button x:Name="DeleteLocationIndexButton" Content="{l:Tr 'Index dieses Suchorts _löschen'}" />
+          </StackPanel>
+
+          <StackPanel x:Name="ExcludedSection" Spacing="4" Margin="0,8,0,0">
+            <Label x:Name="ExcludedLabel" Content="{l:Tr 'A_usschlüsse'}" />
+            <ListBox x:Name="ExcludedList" MaxHeight="120" AutomationProperties.Name="{l:Tr 'Ausschlüsse'}" />
+            <TextBlock x:Name="ExcludedHeader" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+              <TextBox x:Name="ExcludeBox" PlaceholderText="{l:Tr 'Ordner im Suchort (Pfad) – leer: Ordner wählen'}"
+                       AutomationProperties.Name="{l:Tr 'Neuer Ausschluss (Pfad)'}" />
+              <Button x:Name="AddExcludeButton" Grid.Column="1" Content="{l:Tr 'Ausschluss hin_zufügen …'}" />
+              <Button x:Name="RemoveExcludeButton" Grid.Column="2" Content="{l:Tr 'Ausschluss en_tfernen'}" />
+            </Grid>
+          </StackPanel>
+
+          <CheckBox x:Name="SkipHiddenBox" Margin="0,8,0,0" Content="{l:Tr '_Versteckte und Systemordner überspringen'}" />
+          <CheckBox x:Name="UseEverythingBox" Content="{l:Tr 'Everything für die _Namenssuche verwenden'}" />
+          <TextBlock x:Name="UseEverythingHelp" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0"
+                     Text="{l:Tr 'Läuft Everything, beantwortet es reine Namenssuchen ohne Index sofort. Dabei gelten Everythings eigene Ausschlüsse – was Everything nicht erfasst, fehlt im Ergebnis. Aus: die Ordner werden selbst durchsucht (langsamer).'}" />
+
+          <Grid ColumnDefinitions="160,*" Margin="0,8,0,0">
+            <TextBlock Classes="muted" Text="{l:Tr 'Ort des Index'}" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <SelectableTextBlock x:Name="IndexPlacePath" TextWrapping="Wrap" />
+              <TextBlock x:Name="IndexPlaceNote" Classes="muted" TextWrapping="Wrap" IsVisible="False"
+                         Text="{l:Tr 'Einstellungsordner liegt auf einem Netz- oder Wechsellaufwerk – der Index liegt deshalb im lokalen Programmdatenordner.'}" />
+              <TextBlock x:Name="IndexSize" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="DeleteIndexButton" Content="{l:Tr '_Gesamten Index löschen'}" />
+            <Button x:Name="ClearRecentButton" Content="{l:Tr 'Zuletzt benutzte _Suchen löschen'}" />
+          </StackPanel>
+          <TextBlock x:Name="SearchHint" Classes="muted" TextWrapping="Wrap" IsVisible="False" />
+        </StackPanel>
+      </ScrollViewer>
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                   Text="{l:Tr 'Änderungen wirken sofort und werden gleich gespeichert. Entf: Eintrag der Liste entfernen · Esc: schließen'}" />
+        <Button x:Name="CloseButton" Classes="accent" Grid.Column="1" MinWidth="96" IsDefault="True" VerticalAlignment="Bottom"
+                Content="{l:Tr 'S_chließen'}" />
+      </Grid>
+    </Grid>
+  </Border>
+</d:Overlay>

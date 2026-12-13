@@ -33,7 +33,11 @@ namespace Aitri
         /// <summary>Setzt den Fokus in die Befehlszeile und fügt, falls angegeben, Text an der Einfügemarke ein.</summary>
         Task FocusCommandLineAsync(string? insert);
 
-        Task ShowSettingsAsync();
+        /// <summary>
+        /// Einstellungsfenster; mit <paramref name="group"/> (z. B. <see cref="SearchCommands.SettingsGroup"/>) steht es an dieser Gruppe, der
+        /// Fokus auf ihrer ersten Option (F19).
+        /// </summary>
+        Task ShowSettingsAsync(string? group = null);
         Task ShowKeyMapAsync();
         Task ShowQueueAsync();
         Task ShowColumnsAsync();

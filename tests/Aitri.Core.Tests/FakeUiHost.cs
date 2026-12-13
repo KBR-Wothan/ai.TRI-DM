@@ -42,7 +42,9 @@ namespace Aitri.Core.Tests
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
         public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) { CommandLineInserts.Add(insert); return Done(nameof(FocusCommandLineAsync)); }
-        public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        /// <summary>Die Gruppe jedes Aufrufs von <see cref="ShowSettingsAsync"/> (null = ohne).</summary>
+        public List<string?> SettingsGroups { get; } = new();
+        public Task ShowSettingsAsync(string? group = null) { SettingsGroups.Add(group); return Done(nameof(ShowSettingsAsync)); }
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));

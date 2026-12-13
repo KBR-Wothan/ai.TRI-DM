@@ -20,8 +20,15 @@ namespace Aitri
     {
         const string SearchCat = "Suche";
 
+        /// <summary>Kennung der Einstellungsgruppe „Suche“ (<see cref="IUiHost.ShowSettingsAsync"/>).</summary>
+        public const string SettingsGroup = @"search";
+
         public static void Register(CommandRegistry r)
         {
+            // F19: Palette, keine Taste; auch im Leser-Fenster (dort zeigt die Gruppe, warum Ändern gesperrt ist)
+            r.Add(new CommandDef(@"search.locations", "Suchorte verwalten", SearchCat,
+                    Keywords: "suchorte suche index orte ordner ausschlüsse verwalten hinzufügen entfernen löschen größe everything"),
+                _ => true, c => c.Ui.ShowSettingsAsync(SettingsGroup));
             r.Add(new CommandDef(@"search.open", "Suchen", SearchCat, Keywords: "suche finden inhalt volltext text dateien"),
                 c => c.Services.Search != null, OpenAsync,
                 c => c.Services.Search == null ? L.T("In diesem Fenster gibt es keine Suche.") : null);

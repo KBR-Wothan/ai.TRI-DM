@@ -1815,3 +1815,70 @@
 2210	_I understand
 2211	_Sync
 2212	Action
+2213	Applies now – the search locations are being reconciled in the background.
+2214	only in the index – not in the settings any more
+2215	being determined …
+2216	Size: being calculated …
+2217	Size: {0}
+2218	Size: unknown
+2220	Determining state …
+2221	not in the index yet
+2222	not reachable
+2223	complete
+2224	{0} of {1}
+2226	Please enter a full path, with drive or server.
+2227	“{0}” is already a search location.
+2228	“{0}” is now a search location – the first build runs in the background.
+2229	Remove search location “{0}”? The index of this search location will be deleted. This deletes its entries and the recognized texts only it uses; the files themselves stay untouched.
+2230	“{0}” is no longer a search location; its index is being deleted.
+2231	Delete the index of “{0}”? This deletes its entries and the recognized texts only it uses; it is rebuilt afterwards.
+2232	Delete the index of “{0}”? It is no longer in the settings; this deletes its entries and the recognized texts only it uses.
+2233	Delete
+2234	The index of “{0}” is being deleted and rebuilt.
+2235	The index of “{0}” is being deleted.
+2236	Delete the whole index? It is in {0}. This deletes all entries and all recognized texts; the files themselves stay untouched.
+2237	Rebuild now? No: the search locations are only read again by folders and names, reading document texts stays paused until you resume it (“Pause or resume index”). If you want no index at all, remove the search locations.
+2238	Rebuild
+2239	No
+2240	The index is being deleted and rebuilt.
+2241	The index is being deleted; reading document texts is paused.
+2242	An exclusion must be a folder inside “{0}”.
+2243	“{0}” is already excluded.
+2244	Exclusions of “{0}” apply now – reconciling runs in the background, entries in the exclusion are removed from the index.
+2245	Exclusions of “{0}” apply now – reconciling runs in the background.
+2246	The recent searches have been cleared.
+2247	Choose folder
+2248	The index could not be adjusted: {0}
+2249	The index has been deleted and is being rebuilt.
+2250	The index has been deleted; reading document texts is paused.
+2251	The index of “{0}” has been deleted.
+2252	The index could not be deleted: {0}
+2253	Your document archives ({0}) are not searchable yet. Add them as search locations?
+2254	Add
+2255	The index for {0} is being built in the background.
+2256	Manage search locations
+2257	search locations search index places folders exclusions manage add remove delete size everything
+2258	Search locations
+2259	No search location yet – without one, searching runs without an index.
+2261	New search location (path)
+2267	New exclusion (path)
+2273	If Everything is running, it answers plain name searches without an index instantly. Everything's own exclusions apply – what Everything does not cover is missing from the result. Off: the folders are searched directly (slower).
+2274	Index location
+2275	The settings folder is on a network or removable drive – so the index is in the local application data folder.
+2278	Folders in “{0}” that are not searched.
+2279	Search _locations
+2280	Folder (path) – empty: choose folder
+2281	_Add search location …
+2282	_Remove search location
+2283	_Delete index of this location
+2284	Excl_usions
+2285	Folder inside the search location (path) – empty: choose folder
+2286	Add e_xclusion …
+2287	Remo_ve exclusion
+2288	Skip _hidden and system folders
+2289	Use Everything for _name search
+2290	Delete the _whole index
+2291	Clear recent _searches
+2292	Changes apply immediately and are saved right away. Del: remove list entry · Esc: close
+2293	Manage search locations and inde_x …
+2294	Search locations and their exclusions, Everything for name search, index location and size, delete index, clear recent searches
