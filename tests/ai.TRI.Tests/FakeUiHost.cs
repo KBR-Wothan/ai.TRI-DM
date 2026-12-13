@@ -23,7 +23,7 @@ namespace Aitri.Tests
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
         public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
-        public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        public Task ShowSettingsAsync(string? group = null) => Done(nameof(ShowSettingsAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));

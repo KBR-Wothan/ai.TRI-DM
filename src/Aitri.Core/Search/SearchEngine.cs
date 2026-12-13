@@ -576,7 +576,8 @@ namespace Aitri
 
             async Task WalkAsync(string dir, IReadOnlyList<string> excluded, string scope)
             {
-                if (_e._everything is { } ev && EverythingPatterns() is { Count: > 0 } patterns && EverythingRunning(ev)
+                // S4-R28 (2): nur, wenn der Nutzer Everything für die Namenssuche zulässt
+                if (_settings.UseEverything && _e._everything is { } ev && EverythingPatterns() is { Count: > 0 } patterns && EverythingRunning(ev)
                     && await WatchedAsync(dir, scope, (docs, tick, token) => FromEverything(ev, patterns, dir, excluded, scope, docs, tick, token))
                         .ConfigureAwait(false))
                     return;

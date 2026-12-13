@@ -30,6 +30,11 @@ namespace Aitri
         public bool SkipHidden = true;
         /// <summary>Der Hinweis „Archivordner als Suchort?“ wurde schon gezeigt (er kommt nur einmal).</summary>
         public bool ArchiveHintShown;
+        /// <summary>
+        /// S4-R28 (2): Namenssuchen ohne Index darf Everything beantworten, wenn es läuft (dann gelten dessen eigene Ausschlüsse); aus: Everything
+        /// wird nie gefragt, die Orte werden selbst durchlaufen. Vorgabe an.
+        /// </summary>
+        public bool UseEverything = true;
 
         /// <summary>Unabhängige Kopie samt der Suchorte und ihrer Ausschlüsse.</summary>
         public SearchSettings Clone()

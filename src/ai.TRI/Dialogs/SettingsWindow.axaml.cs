@@ -63,6 +63,7 @@ namespace Aitri.Dialogs
         Func<Task<IReadOnlyList<string>>>? _autostartHints;
         Func<string, Task> _runCommand = _ => Task.CompletedTask;
         bool _portable;
+        string? _initialGroup;   // F19: an dieser Gruppe öffnen
         bool _updating;      // Felder werden vom Programm gefüllt: deren Änderung nicht als Eingabe werten
 
         public SettingsWindow()
@@ -144,14 +145,17 @@ namespace Aitri.Dialogs
         /// <param name="changed">Nach jeder Änderung (UI-Thread): anwenden und speichern.</param>
         /// <param name="pickProgram">Dateiauswahl für ein Programm (Knopf „…“); liefert den Pfad oder null. Ohne: nur eintippen.</param>
         /// <param name="ki">Die KI-Einstellungen (Gruppe „KI“); ohne: keine solche Gruppe.</param>
+        /// <param name="search">Gruppe „Suche“ zeigen (Knopf zu <see cref="SearchSettingsWindow"/>); ohne: keine solche Gruppe.</param>
+        /// <param name="group">Öffnen an dieser Gruppe (Fokus auf ihrer ersten Option); null: im Suchfeld.</param>
         /// <param name="autostartHints">
         /// Hinweise beim Einschalten von „Infobereich beim Anmelden starten“ (ermittelt im Hintergrund: exe auf Netzlaufwerk oder
         /// Wechseldatenträger, kein Job mit Zeitplan); ohne: keine Hinweise.
         /// </param>
         public SettingsWindow(AppSettings settings, SettingsPlace place, IReadOnlyList<string> fonts, Action<SettingsEffect> changed,
             Func<Task<string?>>? pickProgram = null, IKiSettingsHost? ki = null, Func<Task<IReadOnlyList<string>>>? autostartHints = null,
-            Func<string, Task>? runCommand = null) : this()
+            Func<string, Task>? runCommand = null, bool search = false, string? group = null) : this()
         {
+            _initialGroup = group;
             if (runCommand != null) _runCommand = runCommand;
             _s = settings;
             _changed = changed;
@@ -179,6 +183,7 @@ namespace Aitri.Dialogs
             }
             finally { _updating = false; }
             if (ki != null) InitKi(ki);
+            if (search) InitSearch();
             ShowChoices();
         }
 
@@ -196,7 +201,20 @@ namespace Aitri.Dialogs
         internal IReadOnlyList<ToolRuleRow> ViewerRows => _viewerRows;
         internal IReadOnlyList<ToolRuleRow> EditorRows => _editorRows;
 
-        public override void FocusInitial() => SearchBox.Focus(NavigationMethod.Tab);
+        /// <summary>
+        /// Fokus ins Suchfeld; mit einer Gruppe (F19, z. B. „Suchorte verwalten“) auf deren erste Option, die Gruppe wird sichtbar gerollt.
+        /// </summary>
+        public override void FocusInitial()
+        {
+            if (_initialGroup != null && _groups.TryGetValue(_initialGroup, out StackPanel? g) && g.IsVisible
+                && _options.FirstOrDefault(o => o.Group == g && o.Row.IsVisible && o.Input is { IsEffectivelyEnabled: true }) is { Input: { } input })
+            {
+                g.BringIntoView();
+                FocusSoon(input);
+                return;
+            }
+            SearchBox.Focus(NavigationMethod.Tab);
+        }
 
         /// <summary>Namen der installierten Schriftarten, sortiert (leer, wenn die Plattform keine nennt).</summary>
         public static IReadOnlyList<string> InstalledFonts()

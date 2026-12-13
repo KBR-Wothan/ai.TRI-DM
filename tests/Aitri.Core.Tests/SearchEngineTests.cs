@@ -866,6 +866,23 @@ namespace Aitri.Core.Tests
             Assert.Empty(gaps.Problems);
         }
 
+        /// <summary>S4-R28 (2): „Everything für die Namenssuche verwenden“ aus – Everything wird nie gefragt, der Ort wird selbst durchlaufen.</summary>
+        [Fact]
+        public async Task Engine_Everything_SettingOff_NeverAsked()
+        {
+            string a = FsPath.Combine(Lokal, "a.pdf"), b = FsPath.Combine(Lokal, "b.pdf");
+            File(Lokal, F("a.pdf"));
+            File(Lokal, F("b.pdf"));
+            SyncFs();
+            _settings.UseEverything = false;
+            var everything = new FakeEverything(true, a);                               // kennte b nicht
+            (Hits hits, SearchGaps gaps) = await Run(Engine(Index(), everything), Q("", "*.pdf", folders: [Lokal]));
+            Assert.Equal(new[] { a, b }, hits.Paths);
+            Assert.Empty(everything.Patterns);
+            Assert.False(gaps.UsedEverything);
+            Assert.Empty(gaps.EverythingMismatch);
+        }
+
         /// <summary>I3: kennt Everything den Ordner nicht (z. B. Netzlaufwerk), wird durchlaufen – eine leere Antwort wäre still falsch.</summary>
         [Fact]
         public async Task Engine_Everything_FolderNotCovered_Walked()
