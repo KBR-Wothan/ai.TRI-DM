@@ -92,6 +92,9 @@ namespace Aitri
             readonly List<CompareFile>[] _only = [[], []];
             readonly bool[] _ended = new bool[2];
             readonly int[] _hung = new int[2];
+            // Hänger beim Lesen einzelner Dateien hintereinander, je Seite; ab StallsUntilHung gilt die Seite als nicht erreichbar
+            readonly int[] _hashStalls = new int[2];
+            const int StallsUntilHung = 3;
             readonly string?[] _current = new string?[2];
             readonly List<CompareRow> _rows = [];
             int _entries;
@@ -188,12 +191,12 @@ namespace Aitri
             async Task WatchSideAsync(int s, ChannelWriter<Ev> events)
             {
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
-                long progressTicks = 0;
-                Task<bool> work = OwnThread.Run(() => Walk(s, events, () => Interlocked.Increment(ref progressTicks), cts.Token), @"aitri-compare-walk");
+                var beat = new Beat(clock);
+                Task<bool> work = OwnThread.Run(() => Walk(s, events, beat.Tick, cts.Token), @"aitri-compare-walk");
                 bool done;
                 try
                 {
-                    done = await WatchAsync(work, () => Interlocked.Read(ref progressTicks), cts).ConfigureAwait(false);
+                    done = await WatchAsync(work, beat, cts).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -223,31 +226,39 @@ namespace Aitri
             }
 
             /// <summary>
-            /// Wartet auf <paramref name="work"/>; kommt sie <see cref="SideTimeout"/> lang nicht weiter (kein Fortschritt), wird sie aufgegeben:
-            /// false. Abbruch über ct wirft.
+            /// Wartet auf <paramref name="work"/>; kommt sie <see cref="SideTimeout"/> lang nicht weiter, gerechnet ab dem letzten Fortschritt
+            /// (I2: genau 10 s, nicht 10 bis 20), wird sie aufgegeben: false. Abbruch über ct wirft.
             /// </summary>
-            async Task<bool> WatchAsync(Task work, Func<long> progressNow, CancellationTokenSource workCts)
+            async Task<bool> WatchAsync(Task work, Beat beat, CancellationTokenSource workCts)
             {
-                long seen = progressNow();
                 while (true)
                 {
-                    Task first;
-                    using (var timer = CancellationTokenSource.CreateLinkedTokenSource(Token))
-                    {
-                        first = await Task.WhenAny(work, clock.Delay(SideTimeout, timer.Token)).ConfigureAwait(false);
-                        timer.Cancel();
-                    }
-                    if (first == work) return true;
-                    Token.ThrowIfCancellationRequested();
-                    long now = progressNow();
-                    if (now == seen)
+                    TimeSpan wait = beat.Last + SideTimeout - clock.UtcNow;
+                    if (wait <= TimeSpan.Zero)
                     {
                         workCts.Cancel();   // aufgeben; was der Thread noch tut, zählt nicht mehr
                         OwnThread.Observe(work);
                         return false;
                     }
-                    seen = now;
+                    Task first;
+                    using (var timer = CancellationTokenSource.CreateLinkedTokenSource(Token))
+                    {
+                        first = await Task.WhenAny(work, clock.Delay(wait, timer.Token)).ConfigureAwait(false);
+                        timer.Cancel();
+                    }
+                    if (first == work) return true;
+                    Token.ThrowIfCancellationRequested();
                 }
+            }
+
+            /// <summary>Wann eine Arbeit zuletzt vorankam (Zeit der Uhr des Wächters); <see cref="Tick"/> ruft die Arbeit auf ihrem Thread.</summary>
+            sealed class Beat(IClock clock)
+            {
+                long _last = clock.UtcNow.Ticks;
+
+                public void Tick() => Volatile.Write(ref _last, clock.UtcNow.Ticks);
+
+                public DateTime Last => new(Volatile.Read(ref _last), DateTimeKind.Utc);
             }
 
             /// <summary>Durchläuft eine Seite in die Tiefe; je Ordner ein Ereignis (mit Lesefehler, wenn einer auftrat). Links werden nicht betreten.</summary>
@@ -410,12 +421,12 @@ namespace Aitri
             {
                 if (Volatile.Read(ref _hung[s]) != 0) return (null, HungNote(s));
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
-                long ticks = 0;
-                Task<string> work = OwnThread.Run(() => Sha256(s, rel, () => Interlocked.Increment(ref ticks), cts.Token), @"aitri-compare-hash");
+                var beat = new Beat(clock);
+                Task<string> work = OwnThread.Run(() => Sha256(s, rel, beat.Tick, cts.Token), @"aitri-compare-hash");
                 bool done;
                 try
                 {
-                    done = await WatchAsync(work, () => Interlocked.Read(ref ticks), cts).ConfigureAwait(false);
+                    done = await WatchAsync(work, beat, cts).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -425,10 +436,17 @@ namespace Aitri
                 }
                 if (!done)
                 {
-                    Volatile.Write(ref _hung[s], 1);
-                    Trace.TraceInformation(@"FolderCompare: Lesen hängt, Seite aufgegeben: " + Full(s, rel));
-                    return (null, HungNote(s));
+                    // eine einzelne langsame Datei (Cloud-Platzhalter, der erst lädt) ist nur selbst unlesbar; erst mehrere Hänger hintereinander
+                    // heißen: die Seite antwortet nicht mehr (sonst wartete jede weitere Datei 10 s)
+                    if (Interlocked.Increment(ref _hashStalls[s]) >= StallsUntilHung)
+                    {
+                        Volatile.Write(ref _hung[s], 1);
+                        Trace.TraceInformation(@"FolderCompare: Lesen hängt wiederholt, Seite aufgegeben: " + Full(s, rel));
+                    }
+                    else Trace.TraceInformation(@"FolderCompare: Lesen hängt, Datei übersprungen: " + Full(s, rel));
+                    return (null, StalledNote(s));
                 }
+                Interlocked.Exchange(ref _hashStalls[s], 0);
                 cts.Dispose();
                 try
                 {
@@ -506,7 +524,7 @@ namespace Aitri
                     MovedDetector.Pair(left, right);
                     moves = FolderMoveDetector.Run(left, right,
                         _pairedFiles[Lx].Concat(_only[Lx].Where(f => f.Unreadable != null).Select(f => f.Rel)),
-                        _pairedFiles[Rx].Concat(_only[Rx].Select(f => f.Rel)), _cmp);
+                        _pairedFiles[Rx].Concat(_only[Rx].Select(f => f.Rel)), new HashSet<string>(_dirEntry[Rx].Keys, _cmp), _cmp);
                 }
                 Token.ThrowIfCancellationRequested();
                 return await BuildRowsAsync(moves).ConfigureAwait(false);
@@ -552,7 +570,16 @@ namespace Aitri
                         }
                         else onlyFiles[s].Add(f);
                     }
-                for (int s = 0; s < 2; s++) Collapse(s, onlyFiles[s], byLeft, byRight, Add, OwnerOf);
+                // Ist eine Seite nicht ganz gelesen (Ordner oder Datei unlesbar, Hänger, Link, Namenskonflikt), tragen die „nur“-Zeilen der
+                // anderen Seite einen Hinweis: die Datei kann im ungelesenen Teil an anderer Stelle liegen.
+                bool[] incomplete = new bool[2];
+                for (int s = 0; s < 2; s++)
+                {
+                    bool Touches(CompareRow r) => r.State == CompareState.Unreadable && (s == Lx ? r.Left : r.Right) != null;
+                    incomplete[s] = Volatile.Read(ref _hung[s]) != 0 || _rows.Any(Touches) || kids.Values.Any(k => k.Any(Touches))
+                        || _only[s].Any(f => f.Unreadable != null);
+                }
+                for (int s = 0; s < 2; s++) Collapse(s, onlyFiles[s], byLeft, byRight, Add, OwnerOf, incomplete[1 - s] ? IncompleteNote(1 - s) : null);
 
                 // die Ordnerzeilen, verschachtelt
                 CompareRow MoveRow(FolderMove m)
@@ -573,11 +600,11 @@ namespace Aitri
             /// wirklich leerer schon.
             /// </summary>
             void Collapse(int s, List<CompareFile> files, Dictionary<string, FolderMove> byLeft, Dictionary<string, FolderMove> byRight,
-                Action<CompareRow, FolderMove?> add, Func<int, string, FolderMove?> ownerOf)
+                Action<CompareRow, FolderMove?> add, Func<int, string, FolderMove?> ownerOf, string? otherIncomplete)
             {
                 CompareState state = s == Lx ? CompareState.LeftOnly : CompareState.RightOnly;
                 CompareRow FileRow(CompareFile f) => new(state, s == Lx ? f.Rel : null, s == Rx ? f.Rel : null, s == Lx ? f.Entry : null,
-                    s == Rx ? f.Entry : null, false, f.DuplicateOf == null ? null : L.F("Duplikat von {0}", f.DuplicateOf.Rel), []);
+                    s == Rx ? f.Entry : null, false, Join(f.DuplicateOf == null ? null : L.F("Duplikat von {0}", f.DuplicateOf.Rel), otherIncomplete), []);
 
                 // was die andere Seite an Ordnern hat – links in den umgeschriebenen Pfaden
                 var otherDirs = new HashSet<string>(_cmp);
@@ -612,8 +639,8 @@ namespace Aitri
                     string? note = entry.IsLink ? LinkNote()
                         : _listed[s].TryGetValue(d, out Listing? listing) ? (listing.Error == null ? null : ReadNote(s, listing.Error.Message))
                         : o.Recursive ? NotReadNote() : null;
-                    var row = new CompareRow(state, s == Lx ? d : null, s == Rx ? d : null, s == Lx ? entry : null, s == Rx ? entry : null, true, note,
-                        Sorted(children));
+                    var row = new CompareRow(state, s == Lx ? d : null, s == Rx ? d : null, s == Lx ? entry : null, s == Rx ? entry : null, true,
+                        Join(note, otherIncomplete), Sorted(children));
                     string parent = RelPath.Parent(d);
                     if (content.TryGetValue(parent, out List<CompareRow>? up)) up.Add(row);
                     else add(row, ownerOf(s, d));
@@ -642,6 +669,20 @@ namespace Aitri
                 => s == Lx
                     ? L.F("Links nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig", (int)SideTimeout.TotalSeconds)
                     : L.F("Rechts nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig", (int)SideTimeout.TotalSeconds);
+
+            static string StalledNote(int s)
+                => s == Lx
+                    ? L.F("Links: keine Antwort beim Lesen seit {0} s", (int)SideTimeout.TotalSeconds)
+                    : L.F("Rechts: keine Antwort beim Lesen seit {0} s", (int)SideTimeout.TotalSeconds);
+
+            /// <summary>Für „nur links/rechts“: die andere Seite ist nicht ganz gelesen, die Datei kann dort im ungelesenen Teil liegen.</summary>
+            static string IncompleteNote(int other)
+                => other == Rx
+                    ? L.T("Die rechte Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen")
+                    : L.T("Die linke Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen");
+
+            /// <summary>Zwei Hinweise in einer Zeile (einer kann fehlen).</summary>
+            static string? Join(string? a, string? b) => a == null ? b : b == null ? a : a + @"; " + b;
 
             static string LinkNote() => L.T("Verknüpfung (Link oder Junction) – Inhalt nicht verglichen");
 

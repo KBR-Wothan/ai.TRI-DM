@@ -62,6 +62,25 @@ namespace Aitri.Core.Tests
             Assert.Equal(2, All(rows).Count(r => r.State == CompareState.RightOnly && !r.IsFolder));
         }
 
+        /// <summary>
+        /// Fix-Runde 1: besteht A rechts weiter (hier mit einer Datei), ist A nicht „umbenannt in B“ – keine Ordnerzeile, die Dateien stehen
+        /// einzeln als verschoben da.
+        /// </summary>
+        [Fact]
+        public async Task FolderMoved_SourceStillOnRight_NoFolderRow()
+        {
+            MemSide left = Ls(), right = Rs();
+            for (int i = 0; i < 10; i++)
+            {
+                left.File(P("Projekt", F(i)), C(i));
+                right.File(P(i < 9 ? "Projekt-2024" : "Projekt", F(i)), C(i));
+            }
+            var rows = await Run(left, right);
+            Assert.DoesNotContain(All(rows), r => r.State == CompareState.FolderMoved);
+            Assert.Equal(9, All(rows).Count(r => r.State == CompareState.Moved));
+            Assert.Contains(rows, r => r.State == CompareState.Equal && r.Left == P("Projekt", F(9)));
+        }
+
         [Fact]
         public async Task FolderMoved_OneFile_NotFolder()
         {

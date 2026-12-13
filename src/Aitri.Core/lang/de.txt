@@ -2046,3 +2046,7 @@
 2095	Das Suchergebnis hat keine Scans, bei denen kein Text erkannt wurde.
 2096	Scan, Text erkannt – keiner gefunden
 2098	Er_neut erkennen
+2099	Links: keine Antwort beim Lesen seit {0} s
+2100	Rechts: keine Antwort beim Lesen seit {0} s
+2101	Die rechte Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
+2102	Die linke Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
