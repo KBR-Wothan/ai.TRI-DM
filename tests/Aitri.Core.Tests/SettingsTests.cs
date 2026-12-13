@@ -291,7 +291,11 @@ namespace Aitri.Core.Tests
             Assert.False(fresh.Compare.IgnoreHourOffset);
             Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, fresh.Compare.Excludes);
             CompareOptions o = CompareOptions.From(fresh.Compare);
-            Assert.Equal(new CompareOptions(true, true, false, false, o.Excludes), o);
+            Assert.True(o.Recursive);
+            Assert.True(o.DetectMoved);
+            Assert.False(o.Content);
+            Assert.False(o.IgnoreHourOffset);
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, o.Excludes);
             Assert.Equal(fresh.Compare.Excludes, o.Excludes);
             Assert.NotSame(fresh.Compare.Excludes, o.Excludes);
             Assert.Equal(TimeSpan.FromSeconds(2), CompareOptions.Tolerance);

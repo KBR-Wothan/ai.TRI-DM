@@ -1701,3 +1701,7 @@
 2095	The search result has no scans where no text was recognized.
 2096	Scan, text recognized – none found
 2098	Recognize _again
+2099	Left side: no answer while reading for {0} s
+2100	Right side: no answer while reading for {0} s
+2101	The right side was not read completely – the file may be elsewhere there
+2102	The left side was not read completely – the file may be elsewhere there

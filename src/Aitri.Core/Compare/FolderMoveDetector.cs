@@ -84,8 +84,9 @@ namespace Aitri
         /// <param name="right">Die einseitigen Dateien rechts (lesbar), samt verschobenen.</param>
         /// <param name="fixedLeft">Alle übrigen bekannten Dateien links (über den Pfad gepaart, unlesbar) – sie zählen in nL, werden nie umgeschrieben.</param>
         /// <param name="allRight">Alle bekannten Dateien rechts (für nR).</param>
+        /// <param name="rightDirs">Alle bekannten Ordner rechts: ein Ordner, den es rechts unter demselben Pfad gibt, gilt nie als umbenannt.</param>
         public static List<FolderMove> Run(IReadOnlyList<CompareFile> left, IReadOnlyList<CompareFile> right, IEnumerable<string> fixedLeft,
-            IEnumerable<string> allRight, StringComparer cmp)
+            IEnumerable<string> allRight, IReadOnlySet<string> rightDirs, StringComparer cmp)
         {
             StringComparison sc = RelPath.Comparison(cmp);
             var fixedCount = new Dictionary<string, int>(cmp);
@@ -117,7 +118,8 @@ namespace Aitri
                 var valid = new List<(string A, string B, int Hits, int Depth)>();
                 foreach (var ((a, b), hits) in candidates)
                 {
-                    if (hits < 2 || usedLeft.Contains(a) || usedRight.Contains(b)) continue;
+                    // besteht A rechts weiter, ist A nicht „umbenannt in B“ (Fix-Runde 1): dann bleiben es einzelne Verschobene
+                    if (hits < 2 || usedLeft.Contains(a) || usedRight.Contains(b) || rightDirs.Contains(a)) continue;
                     int nL = Get(fixedCount, a) + Get(pendingCount, a), nR = Get(rightCount, b);
                     if (10L * hits < 9L * Math.Max(nL, nR)) continue;   // treffer ≥ 0,9 × max(nL, nR), ganzzahlig
                     valid.Add((a, b, hits, RelPath.Depth(a)));
