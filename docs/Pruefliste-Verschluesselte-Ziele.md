@@ -22,8 +22,8 @@ Programmversion in der Titelleiste: 1.9 ☐
    Erwartet: Als Ablageart gibt es neben „Mit Zeitreise“ und „Spiegel“ die Wahl **Verschlüsselt**; dazu zwei Sätze: am Ziel ist nichts lesbar, zurück kommt man vorerst nur mit Notfallblatt und restic.
 2. ☐ **Verschlüsselt** wählen, weiter.
    Erwartet: Eine Seite zum Kennwort mit der Wahl „erzeugen“ (Vorgabe) oder „selbst eingeben“ und, falls das Ziel schon eine Sicherung enthält, „Vorhandene Sicherung verbinden“ (hier noch nicht wählen). Das erzeugte Kennwort steht in Gruppen mit gut lesbaren Zeichen.
-3. ☐ Probe: **selbst eingeben**, ein Kennwort mit Umlaut (zum Beispiel „Größe“) und eines mit Leerzeichen am Ende.
-   Erwartet: Beides wird abgelehnt, mit Begründung (Umlaute lassen sich im Notfall nicht sicher eintippen; Leerzeichen am Anfang oder Ende sind nicht erlaubt). Danach wieder auf **erzeugen** stellen.
+3. ☐ Probe: **selbst eingeben**, nacheinander zwei Kennwörter mit je mindestens 12 Zeichen (so prüft jedes nur eine Regel): eines mit Umlaut (zum Beispiel „Größenordnung-42“) und eines mit Leerzeichen am Ende (zum Beispiel „Wanderweg-2026 “ mit Leerzeichen).
+   Erwartet: Beide werden abgelehnt, jedes mit seiner eigenen Begründung (Umlaute lassen sich im Notfall nicht sicher eintippen; Leerzeichen am Anfang oder Ende sind nicht erlaubt). Danach wieder auf **erzeugen** stellen.
 4. ☐ Verbindungstest.
    Erwartet: Das Programm prüft den Zielordner und meldet, dass er leer ist und die verschlüsselte Sicherung dort beim ersten Lauf angelegt wird. Noch **nichts** liegt am Ziel: im Web beim Anbieter ist der Ordner weiter leer. (Ein nicht leerer Ordner wird mit „Der Zielordner ist nicht leer“ abgelehnt.)
 5. ☐ **Notfallblatt speichern …**, einen Ordner **außerhalb** des Testordners wählen, das Blatt öffnen.
@@ -31,9 +31,9 @@ Programmversion in der Titelleiste: 1.9 ☐
 6. ☐ Ohne den Haken „Ich habe das Notfallblatt gedruckt oder sicher abgelegt“ **Speichern**.
    Erwartet: Das Ziel lässt sich speichern, das Programm weist aber darauf hin, dass ohne Bestätigung nicht gesichert wird.
 7. ☐ Auftrag speichern, dann **Jetzt sichern** auf dem Ziel (noch unbestätigt).
-   Erwartet: Es wird **nicht** gesichert; Meldung „Notfallblatt nicht bestätigt“, die Zeile zeigt „Notfallblatt fehlt“ und führt zur Bestätigung. Beim Anbieter ist weiter nichts angelegt. Dasselbe in der Eingabeaufforderung: `"CSS ArchiveManager.exe" --cli job Test` endet mit Rückgabewert **19** (`echo %errorlevel%`).
+   Erwartet: Es wird **nicht** gesichert; Meldung „Notfallblatt nicht bestätigt“, die Zeile zeigt „Notfallblatt nicht bestätigt“ und führt mit „Notfallblatt bestätigen …“ zur Bestätigung. Beim Anbieter ist weiter nichts angelegt. Dasselbe in der Eingabeaufforderung: `"CSS ArchiveManager.exe" --cli job Test` endet mit Rückgabewert **19** (`echo %errorlevel%`).
 8. ☐ **Notfallblatt bestätigen …**, Haken setzen, speichern.
-   Erwartet: Die Zeile zeigt das Ziel als bereit; der Auftragsname ist im Ziel nirgends zu sehen.
+   Erwartet: Die Zeile zeigt das Ziel als „noch nie gesichert“ (nicht mehr „Notfallblatt nicht bestätigt“, auch nicht nach dem gescheiterten Lauf aus Schritt 7); der Auftragsname ist im Ziel nirgends zu sehen.
 
 ## B. Erster und zweiter Lauf (je Anbieter)
 
@@ -63,6 +63,8 @@ Programmversion in der Titelleiste: 1.9 ☐
 
 1. ☐ Im Browser den Zielordner `Pruefung-Verschluesselt` beim Anbieter öffnen.
    Erwartet: Nur die Struktur eines restic-Repositorys: Ordner `data`, `index`, `keys`, `locks`, `snapshots` und eine Datei `config`; alle Dateien darin haben nur Kennungen aus Hexziffern als Namen.
+4. ☐ Die eine Datei im Ordner `keys` herunterladen und in einem Texteditor öffnen.
+   Erwartet: Lesbares JSON (das ist bei restic so), aber bei `username` und `hostname` steht nur `csam` – weder der Windows-Benutzername noch der Rechnername.
 2. ☐ In der Suche des Anbieters nach `GEHEIM`, nach `Übung` und nach einem Wort aus dem Inhalt einer Textdatei suchen.
    Erwartet: Keine Treffer. Es liegt **kein** Protokoll, keine Datei `job.txt`, kein `LIESMICH.txt`, kein Auftragsname und kein Klartext im Ordner (Ordner `_archivemanager` gibt es hier nicht).
 3. ☐ Eine beliebige Datei aus `data` im Anbieter öffnen oder herunterladen.
@@ -70,10 +72,10 @@ Programmversion in der Titelleiste: 1.9 ☐
 
 ## E. Zurückholen nach dem Notfallblatt (je Anbieter)
 
-Die Schritte genau nach dem Blatt ausführen, **ohne** das Programm: in einem neuen Ordner (zum Beispiel `C:\restic-test`) die von `build.cmd` geladenen `restic.exe` und `rclone.exe` ablegen (oder das aktuelle restic und rclone von den Herstellerseiten laden, wie es das Blatt sagt).
+Die Schritte genau nach dem Blatt ausführen, **ohne** das Programm: im Ordner, den das Blatt als Beispiel nennt (`C:\restic`), die von `build.cmd` geladenen `restic.exe` und `rclone.exe` ablegen (oder das aktuelle restic und rclone von den Herstellerseiten laden, wie es das Blatt sagt).
 
-1. ☐ Eingabeaufforderung öffnen, `set PATH=%PATH%;C:\restic-test`.
-2. ☐ Nur bei Cloud-Zielen: rclone einrichten und das Konto anmelden, wie auf dem Blatt beschrieben; den Namen des Kontos so wählen, wie ihn der Befehl auf dem Blatt verlangt.
+1. ☐ Eingabeaufforderung öffnen, `set PATH=%PATH%;C:\restic` (wie auf dem Blatt).
+2. ☐ Nur bei Cloud-Zielen: rclone einrichten und das Konto anmelden, wie auf dem Blatt beschrieben. Das Blatt nennt als Namen der Verbindung den Platzhalter `NAME`; der Name ist frei wählbar, muss dann aber auch im Befehl stehen (`rclone:NAME:…` entsprechend ersetzen).
    Erwartet: Das Blatt reicht dafür aus; es fehlt kein Schritt.
 3. ☐ Den Befehl „snapshots“ vom Blatt eingeben, das Kennwort **vom Papier abtippen**.
    Erwartet: Eine Liste mit den Ständen aus Abschnitt B (Marke `csam-…`, Rechnername).
@@ -101,9 +103,9 @@ Die Schritte genau nach dem Blatt ausführen, **ohne** das Programm: in einem ne
 
 1. ☐ Einen Auftrag mit einem verschlüsselten lokalen Ziel (und ersten Ständen) haben; **Notfallblatt** mit dem alten Kennwort aufheben.
 2. ☐ Im Auftragsfenster **Kennwort ändern …**.
-   Erwartet: Das Programm verlangt, dass keine ungespeicherten Änderungen offen und kein Lauf dieses Auftrags aktiv sind; es fragt das neue Kennwort (erzeugen oder selbst eingeben).
+   Erwartet: Mit ungespeicherten Änderungen ist die Schaltfläche gesperrt, darunter steht „Bitte zuerst speichern.“; läuft oder wartet ein Lauf dieses Auftrags, steht dort „Ein Lauf des Auftrags „…“ läuft oder wartet noch. Das Kennwort lässt sich ändern, sobald er beendet ist.“ (läuft eine andere Sicherung: „Gerade läuft eine Sicherung. …“). Sonst fragt es das neue Kennwort (erzeugen oder selbst eingeben).
 3. ☐ Kennwort ändern.
-   Erwartet: Erfolgsmeldung; die Ziele gelten wieder als **unbestätigt**, es gibt ein neues Notfallblatt, das bestätigt werden muss. Ein Lauf ist erst nach der Bestätigung möglich (Rückgabewert 19 vorher).
+   Erwartet: Erfolgsmeldung „Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.“; die Ziele gelten wieder als **unbestätigt**, es gibt ein neues Notfallblatt, das bestätigt werden muss. Ein Lauf ist erst nach der Bestätigung möglich (Rückgabewert 19 vorher). (Nennt die Meldung stattdessen ein Ziel, an dem das alte Kennwort noch öffnet, entfernt der nächste Lauf dort den alten Schlüssel; Schritt 5 dann erst nach diesem Lauf.)
 4. ☐ Neues Blatt speichern, bestätigen, **Jetzt sichern**.
    Erwartet: Der Lauf klappt mit dem neuen Kennwort.
 5. ☐ Mit dem **alten** Notfallblatt (oder dem alten Kennwort) auf der Kommandozeile `restic -r <Zielordner> snapshots` ausführen.

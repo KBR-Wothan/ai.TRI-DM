@@ -4,10 +4,10 @@ Stand: Abschluss von Stufe 2 am 2026-12-10. Alles hier wurde in den Prüfungen g
 zurückgestellt und ist kein Fehler im Normalbetrieb. Diese Liste gehörte in die Planung von Stufe 3
 (Verschlüsselung je Ziel). **Fortgeschrieben am Ende von Stufe 3 (1.9.0):** Was dort erledigt wurde, ist mit „erledigt in 1.9.0“ gekennzeichnet; alles Übrige steht unverändert in `2026-12-12-offene-punkte-nach-stufe-3.md` (Abschnitt c).
 
-## Vor Stufe 3 erledigen – acht von neun erledigt in 1.8.2
+## Vor Stufe 3 erledigen – acht von neun erledigt in 1.8.2, der neunte in 1.9.0
 
-Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `MirrorTests.cs` und
-`RemoteRunTests.cs`); RCLONE_CONFIG_PASS ist in 1.9.0 umgesetzt, die Prüfung mit echter Anmeldung steht aus, siehe dort.
+Acht Punkte sind in 1.8.2 umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `MirrorTests.cs` und
+`RemoteRunTests.cs`); der neunte, RCLONE_CONFIG_PASS, ist in 1.9.0 umgesetzt, die Prüfung mit echter Anmeldung steht aus, siehe dort.
 
 - **Job Object für rclone-Kindprozesse:** `ChildJob` (Windows-Job-Objekt, KILL_ON_JOB_CLOSE);
   `Rclone` bindet jeden gestarteten Prozess daran. Endet das Programm hart, beendet Windows rclone
