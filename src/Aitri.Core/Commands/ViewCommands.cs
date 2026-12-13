@@ -7,17 +7,21 @@ namespace Aitri
     /// <summary>
     /// Ansehen und Bearbeiten der Datei unter dem Cursor. <c>view.file</c> (F3 / Cmd+Y): passende Betrachterregel
     /// (<see cref="ExternalTools.ViewerFor"/>) → externes Programm, sonst der eingebaute Betrachter (<see cref="IUiHost.OpenViewerAsync"/>, mit
-    /// den Dateien des Panels zum Blättern). <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
+    /// den Dateien des Panels zum Blättern). Im Suchergebnis immer der eingebaute Betrachter, mit Suchbegriff und Dokumenttext
+    /// (<see cref="SearchCommands.ViewerOptionsFor"/>; S4-R31: Betrachterregeln gelten dort nicht).
+    /// <c>view.fileBuiltin</c> (Umschalt+F3 / Cmd+Umschalt+Y): immer der eingebaute.
     /// <c>edit.file</c> (F4 / Cmd+E): passende Editorregel → externes Programm, sonst Bearbeiten mit dem Programm des Systems; kennt der Typ
     /// kein „Bearbeiten“, öffnet ihn sein Standardprogramm – außer bei ausführbaren und aktiven Typen (<see cref="IShell.IsDangerousType"/>:
     /// <see cref="IsActiveType"/> und was das System dafür hält), die so gestartet würden: dann nur eine Meldung.
-    /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus.
+    /// <c>view.quick</c> (Strg+Q / Cmd+Alt+Y): Schnellansicht im inaktiven Panel ein/aus. <c>view.flat</c> (Strg+B / Cmd+B): flache Ansicht
+    /// ein/aus (<see cref="ToggleFlatAsync"/>).
     /// Programme starten nicht auf dem UI-Thread (ein Netzlaufwerk kann hängen); startet eins nicht, erscheint eine Fehlermeldung.
     /// Auf einem Ordner öffnet F3 nichts und sagt das.
     /// </summary>
     public static class ViewCommands
     {
         const string FilesCat = "Dateien";
+        const string ViewCat = "Ansicht";
 
         public static void Register(CommandRegistry r)
         {
@@ -28,6 +32,29 @@ namespace Aitri
             r.Add(new CommandDef("view.quick", "Schnellansicht", FilesCat, KiDirect: true), _ => true, ToggleQuick);
             // auf einem Ordner: Vorgabetext
             r.Add(new CommandDef("edit.file", "Bearbeiten", FilesCat), c => CurrentFile(c) != null, EditAsync, NoEntry("Bearbeiten"));
+            // flache Ansicht (Konzept 5.4): liest nur, ändert keine Datei – direkt für die KI-Palette
+            r.Add(new CommandDef(@"view.flat", "Flache Ansicht", ViewCat, KiDirect: true, Keywords: "flach alle dateien unterordner rekursiv"),
+                c => Tab(c).List is not { Kind: ListKind.Search }, ToggleFlatAsync,
+                c => Tab(c).List is { Kind: ListKind.Search } ? L.T("Die flache Ansicht gilt für Ordner.") : null);
+        }
+
+        /// <summary>
+        /// <c>view.flat</c> (Strg+B / Cmd+B): auf einem Ordner-Tab alle Dateien darunter als Listen-Tab „Flach: …“ (<see cref="FlatSource"/>,
+        /// Regeln wie der Index: versteckte und Systemordner nach <see cref="SearchSettings.SkipHidden"/>, Links und Junctions nie verfolgt); auf
+        /// einem flachen Listen-Tab zurück in den Ordner, der Cursor auf dem Ordner, der die aktuelle Datei enthält (bzw. auf ihr). Im
+        /// Suchergebnis nicht verfügbar. Das Einlesen läuft im Hintergrund; die Aufgabe endet, wenn die Liste fertig, abgebrochen oder gescheitert
+        /// ist.
+        /// </summary>
+        static Task ToggleFlatAsync(CommandContext c)
+        {
+            PanelTab tab = Tab(c);
+            if (tab.List is { Kind: ListKind.Flat }) return tab.LeaveListAsync(CommandSelection.CurrentPath(c));
+            if (tab.IsList) return Task.CompletedTask;
+            // Ausschlüsse der Suchorte gelten nur für den Index: die flache Ansicht zeigt alle Dateien unter dem Ordner
+            // von Hand bearbeitete Einstellungen ohne Gruppe „Suche“ ("Search": null): es gelten die Vorgaben
+            var rules = new WalkRules((c.Services.Settings.Search ?? new SearchSettings()).SkipHidden, Array.Empty<string>());
+            // liegt der Ordner in einem vollständigen Suchort, kommt die Liste zuerst aus dem Index (F1: der Index, wie er beim Lauf gerade ist)
+            return tab.ShowListAsync(new FlatSource(c.Platform.Fs, tab.Path, rules, () => c.Services.Index));
         }
 
         /// <summary>
@@ -56,8 +83,10 @@ namespace Aitri
                 c.Ui.Notify(L.T("Ordner lassen sich nicht ansehen."));
                 return;
             }
-            string dir = tab.Path, path = FsPath.Combine(dir, current.Entry.Name);
-            if (!builtin && c.Services.Settings.Tools.ViewerFor(current.Entry.Name) is { } rule)
+            // in einer Liste: jeder Eintrag mit seinem eigenen Ordner (auch als Arbeitsordner des externen Programms)
+            string path = tab.PathOf(current), dir = FsPath.Parent(path) ?? tab.Path;
+            // S4-R31: im Suchergebnis immer der eingebaute Betrachter (mit Suchbegriff und Dokumenttext) – Betrachterregeln gelten nur außerhalb
+            if (!builtin && tab.List is not SearchSource && c.Services.Settings.Tools.ViewerFor(current.Entry.Name) is { } rule)
             {
                 await StartAsync(c, rule, path, dir);
                 return;
@@ -68,9 +97,11 @@ namespace Aitri
             {
                 if (item.IsParent || item.Entry.IsDir) continue;
                 if (ReferenceEquals(item, current)) index = files.Count;
-                files.Add(FsPath.Combine(dir, item.Entry.Name));
+                files.Add(tab.PathOf(item));
             }
-            await c.Ui.OpenViewerAsync(files, index);
+            // im Suchergebnis (Konzept 5.3): mit dem Suchbegriff und dem Dokumenttext aus Index bzw. Leseprozess
+            ViewerOptions? options = tab.List is SearchSource search ? SearchCommands.ViewerOptionsFor(c, search) : null;
+            await c.Ui.OpenViewerAsync(files, index, options);
         }
 
         static async Task EditAsync(CommandContext c)
@@ -79,7 +110,7 @@ namespace Aitri
             string name = FsPath.Name(path);
             if (c.Services.Settings.Tools.EditorFor(name) is { } rule)
             {
-                await StartAsync(c, rule, path, Tab(c).Path);
+                await StartAsync(c, rule, path, FsPath.Parent(path) ?? Tab(c).Path);
                 return;
             }
             IShell shell = c.Platform.Shell;
@@ -150,9 +181,9 @@ namespace Aitri
             }
         }
 
-        /// <summary>Vollständiger Pfad der Datei unter dem Cursor; null bei Ordner, "..", leerer Liste.</summary>
+        /// <summary>Vollständiger Pfad der Datei unter dem Cursor (in einer Liste in ihrem eigenen Ordner); null bei Ordner, "..", leerer Liste.</summary>
         static string? CurrentFile(CommandContext c)
-            => Tab(c).View.Current is { IsParent: false } cur && !cur.Entry.IsDir ? FsPath.Combine(Tab(c).Path, cur.Entry.Name) : null;
+            => Tab(c).View.Current is { IsParent: false, Entry.IsDir: false } ? CommandSelection.CurrentPath(c) : null;
 
         static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
     }

@@ -50,6 +50,8 @@
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" Focusable="False" />
       <views:FilePanel x:Name="RightPanel" Grid.Column="2" AutomationProperties.Name="{l:Tr 'Rechtes Panel'}" />
     </Grid>
+    <!-- Vergleichsansicht (Umschalt+F2): über beiden Panels, die darunter erhalten bleiben (PanelArea ist solange ausgeblendet) -->
+    <views:CompareView x:Name="Compare" Grid.Row="2" Margin="6,6,6,4" AutomationProperties.Name="{l:Tr 'Vergleich'}" />
     <!-- Aufträge: schmaler Balken, Klick oder Strg+J klappt die Liste aus (unsichtbar ohne Aufträge) -->
     <views:QueueBar x:Name="Queue" Grid.Row="3" />
     <!-- Meldungen (IUiHost.Notify) -->

@@ -10,6 +10,33 @@ namespace Aitri
         public bool Descending;
 
         /// <summary>
+        /// Die Tabs einer Seite für die Sitzung: nur Ordner-Tabs (Listen werden nicht wiederhergestellt, Konzept 5.1). Hätte die Seite keinen,
+        /// wird der Ordner ihres aktiven Listen-Tabs als Ordner-Tab gespeichert, sortiert nach Name. <paramref name="active"/> zeigt auf den
+        /// gespeicherten Tab, der dem aktiven entspricht: er selbst, bei einer Liste der nächste Ordner-Tab davor (sonst der danach).
+        /// </summary>
+        public static List<TabState> FromSide(PanelSide side, out int active)
+        {
+            var saved = new List<TabState>();
+            active = -1;
+            int before = -1;   // gespeicherter Tab vor dem aktiven
+            for (int i = 0; i < side.Tabs.Count; i++)
+            {
+                PanelTab t = side.Tabs[i];
+                if (t.IsList) continue;
+                if (i == side.ActiveIndex) active = saved.Count;
+                else if (i < side.ActiveIndex) before = saved.Count;
+                saved.Add(new TabState { Path = t.Path, Sort = t.View.Sort, Descending = t.View.Descending });
+            }
+            if (saved.Count == 0)
+            {
+                saved.Add(new TabState { Path = side.Active.Path, Sort = SortKey.Name });
+                active = 0;
+            }
+            else if (active < 0) active = before >= 0 ? before : 0;
+            return saved;
+        }
+
+        /// <summary>
         /// Der Ordner, in dem der Tab beim Start öffnet: der gespeicherte, wenn es ihn gibt, sonst der nächste vorhandene Elternordner,
         /// sonst <paramref name="home"/> (das Benutzerverzeichnis). Ein von Hand eingetragenes "D:" gilt als "D:\".
         /// </summary>

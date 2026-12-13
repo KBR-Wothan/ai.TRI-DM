@@ -163,21 +163,86 @@ namespace Aitri
 
         public async Task<OcrResult> MakeSearchableAsync(string source, string target, OcrOptions o, CancellationToken ct)
         {
+            bool targetCreated = false, done = false;
+            try
+            {
+                return await WithPreparedSourceAsync(source, o, recognizeKept: false, PdfToolProtocol.MaxOcrPages, ct, async (work, data, prep) =>
+                {
+                    PdfInspection check = prep.Check;
+                    if (prep.Rendered.Count == 0)
+                    {
+                        string text = Join(prep.Pages.Select(p => p.Text));
+                        // ohne Rechteschutz (bzw. signiert, E-Rechnung): Byte für Byte, ohne den Inhalt zu lesen
+                        if (prep.Keep || !check.RightsProtected)
+                        {
+                            await WriteTargetAsync(target, s => s.WriteAsync(data, ct).AsTask(), () => targetCreated = true).ConfigureAwait(false);
+                            done = true;
+                            return new OcrResult(text, false, [], [], false, prep.Keep && !check.TextOnEveryPage);
+                        }
+                        // Text überall, aber Rechteschutz: neu geschrieben (ohne Textebene), damit der Schutz wegfällt
+                        await GraftAsync(work, Enumerable.Repeat(new PdfToolProtocol.GraftPage(0, false), prep.Pages.Count).ToList(), ct).ConfigureAwait(false);
+                        await CopyTargetAsync(work, target, () => targetCreated = true, ct).ConfigureAwait(false);
+                        done = true;
+                        return new OcrResult(text, false, [], [], true, false);
+                    }
+                    Recognition recognition = await RecognizeAsync(work, prep.Pages, prep.Rendered, o, ct).ConfigureAwait(false);
+                    await GraftAsync(work, Enumerable.Range(0, prep.Pages.Count)
+                        .Select(k => new PdfToolProtocol.GraftPage(recognition.Rotation[k], prep.Pages[k].Dpi > 0)).ToList(), ct).ConfigureAwait(false);
+                    await CopyTargetAsync(work, target, () => targetCreated = true, ct).ConfigureAwait(false);
+                    done = true;
+                    return new OcrResult(Join(recognition.Texts), true, recognition.Rotated, recognition.Blank, check.RightsProtected, false);
+                }).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (!done && targetCreated) DeleteTarget(target);
+            }
+        }
+
+        /// <summary>
+        /// Der Text jeder Seite, ohne etwas zu schreiben: derselbe Weg bis zur Erkennung wie <see cref="MakeSearchableAsync"/>
+        /// (<see cref="WithPreparedSourceAsync"/>), aber ohne Zusammensetzen und ohne Ziel – darum auch für signierte PDFs und E-Rechnungen (F14).
+        /// Mehr als <see cref="IndexLimits.MaxPages"/> Seiten (so viele behält der Index): <see cref="OcrException"/>, es wird nichts erkannt.
+        /// </summary>
+        public Task<IReadOnlyList<string>> RecognizePagesAsync(string source, OcrOptions o, CancellationToken ct)
+            => WithPreparedSourceAsync<IReadOnlyList<string>>(source, o, recognizeKept: true, IndexLimits.MaxPages, ct, async (work, _, prep) =>
+            {
+                string[] texts = prep.Pages.Select(p => p.Text).ToArray();
+                if (prep.Rendered.Count > 0)
+                    texts = (await RecognizeAsync(work, prep.Pages, prep.Rendered, o, ct).ConfigureAwait(false)).Texts;
+                // wie der Text von MakeSearchable: je Seite begrenzt, insgesamt höchstens MaxAllText Zeichen
+                return Join(texts).Split('\f');
+            });
+
+        /// <summary>Die Vorbereitung einer PDF zur Erkennung: Prüfung, Seiten (Text, Größe, Bilder) und welche Seiten erkannt werden.</summary>
+        sealed record Prepared(PdfInspection Check, IReadOnlyList<PdfToolProtocol.PreparedPage> Pages, List<int> Rendered, bool Keep);
+
+        /// <summary>Das Ergebnis der Erkennung: Text je Seite, Drehung je Seite (Grad), gedrehte und leere Seiten (ab 1).</summary>
+        sealed record Recognition(string[] Texts, int[] Rotation, List<int> Rotated, List<int> Blank);
+
+        /// <summary>
+        /// Der gemeinsame Weg von <see cref="MakeSearchableAsync"/> und <see cref="RecognizePagesAsync"/> (F34): Optionen prüfen, Quelle über
+        /// das Dateisystem lesen, in einen Arbeitsordner legen, prüfen, Seitenbilder erzeugen – dann <paramref name="body"/>; der Arbeitsordner
+        /// wird immer gelöscht. <paramref name="recognizeKept"/>: auch signierte PDFs und E-Rechnungen erkennen (nur sinnvoll, wenn nichts
+        /// geschrieben wird). Fehlende, nicht startbare oder unvollständige Werkzeuge: <see cref="PdfToolsUnavailableException"/>, nie
+        /// <see cref="OcrException"/> (kein Fehlversuch der Datei).
+        /// </summary>
+        async Task<T> WithPreparedSourceAsync<T>(string source, OcrOptions o, bool recognizeKept, int maxPages, CancellationToken ct,
+            Func<string, ReadOnlyMemory<byte>, Prepared, Task<T>> body)
+        {
             Validate(o);
             ct.ThrowIfCancellationRequested();
-            // fehlende, nicht startbare oder unvollständige Werkzeuge: PdfToolsUnavailableException, nie OcrException (kein Fehlversuch der Datei)
             if (ProgramMissing() is { } noProgram) throw new PdfToolsUnavailableException(program, noProgram);
             ReadOnlyMemory<byte> data = await ReadSourceAsync(source, ct).ConfigureAwait(false);
             string work = CreateWorkDir();
-            bool targetCreated = false, done = false;
             try
             {
                 await WriteWorkFileAsync(Path.Combine(work, PdfToolProtocol.SourceName), data, ct).ConfigureAwait(false);
                 // dieselbe Prüfung wie im Eingang: Seitenzahl, Signatur, E-Rechnung, Rechteschutz, Text auf jeder Seite
-                PdfInspection check = await InspectForOcrAsync(data, ct).ConfigureAwait(false);
+                PdfInspection check = await InspectForOcrAsync(data, maxPages, ct).ConfigureAwait(false);
                 // signiert oder E-Rechnung: nie neu geschrieben, keine Erkennung (Konzept 5.4); nur der vorhandene Text wird gelesen
                 bool keep = check.Signed || check.EInvoiceXml != null;
-                PdfToolProtocol.PageImages images = keep || (check.TextOnEveryPage && o.SkipIfText) ? PdfToolProtocol.PageImages.None
+                PdfToolProtocol.PageImages images = (keep && !recognizeKept) || (check.TextOnEveryPage && o.SkipIfText) ? PdfToolProtocol.PageImages.None
                     : o.SkipIfText ? PdfToolProtocol.PageImages.WithoutText : PdfToolProtocol.PageImages.All;
                 // Tesseract fehlt, Sprachdaten der eingestellten Sprachen fehlen, Pfad nicht darstellbar: wie Unavailable()
                 if (images != PdfToolProtocol.PageImages.None
@@ -186,30 +251,10 @@ namespace Aitri
                     throw new PdfToolsUnavailableException(ToolPaths.TesseractExeIn(TesseractDir), noTesseract);
                 IReadOnlyList<PdfToolProtocol.PreparedPage> pages = await PrepareAsync(work, check.Pages, o.Dpi, images, ct).ConfigureAwait(false);
                 List<int> rendered = Enumerable.Range(0, pages.Count).Where(k => pages[k].Dpi > 0).ToList();
-                if (rendered.Count == 0)
-                {
-                    string text = Join(pages.Select(p => p.Text));
-                    // ohne Rechteschutz (bzw. signiert, E-Rechnung): Byte für Byte, ohne den Inhalt zu lesen
-                    if (keep || !check.RightsProtected)
-                    {
-                        await WriteTargetAsync(target, s => s.WriteAsync(data, ct).AsTask(), () => targetCreated = true).ConfigureAwait(false);
-                        done = true;
-                        return new OcrResult(text, false, [], [], false, keep && !check.TextOnEveryPage);
-                    }
-                    // Text überall, aber Rechteschutz: neu geschrieben (ohne Textebene), damit der Schutz wegfällt
-                    await GraftAsync(work, Enumerable.Repeat(new PdfToolProtocol.GraftPage(0, false), pages.Count).ToList(), ct).ConfigureAwait(false);
-                    await CopyTargetAsync(work, target, () => targetCreated = true, ct).ConfigureAwait(false);
-                    done = true;
-                    return new OcrResult(text, false, [], [], true, false);
-                }
-                OcrResult result = await RecognizeAsync(work, pages, rendered, o, check.RightsProtected, ct).ConfigureAwait(false);
-                await CopyTargetAsync(work, target, () => targetCreated = true, ct).ConfigureAwait(false);
-                done = true;
-                return result;
+                return await body(work, data, new Prepared(check, pages, rendered, keep)).ConfigureAwait(false);
             }
             finally
             {
-                if (!done && targetCreated) DeleteTarget(target);
                 await DeleteWorkDirAsync(work).ConfigureAwait(false);
             }
         }
@@ -227,10 +272,11 @@ namespace Aitri
 
         /// <summary>
         /// Erkennt die gerenderten Seiten: bei <see cref="OcrOptions.AutoRotate"/> zuerst die Lage jeder Seite (Tesseract OSD), gedrehte Seiten
-        /// rendert der Hilfsprozess gedreht neu; dann je Seite die Erkennung (Textebene und Text), zuletzt das Zusammensetzen.
+        /// rendert der Hilfsprozess gedreht neu; dann je Seite die Erkennung (Text je Seite). Zusammengesetzt wird hier nicht (das tut nur
+        /// <see cref="MakeSearchableAsync"/>).
         /// </summary>
-        async Task<OcrResult> RecognizeAsync(string work, IReadOnlyList<PdfToolProtocol.PreparedPage> pages, List<int> rendered, OcrOptions o,
-            bool rightsProtected, CancellationToken ct)
+        async Task<Recognition> RecognizeAsync(string work, IReadOnlyList<PdfToolProtocol.PreparedPage> pages, List<int> rendered, OcrOptions o,
+            CancellationToken ct)
         {
             var tesseract = new TesseractRunner(launcher, TesseractDir, work) { Started = Started };
             string[] texts = pages.Select(p => p.Text).ToArray();
@@ -276,9 +322,7 @@ namespace Aitri
                 texts[k] = PageText(text);
                 if (bright[k] && !texts[k].Any(char.IsLetterOrDigit)) blank.Add(k + 1);
             }
-            await GraftAsync(work, Enumerable.Range(0, pages.Count).Select(k => new PdfToolProtocol.GraftPage(rotation[k], pages[k].Dpi > 0)).ToList(), ct)
-                .ConfigureAwait(false);
-            return new OcrResult(Join(texts), true, rotated, blank, rightsProtected, false);
+            return new Recognition(texts, rotation, rotated, blank);
         }
 
         /// <summary>
@@ -309,14 +353,14 @@ namespace Aitri
         static string OcrAborted(string reason) => L.F("Texterkennung abgebrochen: {0}", reason);
 
         /// <summary>Die Prüfung im Hilfsprozess; nur eine angenommene PDF wird weiterverarbeitet.</summary>
-        async Task<PdfInspection> InspectForOcrAsync(ReadOnlyMemory<byte> data, CancellationToken ct)
+        async Task<PdfInspection> InspectForOcrAsync(ReadOnlyMemory<byte> data, int maxPages, CancellationToken ct)
         {
-            PdfInspection check = await OcrHelperAsync(PdfToolProtocol.InspectRequest(data, PdfToolProtocol.MaxOcrPages), PdfToolProtocol.MaxAnswerBytes, null,
+            PdfInspection check = await OcrHelperAsync(PdfToolProtocol.InspectRequest(data, maxPages), PdfToolProtocol.MaxAnswerBytes, null,
                 InspectTimeLimit, PdfToolProtocol.ReadInspectAnswer, ct).ConfigureAwait(false);
             if (check.Reason == PdfReason.CheckFailed && check.Message == nameof(OutOfMemoryException))
                 throw new OcrException(OcrAborted(HelperReason(new Run(null, true, false, InspectTimeLimit))));
             if (check.Reason != PdfReason.None)
-                throw new OcrException(L.F("Texterkennung nicht möglich: {0}", check.ToCheck(PdfToolProtocol.MaxOcrPages).Detail));
+                throw new OcrException(L.F("Texterkennung nicht möglich: {0}", check.ToCheck(maxPages).Detail));
             return check;
         }
 
@@ -647,7 +691,7 @@ namespace Aitri
             ILimitedProcess process;
             try
             {
-                process = launcher.Start(program, [], new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir));
+                process = launcher.Start(program, [], new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir, LowPriority: true));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

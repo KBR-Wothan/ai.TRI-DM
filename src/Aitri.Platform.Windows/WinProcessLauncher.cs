@@ -19,14 +19,16 @@ namespace Aitri.Platform.Windows
     /// Jobs beendet (KILL_ON_JOB_CLOSE – auch wenn ai.TRI selbst abstürzt), ohne Fehlerdialog bei einem Absturz
     /// (DIE_ON_UNHANDLED_EXCEPTION). Erreicht der Prozess die Speichergrenze, meldet das System es über einen Completion Port; der Prozess
     /// wird dann sofort beendet. Der Prozess entsteht angehalten, kommt in den Job und läuft erst danach los – die Grenzen gelten also vom
-    /// ersten Befehl an. Nach <see cref="ProcessLimits.MaxRunTime"/> (Wanduhr ab dem Start) beendet ihn ein Zeitgeber.
+    /// ersten Befehl an. Nach <see cref="ProcessLimits.MaxRunTime"/> (Wanduhr ab dem Start) beendet ihn ein Zeitgeber. Mit
+    /// <see cref="ProcessLimits.LowPriority"/> gibt der Job allen seinen Prozessen die Prioritätsklasse „niedriger als normal“
+    /// (JOB_OBJECT_LIMIT_PRIORITY_CLASS; der Prozess kann sie nicht anheben), sonst laufen sie mit normaler Priorität.
     /// <para>
     /// Abgeschottet (<see cref="ProcessLimits.Sandboxed"/>, Muster „Designing Applications to Run at a Low Integrity Level“): gestartet mit
     /// einer Kopie des eigenen Tokens ohne Privilegien auf niedriger Integritätsstufe (S-1-16-4096) – er kann nur in Ordner mit dieser
     /// Stufe schreiben (<see cref="CreateWorkDir"/>), nicht in Prozesse oder Fenster von ai.TRI; im Job höchstens ein Prozess (keine
     /// Kindprozesse) und die UI-Grenzen (Desktop, Anzeige, Abmelden, globale Atome, fremde Fenster-Griffe, Zwischenablage lesen und schreiben,
-    /// Systemeinstellungen); Priorität „niedriger als normal“. Scheitert ein Schritt davon, startet nichts (<see cref="FsException"/>) – nie
-    /// ohne Abschottung. Das Netz lässt sich so nicht sperren (README).
+    /// Systemeinstellungen). Scheitert ein Schritt davon, startet nichts (<see cref="FsException"/>) – nie ohne Abschottung. Das Netz lässt
+    /// sich so nicht sperren (README).
     /// </para>
     /// Ein- und Ausgabe sind anonyme Leitungen; vererbt werden nur genau diese Griffe (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), die Fehlerausgabe
     /// geht nach NUL. Umgebung: abgeschottet nur eine kleine, feste Auswahl (Systemordner, Programmordner, .NET – keine Variablen, in denen
@@ -107,7 +109,7 @@ namespace Aitri.Platform.Windows
             SafeWaitHandle? process = null;
             try
             {
-                job = Job.Create(limits.MaxMemoryBytes, sandboxed, Fault, program);
+                job = Job.Create(limits.MaxMemoryBytes, sandboxed, limits.LowPriority, Fault, program);
                 if (sandboxed) token = LowIntegrityToken(program);
                 (process, thread, int id) = CreateSuspended(token, program, arguments, limits, pipes);
                 // erst in den Job (mit allen Grenzen), dann los
@@ -205,8 +207,7 @@ namespace Aitri.Platform.Windows
             var commandLine = new StringBuilder(CommandLine(program, arguments));
             string? dir = limits.WorkDir ?? Path.GetDirectoryName(program);
             if (string.IsNullOrEmpty(dir)) dir = null;
-            uint flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_DEFAULT_ERROR_MODE
-                | (token != null ? BELOW_NORMAL_PRIORITY_CLASS : 0);
+            uint flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_DEFAULT_ERROR_MODE;
             IntPtr environment = Marshal.StringToHGlobalUni(EnvironmentBlock(limits.WorkDir, minimal: token != null));
             IntPtr attributes = IntPtr.Zero, handles = IntPtr.Zero;
             bool attributesReady = false;
@@ -477,9 +478,10 @@ namespace Aitri.Platform.Windows
 
             /// <summary>
             /// Legt den Job an: Speichergrenze, Beenden beim Schließen, kein Fehlerdialog; <paramref name="sandboxed"/> zusätzlich höchstens ein
-            /// Prozess und die UI-Grenzen. Fehler: <see cref="FsException"/>.
+            /// Prozess und die UI-Grenzen; <paramref name="lowPriority"/> die Prioritätsklasse „niedriger als normal“ für jeden Prozess im Job
+            /// (er kann sie nicht selbst ändern). Fehler: <see cref="FsException"/>.
             /// </summary>
-            public static Job Create(long maxMemory, bool sandboxed, Func<string, int> fault, string program)
+            public static Job Create(long maxMemory, bool sandboxed, bool lowPriority, Func<string, int> fault, string program)
             {
                 SafeKernelHandle job = CreateJobObject(IntPtr.Zero, null);
                 if (job.IsInvalid)
@@ -503,8 +505,9 @@ namespace Aitri.Platform.Windows
                         BasicLimitInformation = new JOBOBJECT_BASIC_LIMIT_INFORMATION
                         {
                             LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-                                | (sandboxed ? JOB_OBJECT_LIMIT_ACTIVE_PROCESS : 0),
+                                | (sandboxed ? JOB_OBJECT_LIMIT_ACTIVE_PROCESS : 0) | (lowPriority ? JOB_OBJECT_LIMIT_PRIORITY_CLASS : 0),
                             ActiveProcessLimit = sandboxed ? 1u : 0u,
+                            PriorityClass = lowPriority ? BELOW_NORMAL_PRIORITY_CLASS : 0,
                         },
                         ProcessMemoryLimit = (UIntPtr)(ulong)maxMemory,
                     };
@@ -588,6 +591,7 @@ namespace Aitri.Platform.Windows
         const int JobObjectAssociateCompletionPortInformation = 7;
         const int JobObjectExtendedLimitInformation = 9;
         const uint JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x8;
+        const uint JOB_OBJECT_LIMIT_PRIORITY_CLASS = 0x20;   // LimitFlags (nicht JOB_OBJECT_UILIMIT_GLOBALATOMS, das gehört zu den UI-Grenzen)
         const uint JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x100;
         const uint JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x400;
         const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;

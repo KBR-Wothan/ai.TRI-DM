@@ -8,7 +8,7 @@ namespace Aitri
     /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
     /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
-    /// Später hinzukommende Mac-Kürzel aus dem Konzept 5.3 sind hier bewusst frei gehalten: Cmd+F, Cmd+Alt+Y.
+    /// Die Mac-Kürzel aus dem Konzept 5.3 (Cmd+F Suchen, Cmd+Alt+Y Schnellansicht) sind vergeben.
     /// </para>
     /// </summary>
     public static class KeyMapTemplates
@@ -43,6 +43,7 @@ nav.openInLeft      Ctrl+Left
 nav.openInRight     Ctrl+Right
 nav.editPath        Ctrl+L
 nav.copyPath        Ctrl+Shift+C
+nav.gotoFolder      Shift+Enter
 panel.switch        Tab
 panel.swap          Ctrl+U
 tab.new             Ctrl+T
@@ -54,6 +55,11 @@ view.sortName       Ctrl+F3
 view.sortExt        Ctrl+F4
 view.sortDate       Ctrl+F5
 view.sortSize       Ctrl+F6
+view.sortCreated    Ctrl+F7
+view.sortFolder     Ctrl+F8
+view.flat           Ctrl+B
+compare.folders     Shift+F2
+search.open         Alt+F7
 sel.toggle          Insert, Space
 sel.pattern         Add
 sel.unpattern       Subtract
@@ -90,7 +96,10 @@ ki.explainError     Ctrl+Shift+E
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
-        // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren. Strg+←/→ (Mission Control) und Cmd+H/M (System) sind gemieden.
+        // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren (3: Ordner, nur Listen; 4: Erstellt). Strg+←/→ (Mission Control) und
+        // Cmd+H/M (System) sind gemieden.
+        // „Gehe zu Ordner des Eintrags“: Umschalt+Enter wie unter Windows, dazu Cmd+Umschalt+↑ (der umschließende Ordner, wie Cmd+↑ im Finder).
+        // „Flache Ansicht“: Cmd+B wie Strg+B unter Windows. „Ordner vergleichen“: Cmd+Umschalt+K (Windows Umschalt+F2).
         const string MacTable = @"
 nav.open            Meta+Down, Meta+O
 nav.parent          Meta+Up, Back
@@ -115,6 +124,7 @@ nav.openInLeft      Meta+Left
 nav.openInRight     Meta+Right
 nav.editPath        Meta+L
 nav.copyPath        Meta+Alt+C
+nav.gotoFolder      Shift+Enter, Meta+Shift+Up
 panel.switch        Tab
 panel.swap          Meta+U
 tab.new             Meta+T
@@ -126,6 +136,11 @@ view.sortName       Ctrl+Alt+Meta+D1
 view.sortExt        Ctrl+Alt+Meta+D2
 view.sortDate       Ctrl+Alt+Meta+D5
 view.sortSize       Ctrl+Alt+Meta+D6
+view.sortCreated    Ctrl+Alt+Meta+D4
+view.sortFolder     Ctrl+Alt+Meta+D3
+view.flat           Meta+B
+compare.folders     Meta+Shift+K
+search.open         Meta+F
 sel.toggle          Space, Meta+Shift+Space
 sel.pattern         Add, Meta+Alt+OemPlus
 sel.unpattern       Subtract, Meta+Alt+OemMinus

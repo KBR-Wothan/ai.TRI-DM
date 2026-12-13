@@ -86,6 +86,34 @@ namespace Aitri.Tests
                 Path.Combine(jobDir, RunLog.FolderName, "lauf.csv"));
         }
 
+        // ---------- Suchindex ----------
+
+        /// <summary>
+        /// Konzept 5.2/8: der Infobereich-Prozess (<c>--tray</c>) pflegt den Suchindex nicht – er legt keinen SearchHost an und hält keine
+        /// Schreibsperre; was er ablegt, holt der Abgleich beim nächsten Fensterstart nach. Belegt über die Bedingung, nicht über eine Wartezeit:
+        /// ein Hauptfenster, das neben dem laufenden Infobereich startet, wird Schreiber (hielte der Infobereich die Sperre, läse es nur).
+        /// </summary>
+        [AvaloniaFact]
+        public void Host_TrayProcess_NoIndex()
+        {
+            string indexDir = Path.Combine(_env.SettingsDir, IndexPlace.FolderName);
+            AppRuntime? main = null;
+            int exit = TrayMode.Run(_env.ExeDir, ["--tray"], start =>
+            {
+                Assert.False(Directory.Exists(indexDir));   // die Laufzeit des Infobereichs steht, ohne Index
+                main = _env.Start(new FakePlatform());
+                IIndexControl control = Assert.IsAssignableFrom<IIndexControl>(main.Services.IndexControl);
+                Pump.Until(() => control.Ready);
+                Assert.True(control.IsWriter);
+                Assert.Null(control.Failure);
+                return 0;
+            });
+            Assert.Equal(0, exit);
+            Assert.NotNull(main);
+            Assert.True(File.Exists(Path.Combine(indexDir, "index.db")));
+            Assert.NotNull(main!.Services.Index);
+        }
+
         // ---------- eine Instanz ----------
 
         [AvaloniaFact]
@@ -179,6 +207,35 @@ namespace Aitri.Tests
             Assert.Null(tray.Notification);
         }
 
+        // ---------- Aufgaben (Stufe B) ----------
+
+        /// <summary>
+        /// Überfällige Aufgaben in den Belegdaten des Einstellungsorts: Symbol „Belege warten“, der Tooltip nennt sie, eine Meldung kommt einmal
+        /// (nicht bei jedem Neulesen); erledigt, ist das Symbol wieder ruhend.
+        /// </summary>
+        [AvaloniaFact]
+        public void Tray_DueTasks_WaitingTooltipNoticeOnce()
+        {
+            JobStore store = WithJobs("Belege");
+            var docs = new DocStore(store.SettingsDir);
+            long id = docs.AddTask("Rechnung überweisen", DateOnly.FromDateTime(DateTime.Today).AddDays(-1));
+            TrayHost tray = Start(store, new FakeJobRunner());
+            Pump.Until(() => tray.State == TrayState.Waiting);
+            Assert.Contains(L.T("1 Aufgabe überfällig"), tray.Icon.ToolTipText);
+            Pump.Until(() => tray.Notification is { IsVisible: true });
+            Assert.Equal([TrayHost.TasksNoticeName + ": " + L.T("1 Aufgabe überfällig")], tray.Notification!.Lines);
+            tray.Notification.Close();
+            Pump.Until(() => tray.Notification == null);
+            tray.Refresh();
+            Pump.Until(() => true);
+            Assert.Null(tray.Notification);
+
+            docs.SetState(id, TaskState.Done);
+            tray.Refresh();
+            Pump.Until(() => tray.State == TrayState.Idle);
+            Assert.DoesNotContain(L.T("überfällig"), tray.Icon.ToolTipText);
+        }
+
         // ---------- Menü ----------
 
         [AvaloniaFact]
@@ -188,7 +245,7 @@ namespace Aitri.Tests
             var runner = new FakeJobRunner();
             TrayHost tray = Start(store, runner);
             List<NativeMenuItem> items = tray.Icon.Menu!.Items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).ToList();
-            Assert.Equal([L.T("Jetzt abarbeiten"), L.T("Belegeingang öffnen"), L.T("Beenden")], items.Select(i => i.Header));
+            Assert.Equal([L.T("Jetzt abarbeiten"), L.T("Belegeingang öffnen"), L.T("Aufgaben öffnen"), L.T("Beenden")], items.Select(i => i.Header));
 
             // ein Job: „Jetzt abarbeiten“ startet ihn direkt (von Hand – die Meldung sagt das Ergebnis)
             Assert.Null(items[0].Menu);
@@ -220,10 +277,15 @@ namespace Aitri.Tests
             Pump.Until(() => Started.Count == 2);
             Assert.Equal(["--inbox"], Started[1]);
 
+            // „Aufgaben öffnen“: ai.TRI.exe --tasks
+            items[2].Command!.Execute(null);
+            Pump.Until(() => Started.Count == 3);
+            Assert.Equal(["--tasks"], Started[2]);
+
             // „Beenden“: Symbol weg, der Prozess endet (Exited)
             bool exited = false;
             tray.Exited += () => exited = true;
-            items[2].Command!.Execute(null);
+            items[3].Command!.Execute(null);
             Pump.Until(() => exited);
             Assert.False(tray.Icon.IsVisible);
             Assert.False(JobChannelClient.TryPingAsync(JobChannelClient.PipeName(_env.SettingsDir), CancellationToken.None).GetAwaiter().GetResult());

@@ -381,6 +381,27 @@ namespace Aitri.Core.Tests
         [Fact] public void Prefix_IsSmaller() => Assert.Equal(-1, C("a", "a1"));
         [Fact] public void LeadingZeros_DoNotChangeOrderOfValue() => Assert.Equal(-1, C("a02", "a10"));
         [Fact] public void Null_IsSmallest() => Assert.Equal(-1, C(null!, "a"));
+
+        /// <summary>
+        /// Der Sortierschlüssel (flache Ansicht, Prüfung Task 15) ordnet ordinal verglichen genau wie der natürliche Vergleich – für jedes Paar aus
+        /// Namen mit Ziffern, führenden Nullen, Groß/Klein, Umlauten, Satzzeichen, Trennzeichen (U+0001) und Präfixen.
+        /// </summary>
+        [Fact]
+        public void SortKey_OrdinalOrder_SameAsCompare()
+        {
+            string[] names =
+            [
+                "", "a", "A", "a1", "a01", "a001", "a0", "a00", "a00b", "a0b", "a2", "a10", "a10b", "a9z", "a 2", "a-2", "a_2", "a.2", "Datei 2",
+                "Datei 10", "datei 010", "R-1043.pdf", "R-1043 (2).pdf", "R-104.pdf", "r-1043.PDF", "Ärger", "ärger", "Zebra", "zebra1", "1", "01",
+                "10", "9", "007", "7", "0", "00", "x\u0001y", "x\u0001", "x\u00011", "xy", "x!", "x~", "x9", "x:", "x/", "Ω", "ω2", "2026-11-03",
+                "2026-1-3", "IMG_0101.jpg", "IMG_101.jpg", "IMG_0101a.jpg", "99999999999999999999", "100000000000000000000",
+            ];
+            var cmp = new NaturalComparer();
+            foreach (string a in names)
+                foreach (string b in names)
+                    Assert.True(Math.Sign(cmp.Compare(a, b)) == Math.Sign(string.CompareOrdinal(NaturalComparer.SortKey(a), NaturalComparer.SortKey(b))),
+                        $"„{a}“ gegen „{b}“");
+        }
     }
 }
 

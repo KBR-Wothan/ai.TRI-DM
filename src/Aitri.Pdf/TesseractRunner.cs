@@ -81,7 +81,7 @@ namespace Aitri
         public async Task<Outcome> RunAsync(IReadOnlyList<string> arguments, TimeSpan timeLimit, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            ILimitedProcess process = launcher.Start(Program, arguments, new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir));
+            ILimitedProcess process = launcher.Start(Program, arguments, new ProcessLimits(MemoryLimit, timeLimit, Sandboxed: true, WorkDir: workDir, LowPriority: true));
             using (process)
             {
                 Started?.Invoke(process.Id);

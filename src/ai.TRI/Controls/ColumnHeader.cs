@@ -116,10 +116,25 @@ namespace Aitri.Controls
         /// <summary>Rand einer gezeigten Spalte in Koordinaten des Kopfs; null, wenn sie nicht gezeigt wird.</summary>
         public Rect? ColumnRect(string id)
         {
-            foreach (ColumnSlot s in _columns.Layout(Bounds.Width))
+            foreach (ColumnSlot s in _columns.Layout(Bounds.Width, ShowHits))
                 if (s.Id == id) return new Rect(s.X, 0, s.Width, Bounds.Height);
             return null;
         }
+
+        /// <summary>Wie <see cref="FileListControl.ShowHits"/>: die Spalte „Fundstelle“ wird nur gelegt, wenn die Liste Fundstellen hat.</summary>
+        public bool ShowHits
+        {
+            get => _showHits;
+            set
+            {
+                if (_showHits == value) return;
+                _showHits = value;
+                _titlesStale = true;
+                InvalidateVisual();
+            }
+        }
+
+        bool _showHits;
 
         void OnColumnsChanged()
         {
@@ -146,7 +161,7 @@ namespace Aitri.Controls
         {
             Size size = Bounds.Size;
             if (Background is { } bg) ctx.FillRectangle(bg, new Rect(size));
-            ColumnSlot[] slots = _columns.Layout(size.Width);
+            ColumnSlot[] slots = _columns.Layout(size.Width, ShowHits);
             if (_titlesStale || _titlesVersion != _columns.Version) RebuildTitles();
             IPen? line = SeparatorBrush is { } sb ? new Pen(sb, 1) : null;
             for (int i = 0; i < slots.Length; i++)
@@ -202,6 +217,7 @@ namespace Aitri.Controls
             var face = new Typeface(FontFamily, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal);
             foreach (string id in _columns.Visible)
             {
+                if (id == FileColumns.Hit && !ShowHits) continue;   // wird nicht gelegt
                 string title = FileColumns.Title(id);
                 _titles[id] = new TextLayout(title, face, FontSize, Foreground, textWrapping: TextWrapping.NoWrap);
                 _drawnTitles.Add(title);
@@ -246,7 +262,7 @@ namespace Aitri.Controls
             if (!pt.Properties.IsLeftButtonPressed) return;
             e.Handled = true;
             Point p = e.GetPosition(this);
-            ColumnSlot[] slots = _columns.Layout(Bounds.Width);
+            ColumnSlot[] slots = _columns.Layout(Bounds.Width, ShowHits);
             int edge = EdgeAt(p.X, slots);
             _pressedAt = p;
             _moved = false;
@@ -281,7 +297,7 @@ namespace Aitri.Controls
                 if (Math.Abs(p.X - _pressedAt.X) > DragThreshold || Math.Abs(p.Y - _pressedAt.Y) > DragThreshold) _moved = true;
                 return;
             }
-            Cursor = EdgeAt(p.X, _columns.Layout(Bounds.Width)) >= 0 ? ResizeCursor : null;
+            Cursor = EdgeAt(p.X, _columns.Layout(Bounds.Width, ShowHits)) >= 0 ? ResizeCursor : null;
         }
 
         protected override void OnPointerReleased(PointerReleasedEventArgs e)

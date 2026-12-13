@@ -210,6 +210,201 @@ namespace Aitri.Core.Tests
             Assert.Equal(MarkStyle.Accent, old.Mark);
         }
 
+        /// <summary>
+        /// Stand 4: Einstellungen der Suche (Suchorte mit Ausschlüssen, versteckte Ordner überspringen, einmaliger Archiv-Hinweis) – Vorgaben,
+        /// Speichern und Laden, eine alte settings.json ohne „Search“ bekommt die Vorgaben.
+        /// </summary>
+        [Fact]
+        public void Settings_Search_DefaultsAndRoundTrip()
+        {
+            var fresh = new AppSettings();
+            Assert.NotNull(fresh.Search);
+            Assert.Empty(fresh.Search.Locations);
+            Assert.True(fresh.Search.SkipHidden);
+            Assert.False(fresh.Search.ArchiveHintShown);
+            Assert.True(fresh.Search.UseEverything);
+            Assert.Equal("", new SearchLocation().Path);
+            Assert.Empty(new SearchLocation().Excluded);
+
+            string dir = Sub("cfg-search");
+            var store = new SettingsStore(Place(dir));
+            var s = new AppSettings();
+            s.Search.Locations.Add(new SearchLocation { Path = @"D:\Archiv", Excluded = [@"D:\Archiv\Alt", @"D:\Archiv\Kopie"] });
+            s.Search.Locations.Add(new SearchLocation { Path = @"E:\Rechnungen" });
+            s.Search.SkipHidden = false;
+            s.Search.ArchiveHintShown = true;
+            s.Search.UseEverything = false;
+            store.Save(SettingsStore.SettingsFile, s);
+
+            AppSettings back = store.Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.Equal(2, back.Search.Locations.Count);
+            Assert.Equal(@"D:\Archiv", back.Search.Locations[0].Path);
+            Assert.Equal(new[] { @"D:\Archiv\Alt", @"D:\Archiv\Kopie" }, back.Search.Locations[0].Excluded);
+            Assert.Equal(@"E:\Rechnungen", back.Search.Locations[1].Path);
+            Assert.Empty(back.Search.Locations[1].Excluded);
+            Assert.False(back.Search.SkipHidden);
+            Assert.True(back.Search.ArchiveHintShown);
+            Assert.False(back.Search.UseEverything);
+
+            File.WriteAllText(Path.Combine(dir, SettingsStore.SettingsFile), "{ \"FontSize\": 15 }");   // Fassung vor Stand 4
+            AppSettings old = new SettingsStore(Place(dir)).Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.Empty(old.Search.Locations);
+            Assert.True(old.Search.SkipHidden);
+            Assert.False(old.Search.ArchiveHintShown);
+            Assert.True(old.Search.UseEverything);
+        }
+
+        /// <summary>F9: die Kopie zum Speichern im Hintergrund teilt keine Liste der Suche (auch nicht die Ausschlüsse eines Suchorts).</summary>
+        [Fact]
+        public void Settings_Search_CloneIndependent()
+        {
+            var s = new AppSettings();
+            s.Search.Locations.Add(new SearchLocation { Path = @"D:\Archiv", Excluded = [@"D:\Archiv\Alt"] });
+
+            AppSettings c = s.Clone();
+            Assert.NotSame(s.Search, c.Search);
+            Assert.NotSame(s.Search.Locations, c.Search.Locations);
+            Assert.NotSame(s.Search.Locations[0], c.Search.Locations[0]);
+            Assert.NotSame(s.Search.Locations[0].Excluded, c.Search.Locations[0].Excluded);
+            Assert.Equal(@"D:\Archiv", c.Search.Locations[0].Path);
+            Assert.Equal(new[] { @"D:\Archiv\Alt" }, c.Search.Locations[0].Excluded);
+
+            c.Search.SkipHidden = false;
+            c.Search.ArchiveHintShown = true;
+            c.Search.Locations[0].Path = @"D:\Anders";
+            c.Search.Locations[0].Excluded.Add(@"D:\Archiv\Neu");
+            c.Search.Locations.Add(new SearchLocation { Path = @"E:\Rechnungen" });
+
+            Assert.True(s.Search.SkipHidden);
+            Assert.False(s.Search.ArchiveHintShown);
+            Assert.Equal(@"D:\Archiv", Assert.Single(s.Search.Locations).Path);
+            Assert.Equal(new[] { @"D:\Archiv\Alt" }, s.Search.Locations[0].Excluded);
+        }
+
+        /// <summary>
+        /// Task 11: Vorgaben des Ordnervergleichs (rekursiv, Verschobene an, Inhalt und Stundenversatz aus, Ausschlüsse Thumbs.db, desktop.ini,
+        /// ~$*), Speichern und Laden; eine alte settings.json ohne „Compare“ bekommt die Vorgaben.
+        /// </summary>
+        [Fact]
+        public void Settings_Compare_DefaultsAndRoundTrip()
+        {
+            var fresh = new AppSettings();
+            Assert.True(fresh.Compare.Recursive);
+            Assert.True(fresh.Compare.DetectMoved);
+            Assert.False(fresh.Compare.Content);
+            Assert.False(fresh.Compare.IgnoreHourOffset);
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, fresh.Compare.Excludes);
+            CompareOptions o = CompareOptions.From(fresh.Compare);
+            Assert.True(o.Recursive);
+            Assert.True(o.DetectMoved);
+            Assert.False(o.Content);
+            Assert.False(o.IgnoreHourOffset);
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, o.Excludes);
+            Assert.Equal(fresh.Compare.Excludes, o.Excludes);
+            Assert.NotSame(fresh.Compare.Excludes, o.Excludes);
+            Assert.Equal(TimeSpan.FromSeconds(2), CompareOptions.Tolerance);
+
+            string dir = Sub("cfg-compare");
+            var store = new SettingsStore(Place(dir));
+            var s = new AppSettings();
+            s.Compare.Recursive = false;
+            s.Compare.Content = true;
+            s.Compare.IgnoreHourOffset = true;
+            s.Compare.DetectMoved = false;
+            s.Compare.Excludes = ["*.tmp"];
+            store.Save(SettingsStore.SettingsFile, s);
+            AppSettings back = store.Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.False(back.Compare.Recursive);
+            Assert.True(back.Compare.Content);
+            Assert.True(back.Compare.IgnoreHourOffset);
+            Assert.False(back.Compare.DetectMoved);
+            Assert.Equal(new[] { "*.tmp" }, back.Compare.Excludes);
+
+            File.WriteAllText(Path.Combine(dir, SettingsStore.SettingsFile), "{ \"FontSize\": 15 }");   // Fassung vor Stand 4
+            AppSettings old = new SettingsStore(Place(dir)).Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.True(old.Compare.Recursive);
+            Assert.True(old.Compare.DetectMoved);
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, old.Compare.Excludes);
+        }
+
+        /// <summary>F9: die Kopie zum Speichern im Hintergrund teilt die Ausschlüsse des Vergleichs nicht.</summary>
+        [Fact]
+        public void Settings_Compare_CloneIndependent()
+        {
+            var s = new AppSettings();
+            AppSettings c = s.Clone();
+            Assert.NotSame(s.Compare, c.Compare);
+            Assert.NotSame(s.Compare.Excludes, c.Compare.Excludes);
+            c.Compare.Excludes.Add("*.bak");
+            c.Compare.Content = true;
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, s.Compare.Excludes);
+            Assert.False(s.Compare.Content);
+        }
+
+        /// <summary>
+        /// Konzept 5.2 (Datenschutz): Der Suchindex steht nie in settings.json – er liegt in eigenem Ordner <c>Index</c>, wird nicht mit den
+        /// Einstellungen exportiert und nie gesendet. Geprüft an den Typen (kein Feld der Einstellungen hat einen Typ des Index) und an der
+        /// gespeicherten Datei: das Speichern legt nichts außer settings.json an, kein Schlüssel heißt wie Indexdaten (genau, nicht als
+        /// Wortteil – „TabIndex“ oder „ContextMenu“ wären harmlos), und kein Wert nennt die Datenbank oder den Ordner des Index.
+        /// </summary>
+        [Fact]
+        public void Settings_NeverContainIndexData()
+        {
+            var indexTypes = new HashSet<Type>
+            {
+                typeof(ISearchIndex), typeof(IndexedFile), typeof(IndexRoot), typeof(IndexPlace), typeof(IndexText), typeof(TextState),
+            };
+            var seen = new HashSet<Type>();
+            void Walk(Type t, string where)
+            {
+                if (!seen.Add(t)) return;
+                Assert.False(indexTypes.Contains(t), $"{where} hat den Typ {t.Name} des Suchindex");
+                if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) Walk(a, where);
+                if (t.IsArray) Walk(t.GetElementType()!, where);
+                if (t.Namespace != typeof(AppSettings).Namespace) return;
+                foreach (var f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) Walk(f.FieldType, t.Name + "." + f.Name);
+                foreach (var p in t.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) Walk(p.PropertyType, t.Name + "." + p.Name);
+            }
+            Walk(typeof(AppSettings), nameof(AppSettings));
+
+            string dir = Sub("cfg-index");
+            var s = new AppSettings();
+            s.Search.Locations.Add(new SearchLocation { Path = @"D:\Archiv", Excluded = [@"D:\Archiv\Alt"] });
+            new SettingsStore(Place(dir)).Save(SettingsStore.SettingsFile, s);
+            Assert.Equal(new[] { SettingsStore.SettingsFile }, Directory.GetFileSystemEntries(dir).Select(Path.GetFileName));
+            string json = File.ReadAllText(Path.Combine(dir, SettingsStore.SettingsFile));
+            var keys = new List<string>();
+            var values = new List<string>();
+            void WalkJson(System.Text.Json.JsonElement e)
+            {
+                if (e.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    foreach (var p in e.EnumerateObject()) { keys.Add(p.Name); WalkJson(p.Value); }
+                else if (e.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    foreach (var i in e.EnumerateArray()) WalkJson(i);
+                else if (e.ValueKind == System.Text.Json.JsonValueKind.String)
+                    values.Add(e.GetString()!);
+            }
+            using (var doc = System.Text.Json.JsonDocument.Parse(json)) WalkJson(doc.RootElement);
+            Assert.Contains("Locations", keys);
+            Assert.Contains(@"D:\Archiv\Alt", values);
+
+            // Schlüssel, unter denen Indexzeilen, Seitentext oder der Ort der Datenbank stünden – genau so geschrieben
+            var indexKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Index", "SearchIndex", "IndexPlace", "IndexDir", "DbFile", "OcrDir", "Roots", "Files", "Pages", "PageTexts", "Text", "Texts",
+                "Sha", "Ocr", "Fts",
+            };
+            Assert.DoesNotContain(keys, indexKeys.Contains);
+            // kein Wert nennt die Datenbank oder einen Pfad im Ordner des Index (der läge neben settings.json)
+            IndexPlace place = IndexPlace.Resolve(dir, new FakeFileSystem(), dir);
+            Assert.Equal(Path.Combine(dir, "Index"), place.Dir);
+            foreach (string v in values)
+            {
+                Assert.DoesNotContain("index.db", v, StringComparison.OrdinalIgnoreCase);
+                Assert.False(FsPath.IsSameOrInside(place.Dir, v, StringComparer.OrdinalIgnoreCase), $"Wert {v} liegt im Ordner des Index");
+            }
+        }
+
         [Fact]
         public void Save_Failure_LeavesNoTmpAndKeepsNothingBroken()
         {

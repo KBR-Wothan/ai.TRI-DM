@@ -315,11 +315,14 @@ namespace Aitri.Inbox
             }
         }
 
-        /// <summary>Begründung, Name und Ziel der gewählten Zeile in die Felder unter der Liste.</summary>
+        /// <summary>Begründung, Belegdaten, Name und Ziel der gewählten Zeile in die Felder unter der Liste.</summary>
         void ShowCurrent()
         {
             InboxRow? row = Current;
-            ReasonText.Text = row is { Reason.Length: > 0 } ? L.F("Begründung: {0}", row.Reason) : "";
+            var lines = new List<string>();
+            if (row is { Reason.Length: > 0 }) lines.Add(L.F("Begründung: {0}", row.Reason));
+            if (row?.Proposal is { } proposal) lines.AddRange(DocDataText.Lines(proposal.Data, proposal.DataProblem));
+            ReasonText.Text = string.Join("\n", lines);
             if (!NameBox.IsKeyboardFocusWithin) NameBox.Text = row?.NameStem ?? "";
             FolderBox.Text = row?.Folder ?? "";
             UpdateButtons();

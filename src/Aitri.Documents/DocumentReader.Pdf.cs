@@ -38,34 +38,25 @@ namespace Aitri
         DocumentContent ReadPdf(byte[] data, int maxPages, int maxChars, bool images, CancellationToken ct)
         {
             var pdfium = new PdfiumAccess(!SimulateMissingPdfium && HasPdfium);
-            // Seitenzahl vorab mit PDFium (nach /Count) und der Seitenbaum nach der Zahl seiner Verweise, bevor PdfPig ihn anlegt
-            int? counted = pdfium.PageCount(data);
-            if (counted > MaxPdfPages) throw new DocumentLimitException();
-            var budget = new PdfBudget();
-            budget.PageTree.ScanFile(data);
+            PdfBudget budget = PdfPages.Prepare(data, pdfium, out int? counted);
             var sb = new StringBuilder();
             var states = new List<PageState>();
             int letters = 0, total;
             try
             {
-                var options = new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, FilterProvider = new LimitedFilterProvider(budget) };
-                // fehlende Schriften überspringen statt abzubrechen: der übrige Text reicht der KI meist
-                using PdfDocument doc = PdfDocument.Open(data, options);
-                doc.AddPageFactory<PageCheck>(new PageCheckFactory(doc.Structure, budget));
-                total = doc.NumberOfPages;
-                if (total > MaxPdfPages) throw new DocumentLimitException();
+                using PdfPages pdf = PdfPages.Open(data, budget);
+                total = pdf.Total;
                 for (int i = 1; i <= Math.Min(maxPages, total); i++)
                 {
                     // genug Text: die übrigen Seiten werden nicht mehr gebraucht
                     if (sb.Length >= maxChars && letters >= MinTextChars) break;
                     ct.ThrowIfCancellationRequested();
-                    (PageState state, string text) = ReadPage(doc, i, budget);
-                    if (budget.Exceeded) budget.FailDocument();
+                    (PageState state, string text) = pdf.Read(i);
                     states.Add(state);
                     if (text.Length == 0) continue;
                     if (sb.Length > 0) sb.Append("\n\n");
                     sb.Append(text);
-                    foreach (char c in text) if (!char.IsWhiteSpace(c)) letters++;
+                    letters += Letters(text);
                 }
             }
             catch (Exception e) when (Skippable(e, budget) && images && pdfium.Available && counted > 0)
@@ -89,6 +80,129 @@ namespace Aitri
             // nichts Brauchbares und mindestens eine Seite zu groß: das sagen, statt ein leeres Ergebnis zu liefern
             if (letters == 0 && pageImages.Count == 0 && states.Contains(PageState.OverBudget)) throw new DocumentLimitException();
             return new DocumentContent(Truncate(sb.ToString(), maxChars), pageImages, total, missing);
+        }
+
+        /// <summary>
+        /// Text für den Index je Seite (Seite n in Pages[n − 1]; eine Seite über dem Budget oder mit einem Fehler von PdfPig bleibt leer,
+        /// die Nummern stimmen weiter): die ersten <paramref name="maxPages"/> Seiten, zusammen höchstens <paramref name="maxChars"/> Zeichen
+        /// – die Seite, die darüber käme, wird gekürzt, danach endet es (gekürzt). Ist das Budget der ganzen Datei (<see cref="PdfBudget"/>)
+        /// nach Seiten mit zusammen mindestens <see cref="MinTextChars"/> Zeichen aufgebraucht, bleiben die gelesenen Seiten, ebenfalls gekürzt
+        /// (anders als <see cref="ReadPdf"/>, das für die KI nur die ersten Seiten liest). Weniger als <see cref="MinTextChars"/> Zeichen (ohne
+        /// Leerraum) auf allen gelesenen Seiten: <see cref="TextState.NoTextLayer"/>. Nichts lesbar und eine Seite zu groß, oder das Budget der
+        /// Datei aufgebraucht, bevor genug Text da war: <see cref="DocumentLimitException"/> (zu groß).
+        /// </summary>
+        IndexText PdfIndexText(byte[] data, int maxPages, int maxChars, CancellationToken ct)
+        {
+            var pdfium = new PdfiumAccess(!SimulateMissingPdfium && HasPdfium);
+            PdfBudget budget = PdfPages.Prepare(data, pdfium, out _);
+            using PdfPages pdf = PdfPages.Open(data, budget);
+            var pages = new List<string>();
+            long chars = 0;
+            int letters = 0;
+            bool truncated = pdf.Total > maxPages, overBudget = false;
+            for (int i = 1; i <= Math.Min(maxPages, pdf.Total); i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                PageState state;
+                string raw;
+                try
+                {
+                    (state, raw) = pdf.Read(i);
+                }
+                catch (Exception e) when (budget.Exceeded && e is not OperationCanceledException)
+                {
+                    // das Budget der ganzen Datei (Schriften, Objektströme …) ist aufgebraucht: die gelesenen Seiten bleiben, der Rest fehlt –
+                    // „mehr wird abgeschnitten und als gekürzt vermerkt“ (Konzept 5.2); ohne genug Text bis hierher ist die Datei zu groß
+                    if (letters < MinTextChars) throw new DocumentLimitException();
+                    truncated = true;
+                    break;
+                }
+                overBudget |= state == PageState.OverBudget;
+                string text = IndexClean(raw);
+                bool over = chars + text.Length > maxChars;
+                if (over) text = Truncate(text, (int)(maxChars - chars));
+                if (!over || text.Length > 0) pages.Add(text);
+                chars += text.Length;
+                letters += Letters(text);
+                if (over)
+                {
+                    truncated = true;
+                    break;
+                }
+            }
+            if (letters == 0 && overBudget) throw new DocumentLimitException();
+            return new IndexText(pages, true, truncated, letters < MinTextChars ? TextState.NoTextLayer : TextState.Indexed, null);
+        }
+
+        /// <summary>Zeichen ohne Leerraum.</summary>
+        static int Letters(string text)
+        {
+            int n = 0;
+            foreach (char c in text) if (!char.IsWhiteSpace(c)) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Die mit PdfPig geöffnete PDF und ihre Seiten, jede einzeln gelesen (erst die Prüfung des Inhalts gegen das <see cref="PdfBudget"/>,
+        /// dann der Text) – der gemeinsame Weg für den Text für die KI (<see cref="ReadPdf"/>) und den Text je Seite für den Index.
+        /// </summary>
+        sealed class PdfPages : IDisposable
+        {
+            readonly PdfDocument _doc;
+            readonly PdfBudget _budget;
+
+            PdfPages(PdfDocument doc, PdfBudget budget, int total)
+            {
+                _doc = doc;
+                _budget = budget;
+                Total = total;
+            }
+
+            /// <summary>Zahl der Seiten nach PdfPig.</summary>
+            public int Total { get; }
+
+            /// <summary>
+            /// Vor dem Öffnen: Seitenzahl mit PDFium (nach /Count; <paramref name="counted"/>, null ohne PDFium) und der Seitenbaum nach der
+            /// Zahl seiner Verweise, bevor PdfPig ihn anlegt. Mehr als <see cref="MaxPdfPages"/> Seiten → <see cref="DocumentLimitException"/>;
+            /// Kennwort (PDFium) → <see cref="PdfPasswordProtectedException"/>.
+            /// </summary>
+            public static PdfBudget Prepare(byte[] data, PdfiumAccess pdfium, out int? counted)
+            {
+                counted = pdfium.PageCount(data);
+                if (counted > MaxPdfPages) throw new DocumentLimitException();
+                var budget = new PdfBudget();
+                budget.PageTree.ScanFile(data);
+                return budget;
+            }
+
+            /// <summary>Öffnet die PDF mit PdfPig (fehlende Schriften überspringen statt abzubrechen: der übrige Text reicht meist).</summary>
+            public static PdfPages Open(byte[] data, PdfBudget budget)
+            {
+                var options = new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, FilterProvider = new LimitedFilterProvider(budget) };
+                PdfDocument doc = PdfDocument.Open(data, options);
+                try
+                {
+                    doc.AddPageFactory<PageCheck>(new PageCheckFactory(doc.Structure, budget));
+                    int total = doc.NumberOfPages;
+                    if (total > MaxPdfPages) throw new DocumentLimitException();
+                    return new PdfPages(doc, budget, total);
+                }
+                catch
+                {
+                    doc.Dispose();
+                    throw;
+                }
+            }
+
+            /// <summary>Seite <paramref name="number"/> (ab 1): Zustand und Text; ist das Budget der ganzen Datei erschöpft → Ausnahme.</summary>
+            public (PageState State, string Text) Read(int number)
+            {
+                (PageState, string) page = ReadPage(_doc, number, _budget);
+                if (_budget.Exceeded) _budget.FailDocument();
+                return page;
+            }
+
+            public void Dispose() => _doc.Dispose();
         }
 
         /// <summary>Eine Seite: erst die Prüfung des Inhalts (Budget), dann der Text. Fehler und Grenzen betreffen nur diese Seite.</summary>
