@@ -124,6 +124,20 @@ namespace Aitri.Pdf.Tests
             Assert.Equal(new[] { source }, Directory.EnumerateFiles(_dir).ToArray());
         }
 
+        /// <summary>M2: mehr Seiten, als der Index behält (2 000), werden nicht erkannt – die Datei bleibt, wie sie ist, es wird nichts verworfen-erkannt.</summary>
+        [Fact]
+        public async Task RecognizePages_MoreThanIndexLimitPages_OcrException_NothingRun()
+        {
+            byte[] pdf = TestPdfs.Scan(IndexLimits.MaxPages + 1);
+            var launcher = new RecordingLauncher(new WinProcessLauncher(_work));
+            string source = Write(pdf);
+
+            await Assert.ThrowsAsync<OcrException>(() => Tools(launcher).RecognizePagesAsync(source, Options(), Ct));
+
+            Assert.DoesNotContain(launcher.Starts, s => s.Program == ToolPaths.TesseractExeIn(ToolPaths.TesseractDir(AppContext.BaseDirectory)));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(_work));
+            Assert.Equal(pdf, File.ReadAllBytes(source));
+        }
         [Fact]
         public async Task RecognizePages_ToolsMissing_PdfToolsUnavailable()
         {

@@ -91,7 +91,8 @@ namespace Aitri
         /// <see cref="OcrOptions.SkipIfText"/> bleibt vorhandener Text, wie er ist) – <b>ohne</b> eine PDF zu schreiben: weder ein Ziel noch eine
         /// Kopie, die Quelle bleibt unverändert. Darum werden auch signierte PDFs und E-Rechnungen erkannt (F14); <see cref="MakeSearchableAsync"/>
         /// lässt sie unberührt, weil es sie neu schreiben müsste. Fehler und Ausnahmen wie bei <see cref="MakeSearchableAsync"/>
-        /// (<see cref="OcrException"/>, <see cref="PdfToolsUnavailableException"/>, <see cref="FsException"/>, <see cref="OperationCanceledException"/>).
+        /// (<see cref="OcrException"/>, <see cref="PdfToolsUnavailableException"/>, <see cref="FsException"/>, <see cref="OperationCanceledException"/>);
+        /// mehr als <see cref="IndexLimits.MaxPages"/> Seiten (so viele behält der Index) werden nicht erkannt: <see cref="OcrException"/>.
         /// </summary>
         Task<IReadOnlyList<string>> RecognizePagesAsync(string source, OcrOptions o, CancellationToken ct);
 

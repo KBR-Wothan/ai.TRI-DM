@@ -327,6 +327,7 @@ namespace Aitri.Core.Tests
             var expected = new Dictionary<GapReason, string>
             {
                 [GapReason.NoTextLayer] = "Scan ohne Textebene",
+                [GapReason.NoTextFound] = "Scan, Text erkannt – keiner gefunden",
                 [GapReason.Protected] = "verschlüsselt/geschützt",
                 [GapReason.TooLarge] = "zu groß",
                 [GapReason.Unsupported] = "Format nicht unterstützt",

@@ -452,6 +452,49 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// I1: Scans, bei denen die Erkennung keinen Text fand, stehen eigens in der Lückenliste („Scan, Text erkannt – keiner gefunden“); dort
+        /// bietet „Erneut erkennen“ einen neuen Versuch an (Auftrag mit <see cref="OcrIndexJob.RetryBlank"/>).
+        /// </summary>
+        [AvaloniaFact]
+        public void Search_GapList_RecognizeAgainButton_QueuesRetryJob()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string pdf = File(a, "Rechnung.pdf"), scan = File(a, "Leer.pdf");
+            var ui = Open(env, a);
+            var tools = new Aitri.Core.Tests.FakePdfTools();
+            ui.Rt.Services.Pdf = tools;
+            ui.Rt.Services.PdfStatus = new PdfToolsStatus(tools);
+            ui.Rt.Services.PdfStatus.RefreshAsync().Wait(TestContext.Current.CancellationToken);
+            ui.Rt.Services.Settings.Search = new SearchSettings { Locations = [new SearchLocation { Path = a }] };
+            ui.Index.Place = new IndexPlace(env.Folder("Index"), false);
+            ui.Reader.Pages(pdf, "die Rechnung");
+            MainWindow w = ui.W;
+            Pump.Until(() => ListOf(w).IsFocused);
+            AltF7(w);
+            WaitForOverlay<SearchDialog>(w);
+            Type(w, "Rechnung");
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            var (_, source) = WaitForResult(ui, 1);
+            source.Gaps.Add(GapReason.NoTextFound, scan);
+            Pump.Until(() => GapsOf(w).IsEffectivelyVisible && GapsOf(w).GapText == "1 Datei nicht durchsucht");
+
+            GapsOf(w).GapButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var gaps = WaitForOverlay<GapListDialog>(w);
+            Assert.Contains("Scan, Text erkannt – keiner gefunden (1)", gaps.Headings);
+            Assert.False(gaps.RecognizeControl.IsEffectivelyVisible);
+            Assert.True(gaps.RecognizeAgainControl.IsEffectivelyVisible);
+            Assert.True(gaps.RecognizeAgainControl.IsEffectivelyEnabled);
+            gaps.RecognizeAgainControl.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump.Until(() => !OverlayOpen(w));
+
+            Pump.Until(() => ui.Rt.Services.Queue!.Jobs.OfType<OcrIndexJob>().Any());
+            OcrIndexJob job = ui.Rt.Services.Queue!.Jobs.OfType<OcrIndexJob>().Single();
+            Assert.Equal(new[] { scan }, job.Files);
+            Assert.True(job.RetryBlank);
+            w.Close();
+        }
         /// <summary>Fehlen die Werkzeuge der Texterkennung (aus dem Zwischenspeicher), ist der Knopf ausgegraut und der Grund steht darüber.</summary>
         [AvaloniaFact]
         public void Search_GapList_RecognizeButton_ToolsMissing_DisabledWithReason()

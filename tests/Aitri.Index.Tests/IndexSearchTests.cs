@@ -148,6 +148,30 @@ public sealed class IndexSearchTests : IAsyncLifetime
             await Same(odd);
     }
 
+    /// <summary>
+    /// I1: ein Scan, dessen Prüfsumme einen Vermerk „kein Text erkannt“ hat, steht in den Lücken als „Text erkannt – keiner gefunden“, die
+    /// übrigen Scans weiter als „ohne Textebene“.
+    /// </summary>
+    [Fact]
+    public async Task Gaps_ScanWithBlankMarker_NoTextFound()
+    {
+        var ocr = new OcrStore(_t.P("Index/Ocr"));
+        string a = Doc("Leer.pdf"), b = Doc("Neu.pdf");
+        foreach ((string path, string sha) in new[] { (a, new string('a', 64)), (b, new string('b', 64)) })
+        {
+            var e = new FileEntry { Name = FsPath.Name(path), Kind = EntryKind.File, Size = 100, ModifiedUtc = March, Attributes = FileAttributes.Archive };
+            _store.SetText(path, new IndexText([], true, false, TextState.NoTextLayer, "Scan"), sha, false, e);
+        }
+        ocr.WriteBlank(new string('a', 64), "deu+eng");
+        Ready();
+        var gaps = new SearchGaps();
+        var engine = new SearchEngine(_fs, () => _store, _pool, null, () => _settings, ocr: () => ocr);
+
+        await engine.RunAsync(Q("Rechnung", useIndex: true), _ => { }, gaps, Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+
+        Assert.Equal(new[] { a }, gaps.ByReason[GapReason.NoTextFound]);
+        Assert.Equal(new[] { b }, gaps.ByReason[GapReason.NoTextLayer]);
+    }
     /// <summary>F3: eine Phrase über einen Zeilenwechsel (PDF-Text) findet der Index genauso wie die Suche ohne Index.</summary>
     [Fact]
     public async Task Phrase_AcrossLineBreak_SameWithAndWithoutIndex()

@@ -784,7 +784,7 @@ public sealed partial class IndexStore : ISearchIndex
             if (OcrStore.IsSha(sha)) _ocr.Delete(sha);
     }
 
-    void DeleteAllOcr() => DeleteOcr(_ocr.AllShas());
+    void DeleteAllOcr() => DeleteOcr(_ocr.AllShas().Concat(_ocr.AllBlankShas()).Distinct());
 
     static void Exec(SqliteConnection c, string sql)
     {
