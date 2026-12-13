@@ -2195,3 +2195,82 @@
 2242	Prüfsumme
 2243	Anzahl
 2244	Pfade
+2245	Steuerart
+2246	Steuerjahr
+2247	Steuernummer
+2248	Steuer festgesetzt
+2249	Vorauszahlung
+2250	Kennzeichen
+2251	Fahrzeugkosten
+2252	Kilometerstand
+2253	HU/TÜV bis
+2254	Leasingende
+2255	Stichtag
+2256	Rate
+2257	Zinsen
+2258	Tilgung
+2259	Restschuld
+2260	Patient
+2261	Erstattung durch
+2262	Eingereicht
+2263	Erstattet
+2264	Bestellnummer
+2265	Mahnstufe
+2266	zu Rechnung
+2267	Mahngebühr
+2268	Offene Posten
+2269	Nebenkosten (BetrKV) je Jahr
+2270	Verträge und Versicherungen
+2271	Steuerbescheide
+2272	Lohnanteile § 35a je Jahr
+2273	Fahrzeugkosten je Jahr
+2274	Darlehen
+2275	Mahnungen
+2276	Mahnung ohne Rechnung
+2277	Ohne Gewähr: bezahlt ist, was der Beleg, die Zahlungsart oder eine erledigte Zahlungsaufgabe ausweist.
+2278	{0} umlagefähige Belege ohne Betrag oder Datum sind nicht mitgezählt.
+2279	Jahr = Ende des Leistungszeitraums, sonst Belegdatum. Grundlage der Abrechnung, keine Abrechnung.
+2280	Kostenart
+2281	Kündigungstermin
+2282	Noch keine Verträge, Policen oder Beitragsrechnungen in den Belegdaten.
+2283	Je Jahr: Beitrag laut jüngstem Beleg des Jahres. ⚠ = Beitrag gestiegen oder Beitragserhöhung angekündigt.
+2284	Bescheid vom
+2285	festgesetzt
+2286	Nachzahlung (−: Erstattung)
+2287	Einspruch bis
+2288	Noch keine Steuerbescheide in den Belegdaten.
+2289	Einkommensteuer
+2290	Grundsteuer
+2291	Kfz-Steuer
+2292	Gewerbesteuer
+2293	Umsatzsteuer
+2294	sonstige
+2295	Jahr = Belegdatum; maßgeblich für § 35a ist das Jahr der Zahlung. Ohne Gewähr.
+2296	{0} km am {1}
+2297	HU bis {0}
+2298	Leasingende {0}
+2299	Fahrzeug
+2300	PKV
+2301	GKV
+2302	Beihilfe
+2303	keine
+2304	Kraftstoff
+2305	Werkstatt
+2306	Versicherung
+2307	Steuer
+2308	Leasing
+2309	Prüfung (HU/AU)
+2310	Summe {0}
+2311	Noch keine Darlehens- oder Kontoauszüge mit Restschuld in den Belegdaten.
+2312	⚠ = Restschuld höher als beim vorigen Auszug.
+2313	erstattet
+2314	Eigenanteil
+2315	eingereicht
+2316	{0}: Rechnungen {1}, Eigenanteil (soweit erstattet) {2}
+2317	Noch keine Gesundheitsrechnungen in den Belegdaten.
+2318	{0}: Hauptuntersuchung{1} bis {2}
+2319	Regel HU: fällig laut Beleg{0}.
+2320	{0}: Leasingende{1} am {2} vormerken
+2321	Regel Leasingende: laut Beleg{0}.
+2322	{0}: Mahnung klären{1}
+2323	Regel Mahnung: Mahnstufe {0} laut Beleg{1}.
