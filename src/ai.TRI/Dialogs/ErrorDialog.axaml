@@ -3,7 +3,7 @@
            xmlns:l="using:Aitri"
            xmlns:d="using:Aitri.Dialogs"
            x:Class="Aitri.Dialogs.ErrorDialog"
-           HorizontalAlignment="Center" VerticalAlignment="Center" Width="600">
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="700">
   <!-- Rückfrage eines Auftrags: eine Datei ging nicht. Datei, Grund, sperrende Programme; Wiederholen ist Standard -->
   <Border Classes="overlay" Padding="16,14">
     <StackPanel Spacing="10">
