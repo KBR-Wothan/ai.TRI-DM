@@ -93,6 +93,26 @@ namespace Aitri.Core.Tests
             Assert.Contains("/home/%USERNAME%/c.txt", r);
         }
 
+        [Fact]
+        public void Anonymize_OtherProfileFolders_UncAndWslForms_NameRemoved()
+        {
+            string[] paths =
+            [
+                "//server/Users/maxb/a.txt",
+                @"\\?\UNC\server\Users\maxb\a.txt",
+                @"\\srv\d$\Users\maxb\a.txt",
+                @"\\wsl$\Ubuntu\home\maxb\a.txt",
+                @"\\server\Users\maxb\a.txt",
+            ];
+            foreach (string p in paths)
+            {
+                string r = ErrorExplainer.Anonymize(p, Home);
+                Assert.DoesNotContain("maxb", r);
+                Assert.Contains("%USERNAME%", r);
+                Assert.EndsWith("a.txt", r);
+            }
+        }
+
         // ---- BuildRequest ----
 
         /// <summary>Review-Schwerpunkt 5: kein Teil der Anfrage enthält den Benutzerordner oder den Benutzernamen daraus.</summary>

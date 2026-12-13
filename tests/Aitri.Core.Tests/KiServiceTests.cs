@@ -267,6 +267,32 @@ namespace Aitri.Core.Tests
             Assert.Empty(Ledger().Month(DateTime.UtcNow));
         }
 
+
+        /// <summary>Der Schlüssel steht nie in der Meldung eines Anbieters; Fehlercode bleibt, die innere Ausnahme fällt weg. Gespeichert mit Leerraum (die Anbieter senden ihn getrimmt), auch bei lokalen Anbietern (Bearer).</summary>
+        [Theory]
+        [InlineData("claude", "sk-geheim-0123", "sk-geheim-0123")]
+        [InlineData("claude", "  sk-geheim-0123\n", "sk-geheim-0123")]
+        [InlineData("ollama", "lokal-geheim-4567", "lokal-geheim-4567")]
+        [InlineData("ollama", "\tlokal-geheim-4567 ", "lokal-geheim-4567")]
+        public async Task Service_ProviderErrorWithKey_KeyScrubbed_StatusKept_InnerDropped(string provider, string stored, string sent)
+        {
+            _secrets.Set(KiService.KeyName(provider), stored);
+            var s = Settings();
+            var gate = new KiGate(s, Store(), Ledger());
+            KiFeature f = provider == "claude" ? KiFeature.Pattern : KiFeature.Palette;
+            KiData d = provider == "claude" ? KiData.Names | KiData.Sentence : KiData.Sentence;
+            gate.Confirm(Consent(f, d, provider));
+            var ki = Service(s, gate);
+
+            _fake.Fail(new HttpRequestException(HttpRequestError.Unknown, "Ungültiger Header: Bearer " + sent + " (abgelehnt)",
+                new InvalidOperationException("innen " + sent), System.Net.HttpStatusCode.Unauthorized));
+            var e = await Assert.ThrowsAsync<HttpRequestException>(() => ki.SendAsync(Request(f, d), true, null, TestContext.Current.CancellationToken));
+            Assert.DoesNotContain(sent, e.Message);
+            Assert.Contains("abgelehnt", e.Message);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, e.StatusCode);
+            Assert.Equal(HttpRequestError.Unknown, e.HttpRequestError);
+            Assert.Null(e.InnerException);
+        }
         [Fact]
         public void DescribeSend_Local_SaysStaysOnComputer()
         {

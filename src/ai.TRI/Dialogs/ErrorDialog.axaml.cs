@@ -85,6 +85,7 @@ namespace Aitri.Dialogs
             _explaining = cts;
             ExplainButton.Content = L.T("Warte auf die KI …");
             KiExplanation? result = null;
+            string? failure = null;
             try
             {
                 result = await explain(cts.Token);
@@ -93,6 +94,12 @@ namespace Aitri.Dialogs
             {
                 // Esc oder der Dialog ging zu: nichts zeigen
             }
+            catch (Exception ex)
+            {
+                // bewusst jede Ausnahme (etwa eine leere Meldung samt Pfad): der Klick startet ohne Aufrufer, ein Fehler wird zur Meldung, nie zum Absturz
+                System.Diagnostics.Trace.TraceError(@"Fehler erklären: " + ex.GetType().Name);
+                failure = L.F("Die Erklärung ist fehlgeschlagen: {0}", ex.GetType().Name);
+            }
             finally
             {
                 _explaining = null;
@@ -100,7 +107,15 @@ namespace Aitri.Dialogs
             }
             bool cancelled = cts.IsCancellationRequested;
             cts.Dispose();
-            if (result == null || cancelled || IsClosed) return;
+            if (cancelled || IsClosed) return;
+            if (failure != null)
+            {
+                ExplanationBox.Text = failure;
+                ExplanationBox.IsVisible = true;
+                ExplanationBox.Focus(NavigationMethod.Tab);
+                return;
+            }
+            if (result == null) return;
             ExplanationBox.Text = L.F("Ursache: {0}", result.Cause) + "\n\n" + L.F("Lösung: {0}", result.Solution);
             ExplanationBox.IsVisible = true;
             ExplanationBox.Focus(NavigationMethod.Tab);   // vorgelesen und mit den Pfeiltasten blätterbar
