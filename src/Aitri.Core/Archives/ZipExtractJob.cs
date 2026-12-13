@@ -10,7 +10,8 @@ using System.Threading.Tasks;
 namespace Aitri
 {
     /// <summary>
-    /// Ein Archiv zum Entpacken: <paramref name="ZipFile"/> ist die Datei, aus der gelesen wird (beim inneren zip die Kopie im Temp-Ordner),
+    /// Ein Archiv zum Entpacken: <paramref name="ZipFile"/> ist die Datei, aus der gelesen wird (beim inneren zip die Kopie im Temp-Ordner – sie
+    /// bleibt, bis der Auftrag endet: <see cref="ArchiveCommands.EnqueueExtract"/>),
     /// <paramref name="DisplayName"/> wie es heißt (sein Pfad bzw. beim inneren zip der Pfad im äußeren – Meldungen, Name des Unterordners).
     /// <paramref name="Indexes"/>: die Einträge (Nummern im Zentralverzeichnis, Dateien und Ordner), null = das ganze Archiv. <paramref name="Inner"/>:
     /// der Ordner im Archiv ("/"), von dem aus die Pfade am Ziel gelten (Entpacken aus einem zip-Tab: der gezeigte Ordner); "" = oberste Ebene.
@@ -280,18 +281,8 @@ namespace Aitri
         /// <summary>Öffnet das Archiv zum Lesen der Daten; beschädigt wird zum Dateifehler (Rückfrage, Überspringen).</summary>
         static ZipArchive Open(IFileSystem fs, UnpackSource src)
         {
-            Stream s = fs.OpenRead(src.ZipFile);
-            try { return ZipIo.OpenRead(s); }
-            catch (InvalidDataException e)
-            {
-                s.Dispose();
-                throw new FsException(FsError.Other, src.DisplayName, e.Message);
-            }
-            catch
-            {
-                s.Dispose();
-                throw;
-            }
+            try { return ZipIo.OpenRead(fs.OpenRead(src.ZipFile)); }
+            catch (InvalidDataException e) { throw new FsException(FsError.Other, src.DisplayName, e.Message); }
         }
 
         /// <summary>Eine Datei, die nicht geschrieben wird: im Fortschritt erledigt.</summary>

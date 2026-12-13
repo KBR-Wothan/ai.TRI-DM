@@ -75,11 +75,18 @@ namespace Aitri
             try
             {
                 part = await WriteAsync(fs, ctx, errors, dir, FsPath.Name(target), items).ConfigureAwait(false);
-                if (overwrite && !await ReplaceOldAsync(_platform, this, target, undo, recycled).ConfigureAwait(false)) throw new JobAbortedException();
+                // das alte zip weicht erst jetzt: in den Papierkorb, ohne Papierkorb ersetzt es das Umbenennen in einem Schritt
+                bool replace = false;
+                if (overwrite)
+                {
+                    bool? gone = await ReplaceOldAsync(_platform, this, target, undo, recycled).ConfigureAwait(false);
+                    if (gone == false) throw new JobAbortedException();
+                    replace = gone == null;
+                }
                 var (renamed, _) = await errors.TryAsync(target, () =>
                 {
                     fs.SetMetadata(part, DateTime.UtcNow, DateTime.UtcNow, FileAttributes.Archive);
-                    fs.Rename(part, target, replace: false, durable: overwrite);
+                    fs.Rename(part, target, replace, durable: overwrite);
                     return true;
                 }).ConfigureAwait(false);
                 done = renamed;
@@ -279,20 +286,20 @@ namespace Aitri
 
         /// <summary>
         /// Ein vorhandenes Ziel weicht seiner vollständigen neuen Fassung (der Nutzer hat Überschreiben gewählt): in den Papierkorb – mit Schritt
-        /// <see cref="UndoStepKind.Recycled"/> in <paramref name="recycled"/>, damit Rückgängig es zurückholt –, ohne Papierkorb endgültig (im Titel
-        /// der Aktion vermerkt, wie beim Überschreiben beim Kopieren). Schon weg: true. False: es ließ sich nicht entfernen (Grund als Issue).
-        /// Gemeinsam für Packen und Entpacken.
+        /// <see cref="UndoStepKind.Recycled"/> in <paramref name="recycled"/>, damit Rückgängig es zurückholt; true = es ist weg (auch: war schon weg).
+        /// Ohne Papierkorb bleibt es liegen: null – der Aufrufer ersetzt es beim Umbenennen in einem Schritt (nie erst löschen, dann umbenennen: scheitert
+        /// das Umbenennen, bliebe sonst keine Fassung übrig); im Titel der Aktion vermerkt wie beim Überschreiben beim Kopieren. False: es ließ sich
+        /// nicht in den Papierkorb legen (Grund als Issue). Gemeinsam für Packen und Entpacken (<see cref="FileCopier.ReplaceOld"/>).
         /// </summary>
-        internal static async Task<bool> ReplaceOldAsync(IPlatform p, Job job, string target, UndoRecorder undo, List<UndoStep> recycled)
+        internal static async Task<bool?> ReplaceOldAsync(IPlatform p, Job job, string target, UndoRecorder undo, List<UndoStep> recycled)
         {
             try
             {
                 if (p.Fs.Stat(target) == null) return true;
                 if (!p.Shell.CanRecycle(target))
                 {
-                    p.Fs.DeleteFile(target);
                     undo.NoteOverwritten();
-                    return true;
+                    return null;
                 }
                 DateTime before = DateTime.UtcNow;
                 IReadOnlyList<RecycleFailure> failed = await Task.Run(() => p.Shell.Recycle([target])).ConfigureAwait(false);

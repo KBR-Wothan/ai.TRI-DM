@@ -396,10 +396,146 @@ namespace Aitri.Core.Tests
             Assert.Equal("alt", Read(t.P("ziel/Notiz.txt")));
         }
 
+        // ---- inneres zip ----
+
+        /// <summary>Ein Auftrag, der wartet, bis <paramref name="gate"/> erfüllt ist (hält die Warteschlange auf).</summary>
+        sealed class Blocker(Task gate) : Job
+        {
+            public override string Title => "Warten";
+            protected internal override Task RunAsync(JobContext ctx) => gate.WaitAsync(ctx.Token);
+        }
+
+        static async Task WaitUntil(Func<bool> done)
+        {
+            var sw = Stopwatch.StartNew();
+            while (!done() && sw.Elapsed < Timeout) await Task.Delay(20, Ct);
+            Assert.True(done());
+        }
+
+        /// <summary>
+        /// Entpacken aus einem inneren zip (Kopie im Temp-Ordner), während ein anderer Auftrag läuft: der Nutzer verlässt das innere zip, bevor
+        /// der Auftrag dran ist – die Kopie bleibt, bis er fertig ist, er entpackt; danach wird sie gelöscht.
+        /// </summary>
+        [Fact]
+        public async Task Extract_FromInnerZip_LeftBeforeJobRuns_StillExtracts_CopyReleasedAfter()
+        {
+            using var t = new TempTree("aitri-unzip-");
+            byte[] inner;
+            using (MemoryStream ms = ZipFixtures.Make(("Innen.txt", "von innen"))) inner = ms.ToArray();
+            Directory.CreateDirectory(t.P("quelle"));
+            using (var za = ZipFile.Open(t.P("quelle/Archiv.zip"), ZipArchiveMode.Create))
+            {
+                using Stream w = za.CreateEntry("Innen.zip", CompressionLevel.NoCompression).Open();
+                w.Write(inner);
+            }
+            string ziel = t.Dir("ziel");
+            using Env e = await Env.Create(t.P("quelle"), ziel, t.Dir("tmp"));
+            e.Select("Archiv.zip");
+            Assert.True(await e.Run("nav.open"));
+            e.Select("Innen.zip");
+            Assert.True(await e.Run("nav.open"));
+            ZipSource innerZip = Assert.IsType<ZipSource>(e.Left.List);
+            Assert.NotNull(innerZip.Outer);
+            string copy = innerZip.ZipFile;
+            Assert.True(File.Exists(copy));
+
+            var gate = new TaskCompletionSource();
+            var blocker = new Blocker(gate.Task);
+            JobQueue queue = e.S.Queue ?? throw new InvalidOperationException();
+            queue.Enqueue(blocker);
+            e.Select("Innen.txt");
+            Assert.True(await e.Run("file.copy"));   // F5 im inneren zip: wartet hinter dem anderen Auftrag
+            Assert.Equal(2, queue.Jobs.Count);
+            Assert.True(await e.Run("nav.parent"));  // zurück ins äußere zip: die Kopie wäre sonst sofort weg
+            Assert.IsType<ZipSource>(e.Left.List);
+            await Task.Delay(300, Ct);
+            Assert.True(File.Exists(copy));
+
+            gate.SetResult();
+            await e.AllJobsDone();
+            Assert.Equal("von innen", Read(Path.Combine(ziel, "Innen.txt")));
+            await WaitUntil(() => !File.Exists(copy));   // nach dem Auftrag freigegeben
+        }
+
+        // ---- ohne Papierkorb, geprüfte Daten ----
+
+        /// <summary>
+        /// Überschreiben an einem Ziel ohne Papierkorb ersetzt in einem Schritt (Umbenennen mit Ersetzen) – nie erst löschen: scheitert das
+        /// Umbenennen und der Nutzer überspringt, ist die alte Datei noch da (und keine Teildatei).
+        /// </summary>
+        [Fact]
+        public async Task Extract_NoRecycleBin_RenameFails_OldKept()
+        {
+            using var t = new TempTree("aitri-unzip-");
+            string zip = MakeZip(t.P("quelle/Archiv.zip"), ("a.txt", "neu"));
+            string ziel = t.Dir("ziel");
+            t.File("ziel/a.txt", "alt");
+            var win = TestPlatform.Windows();
+            var shell = new StubShell(win.Shell) { CanRecycleFunc = _ => false };
+            var failing = new FaultyFileSystem(win.Fs).FailAt(nameof(IFileSystem.Rename), 1, FsError.AccessDenied);
+
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite).Error(ErrorAnswer.Skip);
+            Job job = await Run(new ZipExtractJob(new TestPlatform(failing, shell), All(zip, ziel), null), prompt);
+            Assert.Equal(JobState.DoneWithIssues, job.State);
+            Assert.Single(prompt.Errors);
+            Assert.Equal("alt", Read(t.P("ziel/a.txt")));
+            Assert.Empty(TempTree.PartFiles(t.Root));
+            Assert.Empty(shell.RecycleCalls);
+
+            // ohne Fehler: ersetzt in einem Schritt
+            var fs = new FaultyFileSystem(win.Fs);
+            Job ok = await Run(new ZipExtractJob(new TestPlatform(fs, shell), All(zip, ziel), null), new ScriptedPrompt().Conflict(ConflictChoice.Overwrite));
+            Assert.Equal(JobState.Done, ok.State);
+            Assert.Equal("neu", Read(t.P("ziel/a.txt")));
+            Assert.True(Assert.Single(fs.Renames).Replace);
+            Assert.Empty(shell.RecycleCalls);
+        }
+
+        /// <summary>Ein Eintrag mit präpariertem Kopf (patch): Stelle im lokalen Kopf und im Zentralverzeichnis.</summary>
+        static byte[] Patched(string name, string content, int localOffset, int centralOffset, uint value)
+        {
+            byte[] bytes;
+            using (MemoryStream ms = ZipFixtures.Make((name, content))) bytes = ms.ToArray();
+            int local = bytes.AsSpan().IndexOf(new byte[] { 0x50, 0x4b, 0x03, 0x04 });
+            int central = bytes.AsSpan().LastIndexOf(new byte[] { 0x50, 0x4b, 0x01, 0x02 });
+            BitConverter.TryWriteBytes(bytes.AsSpan(local + localOffset), value);
+            BitConverter.TryWriteBytes(bytes.AsSpan(central + centralOffset), value);
+            return bytes;
+        }
+
+        /// <summary>
+        /// Über den Weg des Auftrags (FileCopier): ein Eintrag, der mehr Daten liefert, als er angibt, und einer mit falscher Prüfsumme werden
+        /// nicht geschrieben – keine Datei, keine Teildatei, je ein Issue.
+        /// </summary>
+        [Fact]
+        public async Task Extract_DataLargerThanDeclaredOrBadCrc_NotWritten()
+        {
+            using var t = new TempTree("aitri-unzip-");
+            // angegebene (entpackte) Größe 100 statt 20.000 (lokaler Kopf Stelle 22, Zentralverzeichnis Stelle 24)
+            string larger = t.File("quelle/Groesser.zip", Patched("gross.txt", new string('x', 20000), 22, 24, 100u));
+            // Prüfsumme falsch (lokaler Kopf Stelle 14, Zentralverzeichnis Stelle 16)
+            string badCrc = t.File("quelle/Pruefsumme.zip", Patched("crc.txt", "hallo", 14, 16, 0x12345678u));
+            string ziel = t.Dir("ziel");
+
+            foreach (string zip in new[] { larger, badCrc })
+            {
+                var prompt = new ScriptedPrompt().Error(ErrorAnswer.Skip);
+                Job job = await Run(new ZipExtractJob(TestPlatform.Windows(), All(zip, ziel), null), prompt);
+                Assert.Equal(JobState.DoneWithIssues, job.State);
+                ErrorInfo error = Assert.Single(prompt.Errors);
+                Assert.EndsWith("enthält mehr Daten als angegeben – nicht entpackt.", error.Message, StringComparison.Ordinal);
+                Assert.Contains(job.Issues, i => i.Message == error.Message);
+                Assert.Empty(TempTree.Snapshot(ziel));
+                Assert.Empty(TempTree.PartFiles(t.Root));
+            }
+        }
+
         // ---- zip64 ----
 
         /// <summary>
-        /// 70.000 Dateien gepackt (mehr als 65.535 Einträge: zip64), entpackt und gezählt – in Sekunden, nicht Minuten.
+        /// zip64-Adressierung: 70.000 Dateien gepackt (mehr als 65.535 Einträge – zip64), das Zentralverzeichnis sagt Zip64 und 70.000 Einträge;
+        /// entpackt werden nur ausgewählte Einträge über ihre Nummer (die ersten 50, die um 65.535/65.536, die letzten 50) – jeder mit seinem
+        /// Namen und Inhalt. Es geht um die Nummern jenseits von 65.535, nicht um den Durchsatz des Dateisystems.
         /// </summary>
         [Fact]
         public async Task Extract_Zip64_RoundTrip()
@@ -407,26 +543,44 @@ namespace Aitri.Core.Tests
             const int Count = 70_000;
             using var t = new TempTree("aitri-unzip-");
             string dir = t.Dir("quelle/Viele");
-            var sw = Stopwatch.StartNew();
-            for (int i = 0; i < Count; i++) File.WriteAllBytes(Path.Combine(dir, "e" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".txt"), []);
+            // die ausgewählten Einträge (Nummer im Archiv = Stelle in der Liste der Quellen) enthalten ihren Namen, die übrigen sind leer; verteilt
+            // auf 70 Ordner, damit das Anlegen parallel laufen kann (leere Dateien in getrennten Ordnern legt das System am schnellsten an)
+            int[] chosen = Enumerable.Range(0, 50).Concat(Enumerable.Range(65_530, 12)).Concat(Enumerable.Range(Count - 50, 50)).ToArray();
+            var withContent = new HashSet<int>(chosen);
+            var files = new string[Count];
+            static string Rel(int i) => "d" + (i / 1000).ToString("D2", System.Globalization.CultureInfo.InvariantCulture) + "/e"
+                + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".txt";
+            Parallel.For(0, Count / 1000, d =>
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "d" + d.ToString("D2", System.Globalization.CultureInfo.InvariantCulture)));
+                for (int i = d * 1000; i < (d + 1) * 1000; i++)
+                {
+                    files[i] = Path.Combine(dir, Rel(i).Replace('/', Path.DirectorySeparatorChar));
+                    if (withContent.Contains(i)) File.WriteAllText(files[i], Rel(i));
+                    else File.WriteAllBytes(files[i], []);
+                }
+            });
             string zip = Path.Combine(t.Dir("zip"), "Viele.zip");
-            TimeSpan made = sw.Elapsed;
-            sw.Restart();
-            Job pack = await Run(new ZipPackJob(TestPlatform.Windows(), new PackRequest([dir], t.P("quelle"), zip, ZipCompression.Normal), null));
+            Job pack = await Run(new ZipPackJob(TestPlatform.Windows(), new PackRequest(files, dir, zip, ZipCompression.None), null));
             Assert.Equal(JobState.Done, pack.State);
-            TimeSpan packed = sw.Elapsed;
-            List<ZipItem> items = new();
+
+            var items = new List<ZipItem>();
             ZipCatalogInfo info;
             using (FileStream s = File.OpenRead(zip)) info = await ZipCatalog.ReadAsync(s, items.AddRange, Ct);
             Assert.True(info.Zip64);
-            Assert.Equal(Count + 1, info.EntryCount);   // samt Ordnereintrag „Viele/“
+            Assert.Equal(Count, info.EntryCount);
 
-            sw.Restart();
             string ziel = t.Dir("ziel");
-            Job unpack = await Run(new ZipExtractJob(TestPlatform.Windows(), All(zip, ziel), null));
+            Job unpack = await Run(new ZipExtractJob(TestPlatform.Windows(), new UnpackRequest([new UnpackSource(zip, zip, chosen)], ziel, false), null));
             Assert.Equal(JobState.Done, unpack.State);
-            Assert.Equal(Count, Directory.EnumerateFiles(t.P("ziel/Viele")).Count());
-            TestContext.Current.TestOutputHelper?.WriteLine($"zip64: angelegt in {made.TotalSeconds:F1} s, gepackt in {packed.TotalSeconds:F1} s, entpackt in {sw.Elapsed.TotalSeconds:F1} s");
+            Assert.Equal(chosen.Length, Directory.EnumerateFiles(ziel, "*", SearchOption.AllDirectories).Count());
+            foreach (int i in chosen)
+            {
+                string name = items[i].FullName;
+                Assert.Equal(i, items[i].Index);
+                Assert.Equal(Rel(i), name);
+                Assert.Equal(name, Read(Path.Combine(ziel, name.Replace('/', Path.DirectorySeparatorChar))));   // jede Datei enthält ihren eigenen Namen
+            }
         }
 
         // ---- Umgebung für die Befehle ----
@@ -449,7 +603,7 @@ namespace Aitri.Core.Tests
             }
 
             /// <summary>Links <paramref name="left"/>, rechts <paramref name="right"/>; Packen, Entpacken und die Dateibefehle registriert.</summary>
-            public static async Task<Env> Create(string left, string right)
+            public static async Task<Env> Create(string left, string right, string? temp = null)
             {
                 var p = TestPlatform.Windows();
                 var ws = new Workspace(p, left);
@@ -462,6 +616,7 @@ namespace Aitri.Core.Tests
                     Favorites = new Favorites(),
                     Keys = KeyMap.FromTemplate("commander"),
                     Queue = new JobQueue(new ScriptedPrompt(), TimeSpan.FromMilliseconds(100)),
+                    ZipTemp = new ZipTemp(temp),
                 };
                 var r = new CommandRegistry();
                 CoreCommands.Register(r);
