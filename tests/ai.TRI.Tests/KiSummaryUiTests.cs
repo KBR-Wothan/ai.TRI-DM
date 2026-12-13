@@ -36,6 +36,7 @@ namespace Aitri.Tests
             public ConcurrentDictionary<string, DocumentContent> Contents { get; } = new();
             public ConcurrentDictionary<string, Exception> Errors { get; } = new();
             public ConcurrentQueue<string> Reads { get; } = new();
+            public ConcurrentQueue<string> FullPaths { get; } = new();
             public ConcurrentQueue<(int Pages, int Chars, bool Images)> Limits { get; } = new();
             public bool ReadOnUiThread { get; private set; }
             readonly Dispatcher _ui = Dispatcher.UIThread;   // beim Anlegen festgehalten
@@ -45,6 +46,7 @@ namespace Aitri.Tests
                 if (_ui.CheckAccess()) ReadOnUiThread = true;
                 string name = Path.GetFileName(path);
                 Reads.Enqueue(name);
+                FullPaths.Enqueue(path);
                 Limits.Enqueue((maxPages, maxChars, imagesIfNoText));
                 ct.ThrowIfCancellationRequested();
                 if (Errors.TryGetValue(name, out Exception? e)) throw e;
@@ -337,6 +339,43 @@ namespace Aitri.Tests
             Assert.DoesNotContain("Notiz.txt", sent);                                                   // liegt außerhalb
             foreach (string s in new[] { a, sub, env.Data, env.Root }) Assert.DoesNotContain(s, sent, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(docs.Reads);                                                                   // kein Inhalt gelesen
+            w.Close();
+        }
+
+        /// <summary>
+        /// Stand 4 (Listen-Tabs): in der flachen Ansicht und im Suchergebnis liest Zusammenfassen die Datei der Zeile – zwei gleichnamige
+        /// Dateien aus verschiedenen Ordnern und eine dritte im Ordner des Tabs; gelesen wird nur die unter dem Cursor, nie Ordner des Tabs + Name.
+        /// </summary>
+        [AvaloniaFact]
+        public void Summary_ListTab_ReadsRowPath_NotTabFolder()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "Rechnung.pdf");
+            string inA = Path.Combine(env.Folder(Path.Combine("a", "A"), "Rechnung.pdf"), "Rechnung.pdf");
+            string inB = Path.Combine(env.Folder(Path.Combine("a", "B"), "Rechnung.pdf"), "Rechnung.pdf");
+            var fake = new FakeKiProvider().Reply(Reply).Reply(Reply);
+            var docs = new FakeDocuments();
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, docs);
+            PanelTab tab = rt.Ws.Left.Active;
+
+            foreach (ListKind kind in new[] { ListKind.Flat, ListKind.Search })
+            {
+                _ = tab.ShowListAsync(new TestListSource("Liste", a,
+                    [TestListSource.Entry(Path.Combine(a, "A"), "Rechnung.pdf", relDir: "A"), TestListSource.Entry(Path.Combine(a, "B"), "Rechnung.pdf", relDir: "B")],
+                    kind));
+                Pump.Until(() => tab.State == LoadState.Idle && tab.IsList && tab.View.Visible.Count == 2);
+                w.SyncPanels();
+                Pump.Until(() => true);
+                Assert.True(tab.View.TrySelectPath(inB));
+
+                KiTextDialog d = Summarize(w);
+                Assert.Equal(inB, docs.FullPaths.Last());
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => Overlays(w).Current == null);
+            }
+            Assert.Equal(new[] { inB, inB }, docs.FullPaths.ToArray());
+            Assert.DoesNotContain(Path.Combine(a, "Rechnung.pdf"), docs.FullPaths);
+            Assert.DoesNotContain(inA, docs.FullPaths);
             w.Close();
         }
 

@@ -659,9 +659,11 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   gekürzt, das Fenster sagt „Gekürzt: nur der Anfang wurde gesendet.“). **Seitenbilder werden nie gesendet**: ein Scan ohne Textebene
   oder eine Datei mit kaum Text bringt die Meldung „Die Datei enthält keinen lesbaren Text …“, und es wird nichts gesendet. Bei einem
   **Ordner** geht ein Überblick an die KI: Namen, Größen und Änderungsdaten von höchstens 300 Einträgen bis zwei Ebenen tief (ohne
-  versteckte und Systemeinträge), nie ein Inhalt. Zusammenfassen ändert nie etwas.
+  versteckte und Systemeinträge), nie ein Inhalt. Zusammenfassen ändert nie etwas. In Suchergebnis und flacher Ansicht gilt die Zeile
+  unter dem Cursor mit ihrem eigenen Ordner.
 - **Ordner aufräumen** (Strg+Umschalt+O, Mac Cmd+Alt+O): die KI schlägt vor, die Dateien des Ordners in **Unterordner** zu sortieren.
-  Es wirkt auf die markierten Dateien, sonst auf alle Dateien direkt im Ordner (mindestens 2, höchstens 300; keine Unterordner). Im
+  Es wirkt auf die markierten Dateien, sonst auf alle Dateien direkt im Ordner (mindestens 2, höchstens 300; keine Unterordner); in
+  Suchergebnis und flacher Ansicht geht es nicht (dort gibt es keinen Ordner). Im
   Startdialog wählt man, **wonach geordnet wird**: nach Art (Rechnungen, Verträge, Fotos …), nach Jahr, nach Art und Jahr oder frei
   beschrieben. Das Kästchen **„Dateien dürfen umbenannt werden“** ist **aus**; nur wenn man es setzt, schlägt die KI auch neue Namen vor
   – die Endung bleibt immer. Gesendet werden nur Namen, Größe und Datum der Dateien und die Namen vorhandener Unterordner, **nie

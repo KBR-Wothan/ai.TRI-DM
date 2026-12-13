@@ -214,6 +214,12 @@ namespace Aitri
             }
             if (_rt.Services.Queue is not { } queue) return;
             PanelTab tab = _rt.Ws.Active.Active;
+            if (tab.IsList)
+            {
+                // ein Listen-Tab hat keinen Ordner, seine Zeilen liegen in verschiedenen Ordnern (der Befehl ist dort nicht verfügbar)
+                Notify(L.T("Ordner aufräumen geht nur in einem Ordner."), error: true);
+                return;
+            }
             string root = tab.Path;
             IReadOnlyList<FileItem> files = KiCommands.OrganizeItems(tab.View);
             if (files.Count < 2)
@@ -339,7 +345,8 @@ namespace Aitri
                 return;
             }
             string name = cur.Entry.Name;
-            string path = FsPath.Combine(tab.Path, name);
+            // der Pfad kommt vom Eintrag: in einem Listen-Tab (Suchergebnis, flache Ansicht) hat jede Zeile ihren eigenen Ordner
+            string path = tab.PathOf(cur);
             bool isDir = cur.Entry.IsDir;
 
             // 1. Lesen (Hintergrund, mit Wartehinweis und Abbrechen)
