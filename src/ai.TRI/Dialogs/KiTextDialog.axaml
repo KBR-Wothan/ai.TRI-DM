@@ -1,0 +1,27 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.KiTextDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="640" MaxHeight="640" Margin="0,16">
+  <!-- Ergebnis einer KI-Funktion als reiner Text (Zusammenfassen, Fehler erklären): Überschrift, Text (schreibgeschützt, mit den Pfeiltasten
+       blätterbar), Stichpunkte, Hinweis, „Gesendet: …“; Knöpfe „Kopieren“ und „Schließen“ (Standard, Esc) -->
+  <Border Classes="overlay" Padding="20,16">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+      <TextBlock x:Name="HeadingBlock" Grid.Row="0" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <ScrollViewer Grid.Row="1" Focusable="False" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="10" Margin="0,0,8,0">
+          <TextBox x:Name="BodyBox" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="260" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   AutomationProperties.Name="{l:Tr 'Text'}" />
+          <StackPanel x:Name="PointsPanel" Spacing="4" />
+          <TextBlock x:Name="NoteBlock" TextWrapping="Wrap" IsVisible="False" />
+          <TextBlock x:Name="SentBlock" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="CopyButton" MinWidth="110" Content="{l:Tr '_Kopieren'}" />
+        <Button x:Name="CloseButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr 'Schließen'}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</d:Overlay>

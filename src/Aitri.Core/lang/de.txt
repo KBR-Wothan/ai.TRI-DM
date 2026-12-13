@@ -1871,3 +1871,13 @@
 1918	Kein Auftrag mit Fehlern in der Warteschlange.
 1919	Fehlermeldung und Pfad (ohne Benutzerordner)
 1920	Die Datei enthält keinen lesbaren Text (z. B. ein Scan) – Zusammenfassen braucht Text.
+1921	Lese den Ordner …
+1922	Der Ordner ist leer.
+1923	Dokumente lassen sich hier nicht lesen.
+1924	Lese die Datei …
+1925	Überblick: {0}
+1926	Zusammenfassung: {0}
+1927	Gekürzt: nur ein Teil der Einträge wurde gesendet.
+1928	Gekürzt: nur der Anfang wurde gesendet.
+1929	Gesendet: {0}
+1930	In die Zwischenablage kopiert.
