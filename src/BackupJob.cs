@@ -170,9 +170,16 @@ namespace ToxArchiv
             }
         }
 
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel, ohne ihn anzulegen (zum Lesen).</summary>
+        public static string TargetStatePath(string jobId, string targetId)
+        {
+            return System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+        }
+
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel; wird angelegt.</summary>
         public static string TargetState(string jobId, string targetId)
         {
-            string d = System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+            string d = TargetStatePath(jobId, targetId);
             Directory.CreateDirectory(d);
             return d;
         }

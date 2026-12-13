@@ -2079,3 +2079,6 @@
 2234	Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}
 2235	Datei nicht gesichert: {0}
 2236	Die Sicherung am Ziel wird gerade von einem anderen Programm oder Rechner benutzt. Bitte später erneut versuchen.
+2237	{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.
+2238	Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut.
+2239	Die Anzahl der Stände ließ sich nicht speichern: {0}

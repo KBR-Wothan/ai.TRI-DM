@@ -209,6 +209,13 @@ namespace ToxArchiv
             Call(t, password, p, null, "key", "remove", keyId);
         }
 
+        /// <summary>Gibt es im Repository einen Schlüssel mit dieser Kennung (oder diesem Anfang einer Kennung)?</summary>
+        public static bool HasKey(BackupTarget t, string password, string keyId, Progress p)
+        {
+            if (string.IsNullOrEmpty(keyId)) return false;
+            return Keys(t, password, p).Any(k => k.Id.StartsWith(keyId, StringComparison.OrdinalIgnoreCase));
+        }
+
         sealed class Key { public string Id = ""; public bool Current; }
 
         static List<Key> Keys(BackupTarget t, string password, Progress p)

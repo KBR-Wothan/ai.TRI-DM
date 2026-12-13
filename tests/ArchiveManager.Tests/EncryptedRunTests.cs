@@ -42,6 +42,7 @@ namespace ToxArchiv.Tests
         {
             ResticRepo.Created = null;
             ResticRunner.TestBeforeBackup = null;
+            ResticRunner.TestBackupArgs = null;
             BackupRunner.TestLister = null;
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
@@ -142,6 +143,9 @@ namespace ToxArchiv.Tests
             Assert.Equal(3, r.New);
             Assert.False(string.IsNullOrEmpty(r.Snapshot));
             Assert.Equal(1, r.Snapshots);
+            // eben angelegt: die Anzahl steht ohne Nachfrage fest; die Dateiliste ist wieder weg
+            Assert.DoesNotContain(CallLines(), l => l.StartsWith("snapshots"));
+            Assert.False(File.Exists(Path.Combine(BackupPaths.TargetStatePath(job.Id, job.Targets[0].Id), "liste.bin")));
             Assert.True(r.Bytes > 0);
             Assert.Equal(new[] { a, b, c }.OrderBy(x => x), Snapshot(job.Targets[0]).OrderBy(x => x));
             var bind = ResticRepo.ReadBinding(job.Id, job.Targets[0].Id);
@@ -218,16 +222,24 @@ namespace ToxArchiv.Tests
                 if (l != null) foreach (var f in l) if (f.Name == "cloud.docx") f.Attr |= 0x400000;
                 return l;
             };
+            // Anders als bei Zeitreise und Spiegel fehlt ein Platzhalter im neuen Stand: Warnung mit Anzahl
+            string warn = L.F("{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.", 1);
             var r1 = Run(job);
-            AssertOk(r1);
+            Assert.Equal(RunResult.Warnings, r1.Result);
+            Assert.Equal(new[] { warn }, r1.Warnings.ToArray());
             Assert.Equal(1, r1.New);
             Assert.Equal(1, r1.Online);
             Assert.Equal(new[] { a }, Snapshot(job.Targets[0]).ToArray());
             var r2 = Run(job);
-            AssertOk(r2);
+            Assert.Equal(new[] { warn }, r2.Warnings.ToArray());
             Assert.Equal(0, r2.New);
             Assert.Equal(1, r2.Online);
             Assert.Equal(0, r2.Deleted);
+            // wieder lokal: neu, ohne Warnung
+            BackupRunner.TestLister = null;
+            var r3 = Run(job);
+            AssertOk(r3);
+            Assert.Equal(1, r3.New);
         }
 
         [Fact]
@@ -507,11 +519,162 @@ namespace ToxArchiv.Tests
             var r1 = Run(job, p: p);
             Assert.True(r1.Cancelled, "Ergebnis " + r1.Result + ": " + string.Join(" | ", r1.Errors));
             Assert.Null(Last(job));
+            Assert.False(File.Exists(Path.Combine(BackupPaths.TargetStatePath(job.Id, job.Targets[0].Id), "liste.bin")));
             ResticRunner.TestBeforeBackup = null;
             var r2 = Run(job);
             AssertOk(r2);
             Assert.Equal(2, r2.New);
             Assert.Equal(new[] { a, b }.OrderBy(x => x), Snapshot(job.Targets[0]).OrderBy(x => x));
+        }
+
+        // Abbruch, während restic wirklich sichert (Übertragung gebremst): Der nächste Lauf räumt die Sperre des beendeten
+        // Prozesses ab und sichert vollständig
+        [Fact]
+        public void Cancel_MidBackup_ThenRunAgain_Completes()
+        {
+            string big = Path.Combine(src, "gross.bin");
+            var buf = new byte[1024 * 1024];
+            new Random(5).NextBytes(buf);
+            using (var f = File.Create(big)) for (int i = 0; i < 2; i++) f.Write(buf, 0, buf.Length);
+            string a = Src("a.txt", "a");
+            var job = NewJob();
+            AssertOk(Run(job));          // Repository anlegen
+            File.AppendAllText(a, " und mehr");
+            new Random(6).NextBytes(buf);
+            using (var f = File.Create(big)) for (int i = 0; i < 2; i++) f.Write(buf, 0, buf.Length);
+
+            string locks = Path.Combine(zielDir, "locks");
+            var p = new Progress();
+            ResticRunner.TestBackupArgs = new[] { "--limit-upload", "50" };
+            ResticRunner.TestBeforeBackup = () => System.Threading.Tasks.Task.Run(() =>
+            {
+                ResticProbeTests.Wait(() => Directory.Exists(locks) && Directory.GetFiles(locks).Length > 0, 30000);
+                p.Cancel = true;
+            });
+            var r1 = Run(job, p: p);
+            Assert.True(r1.Cancelled, "Ergebnis " + r1.Result + ": " + string.Join(" | ", r1.Errors));
+            Assert.False(File.Exists(Path.Combine(BackupPaths.TargetStatePath(job.Id, job.Targets[0].Id), "liste.bin")));
+
+            ResticRunner.TestBackupArgs = null;
+            ResticRunner.TestBeforeBackup = null;
+            var r2 = Run(job);
+            AssertOk(r2);
+            Assert.Equal(2, r2.Changed);
+            Assert.Equal(2, r2.Snapshots);
+            Assert.Empty(Directory.GetFiles(locks));
+        }
+
+        // Ein anderer restic hält eine exklusive Sperre (check --read-data, gebremst): Fehler mit verständlichem Text
+        [Fact]
+        public void LiveLock_Exit11_FailedWithInUseText()
+        {
+            string big = Path.Combine(src, "gross.bin");
+            var buf = new byte[1024 * 1024];
+            new Random(7).NextBytes(buf);
+            using (var f = File.Create(big)) for (int i = 0; i < 2; i++) f.Write(buf, 0, buf.Length);
+            var job = NewJob();
+            AssertOk(Run(job));
+            Src("b.txt", "b");
+
+            string locks = Path.Combine(zielDir, "locks");
+            var other = new Progress();
+            var check = System.Threading.Tasks.Task.Run(() =>
+                Restic.For(job.Targets[0], Pw).Run(new[] { "check", "--read-data", "--limit-download", "50" }, other));
+            try
+            {
+                Assert.True(ResticProbeTests.Wait(() => Directory.Exists(locks) && Directory.GetFiles(locks).Length == 1, 30000), "Sperre wurde nicht angelegt");
+                var r = Run(job);
+                Assert.Equal(RunResult.Failed, r.Result);
+                Assert.True(r.Errors.Contains(L.T("Die Sicherung am Ziel wird gerade von einem anderen Programm oder Rechner benutzt. Bitte später erneut versuchen.")),
+                    string.Join(" | ", r.Errors));
+                Assert.False(Last(job).Files.ContainsKey("Docs/b.txt"));
+            }
+            finally
+            {
+                other.Cancel = true;
+                check.Wait(30000);
+            }
+            Assert.Equal(-1, check.Result.ExitCode);
+            // Die Sperre des beendeten check räumt unlock ab, sobald Windows den Prozess ganz entfernt hat (kann einen Moment
+            // dauern); danach läuft die Sicherung wieder
+            Assert.True(ResticProbeTests.Wait(() =>
+            {
+                ResticRepo.Unlock(job.Targets[0], Pw, new Progress());
+                return Directory.GetFiles(locks).Length == 0;
+            }, 20000), "Sperre des beendeten check blieb");
+            AssertOk(Run(job));
+        }
+
+        // ---------- Anzahl der Stände ----------
+
+        [Fact]
+        public void SecondRun_CountsLocally_NoSnapshotsCall()
+        {
+            Src("a.txt", "a");
+            var job = NewJob();
+            AssertOk(Run(job));
+            lock (calls) calls.Clear();
+            Src("b.txt", "b");
+            var r = Run(job);
+            AssertOk(r);
+            Assert.Equal(2, r.Snapshots);
+            Assert.DoesNotContain(CallLines(), l => l.StartsWith("snapshots"));
+            Assert.Equal(2, ResticRunner.LastInfo(job.Id, job.Targets[0].Id).Snapshots);
+        }
+
+        [Fact]
+        public void ExistingRepoWithoutLocalCount_AsksOnce()
+        {
+            Src("a.txt", "a");
+            var job = NewJob();
+            AssertOk(Run(job));
+            File.Delete(Path.Combine(BackupPaths.TargetStatePath(job.Id, job.Targets[0].Id), "staende.txt"));
+            lock (calls) calls.Clear();
+            Src("b.txt", "b");
+            var r2 = Run(job);
+            AssertOk(r2);
+            Assert.Equal(2, r2.Snapshots);
+            Assert.Single(CallLines(), l => l.StartsWith("snapshots"));
+            lock (calls) calls.Clear();
+            Src("c.txt", "c");
+            var r3 = Run(job);
+            AssertOk(r3);
+            Assert.Equal(3, r3.Snapshots);
+            Assert.DoesNotContain(CallLines(), l => l.StartsWith("snapshots"));
+        }
+
+        // ---------- Rückgabewert 3 ohne Zuordnung ----------
+
+        [Fact]
+        public void Exit3_UnmappedPath_LastStateNotUpdated()
+        {
+            Src("a.txt", "a");
+            var job = NewJob();
+            AssertOk(Run(job));
+            long before = Last(job).Files["Docs/a.txt"].WriteTime;
+            Src("a.txt", "a, jetzt länger", M2);
+            ResticRepo.Created = r =>
+            {
+                lock (calls) calls.Add(r);
+                r.AfterRun = res =>
+                {
+                    if (res.Args.Count > 0 && res.Args[0] == "backup" && res.ExitCode == 0)
+                    {
+                        res.ExitCode = 3;
+                        res.FailedPaths.Add(@"Z:\gibt\es\nicht.txt");
+                    }
+                    return res;
+                };
+            };
+            var r2 = Run(job);
+            Assert.Equal(RunResult.Warnings, r2.Result);
+            Assert.Contains(L.T("Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut."), r2.Warnings);
+            Assert.Equal(before, Last(job).Files["Docs/a.txt"].WriteTime);
+            // der nächste Lauf meldet die Änderung erneut
+            ResticRepo.Created = r => { lock (calls) calls.Add(r); };
+            var r3 = Run(job);
+            AssertOk(r3);
+            Assert.Equal(1, r3.Changed);
         }
 
         [Fact]
@@ -605,13 +768,69 @@ namespace ToxArchiv.Tests
             ResticRepo.AddKey(t, Pw, NewPw, new Progress());
             JobSecret.Write(job.Id, NewPw);
             t.OldKeyId = oldKey;
-            JobStore.Save(new List<BackupJob> { job });
+            var other = new BackupJob { Name = "Anderer" };
+            JobStore.Save(new List<BackupJob> { job, other });
+            // gespeichert ändert sich etwas, das der Lauf nicht kennt: Er muss laden, ändern, speichern – nie sein Objekt schreiben
+            var stored = JobStore.Load();
+            stored[0].Name = "Umbenannt";
+            stored[1].Excludes.Add("*.bak");
+            JobStore.Save(stored);
 
             var r = Run(job);
             AssertOk(r);
-            Assert.Equal("", JobStore.Load().Single().Targets.Single().OldKeyId);
+            var after = JobStore.Load();
+            Assert.Equal("", after[0].Targets.Single().OldKeyId);
+            Assert.Equal("Umbenannt", after[0].Name);
+            Assert.Equal(new[] { "*.bak" }, after[1].Excludes.ToArray());
+            Assert.Equal("", t.OldKeyId);
             Assert.Equal(12, Restic.For(t, Pw).Run(new[] { "cat", "config" }, new Progress()).ExitCode);
             Assert.Equal(0, Restic.For(t, NewPw).Run(new[] { "cat", "config" }, new Progress()).ExitCode);
+        }
+
+        [Fact]
+        public void OldKeyId_AlreadyGone_ClearedWithoutWarning()
+        {
+            Src("a.txt", "a");
+            var job = NewJob();
+            AssertOk(Run(job));
+            job.Targets[0].OldKeyId = new string('a', 64);     // kein solcher Schlüssel im Repository
+            JobStore.Save(new List<BackupJob> { job });
+            Src("b.txt", "b");
+            var r = Run(job);
+            AssertOk(r);
+            Assert.Equal("", JobStore.Load().Single().Targets.Single().OldKeyId);
+        }
+
+        // ---------- Probelauf: weitere Fälle ----------
+
+        [Fact]
+        public void DryRun_WholeSourceMissing_Failed_NothingTouched()
+        {
+            Src("a.txt", "a");
+            string gone = Path.Combine(dir.Path, "quelle", "Weg");
+            var job = NewJob(null, Pw, src, gone);
+            var r = Run(job, dry: true);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Contains(r.Errors, e => e.Contains(gone));
+            Assert.True(TargetEmpty());
+            Assert.Null(Last(job));
+            Assert.Null(ResticRepo.ReadBinding(job.Id, job.Targets[0].Id));
+            Assert.Empty(CallLines());
+        }
+
+        [Fact]
+        public void DryRun_ExistingUnboundRepo_WritesNoBinding()
+        {
+            Src("a.txt", "a");
+            var job = NewJob();
+            ResticRepo.Init(job.Targets[0], Pw, new Progress());
+            var r = Run(job, dry: true);
+            AssertOk(r);
+            Assert.Equal(new[] { "+ Docs/a.txt" }, r.Planned.ToArray());
+            Assert.Null(ResticRepo.ReadBinding(job.Id, job.Targets[0].Id));
+            Assert.Null(Last(job));
+            Assert.Null(ResticRunner.LastInfo(job.Id, job.Targets[0].Id));
+            Assert.Equal(0, SnapshotCount(job));
         }
     }
 }

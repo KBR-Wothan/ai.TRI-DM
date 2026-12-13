@@ -30,6 +30,9 @@ namespace ToxArchiv
         /// gestartet). Statisch wie BackupRunner.TestLister.</summary>
         internal static Action TestBeforeBackup;
 
+        /// <summary>Nur für Tests: zusätzliche Argumente für "backup" (z. B. --limit-upload, damit ein Lauf lange genug dauert).</summary>
+        internal static string[] TestBackupArgs;
+
         /// <summary>Was vor jedem Blick aufs Ziel feststehen muss: Notfallblatt bestätigt (sonst SheetMissing) und Kennwort des
         /// Auftrags lesbar (sonst PasswordMissing, als BackupRunner.RunStopped). Liefert das Kennwort. Ein Lesefehler der
         /// Kennwortdatei (gesperrt, Zugriff verweigert) geht als Ausnahme an den Aufrufer.</summary>
@@ -47,6 +50,9 @@ namespace ToxArchiv
         }
 
         static string WrongPasswordText { get { return L.T("Das gespeicherte Kennwort passt nicht zur verschlüsselten Sicherung am Ziel."); } }
+
+        // Rückgabewert 11 beim Sichern, ebenso eine Sperre bei Unlock, Öffnen oder Schlüsseln
+        static string InUseText { get { return L.T("Die Sicherung am Ziel wird gerade von einem anderen Programm oder Rechner benutzt. Bitte später erneut versuchen."); } }
 
         static string MismatchText { get { return L.T("Am Ziel fehlt die verschlüsselte Sicherung dieses Auftrags, oder dort liegt eine andere. Es wird keine neue angelegt."); } }
 
@@ -75,7 +81,8 @@ namespace ToxArchiv
             if (o.DryRun) BackupRunner.Plan(cs, rep);
 
             // 4. Bindung an das Repository am Ziel
-            string tag = Bind(job, target, pw, o.DryRun, p);
+            bool created;
+            string tag = Bind(job, target, pw, o.DryRun, p, out created);
             rep.Stamp = o.Now.ToString(BackupRunner.StampFormat, CultureInfo.InvariantCulture);
 
             // 5. Probelauf: nichts schreiben, auch letzter.tsv.gz nicht
@@ -93,54 +100,81 @@ namespace ToxArchiv
             var files = new List<string>();
             var byPath = new Dictionary<string, IndexEntry>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
+            int online = 0;
             foreach (var n in sc.Now)
             {
-                if (n.Online) continue;   // Platzhalter: nicht lesen (das lüde ihn herunter), wie bei den anderen Ablagearten
+                // Platzhalter: nicht lesen (das lüde ihn herunter), wie bei den anderen Ablagearten
+                if (n.Online) { online++; continue; }
                 string full = BackupRunner.Full(sources[BackupRunner.Prefix(n.Rel)].Root, BackupRunner.Strip(n.Rel));
                 files.Add(full);
                 byPath[full] = n;
                 total += n.Size;
             }
+            // Anders als Zeitreise und Spiegel behält ein Stand keine frühere Fassung: Was nur online liegt, fehlt im neuen Stand
+            if (online > 0)
+                rep.Warnings.Add(L.F("{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.", online));
             var failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool unmapped = false;
             if (files.Count == 0) rep.Warnings.Add(L.T("Keine Dateien zu sichern – es wurde kein Stand angelegt."));
             else
             {
                 var r = Backup(target, pw, Path.Combine(state, ListFile), files, tag, o.Full, total, p);
-                Settle(r, target, byPath, failed, rep);
+                unmapped = Settle(r, target, byPath, failed, rep);
             }
 
             // 8. Lokaler Stand: was jetzt im Stand steht (ohne nicht lesbare Dateien – der nächste Lauf versucht sie erneut),
-            // dazu die Platzhalter wie gelesen. Unveränderte Einträge behalten ihre Prüfsumme.
-            var idx = new StateIndex { Stamp = rep.Stamp };
-            foreach (var n in sc.Now)
+            // dazu die Platzhalter wie gelesen. Unveränderte Einträge behalten ihre Prüfsumme. Ließ sich nicht zuordnen, welche
+            // Dateien fehlen, bleibt der bisherige lokale Stand: Der nächste Lauf meldet die Änderungen erneut.
+            if (unmapped)
+                rep.Warnings.Add(L.T("Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut."));
+            else
             {
-                if (failed.Contains(n.Rel)) continue;
-                var lo = cs.LastOf(n.Rel);
-                bool same = !n.Online && lo != null && !lo.Online && string.Equals(lo.Rel, n.Rel, StringComparison.Ordinal)
-                    && lo.Size == n.Size && lo.WriteTime == n.WriteTime;
-                idx.Files[n.Rel] = same ? lo : n;
-            }
-            BackupRunner.WriteLocalAtomic(lastPath, s => idx.Write(s));
-
-            // 9. Anzahl der Stände für Bericht und Anzeige; scheitert das, bleibt der Lauf erfolgreich
-            if (files.Count > 0)
-            {
-                try
+                var idx = new StateIndex { Stamp = rep.Stamp };
+                foreach (var n in sc.Now)
                 {
-                    var info = ResticRepo.Info(target, pw, tag, p);
-                    rep.Snapshots = info.Snapshots;
-                    WriteInfo(state, info);
+                    if (failed.Contains(n.Rel)) continue;
+                    var lo = cs.LastOf(n.Rel);
+                    bool same = !n.Online && lo != null && !lo.Online && string.Equals(lo.Rel, n.Rel, StringComparison.Ordinal)
+                        && lo.Size == n.Size && lo.WriteTime == n.WriteTime;
+                    idx.Files[n.Rel] = same ? lo : n;
                 }
-                catch (Exception ex) when (ex is ResticException || ex is IOException || ex is UnauthorizedAccessException)
+                BackupRunner.WriteLocalAtomic(lastPath, s => idx.Write(s));
+            }
+
+            // 9. Anzahl der Stände: lokal weitergezählt. snapshots --json wächst mit Dateien × Ständen (jeder Stand nennt alle
+            // Dateien der Liste) – gefragt wird nur, wenn es keine lokale Zahl gibt und das Repository nicht eben angelegt wurde
+            // (erster Lauf nach dem Verbinden mit einer vorhandenen Sicherung oder nach Verlust des Datenordners).
+            if (!string.IsNullOrEmpty(rep.Snapshot)) Tally(job, target, pw, tag, state, created, p, rep);
+        }
+
+        static void Tally(BackupJob job, BackupTarget target, string pw, string tag, string state, bool created, Progress p, RunReport rep)
+        {
+            var prev = LastInfo(job.Id, target.Id);
+            int count;
+            if (prev != null) count = prev.Snapshots + 1;
+            else if (created) count = 1;
+            else
+            {
+                try { count = Math.Max(1, ResticRepo.Info(target, pw, tag, p).Snapshots); }
+                catch (ResticException ex)
                 {
+                    count = 1;
                     rep.Warnings.Add(L.F("Die Anzahl der Stände am Ziel ist nicht abrufbar: {0}", ex.Message));
                 }
+            }
+            rep.Snapshots = count;
+            try { WriteInfo(state, new RepoInfo { Snapshots = count, Last = DateTime.Now }); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                rep.Warnings.Add(L.F("Die Anzahl der Stände ließ sich nicht speichern: {0}", ex.Message));
             }
         }
 
         // Kennung und Marke des Repositorys am Ziel prüfen bzw. festlegen; liefert die Marke der Stände dieses Auftrags.
-        static string Bind(BackupJob job, BackupTarget target, string pw, bool dryRun, Progress p)
+        // created: dieser Lauf hat das Repository angelegt.
+        static string Bind(BackupJob job, BackupTarget target, string pw, bool dryRun, Progress p, out bool created)
         {
+            created = false;
             RepoBinding b;
             // beschädigt ist nicht „keine Bindung“: das legte sonst still ein neues Repository an
             try { b = ResticRepo.ReadBinding(job.Id, target.Id); }
@@ -170,6 +204,7 @@ namespace ToxArchiv
                     {
                         p.Text = L.T("Lege die verschlüsselte Sicherung am Ziel an …");
                         string id = Repo(() => ResticRepo.Init(target, pw, p));
+                        created = true;
                         ResticRepo.WriteBinding(job.Id, target.Id, new RepoBinding { RepoId = id, Tag = tag });
                     }
                     return tag;
@@ -188,6 +223,8 @@ namespace ToxArchiv
 
         // Entfernt den Schlüssel des alten Kennworts und leert OldKeyId im gespeicherten Auftrag (laden, ändern, speichern –
         // nie das übergebene Objekt speichern). Scheitert eins davon, bleibt OldKeyId und der nächste Lauf versucht es erneut.
+        // Gibt es den Schlüssel im Repository schon nicht mehr (z. B. entfernt, aber das Speichern scheiterte), gilt das als
+        // erledigt.
         static void RemoveOldKey(BackupJob job, BackupTarget target, string pw, Progress p, RunReport rep)
         {
             string old = target.OldKeyId;
@@ -196,8 +233,18 @@ namespace ToxArchiv
             catch (ResticException ex)
             {
                 if (ex.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
-                rep.Warnings.Add(L.F("Der Schlüssel des alten Kennworts wurde nicht entfernt, der nächste Lauf versucht es erneut: {0}", ex.Message));
-                return;
+                bool gone;
+                try { gone = !ResticRepo.HasKey(target, pw, old, p); }
+                catch (ResticException ex2)
+                {
+                    if (ex2.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
+                    gone = false;
+                }
+                if (!gone)
+                {
+                    rep.Warnings.Add(L.F("Der Schlüssel des alten Kennworts wurde nicht entfernt, der nächste Lauf versucht es erneut: {0}", ex.Message));
+                    return;
+                }
             }
             try
             {
@@ -231,6 +278,8 @@ namespace ToxArchiv
                 if (hook != null) hook();
                 var args = new List<string> { "backup", "--files-from-raw", listPath, "--tag", tag, "--group-by", "host,tags" };
                 if (full) args.Add("--force");
+                var extra = TestBackupArgs;
+                if (extra != null) args.AddRange(extra);
                 p.Text = L.T("Verschlüssele und übertrage Dateien …");
                 p.BeginAmounts(total);
                 p.BeginCall(total, false);
@@ -243,9 +292,11 @@ namespace ToxArchiv
         }
 
         // Rückgabewert des Sicherns auswerten: 0 fertig, 3 Stand mit Warnungen je nicht lesbarer Datei (failed: deren Rel),
-        // sonst Ausnahme. Nach 0 oder 3: Stand und Datenmenge in den Bericht.
-        static void Settle(ResticResult r, BackupTarget target, Dictionary<string, IndexEntry> byPath, HashSet<string> failed, RunReport rep)
+        // sonst Ausnahme. Nach 0 oder 3: Stand und Datenmenge in den Bericht. Rückgabe true: Rückgabewert 3, aber nicht jede
+        // fehlende Datei ließ sich einem Eintrag der Liste zuordnen (oder restic nannte keine).
+        static bool Settle(ResticResult r, BackupTarget target, Dictionary<string, IndexEntry> byPath, HashSet<string> failed, RunReport rep)
         {
+            bool unmapped = false;
             switch (r.ExitCode)
             {
                 case 0: break;
@@ -253,19 +304,19 @@ namespace ToxArchiv
                     foreach (var path in r.FailedPaths)
                     {
                         IndexEntry n;
-                        string rel = byPath.TryGetValue(path, out n) ? n.Rel : path;
-                        if (n != null) failed.Add(n.Rel);
+                        if (byPath.TryGetValue(path, out n)) failed.Add(n.Rel);
+                        else unmapped = true;
+                        string rel = n != null ? n.Rel : path;
                         rep.Warnings.Add(BackupRunner.OddPath(path)
                             ? L.F("Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}", rel)
                             : L.F("Datei nicht gesichert: {0}", rel));
                     }
-                    if (r.FailedPaths.Count == 0)
-                        rep.Warnings.Add(ResticErrors.Text(ResticProblem.Incomplete) + " " + ResticErrors.Detail(r));
+                    if (r.FailedPaths.Count == 0) unmapped = true;
                     break;
                 case -1: throw new OperationCanceledException();
                 case -2: throw new BackupRunner.RunFailed(ResticErrors.Text(ResticProblem.NotStarted) + " " + ResticErrors.Detail(r));
                 case 12: throw new BackupRunner.RunStopped(RunResult.PasswordMissing, WrongPasswordText);
-                case 11: throw new BackupRunner.RunFailed(L.T("Die Sicherung am Ziel wird gerade von einem anderen Programm oder Rechner benutzt. Bitte später erneut versuchen."));
+                case 11: throw new BackupRunner.RunFailed(InUseText);
                 default:
                     {
                         var transport = ResticErrors.Transport(r);
@@ -276,6 +327,7 @@ namespace ToxArchiv
             }
             rep.Snapshot = r.SnapshotId ?? "";
             rep.Bytes = r.DataAdded;
+            return unmapped;
         }
 
         // Ein Aufruf über ResticRepo; dessen Fehler werden zu Ergebnissen des Laufs
@@ -298,6 +350,7 @@ namespace ToxArchiv
                 case ResticProblem.Cancelled: return new OperationCanceledException();
                 case ResticProblem.WrongPassword: return new BackupRunner.RunStopped(RunResult.PasswordMissing, WrongPasswordText);
                 case ResticProblem.NoRepository: return new BackupRunner.RunStopped(RunResult.RepoMismatch, MismatchText);
+                case ResticProblem.Locked: return new BackupRunner.RunFailed(InUseText);
                 default: return new BackupRunner.RunFailed(ex.Message, ex.Transport);
             }
         }
@@ -308,8 +361,7 @@ namespace ToxArchiv
         /// wenn es noch keinen gab oder die Datei nicht lesbar ist.</summary>
         internal static RepoInfo LastInfo(string jobId, string targetId)
         {
-            // nicht BackupPaths.TargetState: das legte den Ordner an
-            string f = Path.Combine(BackupPaths.DataDir, "stand", jobId, targetId, InfoFile);
+            string f = Path.Combine(BackupPaths.TargetStatePath(jobId, targetId), InfoFile);
             string[] lines;
             try { lines = File.ReadAllLines(f, Encoding.UTF8); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }

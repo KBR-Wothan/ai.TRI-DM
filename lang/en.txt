@@ -1492,3 +1492,6 @@
 2234	File not backed up – restic cannot read names ending with a space or a period: {0}
 2235	File not backed up: {0}
 2236	The backup at the destination is currently in use by another program or computer. Please try again later.
+2237	{0} files exist only online and are missing from this snapshot. Older snapshots still contain them, as far as they were backed up before.
+2238	Some files could not be read; which ones could not be determined. The next run will try again.
+2239	The number of snapshots could not be saved: {0}
