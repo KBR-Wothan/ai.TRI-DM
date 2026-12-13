@@ -131,6 +131,12 @@ namespace Aitri
         /// </summary>
         Task OpenInboxAsync(string? jobName);
 
+        /// <summary>
+        /// Aufgabenfenster (Konzept „Daten aus Belegen“, Stufe B) öffnen – oder, ist es schon offen, nach vorn holen. Fertig, sobald das Fenster
+        /// offen ist.
+        /// </summary>
+        Task OpenTasksAsync();
+
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
 

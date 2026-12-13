@@ -612,7 +612,41 @@ Feld mit Sicherheit, Seite und Fundstelle. Gesendet wird dafür nichts zusätzli
 - **Speichern:** Mit dem Ablegen (Freigabe oder automatisch) kommen die Belegdaten in `Belegdaten.db` im Einstellungsort, zugeordnet
   über die SHA-256 der abgelegten Datei (der Pfad wird nachgeführt). Ein erneutes Ablegen derselben Datei ersetzt den Datensatz.
   Rückgängig nimmt den Datensatz nicht zurück; legt man den Beleg wieder ab, wird er ersetzt.
-- Bearbeiten der Belegdaten in der Liste, Aufgaben und Fristen (Stufe B) und Übersichten (Stufe C) folgen.
+- Bearbeiten der Belegdaten in der Liste und Übersichten (Stufe C) folgen.
+
+### Aufgaben und Fristen (Stufe B)
+
+Aus den gespeicherten Belegdaten leiten **Regeln** (nicht die KI) Aufgaben ab – einfache Tickets mit Titel, Mandant, Zustand (offen,
+wartet, erledigt), Fälligkeit, Beleg, Herkunft (Regel oder von Hand) und einem Verlauf mit Notizen. Keine Zuweisung an Personen, keine
+Boards.
+
+| Regel | Wann | Fällig |
+|---|---|---|
+| Zahlung | Rechnung, Immobilien-, Gesundheits-, Versorgerrechnung (Nachzahlung &gt; 0), Gebührenbescheid ohne Raten – nicht bezahlt, keine Lastschrift/Karte/bar/verrechnet | Zahlungsziel; ohne Zahlungsziel nur bei ausdrücklicher Überweisung (ohne Datum) |
+| Rate | je Rate eines Gebührenbescheids | Ratendatum |
+| Widerspruch / Einspruch | Gebühren- bzw. Steuerbescheid | Frist laut Bescheid; sonst berechnet: Belegdatum + 4 Tage (Bekanntgabe) + 1 Monat, Wochenende → Montag, Feiertage nicht – immer **unsicher** |
+| Kündigung | Vertrag mit nächstem Kündigungstermin | Termin minus Kündigungsfrist („3 Monate“, „6 Wochen“, „30 Tage“); nicht lesbar: Termin, unsicher |
+| Sonderkündigung | Beitragserhöhung | Schreiben + 1 Monat, unsicher |
+| Vertragsende | Laufzeit bis | Laufzeitende |
+| Einreichen | Gesundheitsrechnung | ohne Datum |
+
+- **Nachrechenbar:** Jede Aufgabe trägt ihre **Grundlage** – Regel, Feld, Fundstelle (Seite und Textstelle) und „ohne Gewähr“.
+  Unsichere Fristen (unsicheres Feld, Belegdaten zu prüfen, berechnete Frist) sind als **(unsicher)** markiert, nie still übernommen.
+- **Kein Doppel:** Ein erneutes Ablegen desselben Belegs führt die Aufgabe nach (mit Vermerk im Verlauf), solange sie nicht erledigt
+  ist; erledigte bleiben erledigt. Trifft eine Regel nach geänderten Belegdaten nicht mehr zu, wird ihre Aufgabe mit Vermerk erledigt.
+- **Folgebeleg:** Ein Beleg desselben Absenders mit derselben Rechnungsnummer, der „bezahlt“ ausweist, erledigt die offene
+  Zahlungsaufgabe; eine Mahnung vermerkt sich im Verlauf.
+- **Aufgabenfenster:** Befehlspalette → **„Aufgaben öffnen“** (oder `ai.TRI.exe --tasks`, Menü des Infobereichs). Liste nach
+  Fälligkeit, Filter offen / fällig und überfällig / überfällig / erledigt / alle und je Mandant; rechts Grundlage, Beleg und Verlauf.
+  Erledigt, Wartet, Wieder öffnen, Notiz, neue Aufgabe von Hand, Fälligkeit setzen (Datum „TT.MM.JJJJ“, leer = ohne Datum), **F3**
+  öffnet den Beleg im Betrachter.
+- **Erinnerung:** Erinnert wird 7 Tage vor der Fälligkeit (Widerspruch/Einspruch 10, Verträge 30 Tage). Das Symbol im Infobereich zeigt
+  „Belege warten“, solange Aufgaben überfällig oder bald fällig sind; der Tooltip nennt sie, und eine Meldung kommt einmal je Änderung –
+  ein Klick darauf öffnet das Aufgabenfenster.
+- **iCal:** „iCal exportieren …“ schreibt die offenen Aufgaben mit Datum als `.ics` (ganztägig, mit Erinnerung). Der Kalender ist Zusatz,
+  nicht der Speicher – ein erneuter Export ersetzt die Termine.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `aufgabe`, `aufgabe_verlauf`). Eine Datei aus Stufe A wird beim ersten Öffnen angehoben;
+  dabei entstehen die Aufgaben der schon gespeicherten Belege.
 
 ### Infobereich und Autostart
 
@@ -673,7 +707,7 @@ Feld mit Sicherheit, Seite und Fundstelle. Gesendet wird dafür nichts zusätzli
   $p.ExitCode
   ```
 
-- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang).
+- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang) und `ai.TRI.exe --tasks` (mit geöffnetem Aufgabenfenster).
 
 ### Datenschutz und Kosten
 
