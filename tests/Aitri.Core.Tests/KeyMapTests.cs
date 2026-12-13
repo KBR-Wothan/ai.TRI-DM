@@ -193,6 +193,7 @@ namespace Aitri.Core.Tests
                 ["tasks.open"] = "",
                 ["overview.open"] = "",
                 ["bestand.open"] = "",
+                ["payments.open"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

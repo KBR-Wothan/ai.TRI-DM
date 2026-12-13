@@ -132,6 +132,9 @@ namespace Aitri.Core.Tests
             Assert.True(await r.ExecuteAsync("bestand.open", c));
             Assert.Contains(nameof(FakeUiHost.OpenBestandAsync), ui.Calls);
             Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot("bestand.open", c2));
+            Assert.True(await r.ExecuteAsync("payments.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenPaymentsAsync), ui.Calls);
+            Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot("payments.open", c2));
         }
 
         /// <summary>

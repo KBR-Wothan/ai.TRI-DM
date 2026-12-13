@@ -30,7 +30,7 @@ namespace Aitri
     public sealed partial class DocStore
     {
         public const string FileName = @"Belegdaten.db";
-        public const int SchemaVersion = 4;
+        public const int SchemaVersion = 5;
         public const int BusyTimeoutSeconds = 10;
 
         const string Schema = @"
@@ -140,7 +140,32 @@ CREATE TABLE IF NOT EXISTS beleg_ort (
   sha TEXT NOT NULL,
   pfad TEXT NOT NULL,
   UNIQUE (sha, pfad)
-);";
+);
+CREATE TABLE IF NOT EXISTS umsatz (
+  id INTEGER PRIMARY KEY,
+  schluessel TEXT NOT NULL UNIQUE,
+  konto TEXT NOT NULL,
+  datum TEXT NOT NULL,
+  betrag TEXT NOT NULL,
+  waehrung TEXT NOT NULL,
+  gegenseite TEXT NOT NULL DEFAULT '',
+  zweck TEXT NOT NULL DEFAULT '',
+  glaeubiger_id TEXT NOT NULL DEFAULT '',
+  mandat TEXT NOT NULL DEFAULT '',
+  quelle TEXT NOT NULL DEFAULT '',
+  importiert_utc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_umsatz_datum ON umsatz(datum);
+CREATE TABLE IF NOT EXISTS zuordnung (
+  umsatz_id INTEGER NOT NULL REFERENCES umsatz(id) ON DELETE CASCADE,
+  sha TEXT NOT NULL,
+  sicher TEXT NOT NULL,
+  status TEXT NOT NULL,
+  grund TEXT NOT NULL DEFAULT '',
+  geaendert_utc TEXT NOT NULL,
+  UNIQUE (umsatz_id, sha)
+);
+CREATE INDEX IF NOT EXISTS ix_zuordnung_sha ON zuordnung(sha, status);";
 
         readonly string _path;
         readonly Func<DateTime> _utcNow;
@@ -327,7 +352,7 @@ RETURNING id;";
 PRAGMA user_version = " + SchemaVersion.ToString(CultureInfo.InvariantCulture) + ";";
                         cmd.ExecuteNonQuery();
                     }
-                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben ableiten; Fassung 3 (Stammdaten) und 4 (Bestand) brauchen nur Tabellen
+                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben ableiten; Fassung 3 (Stammdaten), 4 (Bestand) und 5 (Umsätze) brauchen nur Tabellen
                     tx.Commit();
                 }
                 return work(c);
