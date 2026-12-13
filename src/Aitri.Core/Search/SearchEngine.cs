@@ -276,7 +276,7 @@ namespace Aitri
                     IndexRoot? root = null;
                     try
                     {
-                        root = _index.RootOf(s.Path);
+                        root = _index.RootStateOf(s.Path);
                     }
                     catch (Exception x) when (IsIndexGone(x))
                     {
@@ -396,7 +396,7 @@ namespace Aitri
                 try
                 {
                     _gaps.SetUsedIndex();
-                    if (_roots.Count == 0) _roots = index.Roots();
+                    if (_roots.Count == 0) _roots = index.RootStates();
                     // I2: der Suchort, dem der Ort gehört, und jeder innere Suchort darin muss fertig aufgebaut sein – sonst fehlt womöglich etwas
                     foreach (IndexRoot r in _roots.Prepend(root))
                     {
@@ -426,11 +426,31 @@ namespace Aitri
                         batchSize = TextBatch;
                     }
 
-                    foreach (IndexedFile f in index.FilesUnder(s.Path, _ct))
+                    bool Skipped(IndexedFile f) => (s.Excluded.Count > 0 && s.Excluded.Any(x => FsPath.IsSameOrInside(x, f.Path, _cmp))) || !Selects(f.Entry);
+
+                    if (_content)
+                    {
+                        // Inhaltssuche: von den Kandidaten aus (FTS5 bzw. alle Dateien mit Text), blockweise â€“ nie alle Dateien des Suchorts
+                        // aufzÃ¤hlen; die ersten Treffer erscheinen nach dem ersten Block
+                        long[] ids = candidates!.ToArray();
+                        Array.Sort(ids);
+                        int at = 0;
+                        while (at < ids.Length)
+                        {
+                            _ct.ThrowIfCancellationRequested();
+                            var chunk = new long[Math.Min(batchSize, ids.Length - at)];
+                            Array.Copy(ids, at, chunk, 0, chunk.Length);
+                            at += chunk.Length;
+                            foreach (IndexedFile f in index.FilesByIds(chunk, _ct))
+                                if (f.State == TextState.Indexed && !Skipped(f)) batch.Add(f);
+                            Verify();
+                        }
+                    }
+
+                    foreach (IndexedFile f in _content ? index.FilesWithoutText(s.Path, _ct) : index.FilesUnder(s.Path, _ct))
                     {
                         _ct.ThrowIfCancellationRequested();
-                        if (s.Excluded.Count > 0 && s.Excluded.Any(x => FsPath.IsSameOrInside(x, f.Path, _cmp))) continue;
-                        if (!Selects(f.Entry)) continue;
+                        if (Skipped(f)) continue;
                         if (!_content)
                         {
                             Hit(f.Path, f.Entry, null, Unreachable(f.Path, root), s.Path);
@@ -439,10 +459,7 @@ namespace Aitri
                         switch (f.State)
                         {
                             case TextState.Indexed:
-                                if (!candidates!.Contains(f.Id)) break;
-                                batch.Add(f);
-                                if (batch.Count >= batchSize) Verify();
-                                break;
+                                break;                              // schon Ã¼ber die Kandidaten geprÃ¼ft
                             case TextState.Pending:
                                 gaps.Add((GapReason.IndexIncomplete, f.Path));
                                 break;
@@ -455,7 +472,6 @@ namespace Aitri
                                 break;
                         }
                     }
-                    Verify();
                 }
                 catch (Exception x) when (IsIndexGone(x))
                 {
