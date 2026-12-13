@@ -83,9 +83,10 @@ namespace Aitri
         /// Gesetzt: ein Ziel, das der Nutzer im Konflikt überschreiben lässt (<see cref="CopyFileAsync"/>), wird nicht ersetzt, sondern bekommt
         /// diesen Rückruf mit seinem Pfad, sobald die neue Fassung vollständig in der Teildatei liegt (z. B. Entpacken: das alte in den
         /// Papierkorb). True = das alte Ziel ist weg, die Teildatei bekommt den Namen; false = nichts ersetzen (übersprungen, der Grund steht in
-        /// den Issues). Wiederholen nach einem Fehler beim Umbenennen ruft ihn erneut – dann ist das Ziel schon weg.
+        /// den Issues); null = das alte Ziel bleibt liegen und wird beim Umbenennen in einem Schritt ersetzt (kein Papierkorb – nie erst löschen,
+        /// dann umbenennen). Wiederholen nach einem Fehler beim Umbenennen ruft ihn erneut – dann ist das Ziel womöglich schon weg.
         /// </summary>
-        internal Func<string, Task<bool>>? ReplaceOld { get; set; }
+        internal Func<string, Task<bool?>>? ReplaceOld { get; set; }
 
         /// <summary>Kennung des Auftrags im Namen seiner Teildateien: die ersten 8 Hex-Ziffern von <see cref="Job.Id"/>.</summary>
         internal static string PartTag(Guid jobId) => jobId.ToString("N").Substring(0, 8);
@@ -361,7 +362,7 @@ namespace Aitri
                     FileFinished(srcEntry.Size, 0);
                     return null;
                 }
-                Func<Task<bool>>? beforeReplace = overwrite && ReplaceOld is { } replace ? () => replace(target) : null;
+                Func<Task<bool?>>? beforeReplace = overwrite && ReplaceOld is { } replace ? () => replace(target) : null;
                 var (outcome, result) = await CopyWithRetryAsync(src, srcEntry, targetDir, target, overwrite && beforeReplace == null, beforeReplace, open)
                     .ConfigureAwait(false);
                 if (outcome != Outcome.TargetAppeared) return result;
@@ -381,7 +382,7 @@ namespace Aitri
         {
             _ctx.Report(p => p.CurrentFile = src);
             var (_, result) = await CopyWithRetryAsync(src, srcEntry, targetDir, FsPath.Combine(targetDir, name), overwrite: beforeReplace == null,
-                beforeReplace).ConfigureAwait(false);
+                beforeReplace == null ? null : async () => await beforeReplace().ConfigureAwait(false)).ConfigureAwait(false);
             return result;
         }
 
@@ -411,7 +412,7 @@ namespace Aitri
         }
 
         async Task<(Outcome, FileCopyResult?)> CopyWithRetryAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite,
-            Func<Task<bool>>? beforeReplace = null, Func<Stream>? open = null)
+            Func<Task<bool?>>? beforeReplace = null, Func<Stream>? open = null)
         {
             while (true)
             {
@@ -449,7 +450,7 @@ namespace Aitri
         }
 
         async Task<long> CopyOnceAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite, Attempt a,
-            Func<Task<bool>>? beforeReplace = null, Func<Stream>? open = null)
+            Func<Task<bool?>>? beforeReplace = null, Func<Stream>? open = null)
         {
             DateTime startedUtc = DateTime.UtcNow;
             byte[]? sourceHash = null;
@@ -485,7 +486,14 @@ namespace Aitri
                 if (!sourceHash.AsSpan().SequenceEqual(targetHash)) throw new FsException(FsError.Other, target, L.T("Prüfsumme stimmt nicht"));
             }
             // erst jetzt, mit der vollständigen neuen Fassung, darf das alte Ziel weichen (keine Lücke, wenn das Kopieren scheitert)
-            if (beforeReplace != null && !await beforeReplace().ConfigureAwait(false)) throw new ReplaceRefusedException();
+            // null: das alte Ziel bleibt bis zum Umbenennen, das es in einem Schritt ersetzt (ohne Papierkorb)
+            bool replace = overwrite;
+            if (beforeReplace != null)
+            {
+                bool? gone = await beforeReplace().ConfigureAwait(false);
+                if (gone == false) throw new ReplaceRefusedException();
+                replace = gone == null;
+            }
             // vor dem Umbenennen, damit der endgültige Name nur vollständig erscheint (das Archiv-Bit setzt das Umbenennen ohnehin)
             _fs.SetMetadata(part,
                 _opt.KeepTimes ? srcEntry.ModifiedUtc : DateTime.UtcNow,
@@ -494,7 +502,7 @@ namespace Aitri
             a.Renaming = true;
             // beim Verschieben und Ersetzen auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die
             // Quelle gelöscht bzw. ist die alte Fassung weg
-            _fs.Rename(part, target, overwrite, durable: _move || overwrite || beforeReplace != null);
+            _fs.Rename(part, target, replace, durable: _move || overwrite || beforeReplace != null);
             a.PartCreated = false;
             _ownParts.Remove(part);
             return written;
