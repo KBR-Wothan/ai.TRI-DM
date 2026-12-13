@@ -151,6 +151,65 @@ namespace Aitri.Documents.Tests
         }
 
         /// <summary>
+        /// <paramref name="pages"/> Seiten mit Text (Helvetica); die Ressourcen jeder Seite stehen in einem eigenen Objektstrom, der entpackt
+        /// rund <paramref name="padBytes"/> Byte groß ist (Leerzeichen, Flate) – jede gelesene Seite verbraucht so vom Budget der ganzen Datei
+        /// (<see cref="PdfBudget.OtherBytes"/>), bis es aufgebraucht ist (wie bei zusammengefügten PDFs mit eigenen Schriften je Seite).
+        /// </summary>
+        public static byte[] OtherBudgetPerPage(int pages, int padBytes)
+        {
+            int resourcesFirst = 4 + 3 * pages, xrefObject = resourcesFirst + pages;
+            var offsets = new long[resourcesFirst];
+            var ms = new MemoryStream();
+            void Put(string s) => ms.Write(Ascii(s));
+            void Obj(int n, byte[] body)
+            {
+                offsets[n] = ms.Length;
+                Put($"{n} 0 obj\n");
+                ms.Write(body);
+                Put("\nendobj\n");
+            }
+            Put("%PDF-1.5\n");
+            Obj(1, Ascii("<< /Type /Catalog /Pages 2 0 R >>"));
+            Obj(2, Ascii($"<< /Type /Pages /Kids [{string.Join(" ", Enumerable.Range(0, pages).Select(k => $"{4 + 3 * k} 0 R"))}] /Count {pages} >>"));
+            Obj(3, Ascii(Helvetica));
+            var spaces = new byte[1 << 20];
+            Array.Fill(spaces, (byte)' ');
+            for (int k = 0; k < pages; k++)
+            {
+                int page = 4 + 3 * k, resources = resourcesFirst + k;
+                Obj(page, Ascii($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources {resources} 0 R /Contents {page + 1} 0 R >>"));
+                Obj(page + 1, Stream("", Ascii($"BT /F1 12 Tf 40 780 Td (Seite {k + 1}: Rechnung der Muster GmbH vom 3. Mai 2026 ueber {k + 1}00 Euro) Tj ET")));
+                string header = $"{resources} 0 ";
+                using var packed = new MemoryStream();
+                using (var z = new ZLibStream(packed, CompressionLevel.Fastest, leaveOpen: true))
+                {
+                    z.Write(Ascii(header + "<< /Font << /F1 3 0 R >> >>\n"));
+                    for (long left = padBytes; left > 0; left -= spaces.Length) z.Write(spaces, 0, (int)Math.Min(left, spaces.Length));
+                }
+                Obj(page + 2, Stream($"/Type /ObjStm /N 1 /First {header.Length} /Filter /FlateDecode", packed.ToArray()));
+            }
+            long xrefAt = ms.Length;
+            // Querverweis-Strom: Typ (1 Byte), Feld 2 (4 Byte), Feld 3 (2 Byte)
+            var rows = new MemoryStream();
+            void Row(int type, long f2, int f3)
+            {
+                rows.WriteByte((byte)type);
+                for (int b = 3; b >= 0; b--) rows.WriteByte((byte)(f2 >> (8 * b)));
+                rows.WriteByte((byte)(f3 >> 8));
+                rows.WriteByte((byte)f3);
+            }
+            Row(0, 0, 65535);
+            for (int n = 1; n < resourcesFirst; n++) Row(1, offsets[n], 0);
+            for (int k = 0; k < pages; k++) Row(2, 4 + 3 * k + 2, 0);
+            Row(1, xrefAt, 0);
+            byte[] xref = rows.ToArray();
+            Put($"{xrefObject} 0 obj\n<< /Type /XRef /Size {xrefObject + 1} /W [1 4 2] /Root 1 0 R /Length {xref.Length} >>\nstream\n");
+            ms.Write(xref);
+            Put($"\nendstream\nendobj\nstartxref\n{xrefAt}\n%%EOF\n");
+            return ms.ToArray();
+        }
+
+        /// <summary>
         /// Eine Seite mit dem Inhalt <paramref name="pageContent"/> und Formularen (Fm1, Fm2, … als Objekte 6, 7, …), die sich gegenseitig
         /// aufrufen können; Schrift F1 (Objekt 5) ist Helvetica.
         /// </summary>

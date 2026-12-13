@@ -120,6 +120,85 @@ namespace Aitri.Tests
             finally { Directory.Delete(root, true); }
         }
 
+        // ---- search ----
+
+        /// <summary>Messungen des Suchtests in ihrer Reihenfolge, mit den festen Grenzen (Konzept 5.8).</summary>
+        static readonly (string Name, int LimitMs)[] SearchLines =
+        {
+            ("indexFirst", 300), ("indexAll", 1000), ("flatLoad", 3000), ("flatSort", 200), ("flatFilter", 200), ("compare", 10000),
+        };
+
+        [Fact]
+        public void SelfTest_Search_ParsesArgs()
+        {
+            Assert.True(SelfTest.TryParse(["--selftest", "search", @"dir=C:\leer", "out=s.txt", "count=1000"], out var r, out _));
+            Assert.Equal(new SelfTestRequest("search", "s.txt", 0, @"C:\leer", 1000), r);
+            Assert.True(SelfTest.TryParse(["--selftest", "search", @"dir=C:\leer"], out r, out _));
+            Assert.Equal(100_000, r!.Count);
+            Assert.Null(r.OutFile);
+
+            Assert.False(SelfTest.TryParse(["--selftest", "search"], out _, out string? error));
+            Assert.Contains("dir=", error);
+            Assert.False(SelfTest.TryParse(["--selftest", "search", @"dir=C:\leer", "count=0"], out _, out error));
+            Assert.Contains("count=0", error);
+            Assert.False(SelfTest.TryParse(["--selftest", "search", @"dir=C:\leer", "limit=500"], out _, out error));
+            Assert.Contains("limit=500", error);
+        }
+
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public void SelfTest_Search_SmallCount_AllLinesPresent_CleansUp()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aitri-search-" + Guid.NewGuid().ToString("N"));
+            string dir = Directory.CreateDirectory(Path.Combine(root, "leer")).FullName;
+            string outFile = Path.Combine(root, "search.txt");
+            try
+            {
+                Assert.True(SelfTest.TryParse(["--selftest", "search", "dir=" + dir, "out=" + outFile, "count=1000"], out var request, out string? error), error);
+                int exit = SelfTest.RunSearch(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
+
+                string[] lines = File.ReadAllLines(outFile);
+                Assert.Equal(SearchLines.Length, lines.Length);
+                int tooSlow = 0;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    Match m = LineFormat.Match(lines[i]);
+                    Assert.True(m.Success, "Zeile im falschen Format: " + lines[i]);
+                    Assert.Equal(SearchLines[i].Name, m.Groups[1].Value);
+                    Assert.Equal(SearchLines[i].LimitMs, int.Parse(m.Groups[3].Value));
+                    bool ok = int.Parse(m.Groups[2].Value) <= SearchLines[i].LimitMs;
+                    Assert.Equal(ok ? "ok" : "ZU LANGSAM", m.Groups[4].Value);
+                    if (!ok) tooSlow++;
+                }
+                Assert.Equal(tooSlow, exit);                               // Exit = Zahl der überschrittenen Grenzen
+                Assert.Empty(Directory.EnumerateFileSystemEntries(dir));   // aufgeräumt (Dateien, Ordner, Index); der leere Ordner bleibt
+                Assert.False(Directory.Exists(Path.Combine(root, "Einstellungen", "Index")));   // der echte Index wurde nie berührt
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Fact]
+        [SupportedOSPlatform("windows")]
+        public void SelfTest_Search_NonEmptyDir_Fails()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aitri-search-" + Guid.NewGuid().ToString("N"));
+            string dir = Directory.CreateDirectory(Path.Combine(root, "voll")).FullName;
+            string own = Path.Combine(dir, "eigene.txt");
+            File.WriteAllText(own, "bleibt");
+            string outFile = Path.Combine(root, "search.txt");
+            try
+            {
+                Assert.True(SelfTest.TryParse(["--selftest", "search", "dir=" + dir, "out=" + outFile, "count=1000"], out var request, out _));
+                int exit = SelfTest.RunSearch(request!, new WindowsPlatform(Path.Combine(root, "Einstellungen")));
+
+                Assert.Equal(SelfTest.ErrorExit, exit);
+                Assert.Equal(new[] { own }, Directory.GetFileSystemEntries(dir));
+                Assert.Equal("bleibt", File.ReadAllText(own));
+                Assert.False(File.Exists(outFile));
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
         // ---- start ----
 
         [AvaloniaFact]

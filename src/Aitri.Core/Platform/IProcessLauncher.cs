@@ -13,13 +13,16 @@ namespace Aitri
     /// außerhalb seines Arbeitsordners schreiben, keine Programme starten, nicht an Zwischenablage, Fenster anderer Programme oder
     /// Systemeinstellungen; lässt sich das nicht einrichten, startet er gar nicht (nie ohne Abschottung). <paramref name="WorkDir"/>: sein
     /// Arbeitsverzeichnis, ein Ordner aus <see cref="IProcessLauncher.CreateWorkDir"/> (dort darf er schreiben, dorthin zeigen auch TEMP/TMP);
-    /// null = Ordner des Programms, TEMP/TMP unverändert.
+    /// null = Ordner des Programms, TEMP/TMP unverändert. <paramref name="LowPriority"/>: er läuft mit niedrigerer Priorität als ai.TRI und
+    /// kann sie nicht selbst anheben (Windows: „niedriger als normal“ über das Job Object) – unabhängig von der Abschottung; ohne läuft er
+    /// mit normaler Priorität.
     /// </summary>
-    public sealed record ProcessLimits(long MaxMemoryBytes, TimeSpan? MaxRunTime = null, bool Sandboxed = true, string? WorkDir = null);
+    public sealed record ProcessLimits(long MaxMemoryBytes, TimeSpan? MaxRunTime = null, bool Sandboxed = true, string? WorkDir = null,
+        bool LowPriority = false);
 
     /// <summary>
     /// Startet Hilfsprogramme mit Grenzen, z. B. das Lesen von Dokumenten in einem eigenen Prozess (Windows: Job Object mit Speichergrenze,
-    /// das den Prozess beim Schließen beendet, und abgeschottet mit niedriger Integritätsstufe; macOS/Linux später: setrlimit u. a.).
+    /// das den Prozess beim Schließen beendet, und abgeschottet mit niedriger Integritätsstufe; macOS/Linux später: setrlimit, nice u. a.).
     /// </summary>
     public interface IProcessLauncher
     {

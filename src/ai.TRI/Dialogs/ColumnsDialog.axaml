@@ -15,6 +15,9 @@
       <CheckBox x:Name="ModifiedBox" Content="{l:Tr 'Geän_dert'}" />
       <CheckBox x:Name="CreatedBox" Content="{l:Tr 'E_rstellt'}" />
       <CheckBox x:Name="AttributesBox" Content="{l:Tr '_Attribute'}" />
+      <!-- nur in Listen-Tabs (Suchergebnis, flache Ansicht) -->
+      <CheckBox x:Name="FolderBox" Content="{l:Tr '_Ordner'}" IsVisible="False" />
+      <CheckBox x:Name="HitBox" Content="{l:Tr '_Fundstelle'}" IsVisible="False" />
       <DockPanel Margin="0,8,0,0">
         <Button x:Name="CloseButton" Classes="accent" DockPanel.Dock="Right" MinWidth="96" IsDefault="True" Content="{l:Tr '_Schließen'}" />
         <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"

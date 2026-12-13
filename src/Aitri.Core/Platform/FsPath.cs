@@ -16,6 +16,12 @@ namespace Aitri
 
         static bool IsSep(char c) => c == Sep || c == Alt;
 
+        /// <summary>
+        /// Das Trennzeichen, mit dem <see cref="Normalize"/> und <see cref="Combine"/> Pfade schreiben – für Abfragen, die einen Teilbaum über
+        /// den Anfang des Pfads eingrenzen (Suchindex).
+        /// </summary>
+        public static char Separator => Sep;
+
         static string Norm(string p) => Alt == Sep ? p : p.Replace(Alt, Sep);
 
         /// <summary>
@@ -88,6 +94,33 @@ namespace Aitri
             return c.Length >= p.Length && cmp.Equals(c.Substring(0, p.Length), p);
         }
 
+        /// <summary>
+        /// <paramref name="path"/> relativ zu <paramref name="parent"/>: "" bei gleichem Pfad, sonst der Rest darunter (z. B. "B\C"); null,
+        /// wenn der Pfad nicht darunter liegt. Vergleich über cmp.
+        /// </summary>
+        public static string? RelativeTo(string parent, string path, StringComparer cmp)
+        {
+            string p = Trim(parent, out _), c = Trim(path, out _);
+            if (cmp.Equals(p, c)) return "";
+            if (p.Length == 0 || p[^1] != Sep) p += Sep;
+            return c.Length > p.Length && cmp.Equals(c.Substring(0, p.Length), p) ? c.Substring(p.Length) : null;
+        }
+
+        /// <summary>
+        /// Der Name des obersten Eintrags direkt in <paramref name="parent"/>, unter dem <paramref name="path"/> liegt (bei "A\B\C\x.txt"
+        /// unter "A": "B"); null, wenn der Pfad nicht darunter liegt oder gleich ist.
+        /// </summary>
+        public static string? TopBelow(string parent, string path, StringComparer cmp)
+        {
+            string? rel = RelativeTo(parent, path, cmp);
+            if (string.IsNullOrEmpty(rel)) return null;
+            int i = rel.IndexOf(Sep);
+            return i < 0 ? rel : rel.Substring(0, i);
+        }
+
+        /// <summary>Ist das Zeichen ein Trennzeichen (auch das andere der Plattform)?</summary>
+        public static bool IsSeparator(char c) => IsSep(c);
+
         /// <summary>Laufwerk ohne Trennzeichen danach: "D:" oder "D:backup" (relativ zum aktuellen Ordner des Laufwerks).</summary>
         public static bool IsDriveRelative(string path)
             => path.Length >= 2 && path[1] == ':' && (path.Length == 2 || !IsSep(path[2]));
@@ -106,6 +139,12 @@ namespace Aitri
         /// </summary>
         public static string AnchorDrive(string path)
             => IsDriveRelative(path) ? path.Substring(0, 2) + Sep + path.Substring(2) : path;
+
+        /// <summary>
+        /// Zerlegt einen Pfad an jedem Trennzeichen (beide der Plattform), ohne etwas zu kürzen: leere Teile bleiben ("A\\B" → "A", "", "B";
+        /// "A\" → "A", ""). Für die Prüfung relativer Pfade, die genau so gemeint sein müssen, wie sie dastehen.
+        /// </summary>
+        public static string[] Split(string path) => Norm(path).Split(Sep);
 
         /// <summary>Zerlegt in Wurzel (falls vorhanden) und die Namen darunter, z. B. "C:\", "Daten", "Sich".</summary>
         public static string[] Segments(string path)

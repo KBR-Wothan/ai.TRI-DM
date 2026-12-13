@@ -39,6 +39,11 @@ namespace Aitri
 
         public override string Title => L.F("Mehrfach-Umbenennen ({0})", _pairs.Length);
 
+        IReadOnlyList<PathChange> _changes = [];
+
+        /// <summary>Nach dem Lauf (auch nach Fehler oder Abbruch): je Eintrag, der an seinem Ziel steht, alt → neu.</summary>
+        public override IReadOnlyList<PathChange> PathChanges => System.Threading.Volatile.Read(ref _changes);
+
         protected internal override async Task RunAsync(JobContext ctx)
         {
             if (_pairs.Length == 0) return;
@@ -58,10 +63,14 @@ namespace Aitri
             {
                 // auch nach Fehler oder Abbruch: was an seinem Ziel steht (sonst ist alles zurückgesetzt)
                 var undo = new UndoRecorder(_journal, Title, UndoRecorder.UserOrigin);
+                var changes = new List<PathChange>();
                 for (int i = 0; i < batch.Count; i++)
                 {
-                    if (batch.Arrived(i)) undo.AddAt(_platform.Fs, UndoStepKind.Renamed, _pairs[i].From, _pairs[i].To);
+                    if (!batch.Arrived(i)) continue;
+                    undo.AddAt(_platform.Fs, UndoStepKind.Renamed, _pairs[i].From, _pairs[i].To);
+                    changes.Add(new PathChange(_pairs[i].From, _pairs[i].To));
                 }
+                System.Threading.Volatile.Write(ref _changes, changes);
                 undo.Commit(this, FsPath.Parent(_pairs[0].From) ?? _pairs[0].From);
             }
         }

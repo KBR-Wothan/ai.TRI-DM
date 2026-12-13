@@ -577,5 +577,104 @@ namespace Aitri.Core.Tests
             Assert.True(ran > 30, ran.ToString());
             Assert.DoesNotContain(e.Ui.Notes, n => n.Error);
         }
+
+        // ---- Suchindex ----
+
+        /// <summary>Steuerung des Suchindex für Befehlstests: Schreiber oder Leser; zählt die Aufrufe.</summary>
+        sealed class FakeIndexControl : IIndexControl
+        {
+            public IndexPlace? Place => null;
+            public ISearchIndex? Index => null;
+            public bool Ready { get; set; } = true;
+            public bool IsWriter { get; set; }
+            public string? Failure { get; set; }
+            public IndexProgress Progress { get; set; } = IndexProgress.Idle;
+            public int Updates, Pauses, Resumes;
+            public event Action? Changed;
+            public Task UpdateNowAsync()
+            {
+                Updates++;
+                Changed?.Invoke();
+                return Task.CompletedTask;
+            }
+            public void Pause() => Pauses++;
+            public void Resume() => Resumes++;
+            public Task AddLocationAsync(SearchLocation l) => throw new NotSupportedException();
+            public Task RemoveLocationAsync(string path) => throw new NotSupportedException();
+            public Task DeleteIndexAsync(string? location) => throw new NotSupportedException();
+        }
+
+        /// <summary>
+        /// „Index jetzt aktualisieren“: im schreibenden Fenster ein Abgleich jetzt; in einem lesenden Fenster nicht verfügbar, mit dem Grund; ohne
+        /// Index (Infobereich, Selbsttest) ebenso.
+        /// </summary>
+        [Fact]
+        public async Task IndexUpdate_Reader_ShowsReason()
+        {
+            var e = await Setup();
+            Assert.False(e.R.CanExecute("index.update", e.C));
+            Assert.Equal("In diesem Fenster gibt es keinen Suchindex.", e.R.WhyNot("index.update", e.C));
+
+            var control = new FakeIndexControl { IsWriter = false };
+            e.S.IndexControl = control;
+            Assert.False(e.R.CanExecute("index.update", e.C));
+            Assert.Equal("Der Index wird von einem anderen ai.TRI-Fenster gepflegt.", e.R.WhyNot("index.update", e.C));
+            Assert.False(await e.Run("index.update"));
+            Assert.Equal(0, control.Updates);
+
+            control.Ready = false;
+            Assert.Equal("Der Suchindex wird gerade geöffnet.", e.R.WhyNot("index.update", e.C));
+
+            control.Ready = true;
+            control.IsWriter = true;
+            Assert.True(e.R.CanExecute("index.update", e.C));
+            Assert.True(await e.Run("index.update"));
+            Assert.Equal(1, control.Updates);
+            Assert.Contains(e.Ui.Notes, n => n.Message == "Der Index wird aktualisiert." && !n.Error);
+
+            CommandDef def = e.R.All.Single(d => d.Id == "index.update");
+            Assert.Equal("Index jetzt aktualisieren", def.Name);
+            Assert.Equal("index suchindex aktualisieren neu einlesen", def.Keywords);
+            Assert.True(def.InPalette);
+            Assert.False(def.KiDirect);
+        }
+
+        /// <summary>
+        /// M5: hat dieses Fenster keinen Index, weil er sich nicht öffnen oder anlegen ließ, nennt der Befehl diesen Grund – nicht „ein anderes
+        /// Fenster pflegt ihn“.
+        /// </summary>
+        [Fact]
+        public async Task IndexUpdate_HostFailed_ShowsFailure()
+        {
+            var e = await Setup();
+            var control = new FakeIndexControl { IsWriter = false, Failure = "Der Suchindex lässt sich in X nicht anlegen: Zugriff verweigert" };
+            e.S.IndexControl = control;
+
+            Assert.False(e.R.CanExecute("index.update", e.C));
+            Assert.Equal("Der Suchindex lässt sich in X nicht anlegen: Zugriff verweigert", e.R.WhyNot("index.update", e.C));
+            Assert.Equal("Der Suchindex lässt sich in X nicht anlegen: Zugriff verweigert", e.R.WhyNot("index.pause", e.C));
+            Assert.False(await e.Run("index.update"));
+            Assert.Equal(0, control.Updates);
+        }
+
+        /// <summary>„Index anhalten/fortsetzen“ (auch per Klick in der Statuszeile): hält das Lesen von Dokumenttext an bzw. setzt es fort.</summary>
+        [Fact]
+        public async Task IndexPause_TogglesPauseAndResume()
+        {
+            var e = await Setup();
+            var control = new FakeIndexControl { IsWriter = true };
+            e.S.IndexControl = control;
+
+            Assert.True(await e.Run("index.pause"));
+            Assert.Equal(1, control.Pauses);
+            control.Progress = new IndexProgress(true, true, 3, 10, null);
+            Assert.True(await e.Run("index.pause"));
+            Assert.Equal(1, control.Resumes);
+
+            control.IsWriter = false;
+            Assert.Equal("Der Index wird von einem anderen ai.TRI-Fenster gepflegt.", e.R.WhyNot("index.pause", e.C));
+            CommandDef def = e.R.All.Single(d => d.Id == "index.pause");
+            Assert.Equal("Index anhalten oder fortsetzen", def.Name);
+        }
     }
 }

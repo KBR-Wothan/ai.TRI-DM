@@ -1,0 +1,86 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.SearchDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="720">
+  <d:Overlay.Styles>
+    <Style Selector="Label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Alt+F7 (Konzept 5.3): Enthält Text (↓: zuletzt benutzte Suchen) · Name · Größe · Geändert · Typ · Attribute · Wo · Index verwenden;
+       Enter sucht, Esc bricht ab, jedes Feld mit Zugriffstaste -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Suchen'}" />
+      <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+        <Label x:Name="TextLabel" Content="{l:Tr 'Enthält Te_xt:'}" />
+        <TextBox x:Name="TextInput" Grid.Column="1" Grid.ColumnSpan="3" AutomationProperties.Name="{l:Tr 'Enthält Text'}"
+                 ToolTip.Tip="{l:Tr 'Wörter müssen alle vorkommen; „…“ für einen genauen Ausdruck, - davor schließt aus, oder zwischen zwei Begriffen: einer genügt'}" />
+        <d:PickList x:Name="RecentList" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" MaxHeight="220" IsVisible="False" />
+
+        <Label x:Name="NameLabel" Grid.Row="2" Content="{l:Tr '_Name:'}" />
+        <TextBox x:Name="NameInput" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Name'}" />
+        <Label x:Name="NameModeLabel" Grid.Row="2" Grid.Column="2" Content="{l:Tr '_als'}" />
+        <ComboBox x:Name="NameModeInput" Grid.Row="2" Grid.Column="3" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{l:Tr 'Art des Namens'}" />
+
+        <Label x:Name="SizeFromLabel" Grid.Row="3" Content="{l:Tr '_Größe von:'}" />
+        <TextBox x:Name="SizeFromInput" Grid.Row="3" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Größe von'}"
+                 ToolTip.Tip="{l:Tr 'z. B. 500 KB oder 2 MB'}" />
+        <Label x:Name="SizeToLabel" Grid.Row="3" Grid.Column="2" Content="{l:Tr '_bis:'}" />
+        <TextBox x:Name="SizeToInput" Grid.Row="3" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Größe bis'}" />
+
+        <Label x:Name="DateFromLabel" Grid.Row="4" Content="{l:Tr 'Geändert _von:'}" />
+        <TextBox x:Name="DateFromInput" Grid.Row="4" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Geändert von'}" />
+        <Label x:Name="DateToLabel" Grid.Row="4" Grid.Column="2" Content="{l:Tr 'bi_s:'}" />
+        <TextBox x:Name="DateToInput" Grid.Row="4" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Geändert bis'}" />
+
+        <Label x:Name="PeriodLabel" Grid.Row="5" Content="{l:Tr '_Zeitraum:'}" />
+        <ComboBox x:Name="PeriodInput" Grid.Row="5" Grid.Column="1" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{l:Tr 'Zeitraum'}" />
+        <Label x:Name="TypeLabel" Grid.Row="5" Grid.Column="2" Content="{l:Tr '_Typ:'}" />
+        <ComboBox x:Name="TypeInput" Grid.Row="5" Grid.Column="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Typ'}" />
+
+        <Label x:Name="ExtensionsLabel" Grid.Row="6" Grid.Column="2" Content="{l:Tr '_Endungen:'}" />
+        <TextBox x:Name="ExtensionsInput" Grid.Row="6" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Endungen'}"
+                 ToolTip.Tip="{l:Tr 'z. B. txt; md – nur mit Typ „eigene Endungen“'}" />
+        <!-- Attribute in einer eigenen Zeile über die ganze Breite: neben „Endungen“ ragten die vier Kästchen in die rechte Spalte -->
+        <TextBlock Grid.Row="7" VerticalAlignment="Center" Text="{l:Tr 'Attribute:'}" Foreground="{DynamicResource AitriForeground}" />
+        <StackPanel Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="10">
+          <CheckBox x:Name="ReadOnlyInput" Content="{l:Tr 'Sch_reibgeschützt'}" />
+          <CheckBox x:Name="HiddenInput" Content="{l:Tr 'Verstec_kt'}" />
+          <CheckBox x:Name="SystemInput" Content="{l:Tr 'S_ystem'}" />
+          <CheckBox x:Name="ArchiveInput" Content="{l:Tr 'Arc_hiv'}" />
+        </StackPanel>
+
+        <Label x:Name="WhereLabel" Grid.Row="8" Content="{l:Tr '_Wo:'}" />
+        <ComboBox x:Name="WhereInput" Grid.Row="8" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Wo'}" />
+        <CheckBox x:Name="UseIndexInput" Grid.Row="8" Grid.Column="2" Grid.ColumnSpan="2" IsChecked="True" Content="{l:Tr 'In_dex verwenden'}"
+                  ToolTip.Tip="{l:Tr 'Aus: alle Dateien frisch lesen (langsamer)'}" />
+      </Grid>
+      <!-- ohne Index für den aktuellen Ordner: Hinweis und „Index anlegen“ (nur im Fenster, das den Index pflegt); gesucht wird trotzdem gleich -->
+      <Border x:Name="NoIndexBorder" Padding="8,6" CornerRadius="3" Background="{DynamicResource AitriNoticeBackground}">
+        <StackPanel Spacing="4">
+          <DockPanel>
+            <Button x:Name="CreateIndexButton" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{l:Tr 'Für diesen Ordner einen _Index anlegen'}"
+                    ToolTip.Tip="{l:Tr 'Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; diese Suche läuft gleich ohne Index.'}" />
+            <TextBlock x:Name="NoIndexBlock" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource AitriForeground}"
+                       Text="{l:Tr 'Für diesen Ordner gibt es keinen Index – gesucht wird ohne Index.'}" />
+          </DockPanel>
+          <TextBlock x:Name="CreateIndexWhy" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="ErrorBlock" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="SearchButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr 'S_uchen'}" />
+        <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: suchen · ↓ im Textfeld: zuletzt benutzte Suchen · Esc: abbrechen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

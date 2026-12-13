@@ -71,7 +71,7 @@ namespace Aitri.Pdf.Tests
                 Assert.True(File.Exists(Path.Combine(work, "drinnen.pdf")));
                 Assert.False(File.Exists(outside + ".txt"));
                 Assert.False(File.Exists(outside + ".pdf"));
-                Assert.All(launcher.Starts, s => Assert.Equal(new ProcessLimits(TesseractRunner.MemoryLimit, Limit, Sandboxed: true, WorkDir: work), s.Limits));
+                Assert.All(launcher.Starts, s => Assert.Equal(new ProcessLimits(TesseractRunner.MemoryLimit, Limit, Sandboxed: true, WorkDir: work, LowPriority: true), s.Limits));
 
                 var open = new RecordingLauncher(new WinProcessLauncher(_work), limits: (_, l) => l with { Sandboxed = false });
                 var unsandboxed = new TesseractRunner(open, TesseractDir, work);

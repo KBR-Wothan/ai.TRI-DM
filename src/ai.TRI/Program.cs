@@ -37,6 +37,8 @@ namespace Aitri
                 }
                 if (selfTest!.Kind == SelfTest.Perf)
                     return SelfTest.RunPerf(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
+                if (selfTest.Kind == SelfTest.Search)
+                    return SelfTest.RunSearch(selfTest, Startup.CreatePlatform(Startup.ResolvePlace(AppContext.BaseDirectory).Dir));
             }
             InboxStart? inbox = args.Length > 0 && args[0] == InboxOption
                 ? new InboxStart(args.Length > 1 && !string.IsNullOrWhiteSpace(args[1]) ? args[1] : null)

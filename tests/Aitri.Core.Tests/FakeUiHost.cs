@@ -42,7 +42,9 @@ namespace Aitri.Core.Tests
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
         public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) { CommandLineInserts.Add(insert); return Done(nameof(FocusCommandLineAsync)); }
-        public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        /// <summary>Die Gruppe jedes Aufrufs von <see cref="ShowSettingsAsync"/> (null = ohne).</summary>
+        public List<string?> SettingsGroups { get; } = new();
+        public Task ShowSettingsAsync(string? group = null) { SettingsGroups.Add(group); return Done(nameof(ShowSettingsAsync)); }
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
@@ -115,12 +117,70 @@ namespace Aitri.Core.Tests
 
         /// <summary>Geöffnete eingebaute Betrachter (Dateien des Panels, Index der gezeigten).</summary>
         public List<(IReadOnlyList<string> Files, int Index)> ViewerOpens { get; } = new();
+        /// <summary>Optionen der geöffneten Betrachter (Suchbegriff, Dokumentseiten), in derselben Reihenfolge wie <see cref="ViewerOpens"/>.</summary>
+        public List<ViewerOptions?> ViewerOptionsSeen { get; } = new();
 
-        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null)
         {
             Calls.Add(nameof(OpenViewerAsync));
             ViewerOpens.Add((panelFiles, index));
+            ViewerOptionsSeen.Add(options);
             return Task.CompletedTask;
+        }
+
+        /// <summary>Vorschläge des Suchdialogs.</summary>
+        public List<SearchQuery> SearchProposals { get; } = new();
+        /// <summary>Antwort des Suchdialogs auf den Vorschlag; Standard: abgebrochen.</summary>
+        public System.Func<SearchQuery, SearchQuery?> SearchAnswer { get; set; } = _ => null;
+
+        public Task<SearchQuery?> AskSearchAsync(SearchQuery proposal)
+        {
+            Calls.Add(nameof(AskSearchAsync));
+            SearchProposals.Add(proposal);
+            return Task.FromResult(SearchAnswer(proposal));
+        }
+
+        /// <summary>Gezeigte Lückenlisten (die Suche des Listen-Tabs).</summary>
+        public List<SearchSource> GapsShown { get; } = new();
+
+        public Task ShowGapsAsync(SearchSource s)
+        {
+            Calls.Add(nameof(ShowGapsAsync));
+            GapsShown.Add(s);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Vorschläge des Optionen-Overlays des Vergleichs.</summary>
+        public List<CompareSettings> CompareProposals { get; } = new();
+        /// <summary>Antwort des Optionen-Overlays; Standard: abgebrochen.</summary>
+        public System.Func<CompareSettings, CompareOptions?> CompareAnswer { get; set; } = _ => null;
+        /// <summary>Geöffnete Vergleichsansichten.</summary>
+        public List<(string Left, string Right, CompareOptions Options)> ComparesShown { get; } = new();
+
+        public Task<CompareOptions?> AskCompareAsync(CompareSettings s)
+        {
+            Calls.Add(nameof(AskCompareAsync));
+            CompareProposals.Add(s);
+            return Task.FromResult(CompareAnswer(s));
+        }
+
+        public Task ShowCompareAsync(string left, string right, CompareOptions o)
+        {
+            Calls.Add(nameof(ShowCompareAsync));
+            ComparesShown.Add((left, right, o));
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Gezeigte Vorschauen des Angleichens.</summary>
+        public List<(SyncSummary Summary, IReadOnlyList<SyncItem> Items)> SyncPreviews { get; } = new();
+        /// <summary>Antwort der Vorschau des Angleichens; Standard: abgebrochen.</summary>
+        public bool SyncAnswer { get; set; }
+
+        public Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items)
+        {
+            Calls.Add(nameof(ConfirmSyncAsync));
+            SyncPreviews.Add((s, items));
+            return Task.FromResult(SyncAnswer);
         }
 
         /// <summary>Rückfragen vor dem Senden an die KI (Funktion, Datenarten, Satz, erreichtes Limit, „nicht mehr fragen“ möglich).</summary>
@@ -217,7 +277,15 @@ namespace Aitri.Core.Tests
             return work(BusyToken);
         }
 
-        public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
+        /// <summary>Pfade, für die das Umbenennen in der Liste begann.</summary>
+        public List<string> RenamePaths { get; } = new();
+
+        public Task BeginInlineRenameAsync(string path)
+        {
+            RenamePaths.Add(path);
+            return Done(nameof(BeginInlineRenameAsync));
+        }
+
         public Task QuitAsync() => Done(nameof(QuitAsync));
         /// <summary>Texte, die in die Zwischenablage gelegt wurden.</summary>
         public List<string> Copied { get; } = new();
