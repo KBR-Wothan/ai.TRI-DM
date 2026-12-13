@@ -197,7 +197,8 @@ namespace Aitri
             var context = new SearchDialogContext
             {
                 HasIndex = folder => SearchForm.HasIndex(s.Settings.Search, folder, names),
-                IndexWhyNot = SearchForm.IndexWhyNot(s.IndexControl),
+                // F20/M5 und: kein verschachtelter Suchort in einem Ausschluss (die Ausnahme bleibt)
+                IndexWhyNot = SearchForm.CreateIndexWhyNot(s.IndexControl, s.Settings.Search, proposal.Folders.Count > 0 ? proposal.Folders[0] : "", names),
                 MarkedFolders = marked,
                 Recent = s.Searches?.All ?? [],
             };
@@ -215,7 +216,7 @@ namespace Aitri
         async Task CreateIndexAsync(string folder)
         {
             IIndexControl? control = _rt.Services.IndexControl;
-            string? why = SearchForm.IndexWhyNot(control);
+            string? why = SearchForm.CreateIndexWhyNot(control, _rt.Services.Settings.Search, folder, _rt.Platform.Fs.NameComparer);
             if (control == null || why != null)
             {
                 Notify(why ?? L.T("In diesem Fenster gibt es keinen Suchindex."), error: true);

@@ -76,6 +76,15 @@ namespace Aitri.Core.Tests
                 try { Directory.Delete(dir, true); } catch (IOException) { }
             }
 
+            // M2: vor dem Laden gesucht, die Datei leer bzw. fehlt: nach dem Laden kommt trotzdem Changed (sonst bliebe die Suche ungespeichert)
+            var unsaved = new RecentSearches();
+            unsaved.Add(Q("vor dem Laden"));
+            int afterLoad = 0;
+            unsaved.Changed += () => afterLoad++;
+            unsaved.Load([]);
+            Assert.Equal(1, afterLoad);
+            Assert.True(unsaved.Loaded);
+
             changed = 0;
             recent.Clear();
             Assert.Empty(recent.All);

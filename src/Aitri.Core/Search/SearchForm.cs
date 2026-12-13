@@ -161,6 +161,28 @@ namespace Aitri
             _ => null,
         };
 
+        /// <summary>Der Suchort, in dessen Ausschlüssen <paramref name="folder"/> liegt (aus den Einstellungen im Speicher); null, wenn keiner.</summary>
+        public static string? ExcludingLocation(SearchSettings? s, string folder, StringComparer cmp)
+        {
+            if (s?.Locations == null || string.IsNullOrWhiteSpace(folder)) return null;
+            foreach (SearchLocation l in s.Locations)
+            {
+                if (l == null || string.IsNullOrWhiteSpace(l.Path) || !FsPath.IsSameOrInside(l.Path, folder, cmp)) continue;
+                if (l.Excluded?.Any(x => !string.IsNullOrWhiteSpace(x) && FsPath.IsSameOrInside(x, folder, cmp)) == true) return l.Path;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Warum „Für diesen Ordner einen Index anlegen“ für <paramref name="folder"/> nicht geht; null = geht. Erst der Grund des Fensters
+        /// (<see cref="IndexWhyNot"/>), dann: der Ordner liegt in einem Ausschluss eines Suchorts – kein zweiter, verschachtelter Suchort, die
+        /// Ausnahme bleibt.
+        /// </summary>
+        public static string? CreateIndexWhyNot(IIndexControl? c, SearchSettings? s, string folder, StringComparer cmp)
+            => IndexWhyNot(c) ?? (ExcludingLocation(s, folder, cmp) is { } location
+                ? L.F("Dieser Ordner ist im Suchort „{0}“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.", location)
+                : null);
+
         /// <summary>Der Grund einer Lücke als Überschrift der Lückenliste.</summary>
         public static string ReasonText(GapReason r) => r switch
         {

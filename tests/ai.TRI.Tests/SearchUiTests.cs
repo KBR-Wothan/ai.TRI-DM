@@ -195,16 +195,27 @@ namespace Aitri.Tests
             Pump.Until(() => v.SearchBar.IsVisible && v.SearchBox.Text == "Rechnung");
             int first = lines.ToList().FindIndex(l => l.Contains("Rechnung", StringComparison.Ordinal));
             Pump.Until(() => v.View.TextView.HighlightLine == first);
-            // Enter in der Suchzeile springt weiter
+            // F7 in der gefüllten Suchzeile springt weiter (M5); Enter danach auch (hier: kein weiteres Vorkommen)
             Pump.Until(() => v.SearchBox.IsFocused);
-            Press(v, Key.Enter, PhysicalKey.Enter);
+            Press(v, Key.F7, PhysicalKey.F7);
             int second = lines.ToList().FindLastIndex(l => l.Contains("Rechnung", StringComparison.Ordinal));
             Pump.Until(() => v.View.TextView.HighlightLine == second);
-            // Esc schließt die Suchzeile; F7 öffnet sie gefüllt und springt in einem Druck weiter (F28)
+            Press(v, Key.Enter, PhysicalKey.Enter);
+            Pump.Until(() => v.InfoText.Text == "„Rechnung“ nicht gefunden");
+            Assert.Equal(second, v.View.TextView.HighlightLine);
+            // Esc schließt die Suchzeile; F7 öffnet sie gefüllt und springt in einem Druck weiter (F28): vom ersten zum zweiten Vorkommen
+            v.View.TextView.Highlight(first, "Rechnung");
             Press(v, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !v.SearchBar.IsVisible);
             Press(v, Key.F7, PhysicalKey.F7);
-            Pump.Until(() => v.SearchBar.IsVisible && v.SearchBox.Text == "Rechnung" && v.InfoText.Text == "„Rechnung“ nicht gefunden");
+            Pump.Until(() => v.SearchBar.IsVisible && v.SearchBox.Text == "Rechnung" && v.View.TextView.HighlightLine == second);
+            // 1 zeigt die Datei selbst, 4 wieder den Dokumenttext (M6)
+            Press(v, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => !v.SearchBar.IsVisible);
+            Press(v, Key.D1, PhysicalKey.Digit1);
+            Pump.Until(() => v.View.Mode == ViewerKind.Text);
+            Press(v, Key.D4, PhysicalKey.Digit4);
+            Pump.Until(() => v.View.Mode == ViewerKind.Document && v.View.TextView.VisibleLines().Contains("— Seite 2 —"));
             v.Close();
             Assert.Empty(ui.Platform.FsUiThreadCalls);   // nichts davon las auf dem UI-Thread
             w.Close();
@@ -280,6 +291,82 @@ namespace Aitri.Tests
                 Assert.False(HeadOf(w).CancelButton.IsEffectivelyVisible);
             }
             finally { gate.TrySetResult(); }
+            w.Close();
+        }
+
+        /// <summary>
+        /// I1: Strg+R und dann Esc – die alte, vollständige Liste bleibt stehen, und Kopf- wie Lückenzeile zeigen weiter deren Zahlen (nie die
+        /// halben des abgebrochenen Laufs neben der alten Liste).
+        /// </summary>
+        [AvaloniaFact]
+        public void Search_RerunCancelled_HeaderSaysIncomplete_GapsOfShownList()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string pdf = File(a, "Rechnung.pdf"), scan = File(a, "Scan.pdf");
+            var ui = Open(env, a);
+            ui.Reader.Pages(pdf, "die Rechnung");
+            ui.Reader.Texts[scan] = new IndexText([], true, false, TextState.NoTextLayer, "Scan");
+            MainWindow w = ui.W;
+            var gate = new TaskCompletionSource();
+            try
+            {
+                Pump.Until(() => ListOf(w).IsFocused);
+                AltF7(w);
+                WaitForOverlay<SearchDialog>(w);
+                Type(w, "Rechnung");
+                Press(w, Key.Enter, PhysicalKey.Enter);
+                var (tab, source) = WaitForResult(ui, 1);
+                Pump.Until(() => GapsOf(w).GapText == "1 Datei nicht durchsucht" && !HeadOf(w).HeadText.Contains("sucht"));
+                string header = HeadOf(w).HeadText;
+                Assert.EndsWith(" · 1 Treffer", header);
+
+                // erneut suchen; der Lauf hängt am Treffer – Esc bricht ihn ab
+                ui.Reader.Gates[pdf] = gate;
+                Pump.Until(() => ListOf(w).IsFocused);
+                Press(w, Key.R, PhysicalKey.R, RawInputModifiers.Control);
+                Pump.Until(() => tab.State == LoadState.Loading && source.Running);
+                Pump.Until(() => HeadOf(w).HeadText.Contains("sucht …"));
+                Assert.EndsWith(" · 1 Treffer", HeadOf(w).HeadText);           // die gezeigte Liste
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => tab.State == LoadState.Idle && !source.Running);
+                w.SyncPanels();
+                Assert.Equal(new[] { "Rechnung.pdf" }, tab.View.Visible.Select(i => i.Entry.Name));
+                Assert.Equal(header, HeadOf(w).HeadText);                        // Zahlen der gezeigten, vollständigen Liste
+                Assert.Equal("1 Datei nicht durchsucht", GapsOf(w).GapText);
+                Assert.True(GapsOf(w).IsVisible);
+            }
+            finally { gate.TrySetResult(); }
+            w.Close();
+        }
+
+        /// <summary>
+        /// Liegt der Ordner in einem ausgeschlossenen Unterordner eines Suchorts, legt „Index anlegen“ keinen zweiten, verschachtelten Suchort an:
+        /// der Knopf ist aus, der Grund sagt, dass die Ausnahme bleibt.
+        /// </summary>
+        [AvaloniaFact]
+        public void Search_ExcludedFolder_CreateIndexRefusedWithReason()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string privat = Path.Combine(a, "Privat");
+            File(privat, "Brief.pdf");
+            var ui = Open(env, privat);
+            ui.Rt.Services.Settings.Search = new SearchSettings { Locations = [new SearchLocation { Path = a, Excluded = [privat] }] };
+            MainWindow w = ui.W;
+            Pump.Until(() => ListOf(w).IsFocused);
+            AltF7(w);
+            var dlg = WaitForOverlay<SearchDialog>(w);
+            Assert.True(dlg.NoIndexNotice.IsEffectivelyVisible);
+            Assert.False(dlg.CreateIndexButton.IsEffectivelyEnabled);
+            Assert.Equal($"Dieser Ordner ist im Suchort „{a}“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.",
+                dlg.CreateIndexReason.Text);
+            Press(w, Key.I, PhysicalKey.I, RawInputModifiers.Alt, "i");
+            Assert.False(dlg.IsClosed);
+            dlg.Cancel();
+            Pump.Until(() => !OverlayOpen(w));
+            Assert.Empty(ui.Index.Added);
+            Assert.Single(ui.Rt.Services.Settings.Search!.Locations);
             w.Close();
         }
 

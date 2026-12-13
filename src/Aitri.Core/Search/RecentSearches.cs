@@ -74,7 +74,8 @@ namespace Aitri
                 foreach (SearchQuery q in stored ?? [])
                     if (q != null && keys.Add(Key(Repair(q)))) merged.Add(Repair(q));
                 if (merged.Count > Max) merged.RemoveRange(Max, merged.Count - Max);
-                changed = merged.Count != _all.Count;
+                // M2: auch wenn die Datei nichts Neues brachte – in dieser Sitzung schon Gesuchtes muss jetzt gespeichert werden
+                changed = merged.Count > 0;
                 _all = merged;
                 _loaded = true;
             }
