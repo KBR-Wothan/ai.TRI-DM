@@ -116,7 +116,7 @@ Wichtiger als das Ändern einzelner Belegdaten ist dem Autor, dass Claude **Übe
 
 **Bausteine** (Festlegung des Konzeptautors; Umfang so, dass die eingebauten „Rechnungen“-Übersichten und die Beispiele des Autors damit beschreibbar sind):
 - **Name** (eindeutig unter den eigenen Übersichten) und optionale **Beschreibung**.
-- **Quelle:** in Stand 5 **„Belege“** – je Beleg alle Felder der Belegdaten (gemeinsame Felder und Typfelder aus `DocTypes`) plus abgeleitete Felder: Belegtyp, Mandant, Absender, Jahr, Monat (aus Belegdatum, ersatzweise Leistungsbeginn), **Zahlungsstand** (offen/bezahlt/unbekannt, wie die eingebaute Rechnungsübersicht ihn ermittelt, einschließlich bestätigter Kontoumsätze aus Stufe F), Dateiname. Weitere Quellen (Aufgaben, Ablesungen, Fixkostenliste) sind im Format vorgesehen, kommen aber später.
+- **Quelle:** in Stand 5 **„Belege“** – je Beleg alle Felder der Belegdaten (gemeinsame Felder und Typfelder aus `DocTypes`) plus abgeleitete Felder mit denselben Regeln wie die eingebauten Übersichten: Belegtyp, Mandant, Absender, **Betrag** (`brutto`, bei Versorgerabrechnungen `nachzahlung`), **Objekt** (`objekt`, ersatzweise `gebaeude`), **Nummer** (`rechnungsnummer`, ersatzweise `aktenzeichen`), **Jahr** und **Monat** (aus `belegdatum`, ersatzweise dem Dokumentdatum), **Zahlungsstand** (offen/bezahlt/unbekannt, wie die eingebaute Rechnungsübersicht ihn ermittelt, einschließlich bestätigter Kontoumsätze aus Stufe F), Dateiname. Weitere Quellen (Aufgaben, Ablesungen, Fixkostenliste) sind im Format vorgesehen, kommen aber später.
 - **Filter:** Liste von Bedingungen, alle müssen gelten: Feld · Vergleich (gleich, ungleich, enthält, beginnt mit, größer, kleiner, zwischen, leer, nicht leer, ist einer von) · Wert(e). Dazu feste Filter: Belegtypen (Mehrfachauswahl), Mandanten, Zeitraum (von/bis bzw. „letzte n Jahre“).
 - **Darstellung:**
   - **Liste**: eine Zeile je Beleg, gewählte Spalten (Felder), Sortierung, optional Summenzeile für Betragsfelder.
@@ -151,7 +151,11 @@ Wichtiger als das Ändern einzelner Belegdaten ist dem Autor, dass Claude **Übe
 #### 5.6.2 Verbindung
 
 - `ai.TRI.exe --mcp` spricht MCP über stdio (JSON-RPC) mit dem KI-Programm und reicht jede Anfrage über die Named Pipe der laufenden Instanz weiter (nur aktueller Benutzer, wie `JobChannel`). Die Brücke selbst liest weder Dateien noch Datenbank und zeigt kein Fenster.
-- Läuft ai.TRI nicht, startet die Brücke es **im Infobereich** (ohne Hauptfenster; wie beim Autostart der Jobs) und wartet bis 10 s auf die Verbindung.
+- **Gastgeber ist der Infobereich-Prozess** (`--tray`, Festlegung des Konzeptautors). Er hält schon die Named Pipe, läuft genau einmal je Benutzer und unabhängig davon, wie viele Hauptfenster offen sind. Läuft er nicht, startet die Brücke ihn (ohne Hauptfenster; wie beim Autostart der Jobs) und wartet bis 10 s auf die Verbindung. Für MCP bekommt er:
+  - **lesenden** Zugriff auf den Suchindex (Schreiber bleibt das erste Hauptfenster, Stand 4; fehlt der Index noch, sucht `search` ohne Index wie Alt+F7 „ohne Index“);
+  - eine eigene Warteschlange (`JobQueue` aus dem Kern) für bestätigte Dateipläne; Fortschritt und Ergebnis zeigt das Planfenster. Weil Pläne nie überschreiben (5.6.5), braucht er keinen Konfliktdialog: ein belegtes Ziel wird übersprungen;
+  - das Planfenster und die Vorschau eigener Übersichten (Avalonia-Fenster wie die vorhandenen Meldungsfenster des Infobereichs).
+  - Rückgängig läuft über das gemeinsame Rückgängig-Protokoll: Ein im Infobereich ausgeführter Plan lässt sich auch im Hauptfenster mit Strg+Z zurücknehmen.
 - Alle Werkzeuge laufen in ai.TRI **außerhalb des UI-Threads**, mit Zeitlimit (Vorgabe 30 s je lesendem Aufruf; Netzlaufwerke wie im Hauptkonzept: hängt ein Pfad, Antwort „antwortet nicht“ statt Blockade). Mehrere gleichzeitige Verbindungen (z. B. Claude Desktop und Claude Code) sind erlaubt; jede wird im Verlauf mit dem Namen des Programms aus der MCP-Anmeldung (`clientInfo`) geführt.
 - Wird ai.TRI beendet, während ein Plan offen ist, gilt er als „abgelaufen“; das KI-Programm erhält bei der nächsten Abfrage diesen Stand.
 
@@ -228,7 +232,7 @@ Aus den Protokollen von Stand 4 und 4.1 (alle „kann warten“- und „Minor“
 8. Die bekannten Wackel-Tests (MovedDetector, JobWindow, MouseNavigation, MarkStyle) stabilisieren; Compiler-Warnungen (CS0114, CS0108, CS0618, CS8604) beheben.
 9. **„Nach Updates suchen“** (Befehlspalette, Info-Fenster): öffnet die Release-Seite des Repositorys im Browser; ai.TRI fragt selbst nichts im Netz ab.
 
-Die vollständige Liste mit Fundstellen steht in den Protokollen; der Bauplan übernimmt sie.
+Die vollständige Liste mit Fundstellen steht in den Bauprotokollen von Stand 4 und 4.1 (außerhalb des Repositorys, beim Autor). Der Bauplan überträgt die nutzerrelevanten Punkte daraus als eigene Aufgaben ins Repository; was er nicht übernimmt, nennt er mit Grund.
 
 ### 5.8 Leistung
 
@@ -243,7 +247,7 @@ Die vollständige Liste mit Fundstellen steht in den Protokollen; der Bauplan ü
 - **zip:** Testarchive mit Unterordnern, UTF-8 und CP437-Namen, zip64, verschlüsselten Einträgen, bösartigen Einträgen (`..`, absolut, Laufwerk, UNC, reservierte Namen) – nichts landet außerhalb des Ziels; Abbruch beim Packen hinterlässt kein halbes zip; Rückgängig.
 - **Ordnergrößen:** Links/Junctions nicht doppelt, unlesbare Ordner „mind.“, Abbruch.
 - **Prüfsummen:** bekannte Testvektoren je Verfahren; Lesen fremder Formate (`*`, `\`); abweichende und fehlende Dateien.
-- **Eigene Übersichten:** jede Darstellung, jede Kennzahl, Filtervergleiche; mehrere Währungen werden getrennt; leere Felder „(ohne Angabe)“ mit Hinweis; unbekannte Felder nach „Update“; kaputte Datei; Kopie der eingebauten Rechnungsübersichten ergibt dieselben Zahlen wie das Original; Rückgängig.
+- **Eigene Übersichten:** jede Darstellung, jede Kennzahl, Filtervergleiche; mehrere Währungen werden getrennt; leere Felder „(ohne Angabe)“ mit Hinweis; unbekannte Felder nach „Update“; kaputte Datei; Kopie der eingebauten Rechnungsübersichten ergibt für Belege in EUR mit Datum dieselben Zahlen wie das Original (was das Original mit Hinweis weglässt – andere Währungen, ohne Datum –, zeigt die Kopie zusätzlich getrennt bzw. unter „(ohne Angabe)“; die eingebauten Übersichten bleiben unverändert); Rückgängig.
 - **MCP** mit einem Testclient (kein echtes KI-Programm): Server aus → Fehler; nur freigegebene Ordner sichtbar (auch über `..`, Kurznamen, Links, Junctions, Suchtreffer, Everything, Belegpfade nicht hinaus); Belegdaten nur bei Freigabe und nur freigegebene Mandanten; ändernde Werkzeuge erzeugen nur einen Plan; abgelehnter Plan ändert nichts; abgewählte Aktionen bleiben unverändert; bestätigter Plan läuft über die Warteschlange und ist rückgängig; Konflikt statt Überschreiben; Ablauf nach 24 h; Verlauf ohne Inhalte; zwei Verbindungen gleichzeitig; Brücke startet ai.TRI; ai.TRI wird während eines offenen Plans beendet.
 - **Prüfliste für den Test von Hand** (`docs/Pruefliste-Stand-5.md`): Claude Desktop eintragen und nutzen (Fragen an Belegdaten, Plan zum Aufräumen, eigene Übersicht anlegen und ändern lassen), Claude Code, Explorer-Kontextmenü mit typischen Erweiterungen, Eigenschaftenfenster, Terminal, große zips, Netzlaufwerk.
 
@@ -282,3 +286,5 @@ Die vollständige Liste mit Fundstellen steht in den Protokollen; der Bauplan ü
 - Pfade in MCP-Antworten relativ zur Freigabe; Freigaben „nur lesen“ als Vorgabe.
 - Planablauf 24 h; Verlauf ohne Inhalte, 12 Monate.
 - Version 0.5.0; „1.0.0“ entscheidet der Autor nach dem Test von Hand.
+- MCP-Gastgeber ist der Infobereich-Prozess (einmal je Benutzer), mit lesendem Indexzugriff, eigener Warteschlange und Planfenster.
+- Abgeleitete Felder der eigenen Übersichten folgen den Regeln der eingebauten (Betrag, Objekt, Nummer, Jahr); Kopien eingebauter Übersichten rechnen für EUR-Belege mit Datum gleich und zeigen das sonst Weggelassene zusätzlich.
