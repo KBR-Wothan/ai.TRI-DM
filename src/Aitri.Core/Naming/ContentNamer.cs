@@ -138,7 +138,7 @@ Never use path separators (/ or \) or "".."" in any field.";
         }
 
         /// <summary>Die Sprache der Oberfläche, für die Begründung.</summary>
-        static string Language() => L.Current == @"en" ? @"English" : @"German";
+        internal static string Language() => L.Current == @"en" ? @"English" : @"German";
 
         /// <summary>
         /// Prüft die Antwort der KI. Liefert die Felder oder null mit <paramref name="problem"/> (übersetzte Meldung): bei falscher Form,

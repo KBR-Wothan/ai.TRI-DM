@@ -1522,3 +1522,4 @@
 1917	error explain why problem cause solution ai
 1918	No job with errors in the queue.
 1919	Error message and path (without user folder)
+1920	The file contains no readable text (e.g. a scan) – summarizing needs text.

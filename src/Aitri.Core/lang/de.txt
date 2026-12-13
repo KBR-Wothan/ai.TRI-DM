@@ -1870,3 +1870,4 @@
 1917	fehler erklären warum problem ursache lösung ki
 1918	Kein Auftrag mit Fehlern in der Warteschlange.
 1919	Fehlermeldung und Pfad (ohne Benutzerordner)
+1920	Die Datei enthält keinen lesbaren Text (z. B. ein Scan) – Zusammenfassen braucht Text.
