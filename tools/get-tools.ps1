@@ -1,4 +1,5 @@
-# Laedt die mitgelieferten Werkzeuge (Tesseract fuer den Belegeingang) nach tools\tesseract.
+# Laedt die mitgelieferten Werkzeuge: rclone (tools\get-rclone.ps1 -> tools\rclone.exe) und Tesseract fuer den Belegeingang
+# (tools\tesseract).
 #   tools\get-tools.ps1
 # Tesseract wird nicht im Repository abgelegt, sondern aus der Werkzeug-Release geladen (gebaut von
 # .github\workflows\build-tesseract.yml, getrennt von den ai.TRI-Versionen). Die Werte unten sind fest:
@@ -11,6 +12,10 @@
 # (--version, --list-langs mit --tessdata-dir), dann den alten Ordner ersetzen. Keine Administratorrechte noetig.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+
+# rclone (Kern Aitri.Resilienz, aus dem frueheren ArchiveManager) nach tools\rclone.exe; vor Tesseract, weil dieser Teil frueh endet
+& (Join-Path $PSScriptRoot 'get-rclone.ps1')
+if ($LASTEXITCODE -ne 0) { Write-Host 'WERKZEUGE ABGEBROCHEN: rclone'; exit 1 }
 
 $tag = 'tools-tesseract-5.5.5-r2'
 $zipName = 'tesseract-5.5.5-win-x64.zip'

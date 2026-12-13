@@ -85,22 +85,28 @@ Prüfzeit des Autors unter Windows. Größen: S ≈ 1 Block, M ≈ 2–3, L ≈ 
 - Ordner im neuen Repo: `legacy/ArchiveManager/` (unveränderter Stand, wird nicht gebaut) als Quelle für die folgenden Schritte;
   er wird mit U6 gelöscht.
 
-### U1a – Gemeinsame Basis herauslösen (M)
-Voraussetzung für U1 und U2, weil beide Kerne dieselben Helfer nutzen.
-- Projekt `Aitri.Resilienz` (`net10.0`, Verweis auf `Aitri.Core` und – nur für Windows – `Aitri.Platform.Windows`), Namensraum
-  `Aitri.Resilienz`. Zunächst `<Nullable>disable</Nullable>` im Projekt (so kompiliert der Code unverändert); Nullable dateiweise später.
-- Gemeinsam: `Progress`/`ProgressAmounts`, `Fmt`, `FsEntry`/`Scanner`-Grundlagen aus `Model.cs`, `Sha256Hex`, die von der Sicherung
-  gebrauchten `Rules`-Teile (`Key`, `JunkReason`, `NameProblems`), `NetPath`.
-- `L`: auf das `L` von ai.TRI umstellen (identisches Verfahren). Deutsche Texte in `src/Aitri.Core/lang/de.txt` aufnehmen, englische
-  Übersetzungen mitnehmen, `tools/lang.ps1` nummeriert neu. `lang\legacy.txt` und `lang\skip.txt` ziehen mit um.
-- `Native`: **kein zweites `Native`.** Die gebrauchten Aufrufe auf `IFileSystem`/`WinFileSystem` (Stand 1 hat `Native.cs` schon dorthin
-  gebracht) abbilden; was dort fehlt, in `WinFileSystem` ergänzen. Wo das zu viel Umbau ist, eine schmale Brücke
-  `internal static class WinNative` mit `[SupportedOSPlatform("windows")]`, die auf `Aitri.Platform.Windows` zeigt.
-- Gleichnamige Typen umbenennen: `JobStore` → `BackupJobStore`, `RunLock` → `BackupRunLock`, `RunResult` → `BackupResult`,
-  `FileItem` → `ScanItem`.
-- Tests: neues Projekt `tests/Aitri.Resilienz.Tests`; Wächtertest „keine Oberfläche im Kern“ übernehmen.
+### U1a – Kern als Bibliothek übernehmen (S) – erledigt 2026-12-13
+**Geändert bei der Umsetzung:** Ein Probe-Build zeigte, dass die 32 oberflächenfreien Dateien des ArchiveManagers (beide Kerne samt
+`Model`, `Rules`, `Native`, `Lang`) **zusammen ohne jede Änderung** unter `net10.0` kompilieren. Statt einzelne Helfer herauszulösen,
+zieht deshalb der ganze Kern auf einmal um; die Anbindung an ai.TRI geschieht danach innerhalb der Bibliothek (U1/U2). Das ist
+kleiner und sicherer als der ursprüngliche Zuschnitt.
+- Projekt `src/Aitri.Resilienz` (`net10.0`, `Nullable`/`ImplicitUsings` aus, `[SupportedOSPlatform("windows")]`), Namensraum
+  `ToxArchiv` → `Aitri.Resilienz`; Dateien per `git mv` aus `legacy/ArchiveManager/src` (Geschichte mit `git log --follow`).
+  **Noch ohne Verweis auf `Aitri.Core`**: eigene Sprachdateien (`src/Aitri.Resilienz/lang`, von `tools/lang.ps1` ausgenommen), eigenes
+  `Native`, eigene `Settings`/`AppPaths`. Gleichnamige Typen (`JobStore`, `RunLock`, `FileItem`, `L` …) stören so nicht.
+- Einzige Codeänderung: `JobForm.RemoveNote` (Logik in einem Fenster) → `JobCheck.RemoveNote`.
+- Tests: `tests/Aitri.Resilienz.Tests` (390 Testmethoden, xunit 2; `SplitTests` entfällt, WinForms). Nur unter Windows (`IsTestProject` sonst
+  aus – der Kern ruft die Windows-API direkt auf). Wächtertest prüft jetzt die **ganze** Bibliothek auf Oberflächenfreiheit.
+- `tools/get-rclone.ps1` (aus dem ArchiveManager) lädt rclone 1.76.0 nach `tools\rclone.exe`; `get-tools.ps1` ruft es auf.
+  Ins Programmpaket kommt rclone erst mit U4.
+- Verschoben nach U1/U2: Umstellung auf `L` von ai.TRI (Sprachdateien zusammenführen), `Native` → `WinFileSystem`, Umbenennen
+  gleichnamiger Typen (nötig erst, sobald ai.TRI-Code beide Namensräume nutzt).
 
-### U1 – Prüfkern (L)
+### U1 – Prüfkern anbinden (L)
+Zu Beginn (für beide Kerne, weil sie dieselben Helfer nutzen): `L` von ai.TRI statt eigener Sprachdateien (de/en zusammenführen,
+`lang.ps1`-Ausnahme entfernen), `Native` auf `WinFileSystem` abbilden, gleichnamige Typen umbenennen (`JobStore` → `BackupJobStore`,
+`RunLock` → `BackupRunLock`, `RunResult` → `BackupResult`, `FileItem` → `ScanItem`), Verweis auf `Aitri.Core`.
+
 Dateien: `Engine`, `Rules` (ohne `RepairName` → `NameRepair`), `Content`, `Refs`, `Abbr`, `Words`, `Cache`, Rest von `Model.cs`,
 die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`, `names`, `paths`, `undo`, `dups`, `refs`, `manifest`,
 `verify`, `empty`, `wordcount`, `keycheck`).
@@ -113,7 +119,7 @@ die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`,
 - „Zurücknehmen“: neue Änderungen ins `UndoJournal`; der **CSV-Leser (`Csv`, `Engine.Undo`) bleibt** für alte Ergebnisdateien
   (mit `legacy.txt`).
 
-### U2 – Sicherungskern (M)
+### U2 – Sicherungskern anbinden (M)
 Dateien: `Backup*.cs` (inkl. `MoveJournal` in `BackupIndex.cs`), `TargetFs`, `TargetSetup`, `TargetCompare`, `Rclone*.cs`, `RcloneErrors`,
 `MirrorRun`, `RunHistory`, `JobCheck`, `CloudLogin`, `RunLock`, `BackupQueue`, der `--cli job`-Teil (`BackupCli`).
 - `ChildJob` **entfällt**: rclone-Prozesse über `WinProcessLauncher` (Job-Objekte gibt es dort schon).
@@ -162,7 +168,7 @@ Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:
 - **Repository `CSS-ArchiveManager` löschen** (Entscheidung des Autors, 2026-12-13) – erst **nach ausdrücklicher Bestätigung** im
   Moment der Löschung, weil nicht umkehrbar. Voraussetzung: Geschichte ist per U0 im ai.TRI-DM-Repo, Tag `archivemanager-v1.8.2` gesetzt.
 
-**Summe:** etwa 16–22 Arbeitsblöcke plus Prüfungen unter Windows. Oberflächen in der Reihenfolge des Autors: **Prüfen, Verteilen,
+**Summe:** etwa 15–21 Arbeitsblöcke plus Prüfungen unter Windows. Oberflächen in der Reihenfolge des Autors: **Prüfen, Verteilen,
 Sichern**. U1 und U2 können nach U1a parallel laufen; U3 braucht U1, U4 braucht U2 (und sinnvollerweise U3), U5 braucht U4, U6 kommt zuletzt.
 
 ```
