@@ -2,7 +2,8 @@
 
 Stand: 2026-12-13. Grundlage: ai.TRI-DM `main` 2256cba (Version 0.4.0, Stand 4.1, Stufen A–F, Bereichsleiste) und
 CSS-ArchiveManager `main` cb7f60d (Version 1.8.2). **Nur Plan, noch keine Umsetzung.** Geprüft durch ein unabhängiges Gutachten gegen beide Codebasen; dessen Korrekturen
-(U1a, Dateizuordnung, Entropien, gemeinsamer Datenordner, Charakterisierungstests) sind eingearbeitet.
+(U1a, Dateizuordnung, Entropien, Charakterisierungstests) sind eingearbeitet, ebenso die Entscheidungen des Autors vom
+2026-12-13 (Abschnitt 6).
 
 **Entscheidung des Autors (2026-12-13):** Der ArchiveManager zieht **früh** um, also nicht erst nach Stand 5 wie im Konzept
 (Abschnitt 6: Stände 6 „Prüfen“ und 7 „Sichern“). Dieser Plan ersetzt dort die Reihenfolge; die übrigen Festlegungen aus
@@ -58,14 +59,14 @@ haben keinen WinForms-Bezug (ein Wächtertest `CoreFiles_DoNotUseWindowsForms` s
 ## 2. Grundsätze
 
 - **Erst Kern, dann Oberfläche** (Vorschlag aus dem Chat): Bibliothek mit Tests zuerst, Oberflächen danach.
-- **Der ArchiveManager bleibt bis zur Ablösung lauffähig**, bekommt aber ab U0 nur noch Fehlerbehebungen (Einfrieren).
+- **Der ArchiveManager wird nicht produktiv genutzt** (Autor, 2026-12-13). Er wird ab U0 eingefroren, es gibt keinen Parallelbetrieb und
+  keine Datenübernahme außer optional Abkürzungen/Ideenspeicher (U6).
   Die offenen Punkte aus `2026-12-10-offene-punkte-nach-stufe-2.md` (Stufe 3) werden **nicht** mehr im ArchiveManager gebaut,
   sondern in ai.TRI DM.
-- **Formate an den Zielen ändern sich nicht** (`aktuell`/`versionen`/`_archivemanager`, `_ArchiveManager-Spiegel.txt`). Eine mit
-  dem ArchiveManager angelegte Sicherung muss ai.TRI DM ohne Umbau weiterführen können – und umgekehrt, solange beide Programme
-  in Gebrauch sind.
+- **Formate an den Zielen ändern sich nicht** (`aktuell`/`versionen`/`_archivemanager`, `_ArchiveManager-Spiegel.txt`). Das ist
+  kein Muss mehr für Altbestände, kostet aber nichts (die Tests prüfen es) und spart eine Formatdiskussion.
 - **Jeder Schritt ist ein eigener PR** mit Tests; die Oberfläche eines Bereichs kommt zusammen mit der Funktion (Konzept-Regel
-  „jede Funktion mit ihrer Oberfläche“) – Ausnahme: U1/U2 sind reine Bibliotheksschritte ohne sichtbare Änderung.
+  „jede Funktion mit ihrer Oberfläche“) – Ausnahme: U1a/U1/U2 sind reine Bibliotheksschritte ohne sichtbare Änderung.
 - Funktionen werden in die **Bereichsleiste** (seit PR #17) eingehängt: „Daten verteilen“ und „Resilienz“ sind schon da und
   zeigen heute „kommt noch“.
 
@@ -78,9 +79,9 @@ Prüfzeit des Autors unter Windows. Größen: S ≈ 1 Block, M ≈ 2–3, L ≈ 
 
 ### U0 – Vorbereitung (S)
 - ArchiveManager: Tag `v1.8.2`, README-Hinweis „wird in ai.TRI DM überführt, nur noch Fehlerbehebungen“.
-- **Geschichte mitnehmen (Vorschlag):** den ArchiveManager mit `git filter-repo --to-subdirectory-filter` in einen Zweig holen und
+- **Geschichte mitnehmen (entschieden):** den ArchiveManager mit `git filter-repo --to-subdirectory-filter` in einen Zweig holen und
   in ai.TRI-DM zusammenführen (`--allow-unrelated-histories`), statt Dateien nur zu kopieren. Dann bleibt `git blame`/`log` für
-  jede Zeile erhalten (nach dem Verschieben in neue Projekte mit `git log --follow`; Herkunft zusätzlich per Tag `archivemanager-1.8.2`). Alternative laut Konzept 5.9: Kopie mit Herkunftsvermerk.
+  jede Zeile erhalten (nach dem Verschieben in neue Projekte mit `git log --follow`; Herkunft zusätzlich per Tag `archivemanager-1.8.2`). 
 - Ordner im neuen Repo: `legacy/ArchiveManager/` (unveränderter Stand, wird nicht gebaut) als Quelle für die folgenden Schritte;
   er wird mit U6 gelöscht.
 
@@ -99,20 +100,7 @@ Voraussetzung für U1 und U2, weil beide Kerne dieselben Helfer nutzen.
   `FileItem` → `ScanItem`.
 - Tests: neues Projekt `tests/Aitri.Resilienz.Tests`; Wächtertest „keine Oberfläche im Kern“ übernehmen.
 
-### U1 – Sicherungskern (M)
-Dateien: `Backup*.cs` (inkl. `MoveJournal` in `BackupIndex.cs`), `TargetFs`, `TargetSetup`, `TargetCompare`, `Rclone*.cs`, `RcloneErrors`,
-`MirrorRun`, `RunHistory`, `JobCheck`, `CloudLogin`, `RunLock`, `BackupQueue`, der `--cli job`-Teil (`BackupCli`).
-- `ChildJob` **entfällt**: rclone-Prozesse über `WinProcessLauncher` (Job-Objekte gibt es dort schon).
-- DPAPI (`RcloneConfig`): über `ISecretStore`; zusätzlich Leser für die alte Entropie `CSS ArchiveManager rclone`.
-- rclone: `tools/get-tools.ps1` lädt zusätzlich rclone (Windows; **Linux-Fassung für Cloud-Tests**), Prüfsumme wie bisher; `build.cmd`
-  legt es nach `tools\rclone.exe`; `ToolPaths` kennt es; `THIRD-PARTY-NOTICES.md` ergänzen (rclone, MIT).
-- Tests: alle Sicherungstests (`Run*`, `Mirror*`, `Queue*`, `Rclone*`, `TargetFs*`, `TargetSetup*`, `Compare*`, `Exclude*`, `Index*`,
-  `JobCheck*`, `JobStore*`, `RunLock*`, `ScanDiff*`, `FullRun*`, `RemoteRun*`, `Progress*`, `Tools*`, `Cli*`, `BeforeStage3*`,
-  `BackupView*` – Letzterer prüft `BackupStatus`). `SplitTests` entfallen (WinForms). **Abnahme: unter Windows bleiben alle bisher
-  grünen Tests grün**; in der Cloud die, die mit Linux-rclone laufen.
-- **Datenordner bleibt `%APPDATA%\CSS ArchiveManager`** (siehe U5: gemeinsamer Betrieb).
-
-### U2 – Prüfkern (L)
+### U1 – Prüfkern (L)
 Dateien: `Engine`, `Rules` (ohne `RepairName` → `NameRepair`), `Content`, `Refs`, `Abbr`, `Words`, `Cache`, Rest von `Model.cs`,
 die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`, `names`, `paths`, `undo`, `dups`, `refs`, `manifest`,
 `verify`, `empty`, `wordcount`, `keycheck`).
@@ -125,62 +113,65 @@ die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`,
 - „Zurücknehmen“: neue Änderungen ins `UndoJournal`; der **CSV-Leser (`Csv`, `Engine.Undo`) bleibt** für alte Ergebnisdateien
   (mit `legacy.txt`).
 
-### U3 – Oberfläche „Resilienz › Sichern“ und „Daten verteilen › Spiegeln“ (L)
-Avalonia statt WinForms, als **Ansicht in einem Tab** bzw. eigene Fenster wie Belegeingang/Übersichten:
-- Auftragsliste mit Zustand je Ziel, Jetzt sichern / Probelauf / Abgleichlauf, Verlauf, Protokolle, Ziel öffnen.
-- Auftragsfenster, **Ziel-Assistent** (größtes Einzelstück, ~1.000 Zeilen WinForms), Verbundene Konten, Cloud-Anmeldung.
-- **Vergleichsansicht** Quelle ↔ Ziel als Tab im Bereich „Dateien“ (Konzept 5.2a), mit `TargetCompare` als Kern und der
-  vorhandenen `CompareView` als Darstellung; „Kopie holen“ = F5.
-- Warteschlange: Sicherungsläufe erscheinen in der gemeinsamen `QueueBar`.
-- Befehle in der Befehlspalette und der Bereichsleiste (`backup.*`, `mirror.*`); Prüfliste `docs/Pruefliste-Sichern.md`.
-- Kopflose Bildschirmfotos (hell/dunkel, de/en) statt `MainForm.Shots`.
+### U2 – Sicherungskern (M)
+Dateien: `Backup*.cs` (inkl. `MoveJournal` in `BackupIndex.cs`), `TargetFs`, `TargetSetup`, `TargetCompare`, `Rclone*.cs`, `RcloneErrors`,
+`MirrorRun`, `RunHistory`, `JobCheck`, `CloudLogin`, `RunLock`, `BackupQueue`, der `--cli job`-Teil (`BackupCli`).
+- `ChildJob` **entfällt**: rclone-Prozesse über `WinProcessLauncher` (Job-Objekte gibt es dort schon).
+- DPAPI (`RcloneConfig`): über `ISecretStore`; zusätzlich Leser für die alte Entropie `CSS ArchiveManager rclone`.
+- rclone: `tools/get-tools.ps1` lädt zusätzlich rclone (Windows; **Linux-Fassung für Cloud-Tests**), Prüfsumme wie bisher; `build.cmd`
+  legt es nach `tools\rclone.exe`; `ToolPaths` kennt es; `THIRD-PARTY-NOTICES.md` ergänzen (rclone, MIT).
+- Tests: alle Sicherungstests (`Run*`, `Mirror*`, `Queue*`, `Rclone*`, `TargetFs*`, `TargetSetup*`, `Compare*`, `Exclude*`, `Index*`,
+  `JobCheck*`, `JobStore*`, `RunLock*`, `ScanDiff*`, `FullRun*`, `RemoteRun*`, `Progress*`, `Tools*`, `Cli*`, `BeforeStage3*`,
+  `BackupView*` – Letzterer prüft `BackupStatus`). `SplitTests` entfallen (WinForms). **Abnahme: unter Windows bleiben alle bisher
+  grünen Tests grün**; in der Cloud die, die mit Linux-rclone laufen.
+- Datenordner: von Anfang an der ai.TRI-Einstellungsort (Unterordner `Sicherung\`), **nicht** `%APPDATA%\CSS ArchiveManager` – der
+  ArchiveManager wird nicht produktiv genutzt, ein Parallelbetrieb entfällt.
 
-### U4 – Ein Auftragsmodell (M)
-- Sicherungsaufträge werden eine `JobDefinition`-Art (`sichern`), Spiegel eine eigene Art (`spiegeln`). Solange der Datenordner geteilt
-  wird (U5), ist die `JobDefinition` nur ein **Verweis per Id auf den Eintrag in `jobs.json`** plus ai.TRI-eigene Felder (Zeitplan) – keine
-  zweite Kopie des Auftrags – damit gelten Zeitplan,
-  Nachholen, Infobereich-Betrieb, Laufsperre und Job-Ordner (Belegeingang-Konzept: „Sichern übernimmt das Job-Modell“).
-- `BackupQueue` geht in `JobHost` auf; die Regel „je Windows-Benutzer nur ein Sicherungslauf“ bleibt als Sperre über alle
-  Sicherungsjobs (rclone-Last, Bandbreite).
-- **Neu, war im ArchiveManager offen:** Sicherung nach Zeitplan und beim Anstecken eines Laufwerks (Stufe-3-Punkt).
-- Kommandozeile: auf das vorhandene `--job` abbilden; `--cli job <Name|Id> [ziel=] [full=1] [dryrun=1] [data=] [lang=]` bleibt als
-  Alias, **Rückgabewerte (u. a. 3, 4, 5, 13, 14, 15) unverändert** – Abnahme über die übernommenen `CliTests`. So müssen vorhandene
-  Windows-Aufgaben nur den Programmpfad ändern.
-
-### U5 – Gemeinsamer Betrieb und Datenübernahme (M)
-**Problem:** Würde ai.TRI DM die Daten des ArchiveManagers kopieren, hätte jedes Programm einen eigenen lokalen Stand je Ziel
-(`<DataDir>\stand\…`: `letzter.tsv.gz`, `offen.tsv`, `abgleich.txt`). Abwechselnde Läufe beider Programme arbeiteten dann mit veraltetem
-Index. Eine Sperre hilft dagegen nicht, sie verhindert nur Gleichzeitigkeit.
-
-**Lösung (empfohlen):**
-- **Bis zur Ablösung arbeiten beide Programme auf demselben Datenordner** `%APPDATA%\CSS ArchiveManager` (Aufträge, Konten, rclone-Konfiguration,
-  Stand, Verlauf, Protokolle). Die vorhandene `sicherung.lock` (ein Lauf je Benutzer über alle Prozesse) schützt dann beide ohne
-  Änderung am ArchiveManager. Voraussetzung: ai.TRI schreibt `jobs.json` im **gleichen Format** (Felder, die ai.TRI zusätzlich braucht,
-  z. B. Zeitplan, in einer eigenen Datei daneben).
-- **Erst mit der Ablösung (U6)** zieht der Datenordner einmalig in den ai.TRI-Einstellungsort um (Kopie mit Bericht, Original bleibt).
-- Übernahme der übrigen Daten nach Konzept 6: INI (Einstellungen, Abkürzungen) **neben der alten exe – Pfad abfragen**, KI-Schlüssel
-  (Entropie `CSS ArchiveManager`), Ideenspeicher aus `%LOCALAPPDATA%\CSS ArchiveManager\Woerter`.
-- Prüfliste `docs/Pruefliste-Uebernahme-ArchiveManager.md` mit echten Konten.
-
-### U6 – Oberfläche „Resilienz › Prüfen“ und Ablösung (L)
+### U3 – Oberfläche „Resilienz › Prüfen“ (L)
 - Audit, Prüfen, Bereinigen, Umbenennen/Kürzen mit Abkürzungsliste und KI, Nachweis (Prüfsummenliste), Zurücknehmen – als
   Befehle auf dem aktiven Panel („Prüfen: Audit dieses Ordners“), Ergebnisliste mit „In Dateien zeigen“ (Konzept 5.2a).
 - Abkürzungsfenster und Ideenspeicher (~1.000 Zeilen WinForms) in Avalonia.
-- Danach: Datenordner umziehen (U5), `legacy/ArchiveManager/` löschen, README des alten Repos verweist auf ai.TRI DM,
-  **Repository archivieren** (GitHub „Archive“ = nur lesbar). Das weicht bewusst von Konzept 6 („Löschen“) ab; Löschen nur nach
-  ausdrücklicher Bestätigung des Autors.
+- Befehle in Befehlspalette und Bereichsleiste (`check.*`), Prüfliste `docs/Pruefliste-Pruefen.md`, kopflose Bildschirmfotos
+  (hell/dunkel, de/en) statt `MainForm.Shots`.
 
-**Summe:** etwa 18–25 Arbeitsblöcke plus Prüfungen unter Windows. U1 und U2 können **nach U1a** parallel laufen;
-U3 braucht U1, U4 braucht U3, U5 braucht U4, U6 braucht U2 und U5.
+### U4 – „Daten verteilen“: Ziele, Konten, Spiegeln, ein Auftragsmodell (L)
+Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:
+- **Ein Auftragsmodell:** Spiegel werden eine `JobDefinition`-Art (`spiegeln`), mit Zeitplan, Nachholen, Infobereich-Betrieb, Laufsperre
+  und Job-Ordner aus Stand 3. `BackupQueue` geht in `JobHost` auf; „je Benutzer nur ein rclone-Lauf zugleich“ bleibt als Sperre über
+  alle Spiegel- und Sicherungsjobs (Last, Bandbreite).
+- **Ziel-Assistent** (größtes Einzelstück, ~1.000 Zeilen WinForms), Verbundene Konten, Cloud-Anmeldung im Browser, Google-Client-ID.
+- Auftragsliste mit Zustand je Ziel, Jetzt ausführen / Probelauf / Abgleichlauf, Verlauf, Protokolle, Ziel öffnen; Läufe in der
+  gemeinsamen `QueueBar`.
+- Bereich „Daten verteilen“ bündelt **Angleichen** (vorhandener `SyncJob`, Stand 4) und **Spiegeln** (`MirrorRun`); Befehle `mirror.*`.
+- Kommandozeile: auf das vorhandene `--job` abbilden; `--cli job <Name|Id> [ziel=] [full=1] [dryrun=1] [data=] [lang=]` bleibt als
+  Alias, **Rückgabewerte (u. a. 3, 4, 5, 13, 14, 15) unverändert** – Abnahme über die übernommenen `CliTests`.
+- Prüfliste `docs/Pruefliste-Verteilen.md` mit echten Konten (Dropbox, OneDrive, Google Drive, NAS).
+
+### U5 – „Resilienz › Sichern“ (M)
+- Sichern mit Zeitreise als weitere `JobDefinition`-Art (`sichern`) auf Basis von U4 (Ziele, Konten, Auftragsliste sind schon da).
+- **Vergleichsansicht** Quelle ↔ Ziel als Tab im Bereich „Dateien“ (Konzept 5.2a), `TargetCompare` als Kern, vorhandene `CompareView`
+  als Darstellung; „Kopie holen“ = F5.
+- **Neu, war im ArchiveManager offen:** Sicherung nach Zeitplan (kommt aus dem Job-Modell) und beim Anstecken eines Laufwerks.
+- Prüfliste `docs/Pruefliste-Sichern.md`.
+
+### U6 – Übernahme und Ablösung (S)
+- Der ArchiveManager wird **nicht produktiv genutzt** (Autor, 2026-12-13): kein Parallelbetrieb, keine Übernahme von Aufträgen, Ständen
+  oder Verläufen. Optional und klein: einmalig die **Abkürzungsliste** aus `CSS ArchiveManager.ini` (Pfad abfragen) und den
+  **Ideenspeicher** aus `%LOCALAPPDATA%\CSS ArchiveManager\Woerter` einlesen, falls dort etwas Gepflegtes liegt.
+- `legacy/ArchiveManager/` löschen, Konzept 5.9/6 auf „erledigt“ setzen.
+- **Repository `CSS-ArchiveManager` löschen** (Entscheidung des Autors, 2026-12-13) – erst **nach ausdrücklicher Bestätigung** im
+  Moment der Löschung, weil nicht umkehrbar. Voraussetzung: Geschichte ist per U0 im ai.TRI-DM-Repo, Tag `archivemanager-1.8.2` gesetzt.
+
+**Summe:** etwa 16–22 Arbeitsblöcke plus Prüfungen unter Windows. Oberflächen in der Reihenfolge des Autors: **Prüfen, Verteilen,
+Sichern**. U1 und U2 können nach U1a parallel laufen; U3 braucht U1, U4 braucht U2 (und sinnvollerweise U3), U5 braucht U4, U6 kommt zuletzt.
 
 ```
-U0 ── U1a ─┬─ U1 ── U3 ── U4 ── U5 ─┐
-           └─ U2 ───────────────────┴─ U6 (Prüfen-Oberfläche, Ablösung)
+U0 ── U1a ─┬─ U1 Prüfkern ──── U3 Prüfen ─┐
+           └─ U2 Sicherungskern ──────────┴─ U4 Verteilen ── U5 Sichern ── U6 Ablösung
 ```
 
-**Einordnung in die Stände:** U0–U6 kommen **vor Stand 5** (MCP-Server, Eigenschaften, Terminal, Explorer-Menü). Vorschlag:
-Stand 5 in der Zählung beibehalten und die Umzugsschritte als eigene Reihe „U“ führen (wie die Stufen A–F), damit die vorhandenen
-Verweise auf „Stand 5“ in Plänen und Prüflisten stimmen. Die Konzeptabschnitte 5.9 und 6 werden bei U0 angepasst.
+**Einordnung in die Stände (entschieden):** U0–U6 kommen **vor Stand 5** (MCP-Server, Eigenschaften, Terminal, Explorer-Menü) und
+laufen als eigene Reihe „U“ (wie die Stufen A–F); Stand 5 behält seine Nummer, damit die vorhandenen Verweise stimmen. Die Konzeptabschnitte 5.9 und 6 werden bei U0 angepasst.
 
 ---
 
@@ -188,16 +179,15 @@ Verweise auf „Stand 5“ in Plänen und Prüflisten stimmen. Die Konzeptabschn
 
 | Risiko | Wirkung | Gegenmaßnahme |
 |---|---|---|
-| Beide Programme sichern dieselben Aufträge | doppelter/veralteter lokaler Stand, falsche Versionen | gemeinsamer Datenordner + vorhandene `sicherung.lock` bis zur Ablösung (U5) |
 | Prüfkern ohne Unit-Tests | Umbau bricht Audit/Umbenennen/Zurücknehmen unbemerkt | Charakterisierungstests vor dem Umbau (U2) |
-| Übernahme liest DPAPI-Daten nicht (andere Entropie, anderer Benutzer) | Cloud-Konten müssen neu angemeldet werden | Leser für alte Entropie; Fallback „neu anmelden“ mit klarer Meldung |
-| Avalonia-Oberfläche des Ziel-Assistenten (Browser-Anmeldung, Google-Client-ID) | höchster Einzelaufwand, Windows-Eigenheiten | als eigener Teilschritt in U3, früh mit echten Konten prüfen |
+| Avalonia-Oberfläche des Ziel-Assistenten (Browser-Anmeldung, Google-Client-ID) | höchster Einzelaufwand, Windows-Eigenheiten | als eigener Teilschritt in U4, früh mit echten Konten prüfen |
+| Repo-Löschung vor vollständiger Übernahme der Geschichte | Verlust von Historie und Begründungen | U0 nimmt die Geschichte mit; Löschung erst in U6 nach Bestätigung |
 | `Native` bleibt Windows-gebunden | Kern nicht auf Mac/Linux lauffähig | bewusst in Kauf genommen; Umbau auf `IFileSystem` erst, wenn Mac ansteht |
 | Nullable `disable` im neuen Projekt | Warnungsflut beim späteren Einschalten | dateiweise einschalten, wenn eine Datei ohnehin angefasst wird |
 | Tests in der Cloud: ~300 Windows-abhängige ai.TRI-Tests laufen unter Linux nicht; UI-Suite > 30 min | Fehler fallen erst unter Windows auf | `tools\test.ps1` unter Windows je U-Schritt ist Pflicht; in der Cloud nur betroffene Klassen gegen `main` vergleichen |
 | Begriffskollisionen (zwei „Jobs“, zwei „Vergleiche“, zwei „Spiegel“) | Verwirrung in Oberfläche und Code | Begriffe festlegen (Abschnitt 5) und in `lang` vereinheitlichen |
 | Sprachdateien zusammenführen (AM de/en 1.981/1.452, ai.TRI 2.809/2.460 Zeilen) | doppelte/abweichende Übersetzungen | gleiches Verfahren; `lang.ps1` meldet Doppelte; Abweichungen einmal von Hand klären |
-| Früher Umzug bindet Kraft, die sonst in Stand 5 ginge | MCP-Server kommt später | bewusste Entscheidung des Autors; U1/U2 sind ohne sichtbaren Nutzen – nicht zu lange davor verweilen |
+| Früher Umzug bindet Kraft, die sonst in Stand 5 ginge | MCP-Server kommt später | bewusste Entscheidung des Autors; U1a/U1/U2 sind ohne sichtbaren Nutzen – zügig zu U3 kommen |
 
 ---
 
@@ -238,10 +228,14 @@ Diese Vorschläge sind **nicht** Teil von U0–U6; sie bauen darauf auf und käm
 
 ---
 
-## 6. Offene Entscheidungen für den Autor
+## 6. Entscheidungen
 
-1. Geschichte mitnehmen (`filter-repo`, empfohlen) oder Kopie mit Herkunftsvermerk?
-2. Parallelbetrieb: beide Programme auf demselben Datenordner bis zur Ablösung (empfohlen) oder sofortige Kopie mit Stilllegen der Aufträge im ArchiveManager?
-3. Reihenfolge der Oberflächen: **Sichern zuerst** (empfohlen: täglicher Nutzen, Kern schon sauber getrennt) oder Prüfen zuerst?
-4. Altes Repository am Ende archivieren (empfohlen) oder löschen?
-5. Zählung: Umzug als Reihe „U0–U6“ vor Stand 5 (empfohlen) oder Stände neu nummerieren?
+Entschieden (2026-12-13):
+- **Parallelbetrieb:** entfällt – der ArchiveManager wird nicht produktiv genutzt.
+- **Reihenfolge der Oberflächen:** Prüfen, Verteilen, Sichern.
+- **Altes Repository:** am Ende löschen, nach ausdrücklicher Bestätigung im Moment der Löschung.
+- **Zählung:** Reihe „U0–U6“ vor Stand 5.
+- **Geschichte:** wird mitgenommen – die Git-Historie des Repos `CSS-ArchiveManager` kommt in U0 per `git filter-repo` in das Repo
+  `ai.TRI-DM` (Tag `archivemanager-1.8.2`), bevor das alte Repo gelöscht wird.
+
+Keine Entscheidung mehr offen; Umsetzung beginnt mit U0 nach Freigabe dieses Plans.
