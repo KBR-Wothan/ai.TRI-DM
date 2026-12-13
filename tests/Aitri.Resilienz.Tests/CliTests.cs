@@ -254,9 +254,13 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void Readme_JobsJsonExample_Deserializes()
         {
-            string md = File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "README.md"));
-            int a = md.IndexOf("```json"), b = md.IndexOf("```", a + 7);
-            string json = md.Substring(a + 7, b - a - 7);
+            // Beispiel aus der Anleitung des ArchiveManagers (legacy/ArchiveManager/README.md, Abschnitt „Datenordner“); bis die Anleitung
+            // mit „Daten verteilen“ (Plan U4) nach ai.TRI umzieht, liegt es als Testdatei hier. tools\test.ps1 kopiert legacy\ nicht mit –
+            // wo die alte Anleitung erreichbar ist, muss sie dasselbe Beispiel enthalten.
+            string json = File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "tests", "Aitri.Resilienz.Tests", "Data", "jobs-beispiel.json"));
+            string legacyReadme = Path.Combine(TestEnv.RepoRoot, "legacy", "ArchiveManager", "README.md");
+            if (File.Exists(legacyReadme))
+                Assert.Contains(json.Trim().Replace("\r\n", "\n"), File.ReadAllText(legacyReadme).Replace("\r\n", "\n"));
             Directory.CreateDirectory(data);
             File.WriteAllText(Path.Combine(data, "jobs.json"), json);
             var jobs = JobStore.Load();
