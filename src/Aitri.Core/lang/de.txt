@@ -2050,3 +2050,62 @@
 2100	Rechts: keine Antwort beim Lesen seit {0} s
 2101	Die rechte Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
 2102	Die linke Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
+2103	Zeittoleranz: {0} s (fest) – kleinere Zeitabstände gelten als gleich.
+2104	Ordner vergleichen
+2105	nur Unterschiede (ohne {0} gleich)
+2106	↑ ↓ Bild↑ Bild↓ Pos1 Ende: wählen · → ← Eingabe: Ordner auf/zu · Tab: Seite wechseln · {0}: ansehen · {1}: kopieren · {2}: als CSV speichern · {3} … {4}: Filter · Esc: abbrechen bzw. schließen
+2107	Auf dieser Seite gibt es den Eintrag nicht.
+2108	Vergleich kopiert: {0} Zeilen
+2109	Vergleich als CSV speichern
+2110	„{0}“ gibt es schon. Ersetzen?
+2111	Vergleich gespeichert: {0}
+2112	Speichern gescheitert: {0}
+2113	Vergleich
+2114	vergleich unterschiede abgleich synchron differenz
+2115	Vergleichen geht nur mit zwei Ordnern.
+2116	gleich
+2117	links neuer
+2118	rechts neuer
+2119	verschieden
+2120	nur links
+2121	nur rechts
+2122	verschoben/umbenannt
+2123	Ordner umbenannt/verschoben
+2124	Typ verschieden
+2125	Bitte einen Dateinamen angeben.
+2126	Bitte den vollständigen Pfad angeben.
+2127	Der Name enthält unzulässige Zeichen.
+2128	Links
+2129	Rechts
+2130	Größe links
+2131	Geändert links
+2132	Größe rechts
+2133	Geändert rechts
+2134	Hinweis
+2135	Vergleich {0} ↔ {1} ({2})
+2136	Unterordner
+2137	ohne Unterordner
+2138	Verschobene erkennen
+2139	Inhalt
+2140	1 Stunde Versatz ignoriert
+2141	ohne {0}
+2142	vergleicht … ({0} Einträge gelesen)
+2143	sucht Verschobene …
+2144	{0} gleich · {1} Unterschiede
+2145	{0} nicht lesbar
+2146	abgebrochen – Vergleich unvollständig
+2147	gescheitert: {0} – Vergleich unvollständig
+2148	Vergleich unvollständig – nicht Lesbares ist nicht verglichen
+2149	keine Unterschiede
+2150	_Unterordner einbeziehen
+2151	_Verschobene und umbenannte erkennen
+2152	Gleicher Inhalt (Prüfsumme) unter anderem Pfad gilt als verschoben, nicht als „fehlt“
+2153	_Inhalt vergleichen (langsamer)
+2154	Gleiche Größe und gleiches Datum werden zusätzlich über die Prüfsumme bestätigt
+2155	_1 Stunde Versatz ignorieren
+2156	Für FAT/exFAT-Datenträger nach dem Wechsel der Sommerzeit
+2157	_Ausschlüsse:
+2158	Ausschlüsse
+2159	Namensmuster, durch ; getrennt, z. B. Thumbs.db; ~$*
+2160	Ver_gleichen
+2161	nur Unterschiede
