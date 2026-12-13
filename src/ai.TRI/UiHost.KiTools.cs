@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 
@@ -25,8 +26,160 @@ namespace Aitri
             _ => throw new ArgumentOutOfRangeException(nameof(tool)),
         };
 
-        // Platzhalter: Fehler erklären (Task 6)
-        Task ExplainLastErrorAsync() => throw new NotImplementedException(@"ki.explainError");
+        // ---- Fehler erklären ----
+
+        /// <summary>
+        /// Benutzerordner, der in jeder Anfrage von „Fehler erklären“ durch „~“ ersetzt wird (<see cref="ErrorExplainer.Anonymize"/>); Tests setzen
+        /// einen erfundenen Pfad.
+        /// </summary>
+        internal string KiHome { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        /// <summary>
+        /// Verdrahtet „Erklären (KI)“ (Fenster, UI-Thread): der Knopf an beendeten Auftragszeilen mit Problemen und im Fehlerdialog erscheint nur
+        /// mit eingerichteter Funktion (<see cref="KiUi.IsAvailable"/>, aus dem Zwischenspeicher) und folgt deren Änderungen.
+        /// </summary>
+        internal void AttachExplain(Views.QueueBar bar, UiJobPrompt prompt)
+        {
+            bar.ExplainAvailable = () => Ki.IsAvailable(KiFeature.ExplainError);
+            bar.ExplainRequested += job => _ = ExplainJobAsync(job);
+            Ki.AvailabilityChanged += bar.RefreshExplain;
+            prompt.Explain = (job, e) => Ki.IsAvailable(KiFeature.ExplainError) ? ct => ExplainErrorAsync(job, e, ct) : null;
+        }
+
+        /// <summary>Strg+Umschalt+E: erklärt die Fehler des jüngsten beendeten Auftrags mit Problemen (<see cref="KiCommands.LastJobWithIssues"/>).</summary>
+        Task ExplainLastErrorAsync()
+        {
+            if (KiCommands.LastJobWithIssues(_rt.Services) is { } job) return ExplainJobAsync(job);
+            Notify(L.T("Kein Auftrag mit Fehlern in der Warteschlange."), error: true);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Knopf „Erklären (KI)“ an einer Auftragszeile und <c>ki.explainError</c>: höchstens <see cref="ErrorExplainer.MaxItems"/> Probleme des
+        /// Auftrags, anonymisiert (Benutzerordner → „~“), dazu im Hintergrund „Netzlaufwerk ja/nein“; <see cref="KiUi.SendAsync"/> (Rückfrage,
+        /// Wartehinweis, Esc bricht ab); die geprüfte Antwort im <see cref="KiTextDialog"/> „Fehler erklärt: {Titel}“. Ändert nie etwas.
+        /// </summary>
+        async Task ExplainJobAsync(Job job)
+        {
+            if (_kiToolRunning) return;
+            _kiToolRunning = true;
+            try
+            {
+                await ExplainJobCoreAsync(job);
+            }
+            catch (Exception e)
+            {
+                // bewusst jede Ausnahme: der Knopf startet ohne Aufrufer, ein Fehler wird zur Meldung, nie zum Absturz
+                System.Diagnostics.Trace.TraceError(@"Fehler erklären: " + e.GetType().Name);
+                Notify(L.F("Die Erklärung ist fehlgeschlagen: {0}", e.GetType().Name), error: true);
+            }
+            finally
+            {
+                _kiToolRunning = false;
+            }
+        }
+
+        async Task ExplainJobCoreAsync(Job job)
+        {
+            if (_rt.Services.Ki is not { } ki)
+            {
+                Notify(new KiBlockedException(KiGateResult.NotConfigured).Message, error: true);
+                return;
+            }
+            List<ErrorReportItem> items = job.Issues.Select(i => new ErrorReportItem(i.Path, i.Message, null)).ToList();
+            if (items.Count == 0)
+            {
+                Notify(L.T("Kein Auftrag mit Fehlern in der Warteschlange."), error: true);
+                return;
+            }
+            string describe = await Task.Run(() => ki.DescribeSend(KiFeature.ExplainError, KiData.Error));
+            KiResult? res;
+            try
+            {
+                res = await RunCancelableAsync(L.T("Warte auf die KI …"), async ct =>
+                {
+                    KiRequest request = await BuildExplainRequestAsync(job.Title, items, ct);
+                    return await Ki.SendAsync(request, ct);
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                return;   // selbst abgebrochen: keine Meldung
+            }
+            if (res?.Json is not { } json) return;   // Meldung kam schon von KiUi, oder abgelehnt bzw. abgebrochen
+
+            KiExplanation? explanation = ErrorExplainer.Parse(json, out string? problem);
+            if (explanation == null)
+            {
+                Notify(problem!, error: true);
+                return;
+            }
+            var dialog = new KiTextDialog(L.F("Fehler erklärt: {0}", DisplayText.Visible(job.Title)),
+                L.F("Ursache: {0}", explanation.Cause), [L.F("Lösung: {0}", explanation.Solution)], null,
+                L.F("Gesendet: {0}", DisplayText.Visible(describe)))
+            {
+                CopyAction = CopyKiTextAsync,
+            };
+            await _window.ShowOverlayAsync(dialog);
+        }
+
+        /// <summary>
+        /// Fehlerdialog eines Auftrags, „Erklären (KI)“: sendet diesen einen Fehler (anonymisiert) über <see cref="KiUi.SendAsync"/> und liefert
+        /// die geprüfte Erklärung – oder null (abgelehnt, abgebrochen, Fehler; die Meldung kam dann schon). Der Auftrag wartet weiter; ohne eigenen
+        /// Wartehinweis (den zeigt der Knopf im Dialog), <paramref name="ct"/> bricht ab.
+        /// </summary>
+        internal async Task<KiExplanation?> ExplainErrorAsync(Job job, ErrorInfo e, CancellationToken ct)
+        {
+            if (_rt.Services.Ki is null)
+            {
+                Notify(new KiBlockedException(KiGateResult.NotConfigured).Message, error: true);
+                return null;
+            }
+            if (_kiToolRunning)
+            {
+                Notify(L.T("Eine andere KI-Funktion läuft gerade."), error: true);
+                return null;
+            }
+            _kiToolRunning = true;
+            try
+            {
+                KiRequest request = await BuildExplainRequestAsync(job.Title, [new ErrorReportItem(e.Path, e.Message, e.Error)], ct);
+                KiResult? res = await Ki.SendAsync(request, ct);
+                if (res?.Json is not { } json) return null;
+                KiExplanation? explanation = ErrorExplainer.Parse(json, out string? problem);
+                if (explanation == null) Notify(problem!, error: true);
+                return explanation;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            finally
+            {
+                _kiToolRunning = false;
+            }
+        }
+
+        /// <summary>Die Anfrage; ob ein Pfad auf einem Netzlaufwerk liegt, wird im Hintergrund ermittelt (im Zweifel: nein).</summary>
+        async Task<KiRequest> BuildExplainRequestAsync(string title, IReadOnlyList<ErrorReportItem> items, CancellationToken ct)
+        {
+            IFileSystem fs = _rt.Platform.Fs;
+            List<string> paths = items.Select(i => i.Path).Where(p => !string.IsNullOrEmpty(p)).Take(ErrorExplainer.MaxItems).ToList();
+            bool onNetwork = await Task.Run(() => paths.Any(p => IsNetworkSafe(fs, p)), ct);
+            return ErrorExplainer.BuildRequest(title, items, onNetwork, KiHome);
+        }
+
+        static bool IsNetworkSafe(IFileSystem fs, string path)
+        {
+            try { return fs.IsNetwork(path); }
+            catch (Exception e)
+            {
+                // bewusst jede Ausnahme (Pfad ungültig, Laufwerk weg): dann gilt er nicht als Netzlaufwerk
+                System.Diagnostics.Trace.TraceWarning(@"IsNetwork: " + e.GetType().Name);
+                return false;
+            }
+        }
+
 
         // ---- Ordner aufräumen ----
 

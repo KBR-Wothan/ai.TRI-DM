@@ -1932,3 +1932,11 @@
 1979	Dateien dürfen _umbenannt werden
 1980	Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.
 1981	_Vorschlag holen
+1982	_Erklären (KI)
+1983	Ursache: {0}
+1984	Lösung: {0}
+1985	Die Erklärung ist fehlgeschlagen: {0}
+1986	Fehler erklärt: {0}
+1987	Eine andere KI-Funktion läuft gerade.
+1988	Erklären (KI)
+1989	Erklärung
