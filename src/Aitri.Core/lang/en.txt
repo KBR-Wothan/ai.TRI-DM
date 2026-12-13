@@ -1680,3 +1680,95 @@
 2072	{0}: submit invoice to the insurer
 2073	Submission rule: health invoice.
 2074	Page {0}
+2075	Export _CSV …
+2076	Import _meter list …
+2077	Import _fixed cost list …
+2078	Overviews
+2079	paid
+2080	unknown
+2081	Overview
+2082	Payment state
+2083	Overview table
+2084	_Overview
+2085	Payment _state
+2086	Calculated from the stored document data – without guarantee. Double-click or F3: view document · F5: recalculate · Esc: close
+2087	Overviews are not available here (no writable settings location).
+2088	The document data could not be read: {0}
+2089	Exported: {0}
+2090	The file could not be written: {0}
+2091	{0} meters and {1} readings imported.
+2092	{0} fixed costs imported.
+2093	The list could not be imported: {0}
+2094	Skipped: {0}
+2095	CSV for Excel
+2096	*.csv
+2097	text/csv
+2098	Export overview
+2099	Table (Excel or CSV)
+2100	*.xlsx
+2101	Import list
+2102	invoices fixed costs meters consumption reading costs analysis year excel csv export
+2103	overview.open
+2104	Open overviews
+2105	No header row with “meter number” found (in the first ten rows).
+2106	Row {0}: no meter number.
+2107	Row {0}: reading without a readable date or value.
+2108	No meters found.
+2109	No header row with “who” or “payee” found (in the first ten rows).
+2110	Row {0}: no payee.
+2111	Row {0}: total row.
+2112	Row {0}: amount “{1}” not readable – imported without amount.
+2113	No fixed costs found.
+2114	Invoices
+2115	Invoices per year by sender
+2116	Invoices per year by cost center
+2117	Invoices per year by object
+2118	Invoices per year by category
+2119	Fixed costs
+2120	Meters
+2121	Readings
+2122	Consumption per year
+2123	Unit price per year
+2124	Type
+2125	State
+2126	Due
+2127	1 document without amount is not counted.
+2128	{0} documents without amount are not counted.
+2129	{0} documents without amount or date or in a currency other than EUR are not counted.
+2130	Who
+2131	What for
+2132	Interval
+2133	Last amount
+2134	Source
+2135	List + documents
+2136	Documents
+2137	List
+2138	No fixed cost list imported yet – showing what the documents mark as recurring.
+2139	monthly
+2140	quarterly
+2141	half-yearly
+2142	yearly
+2143	since previous
+2144	Document
+2145	{0} readings are lower than the previous one (meter replaced or reading error?) – marked.
+2146	No readings yet – they come from utility bills and from the imported meter list.
+2147	Medium
+2148	Kind
+2149	Supplier
+2150	Last reading
+2151	No meter list imported yet – showing the meters from utility bills.
+2152	Change from previous year
+2153	EUR/{0}
+2154	Marked: consumption differs by more than 30 % from the previous year – check the bill.
+2155	No utility bill with meter number and consumption yet.
+2156	(sender unknown)
+2157	(none)
+2158	Real estate
+2159	Energy
+2160	Health
+2161	Private
+2162	Recurring
+2163	Repair/maintenance
+2164	Renovation/projects
+2165	Only .xlsx and .csv can be imported – please save older .xls files as .xlsx in Excel.
+2166	The workbook has no readable worksheet.
