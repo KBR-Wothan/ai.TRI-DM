@@ -34,7 +34,7 @@ Im Repository liegen in `docs/superpowers/`:
 - [Bauplan Zwischenstand 3.1](docs/superpowers/plans/2026-12-11-aitri-stand-3-1.md)
 - [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
 
-Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen [CSS ArchiveManager](https://github.com/KBR-Wothan/CSS-ArchiveManager), der danach in ai.TRI aufgeht.
+Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen CSS ArchiveManager, der danach in ai.TRI aufgeht. Sein Quelltext samt Git-Geschichte liegt seit 2026-12-13 unter `legacy/ArchiveManager/` (wird nicht gebaut); Ablauf siehe `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md`.
 
 ## Technik
 

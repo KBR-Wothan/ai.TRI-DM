@@ -283,6 +283,11 @@ Die bestehende KI-Kürzung des ArchiveManagers (Ai.cs, Claude) zieht mit Stand 6
 
 ### 5.9 Code aus dem CSS ArchiveManager
 
+> **Geändert 2026-12-13:** Der Umzug kommt **früh, vor Stand 5**, als eigene Reihe U0–U6 nach
+> `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md` (Oberflächen in der Reihenfolge Prüfen, Verteilen, Sichern;
+> kein Parallelbetrieb, weil der ArchiveManager nicht produktiv genutzt wird; Git-Geschichte unter `legacy/ArchiveManager/` übernommen,
+> Tags `archivemanager-*`; altes Repository wird am Ende nach Bestätigung des Autors gelöscht). Wo dieser Abschnitt davon abweicht, gilt der Plan.
+
 Der Code zieht in das neue Repository um (Kopie mit Herkunftsvermerk im Commit; der ArchiveManager bleibt bis zur Ablösung eigenständig lauffähig):
 - **Stand 1:** `Native.cs` → Windows-Fassung der Plattformschicht (lange Pfade, Auflisten, Info, Verschieben, Löschen, Fehlertexte; der WinForms-abhängige Teil entfällt). `Lang.cs` und `tools\lang.ps1` → Sprachverfahren (ohne WinForms-Bezug); die vorhandenen englischen Übersetzungen werden übernommen.
 - **Stand 3 (Belegeingang):** aus `Content.cs` der PDF-Teil der Inhaltsprüfung und aus `Rules.cs` die Zeichenreparatur `RepairName` – nur diese Teile; der Rest folgt mit Stand 6.
@@ -317,6 +322,11 @@ Der Code zieht in das neue Repository um (Kopie mit Herkunftsvermerk im Commit; 
 ## 6. Weg des CSS ArchiveManagers in das gemeinsame Programm
 
 **Entschieden (Autor, 2026-12-09): Weg A.**
+
+> **Geändert 2026-12-13:** Der Umzug kommt **früh, vor Stand 5**, als eigene Reihe U0–U6 nach
+> `docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md` (Oberflächen in der Reihenfolge Prüfen, Verteilen, Sichern;
+> kein Parallelbetrieb, weil der ArchiveManager nicht produktiv genutzt wird; Git-Geschichte unter `legacy/ArchiveManager/` übernommen,
+> Tags `archivemanager-*`; altes Repository wird am Ende nach Bestätigung des Autors gelöscht). Wo dieser Abschnitt davon abweicht, gilt der Plan.
 
 | Weg | Ablauf | Für | Gegen |
 |---|---|---|---|
