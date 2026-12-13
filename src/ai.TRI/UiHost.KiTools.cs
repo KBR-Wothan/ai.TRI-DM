@@ -135,11 +135,13 @@ namespace Aitri
                 Notify(problem!, error: true);
                 return;
             }
-            string heading = isDir ? L.F("Überblick: {0}", name) : L.F("Zusammenfassung: {0}", name);
+            // Name und Fußzeile ohne Format- und Richtungszeichen (U+202E u. a.): nichts erscheint verdreht oder versteckt
+            string shownName = DisplayText.Visible(name);
+            string heading = isDir ? L.F("Überblick: {0}", shownName) : L.F("Zusammenfassung: {0}", shownName);
             string? note = !summary.Truncated ? null
                 : isDir ? L.T("Gekürzt: nur ein Teil der Einträge wurde gesendet.")
                 : L.T("Gekürzt: nur der Anfang wurde gesendet.");
-            var dialog = new KiTextDialog(heading, summary.Text, summary.Points, note, L.F("Gesendet: {0}", describe))
+            var dialog = new KiTextDialog(heading, summary.Text, summary.Points, note, L.F("Gesendet: {0}", DisplayText.Visible(describe)))
             {
                 CopyAction = CopyKiTextAsync,
             };

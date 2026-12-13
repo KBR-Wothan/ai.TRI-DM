@@ -103,31 +103,40 @@ namespace Aitri
             };
         }
 
-        /// <summary>Text aus der Antwort für eine Meldung: einzeilig, ohne Steuerzeichen, gekürzt.</summary>
+        /// <summary>Text aus der Antwort für eine Meldung: einzeilig, ohne Steuer-, Format- und Richtungszeichen (<see cref="DisplayText"/>), gekürzt.</summary>
         public static string Shown(string? s)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            var sb = new StringBuilder(Math.Min(s.Length, MaxShownLength + 1));
-            foreach (char ch in s)
+            var sb = new StringBuilder((int)Math.Min(s.Length, MaxShownLength + 1L));
+            for (int i = 0; i < s.Length; i++)
             {
-                if (sb.Length == MaxShownLength) return sb.ToString().TrimEnd() + @"…";
-                sb.Append(char.IsControl(ch) ? ' ' : ch);
+                DisplayText.Kind kind = DisplayText.Classify(s, i);
+                if (kind == DisplayText.Kind.Drop) continue;
+                int width = kind == DisplayText.Kind.Pair ? 2 : 1;
+                if (sb.Length + width > MaxShownLength) return sb.ToString().TrimEnd() + @"…";
+                if (kind == DisplayText.Kind.Pair) sb.Append(s[i]).Append(s[++i]);
+                else sb.Append(kind == DisplayText.Kind.Space ? ' ' : s[i]);
             }
             return sb.ToString().Trim();
         }
 
-        /// <summary>Text aus der Antwort zum Anzeigen: Steuerzeichen und Zeilenumbrüche als Leerzeichen, Leerraum zusammengefasst, außen ohne,
-        /// höchstens <paramref name="max"/> Zeichen (dann mit „…“).</summary>
+        /// <summary>Text aus der Antwort zum Anzeigen: Steuerzeichen, einzelne Ersatzzeichen und Zeilenumbrüche als Leerzeichen, Format- und
+        /// Richtungszeichen entfernt (<see cref="DisplayText"/>), Leerraum zusammengefasst, außen ohne, höchstens <paramref name="max"/> Zeichen
+        /// (dann mit „…“; ein Ersatzpaar wird nie getrennt).</summary>
         public static string Clean(string? s, int max)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            var sb = new StringBuilder(Math.Min(s.Length, max + 1));
-            foreach (char ch in s)
+            var sb = new StringBuilder((int)Math.Min(s.Length, max + 1L));
+            for (int i = 0; i < s.Length; i++)
             {
-                bool space = char.IsControl(ch) || char.IsWhiteSpace(ch);
+                DisplayText.Kind kind = DisplayText.Classify(s, i);
+                if (kind == DisplayText.Kind.Drop) continue;
+                bool space = kind == DisplayText.Kind.Space || (kind == DisplayText.Kind.Keep && char.IsWhiteSpace(s[i]));
                 if (space && (sb.Length == 0 || sb[^1] == ' ')) continue;
-                if (sb.Length == max) return sb.ToString().TrimEnd() + @"…";
-                sb.Append(space ? ' ' : ch);
+                int width = kind == DisplayText.Kind.Pair ? 2 : 1;
+                if (sb.Length + width > max) return sb.ToString().TrimEnd() + @"…";
+                if (kind == DisplayText.Kind.Pair) sb.Append(s[i]).Append(s[++i]);
+                else sb.Append(space ? ' ' : s[i]);
             }
             return sb.ToString().TrimEnd();
         }

@@ -415,6 +415,29 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Format- und Richtungszeichen (U+202E, U+200B) aus Antwort und Dateiname erscheinen nicht: nichts wird verdreht oder versteckt gezeigt.</summary>
+        [AvaloniaFact]
+        public void Summary_BidiAndFormatChars_Removed_InTextAndHeading()
+        {
+            using var env = new TestEnv();
+            string name = "Rechnung ‮fdp.exe";
+            string a = env.Folder("a", name);
+            var fake = new FakeKiProvider().Reply(
+                """{"summary":"Betrag: ‮0 21‬ Euro,​ fällig⁦ bald.","points":["‮exe.pdf","Fäl​lig﻿"]}""");
+            var (w, rt) = Open(env, new FakePlatform(), a, fake, new FakeDocuments());
+            Select(rt, name);
+
+            KiTextDialog d = Summarize(w);
+
+            Assert.Equal("Zusammenfassung: Rechnung fdp.exe", d.Heading);
+            Assert.Equal("Betrag: 0 21 Euro, fällig bald.", d.BodyText);
+            Assert.Equal(new[] { "exe.pdf", "Fällig" }, d.PointTexts);
+            foreach (string s in new[] { d.Heading, d.BodyText, d.SentText, string.Join("", d.PointTexts),
+                         Avalonia.Automation.AutomationProperties.GetName(d) ?? "" })
+                Assert.DoesNotContain(s, ch => char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format);
+            w.Close();
+        }
+
         /// <summary>Grundregel 7: der Cursor und die Schnellansicht senden nichts; erst Strg+Umschalt+Q fragt – für die gezeigte Datei.</summary>
         [AvaloniaFact]
         public void Summary_QuickViewOpen_UsesShownFile_NothingSentWithoutKey()
