@@ -2492,3 +2492,7 @@
 2892	Search in zip
 2893	Please enter a name or a pattern, e.g. *.pdf
 2894	Inside a zip, only names are searched.
+2895	{0} is larger than {1} – extract it first.
+2896	{0} unpacks to {1} – more than a hundred times its size; not extracted.
+2897	{0} contains more data than declared – not extracted.
+2898	The AI does not work inside a zip – extract first.

@@ -107,12 +107,14 @@ namespace Aitri.Core.Tests
                 Keys = KeyMap.FromTemplate("commander"),
                 Queue = new JobQueue(new ScriptedPrompt(), TimeSpan.FromMilliseconds(100)),
                 ZipTemp = new ZipTemp(t.Dir("tmp"), nestedLimit: 1024),
+                KiAvailable = _ => true,   // KI eingerichtet (es wird nie etwas gesendet)
             };
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
             ViewCommands.Register(r);
             SearchCommands.Register(r);
+            KiCommands.Register(r);
             return new Env { T = t, Ws = ws, R = r, Ui = ui, S = s, C = new CommandContext { Ws = ws, Platform = p, Ui = ui, Services = s } };
         }
 
@@ -384,6 +386,27 @@ namespace Aitri.Core.Tests
             Assert.True(await e.Run("nav.gotoFolder"));
             Assert.Equal(Path.Combine(e.Zip, "Rechnungen", "2025"), e.Left.Path);
             Assert.Equal("R-1100.pdf", e.Left.View.Current?.Entry.Name);
+        }
+
+        /// <summary>
+        /// Die KI-Werkzeuge gehen im zip nicht (seine Pfade sind virtuell – mit „..“ im Namen führten sie sonst zu Dateien neben dem Archiv) und
+        /// sagen warum; im Ordner davor gehen sie.
+        /// </summary>
+        [Fact]
+        public async Task Ki_InZip_UnavailableWithReason()
+        {
+            using Env e = await Setup();
+            e.Select("Notiz.txt");
+            Assert.True(e.R.CanExecute("ki.summarize", e.C));
+            await e.OpenZip();
+            e.Select("Notiz.txt");
+            foreach (string id in new[] { "ki.summarize", "ki.organize", "ki.explainError" })
+            {
+                Assert.False(e.R.CanExecute(id, e.C), id);
+                Assert.Equal("Im zip arbeitet die KI nicht – erst entpacken.", e.WhyNot(id));
+            }
+            Assert.False(await e.Run("ki.summarize"));
+            Assert.Empty(e.Ui.KiTools);
         }
 
         [Fact]

@@ -186,17 +186,75 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "R-1043.pdf", "R-1100.pdf" }, Names((await Run(root.Child("Rechnungen").Search("R-1"))).Final));
         }
 
-        /// <summary>Zwei Einträge gleichen Namens: die Liste zeigt den Pfad einmal, der Eintrag dazu ist der erste (wie in der Ansicht).</summary>
+        /// <summary>
+        /// Review Focus 5 „kein Eintrag verschwindet“: zwei gleichnamige Einträge und einer, der sich nur in der Schreibweise unterscheidet, sind
+        /// drei Zeilen – in der Ordneransicht, flach und im Listen-Tab –, und jeder virtuelle Pfad führt genau zu seinem Eintrag.
+        /// </summary>
         [Fact]
-        public async Task ZipSource_SameNameTwice_NodeIsFirst()
+        public async Task ZipSource_SameNameTwice_BothRows_EachOwnNode()
         {
-            using MemoryStream ms = ZipFixtures.Make(("a.txt", "eins"), ("a.txt", "zwei!"));
+            using MemoryStream ms = ZipFixtures.Make(("a.txt", "eins"), ("a.txt", "zwei!"), ("A.TXT", "drei!!"));
             string zip = _t.File("Doppelt.zip", ms.ToArray());
             var src = new ZipSource(_fs, zip, zip, "");
-            await Run(src);
-            ZipNode? node = src.NodeOf(Path.Combine(zip, "a.txt"));
-            Assert.Equal(0, node?.Index);
-            Assert.Equal(0, src.NodeOf(Path.Combine(zip, "A.TXT"))?.Index);   // andere Schreibweise: über den Vergleich
+            Sink s = await Run(src);
+
+            string[] expected = { "a.txt", "a (2).txt", "A (3).TXT" };   // Windows: ohne Groß-/Kleinschreibung gleich
+            Assert.Equal(expected, s.Final.Select(e => e.Entry.Name).ToArray());
+            for (int i = 0; i < expected.Length; i++)
+            {
+                string path = Path.Combine(zip, expected[i]);
+                ZipNode node = Some(src.NodeOf(path));
+                Assert.Equal(i, node.Index);
+                Assert.Equal(path, src.PathOf(node));
+            }
+            Assert.Equal(new long[] { 4, 5, 6 }, s.Final.Select(e => e.Entry.Size).ToArray());
+            Assert.Equal(expected, (await Run(src.AsFlat())).Final.Select(e => e.Entry.Name).ToArray());
+
+            var tab = new PanelTab(TestPlatform.Windows(), _t.Root);
+            try
+            {
+                await tab.ShowListAsync(new ZipSource(_fs, zip, zip, ""));
+                Assert.Equal(3, tab.View.ShownCount);
+            }
+            finally
+            {
+                tab.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Einträge mit „..“ und „.“ im Pfad: sie erscheinen (unter „__“ bzw. „_“), ihre virtuellen Pfade bleiben auch nach dem Auflösen durch das
+        /// System unter dem Archiv, und jeder führt zu seinem Eintrag – kein Befehl kann mit ihnen eine Datei neben dem Archiv erreichen.
+        /// </summary>
+        [Fact]
+        public async Task ZipSource_DotDotEntries_StayInsideArchive()
+        {
+            using MemoryStream ms = ZipFixtures.Make(("../x.txt", "x"), ("a/../../y.txt", "y"), ("./z.txt", "z"), ("CON", "c"));
+            string zip = _t.File("Boese.zip", ms.ToArray());
+            _t.File("x.txt", "echte Datei neben dem Archiv");
+            var src = new ZipSource(_fs, zip, zip, "");
+            Sink root = await Run(src);
+            Assert.Equal(new[] { "_", "_CON", "__", "a" }, Names(root.Final));
+
+            Sink flat = await Run(src.AsFlat());
+            var byName = flat.Final.ToDictionary(e => e.Entry.Name, e => Path.Combine(e.Dir, e.Entry.Name));
+            Assert.Equal(new[] { "_CON", "x.txt", "y.txt", "z.txt" }, byName.Keys.Order(StringComparer.Ordinal));
+            string inside = zip + Path.DirectorySeparatorChar;
+            foreach (ListEntry e in flat.Final.Concat(root.Final))
+            {
+                string path = Path.Combine(e.Dir, e.Entry.Name);
+                Assert.StartsWith(inside, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+                Assert.StartsWith(inside, FsPath.Normalize(path), StringComparison.OrdinalIgnoreCase);
+            }
+            Assert.Equal(Path.Combine(zip, "__", "x.txt"), byName["x.txt"]);
+            Assert.Equal(Path.Combine(zip, "a", "__", "__", "y.txt"), byName["y.txt"]);
+            Assert.Equal(0, src.NodeOf(byName["x.txt"])?.Index);
+            Assert.Equal("../x.txt", src.NodeOf(byName["x.txt"])?.Inner);
+            Assert.Equal(1, src.NodeOf(byName["y.txt"])?.Index);
+            Assert.Equal(2, src.NodeOf(byName["z.txt"])?.Index);
+            Assert.Equal("..", src.At(Path.Combine(zip, "__"))?.Inner);
+            // der unverfälschte Pfad (mit „..“) gehört zu keinem Eintrag
+            Assert.Null(src.NodeOf(Path.Combine(zip, "..", "x.txt")));
         }
 
         /// <summary>
@@ -306,6 +364,67 @@ namespace Aitri.Core.Tests
             FsException ex = await Assert.ThrowsAsync<FsException>(() => temp2.ExtractAsync(lockedSrc, geheim, Ct));
             Assert.Equal("geheim.txt: verschlüsselt – mit einem anderen Programm entpacken", ex.Message);
             Assert.Null(temp2.Folder);
+        }
+
+        /// <summary>
+        /// Ein präparierter Eintrag gibt sich kleiner aus, als er entpackt ist (angegeben 100 Byte, gepackt sind 20.000): entpackt wird höchstens
+        /// die angegebene Größe – dann bricht es ab, und nichts bleibt liegen. Größer als die Grenze (innere zips, Schnellansicht): gar nicht.
+        /// </summary>
+        [Fact]
+        public async Task ZipTemp_EntryLargerThanDeclared_StopsAtDeclaredSize_LimitRefused()
+        {
+            byte[] bytes;
+            using (MemoryStream ms = ZipFixtures.Make(("gross.txt", new string('x', 20000))))
+                bytes = ms.ToArray();
+            // angegebene (entpackte) Größe im Kopf des Eintrags (Stelle 22) und im Zentralverzeichnis (Stelle 24) auf 100 setzen
+            int local = bytes.AsSpan().IndexOf(new byte[] { 0x50, 0x4b, 0x03, 0x04 });
+            int central = bytes.AsSpan().LastIndexOf(new byte[] { 0x50, 0x4b, 0x01, 0x02 });
+            BitConverter.TryWriteBytes(bytes.AsSpan(local + 22), 100u);
+            BitConverter.TryWriteBytes(bytes.AsSpan(central + 24), 100u);
+            string zip = _t.File("Klein.zip", bytes);
+            var src = new ZipSource(_fs, zip, zip, "");
+            await Run(src);
+            ZipNode node = Some(src.NodeOf(Path.Combine(zip, "gross.txt")));
+            Assert.Equal(100, node.Size);
+
+            using var temp = new ZipTemp(_t.Dir("tmp-cap"));
+            FsException ex = await Assert.ThrowsAsync<FsException>(() => temp.ExtractAsync(src, node, Ct));
+            Assert.Contains("gross.txt", ex.Message);
+            string folder = Some(temp.Folder);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories));   // keine halbe Datei
+
+            FsException tooBig = await Assert.ThrowsAsync<FsException>(() => temp.ExtractAsync(src, node, Ct, limit: 50));
+            Assert.Equal("gross.txt ist größer als 50 B – erst entpacken.", tooBig.Message);
+        }
+
+        /// <summary>
+        /// Beenden, während noch entpackt wird: das Entpacken bricht ab und legt nichts wieder an – der Arbeitsordner ist danach weg (kein
+        /// neu angelegter Ordner, keine liegengebliebene Datei).
+        /// </summary>
+        [Fact]
+        public async Task ZipTemp_DisposeDuringExtract_LeavesNothing()
+        {
+            string zip = Archive();
+            using var opened = new ManualResetEventSlim();
+            using var go = new ManualResetEventSlim();
+            var faulty = new FaultyFileSystem(_fs);
+            var src = new ZipSource(faulty, zip, zip, "");
+            await Run(src);
+            ZipNode node = Some(src.NodeOf(Path.Combine(zip, "Rechnungen", "R-1043.pdf")));
+            faulty.BeforeCall = (method, _) =>
+            {
+                if (method != nameof(IFileSystem.OpenRead)) return;
+                opened.Set();
+                go.Wait(TimeSpan.FromSeconds(10));   // das Entpacken hängt beim Öffnen des Archivs
+            };
+            var temp = new ZipTemp(_t.Dir("tmp-race"));
+            Task<string> running = temp.ExtractAsync(src, node, Ct);
+            Assert.True(opened.Wait(TimeSpan.FromSeconds(10)));
+            string folder = Some(temp.Folder);
+            temp.Dispose();   // Beenden
+            go.Set();
+            await Assert.ThrowsAnyAsync<ObjectDisposedException>(() => running);
+            Assert.False(Directory.Exists(folder));
         }
     }
 }
