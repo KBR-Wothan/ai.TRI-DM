@@ -10,21 +10,35 @@
   <Border Classes="overlay" Padding="14,12">
     <StackPanel Spacing="8">
       <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Absenderliste aus dem Archiv befüllen'}" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="{l:Tr 'Wozu: Die KI schreibt Absender in neuen Dateinamen so, wie diese Liste es vorgibt – aus vielen Schreibweisen (Langformen) wird eine Kurzform. Hier wird die Liste einmal aus den Namen Ihrer Ablage vorgefüllt.'}" />
       <TextBlock x:Name="InfoBlock" Classes="muted" TextWrapping="Wrap" />
-      <ListBox x:Name="GroupList" Height="240" AutomationProperties.Name="{l:Tr 'Absender im Archiv'}" />
+      <ListBox x:Name="GroupList" Height="240" AutomationProperties.Name="{l:Tr 'Absender im Archiv'}"
+               ToolTip.Tip="{l:Tr 'Je Zeile eine Gruppe: Kurzform ← gefundene Schreibweisen (Zahl der Dateien). Haken an = Gruppe wird übernommen, Haken aus = Gruppe wird ausgelassen. Die markierte Zeile zeigt ihre Kurzform unten zum Ändern.'}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="AllOnButton" Content="{l:Tr '_Alle an'}" ToolTip.Tip="{l:Tr 'Alle Gruppen anhaken'}" />
+        <Button x:Name="AllOffButton" Content="{l:Tr 'Alle a_us'}" ToolTip.Tip="{l:Tr 'Alle Haken entfernen – dann einzelne Gruppen gezielt anhaken'}" />
+        <TextBlock x:Name="CountBlock" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
       <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
         <Label x:Name="ShortLabel" VerticalAlignment="Center" Padding="0" Content="{l:Tr '_Kurzform'}" />
-        <TextBox x:Name="ShortBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Kurzform der Gruppe'}" />
+        <TextBox x:Name="ShortBox" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Kurzform der Gruppe'}"
+                 ToolTip.Tip="{l:Tr 'Kurzform der markierten Gruppe – so schreibt die KI diesen Absender künftig in Dateinamen.'}" />
         <Label x:Name="SpellingLabel" Grid.Column="2" VerticalAlignment="Center" Padding="0" Content="{l:Tr 'Schreib_weise'}" />
-        <ComboBox x:Name="SpellingBox" Grid.Column="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Schreibweise als Kurzform'}" />
+        <ComboBox x:Name="SpellingBox" Grid.Column="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Schreibweise als Kurzform'}"
+                  ToolTip.Tip="{l:Tr 'Eine der gefundenen Schreibweisen als Kurzform übernehmen'}" />
       </Grid>
       <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="ApplyButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr 'Über_nehmen'}" />
-        <Button x:Name="CancelButton" MinWidth="110" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+        <Button x:Name="ApplyButton" Classes="accent" MinWidth="110" IsDefault="True" Content="{l:Tr 'Über_nehmen'}"
+                ToolTip.Tip="{l:Tr 'Übernimmt alle angehakten Gruppen (nicht nur die markierte Zeile) in die Absenderliste des Jobs. Vorhandene Einträge bleiben, wie sie sind; im Archiv wird nichts umbenannt.'}" />
+        <Button x:Name="CancelButton" MinWidth="110" IsCancel="True" Content="{l:Tr 'Abbrechen'}"
+                ToolTip.Tip="{l:Tr 'Nichts übernehmen – die Absenderliste lässt sich später jederzeit befüllen'}" />
       </StackPanel>
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                 Text="{l:Tr 'Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen'}" />
+                 Text="{l:Tr 'Klick auf den Haken oder Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: alle angehakten übernehmen · Esc: nichts übernehmen'}" />
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Später ändern: Menü „Belege“ → „Belegeingang: Job bearbeiten …“ → ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.'}" />
     </StackPanel>
   </Border>
 </d:Overlay>

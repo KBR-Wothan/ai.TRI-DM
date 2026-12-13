@@ -86,7 +86,7 @@
             <StackPanel Grid.Column="1" Spacing="4">
               <StackPanel x:Name="ExcludedPanel" Spacing="4" />
               <TextBlock x:Name="ExcludedEmpty" Classes="muted" Text="{l:Tr 'keine – jeder Ordner der Ablage kommt als Ziel in Frage'}" />
-              <Button x:Name="ExcludedAdd" Content="{l:Tr '+ Ordner ausschließen …'}" AutomationProperties.Name="{l:Tr 'Ausgeschlossenen Ablageordner hinzufügen'}"
+              <Button x:Name="ExcludedAdd" Content="+" MinWidth="32" AutomationProperties.Name="{l:Tr 'Ausgeschlossenen Ablageordner hinzufügen'}"
                       ToolTip.Tip="{l:Tr 'Einen Ordner der Ablage wählen, der nie Ziel sein soll'}" />
             </StackPanel>
           </Grid>
@@ -105,7 +105,7 @@
                    ToolTip.Tip="{l:Tr 'Sprachen, in denen die Belege geschrieben sind (Kürzel von Tesseract, z. B. deu = Deutsch, eng = Englisch). Jede weitere Sprache macht die Erkennung etwas langsamer.'}" />
             <StackPanel Grid.Column="1" Spacing="4">
               <StackPanel x:Name="OcrLanguagesPanel" Spacing="4" />
-              <Button x:Name="OcrLanguageAdd" Content="{l:Tr '+ Sprache'}" AutomationProperties.Name="{l:Tr 'Sprache der Texterkennung hinzufügen'}"
+              <Button x:Name="OcrLanguageAdd" Content="+" MinWidth="32" AutomationProperties.Name="{l:Tr 'Sprache der Texterkennung hinzufügen'}"
                       ToolTip.Tip="{l:Tr 'Eine weitere Sprache der Texterkennung hinzufügen'}" />
             </StackPanel>
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Auflösung (dpi)'}" />

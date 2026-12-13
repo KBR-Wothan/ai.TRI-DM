@@ -1810,7 +1810,6 @@
 1867	Schreib_weise
 1868	Schreibweise als Kurzform
 1869	Über_nehmen
-1870	Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: übernehmen · Esc: nichts übernehmen
 1871	Meldung von ai.TRI
 1872	Klick oder Enter öffnet den Belegeingang · Esc schließt
 1874	Infobereich bei _jeder Anmeldung starten
@@ -2842,13 +2841,11 @@
 2902	Ausgeschlossene Ablageordner
 2903	Ordner der Ablage, in die nie ein Beleg kommen soll, z. B. _Bilder. Angegeben relativ zum Ablageordner.
 2904	keine – jeder Ordner der Ablage kommt als Ziel in Frage
-2905	+ Ordner ausschließen …
 2906	Ausgeschlossenen Ablageordner hinzufügen
 2907	Einen Ordner der Ablage wählen, der nie Ziel sein soll
 2908	leer = Unterordner „Fehler“ im Eingangsordner
 2909	Bei Problemen: Was sich nicht verarbeiten lässt (kein PDF, beschädigt, schon verarbeitet, Texterkennung dreimal gescheitert), kommt hierher – mit einer .txt-Datei, die den Grund nennt. Leer = Unterordner „Fehler“ im Eingangsordner.
 2910	Sprachen, in denen die Belege geschrieben sind (Kürzel von Tesseract, z. B. deu = Deutsch, eng = Englisch). Jede weitere Sprache macht die Erkennung etwas langsamer.
-2911	+ Sprache
 2912	Sprache der Texterkennung hinzufügen
 2913	Eine weitere Sprache der Texterkennung hinzufügen
 2914	Mit dieser Auflösung werden die Seiten für die Texterkennung gelesen. 300 passt für die meisten Scans; mehr hilft bei kleiner Schrift, dauert aber länger.
@@ -2875,3 +2872,17 @@
 2935	Einstellungen prüfen und speichern (Eingabe)
 2936	Fenster schließen (Esc) – bei ungespeicherten Änderungen wird nachgefragt
 2937	Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Ablageordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.
+2938	Gruppe übernehmen
+2939	Angehakt: {0} von {1} Gruppen – „Übernehmen“ übernimmt alle angehakten.
+2940	Wozu: Die KI schreibt Absender in neuen Dateinamen so, wie diese Liste es vorgibt – aus vielen Schreibweisen (Langformen) wird eine Kurzform. Hier wird die Liste einmal aus den Namen Ihrer Ablage vorgefüllt.
+2941	Je Zeile eine Gruppe: Kurzform ← gefundene Schreibweisen (Zahl der Dateien). Haken an = Gruppe wird übernommen, Haken aus = Gruppe wird ausgelassen. Die markierte Zeile zeigt ihre Kurzform unten zum Ändern.
+2942	_Alle an
+2943	Alle Gruppen anhaken
+2944	Alle a_us
+2945	Alle Haken entfernen – dann einzelne Gruppen gezielt anhaken
+2946	Kurzform der markierten Gruppe – so schreibt die KI diesen Absender künftig in Dateinamen.
+2947	Eine der gefundenen Schreibweisen als Kurzform übernehmen
+2948	Übernimmt alle angehakten Gruppen (nicht nur die markierte Zeile) in die Absenderliste des Jobs. Vorhandene Einträge bleiben, wie sie sind; im Archiv wird nichts umbenannt.
+2949	Nichts übernehmen – die Absenderliste lässt sich später jederzeit befüllen
+2950	Klick auf den Haken oder Leertaste: Gruppe an- oder abwählen · Kurzform eintippen oder eine Schreibweise wählen · Eingabe: alle angehakten übernehmen · Esc: nichts übernehmen
+2951	Später ändern: Menü „Belege“ → „Belegeingang: Job bearbeiten …“ → ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.

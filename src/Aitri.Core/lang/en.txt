@@ -1465,7 +1465,6 @@
 1867	Spe_lling
 1868	Spelling as short form
 1869	_Apply
-1870	Space: select or deselect a group · type a short form or choose a spelling · Enter: apply · Esc: apply nothing
 1871	Message from ai.TRI
 1872	Click or Enter opens the receipt inbox · Esc closes
 1874	Start automaticall_y in the notification area at sign-in
@@ -2493,13 +2492,11 @@
 2902	Excluded filing folders
 2903	Folders of the filing system that should never receive a receipt, e.g. _Pictures. Given relative to the filing folder.
 2904	none – every folder of the filing system can be a target
-2905	+ Exclude folder …
 2906	Add excluded filing folder
 2907	Choose a folder of the filing system that should never be a target
 2908	empty = subfolder “Fehler” in the input folder
 2909	When something goes wrong: whatever cannot be processed (not a PDF, damaged, already processed, text recognition failed three times) ends up here – with a .txt file stating the reason. Empty = subfolder “Fehler” in the input folder.
 2910	Languages the receipts are written in (Tesseract codes, e.g. deu = German, eng = English). Each additional language makes recognition a little slower.
-2911	+ Language
 2912	Add text recognition language
 2913	Add another text recognition language
 2914	Resolution at which pages are read for text recognition. 300 suits most scans; more helps with small print but takes longer.
@@ -2526,3 +2523,17 @@
 2935	Check and save the settings (Enter)
 2936	Close the window (Esc) – asks if there are unsaved changes
 2937	What is changed without asking: confidently recognized receipts are renamed and moved into existing filing folders – undoable and logged. New folders are never created automatically.
+2938	Include group
+2939	Checked: {0} of {1} groups – “Apply” applies all checked ones.
+2940	What for: the AI writes senders in new file names the way this list says – many spellings (long forms) become one short form. Here the list is pre-filled once from the names in your filing system.
+2941	One group per line: short form ← spellings found (number of files). Checked = the group is applied, unchecked = the group is left out. The selected line shows its short form below for editing.
+2942	_Check all
+2943	Check all groups
+2944	_Uncheck all
+2945	Remove all checks – then check individual groups
+2946	Short form of the selected group – the AI will write this sender like this in file names.
+2947	Use one of the spellings found as the short form
+2948	Applies all checked groups (not just the selected line) to the job's sender list. Existing entries stay as they are; nothing is renamed in the archive.
+2949	Apply nothing – the sender list can be filled later at any time
+2950	Click the check box or Space: check or uncheck a group · type a short form or choose a spelling · Enter: apply all checked · Esc: apply nothing
+2951	Change later: “Documents” menu → “Receipt inbox: edit job …” → at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.

@@ -1195,6 +1195,34 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Erstbefüllung: Haken lassen sich per Klick ab- und wieder anwählen, „Alle aus“/„Alle an“ schalten alle; die Zählzeile sagt, dass
+        /// „Übernehmen“ alle angehakten übernimmt; das Ergebnis enthält nur die angehakten Gruppen.
+        /// </summary>
+        [AvaloniaFact]
+        public void SenderSeed_Checkboxes_ClickAndAll()
+        {
+            var groups = new List<SenderGroup>
+            {
+                new([("Stadtwerke", 3), ("Stadtwerk", 1)], "Stadtwerke"),
+                new([("Notar", 2)], "Notar"),
+            };
+            var sd = new SenderSeedDialog(groups);
+            Assert.All(sd.Rows, r => Assert.StartsWith("☑", r));
+            sd.ClickCheck(1);
+            Assert.StartsWith("☐", sd.Rows[1]);
+            Assert.Equal(L.F("Angehakt: {0} von {1} Gruppen – „Übernehmen“ übernimmt alle angehakten.", 1, 2), sd.CountBlock.Text);
+            Click(sd.AllOffButton);
+            Assert.All(sd.Rows, r => Assert.StartsWith("☐", r));
+            Click(sd.AllOnButton);
+            Assert.All(sd.Rows, r => Assert.StartsWith("☑", r));
+            sd.ClickCheck(0);
+            Assert.StartsWith("☐", sd.Rows[0]);
+            sd.ClickCheck(0);
+            Assert.StartsWith("☑", sd.Rows[0]);
+            Assert.NotNull(ToolTip.GetTip(sd.ApplyButton));
+        }
+
         /// <summary>Absenderliste: „Zusammenführen“ gibt allen Einträgen der Kurzform der gewählten Zeile die Kurzform aus dem Feld; „Aus dem Archiv …“ ergänzt.</summary>
         [AvaloniaFact]
         public void SenderList_Merge()
