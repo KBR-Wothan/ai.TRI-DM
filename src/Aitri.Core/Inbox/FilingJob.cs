@@ -38,7 +38,7 @@ namespace Aitri
 
         /// <summary>
         /// Nach dem Lauf: je abgelegter Beleg der Pfad im Transferordner → endgültiger Pfad im Archiv, damit offene Listen-Tabs folgen; ein
-        /// Beleg, der schon im Archiv lag, ist im Transferordner weg (<c>To</c> = null). Zeilen mit Problem fehlen (die Datei liegt noch dort).
+        /// Beleg, der schon im Archiv lag, ist im Transferordner weg (<c>To</c> = null). Auch ein abgelegter Beleg, dessen Vermerk nicht ganz gelang („Abgelegt, aber nicht alles vermerkt“), steht darin – die Datei ist schon verschoben. Zeilen ohne Ziel (nicht abgelegt) fehlen.
         /// </summary>
         public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
 
@@ -50,7 +50,7 @@ namespace Aitri
             foreach (FileOutcome o in result)
             {
                 if (o.AlreadyInArchive) changes.Add(new PathChange(o.Entry.File, null));
-                else if (o.Problem == null && o.FinalPath != null) changes.Add(new PathChange(o.Entry.File, o.FinalPath));
+                else if (o.FinalPath != null) changes.Add(new PathChange(o.Entry.File, o.FinalPath));
             }
             Volatile.Write(ref _changes, changes);
             foreach (FileOutcome o in result)
