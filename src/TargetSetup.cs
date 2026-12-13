@@ -150,13 +150,15 @@ namespace ToxArchiv
         /// <summary>Welcher Kennwortschritt folgt auf den Verbindungstest? Leerer Ordner: ein neues Kennwort (Create), außer der
         /// Auftrag hat schon eins (None, das Ziel nutzt es mit); vorhandene verschlüsselte Sicherung: Connect. Fremder oder nicht
         /// erreichbarer Ordner: None (ModeBlocker hält den Assistenten dort schon an). Blocked statt Create und Connect, wenn
-        /// der Auftrag (ohne das neue Ziel) schon ein verschlüsseltes Ziel hat, sein abgelegtes Kennwort aber nicht lesbar ist
-        /// (JobSecret.Lost) und keins vorgemerkt ist: Ein neues oder ein anderes Kennwort überschriebe beim Speichern das der
-        /// vorhandenen Ziele und sperrte sie aus.</summary>
+        /// der Auftrag (ohne das neue Ziel) schon ein verschlüsseltes Ziel hat, kein Kennwort vorgemerkt und keins lesbar ist,
+        /// und dazu das abgelegte nicht entschlüsselbar ist (JobSecret.Lost) oder ganz fehlt, während ein verschlüsseltes Ziel
+        /// schon eine Sicherung hat (HasBoundEncrypted): Ein neues oder ein anderes Kennwort überschriebe beim Speichern das der
+        /// vorhandenen Ziele und sperrte sie aus. Ziele, die noch nie gelaufen sind, sperrt ein neues Kennwort nicht aus.</summary>
         public static SecretStep SecretNeeded(BackupJob job, RepoPlace place)
         {
             if ((place == RepoPlace.Empty || place == RepoPlace.Repository) && job.HasEncrypted
-                && string.IsNullOrEmpty(job.PendingPassword) && JobSecret.Lost(job.Id))
+                && string.IsNullOrEmpty(job.PendingPassword) && JobSecret.Read(job.Id) == null
+                && (JobSecret.Lost(job.Id) || HasBoundEncrypted(job)))
                 return SecretStep.Blocked;
             switch (place)
             {
@@ -265,6 +267,18 @@ namespace ToxArchiv
             return ResticRepo.ReadBinding(jobId, targetId);
         }
 
+        /// <summary>Hat ein verschlüsseltes Ziel des Auftrags schon eine gemerkte Sicherung (StoredBinding)? Eine beschädigte
+        /// Bindung zählt mit: Dort lag schon etwas. Legt keinen Zustandsordner an.</summary>
+        public static bool HasBoundEncrypted(BackupJob job)
+        {
+            foreach (var t in job.Targets.Where(x => x.Mode == StoreMode.Encrypted))
+            {
+                try { if (StoredBinding(job.Id, t.Id) != null) return true; }
+                catch (BindingDamagedException) { return true; }
+            }
+            return false;
+        }
+
         /// <summary>Der Auftrag für ein Notfallblatt aus dem Auftragsfenster: eine Kopie von job; Ziele ohne vorgemerkte Marke
         /// und ohne Zustandsordner bekommen die Marke des Auftrags (wie SheetJob(job, added), ohne neues Ziel).</summary>
         public static BackupJob SheetJob(BackupJob job)
@@ -323,6 +337,7 @@ namespace ToxArchiv
         public static string MoveCheck(BackupJob job, BackupTarget t, BackupTarget newPlace, Progress p)
         {
             string refused = L.T("Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen.");
+            if (SameTarget(t, newPlace) && t.Kind == newPlace.Kind) return null;   // derselbe Ort: nichts zu ändern
             if (p == null) p = new Progress();
             string known = t.PendingRepoId;
             if (string.IsNullOrEmpty(known))

@@ -1600,7 +1600,6 @@
 2370	Creates a new emergency sheet with the password and the commands for all encrypted targets of this job, then asks whether it is stored safely.
 2371	Change password …
 2372	Changes the password at all encrypted targets of this job. Afterwards only the new one is valid; a new emergency sheet is needed.
-2373	The password cannot be read on this computer (e.g. after moving to a new computer): enter the password from the emergency sheet. It is checked at the targets.
 2374	Change location …
 2375	The backup has been moved to a different location (other drive, other folder): choose the new location. Exactly this backup must be there.
 2376	Create an emergency sheet with the new name?
@@ -1612,7 +1611,6 @@
 2382	Enter password
 2383	Cancelled. Nothing was stored.
 2384	The password is correct and has been stored on this computer.
-2385	The password of this job cannot be read on this computer, for example after moving to a new computer. Please enter the password from the emergency sheet. It is checked at the targets and only then stored.
 2386	Check and store
 2387	Password from the emergency sheet:
 2388	Change location
@@ -1626,3 +1624,6 @@
 2396	That is not this backup. For a different location, please add a new target.
 2397	The accounts could not be read just now: {0}
 2398	rclone ended with exit code {0}.
+2399	The password is missing on this computer, cannot be read or does not match the backup (e.g. after moving to a new computer): enter the password from the emergency sheet. It is checked at the targets.
+2400	The password of this job is missing on this computer, cannot be read or does not match the backup, for example after moving to a new computer. Please enter the password from the emergency sheet. It is checked at the targets and only then stored.
+2401	A target of this job already has a backup with the previous password, so a new password is not stored. Please choose “Enter password …” first.

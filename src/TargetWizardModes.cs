@@ -21,14 +21,9 @@ namespace ToxArchiv
 
         /// <summary>„Ort ändern …“: wählt einen neuen Ort für das Ziel current (Art, Konto, Ordner wie beim Anlegen; vorbelegt
         /// mit dem bisherigen). Liefert den gewählten Ort als BackupTarget (Kind, Remote, Path) oder null (abgebrochen). current
-        /// bleibt unverändert; ob dort die Sicherung liegt, prüft danach TargetSetup.MoveCheck.</summary>
-        public static BackupTarget PickPlace(BackupJob job, BackupTarget current)
-        {
-            return PickPlace(job, current, null);
-        }
-
-        /// <summary>Wie PickPlace(job, current), mit der Warteschlange für die Prüfung „Sicherung läuft?“ beim Anmelden.</summary>
-        public static BackupTarget PickPlace(BackupJob job, BackupTarget current, BackupQueue queue)
+        /// bleibt unverändert; ob dort die Sicherung liegt, prüft danach TargetSetup.MoveCheck. queue: für die Prüfung
+        /// „Sicherung läuft?“ beim Anmelden (null = nur die Sperre anderer Prozesse).</summary>
+        public static BackupTarget PickPlace(IWin32Window owner, BackupJob job, BackupTarget current, BackupQueue queue = null)
         {
             using (var w = new TargetWizard(job) { Queue = queue })
             {
@@ -43,7 +38,7 @@ namespace ToxArchiv
                 }
                 w.place = current.Path ?? "";
                 w.GoTo(Page.Kind);
-                if (w.ShowDialog(Form.ActiveForm) != DialogResult.OK || w.Result == null) return null;
+                if (w.ShowDialog(owner) != DialogResult.OK || w.Result == null) return null;
                 return new BackupTarget { Kind = w.Result.Kind, Remote = w.Result.Remote, Path = w.Result.Path };
             }
         }

@@ -105,12 +105,19 @@ namespace ToxArchiv
         /// <summary>Legt beim Speichern des Auftrags ab, was der Assistent vorbereitet hat: das neue Kennwort und je Ziel die
         /// Repository-Kennung mit ihrer Marke (ohne Marke die des Auftrags); danach sind die Felder leer. Eine Marke ohne
         /// Kennung bleibt unbeachtet. Das Kennwort nur, wenn der Auftrag jetzt ein verschlüsseltes Ziel hat (eines, das vor dem
-        /// Speichern wieder entfernt wurde, hinterlässt keine Kennwortdatei).</summary>
+        /// Speichern wieder entfernt wurde, hinterlässt keine Kennwortdatei). Hat ein verschlüsseltes Ziel schon eine gemerkte
+        /// Sicherung (TargetSetup.HasBoundEncrypted), ersetzt ein vorgemerktes Kennwort nie ein anderes oder fehlendes
+        /// abgelegtes – die vorhandene Sicherung bliebe sonst ausgesperrt: InvalidOperationException, nichts geschrieben.</summary>
         public static void ApplyPending(BackupJob job)
         {
             if (!string.IsNullOrEmpty(job.PendingPassword))
             {
-                if (job.HasEncrypted) Write(job.Id, job.PendingPassword);
+                if (job.HasEncrypted && Read(job.Id) != job.PendingPassword)
+                {
+                    if (TargetSetup.HasBoundEncrypted(job))
+                        throw new InvalidOperationException(L.T("Ein Ziel dieses Auftrags hat schon eine Sicherung mit dem bisherigen Kennwort; ein neues Kennwort wird darum nicht abgelegt. Bitte zuerst „Kennwort eingeben …“ wählen."));
+                    Write(job.Id, job.PendingPassword);
+                }
                 job.PendingPassword = null;
             }
             foreach (var t in job.Targets)

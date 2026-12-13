@@ -500,27 +500,28 @@ namespace ToxArchiv
             var a = new EncryptedActionSet();
             if (job == null || t == null || t.Mode != StoreMode.Encrypted) return a;
             a.Any = true;
-            bool lost, missing;
-            try
-            {
-                lost = JobSecret.Lost(job.Id);
-                missing = !lost && string.IsNullOrEmpty(job.PendingPassword) && JobSecret.Read(job.Id) == null;
-            }
-            catch (Exception) { lost = missing = false; }   // Lesefehler: kein Verlust; die Aktion selbst meldet ihn
+            // ein Lesen der Kennwortdatei je Aufruf (DPAPI)
+            bool noPw, bound;
+            try { noPw = string.IsNullOrEmpty(job.PendingPassword) && JobSecret.Read(job.Id) == null; }
+            catch (Exception) { noPw = false; }   // Lesefehler: kein Verlust; die Aktion selbst meldet ihn
+            try { bound = TargetSetup.HasBoundEncrypted(job); }
+            catch (Exception) { bound = false; }
             string noPassword = L.T("Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst „Kennwort eingeben …“ wählen.");
 
-            a.ShowEnter = lost || missing;
+            // auch bei lesbarem, aber falschem Kennwort (der Lauf meldet „Kennwort fehlt oder passt nicht“): EnterPassword
+            // prüft an jeder erreichbaren gemerkten Sicherung, bevor es etwas ablegt
+            a.ShowEnter = noPw || bound;
             a.Enter = a.ShowEnter;
 
-            if (a.ShowEnter) a.SheetWhy = noPassword;
+            if (noPw) a.SheetWhy = noPassword;
             a.Sheet = a.SheetWhy == null;
 
             if (dirty) a.ChangeWhy = L.T("Bitte zuerst speichern.");
-            else if (a.ShowEnter) a.ChangeWhy = noPassword;
+            else if (noPw) a.ChangeWhy = noPassword;
             else a.ChangeWhy = PasswordChange.Blocker(job, queue);
             a.Change = a.ChangeWhy == null;
 
-            if (a.ShowEnter) a.MoveWhy = noPassword;
+            if (noPw) a.MoveWhy = noPassword;
             else if (string.IsNullOrEmpty(t.PendingRepoId))
             {
                 try

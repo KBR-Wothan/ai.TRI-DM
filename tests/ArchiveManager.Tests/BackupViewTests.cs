@@ -548,6 +548,21 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void EncryptedActions_ReadableButWrongPassword_OffersEnter()
+        {
+            // der Lauf meldete „Kennwort fehlt oder passt nicht“, das abgelegte ist aber lesbar: „Kennwort eingeben“ trotzdem
+            var job = EncJob(out var t);
+            JobSecret.Write(job.Id, "lesbar, aber falsch");
+            Assert.False(BackupStatus.EncryptedActions(job, t, false, null).ShowEnter);   // noch keine Sicherung: nichts zu prüfen
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = "csam-x" });
+            var a = BackupStatus.EncryptedActions(job, t, false, null);
+            Assert.True(a.ShowEnter);
+            Assert.True(a.Enter);
+            Assert.True(a.Sheet);   // das lesbare Kennwort sperrt nichts
+            Assert.True(a.Change);
+        }
+
+        [Fact]
         public void RemoveNote_EncryptedTarget_MentionsSheet()
         {
             var job = EncJob(out var t);

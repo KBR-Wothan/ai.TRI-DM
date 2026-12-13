@@ -38,7 +38,7 @@ namespace ToxArchiv
             row.Controls.Add(head);
             btnSheet = EncButton(row, "Notfallblatt …", SheetAction, "Erzeugt ein neues Notfallblatt mit dem Kennwort und den Befehlen für alle verschlüsselten Ziele dieses Auftrags und fragt danach, ob es sicher abgelegt ist.");
             btnChangePw = EncButton(row, "Kennwort ändern …", ChangePassword, "Ändert das Kennwort an allen verschlüsselten Zielen dieses Auftrags. Danach gilt nur noch das neue; ein neues Notfallblatt ist nötig.");
-            btnEnterPw = EncButton(row, "Kennwort eingeben …", EnterPassword, "Das Kennwort ist auf diesem Rechner nicht lesbar (z. B. nach dem Umzug auf einen neuen Rechner): das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft.");
+            btnEnterPw = EncButton(row, "Kennwort eingeben …", EnterPassword, "Das Kennwort fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung (z. B. nach dem Umzug auf einen neuen Rechner): das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft.");
             btnMove = EncButton(row, "Ort ändern …", MoveTarget, "Die Sicherung wurde an einen anderen Ort verschoben (anderes Laufwerk, anderer Ordner): den neuen Ort wählen. Dort muss genau diese Sicherung liegen.");
             box.Controls.Add(row);
             lblEncWhy.AutoSize = true; lblEncWhy.MaximumSize = new Size(TextWidth, 0); lblEncWhy.Margin = new Padding(0, 0, 0, 2);
@@ -227,7 +227,7 @@ namespace ToxArchiv
                 f.AutoSize = true; f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(12) };
                 var l = new Label { AutoSize = true, MaximumSize = new Size(440, 0), Margin = new Padding(0, 0, 0, 8) };
-                l.Text = L.T("Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.");
+                l.Text = L.T("Das Kennwort dieses Auftrags fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.");
                 var box = new TextBox { Width = 360, UseSystemPasswordChar = true, Margin = new Padding(0, 0, 0, 4) };
                 var show = new CheckBox { AutoSize = true, Text = L.T("Kennwort anzeigen"), Margin = new Padding(0, 0, 0, 8) };
                 show.CheckedChanged += delegate { box.UseSystemPasswordChar = !show.Checked; };
@@ -254,8 +254,9 @@ namespace ToxArchiv
             var a = Actions(t);
             if (!a.Move) { Refuse(a.MoveWhy, "Ort ändern"); return; }
             ReadFields();
-            var place = TargetWizard.PickPlace(work, t, Queue);
+            var place = TargetWizard.PickPlace(this, work, t, Queue);
             if (place == null) return;
+            if (place.Kind == t.Kind && TargetSetup.SameTarget(t, place)) return;   // derselbe Ort: keine Änderung
             var job = work.Clone();
             var probe = job.Targets.Find(x => x.Id == t.Id);
             string err = RunWork(L.T("Ort ändern"), p => TargetSetup.MoveCheck(job, probe, place, p), out Exception ex);

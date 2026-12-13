@@ -2214,7 +2214,6 @@
 2370	Erzeugt ein neues Notfallblatt mit dem Kennwort und den Befehlen für alle verschlüsselten Ziele dieses Auftrags und fragt danach, ob es sicher abgelegt ist.
 2371	Kennwort ändern …
 2372	Ändert das Kennwort an allen verschlüsselten Zielen dieses Auftrags. Danach gilt nur noch das neue; ein neues Notfallblatt ist nötig.
-2373	Das Kennwort ist auf diesem Rechner nicht lesbar (z. B. nach dem Umzug auf einen neuen Rechner): das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft.
 2374	Ort ändern …
 2375	Die Sicherung wurde an einen anderen Ort verschoben (anderes Laufwerk, anderer Ordner): den neuen Ort wählen. Dort muss genau diese Sicherung liegen.
 2376	Notfallblatt mit dem neuen Namen erzeugen?
@@ -2226,7 +2225,6 @@
 2382	Kennwort eingeben
 2383	Abgebrochen. Gespeichert wurde nichts.
 2384	Das Kennwort passt und ist auf diesem Rechner abgelegt.
-2385	Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.
 2386	Prüfen und ablegen
 2387	Kennwort vom Notfallblatt:
 2388	Ort ändern
@@ -2240,3 +2238,6 @@
 2396	Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen.
 2397	Die Konten ließen sich gerade nicht lesen: {0}
 2398	rclone endete mit Rückgabewert {0}.
+2399	Das Kennwort fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung (z. B. nach dem Umzug auf einen neuen Rechner): das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft.
+2400	Das Kennwort dieses Auftrags fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.
+2401	Ein Ziel dieses Auftrags hat schon eine Sicherung mit dem bisherigen Kennwort; ein neues Kennwort wird darum nicht abgelegt. Bitte zuerst „Kennwort eingeben …“ wählen.

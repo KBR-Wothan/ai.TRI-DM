@@ -939,6 +939,75 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void SecretNeeded_MissingPasswordWithBoundTarget_Blocked()
+        {
+            // Kennwortdatei fehlt ganz, ein verschlüsseltes Ziel hat schon eine Sicherung: kein neues Kennwort
+            var job = new BackupJob { Name = "Ohne Datei" };
+            var t = new BackupTarget { Name = "Alt", Kind = TargetKind.Local, Path = @"E:\alt", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = ResticRepo.DefaultTag(job) });
+            Assert.Null(JobSecret.Read(job.Id));
+            Assert.False(JobSecret.Lost(job.Id));
+            Assert.Equal(SecretStep.Blocked, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Blocked, TargetSetup.SecretNeeded(job, RepoPlace.Repository));
+        }
+
+        [Fact]
+        public void SecretNeeded_MissingPasswordUnboundTarget_Create()
+        {
+            // das verschlüsselte Ziel lief noch nie (keine Bindung): ein neues Kennwort sperrt niemanden aus
+            var job = new BackupJob { Name = "Noch nie gelaufen" };
+            job.Targets.Add(new BackupTarget { Name = "Neu", Kind = TargetKind.Local, Path = @"E:\neu", Mode = StoreMode.Encrypted });
+            Assert.Equal(SecretStep.Create, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Connect, TargetSetup.SecretNeeded(job, RepoPlace.Repository));
+            AssertNothingStored();
+        }
+
+        [Fact]
+        public void ApplyPending_BoundTargetWithoutMatchingPassword_Refused()
+        {
+            var job = new BackupJob { Name = "Gebunden" };
+            var t = new BackupTarget { Name = "Alt", Kind = TargetKind.Local, Path = @"E:\alt", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = ResticRepo.DefaultTag(job) });
+            // kein Kennwort abgelegt: ein vorgemerktes ersetzt nie das der vorhandenen Sicherung
+            job.PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV";
+            Assert.Throws<InvalidOperationException>(() => JobSecret.ApplyPending(job));
+            Assert.Null(JobSecret.Read(job.Id));
+            // ein anderes lesbares ebenso nicht
+            JobSecret.Write(job.Id, "bisheriges Kennwort");
+            Assert.Throws<InvalidOperationException>(() => JobSecret.ApplyPending(job));
+            Assert.Equal("bisheriges Kennwort", JobSecret.Read(job.Id));
+            // dasselbe: nichts zu tun
+            job.PendingPassword = "bisheriges Kennwort";
+            JobSecret.ApplyPending(job);
+            Assert.Null(job.PendingPassword);
+            Assert.Equal("bisheriges Kennwort", JobSecret.Read(job.Id));
+        }
+
+        [Fact]
+        public void EnterPassword_ReadableButWrongStored_Replaced()
+        {
+            var job = BoundJob(MakeRepo("csam-aaaa1111"));
+            JobSecret.Write(job.Id, "lesbar, aber falsch");
+            Assert.NotNull(TargetSetup.EnterPassword(job, "auch falsch", new Progress()));
+            Assert.Equal("lesbar, aber falsch", JobSecret.Read(job.Id));
+            Assert.Null(TargetSetup.EnterPassword(job, RepoPw, new Progress()));
+            Assert.Equal(RepoPw, JobSecret.Read(job.Id));
+        }
+
+        [Fact]
+        public void MoveCheck_SamePlace_NoChange()
+        {
+            var job = BoundJob(MakeRepo());
+            JobSecret.Write(job.Id, RepoPw);
+            var t = job.Targets[0];
+            Assert.Null(TargetSetup.MoveCheck(job, t, new BackupTarget { Kind = TargetKind.Local, Path = t.Path + @"\" }, new Progress()));
+            Assert.True(t.SheetConfirmed);   // derselbe Ort: keine Änderung, das Notfallblatt gilt weiter
+            Assert.Equal(RepoTarget().Path, t.Path);
+        }
+
+        [Fact]
         public void EnterPassword_Right_Stored()
         {
             var job = BoundJob(MakeRepo("csam-aaaa1111"));
