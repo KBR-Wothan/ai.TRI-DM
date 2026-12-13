@@ -77,5 +77,12 @@ namespace Aitri
         IReadOnlyList<string> WhoLocks(string path);
 
         IDirWatcher Watch(string dir);
+
+        /// <summary>
+        /// Überwacht einen Ordner samt allen Unterordnern (Suchindex). <see cref="DirChange.Name"/> und <see cref="DirChange.OldName"/> sind
+        /// relativ zu <paramref name="dir"/>, mit dem Trennzeichen der Plattform zwischen den Ordnern (z. B. „Sub\a.pdf“). Überlauf oder ein Ordner,
+        /// der nicht mehr erreichbar ist: <see cref="DirChangeKind.Overflow"/>. Fehlt der Ordner: <see cref="FsException"/>.
+        /// </summary>
+        IDirWatcher WatchTree(string dir);
     }
 }

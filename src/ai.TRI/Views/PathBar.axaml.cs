@@ -502,6 +502,15 @@ namespace Aitri.Views
             if (target != null) NavigateRequested?.Invoke(target);
         }
 
+        /// <summary>Getippter Pfad, wie <see cref="Resolve"/> ihn liest: Anführungszeichen und Leerraum weg, Umgebungsvariablen ersetzt, "D:x" = "D:\x".</summary>
+        static string Clean(string text) => FsPath.AnchorDrive(Environment.ExpandEnvironmentVariables(text.Trim().Trim('"').Trim()));
+
+        /// <summary>
+        /// Ist der getippte Pfad vollständig (Laufwerk mit Trennzeichen oder UNC, gelesen wie in <see cref="Resolve"/>)? Dann braucht er keinen
+        /// aktuellen Ordner; "Daten", "..\Daten" und "\Daten" brauchen einen.
+        /// </summary>
+        internal static bool IsAbsolute(string text) => FsPath.IsFullyQualified(Clean(text));
+
         /// <summary>
         /// Getippter Pfad → vollständiger Ordner: Anführungszeichen und Leerraum weg, Umgebungsvariablen (%USERPROFILE%) ersetzt,
         /// relativ zum aktuellen Ordner, "." und ".." aufgelöst. "D:backup" heißt "D:\backup", "D:" heißt "D:\" (<see cref="FsPath.AnchorDrive"/>),
@@ -509,7 +518,7 @@ namespace Aitri.Views
         /// </summary>
         internal static string? Resolve(string text, string current)
         {
-            string t = FsPath.AnchorDrive(Environment.ExpandEnvironmentVariables(text.Trim().Trim('"').Trim()));
+            string t = Clean(text);
             if (t.Length == 0) return null;
             string typedRoot = FsPath.Root(t);
             if (typedRoot.Length == 0) t = FsPath.Combine(current, t);

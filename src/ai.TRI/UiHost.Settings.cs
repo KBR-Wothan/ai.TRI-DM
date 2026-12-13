@@ -15,10 +15,22 @@ namespace Aitri
     /// </summary>
     public sealed partial class UiHost : IKeyMapHost
     {
-        /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs).</summary>
-        public async Task ShowSettingsAsync()
-            => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync));
+        /// <summary>
+        /// Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs),
+        /// die der Suche über <see cref="ISearchSettingsHost"/> (UiHost.Search.cs). Mit <paramref name="group"/> an dieser Gruppe (F19).
+        /// </summary>
+        public async Task ShowSettingsAsync(string? group = null)
+        {
+            bool search = _rt.Services.Search != null;
+            // die Gruppe „Suche“ ist eine eigene Überlagerung (eigene Zugriffstasten)
+            if (search && group == SearchCommands.SettingsGroup)
+            {
+                await _window.ShowOverlayAsync(new SearchSettingsWindow(this));
+                return;
+            }
+            await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
+                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group));
+        }
 
         /// <summary>Führt einen Befehl über den Router (und damit den CommandRunner) aus – für die Knöpfe der Einstellungen; wartet nicht auf sein Ende.</summary>
         Task RunCommandAsync(string id)
@@ -139,14 +151,22 @@ namespace Aitri
         /// <summary>Tastenbelegung (Befehl app.keymap).</summary>
         public async Task ShowKeyMapAsync() => await _window.ShowOverlayAsync(new KeyMapWindow(_rt.Commands.All, this));
 
-        /// <summary>Spaltenauswahl (Befehl view.columns): wirkt sofort in beiden Panels.</summary>
+        /// <summary>
+        /// Spaltenauswahl (Befehl view.columns): wirkt sofort in beiden Panels. Zeigt der aktive Tab eine Liste, gilt sie den Spalten der
+        /// Listen-Tabs (mit „Ordner“ und „Fundstelle“), sonst denen der Ordner-Tabs.
+        /// </summary>
         public async Task ShowColumnsAsync()
-            => await _window.ShowOverlayAsync(new ColumnsDialog(_rt.Services.Settings.Columns, columns =>
+        {
+            AppSettings s = _rt.Services.Settings;
+            bool list = _rt.Ws.Active.Active.IsList;
+            await _window.ShowOverlayAsync(new ColumnsDialog(list ? s.ListColumns : s.Columns, columns =>
             {
-                _rt.Services.Settings.Columns = columns.ToList();
+                if (list) s.ListColumns = columns.ToList();
+                else s.Columns = columns.ToList();
                 _window.ApplyListSettings();
                 _ = SaveSettingsAsync();
-            }));
+            }, list));
+        }
 
         // ---- Tastenbelegung ----
 
@@ -223,6 +243,7 @@ namespace Aitri
                 SettingsStore.KeysFile => "Die Tastenbelegung konnte nicht gespeichert werden: {0}",
                 KiSettings.FileName => "Die KI-Einstellungen konnten nicht gespeichert werden: {0} – was einschränkt (Funktion aus, jedes Mal fragen, Limit, Anbieter entfernt), gilt trotzdem; alles andere erst nach dem Speichern.",
                 NamingStore.FileName => "Die Benennung (Vorlage, Hinweise, Absenderliste) konnte nicht gespeichert werden: {0}",
+                SettingsStore.SearchesFile => "Die zuletzt benutzten Suchen konnten nicht gespeichert werden: {0}",
                 _ => "Die Einstellungen konnten nicht gespeichert werden: {0}",
             };
             Notify(L.F(message, error.Message), error: true);

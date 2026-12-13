@@ -136,5 +136,7 @@ namespace Aitri.Platform.Windows
         public IReadOnlyList<string> WhoLocks(string path) => WinLocks.WhoLocks(path);
 
         public IDirWatcher Watch(string dir) => new WinDirWatcher(dir);
+
+        public IDirWatcher WatchTree(string dir) => new WinDirWatcher(dir, recursive: true);
     }
 }

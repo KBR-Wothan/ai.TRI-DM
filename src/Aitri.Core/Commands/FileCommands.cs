@@ -20,21 +20,23 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
-            Add(r, "file.copy", "Kopieren", FilesCat, CanQueueSelection, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection,
-                keywords: "duplizieren kopie");
-            Add(r, "file.move", "Verschieben", FilesCat, CanQueueSelection, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection,
-                keywords: "ausschneiden bewegen");
+            // Kopieren und Verschieben brauchen einen Ordner im anderen Panel: zeigt es eine Liste, nennt der Grund das (vor „nichts gewählt“)
+            Add(r, "file.copy", "Kopieren", FilesCat, CanTransfer, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection,
+                keywords: "duplizieren kopie", whyNot: CommandSelection.NoTargetReason);
+            Add(r, "file.move", "Verschieben", FilesCat, CanTransfer, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection,
+                keywords: "ausschneiden bewegen", whyNot: CommandSelection.NoTargetReason);
             Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true,
                 nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb");
             Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true,
                 nothingSelected: NoSelection, keywords: "löschen entfernen endgültig vernichten", dangerous: true);
-            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, Always, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true,
-                keywords: "ordner anlegen erstellen verzeichnis");
-            Add(r, "file.newFile", "Neue Datei", FilesCat, Always, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
-                keywords: "datei anlegen erstellen");
+            // in einer Liste (Suchergebnis, flache Ansicht) gibt es keinen Ordner, in dem etwas entstehen könnte
+            Add(r, "file.mkdir", "Neuer Ordner", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true,
+                keywords: "ordner anlegen erstellen verzeichnis", whyNot: CommandSelection.NoFolderReason);
+            Add(r, "file.newFile", "Neue Datei", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
+                keywords: "datei anlegen erstellen", whyNot: CommandSelection.NoFolderReason);
             // Umbenennen und Öffnen nehmen nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren (CommandRegistry.NoEntry)
-            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => View(c).Current is { IsParent: false },
-                c => c.Ui.BeginInlineRenameAsync(), _ => CommandRegistry.NoEntry("Umbenennen"));
+            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => CommandSelection.CurrentPath(c) != null,
+                c => c.Ui.BeginInlineRenameAsync(CommandSelection.CurrentPath(c)!), _ => CommandRegistry.NoEntry("Umbenennen"));
             Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
             r.Add(new CommandDef("file.openDefault", "Mit Standardprogramm öffnen", FilesCat), c => CurrentFile(c) != null, OpenDefaultAsync,
                 c => NoEntry(c) ? CommandRegistry.NoEntry("Mit Standardprogramm öffnen") : null);
@@ -69,19 +71,48 @@ namespace Aitri
 
         /// <summary>
         /// Markierte (sonst der Eintrag unter dem Cursor) in den Ordner des inaktiven Panels: Dialog mit Vorschlag, prüfen, dann als Auftrag
-        /// hinten in die Warteschlange oder – wenn im Dialog gewählt – sofort parallel.
+        /// hinten in die Warteschlange oder – wenn im Dialog gewählt – sofort parallel. Aus einem Listen-Tab (Konzept 5.1) bringt der Vorschlag
+        /// je Quelle ihren Ordner relativ zum Ausgangsordner der Liste mit (<see cref="CopyRequest.TargetSubdirs"/>, ohne einen: direkt ins
+        /// Ziel) und <see cref="CopyRequest.FromList"/>: der Dialog zeigt den Schalter „Ordnerstruktur beibehalten“ und gibt die Unterordner
+        /// nur zurück, wenn er an ist – sonst flach, alles direkt in den Zielordner. Ebenso den Ausgangsordner der Liste
+        /// (<see cref="CopyRequest.ListBaseDir"/>: Herkunft und Bezug relativer Ziele im Dialog).
+        /// <para>
+        /// Aus einer Liste fällt weg, was schon in seinem Zielordner liegt (<see cref="OpChecks.AlreadyInTarget"/>, S4-R14): Verschieben hätte
+        /// nichts zu tun, Kopieren legte nur „Name (2)“ an. Die übrigen laufen wie gewohnt, eine Meldung nennt die Zahl der ausgelassenen.
+        /// Liegen alle schon dort, kommt kein Auftrag, sondern „Quelle und Ziel sind derselbe Ordner“ mit dem (ersten) Eintrag. Aus einem
+        /// Ordner-Tab bleibt alles wie bisher (Kopie in den eigenen Ordner: „Name (2)“).
+        /// </para>
         /// </summary>
         static async Task TransferAsync(CommandContext c, bool move)
         {
             JobQueue? queue = c.Services.Queue;
-            List<string> sources = SelectedPaths(c);
+            PanelTab tab = Tab(c);
+            IReadOnlyList<FileItem> items = CommandSelection.Items(c);
+            var sources = items.Select(tab.PathOf).ToList();   // in einer Liste jeder mit seinem eigenen Ordner
             if (queue == null || sources.Count == 0) return;
             if (!await ConfirmPartialAsync(c)) return;
+            List<string>? subdirs = tab.IsList ? items.Select(i => i.RelDir ?? "").ToList() : null;
             // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
-            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false);
+            var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false,
+                TargetSubdirs: subdirs, FromList: tab.IsList) { ListBaseDir = tab.List?.BaseDir };
             CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
             if (req == null) return;
-            string? invalid = OpChecks.Validate(req.Sources, req.TargetDir, c.Platform.Fs.NameComparer, req.Move);
+            int skipped = 0;
+            if (req.FromList && OpChecks.AlreadyInTarget(req, c.Platform.Fs.NameComparer) is { Count: > 0 } inPlace)
+            {
+                if (inPlace.Count == req.Sources.Count)
+                {
+                    // nichts zu tun: welcher Eintrag (bei gleichen Namen in der Liste mit seinem Ordner)
+                    string first = ShownName(tab, items, req.Sources[0], c.Platform.Fs.NameComparer);
+                    c.Ui.Notify(inPlace.Count == 1
+                        ? L.F("Quelle und Ziel sind derselbe Ordner: {0}", first)
+                        : L.F("Quelle und Ziel sind derselbe Ordner: {0} und {1} weitere", first, inPlace.Count - 1), error: true);
+                    return;
+                }
+                req = req.Without(inPlace);
+                skipped = inPlace.Count;
+            }
+            string? invalid = OpChecks.Validate(req, c.Platform.Fs);
             if (invalid != null)
             {
                 c.Ui.Notify(invalid, error: true);
@@ -90,6 +121,19 @@ namespace Aitri
             Job job = req.Move ? new MoveJob(c.Platform, req, c.Services.Undo) : new CopyJob(c.Platform, req, c.Services.Undo);
             if (req.StartNow) queue.StartNow(job);
             else queue.Enqueue(job);
+            if (skipped > 0)
+                c.Ui.Notify(skipped == 1
+                    ? L.T("1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen.")
+                    : L.F("{0} Einträge lagen schon in ihrem Zielordner und wurden ausgelassen.", skipped));
+        }
+
+        /// <summary>Wie die Rückfragen einen Eintrag nennen (<see cref="CommandSelection.DisplayNames"/>); ist der Pfad nicht unter den Einträgen, sein Name.</summary>
+        static string ShownName(PanelTab tab, IReadOnlyList<FileItem> items, string path, StringComparer cmp)
+        {
+            IReadOnlyList<string> shown = CommandSelection.DisplayNames(tab, items);
+            for (int i = 0; i < items.Count; i++)
+                if (cmp.Equals(FsPath.Normalize(tab.PathOf(items[i])), FsPath.Normalize(path))) return shown[i];
+            return FsPath.Name(path);
         }
 
         /// <summary>
@@ -100,8 +144,9 @@ namespace Aitri
         static Task<bool> ConfirmPartialAsync(CommandContext c)
         {
             if (!Tab(c).Partial) return Task.FromResult(true);
-            return c.Ui.ConfirmAsync(
-                L.T("Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?"),
+            return c.Ui.ConfirmAsync(Tab(c).IsList
+                    ? L.T("Die Liste ist unvollständig – nicht alle Einträge wurden eingelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?")
+                    : L.T("Die Liste ist unvollständig – nicht alle Einträge dieses Ordners wurden gelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?"),
                 L.T("_Trotzdem"), L.T("Abbrechen"), yesIsDefault: false);
         }
 
@@ -117,14 +162,19 @@ namespace Aitri
             JobQueue? queue = c.Services.Queue;
             IReadOnlyList<FileItem> items = CommandSelection.Items(c);
             if (queue == null || items.Count == 0) return;
-            string dir = Tab(c).Path;
-            var paths = items.Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
+            PanelTab tab = Tab(c);
+            var paths = items.Select(tab.PathOf).ToList();   // in einer Liste jeder mit seinem eigenen Ordner
+            // die Namen in der Rückfrage: bei gleichen Namen aus verschiedenen Ordnern mit dem Ordner (welche „Rechnung.pdf“?)
+            IReadOnlyList<string> shown = CommandSelection.DisplayNames(tab, items);
+            var shownOf = new Dictionary<string, string>(c.Platform.Fs.NameComparer);
+            for (int i = 0; i < paths.Count; i++) shownOf.TryAdd(paths[i], shown[i]);
+            DeleteSummary Named(DeleteSummary s, IReadOnlyList<string> of) => s with { Names = of.Select(p => shownOf[p]).ToList() };
             if (!await ConfirmPartialAsync(c)) return;
             IPlatform platform = c.Platform;
             if (permanent)
             {
                 DeleteSummary all = await Task.Run(() => DeleteJob.Measure(platform.Fs, paths, CancellationToken.None));
-                if (!await c.Ui.ConfirmDeleteAsync(all, permanent: true, noRecycle: false)) return;
+                if (!await c.Ui.ConfirmDeleteAsync(Named(all, paths), permanent: true, noRecycle: false)) return;
                 queue.Enqueue(new DeleteJob(platform, paths, permanent: true, c.Services.Undo));
                 return;
             }
@@ -135,17 +185,20 @@ namespace Aitri
             {
                 // ohne Papierkorb würde endgültig gelöscht: das nur nach ausdrücklicher Bestätigung
                 DeleteSummary s = await Task.Run(() => DeleteJob.Measure(platform.Fs, noBin, CancellationToken.None));
-                if (!await c.Ui.ConfirmDeleteAsync(s, permanent: false, noRecycle: true)) return;
+                if (!await c.Ui.ConfirmDeleteAsync(Named(s, noBin), permanent: false, noRecycle: true)) return;
             }
-            else if (c.Services.Settings.ConfirmRecycle && !await c.Ui.ConfirmDeleteAsync(Shallow(items), permanent: false, noRecycle: false)) return;
+            else if (c.Services.Settings.ConfirmRecycle && !await c.Ui.ConfirmDeleteAsync(Shallow(items, shown), permanent: false, noRecycle: false)) return;
             if (bin.Count > 0) queue.Enqueue(new DeleteJob(platform, bin, permanent: false, c.Services.Undo));
             if (noBin.Count > 0) queue.Enqueue(new DeleteJob(platform, noBin, permanent: true, c.Services.Undo));
         }
 
-        /// <summary>Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt.</summary>
-        static DeleteSummary Shallow(IReadOnlyList<FileItem> items)
+        /// <summary>
+        /// Zusammenfassung nur der gewählten Einträge (aus der Ansicht, ohne Dateisystem): Ordner werden nicht durchgezählt; die Namen wie
+        /// angezeigt (<see cref="CommandSelection.DisplayNames"/>).
+        /// </summary>
+        static DeleteSummary Shallow(IReadOnlyList<FileItem> items, IReadOnlyList<string> names)
             => new(items.Count(i => !i.Entry.IsDir), items.Count(i => i.Entry.IsDir), items.Where(i => !i.Entry.IsDir).Sum(i => i.Entry.Size),
-                items.Select(i => i.Entry.Name).ToList());
+                names.ToList());
 
         // ---- Anlegen ----
 
@@ -170,7 +223,7 @@ namespace Aitri
             }
             if (undoFailed != null) c.Ui.Notify(undoFailed, error: true);
             // die Ordnerüberwachung brächte den Eintrag eventuell erst etwas später: neu laden, dann auswählen
-            if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
+            if (tab.IsList || !fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
             await tab.RefreshAsync();
             tab.View.TrySelect(name);
         }
@@ -191,8 +244,9 @@ namespace Aitri
                 c.Ui.Notify(L.T("Nichts zum Umbenennen – erst Einträge markieren."));
                 return;
             }
-            string dir = Tab(c).Path;
-            var renameItems = items.Select(i => new RenameItem(FsPath.Combine(dir, i.Entry.Name), i.Entry)).ToList();
+            PanelTab tab = Tab(c);
+            // voller Pfad je Eintrag: in einer Liste kann jeder in einem anderen Ordner liegen (die Vorschau prüft je Ordner)
+            var renameItems = items.Select(i => new RenameItem(tab.PathOf(i), i.Entry)).ToList();
             IReadOnlyList<RenameRow>? rows = await c.Ui.AskMultiRenameAsync(renameItems);
             if (rows == null) return;
             RenameJob job;
@@ -235,7 +289,7 @@ namespace Aitri
 
         /// <summary>Vollständiger Pfad der Datei unter dem Cursor; null bei Ordner, "..", leerer Liste.</summary>
         static string? CurrentFile(CommandContext c)
-            => View(c).Current is { IsParent: false } cur && !cur.Entry.IsDir ? FsPath.Combine(Tab(c).Path, cur.Entry.Name) : null;
+            => View(c).Current is { IsParent: false, Entry.IsDir: false } ? CommandSelection.CurrentPath(c) : null;
 
         // ---- Hilfen ----
 
@@ -243,19 +297,28 @@ namespace Aitri
         /// Für Auswahlbefehle: true = nicht verfügbar, weil nichts gewählt ist; dann nennt der Grund das
         /// (<see cref="CommandRegistry.NothingSelected"/>), sonst gilt der Vorgabetext.
         /// </param>
+        /// <param name="whyNot">Eigener Grund (übersetzt; null = keiner); er kommt vor dem Grund „nichts gewählt“.</param>
         static void Add(CommandRegistry r, string id, string name, string category, Func<CommandContext, bool> canExecute,
             Func<CommandContext, Task> execute, bool modifies = false, bool inPalette = true, Func<CommandContext, bool>? nothingSelected = null,
-            string keywords = "", bool dangerous = false)
+            string keywords = "", bool dangerous = false, Func<CommandContext, string?>? whyNot = null)
         {
             var def = new CommandDef(id, name, category, ModifiesFiles: modifies, InPalette: inPalette, Keywords: keywords, Dangerous: dangerous);
-            if (nothingSelected == null) r.Add(def, canExecute, execute);
-            else r.Add(def, canExecute, execute, c => nothingSelected(c) ? CommandRegistry.NothingSelected(name, c.Services.Keys) : null);
+            if (nothingSelected == null && whyNot == null) r.Add(def, canExecute, execute);
+            else
+                r.Add(def, canExecute, execute, c => whyNot?.Invoke(c)
+                    ?? (nothingSelected != null && nothingSelected(c) ? CommandRegistry.NothingSelected(name, c.Services.Keys) : null));
         }
 
         static bool Always(CommandContext c) => true;
 
+        /// <summary>Der aktive Tab zeigt einen Ordner (keine Liste): Neues kann darin entstehen.</summary>
+        static bool HasFolder(CommandContext c) => !Tab(c).IsList;
+
         /// <summary>Es gibt eine Warteschlange und etwas zu tun (<see cref="CommandSelection"/>: Markierte oder die Cursorzeile, nicht "..").</summary>
         static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && CommandSelection.Items(c).Count > 0;
+
+        /// <summary>Wie <see cref="CanQueueSelection"/>, und das andere Panel zeigt einen Ordner als Ziel (<see cref="CommandSelection.NoTargetReason"/>).</summary>
+        static bool CanTransfer(CommandContext c) => CanQueueSelection(c) && CommandSelection.NoTargetReason(c) == null;
 
         /// <summary>Nichts gewählt (<see cref="CommandSelection"/>): weder Markierte noch ein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
         static bool NoSelection(CommandContext c) => CommandSelection.Items(c).Count == 0;
@@ -265,12 +328,6 @@ namespace Aitri
 
         static bool AnyJob(CommandContext c, Func<Job, bool> match)
             => c.Services.Queue is { } q && q.Jobs.Any(j => !j.IsFinished && match(j));
-
-        static List<string> SelectedPaths(CommandContext c)
-        {
-            string dir = Tab(c).Path;
-            return CommandSelection.Items(c).Select(i => FsPath.Combine(dir, i.Entry.Name)).ToList();
-        }
 
         static Task Sync(Action a)
         {

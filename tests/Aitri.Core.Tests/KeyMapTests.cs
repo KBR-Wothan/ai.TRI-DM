@@ -20,6 +20,8 @@ namespace Aitri.Core.Tests
             UndoCommands.Register(r);
             ViewCommands.Register(r);
             InboxCommands.Register(r);
+            SearchCommands.Register(r);
+            CompareCommands.Register(r);
             return r;
         }
 
@@ -134,6 +136,7 @@ namespace Aitri.Core.Tests
                 ["nav.openInRight"] = "Ctrl+Right",
                 ["nav.editPath"] = "Ctrl+L",
                 ["nav.copyPath"] = "Ctrl+Shift+C",
+                ["nav.gotoFolder"] = "Shift+Enter",
                 ["nav.recentFolders"] = "",
                 ["panel.switch"] = "Tab",
                 ["panel.swap"] = "Ctrl+U",
@@ -146,6 +149,9 @@ namespace Aitri.Core.Tests
                 ["view.sortExt"] = "Ctrl+F4",
                 ["view.sortDate"] = "Ctrl+F5",
                 ["view.sortSize"] = "Ctrl+F6",
+                ["view.sortCreated"] = "Ctrl+F7",
+                ["view.sortFolder"] = "Ctrl+F8",
+                ["view.flat"] = "Ctrl+B",
                 ["view.columns"] = "",
                 ["sel.toggle"] = "Insert, Space",
                 ["sel.pattern"] = "Add",
@@ -190,6 +196,17 @@ namespace Aitri.Core.Tests
                 ["inbox.runNow"] = "",
                 ["inbox.newJob"] = "",
                 ["inbox.editJob"] = "",
+                // Suchindex: nur über die Palette (Anhalten auch per Klick in der Statuszeile)
+                ["index.update"] = "",
+                ["index.pause"] = "",
+                // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
+                ["search.open"] = "Alt+F7",
+                ["search.gaps"] = "",
+                ["search.recognize"] = "",
+                ["search.recognizeAgain"] = "",
+                ["search.locations"] = "",
+                // Ordnervergleich: Umschalt+F2 (Mac Cmd+Umschalt+K)
+                ["compare.folders"] = "Shift+F2",
                 ["tasks.open"] = "",
                 ["overview.open"] = "",
                 ["bestand.open"] = "",

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -26,6 +27,8 @@ namespace Aitri
         static readonly TimeSpan ExitSaveWait = TimeSpan.FromSeconds(5);
 
         readonly IReadOnlyList<string> _startNotices;
+        // beim Anlegen (UI-Thread) festgehalten: eigene Pfadänderungen kommen aus dem Hintergrund (fertige Aufträge)
+        readonly Avalonia.Threading.Dispatcher _ui = Avalonia.Threading.Dispatcher.UIThread;
         bool _completed;
         bool _visitsLoaded;     // erst dann darf visits.json geschrieben werden (sonst ginge der gespeicherte Verlauf verloren)
 
@@ -43,6 +46,17 @@ namespace Aitri
             _startNotices = startNotices;
             JobPrompt = jobPrompt;
             KiTest = kiTest;
+            // Listen-Tabs führen nach, was ai.TRI selbst verschiebt, umbenennt oder löscht: jeder fertige Auftrag meldet seine Pfadänderungen
+            // genau einmal (OwnChanges.ReportFinished), angewandt wird auf dem UI-Thread
+            if (services.Queue is { } queue) queue.Changed += services.Changes.ReportFinished;
+            services.Changes.Changed += OnOwnChanges;
+        }
+
+        /// <summary>Eigene Pfadänderungen (von jedem Thread): an die Listen-Tabs, auf dem UI-Thread.</summary>
+        void OnOwnChanges(IReadOnlyList<PathChange> changes)
+        {
+            if (_ui.CheckAccess()) Ws.ApplyPathChanges(changes);
+            else _ui.Post(() => Ws.ApplyPathChanges(changes), Avalonia.Threading.DispatcherPriority.Background);
         }
 
         public Workspace Ws { get; }
@@ -108,10 +122,9 @@ namespace Aitri
             s.Width = p.Width;
             s.Height = p.Height;
             s.Maximized = p.Maximized;
-            s.LeftTabs = Tabs(Ws.Left);
-            s.RightTabs = Tabs(Ws.Right);
-            s.LeftActive = Ws.Left.ActiveIndex;
-            s.RightActive = Ws.Right.ActiveIndex;
+            // nur Ordner-Tabs (Listen werden nicht wiederhergestellt); der aktive zeigt auf den passenden gespeicherten
+            s.LeftTabs = TabState.FromSide(Ws.Left, out s.LeftActive);
+            s.RightTabs = TabState.FromSide(Ws.Right, out s.RightActive);
             s.ActiveSide = Ws.ActiveSide;
         }
 
@@ -135,13 +148,90 @@ namespace Aitri
             Saver.SaveNow(files, ExitSaveWait);
         }
 
-        static List<TabState> Tabs(PanelSide side)
-            => side.Tabs.Select(t => new TabState { Path = t.Path, Sort = t.View.Sort, Descending = t.View.Descending }).ToList();
+        /// <summary>
+        /// Der Suchindex dieses Fensters (Konzept 5.2; null ohne Speichern, z. B. im Selbsttest); dieselbe Instanz steht als
+        /// <see cref="AppServices.IndexControl"/> in den Diensten.
+        /// </summary>
+        internal SearchHost? Search { get; init; }
 
-        /// <summary>Beendet Laden und Ordnerüberwachung aller Tabs.</summary>
+        /// <summary>Hinweise des Suchindex (beschädigt und neu aufgebaut, nicht lesbar …): gesammelt, bis das Fenster sie zeigt.</summary>
+        internal NoticeRelay IndexNotices { get; init; } = new();
+
+        /// <summary>So lange wartet das Beenden höchstens darauf, dass der Suchindex geschlossen und seine Leseprozesse beendet sind.</summary>
+        static readonly TimeSpan IndexStopWait = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// Beendet Laden und Ordnerüberwachung aller Tabs, dann den Suchindex (Indexer, Datenbank, Schreibsperre – ein anderes Fenster übernimmt)
+        /// und die Leseprozesse; das Schließen läuft im Hintergrund, gewartet wird höchstens <see cref="IndexStopWait"/>. Zuletzt die Plattform
+        /// (M7: der Thread der Everything-Anbindung), wenn sie sich beenden lässt.
+        /// </summary>
         public void Dispose()
         {
+            if (Services.Queue is { } queue) queue.Changed -= Services.Changes.ReportFinished;
+            Services.Changes.Changed -= OnOwnChanges;
             foreach (var t in Ws.Left.Tabs.Concat(Ws.Right.Tabs)) t.Dispose();
+            StopSearch();
+            (Platform as IDisposable)?.Dispose();
+        }
+
+        void StopSearch()
+        {
+            SearchHost? search = Search;
+            ReaderPool? readers = Services.Readers;
+            if (search == null && readers == null) return;
+            Task stop = Task.Run(async () =>
+            {
+                if (search != null) await search.DisposeAsync().ConfigureAwait(false);
+                if (readers != null) await readers.DisposeAsync().ConfigureAwait(false);
+            });
+            try
+            {
+                if (!stop.Wait(IndexStopWait)) Trace.TraceWarning(@"AppRuntime: Suchindex beim Beenden nicht rechtzeitig geschlossen");
+            }
+            catch (AggregateException e)
+            {
+                Trace.TraceError(@"AppRuntime: Schließen des Suchindex warf " + e.GetBaseException());
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hinweise aus dem Hintergrund (Suchindex), die entstehen können, bevor die Oberfläche sie zeigt: gesammelt, bis ein Empfänger angemeldet
+    /// ist (<see cref="Attach"/>), danach gleich weitergegeben. Aus jedem Thread.
+    /// </summary>
+    internal sealed class NoticeRelay
+    {
+        readonly object _lock = new();
+        List<string>? _pending = [];
+        Action<string>? _target;
+
+        public void Post(string text)
+        {
+            Action<string>? target;
+            lock (_lock)
+            {
+                target = _target;
+                if (target == null)
+                {
+                    _pending?.Add(text);
+                    return;
+                }
+            }
+            target(text);
+        }
+
+        /// <summary>Ab jetzt an <paramref name="target"/>; was schon gesammelt ist, zuerst.</summary>
+        public void Attach(Action<string> target)
+        {
+            ArgumentNullException.ThrowIfNull(target);
+            List<string> pending;
+            lock (_lock)
+            {
+                _target = target;
+                pending = _pending ?? [];
+                _pending = null;
+            }
+            foreach (string text in pending) target(text);
         }
     }
 }

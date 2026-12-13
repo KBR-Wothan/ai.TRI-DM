@@ -102,7 +102,12 @@ namespace Aitri
             return new DeleteSummary(files, folders, bytes, paths.Select(FsPath.Name).ToList());
         }
 
-        protected internal override Task RunAsync(JobContext ctx)
+        IReadOnlyList<PathChange> _changes = [];
+
+        /// <summary>Nach dem Lauf (auch nach Abbruch): je gewählter Pfad, den es danach nicht mehr gibt, „entfernt“.</summary>
+        public override IReadOnlyList<PathChange> PathChanges => Volatile.Read(ref _changes);
+
+        protected internal override async Task RunAsync(JobContext ctx)
         {
             foreach (string p in Paths)
             {
@@ -114,7 +119,16 @@ namespace Aitri
                 throw new JobAbortedException();
             }
             var errors = new JobErrors(this, ctx, _platform.Shell);
-            return Permanent ? new Eraser(_platform.Fs, ctx, errors).RunAsync(Paths) : RecycleAsync(ctx, errors);
+            try
+            {
+                if (Permanent) await new Eraser(_platform.Fs, ctx, errors).RunAsync(Paths).ConfigureAwait(false);
+                else await RecycleAsync(ctx, errors).ConfigureAwait(false);
+            }
+            finally
+            {
+                // nicht lesbar zählt nicht als entfernt (Seen liefert dann null)
+                Volatile.Write(ref _changes, Paths.Where(p => Seen(p) == false).Select(p => new PathChange(p, null)).ToList());
+            }
         }
 
         // ---------- Papierkorb ----------

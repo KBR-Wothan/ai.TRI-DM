@@ -18,7 +18,9 @@ namespace Aitri
     /// Alt (Verknüpfung, kommt mit Stand 5) gilt bis dahin als Kopieren. Ohne Dialog direkt in die Warteschlange, mit den Kopiervorgaben
     /// der Einstellungen. Nie in denselben Ordner und nie in sich selbst (<see cref="OpChecks.Validate"/>) – das wird gemeldet.</item>
     /// <item>Ziehen aus einer Liste: die markierten Einträge (bzw. der gezogene) – für die Panels als Pfadliste, für andere Programme als
-    /// Dateien. Die Datei-Objekte holt <see cref="ResolveFilesAsync"/> nicht auf dem UI-Thread (sie prüfen, ob es den Pfad gibt).</item>
+    /// Dateien; aus einem Listen-Tab jeder mit seinem eigenen Ordner. Die Datei-Objekte holt <see cref="ResolveFilesAsync"/> nicht auf dem
+    /// UI-Thread (sie prüfen, ob es den Pfad gibt).</item>
+    /// <item>Ein Listen-Tab (Suchergebnis, flache Ansicht) ist kein Ziel: Ablegen wird abgelehnt (mit Meldung).</item>
     /// </list>
     /// </summary>
     public sealed class DragDropHandler
@@ -40,7 +42,7 @@ namespace Aitri
         public void Attach(FilePanel panel, Side side)
         {
             DragDrop.SetAllowDrop(panel, true);
-            panel.AddHandler(DragDrop.DragOverEvent, (_, e) => OnDragOver(e));
+            panel.AddHandler(DragDrop.DragOverEvent, (_, e) => OnDragOver(side, e));
             panel.AddHandler(DragDrop.DropEvent, (_, e) => OnDrop(panel, side, e));
             panel.DragRequested += (press, items) => _ = StartDragAsync(panel, side, press, items);
         }
@@ -86,9 +88,12 @@ namespace Aitri
 
         static bool IsMove(KeyModifiers m) => (m & KeyModifiers.Shift) != 0;
 
-        void OnDragOver(DragEventArgs e)
+        PanelTab TabOf(Side side) => (side == Side.Left ? _rt.Ws.Left : _rt.Ws.Right).Active;
+
+        void OnDragOver(Side side, DragEventArgs e)
         {
-            if (!CanAccept(e.DataTransfer) || _rt.Services.Queue == null) e.DragEffects = DragDropEffects.None;
+            // eine Liste hat keinen Ordner, in den etwas käme
+            if (!CanAccept(e.DataTransfer) || _rt.Services.Queue == null || TabOf(side).IsList) e.DragEffects = DragDropEffects.None;
             else e.DragEffects &= IsMove(e.KeyModifiers) ? DragDropEffects.Move : DragDropEffects.Copy;
             e.Handled = true;
         }
@@ -97,6 +102,12 @@ namespace Aitri
         {
             e.Handled = true;
             if (!CanAccept(e.DataTransfer)) return;
+            if (TabOf(side).IsList)
+            {
+                _ui.Notify(L.T("Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen."), error: true);
+                e.DragEffects = DragDropEffects.None;
+                return;
+            }
             // Dateien anderer Programme: Avalonia liefert sie erst nach einer Prüfung je Pfad (wenige, vom Nutzer gezogene Einträge)
             IReadOnlyList<string> paths = ReadPaths(e.DataTransfer);
             if (paths.Count == 0) return;
@@ -108,10 +119,10 @@ namespace Aitri
         /// <summary>Ordner unter dem Mauszeiger (eine Ordnerzeile der Liste), sonst der Ordner des Panels.</summary>
         string TargetOf(FilePanel panel, Side side, DragEventArgs e)
         {
-            string dir = (side == Side.Left ? _rt.Ws.Left : _rt.Ws.Right).Active.Path;
+            PanelTab tab = TabOf(side);
             FileListControl list = panel.FileList;
-            if (list.ItemAt(e.GetPosition(list)) is { IsParent: false, Entry.IsDir: true } folder) return FsPath.Combine(dir, folder.Entry.Name);
-            return dir;
+            if (list.ItemAt(e.GetPosition(list)) is { IsParent: false, Entry.IsDir: true } folder) return tab.PathOf(folder);
+            return tab.Path;
         }
 
         /// <summary>Prüft und reiht ein; false (mit Meldung), wenn es nicht geht.</summary>
@@ -142,8 +153,8 @@ namespace Aitri
             _dragging = true;
             try
             {
-                string dir = (side == Side.Left ? _rt.Ws.Left : _rt.Ws.Right).Active.Path;
-                var entries = items.Select(i => (FsPath.Combine(dir, i.Entry.Name), i.Entry.IsDir)).ToList();
+                PanelTab tab = TabOf(side);
+                var entries = items.Select(i => (tab.PathOf(i), i.Entry.IsDir)).ToList();   // in einer Liste: Ordner des Eintrags
                 IReadOnlyList<IStorageItem> files = TopLevel.GetTopLevel(panel)?.StorageProvider is { } sp
                     ? await ResolveFilesAsync(sp, entries)
                     : Array.Empty<IStorageItem>();

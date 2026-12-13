@@ -29,9 +29,10 @@ namespace Aitri.Tests
         /// <summary>Abbrechen-/Nein-Knopf (an <see cref="Button.IsCancel"/> erkannt, nicht am Namen): bleibt als Standardknopf neutral.</summary>
         static bool IsCancelRole(Button b) => b.IsCancel;
 
-        static CopyDialog Copy(bool move)
+        static CopyDialog Copy(bool move, bool fromList = false)
         {
-            var proposal = new CopyRequest(new List<string> { Path.Combine(Path.GetTempPath(), "x", "eins.txt") }, Path.GetTempPath(), new CopyDefaults(), Move: move, StartNow: false);
+            var proposal = new CopyRequest(new List<string> { Path.Combine(Path.GetTempPath(), "x", "eins.txt") }, Path.GetTempPath(), new CopyDefaults(), Move: move, StartNow: false,
+                TargetSubdirs: fromList ? new List<string> { "x" } : null, FromList: fromList);
             return new CopyDialog(proposal, new FakePlatform().Fs, showHidden: false);
         }
 
@@ -47,6 +48,9 @@ namespace Aitri.Tests
             {
                 ("CopyDialog Kopieren", Copy(move: false)),
                 ("CopyDialog Verschieben", Copy(move: true)),
+                // aus einem Listen-Tab mit dem Schalter „Ordnerstruktur beibehalten“
+                ("CopyDialog Kopieren aus Liste", Copy(move: false, fromList: true)),
+                ("CopyDialog Verschieben aus Liste", Copy(move: true, fromList: true)),
                 ("NameDialog", new NameDialog("Titel", "", _ => null)),
                 ("PatternPrompt", new PatternPrompt("Titel", "*.txt")),
                 ("ConflictDialog", new ConflictDialog()),
@@ -59,6 +63,9 @@ namespace Aitri.Tests
                 ("KiProviderDialog", new KiProviderDialog()),
                 ("KeyMapWindow", new KeyMapWindow()),
                 ("InfoDialog", new InfoDialog()),
+                // Stand 4: Suche
+                ("SearchDialog", new SearchDialog()),
+                ("GapListDialog", new GapListDialog()),
                 // Stand 3 (R50): dieselben Regeln
                 ("JobWindow", new Aitri.Inbox.JobWindow()),
                 ("SenderSeedDialog", new Aitri.Inbox.SenderSeedDialog()),

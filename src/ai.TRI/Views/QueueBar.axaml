@@ -6,7 +6,7 @@
              KeyboardNavigation.TabNavigation="Cycle"
              AutomationProperties.Name="{l:Tr 'Aufträge'}">
   <UserControl.Styles>
-    <Style Selector="Button#Header">
+    <Style Selector="Button#Header, Button#IndexButton">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="10,3" />
@@ -37,14 +37,20 @@
   <!-- schmaler Balken (Gesamtfortschritt, Geschwindigkeit, Restzeit); Klick oder Strg+J klappt die Liste der Aufträge darüber aus -->
   <Border Background="{DynamicResource AitriTitleBarBackground}" BorderBrush="{DynamicResource AitriPanelBorderBrush}" BorderThickness="0,1,0,0">
     <DockPanel>
-      <Button x:Name="Header" DockPanel.Dock="Bottom" Focusable="False">
-        <DockPanel>
-          <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" Text="▴" />
-          <ProgressBar x:Name="Overall" DockPanel.Dock="Left" Width="160" MinWidth="0" Height="6" MinHeight="0"
-                       Minimum="0" Maximum="1" VerticalAlignment="Center" />
-          <TextBlock x:Name="SummaryBlock" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
-      </Button>
+      <DockPanel DockPanel.Dock="Bottom">
+        <!-- Stand des Suchindex („Index: 1.240 von 8.300“), auch ohne Aufträge; Klick (oder index.pause) hält an bzw. setzt fort -->
+        <Button x:Name="IndexButton" DockPanel.Dock="Right" Focusable="False" IsVisible="False" HorizontalAlignment="Right">
+          <TextBlock x:Name="IndexBlock" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </Button>
+        <Button x:Name="Header" Focusable="False">
+          <DockPanel>
+            <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" Text="▴" />
+            <ProgressBar x:Name="Overall" DockPanel.Dock="Left" Width="160" MinWidth="0" Height="6" MinHeight="0"
+                         Minimum="0" Maximum="1" VerticalAlignment="Center" />
+            <TextBlock x:Name="SummaryBlock" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+        </Button>
+      </DockPanel>
       <ScrollViewer x:Name="ListScroll" MaxHeight="280" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
         <StackPanel x:Name="Rows" Spacing="4" Margin="6,6,6,2" />
       </ScrollViewer>

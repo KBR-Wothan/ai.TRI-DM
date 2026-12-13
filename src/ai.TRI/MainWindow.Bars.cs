@@ -23,7 +23,7 @@ namespace Aitri
 
         void InitBars(AppRuntime rt, KeyRouter router)
         {
-            Overlays.Closed += () => ActivePanel.FocusList();
+            Overlays.Closed += FocusMain;   // die Liste des aktiven Panels bzw. die offene Vergleichsansicht
             Overlays.Notice = text => ShowMessage(text, error: false);
             AddHandler(KeyDownEvent, OnOverlayGuard, RoutingStrategies.Tunnel);
             FKeys.Init(rt.Commands, () => router.Keys, NewContext, id =>

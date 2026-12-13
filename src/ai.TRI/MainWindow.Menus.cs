@@ -57,13 +57,14 @@ namespace Aitri
                     // nicht markiert: nur diese Zeile, auch wenn andere markiert sind
                     currentOnly = !item.Marked;
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
-                    title = items.Count == 1 ? Format.Shorten(items[0].Entry.Name) : L.F("{0} markierte Elemente", items.Count);
-                    entries = RowEntries(items.Count > 1);
-                    // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13)
-                    string cursor = item.Entry.Name;
-                    string[] names = items.Select(i => i.Entry.Name).ToArray();
+                    title = items.Count == 1 ? Format.Shorten(CommandSelection.DisplayName(tab, items[0])) : L.F("{0} markierte Elemente", items.Count);
+                    entries = RowEntries(items.Count > 1, tab.IsList);
+                    // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13);
+                    // über die vollen Pfade – in einer Liste können gleiche Namen aus verschiedenen Ordnern stehen
+                    string cursor = tab.PathOf(item);
+                    string[] paths = items.Select(tab.PathOf).ToArray();
                     bool only = currentOnly;
-                    unchanged = () => SameSelection(tab, cursor, names, only);
+                    unchanged = () => SameSelection(tab, cursor, paths, only);
                     gone = L.T("Der Eintrag ist nicht mehr da.");
                     break;
                 case PanelMenu.Header:
@@ -122,9 +123,10 @@ namespace Aitri
 
         /// <summary>
         /// Auf einem Eintrag: Öffnen · Ansehen · Bearbeiten | Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den
-        /// Papierkorb · Endgültig löschen | Pfad kopieren | Neuer Ordner.
+        /// Papierkorb · Endgültig löschen | Pfad kopieren | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
+        /// Zielordner) „Gehe zu Ordner des Eintrags“.
         /// </summary>
-        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several) => new[]
+        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list) => new[]
         {
             new CommandMenuEntry("nav.open"),
             new CommandMenuEntry("view.file"),
@@ -139,7 +141,7 @@ namespace Aitri
             Sep,
             new CommandMenuEntry("nav.copyPath"),
             Sep,
-            new CommandMenuEntry("file.mkdir"),
+            new CommandMenuEntry(list ? @"nav.gotoFolder" : "file.mkdir"),
         };
 
         /// <summary>
@@ -161,15 +163,15 @@ namespace Aitri
 
         /// <summary>
         /// Wirkt ein Zeilenmenü noch auf dasselbe wie beim Öffnen? Derselbe Tab ist aktiv, der Cursor steht auf dem Eintrag mit dem
-        /// Namen <paramref name="cursor"/>, und die Auswahl (<see cref="CommandSelection"/>) hat dieselben Namen (Reihenfolge egal).
+        /// vollen Pfad <paramref name="cursor"/>, und die Auswahl (<see cref="CommandSelection"/>) hat dieselben Pfade (Reihenfolge egal).
         /// Nur aus der Ansicht, ohne Dateizugriff.
         /// </summary>
-        bool SameSelection(PanelTab tab, string cursor, string[] names, bool currentOnly)
+        bool SameSelection(PanelTab tab, string cursor, string[] paths, bool currentOnly)
         {
             if (!ReferenceEquals(_rt!.Ws.Active.Active, tab)) return false;
-            if (tab.View.Current is not { IsParent: false } cur || !string.Equals(cur.Entry.Name, cursor, StringComparison.Ordinal)) return false;
-            string[] now = CommandSelection.Items(NewContext(currentOnly)).Select(i => i.Entry.Name).ToArray();
-            return now.Length == names.Length && now.Order(StringComparer.Ordinal).SequenceEqual(names.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+            if (tab.View.Current is not { IsParent: false } cur || !string.Equals(tab.PathOf(cur), cursor, StringComparison.Ordinal)) return false;
+            string[] now = CommandSelection.Paths(NewContext(currentOnly)).ToArray();
+            return now.Length == paths.Length && now.Order(StringComparer.Ordinal).SequenceEqual(paths.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         }
     }
 }

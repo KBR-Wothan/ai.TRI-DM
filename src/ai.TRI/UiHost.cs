@@ -36,6 +36,7 @@ namespace Aitri
             _rt.Saver.Failed += OnSaveFailed;   // Speichern im Hintergrund gescheitert: Meldung
             Ki = new KiUi(rt.Services.Ki, this, window.ShowBusy);
             _ = Ki.RefreshAvailabilityAsync();   // im Hintergrund; bis dahin zeigt keine Funktion einen KI-Eintrag
+            if (rt.Services.Searches is { } searches) searches.Changed += () => SaveSearches(searches);
         }
 
         // ---- Dateioperationen ----
@@ -66,7 +67,9 @@ namespace Aitri
 
         /// <summary>
         /// Strg+M: Mehrfach-Umbenennen (<see cref="MultiRenameDialog"/>). Ob ein neuer Name im Ordner schon vergeben ist, sagt die Namensliste
-        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem. Mit eingerichteter KI auch
+        /// des aktiven Panels (Kopie, auch ausgeblendete Einträge) – die Vorschau braucht so kein Dateisystem; in einer Liste (Einträge aus
+        /// vielen Ordnern) sind es ihre vollen Pfade: was dort nicht steht, fällt erst beim Umbenennen auf (Rückfrage, nichts wird
+        /// überschrieben). Mit eingerichteter KI auch
         /// Muster aus Sprache im Suchfeld, Umbenennen nach Beispiel und Namen aus dem Inhalt (Dokumentleser, naming.json – gelesen und
         /// gespeichert im Hintergrund, Speichern der Reihe nach über <see cref="SettingsSaver"/>; gelesen wird erst, wenn ein angestoßenes
         /// Speichern – etwa der eben übernommene Absender des vorigen Dialogs – geschrieben ist, damit nie ein älterer Stand zurückkommt).
@@ -76,10 +79,14 @@ namespace Aitri
         {
             if (items.Count == 0) return null;
             IFileSystem fs = _rt.Platform.Fs;
+            PanelTab tab = _rt.Ws.Active.Active;
             string dir = FsPath.Normalize(FsPath.Parent(items[0].Path) ?? items[0].Path);
-            var names = new HashSet<string>(_rt.Ws.Active.Active.View.AllNames(), fs.NameComparer);
+            // Ordnermodus: die Namen des Ordners; Listenmodus: die vollen Pfade der Liste (DirectoryView.AllNames)
+            var names = new HashSet<string>(tab.View.AllNames(), fs.NameComparer);
+            bool list = tab.IsList;
             bool Exists(string target)
-                => FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
+                => list ? names.Contains(FsPath.Normalize(target))
+                    : FsPath.Parent(target) is { } parent && fs.NameComparer.Equals(FsPath.Normalize(parent), dir) && names.Contains(FsPath.Name(target));
             ContentNaming? content = null;
             if (_rt.Services.Documents is { } documents)
             {
@@ -99,24 +106,27 @@ namespace Aitri
         }
 
         /// <summary>
-        /// F2: Umbenennen in der Liste. Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/>
-        /// auf dem Thread-Pool (aufgezeichnet im Rückgängig-Journal); danach wird der Ordner neu gelesen und der Cursor auf den neuen Namen
-        /// gesetzt (wenn das Panel noch dort steht). Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).
+        /// F2: Umbenennen in der Liste – der Eintrag <paramref name="path"/> (Cursorzeile; in einem Listen-Tab in seinem eigenen Ordner).
+        /// Umbenannt wird mit <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> auf dem Thread-Pool
+        /// (aufgezeichnet im Rückgängig-Journal) und an <see cref="AppServices.Changes"/> gemeldet (Listen-Tabs führen den Eintrag nach, der
+        /// Cursor bleibt darauf); ein Ordner-Tab wird neu gelesen und der Cursor auf den neuen Namen gesetzt (wenn das Panel noch dort steht).
+        /// Ließ sich das Journal nicht schreiben, ist trotzdem umbenannt (Meldung).
         /// </summary>
-        public async Task BeginInlineRenameAsync()
+        public async Task BeginInlineRenameAsync(string path)
         {
             PanelTab tab = _rt.Ws.Active.Active;
             if (tab.View.Current is not { IsParent: false } item) return;
             IFileSystem fs = _rt.Platform.Fs;
             UndoJournal? undo = _rt.Services.Undo;
-            string dir = tab.Path, path = FsPath.Combine(dir, item.Entry.Name);
+            string dir = FsPath.Parent(path) ?? tab.Path, folder = tab.Path;
             string? undoFailed = null;
-            var editor = new Controls.InlineRename(item.Entry.Name, item.Entry.IsDir, fs.ValidateName,
+            var editor = new Controls.InlineRename(FsPath.Name(path), item.Entry.IsDir, fs.ValidateName,
                 name => Task.Run(() => FileOps.Rename(fs, path, name, undo, m => undoFailed = m)));
             _window.AnchorToCursor(editor);
             if (await _window.ShowOverlayAsync(editor) is not string newName) return;
             if (undoFailed != null) Notify(undoFailed, error: true);
-            if (!fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(dir))) return;
+            _rt.Services.Changes.Report([new PathChange(path, FsPath.Combine(dir, newName))]);
+            if (tab.IsList || !fs.NameComparer.Equals(FsPath.Normalize(tab.Path), FsPath.Normalize(folder))) return;
             await tab.RefreshAsync();
             tab.View.TrySelect(newName);
         }
@@ -163,11 +173,151 @@ namespace Aitri
         /// F3 / Umschalt+F3: Betrachterfenster (<see cref="Viewer.ViewerWindow"/>) über dem Hauptfenster, in Lage und Größe des letzten;
         /// wartet nicht, bis es geschlossen ist. Mehrere dürfen gleichzeitig offen sein.
         /// </summary>
-        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index)
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null)
         {
             if (panelFiles.Count == 0) return Task.CompletedTask;
-            new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session).Show(_window);
+            new Viewer.ViewerWindow(_rt.Platform.Fs, panelFiles, index, _rt.Session, options).Show(_window);
             return Task.CompletedTask;
+        }
+
+        // ---- Suche ----
+
+        /// <summary>
+        /// Alt+F7: Suchdialog (<see cref="SearchDialog"/>) – alles aus dem Speicher (F16): „kein Index für diesen Ordner“ aus den Suchorten der
+        /// Einstellungen, der Grund, warum „Index anlegen“ hier nicht geht (F20/M5), die markierten Ordner des aktiven Panels und die zuletzt
+        /// benutzten Suchen. Wird „Index anlegen“ gewählt, legt <see cref="CreateIndexAsync"/> den Suchort im Hintergrund an; die gelieferte Suche
+        /// läuft gleich ohne Index.
+        /// </summary>
+        public async Task<SearchQuery?> AskSearchAsync(SearchQuery proposal)
+        {
+            AppServices s = _rt.Services;
+            StringComparer names = _rt.Platform.Fs.NameComparer;
+            PanelTab tab = _rt.Ws.Active.Active;
+            List<string> marked = tab.View.Visible.Where(i => !i.IsParent && i.Marked && i.Entry.IsDir).Select(tab.PathOf).ToList();
+            var context = new SearchDialogContext
+            {
+                HasIndex = folder => SearchForm.HasIndex(s.Settings.Search, folder, names),
+                // F20/M5 und: kein verschachtelter Suchort in einem Ausschluss (die Ausnahme bleibt)
+                IndexWhyNot = SearchForm.CreateIndexWhyNot(s.IndexControl, s.Settings.Search, proposal.Folders.Count > 0 ? proposal.Folders[0] : "", names),
+                MarkedFolders = marked,
+                Recent = s.Searches?.All ?? [],
+            };
+            var dialog = new SearchDialog(proposal, context);
+            if (await _window.ShowOverlayAsync(dialog) is not SearchQuery q) return null;
+            if (dialog.CreateIndex && q.Folders.Count > 0) _ = CreateIndexAsync(q.Folders[0]);
+            return q;
+        }
+
+        // ---- Ordnervergleich ----
+
+        /// <summary>
+        /// Umschalt+F2: Optionen des Vergleichs (<see cref="CompareOptionsDialog"/>) mit den gemerkten als Vorschlag. Bestätigt: die Wahl wird
+        /// gemerkt – die Gruppe ersetzt, nicht verändert (F9) – und settings.json im Hintergrund gespeichert.
+        /// </summary>
+        public async Task<CompareOptions?> AskCompareAsync(CompareSettings s)
+        {
+            if (await _window.ShowOverlayAsync(new CompareOptionsDialog(s)) is not CompareOptions o) return null;
+            _rt.Services.Settings.Compare = new CompareSettings
+            {
+                Recursive = o.Recursive,
+                DetectMoved = o.DetectMoved,
+                Content = o.Content,
+                IgnoreHourOffset = o.IgnoreHourOffset,
+                Excludes = [.. o.Excludes],
+            };
+            await SaveSettingsAsync();
+            return o;
+        }
+
+        /// <summary>Die Vergleichsansicht über beiden Panels (<see cref="Views.CompareView"/>); der Vergleich läuft im Hintergrund.</summary>
+        public Task ShowCompareAsync(string left, string right, CompareOptions o)
+        {
+            _window.ShowCompare(left, right, o);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Vorschau des Angleichens (<see cref="SyncPreviewDialog"/>); true = ausführen.</summary>
+        public async Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items)
+            => await _window.ShowOverlayAsync(new SyncPreviewDialog(s, items)) is true;
+
+        /// <summary>
+        /// „Für diesen Ordner einen Index anlegen“ (F20, Task 6 M6): nur im Fenster, das den Index pflegt. Erst in die Einstellungen (sie sind
+        /// maßgeblich, F21; die Gruppe wird ersetzt, nicht verändert – F9), speichern, dann <see cref="IIndexControl.AddLocationAsync"/> im
+        /// Hintergrund. Scheitert es, eine Meldung.
+        /// </summary>
+        async Task CreateIndexAsync(string folder)
+        {
+            IIndexControl? control = _rt.Services.IndexControl;
+            string? why = SearchForm.CreateIndexWhyNot(control, _rt.Services.Settings.Search, folder, _rt.Platform.Fs.NameComparer);
+            if (control == null || why != null)
+            {
+                Notify(why ?? L.T("In diesem Fenster gibt es keinen Suchindex."), error: true);
+                return;
+            }
+            StringComparer names = _rt.Platform.Fs.NameComparer;
+            AppSettings settings = _rt.Services.Settings;
+            SearchSettings search = (settings.Search ?? new SearchSettings()).Clone();
+            SearchLocation? location = search.Locations.FirstOrDefault(l => l != null && names.Equals(FsPath.Normalize(l.Path), FsPath.Normalize(folder)));
+            if (location == null)
+            {
+                location = new SearchLocation { Path = folder };
+                search.Locations.Add(location);
+                settings.Search = search;
+                await SaveSettingsAsync();
+            }
+            SearchLocation add = location.Clone();
+            try
+            {
+                await Task.Run(() => control.AddLocationAsync(add));
+                Notify(L.F("Der Index für „{0}“ wird im Hintergrund aufgebaut.", FsPath.Name(folder)));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // bewusst jede Ausnahme: der Nutzer soll den Grund lesen (z. B. ein anderes Fenster hat das Schreiben übernommen)
+                Notify(L.F("Der Index ließ sich nicht anlegen: {0}", e.Message), error: true);
+            }
+        }
+
+        /// <summary>Die Lückenliste eines Suchergebnisses (Lückenzeile, <c>search.gaps</c>).</summary>
+        public async Task ShowGapsAsync(SearchSource s)
+        {
+            // „Text erkennen“: was es jetzt anbietet, kommt aus dem Speicher; ob die Werkzeuge da sind, wird im Hintergrund neu geprüft (F15) und
+            // aktualisiert den Knopf, sobald die Antwort da ist
+            PdfToolsStatus? tools = _rt.Services.PdfStatus;
+            var dialog = new GapListDialog(s, reason => SearchCommands.RecognizeFiles(_window.NewContext(), reason));
+            Action changed = () => _dispatcher.Post(() =>
+            {
+                if (!dialog.IsClosed) dialog.RefreshRecognize();
+            });
+            if (tools != null)
+            {
+                tools.Changed += changed;
+                _ = tools.RefreshAsync();
+            }
+            object? answer;
+            try
+            {
+                answer = await _window.ShowOverlayAsync(dialog);
+            }
+            finally
+            {
+                if (tools != null) tools.Changed -= changed;
+            }
+            string? command = Equals(answer, GapListDialog.RecognizeRequested) ? @"search.recognize"
+                : Equals(answer, GapListDialog.RecognizeAgainRequested) ? @"search.recognizeAgain" : null;
+            if (command == null) return;
+            // M6: ging der Befehl inzwischen nicht mehr, sagt die Meldung warum
+            if (_rt.Commands.WhyNot(command, _window.NewContext()) is { } why) Notify(why, error: true);
+            else _window.Execute(command);
+        }
+
+        /// <summary>searches.json im Hintergrund – erst, wenn die Datei gelesen ist (sonst gingen ältere Suchen verloren).</summary>
+        void SaveSearches(RecentSearches searches)
+        {
+            if (!searches.Loaded) return;
+            RecentSearchesFile snapshot = searches.ToFile();
+            if (_dispatcher.CheckAccess()) _ = SaveAsync(SettingsStore.SearchesFile, snapshot);
+            else _dispatcher.Post(() => _ = SaveAsync(SettingsStore.SearchesFile, snapshot));
         }
 
         /// <summary>app.info: Infofenster „Über ai.TRI“ mit den Tasten der geltenden Belegung (Enter und Esc schließen).</summary>
