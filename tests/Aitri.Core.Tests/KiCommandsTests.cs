@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Aitri.Testing;
 using Xunit;
 
 namespace Aitri.Core.Tests
@@ -230,6 +231,40 @@ namespace Aitri.Core.Tests
             var newest = Job("Kopieren", issues: 1);
             await Run(e, newest);
             Assert.Same(newest, KiCommands.LastJobWithIssues(e.S));
+        }
+
+        /// <summary>
+        /// Stand 4 (Listen-Tabs): in einer flachen Ansicht bzw. einem Suchergebnis mit zwei gleichnamigen Dateien aus verschiedenen Ordnern
+        /// geht „Ordner aufräumen“ nicht (kein Ordner, Grund wie bei den anderen Ordner-Befehlen); „Zusammenfassen“ geht, und der Pfad der
+        /// Zeile ist ihr eigener, nie Ordner des Tabs + Name.
+        /// </summary>
+        [Fact]
+        public async Task KiCommands_ListTab_OrganizeUnavailable_SummarizeUsesRowPath()
+        {
+            var e = await Setup();
+            string inA = P("Ablage", "Rechnung R-1043.pdf"), inB = P("Einzeln", "Rechnung R-1043.pdf");
+            foreach (ListKind kind in new[] { ListKind.Flat, ListKind.Search })
+            {
+                await e.Left.ShowListAsync(new TestListSource("Liste", P("Ablage"),
+                    [TestListSource.Entry(P("Ablage"), "Rechnung R-1043.pdf"), TestListSource.Entry(P("Einzeln"), "Rechnung R-1043.pdf"),
+                     TestListSource.Entry(P("Ablage"), "Urlaub 2024 001.jpg")], kind));
+                Assert.True(e.Left.IsList);
+                Assert.True(KiCommands.OrganizeItems(e.View).Count >= 2);
+
+                Assert.False(e.R.CanExecute("ki.organize", e.C));
+                string? why = e.R.WhyNot("ki.organize", e.C);
+                Assert.Equal(CommandSelection.NoFolderReason(e.C), why);
+                Assert.StartsWith(kind == ListKind.Flat ? "In der flachen Ansicht gibt es keinen Zielordner" : "Im Suchergebnis gibt es keinen Zielordner", why);
+                Assert.False(await e.R.ExecuteAsync("ki.organize", e.C));
+
+                // die Zeile aus dem anderen Ordner: ihr eigener Pfad
+                Assert.True(e.View.TrySelectPath(inB));
+                Assert.True(e.R.CanExecute("ki.summarize", e.C));
+                Assert.Equal(inB, CommandSelection.CurrentPath(e.C));
+                Assert.True(e.View.TrySelectPath(inA));
+                Assert.Equal(inA, CommandSelection.CurrentPath(e.C));
+            }
+            Assert.Equal(0, e.Ui.Count(nameof(IUiHost.RunKiToolAsync)));
         }
 
         [Fact]
