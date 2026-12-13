@@ -612,7 +612,7 @@ Feld mit Sicherheit, Seite und Fundstelle. Gesendet wird dafür nichts zusätzli
 - **Speichern:** Mit dem Ablegen (Freigabe oder automatisch) kommen die Belegdaten in `Belegdaten.db` im Einstellungsort, zugeordnet
   über die SHA-256 der abgelegten Datei (der Pfad wird nachgeführt). Ein erneutes Ablegen derselben Datei ersetzt den Datensatz.
   Rückgängig nimmt den Datensatz nicht zurück; legt man den Beleg wieder ab, wird er ersetzt.
-- Bearbeiten der Belegdaten in der Liste und Übersichten (Stufe C) folgen.
+- Bearbeiten der Belegdaten in der Liste folgt.
 
 ### Aufgaben und Fristen (Stufe B)
 
@@ -647,6 +647,32 @@ Boards.
   nicht der Speicher – ein erneuter Export ersetzt die Termine.
 - Gespeichert wird in `Belegdaten.db` (Tabellen `aufgabe`, `aufgabe_verlauf`). Eine Datei aus Stufe A wird beim ersten Öffnen angehoben;
   dabei entstehen die Aufgaben der schon gespeicherten Belege.
+
+### Übersichten (Stufe C)
+
+Befehlspalette → **„Übersichten öffnen“**. Gerechnet wird bei jedem Öffnen (F5: neu) aus den gespeicherten Belegdaten – gepflegt, nicht
+einmalig erzeugt; die KI liest nur ab, gerechnet und verglichen wird lokal.
+
+| Übersicht | Inhalt |
+|---|---|
+| Rechnungen | Datum, Absender, Typ, Nummer, Kostenstelle, Objekt, Kategorie, Betrag, Stand (offen/bezahlt/unbekannt), Fällig; Summe |
+| Rechnungen je Jahr nach Absender / Kostenstelle / Objekt / Kategorie | Langzeitvergleich: eine Spalte je Jahr, Summe, sortiert nach Gesamtbetrag |
+| Fixkosten | wiederkehrende Kosten aus den Belegen (Kategorie „wiederkehrend“ oder gleicher Absender/Objekt/Zweck in mehreren Jahren) und aus der eingelesenen Fixkostenliste: wer, wofür, Objekt, Rhythmus, letzter Betrag, Summe je Jahr |
+| Zähler | Zählerliste und Zähler aus Versorgerabrechnungen, letzte Ablesung |
+| Ablesungen | je Zähler und Tag, aus Liste und Belegen; ein fallender Stand ist markiert |
+| Verbrauch / Arbeitspreis je Jahr | je Zähler; Verbrauch mehr als 30 % über oder unter dem Vorjahr ist markiert |
+
+- **Stand bezahlt:** „bezahlt“ im Beleg, Lastschrift/Karte/bar/verrechnet oder eine erledigte Zahlungsaufgabe; eine offene
+  Zahlungsaufgabe heißt „offen“, sonst „unbekannt“. Filter nach Mandant und Zahlungsstand.
+- **Beleg:** Jede Zeile mit Beleg öffnet ihn mit Doppelklick oder F3 (Langzeitvergleich: der jüngste Beleg der Gruppe).
+- **Export:** „CSV exportieren …“ – Semikolon, UTF-8 mit BOM, Zahlen wie angezeigt: öffnet sich in Excel direkt richtig.
+- **Excel-Listen einlesen:** „Zählerliste einlesen …“ und „Fixkostenliste einlesen …“ lesen `.xlsx` (erstes Arbeitsblatt) oder `.csv`
+  einmal ein; danach schreiben die Belege fort. Die Spalten werden an der Kopfzeile erkannt (eine der ersten zehn Zeilen):
+  Zählerliste mit **Zählernummer** (Pflicht), Objekt/Gebäude, Medium, Einheit, Versorger, Vertragskonto, Art, Notiz; Ablesungen als
+  Spalten mit Datum oder Jahr in der Überschrift oder als Spaltenpaar Ablesedatum + Zählerstand. Fixkostenliste mit **Wer/Empfänger**
+  (Pflicht), Wofür/Bezeichnung, Objekt, Kostenstelle, Betrag, Rhythmus/Zahlweise, Notiz. Erneutes Einlesen ersetzt gleiche Einträge;
+  übersprungene Zeilen nennt die Meldung. Ältere `.xls` vorher in Excel als `.xlsx` speichern.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `zaehler`, `ablesung`, `fixkosten`; Fassung 3).
 
 ### Infobereich und Autostart
 

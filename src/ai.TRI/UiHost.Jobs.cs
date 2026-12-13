@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Aitri.Inbox;
+using Aitri.Reports;
 using Aitri.Tasks;
 using Avalonia.Controls;
 
@@ -24,6 +25,7 @@ namespace Aitri
 
         InboxWindow? _inbox;
         TasksWindow? _tasks;
+        OverviewWindow? _overviews;
         InboxRunner? _proposer;
 
         /// <summary>Das offene Belegeingang-Fenster, sonst null (für Tests und das Hauptfenster).</summary>
@@ -98,6 +100,34 @@ namespace Aitri
             w.Show();
             return Task.CompletedTask;
         }
+
+        /// <summary>Übersichten öffnen (Befehl) – ist das Fenster schon offen, nach vorn holen.</summary>
+        public Task OpenOverviewsAsync()
+        {
+            if (_rt.Services.Jobs == null)
+            {
+                Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
+                return Task.CompletedTask;
+            }
+            _window.BringToFront();
+            if (_overviews is { IsVisible: true } open)
+            {
+                if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+                open.Activate();
+                return Task.CompletedTask;
+            }
+            var w = new OverviewWindow(this);
+            w.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_overviews, w)) _overviews = null;
+            };
+            _overviews = w;
+            w.Show();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Das offene Übersichtsfenster, sonst null (für Tests).</summary>
+        internal OverviewWindow? OverviewWindow => _overviews is { IsVisible: true } w ? w : null;
 
         /// <summary>Das offene Aufgabenfenster, sonst null (für Tests).</summary>
         internal TasksWindow? TasksWindow => _tasks is { IsVisible: true } w ? w : null;
