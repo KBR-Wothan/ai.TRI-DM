@@ -47,7 +47,7 @@ namespace Aitri.Dialogs
         public SearchDialog()
         {
             InitializeComponent();
-            TextLabel.Target = TextInput;
+            TextLabel.Target = ContainsInput;
             NameLabel.Target = NameInput;
             NameModeLabel.Target = NameModeInput;
             SizeFromLabel.Target = SizeFromInput;
@@ -94,7 +94,7 @@ namespace Aitri.Dialogs
         public bool CreateIndex { get; private set; }
 
         // für Tests
-        internal TextBox TextBox => TextInput;
+        internal TextBox TextBox => ContainsInput;
         internal TextBox NameBox => NameInput;
         internal ComboBox NameModeBox => NameModeInput;
         internal TextBox SizeFromBox => SizeFromInput;
@@ -114,8 +114,8 @@ namespace Aitri.Dialogs
 
         public override void FocusInitial()
         {
-            TextInput.Focus(NavigationMethod.Tab);
-            TextInput.SelectAll();
+            ContainsInput.Focus(NavigationMethod.Tab);
+            ContainsInput.SelectAll();
         }
 
         static List<ComboBoxItem> Items(params string[] texts) => texts.Select(t => new ComboBoxItem { Content = t }).ToList();
@@ -144,7 +144,7 @@ namespace Aitri.Dialogs
             _filling = true;
             try
             {
-                TextInput.Text = q.Text;
+                ContainsInput.Text = q.Text;
                 NameInput.Text = q.Name;
                 NameModeInput.SelectedIndex = (int)q.NameMode;
                 FilterCriteria? crit = q.Criteria;
@@ -216,8 +216,8 @@ namespace Aitri.Dialogs
             int i = RecentList.SelectedIndex;
             HideRecent();
             if (i >= 0 && i < _recent.Count) Fill(_recent[i]);
-            TextInput.Focus(NavigationMethod.Tab);
-            TextInput.CaretIndex = TextInput.Text?.Length ?? 0;
+            ContainsInput.Focus(NavigationMethod.Tab);
+            ContainsInput.CaretIndex = ContainsInput.Text?.Length ?? 0;
         }
 
         void OnKeyDown(object? sender, KeyEventArgs e)
@@ -242,7 +242,7 @@ namespace Aitri.Dialogs
                 return;
             }
             if (!none) return;
-            if (e.Key == Key.Down && ReferenceEquals(e.Source, TextInput) && _recent.Count > 0)
+            if (e.Key == Key.Down && ReferenceEquals(e.Source, ContainsInput) && _recent.Count > 0)
             {
                 ShowRecent();
                 e.Handled = true;
@@ -274,10 +274,10 @@ namespace Aitri.Dialogs
         SearchQuery? BuildQuery()
         {
             CultureInfo c = _ctx.Culture;
-            if (!SearchForm.TryParseSize(SizeFromInput.Text, c, out long? min)) return Invalid(L.F("Größe nicht lesbar: {0}", SizeFromInput.Text), SizeFromInput);
-            if (!SearchForm.TryParseSize(SizeToInput.Text, c, out long? max)) return Invalid(L.F("Größe nicht lesbar: {0}", SizeToInput.Text), SizeToInput);
-            if (!SearchForm.TryParseDay(DateFromInput.Text, c, out DateTime? from)) return Invalid(L.F("Datum nicht lesbar: {0}", DateFromInput.Text), DateFromInput);
-            if (!SearchForm.TryParseDay(DateToInput.Text, c, out DateTime? to)) return Invalid(L.F("Datum nicht lesbar: {0}", DateToInput.Text), DateToInput);
+            if (!SearchForm.TryParseSize(SizeFromInput.Text, c, out long? min)) return Invalid(L.F("Größe nicht lesbar: {0}", SizeFromInput.Text ?? ""), SizeFromInput);
+            if (!SearchForm.TryParseSize(SizeToInput.Text, c, out long? max)) return Invalid(L.F("Größe nicht lesbar: {0}", SizeToInput.Text ?? ""), SizeToInput);
+            if (!SearchForm.TryParseDay(DateFromInput.Text, c, out DateTime? from)) return Invalid(L.F("Datum nicht lesbar: {0}", DateFromInput.Text ?? ""), DateFromInput);
+            if (!SearchForm.TryParseDay(DateToInput.Text, c, out DateTime? to)) return Invalid(L.F("Datum nicht lesbar: {0}", DateToInput.Text ?? ""), DateToInput);
             var type = (SearchType)Math.Max(0, TypeInput.SelectedIndex);
             if (type == SearchType.Extensions && SearchForm.ParseExtensions(ExtensionsInput.Text).Count == 0)
                 return Invalid(L.T("Bitte mindestens eine Endung angeben (z. B. txt; md)."), ExtensionsInput);
@@ -293,7 +293,7 @@ namespace Aitri.Dialogs
                 SearchWhere.MarkedFolders => _marked,
                 _ => [],
             };
-            var q = new SearchQuery((TextInput.Text ?? "").Trim(), (NameInput.Text ?? "").Trim(), (NameMode)Math.Max(0, NameModeInput.SelectedIndex),
+            var q = new SearchQuery((ContainsInput.Text ?? "").Trim(), (NameInput.Text ?? "").Trim(), (NameMode)Math.Max(0, NameModeInput.SelectedIndex),
                 SearchForm.Criteria(min, max, from, to, type, ExtensionsInput.Text), attrs, where, folders, UseIndexInput.IsChecked == true);
             if (q.Validate() is { } problem) return Invalid(problem, NameInput);
             ShowError(null);

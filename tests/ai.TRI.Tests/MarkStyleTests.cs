@@ -224,6 +224,10 @@ namespace Aitri.Tests
             int index = view.Visible.ToList().IndexOf(item);
             view.Cursor = index;
             item.Marked = true;
+            // Ursache des Wacklers: die Symbole kommen asynchron aus dem Cache; sobald eines geladen ist, zeichnet die Liste ein Bitmap, und der
+            // aufzeichnende DrawingContext (DrawingGroup) kann keine Bitmaps (NotImplementedException). Hier zählt nur die Reihenfolge der
+            // Flächen: ohne Symbolcache zeichnet die Liste ausschließlich die neutralen Vektorsymbole.
+            list.Icons = null;
             Redraw(list);
 
             var recorded = new DrawingGroup();

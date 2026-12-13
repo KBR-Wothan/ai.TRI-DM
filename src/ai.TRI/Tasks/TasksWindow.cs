@@ -42,9 +42,9 @@ namespace Aitri.Tasks
         readonly ListBox _list = new();
         readonly SelectableTextBlock _details = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(10, 0, 0, 0) };
         readonly TextBlock _status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, MinHeight = 18 };
-        readonly TextBox _noteBox = new() { Watermark = L.T("Notiz zur gewählten Aufgabe") };
-        readonly TextBox _titleBox = new() { Watermark = L.T("Titel einer neuen Aufgabe") };
-        readonly TextBox _dateBox = new() { Watermark = L.T("Fällig am (TT.MM.JJJJ)"), Width = 170 };
+        readonly TextBox _noteBox = new() { PlaceholderText = L.T("Notiz zur gewählten Aufgabe") };
+        readonly TextBox _titleBox = new() { PlaceholderText = L.T("Titel einer neuen Aufgabe") };
+        readonly TextBox _dateBox = new() { PlaceholderText = L.T("Fällig am (TT.MM.JJJJ)"), Width = 170 };
         readonly Button _doneButton = new() { Content = L.T("_Erledigt") };
         readonly Button _waitButton = new() { Content = L.T("_Wartet") };
         readonly Button _reopenButton = new() { Content = L.T("Wieder ö_ffnen") };

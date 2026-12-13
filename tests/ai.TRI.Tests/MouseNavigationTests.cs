@@ -269,19 +269,22 @@ namespace Aitri.Tests
             string a = env.Folder("a", "eins.txt");
             var (w, rt) = Open(env, a, a);
             var bar = BarOf(w, "LeftPanel");
+            // gezählt wird nur das Überfahren (NavHoverRefreshCount): die Auffrischung der Knöpfe beim Neuzeichnen der Panels kommt zu einem vom
+            // Dispatcher bestimmten Zeitpunkt und gehört nicht zu dem, was hier geprüft wird. Die Knöpfe müssen gelegt sein, bevor ihre Lage gilt.
+            Pump.Until(() => Nav(w, "LeftPanel", "NavBack").Bounds.Width > 0 && Nav(w, "LeftPanel", "NavUp").Bounds.Width > 0);
             Point back = CenterIn(Nav(w, "LeftPanel", "NavBack"), w);
             w.MouseMove(back);
-            Pump.Until(() => true);
-            int n = bar.NavRefreshCount;
+            Pump.Until(() => bar.NavHoverRefreshCount == 1);
+            int n = bar.NavHoverRefreshCount;
 
             w.MouseMove(back + new Vector(1, 0));
             w.MouseMove(back + new Vector(-1, 1));
             Pump.Until(() => true);
-            Assert.Equal(n, bar.NavRefreshCount);                 // derselbe Knopf: nichts neu
+            Assert.Equal(n, bar.NavHoverRefreshCount);            // derselbe Knopf: nichts neu
 
             w.MouseMove(CenterIn(Nav(w, "LeftPanel", "NavUp"), w));
-            Pump.Until(() => true);
-            Assert.Equal(n + 1, bar.NavRefreshCount);             // ein anderer Knopf: einmal neu
+            Pump.Until(() => bar.NavHoverRefreshCount == n + 1);  // ein anderer Knopf: einmal neu
+            Assert.Equal(n + 1, bar.NavHoverRefreshCount);
             w.Close();
         }
 
