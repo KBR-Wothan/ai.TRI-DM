@@ -174,6 +174,26 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Einmaliger Hinweis beim Start: die Archivwurzeln der Belegeingang-Jobs (<see cref="InboxJob.ArchiveRoot"/>), die noch nicht durchsuchbar
+        /// sind – in keinem Suchort und in keinem Ausschluss eines Suchorts (dort entsteht kein eigener Suchort, die Ausnahme bleibt). Je Ordner
+        /// einmal (in der Reihenfolge der Jobs), leere und unvollständige Pfade nicht. Nur Speicher.
+        /// </summary>
+        public static IReadOnlyList<string> UnsearchedArchives(SearchSettings? s, IEnumerable<JobDefinition> jobs, StringComparer cmp)
+        {
+            ArgumentNullException.ThrowIfNull(jobs);
+            var list = new List<string>();
+            foreach (InboxJob job in jobs.OfType<InboxJob>())
+            {
+                string root = (job.ArchiveRoot ?? "").Trim();
+                if (root.Length == 0 || !FsPath.IsFullyQualified(root)) continue;
+                root = FsPath.Normalize(root);
+                if (HasIndex(s, root, cmp) || ExcludingLocation(s, root, cmp) != null || list.Contains(root, cmp)) continue;
+                list.Add(root);
+            }
+            return list;
+        }
+
+        /// <summary>
         /// Warum „Für diesen Ordner einen Index anlegen“ für <paramref name="folder"/> nicht geht; null = geht. Erst der Grund des Fensters
         /// (<see cref="IndexWhyNot"/>), dann: der Ordner liegt in einem Ausschluss eines Suchorts – kein zweiter, verschachtelter Suchort, die
         /// Ausnahme bleibt.

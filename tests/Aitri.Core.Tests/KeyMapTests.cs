@@ -204,6 +204,7 @@ namespace Aitri.Core.Tests
                 ["search.gaps"] = "",
                 ["search.recognize"] = "",
                 ["search.recognizeAgain"] = "",
+                ["search.locations"] = "",
                 // Ordnervergleich: Umschalt+F2 (Mac Cmd+Umschalt+K)
                 ["compare.folders"] = "Shift+F2",
             };

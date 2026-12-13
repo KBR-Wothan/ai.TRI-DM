@@ -15,10 +15,22 @@ namespace Aitri
     /// </summary>
     public sealed partial class UiHost : IKeyMapHost
     {
-        /// <summary>Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs).</summary>
-        public async Task ShowSettingsAsync()
-            => await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync));
+        /// <summary>
+        /// Strg+,: Einstellungsfenster; jede Änderung wirkt sofort (<see cref="ApplySetting"/>), die der KI nach dem Speichern (UiHost.Ki.cs),
+        /// die der Suche über <see cref="ISearchSettingsHost"/> (UiHost.Search.cs). Mit <paramref name="group"/> an dieser Gruppe (F19).
+        /// </summary>
+        public async Task ShowSettingsAsync(string? group = null)
+        {
+            bool search = _rt.Services.Search != null;
+            // die Gruppe „Suche“ ist eine eigene Überlagerung (eigene Zugriffstasten)
+            if (search && group == SearchCommands.SettingsGroup)
+            {
+                await _window.ShowOverlayAsync(new SearchSettingsWindow(this));
+                return;
+            }
+            await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
+                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group));
+        }
 
         /// <summary>Führt einen Befehl über den Router (und damit den CommandRunner) aus – für die Knöpfe der Einstellungen; wartet nicht auf sein Ende.</summary>
         Task RunCommandAsync(string id)

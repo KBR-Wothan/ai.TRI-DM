@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Controls;
 using Aitri.Views;
@@ -212,11 +213,18 @@ namespace Aitri
             // Jobs: „Beim Öffnen prüfen“, Meldungen ohne Infobereich, vorgemerkte Originale (alles im Hintergrund, Rückfragen als Dialog)
             StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance)
                 .RunAsync();
+            // einmaliger Hinweis: Belegarchive, die noch kein Suchort sind (nur im Fenster, das den Index pflegt; nie automatisch)
+            ArchiveHint = _ui!.ArchiveHintAsync();
+            _ = ArchiveHint.ContinueWith(t => Trace.TraceError(@"MainWindow: archive hint " + t.Exception?.GetBaseException()), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             FirstFrameRendered?.Invoke();
         }
 
         /// <summary>Die Start-Hooks der Jobs (<see cref="StartupJobs"/>), sobald sie laufen (für Tests).</summary>
         internal Task? StartJobs { get; private set; }
+
+        /// <summary>Der einmalige Hinweis auf Belegarchive (<see cref="UiHost.ArchiveHintAsync"/>), sobald er läuft (für Tests).</summary>
+        internal Task? ArchiveHint { get; private set; }
 
         // ---- Belegeingang ----
 

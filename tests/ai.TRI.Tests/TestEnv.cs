@@ -78,6 +78,9 @@ namespace Aitri.Tests
                 ActiveSide = active,
             });
 
+        /// <summary>Den einmaligen Hinweis auf Belegarchive beim Start zeigen lassen (sonst gilt er als schon gezeigt).</summary>
+        public bool ArchiveHint { get; set; }
+
         /// <summary>
         /// Startet wie das Programm (ohne <paramref name="platform"/> mit der echten; mit <paramref name="selfTest"/> wie
         /// <c>--selftest</c>). Ohne gespeicherte Sitzung zeigen beide Seiten <see cref="Data"/> (nie das echte Benutzerverzeichnis).
@@ -88,6 +91,9 @@ namespace Aitri.Tests
         {
             if (!File.Exists(Path.Combine(SettingsDir, SettingsStore.SessionFile))) Session(Data, Data);
             var rt = App.CreateRuntime(ExeDir, selfTest, platform, kiProviders);
+            // der einmalige Hinweis auf Belegarchive (Task 14) käme sonst in jedem Test mit einem Belegeingang-Job als Dialog dazwischen: nur, wer
+            // ihn prüft, schaltet ihn ein (vor dem Hauptfenster, nur im Speicher)
+            if (!ArchiveHint) rt.Services.Settings.Search.ArchiveHintShown = true;
             _runtimes.Add(rt);
             return rt;
         }

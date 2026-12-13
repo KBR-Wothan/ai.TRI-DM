@@ -2160,3 +2160,70 @@
 2210	_Ich habe verstanden
 2211	_Angleichen
 2212	Aktion
+2213	Gilt jetzt – der Abgleich der Suchorte läuft im Hintergrund.
+2214	nur noch im Index – steht nicht in den Einstellungen
+2215	wird gerade bestimmt …
+2216	Größe: wird berechnet …
+2217	Größe: {0}
+2218	Größe: unbekannt
+2220	Zustand wird ermittelt …
+2221	noch nicht im Index
+2222	nicht erreichbar
+2223	vollständig
+2224	{0} von {1}
+2226	Bitte einen vollständigen Pfad angeben, mit Laufwerk bzw. Server.
+2227	„{0}“ ist schon ein Suchort.
+2228	„{0}“ ist jetzt Suchort – der Erstaufbau läuft im Hintergrund.
+2229	Suchort „{0}“ entfernen? Der Index dieses Suchorts wird gelöscht. Gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt; die Dateien selbst bleiben unberührt.
+2230	„{0}“ ist kein Suchort mehr; sein Index wird gelöscht.
+2231	Index von „{0}“ löschen? Gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt; danach wird er neu aufgebaut.
+2232	Index von „{0}“ löschen? Er steht nicht mehr in den Einstellungen; gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt.
+2233	Löschen
+2234	Der Index von „{0}“ wird gelöscht und neu aufgebaut.
+2235	Der Index von „{0}“ wird gelöscht.
+2236	Gesamten Index löschen? Er liegt in {0}. Gelöscht werden alle Einträge und alle erkannten Texte; die Dateien selbst bleiben unberührt.
+2237	Jetzt neu aufbauen? Nein: die Suchorte werden nur nach Ordnern und Namen neu eingelesen, das Lesen der Dokumenttexte bleibt angehalten, bis Sie es fortsetzen („Index anhalten oder fortsetzen“). Wer gar keinen Index will, entfernt die Suchorte.
+2238	Neu aufbauen
+2239	Nein
+2240	Der Index wird gelöscht und neu aufgebaut.
+2241	Der Index wird gelöscht; das Lesen der Dokumenttexte ist angehalten.
+2242	Ein Ausschluss muss ein Ordner innerhalb von „{0}“ sein.
+2243	„{0}“ ist schon ausgeschlossen.
+2244	Ausschlüsse von „{0}“ gelten jetzt – der Abgleich läuft im Hintergrund, Einträge im Ausschluss werden aus dem Index entfernt.
+2245	Ausschlüsse von „{0}“ gelten jetzt – der Abgleich läuft im Hintergrund.
+2246	Die zuletzt benutzten Suchen sind gelöscht.
+2247	Ordner wählen
+2248	Der Index ließ sich nicht anpassen: {0}
+2249	Der Index ist gelöscht und wird neu aufgebaut.
+2250	Der Index ist gelöscht; das Lesen der Dokumenttexte ist angehalten.
+2251	Der Index von „{0}“ ist gelöscht.
+2252	Der Index ließ sich nicht löschen: {0}
+2253	Ihre Belegarchive ({0}) sind noch nicht durchsuchbar. Als Suchorte hinzufügen?
+2254	Hinzufügen
+2255	Der Index für {0} wird im Hintergrund aufgebaut.
+2256	Suchorte verwalten
+2257	suchorte suche index orte ordner ausschlüsse verwalten hinzufügen entfernen löschen größe everything
+2258	Suchorte
+2259	Noch kein Suchort – ohne Suchort wird ohne Index gesucht.
+2261	Neuer Suchort (Pfad)
+2267	Neuer Ausschluss (Pfad)
+2273	Läuft Everything, beantwortet es reine Namenssuchen ohne Index sofort. Dabei gelten Everythings eigene Ausschlüsse – was Everything nicht erfasst, fehlt im Ergebnis. Aus: die Ordner werden selbst durchsucht (langsamer).
+2274	Ort des Index
+2275	Einstellungsordner liegt auf einem Netz- oder Wechsellaufwerk – der Index liegt deshalb im lokalen Programmdatenordner.
+2278	Ordner in „{0}“, die nicht durchsucht werden.
+2279	Such_orte
+2280	Ordner (Pfad) – leer: Ordner wählen
+2281	Suchort _hinzufügen …
+2282	Suchort _entfernen
+2283	Index dieses Suchorts _löschen
+2284	A_usschlüsse
+2285	Ordner im Suchort (Pfad) – leer: Ordner wählen
+2286	Ausschluss hin_zufügen …
+2287	Ausschluss en_tfernen
+2288	_Versteckte und Systemordner überspringen
+2289	Everything für die _Namenssuche verwenden
+2290	_Gesamten Index löschen
+2291	Zuletzt benutzte _Suchen löschen
+2292	Änderungen wirken sofort und werden gleich gespeichert. Entf: Eintrag der Liste entfernen · Esc: schließen
+2293	Suchorte und Inde_x verwalten …
+2294	Suchorte und ihre Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
