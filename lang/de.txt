@@ -2125,3 +2125,16 @@
 2280	</li>\n</ol>\n
 2281	Meldet restic am Ende „Fatal: There were 1 errors“ mit „failed to restore timestamp“ für einen Ordner wie C:\\Users, sind die Dateien trotzdem vollständig zurückgeholt: Windows erlaubt bei solchen schreibgeschützten Ordnern nur nicht, das Änderungsdatum zu setzen.
 2282	</body>\n</html>\n
+2283	Gerade läuft eine Sicherung. Das Kennwort lässt sich ändern, sobald sie beendet ist.
+2284	Ein Lauf des Auftrags „{0}“ läuft oder wartet noch. Das Kennwort lässt sich ändern, sobald er beendet ist.
+2285	Das bisherige Kennwort dieses Auftrags ist auf diesem Rechner nicht verfügbar. Es lässt sich nicht ändern.
+2286	Das neue Kennwort ist das bisherige.
+2287	Ziel „{0}“: {1}
+2288	Prüfe das Ziel „{0}“ …
+2289	Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}
+2290	Am Ziel „{0}“ liegt nicht mehr die gemerkte Sicherung, nichts wurde geändert.
+2291	Füge dem Ziel „{0}“ das neue Kennwort hinzu …
+2292	Das neue Kennwort konnte nicht abgelegt werden, nichts wurde geändert: {0}
+2293	Das Ziel „{0}“ nahm das neue Kennwort nicht an, nichts wurde geändert: {1}
+2294	Entferne am Ziel „{0}“ das alte Kennwort …
+2295	Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.

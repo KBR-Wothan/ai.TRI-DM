@@ -1513,3 +1513,16 @@
 2278	List the snapshots: enter the “snapshots” command from above. restic asks for the password: type the password from this sheet (it is not shown while you type) and press Enter. If a list appears, target and password are correct.
 2279	Get the latest snapshot back: enter the “restore” command from above and answer the password question as in the previous step. The folder after “--target” should be empty or not exist yet (here {0}); choose a folder with enough free space. restic recreates the original path of the files in it: a file {1} then ends up in {2}.
 2281	If restic ends with “Fatal: There were 1 errors” and “failed to restore timestamp” for a folder such as C:\\Users, the files have still been restored completely: for such read-only folders Windows just does not allow the modification date to be set.
+2283	A backup is running right now. The password can be changed as soon as it has finished.
+2284	A run of the job “{0}” is running or waiting. The password can be changed as soon as it has finished.
+2285	The current password of this job is not available on this computer. It cannot be changed.
+2286	The new password is the current one.
+2287	Target “{0}”: {1}
+2288	Checking the target “{0}” …
+2289	The target “{0}” cannot be reached or the password does not fit; nothing was changed: {1}
+2290	The target “{0}” no longer holds the remembered backup; nothing was changed.
+2291	Adding the new password to the target “{0}” …
+2292	The new password could not be stored; nothing was changed: {0}
+2293	The target “{0}” did not accept the new password; nothing was changed: {1}
+2294	Removing the old password at the target “{0}” …
+2295	An extra key was left at the target {0}; it does no harm and is removed at the next run.
