@@ -87,6 +87,9 @@ namespace Aitri
             services.Jobs = jobs;
             IPdfTools pdf = HeadlessRuntime.CreatePdf(b.Platform);
             services.Pdf = pdf;
+            // ob die Werkzeuge der Texterkennung da sind, im Hintergrund fragen (F15: die Frage legt einen Ordner an); die Oberfläche liest den Zwischenspeicher
+            services.PdfStatus = new PdfToolsStatus(pdf);
+            _ = services.PdfStatus.RefreshAsync();
             services.Host = HeadlessRuntime.CreateHost(b, jobs, freshKiSettings: false, pdf);
             services.JobPipe = JobChannelClient.PipeName(place.Dir);
             // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem

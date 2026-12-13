@@ -87,6 +87,15 @@ namespace Aitri
         Task<OcrResult> MakeSearchableAsync(string source, string target, OcrOptions o, CancellationToken ct);
 
         /// <summary>
+        /// Der Text jeder Seite von <paramref name="source"/> (Seite für Seite, Seiten ohne Text werden erkannt; mit
+        /// <see cref="OcrOptions.SkipIfText"/> bleibt vorhandener Text, wie er ist) – <b>ohne</b> eine PDF zu schreiben: weder ein Ziel noch eine
+        /// Kopie, die Quelle bleibt unverändert. Darum werden auch signierte PDFs und E-Rechnungen erkannt (F14); <see cref="MakeSearchableAsync"/>
+        /// lässt sie unberührt, weil es sie neu schreiben müsste. Fehler und Ausnahmen wie bei <see cref="MakeSearchableAsync"/>
+        /// (<see cref="OcrException"/>, <see cref="PdfToolsUnavailableException"/>, <see cref="FsException"/>, <see cref="OperationCanceledException"/>).
+        /// </summary>
+        Task<IReadOnlyList<string>> RecognizePagesAsync(string source, OcrOptions o, CancellationToken ct);
+
+        /// <summary>
         /// Die ersten <paramref name="maxPages"/> Seiten der PDF <paramref name="path"/> als PNG: <paramref name="dpi"/>, längste Seite
         /// höchstens <paramref name="maxSide"/> Bildpunkte, jedes Bild höchstens <see cref="IDocumentReader.MaxImageBytes"/> groß (ein größeres
         /// wird kleiner gerendert). Fehler: <see cref="FsException"/>; Abbruch: <see cref="OperationCanceledException"/>.

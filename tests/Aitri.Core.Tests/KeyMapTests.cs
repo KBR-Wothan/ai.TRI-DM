@@ -201,6 +201,7 @@ namespace Aitri.Core.Tests
                 // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
                 ["search.open"] = "Alt+F7",
                 ["search.gaps"] = "",
+                ["search.recognize"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

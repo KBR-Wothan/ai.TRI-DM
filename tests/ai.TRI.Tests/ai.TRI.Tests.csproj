@@ -20,5 +20,6 @@
     <Compile Include="..\Aitri.Core.Tests\FakeJobRunner.cs" Link="FakeJobRunner.cs" />
     <!-- Listenquelle für Listen-Tabs (Suchergebnis, flache Ansicht), gemeinsam mit den Kerntests -->
     <Compile Include="..\Aitri.Core.Tests\TestListSource.cs" Link="TestListSource.cs" />
+    <Compile Include="..\Aitri.Core.Tests\FakePdfTools.cs" Link="FakePdfTools.cs" />
   </ItemGroup>
 </Project>

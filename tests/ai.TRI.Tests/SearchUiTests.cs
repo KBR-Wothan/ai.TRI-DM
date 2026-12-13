@@ -52,7 +52,7 @@ namespace Aitri.Tests
         /// <summary>Suchindex dieses Fensters ohne Datenbank: Schreiber oder Leser, merkt sich die angelegten Suchorte.</summary>
         sealed class FakeIndexControl : IIndexControl
         {
-            public IndexPlace? Place => null;
+            public IndexPlace? Place { get; set; }
             public ISearchIndex? Index => null;
             public bool Ready { get; set; } = true;
             public bool IsWriter { get; set; } = true;
@@ -406,6 +406,111 @@ namespace Aitri.Tests
             // dasselbe per Befehl (Palette): search.gaps
             w.Execute("search.gaps");
             WaitForOverlay<GapListDialog>(w).Cancel();
+            Pump.Until(() => !OverlayOpen(w));
+            w.Close();
+        }
+
+        /// <summary>
+        /// „Text erkennen“ in der Lückenliste: sichtbar bei Scans ohne Textebene, bedienbar für Scans im Suchort (Werkzeuge da, Fenster pflegt den
+        /// Index); der Klick schließt die Liste und reiht den Auftrag ein (<c>search.recognize</c>).
+        /// </summary>
+        [AvaloniaFact]
+        public void Search_GapList_RecognizeButton_QueuesJobForScansInSearchLocation()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string pdf = File(a, "Rechnung.pdf"), scan = File(a, "Scan.pdf");
+            var ui = Open(env, a);
+            var tools = new Aitri.Core.Tests.FakePdfTools();
+            ui.Rt.Services.Pdf = tools;
+            ui.Rt.Services.PdfStatus = new PdfToolsStatus(tools);
+            ui.Rt.Services.PdfStatus.RefreshAsync().Wait(TestContext.Current.CancellationToken);
+            ui.Rt.Services.Settings.Search = new SearchSettings { Locations = [new SearchLocation { Path = a }] };
+            ui.Index.Place = new IndexPlace(env.Folder("Index"), false);
+            ui.Reader.Pages(pdf, "die Rechnung");
+            ui.Reader.Texts[scan] = new IndexText([], true, false, TextState.NoTextLayer, "Scan");
+            MainWindow w = ui.W;
+            Pump.Until(() => ListOf(w).IsFocused);
+            AltF7(w);
+            WaitForOverlay<SearchDialog>(w);
+            Type(w, "Rechnung");
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitForResult(ui, 1);
+            Pump.Until(() => GapsOf(w).IsEffectivelyVisible && GapsOf(w).GapText == "1 Datei nicht durchsucht");
+
+            GapsOf(w).GapButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var gaps = WaitForOverlay<GapListDialog>(w);
+            Assert.True(gaps.RecognizeControl.IsEffectivelyVisible);
+            Assert.True(gaps.RecognizeControl.IsEffectivelyEnabled);
+            Assert.Null(gaps.RecognizeNoteText);
+            gaps.RecognizeControl.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump.Until(() => !OverlayOpen(w));
+
+            Pump.Until(() => ui.Rt.Services.Queue!.Jobs.OfType<OcrIndexJob>().Any());
+            OcrIndexJob job = ui.Rt.Services.Queue!.Jobs.OfType<OcrIndexJob>().Single();
+            Assert.Equal(new[] { scan }, job.Files);
+            w.Close();
+        }
+
+        /// <summary>Fehlen die Werkzeuge der Texterkennung (aus dem Zwischenspeicher), ist der Knopf ausgegraut und der Grund steht darüber.</summary>
+        [AvaloniaFact]
+        public void Search_GapList_RecognizeButton_ToolsMissing_DisabledWithReason()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string pdf = File(a, "Rechnung.pdf"), scan = File(a, "Scan.pdf");
+            var ui = Open(env, a);
+            var tools = new Aitri.Core.Tests.FakePdfTools { UnavailableMessage = "Das Programm zur Texterkennung (Tesseract) fehlt." };
+            ui.Rt.Services.Pdf = tools;
+            ui.Rt.Services.PdfStatus = new PdfToolsStatus(tools);
+            ui.Rt.Services.PdfStatus.RefreshAsync().Wait(TestContext.Current.CancellationToken);
+            ui.Rt.Services.Settings.Search = new SearchSettings { Locations = [new SearchLocation { Path = a }] };
+            ui.Index.Place = new IndexPlace(env.Folder("Index"), false);
+            ui.Reader.Pages(pdf, "die Rechnung");
+            ui.Reader.Texts[scan] = new IndexText([], true, false, TextState.NoTextLayer, "Scan");
+            MainWindow w = ui.W;
+            Pump.Until(() => ListOf(w).IsFocused);
+            AltF7(w);
+            WaitForOverlay<SearchDialog>(w);
+            Type(w, "Rechnung");
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitForResult(ui, 1);
+            Pump.Until(() => GapsOf(w).IsEffectivelyVisible);
+            GapsOf(w).GapButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var gaps = WaitForOverlay<GapListDialog>(w);
+
+            Assert.True(gaps.RecognizeControl.IsEffectivelyVisible);
+            Assert.False(gaps.RecognizeControl.IsEffectivelyEnabled);
+            Assert.Equal("Das Programm zur Texterkennung (Tesseract) fehlt.", gaps.RecognizeNoteText);
+            gaps.Cancel();
+            Pump.Until(() => !OverlayOpen(w));
+            Assert.Empty(ui.Rt.Services.Queue!.Jobs);
+            w.Close();
+        }
+
+        /// <summary>Ohne Scans im Ergebnis zeigt die Lückenliste keinen Knopf „Text erkennen“.</summary>
+        [AvaloniaFact]
+        public void Search_GapList_NoScans_NoRecognizeButton()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a");
+            string pdf = File(a, "Rechnung.pdf"), secret = File(a, "Geheim.pdf");
+            var ui = Open(env, a);
+            ui.Reader.Pages(pdf, "die Rechnung");
+            ui.Reader.Texts[secret] = new IndexText([], true, false, TextState.Protected, "Kennwort");
+            MainWindow w = ui.W;
+            Pump.Until(() => ListOf(w).IsFocused);
+            AltF7(w);
+            WaitForOverlay<SearchDialog>(w);
+            Type(w, "Rechnung");
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            WaitForResult(ui, 1);
+            Pump.Until(() => GapsOf(w).IsEffectivelyVisible);
+            GapsOf(w).GapButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var gaps = WaitForOverlay<GapListDialog>(w);
+
+            Assert.False(gaps.RecognizeControl.IsEffectivelyVisible);
+            gaps.Cancel();
             Pump.Until(() => !OverlayOpen(w));
             w.Close();
         }

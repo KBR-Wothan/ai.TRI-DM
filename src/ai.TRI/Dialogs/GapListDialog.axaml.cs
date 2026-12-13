@@ -19,18 +19,30 @@ namespace Aitri.Dialogs
         /// <summary>So viele Pfade zeigt ein aufgeklappter Grund höchstens; der Rest wird gezählt.</summary>
         const int MaxPaths = 2000;
 
+        /// <summary>Das Ergebnis, wenn „Text erkennen“ gewählt wurde (der Aufrufer führt <c>search.recognize</c> aus, sobald der Dialog zu ist).</summary>
+        public const string RecognizeRequested = @"recognize";
+
         readonly List<Expander> _sections = new();
         readonly List<IReadOnlyList<string>> _paths = new();
+        readonly SearchSource? _source;
+        readonly Func<SearchCommands.RecognizeOffer>? _offer;
 
         public GapListDialog()
         {
             InitializeComponent();
             CloseButton.Click += (_, _) => Cancel();
+            RecognizeButton.Click += (_, _) =>
+            {
+                if (RecognizeButton.IsEnabled) Close(RecognizeRequested);
+            };
         }
 
-        public GapListDialog(SearchSource s) : this()
+        /// <param name="offer">Was „Text erkennen“ jetzt anbietet (<see cref="SearchCommands.RecognizeFiles"/>, nur aus dem Speicher); null = ohne den Knopf.</param>
+        public GapListDialog(SearchSource s, Func<SearchCommands.RecognizeOffer>? offer = null) : this()
         {
             ArgumentNullException.ThrowIfNull(s);
+            _source = s;
+            _offer = offer;
             AutomationProperties.SetName(this, L.T("Nicht durchsuchte Dateien"));
             SearchGaps gaps = s.Gaps;
             int count = gaps.Count;
@@ -44,7 +56,34 @@ namespace Aitri.Dialogs
                     AddSection(SearchForm.ReasonText(r) + @" (" + paths.Count.ToString(Controls.FileColumns.Culture) + @")", paths);
             if (gaps.EverythingMismatch is { Count: > 0 } mismatch)
                 AddSection(L.F("Everything kannte anders – selbst durchsucht ({0})", mismatch.Count), mismatch);
+            RefreshRecognize();
         }
+
+        /// <summary>
+        /// „Text erkennen“: sichtbar, wenn das Ergebnis Scans ohne Textebene hat; bedienbar, wenn <c>search.recognize</c> es jetzt anbietet,
+        /// sonst ausgegraut mit dem Grund darüber (Werkzeuge fehlen, kein Suchort, anderes Fenster pflegt den Index). Nur Speicher, kein
+        /// Dateizugriff – auch aufgerufen, sobald die Werkzeugprüfung im Hintergrund fertig ist (aus dem UI-Thread).
+        /// </summary>
+        public void RefreshRecognize()
+        {
+            bool scans = _source != null && _offer != null
+                && _source.Gaps.ByReason.TryGetValue(GapReason.NoTextLayer, out IReadOnlyList<string>? list) && list.Count > 0;
+            RecognizeButton.IsVisible = scans;
+            if (!scans)
+            {
+                RecognizeNote.IsVisible = false;
+                return;
+            }
+            SearchCommands.RecognizeOffer offer = _offer!();
+            RecognizeButton.IsEnabled = offer.Reason == null;
+            string? note = offer.Reason ?? (offer.Outside > 0 ? L.F("{0} Dateien liegen in keinem Suchort und bleiben aus.", offer.Outside) : null);
+            RecognizeNote.Text = note;
+            RecognizeNote.IsVisible = note != null;
+        }
+
+        // für Tests
+        internal Button RecognizeControl => RecognizeButton;
+        internal string? RecognizeNoteText => RecognizeNote.IsVisible ? RecognizeNote.Text : null;
 
         // für Tests
         internal IReadOnlyList<Expander> Sections => _sections;
