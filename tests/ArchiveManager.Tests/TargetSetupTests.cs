@@ -20,6 +20,8 @@ namespace ToxArchiv.Tests
             data = Path.Combine(dir.Path, "daten");
             BackupPaths.DataDirOverride = data;
             BackupPaths.RcloneOverride = Path.Combine(TestEnv.RepoRoot, "tools", "rclone.exe");
+            BackupPaths.ResticOverride = Path.Combine(TestEnv.RepoRoot, "tools", "restic.exe");
+            BackupPaths.ResticCacheOverride = Path.Combine(dir.Path, "cache");
         }
 
         public void Dispose()
@@ -28,6 +30,8 @@ namespace ToxArchiv.Tests
             NetPath.DriveToUnc = oldResolver;
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
+            BackupPaths.ResticOverride = null;
+            BackupPaths.ResticCacheOverride = null;
             dir.Dispose();
         }
 
@@ -678,6 +682,605 @@ namespace ToxArchiv.Tests
             var t = CloudLogin.Choices(Recorded("onedrive-config_type.json"));
             Assert.Equal("OneDrive Personal or Business (onedrive)", t[0].Value);
             Assert.Equal("Sharepoint site name or URL (url)", t[2].Value);
+        }
+
+        // ---------- Verschlüsselt: Kennwort, Verbinden, Ablageart ----------
+
+        const string RepoPw = "geüheim \"$x\" %PATH% ß";   // beim Verbinden gilt jedes Kennwort, auch eines, das EntryError ablehnte
+
+        BackupTarget RepoTarget()
+        {
+            return new BackupTarget { Name = "Tresor", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "tresor"), Mode = StoreMode.Encrypted };
+        }
+
+        // ein Repository mit dem Kennwort RepoPw und je einem Stand für jede Marke
+        BackupTarget MakeRepo(params string[] tags)
+        {
+            var t = RepoTarget();
+            Directory.CreateDirectory(t.Path);
+            ResticRepo.Init(t, RepoPw, new Progress());
+            string file = Path.Combine(dir.Path, "quelle.txt");
+            File.WriteAllText(file, "Inhalt");
+            string list = Path.Combine(dir.Path, "liste.bin");
+            File.WriteAllBytes(list, new System.Text.UTF8Encoding(false).GetBytes(file + "\0"));
+            foreach (string tag in tags)
+            {
+                var r = Restic.For(t, RepoPw).Run(new[] { "backup", "--files-from-raw", list, "--tag", tag }, new Progress());
+                Assert.True(r.ExitCode == 0, "Rückgabewert " + r.ExitCode + ": " + string.Join(" | ", r.Errors));
+            }
+            return t;
+        }
+
+        // Der Assistent legt nichts im Datenordner ab: kein Kennwort, keine Bindung
+        void AssertNothingStored()
+        {
+            Assert.False(Directory.Exists(Path.Combine(data, "kennwort")), "Kennwortordner angelegt");
+            Assert.False(Directory.Exists(Path.Combine(data, "stand")), "Zustandsordner angelegt");
+        }
+
+        [Fact]
+        public void SecretNeeded_Cases()
+        {
+            var none = new BackupJob { Name = "Ohne" };
+            Assert.Equal(SecretStep.Create, TargetSetup.SecretNeeded(none, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Connect, TargetSetup.SecretNeeded(none, RepoPlace.Repository));
+            Assert.Equal(SecretStep.None, TargetSetup.SecretNeeded(none, RepoPlace.Foreign));
+            Assert.Equal(SecretStep.None, TargetSetup.SecretNeeded(none, RepoPlace.Unreachable));
+
+            var pending = new BackupJob { Name = "Vorbereitet", PendingPassword = "ABCDE-FGHJK-LMNPQ" };
+            Assert.Equal(SecretStep.None, TargetSetup.SecretNeeded(pending, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Connect, TargetSetup.SecretNeeded(pending, RepoPlace.Repository));
+
+            var stored = new BackupJob { Name = "Gespeichert" };
+            JobSecret.Write(stored.Id, "gespeichertes Kennwort");
+            Assert.Equal(SecretStep.None, TargetSetup.SecretNeeded(stored, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Connect, TargetSetup.SecretNeeded(stored, RepoPlace.Repository));
+        }
+
+        [Fact]
+        public void ConnectCheck_RightPassword_SetsPendingRepoIdAndPassword()
+        {
+            var t = MakeRepo("csam-aaaa1111");
+            var job = new BackupJob { Name = "Neu" };
+            var mine = RepoTarget();
+            string err = TargetSetup.ConnectCheck(job, mine, RepoPw, new Progress(), out var tags);
+            Assert.Null(err);
+            Assert.Equal(ResticRepo.Open(t, RepoPw, new Progress()), mine.PendingRepoId);
+            Assert.Matches("^[0-9a-f]{64}$", mine.PendingRepoId);
+            Assert.Equal(RepoPw, job.PendingPassword);
+            Assert.Null(mine.PendingTag);   // die Marke wählt der Assistent (ConnectTag)
+            AssertNothingStored();
+        }
+
+        [Fact]
+        public void ConnectCheck_WrongPassword_Text_NothingSet()
+        {
+            MakeRepo("csam-aaaa1111");
+            var job = new BackupJob { Name = "Neu" };
+            var mine = RepoTarget();
+            string err = TargetSetup.ConnectCheck(job, mine, "ganz anderes Kennwort", new Progress(), out var tags);
+            Assert.Equal(L.T("Das Kennwort passt nicht zu dieser Sicherung."), err);
+            Assert.Null(mine.PendingRepoId);
+            Assert.Null(mine.PendingTag);
+            Assert.Null(job.PendingPassword);
+            Assert.Empty(tags);
+            Assert.NotNull(TargetSetup.ConnectCheck(job, mine, "", new Progress(), out tags));   // leer: gar nicht erst versucht
+            Assert.Null(job.PendingPassword);
+            AssertNothingStored();
+        }
+
+        [Fact]
+        public void ConnectCheck_JobHasOtherPassword_Refused()
+        {
+            MakeRepo("csam-aaaa1111");
+            var job = new BackupJob { Name = "Mit Kennwort", PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV" };
+            var mine = RepoTarget();
+            // auch mit dem richtigen Kennwort der Sicherung: der Auftrag hat schon ein anderes
+            string err = TargetSetup.ConnectCheck(job, mine, RepoPw, new Progress(), out var tags);
+            Assert.Equal(L.T("Diese Sicherung hat ein anderes Kennwort als der Auftrag. Bitte einen eigenen Auftrag für sie anlegen."), err);
+            Assert.Null(mine.PendingRepoId);
+            Assert.Equal("ABCDE-FGHJK-LMNPQ-RSTUV", job.PendingPassword);
+
+            // gespeichertes Kennwort des Auftrags ebenso
+            var stored = new BackupJob { Name = "Gespeichert" };
+            JobSecret.Write(stored.Id, "ABCDE-FGHJK-LMNPQ-RSTUV");
+            Assert.Equal(err, TargetSetup.ConnectCheck(stored, mine, RepoPw, new Progress(), out tags));
+            Assert.Null(stored.PendingPassword);
+            Assert.Null(mine.PendingRepoId);
+
+            // passt das Kennwort des Auftrags, geht es – das getippte spielt dann keine Rolle, nichts Neues vorgemerkt
+            var same = new BackupJob { Name = "Gleich", PendingPassword = RepoPw };
+            Assert.Null(TargetSetup.ConnectCheck(same, mine, "", new Progress(), out tags));
+            Assert.Equal(64, mine.PendingRepoId.Length);
+            Assert.Equal(RepoPw, same.PendingPassword);
+        }
+
+        [Fact]
+        public void ConnectCheck_ReturnsTagsOfRepo()
+        {
+            MakeRepo("csam-bbbb2222", "csam-aaaa1111", "csam-bbbb2222");
+            var job = new BackupJob { Name = "Neu" };
+            Assert.Null(TargetSetup.ConnectCheck(job, RepoTarget(), RepoPw, new Progress(), out var tags));
+            Assert.Equal(new[] { "csam-aaaa1111", "csam-bbbb2222" }, tags.ToArray());
+
+            // Auswahl der Marke: mehrere → fragen (null), genau eine → diese, keine → die des Auftrags
+            Assert.Null(TargetSetup.ConnectTag(job, tags));
+            Assert.Equal("csam-bbbb2222", TargetSetup.ConnectTag(job, new List<string> { "csam-bbbb2222" }));
+            Assert.Equal(ResticRepo.DefaultTag(job), TargetSetup.ConnectTag(job, new List<string>()));
+
+            // ein Repository ohne Stände: keine Marken
+            Directory.Delete(RepoTarget().Path, true);
+            MakeRepo();
+            Assert.Null(TargetSetup.ConnectCheck(new BackupJob(), RepoTarget(), RepoPw, new Progress(), out tags));
+            Assert.Empty(tags);
+        }
+
+        [Fact]
+        public void ModeBlocker_ForeignFolder_Text()
+        {
+            string probe = L.T("Der Zielordner ist nicht leer und enthält keine verschlüsselte Sicherung. Bitte einen leeren Ordner wählen.");
+            Assert.Equal(probe, TargetSetup.ModeBlocker(RepoPlace.Foreign, StoreMode.Encrypted, probe));
+            Assert.Contains(L.T("Bitte einen leeren Ordner wählen."), TargetSetup.ModeBlocker(RepoPlace.Foreign, StoreMode.Encrypted, ""));
+            Assert.Equal("nicht erreichbar", TargetSetup.ModeBlocker(RepoPlace.Unreachable, StoreMode.Encrypted, "nicht erreichbar"));
+            Assert.Null(TargetSetup.ModeBlocker(RepoPlace.Empty, StoreMode.Encrypted, ""));
+            Assert.Null(TargetSetup.ModeBlocker(RepoPlace.Repository, StoreMode.Encrypted, ""));
+            // eine vorhandene Sicherung ohne Verschlüsselung bleibt für Zeitreise und Spiegel wählbar (wie bisher)
+            Assert.Null(TargetSetup.ModeBlocker(RepoPlace.Foreign, StoreMode.TimeTravel, probe));
+            Assert.Null(TargetSetup.ModeBlocker(RepoPlace.Foreign, StoreMode.Mirror, probe));
+            Assert.Null(TargetSetup.ModeBlocker(RepoPlace.Empty, StoreMode.Mirror, ""));
+        }
+
+        [Fact]
+        public void ModeBlocker_TimeTravelIntoRepo_Text()
+        {
+            string tt = TargetSetup.ModeBlocker(RepoPlace.Repository, StoreMode.TimeTravel, "");
+            string mi = TargetSetup.ModeBlocker(RepoPlace.Repository, StoreMode.Mirror, "");
+            Assert.False(string.IsNullOrEmpty(tt));
+            Assert.Equal(tt, mi);
+            Assert.Contains("verschlüsselte Sicherung", tt);
+
+            // echt erkannt: ein Repository am Ziel
+            var t = MakeRepo();
+            var place = ResticRepo.Probe(t, new Progress(), out string msg);
+            Assert.Equal(RepoPlace.Repository, place);
+            Assert.Equal(tt, TargetSetup.ModeBlocker(place, StoreMode.TimeTravel, msg));
+        }
+
+        [Fact]
+        public void Probe_OnConfigCopy_SameAsResticRepo()
+        {
+            var t = RepoTarget();
+            Directory.CreateDirectory(t.Path);
+            Assert.Equal(RepoPlace.Empty, TargetSetup.Probe(t, new Progress(), out string msg));
+            Assert.Equal("", msg);
+            ResticRepo.Init(t, RepoPw, new Progress());
+            Assert.Equal(RepoPlace.Repository, TargetSetup.Probe(t, new Progress(), out msg));
+
+            // Cloud-Adressform über ein alias-Remote: ein fremder Ordner
+            string aliasRoot = Path.Combine(dir.Path, "remote");
+            Directory.CreateDirectory(Path.Combine(aliasRoot, "Archiv", "aktuell"));
+            var c = TestRemote.Create(aliasRoot, "Archiv");
+            Assert.Equal(RepoPlace.Foreign, TargetSetup.Probe(c, new Progress(), out msg));
+            Assert.Contains("Bitte einen leeren Ordner wählen", msg);
+        }
+
+        [Fact]
+        public void SheetJob_AddsTarget_ReadsNoBinding_WritesNothing()
+        {
+            var job = new BackupJob { Name = "Archiv" };
+            job.Targets.Add(new BackupTarget { Name = "Alt", Kind = TargetKind.Local, Path = @"E:\alt", Mode = StoreMode.Encrypted });
+            job.Targets.Add(new BackupTarget { Name = "Zeitreise", Kind = TargetKind.Local, Path = @"E:\zr" });
+            var added = RepoTarget();
+            added.PendingRepoId = new string('a', 64);
+            added.PendingTag = "csam-uebernommen";
+            var sj = TargetSetup.SheetJob(job, added);
+            Assert.Equal(3, sj.Targets.Count);
+            Assert.Equal(2, job.Targets.Count);                          // der Auftrag selbst bleibt unverändert
+            Assert.Null(job.Targets[0].PendingTag);
+            Assert.Equal("csam-uebernommen", sj.Targets[2].PendingTag);
+            Assert.Equal(ResticRepo.DefaultTag(job), sj.Targets[0].PendingTag);
+
+            string html = EmergencySheet.Html(sj, "ABCDE-FGHJK", new List<Account>(), new DateTime(2026, 12, 13));
+            Assert.Contains("csam-uebernommen", html);
+            Assert.Contains(ResticRepo.DefaultTag(job), html);
+            AssertNothingStored();
+
+            // ein Ziel mit gemerkter Bindung behält deren Marke
+            ResticRepo.WriteBinding(job.Id, job.Targets[0].Id, new RepoBinding { RepoId = new string('b', 64), Tag = "csam-gemerkt" });
+            sj = TargetSetup.SheetJob(job, added);
+            Assert.Null(sj.Targets[0].PendingTag);
+            Assert.Contains("csam-gemerkt", EmergencySheet.Html(sj, "ABCDE-FGHJK", null, DateTime.Now));
+        }
+
+        // ---------- Auftragsfenster: Kennwortschritt gesperrt, Kennwort eingeben, Ort ändern, Speichern ----------
+
+        // Ein Auftrag mit einem verschlüsselten Ziel am Ort von RepoTarget, gebunden an die Kennung des Repositorys repo
+        BackupJob BoundJob(BackupTarget repo)
+        {
+            var job = new BackupJob { Name = "Tresor-Auftrag" };
+            var t = RepoTarget();
+            t.SheetConfirmed = true;
+            job.Targets.Add(t);
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = ResticRepo.Open(repo, RepoPw, new Progress()), Tag = ResticRepo.DefaultTag(job) });
+            return job;
+        }
+
+        // Kennwortdatei da, aber nicht entschlüsselbar (anderer Benutzer oder Rechner)
+        void LoseSecret(BackupJob job)
+        {
+            Directory.CreateDirectory(Path.Combine(data, "kennwort"));
+            File.WriteAllText(Path.Combine(data, "kennwort", job.Id + ".pass"), Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }));
+            Assert.True(JobSecret.Lost(job.Id));
+        }
+
+        [Fact]
+        public void SecretNeeded_LostPasswordWithExistingEncryptedTarget_Blocked()
+        {
+            var job = new BackupJob { Name = "Verloren" };
+            job.Targets.Add(new BackupTarget { Name = "Alt", Kind = TargetKind.Local, Path = @"E:\alt", Mode = StoreMode.Encrypted });
+            LoseSecret(job);
+            // weder ein neues Kennwort (überschriebe das der vorhandenen Ziele) noch ein Verbinden mit einem anderen
+            Assert.Equal(SecretStep.Blocked, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Blocked, TargetSetup.SecretNeeded(job, RepoPlace.Repository));
+            Assert.Equal(SecretStep.None, TargetSetup.SecretNeeded(job, RepoPlace.Foreign));
+            // ein vorgemerktes Kennwort gilt
+            job.PendingPassword = "ABCDE-FGHJK-LMNPQ";
+            Assert.Equal(SecretStep.None, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+        }
+
+        [Fact]
+        public void SecretNeeded_LostPasswordFileButNoEncryptedTarget_Create()
+        {
+            var job = new BackupJob { Name = "Ohne Tresor" };
+            job.Targets.Add(new BackupTarget { Name = "Zeitreise", Kind = TargetKind.Local, Path = @"E:\zr" });
+            LoseSecret(job);
+            Assert.Equal(SecretStep.Create, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Connect, TargetSetup.SecretNeeded(job, RepoPlace.Repository));
+        }
+
+        [Fact]
+        public void SecretNeeded_MissingPasswordWithBoundTarget_Blocked()
+        {
+            // Kennwortdatei fehlt ganz, ein verschlüsseltes Ziel hat schon eine Sicherung: kein neues Kennwort
+            var job = new BackupJob { Name = "Ohne Datei" };
+            var t = new BackupTarget { Name = "Alt", Kind = TargetKind.Local, Path = @"E:\alt", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = ResticRepo.DefaultTag(job) });
+            Assert.Null(JobSecret.Read(job.Id));
+            Assert.False(JobSecret.Lost(job.Id));
+            Assert.Equal(SecretStep.Blocked, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Blocked, TargetSetup.SecretNeeded(job, RepoPlace.Repository));
+        }
+
+        [Fact]
+        public void SecretNeeded_MissingPasswordUnboundTarget_Create()
+        {
+            // das verschlüsselte Ziel lief noch nie (keine Bindung): ein neues Kennwort sperrt niemanden aus
+            var job = new BackupJob { Name = "Noch nie gelaufen" };
+            job.Targets.Add(new BackupTarget { Name = "Neu", Kind = TargetKind.Local, Path = @"E:\neu", Mode = StoreMode.Encrypted });
+            Assert.Equal(SecretStep.Create, TargetSetup.SecretNeeded(job, RepoPlace.Empty));
+            Assert.Equal(SecretStep.Connect, TargetSetup.SecretNeeded(job, RepoPlace.Repository));
+            AssertNothingStored();
+        }
+
+        [Fact]
+        public void ApplyPending_BoundTargetWithoutMatchingPassword_Refused()
+        {
+            var job = new BackupJob { Name = "Gebunden" };
+            var t = new BackupTarget { Name = "Alt", Kind = TargetKind.Local, Path = @"E:\alt", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = ResticRepo.DefaultTag(job) });
+            // kein Kennwort abgelegt: ein vorgemerktes ersetzt nie das der vorhandenen Sicherung
+            job.PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV";
+            Assert.Throws<InvalidOperationException>(() => JobSecret.ApplyPending(job));
+            Assert.Null(JobSecret.Read(job.Id));
+            // ein anderes lesbares ebenso nicht
+            JobSecret.Write(job.Id, "bisheriges Kennwort");
+            Assert.Throws<InvalidOperationException>(() => JobSecret.ApplyPending(job));
+            Assert.Equal("bisheriges Kennwort", JobSecret.Read(job.Id));
+            // dasselbe: nichts zu tun
+            job.PendingPassword = "bisheriges Kennwort";
+            JobSecret.ApplyPending(job);
+            Assert.Null(job.PendingPassword);
+            Assert.Equal("bisheriges Kennwort", JobSecret.Read(job.Id));
+        }
+
+        [Fact]
+        public void EnterPassword_ReadableButWrongStored_Replaced()
+        {
+            var job = BoundJob(MakeRepo("csam-aaaa1111"));
+            JobSecret.Write(job.Id, "lesbar, aber falsch");
+            Assert.NotNull(TargetSetup.EnterPassword(job, "auch falsch", new Progress()));
+            Assert.Equal("lesbar, aber falsch", JobSecret.Read(job.Id));
+            Assert.Null(TargetSetup.EnterPassword(job, RepoPw, new Progress()));
+            Assert.Equal(RepoPw, JobSecret.Read(job.Id));
+        }
+
+        [Fact]
+        public void MoveCheck_SamePlace_NoChange()
+        {
+            var job = BoundJob(MakeRepo());
+            JobSecret.Write(job.Id, RepoPw);
+            var t = job.Targets[0];
+            Assert.Null(TargetSetup.MoveCheck(job, t, new BackupTarget { Kind = TargetKind.Local, Path = t.Path + @"\" }, new Progress()));
+            Assert.True(t.SheetConfirmed);   // derselbe Ort: keine Änderung, das Notfallblatt gilt weiter
+            Assert.Equal(RepoTarget().Path, t.Path);
+        }
+
+        [Fact]
+        public void EnterPassword_Right_Stored()
+        {
+            var job = BoundJob(MakeRepo("csam-aaaa1111"));
+            LoseSecret(job);
+            // jedes Kennwort, auch eines, das EntryError ablehnt: es ist das vorhandene vom Notfallblatt
+            Assert.NotNull(JobSecret.EntryError(RepoPw));
+            Assert.Null(TargetSetup.EnterPassword(job, RepoPw, new Progress()));
+            Assert.Equal(RepoPw, JobSecret.Read(job.Id));
+            Assert.False(JobSecret.Lost(job.Id));
+        }
+
+        [Fact]
+        public void EnterPassword_Wrong_Text_NotStored()
+        {
+            var job = BoundJob(MakeRepo());
+            LoseSecret(job);
+            Assert.Equal(L.F("Das Kennwort passt nicht zur Sicherung am Ziel „{0}“.", "Tresor"),
+                TargetSetup.EnterPassword(job, "ganz anderes Kennwort", new Progress()));
+            Assert.True(JobSecret.Lost(job.Id));
+            Assert.Equal(L.T("Bitte das Kennwort eingeben."), TargetSetup.EnterPassword(job, "", new Progress()));
+            Assert.True(JobSecret.Lost(job.Id));
+        }
+
+        [Fact]
+        public void EnterPassword_NoReachableBoundTarget_Refused()
+        {
+            // gebunden, aber die Sicherung ist nicht da (Laufwerk getrennt): nichts, gegen das sich prüfen ließe
+            var job = BoundJob(MakeRepo());
+            LoseSecret(job);
+            Directory.Move(job.Targets[0].Path, Path.Combine(dir.Path, "weg"));
+            string text = L.T("Das Kennwort ließ sich nicht prüfen: Keine Sicherung dieses Auftrags ist gerade erreichbar. Gespeichert wurde nichts.");
+            Assert.Equal(text, TargetSetup.EnterPassword(job, RepoPw, new Progress()));
+            Assert.True(JobSecret.Lost(job.Id));
+            // ohne gemerkte Sicherung ebenso
+            var unbound = new BackupJob { Name = "Ungebunden" };
+            unbound.Targets.Add(RepoTarget());
+            Assert.Equal(text, TargetSetup.EnterPassword(unbound, RepoPw, new Progress()));
+            Assert.Null(JobSecret.Read(unbound.Id));
+        }
+
+        [Fact]
+        public void MoveCheck_SameRepoMoved_Accepts_Unconfirms()
+        {
+            var job = BoundJob(MakeRepo("csam-aaaa1111"));
+            JobSecret.Write(job.Id, RepoPw);
+            var t = job.Targets[0];
+            string moved = Path.Combine(dir.Path, "umgezogen", "tresor");
+            Directory.CreateDirectory(Path.GetDirectoryName(moved));
+            Directory.Move(t.Path, moved);
+            Assert.Null(TargetSetup.MoveCheck(job, t, new BackupTarget { Kind = TargetKind.Local, Path = moved }, new Progress()));
+            Assert.Equal(moved, t.Path);
+            Assert.Equal(TargetKind.Local, t.Kind);
+            Assert.Equal("", t.Remote);
+            Assert.Equal(StoreMode.Encrypted, t.Mode);
+            Assert.False(t.SheetConfirmed);   // das Notfallblatt nennt noch den alten Ort
+        }
+
+        [Fact]
+        public void MoveCheck_OtherRepo_Refused()
+        {
+            var job = BoundJob(MakeRepo());
+            JobSecret.Write(job.Id, RepoPw);
+            var t = job.Targets[0];
+            string old = t.Path;
+            string other = Path.Combine(dir.Path, "anderer");
+            Directory.CreateDirectory(other);
+            ResticRepo.Init(new BackupTarget { Kind = TargetKind.Local, Path = other }, RepoPw, new Progress());   // gleiches Kennwort, andere Sicherung
+            Assert.Equal(L.T("Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen."),
+                TargetSetup.MoveCheck(job, t, new BackupTarget { Kind = TargetKind.Local, Path = other }, new Progress()));
+            Assert.Equal(old, t.Path);
+            Assert.True(t.SheetConfirmed);
+        }
+
+        [Fact]
+        public void MoveCheck_EmptyFolder_Refused()
+        {
+            var job = BoundJob(MakeRepo());
+            JobSecret.Write(job.Id, RepoPw);
+            var t = job.Targets[0];
+            string empty = Path.Combine(dir.Path, "leer");
+            Directory.CreateDirectory(empty);
+            Assert.Equal(L.T("Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen."),
+                TargetSetup.MoveCheck(job, t, new BackupTarget { Kind = TargetKind.Local, Path = empty }, new Progress()));
+            Assert.Equal(RepoTarget().Path, t.Path);
+            Assert.Empty(Directory.GetFileSystemEntries(empty));   // nichts angelegt
+        }
+
+        [Fact]
+        public void Save_AppliesPending_PasswordReadableAfterSave()
+        {
+            string src = Path.Combine(dir.Path, "quelle");
+            Directory.CreateDirectory(src);
+            var job = new BackupJob { Name = "Neu", PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV" };
+            job.AddSource(src);
+            var t = RepoTarget();
+            t.PendingRepoId = new string('c', 64);
+            t.PendingTag = "csam-fremd";
+            job.Targets.Add(t);
+            Assert.Null(BackupStatus.SaveJob(job, out bool saved));
+            Assert.True(saved);
+            Assert.Equal("ABCDE-FGHJK-LMNPQ-RSTUV", JobSecret.Read(job.Id));
+            Assert.Equal("csam-fremd", ResticRepo.ReadBinding(job.Id, t.Id).Tag);
+            Assert.Null(job.PendingPassword);
+            Assert.Null(t.PendingRepoId);
+            Assert.Single(JobStore.Load());
+
+            // ungültig: nichts gespeichert, nichts abgelegt
+            var bad = new BackupJob { Name = "", PendingPassword = "ABCDE-FGHJK-LMNPQ-WXYZ2" };
+            bad.AddSource(src);
+            bad.Targets.Add(new BackupTarget { Name = "T2", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "t2"), Mode = StoreMode.Encrypted });
+            Assert.NotNull(BackupStatus.SaveJob(bad, out saved));
+            Assert.False(saved);
+            Assert.Null(JobSecret.Read(bad.Id));
+            Assert.Single(JobStore.Load());
+
+            // das Vorgemerkte ließ sich nicht ablegen: Der Auftrag ist nicht gespeichert (sonst stünde ein verschlüsseltes Ziel
+            // ohne Kennwort in jobs.json), die vorgemerkten Werte bleiben für einen neuen Versuch
+            var half = new BackupJob { Name = "Halb", PendingPassword = "ABCDE-FGHJK-LMNPQ-WXYZ3" };
+            half.AddSource(src);
+            half.Targets.Add(new BackupTarget { Name = "T3", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "t3"), Mode = StoreMode.Encrypted, PendingRepoId = "kurz" });
+            string err = BackupStatus.SaveJob(half, out saved);
+            Assert.False(saved);
+            Assert.StartsWith(L.T("Das Kennwort oder die Verbindung zur Sicherung ließ sich nicht ablegen – der Auftrag ist nicht gespeichert:"), err);
+            Assert.Single(JobStore.Load());
+            Assert.Equal("ABCDE-FGHJK-LMNPQ-WXYZ3", half.PendingPassword);
+            Assert.Equal("kurz", half.Targets[0].PendingRepoId);
+        }
+
+        // Ein Lauf hält die Sperre: Cloud-Ziele werden nicht über die gemeinsame rclone-Konfiguration geöffnet (Verbinden,
+        // Kennwort eingeben, Ort ändern); lokale Ziele schon
+        [Fact]
+        public void CloudTarget_RunLockHeld_ConnectEnterMoveRefused()
+        {
+            var cloud = new BackupTarget { Name = "Wolke", Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Tresor", Mode = StoreMode.Encrypted };
+            var job = new BackupJob { Name = "J" };
+            job.Targets.Add(cloud);
+            ResticRepo.WriteBinding(job.Id, cloud.Id, new RepoBinding { RepoId = new string('d', 64), Tag = ResticRepo.DefaultTag(job) });
+            JobSecret.Write(job.Id, RepoPw);
+            string busy = TargetSetup.CloudBusy(cloud);
+            Assert.Null(busy);
+            using (RunLock.TryAcquire())
+            {
+                busy = TargetSetup.CloudBusy(cloud);
+                Assert.NotNull(busy);
+                Assert.Null(TargetSetup.CloudBusy(RepoTarget()));
+                Assert.Equal(busy, TargetSetup.ConnectCheck(new BackupJob { Name = "K" }, cloud, RepoPw, new Progress(), out _));
+                Assert.Equal(busy, TargetSetup.EnterPassword(job, "anderes Kennwort", new Progress()));
+                Assert.Equal(RepoPw, JobSecret.Read(job.Id));
+                var local = RepoTarget();
+                ResticRepo.WriteBinding(job.Id, local.Id, new RepoBinding { RepoId = new string('d', 64), Tag = ResticRepo.DefaultTag(job) });
+                Assert.Equal(busy, TargetSetup.MoveCheck(job, local, new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Neu" }, new Progress()));
+            }
+        }
+
+        // jobs.json lässt sich nicht schreiben: Kennwort und Bindung sind schon abgelegt (harmlos ohne Auftrag), die vorgemerkten
+        // Werte bleiben am Auftrag; der zweite Versuch speichert alles
+        [Fact]
+        public void Save_JobsFileLocked_PendingKept_RetrySaves()
+        {
+            string src = Path.Combine(dir.Path, "quelle");
+            Directory.CreateDirectory(src);
+            JobStore.Save(new List<BackupJob>());
+            string jobsFile = Path.Combine(BackupPaths.DataDir, "jobs.json");
+            var job = new BackupJob { Name = "Neu", PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV" };
+            job.AddSource(src);
+            var t = RepoTarget();
+            t.SheetConfirmed = true;
+            t.PendingRepoId = new string('c', 64);
+            job.Targets.Add(t);
+            File.SetAttributes(jobsFile, FileAttributes.ReadOnly);
+            try
+            {
+                string err = BackupStatus.SaveJob(job, out bool saved);
+                Assert.False(saved);
+                Assert.StartsWith(L.T("Der Auftrag konnte nicht gespeichert werden:"), err);
+                Assert.Equal("ABCDE-FGHJK-LMNPQ-RSTUV", job.PendingPassword);
+                Assert.Equal(new string('c', 64), t.PendingRepoId);
+                Assert.Empty(JobStore.Load());
+            }
+            finally { File.SetAttributes(jobsFile, FileAttributes.Normal); }
+            Assert.Null(BackupStatus.SaveJob(job, out bool saved2));
+            Assert.True(saved2);
+            Assert.Equal("ABCDE-FGHJK-LMNPQ-RSTUV", JobSecret.Read(job.Id));
+            Assert.Equal(new string('c', 64), ResticRepo.ReadBinding(job.Id, t.Id).RepoId);
+            Assert.Single(JobStore.Load());
+        }
+
+        // Kein verschlüsseltes Ziel mehr: Das Kennwort wird beim Speichern entfernt (ein Auftrag ohne je eins bleibt unberührt)
+        [Fact]
+        public void Save_LastEncryptedRemoved_PasswordDeleted()
+        {
+            string src = Path.Combine(dir.Path, "quelle");
+            Directory.CreateDirectory(src);
+            var job = new BackupJob { Name = "Mit", PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV" };
+            job.AddSource(src);
+            job.Targets.Add(RepoTarget());
+            Assert.Null(BackupStatus.SaveJob(job, out _));
+            Assert.NotNull(JobSecret.Read(job.Id));
+
+            job.Targets.Clear();
+            job.Targets.Add(new BackupTarget { Name = "Zeitreise", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "zr"), Mode = StoreMode.TimeTravel });
+            Assert.Null(BackupStatus.SaveJob(job, out bool saved));
+            Assert.True(saved);
+            Assert.Null(JobSecret.Read(job.Id));
+            Assert.False(JobSecret.Lost(job.Id));
+
+            var plain = new BackupJob { Name = "Ohne" };
+            plain.AddSource(src);
+            plain.Targets.Add(new BackupTarget { Name = "Zeitreise2", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "zr2"), Mode = StoreMode.TimeTravel });
+            Assert.Null(BackupStatus.SaveJob(plain, out saved));
+            Assert.True(saved);
+        }
+
+        // In einer Sitzung das letzte verschlüsselte Ziel entfernt und ein neues angelegt (neues Kennwort vorgemerkt): Das
+        // vorgemerkte Kennwort wird abgelegt und nicht danach gelöscht
+        [Fact]
+        public void Save_EncryptedReplacedInOneSession_NewPasswordKept()
+        {
+            string src = Path.Combine(dir.Path, "quelle");
+            Directory.CreateDirectory(src);
+            var job = new BackupJob { Name = "Tausch", PendingPassword = "ABCDE-FGHJK-LMNPQ-RSTUV" };
+            job.AddSource(src);
+            job.Targets.Add(RepoTarget());
+            Assert.Null(BackupStatus.SaveJob(job, out _));
+
+            job.Targets.Clear();
+            job.PendingPassword = "VWXYZ-ABCDE-FGHJK-LMNPQ";
+            job.Targets.Add(new BackupTarget { Name = "Neu", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "neu"), Mode = StoreMode.Encrypted });
+            Assert.Null(BackupStatus.SaveJob(job, out bool saved));
+            Assert.True(saved);
+            Assert.Equal("VWXYZ-ABCDE-FGHJK-LMNPQ", JobSecret.Read(job.Id));
+        }
+
+        [Fact]
+        public void DiscardedForm_LeavesNoSecretNoBindingNothingAtTarget()
+        {
+            // Kernweg des Assistenten ohne Fenster auf der Kopie im Auftragsfenster – danach nicht gespeichert
+            var job = new BackupJob { Name = "Verworfen" };
+            var work = job.Clone();
+            // 1. leerer Ordner: neues Kennwort, Notfallblatt
+            var t = RepoTarget();
+            Assert.True(TargetSetup.Test(t).Ok);
+            Assert.Equal(RepoPlace.Empty, TargetSetup.Probe(t, new Progress(), out _));
+            Assert.Equal(SecretStep.Create, TargetSetup.SecretNeeded(work, RepoPlace.Empty));
+            work.PendingPassword = JobSecret.Generate();
+            t.Name = "Tresor";
+            t.SheetConfirmed = true;
+            Assert.Contains(ResticRepo.DefaultTag(work), EmergencySheet.Html(TargetSetup.SheetJob(work, t), work.PendingPassword, null, DateTime.Now));
+            work.Targets.Add(t);
+            // 2. vorhandene Sicherung verbinden (wie der Assistent auf einer Kopie)
+            string there = Path.Combine(dir.Path, "vorhanden");
+            Directory.CreateDirectory(there);
+            ResticRepo.Init(new BackupTarget { Kind = TargetKind.Local, Path = there }, RepoPw, new Progress());
+            var c = new BackupTarget { Name = "Vorhanden", Kind = TargetKind.Local, Path = there, Mode = StoreMode.Encrypted };
+            Assert.Null(TargetSetup.ConnectCheck(job.Clone(), c, RepoPw, new Progress(), out _));
+            Assert.NotNull(c.PendingRepoId);
+            work.Targets.Add(c);
+            // Fenster verworfen: nichts abgelegt (erst prüfen, dass es keinen Zustandsordner gibt – ReadBinding legt ihn an)
+            AssertNothingStored();
+            Assert.Null(JobSecret.Read(job.Id));
+            Assert.Null(TargetSetup.StoredBinding(job.Id, t.Id));
+            Assert.Null(ResticRepo.ReadBinding(job.Id, t.Id));
+            Assert.Null(ResticRepo.ReadBinding(job.Id, c.Id));
+            Assert.Empty(Directory.GetFileSystemEntries(t.Path));
+        }
+
+        [Fact]
+        public void SheetFileName_Cases()
+        {
+            Assert.Equal("Notfallblatt Archiv 2026.html", TargetSetup.SheetFileName("Archiv 2026"));
+            Assert.Equal("Notfallblatt a_b_c.html", TargetSetup.SheetFileName("a/b:c"));
+            Assert.Equal("Notfallblatt.html", TargetSetup.SheetFileName("  "));
+            Assert.Equal("Notfallblatt.html", TargetSetup.SheetFileName(null));
         }
 
         [Fact]

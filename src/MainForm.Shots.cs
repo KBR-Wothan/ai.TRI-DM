@@ -16,6 +16,8 @@ namespace ToxArchiv
         ///   sichern           – Liste mit allen Zuständen aus dem vorbereiteten Verlauf. Damit auch „wartet“ zu sehen ist, hält der
         ///                       Testmodus die Benutzersperre (wie ein anderer Prozess) und reiht Probeläufe des letzten Auftrags
         ///                       mit mehreren Zielen ein; danach wird alles wieder abgebrochen (ohne Verlaufszeile).
+        ///   sichern:verschluesselt – Liste mit dem ersten verschlüsselten Ziel gewählt (Zustände aus dem Testordner, z. B. in
+        ///                       Ordnung, Notfallblatt nicht bestätigt, Kennwort fehlt); Zustandstexte nach &lt;png&gt;.txt.
         ///   sichern:probelauf – echter Probelauf des ersten Auftrags mit nur lokalen, vorhandenen Zielen; fotografiert das Fenster.
         ///   sichern:protokoll – öffnet das neueste Protokoll im Verlauf des ersten Ziels, das eines hat.
         ///   sichern:lauf      – Lauf über die Oberfläche mit diesem Auftrag: Probelauf, „Jetzt sichern“ mit „Abbrechen“ in der
@@ -72,6 +74,22 @@ namespace ToxArchiv
                             SaveShot(this, ShotFile);
                             backupQueue.CancelAll();
                             after(500, delegate { if (held != null) held.Dispose(); finish(); });
+                        });
+                        return;
+                    }
+                case @"sichern:verschluesselt":
+                    {
+                        // erstes verschlüsseltes Ziel (am liebsten eines in Ordnung) wählen: Zeile mit Ständen, Hinweis statt
+                        // „Vergleichen …“; die übrigen verschlüsselten Ziele zeigen ihre Zustände (Notfallblatt, Kennwort)
+                        var enc = backupView.TestJobs.SelectMany(j => j.Targets.Where(x => x.Mode == StoreMode.Encrypted).Select(x => new { j, x })).ToList();
+                        var pick = enc.FirstOrDefault(a => a.x.SheetConfirmed && !JobSecret.Lost(a.j.Id)) ?? enc.FirstOrDefault();
+                        if (pick == null) { File.WriteAllText(ShotFile + @".txt", @"kein verschlüsseltes Ziel im Testordner"); finish(); return; }
+                        backupView.TestSelect(pick.j.Name, pick.x.Name);
+                        after(800, delegate
+                        {
+                            File.WriteAllText(ShotFile + @".txt", string.Join("\r\n", enc.Select(a => a.j.Name + @" → " + a.x.Name + @": " + backupView.TestStateText(a.j.Name, a.x.Name))));
+                            SaveShot(this, ShotFile);
+                            finish();
                         });
                         return;
                     }

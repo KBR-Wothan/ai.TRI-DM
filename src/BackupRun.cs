@@ -16,7 +16,10 @@ namespace ToxArchiv
         public string FailAfter;
     }
 
-    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning }
+    /// <summary>Ergebnis eines Laufs. Nur verschlüsselte Ziele: SheetMissing (Notfallblatt nicht bestätigt), PasswordMissing
+    /// (Kennwort fehlt oder passt nicht), RepoMismatch (Sicherung am Ziel fehlt oder ist eine andere). Im Verlauf stehen die
+    /// Namen – neue Werte nur anhängen oder einfügen, nie umbenennen.</summary>
+    public enum RunResult { Ok, Warnings, Failed, TargetUnreachable, AuthExpired, AuthMissing, QuotaFull, Blocked, AlreadyRunning, SheetMissing, PasswordMissing, RepoMismatch }
 
     /// <summary>Bericht eines Sicherungslaufs.</summary>
     public sealed class RunReport
@@ -34,6 +37,10 @@ namespace ToxArchiv
         public int Corrected;
         public List<string> CorrectedRels = new List<string>();
         public bool Full, DryRun;
+        /// <summary>Verschlüsseltes Ziel: Kennung des Stands, den dieser Lauf angelegt hat (leer: keiner), und die Anzahl der Stände
+        /// des Auftrags am Ziel danach (0: unbekannt).</summary>
+        public string Snapshot = "";
+        public int Snapshots;
         public RunResult Result;
         /// <summary>Der Lauf wurde abgebrochen (Ergebnis Failed mit „Abgebrochen.“): gefahrlos, der nächste Lauf setzt fort –
         /// die Oberfläche zeigt das nicht als Fehler.</summary>
@@ -53,7 +60,8 @@ namespace ToxArchiv
 
     /// <summary>
     /// Führt einen Sicherungslauf ins normale Format aus (aktuell / versionen / _archivemanager); Ziele mit der Ablageart
-    /// „Spiegel“ übergibt Run nach der gemeinsamen Prüfung (Sperre, Anmeldung, Check) an MirrorRunner. Jeder Zugriff aufs Ziel
+    /// „Spiegel“ übergibt Run nach der gemeinsamen Prüfung (Sperre, Anmeldung, Check) an MirrorRunner, verschlüsselte Ziele an
+    /// ResticRunner (restic statt rclone für die Daten). Jeder Zugriff aufs Ziel
     /// geht über TargetFs (rclone) – für lokale, Netz- und Cloud-Ziele gleich; Pfade am Ziel sind relativ zur Zielwurzel,
     /// mit '/'. Der lokale Zustand je Auftrag und Ziel (letzter.tsv.gz, offen.tsv, abgleich.txt, lauf.lock) liegt im
     /// Datenordner. Größe und Zeit am Ziel werden je Teilbaum bzw. je Dateiliste gebündelt geholt, nie je Datei.
@@ -130,6 +138,14 @@ namespace ToxArchiv
                 Problem = problem;
                 Result = result;
             }
+        }
+
+        /// <summary>Der Lauf endet mit einem bestimmten Ergebnis (verschlüsselte Ziele: Notfallblatt, Kennwort, Sicherung am
+        /// Ziel); RunLocked übernimmt Meldung und Ergebnis.</summary>
+        internal sealed class RunStopped : Exception
+        {
+            public RunResult Result { get; }
+            public RunStopped(RunResult result, string message) : base(message) { Result = result; }
         }
 
         internal sealed class Source
@@ -272,7 +288,8 @@ namespace ToxArchiv
 
         /// <summary>Zugriff aufs Ziel für Lauf und Vergleichsansicht: rclone mit der Konfiguration des Ziels und dem Testhaken
         /// des Laufs. null bei einem Cloud-Ziel ohne nutzbare Anmeldung – das Kennwort der Konfiguration ist nicht lesbar, oder
-        /// das Konto (Remote) fehlt in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration).</summary>
+        /// das Konto (Remote) fehlt in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration). Lassen sich
+        /// die Konten nicht lesen, wirft es RcloneConfigException (kein „Anmeldung fehlt“).</summary>
         internal static TargetFs OpenTarget(BackupTarget target, Progress p, out Rclone rc)
         {
             rc = null;
@@ -307,6 +324,14 @@ namespace ToxArchiv
             bad = JobCheck.RunConflict(job, target, others);
             if (bad != null) return Stop(rep, RunResult.Failed, bad);
 
+            // Verschlüsseltes Ziel: ohne bestätigtes Notfallblatt oder ohne Kennwort nicht einmal das Ziel ansehen
+            if (target.Mode == StoreMode.Encrypted)
+            {
+                try { ResticRunner.Ready(job, target); }
+                catch (RunStopped ex) { return Stop(rep, ex.Result, ex.Message); }
+                catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
+            }
+
             // 1. Ziel prüfen – bei Misserfolg nichts anfassen, auch lokal nicht
             Dest d;
             try
@@ -321,10 +346,13 @@ namespace ToxArchiv
                 d = new Dest(fs, rc, target.Kind, rep);
             }
             catch (OperationCanceledException) { rep.Cancelled = true; return Stop(rep, RunResult.Failed, L.T("Abgebrochen.")); }
+            // Die Konten ließen sich nicht lesen: Fehler mit dem Grund, nicht „Anmeldung fehlt“ (die Anmeldung kann in Ordnung sein)
+            catch (RcloneConfigException ex) { return Stop(rep, RunResult.Failed, ex.UserText); }
             catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
 
             FileStream runLock = null;
             var problem = RcloneProblem.None;
+            RunResult? stopped = null;
             try
             {
                 string state = BackupPaths.TargetState(job.Id, target.Id);
@@ -335,10 +363,16 @@ namespace ToxArchiv
 
                 // Spiegel: eigene Zielbindung über die Verwaltungsdatei statt _archivemanager/job.txt, eigener Ablauf. Den
                 // Stempel setzt MirrorRunner erst nach der Prüfung der Bindung (Protokolle schreibt ein Spiegel ohnehin
-                // nur lokal).
-                if (target.Mode == StoreMode.Mirror) MirrorRunner.Run(job, d.Fs, state, o, p, rep);
-                else RunTimeTravel(job, d, state, stamp, o, p, rep);
+                // nur lokal). Verschlüsselt: restic-Repository, gebunden über repo.txt im Datenordner (ResticRunner).
+                switch (target.Mode)
+                {
+                    case StoreMode.Mirror: MirrorRunner.Run(job, d.Fs, state, o, p, rep); break;
+                    case StoreMode.TimeTravel: RunTimeTravel(job, d, state, stamp, o, p, rep); break;
+                    case StoreMode.Encrypted: ResticRunner.Run(job, target, state, o, p, rep); break;
+                    default: throw new NotSupportedException("StoreMode " + target.Mode);
+                }
             }
+            catch (RunStopped ex) { rep.Errors.Add(ex.Message); stopped = ex.Result; }
             catch (RunFailed ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (TargetException ex) { rep.Errors.Add(ex.Message); problem = ex.Problem; }
             catch (OperationCanceledException) { rep.Cancelled = true; rep.Errors.Add(L.T("Abgebrochen.")); }
@@ -350,7 +384,7 @@ namespace ToxArchiv
             }
 
             rep.End = DateTime.Now;
-            rep.Result = rep.Errors.Count > 0 ? ResultOf(problem)
+            rep.Result = rep.Errors.Count > 0 ? stopped ?? ResultOf(problem)
                 : rep.Warnings.Count > 0 ? RunResult.Warnings : RunResult.Ok;
             return rep;
         }

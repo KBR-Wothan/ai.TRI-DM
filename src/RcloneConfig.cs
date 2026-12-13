@@ -8,6 +8,16 @@ using System.Text.Json.Serialization;
 
 namespace ToxArchiv
 {
+    /// <summary>rclone konnte die Konten der Konfiguration nicht lesen (Message: der Grund). Nicht dasselbe wie „das Konto
+    /// fehlt“: die Anmeldung kann in Ordnung sein.</summary>
+    public sealed class RcloneConfigException : Exception
+    {
+        public RcloneConfigException(string detail) : base(detail) { }
+
+        /// <summary>Meldung für Lauf und Anzeige.</summary>
+        public string UserText { get { return L.F("Die Konten ließen sich gerade nicht lesen: {0}", Message); } }
+    }
+
     /// <summary>Eine Frage (oder das Ende) der Einrichtung eines rclone-Remotes ohne Konsole.</summary>
     public sealed class ConfigStep
     {
@@ -295,18 +305,36 @@ namespace ToxArchiv
                 throw new InvalidOperationException(L.T("Die verschlüsselte rclone-Konfiguration ließ sich mit dem gespeicherten Kennwort nicht lesen."));
         }
 
-        /// <summary>Namen aller Remotes der Konfiguration (leer, wenn sie nicht lesbar ist).</summary>
+        /// <summary>Namen aller Remotes der Konfiguration. Keine Konten ist eine leere Liste; scheitert rclone (startet nicht,
+        /// Konfiguration nicht lesbar), wirft es RcloneConfigException mit dem Grund – ein Fehler ist nicht „kein Konto“.</summary>
         public static List<string> Remotes()
         {
-            return TryRemotes() ?? new List<string>();
+            string error;
+            var l = ReadRemotes(out error);
+            if (l == null) throw new RcloneConfigException(error);
+            return l;
         }
 
-        /// <summary>Wie Remotes, aber null, wenn rclone die Konfiguration nicht lesen konnte (keine Konten ≠ Fehler).</summary>
+        /// <summary>Wie Remotes, aber null statt Ausnahme, wenn rclone die Konfiguration nicht lesen konnte (für die Anzeige).</summary>
         public static List<string> TryRemotes()
         {
+            string error;
+            return ReadRemotes(out error);
+        }
+
+        static List<string> ReadRemotes(out string error)
+        {
+            error = null;
             var l = new List<string>();
-            var r = Rclone.ForUser().Run(new List<string> { "listremotes" }, new Progress());
-            if (r.ExitCode != 0) return null;
+            RcloneResult r;
+            try { r = Rclone.ForUser().Run(new List<string> { "listremotes" }, new Progress()); }
+            catch (System.ComponentModel.Win32Exception ex) { error = ex.Message; return null; }
+            catch (IOException ex) { error = ex.Message; return null; }
+            if (r.ExitCode != 0)
+            {
+                error = r.Errors.Count > 0 ? r.Errors[0] : L.F("rclone endete mit Rückgabewert {0}.", r.ExitCode);
+                return null;
+            }
             foreach (string line in r.StdOut.Split('\n'))
             {
                 string t = line.Trim();
@@ -375,7 +403,8 @@ namespace ToxArchiv
 
         static ConfigStep Step(List<string> args, Progress p, string result)
         {
-            var rc = Rclone.ForUser();
+            // Kennwort der Konfiguration nur über eine Pipe, nie in der Umgebung: rclone startet hier den Browser.
+            var rc = Rclone.ForUserLogin();
             if (result != null) rc.ExtraEnv["RCLONE_RESULT"] = result;
             var r = rc.Run(args, p);
             LastStepCalls = rc.CallLog;

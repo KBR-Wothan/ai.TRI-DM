@@ -161,6 +161,26 @@ namespace ToxArchiv.Tests
             Assert.Contains("t", RcloneConfig.Remotes());
         }
 
+        // rclone lässt sich nicht starten (Datei ist kein Programm): ein Fehler, nicht „keine Konten“
+        [Fact]
+        public void Remotes_RcloneFails_Throws()
+        {
+            string fake = Path.Combine(dir.Path, "rclone.exe");
+            File.WriteAllText(fake, "kein Programm");
+            BackupPaths.RcloneOverride = fake;
+            var ex = Assert.Throws<RcloneConfigException>(() => RcloneConfig.Remotes());
+            Assert.False(string.IsNullOrWhiteSpace(ex.Message));
+            Assert.Null(RcloneConfig.TryRemotes());
+        }
+
+        // ... und eine Konfiguration ohne Konten ist weiterhin eine leere Liste
+        [Fact]
+        public void Remotes_NoAccounts_IsEmptyList()
+        {
+            Assert.Empty(RcloneConfig.Remotes());
+            Assert.Empty(RcloneConfig.TryRemotes());
+        }
+
         [Fact]
         public void Begin_CloudType_EncryptsConfigBeforeFirstWrite()
         {
@@ -180,6 +200,72 @@ namespace ToxArchiv.Tests
             Assert.NotEmpty(RcloneConfig.LastStepCalls);
             Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("GEHEIMES", c));
             Assert.All(RcloneConfig.LastStepCalls, c => Assert.DoesNotContain("--result", c));
+        }
+
+        // Task 11. Ein Konto (sftp), dessen "ssh"-Befehl eine Umgebung ausgibt: rclone startet ihn als Kindprozess, so wie
+        // es bei der Anmeldung den Browser startet. Die Konfiguration ist verschlüsselt, ohne das Kennwort lässt sie sich nicht lesen.
+        string MakeChildDumpConfig(out string dump)
+        {
+            Directory.CreateDirectory(dir.Path);
+            dump = Path.Combine(dir.Path, "kindumgebung.txt");
+            string script = Path.Combine(dir.Path, "kind.cmd");
+            File.WriteAllText(script, "@echo off\r\nset > \"" + dump + "\"\r\nexit /b 1\r\n");
+            var s = RcloneConfig.Begin("kind", "sftp", new Dictionary<string, string> { { "host", "localhost" }, { "ssh", script } }, new Progress());
+            Assert.True(s.Done && !s.Failed, s.Error);
+            RcloneConfig.EnsureEncrypted();
+            return RcloneConfig.Password();
+        }
+
+        [Fact]
+        public void PasswordCommand_ChildEnvironment()
+        {
+            // Feststellung (Step 1): Liest rclone das Kennwort über --password-command, setzt es RCLONE_CONFIG_PASS nicht selbst.
+            string dump;
+            string pw = MakeChildDumpConfig(out dump);
+            string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe") + " /d /c echo %CSSAM_TEST_PW%";
+            var rc = new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, null);
+            rc.ExtraEnv["CSSAM_TEST_PW"] = pw;
+            rc.Run(new List<string> { "lsd", "kind:", "--password-command", cmd }, new Progress());
+            Assert.True(File.Exists(dump), "rclone hat die Konfiguration nicht gelesen (der Kindprozess lief nicht)");
+            string env = File.ReadAllText(dump);
+            Assert.DoesNotContain("RCLONE_CONFIG_PASS", env);
+        }
+
+        [Fact]
+        public void Login_Calls_HaveNoConfigPassInEnvironment()
+        {
+            string dump;
+            string pw = MakeChildDumpConfig(out dump);
+
+            // Gegenprobe: mit ForUser gelangt das Kennwort über die Umgebung auch in den Kindprozess
+            Rclone.ForUser().Run(new List<string> { "lsd", "kind:" }, new Progress());
+            Assert.True(File.Exists(dump));
+            Assert.Contains("RCLONE_CONFIG_PASS=" + pw, File.ReadAllText(dump));
+            File.Delete(dump);
+
+            // Anmeldung: das Kennwort kommt über die Pipe, der Kindprozess hat weder die Variable noch das Kennwort
+            var rc = Rclone.ForUserLogin();
+            var r = rc.Run(new List<string> { "lsd", "kind:" }, new Progress());
+            Assert.True(File.Exists(dump), "rclone konnte die Konfiguration über --password-command nicht lesen: " + string.Join(" ", r.Errors));
+            string env = File.ReadAllText(dump);
+            Assert.DoesNotContain("RCLONE_CONFIG_PASS", env);
+            Assert.DoesNotContain(pw, env);
+            Assert.DoesNotContain(pw, string.Join(" ", rc.CallLog));
+        }
+
+        [Fact]
+        public void Login_WrongPassword_DoesNotHang_AndFails()
+        {
+            string dump;
+            MakeChildDumpConfig(out dump);
+            // falsches Kennwort über den Pipe-Weg gegen die verschlüsselte Konfiguration
+            var rc = new Rclone(BackupPaths.Rclone, RcloneConfig.FilePath, "falsches-Kennwort") { PasswordViaPipe = true };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = rc.Run(new List<string> { "lsd", "kind:" }, new Progress());
+            sw.Stop();
+            Assert.NotEqual(0, r.ExitCode);
+            Assert.False(File.Exists(dump));
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), "dauerte " + sw.Elapsed);
         }
 
         [Fact]

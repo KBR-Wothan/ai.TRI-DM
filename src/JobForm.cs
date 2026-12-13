@@ -11,14 +11,21 @@ namespace ToxArchiv
     /// Ausschlüsse und Optionen. Das Fenster arbeitet auf einer Kopie des Auftrags und ersetzt ihn erst bei „Speichern“ in der
     /// Auftragsliste (JobStore); Result ist dann der gespeicherte Auftrag, sonst null. Geprüft wird in JobCheck. Ort und
     /// Ablageart eines gespeicherten Ziels sind nicht änderbar, nur sein Name („Umbenennen“); ein anderer Ort ist ein neues
-    /// Ziel. Quellen entstehen nur über BackupJob.AddSource (ihr Name bleibt danach fest).
+    /// Ziel. Quellen entstehen nur über BackupJob.AddSource (ihr Name bleibt danach fest). Verschlüsselte Ziele haben eigene
+    /// Aktionen (Notfallblatt, Kennwort ändern/eingeben, Ort ändern; JobFormSecret.cs). Schließen ohne „Speichern“ fragt
+    /// nach, wenn etwas geändert wurde.
     /// </summary>
-    public sealed class JobForm : Form
+    public sealed partial class JobForm : Form
     {
-        readonly BackupJob work;      // Kopie; das Original bleibt bis zum Speichern unberührt
+        BackupJob work;               // Kopie; das Original bleibt bis zum Speichern unberührt (nach „Kennwort ändern“ neu geladen)
         readonly bool isNew;
+        readonly string storedName;   // Name des gespeicherten Auftrags (Angebot eines neuen Notfallblatts nach dem Umbenennen)
+        bool dirty, filling;          // dirty: etwas am Auftrag geändert und noch nicht gespeichert
         /// <summary>Der gespeicherte Auftrag nach „Speichern“, sonst null.</summary>
         public BackupJob Result;
+        /// <summary>Gespeichertes hat sich geändert, auch ohne „Speichern“ (Kennwort geändert oder eingegeben): Die Übersicht
+        /// liest danach neu ein.</summary>
+        public bool StoredChanged;
         /// <summary>Die Warteschlange des Bereichs „Sichern“ (für die Prüfung „Sicherung läuft?“ im Zielassistenten, M5); null
         /// = nur die Sperre anderer Prozesse.</summary>
         public BackupQueue Queue;
@@ -26,7 +33,7 @@ namespace ToxArchiv
         readonly TextBox txtName = new TextBox(), txtExcl = new TextBox();
         readonly DataGridView gridSrc = UiUtil.Grid(false), gridTgt = UiUtil.Grid(false);
         readonly CheckBox cbJunk = new CheckBox(), cbOnline = new CheckBox(), cbHash = new CheckBox();
-        readonly Label lblNoTime = new Label();
+        readonly Label lblNoTime = new Label(), lblModeNote = new Label();
         Button btnRemoveSrc, btnRemoveTgt, btnRename;
         List<Account> accounts = new List<Account>();
         readonly ToolTip tip = UiUtil.Tip();
@@ -37,6 +44,7 @@ namespace ToxArchiv
         {
             isNew = job == null;
             work = job == null ? new BackupJob() : job.Clone();
+            storedName = isNew ? null : job.Name;
             Text = isNew ? L.T("Neuer Auftrag") : L.T("Auftrag bearbeiten");
             Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -92,7 +100,15 @@ namespace ToxArchiv
             UiUtil.Hint(tip, btnRemoveTgt, "Nimmt das gewählte Ziel aus dem Auftrag. Die Dateien am Ziel selbst bleiben erhalten.");
             btnRename = UiUtil.Btn("Umbenennen …", delegate { RenameTarget(); });
             UiUtil.Hint(tip, btnRename, "Ändert nur den angezeigten Namen. Ort und Ablageart eines gespeicherten Ziels lassen sich nicht ändern – ein anderer Ort ist ein neues Ziel (entfernen und hinzufügen).");
-            gbTgt.Controls.Add(GridWithButtons(gridTgt, addTgt, btnRemoveTgt, btnRename));
+            var tgtBox = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, Dock = DockStyle.Fill, Margin = Padding.Empty };
+            tgtBox.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            tgtBox.Controls.Add(GridWithButtons(gridTgt, addTgt, btnRemoveTgt, btnRename));
+            tgtBox.Controls.Add(BuildEncryptedRow());   // nur bei einem gewählten verschlüsselten Ziel sichtbar
+            lblModeNote.AutoSize = true; lblModeNote.MaximumSize = new Size(TextWidth, 0); lblModeNote.Margin = new Padding(0, 4, 0, 0);
+            lblModeNote.ForeColor = SystemColors.GrayText;
+            lblModeNote.Text = L.T("Die Ablageart eines Ziels lässt sich nicht ändern. Dafür ein neues Ziel anlegen und das alte entfernen.");
+            tgtBox.Controls.Add(lblModeNote);
+            gbTgt.Controls.Add(tgtBox);
             root.Controls.Add(gbTgt);
 
             // Hinweis: kein Ziel mit Zeitreise
@@ -130,7 +146,29 @@ namespace ToxArchiv
             Controls.Add(root);
             AcceptButton = save; CancelButton = cancel;
 
+            // jede Änderung an den Feldern zählt (Quellen und Ziele: MarkDirty in ihren Knöpfen)
+            txtName.TextChanged += delegate { MarkDirty(); };
+            txtExcl.TextChanged += delegate { MarkDirty(); };
+            foreach (var cb in new[] { cbJunk, cbOnline, cbHash }) cb.CheckedChanged += delegate { MarkDirty(); };
+            FormClosing += AskDiscard;
+            Shown += delegate { Started(); };
+
             Fill();
+        }
+
+        void MarkDirty()
+        {
+            if (filling || dirty) return;
+            dirty = true;
+            UpdateEncrypted();   // „Kennwort ändern“ geht nur gespeichert
+        }
+
+        // X und „Abbrechen“: Änderungen nicht stillschweigend verwerfen
+        void AskDiscard(object sender, FormClosingEventArgs e)
+        {
+            if (DialogResult == DialogResult.OK || !dirty) return;
+            if (UiUtil.Box(this, L.T("Änderungen verwerfen?"), isNew ? "Neuer Auftrag" : "Auftrag bearbeiten", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;
         }
 
         GroupBox Group(string title)
@@ -155,9 +193,14 @@ namespace ToxArchiv
 
         void Fill()
         {
-            txtName.Text = work.Name;
-            txtExcl.Text = string.Join("\r\n", work.Excludes);
-            cbJunk.Checked = work.ExcludeJunk; cbOnline.Checked = work.DownloadOnline; cbHash.Checked = work.Hash;
+            filling = true;
+            try
+            {
+                txtName.Text = work.Name;
+                txtExcl.Text = string.Join("\r\n", work.Excludes);
+                cbJunk.Checked = work.ExcludeJunk; cbOnline.Checked = work.DownloadOnline; cbHash.Checked = work.Hash;
+            }
+            finally { filling = false; }
             FillSources(); FillTargets();
         }
 
@@ -186,6 +229,7 @@ namespace ToxArchiv
             }
             Reselect(gridTgt, sel);
             lblNoTime.Visible = !JobCheck.HasTimeTravel(work);
+            cbHash.Text = L.T("Prüfsummen berechnen") + (work.HasEncrypted ? " " + L.T("(wirkt nicht bei verschlüsselten Zielen – dort wird immer der Inhalt verglichen)") : "");
             UpdateButtons();
         }
 
@@ -197,7 +241,7 @@ namespace ToxArchiv
             g.Rows[index].Selected = true;
         }
 
-        static string ModeText(StoreMode m) { return m == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise"); }
+        static string ModeText(StoreMode m) { return BackupStatus.ModeText(m); }
 
         string AccountName(BackupTarget t)
         {
@@ -212,6 +256,12 @@ namespace ToxArchiv
             if (btnRemoveSrc == null || btnRemoveTgt == null || btnRename == null) return;
             btnRemoveSrc.Enabled = gridSrc.SelectedRows.Count > 0;
             btnRemoveTgt.Enabled = btnRename.Enabled = gridTgt.SelectedRows.Count > 0;
+            UpdateEncrypted();
+        }
+
+        BackupTarget SelectedTarget()
+        {
+            return gridTgt.SelectedRows.Count > 0 ? gridTgt.SelectedRows[0].Tag as BackupTarget : null;
         }
 
         // ---------- Quellen ----------
@@ -232,6 +282,7 @@ namespace ToxArchiv
                         return;
                     }
                 work.AddSource(p);
+                MarkDirty();
                 FillSources();
                 gridSrc.ClearSelection();
                 gridSrc.Rows[gridSrc.Rows.Count - 1].Selected = true;
@@ -246,6 +297,7 @@ namespace ToxArchiv
             string text = L.F("Quelle „{0}“ aus dem Auftrag entfernen?", s.Path) + RemoveNote(work);
             if (UiUtil.Box(this, text, "Quelle entfernen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             work.Sources.Remove(s);
+            MarkDirty();
             FillSources();
         }
 
@@ -253,11 +305,21 @@ namespace ToxArchiv
         /// „versionen“; Spiegel: der Ordner verschwindet aus dem Spiegel). Leer, wenn der Auftrag noch kein Ziel hat.</summary>
         internal static string RemoveNote(BackupJob job)
         {
-            bool time = false, mirror = false;
-            foreach (var t in job.Targets) { if (t.Mode == StoreMode.Mirror) mirror = true; else time = true; }
+            bool time = false, mirror = false, encrypted = false;
+            foreach (var t in job.Targets)
+            {
+                switch (t.Mode)
+                {
+                    case StoreMode.TimeTravel: time = true; break;
+                    case StoreMode.Mirror: mirror = true; break;
+                    case StoreMode.Encrypted: encrypted = true; break;
+                    default: throw new NotSupportedException("StoreMode " + t.Mode);
+                }
+            }
             string n = "";
             if (time) n += "\r\n\r\n" + L.T("Ihre Dateien werden beim nächsten Lauf am Ziel nach „versionen“ verschoben und bleiben dort erhalten.");
             if (mirror) n += "\r\n\r\n" + L.T("Ihr Ordner wird beim nächsten Lauf aus dem Spiegel entfernt.");
+            if (encrypted) n += "\r\n\r\n" + L.T("In der verschlüsselten Sicherung fehlt der Ordner ab dem nächsten Lauf; frühere Stände enthalten ihn weiter.");
             return n;
         }
 
@@ -271,6 +333,7 @@ namespace ToxArchiv
                 if (w.ShowDialog(this) != DialogResult.OK || w.Result == null) return;
                 try { accounts = AccountStore.Load(); } catch (Exception) { }
                 work.Targets.Add(w.Result);
+                MarkDirty();
                 FillTargets();
                 gridTgt.ClearSelection();
                 gridTgt.Rows[gridTgt.Rows.Count - 1].Selected = true;
@@ -282,9 +345,10 @@ namespace ToxArchiv
             if (gridTgt.SelectedRows.Count == 0) return;
             var t = gridTgt.SelectedRows[0].Tag as BackupTarget;
             if (t == null) return;
-            string text = L.F("Ziel „{0}“ aus dem Auftrag entfernen?", t.Name) + "\r\n\r\n" + L.T("Die Dateien am Ziel selbst bleiben erhalten.");
+            string text = L.F("Ziel „{0}“ aus dem Auftrag entfernen?", t.Name) + "\r\n\r\n" + BackupStatus.TargetRemoveNote(t);
             if (UiUtil.Box(this, text, "Ziel entfernen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             work.Targets.Remove(t);
+            MarkDirty();
             FillTargets();
         }
 
@@ -298,7 +362,9 @@ namespace ToxArchiv
             v = v.Trim();
             string err = NameError(v, t);
             if (err != null) { UiUtil.Box(this, err, "Ziel umbenennen", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (t.Name == v) return;
             t.Name = v;   // nur der Name; Ort und Ablageart eines gespeicherten Ziels bleiben
+            MarkDirty();
             FillTargets();
         }
 
@@ -344,30 +410,22 @@ namespace ToxArchiv
             work.ExcludeJunk = cbJunk.Checked; work.DownloadOnline = cbOnline.Checked; work.Hash = cbHash.Checked;
         }
 
+        // Speichern (BackupStatus.SaveJob): prüfen, speichern, dann Kennwort und Verbindungen ablegen, die der Assistent
+        // vorgemerkt hat. Ließ sich das nicht ablegen, ist der Auftrag trotzdem gespeichert: das sagt die Meldung, das Fenster
+        // bleibt offen (ein zweites „Speichern“ versucht es erneut).
         void Save()
         {
             ReadFields();
-            List<BackupJob> jobs;
-            try { jobs = JobStore.Load(); }
-            catch (Exception ex)
+            string err = BackupStatus.SaveJob(work, out bool saved);
+            if (saved) StoredChanged = true;
+            if (err != null)
             {
-                UiUtil.Box(this, L.T("Die Aufträge sind nicht lesbar – gespeichert wird nichts:") + "\r\n\r\n" + ex.Message, "Auftrag speichern", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiUtil.Box(this, saved ? err + "\r\n\r\n" + L.T("Bitte erneut „Speichern“ wählen.") : err, "Auftrag speichern", MessageBoxButtons.OK,
+                    saved ? MessageBoxIcon.Error : MessageBoxIcon.Warning);
                 return;
             }
-            var problems = JobCheck.Validate(work, jobs);
-            if (problems.Count > 0)
-            {
-                UiUtil.Box(this, L.T("Der Auftrag lässt sich so nicht speichern:") + "\r\n\r\n• " + string.Join("\r\n• ", problems), "Auftrag speichern", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            int at = jobs.FindIndex(j => string.Equals(j.Id, work.Id, StringComparison.OrdinalIgnoreCase));
-            if (at >= 0) jobs[at] = work; else jobs.Add(work);
-            try { JobStore.Save(jobs); }
-            catch (Exception ex)
-            {
-                UiUtil.Box(this, L.T("Der Auftrag konnte nicht gespeichert werden:") + "\r\n\r\n" + ex.Message, "Auftrag speichern", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
+            dirty = false;
+            OfferSheetAfterRename();
             Result = work;
             DialogResult = DialogResult.OK;
         }
@@ -375,11 +433,24 @@ namespace ToxArchiv
         // ---------- Bildschirmfoto ----------
 
         /// <summary>Testmodus (nur mit data=&lt;Testordner&gt;): auftrag = erster Auftrag des Testordners (sonst ein Beispiel mit
-        /// Zeitreise- und Spiegel-Ziel), auftrag:neu = leeres Fenster für einen neuen Auftrag.</summary>
+        /// Zeitreise- und Spiegel-Ziel), auftrag:neu = leeres Fenster für einen neuen Auftrag, auftrag:verschluesselt = erster
+        /// Auftrag mit verschlüsseltem Ziel (sonst ein Beispiel), dieses Ziel gewählt.</summary>
         internal static Form ForShot(string mode)
         {
             if (mode == @"auftrag:neu") return new JobForm(null);
             BackupJob job = null;
+            if (mode == @"auftrag:verschluesselt")
+            {
+                try { job = JobStore.Load().Find(j => j.HasEncrypted); } catch (Exception) { }
+                if (job == null)
+                {
+                    job = new BackupJob { Name = "Archiv" };
+                    job.AddSource(@"D:\Archiv");
+                    job.Targets.Add(new BackupTarget { Name = "NAS", Kind = TargetKind.Network, Path = @"\\nas\backup" });
+                    job.Targets.Add(new BackupTarget { Name = "Tresor", Kind = TargetKind.Dropbox, Remote = "dropbox-shot", Path = "Tresor", Mode = StoreMode.Encrypted, SheetConfirmed = true });
+                }
+                return new JobForm(job) { StartTargetId = job.Targets.Find(t => t.Mode == StoreMode.Encrypted).Id };
+            }
             try { var jobs = JobStore.Load(); if (jobs.Count > 0) job = jobs[0]; } catch (Exception) { }
             if (job == null)
             {

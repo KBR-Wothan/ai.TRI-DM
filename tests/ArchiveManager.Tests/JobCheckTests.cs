@@ -6,7 +6,9 @@ using Xunit;
 
 namespace ToxArchiv.Tests
 {
-    /// <summary>Prüfungen beim Speichern eines Auftrags (JobCheck) und Kopie des Auftrags für das Auftragsfenster.</summary>
+    /// <summary>Prüfungen beim Speichern eines Auftrags (JobCheck) und Kopie des Auftrags für das Auftragsfenster. In der
+    /// Collection "BackupPaths": Validate liest für die Prüfung der Ablageart jobs.json aus dem Datenordner.</summary>
+    [Collection("BackupPaths")]
     public class JobCheckTests : IDisposable
     {
         readonly TestDir dir = new TestDir();
@@ -370,6 +372,34 @@ namespace ToxArchiv.Tests
         {
             string text = File.ReadAllText(Path.Combine(TestEnv.RepoRoot, "src", "JobCheck.cs"));
             Assert.DoesNotContain("System.Windows.Forms", text);
+        }
+
+        [Fact]
+        public void Validate_ModeChangedForStoredTarget_Refused()
+        {
+            string text = L.T("Die Ablageart eines Ziels lässt sich nicht ändern.");
+            var stored = Valid();
+            stored.Targets[0].Mode = StoreMode.Encrypted;
+            var j = stored.Clone();
+            j.Targets[0].Mode = StoreMode.TimeTravel;   // von Hand geändert
+            Assert.Contains(text, JobCheck.Validate(j, new[] { stored }));
+            // unverändert, und ein neues Ziel hat noch keine gespeicherte Ablageart
+            Assert.Empty(JobCheck.Validate(stored.Clone(), new[] { stored }));
+            var added = stored.Clone();
+            added.Targets.Add(new BackupTarget { Name = "Neu", Kind = TargetKind.Local, Path = Path.Combine(dir.Path, "Neu"), Mode = StoreMode.Mirror });
+            Assert.Empty(JobCheck.Validate(added, new[] { stored }));
+
+            // fehlt der Auftrag in others, gilt der gespeicherte (jobs.json)
+            BackupPaths.DataDirOverride = Path.Combine(dir.Path, "daten");
+            try
+            {
+                JobStore.Save(new List<BackupJob> { stored });
+                Assert.Contains(text, JobCheck.Validate(j, None()));
+                // nicht lesbar: diese eine Prüfung entfällt (der Lauf prüft das Ziel weiter selbst)
+                File.WriteAllText(Path.Combine(dir.Path, "daten", "jobs.json"), "kaputt");
+                Assert.Empty(JobCheck.Validate(j, None()));
+            }
+            finally { BackupPaths.DataDirOverride = TestData.Default; }
         }
     }
 }

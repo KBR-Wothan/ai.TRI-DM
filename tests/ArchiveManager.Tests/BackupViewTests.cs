@@ -117,13 +117,14 @@ namespace ToxArchiv.Tests
             var cloud = new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Archiv" };
             var local = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Sicherung" };
             var ok = new RunEntry { Result = RunResult.Ok };
-            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(cloud, ok, false, false, false));
-            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, ok, false, false, true));
-            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, null, false, false, true));
-            Assert.True(BackupStatus.NeedsLogin(BackupStatus.Of(cloud, ok, false, false, true)));
-            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(local, ok, false, false, true));
-            Assert.Equal(TargetStatus.Running, BackupStatus.Of(cloud, ok, true, false, true));
-            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(cloud, ok, false, true, true));
+            var job = new BackupJob { Name = "J" };
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, cloud, ok, false, false, false));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(job, cloud, ok, false, false, true));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(job, cloud, null, false, false, true));
+            Assert.True(BackupStatus.NeedsLogin(BackupStatus.Of(job, cloud, ok, false, false, true)));
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, local, ok, false, false, true));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(job, cloud, ok, true, false, true));
+            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(job, cloud, ok, false, true, true));
 
             // LoginLost liest den Zustand der Konfiguration (ohne rclone-Aufruf)
             Assert.False(BackupStatus.LoginLost());
@@ -133,6 +134,93 @@ namespace ToxArchiv.Tests
             Assert.False(BackupStatus.LoginLost());
             File.Delete(Path.Combine(data, "rclone.pass"));
             Assert.True(BackupStatus.LoginLost());
+        }
+
+        // Stufe 3: ein verschlüsseltes Ziel ohne bestätigtes Notfallblatt zeigt das sofort, auch ohne vorherigen Lauf
+        [Fact]
+        public void Status_UnconfirmedEncryptedTarget_SheetMissing()
+        {
+            var job = new BackupJob { Name = "J" };
+            var t = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            var ok = new RunEntry { Result = RunResult.Ok };
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, null, false, false, false));
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, ok, false, false, false));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(job, t, ok, true, false, false));
+            Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(job, t, ok, false, true, false));
+            Assert.True(BackupStatus.IsError(TargetStatus.SheetMissing));
+            Assert.Equal(BackupStatus.Rank(TargetStatus.Failed), BackupStatus.Rank(TargetStatus.SheetMissing));
+            Assert.Equal("✖", BackupStatus.Symbol(TargetStatus.SheetMissing));
+            Assert.Equal(L.T("Notfallblatt nicht bestätigt"), BackupStatus.Text(TargetStatus.SheetMissing));
+            t.SheetConfirmed = true;
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, t, ok, false, false, false));
+            Assert.Equal(TargetStatus.Never, BackupStatus.Of(job, t, null, false, false, false));
+            // ein Ergebnis des Laufs wird zum Zustand
+            Assert.Equal(TargetStatus.RepoMismatch, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.RepoMismatch }, false, false, false));
+            Assert.True(BackupStatus.IsError(TargetStatus.RepoMismatch));
+            // das Notfallblatt ist inzwischen bestätigt: der Lauf, der daran scheiterte, zählt nicht mehr
+            Assert.Equal(TargetStatus.Never, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.SheetMissing }, false, false, false));
+        }
+
+        // Veralteter Zustand: Der letzte Lauf scheiterte am unbestätigten Notfallblatt bzw. am fehlenden Kennwort, das ist
+        // inzwischen behoben – die Zeile zeigt den Lauf davor (bzw. „noch nie“), nicht mehr den behobenen Fehler
+        [Fact]
+        public void Status_ResolvedPrecondition_ShowsRunBefore()
+        {
+            var job = new BackupJob { Name = "J" };
+            var t = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            var t0 = DateTime.Now.AddHours(-3);
+            RunHistory.Append(job.Id, t.Id, RunKind.Regular, Report(RunResult.Ok, t0), null);
+            RunHistory.Append(job.Id, t.Id, RunKind.Regular, Report(RunResult.SheetMissing, t0.AddHours(1)), null);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            Func<RunEntry, bool> skip = e => BackupStatus.Resolved(job, t, e);
+
+            // noch unbestätigt: der Fehler bleibt
+            Assert.Equal(RunResult.SheetMissing, RunHistory.LastReal(job.Id, t.Id, skip).Result);
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, RunHistory.LastReal(job.Id, t.Id, skip), false, false, false));
+            // bestätigt: der Lauf davor gilt
+            t.SheetConfirmed = true;
+            var e1 = RunHistory.LastReal(job.Id, t.Id, skip);
+            Assert.Equal(RunResult.Ok, e1.Result);
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, t, e1, false, false, false));
+
+            // Kennwort fehlte beim letzten Lauf; abgelegt wurde es erst danach („Kennwort eingeben …“)
+            var t1 = DateTime.Now.AddHours(-1);
+            RunHistory.Append(job.Id, t.Id, RunKind.Regular, Report(RunResult.PasswordMissing, t1), null);
+            File.SetLastWriteTimeUtc(Path.Combine(data, "kennwort", job.Id + ".pass"), t1.ToUniversalTime().AddMinutes(-30));
+            Assert.Equal(RunResult.PasswordMissing, RunHistory.LastReal(job.Id, t.Id, skip).Result);   // vor dem Lauf abgelegt
+            JobSecret.Write(job.Id, "ein gutes Kennwort");                                               // nach dem Lauf
+            Assert.Equal(RunResult.Ok, RunHistory.LastReal(job.Id, t.Id, skip).Result);
+            Assert.Equal(TargetStatus.Never, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.PasswordMissing, End = t1 }, false, false, false));
+            // ohne lesbares Kennwort bleibt es beim Fehler
+            JobSecret.Delete(job.Id);
+            Assert.Equal(RunResult.PasswordMissing, RunHistory.LastReal(job.Id, t.Id, skip).Result);
+        }
+
+        [Fact]
+        public void Status_LostPassword_PasswordMissing()
+        {
+            var job = new BackupJob { Name = "J" };
+            var t = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted, SheetConfirmed = true };
+            var plain = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Offen" };
+            job.Targets.Add(t);
+            job.Targets.Add(plain);
+            var ok = new RunEntry { Result = RunResult.Ok };
+            // noch kein Kennwort abgelegt: nicht „verloren“ – das meldet erst der Lauf
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, t, ok, false, false, false));
+            // Kennwortdatei da, aber nicht entschlüsselbar (anderer Benutzer oder Rechner)
+            Directory.CreateDirectory(Path.Combine(data, "kennwort"));
+            File.WriteAllText(Path.Combine(data, "kennwort", job.Id + ".pass"), Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }));
+            Assert.True(JobSecret.Lost(job.Id));
+            Assert.Equal(TargetStatus.PasswordMissing, BackupStatus.Of(job, t, ok, false, false, false));
+            Assert.Equal(TargetStatus.PasswordMissing, BackupStatus.Of(job, t, null, false, false, false));
+            Assert.Equal(TargetStatus.Running, BackupStatus.Of(job, t, ok, true, false, false));
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, plain, ok, false, false, false));
+            Assert.True(BackupStatus.IsError(TargetStatus.PasswordMissing));
+            Assert.Equal(L.T("Kennwort fehlt oder passt nicht"), BackupStatus.Text(TargetStatus.PasswordMissing));
+            Assert.Equal(TargetStatus.PasswordMissing, BackupStatus.Worst(new[] { TargetStatus.Ok, TargetStatus.PasswordMissing, TargetStatus.Unreachable }));
         }
 
         // M5: eine Prüfung „Sicherung läuft?“ für alle Einstiege, die eine Anmeldung erneuern können: die Warteschlange ist
@@ -364,6 +452,204 @@ namespace ToxArchiv.Tests
             p = BackupStatus.OpenTarget(job, new BackupTarget { Kind = TargetKind.Dropbox, Remote = "d", Path = "Archiv" }, x => { throw new InvalidOperationException(); });
             Assert.Equal(TargetSetup.WebUrl(new BackupTarget { Kind = TargetKind.Dropbox, Path = "Archiv" }), p.Url);
             Assert.Null(p.Path);
+        }
+
+        [Fact]
+        public void ModeText_Encrypted()
+        {
+            Assert.Equal(L.T("verschlüsselt"), BackupStatus.ModeText(StoreMode.Encrypted));
+            Assert.NotEqual(BackupStatus.ModeText(StoreMode.Mirror), BackupStatus.ModeText(StoreMode.Encrypted));
+            Assert.NotEqual(BackupStatus.ModeText(StoreMode.TimeTravel), BackupStatus.ModeText(StoreMode.Encrypted));
+        }
+
+        [Fact]
+        public void WriteTarget_Encrypted_ReturnsNull_WritesNothing()
+        {
+            string target = Path.Combine(dir.Path, "ziel");
+            Directory.CreateDirectory(target);
+            var t = new BackupTarget { Name = "Ziel", Path = target, Mode = StoreMode.Encrypted };
+            var r = new RunReport { JobName = "A", TargetName = "Ziel", Stamp = "2026-12-09_140000", Start = DateTime.Now, End = DateTime.Now, Result = RunResult.Failed };
+            Assert.Null(BackupLog.WriteTarget(r, t));
+            Assert.Empty(Directory.GetFileSystemEntries(target));
+        }
+
+        [Fact]
+        public void OpenTarget_Encrypted_OpensOnlyTheRoot()
+        {
+            string root = Path.Combine(dir.Path, "ziel");
+            var t = new BackupTarget { Path = root, Mode = StoreMode.Encrypted };
+            var job = new BackupJob();
+            job.AddSource(@"C:\Daten\Fotos");
+            var p = BackupStatus.OpenTarget(job, t, x => true);
+            Assert.Equal(root, p.Path);
+            Assert.False(p.Select);
+        }
+
+        [Fact]
+        public void RemoveNote_Encrypted_SaysOlderVersionsStay()
+        {
+            var job = new BackupJob();
+            Assert.Equal("", JobForm.RemoveNote(job));
+            job.Targets.Add(new BackupTarget { Mode = StoreMode.Encrypted });
+            string n = JobForm.RemoveNote(job);
+            Assert.NotEqual("", n);
+            Assert.DoesNotContain("versionen", n);
+            Assert.DoesNotContain("Spiegel", n);
+        }
+
+        [Fact]
+        public void TargetCompare_Encrypted_IsNotSupported()
+        {
+            var t = new BackupTarget { Mode = StoreMode.Encrypted };
+            var job = new BackupJob();
+            var s = job.AddSource(@"C:\Daten\Fotos");
+            Assert.Throws<NotSupportedException>(() => TargetCompare.TargetDir(t, s));
+            Assert.Throws<NotSupportedException>(() => TargetCompare.Place(job, t, "", true));
+            Assert.Throws<NotSupportedException>(() => TargetCompare.Run(job, t, new Progress()));
+        }
+
+        // ---------- Auftragsfenster und Übersicht: verschlüsselte Ziele ----------
+
+        static BackupJob EncJob(out BackupTarget t)
+        {
+            var job = new BackupJob { Name = "Tresor-Auftrag" };
+            t = new BackupTarget { Name = "Tresor", Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted, SheetConfirmed = true };
+            job.Targets.Add(t);
+            return job;
+        }
+
+        void LoseSecret(BackupJob job)
+        {
+            Directory.CreateDirectory(Path.Combine(data, "kennwort"));
+            File.WriteAllText(Path.Combine(data, "kennwort", job.Id + ".pass"), Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }));
+            Assert.True(JobSecret.Lost(job.Id));
+        }
+
+        [Fact]
+        public void EncryptedActions_Dirty_ChangePasswordBlocked()
+        {
+            var job = EncJob(out var t);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            var a = BackupStatus.EncryptedActions(job, t, true, null);
+            Assert.True(a.Any);
+            Assert.False(a.Change);
+            Assert.Equal(L.T("Bitte zuerst speichern."), a.ChangeWhy);
+            Assert.True(a.Sheet);
+            Assert.Null(a.SheetWhy);
+            Assert.False(a.ShowEnter);
+            // gespeichert: geht
+            a = BackupStatus.EncryptedActions(job, t, false, null);
+            Assert.True(a.Change);
+            Assert.Null(a.ChangeWhy);
+            // „Ort ändern“ braucht eine gemerkte Sicherung; nachgesehen wird, ohne einen Zustandsordner anzulegen
+            Assert.False(a.Move);
+            Assert.NotNull(a.MoveWhy);
+            Assert.False(Directory.Exists(Path.Combine(data, "stand")));
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = "csam-x" });
+            Assert.True(BackupStatus.EncryptedActions(job, t, false, null).Move);
+            // ein Ziel ohne Verschlüsselung: keine dieser Aktionen
+            var plain = new BackupTarget { Name = "Offen", Path = @"E:\Offen" };
+            job.Targets.Add(plain);
+            a = BackupStatus.EncryptedActions(job, plain, false, null);
+            Assert.False(a.Any || a.Sheet || a.Change || a.ShowEnter || a.Move);
+        }
+
+        [Fact]
+        public void EncryptedActions_QueuedRun_ChangePasswordBlocked()
+        {
+            var job = EncJob(out var t);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            var queue = new[] { new QueueItem { JobId = job.Id, TargetId = t.Id, JobName = job.Name, TargetName = t.Name, State = QueueState.Waiting } };
+            var a = BackupStatus.EncryptedActions(job, t, false, queue);
+            Assert.False(a.Change);
+            Assert.NotNull(a.ChangeWhy);
+            Assert.Equal(PasswordChange.Blocker(job, queue), a.ChangeWhy);
+            // ungespeichert geht vor
+            Assert.Equal(L.T("Bitte zuerst speichern."), BackupStatus.EncryptedActions(job, t, true, queue).ChangeWhy);
+        }
+
+        [Fact]
+        public void EncryptedActions_PasswordLost_OffersEnter()
+        {
+            var job = EncJob(out var t);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            Assert.False(BackupStatus.EncryptedActions(job, t, false, null).ShowEnter);
+            LoseSecret(job);
+            var a = BackupStatus.EncryptedActions(job, t, false, null);
+            Assert.True(a.ShowEnter);
+            Assert.True(a.Enter);
+            Assert.False(a.Change);
+            Assert.NotNull(a.ChangeWhy);
+            Assert.False(a.Sheet);
+            Assert.NotNull(a.SheetWhy);
+        }
+
+        [Fact]
+        public void EncryptedActions_ReadableButWrongPassword_OffersEnter()
+        {
+            // der Lauf meldete „Kennwort fehlt oder passt nicht“, das abgelegte ist aber lesbar: „Kennwort eingeben“ trotzdem
+            var job = EncJob(out var t);
+            JobSecret.Write(job.Id, "lesbar, aber falsch");
+            Assert.False(BackupStatus.EncryptedActions(job, t, false, null).ShowEnter);   // noch keine Sicherung: nichts zu prüfen
+            ResticRepo.WriteBinding(job.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = "csam-x" });
+            var a = BackupStatus.EncryptedActions(job, t, false, null);
+            Assert.True(a.ShowEnter);
+            Assert.True(a.Enter);
+            Assert.True(a.Sheet);   // das lesbare Kennwort sperrt nichts
+            Assert.True(a.Change);
+        }
+
+        [Fact]
+        public void RemoveNote_EncryptedTarget_MentionsSheet()
+        {
+            var job = EncJob(out var t);
+            string sheet = L.T("Die Sicherung am Ziel bleibt liegen und ist nur noch mit dem Notfallblatt lesbar.");
+            Assert.Equal(sheet, BackupStatus.TargetRemoveNote(t));
+            Assert.Equal(sheet, BackupStatus.DeleteNote(job));
+            var plain = new BackupTarget { Path = @"E:\Offen" };
+            Assert.Equal(L.T("Die Dateien am Ziel selbst bleiben erhalten."), BackupStatus.TargetRemoveNote(plain));
+            Assert.Equal("", BackupStatus.DeleteNote(new BackupJob { Targets = { plain } }));
+        }
+
+        [Fact]
+        public void DeleteJob_DeletesSecret()
+        {
+            var job = EncJob(out var t);
+            var other = new BackupJob { Name = "Andere" };
+            JobStore.Save(new List<BackupJob> { job, other });
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            JobSecret.Write(other.Id, "noch ein Kennwort");
+            Assert.Null(BackupStatus.DeleteJob(job.Id));
+            Assert.Null(JobSecret.Read(job.Id));
+            Assert.False(File.Exists(Path.Combine(data, "kennwort", job.Id + ".pass")));
+            Assert.Equal("noch ein Kennwort", JobSecret.Read(other.Id));
+        }
+
+        [Fact]
+        public void OpenTarget_Encrypted_Local_OpensFolderWithHint()
+        {
+            string root = Path.Combine(dir.Path, "ziel");
+            var job = EncJob(out var t);
+            t.Path = root;
+            var p = BackupStatus.OpenTarget(job, t, x => true);
+            Assert.Equal(root, p.Path);
+            Assert.Equal(L.T("Hier liegen nur verschlüsselte Datenblöcke."), p.Hint);
+            // andere Ablagearten ohne diesen Hinweis
+            Assert.Null(BackupStatus.OpenTarget(job, new BackupTarget { Path = root }, x => true).Hint);
+        }
+
+        [Fact]
+        public void ModeLine_Encrypted_CountAndLast()
+        {
+            var job = EncJob(out var t);
+            Assert.Equal(L.T("verschlüsselt"), BackupStatus.ModeLine(job, t));   // noch kein Stand
+            string state = BackupPaths.TargetState(job.Id, t.Id);
+            var last = new DateTime(2026, 12, 13, 9, 30, 0, DateTimeKind.Local);
+            File.WriteAllText(Path.Combine(state, "staende.txt"), "#CSAM-STAENDE 1\nanzahl=12\nletzter=" + last.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + "\n");
+            Assert.Equal(L.F("{0} · {1} Stände, zuletzt {2}", L.T("verschlüsselt"), "12", last.ToString("g")), BackupStatus.ModeLine(job, t));
+            File.WriteAllText(Path.Combine(state, "staende.txt"), "#CSAM-STAENDE 1\nanzahl=1\nletzter=" + last.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + "\n");
+            Assert.Equal(L.F("{0} · 1 Stand, zuletzt {1}", L.T("verschlüsselt"), last.ToString("g")), BackupStatus.ModeLine(job, t));
+            Assert.Equal(L.T("Spiegel"), BackupStatus.ModeLine(job, new BackupTarget { Mode = StoreMode.Mirror }));
         }
 
         [Fact]

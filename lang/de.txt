@@ -1644,7 +1644,6 @@
 1787	Das Programm kann das Nur-Lesen am Ziel nicht erzwingen.
 1788	Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts.
 1789	Erneut testen
-1792	Der Anbieter kann die Dateien lesen.
 1793	Schritt {0} von {1}
 1794	Welche Art von Ziel?
 1795	Wie soll am Ziel abgelegt werden?
@@ -1979,3 +1978,275 @@
 2127	Lese den Stand am Ziel …
 2128	Der Quellordner „{0}“ kann nicht gesichert werden: Ein Ordnername in seinem Pfad endet mit einem Leerzeichen oder Punkt. Bitte diesen Ordner umbenennen oder den Ordner darüber als Quelle wählen.
 2131	Cloud-Konto
+2132	restic.exe
+2133	restic-cache
+2134	rclone:
+2135	--json
+2136	--cache-dir
+2137	RESTIC_
+2138	RESTIC_PASSWORD
+2139	RESTIC_PROGRESS_FPS
+2140	\"rclone.program=\"\"
+2141	message_type
+2142	bytes_done
+2143	total_bytes
+2144	files_done
+2145	verbose_status
+2146	message
+2147	item
+2148	summary
+2149	data_added
+2150	snapshot_id
+2151	exit_error
+2152	Das Kennwort passt nicht zur Sicherung am Ziel.
+2153	Am Ziel gibt es keine verschlüsselte Sicherung.
+2154	Die Sicherung am Ziel ist gesperrt: Dort arbeitet noch ein anderer Lauf, oder ein Lauf wurde abgebrochen.
+2155	Einige Dateien konnten nicht gesichert werden.
+2156	restic konnte nicht gestartet werden ({0}): {1}
+2157	restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet.
+2158	Die Verschlüsselung (restic) konnte nicht gestartet werden.
+2159	StoreMode 
+2161	verschlüsselt
+2162	In der verschlüsselten Sicherung fehlt der Ordner ab dem nächsten Lauf; frühere Stände enthalten ihn weiter.
+2163	CSS ArchiveManager restic
+2164	ABCDEFGHJKLMNPQRSTUVWXYZ23456789
+2165	kennwort
+2166	.pass
+2167	Kennwort fehlt
+2168	password
+2169	Das Kennwort muss mindestens {0} Zeichen lang sein.
+2170	Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.
+2171	Das Kennwort darf keine Steuerzeichen enthalten.
+2172	Kein Vergleich für StoreMode 
+2173	csam-
+2174	keys
+2175	Im Zielordner liegt schon eine Sicherung ohne Verschlüsselung. Bitte einen leeren Ordner wählen.
+2176	Der Zielordner ist nicht leer und enthält keine verschlüsselte Sicherung. Bitte einen leeren Ordner wählen.
+2177	init
+2178	cat
+2179	Die Antwort der Sicherung am Ziel ist nicht lesbar: {0}
+2180	snapshots
+2181	--tag
+2182	tags
+2183	time
+2184	Kennwort leer oder mit Zeilenumbruch
+2185	newPassword
+2186	key
+2187	add
+2188	Der neue Schlüssel wurde nicht gefunden.
+2189	Der Schlüssel der Sicherung wurde nicht gefunden.
+2190	Schlüsselkennung fehlt
+2191	keyId
+2192	list
+2193	current
+2195	unlock
+2199	repo.txt
+2200	restic meldet einen Fehler ({0}): {1}
+2201	Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}
+2203	Kennung oder Marke der Bindung ungültig
+2204	Stand: {0}
+2205	Stände am Ziel: {0}
+2206	Notfallblatt nicht bestätigt
+2207	Kennwort fehlt oder passt nicht
+2208	Sicherung am Ziel fehlt oder ist eine andere
+2209	restic fehlt: {0}
+2210	liste.bin
+2211	staende.txt
+2212	#CSAM-STAENDE 1
+2213	anzahl=
+2214	letzter=
+2215	Das Notfallblatt dieses Ziels ist noch nicht bestätigt. Ohne bestätigtes Notfallblatt wird nicht verschlüsselt gesichert.
+2216	Das Kennwort der verschlüsselten Sicherung ist auf diesem Rechner nicht lesbar (anderer Benutzer oder Rechner). Bitte das Kennwort vom Notfallblatt neu eingeben.
+2217	Für diesen Auftrag ist kein Kennwort der verschlüsselten Sicherung gespeichert.
+2218	Das gespeicherte Kennwort passt nicht zur verschlüsselten Sicherung am Ziel.
+2219	Am Ziel fehlt die verschlüsselte Sicherung dieses Auftrags, oder dort liegt eine andere. Es wird keine neue angelegt.
+2220	Quelle nicht erreichbar: {0}. Ein verschlüsselter Stand muss vollständig sein – die Quelle wieder erreichbar machen oder in einen eigenen Auftrag legen.
+2221	Prüfe die verschlüsselte Sicherung am Ziel …
+2222	Keine Dateien zu sichern – es wurde kein Stand angelegt.
+2223	Die Anzahl der Stände am Ziel ist nicht abrufbar: {0}
+2224	Lege die verschlüsselte Sicherung am Ziel an …
+2225	RepoPlace 
+2226	Entferne den Schlüssel des alten Kennworts …
+2227	Der Schlüssel des alten Kennworts wurde nicht entfernt, der nächste Lauf versucht es erneut: {0}
+2228	Der Schlüssel des alten Kennworts ist entfernt, der Auftrag ließ sich aber nicht speichern: {0}
+2229	backup
+2230	--group-by
+2231	host,tags
+2232	--force
+2233	Verschlüssele und übertrage Dateien …
+2234	Datei nicht gesichert – restic kann Namen mit Leerzeichen oder Punkt am Ende nicht lesen: {0}
+2235	Datei nicht gesichert: {0}
+2236	Die Sicherung am Ziel wird gerade von einem anderen Programm oder Rechner benutzt. Bitte später erneut versuchen.
+2237	{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.
+2238	Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut.
+2239	Die Anzahl der Stände ließ sich nicht speichern: {0}
+2240	C:\\Wiederherstellung
+2241	&amp;
+2242	&lt;
+2243	&gt;
+2244	&quot;
+2245	<pre>
+2246	</pre>\n
+2247	Notfallblatt der verschlüsselten Sicherung
+2248	<!DOCTYPE html>\n<html lang=\"
+2249	\">\n<head>\n<meta charset=\"utf-8\">\n<title>
+2250	</title>\n<style>
+2251	</style>\n</head>\n<body>\n
+2252	Auftrag
+2253	Erstellt am
+2254	Kennwort
+2255	</div>\n
+2256	Genau so eintippen, wie es hier steht: Groß- und Kleinschreibung, Bindestriche und Leerzeichen gehören dazu. Ohne dieses Kennwort sind die gesicherten Daten unwiederbringlich verloren; es gibt keine Möglichkeit, es zurückzusetzen.
+2257	warn
+2258	Dieses Blatt nicht nur in einem Ordner ablegen, der allein in diese verschlüsselte Sicherung geht: Das Kennwort wäre dann genau dort eingeschlossen, wo man es ohne Kennwort nie erreicht. Ausdrucken und sicher aufbewahren. Wer dieses Blatt hat, kann die Sicherung lesen: nicht weitergeben.
+2259	Wo die verschlüsselte Sicherung liegt
+2260	<table>\n
+2261	<tr><th>
+2262	</th><td>
+2263	</td></tr>\n
+2264	</table>\n
+2265	Befehle für dieses Ziel:
+2266	NAME steht für den Namen, den Sie beim Einrichten von rclone (Befehl „rclone config“) frei wählen; im Befehl muss derselbe Name stehen wie dort.
+2267	So holen Sie die Daten zurück
+2268	Die Sicherung wurde mit restic {0} angelegt. Verwenden Sie diese oder eine neuere Version.
+2269	<ol>\n
+2270	<li>
+2271	restic laden: Auf {0} den Download für Windows wählen, die ZIP-Datei entpacken und die darin enthaltene Datei in „restic.exe“ umbenennen. Legen Sie sie in einen eigenen Ordner, zum Beispiel {1}. Öffnen Sie dann die Eingabeaufforderung (Windows-Taste, „cmd“ eintippen, Eingabetaste) und teilen Sie ihr den Ordner mit:
+2272	https://restic.net
+2273	In PowerShell lautet die Zeile stattdessen:
+2274	$env:PATH += \";
+2275	</li>\n
+2276	Nur bei einem Cloud-Ziel (Dropbox, OneDrive, Google Drive): rclone laden. Auf {0} den Download für Windows wählen, entpacken und „rclone.exe“ in denselben Ordner legen. Dann „rclone config“ eingeben, mit „n“ eine neue Verbindung anlegen, als Namen NAME (oder einen eigenen, dann überall im Befehl ersetzen) vergeben, den Dienst wählen und sich im Browser mit dem oben genannten Konto anmelden. Bei einem Ziel auf einem Laufwerk oder im Netz entfällt dieser Schritt.
+2277	https://rclone.org
+2278	Stände auflisten: Den Befehl „snapshots“ von oben eingeben. restic fragt nach dem Kennwort: das Kennwort von diesem Blatt eintippen (es wird beim Tippen nicht angezeigt) und die Eingabetaste drücken. Erscheint eine Liste, stimmen Ziel und Kennwort.
+2279	Letzten Stand zurückholen: Den Befehl „restore“ von oben eingeben, die Frage nach dem Kennwort wie im vorigen Schritt beantworten. Der Zielordner nach „--target“ soll leer sein oder noch nicht existieren (hier {0}); wählen Sie einen Ordner mit genug freiem Platz. restic legt darin den ursprünglichen Pfad der Dateien wieder an: Eine Datei {1} liegt danach in {2}.
+2280	</li>\n</ol>\n
+2281	Meldet restic am Ende „Fatal: There were 1 errors“ mit „failed to restore timestamp“ für einen Ordner wie C:\\Users, sind die Dateien trotzdem vollständig zurückgeholt: Windows erlaubt bei solchen schreibgeschützten Ordnern nur nicht, das Änderungsdatum zu setzen.
+2282	</body>\n</html>\n
+2283	Gerade läuft eine Sicherung. Das Kennwort lässt sich ändern, sobald sie beendet ist.
+2284	Ein Lauf des Auftrags „{0}“ läuft oder wartet noch. Das Kennwort lässt sich ändern, sobald er beendet ist.
+2285	Das bisherige Kennwort dieses Auftrags ist auf diesem Rechner nicht verfügbar. Es lässt sich nicht ändern.
+2286	Das neue Kennwort ist das bisherige.
+2287	Ziel „{0}“: {1}
+2288	Prüfe das Ziel „{0}“ …
+2289	Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}
+2290	Am Ziel „{0}“ liegt nicht mehr die gemerkte Sicherung, nichts wurde geändert.
+2291	Füge dem Ziel „{0}“ das neue Kennwort hinzu …
+2292	Das neue Kennwort konnte nicht abgelegt werden, nichts wurde geändert: {0}
+2293	Das Ziel „{0}“ nahm das neue Kennwort nicht an, nichts wurde geändert: {1}
+2294	Entferne am Ziel „{0}“ das alte Kennwort …
+2295	Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.
+2296	Der Auftrag hat kein verschlüsseltes Ziel
+2297	Haben Sie einen anderen Ordner gewählt, tragen Sie in diesen Zeilen stattdessen diesen Ordner ein.
+2298	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.
+2299	Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}
+2302	Der Zielordner ist nicht leer. Bitte einen leeren Ordner wählen.
+2303	Der Zielordner ist nicht erreichbar.
+2304	Im Zielordner liegt eine verschlüsselte Sicherung. Bitte einen anderen Ordner wählen – oder die Ablageart „Verschlüsselt“, um sie fortzusetzen.
+2305	Bitte das Kennwort der Sicherung eingeben.
+2306	Diese Sicherung hat ein anderes Kennwort als der Auftrag. Bitte einen eigenen Auftrag für sie anlegen.
+2307	Das Kennwort passt nicht zu dieser Sicherung.
+2308	Notfallblatt
+2309	Notfallblatt {0}
+2310	Verschlüsselt
+2311	Am Ziel ist nichts lesbar – weder Inhalte noch Namen. Zurück kommt man vorerst nur mit dem Notfallblatt und dem Programm restic.
+2312	Der Anbieter kann die Dateien lesen. Für vertrauliche Daten die Ablageart ‚Verschlüsselt‘ wählen.
+2313	Fertig
+2314	Die Sicherung wird mit einem Kennwort verschlüsselt. Es gilt für alle verschlüsselten Ziele dieses Auftrags und steht im nächsten Schritt auf dem Notfallblatt.
+2315	Kennwort erzeugen (empfohlen)
+2316	30 zufällige Zeichen in Gruppen – sicher und gut abzuschreiben.
+2317	Eigenes Kennwort eingeben
+2318	Kennwort:
+2319	Wiederholen:
+2320	Mindestens 12 Zeichen; nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen.
+2321	Im Zielordner liegt schon eine verschlüsselte Sicherung. Mit ihrem Kennwort lässt sie sich in diesem Auftrag fortsetzen.
+2322	Verbinden ist für den Wechsel auf einen neuen Rechner gedacht. Zwei Rechner dürfen nicht nebeneinander in dieselbe Sicherung schreiben.
+2323	Kennwort der Sicherung:
+2324	Der Auftrag hat schon ein Kennwort; die Sicherung wird damit geöffnet.
+2325	Welche Sicherung fortsetzen?
+2326	In diesem Ordner liegen Stände mehrerer Aufträge. Dieser Auftrag sichert unter der gewählten Kennung weiter.
+2327	Kennwort anzeigen
+2328	Notfallblatt speichern …
+2329	Ohne Bestätigung wird dieses Ziel nicht gesichert.
+2330	Im Zielordner liegt schon eine verschlüsselte Sicherung. Im nächsten Schritt lässt sie sich verbinden.
+2331	Der Zielordner ist leer: Die verschlüsselte Sicherung wird dort beim ersten Lauf angelegt.
+2332	Kennwort der verschlüsselten Sicherung
+2333	Vorhandene Sicherung verbinden
+2334	Die beiden Eingaben stimmen nicht überein.
+2335	Bitte wählen, welche Sicherung dieser Auftrag fortsetzt.
+2336	Die Sicherung wird geöffnet …
+2337	Sicherung geöffnet.
+2338	Für diese Sicherung gibt es schon ein Notfallblatt mit ihrem Kennwort. Haben Sie es noch, genügt die Bestätigung. Ein neues Blatt mit den Befehlen für dieses Ziel lässt sich hier trotzdem speichern.
+2339	Das Notfallblatt enthält das Kennwort und die Befehle, mit denen sich die Daten auch ohne dieses Programm zurückholen lassen. Ohne Kennwort sind die gesicherten Daten unwiederbringlich verloren.
+2340	Speichern Sie das Blatt, drucken Sie es aus und bewahren Sie es sicher auf – nicht nur in einem Ordner, der in diese verschlüsselte Sicherung geht.
+2341	Ich habe das Notfallblatt noch
+2342	Ich habe das Notfallblatt gedruckt oder sicher abgelegt
+2343	Gespeichert: {0}
+2344	Das Kennwort des Auftrags ist nicht lesbar.
+2345	Notfallblatt speichern
+2346	HTML-Seite
+2347	Das Notfallblatt ließ sich nicht speichern:
+2348	{0} · 1 Stand
+2349	{0} · 1 Stand, zuletzt {1}
+2350	{0} · {1} Stände
+2351	{0} · {1} Stände, zuletzt {2}
+2352	Hier liegen nur verschlüsselte Datenblöcke.
+2353	Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst „Kennwort eingeben …“ wählen.
+2354	Bitte zuerst speichern.
+2355	Dieses Ziel hat noch keine Sicherung. Für einen anderen Ort bitte das Ziel entfernen und neu anlegen.
+2356	Die Sicherung am Ziel bleibt liegen und ist nur noch mit dem Notfallblatt lesbar.
+2358	Der Auftrag ist gelöscht, sein Kennwort aber nicht: {0}
+2359	Verschlüsselte Ziele lassen sich nicht vergleichen – der Inhalt ist nur mit dem Kennwort lesbar (siehe Notfallblatt).
+2360	Notfallblatt bestätigen …
+2361	Kennwort eingeben …
+2362	Die Ablageart eines Ziels lässt sich nicht ändern.
+2363	Die Ablageart eines Ziels lässt sich nicht ändern. Dafür ein neues Ziel anlegen und das alte entfernen.
+2364	Änderungen verwerfen?
+2365	(wirkt nicht bei verschlüsselten Zielen – dort wird immer der Inhalt verglichen)
+2366	Bitte erneut „Speichern“ wählen.
+2367	Tresor
+2368	Verschlüsseltes Ziel:
+2369	Notfallblatt …
+2370	Erzeugt ein neues Notfallblatt mit dem Kennwort und den Befehlen für alle verschlüsselten Ziele dieses Auftrags und fragt danach, ob es sicher abgelegt ist.
+2371	Kennwort ändern …
+2372	Ändert das Kennwort an allen verschlüsselten Zielen dieses Auftrags. Danach gilt nur noch das neue; ein neues Notfallblatt ist nötig.
+2374	Ort ändern …
+2375	Die Sicherung wurde an einen anderen Ort verschoben (anderes Laufwerk, anderer Ordner): den neuen Ort wählen. Dort muss genau diese Sicherung liegen.
+2376	Notfallblatt mit dem neuen Namen erzeugen?
+2377	Kennwort ändern
+2378	Abgebrochen. Das Kennwort ist unverändert.
+2379	Das Kennwort ist unverändert.
+2381	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.
+2382	Kennwort eingeben
+2383	Abgebrochen. Gespeichert wurde nichts.
+2384	Das Kennwort passt und ist auf diesem Rechner abgelegt.
+2386	Prüfen und ablegen
+2387	Kennwort vom Notfallblatt:
+2388	Ort ändern
+2389	Der Ort ist geändert. Das Notfallblatt nennt noch den alten Ort; bis ein neues bestätigt ist, wird dieses Ziel nicht gesichert.
+2390	Jetzt ein neues Notfallblatt erzeugen?
+2391	Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst im Auftragsfenster „Kennwort eingeben …“ wählen und das Kennwort vom Notfallblatt eintragen.
+2392	Bitte das Kennwort eingeben.
+2393	Das Kennwort passt nicht zur Sicherung am Ziel „{0}“.
+2394	Am Ziel „{0}“ liegt nicht die gemerkte Sicherung. Gespeichert wurde nichts.
+2395	Das Kennwort ließ sich nicht prüfen: Keine Sicherung dieses Auftrags ist gerade erreichbar. Gespeichert wurde nichts.
+2396	Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen.
+2397	Die Konten ließen sich gerade nicht lesen: {0}
+2398	rclone endete mit Rückgabewert {0}.
+2399	Das Kennwort fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung (z. B. nach dem Umzug auf einen neuen Rechner): das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft.
+2400	Das Kennwort dieses Auftrags fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.
+2401	Ein Ziel dieses Auftrags hat schon eine Sicherung mit dem bisherigen Kennwort; ein neues Kennwort wird darum nicht abgelegt. Bitte zuerst „Kennwort eingeben …“ wählen.
+2402	 /d /c type \\\\.\\pipe\\
+2403	Das Kennwort oder die Verbindung zur Sicherung ließ sich nicht ablegen – der Auftrag ist nicht gespeichert:
+2404	Der Auftrag ist gespeichert, sein nicht mehr gebrauchtes Kennwort ließ sich aber nicht entfernen: {0}
+2405	Das neue Kennwort ist abgelegt und das alte an allen Zielen entfernt. Der Auftrag ließ sich aber nicht speichern: {0}
+2406	Das neue Kennwort ist abgelegt. Der Auftrag ließ sich aber nicht speichern ({0}), darum ist nicht vermerkt, wo das alte Kennwort noch gilt: Es öffnet die Sicherung weiter an {1}, und das behebt kein Lauf von selbst. Entfernen lässt es sich mit restic und dem neuen Kennwort (Befehle wie auf dem Notfallblatt): {2}.
+2408	Bitte jetzt das neue Notfallblatt speichern und bestätigen.
+2409	Das Kennwort ist geändert.
+2410	Das Kennwort ist geändert. Am Ziel {0} öffnet das alte Kennwort die Sicherung noch, bis der nächste Lauf dort den alten Schlüssel entfernt.
+2411	Am Ziel „{0}“ blieb ein zusätzlicher Schlüssel zurück (Kennung {1}); mit ihm öffnet auch das verworfene neue Kennwort die Sicherung. Er wird nicht von selbst entfernt; entfernen lässt er sich mit „restic key remove {1}“.
+2412	Am Ziel {0} ließ sich nicht prüfen, ob ein Schlüssel mit dem verworfenen neuen Kennwort zurückblieb; „restic key list“ zeigt die Schlüssel.
+2415	Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten.
+2417	Die Sicherung ist angelegt, aber ihre Schlüsseldatei am Ziel nennt noch Windows-Benutzer und Rechnername im Klartext: {0}
+2421	Die verschlüsselte Sicherung am Ziel enthält Stände mehrerer Aufträge, und dieses Ziel hat sich nicht gemerkt, welche zu ihm gehören. Bitte das Ziel entfernen und die vorhandene Sicherung neu verbinden; dabei lässt sich wählen, welche Stände fortgesetzt werden.
+2422	Eine Sicherung läuft. Cloud-Ziele lassen sich erst prüfen, wenn sie fertig ist oder abgebrochen wurde.

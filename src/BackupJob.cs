@@ -9,8 +9,8 @@ namespace ToxArchiv
 {
     public enum BackupDirection { OneWay }
     public enum TargetKind { Local, Network, Dropbox, OneDrive, GoogleDrive }
-    /// <summary>Ablageart am Ziel (Stufe 3 ergänzt Encrypted).</summary>
-    public enum StoreMode { TimeTravel, Mirror }
+    /// <summary>Ablageart am Ziel: Zeitreise, Spiegel oder verschlüsselt (restic-Repository).</summary>
+    public enum StoreMode { TimeTravel, Mirror, Encrypted }
 
     /// <summary>Eine Quelle mit festem Namen (Unterordner am Ziel); der Name ändert sich nie von selbst.</summary>
     public class BackupSource
@@ -30,6 +30,13 @@ namespace ToxArchiv
         /// <summary>Name des rclone-Remotes (nur Cloud).</summary>
         public string Remote = "";
         public StoreMode Mode = StoreMode.TimeTravel;
+        /// <summary>Verschlüsselt: Das Notfallblatt wurde als gesichert bestätigt (ohne Bestätigung läuft nichts).</summary>
+        public bool SheetConfirmed;
+        /// <summary>Verschlüsselt: Schlüssel, der nach einem Kennwortwechsel noch zu entfernen ist (leer: keiner).</summary>
+        public string OldKeyId = "";
+        /// <summary>Vom Assistenten beim Verbinden einer vorhandenen Sicherung gesetzt (Repository-Kennung, Marke) und beim
+        /// Speichern des Auftrags abgelegt (JobSecret.ApplyPending); nie in jobs.json.</summary>
+        [JsonIgnore] public string PendingRepoId, PendingTag;
 
         [JsonIgnore]
         public bool IsCloud { get { return Kind == TargetKind.Dropbox || Kind == TargetKind.OneDrive || Kind == TargetKind.GoogleDrive; } }
@@ -48,6 +55,16 @@ namespace ToxArchiv
         public bool DownloadOnline = false;
         public bool Hash = true;
         public bool Active = true;
+        /// <summary>Neues Kennwort des Auftrags, solange der Auftrag noch nicht gespeichert ist (JobSecret.ApplyPending legt
+        /// es ab und leert das Feld); nie in jobs.json.</summary>
+        [JsonIgnore] public string PendingPassword;
+
+        /// <summary>Hat der Auftrag mindestens ein verschlüsseltes Ziel?</summary>
+        [JsonIgnore]
+        public bool HasEncrypted
+        {
+            get { foreach (var t in Targets) if (t.Mode == StoreMode.Encrypted) return true; return false; }
+        }
 
         /// <summary>Fügt eine Quelle hinzu; der Name folgt dem Ordnernamen, vorhandene Namen bleiben unverändert.</summary>
         public BackupSource AddSource(string path)
@@ -67,10 +84,15 @@ namespace ToxArchiv
             {
                 Id = Id, Name = Name, Direction = Direction, Excludes = new List<string>(Excludes),
                 ExcludeJunk = ExcludeJunk, DownloadOnline = DownloadOnline, Hash = Hash, Active = Active,
+                PendingPassword = PendingPassword,
             };
             foreach (var s in Sources) c.Sources.Add(new BackupSource { Path = s.Path, Name = s.Name });
             foreach (var t in Targets)
-                c.Targets.Add(new BackupTarget { Id = t.Id, Name = t.Name, Path = t.Path, Kind = t.Kind, Remote = t.Remote, Mode = t.Mode });
+                c.Targets.Add(new BackupTarget
+                {
+                    Id = t.Id, Name = t.Name, Path = t.Path, Kind = t.Kind, Remote = t.Remote, Mode = t.Mode,
+                    SheetConfirmed = t.SheetConfirmed, OldKeyId = t.OldKeyId, PendingRepoId = t.PendingRepoId, PendingTag = t.PendingTag,
+                });
             return c;
         }
     }
@@ -104,6 +126,8 @@ namespace ToxArchiv
     {
         public static string DataDirOverride;
         public static string RcloneOverride;
+        public static string ResticOverride;
+        public static string ResticCacheOverride;
 
         public static string DataDir
         {
@@ -127,9 +151,35 @@ namespace ToxArchiv
             }
         }
 
+        public static string Restic
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticOverride)) return ResticOverride;
+                return System.IO.Path.Combine(AppContext.BaseDirectory, "tools", "restic.exe");
+            }
+        }
+
+        /// <summary>Zwischenspeicher von restic: lokal, nicht im wandernden Profil (Roaming).</summary>
+        public static string ResticCache
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ResticCacheOverride)) return ResticCacheOverride;
+                return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CSS ArchiveManager", "restic-cache");
+            }
+        }
+
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel, ohne ihn anzulegen (zum Lesen).</summary>
+        public static string TargetStatePath(string jobId, string targetId)
+        {
+            return System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+        }
+
+        /// <summary>Lokaler Zustandsordner je Auftrag und Ziel; wird angelegt.</summary>
         public static string TargetState(string jobId, string targetId)
         {
-            string d = System.IO.Path.Combine(DataDir, "stand", jobId, targetId);
+            string d = TargetStatePath(jobId, targetId);
             Directory.CreateDirectory(d);
             return d;
         }

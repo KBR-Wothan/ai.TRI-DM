@@ -28,6 +28,7 @@ namespace ToxArchiv.Tests
             L.Init(lang);
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
+            BackupPaths.ResticOverride = null;
             dir.Dispose();
         }
 
@@ -319,6 +320,42 @@ namespace ToxArchiv.Tests
             Assert.Contains(L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", "Test", a.Id), log);
 
             // Job A läuft weiter fehlerfrei
+            Assert.Equal(0, Cli("Test", out o));
+        }
+
+        // Stufe 3: 19 Notfallblatt, 20 Kennwort, 21 Sicherung am Ziel; Reihenfolge 16 > 17 > 18 > 20 > 21 > 19 > 14 > 15 > 13 > 0
+        [Fact]
+        public void ExitCode_NewResults()
+        {
+            Assert.Equal(19, BackupCli.ExitCode(new[] { RunResult.SheetMissing }));
+            Assert.Equal(20, BackupCli.ExitCode(new[] { RunResult.PasswordMissing }));
+            Assert.Equal(21, BackupCli.ExitCode(new[] { RunResult.RepoMismatch }));
+            Assert.Equal(16, BackupCli.ExitCode(new[] { RunResult.PasswordMissing, RunResult.AuthExpired }));
+            Assert.Equal(17, BackupCli.ExitCode(new[] { RunResult.RepoMismatch, RunResult.QuotaFull }));
+            Assert.Equal(18, BackupCli.ExitCode(new[] { RunResult.PasswordMissing, RunResult.Blocked }));
+            Assert.Equal(20, BackupCli.ExitCode(new[] { RunResult.SheetMissing, RunResult.RepoMismatch, RunResult.PasswordMissing }));
+            Assert.Equal(21, BackupCli.ExitCode(new[] { RunResult.SheetMissing, RunResult.RepoMismatch, RunResult.TargetUnreachable }));
+            Assert.Equal(19, BackupCli.ExitCode(new[] { RunResult.TargetUnreachable, RunResult.SheetMissing, RunResult.AlreadyRunning }));
+            Assert.Equal(19, BackupCli.ExitCode(new[] { RunResult.Failed, RunResult.SheetMissing, RunResult.Ok }));
+            Assert.Equal(14, BackupCli.ExitCode(new[] { RunResult.Failed, RunResult.TargetUnreachable }));
+        }
+
+        [Fact]
+        public void Cli_EncryptedTarget_ResticMissing_Returns4()
+        {
+            string z1 = Path.Combine(dir.Path, "z1");
+            Directory.CreateDirectory(z1);
+            var j = new BackupJob { Name = "Test" };
+            j.AddSource(src);
+            j.Targets.Add(new BackupTarget { Name = "Tresor", Path = z1, Mode = StoreMode.Encrypted, SheetConfirmed = true });
+            JobStore.Save(new List<BackupJob> { j });
+            BackupPaths.ResticOverride = Path.Combine(dir.Path, "gibtsnicht", "restic.exe");
+            string o;
+            Assert.Equal(4, Cli("Test", out o));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(z1));
+            // ein Auftrag ohne verschlüsseltes Ziel braucht restic nicht
+            Directory.CreateDirectory(Path.Combine(dir.Path, "z2"));
+            MakeJob(Path.Combine(dir.Path, "z2"));
             Assert.Equal(0, Cli("Test", out o));
         }
     }

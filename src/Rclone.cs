@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
@@ -60,6 +63,21 @@ namespace ToxArchiv
         {
             return new Rclone(BackupPaths.Rclone, RcloneConfig.LocalFilePath, null);
         }
+
+        /// <summary>rclone für die Anmeldung bei einem Cloud-Konto (RcloneConfig.Begin/Continue/Reconnect). Das Kennwort der
+        /// Konfiguration geht hier nicht als RCLONE_CONFIG_PASS in die Umgebung, sondern über --password-command aus einer
+        /// Pipe nur für diesen Aufruf: rclone startet bei der Anmeldung den Browser, und der erbte die Umgebung mit dem
+        /// Kennwort (mit rclone 1.76.0 geprüft: rclone selbst setzt RCLONE_CONFIG_PASS nach --password-command nicht).</summary>
+        public static Rclone ForUserLogin()
+        {
+            var rc = ForUser();
+            rc.PasswordViaPipe = true;
+            return rc;
+        }
+
+        /// <summary>Das Konfigurationskennwort über --password-command und eine Pipe liefern statt über RCLONE_CONFIG_PASS
+        /// (siehe ForUserLogin).</summary>
+        public bool PasswordViaPipe;
 
         public static Rclone For(BackupTarget t)
         {
@@ -120,6 +138,12 @@ namespace ToxArchiv
             // --local-encoding wirkt nur auf rclones lokales Backend (Quellen sowie lokale und UNC-Ziele);
             // Cloud-Ziele (Dropbox, OneDrive, Google Drive) behalten die Standardkodierung ihres Backends.
             psi.ArgumentList.Add("--local-encoding"); psi.ArgumentList.Add("None");
+            PasswordPipe pipe = null;
+            if (PasswordViaPipe && configPass != null)
+            {
+                pipe = new PasswordPipe(configPass);
+                psi.ArgumentList.Add("--password-command"); psi.ArgumentList.Add(pipe.Command);
+            }
             // Fremde rclone-Einstellungen des Benutzers dürfen nie hineinwirken.
             var env = psi.Environment;
             var drop = new List<string>();
@@ -130,13 +154,14 @@ namespace ToxArchiv
             }
             foreach (string k in drop) env.Remove(k);
             env["RCLONE_CONFIG"] = configFile;
-            if (configPass != null) env["RCLONE_CONFIG_PASS"] = configPass;
+            if (configPass != null && pipe == null) env["RCLONE_CONFIG_PASS"] = configPass;
             foreach (var kv in ExtraEnv) env[kv.Key] = kv.Value;
 
             var other = new List<string>();      // Zeilen, die kein JSON waren
             var sb = new StringBuilder();
             long total = 0;
 
+            using (pipe)
             using (var proc = new Process { StartInfo = psi })
             {
                 proc.Start();
@@ -240,6 +265,79 @@ namespace ToxArchiv
             text = System.Text.RegularExpressions.Regex.Replace(text, @"(?<![\w\-])" + e + ":", m => "„" + label + "“:", opt);
             text = System.Text.RegularExpressions.Regex.Replace(text, "\"" + e + "\"", m => "„" + label + "“", opt);
             return text;
+        }
+
+        /// <summary>Benannte Pipe, aus der rclones --password-command das Kennwort liest: nur für den aktuellen Benutzer
+        /// zugänglich, mit zufälligem Namen, nur für die Dauer eines rclone-Aufrufs. Das Kennwort steht weder in der
+        /// Umgebung noch auf der Kommandozeile (dort steht nur der Pipe-Name). Für eine spätere macOS-Portierung: das
+        /// Gegenstück ist eine FIFO mit Modus 0600 und `cat` als Befehl.</summary>
+        sealed class PasswordPipe : IDisposable
+        {
+            readonly string name = "cssam-" + Guid.NewGuid().ToString("N");
+            readonly byte[] data;
+            readonly System.Threading.CancellationTokenSource stop = new System.Threading.CancellationTokenSource();
+            readonly PipeSecurity sec = new PipeSecurity();
+            readonly List<System.Threading.Tasks.Task> listeners = new List<System.Threading.Tasks.Task>();
+            bool closed;
+
+            public PasswordPipe(string password)
+            {
+                data = Encoding.UTF8.GetBytes(password);
+                using (var me = WindowsIdentity.GetCurrent())
+                    sec.AddAccessRule(new PipeAccessRule(me.User, PipeAccessRights.FullControl, AccessControlType.Allow));
+                // Mehrere Instanzen hören schon zu, bevor rclone startet: "cmd /c type" öffnet die Pipe zuerst zur Prüfung
+                // (diese Verbindung bekommt nichts) und dann zum Lesen; ein Leser, der keine hörende Instanz findet, scheitert
+                // mit „alle Pipeinstanzen ausgelastet“. Jede verbrauchte Instanz wird sofort ersetzt.
+                for (int i = 0; i < 4; i++) Listen(i == 0);
+            }
+
+            // first: nur die erste Instanz trägt FirstPipeInstance (der Name ist neu); Ersatzinstanzen dürfen es nicht.
+            void Listen(bool first = false)
+            {
+                lock (listeners)
+                {
+                    if (closed) return;
+                    var opt = PipeOptions.Asynchronous | (first ? PipeOptions.FirstPipeInstance : PipeOptions.None);
+                    var pipe = NamedPipeServerStreamAcl.Create(name, PipeDirection.Out, 16, PipeTransmissionMode.Byte, opt, 0, 0, sec);
+                    listeners.Add(Serve(pipe));   // läuft bis zum ersten await: die Instanz hört beim Zurückkehren zu
+                }
+            }
+
+            async System.Threading.Tasks.Task Serve(NamedPipeServerStream pipe)
+            {
+                try
+                {
+                    using (pipe)
+                    {
+                        await pipe.WaitForConnectionAsync(stop.Token);
+                        try { Listen(); } catch (Exception) { }   // scheitert der Ersatz, bekommt dieser Leser das Kennwort trotzdem
+                        await pipe.WriteAsync(data, 0, data.Length, stop.Token);
+                        await pipe.FlushAsync(stop.Token);
+                        try { pipe.WaitForPipeDrain(); } catch (Exception) { }
+                    }
+                }
+                catch (Exception) { }   // abgebrochen, oder der Leser war nur die Prüfung von "type" und ist schon weg
+            }
+
+            /// <summary>Der Befehl für --password-command: cmd gibt den Inhalt der Pipe auf der Standardausgabe aus.</summary>
+            public string Command
+            {
+                get
+                {
+                    string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+                    if (cmd.IndexOf(' ') >= 0) cmd = "\"" + cmd + "\"";
+                    return cmd + " /d /c type \\\\.\\pipe\\" + name;
+                }
+            }
+
+            public void Dispose()
+            {
+                System.Threading.Tasks.Task[] all;
+                lock (listeners) { closed = true; all = listeners.ToArray(); }
+                stop.Cancel();
+                try { System.Threading.Tasks.Task.WaitAll(all, 2000); } catch (Exception) { }
+                stop.Dispose();
+            }
         }
 
         static string DefaultRemoteLabel(string remote)

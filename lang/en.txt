@@ -1025,7 +1025,7 @@
 1611	Not signed in
 1612	Storage full
 1613	Blocked by the organization
-1635	Sign-in to {0} has expired - please sign in again.
+1635	Sign-in to {0} has expired – please sign in again.
 1636	The storage at {0} is full.
 1637	{0} is blocked by your organization or needs approval from an administrator.
 1638	{0} is not reachable.
@@ -1129,7 +1129,6 @@
 1787	The program cannot enforce read-only access at the target.
 1788	The test creates the target folder if it is missing, writes a small test file, reads it back and deletes it again. Otherwise it changes nothing at the target.
 1789	Test again
-1792	The provider can read the files.
 1793	Step {0} of {1}
 1794	What kind of target?
 1795	How should the files be stored at the target?
@@ -1176,7 +1175,7 @@
 1838	The source "{0}" does not exist.
 1839	The source "{0}" is listed twice.
 1840	The target "{0}" is listed twice in this job.
-1841	The target "{0}" is inside a source of this job. The backup would back itself up there - please choose a folder outside the sources.
+1841	The target "{0}" is inside a source of this job. The backup would back itself up there – please choose a folder outside the sources.
 1842	A source of this job is inside the target "{0}". Please choose a different target folder.
 1843	The target "{0}" is already used by the job "{1}". A target folder belongs to exactly one job.
 1844	New job
@@ -1196,7 +1195,7 @@
 1858	Starts the wizard for a new target: hard disk, network folder, Dropbox, OneDrive or Google Drive.
 1859	Takes the selected target out of the job. The files at the target itself are kept.
 1860	Rename ...
-1861	Changes the displayed name only. The location and storage mode of a saved target cannot be changed - a different location is a new target (remove and add).
+1861	Changes the displayed name only. The location and storage mode of a saved target cannot be changed – a different location is a new target (remove and add).
 1862	No target with time travel: the job keeps no older versions. Whatever is deleted or damaged in the source is also like that at the target after the next run.
 1863	Exclusions (one pattern per line, * and ?):
 1864	Files and folders that are not backed up. One pattern per line; * stands for any number of characters, ? for one character, for example *.tmp.
@@ -1220,7 +1219,7 @@
 1882	Remove target
 1883	Rename target
 1884	New name of the target:
-1885	The jobs cannot be read - nothing will be saved:
+1885	The jobs cannot be read – nothing will be saved:
 1886	Save job
 1887	The job cannot be saved like this:
 1888	The job could not be saved:
@@ -1450,3 +1449,190 @@
 2127	Reading the state at the target …
 2128	The source folder “{0}” cannot be backed up: a folder name in its path ends with a space or a dot. Please rename that folder or choose the folder above it as the source.
 2131	Cloud account
+2152	The password does not match the backup at the destination.
+2153	There is no encrypted backup at the destination.
+2154	The backup at the destination is locked: another run is still working there, or a run was cancelled.
+2155	Some files could not be backed up.
+2156	restic could not be started ({0}): {1}
+2157	restic could not be attached to the child process management and was ended.
+2158	Encryption (restic) could not be started.
+2161	encrypted
+2162	The folder will be missing from the encrypted backup from the next run on; earlier versions still contain it.
+2169	The password must be at least {0} characters long.
+2170	The password must not begin or end with a space.
+2171	The password must not contain control characters.
+2175	The target folder already contains an unencrypted backup. Please choose an empty folder.
+2176	The target folder is not empty and does not contain an encrypted backup. Please choose an empty folder.
+2179	The reply from the backup at the target cannot be read: {0}
+2188	The new key was not found.
+2189	The key of the backup was not found.
+2200	restic reports an error ({0}): {1}
+2201	The stored link between this target and its backup is damaged: {0}
+2204	Snapshot: {0}
+2205	Snapshots at the destination: {0}
+2206	Emergency sheet not confirmed
+2207	Password missing or wrong
+2208	Backup at the destination missing or a different one
+2209	restic missing: {0}
+2215	The emergency sheet of this destination has not been confirmed yet. Without a confirmed emergency sheet, no encrypted backup is made.
+2216	The password of the encrypted backup cannot be read on this computer (different user or computer). Please enter the password from the emergency sheet again.
+2217	No password of the encrypted backup is stored for this job.
+2218	The stored password does not match the encrypted backup at the destination.
+2219	The encrypted backup of this job is missing at the destination, or a different one is there. No new one is created.
+2220	Source not reachable: {0}. An encrypted snapshot must be complete – make the source reachable again or move it to a job of its own.
+2221	Checking the encrypted backup at the destination …
+2222	No files to back up – no snapshot was created.
+2223	The number of snapshots at the destination cannot be retrieved: {0}
+2224	Creating the encrypted backup at the destination …
+2226	Removing the key of the old password …
+2227	The key of the old password was not removed, the next run will try again: {0}
+2228	The key of the old password has been removed, but the job could not be saved: {0}
+2233	Encrypting and transferring files …
+2234	File not backed up – restic cannot read names ending with a space or a period: {0}
+2235	File not backed up: {0}
+2236	The backup at the destination is currently in use by another program or computer. Please try again later.
+2237	{0} files exist only online and are missing from this snapshot. Older snapshots still contain them, as far as they were backed up before.
+2238	Some files could not be read; which ones could not be determined. The next run will try again.
+2239	The number of snapshots could not be saved: {0}
+2240	C:\\Restored
+2247	Emergency sheet for the encrypted backup
+2252	Job
+2253	Created on
+2254	Password
+2256	Type it exactly as shown here: upper and lower case, hyphens and spaces are part of it. Without this password the backed-up data is lost for good; there is no way to reset it.
+2258	Do not store this sheet only in a folder that goes solely into this encrypted backup: the password would then be locked away exactly where it cannot be reached without the password. Print it and keep it in a safe place. Whoever has this sheet can read the backup: do not pass it on.
+2259	Where the encrypted backup is stored
+2265	Commands for this target:
+2266	NAME stands for the name you freely choose when setting up rclone (command “rclone config”); the command must use the same name as there.
+2267	How to get your data back
+2268	The backup was created with restic {0}. Use this version or a newer one.
+2271	Get restic: on {0} choose the download for Windows, unzip the ZIP file and rename the file inside to “restic.exe”. Put it into a folder of its own, for example {1}. Then open the Command Prompt (Windows key, type “cmd”, press Enter) and tell it the folder:
+2273	In PowerShell the line reads instead:
+2276	Only for a cloud target (Dropbox, OneDrive, Google Drive): get rclone. On {0} choose the download for Windows, unzip it and put “rclone.exe” into the same folder. Then enter “rclone config”, create a new connection with “n”, give it the name NAME (or one of your own, then replace it everywhere in the command), choose the service and sign in in the browser with the account named above. For a target on a drive or on the network this step does not apply.
+2278	List the snapshots: enter the “snapshots” command from above. restic asks for the password: type the password from this sheet (it is not shown while you type) and press Enter. If a list appears, target and password are correct.
+2279	Get the latest snapshot back: enter the “restore” command from above and answer the password question as in the previous step. The folder after “--target” should be empty or not exist yet (here {0}); choose a folder with enough free space. restic recreates the original path of the files in it: a file {1} then ends up in {2}.
+2281	If restic ends with “Fatal: There were 1 errors” and “failed to restore timestamp” for a folder such as C:\\Users, the files have still been restored completely: for such read-only folders Windows just does not allow the modification date to be set.
+2283	A backup is running right now. The password can be changed as soon as it has finished.
+2284	A run of the job “{0}” is running or waiting. The password can be changed as soon as it has finished.
+2285	The current password of this job is not available on this computer. It cannot be changed.
+2286	The new password is the current one.
+2287	Target “{0}”: {1}
+2288	Checking the target “{0}” …
+2289	The target “{0}” cannot be reached or the password does not fit; nothing was changed: {1}
+2290	The target “{0}” no longer holds the remembered backup; nothing was changed.
+2291	Adding the new password to the target “{0}” …
+2292	The new password could not be stored; nothing was changed: {0}
+2293	The target “{0}” did not accept the new password; nothing was changed: {1}
+2294	Removing the old password at the target “{0}” …
+2295	An extra key was left at the target {0}; it does no harm and is removed at the next run.
+2297	If you chose a different folder, enter that folder in these lines instead.
+2298	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
+2299	At the target “{0}” the key of an earlier password could not be removed; nothing was changed: {1}
+2302	The target folder is not empty. Please choose an empty folder.
+2303	The target folder cannot be reached.
+2304	The target folder contains an encrypted backup. Please choose a different folder – or the storage mode “Encrypted” to continue it.
+2305	Please enter the password of the backup.
+2306	This backup has a different password than the job. Please create a separate job for it.
+2307	The password does not match this backup.
+2308	Emergency sheet
+2309	Emergency sheet {0}
+2310	Encrypted
+2311	Nothing at the target is readable – neither contents nor names. For now, the only way back is the emergency sheet and the program restic.
+2312	The provider can read the files. For confidential data choose the storage mode ‘Encrypted’.
+2313	Finish
+2314	The backup is encrypted with a password. It applies to all encrypted targets of this job and is printed on the emergency sheet in the next step.
+2315	Generate password (recommended)
+2316	30 random characters in groups – secure and easy to copy down.
+2317	Enter own password
+2318	Password:
+2319	Repeat:
+2320	At least 12 characters; only letters without umlauts, digits and common punctuation.
+2321	The target folder already contains an encrypted backup. With its password it can be continued in this job.
+2322	Connecting is meant for moving to a new computer. Two computers must not write into the same backup side by side.
+2323	Password of the backup:
+2324	The job already has a password; the backup is opened with it.
+2325	Which backup should be continued?
+2326	This folder contains snapshots of several jobs. This job continues backing up under the chosen identifier.
+2327	Show password
+2328	Save emergency sheet …
+2329	Without confirmation this target is not backed up.
+2330	The target folder already contains an encrypted backup. It can be connected in the next step.
+2331	The target folder is empty: the encrypted backup is created there on the first run.
+2332	Password of the encrypted backup
+2333	Connect existing backup
+2334	The two entries do not match.
+2335	Please choose which backup this job continues.
+2336	Opening the backup …
+2337	Backup opened.
+2338	An emergency sheet with its password already exists for this backup. If you still have it, confirming is enough. A new sheet with the commands for this target can still be saved here.
+2339	The emergency sheet contains the password and the commands to get the data back even without this program. Without the password the backed-up data is lost for good.
+2340	Save the sheet, print it and keep it in a safe place – not only in a folder that goes into this encrypted backup.
+2341	I still have the emergency sheet
+2342	I have printed the emergency sheet or stored it safely
+2343	Saved: {0}
+2344	The password of the job cannot be read.
+2345	Save emergency sheet
+2346	HTML page
+2347	The emergency sheet could not be saved:
+2348	{0} · 1 snapshot
+2349	{0} · 1 snapshot, last {1}
+2350	{0} · {1} snapshots
+2351	{0} · {1} snapshots, last {2}
+2352	This folder only contains encrypted data blocks.
+2353	The password of this job cannot be read on this computer. Please choose “Enter password …” first.
+2354	Please save first.
+2355	This target has no backup yet. For a different location, please remove the target and add it again.
+2356	The backup stays at the target and can only be read with the emergency sheet.
+2358	The job has been deleted, but not its password: {0}
+2359	Encrypted targets cannot be compared – their content can only be read with the password (see emergency sheet).
+2360	Confirm emergency sheet …
+2361	Enter password …
+2362	The storage mode of a target cannot be changed.
+2363	The storage mode of a target cannot be changed. To change it, add a new target and remove the old one.
+2364	Discard changes?
+2365	(has no effect on encrypted targets – their content is always compared)
+2366	Please choose “Save” again.
+2368	Encrypted target:
+2369	Emergency sheet …
+2370	Creates a new emergency sheet with the password and the commands for all encrypted targets of this job, then asks whether it is stored safely.
+2371	Change password …
+2372	Changes the password at all encrypted targets of this job. Afterwards only the new one is valid; a new emergency sheet is needed.
+2374	Change location …
+2375	The backup has been moved to a different location (other drive, other folder): choose the new location. Exactly this backup must be there.
+2376	Create an emergency sheet with the new name?
+2377	Change password
+2378	Cancelled. The password is unchanged.
+2379	The password is unchanged.
+2381	The password has been changed. Please save and confirm the new emergency sheet now – the old one is no longer valid.
+2382	Enter password
+2383	Cancelled. Nothing was stored.
+2384	The password is correct and has been stored on this computer.
+2386	Check and store
+2387	Password from the emergency sheet:
+2388	Change location
+2389	The location has been changed. The emergency sheet still names the old location; until a new one is confirmed, this target is not backed up.
+2390	Create a new emergency sheet now?
+2391	The password of this job cannot be read on this computer. Please choose “Enter password …” in the job window first and enter the password from the emergency sheet.
+2392	Please enter the password.
+2393	The password does not match the backup at target “{0}”.
+2394	Target “{0}” does not hold the remembered backup. Nothing was stored.
+2395	The password could not be checked: no backup of this job is reachable right now. Nothing was stored.
+2396	That is not this backup. For a different location, please add a new target.
+2397	The accounts could not be read just now: {0}
+2398	rclone ended with exit code {0}.
+2399	The password is missing on this computer, cannot be read or does not match the backup (e.g. after moving to a new computer): enter the password from the emergency sheet. It is checked at the targets.
+2400	The password of this job is missing on this computer, cannot be read or does not match the backup, for example after moving to a new computer. Please enter the password from the emergency sheet. It is checked at the targets and only then stored.
+2401	A target of this job already has a backup with the previous password, so a new password is not stored. Please choose “Enter password …” first.
+2403	The password or the link to the backup could not be stored – the job has not been saved:
+2404	The job has been saved, but its password, which is no longer needed, could not be removed: {0}
+2405	The new password is stored and the old one has been removed at all targets. However, the job could not be saved: {0}
+2406	The new password is stored. However, the job could not be saved ({0}), so it is not recorded where the old password is still valid: it still opens the backup at {1}, and no run will fix that by itself. It can be removed with restic and the new password (commands as on the emergency sheet): {2}.
+2408	Please save and confirm the new emergency sheet now.
+2409	The password has been changed.
+2410	The password has been changed. At the target {0} the old password still opens the backup until the next run removes the old key there.
+2411	An extra key was left at the target “{0}” (ID {1}); with it, the discarded new password also opens the backup. It is not removed automatically; it can be removed with “restic key remove {1}”.
+2412	At the target {0} it could not be checked whether a key with the discarded new password was left; “restic key list” shows the keys.
+2415	Creating the encrypted backup in this folder was interrupted. Please empty the folder and start again.
+2417	The backup has been created, but its key file at the target still names the Windows user and computer name in plain text: {0}
+2421	The encrypted backup at the target contains snapshots of several jobs, and this target has not remembered which ones belong to it. Please remove the target and connect the existing backup again; you can then choose which snapshots to continue.
+2422	A backup is running. Cloud targets can only be checked once it has finished or been cancelled.

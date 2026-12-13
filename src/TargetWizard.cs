@@ -11,11 +11,12 @@ namespace ToxArchiv
     /// Verbindungstest, dort „Speichern“. Speichern erst nach bestandenem Test; Result ist dann das neue Ziel (noch nicht im
     /// Auftrag – das übernimmt der Aufrufer). Den Namen vergibt der Assistent selbst (Kontoname bzw. letzter Ordnername,
     /// eindeutig im Auftrag); umbenennen lässt er sich im Auftragsfenster. Die Logik steckt in TargetSetup, NetPath und
-    /// LoginForm; rclone läuft im Hintergrund.
+    /// LoginForm; rclone läuft im Hintergrund. Bei der Ablageart „verschlüsselt“ folgen auf den Test die Seiten Kennwort
+    /// bzw. Verbinden und Notfallblatt, gespeichert wird dort mit „Fertig“ (TargetWizardSecret.cs).
     /// </summary>
-    public sealed class TargetWizard : Form
+    public sealed partial class TargetWizard : Form
     {
-        enum Page { Kind, Place, Account, Folder, Mode, Test }
+        enum Page { Kind, Place, Account, Folder, Mode, Test, Secret, Sheet }
 
         readonly BackupJob job;
         /// <summary>Das neue Ziel nach „Speichern“, sonst null.</summary>
@@ -62,7 +63,7 @@ namespace ToxArchiv
         readonly TreeView tree = new TreeView();
         Button btnNewFolder, btnRefresh, btnRelogin;
         // Ablageart
-        readonly RadioButton rbTime = new RadioButton(), rbMirror = new RadioButton();
+        readonly RadioButton rbTime = new RadioButton(), rbMirror = new RadioButton(), rbEncrypted = new RadioButton();
         readonly Label lblMirrorWarn = new Label(), lblMirrorTip = new Label();
         // Verbindungstest (letzter Schritt, dort „Speichern“)
         readonly Label lblTestTarget = new Label(), lblTestState = new Label(), lblTestDetail = new Label();
@@ -97,7 +98,7 @@ namespace ToxArchiv
 
             host.Dock = DockStyle.Fill; host.Margin = Padding.Empty;
             root.Controls.Add(host, 0, 1);
-            BuildKind(); BuildPlace(); BuildAccount(); BuildFolder(); BuildMode(); BuildTest();
+            BuildKind(); BuildPlace(); BuildAccount(); BuildFolder(); BuildMode(); BuildTest(); BuildSecret(); BuildSheet();
             foreach (var p in pages.Values) { p.Dock = DockStyle.Fill; p.Visible = false; p.AutoScroll = true; host.Controls.Add(p); }
 
             var bottom = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 8, 0, 0) };
@@ -272,7 +273,9 @@ namespace ToxArchiv
             NewPage(Page.Mode, out var t);
             rbTime.AutoSize = true; rbTime.Text = L.T("Mit Zeitreise (empfohlen)"); rbTime.Font = new Font(Font, FontStyle.Bold); rbTime.Checked = true; rbTime.Margin = new Padding(0, 6, 0, 0);
             rbMirror.AutoSize = true; rbMirror.Text = L.T("Spiegel"); rbMirror.Font = new Font(Font, FontStyle.Bold); rbMirror.Margin = new Padding(0, 10, 0, 0);
+            rbEncrypted.AutoSize = true; rbEncrypted.Text = L.T("Verschlüsselt"); rbEncrypted.Font = new Font(Font, FontStyle.Bold); rbEncrypted.Margin = new Padding(0, 10, 0, 0);
             rbTime.CheckedChanged += delegate { ShowModeHints(); };
+            rbEncrypted.CheckedChanged += delegate { ShowModeHints(); };
             t.Controls.Add(rbTime);
             var d1 = Txt(new Label(), L.T("Am Ziel liegt immer der aktuelle Stand unter „aktuell“. Geänderte und gelöschte Dateien bleiben unter „versionen“ erhalten – auch ältere Fassungen lassen sich zurückholen."), true);
             d1.Margin = new Padding(18, 0, 0, 4);
@@ -281,6 +284,10 @@ namespace ToxArchiv
             var d2 = Txt(new Label(), L.T("Eine genaue Lesekopie: Jede Quelle liegt als Ordner direkt im Zielordner. Was in der Quelle gelöscht wird, wird auch am Ziel gelöscht; ältere Fassungen gibt es nicht."), true);
             d2.Margin = new Padding(18, 0, 0, 4);
             t.Controls.Add(d2);
+            t.Controls.Add(rbEncrypted);
+            var d3 = Txt(new Label(), L.T("Am Ziel ist nichts lesbar – weder Inhalte noch Namen. Zurück kommt man vorerst nur mit dem Notfallblatt und dem Programm restic."), true);
+            d3.Margin = new Padding(18, 0, 0, 4);
+            t.Controls.Add(d3);
             Txt(lblMirrorWarn, "⚠ " + L.T("Ein Spiegel ist keine Sicherung: Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch im Spiegel so."), false, 12, 6);
             lblMirrorWarn.ForeColor = Color.FromArgb(160, 80, 0);
             t.Controls.Add(lblMirrorWarn);
@@ -293,7 +300,7 @@ namespace ToxArchiv
             NewPage(Page.Test, out var t);
             t.Controls.Add(Txt(lblTestTarget, "", false, 0, 2));
             t.Controls.Add(Txt(lblSummary, "", false, 0, 6));
-            Txt(lblReadable, "ⓘ " + L.T("Der Anbieter kann die Dateien lesen."), false, 0, 8);
+            Txt(lblReadable, "ⓘ " + L.T("Der Anbieter kann die Dateien lesen. Für vertrauliche Daten die Ablageart ‚Verschlüsselt‘ wählen."), false, 0, 8);
             lblReadable.ForeColor = Color.FromArgb(0, 84, 153);
             t.Controls.Add(lblReadable);
             t.Controls.Add(Txt(new Label(), L.T("Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts."), true, 0, 12));
@@ -312,19 +319,43 @@ namespace ToxArchiv
 
         List<Page> Sequence()
         {
-            return TargetSetup.IsCloud(kind)
+            if (purpose != Purpose.AddTarget) return PurposeSequence();   // Einstiege des Auftragsfensters (TargetWizardModes.cs)
+            var seq = TargetSetup.IsCloud(kind)
                 ? new List<Page> { Page.Kind, Page.Account, Page.Folder, Page.Mode, Page.Test }
                 : new List<Page> { Page.Kind, Page.Place, Page.Mode, Page.Test };
+            // verschlüsselt: Kennwort bzw. Verbinden (nur wenn nötig), dann Notfallblatt
+            if (Encrypting())
+            {
+                if (secretStep != SecretStep.None) seq.Add(Page.Secret);
+                seq.Add(Page.Sheet);
+            }
+            return seq;
+        }
+
+        // Auf der Seite „Ablageart“ zählt die gerade gewählte, danach die übernommene
+        bool Encrypting()
+        {
+            return page == Page.Mode ? rbEncrypted.Checked : mode == StoreMode.Encrypted;
+        }
+
+        void ShowStep()
+        {
+            var seq = Sequence();
+            lblStep.Text = L.F("Schritt {0} von {1}", seq.IndexOf(page) + 1, seq.Count);
         }
 
         void GoTo(Page p)
         {
+            // Kennwörter und Client-Geheimnis nicht länger als nötig in den Feldern halten
+            if (page == Page.Secret && p != Page.Secret) ClearSecretBoxes();
+            if (page == Page.Account && p != Page.Account) txtClientSecret.Text = "";
+            if (page == Page.Sheet && p != Page.Sheet) ResetSheet();   // zurück: das Blatt gilt für die Angaben von eben
             page = p;
             foreach (var kv in pages) kv.Value.Visible = kv.Key == p;
-            var seq = Sequence();
-            lblStep.Text = L.F("Schritt {0} von {1}", seq.IndexOf(p) + 1, seq.Count);
+            ShowStep();
             btnBack.Enabled = p != Page.Kind;
-            btnNext.Text = p == Page.Test ? L.T("Speichern") : L.T("Weiter >");
+            btnNext.Text = p == Page.Sheet ? L.T("Fertig") : p == Page.Test && mode != StoreMode.Encrypted ? L.T("Speichern") : L.T("Weiter >");
+            if (purpose != Purpose.AddTarget && Sequence().IndexOf(p) == Sequence().Count - 1) btnNext.Text = L.T("Fertig");
             switch (p)
             {
                 case Page.Kind: lblHead.Text = L.T("Welche Art von Ziel?"); break;
@@ -333,6 +364,8 @@ namespace ToxArchiv
                 case Page.Folder: EnterFolder(); break;
                 case Page.Mode: lblHead.Text = L.T("Wie soll am Ziel abgelegt werden?"); ShowModeHints(); break;
                 case Page.Test: EnterTest(); break;
+                case Page.Secret: EnterSecret(); break;
+                case Page.Sheet: EnterSheet(); break;
             }
             UpdateNext();
         }
@@ -340,12 +373,13 @@ namespace ToxArchiv
         void UpdateNext()
         {
             bool idle = pending == 0;
-            btnBack.Enabled = page != Page.Kind && idle;
+            btnBack.Enabled = Sequence().IndexOf(page) > 0 && idle;
             switch (page)
             {
                 case Page.Account: btnNext.Enabled = idle && lstAccounts.SelectedItem != null; break;
                 case Page.Folder: btnNext.Enabled = idle && tree.SelectedNode != null && tree.SelectedNode.Tag is string s && s.Length > 0; break;
                 case Page.Test: btnNext.Enabled = idle && testedKey == Key(); break;
+                case Page.Secret: btnNext.Enabled = idle && secretStep != SecretStep.Blocked; break;
                 default: btnNext.Enabled = idle; break;
             }
         }
@@ -376,15 +410,23 @@ namespace ToxArchiv
                     if (TargetSetup.InJob(job, Current())) { lblFolderError.Text = L.T("Dieses Ziel gehört schon zu diesem Auftrag."); return; }
                     break;
                 case Page.Mode:
-                    mode = rbMirror.Checked ? StoreMode.Mirror : StoreMode.TimeTravel;
+                    mode = rbMirror.Checked ? StoreMode.Mirror : rbEncrypted.Checked ? StoreMode.Encrypted : StoreMode.TimeTravel;
                     break;
                 case Page.Test:
+                    if (mode != StoreMode.Encrypted) { Save(); return; }
+                    break;
+                case Page.Secret:
+                    if (!TakeSecret()) return;   // Verbinden: geht nach dem Öffnen im Hintergrund selbst weiter
+                    break;
+                case Page.Sheet:
+                    if (purpose == Purpose.Sheet) { FinishPurpose(); return; }
                     Save();
                     return;
             }
             var seq = Sequence();
             int i = seq.IndexOf(page);
             if (i >= 0 && i + 1 < seq.Count) GoTo(seq[i + 1]);
+            else if (purpose != Purpose.AddTarget) FinishPurpose();
         }
 
         void Back()
@@ -719,6 +761,7 @@ namespace ToxArchiv
         {
             lblMirrorWarn.Visible = rbMirror.Checked;
             lblMirrorTip.Visible = rbMirror.Checked && TargetSetup.IsCloud(kind);
+            if (page == Page.Mode) ShowStep();   // verschlüsselt hat mehr Schritte
         }
 
         // ---------- Verbindungstest ----------
@@ -737,7 +780,8 @@ namespace ToxArchiv
         string Key()
         {
             var t = Current();
-            return t.Kind + "|" + t.Remote + "|" + t.Path;
+            // mit Ablageart: ob der Ordner passt, hängt auch von ihr ab (TargetSetup.ModeBlocker)
+            return t.Kind + "|" + t.Remote + "|" + t.Path + "|" + t.Mode;
         }
 
         string Where()
@@ -749,9 +793,9 @@ namespace ToxArchiv
         {
             lblHead.Text = L.T("Verbindungstest");
             lblTestTarget.Text = L.F("Ziel: {0}", Where());
-            lblSummary.Text = L.F("Ablageart: {0}", mode == StoreMode.Mirror ? L.T("Spiegel") : L.T("mit Zeitreise")) + "\r\n" +
+            lblSummary.Text = L.F("Ablageart: {0}", BackupStatus.ModeText(mode)) + "\r\n" +
                 L.F("Name im Auftrag: {0} (später änderbar mit „Umbenennen …“)", NewName());
-            lblReadable.Visible = TargetSetup.IsCloud(kind);
+            lblReadable.Visible = TargetSetup.IsCloud(kind) && mode != StoreMode.Encrypted;
             lblSaveError.Text = "";
             if (testedKey == Key()) return;   // für diesen Ort schon bestanden
             RunTest();
@@ -769,6 +813,7 @@ namespace ToxArchiv
         {
             if (pending > 0) return;
             testedKey = null;
+            ResetSecret();
             lblTestState.Text = L.T("Verbindung wird getestet …");
             lblTestState.ForeColor = SystemColors.ControlText;
             lblTestDetail.Text = "";
@@ -778,10 +823,15 @@ namespace ToxArchiv
             var t = Current();
             string key = Key();
             var p = work;
-            // auch während einer Sicherung: mit einem Konto auf einer Kopie der Konfiguration (TargetSetup)
-            Background(() => TargetSetup.Test(t, p), (r, ex) =>
+            var j = job;
+            // auch während einer Sicherung: mit einem Konto auf einer Kopie der Konfiguration (TargetSetup); danach nachsehen,
+            // was im Ordner liegt (passt er zur Ablageart, folgt ein Kennwortschritt?)
+            Background(() => PlaceCheck.Run(j, t, p), (r, ex) =>
             {
-                ShowTestResult(ex == null && r.Ok, ex != null ? Message(ex) : r.Message, key);
+                if (ex == null && r.Test.Ok && r.Blocker == null) { secretStep = r.Step; jobHasPassword = r.JobHasPassword; repoPlace = r.Place; }
+                string msg = ex != null ? Message(ex) : !r.Test.Ok ? r.Test.Message : r.Blocker;
+                ShowTestResult(ex == null && r.Test.Ok && r.Blocker == null, msg, key);
+                ShowStep();
                 UpdateNext();
                 // bestanden: Enter speichert (während des Tests war „Speichern“ gesperrt, der Fokus lag woanders)
                 if (page == Page.Test && btnNext.Enabled) btnNext.Focus();
@@ -797,7 +847,8 @@ namespace ToxArchiv
                 testedKey = key;
                 lblTestState.Text = "✔ " + L.T("Verbindung in Ordnung.");
                 lblTestState.ForeColor = Color.FromArgb(0, 120, 60);
-                lblTestDetail.Text = L.T("Zielordner vorhanden, Testdatei geschrieben, gelesen und wieder gelöscht.");
+                lblTestDetail.Text = L.T("Zielordner vorhanden, Testdatei geschrieben, gelesen und wieder gelöscht.")
+                    + (mode == StoreMode.Encrypted ? "\r\n" + PlaceNote() : "");
             }
             else
             {
@@ -814,9 +865,10 @@ namespace ToxArchiv
             if (testedKey != Key()) return;   // nur nach bestandenem Test
             string name = NewName();
             string err = TargetSetup.TargetNameError(name, job);
-            if (err != null) { lblSaveError.Text = err; return; }
+            if (err != null) { (page == Page.Sheet ? lblSheetError : lblSaveError).Text = err; return; }
             var t = Current();
             t.Name = name;
+            if (mode == StoreMode.Encrypted) TakeEncrypted(t);
             Result = t;
             DialogResult = DialogResult.OK;
         }
@@ -857,6 +909,7 @@ namespace ToxArchiv
         // Schließen während rclone läuft: abbrechen (Verbindungstest räumt seine Testdatei selbst auf), dann schließen
         void OnClosing(object sender, FormClosingEventArgs e)
         {
+            ClearSecrets();   // nach „Fertig“ hat der Auftrag das neue Kennwort schon (TakeEncrypted)
             if (pending == 0 || DialogResult == DialogResult.OK && Result != null) return;
             e.Cancel = true;
             closeWhenIdle = true;
@@ -876,6 +929,7 @@ namespace ToxArchiv
         /// <summary>Nur für Bildschirmfotos (--shot … ziel[:seite] data=&lt;Testordner&gt;): der Assistent auf einer Seite, ohne
         /// rclone-Aufruf. Seiten: art (Vorgabe), ort (Netz), konto (Google mit Anleitung), ordner (Baum ohne Abruf),
         /// ablage (Spiegel bei Cloud), test (bestanden), name (Verbindungstest mit Spiegel, wie früher der Schritt „Name“);
+        /// verschluesselt, kennwort, verbinden, blatt (Ablageart „verschlüsselt“ und ihre Seiten, ohne restic-Aufruf);
         /// login/frage: Anmeldefenster.</summary>
         internal static Form ForShot(string mode)
         {
@@ -952,6 +1006,8 @@ namespace ToxArchiv
                 w.UpdateNext();
                 return w;
             }
+            // verschlüsselt: Ablageart, Kennwort, Verbinden (mit Auswahl der Marke), Notfallblatt
+            if (sub == @"verschluesselt" || sub == @"kennwort" || sub == @"verbinden" || sub == @"blatt") w.ShotEncrypted(sub);
             return w;
         }
 
