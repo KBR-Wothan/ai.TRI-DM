@@ -17,29 +17,38 @@ namespace Aitri
     /// <summary>
     /// Markierungen eines Eintrags in der Vorschlagsliste (Konzept 5.2, 5.5, 5.8); in Transfer.json als Text. <see cref="Returned"/>: nach
     /// Rückgängig aus dem Archiv zurückgekehrt – bleibt auch bei einem neuen Vorschlag, der dann nie „sicher“ ist (nie automatisch abgelegt,
-    /// nicht vorbelegt; R29).
+    /// nicht vorbelegt; R29). <see cref="DataCheck"/>: die Belegdaten sind zu prüfen (<see cref="DocData.NeedsReview"/> oder unbrauchbar) –
+    /// nie „sicher“.
     /// </summary>
     [Flags]
     public enum Marks
     {
         None = 0, NewSender = 1, NewFolder = 2, DateMissing = 4, DateYearOnly = 8, Collision = 16, TooLong = 32, PathTooLong = 64,
         CharsReplaced = 128, RightsRemoved = 256, Signed = 512, BlankPages = 1024, OldSettings = 2048, Invalid = 4096, AlreadyInArchive = 8192, EInvoice = 16384,
-        Returned = 32768,
+        Returned = 32768, DataCheck = 65536,
     }
 
     /// <summary>
     /// Vorschlag für eine Datei: Name (mit Endung) und Ordner relativ zur Archivwurzel, wie sie jetzt gelten (von Hand änderbar), dazu der
     /// ursprüngliche Vorschlag der KI, ihre Begründung, ein neuer Absender (Lang-/Kurzform), ein Problem der Prüfung, „sicher“ und „neuer Ordner“.
     /// <see cref="Manual"/>: in der Vorschlagsliste von Hand geändert und lokal geprüft (<see cref="InboxList.ApplyManual"/>), nicht von der KI.
+    /// <see cref="Data"/>: die geprüften Belegdaten (Stufe A), mit der Freigabe gespeichert (<see cref="DocStore"/>); <see cref="DataProblem"/>:
+    /// warum die KI keine brauchbaren lieferte.
     /// </summary>
     public sealed class Proposal
     {
         public string Name = "", Folder = "", KiName = "", KiFolder = "", Reason = "";
-        public string? NewSenderLong, NewSenderShort, Problem;
+        public string? NewSenderLong, NewSenderShort, Problem, DataProblem;
         public bool Safe, NewFolder, Manual;
+        public DocData? Data;
 
-        /// <summary>Eine unabhängige Kopie.</summary>
-        public Proposal Copy() => (Proposal)MemberwiseClone();
+        /// <summary>Eine unabhängige Kopie (auch der Belegdaten).</summary>
+        public Proposal Copy()
+        {
+            var p = (Proposal)MemberwiseClone();
+            p.Data = Data?.Copy();
+            return p;
+        }
     }
 
     /// <summary>
@@ -123,6 +132,23 @@ namespace Aitri
                     p.KiName ??= "";
                     p.KiFolder ??= "";
                     p.Reason ??= "";
+                    if (p.Data is { } d)
+                    {
+                        d.Type ??= DocTypes.Other;
+                        if (string.IsNullOrWhiteSpace(d.Client)) d.Client = DocTypes.DefaultClient;
+                        d.Addressee ??= "";
+                        d.AddresseeKind ??= @"unbekannt";
+                        d.Fields ??= [];
+                        d.Fields.RemoveAll(f => f == null);
+                        foreach (DocField f in d.Fields)
+                        {
+                            f.Name ??= "";
+                            f.Value ??= "";
+                            f.Excerpt ??= "";
+                        }
+                        d.Notes ??= [];
+                        d.Findings ??= [];
+                    }
                 }
             }
             return list;
