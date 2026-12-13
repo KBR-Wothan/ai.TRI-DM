@@ -128,6 +128,49 @@ namespace Aitri.Core.Tests
             Assert.DoesNotContain(e.Fs.Renames, r => r.Replace);                                                 // nie ersetzt
         }
 
+        /// <summary>
+        /// Offene Listen-Tabs folgen dem Aufräumen (Job.PathChanges aus Stand 4): je verschobener Datei alt → neu, eine übersprungene Zeile
+        /// und neu angelegte Ordner fehlen; die flache Ansicht zeigt danach die neuen Orte, die Markierung bleibt.
+        /// </summary>
+        [Fact]
+        public async Task OrganizeJob_PathChanges_ListTabFollows()
+        {
+            using var e = new Env();
+            e.Files("a.pdf", "b.pdf", "c.pdf");
+            var rows = await e.Plan(("a.pdf", "Neu", ""), ("b.pdf", "Neu/Tief", "b2.pdf"), ("c.pdf", "Neu", ""));
+            AllOk(rows);
+            File.AppendAllText(e.Path("c.pdf"), "geändert");                                                     // wird übersprungen
+
+            var ws = new Workspace(e.P, e.W);
+            try
+            {
+                await ws.Left.Active.NavigateAsync(e.W);
+                PanelTab tab = ws.Left.Active;
+                await tab.ShowListAsync(new Aitri.Testing.TestListSource("Flach: Ablage", e.W,
+                    [Aitri.Testing.TestListSource.Entry(e.W, "a.pdf"), Aitri.Testing.TestListSource.Entry(e.W, "b.pdf"),
+                     Aitri.Testing.TestListSource.Entry(e.W, "c.pdf")], ListKind.Flat));
+                Assert.True(tab.View.TrySelectPath(e.Path("b.pdf")));
+                tab.View.ToggleMark();
+                var changes = new OwnChanges();
+                changes.Changed += ws.ApplyPathChanges;
+
+                var job = new OrganizeJob(e.P, e.W, rows, e.J);
+                await Run(job);
+                changes.ReportFinished(job);
+
+                Assert.Equal(2, job.Moved);
+                Assert.Equal(new[] { new PathChange(e.Path("a.pdf"), e.Path("Neu/a.pdf")), new PathChange(e.Path("b.pdf"), e.Path("Neu/Tief/b2.pdf")) },
+                    job.PathChanges);
+                Assert.Equal(new[] { e.Path("Neu/a.pdf"), e.Path("Neu/Tief/b2.pdf"), e.Path("c.pdf") }.Order(StringComparer.OrdinalIgnoreCase),
+                    tab.View.Visible.Select(tab.PathOf).Order(StringComparer.OrdinalIgnoreCase));
+                Assert.True(tab.View.Visible.Single(i => tab.PathOf(i) == e.Path("Neu/Tief/b2.pdf")).Marked);
+            }
+            finally
+            {
+                foreach (PanelTab t in ws.Left.Tabs.Concat(ws.Right.Tabs)) t.Dispose();
+            }
+        }
+
         /// <summary>Zweite Absicherung: ein Zielname mit unsichtbaren Zeichen, nachträglich in eine Ok-Zeile gesetzt, wird abgelehnt – nichts geändert.</summary>
         [Fact]
         public async Task OrganizeJob_InvisibleTargetName_Rejected()
