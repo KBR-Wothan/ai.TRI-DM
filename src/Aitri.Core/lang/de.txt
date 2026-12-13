@@ -2230,9 +2230,12 @@
 2296	Endgültig gelöscht: {0}.
 2297	Endgültig überschrieben: {0}.
 2298	Neu angelegt, bleibt auch nach „Rückgängig“: {0}.
-2299	„Rückgängig“ nimmt danach nur zurück, was auf Seiten mit Papierkorb geschah, und das Umbenennen – das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen.
 2300	{0} ausgeblendete Zeilen bleiben unverändert.
 2302	Für den Selbsttest search fehlt der Ordner: dir=<leerer Ordner>
 2305	Der Suchindex des Tests ließ sich nicht öffnen.
 2307	Der Vergleich fand {0} gleiche Dateien statt {1} und {2} Unterschiede.
 2308	Die Suche nach {0} fand {1} statt {2} Treffer.
+2309	Strg+Z nimmt danach {0} der {1} Aktionen zurück – was auf Seiten mit Papierkorb geschah, und das Umbenennen; das Angleichen lässt sich nicht als Ganzes zurücknehmen.
+2310	Strg+Z nimmt danach nichts davon zurück.
+2311	Alte Fassung liegt im Papierkorb, die neue wurde nicht abgelegt – Strg+Z holt die alte zurück
+2312	{0} ist nicht erreichbar – Treffer aus dem Index vom letzten Abgleich, Ergebnis womöglich unvollständig

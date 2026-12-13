@@ -72,9 +72,15 @@ namespace Aitri
         /// </summary>
         internal static string Escape(string? s)
         {
-            s ??= "";
-            if (s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r') s = "'" + s;
+            s = Neutralize(s);
             return s.AsSpan().IndexOfAny(";\"\r\n") < 0 ? s : "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+        }
+
+        /// <summary>Nur der erste Teil von <see cref="Escape"/>: „'“ vor einem Feld, das mit = + - @ (oder Tabulator, Wagenrücklauf) anfinge.</summary>
+        internal static string Neutralize(string? s)
+        {
+            s ??= "";
+            return s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + s : s;
         }
 
         public void Dispose()

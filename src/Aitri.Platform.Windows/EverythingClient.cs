@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -158,12 +159,36 @@ namespace Aitri.Platform.Windows
                     foreach (string p in paths)
                     {
                         ct.ThrowIfCancellationRequested();
-                        if (p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && seen.Add(p)) yield return p;
+                        if (InScope(p, prefix) && seen.Add(p)) yield return p;
                     }
                     offset += (uint)paths.Length;
                     if (offset >= total) break;   // Parse prüft: jeder Teil bringt genau min(Höchstzahl, Rest) Einträge
                 }
             }
+        }
+
+        /// <summary>
+        /// Liegt der Antwortpfad wirklich unter dem Ort (<paramref name="prefix"/> mit <c>\</c> am Ende)? Nicht nur dem Anfang nach: ein Pfad mit
+        /// „.“- oder „..“-Teil, „/“, doppeltem Trenner oder sonst etwas, das Windows beim Auflösen ändern würde („C:\Archiv\..\Windows\…“),
+        /// wird verworfen (Final-Review Minor 3) – ein fremdes Fenster, das sich als Everything ausgibt, bringt so keinen Treffer außerhalb.
+        /// </summary>
+        internal static bool InScope(string p, string prefix)
+        {
+            if (p.Length <= prefix.Length || !p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || p.Contains('/')) return false;
+            string rest = p[prefix.Length..];
+            if (rest.EndsWith('\\')) rest = rest[..^1];   // ein Ordner mit „\“ am Ende
+            foreach (string part in rest.Split('\\'))
+                if (part.Length == 0 || part == @"." || part == @"..") return false;
+            string full;
+            try
+            {
+                full = Path.GetFullPath(p);
+            }
+            catch (Exception x) when (x is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return false;
+            }
+            return string.Equals(full, p, StringComparison.Ordinal);
         }
 
         /// <summary>

@@ -464,7 +464,8 @@ namespace Aitri
                     _ctx.Report(p => p.BytesDone += n);
                 }
                 sourceHash = hash?.GetHashAndReset();
-                if (_move || beforeReplace != null) FlushToDisk(output);   // vor dem Löschen der Quelle bzw. des alten Ziels auf dem Datenträger
+                // vor dem Löschen der Quelle bzw. dem Weichen des alten Ziels (Papierkorb oder endgültiges Ersetzen, Final-Review I2) auf dem Datenträger
+                if (_move || overwrite || beforeReplace != null) FlushToDisk(output);
             }
             if (sourceHash != null)
             {
@@ -479,8 +480,9 @@ namespace Aitri
                 _opt.KeepTimes ? srcEntry.CreatedUtc : startedUtc,
                 _opt.KeepAttributes ? srcEntry.Attributes : FileAttributes.Archive);
             a.Renaming = true;
-            // beim Verschieben auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die Quelle gelöscht
-            _fs.Rename(part, target, overwrite, durable: _move || beforeReplace != null);
+            // beim Verschieben und Ersetzen auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die
+            // Quelle gelöscht bzw. ist die alte Fassung weg
+            _fs.Rename(part, target, overwrite, durable: _move || overwrite || beforeReplace != null);
             a.PartCreated = false;
             _ownParts.Remove(part);
             return written;

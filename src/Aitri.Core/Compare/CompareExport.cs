@@ -20,9 +20,6 @@ namespace Aitri
 
         const string DateFormat = @"yyyy-MM-dd HH:mm:ss";
 
-        /// <summary>Stelle der Zustandsspalte in <see cref="Fields"/>.</summary>
-        const int StateField = 1;
-
         /// <summary>Das Zustandssymbol (Konzept 5.5).</summary>
         public static string Symbol(CompareState s) => s switch
         {
@@ -58,6 +55,12 @@ namespace Aitri
         /// <summary>Symbol und Zustand, wie die Ansicht ihn zeigt („◀ links neuer“).</summary>
         public static string StateLabel(CompareState s) => Symbol(s) + " " + StateText(s);
 
+        /// <summary>
+        /// Der Zustand in der Ausfuhr (Strg+C, CSV): erst die Worte, das Symbol dahinter („gleich (=)“, „links neuer (◀)“) – ein Tabellenprogramm
+        /// läse „= gleich“ als Formel (#NAME?; Final-Review Minor 1).
+        /// </summary>
+        public static string ExportLabel(CompareState s) => StateText(s) + @" (" + Symbol(s) + @")";
+
         /// <summary>Vorgeschlagener Dateiname für Strg+S: „Vergleich-yyyyMMdd-HHmm.csv“ (Ortszeit).</summary>
         public static string ProposedFileName(DateTime local)
             => @"Vergleich-" + local.ToString(@"yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + @".csv";
@@ -79,7 +82,10 @@ namespace Aitri
             return null;
         }
 
-        /// <summary>Als Text mit Tabulatoren (übersetzter Kopf, Zustand mit Symbol) – zum Einfügen in eine Tabelle oder ein Dokument.</summary>
+        /// <summary>
+        /// Als Text mit Tabulatoren (übersetzter Kopf, Zustand mit Symbol, <see cref="ExportLabel"/>) – zum Einfügen in eine Tabelle oder ein
+        /// Dokument. Formeln neutralisiert wie in der CSV (ein Feld, das mit = + - @ anfinge, bekommt ein „'“ davor; Final-Review Minor 1).
+        /// </summary>
         public static string ToText(IReadOnlyList<CompareRow> rows)
         {
             ArgumentNullException.ThrowIfNull(rows);
@@ -88,8 +94,8 @@ namespace Aitri
                 L.T("Größe rechts"), L.T("Geändert rechts"), L.T("Hinweis"))).Append(Environment.NewLine);
             foreach (CompareRow r in Flatten(rows))
             {
-                string[] f = Fields(r, StateLabel(r.State));
-                for (int i = 0; i < f.Length; i++) f[i] = Plain(f[i]);
+                string[] f = Fields(r, ExportLabel(r.State));
+                for (int i = 0; i < f.Length; i++) f[i] = RunLog.Neutralize(Plain(f[i]));
                 sb.Append(string.Join('\t', f)).Append(Environment.NewLine);
             }
             return sb.ToString();
@@ -103,10 +109,9 @@ namespace Aitri
             sb.Append(CsvHeader).Append("\r\n");
             foreach (CompareRow r in Flatten(rows))
             {
-                string[] f = Fields(r, StateLabel(r.State));
-                // die Zustandsspalte (Feld 1) erzeugt das Programm selbst: nie neutralisieren („= gleich“ bliebe sonst „'= gleich“)
-                for (int i = 0; i < f.Length; i++)
-                    if (i != StateField) f[i] = RunLog.Escape(f[i]);
+                // der Zustand beginnt nie mit einem Formelzeichen (ExportLabel); alle Felder gehen durch Escape
+                string[] f = Fields(r, ExportLabel(r.State));
+                for (int i = 0; i < f.Length; i++) f[i] = RunLog.Escape(f[i]);
                 sb.Append(string.Join(';', f)).Append("\r\n");
             }
             return sb.ToString();

@@ -190,6 +190,30 @@ namespace Aitri.Platform.Windows.Tests
             Assert.All(ipc.Queries, q => Assert.Equal(EverythingClient.RequestFullPath, q.Request));
         }
 
+        /// <summary>
+        /// Final-Review Minor 3: ein Antwortpfad, der nur dem Anfang nach unter dem Ort liegt („C:\Archiv\..\Windows\…“, „.“-Teile, „/“, doppelte
+        /// Trenner), wird verworfen – nie ein Treffer außerhalb des Orts.
+        /// </summary>
+        [Fact]
+        public async Task Everything_ReplyPathsLeavingScope_Rejected()
+        {
+            var ipc = new FakeIpc
+            {
+                Answer = (_, _, _) => List2(8, 0,
+                    @"C:\Archiv\a.pdf",
+                    @"C:\Archiv\..\Windows\b.pdf",
+                    @"C:\Archiv\.\c.pdf",
+                    @"C:\Archiv\Unter\..\..\Windows\d.pdf",
+                    @"C:\Archiv/../Windows/e.pdf",
+                    @"C:\Archiv\\f.pdf",
+                    @"C:\Archiv\Unter\..",
+                    @"C:\Archiv\Unter\g.pdf"),
+            };
+            var ev = new EverythingClient(ipc, Short);
+            List<string> found = await All(ev, "*.pdf", @"C:\Archiv");
+            Assert.Equal(new[] { @"C:\Archiv\a.pdf", @"C:\Archiv\Unter\g.pdf" }, found);
+        }
+
         /// <summary>Ein Anführungszeichen kann in keinem Windows-Namen vorkommen: kein Treffer, ohne Everything zu fragen (die Suche bleibt wörtlich).</summary>
         [Fact]
         public async Task Everything_QuoteInPattern_NoHits_NotAsked()

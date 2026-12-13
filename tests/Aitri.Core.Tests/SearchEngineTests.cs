@@ -473,7 +473,16 @@ namespace Aitri.Core.Tests
             (Hits hits, SearchGaps gaps) = await Run(Engine(ix), Q("Musterstadt"));
             Assert.Equal(3, hits.All.Count);
             Assert.All(hits.All, h => Assert.True(h.Unreachable));
-            Assert.DoesNotContain(GapReason.Unreachable, gaps.ByReason.Keys);
+            Assert.DoesNotContain(GapReason.Unreachable, gaps.ByReason.Keys);   // sein Index wurde durchsucht – nicht „nicht durchsucht“
+            Assert.Contains(gaps.Problems, p => p.Contains(R) && p.Contains("nicht erreichbar"));   // Final-Review I1: aber unvollständig
+
+            // auch ohne Treffer: kein still vollständiges „0 Treffer“
+            (hits, gaps) = await Run(Engine(ix), Q("GibtEsNicht"));
+            Assert.Empty(hits.All);
+            Assert.Contains(gaps.Problems, p => p.Contains(R) && p.Contains("nicht erreichbar"));
+            (hits, gaps) = await Run(Engine(ix), Q("", "*.gibtesnicht"));             // Namenssuche ebenso
+            Assert.Empty(hits.All);
+            Assert.Contains(gaps.Problems, p => p.Contains(R));
 
             var sink = new Collect();
             await new SearchSource(Engine(ix), Q("Musterstadt"), "Musterstadt").RunAsync(sink, Ct);
@@ -885,6 +894,20 @@ namespace Aitri.Core.Tests
             _settings.Locations.Add(new SearchLocation { Path = P("Rechnungen") });
             (_, gaps) = await Run(Engine(ix), Q("Musterstadt", where: SearchWhere.AllLocations));
             Assert.Contains(gaps.Problems, p => p.Contains(P("Rechnungen")));
+
+            (_, gaps) = await Run(Engine(ix), Q("Musterstadt", folders: [P("Briefe")]));   // berührt den inneren Suchort nicht
+            Assert.Empty(gaps.Problems);
+        }
+
+        /// <summary>Final-Review I1: ein nicht erreichbarer innerer Suchort macht das Ergebnis aus dem Index unvollständig.</summary>
+        [Fact]
+        public async Task Engine_NestedRootUnreachable_Noted()
+        {
+            MemIndex ix = Index();
+            ix.Roots.Add(new IndexRoot(P("Rechnungen"), [], true, false, 0, 0, 0));
+            (Hits hits, SearchGaps gaps) = await Run(Engine(ix), Q("Musterstadt"));
+            Assert.Equal(3, hits.All.Count);
+            Assert.Contains(gaps.Problems, p => p.Contains(P("Rechnungen")) && p.Contains("nicht erreichbar"));
 
             (_, gaps) = await Run(Engine(ix), Q("Musterstadt", folders: [P("Briefe")]));   // berührt den inneren Suchort nicht
             Assert.Empty(gaps.Problems);

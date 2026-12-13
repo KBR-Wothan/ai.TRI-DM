@@ -420,7 +420,7 @@ namespace Aitri.Tests
             confirm = WaitForConfirm(ui.W);
             confirm.KeyPress(Key.E, RawInputModifiers.Alt, PhysicalKey.E, "e");   // „_Ersetzen“
             Pump.Until(() => !OverlayOpen(ui.W) && v.SaveCompleted && System.IO.File.ReadAllText(target) != "alt");
-            Assert.StartsWith("Links;", System.IO.File.ReadAllText(target).TrimStart('﻿'));
+            Assert.StartsWith("Links;", System.IO.File.ReadAllText(target).TrimStart('\uFEFF'));
             // nach den Dialogen hat die Ansicht die Tasten wieder
             Press(ui.W, Key.Down, PhysicalKey.ArrowDown);
             Assert.Equal(1, v.SelectedIndex);
