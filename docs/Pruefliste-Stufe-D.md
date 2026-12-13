@@ -44,7 +44,7 @@ setzen (z. B. 20 USD), bevor der erste Lauf startet.
 - [ ] Dublette übernommen → ein Beleg (keine doppelten Beträge in den Übersichten); keine Datei verschoben oder gelöscht.
 - [ ] „Dubletten als CSV …“ öffnet sich in Excel richtig (Semikolon, Umlaute).
 
-## E. Echter Lauf (Knud startet selbst)
+## E. Echter Lauf (vom Nutzer selbst gestartet)
 
 - [ ] Schätzung und Monatslimit ansehen, Budget je Lauf setzen (z. B. 5 USD), „Dokumente je Lauf“ z. B. 200.
 - [ ] Mehrere Läufe nacheinander, zwischendurch Prüfliste abarbeiten.
