@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Aitri.Inbox;
+using Aitri.Tasks;
 using Avalonia.Controls;
 
 namespace Aitri
@@ -16,12 +17,13 @@ namespace Aitri
     /// Autostart); das Belegeingang-Fenster (<see cref="InboxWindow"/>, eines je Hauptfenster) und was es braucht (<see cref="IInboxWindowHost"/>);
     /// die Jobwahl der Befehle und die Vorautorisierung nur fürs Senden beim ersten „Jetzt abarbeiten“ (<see cref="AuthorizeSendAsync(InboxJob)"/>).
     /// </summary>
-    public sealed partial class UiHost : IJobWindowHost, IInboxWindowHost
+    public sealed partial class UiHost : IJobWindowHost, IInboxWindowHost, ITasksWindowHost
     {
         /// <summary>Höhe des Job-Fensters, wenn es als eigenes Dialogfenster über dem Belegeingang erscheint (es scrollt darin).</summary>
         const double JobDialogHeight = 720;
 
         InboxWindow? _inbox;
+        TasksWindow? _tasks;
         InboxRunner? _proposer;
 
         /// <summary>Das offene Belegeingang-Fenster, sonst null (für Tests und das Hauptfenster).</summary>
@@ -68,6 +70,41 @@ namespace Aitri
             w.Show();   // ein eigenes Fenster neben dem Hauptfenster (nicht darüber gebunden: dessen Dialoge bleiben sichtbar); es schließt mit ihm
             return Task.CompletedTask;
         }
+
+        /// <summary>
+        /// Aufgabenfenster öffnen (Befehl, <c>--tasks</c>, Infobereich) – ist es schon offen, nach vorn holen. Ein eigenes Fenster neben dem
+        /// Hauptfenster wie der Belegeingang.
+        /// </summary>
+        public Task OpenTasksAsync()
+        {
+            if (_rt.Services.Jobs == null)
+            {
+                Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
+                return Task.CompletedTask;
+            }
+            _window.BringToFront();
+            if (_tasks is { IsVisible: true } open)
+            {
+                if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+                open.Activate();
+                return Task.CompletedTask;
+            }
+            var w = new TasksWindow(this);
+            w.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_tasks, w)) _tasks = null;
+            };
+            _tasks = w;
+            w.Show();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Das offene Aufgabenfenster, sonst null (für Tests).</summary>
+        internal TasksWindow? TasksWindow => _tasks is { IsVisible: true } w ? w : null;
+
+        DocStore? ITasksWindowHost.Docs => _rt.Services.Jobs is { } jobs ? DocStore.For(jobs) : null;
+        AppServices ITasksWindowHost.Services => _rt.Services;
+        IPlatform ITasksWindowHost.Platform => _rt.Platform;
 
         /// <summary>Jobwahl der Befehle des Belegeingangs (<see cref="JobPickDialog"/>, Überlagerung im Hauptfenster).</summary>
         public async Task<string?> PickJobAsync(IReadOnlyList<string> jobNames)
