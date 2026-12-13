@@ -403,7 +403,8 @@ namespace ToxArchiv
 
         static ConfigStep Step(List<string> args, Progress p, string result)
         {
-            var rc = Rclone.ForUser();
+            // Kennwort der Konfiguration nur über eine Pipe, nie in der Umgebung: rclone startet hier den Browser.
+            var rc = Rclone.ForUserLogin();
             if (result != null) rc.ExtraEnv["RCLONE_RESULT"] = result;
             var r = rc.Run(args, p);
             LastStepCalls = rc.CallLog;
