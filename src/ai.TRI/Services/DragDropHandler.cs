@@ -31,8 +31,11 @@ namespace Aitri
         /// <summary>Pfadliste für Ziehen innerhalb des Programms (kein Dateisystemzugriff beim Ablegen).</summary>
         static readonly DataFormat<string[]> PanelPaths = DataFormat.CreateInProcessFormat<string[]>("aitri-panel-paths");
 
-        /// <summary>Einträge eines zip-Tabs (Ziehen ins andere Panel = Entpacken).</summary>
-        static readonly DataFormat<UnpackSource> ZipEntries = DataFormat.CreateInProcessFormat<UnpackSource>(@"aitri-zip-entries");
+        /// <summary>Einträge eines zip-Tabs (Ziehen ins andere Panel = Entpacken) samt der Ansicht, aus der sie kommen.</summary>
+        static readonly DataFormat<ZipDrag> ZipEntries = DataFormat.CreateInProcessFormat<ZipDrag>(@"aitri-zip-entries");
+
+        /// <summary>Gezogene Einträge eines zip: die Quelle zum Entpacken und das zip (ein inneres hält der Auftrag fest).</summary>
+        sealed record ZipDrag(UnpackSource Source, ZipSource From);
 
         readonly AppRuntime _rt;
         readonly IUiHost _ui;
@@ -160,11 +163,10 @@ namespace Aitri
         }
 
         /// <summary>Einträge eines zip-Tabs in <paramref name="target"/> entpacken (direkt hinein, ohne Dialog – wie Ablegen beim Kopieren).</summary>
-        bool EnqueueExtract(UnpackSource src, string target)
+        bool EnqueueExtract(ZipDrag drag, string target)
         {
-            JobQueue? queue = _rt.Services.Queue;
-            if (queue == null) return false;
-            queue.Enqueue(new ZipExtractJob(_rt.Platform, new UnpackRequest([src], target, IntoSubfolder: false), _rt.Services.Undo));
+            if (_rt.Services.Queue == null) return false;
+            ArchiveCommands.EnqueueExtract(_rt.Services, _rt.Platform, new UnpackRequest([drag.Source], target, IntoSubfolder: false), drag.From);
             return true;
         }
 
@@ -181,7 +183,7 @@ namespace Aitri
             if (src.Indexes is not { Count: > 0 }) return null;
             var data = new DataTransfer();
             var item = new DataTransferItem();
-            item.Set(ZipEntries, src);
+            item.Set(ZipEntries, new ZipDrag(src, zip));
             data.Add(item);
             return data;
         }

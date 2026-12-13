@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri
@@ -135,7 +136,7 @@ namespace Aitri
                 return;
             }
             var proposal = new UnpackRequest(zips.Select(z => new UnpackSource(z, z, null)).ToList(), c.Ws.Inactive.Active.Path, IntoSubfolder: many);
-            await AskAndEnqueueAsync(c, queue, proposal);
+            await AskAndEnqueueAsync(c, proposal, from: null);
         }
 
         /// <summary>
@@ -153,10 +154,10 @@ namespace Aitri
                 c.Ui.Notify(L.T("Nichts zu entpacken – erst Einträge markieren."));
                 return;
             }
-            await AskAndEnqueueAsync(c, queue, new UnpackRequest([src], c.Ws.Inactive.Active.Path, IntoSubfolder: false));
+            await AskAndEnqueueAsync(c, new UnpackRequest([src], c.Ws.Inactive.Active.Path, IntoSubfolder: false), from: zip);
         }
 
-        static async Task AskAndEnqueueAsync(CommandContext c, JobQueue queue, UnpackRequest proposal)
+        static async Task AskAndEnqueueAsync(CommandContext c, UnpackRequest proposal, ZipSource? from)
         {
             UnpackRequest? req = await c.Ui.AskUnpackAsync(proposal);
             if (req == null) return;
@@ -165,7 +166,24 @@ namespace Aitri
                 c.Ui.Notify(L.T("Bitte einen vollständigen Zielordner angeben."), error: true);
                 return;
             }
-            queue.Enqueue(new ZipExtractJob(c.Platform, req, c.Services.Undo));
+            EnqueueExtract(c.Services, c.Platform, req, from);
+        }
+
+        /// <summary>
+        /// Reiht einen <see cref="ZipExtractJob"/> ein (Warteschlange der Dienste). Stammt die Quelle aus einem inneren zip (<paramref name="from"/> mit
+        /// <see cref="ZipSource.Outer"/>: seine Kopie im Temp-Ordner), hält der Auftrag diese Kopie (<see cref="ZipTemp.Hold"/>), bis er endet – verlässt
+        /// der Nutzer das innere zip, während der Auftrag noch wartet, wird sie erst danach gelöscht. Ohne Dateizugriff.
+        /// </summary>
+        public static ZipExtractJob EnqueueExtract(AppServices s, IPlatform p, UnpackRequest req, ZipSource? from)
+        {
+            ArgumentNullException.ThrowIfNull(s);
+            JobQueue queue = s.Queue ?? throw new InvalidOperationException(@"queue");
+            var job = new ZipExtractJob(p, req, s.Undo);
+            IDisposable? hold = from is { Outer: not null } ? ZipCommands.Temp(s).Hold(from.ZipFile) : null;
+            queue.Enqueue(job);
+            // auch bei Abbruch oder Fehler: die Kopie wird wieder freigegeben (Löschen im Hintergrund)
+            if (hold != null) _ = job.Completion.ContinueWith(_ => hold.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            return job;
         }
 
         /// <summary>

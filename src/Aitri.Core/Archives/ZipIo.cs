@@ -14,8 +14,19 @@ namespace Aitri
         /// <summary>Codepage 437: so heißen Einträge ohne UTF-8-Kennzeichen (wie im Zentralverzeichnis, <see cref="ZipCatalog"/>).</summary>
         internal static readonly Encoding Cp437 = CodePagesEncodingProvider.Instance.GetEncoding(437) ?? Encoding.Latin1;
 
-        /// <summary>Öffnet das Archiv in <paramref name="s"/> zum Lesen; die Einträge stehen in der Reihenfolge des Zentralverzeichnisses.</summary>
-        internal static ZipArchive OpenRead(Stream s) => new(s, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: Cp437);
+        /// <summary>
+        /// Öffnet das Archiv in <paramref name="s"/> zum Lesen (das Archiv gehört dann dem Strom; scheitert das Öffnen, wird der Strom geschlossen);
+        /// die Einträge stehen in der Reihenfolge des Zentralverzeichnisses.
+        /// </summary>
+        internal static ZipArchive OpenRead(Stream s)
+        {
+            try { return new ZipArchive(s, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: Cp437); }
+            catch
+            {
+                s.Dispose();
+                throw;
+            }
+        }
 
         /// <summary>
         /// Die Daten von <paramref name="entry"/>, geprüft: liefert er mehr als <paramref name="declaredSize"/> (ein präpariertes Archiv), endet

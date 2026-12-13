@@ -175,6 +175,37 @@ namespace Aitri.Core.Tests
             Assert.Empty(TempTree.PartFiles(t.Root));
         }
 
+        /// <summary>
+        /// Ziel ohne Papierkorb: Überschreiben ersetzt beim Umbenennen in einem Schritt – nie erst löschen. Scheitert das Umbenennen und der Nutzer
+        /// überspringt, ist das alte zip noch da (und keine Teildatei).
+        /// </summary>
+        [Fact]
+        public async Task Pack_NoRecycleBin_RenameFails_OldKept()
+        {
+            using var t = new TempTree("aitri-pack-");
+            string src = t.File("quelle/neu.txt", "neu");
+            string zip = t.File("ziel/Archiv.zip", "altes Archiv");
+            var win = TestPlatform.Windows();
+            var shell = new StubShell(win.Shell) { CanRecycleFunc = _ => false };
+            var failing = new FaultyFileSystem(win.Fs).FailAt(nameof(IFileSystem.Rename), 1, FsError.AccessDenied);
+
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite).Error(ErrorAnswer.Skip);
+            Job job = await Run(new ZipPackJob(new TestPlatform(failing, shell), new PackRequest([src], t.P("quelle"), zip, ZipCompression.Normal), null), prompt);
+            Assert.Equal(JobState.DoneWithIssues, job.State);
+            Assert.Single(prompt.Errors);
+            Assert.Equal("altes Archiv", File.ReadAllText(zip));
+            Assert.Empty(TempTree.PartFiles(t.Root));
+            Assert.Empty(shell.RecycleCalls);
+
+            // ohne Fehler: das Umbenennen ersetzt das alte zip in einem Schritt
+            var fs = new FaultyFileSystem(win.Fs);
+            Job ok = await Run(new ZipPackJob(new TestPlatform(fs, shell), new PackRequest([src], t.P("quelle"), zip, ZipCompression.Normal), null),
+                new ScriptedPrompt().Conflict(ConflictChoice.Overwrite));
+            Assert.Equal(JobState.Done, ok.State);
+            Assert.True(Assert.Single(fs.Renames).Replace);
+            Assert.Equal("neu", Text(zip, "neu.txt"));
+        }
+
         [Fact]
         public async Task Pack_Undo_ZipToRecycleBin()
         {

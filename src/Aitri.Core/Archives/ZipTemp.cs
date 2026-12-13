@@ -26,6 +26,8 @@ namespace Aitri
         readonly object _gate = new();
         readonly string _root;
         readonly HashSet<string> _files = new(StringComparer.Ordinal);
+        readonly Dictionary<string, int> _holds = new(StringComparer.Ordinal);   // Datei → offene Halter (Hold)
+        readonly HashSet<string> _releaseLater = new(StringComparer.Ordinal);    // freigegeben, aber noch gehalten
         string? _dir;
         int _next;
         bool _disposed;
@@ -143,15 +145,64 @@ namespace Aitri
 
         /// <summary>
         /// Der Betrachter ist geschlossen: die entpackte Datei (und ihr Unterordner) wird gelöscht. Lässt sie sich noch nicht löschen (noch
-        /// geöffnet), bleibt sie bis <see cref="Dispose"/>. Unbekannte Pfade: nichts. Greift aufs Dateisystem zu – nicht vom UI-Thread.
+        /// geöffnet), bleibt sie bis <see cref="Dispose"/>. Hält sie noch jemand (<see cref="Hold"/>, z. B. ein Auftrag, der aus einem inneren zip
+        /// entpackt), wird sie erst gelöscht, wenn der letzte Halter sie loslässt. Unbekannte Pfade: nichts. Greift aufs Dateisystem zu – nicht vom
+        /// UI-Thread.
         /// </summary>
         public void Release(string file)
         {
             lock (_gate)
             {
                 if (_disposed || !_files.Contains(file)) return;
+                if (_holds.ContainsKey(file))
+                {
+                    _releaseLater.Add(file);
+                    return;
+                }
             }
             Remove(file);
+        }
+
+        /// <summary>
+        /// Hält die entpackte Datei <paramref name="file"/>, bis das Ergebnis freigegeben wird: ein <see cref="Release"/> in der Zwischenzeit
+        /// (der Nutzer verlässt das innere zip) löscht sie erst danach. Null, wenn es die Datei nicht (mehr) gibt. Ohne Dateizugriff; das
+        /// Freigeben des Halters kann löschen – nicht vom UI-Thread.
+        /// </summary>
+        public IDisposable? Hold(string file)
+        {
+            lock (_gate)
+            {
+                if (_disposed || !_files.Contains(file)) return null;
+                _holds[file] = _holds.TryGetValue(file, out int n) ? n + 1 : 1;
+            }
+            return new Holder(this, file);
+        }
+
+        void Unhold(string file)
+        {
+            bool remove;
+            lock (_gate)
+            {
+                if (!_holds.TryGetValue(file, out int n)) return;
+                if (n > 1)
+                {
+                    _holds[file] = n - 1;
+                    return;
+                }
+                _holds.Remove(file);
+                remove = _releaseLater.Remove(file) && !_disposed;
+            }
+            if (remove) Remove(file);
+        }
+
+        sealed class Holder(ZipTemp temp, string file) : IDisposable
+        {
+            int _done;
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _done, 1) == 0) temp.Unhold(file);
+            }
         }
 
         /// <summary>Löscht die Datei samt Unterordner; gelingt es, ist sie vergessen.</summary>
@@ -185,6 +236,8 @@ namespace Aitri
                 _disposed = true;
                 dir = _dir;
                 _files.Clear();
+                _holds.Clear();
+                _releaseLater.Clear();
             }
             if (dir != null) WorkDirs.Delete(dir);
         }
