@@ -27,9 +27,10 @@ namespace Aitri.Core.Tests
 
         sealed class Env : IDisposable
         {
-            public Env(bool recycle = true)
+            public Env(bool recycle = true, Func<IFileSystem, IFileSystem>? wrapFs = null)
             {
                 var win = TestPlatform.Windows();
+                Recyclable = _ => recycle;
                 J = new UndoJournal(T.P("einst"));
                 Bin = new UndoPlannerTests.FakeBin(T.P("korb"));
                 Shell = new StubShell(win.Shell)
@@ -37,12 +38,18 @@ namespace Aitri.Core.Tests
                     RecycleFunc = Bin.Recycle,
                     RestoreFunc = Bin.Restore,
                     CanRestoreFunc = Bin.CanRestore,
-                    CanRecycleFunc = _ => recycle,
+                    CanRecycleFunc = p => Recyclable(p),
                 };
-                P = new TestPlatform(win.Fs, Shell);
+                P = new TestPlatform(wrapFs?.Invoke(win.Fs) ?? win.Fs, Shell);
                 Left = T.Dir("links");
                 Right = T.Dir("rechts");
             }
+
+            /// <summary>Hat der Pfad einen Papierkorb? Lässt sich zwischen Vorschau und Lauf ändern.</summary>
+            public Func<string, bool> Recyclable { get; set; }
+
+            /// <summary>Antworten auf Fehlerfragen des Auftrags (Vorgabe: keine erwartet).</summary>
+            public ScriptedPrompt Prompt { get; set; } = new();
 
             public TempTree T { get; } = new("aitri-sync-");
             public UndoJournal J { get; }
@@ -61,19 +68,19 @@ namespace Aitri.Core.Tests
                 => await FolderCompare.RunAsync(new FsCompareSide(P.Fs, Left), new FsCompareSide(P.Fs, Right),
                     new CompareOptions(Recursive: true, DetectMoved: true, Content: false, IgnoreHourOffset: false, Excludes: []), null, null, Ct);
 
-            public async Task<SyncJob> SyncAsync(IReadOnlyList<SyncItem> items, CopyDefaults? options = null, bool permanent = false)
+            public async Task<SyncJob> SyncAsync(IReadOnlyList<SyncItem> items, CopyDefaults? options = null, IReadOnlyCollection<SyncItem>? permanent = null)
             {
                 var job = new SyncJob(P, Left, Right, items, J, options ?? new CopyDefaults(), permanent);
-                await Run(job);
+                await Run(job, Prompt);
                 return job;
             }
 
             public void Dispose() => T.Dispose();
         }
 
-        static async Task<Job> Run(Job job)
+        static async Task<Job> Run(Job job, ScriptedPrompt? prompt = null)
         {
-            var queue = new JobQueue(new ScriptedPrompt(), TimeSpan.FromMilliseconds(100));
+            var queue = new JobQueue(prompt ?? new ScriptedPrompt(), TimeSpan.FromMilliseconds(100));
             queue.Enqueue(job);
             await job.Completion.WaitAsync(Timeout, Ct);
             return job;
@@ -300,13 +307,152 @@ namespace Aitri.Core.Tests
 
             // mit Bestätigung: endgültig, ohne Schritt
             IReadOnlyList<SyncItem> again = SyncPlanner.Plan(await e.CompareAsync(), SyncTemplate.RightLikeLeft);
-            SyncJob second = await e.SyncAsync(again, permanent: true);
+            SyncJob second = await e.SyncAsync(again, permanent: SyncPlanner.Summarize(again, e.Left, e.Right, e.Shell.CanRecycle).NotUndoableItems);
             Assert.Empty(second.Skipped);
             Assert.False(File.Exists(e.RP("weg.txt")));
             Assert.Equal("neu", File.ReadAllText(e.RP("ueber.txt")));
             Assert.Empty(e.Shell.RecycleCalls);
             Assert.Empty(e.J.Recent());
             Assert.Contains(second.PathChanges, c => c.From == e.RP("weg.txt") && c.To == null);
+        }
+
+        /// <summary>
+        /// Review I1: endgültig nur, was die Vorschau als „endgültig“ gezeigt hat und der Nutzer bestätigt hat. Hat beim Lauf auch ein anderer
+        /// Eintrag keinen Papierkorb (vorübergehender Fehler, längerer Pfad), wird er übersprungen und genannt – nie endgültig gelöscht oder
+        /// überschrieben.
+        /// </summary>
+        [Fact]
+        public async Task SyncJob_Permanent_OnlyForConfirmedItems()
+        {
+            using var e = new Env();
+            e.R("a.txt", "a");
+            e.R("b.txt", "b");
+            e.L("c.txt", "neu", T0.AddHours(1));
+            e.R("c.txt", "alt");
+            IReadOnlyList<SyncItem> items = SyncPlanner.Plan(await e.CompareAsync(), SyncTemplate.RightLikeLeft);
+            SyncItem a = Item(items, null, "a.txt"), b = Item(items, null, "b.txt"), c = Item(items, "c.txt", "c.txt");
+            Assert.Equal((SyncAction.DeleteRight, SyncAction.DeleteRight, SyncAction.CopyToRight), (a.Action, b.Action, c.Action));
+            e.Recyclable = p => !p.EndsWith("a.txt", StringComparison.OrdinalIgnoreCase);   // Vorschau: nur a ohne Papierkorb
+            SyncSummary s = SyncPlanner.Summarize(items, e.Left, e.Right, e.Shell.CanRecycle);
+            Assert.Same(a, Assert.Single(s.NotUndoableItems));
+
+            e.Recyclable = _ => false;                                                       // beim Lauf: nirgends ein Papierkorb
+            SyncJob job = await e.SyncAsync(items, permanent: s.NotUndoableItems);
+            Assert.False(File.Exists(e.RP("a.txt")));                                        // bestätigt: endgültig
+            Assert.Equal("b", File.ReadAllText(e.RP("b.txt")));                              // nicht bestätigt: bleibt
+            Assert.Equal("alt", File.ReadAllText(e.RP("c.txt")));
+            var reasons = job.Skipped.ToDictionary(x => x.Item.Row.Right!, x => x.Result);
+            Assert.Equal(2, reasons.Count);
+            Assert.Equal(L.T("Kein Papierkorb – endgültiges Löschen nicht bestätigt"), reasons["b.txt"]);
+            Assert.Equal(L.T("Kein Papierkorb – endgültiges Überschreiben nicht bestätigt"), reasons["c.txt"]);
+            Assert.Empty(e.Shell.RecycleCalls);
+        }
+
+        /// <summary>
+        /// Review M1: beim Überschreiben entsteht die neue Fassung zuerst vollständig (Teildatei); erst dann kommt das alte Ziel in den Papierkorb.
+        /// Scheitert das Kopieren, bleibt das alte Ziel, wo es war – keine Lücke.
+        /// </summary>
+        [Fact]
+        public async Task SyncJob_Overwrite_CopyFirst_NoGapOnFailure()
+        {
+            FaultyFileSystem? faulty = null;
+            using var e = new Env(wrapFs: fs => faulty = new FaultyFileSystem(fs));
+            e.L("ueber.txt", "neu", T0.AddHours(1));
+            e.R("ueber.txt", "alt");
+            IReadOnlyList<SyncItem> items = SyncPlanner.Plan(await e.CompareAsync(), SyncTemplate.BothComplete);
+            Assert.Equal(SyncAction.CopyToRight, Assert.Single(items).Action);
+            bool partSeen = false;
+            e.Shell.RecycleFunc = paths =>
+            {
+                partSeen = Directory.GetFiles(e.Right, "*" + FileCopier.PartSuffix).Length == 1;
+                return e.Bin.Recycle(paths);
+            };
+
+            // die Quelle lässt sich nicht lesen: übersprungen, das alte Ziel bleibt (nicht im Papierkorb)
+            faulty!.FailAt(nameof(IFileSystem.OpenRead), faulty.Calls(nameof(IFileSystem.OpenRead)) + 1, FsError.AccessDenied, persistent: true);
+            e.Prompt = new ScriptedPrompt().Error(ErrorAnswer.Skip);
+            SyncJob failed = await e.SyncAsync(items);
+            Assert.Single(failed.Skipped);
+            Assert.Equal("alt", File.ReadAllText(e.RP("ueber.txt")));
+            Assert.Empty(e.Shell.RecycleCalls);
+            Assert.Empty(Directory.GetFiles(e.Right, "*" + FileCopier.PartSuffix));
+
+            // gelingt es: die Teildatei war fertig, als das alte Ziel in den Papierkorb kam
+            using var e2 = new Env();
+            e2.L("ueber.txt", "neu", T0.AddHours(1));
+            e2.R("ueber.txt", "alt");
+            IReadOnlyList<SyncItem> items2 = SyncPlanner.Plan(await e2.CompareAsync(), SyncTemplate.BothComplete);
+            e2.Shell.RecycleFunc = paths =>
+            {
+                partSeen = Directory.GetFiles(e2.Right, "*" + FileCopier.PartSuffix).Length == 1;
+                return e2.Bin.Recycle(paths);
+            };
+            SyncJob done = await e2.SyncAsync(items2);
+            Assert.Empty(done.Skipped);
+            Assert.True(partSeen);
+            Assert.Equal("neu", File.ReadAllText(e2.RP("ueber.txt")));
+            Assert.Empty(Directory.GetFiles(e2.Right, "*" + FileCopier.PartSuffix));
+            UndoAction act = Assert.Single(e2.J.Recent()).Action;
+            Assert.Equal(new[] { UndoStepKind.Recycled, UndoStepKind.Copied }, act.Steps.Select(x => x.Kind));
+            Job undo = await Run(new UndoJob(e2.P, e2.J, act));
+            Assert.Equal(JobState.Done, undo.State);
+            Assert.Equal("alt", File.ReadAllText(e2.RP("ueber.txt")));
+        }
+
+        /// <summary>Review M4: scheitert der Schritt eines Ordners mit einer Ausnahme, wird auch nichts in ihn kopiert.</summary>
+        [Fact]
+        public async Task SyncJob_FolderStepThrows_ChildrenNotCopied()
+        {
+            FaultyFileSystem? faulty = null;
+            using var e = new Env(wrapFs: fs => faulty = new FaultyFileSystem(fs));
+            e.L(Rel("Neu", "a.txt"), "a");
+            IReadOnlyList<SyncItem> items = SyncPlanner.Plan(await e.CompareAsync(), SyncTemplate.BothComplete);
+            SyncItem folder = Item(items, "Neu", null);
+            Assert.Equal(SyncAction.CopyToRight, folder.Action);
+            Assert.Equal(SyncAction.CopyToRight, Assert.Single(folder.Children).Action);
+            string target = e.RP("Neu");
+            bool thrown = false;
+            faulty!.BeforeCall = (method, path) =>
+            {
+                if (thrown || method != nameof(IFileSystem.Stat) || !string.Equals(path, target, StringComparison.OrdinalIgnoreCase)) return;
+                thrown = true;
+                throw new FsException(FsError.AccessDenied, path, "Testfehler");
+            };
+            SyncJob job = await e.SyncAsync(items);
+            Assert.True(thrown);
+            Assert.False(Directory.Exists(target));
+            var reasons = job.Skipped.ToDictionary(x => x.Item.Row.Left!, x => x.Result);
+            Assert.Equal(L.T("Ordner darüber übersprungen"), reasons[Rel("Neu", "a.txt")]);
+        }
+
+        /// <summary>
+        /// Review M6: Angleichen in einem angeglichenen Ordner (B → A, darin x → y) meldet die Pfadänderung vom ursprünglichen Pfad aus
+        /// (B\x → A\y), damit ein Listen-Tab mit B\x dem Eintrag folgt.
+        /// </summary>
+        [Fact]
+        public async Task SyncJob_MatchInsideMatchedFolder_PathChangeFromOriginal()
+        {
+            using var e = new Env();
+            for (int i = 1; i <= 9; i++)
+            {
+                e.L(Rel("A", $"{i}.txt"), $"Inhalt {i}");
+                e.R(Rel("B", $"{i}.txt"), $"Inhalt {i}");
+            }
+            e.L(Rel("A", "y.txt"), "derselbe Inhalt");
+            e.R(Rel("B", "x.txt"), "derselbe Inhalt");
+            IReadOnlyList<CompareRow> rows = await e.CompareAsync();
+            CompareRow folder = Assert.Single(rows);
+            Assert.Equal(CompareState.FolderMoved, folder.State);
+            IReadOnlyList<SyncItem> items = SyncPlanner.Plan(rows, SyncTemplate.RightLikeLeft);
+            SyncItem child = Assert.Single(items[0].Children);
+            Assert.Equal((SyncAction.MatchRight, SyncAction.MatchRight), (items[0].Action, child.Action));
+
+            SyncJob job = await e.SyncAsync(items);
+            Assert.Empty(job.Skipped);
+            Assert.True(File.Exists(e.RP(Rel("A", "y.txt"))));
+            Assert.Contains(job.PathChanges, c => c.From == e.RP("B") && c.To == e.RP("A"));
+            Assert.Contains(job.PathChanges, c => c.From == e.RP(Rel("B", "x.txt")) && c.To == e.RP(Rel("A", "y.txt")));
+            Assert.DoesNotContain(job.PathChanges, c => c.From == e.RP(Rel("A", "x.txt")));
         }
 
         [Fact]

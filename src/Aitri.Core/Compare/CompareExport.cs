@@ -123,7 +123,8 @@ namespace Aitri
 
 
         /// <summary>
-        /// Speichert die CSV-Datei sicher (M3): erst in eine versteckte Teildatei im selben Ordner, dann per Umbenennen an <paramref name="path"/>
+        /// Speichert die CSV-Datei sicher (M3): erst in eine Teildatei (Name mit Punkt davor) im selben Ordner, bis auf den Datenträger geschrieben, dann per
+        /// dauerhaftem Umbenennen an <paramref name="path"/>
         /// – mit <paramref name="replace"/> ersetzt das eine vorhandene Datei (nur nach Rückfrage), sonst scheitert es, wenn dort inzwischen etwas
         /// liegt. Scheitert das Schreiben, bleibt die alte Datei unverändert und die Teildatei wird entfernt. Datei-Ein-/Ausgabe: nie auf dem UI-Thread.
         /// </summary>
@@ -136,8 +137,14 @@ namespace Aitri
             string part = FsPath.Combine(dir, @"." + FsPath.Name(path) + @"." + Guid.NewGuid().ToString(@"N").Substring(0, 8) + @".aitri-part");
             try
             {
-                using (Stream s = fs.Create(part, overwrite: false)) WriteCsv(s, rows);
-                fs.Rename(part, path, replace);
+                using (Stream s = fs.Create(part, overwrite: false))
+                {
+                    WriteCsv(s, rows);
+                    // Review M2: vollständig auf dem Datenträger, bevor die Teildatei die alte Datei ersetzt
+                    if (s is FileStream file) file.Flush(flushToDisk: true);
+                    else s.Flush();
+                }
+                fs.Rename(part, path, replace, durable: true);
             }
             catch
             {

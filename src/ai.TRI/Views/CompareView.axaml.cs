@@ -639,7 +639,8 @@ namespace Aitri.Views
             _syncRunning = true;
             try
             {
-                SyncSummary summary = await Task.Run(() => SyncPlanner.Summarize(items, list.LeftRoot, list.RightRoot, platform.Shell.CanRecycle));
+                int hidden = SyncPlanner.HiddenCount(_items, r => list.IsShown(r.State));
+                SyncSummary summary = await Task.Run(() => SyncPlanner.Summarize(items, list.LeftRoot, list.RightRoot, platform.Shell.CanRecycle)) with { Hidden = hidden };
                 if (!ReferenceEquals(list, _list)) return;
                 if (!await ui.ConfirmSyncAsync(summary, items))
                 {
@@ -647,7 +648,7 @@ namespace Aitri.Views
                     return;
                 }
                 var job = new SyncJob(platform, list.LeftRoot, list.RightRoot, items, services.Undo, services.Settings.Copy.Clone(),
-                    permanentConfirmed: summary.AnyNotUndoable);
+                    permanentConfirmed: summary.NotUndoableItems);
                 _lastSync = job;
                 services.Queue!.Enqueue(job);
                 await job.Completion;

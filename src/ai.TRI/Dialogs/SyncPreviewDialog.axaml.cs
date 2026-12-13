@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aitri.Controls;
@@ -54,6 +55,8 @@ namespace Aitri.Dialogs
             var culture = FileColumns.Culture;
             CountsBlock.Text = L.F("Kopieren → {0} · Kopieren ← {1} · Verschieben {2} · Löschen {3} · Überschreiben {4} · {5}",
                 s.CopyRight, s.CopyLeft, s.Moves, s.Deletes, s.Overwrites, Format.Size(s.Bytes, culture));
+            // Review M3: was der Filter ausblendet, bleibt, wie es ist
+            if (s.Hidden > 0) CountsBlock.Text += Environment.NewLine + L.F("{0} ausgeblendete Zeilen bleiben unverändert.", s.Hidden);
             var permanent = new HashSet<SyncItem>(s.NotUndoableItems, ReferenceEqualityComparer.Instance);
             var lines = new List<TextBlock>();
             foreach (SyncItem it in items.Where(i => i.Action != SyncAction.Ignore))
@@ -71,7 +74,7 @@ namespace Aitri.Dialogs
             _needsConsent = s.AnyNotUndoable;
             if (_needsConsent)
             {
-                NotUndoableBlock.Text = L.F("{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb) – dort wird endgültig gelöscht bzw. überschrieben, und das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen.", s.NotUndoable);
+                NotUndoableBlock.Text = NotUndoableHint(s);
                 NotUndoableBlock.IsVisible = true;
                 UnderstoodBox.IsVisible = true;
             }
@@ -90,6 +93,23 @@ namespace Aitri.Dialogs
             }
             RunButtonCtl.IsEnabled = CanRun;
             AutomationProperties.SetName(this, HeadingText.Text);
+        }
+
+        /// <summary>
+        /// Hinweis ohne Papierkorb (Review M3): wie viele Aktionen, je Art nur, was zutrifft (endgültig gelöscht, endgültig überschrieben, neu
+        /// angelegt und auch nach „Rückgängig“ noch da), und was „Rückgängig“ danach noch zurücknimmt.
+        /// </summary>
+        static string NotUndoableHint(SyncSummary s)
+        {
+            int deletes = s.NotUndoableItems.Count(i => i.Action is SyncAction.DeleteLeft or SyncAction.DeleteRight);
+            int overwrites = s.NotUndoableItems.Count(SyncPlanner.Overwrites);
+            int created = s.NotUndoableItems.Count - deletes - overwrites;
+            var parts = new List<string> { L.F("{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).", s.NotUndoable) };
+            if (deletes > 0) parts.Add(L.F("Endgültig gelöscht: {0}.", deletes));
+            if (overwrites > 0) parts.Add(L.F("Endgültig überschrieben: {0}.", overwrites));
+            if (created > 0) parts.Add(L.F("Neu angelegt, bleibt auch nach „Rückgängig“: {0}.", created));
+            parts.Add(L.T("„Rückgängig“ nimmt danach nur zurück, was auf Seiten mit Papierkorb geschah, und das Umbenennen – das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen."));
+            return string.Join(@" ", parts);
         }
 
         bool CanRun => !_needsConsent || UnderstoodBox.IsChecked == true;
