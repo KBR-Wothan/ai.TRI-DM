@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Aitri.Controls;
 using Aitri.Views;
@@ -19,7 +20,8 @@ namespace Aitri
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
     /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Nach dem ersten
-    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="UiHost.OpenInboxAsync"/>. Beim Schließen
+    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="UiHost.OpenInboxAsync"/>. Die
+    /// Vergleichsansicht (<see cref="ShowCompare"/>) liegt über beiden Panels, die solange ausgeblendet erhalten bleiben. Beim Schließen
     /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
@@ -35,7 +37,7 @@ namespace Aitri
         readonly UiHost? _ui;
         readonly KeyRouter? _router;
         readonly HashSet<PanelTab> _watched = new();
-        readonly FileColumns? _columns;
+        readonly FileColumns? _columns, _listColumns;
         readonly DispatcherTimer _messageTimer = new();
         // beim Anlegen (UI-Thread) festgehalten: Symbole und Aufträge melden sich aus dem Hintergrund (siehe Startup)
         readonly Dispatcher _uiDispatcher = Dispatcher.UIThread;
@@ -69,13 +71,14 @@ namespace Aitri
             AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
             InitBars(rt, _router);
             InitTitleBar(_router);
-            // Spaltenbreiten der Sitzung (beide Panels teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
+            // Spaltenbreiten der Sitzung (beide Panels und Ordner- wie Listen-Tabs teilen sie); Symbole im Hintergrund, fertig über den UI-Thread
             _columns = new FileColumns(rt.Services.Settings.Columns, rt.Session.ColumnWidths);
+            _listColumns = new FileColumns(rt.Services.Settings.ListColumns, rt.Session.ColumnWidths, list: true);
             var icons = new IconCache(rt.Platform.Shell, a => _uiDispatcher.Post(a, DispatcherPriority.Background));
             var dragDrop = new DragDropHandler(rt, _ui);
             foreach ((FilePanel panel, Side side) in new[] { (LeftPanel, Side.Left), (RightPanel, Side.Right) })
             {
-                panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, icons);
+                panel.Init(rt.Platform.Fs, rt.Services.Settings, _columns, _listColumns, icons);
                 panel.RefreshKey = () => KeyDisplay.First(Keys, RefreshCommand);
                 panel.Activated += () => OnPanelFocused(side);
                 panel.ItemActivated += () => _router.Execute(OpenCommand);
@@ -101,7 +104,10 @@ namespace Aitri
                 dragDrop.Attach(panel, side);
             }
             ApplyCtrlClick();
-            Queue.FocusReturnRequested += () => ActivePanel.FocusList();
+            Compare.Init(rt.Platform.Fs, () => Keys, ui);
+            Compare.Closed += OnCompareClosed;
+            Compare.InitSync(rt.Platform, rt.Services, id => _router!.ExecuteFromView(id));
+            Queue.FocusReturnRequested += FocusMain;
             if (rt.Services.Queue is { } queue)
             {
                 // Auftragsanzeige und Rückfragen der Aufträge (als Dialoge über dem Fenster)
@@ -116,12 +122,19 @@ namespace Aitri
                     rt.JobPrompt.Detach();
                 };
             }
+            if (rt.Services.IndexControl is { } index)
+            {
+                // Stand des Suchindex in der Statuszeile („Index: 1.240 von 8.300“, Klick hält an bzw. setzt fort)
+                Queue.InitIndex(index);
+                Closed += (_, _) => Queue.DetachIndex();
+            }
             ApplyPlacement(rt);
             PositionChanged += (_, _) => RememberNormalLater();
             Opened += OnOpened;
             Closing += OnClosing;
             Closed += (_, _) =>
             {
+                Compare.CancelRun();
                 _notice?.Close();
                 Inbox?.Close();   // der Belegeingang gehört zu diesem Fenster
                 rt.Dispose();
@@ -199,14 +212,23 @@ namespace Aitri
         {
             IReadOnlyList<string> notices = _rt!.CompleteStartup(Startup.SinceProcessStart());
             if (notices.Count > 0) _ui!.Notify(string.Join(" ", notices), error: true);
+            // Hinweise des Suchindex (z. B. beschädigt und neu aufgebaut), auch solche, die schon vor dem ersten Bild entstanden sind
+            _rt.IndexNotices.Attach(text => _ui!.Notify(text, error: true));
             // Jobs: „Beim Öffnen prüfen“, Meldungen ohne Infobereich, vorgemerkte Originale (alles im Hintergrund, Rückfragen als Dialog)
             StartJobs = new StartupJobs(_rt.Services, JobChannelClient.PipeName(_rt.Store.Place.Dir), _ui!, ShowNotices, _rt.Platform.Fs, SystemClock.Instance)
                 .RunAsync();
+            // einmaliger Hinweis: Belegarchive, die noch kein Suchort sind (nur im Fenster, das den Index pflegt; nie automatisch)
+            ArchiveHint = _ui!.ArchiveHintAsync();
+            _ = ArchiveHint.ContinueWith(t => Trace.TraceError(@"MainWindow: archive hint " + t.Exception?.GetBaseException()), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             FirstFrameRendered?.Invoke();
         }
 
         /// <summary>Die Start-Hooks der Jobs (<see cref="StartupJobs"/>), sobald sie laufen (für Tests).</summary>
         internal Task? StartJobs { get; private set; }
+
+        /// <summary>Der einmalige Hinweis auf Belegarchive (<see cref="UiHost.ArchiveHintAsync"/>), sobald er läuft (für Tests).</summary>
+        internal Task? ArchiveHint { get; private set; }
 
         // ---- Belegeingang ----
 
@@ -228,6 +250,14 @@ namespace Aitri
 
         /// <summary>Das offene Belegeingang-Fenster dieses Hauptfensters, sonst null (für Tests).</summary>
         internal Inbox.InboxWindow? Inbox => _ui?.Inbox;
+
+        /// <summary>Das offene Aufgabenfenster, sonst null (für Tests).</summary>
+        internal Tasks.TasksWindow? TasksWindow => _ui?.TasksWindow;
+
+        /// <summary>Das offene Übersichtsfenster, sonst null (für Tests).</summary>
+        internal Reports.OverviewWindow? OverviewWindow => _ui?.OverviewWindow;
+        internal Reports.BestandWindow? BestandWindow => _ui?.BestandWindow;
+        internal Reports.PaymentsWindow? PaymentsWindow => _ui?.PaymentsWindow;
 
         /// <summary>Holt das Hauptfenster nach vorn (minimiert: wiederhergestellt), z. B. bevor der Belegeingang darüber erscheint.</summary>
         internal void BringToFront()
@@ -265,9 +295,49 @@ namespace Aitri
             for (Visual? v = focused as Visual; v != null; v = v.GetVisualParent())
             {
                 if (v is TextBox) return false;
-                if (ReferenceEquals(v, PanelArea)) return true;
+                if (ReferenceEquals(v, PanelArea) || ReferenceEquals(v, Compare)) return true;   // die Vergleichsansicht liegt über den Panels
             }
             return false;
+        }
+
+        // ---- Vergleichsansicht ----
+
+        /// <summary>Die Vergleichsansicht (für Tests).</summary>
+        internal Views.CompareView CompareView => Compare;
+
+        /// <summary>
+        /// Zeigt die Vergleichsansicht über beiden Panels (sie bleiben darunter erhalten) und startet den Vergleich. Solange sie offen ist,
+        /// bekommt sie jede Taste (<see cref="KeyRouter.ViewKeys"/>); F-Tasten-Leiste und Befehlszeile ruhen.
+        /// </summary>
+        internal void ShowCompare(string left, string right, CompareOptions o)
+        {
+            Compare.Open(left, right, o);
+            PanelArea.IsVisible = false;
+            FKeys.IsEnabled = false;
+            CmdLine.IsEnabled = false;
+            _router!.ViewKeys = Compare.HandleKey;
+            Compare.FocusList();
+            // eben sichtbar geworden: nach dem Anordnen noch einmal (vorher nimmt die Liste den Fokus womöglich nicht an)
+            _uiDispatcher.Post(FocusMain, DispatcherPriority.Loaded);
+        }
+
+        void OnCompareClosed()
+        {
+            _router!.ViewKeys = null;
+            PanelArea.IsVisible = true;
+            FKeys.IsEnabled = true;
+            CmdLine.IsEnabled = true;
+            SyncPanels();
+            ActivePanel.FocusList();
+            _uiDispatcher.Post(FocusMain, DispatcherPriority.Loaded);
+        }
+
+        /// <summary>Tastaturfokus zurück an die offene Vergleichsansicht bzw. die Liste des aktiven Panels (nach Überlagerungen).</summary>
+        void FocusMain()
+        {
+            if (Overlays.Current != null) return;   // inzwischen offen: die Überlagerung behält den Fokus
+            if (Compare.IsVisible) Compare.FocusList();
+            else ActivePanel.FocusList();
         }
 
         // ---- Panels ----
@@ -326,7 +396,7 @@ namespace Aitri
             quick.SetQuick(ws.QuickView);
             if (!ws.QuickView) return;
             PanelTab tab = ws.Active.Active;
-            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? FsPath.Combine(tab.Path, cur.Entry.Name) : null,
+            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null,   // in einer Liste: Ordner des Eintrags
                 tab.View.Current is { IsParent: false, Entry.IsDir: true });
         }
 
@@ -353,7 +423,7 @@ namespace Aitri
             UpdateQuickView();
             CmdLine.SetPrompt(ws.Active.Active.Path);
             FKeys.Refresh();
-            if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
+            if (IsVisible && !Compare.IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
         }
 
         /// <summary>Strg+L: die Pfadleiste des aktiven Panels wird zur Texteingabe.</summary>
@@ -367,6 +437,7 @@ namespace Aitri
         {
             if (_rt == null) return;
             _columns?.SetVisible(_rt.Services.Settings.Columns);
+            _listColumns?.SetVisible(_rt.Services.Settings.ListColumns);
             LeftPanel.ApplySettings(_rt.Services.Settings);
             RightPanel.ApplySettings(_rt.Services.Settings);
             FKeys.Rebuild();

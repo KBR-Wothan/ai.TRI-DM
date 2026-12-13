@@ -158,6 +158,9 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             string a = env.Folder("a", "eins.txt");
             var (w, rt) = Open(env, a, a);
+            // der Suchindex öffnet sich im Hintergrund; seine Befehle (index.update, index.pause) gibt es erst danach – sonst zählten Palette
+            // und Prüfung unterschiedlich viele verfügbare Befehle
+            Pump.Until(() => rt.Services.IndexControl is not { Ready: false });
 
             Press(w, Key.F6, PhysicalKey.F6, RawInputModifiers.Control);   // nach Größe sortieren
             Pump.Until(() => rt.Commands.Recent.FirstOrDefault() == "view.sortSize");
@@ -168,10 +171,11 @@ namespace Aitri.Tests
             CommandContext c = w.NewContext();
             Assert.Equal(rt.Commands.All.Count(d => d.InPalette && rt.Commands.CanExecute(d.Id, c)), palette.Items.Count);
 
-            // gleiche Wertung für alle vier: zuletzt benutzter zuerst, dann nach Name
+            // gleiche Wertung für alle fünf (nach Ordner sortieren gibt es nur in Listen): zuletzt benutzter zuerst, dann nach Name
             w.KeyTextInput("sortieren");
-            Pump.Until(() => palette.Items.Count == 4);
-            Assert.Equal(new[] { "view.sortSize", "view.sortDate", "view.sortExt", "view.sortName" }, palette.Items.Select(i => i.Id));
+            Pump.Until(() => palette.Items.Count == 5);
+            Assert.Equal(new[] { "view.sortSize", "view.sortDate", "view.sortExt", "view.sortCreated", "view.sortName" },
+                palette.Items.Select(i => i.Id));
 
             // Pfeiltasten wählen, Enter führt den gewählten aus
             Press(w, Key.Down, PhysicalKey.ArrowDown);
@@ -209,7 +213,8 @@ namespace Aitri.Tests
             Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
             var palette = WaitForOverlay<CommandPalette>(w);
             w.KeyTextInput("datum");
-            Pump.Until(() => palette.Items.Count == 1 && palette.Items[0].Id == "view.sortDate");
+            // „Nach Datum sortieren“ (Wortanfang) vor „Nach Erstellungsdatum sortieren“ (Teilstück)
+            Pump.Until(() => palette.Items.Count == 2 && palette.Items[0].Id == "view.sortDate" && palette.Items[1].Id == "view.sortCreated");
             var row = palette.FindControl<PickList>("List")!.RowContent(0)!;
             var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), w)!.Value;
             w.MouseDown(at, MouseButton.Left, RawInputModifiers.None);

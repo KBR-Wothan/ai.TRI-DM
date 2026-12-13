@@ -16,14 +16,14 @@ namespace Aitri
         public static IReadOnlyList<string> Paths(PanelTab tab) => Paths(tab, tab.View.MarkedOrCurrent());
 
         /// <summary>
-        /// Die vollständigen Pfade der <paramref name="items"/> des Tabs (z. B. <see cref="CommandSelection.Items"/>); ohne Einträge der
-        /// Pfad des Ordners (nie leer).
+        /// Die vollständigen Pfade der <paramref name="items"/> des Tabs (z. B. <see cref="CommandSelection.Items"/>; jeder über
+        /// <see cref="PanelTab.PathOf"/>, in einer Liste mit seinem eigenen Ordner); ohne Einträge der Pfad des Ordners (nie leer).
         /// </summary>
         public static IReadOnlyList<string> Paths(PanelTab tab, IReadOnlyList<FileItem> items)
         {
             if (items.Count == 0) return new[] { tab.Path };
             var paths = new List<string>(items.Count);
-            foreach (FileItem i in items) paths.Add(FsPath.Combine(tab.Path, i.Entry.Name));
+            foreach (FileItem i in items) paths.Add(tab.PathOf(i));
             return paths;
         }
     }

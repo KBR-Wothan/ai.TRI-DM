@@ -81,6 +81,17 @@
             <CheckBox x:Name="OnlyNewerBox" Content="{l:Tr 'Nur _neuere überschreiben'}" />
           </StackPanel>
 
+          <!-- Suche: Suchorte, Ausschlüsse, Schalter, Ort und Größe des Index und Löschen in einer eigenen Überlagerung (SearchSettingsWindow,
+               Befehl search.locations) – hier nur der Knopf und was sie enthält (das Suchfeld findet die Gruppe auch darüber). -->
+          <StackPanel x:Name="SearchGroup" Spacing="4" IsVisible="False">
+            <TextBlock Classes="group" Text="{l:Tr 'Suche'}" />
+            <StackPanel x:Name="SearchLocationsRow" Spacing="2">
+              <Button x:Name="SearchLocationsButton" Content="{l:Tr 'Suchorte und Inde_x verwalten …'}" />
+              <TextBlock x:Name="SearchLocationsInfo" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                         Text="{l:Tr 'Suchorte und ihre Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen'}" />
+            </StackPanel>
+          </StackPanel>
+
           <!-- je Regel eine Zeile: Endungen, Programm (eintippen oder „…“), Argumente, Entfernen -->
           <StackPanel x:Name="ProgramsGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Programme'}" />

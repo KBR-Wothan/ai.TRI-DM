@@ -119,8 +119,22 @@ namespace Aitri.Core.Tests
             // ohne Jobs (Befehlstests, Selbsttest ohne Ablage): nicht verfügbar, mit Grund
             L.Init("de");
             var (r2, c2, _) = Commands(jobs: false);
-            foreach (string id in new[] { "inbox.open", "inbox.runNow", "inbox.newJob", "inbox.editJob" })
+            foreach (string id in new[] { "inbox.open", "inbox.runNow", "inbox.newJob", "inbox.editJob", "tasks.open" })
                 Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot(id, c2));
+
+            // Aufgaben (Stufe B): öffnet das Aufgabenfenster, auch ohne Job
+            Assert.Null(r.WhyNot("tasks.open", c));
+            Assert.True(await r.ExecuteAsync("tasks.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenTasksAsync), ui.Calls);
+            Assert.True(await r.ExecuteAsync("overview.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenOverviewsAsync), ui.Calls);
+            Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot("overview.open", c2));
+            Assert.True(await r.ExecuteAsync("bestand.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenBestandAsync), ui.Calls);
+            Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot("bestand.open", c2));
+            Assert.True(await r.ExecuteAsync("payments.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenPaymentsAsync), ui.Calls);
+            Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot("payments.open", c2));
         }
 
         /// <summary>

@@ -91,6 +91,42 @@ namespace Aitri.Core.Tests
             return Task.FromResult(r);
         }
 
+        readonly Dictionary<string, IReadOnlyList<string>> _pages = new(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, Exception> _recognizeThrows = new(StringComparer.OrdinalIgnoreCase);
+        readonly List<string> _recognized = new();
+
+        /// <summary>Text je Seite, den <see cref="RecognizePagesAsync"/> für diesen Dateinamen liefert (Vorgabe: eine Seite „Text von {Name}“).</summary>
+        public FakePdfTools Pages(string name, params string[] pages) { lock (_lock) _pages[name] = pages; return this; }
+
+        public FakePdfTools RecognizeThrows(string name, Exception? e) { lock (_lock) { if (e == null) _recognizeThrows.Remove(name); else _recognizeThrows[name] = e; } return this; }
+
+        /// <summary>Die Quellen von <see cref="RecognizePagesAsync"/> in der Reihenfolge der Aufrufe.</summary>
+        public IReadOnlyList<string> Recognized { get { lock (_lock) return _recognized.ToArray(); } }
+
+        /// <summary>Gesetzt: <see cref="RecognizePagesAsync"/> wartet darauf (nach dem Eintragen in <see cref="Recognized"/>), z. B. auf ein Tor des Tests.</summary>
+        public Func<string, CancellationToken, Task>? RecognizeGate { get; set; }
+
+        /// <summary>Wird nach dem Erkennen aufgerufen (der Test ändert z. B. die Quelle, während erkannt wird).</summary>
+        public Action<string>? AfterRecognize { get; set; }
+
+        public async Task<IReadOnlyList<string>> RecognizePagesAsync(string source, OcrOptions o, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            string name = Path.GetFileName(source);
+            IReadOnlyList<string> pages;
+            lock (_lock)
+            {
+                _recognized.Add(source);
+                LastOptions = o;
+                if (_recognizeThrows.TryGetValue(name, out Exception? e)) throw e;
+                pages = _pages.TryGetValue(name, out IReadOnlyList<string>? p) ? p : new[] { "Text von " + name };
+            }
+            if (RecognizeGate is { } gate) await gate(source, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            AfterRecognize?.Invoke(source);
+            return pages;
+        }
+
         public Task<IReadOnlyList<byte[]>> RenderPagesPngAsync(string path, int maxPages, int dpi, int maxSide, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

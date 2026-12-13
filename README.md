@@ -6,17 +6,18 @@ Der Name geht auf Eitri zurück, den Zwergenschmied der nordischen Sage – ein 
 
 ## Stand
 
-**Stand 3 (Version 0.3.0) liegt vor: der Belegeingang.** Scans aus einem Eingangsordner prüfen, mit Tesseract durchsuchbar machen,
-von der KI nach dem eigenen Schema benennen und dem Archiv zuordnen lassen – über eine Vorschlagsliste zur Freigabe oder, wenn man es
-erlaubt, automatisch; dazu Jobs mit Zeitplan, ai.TRI im Infobereich mit Meldungen und Autostart sowie `ai.TRI.exe --job` für eigene
-Automatisierung (Einzelheiten unter *Belegeingang*). Version 0.3.0 enthält außerdem den **Zwischenstand 3.1**: Bedienkomfort aus dem
-Test von Hand – Maus-Zurück/Vor, Filterzeile, Markierung mit Häkchen, klarere Knöpfe, erklärende leere Zustände, schmales Fenster und
-Schutz ungespeicherter Änderungen (Einzelheiten unten). Davor kamen **Stand 2.1 (Version 0.2.1)** mit Feinschliff nach dem Test von Hand
-(Programmsymbol, sichtbare Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“) und
-**Stand 2 (Version 0.2.0)**: Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die
-KI-Grundlage mit vier KI-Funktionen. Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
+**Stand 4 (Version 0.4.0) liegt vor: Suche, flache Ansicht, Ordnervergleich.** Inhaltssuche in PDF, Word (.docx) und Textdateien über einen
+lokalen Suchindex (auf Wunsch ohne Index), Treffer laufend in einem eigenen Tab mit Fundstelle und Seitenzahl und einer ehrlichen Angabe,
+was nicht durchsucht werden konnte; dazu die flache Ansicht eines Ordnerbaums (Strg+B) und der Ordnervergleich zweier Bäume mit Erkennung
+verschobener und umbenannter Dateien und Ordner sowie Angleichen mit Vorschau als eine Rückgängig-Aktion (Einzelheiten unter *Suche*,
+*Flache Ansicht* und *Ordner vergleichen und angleichen*). Version 0.4.0 enthält außerdem die KI-Funktionen dieses Standes als
+**Stand 4.1**: Zusammenfassen, Ordner aufräumen, Fehler erklären (Einzelheiten unter *KI → Die Funktionen*). Davor kamen **Stand 3 (Version 0.3.0)** mit dem Belegeingang – Scans prüfen, mit Tesseract
+durchsuchbar machen, von der KI benennen und ablegen lassen, Jobs mit Zeitplan, Infobereich und `ai.TRI.exe --job` – samt dem
+**Zwischenstand 3.1** (Bedienkomfort), **Stand 2.1 (Version 0.2.1)** mit Feinschliff nach dem Test von Hand (Programmsymbol, sichtbare
+Befehlspalette, F-Tasten-Leiste, eigenes Rechtsklickmenü, Adresszeile wie im Explorer, „Pfad kopieren“) und **Stand 2 (Version 0.2.0)**:
+Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die KI-Grundlage mit vier KI-Funktionen.
+Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
-4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären (als Stand 4.1 fertig, erscheinen mit Version 0.4.0; siehe *KI → Die Funktionen*).
 5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Explorer-Kontextmenü („Weitere Optionen“), Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
 6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
 7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
@@ -25,10 +26,13 @@ Im Repository liegen in `docs/superpowers/`:
 
 - [Konzept ai.TRI DATAmanager](docs/superpowers/specs/2026-12-09-dateimanager-design.md) – Gesamtkonzept mit den geplanten Zwischenständen
 - [Konzept Belegeingang](docs/superpowers/specs/2026-12-10-belegeingang-design.md) – vom Scanner ins Archiv: Prüfung, Texterkennung, Benennung und Ablage mit KI
+- [Konzept Suche, flache Ansicht, Ordnervergleich](docs/superpowers/specs/2026-12-11-suche-vergleich-design.md) – Stand 4: Suchindex, Suche, Vergleichen und Angleichen
 - [Bauplan Stand 1](docs/superpowers/plans/2026-12-09-aitri-stand-1.md)
 - [Bauplan Stand 2](docs/superpowers/plans/2026-12-10-aitri-stand-2.md)
 - [Bauplan Stand 2.1](docs/superpowers/plans/2026-12-10-aitri-stand-2-1.md)
 - [Bauplan Stand 3](docs/superpowers/plans/2026-12-10-aitri-stand-3.md)
+- [Bauplan Zwischenstand 3.1](docs/superpowers/plans/2026-12-11-aitri-stand-3-1.md)
+- [Bauplan Stand 4](docs/superpowers/plans/2026-12-11-aitri-stand-4.md)
 
 Geplant sind drei Bereiche: **Dateien** (der Commander), **Prüfen** und **Sichern**. Prüfen und Sichern übernehmen die Funktionen des bisherigen [CSS ArchiveManager](https://github.com/KBR-Wothan/CSS-ArchiveManager), der danach in ai.TRI aufgeht.
 
@@ -125,9 +129,30 @@ Einstellungen und frei belegbare Tasten. Oberfläche hell oder dunkel, Deutsch o
   Änderungen – Esc verwirft sie.“ erscheint; ohne Änderungen schließt der Klick wie bisher. Die Absenderliste (eigenes Fenster) lässt
   sich dann auch über das Schließen-Kreuz der Titelleiste nicht schließen, solange Änderungen offen sind; Esc oder „Abbrechen“ verwirft sie.
 
-Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem Suche, flache Ansicht und Ordnervergleich (Stand 4),
-zip, Terminal-hier-Befehl, Verknüpfungen und Eigenschaften (Stand 5), Stapel-PDFs zerlegen (später). Eingabe auf einem Archiv öffnet
-es mit dem Standardprogramm.
+**Stand 4 (Version 0.4.0) – Suche, flache Ansicht, Ordnervergleich** (siehe *Suche*, *Flache Ansicht*, *Ordner vergleichen und
+angleichen*, *Listen-Tabs*):
+
+- **Suche** (Alt+F7) nach Inhalt, Name, Größe, Datum, Typ und Attributen – im aktuellen Ordner, in allen Suchorten oder in den markierten
+  Ordnern; Suchsprache mit Wortfolge, Ausschluss und „oder“, Wortteile ab 3 Zeichen.
+- **Suchindex** (SQLite mit Volltextsuche, nur lokal) für PDF, Word (.docx) und Textdateien (.txt, .md, .csv) in frei wählbaren
+  Suchorten: Erstaufbau im Hintergrund, Überwachung und Abgleich beim Start und alle 15 Minuten; auf Wunsch wird ohne Index gesucht.
+- **Suchergebnis als Listen-Tab** mit Fundstelle und Seitenzahl, Kopfzeile (Begriff, Ort, mit/ohne Index, Dauer, Treffer) und
+  **Lückenzeile** „N Dateien nicht durchsucht“ mit der Liste je Grund; **„Text erkennen“** liest Scans ohne Textebene nur in den Index.
+- **Everything** (falls installiert und gestartet) beantwortet Namenssuchen ohne Index sofort.
+- **Flache Ansicht** (Strg+B): alle Dateien eines Ordnerbaums in einer Liste.
+- **Listen-Tabs:** in Suchergebnis und flacher Ansicht wirken die gewohnten Befehle auf die Einträge; neue Spalte „Ordner“, „Gehe zu
+  Ordner des Eintrags“ (Umschalt+Eingabe), Kopieren und Verschieben flach oder mit Ordnerstruktur.
+- **Ordnervergleich** (Umschalt+F2) der beiden Panels, rekursiv, mit Erkennung verschobener und umbenannter Dateien und Ordner; Filter,
+  Export als Text und CSV; **Angleichen** mit Vorschau über die Warteschlange als **eine** Rückgängig-Aktion.
+- Sortieren nach **Erstellungsdatum** (Strg+F7) und in Listen nach **Ordner** (Strg+F8).
+- Selbsttest `--selftest search` (Index-Suche, flache Ansicht, Vergleich mit festen Grenzen).
+
+**Stand 4.1 (in Version 0.4.0) – KI-Funktionen** (siehe *KI → Die Funktionen*): **Zusammenfassen** der Datei oder des Ordners unter
+dem Cursor (Strg+Umschalt+Q), **Ordner aufräumen** mit Vorschlag der KI, Vorschau und einer Rückgängig-Aktion (Strg+Umschalt+O) und
+**Fehler erklären** (Strg+Umschalt+E) mit anonymisierten Pfaden.
+
+Noch **nicht** enthalten – das bringen die oben genannten Stände: unter anderem zip, Terminal-hier-Befehl, Verknüpfungen und
+Eigenschaften (Stand 5), Stapel-PDFs zerlegen (später). Eingabe auf einem Archiv öffnet es mit dem Standardprogramm.
 
 ## Voraussetzung
 
@@ -141,7 +166,7 @@ es mit dem Standardprogramm.
 ## Start
 
 1. `ai.TRI-<Version>-win-x64.zip` herunterladen. Wer mag, vergleicht die Prüfsumme mit der auf der Release-Seite
-   (PowerShell: `Get-FileHash ai.TRI-0.3.0-win-x64.zip -Algorithm SHA256`).
+   (PowerShell: `Get-FileHash ai.TRI-0.4.0-win-x64.zip -Algorithm SHA256`).
 2. Entpacken – an einen beliebigen Ort, auch auf einen USB-Stick. Es gibt keinen Installer und keine Einträge in der Registry
    (einzige Ausnahme: der Autostart des Infobereichs, wenn man ihn einschaltet – siehe *Infobereich und Autostart*).
 3. `ai.TRI.exe` im Ordner `ai.TRI` starten.
@@ -178,8 +203,11 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `ki-consent.json` | gemerkte Zustimmungen („für diese Funktion nicht mehr fragen“) und die Erlaubnis jedes Jobs, je mit dem Ziel des Anbieters |
 | `ki-usage-<jjjj-MM>.json` | Verbrauch je Monat: Anfragen, Tokens und geschätzte Kosten je Anbieter und Modell |
 | `secrets.dat` | die Schlüssel der KI-Anbieter, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt |
+| `Belegdaten.db` | Belegdaten aus dem Belegeingang (SQLite): je abgelegtem Beleg Typ, Mandant, Beträge, Nummern, Daten, Zählerstände mit Sicherheit und Fundstelle. Enthält sensible Daten – gehört in die Sicherung. In die Dokumente selbst schreibt ai.TRI nichts |
 | `Jobs\<Name>.json` | Einstellungen eines Jobs (Belegeingang) |
 | `Jobs\<Name>\` | Ordner des Jobs: Listen, Zustand und Protokolle (siehe unten) |
+| `searches.json` | die zuletzt benutzten Suchen (höchstens 20; löschbar in der Gruppe „Suche“) |
+| `Index\` | der Suchindex: `index.db` (SQLite, mit `index.db-wal`/`-shm`), `Ocr\` (erkannte Texte, je Prüfsumme eine Datei), `writer.lock`. Nur, wenn der Einstellungsordner auf einem lokalen Laufwerk liegt – sonst in `%LOCALAPPDATA%\ai.TRI\Index` (siehe *Suche → Index*) |
 
 Im Ordner eines Jobs (`Jobs\<Name>\`):
 
@@ -258,8 +286,9 @@ Datei und in keinem Export.
   dann vorher nach.
 - **Einstellungen Strg+,**: Gruppe „Anpassen“ (Tastenbelegung, Spalten, Favoriten), Thema (hell, dunkel, wie das System), Sprache, Schrift und Größe, kompakte Zeilen, versteckte Dateien,
   Rückfrage beim Papierkorb, Vorgaben für Kopieren und Verschieben, Programme zum Ansehen und Bearbeiten, KI, Jobs (Infobereich bei
-  jeder Anmeldung starten). Spalten wählt der Befehl
-  „Spalten wählen“.
+  jeder Anmeldung starten), **Suche** (Knopf „Suchorte und Index verwalten …“, siehe *Suche → Einstellungsgruppe „Suche“*). Spalten wählt
+  der Befehl „Spalten wählen“.
+- **Suchen Alt+F7**, **flache Ansicht Strg+B**, **Ordner vergleichen Umschalt+F2**: siehe die eigenen Abschnitte unten.
 - **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): jede Taste änderbar, Vorlagen „Commander“ und „Mac-tauglich“, Export und
   Import als JSON.
 - **Belegeingang** (Befehlspalette → „Belegeingang öffnen“, „Belegeingang: neuer Job …“): siehe *Belegeingang*.
@@ -332,6 +361,207 @@ Name → Zustand**:
   wählen, Argumente mit `%1` für die Datei (fehlt es, wird die Datei angehängt).
 - **Strg+Q Schnellansicht**: das inaktive Panel zeigt laufend die Datei unter dem Cursor (Text oder Bild) bzw. eine Übersicht des
   Ordners; nochmals Strg+Q beendet sie.
+
+## Suche
+
+**Alt+F7** (Vorlage „Mac-tauglich“: Cmd+F; Befehlspalette „Suchen“) öffnet den Suchdialog – ganz per Tastatur, Eingabe sucht, Esc
+bricht ab, **↓** im Textfeld zeigt die zuletzt benutzten Suchen (bleiben über Neustarts erhalten, nur lokal in `searches.json`).
+
+- **Enthält Text** (Inhalt, Suchsprache unten), **Name** als Muster mit `*`/`?` (mehrere mit `;`), Teilwort oder regulärer Ausdruck,
+  **Größe** von/bis (z. B. `500 KB`, `2 MB`), **Geändert** von/bis oder Zeitraum (heute, letzte 7 bzw. 30 Tage, dieses Jahr), **Typ** (alle,
+  Dokumente PDF/Word, Ordner, eigene Endungen), **Attribute** (schreibgeschützt, versteckt, System, Archiv). Größe, Datum und Typ wirken
+  wie beim Filter.
+- **Wo:** aktueller Ordner mit Unterordnern (Vorgabe), alle Suchorte oder die markierten Ordner. **Index verwenden** (Vorgabe an); aus:
+  alle Dateien werden frisch gelesen (langsamer). Gibt es für den Ordner keinen Index, sagt der Dialog das und bietet **„Für diesen Ordner
+  einen Index anlegen“** an (nimmt ihn als Suchort auf); die Suche selbst läuft gleich ohne Index.
+
+**Suchsprache für „Enthält Text“:**
+
+| Eingabe | findet |
+|---|---|
+| `Kündigung Frist` | Dokumente, in denen beide Wörter vorkommen (Reihenfolge und Seite egal) |
+| `"drei Monate"` | genau diese Wortfolge (auf einer Seite; ein Zeilenwechsel zählt wie ein Leerzeichen) |
+| `Kündigung -Strom` | „Kündigung“, aber nicht „Strom“ |
+| `Miete oder Pacht` | eines von beiden (bei englischer Oberfläche auch `or`) |
+
+Groß- und Kleinschreibung zählt nicht, Umlaute werden nicht umgeschrieben („ä“ findet nicht „ae“). Wörter ab 3 Zeichen werden auch als
+Wortteil gefunden („kündig“ findet „Kündigungsfrist“), kürzere nur als ganzes Wort. Alle übrigen Zeichen sind wörtlich gemeint – `R-1043`,
+`AND`, `NEAR(`, `*` sind ganz normale Suchtexte, mit und ohne Index mit demselben Ergebnis.
+
+**Ergebnis:** Die Treffer erscheinen laufend in einem neuen **Listen-Tab „Suche: <Begriff>“** im aktiven Panel (siehe *Listen-Tabs*) mit
+den Spalten Name, Ordner, Fundstelle (Ausschnitt mit hervorgehobenem Suchwort, bei PDF mit „Seite 2: “), Größe und Geändert; sortiert
+nach Ordner, dann Name (umsortierbar). Ist das Panel schmal, fallen Spalten weg – Attribute, Erstellt, Endung, dann schon die
+Fundstelle (vor Größe, Geändert und Ordner); ein breiteres Fenster zeigt sie wieder. Darüber die **Kopfzeile** „Begriff · Ort · mit Index bzw. ohne
+Index · Dauer · n Treffer“ – im Lauf „sucht …“ mit **Abbrechen**; **Esc** bricht ebenso ab, Gefundenes bleibt (dann „unvollständig“). Kamen Namen über Everything, sagt die
+Kopfzeile das. **Strg+R** sucht erneut. **F3** auf einem Treffer öffnet immer den eingebauten Betrachter mit dem gelesenen Text des
+Dokuments (Seiten getrennt) und dem Suchbegriff als Suchtext; **F7** dort springt zum nächsten Vorkommen.
+
+### Lücken und „Text erkennen“
+
+Eine Suche verschweigt nicht, was sie **nicht** durchsucht hat: Unter den Treffern steht die **Lückenzeile** „N Dateien nicht durchsucht“.
+Ein Klick darauf (oder Befehlspalette „Nicht durchsuchte Dateien“) zeigt die Dateien je Grund, aufklappbar: Scan ohne Textebene · Scan,
+Text erkannt – keiner gefunden · verschlüsselt/geschützt · zu groß · Format nicht unterstützt · nicht lesbar · Ort nicht erreichbar · Index
+noch unvollständig.
+
+- **Text erkennen** (Knopf in der Lückenliste, Befehl „Text erkennen (Scans im Suchergebnis)“): liest Scans ohne Textebene mit der
+  Texterkennung des Belegeingangs (Tesseract) – **nur in den Index**. Die Datei selbst bleibt **unverändert** (auch ihr Änderungsdatum;
+  auch signierte PDFs und E-Rechnungen). Das geht für Scans in einem Suchort, läuft als Auftrag in der Warteschlange (Fortschritt,
+  Anhalten, Abbrechen) und wird je Prüfsumme (SHA-256) gemerkt: Umbenennen, Verschieben oder eine Kopie erkennt nichts neu. Der erkannte
+  Text liegt in `Index\Ocr\<SHA-256>.txt`.
+- Findet die Erkennung auf allen Seiten keinen Text (leere Seiten), wird das vermerkt – Grund „Scan, Text erkannt – keiner gefunden“ – und
+  nicht bei jeder Suche wiederholt; **Erneut erkennen** (Knopf bzw. Befehl „Erneut erkennen (Scans ohne erkannten Text)“) versucht es
+  ausdrücklich noch einmal.
+- PDFs mit mehr als 2.000 Seiten werden nicht erkannt (sie werden abgelehnt, statt nach 2.000 Seiten abzuschneiden – bekannte Abweichung
+  vom Konzept).
+
+### Index
+
+- **Was hinein kommt:** für alle Dateien der Suchorte Name, Ordner, Größe, Änderungsdatum und Attribute; **Text** für **PDF, Word (.docx)
+  und Textdateien (.txt, .md, .csv)** – Textdateien sind über das Konzept (nur PDF und .docx) hinaus dabei. Altes Word (.doc), Excel
+  und PowerPoint kommen nicht hinein. Je Datei höchstens 2.000 Seiten und 5 Mio. Zeichen; was darüber hinausgeht, wird abgeschnitten und
+  als „gekürzt“ vermerkt. Seitenumbrüche bleiben erhalten (Seitenzahl im Treffer); .docx und Textdateien haben keine Seiten.
+- **Suchorte** stehen in der Einstellungsgruppe „Suche“ (Befehl „Suchorte verwalten“), samt Unterordnern und mit Ausschlüssen je Suchort.
+  Ausgeschlossene Ordner fehlen bei „alle Suchorte“; sucht man im aktuellen oder in markierten Ordnern, werden sie ohne Index mit
+  durchsucht.
+  Verknüpfungen, Junctions und symbolische Links werden nicht verfolgt; versteckte und Systemordner (auch Papierkörbe) werden übersprungen
+  (Schalter, Vorgabe an). Hat ein Belegeingang-Job einen Archivordner, weist ai.TRI einmal darauf hin, ihn als Suchort aufzunehmen – von
+  selbst aufgenommen wird nichts.
+- **Aufbau und Pflege:** Nach dem Hinzufügen baut ai.TRI den Index im Hintergrund auf (Fortschritt in der Auftragsleiste „Index: 1.240 von
+  8.300“; Befehl „Index anhalten oder fortsetzen“ hält das Lesen der Dokumenttexte an). Gesucht werden kann währenddessen (Hinweis „Index
+  noch unvollständig“). Solange ai.TRI läuft, überwacht es die Suchorte; dazu kommt ein **Abgleich** beim Start und alle 15 Minuten
+  (Größe und Änderungszeit), der auch Änderungen findet, die bei geschlossenem ai.TRI oder auf Netzlaufwerken ohne verlässliche
+  Überwachung passierten. „Index jetzt aktualisieren“ stößt ihn sofort an.
+- **Nicht erreichbar** (Netzlaufwerk getrennt, USB-Stick abgezogen; nach etwa 10 Sekunden ohne Antwort): der Index bleibt, Treffer
+  daraus tragen „Ort nicht erreichbar“, gelöscht wird nichts, bis der Ort wieder da ist.
+- **Mehrere Fenster:** Den Index schreibt immer nur das erste Hauptfenster (Sperre `writer.lock`); weitere Fenster suchen normal, ändern
+  Suchorte und Index aber nicht (die Gruppe „Suche“ sagt, warum) und übernehmen das Schreiben, sobald das erste beendet wird. Der
+  Infobereich-Prozess (`--tray`) pflegt den Index nicht; was er ablegt, holt der Abgleich beim nächsten Fensterstart nach.
+- **Ort:** `Index\` im Einstellungsordner, wenn dieser auf einem lokalen Laufwerk liegt; liegt er auf einem Netz- oder Wechsellaufwerk
+  (z. B. USB-Stick), dann `%LOCALAPPDATA%\ai.TRI\Index` – SQLite ist dort nicht verlässlich. Ort und Größe zeigt die Gruppe „Suche“.
+- **Löschen:** „Index dieses Suchorts löschen“ und „Gesamten Index löschen“ (Gruppe „Suche“) löschen Einträge und erkannte Texte;
+  Suchorte, die noch in den Einstellungen stehen, werden danach neu aufgebaut (auf Rückfrage, sonst bleibt das Lesen der Texte angehalten).
+  Wer einen Index nicht mehr will, entfernt den Suchort – dann verschwinden seine Einträge samt den erkannten Texten, die nur er benutzt.
+- **Beschädigt:** Eine beschädigte Datenbank wird nicht still verworfen, sondern in `index.defekt-<Zeitstempel>.db` umbenannt (Hinweis), und
+  der Index wird neu aufgebaut.
+- **Datenschutz:** Der Index enthält den Text der Dokumente. Er bleibt **nur lokal**: er wird nie gesendet, nie an eine KI gegeben und
+  steht nicht in exportierten Einstellungen (eigener Ordner, nie in `settings.json`). Er ist **nicht verschlüsselt** – geschützt wie die
+  übrigen Einstellungen über das Benutzerprofil. Ort sichtbar, jederzeit löschbar.
+- **Lesen der Texte:** nur im abgeschotteten Leseprozess `aitri-docreader.exe` (siehe *Abgeschottete Hilfsprozesse*), mehrere Dateien je
+  Prozess, Neustart nach 200 Dateien, nach jedem Fehler und nach jeder Grenze. Höchstens **2 Leseprozesse je ai.TRI-Prozess** für Index
+  und Suche ohne Index zusammen – mit zwei offenen Fenstern also bis zu 4. Der Index liest mit niedriger Priorität, die Suche ohne Index
+  mit normaler.
+
+### Everything
+
+Ist [Everything](https://www.voidtools.com) installiert und gestartet, beantwortet es **reine Namenssuchen ohne Index** sofort (eine
+Inhaltssuche prüft dann nur dessen Treffer). ai.TRI spricht dafür das dokumentierte Fensterprotokoll von Everything (IPC) selbst; von
+Everything wird **nichts mitgeliefert** und nichts installiert. Dabei gelten **Everythings eigene Ausschlüsse** – was Everything nicht
+erfasst, fehlt sonst im Ergebnis. Deshalb liest ai.TRI je Ort zur Probe dessen oberste Ebene selbst: weicht Everything dort ab (oder kennt
+es den Ort nicht, z. B. ein Netzlaufwerk), wird der Ort selbst durchlaufen. Die Kopfzeile nennt „Namen über Everything – dessen
+Ausschlüsse gelten“. Abschaltbar in der Gruppe „Suche“: **„Everything für die Namenssuche verwenden“** (Vorgabe an). Ohne Everything geht
+alles, nur langsamer.
+
+### Einstellungsgruppe „Suche“
+
+Über Einstellungen (Strg+,) → „Suchorte und Index verwalten …“ oder den Befehl „Suchorte verwalten“: Suchorte hinzufügen (Pfad oder
+Ordnerauswahl) und entfernen (mit Rückfrage – sein Index wird gelöscht), Ausschlüsse je Suchort, Zustand je Suchort („vollständig“,
+„1.240 von 8.300“, „nicht erreichbar“), **Versteckte und Systemordner überspringen**, **Everything für die Namenssuche verwenden**, Ort und
+Größe des Index, Index je Suchort bzw. gesamt löschen, zuletzt benutzte Suchen löschen. Änderungen wirken sofort und werden gleich
+gespeichert.
+
+## Listen-Tabs
+
+Suchergebnis und flache Ansicht sind **Listen-Tabs**: Jeder Eintrag kennt seinen vollen Pfad, gleiche Namen aus verschiedenen Ordnern
+sind verschiedene Einträge. Die gewohnten Befehle wirken auf die Einträge (Ansehen, Bearbeiten, Kopieren, Verschieben, Löschen,
+Umbenennen, Mehrfach-Umbenennen, Pfad kopieren, Markieren, Filtern, Sortieren, Schnellansicht, Rückgängig).
+
+- Neue Spalte **„Ordner“**: der Ordner relativ zum Ausgangsordner der Suche bzw. der flachen Ansicht (sonst der volle Ordnerpfad);
+  sortierbar (**Strg+F8** „Nach Ordner sortieren“) und ausblendbar, nur in Listen-Tabs.
+- **Gehe zu Ordner des Eintrags** (**Umschalt+Eingabe**; Vorlage „Mac-tauglich“ zusätzlich Cmd+Umschalt+↑) öffnet den Ordner des Eintrags
+  als neuen Tab im selben Panel, mit dem Cursor auf der Datei.
+- **Kopieren/Verschieben (F5/F6)** aus einem Listen-Tab legt die Dateien standardmäßig **flach** in den Zielordner (gleiche Namen laufen in
+  den üblichen Konfliktdialog). Mit **„Ordnerstruktur beibehalten“** (Alt+B) kommt jede Datei mit ihrem Pfad relativ zum Ausgangsordner an;
+  fehlende Ordner werden angelegt und gehören zur selben Rückgängig-Aktion (beim Verschieben nur dort, wo das Ziel einen Papierkorb hat –
+  sonst bleiben sie nach der Rücknahme leer stehen). Einträge, die schon in ihrem Zielordner liegen, werden ausgelassen (die Meldung nennt
+  die Zahl).
+- Befehle, die einen Zielordner brauchen (z. B. „Neuer Ordner“), gibt es dort nicht – sie sagen warum.
+- Was ai.TRI selbst löscht, verschiebt oder umbenennt, verschwindet bzw. wird nachgeführt; Änderungen anderer Programme zeigt erst
+  **Strg+R** (sucht bzw. liest neu). Tab-Titel „Suche: <Begriff>“ bzw. „Flach: <Ordner>“; Listen-Tabs werden beim Beenden nicht gemerkt.
+
+## Flache Ansicht
+
+**Strg+B** (Mac-tauglich: Cmd+B; Befehl „Flache Ansicht“) zeigt alle **Dateien** aller Unterordner des aktuellen Ordners in einer Liste
+(Listen-Tab „Flach: <Ordner>“, Ordner selbst erscheinen nicht); **Strg+B** noch einmal kehrt zur Ordneransicht zurück, der Cursor steht
+auf dem Ordner, der die aktuelle Datei enthält. Eingelesen wird im Hintergrund und stückweise sichtbar; **Esc** bricht ab, die Teilliste
+bleibt mit Hinweis stehen. Ein nicht lesbarer Unterordner steht in der Statuszeile („unvollständig“). Wie beim Index werden Links und
+Junctions nicht verfolgt und versteckte und Systemordner nach dem Schalter der Gruppe „Suche“ übersprungen; die Ausschlüsse der Suchorte
+gelten hier nicht. Liegt der Ordner in einem fertig aufgebauten Suchort, steht die Liste sofort aus dem Index da und wird danach mit dem
+Ordner abgeglichen. Ziel: 100.000 Dateien lokal, Sortieren und Filtern unter 200 ms.
+
+## Ordner vergleichen und angleichen
+
+**Umschalt+F2** (Mac-tauglich: Cmd+Umschalt+K; Befehl „Ordner vergleichen“) vergleicht die aktuellen Ordner des linken und rechten Panels.
+Die **Optionen** werden gemerkt: Unterordner einbeziehen (Vorgabe an), Verschobene und umbenannte erkennen (an), Inhalt vergleichen
+(aus; gleiche Größe und gleiches Datum zusätzlich über die Prüfsumme bestätigen), 1 Stunde Versatz ignorieren (aus; für FAT/exFAT nach dem
+Wechsel der Sommerzeit), Ausschlüsse als Namensmuster (Vorgabe `Thumbs.db; desktop.ini; ~$*`). Die Zeittoleranz beträgt fest 2 Sekunden;
+Groß-/Kleinschreibung zählt wie im Dateisystem (Windows: nicht).
+
+| Symbol | Zustand | Bedeutung |
+|---|---|---|
+| = | gleich | gleicher Pfad, gleiche Größe, Datum innerhalb der Toleranz (mit „Inhalt vergleichen“: Inhalt gleich) |
+| ◀ / ▶ | links neuer / rechts neuer | gleicher Pfad, Datum verschieden |
+| ≠ | verschieden | gleicher Pfad und Datum, aber Größe bzw. Inhalt verschieden |
+| ← / → | nur links / nur rechts | kein Gegenstück, auch nicht als verschobene Datei; ein Ordner, der ganz auf einer Seite liegt, ist **eine** Zeile (aufklappbar) |
+| ⇄ | verschoben/umbenannt | gleicher Inhalt unter anderem Pfad (auch nur andere Schreibweise); zeigt beide Pfade |
+| ⇉ | Ordner umbenannt/verschoben | ein ganzer Ordner liegt drüben unter anderem Pfad: **eine** Zeile, aufgeklappt die Abweichungen darin |
+| ◇ | Typ verschieden | links Datei, rechts Ordner oder umgekehrt |
+| ⚠ | nicht lesbar | Lesefehler mit Seite und Grund |
+
+- **Verschobene:** nur Dateien gleicher Größe über 0 Byte, verglichen über SHA-256 (Prüfsummen nur für diese Kandidaten, nicht gespeichert);
+  leere Dateien gelten nie als verschoben. Mehrere gleiche Dateien (Dubletten) werden nach Ähnlichkeit der Namen gepaart, überzählige
+  bleiben „nur links/rechts“ mit „Duplikat von …“ (bei sehr vielen gleichen Dateien – über 250.000 möglichen Paaren je Gruppe – wird
+  näherungsweise gepaart; der Inhalt stimmt trotzdem).
+- **Umbenannte Ordner:** Ein Ordner gilt als umbenannt bzw. verschoben, wenn mindestens 90 % der Dateien des **größeren** der beiden Ordner
+  (0,9 × max(Dateien links, Dateien rechts)) und mindestens 2 Dateien mit gleichem relativem Namen und Inhalt übereinstimmen. Kamen drüben
+  mehr als 10 % Dateien dazu, erscheinen die Dateien deshalb einzeln als verschoben. Besteht der alte Ordner auch drüben noch, gilt er nicht
+  als umbenannt. Verschachtelte Fälle werden von oben nach unten aufgelöst.
+- **Ansicht** über beiden Panels (die Panels bleiben darunter): Kopf „Vergleich links ↔ rechts (Optionen)“ mit Zählern je Zustand – ehrlich
+  „unvollständig“, wenn etwas nicht gelesen wurde –, Spalten Links · Größe · Geändert · Zustand · Rechts · Größe · Geändert · Aktion ·
+  Hinweis. Die Liste füllt sich laufend; eine Seite, die 10 Sekunden nicht antwortet, gilt als nicht erreichbar.
+- **Tasten:** ↑ ↓ Bild↑ Bild↓ Pos1 Ende wählen; → / ← / Eingabe klappen Ordnerzeilen auf und zu; **Tab** wechselt die Seite; **F3** (bzw.
+  die Taste von „Ansehen“) öffnet die Datei der gewählten Seite im Betrachter; **Alt+0** schaltet „nur Unterschiede“ (Vorgabe an),
+  **Alt+1 … Alt+9** die Zustände (links neuer, rechts neuer, verschieden, nur links, nur rechts, verschoben, Ordner umbenannt, Typ
+  verschieden, nicht lesbar); **Strg+C** kopiert die gefilterte Liste als Text (Formeln neutralisiert wie in der CSV), **Strg+S**
+  speichert sie als CSV; **Esc** bricht einen laufenden Vergleich ab (die Zeilen bleiben) bzw. schließt die Ansicht. In der Vorlage
+  „Mac-tauglich“ Cmd statt Strg. Solange die Ansicht offen ist, ruhen die übrigen Befehle (auch die Befehlspalette).
+- **Export (Strg+S):** Vorschlag `Vergleich-JJJJMMTT-hhmm.csv` im linken Ordner; eine vorhandene Datei wird nur nach Rückfrage (Vorgabe Nein)
+  ersetzt. UTF-8 mit BOM, `;`-getrennt, Pfade relativ, Formeln neutralisiert wie im Protokoll des Belegeingangs. Der **Kopf ist fest
+  deutsch** (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht in der Sprache
+  der Oberfläche mit dem Symbol dahinter („links neuer (◀)“ bzw. „left newer (◀)“ – nie mit „=“ vorn, das ein Tabellenprogramm als Formel
+  läse), **Datum und Zeit in Ortszeit** (`JJJJ-MM-TT hh:mm:ss`) – wer die Datei
+  mit einem Skript liest, sollte das wissen.
+
+**Angleichen:** In der Spalte **Aktion** steht je Zeile, was geschehen soll; **Leertaste** wechselt zur nächsten erlaubten Aktion,
+**Umschalt+Leertaste** zurück: → nach rechts kopieren bzw. überschreiben, ← nach links, ✕ links bzw. rechts löschen, ⇄ Gegenseite gleich
+benennen bzw. verschieben (bei verschobenen Dateien und umbenannten Ordnern – ein Ordner wird als **ein** Ordner umbenannt), nichts tun.
+
+- **Vorbelegung „Beide ergänzen“** (Vorgabe, löscht nie): nur links und links neuer → nach rechts; nur rechts und rechts neuer → nach links;
+  alles andere (verschieden, verschoben, Typ verschieden, nicht lesbar) → nichts tun. **Strg+T** schaltet auf **„Rechts wie links“**
+  (Spiegeln, nur ausdrücklich): rechts wird wie links, was nur rechts liegt, wird dort gelöscht. Löschen ist sonst nie vorbelegt.
+- **Strg+Eingabe** zeigt die **Vorschau** mit Zählern (Kopieren →/←, Verschieben, Löschen, Überschreiben, Datenmenge) und der Liste aller
+  Aktionen; Überschreiben und Löschen sind hervorgehoben. Wird gelöscht oder überschrieben, ist **Abbrechen** der Standardknopf – Eingabe
+  führt dann nie aus (Alt+A „Angleichen“). **Angeglichen wird nur, was der Filter zeigt**: ausgeblendete Zeilen bleiben unverändert (die
+  Vorschau nennt ihre Zahl).
+- Ausgeführt wird als **ein** Auftrag „Angleichen“ in der Warteschlange und als **eine** Rückgängig-Aktion (Strg+Z – auch in der Ansicht;
+  danach wird neu verglichen, Filter und Vorlage beginnen von vorn). Eine Datei, die überschrieben wird, und alles, was gelöscht wird,
+  geht vorher **in den Papierkorb**. Auf einer Seite **ohne Papierkorb** (z. B. Netzlaufwerk) sagt die Vorschau, wie viele Aktionen sich
+  nicht rückgängig machen lassen und dass das Angleichen dann nicht als Ganzes in einem Schritt zurückgenommen werden kann; „Angleichen“
+  geht erst nach dem Kästchen **„Ich habe verstanden“**, und endgültig gelöscht bzw. überschrieben wird nur, was in dieser Vorschau
+  genannt war.
+- **Nie still überschrieben:** Vor jeder Aktion prüft ai.TRI, ob sich Quelle oder Ziel seit dem Vergleich geändert haben (Größe, Datum);
+  liegt am Ziel inzwischen etwas, das der Vergleich nicht kannte, oder fehlt ein Zielordner, wird der Eintrag **übersprungen** – die übrigen
+  laufen weiter. Danach werden die betroffenen Zeilen neu bestimmt; übersprungene tragen ihren Grund in der Spalte „Hinweis“.
+- Kopiert wird mit dem Kopierkern (Teildateien, Datum und Attribute werden übernommen).
 
 ## KI
 
@@ -628,6 +858,170 @@ Infobereich gleichzeitig etwas ändert.
 Ohne KI-Anbieter geht alles außer „Neu vorschlagen“: Belege ohne Vorschlag („noch kein Vorschlag“) benennt man mit F2 und Strg+O von
 Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
 
+### Belegdaten (Stufe A)
+
+Mit derselben Anfrage, die den Namen vorschlägt, liest die KI aus jedem Beleg **strukturierte Daten** ab: den **Belegtyp**
+(Rechnung, Immobilienrechnung, Gebührenbescheid, Versorgerabrechnung, Vertrag/Police/Beitrag; weitere Typen werden erkannt, tragen
+aber vorerst nur die gemeinsamen Felder), den **Adressaten** und die **Felder** (Belegdatum, Leistungszeitraum, Rechnungs-, Kunden-,
+Vertragsnummer, Aktenzeichen, Kostenstelle, Objekt, Kategorie, Netto/USt/Brutto, Währung, Fälligkeit, Zahlungsart; je Typ dazu z. B.
+Gebäude und Umlagefähigkeit, Raten und Widerspruchsfrist, Zählerstände, Verbrauch und Abschlag, Laufzeit und Kündigungstermin) – jedes
+Feld mit Sicherheit, Seite und Fundstelle. Gesendet wird dafür nichts zusätzlich.
+
+- **Die KI liest nur ab.** Rechnen und Vergleichen macht ai.TRI selbst: Brutto = Netto + USt, Fälligkeit nicht vor dem Belegdatum,
+  Zählerstand steigt, Verbrauch passt zur Differenz der Zählerstände. Geht etwas nicht auf oder ist der Adressat eine Firma, trägt der
+  Vorschlag die Marke **„Belegdaten prüfen“** und ist nie „sicher“ (wird also nie automatisch abgelegt). Unbrauchbare Felder fallen
+  weg, mit Hinweis; ein unbrauchbarer Teil „Belegdaten“ macht den Namensvorschlag nicht unbrauchbar.
+- **Mandant:** Jeder Datensatz trägt von Anfang an einen Mandanten, vorerst immer „privat“. Firmenbelege werden markiert, nie umgehängt.
+- **Anzeige:** In der Vorschlagsliste stehen die Belegdaten unter der Begründung („Belegdaten: Rechnung · Mandant privat · Brutto:
+  119,00 · …“, unsichere Werte mit „(?)“), darunter „Prüfen: …“ mit den Befunden.
+- **Speichern:** Mit dem Ablegen (Freigabe oder automatisch) kommen die Belegdaten in `Belegdaten.db` im Einstellungsort, zugeordnet
+  über die SHA-256 der abgelegten Datei (der Pfad wird nachgeführt). Ein erneutes Ablegen derselben Datei ersetzt den Datensatz.
+  Rückgängig nimmt den Datensatz nicht zurück; legt man den Beleg wieder ab, wird er ersetzt.
+- Bearbeiten der Belegdaten in der Liste folgt.
+
+### Aufgaben und Fristen (Stufe B)
+
+Aus den gespeicherten Belegdaten leiten **Regeln** (nicht die KI) Aufgaben ab – einfache Tickets mit Titel, Mandant, Zustand (offen,
+wartet, erledigt), Fälligkeit, Beleg, Herkunft (Regel oder von Hand) und einem Verlauf mit Notizen. Keine Zuweisung an Personen, keine
+Boards.
+
+| Regel | Wann | Fällig |
+|---|---|---|
+| Zahlung | Rechnung, Immobilien-, Gesundheits-, Versorgerrechnung (Nachzahlung &gt; 0), Gebührenbescheid ohne Raten – nicht bezahlt, keine Lastschrift/Karte/bar/verrechnet | Zahlungsziel; ohne Zahlungsziel nur bei ausdrücklicher Überweisung (ohne Datum) |
+| Rate | je Rate eines Gebührenbescheids | Ratendatum |
+| Widerspruch / Einspruch | Gebühren- bzw. Steuerbescheid | Frist laut Bescheid; sonst berechnet: Belegdatum + 4 Tage (Bekanntgabe) + 1 Monat, Wochenende → Montag, Feiertage nicht – immer **unsicher** |
+| Kündigung | Vertrag mit nächstem Kündigungstermin | Termin minus Kündigungsfrist („3 Monate“, „6 Wochen“, „30 Tage“); nicht lesbar: Termin, unsicher |
+| Sonderkündigung | Beitragserhöhung | Schreiben + 1 Monat, unsicher |
+| Vertragsende | Laufzeit bis | Laufzeitende |
+| Einreichen | Gesundheitsrechnung | ohne Datum |
+
+- **Nachrechenbar:** Jede Aufgabe trägt ihre **Grundlage** – Regel, Feld, Fundstelle (Seite und Textstelle) und „ohne Gewähr“.
+  Unsichere Fristen (unsicheres Feld, Belegdaten zu prüfen, berechnete Frist) sind als **(unsicher)** markiert, nie still übernommen.
+- **Kein Doppel:** Ein erneutes Ablegen desselben Belegs führt die Aufgabe nach (mit Vermerk im Verlauf), solange sie nicht erledigt
+  ist; erledigte bleiben erledigt. Trifft eine Regel nach geänderten Belegdaten nicht mehr zu, wird ihre Aufgabe mit Vermerk erledigt.
+- **Folgebeleg:** Ein Beleg desselben Absenders mit derselben Rechnungsnummer, der „bezahlt“ ausweist, erledigt die offene
+  Zahlungsaufgabe; eine Mahnung vermerkt sich im Verlauf.
+- **Aufgabenfenster:** Befehlspalette → **„Aufgaben öffnen“** (oder `ai.TRI.exe --tasks`, Menü des Infobereichs). Liste nach
+  Fälligkeit, Filter offen / fällig und überfällig / überfällig / erledigt / alle und je Mandant; rechts Grundlage, Beleg und Verlauf.
+  Erledigt, Wartet, Wieder öffnen, Notiz, neue Aufgabe von Hand, Fälligkeit setzen (Datum „TT.MM.JJJJ“, leer = ohne Datum), **F3**
+  öffnet den Beleg im Betrachter.
+- **Erinnerung:** Erinnert wird 7 Tage vor der Fälligkeit (Widerspruch/Einspruch 10, Verträge 30 Tage). Das Symbol im Infobereich zeigt
+  „Belege warten“, solange Aufgaben überfällig oder bald fällig sind; der Tooltip nennt sie, und eine Meldung kommt einmal je Änderung –
+  ein Klick darauf öffnet das Aufgabenfenster.
+- **iCal:** „iCal exportieren …“ schreibt die offenen Aufgaben mit Datum als `.ics` (ganztägig, mit Erinnerung). Der Kalender ist Zusatz,
+  nicht der Speicher – ein erneuter Export ersetzt die Termine.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `aufgabe`, `aufgabe_verlauf`). Eine Datei aus Stufe A wird beim ersten Öffnen angehoben;
+  dabei entstehen die Aufgaben der schon gespeicherten Belege.
+
+### Übersichten (Stufe C)
+
+Befehlspalette → **„Übersichten öffnen“**. Gerechnet wird bei jedem Öffnen (F5: neu) aus den gespeicherten Belegdaten – gepflegt, nicht
+einmalig erzeugt; die KI liest nur ab, gerechnet und verglichen wird lokal.
+
+| Übersicht | Inhalt |
+|---|---|
+| Rechnungen | Datum, Absender, Typ, Nummer, Kostenstelle, Objekt, Kategorie, Betrag, Stand (offen/bezahlt/unbekannt), Fällig; Summe |
+| Rechnungen je Jahr nach Absender / Kostenstelle / Objekt / Kategorie | Langzeitvergleich: eine Spalte je Jahr, Summe, sortiert nach Gesamtbetrag |
+| Fixkosten | wiederkehrende Kosten aus den Belegen (Kategorie „wiederkehrend“ oder gleicher Absender/Objekt/Zweck in mehreren Jahren) und aus der eingelesenen Fixkostenliste: wer, wofür, Objekt, Rhythmus, letzter Betrag, Summe je Jahr |
+| Zähler | Zählerliste und Zähler aus Versorgerabrechnungen, letzte Ablesung |
+| Ablesungen | je Zähler und Tag, aus Liste und Belegen; ein fallender Stand ist markiert |
+| Verbrauch / Arbeitspreis je Jahr | je Zähler; Verbrauch mehr als 30 % über oder unter dem Vorjahr ist markiert |
+
+- **Stand bezahlt:** „bezahlt“ im Beleg, Lastschrift/Karte/bar/verrechnet oder eine erledigte Zahlungsaufgabe; eine offene
+  Zahlungsaufgabe heißt „offen“, sonst „unbekannt“. Filter nach Mandant und Zahlungsstand.
+- **Beleg:** Jede Zeile mit Beleg öffnet ihn mit Doppelklick oder F3 (Langzeitvergleich: der jüngste Beleg der Gruppe).
+- **Export:** „CSV exportieren …“ – Semikolon, UTF-8 mit BOM, Zahlen wie angezeigt: öffnet sich in Excel direkt richtig.
+- **Excel-Listen einlesen:** „Zählerliste einlesen …“ und „Fixkostenliste einlesen …“ lesen `.xlsx` (erstes Arbeitsblatt) oder `.csv`
+  einmal ein; danach schreiben die Belege fort. Die Spalten werden an der Kopfzeile erkannt (eine der ersten zehn Zeilen):
+  Zählerliste mit **Zählernummer** (Pflicht), Objekt/Gebäude, Medium, Einheit, Versorger, Vertragskonto, Art, Notiz; Ablesungen als
+  Spalten mit Datum oder Jahr in der Überschrift oder als Spaltenpaar Ablesedatum + Zählerstand. Fixkostenliste mit **Wer/Empfänger**
+  (Pflicht), Wofür/Bezeichnung, Objekt, Kostenstelle, Betrag, Rhythmus/Zahlweise, Notiz. Erneutes Einlesen ersetzt gleiche Einträge;
+  übersprungene Zeilen nennt die Meldung. Ältere `.xls` vorher in Excel als `.xlsx` speichern.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `zaehler`, `ablesung`, `fixkosten`; Fassung 3).
+
+### Weitere Übersichten und Belegtypen (Stufe E)
+
+Die KI liest jetzt auch für die übrigen Belegtypen eigene Felder ab:
+
+| Belegtyp | Felder |
+|---|---|
+| Steuerbescheid | Steuerart, Steuerjahr, Steuernummer, festgesetzt, Nachzahlung (−: Erstattung), Vorauszahlung, Einspruch bis |
+| Fahrzeugbeleg | Kennzeichen, Kostenart, Kilometerstand, HU bis, Leasingende |
+| Darlehen, Kontoauszug | Stichtag, Rate, Zinsen, Tilgung, Restschuld |
+| Gesundheitsrechnung | Patient, Erstattung durch (PKV, GKV, Beihilfe), eingereicht, erstattet |
+| Bestellung, Mahnung | Bestellnummer, Mahnstufe, zu Rechnung, Mahngebühr |
+
+Neue Regeln: **HU** und **Leasingende** vormerken, **Mahnung klären** (Mahnstufe > 0), Einspruchsfrist aus dem Steuerbescheid; eine
+Gesundheitsrechnung, die als eingereicht oder erstattet ausgewiesen ist, bekommt keine Aufgabe „einreichen“.
+
+Neue Übersichten im Fenster „Übersichten“:
+
+| Übersicht | Inhalt |
+|---|---|
+| Offene Posten | nicht bezahlte Rechnungen mit Fälligkeit, Mahnungen (über Rechnungsnummer verkettet) und höchster Mahnstufe; überfällige markiert |
+| Nebenkosten (BetrKV) je Jahr | umlagefähige Kosten je Gebäude, Einheit und Kostenart; Jahr = Ende des Leistungszeitraums |
+| Verträge und Versicherungen | je Vertrag Beitrag, Zahlweise, Laufzeit, Kündigungstermin und -frist, Beitrag je Jahr; Erhöhung markiert |
+| Steuerbescheide | je Bescheid Jahr, Art, festgesetzt, Nachzahlung/Erstattung, Vorauszahlung, Einspruch bis |
+| Lohnanteile § 35a je Jahr | Lohnanteile aus Handwerker- und Dienstleistungsrechnungen je Absender und Objekt |
+| Fahrzeugkosten je Jahr | je Kennzeichen und Kostenart; letzter Kilometerstand, HU und Leasingende als Hinweis |
+| Darlehen | Tilgungsverlauf je Darlehen: Rate, Zinsen, Tilgung, Restschuld; Summen |
+| Gesundheit | Rechnungen mit Stand offen/eingereicht/erstattet, Eigenanteil; Summen je Jahr |
+
+### Kontoumsätze abgleichen (Stufe F)
+
+Befehl **„Kontoumsätze abgleichen“** (Befehlspalette, Kategorie Aufgaben). ai.TRI liest die Umsätze, die das Online-Banking als CSV
+exportiert, und gleicht die Abgänge mit den Rechnungen in den Belegdaten ab. **Kein Bankzugang, keine Buchung:** nur lesen, erinnern,
+zeigen, exportieren.
+
+- **Einlesen:** „Umsätze einlesen …“, eine oder mehrere Dateien (.csv, auch .xlsx). Die Spalten werden an ihren Namen erkannt –
+  Commerzbank (`Buchungstag; Wertstellung; Umsatzart; Buchungstext; Betrag; Währung; IBAN Kontoinhaber`), Sparkasse (CAMT-CSV mit
+  Soll/Haben oder Betrag), DKB, ING u. ä.; Vorspannzeilen vor der Kopfzeile werden übersprungen. Gläubiger-ID und Mandatsreferenz kommen
+  aus eigenen Spalten oder aus dem Verwendungszweck. Ein Umsatz, der schon eingelesen ist, wird erkannt (dieselbe Datei zweimal oder
+  überlappende Zeiträume schaden nicht).
+- **Abgleich:** ein Abgang passt zu einem Beleg mit Betrag (brutto; bei Abrechnung und Steuerbescheid die Nachzahlung), wenn das Datum
+  zwischen Belegdatum − 7 Tagen und Fälligkeit (sonst Belegdatum + 30) + 60 Tagen liegt und
+  - **sicher:** Betrag gleich und Rechnungs-, Kunden-, Vertragsnummer, Aktenzeichen oder Mandatsreferenz im Verwendungszweck – oder
+    gleiche Gläubiger-ID (Lastschrift);
+  - **wahrscheinlich:** Betrag gleich und der Absender steht bei der Gegenseite;
+  - **unsicher:** Nummer und Name passen, der Betrag nicht (Teilzahlung, Skonto).
+- Nur **sichere und eindeutige** Treffer (ein Umsatz – ein Beleg) ordnet ai.TRI selbst zu; alles andere steht unter **„Vorschläge
+  prüfen“** zum Bestätigen oder Ablehnen. Eine bestätigte Zuordnung erledigt die Zahlungsaufgabe des Belegs (mit Vermerk im Verlauf) und
+  die Rechnung gilt in den Übersichten als bezahlt. Ablehnen öffnet die Aufgabe wieder; ein abgelehntes Paar wird nie wieder vorgeschlagen.
+- **Ansichten:** Vorschläge prüfen, zugeordnete Zahlungen, Abgänge ohne Beleg (fehlt ein Beleg im Archiv?), Rechnungen ohne Zahlung,
+  alle Umsätze – jede als CSV.
+- Neue Belegfelder für alle Typen: **Gläubiger-ID** und **Mandatsreferenz** (aus Lastschriftankündigungen), damit Lastschriften sicher
+  zugeordnet werden. Belegdaten.db Fassung 5 (Tabellen `umsatz`, `zuordnung`).
+
+Nicht enthalten: Abruf per FinTS/HBCI (kommt nach V1; Zugangsdaten bleiben bei dir), Kontoauszug-PDFs aus dem Archiv als Umsatzquelle,
+eingehende Zahlungen (Erstattungen) gegen Belege.
+
+### Bestandsauswertung (Stufe D)
+
+Befehlspalette → **„Bestand auswerten“**. Wertet die schon abgelegten PDFs unter der Archivwurzel eines Belegeingang-Jobs nachträglich mit
+der KI aus – Absender und Belegdaten wie im Belegeingang (Stufe A), aber ohne Namen und Ordner. Route (Anbieter, Modell) und Absenderliste
+kommen aus dem gewählten Job.
+
+1. **Archiv durchsuchen:** findet alle PDFs unter der Archivwurzel (ohne ausgeschlossene Teilbäume, versteckte und Systemordner), bildet
+   je Datei die Prüfsumme und liest den Text der ersten Seiten **lokal** – nichts wird gesendet. Gleicher Inhalt an mehreren Orten ist
+   eine **Dublette** (ein Dokument mit weiteren Pfaden). Schon in den Belegdaten erfasste Dokumente und PDFs ohne Textebene (Scans) werden
+   markiert. Erneutes Suchen nimmt nur Neues dazu, Ergebnisse bleiben.
+2. **Kostenschätzung** (immer sichtbar): Zahl der zu sendenden Dokumente, geschätzte Tokens (Text ÷ 3 Zeichen je Token plus feste
+   Anweisung, 800 Token Antwort je Dokument), Preis des Modells aus den KI-Einstellungen, Verbrauch des Monats, Monatslimit und wie viele
+   Dokumente noch hineinpassen. Eine Schätzung – die tatsächlichen Kosten bucht der Verbrauchszähler wie immer.
+3. **Zustimmung erteilen …:** eigene Zustimmung für das Senden der Archivtexte (Text der ersten Seiten, Dateiname, Absenderliste; keine
+   Ordnerpfade), unabhängig von der des Belegeingangs. Seitenbilder von Scans nur, wenn der Job „Seitenbilder senden“ hat.
+4. **Auswerten starten:** in Häppchen – „Dokumente je Lauf“ (Vorgabe 50) und optional ein **Budget in USD** je Lauf. **Anhalten** wirkt
+   zwischen zwei Dokumenten; jedes Ergebnis ist sofort gespeichert, der nächste Lauf macht beim nächsten offenen Dokument weiter. Ein
+   gesperrter Versand (Zustimmung, Monatslimit) oder ein Netz-/Anmeldefehler beendet den Lauf, der Rest bleibt offen.
+5. **Prüfliste:** Die Ergebnisse landen **nicht** direkt in den Belegdaten. Je Vorschlag: **Übernehmen**, **Verwerfen** oder (bei Fehlern)
+   **Erneut versuchen**; **Alle sicheren übernehmen** übernimmt gesammelt, was sicher ist (Prüfung ohne Befund, alle Felder mit hoher
+   Sicherheit, Absender und bestimmter Belegtyp). Erst die Übernahme schreibt in `Belegdaten.db` (Herkunft „bestand“): Aufgaben und
+   Fristen, Übersichten und **Zählerstände aus Versorgerabrechnungen** ergeben sich daraus wie bei neuen Belegen.
+- **Dubletten:** Bei der Übernahme werden alle Pfade eines Inhalts als Orte des einen Belegs gespeichert (Mehrfachzuordnung) – keine Datei
+  wird verschoben oder gelöscht. „Dubletten als CSV …“ listet sie zum Aufräumen von Hand.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `bestand`, `beleg_ort`; Fassung 4). Batch-Anfragen des Anbieters (billiger, aber
+  verzögert) sind noch nicht eingebaut.
+
 ### Infobereich und Autostart
 
 - Läufe **nach Zeitplan** macht **ai.TRI im Infobereich**: `ai.TRI.exe --tray` startet ohne Hauptfenster mit einem Symbol im Infobereich
@@ -687,7 +1081,7 @@ Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
   $p.ExitCode
   ```
 
-- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang).
+- Außerdem: `ai.TRI.exe --tray` (Infobereich, siehe oben) und `ai.TRI.exe --inbox ["<Name>"]` (ai.TRI mit geöffnetem Belegeingang) und `ai.TRI.exe --tasks` (mit geöffnetem Aufgabenfenster).
 
 ### Datenschutz und Kosten
 
@@ -731,7 +1125,8 @@ ai.TRI öffnet die Datei selbst und gibt dem Hilfsprozess nur ihren Inhalt bzw. 
   aber z. B. auch `AppData\LocalLow` oder die Arbeitsordner anderer, gleichzeitig laufender Hilfsprozesse. Dateien in den gewöhnlichen
   Ordnern des Benutzers kann er weder anlegen noch ändern;
 - in einem Job-Objekt: Er kann **kein weiteres Programm** starten und die **Zwischenablage** weder lesen noch etwas hineinlegen; er hat
-  eine **Speicher- und Zeitgrenze** und läuft mit niedrigerer Priorität;
+  eine **Speicher- und Zeitgrenze** (der Leseprozess der Suche: 768 MB und 60 s je Datei) und läuft mit niedrigerer Priorität – nur die
+  Suche ohne Index liest mit normaler, damit sie nicht hinter dem Indexaufbau wartet (siehe *Suche → Index*);
 - mit einer **kleinen, festen Umgebung** (Systemordner, TEMP/TMP im Arbeitsordner, was .NET zum Starten braucht) – Umgebungsvariablen von
   ai.TRI, in denen z. B. Schlüssel stehen könnten, sieht er nicht.
 
@@ -757,6 +1152,9 @@ reserviert.
 Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 
 - Stand 4.1: Zusammenfassen Cmd+Alt+U, Ordner aufräumen Cmd+Alt+O, Fehler erklären Cmd+Alt+E.
+- Stand 4: Suchen Cmd+F, flache Ansicht Cmd+B, Ordner vergleichen Cmd+Umschalt+K, Gehe zu Ordner des Eintrags Umschalt+Eingabe oder
+  Cmd+Umschalt+↑, nach Erstellungsdatum bzw. nach Ordner sortieren Strg+Alt+Cmd+4 bzw. Strg+Alt+Cmd+3; in der Vergleichsansicht Cmd statt
+  Strg.
 - Stand 2.1: Pfad kopieren Cmd+Alt+C, Rechtsklickmenü Strg+Cmd+M.
 - Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y, Bearbeiten Cmd+E.
 - Stand 2: Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
@@ -775,6 +1173,7 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Im linken / rechten Panel öffnen | Strg+← / Strg+→ |
 | Pfad eingeben | Strg+L |
 | Pfad kopieren | Strg+Umschalt+C |
+| Gehe zu Ordner des Eintrags (Listen-Tabs) | Umschalt+Eingabe |
 | Zuletzt besuchte Ordner | – |
 | Rechtsklickmenü | Umschalt+F10, Kontextmenütaste |
 | Besuchsverlauf löschen | – |
@@ -784,6 +1183,8 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Nächster / voriger Tab | Strg+Tab / Strg+Umschalt+Tab |
 | Versteckte Dateien ein/aus | Strg+H |
 | Nach Name / Endung / Datum / Größe sortieren (nochmals: umgekehrt) | Strg+F3 / Strg+F4 / Strg+F5 / Strg+F6 |
+| Nach Erstellungsdatum / nach Ordner (Listen-Tabs) sortieren | Strg+F7 / Strg+F8 |
+| Flache Ansicht ein/aus | Strg+B |
 | Spalten wählen | – |
 | Markieren | Einfg, Leertaste |
 | Nach Muster markieren / Markierung aufheben | Num + / Num - |
@@ -809,6 +1210,10 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Ordner aufräumen (KI) | Strg+Umschalt+O |
 | Letzten Fehler erklären (KI) | Strg+Umschalt+E |
 | Mit Standardprogramm öffnen | – (Eingabe auf einer Datei tut dasselbe) |
+| Suchen | Alt+F7 |
+| Nicht durchsuchte Dateien / Text erkennen / Erneut erkennen | – |
+| Suchorte verwalten / Index jetzt aktualisieren / Index anhalten oder fortsetzen | – |
+| Ordner vergleichen | Umschalt+F2 |
 | Belegeingang öffnen | – |
 | Belegeingang: jetzt abarbeiten | – |
 | Belegeingang: neuer Job … / Job bearbeiten … | – |
@@ -824,6 +1229,11 @@ Im **Betrachter**: 1 / 2 / 3 Text / Hex / Bild, W Umbruch, F7 Suchen, Umschalt+F
 + / − / 0 Zoom, Esc schließen. Im **Mehrfach-Umbenennen**: Alt+Buchstabe fügt einen Baustein ein, F2 ändert eine Zeile, Leertaste wählt
 eine Zeile ab (bei „Aus dem Inhalt“), Alt+B Beschreiben (KI), Alt+L Regel ableiten (KI), Alt+K Aus dem Inhalt (KI), Alt+H Vorschläge
 holen, Alt+S Absenderliste.
+Im **Suchdialog**: Eingabe sucht, ↓ im Textfeld zuletzt benutzte Suchen, Esc abbrechen; im Suchergebnis Esc bricht ab, F3 zeigt den
+Treffer im Betrachter. In der **Vergleichsansicht**: Alt+0 nur Unterschiede, Alt+1 … Alt+9 Zustände, Tab Seite, F3 Ansehen, → / ← /
+Eingabe auf- und zuklappen, Leertaste / Umschalt+Leertaste Aktion, Strg+T Vorlage, Strg+Eingabe Angleichen (Vorschau), Strg+C kopieren,
+Strg+S als CSV, Strg+Z Rückgängig, Esc abbrechen bzw. schließen. In der **Vorschau des Angleichens**: Alt+A Angleichen, Alt+I „Ich habe
+verstanden“, Esc abbrechen. Im **Kopierdialog** aus einem Listen-Tab: Alt+B Ordnerstruktur beibehalten.
 
 ## Bauen
 
@@ -857,13 +1267,17 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   Repository); ist die richtige Fassung schon da, lädt es nichts.
 - `tools\test.ps1` – alle Tests; spiegelt den Quelltext dazu in einen lokalen Ordner (nie direkt vom Netzlaufwerk; Vorgabe
   `%LOCALAPPDATA%\Temp\aitri-build`, ein anderer über die Umgebungsvariable `AITRI_BUILD_DIR`). Die Texterkennungs-Tests benutzen
-  das echte Tesseract aus `tools\tesseract`. Die Tests schicken nie eine echte Anfrage an einen KI-Anbieter.
+  das echte Tesseract aus `tools\tesseract`. Die Tests schicken nie eine echte Anfrage an einen KI-Anbieter. Der Test, ob ein
+  Hilfsprozess die Zwischenablage weder lesen noch füllen kann, greift auf die echte Zwischenablage zu und läuft deshalb nur mit der
+  Umgebungsvariablen `AITRI_TEST_CLIPBOARD=1` (sonst übersprungen, siehe Prüfliste).
 - `tools\shots.ps1` – Bildschirmfotos über das kopflose Rendern (hell/dunkel, Deutsch/Englisch) nach `%TEMP%\aitri-shots`:
   das Hauptfenster mit Titelleiste und F-Tasten-Leiste, die Rechtsklickmenüs (Zeile, freie Fläche, Tab), das Infofenster,
   die Rückfrage beim endgültigen Löschen mit Namen, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte,
   Muster aus Sprache, Namen aus dem Inhalt), die Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem
-  Senden, die KI-Werkzeuge von Stand 4.1 (Zusammenfassen, Ordner aufräumen mit Start und Vorschau, Fehler erklären), der Rückgängig-Verlauf, das Belegeingang-Fenster, das Job-Fenster (oben, Benennung, KI), die Erlaubnis eines Jobs und die
-  Meldung am Infobereich. Spiegelt wie `tools\test.ps1` (auch `AITRI_BUILD_DIR`).
+  Senden, der Rückgängig-Verlauf, das Belegeingang-Fenster, das Job-Fenster (oben, Benennung, KI), die Erlaubnis eines Jobs und die
+  Meldung am Infobereich; aus Stand 4 der Suchdialog, das Suchergebnis mit Kopf- und Lückenzeile, die Lückenliste, die flache Ansicht,
+  die Vergleichsoptionen, die Vergleichsansicht, die Vorschau des Angleichens und die Einstellungsgruppe „Suche“; aus Stand 4.1
+  Zusammenfassen, Ordner aufräumen (Start und Vorschau) und Fehler erklären. Spiegelt wie `tools\test.ps1` (auch `AITRI_BUILD_DIR`).
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
 
@@ -878,10 +1292,18 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   (< 100 ms), das vollständige Lesen (< 2 s), Sortieren nach jedem Schlüssel und Filtern (je < 200 ms) und räumt wieder auf.
   Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen. (Bekannt: der Selbsttest legt neben `ai.TRI.exe` einen leeren
   Ordner `Einstellungen` an, falls es dort noch keinen gibt – harmlos, er darf gelöscht werden.)
+- `ai.TRI.exe --selftest search dir=<leerer Ordner> out=<Datei> [count=100000]` – legt dort links und rechts je 100.000 Dateien in
+  100 Ordnern an (rechts dieselben Namen mit gleicher Zeit), baut daraus in einem eigenen Ordner `_index` einen Suchindex mit 20.000
+  Dokumenten zu je drei Seiten Text (ohne Leseprozess) und misst sechs Werte mit festen Grenzen: `indexFirst` erste Treffer einer Suche
+  mit Index (< 300 ms), `indexAll` vollständiges Ergebnis (< 1 s; ein häufiges Wort und ein Wort mit 2 Zeichen, das langsamere zählt),
+  `flatLoad` flache Ansicht lesen (< 3 s), `flatSort` sortieren nach jedem Schlüssel (< 200 ms), `flatFilter` filtern (< 200 ms) und
+  `compare` Vergleich ohne Inhalt (< 10 s). Danach räumt er alles wieder weg; Einstellungen und Index des Nutzers bleiben unberührt.
+  Exit = Zahl der überschrittenen Grenzen. Einen lokalen Ordner nehmen (z. B. unter `%TEMP%`).
 
 Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar): Exit 100. Die Prüflisten für den Test von Hand:
 [docs/Pruefliste-Stand-1.md](docs/Pruefliste-Stand-1.md), [docs/Pruefliste-Stand-2.md](docs/Pruefliste-Stand-2.md),
-[docs/Pruefliste-Stand-2-1.md](docs/Pruefliste-Stand-2-1.md) und [docs/Pruefliste-Stand-3.md](docs/Pruefliste-Stand-3.md).
+[docs/Pruefliste-Stand-2-1.md](docs/Pruefliste-Stand-2-1.md), [docs/Pruefliste-Stand-3.md](docs/Pruefliste-Stand-3.md),
+[docs/Pruefliste-Stand-3-1.md](docs/Pruefliste-Stand-3-1.md) und [docs/Pruefliste-Stand-4.md](docs/Pruefliste-Stand-4.md).
 
 ## Lizenz
 

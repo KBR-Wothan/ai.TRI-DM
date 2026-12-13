@@ -68,9 +68,16 @@ namespace Aitri
             _move = move;
             _partTag = PartTag(job.Id);
             _ownParts = new HashSet<string>(fs.NameComparer);
+            _targets = new Dictionary<string, bool>(fs.NameComparer);
             // Option „nur neuere überschreiben“ beantwortet alle Konflikte im Voraus
             if (options.OnlyNewer) _forAll = new ConflictAnswer(ConflictChoice.OverwriteIfNewer, true);
         }
+
+        /// <summary>
+        /// Beantwortet alle künftigen Konflikte im Voraus (Angleichen: <see cref="ConflictChoice.Skip"/> – ein Ziel, das inzwischen entstanden
+        /// ist, wird nie ersetzt, sondern ohne Rückfrage übersprungen).
+        /// </summary>
+        internal void AnswerAllConflicts(ConflictAnswer answer) => _forAll = answer ?? throw new ArgumentNullException(nameof(answer));
 
         /// <summary>Kennung des Auftrags im Namen seiner Teildateien: die ersten 8 Hex-Ziffern von <see cref="Job.Id"/>.</summary>
         internal static string PartTag(Guid jobId) => jobId.ToString("N").Substring(0, 8);
@@ -97,26 +104,83 @@ namespace Aitri
 
         // ---------- ganzer Plan ----------
 
-        /// <summary>Nach <see cref="ExecuteAsync"/>: oberster Ordner, den das Anlegen des Zielordners neu angelegt hat; null = es gab ihn schon.</summary>
-        public string? CreatedTargetRoot { get; private set; }
+        readonly List<string> _createdRoots = new();
+        readonly Dictionary<string, bool> _targets;   // Zielordner (einheitlich geschrieben, verglichen nach NameComparer) → bereit
+
+        /// <summary>
+        /// Die obersten Ordner, die das Anlegen der Zielordner (<see cref="EnsureTargetAsync"/>, auch aus <see cref="ExecuteAsync"/>) neu
+        /// angelegt hat, in der Reihenfolge des Anlegens; keiner liegt in einem anderen. Leer: es gab alle schon. Ein Ordner, in den nur
+        /// hineinkopiert wurde, steht nie hier.
+        /// </summary>
+        public IReadOnlyList<string> CreatedRoots => _createdRoots;
+
+        /// <summary>
+        /// Legt einen Zielordner samt fehlender übergeordneter an – je Ordner einmal im Auftrag (danach gilt die erste Antwort); scheitert es,
+        /// die übliche Rückfrage. Was dabei neu entstanden ist, kommt zu <see cref="CreatedRoots"/> (nur der oberste) – auch, wenn danach ein
+        /// tieferer Ordner scheitert und übersprungen wird, und über „Wiederholen“ hinweg: sonst blieben bei der Rücknahme leere Ordner stehen
+        /// (M1). False: übersprungen, die Ursache steht in den Issues.
+        /// </summary>
+        internal async Task<bool> EnsureTargetAsync(string dir)
+        {
+            string key = FsPath.Normalize(dir);
+            if (_targets.TryGetValue(key, out bool ready)) return ready;
+            var created = new List<string>();
+            try
+            {
+                var (ok, _) = await _errors.TryAsync(dir, () =>
+                {
+                    EnsureTree(dir, created);
+                    return true;
+                }).ConfigureAwait(false);
+                _targets[key] = ok;
+                return ok;
+            }
+            finally
+            {
+                // auch nach „Abbrechen“ in der Rückfrage: was schon angelegt ist, gehört zur Aktion
+                foreach (string c in created) AddRoot(c);
+            }
+        }
+
+        /// <summary>Ein neu angelegter Ordner: Wurzel, außer er liegt in einer; Wurzeln, die in ihm liegen, gehen in ihm auf.</summary>
+        void AddRoot(string dir)
+        {
+            StringComparer cmp = _fs.NameComparer;
+            if (_createdRoots.Exists(r => FsPath.IsSameOrInside(r, dir, cmp))) return;
+            _createdRoots.RemoveAll(r => FsPath.IsSameOrInside(dir, r, cmp));
+            _createdRoots.Add(dir);
+        }
 
         /// <summary>
         /// Führt den Plan aus: Zielordner (samt fehlender übergeordneter) anlegen, Ordner vor ihrem Inhalt anlegen oder in vorhandene
         /// hineinkopieren, Dateien kopieren; zuletzt Zeiten/Attribute der selbst angelegten Ordner (von innen nach außen).
         /// <paramref name="onFileCopied"/> läuft nach jeder erfolgreich kopierten Datei (Verschieben löscht dort die Quelle).
-        /// Rückmeldung der Ziele: <see cref="PlanItem.TargetPath"/> und <see cref="PlanItem.Created"/>, <see cref="CreatedTargetRoot"/>.
+        /// <paramref name="targetFor"/>: Ziel je Quelle (<see cref="PlanItem.SourceIndex"/>, ein Unterordner von <paramref name="targetDir"/>,
+        /// <see cref="CopyRequest.TargetFor"/>) – jedes wird angelegt, wenn sein erster Eintrag dran ist; null = alles direkt in
+        /// <paramref name="targetDir"/>. Rückmeldung der Ziele: <see cref="PlanItem.TargetPath"/> und <see cref="PlanItem.Created"/>,
+        /// <see cref="CreatedRoots"/>.
         /// </summary>
-        public async Task ExecuteAsync(CopyPlan plan, string targetDir, Func<PlanItem, FileCopyResult, Task>? onFileCopied = null)
+        public async Task ExecuteAsync(CopyPlan plan, string targetDir, Func<PlanItem, FileCopyResult, Task>? onFileCopied = null,
+            Func<int, string>? targetFor = null)
         {
-            var (ok, _) = await _errors.TryAsync(targetDir, () => { CreatedTargetRoot ??= EnsureTree(targetDir); return true; }).ConfigureAwait(false);
+            bool ok = await EnsureTargetAsync(targetDir).ConfigureAwait(false);
             foreach (PlanItem it in plan.Items)
             {
                 _ctx.Token.ThrowIfCancellationRequested();
                 await _ctx.WaitIfPausedAsync().ConfigureAwait(false);
-                string? parent = !ok ? null : it.Parent < 0 ? targetDir : plan.Items[it.Parent].TargetPath;
-                if (parent == null || it.Unreadable)
+                string? parent;
+                if (!ok || it.Unreadable) parent = null;
+                else if (it.Parent >= 0) parent = plan.Items[it.Parent].TargetPath;
+                else if (targetFor == null) parent = targetDir;
+                else
                 {
-                    // Zielordner fehlt (übersprungen): Inhalt gilt als erledigt, die Ursache steht schon in den Issues
+                    // Ziel der Quelle (Ordnerstruktur): angelegt, wenn ihr erster Eintrag dran ist
+                    string dir = targetFor(it.SourceIndex);
+                    parent = await EnsureTargetAsync(dir).ConfigureAwait(false) ? dir : null;
+                }
+                if (parent == null)
+                {
+                    // Zielordner fehlt (übersprungen) bzw. Ordner nicht lesbar: Inhalt gilt als erledigt, die Ursache steht schon in den Issues
                     if (!it.Entry.IsDir) FileFinished(it.Entry.Size, 0);
                     continue;
                 }
@@ -139,19 +203,19 @@ namespace Aitri
 
         /// <summary>
         /// Legt einen Ordner samt fehlender übergeordneter an; ein vorhandener Ordner ist in Ordnung, eine Datei gleichen Namens nicht.
-        /// Liefert den obersten neu angelegten Ordner (null = es gab den Ordner schon).
+        /// Jeder neu angelegte Ordner kommt sofort (von außen nach innen) in <paramref name="created"/> – auch wenn danach ein tieferer
+        /// scheitert (die Ausnahme geht weiter).
         /// </summary>
-        internal string? EnsureTree(string dir)
+        internal void EnsureTree(string dir, List<string> created)
         {
             FileEntry? e = _fs.Stat(dir);
             if (e != null)
             {
-                if (e.IsDir) return null;
+                if (e.IsDir) return;
                 throw JobErrors.AlreadyExists(dir);
             }
-            string? parent = FsPath.Parent(dir);
-            string? top = parent != null ? EnsureTree(parent) : null;
-            return CreateOrMerge(dir) ? top ?? dir : top;
+            if (FsPath.Parent(dir) is { } parent) EnsureTree(parent, created);
+            if (CreateOrMerge(dir)) created.Add(dir);
         }
 
         /// <summary>True = neu angelegt, false = Ordner war schon da (hineinkopieren).</summary>
@@ -293,6 +357,25 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Ersetzt das vorhandene Ziel <paramref name="name"/> in <paramref name="targetDir"/> ohne Rückfrage – nur für Ziele, deren Ersetzen der
+        /// Nutzer schon bestätigt hat (Angleichen). Geschrieben wird wie immer in die Teildatei; erst wenn sie vollständig (und geprüft) ist,
+        /// ersetzt sie das Ziel – scheitert das Kopieren, bleibt das alte Ziel, wie es war. Mit <paramref name="beforeReplace"/> (z. B. das alte
+        /// Ziel in den Papierkorb) wird das erst dann gerufen; false = nichts ersetzen (Teildatei weg, übersprungen), true = das alte Ziel ist weg,
+        /// die Teildatei bekommt den Namen ohne zu überschreiben. Null = übersprungen (nach Fehler, steht in den Issues).
+        /// </summary>
+        internal async Task<FileCopyResult?> CopyReplacingAsync(string src, FileEntry srcEntry, string targetDir, string name,
+            Func<Task<bool>>? beforeReplace = null)
+        {
+            _ctx.Report(p => p.CurrentFile = src);
+            var (_, result) = await CopyWithRetryAsync(src, srcEntry, targetDir, FsPath.Combine(targetDir, name), overwrite: beforeReplace == null,
+                beforeReplace).ConfigureAwait(false);
+            return result;
+        }
+
+        /// <summary><see cref="CopyReplacingAsync"/>: der Aufrufer will das Ziel doch nicht ersetzen.</summary>
+        sealed class ReplaceRefusedException : Exception { }
+
         /// <summary>Freier Zielpfad (overwrite false) oder vom Nutzer zum Überschreiben freigegebener (true); null = überspringen.</summary>
         async Task<(string? Target, bool Overwrite)> ChooseTargetAsync(string src, FileEntry srcEntry, string targetDir, string name)
         {
@@ -315,16 +398,24 @@ namespace Aitri
             }
         }
 
-        async Task<(Outcome, FileCopyResult?)> CopyWithRetryAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite)
+        async Task<(Outcome, FileCopyResult?)> CopyWithRetryAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite,
+            Func<Task<bool>>? beforeReplace = null)
         {
             while (true)
             {
                 var a = new Attempt();
                 try
                 {
-                    long written = await CopyOnceAsync(src, srcEntry, targetDir, target, overwrite, a).ConfigureAwait(false);
+                    long written = await CopyOnceAsync(src, srcEntry, targetDir, target, overwrite, a, beforeReplace).ConfigureAwait(false);
                     FileFinished(srcEntry.Size, a.Reported);
-                    return (Outcome.Copied, new FileCopyResult(target, written, overwrite));
+                    return (Outcome.Copied, new FileCopyResult(target, written, overwrite || beforeReplace != null));
+                }
+                catch (ReplaceRefusedException)
+                {
+                    RemovePart(a);
+                    UndoProgress(a);
+                    FileFinished(srcEntry.Size, 0);
+                    return (Outcome.Skipped, null);
                 }
                 catch (Exception e) when (JobErrors.Classify(e, target) is { } fe)
                 {
@@ -345,7 +436,8 @@ namespace Aitri
             }
         }
 
-        async Task<long> CopyOnceAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite, Attempt a)
+        async Task<long> CopyOnceAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite, Attempt a,
+            Func<Task<bool>>? beforeReplace = null)
         {
             DateTime startedUtc = DateTime.UtcNow;
             byte[]? sourceHash = null;
@@ -372,21 +464,25 @@ namespace Aitri
                     _ctx.Report(p => p.BytesDone += n);
                 }
                 sourceHash = hash?.GetHashAndReset();
-                if (_move) FlushToDisk(output);
+                // vor dem Löschen der Quelle bzw. dem Weichen des alten Ziels (Papierkorb oder endgültiges Ersetzen, Final-Review I2) auf dem Datenträger
+                if (_move || overwrite || beforeReplace != null) FlushToDisk(output);
             }
             if (sourceHash != null)
             {
                 byte[] targetHash = await HashAsync(part).ConfigureAwait(false);
                 if (!sourceHash.AsSpan().SequenceEqual(targetHash)) throw new FsException(FsError.Other, target, L.T("Prüfsumme stimmt nicht"));
             }
+            // erst jetzt, mit der vollständigen neuen Fassung, darf das alte Ziel weichen (keine Lücke, wenn das Kopieren scheitert)
+            if (beforeReplace != null && !await beforeReplace().ConfigureAwait(false)) throw new ReplaceRefusedException();
             // vor dem Umbenennen, damit der endgültige Name nur vollständig erscheint (das Archiv-Bit setzt das Umbenennen ohnehin)
             _fs.SetMetadata(part,
                 _opt.KeepTimes ? srcEntry.ModifiedUtc : DateTime.UtcNow,
                 _opt.KeepTimes ? srcEntry.CreatedUtc : startedUtc,
                 _opt.KeepAttributes ? srcEntry.Attributes : FileAttributes.Archive);
             a.Renaming = true;
-            // beim Verschieben auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die Quelle gelöscht
-            _fs.Rename(part, target, overwrite, durable: _move);
+            // beim Verschieben und Ersetzen auch die Umbenennung bis auf den Datenträger (so weit das Dateisystem es zusichert): danach wird die
+            // Quelle gelöscht bzw. ist die alte Fassung weg
+            _fs.Rename(part, target, overwrite, durable: _move || overwrite || beforeReplace != null);
             a.PartCreated = false;
             _ownParts.Remove(part);
             return written;

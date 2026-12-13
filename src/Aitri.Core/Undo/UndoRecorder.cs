@@ -68,6 +68,9 @@ namespace Aitri
         /// <summary>Wie <see cref="Commit(Action{string}?)"/>; ein Scheitern wird nur protokolliert (Trace).</summary>
         public void Commit() => Commit(null);
 
+        /// <summary>Kennung der geschriebenen Aktion nach <see cref="Commit(Action{string}?)"/>; null, solange (oder wenn) nichts geschrieben ist.</summary>
+        public Guid? CommittedId { get; private set; }
+
         /// <summary>
         /// Schreibt die Aktion, wenn es Schritte gibt; nur der erste Aufruf wirkt. Vorher bekommt jeder Ordner-Schritt seinen Stempel neu, so
         /// wie der Ordner jetzt ist (lässt er sich nicht lesen, bleibt der beim Aufzeichnen genommene), und die Zusammenfassung seines Inhalts
@@ -99,6 +102,7 @@ namespace Aitri
             try
             {
                 _journal.Append(action);
+                CommittedId = action.Id;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

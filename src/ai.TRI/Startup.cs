@@ -63,6 +63,8 @@ namespace Aitri
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
             KiCommands.Register(commands);
+            SearchCommands.Register(commands);
+            CompareCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste
@@ -87,6 +89,9 @@ namespace Aitri
             services.Jobs = jobs;
             IPdfTools pdf = HeadlessRuntime.CreatePdf(b.Platform);
             services.Pdf = pdf;
+            // ob die Werkzeuge der Texterkennung da sind, im Hintergrund fragen (F15: die Frage legt einen Ordner an); die Oberfläche liest den Zwischenspeicher
+            services.PdfStatus = new PdfToolsStatus(pdf);
+            _ = services.PdfStatus.RefreshAsync();
             services.Host = HeadlessRuntime.CreateHost(b, jobs, freshKiSettings: false, pdf);
             services.JobPipe = JobChannelClient.PipeName(place.Dir);
             // der Verbindungstest umgeht den Dienst (keine Zustimmung nötig, keine Daten des Nutzers) – gebucht wird er trotzdem
@@ -99,7 +104,60 @@ namespace Aitri
             Action<Action> post = a => ui.Post(a);
             Workspace ws = Restore(platform, session, left, right, home, settings.ShowHidden, post);
             CorrectMissingFolders(platform.Fs, ws, left, right, home, post);   // zuletzt: niemand wartet darauf
-            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest);
+            var indexNotices = new NoticeRelay();
+            SearchHost? search = StartSearch(place, platform, services, indexNotices);
+            CreateSearch(store, platform, services, post);
+            return new AppRuntime(ws, commands, services, store, platform, session, hasSession, notices, prompt, kiTest)
+            {
+                Search = search,
+                IndexNotices = indexNotices,
+            };
+        }
+
+        /// <summary>
+        /// Leseprozesse für Dokumenttext (höchstens zwei für Indexer und Suche ohne Index zusammen, F40: je ai.TRI-Prozess; der Einzelleser für KI
+        /// und Belegeingang zählt nicht mit) und der Suchindex des Hauptfensters (Konzept 5.2). <see cref="SearchHost.Start(Func{IndexPlace}, IPlatform, ReaderPool, IClock, Func{SearchSettings}, Action{string})"/>
+        /// kehrt sofort zurück – Ort, Sperre und Öffnen laufen im Hintergrund (F10). Ohne Speichern (Selbsttest, schreibgeschützter
+        /// Einstellungsort) gibt es keinen Index; der Infobereich-Prozess (<c>--tray</c>) kommt hier nie vorbei. Die Einstellungen der Suche
+        /// werden je Durchgang frisch geholt (das Einstellungsfenster ersetzt sie, F9).
+        /// </summary>
+        static SearchHost? StartSearch(SettingsPlace place, IPlatform platform, AppServices services, NoticeRelay notices)
+        {
+            string program = IsolatedDocumentReader.ProgramIn(AppContext.BaseDirectory);
+            services.Readers = new ReaderPool(low => new DocReaderSession(platform.Processes, platform.Fs, program) { LowPriority = low });
+            if (!place.CanSave) return null;
+            string settingsDir = place.Dir;
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(local)) local = settingsDir;
+            SearchHost search = SearchHost.Start(() => IndexPlace.Resolve(settingsDir, platform.Fs, local), platform, services.Readers, SystemClock.Instance,
+                () => services.Settings.Search ?? new SearchSettings(), notices.Post);
+            services.IndexControl = search;
+            return search;
+        }
+
+        /// <summary>
+        /// Die Suche des Hauptfensters (Konzept 5.3): Index (je Lauf frisch, F1), Leseprozesse, Everything der Plattform (F18; ob es läuft, fragt
+        /// erst der Suchlauf – nie der UI-Thread) und die Einstellungen der Suche; dazu die zuletzt benutzten Suchen. searches.json wird im
+        /// Hintergrund gelesen und auf dem UI-Thread übernommen (<see cref="RecentSearches.Load"/>); ohne Speichern bleibt die Liste leer.
+        /// </summary>
+        static void CreateSearch(SettingsStore store, IPlatform platform, AppServices services, Action<Action> post)
+        {
+            services.Search = new SearchEngine(platform.Fs, () => services.Index, services.Readers, platform.Everything,
+                () => services.Settings.Search ?? new SearchSettings(), SystemClock.Instance,
+                ocr: () => services.IndexControl?.Place is { } place ? new OcrStore(place.OcrDir) : null);
+            var searches = new RecentSearches();
+            services.Searches = searches;
+            _ = Task.Run(() =>
+            {
+                List<SearchQuery> items;
+                try { items = store.Load<RecentSearchesFile>(SettingsStore.SearchesFile).Items ?? []; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning(@"Startup: searches.json: " + ex.Message);
+                    items = [];
+                }
+                post(() => searches.Load(items));
+            });
         }
 
         /// <summary>
@@ -179,7 +237,7 @@ namespace Aitri
             {
                 DirectoryView v = side.Tabs[i].View;
                 TabState st = states[i];
-                if (Enum.IsDefined(st.Sort))
+                if (Enum.IsDefined(st.Sort) && st.Sort != SortKey.Folder)   // nach Ordner sortieren nur Listen (die nicht gespeichert werden)
                 {
                     if (v.Sort != st.Sort) v.SetSort(st.Sort);
                     if (v.Descending != st.Descending) v.SetSort(st.Sort);   // gleicher Schlüssel kehrt die Richtung um
@@ -274,6 +332,7 @@ namespace Aitri
             s.Language ??= d.Language;
             s.FontFamily ??= d.FontFamily;
             s.Columns ??= d.Columns;
+            s.ListColumns ??= d.ListColumns;
             s.Copy ??= d.Copy;
             s.Tools ??= d.Tools;
             s.Tools.Repair();

@@ -14,12 +14,19 @@ namespace Aitri
     /// vorhanden. <see cref="Sender"/>: Kurzform (aus der Liste oder neu vorgeschlagen), <see cref="NewSenderLong"/>: Langform eines neuen
     /// Absenders. <see cref="Date"/>: „yyyy-MM-dd“ bei <see cref="DatePrecision"/> „full“, „yyyy“ bei „year“, null bei „unknown“.
     /// <see cref="Certainty"/>: Sicherheit je Feld, Schlüssel wie in der Antwort (absender, betreff, datum, person, objekt, nummer; mit Ordner
-    /// auch ordner). <see cref="Reason"/>: Begründung der KI, bereinigt. <see cref="Folder"/>: nur mit Ordner (Belegeingang), relativer Pfad.
+    /// auch ordner). <see cref="Reason"/>: Begründung der KI, bereinigt. <see cref="Folder"/>: nur mit Ordner (Belegeingang), relativer Pfad;
+    /// ebenso <see cref="Data"/> und <see cref="DataProblem"/>.
     /// </summary>
     public sealed record NamingFields(string? Sender, string? NewSenderLong, string? Subject, string? Date, string DatePrecision,
         string? Person, string? Object, string? Number, IReadOnlyDictionary<string, Certainty> Certainty, string Reason)
     {
         public string? Folder { get; init; }
+
+        /// <summary>Nur im Belegeingang: die Belegdaten der Antwort (Stufe A), ungeprüft auf Plausibilität; null = keine oder unbrauchbar.</summary>
+        public DocData? Data { get; init; }
+
+        /// <summary>Warum die Belegdaten unbrauchbar waren (übersetzt), sonst null.</summary>
+        public string? DataProblem { get; init; }
     }
 
     /// <summary>

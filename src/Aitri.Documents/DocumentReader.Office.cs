@@ -264,6 +264,17 @@ namespace Aitri
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Ein kennwortgeschütztes Office-Dokument (docx u. a.) ist kein Zip, sondern ein OLE-Verbunddokument (Kennung D0 CF 11 E0 A1 B1 1A
+        /// E1) mit dem verschlüsselten Paket im Datenstrom „EncryptedPackage“ (MS-OFFCRYPTO); der Name steht als UTF-16 im Verzeichnis.
+        /// </summary>
+        static bool IsEncryptedPackage(byte[] data)
+            => data.AsSpan().StartsWith(OleSignature) && data.AsSpan().IndexOf(EncryptedPackageName) >= 0;
+
+        static ReadOnlySpan<byte> OleSignature => [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+        static readonly byte[] EncryptedPackageName = Encoding.Unicode.GetBytes(@"EncryptedPackage");
+
         /// <summary>Hängt die Zeile an (leere nicht) und leert sie.</summary>
         static void AppendLine(StringBuilder sb, StringBuilder line)
         {

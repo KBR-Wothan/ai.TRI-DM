@@ -29,8 +29,11 @@
                      Foreground="{DynamicResource AitriForeground}" />
         </DockPanel>
       </Border>
+      <!-- Suchergebnis: Kopfzeile über dem Spaltenkopf, Lückenzeile unter der Liste (nur mit Lücken) -->
+      <views:SearchBars x:Name="SearchHead" DockPanel.Dock="Top" />
       <ctl:ColumnHeader x:Name="Header" DockPanel.Dock="Top" />
       <views:PanelStatus x:Name="Status" DockPanel.Dock="Bottom" />
+      <views:SearchBars x:Name="SearchFoot" IsGapLine="True" DockPanel.Dock="Bottom" />
       <!-- die Liste, bei eingeschalteter Schnellansicht (Strg+Q) an ihrer Stelle die Schnellansicht -->
       <Grid>
         <ctl:FileListControl x:Name="List" />

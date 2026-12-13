@@ -43,6 +43,9 @@ namespace Aitri
 
         enum Kind { Pdf, Word, Excel, PowerPoint, Text, Image }
 
+        /// <summary>Die Datei ist größer als <see cref="MaxFileBytes"/> (für den Index: <see cref="TextState.TooLarge"/>).</summary>
+        internal sealed class FileTooLargeException(string path, string message) : FsException(FsError.Other, path, message);
+
         /// <summary>
         /// Liest den Inhalt <paramref name="content"/> einer Datei namens <paramref name="name"/>: der Typ ergibt sich aus der Endung, in
         /// Fehlern (<see cref="FsException"/>) steht <paramref name="name"/> als Pfad. Bei Text genügt der Anfang (siehe
@@ -62,6 +65,76 @@ namespace Aitri
         }
 
         /// <summary>
+        /// Text für den Index aus dem Inhalt <paramref name="content"/> einer Datei namens <paramref name="name"/> (Typ aus der Endung, nur
+        /// <see cref="ContentTypes.IsIndexed"/>): PDF je Seite (<see cref="IndexText.Paged"/>), docx und Textdateien als eine „Seite“, höchstens
+        /// <see cref="IndexLimits.MaxPages"/> Seiten und <see cref="IndexLimits.MaxChars"/> Zeichen (mehr: gekürzt), Text in Normalform C ohne
+        /// weiche Trennstriche. Fehler kommen nie als Ausnahme, sondern als Zustand mit Grund (die Meldungen wie beim Lesen für die KI); nur ein
+        /// Abbruch über <paramref name="ct"/> wirft.
+        /// </summary>
+        public Task<IndexText> ReadIndexTextAsync(Stream content, string name, CancellationToken ct)
+            => ReadIndexTextAsync(content, name, IndexLimits.MaxPages, IndexLimits.MaxChars, ct);
+
+        /// <summary>Wie <see cref="ReadIndexTextAsync(Stream, string, CancellationToken)"/> mit eigenen Grenzen (Leseprozess, Tests).</summary>
+        internal async Task<IndexText> ReadIndexTextAsync(Stream content, string name, int maxPages, int maxChars, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(content);
+            ArgumentOutOfRangeException.ThrowIfLessThan(maxPages, 1);
+            ArgumentOutOfRangeException.ThrowIfNegative(maxChars);
+            if (!ContentTypes.IsIndexed(name)) return NotIndexed(name);
+            Kind kind = KindOf(name);
+            ct.ThrowIfCancellationRequested();
+            return await Task.Run(() => ReadIndexText(content, name, kind, maxPages, maxChars, ct), ct).WaitAsync(ct).ConfigureAwait(false);
+        }
+
+        IndexText ReadIndexText(Stream content, string path, Kind kind, int maxPages, int maxChars, CancellationToken ct)
+        {
+            try
+            {
+                long limit = ReadLimit(path, maxChars, out bool cut);
+                byte[] data = Load(content, path, limit, cut, ct);
+                switch (kind)
+                {
+                    case Kind.Pdf: return PdfIndexText(data, maxPages, maxChars, ct);
+                    case Kind.Word:
+                        if (IsEncryptedPackage(data)) return Failed(TextState.Protected, L.T("Das Dokument ist kennwortgeschützt."));
+                        return OnePage(WordText(data, maxChars + 1, ct), maxChars);   // ein Zeichen mehr: so ist „gekürzt“ erkennbar
+                    default: return OnePage(Decode(data), maxChars);
+                }
+            }
+            catch (FileTooLargeException e)
+            {
+                return Failed(TextState.TooLarge, e.Message);
+            }
+            catch (Exception e) when (e is PdfDocumentEncryptedException or PdfPasswordProtectedException)
+            {
+                return Failed(TextState.Protected, L.T("Die PDF ist kennwortgeschützt."));
+            }
+            catch (Exception e) when (e is DocumentLimitException or OutOfMemoryException || IsPartTooLarge(e))
+            {
+                return Failed(TextState.TooLarge, L.T("Die Datei enthält zu große Datenmengen, um sie zu lesen."));
+            }
+            catch (FsException e)
+            {
+                return Failed(TextState.Unreadable, e.Message);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                return Failed(TextState.Unreadable, L.T("Die Datei ist beschädigt oder hat nicht das Format, das ihre Endung erwarten lässt."));
+            }
+        }
+
+        /// <summary>Eine „Seite“ ohne Nummer (docx, Textdatei): bereinigt, höchstens <paramref name="maxChars"/> Zeichen.</summary>
+        static IndexText OnePage(string raw, int maxChars)
+        {
+            string text = IndexClean(raw);
+            bool truncated = raw.Length > maxChars || text.Length > maxChars;
+            return new IndexText([Truncate(text, maxChars)], false, truncated, TextState.Indexed, null);
+        }
+
+        /// <summary>Text für den Index (F4): wie <see cref="IndexText.Clean"/> – die eine Stelle dafür.</summary>
+        internal static string IndexClean(string text) => IndexText.Clean(text);
+
+        /// <summary>
         /// So viel einer Datei braucht das Lesen höchstens: bei Text der Anfang (<paramref name="cut"/> = true, längere Dateien werden dort
         /// abgeschnitten), sonst die ganze Datei bis <see cref="MaxFileBytes"/> (größere sind ein Fehler). Unbekannter Typ:
         /// <see cref="FsException"/> (wie <see cref="WithoutReading"/>).
@@ -79,12 +152,15 @@ namespace Aitri
         internal static DocumentContent? WithoutReading(string path, bool images)
             => KindOf(path) == Kind.Image && !images ? new DocumentContent("", [], 1, true) : null;
 
+        /// <summary>„Dateityp wird nicht unterstützt“ für eine Datei, deren Text nicht in den Index kommt (<see cref="ContentTypes.IsIndexed"/>).</summary>
+        internal static IndexText NotIndexed(string path) => Failed(TextState.Unsupported, NotSupported(path));
+
+        /// <summary>Kein Text, nur der Zustand mit Grund.</summary>
+        internal static IndexText Failed(TextState state, string reason) => new([], false, false, state, reason);
+
+        /// <summary>Der Typ aus der Endung (<see cref="ContentTypes.Extension"/>, dieselbe Stelle wie für den Index).</summary>
         static Kind KindOf(string path)
-        {
-            string name = FsPath.Name(path);
-            int dot = name.LastIndexOf('.');
-            string ext = dot > 0 ? name[dot..].ToLowerInvariant() : "";
-            return ext switch
+            => ContentTypes.Extension(path) switch
             {
                 @".pdf" => Kind.Pdf,
                 @".docx" => Kind.Word,
@@ -92,9 +168,14 @@ namespace Aitri
                 @".pptx" => Kind.PowerPoint,
                 @".txt" or @".md" or @".csv" => Kind.Text,
                 @".png" or @".jpg" or @".jpeg" => Kind.Image,
-                _ => throw new FsException(FsError.Other, path,
-                    L.F("Dateityp „{0}“ wird zum Lesen des Inhalts nicht unterstützt.", ext.Length > 0 ? ext : name)),
+                _ => throw new FsException(FsError.Other, path, NotSupported(path)),
             };
+
+        /// <summary>„Dateityp „.xyz“ wird … nicht unterstützt“ (ohne Endung mit dem Namen).</summary>
+        static string NotSupported(string path)
+        {
+            string ext = ContentTypes.Extension(path);
+            return L.F("Dateityp „{0}“ wird zum Lesen des Inhalts nicht unterstützt.", ext.Length > 0 ? ext : FsPath.Name(path));
         }
 
         DocumentContent Read(Stream content, string path, Kind kind, int maxPages, int maxChars, bool images, CancellationToken ct)
@@ -191,10 +272,10 @@ namespace Aitri
         static byte[] Bytes(MemoryStream ms) => ms.Length == ms.Capacity ? ms.GetBuffer() : ms.ToArray();
 
         internal static FsException TooLarge(string path)
-            => new(FsError.Other, path, L.F("Datei zu groß zum Lesen (über {0})", Format.Size(MaxFileBytes, CultureInfo.CurrentCulture)));
+            => new FileTooLargeException(path, L.F("Datei zu groß zum Lesen (über {0})", Format.Size(MaxFileBytes, CultureInfo.CurrentCulture)));
 
         /// <summary>Kürzt auf höchstens <paramref name="max"/> Zeichen, ohne ein Ersatzpaar (z. B. Emoji) zu trennen.</summary>
-        static string Truncate(string text, int max)
+        internal static string Truncate(string text, int max)
         {
             if (text.Length <= max) return text;
             int n = max;

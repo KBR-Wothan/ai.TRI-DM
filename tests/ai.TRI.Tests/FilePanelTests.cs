@@ -752,6 +752,7 @@ namespace Aitri.Tests
             public bool IsDangerousType(string path) => throw new NotSupportedException();
             public IReadOnlyList<string> WhoLocks(string path) => throw new NotSupportedException();
             public IDirWatcher Watch(string dir) => throw new NotSupportedException();
+            public IDirWatcher WatchTree(string dir) => throw new NotSupportedException();
         }
     }
 }
