@@ -184,6 +184,8 @@ namespace Aitri.Core.Tests
             int _calls;
             public List<IndexRoot> Roots { get; } = [];
             public ConcurrentQueue<string> Literals { get; } = new();
+            /// <summary>Reihenfolge der Abfragen: „gaps“ (Lückenabfrage), „fts“ (Kandidaten über ein Wort), „alltext“ (alle Dateien mit Text).</summary>
+            public ConcurrentQueue<string> Calls { get; } = new();
             public int AllTextCalls;
             /// <summary>Nach so vielen Aufrufen von <see cref="PageTexts"/> wirft jeder Aufruf <see cref="ObjectDisposedException"/>.</summary>
             public int? DisposeAfterPageTexts { get; set; }
@@ -214,7 +216,7 @@ namespace Aitri.Core.Tests
             public ManualResetEventSlim Hold { get; } = new(false);
             public int BatchCalls, SingleCalls;
 
-            /// <summary>Wie oft die ganze AufzÃ¤hlung <see cref="FilesUnder"/> benutzt wurde (eine Inhaltssuche braucht sie nie, ein Namensuche immer).</summary>
+            /// <summary>Wie oft die ganze Aufzählung <see cref="FilesUnder"/> benutzt wurde (eine Inhaltssuche braucht sie nie, eine Namenssuche immer).</summary>
             public int FilesUnderCalls, ByIdsCalls;
 
             public IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct)
@@ -256,6 +258,7 @@ namespace Aitri.Core.Tests
                 Check();
                 if (literal.EnumerateRunes().Count() < 3) throw new ArgumentException("mindestens 3 Zeichen");
                 Literals.Enqueue(literal);
+                Calls.Enqueue("fts");
                 return _files.Where(f => f.File.State == TextState.Indexed && InScopes(f.File.Path, scopes)
                     && f.Pages!.Any(p => p.Contains(literal, StringComparison.OrdinalIgnoreCase))).Select(f => f.File.Id).ToHashSet();
             }
@@ -264,6 +267,7 @@ namespace Aitri.Core.Tests
             {
                 Check();
                 Interlocked.Increment(ref AllTextCalls);
+                Calls.Enqueue("alltext");
                 return _files.Where(f => f.File.State == TextState.Indexed && InScopes(f.File.Path, scopes)).Select(f => f.File.Id).ToHashSet();
             }
 
@@ -272,13 +276,14 @@ namespace Aitri.Core.Tests
             public IReadOnlyList<IndexedFile> FilesByIds(IReadOnlyList<long> ids, CancellationToken ct)
             {
                 Check();
-                if (Interlocked.Increment(ref ByIdsCalls) == HoldAt) Hold.Wait(ct);   // wie eine lange AufzÃ¤hlung: ab dem n-ten Block warten
+                if (Interlocked.Increment(ref ByIdsCalls) == HoldAt) Hold.Wait(ct);   // wie eine lange Aufzählung: ab dem n-ten Block warten
                 return _files.Where(f => ids.Contains(f.File.Id)).Select(f => f.File).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
             }
 
             public IEnumerable<IndexedFile> FilesWithoutText(string dir, CancellationToken ct)
             {
                 Check();
+                Calls.Enqueue("gaps");
                 return _files.Select(f => f.File).Where(f => FsPath.IsSameOrInside(dir, f.Path, StringComparer.OrdinalIgnoreCase)
                         && (f.State is not (TextState.Indexed or TextState.None) || (f.State == TextState.None && ContentTypes.IsUnsupportedDocument(f.Entry.Name))))
                     .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
@@ -1026,9 +1031,9 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
-        /// Leistung (Konzept 5.8, Task 15): eine Inhaltssuche zÃ¤hlt nicht die Dateien der Suchorte (Roots/RootOf mit ZÃ¤hlern) und zÃ¤hlt nicht
-        /// alle Dateien des Ortes auf (FilesUnder) â€“ sie geht von den Kandidaten aus (FTS5) und holt nur diese blockweise. Das gilt auch
-        /// fÃ¼r ein kurzes Wort (alle Dateien mit Text als Kandidaten). Nur eine Namenssuche braucht die AufzÃ¤hlung.
+        /// Leistung (Konzept 5.8, Task 15): eine Inhaltssuche zählt nicht die Dateien der Suchorte (Roots/RootOf mit Zählern) und zählt nicht
+        /// alle Dateien des Ortes auf (FilesUnder) – sie geht von den Kandidaten aus (FTS5) und holt nur diese blockweise. Das gilt auch
+        /// für ein kurzes Wort (alle Dateien mit Text als Kandidaten). Nur eine Namenssuche braucht die Aufzählung.
         /// </summary>
         [Fact]
         public async Task Engine_Index_ContentSearch_UsesCandidatesNotFullListing()
@@ -1048,9 +1053,44 @@ namespace Aitri.Core.Tests
             Assert.Equal(0, ix.FilesUnderCalls);
             Assert.Equal(40, hits.All.Count(h => h.Path.Contains("Dok", StringComparison.Ordinal)));
 
-            (hits, _) = await Run(Engine(ix), Q("", "Dok00*"));              // nur der Name: die AufzÃ¤hlung ist nÃ¶tig
+            (hits, _) = await Run(Engine(ix), Q("", "Dok00*"));              // nur der Name: die Aufzählung ist nötig
             Assert.True(ix.FilesUnderCalls > 0);
         }
+
+        /// <summary>
+        /// Prüfung Task 15 (Minor 5): die Lückenabfrage beginnt vor der Kandidatenabfrage – eine Datei, die dazwischen fertig gelesen wird, ist so
+        /// höchstens Lücke und Treffer, nie keins von beiden; die Lücke wird trotzdem gemeldet.
+        /// </summary>
+        [Fact]
+        public async Task Engine_Index_ContentSearch_GapScanStartsBeforeCandidates()
+        {
+            File(P("A"), F("Quittung.pdf"), Text(true, "die Quittung"));
+            File(P("A"), F("Scan_A.pdf"), NoText(TextState.NoTextLayer));
+            SyncFs();
+            MemIndex ix = Index();
+
+            (Hits hits, SearchGaps gaps) = await Run(Engine(ix), Q("Quittung"));
+            Assert.Single(hits.All);
+            Assert.True(gaps.Any(GapReason.NoTextLayer, p => p.EndsWith("Scan_A.pdf", StringComparison.Ordinal)));
+            Assert.Equal(new[] { "gaps", "fts" }, ix.Calls.Where(c => c is "gaps" or "fts").ToArray());
+        }
+
+        /// <summary>
+        /// Prüfung Task 15 (Minor 3): filtern die Merkmale die ersten Blöcke ganz heraus, wachsen die Blöcke trotzdem – nach dem ersten kleinen Block
+        /// kommen große, nicht hunderte kleine Abfragen.
+        /// </summary>
+        [Fact]
+        public async Task Engine_Index_ContentSearch_BlocksGrowEvenWhenFilteredEmpty()
+        {
+            for (int i = 0; i < 600; i++) File(P("Viele"), F("Dok" + i.ToString("D3") + ".pdf"), Text(true, "Musterstadt Nummer " + i));
+            SyncFs();
+            MemIndex ix = Index();
+
+            (Hits hits, _) = await Run(Engine(ix), Q("Musterstadt", "Dok59*"));
+            Assert.Equal(10, hits.All.Count);
+            Assert.InRange(ix.ByIdsCalls, 1, 5);    // 16 + 200 + 200 + 184, nicht 600 / 16
+        }
+
         /// <summary>
         /// M1: die ersten Treffer aus dem Index kommen, bevor die Aufzählung des Ortes fertig ist; der Text der Kandidaten wird blockweise gelesen,
         /// nicht Datei für Datei.

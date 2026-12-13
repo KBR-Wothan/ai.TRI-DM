@@ -80,6 +80,22 @@ PRAGMA user_version = 1;";
     /// </summary>
     const string GapIndexSql = @"CREATE INDEX IF NOT EXISTS files_gaps ON files(dir, name) WHERE state NOT IN ('Indexed', 'None')";
 
+    /// <summary>
+    /// Legt <see cref="GapIndexSql"/> nach, wenn er fehlt – nach bestem Vermögen: er beschleunigt die Lückenabfrage, nötig ist er nicht. Scheitert
+    /// es (Platte voll, Schreibschutz, belegt), öffnet der Schreiber trotzdem; die Lückenabfrage geht dann ohne ihn (langsamer).
+    /// </summary>
+    static void EnsureGapIndex(SqliteConnection w)
+    {
+        try
+        {
+            Exec(w, GapIndexSql);
+        }
+        catch (SqliteException e)
+        {
+            System.Diagnostics.Trace.TraceWarning(@"IndexStore: Index files_gaps nicht angelegt (Lückenabfrage ohne ihn langsamer): " + e.Message);
+        }
+    }
+
     /// <summary>Alle Tabellen weg (die Trigger gehen mit), für <see cref="Clear"/>.</summary>
     const string DropSql = @"DROP TABLE IF EXISTS pages_fts; DROP TABLE IF EXISTS pages; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS roots;";
 
@@ -155,7 +171,7 @@ PRAGMA user_version = 1;";
                 Health health = Inspect(w, fullCheck: false);
                 if (health == Health.Empty) CreateSchema(w, salvaged);
                 else if (moved != null || health != Health.Ok) throw new IOException(L.F("Der Suchindex in {0} ließ sich nicht neu anlegen.", place.Dir));
-                else Exec(w, GapIndexSql);
+                else EnsureGapIndex(w);
             }
             catch { w.Dispose(); throw; }
             return w;
