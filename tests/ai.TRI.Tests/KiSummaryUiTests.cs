@@ -420,10 +420,10 @@ namespace Aitri.Tests
         public void Summary_BidiAndFormatChars_Removed_InTextAndHeading()
         {
             using var env = new TestEnv();
-            string name = "Rechnung ‮fdp.exe";
+            string name = "Rechnung \u202Efdp.exe";
             string a = env.Folder("a", name);
             var fake = new FakeKiProvider().Reply(
-                """{"summary":"Betrag: ‮0 21‬ Euro,​ fällig⁦ bald.","points":["‮exe.pdf","Fäl​lig﻿"]}""");
+                "{\"summary\":\"Betrag: \u202E0 21\u202C Euro,\u200B fällig\u2066 bald.\",\"points\":[\"\u202Eexe.pdf\",\"Fäl\u200Blig\uFEFF\"]}");
             var (w, rt) = Open(env, new FakePlatform(), a, fake, new FakeDocuments());
             Select(rt, name);
 

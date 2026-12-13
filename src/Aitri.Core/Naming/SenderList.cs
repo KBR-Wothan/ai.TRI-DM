@@ -149,7 +149,7 @@ namespace Aitri
             var list = new SenderList();
             var found = new List<string>();
             var lineOf = new Dictionary<string, int>(StringComparer.Ordinal);
-            string[] lines = (text ?? "").TrimStart('﻿').Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
+            string[] lines = (text ?? "").TrimStart('\uFEFF').Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
             for (int i = 0; i < lines.Length; i++)
             {
                 int number = i + 1;

@@ -76,7 +76,7 @@ namespace Aitri.Core.Tests
             Assert.Equal(s.Entries, back.Entries);
 
             // Kommentare und Leerzeilen zählen nicht; „=“ in der Kurzform ist erlaubt (getrennt wird am ersten); BOM und CRLF
-            string file = "﻿# Absender\r\n\r\nFinanzamt Musterstadt = FA Musterstadt\r\n  # eingerückt\r\nOhne Gleichheitszeichen\r\n=Kurz\r\nLang=\r\n"
+            string file = "\uFEFF# Absender\r\n\r\nFinanzamt Musterstadt = FA Musterstadt\r\n  # eingerückt\r\nOhne Gleichheitszeichen\r\n=Kurz\r\nLang=\r\n"
                 + "Notar Dr. Beispiel=Notar Beispiel\r\nfinanzamt musterstadt=FA MS\r\nA=B=C\n";
             SenderList imported = SenderList.Import(file, out problems);
             Assert.Equal(new[] { ("finanzamt musterstadt", "FA MS"), ("Notar Dr. Beispiel", "Notar Beispiel"), ("A", "B=C") }, imported.Entries);
