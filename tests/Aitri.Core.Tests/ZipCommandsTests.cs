@@ -281,17 +281,18 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
-        /// Kopieren und Verschieben aus einem zip: Kopieren ist Entpacken (Task 4) – bis dahin nicht verfügbar, mit der Taste von „Entpacken“;
-        /// Verschieben änderte das zip.
+        /// Kopieren und Verschieben aus einem zip: Kopieren ist Entpacken (verfügbar, sobald das andere Panel einen Ordner zeigt), Verschieben
+        /// änderte das zip.
         /// </summary>
         [Fact]
-        public async Task CopyFromZipTab_UnavailableUntilUnpack()
+        public async Task CopyFromZipTab_IsUnpack_MoveUnavailable()
         {
             using Env e = await Setup();
             await e.OpenZip();
             e.Select("Notiz.txt");
-            Assert.False(e.R.CanExecute("file.copy", e.C));
-            Assert.Equal("Einträge aus einem zip werden entpackt – mit Alt+F9 entpacken.", e.WhyNot("file.copy"));
+            Assert.True(e.R.CanExecute("file.copy", e.C));
+            Assert.Null(e.WhyNot("file.copy"));
+            Assert.False(e.R.CanExecute("file.move", e.C));
             Assert.Equal("zip-Archive lassen sich nicht ändern – neu packen (Alt+F5).", e.WhyNot("file.move"));
             Assert.Equal("Dateien im zip lassen sich nur ansehen – zum Öffnen erst entpacken.", e.WhyNot("file.openDefault"));
         }

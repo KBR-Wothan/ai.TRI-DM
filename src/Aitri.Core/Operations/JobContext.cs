@@ -117,6 +117,9 @@ namespace Aitri
             public Task<bool> AskLowSpaceAsync(Job j, long missingBytes)
                 => AskAsync(() => inner.AskLowSpaceAsync(ctx._job, missingBytes), () => false);
 
+            public Task<bool> AskYesNoAsync(Job j, JobQuestion q)
+                => AskAsync(() => inner.AskYesNoAsync(ctx._job, q), () => false);
+
             async Task<T> AskAsync<T>(Func<Task<T>> ask, Func<T> onCancel)
             {
                 if (ctx.Token.IsCancellationRequested) return onCancel();

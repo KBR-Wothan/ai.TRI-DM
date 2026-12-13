@@ -46,6 +46,14 @@ namespace Aitri
         public async Task<CopyRequest?> AskCopyAsync(CopyRequest proposal)
             => await _window.ShowOverlayAsync(new CopyDialog(proposal, _rt.Platform.Fs, _rt.Services.Settings.ShowHidden)) as CopyRequest;
 
+        /// <summary>Alt+F5: Packdialog (<see cref="PackDialog"/>) mit dem Vorschlag; liefert die bestätigte Anfrage.</summary>
+        public async Task<PackRequest?> AskPackAsync(PackRequest proposal)
+            => await _window.ShowOverlayAsync(new PackDialog(proposal)) as PackRequest;
+
+        /// <summary>Alt+F9 bzw. F5 im zip: Entpackdialog (<see cref="UnpackDialog"/>) mit dem Vorschlag; liefert die bestätigte Anfrage.</summary>
+        public async Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal)
+            => await _window.ShowOverlayAsync(new UnpackDialog(proposal, _rt.Platform.Fs)) as UnpackRequest;
+
         /// <summary>
         /// F8 / Umschalt+F8: Rückfrage vor dem Löschen (Wortlaut und Standardknopf siehe <see cref="DeleteDialog"/>). „Nicht mehr fragen“
         /// (nur beim Papierkorb, nur mit Ja) schaltet <see cref="AppSettings.ConfirmRecycle"/> ab und speichert gleich (nicht auf dem UI-Thread).

@@ -31,6 +31,8 @@ namespace Aitri.Tests
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));
         public Task ShowContextMenuAsync() => Done(nameof(ShowContextMenuAsync));
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) => None<CopyRequest>(nameof(AskCopyAsync));
+        public Task<PackRequest?> AskPackAsync(PackRequest proposal) => None<PackRequest>(nameof(AskPackAsync));
+        public Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal) => None<UnpackRequest>(nameof(AskUnpackAsync));
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle) { Calls.Add(nameof(ConfirmDeleteAsync)); return Task.FromResult(false); }
         public Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate, string? hint = null) => None<string>(nameof(AskNameAsync));
         public Task ShowZipEntryInfoAsync(ZipNode node, string displayPath) => Done(nameof(ShowZipEntryInfoAsync));

@@ -2825,8 +2825,6 @@
 2876	{0} lässt sich nicht entpacken: {1}
 2877	zip-Archive lassen sich nicht ändern – neu packen ({0}).
 2878	zip-Archive lassen sich nicht ändern – neu packen.
-2879	Einträge aus einem zip werden entpackt – mit {0} entpacken.
-2880	Einträge aus einem zip werden entpackt – mit „Entpacken“.
 2881	Als Archiv öffnen
 2882	archiv zip öffnen entpacken inhalt
 2883	Als Archiv öffnen geht nur mit einer Datei.
@@ -2845,3 +2843,41 @@
 2896	{0} entpackt sich auf {1} – mehr als das Hundertfache; nicht entpackt.
 2897	{0} enthält mehr Daten als angegeben – nicht entpackt.
 2898	Im zip arbeitet die KI nicht – erst entpacken.
+2899	Eingabe: {0} · Esc: später antworten (der Auftrag wartet, siehe Auftragsanzeige)
+2900	Packen
+2901	„{0}“ packen nach:
+2902	{0} markierte Elemente packen nach:
+2903	Bitte einen Dateinamen für das Archiv angeben.
+2904	Entpacken
+2905	1 Eintrag entpacken nach:
+2906	{0} Einträge entpacken nach:
+2907	„{0}“ entpacken nach:
+2908	{0} Archive entpacken nach:
+2909	in _Unterordner „{0}“
+2910	in je einen _Unterordner mit dem Namen des Archivs
+2912	Entpacken nach {0}
+2913	Bitte einen vollständigen Zielordner angeben.
+2914	{0}: sehr großer Inhalt
+2915	Das Archiv entpackt sich auf {0} – mehr als das Hundertfache. Trotzdem entpacken?
+2916	Trotzdem _entpacken
+2917	_Nicht entpacken
+2918	„{0}“ nicht entpackt: {1}
+2919	Packen nach {0}
+2920	Bitte einen vollständigen Pfad für das Archiv angeben.
+2921	Liegt nicht im Ausgangsordner – nicht gepackt
+2922	Verknüpfung wird nicht gepackt
+2923	zip packen komprimieren archiv erstellen
+2924	zip entpacken extrahieren auspacken archiv
+2925	Einträge eines zip lassen sich nicht packen – erst entpacken.
+2926	Die Einträge liegen auf verschiedenen Laufwerken – so lassen sie sich nicht gemeinsam packen.
+2927	Nur zip-Dateien lassen sich entpacken – zip-Dateien markieren.
+2928	Nichts zu entpacken – erst Einträge markieren.
+2929	Komprimierung
+2930	_Normal
+2931	_Schnell
+2932	_Ohne Komprimierung
+2933	_Packen
+2934	Eingabe: packen (in die Warteschlange) · Alt+N/S/O: Komprimierung · Esc: abbrechen
+2935	_Direkt hinein
+2936	_Entpacken
+2937	Eingabe: entpacken (in die Warteschlange) · Alt+D/U: direkt hinein oder in einen Unterordner · Esc: abbrechen

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,8 +22,6 @@ namespace Aitri
 
         /// <summary>Größer als das zeigt die Schnellansicht einen Eintrag nicht.</summary>
         public const long MaxQuickView = 64L * 1024 * 1024;
-
-        static readonly Encoding Cp437 = CodePagesEncodingProvider.Instance.GetEncoding(437) ?? Encoding.Latin1;
 
         readonly object _gate = new();
         readonly string _root;
@@ -76,38 +73,6 @@ namespace Aitri
             return Task.Run(() => Extract(src, node, index, shown, ct), ct);
         }
 
-        /// <summary>Der Inhalt passt nicht zu den Angaben des Eintrags (mehr Daten oder falsche Prüfsumme).</summary>
-        static FsException MoreThanDeclared(ZipNode node, string shown)
-            => new(FsError.Other, shown, L.F("{0} enthält mehr Daten als angegeben – nicht entpackt.", node.Name));
-
-        /// <summary>CRC-32 (wie im zip), ohne zusätzliches Paket.</summary>
-        static class Crc32
-        {
-            public const uint Start = 0xFFFFFFFF;
-
-            static readonly uint[] Table = Make();
-
-            static uint[] Make()
-            {
-                var t = new uint[256];
-                for (uint i = 0; i < 256; i++)
-                {
-                    uint c = i;
-                    for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
-                    t[i] = c;
-                }
-                return t;
-            }
-
-            public static uint Append(uint crc, ReadOnlySpan<byte> data)
-            {
-                foreach (byte b in data) crc = Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
-                return crc;
-            }
-
-            public static uint End(uint crc) => crc ^ 0xFFFFFFFF;
-        }
-
         /// <summary>„{Name}: verschlüsselt – mit einem anderen Programm entpacken“.</summary>
         public static FsException EncryptedError(string name, string path)
             => new(FsError.Other, path, L.F("{0}: verschlüsselt – mit einem anderen Programm entpacken", name));
@@ -137,31 +102,21 @@ namespace Aitri
             bool done = false;
             try
             {
-                using (Stream s = src.Fs.OpenRead(src.ZipFile))
-                using (var zip = new ZipArchive(s, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: Cp437))
+                using (ZipArchive zip = ZipIo.OpenRead(src.Fs.OpenRead(src.ZipFile)))
                 {
                     if (index >= zip.Entries.Count) throw new InvalidDataException(L.T("Das Archiv ist beschädigt oder kein zip-Archiv"));
-                    ZipArchiveEntry entry = zip.Entries[index];
-                    using Stream input = entry.Open();
+                    // höchstens die angegebene Größe, am Ende Länge und Prüfsumme geprüft – sonst wird nichts gezeigt (ZipIo.OpenEntry)
+                    using Stream input = ZipIo.OpenEntry(zip.Entries[index], node.Size, node.Name, shown);
                     ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);   // inzwischen beendet: nichts mehr anlegen
                     using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                     byte[] buffer = new byte[81920];
-                    long written = 0;
-                    uint crc = Crc32.Start;
                     int n;
                     while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
                     {
                         ct.ThrowIfCancellationRequested();
                         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
-                        written += n;
-                        // nie mehr als angegeben: ein Eintrag, der sich kleiner ausgibt, als er entpackt ist, füllt nicht den Datenträger
-                        if (written > node.Size) throw MoreThanDeclared(node, shown);
-                        crc = Crc32.Append(crc, buffer.AsSpan(0, n));
                         output.Write(buffer, 0, n);
                     }
-                    // System.IO.Compression hört bei der angegebenen Größe auf: ist der Inhalt größer (oder sonst verfälscht), stimmt die
-                    // Prüfsumme nicht – dann gilt der Eintrag als nicht entpackbar, statt still eine abgeschnittene Datei zu zeigen
-                    if (written != node.Size || Crc32.End(crc) != entry.Crc32) throw MoreThanDeclared(node, shown);
                 }
                 if (node.ModifiedUtc > DateTime.UnixEpoch) File.SetLastWriteTimeUtc(target, node.ModifiedUtc);
                 done = true;

@@ -214,8 +214,8 @@ namespace Aitri.Tests
         }
 
         /// <summary>
-        /// Ablegen auf einem zip-Tab wird abgelehnt (ein zip ist nur lesbar, der Grund nennt das Packen); Ziehen aus dem zip ist Entpacken und
-        /// kommt mit Task 4 – bis dahin nennt der Grund die Taste von „Entpacken“.
+        /// Ablegen auf einem zip-Tab wird abgelehnt (ein zip ist nur lesbar, der Grund nennt das Packen); Ziehen aus dem zip ist Entpacken
+        /// (<see cref="PackUiTests.Zip_DragToOtherPanel_Extracts"/>).
         /// </summary>
         [AvaloniaFact]
         public void Zip_DropOnZipTab_RefusedWithReason()

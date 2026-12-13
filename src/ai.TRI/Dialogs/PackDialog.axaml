@@ -1,0 +1,29 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.PackDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="640">
+  <!-- Alt+F5: was gepackt wird, Ziel (neues zip, vorbelegt im Ordner des anderen Panels), Komprimierung; Enter packt (Warteschlange) -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" />
+      <TextBlock x:Name="SourceBlock" Classes="muted" TextWrapping="Wrap" />
+      <TextBlock x:Name="Summary" TextWrapping="Wrap" />
+      <TextBox x:Name="Target" AutomationProperties.Name="{l:Tr 'Archiv'}" />
+      <TextBlock x:Name="TargetError" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <TextBlock Text="{l:Tr 'Komprimierung'}" Margin="0,4,0,0" />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <RadioButton x:Name="NormalRadio" GroupName="PackLevel" IsChecked="True" Content="{l:Tr '_Normal'}" />
+        <RadioButton x:Name="FastRadio" GroupName="PackLevel" Content="{l:Tr '_Schnell'}" />
+        <RadioButton x:Name="NoneRadio" GroupName="PackLevel" Content="{l:Tr '_Ohne Komprimierung'}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+        <Button x:Name="PackButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Packen'}" />
+        <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: packen (in die Warteschlange) · Alt+N/S/O: Komprimierung · Esc: abbrechen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>
