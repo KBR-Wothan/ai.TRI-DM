@@ -2798,4 +2798,12 @@
 2846	Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.
 2847	_Vorschlag holen
 2848	Ordner aufräumen geht nur in einem Ordner.
-2849	Bestand prüfen
+2850	compare.folders
+2851	Wissen
+2852	Ziele & Aufgaben
+2853	Daten verteilen
+2854	Spiegeln (kommt noch)
+2855	Resilienz
+2856	Prüfen (kommt noch)
+2857	Daten sichern (kommt noch)
+2858	Funktionsbereiche

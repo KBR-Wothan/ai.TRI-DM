@@ -328,27 +328,61 @@ namespace Aitri.Tests
             w.Close();
         }
 
-        // ---- Funktionsleiste: sichtbare Einstiege neben der Befehlspalette ----
+        // ---- Bereichsleiste: Funktionsbereiche mit Menüs unter der Titelleiste ----
 
         [AvaloniaFact]
-        public void FeatureBar_ShowsRegisteredCommands_NotFocusable_WithTooltips()
+        public void FeatureBar_AreasInOrder_MenusHoldRegisteredCommands_PlannedDisabled()
         {
             using var env = new TestEnv();
             var (w, rt) = Open(env);
             var bar = Find<StackPanel>(w, "FeatureBar");
             Assert.True(bar.IsEffectivelyVisible);
             var buttons = bar.Children.OfType<Button>().ToList();
-            Assert.Equal(MainWindow.FeatureCommands, buttons.Select(b => (string)b.Tag!).ToArray());
-            foreach (Button b in buttons)
+            Assert.Equal(new[] { "Dateien", "Belege", "Wissen", "Ziele & Aufgaben", "Daten verteilen", "Resilienz" },
+                buttons.Select(b => AutomationProperties.GetName(b)).ToArray());
+            for (int i = 0; i < buttons.Count; i++)
             {
-                string id = (string)b.Tag!;
-                Assert.Contains(rt.Commands.All, d => d.Id == id);
-                Assert.False(b.Focusable, id);
-                Assert.True(b.Bounds.Width > 0, id);
-                Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(b)), id);
-                Assert.Equal(ToolTip.GetTip(b), AutomationProperties.GetName(b));
+                Button b = buttons[i];
+                MainWindow.FeatureArea area = MainWindow.FeatureAreas[i];
+                Assert.False(b.Focusable, area.Name);
+                Assert.True(b.Bounds.Width > 0, area.Name);
+                var items = ((MenuFlyout)b.Flyout!).Items.OfType<MenuItem>().ToList();
+                Assert.Equal(area.Items.Count, items.Count);   // kein Befehl fehlt in der Registrierung
+                for (int k = 0; k < items.Count; k++)
+                {
+                    MainWindow.FeatureItem item = area.Items[k];
+                    if (item.CommandId is { } id)
+                    {
+                        Assert.Contains(rt.Commands.All, d => d.Id == id);
+                        Assert.Equal(id, items[k].Tag);
+                        Assert.True(items[k].IsEnabled, id);
+                    }
+                    else
+                        Assert.False(items[k].IsEnabled, item.Planned);
+                }
             }
-            Assert.Equal("Aufgaben öffnen", AutomationProperties.GetName(Find<Button>(w, "FeatureTasks")));
+            // Geplantes führt nichts aus und ist als solches benannt
+            var resilienz = ((MenuFlyout)buttons[5].Flyout!).Items.OfType<MenuItem>().Select(m => (string)m.Header!).ToArray();
+            Assert.Equal(new[] { "Prüfen (kommt noch)", "Daten sichern (kommt noch)" }, resilienz);
+
+            // Englisch: Leiste neu aufgebaut
+            L.Init("en");
+            w.Retranslate();
+            Assert.Equal("Files", AutomationProperties.GetName(Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First()));
+            w.Close();
+        }
+
+        [AvaloniaFact]
+        public void FeatureBar_MenuItem_RunsCommand()
+        {
+            using var env = new TestEnv();
+            var (w, _) = Open(env);
+            var dateien = Find<StackPanel>(w, "FeatureBar").Children.OfType<Button>().First();
+            var palette = ((MenuFlyout)dateien.Flyout!).Items.OfType<MenuItem>().First(m => (string?)m.Tag == "app.palette");
+            palette.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            var p = WaitForOverlay<CommandPalette>(w);
+            p.Cancel();
+            Pump.Until(() => Overlays(w).Current == null);
             w.Close();
         }
 
