@@ -319,6 +319,7 @@ namespace ToxArchiv
 
         List<Page> Sequence()
         {
+            if (purpose != Purpose.AddTarget) return PurposeSequence();   // Einstiege des Auftragsfensters (TargetWizardModes.cs)
             var seq = TargetSetup.IsCloud(kind)
                 ? new List<Page> { Page.Kind, Page.Account, Page.Folder, Page.Mode, Page.Test }
                 : new List<Page> { Page.Kind, Page.Place, Page.Mode, Page.Test };
@@ -354,6 +355,7 @@ namespace ToxArchiv
             ShowStep();
             btnBack.Enabled = p != Page.Kind;
             btnNext.Text = p == Page.Sheet ? L.T("Fertig") : p == Page.Test && mode != StoreMode.Encrypted ? L.T("Speichern") : L.T("Weiter >");
+            if (purpose != Purpose.AddTarget && Sequence().IndexOf(p) == Sequence().Count - 1) btnNext.Text = L.T("Fertig");
             switch (p)
             {
                 case Page.Kind: lblHead.Text = L.T("Welche Art von Ziel?"); break;
@@ -371,12 +373,13 @@ namespace ToxArchiv
         void UpdateNext()
         {
             bool idle = pending == 0;
-            btnBack.Enabled = page != Page.Kind && idle;
+            btnBack.Enabled = Sequence().IndexOf(page) > 0 && idle;
             switch (page)
             {
                 case Page.Account: btnNext.Enabled = idle && lstAccounts.SelectedItem != null; break;
                 case Page.Folder: btnNext.Enabled = idle && tree.SelectedNode != null && tree.SelectedNode.Tag is string s && s.Length > 0; break;
                 case Page.Test: btnNext.Enabled = idle && testedKey == Key(); break;
+                case Page.Secret: btnNext.Enabled = idle && secretStep != SecretStep.Blocked; break;
                 default: btnNext.Enabled = idle; break;
             }
         }
@@ -416,12 +419,14 @@ namespace ToxArchiv
                     if (!TakeSecret()) return;   // Verbinden: geht nach dem Öffnen im Hintergrund selbst weiter
                     break;
                 case Page.Sheet:
+                    if (purpose == Purpose.Sheet) { FinishPurpose(); return; }
                     Save();
                     return;
             }
             var seq = Sequence();
             int i = seq.IndexOf(page);
             if (i >= 0 && i + 1 < seq.Count) GoTo(seq[i + 1]);
+            else if (purpose != Purpose.AddTarget) FinishPurpose();
         }
 
         void Back()

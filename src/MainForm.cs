@@ -2687,7 +2687,7 @@ namespace ToxArchiv
                         ShotBackup(ShotDialog);
                         return;
                     }
-                    else if (ShotDialog != null && (ShotDialog == @"ziel" || ShotDialog.StartsWith(@"ziel:") || ShotDialog == @"konten" || ShotDialog == @"auftrag" || ShotDialog == @"auftrag:neu"))
+                    else if (ShotDialog != null && (ShotDialog == @"ziel" || ShotDialog.StartsWith(@"ziel:") || ShotDialog == @"konten" || ShotDialog == @"auftrag" || ShotDialog == @"auftrag:neu" || ShotDialog == @"auftrag:verschluesselt"))
                     {
                         // Testmodus (nur mit data=<Testordner>, siehe Program): Zielassistent (ziel, ziel:ort|konto|ordner|ablage|test|name),
                         // Anmeldefenster im Wartezustand bzw. mit Frage (ziel:login, ziel:frage) – ohne rclone-Aufruf –, Verbundene Konten

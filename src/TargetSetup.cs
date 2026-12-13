@@ -7,8 +7,9 @@ using System.Text;
 namespace ToxArchiv
 {
     /// <summary>Kennwortschritt des Zielassistenten bei der Ablageart „verschlüsselt“: keiner (der Auftrag hat schon ein
-    /// Kennwort), ein neues festlegen oder eine vorhandene Sicherung verbinden.</summary>
-    public enum SecretStep { None, Create, Connect }
+    /// Kennwort), ein neues festlegen, eine vorhandene Sicherung verbinden – oder gesperrt: Das Kennwort des Auftrags ist auf
+    /// diesem Rechner nicht lesbar, seine verschlüsselten Ziele brauchen es (erst „Kennwort eingeben …“).</summary>
+    public enum SecretStep { None, Create, Connect, Blocked }
 
     /// <summary>
     /// Logik des Zielassistenten und der Kontoanmeldung ohne Oberfläche: Verbindungstest, Antworten auf rclones
@@ -148,9 +149,15 @@ namespace ToxArchiv
 
         /// <summary>Welcher Kennwortschritt folgt auf den Verbindungstest? Leerer Ordner: ein neues Kennwort (Create), außer der
         /// Auftrag hat schon eins (None, das Ziel nutzt es mit); vorhandene verschlüsselte Sicherung: Connect. Fremder oder nicht
-        /// erreichbarer Ordner: None (ModeBlocker hält den Assistenten dort schon an).</summary>
+        /// erreichbarer Ordner: None (ModeBlocker hält den Assistenten dort schon an). Blocked statt Create und Connect, wenn
+        /// der Auftrag (ohne das neue Ziel) schon ein verschlüsseltes Ziel hat, sein abgelegtes Kennwort aber nicht lesbar ist
+        /// (JobSecret.Lost) und keins vorgemerkt ist: Ein neues oder ein anderes Kennwort überschriebe beim Speichern das der
+        /// vorhandenen Ziele und sperrte sie aus.</summary>
         public static SecretStep SecretNeeded(BackupJob job, RepoPlace place)
         {
+            if ((place == RepoPlace.Empty || place == RepoPlace.Repository) && job.HasEncrypted
+                && string.IsNullOrEmpty(job.PendingPassword) && JobSecret.Lost(job.Id))
+                return SecretStep.Blocked;
             switch (place)
             {
                 case RepoPlace.Empty: return JobPassword(job) != null ? SecretStep.None : SecretStep.Create;
@@ -240,6 +247,109 @@ namespace ToxArchiv
         {
             if (tags == null || tags.Count == 0) return ResticRepo.DefaultTag(job);
             return tags.Count == 1 ? tags[0] : null;
+        }
+
+        // ---------- Verschlüsselt: Auftragsfenster ----------
+
+        /// <summary>Text des Assistenten bei SecretStep.Blocked.</summary>
+        public static string BlockedText
+        {
+            get { return L.T("Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst im Auftragsfenster „Kennwort eingeben …“ wählen und das Kennwort vom Notfallblatt eintragen."); }
+        }
+
+        /// <summary>Die gemerkte Bindung des Ziels wie ResticRepo.ReadBinding, ohne einen Zustandsordner anzulegen: Gibt es
+        /// keinen, hat das Ziel auch keine Bindung (null). Wirft wie ReadBinding (beschädigt, Lesefehler).</summary>
+        public static RepoBinding StoredBinding(string jobId, string targetId)
+        {
+            if (!Directory.Exists(BackupPaths.TargetStatePath(jobId, targetId))) return null;
+            return ResticRepo.ReadBinding(jobId, targetId);
+        }
+
+        /// <summary>Der Auftrag für ein Notfallblatt aus dem Auftragsfenster: eine Kopie von job; Ziele ohne vorgemerkte Marke
+        /// und ohne Zustandsordner bekommen die Marke des Auftrags (wie SheetJob(job, added), ohne neues Ziel).</summary>
+        public static BackupJob SheetJob(BackupJob job)
+        {
+            var c = job.Clone();
+            foreach (var t in c.Targets)
+                if (string.IsNullOrEmpty(t.PendingTag) && !Directory.Exists(BackupPaths.TargetStatePath(c.Id, t.Id)))
+                    t.PendingTag = ResticRepo.DefaultTag(c);
+            return c;
+        }
+
+        /// <summary>
+        /// „Kennwort eingeben …“ (das Kennwort des Auftrags ist auf diesem Rechner nicht lesbar): Öffnet mit dem getippten
+        /// Kennwort jedes verschlüsselte Ziel, das eine gemerkte Sicherung hat, und vergleicht deren Kennung. Passt es bei
+        /// allen erreichbaren und ist mindestens eines erreichbar, wird es abgelegt (JobSecret.Write) und null geliefert; sonst
+        /// ein Text, und nichts ist abgelegt – nie ein ungeprüftes Kennwort. Jedes Kennwort gilt (EntryError nicht: es ist das
+        /// vorhandene vom Notfallblatt). Ruft restic auf: nicht im Oberflächen-Thread; Abbruch als OperationCanceledException.
+        /// </summary>
+        public static string EnterPassword(BackupJob job, string typed, Progress p)
+        {
+            if (string.IsNullOrEmpty(typed)) return L.T("Bitte das Kennwort eingeben.");
+            if (p == null) p = new Progress();
+            int verified = 0;
+            foreach (var t in job.Targets.Where(x => x.Mode == StoreMode.Encrypted))
+            {
+                RepoBinding b;
+                try { b = StoredBinding(job.Id, t.Id); }
+                catch (BindingDamagedException ex) { return L.F("Ziel „{0}“: {1}", t.Name, ex.Message); }
+                if (b == null) continue;   // noch nie gelaufen: keine Sicherung, gegen die sich prüfen ließe
+                if (p.Cancel) throw new OperationCanceledException();
+                p.Text = L.F("Prüfe das Ziel „{0}“ …", t.Name);
+                string id;
+                try { id = ResticRepo.Open(t, typed, p); }
+                catch (ResticException ex)
+                {
+                    if (ex.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
+                    if (ex.Problem == ResticProblem.WrongPassword) return L.F("Das Kennwort passt nicht zur Sicherung am Ziel „{0}“.", t.Name);
+                    continue;   // nicht erreichbar (Laufwerk getrennt, keine Verbindung): zählt nicht
+                }
+                if (!string.Equals(id, b.RepoId, StringComparison.OrdinalIgnoreCase))
+                    return L.F("Am Ziel „{0}“ liegt nicht die gemerkte Sicherung. Gespeichert wurde nichts.", t.Name);
+                verified++;
+            }
+            if (verified == 0) return L.T("Das Kennwort ließ sich nicht prüfen: Keine Sicherung dieses Auftrags ist gerade erreichbar. Gespeichert wurde nichts.");
+            JobSecret.Write(job.Id, typed);
+            return null;
+        }
+
+        /// <summary>
+        /// „Ort ändern …“ eines verschlüsselten Ziels (die Sicherung wurde umgezogen): null, wenn am neuen Ort newPlace (Kind,
+        /// Remote, Path) ein Repository mit der Kennung liegt, die das Ziel gemerkt (oder beim Verbinden vorgemerkt) hat, und das
+        /// Kennwort des Auftrags es öffnet – dann übernimmt t Ort, Art und Konto, und sein Notfallblatt gilt als unbestätigt (es
+        /// nennt den alten Ort). Sonst ein Text, und t bleibt unverändert; ein anderer Ort ist ein neues Ziel. Nur Lesen am Ziel.
+        /// Ruft restic auf: nicht im Oberflächen-Thread; Abbruch als OperationCanceledException.
+        /// </summary>
+        public static string MoveCheck(BackupJob job, BackupTarget t, BackupTarget newPlace, Progress p)
+        {
+            string refused = L.T("Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen.");
+            if (p == null) p = new Progress();
+            string known = t.PendingRepoId;
+            if (string.IsNullOrEmpty(known))
+            {
+                RepoBinding b;
+                try { b = StoredBinding(job.Id, t.Id); }
+                catch (BindingDamagedException ex) { return ex.Message; }
+                if (b == null) return L.T("Dieses Ziel hat noch keine Sicherung. Für einen anderen Ort bitte das Ziel entfernen und neu anlegen.");
+                known = b.RepoId;
+            }
+            string pw = JobPassword(job);
+            if (pw == null) return L.T("Das Kennwort des Auftrags ist nicht lesbar.");
+            var at = new BackupTarget { Id = t.Id, Name = t.Name, Kind = newPlace.Kind, Remote = newPlace.Remote ?? "", Path = newPlace.Path ?? "", Mode = StoreMode.Encrypted };
+            string id;
+            try { id = ResticRepo.Open(at, pw, p); }
+            catch (ResticException ex)
+            {
+                if (ex.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
+                if (ex.Problem == ResticProblem.WrongPassword || ex.Problem == ResticProblem.NoRepository) return refused;
+                return ex.Message;
+            }
+            if (!string.Equals(id, known, StringComparison.OrdinalIgnoreCase)) return refused;
+            t.Kind = at.Kind;
+            t.Remote = at.Remote;
+            t.Path = at.Path;
+            t.SheetConfirmed = false;
+            return null;
         }
 
         // ---------- Ordner beim Anbieter ----------

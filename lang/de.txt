@@ -2189,3 +2189,52 @@
 2345	Notfallblatt speichern
 2346	HTML-Seite
 2347	Das Notfallblatt ließ sich nicht speichern:
+2348	{0} · 1 Stand
+2349	{0} · 1 Stand, zuletzt {1}
+2350	{0} · {1} Stände
+2351	{0} · {1} Stände, zuletzt {2}
+2352	Hier liegen nur verschlüsselte Datenblöcke.
+2353	Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst „Kennwort eingeben …“ wählen.
+2354	Bitte zuerst speichern.
+2355	Dieses Ziel hat noch keine Sicherung. Für einen anderen Ort bitte das Ziel entfernen und neu anlegen.
+2356	Die Sicherung am Ziel bleibt liegen und ist nur noch mit dem Notfallblatt lesbar.
+2357	Der Auftrag ist gespeichert, das Kennwort oder die Verbindung zur Sicherung ließ sich aber nicht ablegen:
+2358	Der Auftrag ist gelöscht, sein Kennwort aber nicht: {0}
+2359	Verschlüsselte Ziele lassen sich nicht vergleichen – der Inhalt ist nur mit dem Kennwort lesbar (siehe Notfallblatt).
+2360	Notfallblatt bestätigen …
+2361	Kennwort eingeben …
+2362	Die Ablageart eines Ziels lässt sich nicht ändern.
+2363	Die Ablageart eines Ziels lässt sich nicht ändern. Dafür ein neues Ziel anlegen und das alte entfernen.
+2364	Änderungen verwerfen?
+2365	(wirkt nicht bei verschlüsselten Zielen – dort wird immer der Inhalt verglichen)
+2366	Bitte erneut „Speichern“ wählen.
+2367	Tresor
+2368	Verschlüsseltes Ziel:
+2369	Notfallblatt …
+2370	Erzeugt ein neues Notfallblatt mit dem Kennwort und den Befehlen für alle verschlüsselten Ziele dieses Auftrags und fragt danach, ob es sicher abgelegt ist.
+2371	Kennwort ändern …
+2372	Ändert das Kennwort an allen verschlüsselten Zielen dieses Auftrags. Danach gilt nur noch das neue; ein neues Notfallblatt ist nötig.
+2373	Das Kennwort ist auf diesem Rechner nicht lesbar (z. B. nach dem Umzug auf einen neuen Rechner): das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft.
+2374	Ort ändern …
+2375	Die Sicherung wurde an einen anderen Ort verschoben (anderes Laufwerk, anderer Ordner): den neuen Ort wählen. Dort muss genau diese Sicherung liegen.
+2376	Notfallblatt mit dem neuen Namen erzeugen?
+2377	Kennwort ändern
+2378	Abgebrochen. Das Kennwort ist unverändert.
+2379	Das Kennwort ist unverändert.
+2380	Das Entfernen des alten Kennworts an den Zielen wurde abgebrochen; das holt der nächste Lauf nach.
+2381	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.
+2382	Kennwort eingeben
+2383	Abgebrochen. Gespeichert wurde nichts.
+2384	Das Kennwort passt und ist auf diesem Rechner abgelegt.
+2385	Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.
+2386	Prüfen und ablegen
+2387	Kennwort vom Notfallblatt:
+2388	Ort ändern
+2389	Der Ort ist geändert. Das Notfallblatt nennt noch den alten Ort; bis ein neues bestätigt ist, wird dieses Ziel nicht gesichert.
+2390	Jetzt ein neues Notfallblatt erzeugen?
+2391	Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst im Auftragsfenster „Kennwort eingeben …“ wählen und das Kennwort vom Notfallblatt eintragen.
+2392	Bitte das Kennwort eingeben.
+2393	Das Kennwort passt nicht zur Sicherung am Ziel „{0}“.
+2394	Am Ziel „{0}“ liegt nicht die gemerkte Sicherung. Gespeichert wurde nichts.
+2395	Das Kennwort ließ sich nicht prüfen: Keine Sicherung dieses Auftrags ist gerade erreichbar. Gespeichert wurde nichts.
+2396	Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen.

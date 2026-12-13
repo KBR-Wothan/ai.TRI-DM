@@ -287,6 +287,22 @@ namespace ToxArchiv
             }
         }
 
+        /// <summary>Ablageart einer Zielzeile in der Übersicht: wie ModeText, bei verschlüsselten Zielen mit den Ständen, wie
+        /// sie der letzte erfolgreiche Lauf vorfand (ResticRunner.LastInfo, ohne restic-Aufruf): „verschlüsselt · 12 Stände,
+        /// zuletzt 13.12.2026 09:30“; ohne bekannten Stand nur „verschlüsselt“.</summary>
+        public static string ModeLine(BackupJob job, BackupTarget t)
+        {
+            string mode = ModeText(t.Mode);
+            if (t.Mode != StoreMode.Encrypted || job == null) return mode;
+            var info = ResticRunner.LastInfo(job.Id, t.Id);
+            if (info == null || info.Snapshots <= 0) return mode;
+            string last = info.Last.HasValue ? info.Last.Value.ToString("g") : "";
+            if (info.Snapshots == 1)
+                return last.Length == 0 ? L.F("{0} · 1 Stand", mode) : L.F("{0} · 1 Stand, zuletzt {1}", mode, last);
+            string n = info.Snapshots.ToString("N0");
+            return last.Length == 0 ? L.F("{0} · {1} Stände", mode, n) : L.F("{0} · {1} Stände, zuletzt {2}", mode, n, last);
+        }
+
         /// <summary>Zähler eines Laufs, nur die von null verschiedenen: „128 neu, 3 geändert, 1 gelöscht, 2 Warnungen“; ohne
         /// Änderungen „keine Änderungen“. Für abgebrochene Läufe nicht verwenden (History, Finished): ihre Zähler sind geplant.</summary>
         public static string Counts(RunEntry e)
@@ -431,6 +447,8 @@ namespace ToxArchiv
         {
             public string Url, Path;
             public bool Select;
+            /// <summary>Hinweis für die Statuszeile (verschlüsselt: im Ordner ist nichts lesbar), sonst null.</summary>
+            public string Hint;
         }
 
         /// <summary>Entscheidet „Ziel öffnen“. dirExists fragt den Ordner ab – bei Netzpfaden langsam, also nicht im
@@ -454,7 +472,115 @@ namespace ToxArchiv
             Func<string, bool> exists = p => { try { return dirExists(p); } catch (Exception) { return false; } };
             if (inner != null && exists(inner)) { plan.Path = inner; plan.Select = true; }
             else if (exists(root)) plan.Path = root;
+            if (plan.Path != null && t.Mode == StoreMode.Encrypted) plan.Hint = L.T("Hier liegen nur verschlüsselte Datenblöcke.");
             return plan;
+        }
+
+        // ---------- Verschlüsselte Ziele im Auftragsfenster ----------
+
+        /// <summary>Was das Auftragsfenster für ein verschlüsseltes Ziel anbietet: Notfallblatt, Kennwort ändern, Kennwort
+        /// eingeben, Ort ändern – je möglich (true) oder warum nicht (…Why, sonst null). Any: Das Ziel ist verschlüsselt (sonst
+        /// zeigt das Fenster keine dieser Aktionen). ShowEnter: „Kennwort eingeben …“ wird angeboten.</summary>
+        public sealed class EncryptedActionSet
+        {
+            public bool Any, Sheet, Change, ShowEnter, Enter, Move;
+            public string SheetWhy, ChangeWhy, MoveWhy;
+        }
+
+        /// <summary>
+        /// Welche Aktionen für das verschlüsselte Ziel t des Auftrags job (die Kopie im Auftragsfenster) jetzt gehen.
+        /// „Kennwort eingeben …“ nur, wenn das abgelegte Kennwort nicht lesbar ist (JobSecret.Lost) oder fehlt und keins
+        /// vorgemerkt ist; solange sperrt es Notfallblatt, Kennwort ändern und Ort ändern (sie brauchen das Kennwort). „Kennwort
+        /// ändern“ ist bei ungespeicherten Änderungen (dirty) gesperrt mit „Bitte zuerst speichern.“, sonst bei
+        /// PasswordChange.Blocker mit dessen Text. „Ort ändern“ braucht eine gemerkte (oder vorgemerkte) Sicherung. Liest die
+        /// Kennwortdatei und die Bindung (ohne restic-Aufruf).
+        /// </summary>
+        public static EncryptedActionSet EncryptedActions(BackupJob job, BackupTarget t, bool dirty, IEnumerable<QueueItem> queue)
+        {
+            var a = new EncryptedActionSet();
+            if (job == null || t == null || t.Mode != StoreMode.Encrypted) return a;
+            a.Any = true;
+            bool lost, missing;
+            try
+            {
+                lost = JobSecret.Lost(job.Id);
+                missing = !lost && string.IsNullOrEmpty(job.PendingPassword) && JobSecret.Read(job.Id) == null;
+            }
+            catch (Exception) { lost = missing = false; }   // Lesefehler: kein Verlust; die Aktion selbst meldet ihn
+            string noPassword = L.T("Das Kennwort dieses Auftrags ist auf diesem Rechner nicht lesbar. Bitte zuerst „Kennwort eingeben …“ wählen.");
+
+            a.ShowEnter = lost || missing;
+            a.Enter = a.ShowEnter;
+
+            if (a.ShowEnter) a.SheetWhy = noPassword;
+            a.Sheet = a.SheetWhy == null;
+
+            if (dirty) a.ChangeWhy = L.T("Bitte zuerst speichern.");
+            else if (a.ShowEnter) a.ChangeWhy = noPassword;
+            else a.ChangeWhy = PasswordChange.Blocker(job, queue);
+            a.Change = a.ChangeWhy == null;
+
+            if (a.ShowEnter) a.MoveWhy = noPassword;
+            else if (string.IsNullOrEmpty(t.PendingRepoId))
+            {
+                try
+                {
+                    if (TargetSetup.StoredBinding(job.Id, t.Id) == null)
+                        a.MoveWhy = L.T("Dieses Ziel hat noch keine Sicherung. Für einen anderen Ort bitte das Ziel entfernen und neu anlegen.");
+                }
+                catch (Exception ex) when (ex is BindingDamagedException || ex is IOException || ex is UnauthorizedAccessException) { a.MoveWhy = ex.Message; }
+            }
+            a.Move = a.MoveWhy == null;
+            return a;
+        }
+
+        /// <summary>Satz der Rückfrage „Ziel entfernen“: verschlüsselt bleibt die Sicherung liegen und ist nur mit dem
+        /// Notfallblatt lesbar, sonst bleiben die Dateien am Ziel erhalten.</summary>
+        public static string TargetRemoveNote(BackupTarget t)
+        {
+            switch (t.Mode)
+            {
+                case StoreMode.Encrypted: return L.T("Die Sicherung am Ziel bleibt liegen und ist nur noch mit dem Notfallblatt lesbar.");
+                case StoreMode.TimeTravel:
+                case StoreMode.Mirror: return L.T("Die Dateien am Ziel selbst bleiben erhalten.");
+                default: throw new NotSupportedException("StoreMode " + t.Mode);
+            }
+        }
+
+        /// <summary>Zusatz der Rückfrage „Auftrag löschen“, wenn er ein verschlüsseltes Ziel hat; sonst leer.</summary>
+        public static string DeleteNote(BackupJob job)
+        {
+            return job.HasEncrypted ? L.T("Die Sicherung am Ziel bleibt liegen und ist nur noch mit dem Notfallblatt lesbar.") : "";
+        }
+
+        // ---------- Auftrag speichern ----------
+
+        /// <summary>
+        /// Speichert den Auftrag aus dem Auftragsfenster: Aufträge lesen, prüfen (JobCheck.Validate), ersetzen bzw. anfügen,
+        /// speichern, dann ablegen, was der Assistent vorgemerkt hat (JobSecret.ApplyPending: Kennwort, Verbindungen zur
+        /// Sicherung). saved: jobs.json wurde geschrieben. Rückgabe: null oder die Meldung (nicht gespeichert: warum; gespeichert,
+        /// aber das Vorgemerkte ließ sich nicht ablegen: das – die vorgemerkten Werte bleiben dann am Auftrag für einen neuen
+        /// Versuch).
+        /// </summary>
+        public static string SaveJob(BackupJob job, out bool saved)
+        {
+            saved = false;
+            List<BackupJob> jobs;
+            try { jobs = JobStore.Load(); }
+            catch (Exception ex) { return L.T("Die Aufträge sind nicht lesbar – gespeichert wird nichts:") + "\r\n\r\n" + ex.Message; }
+            var problems = JobCheck.Validate(job, jobs);
+            if (problems.Count > 0) return L.T("Der Auftrag lässt sich so nicht speichern:") + "\r\n\r\n• " + string.Join("\r\n• ", problems);
+            int at = jobs.FindIndex(j => string.Equals(j.Id, job.Id, StringComparison.OrdinalIgnoreCase));
+            if (at >= 0) jobs[at] = job; else jobs.Add(job);
+            try { JobStore.Save(jobs); }
+            catch (Exception ex) { return L.T("Der Auftrag konnte nicht gespeichert werden:") + "\r\n\r\n" + ex.Message; }
+            saved = true;
+            try { JobSecret.ApplyPending(job); }
+            catch (Exception ex)
+            {
+                return L.T("Der Auftrag ist gespeichert, das Kennwort oder die Verbindung zur Sicherung ließ sich aber nicht ablegen:") + "\r\n\r\n" + ex.Message;
+            }
+            return null;
         }
 
         // ---------- Auftrag löschen ----------
@@ -486,10 +612,11 @@ namespace ToxArchiv
         }
 
         /// <summary>
-        /// Löscht einen Auftrag: aus jobs.json und seinen lokalen Zustand &lt;DataDir&gt;\stand\&lt;Id&gt; (Stände, Verlauf). Nichts
-        /// an den Zielen – die Sicherungen bleiben dort, die Zielordner bleiben an den gelöschten Auftrag gebunden; die
-        /// Protokolle im Datenordner bleiben ebenfalls. Läufe des Auftrags dürfen dabei nicht laufen (prüft der Aufrufer an der
-        /// Warteschlange). Rückgabe: null oder eine Meldung, warum nichts bzw. nicht alles gelöscht wurde.
+        /// Löscht einen Auftrag: aus jobs.json, seinen lokalen Zustand &lt;DataDir&gt;\stand\&lt;Id&gt; (Stände, Verlauf) und sein
+        /// Kennwort (JobSecret.Delete). Nichts an den Zielen – die Sicherungen bleiben dort (verschlüsselte nur noch mit dem
+        /// Notfallblatt lesbar), die Zielordner bleiben an den gelöschten Auftrag gebunden; die Protokolle im Datenordner
+        /// bleiben ebenfalls. Läufe des Auftrags dürfen dabei nicht laufen (prüft der Aufrufer an der Warteschlange).
+        /// Rückgabe: null oder eine Meldung, warum nichts bzw. nicht alles gelöscht wurde.
         /// </summary>
         public static string DeleteJob(string jobId)
         {
@@ -506,6 +633,11 @@ namespace ToxArchiv
             catch (Exception ex)
             {
                 return L.F("Der Auftrag ist gelöscht, sein lokaler Zustand aber nicht vollständig: {0} ({1})", state, ex.Message);
+            }
+            try { JobSecret.Delete(jobId); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return L.F("Der Auftrag ist gelöscht, sein Kennwort aber nicht: {0}", ex.Message);
             }
             return null;
         }

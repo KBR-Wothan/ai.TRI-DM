@@ -126,11 +126,24 @@ namespace ToxArchiv.Tests
         public void ApplyPending_WritesPassword_ClearsField()
         {
             var job = new BackupJob { Id = "j1", PendingPassword = "ein-Kennwort-123" };
+            job.Targets.Add(new BackupTarget { Mode = StoreMode.Encrypted });
             JobSecret.ApplyPending(job);
             Assert.Null(job.PendingPassword);
             Assert.Equal("ein-Kennwort-123", JobSecret.Read("j1"));
             JobSecret.ApplyPending(job);   // nichts gesetzt: nichts ändert sich
             Assert.Equal("ein-Kennwort-123", JobSecret.Read("j1"));
+        }
+
+        [Fact]
+        public void ApplyPending_NoEncryptedTarget_WritesNothing()
+        {
+            // ein verschlüsseltes Ziel hinzugefügt und vor dem Speichern wieder entfernt: keine Kennwortdatei
+            var job = new BackupJob { Id = "j1", PendingPassword = "ein-Kennwort-123" };
+            job.Targets.Add(new BackupTarget { Mode = StoreMode.TimeTravel });
+            JobSecret.ApplyPending(job);
+            Assert.Null(job.PendingPassword);
+            Assert.Null(JobSecret.Read("j1"));
+            Assert.False(File.Exists(PassFile("j1")));
         }
     }
 }

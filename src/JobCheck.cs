@@ -66,7 +66,34 @@ namespace ToxArchiv
                 string other = OtherJobConflict(t, otherJobs);
                 if (other != null) m.Add(other);
             }
+
+            string mode = ModeChanged(job, others);
+            if (mode != null) m.Add(mode);
             return m;
+        }
+
+        /// <summary>Die Ablageart eines gespeicherten Ziels (gleiche Id) lässt sich nicht ändern – Schutz gegen von Hand
+        /// geänderte Dateien und künftige Oberflächen. Der gespeicherte Auftrag kommt aus others (Eintrag mit derselben Id),
+        /// sonst aus jobs.json; ist die nicht lesbar, entfällt diese eine Prüfung (der Lauf prüft das Ziel weiter selbst).</summary>
+        static string ModeChanged(BackupJob job, IEnumerable<BackupJob> others)
+        {
+            if (job.Targets.Count == 0) return null;
+            BackupJob stored = null;
+            if (others != null)
+                foreach (var o in others)
+                    if (o != null && string.Equals(o.Id, job.Id, StringComparison.OrdinalIgnoreCase)) { stored = o; break; }
+            if (stored == null)
+            {
+                try { stored = JobStore.Load().Find(o => string.Equals(o.Id, job.Id, StringComparison.OrdinalIgnoreCase)); }
+                catch (Exception) { return null; }
+            }
+            if (stored == null) return null;
+            foreach (var t in job.Targets)
+            {
+                var st = stored.Targets.Find(x => string.Equals(x.Id, t.Id, StringComparison.OrdinalIgnoreCase));
+                if (st != null && st.Mode != t.Mode) return L.T("Die Ablageart eines Ziels lässt sich nicht ändern.");
+            }
+            return null;
         }
 
         /// <summary>

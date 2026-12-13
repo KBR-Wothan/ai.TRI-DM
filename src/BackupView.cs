@@ -36,7 +36,7 @@ namespace ToxArchiv
 
         readonly DataGridView grid = UiUtil.Grid(false), hist = UiUtil.Grid(false), qgrid = UiUtil.Grid(false);
         readonly GroupBox gbJobs = new GroupBox(), gbHist = new GroupBox(), gbQueue = new GroupBox();
-        readonly Label lblHistEmpty = new Label(), lblQueueEmpty = new Label(), lblHint = new Label();
+        readonly Label lblHistEmpty = new Label(), lblQueueEmpty = new Label(), lblHint = new Label(), lblNoCompare = new Label();
         readonly SafeSplit body = new SafeSplit();   // wirft beim Verkleinern nicht (Fehler aus 1.8.0)
         readonly TableLayoutPanel hintPanel = new TableLayoutPanel();
         readonly ToolTip tip = UiUtil.Tip();
@@ -87,9 +87,10 @@ namespace ToxArchiv
             body.Dock = DockStyle.Fill; body.Orientation = Orientation.Horizontal; body.Margin = Padding.Empty;
             body.SplitterWidth = 6; body.FixedPanel = FixedPanel.None;
             body.SizeChanged += delegate { InitSplit(); };
-            var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty, Padding = Padding.Empty };
+            var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty, Padding = Padding.Empty };
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             top.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             body.Panel1.Controls.Add(top);
 
@@ -100,11 +101,13 @@ namespace ToxArchiv
             grid.Columns.Add(UiUtil.Col("Art", 90, true));
             var colWhere = UiUtil.Col("Ort", 260, true); colWhere.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; colWhere.MinimumWidth = 120;
             grid.Columns.Add(colWhere);
-            grid.Columns.Add(UiUtil.Col("Ablageart", 100, true));
+            // Ablageart und Link nach Inhalt breit („verschlüsselt · 12 Stände, zuletzt …“, „Notfallblatt bestätigen …“)
+            var colMode = UiUtil.Col("Ablageart", 100, true); colMode.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells; colMode.MinimumWidth = 100;
+            grid.Columns.Add(colMode);
             grid.Columns.Add(UiUtil.Col("Zustand", 210, true));
             grid.Columns.Add(UiUtil.Col("Letzter Lauf", 120, true));
             grid.Columns.Add(UiUtil.Col("Dauer", 80, true));
-            var colAct = new DataGridViewLinkColumn { HeaderText = "", Width = 110, ReadOnly = true, TrackVisitedState = false, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var colAct = new DataGridViewLinkColumn { HeaderText = "", Width = 110, MinimumWidth = 110, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells, ReadOnly = true, TrackVisitedState = false, SortMode = DataGridViewColumnSortMode.NotSortable };
             grid.Columns.Add(colAct);
             foreach (DataGridViewColumn c in grid.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
             grid.Columns[CName].ToolTipText = L.T("Aufträge mit ihren Zielen. Das Dreieck vor einem Auftrag klappt seine Ziele zu oder auf.");
@@ -138,6 +141,10 @@ namespace ToxArchiv
             btnAccounts = Btn(right, "Verbundene Konten …", OpenAccounts, "Zeigt die Cloud-Konten mit den Zielen, die sie nutzen: neu anmelden oder abmelden.");
             buttons.Controls.Add(left, 0, 0); buttons.Controls.Add(right, 1, 0);
             top.Controls.Add(buttons, 0, 1);
+            // statt „Vergleichen …“ bei einem verschlüsselten Ziel (Stufe 3: keine Vergleichsansicht dafür)
+            lblNoCompare.AutoSize = true; lblNoCompare.ForeColor = SystemColors.GrayText; lblNoCompare.Margin = new Padding(3, 0, 3, 4); lblNoCompare.Visible = false;
+            lblNoCompare.Text = "ⓘ " + L.T("Verschlüsselte Ziele lassen sich nicht vergleichen – der Inhalt ist nur mit dem Kennwort lesbar (siehe Notfallblatt).");
+            top.Controls.Add(lblNoCompare, 0, 2);
 
             // --- Verlauf und Warteschlange ---
             var bottom = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = Padding.Empty };
@@ -398,12 +405,23 @@ namespace ToxArchiv
                 gr.Cells[CName].Value = t.Name;
                 gr.Cells[CKind].Value = BackupStatus.KindShort(t.Kind);
                 gr.Cells[CWhere].Value = TargetSetup.Where(t, AccountName(t));
-                gr.Cells[CMode].Value = BackupStatus.ModeText(t.Mode);
+                gr.Cells[CMode].Value = BackupStatus.ModeLine(r.Job, t);
                 SetState(gr, r.Status, BackupStatus.TargetText(r.Status, e));
                 gr.Cells[CLast].Value = e != null ? e.Start.ToString("g") : "";
                 gr.Cells[CDur].Value = e != null && e.End >= e.Start ? BackupStatus.Duration(e.End - e.Start) : "";
-                gr.Cells[CAction].Value = t.IsCloud && BackupStatus.NeedsLogin(r.Status) ? L.T("Neu anmelden …") : null;
+                gr.Cells[CAction].Value = ActionText(t, r.Status);
             }
+        }
+
+        /// <summary>Text des Links in der letzten Spalte einer Zielzeile, sonst null: „Neu anmelden …“ (Cloud), bei
+        /// verschlüsselten Zielen „Notfallblatt bestätigen …“ bzw. „Kennwort eingeben …“ (öffnen das Auftragsfenster).</summary>
+        static string ActionText(BackupTarget t, TargetStatus s)
+        {
+            if (t.IsCloud && BackupStatus.NeedsLogin(s)) return L.T("Neu anmelden …");
+            if (t.Mode != StoreMode.Encrypted) return null;
+            if (s == TargetStatus.SheetMissing) return L.T("Notfallblatt bestätigen …");
+            if (s == TargetStatus.PasswordMissing) return L.T("Kennwort eingeben …");
+            return null;
         }
 
         static void SetState(DataGridViewRow gr, TargetStatus s, string text)
@@ -469,6 +487,10 @@ namespace ToxArchiv
             btnRun.Enabled = btnDry.Enabled = btnFull.Enabled = r != null && r.Job.Targets.Count > 0;
             btnOpen.Enabled = OpenableTarget(r) != null;
             btnCompare.Enabled = r != null && r.Target != null;   // nur auf einer Zielzeile (Spec 5.7)
+            // verschlüsselt: kein Knopf, stattdessen der Hinweis
+            bool encrypted = r != null && r.Target != null && r.Target.Mode == StoreMode.Encrypted;
+            btnCompare.Visible = !encrypted;
+            lblNoCompare.Visible = encrypted;
             var q = qgrid.SelectedRows.Count > 0 ? qgrid.SelectedRows[0].Tag as QueueItem : null;
             btnRemove.Enabled = q != null && q.State != QueueState.Running;
         }
@@ -644,14 +666,18 @@ namespace ToxArchiv
             }
         }
 
-        void EditJob()
+        void EditJob() { EditJob(JobStart.None); }
+
+        /// <summary>Öffnet den Auftrag der gewählten Zeile; bei einer Zielzeile auf diesem Ziel, mit start als erster Aktion.
+        /// Neu eingelesen wird nach „Speichern“ und wenn sich Gespeichertes auch ohne geändert hat (Kennwort).</summary>
+        void EditJob(JobStart start)
         {
             var r = Selected();
             if (r == null) return;
             string keepTarget = r.Target != null ? r.Target.Id : null;
-            using (var f = new JobForm(r.Job) { Queue = queue })
+            using (var f = new JobForm(r.Job) { Queue = queue, StartTargetId = keepTarget, StartWith = start })
             {
-                if (f.ShowDialog(FindForm()) != DialogResult.OK) return;
+                if (f.ShowDialog(FindForm()) != DialogResult.OK && !f.StoredChanged) return;
                 Activate();
                 FillGrid(r.Job.Id, keepTarget);
             }
@@ -667,9 +693,11 @@ namespace ToxArchiv
             string block = BackupStatus.DeleteBlocker(queue.Items, queue.Current, j, RunLock.IsHeld);
             if (block != null) { UiUtil.Box(FindForm(), block, "Auftrag löschen", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             string where = Places(j);
+            string note = BackupStatus.DeleteNote(j);
             string ask = L.F("Auftrag „{0}“ löschen?", j.Name) + "\r\n\r\n" +
                 (j.Targets.Count == 0 ? L.T("Der Auftrag hat kein Ziel.") : L.T("Seine Ziele:") + "\r\n" + where) + "\r\n\r\n" +
-                L.T("Gelöscht werden nur der Auftrag und sein lokaler Zustand (Stände und Verlauf). Die Sicherungen an den Zielen bleiben erhalten.");
+                L.T("Gelöscht werden nur der Auftrag und sein lokaler Zustand (Stände und Verlauf). Die Sicherungen an den Zielen bleiben erhalten.") +
+                (note.Length > 0 ? "\r\n\r\n" + note : "");
             if (UiUtil.Box(FindForm(), ask, "Auftrag löschen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
             // während der Rückfrage kann ein Lauf begonnen haben: nach „Ja“ erneut prüfen
@@ -749,7 +777,7 @@ namespace ToxArchiv
                     {
                         try { Process.Start(new ProcessStartInfo(@"explorer.exe", "\"" + plan.Path + "\"") { UseShellExecute = false }); } catch (Exception) { }
                     }
-                    if (status != null) status(L.T("Bereit"));
+                    if (status != null) status(plan.Hint ?? L.T("Bereit"));   // verschlüsselt: dort ist nichts lesbar
                 });
             });
         }
@@ -762,12 +790,21 @@ namespace ToxArchiv
             Activate();
         }
 
-        // „Neu anmelden“ in einer Zielzeile mit abgelaufener oder fehlender Anmeldung
+        // „Neu anmelden“ in einer Zielzeile mit abgelaufener oder fehlender Anmeldung; verschlüsselt „Notfallblatt
+        // bestätigen …“ bzw. „Kennwort eingeben …“: das Auftragsfenster auf diesem Ziel, die Aktion gleich gestartet
         void OnActionClick(object s, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex != CAction) return;
             var r = RowAt(e.RowIndex);
-            if (r == null || r.Target == null || !r.Target.IsCloud || !BackupStatus.NeedsLogin(r.Status)) return;
+            if (r == null || r.Target == null || ActionText(r.Target, r.Status) == null) return;
+            if (r.Target.Mode == StoreMode.Encrypted && (r.Status == TargetStatus.SheetMissing || r.Status == TargetStatus.PasswordMissing))
+            {
+                grid.ClearSelection();
+                grid.Rows[e.RowIndex].Selected = true;
+                EditJob(r.Status == TargetStatus.SheetMissing ? JobStart.Sheet : JobStart.EnterPassword);
+                return;
+            }
+            if (!r.Target.IsCloud || !BackupStatus.NeedsLogin(r.Status)) return;
             if (BackupStatus.BackupRunning(queue)) { ShowLoginBlocked(FindForm(), "Neu anmelden"); return; }
             var t = r.Target;
             if (!Relogin(FindForm(), t)) return;
@@ -794,7 +831,7 @@ namespace ToxArchiv
         void Compare()
         {
             var r = Selected();
-            if (r == null || r.Target == null || Closing) return;
+            if (r == null || r.Target == null || r.Target.Mode == StoreMode.Encrypted || Closing) return;
             string key = Key(r.Job.Id, r.Target.Id);
             CompareForm open;
             if (compares.TryGetValue(key, out open) && !open.IsDisposed)

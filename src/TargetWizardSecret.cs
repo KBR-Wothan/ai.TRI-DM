@@ -196,6 +196,14 @@ namespace ToxArchiv
             lblSecretError.Text = "";
             cbShowPw.Checked = false;
             ShowPasswords();
+            if (secretStep == SecretStep.Blocked)
+            {
+                // das Kennwort des Auftrags ist nicht lesbar: weder ein neues noch ein anderes – erst „Kennwort eingeben …“
+                lblHead.Text = L.T("Kennwort der verschlüsselten Sicherung");
+                pnlCreate.Visible = pnlConnect.Visible = cbShowPw.Visible = false;
+                lblSecretError.Text = TargetSetup.BlockedText;
+                return;
+            }
             bool create = secretStep == SecretStep.Create;
             pnlCreate.Visible = create;
             pnlConnect.Visible = !create;
@@ -245,6 +253,7 @@ namespace ToxArchiv
         /// Hintergrund und geht danach selbst weiter (oder fragt nach der Marke).</summary>
         bool TakeSecret()
         {
+            if (secretStep == SecretStep.Blocked) return false;
             lblSecretError.Text = "";
             if (secretStep == SecretStep.Create)
             {
@@ -380,7 +389,9 @@ namespace ToxArchiv
                     added.PendingTag = connectedTag;
                     List<Account> accs;
                     try { accs = AccountStore.Load(); } catch (Exception) { accs = new List<Account>(); }
-                    EmergencySheet.Save(d.FileName, EmergencySheet.Html(TargetSetup.SheetJob(job, added), pw, accs, DateTime.Now));
+                    // „Notfallblatt …“ im Auftragsfenster: der Auftrag ohne neues Ziel
+                    var sheetJob = purpose == Purpose.Sheet ? TargetSetup.SheetJob(job) : TargetSetup.SheetJob(job, added);
+                    EmergencySheet.Save(d.FileName, EmergencySheet.Html(sheetJob, pw, accs, DateTime.Now));
                     sheetPath = d.FileName;
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)

@@ -104,12 +104,13 @@ namespace ToxArchiv
 
         /// <summary>Legt beim Speichern des Auftrags ab, was der Assistent vorbereitet hat: das neue Kennwort und je Ziel die
         /// Repository-Kennung mit ihrer Marke (ohne Marke die des Auftrags); danach sind die Felder leer. Eine Marke ohne
-        /// Kennung bleibt unbeachtet.</summary>
+        /// Kennung bleibt unbeachtet. Das Kennwort nur, wenn der Auftrag jetzt ein verschlüsseltes Ziel hat (eines, das vor dem
+        /// Speichern wieder entfernt wurde, hinterlässt keine Kennwortdatei).</summary>
         public static void ApplyPending(BackupJob job)
         {
             if (!string.IsNullOrEmpty(job.PendingPassword))
             {
-                Write(job.Id, job.PendingPassword);
+                if (job.HasEncrypted) Write(job.Id, job.PendingPassword);
                 job.PendingPassword = null;
             }
             foreach (var t in job.Targets)
