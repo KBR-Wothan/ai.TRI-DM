@@ -191,6 +191,7 @@ namespace Aitri.Core.Tests
                 ["inbox.newJob"] = "",
                 ["inbox.editJob"] = "",
                 ["tasks.open"] = "",
+                ["overview.open"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

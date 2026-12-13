@@ -157,6 +157,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenOverviewsAsync()
+        {
+            Calls.Add(nameof(OpenOverviewsAsync));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using Aitri.Reports;
 using Aitri.Tasks;
 using Aitri.Testing;
 using Avalonia.Headless;
@@ -97,5 +98,45 @@ namespace Aitri.Tests
             tw.Close();
             w.Close();
         }
+            /// <summary>Übersichten (Stufe C): Rechnungen aus der Datenbank, Langzeitvergleich, CSV-Export und Einlesen der Zählerliste.</summary>
+        [AvaloniaFact]
+        public void Overviews_InvoicesExportImport()
+        {
+            var platform = new FakePlatform();
+            var (w, settingsDir) = Open(platform, Path.Combine(_env.Root, "Betrachter", "pdfansicht.exe"));
+            var store = new DocStore(settingsDir);
+            var d = new DocData { Type = "rechnung", Client = "privat" };
+            d.Fields.AddRange([F("belegdatum", "2025-03-01"), F("brutto", "119.00"), F("bezahlt", "ja")]);
+            store.Save("aa11", Path.Combine(_env.Root, "Archiv", "a.pdf"), d, "Stadtwerke Musterstadt", "Belege");
+
+            _ = w.NewContext().Ui.OpenOverviewsAsync();
+            OverviewWindow? ow = null;
+            Pump.Until(() => (ow = w.OverviewWindow) is { Idle: true });
+            Assert.Equal("Stadtwerke Musterstadt", ow!.Table!.Rows[0].Cells[1]);
+            Assert.Equal("bezahlt", ow.Table.Rows[0].Cells[8]);
+
+            ow.SetKind(OverviewKind.InvoicesBySender);
+            Pump.Until(() => ow.Table!.Columns.Any(c => c.Name == "2025"));
+
+            string csv = Path.Combine(_env.Root, "export.csv");
+            string list = Path.Combine(_env.Root, "Zähler.csv");
+            File.WriteAllText(list, "Zählernummer;Objekt;Ablesedatum;Zählerstand\r\nW 77;Haus A;31.12.2024;150\r\n", new System.Text.UTF8Encoding(true));
+            ow.PickFile = save => System.Threading.Tasks.Task.FromResult<string?>(save ? csv : list);
+            Click(FindButton(ow, "CSV exportieren"));
+            Pump.Until(() => File.Exists(csv) && ow.Status.Length > 0);
+            Assert.StartsWith("Absender;2025;Summe", File.ReadAllText(csv).TrimStart('\uFEFF'));
+
+            Click(FindButton(ow, "Zählerliste einlesen"));
+            Pump.Until(() => ow.Idle && ow.Status.Contains("1 Zähler"));
+            Assert.Equal("W77", ow.Table!.Rows[0].Cells[0]);
+            Assert.Single(store.Readings());
+
+            ow.Close();
+            w.Close();
+        }
+
+        static Button FindButton(Window w, string text)
+            => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Button>()
+                .First(b => (b.Content as string ?? "").Replace("_", "").StartsWith(text, StringComparison.Ordinal));
     }
 }
