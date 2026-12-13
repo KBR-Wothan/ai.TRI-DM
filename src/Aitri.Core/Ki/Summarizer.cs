@@ -59,7 +59,7 @@ The folder list follows as JSON (paths relative to the folder, ""dir"" = folder,
             ArgumentNullException.ThrowIfNull(doc);
             string text = doc.Text ?? "";
             if (doc.TextLayerMissing || text.Trim().Length < MinTextChars)
-                throw new ArgumentException(L.T("Die Datei enthält keinen lesbaren Text (z. B. ein Scan) – Zusammenfassen braucht Text."), nameof(doc));
+                throw new ArgumentException(L.T("Die Datei enthält keinen lesbaren Text (z. B. ein Scan) – Zusammenfassen braucht Text."));
             if (text.Length > IDocumentReader.DefaultMaxChars) text = text.Substring(0, IDocumentReader.DefaultMaxChars);
             var data = new JsonObject
             {
