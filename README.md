@@ -702,6 +702,34 @@ Neue Übersichten im Fenster „Übersichten“:
 | Darlehen | Tilgungsverlauf je Darlehen: Rate, Zinsen, Tilgung, Restschuld; Summen |
 | Gesundheit | Rechnungen mit Stand offen/eingereicht/erstattet, Eigenanteil; Summen je Jahr |
 
+### Kontoumsätze abgleichen (Stufe F)
+
+Befehl **„Kontoumsätze abgleichen“** (Befehlspalette, Kategorie Aufgaben). ai.TRI liest die Umsätze, die das Online-Banking als CSV
+exportiert, und gleicht die Abgänge mit den Rechnungen in den Belegdaten ab. **Kein Bankzugang, keine Buchung:** nur lesen, erinnern,
+zeigen, exportieren.
+
+- **Einlesen:** „Umsätze einlesen …“, eine oder mehrere Dateien (.csv, auch .xlsx). Die Spalten werden an ihren Namen erkannt –
+  Commerzbank (`Buchungstag; Wertstellung; Umsatzart; Buchungstext; Betrag; Währung; IBAN Kontoinhaber`), Sparkasse (CAMT-CSV mit
+  Soll/Haben oder Betrag), DKB, ING u. ä.; Vorspannzeilen vor der Kopfzeile werden übersprungen. Gläubiger-ID und Mandatsreferenz kommen
+  aus eigenen Spalten oder aus dem Verwendungszweck. Ein Umsatz, der schon eingelesen ist, wird erkannt (dieselbe Datei zweimal oder
+  überlappende Zeiträume schaden nicht).
+- **Abgleich:** ein Abgang passt zu einem Beleg mit Betrag (brutto; bei Abrechnung und Steuerbescheid die Nachzahlung), wenn das Datum
+  zwischen Belegdatum − 7 Tagen und Fälligkeit (sonst Belegdatum + 30) + 60 Tagen liegt und
+  - **sicher:** Betrag gleich und Rechnungs-, Kunden-, Vertragsnummer, Aktenzeichen oder Mandatsreferenz im Verwendungszweck – oder
+    gleiche Gläubiger-ID (Lastschrift);
+  - **wahrscheinlich:** Betrag gleich und der Absender steht bei der Gegenseite;
+  - **unsicher:** Nummer und Name passen, der Betrag nicht (Teilzahlung, Skonto).
+- Nur **sichere und eindeutige** Treffer (ein Umsatz – ein Beleg) ordnet ai.TRI selbst zu; alles andere steht unter **„Vorschläge
+  prüfen“** zum Bestätigen oder Ablehnen. Eine bestätigte Zuordnung erledigt die Zahlungsaufgabe des Belegs (mit Vermerk im Verlauf) und
+  die Rechnung gilt in den Übersichten als bezahlt. Ablehnen öffnet die Aufgabe wieder; ein abgelehntes Paar wird nie wieder vorgeschlagen.
+- **Ansichten:** Vorschläge prüfen, zugeordnete Zahlungen, Abgänge ohne Beleg (fehlt ein Beleg im Archiv?), Rechnungen ohne Zahlung,
+  alle Umsätze – jede als CSV.
+- Neue Belegfelder für alle Typen: **Gläubiger-ID** und **Mandatsreferenz** (aus Lastschriftankündigungen), damit Lastschriften sicher
+  zugeordnet werden. Belegdaten.db Fassung 5 (Tabellen `umsatz`, `zuordnung`).
+
+Nicht enthalten: Abruf per FinTS/HBCI (kommt nach V1; Zugangsdaten bleiben bei dir), Kontoauszug-PDFs aus dem Archiv als Umsatzquelle,
+eingehende Zahlungen (Erstattungen) gegen Belege.
+
 ### Bestandsauswertung (Stufe D)
 
 Befehlspalette → **„Bestand auswerten“**. Wertet die schon abgelegten PDFs unter der Archivwurzel eines Belegeingang-Jobs nachträglich mit

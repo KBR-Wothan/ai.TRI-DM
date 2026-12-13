@@ -63,6 +63,7 @@ namespace Aitri
             D(@"faelligAm"),
             C(@"zahlungsart", @"ueberweisung", @"lastschrift", @"bar", @"karte", @"verrechnet"),
             C(@"bezahlt", YesNo),
+            T(@"glaeubigerId"), T(@"mandatsreferenz"),
         ];
 
         /// <summary>Die Belegtypen in der Reihenfolge, in der die KI sie angeboten bekommt.</summary>
@@ -141,6 +142,8 @@ namespace Aitri
             @"kundennummer" => L.T("Kundennummer"),
             @"vertragsnummer" => L.T("Vertragsnummer"),
             @"aktenzeichen" => L.T("Aktenzeichen"),
+            @"glaeubigerId" => L.T("Gläubiger-ID"),
+            @"mandatsreferenz" => L.T("Mandatsreferenz"),
             @"kostenstelle" => L.T("Kostenstelle"),
             @"objekt" => L.T("Objekt"),
             @"kategorie" => L.T("Kategorie"),

@@ -21,6 +21,7 @@ namespace Aitri
         const string Words = "belege scans eingang posteingang texterkennung ocr ablegen archiv";
         const string OverviewWords = "rechnungen fixkosten zähler verbrauch ablesung kosten auswertung jahr excel csv export";
         const string BestandWords = "bestand altbestand archiv auswerten ki nachträglich dubletten prüfliste zählerstände kosten";
+        const string PaymentWords = "kontoauszug umsätze bank csv zahlung bezahlt abgleich commerzbank sparkasse lastschrift überweisung offene posten";
         const string TaskWords = "fristen termine erinnerung zahlen rechnung kündigung widerspruch einspruch kalender ical tickets";
 
         public static void Register(CommandRegistry r)
@@ -32,6 +33,7 @@ namespace Aitri
             r.Add(new CommandDef("tasks.open", "Aufgaben öffnen", "Aufgaben", Keywords: TaskWords), HasJobs, c => c.Ui.OpenTasksAsync(), WhyNot);
             r.Add(new CommandDef("overview.open", "Übersichten öffnen", "Aufgaben", Keywords: OverviewWords), HasJobs, c => c.Ui.OpenOverviewsAsync(), WhyNot);
             r.Add(new CommandDef("bestand.open", "Bestand auswerten", "Aufgaben", Keywords: BestandWords), HasJobs, c => c.Ui.OpenBestandAsync(), WhyNot);
+            r.Add(new CommandDef("payments.open", "Kontoumsätze abgleichen", "Aufgaben", Keywords: PaymentWords), HasJobs, c => c.Ui.OpenPaymentsAsync(), WhyNot);
         }
 
         /// <summary>„Noch kein Belegeingang eingerichtet – mit „Belegeingang: neuer Job …“ anlegen.“</summary>
