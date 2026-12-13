@@ -230,6 +230,7 @@ namespace Aitri
 
         /// <summary>Das offene Übersichtsfenster, sonst null (für Tests).</summary>
         internal Reports.OverviewWindow? OverviewWindow => _ui?.OverviewWindow;
+        internal Reports.BestandWindow? BestandWindow => _ui?.BestandWindow;
 
         /// <summary>Holt das Hauptfenster nach vorn (minimiert: wiederhergestellt), z. B. bevor der Belegeingang darüber erscheint.</summary>
         internal void BringToFront()

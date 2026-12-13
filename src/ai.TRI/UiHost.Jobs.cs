@@ -26,6 +26,7 @@ namespace Aitri
         InboxWindow? _inbox;
         TasksWindow? _tasks;
         OverviewWindow? _overviews;
+        BestandWindow? _bestand;
         InboxRunner? _proposer;
 
         /// <summary>Das offene Belegeingang-Fenster, sonst null (für Tests und das Hauptfenster).</summary>
@@ -125,6 +126,34 @@ namespace Aitri
             w.Show();
             return Task.CompletedTask;
         }
+
+        /// <summary>Bestandsauswertung öffnen (Befehl): wie die Übersichten ein eigenes Fenster; ist es offen, wird es nach vorn geholt.</summary>
+        public Task OpenBestandAsync()
+        {
+            if (_rt.Services.Jobs == null)
+            {
+                Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
+                return Task.CompletedTask;
+            }
+            _window.BringToFront();
+            if (_bestand is { IsVisible: true } open)
+            {
+                if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+                open.Activate();
+                return Task.CompletedTask;
+            }
+            var w = new BestandWindow(this);
+            w.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_bestand, w)) _bestand = null;
+            };
+            _bestand = w;
+            w.Show();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Das offene Fenster der Bestandsauswertung, sonst null (für Tests).</summary>
+        internal BestandWindow? BestandWindow => _bestand is { IsVisible: true } w ? w : null;
 
         /// <summary>Das offene Übersichtsfenster, sonst null (für Tests).</summary>
         internal OverviewWindow? OverviewWindow => _overviews is { IsVisible: true } w ? w : null;
