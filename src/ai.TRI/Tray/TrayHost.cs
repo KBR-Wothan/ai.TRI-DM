@@ -77,6 +77,8 @@ namespace Aitri
         List<string> _jobNames = new();
         IReadOnlyList<string> _jobProblems = [];   // Job-Dateien, die sich nicht laden ließen (I2); nur UI-Thread
         string _shownProblems = "";                 // zuletzt gemeldet (je Änderung einmal); nur UI-Thread
+        TaskSummary _taskSummary = new(0, 0);       // überfällige und bald fällige Aufgaben (Stufe B); nur UI-Thread
+        string _shownTasks = "";                    // zuletzt gemeldete Aufgaben (je Änderung einmal); nur UI-Thread
         Task _checks = Task.CompletedTask;
         int _openRuns;
         long _lastClick;          // Zeitpunkt (Stopwatch) des letzten Klicks aufs Symbol, der etwas öffnete; nur UI-Thread
@@ -234,9 +236,24 @@ namespace Aitri
 
         /// <summary>„Belegeingang öffnen“ bzw. Klick auf eine Meldung: <c>ai.TRI.exe --inbox "&lt;Job&gt;"</c> (ohne Job: das Fenster lässt wählen).</summary>
         public void OpenInbox(string? job)
+            => StartSelf(string.IsNullOrEmpty(job) ? [Program.InboxOption] : [Program.InboxOption, job], job);
+
+        /// <summary>„Aufgaben öffnen“ bzw. Klick auf die Meldung der Aufgaben: <c>ai.TRI.exe --tasks</c>.</summary>
+        public void OpenTasks() => StartSelf([Program.TasksOption], null);
+
+        /// <summary>Der Name, unter dem die Meldung der Aufgaben steht (ein Klick darauf öffnet das Aufgabenfenster, nicht den Belegeingang).</summary>
+        internal static string TasksNoticeName => L.T("Aufgaben und Fristen");
+
+        /// <summary>Ein Klick auf eine Meldung: die der Aufgaben öffnet das Aufgabenfenster, jede andere den Belegeingang ihres Jobs.</summary>
+        void OnNoticeChosen(string job)
+        {
+            if (job == TasksNoticeName) OpenTasks();
+            else OpenInbox(job);
+        }
+
+        void StartSelf(string[] args, string? job)
         {
             if (_exiting || _disposed) return;
-            string[] args = string.IsNullOrEmpty(job) ? [Program.InboxOption] : [Program.InboxOption, job];
             Observe(Task.Run(() =>
             {
                 try
@@ -279,6 +296,7 @@ namespace Aitri
             {
                 Command = new MenuCommand(() => OpenInbox(_jobNames.Count == 1 ? _jobNames[0] : null)),
             });
+            menu.Items.Add(new NativeMenuItem(L.T("Aufgaben öffnen")) { Command = new MenuCommand(OpenTasks) });
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(new NativeMenuItem(L.T("Beenden")) { Command = new MenuCommand(Exit) });
             Icon.Menu = menu;
@@ -392,7 +410,7 @@ namespace Aitri
             string? runningJob = _running.Where(kv => Stopwatch.GetElapsedTime(kv.Value, now) >= shown).Select(kv => kv.Key).FirstOrDefault();
             TrayState s = runningJob != null ? TrayState.Running
                 : _jobProblems.Count > 0 || _views.Values.Any(v => v.Outcome is RunOutcome.Failed or RunOutcome.DoneWithErrors or RunOutcome.InvalidJob) ? TrayState.Error
-                : _views.Values.Any(v => v.Pending > 0 || v.Outcome == RunOutcome.KiSkipped) ? TrayState.Waiting
+                : _views.Values.Any(v => v.Pending > 0 || v.Outcome == RunOutcome.KiSkipped) || _taskSummary.Total > 0 ? TrayState.Waiting
                 : TrayState.Idle;
             Icon.ToolTipText = ToolTip(runningJob);
             if (s == State) return;
@@ -412,6 +430,7 @@ namespace Aitri
                 : _views.Where(kv => kv.Value.Summary.Length > 0).OrderByDescending(kv => kv.Value.When).Select(kv => L.F("{0}: {1}", kv.Key, kv.Value.Summary))
                     .FirstOrDefault();
             string text = line == null ? AppInfo.Name : AppInfo.Name + "\n" + line;
+            if (_taskSummary.Total > 0) text += "\n" + _taskSummary.Text();
             return text.Length <= MaxToolTip ? text : text.Substring(0, MaxToolTip - 1) + "…";
         }
 
@@ -424,7 +443,7 @@ namespace Aitri
         bool Show(IReadOnlyList<JobNotice> notices)
         {
             if (_exiting || _disposed || notices.Count == 0) return false;
-            NotificationWindow w = NotificationWindow.Show(Notification, notices, job => OpenInbox(job));
+            NotificationWindow w = NotificationWindow.Show(Notification, notices, OnNoticeChosen);
             if (w == Notification) return true;
             Notification = w;
             w.Closed += (_, _) =>
@@ -478,6 +497,7 @@ namespace Aitri
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { Trace.TraceWarning(@"TrayHost: " + e.GetType().Name); }
                 statuses.Add((j.Name, s));
             }
+            TaskSummary tasks = ReadTasks();
             List<JobNotice> notices = statuses.Where(x => x.Status is { Notified: false } s && s.Notice.Length > 0)
                 .Select(x => new JobNotice(x.Name, x.Status!.Notice, true)).ToList();
             bool shown = false;
@@ -485,10 +505,12 @@ namespace Aitri
             {
                 if (_disposed) return;
                 _jobProblems = problems;
+                _taskSummary = tasks;
                 Merge(statuses);
                 Loaded = true;
                 if (notices.Count > 0) shown = Show(notices);
                 ShowProblems();
+                ShowTasks();
             });
             if (shown)
                 foreach (JobNotice n in notices) JobNotices.MarkNotified(_jobs, n);   // nur, was wirklich gezeigt wurde
@@ -507,6 +529,38 @@ namespace Aitri
                 return;
             }
             if (text != _shownProblems && Show([new JobNotice(AppInfo.Name, text, false)])) _shownProblems = text;
+        }
+
+        /// <summary>
+        /// Überfällige und bald fällige Aufgaben (Thread des Pools; Konzept Stufe B: Erinnerung am Symbol im Infobereich). Ohne Belegdaten oder
+        /// nicht lesbar: keine – das Symbol hängt nie an den Aufgaben.
+        /// </summary>
+        TaskSummary ReadTasks()
+        {
+            try
+            {
+                return DocStore.For(_jobs) is { } docs ? docs.Summary(DateOnly.FromDateTime(DateTime.Now)) : new TaskSummary(0, 0);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning(@"TrayHost: tasks " + e.GetType().Name);
+                return new TaskSummary(0, 0);
+            }
+        }
+
+        /// <summary>
+        /// Die fälligen Aufgaben als Meldung (UI-Thread) – einmal je Änderung von „überfällig / bald fällig“ (nicht bei jedem Neulesen); ein Klick
+        /// öffnet das Aufgabenfenster.
+        /// </summary>
+        void ShowTasks()
+        {
+            string text = _taskSummary.Text();
+            if (text.Length == 0)
+            {
+                _shownTasks = "";
+                return;
+            }
+            if (text != _shownTasks && Show([new JobNotice(TasksNoticeName, text, false)])) _shownTasks = text;
         }
 
         /// <summary>Übernimmt gelesene Jobs und Zustände (UI-Thread): Menü bei neuen Namen, Ergebnisse aus dem Zustand, außer ein neuerer Lauf ohne Zustand gilt noch.</summary>
