@@ -1523,3 +1523,13 @@
 1918	No job with errors in the queue.
 1919	Error message and path (without user folder)
 1920	The file contains no readable text (e.g. a scan) – summarizing needs text.
+1921	Reading the folder …
+1922	The folder is empty.
+1923	Documents cannot be read here.
+1924	Reading the file …
+1925	Overview: {0}
+1926	Summary: {0}
+1927	Shortened: only some of the entries were sent.
+1928	Shortened: only the beginning was sent.
+1929	Sent: {0}
+1930	Copied to the clipboard.
