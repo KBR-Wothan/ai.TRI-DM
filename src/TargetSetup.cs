@@ -6,6 +6,10 @@ using System.Text;
 
 namespace ToxArchiv
 {
+    /// <summary>Kennwortschritt des Zielassistenten bei der Ablageart „verschlüsselt“: keiner (der Auftrag hat schon ein
+    /// Kennwort), ein neues festlegen oder eine vorhandene Sicherung verbinden.</summary>
+    public enum SecretStep { None, Create, Connect }
+
     /// <summary>
     /// Logik des Zielassistenten und der Kontoanmeldung ohne Oberfläche: Verbindungstest, Antworten auf rclones
     /// Einrichtungsfragen, Beginn einer Anmeldung (neu oder „Neu anmelden“), Ordner beim Anbieter, Webadresse, Namen.
@@ -102,6 +106,140 @@ namespace ToxArchiv
         static TargetCheck NotOk(RcloneProblem p, string msg)
         {
             return new TargetCheck { Ok = false, Problem = p, Message = msg ?? "" };
+        }
+
+        // ---------- Verschlüsselt: Ablageart, Kennwort, Verbinden ----------
+
+        /// <summary>Darf am geprüften Zielordner (ResticRepo.Probe) mit dieser Ablageart gesichert werden? null, wenn ja; sonst
+        /// der Grund. Verschlüsselt braucht einen leeren Ordner oder eine vorhandene verschlüsselte Sicherung; Zeitreise und
+        /// Spiegel nie in eine verschlüsselte Sicherung (sie legten ihre Ordner neben das Repository). Eine Sicherung ohne
+        /// Verschlüsselung bleibt für Zeitreise und Spiegel wählbar wie bisher; die Erreichbarkeit prüft dort der Verbindungstest.</summary>
+        public static string ModeBlocker(RepoPlace place, StoreMode mode, string probeMessage)
+        {
+            switch (mode)
+            {
+                case StoreMode.Encrypted:
+                    switch (place)
+                    {
+                        case RepoPlace.Empty:
+                        case RepoPlace.Repository: return null;
+                        case RepoPlace.Foreign:
+                            return string.IsNullOrEmpty(probeMessage) ? L.T("Der Zielordner ist nicht leer. Bitte einen leeren Ordner wählen.") : probeMessage;
+                        case RepoPlace.Unreachable:
+                            return string.IsNullOrEmpty(probeMessage) ? L.T("Der Zielordner ist nicht erreichbar.") : probeMessage;
+                        default: throw new NotSupportedException(@"RepoPlace " + place);
+                    }
+                case StoreMode.TimeTravel:
+                case StoreMode.Mirror:
+                    return place == RepoPlace.Repository
+                        ? L.T("Im Zielordner liegt eine verschlüsselte Sicherung. Bitte einen anderen Ordner wählen – oder die Ablageart „Verschlüsselt“, um sie fortzusetzen.")
+                        : null;
+                default: throw new NotSupportedException(@"StoreMode " + mode);
+            }
+        }
+
+        /// <summary>Das Kennwort des Auftrags: das vorgemerkte (PendingPassword), sonst das gespeicherte; null, wenn er keins hat
+        /// (oder das gespeicherte nicht mehr lesbar ist). Lesefehler wie bei JobSecret.Read.</summary>
+        public static string JobPassword(BackupJob job)
+        {
+            if (!string.IsNullOrEmpty(job.PendingPassword)) return job.PendingPassword;
+            return JobSecret.Read(job.Id);
+        }
+
+        /// <summary>Welcher Kennwortschritt folgt auf den Verbindungstest? Leerer Ordner: ein neues Kennwort (Create), außer der
+        /// Auftrag hat schon eins (None, das Ziel nutzt es mit); vorhandene verschlüsselte Sicherung: Connect. Fremder oder nicht
+        /// erreichbarer Ordner: None (ModeBlocker hält den Assistenten dort schon an).</summary>
+        public static SecretStep SecretNeeded(BackupJob job, RepoPlace place)
+        {
+            switch (place)
+            {
+                case RepoPlace.Empty: return JobPassword(job) != null ? SecretStep.None : SecretStep.Create;
+                case RepoPlace.Repository: return SecretStep.Connect;
+                case RepoPlace.Foreign:
+                case RepoPlace.Unreachable: return SecretStep.None;
+                default: throw new NotSupportedException(@"RepoPlace " + place);
+            }
+        }
+
+        /// <summary>
+        /// „Vorhandene Sicherung verbinden“: Öffnet das Repository am Ziel t und liest seine Marken. Hat der Auftrag schon ein
+        /// Kennwort (JobPassword), wird nur dieses versucht – eine Sicherung mit anderem Kennwort gehört nicht in diesen Auftrag;
+        /// sonst das eingegebene (jedes, auch eines, das EntryError ablehnte). Erfolg: null, t.PendingRepoId gesetzt und – nur
+        /// wenn der Auftrag noch keins hatte – job.PendingPassword = typedPassword. Sonst ein Text; dann ist nichts gesetzt.
+        /// Schreibt nichts in den Datenordner und nichts ans Ziel. Ruft restic auf: nicht im Oberflächen-Thread.
+        /// </summary>
+        public static string ConnectCheck(BackupJob job, BackupTarget t, string typedPassword, Progress p, out List<string> tags)
+        {
+            tags = new List<string>();
+            string own = JobPassword(job);
+            string pw = own ?? typedPassword;
+            if (string.IsNullOrEmpty(pw)) return L.T("Bitte das Kennwort der Sicherung eingeben.");
+            string id;
+            List<string> found;
+            try
+            {
+                id = ResticRepo.Open(t, pw, p);
+                found = ResticRepo.Tags(t, pw, p);
+            }
+            catch (ResticException ex)
+            {
+                if (ex.Problem == ResticProblem.WrongPassword)
+                    return own != null
+                        ? L.T("Diese Sicherung hat ein anderes Kennwort als der Auftrag. Bitte einen eigenen Auftrag für sie anlegen.")
+                        : L.T("Das Kennwort passt nicht zu dieser Sicherung.");
+                if (ex.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
+                return ex.Message;
+            }
+            tags = found;
+            t.PendingRepoId = id;
+            if (own == null) job.PendingPassword = typedPassword;
+            return null;
+        }
+
+        /// <summary>Was liegt am Ziel (ResticRepo.Probe)? Für den Assistenten wie Test auf einer Kopie der rclone-Konfiguration:
+        /// geht auch während einer Sicherung und schreibt nie in die gemeinsame rclone.conf. Nur Lesen.</summary>
+        public static RepoPlace Probe(BackupTarget t, Progress p, out string message)
+        {
+            string msg = "";
+            var place = WithRclone(t, rc => ResticRepo.Probe(new TargetFs(t, rc) { Progress = p ?? new Progress() }, out msg));
+            message = msg;
+            return place;
+        }
+
+        /// <summary>Der Auftrag für das Notfallblatt im Assistenten: eine Kopie von job mit dem neuen Ziel added (das noch nicht
+        /// zum Auftrag gehört). Ziele ohne vorgemerkte Marke, für die es noch keinen Zustandsordner gibt (also auch keine
+        /// gemerkte Bindung), bekommen in der Kopie die Marke des Auftrags – so liest das Blatt keine Bindung, deren Ordner es
+        /// dafür erst anlegen müsste: Der Assistent schreibt nichts in den Datenordner.</summary>
+        public static BackupJob SheetJob(BackupJob job, BackupTarget added)
+        {
+            var c = job.Clone();
+            c.Targets.Add(new BackupTarget
+            {
+                Id = added.Id, Name = added.Name, Path = added.Path, Kind = added.Kind, Remote = added.Remote, Mode = added.Mode,
+                PendingRepoId = added.PendingRepoId, PendingTag = added.PendingTag,
+            });
+            foreach (var t in c.Targets)
+                if (string.IsNullOrEmpty(t.PendingTag) && !Directory.Exists(BackupPaths.TargetStatePath(c.Id, t.Id)))
+                    t.PendingTag = ResticRepo.DefaultTag(c);
+            return c;
+        }
+
+        /// <summary>Vorgabe für den Dateinamen des Notfallblatts: „Notfallblatt &lt;Auftragsname&gt;.html“, Zeichen, die in
+        /// Dateinamen nicht gehen, durch „_“ ersetzt; ohne Namen „Notfallblatt.html“.</summary>
+        public static string SheetFileName(string jobName)
+        {
+            string n = (jobName ?? "").Trim();
+            foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
+            n = n.Trim().TrimEnd('.');
+            return n.Length == 0 ? L.T("Notfallblatt") + @".html" : L.F("Notfallblatt {0}", n) + @".html";
+        }
+
+        /// <summary>Marke, unter der der Auftrag eine verbundene Sicherung fortsetzt: bei genau einer Marke im Repository diese,
+        /// bei keiner die des Auftrags (ResticRepo.DefaultTag); bei mehreren null – dann fragt der Assistent.</summary>
+        public static string ConnectTag(BackupJob job, List<string> tags)
+        {
+            if (tags == null || tags.Count == 0) return ResticRepo.DefaultTag(job);
+            return tags.Count == 1 ? tags[0] : null;
         }
 
         // ---------- Ordner beim Anbieter ----------

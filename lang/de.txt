@@ -1644,7 +1644,6 @@
 1787	Das Programm kann das Nur-Lesen am Ziel nicht erzwingen.
 1788	Der Test legt den Zielordner an, falls er fehlt, schreibt eine kleine Testdatei, liest sie zurück und löscht sie wieder. Sonst ändert er am Ziel nichts.
 1789	Erneut testen
-1792	Der Anbieter kann die Dateien lesen.
 1793	Schritt {0} von {1}
 1794	Welche Art von Ziel?
 1795	Wie soll am Ziel abgelegt werden?
@@ -2144,3 +2143,49 @@
 2299	Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}
 2300	Das neue Kennwort ist abgelegt. Der Auftrag ließ sich aber nicht speichern, darum öffnet auch das alte Kennwort die Sicherung noch. Bitte den Auftrag speichern oder eine Sicherung starten, dann wird der alte Schlüssel entfernt: {0}
 2301	Nicht vermerkte Schlüssel: {0}
+2302	Der Zielordner ist nicht leer. Bitte einen leeren Ordner wählen.
+2303	Der Zielordner ist nicht erreichbar.
+2304	Im Zielordner liegt eine verschlüsselte Sicherung. Bitte einen anderen Ordner wählen – oder die Ablageart „Verschlüsselt“, um sie fortzusetzen.
+2305	Bitte das Kennwort der Sicherung eingeben.
+2306	Diese Sicherung hat ein anderes Kennwort als der Auftrag. Bitte einen eigenen Auftrag für sie anlegen.
+2307	Das Kennwort passt nicht zu dieser Sicherung.
+2308	Notfallblatt
+2309	Notfallblatt {0}
+2310	Verschlüsselt
+2311	Am Ziel ist nichts lesbar – weder Inhalte noch Namen. Zurück kommt man vorerst nur mit dem Notfallblatt und dem Programm restic.
+2312	Der Anbieter kann die Dateien lesen. Für vertrauliche Daten die Ablageart ‚Verschlüsselt‘ wählen.
+2313	Fertig
+2314	Die Sicherung wird mit einem Kennwort verschlüsselt. Es gilt für alle verschlüsselten Ziele dieses Auftrags und steht im nächsten Schritt auf dem Notfallblatt.
+2315	Kennwort erzeugen (empfohlen)
+2316	30 zufällige Zeichen in Gruppen – sicher und gut abzuschreiben.
+2317	Eigenes Kennwort eingeben
+2318	Kennwort:
+2319	Wiederholen:
+2320	Mindestens 12 Zeichen; nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen.
+2321	Im Zielordner liegt schon eine verschlüsselte Sicherung. Mit ihrem Kennwort lässt sie sich in diesem Auftrag fortsetzen.
+2322	Verbinden ist für den Wechsel auf einen neuen Rechner gedacht. Zwei Rechner dürfen nicht nebeneinander in dieselbe Sicherung schreiben.
+2323	Kennwort der Sicherung:
+2324	Der Auftrag hat schon ein Kennwort; die Sicherung wird damit geöffnet.
+2325	Welche Sicherung fortsetzen?
+2326	In diesem Ordner liegen Stände mehrerer Aufträge. Dieser Auftrag sichert unter der gewählten Kennung weiter.
+2327	Kennwort anzeigen
+2328	Notfallblatt speichern …
+2329	Ohne Bestätigung wird dieses Ziel nicht gesichert.
+2330	Im Zielordner liegt schon eine verschlüsselte Sicherung. Im nächsten Schritt lässt sie sich verbinden.
+2331	Der Zielordner ist leer: Die verschlüsselte Sicherung wird dort beim ersten Lauf angelegt.
+2332	Kennwort der verschlüsselten Sicherung
+2333	Vorhandene Sicherung verbinden
+2334	Die beiden Eingaben stimmen nicht überein.
+2335	Bitte wählen, welche Sicherung dieser Auftrag fortsetzt.
+2336	Die Sicherung wird geöffnet …
+2337	Sicherung geöffnet.
+2338	Für diese Sicherung gibt es schon ein Notfallblatt mit ihrem Kennwort. Haben Sie es noch, genügt die Bestätigung. Ein neues Blatt mit den Befehlen für dieses Ziel lässt sich hier trotzdem speichern.
+2339	Das Notfallblatt enthält das Kennwort und die Befehle, mit denen sich die Daten auch ohne dieses Programm zurückholen lassen. Ohne Kennwort sind die gesicherten Daten unwiederbringlich verloren.
+2340	Speichern Sie das Blatt, drucken Sie es aus und bewahren Sie es sicher auf – nicht nur in einem Ordner, der in diese verschlüsselte Sicherung geht.
+2341	Ich habe das Notfallblatt noch
+2342	Ich habe das Notfallblatt gedruckt oder sicher abgelegt
+2343	Gespeichert: {0}
+2344	Das Kennwort des Auftrags ist nicht lesbar.
+2345	Notfallblatt speichern
+2346	HTML-Seite
+2347	Das Notfallblatt ließ sich nicht speichern:

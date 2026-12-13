@@ -1129,7 +1129,6 @@
 1787	The program cannot enforce read-only access at the target.
 1788	The test creates the target folder if it is missing, writes a small test file, reads it back and deletes it again. Otherwise it changes nothing at the target.
 1789	Test again
-1792	The provider can read the files.
 1793	Step {0} of {1}
 1794	What kind of target?
 1795	How should the files be stored at the target?
@@ -1531,3 +1530,49 @@
 2299	At the target “{0}” the key of an earlier password could not be removed; nothing was changed: {1}
 2300	The new password is stored. However, the job could not be saved, so the old password still opens the backup as well. Please save the job or start a backup; the old key is then removed: {0}
 2301	Keys not noted: {0}
+2302	The target folder is not empty. Please choose an empty folder.
+2303	The target folder cannot be reached.
+2304	The target folder contains an encrypted backup. Please choose a different folder – or the storage mode “Encrypted” to continue it.
+2305	Please enter the password of the backup.
+2306	This backup has a different password than the job. Please create a separate job for it.
+2307	The password does not match this backup.
+2308	Emergency sheet
+2309	Emergency sheet {0}
+2310	Encrypted
+2311	Nothing at the target is readable – neither contents nor names. For now, the only way back is the emergency sheet and the program restic.
+2312	The provider can read the files. For confidential data choose the storage mode ‘Encrypted’.
+2313	Finish
+2314	The backup is encrypted with a password. It applies to all encrypted targets of this job and is printed on the emergency sheet in the next step.
+2315	Generate password (recommended)
+2316	30 random characters in groups – secure and easy to copy down.
+2317	Enter own password
+2318	Password:
+2319	Repeat:
+2320	At least 12 characters; only letters without umlauts, digits and common punctuation.
+2321	The target folder already contains an encrypted backup. With its password it can be continued in this job.
+2322	Connecting is meant for moving to a new computer. Two computers must not write into the same backup side by side.
+2323	Password of the backup:
+2324	The job already has a password; the backup is opened with it.
+2325	Which backup should be continued?
+2326	This folder contains snapshots of several jobs. This job continues backing up under the chosen identifier.
+2327	Show password
+2328	Save emergency sheet …
+2329	Without confirmation this target is not backed up.
+2330	The target folder already contains an encrypted backup. It can be connected in the next step.
+2331	The target folder is empty: the encrypted backup is created there on the first run.
+2332	Password of the encrypted backup
+2333	Connect existing backup
+2334	The two entries do not match.
+2335	Please choose which backup this job continues.
+2336	Opening the backup …
+2337	Backup opened.
+2338	An emergency sheet with its password already exists for this backup. If you still have it, confirming is enough. A new sheet with the commands for this target can still be saved here.
+2339	The emergency sheet contains the password and the commands to get the data back even without this program. Without the password the backed-up data is lost for good.
+2340	Save the sheet, print it and keep it in a safe place – not only in a folder that goes into this encrypted backup.
+2341	I still have the emergency sheet
+2342	I have printed the emergency sheet or stored it safely
+2343	Saved: {0}
+2344	The password of the job cannot be read.
+2345	Save emergency sheet
+2346	HTML page
+2347	The emergency sheet could not be saved:

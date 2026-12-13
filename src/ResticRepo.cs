@@ -78,6 +78,14 @@ namespace ToxArchiv
             Rclone rc;
             var fs = BackupRunner.OpenTarget(t, p, out rc);
             if (fs == null) { message = RcloneErrors.MissingText(t.Kind); return RepoPlace.Unreachable; }
+            return Probe(fs, out message);
+        }
+
+        /// <summary>Wie <see cref="Probe(BackupTarget, Progress, out string)"/> über einen schon geöffneten Zugang zum Ziel (der
+        /// Zielassistent arbeitet auf einer Kopie der rclone-Konfiguration, TargetSetup.Probe).</summary>
+        public static RepoPlace Probe(TargetFs fs, out string message)
+        {
+            message = "";
             var check = fs.Check();
             if (!check.Ok) { message = check.Message; return RepoPlace.Unreachable; }
             Dictionary<string, TargetEntry> list;
