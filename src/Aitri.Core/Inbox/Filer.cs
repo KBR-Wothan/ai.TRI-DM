@@ -76,12 +76,14 @@ namespace Aitri
         readonly TransferStore _transfer;
         readonly ProcessedList _processed;
         readonly JobSenders _senders;
+        readonly DocStore? _docs;
         readonly Guid _copyId = Guid.NewGuid();
 
         /// <param name="jobDir">Ordner des Jobs (Transfer.json, Verarbeitet.json, Gelernt.json, Text).</param>
         /// <param name="undo">Rückgängig-Verlauf; null = nichts aufzeichnen.</param>
         /// <param name="learned">Gelerntes des Jobs bei der Freigabe; null = automatischer Lauf (lernt nichts, legt keine Ordner an).</param>
-        public Filer(IPlatform p, InboxJob job, string jobDir, UndoJournal? undo, LearnedStore? learned)
+        /// <param name="docs">Datenbank der Belegdaten: die Belegdaten eines abgelegten Belegs werden dort gespeichert; null = nicht speichern.</param>
+        public Filer(IPlatform p, InboxJob job, string jobDir, UndoJournal? undo, LearnedStore? learned, DocStore? docs = null)
         {
             ArgumentNullException.ThrowIfNull(p);
             ArgumentNullException.ThrowIfNull(job);
@@ -92,6 +94,7 @@ namespace Aitri
             _jobDir = jobDir;
             _undo = undo;
             _learned = learned;
+            _docs = docs;
             _transfer = new TransferStore(jobDir);
             _processed = new ProcessedList(jobDir);
             _senders = JobSenders.For(job, jobDir);
@@ -431,7 +434,19 @@ namespace Aitri
             Try(() => DeleteText(e.Sha));
             if (row.NewSender is { } s) Try(() => _senders.Add(s.Long, s.Short));
             if (_learned != null) Try(() => _learned.Add(Learned(row)));
+            if (_docs != null && e.Proposal?.Data is { } data) Try(() => _docs.Save(e.Sha, target, data, SenderOf(row.Name), _job.Name ?? ""));
             return problems.Count == 0 ? null : L.F("Abgelegt, aber nicht alles vermerkt: {0}", string.Join("; ", problems));
+        }
+
+        /// <summary>
+        /// Der Absender (Kurzform) im freigegebenen Namen, wenn die Vorlage des Jobs mit {Absender} beginnt (nur dann steht er sicher vorn),
+        /// sonst null – für die Belegdaten.
+        /// </summary>
+        string? SenderOf(string name)
+        {
+            string template = (_job.Naming ?? new NamingProfile()).Template ?? "";
+            if (!template.TrimStart().StartsWith(@"{Absender", StringComparison.OrdinalIgnoreCase)) return null;
+            return SchemaNameParser.Parse(SchemaNameParser.StripExtension(name ?? ""), template).Sender;
         }
 
         /// <summary>

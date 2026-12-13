@@ -178,6 +178,7 @@ Den Ort zeigt auch das Einstellungsfenster (Strg+,). Dateien:
 | `ki-consent.json` | gemerkte Zustimmungen („für diese Funktion nicht mehr fragen“) und die Erlaubnis jedes Jobs, je mit dem Ziel des Anbieters |
 | `ki-usage-<jjjj-MM>.json` | Verbrauch je Monat: Anfragen, Tokens und geschätzte Kosten je Anbieter und Modell |
 | `secrets.dat` | die Schlüssel der KI-Anbieter, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt |
+| `Belegdaten.db` | Belegdaten aus dem Belegeingang (SQLite): je abgelegtem Beleg Typ, Mandant, Beträge, Nummern, Daten, Zählerstände mit Sicherheit und Fundstelle. Enthält sensible Daten – gehört in die Sicherung. In die Dokumente selbst schreibt ai.TRI nichts |
 | `Jobs\<Name>.json` | Einstellungen eines Jobs (Belegeingang) |
 | `Jobs\<Name>\` | Ordner des Jobs: Listen, Zustand und Protokolle (siehe unten) |
 
@@ -591,6 +592,27 @@ Infobereich gleichzeitig etwas ändert.
 
 Ohne KI-Anbieter geht alles außer „Neu vorschlagen“: Belege ohne Vorschlag („noch kein Vorschlag“) benennt man mit F2 und Strg+O von
 Hand. Zurückgenommene Freigaben (Strg+Z im Hauptfenster) siehe *Rückgängig*.
+
+### Belegdaten (Stufe A)
+
+Mit derselben Anfrage, die den Namen vorschlägt, liest die KI aus jedem Beleg **strukturierte Daten** ab: den **Belegtyp**
+(Rechnung, Immobilienrechnung, Gebührenbescheid, Versorgerabrechnung, Vertrag/Police/Beitrag; weitere Typen werden erkannt, tragen
+aber vorerst nur die gemeinsamen Felder), den **Adressaten** und die **Felder** (Belegdatum, Leistungszeitraum, Rechnungs-, Kunden-,
+Vertragsnummer, Aktenzeichen, Kostenstelle, Objekt, Kategorie, Netto/USt/Brutto, Währung, Fälligkeit, Zahlungsart; je Typ dazu z. B.
+Gebäude und Umlagefähigkeit, Raten und Widerspruchsfrist, Zählerstände, Verbrauch und Abschlag, Laufzeit und Kündigungstermin) – jedes
+Feld mit Sicherheit, Seite und Fundstelle. Gesendet wird dafür nichts zusätzlich.
+
+- **Die KI liest nur ab.** Rechnen und Vergleichen macht ai.TRI selbst: Brutto = Netto + USt, Fälligkeit nicht vor dem Belegdatum,
+  Zählerstand steigt, Verbrauch passt zur Differenz der Zählerstände. Geht etwas nicht auf oder ist der Adressat eine Firma, trägt der
+  Vorschlag die Marke **„Belegdaten prüfen“** und ist nie „sicher“ (wird also nie automatisch abgelegt). Unbrauchbare Felder fallen
+  weg, mit Hinweis; ein unbrauchbarer Teil „Belegdaten“ macht den Namensvorschlag nicht unbrauchbar.
+- **Mandant:** Jeder Datensatz trägt von Anfang an einen Mandanten, vorerst immer „privat“. Firmenbelege werden markiert, nie umgehängt.
+- **Anzeige:** In der Vorschlagsliste stehen die Belegdaten unter der Begründung („Belegdaten: Rechnung · Mandant privat · Brutto:
+  119,00 · …“, unsichere Werte mit „(?)“), darunter „Prüfen: …“ mit den Befunden.
+- **Speichern:** Mit dem Ablegen (Freigabe oder automatisch) kommen die Belegdaten in `Belegdaten.db` im Einstellungsort, zugeordnet
+  über die SHA-256 der abgelegten Datei (der Pfad wird nachgeführt). Ein erneutes Ablegen derselben Datei ersetzt den Datensatz.
+  Rückgängig nimmt den Datensatz nicht zurück; legt man den Beleg wieder ab, wird er ersetzt.
+- Bearbeiten der Belegdaten in der Liste, Aufgaben und Fristen (Stufe B) und Übersichten (Stufe C) folgen.
 
 ### Infobereich und Autostart
 

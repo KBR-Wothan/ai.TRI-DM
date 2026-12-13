@@ -233,7 +233,8 @@ namespace Aitri.Inbox
             string dir = _jobDir;
             IPlatform p = host.Platform;
             UndoJournal? undo = host.Services.Undo;
-            Filer filer = await Task.Run(() => new Filer(p, job, dir, undo, new LearnedStore(dir)));
+            DocStore? docs = host.Services.Jobs is { } jobs ? DocStore.For(jobs) : null;
+            Filer filer = await Task.Run(() => new Filer(p, job, dir, undo, new LearnedStore(dir), docs));
             var filing = new FilingJob(filer, rows, job.Name);
             queue.Enqueue(filing);
             var keys = chosen.Select(t => t.Key).ToList();
