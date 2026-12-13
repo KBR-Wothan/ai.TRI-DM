@@ -27,6 +27,7 @@ namespace Aitri
         TasksWindow? _tasks;
         OverviewWindow? _overviews;
         BestandWindow? _bestand;
+        PaymentsWindow? _payments;
         InboxRunner? _proposer;
 
         /// <summary>Das offene Belegeingang-Fenster, sonst null (für Tests und das Hauptfenster).</summary>
@@ -151,6 +152,34 @@ namespace Aitri
             w.Show();
             return Task.CompletedTask;
         }
+
+        /// <summary>Kontoumsätze abgleichen öffnen (Befehl): eigenes Fenster; ist es offen, wird es nach vorn geholt.</summary>
+        public Task OpenPaymentsAsync()
+        {
+            if (_rt.Services.Jobs == null)
+            {
+                Notify(L.T("Jobs lassen sich hier nicht einrichten."), error: true);
+                return Task.CompletedTask;
+            }
+            _window.BringToFront();
+            if (_payments is { IsVisible: true } open)
+            {
+                if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+                open.Activate();
+                return Task.CompletedTask;
+            }
+            var w = new PaymentsWindow(this);
+            w.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_payments, w)) _payments = null;
+            };
+            _payments = w;
+            w.Show();
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Das offene Fenster des Zahlungsabgleichs, sonst null (für Tests).</summary>
+        internal PaymentsWindow? PaymentsWindow => _payments is { IsVisible: true } w ? w : null;
 
         /// <summary>Das offene Fenster der Bestandsauswertung, sonst null (für Tests).</summary>
         internal BestandWindow? BestandWindow => _bestand is { IsVisible: true } w ? w : null;
