@@ -100,7 +100,7 @@ namespace Aitri.Resilienz.Tests
 
         static void AssertOk(RunReport r)
         {
-            Assert.True(r.Result == RunResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.True(r.Result == BackupResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
         }
 
         static SortedDictionary<string, string> Tree(string root)
@@ -283,7 +283,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             try { r = Run(job, 2, full: true); }
             finally { BackupRunner.TestLister = null; }
-            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.NotEqual(BackupResult.Failed, r.Result);
             Assert.Equal("x alt", File.ReadAllText(Akt(@"Docs\sub\x.txt")));
             Assert.False(Directory.Exists(Path.Combine(dst, "versionen")));
             var st = Stand(2);
@@ -311,7 +311,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             try { r = Run(job, 2, full: true); }
             finally { BackupRunner.TestLister = null; }
-            Assert.Equal(RunResult.Warnings, r.Result);
+            Assert.Equal(BackupResult.Warnings, r.Result);
             Assert.Contains(r.Warnings, w => w.Contains("Docs/sub/x.txt"));
             Assert.Equal(new[] { "Docs/a.txt" }, Keys(Stand(2)));
         }
@@ -343,7 +343,7 @@ namespace Aitri.Resilienz.Tests
             AssertOk(Run(job, 1));
             Directory.Move(src, src + "-weg");               // Quelle nicht erreichbar
             var r = Run(job, 2, full: true);
-            Assert.Equal(RunResult.Warnings, r.Result);
+            Assert.Equal(BackupResult.Warnings, r.Result);
             Assert.Equal("a", File.ReadAllText(Akt(@"Docs\a.txt")));
             Assert.False(Directory.Exists(Path.Combine(dst, "versionen")));
             Assert.True(Stand(2).Files.ContainsKey("Docs/a.txt"));
@@ -367,7 +367,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             try { r = Run(job, 2, full: true); }
             finally { BackupRunner.TestLister = null; }
-            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.NotEqual(BackupResult.Failed, r.Result);
             Assert.Equal("a alt", File.ReadAllText(Akt(@"Docs\a.txt")));
             Assert.False(File.Exists(Akt(@"Docs\b.txt")));
             Assert.False(Directory.Exists(Path.Combine(dst, "versionen")));
@@ -401,7 +401,7 @@ namespace Aitri.Resilienz.Tests
             Src("d.txt", "d neu", M2);
 
             var r2 = Run(job, 2, full: true, failAfter: "sync");
-            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(BackupResult.Failed, r2.Result);
             Assert.True(File.Exists(Path.Combine(StateDir(job), "abgleich.txt")));
             Assert.False(File.Exists(Path.Combine(dst, "_archivemanager", "staende", S(2) + ".tsv.gz")));
             Assert.Equal(S(1), Letzter(job).Stamp);
@@ -434,7 +434,7 @@ namespace Aitri.Resilienz.Tests
             var job = Job();
             AssertOk(Run(job, 1));
             Src("a.txt", "v2 länger", M2);
-            Assert.Equal(RunResult.Failed, Run(job, 2, full: true, failAfter: "sync").Result);
+            Assert.Equal(BackupResult.Failed, Run(job, 2, full: true, failAfter: "sync").Result);
             Assert.Equal("v2 länger", File.ReadAllText(Akt(@"Docs\a.txt")));
             Src("a.txt", "v3 noch länger", M2.AddDays(1));
 
@@ -456,7 +456,7 @@ namespace Aitri.Resilienz.Tests
             var job = Job();
             AssertOk(Run(job, 1));
             Src("a.txt", "v2 länger", M2);
-            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Assert.Equal(BackupResult.Failed, Run(job, 2, failAfter: "copy").Result);
             Assert.True(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
             Src("a.txt", "v3 noch länger", M2.AddDays(1));
 
@@ -517,7 +517,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r2;
             using (new FileStream(n, FileMode.Open, FileAccess.Read, FileShare.None))
                 r2 = Run(job, 2, full: true);                // rclone löscht nach dem Dateifehler nichts
-            Assert.Equal(RunResult.Warnings, r2.Result);
+            Assert.Equal(BackupResult.Warnings, r2.Result);
             Assert.Equal("d alt", File.ReadAllText(Akt(@"Docs\d.txt")));
             Assert.True(Stand(2).Files.ContainsKey("Docs/d.txt"));
             Assert.Contains(r2.Warnings, w => w.Contains("Docs/d.txt"));
@@ -606,7 +606,7 @@ namespace Aitri.Resilienz.Tests
             var job = Job();
             AssertOk(Run(job, 1));
             Src(@"sub\b.txt", "b neu, länger", M2);
-            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Assert.Equal(BackupResult.Failed, Run(job, 2, failAfter: "copy").Result);
             string sub = Path.Combine(src, "sub");
             BackupRunner.TestLister = d =>
             {
@@ -617,7 +617,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             try { r = Run(job, 3, full: true); }
             finally { BackupRunner.TestLister = null; }
-            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.NotEqual(BackupResult.Failed, r.Result);
             Assert.Equal(S(2), r.Stamp);
             Assert.Equal("b neu, länger", File.ReadAllText(Akt(@"Docs\sub\b.txt")));   // einzige Kopie bleibt
             Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\sub\b.txt")));
@@ -635,7 +635,7 @@ namespace Aitri.Resilienz.Tests
             var before = Tree(dst);
             byte[] letzter = File.ReadAllBytes(Path.Combine(StateDir(job), "letzter.tsv.gz"));
             var r = Run(job, 2, full: true, dry: true);
-            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.NotEqual(BackupResult.Failed, r.Result);
             Assert.True(r.Full);
             Assert.Equal(1, r.New);
             Assert.Equal(1, r.Changed);
@@ -655,7 +655,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             using (new FileStream(n, FileMode.Open, FileAccess.Read, FileShare.None))
                 r = Run(job, 2, full: true);
-            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.True(r.Result == BackupResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
             Assert.Contains(r.Warnings, w => w.Contains("neu.txt"));
             Assert.Equal("frei", File.ReadAllText(Akt(@"Docs\frei.txt")));
             Assert.Equal(new[] { "Docs/a.txt", "Docs/frei.txt" }, Keys(Stand(2)));
@@ -740,12 +740,12 @@ namespace Aitri.Resilienz.Tests
             var job = Job();
             AssertOk(Run(job, 1));
             Src("b.txt", "b neu, länger", M2);
-            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Assert.Equal(BackupResult.Failed, Run(job, 2, failAfter: "copy").Result);
             Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\b.txt")));
             File.SetLastWriteTime(Akt(@"Docs\b.txt"), M2.AddSeconds(1));
 
             var r = Run(job, 3, full: true);
-            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.NotEqual(BackupResult.Failed, r.Result);
             Assert.Equal(S(2), r.Stamp);
             Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\b.txt")));        // gesicherte Fassung bleibt
             Assert.Equal("b neu, länger", File.ReadAllText(Akt(@"Docs\b.txt")));
@@ -764,11 +764,11 @@ namespace Aitri.Resilienz.Tests
             var job = Job();
             AssertOk(Run(job, 1));
             Src("b.txt", "b neu, länger", M2);
-            Assert.Equal(RunResult.Failed, Run(job, 2, failAfter: "copy").Result);
+            Assert.Equal(BackupResult.Failed, Run(job, 2, failAfter: "copy").Result);
             Src("b.txt", "B NEU, LÄNGER", M2.AddSeconds(1));      // gleiche Größe, eine Sekunde später
 
             var r = Run(job, 3, full: true);
-            Assert.NotEqual(RunResult.Failed, r.Result);
+            Assert.NotEqual(BackupResult.Failed, r.Result);
             Assert.Equal(S(2), r.Stamp);
             Assert.Equal("b alt", File.ReadAllText(Ver(2, @"Docs\b.txt")));        // gesicherte Fassung bleibt
             Assert.Equal("B NEU, LÄNGER", File.ReadAllText(Akt(@"Docs\b.txt")));

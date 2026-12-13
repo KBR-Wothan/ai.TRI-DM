@@ -18,6 +18,7 @@ namespace Aitri
         public static string Current = "de";
 
         static Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.Ordinal);
+        static Dictionary<string, string>? canon;
 
         /// <summary>Sprache des Systems, sofern angeboten – sonst Englisch.</summary>
         public static string Detect()
@@ -97,6 +98,33 @@ namespace Aitri
         public static string F(string de, params object[] a)
         {
             return string.Format(CultureInfo.CurrentCulture, T(de), a);
+        }
+
+        /// <summary>
+        /// Führt einen Text aus einer beliebigen angebotenen Sprache auf den deutschen Schlüssel zurück – für das Einlesen
+        /// eigener Ergebnisdateien, die in einer anderen Sprache geschrieben wurden (Prüfen: „Zurücknehmen“ aus der Ergebnisliste).
+        /// Unbekannte Texte kommen unverändert zurück.
+        /// </summary>
+        public static string Canon(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            Dictionary<string, string>? c = canon;
+            if (c == null)
+            {
+                c = new Dictionary<string, string>(StringComparer.Ordinal);
+                Dictionary<int, string> de = Load("de");
+                foreach (string code in Codes)
+                {
+                    if (code == "de") continue;
+                    foreach (var kv in Load(code))
+                    {
+                        if (kv.Value.Length > 0 && de.TryGetValue(kv.Key, out string? g)) c.TryAdd(kv.Value, g);
+                    }
+                }
+                foreach (var kv in de) c[kv.Value] = kv.Value;
+                canon = c;
+            }
+            return c.TryGetValue(text, out string? r) ? r : text;
         }
     }
 }

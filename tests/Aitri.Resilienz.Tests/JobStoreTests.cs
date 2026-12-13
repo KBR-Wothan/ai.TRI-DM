@@ -33,8 +33,8 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void SaveLoad_RoundTrip()
         {
-            JobStore.Save(new List<BackupJob> { Sample() });
-            var l = JobStore.Load();
+            BackupJobStore.Save(new List<BackupJob> { Sample() });
+            var l = BackupJobStore.Load();
             Assert.Single(l);
             var j = l[0];
             Assert.Equal("j1", j.Id);
@@ -61,7 +61,7 @@ namespace Aitri.Resilienz.Tests
         public void Load_OldSourcesAsStrings_AssignsNamesLikeStage1()
         {
             WriteJobs(@"[{ ""Id"":""j1"", ""Name"":""X"", ""Sources"": [ ""C:\\a\\Docs"", ""D:\\b\\Docs"" ] }]");
-            var j = JobStore.Load()[0];
+            var j = BackupJobStore.Load()[0];
             Assert.Equal(new[] { @"C:\a\Docs", @"D:\b\Docs" }, j.Sources.ConvertAll(x => x.Path));
             Assert.Equal(new[] { "Docs", "Docs (2)" }, j.Sources.ConvertAll(x => x.Name));
         }
@@ -70,7 +70,7 @@ namespace Aitri.Resilienz.Tests
         public void Load_OldTarget_Unc_BecomesNetwork_PathAndIdUnchanged()
         {
             WriteJobs(@"[{ ""Id"":""j1"", ""Targets"": [ { ""Id"":""t1"", ""Path"":""\\\\srv\\f\\z"" } ] }]");
-            var t = JobStore.Load()[0].Targets[0];
+            var t = BackupJobStore.Load()[0].Targets[0];
             Assert.Equal(TargetKind.Network, t.Kind);
             Assert.Equal("t1", t.Id);
             Assert.Equal(@"\\srv\f\z", t.Path);
@@ -83,8 +83,8 @@ namespace Aitri.Resilienz.Tests
             var j = Sample();
             j.Sources[0].Name = "Eigen";
             j.Targets.Add(new BackupTarget { Id = "t3", Name = "Cloud", Kind = TargetKind.Dropbox, Remote = "dropbox-1a2b3c4d", Path = "Archiv/Sich", Mode = StoreMode.Mirror });
-            JobStore.Save(new List<BackupJob> { j });
-            var l = JobStore.Load()[0];
+            BackupJobStore.Save(new List<BackupJob> { j });
+            var l = BackupJobStore.Load()[0];
             Assert.Equal(new[] { "Eigen", "B" }, l.Sources.ConvertAll(x => x.Name));
             var t = l.Targets[2];
             Assert.Equal(TargetKind.Dropbox, t.Kind);
@@ -109,7 +109,7 @@ namespace Aitri.Resilienz.Tests
             // ebenso beim Laden alter Aufträge (Normalize vergibt fehlende Namen)
             var old = new BackupJob();
             old.Sources.Add(new BackupSource { Path = @"D:\Daten\Fotos\.." });
-            JobStore.Normalize(old);
+            BackupJobStore.Normalize(old);
             Assert.Equal("Daten", old.Sources[0].Name);
         }
 
@@ -129,16 +129,16 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void Load_MissingFile_ReturnsEmpty()
         {
-            Assert.Empty(JobStore.Load());
+            Assert.Empty(BackupJobStore.Load());
         }
 
         [Fact]
         public void Find_ByNameIgnoresCase_AndById()
         {
-            JobStore.Save(new List<BackupJob> { Sample() });
-            Assert.Equal("j1", JobStore.Find("dOKUMENTE").Id);
-            Assert.Equal("Dokumente", JobStore.Find("j1").Name);
-            Assert.Null(JobStore.Find("gibtsnicht"));
+            BackupJobStore.Save(new List<BackupJob> { Sample() });
+            Assert.Equal("j1", BackupJobStore.Find("dOKUMENTE").Id);
+            Assert.Equal("Dokumente", BackupJobStore.Find("j1").Name);
+            Assert.Null(BackupJobStore.Find("gibtsnicht"));
         }
 
         [Fact]

@@ -6,7 +6,7 @@ namespace Aitri.Resilienz
 {
     /// <summary>Zustand eines Eintrags der Vergleichsansicht (Spec 5.7). Als Unterschied zählen nur OnlySource, OnlyTarget
     /// und Different; Excluded, OnlineOnly und Unread werden gezeigt, aber nicht gezählt.</summary>
-    public enum CompareState
+    public enum TargetCompareState
     {
         Same,
         OnlySource,
@@ -32,7 +32,7 @@ namespace Aitri.Resilienz
         /// <summary>Gibt es den Eintrag in der Quelle bzw. am Ziel? Ordner: Dateien darunter (die Quellen der Wurzel immer,
         /// sofern lesbar).</summary>
         public bool InSource, InTarget;
-        public CompareState State;
+        public TargetCompareState State;
         /// <summary>Größe und Änderungszeit (FILETIME UTC) in der Quelle bzw. am Ziel; nur bei Dateien.</summary>
         public long SrcSize, SrcTime, DstSize, DstTime;
         /// <summary>Ordner: Zahl der Unterschiede (Dateien nur Quelle, nur Ziel, verschieden) darunter; Dateien: 0.</summary>
@@ -117,7 +117,7 @@ namespace Aitri.Resilienz
     ///
     /// Liest nur: Am Ziel und in den Quellen wird nichts geschrieben. „Kopie holen“ (Fetch) schreibt ausschließlich in einen
     /// gewählten lokalen Ordner außerhalb der Quellen und des Ziels (CheckFetchDir) und überschreibt dort nie etwas.
-    /// Run und Fetch halten die Benutzersperre (RunLock) vom Anfang bis zum Ende; hält sie ein Lauf, scheitern sie sofort
+    /// Run und Fetch halten die Benutzersperre (BackupRunLock) vom Anfang bis zum Ende; hält sie ein Lauf, scheitern sie sofort
     /// (TargetException mit BackupStatus.BackupRunningText), ohne rclone aufzurufen.
     /// </summary>
     public static class TargetCompare
@@ -194,7 +194,7 @@ namespace Aitri.Resilienz
         // Benutzersperre für Einlesen und Kopie holen; hält sie ein Lauf: Meldung, kein rclone-Aufruf
         static IDisposable Lock()
         {
-            var l = RunLock.TryAcquire();
+            var l = BackupRunLock.TryAcquire();
             if (l == null) throw new TargetException(BackupStatus.BackupRunningText, RcloneProblem.None);
             return l;
         }
@@ -209,14 +209,14 @@ namespace Aitri.Resilienz
             return fs;
         }
 
-        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind (JobStore), per Id. Die Vergleichsansicht ist nicht modal
+        /// <summary>I3: Auftrag und Ziel, wie sie jetzt gespeichert sind (BackupJobStore), per Id. Die Vergleichsansicht ist nicht modal
         /// – der Auftrag kann inzwischen bearbeitet oder gelöscht sein; sie schlägt ihn deshalb vor jedem Einlesen, Holen und
         /// Einreihen hier neu nach. null (und target null), wenn es den Auftrag oder das Ziel nicht mehr gibt; sind die
-        /// Aufträge nicht lesbar, die Ausnahme von JobStore.Load.</summary>
+        /// Aufträge nicht lesbar, die Ausnahme von BackupJobStore.Load.</summary>
         public static BackupJob Stored(string jobId, string targetId, out BackupTarget target)
         {
             target = null;
-            foreach (var j in JobStore.Load())
+            foreach (var j in BackupJobStore.Load())
             {
                 if (!string.Equals(j.Id, jobId, StringComparison.OrdinalIgnoreCase)) continue;
                 target = j.Targets.Find(x => string.Equals(x.Id, targetId, StringComparison.OrdinalIgnoreCase));
@@ -230,7 +230,7 @@ namespace Aitri.Resilienz
         {
             if (!job.Sources.Exists(s => string.IsNullOrEmpty(s.Name))) return job;
             var c = job.Clone();
-            JobStore.Normalize(c);
+            BackupJobStore.Normalize(c);
             return c;
         }
 
@@ -401,21 +401,21 @@ namespace Aitri.Resilienz
                 e.IsDir = false;
                 e.InSource = n.SrcFile;
                 e.InTarget = n.DstFile;
-                if (n.Online) { e.State = CompareState.OnlineOnly; r.OnlineOnly++; return 0; }
+                if (n.Online) { e.State = TargetCompareState.OnlineOnly; r.OnlineOnly++; return 0; }
                 if (n.SrcFile && n.DstFile)
                 {
-                    if (BackupRunner.SameVersion(e.SrcSize, e.SrcTime, e.DstSize, e.DstTime)) { e.State = CompareState.Same; r.Same++; return 0; }
-                    e.State = CompareState.Different; r.Different++; return 1;
+                    if (BackupRunner.SameVersion(e.SrcSize, e.SrcTime, e.DstSize, e.DstTime)) { e.State = TargetCompareState.Same; r.Same++; return 0; }
+                    e.State = TargetCompareState.Different; r.Different++; return 1;
                 }
-                if (n.SrcFile) { e.State = CompareState.OnlySource; r.OnlySource++; return 1; }
-                if (c.Unread(e.Rel)) { e.State = CompareState.Unread; r.Unread++; return 0; }
-                if (c.Excluded(e.Rel, false)) { e.State = CompareState.Excluded; r.Excluded++; return 0; }
-                e.State = CompareState.OnlyTarget; r.OnlyTarget++; return 1;
+                if (n.SrcFile) { e.State = TargetCompareState.OnlySource; r.OnlySource++; return 1; }
+                if (c.Unread(e.Rel)) { e.State = TargetCompareState.Unread; r.Unread++; return 0; }
+                if (c.Excluded(e.Rel, false)) { e.State = TargetCompareState.Excluded; r.Excluded++; return 0; }
+                e.State = TargetCompareState.OnlyTarget; r.OnlyTarget++; return 1;
             }
 
             int below = 0;
             bool srcBelow = false, dstBelow = false;
-            CompareState? quiet = null;   // gezeigte, aber nicht gezählte Zustände darunter (für einseitige Ordner)
+            TargetCompareState? quiet = null;   // gezeigte, aber nicht gezählte Zustände darunter (für einseitige Ordner)
             foreach (var k in n.Kids.Values)
             {
                 below += Visit(k, r, c);
@@ -430,20 +430,20 @@ namespace Aitri.Resilienz
             // eine Datei auf der einen, ein Ordner auf der anderen Seite: verschieden
             if (n.SrcFile || n.DstFile) { own = 1; r.Different++; }
             e.Diffs = below + own;
-            if (own > 0) e.State = CompareState.Different;
-            else if (e.InSource && e.InTarget || n.Kids.Count == 0) e.State = CompareState.Same;   // auch: leere Quelle, am Ziel nichts
-            else if (e.InSource) e.State = below > 0 || quiet == null ? CompareState.OnlySource : quiet.Value;
+            if (own > 0) e.State = TargetCompareState.Different;
+            else if (e.InSource && e.InTarget || n.Kids.Count == 0) e.State = TargetCompareState.Same;   // auch: leere Quelle, am Ziel nichts
+            else if (e.InSource) e.State = below > 0 || quiet == null ? TargetCompareState.OnlySource : quiet.Value;
             else if (e.InTarget)
-                e.State = c.Unread(e.Rel) ? CompareState.Unread : c.Excluded(e.Rel, true) ? CompareState.Excluded
-                    : below > 0 || quiet == null ? CompareState.OnlyTarget : quiet.Value;
-            else e.State = CompareState.Same;   // leere Quelle, am Ziel nichts
+                e.State = c.Unread(e.Rel) ? TargetCompareState.Unread : c.Excluded(e.Rel, true) ? TargetCompareState.Excluded
+                    : below > 0 || quiet == null ? TargetCompareState.OnlyTarget : quiet.Value;
+            else e.State = TargetCompareState.Same;   // leere Quelle, am Ziel nichts
             return e.Diffs;
         }
 
         // Rangfolge der nicht gezählten Zustände: nicht lesbar vor ausgeschlossen vor nur online
-        static CompareState? Quieter(CompareState? have, CompareState s)
+        static TargetCompareState? Quieter(TargetCompareState? have, TargetCompareState s)
         {
-            int Rank(CompareState x) { return x == CompareState.Unread ? 3 : x == CompareState.Excluded ? 2 : x == CompareState.OnlineOnly ? 1 : 0; }
+            int Rank(TargetCompareState x) { return x == TargetCompareState.Unread ? 3 : x == TargetCompareState.Excluded ? 2 : x == TargetCompareState.OnlineOnly ? 1 : 0; }
             if (Rank(s) == 0) return have;
             return have == null || Rank(s) > Rank(have.Value) ? s : have;
         }
@@ -471,7 +471,7 @@ namespace Aitri.Resilienz
         /// ohne Unterschiede darunter.</summary>
         public static bool Shown(CompareEntry e, bool all)
         {
-            return all || e.State != CompareState.Same || e.Diffs > 0;
+            return all || e.State != TargetCompareState.Same || e.Diffs > 0;
         }
 
         /// <summary>Text der Spalte „Zustand“ im Panel der Quelle (target = false) bzw. des Ziels: steht auf der Seite, um die es
@@ -480,12 +480,12 @@ namespace Aitri.Resilienz
         {
             switch (e.State)
             {
-                case CompareState.OnlySource: return target ? "" : L.T("→ nur Quelle");
-                case CompareState.OnlyTarget: return target ? L.T("← nur Ziel") : "";
-                case CompareState.Excluded: return target ? L.T("⊘ ausgeschlossen") : "";
-                case CompareState.OnlineOnly: return target ? "" : L.T("☁ nur online");
-                case CompareState.Unread: return target ? L.T("⚠ Quelle nicht lesbar") : "";
-                case CompareState.Different:
+                case TargetCompareState.OnlySource: return target ? "" : L.T("→ nur Quelle");
+                case TargetCompareState.OnlyTarget: return target ? L.T("← nur Ziel") : "";
+                case TargetCompareState.Excluded: return target ? L.T("⊘ ausgeschlossen") : "";
+                case TargetCompareState.OnlineOnly: return target ? "" : L.T("☁ nur online");
+                case TargetCompareState.Unread: return target ? L.T("⚠ Quelle nicht lesbar") : "";
+                case TargetCompareState.Different:
                     if (e.IsDir) return target ? "" : DiffsText(e.Diffs);
                     return target ? "" : L.T("≠ verschieden");
                 default:

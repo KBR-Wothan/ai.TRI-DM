@@ -20,7 +20,7 @@ namespace Aitri.Resilienz
     /// <summary>Woher ein neuer Name stammt (Spalte „Herkunft“ im Vorschlagsfenster).</summary>
     public enum Origin { None, Rules, Cut, Ai, Manual }
 
-    public class Proposal
+    public class RenameProposal
     {
         public string Dir, OldName, NewName, Reason;
         public bool IsDir, Checked = true, Manual;
@@ -324,7 +324,7 @@ namespace Aitri.Resilienz
     }
 
     /// <summary>Eine Datei des geprüften Ordners (für Inhaltsprüfungen, Duplikate, Verweise und Prüfsummen).</summary>
-    public class FileItem
+    public class ScanItem
     {
         public string Path;
         public long Size, WriteTime;
@@ -577,7 +577,7 @@ namespace Aitri.Resilienz
         public int Threads;
         /// <summary>true = zusätzlich alle Dateien in AllFiles sammeln (für die Prüfungen des Dateiinhalts).</summary>
         public bool Collect;
-        public List<FileItem> AllFiles = new List<FileItem>();
+        public List<ScanItem> AllFiles = new List<ScanItem>();
         /// <summary>Verzeichnis aller Einträge für die Neubewertung nach geänderten Grenzwerten; null = nicht vorhanden (alte gespeicherte Liste).</summary>
         public MetaIndex Index;
         public Scanner(Options o, Progress p) { this.o = o; this.p = p; }
@@ -588,7 +588,7 @@ namespace Aitri.Resilienz
             public string Dir;
             public List<Rec> Recs;
             public List<string> Sub;
-            public List<FileItem> All;
+            public List<ScanItem> All;
             public List<MetaIndex.Entry> Meta;
             public int Count = -1;
             public long Files, Dirs, Bytes;
@@ -659,7 +659,7 @@ namespace Aitri.Resilienz
             foreach (Chunk c in chunks) if (c.Recs != null) total += c.Recs.Count;
             Recs = new List<Rec>(total);
             foreach (Chunk c in chunks) if (c.Recs != null) Recs.AddRange(c.Recs);
-            if (Collect) { AllFiles = new List<FileItem>(); foreach (Chunk c in chunks) if (c.All != null) AllFiles.AddRange(c.All); }
+            if (Collect) { AllFiles = new List<ScanItem>(); foreach (Chunk c in chunks) if (c.All != null) AllFiles.AddRange(c.All); }
             int entries = 0;
             foreach (Chunk c in chunks) if (c.Meta != null) entries += c.Meta.Count;
             Index = new MetaIndex();
@@ -952,8 +952,8 @@ namespace Aitri.Resilienz
                 }
                 if (Collect && !isDir)
                 {
-                    if (c.All == null) c.All = new List<FileItem>();
-                    c.All.Add(new FileItem { Path = Native.Join(dir, name), Size = e.Size, WriteTime = e.WriteTime, Attr = e.Attr });
+                    if (c.All == null) c.All = new List<ScanItem>();
+                    c.All.Add(new ScanItem { Path = Native.Join(dir, name), Size = e.Size, WriteTime = e.WriteTime, Attr = e.Attr });
                 }
                 if (isDir) CheckDepth(o, dir, isRoot, name, add);
                 string junk = Rules.JunkReason(name, isDir);

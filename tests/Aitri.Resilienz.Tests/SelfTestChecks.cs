@@ -282,14 +282,14 @@ namespace Aitri.Resilienz.Tests
         }
 
         // ---------- Bereich merge: Neuberechnung im Vorschlagsfenster ----------
-        static Proposal P(string old, string neu, Origin o, bool on)
+        static RenameProposal P(string old, string neu, Origin o, bool on)
         {
-            return new Proposal { Dir = @"C:\Test", OldName = old, NewName = neu, Origin = o, Checked = on, Reason = @"Test" };
+            return new RenameProposal { Dir = @"C:\Test", OldName = old, NewName = neu, Origin = o, Checked = on, Reason = @"Test" };
         }
 
         static void MergeTests()
         {
-            var old = new List<Proposal>
+            var old = new List<RenameProposal>
             {
                 P(@"A.txt", @"Hand.txt", Origin.Manual, true),
                 P(@"B.txt", @"b1.txt", Origin.Rules, false),
@@ -297,15 +297,15 @@ namespace Aitri.Resilienz.Tests
                 P(@"E.txt", @"e1.txt", Origin.Manual, true),
             };
             old[0].Suggested = @"a1.txt"; old[0].SuggestedOrigin = Origin.Rules;
-            var fresh = new List<Proposal>
+            var fresh = new List<RenameProposal>
             {
                 P(@"A.txt", @"a2.txt", Origin.Rules, true),
                 P(@"B.txt", @"b2.txt", Origin.Rules, true),
                 P(@"C.txt", @"c2.txt", Origin.Rules, true),
                 P(@"D.txt", @"d2.txt", Origin.Rules, true),
             };
-            List<Proposal> m = Proposals.Merge(old, fresh);
-            Func<string, Proposal> get = n => m.FirstOrDefault(x => x.OldName == n);
+            List<RenameProposal> m = Proposals.Merge(old, fresh);
+            Func<string, RenameProposal> get = n => m.FirstOrDefault(x => x.OldName == n);
             Check(m.Count == 5, @"Merge: 5 Zeilen (" + m.Count + @")");
             Check(get(@"A.txt") != null && get(@"A.txt").NewName == @"Hand.txt" && get(@"A.txt").Origin == Origin.Manual && get(@"A.txt").Checked, @"Merge: Handänderung bleibt");
             Check(get(@"A.txt") != null && get(@"A.txt").Suggested == @"a2.txt", @"Merge: Handzeile merkt sich den neuen Vorschlag");
@@ -314,9 +314,9 @@ namespace Aitri.Resilienz.Tests
             Check(get(@"D.txt") != null, @"Merge: neue Zeile kommt dazu");
             Check(get(@"E.txt") != null && get(@"E.txt").NewName == @"e1.txt" && get(@"E.txt").Origin == Origin.Manual, @"Merge: Handzeile ohne neue Planung bleibt");
 
-            var old2 = new List<Proposal> { P(@"F.txt", @"f1.txt", Origin.Rules, true), P(@"G.txt", @"G.txt", Origin.Cut, false) };
-            var fresh2 = new List<Proposal> { P(@"F.txt", @"F.txt", Origin.Rules, true), P(@"G.txt", @"g2.txt", Origin.Rules, true) };
-            List<Proposal> m2 = Proposals.Merge(old2, fresh2);
+            var old2 = new List<RenameProposal> { P(@"F.txt", @"f1.txt", Origin.Rules, true), P(@"G.txt", @"G.txt", Origin.Cut, false) };
+            var fresh2 = new List<RenameProposal> { P(@"F.txt", @"F.txt", Origin.Rules, true), P(@"G.txt", @"g2.txt", Origin.Rules, true) };
+            List<RenameProposal> m2 = Proposals.Merge(old2, fresh2);
             Check(!m2.First(x => x.OldName == @"F.txt").Checked, @"Merge: unveränderter Name ist aus, auch wenn vorher an");
             Check(m2.First(x => x.OldName == @"G.txt").Checked, @"Merge: vorher nicht kürzbar, jetzt kürzbar → an");
 
@@ -325,7 +325,7 @@ namespace Aitri.Resilienz.Tests
             List<string> wd = AbbrEdit.Words(@"Ablage.Archiv Rechnungen", true);
             Check(wd.Contains(@"Archiv") && wd.Contains(@"Rechnungen"), @"Words: Ordnername ohne Endung abschneiden (" + string.Join(@", ", wd) + @")");
 
-            var all = new List<Proposal>
+            var all = new List<RenameProposal>
             {
                 P(@"Protokoll Sitzung.txt", @"x.txt", Origin.Cut, true),
                 P(@"protokoll Nord.txt", @"y.txt", Origin.Cut, true),
@@ -335,20 +335,20 @@ namespace Aitri.Resilienz.Tests
             Check(AbbrEdit.Affected(@"Protokoll", all, all[0]) == 2, @"Affected: ganze Wörter, ohne Groß-/Kleinschreibung, ohne eigene Zeile (" + AbbrEdit.Affected(@"Protokoll", all, all[0]) + @")");
 
             // Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“ haben denselben Schlüssel – beide müssen bleiben
-            var old3 = new List<Proposal> { P(@"H", @"H1", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i1.txt", Origin.Rules, true) };
-            var fresh3 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i2.txt", Origin.Rules, true) };
-            List<Proposal> m3 = Proposals.Merge(old3, fresh3);
+            var old3 = new List<RenameProposal> { P(@"H", @"H1", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i1.txt", Origin.Rules, true) };
+            var fresh3 = new List<RenameProposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i2.txt", Origin.Rules, true) };
+            List<RenameProposal> m3 = Proposals.Merge(old3, fresh3);
             Check(m3.Count == 3 && m3.Count(x => x.OldName == @"H") == 2 && m3.Any(x => x.NewName == @"H2"), @"Merge: gleicher Schlüssel zweimal – beide Zeilen bleiben (" + m3.Count + @")");
-            var fresh4 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"H", @"H", Origin.None, false) };
-            Check(Proposals.Merge(new List<Proposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
+            var fresh4 = new List<RenameProposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"H", @"H", Origin.None, false) };
+            Check(Proposals.Merge(new List<RenameProposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
 
             // Handänderung auch dann merken, wenn die Spalte „Herkunft“ ausgeblendet ist (Vorschläge ohne Herkunft)
-            Proposal pe = P(@"J.txt", @"J.txt", Origin.None, false);
+            RenameProposal pe = P(@"J.txt", @"J.txt", Origin.None, false);
             Proposals.ApplyEdit(pe, @"Eigener Name.txt", true);
             Check(pe.Origin == Origin.Manual && pe.NewName == @"Eigener Name.txt" && pe.Checked, @"ApplyEdit: Handänderung gemerkt");
-            List<Proposal> m5 = Proposals.Merge(new List<Proposal> { pe }, new List<Proposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
+            List<RenameProposal> m5 = Proposals.Merge(new List<RenameProposal> { pe }, new List<RenameProposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
             Check(m5.Count == 1 && m5[0].NewName == @"Eigener Name.txt", @"Merge: Handänderung ohne Herkunftsspalte bleibt");
-            Proposal pr = P(@"K.txt", @"k1.txt", Origin.None, true);
+            RenameProposal pr = P(@"K.txt", @"k1.txt", Origin.None, true);
             Proposals.ApplyEdit(pr, @"k2.txt", false);
             Check(pr.Origin == Origin.None && pr.NewName == @"k2.txt", @"ApplyEdit: ohne Herkunft (z. B. Repariere Namen) bleibt die Herkunft leer");
 
@@ -356,9 +356,9 @@ namespace Aitri.Resilienz.Tests
             // (Fenster-Test mit WinForms; kommt mit der Avalonia-Oberfläche „Prüfen“, Plan U3, als Oberflächentest zurück)
 
             // Vorschlagsfenster: ohne Rückfrage an Claude gesendet → steht im Hinweis oben (bleibt sichtbar, solange das Fenster offen ist)
-            string hint = Proposals.RenameHint(new List<Proposal>(), @"Zusatz.", Proposals.SentNote(12));
+            string hint = Proposals.RenameHint(new List<RenameProposal>(), @"Zusatz.", Proposals.SentNote(12));
             Check(hint.Contains(Proposals.SentNote(12)) && Proposals.SentNote(12).Contains(@"12"), @"Hinweis nennt die ohne Rückfrage gesendeten Namen");
-            Check(!Proposals.RenameHint(new List<Proposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
+            Check(!Proposals.RenameHint(new List<RenameProposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
         }
 
         // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------

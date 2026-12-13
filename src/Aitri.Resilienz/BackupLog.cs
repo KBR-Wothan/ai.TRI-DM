@@ -72,18 +72,18 @@ namespace Aitri.Resilienz
             return sb.ToString();
         }
 
-        public static string ResultText(RunResult res)
+        public static string ResultText(BackupResult res)
         {
             switch (res)
             {
-                case RunResult.Ok: return L.T("Fehlerfrei");
-                case RunResult.Warnings: return L.T("Mit Warnungen");
-                case RunResult.TargetUnreachable: return L.T("Ziel nicht erreichbar");
-                case RunResult.AuthExpired: return L.T("Anmeldung abgelaufen");
-                case RunResult.AuthMissing: return L.T("Nicht angemeldet");
-                case RunResult.QuotaFull: return L.T("Speicher voll");
-                case RunResult.Blocked: return L.T("Vom Unternehmen gesperrt");
-                case RunResult.AlreadyRunning: return L.T("Lauf läuft bereits");
+                case BackupResult.Ok: return L.T("Fehlerfrei");
+                case BackupResult.Warnings: return L.T("Mit Warnungen");
+                case BackupResult.TargetUnreachable: return L.T("Ziel nicht erreichbar");
+                case BackupResult.AuthExpired: return L.T("Anmeldung abgelaufen");
+                case BackupResult.AuthMissing: return L.T("Nicht angemeldet");
+                case BackupResult.QuotaFull: return L.T("Speicher voll");
+                case BackupResult.Blocked: return L.T("Vom Unternehmen gesperrt");
+                case BackupResult.AlreadyRunning: return L.T("Lauf läuft bereits");
                 default: return L.T("Fehlgeschlagen");
             }
         }
@@ -121,16 +121,16 @@ namespace Aitri.Resilienz
             return fs.Display(dir + "/" + name);
         }
 
-        static bool TargetUsable(RunResult res)
+        static bool TargetUsable(BackupResult res)
         {
             switch (res)
             {
-                case RunResult.TargetUnreachable:
-                case RunResult.AuthExpired:
-                case RunResult.AuthMissing:
-                case RunResult.QuotaFull:
-                case RunResult.Blocked:
-                case RunResult.AlreadyRunning: return false;
+                case BackupResult.TargetUnreachable:
+                case BackupResult.AuthExpired:
+                case BackupResult.AuthMissing:
+                case BackupResult.QuotaFull:
+                case BackupResult.Blocked:
+                case BackupResult.AlreadyRunning: return false;
                 default: return true;
             }
         }
@@ -171,7 +171,7 @@ namespace Aitri.Resilienz
             if (!string.IsNullOrEmpty(data)) BackupPaths.DataDirOverride = data;
 
             BackupJob job;
-            try { job = JobStore.Find(jobName); }
+            try { job = BackupJobStore.Find(jobName); }
             catch (Exception ex)
             {
                 // kaputte jobs.json (JsonException u. a.) verständlich melden
@@ -203,11 +203,11 @@ namespace Aitri.Resilienz
             }
 
             bool full = get("full") == "1", dry = get("dryrun") == "1";
-            var results = new List<RunResult>();
+            var results = new List<BackupResult>();
             // Läufe und Protokolle unter einer Sperre (ein Lauf je Benutzer): Kein anderer Lauf schreibt dazwischen ins
             // Ziel. Hält sie ein anderer, holt Run sie selbst erneut und meldet „Lauf läuft bereits“.
             IDisposable held = null;
-            try { held = RunLock.TryAcquire(); }
+            try { held = BackupRunLock.TryAcquire(); }
             catch (Exception) { }   // Run meldet den Fehler beim eigenen Versuch
             try
             {
@@ -236,19 +236,19 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Rückgabewert über alle Ziele: 16 &gt; 17 &gt; 18 &gt; 14 &gt; 15 &gt; 13 &gt; 0.</summary>
-        public static int ExitCode(IEnumerable<RunResult> results)
+        public static int ExitCode(IEnumerable<BackupResult> results)
         {
             bool auth = false, quota = false, blocked = false, unreach = false, running = false, other = false;
             foreach (var r in results)
                 switch (r)
                 {
-                    case RunResult.Ok: break;
-                    case RunResult.AuthExpired:
-                    case RunResult.AuthMissing: auth = true; break;
-                    case RunResult.QuotaFull: quota = true; break;
-                    case RunResult.Blocked: blocked = true; break;
-                    case RunResult.TargetUnreachable: unreach = true; break;
-                    case RunResult.AlreadyRunning: running = true; break;
+                    case BackupResult.Ok: break;
+                    case BackupResult.AuthExpired:
+                    case BackupResult.AuthMissing: auth = true; break;
+                    case BackupResult.QuotaFull: quota = true; break;
+                    case BackupResult.Blocked: blocked = true; break;
+                    case BackupResult.TargetUnreachable: unreach = true; break;
+                    case BackupResult.AlreadyRunning: running = true; break;
                     default: other = true; break;
                 }
             if (auth) return 16;

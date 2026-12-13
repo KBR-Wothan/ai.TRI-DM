@@ -33,11 +33,11 @@ namespace Aitri.Resilienz.Tests
             return new QueueItem { JobId = job, TargetId = target, JobName = job, TargetName = target, State = s };
         }
 
-        static RunReport Report(RunResult res, DateTime start, int warnings = 0)
+        static RunReport Report(BackupResult res, DateTime start, int warnings = 0)
         {
             var r = new RunReport { Start = start, End = start.AddMinutes(3), Result = res, New = 5 };
             for (int i = 0; i < warnings; i++) r.Warnings.Add("w" + i);
-            if (res != RunResult.Ok && res != RunResult.Warnings) r.Errors.Add("e");
+            if (res != BackupResult.Ok && res != BackupResult.Warnings) r.Errors.Add("e");
             return r;
         }
 
@@ -53,10 +53,10 @@ namespace Aitri.Resilienz.Tests
         public void Status_LastRealWarnings_Warnings_DryRunIgnored()
         {
             var t0 = new DateTime(2026, 12, 9, 14, 0, 0);
-            RunHistory.Append("j1", "t1", RunKind.Regular, Report(RunResult.Warnings, t0, 2), null);
+            RunHistory.Append("j1", "t1", RunKind.Regular, Report(BackupResult.Warnings, t0, 2), null);
             // danach ein Probelauf (fehlerfrei) und ein „läuft bereits“: beide sagen nichts über den Stand am Ziel
-            RunHistory.Append("j1", "t1", RunKind.DryRun, Report(RunResult.Ok, t0.AddHours(1)), null);
-            RunHistory.Append("j1", "t1", RunKind.Regular, Report(RunResult.AlreadyRunning, t0.AddHours(2)), null);
+            RunHistory.Append("j1", "t1", RunKind.DryRun, Report(BackupResult.Ok, t0.AddHours(1)), null);
+            RunHistory.Append("j1", "t1", RunKind.Regular, Report(BackupResult.AlreadyRunning, t0.AddHours(2)), null);
             var last = RunHistory.LastReal("j1", "t1");
             Assert.Equal(TargetStatus.Warnings, BackupStatus.Of(last, false, false));
             Assert.Equal("⚠", BackupStatus.Symbol(TargetStatus.Warnings));
@@ -67,7 +67,7 @@ namespace Aitri.Resilienz.Tests
         public void Status_QuotaFull_IsOwnStatus()
         {
             var t0 = new DateTime(2026, 12, 9, 14, 0, 0);
-            RunHistory.Append("j1", "t1", RunKind.Regular, Report(RunResult.QuotaFull, t0), null);
+            RunHistory.Append("j1", "t1", RunKind.Regular, Report(BackupResult.QuotaFull, t0), null);
             var s = BackupStatus.Of(RunHistory.LastReal("j1", "t1"), false, false);
             Assert.Equal(TargetStatus.QuotaFull, s);
             Assert.NotEqual(BackupStatus.Text(TargetStatus.Failed), BackupStatus.Text(s));
@@ -76,10 +76,10 @@ namespace Aitri.Resilienz.Tests
             var texts = Enum.GetValues(typeof(TargetStatus)).Cast<TargetStatus>().Select(BackupStatus.Text).ToList();
             Assert.Equal(texts.Count, texts.Distinct().Count());
             // die übrigen eigenen Fehlerarten ebenso
-            Assert.Equal(TargetStatus.AuthExpired, BackupStatus.Of(new RunEntry { Result = RunResult.AuthExpired }, false, false));
-            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(new RunEntry { Result = RunResult.AuthMissing }, false, false));
-            Assert.Equal(TargetStatus.Blocked, BackupStatus.Of(new RunEntry { Result = RunResult.Blocked }, false, false));
-            Assert.Equal(TargetStatus.Unreachable, BackupStatus.Of(new RunEntry { Result = RunResult.TargetUnreachable }, false, false));
+            Assert.Equal(TargetStatus.AuthExpired, BackupStatus.Of(new RunEntry { Result = BackupResult.AuthExpired }, false, false));
+            Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(new RunEntry { Result = BackupResult.AuthMissing }, false, false));
+            Assert.Equal(TargetStatus.Blocked, BackupStatus.Of(new RunEntry { Result = BackupResult.Blocked }, false, false));
+            Assert.Equal(TargetStatus.Unreachable, BackupStatus.Of(new RunEntry { Result = BackupResult.TargetUnreachable }, false, false));
             Assert.True(BackupStatus.NeedsLogin(TargetStatus.AuthExpired) && BackupStatus.NeedsLogin(TargetStatus.AuthMissing));
             Assert.False(BackupStatus.NeedsLogin(TargetStatus.QuotaFull));
         }
@@ -87,7 +87,7 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void Status_Running_Overrides()
         {
-            var failed = new RunEntry { Result = RunResult.Failed };
+            var failed = new RunEntry { Result = BackupResult.Failed };
             Assert.Equal(TargetStatus.Running, BackupStatus.Of(failed, true, true));
             Assert.Equal(TargetStatus.Running, BackupStatus.Of(null, true, false));
             Assert.Equal(TargetStatus.Waiting, BackupStatus.Of(failed, false, true));
@@ -116,7 +116,7 @@ namespace Aitri.Resilienz.Tests
         {
             var cloud = new BackupTarget { Kind = TargetKind.Dropbox, Remote = "dropbox-1", Path = "Archiv" };
             var local = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Sicherung" };
-            var ok = new RunEntry { Result = RunResult.Ok };
+            var ok = new RunEntry { Result = BackupResult.Ok };
             Assert.Equal(TargetStatus.Ok, BackupStatus.Of(cloud, ok, false, false, false));
             Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, ok, false, false, true));
             Assert.Equal(TargetStatus.AuthMissing, BackupStatus.Of(cloud, null, false, false, true));
@@ -143,7 +143,7 @@ namespace Aitri.Resilienz.Tests
             Assert.False(BackupStatus.BackupRunning(null));
             Assert.False(BackupStatus.BackupRunning(new BackupQueue()));
             BackupStatus.RequireNoBackup(null);
-            using (RunLock.TryAcquire())
+            using (BackupRunLock.TryAcquire())
             {
                 Assert.True(BackupStatus.BackupRunning(null));
                 Assert.Equal(BackupStatus.BackupRunningText, Assert.Throws<BackupRunningException>(() => BackupStatus.RequireNoBackup(null)).Message);
@@ -186,7 +186,7 @@ namespace Aitri.Resilienz.Tests
         public void Status_CancelledRun_IsWarningNotFailure()
         {
             var t0 = new DateTime(2026, 12, 9, 14, 0, 0);
-            var r = Report(RunResult.Failed, t0);
+            var r = Report(BackupResult.Failed, t0);
             r.Cancelled = true;
             RunHistory.Append("j1", "t1", RunKind.Regular, r, @"C:\p\log.txt");
             var last = RunHistory.LastReal("j1", "t1");
@@ -195,7 +195,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(TargetStatus.Warnings, BackupStatus.Of(last, false, false));
             Assert.Equal(BackupStatus.CancelledText, BackupStatus.TargetText(TargetStatus.Warnings, last));
             // ein gewöhnlich gescheiterter Lauf bleibt ein Fehler
-            RunHistory.Append("j1", "t1", RunKind.Regular, Report(RunResult.Failed, t0.AddHours(1)), null);
+            RunHistory.Append("j1", "t1", RunKind.Regular, Report(BackupResult.Failed, t0.AddHours(1)), null);
             Assert.False(RunHistory.LastReal("j1", "t1").Cancelled);
             Assert.Equal(TargetStatus.Failed, BackupStatus.Of(RunHistory.LastReal("j1", "t1"), false, false));
         }
@@ -211,15 +211,15 @@ namespace Aitri.Resilienz.Tests
             a.Targets.Add(new BackupTarget { Name = "Ziel", Path = target });
             var b = new BackupJob { Name = "B" };
             b.Targets.Add(new BackupTarget { Name = "Andere", Path = Path.Combine(dir.Path, "anders") });
-            JobStore.Save(new List<BackupJob> { a, b });
-            RunHistory.Append(a.Id, a.Targets[0].Id, RunKind.Regular, Report(RunResult.Ok, DateTime.Now), null);
-            RunHistory.Append(b.Id, b.Targets[0].Id, RunKind.Regular, Report(RunResult.Ok, DateTime.Now), null);
+            BackupJobStore.Save(new List<BackupJob> { a, b });
+            RunHistory.Append(a.Id, a.Targets[0].Id, RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), null);
+            RunHistory.Append(b.Id, b.Targets[0].Id, RunKind.Regular, Report(BackupResult.Ok, DateTime.Now), null);
             string logDir = Path.Combine(data, "protokolle", a.Id);
             Directory.CreateDirectory(logDir);
 
             Assert.Null(BackupStatus.DeleteJob(a.Id));
 
-            var left = JobStore.Load();
+            var left = BackupJobStore.Load();
             Assert.Single(left);
             Assert.Equal(b.Id, left[0].Id);
             Assert.False(Directory.Exists(Path.Combine(data, "stand", a.Id)));
@@ -234,13 +234,13 @@ namespace Aitri.Resilienz.Tests
         public void DeleteJob_UnsafeOrUnknownId_ChangesNothing()
         {
             var a = new BackupJob { Name = "A" };
-            JobStore.Save(new List<BackupJob> { a });
+            BackupJobStore.Save(new List<BackupJob> { a });
             string outside = Path.Combine(data, "stand-x");
             Directory.CreateDirectory(outside);
             foreach (var bad in new[] { "", ".", "..", @"..\stand-x", "a/b", null })
                 Assert.NotNull(BackupStatus.DeleteJob(bad));
             Assert.NotNull(BackupStatus.DeleteJob("unbekannt"));
-            Assert.Single(JobStore.Load());
+            Assert.Single(BackupJobStore.Load());
             Assert.True(Directory.Exists(outside));
         }
 
@@ -278,9 +278,9 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void JobState_OnlyCancelledWarnings_SaysCancelled()
         {
-            var cancelled = new RunEntry { Result = RunResult.Failed, Cancelled = true };
-            var warned = new RunEntry { Result = RunResult.Warnings, Warnings = 2 };
-            var ok = new RunEntry { Result = RunResult.Ok };
+            var cancelled = new RunEntry { Result = BackupResult.Failed, Cancelled = true };
+            var warned = new RunEntry { Result = BackupResult.Warnings, Warnings = 2 };
+            var ok = new RunEntry { Result = BackupResult.Ok };
             string text;
 
             var s = BackupStatus.JobState(new[] { TargetStatus.Ok, TargetStatus.Warnings }, new[] { ok, cancelled }, out text);
@@ -290,7 +290,7 @@ namespace Aitri.Resilienz.Tests
             s = BackupStatus.JobState(new[] { TargetStatus.Warnings, TargetStatus.Warnings }, new[] { warned, cancelled }, out text);
             Assert.Equal(BackupStatus.Text(TargetStatus.Warnings), text);
 
-            s = BackupStatus.JobState(new[] { TargetStatus.QuotaFull, TargetStatus.Warnings }, new[] { new RunEntry { Result = RunResult.QuotaFull }, cancelled }, out text);
+            s = BackupStatus.JobState(new[] { TargetStatus.QuotaFull, TargetStatus.Warnings }, new[] { new RunEntry { Result = BackupResult.QuotaFull }, cancelled }, out text);
             Assert.Equal(TargetStatus.QuotaFull, s);
             Assert.Equal(BackupStatus.Text(TargetStatus.Failed), text);
 
@@ -304,37 +304,37 @@ namespace Aitri.Resilienz.Tests
         {
             var t0 = new DateTime(2026, 12, 9, 14, 0, 0);
             // abgebrochen: 3.000 geplant, nur ein Teil übertragen – keine Zähler, als wäre alles erledigt
-            var c = BackupStatus.History(new RunEntry { Start = t0, End = t0.AddMinutes(2), Kind = RunKind.Regular, Result = RunResult.Failed, Cancelled = true, New = 3000, Errors = 1 });
+            var c = BackupStatus.History(new RunEntry { Start = t0, End = t0.AddMinutes(2), Kind = RunKind.Regular, Result = BackupResult.Failed, Cancelled = true, New = 3000, Errors = 1 });
             Assert.Equal(TargetStatus.Warnings, c.State);
             Assert.Equal(BackupStatus.CancelledText, c.Result);
             Assert.DoesNotContain("3", c.Changes);
 
-            var d = BackupStatus.History(new RunEntry { Start = t0, End = t0, Kind = RunKind.DryRun, Result = RunResult.Ok, New = 12 });
+            var d = BackupStatus.History(new RunEntry { Start = t0, End = t0, Kind = RunKind.DryRun, Result = BackupResult.Ok, New = 12 });
             Assert.Equal(TargetStatus.Ok, d.State);
             Assert.StartsWith(L.T("geplant:"), d.Changes);
             Assert.Contains("12", d.Changes);
             Assert.Equal(BackupStatus.KindText(RunKind.DryRun), d.Kind);
 
-            var r = BackupStatus.History(new RunEntry { Start = t0, End = t0.AddMinutes(3), Kind = RunKind.Regular, Result = RunResult.Ok, New = 5 });
+            var r = BackupStatus.History(new RunEntry { Start = t0, End = t0.AddMinutes(3), Kind = RunKind.Regular, Result = BackupResult.Ok, New = 5 });
             Assert.Equal(BackupStatus.Counts(new RunEntry { New = 5 }), r.Changes);
             Assert.Equal(BackupStatus.Duration(TimeSpan.FromMinutes(3)), r.Duration);
 
-            var busy = BackupStatus.History(new RunEntry { Start = t0, End = t0, Kind = RunKind.Regular, Result = RunResult.AlreadyRunning, Errors = 1 });
+            var busy = BackupStatus.History(new RunEntry { Start = t0, End = t0, Kind = RunKind.Regular, Result = BackupResult.AlreadyRunning, Errors = 1 });
             Assert.Equal(TargetStatus.Never, busy.State);
-            Assert.Equal(BackupLog.ResultText(RunResult.AlreadyRunning), busy.Result);
+            Assert.Equal(BackupLog.ResultText(BackupResult.AlreadyRunning), busy.Result);
         }
 
         [Fact]
         public void Finished_DryRunSaysWhatWouldHappen_CancelledHasNoCounts()
         {
-            var dry = new RunReport { JobName = "Archiv", TargetName = "NAS", Result = RunResult.Ok, New = 3000, Changed = 2, Deleted = 1, DryRun = true };
+            var dry = new RunReport { JobName = "Archiv", TargetName = "NAS", Result = BackupResult.Ok, New = 3000, Changed = 2, Deleted = 1, DryRun = true };
             string s = BackupStatus.Finished(dry, RunKind.DryRun);
             Assert.Contains(BackupStatus.PlanText(3000, 2, 1), s);
             Assert.Contains(L.T("nichts wurde verändert."), s);
             Assert.DoesNotContain(BackupStatus.Text(TargetStatus.Ok), s);
             Assert.Equal(L.T("nichts zu übertragen"), BackupStatus.PlanText(0, 0, 0));
 
-            var cancelled = new RunReport { JobName = "Archiv", TargetName = "NAS", Result = RunResult.Failed, New = 3000, Cancelled = true };
+            var cancelled = new RunReport { JobName = "Archiv", TargetName = "NAS", Result = BackupResult.Failed, New = 3000, Cancelled = true };
             cancelled.Errors.Add(L.T("Abgebrochen."));
             string c = BackupStatus.Finished(cancelled, RunKind.Regular);
             Assert.Contains(BackupStatus.CancelledText, c);
@@ -372,7 +372,7 @@ namespace Aitri.Resilienz.Tests
             string target = Path.Combine(dir.Path, "ziel");
             Directory.CreateDirectory(target);
             var t = new BackupTarget { Name = "Ziel", Path = target };
-            var r = new RunReport { JobName = "A", TargetName = "Ziel", Stamp = "2026-12-09_140000", Start = DateTime.Now, End = DateTime.Now, Result = RunResult.Failed, Cancelled = true };
+            var r = new RunReport { JobName = "A", TargetName = "Ziel", Stamp = "2026-12-09_140000", Start = DateTime.Now, End = DateTime.Now, Result = BackupResult.Failed, Cancelled = true };
             r.Errors.Add(L.T("Abgebrochen."));
             Assert.Null(BackupLog.WriteTarget(r, t));
             Assert.False(Directory.Exists(Path.Combine(target, "_archivemanager")));

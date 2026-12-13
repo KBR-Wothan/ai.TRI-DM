@@ -2,8 +2,8 @@
   <!--
     Kern des früheren CSS ArchiveManagers (1.8.2): Prüfen (Audit, Bereinigen, Umbenennen/Kürzen, Nachweis, Zurücknehmen) und
     Sichern/Spiegeln (rclone, Ziele, Zeitreise, Vergleich). U1a des Plans docs/superpowers/plans/2026-12-13-zusammenfuehrung-archivemanager.md:
-    unverändert übernommen, nur Namensraum (ToxArchiv -> Aitri.Resilienz) und Projekt neu. Noch ohne Verweis auf Aitri.Core:
-    eigene Sprachdateien (lang\), eigenes Native (Windows-API), eigene Einstellungen (Settings/AppPaths) – die Anbindung folgt in U1/U2.
+    unverändert übernommen, nur Namensraum (ToxArchiv -> Aitri.Resilienz) und Projekt neu. Seit U1: Sprachtexte über Aitri.L
+    (src\Aitri.Core\lang), Typen ohne Namensgleichheit mit Aitri.Core. Noch eigen: Native (Windows-API), Settings/AppPaths – folgt in U1/U2.
   -->
   <PropertyGroup>
     <RootNamespace>Aitri.Resilienz</RootNamespace>
@@ -17,10 +17,6 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <!-- wie im ArchiveManager: "Nummer TAB Text", Nummern aus lang\de.txt; legacy.txt für alte Ergebnisdateien (Zurücknehmen) -->
-    <EmbeddedResource Include="lang\de.txt" LogicalName="lang.de.txt" />
-    <EmbeddedResource Include="lang\en.txt" LogicalName="lang.en.txt" />
-    <EmbeddedResource Include="lang\legacy.txt" LogicalName="lang.legacy.txt" />
-    <None Include="lang\skip.txt" />
+    <ProjectReference Include="..\Aitri.Core\Aitri.Core.csproj" />
   </ItemGroup>
 </Project>
