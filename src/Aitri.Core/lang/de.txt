@@ -2798,3 +2798,4 @@
 2846	Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.
 2847	_Vorschlag holen
 2848	Ordner aufräumen geht nur in einem Ordner.
+2849	Bestand prüfen
