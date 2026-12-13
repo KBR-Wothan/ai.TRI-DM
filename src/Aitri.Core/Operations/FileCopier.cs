@@ -79,6 +79,14 @@ namespace Aitri
         /// </summary>
         internal void AnswerAllConflicts(ConflictAnswer answer) => _forAll = answer ?? throw new ArgumentNullException(nameof(answer));
 
+        /// <summary>
+        /// Gesetzt: ein Ziel, das der Nutzer im Konflikt überschreiben lässt (<see cref="CopyFileAsync"/>), wird nicht ersetzt, sondern bekommt
+        /// diesen Rückruf mit seinem Pfad, sobald die neue Fassung vollständig in der Teildatei liegt (z. B. Entpacken: das alte in den
+        /// Papierkorb). True = das alte Ziel ist weg, die Teildatei bekommt den Namen; false = nichts ersetzen (übersprungen, der Grund steht in
+        /// den Issues). Wiederholen nach einem Fehler beim Umbenennen ruft ihn erneut – dann ist das Ziel schon weg.
+        /// </summary>
+        internal Func<string, Task<bool>>? ReplaceOld { get; set; }
+
         /// <summary>Kennung des Auftrags im Namen seiner Teildateien: die ersten 8 Hex-Ziffern von <see cref="Job.Id"/>.</summary>
         internal static string PartTag(Guid jobId) => jobId.ToString("N").Substring(0, 8);
 
@@ -337,9 +345,11 @@ namespace Aitri
 
         /// <summary>
         /// Kopiert eine Datei als <paramref name="name"/> nach <paramref name="targetDir"/> (Konflikte, Fehler und Wiederholen eingeschlossen)
-        /// und zählt sie im Fortschritt als erledigt. Null = übersprungen.
+        /// und zählt sie im Fortschritt als erledigt. Null = übersprungen. <paramref name="open"/>: woher die Daten kommen (Entpacken: ein
+        /// Eintrag eines zip, bei jedem Versuch neu geöffnet); null = <paramref name="src"/> lesen. Mit <see cref="ReplaceOld"/> weicht ein
+        /// Ziel, das der Nutzer überschreiben lässt, erst nach dem Kopieren über diesen Rückruf (statt ersetzt zu werden).
         /// </summary>
-        internal async Task<FileCopyResult?> CopyFileAsync(string src, FileEntry srcEntry, string targetDir, string name)
+        internal async Task<FileCopyResult?> CopyFileAsync(string src, FileEntry srcEntry, string targetDir, string name, Func<Stream>? open = null)
         {
             _ctx.Report(p => p.CurrentFile = src);
             while (true)
@@ -351,7 +361,9 @@ namespace Aitri
                     FileFinished(srcEntry.Size, 0);
                     return null;
                 }
-                var (outcome, result) = await CopyWithRetryAsync(src, srcEntry, targetDir, target, overwrite).ConfigureAwait(false);
+                Func<Task<bool>>? beforeReplace = overwrite && ReplaceOld is { } replace ? () => replace(target) : null;
+                var (outcome, result) = await CopyWithRetryAsync(src, srcEntry, targetDir, target, overwrite && beforeReplace == null, beforeReplace, open)
+                    .ConfigureAwait(false);
                 if (outcome != Outcome.TargetAppeared) return result;
                 // das Ziel ist während des Kopierens entstanden: nichts ersetzen, sondern neu entscheiden
             }
@@ -377,7 +389,7 @@ namespace Aitri
         sealed class ReplaceRefusedException : Exception { }
 
         /// <summary>Freier Zielpfad (overwrite false) oder vom Nutzer zum Überschreiben freigegebener (true); null = überspringen.</summary>
-        async Task<(string? Target, bool Overwrite)> ChooseTargetAsync(string src, FileEntry srcEntry, string targetDir, string name)
+        internal async Task<(string? Target, bool Overwrite)> ChooseTargetAsync(string src, FileEntry srcEntry, string targetDir, string name)
         {
             while (true)
             {
@@ -399,14 +411,14 @@ namespace Aitri
         }
 
         async Task<(Outcome, FileCopyResult?)> CopyWithRetryAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite,
-            Func<Task<bool>>? beforeReplace = null)
+            Func<Task<bool>>? beforeReplace = null, Func<Stream>? open = null)
         {
             while (true)
             {
                 var a = new Attempt();
                 try
                 {
-                    long written = await CopyOnceAsync(src, srcEntry, targetDir, target, overwrite, a, beforeReplace).ConfigureAwait(false);
+                    long written = await CopyOnceAsync(src, srcEntry, targetDir, target, overwrite, a, beforeReplace, open).ConfigureAwait(false);
                     FileFinished(srcEntry.Size, a.Reported);
                     return (Outcome.Copied, new FileCopyResult(target, written, overwrite || beforeReplace != null));
                 }
@@ -437,14 +449,14 @@ namespace Aitri
         }
 
         async Task<long> CopyOnceAsync(string src, FileEntry srcEntry, string targetDir, string target, bool overwrite, Attempt a,
-            Func<Task<bool>>? beforeReplace = null)
+            Func<Task<bool>>? beforeReplace = null, Func<Stream>? open = null)
         {
             DateTime startedUtc = DateTime.UtcNow;
             byte[]? sourceHash = null;
             long written = 0;
             string part;
             // Quelle zuerst öffnen: lässt sie sich nicht lesen, entsteht gar keine Teildatei
-            using (Stream input = _fs.OpenRead(src))
+            using (Stream input = open?.Invoke() ?? _fs.OpenRead(src))
             {
                 using Stream output = CreatePart(targetDir, FsPath.Name(target), a);
                 part = a.Part!;

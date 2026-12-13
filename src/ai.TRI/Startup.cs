@@ -65,6 +65,7 @@ namespace Aitri
             KiCommands.Register(commands);
             SearchCommands.Register(commands);
             CompareCommands.Register(commands);
+            ArchiveCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste

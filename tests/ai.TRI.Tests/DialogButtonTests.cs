@@ -51,6 +51,13 @@ namespace Aitri.Tests
                 // aus einem Listen-Tab mit dem Schalter „Ordnerstruktur beibehalten“
                 ("CopyDialog Kopieren aus Liste", Copy(move: false, fromList: true)),
                 ("CopyDialog Verschieben aus Liste", Copy(move: true, fromList: true)),
+                // Stand 5: Packen und Entpacken
+                ("PackDialog", new PackDialog(new PackRequest([Path.Combine(Path.GetTempPath(), "x", "eins.txt")], Path.Combine(Path.GetTempPath(), "x"),
+                    Path.Combine(Path.GetTempPath(), "eins.zip"), ZipCompression.Normal))),
+                ("UnpackDialog", new UnpackDialog(new UnpackRequest([new UnpackSource(Path.Combine(Path.GetTempPath(), "Archiv.zip"),
+                    Path.Combine(Path.GetTempPath(), "Archiv.zip"), null)], Path.GetTempPath(), IntoSubfolder: true), new FakePlatform().Fs)),
+                ("UnpackDialog aus zip", new UnpackDialog(new UnpackRequest([new UnpackSource(Path.Combine(Path.GetTempPath(), "Archiv.zip"),
+                    Path.Combine(Path.GetTempPath(), "Archiv.zip"), [1, 2])], Path.GetTempPath(), IntoSubfolder: false), new FakePlatform().Fs)),
                 ("NameDialog", new NameDialog("Titel", "", _ => null)),
                 ("PatternPrompt", new PatternPrompt("Titel", "*.txt")),
                 ("ConflictDialog", new ConflictDialog()),

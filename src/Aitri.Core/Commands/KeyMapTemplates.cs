@@ -95,8 +95,8 @@ ki.summarize        Ctrl+Shift+Q
 ki.organize         Ctrl+Shift+O
 ki.explainError     Ctrl+Shift+E
 " +
-            // zip und Werkzeuge (Stand 5): zip.pack und zip.unpack registriert ArchiveCommands (Task 4) – die Tasten stehen schon hier, damit
-            // die Gründe im zip (CommandSelection.ZipReadOnlyReason) sie nennen
+            // zip und Werkzeuge (Stand 5): Packen und Entpacken (ArchiveCommands); die Taste von zip.pack nennen auch die Gründe im zip
+            // (CommandSelection.ZipReadOnlyReason)
             @"
 shell.properties    Alt+Enter
 zip.pack            Alt+F5
@@ -184,7 +184,7 @@ ki.summarize        Meta+Alt+U
 ki.organize         Meta+Alt+O
 ki.explainError     Meta+Alt+E
 " +
-            // zip und Werkzeuge (Stand 5): Cmd+I wie „Informationen“ im Finder; zip.pack/zip.unpack wie in der Windows-Tabelle (Task 4)
+            // zip und Werkzeuge (Stand 5): Cmd+I wie „Informationen“ im Finder; Packen Cmd+Alt+P, Entpacken Cmd+Alt+X
             @"
 shell.properties    Meta+I
 zip.pack            Meta+Alt+P

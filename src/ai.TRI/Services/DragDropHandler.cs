@@ -20,14 +20,19 @@ namespace Aitri
     /// <item>Ziehen aus einer Liste: die markierten Einträge (bzw. der gezogene) – für die Panels als Pfadliste, für andere Programme als
     /// Dateien; aus einem Listen-Tab jeder mit seinem eigenen Ordner. Die Datei-Objekte holt <see cref="ResolveFilesAsync"/> nicht auf dem
     /// UI-Thread (sie prüfen, ob es den Pfad gibt).</item>
-    /// <item>Ein Listen-Tab (Suchergebnis, flache Ansicht, zip) ist kein Ziel: Ablegen wird abgelehnt (mit Meldung; beim zip nennt sie das Packen).
-    /// Aus einem zip-Tab wird nicht gezogen – das ist Entpacken (<see cref="CommandSelection.FromZipText"/>).</item>
+    /// <item>Ein Listen-Tab (Suchergebnis, flache Ansicht, zip) ist kein Ziel: Ablegen wird abgelehnt (mit Meldung; beim zip nennt sie das Packen).</item>
+    /// <item>Ziehen aus einem zip-Tab ist Entpacken (Festlegung 4): nur in das andere ai.TRI-Panel, nie in andere Programme; die Daten tragen die
+    /// Einträge als Quelle (<see cref="ArchiveCommands.SelectionSource"/>, <see cref="CreateZipData"/>), Ablegen reiht ohne Dialog einen
+    /// <see cref="ZipExtractJob"/> ein (direkt in den Ordner unter dem Zeiger bzw. des Panels; Umschalt verschiebt nicht – ein zip ist nur lesbar).</item>
     /// </list>
     /// </summary>
     public sealed class DragDropHandler
     {
         /// <summary>Pfadliste für Ziehen innerhalb des Programms (kein Dateisystemzugriff beim Ablegen).</summary>
         static readonly DataFormat<string[]> PanelPaths = DataFormat.CreateInProcessFormat<string[]>("aitri-panel-paths");
+
+        /// <summary>Einträge eines zip-Tabs (Ziehen ins andere Panel = Entpacken).</summary>
+        static readonly DataFormat<UnpackSource> ZipEntries = DataFormat.CreateInProcessFormat<UnpackSource>(@"aitri-zip-entries");
 
         readonly AppRuntime _rt;
         readonly IUiHost _ui;
@@ -85,7 +90,7 @@ namespace Aitri
 
         // ---- Ziel ----
 
-        static bool CanAccept(IDataTransfer data) => data.Contains(PanelPaths) || data.Contains(DataFormat.File);
+        static bool CanAccept(IDataTransfer data) => data.Contains(PanelPaths) || data.Contains(ZipEntries) || data.Contains(DataFormat.File);
 
         static bool IsMove(KeyModifiers m) => (m & KeyModifiers.Shift) != 0;
 
@@ -95,7 +100,7 @@ namespace Aitri
         {
             // eine Liste hat keinen Ordner, in den etwas käme
             if (!CanAccept(e.DataTransfer) || _rt.Services.Queue == null || TabOf(side).IsList) e.DragEffects = DragDropEffects.None;
-            else e.DragEffects &= IsMove(e.KeyModifiers) ? DragDropEffects.Move : DragDropEffects.Copy;
+            else e.DragEffects &= IsMove(e.KeyModifiers) && !e.DataTransfer.Contains(ZipEntries) ? DragDropEffects.Move : DragDropEffects.Copy;
             e.Handled = true;
         }
 
@@ -109,6 +114,12 @@ namespace Aitri
                 _ui.Notify(TabOf(side).List is ZipSource ? CommandSelection.ZipReadOnlyText(_rt.Services.Keys)
                     : L.T("Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen."), error: true);
                 e.DragEffects = DragDropEffects.None;
+                return;
+            }
+            if (e.DataTransfer.TryGetValue(ZipEntries) is { } zipEntries)
+            {
+                // aus einem zip-Tab: entpacken (nur kopieren – ein zip ist nur lesbar)
+                e.DragEffects = EnqueueExtract(zipEntries, TargetOf(panel, side, e)) ? DragDropEffects.Copy : DragDropEffects.None;
                 return;
             }
             // Dateien anderer Programme: Avalonia liefert sie erst nach einer Prüfung je Pfad (wenige, vom Nutzer gezogene Einträge)
@@ -148,15 +159,51 @@ namespace Aitri
             return true;
         }
 
+        /// <summary>Einträge eines zip-Tabs in <paramref name="target"/> entpacken (direkt hinein, ohne Dialog – wie Ablegen beim Kopieren).</summary>
+        bool EnqueueExtract(UnpackSource src, string target)
+        {
+            JobQueue? queue = _rt.Services.Queue;
+            if (queue == null) return false;
+            queue.Enqueue(new ZipExtractJob(_rt.Platform, new UnpackRequest([src], target, IntoSubfolder: false), _rt.Services.Undo));
+            return true;
+        }
+
         // ---- Quelle ----
+
+        /// <summary>
+        /// Daten zum Ziehen aus einem zip-Tab: die Einträge als Quelle zum Entpacken (<see cref="ArchiveCommands.SelectionSource"/>) – nur für die
+        /// Panels, keine Dateien für andere Programme. Null, wenn der Tab kein zip zeigt oder nichts zu entpacken ist.
+        /// </summary>
+        internal static DataTransfer? CreateZipData(PanelTab tab, IReadOnlyList<FileItem> items)
+        {
+            if (tab.List is not ZipSource zip) return null;
+            UnpackSource src = ArchiveCommands.SelectionSource(zip, tab, items);
+            if (src.Indexes is not { Count: > 0 }) return null;
+            var data = new DataTransfer();
+            var item = new DataTransferItem();
+            item.Set(ZipEntries, src);
+            data.Add(item);
+            return data;
+        }
 
         async Task StartDragAsync(FilePanel panel, Side side, PointerPressedEventArgs press, IReadOnlyList<FileItem> items)
         {
             if (_dragging || items.Count == 0) return;
             if (TabOf(side).List is ZipSource)
             {
-                // Ziehen aus einem zip ist Entpacken – bis es das gibt, der Grund (eine Stelle: CommandSelection.FromZipText)
-                _ui.Notify(CommandSelection.FromZipText(_rt.Services.Keys), error: true);
+                // Ziehen aus einem zip ist Entpacken – nur ins andere Panel (ohne Dateien für andere Programme), nur Kopieren
+                if (CreateZipData(TabOf(side), items) is not { } zipData) return;
+                _dragging = true;
+                try { await DragDrop.DoDragDropAsync(press, zipData, DragDropEffects.Copy); }
+                catch (Exception ex)
+                {
+                    // bewusst jede Ausnahme: ein gescheitertes Ziehen ändert nichts und darf die Oberfläche nicht beenden
+                    Trace.TraceWarning("DragDropHandler: " + ex.GetType().Name + ": " + ex.Message);
+                }
+                finally
+                {
+                    _dragging = false;
+                }
                 return;
             }
             _dragging = true;
