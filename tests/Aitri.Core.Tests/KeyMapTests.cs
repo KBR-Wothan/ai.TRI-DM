@@ -207,6 +207,10 @@ namespace Aitri.Core.Tests
                 ["search.locations"] = "",
                 // Ordnervergleich: Umschalt+F2 (Mac Cmd+Umschalt+K)
                 ["compare.folders"] = "Shift+F2",
+                ["tasks.open"] = "",
+                ["overview.open"] = "",
+                ["bestand.open"] = "",
+                ["payments.open"] = "",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 

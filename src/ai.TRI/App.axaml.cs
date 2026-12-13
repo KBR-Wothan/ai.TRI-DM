@@ -15,6 +15,9 @@ namespace Aitri
         /// <summary><c>--inbox</c>: nach dem ersten Bild den Belegeingang öffnen (<see cref="IUiHost.OpenInboxAsync"/>); null = normaler Start.</summary>
         internal InboxStart? Inbox { get; init; }
 
+        /// <summary><c>--tasks</c>: nach dem ersten Bild das Aufgabenfenster öffnen (<see cref="IUiHost.OpenTasksAsync"/>).</summary>
+        internal bool OpenTasks { get; init; }
+
         /// <summary><c>--tray</c>: der Infobereich-Prozess – kein Hauptfenster, nur <see cref="TrayHost"/>; null = normaler Start.</summary>
         internal TrayStart? Tray { get; init; }
 
@@ -39,6 +42,7 @@ namespace Aitri
                 if (SelfTest is { } st)
                     w.FirstFrameRendered += () => main.TryShutdown(Aitri.SelfTest.ReportStart(st, rt.StartupTime));
                 if (Inbox is { } inbox) w.FirstFrameRendered += () => _ = w.NewContext().Ui.OpenInboxAsync(inbox.Job);
+                if (OpenTasks) w.FirstFrameRendered += () => _ = w.NewContext().Ui.OpenTasksAsync();
                 main.MainWindow = w;
             }
             else L.Init(L.Detect());   // ohne Fenster (Tests): Sprache wie beim ersten Start
