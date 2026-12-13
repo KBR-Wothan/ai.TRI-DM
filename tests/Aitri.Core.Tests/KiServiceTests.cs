@@ -902,5 +902,61 @@ namespace Aitri.Core.Tests
             Assert.Equal("{ kaputt", File.ReadAllText(Assert.Single(SetAside(now))));
             Assert.Equal(1L, Assert.Single(Ledger().Month(now)).Requests);
         }
+
+        // ---- Stand 4.1: Zusammenfassen, Ordner aufräumen, Fehler erklären ----
+
+        [Fact]
+        public void DescribeSend_Error_NamesErrorData()
+        {
+            var s = Settings();
+            s.Routes[KiFeature.ExplainError] = new KiRoute { ProviderId = "claude" };
+            var ki = Service(s);
+            string text = ki.DescribeSend(KiFeature.ExplainError, KiData.Error);
+            Assert.Contains("Claude (Anthropic)", text);
+            Assert.Contains(L.T("Fehlermeldung und Pfad (ohne Benutzerordner)"), text);
+            Assert.DoesNotContain(L.T("Dateiinhalt (Text)"), text);
+            Assert.DoesNotContain(L.T("Dateinamen"), text);
+        }
+
+        [Fact]
+        public async Task Organize_DefaultEffortMedium()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            const KiData sends = KiData.Names | KiData.FileList | KiData.Sentence;
+            var s = Settings();
+            s.Routes[KiFeature.Organize] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(Consent(KiFeature.Organize, sends));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+
+            _fake.Reply("{}").Reply("{}");
+            await ki.SendAsync(Request(KiFeature.Organize, sends), true, null, ct);
+            Assert.Equal(("claude-opus-5-5", "medium"), (_fake.Calls[0].Model, _fake.Calls[0].Effort));
+            // ein eigener Aufwand der Route geht vor
+            s.Routes[KiFeature.Organize].Effort = "high";
+            await ki.SendAsync(Request(KiFeature.Organize, sends), true, null, ct);
+            Assert.Equal("high", _fake.Calls[1].Effort);
+        }
+
+        [Fact]
+        public async Task Summarize_DefaultEffortLow()
+        {
+            _secrets.Set(KiService.KeyName("claude"), "sk-test");
+            var s = Settings();
+            s.Routes[KiFeature.Summarize] = new KiRoute { ProviderId = "claude" };
+            s.Routes[KiFeature.ExplainError] = new KiRoute { ProviderId = "claude" };
+            var gate = new KiGate(s, Store(), Ledger());
+            gate.Confirm(Consent(KiFeature.Summarize, KiData.Content | KiData.Names));
+            gate.Confirm(Consent(KiFeature.ExplainError, KiData.Error));
+            var ki = Service(s, gate);
+            var ct = TestContext.Current.CancellationToken;
+
+            _fake.Reply("{}").Reply("{}");
+            await ki.SendAsync(Request(KiFeature.Summarize, KiData.Content | KiData.Names), true, null, ct);
+            await ki.SendAsync(Request(KiFeature.ExplainError, KiData.Error), true, null, ct);
+            Assert.Equal(new[] { "low", "low" }, _fake.Calls.Select(c => c.Effort));
+            Assert.Equal(new[] { KiFeature.Summarize, KiFeature.ExplainError }, _fake.Calls.Select(c => c.Request.Feature));
+        }
     }
 }

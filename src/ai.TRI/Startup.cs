@@ -62,6 +62,7 @@ namespace Aitri
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
+            KiCommands.Register(commands);
             var notices = new List<string>();
             if (warning != null) notices.Add(warning);
             // von Hand bearbeitete keys.json: Befehle, die nur per Taste erreichbar sind, behalten eine Taste

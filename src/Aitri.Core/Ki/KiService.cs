@@ -157,6 +157,7 @@ namespace Aitri
             if ((d & KiData.Images) != 0) parts.Add(L.T("Seitenbilder"));
             if ((d & KiData.Sentence) != 0) parts.Add(L.T("eingegebener Satz"));
             if ((d & KiData.Hints) != 0) parts.Add(L.T("Hinweise und Absenderliste"));   // Namen aus dem Inhalt: beides geht mit
+            if ((d & KiData.Error) != 0) parts.Add(L.T("Fehlermeldung und Pfad (ohne Benutzerordner)"));
             return parts.Count == 0 ? L.T("keine Daten") : string.Join(", ", parts);
         }
 
@@ -220,7 +221,7 @@ namespace Aitri
 
             string model = ModelFor(provider, route);
             string effort = !string.IsNullOrWhiteSpace(route.Effort) ? route.Effort
-                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox ? EffortMedium : EffortLow;
+                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox or KiFeature.Organize ? EffortMedium : EffortLow;
 
             ct.ThrowIfCancellationRequested();
             KiResult res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);

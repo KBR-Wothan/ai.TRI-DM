@@ -1855,3 +1855,18 @@
 1902	Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.
 1903	Die Kennung („Id“) fehlt oder ist ungültig.
 1904	Im Arbeitsordner liegt eine Verknüpfung statt einer Datei – nicht gelesen: {0}
+1905	Zusammenfassen
+1906	Ordner aufräumen
+1907	Fehler erklären
+1908	Zusammenfassen (KI)
+1909	ki.summarize
+1910	zusammenfassung überblick inhalt kurz worum geht es ki
+1911	ki.organize
+1912	Ordner aufräumen (KI)
+1913	aufräumen ordnen sortieren struktur unterordner ki
+1914	Ordner aufräumen braucht mindestens zwei Dateien.
+1915	ki.explainError
+1916	Letzten Fehler erklären (KI)
+1917	fehler erklären warum problem ursache lösung ki
+1918	Kein Auftrag mit Fehlern in der Warteschlange.
+1919	Fehlermeldung und Pfad (ohne Benutzerordner)
