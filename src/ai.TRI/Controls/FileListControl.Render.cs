@@ -173,7 +173,7 @@ namespace Aitri.Controls
                             }
                             if (item.IsParent) DrawGlyph(ctx, ParentGeometry, MutedForeground, null, iconX, iy);
                             // in einer Liste liegt jeder Eintrag in seinem eigenen Ordner
-                            else if ((item.Dir ?? folder) is { } dir && icons?.Get(dir, item, pixels) is { } image)
+                            else if (ShellIcons && (item.Dir ?? folder) is { } dir && icons?.Get(dir, item, pixels) is { } image)
                             {
                                 ctx.DrawImage(image, new Rect(iconX, iy, IconSize, IconSize));
                                 bitmaps++;

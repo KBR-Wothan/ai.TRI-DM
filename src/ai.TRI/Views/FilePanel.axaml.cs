@@ -222,6 +222,7 @@ namespace Aitri.Views
             List.ShowHits = hits;
             Header.ShowHits = hits;
             List.Folder = tab.Path;
+            List.ShellIcons = tab.List is not ZipSource;   // virtuelle Pfade im zip nie ans System
             if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;
             else if (sameTab && (_shownPath != tab.Path || !ReferenceEquals(_shownList, tab.List))) List.ResetScroll();   // anderer Ordner bzw. andere Liste: von oben
             else List.Refresh();

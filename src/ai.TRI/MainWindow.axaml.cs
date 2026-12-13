@@ -143,25 +143,17 @@ namespace Aitri
             SyncPanels();
         }
 
-        /// <summary>So lange wartet das Beenden höchstens darauf, dass der Temp-Ordner der zip-Einträge gelöscht ist.</summary>
-        static readonly TimeSpan ZipTempWait = TimeSpan.FromSeconds(3);
-
         /// <summary>
-        /// Beim Beenden: der Temp-Ordner der angesehenen zip-Einträge und inneren zips (Konzept 5.1) – gelöscht im Hintergrund, gewartet wird
-        /// höchstens <see cref="ZipTempWait"/>; was bleibt, ist nach einem Tag ein Fall für <see cref="WorkDirs.RemoveStale"/>.
+        /// Beim Beenden: der Temp-Ordner der angesehenen zip-Einträge und inneren zips (Konzept 5.1) – gelöscht im Hintergrund, ohne darauf zu
+        /// warten (Anti-Freeze: kein Dateizugriff auf dem UI-Thread). Was dabei liegen bleibt (Prozess schon beendet, Datei noch offen), räumt der
+        /// nächste Gebrauch des Temp-Ordners nach einem Tag ab (<see cref="WorkDirs.RemoveStale"/>).
         /// </summary>
         static void DeleteZipTemp(AppServices s)
         {
             if (s.ZipTemp is not { } temp) return;
             s.ZipTemp = null;
-            try
-            {
-                if (!Task.Run(temp.Dispose).Wait(ZipTempWait)) Trace.TraceWarning(@"MainWindow: zip-Temp-Ordner beim Beenden nicht rechtzeitig gelöscht");
-            }
-            catch (AggregateException e)
-            {
-                Trace.TraceError(@"MainWindow: Löschen des zip-Temp-Ordners warf " + e.GetBaseException());
-            }
+            _ = Task.Run(temp.Dispose).ContinueWith(t => Trace.TraceError(@"MainWindow: Löschen des zip-Temp-Ordners warf " + t.Exception?.GetBaseException()),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
 
         /// <summary>Das erste Bild ist gezeichnet und der Rest des Starts erledigt (Verlauf geladen, Hinweise gezeigt).</summary>

@@ -133,7 +133,7 @@ namespace Aitri.Tests
             Assert.Empty(p.FsUiThreadCalls);
             Assert.False(p.ReadOnUiThread);
             w.Close();
-            Assert.False(Directory.Exists(folder));
+            Pump.Until(() => !Directory.Exists(folder));   // gelöscht im Hintergrund, das Beenden wartet nicht darauf
         }
 
         [AvaloniaFact]

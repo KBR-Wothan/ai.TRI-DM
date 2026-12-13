@@ -2841,3 +2841,7 @@
 2892	Im zip suchen
 2893	Bitte einen Namen oder ein Muster eingeben, z. B. *.pdf
 2894	Im zip wird nur nach Namen gesucht.
+2895	{0} ist größer als {1} – erst entpacken.
+2896	{0} entpackt sich auf {1} – mehr als das Hundertfache; nicht entpackt.
+2897	{0} enthält mehr Daten als angegeben – nicht entpackt.
+2898	Im zip arbeitet die KI nicht – erst entpacken.
