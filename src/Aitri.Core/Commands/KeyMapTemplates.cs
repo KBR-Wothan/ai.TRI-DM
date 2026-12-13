@@ -58,6 +58,7 @@ view.sortSize       Ctrl+F6
 view.sortCreated    Ctrl+F7
 view.sortFolder     Ctrl+F8
 view.flat           Ctrl+B
+compare.folders     Shift+F2
 search.open         Alt+F7
 sel.toggle          Insert, Space
 sel.pattern         Add
@@ -92,7 +93,7 @@ app.contextMenu     Apps, Shift+F10
         // Cmd+Alt+A nichts markieren, Ctrl+Alt+Cmd+1/2/5/6 sortieren (3: Ordner, nur Listen; 4: Erstellt). Strg+←/→ (Mission Control) und
         // Cmd+H/M (System) sind gemieden.
         // „Gehe zu Ordner des Eintrags“: Umschalt+Enter wie unter Windows, dazu Cmd+Umschalt+↑ (der umschließende Ordner, wie Cmd+↑ im Finder).
-        // „Flache Ansicht“: Cmd+B wie Strg+B unter Windows.
+        // „Flache Ansicht“: Cmd+B wie Strg+B unter Windows. „Ordner vergleichen“: Cmd+Umschalt+K (Windows Umschalt+F2).
         const string MacTable = @"
 nav.open            Meta+Down, Meta+O
 nav.parent          Meta+Up, Back
@@ -132,6 +133,7 @@ view.sortSize       Ctrl+Alt+Meta+D6
 view.sortCreated    Ctrl+Alt+Meta+D4
 view.sortFolder     Ctrl+Alt+Meta+D3
 view.flat           Meta+B
+compare.folders     Meta+Shift+K
 search.open         Meta+F
 sel.toggle          Space, Meta+Shift+Space
 sel.pattern         Add, Meta+Alt+OemPlus

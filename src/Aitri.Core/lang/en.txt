@@ -1705,3 +1705,62 @@
 2100	Right side: no answer while reading for {0} s
 2101	The right side was not read completely – the file may be elsewhere there
 2102	The left side was not read completely – the file may be elsewhere there
+2103	Time tolerance: {0} s (fixed) – smaller time differences count as equal.
+2104	Compare folders
+2105	only differences (hide {0} equal)
+2106	↑ ↓ PgUp PgDn Home End: select · → ← Enter: expand/collapse folder · Tab: switch side · {0}: view · {1}: copy · {2}: save as CSV · {3} … {4}: filter · Esc: cancel or close
+2107	There is no entry on this side.
+2108	Comparison copied: {0} rows
+2109	Save comparison as CSV
+2110	“{0}” already exists. Replace?
+2111	Comparison saved: {0}
+2112	Saving failed: {0}
+2113	Compare
+2114	compare differences sync synchronize diff
+2115	Comparing only works with two folders.
+2116	equal
+2117	left newer
+2118	right newer
+2119	different
+2120	left only
+2121	right only
+2122	moved/renamed
+2123	folder renamed/moved
+2124	type differs
+2125	Please enter a file name.
+2126	Please enter the full path.
+2127	The name contains invalid characters.
+2128	Left
+2129	Right
+2130	Size left
+2131	Modified left
+2132	Size right
+2133	Modified right
+2134	Note
+2135	Comparison {0} ↔ {1} ({2})
+2136	subfolders
+2137	without subfolders
+2138	detect moved
+2139	content
+2140	1 hour offset ignored
+2141	without {0}
+2142	comparing … ({0} entries read)
+2143	looking for moved files …
+2144	{0} equal · {1} differences
+2145	{0} unreadable
+2146	cancelled – comparison incomplete
+2147	failed: {0} – comparison incomplete
+2148	Comparison incomplete – unreadable items were not compared
+2149	no differences
+2150	Include _subfolders
+2151	Detect _moved and renamed files
+2152	Same content (checksum) at a different path counts as moved, not as “missing”
+2153	Compare _content (slower)
+2154	Same size and date are additionally confirmed by checksum
+2155	Ignore _1 hour offset
+2156	For FAT/exFAT drives after a daylight saving time change
+2157	_Exclusions:
+2158	Exclusions
+2159	Name patterns separated by ;, e.g. Thumbs.db; ~$*
+2160	Com_pare
+2161	only differences

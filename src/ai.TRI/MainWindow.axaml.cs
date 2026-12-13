@@ -19,7 +19,8 @@ namespace Aitri
     /// <see cref="DragDropHandler"/>), Auftragsanzeige, Meldungszeile, Befehlszeile, F-Tasten-Leiste und die Fläche für Überlagerungen
     /// (MainWindow.Bars.cs; dort erscheinen auch die Rückfragen der Aufträge, <see cref="UiJobPrompt"/>). Tasten und Text gehen über den
     /// <see cref="KeyRouter"/>; was Einstellungen und Tastenbelegung zur Laufzeit ändern, steht in MainWindow.Settings.cs. Nach dem ersten
-    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="UiHost.OpenInboxAsync"/>. Beim Schließen
+    /// Bild laufen die Start-Hooks der Jobs (<see cref="StartupJobs"/>); den Belegeingang öffnet <see cref="UiHost.OpenInboxAsync"/>. Die
+    /// Vergleichsansicht (<see cref="ShowCompare"/>) liegt über beiden Panels, die solange ausgeblendet erhalten bleiben. Beim Schließen
     /// wird bei laufenden Aufträgen nachgefragt; danach werden Sitzung, Einstellungen, Tastenbelegung, Favoriten und Verlauf gespeichert.
     /// </summary>
     public partial class MainWindow : Window
@@ -102,7 +103,9 @@ namespace Aitri
                 dragDrop.Attach(panel, side);
             }
             ApplyCtrlClick();
-            Queue.FocusReturnRequested += () => ActivePanel.FocusList();
+            Compare.Init(rt.Platform.Fs, () => Keys, ui);
+            Compare.Closed += OnCompareClosed;
+            Queue.FocusReturnRequested += FocusMain;
             if (rt.Services.Queue is { } queue)
             {
                 // Auftragsanzeige und Rückfragen der Aufträge (als Dialoge über dem Fenster)
@@ -128,6 +131,7 @@ namespace Aitri
             Closing += OnClosing;
             Closed += (_, _) =>
             {
+                Compare.CancelRun();
                 _notice?.Close();
                 Inbox?.Close();   // der Belegeingang gehört zu diesem Fenster
                 rt.Dispose();
@@ -270,9 +274,49 @@ namespace Aitri
             for (Visual? v = focused as Visual; v != null; v = v.GetVisualParent())
             {
                 if (v is TextBox) return false;
-                if (ReferenceEquals(v, PanelArea)) return true;
+                if (ReferenceEquals(v, PanelArea) || ReferenceEquals(v, Compare)) return true;   // die Vergleichsansicht liegt über den Panels
             }
             return false;
+        }
+
+        // ---- Vergleichsansicht ----
+
+        /// <summary>Die Vergleichsansicht (für Tests).</summary>
+        internal Views.CompareView CompareView => Compare;
+
+        /// <summary>
+        /// Zeigt die Vergleichsansicht über beiden Panels (sie bleiben darunter erhalten) und startet den Vergleich. Solange sie offen ist,
+        /// bekommt sie jede Taste (<see cref="KeyRouter.ViewKeys"/>); F-Tasten-Leiste und Befehlszeile ruhen.
+        /// </summary>
+        internal void ShowCompare(string left, string right, CompareOptions o)
+        {
+            Compare.Open(left, right, o);
+            PanelArea.IsVisible = false;
+            FKeys.IsEnabled = false;
+            CmdLine.IsEnabled = false;
+            _router!.ViewKeys = Compare.HandleKey;
+            Compare.FocusList();
+            // eben sichtbar geworden: nach dem Anordnen noch einmal (vorher nimmt die Liste den Fokus womöglich nicht an)
+            _uiDispatcher.Post(FocusMain, DispatcherPriority.Loaded);
+        }
+
+        void OnCompareClosed()
+        {
+            _router!.ViewKeys = null;
+            PanelArea.IsVisible = true;
+            FKeys.IsEnabled = true;
+            CmdLine.IsEnabled = true;
+            SyncPanels();
+            ActivePanel.FocusList();
+            _uiDispatcher.Post(FocusMain, DispatcherPriority.Loaded);
+        }
+
+        /// <summary>Tastaturfokus zurück an die offene Vergleichsansicht bzw. die Liste des aktiven Panels (nach Überlagerungen).</summary>
+        void FocusMain()
+        {
+            if (Overlays.Current != null) return;   // inzwischen offen: die Überlagerung behält den Fokus
+            if (Compare.IsVisible) Compare.FocusList();
+            else ActivePanel.FocusList();
         }
 
         // ---- Panels ----
@@ -358,7 +402,7 @@ namespace Aitri
             UpdateQuickView();
             CmdLine.SetPrompt(ws.Active.Active.Path);
             FKeys.Refresh();
-            if (IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
+            if (IsVisible && !Compare.IsVisible && PanelAreaHasKeyboard() && !ActivePanel.ListHasFocus) ActivePanel.FocusList();
         }
 
         /// <summary>Strg+L: die Pfadleiste des aktiven Panels wird zur Texteingabe.</summary>
