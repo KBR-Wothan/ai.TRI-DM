@@ -62,6 +62,7 @@ namespace Aitri
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);
+            KiCommands.Register(commands);
             SearchCommands.Register(commands);
             CompareCommands.Register(commands);
             var notices = new List<string>();

@@ -215,6 +215,24 @@ namespace Aitri.Tests
         [SupportedOSPlatform("windows")]
         public void Shots_KiConsent() => Variants("ki-consent", 5_000, RenderKiConsent);
 
+        // ==== Stand 4.1: Zusammenfassen, Ordner aufräumen, Fehler erklären ====
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_KiSummary() => Variants("ki-summary", 20_000, RenderKiSummary);
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_KiOrganizeStart() => Variants("ki-organize-start", 20_000, (lang, theme, file) => RenderKiOrganize(lang, theme, file, preview: false));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_KiOrganizePreview() => Variants("ki-organize-preview", 20_000, (lang, theme, file) => RenderKiOrganize(lang, theme, file, preview: true));
+
+        [AvaloniaFact]
+        [SupportedOSPlatform("windows")]
+        public void Shots_KiExplain() => Variants("ki-explain", 20_000, RenderKiExplain);
+
         [AvaloniaFact]
         [SupportedOSPlatform("windows")]
         public void Shots_UndoHistory() => Variants("undo-history", 20_000, RenderUndoHistory);
@@ -957,6 +975,158 @@ namespace Aitri.Tests
             Assert.Empty(fake.Calls);
             w.Close();
         }
+
+        // ---- Stand 4.1: Zusammenfassen, Ordner aufräumen, Fehler erklären ----
+
+        /// <summary>Beispielordner „Ablage“ bzw. „Filing“ mit fünf Dateien (feste Größe und Zeit) und dem Unterordner für Rechnungen.</summary>
+        [SupportedOSPlatform("windows")]
+        static (string Folder, string[] Files) SeedFiling(TestEnv env, bool de)
+        {
+            string name = de ? "Ablage" : "Filing";
+            string dir = Directory.CreateDirectory(Path.Combine(env.Data, name)).FullName;
+            string[] files = de
+                ? ["Rechnung R-1043.pdf", "Rechnung R-1044.pdf", "Mietvertrag Musterstraße 1.pdf", "Urlaub 2024 001.jpg", "Notiz.txt"]
+                : ["Invoice R-1043.pdf", "Invoice R-1044.pdf", "Lease Sample Street 1.pdf", "Holiday 2024 001.jpg", "Notes.txt"];
+            int[] sizes = [184_320, 176_128, 412_672, 2_965_504, 1_024];
+            for (int i = 0; i < files.Length; i++) File.WriteAllBytes(Path.Combine(dir, files[i]), new byte[sizes[i]]);
+            Directory.CreateDirectory(Path.Combine(dir, de ? "Rechnungen" : "Invoices"));
+            foreach (string f in files) File.SetLastWriteTime(Path.Combine(dir, f), ShotStamp);
+            FixFolderTimes(dir);
+            Directory.SetLastWriteTime(dir, ShotStamp);
+            return (name, files);
+        }
+
+        /// <summary>Zusammenfassen (Strg+Umschalt+Q) einer Rechnung: Text, Stichpunkte, „Gesendet: …“; Ersatzleser und Ersatz-Anbieter.</summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderKiSummary(string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            var (folder, files) = SeedFiling(env, de);
+            var platform = new MappedPlatform(@"D:\", env.Data, de ? "Daten" : "Data");
+            SeedKi(env, platform);
+            var fake = new FakeKiProvider().Reply(JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["summary"] = de
+                    ? "Rechnung der Musterstadtwerke GmbH über den Stromverbrauch des dritten Quartals, zahlbar innerhalb von 14 Tagen."
+                    : "Invoice from Example City Utilities Ltd for the electricity used in the third quarter, payable within 14 days.",
+                ["points"] = de
+                    ? new[] { "Rechnungsnummer: R-1043", "Betrag: 120,00 Euro", "Fällig: 15. November 2026" }
+                    : new[] { "Invoice number: R-1043", "Amount: 120.00 EUR", "Due: 15 November 2026" },
+            }));
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + folder, @"D:\" + folder, ki: fake);
+            rt.Services.Documents = new FixedDocuments(new Dictionary<string, string> { [files[0]] = de ? "Rechnung Nr. R-1043 der Musterstadtwerke GmbH. Stromverbrauch drittes Quartal. Betrag 120,00 Euro, zahlbar bis 15. November 2026." : "Invoice no. R-1043 from Example City Utilities Ltd. Electricity used in the third quarter. Amount 120.00 EUR, payable by 15 November 2026." });
+            rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.Summarize, "claude", KiData.Content | KiData.Names, DateTime.UtcNow, null));
+            Assert.True(rt.Ws.Left.Active.View.TrySelect(files[0]));
+
+            Press(w, Key.Q, PhysicalKey.Q, RawInputModifiers.Control | RawInputModifiers.Shift);
+            var d = WaitForOverlay<KiTextDialog>(w);
+            Pump.Until(() => d.AcceptsInput);
+            Assert.Single(fake.Calls);
+
+            Shoot(w, lang, file);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => Overlays(w).Current == null);
+            w.Close();
+        }
+
+        /// <summary>Ordner aufräumen (Strg+Umschalt+O): der Startdialog („Wonach ordnen?“) bzw. – mit <paramref name="preview"/> – die Vorschau; ausgeführt wird nichts.</summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderKiOrganize(string lang, ThemeMode theme, string? file, bool preview)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            var (folder, files) = SeedFiling(env, de);
+            var platform = new MappedPlatform(@"D:\", env.Data, de ? "Daten" : "Data");
+            SeedKi(env, platform);
+            string invoices = de ? "Rechnungen" : "Invoices", contracts = de ? "Verträge" : "Contracts", photos = de ? "Fotos" : "Photos";
+            var fake = new FakeKiProvider().Reply(JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["assignments"] = new object[]
+                {
+                    new Dictionary<string, string> { ["file"] = files[0], ["folder"] = invoices, ["newName"] = "" },
+                    new Dictionary<string, string> { ["file"] = files[1], ["folder"] = invoices, ["newName"] = "" },
+                    new Dictionary<string, string> { ["file"] = files[2], ["folder"] = contracts, ["newName"] = "" },
+                    new Dictionary<string, string> { ["file"] = files[3], ["folder"] = photos, ["newName"] = "" },
+                },
+                ["explanation"] = de ? "Nach Art geordnet: Rechnungen, Verträge und Fotos." : "Organized by kind: invoices, contracts and photos.",
+            }));
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + folder, @"D:\" + folder, height: 760, ki: fake);
+            rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.Organize, "claude", KiData.Names | KiData.FileList | KiData.Sentence, DateTime.UtcNow, null));
+
+            Press(w, Key.O, PhysicalKey.O, RawInputModifiers.Control | RawInputModifiers.Shift);
+            var start = WaitForOverlay<OrganizeStartDialog>(w);
+            Pump.Until(() => start.AcceptsInput);
+            if (!preview)
+            {
+                Assert.Empty(fake.Calls);
+                Shoot(w, lang, file);
+                Press(w, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => Overlays(w).Current == null);
+                w.Close();
+                return;
+            }
+
+            Press(w, Key.Enter, PhysicalKey.Enter);
+            var d = WaitForOverlay<OrganizePreviewDialog>(w);
+            Pump.Until(() => d.AcceptsInput && d.ListedRows.Count > 0);
+            Assert.Single(fake.Calls);
+            Assert.Equal(files.Length, d.Rows.Count);
+
+            Shoot(w, lang, file);
+            Press(w, Key.Escape, PhysicalKey.Escape);
+            Pump.Until(() => Overlays(w).Current == null);
+            Assert.Equal(files.Length, Directory.GetFiles(Path.Combine(env.Data, folder)).Length);   // nichts verändert
+            w.Close();
+        }
+
+        /// <summary>Auftrag, der einmal nach einem Fehler fragt (wie ein Kopierauftrag) – für den Fehlerdialog mit der Erklärung.</summary>
+        sealed class AskErrorJob(ErrorInfo error, string title) : Job
+        {
+            public override string Title => title;
+
+            protected override async Task RunAsync(JobContext ctx)
+            {
+                if (await ctx.Prompt.AskErrorAsync(this, error) == ErrorAnswer.Skip) AddIssue(new JobIssue(error.Path, error.Message));
+            }
+        }
+
+        /// <summary>Fehlerdialog eines Kopierauftrags mit der Erklärung der KI („Erklären (KI)“ gedrückt); der Auftrag wartet, nichts wird geändert.</summary>
+        [SupportedOSPlatform("windows")]
+        static void RenderKiExplain(string lang, ThemeMode theme, string? file)
+        {
+            using var env = new TestEnv();
+            bool de = lang == "de";
+            var (folder, files) = SeedFiling(env, de);
+            var platform = new MappedPlatform(@"D:\", env.Data, de ? "Daten" : "Data");
+            SeedKi(env, platform);
+            var fake = new FakeKiProvider().Reply(JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["cause"] = de ? "Die Datei ist noch in einem anderen Programm geöffnet, zum Beispiel in einem Textverarbeitungsprogramm."
+                               : "The file is still open in another program, for example in a word processor.",
+                ["solution"] = de ? "Das Programm schließen und dann „Wiederholen“ wählen. Hilft das nicht, die Datei später noch einmal kopieren."
+                                  : "Close that program and then choose “Retry”. If that does not help, copy the file again later.",
+            }));
+            var (w, rt) = StartMain(env, platform, lang, theme, @"D:\" + folder, @"D:\" + folder, height: 760, ki: fake);
+            w.Host.KiHome = @"D:\Benutzer\Max Mustermann";   // erfundener Benutzerordner (nur für das Anonymisieren der Anfrage)
+            rt.Services.Ki!.Gate.Confirm(new KiConsent(KiFeature.ExplainError, "claude", KiData.Error, DateTime.UtcNow, null));
+
+            string path = @"D:\Benutzer\Max Mustermann\Dokumente\" + files[0];
+            string message = de ? "Die Datei wird von einem anderen Programm verwendet: " + path : "The file is in use by another program: " + path;
+            var job = new AskErrorJob(new ErrorInfo(path, FsError.InUse, message, []), de ? "Kopieren nach Ablage" : "Copy to Filing");
+            rt.Services.Queue!.Enqueue(job);
+            var d = WaitForOverlay<ErrorDialog>(w);
+            Pump.Until(() => d.AcceptsInput && d.ExplainButton.IsVisible);
+            Click(d.ExplainButton);
+            Pump.Until(() => d.ExplanationVisible);
+            Assert.Single(fake.Calls);
+
+            Shoot(w, lang, file);
+            rt.Services.Queue!.Cancel(job);
+            Pump.Until(() => job.IsFinished, 20000);
+            w.Close();
+        }
+
 
         // ---- Rückgängig-Verlauf ----
 

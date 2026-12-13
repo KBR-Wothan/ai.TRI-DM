@@ -87,6 +87,12 @@ view.fileBuiltin    Shift+F3
 view.quick          Ctrl+Q
 edit.file           F4
 app.contextMenu     Apps, Shift+F10
+" +
+            // KI (Stand 4.1)
+            @"
+ki.summarize        Ctrl+Shift+Q
+ki.organize         Ctrl+Shift+O
+ki.explainError     Ctrl+Shift+E
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -162,6 +168,12 @@ view.fileBuiltin    Meta+Shift+Y
 view.quick          Meta+Alt+Y
 edit.file           Meta+E
 app.contextMenu     Ctrl+Meta+M
+" +
+            // KI (Stand 4.1): Cmd+Alt statt Cmd+Umschalt (Cmd+Umschalt+Q meldet unter macOS ab)
+            @"
+ki.summarize        Meta+Alt+U
+ki.organize         Meta+Alt+O
+ki.explainError     Meta+Alt+E
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

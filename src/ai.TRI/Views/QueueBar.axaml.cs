@@ -21,7 +21,7 @@ namespace Aitri.Views
     /// Auftragsanzeige in der Statuszeile: ein schmaler Balken mit Gesamtfortschritt, Geschwindigkeit und Restzeit (unsichtbar, solange
     /// es keine Aufträge gibt). Klick oder <c>app.queue</c> (<see cref="ShowList"/>) klappt darüber die Liste aus: je Auftrag Titel, Zustand,
     /// aktuelle Datei und Fortschritt mit Anhalten/Fortsetzen und Abbrechen; nach dem Ende ✔ bzw. ⚠ mit der Liste der Probleme und
-    /// „Ausblenden“. Ein Auftrag mit offener Rückfrage zeigt „wartet auf Antwort“ (ohne Blinken); „Antworten“ holt seinen Dialog nach vorn.
+    /// „Ausblenden“ (mit eingerichteter KI-Funktion „Fehler erklären“ und Problemen auch „Erklären (KI)“, <see cref="ExplainRequested"/>). Ein Auftrag mit offener Rückfrage zeigt „wartet auf Antwort“ (ohne Blinken); „Antworten“ holt seinen Dialog nach vorn.
     /// Esc in der Liste klappt sie ein. <see cref="JobQueue.Changed"/> kommt von Hintergrundthreads: gezeigt wird höchstens zehnmal je
     /// Sekunde, auf dem UI-Thread. Rechts daneben der Stand des Suchindex (<see cref="InitIndex"/>), auch ohne Aufträge.
     /// </summary>
@@ -63,6 +63,7 @@ namespace Aitri.Views
         internal string RowText(Job j) => _rows.TryGetValue(j, out JobRow? r) ? r.Text : "";
         internal Button? AnswerButton(Job j) => _rows.TryGetValue(j, out JobRow? r) ? r.Answer : null;
         internal Button? DismissButton(Job j) => _rows.TryGetValue(j, out JobRow? r) ? r.Dismiss : null;
+        internal Button? ExplainButton(Job j) => _rows.TryGetValue(j, out JobRow? r) ? r.Explain : null;
 
         /// <summary>Verbindet mit der Warteschlange und den Rückfragen (UI-Thread).</summary>
         public void Init(JobQueue queue, UiJobPrompt prompt)
@@ -72,6 +73,15 @@ namespace Aitri.Views
             queue.Changed += OnJobChanged;
             Refresh();
         }
+
+        /// <summary>„Erklären (KI)“ an einer beendeten Auftragszeile mit Problemen wurde geklickt (Stand 4.1, Fehler erklären).</summary>
+        public event Action<Job>? ExplainRequested;
+
+        /// <summary>Ist „Fehler erklären“ eingerichtet? Ohne (oder false) zeigt keine Zeile den Knopf. Aus dem Zwischenspeicher der Oberfläche, ohne Dateizugriff.</summary>
+        public Func<bool>? ExplainAvailable { get; set; }
+
+        /// <summary>Die Verfügbarkeit von „Fehler erklären“ hat sich geändert: Knöpfe der Zeilen neu setzen (UI-Thread).</summary>
+        public void RefreshExplain() => Refresh();
 
         public void Detach()
         {
@@ -401,10 +411,11 @@ namespace Aitri.Views
                     _owner._queue?.Dismiss(_job);
                     _owner.Refresh();
                 });
+                Explain = Make(L.T("Erklären (KI)"), () => _owner.ExplainRequested?.Invoke(_job));
 
                 var head = new DockPanel();
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(10, 0, 0, 0) };
-                foreach (Button b in new[] { Answer, PauseResume, CancelJob, Dismiss }) buttons.Children.Add(b);
+                foreach (Button b in new[] { Answer, PauseResume, CancelJob, Explain, Dismiss }) buttons.Children.Add(b);
                 DockPanel.SetDock(buttons, Dock.Right);
                 DockPanel.SetDock(_state, Dock.Right);
                 head.Children.Add(buttons);
@@ -424,6 +435,7 @@ namespace Aitri.Views
             public Button PauseResume { get; }
             public Button CancelJob { get; }
             public Button Dismiss { get; }
+            public Button Explain { get; }
 
             /// <summary>Alles, was die Zeile zeigt (für Tests).</summary>
             public string Text
@@ -438,7 +450,7 @@ namespace Aitri.Views
             }
 
             public Button? FirstButton()
-                => new[] { Answer, PauseResume, CancelJob, Dismiss }.FirstOrDefault(b => b.IsVisible && b.IsEnabled);
+                => new[] { Answer, PauseResume, CancelJob, Explain, Dismiss }.FirstOrDefault(b => b.IsVisible && b.IsEnabled);
 
             static Button Make(string text, Action click)
             {
@@ -470,6 +482,9 @@ namespace Aitri.Views
                 PauseResume.Content = s == JobState.Paused ? L.T("Fortsetzen") : L.T("Anhalten");
                 CancelJob.IsVisible = !finished;
                 Dismiss.IsVisible = finished;
+                // Fehler erklären (KI): nur beendet mit Problemen und mit eingerichteter Funktion
+                Explain.IsVisible = finished && issues.Count > 0 && (s is JobState.DoneWithIssues or JobState.Failed)
+                    && _owner.ExplainAvailable?.Invoke() == true;
             }
 
             static string Counts(JobProgress p, JobState s, CultureInfo culture)

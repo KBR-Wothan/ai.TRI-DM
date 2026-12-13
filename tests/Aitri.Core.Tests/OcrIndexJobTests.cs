@@ -240,6 +240,32 @@ namespace Aitri.Core.Tests
             Assert.Equal(3, job.Progress.FilesDone);
         }
 
+        /// <summary>
+        /// Stand 4.1 „Fehler erklären“ mit einem Auftrag aus Stand 4: die Hinweise von „Text erkennen“ tragen volle Pfade (im Pfad und in der
+        /// Meldung) – so, wie die Oberfläche sie weitergibt (Pfad und Meldung je Hinweis), geht weder der Benutzerordner noch der Benutzername hinaus.
+        /// </summary>
+        [Fact]
+        public async Task OcrJob_Issues_ExplainRequest_Anonymized()
+        {
+            string home = _t.P("Benutzer/Erika Muster");
+            string a = Scan("Benutzer/Erika Muster/Archiv/A.pdf", "eins");
+            string missing = _t.P("Benutzer/Erika Muster/Archiv/Weg.pdf");
+            _pdf.RecognizeThrows("A.pdf", new OcrException("Texterkennung abgebrochen: " + a + " ist zu groß"));
+
+            Job job = await Run(NewJob(a, missing));
+            Assert.Equal(JobState.DoneWithIssues, job.State);
+            Assert.Contains(job.Issues, i => i.Message.Contains(home, StringComparison.Ordinal));      // die Meldung nennt den vollen Pfad
+
+            var items = job.Issues.Select(i => new ErrorReportItem(i.Path, i.Message, null)).ToList();
+            KiRequest req = ErrorExplainer.BuildRequest(job.Title, items, false, home);
+            string all = req.System + "\n" + string.Join("\n", req.Parts.Cast<KiText>().Select(t => t.Text));
+            Assert.DoesNotContain("Erika", all, StringComparison.OrdinalIgnoreCase);
+            var errors = System.Text.Json.Nodes.JsonNode.Parse(((KiText)req.Parts.Single()).Text)!["errors"]!.AsArray();
+            string[] sent = errors.SelectMany(e => new[] { (string)e!["path"]!, (string)e["message"]! }).ToArray();
+            Assert.All(sent, s => Assert.DoesNotContain(home, s, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(new[] { @"~\Archiv\A.pdf", @"Texterkennung abgebrochen: ~\Archiv\A.pdf ist zu groß", @"~\Archiv\Weg.pdf", "Nicht (mehr) vorhanden" }, sent);
+        }
+
         /// <summary>Ändert sich die Datei während der Erkennung, gehörte der Text unter eine andere Prüfsumme: nicht gemerkt.</summary>
         [Fact]
         public async Task OcrJob_FileChangesWhileRecognizing_NotStored()

@@ -2366,3 +2366,87 @@
 2759	only differences
 2760	Action
 2761	Shows the files not searched by reason (also from the command palette: “Files not searched”)
+2762	The explanation failed: {0}
+2763	_Explain (AI)
+2764	Cause: {0}
+2765	Solution: {0}
+2766	↑/↓: row · Space: deselect or select · ⌘A: select all without conflict · ⌘R: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
+2767	AI explanation: {0}
+2768	The AI named {0} unknown files – not taken over.
+2769	In the folder (renamed only)
+2770	{0} (new)
+2771	Stay as they are
+2772	{0} files in {1} folders ({2} new) · {3} renamed · {4} stay
+2773	_Run ({0})
+2774	First change or deselect the rows marked in red.
+2775	Checking the folder …
+2776	No row selected.
+2777	stays
+2778	deselected
+2779	will be moved and renamed
+2780	will be moved
+2781	The folder could not be read again – it will be checked when running.
+2782	Organize {0} files in “{1}”
+2783	Please describe how the files should be organized.
+2784	Summarise
+2785	Tidy up folder
+2786	Explain error
+2787	No job with errors in the queue.
+2788	Error explained: {0}
+2789	Sent: {0}
+2790	Another AI function is running right now.
+2791	Tidy up folder needs at least two files.
+2792	At most 300 files at once – please select some of them.
+2793	Reading the folder …
+2794	The folder could not be read: {0}
+2795	The AI did not suggest any change.
+2796	Tidying up the folder – {0} undoes everything.
+2797	Tidying up the folder – “Undo” undoes everything.
+2798	The folder is empty.
+2799	Documents cannot be read here.
+2800	Reading the file …
+2801	Overview: {0}
+2802	Summary: {0}
+2803	Shortened: only some of the entries were sent.
+2804	Shortened: only the beginning was sent.
+2805	Copied to the clipboard.
+2806	Explain (AI)
+2807	Summarise (AI)
+2809	summary overview content short what is it about ai
+2811	Tidy up folder (AI)
+2812	tidy up organise sort structure subfolders ai
+2814	Explain last error (AI)
+2815	error explain why problem cause solution ai
+2816	The AI assigned this file more than once.
+2817	Several files have the same destination.
+2818	A file or folder already exists at the destination.
+2819	Renaming is not allowed.
+2820	The extension must not change.
+2821	There is a file there.
+2822	There is a link there.
+2823	The destination folder contains an empty level.
+2824	The name contains invisible control or format characters.
+2825	The name contains a character that looks like a slash.
+2826	The destination folder is too long (at most {0} characters).
+2827	The destination folder must be inside the folder.
+2828	At most {0} levels below the folder.
+2829	Error message and path (without user folder)
+2830	The file contains no readable text (e.g. a scan) – summarizing needs text.
+2831	Tidy up folder ({0})
+2832	Changed since the proposal
+2833	Explanation
+2834	Tidy up folder – preview
+2835	Target _folder:
+2836	New _name:
+2837	↑/↓: row · Space: deselect or select · Ctrl+A: select all without conflict · F2: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
+2838	Organize by?
+2839	By _kind (invoices, contracts, photos …)
+2840	By _year
+2841	By kind and y_ear
+2842	_Describe freely:
+2843	How the files should be organized
+2844	e.g. by customer, then by year
+2845	Files may be _renamed
+2846	Sent: names, size and date of the files and the names of the subfolders – no contents.
+2847	_Get suggestion
+2848	Tidy up folder only works in a folder.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -157,6 +158,7 @@ namespace Aitri
             if ((d & KiData.Images) != 0) parts.Add(L.T("Seitenbilder"));
             if ((d & KiData.Sentence) != 0) parts.Add(L.T("eingegebener Satz"));
             if ((d & KiData.Hints) != 0) parts.Add(L.T("Hinweise und Absenderliste"));   // Namen aus dem Inhalt: beides geht mit
+            if ((d & KiData.Error) != 0) parts.Add(L.T("Fehlermeldung und Pfad (ohne Benutzerordner)"));
             return parts.Count == 0 ? L.T("keine Daten") : string.Join(", ", parts);
         }
 
@@ -220,10 +222,20 @@ namespace Aitri
 
             string model = ModelFor(provider, route);
             string effort = !string.IsNullOrWhiteSpace(route.Effort) ? route.Effort
-                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox ? EffortMedium : EffortLow;
+                : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox or KiFeature.Organize ? EffortMedium : EffortLow;
 
             ct.ThrowIfCancellationRequested();
-            KiResult res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
+            KiResult res;
+            try
+            {
+                res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (_secrets.Get(KeyName(provider.Id))?.Trim() is { Length: > 0 } key   // die Anbieter senden den getrimmten Schlüssel, auch lokale (Bearer)
+                && ex.Message.Contains(key, StringComparison.Ordinal))
+            {
+                // nie ein Schlüssel in einer Meldung, auch wenn ein Anbieter ihn mitschickt: Text ohne Schlüssel, ohne innere Ausnahme
+                throw new HttpRequestException(ex.HttpRequestError, KiSafeMessage.Scrub(ex.Message, key), null, ex.StatusCode);
+            }
             Book(s, provider.Id, string.IsNullOrEmpty(res.Model) ? model : res.Model, res.Usage ?? new KiUsage(0, 0, 0));
             return res;
         }
