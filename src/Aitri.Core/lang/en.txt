@@ -2449,3 +2449,4 @@
 2845	Files may be _renamed
 2846	Sent: names, size and date of the files and the names of the subfolders – no contents.
 2847	_Get suggestion
+2848	Tidy up folder only works in a folder.

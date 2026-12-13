@@ -29,9 +29,11 @@ namespace Aitri
                 c => NotConfigured(c, KiFeature.Summarize) ?? CommandRegistry.NoEntry(SummarizeName));
             r.Add(new CommandDef("ki.organize", "Ordner aufräumen (KI)", Cat, ModifiesFiles: true,
                     Keywords: "aufräumen ordnen sortieren struktur unterordner ki"),
-                c => Available(c, KiFeature.Organize) && OrganizeItems(c.Ws.Active.Active.View).Count >= 2,
+                // in einer Liste (Suchergebnis, flache Ansicht) liegen die Zeilen in verschiedenen Ordnern: es gibt keinen Ordner zum Aufräumen
+                c => Available(c, KiFeature.Organize) && !c.Ws.Active.Active.IsList && OrganizeItems(c.Ws.Active.Active.View).Count >= 2,
                 c => c.Ui.RunKiToolAsync(KiTool.Organize),
-                c => NotConfigured(c, KiFeature.Organize) ?? L.T("Ordner aufräumen braucht mindestens zwei Dateien."));
+                c => NotConfigured(c, KiFeature.Organize) ?? CommandSelection.NoFolderReason(c)
+                    ?? L.T("Ordner aufräumen braucht mindestens zwei Dateien."));
             r.Add(new CommandDef("ki.explainError", "Letzten Fehler erklären (KI)", Cat,
                     Keywords: "fehler erklären warum problem ursache lösung ki"),
                 c => Available(c, KiFeature.ExplainError) && LastJobWithIssues(c.Services) != null,
