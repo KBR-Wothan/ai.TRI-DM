@@ -295,5 +295,58 @@ namespace Aitri.Core.Tests
             Assert.Empty(ui.CompareProposals);
             foreach (PanelTab t in ws.Left.Tabs.Concat(ws.Right.Tabs)) t.Dispose();
         }
+
+        // ---- Kleinigkeiten aus der Prüfung (M1–M3) ----
+
+        [Fact]
+        public void Export_Csv_StateColumnNotEscaped_EqualRow()
+        {
+            var rows = new List<CompareRow> { Row(CompareState.Equal, "a.txt", "a.txt"), Row(CompareState.Equal, "=b.txt", "=b.txt") };
+            string[] lines = CompareExport.ToCsv(rows).Split("\r\n");
+            Assert.StartsWith("a.txt;= gleich;a.txt;", lines[1]);
+            Assert.StartsWith("'=b.txt;= gleich;'=b.txt;", lines[2]);   // Namen bleiben neutralisiert, nur die Zustandsspalte nicht
+        }
+
+        [Fact]
+        public void Export_SaveCsv_FailedWrite_OldFileKept_NoPartLeft()
+        {
+            string dir = _t.Dir("ablage");
+            string path = _t.File("ablage/Vergleich.csv", "alte Fassung");
+            var rows = new List<CompareRow> { Row(CompareState.LeftOnly, "a.txt", null) };
+            var faulty = new FaultyFileSystem(TestPlatform.Windows().Fs).FailAt(nameof(IFileSystem.Rename), 1, FsError.Other);
+            Assert.Throws<FsException>(() => CompareExport.SaveCsv(faulty, path, rows, replace: true));
+            Assert.Equal("alte Fassung", File.ReadAllText(path));
+            Assert.Equal(new[] { path }, Directory.GetFiles(dir));   // keine Teildatei liegt herum
+
+            // gelingt es: ersetzt (mit BOM), ohne Teildatei
+            CompareExport.SaveCsv(TestPlatform.Windows().Fs, path, rows, replace: true);
+            Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, File.ReadAllBytes(path).Take(3).ToArray());
+            Assert.StartsWith(CompareExport.CsvHeader, File.ReadAllText(path).TrimStart('\uFEFF'));
+            Assert.Equal(new[] { path }, Directory.GetFiles(dir));
+
+            // ohne Erlaubnis zum Ersetzen: nie überschrieben
+            File.WriteAllText(path, "inzwischen entstanden");
+            Assert.Throws<FsException>(() => CompareExport.SaveCsv(TestPlatform.Windows().Fs, path, rows, replace: false));
+            Assert.Equal("inzwischen entstanden", File.ReadAllText(path));
+            Assert.Equal(new[] { path }, Directory.GetFiles(dir));
+        }
+
+        [Fact]
+        public void List_Finish_Presorted_100k_SortsInBackgroundHelper()
+        {
+            var rows = Enumerable.Range(0, 100_000).Reverse()
+                .Select(i => Row(CompareState.LeftOnly, "d" + i.ToString("D6", CultureInfo.InvariantCulture) + ".txt", null)).ToList();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            IReadOnlyList<CompareRow> sorted = CompareList.Sort(rows);
+            var list = new CompareList(@"C:\L", @"C:\R", new CompareOptions(true, true, false, false, []));
+            list.Finish(CompareRunState.Done, sorted, sorted: true);
+            Assert.Equal(100_000, list.Lines.Count);
+            list.SetShown(CompareState.LeftOnly, false);
+            Assert.Empty(list.Lines);
+            watch.Stop();
+            Assert.Equal("d000000.txt", list.Rows[0].Left);
+            Assert.Equal("d099999.txt", list.Rows[^1].Left);
+            Assert.True(watch.ElapsedMilliseconds < 2000, watch.ElapsedMilliseconds + " ms");
+        }
     }
 }

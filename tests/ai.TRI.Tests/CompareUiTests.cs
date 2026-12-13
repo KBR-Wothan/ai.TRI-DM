@@ -112,6 +112,15 @@ namespace Aitri.Tests
             return v;
         }
 
+        /// <summary>Wartet, bis Strg+C seinen Text (im Hintergrund gebaut) in die Zwischenablage gelegt hat (höchstens 10 s).</summary>
+        static string WaitClipboard(Window w)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            string? t;
+            while ((t = ClipboardText(w)) == null && sw.ElapsedMilliseconds < 10000) Pump.Until(() => true);
+            return t ?? "";
+        }
+
         static string? ClipboardText(Window w)
         {
             string? text = null;
@@ -372,7 +381,7 @@ namespace Aitri.Tests
 
             // Strg+C: die gefilterte Liste als Text
             Press(ui.W, Key.C, PhysicalKey.C, RawInputModifiers.Control);
-            string text = ClipboardText(ui.W)!;
+            string text = WaitClipboard(ui.W);   // der Text entsteht im Hintergrund (M2)
             string[] lines = text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
             Assert.StartsWith("Links\tZustand\tRechts", lines[0]);
             Assert.Equal(7, lines.Length);   // Kopf + 4 Zeilen + 2 Kindzeilen von Steuer
@@ -434,7 +443,7 @@ namespace Aitri.Tests
             WaitForViewer(ui.W, Path.Combine(ui.Left, "b.txt")).Close();
             // Cmd+C kopiert, Cmd+S speichert
             Press(ui.W, Key.C, PhysicalKey.C, RawInputModifiers.Meta);
-            Assert.StartsWith("Links\tZustand", ClipboardText(ui.W));
+            Assert.StartsWith("Links\tZustand", WaitClipboard(ui.W));
             Press(ui.W, Key.S, PhysicalKey.S, RawInputModifiers.Meta);
             WaitForOverlay<NameDialog>(ui.W);
             Press(ui.W, Key.Escape, PhysicalKey.Escape);
