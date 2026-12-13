@@ -674,6 +674,34 @@ einmalig erzeugt; die KI liest nur ab, gerechnet und verglichen wird lokal.
   übersprungene Zeilen nennt die Meldung. Ältere `.xls` vorher in Excel als `.xlsx` speichern.
 - Gespeichert wird in `Belegdaten.db` (Tabellen `zaehler`, `ablesung`, `fixkosten`; Fassung 3).
 
+### Weitere Übersichten und Belegtypen (Stufe E)
+
+Die KI liest jetzt auch für die übrigen Belegtypen eigene Felder ab:
+
+| Belegtyp | Felder |
+|---|---|
+| Steuerbescheid | Steuerart, Steuerjahr, Steuernummer, festgesetzt, Nachzahlung (−: Erstattung), Vorauszahlung, Einspruch bis |
+| Fahrzeugbeleg | Kennzeichen, Kostenart, Kilometerstand, HU bis, Leasingende |
+| Darlehen, Kontoauszug | Stichtag, Rate, Zinsen, Tilgung, Restschuld |
+| Gesundheitsrechnung | Patient, Erstattung durch (PKV, GKV, Beihilfe), eingereicht, erstattet |
+| Bestellung, Mahnung | Bestellnummer, Mahnstufe, zu Rechnung, Mahngebühr |
+
+Neue Regeln: **HU** und **Leasingende** vormerken, **Mahnung klären** (Mahnstufe > 0), Einspruchsfrist aus dem Steuerbescheid; eine
+Gesundheitsrechnung, die als eingereicht oder erstattet ausgewiesen ist, bekommt keine Aufgabe „einreichen“.
+
+Neue Übersichten im Fenster „Übersichten“:
+
+| Übersicht | Inhalt |
+|---|---|
+| Offene Posten | nicht bezahlte Rechnungen mit Fälligkeit, Mahnungen (über Rechnungsnummer verkettet) und höchster Mahnstufe; überfällige markiert |
+| Nebenkosten (BetrKV) je Jahr | umlagefähige Kosten je Gebäude, Einheit und Kostenart; Jahr = Ende des Leistungszeitraums |
+| Verträge und Versicherungen | je Vertrag Beitrag, Zahlweise, Laufzeit, Kündigungstermin und -frist, Beitrag je Jahr; Erhöhung markiert |
+| Steuerbescheide | je Bescheid Jahr, Art, festgesetzt, Nachzahlung/Erstattung, Vorauszahlung, Einspruch bis |
+| Lohnanteile § 35a je Jahr | Lohnanteile aus Handwerker- und Dienstleistungsrechnungen je Absender und Objekt |
+| Fahrzeugkosten je Jahr | je Kennzeichen und Kostenart; letzter Kilometerstand, HU und Leasingende als Hinweis |
+| Darlehen | Tilgungsverlauf je Darlehen: Rate, Zinsen, Tilgung, Restschuld; Summen |
+| Gesundheit | Rechnungen mit Stand offen/eingereicht/erstattet, Eigenanteil; Summen je Jahr |
+
 ### Bestandsauswertung (Stufe D)
 
 Befehlspalette → **„Bestand auswerten“**. Wertet die schon abgelegten PDFs unter der Archivwurzel eines Belegeingang-Jobs nachträglich mit
