@@ -30,7 +30,7 @@ namespace Aitri
     public sealed partial class DocStore
     {
         public const string FileName = @"Belegdaten.db";
-        public const int SchemaVersion = 2;
+        public const int SchemaVersion = 3;
         public const int BusyTimeoutSeconds = 10;
 
         const string Schema = @"
@@ -85,6 +85,40 @@ CREATE TABLE IF NOT EXISTS aufgabe_verlauf (
   aufgabe_id INTEGER NOT NULL REFERENCES aufgabe(id) ON DELETE CASCADE,
   zeit_utc TEXT NOT NULL,
   text TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS zaehler (
+  id INTEGER PRIMARY KEY,
+  nummer TEXT NOT NULL UNIQUE,
+  mandant TEXT NOT NULL DEFAULT 'privat',
+  objekt TEXT NOT NULL DEFAULT '',
+  medium TEXT NOT NULL DEFAULT '',
+  einheit TEXT NOT NULL DEFAULT '',
+  versorger TEXT NOT NULL DEFAULT '',
+  vertragskonto TEXT NOT NULL DEFAULT '',
+  art TEXT NOT NULL DEFAULT '',
+  notiz TEXT NOT NULL DEFAULT '',
+  geaendert_utc TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ablesung (
+  id INTEGER PRIMARY KEY,
+  zaehler TEXT NOT NULL,
+  datum TEXT NOT NULL,
+  stand TEXT NOT NULL,
+  quelle TEXT NOT NULL DEFAULT 'liste',
+  UNIQUE (zaehler, datum)
+);
+CREATE TABLE IF NOT EXISTS fixkosten (
+  id INTEGER PRIMARY KEY,
+  mandant TEXT NOT NULL DEFAULT 'privat',
+  wer TEXT NOT NULL,
+  wofuer TEXT NOT NULL DEFAULT '',
+  objekt TEXT NOT NULL DEFAULT '',
+  kostenstelle TEXT NOT NULL DEFAULT '',
+  betrag TEXT,
+  rhythmus TEXT NOT NULL DEFAULT '',
+  notiz TEXT NOT NULL DEFAULT '',
+  geaendert_utc TEXT NOT NULL,
+  UNIQUE (wer, wofuer, objekt)
 );";
 
         readonly string _path;
@@ -265,7 +299,7 @@ RETURNING id;";
 PRAGMA user_version = " + SchemaVersion.ToString(CultureInfo.InvariantCulture) + ";";
                         cmd.ExecuteNonQuery();
                     }
-                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben aus vorhandenen Belegen ableiten
+                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben ableiten; Fassung 3 (Stammdaten) braucht nur Tabellen
                     tx.Commit();
                 }
                 return work(c);

@@ -126,6 +126,9 @@ namespace Aitri.Core.Tests
             Assert.Null(r.WhyNot("tasks.open", c));
             Assert.True(await r.ExecuteAsync("tasks.open", c));
             Assert.Contains(nameof(FakeUiHost.OpenTasksAsync), ui.Calls);
+            Assert.True(await r.ExecuteAsync("overview.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenOverviewsAsync), ui.Calls);
+            Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot("overview.open", c2));
         }
 
         /// <summary>
