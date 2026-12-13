@@ -105,5 +105,29 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "a" }, t.Children("").Select(n => n.Name));
             Assert.Equal(new[] { "b.txt" }, t.Children("a").Select(n => n.Name));
         }
+
+        [Fact]
+        public void Tree_DeepHostileName_BoundedMemoryAndTime()
+        {
+            // ein Name von rund 64 KB mit 32.000 Ebenen: der volle Pfad jeder Ebene darf nicht gespeichert werden (sonst ~2 GB)
+            string name = string.Concat(Enumerable.Repeat("a/", 32000)) + "f.txt";
+            Assert.True(name.Length <= 65535);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            ZipTree t = ZipTree.Build([F(0, name), F(1, name.Replace("a/", "A\\"))], StringComparer.OrdinalIgnoreCase);
+            ZipNode top = Assert.Single(t.Children(""));
+            Assert.Equal("a", top.Name);
+            Assert.Equal((0L + 20, 10L, 2), t.SizeOf(""));
+            Assert.Equal(2, t.SizeOf("a/a/a").Files);
+            ZipNode[] files = t.Files("").ToArray();
+
+            sw.Stop();
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal(2, files.Length);
+            Assert.Equal(name, files[0].Inner);
+            Assert.True(allocated < 200L * 1024 * 1024, "zu viel Speicher: " + allocated);
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), "zu langsam: " + sw.Elapsed);
+        }
     }
 }
