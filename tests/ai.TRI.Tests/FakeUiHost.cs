@@ -25,6 +25,7 @@ namespace Aitri.Tests
         public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
         public Task ShowSettingsAsync(string? group = null) => Done(nameof(ShowSettingsAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
+        public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));

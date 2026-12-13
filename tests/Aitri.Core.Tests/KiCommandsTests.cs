@@ -285,5 +285,18 @@ namespace Aitri.Core.Tests
             Assert.All(defs, d => Assert.True(d.InPalette && !d.KiDirect && d.Keywords.Length > 0, d.Id));
             Assert.Equal(new[] { "ki.organize" }, defs.Where(d => d.ModifiesFiles).Select(d => d.Id));
         }
+
+        /// <summary>Stand 5: ein Datei-Link im Ordner gehört nicht zu den Aufräum-Zielen (der Auftrag überspringt Links ohnehin).</summary>
+        [Fact]
+        public async Task KiOrganize_LinksExcluded()
+        {
+            var fs = new FakeFileSystem()
+                .AddDir(P("Ablage"), F("Rechnung R-1043.pdf"), new FileEntry { Name = "Verknüpfung.pdf", Kind = EntryKind.File, IsLink = true }, F("Urlaub 2024 001.jpg"))
+                .AddDir(P("R"));
+            var ws = new Workspace(new FakePlatform(fs), P("Ablage"));
+            await ws.Left.Active.NavigateAsync(P("Ablage"));
+            string[] names = KiCommands.OrganizeItems(ws.Left.Active.View).Select(i => i.Entry.Name).ToArray();
+            Assert.Equal(new[] { "Rechnung R-1043.pdf", "Urlaub 2024 001.jpg" }, names);
+        }
     }
 }

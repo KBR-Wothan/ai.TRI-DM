@@ -623,6 +623,66 @@ namespace Aitri.Core.Tests
             Assert.Equal(L.F("Ordner „{0}“ mit 1 Eintrag wandert in den Papierkorb.", folder), Assert.Single(UndoPlanner.Check(e.P, old).Notes));
         }
 
+        /// <summary>
+        /// Stand 5: ein angelegter Ordner, in den Dateien verschoben wurden (zusammengesetzte Aktion wie beim Aufräumen), enthält seither eine
+        /// fremde Datei. Die Vorprüfung lässt die Rücknahme zu und nennt den Ordner; der Auftrag holt die Dateien zurück, der Ordner bleibt mit
+        /// der fremden Datei stehen (nichts im Papierkorb), die Aktion gilt als zurückgenommen.
+        /// </summary>
+        [Fact]
+        public async Task Undo_CreatedFolderWithForeignFile_FilesBack_FolderKept()
+        {
+            using var e = new Env();
+            string a = e.T.File("Ablage/a.pdf", "A"), b = e.T.File("Ablage/b.pdf", "B");
+            var rec = new UndoRecorder(e.J, "Ordner aufräumen (2)", UndoRecorder.UserOrigin);
+            string folder = e.T.P("Ablage/Neu");
+            Fs.CreateDirectory(folder);
+            rec.AddAt(Fs, UndoStepKind.Created, "", folder);
+            foreach (string src in new[] { a, b })
+            {
+                string dst = Path.Combine(folder, Path.GetFileName(src));
+                Fs.Rename(src, dst, replace: false);
+                rec.AddAt(Fs, UndoStepKind.Moved, src, dst);
+            }
+            rec.Commit();
+            string foreign = e.T.File("Ablage/Neu/eigene.txt", "meins");
+            UndoAction act = e.Latest;
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+            Assert.True(c.CanUndo, string.Join(" | ", c.Problems));
+            Assert.Equal(L.F("Ordner {0} bleibt – darin liegt inzwischen anderes", folder), Assert.Single(c.Notes));
+
+            Job undo = await Run(new UndoJob(e.P, e.J, act));
+
+            Assert.Equal(JobState.DoneWithIssues, undo.State);
+            Assert.Equal(L.F("Ordner {0} bleibt – darin liegt inzwischen anderes", folder), Assert.Single(undo.Issues).Message);
+            Assert.Equal("A", File.ReadAllText(a));
+            Assert.Equal("B", File.ReadAllText(b));
+            Assert.Equal("meins", File.ReadAllText(foreign));
+            Assert.Empty(e.Bin.Recycled);
+            Assert.DoesNotContain(new PathChange(folder, null), undo.PathChanges);
+            Assert.Contains(new PathChange(Path.Combine(folder, "a.pdf"), a), undo.PathChanges);
+            Assert.True(Assert.Single(e.J.Recent()).Undone);
+        }
+
+        /// <summary>Stand 5: für einen kopierten Ordner (Copied) bleibt es bei der Ablehnung – er nähme die fremde Datei mit in den Papierkorb.</summary>
+        [Fact]
+        public async Task Undo_CopiedFolderChanged_StillRefused()
+        {
+            using var e = new Env();
+            UndoAction act = await CopyTree(e);
+            string folder = e.T.P("ziel/Baum");
+            File.WriteAllText(Path.Combine(folder, "eigene.txt"), "meins");
+
+            UndoCheck c = UndoPlanner.Check(e.P, act);
+
+            Assert.False(c.CanUndo);
+            Assert.Equal(L.T("Seither verändert") + ": " + folder, Assert.Single(c.Problems));
+            Assert.Empty(c.Notes);
+            Job job = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.Empty(e.Bin.Recycled);
+        }
+
         // ---------- Vertrag für Stand 3 ----------
 
         /// <summary>
