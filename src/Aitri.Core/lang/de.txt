@@ -1924,3 +1924,104 @@
 1971	Beitrag
 1972	Zahlweise
 1973	Beitragserhöhung
+1974	Notiz zur gewählten Aufgabe
+1975	Titel einer neuen Aufgabe
+1976	Fällig am (TT.MM.JJJJ)
+1977	_Erledigt
+1978	_Wartet
+1979	Wieder ö_ffnen
+1980	Beleg an_sehen (F3)
+1981	_Notiz hinzufügen
+1982	Neue _Aufgabe
+1983	_Fälligkeit setzen
+1984	_iCal exportieren …
+1985	Aufgaben und Fristen
+1986	Filter der Aufgaben
+1987	Mandant
+1988	Aufgabenliste
+1989	Fälligkeit
+1990	_Zeigen
+1991	_Mandant
+1992	Fristen leiten Regeln aus den Belegdaten ab – ohne Gewähr. Unsichere Fristen sind markiert; Fristen im Beleg prüfen. F3: Beleg ansehen · F5: neu lesen · Esc: schließen
+1993	Aufgaben gibt es hier nicht (kein Einstellungsort zum Schreiben).
+1994	Die Aufgaben ließen sich nicht lesen: {0}
+1995	Alle Mandanten
+1996	1 offene Aufgabe
+1997	{0} offene Aufgaben
+1998	Noch keine Aufgaben. Aufgaben entstehen beim Ablegen von Belegen mit Belegdaten (Zahlungen, Fristen, Kündigungen) oder hier von Hand.
+1999	Keine Aufgabe in dieser Ansicht.
+2000	Erst die Notiz eingeben.
+2001	Notiz gespeichert.
+2002	Erst den Titel der Aufgabe eingeben.
+2003	Das Datum ist nicht lesbar (TT.MM.JJJJ).
+2004	Aufgabe „{0}“ angelegt.
+2005	Fälligkeit von „{0}“ geändert.
+2006	Keine offene Aufgabe mit Datum zum Exportieren.
+2007	Kalender (iCal)
+2008	*.ics
+2009	text/calendar
+2010	Aufgaben als Kalender exportieren
+2011	ics
+2012	1 Termin exportiert: {0}
+2013	{0} Termine exportiert: {1}
+2014	Der Kalender ließ sich nicht schreiben: {0}
+2015	Aufgaben öffnen
+2016	fristen termine erinnerung zahlen rechnung kündigung widerspruch einspruch kalender ical tickets
+2017	tasks.open
+2018	Aufgaben
+2019	1 Aufgabe überfällig
+2020	{0} Aufgaben überfällig
+2021	1 Aufgabe bald fällig
+2022	{0} Aufgaben bald fällig
+2023	Die Aufgabe braucht einen Titel.
+2024	Von Hand angelegt.
+2025	Zustand: {0}
+2026	Fällig am {0} (von Hand).
+2027	Ohne Fälligkeit (von Hand).
+2028	Aus dem Beleg abgeleitet.
+2029	Nach geänderten Belegdaten nachgeführt.
+2030	Erledigt: die Regel trifft nach geänderten Belegdaten nicht mehr zu.
+2031	Erledigt durch einen Folgebeleg, der die Rechnung als bezahlt ausweist.
+2032	Mahnung oder Folgeschreiben zur selben Rechnung eingegangen.
+2033	offen
+2034	(unsicher)
+2035	Mandant: {0}
+2036	Beleg: {0}
+2037	Offen
+2038	Fällig und überfällig
+2039	Überfällig
+2040	Erledigt
+2041	Alle
+2042	ohne Datum
+2043	(wartet)
+2044	Fällig: {0}
+2045	Erinnerung ab {0}
+2046	Herkunft: Regel „{0}“
+2047	Herkunft: von Hand
+2048	Unsicher: Frist oder Feld prüfen, bevor du dich darauf verlässt.
+2049	Grundlage: {0}
+2050	Beleg: nicht mehr in den Belegdaten.
+2051	Verlauf:
+2052	(Nr. {0})
+2053	Betrag
+2054	{0}: {1} überweisen
+2055	Zahlungsziel prüfen
+2056	Regel Zahlung: Überweisung ohne erkanntes Zahlungsziel.
+2057	Regel Zahlung: Zahlungsziel {0} laut Beleg{1}.
+2058	{0}: Rate {1} zahlen
+2059	Regel Rate: Ratenplan laut Bescheid{0}.
+2060	Einspruch
+2061	Widerspruch
+2062	{0}: Bescheid prüfen – {1} bis {2}
+2063	Regel Rechtsbehelf: Frist laut Bescheid{0}. Ohne Gewähr.
+2064	Regel Rechtsbehelf: berechnet – Bescheid vom {0}, Bekanntgabe angenommen am {1} (+4 Tage), Frist 1 Monat, Wochenende verschoben; Feiertage nicht berücksichtigt. Ohne Gewähr – Frist im Bescheid prüfen.
+2065	Regel Kündigung: Termin {0} abzüglich Kündigungsfrist „{1}“{2}. Ohne Gewähr.
+2066	Regel Kündigung: Termin {0}; Kündigungsfrist nicht lesbar – rechtzeitig vorher kündigen. Ohne Gewähr.
+2067	{0}: Kündigung prüfen (Termin {1})
+2068	{0}: Beitragserhöhung – Sonderkündigung prüfen
+2069	Regel Sonderkündigung: Schreiben vom {0} + 1 Monat (übliche Frist nach Zugang). Ohne Gewähr – Frist im Schreiben prüfen.
+2070	{0}: Vertragsende {1} vormerken
+2071	Regel Vertragsende: Laufzeit bis {0} laut Beleg{1}.
+2072	{0}: Rechnung bei der Versicherung einreichen
+2073	Regel Einreichen: Gesundheitsrechnung.
+2074	Seite {0}

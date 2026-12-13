@@ -119,8 +119,13 @@ namespace Aitri.Core.Tests
             // ohne Jobs (Befehlstests, Selbsttest ohne Ablage): nicht verfügbar, mit Grund
             L.Init("de");
             var (r2, c2, _) = Commands(jobs: false);
-            foreach (string id in new[] { "inbox.open", "inbox.runNow", "inbox.newJob", "inbox.editJob" })
+            foreach (string id in new[] { "inbox.open", "inbox.runNow", "inbox.newJob", "inbox.editJob", "tasks.open" })
                 Assert.Equal("Jobs lassen sich hier nicht einrichten.", r2.WhyNot(id, c2));
+
+            // Aufgaben (Stufe B): öffnet das Aufgabenfenster, auch ohne Job
+            Assert.Null(r.WhyNot("tasks.open", c));
+            Assert.True(await r.ExecuteAsync("tasks.open", c));
+            Assert.Contains(nameof(FakeUiHost.OpenTasksAsync), ui.Calls);
         }
 
         /// <summary>
