@@ -163,6 +163,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenBestandAsync()
+        {
+            Calls.Add(nameof(OpenBestandAsync));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

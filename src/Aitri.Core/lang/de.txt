@@ -2117,3 +2117,81 @@
 2164	Sanierung/Projekte
 2165	Nur .xlsx und .csv lassen sich einlesen – ältere .xls bitte in Excel als .xlsx speichern.
 2166	Die Arbeitsmappe hat kein lesbares Arbeitsblatt.
+2167	ohne
+2168	Archiv _durchsuchen
+2169	_Zustimmung erteilen …
+2170	_Auswerten starten
+2171	An_halten
+2172	Ü_bernehmen
+2173	Alle _sicheren übernehmen
+2174	Ansehen (F_3)
+2175	Dubletten als _CSV …
+2176	Bestand auswerten
+2177	Prüfliste (Vorschläge)
+2178	Nur sichere Vorschläge
+2179	Ohne Text
+2180	Fehler
+2181	Übernommen
+2182	Verworfen
+2183	Dubletten
+2184	Job
+2185	Anzeigen
+2186	Dokumente je Lauf
+2187	Budget je Lauf in USD
+2188	Dokumente des Bestands
+2189	_Job
+2190	Dokumente je _Lauf
+2191	B_udget (USD)
+2192	A_nzeigen
+2193	Nichts wird ohne Prüfung gespeichert: erst „Übernehmen“ schreibt in die Belegdaten. Dateien werden nie geändert. F3: ansehen · F5: neu laden · Esc: schließen
+2194	Es gibt noch keinen Belegeingang-Job – die Archivwurzel und die KI-Route kommen aus einem Job.
+2195	Die Bestandsauswertung gibt es hier nicht (kein Einstellungsort zum Schreiben).
+2196	Für die Auswertung fehlt die KI oder der Dokumentleser.
+2197	Noch nichts gesucht – zuerst „Archiv durchsuchen“.
+2198	Zustimmung für das Senden der Archivtexte liegt vor.
+2199	Für das Senden der Archivtexte fehlt die Zustimmung (eigene, unabhängig vom Belegeingang).
+2200	ja
+2201	prüfen
+2202	Alle _sicheren übernehmen ({0})
+2203	{0} Dokumente im Bestand · {1} offen · {2} in der Prüfliste ({3} sicher) · {4} übernommen · {5} ohne Text · {6} Fehler · {7} Dublettengruppen
+2204	Gleicher Inhalt auch: {0}
+2205	Absender: {0}
+2206	Kosten der Anfrage: {0} USD
+2207	ohne Text
+2208	schon erfasst
+2209	Vorschlag
+2210	übernommen
+2211	verworfen
+2212	Der Job hat keine Archivwurzel.
+2213	Suche fertig: {0} neu, {1} schon bekannt, {2} bereits in den Belegdaten, {3} Dublettengruppen.
+2214	Suche angehalten – nichts übernommen.
+2215	Gesendet wird je Dokument des Archivs (nicht nur des Eingangs) der Text der ersten Seiten, der Dateiname und die Absenderliste – ohne Ordnerpfade. Seitenbilder nur, wenn der Job „Seitenbilder senden“ hat. Diese Zustimmung gilt nur für die Bestandsauswertung dieses Jobs.
+2216	Zustimmung gespeichert.
+2217	Das Budget ist keine positive Zahl.
+2218	Lauf fertig: {0} Vorschläge, {1} Fehler, {2} ohne Text, Kosten ca. {3} USD, noch offen: {4}.
+2219	Beendet: {0}
+2220	Budget
+2221	Kosten ca. {0} USD
+2222	Übernommen: {0}
+2223	Der Vorschlag ist nicht mehr da.
+2224	{0} sichere Vorschläge übernommen.
+2225	bestand altbestand archiv auswerten ki nachträglich dubletten prüfliste zählerstände kosten
+2226	bestand.open
+2227	Archivwurzel nicht gefunden: {0}
+2228	Prüfsummen
+2229	Text lesen
+2230	ca. {0} USD
+2231	Kosten unbekannt (Modell ohne Preis)
+2232	{0} Dokumente zu senden, ca. {1} Tokens Eingabe und {2} Ausgabe mit {3}: {4}.
+2233	(kein Modell)
+2234	{0} ohne Text werden übersprungen.
+2235	Monatslimit {0} USD, verbraucht {1} USD – davon passen ca. {2} Dokumente.
+2236	Kein Monatslimit, verbraucht {0} USD.
+2237	Budget des Laufs ({0} USD) erreicht
+2238	Auswerten
+2239	Datei nicht gefunden – erneut suchen.
+2240	Keine Textebene (Scan) – nichts gesendet.
+2241	Dubletten im Bestand
+2242	Prüfsumme
+2243	Anzahl
+2244	Pfade

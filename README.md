@@ -674,6 +674,33 @@ einmalig erzeugt; die KI liest nur ab, gerechnet und verglichen wird lokal.
   übersprungene Zeilen nennt die Meldung. Ältere `.xls` vorher in Excel als `.xlsx` speichern.
 - Gespeichert wird in `Belegdaten.db` (Tabellen `zaehler`, `ablesung`, `fixkosten`; Fassung 3).
 
+### Bestandsauswertung (Stufe D)
+
+Befehlspalette → **„Bestand auswerten“**. Wertet die schon abgelegten PDFs unter der Archivwurzel eines Belegeingang-Jobs nachträglich mit
+der KI aus – Absender und Belegdaten wie im Belegeingang (Stufe A), aber ohne Namen und Ordner. Route (Anbieter, Modell) und Absenderliste
+kommen aus dem gewählten Job.
+
+1. **Archiv durchsuchen:** findet alle PDFs unter der Archivwurzel (ohne ausgeschlossene Teilbäume, versteckte und Systemordner), bildet
+   je Datei die Prüfsumme und liest den Text der ersten Seiten **lokal** – nichts wird gesendet. Gleicher Inhalt an mehreren Orten ist
+   eine **Dublette** (ein Dokument mit weiteren Pfaden). Schon in den Belegdaten erfasste Dokumente und PDFs ohne Textebene (Scans) werden
+   markiert. Erneutes Suchen nimmt nur Neues dazu, Ergebnisse bleiben.
+2. **Kostenschätzung** (immer sichtbar): Zahl der zu sendenden Dokumente, geschätzte Tokens (Text ÷ 3 Zeichen je Token plus feste
+   Anweisung, 800 Token Antwort je Dokument), Preis des Modells aus den KI-Einstellungen, Verbrauch des Monats, Monatslimit und wie viele
+   Dokumente noch hineinpassen. Eine Schätzung – die tatsächlichen Kosten bucht der Verbrauchszähler wie immer.
+3. **Zustimmung erteilen …:** eigene Zustimmung für das Senden der Archivtexte (Text der ersten Seiten, Dateiname, Absenderliste; keine
+   Ordnerpfade), unabhängig von der des Belegeingangs. Seitenbilder von Scans nur, wenn der Job „Seitenbilder senden“ hat.
+4. **Auswerten starten:** in Häppchen – „Dokumente je Lauf“ (Vorgabe 50) und optional ein **Budget in USD** je Lauf. **Anhalten** wirkt
+   zwischen zwei Dokumenten; jedes Ergebnis ist sofort gespeichert, der nächste Lauf macht beim nächsten offenen Dokument weiter. Ein
+   gesperrter Versand (Zustimmung, Monatslimit) oder ein Netz-/Anmeldefehler beendet den Lauf, der Rest bleibt offen.
+5. **Prüfliste:** Die Ergebnisse landen **nicht** direkt in den Belegdaten. Je Vorschlag: **Übernehmen**, **Verwerfen** oder (bei Fehlern)
+   **Erneut versuchen**; **Alle sicheren übernehmen** übernimmt gesammelt, was sicher ist (Prüfung ohne Befund, alle Felder mit hoher
+   Sicherheit, Absender und bestimmter Belegtyp). Erst die Übernahme schreibt in `Belegdaten.db` (Herkunft „bestand“): Aufgaben und
+   Fristen, Übersichten und **Zählerstände aus Versorgerabrechnungen** ergeben sich daraus wie bei neuen Belegen.
+- **Dubletten:** Bei der Übernahme werden alle Pfade eines Inhalts als Orte des einen Belegs gespeichert (Mehrfachzuordnung) – keine Datei
+  wird verschoben oder gelöscht. „Dubletten als CSV …“ listet sie zum Aufräumen von Hand.
+- Gespeichert wird in `Belegdaten.db` (Tabellen `bestand`, `beleg_ort`; Fassung 4). Batch-Anfragen des Anbieters (billiger, aber
+  verzögert) sind noch nicht eingebaut.
+
 ### Infobereich und Autostart
 
 - Läufe **nach Zeitplan** macht **ai.TRI im Infobereich**: `ai.TRI.exe --tray` startet ohne Hauptfenster mit einem Symbol im Infobereich
