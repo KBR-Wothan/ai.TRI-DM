@@ -152,7 +152,7 @@ namespace Aitri.Core.Tests
         public void Parse_Valid_RowsPerFile_NotMentionedUnchanged()
         {
             OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(("Rechnung R-1043.pdf", "Rechnungen", ""), ("Urlaub 2024 001.jpg", @"Fotos\2024\", ""))),
-                Files, false, Fs, out string? problem);
+                Files, false, Fs, out string? problem, ExistingNames.Empty);
 
             Assert.Null(problem);
             Assert.NotNull(p);
@@ -174,14 +174,14 @@ namespace Aitri.Core.Tests
             OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(
                     ("Rechnung R-1043.pdf", "Rechnungen", ""), ("Geheim.docx", "Rechnungen", ""), (@"..\..\Windows\win.ini", "x", ""),
                     ("", "x", ""), ("rechnung r-1043.PDF ", "x", ""))),
-                Files, false, Fs, out string? problem);
+                Files, false, Fs, out string? problem, ExistingNames.Empty);
             Assert.Null(problem);
             Assert.Equal(3, p!.Rows.Count);
             Assert.Equal(4, p.UnknownFiles);
             Assert.DoesNotContain(p.Rows, r => r.Item.Name.Contains("Geheim") || r.Item.Name.Contains("win.ini"));
 
             // ohne genaue Schreibweise über NameComparer
-            p = FolderOrganizer.Parse(Json(Answer(("rechnung r-1043.PDF", "Rechnungen", ""))), Files, false, Fs, out problem);
+            p = FolderOrganizer.Parse(Json(Answer(("rechnung r-1043.PDF", "Rechnungen", ""))), Files, false, Fs, out problem, ExistingNames.Empty);
             Assert.Equal(0, p!.UnknownFiles);
             Assert.Equal("Rechnungen", p.Rows[0].Folder);
         }
@@ -191,7 +191,7 @@ namespace Aitri.Core.Tests
         {
             OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(
                     ("Rechnung R-1043.pdf", "Rechnungen", ""), ("Mietvertrag Musterstraße 1.pdf", "Verträge", ""), ("RECHNUNG R-1043.pdf", "Andere", ""))),
-                Files, false, Fs, out string? problem);
+                Files, false, Fs, out string? problem, ExistingNames.Empty);
             Assert.Null(problem);
             OrganizeRow r = p!.Rows[0];
             Assert.Equal(OrganizeState.Unchanged, r.State);
@@ -215,7 +215,7 @@ namespace Aitri.Core.Tests
         [InlineData("{\"assignments\":[{\"file\":\"\\uD800\",\"folder\":\"\",\"newName\":\"\"}],\"explanation\":\"x\"}")]
         public void Parse_Malformed_Problem(string json)
         {
-            OrganizeProposal? p = FolderOrganizer.Parse(Json(json), Files, false, Fs, out string? problem);
+            OrganizeProposal? p = FolderOrganizer.Parse(Json(json), Files, false, Fs, out string? problem, ExistingNames.Empty);
             Assert.Null(p);
             Assert.False(string.IsNullOrEmpty(problem));
         }
@@ -224,7 +224,7 @@ namespace Aitri.Core.Tests
         public void Parse_HugeAnswer_Problem_NoCrash()
         {
             var many = Enumerable.Range(0, 5000).Select(i => ("x" + i, "a", "")).ToArray();
-            Assert.Null(FolderOrganizer.Parse(Json(Answer(many)), Files, false, Fs, out string? problem));
+            Assert.Null(FolderOrganizer.Parse(Json(Answer(many)), Files, false, Fs, out string? problem, ExistingNames.Empty));
             Assert.NotNull(problem);
         }
 
@@ -232,7 +232,7 @@ namespace Aitri.Core.Tests
         public void Parse_ExplanationCleaned_Max500()
         {
             string json = JsonSerializer.Serialize(new { assignments = Array.Empty<object>(), explanation = "A\r\n\tB " + new string('z', 600) });
-            OrganizeProposal? p = FolderOrganizer.Parse(Json(json), Files, false, Fs, out _);
+            OrganizeProposal? p = FolderOrganizer.Parse(Json(json), Files, false, Fs, out _, ExistingNames.Empty);
             Assert.StartsWith("A B z", p!.Explanation);
             Assert.True(p.Explanation.Length <= FolderOrganizer.MaxExplanation + 1);
             Assert.All(p.Rows, r => Assert.Equal(OrganizeState.Unchanged, r.State));
@@ -249,7 +249,7 @@ namespace Aitri.Core.Tests
         [MemberData(nameof(Escapes))]
         public void Parse_PathEscapes_AllInvalid(string folder)
         {
-            OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(("Rechnung R-1043.pdf", folder, ""))), Files, false, Fs, out string? problem);
+            OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(("Rechnung R-1043.pdf", folder, ""))), Files, false, Fs, out string? problem, ExistingNames.Empty);
             Assert.Null(problem);
             OrganizeRow r = p!.Rows[0];
             Assert.Equal(OrganizeState.Invalid, r.State);
@@ -478,6 +478,88 @@ namespace Aitri.Core.Tests
             using var cts = new CancellationTokenSource();
             cts.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ExistingNames.ReadAsync(fs, Root, [], cts.Token));
+        }
+
+        // ---- Fix-Runde nach der Prüfung von Task 3 ----
+
+        /// <summary>Review I1: unsichtbare Tag-Zeichen (außerhalb der Grundebene) in Zielordner oder neuem Namen → Invalid, nicht bereinigt.</summary>
+        [Fact]
+        public void Check_TagCharsInFolderAndName_Invalid()
+        {
+            string tag = char.ConvertFromUtf32(0xE0041);
+            var rows = new[] { Row("a.pdf", "Rech" + tag + "nungen"), Row("b.pdf", "Akten", "Rechnung" + tag + ".pdf"),
+                Row("c.pdf", "Akten" + char.ConvertFromUtf32(0xE0001)) };
+            FolderOrganizer.Check(rows, true, Fs, Nothing());
+            Assert.All(rows, r => Assert.Equal(OrganizeState.Invalid, r.State));
+            Assert.Equal("Rechnung" + tag + ".pdf", rows[1].NewName);
+            Assert.Equal("Der Name enthält unsichtbare Steuer- oder Formatzeichen.", rows[1].Message);
+            Assert.Null(FolderOrganizer.NormalizeFolder("Rech" + tag + "nungen", Fs, out string? why));
+            Assert.NotNull(why);
+        }
+
+        /// <summary>Review M1: Zeichen, die wie „/“ oder „\“ aussehen (U+2215, U+FF0F, U+29F8, U+2044, U+FE68 …), sind kein gültiger Name.</summary>
+        [Fact]
+        public void Check_LookalikeSeparators_Invalid()
+        {
+            foreach (char c in new[] { '\u2215', '\uFF0F', '\u29F8', '\u2044', '\uFE68', '\uFF3C', '\u2216' })
+            {
+                var rows = new[] { Row("a.pdf", "Rechnungen" + c + "2024"), Row("b.pdf", "Akten", "x" + c + "y.pdf") };
+                FolderOrganizer.Check(rows, true, Fs, Nothing());
+                Assert.All(rows, r => Assert.Equal(OrganizeState.Invalid, r.State));
+                Assert.Equal("Der Name enthält ein Zeichen, das wie ein Schrägstrich aussieht.", rows[0].Message);
+            }
+        }
+
+        /// <summary>Review M2: „Ä“ als ein Zeichen (NFC) und als „A“ mit Trema (NFD) gelten als derselbe Name – doppelt, vorhanden, gleicher Ordner.</summary>
+        [Fact]
+        public void Check_NfcNfdLookalikes_Collide()
+        {
+            const string Nfc = "\u00C4rger", Nfd = "A\u0308rger";
+            var dup = new[] { Row("a.pdf", "Akten", Nfc + ".pdf"), Row("b.pdf", "Akten", Nfd + ".pdf") };
+            FolderOrganizer.Check(dup, true, Fs, Nothing());
+            Assert.All(dup, r => Assert.Equal(OrganizeState.Duplicate, r.State));
+
+            // vorhandener Ordner in NFD: der Vorschlag in NFC landet darin (Schreibweise wie vorhanden), eine NFD-Datei dort ist „vorhanden“
+            var fs = new FakeFileSystem().AddDir(Root, FakeFileSystem.Dir(Nfd)).AddDir(Root + @"\" + Nfd, FakeFileSystem.File(Nfd + ".pdf"));
+            ExistingNames ex = Existing(fs, Nfc);
+            var rows = new[] { Row("c.pdf", Nfc), Row(Nfc + ".pdf", Nfc) };
+            FolderOrganizer.Check(rows, false, Fs, ex);
+            Assert.Equal(Nfd, rows[0].Folder);
+            Assert.Equal(OrganizeState.Ok, rows[0].State);
+            Assert.Equal(OrganizeState.Exists, rows[1].State);
+
+            // zwei neue Ordner, die nur in der Normalform abweichen, werden einer
+            var merge = new[] { Row("d.pdf", Nfc), Row("e.pdf", Nfd) };
+            FolderOrganizer.Check(merge, false, Fs, Nothing());
+            Assert.Equal(merge[0].Folder, merge[1].Folder);
+        }
+
+        /// <summary>Review M3: Parse verlangt das Vorhandene ausdrücklich – mit den gelesenen Namen fällt ein belegtes Ziel sofort auf.</summary>
+        [Fact]
+        public void Parse_WithExisting_MarksExists()
+        {
+            var fs = new FakeFileSystem().AddDir(Root, FakeFileSystem.Dir("Rechnungen")).AddDir(Root + @"\Rechnungen", FakeFileSystem.File("Rechnung R-1043.pdf"));
+            OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(("Rechnung R-1043.pdf", "Rechnungen", ""))), Files, false, Fs, out string? problem,
+                Existing(fs, "Rechnungen"));
+            Assert.Null(problem);
+            Assert.Equal(OrganizeState.Exists, p!.Rows[0].State);
+        }
+
+        /// <summary>Review M4: ein Dateiname mit einzelnem Ersatzzeichen bricht die Anfrage nicht ab; die Antwort findet die Datei trotzdem.</summary>
+        [Fact]
+        public void BuildRequest_LoneSurrogateName_NoThrow_FileStillFound()
+        {
+            var files = new[] { I("Scan\uD800.pdf"), I("b.pdf") };
+            KiRequest req = FolderOrganizer.BuildRequest(files, ["Alt\uDC00"], OrganizeBy.Kind, "", allowRename: false);
+            using JsonDocument d = JsonDocument.Parse(((KiText)req.Parts[0]).Text);
+            Assert.Equal("Scan\uFFFD.pdf", d.RootElement.GetProperty("files")[0].GetProperty("name").GetString());
+            Assert.Equal("Alt\uFFFD", d.RootElement.GetProperty("existingFolders")[0].GetString());
+
+            OrganizeProposal? p = FolderOrganizer.Parse(Json(Answer(("Scan\uFFFD.pdf", "Scans", ""))), files, false, Fs, out string? problem,
+                ExistingNames.Empty);
+            Assert.Null(problem);
+            Assert.Equal(("Scans", OrganizeState.Ok), (p!.Rows[0].Folder, p.Rows[0].State));
+            Assert.Equal(0, p.UnknownFiles);
         }
     }
 }

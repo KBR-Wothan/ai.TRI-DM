@@ -66,7 +66,8 @@ namespace Aitri
                 list.Add(r);
             }
             // doppelte Quellen oder Ziele unter den gewählten Zeilen (Check markiert sie; hier nur die Absicherung)
-            OrganizeRow? twice = list.GroupBy(r => r.Item.Name, fs.NameComparer).Concat(list.GroupBy(r => r.RelativeTarget, fs.NameComparer))
+            StringComparer keys = FolderOrganizer.Keys(fs);      // wie die Prüfung: auch NFC/NFD-Doppelgänger
+            OrganizeRow? twice = list.GroupBy(r => r.Item.Name, keys).Concat(list.GroupBy(r => r.RelativeTarget, keys))
                 .FirstOrDefault(g => g.Count() > 1)?.First();
             if (twice != null)
                 throw new ArgumentException(L.F("Die Vorschau hat Konflikte: {0} – {1}", twice.Item.Name, L.T("Mehrere Dateien haben dasselbe Ziel.")), nameof(rows));
