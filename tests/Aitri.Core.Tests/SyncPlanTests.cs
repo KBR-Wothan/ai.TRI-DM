@@ -125,6 +125,22 @@ namespace Aitri.Core.Tests
             Assert.Equal(SyncAction.DeleteLeft, items[0].Action);
         }
 
+        /// <summary>Review M3: so viele Aktionen fallen weg, weil der Filter ihre Zeilen ausblendet (die Vorschau nennt sie).</summary>
+        [Fact]
+        public void Plan_HiddenCount_OnlyActionsFilteredOut()
+        {
+            var rows = new[]
+            {
+                Row(CompareState.LeftOnly, "a.pdf", null),
+                Row(CompareState.RightOnly, null, "b.pdf"),
+                Row(CompareState.Equal, "c.pdf", "c.pdf"),
+                Row(CompareState.LeftNewer, "d.pdf", "d.pdf"),
+            };
+            IReadOnlyList<SyncItem> items = SyncPlanner.Plan(rows, SyncTemplate.RightLikeLeft);
+            Assert.Equal(2, SyncPlanner.HiddenCount(items, r => r.State == CompareState.LeftOnly));     // b (löschen) und d (kopieren); c tut nichts
+            Assert.Equal(0, SyncPlanner.HiddenCount(items, _ => true));
+        }
+
         [Fact]
         public void Summary_CountsAndBytes_NotUndoableFlag()
         {

@@ -41,6 +41,9 @@ namespace Aitri
         /// <summary>Die Aktionen, die auf einer Seite ohne Papierkorb schreiben oder löschen (die Vorschau nennt sie „endgültig“).</summary>
         public IReadOnlyList<SyncItem> NotUndoableItems { get; init; } = [];
 
+        /// <summary>So viele Aktionen fallen weg, weil der Filter ihre Zeilen ausblendet (sie bleiben unverändert; die Vorschau nennt sie).</summary>
+        public int Hidden { get; init; }
+
         /// <summary>Gibt es überhaupt etwas zu tun?</summary>
         public int Total => CopyRight + CopyLeft + Moves + Deletes;
     }
@@ -103,6 +106,17 @@ namespace Aitri
                 c.Children = it.Children.Where(copies.ContainsKey).Select(x => copies[x]).ToArray();
             }
             return all;
+        }
+
+        /// <summary>
+        /// Wie viele Aktionen des Plans (flach, wie <see cref="Plan"/>) wegfallen, weil <paramref name="include"/> ihre Zeile nicht zeigt – wie
+        /// <see cref="Effective"/> sie auf „nichts tun“ setzt.
+        /// </summary>
+        public static int HiddenCount(IReadOnlyList<SyncItem> items, Func<CompareRow, bool> include)
+        {
+            ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(include);
+            return items.Count(i => i.Action != SyncAction.Ignore && !include(i.Row));
         }
 
         /// <summary>Die Vorbelegung einer Zeile (immer eine erlaubte Aktion).</summary>

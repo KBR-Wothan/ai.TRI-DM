@@ -307,6 +307,21 @@ namespace Aitri.Core.Tests
             Assert.StartsWith("'=b.txt;= gleich;'=b.txt;", lines[2]);   // Namen bleiben neutralisiert, nur die Zustandsspalte nicht
         }
 
+        /// <summary>Review M2: die Teildatei steht vollständig auf dem Datenträger, bevor sie die alte Datei ersetzt (dauerhaftes Umbenennen).</summary>
+        [Fact]
+        public void Export_SaveCsv_DurableReplace()
+        {
+            string path = _t.File("ablage/Vergleich.csv", "alte Fassung");
+            var rows = new List<CompareRow> { Row(CompareState.LeftOnly, "a.txt", null) };
+            var fs = new FaultyFileSystem(TestPlatform.Windows().Fs);
+            CompareExport.SaveCsv(fs, path, rows, replace: true);
+            var rename = Assert.Single(fs.Renames);
+            Assert.Equal(path, rename.To);
+            Assert.True(rename.Replace);
+            Assert.True(rename.Durable);
+            Assert.StartsWith(CompareExport.CsvHeader, File.ReadAllText(path).TrimStart('﻿'));
+        }
+
         [Fact]
         public void Export_SaveCsv_FailedWrite_OldFileKept_NoPartLeft()
         {
