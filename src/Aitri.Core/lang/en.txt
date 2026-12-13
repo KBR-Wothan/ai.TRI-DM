@@ -1579,3 +1579,104 @@
 1971	Premium
 1972	Payment interval
 1973	Premium increase
+1974	Note on the selected task
+1975	Title of a new task
+1976	Due on (DD.MM.YYYY)
+1977	Mark _done
+1978	_Waiting
+1979	Re_open
+1980	_View document (F3)
+1981	Add _note
+1982	New _task
+1983	Set _due date
+1984	Export _iCal …
+1985	Tasks and deadlines
+1986	Task filter
+1987	Client
+1988	Task list
+1989	Due date
+1990	_Show
+1991	_Client
+1992	Rules derive deadlines from the document data – without guarantee. Uncertain deadlines are marked; check deadlines in the document. F3: view document · F5: reload · Esc: close
+1993	Tasks are not available here (no writable settings location).
+1994	The tasks could not be read: {0}
+1995	All clients
+1996	1 open task
+1997	{0} open tasks
+1998	No tasks yet. Tasks are created when documents with document data are filed (payments, deadlines, cancellations) or here by hand.
+1999	No task in this view.
+2000	Enter the note first.
+2001	Note saved.
+2002	Enter the title of the task first.
+2003	The date cannot be read (DD.MM.YYYY).
+2004	Task “{0}” created.
+2005	Due date of “{0}” changed.
+2006	No open task with a date to export.
+2007	Calendar (iCal)
+2008	*.ics
+2009	text/calendar
+2010	Export tasks as calendar
+2011	ics
+2012	1 event exported: {0}
+2013	{0} events exported: {1}
+2014	The calendar could not be written: {0}
+2015	Open tasks
+2016	deadlines dates reminder pay invoice cancellation objection appeal calendar ical tickets
+2017	tasks.open
+2018	Tasks
+2019	1 task overdue
+2020	{0} tasks overdue
+2021	1 task due soon
+2022	{0} tasks due soon
+2023	The task needs a title.
+2024	Created by hand.
+2025	State: {0}
+2026	Due on {0} (by hand).
+2027	No due date (by hand).
+2028	Derived from the document.
+2029	Updated after changed document data.
+2030	Done: the rule no longer applies after changed document data.
+2031	Done by a follow-up document that shows the invoice as paid.
+2032	Reminder or follow-up letter for the same invoice received.
+2033	open
+2034	(uncertain)
+2035	Client: {0}
+2036	Document: {0}
+2037	Open
+2038	Due and overdue
+2039	Overdue
+2040	Done
+2041	All
+2042	no date
+2043	(waiting)
+2044	Due: {0}
+2045	Reminder from {0}
+2046	Origin: rule “{0}”
+2047	Origin: by hand
+2048	Uncertain: check the deadline or field before relying on it.
+2049	Basis: {0}
+2050	Document: no longer in the document data.
+2051	History:
+2052	(No. {0})
+2053	Amount
+2054	{0}: transfer {1}
+2055	check payment term
+2056	Payment rule: bank transfer without a recognized payment term.
+2057	Payment rule: payment term {0} according to the document{1}.
+2058	{0}: pay instalment {1}
+2059	Instalment rule: instalment plan according to the notice{0}.
+2060	Appeal
+2061	Objection
+2062	{0}: check notice – {1} until {2}
+2063	Legal remedy rule: deadline according to the notice{0}. Without guarantee.
+2064	Legal remedy rule: calculated – notice dated {0}, assumed delivered on {1} (+4 days), deadline 1 month, moved off weekends; public holidays not considered. Without guarantee – check the deadline in the notice.
+2065	Cancellation rule: date {0} minus notice period “{1}”{2}. Without guarantee.
+2066	Cancellation rule: date {0}; notice period not readable – cancel in good time. Without guarantee.
+2067	{0}: check cancellation (date {1})
+2068	{0}: premium increase – check special cancellation
+2069	Special cancellation rule: letter dated {0} + 1 month (usual period after receipt). Without guarantee – check the deadline in the letter.
+2070	{0}: note contract end {1}
+2071	Contract end rule: term until {0} according to the document{1}.
+2072	{0}: submit invoice to the insurer
+2073	Submission rule: health invoice.
+2074	Page {0}
