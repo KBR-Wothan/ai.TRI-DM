@@ -146,6 +146,33 @@ namespace Aitri.Core.Tests
             Assert.Equal(before, e.State());
         }
 
+        /// <summary>Review I1: ein Quellname mit Formatzeichen (ohne Umbenennung) ist kein Grund, den Lauf zu verweigern; ein neuer Name mit U+202E bleibt abgelehnt, ohne rohen Namen in der Meldung.</summary>
+        [Fact]
+        public async Task OrganizeJob_SourceNameWithFormatChars_NoRename_Runs()
+        {
+            using var e = new Env();
+            string rtl = "a\u200F.pdf", zwj = "Familie \uD83D\uDC68\u200D\uD83D\uDC69.jpg", soft = "b\u00AD\uFEFF.pdf";
+            e.Files(rtl, zwj, soft);
+            var rows = await e.Plan((rtl, "X", ""), (zwj, "X", ""), (soft, "X", ""));
+            AllOk(rows);
+
+            var job = new OrganizeJob(e.P, e.W, rows, e.J);   // wirft nicht
+            await Run(job);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Empty(job.Skipped);
+            Assert.Equal(3, job.Moved);
+            Assert.True(File.Exists(e.Path("X/" + rtl)));
+
+            // ein neuer Name mit Richtungszeichen bleibt abgelehnt; die Meldung zeigt den Namen bereinigt
+            e.Files("c.pdf");
+            var rows2 = await e.Plan(("c.pdf", "Y", ""));
+            rows2[0].NewName = "c\u202E.pdf";
+            var ex = Assert.Throws<ArgumentException>(() => new OrganizeJob(e.P, e.W, rows2, e.J));
+            Assert.Contains(L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen."), ex.Message);
+            Assert.DoesNotContain("\u202E", ex.Message, StringComparison.Ordinal);   // ordinal: kulturabhängig gilt U+202E als „leer“
+        }
+
         [Fact]
         public async Task OrganizeJob_RejectsConflictRows()
         {

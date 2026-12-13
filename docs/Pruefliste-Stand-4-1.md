@@ -57,7 +57,7 @@ der Rückfrage das Verbrauchs-Protokoll des Anbieters bzw. die Verbrauchsanzeige
 - [ ] **Eigene Datei im neuen Ordner:** nach dem Ausführen eine eigene Datei in einen **neu angelegten** Ordner legen, dann Strg+Z.
       Soll: die Rücknahme wird abgelehnt, nichts geht verloren, die Meldung nennt den Ordner.
 - [ ] **Datei während der Vorschau umbenannt** (im Explorer, Vorschau offen lassen), dann „Ausführen“: Soll: diese Zeile wird
-      übersprungen („Seit dem Vorschlag geändert“), die übrigen laufen; im Ergebnis genannt.
+      übersprungen („Nicht (mehr) vorhanden“; bei einer nur geänderten Datei „Seit dem Vorschlag geändert“), die übrigen laufen; im Ergebnis genannt.
 - [ ] **Mehr als 300 Dateien** (oder nur eine): Meldung „Höchstens 300 Dateien auf einmal – bitte einen Teil markieren.“ bzw.
       „Ordner aufräumen braucht mindestens zwei Dateien.“; mit Markierung wirkt der Befehl nur auf die markierten Dateien.
 - [ ] **Netzlaufwerk** (Kopie auf einem Netzlaufwerk aufräumen): Ablauf wie oben; **kein Papierkorb** – der Hinweis der Rücknahme

@@ -33,7 +33,7 @@ Write the answer in ";
 
         const string FileInstruction = Common + @"{0}.
 Say what this document is, who wrote it to whom, what it wants, and name important dates and amounts. Leave out what the document does not say.
-The document text follows between <document> and </document>.";
+The document follows as JSON; its text is in the field ""text"".";
 
         const string FolderInstruction = Common + @"{0}.
 Give an overview of what this folder contains: kinds of files, topics, periods, notable large or old files. Do not guess contents beyond the names.
