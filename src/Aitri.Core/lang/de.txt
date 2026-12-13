@@ -2110,7 +2110,6 @@
 2160	Ver_gleichen
 2161	nur Unterschiede
 2162	Kopieren → {0} · Kopieren ← {1} · Verschieben {2} · Löschen {3} · Überschreiben {4} · {5}
-2163	{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb) – dort wird endgültig gelöscht bzw. überschrieben, und das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen.
 2164	Leertaste: Aktion wechseln · {0}: Vorlage ({1}) · {2}: angleichen … · {3}: rückgängig
 2165	Rechts wie links
 2166	Beide ergänzen
@@ -2227,3 +2226,9 @@
 2292	Änderungen wirken sofort und werden gleich gespeichert. Entf: Eintrag der Liste entfernen · Esc: schließen
 2293	Suchorte und Inde_x verwalten …
 2294	Suchorte und ihre Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
+2295	{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).
+2296	Endgültig gelöscht: {0}.
+2297	Endgültig überschrieben: {0}.
+2298	Neu angelegt, bleibt auch nach „Rückgängig“: {0}.
+2299	„Rückgängig“ nimmt danach nur zurück, was auf Seiten mit Papierkorb geschah, und das Umbenennen – das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen.
+2300	{0} ausgeblendete Zeilen bleiben unverändert.

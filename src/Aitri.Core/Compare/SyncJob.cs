@@ -17,8 +17,9 @@ namespace Aitri
     /// das nicht im Vergleich stand: ist das Ziel inzwischen belegt oder fehlt ein Zielordner, den es beim Vergleich gab (seither gelöscht),
     /// wird übersprungen und benannt – die übrigen laufen weiter (Review Focus 5).</item>
     /// <item>Überschreiben: das alte Ziel zuerst in den Papierkorb (Schritt <see cref="UndoStepKind.Recycled"/>), dann kopieren
-    /// (<see cref="UndoStepKind.Copied"/>); Löschen: in den Papierkorb. Ohne Papierkorb nur mit <c>permanentConfirmed</c> (die Vorschau hat es
-    /// als „endgültig“ gezeigt und der Nutzer bestätigt) und dann ohne Schritt; sonst übersprungen.</item>
+    /// (<see cref="UndoStepKind.Copied"/>); Löschen: in den Papierkorb. Ohne Papierkorb nur für die Einträge in <c>permanentConfirmed</c> (die Vorschau hat
+    /// sie als „endgültig“ gezeigt und der Nutzer bestätigt) und dann ohne Schritt; sonst übersprungen. Beim Überschreiben entsteht die neue
+    /// Fassung zuerst vollständig in der Teildatei; erst dann weicht das alte Ziel (Review M1).</item>
     /// <item>Kopieren über <see cref="FileCopier"/> (Teildatei, Prüfsumme nach <see cref="CopyDefaults.Verify"/>), Zeiten und Attribute immer
     /// mit; fehlende Zielordner werden angelegt (<see cref="UndoStepKind.Created"/> – wie S4-R13 nur, wo das Ziel einen Papierkorb hat, sonst
     /// blockierte der neue Ordner die ganze Rücknahme; aus demselben Grund dort auch kein <see cref="UndoStepKind.Copied"/>).</item>
@@ -31,7 +32,7 @@ namespace Aitri
         readonly IPlatform _platform;
         readonly UndoJournal? _undo;
         readonly CopyDefaults _options;
-        readonly bool _permanentConfirmed;
+        readonly HashSet<SyncItem> _confirmed;   // I1: nur diese Einträge dürfen ohne Papierkorb endgültig gelöscht bzw. überschrieben werden
         readonly string[] _roots;
         readonly SyncItem[] _items;
         readonly int _count;
@@ -40,9 +41,13 @@ namespace Aitri
         IReadOnlyList<PathChange> _changes = [];
 
         /// <param name="options">Kopier-Einstellungen (eine eigene Kopie wird genommen; Zeiten und Attribute immer an, „nur neuere“ aus – F26).</param>
-        /// <param name="permanentConfirmed">Der Nutzer hat bestätigt, dass auf Seiten ohne Papierkorb endgültig gelöscht bzw. überschrieben wird.</param>
+        /// <param name="permanentConfirmed">
+        /// Die Einträge, die die Vorschau als „endgültig“ (kein Papierkorb) gezeigt und der Nutzer bestätigt hat (<see cref="SyncSummary.NotUndoableItems"/>,
+        /// gleiche Objekte). Nur sie werden ohne Papierkorb endgültig gelöscht bzw. überschrieben; hat beim Lauf ein anderer keinen Papierkorb,
+        /// wird er übersprungen und genannt (Review I1).
+        /// </param>
         public SyncJob(IPlatform p, string leftRoot, string rightRoot, IReadOnlyList<SyncItem> items, UndoJournal? undo, CopyDefaults? options = null,
-            bool permanentConfirmed = false)
+            IReadOnlyCollection<SyncItem>? permanentConfirmed = null)
         {
             _platform = p ?? throw new ArgumentNullException(nameof(p));
             ArgumentNullException.ThrowIfNull(items);
@@ -54,7 +59,7 @@ namespace Aitri
             _options.KeepTimes = true;
             _options.KeepAttributes = true;
             _options.OnlyNewer = false;
-            _permanentConfirmed = permanentConfirmed;
+            _confirmed = new HashSet<SyncItem>(permanentConfirmed ?? [], ReferenceEqualityComparer.Instance);
             _count = _items.Count(i => i.Action != SyncAction.Ignore);
         }
 
@@ -127,12 +132,12 @@ namespace Aitri
             try
             {
                 foreach (SyncItem it in PreOrder())
-                    if (it.Action is SyncAction.MatchRight or SyncAction.MatchLeft) await StepAsync(ctx, it, () => MatchAsync(run, it)).ConfigureAwait(false);
+                    if (it.Action is SyncAction.MatchRight or SyncAction.MatchLeft) await StepAsync(ctx, run, it, () => MatchAsync(run, it)).ConfigureAwait(false);
                 run.MatchRoots = copier.CreatedRoots.ToArray();
                 foreach (SyncItem it in PostOrder())
-                    if (it.Action is SyncAction.DeleteLeft or SyncAction.DeleteRight) await StepAsync(ctx, it, () => DeleteAsync(run, it)).ConfigureAwait(false);
+                    if (it.Action is SyncAction.DeleteLeft or SyncAction.DeleteRight) await StepAsync(ctx, run, it, () => DeleteAsync(run, it)).ConfigureAwait(false);
                 foreach (SyncItem it in PreOrder())
-                    if (it.Action is SyncAction.CopyToRight or SyncAction.CopyToLeft) await StepAsync(ctx, it, () => CopyAsync(run, it), countsItself: it.Row.IsFolder).ConfigureAwait(false);
+                    if (it.Action is SyncAction.CopyToRight or SyncAction.CopyToLeft) await StepAsync(ctx, run, it, () => CopyAsync(run, it), countsItself: it.Row.IsFolder).ConfigureAwait(false);
             }
             finally
             {
@@ -147,7 +152,7 @@ namespace Aitri
         }
 
         /// <summary>Eine Aktion mit Abbruch, Anhalten und Fortschritt; Dateifehler, die nicht über die Rückfragen gehen, werden zur übersprungenen Zeile.</summary>
-        async Task StepAsync(JobContext ctx, SyncItem it, Func<Task<string?>> action, bool countsItself = true)
+        async Task StepAsync(JobContext ctx, Run run, SyncItem it, Func<Task<string?>> action, bool countsItself = true)
         {
             ctx.Token.ThrowIfCancellationRequested();
             await ctx.WaitIfPausedAsync().ConfigureAwait(false);
@@ -159,6 +164,7 @@ namespace Aitri
             catch (Exception e) when (JobErrors.Classify(e, Display(it)) is { } fe)
             {
                 skipped = fe.Message;
+                run.Skipped.Add(it);   // Review M4: auch nichts in einen Ordner, dessen Schritt scheiterte
             }
             if (skipped != null) Skip(it, skipped);
             if (countsItself || skipped != null) ctx.Report(p => p.FilesDone++);
@@ -317,15 +323,25 @@ namespace Aitri
             return null;
         }
 
-        /// <summary>Pfadänderung je ursprünglichem Pfad einmal, mit dem letzten Ort (A→B, dann B→C wird A→C).</summary>
+        /// <summary>
+        /// Pfadänderung je ursprünglichem Pfad einmal, mit dem letzten Ort (A→B, dann B→C wird A→C). Liegt <paramref name="from"/> in einem
+        /// schon verschobenen Ordner (B→A, dann A\x→A\y), gilt sie vom ursprünglichen Pfad aus (B\x→A\y – Review M6).
+        /// </summary>
         static void NoteChange(Run run, string from, string? to)
         {
+            StringComparer cmp = run.Fs.NameComparer;
             foreach (var (k, v) in run.Changes.ToArray())
-                if (v != null && run.Fs.NameComparer.Equals(v, from))
+                if (v != null && cmp.Equals(v, from))
                 {
                     run.Changes[k] = to;
                     return;
                 }
+            // der innerste schon verschobene Ordner, in dem der Pfad jetzt liegt
+            (string Key, string Value)? outer = null;
+            foreach (var (k, v) in run.Changes)
+                if (v != null && !cmp.Equals(v, from) && FsPath.IsSameOrInside(v, from, cmp) && (outer == null || v.Length > outer.Value.Value.Length))
+                    outer = (k, v);
+            if (outer is { } o) from = o.Key + from.Substring(o.Value.Length);
             run.Changes[from] = to;
         }
 
@@ -341,11 +357,14 @@ namespace Aitri
             FileEntry? now = run.Fs.Stat(path);
             if (Differs(now, side == Lx ? r.LeftEntry : r.RightEntry) is { } changed) return changed;
             if (now!.IsDir && run.Fs.Enumerate(path, CancellationToken.None).Any()) return L.T("Ordner nicht leer – nicht gelöscht");
-            return await RemoveAsync(run, path, now.IsDir, run.DeleteSteps).ConfigureAwait(false);
+            return await RemoveAsync(run, it, path, now.IsDir, run.DeleteSteps, overwrite: false).ConfigureAwait(false);
         }
 
-        /// <summary>In den Papierkorb (Schritt Recycled) bzw. ohne Papierkorb endgültig, wenn bestätigt. Null = weg.</summary>
-        async Task<string?> RemoveAsync(Run run, string path, bool isDir, List<(UndoStepKind, string, string, DateTime?)> steps)
+        /// <summary>
+        /// In den Papierkorb (Schritt Recycled) bzw. ohne Papierkorb endgültig – nur, wenn der Nutzer genau diesen Eintrag als „endgültig“ bestätigt
+        /// hat (I1). Null = weg. <paramref name="overwrite"/>: das alte Ziel weicht einer neuen Fassung (Grund und Pfadänderung entsprechend).
+        /// </summary>
+        async Task<string?> RemoveAsync(Run run, SyncItem it, string path, bool isDir, List<(UndoStepKind, string, string, DateTime?)> steps, bool overwrite)
         {
             if (CanRecycle(path))
             {
@@ -357,11 +376,12 @@ namespace Aitri
             }
             else
             {
-                if (!_permanentConfirmed) return L.T("Kein Papierkorb – endgültiges Löschen nicht bestätigt");
+                if (!_confirmed.Contains(it))
+                    return overwrite ? L.T("Kein Papierkorb – endgültiges Überschreiben nicht bestätigt") : L.T("Kein Papierkorb – endgültiges Löschen nicht bestätigt");
                 if (isDir) run.Fs.DeleteEmptyDirectory(path);
                 else run.Fs.DeleteFile(path);
             }
-            NoteChange(run, path, null);
+            if (!overwrite) NoteChange(run, path, null);   // überschrieben: der Pfad bleibt (neuer Inhalt)
             return null;
         }
 
@@ -398,16 +418,26 @@ namespace Aitri
             FileCopyResult? copied;
             if (target != null)
             {
-                // Überschreiben: das alte Ziel zuerst in den Papierkorb (bzw. ohne Papierkorb, bestätigt, über die Teildatei ersetzen)
+                // Überschreiben (M1): die neue Fassung entsteht zuerst vollständig in der Teildatei; erst dann weicht das alte Ziel – in den
+                // Papierkorb bzw. ohne Papierkorb (nur bestätigt, I1) durch Ersetzen. Scheitert das Kopieren, bleibt das alte Ziel, wo es war.
                 if (recyclable)
                 {
-                    if (await RemoveAsync(run, dst, isDir: false, run.CopySteps).ConfigureAwait(false) is { } notRemoved) return notRemoved;
-                    run.Changes.Remove(dst);   // der Pfad bleibt (neuer Inhalt)
-                    copied = await run.Copier.CopyFileAsync(src, source, dir!, name).ConfigureAwait(false);
+                    string? refused = null;
+                    bool removed = false;
+                    copied = await run.Copier.CopyReplacingAsync(src, source, dir!, name, async () =>
+                    {
+                        if (removed) return true;   // ein Wiederholen nach einem Fehler beim Umbenennen
+                        refused = await RemoveAsync(run, it, dst, isDir: false, run.CopySteps, overwrite: true).ConfigureAwait(false);
+                        removed = refused == null;
+                        return removed;
+                    }).ConfigureAwait(false);
+                    if (refused != null) return refused;
+                    // die alte Fassung ist im Papierkorb, die neue kam nicht an: der Pfad ist weg
+                    if (copied == null && removed && run.Fs.Stat(dst) == null) NoteChange(run, dst, null);
                 }
                 else
                 {
-                    if (!_permanentConfirmed) return L.T("Kein Papierkorb – endgültiges Überschreiben nicht bestätigt");
+                    if (!_confirmed.Contains(it)) return L.T("Kein Papierkorb – endgültiges Überschreiben nicht bestätigt");
                     copied = await run.Copier.CopyReplacingAsync(src, source, dir!, name).ConfigureAwait(false);
                 }
             }

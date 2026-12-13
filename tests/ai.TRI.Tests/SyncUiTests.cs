@@ -151,6 +151,38 @@ namespace Aitri.Tests
             Assert.Contains("b.txt", Shown(v));
         }
 
+        static CompareRow Row(CompareState s, string? left, string? right)
+            => new(s, left, right, left == null ? null : new FileEntry { Name = left, Kind = EntryKind.File, Size = 10 },
+                right == null ? null : new FileEntry { Name = right, Kind = EntryKind.File, Size = 20 }, false, null, []);
+
+        /// <summary>
+        /// Review M3: der Hinweis ohne Papierkorb sagt nur, was zutrifft (endgültig gelöscht, überschrieben, neu angelegt), was „Rückgängig“ danach
+        /// noch zurücknimmt, und die Vorschau nennt die Zeilen, die der Filter ausblendet und die unverändert bleiben.
+        /// </summary>
+        [AvaloniaFact]
+        public void Preview_NotUndoable_WordingByKind_HiddenRowsNamed()
+        {
+            string l = Path.Combine(Path.GetTempPath(), "links"), r = Path.Combine(Path.GetTempPath(), "rechts");
+            var copyOnly = SyncPlanner.Plan([Row(CompareState.LeftOnly, "neu.txt", null)], SyncTemplate.RightLikeLeft);
+            SyncSummary s = SyncPlanner.Summarize(copyOnly, l, r, _ => false) with { Hidden = 2 };
+            var d = new SyncPreviewDialog(s, copyOnly);
+            Assert.Contains("1 Aktionen lassen sich nicht rückgängig machen (kein Papierkorb)", d.NotUndoableText);
+            Assert.DoesNotContain("gelöscht", d.NotUndoableText);
+            Assert.DoesNotContain("überschrieben", d.NotUndoableText);
+            Assert.Contains("Neu angelegt, bleibt auch nach „Rückgängig“: 1", d.NotUndoableText);
+            Assert.Contains("„Rückgängig“ nimmt danach nur zurück, was auf Seiten mit Papierkorb geschah", d.NotUndoableText);
+            Assert.Contains("2 ausgeblendete Zeilen bleiben unverändert.", d.CountsText);
+
+            var all = SyncPlanner.Plan([Row(CompareState.LeftOnly, "neu.txt", null), Row(CompareState.LeftNewer, "b.txt", "b.txt"),
+                Row(CompareState.RightOnly, null, "weg.txt")], SyncTemplate.RightLikeLeft);
+            SyncSummary s2 = SyncPlanner.Summarize(all, l, r, _ => false);
+            var d2 = new SyncPreviewDialog(s2, all);
+            Assert.Contains("Endgültig gelöscht: 1", d2.NotUndoableText);
+            Assert.Contains("Endgültig überschrieben: 1", d2.NotUndoableText);
+            Assert.Contains("Neu angelegt, bleibt auch nach „Rückgängig“: 1", d2.NotUndoableText);
+            Assert.DoesNotContain("ausgeblendete", d2.CountsText);
+        }
+
         [AvaloniaFact]
         public void Preview_HighlightsOverwriteAndDelete_CancelDefault()
         {

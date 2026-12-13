@@ -1765,7 +1765,6 @@
 2160	Com_pare
 2161	only differences
 2162	Copy → {0} · Copy ← {1} · Move {2} · Delete {3} · Overwrite {4} · {5}
-2163	{0} actions cannot be undone (no recycle bin) – items there are deleted or overwritten permanently, and the sync cannot be undone as a whole in one step.
 2164	Space: change action · {0}: template ({1}) · {2}: sync … · {3}: undo
 2165	Right like left
 2166	Complete both
@@ -1882,3 +1881,9 @@
 2292	Changes apply immediately and are saved right away. Del: remove list entry · Esc: close
 2293	Manage search locations and inde_x …
 2294	Search locations and their exclusions, Everything for name search, index location and size, delete index, clear recent searches
+2295	{0} actions cannot be undone (no recycle bin).
+2296	Deleted permanently: {0}.
+2297	Overwritten permanently: {0}.
+2298	Newly created, stays even after “Undo”: {0}.
+2299	“Undo” afterwards only reverts what happened on sides with a recycle bin, and the renaming – the sync cannot be reverted as a whole in one step.
+2300	{0} hidden rows stay unchanged.
