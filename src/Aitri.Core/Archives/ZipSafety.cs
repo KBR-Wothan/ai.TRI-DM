@@ -60,5 +60,33 @@ namespace Aitri
             if (packed > long.MaxValue / BombRatio) return false;
             return size > packed * BombRatio;
         }
+
+        /// <summary>Höchstlänge eines Namens, den <see cref="SafeName"/> liefert (wie das Dateisystem: 255).</summary>
+        const int MaxNameLength = 255;
+
+        /// <summary>
+        /// Ein Name eines Archiveintrags (ein Teil seines Pfads), wie er auf dem Datenträger bzw. als Teil eines Pfads stehen darf: unverändert,
+        /// wenn <see cref="Reject"/> nichts einwendet; sonst Steuerzeichen, Trennzeichen und die Zeichen, die Windows nicht erlaubt, als „_“,
+        /// Punkte und Leerzeichen am Ende als „_“ („..“ → „__“, „.“ → „_“), reservierte Namen mit „_“ davor, zu lange gekürzt (die Endung bleibt).
+        /// Nie leer, nie „.“ oder „..“ – aus dem Ergebnis lässt sich kein Pfad bauen, der aus seinem Ordner hinausführt.
+        /// </summary>
+        public static string SafeName(string name, IFileSystem fs)
+        {
+            ArgumentNullException.ThrowIfNull(fs);
+            name ??= "";
+            if (name.Length > 0 && name.IndexOfAny(['/', '\\']) < 0 && Reject(name, fs) == null) return name;
+            var sb = new System.Text.StringBuilder(name.Length + 1);
+            foreach (char c in name) sb.Append(c < 0x20 || c == 0x7F || c == '/' || c == '\\' || BadChars.IndexOf(c) >= 0 ? '_' : c);
+            for (int end = sb.Length; end > 0 && (sb[end - 1] == '.' || sb[end - 1] == ' '); end--) sb[end - 1] = '_';
+            string safe = sb.Length == 0 ? "_" : sb.ToString();
+            if (IsReserved(safe)) safe = "_" + safe;
+            if (safe.Length > MaxNameLength)
+            {
+                string ext = System.IO.Path.GetExtension(safe);
+                if (ext.Length > 16) ext = "";
+                safe = safe.Substring(0, MaxNameLength - ext.Length) + ext;
+            }
+            return Reject(safe, fs) == null ? safe : "_";
+        }
     }
 }

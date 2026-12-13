@@ -85,7 +85,7 @@ namespace Aitri
                 c.Ui.Notify(L.T("Das innere zip ist größer als 512 MB – erst entpacken."), error: true);
                 return;
             }
-            string? file = await ExtractAsync(c, zip, node);
+            string? file = await ExtractAsync(c, zip, node, temp.NestedLimit);
             if (file == null) return;
             PanelTab tab = c.Ws.Active.Active;
             await OpenAsync(c, file, path, zip, anyName);
@@ -146,12 +146,12 @@ namespace Aitri
         }
 
         /// <summary>Entpackt den Eintrag mit Wartehinweis; scheitert es (verschlüsselt, nicht lesbar), sagt eine Meldung warum: null.</summary>
-        static async Task<string?> ExtractAsync(CommandContext c, ZipSource zip, ZipNode node)
+        static async Task<string?> ExtractAsync(CommandContext c, ZipSource zip, ZipNode node, long? limit = null)
         {
             ZipTemp temp = Temp(c.Services);
             try
             {
-                return await c.Ui.RunCancelableAsync(L.F("{0} wird entpackt …", node.Name), ct => temp.ExtractAsync(zip, node, ct));
+                return await c.Ui.RunCancelableAsync(L.F("{0} wird entpackt …", node.Name), ct => temp.ExtractAsync(zip, node, ct, limit));
             }
             catch (FsException e)
             {
@@ -171,8 +171,7 @@ namespace Aitri
         {
             PanelTab tab = c.Ws.Active.Active;
             if (CommandSelection.CurrentPath(c) is not { } path || zip.NodeOf(path) is not { } node) return;
-            int cut = node.Inner.LastIndexOf('/');
-            await tab.ShowListAsync(zip.Folder(cut < 0 ? "" : node.Inner.Substring(0, cut)));
+            await tab.ShowListAsync(zip.Folder(ZipSource.FolderOf(node.Inner)));
             tab.View.TrySelectPath(path);
         }
 

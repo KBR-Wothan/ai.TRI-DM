@@ -343,6 +343,12 @@ namespace Aitri
                 return;
             }
             PanelTab tab = _rt.Ws.Active.Active;
+            if (tab.List is ZipSource)
+            {
+                // virtuelle Pfade im zip gibt es auf dem Datenträger nicht – nie mit ihnen lesen
+                Notify(KiCommands.ZipReason, error: true);
+                return;
+            }
             if (tab.View.Current is not { IsParent: false } cur)
             {
                 Notify(CommandRegistry.NoEntry(@"Zusammenfassen (KI)"), error: true);

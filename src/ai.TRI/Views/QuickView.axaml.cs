@@ -141,7 +141,7 @@ namespace Aitri.Views
                         : L.F("Größer als {0} – mit F3 ansehen.", Format.Size(temp.QuickViewLimit, culture)));
                     return;
                 }
-                string file = await temp.ExtractAsync(zip, node, ct);
+                string file = await temp.ExtractAsync(zip, node, ct, temp.QuickViewLimit);
                 if (ct.IsCancellationRequested)
                 {
                     _ = Task.Run(() => temp.Release(file));   // inzwischen ein anderer Eintrag: die Kopie wird nicht gebraucht

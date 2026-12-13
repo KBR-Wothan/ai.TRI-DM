@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -8,16 +9,23 @@ namespace Aitri
 {
     /// <summary>
     /// Der Inhalt eines zip-Archivs als Listen-Tab (Konzept 5.1, <see cref="ListKind.Zip"/>): ein Ordner im Archiv (<see cref="Inner"/>, "" =
-    /// oberste Ebene) wie ein Ordner – Unterordner zuerst –, flach (<see cref="IsFlat"/>: alle Dateien darunter, Spalte „Ordner“ relativ zu
-    /// <see cref="Inner"/>) oder als Namenssuche (<see cref="NameFilter"/>). Jeder Eintrag hat einen virtuellen Pfad unter
-    /// <see cref="DisplayPath"/> (z. B. „…\Archiv.zip\Rechnungen\R-1043.pdf“), den es auf dem Datenträger nicht gibt; <see cref="NodeOf"/>
-    /// führt ihn zum Eintrag des Archivs zurück.
+    /// oberste Ebene) wie ein Ordner – Unterordner zuerst –, flach (<see cref="IsFlat"/>: alle Dateien darunter, Spalte „Ordner“ relativ zum
+    /// gezeigten Ordner) oder als Namenssuche (<see cref="NameFilter"/>).
+    /// <para>
+    /// Jeder Eintrag hat einen virtuellen Pfad unter <see cref="DisplayPath"/> (z. B. „…\Archiv.zip\Rechnungen\R-1043.pdf“), den es auf dem
+    /// Datenträger nicht gibt; <see cref="NodeOf"/> führt ihn genau zu seinem Eintrag zurück. Die Teile dieses Pfads sind die Namen im Archiv,
+    /// soweit sie als Namen taugen: ein Teil, den <see cref="ZipSafety.Reject"/> ablehnt („..“, „.“, Laufwerk, verbotene Zeichen, reservierte
+    /// Namen), erscheint unter <see cref="ZipSafety.SafeName"/> („..“ → „__“) – so führt kein virtueller Pfad, auch nach dem Auflösen durch das
+    /// System, aus dem Archiv hinaus. Zwei Einträge, die im selben Ordner gleich hießen (doppelt im Archiv, nur in Groß-/Kleinschreibung
+    /// verschieden, oder nach dem Ersetzen), bekommen beide eine Zeile: der zweite heißt „a (2).txt“. Den Namen im Archiv zeigen die
+    /// Eigenschaften (<see cref="ZipNode.Inner"/>).
+    /// </para>
     /// <para>
     /// Gelesen wird das Zentralverzeichnis (<see cref="ZipCatalog"/>) im Hintergrund: die Einträge der gezeigten Ebene erscheinen, sobald
     /// ihr Block gelesen ist; am Ende ersetzt die genaue Ansicht aus dem Ordnerbaum (<see cref="Tree"/>) die Liste. Ordner wechseln
-    /// (<see cref="Child"/>, <see cref="Parent"/>) teilt den Baum – nur Strg+R liest das Archiv neu. Ein beschädigtes Archiv scheitert mit
-    /// <see cref="InvalidDataException"/> („beschädigt oder kein zip“), ein Lesefehler (z. B. Netzlaufwerk weg) mit <see cref="FsException"/>
-    /// „… ließ sich nicht lesen“.
+    /// (<see cref="Child"/>, <see cref="Parent"/>) teilt den Baum und die Namen – nur Strg+R liest das Archiv neu. Ein beschädigtes Archiv
+    /// scheitert mit <see cref="InvalidDataException"/> („beschädigt oder kein zip“), ein Lesefehler (z. B. Netzlaufwerk weg) mit
+    /// <see cref="FsException"/> „… ließ sich nicht lesen“.
     /// </para>
     /// <para>
     /// Ein zip in einem zip liegt entpackt im Temp-Ordner (<see cref="ZipFile"/>); <see cref="Outer"/> ist dann die Ansicht des äußeren
@@ -27,12 +35,9 @@ namespace Aitri
     public sealed class ZipSource : ListSource
     {
         readonly IFileSystem _fs;
-        readonly string _baseDir;
-        ZipTree? _tree;
+        string _baseDir;
+        Names? _names;
         int _runs;
-        ChildrenCache? _lastChildren;
-
-        sealed record ChildrenCache(ZipTree Tree, string Folder, IReadOnlyList<ZipNode> Nodes);
 
         /// <param name="fs">Zum Lesen des Archivs.</param>
         /// <param name="zipFile">Die Datei, aus der gelesen wird (beim inneren zip die entpackte Kopie im Temp-Ordner).</param>
@@ -56,10 +61,13 @@ namespace Aitri
             _baseDir = VirtualDir(Inner);
         }
 
-        /// <summary>Andere Ansicht desselben Archivs: teilt den schon gelesenen Ordnerbaum.</summary>
+        /// <summary>Andere Ansicht desselben Archivs: teilt den schon gelesenen Ordnerbaum samt seinen virtuellen Namen.</summary>
         ZipSource(ZipSource like, string inner, bool flat, string? nameFilter)
             : this(like._fs, like.ZipFile, like.DisplayPath, inner, flat, nameFilter, like.Outer)
-            => _tree = like.Tree;
+        {
+            _names = like.Shared;
+            _baseDir = VirtualDir(Inner);
+        }
 
         public string ZipFile { get; }
         public string DisplayPath { get; }
@@ -69,7 +77,9 @@ namespace Aitri
         public string? NameFilter { get; }
 
         /// <summary>Der Ordnerbaum des Archivs, sobald es einmal gelesen ist (sonst null).</summary>
-        public ZipTree? Tree => Volatile.Read(ref _tree);
+        public ZipTree? Tree => Shared?.Tree;
+
+        Names? Shared => Volatile.Read(ref _names);
 
         internal IFileSystem Fs => _fs;
 
@@ -89,7 +99,7 @@ namespace Aitri
 
         // ---- Ansichten ----
 
-        /// <summary>Der Unterordner <paramref name="folderName"/> dieses Ordners (Ordneransicht).</summary>
+        /// <summary>Der Unterordner <paramref name="folderName"/> (Name im Archiv) dieses Ordners (Ordneransicht).</summary>
         public ZipSource Child(string folderName)
         {
             ArgumentException.ThrowIfNullOrEmpty(folderName);
@@ -104,11 +114,10 @@ namespace Aitri
         {
             if (IsFlat || NameFilter != null) return Folder(Inner);
             if (Inner.Length == 0) return null;
-            int cut = Inner.LastIndexOf('/');
-            return Folder(cut < 0 ? "" : Inner.Substring(0, cut));
+            return Folder(FolderOf(Inner));
         }
 
-        /// <summary>Der Ordner <paramref name="inner"/> des Archivs (Ordneransicht).</summary>
+        /// <summary>Der Ordner <paramref name="inner"/> (Pfad im Archiv) des Archivs (Ordneransicht).</summary>
         public ZipSource Folder(string inner) => new(this, inner, flat: false, nameFilter: null);
 
         /// <summary>Dieselbe Ansicht noch einmal (zurück aus einem inneren zip): ihr erster Lauf nimmt den schon gelesenen Baum.</summary>
@@ -116,13 +125,17 @@ namespace Aitri
 
         /// <summary>
         /// Die Ordneransicht zu einem virtuellen Pfad in diesem Archiv oder einem äußeren (ein Abschnitt der Pfadleiste); null, wenn der Pfad
-        /// außerhalb liegt (dann ist es ein Ordner auf dem Datenträger).
+        /// außerhalb liegt (dann ist es ein Ordner auf dem Datenträger) oder zu keinem Ordner des Archivs gehört.
         /// </summary>
         public ZipSource? At(string virtualPath)
         {
             for (ZipSource? z = this; z != null; z = z.Outer)
-                if (FsPath.RelativeTo(z.DisplayPath, virtualPath, z._fs.NameComparer) is { } rel)
-                    return z.Folder(rel.Replace(FsPath.Separator, '/'));
+            {
+                string? rel = FsPath.RelativeTo(z.DisplayPath, virtualPath, z._fs.NameComparer);
+                if (rel == null) continue;
+                if (rel.Length == 0) return z.Folder("");
+                return z.NodeOf(virtualPath) is { IsDir: true } dir ? z.Folder(dir.Inner) : null;
+            }
             return null;
         }
 
@@ -137,39 +150,43 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Der Eintrag des Archivs zu einem virtuellen Pfad der Liste (<see cref="PanelTab.PathOf"/>); null außerhalb des Archivs, für das
-        /// Archiv selbst oder bevor es gelesen ist. Zwei Einträge gleichen Namens im selben Ordner zeigt die Liste einmal (den ersten): es gilt
-        /// dieser, die genaue Schreibweise vor einer anderen.
+        /// Der Eintrag des Archivs zu einem virtuellen Pfad der Liste (<see cref="PanelTab.PathOf"/>) – genau einer je Pfad, über die virtuellen
+        /// Namen (<see cref="PathOf"/>); null außerhalb des Archivs, für das Archiv selbst, für einen unbekannten Namen oder bevor es gelesen ist.
         /// </summary>
         public ZipNode? NodeOf(string virtualPath)
         {
-            ZipTree? tree = Tree;
-            if (tree == null || string.IsNullOrEmpty(virtualPath)) return null;
+            Names? names = Shared;
+            if (names == null || string.IsNullOrEmpty(virtualPath)) return null;
             string? rel = FsPath.RelativeTo(DisplayPath, virtualPath, _fs.NameComparer);
             if (string.IsNullOrEmpty(rel)) return null;
-            string inner = rel.Replace(FsPath.Separator, '/');
-            int cut = inner.LastIndexOf('/');
-            string folder = cut < 0 ? "" : inner.Substring(0, cut), name = inner.Substring(cut + 1);
-            // die Einträge des zuletzt gefragten Ordners bleiben gemerkt (die Schnellansicht fragt bei jeder Cursorbewegung)
-            IReadOnlyList<ZipNode> children;
-            if (Volatile.Read(ref _lastChildren) is { } last && ReferenceEquals(last.Tree, tree) && string.Equals(last.Folder, folder, StringComparison.Ordinal))
-                children = last.Nodes;
-            else
+            string folder = "";
+            ZipNode? node = null;
+            foreach (string seg in rel.Split(FsPath.Separator))
             {
-                children = tree.Children(folder);
-                Volatile.Write(ref _lastChildren, new ChildrenCache(tree, folder, children));
+                if (node != null)
+                {
+                    if (!node.IsDir) return null;
+                    folder = node.Inner;
+                }
+                if (!names.Of(folder).ByName.TryGetValue(seg, out node)) return null;
             }
-            ZipNode? like = null;
-            foreach (ZipNode n in children)
-            {
-                if (string.Equals(n.Name, name, StringComparison.Ordinal)) return n;
-                if (like == null && _fs.NameComparer.Equals(n.Name, name)) like = n;
-            }
-            return like;
+            return node;
         }
 
-        /// <summary>Virtueller Pfad eines Eintrags des Archivs (sein <see cref="ZipNode.Inner"/>).</summary>
-        public string PathOf(ZipNode node) => VirtualDir(node.Inner);
+        /// <summary>Virtueller Pfad eines Eintrags des Archivs (so heißt er in der Liste).</summary>
+        public string PathOf(ZipNode node)
+        {
+            ArgumentNullException.ThrowIfNull(node);
+            string folder = FolderOf(node.Inner);
+            return FsPath.Combine(VirtualDir(folder), NameOf(node, folder));
+        }
+
+        /// <summary>Der virtuelle Name eines Eintrags in seinem Ordner <paramref name="folder"/> (ohne gelesenen Baum: der sichere Name).</summary>
+        string NameOf(ZipNode node, string folder)
+        {
+            if (Shared is { } names && names.Of(folder).NameOf(node) is { } name) return name;
+            return ZipSafety.SafeName(node.Name, _fs);
+        }
 
         // ---- Lesen ----
 
@@ -185,14 +202,16 @@ namespace Aitri
 
         async Task Run(IListSink sink, CancellationToken ct)
         {
-            ZipTree? tree = Interlocked.Increment(ref _runs) == 1 ? Tree : null;
-            if (tree == null)
+            Names? names = Interlocked.Increment(ref _runs) == 1 ? Shared : null;
+            if (names == null)
             {
-                tree = await ReadAsync(sink, ct).ConfigureAwait(false);
-                Volatile.Write(ref _tree, tree);
+                ZipTree tree = await ReadAsync(sink, ct).ConfigureAwait(false);
+                names = new Names(tree, _fs);
+                Volatile.Write(ref _names, names);
+                _baseDir = VirtualDir(Inner);
             }
             ct.ThrowIfCancellationRequested();
-            sink.Replace(Entries(tree));
+            sink.Replace(Entries(names));
         }
 
         /// <summary>Liest das Zentralverzeichnis; die Einträge der gezeigten Ebene gehen schon währenddessen an <paramref name="sink"/>.</summary>
@@ -249,18 +268,20 @@ namespace Aitri
         static FsException Unreadable(string file, string name, Exception e)
             => new(e is FsException fe ? fe.Error : FsError.Other, file, L.F("{0} ließ sich nicht lesen: {1}", name, e.Message));
 
-        /// <summary>Die genaue Ansicht aus dem Baum.</summary>
-        List<ListEntry> Entries(ZipTree tree)
+        /// <summary>Die genaue Ansicht aus dem Baum, mit den virtuellen Namen.</summary>
+        List<ListEntry> Entries(Names names)
         {
             var list = new List<ListEntry>();
             if (!IsFlat && NameFilter == null)
             {
-                foreach (ZipNode n in tree.Children(Inner)) list.Add(new ListEntry(_baseDir, EntryOf(n), "", Encrypted: n.Encrypted));
+                foreach (var (node, name) in names.Of(Inner).Rows)
+                    list.Add(new ListEntry(_baseDir, EntryOf(node, name), "", Encrypted: node.Encrypted));
                 return list;
             }
             string? lastFolder = null;
             string dir = _baseDir, rel = "";
-            foreach (ZipNode n in tree.Files(Inner))
+            Listing listing = names.Of(Inner);
+            foreach (ZipNode n in names.Tree.Files(Inner))
             {
                 if (!Matches(n.Name)) continue;
                 string folder = FolderOf(n.Inner);
@@ -268,16 +289,17 @@ namespace Aitri
                 {
                     lastFolder = folder;
                     dir = VirtualDir(folder);
-                    rel = RelativeInner(folder);
+                    rel = FsPath.RelativeTo(_baseDir, dir, _fs.NameComparer) ?? "";
+                    listing = names.Of(folder);
                 }
-                list.Add(new ListEntry(dir, EntryOf(n), rel, Encrypted: n.Encrypted));
+                list.Add(new ListEntry(dir, EntryOf(n, listing.NameOf(n) ?? ZipSafety.SafeName(n.Name, _fs)), rel, Encrypted: n.Encrypted));
             }
             return list;
         }
 
-        static FileEntry EntryOf(ZipNode n) => new()
+        static FileEntry EntryOf(ZipNode n, string name) => new()
         {
-            Name = n.Name,
+            Name = name,
             Kind = n.IsDir ? EntryKind.Directory : EntryKind.File,
             Size = n.Size,
             ModifiedUtc = n.ModifiedUtc,
@@ -294,16 +316,26 @@ namespace Aitri
             return f.IndexOfAny(['*', '?']) >= 0 ? WildcardPattern.IsMatch(name, f) : name.Contains(f, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Ordner im Archiv relativ zu <see cref="Inner"/>, mit dem Trennzeichen der Plattform (Spalte „Ordner“).</summary>
-        string RelativeInner(string folder)
+        /// <summary>
+        /// Der virtuelle Ordner zu einem Ordner im Archiv: je Teil sein virtueller Name (aus dem gelesenen Baum; davor der sichere Name). Nie
+        /// ein Teil „..“ oder „.“: der Pfad bleibt unter <see cref="DisplayPath"/>.
+        /// </summary>
+        string VirtualDir(string inner)
         {
-            string rel = Inner.Length == 0 ? folder : folder.Length > Inner.Length ? folder.Substring(Inner.Length + 1) : "";
-            return rel.Replace('/', FsPath.Separator);
+            if (inner.Length == 0) return DisplayPath;
+            Names? names = Shared;
+            string path = DisplayPath, cur = "";
+            foreach (string seg in inner.Split('/'))
+            {
+                string? name = names?.Of(cur).FolderNameOf(seg);
+                path = FsPath.Combine(path, name ?? ZipSafety.SafeName(seg, _fs));
+                cur = cur.Length == 0 ? seg : cur + "/" + seg;
+            }
+            return path;
         }
 
-        string VirtualDir(string inner) => inner.Length == 0 ? DisplayPath : FsPath.Normalize(FsPath.Combine(DisplayPath, inner));
-
-        static string FolderOf(string inner)
+        /// <summary>Der Ordner eines Pfads im Archiv ("" = oberste Ebene).</summary>
+        internal static string FolderOf(string inner)
         {
             int cut = inner.LastIndexOf('/');
             return cut < 0 ? "" : inner.Substring(0, cut);
@@ -313,9 +345,70 @@ namespace Aitri
         static string Clean(string inner)
             => string.Join('/', inner.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries));
 
+        // ---- virtuelle Namen ----
+
+        /// <summary>Der Baum und die virtuellen Namen seiner Ordner (je Ordner einmal berechnet, geteilt von allen Ansichten des Archivs).</summary>
+        sealed class Names(ZipTree tree, IFileSystem fs)
+        {
+            readonly ConcurrentDictionary<string, Listing> _folders = new(StringComparer.Ordinal);
+
+            public ZipTree Tree => tree;
+
+            public Listing Of(string folder) => _folders.GetOrAdd(folder, f => new Listing(tree.Children(f), fs));
+        }
+
+        /// <summary>
+        /// Die Einträge eines Ordners mit ihren virtuellen Namen: sicher (<see cref="ZipSafety.SafeName"/>) und eindeutig nach dem Vergleich des
+        /// Dateisystems – Ordner zuerst, dann Dateien in der Reihenfolge des Archivs; wer einen schon vergebenen Namen bekäme, heißt
+        /// „Name (2).txt“, „Name (3).txt“ ….
+        /// </summary>
+        sealed class Listing
+        {
+            readonly Dictionary<int, string> _files = new();
+            readonly Dictionary<string, string> _folders;
+
+            public Listing(IReadOnlyList<ZipNode> nodes, IFileSystem fs)
+            {
+                ByName = new Dictionary<string, ZipNode>(fs.NameComparer);
+                _folders = new Dictionary<string, string>(fs.NameComparer);
+                var rows = new List<(ZipNode, string)>(nodes.Count);
+                foreach (ZipNode n in nodes)
+                {
+                    string name = Unique(ZipSafety.SafeName(n.Name, fs), n.IsDir);
+                    ByName[name] = n;
+                    rows.Add((n, name));
+                    if (n.IsDir) _folders.TryAdd(n.Name, name);
+                    else if (n.Index is int i) _files[i] = name;
+                }
+                Rows = rows;
+            }
+
+            public IReadOnlyList<(ZipNode Node, string Name)> Rows { get; }
+
+            /// <summary>Virtueller Name → Eintrag (genau einer je Name).</summary>
+            public Dictionary<string, ZipNode> ByName { get; }
+
+            public string? NameOf(ZipNode n)
+                => n.IsDir ? FolderNameOf(n.Name) : n.Index is int i && _files.TryGetValue(i, out string? name) ? name : null;
+
+            public string? FolderNameOf(string realName) => _folders.TryGetValue(realName, out string? name) ? name : null;
+
+            string Unique(string name, bool isDir)
+            {
+                if (!ByName.ContainsKey(name)) return name;
+                string stem = isDir ? name : Path.GetFileNameWithoutExtension(name), ext = isDir ? "" : Path.GetExtension(name);
+                for (int k = 2; ; k++)
+                {
+                    string candidate = stem + " (" + k.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" + ext;
+                    if (!ByName.ContainsKey(candidate)) return candidate;
+                }
+            }
+        }
+
         /// <summary>
         /// Was schon während des Lesens erscheint: die Einträge der gezeigten Ebene (Ordner einmal, in der ersten Schreibweise) bzw. in der
-        /// flachen Ansicht die passenden Dateien darunter. Größe und Datum der Ordner kommen erst mit der genauen Ansicht am Ende.
+        /// flachen Ansicht die passenden Dateien darunter – alle unter ihrem sicheren Namen. Größe und Datum der Ordner, eindeutige Namen
+        /// doppelter Einträge kommen mit der genauen Ansicht am Ende.
         /// </summary>
         sealed class Early(ZipSource src)
         {
@@ -335,16 +428,20 @@ namespace Aitri
                     for (int i = 0; i < _inner.Length && below; i++) below = cmp.Equals(parts[i], _inner[i]);
                     if (!below) continue;
                     int rest = parts.Length - _inner.Length;
-                    string name = parts[^1];
+                    string name = ZipSafety.SafeName(parts[^1], src._fs);
                     if (flat)
                     {
-                        if (it.IsDir || !src.Matches(name)) continue;
-                        string folder = string.Join('/', parts, 0, parts.Length - 1);
-                        shown.Add(new ListEntry(src.VirtualDir(folder), File(name, it), src.RelativeInner(folder), Encrypted: it.Encrypted));
+                        if (it.IsDir || !src.Matches(parts[^1])) continue;
+                        string dir = src.VirtualDir(string.Join('/', parts, 0, parts.Length - 1));
+                        shown.Add(new ListEntry(dir, File(name, it), FsPath.RelativeTo(src._baseDir, dir, cmp) ?? "", Encrypted: it.Encrypted));
                     }
                     else if (rest == 1 && !it.IsDir) shown.Add(new ListEntry(src._baseDir, File(name, it), "", Encrypted: it.Encrypted));
-                    else if (_folders.Add(parts[_inner.Length]))
-                        shown.Add(new ListEntry(src._baseDir, new FileEntry { Name = parts[_inner.Length], Kind = EntryKind.Directory, ModifiedUtc = it.ModifiedUtc }, ""));
+                    else
+                    {
+                        string folder = ZipSafety.SafeName(parts[_inner.Length], src._fs);
+                        if (_folders.Add(folder))
+                            shown.Add(new ListEntry(src._baseDir, new FileEntry { Name = folder, Kind = EntryKind.Directory, ModifiedUtc = it.ModifiedUtc }, ""));
+                    }
                 }
                 return shown;
             }
