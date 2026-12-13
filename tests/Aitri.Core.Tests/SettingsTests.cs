@@ -278,6 +278,62 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// Task 11: Vorgaben des Ordnervergleichs (rekursiv, Verschobene an, Inhalt und Stundenversatz aus, Ausschlüsse Thumbs.db, desktop.ini,
+        /// ~$*), Speichern und Laden; eine alte settings.json ohne „Compare“ bekommt die Vorgaben.
+        /// </summary>
+        [Fact]
+        public void Settings_Compare_DefaultsAndRoundTrip()
+        {
+            var fresh = new AppSettings();
+            Assert.True(fresh.Compare.Recursive);
+            Assert.True(fresh.Compare.DetectMoved);
+            Assert.False(fresh.Compare.Content);
+            Assert.False(fresh.Compare.IgnoreHourOffset);
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, fresh.Compare.Excludes);
+            CompareOptions o = CompareOptions.From(fresh.Compare);
+            Assert.Equal(new CompareOptions(true, true, false, false, o.Excludes), o);
+            Assert.Equal(fresh.Compare.Excludes, o.Excludes);
+            Assert.NotSame(fresh.Compare.Excludes, o.Excludes);
+            Assert.Equal(TimeSpan.FromSeconds(2), CompareOptions.Tolerance);
+
+            string dir = Sub("cfg-compare");
+            var store = new SettingsStore(Place(dir));
+            var s = new AppSettings();
+            s.Compare.Recursive = false;
+            s.Compare.Content = true;
+            s.Compare.IgnoreHourOffset = true;
+            s.Compare.DetectMoved = false;
+            s.Compare.Excludes = ["*.tmp"];
+            store.Save(SettingsStore.SettingsFile, s);
+            AppSettings back = store.Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.False(back.Compare.Recursive);
+            Assert.True(back.Compare.Content);
+            Assert.True(back.Compare.IgnoreHourOffset);
+            Assert.False(back.Compare.DetectMoved);
+            Assert.Equal(new[] { "*.tmp" }, back.Compare.Excludes);
+
+            File.WriteAllText(Path.Combine(dir, SettingsStore.SettingsFile), "{ \"FontSize\": 15 }");   // Fassung vor Stand 4
+            AppSettings old = new SettingsStore(Place(dir)).Load<AppSettings>(SettingsStore.SettingsFile);
+            Assert.True(old.Compare.Recursive);
+            Assert.True(old.Compare.DetectMoved);
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, old.Compare.Excludes);
+        }
+
+        /// <summary>F9: die Kopie zum Speichern im Hintergrund teilt die Ausschlüsse des Vergleichs nicht.</summary>
+        [Fact]
+        public void Settings_Compare_CloneIndependent()
+        {
+            var s = new AppSettings();
+            AppSettings c = s.Clone();
+            Assert.NotSame(s.Compare, c.Compare);
+            Assert.NotSame(s.Compare.Excludes, c.Compare.Excludes);
+            c.Compare.Excludes.Add("*.bak");
+            c.Compare.Content = true;
+            Assert.Equal(new[] { "Thumbs.db", "desktop.ini", "~$*" }, s.Compare.Excludes);
+            Assert.False(s.Compare.Content);
+        }
+
+        /// <summary>
         /// Konzept 5.2 (Datenschutz): Der Suchindex steht nie in settings.json – er liegt in eigenem Ordner <c>Index</c>, wird nicht mit den
         /// Einstellungen exportiert und nie gesendet. Geprüft an den Typen (kein Feld der Einstellungen hat einen Typ des Index) und an der
         /// gespeicherten Datei: das Speichern legt nichts außer settings.json an, kein Schlüssel heißt wie Indexdaten (genau, nicht als
