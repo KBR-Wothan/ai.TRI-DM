@@ -1510,3 +1510,15 @@
 1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
 1903	The identifier (“Id”) is missing or invalid.
 1904	The work folder contains a link instead of a file – not read: {0}
+1905	Summarise
+1906	Tidy up folder
+1907	Explain error
+1908	Summarise (AI)
+1910	summary overview content short what is it about ai
+1912	Tidy up folder (AI)
+1913	tidy up organise sort structure subfolders ai
+1914	Tidy up folder needs at least two files.
+1916	Explain last error (AI)
+1917	error explain why problem cause solution ai
+1918	No job with errors in the queue.
+1919	Error message and path (without user folder)

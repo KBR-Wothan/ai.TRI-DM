@@ -35,6 +35,7 @@ namespace Aitri
             _rt = rt;
             _rt.Saver.Failed += OnSaveFailed;   // Speichern im Hintergrund gescheitert: Meldung
             Ki = new KiUi(rt.Services.Ki, this, window.ShowBusy);
+            rt.Services.KiAvailable = Ki.IsAvailable;   // Befehle von Stand 4.1: Verfügbarkeit aus dem Zwischenspeicher, ohne Dateizugriff
             _ = Ki.RefreshAvailabilityAsync();   // im Hintergrund; bis dahin zeigt keine Funktion einen KI-Eintrag
         }
 
