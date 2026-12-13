@@ -61,7 +61,8 @@ view.sortFolder     Ctrl+F8
 view.flat           Ctrl+B
 compare.folders     Shift+F2
 search.open         Alt+F7
-sel.toggle          Insert, Space
+sel.toggle          Insert
+sel.toggleSize      Space
 sel.pattern         Add
 sel.unpattern       Subtract
 sel.invert          Multiply
@@ -101,6 +102,7 @@ ki.explainError     Ctrl+Shift+E
 shell.properties    Alt+Enter
 zip.pack            Alt+F5
 zip.unpack          Alt+F9
+dir.sizesAll        Alt+Shift+Enter
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -150,7 +152,8 @@ view.sortFolder     Ctrl+Alt+Meta+D3
 view.flat           Meta+B
 compare.folders     Meta+Shift+K
 search.open         Meta+F
-sel.toggle          Space, Meta+Shift+Space
+sel.toggle          Meta+Shift+Space
+sel.toggleSize      Space
 sel.pattern         Add, Meta+Alt+OemPlus
 sel.unpattern       Subtract, Meta+Alt+OemMinus
 sel.invert          Multiply, Meta+Shift+I
@@ -189,6 +192,7 @@ ki.explainError     Meta+Alt+E
 shell.properties    Meta+I
 zip.pack            Meta+Alt+P
 zip.unpack          Meta+Alt+X
+dir.sizesAll        Meta+Alt+S
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

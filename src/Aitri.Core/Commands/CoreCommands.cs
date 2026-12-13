@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -274,6 +275,9 @@ namespace Aitri
                 kiDirect: true, keywords: "ordner pfad fundort speicherort",
                 whyNot: _ => L.T("Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht."));
             Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync(), kiDirect: true);
+            // alle Ordner der Ansicht, einer nach dem anderen im Hintergrund; Esc bricht ab. Liest nur, ändert nichts.
+            Add(r, "dir.sizesAll", "Alle Ordnergrößen", ViewCat, HasFolders, c => Sync(() => Tab(c).MeasureFolders(FoldersOf(View(c)))), kiDirect: true,
+                keywords: "größe ordnergröße speicherplatz belegt berechnen", whyNot: _ => L.T("Hier gibt es keine Ordner, deren Größe sich berechnen ließe."));
         }
 
         // ---- Markieren ----
@@ -282,11 +286,26 @@ namespace Aitri
         {
             Add(r, "sel.toggle", "Markieren", SelCat, c => View(c).Current != null && HasEntries(c),
                 c => Sync(() => TypeAhead.ToggleMarkAndAdvance(View(c))), kiDirect: true);
+            // die Leertaste: markiert wie „Markieren“ und rückt weiter; auf einem Ordner, der dadurch markiert wird, berechnet sie auch seine Größe
+            Add(r, "sel.toggleSize", "Markieren und Ordnergröße", SelCat, c => View(c).Current != null && HasEntries(c),
+                c => Sync(() => ToggleAndMeasure(Tab(c))), kiDirect: true, keywords: "größe ordnergröße speicherplatz belegt berechnen leertaste");
             Add(r, "sel.pattern", "Nach Muster markieren", SelCat, HasEntries, c => MarkPatternAsync(c, true), kiDirect: true);
             Add(r, "sel.unpattern", "Markierung aufheben", SelCat, HasEntries, c => MarkPatternAsync(c, false), kiDirect: true);
             Add(r, "sel.invert", "Markierung umkehren", SelCat, HasEntries, c => Sync(View(c).InvertMarks), kiDirect: true);
             Add(r, "sel.all", "Alles markieren", SelCat, HasEntries, c => Sync(View(c).MarkAll), kiDirect: true);
             Add(r, "sel.none", "Nichts markieren", SelCat, HasEntries, c => Sync(View(c).UnmarkAll), kiDirect: true);
+        }
+
+        /// <summary>
+        /// „Markieren und Ordnergröße“: markiert die Cursorzeile und rückt eine Zeile weiter; war es ein Ordner (nicht „..“), der jetzt markiert
+        /// ist und noch keine Größe hat, wird sie berechnet (im Hintergrund, <see cref="PanelTab.MeasureFolders"/>). Beim Aufheben der Markierung
+        /// bleibt eine berechnete Größe stehen.
+        /// </summary>
+        static void ToggleAndMeasure(PanelTab tab)
+        {
+            FileItem? cur = tab.View.Current;
+            if (!TypeAhead.ToggleMarkAndAdvance(tab.View) || cur == null) return;
+            if (cur is { IsParent: false, Marked: true, DirSize: null, DirSizePending: false, Entry.IsDir: true }) tab.MeasureFolders([cur]);
         }
 
         static async Task MarkPatternAsync(CommandContext c, bool mark)
@@ -406,5 +425,15 @@ namespace Aitri
         static DirectoryView View(CommandContext c) => Tab(c).View;
 
         static bool HasEntries(CommandContext c) => TypeAhead.HasEntries(View(c));
+
+        static bool HasFolders(CommandContext c) => FoldersOf(View(c)).Count > 0;
+
+        /// <summary>Die sichtbaren Ordner der Ansicht (ohne „..“).</summary>
+        static List<FileItem> FoldersOf(DirectoryView v)
+        {
+            var folders = new List<FileItem>();
+            foreach (FileItem i in v.Visible) if (!i.IsParent && i.Entry.IsDir) folders.Add(i);
+            return folders;
+        }
     }
 }

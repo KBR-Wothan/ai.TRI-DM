@@ -27,6 +27,12 @@ namespace Aitri
         /// <summary>Endung ohne Punkt, "" bei Ordnern und Namen ohne Endung (".gitignore" hat keine).</summary>
         public string Ext { get; private set; }
 
+        /// <summary>Berechnete Größe eines Ordners (Leertaste, „Alle Ordnergrößen“); null = nicht berechnet. Gilt bis zum Neuladen oder bis die Überwachung den Eintrag meldet.</summary>
+        public FolderSize? DirSize { get; internal set; }
+
+        /// <summary>Die Größe wird gerade berechnet (oder wartet darauf, dass die vorigen Ordner fertig sind).</summary>
+        public bool DirSizePending { get; internal set; }
+
         /// <summary>Ordner des Eintrags (nur in Listen-Tabs; in Ordner-Tabs null: der Ordner des Tabs).</summary>
         public string? Dir => (this as ListItem)?.Part.Dir;
 
@@ -91,6 +97,8 @@ namespace Aitri
             bool renamed = !string.Equals(e.Name, Entry.Name, StringComparison.Ordinal);
             Entry = e;
             Ext = IsParent || e.IsDir ? "" : ExtOf(e.Name);
+            DirSize = null;            // der Eintrag hat sich geändert (Überwachung): die berechnete Größe gilt nicht mehr
+            DirSizePending = false;    // eine noch laufende Berechnung verfällt mit ihrem Ergebnis
             if (renamed && this is ListItem l && l.Part != null) l.Rename(e.Name);
         }
 
@@ -103,7 +111,15 @@ namespace Aitri
         {
             if (this is not ListItem l) return;
             string name = FsPath.Name(newPath);
-            if (!string.Equals(name, Entry.Name, StringComparison.Ordinal)) SetEntry(Entry.WithName(name));   // alle übrigen Angaben gehen mit
+            if (!string.Equals(name, Entry.Name, StringComparison.Ordinal))
+            {
+                // alle übrigen Angaben gehen mit – auch die berechnete Größe: der Ordner selbst hat sich nicht geändert
+                FolderSize? size = DirSize;
+                bool pending = DirSizePending;
+                SetEntry(Entry.WithName(name));
+                DirSize = size;
+                DirSizePending = pending;
+            }
             l.Place(FsPath.Parent(newPath) ?? newPath, null, baseDir, cmp, l.Part.Hit, l.Part.Note);
         }
 

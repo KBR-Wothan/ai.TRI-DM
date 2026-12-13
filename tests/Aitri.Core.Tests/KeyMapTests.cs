@@ -155,7 +155,10 @@ namespace Aitri.Core.Tests
                 ["view.sortFolder"] = "Ctrl+F8",
                 ["view.flat"] = "Ctrl+B",
                 ["view.columns"] = "",
-                ["sel.toggle"] = "Insert, Space",
+                ["sel.toggle"] = "Insert",
+                // Ordnergrößen (Stand 5): die Leertaste markiert und berechnet die Größe eines Ordners; Einfg markiert nur
+                ["sel.toggleSize"] = "Space",
+                ["dir.sizesAll"] = "Alt+Shift+Enter",
                 ["sel.pattern"] = "Add",
                 ["sel.unpattern"] = "Subtract",
                 ["sel.invert"] = "Multiply",
@@ -266,7 +269,8 @@ namespace Aitri.Core.Tests
             {
                 var keys = m.For(d.Id);
                 Assert.DoesNotContain(keys, k => k.Key.Length > 1 && k.Key[0] == 'F' && char.IsDigit(k.Key[1]));
-                if (keys.Count > 0 && d.Id != "panel.switch")
+                // panel.switch (Tab) und die Leertaste (Markieren und Ordnergröße) sind einfache Tasten ohne Cmd-Entsprechung
+                if (keys.Count > 0 && d.Id is not ("panel.switch" or "sel.toggleSize"))
                     Assert.True(keys.Any(k => k.Mods.HasFlag(Mods.Meta)), d.Id + " ohne Cmd-Kürzel");
             }
         }
@@ -531,8 +535,11 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { K("Ctrl+Shift+C") }, m.For("nav.copyPath"));        // die Belegung selbst bleibt (die Tastenbelegung zeigt den Konflikt)
             Assert.Equal(new[] { K("F5"), K("Ctrl+Shift+C") }, m.Effective("file.copy"));
 
-            m.Set("nav.refresh", new[] { K("Insert") });                              // verdeckt die erste Taste von „Markieren“
-            Assert.Equal(new[] { K("Space") }, m.Effective("sel.toggle"));
+            m.Set("nav.refresh", new[] { K("Space"), K("Insert") });                  // verdeckt die Taste von „Markieren und Ordnergröße“
+            Assert.Empty(m.Effective("sel.toggleSize"));
+            Assert.Empty(m.Effective("sel.toggle"));
+            m.Set("nav.refresh", new[] { K("Space") });
+            Assert.Equal(new[] { K("Insert") }, m.Effective("sel.toggle"));
         }
 
         [Fact]

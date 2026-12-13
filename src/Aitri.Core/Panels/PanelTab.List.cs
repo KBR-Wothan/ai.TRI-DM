@@ -56,6 +56,7 @@ namespace Aitri
         {
             int gen;
             CancellationTokenSource cts;
+            StopMeasure();
             lock (_gate)
             {
                 if (_disposed) return Task.CompletedTask;
@@ -139,6 +140,7 @@ namespace Aitri
             ListSource source = _list!;
             int gen;
             CancellationTokenSource cts;
+            StopMeasure();
             lock (_gate)
             {
                 if (_disposed) return Task.CompletedTask;
