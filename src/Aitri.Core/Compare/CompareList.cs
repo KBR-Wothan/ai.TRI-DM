@@ -105,9 +105,10 @@ namespace Aitri
 
         /// <summary>
         /// Der Lauf ist zu Ende: <paramref name="all"/> sind alle Zeilen des Kerns (ersetzen die laufend gelieferten), sortiert nach Pfad;
-        /// abgebrochen oder gescheitert (<paramref name="all"/> null) bleiben die schon gelieferten.
+        /// abgebrochen oder gescheitert (<paramref name="all"/> null) bleiben die schon gelieferten. <paramref name="sorted"/>: <paramref name="all"/> ist
+        /// schon sortiert (<see cref="Sort"/> im Hintergrund).
         /// </summary>
-        public void Finish(CompareRunState state, IReadOnlyList<CompareRow>? all = null, string? failure = null)
+        public void Finish(CompareRunState state, IReadOnlyList<CompareRow>? all = null, string? failure = null, bool sorted = false)
         {
             if (state is CompareRunState.Running or CompareRunState.DetectingMoved) throw new ArgumentOutOfRangeException(nameof(state));
             State = state;
@@ -119,7 +120,7 @@ namespace Aitri
                 _rows.AddRange(all);
                 foreach (CompareRow r in all) Count(r);
             }
-            _rows.Sort(ByPath);
+            if (!sorted || all == null) _rows.Sort(ByPath);
             _lines = null;
         }
 
@@ -127,7 +128,7 @@ namespace Aitri
         /// Nach dem Angleichen (<see cref="SyncRefresh.Rebuild"/>): die neuen Zeilen der obersten Ebene, sortiert; aufgeklappte Ordnerzeilen bleiben
         /// aufgeklappt (<paramref name="replaced"/>: alte → neue Zeile, verglichen nach Referenz).
         /// </summary>
-        public void Replace(IReadOnlyList<CompareRow> rows, IReadOnlyDictionary<CompareRow, CompareRow?> replaced)
+        public void Replace(IReadOnlyList<CompareRow> rows, IReadOnlyDictionary<CompareRow, CompareRow?> replaced, bool sorted = false)
         {
             ArgumentNullException.ThrowIfNull(rows);
             ArgumentNullException.ThrowIfNull(replaced);
@@ -137,8 +138,20 @@ namespace Aitri
             Array.Clear(_counts);
             _rows.AddRange(rows);
             foreach (CompareRow r in rows) Count(r);
-            _rows.Sort(ByPath);
+            if (!sorted) _rows.Sort(ByPath);
             _lines = null;
+        }
+
+        /// <summary>
+        /// Die Zeilen nach Pfad sortiert (eine eigene Liste) – für den Hintergrund (M2: 100.000 Zeilen nicht auf dem UI-Thread sortieren);
+        /// danach <see cref="Finish"/> bzw. <see cref="Replace"/> mit <c>sorted: true</c>.
+        /// </summary>
+        public static IReadOnlyList<CompareRow> Sort(IEnumerable<CompareRow> rows)
+        {
+            ArgumentNullException.ThrowIfNull(rows);
+            var list = rows.ToList();
+            list.Sort(ByPath);
+            return list;
         }
 
         static int ByPath(CompareRow a, CompareRow b)
