@@ -22,10 +22,13 @@ namespace Aitri.Views
     {
         const string ActiveClass = "active";
         const string NewTabCommand = "tab.new";
+        const string GapsCommand = @"search.gaps";
 
         PanelSide? _side;
         PanelTab? _tab;
         string? _shownPath;
+        ListSource? _shownList;
+        FileColumns? _folderColumns, _listColumns;
 
         public FilePanel()
         {
@@ -58,6 +61,12 @@ namespace Aitri.Views
             PathLine.NavCommandRequested += id => CommandRequested?.Invoke(id);   // macht das Panel aktiv und führt den Befehl aus
             PathLine.CopyPathRequested += text => CopyTextRequested?.Invoke(text);
             Status.CancelRequested += () => _tab?.CancelLoad();
+            SearchHead.CancelRequested += () => _tab?.CancelLoad();   // wie Esc: Gefundenes bleibt
+            SearchFoot.GapsRequested += () =>
+            {
+                FocusList();   // macht das Panel aktiv; der Befehl wirkt auf seinen Tab
+                CommandRequested?.Invoke(GapsCommand);
+            };
             FilterClose.Click += (_, _) => ClearFilter();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         }
@@ -138,11 +147,13 @@ namespace Aitri.Views
         }
 
         /// <summary>
-        /// Verbindet das Panel mit Dateisystem, Einstellungen, den gemeinsamen Spalten und dem Symbolspeicher (einmal, vor dem ersten
-        /// <see cref="Show"/>).
+        /// Verbindet das Panel mit Dateisystem, Einstellungen, den gemeinsamen Spalten (<paramref name="columns"/> für Ordner-Tabs,
+        /// <paramref name="listColumns"/> für Listen-Tabs) und dem Symbolspeicher (einmal, vor dem ersten <see cref="Show"/>).
         /// </summary>
-        public void Init(IFileSystem fs, AppSettings settings, FileColumns columns, IconCache? icons)
+        public void Init(IFileSystem fs, AppSettings settings, FileColumns columns, FileColumns listColumns, IconCache? icons)
         {
+            _folderColumns = columns;
+            _listColumns = listColumns;
             List.Columns = columns;
             Header.Columns = columns;
             List.Icons = icons;
@@ -197,14 +208,29 @@ namespace Aitri.Views
             SetActive(isActive);
             TabBar.Show(side, isActive);
             PathLine.SetPath(tab.Path, tab.View.ShowHidden);
-            PathLine.SetNavState(tab.History.CanBack, tab.History.CanForward, FsPath.Parent(tab.Path) != null);
+            // in einer Liste führen ◀ und ↑ in ihren Ordner zurück, ▶ gibt es dort nicht
+            PathLine.SetNavState(tab.IsList || tab.History.CanBack, !tab.IsList && tab.History.CanForward,
+                tab.IsList || FsPath.Parent(tab.Path) != null);
+            // Listen-Tabs haben eigene Spalten („Ordner“, „Fundstelle“ – diese nur, wenn die Liste Fundstellen hat)
+            if (_folderColumns != null && _listColumns != null)
+            {
+                FileColumns columns = tab.IsList ? _listColumns : _folderColumns;
+                List.Columns = columns;
+                Header.Columns = columns;
+            }
+            bool hits = tab.List?.HasHits == true;
+            List.ShowHits = hits;
+            Header.ShowHits = hits;
             List.Folder = tab.Path;
             if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;
-            else if (sameTab && _shownPath != tab.Path) List.ResetScroll();   // anderer Ordner im selben Tab: von oben
+            else if (sameTab && (_shownPath != tab.Path || !ReferenceEquals(_shownList, tab.List))) List.ResetScroll();   // anderer Ordner bzw. andere Liste: von oben
             else List.Refresh();
             _shownPath = tab.Path;
+            _shownList = tab.List;
             Header.SetSort(tab.View.Sort, tab.View.Descending);
             Status.Update(tab);
+            SearchHead.Show(tab);
+            SearchFoot.Show(tab);
             UpdateFilterLine();
             UpdateEmptyHint();
         }

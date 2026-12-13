@@ -10,6 +10,7 @@ namespace Aitri
         public static string? ForList(DirectoryView view, bool loading, string? mkdirKey, string? hiddenKey)
         {
             if (loading || view.ShownCount > 0) return null;
+            if (view.AllCount == 0 && view.IsList) return L.T("Die Liste ist leer.");   // Suchergebnis, flache Ansicht: kein Ordner zum Anlegen
             if (view.AllCount == 0)
                 return !string.IsNullOrEmpty(mkdirKey) ? L.F("Dieser Ordner ist leer – {0} legt einen Ordner an.", mkdirKey) : L.T("Dieser Ordner ist leer.");
             if (view.UnfilteredCount == 0)

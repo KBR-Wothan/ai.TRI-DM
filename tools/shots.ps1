@@ -3,8 +3,9 @@
 # Rueckfrage vor dem Senden, Rueckgaengig-Verlauf, Rechtsklickmenues, Info, Loeschdialog mit Namen; dazu aus Zwischenstand 3.1:
 # Pfadleiste mit Zurueck/Vor/Hoch und Tabs mit x, Filterzeile, Markierung in Akzentfarbe und in Rot, Kopierdialog, endgueltig loeschen
 # (Gefahr-Knopf), Einstellungen mit der Gruppe "Anpassen", leere Favoriten, leerer Ordner, Fenster in Mindestbreite; aus Stand 3:
-# Belegeingang-Fenster, Job-Fenster (oben, Benennung, KI), Vorautorisierung, Meldung am Infobereich; aus Stand 4.1: Zusammenfassen,
-# Ordner aufraeumen (Startdialog, Vorschau), Fehler erklaeren.
+# Belegeingang-Fenster, Job-Fenster (oben, Benennung, KI), Vorautorisierung, Meldung am Infobereich; aus Stand 4: Suchdialog, Suchergebnis
+# mit Kopf- und Lueckenzeile, Lueckenliste, flache Ansicht, Vergleichsoptionen, Vergleichsansicht, Vorschau des Angleichens, Gruppe "Suche";
+# aus Stand 4.1: Zusammenfassen, Ordner aufraeumen (Startdialog, Vorschau), Fehler erklaeren.
 #   tools\shots.ps1                 Bilder nach %TEMP%\aitri-shots
 #   tools\shots.ps1 -Out <Ordner>   Bilder in diesen Ordner
 # Spiegelt wie tools\test.ps1 in einen lokalen Ordner (AITRI_BUILD_DIR, sonst %LOCALAPPDATA%\Temp\aitri-build) und fuehrt dort nur die
@@ -15,7 +16,9 @@ $ErrorActionPreference = 'Stop'
 # Namen der Ansichten wie in tests\ai.TRI.Tests\ShotTests.cs; je Ansicht <Name>-<light|dark>-<de|en>.png
 $views = 'main', 'viewer-text', 'viewer-hex', 'viewer-image', 'rename', 'rename-content', 'senders', 'ki-settings', 'ki-usage', 'ki-consent', 'undo-history', 'menu-row', 'menu-empty', 'menu-tab', 'info', 'delete-names',
     'pathbar-tabs', 'filter-line', 'mark-accent', 'mark-red', 'copy-dialog', 'delete-danger', 'settings-hub', 'favorites-empty', 'empty-folder', 'narrow-window',
-    'ki-summary', 'ki-organize-start', 'ki-organize-preview', 'ki-explain', 'inbox', 'job', 'job-naming', 'job-ki', 'preauth', 'notification'
+    'inbox', 'job', 'job-naming', 'job-ki', 'preauth', 'notification',
+    'search-dialog', 'search-result', 'search-gaps', 'flat-view', 'compare-options', 'compare', 'sync-preview', 'settings-search',
+    'ki-summary', 'ki-organize-start', 'ki-organize-preview', 'ki-explain'
 function Get-Shots([string]$dir) {
     foreach ($v in $views) {
         foreach ($theme in 'light', 'dark') { foreach ($lang in 'de', 'en') { Get-Item (Join-Path $dir "$v-$theme-$lang.png") -ErrorAction SilentlyContinue } }
@@ -37,6 +40,8 @@ foreach ($f in 'Directory.Build.props', 'README.md') {
     Copy-Item (Join-Path $root $f) $dst -Force
 }
 
+# die Lueckenliste zeigt "Text erkennen" nur mit Tesseract (wie tools\test.ps1: aus der Kopie)
+$env:AITRI_TESSERACT_DIR = Join-Path $dst 'tools\tesseract'
 $env:AITRI_SHOTS = $Out
 try {
     dotnet test (Join-Path $dst 'tests\ai.TRI.Tests\ai.TRI.Tests.csproj') -c Debug -nologo --filter 'FullyQualifiedName~Aitri.Tests.ShotTests'

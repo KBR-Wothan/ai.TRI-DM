@@ -33,7 +33,11 @@ namespace Aitri
         /// <summary>Setzt den Fokus in die Befehlszeile und fügt, falls angegeben, Text an der Einfügemarke ein.</summary>
         Task FocusCommandLineAsync(string? insert);
 
-        Task ShowSettingsAsync();
+        /// <summary>
+        /// Einstellungsfenster; mit <paramref name="group"/> (z. B. <see cref="SearchCommands.SettingsGroup"/>) steht es an dieser Gruppe, der
+        /// Fokus auf ihrer ersten Option (F19).
+        /// </summary>
+        Task ShowSettingsAsync(string? group = null);
         Task ShowKeyMapAsync();
         Task ShowQueueAsync();
         Task ShowColumnsAsync();
@@ -72,11 +76,13 @@ namespace Aitri
         Task<string?> AskNameAsync(string title, string initial, Func<string, string?> validate);
 
         /// <summary>
-        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2). Übernommen wird mit
+        /// Beginnt das Umbenennen des Eintrags unter dem Cursor direkt in der Liste (F2); <paramref name="path"/> ist sein voller Pfad
+        /// (<see cref="CommandSelection.CurrentPath"/>, in einem Listen-Tab im Ordner des Eintrags). Übernommen wird mit
         /// <see cref="FileOps.Rename(IFileSystem, string, string, UndoJournal?, Action{string}?)"/> und dem Rückgängig-Journal der Dienste
-        /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen.
+        /// – nicht auf dem UI-Thread, sie greift auf das Dateisystem zu –, danach Ansicht aktualisieren und den Cursor auf den neuen Namen setzen
+        /// (ein Listen-Tab bekommt die Änderung über <see cref="AppServices.Changes"/>).
         /// </summary>
-        Task BeginInlineRenameAsync();
+        Task BeginInlineRenameAsync(string path);
 
         /// <summary>
         /// Rückfrage vor dem Rückgängigmachen: Titel der Aktion, Anzahl der Schritte, Zeit und Herkunft. Fand die Vorprüfung
@@ -105,9 +111,42 @@ namespace Aitri
         /// <summary>
         /// Eingebauter Betrachter (F3, Umschalt+F3) in einem eigenen Fenster für <c>panelFiles[index]</c>; N/P blättern darin durch die
         /// Dateien des Panels (<paramref name="panelFiles"/>: vollständige Pfade in Panelreihenfolge, ohne Ordner). Fertig, sobald das
-        /// Fenster offen ist – gelesen wird danach im Hintergrund.
+        /// Fenster offen ist – gelesen wird danach im Hintergrund. <paramref name="options"/> (aus einem Suchergebnis): Suchbegriff in der Suchzeile,
+        /// erstes Vorkommen markiert, PDF/.docx als gelesener Text (<see cref="ViewerKind.Document"/>).
         /// </summary>
-        Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index);
+        Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null);
+
+        /// <summary>
+        /// Suchdialog (Alt+F7, Konzept 5.3) mit dem Vorschlag (aktueller Ordner samt Unterordnern, „Index verwenden“ an); liefert die bestätigte
+        /// Suche, null = abgebrochen. Bietet er für den aktuellen Ordner „Index anlegen“ an und wird das gewählt, legt die Oberfläche den Suchort
+        /// an (im Hintergrund) und die gelieferte Suche läuft sofort ohne Index.
+        /// </summary>
+        Task<SearchQuery?> AskSearchAsync(SearchQuery proposal);
+
+        /// <summary>Die Dateien, die die Suche <paramref name="s"/> nicht durchsucht hat, je Grund (Lückenzeile, <c>search.gaps</c>).</summary>
+        Task ShowGapsAsync(SearchSource s);
+
+        /// <summary>
+        /// Optionen des Ordnervergleichs (Umschalt+F2, Konzept 5.5) mit den gemerkten <paramref name="s"/> als Vorschlag: Unterordner,
+        /// Verschobene erkennen, Inhalt vergleichen, „1 Stunde Versatz ignorieren“, Ausschlüsse. Bestätigt, merkt die Oberfläche die Wahl in
+        /// <see cref="AppSettings.Compare"/> (ersetzt, F9) und speichert sie im Hintergrund. Null = abgebrochen.
+        /// </summary>
+        Task<CompareOptions?> AskCompareAsync(CompareSettings s);
+
+        /// <summary>
+        /// Zeigt die Vergleichsansicht über beiden Panels (die Panels bleiben darunter erhalten) und startet den Vergleich von
+        /// <paramref name="left"/> und <paramref name="right"/> im Hintergrund; fertig, sobald die Ansicht offen ist (Esc bricht den Vergleich ab
+        /// bzw. schließt die Ansicht).
+        /// </summary>
+        Task ShowCompareAsync(string left, string right, CompareOptions o);
+
+        /// <summary>
+        /// Vorschau des Angleichens (Konzept 5.6, Strg+Eingabe in der Vergleichsansicht): Zähler (<paramref name="s"/>), die Liste der Aktionen
+        /// (Überschreiben und Löschen hervorgehoben), bei Zielen ohne Papierkorb der Hinweis „{0} Aktionen lassen sich nicht rückgängig machen“
+        /// mit Pflicht-Kästchen „Ich habe verstanden“. Standardknopf „Abbrechen“, wenn gelöscht, überschrieben oder nicht rückgängig gemacht werden
+        /// kann. True = ausführen (bei <see cref="SyncSummary.AnyNotUndoable"/> nur mit dem Kästchen).
+        /// </summary>
+        Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items);
 
         /// <summary>
         /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend(KiFeature, KiData)"/>:
@@ -130,6 +169,21 @@ namespace Aitri
         /// der schon gewählte bzw. der erste). Fertig, sobald das Fenster offen ist.
         /// </summary>
         Task OpenInboxAsync(string? jobName);
+
+        /// <summary>
+        /// Aufgabenfenster (Konzept „Daten aus Belegen“, Stufe B) öffnen – oder, ist es schon offen, nach vorn holen. Fertig, sobald das Fenster
+        /// offen ist.
+        /// </summary>
+        Task OpenTasksAsync();
+
+        /// <summary>Übersichten (Konzept „Daten aus Belegen“, Stufe C) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
+        Task OpenOverviewsAsync();
+
+        /// <summary>Bestandsauswertung (Konzept „Daten aus Belegen“, Stufe D) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
+        Task OpenBestandAsync();
+
+        /// <summary>Kontoumsätze abgleichen (Konzept „Daten aus Belegen“, Stufe F) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
+        Task OpenPaymentsAsync();
 
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);

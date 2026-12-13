@@ -1510,86 +1510,942 @@
 1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
 1903	The identifier (“Id”) is missing or invalid.
 1904	The work folder contains a link instead of a file – not read: {0}
-1905	Summarise
-1906	Tidy up folder
-1907	Explain error
-1908	Summarise (AI)
-1910	summary overview content short what is it about ai
-1912	Tidy up folder (AI)
-1913	tidy up organise sort structure subfolders ai
-1914	Tidy up folder needs at least two files.
-1916	Explain last error (AI)
-1917	error explain why problem cause solution ai
-1918	No job with errors in the queue.
-1919	Error message and path (without user folder)
-1920	The file contains no readable text (e.g. a scan) – summarizing needs text.
-1921	Reading the folder …
-1922	The folder is empty.
-1923	Documents cannot be read here.
-1924	Reading the file …
-1925	Overview: {0}
-1926	Summary: {0}
-1927	Shortened: only some of the entries were sent.
-1928	Shortened: only the beginning was sent.
-1929	Sent: {0}
-1930	Copied to the clipboard.
-1931	At most 300 files at once – please select some of them.
-1932	The AI assigned this file more than once.
-1933	Several files have the same destination.
-1934	A file or folder already exists at the destination.
-1935	Renaming is not allowed.
-1936	The extension must not change.
-1937	There is a file there.
-1938	There is a link there.
-1939	The destination folder contains an empty level.
-1940	The name contains invisible control or format characters.
-1941	The destination folder is too long (at most {0} characters).
-1942	The destination folder must be inside the folder.
-1943	At most {0} levels below the folder.
-1944	Tidy up folder ({0})
-1945	Changed since the proposal
-1946	The name contains a character that looks like a slash.
-1947	AI explanation: {0}
-1948	The AI named {0} unknown files – not taken over.
-1949	In the folder (renamed only)
-1950	{0} (new)
-1951	Stay as they are
-1952	{0} files in {1} folders ({2} new) · {3} renamed · {4} stay
-1953	_Run ({0})
-1954	First change or deselect the rows marked in red.
-1955	Checking the folder …
-1956	No row selected.
-1957	stays
-1958	deselected
-1959	will be moved and renamed
-1960	will be moved
-1961	The folder could not be read again – it will be checked when running.
-1962	Organize {0} files in “{1}”
-1963	Please describe how the files should be organized.
-1964	The folder could not be read: {0}
-1965	The AI did not suggest any change.
-1966	Tidying up the folder – {0} undoes everything.
-1967	Tidying up the folder – “Undo” undoes everything.
-1968	Tidy up folder – preview
-1969	Target _folder:
-1970	New _name:
-1971	↑/↓: row · Space: deselect or select · Ctrl+A: select all without conflict · F2: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
-1972	Organize by?
-1973	By _kind (invoices, contracts, photos …)
-1974	By _year
-1975	By kind and y_ear
-1976	_Describe freely:
-1977	How the files should be organized
-1978	e.g. by customer, then by year
-1979	Files may be _renamed
-1980	Sent: names, size and date of the files and the names of the subfolders – no contents.
-1981	_Get suggestion
-1982	_Explain (AI)
-1983	Cause: {0}
-1984	Solution: {0}
-1985	The explanation failed: {0}
-1986	Error explained: {0}
-1987	Another AI function is running right now.
-1988	Explain (AI)
-1989	Explanation
-1990	↑/↓: row · Space: deselect or select · ⌘A: select all without conflict · ⌘R: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
+1905	Check document data
+1906	Document data unusable: {0}
+1907	Field “{0}” does not fit the document type – not taken over.
+1908	Field “{0}” appears twice – only the first value was taken over.
+1909	Field “{0}”: value “{1}” unusable – not taken over.
+1910	Invoice does not add up: net {0} + VAT {1} ≠ gross {2}.
+1911	Due date is before the document date.
+1912	Service period ends before it begins.
+1913	New meter reading is dated before the old one.
+1914	New meter reading is lower than the old one (meter replaced?).
+1915	Consumption {0} does not match the difference of the meter readings ({1}).
+1916	Addressee is a company ({0}) – check the client.
+1917	Client {0}
+1918	Document data: {0}
+1919	Check: {0}
+1920	The document data ({0}) come from a newer version of ai.TRI and are not changed.
+1921	Document data ({0}): {1}
+1922	Invoice
+1923	Property invoice
+1924	Fee notice
+1925	Utility bill
+1926	Contract, policy, premium
+1927	Tax assessment
+1928	Vehicle document
+1929	Loan, bank statement
+1930	Medical bill
+1931	Order, reminder, complaint
+1932	Other
+1933	Document date
+1934	Service from
+1935	Service until
+1936	Invoice number
+1937	Customer number
+1938	Contract number
+1939	File reference
+1940	Cost centre
+1941	Category
+1942	Net
+1943	VAT
+1944	Gross
+1945	Currency
+1946	due on
+1947	Payment method
+1948	Paid status
+1949	Building
+1950	Unit
+1951	chargeable to tenants
+1952	Cost type (BetrKV)
+1953	Labour share
+1954	Fee type
+1955	Instalments
+1956	Objection until
+1957	Meter number
+1958	Contract account
+1959	Old meter reading
+1960	Old reading date
+1961	New meter reading
+1962	New reading date
+1963	Consumption
+1964	Unit price
+1965	Standing charge
+1966	Additional payment (−: credit)
+1967	new instalment
+1968	Term until
+1969	Notice period
+1970	next cancellation date
+1971	Premium
+1972	Payment interval
+1973	Premium increase
+1974	Note on the selected task
+1975	Title of a new task
+1976	Due on (DD.MM.YYYY)
+1977	Mark _done
+1978	_Waiting
+1979	Re_open
+1980	_View document (F3)
+1981	Add _note
+1982	New _task
+1983	Set _due date
+1984	Export _iCal …
+1985	Tasks and deadlines
+1986	Task filter
+1987	Client
+1988	Task list
+1989	Due date
+1990	_Show
+1991	_Client
+1992	Rules derive deadlines from the document data – without guarantee. Uncertain deadlines are marked; check deadlines in the document. F3: view document · F5: reload · Esc: close
+1993	Tasks are not available here (no writable settings location).
+1994	The tasks could not be read: {0}
+1995	All clients
+1996	1 open task
+1997	{0} open tasks
+1998	No tasks yet. Tasks are created when documents with document data are filed (payments, deadlines, cancellations) or here by hand.
+1999	No task in this view.
+2000	Enter the note first.
+2001	Note saved.
+2002	Enter the title of the task first.
+2003	The date cannot be read (DD.MM.YYYY).
+2004	Task “{0}” created.
+2005	Due date of “{0}” changed.
+2006	No open task with a date to export.
+2007	Calendar (iCal)
+2008	*.ics
+2009	text/calendar
+2010	Export tasks as calendar
+2011	ics
+2012	1 event exported: {0}
+2013	{0} events exported: {1}
+2014	The calendar could not be written: {0}
+2015	Open tasks
+2016	deadlines dates reminder pay invoice cancellation objection appeal calendar ical tickets
+2017	tasks.open
+2018	Tasks
+2019	1 task overdue
+2020	{0} tasks overdue
+2021	1 task due soon
+2022	{0} tasks due soon
+2023	The task needs a title.
+2024	Created by hand.
+2025	State: {0}
+2026	Due on {0} (by hand).
+2027	No due date (by hand).
+2028	Derived from the document.
+2029	Updated after changed document data.
+2030	Done: the rule no longer applies after changed document data.
+2031	Done by a follow-up document that shows the invoice as paid.
+2032	Reminder or follow-up letter for the same invoice received.
+2033	open
+2034	(uncertain)
+2035	Client: {0}
+2036	Document: {0}
+2037	Open
+2038	Due and overdue
+2039	Overdue
+2040	Done
+2041	All
+2042	no date
+2043	(waiting)
+2044	Due: {0}
+2045	Reminder from {0}
+2046	Origin: rule “{0}”
+2047	Origin: by hand
+2048	Uncertain: check the deadline or field before relying on it.
+2049	Basis: {0}
+2050	Document: no longer in the document data.
+2051	History:
+2052	(No. {0})
+2053	Amount
+2054	{0}: transfer {1}
+2055	check payment term
+2056	Payment rule: bank transfer without a recognized payment term.
+2057	Payment rule: payment term {0} according to the document{1}.
+2058	{0}: pay instalment {1}
+2059	Instalment rule: instalment plan according to the notice{0}.
+2060	Appeal
+2061	Objection
+2062	{0}: check notice – {1} until {2}
+2063	Legal remedy rule: deadline according to the notice{0}. Without guarantee.
+2064	Legal remedy rule: calculated – notice dated {0}, assumed delivered on {1} (+4 days), deadline 1 month, moved off weekends; public holidays not considered. Without guarantee – check the deadline in the notice.
+2065	Cancellation rule: date {0} minus notice period “{1}”{2}. Without guarantee.
+2066	Cancellation rule: date {0}; notice period not readable – cancel in good time. Without guarantee.
+2067	{0}: check cancellation (date {1})
+2068	{0}: premium increase – check special cancellation
+2069	Special cancellation rule: letter dated {0} + 1 month (usual period after receipt). Without guarantee – check the deadline in the letter.
+2070	{0}: note contract end {1}
+2071	Contract end rule: term until {0} according to the document{1}.
+2072	{0}: submit invoice to the insurer
+2073	Submission rule: health invoice.
+2074	Page {0}
+2075	Export _CSV …
+2076	Import _meter list …
+2077	Import _fixed cost list …
+2078	Overviews
+2079	paid
+2080	unknown
+2081	Overview
+2082	Payment state
+2083	Overview table
+2084	_Overview
+2085	Payment _state
+2086	Calculated from the stored document data – without guarantee. Double-click or F3: view document · F5: recalculate · Esc: close
+2087	Overviews are not available here (no writable settings location).
+2088	The document data could not be read: {0}
+2089	Exported: {0}
+2090	The file could not be written: {0}
+2091	{0} meters and {1} readings imported.
+2092	{0} fixed costs imported.
+2093	The list could not be imported: {0}
+2094	Skipped: {0}
+2095	CSV for Excel
+2096	*.csv
+2097	text/csv
+2098	Export overview
+2099	Table (Excel or CSV)
+2100	*.xlsx
+2101	Import list
+2102	invoices fixed costs meters consumption reading costs analysis year excel csv export
+2103	overview.open
+2104	Open overviews
+2105	No header row with “meter number” found (in the first ten rows).
+2106	Row {0}: no meter number.
+2107	Row {0}: reading without a readable date or value.
+2108	No meters found.
+2109	No header row with “who” or “payee” found (in the first ten rows).
+2110	Row {0}: no payee.
+2111	Row {0}: total row.
+2112	Row {0}: amount “{1}” not readable – imported without amount.
+2113	No fixed costs found.
+2114	Invoices
+2115	Invoices per year by sender
+2116	Invoices per year by cost center
+2117	Invoices per year by object
+2118	Invoices per year by category
+2119	Fixed costs
+2120	Meters
+2121	Readings
+2122	Consumption per year
+2123	Unit price per year
+2124	Type
+2125	State
+2126	Due
+2127	1 document without amount is not counted.
+2128	{0} documents without amount are not counted.
+2129	{0} documents without amount or date or in a currency other than EUR are not counted.
+2130	Who
+2131	What for
+2132	Interval
+2133	Last amount
+2134	Source
+2135	List + documents
+2136	Documents
+2137	List
+2138	No fixed cost list imported yet – showing what the documents mark as recurring.
+2139	monthly
+2140	quarterly
+2141	half-yearly
+2142	yearly
+2143	since previous
+2144	Document
+2145	{0} readings are lower than the previous one (meter replaced or reading error?) – marked.
+2146	No readings yet – they come from utility bills and from the imported meter list.
+2147	Medium
+2148	Kind
+2149	Supplier
+2150	Last reading
+2151	No meter list imported yet – showing the meters from utility bills.
+2152	Change from previous year
+2153	EUR/{0}
+2154	Marked: consumption differs by more than 30 % from the previous year – check the bill.
+2155	No utility bill with meter number and consumption yet.
+2156	(sender unknown)
+2157	(none)
+2158	Real estate
+2159	Energy
+2160	Health
+2161	Private
+2162	Recurring
+2163	Repair/maintenance
+2164	Renovation/projects
+2165	Only .xlsx and .csv can be imported – please save older .xls files as .xlsx in Excel.
+2166	The workbook has no readable worksheet.
+2167	none
+2168	_Scan archive
+2169	Give _consent …
+2170	_Start analysis
+2171	_Stop
+2172	_Take over
+2173	Take over all _safe
+2174	View (F_3)
+2175	Duplicates as _CSV …
+2176	Analyse existing documents
+2177	Review list (proposals)
+2178	Safe proposals only
+2179	Without text
+2180	Errors
+2181	Taken over
+2182	Rejected
+2183	Duplicates
+2184	Job
+2185	Show
+2186	Documents per run
+2187	Budget per run in USD
+2188	Documents of the archive
+2189	_Job
+2190	Documents per _run
+2191	B_udget (USD)
+2192	Sho_w
+2193	Nothing is stored without review: only “Take over” writes to the document data. Files are never changed. F3: view · F5: reload · Esc: close
+2194	There is no document inbox job yet – the archive root and the AI route come from a job.
+2195	The analysis of existing documents is not available here (no writable settings location).
+2196	The analysis is missing the AI or the document reader.
+2197	Nothing scanned yet – use “Scan archive” first.
+2198	Consent for sending the archive texts is in place.
+2199	Consent for sending the archive texts is missing (separate from the document inbox).
+2200	yes
+2201	check
+2202	Take over all _safe ({0})
+2203	{0} documents in the archive · {1} open · {2} in the review list ({3} safe) · {4} taken over · {5} without text · {6} errors · {7} duplicate groups
+2204	Same content also at: {0}
+2205	Sender: {0}
+2206	Cost of the request: {0} USD
+2207	without text
+2208	already recorded
+2209	proposal
+2210	taken over
+2211	rejected
+2212	The job has no archive root.
+2213	Scan finished: {0} new, {1} already known, {2} already in the document data, {3} duplicate groups.
+2214	Scan stopped – nothing taken over.
+2215	For each document of the archive (not only of the inbox) the text of the first pages, the file name and the sender list are sent – no folder paths. Page images only if the job has “Send page images”. This consent applies only to the analysis of existing documents of this job.
+2216	Consent saved.
+2217	The budget is not a positive number.
+2218	Run finished: {0} proposals, {1} errors, {2} without text, cost approx. {3} USD, still open: {4}.
+2219	Ended: {0}
+2220	Budget
+2221	Cost approx. {0} USD
+2222	Taken over: {0}
+2223	The proposal is no longer there.
+2224	{0} safe proposals taken over.
+2225	existing archive old documents analyse ai afterwards duplicates review list meter readings cost
+2226	bestand.open
+2227	Archive root not found: {0}
+2228	Checksums
+2229	Reading text
+2230	approx. {0} USD
+2231	Cost unknown (model without price)
+2232	{0} documents to send, approx. {1} input tokens and {2} output with {3}: {4}.
+2233	(no model)
+2234	{0} without text are skipped.
+2235	Monthly limit {0} USD, spent {1} USD – approx. {2} documents fit.
+2236	No monthly limit, spent {0} USD.
+2237	Budget of the run ({0} USD) reached
+2238	Analysing
+2239	File not found – scan again.
+2240	No text layer (scan) – nothing sent.
+2241	Duplicates in the archive
+2242	Checksum
+2243	Count
+2244	Paths
+2245	Tax type
+2246	Tax year
+2247	Tax number
+2248	Tax assessed
+2249	Prepayment
+2250	Licence plate
+2251	Vehicle cost type
+2252	Mileage
+2253	Inspection due
+2254	Lease end
+2255	Reference date
+2256	Instalment
+2257	Interest
+2258	Repayment
+2259	Outstanding balance
+2260	Patient
+2261	Reimbursed by
+2262	Submitted
+2263	Reimbursed
+2264	Order number
+2265	Reminder level
+2266	for invoice
+2267	Reminder fee
+2268	Open items
+2269	Ancillary costs (BetrKV) per year
+2270	Contracts and insurance
+2271	Tax assessments
+2272	Labour costs § 35a per year
+2273	Vehicle costs per year
+2274	Loans
+2275	Reminders
+2276	Reminder without invoice
+2278	{0} chargeable documents without amount or date are not counted.
+2279	Year = end of the service period, otherwise document date. Basis for the statement, not a statement.
+2280	Cost type
+2281	Notice date
+2282	No contracts, policies or premium invoices in the document data yet.
+2283	Per year: premium according to the latest document of the year. ⚠ = premium increased or increase announced.
+2284	Assessment of
+2285	assessed
+2286	Additional payment (−: refund)
+2287	Objection until
+2288	No tax assessments in the document data yet.
+2289	Income tax
+2290	Property tax
+2291	Vehicle tax
+2292	Trade tax
+2293	VAT
+2294	other
+2295	Year = document date; § 35a counts the year of payment. No guarantee.
+2296	{0} km on {1}
+2297	Inspection until {0}
+2298	Lease end {0}
+2299	Vehicle
+2300	Private insurance
+2301	Statutory insurance
+2302	Allowance
+2303	none
+2304	Fuel
+2305	Workshop
+2306	Insurance
+2307	Tax
+2308	Leasing
+2309	Inspection
+2310	Total {0}
+2311	No loan or account statements with outstanding balance in the document data yet.
+2312	⚠ = outstanding balance higher than on the previous statement.
+2313	reimbursed
+2314	Own share
+2315	submitted
+2316	{0}: invoices {1}, own share (where reimbursed) {2}
+2317	No health invoices in the document data yet.
+2318	{0}: vehicle inspection{1} until {2}
+2319	Rule inspection: due according to the document{0}.
+2320	{0}: note lease end{1} on {2}
+2321	Rule lease end: according to the document{0}.
+2322	{0}: settle reminder{1}
+2323	Rule reminder: reminder level {0} according to the document{1}.
+2324	_Import transactions …
+2325	Re_match
+2326	Re_ject
+2327	View document (F_3)
+2328	As _CSV …
+2329	Match bank transactions
+2330	Bank transactions
+2331	CSV export from online banking (e.g. Commerzbank: transactions → export CSV). No bank access, no booking: ai.TRI only reads. F3: view document · F5: reload · Esc: close
+2332	Payment matching is not possible here (no writable settings location).
+2333	No transactions yet – choose "Import transactions …" and the CSV file from online banking.
+2334	{0} transactions · {1} matched · {2} proposals to check · {3} debits without document
+2335	Transaction of {0}: {1} {2} – {3}
+2336	Creditor ID {0} · Mandate {1}
+2337	Match: {0} – {1}
+2338	{0} could not be imported: {1}
+2339	Rematched: {0} payments matched with certainty, {1} proposals to check
+2340	Transactions (CSV or Excel)
+2341	Import transactions
+2342	bank statement transactions bank csv payment paid matching commerzbank sparkasse direct debit transfer open items
+2343	payments.open
+2344	The file has no header row with booking date and amount – is it a transaction export from online banking?
+2345	{0} new transactions, {1} already known, {2} rows unreadable · {3} payments matched with certainty, {4} proposals to check
+2346	automatic
+2347	confirmed manually
+2348	Reopened: the match of the bank transaction was rejected.
+2349	Payment of {0} for {1} to {2}
+2350	Done by bank transaction: {0}.
+2351	Creditor ID
+2352	Mandate reference
+2353	No guarantee: paid is what the document, the payment method, a completed payment task or a matched bank transaction shows.
+2354	Amount equal
+2355	Amount differs ({0} instead of {1})
+2356	Number {0} in the payment reference
+2357	Creditor ID equal
+2358	Name matches
+2359	Check proposals
+2360	Matched payments
+2361	Debits without document
+2362	Invoices without payment
+2363	All transactions
+2364	Counterparty
+2365	Payment reference
+2366	Document amount
+2367	Certainty
+2368	Reason
+2369	Proposals are not saved: only "Confirm" matches and completes the payment task. No guarantee.
+2370	Confirmed manually or automatically (amount equal and number or creditor ID matches, unique). No guarantee.
+2371	Proposals
+2372	Invoices for which neither the document nor a payment task nor a bank transaction shows a payment. No guarantee.
+2373	Account
+2374	Match
+2375	Debits for which no document was found – is a document missing in the archive, or is it a payment without an invoice?
+2376	Sum of transactions: {0}
+2377	certain
+2378	likely
+2379	uncertain
+2380	Match
+2381	Page {0}: 
+2382	Time tolerance: {0} s (fixed) – smaller time differences count as equal.
+2383	Compare folders
+2384	from {0} and its subfolders
+2385	from {0} folders
+2386	The list comes from several locations – please enter a full target folder.
+2387	Files not searched
+2388	All files were searched.
+2389	Result incomplete: {0}
+2390	Everything knew it differently – searched directly ({0})
+2391	{0} files are in no search location and are left out.
+2392	Part of name
+2393	Regular expression
+2394	any time
+2395	today
+2396	last 7 days
+2397	last 30 days
+2398	this year
+2399	all
+2400	Documents (PDF/Word)
+2401	own extensions
+2402	marked folders ({0})
+2403	marked folders (none marked)
+2404	current folder and subfolders
+2405	all search locations
+2406	Size cannot be read: {0}
+2407	Date cannot be read: {0}
+2408	Please enter at least one extension (e.g. txt; md).
+2409	Applies now – the search locations are being reconciled in the background.
+2410	only in the index – not in the settings any more
+2411	being determined …
+2412	Size: being calculated …
+2413	Size: {0}
+2414	Size: unknown
+2415	Folders in “{0}” that are not searched.
+2416	Determining state …
+2417	not in the index yet
+2418	not reachable
+2419	complete
+2420	{0} of {1}
+2421	Please enter a full path, with drive or server.
+2422	“{0}” is already a search location.
+2423	This folder is excluded in the search location “{0}” – the exclusion stays in place, no separate index is created here.
+2424	“{0}” is now a search location – the first build runs in the background.
+2425	Remove search location “{0}”? The index of this search location will be deleted. This deletes its entries and the recognized texts only it uses; the files themselves stay untouched.
+2426	“{0}” is no longer a search location; its index is being deleted.
+2427	Delete the index of “{0}”? This deletes its entries and the recognized texts only it uses; it is rebuilt afterwards.
+2428	Delete the index of “{0}”? It is no longer in the settings; this deletes its entries and the recognized texts only it uses.
+2429	Delete
+2430	The index of “{0}” is being deleted and rebuilt.
+2431	The index of “{0}” is being deleted.
+2432	Delete the whole index? It is in {0}. This deletes all entries and all recognized texts; the files themselves stay untouched.
+2433	Rebuild now? No: the search locations are only read again by folders and names, reading document texts stays paused until you resume it (“Pause or resume index”). If you want no index at all, remove the search locations.
+2434	Rebuild
+2435	No
+2436	The index is being deleted and rebuilt.
+2437	The index is being deleted; reading document texts is paused.
+2438	An exclusion must be a folder inside “{0}”.
+2439	“{0}” is already excluded.
+2440	Exclusions of “{0}” apply now – reconciling runs in the background, entries in the exclusion are removed from the index.
+2441	Exclusions of “{0}” apply now – reconciling runs in the background.
+2442	The recent searches have been cleared.
+2443	Copy → {0} · Copy ← {1} · Move {2} · Delete {3} · Overwrite {4} · {5}
+2444	{0} hidden rows stay unchanged.
+2445	{0} actions cannot be undone (no recycle bin).
+2446	Deleted permanently: {0}.
+2447	Overwritten permanently: {0}.
+2448	Newly created, stays even after “Undo”: {0}.
+2449	Ctrl+Z afterwards reverts {0} of the {1} actions – what happened on sides with a recycle bin, and the renaming; the sync cannot be reverted as a whole.
+2450	Ctrl+Z afterwards reverts none of it.
+2451	The search self-test needs a folder: dir=<empty folder>
+2452	The index of the test could not be opened.
+2453	The search for {0} found {1} hits instead of {2}.
+2454	The compare found {0} equal files instead of {1} and {2} differences.
+2455	A list is not a target – open a folder there first.
+2456	This window has no search index.
+2457	The index for “{0}” is being built in the background.
+2458	The index could not be created: {0}
+2459	Choose folder
+2460	The index could not be adjusted: {0}
+2461	The index has been deleted and is being rebuilt.
+2462	The index has been deleted; reading document texts is paused.
+2463	The index of “{0}” has been deleted.
+2464	The index could not be deleted: {0}
+2465	Your document archives ({0}) are not searchable yet. Add them as search locations?
+2466	Add
+2467	The index for {0} is being built in the background.
+2468	The recent searches could not be saved: {0}
+2469	— Page {0} —
+2470	Reading document text …
+2471	Document text
+2472	1 page
+2473	{0} pages
+2474	1 / 2 / 3 / 4: text / hex / image / document text · W: wrap · {0}: find · {1}: find next · N / P: next / previous file · + / − / 0: zoom · Esc: close
+2475	only differences (hide {0} equal)
+2476	↑ ↓ PgUp PgDn Home End: select · → ← Enter: expand/collapse folder · Tab: switch side · {0}: view · {1}: copy · {2}: save as CSV · {3} … {4}: filter · Esc: cancel or close
+2477	Space: change action · {0}: template ({1}) · {2}: sync … · {3}: undo
+2478	Right like left
+2479	Complete both
+2480	Sync is not available here.
+2481	The sync is still running.
+2482	Sync is only possible after a comparison that ran to completion.
+2483	There is no other action for this row.
+2484	Template “Right like left”: the right side becomes like the left – what exists only on the right is deleted there (to the recycle bin).
+2485	Template “Complete both”: only copies, nothing is deleted.
+2486	Nothing to sync – all visible rows are set to “do nothing”.
+2487	Sync cancelled – nothing changed.
+2488	Sync cancelled: {0} skipped
+2489	Sync failed: {0}
+2490	Sync finished.
+2491	Sync finished: {0} skipped (reason in the “Note” column)
+2492	There is no entry on this side.
+2493	Comparison copied: {0} rows
+2494	Save comparison as CSV
+2495	“{0}” already exists. Replace?
+2496	Comparison saved: {0}
+2497	Saving failed: {0}
+2498	Cancelled – list incomplete
+2499	Click to resume building the index.
+2500	Click to pause building the index.
+2501	Index: {0}
+2502	Index: {0} of {1}
+2503	Index paused
+2504	The other panel shows a list – open a folder there first.
+2505	The flat view has no target folder – use “Go to entry's folder” to go to the entry's folder.
+2506	Search results have no target folder – use “Go to entry's folder” to go to the entry's folder.
+2507	The flat view has no target folder – press {0} to go to the entry's folder.
+2508	Search results have no target folder – press {0} to go to the entry's folder.
+2509	Compare
+2510	compare differences sync synchronize diff
+2511	Comparing only works with two folders.
+2512	Search
+2513	A list has no Forward – Back returns to its folder.
+2514	Go to entry's folder
+2515	folder open location containing enclosing reveal
+2516	Every entry here is already in its folder – “Go to entry's folder” is available in search results and the flat view.
+2517	Sort by creation date
+2518	created added
+2519	Sort by folder
+2520	folder path location
+2521	Sorting by folder is only available in search results and the flat view.
+2522	Update index now
+2523	index search index update refresh reread
+2524	Pause or resume index
+2525	index search index pause resume continue
+2526	The index is being updated.
+2527	Source and target are the same folder: {0}
+2528	Source and target are the same folder: {0} and {1} more
+2529	1 entry was already in its target folder and was left out.
+2530	{0} entries were already in their target folders and were left out.
+2531	The list is incomplete – not all entries were read. Continue with the shown entries only?
+2532	Manage search locations
+2533	search locations search index places folders exclusions manage add remove delete size everything
+2534	search find content full text text files
+2535	There is no search in this window.
+2536	search gaps not searched reasons scan encrypted missing incomplete
+2537	The list of files not searched exists only in a search result.
+2538	Recognize text (scans in the search result)
+2539	search text recognize ocr text recognition scan gaps index tesseract
+2540	Recognize again (scans without recognized text)
+2541	search text again retry recognize ocr text recognition scan blank no result repeat
+2542	Recognizing text is only available in a search result.
+2543	The search result has no scans where no text was recognized.
+2544	The search result has no scans without a text layer.
+2545	There is no text recognition in this window.
+2546	The search index is being opened.
+2547	The scans are in no search location – create an index first.
+2548	Recognize text: {0} files queued, {1} are in no search location and are left out.
+2549	Recognize text: {0} files queued.
+2550	Flat view
+2551	flat all files subfolders recursive
+2552	The flat view applies to folders.
+2553	equal
+2554	left newer
+2555	right newer
+2556	different
+2557	left only
+2558	right only
+2559	moved/renamed
+2560	folder renamed/moved
+2561	type differs
+2562	Please enter a file name.
+2563	Please enter the full path.
+2564	The name contains invalid characters.
+2565	Left
+2566	Right
+2567	Size left
+2568	Modified left
+2569	Size right
+2570	Modified right
+2571	Note
+2572	Comparison {0} ↔ {1} ({2})
+2573	subfolders
+2574	without subfolders
+2575	detect moved
+2576	content
+2577	1 hour offset ignored
+2578	without {0}
+2579	comparing … ({0} entries read)
+2580	looking for moved files …
+2581	{0} equal · {1} differences
+2582	{0} unreadable
+2583	cancelled – comparison incomplete
+2584	failed: {0} – comparison incomplete
+2585	Comparison incomplete – unreadable items were not compared
+2586	no differences
+2587	Duplicate of {0}
+2588	Left side not readable: {0}
+2589	Right side not readable: {0}
+2590	Left side not reachable (no answer for {0} s) – comparison incomplete
+2591	Right side not reachable (no answer for {0} s) – comparison incomplete
+2592	Left side: no answer while reading for {0} s
+2593	Right side: no answer while reading for {0} s
+2594	The right side was not read completely – the file may be elsewhere there
+2595	The left side was not read completely – the file may be elsewhere there
+2596	Link or junction – contents not compared
+2597	Contents not read
+2598	Several entries that differ only in upper/lower case – not compared
+2599	Sync ({0})
+2600	Changed since the comparison
+2601	Target is now occupied – nothing overwritten
+2602	Target folder is missing (deleted since the comparison)
+2603	Target folder could not be created
+2604	Folder not empty – not deleted
+2605	Did not go to the recycle bin
+2606	No recycle bin – permanent overwrite not confirmed
+2607	No recycle bin – permanent deletion not confirmed
+2608	Parent folder skipped
+2609	Old version is in the recycle bin, the new one was not stored – Ctrl+Z brings the old one back
+2610	Not copied
+2611	→ overwrite
+2612	→ copy
+2613	← overwrite
+2614	← copy
+2615	✕ delete left
+2616	✕ delete right
+2617	⇄ match right
+2618	⇄ match left
+2619	Overwrite right: {0}
+2620	Copy to right: {0}
+2621	Overwrite left: {0}
+2622	Copy to left: {0}
+2623	Delete left: {0}
+2624	Delete right: {0}
+2625	Rename/move right: {0} → {1}
+2626	Rename/move left: {0} → {1}
+2627	permanent (no recycle bin)
+2628	Each source needs exactly one subfolder at the destination.
+2629	The subfolder “{0}” is not allowed as a destination (only folder names below the destination folder).
+2630	The subfolder “{0}” is not valid: {1}
+2631	The list is empty.
+2632	Flat: {0}
+2633	Not readable: {0} – list incomplete
+2634	{0} folders not readable – list incomplete
+2635	Recognize text ({0} files)
+2636	The file changed during text recognition – not saved.
+2637	The tools for text recognition cannot be checked: {0}
+2638	The tools for text recognition are still being checked.
+2639	No search locations set up – add a search location first
+2640	The index became unavailable during the search – continued without the index, result may be incomplete
+2641	The index for {0} is still being built – result may be incomplete
+2642	{0} is not reachable – hits from the index of the last reconcile, result possibly incomplete
+2643	The regular expression for the name takes too long – search cancelled
+2644	no reader process
+2645	Document text cannot be read ({0}) – documents not searched without the index
+2646	The index is maintained by another ai.TRI window.
+2647	Scan without text layer
+2648	Scan, text recognized – none found
+2649	encrypted/protected
+2650	too large
+2651	format not supported
+2652	Location not reachable
+2653	index not yet complete
+2654	1 file not searched
+2655	{0} files not searched
+2656	Everything knew {0} differently – searched there directly
+2657	1 hit
+2658	{0} hits
+2659	with index
+2660	without index
+2661	searching …
+2662	incomplete
+2663	names via Everything – its exclusions apply
+2664	Name: {0}
+2665	Search: {0}
+2666	Reading it needs too much memory (over {0}).
+2667	Reading it takes too long (over {0} s).
+2668	The document is password-protected.
+2669	The search index cannot be created in {0}: the drive does not allow the required write mode (WAL) (reported: {1}).
+2670	Document text cannot be read right now: {0}
+2671	The search location {0} is not in the settings.
+2672	The search index cannot be read right now – searching without the index.
+2673	The search index was damaged and is being rebuilt. The old file is at {0}.
+2674	The search index in {0} could not be created again.
+2675	The damaged search index is now at {0}, but a new one could not be created: {1}
+2676	The damaged search index {0} could not be moved aside, and these files could not be renamed back: {1}
+2677	The damaged search index {0} could not be renamed: {1}
+2678	The search index is not available: {0}
+2679	The search index cannot be created in {0}: {1}
+2680	The search index cannot be read right now – searching without the index: {0}
+2681	_Folder
+2682	Ma_tch
+2683	Include _subfolders
+2684	Detect _moved and renamed files
+2685	Same content (checksum) at a different path counts as moved, not as “missing”
+2686	Compare _content (slower)
+2687	Same size and date are additionally confirmed by checksum
+2688	Ignore _1 hour offset
+2689	For FAT/exFAT drives after a daylight saving time change
+2690	_Exclusions:
+2691	Exclusions
+2692	Name patterns separated by ;, e.g. Thumbs.db; ~$*
+2693	Com_pare
+2694	Keep _folder structure
+2695	Each file arrives with its folder relative to the list's starting folder; missing folders are created.
+2696	_Recognize text
+2697	Recognize _again
+2698	Tab: next heading · Space: expand and collapse · Esc: close
+2699	Containing _text:
+2700	Containing text
+2701	All words must occur; “…” for an exact phrase, - in front excludes, or between two terms: one is enough
+2702	_as
+2703	Kind of name
+2704	_Size from:
+2705	Size from
+2706	e.g. 500 KB or 2 MB
+2707	t_o:
+2708	Size to
+2709	Modified _from:
+2710	Modified from
+2711	_until:
+2712	Modified until
+2713	_Period:
+2714	Period
+2715	T_ype:
+2716	_Extensions:
+2717	e.g. txt; md – only with type “own extensions”
+2718	Attributes:
+2719	_Read-only
+2720	_Hidden
+2721	Syste_m
+2722	Archi_ve
+2723	_Where:
+2724	Where
+2725	Use in_dex
+2726	Off: read all files afresh (slower)
+2727	Create an _index for this folder
+2728	Adds the folder as a search location and builds the index in the background; this search runs right away without the index.
+2729	There is no index for this folder – searching without the index.
+2730	Sear_ch
+2731	Enter: search · ↓ in the text field: recent searches · Esc: cancel
+2732	Search _locations
+2733	Search locations
+2734	No search location yet – without one, searching runs without an index.
+2735	Folder (path) – empty: choose folder
+2736	New search location (path)
+2737	_Add search location …
+2738	_Remove search location
+2739	_Delete index of this location
+2740	Excl_usions
+2741	Folder inside the search location (path) – empty: choose folder
+2742	New exclusion (path)
+2743	Add e_xclusion …
+2744	Remo_ve exclusion
+2745	Skip _hidden and system folders
+2746	Use Everything for _name search
+2747	If Everything is running, it answers plain name searches without an index instantly. Everything's own exclusions apply – what Everything does not cover is missing from the result. Off: the folders are searched directly (slower).
+2748	Index location
+2749	The settings folder is on a network or removable drive – so the index is in the local application data folder.
+2750	Delete the _whole index
+2751	Clear recent _searches
+2752	Changes apply immediately and are saved right away. Del: remove list entry · Esc: close
+2753	Manage search locations and inde_x …
+2754	Search locations and their exclusions, Everything for name search, index location and size, delete index, clear recent searches
+2755	Sync – preview
+2756	Actions
+2757	_I understand
+2758	_Sync
+2759	only differences
+2760	Action
+2761	Shows the files not searched by reason (also from the command palette: “Files not searched”)
+2762	The explanation failed: {0}
+2763	_Explain (AI)
+2764	Cause: {0}
+2765	Solution: {0}
+2766	↑/↓: row · Space: deselect or select · ⌘A: select all without conflict · ⌘R: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
+2767	AI explanation: {0}
+2768	The AI named {0} unknown files – not taken over.
+2769	In the folder (renamed only)
+2770	{0} (new)
+2771	Stay as they are
+2772	{0} files in {1} folders ({2} new) · {3} renamed · {4} stay
+2773	_Run ({0})
+2774	First change or deselect the rows marked in red.
+2775	Checking the folder …
+2776	No row selected.
+2777	stays
+2778	deselected
+2779	will be moved and renamed
+2780	will be moved
+2781	The folder could not be read again – it will be checked when running.
+2782	Organize {0} files in “{1}”
+2783	Please describe how the files should be organized.
+2784	Summarise
+2785	Tidy up folder
+2786	Explain error
+2787	No job with errors in the queue.
+2788	Error explained: {0}
+2789	Sent: {0}
+2790	Another AI function is running right now.
+2791	Tidy up folder needs at least two files.
+2792	At most 300 files at once – please select some of them.
+2793	Reading the folder …
+2794	The folder could not be read: {0}
+2795	The AI did not suggest any change.
+2796	Tidying up the folder – {0} undoes everything.
+2797	Tidying up the folder – “Undo” undoes everything.
+2798	The folder is empty.
+2799	Documents cannot be read here.
+2800	Reading the file …
+2801	Overview: {0}
+2802	Summary: {0}
+2803	Shortened: only some of the entries were sent.
+2804	Shortened: only the beginning was sent.
+2805	Copied to the clipboard.
+2806	Explain (AI)
+2807	Summarise (AI)
+2809	summary overview content short what is it about ai
+2811	Tidy up folder (AI)
+2812	tidy up organise sort structure subfolders ai
+2814	Explain last error (AI)
+2815	error explain why problem cause solution ai
+2816	The AI assigned this file more than once.
+2817	Several files have the same destination.
+2818	A file or folder already exists at the destination.
+2819	Renaming is not allowed.
+2820	The extension must not change.
+2821	There is a file there.
+2822	There is a link there.
+2823	The destination folder contains an empty level.
+2824	The name contains invisible control or format characters.
+2825	The name contains a character that looks like a slash.
+2826	The destination folder is too long (at most {0} characters).
+2827	The destination folder must be inside the folder.
+2828	At most {0} levels below the folder.
+2829	Error message and path (without user folder)
+2830	The file contains no readable text (e.g. a scan) – summarizing needs text.
+2831	Tidy up folder ({0})
+2832	Changed since the proposal
+2833	Explanation
+2834	Tidy up folder – preview
+2835	Target _folder:
+2836	New _name:
+2837	↑/↓: row · Space: deselect or select · Ctrl+A: select all without conflict · F2: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel
+2838	Organize by?
+2839	By _kind (invoices, contracts, photos …)
+2840	By _year
+2841	By kind and y_ear
+2842	_Describe freely:
+2843	How the files should be organized
+2844	e.g. by customer, then by year
+2845	Files may be _renamed
+2846	Sent: names, size and date of the files and the names of the subfolders – no contents.
+2847	_Get suggestion

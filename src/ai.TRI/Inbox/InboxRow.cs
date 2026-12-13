@@ -161,6 +161,7 @@ namespace Aitri.Inbox
             if ((m & Marks.Signed) != 0) t.Add(L.T("digital signiert"));
             if ((m & Marks.EInvoice) != 0) t.Add(L.T("E-Rechnung"));
             if ((m & Marks.BlankPages) != 0) t.Add(L.T("leere Seiten"));
+            if ((m & Marks.DataCheck) != 0) t.Add(L.T("Belegdaten prüfen"));
             return t;
         }
     }

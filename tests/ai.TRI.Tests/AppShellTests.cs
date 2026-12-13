@@ -35,6 +35,17 @@ namespace Aitri.Tests
             Assert.False(w.FindControl<Control>("AreaBar")!.IsVisible);
         }
 
+        /// <summary>M7 (Task 8): beim Beenden der Laufzeit wird die Plattform beendet (Thread der Everything-Anbindung).</summary>
+        [AvaloniaFact]
+        public void Runtime_Dispose_DisposesPlatform()
+        {
+            using var env = new TestEnv();
+            var platform = new FakePlatform();
+            AppRuntime rt = env.Start(platform);
+            rt.Dispose();
+            Assert.Equal(1, platform.DisposeCount);
+        }
+
         [AvaloniaFact]
         public void Theme_Dark_AppliesDarkBackground()
         {

@@ -23,7 +23,7 @@ namespace Aitri.Views
     /// aktuelle Datei und Fortschritt mit Anhalten/Fortsetzen und Abbrechen; nach dem Ende ✔ bzw. ⚠ mit der Liste der Probleme und
     /// „Ausblenden“ (mit eingerichteter KI-Funktion „Fehler erklären“ und Problemen auch „Erklären (KI)“, <see cref="ExplainRequested"/>). Ein Auftrag mit offener Rückfrage zeigt „wartet auf Antwort“ (ohne Blinken); „Antworten“ holt seinen Dialog nach vorn.
     /// Esc in der Liste klappt sie ein. <see cref="JobQueue.Changed"/> kommt von Hintergrundthreads: gezeigt wird höchstens zehnmal je
-    /// Sekunde, auf dem UI-Thread.
+    /// Sekunde, auf dem UI-Thread. Rechts daneben der Stand des Suchindex (<see cref="InitIndex"/>), auch ohne Aufträge.
     /// </summary>
     public partial class QueueBar : UserControl
     {
@@ -88,6 +88,76 @@ namespace Aitri.Views
             if (_queue != null) _queue.Changed -= OnJobChanged;
         }
 
+        // ---- Suchindex ----
+
+        IIndexControl? _index;
+        int _indexPosted;   // 1 = eine Anzeige des Index ist eingeplant (jeder Thread)
+
+        // für Tests
+        internal string IndexText => IndexButton.IsVisible ? IndexBlock.Text ?? "" : "";
+
+        /// <summary>
+        /// Zeigt den Stand des Suchindex neben den Aufträgen („Index: 1.240 von 8.300“, Konzept 5.2) – auch ohne Aufträge; ein Klick hält das
+        /// Lesen an bzw. setzt es fort (wie <c>index.pause</c>). <see cref="IIndexControl.Changed"/> kommt aus dem Hintergrund (UI-Thread).
+        /// </summary>
+        public void InitIndex(IIndexControl control)
+        {
+            ArgumentNullException.ThrowIfNull(control);
+            _index = control;
+            control.Changed += OnIndexChanged;
+            IndexButton.Click += OnIndexClick;
+            ShowIndex();
+        }
+
+        public void DetachIndex()
+        {
+            if (_index != null) _index.Changed -= OnIndexChanged;
+            IndexButton.Click -= OnIndexClick;
+            _index = null;
+        }
+
+        void OnIndexClick(object? sender, RoutedEventArgs e)
+        {
+            if (_index is not { } index) return;
+            if (index.Progress.Paused) index.Resume();
+            else index.Pause();
+            ShowIndex();
+        }
+
+        /// <summary>Hintergrund: höchstens eine Anzeige einplanen.</summary>
+        void OnIndexChanged()
+        {
+            if (Interlocked.Exchange(ref _indexPosted, 1) == 1) return;
+            _uiDispatcher.Post(() =>
+            {
+                Volatile.Write(ref _indexPosted, 0);
+                ShowIndex();
+            }, DispatcherPriority.Background);
+        }
+
+        void ShowIndex()
+        {
+            IndexProgress p = _index?.Progress ?? IndexProgress.Idle;
+            string? text = IndexStatus(p, FileColumns.Culture);
+            IndexBlock.Text = text ?? "";
+            IndexButton.IsVisible = text != null;
+            ToolTip.SetTip(IndexButton, p.Problem != null ? p.Problem
+                : p.Paused ? L.T("Klicken setzt den Aufbau des Index fort.") : L.T("Klicken hält den Aufbau des Index an."));
+            UpdateVisible();
+        }
+
+        /// <summary>Text des Index in der Statuszeile; null = nichts zu zeigen (nichts zu lesen).</summary>
+        internal static string? IndexStatus(IndexProgress p, CultureInfo culture)
+        {
+            if (p.Problem != null) return L.F("Index: {0}", p.Problem);
+            if (p.Total > 0 && (p.Running || p.Paused))
+            {
+                string text = L.F("Index: {0} von {1}", p.Done.ToString("N0", culture), p.Total.ToString("N0", culture));
+                return p.Paused ? text + " · " + L.T("angehalten") : text;
+            }
+            return p.Paused ? L.T("Index angehalten") : null;
+        }
+
         /// <summary>
         /// Sprache umgeschaltet: Zeilen (samt Knöpfen) und Zusammenfassung neu aufbauen. Titel und Meldungen der Aufträge bleiben in der
         /// Sprache, in der sie entstanden sind.
@@ -98,6 +168,7 @@ namespace Aitri.Views
             Rows.Children.Clear();
             _rows.Clear();
             Refresh();
+            ShowIndex();
             if (hadFocus && _expanded) FocusFirst();
         }
 
@@ -176,6 +247,14 @@ namespace Aitri.Views
             }
         }
 
+        /// <summary>Sichtbar, solange es Aufträge gibt oder der Index etwas zu zeigen hat; der Balken der Aufträge nur mit Aufträgen.</summary>
+        void UpdateVisible()
+        {
+            bool jobs = _queue?.Jobs.Count > 0;
+            Header.IsVisible = jobs;
+            IsVisible = jobs || IndexButton.IsVisible;
+        }
+
         /// <summary>Zeigt den Stand aller Aufträge (UI-Thread).</summary>
         void Refresh()
         {
@@ -201,7 +280,7 @@ namespace Aitri.Views
                 row.Update(culture);
             }
             ShowSummary(jobs, culture);
-            IsVisible = jobs.Count > 0;
+            UpdateVisible();
             if (jobs.Count == 0) Collapse();
             // der fokussierte Knopf ist verschwunden (ausgeblendet): nächsten nehmen, sonst zurück in die Liste
             if (hadFocus && !IsKeyboardFocusWithin && (!_expanded || !FocusFirst()))

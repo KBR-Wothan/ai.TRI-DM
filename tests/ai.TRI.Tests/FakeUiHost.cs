@@ -23,7 +23,7 @@ namespace Aitri.Tests
         public Task FocusPathEditAsync() => Done(nameof(FocusPathEditAsync));
         public Task ShowRecentFoldersAsync() => Done(nameof(ShowRecentFoldersAsync));
         public Task FocusCommandLineAsync(string? insert) => Done(nameof(FocusCommandLineAsync));
-        public Task ShowSettingsAsync() => Done(nameof(ShowSettingsAsync));
+        public Task ShowSettingsAsync(string? group = null) => Done(nameof(ShowSettingsAsync));
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
@@ -35,13 +35,22 @@ namespace Aitri.Tests
         public Task<bool> ConfirmUndoAsync(UndoAction a, UndoCheck check) { Calls.Add(nameof(ConfirmUndoAsync)); return Task.FromResult(false); }
         public Task<UndoAction?> PickUndoAsync(IReadOnlyList<(UndoAction Action, bool Undone)> recent) => None<UndoAction>(nameof(PickUndoAsync));
         public Task<IReadOnlyList<RenameRow>?> AskMultiRenameAsync(IReadOnlyList<RenameItem> items) => None<IReadOnlyList<RenameRow>>(nameof(AskMultiRenameAsync));
-        public Task BeginInlineRenameAsync() => Done(nameof(BeginInlineRenameAsync));
-        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index) => Done(nameof(OpenViewerAsync));
+        public Task BeginInlineRenameAsync(string path) => Done(nameof(BeginInlineRenameAsync));
+        public Task OpenViewerAsync(IReadOnlyList<string> panelFiles, int index, ViewerOptions? options = null) => Done(nameof(OpenViewerAsync));
+        public Task<SearchQuery?> AskSearchAsync(SearchQuery proposal) => None<SearchQuery>(nameof(AskSearchAsync));
+        public Task<CompareOptions?> AskCompareAsync(CompareSettings s) => None<CompareOptions>(nameof(AskCompareAsync));
+        public Task ShowCompareAsync(string left, string right, CompareOptions o) => Done(nameof(ShowCompareAsync));
+        public Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items) { Calls.Add(nameof(ConfirmSyncAsync)); return Task.FromResult(false); }
+        public Task ShowGapsAsync(SearchSource s) => Done(nameof(ShowGapsAsync));
         public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault) { Calls.Add(nameof(ConfirmAsync)); return Task.FromResult(false); }
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
         { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }
         public Task<InboxJob?> EditJobAsync(InboxJob? job) => None<InboxJob>(nameof(EditJobAsync));
         public Task OpenInboxAsync(string? jobName) => Done(nameof(OpenInboxAsync));
+        public Task OpenTasksAsync() => Done(nameof(OpenTasksAsync));
+        public Task OpenOverviewsAsync() => Done(nameof(OpenOverviewsAsync));
+        public Task OpenBestandAsync() => Done(nameof(OpenBestandAsync));
+        public Task OpenPaymentsAsync() => Done(nameof(OpenPaymentsAsync));
         public Task<string?> PickJobAsync(IReadOnlyList<string> jobNames) => None<string>(nameof(PickJobAsync));
         public Task<bool> AuthorizeSendAsync(InboxJob job) { Calls.Add(nameof(AuthorizeSendAsync)); return Task.FromResult(false); }
         public Task<T> RunCancelableAsync<T>(string busyText, Func<System.Threading.CancellationToken, Task<T>> work)

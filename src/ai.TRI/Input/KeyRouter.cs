@@ -11,7 +11,8 @@ namespace Aitri
     /// dann die Tastenbelegung (<see cref="KeyMap.Lookup"/> → <see cref="CommandRunner"/>). Ist der Befehl nicht verfügbar, meldet dieser den
     /// Grund bei F-Tasten, Kombinationen mit Strg/Alt/Cmd und Aufrufen der Oberfläche (<see cref="Execute"/>); einfache Tasten (Leertaste,
     /// Rücktaste, Enter …) bleiben still (Ruling R4). Der <see cref="CommandContext"/> wird je Tastendruck frisch erzeugt. Läuft auf dem
-    /// UI-Thread. Die Tasten der Befehlszeile reicht diese selbst weiter (<see cref="Views.CommandLine"/>, <see cref="TextFieldKeys"/>).
+    /// UI-Thread. Die Tasten der Befehlszeile reicht diese selbst weiter (<see cref="Views.CommandLine"/>, <see cref="TextFieldKeys"/>). Ist die
+    /// Vergleichsansicht offen (<see cref="ViewKeys"/>), bekommt sie nach Dialogen und Textfeldern jede Taste, und Befehle ruhen.
     /// <para>
     /// Jede Taste wirkt genau einmal: Leertaste und Ziffernblock + - * kommen als Tastendruck und danach noch als Text. Hat ein
     /// Tastendruck, der Text erzeugt, etwas bewirkt (auch eine belegte Taste, deren Befehl gerade nicht verfügbar ist), wird der Text
@@ -39,6 +40,13 @@ namespace Aitri
         /// <summary>True, solange ein Dialog oder ein Textfeld die Tastatur hat; dann reicht der Router nichts weiter.</summary>
         public Func<bool>? IsBypassed { get; set; }
 
+        /// <summary>
+        /// Solange eine Ansicht über den Panels offen ist (Vergleichsansicht), bekommt sie jede Taste (true = erledigt); Befehle der Tastenbelegung,
+        /// Lostippen und Aufrufe der Oberfläche (<see cref="Execute(string)"/>) ruhen so lange – sie wirkten auf die verdeckten Panels. Hat ein
+        /// Dialog oder ein Textfeld die Tastatur (<see cref="IsBypassed"/>), gehen die Tasten wie sonst an ihn.
+        /// </summary>
+        public Func<KeyEventArgs, bool>? ViewKeys { get; set; }
+
         /// <summary>Nach einer Wirkung: Lostippen hat die Ansicht geändert, oder ein Befehl ist fertig (auch ein nicht verfügbarer).</summary>
         public event Action? Acted;
 
@@ -48,6 +56,7 @@ namespace Aitri
             _swallowText = false;
             _textMods = AvaloniaKeys.ToMods(e.KeyModifiers);
             if (Bypassed) return false;
+            if (ViewKeys is { } view) return view(e);
             if (AvaloniaKeys.ToChord(e) is not { } chord) return false;
 
             bool text = MayProduceText(e, chord);
@@ -84,7 +93,7 @@ namespace Aitri
                 _swallowText = false;
                 return true;
             }
-            if (Bypassed) return false;
+            if (Bypassed || ViewKeys != null) return false;
             if (TypeAhead.Handle(_runner.NewContext().Ws.Active.Active.View, new KeyChord(mods, ""), text) == TypeAheadResult.None) return false;
             Acted?.Invoke();
             return true;
@@ -95,6 +104,12 @@ namespace Aitri
         /// verfügbar, erscheint der Grund als Meldung.
         /// </summary>
         public void Execute(string id) => Run(id, _runner.NewContext(), reportReason: true);
+
+        /// <summary>
+        /// Führt einen Befehl aus, den die offene Vergleichsansicht selbst auslöst (nur Strg+Z / Cmd+Z → <c>undo.last</c> nach dem Angleichen):
+        /// anders als <see cref="Execute(string)"/> auch, solange die Ansicht offen ist. Fertig, wenn der Befehl fertig ist.
+        /// </summary>
+        public Task ExecuteFromView(string id) => RunAsync(id, _runner.NewContext(), reportReason: true);
 
         /// <summary>Wie <see cref="Execute(string)"/> mit einem eigenen Kontext (Rechtsklickmenü: <see cref="CommandContext.CurrentOnly"/>).</summary>
         public void Execute(string id, CommandContext c) => Run(id, c, reportReason: true);
@@ -127,7 +142,15 @@ namespace Aitri
                 or Key.OemPipe or Key.OemComma or Key.OemPeriod or Key.OemPlus or Key.OemMinus or Key.OemOpenBrackets or Key.OemCloseBrackets;
         }
 
-        void Run(string id, CommandContext c, bool reportReason) => _ = RunAsync(id, c, reportReason);
+        void Run(string id, CommandContext c, bool reportReason)
+        {
+            if (ViewKeys != null)
+            {
+                Trace.TraceInformation(@"KeyRouter: " + id + @" ruht, solange die Vergleichsansicht offen ist");
+                return;
+            }
+            _ = RunAsync(id, c, reportReason);
+        }
 
         async Task RunAsync(string id, CommandContext c, bool reportReason)
         {

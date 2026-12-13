@@ -13,6 +13,9 @@
       <TextBox x:Name="Target" AutomationProperties.Name="{l:Tr 'Zielordner'}" />
       <d:PickList x:Name="Suggestions" MaxHeight="200" IsVisible="False" />
       <TextBlock x:Name="TargetError" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <!-- nur aus einem Listen-Tab (Suchergebnis, flache Ansicht); aus: alles direkt in den Zielordner -->
+      <CheckBox x:Name="KeepStructure" IsVisible="False" Content="{l:Tr 'Ordnerstruktur _beibehalten'}"
+                ToolTip.Tip="{l:Tr 'Jede Datei kommt mit ihrem Ordner relativ zum Ausgangsordner der Liste an; fehlende Ordner werden angelegt.'}" />
       <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" Margin="0,4,0,0" RowSpacing="2">
         <CheckBox x:Name="Verify" Content="{l:Tr '_Prüfsumme'}"
                   ToolTip.Tip="{l:Tr 'Nach dem Kopieren Quelle und Kopie vergleichen (langsamer)'}" />

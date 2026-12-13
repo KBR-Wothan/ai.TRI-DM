@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Aitri"
+             x:Class="Aitri.Views.SearchBars"
+             IsVisible="False">
+  <UserControl.Styles>
+    <Style Selector="Button.bar">
+      <Setter Property="Padding" Value="10,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button#GapButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Suchergebnis (Konzept 5.3): Kopfzeile über der Liste („{Begriff} · {Ort} · {mit|ohne Index} · {Dauer} · {n} Treffer“, im Lauf „sucht …“
+       und „Abbrechen“) bzw. Lückenzeile unter der Liste („{0} Dateien nicht durchsucht“, Klick öffnet die Lückenliste) – je nach IsGapLine -->
+  <Panel>
+    <Border x:Name="HeadBar" Padding="8,2,2,2" IsVisible="False" Background="{DynamicResource AitriFilterBackground}">
+      <DockPanel>
+        <Button x:Name="CancelButton" Classes="bar" DockPanel.Dock="Right" Focusable="False" IsTabStop="False" IsVisible="False"
+                Content="{l:Tr 'Abbrechen'}" ToolTip.Tip="Esc" />
+        <TextBlock x:Name="HeadLine" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AitriForeground}" />
+      </DockPanel>
+    </Border>
+    <Border x:Name="GapBar" Padding="8,3" IsVisible="False" Background="{DynamicResource AitriNoticeBackground}">
+      <Button x:Name="GapButton" Focusable="False" IsTabStop="False"
+              ToolTip.Tip="{l:Tr 'Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)'}">
+        <TextBlock x:Name="GapLine" TextTrimming="CharacterEllipsis" TextDecorations="Underline" Foreground="{DynamicResource AitriForeground}" />
+      </Button>
+    </Border>
+  </Panel>
+</UserControl>

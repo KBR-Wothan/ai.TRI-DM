@@ -11,6 +11,11 @@ namespace Aitri
         public AppSettings Settings = new();
         /// <summary>Warteschlange der Dateiaufträge; null, solange die Oberfläche keine angelegt hat (z. B. in Befehlstests).</summary>
         public JobQueue? Queue;
+        /// <summary>
+        /// Pfadänderungen durch ai.TRI selbst (fertige Aufträge, Umbenennen in der Liste) für die Listen-Tabs, die keine Ordnerüberwachung
+        /// haben; die Oberfläche verbindet sie mit der Warteschlange und dem Arbeitsbereich.
+        /// </summary>
+        public OwnChanges Changes = new();
         /// <summary>Rückgängig-Journal (undo.jsonl im Einstellungsordner); null = nichts aufzeichnen (Einstellungen nur lesen, Befehlstests).</summary>
         public UndoJournal? Undo;
         /// <summary>
@@ -33,11 +38,36 @@ namespace Aitri
         /// </summary>
         public IPdfTools? Pdf;
         /// <summary>
+        /// Ob die Werkzeuge der Texterkennung bereitliegen, aus dem Speicher (im Hintergrund ermittelt, F15); null = ohne (Befehlstests, Infobereich).
+        /// </summary>
+        public PdfToolsStatus? PdfStatus;
+        /// <summary>
         /// Kanal zum Infobereich-Prozess dieses Einstellungsorts (<see cref="JobChannelClient.PipeName"/>): „Jetzt abarbeiten“ übergibt den Lauf
         /// dorthin, wenn einer läuft; null = Läufe nur hier (<see cref="Host"/>).
         /// </summary>
         public string? JobPipe;
         /// <summary>Ist die KI-Funktion eingerichtet? Aus dem Zwischenspeicher der Oberfläche (KiUi.IsAvailable, ohne Dateizugriff); null = keine KI.</summary>
         public Func<KiFeature, bool>? KiAvailable;
+        /// <summary>
+        /// Der Suchindex dieses Fensters (Konzept 5.2): Schreiber oder Leser, Fortschritt, Bedienung; null = ohne Index (Infobereich, Selbsttest,
+        /// Befehlstests).
+        /// </summary>
+        public IIndexControl? IndexControl;
+        /// <summary>
+        /// Der Index zum Lesen, wie er gerade ist (er kann wechseln: Übernahme, Beschädigung, Löschen – F1): je Lauf einmal holen; null = ohne
+        /// Index suchen.
+        /// </summary>
+        public ISearchIndex? Index => IndexControl?.Index;
+        /// <summary>
+        /// Die Leseprozesse für Dokumenttext, höchstens zwei für Indexer und Suche ohne Index zusammen (<see cref="ReaderPool"/>); null = ohne.
+        /// </summary>
+        public ReaderPool? Readers;
+        /// <summary>
+        /// Der Suchlauf (Konzept 5.3) mit Index, Leseprozessen und Everything dieses Fensters; null = keine Suche (z. B. in Befehlstests ohne
+        /// Suche).
+        /// </summary>
+        public SearchEngine? Search;
+        /// <summary>Die zuletzt benutzten Suchen (searches.json); null = keine merken.</summary>
+        public RecentSearches? Searches;
     }
 }
