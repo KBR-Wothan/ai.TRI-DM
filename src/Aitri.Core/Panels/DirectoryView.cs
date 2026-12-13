@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace Aitri
 {
@@ -253,8 +254,135 @@ namespace Aitri
         /// <summary>Listenmodus: ganze Liste neu sortieren (gezählt für Tests: Nachführen, das nur entfernt, sortiert nicht).</summary>
         void SortList()
         {
-            _all.Sort(CompareList);
             ListSorts++;
+            if (_all.Count < 2) return;
+            FileItem[] items = _all.ToArray();
+            if (!Ranked(items))
+            {
+                _all.Sort(CompareList);   // Zeilen ohne Listenschlüssel (nie in Listen-Tabs): der Vergleich je Paar
+                return;
+            }
+            // Konzept 5.8 (100.000 Einträge < 200 ms): sortiert wird eine Reihe kleiner Werte (Rang statt Text, Zeit, Größe) – ohne bei
+            // jedem der Millionen Vergleiche Zeile, Eintrag und Texte im Speicher aufzusuchen; dieselbe Reihenfolge wie CompareList
+            Dictionary<string, int>? extRank = Sort == SortKey.Ext ? ExtRanks(items) : null;
+            var rows = new SortRow[items.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                FileItem it = items[i];
+                it.TryRanks(_rankEpoch, out int name, out int folder);
+                bool dir = it.Entry.IsDir;
+                long primary = Sort switch
+                {
+                    SortKey.Name => name,
+                    SortKey.Ext => extRank![it.Ext],
+                    SortKey.Modified => it.Entry.ModifiedUtc.Ticks,
+                    SortKey.Created => it.Entry.CreatedUtc.Ticks,
+                    SortKey.Size => dir ? 0 : it.Entry.Size,
+                    _ => folder,
+                };
+                rows[i] = new SortRow(primary, name, folder, dir, i);
+            }
+            Array.Sort(rows, new SortRowComparer(Sort, Descending, items));
+            _all.Clear();
+            foreach (SortRow r in rows) _all.Add(items[r.Index]);
+        }
+
+        /// <summary>
+        /// Listenmodus: berechnet die Ränge für das Sortieren jetzt (am Ende des Ladens, <see cref="PanelTab"/>), damit das erste Sortieren sie
+        /// nicht erst berechnen muss. Ohne Wirkung, wenn sie gelten oder es keine Liste ist.
+        /// </summary>
+        internal void PrepareSort()
+        {
+            if (_list && _all.Count > 1) Ranked(_all.ToArray());
+        }
+
+        static int _epochs;
+        int _rankEpoch;
+
+        /// <summary>
+        /// Haben alle Zeilen gültige Ränge (<see cref="FileItem.TryRanks"/>)? Sonst – neue Zeilen, geänderte Namen oder Ordner – werden sie für
+        /// alle neu berechnet: Name und Ordner je einmal sortiert (ordinal über die beim Laden berechneten Schlüssel). False: eine Zeile ohne
+        /// Listenschlüssel.
+        /// </summary>
+        bool Ranked(FileItem[] items)
+        {
+            bool all = _rankEpoch != 0;
+            foreach (FileItem it in items)
+            {
+                if (it.NameKey == null) return false;
+                if (all && !it.TryRanks(_rankEpoch, out _, out _)) all = false;
+            }
+            if (all) return true;
+            int epoch = Interlocked.Increment(ref _epochs);
+            int[] names = Ranks(items, i => i.NameKey!);
+            int[] folders = Ranks(items, i => i.FolderKey ?? "");
+            for (int i = 0; i < items.Length; i++) items[i].SetRanks(epoch, names[i], folders[i]);
+            _rankEpoch = epoch;
+            return true;
+        }
+
+        /// <summary>Rang je Zeile nach dem ordinalen Vergleich von <paramref name="key"/>; gleiche Schlüssel haben gleichen Rang.</summary>
+        static int[] Ranks(FileItem[] items, Func<FileItem, string> key)
+        {
+            var keys = new string[items.Length];
+            var order = new int[items.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                keys[i] = key(items[i]);
+                order[i] = i;
+            }
+            Array.Sort(keys, order, StringComparer.Ordinal);
+            var ranks = new int[items.Length];
+            int rank = 0;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (i > 0 && !string.Equals(keys[i], keys[i - 1], StringComparison.Ordinal)) rank++;
+                ranks[order[i]] = rank;
+            }
+            return ranks;
+        }
+
+        /// <summary>Rang je Endung nach dem natürlichen Vergleich (wenige verschiedene).</summary>
+        Dictionary<string, int> ExtRanks(FileItem[] items)
+        {
+            var distinct = new HashSet<string>(StringComparer.Ordinal);
+            foreach (FileItem it in items) distinct.Add(it.Ext);
+            var sorted = distinct.ToList();
+            sorted.Sort(_natural);
+            var result = new Dictionary<string, int>(StringComparer.Ordinal);
+            int rank = 0;
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                if (i > 0 && _natural.Compare(sorted[i], sorted[i - 1]) != 0) rank++;
+                result[sorted[i]] = rank;
+            }
+            return result;
+        }
+
+        readonly record struct SortRow(long Primary, int Name, int Folder, bool Dir, int Index);
+
+        /// <summary>Die Reihenfolge von <see cref="CompareList"/> über <see cref="SortRow"/>; nur bei völligem Gleichstand der volle Pfad.</summary>
+        sealed class SortRowComparer(SortKey sort, bool descending, FileItem[] items) : IComparer<SortRow>
+        {
+            public int Compare(SortRow a, SortRow b)
+            {
+                if (a.Dir != b.Dir) return a.Dir ? -1 : 1;
+                int r;
+                if (sort == SortKey.Folder)
+                {
+                    r = a.Folder.CompareTo(b.Folder);
+                    if (r != 0) return descending ? -r : r;
+                    r = a.Name.CompareTo(b.Name);
+                }
+                else
+                {
+                    r = a.Primary.CompareTo(b.Primary);
+                    if (r != 0) return descending && !(a.Dir && sort == SortKey.Size) ? -r : r;
+                    r = sort == SortKey.Name ? 0 : a.Name.CompareTo(b.Name);
+                    if (r == 0) r = a.Folder.CompareTo(b.Folder);
+                }
+                return r != 0 ? r : Math.Sign(string.CompareOrdinal(items[a.Index].Key, items[b.Index].Key));
+            }
         }
 
         /// <summary>Wie oft die Liste ganz neu sortiert wurde (für Tests).</summary>
@@ -482,27 +610,41 @@ namespace Aitri
         /// <summary>
         /// Listenmodus: wie <see cref="Compare"/>, dazu „Ordner“ (der Text der Spalte, Pfadtrennzeichen vor jedem anderen Zeichen –
         /// <see cref="FileItem.FolderKey"/>, dann Name); bei Gleichstand nach Name und danach nach Ordner (gleiche Namen aus verschiedenen
-        /// Ordnern stehen fest).
+        /// Ordnern stehen fest). Name und Ordner werden über die beim Laden berechneten Schlüssel (<see cref="FileItem.NameKey"/>,
+        /// <see cref="FileItem.FolderKey"/>, <see cref="NaturalComparer.SortKey"/>) ordinal verglichen – dieselbe Reihenfolge wie der natürliche
+        /// Vergleich, aber ohne ihn bei jedem der Millionen Vergleiche neu zu rechnen (Konzept 5.8: 100.000 Einträge &lt; 200 ms).
         /// </summary>
         int CompareList(FileItem a, FileItem b)
         {
-            int r;
+            bool da = a.Entry.IsDir, db = b.Entry.IsDir;
+            if (da != db) return da ? -1 : 1;
+            int r = 0;
             if (Sort == SortKey.Folder)
             {
-                bool da = a.Entry.IsDir, db = b.Entry.IsDir;
-                if (da != db) return da ? -1 : 1;
-                r = _natural.Compare(a.FolderKey ?? "", b.FolderKey ?? "");
+                r = Math.Sign(string.CompareOrdinal(a.FolderKey ?? "", b.FolderKey ?? ""));
                 if (r != 0) return Descending ? -r : r;
-                r = _natural.Compare(a.Entry.Name, b.Entry.Name);
+                r = Math.Sign(string.CompareOrdinal(NameKeyOf(a), NameKeyOf(b)));
             }
             else
             {
-                r = Compare(a, b);
+                switch (Sort)
+                {
+                    case SortKey.Name: r = Math.Sign(string.CompareOrdinal(NameKeyOf(a), NameKeyOf(b))); break;
+                    case SortKey.Ext: r = _natural.Compare(a.Ext, b.Ext); break;
+                    case SortKey.Modified: r = a.Entry.ModifiedUtc.CompareTo(b.Entry.ModifiedUtc); break;
+                    case SortKey.Created: r = a.Entry.CreatedUtc.CompareTo(b.Entry.CreatedUtc); break;
+                    case SortKey.Size: r = da ? 0 : a.Entry.Size.CompareTo(b.Entry.Size); break;
+                }
+                if (r != 0) return Descending && !(da && Sort == SortKey.Size) ? -r : r;
+                if (Sort != SortKey.Name) r = Math.Sign(string.CompareOrdinal(NameKeyOf(a), NameKeyOf(b)));
                 if (r != 0) return r;
-                r = _natural.Compare(a.FolderKey ?? "", b.FolderKey ?? "");
+                r = Math.Sign(string.CompareOrdinal(a.FolderKey ?? "", b.FolderKey ?? ""));
             }
             return r != 0 ? r : string.CompareOrdinal(a.Key, b.Key);
         }
+
+        /// <summary>Der Namensschlüssel einer Listenzeile (beim Laden berechnet); eine Zeile ohne (nie in Listen) bekommt ihn hier.</summary>
+        static string NameKeyOf(FileItem i) => i.NameKey ?? NaturalComparer.SortKey(i.Entry.Name);
 
         bool IsShown(FileItem i)
             => _showHidden || !(i.Entry.IsHidden || i.Entry.IsSystem);

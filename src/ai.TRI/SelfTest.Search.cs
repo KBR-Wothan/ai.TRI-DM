@@ -229,8 +229,14 @@ namespace Aitri
                     throw new InvalidOperationException(L.F("Der Testordner wurde nicht vollständig gelesen: {0} von {1} Einträgen", view.Visible.Count, t.Count));
 
                 TimeSpan sort = TimeSpan.Zero, filter = TimeSpan.Zero;
+                var sortTimes = new List<string>();
                 foreach (SortKey k in new[] { SortKey.Ext, SortKey.Size, SortKey.Modified, SortKey.Name, SortKey.Folder })
-                    sort = Max(sort, Time(() => view.SetSort(k)));
+                {
+                    TimeSpan one = Time(() => view.SetSort(k));
+                    sortTimes.Add(k + @" " + (long)one.TotalMilliseconds + @" ms");
+                    sort = Max(sort, one);
+                }
+                Console.Error.WriteLine(@"info: flatSort " + string.Join(@", ", sortTimes));
                 filter = Max(Time(() => view.SetFilter(FilterText)), Time(() => view.SetFilter("")));
                 times[@"flatSort"] = sort;
                 times[@"flatFilter"] = filter;

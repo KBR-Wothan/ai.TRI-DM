@@ -50,14 +50,45 @@ namespace Aitri
 
         /// <summary>
         /// Sortiertext der Spalte „Ordner“ (Listen-Tabs): <see cref="FolderText"/> mit Pfadtrennzeichen als kleinstem Zeichen – so steht ein
-        /// Ordner mit allem darunter vor gleich beginnenden Geschwistern ("B", "B\C", "BA"). Einmal berechnet; der Vergleich bleibt der natürliche.
+        /// Ordner mit allem darunter vor gleich beginnenden Geschwistern ("B", "B\C", "BA"). Einmal beim Laden berechnet als
+        /// <see cref="NaturalComparer.SortKey"/>: ordinal verglichen ordnet er wie der natürliche Vergleich (Konzept 5.8, Sortieren &lt; 200 ms).
         /// </summary>
         internal string? FolderKey => (this as ListItem)?.Part.FolderKey;
 
+        /// <summary>Sortierschlüssel des Namens (Listen-Tabs, <see cref="NaturalComparer.SortKey"/>), einmal beim Laden berechnet; null in Ordner-Tabs.</summary>
+        internal string? NameKey => (this as ListItem)?.Part.NameKey;
+
+        /// <summary>
+        /// Rang von <see cref="NameKey"/> und <see cref="FolderKey"/> unter allen Zeilen einer Ansicht (gleicher Schlüssel = gleicher Rang), wenn
+        /// er für <paramref name="epoch"/> berechnet ist und sich die Schlüssel seither nicht geändert haben; sonst false (auch in Ordner-Tabs).
+        /// </summary>
+        internal bool TryRanks(int epoch, out int name, out int folder)
+        {
+            if (this is ListItem l && l.RankEpoch == epoch && epoch != 0)
+            {
+                name = l.NameRank;
+                folder = l.FolderRank;
+                return true;
+            }
+            name = folder = 0;
+            return false;
+        }
+
+        /// <summary>Merkt die Ränge für <paramref name="epoch"/> (nur Listenzeilen); jede Änderung der Schlüssel macht sie ungültig.</summary>
+        internal void SetRanks(int epoch, int name, int folder)
+        {
+            if (this is not ListItem l) return;
+            l.RankEpoch = epoch;
+            l.NameRank = name;
+            l.FolderRank = folder;
+        }
+
         internal void SetEntry(FileEntry e)
         {
+            bool renamed = !string.Equals(e.Name, Entry.Name, StringComparison.Ordinal);
             Entry = e;
             Ext = IsParent || e.IsDir ? "" : ExtOf(e.Name);
+            if (renamed && this is ListItem l && l.Part != null) l.Rename(e.Name);
         }
 
         /// <summary>
@@ -80,7 +111,7 @@ namespace Aitri
         }
 
         /// <summary>Die Angaben einer Listenzeile (unveränderlich; Nachführen ersetzt sie).</summary>
-        sealed record ListPart(string Dir, string? RelDir, string FolderText, string FolderKey, string FullPath, Snippet? Hit, string? Note);
+        sealed record ListPart(string Dir, string? RelDir, string FolderText, string FolderKey, string FullPath, Snippet? Hit, string? Note, string NameKey);
 
         /// <summary>Eine Zeile eines Listen-Tabs: der Eintrag samt eigenem Ordner.</summary>
         sealed class ListItem : FileItem
@@ -90,11 +121,23 @@ namespace Aitri
 
             public ListPart Part { get; private set; } = null!;
 
+            /// <summary>Rang von Name und Ordner unter allen Zeilen der Ansicht, gültig für <see cref="RankEpoch"/> (0 = keiner).</summary>
+            public int RankEpoch, NameRank, FolderRank;
+
             public void Place(string dir, string? relDir, string? baseDir, StringComparer cmp, Snippet? hit, string? note)
             {
                 string? rel = baseDir == null ? relDir : relDir ?? FsPath.RelativeTo(baseDir, dir, cmp);
                 string folder = baseDir != null && rel != null ? rel : dir;
-                Part = new ListPart(dir, rel, folder, SortText(folder), FsPath.Combine(dir, Entry.Name), hit, note);
+                Part = new ListPart(dir, rel, folder, NaturalComparer.SortKey(SortText(folder)), FsPath.Combine(dir, Entry.Name), hit, note,
+                    NaturalComparer.SortKey(Entry.Name));
+                RankEpoch = 0;
+            }
+
+            /// <summary>Der Name hat sich geändert: der Sortierschlüssel folgt (Ordner und Pfad führt <see cref="Place"/> nach).</summary>
+            public void Rename(string name)
+            {
+                Part = Part with { NameKey = NaturalComparer.SortKey(name) };
+                RankEpoch = 0;
             }
 
             /// <summary>Trennzeichen werden zu U+0001 (kleiner als jedes Zeichen eines Namens); ohne Trennzeichen der Text selbst.</summary>
