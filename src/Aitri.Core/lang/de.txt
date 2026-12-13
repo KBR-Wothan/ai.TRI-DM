@@ -1897,3 +1897,38 @@
 1944	Ordner aufräumen ({0})
 1945	Seit dem Vorschlag geändert
 1946	Der Name enthält ein Zeichen, das wie ein Schrägstrich aussieht.
+1947	Erklärung der KI: {0}
+1948	Die KI nannte {0} unbekannte Dateien – nicht übernommen.
+1949	Im Ordner (nur umbenannt)
+1950	{0} (neu)
+1951	Bleiben, wie sie sind
+1952	{0} Dateien in {1} Ordner ({2} neu) · {3} umbenannt · {4} bleiben
+1953	_Ausführen ({0})
+1954	Zuerst die rot markierten Zeilen ändern oder abwählen.
+1955	Prüfe den Ordner …
+1956	Keine Zeile gewählt.
+1957	bleibt
+1958	abgewählt
+1959	wird verschoben und umbenannt
+1960	wird verschoben
+1961	Der Ordner ließ sich nicht neu lesen – geprüft wird beim Ausführen.
+1962	{0} Dateien in „{1}“ ordnen
+1963	Bitte beschreiben, wonach geordnet werden soll.
+1964	Der Ordner konnte nicht gelesen werden: {0}
+1965	Die KI hat keine Änderung vorgeschlagen.
+1966	Ordner aufräumen läuft – {0} nimmt alles zurück.
+1967	Ordner aufräumen läuft – „Rückgängig“ nimmt alles zurück.
+1968	Ordner aufräumen – Vorschau
+1969	Ziel_ordner:
+1970	Neuer _Name:
+1971	↑/↓: Zeile · Leertaste: ab- oder anwählen · Strg+A: alle ohne Konflikt wählen · F2: Zielordner bzw. Namen ändern (Eingabe übernimmt, Esc verwirft) · Eingabe: ausführen · Esc: abbrechen
+1972	Wonach ordnen?
+1973	Nach _Art (Rechnungen, Verträge, Fotos …)
+1974	Nach _Jahr
+1975	Nach Art und Ja_hr
+1976	_Frei beschreiben:
+1977	Wonach geordnet werden soll
+1978	z. B. nach Kunde, dann nach Jahr
+1979	Dateien dürfen _umbenannt werden
+1980	Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.
+1981	_Vorschlag holen

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Aitri.Dialogs;
 
@@ -24,9 +25,129 @@ namespace Aitri
             _ => throw new ArgumentOutOfRangeException(nameof(tool)),
         };
 
-        // Platzhalter: Ordner aufräumen (Task 5), Fehler erklären (Task 6)
-        Task OrganizeAsync() => throw new NotImplementedException(@"ki.organize");
+        // Platzhalter: Fehler erklären (Task 6)
         Task ExplainLastErrorAsync() => throw new NotImplementedException(@"ki.explainError");
+
+        // ---- Ordner aufräumen ----
+
+        /// <summary>
+        /// Strg+Umschalt+O: die markierten Dateien des aktiven Panels, sonst alle Dateien direkt im Ordner (<see cref="KiCommands.OrganizeItems"/>,
+        /// mindestens 2, höchstens <see cref="FolderOrganizer.MaxFiles"/>). <see cref="OrganizeStartDialog"/> → im Hintergrund die Namen der
+        /// Unterordner → <see cref="KiUi.SendAsync"/> (Rückfrage, Wartehinweis) → <see cref="FolderOrganizer.Parse"/> → im Hintergrund
+        /// <see cref="ExistingNames.ReadAsync"/> für die genannten Zielordner und erneut <see cref="FolderOrganizer.Check"/> →
+        /// <see cref="OrganizePreviewDialog"/> → ein <see cref="OrganizeJob"/> in die Warteschlange (eine Rückgängig-Aktion). Vor „Ausführen“ in der
+        /// Vorschau ändert sich nichts; gesendet werden nur Namen, Größe, Datum und die Namen der Unterordner.
+        /// </summary>
+        async Task OrganizeAsync()
+        {
+            if (_kiToolRunning) return;
+            _kiToolRunning = true;
+            try
+            {
+                await OrganizeCoreAsync();
+            }
+            finally
+            {
+                _kiToolRunning = false;
+            }
+        }
+
+        async Task OrganizeCoreAsync()
+        {
+            if (_rt.Services.Ki is null)
+            {
+                Notify(new KiBlockedException(KiGateResult.NotConfigured).Message, error: true);
+                return;
+            }
+            if (_rt.Services.Queue is not { } queue) return;
+            PanelTab tab = _rt.Ws.Active.Active;
+            string root = tab.Path;
+            IReadOnlyList<FileItem> files = KiCommands.OrganizeItems(tab.View);
+            if (files.Count < 2)
+            {
+                Notify(L.T("Ordner aufräumen braucht mindestens zwei Dateien."), error: true);
+                return;
+            }
+            if (files.Count > FolderOrganizer.MaxFiles)
+            {
+                Notify(L.T("Höchstens 300 Dateien auf einmal – bitte einen Teil markieren."), error: true);
+                return;
+            }
+            // Größe und Zeit aus der Ansicht: der Auftrag prüft vor jeder Datei, dass sie seitdem gleich blieb
+            var items = new List<OrganizeItem>(files.Count);
+            foreach (FileItem f in files) items.Add(new OrganizeItem(f.Entry.Name, f.Entry.Size, f.Entry.ModifiedUtc));
+
+            // 1. Auftrag beschreiben
+            string folderName = DisplayText.Visible(FsPath.Name(root));
+            if (await _window.ShowOverlayAsync(new OrganizeStartDialog(items.Count, folderName)) is not OrganizeStart start) return;
+
+            IFileSystem fs = _rt.Platform.Fs;
+            OrganizeProposal proposal;
+            ExistingNames existing;
+            try
+            {
+                // 2. Namen der vorhandenen Unterordner (eine Ebene, ohne versteckte, Systemeinträge und Verknüpfungen), im Hintergrund
+                List<string> subfolders = await RunCancelableAsync(L.T("Lese den Ordner …"), ct => Task.Run(() => fs.Enumerate(root, ct)
+                    .Where(e => e.IsDir && !e.IsLink && !e.IsHidden && !e.IsSystem).Select(e => e.Name).ToList(), ct));
+                KiRequest request = FolderOrganizer.BuildRequest(items, subfolders, start.By, start.FreeText, start.AllowRename);
+
+                // 3. Senden (Rückfrage und Meldungen über KiUi)
+                KiResult? res = await RunCancelableAsync(L.T("Warte auf die KI …"), ct => Ki.SendAsync(request, ct));
+                if (res?.Json is not { } json) return;   // Meldung kam schon von KiUi, oder abgelehnt bzw. abgebrochen
+
+                // 4. Streng prüfen; dann lesen, was an den Zielen liegt, und mit diesem Wissen erneut prüfen
+                OrganizeProposal? parsed = FolderOrganizer.Parse(json, items, start.AllowRename, fs, out string? problem, ExistingNames.Empty);
+                if (parsed == null)
+                {
+                    Notify(problem!, error: true);
+                    return;
+                }
+                proposal = parsed;
+                List<string> targets = proposal.Rows.Select(r => r.Folder).Where(f => f.Length > 0).ToList();
+                existing = await RunCancelableAsync(L.T("Lese den Ordner …"), ct => ExistingNames.ReadAsync(fs, root, targets, ct));
+                FolderOrganizer.Check(proposal.Rows, start.AllowRename, fs, existing);
+            }
+            catch (OperationCanceledException)
+            {
+                return;   // selbst abgebrochen: keine Meldung
+            }
+            catch (ArgumentException e)
+            {
+                Notify(e.Message, error: true);
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Notify(e is FsException ? DisplayText.Visible(e.Message) : L.F("Der Ordner konnte nicht gelesen werden: {0}", e.GetType().Name), error: true);
+                return;
+            }
+            if (proposal.Rows.All(r => r.State == OrganizeState.Unchanged))
+            {
+                Notify(L.T("Die KI hat keine Änderung vorgeschlagen."));
+                return;
+            }
+
+            // 5. Vorschau – sie ist die Bestätigung; Esc: nichts geändert
+            var preview = new OrganizePreviewDialog(proposal, start.AllowRename, fs, existing,
+                (folders, ct) => ExistingNames.ReadAsync(fs, root, folders, ct));
+            if (await _window.ShowOverlayAsync(preview) is not IReadOnlyList<OrganizeRow> rows) return;
+
+            // 6. Ein Auftrag, eine Rückgängig-Aktion
+            OrganizeJob job;
+            try
+            {
+                job = new OrganizeJob(_rt.Platform, root, rows, _rt.Services.Undo);
+            }
+            catch (ArgumentException e)
+            {
+                Notify(e.Message, error: true);
+                return;
+            }
+            queue.Enqueue(job);
+            Notify(KeyDisplay.First(_window.Keys, @"undo.last") is { } undoKey
+                ? L.F("Ordner aufräumen läuft – {0} nimmt alles zurück.", undoKey)
+                : L.T("Ordner aufräumen läuft – „Rückgängig“ nimmt alles zurück."));
+        }
 
         // ---- Zusammenfassen ----
 

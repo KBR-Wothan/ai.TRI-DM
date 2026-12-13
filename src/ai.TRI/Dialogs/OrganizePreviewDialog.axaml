@@ -1,0 +1,56 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.OrganizePreviewDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,16" Width="960"
+           AutomationProperties.Name="{l:Tr 'Ordner aufräumen – Vorschau'}">
+  <d:Overlay.Styles>
+    <!-- die Liste hat den Fokus (Pfeile, Leertaste, F2): sichtbar am Rahmen -->
+    <Style Selector="d|PickList">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="d|PickList:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
+    </Style>
+    <Style Selector="TextBlock.grouptitle">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+  </d:Overlay.Styles>
+  <!-- Ordner aufräumen, Schritt 2: Kopfzeile mit Zählern, Liste gruppiert nach Zielordner (Kopfzeilen mit „(neu)“), je Datei Auswahl, Datei,
+       Zielordner, neuer Name, Zustand; Konflikte rot, Unverändertes grau am Ende. F2 öffnet die Felder darunter. Unten die Erklärung der KI,
+       der Zustand und „Ausführen“ (Standard) / „Abbrechen“ – Tab-Reihenfolge Liste → Ausführen → Abbrechen -->
+  <Border Classes="overlay" Padding="14,12">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="6">
+      <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Ordner aufräumen – Vorschau'}" />
+      <TextBlock x:Name="HeaderBlock" Grid.Row="1" Classes="muted" TextWrapping="Wrap" />
+      <Grid Grid.Row="2" ColumnDefinitions="28,*,*,*,220" Margin="10,4,10,0">
+        <TextBlock Grid.Column="1" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Datei'}" />
+        <TextBlock Grid.Column="2" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Zielordner'}" />
+        <TextBlock Grid.Column="3" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Neuer Name'}" />
+        <TextBlock Grid.Column="4" Classes="muted" FontWeight="SemiBold" Text="{l:Tr 'Zustand'}" />
+      </Grid>
+      <d:PickList x:Name="List" Grid.Row="3" MinHeight="96" MaxHeight="380" AutomationProperties.Name="{l:Tr 'Vorschau'}" />
+      <StackPanel Grid.Row="4" Spacing="8">
+        <Grid x:Name="EditPanel" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" IsVisible="False">
+          <Label x:Name="FolderLabel" VerticalAlignment="Center" Content="{l:Tr 'Ziel_ordner:'}" />
+          <TextBox x:Name="FolderInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Zielordner'}" />
+          <Label x:Name="NameLabel" Grid.Column="2" VerticalAlignment="Center" Content="{l:Tr 'Neuer _Name:'}" />
+          <TextBox x:Name="NameInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Neuer Name'}" />
+        </Grid>
+        <TextBlock x:Name="ExplanationBlock" Classes="muted" TextWrapping="Wrap" IsVisible="False" />
+        <TextBlock x:Name="UnknownBlock" Classes="warning" TextWrapping="Wrap" IsVisible="False" />
+        <TextBlock x:Name="StatusBlock" TextWrapping="Wrap" MinHeight="18" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button x:Name="ExecuteBtn" Classes="accent" MinWidth="130" IsDefault="True" ToolTip.ShowOnDisabled="True" />
+          <Button x:Name="CancelBtn" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+        </StackPanel>
+        <TextBlock x:Name="HelpText" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                   Text="{l:Tr '↑/↓: Zeile · Leertaste: ab- oder anwählen · Strg+A: alle ohne Konflikt wählen · F2: Zielordner bzw. Namen ändern (Eingabe übernimmt, Esc verwirft) · Eingabe: ausführen · Esc: abbrechen'}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</d:Overlay>
