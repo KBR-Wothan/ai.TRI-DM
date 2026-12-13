@@ -167,5 +167,18 @@ namespace Aitri.Core.Tests
             Assert.Equal(["summary", "points"], s.GetProperty("required").EnumerateArray().Select(x => x.GetString()).ToArray());
             Assert.Equal("array", s.GetProperty("properties").GetProperty("points").GetProperty("type").GetString());
         }
+
+        /// <summary>Review M4: ein einzelnes Ersatzzeichen im Namen oder Text (Windows erlaubt solche Namen) bricht die Anfrage nicht ab.</summary>
+        [Fact]
+        public void LoneSurrogate_InNameOrText_NoThrow_Replaced()
+        {
+            KiRequest req = Summarizer.BuildFileRequest("Scan\uD800.pdf", Doc(Text + "\uDC00"));
+            using JsonDocument d = JsonDocument.Parse(((KiText)req.Parts[0]).Text);
+            Assert.Equal("Scan\uFFFD.pdf", d.RootElement.GetProperty("fileName").GetString());
+            Assert.EndsWith("\uFFFD", d.RootElement.GetProperty("text").GetString());
+
+            KiRequest folder = Summarizer.BuildFolderRequest("Ablage\uD800", [new FolderListEntry("Unter/a\uDC00.pdf", false, 1, DateTime.UtcNow)], false);
+            Assert.Contains("a\uFFFD.pdf", JsonDocument.Parse(((KiText)folder.Parts[0]).Text).RootElement.GetProperty("entries")[0].GetProperty("path").GetString());
+        }
     }
 }

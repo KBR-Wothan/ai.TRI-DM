@@ -1896,3 +1896,4 @@
 1943	Höchstens {0} Ebenen unter dem Ordner.
 1944	Ordner aufräumen ({0})
 1945	Seit dem Vorschlag geändert
+1946	Der Name enthält ein Zeichen, das wie ein Schrägstrich aussieht.

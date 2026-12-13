@@ -158,14 +158,14 @@ namespace Aitri
             for (int i = 0; i < text.Length; i++)
             {
                 if (sb.Length >= MaxShownChars) { sb.Append('…'); break; }
-                char c = text[i];
-                if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                // eine Regel für alle Anzeigen (DisplayText), hier wird Verborgenes zum Leerzeichen statt zu nichts
+                switch (DisplayText.Classify(text, i))
                 {
-                    sb.Append(c).Append(text[++i]);
-                    continue;
+                    case DisplayText.Kind.Pair: sb.Append(text[i]).Append(text[++i]); break;
+                    case DisplayText.Kind.DropPair: sb.Append(' '); i++; break;
+                    case DisplayText.Kind.Keep: sb.Append(text[i]); break;
+                    default: sb.Append(' '); break;
                 }
-                bool hidden = char.IsControl(c) || char.IsSurrogate(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format;
-                sb.Append(hidden ? ' ' : c);
             }
             return sb.ToString().Trim();
         }

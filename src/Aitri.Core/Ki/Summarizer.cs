@@ -63,9 +63,9 @@ The folder list follows as JSON (paths relative to the folder, ""dir"" = folder,
             if (text.Length > IDocumentReader.DefaultMaxChars) text = text.Substring(0, IDocumentReader.DefaultMaxChars);
             var data = new JsonObject
             {
-                [@"fileName"] = PatternFromText.NameOnly(fileName),
+                [@"fileName"] = DisplayText.ReplaceLoneSurrogates(PatternFromText.NameOnly(fileName)),
                 [@"truncated"] = IsTruncated(doc),
-                [@"text"] = text,
+                [@"text"] = DisplayText.ReplaceLoneSurrogates(text),
             };
             return new KiRequest(KiFeature.Summarize, string.Format(CultureInfo.InvariantCulture, FileInstruction, ContentNamer.Language()),
                 [new KiText(ToJson(data))], Schema, KiData.Content | KiData.Names);
@@ -88,14 +88,14 @@ The folder list follows as JSON (paths relative to the folder, ""dir"" = folder,
             var list = new JsonArray();
             foreach (FolderListEntry e in entries)
             {
-                var o = new JsonObject { [@"path"] = e.RelativePath, [@"dir"] = e.IsDir };
+                var o = new JsonObject { [@"path"] = DisplayText.ReplaceLoneSurrogates(e.RelativePath), [@"dir"] = e.IsDir };
                 if (!e.IsDir) o[@"size"] = e.Size;
                 o[@"modified"] = e.ModifiedUtc.ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture);
                 list.Add(o);
             }
             var data = new JsonObject
             {
-                [@"folderName"] = PatternFromText.NameOnly(folderName),
+                [@"folderName"] = DisplayText.ReplaceLoneSurrogates(PatternFromText.NameOnly(folderName)),
                 [@"truncated"] = truncated,
                 [@"entries"] = list,
             };

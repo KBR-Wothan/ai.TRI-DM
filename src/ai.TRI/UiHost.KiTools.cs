@@ -111,7 +111,7 @@ namespace Aitri
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // FsException trägt eine übersetzte Meldung; andere Lesefehler eines Dokuments nennen nur ihre Art
-                Notify(e is FsException ? e.Message : L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name), error: true);
+                Notify(e is FsException ? DisplayText.Visible(e.Message) : L.F("Die Datei konnte nicht gelesen werden: {0}", e.GetType().Name), error: true);
                 return;
             }
 

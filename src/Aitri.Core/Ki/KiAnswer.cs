@@ -112,7 +112,8 @@ namespace Aitri
             {
                 DisplayText.Kind kind = DisplayText.Classify(s, i);
                 if (kind == DisplayText.Kind.Drop) continue;
-                int width = kind == DisplayText.Kind.Pair ? 2 : 1;
+                if (kind == DisplayText.Kind.DropPair) { i++; continue; }
+                int width = DisplayText.Width(kind);
                 if (sb.Length + width > MaxShownLength) return sb.ToString().TrimEnd() + @"…";
                 if (kind == DisplayText.Kind.Pair) sb.Append(s[i]).Append(s[++i]);
                 else sb.Append(kind == DisplayText.Kind.Space ? ' ' : s[i]);
@@ -131,9 +132,10 @@ namespace Aitri
             {
                 DisplayText.Kind kind = DisplayText.Classify(s, i);
                 if (kind == DisplayText.Kind.Drop) continue;
+                if (kind == DisplayText.Kind.DropPair) { i++; continue; }
                 bool space = kind == DisplayText.Kind.Space || (kind == DisplayText.Kind.Keep && char.IsWhiteSpace(s[i]));
                 if (space && (sb.Length == 0 || sb[^1] == ' ')) continue;
-                int width = kind == DisplayText.Kind.Pair ? 2 : 1;
+                int width = DisplayText.Width(kind);
                 if (sb.Length + width > max) return sb.ToString().TrimEnd() + @"…";
                 if (kind == DisplayText.Kind.Pair) sb.Append(s[i]).Append(s[++i]);
                 else sb.Append(space ? ' ' : s[i]);
