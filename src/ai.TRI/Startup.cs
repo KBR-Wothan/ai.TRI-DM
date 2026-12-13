@@ -141,7 +141,8 @@ namespace Aitri
         static void CreateSearch(SettingsStore store, IPlatform platform, AppServices services, Action<Action> post)
         {
             services.Search = new SearchEngine(platform.Fs, () => services.Index, services.Readers, platform.Everything,
-                () => services.Settings.Search ?? new SearchSettings(), SystemClock.Instance);
+                () => services.Settings.Search ?? new SearchSettings(), SystemClock.Instance,
+                ocr: () => services.IndexControl?.Place is { } place ? new OcrStore(place.OcrDir) : null);
             var searches = new RecentSearches();
             services.Searches = searches;
             _ = Task.Run(() =>

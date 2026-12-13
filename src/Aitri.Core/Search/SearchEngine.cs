@@ -55,13 +55,15 @@ namespace Aitri
         readonly IEverything? _everything;
         readonly Func<SearchSettings> _settings;
         readonly IClock _clock;
+        readonly Func<OcrStore?>? _ocr;
 
+        /// <param name="ocr">Der Speicher der erkannten Texte (je Lauf geholt); null = keiner. Damit werden Scans, bei denen die Erkennung ohne Ergebnis blieb, als <see cref="GapReason.NoTextFound"/> genannt.</param>
         /// <param name="index">Der Index, je Lauf einmal geholt (F1: er kann wechseln); null = keiner.</param>
         /// <param name="readers">Die Leseprozesse für Dokumenttext; null = keine (Inhaltssuche ohne Index meldet das).</param>
         /// <param name="settings">Die Sucheinstellungen (Suchorte, versteckte Ordner), je Lauf einmal geholt.</param>
         /// <param name="clock">Die Uhr für <see cref="ScopeTimeout"/> (Tests treiben sie); Vorgabe die des Rechners.</param>
         public SearchEngine(IFileSystem fs, Func<ISearchIndex?> index, ReaderPool? readers, IEverything? everything, Func<SearchSettings> settings,
-            IClock? clock = null)
+            IClock? clock = null, Func<OcrStore?>? ocr = null)
         {
             ArgumentNullException.ThrowIfNull(fs);
             ArgumentNullException.ThrowIfNull(index);
@@ -72,6 +74,7 @@ namespace Aitri
             _everything = everything;
             _settings = settings;
             _clock = clock ?? SystemClock.Instance;
+            _ocr = ocr;
         }
 
         /// <summary>Vergleich von Pfaden (wie das Dateisystem).</summary>
@@ -140,6 +143,7 @@ namespace Aitri
 
             SearchSettings _settings = new();
             ISearchIndex? _index;
+            OcrStore? _ocrStore;
             IReadOnlyList<IndexRoot> _roots = [];
             bool? _everythingRunning;
             int _readerBroken;
@@ -167,6 +171,7 @@ namespace Aitri
             {
                 _settings = _e._settings() ?? new SearchSettings();   // F1: einmal je Lauf
                 _index = _q.UseIndex ? _e._index() : null;
+                _ocrStore = _e._ocr?.Invoke();
                 foreach (Scope s in Scopes())
                 {
                     _ct.ThrowIfCancellationRequested();
@@ -445,7 +450,8 @@ namespace Aitri
                                 if (ContentTypes.IsUnsupportedDocument(f.Entry.Name)) gaps.Add((GapReason.Unsupported, f.Path));
                                 break;
                             default:
-                                gaps.Add((ReasonOf(f.State), f.Path));
+                                gaps.Add((f.State == TextState.NoTextLayer && f.Sha is { } sha && _ocrStore?.IsBlank(sha) == true
+                                    ? GapReason.NoTextFound : ReasonOf(f.State), f.Path));
                                 break;
                         }
                     }

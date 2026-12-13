@@ -15,7 +15,7 @@ namespace Aitri
     public sealed class OcrStore
     {
         static readonly Regex ShaPattern = new(@"^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
-        const string Ext = @".txt";
+        const string Ext = @".txt", BlankExt = @".none";
         const char PageBreak = '\f';
         static readonly UTF8Encoding Utf8 = new(false);
 
@@ -78,6 +78,8 @@ namespace Aitri
             }
             File.WriteAllText(tmp, sb.ToString(), Utf8);
             File.Move(tmp, file, overwrite: true);
+            try { File.Delete(BlankFileOf(sha)); }   // ein Text ersetzt den Vermerk „kein Text erkannt“
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
         /// <summary>Die Prüfsummen aller erkannten Texte (andere Dateien im Ordner zählen nicht).</summary>
@@ -94,12 +96,53 @@ namespace Aitri
             return list;
         }
 
-        /// <summary>Löscht den Text zu <paramref name="sha"/>; lässt er sich nicht löschen, bleibt er liegen (verwaist, aber nichts geht verloren).</summary>
+        /// <summary>Gibt es einen erkannten Text zu <paramref name="sha"/>? (Nur die Datei prüfen, nicht lesen.)</summary>
+        public bool Has(string sha) => File.Exists(FileOf(sha));
+
+        /// <summary>
+        /// Wurde zu <paramref name="sha"/> erkannt, aber kein Text gefunden (leere Seiten)? Der Vermerk <c>&lt;sha&gt;.none</c> ist <b>kein</b>
+        /// Text: <see cref="AllShas"/> und <see cref="ShaOf"/> kennen ihn nicht, der Index übernimmt nichts – die Datei bleibt ein Scan ohne
+        /// Textebene, nur die Erkennung wird nicht jedes Mal wiederholt.
+        /// </summary>
+        public bool IsBlank(string sha) => File.Exists(BlankFileOf(sha));
+
+        /// <summary>Vermerkt „erkannt, kein Text“ (atomar); <paramref name="note"/> (z. B. die Sprachen) steht in der Datei, für einen späteren Neuversuch.</summary>
+        public void WriteBlank(string sha, string note)
+        {
+            string file = BlankFileOf(sha), tmp = file + @".tmp";
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(tmp, note ?? "", Utf8);
+            File.Move(tmp, file, overwrite: true);
+        }
+
+        /// <summary>Die Prüfsummen aller Vermerke „kein Text erkannt“.</summary>
+        public IReadOnlyList<string> AllBlankShas()
+        {
+            var list = new List<string>();
+            try
+            {
+                if (!Directory.Exists(Dir)) return list;
+                foreach (string f in Directory.EnumerateFiles(Dir, @"*" + BlankExt))
+                {
+                    string n = FsPath.Name(f);
+                    string sha = n[..^BlankExt.Length];
+                    if (n.EndsWith(BlankExt, StringComparison.Ordinal) && IsSha(sha)) list.Add(sha);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return list;
+        }
+
+        /// <summary>Löscht den Text und den Vermerk zu <paramref name="sha"/>; lässt sich etwas nicht löschen, bleibt es liegen (verwaist, aber nichts geht verloren).</summary>
         public void Delete(string sha)
         {
             try { File.Delete(FileOf(sha)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try { File.Delete(BlankFileOf(sha)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
+
+        string BlankFileOf(string sha) => FsPath.Combine(Dir, Check(sha) + BlankExt);
 
         static string Check(string sha)
         {

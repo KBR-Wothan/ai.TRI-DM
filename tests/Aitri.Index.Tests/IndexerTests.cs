@@ -912,6 +912,32 @@ public sealed class IndexerTests : IAsyncLifetime
         Assert.Equal(new[] { "Deckblatt", "Rechnung R-1043 aus Musterstadt" }, _store.PageTexts(P("Scan.pdf")));
     }
 
+    /// <summary>
+    /// I1: der Vermerk „kein Text erkannt“ (<c>&lt;sha&gt;.none</c>) bleibt dem Index unsichtbar: die Datei bleibt ein Scan ohne Textebene, nie
+    /// „gelesen“ – weder beim Abgleich noch über die Überwachung.
+    /// </summary>
+    [Fact]
+    public async Task Ocr_BlankMarker_IgnoredByIndexer_StaysNoTextLayer()
+    {
+        byte[] scan = Encoding.UTF8.GetBytes("scan-inhalt");
+        _fs.AddDir(_root, F("Scan.pdf", scan.Length));
+        _fs.SetContent(P("Scan.pdf"), scan);
+        _reader.Read = _ => new IndexText([], Paged: true, Truncated: false, TextState.NoTextLayer, "ohne Textebene");
+        _ocr.WriteBlank(Sha(scan), "deu+eng");
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        ix.Start();
+        await Until(() => _store.RootOf(_root) is { Complete: true }, "Erstaufbau");
+        FakeDirWatcher w = _shell.For(_ocr.Dir).Single();
+        w.Raise(new DirChange(DirChangeKind.Created, Sha(scan) + ".none", null));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+
+        IndexedFile s = Entry(P("Scan.pdf"))!;
+        Assert.Equal(TextState.NoTextLayer, s.State);
+        Assert.False(s.Ocr);
+        Assert.Equal(Sha(scan), s.Sha);
+        Assert.Empty(_store.FilesContaining("Musterstadt", [], Ct));
+    }
     // ---- Suchort aufnehmen ----
 
     /// <summary>

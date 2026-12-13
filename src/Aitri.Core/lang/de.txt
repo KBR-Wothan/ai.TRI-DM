@@ -2031,7 +2031,6 @@
 2079	Text erkennen: {0} Dateien eingereiht.
 2080	Text erkennen ({0} Dateien)
 2081	Die Datei hat sich während der Texterkennung geändert – nicht gemerkt.
-2082	Es wurde kein Text erkannt.
 2083	Die Werkzeuge der Texterkennung lassen sich nicht prüfen: {0}
 2084	Die Werkzeuge der Texterkennung werden noch geprüft.
 2085	Duplikat von {0}
@@ -2042,3 +2041,8 @@
 2090	Verknüpfung (Link oder Junction) – Inhalt nicht verglichen
 2091	Inhalt nicht gelesen
 2092	Mehrere Einträge, die sich nur in der Schreibweise unterscheiden – nicht verglichen
+2093	Erneut erkennen (Scans ohne erkannten Text)
+2094	suche text erneut nochmal erkennen ocr texterkennung scan leer ohne ergebnis wiederholen
+2095	Das Suchergebnis hat keine Scans, bei denen kein Text erkannt wurde.
+2096	Scan, Text erkannt – keiner gefunden
+2098	Er_neut erkennen

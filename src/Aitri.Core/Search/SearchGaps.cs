@@ -8,7 +8,7 @@ namespace Aitri
     /// Warum eine Datei bei einer Inhaltssuche nicht durchsucht wurde (Konzept 5.3, „ehrlich über Lücken“): Scan ohne Textebene, verschlüsselt,
     /// zu groß, Format nicht unterstützt, nicht lesbar, Ort nicht erreichbar, Index noch unvollständig.
     /// </summary>
-    public enum GapReason { NoTextLayer, Protected, TooLarge, Unsupported, Unreadable, Unreachable, IndexIncomplete }
+    public enum GapReason { NoTextLayer, NoTextFound, Protected, TooLarge, Unsupported, Unreadable, Unreachable, IndexIncomplete }
 
     /// <summary>
     /// Was ein Suchlauf über sich selbst sagt: die Lücken je Grund (Pfade; ein Pfad je Grund einmal), dazu Hinweise zum ganzen Lauf
@@ -52,6 +52,27 @@ namespace Aitri
         public int Count
         {
             get { lock (_lock) return _count; }
+        }
+
+        /// <summary>So viele Lücken hat <paramref name="r"/> (ohne etwas zu kopieren).</summary>
+        public int CountOf(GapReason r)
+        {
+            lock (_lock) return _byReason.TryGetValue(r, out List<string>? list) ? list.Count : 0;
+        }
+
+        /// <summary>
+        /// Trifft <paramref name="match"/> auf einen Pfad von <paramref name="r"/> zu? Hört beim ersten Treffer auf und kopiert nichts – für Prüfungen
+        /// auf dem UI-Thread. <paramref name="match"/> läuft unter der Sperre: kurz, ohne Rückgriff auf diese Lücken.
+        /// </summary>
+        public bool Any(GapReason r, Func<string, bool> match)
+        {
+            lock (_lock)
+            {
+                if (!_byReason.TryGetValue(r, out List<string>? list)) return false;
+                foreach (string p in list)
+                    if (match(p)) return true;
+                return false;
+            }
         }
 
         /// <summary>Die Lücken je Grund (eine Kopie).</summary>

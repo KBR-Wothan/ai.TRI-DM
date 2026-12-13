@@ -187,6 +187,7 @@ namespace Aitri
         public static string ReasonText(GapReason r) => r switch
         {
             GapReason.NoTextLayer => L.T("Scan ohne Textebene"),
+            GapReason.NoTextFound => L.T("Scan, Text erkannt – keiner gefunden"),
             GapReason.Protected => L.T("verschlüsselt/geschützt"),
             GapReason.TooLarge => L.T("zu groß"),
             GapReason.Unsupported => L.T("Format nicht unterstützt"),

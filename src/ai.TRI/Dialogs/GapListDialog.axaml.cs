@@ -22,10 +22,13 @@ namespace Aitri.Dialogs
         /// <summary>Das Ergebnis, wenn „Text erkennen“ gewählt wurde (der Aufrufer führt <c>search.recognize</c> aus, sobald der Dialog zu ist).</summary>
         public const string RecognizeRequested = @"recognize";
 
+        /// <summary>Das Ergebnis bei „Erneut erkennen“ (<c>search.recognizeAgain</c>).</summary>
+        public const string RecognizeAgainRequested = @"recognizeAgain";
+
         readonly List<Expander> _sections = new();
         readonly List<IReadOnlyList<string>> _paths = new();
         readonly SearchSource? _source;
-        readonly Func<SearchCommands.RecognizeOffer>? _offer;
+        readonly Func<GapReason, SearchCommands.RecognizeOffer>? _offer;
 
         public GapListDialog()
         {
@@ -35,10 +38,14 @@ namespace Aitri.Dialogs
             {
                 if (RecognizeButton.IsEnabled) Close(RecognizeRequested);
             };
+            RecognizeAgainButton.Click += (_, _) =>
+            {
+                if (RecognizeAgainButton.IsEnabled) Close(RecognizeAgainRequested);
+            };
         }
 
         /// <param name="offer">Was „Text erkennen“ jetzt anbietet (<see cref="SearchCommands.RecognizeFiles"/>, nur aus dem Speicher); null = ohne den Knopf.</param>
-        public GapListDialog(SearchSource s, Func<SearchCommands.RecognizeOffer>? offer = null) : this()
+        public GapListDialog(SearchSource s, Func<GapReason, SearchCommands.RecognizeOffer>? offer = null) : this()
         {
             ArgumentNullException.ThrowIfNull(s);
             _source = s;
@@ -66,23 +73,29 @@ namespace Aitri.Dialogs
         /// </summary>
         public void RefreshRecognize()
         {
-            bool scans = _source != null && _offer != null
-                && _source.Gaps.ByReason.TryGetValue(GapReason.NoTextLayer, out IReadOnlyList<string>? list) && list.Count > 0;
-            RecognizeButton.IsVisible = scans;
-            if (!scans)
-            {
-                RecognizeNote.IsVisible = false;
-                return;
-            }
-            SearchCommands.RecognizeOffer offer = _offer!();
-            RecognizeButton.IsEnabled = offer.Reason == null;
-            string? note = offer.Reason ?? (offer.Outside > 0 ? L.F("{0} Dateien liegen in keinem Suchort und bleiben aus.", offer.Outside) : null);
+            string?[] notes =
+            [
+                RefreshButton(RecognizeButton, GapReason.NoTextLayer),
+                RefreshButton(RecognizeAgainButton, GapReason.NoTextFound),
+            ];
+            string? note = notes.FirstOrDefault(n => n != null);
             RecognizeNote.Text = note;
             RecognizeNote.IsVisible = note != null;
         }
 
+        /// <summary>Zeigt <paramref name="button"/>, wenn es Lücken dieses Grundes gibt; bedienbar, wenn der Befehl es anbietet. Liefert den Hinweis dazu (Grund oder „bleiben aus“).</summary>
+        string? RefreshButton(Button button, GapReason reason)
+        {
+            bool any = _source != null && _offer != null && _source.Gaps.CountOf(reason) > 0;
+            button.IsVisible = any;
+            if (!any) return null;
+            SearchCommands.RecognizeOffer offer = _offer!(reason);
+            button.IsEnabled = offer.Reason == null;
+            return offer.Reason ?? (offer.Outside > 0 ? L.F("{0} Dateien liegen in keinem Suchort und bleiben aus.", offer.Outside) : null);
+        }
         // für Tests
         internal Button RecognizeControl => RecognizeButton;
+        internal Button RecognizeAgainControl => RecognizeAgainButton;
         internal string? RecognizeNoteText => RecognizeNote.IsVisible ? RecognizeNote.Text : null;
 
         // für Tests

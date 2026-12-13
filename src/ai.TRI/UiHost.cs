@@ -252,7 +252,7 @@ namespace Aitri
             // „Text erkennen“: was es jetzt anbietet, kommt aus dem Speicher; ob die Werkzeuge da sind, wird im Hintergrund neu geprüft (F15) und
             // aktualisiert den Knopf, sobald die Antwort da ist
             PdfToolsStatus? tools = _rt.Services.PdfStatus;
-            var dialog = new GapListDialog(s, () => SearchCommands.RecognizeFiles(_window.NewContext()));
+            var dialog = new GapListDialog(s, reason => SearchCommands.RecognizeFiles(_window.NewContext(), reason));
             Action changed = () => _dispatcher.Post(() =>
             {
                 if (!dialog.IsClosed) dialog.RefreshRecognize();
@@ -271,7 +271,12 @@ namespace Aitri
             {
                 if (tools != null) tools.Changed -= changed;
             }
-            if (Equals(answer, GapListDialog.RecognizeRequested)) _window.Execute(@"search.recognize");
+            string? command = Equals(answer, GapListDialog.RecognizeRequested) ? @"search.recognize"
+                : Equals(answer, GapListDialog.RecognizeAgainRequested) ? @"search.recognizeAgain" : null;
+            if (command == null) return;
+            // M6: ging der Befehl inzwischen nicht mehr, sagt die Meldung warum
+            if (_rt.Commands.WhyNot(command, _window.NewContext()) is { } why) Notify(why, error: true);
+            else _window.Execute(command);
         }
 
         /// <summary>searches.json im Hintergrund – erst, wenn die Datei gelesen ist (sonst gingen ältere Suchen verloren).</summary>

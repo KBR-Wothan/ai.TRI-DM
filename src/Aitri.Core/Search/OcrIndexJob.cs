@@ -16,9 +16,9 @@ namespace Aitri
     /// Läuft als Auftrag der Warteschlange (Fortschritt, Anhalten, Abbruch), keine Rückgängig-Aktion. Wer die Dateien wählt (nur solche in einem
     /// Suchort, F13), entscheidet der Befehl <c>search.recognize</c>. Fehlen die Werkzeuge, endet der Auftrag, bevor etwas erkannt wird
     /// (<see cref="IPdfTools.Unavailable"/> wird hier im Hintergrund noch einmal gefragt, F15); eine Datei, die sich währenddessen ändert,
-    /// wird nicht gemerkt (der Text gehörte sonst unter eine falsche Prüfsumme); kein erkannter Text ist ein Hinweis, kein Eintrag.
+    /// wird nicht gemerkt (der Text gehörte sonst unter eine falsche Prüfsumme); kein erkannter Text wird als Vermerk (<see cref="OcrStore.WriteBlank"/>) festgehalten, nicht wiederholt (außer mit <c>retryBlank</c>) und nie als Text.
     /// </summary>
-    public sealed class OcrIndexJob(IFileSystem fs, IPdfTools pdf, OcrStore store, IReadOnlyList<string> files, OcrOptions o) : Job
+    public sealed class OcrIndexJob(IFileSystem fs, IPdfTools pdf, OcrStore store, IReadOnlyList<string> files, OcrOptions o, bool retryBlank = false) : Job
     {
         readonly string[] _files = files.ToArray();
 
@@ -31,7 +31,13 @@ namespace Aitri
         /// <summary>Dateien, deren Text dieser Auftrag neu gespeichert hat.</summary>
         public int Recognized => Volatile.Read(ref _recognized);
 
-        int _skipped, _recognized;
+        /// <summary>„Erneut erkennen“: auch Scans, bei denen die Erkennung schon ohne Ergebnis lief (Vermerk <see cref="OcrStore.IsBlank"/>); der Vermerk bleibt, bis ein Ergebnis da ist.</summary>
+        public bool RetryBlank => retryBlank;
+
+        /// <summary>Dateien, bei denen die Erkennung keinen Text fand (leere Seiten); vermerkt, nicht wiederholt.</summary>
+        public int Blank => Volatile.Read(ref _blank);
+
+        int _skipped, _recognized, _blank;
 
         public override string Title => L.F("Text erkennen ({0} Dateien)", _files.Length);
 
@@ -84,7 +90,8 @@ namespace Aitri
                 return;
             }
             string sha = await HashAsync(path, ctx).ConfigureAwait(false);
-            if (store.TryRead(sha) != null)
+            // schon erkannt (Text oder Vermerk „kein Text“) – auch unter anderem Namen: nicht noch einmal
+            if (store.Has(sha) || (store.IsBlank(sha) && !retryBlank))
             {
                 Interlocked.Increment(ref _skipped);
                 return;
@@ -98,7 +105,9 @@ namespace Aitri
             }
             if (!pages.Any(p => p.Any(char.IsLetterOrDigit)))
             {
-                AddIssue(new JobIssue(path, L.T("Es wurde kein Text erkannt.")));
+                // kein Fehler: erkannt wurde, es war nur nichts zu lesen. Vermerk statt Text (ein leerer Text hielte der Index für gelesen)
+                store.WriteBlank(sha, o.Languages);
+                Interlocked.Increment(ref _blank);
                 return;
             }
             store.Write(sha, pages);
