@@ -64,6 +64,18 @@ namespace Aitri
         Task<CopyRequest?> AskCopyAsync(CopyRequest proposal);
 
         /// <summary>
+        /// Packen (Alt+F5): Dialog mit dem Vorschlag (neues zip im Ordner des anderen Panels, Name aus dem Eintrag bzw. Ordner), Ziel und
+        /// Komprimierung änderbar; liefert die bestätigte Anfrage. Nur Eingaben, kein Dateizugriff.
+        /// </summary>
+        Task<PackRequest?> AskPackAsync(PackRequest proposal);
+
+        /// <summary>
+        /// Entpacken (Alt+F9, F5 im zip): Dialog mit dem Vorschlag (Ordner des anderen Panels; „direkt hinein“ oder „in Unterordner {Archivname}“),
+        /// Ziel und Wahl änderbar; liefert die bestätigte Anfrage. Nur Eingaben, kein Dateizugriff.
+        /// </summary>
+        Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal);
+
+        /// <summary>
         /// Rückfrage vor dem Löschen; true = löschen, false = nichts löschen.
         /// <list type="bullet">
         /// <item><paramref name="permanent"/>: endgültiges Löschen (Umschalt+F8); <paramref name="s"/> ist vollständig gezählt (samt Ordnerinhalt).</item>

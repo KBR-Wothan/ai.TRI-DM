@@ -55,6 +55,16 @@ namespace Aitri.Core.Tests
         public Task ShowContextMenuAsync() => Done(nameof(ShowContextMenuAsync));
         public Task<CopyRequest?> AskCopyAsync(CopyRequest proposal) { Calls.Add(nameof(AskCopyAsync)); CopyProposals.Add(proposal); return Task.FromResult(CopyAnswer(proposal)); }
 
+        /// <summary>Vorschläge des Packdialogs; Antwort: <see cref="PackAnswer"/> (Standard: unverändert bestätigen, null = abgebrochen).</summary>
+        public List<PackRequest> PackProposals { get; } = new();
+        public System.Func<PackRequest, PackRequest?> PackAnswer { get; set; } = p => p;
+        public Task<PackRequest?> AskPackAsync(PackRequest proposal) { Calls.Add(nameof(AskPackAsync)); PackProposals.Add(proposal); return Task.FromResult(PackAnswer(proposal)); }
+
+        /// <summary>Vorschläge des Entpackdialogs; Antwort: <see cref="UnpackAnswer"/> (Standard: unverändert bestätigen, null = abgebrochen).</summary>
+        public List<UnpackRequest> UnpackProposals { get; } = new();
+        public System.Func<UnpackRequest, UnpackRequest?> UnpackAnswer { get; set; } = p => p;
+        public Task<UnpackRequest?> AskUnpackAsync(UnpackRequest proposal) { Calls.Add(nameof(AskUnpackAsync)); UnpackProposals.Add(proposal); return Task.FromResult(UnpackAnswer(proposal)); }
+
         public Task<bool> ConfirmDeleteAsync(DeleteSummary s, bool permanent, bool noRecycle)
         {
             Calls.Add(nameof(ConfirmDeleteAsync));

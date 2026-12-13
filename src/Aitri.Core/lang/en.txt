@@ -2476,8 +2476,6 @@
 2876	{0} cannot be extracted: {1}
 2877	zip archives cannot be changed – pack anew ({0}).
 2878	zip archives cannot be changed – pack anew.
-2879	Entries from a zip are extracted – extract with {0}.
-2880	Entries from a zip are extracted – use \"Extract\".
 2881	Open as archive
 2882	archive zip open extract unpack contents
 2883	Open as archive only works with a file.
@@ -2496,3 +2494,41 @@
 2896	{0} unpacks to {1} – more than a hundred times its size; not extracted.
 2897	{0} contains more data than declared – not extracted.
 2898	The AI does not work inside a zip – extract first.
+2899	Enter: {0} · Esc: answer later (the job waits, see the job list)
+2900	Pack
+2901	Pack \"{0}\" to:
+2902	Pack {0} marked items to:
+2903	Please enter a file name for the archive.
+2904	Extract
+2905	Extract 1 entry to:
+2906	Extract {0} entries to:
+2907	Extract \"{0}\" to:
+2908	Extract {0} archives to:
+2909	into _subfolder \"{0}\"
+2910	into one _subfolder per archive, named after it
+2912	Extract to {0}
+2913	Please enter a complete target folder.
+2914	{0}: very large content
+2915	The archive unpacks to {0} – more than a hundred times its size. Extract anyway?
+2916	_Extract anyway
+2917	Do_n't extract
+2918	\"{0}\" not extracted: {1}
+2919	Pack to {0}
+2920	Please enter a complete path for the archive.
+2921	Not inside the source folder – not packed
+2922	Link is not packed
+2923	zip pack compress archive create
+2924	zip extract unpack unzip archive
+2925	Entries of a zip cannot be packed – extract them first.
+2926	The entries are on different drives – they cannot be packed together.
+2927	Only zip files can be extracted – mark zip files.
+2928	Nothing to extract – mark entries first.
+2929	Compression
+2930	_Normal
+2931	_Fast
+2932	_Uncompressed
+2933	_Pack
+2934	Enter: pack (queued) · Alt+N/F/U: compression · Esc: cancel
+2935	_Directly into it
+2936	_Extract
+2937	Enter: extract (queued) · Alt+D/S: directly or into a subfolder · Esc: cancel

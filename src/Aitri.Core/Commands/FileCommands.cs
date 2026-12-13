@@ -87,9 +87,15 @@ namespace Aitri
         /// Liegen alle schon dort, kommt kein Auftrag, sondern „Quelle und Ziel sind derselbe Ordner“ mit dem (ersten) Eintrag. Aus einem
         /// Ordner-Tab bleibt alles wie bisher (Kopie in den eigenen Ordner: „Name (2)“).
         /// </para>
+        /// <para>Kopieren aus einem zip-Tab ist Entpacken der markierten Einträge (<see cref="ArchiveCommands.ExtractFromZipAsync"/>).</para>
         /// </summary>
         static async Task TransferAsync(CommandContext c, bool move)
         {
+            if (!move && Tab(c).List is ZipSource)
+            {
+                await ArchiveCommands.ExtractFromZipAsync(c);
+                return;
+            }
             JobQueue? queue = c.Services.Queue;
             PanelTab tab = Tab(c);
             IReadOnlyList<FileItem> items = CommandSelection.Items(c);
@@ -323,12 +329,13 @@ namespace Aitri
         static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && CommandSelection.Items(c).Count > 0;
 
         /// <summary>
-        /// Warum Kopieren bzw. Verschieben hier nicht gehen (null = gehen): aus einem zip kopieren ist Entpacken
-        /// (<see cref="CommandSelection.FromZipReason"/>), ein zip ist weder Ziel noch beim Verschieben Quelle
+        /// Warum Kopieren bzw. Verschieben hier nicht gehen (null = gehen): ein zip ist weder Ziel noch beim Verschieben Quelle
         /// (<see cref="CommandSelection.ZipReadOnlyReason"/>), und das andere Panel braucht einen Ordner (<see cref="CommandSelection.NoTargetReason"/>).
+        /// Kopieren aus einem zip ist Entpacken: dafür zählt nur das Ziel (<see cref="ArchiveCommands.TargetWhyNot"/>).
         /// </summary>
         static string? TransferWhyNot(CommandContext c, bool move)
-            => (move ? null : CommandSelection.FromZipReason(c)) ?? CommandSelection.ZipReadOnlyReason(c, target: true) ?? CommandSelection.NoTargetReason(c);
+            => !move && Tab(c).List is ZipSource ? ArchiveCommands.TargetWhyNot(c)
+                : CommandSelection.ZipReadOnlyReason(c, target: true) ?? CommandSelection.NoTargetReason(c);
 
         /// <summary>Der aktive Tab zeigt kein zip-Archiv (das nur lesbar ist).</summary>
         static bool NotInZip(CommandContext c) => Tab(c).List is not ZipSource;

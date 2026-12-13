@@ -90,11 +90,8 @@ namespace Aitri
 
         // ---- zip (Konzept 5.1: ein geöffnetes zip ist nur lesbar) ----
 
-        /// <summary>„Packen“: seine Taste nennt <see cref="ZipReadOnlyReason"/> (Task 4 registriert den Befehl, die Tasten stehen schon in den Vorlagen).</summary>
+        /// <summary>„Packen“ (<see cref="ArchiveCommands"/>): seine Taste nennt <see cref="ZipReadOnlyReason"/>.</summary>
         const string PackCommand = @"zip.pack";
-
-        /// <summary>„Entpacken“: seine Taste nennt <see cref="FromZipReason"/>.</summary>
-        const string UnpackCommand = @"zip.unpack";
 
         /// <summary>
         /// Grund, warum ein ändernder Befehl hier nicht geht: der aktive Tab zeigt ein zip-Archiv – bzw. mit <paramref name="target"/> (Kopieren,
@@ -109,18 +106,6 @@ namespace Aitri
             => KeyOf(keys, PackCommand) is { } key
                 ? L.F("zip-Archive lassen sich nicht ändern – neu packen ({0}).", key)
                 : L.T("zip-Archive lassen sich nicht ändern – neu packen.");
-
-        /// <summary>
-        /// Kopieren (F5) und Ziehen aus einem zip-Tab: das ist Entpacken. Bis es das gibt (Task 4: <c>ZipExtractJob</c>), die eine Stelle mit
-        /// dem Grund – „Einträge aus einem zip werden entpackt – mit {0} entpacken.“. Sonst null.
-        /// </summary>
-        public static string? FromZipReason(CommandContext c) => c.Ws.Active.Active.List is ZipSource ? FromZipText(c.Services.Keys) : null;
-
-        /// <summary>Der Text von <see cref="FromZipReason"/> (auch für das Ziehen aus einem zip-Tab).</summary>
-        public static string FromZipText(KeyMap keys)
-            => KeyOf(keys, UnpackCommand) is { } key
-                ? L.F("Einträge aus einem zip werden entpackt – mit {0} entpacken.", key)
-                : L.T("Einträge aus einem zip werden entpackt – mit „Entpacken“.");
 
         static string? KeyOf(KeyMap keys, string command)
             => keys.Effective(command) is { Count: > 0 } k ? k[0].Display(OperatingSystem.IsMacOS()) : null;
