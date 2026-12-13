@@ -71,6 +71,25 @@ namespace Aitri.Views
             public readonly ConcurrentQueue<IReadOnlyList<CompareRow>> Pending = new();
             public readonly CancellationTokenSource Cts = new();
             public int Entries, Detecting, Posted;
+            readonly object _gate = new();
+            bool _disposed;
+
+            /// <summary>Bricht den Lauf ab; nach dem Ende (entsorgt) wirkungslos.</summary>
+            public void Cancel()
+            {
+                lock (_gate)
+                    if (!_disposed) Cts.Cancel();
+            }
+
+            /// <summary>Am Ende des Laufs: der Abbruch wird entsorgt (M5).</summary>
+            public void Dispose()
+            {
+                lock (_gate)
+                {
+                    _disposed = true;
+                    Cts.Dispose();
+                }
+            }
         }
 
         sealed class Callback<T>(Action<T> report) : IProgress<T>
@@ -153,7 +172,7 @@ namespace Aitri.Views
         {
             ArgumentNullException.ThrowIfNull(o);
             if (_fs == null) throw new InvalidOperationException(@"CompareView.Init fehlt");
-            _run?.Cts.Cancel();
+            _run?.Cancel();
             var run = _run = new Run(_list = new CompareList(left, right, o));
             _shown = [];
             _selected = 0;
@@ -167,7 +186,7 @@ namespace Aitri.Views
         }
 
         /// <summary>Bricht einen laufenden Vergleich ab; die schon gelieferten Zeilen bleiben.</summary>
-        public void CancelRun() => _run?.Cts.Cancel();
+        public void CancelRun() => _run?.Cancel();
 
         /// <summary>Schließt die Ansicht (ein laufender Vergleich wird abgebrochen).</summary>
         public void CloseView()
@@ -191,6 +210,9 @@ namespace Aitri.Views
 
         async Task RunAsync(Run run, ICompareSide left, ICompareSide right, CompareOptions o)
         {
+            CompareRunState state;
+            IReadOnlyList<CompareRow> sorted;
+            string? failure = null;
             try
             {
                 IReadOnlyList<CompareRow> all = await FolderCompare.RunAsync(left, right, o,
@@ -211,21 +233,33 @@ namespace Aitri.Views
                     });
                 // alle Zeilen: die laufend gelieferten, die noch warten, sind darin enthalten
                 run.Pending.Clear();
-                run.List.Entries = Volatile.Read(ref run.Entries);
-                run.List.Finish(CompareRunState.Done, all);
-                if (ReferenceEquals(run, _run)) Replan(SyncTemplate.BothComplete);
+                state = CompareRunState.Done;
+                // sortiert wird im Hintergrund (100.000 Zeilen nicht auf dem UI-Thread, M2)
+                sorted = await Task.Run(() => CompareList.Sort(all));
             }
             catch (OperationCanceledException) when (run.Cts.IsCancellationRequested)
             {
                 Drain(run);
-                run.List.Finish(CompareRunState.Cancelled);
+                state = CompareRunState.Cancelled;
+                CompareRow[] kept = run.List.Rows.ToArray();
+                sorted = await Task.Run(() => CompareList.Sort(kept));
             }
             catch (Exception x)
             {
                 Trace.TraceError(@"Vergleich: " + x);
                 Drain(run);
-                run.List.Finish(CompareRunState.Failed, failure: x.Message);
+                state = CompareRunState.Failed;
+                failure = x.Message;
+                CompareRow[] kept = run.List.Rows.ToArray();
+                sorted = await Task.Run(() => CompareList.Sort(kept));
             }
+            finally
+            {
+                run.Dispose();
+            }
+            run.List.Entries = Volatile.Read(ref run.Entries);
+            run.List.Finish(state, sorted, failure, sorted: true);
+            if (state == CompareRunState.Done && ReferenceEquals(run, _run)) Replan(SyncTemplate.BothComplete);
             if (ReferenceEquals(run, _run)) Refresh();
         }
 
@@ -620,11 +654,11 @@ namespace Aitri.Views
                 IFileSystem fs = _fs;
                 var replaced = new Dictionary<CompareRow, CompareRow?>(ReferenceEqualityComparer.Instance);
                 IReadOnlyList<CompareRow> rows = list.Rows.ToArray();
-                IReadOnlyList<CompareRow> fresh = await Task.Run(() => SyncRefresh.Rebuild(rows, items, job,
-                    SideFactory(fs, list.LeftRoot), SideFactory(fs, list.RightRoot), list.Options, replaced));
+                IReadOnlyList<CompareRow> fresh = await Task.Run(() => CompareList.Sort(SyncRefresh.Rebuild(rows, items, job,
+                    SideFactory(fs, list.LeftRoot), SideFactory(fs, list.RightRoot), list.Options, replaced)));
                 if (ReferenceEquals(list, _list))
                 {
-                    list.Replace(fresh, replaced);
+                    list.Replace(fresh, replaced, sorted: true);
                     Replan(_template);
                 }
                 int skipped = job.Skipped.Count;
@@ -719,8 +753,10 @@ namespace Aitri.Views
             IReadOnlyList<CompareRow> rows = list.Filtered();
             try
             {
-                await _ui.CopyTextAsync(CompareExport.ToText(rows));
-                _ui.Notify(L.F("Vergleich kopiert: {0} Zeilen", CompareExport.Flatten(rows).Count()));
+                // der Text entsteht im Hintergrund (100.000 Zeilen, M2)
+                var (text, count) = await Task.Run(() => (CompareExport.ToText(rows), CompareExport.Flatten(rows).Count()));
+                await _ui.CopyTextAsync(text);
+                _ui.Notify(L.F("Vergleich kopiert: {0} Zeilen", count));
             }
             catch (Exception x)
             {
@@ -748,11 +784,8 @@ namespace Aitri.Views
                 bool exists = await Task.Run(() => fs.Stat(path) != null);
                 if (exists && !await ui.ConfirmAsync(L.F("„{0}“ gibt es schon. Ersetzen?", path), L.T("_Ersetzen"), L.T("Abbrechen"), yesIsDefault: false))
                     return;
-                await Task.Run(() =>
-                {
-                    using Stream s = fs.Create(path, overwrite: exists);
-                    CompareExport.WriteCsv(s, rows);
-                });
+                // erst in eine Teildatei, dann an den Zielnamen: scheitert das Schreiben, bleibt die alte Datei (M3)
+                await Task.Run(() => CompareExport.SaveCsv(fs, path, rows, replace: exists));
                 ui.Notify(L.F("Vergleich gespeichert: {0}", path));
             }
             catch (Exception x)

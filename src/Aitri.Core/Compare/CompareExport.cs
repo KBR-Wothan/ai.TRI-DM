@@ -20,6 +20,9 @@ namespace Aitri
 
         const string DateFormat = @"yyyy-MM-dd HH:mm:ss";
 
+        /// <summary>Stelle der Zustandsspalte in <see cref="Fields"/>.</summary>
+        const int StateField = 1;
+
         /// <summary>Das Zustandssymbol (Konzept 5.5).</summary>
         public static string Symbol(CompareState s) => s switch
         {
@@ -101,7 +104,9 @@ namespace Aitri
             foreach (CompareRow r in Flatten(rows))
             {
                 string[] f = Fields(r, StateLabel(r.State));
-                for (int i = 0; i < f.Length; i++) f[i] = RunLog.Escape(f[i]);
+                // die Zustandsspalte (Feld 1) erzeugt das Programm selbst: nie neutralisieren („= gleich“ bliebe sonst „'= gleich“)
+                for (int i = 0; i < f.Length; i++)
+                    if (i != StateField) f[i] = RunLog.Escape(f[i]);
                 sb.Append(string.Join(';', f)).Append("\r\n");
             }
             return sb.ToString();
@@ -116,6 +121,31 @@ namespace Aitri
             w.Flush();
         }
 
+
+        /// <summary>
+        /// Speichert die CSV-Datei sicher (M3): erst in eine versteckte Teildatei im selben Ordner, dann per Umbenennen an <paramref name="path"/>
+        /// – mit <paramref name="replace"/> ersetzt das eine vorhandene Datei (nur nach Rückfrage), sonst scheitert es, wenn dort inzwischen etwas
+        /// liegt. Scheitert das Schreiben, bleibt die alte Datei unverändert und die Teildatei wird entfernt. Datei-Ein-/Ausgabe: nie auf dem UI-Thread.
+        /// </summary>
+        public static void SaveCsv(IFileSystem fs, string path, IReadOnlyList<CompareRow> rows, bool replace)
+        {
+            ArgumentNullException.ThrowIfNull(fs);
+            ArgumentNullException.ThrowIfNull(path);
+            ArgumentNullException.ThrowIfNull(rows);
+            string dir = FsPath.Parent(path) ?? throw new ArgumentException(path, nameof(path));
+            string part = FsPath.Combine(dir, @"." + FsPath.Name(path) + @"." + Guid.NewGuid().ToString(@"N").Substring(0, 8) + @".aitri-part");
+            try
+            {
+                using (Stream s = fs.Create(part, overwrite: false)) WriteCsv(s, rows);
+                fs.Rename(part, path, replace);
+            }
+            catch
+            {
+                try { fs.DeleteFile(part); }
+                catch (Exception e) when (JobErrors.Classify(e, part) != null) { }
+                throw;
+            }
+        }
         /// <summary>Die Zeilen in Anzeigereihenfolge: jede Zeile, dann ihre Kindzeilen (rekursiv).</summary>
         public static IEnumerable<CompareRow> Flatten(IReadOnlyList<CompareRow> rows)
         {
