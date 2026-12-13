@@ -640,6 +640,45 @@ namespace ToxArchiv.Tests
             Assert.Equal(0, Cli(job.Name, "ziel=Remote"));
         }
 
+        // Die Konten ließen sich gerade nicht lesen (rclone scheitert an der Konfiguration, das Kennwort ist da): Fehler mit
+        // dem Grund, nicht „Anmeldung fehlt“ (das schickte den Benutzer zum Neu-Anmelden, das Konto ist aber da).
+        [Fact]
+        public void Run_RemotesUnreadable_IsFailed_NotAuthMissing()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            AssertOk(Run(job, 1));
+            RcloneConfig.EnsureEncrypted();
+            Assert.False(RcloneConfig.PasswordLost());
+            // verschlüsselter Teil zerstört, Kopfzeile bleibt
+            string conf = RcloneConfig.FilePath;
+            var lines = File.ReadAllLines(conf).ToList();
+            int at = lines.FindIndex(l => l.StartsWith("RCLONE_ENCRYPT_V0:", StringComparison.Ordinal));
+            Assert.True(at >= 0);
+            File.WriteAllLines(conf, lines.Take(at + 1).Concat(new[] { "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }));
+            Assert.False(RcloneConfig.PasswordLost());
+            var ziel = Bytes(zielDir);
+
+            var r = Run(job, 2);
+            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Single(r.Errors);
+            Assert.StartsWith(L.F("Die Konten ließen sich gerade nicht lesen: {0}", "").TrimEnd(), r.Errors[0]);
+            Assert.Equal(ziel, Bytes(zielDir));
+        }
+
+        // Das Konto fehlt wirklich (rclone liest die Konten, das Konto ist nicht dabei): weiter „Anmeldung fehlt“
+        [Fact]
+        public void Run_RemoteReallyMissing_StillAuthMissing()
+        {
+            Src("a.txt", "eins", M1);
+            var job = Job();
+            var gone = new BackupTarget { Name = "Weg", Kind = TargetKind.Dropbox, Remote = "fehlt", Path = "ziel" };
+            job.Targets.Add(gone);
+            var r = BackupRunner.Run(job, gone, new RunOptions { Now = T(1) }, new Progress());
+            Assert.Equal(RunResult.AuthMissing, r.Result);
+            Assert.Equal(new[] { L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", "Dropbox") }, r.Errors.ToArray());
+        }
+
         [Fact]
         public void CloudTarget_PasswordLost_ResultAuthMissing()
         {

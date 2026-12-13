@@ -210,7 +210,10 @@ namespace ToxArchiv
         static TargetFs Open(BackupTarget t, Progress p)
         {
             Rclone rc;
-            var fs = BackupRunner.OpenTarget(t, p, out rc);
+            TargetFs fs;
+            // Konten nicht lesbar ≠ Anmeldung fehlt: Meldung mit dem Grund
+            try { fs = BackupRunner.OpenTarget(t, p, out rc); }
+            catch (RcloneConfigException ex) { throw new TargetException(ex.UserText, RcloneProblem.Unreachable); }
             if (fs == null) throw new TargetException(RcloneErrors.MissingText(t.Kind), RcloneProblem.AuthExpired);
             return fs;
         }

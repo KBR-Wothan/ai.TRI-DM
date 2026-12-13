@@ -1025,7 +1025,7 @@
 1611	Not signed in
 1612	Storage full
 1613	Blocked by the organization
-1635	Sign-in to {0} has expired - please sign in again.
+1635	Sign-in to {0} has expired – please sign in again.
 1636	The storage at {0} is full.
 1637	{0} is blocked by your organization or needs approval from an administrator.
 1638	{0} is not reachable.
@@ -1175,7 +1175,7 @@
 1838	The source "{0}" does not exist.
 1839	The source "{0}" is listed twice.
 1840	The target "{0}" is listed twice in this job.
-1841	The target "{0}" is inside a source of this job. The backup would back itself up there - please choose a folder outside the sources.
+1841	The target "{0}" is inside a source of this job. The backup would back itself up there – please choose a folder outside the sources.
 1842	A source of this job is inside the target "{0}". Please choose a different target folder.
 1843	The target "{0}" is already used by the job "{1}". A target folder belongs to exactly one job.
 1844	New job
@@ -1195,7 +1195,7 @@
 1858	Starts the wizard for a new target: hard disk, network folder, Dropbox, OneDrive or Google Drive.
 1859	Takes the selected target out of the job. The files at the target itself are kept.
 1860	Rename ...
-1861	Changes the displayed name only. The location and storage mode of a saved target cannot be changed - a different location is a new target (remove and add).
+1861	Changes the displayed name only. The location and storage mode of a saved target cannot be changed – a different location is a new target (remove and add).
 1862	No target with time travel: the job keeps no older versions. Whatever is deleted or damaged in the source is also like that at the target after the next run.
 1863	Exclusions (one pattern per line, * and ?):
 1864	Files and folders that are not backed up. One pattern per line; * stands for any number of characters, ? for one character, for example *.tmp.
@@ -1219,7 +1219,7 @@
 1882	Remove target
 1883	Rename target
 1884	New name of the target:
-1885	The jobs cannot be read - nothing will be saved:
+1885	The jobs cannot be read – nothing will be saved:
 1886	Save job
 1887	The job cannot be saved like this:
 1888	The job could not be saved:
@@ -1624,3 +1624,5 @@
 2394	Target “{0}” does not hold the remembered backup. Nothing was stored.
 2395	The password could not be checked: no backup of this job is reachable right now. Nothing was stored.
 2396	That is not this backup. For a different location, please add a new target.
+2397	The accounts could not be read just now: {0}
+2398	rclone ended with exit code {0}.

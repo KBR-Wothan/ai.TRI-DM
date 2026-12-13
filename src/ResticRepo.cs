@@ -76,7 +76,9 @@ namespace ToxArchiv
         {
             message = "";
             Rclone rc;
-            var fs = BackupRunner.OpenTarget(t, p, out rc);
+            TargetFs fs;
+            try { fs = BackupRunner.OpenTarget(t, p, out rc); }
+            catch (RcloneConfigException ex) { message = ex.UserText; return RepoPlace.Unreachable; }
             if (fs == null) { message = RcloneErrors.MissingText(t.Kind); return RepoPlace.Unreachable; }
             return Probe(fs, out message);
         }

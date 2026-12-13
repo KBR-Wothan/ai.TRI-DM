@@ -2238,3 +2238,5 @@
 2394	Am Ziel „{0}“ liegt nicht die gemerkte Sicherung. Gespeichert wurde nichts.
 2395	Das Kennwort ließ sich nicht prüfen: Keine Sicherung dieses Auftrags ist gerade erreichbar. Gespeichert wurde nichts.
 2396	Dort liegt nicht diese Sicherung. Für einen anderen Ort bitte ein neues Ziel anlegen.
+2397	Die Konten ließen sich gerade nicht lesen: {0}
+2398	rclone endete mit Rückgabewert {0}.

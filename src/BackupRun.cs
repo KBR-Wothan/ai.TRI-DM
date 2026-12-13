@@ -288,7 +288,8 @@ namespace ToxArchiv
 
         /// <summary>Zugriff aufs Ziel für Lauf und Vergleichsansicht: rclone mit der Konfiguration des Ziels und dem Testhaken
         /// des Laufs. null bei einem Cloud-Ziel ohne nutzbare Anmeldung – das Kennwort der Konfiguration ist nicht lesbar, oder
-        /// das Konto (Remote) fehlt in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration).</summary>
+        /// das Konto (Remote) fehlt in der Konfiguration (z. B. nach dem Zurücksetzen einer verlorenen Konfiguration). Lassen sich
+        /// die Konten nicht lesen, wirft es RcloneConfigException (kein „Anmeldung fehlt“).</summary>
         internal static TargetFs OpenTarget(BackupTarget target, Progress p, out Rclone rc)
         {
             rc = null;
@@ -345,6 +346,8 @@ namespace ToxArchiv
                 d = new Dest(fs, rc, target.Kind, rep);
             }
             catch (OperationCanceledException) { rep.Cancelled = true; return Stop(rep, RunResult.Failed, L.T("Abgebrochen.")); }
+            // Die Konten ließen sich nicht lesen: Fehler mit dem Grund, nicht „Anmeldung fehlt“ (die Anmeldung kann in Ordnung sein)
+            catch (RcloneConfigException ex) { return Stop(rep, RunResult.Failed, ex.UserText); }
             catch (Exception ex) { return Stop(rep, RunResult.Failed, ex.Message); }
 
             FileStream runLock = null;

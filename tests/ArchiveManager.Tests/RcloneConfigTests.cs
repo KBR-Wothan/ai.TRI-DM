@@ -161,6 +161,26 @@ namespace ToxArchiv.Tests
             Assert.Contains("t", RcloneConfig.Remotes());
         }
 
+        // rclone lässt sich nicht starten (Datei ist kein Programm): ein Fehler, nicht „keine Konten“
+        [Fact]
+        public void Remotes_RcloneFails_Throws()
+        {
+            string fake = Path.Combine(dir.Path, "rclone.exe");
+            File.WriteAllText(fake, "kein Programm");
+            BackupPaths.RcloneOverride = fake;
+            var ex = Assert.Throws<RcloneConfigException>(() => RcloneConfig.Remotes());
+            Assert.False(string.IsNullOrWhiteSpace(ex.Message));
+            Assert.Null(RcloneConfig.TryRemotes());
+        }
+
+        // ... und eine Konfiguration ohne Konten ist weiterhin eine leere Liste
+        [Fact]
+        public void Remotes_NoAccounts_IsEmptyList()
+        {
+            Assert.Empty(RcloneConfig.Remotes());
+            Assert.Empty(RcloneConfig.TryRemotes());
+        }
+
         [Fact]
         public void Begin_CloudType_EncryptsConfigBeforeFirstWrite()
         {
