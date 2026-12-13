@@ -108,22 +108,10 @@ namespace Aitri
             }
         }
 
-        static void Observe(Task t) => t.ContinueWith(static x => _ = x.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+        static void Observe(Task t) => OwnThread.Observe(t);
 
         /// <summary>Eine Arbeit auf einem eigenen Thread (ein hängendes Dateisystem blockiert keinen Thread des Pools).</summary>
-        static Task<T> OnThread<T>(Func<T> work, string name)
-        {
-            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var t = new Thread(() =>
-            {
-                try { tcs.TrySetResult(work()); }
-                catch (OperationCanceledException e) { tcs.TrySetCanceled(e.CancellationToken); }
-                catch (Exception e) { tcs.TrySetException(e); }
-            })
-            { IsBackground = true, Name = name };
-            t.Start();
-            return tcs.Task;
-        }
+        static Task<T> OnThread<T>(Func<T> work, string name) => OwnThread.Run(work, name);
 
         static bool IsFsError(Exception x) => x is FsException or IOException or UnauthorizedAccessException;
 

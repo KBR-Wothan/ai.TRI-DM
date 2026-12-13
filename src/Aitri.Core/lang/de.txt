@@ -2034,3 +2034,11 @@
 2082	Es wurde kein Text erkannt.
 2083	Die Werkzeuge der Texterkennung lassen sich nicht prüfen: {0}
 2084	Die Werkzeuge der Texterkennung werden noch geprüft.
+2085	Duplikat von {0}
+2086	Links nicht lesbar: {0}
+2087	Rechts nicht lesbar: {0}
+2088	Links nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig
+2089	Rechts nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig
+2090	Verknüpfung (Link oder Junction) – Inhalt nicht verglichen
+2091	Inhalt nicht gelesen
+2092	Mehrere Einträge, die sich nur in der Schreibweise unterscheiden – nicht verglichen

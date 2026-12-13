@@ -1689,3 +1689,11 @@
 2082	No text was recognized.
 2083	The tools for text recognition cannot be checked: {0}
 2084	The tools for text recognition are still being checked.
+2085	Duplicate of {0}
+2086	Left side not readable: {0}
+2087	Right side not readable: {0}
+2088	Left side not reachable (no answer for {0} s) – comparison incomplete
+2089	Right side not reachable (no answer for {0} s) – comparison incomplete
+2090	Link or junction – contents not compared
+2091	Contents not read
+2092	Several entries that differ only in upper/lower case – not compared
