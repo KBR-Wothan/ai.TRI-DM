@@ -36,6 +36,8 @@ namespace Aitri
         readonly List<(OrganizeRow Row, string Reason)> _skipped = new();
         readonly Dictionary<string, string> _blocked;      // Ordnerebene (relativ) → Grund, warum nichts darunter geht
         int _moved;
+        readonly List<PathChange> _moves = new();         // je verschobener Datei alt → neu (nur der Lauf schreibt, eine Zeile nach der anderen)
+        IReadOnlyList<PathChange> _changes = [];
 
         public OrganizeJob(IPlatform p, string root, IReadOnlyList<OrganizeRow> rows, UndoJournal? journal)
         {
@@ -92,6 +94,12 @@ namespace Aitri
         /// <summary>So viele Dateien sind an ihrem Ziel.</summary>
         public int Moved => System.Threading.Volatile.Read(ref _moved);
 
+        /// <summary>
+        /// Nach dem Lauf (auch nach Fehler oder Abbruch): je Datei, die an ihrem Ziel steht, alt → neu, damit offene Listen-Tabs folgen; neu
+        /// angelegte Ordner fehlen (<see cref="Job.PathChanges"/>).
+        /// </summary>
+        public override IReadOnlyList<PathChange> PathChanges => System.Threading.Volatile.Read(ref _changes);
+
         protected internal override async Task RunAsync(JobContext ctx)
         {
             if (_rows.Length == 0) return;
@@ -113,7 +121,8 @@ namespace Aitri
             }
             finally
             {
-                // auch nach Fehler oder Abbruch: alles, was geschehen ist, als eine Aktion
+                // auch nach Fehler oder Abbruch: alles, was geschehen ist, als eine Aktion; die Listen-Tabs folgen den Verschiebungen
+                System.Threading.Volatile.Write(ref _changes, _moves.ToArray());
                 undo.Commit(this, _root);
             }
         }
@@ -162,6 +171,7 @@ namespace Aitri
             }).ConfigureAwait(false);
             if (!renamed) { SkippedByError(row, from); return; }
             undo.AddAt(fs, UndoStepKind.Moved, from, to);
+            _moves.Add(new PathChange(from, to));
             System.Threading.Interlocked.Increment(ref _moved);
         }
 
