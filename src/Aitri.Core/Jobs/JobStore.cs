@@ -41,7 +41,11 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(place);
             _dir = Path.Combine(place.Dir, FolderName);
             _canSave = place.CanSave;
+            SettingsDir = place.Dir;
         }
+
+        /// <summary>Der Einstellungsort, unter dem die Jobs liegen (für die Datenbank der Belegdaten, <see cref="DocStore.For"/>).</summary>
+        public string SettingsDir { get; }
 
         /// <summary>Was beim letzten <see cref="All"/> (bzw. <see cref="Get"/>) nicht geladen werden konnte, je Datei ein übersetzter Satz.</summary>
         public IReadOnlyList<string> Problems

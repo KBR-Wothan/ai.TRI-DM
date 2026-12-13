@@ -142,6 +142,46 @@ namespace Aitri.Core.Tests
             Assert.True(w.Check(Fields(certainty: unused)).Proposal.Safe);
         }
 
+        /// <summary>
+        /// Belegdaten (Stufe A): geprüft an den Vorschlag; was aufgeht, lässt „sicher“ stehen. Geht etwas nicht auf (oder waren sie unbrauchbar):
+        /// Marke „Belegdaten prüfen“, nie sicher. Die Felder der KI werden nicht verändert; eine von Hand geänderte Zeile behält sie.
+        /// </summary>
+        [Fact]
+        public void Data_CheckedAttached_ImplausibleOrBrokenNeverSafe()
+        {
+            var w = new World();
+            static DocData Invoice(string gross) => new()
+            {
+                Type = "rechnung",
+                Fields = [new DocField { Name = "netto", Value = "100.00", Certainty = Certainty.High }, new DocField { Name = "ust", Value = "19.00", Certainty = Certainty.High },
+                    new DocField { Name = "brutto", Value = gross, Certainty = Certainty.High }],
+            };
+
+            DocData ok = Invoice("119.00");
+            CheckedProposal c = w.Check(Fields() with { Data = ok });
+            Assert.True(c.Proposal.Safe);
+            Assert.Equal(Marks.None, c.Marks);
+            Assert.Equal("119.00", c.Proposal.Data!.Value("brutto"));
+            Assert.NotSame(ok, c.Proposal.Data);
+
+            c = w.Check(Fields() with { Data = Invoice("129.00") });
+            Assert.False(c.Proposal.Safe);
+            Assert.Equal(Marks.DataCheck, c.Marks);
+            Assert.True(c.Proposal.Data!.NeedsReview);
+
+            c = w.Check(Fields() with { DataProblem = "Belegdaten unbrauchbar: x" });
+            Assert.False(c.Proposal.Safe);
+            Assert.Equal(Marks.DataCheck, c.Marks);
+            Assert.Equal("Belegdaten unbrauchbar: x", c.Proposal.DataProblem);
+
+            // von Hand geändert: Belegdaten bleiben und werden neu geprüft
+            Proposal edited = w.Check(Fields() with { Data = Invoice("129.00") }).Proposal.Copy();
+            edited.Name = "Stadtwerke Musterstadt - Abrechnung - 260101.pdf";
+            CheckedProposal r = w.Recheck(edited);
+            Assert.Equal("129.00", r.Proposal.Data!.Value("brutto"));
+            Assert.True((r.Marks & Marks.DataCheck) != 0);
+        }
+
         [Theory]
         [InlineData("neuer Absender")]
         [InlineData("kein Absender")]
