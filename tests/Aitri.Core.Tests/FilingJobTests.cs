@@ -55,6 +55,27 @@ namespace Aitri.Core.Tests
                 job.PathChanges);
         }
 
+        /// <summary>
+        /// Ein Beleg, der abgelegt ist, dessen Vermerk aber nicht ganz gelang (erkannter Text gesperrt: „Abgelegt, aber nicht alles vermerkt“),
+        /// steht trotz Hinweis in den Pfadänderungen – die Datei ist schon verschoben, ein Listen-Tab darf den alten Pfad nicht behalten.
+        /// </summary>
+        [Fact]
+        public async Task FilingJob_PathChanges_FiledButBookkeepingFailed_StillListed()
+        {
+            TransferEntry a = _e.Receipt("a.pdf", "a.pdf", @"Haus\Strom");
+            var job = new FilingJob(_e.Filer(), [Row(a)], _e.Job.Name);
+
+            using (new FileStream(_e.TextOf(a), FileMode.Open, FileAccess.Read, FileShare.None))      // der Text lässt sich nicht löschen
+                await Run(job);
+
+            string filed = _e.T.P("Archiv/Haus/Strom/a.pdf");
+            FileOutcome o = Assert.Single(job.Outcomes);
+            Assert.Equal(filed, o.FinalPath);
+            Assert.StartsWith("Abgelegt, aber nicht alles vermerkt", o.Problem);
+            Assert.True(File.Exists(filed));
+            Assert.Equal(new[] { new PathChange(a.File, filed) }, job.PathChanges);
+        }
+
         /// <summary>Ein Listen-Tab mit einem Beleg aus dem Transferordner zeigt nach dem Ablegen den neuen Pfad.</summary>
         [Fact]
         public async Task FilingJob_ListTabFollows()
