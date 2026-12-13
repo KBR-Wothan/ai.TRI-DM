@@ -16,7 +16,7 @@ Schutz ungespeicherter Änderungen (Einzelheiten unten). Davor kamen **Stand 2.1
 **Stand 2 (Version 0.2.0)**: Rückgängig, Mehrfach-Umbenennen, Betrachter, Schnellansicht, externe Betrachter und Editoren sowie die
 KI-Grundlage mit vier KI-Funktionen. Jeder weitere Stand ist für sich nutzbar und wird hier veröffentlicht. Geplant sind:
 
-4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären.
+4. Suche, flache Ansicht, Ordnervergleich und Angleichen. **KI:** Zusammenfassen, Ordner aufräumen, Fehler erklären (als Stand 4.1 fertig, erscheinen mit Version 0.4.0; siehe *KI → Die Funktionen*).
 5. zip-Archive, Ordnergrößen, Prüfsummen, Terminal, Explorer-Kontextmenü („Weitere Optionen“), Eigenschaften, Feinschliff. **KI:** MCP-Server. *Ende Version 1.*
 6. Bereich **„Prüfen“**: alle Funktionen des heutigen ArchiveManagers.
 7. Bereich **„Sichern“**: Sicherung mit Aufträgen, Cloud-Zielen, Spiegeln und Vergleichsansicht.
@@ -378,6 +378,10 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   | Umbenennen nach Beispiel | die von Hand geänderten Zeilen (Name vorher und nachher) und eine Auswahl der übrigen Namen |
   | Namen aus dem Inhalt | je Datei ihr Name, der gelesene Text (höchstens 20.000 Zeichen der ersten 5 Seiten), die Hinweise und die Absenderliste; bei Scans ohne Text und bei Bilddateien Seitenbilder (höchstens 2 je Datei, längste Seite 1.600 Bildpunkte) |
   | Belegeingang | je Beleg der Name des Scans (ohne Ordner), der erkannte Text (höchstens 20.000 Zeichen der ersten N Seiten, Vorgabe 5), Vorlage, Hinweise und Absenderliste des Jobs, ausgewählte Beispiele aus Archiv und Korrekturen (Dateinamen mit Ordnerpfad relativ zur Archivwurzel, Vorgabe höchstens 30) und die Ordner unter der Archivwurzel (bei großen Archiven gekürzt); nur mit „Seitenbilder zusätzlich senden“ die Seiten als Bilder (150 dpi, längste Seite höchstens 1.600 Bildpunkte) |
+  | Zusammenfassen (Datei) | der gelesene **Text** (höchstens 20.000 Zeichen der ersten 30 Seiten) und der Dateiname; nie Seitenbilder, bei Scans ohne Text nichts |
+  | Zusammenfassen (Ordner) | der Name des Ordners (nie sein voller Pfad) und eine Liste der Einträge: Pfad relativ zum Ordner, Größe, Änderungsdatum (höchstens 300 Einträge, 2 Ebenen); nie ein Inhalt |
+  | Ordner aufräumen | Namen, Größe und Änderungsdatum der Dateien direkt im Ordner (höchstens 300), die Namen der vorhandenen Unterordner und Ihre Vorgabe, wonach geordnet werden soll (ob Umbenennen erlaubt ist, steht dabei); nie ein Inhalt |
+  | Fehler erklären | höchstens 5 Fehler: Art des Auftrags, Art des Fehlers, Meldung und Pfad – Benutzerordner und Benutzername ersetzt (`~`, `%USERNAME%`) – und ob ein Netzlaufwerk beteiligt ist; nie ein Inhalt |
 
 - Ein **lokaler** Anbieter ist in der Rückfrage als „bleibt im eigenen Rechner bzw. Netz“ gekennzeichnet.
 - **Schlüssel** liegen nur in `secrets.dat`, mit Windows (DPAPI) für den angemeldeten Benutzer verschlüsselt – nie im Klartext, nie
@@ -396,7 +400,7 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
 - **Monatslimit (USD)**: ist es erreicht, fragt ai.TRI vor jedem weiteren Senden nach (leer = kein Limit). Lokale Anbieter zählen nicht
   zum Limit.
 
-### Die vier Funktionen
+### Die Funktionen
 
 - **Befehlspalette in Alltagssprache** (Strg+P): einen Satz tippen, z. B. „zeige nur PDFs von letzter Woche, die größten zuerst“.
   Findet sich kein passender Befehl, erscheint die Zeile „Mit KI: …“ (ein `?` am Anfang fragt immer die KI). Eingabe sendet; die
@@ -418,13 +422,45 @@ Darunter wählt man **je Funktion** den Anbieter (oder „aus“), auf Wunsch ei
   (F2) oder abwählen (Leertaste); Esc hält das Holen an, erhaltene Vorschläge bleiben. Scheitert eine Anfrage am Netz oder an der
   Anmeldung, hält das Holen von selbst an („Angehalten nach n von m: …“), statt denselben Fehler für jede Datei zu melden. Umbenannt
   wird erst mit „Umbenennen“ – als eine Rückgängig-Aktion; neue Absender kommen dann in die Liste.
+- **Zusammenfassen** (Strg+Umschalt+Q, Mac Cmd+Alt+U): fasst die Datei oder den Ordner **unter dem Cursor** zusammen – nur auf
+  Tastendruck, nie beim Bewegen des Cursors oder in der Schnellansicht. Das Ergebnis erscheint in einem eigenen Fenster mit Text,
+  Stichpunkten und der Angabe, was gesendet wurde („Gesendet: …“); **Kopieren** legt es in die Zwischenablage. Bei einer **Datei** liest
+  der abgeschottete Leseprozess den **Text** (pdf, docx, xlsx, pptx, txt, md, csv; höchstens 30 Seiten und 20.000 Zeichen – mehr wird
+  gekürzt, das Fenster sagt „Gekürzt: nur der Anfang wurde gesendet.“). **Seitenbilder werden nie gesendet**: ein Scan ohne Textebene
+  oder eine Datei mit kaum Text bringt die Meldung „Die Datei enthält keinen lesbaren Text …“, und es wird nichts gesendet. Bei einem
+  **Ordner** geht ein Überblick an die KI: Namen, Größen und Änderungsdaten von höchstens 300 Einträgen bis zwei Ebenen tief (ohne
+  versteckte und Systemeinträge), nie ein Inhalt. Zusammenfassen ändert nie etwas.
+- **Ordner aufräumen** (Strg+Umschalt+O, Mac Cmd+Alt+O): die KI schlägt vor, die Dateien des Ordners in **Unterordner** zu sortieren.
+  Es wirkt auf die markierten Dateien, sonst auf alle Dateien direkt im Ordner (mindestens 2, höchstens 300; keine Unterordner). Im
+  Startdialog wählt man, **wonach geordnet wird**: nach Art (Rechnungen, Verträge, Fotos …), nach Jahr, nach Art und Jahr oder frei
+  beschrieben. Das Kästchen **„Dateien dürfen umbenannt werden“** ist **aus**; nur wenn man es setzt, schlägt die KI auch neue Namen vor
+  – die Endung bleibt immer. Gesendet werden nur Namen, Größe und Datum der Dateien und die Namen vorhandener Unterordner, **nie
+  Inhalte** (Abweichung vom Konzept: „auf Wunsch Inhalte“ gibt es in 4.1 nicht). Zielordner liegen immer unter dem Ordner, höchstens
+  drei Ebenen tief. Die **Vorschau** zeigt die Zuordnung nach Zielordner gruppiert (neue Ordner mit „(neu)“, Unveränderte grau am
+  Ende); **F2** (Mac: **Cmd+R**) ändert Zielordner bzw. Namen einer Zeile, die **Leertaste** wählt eine Zeile ab, Strg+A wählt alle ohne
+  Konflikt. Zeilen mit Konflikt oder unerlaubten Zeichen sind rot markiert und müssen geändert oder abgewählt werden. Erst
+  **Ausführen** ändert etwas – als **ein Auftrag** in der Warteschlange und als **eine** Rückgängig-Aktion: **Strg+Z** nimmt alles auf
+  einmal zurück (die Dateien an ihren alten Platz, dann die neu angelegten leeren Ordner in den Papierkorb). Hat man inzwischen eine
+  eigene Datei in einen neu angelegten Ordner gelegt, lehnt die Rücknahme ab: nichts geht verloren, die Meldung nennt den Ordner.
+  Beim Ausführen wird jede Zeile neu geprüft: eine inzwischen geänderte Datei oder ein belegtes Ziel wird übersprungen. Es wird
+  **nie etwas ersetzt oder gelöscht**.
+- **Fehler erklären** (Strg+Umschalt+E, Mac Cmd+Alt+E): erklärt Ursache und Lösung eines Dateifehlers in verständlichen Worten. Drei
+  Wege: der Knopf **„Erklären (KI)“** im Fehlerdialog eines Auftrags (die Erklärung erscheint im Dialog, der Auftrag wartet weiter),
+  derselbe Knopf an einem beendeten Auftrag mit Problemen in der Warteschlange und die Taste für den jüngsten solchen Auftrag. Gesendet
+  werden höchstens fünf Fehler (gleiche Meldungen einmal): Art des Auftrags, Art des Fehlers, Meldung und Pfad – **ohne Benutzerordner**
+  (er wird durch `~` ersetzt, der Benutzername durch `%USERNAME%`) – und ob ein Netzlaufwerk beteiligt ist; nie ein Dateiinhalt.
+  Fehler erklären ändert nie etwas.
 
-Bei allen Funktionen gilt: erst die Vorschau, dann das Ausführen über die Warteschlange, alles rückgängig machbar. Unbrauchbare
+Alle drei fragen vor dem ersten Senden (**Zustimmung je Funktion und Anbieterziel**) und zählen zum Monatslimit; ohne eingerichtete
+Funktion erscheinen sie nicht in der Befehlspalette, der Knopf fehlt, und die Taste meldet „Für diese Funktion ist kein KI-Anbieter
+eingerichtet.“
+
+Bei allen Funktionen, die Dateien ändern, gilt: erst die Vorschau, dann das Ausführen über die Warteschlange, alles rückgängig machbar. Unbrauchbare
 Antworten (Pfadtrenner, `..`, doppelte oder reservierte Namen, zu lange Namen, leere Antwort, Ablehnung durch das Modell) werden
 markiert und nie ausgeführt – nur „Namen aus dem Inhalt“ und der Belegeingang ersetzen unerlaubte Zeichen und Gerätenamen in einem
 Vorschlag (siehe oben), statt ihn abzulehnen.
 
-Die fünfte KI-Funktion ist der **Belegeingang** (eigener Abschnitt unten); in den KI-Einstellungen heißt seine Zeile „Belegeingang“.
+Dazu kommt der **Belegeingang** (eigener Abschnitt unten); in den KI-Einstellungen heißt seine Zeile „Belegeingang“. Insgesamt zeigen die KI-Einstellungen damit acht Funktionen mit je eigenem Anbieter, Modell und eigener Zustimmung.
 
 ### Lesen der Dokumente
 
@@ -720,6 +756,7 @@ reserviert.
 
 Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 
+- Stand 4.1: Zusammenfassen Cmd+Alt+U, Ordner aufräumen Cmd+Alt+O, Fehler erklären Cmd+Alt+E.
 - Stand 2.1: Pfad kopieren Cmd+Alt+C, Rechtsklickmenü Strg+Cmd+M.
 - Stand 2: Ansehen Cmd+Y, eingebauter Betrachter Cmd+Umschalt+Y, Bearbeiten Cmd+E.
 - Stand 2: Schnellansicht Cmd+Alt+Y, Mehrfach-Umbenennen Cmd+Umschalt+R, Rückgängig Cmd+Z.
@@ -768,6 +805,9 @@ Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 | Endgültig löschen | Umschalt+F8, Umschalt+Entf |
 | Rückgängig | Strg+Z |
 | Rückgängig-Verlauf | – |
+| Zusammenfassen (KI) | Strg+Umschalt+Q |
+| Ordner aufräumen (KI) | Strg+Umschalt+O |
+| Letzten Fehler erklären (KI) | Strg+Umschalt+E |
 | Mit Standardprogramm öffnen | – (Eingabe auf einer Datei tut dasselbe) |
 | Belegeingang öffnen | – |
 | Belegeingang: jetzt abarbeiten | – |
@@ -822,7 +862,7 @@ Weitere Werkzeuge (jeweils `powershell -NoProfile -ExecutionPolicy Bypass -File 
   das Hauptfenster mit Titelleiste und F-Tasten-Leiste, die Rechtsklickmenüs (Zeile, freie Fläche, Tab), das Infofenster,
   die Rückfrage beim endgültigen Löschen mit Namen, der Betrachter (Text, Hex, Bild), das Mehrfach-Umbenennen (Konflikte,
   Muster aus Sprache, Namen aus dem Inhalt), die Absenderliste, die KI-Einstellungen mit Verbrauch, die Rückfrage vor dem
-  Senden, der Rückgängig-Verlauf, das Belegeingang-Fenster, das Job-Fenster (oben, Benennung, KI), die Erlaubnis eines Jobs und die
+  Senden, die KI-Werkzeuge von Stand 4.1 (Zusammenfassen, Ordner aufräumen mit Start und Vorschau, Fehler erklären), der Rückgängig-Verlauf, das Belegeingang-Fenster, das Job-Fenster (oben, Benennung, KI), die Erlaubnis eines Jobs und die
   Meldung am Infobereich. Spiegelt wie `tools\test.ps1` (auch `AITRI_BUILD_DIR`).
 - `tools\lang.ps1` – sammelt die Texte. Sie stehen im Quelltext deutsch, Englisch liegt in `src\Aitri.Core\lang\en.txt`;
   nach Textänderungen ausführen.
