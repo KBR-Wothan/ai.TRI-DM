@@ -123,9 +123,16 @@ namespace ToxArchiv
         /// <summary>Der letzte Lauf, der weder Probelauf noch „läuft bereits“ war; null, wenn es keinen gibt.</summary>
         public static RunEntry LastReal(string jobId, string targetId)
         {
+            return LastReal(jobId, targetId, null);
+        }
+
+        /// <summary>Wie <see cref="LastReal(string, string)"/>, überspringt dazu die Läufe, für die skip true liefert (z. B. einen
+        /// Lauf, der an einer inzwischen behobenen Voraussetzung scheiterte: BackupStatus.Resolved).</summary>
+        public static RunEntry LastReal(string jobId, string targetId, Func<RunEntry, bool> skip)
+        {
             var all = Read(jobId, targetId);
             for (int i = all.Count - 1; i >= 0; i--)
-                if (all[i].Kind != RunKind.DryRun && all[i].Result != RunResult.AlreadyRunning) return all[i];
+                if (all[i].Kind != RunKind.DryRun && all[i].Result != RunResult.AlreadyRunning && (skip == null || !skip(all[i]))) return all[i];
             return null;
         }
 

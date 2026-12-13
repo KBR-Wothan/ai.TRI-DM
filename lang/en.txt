@@ -1528,8 +1528,6 @@
 2297	If you chose a different folder, enter that folder in these lines instead.
 2298	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
 2299	At the target “{0}” the key of an earlier password could not be removed; nothing was changed: {1}
-2300	The new password is stored. However, the job could not be saved, so the old password still opens the backup as well. Please save the job or start a backup; the old key is then removed: {0}
-2301	Keys not noted: {0}
 2302	The target folder is not empty. Please choose an empty folder.
 2303	The target folder cannot be reached.
 2304	The target folder contains an encrypted backup. Please choose a different folder – or the storage mode “Encrypted” to continue it.
@@ -1585,7 +1583,6 @@
 2354	Please save first.
 2355	This target has no backup yet. For a different location, please remove the target and add it again.
 2356	The backup stays at the target and can only be read with the emergency sheet.
-2357	The job has been saved, but the password or the link to the backup could not be stored:
 2358	The job has been deleted, but not its password: {0}
 2359	Encrypted targets cannot be compared – their content can only be read with the password (see emergency sheet).
 2360	Confirm emergency sheet …
@@ -1606,7 +1603,6 @@
 2377	Change password
 2378	Cancelled. The password is unchanged.
 2379	The password is unchanged.
-2380	Removing the old password at the targets was cancelled; the next run will finish it.
 2381	The password has been changed. Please save and confirm the new emergency sheet now – the old one is no longer valid.
 2382	Enter password
 2383	Cancelled. Nothing was stored.
@@ -1627,3 +1623,16 @@
 2399	The password is missing on this computer, cannot be read or does not match the backup (e.g. after moving to a new computer): enter the password from the emergency sheet. It is checked at the targets.
 2400	The password of this job is missing on this computer, cannot be read or does not match the backup, for example after moving to a new computer. Please enter the password from the emergency sheet. It is checked at the targets and only then stored.
 2401	A target of this job already has a backup with the previous password, so a new password is not stored. Please choose “Enter password …” first.
+2403	The password or the link to the backup could not be stored – the job has not been saved:
+2404	The job has been saved, but its password, which is no longer needed, could not be removed: {0}
+2405	The new password is stored and the old one has been removed at all targets. However, the job could not be saved: {0}
+2406	The new password is stored. However, the job could not be saved ({0}), so it is not recorded where the old password is still valid: it still opens the backup at {1}, and no run will fix that by itself. It can be removed with restic and the new password (commands as on the emergency sheet): {2}.
+2408	Please save and confirm the new emergency sheet now.
+2409	The password has been changed.
+2410	The password has been changed. At the target {0} the old password still opens the backup until the next run removes the old key there.
+2411	An extra key was left at the target “{0}” (ID {1}); with it, the discarded new password also opens the backup. It is not removed automatically; it can be removed with “restic key remove {1}”.
+2412	At the target {0} it could not be checked whether a key with the discarded new password was left; “restic key list” shows the keys.
+2415	Creating the encrypted backup in this folder was interrupted. Please empty the folder and start again.
+2417	The backup has been created, but its key file at the target still names the Windows user and computer name in plain text: {0}
+2421	The encrypted backup at the target contains snapshots of several jobs, and this target has not remembered which ones belong to it. Please remove the target and connect the existing backup again; you can then choose which snapshots to continue.
+2422	A backup is running. Cloud targets can only be checked once it has finished or been cancelled.

@@ -2043,7 +2043,6 @@
 2199	repo.txt
 2200	restic meldet einen Fehler ({0}): {1}
 2201	Die gemerkte Verbindung dieses Ziels zu seiner Sicherung ist beschädigt: {0}
-2202	^[0-9a-fA-F]{64}$
 2203	Kennung oder Marke der Bindung ungültig
 2204	Stand: {0}
 2205	Stände am Ziel: {0}
@@ -2141,8 +2140,6 @@
 2297	Haben Sie einen anderen Ordner gewählt, tragen Sie in diesen Zeilen stattdessen diesen Ordner ein.
 2298	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.
 2299	Am Ziel „{0}“ ließ sich der Schlüssel eines früheren Kennworts nicht entfernen, nichts wurde geändert: {1}
-2300	Das neue Kennwort ist abgelegt. Der Auftrag ließ sich aber nicht speichern, darum öffnet auch das alte Kennwort die Sicherung noch. Bitte den Auftrag speichern oder eine Sicherung starten, dann wird der alte Schlüssel entfernt: {0}
-2301	Nicht vermerkte Schlüssel: {0}
 2302	Der Zielordner ist nicht leer. Bitte einen leeren Ordner wählen.
 2303	Der Zielordner ist nicht erreichbar.
 2304	Im Zielordner liegt eine verschlüsselte Sicherung. Bitte einen anderen Ordner wählen – oder die Ablageart „Verschlüsselt“, um sie fortzusetzen.
@@ -2198,7 +2195,6 @@
 2354	Bitte zuerst speichern.
 2355	Dieses Ziel hat noch keine Sicherung. Für einen anderen Ort bitte das Ziel entfernen und neu anlegen.
 2356	Die Sicherung am Ziel bleibt liegen und ist nur noch mit dem Notfallblatt lesbar.
-2357	Der Auftrag ist gespeichert, das Kennwort oder die Verbindung zur Sicherung ließ sich aber nicht ablegen:
 2358	Der Auftrag ist gelöscht, sein Kennwort aber nicht: {0}
 2359	Verschlüsselte Ziele lassen sich nicht vergleichen – der Inhalt ist nur mit dem Kennwort lesbar (siehe Notfallblatt).
 2360	Notfallblatt bestätigen …
@@ -2220,7 +2216,6 @@
 2377	Kennwort ändern
 2378	Abgebrochen. Das Kennwort ist unverändert.
 2379	Das Kennwort ist unverändert.
-2380	Das Entfernen des alten Kennworts an den Zielen wurde abgebrochen; das holt der nächste Lauf nach.
 2381	Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.
 2382	Kennwort eingeben
 2383	Abgebrochen. Gespeichert wurde nichts.
@@ -2242,3 +2237,16 @@
 2400	Das Kennwort dieses Auftrags fehlt auf diesem Rechner, ist nicht lesbar oder passt nicht zur Sicherung, zum Beispiel nach dem Umzug auf einen neuen Rechner. Bitte das Kennwort vom Notfallblatt eintragen. Es wird an den Zielen geprüft und erst dann abgelegt.
 2401	Ein Ziel dieses Auftrags hat schon eine Sicherung mit dem bisherigen Kennwort; ein neues Kennwort wird darum nicht abgelegt. Bitte zuerst „Kennwort eingeben …“ wählen.
 2402	 /d /c type \\\\.\\pipe\\
+2403	Das Kennwort oder die Verbindung zur Sicherung ließ sich nicht ablegen – der Auftrag ist nicht gespeichert:
+2404	Der Auftrag ist gespeichert, sein nicht mehr gebrauchtes Kennwort ließ sich aber nicht entfernen: {0}
+2405	Das neue Kennwort ist abgelegt und das alte an allen Zielen entfernt. Der Auftrag ließ sich aber nicht speichern: {0}
+2406	Das neue Kennwort ist abgelegt. Der Auftrag ließ sich aber nicht speichern ({0}), darum ist nicht vermerkt, wo das alte Kennwort noch gilt: Es öffnet die Sicherung weiter an {1}, und das behebt kein Lauf von selbst. Entfernen lässt es sich mit restic und dem neuen Kennwort (Befehle wie auf dem Notfallblatt): {2}.
+2408	Bitte jetzt das neue Notfallblatt speichern und bestätigen.
+2409	Das Kennwort ist geändert.
+2410	Das Kennwort ist geändert. Am Ziel {0} öffnet das alte Kennwort die Sicherung noch, bis der nächste Lauf dort den alten Schlüssel entfernt.
+2411	Am Ziel „{0}“ blieb ein zusätzlicher Schlüssel zurück (Kennung {1}); mit ihm öffnet auch das verworfene neue Kennwort die Sicherung. Er wird nicht von selbst entfernt; entfernen lässt er sich mit „restic key remove {1}“.
+2412	Am Ziel {0} ließ sich nicht prüfen, ob ein Schlüssel mit dem verworfenen neuen Kennwort zurückblieb; „restic key list“ zeigt die Schlüssel.
+2415	Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten.
+2417	Die Sicherung ist angelegt, aber ihre Schlüsseldatei am Ziel nennt noch Windows-Benutzer und Rechnername im Klartext: {0}
+2421	Die verschlüsselte Sicherung am Ziel enthält Stände mehrerer Aufträge, und dieses Ziel hat sich nicht gemerkt, welche zu ihm gehören. Bitte das Ziel entfernen und die vorhandene Sicherung neu verbinden; dabei lässt sich wählen, welche Stände fortgesetzt werden.
+2422	Eine Sicherung läuft. Cloud-Ziele lassen sich erst prüfen, wenn sie fertig ist oder abgebrochen wurde.

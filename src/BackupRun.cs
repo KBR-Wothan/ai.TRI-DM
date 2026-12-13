@@ -368,7 +368,7 @@ namespace ToxArchiv
                 {
                     case StoreMode.Mirror: MirrorRunner.Run(job, d.Fs, state, o, p, rep); break;
                     case StoreMode.TimeTravel: RunTimeTravel(job, d, state, stamp, o, p, rep); break;
-                    case StoreMode.Encrypted: ResticRunner.Run(job, target, d.Fs, state, o, p, rep); break;
+                    case StoreMode.Encrypted: ResticRunner.Run(job, target, state, o, p, rep); break;
                     default: throw new NotSupportedException("StoreMode " + target.Mode);
                 }
             }

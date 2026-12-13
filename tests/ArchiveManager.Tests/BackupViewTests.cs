@@ -159,7 +159,44 @@ namespace ToxArchiv.Tests
             // ein Ergebnis des Laufs wird zum Zustand
             Assert.Equal(TargetStatus.RepoMismatch, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.RepoMismatch }, false, false, false));
             Assert.True(BackupStatus.IsError(TargetStatus.RepoMismatch));
-            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.SheetMissing }, false, false, false));
+            // das Notfallblatt ist inzwischen bestätigt: der Lauf, der daran scheiterte, zählt nicht mehr
+            Assert.Equal(TargetStatus.Never, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.SheetMissing }, false, false, false));
+        }
+
+        // Veralteter Zustand: Der letzte Lauf scheiterte am unbestätigten Notfallblatt bzw. am fehlenden Kennwort, das ist
+        // inzwischen behoben – die Zeile zeigt den Lauf davor (bzw. „noch nie“), nicht mehr den behobenen Fehler
+        [Fact]
+        public void Status_ResolvedPrecondition_ShowsRunBefore()
+        {
+            var job = new BackupJob { Name = "J" };
+            var t = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Tresor", Mode = StoreMode.Encrypted };
+            job.Targets.Add(t);
+            var t0 = DateTime.Now.AddHours(-3);
+            RunHistory.Append(job.Id, t.Id, RunKind.Regular, Report(RunResult.Ok, t0), null);
+            RunHistory.Append(job.Id, t.Id, RunKind.Regular, Report(RunResult.SheetMissing, t0.AddHours(1)), null);
+            JobSecret.Write(job.Id, "ein gutes Kennwort");
+            Func<RunEntry, bool> skip = e => BackupStatus.Resolved(job, t, e);
+
+            // noch unbestätigt: der Fehler bleibt
+            Assert.Equal(RunResult.SheetMissing, RunHistory.LastReal(job.Id, t.Id, skip).Result);
+            Assert.Equal(TargetStatus.SheetMissing, BackupStatus.Of(job, t, RunHistory.LastReal(job.Id, t.Id, skip), false, false, false));
+            // bestätigt: der Lauf davor gilt
+            t.SheetConfirmed = true;
+            var e1 = RunHistory.LastReal(job.Id, t.Id, skip);
+            Assert.Equal(RunResult.Ok, e1.Result);
+            Assert.Equal(TargetStatus.Ok, BackupStatus.Of(job, t, e1, false, false, false));
+
+            // Kennwort fehlte beim letzten Lauf; abgelegt wurde es erst danach („Kennwort eingeben …“)
+            var t1 = DateTime.Now.AddHours(-1);
+            RunHistory.Append(job.Id, t.Id, RunKind.Regular, Report(RunResult.PasswordMissing, t1), null);
+            File.SetLastWriteTimeUtc(Path.Combine(data, "kennwort", job.Id + ".pass"), t1.ToUniversalTime().AddMinutes(-30));
+            Assert.Equal(RunResult.PasswordMissing, RunHistory.LastReal(job.Id, t.Id, skip).Result);   // vor dem Lauf abgelegt
+            JobSecret.Write(job.Id, "ein gutes Kennwort");                                               // nach dem Lauf
+            Assert.Equal(RunResult.Ok, RunHistory.LastReal(job.Id, t.Id, skip).Result);
+            Assert.Equal(TargetStatus.Never, BackupStatus.Of(job, t, new RunEntry { Result = RunResult.PasswordMissing, End = t1 }, false, false, false));
+            // ohne lesbares Kennwort bleibt es beim Fehler
+            JobSecret.Delete(job.Id);
+            Assert.Equal(RunResult.PasswordMissing, RunHistory.LastReal(job.Id, t.Id, skip).Result);
         }
 
         [Fact]

@@ -151,7 +151,7 @@ namespace ToxArchiv
                 // sich restic nach hartem Ende des Programms nicht mehr mit beenden und schriebe weiter ins Ziel.
                 if (!BindToJob(proc) && OperatingSystem.IsWindows() && !proc.HasExited)
                 {
-                    try { proc.Kill(true); proc.WaitForExit(5000); } catch (Exception) { }
+                    try { proc.Kill(true); proc.WaitForExit(5000); } catch (Exception) { /* schon beendet: nichts mehr zu tun */ }
                     res.ExitCode = -2;
                     res.Errors.Add(L.T("restic ließ sich nicht an die Verwaltung der Kindprozesse binden und wurde beendet."));
                     return res;
@@ -179,7 +179,7 @@ namespace ToxArchiv
                             if (!HandleLine(line, res, p, exitMessages, true)) stdout.Append(line).Append('\n');
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception) { /* Strom geschlossen (Prozess beendet oder abgebrochen): Rest fehlt, der Rückgabewert zählt */ }
                 });
                 var errTask = System.Threading.Tasks.Task.Run(() =>
                 {
@@ -192,7 +192,7 @@ namespace ToxArchiv
                             if (!HandleLine(line, res, p, exitMessages, false)) lock (other) other.Add(line);
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception) { /* wie Standardausgabe */ }
                 });
 
                 bool cancelled = false;
@@ -210,7 +210,7 @@ namespace ToxArchiv
                     }
                 }
                 proc.WaitForExit();
-                try { System.Threading.Tasks.Task.WaitAll(new[] { outTask, errTask }, 5000); } catch (Exception) { }
+                try { System.Threading.Tasks.Task.WaitAll(new[] { outTask, errTask }, 5000); } catch (Exception) { /* die Leser fangen selbst; nur die Wartezeit begrenzen */ }
 
                 res.ExitCode = cancelled ? -1 : proc.ExitCode;
             }
@@ -248,7 +248,7 @@ namespace ToxArchiv
         {
             if (!target.IsCloud || res.Errors.Count == 0 || string.IsNullOrEmpty(target.Remote)) return;
             string label = null;
-            try { var f = Rclone.RemoteLabel; label = f == null ? null : f(target.Remote); } catch (Exception) { }
+            try { var f = Rclone.RemoteLabel; label = f == null ? null : f(target.Remote); } catch (Exception) { /* Kontoname nicht lesbar: allgemeiner Name */ }
             if (string.IsNullOrWhiteSpace(label)) label = L.T("Cloud-Konto");
             for (int i = 0; i < res.Errors.Count; i++) res.Errors[i] = Rclone.Mask(res.Errors[i], target.Remote, label);
         }

@@ -76,9 +76,10 @@ namespace ToxArchiv.Tests
 
         // cmd wartet auf eine Eingabe, wird an das Job-Objekt gebunden und startet erst dann ping (ein Enkel des Tests).
         // grandchildBound: ob der Enkel zum Job gehört. Danach wird das Job-Objekt geschlossen; liefert, ob der Enkel noch lebt.
+        // Der Enkel ist das ping, dessen Elternprozess dieses cmd ist (nicht irgendein neues ping: andere Tests oder Programme
+        // starten womöglich gleichzeitig eins). Prozesse, die währenddessen enden, stören die Suche nicht.
         static bool GrandchildSurvivesClosingJob(bool includeChildren, out bool grandchildBound)
         {
-            var before = new HashSet<int>(Process.GetProcessesByName("ping").Select(x => x.Id));
             var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c set /p x= & ping -n 60 127.0.0.1")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true };
             using (var cmd = Process.Start(psi))
@@ -87,28 +88,68 @@ namespace ToxArchiv.Tests
                 Process ping = null;
                 try
                 {
-                    Assert.True(job.Add(cmd));
+                    Assert.True(job.Add(cmd), "cmd ließ sich nicht an das Job-Objekt binden");
                     cmd.StandardInput.WriteLine("weiter");
                     cmd.StandardInput.Flush();
-                    var until = DateTime.UtcNow.AddSeconds(15);
+                    var until = DateTime.UtcNow.AddSeconds(30);
                     while (ping == null && DateTime.UtcNow < until)
                     {
-                        ping = Process.GetProcessesByName("ping").FirstOrDefault(x => !before.Contains(x.Id));
+                        ping = ChildOf(cmd.Id, "ping.exe");
                         if (ping == null) System.Threading.Thread.Sleep(50);
                     }
-                    Assert.NotNull(ping);
+                    Assert.True(ping != null, "ping (Kind von cmd) wurde nicht gestartet");
                     grandchildBound = job.Contains(ping);
                 }
                 finally { job.Dispose(); }
                 using (ping)
                 {
                     Assert.True(cmd.WaitForExit(10000), "der gebundene Prozess lief nach dem Schließen des Job-Objekts weiter");
-                    bool survives = !ping.WaitForExit(includeChildren ? 10000 : 700);
+                    bool survives = !ping.WaitForExit(includeChildren ? 10000 : 2000);
                     if (survives) { try { ping.Kill(); } catch (Exception) { } }
                     return survives;
                 }
             }
         }
+
+        // Ein laufender Prozess mit diesem Programmnamen, dessen Elternprozess parent ist; null, wenn es keinen gibt
+        static Process ChildOf(int parent, string exe)
+        {
+            IntPtr snap = CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0);
+            if (snap == new IntPtr(-1)) return null;
+            try
+            {
+                var e = new ProcessEntry32 { dwSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(ProcessEntry32)) };
+                for (bool ok = Process32First(snap, ref e); ok; ok = Process32Next(snap, ref e))
+                {
+                    if (e.th32ParentProcessID != parent || !string.Equals(e.szExeFile, exe, StringComparison.OrdinalIgnoreCase)) continue;
+                    try { return Process.GetProcessById((int)e.th32ProcessID); }
+                    catch (ArgumentException) { }            // schon beendet
+                    catch (InvalidOperationException) { }
+                }
+                return null;
+            }
+            finally { CloseHandle(snap); }
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        struct ProcessEntry32
+        {
+            public uint dwSize, cntUsage, th32ProcessID;
+            public IntPtr th32DefaultHeapID;
+            public uint th32ModuleID, cntThreads, th32ParentProcessID;
+            public int pcPriClassBase;
+            public uint dwFlags;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "Process32FirstW")]
+        static extern bool Process32First(IntPtr snapshot, ref ProcessEntry32 entry);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "Process32NextW")]
+        static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry32 entry);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr handle);
 
         [Fact]
         public void ChildJob_Tree_KillsGrandchild()
@@ -121,7 +162,7 @@ namespace ToxArchiv.Tests
         public void ChildJob_WithoutTree_GrandchildSurvives()
         {
             Assert.True(GrandchildSurvivesClosingJob(false, out bool bound), "der Enkel wurde mit beendet");
-            Assert.False(bound);
+            Assert.False(bound, "der Enkel gehört zum Job-Objekt, obwohl Kindprozesse ausgenommen sind");
         }
 
         [Fact]

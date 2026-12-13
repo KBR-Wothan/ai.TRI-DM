@@ -180,6 +180,8 @@ namespace ToxArchiv
         public static string ConnectCheck(BackupJob job, BackupTarget t, string typedPassword, Progress p, out List<string> tags)
         {
             tags = new List<string>();
+            string busy = CloudBusy(t);
+            if (busy != null) return busy;
             string own = JobPassword(job);
             string pw = own ?? typedPassword;
             if (string.IsNullOrEmpty(pw)) return L.T("Bitte das Kennwort der Sicherung eingeben.");
@@ -203,6 +205,14 @@ namespace ToxArchiv
             t.PendingRepoId = id;
             if (own == null) job.PendingPassword = typedPassword;
             return null;
+        }
+
+        /// <summary>Text, wenn ein Cloud-Ziel jetzt nicht über die gemeinsame rclone-Konfiguration geöffnet werden darf: Ein Lauf
+        /// hält die Sperre, und ein Token, das rclone beim Öffnen erneuert, könnte mit ihm kollidieren. Sonst null.</summary>
+        public static string CloudBusy(BackupTarget t)
+        {
+            if (t == null || !t.IsCloud || !RunLock.IsHeld()) return null;
+            return L.T("Eine Sicherung läuft. Cloud-Ziele lassen sich erst prüfen, wenn sie fertig ist oder abgebrochen wurde.");
         }
 
         /// <summary>Was liegt am Ziel (ResticRepo.Probe)? Für den Assistenten wie Test auf einer Kopie der rclone-Konfiguration:
@@ -309,6 +319,8 @@ namespace ToxArchiv
                 catch (BindingDamagedException ex) { return L.F("Ziel „{0}“: {1}", t.Name, ex.Message); }
                 if (b == null) continue;   // noch nie gelaufen: keine Sicherung, gegen die sich prüfen ließe
                 if (p.Cancel) throw new OperationCanceledException();
+                string busy = CloudBusy(t);
+                if (busy != null) return busy;
                 p.Text = L.F("Prüfe das Ziel „{0}“ …", t.Name);
                 string id;
                 try { id = ResticRepo.Open(t, typed, p); }
@@ -351,6 +363,8 @@ namespace ToxArchiv
             string pw = JobPassword(job);
             if (pw == null) return L.T("Das Kennwort des Auftrags ist nicht lesbar.");
             var at = new BackupTarget { Id = t.Id, Name = t.Name, Kind = newPlace.Kind, Remote = newPlace.Remote ?? "", Path = newPlace.Path ?? "", Mode = StoreMode.Encrypted };
+            string busy = CloudBusy(at);
+            if (busy != null) return busy;
             string id;
             try { id = ResticRepo.Open(at, pw, p); }
             catch (ResticException ex)

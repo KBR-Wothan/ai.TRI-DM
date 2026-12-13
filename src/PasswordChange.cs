@@ -102,6 +102,14 @@ namespace ToxArchiv
                 }
                 if (!string.Equals(id, b.RepoId, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException(L.F("Am Ziel „{0}“ liegt nicht mehr die gemerkte Sicherung, nichts wurde geändert.", t.Name));
+                // Sperre eines abgebrochenen Laufs abräumen (die Sperre des Programms ist gehalten, kein eigener Lauf ist aktiv):
+                // "key remove" in Schritt 4 braucht eine exklusive Sperre und scheiterte sonst daran
+                try { ResticRepo.Unlock(t, oldPw, p); }
+                catch (ResticException ex)
+                {
+                    if (ex.Problem == ResticProblem.Cancelled) throw new OperationCanceledException();
+                    throw new InvalidOperationException(L.F("Das Ziel „{0}“ ist nicht erreichbar oder das Kennwort passt nicht, nichts wurde geändert: {1}", t.Name, ex.Message), ex);
+                }
                 if (!string.IsNullOrEmpty(t.OldKeyId)) DropPendingKey(job.Id, t, oldPw, p);
                 steps.Add(new Step { Target = t });
             }
@@ -110,6 +118,7 @@ namespace ToxArchiv
             var attempted = new List<Step>();
             var added = new List<Step>();
             BackupTarget at = null;
+            NewPasswordOnlyException unsaved = null;
             try
             {
                 foreach (var s in steps)
@@ -129,7 +138,7 @@ namespace ToxArchiv
                 // Schritt 3: das neue Kennwort ablegen, Notfallblätter unbestätigt, alte Schlüssel merken
                 StoreNewPassword(job.Id, oldPw, newPw, added);
             }
-            catch (NewPasswordOnlyException) { throw; }
+            catch (NewPasswordOnlyException ex) { unsaved = ex; }   // das neue Kennwort gilt: Schritt 4 trotzdem
             catch (Exception ex)
             {
                 string stray = Rollback(job.Id, attempted, oldPw);
@@ -142,22 +151,71 @@ namespace ToxArchiv
                 throw;
             }
 
-            // Schritt 4: die alten Schlüssel entfernen; was nicht klappt, bleibt in OldKeyId für den nächsten Lauf
+            // Schritt 4: die alten Schlüssel entfernen (mit dem neuen Kennwort: öffnet es nicht, wird nichts entfernt). Was nicht
+            // klappt, bleibt in OldKeyId für den nächsten Lauf – außer die Aufträge ließen sich nicht speichern (unsaved): Dann
+            // ist nichts vermerkt, und die Meldung nennt die Ziele, an denen das alte Kennwort weiter öffnet.
             bool cancelled = false;
+            var left = new List<Step>();
             foreach (var s in added)
             {
-                if (p.Cancel) { cancelled = true; break; }
+                if (cancelled || p.Cancel) { cancelled = true; left.Add(s); continue; }
+                bool removed = false;
                 try
                 {
                     Hook(4, s.Target);
                     p.Text = L.F("Entferne am Ziel „{0}“ das alte Kennwort …", s.Target.Name);
                     ResticRepo.RemoveKey(s.Target, newPw, s.OldKey, p);
-                    ClearOldKey(job.Id, s.Target.Id, s.OldKey);
+                    removed = true;
                 }
-                catch (ResticException ex) when (ex.Problem == ResticProblem.Cancelled) { cancelled = true; break; }
+                catch (ResticException ex) when (ex.Problem == ResticProblem.Cancelled) { cancelled = true; }
                 catch (Exception) { /* OldKeyId bleibt stehen, der nächste Lauf holt es nach */ }
+                if (!removed) { left.Add(s); continue; }
+                if (unsaved != null) continue;
+                try { ClearOldKey(job.Id, s.Target.Id, s.OldKey); }
+                catch (Exception) { /* Vermerk bleibt; der nächste Lauf findet den Schlüssel nicht mehr und löscht ihn */ }
             }
+            if (unsaved != null) throw new NewPasswordOnlyException(UnsavedText(left, unsaved.InnerException), unsaved.InnerException);
             if (cancelled) throw new OperationCanceledException();
+        }
+
+        // Meldung, wenn das neue Kennwort gilt, die Aufträge sich aber nicht speichern ließen (NewPasswordOnlyException)
+        static string UnsavedText(List<Step> left, Exception cause)
+        {
+            string why = cause == null ? "" : cause.Message;
+            if (left.Count == 0)
+                return L.F("Das neue Kennwort ist abgelegt und das alte an allen Zielen entfernt. Der Auftrag ließ sich aber nicht speichern: {0}", why);
+            return L.F("Das neue Kennwort ist abgelegt. Der Auftrag ließ sich aber nicht speichern ({0}), darum ist nicht vermerkt, wo das alte Kennwort noch gilt: Es öffnet die Sicherung weiter an {1}, und das behebt kein Lauf von selbst. Entfernen lässt es sich mit restic und dem neuen Kennwort (Befehle wie auf dem Notfallblatt): {2}.",
+                why,
+                string.Join(", ", left.Select(s => "„" + s.Target.Name + "“")),
+                string.Join("; ", left.Select(s => "„" + s.Target.Name + @"“: restic key remove " + ShortKey(s.OldKey))));
+        }
+
+        /// <summary>Namen der verschlüsselten Ziele des gespeicherten Auftrags, an denen noch ein alter Schlüssel vermerkt ist
+        /// (OldKeyId): Dort öffnet das alte Kennwort die Sicherung, bis der nächste Lauf den Schlüssel entfernt. null, wenn die
+        /// Aufträge nicht lesbar sind.</summary>
+        public static List<string> PendingTargets(string jobId)
+        {
+            try
+            {
+                var j = JobStore.Load().Find(x => string.Equals(x.Id, jobId, StringComparison.OrdinalIgnoreCase));
+                if (j == null) return null;
+                return j.Targets.Where(t => t.Mode == StoreMode.Encrypted && !string.IsNullOrEmpty(t.OldKeyId)).Select(t => t.Name).ToList();
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Meldung nach einem Wechsel, bei dem das neue Kennwort abgelegt wurde. pending: PendingTargets (null:
+        /// unbekannt); error: die Ausnahme von Run (null, Abbruch beim Entfernen oder „Auftrag nicht gespeichert“). Sagt nur
+        /// dann „das alte gilt nicht mehr“, wenn das an allen Zielen stimmt.</summary>
+        public static string DoneText(List<string> pending, Exception error)
+        {
+            string sheet = L.T("Bitte jetzt das neue Notfallblatt speichern und bestätigen.");
+            if (error is NewPasswordOnlyException) return L.T("Das Kennwort ist geändert.") + " " + sheet + "\r\n\r\n" + error.Message;
+            if (pending == null) return L.T("Das Kennwort ist geändert.") + " " + sheet;
+            if (pending.Count > 0)
+                return L.F("Das Kennwort ist geändert. Am Ziel {0} öffnet das alte Kennwort die Sicherung noch, bis der nächste Lauf dort den alten Schlüssel entfernt.",
+                    string.Join(", ", pending.Select(n => "„" + n + "“"))) + " " + sheet;
+            return L.T("Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.");
         }
 
         static void Check(Progress p)
@@ -217,9 +275,9 @@ namespace ToxArchiv
                 catch (Exception) { restored = false; }
                 if (restored) throw new InvalidOperationException(SaveFailed(ex), ex);
                 try { SaveBookkeeping(jobId, added); return; }
-                catch (Exception) { }
-                throw new NewPasswordOnlyException(
-                    L.F("Das neue Kennwort ist abgelegt. Der Auftrag ließ sich aber nicht speichern, darum öffnet auch das alte Kennwort die Sicherung noch. Bitte den Auftrag speichern oder eine Sicherung starten, dann wird der alte Schlüssel entfernt: {0}", ex.Message), ex);
+                catch (Exception) { /* auch der letzte Versuch scheiterte: siehe unten */ }
+                // Text erst nach Schritt 4 (UnsavedText): dann steht fest, wo das alte Kennwort noch öffnet
+                throw new NewPasswordOnlyException(ex.Message, ex);
             }
         }
 
@@ -245,12 +303,13 @@ namespace ToxArchiv
         static string Rollback(string jobId, List<Step> attempted, string oldPw)
         {
             var quiet = new Progress();
-            var left = new List<KeyValuePair<Step, List<string>>>();
+            var unknown = new List<Step>();                                    // ob ein Schlüssel blieb, ist unbekannt
+            var left = new List<KeyValuePair<Step, List<string>>>();             // Schlüssel, die blieben
             foreach (var s in attempted)
             {
                 List<string> extra;
                 try { extra = ResticRepo.KeyIds(s.Target, oldPw, quiet).Where(k => !s.Before.Contains(k)).ToList(); }
-                catch (Exception) { left.Add(new KeyValuePair<Step, List<string>>(s, new List<string>())); continue; }
+                catch (Exception) { unknown.Add(s); continue; }
                 var stuck = new List<string>();
                 foreach (string k in extra)
                 {
@@ -259,29 +318,51 @@ namespace ToxArchiv
                 }
                 if (stuck.Count > 0) left.Add(new KeyValuePair<Step, List<string>>(s, stuck));
             }
-            if (left.Count == 0) return "";
-            var unnoted = new List<string>();
+            if (left.Count == 0 && unknown.Count == 0) return "";
+            // je Ziel den ersten Schlüssel vermerken (OldKeyId, nie einen schon vermerkten überschreiben); was nicht vermerkt
+            // werden kann, entfernt kein Lauf – das sagt die Meldung
+            var noted = new List<Step>();
+            var unnoted = new List<KeyValuePair<Step, string>>();
             try
             {
                 var jobs = JobStore.Load();
                 var j = jobs.Find(x => string.Equals(x.Id, jobId, StringComparison.OrdinalIgnoreCase));
-                bool dirty = false;
+                var marked = new List<Step>();
                 foreach (var kv in left)
                 {
                     var t = j == null ? null : j.Targets.Find(x => x.Id == kv.Key.Target.Id);
                     for (int i = 0; i < kv.Value.Count; i++)
                     {
-                        if (i == 0 && t != null && string.IsNullOrEmpty(t.OldKeyId)) { t.OldKeyId = kv.Value[0]; dirty = true; }
-                        else unnoted.Add(kv.Value[i]);
+                        if (i == 0 && t != null && string.IsNullOrEmpty(t.OldKeyId)) { t.OldKeyId = kv.Value[0]; marked.Add(kv.Key); }
+                        else unnoted.Add(new KeyValuePair<Step, string>(kv.Key, kv.Value[i]));
                     }
                 }
-                if (dirty) JobStore.Save(jobs);
+                if (marked.Count > 0) JobStore.Save(jobs);
+                noted.AddRange(marked);
             }
-            catch (Exception) { }
-            string text = " " + L.F("Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.",
-                string.Join(", ", left.Select(kv => "„" + kv.Key.Target.Name + "“")));
-            if (unnoted.Count > 0) text += " " + L.F("Nicht vermerkte Schlüssel: {0}", string.Join(", ", unnoted));
+            catch (Exception)
+            {
+                // nicht gespeichert: kein Schlüssel ist vermerkt
+                unnoted.Clear();
+                foreach (var kv in left) foreach (string k in kv.Value) unnoted.Add(new KeyValuePair<Step, string>(kv.Key, k));
+            }
+            string text = "";
+            if (noted.Count > 0)
+                text += " " + L.F("Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.",
+                    string.Join(", ", noted.Select(s => "„" + s.Target.Name + "“")));
+            foreach (var kv in unnoted)
+                text += " " + L.F("Am Ziel „{0}“ blieb ein zusätzlicher Schlüssel zurück (Kennung {1}); mit ihm öffnet auch das verworfene neue Kennwort die Sicherung. Er wird nicht von selbst entfernt; entfernen lässt er sich mit „restic key remove {1}“.",
+                    kv.Key.Target.Name, ShortKey(kv.Value));
+            if (unknown.Count > 0)
+                text += " " + L.F("Am Ziel {0} ließ sich nicht prüfen, ob ein Schlüssel mit dem verworfenen neuen Kennwort zurückblieb; „restic key list“ zeigt die Schlüssel.",
+                    string.Join(", ", unknown.Select(s => "„" + s.Target.Name + "“")));
             return text;
+        }
+
+        // Anfang einer Schlüsselkennung, wie restic ihn in "key list" zeigt und in "key remove" annimmt
+        static string ShortKey(string id)
+        {
+            return id != null && id.Length > 8 ? id.Substring(0, 8) : id ?? "";
         }
 
         // Leert OldKeyId im gespeicherten Auftrag (laden, ändern, speichern). Scheitert das Speichern, bleibt der Eintrag stehen;

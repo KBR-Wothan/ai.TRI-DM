@@ -278,7 +278,7 @@ namespace ToxArchiv
             last.Clear();
             foreach (var j in jobs)
                 foreach (var t in j.Targets)
-                    last[Key(j.Id, t.Id)] = RunHistory.LastReal(j.Id, t.Id);
+                    last[Key(j.Id, t.Id)] = ReadLast(j, t);
             hintPanel.Visible = false;
             body.Visible = true;
             listShown = true;
@@ -297,6 +297,13 @@ namespace ToxArchiv
         }
 
         static string Key(string jobId, string targetId) { return jobId + "|" + targetId; }
+
+        // Letzter echter Lauf für die Anzeige: ohne einen, der an einer inzwischen behobenen Voraussetzung scheiterte
+        // (BackupStatus.Resolved: Notfallblatt jetzt bestätigt, Kennwort seitdem eingegeben)
+        static RunEntry ReadLast(BackupJob j, BackupTarget t)
+        {
+            return RunHistory.LastReal(j.Id, t.Id, e => BackupStatus.Resolved(j, t, e));
+        }
 
         RunEntry Last(BackupJob j, BackupTarget t)
         {
@@ -618,7 +625,9 @@ namespace ToxArchiv
         {
             if (IsDisposed) return;
             // Zustand und Verlauf dieses Ziels neu lesen (der Lauf hat eine Zeile angehängt)
-            last[Key(it.JobId, it.TargetId)] = RunHistory.LastReal(it.JobId, it.TargetId);
+            var job = jobs.Find(x => x.Id == it.JobId);
+            var target = job == null ? null : job.Targets.Find(x => x.Id == it.TargetId);
+            last[Key(it.JobId, it.TargetId)] = target != null ? ReadLast(job, target) : RunHistory.LastReal(it.JobId, it.TargetId);
             if (listShown) { UpdateStates(queue.Items); FillHistory(); }
             var h = Status;
             if (h != null) h(BackupStatus.Finished(rep, it.Kind));

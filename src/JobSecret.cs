@@ -59,9 +59,17 @@ namespace ToxArchiv
             }
             catch (Exception)
             {
-                try { File.Delete(tmp); } catch (Exception) { }
+                try { File.Delete(tmp); } catch (Exception) { /* Zwischendatei bleibt liegen; der eigentliche Fehler zählt */ }
                 throw;
             }
+        }
+
+        /// <summary>Wann die Kennwortdatei des Auftrags zuletzt geschrieben wurde (UTC); null, wenn es keine gibt.</summary>
+        public static DateTime? WrittenUtc(string jobId)
+        {
+            string f = FileOf(jobId);
+            if (!File.Exists(f)) return null;
+            return File.GetLastWriteTimeUtc(f);
         }
 
         /// <summary>Entfernt die Kennwortdatei des Auftrags (fehlt sie, geschieht nichts).</summary>

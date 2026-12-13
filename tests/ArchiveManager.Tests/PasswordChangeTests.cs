@@ -306,14 +306,106 @@ namespace ToxArchiv.Tests
             PasswordChange.TestHook = (step, t) => { if (step == 33) { LockFile(JobsFile()); LockFile(PassFile(j)); } };
 
             var ex = Assert.ThrowsAny<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
-            Assert.Contains("darum öffnet auch das alte Kennwort", ex.Message);
+            // Schritt 4 läuft trotzdem: Das neue Kennwort gilt, die alten Schlüssel sind entfernt
+            Assert.Contains("das alte an allen Zielen entfernt", ex.Message);
+            Assert.DoesNotContain("gilt nicht mehr", PasswordChange.DoneText(new List<string>(), ex));
+            Assert.Contains(ex.Message, PasswordChange.DoneText(new List<string>(), ex));
 
             Assert.Equal(NewPw, JobSecret.Read(j.Id));
             foreach (var t in Stored(j).Targets)
             {
                 AssertOpens(t, NewPw);   // das abgelegte Kennwort öffnet jedes Ziel
-                AssertOpens(t, Pw);      // und das alte Kennwort gilt noch, bis der Auftrag gespeichert ist
+                AssertRejects(t, Pw);
             }
+        }
+
+        // Wie oben, aber am zweiten Ziel scheitert auch das Entfernen: Nichts ist vermerkt, die Meldung sagt, wo das alte Kennwort
+        // weiter öffnet und wie es sich entfernen lässt – kein Versprechen, dass ein Lauf es entfernt
+        [Fact]
+        public void Step3_SaveAndRestoreFail_RemoveFailsOnSecond_MessageNamesTargetAndCommand()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            string second = j.Targets[1].Id;
+            PasswordChange.TestHook = (step, t) =>
+            {
+                if (step == 33) { LockFile(JobsFile()); LockFile(PassFile(j)); }
+                if (step == 4 && t.Id == second) throw new InvalidOperationException("Testfehler");
+            };
+
+            var ex = Assert.ThrowsAny<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
+            Assert.Contains("„Tresor2“", ex.Message);
+            Assert.DoesNotContain("„Tresor1“", ex.Message);
+            Assert.Contains("restic key remove", ex.Message);
+            Assert.DoesNotContain("wird der alte Schlüssel entfernt", ex.Message);
+
+            Assert.Equal(NewPw, JobSecret.Read(j.Id));
+            var st = Stored(j);
+            Assert.All(st.Targets, t => Assert.Equal("", t.OldKeyId));   // nicht speicherbar: nichts vermerkt
+            AssertRejects(st.Targets[0], Pw);
+            AssertOpens(st.Targets[1], Pw);
+            AssertOpens(st.Targets[1], NewPw);
+        }
+
+        // ---------- Meldung nach dem Wechsel ----------
+
+        [Fact]
+        public void DoneText_AllRemoved_SaysOldNoLongerValid()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            PasswordChange.Run(j.Id, NewPw, new Progress());
+            var pending = PasswordChange.PendingTargets(j.Id);
+            Assert.Empty(pending);
+            Assert.Contains("gilt nicht mehr", PasswordChange.DoneText(pending, null));
+        }
+
+        [Fact]
+        public void DoneText_RemoveFailedOnSecond_NamesTarget_NoClaimOldInvalid()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            string second = j.Targets[1].Id;
+            PasswordChange.TestHook = (step, t) => { if (step == 4 && t.Id == second) throw new InvalidOperationException("Testfehler"); };
+            PasswordChange.Run(j.Id, NewPw, new Progress());
+            var pending = PasswordChange.PendingTargets(j.Id);
+            Assert.Equal(new[] { "Tresor2" }, pending.ToArray());
+            string text = PasswordChange.DoneText(pending, null);
+            Assert.Contains("„Tresor2“", text);
+            Assert.Contains("öffnet das alte Kennwort", text);
+            Assert.DoesNotContain("gilt nicht mehr", text);
+        }
+
+        // ---------- Sperre eines abgebrochenen Laufs ----------
+
+        // Eine liegengebliebene Sperre (Sicherung hart beendet) blockiert "key remove" (Rückgabewert 11). Schritt 1 räumt sie ab:
+        // Die alten Schlüssel sind danach überall entfernt, nichts bleibt vermerkt.
+        [Fact]
+        public void Run_StaleLockAtTarget_OldKeysRemovedAnyway()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            LeaveStaleLock(Stored(j).Targets[1], Pw);
+
+            PasswordChange.Run(j.Id, NewPw, new Progress());
+
+            Assert.Empty(PasswordChange.PendingTargets(j.Id));
+            foreach (var t in Stored(j).Targets) { AssertOpens(t, NewPw); AssertRejects(t, Pw); }
+        }
+
+        /// <summary>Hinterlässt am Ziel die Sperre einer hart beendeten Sicherung: restic sichert gebremst, Abbruch (Kill) sobald
+        /// die Sperre liegt.</summary>
+        internal static void LeaveStaleLock(BackupTarget t, string password)
+        {
+            string big = Path.Combine(t.Path, "..", "gross-" + Guid.NewGuid().ToString("N") + ".bin");
+            var buf = new byte[2 * 1024 * 1024];
+            new Random(9).NextBytes(buf);
+            File.WriteAllBytes(big, buf);
+            string locks = Path.Combine(t.Path, "locks");
+            var p = new Progress();
+            var run = System.Threading.Tasks.Task.Run(() =>
+                Restic.For(t, password).Run(new[] { "backup", Path.GetFullPath(big), "--limit-upload", "50" }, p));
+            Assert.True(ResticProbeTests.Wait(() => Directory.Exists(locks) && Directory.GetFiles(locks).Length > 0, 30000), "Sperre wurde nicht angelegt");
+            p.Cancel = true;
+            Assert.True(run.Wait(30000), "Sicherung endete nicht");
+            Assert.Equal(-1, run.Result.ExitCode);
+            Assert.NotEmpty(Directory.GetFiles(locks));
         }
 
         // ---------- Zweiter Wechsel nach nicht entferntem Schlüssel ----------

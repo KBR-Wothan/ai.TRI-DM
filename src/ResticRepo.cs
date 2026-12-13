@@ -83,6 +83,9 @@ namespace ToxArchiv
             return Probe(fs, out message);
         }
 
+        // Ordner eines restic-Repositorys neben "config"
+        static readonly HashSet<string> Skeleton = new HashSet<string>(new[] { @"data", @"index", @"keys", @"locks", @"snapshots" }, StringComparer.Ordinal);
+
         /// <summary>Wie <see cref="Probe(BackupTarget, Progress, out string)"/> über einen schon geöffneten Zugang zum Ziel (der
         /// Zielassistent arbeitet auf einer Kopie der rclone-Konfiguration, TargetSetup.Probe).</summary>
         public static RepoPlace Probe(TargetFs fs, out string message)
@@ -97,6 +100,12 @@ namespace ToxArchiv
             TargetEntry cfg, keys;
             if (list.TryGetValue("config", out cfg) && !cfg.IsDir && list.TryGetValue("keys", out keys) && keys.IsDir)
                 return RepoPlace.Repository;
+            // nur Ordner, wie "restic init" sie vor der Datei "config" anlegt: ein Anlegen wurde unterbrochen
+            if (!list.ContainsKey("config") && list.All(e => e.Value.IsDir && Skeleton.Contains(e.Key)))
+            {
+                message = L.T("Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten.");
+                return RepoPlace.Foreign;
+            }
             bool old = list.ContainsKey("aktuell") || list.ContainsKey("versionen") || list.ContainsKey("_archivemanager")
                 || list.ContainsKey("_ArchiveManager-Spiegel.txt");
             message = old
@@ -108,11 +117,46 @@ namespace ToxArchiv
         // ---------- Anlegen und Öffnen ----------
 
         /// <summary>Legt am Ziel ein neues Repository an (der Aufrufer hat mit <see cref="Probe"/> geprüft, dass der Ordner leer
-        /// ist und das Ziel keine gemerkte Kennung hat) und liefert dessen Kennung.</summary>
+        /// ist und das Ziel keine gemerkte Kennung hat) und liefert dessen Kennung. Ein Hinweis aus <see cref="Neutralize"/>
+        /// geht verloren; der Lauf nimmt die Fassung mit warning.</summary>
         public static string Init(BackupTarget t, string password, Progress p)
         {
+            string warning;
+            return Init(t, password, p, out warning);
+        }
+
+        /// <summary>Wie <see cref="Init(BackupTarget, string, Progress)"/>. warning: null, oder ein Text, wenn der Schlüssel
+        /// von "restic init" (er nennt Windows-Benutzer und Rechner im Klartext) nicht ersetzt werden konnte; das Repository
+        /// ist trotzdem angelegt und mit dem Kennwort nutzbar.</summary>
+        public static string Init(BackupTarget t, string password, Progress p, out string warning)
+        {
             Call(t, password, p, null, "init");
-            return Open(t, password, p);
+            string id = Open(t, password, p);
+            warning = Neutralize(t, password, p);
+            return id;
+        }
+
+        /// <summary>Benutzer- und Rechnername, die in den Schlüsseldateien am Ziel stehen. Diese Dateien sind unverschlüsselt
+        /// (JSON mit username, hostname, created); restic füllt die beiden Namen sonst mit Windows-Benutzer und Rechnername.</summary>
+        public const string NeutralName = @"csam";
+
+        // Den Schlüssel von "restic init" (Klartext-Namen, s. NeutralName) gegen einen gleichwertigen mit neutralen Namen und
+        // demselben Kennwort tauschen: erst hinzufügen, dann den alten entfernen – nie bleibt das Repository ohne Schlüssel.
+        // Entfernt wird mit --key-hint auf den neuen Schlüssel: Öffnet er nicht, nimmt restic den alten und verweigert dessen
+        // Entfernen ("currently used"). Scheitert etwas, bleibt das Repository mit dem Kennwort nutzbar; zurück kommt ein Hinweis.
+        static string Neutralize(BackupTarget t, string password, Progress p)
+        {
+            try
+            {
+                string original = CurrentKey(t, password, p);
+                string neutral = AddKey(t, password, password, p);
+                RemoveKey(t, password, original, p, neutral);
+                return null;
+            }
+            catch (Exception ex) when (ex is ResticException || ex is ArgumentException)
+            {
+                return L.F("Die Sicherung ist angelegt, aber ihre Schlüsseldatei am Ziel nennt noch Windows-Benutzer und Rechnername im Klartext: {0}", ex.Message);
+            }
         }
 
         /// <summary>Öffnet das Repository mit dem Kennwort und liefert dessen Kennung (Inhalt von "cat config").</summary>
@@ -127,7 +171,7 @@ namespace ToxArchiv
                     if (!string.IsNullOrEmpty(id)) return id;
                 }
             }
-            catch (JsonException) { }
+            catch (JsonException) { /* nicht lesbar: unten wie eine fehlende Kennung */ }
             throw new ResticException(L.F("Die Antwort der Sicherung am Ziel ist nicht lesbar: {0}", ResticErrors.Detail(r)), ResticProblem.None, RcloneProblem.None);
         }
 
@@ -192,13 +236,14 @@ namespace ToxArchiv
 
         /// <summary>Fügt dem Repository einen Schlüssel mit dem neuen Kennwort hinzu (das bisherige bleibt gültig) und liefert
         /// dessen Kennung: die Schlüssel vor und nach dem Hinzufügen verglichen, weil restic die Kennung nicht verlässlich
-        /// ausgibt. Das neue Kennwort geht über die Standardeingabe des Kindprozesses.</summary>
+        /// ausgibt. Das neue Kennwort geht über die Standardeingabe des Kindprozesses. Benutzer und Rechner der Schlüsseldatei
+        /// sind immer <see cref="NeutralName"/>.</summary>
         public static string AddKey(BackupTarget t, string password, string newPassword, Progress p)
         {
             if (string.IsNullOrEmpty(newPassword) || newPassword.IndexOfAny(new[] { '\r', '\n' }) >= 0)
                 throw new ArgumentException("Kennwort leer oder mit Zeilenumbruch", "newPassword");
             var before = new HashSet<string>(Keys(t, password, p).Select(k => k.Id), StringComparer.Ordinal);
-            Call(t, password, p, newPassword + "\n", "key", "add");
+            Call(t, password, p, newPassword + "\n", "key", "add", @"--host", NeutralName, @"--user", NeutralName);
             foreach (var k in Keys(t, password, p))
                 if (!before.Contains(k.Id)) return k.Id;
             throw new ResticException(L.T("Der neue Schlüssel wurde nicht gefunden."), ResticProblem.None, RcloneProblem.None);
@@ -212,11 +257,15 @@ namespace ToxArchiv
             throw new ResticException(L.T("Der Schlüssel der Sicherung wurde nicht gefunden."), ResticProblem.None, RcloneProblem.None);
         }
 
-        /// <summary>Entfernt einen Schlüssel; restic erlaubt nur einen anderen als den, mit dem geöffnet wurde.</summary>
-        public static void RemoveKey(BackupTarget t, string password, string keyId, Progress p)
+        /// <summary>Entfernt einen Schlüssel; restic erlaubt nur einen anderen als den, mit dem geöffnet wurde. hint: Kennung des
+        /// Schlüssels, mit dem restic zuerst zu öffnen versucht (--key-hint), wenn mehrere zum Kennwort passen. "key remove"
+        /// braucht eine exklusive Sperre: Die Sperre eines hart beendeten Laufs blockiert es (Rückgabewert 11), bis
+        /// <see cref="Unlock"/> sie abgeräumt hat.</summary>
+        public static void RemoveKey(BackupTarget t, string password, string keyId, Progress p, string hint = null)
         {
             if (string.IsNullOrEmpty(keyId)) throw new ArgumentException("Schlüsselkennung fehlt", "keyId");
-            Call(t, password, p, null, "key", "remove", keyId);
+            if (string.IsNullOrEmpty(hint)) Call(t, password, p, null, "key", "remove", keyId);
+            else Call(t, password, p, null, "key", "remove", keyId, @"--key-hint", hint);
         }
 
         /// <summary>Gibt es im Repository einen Schlüssel mit dieser Kennung (oder diesem Anfang einer Kennung)?</summary>
@@ -275,7 +324,7 @@ namespace ToxArchiv
 
         static string BindingFile(string jobId, string targetId) { return Path.Combine(BackupPaths.TargetState(jobId, targetId), "repo.txt"); }
 
-        static readonly Regex RepoIdPattern = new Regex("^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant);
+        static readonly Regex RepoIdPattern = new Regex(@"\A[0-9a-fA-F]{64}\z",RegexOptions.CultureInvariant);
 
         // Gültig: Kennung genau 64 Hexzeichen, Marke nicht leer und ohne Zeilenumbruch
         static bool ValidBinding(string repoId, string tag)
@@ -319,7 +368,7 @@ namespace ToxArchiv
             }
             catch (Exception)
             {
-                try { File.Delete(tmp); } catch (Exception) { }
+                try { File.Delete(tmp); } catch (Exception) { /* Zwischendatei bleibt liegen; der eigentliche Fehler zählt */ }
                 throw;
             }
         }

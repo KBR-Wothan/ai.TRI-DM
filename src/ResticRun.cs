@@ -56,11 +56,12 @@ namespace ToxArchiv
 
         static string MismatchText { get { return L.T("Am Ziel fehlt die verschlüsselte Sicherung dieses Auftrags, oder dort liegt eine andere. Es wird keine neue angelegt."); } }
 
+        static string SeveralTagsText { get { return L.T("Die verschlüsselte Sicherung am Ziel enthält Stände mehrerer Aufträge, und dieses Ziel hat sich nicht gemerkt, welche zu ihm gehören. Bitte das Ziel entfernen und die vorhandene Sicherung neu verbinden; dabei lässt sich wählen, welche Stände fortgesetzt werden."); } }
+
         /// <summary>Führt den Lauf aus, nachdem BackupRunner Quellnamen, Notfallblatt und Kennwort (Ready) und das Ziel (Check)
         /// geprüft und die Sperren geholt hat. Fehler werfen eine Ausnahme (BackupRunner.RunStopped, RunFailed …), die
-        /// BackupRunner auswertet. fs: der geprüfte Zugriff aufs Ziel; restic erreicht das Ziel selbst (Probe öffnet einen
-        /// eigenen Zugriff).</summary>
-        internal static void Run(BackupJob job, BackupTarget target, TargetFs fs, string state, RunOptions o, Progress p, RunReport rep)
+        /// BackupRunner auswertet. restic erreicht das Ziel selbst (Probe öffnet einen eigenen Zugriff).</summary>
+        internal static void Run(BackupJob job, BackupTarget target, string state, RunOptions o, Progress p, RunReport rep)
         {
             // 1. Notfallblatt und Kennwort
             string pw = Ready(job, target);
@@ -77,24 +78,27 @@ namespace ToxArchiv
 
             // 3. Vergleich mit dem lokalen Stand
             var cs = ChangeSet.Diff(sc.LastForDiff, sc.Now);
+
+            // 4. Bindung an das Repository am Ziel; Zähler erst danach (ein Lauf, der am Ziel scheitert, meldet kein „neu: N“)
+            bool created;
+            string tag = Bind(job, target, pw, o.DryRun, p, rep, out created);
             BackupRunner.Count(cs, sc, rep);
             if (o.DryRun) BackupRunner.Plan(cs, rep);
-
-            // 4. Bindung an das Repository am Ziel
-            bool created;
-            string tag = Bind(job, target, pw, o.DryRun, p, out created);
             rep.Stamp = o.Now.ToString(BackupRunner.StampFormat, CultureInfo.InvariantCulture);
 
             // 5. Probelauf: nichts schreiben, auch letzter.tsv.gz nicht
             if (o.DryRun) return;
             if (p.Cancel) throw new OperationCanceledException();
 
-            // 6. Schlüssel nach einem Kennwortwechsel entfernen
-            if (!string.IsNullOrEmpty(target.OldKeyId)) RemoveOldKey(job, target, pw, p, rep);
-
-            // 7. Sichern. Eine Sperre eines hart beendeten Laufs räumt unlock ab, die eines lebenden restic bleibt.
+            // 6. Eine Sperre eines hart beendeten Laufs räumt unlock ab, die eines lebenden restic bleibt. Vor dem Entfernen des
+            // alten Schlüssels: "key remove" braucht eine exklusive Sperre und scheiterte sonst an der Sperre eines Abbruchs.
             p.Text = L.T("Prüfe die verschlüsselte Sicherung am Ziel …");
             Repo(() => ResticRepo.Unlock(target, pw, p));
+
+            // 7. Schlüssel nach einem Kennwortwechsel entfernen
+            if (!string.IsNullOrEmpty(target.OldKeyId)) RemoveOldKey(job, target, pw, p, rep);
+
+            // 8. Sichern
             var sources = new Dictionary<string, BackupRunner.Source>(StringComparer.OrdinalIgnoreCase);
             foreach (var s in sc.Sources) sources[s.Name] = s;
             var files = new List<string>();
@@ -122,7 +126,7 @@ namespace ToxArchiv
                 unmapped = Settle(r, target, byPath, failed, rep);
             }
 
-            // 8. Lokaler Stand: was jetzt im Stand steht (ohne nicht lesbare Dateien – der nächste Lauf versucht sie erneut),
+            // 9. Lokaler Stand: was jetzt im Stand steht (ohne nicht lesbare Dateien – der nächste Lauf versucht sie erneut),
             // dazu die Platzhalter wie gelesen. Unveränderte Einträge behalten ihre Prüfsumme. Ließ sich nicht zuordnen, welche
             // Dateien fehlen, bleibt der bisherige lokale Stand: Der nächste Lauf meldet die Änderungen erneut.
             if (unmapped)
@@ -141,7 +145,7 @@ namespace ToxArchiv
                 BackupRunner.WriteLocalAtomic(lastPath, s => idx.Write(s));
             }
 
-            // 9. Anzahl der Stände: lokal weitergezählt. snapshots --json wächst mit Dateien × Ständen (jeder Stand nennt alle
+            // 10. Anzahl der Stände: lokal weitergezählt. snapshots --json wächst mit Dateien × Ständen (jeder Stand nennt alle
             // Dateien der Liste) – gefragt wird nur, wenn es keine lokale Zahl gibt und das Repository nicht eben angelegt wurde
             // (erster Lauf nach dem Verbinden mit einer vorhandenen Sicherung oder nach Verlust des Datenordners).
             if (!string.IsNullOrEmpty(rep.Snapshot)) Tally(job, target, pw, tag, state, created, p, rep);
@@ -172,7 +176,7 @@ namespace ToxArchiv
 
         // Kennung und Marke des Repositorys am Ziel prüfen bzw. festlegen; liefert die Marke der Stände dieses Auftrags.
         // created: dieser Lauf hat das Repository angelegt.
-        static string Bind(BackupJob job, BackupTarget target, string pw, bool dryRun, Progress p, out bool created)
+        static string Bind(BackupJob job, BackupTarget target, string pw, bool dryRun, Progress p, RunReport rep, out bool created)
         {
             created = false;
             RepoBinding b;
@@ -195,24 +199,31 @@ namespace ToxArchiv
                 return b.Tag;
             }
 
-            string tag = ResticRepo.DefaultTag(job);
             switch (place)
             {
                 case RepoPlace.Empty:
-                    // leerer Zielordner, keine gemerkte Kennung: anlegen (im Probelauf nicht)
-                    if (!dryRun)
                     {
-                        p.Text = L.T("Lege die verschlüsselte Sicherung am Ziel an …");
-                        string id = Repo(() => ResticRepo.Init(target, pw, p));
-                        created = true;
-                        ResticRepo.WriteBinding(job.Id, target.Id, new RepoBinding { RepoId = id, Tag = tag });
+                        // leerer Zielordner, keine gemerkte Kennung: anlegen (im Probelauf nicht)
+                        string tag = ResticRepo.DefaultTag(job);
+                        if (!dryRun)
+                        {
+                            p.Text = L.T("Lege die verschlüsselte Sicherung am Ziel an …");
+                            string warning = null;
+                            string id = Repo(() => ResticRepo.Init(target, pw, p, out warning));
+                            if (warning != null) rep.Warnings.Add(warning);
+                            created = true;
+                            ResticRepo.WriteBinding(job.Id, target.Id, new RepoBinding { RepoId = id, Tag = tag });
+                        }
+                        return tag;
                     }
-                    return tag;
                 case RepoPlace.Repository:
                     {
-                        // Repository ohne gemerkte Kennung: ein erster Lauf brach nach dem Anlegen ab. Öffnet das Kennwort des
-                        // Auftrags es, gehört es zu ihm.
+                        // Repository ohne gemerkte Kennung: ein erster Lauf brach nach dem Anlegen ab, oder die gemerkte Bindung
+                        // ging verloren. Öffnet das Kennwort des Auftrags es, gehört es zu ihm; fortgesetzt wird unter der Marke,
+                        // die dort steht (wie beim Verbinden: TargetSetup.ConnectTag). Mehrere Marken: nicht raten.
                         string id = Repo(() => ResticRepo.Open(target, pw, p));
+                        string tag = TargetSetup.ConnectTag(job, Repo(() => ResticRepo.Tags(target, pw, p)));
+                        if (tag == null) throw new BackupRunner.RunStopped(RunResult.RepoMismatch, SeveralTagsText);
                         if (!dryRun) ResticRepo.WriteBinding(job.Id, target.Id, new RepoBinding { RepoId = id, Tag = tag });
                         return tag;
                     }
@@ -288,7 +299,7 @@ namespace ToxArchiv
                 p.EndAmounts(L.T("Schreibe Stand …"));
                 return r;
             }
-            finally { try { File.Delete(listPath); } catch (Exception) { } }
+            finally { try { File.Delete(listPath); } catch (Exception) { /* der nächste Lauf überschreibt sie */ } }
         }
 
         // Rückgabewert des Sicherns auswerten: 0 fertig, 3 Stand mit Warnungen je nicht lesbarer Datei (failed: deren Rel),

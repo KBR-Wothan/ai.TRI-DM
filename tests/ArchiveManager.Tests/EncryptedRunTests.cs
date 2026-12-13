@@ -699,7 +699,10 @@ namespace ToxArchiv.Tests
             Src(@"Unterordner\bericht.docx", "noch mehr Klartext");
             var job = NewJob();
             AssertOk(Run(job));
-            var needles = new[] { JobName, src, src.Replace('\\', '/'), "vertraulich", "bericht.docx", "Unterordner", "ABCDEFG", "Klartext" };
+            var needles = new List<string> { JobName, src, src.Replace('\\', '/'), "vertraulich", "bericht.docx", "Unterordner", "ABCDEFG", "Klartext" };
+            // auch Windows-Benutzer und Rechnername nicht (restic schreibt sie sonst in die Schlüsseldatei)
+            foreach (string s in new[] { Environment.UserName, Environment.MachineName })
+                if (s.Length >= 3) needles.Add(s);
             int n = 0;
             foreach (var f in Directory.EnumerateFiles(zielDir, "*", SearchOption.AllDirectories))
             {
@@ -785,6 +788,69 @@ namespace ToxArchiv.Tests
             Assert.Equal("", t.OldKeyId);
             Assert.Equal(12, Restic.For(t, Pw).Run(new[] { "cat", "config" }, new Progress()).ExitCode);
             Assert.Equal(0, Restic.For(t, NewPw).Run(new[] { "cat", "config" }, new Progress()).ExitCode);
+        }
+
+        // Ein abgebrochener Lauf hinterließ eine Sperre; "key remove" braucht eine exklusive Sperre. Der nächste Lauf räumt die
+        // Sperre vor dem Entfernen ab: Der alte Schlüssel ist danach weg, ohne Warnung.
+        [Fact]
+        public void OldKeyId_AfterStaleLock_RemovedInSameRun()
+        {
+            Src("a.txt", "a");
+            var job = NewJob();
+            AssertOk(Run(job));
+            var t = job.Targets[0];
+            PasswordChangeTests.LeaveStaleLock(t, Pw);
+            string oldKey = ResticRepo.CurrentKey(t, Pw, new Progress());
+            ResticRepo.AddKey(t, Pw, NewPw, new Progress());
+            JobSecret.Write(job.Id, NewPw);
+            t.OldKeyId = oldKey;
+            JobStore.Save(new List<BackupJob> { job });
+
+            Src("b.txt", "b");
+            var r = Run(job);
+            AssertOk(r);
+            Assert.Empty(r.Warnings);
+            Assert.Equal("", JobStore.Load().Single().Targets.Single().OldKeyId);
+            Assert.Equal(12, Restic.For(t, Pw).Run(new[] { "cat", "config" }, new Progress()).ExitCode);
+        }
+
+        // Repository ohne gemerkte Bindung (verloren), Stände unter einer übernommenen Marke: Der Lauf setzt diese Marke fort
+        [Fact]
+        public void UnboundRepo_OneForeignTag_ContinuesThatTag()
+        {
+            string a = Src("a.txt", "a");
+            var job = NewJob();
+            var t = job.Targets[0];
+            ResticRepo.Init(t, Pw, new Progress());
+            string list = Path.Combine(dir.Path, "liste.bin");
+            File.WriteAllBytes(list, new UTF8Encoding(false).GetBytes(a + "\0"));
+            Assert.Equal(0, Restic.For(t, Pw).Run(new[] { "backup", "--files-from-raw", list, "--tag", "csam-uebernommen" }, new Progress()).ExitCode);
+
+            var r = Run(job);
+            AssertOk(r);
+            Assert.Equal("csam-uebernommen", ResticRepo.ReadBinding(job.Id, t.Id).Tag);
+            Assert.Equal(2, ResticRepo.Info(t, Pw, "csam-uebernommen", new Progress()).Snapshots);
+            Assert.Equal(0, SnapshotCount(job));
+        }
+
+        // Mehrere Marken und keine Bindung: nicht raten, sondern RepoMismatch mit Hinweis aufs neue Verbinden; keine Zähler
+        [Fact]
+        public void UnboundRepo_SeveralTags_RepoMismatch_NoCounters()
+        {
+            string a = Src("a.txt", "a");
+            var job = NewJob();
+            var t = job.Targets[0];
+            ResticRepo.Init(t, Pw, new Progress());
+            string list = Path.Combine(dir.Path, "liste.bin");
+            File.WriteAllBytes(list, new UTF8Encoding(false).GetBytes(a + "\0"));
+            foreach (string tag in new[] { "csam-eins", "csam-zwei" })
+                Assert.Equal(0, Restic.For(t, Pw).Run(new[] { "backup", "--files-from-raw", list, "--tag", tag }, new Progress()).ExitCode);
+
+            var r = Run(job);
+            Assert.Equal(RunResult.RepoMismatch, r.Result);
+            Assert.Contains(r.Errors, e => e.Contains("neu verbinden"));
+            Assert.Equal(0, r.New);
+            Assert.Null(ResticRepo.ReadBinding(job.Id, t.Id));
         }
 
         [Fact]

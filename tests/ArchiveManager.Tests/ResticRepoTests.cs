@@ -126,6 +126,26 @@ namespace ToxArchiv.Tests
             Assert.Equal(RepoPlace.Foreign, Probe(Local(), out string msg));
             Assert.NotEqual("", msg);
         }
+        // Nur Ordner wie von einem unterbrochenen "restic init" (ohne config): eigener Text statt „nicht leer“
+        [Fact]
+        public void Probe_InterruptedInit_OwnMessage()
+        {
+            foreach (string d in new[] { "data", "keys", "locks", "snapshots", "index" }) Directory.CreateDirectory(Path.Combine(RepoPath, d));
+            Assert.Equal(RepoPlace.Foreign, Probe(Local(), out string msg));
+            Assert.Equal(L.T("Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten."), msg);
+            // eine fremde Datei daneben: wieder der allgemeine Text
+            dir.Make(@"repo\urlaub.jpg", "x");
+            Assert.Equal(RepoPlace.Foreign, Probe(Local(), out msg));
+            Assert.NotEqual(L.T("Das Anlegen der verschlüsselten Sicherung in diesem Ordner wurde unterbrochen. Bitte den Ordner leeren und erneut starten."), msg);
+        }
+
+        // Die gemerkte Kennung ist genau 64 Hexzeichen – ein Zeilenende dahinter macht sie ungültig
+        [Fact]
+        public void WriteBinding_IdWithTrailingNewline_Rejected()
+        {
+            Assert.Throws<ArgumentException>(() => ResticRepo.WriteBinding("j", "t", new RepoBinding { RepoId = Id1 + "\n", Tag = "csam-j" }));
+        }
+
         [Fact]
         public void Probe_MissingFolder_Unreachable()
         {
@@ -222,6 +242,56 @@ namespace ToxArchiv.Tests
             Assert.Contains(before[0], after);
         }
 
+        // Die Schlüsseldateien am Ziel sind unverschlüsseltes JSON: Nach Init und AddKey nennen sie nur den neutralen Namen
+        static void AssertNeutralKeys(BackupTarget t, int count)
+        {
+            var files = Directory.GetFiles(Path.Combine(t.Path, "keys"));
+            Assert.Equal(count, files.Length);
+            foreach (var f in files)
+            {
+                using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f)))
+                {
+                    Assert.Equal(ResticRepo.NeutralName, doc.RootElement.GetProperty("username").GetString());
+                    Assert.Equal(ResticRepo.NeutralName, doc.RootElement.GetProperty("hostname").GetString());
+                }
+                string text = File.ReadAllText(f);
+                Assert.DoesNotContain(Environment.UserName, text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(Environment.MachineName, text, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        [Fact]
+        public void Init_LeavesOneNeutralKey_PasswordOpens()
+        {
+            var t = Local();
+            string id = ResticRepo.Init(t, Pw, new Progress(), out string warning);
+            Assert.Null(warning);
+            AssertNeutralKeys(t, 1);
+            Assert.Single(ResticRepo.KeyIds(t, Pw, new Progress()));
+            Assert.Equal(id, ResticRepo.Open(t, Pw, new Progress()));
+            ResticRepo.AddKey(t, Pw, NewPw, new Progress());
+            AssertNeutralKeys(t, 2);
+        }
+
+        // Scheitert der Tausch (hier meldet "key add" einen Fehler, nachdem restic den Schlüssel schon angelegt hat), bleibt der
+        // init-Schlüssel, das Repository ist mit dem Kennwort nutzbar, und es gibt einen Hinweis
+        [Fact]
+        public void Init_SwapFails_RepoUsable_Warning()
+        {
+            ResticRepo.Created = r => r.AfterRun = res =>
+            {
+                if (res.Args.Count > 1 && res.Args[0] == "key" && res.Args[1] == "add") { res.ExitCode = 1; res.Errors.Add("simuliert"); }
+                return res;
+            };
+            var t = Local();
+            string id = ResticRepo.Init(t, Pw, new Progress(), out string warning);
+            Assert.NotNull(warning);
+            Assert.Contains("simuliert", warning);
+            ResticRepo.Created = null;
+            Assert.Equal(id, ResticRepo.Open(t, Pw, new Progress()));
+            Assert.Equal(2, ResticRepo.KeyIds(t, Pw, new Progress()).Count);
+        }
+
         [Fact]
         public void RemoveKey_OldNoLongerOpens()
         {
@@ -234,6 +304,22 @@ namespace ToxArchiv.Tests
             var ex = Assert.Throws<ResticException>(() => ResticRepo.Open(t, Pw, new Progress()));
             Assert.Equal(ResticProblem.WrongPassword, ex.Problem);
             Assert.NotEqual("", ResticRepo.Open(t, NewPw, new Progress()));
+        }
+
+        // Die echte Befehlszeile des Kindprozesses: Statt restic läuft ein Skript, das seine Argumente in eine Datei schreibt
+        // (Kennwort über die Umgebung, neues Kennwort über die Standardeingabe – beide nie in der Befehlszeile)
+        [Fact]
+        public void ChildCommandLine_ContainsNoPassword()
+        {
+            string outFile = Path.Combine(dir.Path, "befehlszeile.txt");
+            string script = Path.Combine(dir.Path, "falsches-restic.cmd");
+            File.WriteAllText(script, "@echo off\r\necho %*> \"" + outFile + "\"\r\n");
+            BackupPaths.ResticOverride = script;
+            Restic.For(Local(), "Altgeheim-12345").Run(new[] { "key", "add" }, new Progress(), "Neugeheim-67890\n");
+            string line = File.ReadAllText(outFile);
+            Assert.Contains("key add", line);
+            Assert.Contains("--json", line);
+            Assert.DoesNotContain("geheim", line, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]

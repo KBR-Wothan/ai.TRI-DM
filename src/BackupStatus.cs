@@ -43,7 +43,8 @@ namespace ToxArchiv
         /// verschlüsselte Ziele die Kennwortdatei des Auftrags (ohne restic-Aufruf).</summary>
         public static TargetStatus Of(BackupJob job, BackupTarget t, RunEntry lastReal, bool running, bool waiting, bool passwordLost)
         {
-            var s = Of(lastReal, running, waiting);
+            // ein Lauf, der an einer inzwischen behobenen Voraussetzung scheiterte, sagt nichts mehr (Resolved)
+            var s = Of(Resolved(job, t, lastReal) ? null : lastReal, running, waiting);
             if (s == TargetStatus.Running || s == TargetStatus.Waiting || t == null) return s;
             if (t.Mode == StoreMode.Encrypted)
             {
@@ -52,6 +53,23 @@ namespace ToxArchiv
             }
             if (passwordLost && t.IsCloud) return TargetStatus.AuthMissing;
             return s;
+        }
+
+        /// <summary>Scheiterte der Lauf e an einer Voraussetzung, die inzwischen behoben ist? Verschlüsseltes Ziel, und: „Notfallblatt
+        /// nicht bestätigt“, jetzt ist es bestätigt; oder „Kennwort fehlt oder passt nicht“, jetzt ist ein Kennwort lesbar und
+        /// wurde nach dem Ende dieses Laufs abgelegt („Kennwort eingeben …“). Ein solcher Lauf zählt für die Anzeige nicht
+        /// (RunHistory.LastReal mit skip): Die Zeile zeigt den Lauf davor bzw. „noch nie gesichert“ und keinen veralteten Link.</summary>
+        public static bool Resolved(BackupJob job, BackupTarget t, RunEntry e)
+        {
+            if (job == null || t == null || e == null || t.Mode != StoreMode.Encrypted) return false;
+            if (e.Result == RunResult.SheetMissing) return t.SheetConfirmed;
+            if (e.Result != RunResult.PasswordMissing) return false;
+            try
+            {
+                DateTime? at = JobSecret.WrittenUtc(job.Id);
+                return at.HasValue && at.Value > e.End.ToUniversalTime() && JobSecret.Read(job.Id) != null;
+            }
+            catch (Exception) { return false; }   // Lesefehler: nichts behaupten, der nächste Lauf meldet ihn
         }
 
         // Für die Anzeige gilt ein Lesefehler der Kennwortdatei nicht als Verlust – den meldet der nächste Lauf.
@@ -557,11 +575,13 @@ namespace ToxArchiv
         // ---------- Auftrag speichern ----------
 
         /// <summary>
-        /// Speichert den Auftrag aus dem Auftragsfenster: Aufträge lesen, prüfen (JobCheck.Validate), ersetzen bzw. anfügen,
-        /// speichern, dann ablegen, was der Assistent vorgemerkt hat (JobSecret.ApplyPending: Kennwort, Verbindungen zur
-        /// Sicherung). saved: jobs.json wurde geschrieben. Rückgabe: null oder die Meldung (nicht gespeichert: warum; gespeichert,
-        /// aber das Vorgemerkte ließ sich nicht ablegen: das – die vorgemerkten Werte bleiben dann am Auftrag für einen neuen
-        /// Versuch).
+        /// Speichert den Auftrag aus dem Auftragsfenster: Aufträge lesen, prüfen (JobCheck.Validate), zuerst ablegen, was der
+        /// Assistent vorgemerkt hat (JobSecret.ApplyPending: Kennwort, Verbindungen zur Sicherung), dann ersetzen bzw. anfügen
+        /// und speichern. Diese Reihenfolge, weil ein gespeichertes verschlüsseltes Ziel mit bestätigtem Notfallblatt ohne
+        /// abgelegtes Kennwort nicht mehr zu retten wäre („Verwerfen“ nach einem Fehler); Kennwort und Bindung eines nicht
+        /// gespeicherten Auftrags schaden dagegen nicht. Hat der Auftrag danach kein verschlüsseltes Ziel mehr, wird sein
+        /// Kennwort entfernt (JobSecret.Delete). saved: jobs.json wurde geschrieben. Rückgabe: null oder die Meldung; scheitert
+        /// das Ablegen oder das Speichern, bleiben die vorgemerkten Werte am Auftrag für einen neuen Versuch.
         /// </summary>
         public static string SaveJob(BackupJob job, out bool saved)
         {
@@ -571,17 +591,52 @@ namespace ToxArchiv
             catch (Exception ex) { return L.T("Die Aufträge sind nicht lesbar – gespeichert wird nichts:") + "\r\n\r\n" + ex.Message; }
             var problems = JobCheck.Validate(job, jobs);
             if (problems.Count > 0) return L.T("Der Auftrag lässt sich so nicht speichern:") + "\r\n\r\n• " + string.Join("\r\n• ", problems);
-            int at = jobs.FindIndex(j => string.Equals(j.Id, job.Id, StringComparison.OrdinalIgnoreCase));
-            if (at >= 0) jobs[at] = job; else jobs.Add(job);
-            try { JobStore.Save(jobs); }
-            catch (Exception ex) { return L.T("Der Auftrag konnte nicht gespeichert werden:") + "\r\n\r\n" + ex.Message; }
-            saved = true;
+            var pending = Pending.Of(job);
             try { JobSecret.ApplyPending(job); }
             catch (Exception ex)
             {
-                return L.T("Der Auftrag ist gespeichert, das Kennwort oder die Verbindung zur Sicherung ließ sich aber nicht ablegen:") + "\r\n\r\n" + ex.Message;
+                pending.Restore(job);
+                return L.T("Das Kennwort oder die Verbindung zur Sicherung ließ sich nicht ablegen – der Auftrag ist nicht gespeichert:") + "\r\n\r\n" + ex.Message;
+            }
+            int at = jobs.FindIndex(j => string.Equals(j.Id, job.Id, StringComparison.OrdinalIgnoreCase));
+            if (at >= 0) jobs[at] = job; else jobs.Add(job);
+            try { JobStore.Save(jobs); }
+            catch (Exception ex)
+            {
+                pending.Restore(job);
+                return L.T("Der Auftrag konnte nicht gespeichert werden:") + "\r\n\r\n" + ex.Message;
+            }
+            saved = true;
+            if (!job.HasEncrypted)
+            {
+                // kein verschlüsseltes Ziel mehr: das Kennwort braucht niemand (der Hinweis beim Entfernen sagt es)
+                try { JobSecret.Delete(job.Id); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    return L.F("Der Auftrag ist gespeichert, sein nicht mehr gebrauchtes Kennwort ließ sich aber nicht entfernen: {0}", ex.Message);
+                }
             }
             return null;
+        }
+
+        // Was der Assistent am Auftrag vorgemerkt hat (ApplyPending leert es): für einen neuen Versuch nach einem Fehler
+        sealed class Pending
+        {
+            string password;
+            readonly List<KeyValuePair<BackupTarget, string[]>> targets = new List<KeyValuePair<BackupTarget, string[]>>();
+
+            public static Pending Of(BackupJob job)
+            {
+                var p = new Pending { password = job.PendingPassword };
+                foreach (var t in job.Targets) p.targets.Add(new KeyValuePair<BackupTarget, string[]>(t, new[] { t.PendingRepoId, t.PendingTag }));
+                return p;
+            }
+
+            public void Restore(BackupJob job)
+            {
+                job.PendingPassword = password;
+                foreach (var kv in targets) { kv.Key.PendingRepoId = kv.Value[0]; kv.Key.PendingTag = kv.Value[1]; }
+            }
         }
 
         // ---------- Auftrag löschen ----------

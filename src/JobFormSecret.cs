@@ -176,11 +176,10 @@ namespace ToxArchiv
                 UiUtil.Box(this, msg, "Kennwort ändern", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            // das neue Kennwort gilt; ein Rest (alter Schlüssel nicht entfernt, Buchführung nicht gespeichert) steht in der Meldung
-            string note = ex == null ? "" : "\r\n\r\n" + (ex is OperationCanceledException
-                ? L.T("Das Entfernen des alten Kennworts an den Zielen wurde abgebrochen; das holt der nächste Lauf nach.") : ex.Message);
+            // das neue Kennwort gilt; wo das alte noch öffnet (alter Schlüssel nicht entfernt, Auftrag nicht gespeichert), sagt
+            // PasswordChange.DoneText
             Reload();
-            UiUtil.Box(this, L.T("Das Kennwort ist geändert. Bitte jetzt das neue Notfallblatt speichern und bestätigen – das alte gilt nicht mehr.") + note,
+            UiUtil.Box(this, PasswordChange.DoneText(PasswordChange.PendingTargets(id), ex),
                 "Kennwort ändern", MessageBoxButtons.OK, MessageBoxIcon.Information);
             SheetAction();
         }
