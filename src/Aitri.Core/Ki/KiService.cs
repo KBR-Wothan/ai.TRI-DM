@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -224,7 +225,17 @@ namespace Aitri
                 : r.Feature is KiFeature.NameFromContent or KiFeature.Inbox or KiFeature.Organize ? EffortMedium : EffortLow;
 
             ct.ThrowIfCancellationRequested();
-            KiResult res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
+            KiResult res;
+            try
+            {
+                res = await _factory(provider).SendAsync(r, model, effort, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (!provider.StaysLocal() && _secrets.Get(KeyName(provider.Id)) is { Length: > 0 } key
+                && ex.Message.Contains(key, StringComparison.Ordinal))
+            {
+                // nie ein Schlüssel in einer Meldung, auch wenn ein Anbieter ihn mitschickt: Text ohne Schlüssel, ohne innere Ausnahme
+                throw new HttpRequestException(ex.HttpRequestError, KiSafeMessage.Scrub(ex.Message, key), null, ex.StatusCode);
+            }
             Book(s, provider.Id, string.IsNullOrEmpty(res.Model) ? model : res.Model, res.Usage ?? new KiUsage(0, 0, 0));
             return res;
         }

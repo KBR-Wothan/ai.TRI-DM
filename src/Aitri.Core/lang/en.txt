@@ -1584,3 +1584,11 @@
 1979	Files may be _renamed
 1980	Sent: names, size and date of the files and the names of the subfolders – no contents.
 1981	_Get suggestion
+1982	_Explain (AI)
+1983	Cause: {0}
+1984	Solution: {0}
+1985	The explanation failed: {0}
+1986	Error explained: {0}
+1987	Another AI function is running right now.
+1988	Explain (AI)
+1989	Explanation
