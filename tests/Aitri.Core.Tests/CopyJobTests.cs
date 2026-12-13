@@ -166,6 +166,30 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { "a (2).txt:17", "a.txt:17" }, TempTree.Snapshot(d));
         }
 
+        /// <summary>
+        /// Final-Review I2: ein bestätigtes Überschreiben ersetzt das alte Ziel endgültig – die neue Fassung muss vorher auf dem Datenträger
+        /// stehen und die Umbenennung dauerhaft sein (sonst nach Stromausfall weder alt noch neu).
+        /// </summary>
+        [Fact]
+        public async Task Copy_Overwrite_FlushedAndDurable()
+        {
+            using var t = new TempTree();
+            string a = t.File("quelle/a.txt", "neue fassung");
+            string ziel = t.Dir("ziel");
+            t.File("ziel/a.txt", "alt");
+            var (fs, p) = Faulty();
+            var prompt = new ScriptedPrompt().Conflict(ConflictChoice.Overwrite);
+
+            var job = await Run(new CopyJob(p, Req([a], ziel)), prompt);
+
+            Assert.Equal(JobState.Done, job.State);
+            Assert.Equal(new[] { "a.txt:12" }, TempTree.Snapshot(ziel));
+            var rename = Assert.Single(fs.Renames);
+            Assert.True(rename.Replace);
+            Assert.True(rename.Durable);
+            Assert.Equal(1, fs.Calls("Flush"));
+        }
+
         [Fact]
         public async Task Copy_FolderIntoOwnParent_IsSameFile_RenamedNotMerged()
         {

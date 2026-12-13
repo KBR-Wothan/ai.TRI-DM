@@ -527,13 +527,14 @@ Groß-/Kleinschreibung zählt wie im Dateisystem (Windows: nicht).
 - **Tasten:** ↑ ↓ Bild↑ Bild↓ Pos1 Ende wählen; → / ← / Eingabe klappen Ordnerzeilen auf und zu; **Tab** wechselt die Seite; **F3** (bzw.
   die Taste von „Ansehen“) öffnet die Datei der gewählten Seite im Betrachter; **Alt+0** schaltet „nur Unterschiede“ (Vorgabe an),
   **Alt+1 … Alt+9** die Zustände (links neuer, rechts neuer, verschieden, nur links, nur rechts, verschoben, Ordner umbenannt, Typ
-  verschieden, nicht lesbar); **Strg+C** kopiert die gefilterte Liste als Text, **Strg+S** speichert sie als CSV; **Esc** bricht einen
-  laufenden Vergleich ab (die Zeilen bleiben) bzw. schließt die Ansicht. In der Vorlage „Mac-tauglich“ Cmd statt Strg. Solange die Ansicht
-  offen ist, ruhen die übrigen Befehle (auch die Befehlspalette).
+  verschieden, nicht lesbar); **Strg+C** kopiert die gefilterte Liste als Text (Formeln neutralisiert wie in der CSV), **Strg+S**
+  speichert sie als CSV; **Esc** bricht einen laufenden Vergleich ab (die Zeilen bleiben) bzw. schließt die Ansicht. In der Vorlage
+  „Mac-tauglich“ Cmd statt Strg. Solange die Ansicht offen ist, ruhen die übrigen Befehle (auch die Befehlspalette).
 - **Export (Strg+S):** Vorschlag `Vergleich-JJJJMMTT-hhmm.csv` im linken Ordner; eine vorhandene Datei wird nur nach Rückfrage (Vorgabe Nein)
   ersetzt. UTF-8 mit BOM, `;`-getrennt, Pfade relativ, Formeln neutralisiert wie im Protokoll des Belegeingangs. Der **Kopf ist fest
-  deutsch** (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht mit Symbol in
-  der Sprache der Oberfläche („◀ links neuer“ bzw. „◀ left newer“), **Datum und Zeit in Ortszeit** (`JJJJ-MM-TT hh:mm:ss`) – wer die Datei
+  deutsch** (`Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis`), der **Zustand** steht in der Sprache
+  der Oberfläche mit dem Symbol dahinter („links neuer (◀)“ bzw. „left newer (◀)“ – nie mit „=“ vorn, das ein Tabellenprogramm als Formel
+  läse), **Datum und Zeit in Ortszeit** (`JJJJ-MM-TT hh:mm:ss`) – wer die Datei
   mit einem Skript liest, sollte das wissen.
 
 **Angleichen:** In der Spalte **Aktion** steht je Zeile, was geschehen soll; **Leertaste** wechselt zur nächsten erlaubten Aktion,

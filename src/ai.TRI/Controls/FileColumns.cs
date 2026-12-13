@@ -49,7 +49,9 @@ namespace Aitri.Controls
         public const double CompactDateWidth = 76, CompactSizeWidth = 64;
 
         static readonly IReadOnlyList<string> FolderHideOrder = [Attributes, Created, Ext, Size, Modified];
-        static readonly IReadOnlyList<string> ListHideOrder = [Attributes, Created, Ext, Hit, Size, Modified, Folder];
+        // S4-R37: „Fundstelle“ ist der Zweck der Suche – sie fällt zuletzt weg (gibt es keine Fundstellen, wird sie gar nicht gelegt: dann ist
+        // „Ordner“ die letzte)
+        static readonly IReadOnlyList<string> ListHideOrder = [Attributes, Created, Ext, Size, Modified, Folder, Hit];
 
         static readonly Dictionary<string, double> Defaults = new()
         {
@@ -75,7 +77,7 @@ namespace Aitri.Controls
 
         /// <summary>
         /// Reihenfolge, in der Spalten bei Platzmangel wegfallen: Ordner-Tabs zuerst Attribute, zuletzt Geändert; Listen zuerst Attribute,
-        /// Erstellt, Endung, Fundstelle, zuletzt Ordner.
+        /// Erstellt, Endung, Größe, Geändert, dann Ordner, zuletzt Fundstelle (S4-R37; ohne Fundstellen ist Ordner die letzte).
         /// </summary>
         public IReadOnlyList<string> HideOrder { get; }
 

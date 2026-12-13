@@ -311,7 +311,7 @@ namespace Aitri
             /// <see cref="ScopeTimeout"/> lang nicht weiter (hängendes Netzlaufwerk), wird sie aufgegeben: null, der Ort gilt als nicht erreichbar
             /// (M6: einmal die Wartezeit, kein zweiter Versuch per Durchlauf, nie aus dem Index). Lässt sich ein Ordner nicht fragen
             /// oder fehlt er, wird durchlaufen (der Durchlauf meldet das als Lücke) – außer der Suchort ist ohnehin als nicht erreichbar
-            /// bekannt: dann zeigt der Index, was er hat.
+            /// bekannt: dann zeigt der Index, was er hat (<see cref="FromIndex"/> meldet das Ergebnis dann als womöglich unvollständig).
             /// </summary>
             async Task<bool?> IndexEntersAsync(Scope s, IndexRoot root)
             {
@@ -435,6 +435,10 @@ namespace Aitri
                         bool inner = !_cmp.Equals(FsPath.Normalize(r.Path), s.Path) && FsPath.IsSameOrInside(s.Path, r.Path, _cmp)
                             && !s.Excluded.Any(x => FsPath.IsSameOrInside(x, r.Path, _cmp));
                         if ((owner || inner) && !r.Complete) Problem(L.F("Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig", r.Path));
+                        // Final-Review I1: ein nicht erreichbarer Ort wird aus dem Index beantwortet (Treffer mit Hinweis) – was seit dem letzten
+                        // Abgleich dazukam, fehlt: unvollständig, auch bei 0 Treffern. Keine Lücke „nicht durchsucht“ – sein Index wurde durchsucht.
+                        if ((owner || inner) && !r.Reachable)
+                            Problem(L.F("{0} ist nicht erreichbar – Treffer aus dem Index vom letzten Abgleich, Ergebnis womöglich unvollständig", r.Path));
                     }
                     var batch = new List<IndexedFile>();
                     int batchSize = FirstTextBatch;

@@ -349,6 +349,34 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// Final-Review Minor 2: die alte Fassung ist schon im Papierkorb, das Umbenennen der neuen scheitert – der Grund sagt das ehrlich (und
+        /// dass Strg+Z sie zurückholt), nicht „nichts überschrieben“ bzw. „Nicht kopiert“. Rückgängig holt die alte Fassung tatsächlich zurück.
+        /// </summary>
+        [Fact]
+        public async Task SyncJob_RecycleOverwrite_RenameFails_HonestReason()
+        {
+            FaultyFileSystem? faulty = null;
+            using var e = new Env(wrapFs: fs => faulty = new FaultyFileSystem(fs));
+            e.L("ueber.txt", "neu", T0.AddHours(1));
+            e.R("ueber.txt", "alt");
+            IReadOnlyList<SyncItem> items = SyncPlanner.Plan(await e.CompareAsync(), SyncTemplate.BothComplete);
+            faulty!.FailAt(nameof(IFileSystem.Rename), faulty.Calls(nameof(IFileSystem.Rename)) + 1, FsError.AccessDenied, persistent: true);
+            e.Prompt = new ScriptedPrompt().Error(ErrorAnswer.Skip);
+            SyncJob job = await e.SyncAsync(items);
+
+            Assert.False(File.Exists(e.RP("ueber.txt")));
+            Assert.Contains(e.RP("ueber.txt"), e.Bin.Items);
+            var skipped = Assert.Single(job.Skipped);
+            Assert.Equal(L.T("Alte Fassung liegt im Papierkorb, die neue wurde nicht abgelegt – Strg+Z holt die alte zurück"), skipped.Result);
+            Assert.Contains("Papierkorb", skipped.Result);
+
+            UndoAction act = Assert.Single(e.J.Recent()).Action;
+            Job undo = await Run(new UndoJob(e.P, e.J, act));
+            Assert.Equal(JobState.Done, undo.State);
+            Assert.Equal("alt", File.ReadAllText(e.RP("ueber.txt")));
+        }
+
+        /// <summary>
         /// Review M1: beim Überschreiben entsteht die neue Fassung zuerst vollständig (Teildatei); erst dann kommt das alte Ziel in den Papierkorb.
         /// Scheitert das Kopieren, bleibt das alte Ziel, wo es war – keine Lücke.
         /// </summary>

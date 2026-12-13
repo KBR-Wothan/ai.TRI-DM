@@ -433,7 +433,12 @@ namespace Aitri
                     }).ConfigureAwait(false);
                     if (refused != null) return refused;
                     // die alte Fassung ist im Papierkorb, die neue kam nicht an: der Pfad ist weg
-                    if (copied == null && removed && run.Fs.Stat(dst) == null) NoteChange(run, dst, null);
+                    if (copied == null && removed)
+                    {
+                        if (run.Fs.Stat(dst) == null) NoteChange(run, dst, null);
+                        // Final-Review Minor 2: ehrlich sagen, wo die alte Fassung ist (der Schritt „in den Papierkorb“ ist aufgezeichnet)
+                        return L.T("Alte Fassung liegt im Papierkorb, die neue wurde nicht abgelegt – Strg+Z holt die alte zurück");
+                    }
                 }
                 else
                 {

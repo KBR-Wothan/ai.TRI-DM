@@ -191,14 +191,14 @@ public sealed class IndexSearchTests : IAsyncLifetime
     [Fact]
     public async Task Match_SoftHyphenAndDecomposedUmlaut_SameWithAndWithoutIndex()
     {
-        Doc("Trenn.pdf", "Die Kün­digungs­frist läuft");
+        Doc("Trenn.pdf", "Die Kün\u00ADdigungs\u00ADfrist läuft");
         Doc("Zerlegt.pdf", "Zahlung an Müller und Kündigung");
         Doc("Ae.pdf", "Kuendigung bei Mueller");
         Ready();
 
         Assert.Equal(new[] { "Trenn.pdf", "Zerlegt.pdf" }, await Same("Kündigung"));
         Assert.Equal(new[] { "Trenn.pdf", "Zerlegt.pdf" }, await Same("Kündigung"));
-        Assert.Equal(new[] { "Trenn.pdf" }, await Same("Kün­digungs­frist"));
+        Assert.Equal(new[] { "Trenn.pdf" }, await Same("Kün\u00ADdigungs\u00ADfrist"));
         Assert.Equal(new[] { "Zerlegt.pdf" }, await Same("MÜLLER"));
         Assert.Equal(new[] { "Ae.pdf" }, await Same("Mueller"));                       // ä ≠ ae
     }
