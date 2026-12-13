@@ -165,7 +165,7 @@ namespace Aitri.Views
         internal bool SaveCompleted => _save.IsCompleted;
         internal SyncJob? LastSync => _lastSync;
         internal bool SyncRunning => _syncRunning;
-        internal SyncTemplate Template => _template;
+        internal new SyncTemplate Template => _template;
 
         /// <summary>Zeigt die Ansicht und startet den Vergleich im Hintergrund (ein laufender wird abgebrochen).</summary>
         public void Open(string left, string right, CompareOptions o)

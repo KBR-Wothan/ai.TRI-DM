@@ -200,7 +200,7 @@ namespace Aitri.Tests
             var gear = Find<TitleBarButton>(w, "SettingsButton");
             Assert.Equal(new Size(42, 32), gear.Bounds.Size);
             Assert.Equal("Einstellungen (" + KeyDisplay.First(rt.Services.Keys, "app.settings") + ")", ToolTip.GetTip(gear));
-            Assert.Equal(TitleBarButton.HasSymbolFont ? "" : "⚙", gear.Symbol);
+            Assert.Equal(TitleBarButton.HasSymbolFont ? "\uE713" : "⚙", gear.Symbol);
 
             // beim Überfahren 10 % abgedunkelt, gedrückt 20 %
             Point at = BoundsIn(w, gear).Center;
@@ -226,7 +226,7 @@ namespace Aitri.Tests
             var (w, rt) = Open(env);
             var info = Find<TitleBarButton>(w, "InfoButton");
             Assert.Equal("Über ai.TRI", ToolTip.GetTip(info));   // ohne Vorgabetaste: nur der Name
-            Assert.Equal(TitleBarButton.HasSymbolFont ? "" : "ⓘ", info.Symbol);
+            Assert.Equal(TitleBarButton.HasSymbolFont ? "\uE946" : "ⓘ", info.Symbol);
             Assert.True(rt.Commands.All.Single(d => d.Id == "app.info").InPalette);
             Assert.Empty(rt.Services.Keys.For("app.info"));
 

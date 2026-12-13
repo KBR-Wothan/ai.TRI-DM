@@ -170,7 +170,9 @@ namespace Aitri.Views
                 Button? over = Array.Find(_navButtons, b => new Rect(b.Bounds.Size).Contains(e.GetPosition(b)));
                 if (ReferenceEquals(over, _hoveredNav)) return;
                 _hoveredNav = over;
-                if (over != null) RefreshNavButtons();
+                if (over == null) return;
+                NavHoverRefreshCount++;
+                RefreshNavButtons();
             }, RoutingStrategies.Bubble, handledEventsToo: true);
             PointerExited += (_, _) => _hoveredNav = null;
             RefreshNavButtons();
@@ -185,13 +187,16 @@ namespace Aitri.Views
             RefreshNavButtons();
         }
 
-        /// <summary>Wie oft die Hinweise von ◀ ▶ ↑ neu gesetzt wurden (für Tests).</summary>
-        internal int NavRefreshCount { get; private set; }
+        /// <summary>
+        /// Wie oft die Hinweise von ◀ ▶ ↑ durch das Überfahren eines anderen Knopfes neu gesetzt wurden (für Tests). Nicht mitgezählt werden die
+        /// Auffrischungen durch <see cref="SetNavState"/>: sie kommen mit jedem Neuzeichnen der Panels, zu einem vom Dispatcher bestimmten
+        /// Zeitpunkt, und machten die Zählung für einen Test, der nur das Überfahren prüft, vom Zeitverhalten abhängig.
+        /// </summary>
+        internal int NavHoverRefreshCount { get; private set; }
 
         /// <summary>Hinweis (Befehlsname und geltende Taste) und Name für die Sprachausgabe der drei Knöpfe.</summary>
         void RefreshNavButtons()
         {
-            NavRefreshCount++;
             foreach ((Button button, string command, string name) in NavButtons)
             {
                 string tip = WithKeyText(name, KeyOf?.Invoke(command));
