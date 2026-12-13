@@ -1,0 +1,32 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.OrganizeStartDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="560">
+  <!-- Ordner aufräumen, Schritt 1: wonach ordnen (vier Vorgaben, „Frei beschreiben“ mit Pflichtfeld), ob umbenannt werden darf (Vorgabe aus),
+       was gesendet wird; „Vorschlag holen“ (Standard) fragt erst danach – mit der Rückfrage vor dem Senden – die KI -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock Text="{l:Tr 'Wonach ordnen?'}" />
+      <RadioButton x:Name="KindButton" GroupName="OrganizeBy" IsChecked="True" Content="{l:Tr 'Nach _Art (Rechnungen, Verträge, Fotos …)'}" />
+      <RadioButton x:Name="YearButton" GroupName="OrganizeBy" Content="{l:Tr 'Nach _Jahr'}" />
+      <RadioButton x:Name="KindYearButton" GroupName="OrganizeBy" Content="{l:Tr 'Nach Art und Ja_hr'}" />
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <RadioButton x:Name="FreeButton" GroupName="OrganizeBy" Content="{l:Tr '_Frei beschreiben:'}" />
+        <TextBox x:Name="FreeBox" Grid.Column="1" MaxLength="300" IsEnabled="False"
+                 AutomationProperties.Name="{l:Tr 'Wonach geordnet werden soll'}"
+                 PlaceholderText="{l:Tr 'z. B. nach Kunde, dann nach Jahr'}" />
+      </Grid>
+      <TextBlock x:Name="ErrorBlock" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <CheckBox x:Name="RenameCheck" Content="{l:Tr 'Dateien dürfen _umbenannt werden'}" />
+      <TextBlock x:Name="SentBlock" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Gesendet werden: Namen, Größe und Datum der Dateien und die Namen der Unterordner – keine Inhalte.'}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="OkButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Vorschlag holen'}" />
+        <Button x:Name="CancelBtn" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>
