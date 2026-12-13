@@ -18,7 +18,7 @@ namespace ToxArchiv.Tests
         [Fact]
         public void JobSecret_WriteRead_RoundTrip()
         {
-            const string pw = "Ä \"x\" %PATH% $1 a";
+            const string pw = "Ä \"x\" %PATH% $1 a";   // ein vorhandenes Kennwort darf beliebige Zeichen enthalten (Verbinden)
             JobSecret.Write("j1", pw);
             Assert.Equal(pw, JobSecret.Read("j1"));
             Assert.False(JobSecret.Lost("j1"));
@@ -112,7 +112,14 @@ namespace ToxArchiv.Tests
             Assert.NotNull(JobSecret.EntryError("abcdef\nghijkl"));
             Assert.NotNull(JobSecret.EntryError("abcdef\u0000ghijkl"));
             Assert.Null(JobSecret.EntryError("abcdefghijkl"));
-            Assert.Null(JobSecret.EntryError("Ä \"x\" %PATH% $1 a"));   // Leerzeichen innen sind erlaubt
+            Assert.Null(JobSecret.EntryError("a \"x\" %PATH% $1 & ^b"));   // Leerzeichen innen und Sonderzeichen sind erlaubt
+            Assert.Null(JobSecret.EntryError("abc def ghi jkl"));
+            Assert.Null(JobSecret.EntryError("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"));   // alle druckbaren ASCII-Zeichen
+            // Umlaute und andere Nicht-ASCII-Zeichen: nicht sicher an der Konsole von restic einzutippen
+            Assert.NotNull(JobSecret.EntryError("abcdefghijkÄ"));
+            Assert.NotNull(JobSecret.EntryError("Ä \"x\" %PATH% $1 a"));
+            Assert.NotNull(JobSecret.EntryError("abcdefghijkß"));
+            Assert.NotNull(JobSecret.EntryError("abcdefghijk€"));
         }
 
         [Fact]

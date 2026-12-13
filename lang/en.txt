@@ -1526,3 +1526,5 @@
 2293	The target “{0}” did not accept the new password; nothing was changed: {1}
 2294	Removing the old password at the target “{0}” …
 2295	An extra key was left at the target {0}; it does no harm and is removed at the next run.
+2297	If you chose a different folder, enter that folder in these lines instead.
+2298	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.

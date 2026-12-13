@@ -57,7 +57,7 @@ namespace ToxArchiv.Tests
 
         static BackupJob SheetJob(string name = "Büro-Sicherung")
         {
-            var j = new BackupJob { Name = name };
+            var j = new BackupJob { Id = "0a1b2c3d", Name = name };
             j.Targets.Add(new BackupTarget { Name = "Tresor", Kind = TargetKind.Local, Path = @"E:\Sicherung Büro", Mode = StoreMode.Encrypted });
             j.Targets.Add(new BackupTarget { Name = "Wolke", Kind = TargetKind.Dropbox, Remote = RemoteName, Path = "Backups/Büro", Mode = StoreMode.Encrypted });
             return j;
@@ -89,7 +89,12 @@ namespace ToxArchiv.Tests
             Assert.Contains("charset=\"utf-8\"", html);
             Assert.Contains("size: A4", html);
             Assert.Contains("rclone:NAME:Backups/Büro", html);
-            Assert.Contains(@"restic -r ""E:\Sicherung Büro"" snapshots", html.Replace("&quot;", "\""));
+            string plain = html.Replace("&quot;", "\"");
+            Assert.Contains(@"restic -r ""E:\Sicherung Büro"" snapshots --tag csam-0a1b2c3d", plain);
+            Assert.Contains(@"restic -r ""E:\Sicherung Büro"" restore latest --tag csam-0a1b2c3d --target ""C:\Wiederherstellung""", plain);
+            Assert.Contains(@"restic -r ""rclone:NAME:Backups/Büro"" restore latest --tag csam-0a1b2c3d --target", plain);
+            Assert.Contains("$env:PATH += ", html);
+            Assert.Contains("anderen Ordner gewählt", html);
             // eigenständig: keine fremden Dateien, kein Skript
             Assert.DoesNotContain("http-equiv", html);
             Assert.DoesNotContain("<script", html);
@@ -131,7 +136,7 @@ namespace ToxArchiv.Tests
         {
             string html = EmergencySheet.Html(SheetJob(), Pw, Accounts(), Now);
             Assert.DoesNotContain(RemoteName, html, StringComparison.OrdinalIgnoreCase);
-            foreach (string c in EmergencySheet.RestoreCommands(SheetJob().Targets[1], @"C:\Zurück"))
+            foreach (string c in EmergencySheet.RestoreCommands(SheetJob().Targets[1], "csam-0a1b2c3d", @"C:\Zurück"))
                 Assert.DoesNotContain(RemoteName, c, StringComparison.OrdinalIgnoreCase);
             // auch ohne Konto: kein Name, keine Anmeldedaten
             html = EmergencySheet.Html(SheetJob(), Pw, null, Now);
@@ -169,6 +174,47 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void Html_NoEncryptedTarget_Throws()
+        {
+            var j = new BackupJob { Name = "x" };
+            j.Targets.Add(new BackupTarget { Kind = TargetKind.Local, Path = @"E:\z", Mode = StoreMode.TimeTravel });
+            Assert.Throws<ArgumentException>(() => EmergencySheet.Html(j, Pw, Accounts(), Now));
+        }
+
+        [Fact]
+        public void Html_TagFromPendingThenBindingThenDefault()
+        {
+            var j = SheetJob();
+            var t = j.Targets[0];
+            string plain() { return EmergencySheet.Html(j, Pw, Accounts(), Now).Replace("&quot;", "\""); }
+            Assert.Contains("snapshots --tag csam-0a1b2c3d", plain());
+            // gemerkte Verbindung (übernommene Marke)
+            ResticRepo.WriteBinding(j.Id, t.Id, new RepoBinding { RepoId = new string('a', 64), Tag = "csam-uebernommen" });
+            Assert.Contains(@"""E:\Sicherung Büro"" snapshots --tag csam-uebernommen", plain());
+            // beim Verbinden vorbereitet, noch nicht gespeichert: geht vor
+            t.PendingTag = "csam-vorbereitet";
+            Assert.Contains(@"""E:\Sicherung Büro"" snapshots --tag csam-vorbereitet", plain());
+            t.PendingTag = null;
+            // beschädigte Verbindung: Standardmarke, kein Absturz
+            File.WriteAllText(Directory.EnumerateFiles(BackupPaths.DataDir, "*", SearchOption.AllDirectories)
+                .First(f => File.ReadAllText(f).Contains("csam-uebernommen")), "kaputt");
+            Assert.Contains("snapshots --tag csam-0a1b2c3d", plain());
+        }
+
+        [Fact]
+        public void RestoreCommands_ContainTag()
+        {
+            var j = SheetJob();
+            string tag = ResticRepo.DefaultTag(j);
+            Assert.Matches(@"^csam-[0-9a-f]+$", tag);   // keine Anführungszeichen nötig
+            var c = EmergencySheet.RestoreCommands(j.Targets[0], tag, @"C:\Zurück");
+            Assert.EndsWith(" snapshots --tag " + tag, c[0]);
+            Assert.EndsWith(" restore latest --tag " + tag + @" --target ""C:\Zurück""", c[1]);
+            // eine übernommene Marke mit ungewöhnlichen Zeichen wird in Anführungszeichen gesetzt
+            Assert.EndsWith(@" snapshots --tag ""csam x""", EmergencySheet.RestoreCommands(j.Targets[0], "csam x", @"C:\z")[0]);
+        }
+
+        [Fact]
         public void RestoreCommands_Shape()
         {
             var local = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\Ziel Ä\", Mode = StoreMode.Encrypted };
@@ -176,12 +222,13 @@ namespace ToxArchiv.Tests
             {
                 @"restic -r ""E:\Ziel Ä"" snapshots",
                 @"restic -r ""E:\Ziel Ä"" restore latest --target ""C:\Zurück"""
-            }, EmergencySheet.RestoreCommands(local, @"C:\Zurück\").ToArray());
+            }.Select(s => s.Replace(" snapshots", " snapshots --tag csam-1").Replace(" restore latest", " restore latest --tag csam-1")).ToArray(),
+                EmergencySheet.RestoreCommands(local, "csam-1", @"C:\Zurück\").ToArray());
             // Wurzel eines Laufwerks: ein Trenner vor dem Anführungszeichen entwertete es
             var root = new BackupTarget { Kind = TargetKind.Local, Path = @"E:\", Mode = StoreMode.Encrypted };
-            Assert.Equal(@"restic -r ""E:/"" snapshots", EmergencySheet.RestoreCommands(root, @"C:\x")[0]);
+            Assert.Equal(@"restic -r ""E:/"" snapshots --tag csam-1", EmergencySheet.RestoreCommands(root, "csam-1", @"C:\x")[0]);
             var cloud = new BackupTarget { Kind = TargetKind.OneDrive, Remote = RemoteName, Path = "a/b c/", Mode = StoreMode.Encrypted };
-            Assert.Equal(@"restic -r ""rclone:NAME:a/b c"" snapshots", EmergencySheet.RestoreCommands(cloud, @"C:\x")[0]);
+            Assert.Equal(@"restic -r ""rclone:NAME:a/b c"" snapshots --tag csam-1", EmergencySheet.RestoreCommands(cloud, "csam-1", @"C:\x")[0]);
         }
 
         // ---------- Die Befehle wörtlich ausgeführt ----------
@@ -222,7 +269,7 @@ namespace ToxArchiv.Tests
 
         /// <summary>Sicherung von Dateien in einen verschlüsselten lokalen Ordner (echter Lauf), dann die Befehle des Blatts:
         /// zurückgeholter Baum gleicht der Quelle Datei für Datei.</summary>
-        void RoundTrip(string sourceName, string repoName, string restoreName, string password)
+        void RoundTrip(string sourceName, string repoName, string restoreName, string password, Action<BackupTarget> beforeRestore = null)
         {
             string src = Path.Combine(dir.Path, sourceName);
             string zielDir = Path.Combine(dir.Path, repoName);
@@ -248,8 +295,9 @@ namespace ToxArchiv.Tests
             var rep = BackupRunner.Run(job, target, new RunOptions(), new Progress());
             Assert.True(rep.Result == RunResult.Ok, "Lauf: " + rep.Result + " " + string.Join(" | ", rep.Errors) + " " + string.Join(" | ", rep.Warnings));
 
+            if (beforeRestore != null) beforeRestore(target);
             string restoreDir = Path.Combine(dir.Path, restoreName);
-            var cmds = EmergencySheet.RestoreCommands(target, restoreDir);
+            var cmds = EmergencySheet.RestoreCommands(target, ResticRepo.DefaultTag(job), restoreDir);
 
             var snaps = RunLiterally(cmds[0], password);
             Assert.True(snaps.Code == 0, "snapshots: " + snaps.Code + " " + snaps.Err);
@@ -258,12 +306,18 @@ namespace ToxArchiv.Tests
             var rest = RunLiterally(cmds[1], password);
             if (rest.Code != 0)
             {
-                // C:\Users ist schreibgeschützt: restic kann dessen Änderungsdatum nicht wiederherstellen (steht auf dem Blatt).
-                // Sonst darf nichts schiefgegangen sein.
+                // Nur die eine bekannte Meldung ist erlaubt: Liegt die Quelle unter C:\Users, ist dieser Ordner schreibgeschützt,
+                // restic kann sein Änderungsdatum nicht setzen und endet mit 1 (steht auf dem Blatt). Genau diese zwei Zeilen,
+                // sonst nichts.
                 var lines = (rest.Out + "\n" + rest.Err).Split('\n').Select(l => l.Trim())
                     .Where(l => l.Length > 0 && !l.StartsWith("restoring snapshot") && !l.StartsWith("Summary:")).ToList();
-                Assert.True(lines.All(l => l.Contains("failed to restore timestamp") || l.StartsWith("Fatal: There were 1 errors")),
-                    "restore: " + rest.Code + " " + rest.Out + " " + rest.Err);
+                string why = "restore: " + rest.Code + " " + rest.Out + " " + rest.Err;
+                Assert.True(rest.Code == 1, why);
+                Assert.True(lines.Count == 2, why);
+                string drive = src.Substring(0, 1);
+                Assert.Single(lines, l => l.StartsWith(@"ignoring error for \" + drive + @"\Users: failed to restore timestamp of ", StringComparison.OrdinalIgnoreCase));
+                Assert.Single(lines, l => l == "Fatal: There were 1 errors");
+                Assert.StartsWith(@"C:\Users\", src, StringComparison.OrdinalIgnoreCase);   // nur dann ist das die erwartete Ursache
             }
 
             // Pfad der Quelle unter dem Zielordner: C:\x\y → <Ziel>\C\x\y
@@ -273,6 +327,8 @@ namespace ToxArchiv.Tests
             var got = Directory.EnumerateFiles(restoredRoot, "*", SearchOption.AllDirectories)
                 .Select(f => f.Substring(restoredRoot.Length + 1)).OrderBy(x => x, StringComparer.Ordinal).ToList();
             Assert.Equal(want, got);
+            // und nichts anderes im Zielordner (kein Stand einer anderen Marke)
+            Assert.Equal(files.Count, Directory.EnumerateFiles(restoreDir, "*", SearchOption.AllDirectories).Count());
             foreach (var kv in files)
                 Assert.Equal(kv.Value, File.ReadAllText(Path.Combine(restoredRoot, kv.Key), Encoding.UTF8));
         }
@@ -281,6 +337,21 @@ namespace ToxArchiv.Tests
         public void RestoreCommands_Local_ExecutedLiterally_RestoreEqualsSource()
         {
             RoundTrip("quelle", "ziel", "zurueck", "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2-34567");
+        }
+
+        [Fact]
+        public void RestoreCommands_TwoTagsInRepo_RestoresOwn()
+        {
+            // Im selben Repository liegt danach ein neuerer Stand einer anderen Marke (Sicherung eines anderen Auftrags): „latest“
+            // ohne Marke wäre dieser; die Befehle des Blatts holen den eigenen.
+            RoundTrip("quelle zwei", "ziel zwei", "zurueck zwei", "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2-34567", target =>
+            {
+                string fremd = Path.Combine(dir.Path, "fremd", "fremd.txt");
+                Directory.CreateDirectory(Path.GetDirectoryName(fremd));
+                File.WriteAllText(fremd, "fremder Auftrag");
+                var r = Restic.For(target, "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2-34567").Run(new[] { "backup", "--tag", "csam-fremd0000", fremd }, new Progress());
+                Assert.True(r.ExitCode == 0, "fremder Stand: " + r.ExitCode + " " + string.Join(" | ", r.Errors));
+            });
         }
 
         [Fact]

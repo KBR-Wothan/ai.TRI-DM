@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -48,14 +49,36 @@ li { margin-bottom: 8pt; }
         /// <summary>Die wörtlichen Befehle für ein Ziel: Stände auflisten und den letzten Stand in den Ordner restoreDir
         /// zurückholen. Mit "restic" (nicht dem Pfad der mitgelieferten Datei) und ohne Kennwort: restic fragt danach. Bei
         /// Cloud-Zielen steht statt des internen Remote-Namens der Platzhalter NAME in der Adresse.</summary>
-        public static List<string> RestoreCommands(BackupTarget t, string restoreDir)
+        public static List<string> RestoreCommands(BackupTarget t, string tag, string restoreDir)
         {
             string repo = @"restic -r """ + Address(t) + @"""";
+            string tg = @" --tag " + Quote(tag);
             return new List<string>
             {
-                repo + @" snapshots",
-                repo + @" restore latest --target """ + CleanPath(restoreDir) + @""""
+                repo + @" snapshots" + tg,
+                repo + @" restore latest" + tg + @" --target """ + CleanPath(restoreDir) + @""""
             };
+        }
+
+        /// <summary>Marken sind "csam-" und Hexzeichen und brauchen keine Anführungszeichen; eine übernommene Marke mit anderen
+        /// Zeichen bekommt welche.</summary>
+        static string Quote(string tag)
+        {
+            return Regex.IsMatch(tag ?? "", @"^[A-Za-z0-9._-]+$") ? tag : "\"" + tag + "\"";
+        }
+
+        /// <summary>Marke der Stände dieses Auftrags an diesem Ziel: die beim Verbinden vorbereitete, sonst die gemerkte, sonst
+        /// die Standardmarke (auch bei beschädigter gemerkter Verbindung).</summary>
+        static string TagOf(BackupJob job, BackupTarget t)
+        {
+            if (!string.IsNullOrEmpty(t.PendingTag)) return t.PendingTag;
+            try
+            {
+                var b = ResticRepo.ReadBinding(job.Id, t.Id);
+                if (b != null && !string.IsNullOrEmpty(b.Tag)) return b.Tag;
+            }
+            catch (BindingDamagedException) { }
+            return ResticRepo.DefaultTag(job);
         }
 
         /// <summary>Adresse des Repositorys für den Befehl: lokal und Netz der Pfad, Cloud rclone:NAME:Ordner.</summary>
@@ -91,6 +114,7 @@ li { margin-bottom: 8pt; }
         {
             var accs = accounts == null ? new List<Account>() : accounts.ToList();
             var targets = job.Targets.Where(t => t.Mode == StoreMode.Encrypted).ToList();
+            if (targets.Count == 0) throw new ArgumentException("Der Auftrag hat kein verschlüsseltes Ziel", "job");
             string version = ResticVersion();
             string restoreDir = RestoreDirText;
             string toolDir = @"C:\restic";
@@ -101,7 +125,7 @@ li { margin-bottom: 8pt; }
               .Append(E(title)).Append(" – ").Append(E(job.Name)).Append("</title>\n<style>").Append(Css).Append("</style>\n</head>\n<body>\n");
             sb.Append("<h1>").Append(E(title)).Append("</h1>\n");
             sb.Append(@"<p class=""meta"">").Append(E(L.T("Auftrag"))).Append(": <b>").Append(E(job.Name)).Append("</b> · ")
-              .Append(E(L.T("Erstellt am"))).Append(" ").Append(E(now.ToString(@"yyyy-MM-dd"))).Append("</p>\n");
+              .Append(E(L.T("Erstellt am"))).Append(" ").Append(E(now.ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture))).Append("</p>\n");
 
             // Kennwort
             sb.Append("<h2>").Append(E(L.T("Kennwort"))).Append("</h2>\n");
@@ -124,7 +148,7 @@ li { margin-bottom: 8pt; }
                 string folder = t.IsCloud ? "/" + (t.Path ?? "").Replace('\\', '/').Trim('/') : (t.Path ?? "");
                 sb.Append("<tr><th>").Append(E(L.T("Ordner"))).Append("</th><td>").Append(E(folder)).Append("</td></tr>\n");
                 sb.Append("</table>\n");
-                var cmds = RestoreCommands(t, restoreDir);
+                var cmds = RestoreCommands(t, TagOf(job, t), restoreDir);
                 sb.Append(P("note", L.T("Befehle für dieses Ziel:")));
                 sb.Append(Pre(cmds));
                 if (t.IsCloud)
@@ -140,7 +164,7 @@ li { margin-bottom: 8pt; }
             sb.Append("<li>").Append(E(L.F("restic laden: Auf {0} den Download für Windows wählen, die ZIP-Datei entpacken und die darin enthaltene Datei in „restic.exe“ umbenennen. Legen Sie sie in einen eigenen Ordner, zum Beispiel {1}. Öffnen Sie dann die Eingabeaufforderung (Windows-Taste, „cmd“ eintippen, Eingabetaste) und teilen Sie ihr den Ordner mit:", "https://restic.net", toolDir)))
               .Append(Pre(new[] { @"set PATH=%PATH%;" + toolDir }))
               .Append(E(L.T("In PowerShell lautet die Zeile stattdessen:")))
-              .Append(Pre(new[] { "$env:PATH += \";" + toolDir + "\"" })).Append("</li>\n");
+              .Append(Pre(new[] { "$env:PATH += \";" + toolDir + "\"" })).Append(P("note", L.T("Haben Sie einen anderen Ordner gewählt, tragen Sie in diesen Zeilen stattdessen diesen Ordner ein."))).Append("</li>\n");
             sb.Append("<li>").Append(E(L.F("Nur bei einem Cloud-Ziel (Dropbox, OneDrive, Google Drive): rclone laden. Auf {0} den Download für Windows wählen, entpacken und „rclone.exe“ in denselben Ordner legen. Dann „rclone config“ eingeben, mit „n“ eine neue Verbindung anlegen, als Namen NAME (oder einen eigenen, dann überall im Befehl ersetzen) vergeben, den Dienst wählen und sich im Browser mit dem oben genannten Konto anmelden. Bei einem Ziel auf einem Laufwerk oder im Netz entfällt dieser Schritt.", "https://rclone.org")))
               .Append("</li>\n");
             sb.Append("<li>").Append(E(L.T("Stände auflisten: Den Befehl „snapshots“ von oben eingeben. restic fragt nach dem Kennwort: das Kennwort von diesem Blatt eintippen (es wird beim Tippen nicht angezeigt) und die Eingabetaste drücken. Erscheint eine Liste, stimmen Ziel und Kennwort.")))

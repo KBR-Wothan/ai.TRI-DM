@@ -2138,3 +2138,6 @@
 2293	Das Ziel „{0}“ nahm das neue Kennwort nicht an, nichts wurde geändert: {1}
 2294	Entferne am Ziel „{0}“ das alte Kennwort …
 2295	Am Ziel {0} blieb ein zusätzlicher Schlüssel zurück; er schadet nicht und wird beim nächsten Lauf entfernt.
+2296	Der Auftrag hat kein verschlüsseltes Ziel
+2297	Haben Sie einen anderen Ordner gewählt, tragen Sie in diesen Zeilen stattdessen diesen Ordner ein.
+2298	Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.

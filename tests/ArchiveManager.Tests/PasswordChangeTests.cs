@@ -14,7 +14,7 @@ namespace ToxArchiv.Tests
     public class PasswordChangeTests : IDisposable
     {
         const string Pw = "geüheim \"$x\" %PATH% 99";
-        const string NewPw = "nüu \"$%PATH%\" anders 7";
+        const string NewPw = "neu \"$&^%PATH%\" anders 7";   // ein neues Kennwort ist druckbares ASCII (JobSecret.EntryError)
 
         readonly TestDir dir = new TestDir();
         readonly string src, ziel1, ziel2, data;

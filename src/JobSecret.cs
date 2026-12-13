@@ -85,7 +85,9 @@ namespace ToxArchiv
         }
 
         /// <summary>Prüft ein eingegebenes Kennwort: Text, was nicht stimmt, sonst null. Verlangt mindestens 12 Zeichen, kein
-        /// Leerraum am Anfang oder Ende (er fiele beim Abtippen nicht auf) und keine Steuerzeichen.</summary>
+        /// Leerraum am Anfang oder Ende (er fiele beim Abtippen nicht auf), keine Steuerzeichen und nur druckbares ASCII (Umlaute
+        /// ließen sich an der Konsole von restic nicht sicher eintippen; siehe "Abweichungen" im Plan). Gespeichert und gelesen
+        /// wird weiter jedes Kennwort (<see cref="Write"/>/<see cref="Read"/>), damit sich eine vorhandene Sicherung verbinden lässt.</summary>
         public static string EntryError(string password)
         {
             if (password == null || password.Length < MinLength)
@@ -94,6 +96,9 @@ namespace ToxArchiv
                 return L.T("Das Kennwort darf nicht mit einem Leerzeichen beginnen oder enden.");
             foreach (char c in password)
                 if (char.IsControl(c)) return L.T("Das Kennwort darf keine Steuerzeichen enthalten.");
+            foreach (char c in password)
+                if (c > (char)0x7E)
+                    return L.T("Bitte nur Buchstaben ohne Umlaute, Ziffern und gängige Satzzeichen verwenden – sonst lässt sich das Kennwort im Notfall nicht sicher eintippen.");
             return null;
         }
 
