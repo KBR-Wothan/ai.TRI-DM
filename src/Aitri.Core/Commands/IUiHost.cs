@@ -140,6 +140,9 @@ namespace Aitri
         /// <summary>Übersichten (Konzept „Daten aus Belegen“, Stufe C) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
         Task OpenOverviewsAsync();
 
+        /// <summary>Bestandsauswertung (Konzept „Daten aus Belegen“, Stufe D) öffnen – oder, ist das Fenster schon offen, nach vorn holen.</summary>
+        Task OpenBestandAsync();
+
         /// <summary>Wahl eines Jobs, wenn es mehrere gibt (Befehle des Belegeingangs); liefert den gewählten Namen, null = abgebrochen.</summary>
         Task<string?> PickJobAsync(IReadOnlyList<string> jobNames);
 

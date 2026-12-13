@@ -135,6 +135,52 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Bestandsauswertung (Stufe D): Prüfliste aus der Datenbank, Sammelübernahme der sicheren, Verwerfen, Dubletten als CSV.</summary>
+        [AvaloniaFact]
+        public void Bestand_ProposalsTakeRejectExport()
+        {
+            var platform = new FakePlatform();
+            var (w, settingsDir) = Open(platform, Path.Combine(_env.Root, "Betrachter", "pdfansicht.exe"));
+            string archive = Directory.CreateDirectory(Path.Combine(_env.Root, "Archiv")).FullName;
+            new JobStore(settingsDir).Save(new InboxJob { Name = "Belege", InputDir = Directory.CreateDirectory(Path.Combine(_env.Root, "Eingang")).FullName, ArchiveRoot = archive }, null);
+            var store = new DocStore(settingsDir);
+            string a = Path.Combine(archive, "Strom 2024.pdf"), b = Path.Combine(archive, "Maler.pdf");
+            store.BestandMerge([
+                new BestandFound("aa11", a, [Path.Combine(archive, "Kopie", "Strom 2024.pdf")], 10, 500, 1, false),
+                new BestandFound("bb22", b, [], 10, 500, 1, false),
+                new BestandFound("cc33", Path.Combine(archive, "Scan.pdf"), [], 10, 0, 1, true),
+            ]);
+            var safe = new DocData { Type = "rechnung" };
+            safe.Fields.AddRange([F("belegdatum", "2025-03-01"), F("brutto", "119.00")]);
+            store.BestandResult("aa11", BestandState.Proposed, "", "Stadtwerke", safe, true, 0.01m);
+            store.BestandResult("bb22", BestandState.Proposed, "prüfen", "Maler", safe.Copy(), false, 0.01m);
+
+            _ = w.NewContext().Ui.OpenBestandAsync();
+            BestandWindow? bw = null;
+            Pump.Until(() => (bw = w.BestandWindow) is { Idle: true } && bw.Shown.Count == 2);
+            Assert.Contains("3 Dokumente im Bestand", bw!.Status);
+
+            Click(FindButton(bw, "Alle sicheren übernehmen"));
+            Pump.Until(() => bw.Idle && bw.Shown.Count == 1);
+            Assert.Equal(DocStore.BestandSource, store.Get("aa11")!.Source);
+            Assert.Equal(2, store.Locations("aa11").Count);
+
+            Click(FindButton(bw, "Verwerfen"));
+            Pump.Until(() => bw.Idle && bw.Shown.Count == 0);
+            Assert.Equal(BestandState.Rejected, store.BestandGet("bb22")!.State);
+
+            string csv = Path.Combine(_env.Root, "dubletten.csv");
+            bw.PickFile = () => System.Threading.Tasks.Task.FromResult<string?>(csv);
+            Click(FindButton(bw, "Dubletten als CSV"));
+            Pump.Until(() => File.Exists(csv) && bw.Status.StartsWith("Exportiert"));
+            Assert.Contains("Kopie", File.ReadAllText(csv));
+
+            bw.SetView(BestandWindow.View.NoText);
+            Pump.Until(() => bw.Shown.Count == 1);
+            bw.Close();
+            w.Close();
+        }
+
         static Button FindButton(Window w, string text)
             => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Button>()
                 .First(b => (b.Content as string ?? "").Replace("_", "").StartsWith(text, StringComparison.Ordinal));
