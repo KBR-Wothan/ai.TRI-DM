@@ -222,6 +222,27 @@ namespace Aitri.Tests
             w.Close();
         }
 
+
+        [AvaloniaFact]
+        public void Explain_ErrorDialog_EmptyMessageAndPath_ShowsFailure_NoCrash()
+        {
+            using var env = new TestEnv();
+            string home = HomeOf(env);
+            var fake = new FakeKiProvider().Reply(Reply);
+            var (w, rt) = Open(env, home, fake);
+            var job = new AskErrorJob(new ErrorInfo("", FsError.InUse, "", []));
+            rt.Services.Queue!.Enqueue(job);
+            var d = WaitForOverlay<ErrorDialog>(w);
+
+            Click(d.ExplainButton);
+            Pump.Until(() => d.ExplanationVisible);
+
+            Assert.StartsWith("Die Erklärung ist fehlgeschlagen:", d.ExplanationText);
+            Assert.Empty(fake.Calls);
+            Assert.Same(d, Overlays(w).Current);
+            rt.Services.Queue!.Cancel(job);
+            w.Close();
+        }
         [AvaloniaFact]
         public void Explain_ErrorDialog_ConsentCancelled_NothingSent()
         {
