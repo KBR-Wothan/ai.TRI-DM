@@ -181,6 +181,54 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        [AvaloniaFact]
+        public void Payments_ImportConfirmRejectExport()
+        {
+            var platform = new FakePlatform();
+            var (w, settingsDir) = Open(platform, Path.Combine(_env.Root, "Betrachter", "pdfansicht.exe"));
+            new JobStore(settingsDir).Save(new InboxJob { Name = "Belege", InputDir = Directory.CreateDirectory(Path.Combine(_env.Root, "Eingang")).FullName,
+                ArchiveRoot = Directory.CreateDirectory(Path.Combine(_env.Root, "Archiv")).FullName }, null);
+            var store = new DocStore(settingsDir);
+            var bill = new DocData { Type = "rechnung" };
+            bill.Fields.AddRange([F("belegdatum", "2026-03-10"), F("brutto", "640.00"), F("faelligAm", "2026-03-31"), F("zahlungsart", "ueberweisung")]);
+            store.Save("ee01", Path.Combine(_env.Root, "Archiv", "Dach.pdf"), bill, "Dachdecker Krause", "Belege");
+            string csv = Path.Combine(_env.Root, "umsaetze.csv");
+            File.WriteAllText(csv, "Buchungstag;Wertstellung;Umsatzart;Buchungstext;Betrag;Währung;IBAN Kontoinhaber\r\n"
+                + "25.03.2026;25.03.2026;Überweisung;Dachdecker Krause Danke;-640,00;EUR;DE01\r\n"
+                + "26.03.2026;26.03.2026;Kartenzahlung;Bäckerei;-4,20;EUR;DE01\r\n", System.Text.Encoding.UTF8);
+
+            _ = w.NewContext().Ui.OpenPaymentsAsync();
+            PaymentsWindow? pw = null;
+            Pump.Until(() => (pw = w.PaymentsWindow) is { Idle: true });
+            Assert.StartsWith("Noch keine Umsätze", pw!.Status);
+
+            pw.PickImport = () => System.Threading.Tasks.Task.FromResult<System.Collections.Generic.IReadOnlyList<string>>([csv]);
+            Click(FindButton(pw, "Umsätze einlesen"));
+            Pump.Until(() => pw.Idle && pw.Rows.Count == 1 && pw.Status.Contains("umsaetze.csv"));
+            Assert.Contains("1 Vorschläge zu prüfen", pw.Status);
+
+            Click(FindButton(pw, "Bestätigen"));
+            Pump.Until(() => pw.Idle && pw.Rows.Count == 0);
+            Assert.Contains("ee01", store.PaidShas());
+            Assert.Equal(TaskState.Done, store.Tasks().Single(t => t.DocSha == "ee01" && t.Rule == "zahlung").State);
+
+            pw.SetView(PaymentView.Confirmed);
+            Pump.Until(() => pw.Rows.Count == 1);
+            Click(FindButton(pw, "Ablehnen"));
+            Pump.Until(() => pw.Idle && pw.Rows.Count == 0);
+            Assert.Empty(store.PaidShas());
+
+            pw.SetView(PaymentView.Unmatched);
+            Pump.Until(() => pw.Rows.Count == 2);
+            string export = Path.Combine(_env.Root, "ohne-beleg.csv");
+            pw.PickExport = () => System.Threading.Tasks.Task.FromResult<string?>(export);
+            Click(FindButton(pw, "Als CSV"));
+            Pump.Until(() => File.Exists(export) && pw.Status.StartsWith("Exportiert"));
+            Assert.Contains("Bäckerei", File.ReadAllText(export));
+            pw.Close();
+            w.Close();
+        }
+
         static Button FindButton(Window w, string text)
             => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Button>()
                 .First(b => (b.Content as string ?? "").Replace("_", "").StartsWith(text, StringComparison.Ordinal));

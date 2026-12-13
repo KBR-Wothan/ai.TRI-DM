@@ -2227,7 +2227,6 @@
 2274	Darlehen
 2275	Mahnungen
 2276	Mahnung ohne Rechnung
-2277	Ohne Gewähr: bezahlt ist, was der Beleg, die Zahlungsart oder eine erledigte Zahlungsaufgabe ausweist.
 2278	{0} umlagefähige Belege ohne Betrag oder Datum sind nicht mitgezählt.
 2279	Jahr = Ende des Leistungszeitraums, sonst Belegdatum. Grundlage der Abrechnung, keine Abrechnung.
 2280	Kostenart
@@ -2274,3 +2273,59 @@
 2321	Regel Leasingende: laut Beleg{0}.
 2322	{0}: Mahnung klären{1}
 2323	Regel Mahnung: Mahnstufe {0} laut Beleg{1}.
+2324	Umsätze _einlesen …
+2325	Neu _abgleichen
+2326	Ab_lehnen
+2327	Beleg ansehen (F_3)
+2328	Als _CSV …
+2329	Kontoumsätze abgleichen
+2330	Kontoumsätze
+2331	CSV-Export aus dem Online-Banking (z. B. Commerzbank: Umsätze → Export CSV). Kein Bankzugang, keine Buchung: ai.TRI liest nur. F3: Beleg ansehen · F5: neu laden · Esc: schließen
+2332	Der Zahlungsabgleich ist hier nicht möglich (kein Einstellungsort zum Schreiben).
+2333	Noch keine Umsätze – „Umsätze einlesen …“ und die CSV-Datei des Online-Bankings wählen.
+2334	{0} Umsätze · {1} zugeordnet · {2} Vorschläge zu prüfen · {3} Abgänge ohne Beleg
+2335	Umsatz vom {0}: {1} {2} – {3}
+2336	Gläubiger-ID {0} · Mandat {1}
+2337	Zuordnung: {0} – {1}
+2338	{0} ließ sich nicht einlesen: {1}
+2339	Neu abgeglichen: {0} Zahlungen sicher zugeordnet, {1} Vorschläge zu prüfen
+2340	Umsätze (CSV oder Excel)
+2341	Umsätze einlesen
+2342	kontoauszug umsätze bank csv zahlung bezahlt abgleich commerzbank sparkasse lastschrift überweisung offene posten
+2343	payments.open
+2344	In der Datei fehlt eine Kopfzeile mit Buchungstag und Betrag – ist es ein Umsatzexport des Online-Bankings?
+2345	{0} neue Umsätze, {1} schon bekannt, {2} Zeilen nicht lesbar · {3} Zahlungen sicher zugeordnet, {4} Vorschläge zu prüfen
+2346	automatisch
+2347	von Hand bestätigt
+2348	Wieder offen: die Zuordnung des Kontoumsatzes wurde abgelehnt.
+2349	Zahlung vom {0} über {1} an {2}
+2350	Erledigt durch Kontoumsatz: {0}.
+2351	Gläubiger-ID
+2352	Mandatsreferenz
+2353	Ohne Gewähr: bezahlt ist, was der Beleg, die Zahlungsart, eine erledigte Zahlungsaufgabe oder ein zugeordneter Kontoumsatz ausweist.
+2354	Betrag gleich
+2355	Betrag weicht ab ({0} statt {1})
+2356	Nummer {0} im Verwendungszweck
+2357	Gläubiger-ID gleich
+2358	Name passt
+2359	Vorschläge prüfen
+2360	Zugeordnete Zahlungen
+2361	Abgänge ohne Beleg
+2362	Rechnungen ohne Zahlung
+2363	Alle Umsätze
+2364	Gegenseite
+2365	Verwendungszweck
+2366	Belegbetrag
+2367	Sicherheit
+2368	Grund
+2369	Vorschläge sind nicht gespeichert: erst „Bestätigen“ ordnet zu und erledigt die Zahlungsaufgabe. Ohne Gewähr.
+2370	Bestätigt von Hand oder automatisch (Betrag gleich und Nummer bzw. Gläubiger-ID passt, eindeutig). Ohne Gewähr.
+2371	Vorschläge
+2372	Rechnungen, für die weder der Beleg noch eine Zahlungsaufgabe noch ein Kontoumsatz eine Zahlung ausweist. Ohne Gewähr.
+2373	Konto
+2374	Zuordnung
+2375	Abgänge, zu denen kein Beleg gefunden wurde – fehlt ein Beleg im Archiv, oder ist es eine Zahlung ohne Rechnung?
+2376	Summe der Umsätze: {0}
+2377	sicher
+2378	wahrscheinlich
+2379	unsicher

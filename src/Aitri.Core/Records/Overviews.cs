@@ -67,15 +67,16 @@ namespace Aitri
         ];
 
         /// <summary>Alles, woraus die Übersichten rechnen.</summary>
+        /// <param name="Paid">Belege, denen ein Kontoumsatz bestätigt zugeordnet ist (Stufe F) – sie gelten als bezahlt; null = keine.</param>
         public sealed record Data(IReadOnlyList<DocRecord> Docs, IReadOnlyList<TaskItem> Tasks, IReadOnlyList<MeterInfo> Meters,
-            IReadOnlyList<MeterReading> Readings, IReadOnlyList<FixedCost> FixedCosts);
+            IReadOnlyList<MeterReading> Readings, IReadOnlyList<FixedCost> FixedCosts, IReadOnlyCollection<string>? Paid = null);
 
         /// <summary>Die Übersicht <paramref name="kind"/> für Mandant <paramref name="client"/> (null = alle) und Zahlungsstand (null = alle; nur Rechnungen).</summary>
         public static ReportTable Build(OverviewKind kind, Data data, string? client, PayState? state)
         {
             ArgumentNullException.ThrowIfNull(data);
             IReadOnlyList<DocRecord> docs = data.Docs.Where(d => client == null || Same(d.Client, client)).ToList();
-            List<InvoiceRow> invoices = Invoices(docs, data.Tasks).Where(r => state == null || r.State == state).ToList();
+            List<InvoiceRow> invoices = Invoices(docs, data.Tasks, data.Paid).Where(r => state == null || r.State == state).ToList();
             string title = Kinds.First(k => k.Kind == kind).Name;
             return kind switch
             {
@@ -84,13 +85,13 @@ namespace Aitri
                 OverviewKind.InvoicesByCostCenter => ByYear(title, L.T("Kostenstelle"), invoices, r => r.CostCenter),
                 OverviewKind.InvoicesByObject => ByYear(title, L.T("Objekt"), invoices, r => r.Object),
                 OverviewKind.InvoicesByCategory => ByYear(title, L.T("Kategorie"), invoices, r => r.Category),
-                OverviewKind.FixedCosts => FixedCostTable(title, Invoices(docs, data.Tasks),
+                OverviewKind.FixedCosts => FixedCostTable(title, Invoices(docs, data.Tasks, data.Paid),
                     data.FixedCosts.Where(f => client == null || Same(f.Client, client)).ToList()),
                 OverviewKind.Meters => MeterTable(title, docs, data.Meters.Where(m => client == null || Same(m.Client, client)).ToList(), data.Readings),
                 OverviewKind.Readings => ReadingTable(title, AllReadings(docs, data.Readings, data.Meters, client)),
                 OverviewKind.Consumption => MeterYears(title, docs, consumption: true),
                 OverviewKind.UnitPrice => MeterYears(title, docs, consumption: false),
-                _ => More(kind, title, docs, data.Tasks, invoices),
+                _ => More(kind, title, docs, data.Tasks, invoices, data.Paid),
             };
         }
 
@@ -99,9 +100,9 @@ namespace Aitri
         /// <summary>
         /// Die Rechnungen (Belege mit Betrag der Typen Rechnung, Immobilien-, Versorger-, Gesundheitsrechnung, Gebührenbescheid, Fahrzeugbeleg).
         /// Zahlungsstand: „bezahlt“ laut Beleg, Lastschrift/Karte/bar/verrechnet oder erledigte Zahlungsaufgaben → bezahlt; offene
-        /// Zahlungsaufgabe → offen; sonst unbekannt.
+        /// Zahlungsaufgabe → offen; sonst unbekannt. Ein bestätigt zugeordneter Kontoumsatz (<paramref name="paid"/>, Stufe F) → bezahlt.
         /// </summary>
-        public static List<InvoiceRow> Invoices(IEnumerable<DocRecord> docs, IEnumerable<TaskItem> tasks)
+        public static List<InvoiceRow> Invoices(IEnumerable<DocRecord> docs, IEnumerable<TaskItem> tasks, IReadOnlyCollection<string>? paid = null)
         {
             ILookup<string, TaskItem> paying = tasks.Where(t => t.DocSha != null && t.Rule is @"zahlung" or @"rate").ToLookup(t => t.DocSha!, StringComparer.Ordinal);
             var list = new List<InvoiceRow>();
@@ -109,7 +110,7 @@ namespace Aitri
             {
                 string? V(string k) => d.Fields.FirstOrDefault(f => f.Name == k)?.Value;
                 decimal? amount = Dec(V(@"brutto")) ?? (d.Type == @"versorgerabrechnung" ? Dec(V(@"nachzahlung")) : null);
-                PayState state = V(@"bezahlt") == @"ja" || NoTransfer.Contains(V(@"zahlungsart") ?? "") ? PayState.Paid
+                PayState state = V(@"bezahlt") == @"ja" || paid?.Contains(d.Sha) == true || NoTransfer.Contains(V(@"zahlungsart") ?? "") ? PayState.Paid
                     : paying[d.Sha].Any(t => t.State != TaskState.Done) ? PayState.Open
                     : paying[d.Sha].Any() ? PayState.Paid
                     : V(@"bezahlt") == @"nein" ? PayState.Open

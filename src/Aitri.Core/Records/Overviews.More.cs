@@ -13,10 +13,11 @@ namespace Aitri
     /// </summary>
     public static partial class Overviews
     {
-        static ReportTable More(OverviewKind kind, string title, IReadOnlyList<DocRecord> docs, IReadOnlyList<TaskItem> tasks, List<InvoiceRow> invoices)
+        static ReportTable More(OverviewKind kind, string title, IReadOnlyList<DocRecord> docs, IReadOnlyList<TaskItem> tasks, List<InvoiceRow> invoices,
+            IReadOnlyCollection<string>? paid)
             => kind switch
             {
-                OverviewKind.OpenItems => OpenItems(title, docs, Invoices(docs, tasks)),
+                OverviewKind.OpenItems => OpenItems(title, docs, Invoices(docs, tasks, paid)),
                 OverviewKind.AncillaryCosts => Ancillary(title, docs),
                 OverviewKind.Contracts => Contracts(title, docs),
                 OverviewKind.Taxes => Taxes(title, docs),
@@ -93,7 +94,7 @@ namespace Aitri
                     [Shown(Date(V(m.Doc, @"faelligAm"))), Sender(m.Doc), V(m.Doc, @"bezugRechnung") ?? V(m.Doc, @"rechnungsnummer") ?? "", Shown(DocDay(m.Doc)),
                         Money(Dec(V(m.Doc, @"brutto")), V(m.Doc, @"waehrung") ?? @"EUR"), L.T("Mahnung ohne Rechnung"), "1", Num(m.Level, decimals: 0)],
                     m.Doc.Path, Warning: true));
-            var notes = new List<string> { L.T("Ohne Gewähr: bezahlt ist, was der Beleg, die Zahlungsart oder eine erledigte Zahlungsaufgabe ausweist.") };
+            var notes = new List<string> { L.T("Ohne Gewähr: bezahlt ist, was der Beleg, die Zahlungsart, eine erledigte Zahlungsaufgabe oder ein zugeordneter Kontoumsatz ausweist.") };
             return new ReportTable(title, cols, list, notes);
         }
 

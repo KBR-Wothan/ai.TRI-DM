@@ -169,6 +169,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenPaymentsAsync()
+        {
+            Calls.Add(nameof(OpenPaymentsAsync));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));
