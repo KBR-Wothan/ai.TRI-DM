@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,19 +30,34 @@ namespace Aitri
 
         static readonly Encoding Cp437 = CodePagesEncodingProvider.Instance.GetEncoding(437) ?? Encoding.Latin1;
 
+        /// <summary>
+        /// Liest das Zentralverzeichnis von <paramref name="s"/> (muss suchen können) und liefert die Einträge in Blöcken zu
+        /// <see cref="ChunkSize"/> an <paramref name="onChunk"/> (auf einem Thread des Pools). Beschädigt oder kein zip:
+        /// <see cref="InvalidDataException"/> mit übersetzter Meldung. Ein Lesefehler des Stroms (z. B. Netzlaufwerk weg) und was
+        /// <paramref name="onChunk"/> wirft, kommen unverändert – sie sagen nichts über das Archiv.
+        /// </summary>
         public static Task<ZipCatalogInfo> ReadAsync(Stream s, Action<IReadOnlyList<ZipItem>> onChunk, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             return Task.Run(() =>
             {
                 try { return ReadCore(s, onChunk, ct); }
-                catch (EndOfStreamException) { throw Corrupt(); }
-                catch (ArgumentException) { throw Corrupt(); }
-                catch (IOException ex) { throw new InvalidDataException(Corrupt().Message, ex); }
+                catch (ReceiverFailed f) { ExceptionDispatchInfo.Throw(f.InnerException!); throw; }
+                catch (EndOfStreamException) { throw Corrupt(); }   // abgeschnitten: das Archiv endet vor seinen eigenen Angaben
+                catch (ArgumentException) { throw Corrupt(); }      // Lage oder Länge außerhalb der Datei
             }, ct);
         }
 
         static InvalidDataException Corrupt() => new(L.T("Das Archiv ist beschädigt oder kein zip-Archiv"));
+
+        /// <summary>Hülle für eine Ausnahme des Empfängers: sie darf nicht als „beschädigt“ gedeutet werden.</summary>
+        sealed class ReceiverFailed(Exception inner) : Exception(inner.Message, inner);
+
+        static void Deliver(Action<IReadOnlyList<ZipItem>> onChunk, List<ZipItem> chunk)
+        {
+            try { onChunk(chunk); }
+            catch (Exception e) when (e is not OperationCanceledException) { throw new ReceiverFailed(e); }
+        }
 
         static ZipCatalogInfo ReadCore(Stream s, Action<IReadOnlyList<ZipItem>> onChunk, CancellationToken ct)
         {
@@ -142,11 +158,11 @@ namespace Aitri
                 index++;
                 if (chunk.Count >= ChunkSize)
                 {
-                    onChunk(chunk);
+                    Deliver(onChunk, chunk);
                     chunk = new List<ZipItem>(ChunkSize);
                 }
             }
-            if (chunk.Count > 0) onChunk(chunk);
+            if (chunk.Count > 0) Deliver(onChunk, chunk);
             if (index == 0 && count != 0) throw Corrupt();
             return new ZipCatalogInfo(index, zip64, packedTotal, sizeTotal);
         }

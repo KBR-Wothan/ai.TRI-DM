@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
@@ -201,6 +202,9 @@ namespace Aitri.Controls
         {
             base.OnPointerMoved(e);
             if (_dragPress != null) TryStartDrag(e);
+            // Hinweis der Zeile unter dem Zeiger (verschlüsselter zip-Eintrag: „verschlüsselt“); nur setzen, wenn er sich ändert
+            string? tip = FileColumns.TipOf(ItemAt(e.GetPosition(this)));
+            if (!Equals(ToolTip.GetTip(this), tip)) ToolTip.SetTip(this, tip);
         }
 
         /// <summary>Linke Taste gedrückt und weit genug gewandert: Ziehen anfordern. True = angefordert.</summary>

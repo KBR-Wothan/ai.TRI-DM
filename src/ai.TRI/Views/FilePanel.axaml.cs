@@ -360,6 +360,12 @@ namespace Aitri.Views
         {
             if (_tab == null) return;
             FocusList();
+            // ein Abschnitt der Pfadleiste im zip (…\Archiv.zip\Ordner): dieser Ordner im Archiv – den Pfad gibt es auf dem Datenträger nicht
+            if (_tab.List is ZipSource zip && zip.At(path) is { } inZip)
+            {
+                _ = _tab.ShowListAsync(inZip);
+                return;
+            }
             _ = _tab.NavigateAsync(path);
         }
 

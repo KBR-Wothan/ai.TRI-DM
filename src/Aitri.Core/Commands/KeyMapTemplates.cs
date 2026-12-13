@@ -44,6 +44,7 @@ nav.openInRight     Ctrl+Right
 nav.editPath        Ctrl+L
 nav.copyPath        Ctrl+Shift+C
 nav.gotoFolder      Shift+Enter
+nav.openArchive     Ctrl+PageDown
 panel.switch        Tab
 panel.swap          Ctrl+U
 tab.new             Ctrl+T
@@ -93,6 +94,13 @@ app.contextMenu     Apps, Shift+F10
 ki.summarize        Ctrl+Shift+Q
 ki.organize         Ctrl+Shift+O
 ki.explainError     Ctrl+Shift+E
+" +
+            // zip und Werkzeuge (Stand 5): zip.pack und zip.unpack registriert ArchiveCommands (Task 4) – die Tasten stehen schon hier, damit
+            // die Gründe im zip (CommandSelection.ZipReadOnlyReason) sie nennen
+            @"
+shell.properties    Alt+Enter
+zip.pack            Alt+F5
+zip.unpack          Alt+F9
 ";
 
         // Anlehnung an den Finder: Cmd+↓ öffnen, Cmd+↑ hoch, Cmd+[ / Cmd+] zurück/vor, Cmd+Umschalt+. versteckte Dateien,
@@ -125,6 +133,7 @@ nav.openInRight     Meta+Right
 nav.editPath        Meta+L
 nav.copyPath        Meta+Alt+C
 nav.gotoFolder      Shift+Enter, Meta+Shift+Up
+nav.openArchive     Meta+Alt+Down
 panel.switch        Tab
 panel.swap          Meta+U
 tab.new             Meta+T
@@ -174,6 +183,12 @@ app.contextMenu     Ctrl+Meta+M
 ki.summarize        Meta+Alt+U
 ki.organize         Meta+Alt+O
 ki.explainError     Meta+Alt+E
+" +
+            // zip und Werkzeuge (Stand 5): Cmd+I wie „Informationen“ im Finder; zip.pack/zip.unpack wie in der Windows-Tabelle (Task 4)
+            @"
+shell.properties    Meta+I
+zip.pack            Meta+Alt+P
+zip.unpack          Meta+Alt+X
 ";
 
         static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> CommanderMap = ParseTable(CommanderTable);

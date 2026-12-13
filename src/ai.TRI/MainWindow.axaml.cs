@@ -138,8 +138,30 @@ namespace Aitri
                 _notice?.Close();
                 Inbox?.Close();   // der Belegeingang gehört zu diesem Fenster
                 rt.Dispose();
+                DeleteZipTemp(rt.Services);
             };
             SyncPanels();
+        }
+
+        /// <summary>So lange wartet das Beenden höchstens darauf, dass der Temp-Ordner der zip-Einträge gelöscht ist.</summary>
+        static readonly TimeSpan ZipTempWait = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// Beim Beenden: der Temp-Ordner der angesehenen zip-Einträge und inneren zips (Konzept 5.1) – gelöscht im Hintergrund, gewartet wird
+        /// höchstens <see cref="ZipTempWait"/>; was bleibt, ist nach einem Tag ein Fall für <see cref="WorkDirs.RemoveStale"/>.
+        /// </summary>
+        static void DeleteZipTemp(AppServices s)
+        {
+            if (s.ZipTemp is not { } temp) return;
+            s.ZipTemp = null;
+            try
+            {
+                if (!Task.Run(temp.Dispose).Wait(ZipTempWait)) Trace.TraceWarning(@"MainWindow: zip-Temp-Ordner beim Beenden nicht rechtzeitig gelöscht");
+            }
+            catch (AggregateException e)
+            {
+                Trace.TraceError(@"MainWindow: Löschen des zip-Temp-Ordners warf " + e.GetBaseException());
+            }
         }
 
         /// <summary>Das erste Bild ist gezeichnet und der Rest des Starts erledigt (Verlauf geladen, Hinweise gezeigt).</summary>
@@ -396,8 +418,14 @@ namespace Aitri
             quick.SetQuick(ws.QuickView);
             if (!ws.QuickView) return;
             PanelTab tab = ws.Active.Active;
-            quick.Quick.Follow(tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null,   // in einer Liste: Ordner des Eintrags
-                tab.View.Current is { IsParent: false, Entry.IsDir: true });
+            string? path = tab.View.Current is { IsParent: false } cur ? tab.PathOf(cur) : null;   // in einer Liste: Ordner des Eintrags
+            if (tab.List is ZipSource zip)
+            {
+                // im zip: der Eintrag des Archivs (entpackt wird erst nach der Wartezeit, im Hintergrund)
+                quick.Quick.FollowZip(path, zip, path == null ? null : zip.NodeOf(path), ZipCommands.Temp(_rt.Services));
+                return;
+            }
+            quick.Quick.Follow(path, tab.View.Current is { IsParent: false, Entry.IsDir: true });
         }
 
         /// <summary>Ein Tab meldet Änderungen (Laden, Überwachung): einmal je Durchlauf des Dispatchers neu zeigen, nicht je Block.</summary>

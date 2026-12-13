@@ -40,8 +40,16 @@ namespace Aitri
         public string PathOf(FileItem item) => item.FullPath ?? FsPath.Combine(_path, item.Entry.Name);
 
         /// <summary>
+        /// Der echte Ordner des Tabs: <see cref="Path"/>, in einer Liste deren <see cref="ListSource.HomeDir"/> (im zip der Ordner, in dem das
+        /// Archiv liegt – <see cref="Path"/> ist dort ein Pfad im Archiv). Für alles, was einen Ordner auf dem Datenträger braucht (neuer Tab,
+        /// Arbeitsordner der Befehlszeile, Verlassen der Liste).
+        /// </summary>
+        public string FolderPath => _list?.HomeDir is { Length: > 0 } home ? FsPath.Normalize(home) : _path;
+
+        /// <summary>
         /// Zeigt die Einträge von <paramref name="source"/> statt des Ordners: Ordnerüberwachung aus, Filter und Markierung leer, sortiert nach
-        /// Ordner; <see cref="Path"/> wird der Ausgangsordner der Quelle (ohne einen bleibt er). Die Blöcke erscheinen, sobald sie kommen. Die
+        /// <see cref="ListSource.InitialSort"/> (Ordner; die Ordneransicht eines zip nach Name – wechselt sie nur den Ordner im Archiv, bleibt die
+        /// Sortierung); <see cref="Path"/> wird der Ausgangsordner der Quelle (ohne einen bleibt er). Die Blöcke erscheinen, sobald sie kommen. Die
         /// Aufgabe endet, wenn die Quelle fertig, abgebrochen (<see cref="Cancelled"/>) oder gescheitert ist (<see cref="LoadState.Failed"/>).
         /// </summary>
         public Task ShowListAsync(ListSource source)
@@ -66,6 +74,7 @@ namespace Aitri
                 _folderDescending = View.Descending;
                 _folderPath = _path;
             }
+            bool keepSort = _list is { Kind: ListKind.Zip } before && source.Kind == ListKind.Zip && before.InitialSort == source.InitialSort;
             _list = source;
             _cancelled = false;
             IncompleteReason = null;
@@ -73,7 +82,7 @@ namespace Aitri
             View.UnmarkAll();
             View.ClearFilters();
             View.SetListEntries(Array.Empty<ListEntry>(), source.BaseDir);
-            View.SetSort(SortKey.Folder, false);
+            if (!keepSort) View.SetSort(source.InitialSort, false);
             View.Cursor = 0;
             State = LoadState.Loading;
             Error = null;
@@ -85,14 +94,14 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Verlässt die Liste: zurück zur Ordneransicht von <see cref="Path"/> (Sortierung wie vor der Liste). Liegt
-        /// <paramref name="cursorPath"/> darunter, steht der Cursor auf dem obersten Eintrag dort, der ihn enthält. Zeigt der Tab keine Liste:
-        /// nichts.
+        /// Verlässt die Liste: zurück zur Ordneransicht von <see cref="FolderPath"/> (Sortierung wie vor der Liste; ein zip: der Ordner, in dem
+        /// es liegt). Liegt <paramref name="cursorPath"/> darunter, steht der Cursor auf dem obersten Eintrag dort, der ihn enthält (beim zip:
+        /// <see cref="ZipSource.ZipFile"/> – der Cursor auf dem Archiv). Zeigt der Tab keine Liste: nichts.
         /// </summary>
         public Task LeaveListAsync(string? cursorPath = null)
         {
             if (_list == null) return Task.CompletedTask;
-            string target = _path;
+            string target = FolderPath;
             string? select = cursorPath == null ? null : FsPath.TopBelow(target, cursorPath, _fs.NameComparer);
             // zurück in den Ordner, aus dem die Liste kam: kein neuer Besuch
             if (_folderPath != null && _fs.NameComparer.Equals(FsPath.Normalize(_folderPath), FsPath.Normalize(target))) SkipNextVisit(target);

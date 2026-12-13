@@ -173,6 +173,41 @@ namespace Aitri.Core.Tests
             Assert.Equal("Das Archiv ist beschädigt oder kein zip-Archiv", ex.Message);
         }
 
+        /// <summary>
+        /// Ein Lesefehler (z. B. Netzlaufwerk weg) ist kein beschädigtes Archiv: die Ausnahme kommt unverändert, damit die Meldung „nicht
+        /// lesbar“ heißen kann und nicht „beschädigt oder kein zip“.
+        /// </summary>
+        [Fact]
+        public async Task Catalog_ReadError_NotReportedAsCorrupt()
+        {
+            using MemoryStream good = ZipFixtures.Make(("a.txt", "abc"));
+            using var failing = new FailingStream(good.ToArray());
+            IOException ex = await Assert.ThrowsAsync<IOException>(() => ZipCatalog.ReadAsync(failing, _ => { }, TestContext.Current.CancellationToken));
+            Assert.Equal(FailingStream.Message, ex.Message);
+        }
+
+        /// <summary>Was der Empfänger der Blöcke wirft, kommt unverändert an – auch eine ArgumentException wird nicht zu „beschädigt“.</summary>
+        [Fact]
+        public async Task Catalog_CallbackException_PassesThrough()
+        {
+            using MemoryStream good = ZipFixtures.Make(("a.txt", "abc"));
+            ArgumentException ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+                ZipCatalog.ReadAsync(good, _ => throw new ArgumentException("Fehler im Empfänger"), TestContext.Current.CancellationToken));
+            Assert.Equal("Fehler im Empfänger", ex.Message);
+            await Assert.ThrowsAsync<IOException>(() =>
+                ZipCatalog.ReadAsync(new MemoryStream(good.ToArray()), _ => throw new IOException("Empfänger nicht lesbar"), TestContext.Current.CancellationToken));
+        }
+
+        /// <summary>Ein Strom, dessen Lesen mit einer IOException scheitert (wie ein getrenntes Netzlaufwerk); Länge und Suchen gehen.</summary>
+        sealed class FailingStream(byte[] data) : MemoryStream(data)
+        {
+            public const string Message = "Der Netzwerkpfad wurde nicht gefunden";
+
+            public override int Read(byte[] buffer, int offset, int count) => throw new IOException(Message);
+
+            public override int Read(Span<byte> buffer) => throw new IOException(Message);
+        }
+
         [Fact]
         public async Task Catalog_Cancel()
         {

@@ -209,6 +209,7 @@ namespace Aitri.Core.Tests
                 "nav.parent", "nav.root", "nav.back", "nav.forward", "nav.refresh", "nav.drivesLeft", "nav.drivesRight", "nav.quickJump",
                 "nav.openInLeft", "nav.openInRight", "nav.editPath",
                 "nav.gotoFolder",   // Stand 4: wechselt nur in der App in einen Ordner (neuer Tab), ändert keine Datei
+                "nav.openArchive",  // Stand 5: zeigt den Inhalt eines zip in der App, ändert keine Datei
                 "panel.switch", "panel.swap", "tab.new", "tab.next", "tab.prev",
                 "view.hidden", "view.sortName", "view.sortExt", "view.sortDate", "view.sortSize", "view.columns", "view.fileBuiltin", "view.quick",
                 "view.sortCreated", "view.sortFolder",   // Stand 4: Sortieren nach Erstellt und nach Ordner (nur Listen)

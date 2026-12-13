@@ -20,26 +20,31 @@ namespace Aitri
 
         public static void Register(CommandRegistry r)
         {
-            // Kopieren und Verschieben brauchen einen Ordner im anderen Panel: zeigt es eine Liste, nennt der Grund das (vor „nichts gewählt“)
-            Add(r, "file.copy", "Kopieren", FilesCat, CanTransfer, c => TransferAsync(c, move: false), modifies: true, nothingSelected: NoSelection,
-                keywords: "duplizieren kopie", whyNot: CommandSelection.NoTargetReason);
-            Add(r, "file.move", "Verschieben", FilesCat, CanTransfer, c => TransferAsync(c, move: true), modifies: true, nothingSelected: NoSelection,
-                keywords: "ausschneiden bewegen", whyNot: CommandSelection.NoTargetReason);
-            Add(r, "file.delete", "In den Papierkorb", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: false), modifies: true,
-                nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb");
-            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, CanQueueSelection, c => DeleteAsync(c, permanent: true), modifies: true,
-                nothingSelected: NoSelection, keywords: "löschen entfernen endgültig vernichten", dangerous: true);
-            // in einer Liste (Suchergebnis, flache Ansicht) gibt es keinen Ordner, in dem etwas entstehen könnte
+            // Kopieren und Verschieben brauchen einen Ordner im anderen Panel: zeigt es eine Liste, nennt der Grund das (vor „nichts gewählt“);
+            // ein zip ist nur lesbar – weder Ziel noch (beim Verschieben) Quelle, und Kopieren aus ihm ist Entpacken
+            Add(r, "file.copy", "Kopieren", FilesCat, c => CanQueueSelection(c) && TransferWhyNot(c, move: false) == null, c => TransferAsync(c, move: false),
+                modifies: true, nothingSelected: NoSelection, keywords: "duplizieren kopie", whyNot: c => TransferWhyNot(c, move: false));
+            Add(r, "file.move", "Verschieben", FilesCat, c => CanQueueSelection(c) && TransferWhyNot(c, move: true) == null, c => TransferAsync(c, move: true),
+                modifies: true, nothingSelected: NoSelection, keywords: "ausschneiden bewegen", whyNot: c => TransferWhyNot(c, move: true));
+            Add(r, "file.delete", "In den Papierkorb", FilesCat, c => CanQueueSelection(c) && NotInZip(c), c => DeleteAsync(c, permanent: false), modifies: true,
+                nothingSelected: NoSelection, keywords: "löschen entfernen wegwerfen papierkorb", whyNot: ZipReadOnly);
+            Add(r, "file.deletePermanent", "Endgültig löschen", FilesCat, c => CanQueueSelection(c) && NotInZip(c), c => DeleteAsync(c, permanent: true),
+                modifies: true, nothingSelected: NoSelection, keywords: "löschen entfernen endgültig vernichten", dangerous: true, whyNot: ZipReadOnly);
+            // in einer Liste (Suchergebnis, flache Ansicht, zip) gibt es keinen Ordner, in dem etwas entstehen könnte
             Add(r, "file.mkdir", "Neuer Ordner", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neuer Ordner"), FileOps.CreateFolder), modifies: true,
-                keywords: "ordner anlegen erstellen verzeichnis", whyNot: CommandSelection.NoFolderReason);
+                keywords: "ordner anlegen erstellen verzeichnis", whyNot: c => ZipReadOnly(c) ?? CommandSelection.NoFolderReason(c));
             Add(r, "file.newFile", "Neue Datei", FilesCat, HasFolder, c => CreateAsync(c, L.T("Neue Datei"), FileOps.CreateFile), modifies: true,
-                keywords: "datei anlegen erstellen", whyNot: CommandSelection.NoFolderReason);
+                keywords: "datei anlegen erstellen", whyNot: c => ZipReadOnly(c) ?? CommandSelection.NoFolderReason(c));
             // Umbenennen und Öffnen nehmen nur die Zeile unter dem Cursor: der Grund verweist nicht aufs Markieren (CommandRegistry.NoEntry)
-            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"), c => CommandSelection.CurrentPath(c) != null,
-                c => c.Ui.BeginInlineRenameAsync(CommandSelection.CurrentPath(c)!), _ => CommandRegistry.NoEntry("Umbenennen"));
-            Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null, MultiRenameAsync, modifies: true);
-            r.Add(new CommandDef("file.openDefault", "Mit Standardprogramm öffnen", FilesCat), c => CurrentFile(c) != null, OpenDefaultAsync,
-                c => NoEntry(c) ? CommandRegistry.NoEntry("Mit Standardprogramm öffnen") : null);
+            r.Add(new CommandDef("file.rename", "Umbenennen", FilesCat, ModifiesFiles: true, Keywords: "name ändern"),
+                c => CommandSelection.CurrentPath(c) != null && NotInZip(c),
+                c => c.Ui.BeginInlineRenameAsync(CommandSelection.CurrentPath(c)!), c => ZipReadOnly(c) ?? CommandRegistry.NoEntry("Umbenennen"));
+            Add(r, "file.multiRename", "Mehrfach-Umbenennen", FilesCat, c => c.Services.Queue != null && NotInZip(c), MultiRenameAsync, modifies: true,
+                whyNot: ZipReadOnly);
+            // im zip startet nichts aus dem Temp-Ordner (Festlegung 4): Ansehen ja, Öffnen erst nach dem Entpacken
+            r.Add(new CommandDef("file.openDefault", "Mit Standardprogramm öffnen", FilesCat), c => CurrentFile(c) != null && NotInZip(c), OpenDefaultAsync,
+                c => !NotInZip(c) ? L.T("Dateien im zip lassen sich nur ansehen – zum Öffnen erst entpacken.")
+                    : NoEntry(c) ? CommandRegistry.NoEntry("Mit Standardprogramm öffnen") : null);
             Add(r, "queue.pauseAll", "Alle anhalten", QueueCat, c => AnyJob(c, j => !j.PauseRequested), c => Sync(() => c.Services.Queue!.Pause(null)));
             Add(r, "queue.resumeAll", "Alle fortsetzen", QueueCat, c => AnyJob(c, j => j.PauseRequested), c => Sync(() => c.Services.Queue!.Resume(null)));
             Add(r, "queue.cancelAll", "Alle abbrechen", QueueCat, c => AnyJob(c, _ => true), c => Sync(() => c.Services.Queue!.Cancel(null)));
@@ -57,10 +62,10 @@ namespace Aitri
             if (command.Length == 0) return false;
             try
             {
-                c.Platform.Shell.RunInTerminal(command, Tab(c).Path);
+                c.Platform.Shell.RunInTerminal(command, Tab(c).FolderPath);   // im zip: der Ordner, in dem es liegt
                 return true;
             }
-            catch (Exception e) when (JobErrors.Classify(e, Tab(c).Path) is { } fe)
+            catch (Exception e) when (JobErrors.Classify(e, Tab(c).FolderPath) is { } fe)
             {
                 c.Ui.Notify(fe.Message, error: true);
                 return false;
@@ -317,8 +322,19 @@ namespace Aitri
         /// <summary>Es gibt eine Warteschlange und etwas zu tun (<see cref="CommandSelection"/>: Markierte oder die Cursorzeile, nicht "..").</summary>
         static bool CanQueueSelection(CommandContext c) => c.Services.Queue != null && CommandSelection.Items(c).Count > 0;
 
-        /// <summary>Wie <see cref="CanQueueSelection"/>, und das andere Panel zeigt einen Ordner als Ziel (<see cref="CommandSelection.NoTargetReason"/>).</summary>
-        static bool CanTransfer(CommandContext c) => CanQueueSelection(c) && CommandSelection.NoTargetReason(c) == null;
+        /// <summary>
+        /// Warum Kopieren bzw. Verschieben hier nicht gehen (null = gehen): aus einem zip kopieren ist Entpacken
+        /// (<see cref="CommandSelection.FromZipReason"/>), ein zip ist weder Ziel noch beim Verschieben Quelle
+        /// (<see cref="CommandSelection.ZipReadOnlyReason"/>), und das andere Panel braucht einen Ordner (<see cref="CommandSelection.NoTargetReason"/>).
+        /// </summary>
+        static string? TransferWhyNot(CommandContext c, bool move)
+            => (move ? null : CommandSelection.FromZipReason(c)) ?? CommandSelection.ZipReadOnlyReason(c, target: true) ?? CommandSelection.NoTargetReason(c);
+
+        /// <summary>Der aktive Tab zeigt kein zip-Archiv (das nur lesbar ist).</summary>
+        static bool NotInZip(CommandContext c) => Tab(c).List is not ZipSource;
+
+        /// <summary>Grund der ändernden Befehle im zip (<see cref="CommandSelection.ZipReadOnlyReason"/>).</summary>
+        static string? ZipReadOnly(CommandContext c) => CommandSelection.ZipReadOnlyReason(c);
 
         /// <summary>Nichts gewählt (<see cref="CommandSelection"/>): weder Markierte noch ein Eintrag unter dem Cursor (leere Liste oder "..").</summary>
         static bool NoSelection(CommandContext c) => CommandSelection.Items(c).Count == 0;
