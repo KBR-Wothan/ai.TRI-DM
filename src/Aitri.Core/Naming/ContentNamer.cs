@@ -89,6 +89,7 @@ Never use path separators (/ or \) or "".."" in any field.";
             if (includeFolder) props[Folder] = Type(@"string", @"Folder relative to the archive root.");
             props[CertaintyField] = Obj(certainty);
             props[Reason] = Type(@"string", @"Short reason in the language of the user interface.");
+            if (includeFolder) props[DocDataAnswer.Key] = DocDataAnswer.Schema();   // Belegdaten (Stufe A), nur im Belegeingang
             return Freeze(Obj(props));
         }
 
@@ -132,7 +133,7 @@ Never use path separators (/ or \) or "".."" in any field.";
                     + d.PagesTotal.ToString(CultureInfo.InvariantCulture) + @" pages in total, possibly shortened):" + "\n<document>\n"
                     + text.Replace(@"</document>", @"</ document>", StringComparison.OrdinalIgnoreCase) + "\n</document>"));
             }
-            string system = string.Format(CultureInfo.InvariantCulture, SystemPrompt, Language()) + (includeFolder ? FolderPrompt : "");
+            string system = string.Format(CultureInfo.InvariantCulture, SystemPrompt, Language()) + (includeFolder ? FolderPrompt + DocDataAnswer.Prompt() : "");
             KiData sends = KiData.Content | KiData.Hints | KiData.Names | (d.PageImages.Count > 0 ? KiData.Images : KiData.None);
             return new KiRequest(KiFeature.NameFromContent, system, parts, Schema(includeFolder), sends);
         }
@@ -146,7 +147,9 @@ Never use path separators (/ or \) or "".."" in any field.";
         /// falschen Typen oder Aufzählungswerten, zu langen Feldern, Pfadtrennern, „..“ oder reservierten Gerätenamen in einem Feld, einem
         /// Datum, das nicht zur Genauigkeit passt oder unplausibel ist (vor 1900 oder mehr als ein Jahr in der Zukunft), einem neuen
         /// Absender ohne Kurzform und einem Ordner, der kein relativer Pfad unter der Archivwurzel ist. Texte kommen bereinigt zurück
-        /// (Leerraum zusammengefasst), leere als null.
+        /// (Leerraum zusammengefasst), leere als null. Mit <paramref name="includeFolder"/> auch die Belegdaten („beleg“,
+        /// <see cref="DocDataAnswer.Parse"/>): fehlen sie, ist <see cref="NamingFields.Data"/> null; sind sie unbrauchbar, ebenso, mit
+        /// <see cref="NamingFields.DataProblem"/> – die Antwort gilt trotzdem.
         /// </summary>
         public static NamingFields? Parse(JsonElement json, out string? problem, bool includeFolder = false)
         {
@@ -165,7 +168,7 @@ Never use path separators (/ or \) or "".."" in any field.";
 
         static NamingFields ParseFields(JsonElement json, bool includeFolder)
         {
-            string[] fields = [.. TextFields, Date, Precision, CertaintyField, Reason, .. (includeFolder ? new[] { Folder } : [])];
+            string[] fields = [.. TextFields, Date, Precision, CertaintyField, Reason, .. (includeFolder ? new[] { Folder, DocDataAnswer.Key } : [])];
             CheckObject(json, fields);
             var values = new Dictionary<string, string?>(StringComparer.Ordinal);
             foreach (string field in TextFields) values[field] = Field(json, field);
@@ -186,12 +189,17 @@ Never use path separators (/ or \) or "".."" in any field.";
             }
             string reason = Clean(Text(json, Reason), MaxReasonLength);
             string? folder = includeFolder ? RelativeFolder(Text(json, Folder)) : null;
+            // Belegdaten: fehlen sie (ältere Antwort), gibt es keine; sind sie kaputt, bleibt der Name brauchbar – mit Hinweis
+            DocData? data = null;
+            string? dataProblem = null;
+            if (includeFolder && json.TryGetProperty(DocDataAnswer.Key, out JsonElement beleg) && beleg.ValueKind != JsonValueKind.Null)
+                data = DocDataAnswer.Parse(beleg, out dataProblem);
 
             if (!PlausibleDate(date, precision)) throw Implausible(L.F("Datum „{0}“ passt nicht zur Genauigkeit „{1}“.", Shown(date), precision));
             if (values[NewSender] != null && values[Sender] == null) throw Implausible(L.T("neuer Absender ohne Kurzform."));
             if (values[NewSender]?.Contains('=') == true) throw Invalid(NewSender);
             return new NamingFields(values[Sender], values[NewSender], values[Subject], date.Length == 0 ? null : date, precision,
-                values[Person], values[Object], values[Number], certainty, reason) { Folder = folder };
+                values[Person], values[Object], values[Number], certainty, reason) { Folder = folder, Data = data, DataProblem = dataProblem };
         }
 
         /// <summary>Ein Textfeld: höchstens <see cref="MaxFieldLength"/> Zeichen, Leerraum zusammengefasst, ohne Pfadtrenner, „..“ und Gerätenamen; leer → null.</summary>

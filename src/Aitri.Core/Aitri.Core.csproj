@@ -6,6 +6,10 @@
     <EmbeddedResource Include="lang\*.txt" LogicalName="lang.%(Filename).txt" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Belegdaten (Stufe A): lokale Datenbank im Einstellungsort, nichts wird in Dokumente geschrieben -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- nur für Testhaken der Warteschlange (JobQueue.BeforeLaunch) -->
     <InternalsVisibleTo Include="Aitri.Core.Tests" />
   </ItemGroup>

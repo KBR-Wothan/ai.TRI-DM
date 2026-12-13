@@ -1510,3 +1510,72 @@
 1902	The name “{0}” is taken by the job file {1}, which cannot be loaded – please repair or remove it, or choose another name.
 1903	The identifier (“Id”) is missing or invalid.
 1904	The work folder contains a link instead of a file – not read: {0}
+1905	Check document data
+1906	Document data unusable: {0}
+1907	Field “{0}” does not fit the document type – not taken over.
+1908	Field “{0}” appears twice – only the first value was taken over.
+1909	Field “{0}”: value “{1}” unusable – not taken over.
+1910	Invoice does not add up: net {0} + VAT {1} ≠ gross {2}.
+1911	Due date is before the document date.
+1912	Service period ends before it begins.
+1913	New meter reading is dated before the old one.
+1914	New meter reading is lower than the old one (meter replaced?).
+1915	Consumption {0} does not match the difference of the meter readings ({1}).
+1916	Addressee is a company ({0}) – check the client.
+1917	Client {0}
+1918	Document data: {0}
+1919	Check: {0}
+1920	The document data ({0}) come from a newer version of ai.TRI and are not changed.
+1921	Document data ({0}): {1}
+1922	Invoice
+1923	Property invoice
+1924	Fee notice
+1925	Utility bill
+1926	Contract, policy, premium
+1927	Tax assessment
+1928	Vehicle document
+1929	Loan, bank statement
+1930	Medical bill
+1931	Order, reminder, complaint
+1932	Other
+1933	Document date
+1934	Service from
+1935	Service until
+1936	Invoice number
+1937	Customer number
+1938	Contract number
+1939	File reference
+1940	Cost centre
+1941	Category
+1942	Net
+1943	VAT
+1944	Gross
+1945	Currency
+1946	due on
+1947	Payment method
+1948	Paid status
+1949	Building
+1950	Unit
+1951	chargeable to tenants
+1952	Cost type (BetrKV)
+1953	Labour share
+1954	Fee type
+1955	Instalments
+1956	Objection until
+1957	Meter number
+1958	Contract account
+1959	Old meter reading
+1960	Old reading date
+1961	New meter reading
+1962	New reading date
+1963	Consumption
+1964	Unit price
+1965	Standing charge
+1966	Additional payment (−: credit)
+1967	new instalment
+1968	Term until
+1969	Notice period
+1970	next cancellation date
+1971	Premium
+1972	Payment interval
+1973	Premium increase
