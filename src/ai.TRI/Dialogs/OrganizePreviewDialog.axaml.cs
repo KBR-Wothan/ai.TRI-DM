@@ -20,7 +20,7 @@ namespace Aitri.Dialogs
     /// „{0} Dateien in {1} Ordner ({2} neu) · {3} umbenannt · {4} bleiben“; die Liste ist nach Zielordner gruppiert (Kopfzeile je Ordner, „(neu)“
     /// für anzulegende), je Datei Auswahl ☑/☐, Datei, Zielordner, neuer Name und Zustand; Konflikte gewählter Zeilen sind rot mit Grund,
     /// Unverändertes steht grau am Ende und ist nicht wählbar. Alles, was von der KI kommt, erscheint nur bereinigt (<see cref="DisplayText.Visible"/>).
-    /// <para>Tasten in der Liste: ↑/↓, Bild↑/↓, Pos1/Ende; Leertaste wählt ab bzw. an; Strg+A (Mac: Cmd+A) wählt alle Zeilen ohne Konflikt; F2 öffnet die
+    /// <para>Tasten in der Liste: ↑/↓, Bild↑/↓, Pos1/Ende; Leertaste wählt ab bzw. an; Strg+A (Mac: Cmd+A) wählt alle Zeilen ohne Konflikt; F2 (Mac: Cmd+R) öffnet – auch an unveränderten Zeilen – die
     /// Felder „Zielordner“ und – nur mit Erlaubnis zum Umbenennen – „Neuer Name“ (Enter übernimmt, Esc verwirft). Nach jeder Änderung prüft
     /// <see cref="FolderOrganizer.Check"/> neu (nur Speicher); ein neu eingegebener Ordner wird im Hintergrund gelesen (Wartezeit: „Ausführen“
     /// gesperrt). Enter bzw. „Ausführen“ (Standard, gesperrt mit Grund im Tooltip, solange eine gewählte Zeile einen Konflikt hat) liefert die
@@ -51,6 +51,9 @@ namespace Aitri.Dialogs
         {
             InitializeComponent();
             InputGuard = PromptInputGuard;
+            // Mac ohne F-Tasten: ⌘R ändert (wie Umbenennen in der Mac-Vorlage), ⌘A wählt
+            if (KeyDisplay.Mac)
+                HelpText.Text = L.T("↑/↓: Zeile · Leertaste: ab- oder anwählen · ⌘A: alle ohne Konflikt wählen · ⌘R: Zielordner bzw. Namen ändern (Eingabe übernimmt, Esc verwirft) · Eingabe: ausführen · Esc: abbrechen");
             FolderLabel.Target = FolderInput;
             NameLabel.Target = NameInput;
             List.Focusable = true;
@@ -219,7 +222,7 @@ namespace Aitri.Dialogs
                     if (!IsClosed && AcceptsInput && ReferenceEquals(CurrentRow, r)) Toggle();
                 });
             _cells[r] = cells;
-            content.Add((grid, !unchanged));
+            content.Add((grid, true));   // auch unveränderte Zeilen erreicht der Cursor (F2 bzw. Cmd+R ändert sie); anwählen lassen sie sich nicht
             _listed.Add(r);
         }
 
@@ -242,6 +245,13 @@ namespace Aitri.Dialogs
             if (e.Key == Key.A && e.KeyModifiers == (KeyDisplay.Mac ? KeyModifiers.Meta : KeyModifiers.Control))
             {
                 SelectAllWithoutConflict();
+                e.Handled = true;
+                return;
+            }
+            // Cmd+R (Mac, ohne F2; wie Umbenennen in der Mac-Vorlage) öffnet die Felder wie F2 (unter Windows gehört Win+R dem System; kommt sie doch an, ist es dasselbe)
+            if (e.Key == Key.R && e.KeyModifiers == KeyModifiers.Meta)
+            {
+                BeginEdit();
                 e.Handled = true;
                 return;
             }
@@ -285,9 +295,10 @@ namespace Aitri.Dialogs
 
         // ---- Bearbeiten (F2) ----
 
+        /// <summary>F2 bzw. Cmd+R: auch an einer unveränderten Zeile (etwa nach dem Zurücksetzen auf den Ausgangszustand) – wählbar wird sie erst, wenn sie etwas ändert.</summary>
         void BeginEdit()
         {
-            if (CurrentRow is not { State: not OrganizeState.Unchanged } r) return;
+            if (CurrentRow is not { } r) return;
             _editing = r;
             // vorbelegt wie gezeigt (ohne unsichtbare Zeichen); unverändert übernommen bleibt der Wert, wie er war
             _folderPrefill = DisplayText.Visible(r.Folder);

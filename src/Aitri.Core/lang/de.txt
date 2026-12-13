@@ -1940,3 +1940,4 @@
 1987	Eine andere KI-Funktion läuft gerade.
 1988	Erklären (KI)
 1989	Erklärung
+1990	↑/↓: Zeile · Leertaste: ab- oder anwählen · ⌘A: alle ohne Konflikt wählen · ⌘R: Zielordner bzw. Namen ändern (Eingabe übernimmt, Esc verwirft) · Eingabe: ausführen · Esc: abbrechen

@@ -425,7 +425,7 @@ namespace Aitri.Core.Tests
             string jobDir = Store().DirOf(job.Name);
             byte[] doppelt = Encoding.UTF8.GetBytes("%PDF-1.7 Musterstadt doppelt");
             _t.File("Belege/Eingang/Fehler/kaputt.pdf", "kein pdf");
-            _t.File("Belege/Eingang/Fehler/kaputt.pdf.txt", "﻿Grund: beschädigt: kein Ende\r\nZeitpunkt: 10.12.2026\r\nJob: Belege\r\n");
+            _t.File("Belege/Eingang/Fehler/kaputt.pdf.txt", "\uFEFFGrund: beschädigt: kein Ende\r\nZeitpunkt: 10.12.2026\r\nJob: Belege\r\n");
             _t.File("Belege/Eingang/Fehler/doppelt.pdf", doppelt);
             _t.File("Belege/Eingang/Fehler/doppelt.pdf.txt", "Grund: bereits verarbeitet am 01.12.2026 als Scan1.pdf\n");
             _t.File("Belege/Eingang/Fehler/ohne.pdf", "ohne Begründung");
