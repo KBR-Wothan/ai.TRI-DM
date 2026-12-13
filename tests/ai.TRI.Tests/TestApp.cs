@@ -4,6 +4,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 
 [assembly: AvaloniaTestApplication(typeof(Aitri.Tests.TestAppBuilder))]
+// Die Sprache (L) gilt für den ganzen Prozess: Tests, die sie umschalten (Englisch; Sprache des Systems beim Start einer Laufzeit und im
+// Dispose mit L.Init(L.Detect())), dürfen nicht neben Tests laufen, die deutsche Texte erwarten. Die Oberflächentests teilen sich ohnehin
+// einen UI-Thread – also laufen alle Testklassen nacheinander (Ruling S4-R20).
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
 
 namespace Aitri.Tests
 {

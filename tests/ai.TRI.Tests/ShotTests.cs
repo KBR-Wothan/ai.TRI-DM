@@ -36,7 +36,7 @@ namespace Aitri.Tests
     /// Variable läuft derselbe Aufbau ohne Bilder, und die englischen Fenster werden auf deutsche Texte geprüft. Gezeigt werden neutrale
     /// Beispielordner unter „D:\“ (<see cref="MappedPlatform"/>), nie echte Pfade; die KI ist ein Ersatz-Anbieter (nie ein Netzaufruf).
     /// </summary>
-    public class ShotTests
+    public partial class ShotTests
     {
         public const string Variable = "AITRI_SHOTS";
 
@@ -430,7 +430,8 @@ namespace Aitri.Tests
         /// </summary>
         [SupportedOSPlatform("windows")]
         static (MainWindow W, AppRuntime Rt) StartMain(TestEnv env, MappedPlatform platform, string lang, ThemeMode theme, string left, string right,
-            int height = 720, FakeKiProvider? ki = null, Action<AppSettings>? tweak = null, string[]? moreLeftTabs = null, int width = 1180)
+            int height = 720, FakeKiProvider? ki = null, Action<AppSettings>? tweak = null, string[]? moreLeftTabs = null, int width = 1180,
+            Action<AppRuntime>? prepare = null)
         {
             var settings = new AppSettings { Language = lang, Theme = theme };
             tweak?.Invoke(settings);
@@ -442,6 +443,7 @@ namespace Aitri.Tests
                 RightTabs = [new TabState { Path = right }],
             });
             var rt = env.Start(platform, null, (_, _) => ki ?? throw new InvalidOperationException("Bildschirmfotos senden nichts"));
+            prepare?.Invoke(rt);
             var w = App.CreateMainWindow(rt);
             w.Show();
             Pump.Until(() => rt.StartupTime > TimeSpan.Zero);
@@ -1310,6 +1312,7 @@ namespace Aitri.Tests
         public ISecretStore Secrets => Memory;
         public IProcessLauncher Processes { get; } = new WinProcessLauncher();
         public ISystemIntegration Integration { get; } = new MemorySystemIntegration();
+        public IEverything? Everything => null;
 
         /// <summary>Die geschützten Werte (nur im Speicher, z. B. ein Beispielschlüssel für die KI-Ansichten).</summary>
         public MemorySecretStore Memory { get; } = new();
@@ -1358,6 +1361,7 @@ namespace Aitri.Tests
             public byte[]? IconPng(string path, bool isDir, int size) => inner.IconPng(map.Real(path), isDir, size);
             public IReadOnlyList<string> WhoLocks(string path) => inner.WhoLocks(map.Real(path));
             public IDirWatcher Watch(string dir) => inner.Watch(map.Real(dir));
+            public IDirWatcher WatchTree(string dir) => inner.WatchTree(map.Real(dir));
         }
     }
 }

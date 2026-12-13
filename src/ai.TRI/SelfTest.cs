@@ -25,14 +25,19 @@ namespace Aitri
     /// misst das erste Teilergebnis des Lesens, das vollständige Lesen, Sortieren nach jedem Schlüssel und Filtern mit festen Grenzen
     /// (Konzept 5.7) und räumt auf – auch bei einem Fehler; nur die eigenen Dateien und einen selbst angelegten Ordner. Exit = Zahl der
     /// überschrittenen Grenzen.</item>
+    /// <item><c>--selftest search dir=&lt;leerer Ordner&gt; [out=&lt;datei&gt;] [count=&lt;n&gt;]</c> legt dort links und rechts je n (Standard 100.000)
+    /// Dateien in bis zu 100 Ordnern an (rechts dieselben Namen mit gleicher Zeit), baut daraus einen Index mit n/5 Dokumenten zu je drei
+    /// Seiten Text und misst Suche mit Index, flache Ansicht (Lesen, Sortieren, Filtern) und Vergleich ohne Inhalt (Konzept 5.8; siehe
+    /// SelfTest.Search.cs). Aufräumen und Exit wie bei <c>perf</c>; Einstellungen und Index des Nutzers bleiben unberührt.</item>
     /// </list>
     /// Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar …): Meldung auf stderr, Exit <see cref="ErrorExit"/>.
     /// </summary>
-    public static class SelfTest
+    public static partial class SelfTest
     {
         public const string Option = "--selftest";
         public const string Start = "start";
         public const string Perf = "perf";
+        public const string Search = @"search";
         /// <summary>Exit-Code bei einem Fehler (größer als jede mögliche Zahl überschrittener Grenzen).</summary>
         public const int ErrorExit = 100;
         public const int DefaultCount = 100_000;
@@ -66,7 +71,7 @@ namespace Aitri
             request = null;
             error = null;
             string kind = args.Length > 1 ? args[1] : "";
-            if (kind != Start && kind != Perf)
+            if (kind != Start && kind != Perf && kind != Search)
             {
                 error = L.F("Unbekannter Selbsttest: {0}", kind);
                 return false;
@@ -80,20 +85,21 @@ namespace Aitri
                 string key = eq > 0 ? a[..eq] : a, value = eq > 0 ? a[(eq + 1)..] : "";
                 if (key == "out" && value.Length > 0) outFile = value;
                 else if (kind == Start && key == "limit" && PositiveInt(value, int.MaxValue) is { } ms) limit = ms;
-                else if (kind == Perf && key == "dir" && value.Length > 0) dir = value;
-                else if (kind == Perf && key == "count" && PositiveInt(value, MaxCount) is { } n) count = n;
+                else if (kind != Start && key == "dir" && value.Length > 0) dir = value;
+                else if (kind != Start && key == "count" && PositiveInt(value, MaxCount) is { } n) count = n;
                 else
                 {
                     error = L.F("Unbekannte Angabe: {0}", a);
                     return false;
                 }
             }
-            if (kind == Perf && dir == null)
+            if (kind != Start && dir == null)
             {
-                error = L.T("Für den Selbsttest perf fehlt der Ordner: dir=<leerer Ordner>");
+                error = kind == Search ? L.T("Für den Selbsttest search fehlt der Ordner: dir=<leerer Ordner>")
+                    : L.T("Für den Selbsttest perf fehlt der Ordner: dir=<leerer Ordner>");
                 return false;
             }
-            request = kind == Start ? new SelfTestRequest(Start, outFile, limit) : new SelfTestRequest(Perf, outFile, 0, dir, count);
+            request = kind == Start ? new SelfTestRequest(Start, outFile, limit) : new SelfTestRequest(kind, outFile, 0, dir, count);
             return true;
         }
 
