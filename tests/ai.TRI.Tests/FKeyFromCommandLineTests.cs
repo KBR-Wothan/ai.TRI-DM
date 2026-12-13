@@ -156,7 +156,7 @@ namespace Aitri.Tests
 
             Press(w, Key.F5, PhysicalKey.F5);
             Pump.Until(() => MessageShown(w));
-            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.", MessageOf(w));
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Leertaste markieren.", MessageOf(w));
             Assert.Null(Overlays(w).Current);
 
             // aus der Befehlszeile genauso
@@ -164,7 +164,7 @@ namespace Aitri.Tests
             FocusCommandLine(w);
             Press(w, Key.F6, PhysicalKey.F6);
             Pump.Until(() => MessageOf(w).Length > 0);
-            Assert.Equal("„Verschieben“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.", MessageOf(w));
+            Assert.Equal("„Verschieben“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Leertaste markieren.", MessageOf(w));
             Assert.Null(Overlays(w).Current);
             w.Close();
         }

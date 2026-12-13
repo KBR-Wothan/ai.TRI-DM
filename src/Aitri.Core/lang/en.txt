@@ -2532,3 +2532,11 @@
 2935	_Directly into it
 2936	_Extract
 2937	Enter: extract (queued) · Alt+D/S: directly or into a subfolder · Esc: cancel
+2938	min. {0}
+2939	Files: {0}
+2941	Calculating folder sizes (Esc cancels)
+2943	All folder sizes
+2944	size foldersize disk space used calculate
+2945	There are no folders here whose size could be calculated.
+2946	Mark and folder size
+2947	size foldersize disk space used calculate spacebar

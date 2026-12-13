@@ -241,7 +241,7 @@ namespace Aitri.Controls
             {
                 Name => (item.Encrypted ? Locked : "") + (splitExt && item.Ext.Length > 0 ? e.Name.Substring(0, e.Name.Length - item.Ext.Length - 1) : e.Name),
                 Ext => item.Ext,
-                Size => e.IsDir ? L.T("<Ordner>") : Format.Size(e.Size, c),
+                Size => e.IsDir ? FolderSizeText(item, c) : Format.Size(e.Size, c),
                 Modified => compact ? Format.ShortDate(e.ModifiedUtc, c) : Format.Date(e.ModifiedUtc, c),
                 Created => compact ? Format.ShortDate(e.CreatedUtc, c) : Format.Date(e.CreatedUtc, c),
                 Attributes => AttributeText(e.Attributes),
@@ -251,11 +251,32 @@ namespace Aitri.Controls
             };
         }
 
+        /// <summary>
+        /// Größenzelle eines Ordners: "&lt;Ordner&gt;", solange sie nicht berechnet ist; „…“, solange sie berechnet wird oder wartet; danach die
+        /// Größe, „mind. …“ wenn ein Unterordner nicht lesbar war (<see cref="FolderSize.AtLeast"/>).
+        /// </summary>
+        static string FolderSizeText(FileItem item, CultureInfo c)
+        {
+            if (item.DirSize is not { } size) return item.DirSizePending ? "…" : L.T("<Ordner>");
+            string text = Format.Size(size.Bytes, c);
+            return size.AtLeast ? L.F("mind. {0}", text) : text;
+        }
+
         /// <summary>Vor dem Namen eines verschlüsselten Eintrags (Schloss und Leerzeichen).</summary>
         public const string Locked = "\U0001F512 ";
 
-        /// <summary>Hinweis beim Zeigen auf eine Zeile (Tooltip der Liste): „verschlüsselt“ bei einem verschlüsselten zip-Eintrag, sonst null.</summary>
-        public static string? TipOf(FileItem? item) => item is { IsParent: false, Encrypted: true } ? L.T("verschlüsselt") : null;
+        /// <summary>
+        /// Hinweis beim Zeigen auf eine Zeile (Tooltip der Liste): „verschlüsselt“ bei einem verschlüsselten zip-Eintrag; bei einem Ordner mit
+        /// berechneter Größe die Zahl der Dateien (und, wenn ein Unterordner nicht lesbar war, welcher); sonst null.
+        /// </summary>
+        public static string? TipOf(FileItem? item)
+        {
+            if (item is not { IsParent: false }) return null;
+            if (item.Encrypted) return L.T("verschlüsselt");
+            if (item is not { Entry.IsDir: true, DirSize: { } size }) return null;
+            string files = L.F("Dateien: {0}", size.Files.ToString("N0", Culture));
+            return size.Problem is { Length: > 0 } problem ? files + "\n" + problem : files;
+        }
 
         /// <summary>
         /// Die Spalte „Fundstelle“: vorn der Hinweis des Eintrags (z. B. „Ort nicht erreichbar“), dann „Seite {0}: “ (ohne Seitenzahl nicht)

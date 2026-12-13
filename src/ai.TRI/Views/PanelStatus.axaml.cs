@@ -81,6 +81,7 @@ namespace Aitri.Views
             {
                 SelectionSummary s = v.Summary();
                 SummaryText.Text = L.F("{0} von {1} markiert, {2}", s.Marked, s.Total, Format.Size(s.MarkedBytes, FileColumns.Culture));
+                if (tab.Measuring) SummaryText.Text += " – " + L.T("Ordnergrößen werden berechnet (Esc bricht ab)");
             }
             RequestFreeSpace(tab.FolderPath, force: false);   // im zip: der Ordner, in dem es liegt (nie der virtuelle Pfad)
         }

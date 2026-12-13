@@ -370,12 +370,16 @@ namespace Aitri.Views
             _ = _tab.NavigateAsync(path);
         }
 
-        /// <summary>Esc in der Liste, während der Ordner noch gelesen wird: Laden abbrechen (der alte Inhalt bleibt).</summary>
+        /// <summary>
+        /// Esc in der Liste (der Filter ist dann schon geleert: das Lostippen kam zuerst): wird der Ordner noch gelesen, bricht es das Laden ab
+        /// (der alte Inhalt bleibt); sonst, solange Ordnergrößen berechnet werden, die Berechnung (fertige Größen bleiben).
+        /// </summary>
         void OnKeyDown(object? sender, KeyEventArgs e)
         {
-            if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
-            if (_tab is not { State: LoadState.Loading or LoadState.Slow } || !List.IsFocused) return;
-            _tab.CancelLoad();
+            if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || _tab == null || !List.IsFocused) return;
+            if (_tab.State is LoadState.Loading or LoadState.Slow) _tab.CancelLoad();
+            else if (_tab.Measuring) _tab.CancelMeasure();
+            else return;
             e.Handled = true;
         }
     }

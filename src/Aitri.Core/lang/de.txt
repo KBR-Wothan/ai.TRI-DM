@@ -2881,3 +2881,14 @@
 2935	_Direkt hinein
 2936	_Entpacken
 2937	Eingabe: entpacken (in die Warteschlange) · Alt+D/U: direkt hinein oder in einen Unterordner · Esc: abbrechen
+2938	mind. {0}
+2939	Dateien: {0}
+2940	sel.toggleSize
+2941	Ordnergrößen werden berechnet (Esc bricht ab)
+2942	dir.sizesAll
+2943	Alle Ordnergrößen
+2944	größe ordnergröße speicherplatz belegt berechnen
+2945	Hier gibt es keine Ordner, deren Größe sich berechnen ließe.
+2946	Markieren und Ordnergröße
+2947	größe ordnergröße speicherplatz belegt berechnen leertaste
+2948	PanelTab: Ordnergröße von 
