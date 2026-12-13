@@ -11,15 +11,15 @@ namespace Aitri.Core.Tests
     /// </summary>
     public class KiAnswerTests
     {
-        const string Hidden = "‮‪‫‬‭⁦⁧⁨⁩\u200B‌‎‏⁠﻿؜­";
+        const string Hidden = "\u202E\u202A\u202B\u202C\u202D\u2066\u2067\u2068\u2069\u200B\u200C\u200E\u200F\u2060\uFEFF\u061C\u00AD";
 
         static bool HasFormat(string s) => s.Any(c => char.GetUnicodeCategory(c) == UnicodeCategory.Format);
 
         [Fact]
         public void Clean_BidiAndFormatChars_Removed()
         {
-            Assert.Equal("Betrag: 120 Euro", KiAnswer.Clean("Betrag:\u200B 1‮20‬ Euro" + Hidden, 100));
-            Assert.Equal("Rechnung fdp.exe", KiAnswer.Clean("Rechnung ‮fdp.exe", 100));
+            Assert.Equal("Betrag: 120 Euro", KiAnswer.Clean("Betrag:\u200B 1\u202E20\u202C Euro" + Hidden, 100));
+            Assert.Equal("Rechnung fdp.exe", KiAnswer.Clean("Rechnung \u202Efdp.exe", 100));
             Assert.False(HasFormat(KiAnswer.Clean("a" + Hidden + "b", 100)));
             Assert.Equal("ab", KiAnswer.Clean("a" + Hidden + "b", 100));
             Assert.Equal("", KiAnswer.Clean(Hidden, 100));
@@ -48,9 +48,9 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Shown_And_Visible_RemoveFormatChars()
         {
-            Assert.Equal("Rechnung fdp.exe", KiAnswer.Shown("Rechnung ‮fdp.exe"));
-            Assert.Equal("Rechnung fdp.exe", DisplayText.Visible("Rechnung ‮fdp.exe"));
-            Assert.Equal("ab  c", DisplayText.Visible("a\u200Bb\t‎ c"));   // Leerraum bleibt, wie er ist (nur Steuerzeichen werden zu Leerzeichen)
+            Assert.Equal("Rechnung fdp.exe", KiAnswer.Shown("Rechnung \u202Efdp.exe"));
+            Assert.Equal("Rechnung fdp.exe", DisplayText.Visible("Rechnung \u202Efdp.exe"));
+            Assert.Equal("ab  c", DisplayText.Visible("a\u200Bb\t\u200E c"));   // Leerraum bleibt, wie er ist (nur Steuerzeichen werden zu Leerzeichen)
             Assert.Equal("", DisplayText.Visible(null));
             Assert.Equal("x y", DisplayText.Visible("x\uD800y"));
         }

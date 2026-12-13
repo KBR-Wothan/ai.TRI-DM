@@ -128,6 +128,24 @@ namespace Aitri.Core.Tests
             Assert.DoesNotContain(e.Fs.Renames, r => r.Replace);                                                 // nie ersetzt
         }
 
+        /// <summary>Zweite Absicherung: ein Zielname mit unsichtbaren Zeichen, nachträglich in eine Ok-Zeile gesetzt, wird abgelehnt – nichts geändert.</summary>
+        [Fact]
+        public async Task OrganizeJob_InvisibleTargetName_Rejected()
+        {
+            using var e = new Env();
+            e.Files("a.pdf");
+            string[] before = e.State();
+            foreach (string hidden in new[] { "Rechnung ‮fdp.pdf", "a" + char.ConvertFromUtf32(0xE0041) + ".pdf", "a​.pdf", "a­.pdf" })
+            {
+                var rows = await e.Plan(("a.pdf", "X", ""));
+                Assert.Equal(OrganizeState.Ok, rows[0].State);
+                rows[0].NewName = hidden;
+                var ex = Assert.Throws<ArgumentException>(() => new OrganizeJob(e.P, e.W, rows, e.J));
+                Assert.Contains(L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen."), ex.Message);
+            }
+            Assert.Equal(before, e.State());
+        }
+
         [Fact]
         public async Task OrganizeJob_RejectsConflictRows()
         {
