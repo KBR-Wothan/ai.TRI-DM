@@ -4,10 +4,12 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace ToxArchiv
+namespace Aitri.Resilienz.Tests
 {
     /// <summary>
-    /// Selbsttests der exe: --cli selftest &lt;Bereich&gt; csv=&lt;Ausgabedatei&gt;. Schreibt je Prüfung „OK …“ oder „FEHLER …“,
+    /// Selbsttests der früheren ArchiveManager-exe (--cli selftest &lt;Bereich&gt;), seit U1 Charakterisierungstests des Prüfkerns
+    /// (aufgerufen von <see cref="SelfTestTests"/>). Die Prüfungen mit WinForms-Fenstern sind entfallen und kommen mit U3 zurück.
+    /// Bisher: --cli selftest &lt;Bereich&gt; csv=&lt;Ausgabedatei&gt;. Schreibt je Prüfung „OK …“ oder „FEHLER …“,
     /// Rückgabe = Anzahl der Fehler. Alle Zeichenketten hier sind @"…", damit tools\lang.ps1 sie nicht als Oberflächentexte sammelt.
     /// </summary>
     static class SelfTest
@@ -115,7 +117,7 @@ namespace ToxArchiv
                 En(dir, @"Wortbeispiel zwei.txt", false),
                 En(dir, @"Anderes.txt", false),
             };
-            var recs = new List<Rec> { new Rec { Dir = dir, Name = @"Wortbeispiel und Wortbeispiel eins.txt", Problem = ToxArchiv.P.LongName } };
+            var recs = new List<Rec> { new Rec { Dir = dir, Name = @"Wortbeispiel und Wortbeispiel eins.txt", Problem = Aitri.Resilienz.P.LongName } };
             Dictionary<string, Idea> c = WordStats.Count(entries, recs);
             Idea w = c.ContainsKey(@"wortbeispiel") ? c[@"wortbeispiel"] : null;
             Check(w != null && w.Names == 2 && w.TooLong == 1, @"Count: Names 2, TooLong 1 (" + (w == null ? @"fehlt" : w.Names + @"/" + w.TooLong) + @")");
@@ -123,7 +125,7 @@ namespace ToxArchiv
             // zweimal derselbe Ordner zählt nicht doppelt
             string kunde = data + @"\Kunde", kunden = data + @"\Kunden";
             Scanner s1 = Fake(En(kunde, @"Vertragsunterlagen Nord.pdf", false), En(kunde, @"Vertragsunterlagen Süd.pdf", false));
-            s1.Recs.Add(new Rec { Dir = kunde, Name = @"Vertragsunterlagen Nord.pdf", Problem = ToxArchiv.P.LongPath });
+            s1.Recs.Add(new Rec { Dir = kunde, Name = @"Vertragsunterlagen Nord.pdf", Problem = Aitri.Resilienz.P.LongPath });
             WordStats.Update(kunde, s1);
             WordStats.Update(kunde, s1);
             Idea v = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Vertragsunterlagen");
@@ -148,7 +150,7 @@ namespace ToxArchiv
             Scanner sr = Fake(
                 En(tmp + @"\Reihe", @"Haeufigeswort A.txt", false), En(tmp + @"\Reihe", @"Haeufigeswort B.txt", false), En(tmp + @"\Reihe", @"Haeufigeswort C.txt", false),
                 En(tmp + @"\Reihe", @"Langnamewort A.txt", false), En(tmp + @"\Reihe", @"Verwerfenwort.txt", false), En(tmp + @"\Reihe", @"Zusammenfassung Teil.txt", false));
-            sr.Recs.Add(new Rec { Dir = tmp + @"\Reihe", Name = @"Langnamewort A.txt", Problem = ToxArchiv.P.LongName });
+            sr.Recs.Add(new Rec { Dir = tmp + @"\Reihe", Name = @"Langnamewort A.txt", Problem = Aitri.Resilienz.P.LongName });
             WordStats.Update(tmp + @"\Reihe", sr);
             WordStats.Reject(@"verwerfenwort", true);
             WordStats.SetDraft(@"Haeufigeswort", @"HW", IdeaOrigin.Ai);
@@ -222,23 +224,10 @@ namespace ToxArchiv
             Check(dec.Contains(@"Fremdverworfen") && dec.Contains(@"Gesperrtwort") && dec.Contains(@"Nachherwort"), @"Entscheidungen: nach gesperrter Datei geht nichts verloren");
 
             // Rückfrage vor dem Senden nennt alles, was gesendet wird
-            Check(AbbrForm.AiConsentText(3).Contains(@"Abkürzungen"), @"Rückfrage nennt die mitgesendeten Abkürzungen");
+            Check(AbbrEdit.AiConsentText(3).Contains(@"Abkürzungen"), @"Rückfrage nennt die mitgesendeten Abkürzungen");
 
             // Registerkarte „Ideen“: Übernehmen und Weglassen landen in der Arbeitskopie der Liste und verschwinden aus den Ideen
-            Settings.Load(Sub(tmp, @"ideenfenster"));
-            WordStats.SetDraft(@"Lohnsteuerbescheinigung", @"LStB", IdeaOrigin.Manual);
-            WordStats.Update(tmp + @"\Weg", Fake(En(tmp + @"\Weg", @"Nordniederlassung Bericht.txt", false)));
-            using (var af = new AbbrForm(50))
-            {
-                af.ShowIdeas();
-                Check(af.TestHasIdea(@"Lohnsteuerbescheinigung") && af.TestHasIdea(@"Nordniederlassung"), @"Ideen-Fenster: Wörter vorhanden");
-                af.TestTake(@"Lohnsteuerbescheinigung", false);
-                af.TestTake(@"Nordniederlassung", true);
-                Check(!af.TestHasIdea(@"Lohnsteuerbescheinigung") && !af.TestHasIdea(@"Nordniederlassung"), @"Ideen-Fenster: übernommene Wörter ausgeblendet");
-                Check(af.TestRow(@"Lohnsteuerbescheinigung") == @"LStB|Idea|abkürzen" && af.TestRow(@"Nordniederlassung") == @"|Idea|weglassen",
-                    @"Ideen-Fenster: in der Liste mit Herkunft Ideenspeicher (" + af.TestRow(@"Lohnsteuerbescheinigung") + @" / " + af.TestRow(@"Nordniederlassung") + @")");
-            }
-            Check(Find(Abbr.Load(), @"Lohnsteuerbescheinigung") == null, @"Ideen-Fenster: ohne Speichern bleibt die gespeicherte Liste unverändert");
+            // (Fenster-Test mit WinForms; kommt mit der Avalonia-Oberfläche „Prüfen“, Plan U3, als Oberflächentest zurück)
 
             // nur geänderte Wortdateien werden neu gelesen
             WordStats.Folders();
@@ -254,8 +243,8 @@ namespace ToxArchiv
 
             // Ersatzweg ohne Verzeichnis: ein Name mit mehreren Befunden zählt einmal
             var noIdx = new Scanner(null, null);
-            noIdx.Recs.Add(new Rec { Dir = tmp + @"\OhneIndex", Name = @"Mehrfachbefund Datei.txt", Problem = ToxArchiv.P.LongName });
-            noIdx.Recs.Add(new Rec { Dir = tmp + @"\OhneIndex", Name = @"Mehrfachbefund Datei.txt", Problem = ToxArchiv.P.LongPath });
+            noIdx.Recs.Add(new Rec { Dir = tmp + @"\OhneIndex", Name = @"Mehrfachbefund Datei.txt", Problem = Aitri.Resilienz.P.LongName });
+            noIdx.Recs.Add(new Rec { Dir = tmp + @"\OhneIndex", Name = @"Mehrfachbefund Datei.txt", Problem = Aitri.Resilienz.P.LongPath });
             WordStats.Update(tmp + @"\OhneIndex", noIdx);
             Idea mb = IdeaOf(WordStats.Ideas(new List<AbbrEntry>(), false), @"Mehrfachbefund");
             Check(mb != null && mb.Names == 1 && mb.TooLong == 1, @"Ohne Verzeichnis: Name mit zwei Befunden zählt einmal (" + (mb == null ? @"fehlt" : mb.Names + @"/" + mb.TooLong) + @")");
@@ -315,7 +304,7 @@ namespace ToxArchiv
                 P(@"C.txt", @"c2.txt", Origin.Rules, true),
                 P(@"D.txt", @"d2.txt", Origin.Rules, true),
             };
-            List<Proposal> m = ProposalForm.Merge(old, fresh);
+            List<Proposal> m = Proposals.Merge(old, fresh);
             Func<string, Proposal> get = n => m.FirstOrDefault(x => x.OldName == n);
             Check(m.Count == 5, @"Merge: 5 Zeilen (" + m.Count + @")");
             Check(get(@"A.txt") != null && get(@"A.txt").NewName == @"Hand.txt" && get(@"A.txt").Origin == Origin.Manual && get(@"A.txt").Checked, @"Merge: Handänderung bleibt");
@@ -327,13 +316,13 @@ namespace ToxArchiv
 
             var old2 = new List<Proposal> { P(@"F.txt", @"f1.txt", Origin.Rules, true), P(@"G.txt", @"G.txt", Origin.Cut, false) };
             var fresh2 = new List<Proposal> { P(@"F.txt", @"F.txt", Origin.Rules, true), P(@"G.txt", @"g2.txt", Origin.Rules, true) };
-            List<Proposal> m2 = ProposalForm.Merge(old2, fresh2);
+            List<Proposal> m2 = Proposals.Merge(old2, fresh2);
             Check(!m2.First(x => x.OldName == @"F.txt").Checked, @"Merge: unveränderter Name ist aus, auch wenn vorher an");
             Check(m2.First(x => x.OldName == @"G.txt").Checked, @"Merge: vorher nicht kürzbar, jetzt kürzbar → an");
 
-            List<string> w = AbbrAddForm.Words(@"Protokoll Abteilungsbesprechung Lagerverwaltung 2024.pdf", false);
+            List<string> w = AbbrEdit.Words(@"Protokoll Abteilungsbesprechung Lagerverwaltung 2024.pdf", false);
             Check(string.Join(@", ", w) == @"Abteilungsbesprechung, Lagerverwaltung, Protokoll", @"Words: längste zuerst, ohne Zahl und Endung (" + string.Join(@", ", w) + @")");
-            List<string> wd = AbbrAddForm.Words(@"Ablage.Archiv Rechnungen", true);
+            List<string> wd = AbbrEdit.Words(@"Ablage.Archiv Rechnungen", true);
             Check(wd.Contains(@"Archiv") && wd.Contains(@"Rechnungen"), @"Words: Ordnername ohne Endung abschneiden (" + string.Join(@", ", wd) + @")");
 
             var all = new List<Proposal>
@@ -343,41 +332,33 @@ namespace ToxArchiv
                 P(@"Protokollführung.txt", @"z.txt", Origin.Cut, true),
                 P(@"Alt-Protokoll.txt", @"w.txt", Origin.Cut, true),
             };
-            Check(AbbrAddForm.Affected(@"Protokoll", all, all[0]) == 2, @"Affected: ganze Wörter, ohne Groß-/Kleinschreibung, ohne eigene Zeile (" + AbbrAddForm.Affected(@"Protokoll", all, all[0]) + @")");
+            Check(AbbrEdit.Affected(@"Protokoll", all, all[0]) == 2, @"Affected: ganze Wörter, ohne Groß-/Kleinschreibung, ohne eigene Zeile (" + AbbrEdit.Affected(@"Protokoll", all, all[0]) + @")");
 
             // Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“ haben denselben Schlüssel – beide müssen bleiben
             var old3 = new List<Proposal> { P(@"H", @"H1", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i1.txt", Origin.Rules, true) };
             var fresh3 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"I.txt", @"i2.txt", Origin.Rules, true) };
-            List<Proposal> m3 = ProposalForm.Merge(old3, fresh3);
+            List<Proposal> m3 = Proposals.Merge(old3, fresh3);
             Check(m3.Count == 3 && m3.Count(x => x.OldName == @"H") == 2 && m3.Any(x => x.NewName == @"H2"), @"Merge: gleicher Schlüssel zweimal – beide Zeilen bleiben (" + m3.Count + @")");
             var fresh4 = new List<Proposal> { P(@"H", @"H2", Origin.Rules, true), P(@"H", @"H", Origin.None, false), P(@"H", @"H", Origin.None, false) };
-            Check(ProposalForm.Merge(new List<Proposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
+            Check(Proposals.Merge(new List<Proposal> { P(@"H", @"H1", Origin.Rules, true) }, fresh4).Count == 3, @"Merge: zusätzliche neue Zeilen mit gleichem Schlüssel kommen dazu");
 
             // Handänderung auch dann merken, wenn die Spalte „Herkunft“ ausgeblendet ist (Vorschläge ohne Herkunft)
             Proposal pe = P(@"J.txt", @"J.txt", Origin.None, false);
-            ProposalForm.ApplyEdit(pe, @"Eigener Name.txt", true);
+            Proposals.ApplyEdit(pe, @"Eigener Name.txt", true);
             Check(pe.Origin == Origin.Manual && pe.NewName == @"Eigener Name.txt" && pe.Checked, @"ApplyEdit: Handänderung gemerkt");
-            List<Proposal> m5 = ProposalForm.Merge(new List<Proposal> { pe }, new List<Proposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
+            List<Proposal> m5 = Proposals.Merge(new List<Proposal> { pe }, new List<Proposal> { P(@"J.txt", @"j2.txt", Origin.Rules, true) });
             Check(m5.Count == 1 && m5[0].NewName == @"Eigener Name.txt", @"Merge: Handänderung ohne Herkunftsspalte bleibt");
             Proposal pr = P(@"K.txt", @"k1.txt", Origin.None, true);
-            ProposalForm.ApplyEdit(pr, @"k2.txt", false);
+            Proposals.ApplyEdit(pr, @"k2.txt", false);
             Check(pr.Origin == Origin.None && pr.NewName == @"k2.txt", @"ApplyEdit: ohne Herkunft (z. B. Repariere Namen) bleibt die Herkunft leer");
 
             // Fenster „Abkürzungen“: Import und „ab Werk wiederherstellen“ ändern halbfertige Zeilen nicht
-            Settings.Load(Path.Combine(Path.GetTempPath(), @"cssam-selftest-merge-" + Guid.NewGuid().ToString(@"N").Substring(0, 8)));
-            using (var f = new AbbrForm(50))
-            {
-                f.TestNewRow(@"Halbfertig");
-                f.TestImport(new List<AbbrEntry> { E(@"Importiert", @"Imp") });
-                Check(f.TestOmit(@"Halbfertig") == false && f.TestOmit(@"Importiert") == false, @"Import: halbfertige Zeile bleibt „abkürzen“");
-                f.TestRestore();
-                Check(f.TestOmit(@"Halbfertig") == false && f.TestOmit(@"der") == true, @"Wiederherstellen: halbfertige Zeile bleibt „abkürzen“");
-            }
+            // (Fenster-Test mit WinForms; kommt mit der Avalonia-Oberfläche „Prüfen“, Plan U3, als Oberflächentest zurück)
 
             // Vorschlagsfenster: ohne Rückfrage an Claude gesendet → steht im Hinweis oben (bleibt sichtbar, solange das Fenster offen ist)
-            string hint = MainForm.RenameHint(new List<Proposal>(), @"Zusatz.", MainForm.SentNote(12));
-            Check(hint.Contains(MainForm.SentNote(12)) && MainForm.SentNote(12).Contains(@"12"), @"Hinweis nennt die ohne Rückfrage gesendeten Namen");
-            Check(!MainForm.RenameHint(new List<Proposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
+            string hint = Proposals.RenameHint(new List<Proposal>(), @"Zusatz.", Proposals.SentNote(12));
+            Check(hint.Contains(Proposals.SentNote(12)) && Proposals.SentNote(12).Contains(@"12"), @"Hinweis nennt die ohne Rückfrage gesendeten Namen");
+            Check(!Proposals.RenameHint(new List<Proposal>(), @"Zusatz.", null).Contains(@"gesendet"), @"Hinweis ohne Sendung unverändert");
         }
 
         // ---------- Bereich ai: Anfrage an Claude (ohne echten Abruf) ----------
@@ -602,10 +583,10 @@ namespace ToxArchiv
             Find(l8, @"Bericht").On = false;
             Abbr.Save(l8);
             bool pers8;
-            string err8 = AbbrAddForm.Add(@"bericht", @"Bt", out pers8);
+            string err8 = AbbrEdit.Add(@"bericht", @"Bt", out pers8);
             AbbrEntry b8 = Find(Abbr.Load(), @"Bericht");
             Check(err8 == null && b8 != null && b8.On && b8.Short == @"Bt" && Abbr.Load().Count == 53, @"Anlegen: ausgeschalteter Eintrag wird eingeschaltet und übernimmt die Kurzform");
-            Check(AbbrAddForm.Add(@"Bericht", @"Bx", out pers8) != null, @"Anlegen: eingeschalteter Eintrag meldet weiterhin „steht schon in der Liste“");
+            Check(AbbrEdit.Add(@"Bericht", @"Bx", out pers8) != null, @"Anlegen: eingeschalteter Eintrag meldet weiterhin „steht schon in der Liste“");
         }
     }
 }
