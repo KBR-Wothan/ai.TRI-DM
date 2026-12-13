@@ -58,8 +58,51 @@ namespace Aitri.Tests
 
         public ConcurrentQueue<(string? Command, string Dir)> TerminalRuns { get; } = new();
 
-        /// <summary>Pfade, die in den Papierkorb sollten (sie bleiben liegen).</summary>
+        /// <summary>Pfade, die in den Papierkorb sollten (sie bleiben liegen, außer mit <see cref="BinDir"/>).</summary>
         public ConcurrentQueue<string> Recycled { get; } = new();
+
+        /// <summary>
+        /// Gesetzt: ein Ersatz-Papierkorb in diesem Ordner – „in den Papierkorb“ verschiebt dorthin, Zurückholen bringt das Element an seinen
+        /// Originalpfad zurück (nie überschreibend). Ohne: Recycle lässt alles liegen, Zurückholen gibt es nicht.
+        /// </summary>
+        public string? BinDir { get; set; }
+
+        readonly List<(string Original, string Stored)> _bin = new();
+        int _binNext;
+
+        internal void BinRecycle(string path)
+        {
+            lock (_bin)
+            {
+                Directory.CreateDirectory(BinDir!);
+                string stored = Path.Combine(BinDir!, (_binNext++).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (File.Exists(path)) File.Move(path, stored);
+                else if (Directory.Exists(path)) Directory.Move(path, stored);
+                else return;
+                _bin.Add((path, stored));
+            }
+        }
+
+        internal RecycleFailure? BinRestore(string original)
+        {
+            lock (_bin)
+            {
+                int i = _bin.FindIndex(x => string.Equals(x.Original, original, StringComparison.OrdinalIgnoreCase));
+                if (i < 0) return new RecycleFailure(original, FsError.NotFound, "nicht im Papierkorb");
+                if (File.Exists(original) || Directory.Exists(original)) return new RecycleFailure(original, FsError.AlreadyExists, "belegt");
+                Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+                string stored = _bin[i].Stored;
+                if (File.Exists(stored)) File.Move(stored, original);
+                else Directory.Move(stored, original);
+                _bin.RemoveAt(i);
+                return null;
+            }
+        }
+
+        internal bool BinHas(string original)
+        {
+            lock (_bin) return _bin.Exists(x => string.Equals(x.Original, original, StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>Gesetzt: Antwort von CanRecycle für jeden Pfad.</summary>
         public bool? CanRecycleResult { get; set; }
@@ -182,13 +225,17 @@ namespace Aitri.Tests
 
             public IReadOnlyList<RecycleFailure> Recycle(IReadOnlyList<string> paths)
             {
-                foreach (string p in paths) owner.Recycled.Enqueue(p);
+                foreach (string p in paths)
+                {
+                    owner.Recycled.Enqueue(p);
+                    if (owner.BinDir != null) owner.BinRecycle(p);
+                }
                 return Array.Empty<RecycleFailure>();
             }
 
             public RecycleFailure? RestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc)
-                => throw new NotSupportedException("hier landet nichts im echten Papierkorb");
-            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => false;
+                => owner.BinDir != null ? owner.BinRestore(originalPath) : throw new NotSupportedException("hier landet nichts im echten Papierkorb");
+            public bool CanRestoreFromRecycleBin(string originalPath, DateTime recycledAfterUtc) => owner.BinDir != null && owner.BinHas(originalPath);
 
             public void OpenWithDefault(string path) => throw new NotSupportedException("Tests öffnen keine Programme");
             public bool EditWithDefault(string path)

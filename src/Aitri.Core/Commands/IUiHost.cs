@@ -137,6 +137,14 @@ namespace Aitri
         Task ShowCompareAsync(string left, string right, CompareOptions o);
 
         /// <summary>
+        /// Vorschau des Angleichens (Konzept 5.6, Strg+Eingabe in der Vergleichsansicht): Zähler (<paramref name="s"/>), die Liste der Aktionen
+        /// (Überschreiben und Löschen hervorgehoben), bei Zielen ohne Papierkorb der Hinweis „{0} Aktionen lassen sich nicht rückgängig machen“
+        /// mit Pflicht-Kästchen „Ich habe verstanden“. Standardknopf „Abbrechen“, wenn gelöscht, überschrieben oder nicht rückgängig gemacht werden
+        /// kann. True = ausführen (bei <see cref="SyncSummary.AnyNotUndoable"/> nur mit dem Kästchen).
+        /// </summary>
+        Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items);
+
+        /// <summary>
         /// Rückfrage vor dem Senden an die KI (Grundregeln 3 und 5): zeigt <paramref name="description"/> (<see cref="KiService.DescribeSend(KiFeature, KiData)"/>:
         /// welche Datenarten an welchen Anbieter gehen) – immer, auch wenn nur das Monatslimit der Grund ist – und bei erreichtem Limit
         /// (<paramref name="limitReached"/> nicht null) zusätzlich „Limit erreicht: x USD von y USD – trotzdem senden?“. Das Kästchen „Für diese

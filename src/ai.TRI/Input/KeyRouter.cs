@@ -105,6 +105,12 @@ namespace Aitri
         /// </summary>
         public void Execute(string id) => Run(id, _runner.NewContext(), reportReason: true);
 
+        /// <summary>
+        /// Führt einen Befehl aus, den die offene Vergleichsansicht selbst auslöst (nur Strg+Z / Cmd+Z → <c>undo.last</c> nach dem Angleichen):
+        /// anders als <see cref="Execute(string)"/> auch, solange die Ansicht offen ist. Fertig, wenn der Befehl fertig ist.
+        /// </summary>
+        public Task ExecuteFromView(string id) => RunAsync(id, _runner.NewContext(), reportReason: true);
+
         /// <summary>Wie <see cref="Execute(string)"/> mit einem eigenen Kontext (Rechtsklickmenü: <see cref="CommandContext.CurrentOnly"/>).</summary>
         public void Execute(string id, CommandContext c) => Run(id, c, reportReason: true);
 
