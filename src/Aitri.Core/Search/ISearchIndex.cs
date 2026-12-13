@@ -111,6 +111,38 @@ namespace Aitri
 
         IndexedFile? Get(long id);
 
+        /// <summary>
+        /// Wie <see cref="Roots"/>, aber nur für die Suche: Zustand (vollständig, erreichbar) und Ausschlüsse; die Zähler
+        /// (<see cref="IndexRoot.Files"/> …) dürfen fehlen (0) – sie zu zählen kostet bei 100.000 Dateien Hunderte Millisekunden je Suche.
+        /// </summary>
+        IReadOnlyList<IndexRoot> RootStates() => Roots();
+
+        /// <summary>Wie <see cref="RootOf"/>, aber ohne Zähler (siehe <see cref="RootStates"/>).</summary>
+        IndexRoot? RootStateOf(string path) => RootOf(path);
+
+        /// <summary>
+        /// Die Dateien mit diesen Ids (Kandidaten einer Inhaltssuche, ein Block), nach Ordner und Name sortiert; fehlende Ids (inzwischen
+        /// entfernt) fehlen. Je Block eine Abfrage statt aller Dateien des Suchorts aufzuzählen.
+        /// </summary>
+        IReadOnlyList<IndexedFile> FilesByIds(IReadOnlyList<long> ids, CancellationToken ct)
+        {
+            var list = new List<IndexedFile>(ids.Count);
+            foreach (long id in ids)
+                if (Get(id) is { } f) list.Add(f);
+            return list;
+        }
+
+        /// <summary>
+        /// Die Dateien in <paramref name="dir"/> und darunter, für die es keinen Text im Index gibt, den die Suche läse (alle außer
+        /// <see cref="TextState.Indexed"/> und <see cref="TextState.None"/>) – daraus entstehen die Lücken einer Inhaltssuche.
+        /// </summary>
+        IEnumerable<IndexedFile> FilesWithoutText(string dir, CancellationToken ct)
+        {
+            foreach (IndexedFile f in FilesUnder(dir, ct))
+                if (f.State is not (TextState.Indexed or TextState.None) || (f.State == TextState.None && ContentTypes.IsUnsupportedDocument(f.Entry.Name)))
+                    yield return f;
+        }
+
         /// <summary>Text der Datei je Seite; null, wenn sie nicht im Index ist oder (noch) keinen Text hat.</summary>
         IReadOnlyList<string>? PageTexts(string path);
 

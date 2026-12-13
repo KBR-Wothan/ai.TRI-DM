@@ -214,9 +214,13 @@ namespace Aitri.Core.Tests
             public ManualResetEventSlim Hold { get; } = new(false);
             public int BatchCalls, SingleCalls;
 
+            /// <summary>Wie oft die ganze AufzÃ¤hlung <see cref="FilesUnder"/> benutzt wurde (eine Inhaltssuche braucht sie nie, ein Namensuche immer).</summary>
+            public int FilesUnderCalls, ByIdsCalls;
+
             public IEnumerable<IndexedFile> FilesUnder(string dir, CancellationToken ct)
             {
                 Check();
+                Interlocked.Increment(ref FilesUnderCalls);
                 List<IndexedFile> list = _files.Where(f => FsPath.IsSameOrInside(dir, f.File.Path, StringComparer.OrdinalIgnoreCase)).Select(f => f.File)
                     .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
                 return Lazy(list, ct);
@@ -264,6 +268,21 @@ namespace Aitri.Core.Tests
             }
 
             public IndexedFile? Get(long id) { Check(); return _files.FirstOrDefault(f => f.File.Id == id).File; }
+
+            public IReadOnlyList<IndexedFile> FilesByIds(IReadOnlyList<long> ids, CancellationToken ct)
+            {
+                Check();
+                if (Interlocked.Increment(ref ByIdsCalls) == HoldAt) Hold.Wait(ct);   // wie eine lange AufzÃ¤hlung: ab dem n-ten Block warten
+                return _files.Where(f => ids.Contains(f.File.Id)).Select(f => f.File).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+
+            public IEnumerable<IndexedFile> FilesWithoutText(string dir, CancellationToken ct)
+            {
+                Check();
+                return _files.Select(f => f.File).Where(f => FsPath.IsSameOrInside(dir, f.Path, StringComparer.OrdinalIgnoreCase)
+                        && (f.State is not (TextState.Indexed or TextState.None) || (f.State == TextState.None && ContentTypes.IsUnsupportedDocument(f.Entry.Name))))
+                    .OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
+            }
 
             public IReadOnlyList<string>? PageTexts(string path)
             {
@@ -1007,6 +1026,32 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// Leistung (Konzept 5.8, Task 15): eine Inhaltssuche zÃ¤hlt nicht die Dateien der Suchorte (Roots/RootOf mit ZÃ¤hlern) und zÃ¤hlt nicht
+        /// alle Dateien des Ortes auf (FilesUnder) â€“ sie geht von den Kandidaten aus (FTS5) und holt nur diese blockweise. Das gilt auch
+        /// fÃ¼r ein kurzes Wort (alle Dateien mit Text als Kandidaten). Nur eine Namenssuche braucht die AufzÃ¤hlung.
+        /// </summary>
+        [Fact]
+        public async Task Engine_Index_ContentSearch_UsesCandidatesNotFullListing()
+        {
+            for (int i = 0; i < 40; i++) File(P("Viele"), F("Dok" + i.ToString("D3") + ".pdf"), Text(true, "Musterstadt Nummer " + i + " zu"));
+            File(P("Viele"), F("Fremd.pdf"), Text(true, "Anderes"));
+            SyncFs();
+            MemIndex ix = Index();
+
+            (Hits hits, _) = await Run(Engine(ix), Q("Musterstadt"));
+            Assert.Equal(40, hits.All.Count(h => h.Path.Contains("Dok", StringComparison.Ordinal)));
+            Assert.Equal(0, ix.FilesUnderCalls);
+            Assert.True(ix.ByIdsCalls > 0);
+
+            (hits, _) = await Run(Engine(ix), Q("zu"));                       // nur ein kurzes Wort: alle Dateien mit Text, trotzdem blockweise
+            Assert.Equal(1, ix.AllTextCalls);
+            Assert.Equal(0, ix.FilesUnderCalls);
+            Assert.Equal(40, hits.All.Count(h => h.Path.Contains("Dok", StringComparison.Ordinal)));
+
+            (hits, _) = await Run(Engine(ix), Q("", "Dok00*"));              // nur der Name: die AufzÃ¤hlung ist nÃ¶tig
+            Assert.True(ix.FilesUnderCalls > 0);
+        }
+        /// <summary>
         /// M1: die ersten Treffer aus dem Index kommen, bevor die Aufzählung des Ortes fertig ist; der Text der Kandidaten wird blockweise gelesen,
         /// nicht Datei für Datei.
         /// </summary>
@@ -1016,7 +1061,7 @@ namespace Aitri.Core.Tests
             for (int i = 0; i < 600; i++) File(P("Viele"), F("Dok" + i.ToString("D3") + ".pdf"), Text(true, "Musterstadt Nummer " + i));
             SyncFs();
             MemIndex ix = Index();
-            ix.HoldAt = 300;
+            ix.HoldAt = 3;    // der dritte Block der Kandidaten wartet
             try
             {
                 var hits = new Hits();

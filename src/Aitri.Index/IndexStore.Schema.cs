@@ -54,6 +54,7 @@ CREATE INDEX files_size ON files(size);
 CREATE INDEX files_mtime ON files(mtime_ticks);
 CREATE INDEX files_sha ON files(sha) WHERE sha IS NOT NULL;
 CREATE INDEX files_pending ON files(id) WHERE state = 'Pending';
+CREATE INDEX files_gaps ON files(dir, name) WHERE state NOT IN ('Indexed', 'None');
 CREATE TABLE pages(
     id INTEGER PRIMARY KEY,
     file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
@@ -72,6 +73,12 @@ CREATE TRIGGER pages_au AFTER UPDATE ON pages BEGIN
     INSERT INTO pages_fts(rowid, text) VALUES (new.id, new.text);
 END;
 PRAGMA user_version = 1;";
+
+    /// <summary>
+    /// Index für die Lücken einer Inhaltssuche (Dateien ohne lesbaren Text, wenige): bei 100.000 Dateien liest die Suche so nur diese. Für einen
+    /// Index aus früherer Zeit legt ihn der Schreiber beim Öffnen nach (IF NOT EXISTS); ein Leser nutzt ihn, wenn er da ist.
+    /// </summary>
+    const string GapIndexSql = @"CREATE INDEX IF NOT EXISTS files_gaps ON files(dir, name) WHERE state NOT IN ('Indexed', 'None')";
 
     /// <summary>Alle Tabellen weg (die Trigger gehen mit), für <see cref="Clear"/>.</summary>
     const string DropSql = @"DROP TABLE IF EXISTS pages_fts; DROP TABLE IF EXISTS pages; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS roots;";
@@ -148,6 +155,7 @@ PRAGMA user_version = 1;";
                 Health health = Inspect(w, fullCheck: false);
                 if (health == Health.Empty) CreateSchema(w, salvaged);
                 else if (moved != null || health != Health.Ok) throw new IOException(L.F("Der Suchindex in {0} ließ sich nicht neu anlegen.", place.Dir));
+                else Exec(w, GapIndexSql);
             }
             catch { w.Dispose(); throw; }
             return w;
