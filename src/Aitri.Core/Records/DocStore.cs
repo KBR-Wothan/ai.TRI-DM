@@ -30,7 +30,7 @@ namespace Aitri
     public sealed partial class DocStore
     {
         public const string FileName = @"Belegdaten.db";
-        public const int SchemaVersion = 3;
+        public const int SchemaVersion = 4;
         public const int BusyTimeoutSeconds = 10;
 
         const string Schema = @"
@@ -119,6 +119,27 @@ CREATE TABLE IF NOT EXISTS fixkosten (
   notiz TEXT NOT NULL DEFAULT '',
   geaendert_utc TEXT NOT NULL,
   UNIQUE (wer, wofuer, objekt)
+);
+CREATE TABLE IF NOT EXISTS bestand (
+  sha TEXT PRIMARY KEY,
+  pfad TEXT NOT NULL,
+  weitere TEXT NOT NULL DEFAULT '',
+  groesse INTEGER NOT NULL DEFAULT 0,
+  zeichen INTEGER NOT NULL DEFAULT 0,
+  seiten INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  meldung TEXT NOT NULL DEFAULT '',
+  absender TEXT,
+  daten TEXT NOT NULL DEFAULT '',
+  sicher INTEGER NOT NULL DEFAULT 0,
+  kosten TEXT,
+  geaendert_utc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_bestand_status ON bestand(status, pfad);
+CREATE TABLE IF NOT EXISTS beleg_ort (
+  sha TEXT NOT NULL,
+  pfad TEXT NOT NULL,
+  UNIQUE (sha, pfad)
 );";
 
         readonly string _path;
@@ -148,7 +169,13 @@ CREATE TABLE IF NOT EXISTS fixkosten (
         /// In derselben Transaktion leitet es die Aufgaben und Fristen ab (<see cref="TaskRules"/>, Stufe B) und schließt offene
         /// Zahlungsaufgaben, die ein Folgebeleg als bezahlt ausweist. Legt Datei und Tabellen bei Bedarf an.
         /// </summary>
-        public void Save(string sha, string path, DocData data, string? sender, string job)
+        public void Save(string sha, string path, DocData data, string? sender, string job) => Save(sha, path, data, sender, job, @"ki");
+
+        /// <summary>
+        /// Wie <see cref="Save(string, string, DocData, string?, string)"/> mit eigener Herkunft (<paramref name="source"/>: „ki“ aus dem
+        /// Belegeingang, „bestand“ aus der Bestandsauswertung, Stufe D).
+        /// </summary>
+        public void Save(string sha, string path, DocData data, string? sender, string job, string source)
         {
             ArgumentException.ThrowIfNullOrEmpty(sha);
             ArgumentException.ThrowIfNullOrEmpty(path);
@@ -163,10 +190,10 @@ CREATE TABLE IF NOT EXISTS fixkosten (
                     cmd.Transaction = tx;
                     cmd.CommandText = @"
 INSERT INTO beleg (sha, pfad, mandant, typ, absender, belegdatum, adressat, adressat_art, job, quelle, zu_pruefen, befunde, erfasst_utc, geaendert_utc)
-VALUES ($sha, $pfad, $mandant, $typ, $absender, $datum, $adressat, $art, $job, 'ki', $pruefen, $befunde, $jetzt, $jetzt)
+VALUES ($sha, $pfad, $mandant, $typ, $absender, $datum, $adressat, $art, $job, $quelle, $pruefen, $befunde, $jetzt, $jetzt)
 ON CONFLICT(sha) DO UPDATE SET pfad = excluded.pfad, mandant = excluded.mandant, typ = excluded.typ, absender = excluded.absender,
   belegdatum = excluded.belegdatum, adressat = excluded.adressat, adressat_art = excluded.adressat_art, job = excluded.job,
-  zu_pruefen = excluded.zu_pruefen, befunde = excluded.befunde, geaendert_utc = excluded.geaendert_utc
+  quelle = excluded.quelle, zu_pruefen = excluded.zu_pruefen, befunde = excluded.befunde, geaendert_utc = excluded.geaendert_utc
 RETURNING id;";
                     cmd.Parameters.AddWithValue(@"$sha", sha.ToLowerInvariant());
                     cmd.Parameters.AddWithValue(@"$pfad", path);
@@ -177,6 +204,7 @@ RETURNING id;";
                     cmd.Parameters.AddWithValue(@"$adressat", data.Addressee ?? "");
                     cmd.Parameters.AddWithValue(@"$art", data.AddresseeKind ?? @"unbekannt");
                     cmd.Parameters.AddWithValue(@"$job", job ?? "");
+                    cmd.Parameters.AddWithValue(@"$quelle", string.IsNullOrWhiteSpace(source) ? @"ki" : source);
                     cmd.Parameters.AddWithValue(@"$pruefen", data.NeedsReview ? 1 : 0);
                     cmd.Parameters.AddWithValue(@"$befunde", string.Join("\n", data.Findings ?? []));
                     cmd.Parameters.AddWithValue(@"$jetzt", now);
@@ -299,7 +327,7 @@ RETURNING id;";
 PRAGMA user_version = " + SchemaVersion.ToString(CultureInfo.InvariantCulture) + ";";
                         cmd.ExecuteNonQuery();
                     }
-                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben ableiten; Fassung 3 (Stammdaten) braucht nur Tabellen
+                    if (version == 1) Backfill(c, tx);   // Stufe B: Aufgaben ableiten; Fassung 3 (Stammdaten) und 4 (Bestand) brauchen nur Tabellen
                     tx.Commit();
                 }
                 return work(c);

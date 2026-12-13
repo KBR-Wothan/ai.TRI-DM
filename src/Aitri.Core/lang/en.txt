@@ -1772,3 +1772,81 @@
 2164	Renovation/projects
 2165	Only .xlsx and .csv can be imported – please save older .xls files as .xlsx in Excel.
 2166	The workbook has no readable worksheet.
+2167	none
+2168	_Scan archive
+2169	Give _consent …
+2170	_Start analysis
+2171	_Stop
+2172	_Take over
+2173	Take over all _safe
+2174	View (F_3)
+2175	Duplicates as _CSV …
+2176	Analyse existing documents
+2177	Review list (proposals)
+2178	Safe proposals only
+2179	Without text
+2180	Errors
+2181	Taken over
+2182	Rejected
+2183	Duplicates
+2184	Job
+2185	Show
+2186	Documents per run
+2187	Budget per run in USD
+2188	Documents of the archive
+2189	_Job
+2190	Documents per _run
+2191	B_udget (USD)
+2192	Sho_w
+2193	Nothing is stored without review: only “Take over” writes to the document data. Files are never changed. F3: view · F5: reload · Esc: close
+2194	There is no document inbox job yet – the archive root and the AI route come from a job.
+2195	The analysis of existing documents is not available here (no writable settings location).
+2196	The analysis is missing the AI or the document reader.
+2197	Nothing scanned yet – use “Scan archive” first.
+2198	Consent for sending the archive texts is in place.
+2199	Consent for sending the archive texts is missing (separate from the document inbox).
+2200	yes
+2201	check
+2202	Take over all _safe ({0})
+2203	{0} documents in the archive · {1} open · {2} in the review list ({3} safe) · {4} taken over · {5} without text · {6} errors · {7} duplicate groups
+2204	Same content also at: {0}
+2205	Sender: {0}
+2206	Cost of the request: {0} USD
+2207	without text
+2208	already recorded
+2209	proposal
+2210	taken over
+2211	rejected
+2212	The job has no archive root.
+2213	Scan finished: {0} new, {1} already known, {2} already in the document data, {3} duplicate groups.
+2214	Scan stopped – nothing taken over.
+2215	For each document of the archive (not only of the inbox) the text of the first pages, the file name and the sender list are sent – no folder paths. Page images only if the job has “Send page images”. This consent applies only to the analysis of existing documents of this job.
+2216	Consent saved.
+2217	The budget is not a positive number.
+2218	Run finished: {0} proposals, {1} errors, {2} without text, cost approx. {3} USD, still open: {4}.
+2219	Ended: {0}
+2220	Budget
+2221	Cost approx. {0} USD
+2222	Taken over: {0}
+2223	The proposal is no longer there.
+2224	{0} safe proposals taken over.
+2225	existing archive old documents analyse ai afterwards duplicates review list meter readings cost
+2226	bestand.open
+2227	Archive root not found: {0}
+2228	Checksums
+2229	Reading text
+2230	approx. {0} USD
+2231	Cost unknown (model without price)
+2232	{0} documents to send, approx. {1} input tokens and {2} output with {3}: {4}.
+2233	(no model)
+2234	{0} without text are skipped.
+2235	Monthly limit {0} USD, spent {1} USD – approx. {2} documents fit.
+2236	No monthly limit, spent {0} USD.
+2237	Budget of the run ({0} USD) reached
+2238	Analysing
+2239	File not found – scan again.
+2240	No text layer (scan) – nothing sent.
+2241	Duplicates in the archive
+2242	Checksum
+2243	Count
+2244	Paths
