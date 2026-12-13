@@ -1546,3 +1546,5 @@
 1941	The destination folder is too long (at most {0} characters).
 1942	The destination folder must be inside the folder.
 1943	At most {0} levels below the folder.
+1944	Tidy up folder ({0})
+1945	Changed since the proposal
