@@ -8,6 +8,9 @@ namespace Aitri
         /// <summary>Der Schalter, der nach dem Start den Belegeingang öffnet: <c>--inbox</c>, wahlweise gefolgt vom Namen des Jobs.</summary>
         public const string InboxOption = @"--inbox";
 
+        /// <summary>Der Schalter, der nach dem Start das Aufgabenfenster öffnet (Menü und Meldung des Infobereichs).</summary>
+        public const string TasksOption = @"--tasks";
+
         /// <summary>
         /// Ohne Angaben: das Programm. <c>--selftest …</c>: Selbsttest (siehe <see cref="SelfTest"/>) – <c>perf</c> ohne Fenster,
         /// <c>start</c> mit dem normalen Fenster. Ungültige Angaben dazu beenden mit Exit <see cref="SelfTest.ErrorExit"/> und einer
@@ -15,7 +18,8 @@ namespace Aitri
         /// Avalonia startet (<see cref="CommandLineJob"/>); Rückgabewert nach dem Ergebnis des Laufs. <c>--tray [--autostart]</c>: der
         /// Infobereich-Prozess ohne Hauptfenster (<see cref="TrayMode"/>; läuft für den Einstellungsort schon einer, sofort Exit 0).
         /// <c>--inbox ["&lt;Job&gt;"]</c>: das Programm, danach den Belegeingang öffnen (<see cref="IUiHost.OpenInboxAsync"/>) – so öffnet der
-        /// Klick auf eine Meldung des Infobereichs ai.TRI.
+        /// Klick auf eine Meldung des Infobereichs ai.TRI. <c>--tasks</c>: das Programm, danach das Aufgabenfenster
+        /// (<see cref="IUiHost.OpenTasksAsync"/>).
         /// </summary>
         [STAThread]
         public static int Main(string[] args)
@@ -39,14 +43,15 @@ namespace Aitri
             InboxStart? inbox = args.Length > 0 && args[0] == InboxOption
                 ? new InboxStart(args.Length > 1 && !string.IsNullOrWhiteSpace(args[1]) ? args[1] : null)
                 : null;
-            return BuildAvaloniaApp(selfTest, inbox).StartWithClassicDesktopLifetime(args);
+            bool tasks = args.Length > 0 && args[0] == TasksOption;
+            return BuildAvaloniaApp(selfTest, inbox, tasks).StartWithClassicDesktopLifetime(args);
         }
 
         /// <summary>Für den XAML-Designer.</summary>
-        public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(null, null);
+        public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(null, null, false);
 
-        static AppBuilder BuildAvaloniaApp(SelfTestRequest? selfTest, InboxStart? inbox) =>
-            AppBuilder.Configure(() => new App { SelfTest = selfTest, Inbox = inbox }).UsePlatformDetect();
+        static AppBuilder BuildAvaloniaApp(SelfTestRequest? selfTest, InboxStart? inbox, bool tasks) =>
+            AppBuilder.Configure(() => new App { SelfTest = selfTest, Inbox = inbox, OpenTasks = tasks }).UsePlatformDetect();
 
         /// <summary>Avalonia für den Infobereich-Prozess: ohne Hauptfenster, nur Symbol und Meldungen (<see cref="App.Tray"/>).</summary>
         internal static AppBuilder BuildTrayApp(TrayStart start) => AppBuilder.Configure(() => new App { Tray = start }).UsePlatformDetect();

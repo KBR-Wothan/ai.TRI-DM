@@ -217,6 +217,30 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenOverviewsAsync()
+        {
+            Calls.Add(nameof(OpenOverviewsAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task OpenBestandAsync()
+        {
+            Calls.Add(nameof(OpenBestandAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task OpenPaymentsAsync()
+        {
+            Calls.Add(nameof(OpenPaymentsAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task OpenTasksAsync()
+        {
+            Calls.Add(nameof(OpenTasksAsync));
+            return Task.CompletedTask;
+        }
+
         /// <summary>Gezeigte Jobwahlen (die angebotenen Namen).</summary>
         public List<IReadOnlyList<string>> JobPicks { get; } = new();
         /// <summary>Antwort der Jobwahl; Standard: abgebrochen.</summary>

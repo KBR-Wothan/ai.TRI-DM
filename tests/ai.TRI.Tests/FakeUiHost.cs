@@ -47,6 +47,10 @@ namespace Aitri.Tests
         { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }
         public Task<InboxJob?> EditJobAsync(InboxJob? job) => None<InboxJob>(nameof(EditJobAsync));
         public Task OpenInboxAsync(string? jobName) => Done(nameof(OpenInboxAsync));
+        public Task OpenTasksAsync() => Done(nameof(OpenTasksAsync));
+        public Task OpenOverviewsAsync() => Done(nameof(OpenOverviewsAsync));
+        public Task OpenBestandAsync() => Done(nameof(OpenBestandAsync));
+        public Task OpenPaymentsAsync() => Done(nameof(OpenPaymentsAsync));
         public Task<string?> PickJobAsync(IReadOnlyList<string> jobNames) => None<string>(nameof(PickJobAsync));
         public Task<bool> AuthorizeSendAsync(InboxJob job) { Calls.Add(nameof(AuthorizeSendAsync)); return Task.FromResult(false); }
         public Task<T> RunCancelableAsync<T>(string busyText, Func<System.Threading.CancellationToken, Task<T>> work)

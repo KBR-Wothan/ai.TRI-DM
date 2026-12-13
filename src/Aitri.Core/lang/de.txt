@@ -1855,387 +1855,859 @@
 1902	Den Namen „{0}“ belegt die Job-Datei {1}, die sich nicht laden lässt – bitte sie reparieren oder entfernen oder einen anderen Namen wählen.
 1903	Die Kennung („Id“) fehlt oder ist ungültig.
 1904	Im Arbeitsordner liegt eine Verknüpfung statt einer Datei – nicht gelesen: {0}
-1905	Das Lesen braucht zu viel Speicher (über {0}).
-1906	Das Lesen dauert zu lange (über {0} s).
-1907	Das Dokument ist kennwortgeschützt.
-1908	Fundstelle
-1909	Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen.
-1910	Abgebrochen – Liste unvollständig
-1911	Das andere Panel zeigt eine Liste – dort zuerst einen Ordner öffnen.
-1912	Gehe zu Ordner des Eintrags
-1913	In der flachen Ansicht gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.
-1914	Im Suchergebnis gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.
-1915	In einer Liste gibt es kein Vor – Zurück führt in ihren Ordner.
-1916	ordner öffnen fundort speicherort enthaltender
-1917	Hier steht jeder Eintrag schon in seinem Ordner – „Gehe zu Ordner des Eintrags“ gibt es im Suchergebnis und in der flachen Ansicht.
-1918	Die Liste ist unvollständig – nicht alle Einträge wurden eingelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?
-1919	Die Liste ist leer.
-1920	_Ordner
-1921	_Fundstelle
-1922	Seite {0}: 
-1923	In der flachen Ansicht gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.
-1924	Im Suchergebnis gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.
-1925	Nach Erstellungsdatum sortieren
-1926	erstellt angelegt
-1927	Nach Ordner sortieren
-1928	ordner pfad fundort speicherort
-1929	Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht.
-1930	Flache Ansicht
-1931	flach alle dateien unterordner rekursiv
-1932	Die flache Ansicht gilt für Ordner.
-1933	Flach: {0}
-1934	Nicht lesbar: {0} – Liste unvollständig
-1935	{0} Ordner nicht lesbar – Liste unvollständig
-1936	Zu jeder Quelle gehört genau ein Unterordner am Ziel.
-1937	Der Unterordner „{0}“ ist als Ziel nicht zulässig (nur Ordnernamen unter dem Zielordner).
-1938	Der Unterordner „{0}“ ist ungültig: {1}
-1939	Ordnerstruktur _beibehalten
-1940	Jede Datei kommt mit ihrem Ordner relativ zum Ausgangsordner der Liste an; fehlende Ordner werden angelegt.
-1941	aus {0} und Unterordnern
-1942	aus {0} Ordnern
-1943	Die Liste stammt aus mehreren Orten – bitte einen vollständigen Zielordner angeben.
-1944	Quelle und Ziel sind derselbe Ordner: {0}
-1945	Quelle und Ziel sind derselbe Ordner: {0} und {1} weitere
-1946	1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen.
-1947	{0} Einträge lagen schon in ihrem Zielordner und wurden ausgelassen.
-1948	Der Suchindex lässt sich in {0} nicht anlegen: Das Laufwerk erlaubt den nötigen Schreibmodus (WAL) nicht (gemeldet: {1}).
-1949	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index.
-1950	Der Suchindex in {0} ließ sich nicht neu anlegen.
-1951	Der Suchindex war beschädigt und wird neu aufgebaut. Die alte Datei liegt unter {0}.
-1952	Der Index wird von einem anderen ai.TRI-Fenster gepflegt.
-1953	Der beschädigte Suchindex liegt jetzt unter {0}, ein neuer ließ sich aber nicht anlegen: {1}
-1954	Der beschädigte Suchindex {0} ließ sich nicht beiseitelegen, und diese Dateien ließen sich nicht zurückbenennen: {1}
-1955	Der beschädigte Suchindex {0} ließ sich nicht umbenennen: {1}
-1956	Klicken setzt den Aufbau des Index fort.
-1957	Klicken hält den Aufbau des Index an.
-1958	Index: {0}
-1959	Index: {0} von {1}
-1960	Index angehalten
-1961	Suche
-1962	Index jetzt aktualisieren
-1963	index suchindex aktualisieren neu einlesen
-1964	Index anhalten oder fortsetzen
-1965	index suchindex anhalten pause fortsetzen weiter
-1966	In diesem Fenster gibt es keinen Suchindex.
-1967	Der Suchindex wird gerade geöffnet.
-1968	Der Index wird aktualisiert.
-1969	Dokumenttext lässt sich gerade nicht lesen: {0}
-1970	Der Suchindex steht nicht zur Verfügung: {0}
-1971	Der Suchindex lässt sich in {0} nicht anlegen: {1}
-1972	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}
-1973	Der Suchort {0} steht nicht in den Einstellungen.
-1974	Keine Suchorte eingerichtet – zuerst einen Suchort anlegen
-1975	Der Index war während der Suche nicht mehr verfügbar – ohne Index weitergesucht, Ergebnis womöglich unvollständig
-1976	Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig
-1977	Der reguläre Ausdruck für den Namen braucht zu lange – Suche abgebrochen
-1978	kein Leseprozess
-1979	Dokumenttext lässt sich nicht lesen ({0}) – Dokumente ohne Index nicht durchsucht
-1980	Suche: {0}
-1981	Ort nicht erreichbar
-1982	Nicht durchsuchte Dateien
-1983	Alle Dateien wurden durchsucht.
-1984	Ergebnis unvollständig: {0}
-1985	Everything kannte anders – selbst durchsucht ({0})
-1986	Teilwort
-1987	Regulärer Ausdruck
-1988	beliebig
-1989	heute
-1990	letzte 7 Tage
-1991	letzte 30 Tage
-1992	dieses Jahr
-1993	alle
-1994	Dokumente (PDF/Word)
-1995	eigene Endungen
-1996	markierte Ordner ({0})
-1997	markierte Ordner (keine markiert)
-1998	aktueller Ordner mit Unterordnern
-1999	alle Suchorte
-2000	Größe nicht lesbar: {0}
-2001	Datum nicht lesbar: {0}
-2002	Bitte mindestens eine Endung angeben (z. B. txt; md).
-2003	Der Index für „{0}“ wird im Hintergrund aufgebaut.
-2004	Der Index ließ sich nicht anlegen: {0}
-2005	Die zuletzt benutzten Suchen konnten nicht gespeichert werden: {0}
-2006	— Seite {0} —
-2007	Dokumenttext wird gelesen …
-2008	Dokumenttext
-2009	1 Seite
-2010	{0} Seiten
-2011	suche finden inhalt volltext text dateien
-2012	In diesem Fenster gibt es keine Suche.
-2013	suche lücken nicht durchsucht gründe scan verschlüsselt fehlt unvollständig
-2014	Die Liste der nicht durchsuchten Dateien gibt es nur in einem Suchergebnis.
-2015	Scan ohne Textebene
-2016	verschlüsselt/geschützt
-2017	zu groß
-2018	Format nicht unterstützt
-2019	Index noch unvollständig
-2020	1 Datei nicht durchsucht
-2021	{0} Dateien nicht durchsucht
-2022	Everything kannte {0} anders – dort selbst durchsucht
-2023	1 Treffer
-2024	{0} Treffer
-2025	mit Index
-2026	ohne Index
-2027	sucht …
-2028	unvollständig
-2029	Namen über Everything – dessen Ausschlüsse gelten
-2030	Name: {0}
-2031	Text _erkennen
-2032	Tab: zur nächsten Überschrift · Leertaste: auf- und zuklappen · Esc: schließen
-2033	Enthält Te_xt:
-2034	Enthält Text
-2035	Wörter müssen alle vorkommen; „…“ für einen genauen Ausdruck, - davor schließt aus, oder zwischen zwei Begriffen: einer genügt
-2036	_als
-2037	Art des Namens
-2038	_Größe von:
-2039	Größe von
-2040	z. B. 500 KB oder 2 MB
-2041	_bis:
-2042	Größe bis
-2043	Geändert _von:
-2044	Geändert von
-2045	bi_s:
-2046	Geändert bis
-2047	_Zeitraum:
-2048	Zeitraum
-2049	_Typ:
-2050	Typ
-2051	_Endungen:
-2052	z. B. txt; md – nur mit Typ „eigene Endungen“
-2053	Attribute:
-2054	Sch_reibgeschützt
-2055	Verstec_kt
-2056	S_ystem
-2057	Arc_hiv
-2058	_Wo:
-2059	Wo
-2060	In_dex verwenden
-2061	Aus: alle Dateien frisch lesen (langsamer)
-2062	Für diesen Ordner einen _Index anlegen
-2063	Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; diese Suche läuft gleich ohne Index.
-2064	Für diesen Ordner gibt es keinen Index – gesucht wird ohne Index.
-2065	S_uchen
-2066	Eingabe: suchen · ↓ im Textfeld: zuletzt benutzte Suchen · Esc: abbrechen
-2067	Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)
-2068	1 / 2 / 3 / 4: Text / Hex / Bild / Dokumenttext · W: Umbruch · {0}: Suchen · {1}: weitersuchen · N / P: nächste / vorige Datei · + / − / 0: Zoom · Esc: schließen
-2069	Dieser Ordner ist im Suchort „{0}“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.
-2070	{0} Dateien liegen in keinem Suchort und bleiben aus.
-2072	Text erkennen (Scans im Suchergebnis)
-2073	suche text erkennen ocr texterkennung scan lücken index tesseract
-2074	Text erkennen gibt es nur in einem Suchergebnis.
-2075	Das Suchergebnis hat keine Scans ohne Textebene.
-2076	In diesem Fenster gibt es keine Texterkennung.
-2077	Die Scans liegen in keinem Suchort – zuerst einen Index anlegen.
-2078	Text erkennen: {0} Dateien eingereiht, {1} liegen in keinem Suchort und bleiben aus.
-2079	Text erkennen: {0} Dateien eingereiht.
-2080	Text erkennen ({0} Dateien)
-2081	Die Datei hat sich während der Texterkennung geändert – nicht gemerkt.
-2083	Die Werkzeuge der Texterkennung lassen sich nicht prüfen: {0}
-2084	Die Werkzeuge der Texterkennung werden noch geprüft.
-2085	Duplikat von {0}
-2086	Links nicht lesbar: {0}
-2087	Rechts nicht lesbar: {0}
-2088	Links nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig
-2089	Rechts nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig
-2090	Verknüpfung (Link oder Junction) – Inhalt nicht verglichen
-2091	Inhalt nicht gelesen
-2092	Mehrere Einträge, die sich nur in der Schreibweise unterscheiden – nicht verglichen
-2093	Erneut erkennen (Scans ohne erkannten Text)
-2094	suche text erneut nochmal erkennen ocr texterkennung scan leer ohne ergebnis wiederholen
-2095	Das Suchergebnis hat keine Scans, bei denen kein Text erkannt wurde.
-2096	Scan, Text erkannt – keiner gefunden
-2098	Er_neut erkennen
-2099	Links: keine Antwort beim Lesen seit {0} s
-2100	Rechts: keine Antwort beim Lesen seit {0} s
-2101	Die rechte Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
-2102	Die linke Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
-2103	Zeittoleranz: {0} s (fest) – kleinere Zeitabstände gelten als gleich.
-2104	Ordner vergleichen
-2105	nur Unterschiede (ohne {0} gleich)
-2106	↑ ↓ Bild↑ Bild↓ Pos1 Ende: wählen · → ← Eingabe: Ordner auf/zu · Tab: Seite wechseln · {0}: ansehen · {1}: kopieren · {2}: als CSV speichern · {3} … {4}: Filter · Esc: abbrechen bzw. schließen
-2107	Auf dieser Seite gibt es den Eintrag nicht.
-2108	Vergleich kopiert: {0} Zeilen
-2109	Vergleich als CSV speichern
-2110	„{0}“ gibt es schon. Ersetzen?
-2111	Vergleich gespeichert: {0}
-2112	Speichern gescheitert: {0}
-2113	Vergleich
-2114	vergleich unterschiede abgleich synchron differenz
-2115	Vergleichen geht nur mit zwei Ordnern.
-2116	gleich
-2117	links neuer
-2118	rechts neuer
-2119	verschieden
-2120	nur links
-2121	nur rechts
-2122	verschoben/umbenannt
-2123	Ordner umbenannt/verschoben
-2124	Typ verschieden
-2125	Bitte einen Dateinamen angeben.
-2126	Bitte den vollständigen Pfad angeben.
-2127	Der Name enthält unzulässige Zeichen.
-2128	Links
-2129	Rechts
-2130	Größe links
-2131	Geändert links
-2132	Größe rechts
-2133	Geändert rechts
-2134	Hinweis
-2135	Vergleich {0} ↔ {1} ({2})
-2136	Unterordner
-2137	ohne Unterordner
-2138	Verschobene erkennen
-2139	Inhalt
-2140	1 Stunde Versatz ignoriert
-2141	ohne {0}
-2142	vergleicht … ({0} Einträge gelesen)
-2143	sucht Verschobene …
-2144	{0} gleich · {1} Unterschiede
-2145	{0} nicht lesbar
-2146	abgebrochen – Vergleich unvollständig
-2147	gescheitert: {0} – Vergleich unvollständig
-2148	Vergleich unvollständig – nicht Lesbares ist nicht verglichen
-2149	keine Unterschiede
-2150	_Unterordner einbeziehen
-2151	_Verschobene und umbenannte erkennen
-2152	Gleicher Inhalt (Prüfsumme) unter anderem Pfad gilt als verschoben, nicht als „fehlt“
-2153	_Inhalt vergleichen (langsamer)
-2154	Gleiche Größe und gleiches Datum werden zusätzlich über die Prüfsumme bestätigt
-2155	_1 Stunde Versatz ignorieren
-2156	Für FAT/exFAT-Datenträger nach dem Wechsel der Sommerzeit
-2157	_Ausschlüsse:
-2158	Ausschlüsse
-2159	Namensmuster, durch ; getrennt, z. B. Thumbs.db; ~$*
-2160	Ver_gleichen
-2161	nur Unterschiede
-2162	Kopieren → {0} · Kopieren ← {1} · Verschieben {2} · Löschen {3} · Überschreiben {4} · {5}
-2164	Leertaste: Aktion wechseln · {0}: Vorlage ({1}) · {2}: angleichen … · {3}: rückgängig
-2165	Rechts wie links
-2166	Beide ergänzen
-2167	Angleichen ist hier nicht verfügbar.
-2168	Das Angleichen läuft noch.
-2169	Angleichen geht erst nach einem vollständig gelaufenen Vergleich.
-2170	Für diese Zeile gibt es keine andere Aktion.
-2171	Vorlage „Rechts wie links“: rechts wird wie links – was nur rechts liegt, wird dort gelöscht (in den Papierkorb).
-2172	Vorlage „Beide ergänzen“: es wird nur kopiert, nichts gelöscht.
-2173	Nichts anzugleichen – alle sichtbaren Zeilen stehen auf „nichts tun“.
-2174	Angleichen abgebrochen – nichts verändert.
-2175	Angleichen abgebrochen: {0} übersprungen
-2176	Angleichen gescheitert: {0}
-2177	Angleichen fertig.
-2178	Angleichen fertig: {0} übersprungen (Grund in der Spalte „Hinweis“)
-2179	Angleichen ({0})
-2180	Seit dem Vergleich geändert
-2181	Ziel ist inzwischen belegt – nichts überschrieben
-2182	Zielordner fehlt (seit dem Vergleich gelöscht)
-2183	Zielordner ließ sich nicht anlegen
-2184	Ordner nicht leer – nicht gelöscht
-2185	Nicht in den Papierkorb gekommen
-2186	Kein Papierkorb – endgültiges Löschen nicht bestätigt
-2187	Ordner darüber übersprungen
-2188	Kein Papierkorb – endgültiges Überschreiben nicht bestätigt
-2189	Nicht kopiert
-2190	Übersprungen: {0}
-2191	→ überschreiben
-2192	→ kopieren
-2193	← überschreiben
-2194	← kopieren
-2195	✕ links löschen
-2196	✕ rechts löschen
-2197	⇄ rechts angleichen
-2198	⇄ links angleichen
-2199	Überschreiben rechts: {0}
-2200	Kopieren nach rechts: {0}
-2201	Überschreiben links: {0}
-2202	Kopieren nach links: {0}
-2203	Löschen links: {0}
-2204	Löschen rechts: {0}
-2205	Rechts umbenennen/verschieben: {0} → {1}
-2206	Links umbenennen/verschieben: {0} → {1}
-2207	endgültig (kein Papierkorb)
-2208	Angleichen – Vorschau
-2209	Aktionen
-2210	_Ich habe verstanden
-2211	_Angleichen
-2212	Aktion
-2213	Gilt jetzt – der Abgleich der Suchorte läuft im Hintergrund.
-2214	nur noch im Index – steht nicht in den Einstellungen
-2215	wird gerade bestimmt …
-2216	Größe: wird berechnet …
-2217	Größe: {0}
-2218	Größe: unbekannt
-2220	Zustand wird ermittelt …
-2221	noch nicht im Index
-2222	nicht erreichbar
-2223	vollständig
-2224	{0} von {1}
-2226	Bitte einen vollständigen Pfad angeben, mit Laufwerk bzw. Server.
-2227	„{0}“ ist schon ein Suchort.
-2228	„{0}“ ist jetzt Suchort – der Erstaufbau läuft im Hintergrund.
-2229	Suchort „{0}“ entfernen? Der Index dieses Suchorts wird gelöscht. Gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt; die Dateien selbst bleiben unberührt.
-2230	„{0}“ ist kein Suchort mehr; sein Index wird gelöscht.
-2231	Index von „{0}“ löschen? Gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt; danach wird er neu aufgebaut.
-2232	Index von „{0}“ löschen? Er steht nicht mehr in den Einstellungen; gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt.
-2233	Löschen
-2234	Der Index von „{0}“ wird gelöscht und neu aufgebaut.
-2235	Der Index von „{0}“ wird gelöscht.
-2236	Gesamten Index löschen? Er liegt in {0}. Gelöscht werden alle Einträge und alle erkannten Texte; die Dateien selbst bleiben unberührt.
-2237	Jetzt neu aufbauen? Nein: die Suchorte werden nur nach Ordnern und Namen neu eingelesen, das Lesen der Dokumenttexte bleibt angehalten, bis Sie es fortsetzen („Index anhalten oder fortsetzen“). Wer gar keinen Index will, entfernt die Suchorte.
-2238	Neu aufbauen
-2239	Nein
-2240	Der Index wird gelöscht und neu aufgebaut.
-2241	Der Index wird gelöscht; das Lesen der Dokumenttexte ist angehalten.
-2242	Ein Ausschluss muss ein Ordner innerhalb von „{0}“ sein.
-2243	„{0}“ ist schon ausgeschlossen.
-2244	Ausschlüsse von „{0}“ gelten jetzt – der Abgleich läuft im Hintergrund, Einträge im Ausschluss werden aus dem Index entfernt.
-2245	Ausschlüsse von „{0}“ gelten jetzt – der Abgleich läuft im Hintergrund.
-2246	Die zuletzt benutzten Suchen sind gelöscht.
-2247	Ordner wählen
-2248	Der Index ließ sich nicht anpassen: {0}
-2249	Der Index ist gelöscht und wird neu aufgebaut.
-2250	Der Index ist gelöscht; das Lesen der Dokumenttexte ist angehalten.
-2251	Der Index von „{0}“ ist gelöscht.
-2252	Der Index ließ sich nicht löschen: {0}
-2253	Ihre Belegarchive ({0}) sind noch nicht durchsuchbar. Als Suchorte hinzufügen?
-2254	Hinzufügen
-2255	Der Index für {0} wird im Hintergrund aufgebaut.
-2256	Suchorte verwalten
-2257	suchorte suche index orte ordner ausschlüsse verwalten hinzufügen entfernen löschen größe everything
-2258	Suchorte
-2259	Noch kein Suchort – ohne Suchort wird ohne Index gesucht.
-2261	Neuer Suchort (Pfad)
-2267	Neuer Ausschluss (Pfad)
-2273	Läuft Everything, beantwortet es reine Namenssuchen ohne Index sofort. Dabei gelten Everythings eigene Ausschlüsse – was Everything nicht erfasst, fehlt im Ergebnis. Aus: die Ordner werden selbst durchsucht (langsamer).
-2274	Ort des Index
-2275	Einstellungsordner liegt auf einem Netz- oder Wechsellaufwerk – der Index liegt deshalb im lokalen Programmdatenordner.
-2278	Ordner in „{0}“, die nicht durchsucht werden.
-2279	Such_orte
-2280	Ordner (Pfad) – leer: Ordner wählen
-2281	Suchort _hinzufügen …
-2282	Suchort _entfernen
-2283	Index dieses Suchorts _löschen
-2284	A_usschlüsse
-2285	Ordner im Suchort (Pfad) – leer: Ordner wählen
-2286	Ausschluss hin_zufügen …
-2287	Ausschluss en_tfernen
-2288	_Versteckte und Systemordner überspringen
-2289	Everything für die _Namenssuche verwenden
-2290	_Gesamten Index löschen
-2291	Zuletzt benutzte _Suchen löschen
-2292	Änderungen wirken sofort und werden gleich gespeichert. Entf: Eintrag der Liste entfernen · Esc: schließen
-2293	Suchorte und Inde_x verwalten …
-2294	Suchorte und ihre Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
-2295	{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).
-2296	Endgültig gelöscht: {0}.
-2297	Endgültig überschrieben: {0}.
-2298	Neu angelegt, bleibt auch nach „Rückgängig“: {0}.
-2300	{0} ausgeblendete Zeilen bleiben unverändert.
-2302	Für den Selbsttest search fehlt der Ordner: dir=<leerer Ordner>
-2305	Der Suchindex des Tests ließ sich nicht öffnen.
-2307	Der Vergleich fand {0} gleiche Dateien statt {1} und {2} Unterschiede.
-2308	Die Suche nach {0} fand {1} statt {2} Treffer.
-2309	Strg+Z nimmt danach {0} der {1} Aktionen zurück – was auf Seiten mit Papierkorb geschah, und das Umbenennen; das Angleichen lässt sich nicht als Ganzes zurücknehmen.
-2310	Strg+Z nimmt danach nichts davon zurück.
-2311	Alte Fassung liegt im Papierkorb, die neue wurde nicht abgelegt – Strg+Z holt die alte zurück
-2312	{0} ist nicht erreichbar – Treffer aus dem Index vom letzten Abgleich, Ergebnis womöglich unvollständig
+1905	Belegdaten prüfen
+1906	Belegdaten unbrauchbar: {0}
+1907	Feld „{0}“ passt nicht zum Belegtyp – nicht übernommen.
+1908	Feld „{0}“ doppelt – nur der erste Wert übernommen.
+1909	Feld „{0}“: Wert „{1}“ unbrauchbar – nicht übernommen.
+1910	Rechnung geht nicht auf: Netto {0} + USt {1} ≠ Brutto {2}.
+1911	Fälligkeit liegt vor dem Belegdatum.
+1912	Leistungszeitraum endet vor seinem Beginn.
+1913	Neue Ablesung liegt vor der alten.
+1914	Zählerstand neu ist kleiner als alt (Zählerwechsel?).
+1915	Verbrauch {0} passt nicht zur Differenz der Zählerstände ({1}).
+1916	Adressat ist eine Firma ({0}) – Mandant prüfen.
+1917	Mandant {0}
+1918	Belegdaten: {0}
+1919	Prüfen: {0}
+1920	Die Belegdaten ({0}) stammen aus einer neueren Fassung von ai.TRI und werden nicht geändert.
+1921	Belegdaten ({0}): {1}
+1922	Rechnung
+1923	Immobilienrechnung
+1924	Gebührenbescheid
+1925	Versorgerabrechnung
+1926	Vertrag, Police, Beitrag
+1927	Steuerbescheid
+1928	Fahrzeugbeleg
+1929	Darlehen, Kontoauszug
+1930	Gesundheitsrechnung
+1931	Bestellung, Mahnung, Reklamation
+1932	Sonstiges
+1933	Belegdatum
+1934	Leistung von
+1935	Leistung bis
+1936	Rechnungsnummer
+1937	Kundennummer
+1938	Vertragsnummer
+1939	Aktenzeichen
+1940	Kostenstelle
+1941	Kategorie
+1942	Netto
+1943	USt
+1944	Brutto
+1945	Währung
+1946	fällig am
+1947	Zahlungsart
+1948	Status bezahlt
+1949	Gebäude
+1950	Einheit
+1951	umlagefähig
+1952	Kostenart (BetrKV)
+1953	Lohnanteil
+1954	Gebührenart
+1955	Raten
+1956	Widerspruch bis
+1957	Zählernummer
+1958	Vertragskonto
+1959	Zählerstand alt
+1960	Ablesung alt
+1961	Zählerstand neu
+1962	Ablesung neu
+1963	Verbrauch
+1964	Arbeitspreis
+1965	Grundpreis
+1966	Nachzahlung (−: Guthaben)
+1967	neuer Abschlag
+1968	Laufzeit bis
+1969	Kündigungsfrist
+1970	nächster Kündigungstermin
+1971	Beitrag
+1972	Zahlweise
+1973	Beitragserhöhung
+1974	Notiz zur gewählten Aufgabe
+1975	Titel einer neuen Aufgabe
+1976	Fällig am (TT.MM.JJJJ)
+1977	_Erledigt
+1978	_Wartet
+1979	Wieder ö_ffnen
+1980	Beleg an_sehen (F3)
+1981	_Notiz hinzufügen
+1982	Neue _Aufgabe
+1983	_Fälligkeit setzen
+1984	_iCal exportieren …
+1985	Aufgaben und Fristen
+1986	Filter der Aufgaben
+1987	Mandant
+1988	Aufgabenliste
+1989	Fälligkeit
+1990	_Zeigen
+1991	_Mandant
+1992	Fristen leiten Regeln aus den Belegdaten ab – ohne Gewähr. Unsichere Fristen sind markiert; Fristen im Beleg prüfen. F3: Beleg ansehen · F5: neu lesen · Esc: schließen
+1993	Aufgaben gibt es hier nicht (kein Einstellungsort zum Schreiben).
+1994	Die Aufgaben ließen sich nicht lesen: {0}
+1995	Alle Mandanten
+1996	1 offene Aufgabe
+1997	{0} offene Aufgaben
+1998	Noch keine Aufgaben. Aufgaben entstehen beim Ablegen von Belegen mit Belegdaten (Zahlungen, Fristen, Kündigungen) oder hier von Hand.
+1999	Keine Aufgabe in dieser Ansicht.
+2000	Erst die Notiz eingeben.
+2001	Notiz gespeichert.
+2002	Erst den Titel der Aufgabe eingeben.
+2003	Das Datum ist nicht lesbar (TT.MM.JJJJ).
+2004	Aufgabe „{0}“ angelegt.
+2005	Fälligkeit von „{0}“ geändert.
+2006	Keine offene Aufgabe mit Datum zum Exportieren.
+2007	Kalender (iCal)
+2008	*.ics
+2009	text/calendar
+2010	Aufgaben als Kalender exportieren
+2011	ics
+2012	1 Termin exportiert: {0}
+2013	{0} Termine exportiert: {1}
+2014	Der Kalender ließ sich nicht schreiben: {0}
+2015	Aufgaben öffnen
+2016	fristen termine erinnerung zahlen rechnung kündigung widerspruch einspruch kalender ical tickets
+2017	tasks.open
+2018	Aufgaben
+2019	1 Aufgabe überfällig
+2020	{0} Aufgaben überfällig
+2021	1 Aufgabe bald fällig
+2022	{0} Aufgaben bald fällig
+2023	Die Aufgabe braucht einen Titel.
+2024	Von Hand angelegt.
+2025	Zustand: {0}
+2026	Fällig am {0} (von Hand).
+2027	Ohne Fälligkeit (von Hand).
+2028	Aus dem Beleg abgeleitet.
+2029	Nach geänderten Belegdaten nachgeführt.
+2030	Erledigt: die Regel trifft nach geänderten Belegdaten nicht mehr zu.
+2031	Erledigt durch einen Folgebeleg, der die Rechnung als bezahlt ausweist.
+2032	Mahnung oder Folgeschreiben zur selben Rechnung eingegangen.
+2033	offen
+2034	(unsicher)
+2035	Mandant: {0}
+2036	Beleg: {0}
+2037	Offen
+2038	Fällig und überfällig
+2039	Überfällig
+2040	Erledigt
+2041	Alle
+2042	ohne Datum
+2043	(wartet)
+2044	Fällig: {0}
+2045	Erinnerung ab {0}
+2046	Herkunft: Regel „{0}“
+2047	Herkunft: von Hand
+2048	Unsicher: Frist oder Feld prüfen, bevor du dich darauf verlässt.
+2049	Grundlage: {0}
+2050	Beleg: nicht mehr in den Belegdaten.
+2051	Verlauf:
+2052	(Nr. {0})
+2053	Betrag
+2054	{0}: {1} überweisen
+2055	Zahlungsziel prüfen
+2056	Regel Zahlung: Überweisung ohne erkanntes Zahlungsziel.
+2057	Regel Zahlung: Zahlungsziel {0} laut Beleg{1}.
+2058	{0}: Rate {1} zahlen
+2059	Regel Rate: Ratenplan laut Bescheid{0}.
+2060	Einspruch
+2061	Widerspruch
+2062	{0}: Bescheid prüfen – {1} bis {2}
+2063	Regel Rechtsbehelf: Frist laut Bescheid{0}. Ohne Gewähr.
+2064	Regel Rechtsbehelf: berechnet – Bescheid vom {0}, Bekanntgabe angenommen am {1} (+4 Tage), Frist 1 Monat, Wochenende verschoben; Feiertage nicht berücksichtigt. Ohne Gewähr – Frist im Bescheid prüfen.
+2065	Regel Kündigung: Termin {0} abzüglich Kündigungsfrist „{1}“{2}. Ohne Gewähr.
+2066	Regel Kündigung: Termin {0}; Kündigungsfrist nicht lesbar – rechtzeitig vorher kündigen. Ohne Gewähr.
+2067	{0}: Kündigung prüfen (Termin {1})
+2068	{0}: Beitragserhöhung – Sonderkündigung prüfen
+2069	Regel Sonderkündigung: Schreiben vom {0} + 1 Monat (übliche Frist nach Zugang). Ohne Gewähr – Frist im Schreiben prüfen.
+2070	{0}: Vertragsende {1} vormerken
+2071	Regel Vertragsende: Laufzeit bis {0} laut Beleg{1}.
+2072	{0}: Rechnung bei der Versicherung einreichen
+2073	Regel Einreichen: Gesundheitsrechnung.
+2074	Seite {0}
+2075	_CSV exportieren …
+2076	_Zählerliste einlesen …
+2077	_Fixkostenliste einlesen …
+2078	Übersichten
+2079	bezahlt
+2080	unbekannt
+2081	Übersicht
+2082	Zahlungsstand
+2083	Tabelle der Übersicht
+2084	_Übersicht
+2085	Zahlungs_stand
+2086	Gerechnet aus den gespeicherten Belegdaten – ohne Gewähr. Doppelklick oder F3: Beleg ansehen · F5: neu rechnen · Esc: schließen
+2087	Übersichten gibt es hier nicht (kein Einstellungsort zum Schreiben).
+2088	Die Belegdaten ließen sich nicht lesen: {0}
+2089	Exportiert: {0}
+2090	Die Datei ließ sich nicht schreiben: {0}
+2091	{0} Zähler und {1} Ablesungen eingelesen.
+2092	{0} Fixkosten eingelesen.
+2093	Die Liste ließ sich nicht einlesen: {0}
+2094	Übersprungen: {0}
+2095	CSV für Excel
+2096	*.csv
+2097	text/csv
+2098	Übersicht exportieren
+2099	Tabelle (Excel oder CSV)
+2100	*.xlsx
+2101	Liste einlesen
+2102	rechnungen fixkosten zähler verbrauch ablesung kosten auswertung jahr excel csv export
+2103	overview.open
+2104	Übersichten öffnen
+2105	Keine Kopfzeile mit „Zählernummer“ gefunden (in den ersten zehn Zeilen).
+2106	Zeile {0}: keine Zählernummer.
+2107	Zeile {0}: Ablesung ohne lesbares Datum oder Stand.
+2108	Keine Zähler gefunden.
+2109	Keine Kopfzeile mit „Wer“ bzw. „Empfänger“ gefunden (in den ersten zehn Zeilen).
+2110	Zeile {0}: kein Empfänger.
+2111	Zeile {0}: Summenzeile.
+2112	Zeile {0}: Betrag „{1}“ nicht lesbar – ohne Betrag übernommen.
+2113	Keine Fixkosten gefunden.
+2114	Rechnungen
+2115	Rechnungen je Jahr nach Absender
+2116	Rechnungen je Jahr nach Kostenstelle
+2117	Rechnungen je Jahr nach Objekt
+2118	Rechnungen je Jahr nach Kategorie
+2119	Fixkosten
+2120	Zähler
+2121	Ablesungen
+2122	Verbrauch je Jahr
+2123	Arbeitspreis je Jahr
+2124	Typ
+2125	Stand
+2126	Fällig
+2127	1 Beleg ohne Betrag ist nicht mitgezählt.
+2128	{0} Belege ohne Betrag sind nicht mitgezählt.
+2129	{0} Belege ohne Betrag, Datum oder in anderer Währung als EUR sind nicht mitgezählt.
+2130	Wer
+2131	Wofür
+2132	Rhythmus
+2133	Betrag zuletzt
+2134	Quelle
+2135	Liste + Belege
+2136	Belege
+2137	Liste
+2138	Noch keine Fixkostenliste eingelesen – gezeigt wird, was die Belege als wiederkehrend ausweisen.
+2139	monatlich
+2140	vierteljährlich
+2141	halbjährlich
+2142	jährlich
+2143	seit voriger
+2144	Beleg
+2145	{0} Ablesungen sind kleiner als die vorige (Zählertausch oder Lesefehler?) – markiert.
+2146	Noch keine Ablesungen – sie kommen aus Versorgerabrechnungen und aus der eingelesenen Zählerliste.
+2147	Medium
+2148	Art
+2149	Versorger
+2150	Letzte Ablesung
+2151	Noch keine Zählerliste eingelesen – gezeigt werden die Zähler aus Versorgerabrechnungen.
+2152	Änderung zum Vorjahr
+2153	EUR/{0}
+2154	Markiert: Verbrauch weicht mehr als 30 % vom Vorjahr ab – Abrechnung prüfen.
+2155	Noch keine Versorgerabrechnung mit Zählernummer und Verbrauch.
+2156	(Absender unbekannt)
+2157	(ohne)
+2158	Immobilie
+2159	Energie
+2160	Gesundheit
+2161	Privat
+2162	Wiederkehrend
+2163	Reparatur/Wartung
+2164	Sanierung/Projekte
+2165	Nur .xlsx und .csv lassen sich einlesen – ältere .xls bitte in Excel als .xlsx speichern.
+2166	Die Arbeitsmappe hat kein lesbares Arbeitsblatt.
+2167	ohne
+2168	Archiv _durchsuchen
+2169	_Zustimmung erteilen …
+2170	_Auswerten starten
+2171	An_halten
+2172	Ü_bernehmen
+2173	Alle _sicheren übernehmen
+2174	Ansehen (F_3)
+2175	Dubletten als _CSV …
+2176	Bestand auswerten
+2177	Prüfliste (Vorschläge)
+2178	Nur sichere Vorschläge
+2179	Ohne Text
+2180	Fehler
+2181	Übernommen
+2182	Verworfen
+2183	Dubletten
+2184	Job
+2185	Anzeigen
+2186	Dokumente je Lauf
+2187	Budget je Lauf in USD
+2188	Dokumente des Bestands
+2189	_Job
+2190	Dokumente je _Lauf
+2191	B_udget (USD)
+2192	A_nzeigen
+2193	Nichts wird ohne Prüfung gespeichert: erst „Übernehmen“ schreibt in die Belegdaten. Dateien werden nie geändert. F3: ansehen · F5: neu laden · Esc: schließen
+2194	Es gibt noch keinen Belegeingang-Job – die Archivwurzel und die KI-Route kommen aus einem Job.
+2195	Die Bestandsauswertung gibt es hier nicht (kein Einstellungsort zum Schreiben).
+2196	Für die Auswertung fehlt die KI oder der Dokumentleser.
+2197	Noch nichts gesucht – zuerst „Archiv durchsuchen“.
+2198	Zustimmung für das Senden der Archivtexte liegt vor.
+2199	Für das Senden der Archivtexte fehlt die Zustimmung (eigene, unabhängig vom Belegeingang).
+2200	ja
+2201	prüfen
+2202	Alle _sicheren übernehmen ({0})
+2203	{0} Dokumente im Bestand · {1} offen · {2} in der Prüfliste ({3} sicher) · {4} übernommen · {5} ohne Text · {6} Fehler · {7} Dublettengruppen
+2204	Gleicher Inhalt auch: {0}
+2205	Absender: {0}
+2206	Kosten der Anfrage: {0} USD
+2207	ohne Text
+2208	schon erfasst
+2209	Vorschlag
+2210	übernommen
+2211	verworfen
+2212	Der Job hat keine Archivwurzel.
+2213	Suche fertig: {0} neu, {1} schon bekannt, {2} bereits in den Belegdaten, {3} Dublettengruppen.
+2214	Suche angehalten – nichts übernommen.
+2215	Gesendet wird je Dokument des Archivs (nicht nur des Eingangs) der Text der ersten Seiten, der Dateiname und die Absenderliste – ohne Ordnerpfade. Seitenbilder nur, wenn der Job „Seitenbilder senden“ hat. Diese Zustimmung gilt nur für die Bestandsauswertung dieses Jobs.
+2216	Zustimmung gespeichert.
+2217	Das Budget ist keine positive Zahl.
+2218	Lauf fertig: {0} Vorschläge, {1} Fehler, {2} ohne Text, Kosten ca. {3} USD, noch offen: {4}.
+2219	Beendet: {0}
+2220	Budget
+2221	Kosten ca. {0} USD
+2222	Übernommen: {0}
+2223	Der Vorschlag ist nicht mehr da.
+2224	{0} sichere Vorschläge übernommen.
+2225	bestand altbestand archiv auswerten ki nachträglich dubletten prüfliste zählerstände kosten
+2226	bestand.open
+2227	Archivwurzel nicht gefunden: {0}
+2228	Prüfsummen
+2229	Text lesen
+2230	ca. {0} USD
+2231	Kosten unbekannt (Modell ohne Preis)
+2232	{0} Dokumente zu senden, ca. {1} Tokens Eingabe und {2} Ausgabe mit {3}: {4}.
+2233	(kein Modell)
+2234	{0} ohne Text werden übersprungen.
+2235	Monatslimit {0} USD, verbraucht {1} USD – davon passen ca. {2} Dokumente.
+2236	Kein Monatslimit, verbraucht {0} USD.
+2237	Budget des Laufs ({0} USD) erreicht
+2238	Auswerten
+2239	Datei nicht gefunden – erneut suchen.
+2240	Keine Textebene (Scan) – nichts gesendet.
+2241	Dubletten im Bestand
+2242	Prüfsumme
+2243	Anzahl
+2244	Pfade
+2245	Steuerart
+2246	Steuerjahr
+2247	Steuernummer
+2248	Steuer festgesetzt
+2249	Vorauszahlung
+2250	Kennzeichen
+2251	Fahrzeugkosten
+2252	Kilometerstand
+2253	HU/TÜV bis
+2254	Leasingende
+2255	Stichtag
+2256	Rate
+2257	Zinsen
+2258	Tilgung
+2259	Restschuld
+2260	Patient
+2261	Erstattung durch
+2262	Eingereicht
+2263	Erstattet
+2264	Bestellnummer
+2265	Mahnstufe
+2266	zu Rechnung
+2267	Mahngebühr
+2268	Offene Posten
+2269	Nebenkosten (BetrKV) je Jahr
+2270	Verträge und Versicherungen
+2271	Steuerbescheide
+2272	Lohnanteile § 35a je Jahr
+2273	Fahrzeugkosten je Jahr
+2274	Darlehen
+2275	Mahnungen
+2276	Mahnung ohne Rechnung
+2278	{0} umlagefähige Belege ohne Betrag oder Datum sind nicht mitgezählt.
+2279	Jahr = Ende des Leistungszeitraums, sonst Belegdatum. Grundlage der Abrechnung, keine Abrechnung.
+2280	Kostenart
+2281	Kündigungstermin
+2282	Noch keine Verträge, Policen oder Beitragsrechnungen in den Belegdaten.
+2283	Je Jahr: Beitrag laut jüngstem Beleg des Jahres. ⚠ = Beitrag gestiegen oder Beitragserhöhung angekündigt.
+2284	Bescheid vom
+2285	festgesetzt
+2286	Nachzahlung (−: Erstattung)
+2287	Einspruch bis
+2288	Noch keine Steuerbescheide in den Belegdaten.
+2289	Einkommensteuer
+2290	Grundsteuer
+2291	Kfz-Steuer
+2292	Gewerbesteuer
+2293	Umsatzsteuer
+2294	sonstige
+2295	Jahr = Belegdatum; maßgeblich für § 35a ist das Jahr der Zahlung. Ohne Gewähr.
+2296	{0} km am {1}
+2297	HU bis {0}
+2298	Leasingende {0}
+2299	Fahrzeug
+2300	PKV
+2301	GKV
+2302	Beihilfe
+2303	keine
+2304	Kraftstoff
+2305	Werkstatt
+2306	Versicherung
+2307	Steuer
+2308	Leasing
+2309	Prüfung (HU/AU)
+2310	Summe {0}
+2311	Noch keine Darlehens- oder Kontoauszüge mit Restschuld in den Belegdaten.
+2312	⚠ = Restschuld höher als beim vorigen Auszug.
+2313	erstattet
+2314	Eigenanteil
+2315	eingereicht
+2316	{0}: Rechnungen {1}, Eigenanteil (soweit erstattet) {2}
+2317	Noch keine Gesundheitsrechnungen in den Belegdaten.
+2318	{0}: Hauptuntersuchung{1} bis {2}
+2319	Regel HU: fällig laut Beleg{0}.
+2320	{0}: Leasingende{1} am {2} vormerken
+2321	Regel Leasingende: laut Beleg{0}.
+2322	{0}: Mahnung klären{1}
+2323	Regel Mahnung: Mahnstufe {0} laut Beleg{1}.
+2324	Umsätze _einlesen …
+2325	Neu _abgleichen
+2326	Ab_lehnen
+2327	Beleg ansehen (F_3)
+2328	Als _CSV …
+2329	Kontoumsätze abgleichen
+2330	Kontoumsätze
+2331	CSV-Export aus dem Online-Banking (z. B. Commerzbank: Umsätze → Export CSV). Kein Bankzugang, keine Buchung: ai.TRI liest nur. F3: Beleg ansehen · F5: neu laden · Esc: schließen
+2332	Der Zahlungsabgleich ist hier nicht möglich (kein Einstellungsort zum Schreiben).
+2333	Noch keine Umsätze – „Umsätze einlesen …“ und die CSV-Datei des Online-Bankings wählen.
+2334	{0} Umsätze · {1} zugeordnet · {2} Vorschläge zu prüfen · {3} Abgänge ohne Beleg
+2335	Umsatz vom {0}: {1} {2} – {3}
+2336	Gläubiger-ID {0} · Mandat {1}
+2337	Zuordnung: {0} – {1}
+2338	{0} ließ sich nicht einlesen: {1}
+2339	Neu abgeglichen: {0} Zahlungen sicher zugeordnet, {1} Vorschläge zu prüfen
+2340	Umsätze (CSV oder Excel)
+2341	Umsätze einlesen
+2342	kontoauszug umsätze bank csv zahlung bezahlt abgleich commerzbank sparkasse lastschrift überweisung offene posten
+2343	payments.open
+2344	In der Datei fehlt eine Kopfzeile mit Buchungstag und Betrag – ist es ein Umsatzexport des Online-Bankings?
+2345	{0} neue Umsätze, {1} schon bekannt, {2} Zeilen nicht lesbar · {3} Zahlungen sicher zugeordnet, {4} Vorschläge zu prüfen
+2346	automatisch
+2347	von Hand bestätigt
+2348	Wieder offen: die Zuordnung des Kontoumsatzes wurde abgelehnt.
+2349	Zahlung vom {0} über {1} an {2}
+2350	Erledigt durch Kontoumsatz: {0}.
+2351	Gläubiger-ID
+2352	Mandatsreferenz
+2353	Ohne Gewähr: bezahlt ist, was der Beleg, die Zahlungsart, eine erledigte Zahlungsaufgabe oder ein zugeordneter Kontoumsatz ausweist.
+2354	Betrag gleich
+2355	Betrag weicht ab ({0} statt {1})
+2356	Nummer {0} im Verwendungszweck
+2357	Gläubiger-ID gleich
+2358	Name passt
+2359	Vorschläge prüfen
+2360	Zugeordnete Zahlungen
+2361	Abgänge ohne Beleg
+2362	Rechnungen ohne Zahlung
+2363	Alle Umsätze
+2364	Gegenseite
+2365	Verwendungszweck
+2366	Belegbetrag
+2367	Sicherheit
+2368	Grund
+2369	Vorschläge sind nicht gespeichert: erst „Bestätigen“ ordnet zu und erledigt die Zahlungsaufgabe. Ohne Gewähr.
+2370	Bestätigt von Hand oder automatisch (Betrag gleich und Nummer bzw. Gläubiger-ID passt, eindeutig). Ohne Gewähr.
+2371	Vorschläge
+2372	Rechnungen, für die weder der Beleg noch eine Zahlungsaufgabe noch ein Kontoumsatz eine Zahlung ausweist. Ohne Gewähr.
+2373	Konto
+2374	Zuordnung
+2375	Abgänge, zu denen kein Beleg gefunden wurde – fehlt ein Beleg im Archiv, oder ist es eine Zahlung ohne Rechnung?
+2376	Summe der Umsätze: {0}
+2377	sicher
+2378	wahrscheinlich
+2379	unsicher
+2380	Fundstelle
+2381	Seite {0}: 
+2382	Zeittoleranz: {0} s (fest) – kleinere Zeitabstände gelten als gleich.
+2383	Ordner vergleichen
+2384	aus {0} und Unterordnern
+2385	aus {0} Ordnern
+2386	Die Liste stammt aus mehreren Orten – bitte einen vollständigen Zielordner angeben.
+2387	Nicht durchsuchte Dateien
+2388	Alle Dateien wurden durchsucht.
+2389	Ergebnis unvollständig: {0}
+2390	Everything kannte anders – selbst durchsucht ({0})
+2391	{0} Dateien liegen in keinem Suchort und bleiben aus.
+2392	Teilwort
+2393	Regulärer Ausdruck
+2394	beliebig
+2395	heute
+2396	letzte 7 Tage
+2397	letzte 30 Tage
+2398	dieses Jahr
+2399	alle
+2400	Dokumente (PDF/Word)
+2401	eigene Endungen
+2402	markierte Ordner ({0})
+2403	markierte Ordner (keine markiert)
+2404	aktueller Ordner mit Unterordnern
+2405	alle Suchorte
+2406	Größe nicht lesbar: {0}
+2407	Datum nicht lesbar: {0}
+2408	Bitte mindestens eine Endung angeben (z. B. txt; md).
+2409	Gilt jetzt – der Abgleich der Suchorte läuft im Hintergrund.
+2410	nur noch im Index – steht nicht in den Einstellungen
+2411	wird gerade bestimmt …
+2412	Größe: wird berechnet …
+2413	Größe: {0}
+2414	Größe: unbekannt
+2415	Ordner in „{0}“, die nicht durchsucht werden.
+2416	Zustand wird ermittelt …
+2417	noch nicht im Index
+2418	nicht erreichbar
+2419	vollständig
+2420	{0} von {1}
+2421	Bitte einen vollständigen Pfad angeben, mit Laufwerk bzw. Server.
+2422	„{0}“ ist schon ein Suchort.
+2423	Dieser Ordner ist im Suchort „{0}“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.
+2424	„{0}“ ist jetzt Suchort – der Erstaufbau läuft im Hintergrund.
+2425	Suchort „{0}“ entfernen? Der Index dieses Suchorts wird gelöscht. Gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt; die Dateien selbst bleiben unberührt.
+2426	„{0}“ ist kein Suchort mehr; sein Index wird gelöscht.
+2427	Index von „{0}“ löschen? Gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt; danach wird er neu aufgebaut.
+2428	Index von „{0}“ löschen? Er steht nicht mehr in den Einstellungen; gelöscht werden seine Einträge und die erkannten Texte, die nur er benutzt.
+2429	Löschen
+2430	Der Index von „{0}“ wird gelöscht und neu aufgebaut.
+2431	Der Index von „{0}“ wird gelöscht.
+2432	Gesamten Index löschen? Er liegt in {0}. Gelöscht werden alle Einträge und alle erkannten Texte; die Dateien selbst bleiben unberührt.
+2433	Jetzt neu aufbauen? Nein: die Suchorte werden nur nach Ordnern und Namen neu eingelesen, das Lesen der Dokumenttexte bleibt angehalten, bis Sie es fortsetzen („Index anhalten oder fortsetzen“). Wer gar keinen Index will, entfernt die Suchorte.
+2434	Neu aufbauen
+2435	Nein
+2436	Der Index wird gelöscht und neu aufgebaut.
+2437	Der Index wird gelöscht; das Lesen der Dokumenttexte ist angehalten.
+2438	Ein Ausschluss muss ein Ordner innerhalb von „{0}“ sein.
+2439	„{0}“ ist schon ausgeschlossen.
+2440	Ausschlüsse von „{0}“ gelten jetzt – der Abgleich läuft im Hintergrund, Einträge im Ausschluss werden aus dem Index entfernt.
+2441	Ausschlüsse von „{0}“ gelten jetzt – der Abgleich läuft im Hintergrund.
+2442	Die zuletzt benutzten Suchen sind gelöscht.
+2443	Kopieren → {0} · Kopieren ← {1} · Verschieben {2} · Löschen {3} · Überschreiben {4} · {5}
+2444	{0} ausgeblendete Zeilen bleiben unverändert.
+2445	{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb).
+2446	Endgültig gelöscht: {0}.
+2447	Endgültig überschrieben: {0}.
+2448	Neu angelegt, bleibt auch nach „Rückgängig“: {0}.
+2449	Strg+Z nimmt danach {0} der {1} Aktionen zurück – was auf Seiten mit Papierkorb geschah, und das Umbenennen; das Angleichen lässt sich nicht als Ganzes zurücknehmen.
+2450	Strg+Z nimmt danach nichts davon zurück.
+2451	Für den Selbsttest search fehlt der Ordner: dir=<leerer Ordner>
+2452	Der Suchindex des Tests ließ sich nicht öffnen.
+2453	Die Suche nach {0} fand {1} statt {2} Treffer.
+2454	Der Vergleich fand {0} gleiche Dateien statt {1} und {2} Unterschiede.
+2455	Eine Liste ist kein Ziel – dort zuerst einen Ordner öffnen.
+2456	In diesem Fenster gibt es keinen Suchindex.
+2457	Der Index für „{0}“ wird im Hintergrund aufgebaut.
+2458	Der Index ließ sich nicht anlegen: {0}
+2459	Ordner wählen
+2460	Der Index ließ sich nicht anpassen: {0}
+2461	Der Index ist gelöscht und wird neu aufgebaut.
+2462	Der Index ist gelöscht; das Lesen der Dokumenttexte ist angehalten.
+2463	Der Index von „{0}“ ist gelöscht.
+2464	Der Index ließ sich nicht löschen: {0}
+2465	Ihre Belegarchive ({0}) sind noch nicht durchsuchbar. Als Suchorte hinzufügen?
+2466	Hinzufügen
+2467	Der Index für {0} wird im Hintergrund aufgebaut.
+2468	Die zuletzt benutzten Suchen konnten nicht gespeichert werden: {0}
+2469	— Seite {0} —
+2470	Dokumenttext wird gelesen …
+2471	Dokumenttext
+2472	1 Seite
+2473	{0} Seiten
+2474	1 / 2 / 3 / 4: Text / Hex / Bild / Dokumenttext · W: Umbruch · {0}: Suchen · {1}: weitersuchen · N / P: nächste / vorige Datei · + / − / 0: Zoom · Esc: schließen
+2475	nur Unterschiede (ohne {0} gleich)
+2476	↑ ↓ Bild↑ Bild↓ Pos1 Ende: wählen · → ← Eingabe: Ordner auf/zu · Tab: Seite wechseln · {0}: ansehen · {1}: kopieren · {2}: als CSV speichern · {3} … {4}: Filter · Esc: abbrechen bzw. schließen
+2477	Leertaste: Aktion wechseln · {0}: Vorlage ({1}) · {2}: angleichen … · {3}: rückgängig
+2478	Rechts wie links
+2479	Beide ergänzen
+2480	Angleichen ist hier nicht verfügbar.
+2481	Das Angleichen läuft noch.
+2482	Angleichen geht erst nach einem vollständig gelaufenen Vergleich.
+2483	Für diese Zeile gibt es keine andere Aktion.
+2484	Vorlage „Rechts wie links“: rechts wird wie links – was nur rechts liegt, wird dort gelöscht (in den Papierkorb).
+2485	Vorlage „Beide ergänzen“: es wird nur kopiert, nichts gelöscht.
+2486	Nichts anzugleichen – alle sichtbaren Zeilen stehen auf „nichts tun“.
+2487	Angleichen abgebrochen – nichts verändert.
+2488	Angleichen abgebrochen: {0} übersprungen
+2489	Angleichen gescheitert: {0}
+2490	Angleichen fertig.
+2491	Angleichen fertig: {0} übersprungen (Grund in der Spalte „Hinweis“)
+2492	Auf dieser Seite gibt es den Eintrag nicht.
+2493	Vergleich kopiert: {0} Zeilen
+2494	Vergleich als CSV speichern
+2495	„{0}“ gibt es schon. Ersetzen?
+2496	Vergleich gespeichert: {0}
+2497	Speichern gescheitert: {0}
+2498	Abgebrochen – Liste unvollständig
+2499	Klicken setzt den Aufbau des Index fort.
+2500	Klicken hält den Aufbau des Index an.
+2501	Index: {0}
+2502	Index: {0} von {1}
+2503	Index angehalten
+2504	Das andere Panel zeigt eine Liste – dort zuerst einen Ordner öffnen.
+2505	In der flachen Ansicht gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.
+2506	Im Suchergebnis gibt es keinen Zielordner – mit „Gehe zu Ordner des Eintrags“ in den Ordner des Eintrags wechseln.
+2507	In der flachen Ansicht gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.
+2508	Im Suchergebnis gibt es keinen Zielordner – mit {0} in den Ordner des Eintrags wechseln.
+2509	Vergleich
+2510	vergleich unterschiede abgleich synchron differenz
+2511	Vergleichen geht nur mit zwei Ordnern.
+2512	Suche
+2513	In einer Liste gibt es kein Vor – Zurück führt in ihren Ordner.
+2514	Gehe zu Ordner des Eintrags
+2515	ordner öffnen fundort speicherort enthaltender
+2516	Hier steht jeder Eintrag schon in seinem Ordner – „Gehe zu Ordner des Eintrags“ gibt es im Suchergebnis und in der flachen Ansicht.
+2517	Nach Erstellungsdatum sortieren
+2518	erstellt angelegt
+2519	Nach Ordner sortieren
+2520	ordner pfad fundort speicherort
+2521	Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht.
+2522	Index jetzt aktualisieren
+2523	index suchindex aktualisieren neu einlesen
+2524	Index anhalten oder fortsetzen
+2525	index suchindex anhalten pause fortsetzen weiter
+2526	Der Index wird aktualisiert.
+2527	Quelle und Ziel sind derselbe Ordner: {0}
+2528	Quelle und Ziel sind derselbe Ordner: {0} und {1} weitere
+2529	1 Eintrag lag schon in seinem Zielordner und wurde ausgelassen.
+2530	{0} Einträge lagen schon in ihrem Zielordner und wurden ausgelassen.
+2531	Die Liste ist unvollständig – nicht alle Einträge wurden eingelesen. Trotzdem nur mit den angezeigten Einträgen fortfahren?
+2532	Suchorte verwalten
+2533	suchorte suche index orte ordner ausschlüsse verwalten hinzufügen entfernen löschen größe everything
+2534	suche finden inhalt volltext text dateien
+2535	In diesem Fenster gibt es keine Suche.
+2536	suche lücken nicht durchsucht gründe scan verschlüsselt fehlt unvollständig
+2537	Die Liste der nicht durchsuchten Dateien gibt es nur in einem Suchergebnis.
+2538	Text erkennen (Scans im Suchergebnis)
+2539	suche text erkennen ocr texterkennung scan lücken index tesseract
+2540	Erneut erkennen (Scans ohne erkannten Text)
+2541	suche text erneut nochmal erkennen ocr texterkennung scan leer ohne ergebnis wiederholen
+2542	Text erkennen gibt es nur in einem Suchergebnis.
+2543	Das Suchergebnis hat keine Scans, bei denen kein Text erkannt wurde.
+2544	Das Suchergebnis hat keine Scans ohne Textebene.
+2545	In diesem Fenster gibt es keine Texterkennung.
+2546	Der Suchindex wird gerade geöffnet.
+2547	Die Scans liegen in keinem Suchort – zuerst einen Index anlegen.
+2548	Text erkennen: {0} Dateien eingereiht, {1} liegen in keinem Suchort und bleiben aus.
+2549	Text erkennen: {0} Dateien eingereiht.
+2550	Flache Ansicht
+2551	flach alle dateien unterordner rekursiv
+2552	Die flache Ansicht gilt für Ordner.
+2553	gleich
+2554	links neuer
+2555	rechts neuer
+2556	verschieden
+2557	nur links
+2558	nur rechts
+2559	verschoben/umbenannt
+2560	Ordner umbenannt/verschoben
+2561	Typ verschieden
+2562	Bitte einen Dateinamen angeben.
+2563	Bitte den vollständigen Pfad angeben.
+2564	Der Name enthält unzulässige Zeichen.
+2565	Links
+2566	Rechts
+2567	Größe links
+2568	Geändert links
+2569	Größe rechts
+2570	Geändert rechts
+2571	Hinweis
+2572	Vergleich {0} ↔ {1} ({2})
+2573	Unterordner
+2574	ohne Unterordner
+2575	Verschobene erkennen
+2576	Inhalt
+2577	1 Stunde Versatz ignoriert
+2578	ohne {0}
+2579	vergleicht … ({0} Einträge gelesen)
+2580	sucht Verschobene …
+2581	{0} gleich · {1} Unterschiede
+2582	{0} nicht lesbar
+2583	abgebrochen – Vergleich unvollständig
+2584	gescheitert: {0} – Vergleich unvollständig
+2585	Vergleich unvollständig – nicht Lesbares ist nicht verglichen
+2586	keine Unterschiede
+2587	Duplikat von {0}
+2588	Links nicht lesbar: {0}
+2589	Rechts nicht lesbar: {0}
+2590	Links nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig
+2591	Rechts nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig
+2592	Links: keine Antwort beim Lesen seit {0} s
+2593	Rechts: keine Antwort beim Lesen seit {0} s
+2594	Die rechte Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
+2595	Die linke Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen
+2596	Verknüpfung (Link oder Junction) – Inhalt nicht verglichen
+2597	Inhalt nicht gelesen
+2598	Mehrere Einträge, die sich nur in der Schreibweise unterscheiden – nicht verglichen
+2599	Angleichen ({0})
+2600	Seit dem Vergleich geändert
+2601	Ziel ist inzwischen belegt – nichts überschrieben
+2602	Zielordner fehlt (seit dem Vergleich gelöscht)
+2603	Zielordner ließ sich nicht anlegen
+2604	Ordner nicht leer – nicht gelöscht
+2605	Nicht in den Papierkorb gekommen
+2606	Kein Papierkorb – endgültiges Überschreiben nicht bestätigt
+2607	Kein Papierkorb – endgültiges Löschen nicht bestätigt
+2608	Ordner darüber übersprungen
+2609	Alte Fassung liegt im Papierkorb, die neue wurde nicht abgelegt – Strg+Z holt die alte zurück
+2610	Nicht kopiert
+2611	→ überschreiben
+2612	→ kopieren
+2613	← überschreiben
+2614	← kopieren
+2615	✕ links löschen
+2616	✕ rechts löschen
+2617	⇄ rechts angleichen
+2618	⇄ links angleichen
+2619	Überschreiben rechts: {0}
+2620	Kopieren nach rechts: {0}
+2621	Überschreiben links: {0}
+2622	Kopieren nach links: {0}
+2623	Löschen links: {0}
+2624	Löschen rechts: {0}
+2625	Rechts umbenennen/verschieben: {0} → {1}
+2626	Links umbenennen/verschieben: {0} → {1}
+2627	endgültig (kein Papierkorb)
+2628	Zu jeder Quelle gehört genau ein Unterordner am Ziel.
+2629	Der Unterordner „{0}“ ist als Ziel nicht zulässig (nur Ordnernamen unter dem Zielordner).
+2630	Der Unterordner „{0}“ ist ungültig: {1}
+2631	Die Liste ist leer.
+2632	Flach: {0}
+2633	Nicht lesbar: {0} – Liste unvollständig
+2634	{0} Ordner nicht lesbar – Liste unvollständig
+2635	Text erkennen ({0} Dateien)
+2636	Die Datei hat sich während der Texterkennung geändert – nicht gemerkt.
+2637	Die Werkzeuge der Texterkennung lassen sich nicht prüfen: {0}
+2638	Die Werkzeuge der Texterkennung werden noch geprüft.
+2639	Keine Suchorte eingerichtet – zuerst einen Suchort anlegen
+2640	Der Index war während der Suche nicht mehr verfügbar – ohne Index weitergesucht, Ergebnis womöglich unvollständig
+2641	Der Index für {0} ist noch im Aufbau – Ergebnis womöglich unvollständig
+2642	{0} ist nicht erreichbar – Treffer aus dem Index vom letzten Abgleich, Ergebnis womöglich unvollständig
+2643	Der reguläre Ausdruck für den Namen braucht zu lange – Suche abgebrochen
+2644	kein Leseprozess
+2645	Dokumenttext lässt sich nicht lesen ({0}) – Dokumente ohne Index nicht durchsucht
+2646	Der Index wird von einem anderen ai.TRI-Fenster gepflegt.
+2647	Scan ohne Textebene
+2648	Scan, Text erkannt – keiner gefunden
+2649	verschlüsselt/geschützt
+2650	zu groß
+2651	Format nicht unterstützt
+2652	Ort nicht erreichbar
+2653	Index noch unvollständig
+2654	1 Datei nicht durchsucht
+2655	{0} Dateien nicht durchsucht
+2656	Everything kannte {0} anders – dort selbst durchsucht
+2657	1 Treffer
+2658	{0} Treffer
+2659	mit Index
+2660	ohne Index
+2661	sucht …
+2662	unvollständig
+2663	Namen über Everything – dessen Ausschlüsse gelten
+2664	Name: {0}
+2665	Suche: {0}
+2666	Das Lesen braucht zu viel Speicher (über {0}).
+2667	Das Lesen dauert zu lange (über {0} s).
+2668	Das Dokument ist kennwortgeschützt.
+2669	Der Suchindex lässt sich in {0} nicht anlegen: Das Laufwerk erlaubt den nötigen Schreibmodus (WAL) nicht (gemeldet: {1}).
+2670	Dokumenttext lässt sich gerade nicht lesen: {0}
+2671	Der Suchort {0} steht nicht in den Einstellungen.
+2672	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index.
+2673	Der Suchindex war beschädigt und wird neu aufgebaut. Die alte Datei liegt unter {0}.
+2674	Der Suchindex in {0} ließ sich nicht neu anlegen.
+2675	Der beschädigte Suchindex liegt jetzt unter {0}, ein neuer ließ sich aber nicht anlegen: {1}
+2676	Der beschädigte Suchindex {0} ließ sich nicht beiseitelegen, und diese Dateien ließen sich nicht zurückbenennen: {1}
+2677	Der beschädigte Suchindex {0} ließ sich nicht umbenennen: {1}
+2678	Der Suchindex steht nicht zur Verfügung: {0}
+2679	Der Suchindex lässt sich in {0} nicht anlegen: {1}
+2680	Der Suchindex ist gerade nicht lesbar – gesucht wird ohne Index: {0}
+2681	_Ordner
+2682	_Fundstelle
+2683	_Unterordner einbeziehen
+2684	_Verschobene und umbenannte erkennen
+2685	Gleicher Inhalt (Prüfsumme) unter anderem Pfad gilt als verschoben, nicht als „fehlt“
+2686	_Inhalt vergleichen (langsamer)
+2687	Gleiche Größe und gleiches Datum werden zusätzlich über die Prüfsumme bestätigt
+2688	_1 Stunde Versatz ignorieren
+2689	Für FAT/exFAT-Datenträger nach dem Wechsel der Sommerzeit
+2690	_Ausschlüsse:
+2691	Ausschlüsse
+2692	Namensmuster, durch ; getrennt, z. B. Thumbs.db; ~$*
+2693	Ver_gleichen
+2694	Ordnerstruktur _beibehalten
+2695	Jede Datei kommt mit ihrem Ordner relativ zum Ausgangsordner der Liste an; fehlende Ordner werden angelegt.
+2696	Text _erkennen
+2697	Er_neut erkennen
+2698	Tab: zur nächsten Überschrift · Leertaste: auf- und zuklappen · Esc: schließen
+2699	Enthält Te_xt:
+2700	Enthält Text
+2701	Wörter müssen alle vorkommen; „…“ für einen genauen Ausdruck, - davor schließt aus, oder zwischen zwei Begriffen: einer genügt
+2702	_als
+2703	Art des Namens
+2704	_Größe von:
+2705	Größe von
+2706	z. B. 500 KB oder 2 MB
+2707	_bis:
+2708	Größe bis
+2709	Geändert _von:
+2710	Geändert von
+2711	bi_s:
+2712	Geändert bis
+2713	_Zeitraum:
+2714	Zeitraum
+2715	_Typ:
+2716	_Endungen:
+2717	z. B. txt; md – nur mit Typ „eigene Endungen“
+2718	Attribute:
+2719	Sch_reibgeschützt
+2720	Verstec_kt
+2721	S_ystem
+2722	Arc_hiv
+2723	_Wo:
+2724	Wo
+2725	In_dex verwenden
+2726	Aus: alle Dateien frisch lesen (langsamer)
+2727	Für diesen Ordner einen _Index anlegen
+2728	Nimmt den Ordner als Suchort auf und baut den Index im Hintergrund auf; diese Suche läuft gleich ohne Index.
+2729	Für diesen Ordner gibt es keinen Index – gesucht wird ohne Index.
+2730	S_uchen
+2731	Eingabe: suchen · ↓ im Textfeld: zuletzt benutzte Suchen · Esc: abbrechen
+2732	Such_orte
+2733	Suchorte
+2734	Noch kein Suchort – ohne Suchort wird ohne Index gesucht.
+2735	Ordner (Pfad) – leer: Ordner wählen
+2736	Neuer Suchort (Pfad)
+2737	Suchort _hinzufügen …
+2738	Suchort _entfernen
+2739	Index dieses Suchorts _löschen
+2740	A_usschlüsse
+2741	Ordner im Suchort (Pfad) – leer: Ordner wählen
+2742	Neuer Ausschluss (Pfad)
+2743	Ausschluss hin_zufügen …
+2744	Ausschluss en_tfernen
+2745	_Versteckte und Systemordner überspringen
+2746	Everything für die _Namenssuche verwenden
+2747	Läuft Everything, beantwortet es reine Namenssuchen ohne Index sofort. Dabei gelten Everythings eigene Ausschlüsse – was Everything nicht erfasst, fehlt im Ergebnis. Aus: die Ordner werden selbst durchsucht (langsamer).
+2748	Ort des Index
+2749	Einstellungsordner liegt auf einem Netz- oder Wechsellaufwerk – der Index liegt deshalb im lokalen Programmdatenordner.
+2750	_Gesamten Index löschen
+2751	Zuletzt benutzte _Suchen löschen
+2752	Änderungen wirken sofort und werden gleich gespeichert. Entf: Eintrag der Liste entfernen · Esc: schließen
+2753	Suchorte und Inde_x verwalten …
+2754	Suchorte und ihre Ausschlüsse, Everything für die Namenssuche, Ort und Größe des Index, Index löschen, zuletzt benutzte Suchen löschen
+2755	Angleichen – Vorschau
+2756	Aktionen
+2757	_Ich habe verstanden
+2758	_Angleichen
+2759	nur Unterschiede
+2760	Aktion
+2761	Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)
