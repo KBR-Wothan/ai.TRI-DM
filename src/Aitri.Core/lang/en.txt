@@ -2450,3 +2450,11 @@
 2846	Sent: names, size and date of the files and the names of the subfolders – no contents.
 2847	_Get suggestion
 2848	Tidy up folder only works in a folder.
+2851	Knowledge
+2852	Goals & tasks
+2853	Distribute data
+2854	Mirror (coming soon)
+2855	Resilience
+2856	Verify (coming soon)
+2857	Back up data (coming soon)
+2858	Feature areas
