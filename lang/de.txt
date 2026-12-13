@@ -2082,3 +2082,46 @@
 2237	{0} Dateien sind nur online vorhanden und fehlen in diesem Stand. Ältere Stände enthalten sie weiter, soweit sie früher gesichert wurden.
 2238	Einige Dateien konnten nicht gelesen werden; welche, ließ sich nicht zuordnen. Der nächste Lauf versucht es erneut.
 2239	Die Anzahl der Stände ließ sich nicht speichern: {0}
+2240	C:\\Wiederherstellung
+2241	&amp;
+2242	&lt;
+2243	&gt;
+2244	&quot;
+2245	<pre>
+2246	</pre>\n
+2247	Notfallblatt der verschlüsselten Sicherung
+2248	<!DOCTYPE html>\n<html lang=\"
+2249	\">\n<head>\n<meta charset=\"utf-8\">\n<title>
+2250	</title>\n<style>
+2251	</style>\n</head>\n<body>\n
+2252	Auftrag
+2253	Erstellt am
+2254	Kennwort
+2255	</div>\n
+2256	Genau so eintippen, wie es hier steht: Groß- und Kleinschreibung, Bindestriche und Leerzeichen gehören dazu. Ohne dieses Kennwort sind die gesicherten Daten unwiederbringlich verloren; es gibt keine Möglichkeit, es zurückzusetzen.
+2257	warn
+2258	Dieses Blatt nicht nur in einem Ordner ablegen, der allein in diese verschlüsselte Sicherung geht: Das Kennwort wäre dann genau dort eingeschlossen, wo man es ohne Kennwort nie erreicht. Ausdrucken und sicher aufbewahren. Wer dieses Blatt hat, kann die Sicherung lesen: nicht weitergeben.
+2259	Wo die verschlüsselte Sicherung liegt
+2260	<table>\n
+2261	<tr><th>
+2262	</th><td>
+2263	</td></tr>\n
+2264	</table>\n
+2265	Befehle für dieses Ziel:
+2266	NAME steht für den Namen, den Sie beim Einrichten von rclone (Befehl „rclone config“) frei wählen; im Befehl muss derselbe Name stehen wie dort.
+2267	So holen Sie die Daten zurück
+2268	Die Sicherung wurde mit restic {0} angelegt. Verwenden Sie diese oder eine neuere Version.
+2269	<ol>\n
+2270	<li>
+2271	restic laden: Auf {0} den Download für Windows wählen, die ZIP-Datei entpacken und die darin enthaltene Datei in „restic.exe“ umbenennen. Legen Sie sie in einen eigenen Ordner, zum Beispiel {1}. Öffnen Sie dann die Eingabeaufforderung (Windows-Taste, „cmd“ eintippen, Eingabetaste) und teilen Sie ihr den Ordner mit:
+2272	https://restic.net
+2273	In PowerShell lautet die Zeile stattdessen:
+2274	$env:PATH += \";
+2275	</li>\n
+2276	Nur bei einem Cloud-Ziel (Dropbox, OneDrive, Google Drive): rclone laden. Auf {0} den Download für Windows wählen, entpacken und „rclone.exe“ in denselben Ordner legen. Dann „rclone config“ eingeben, mit „n“ eine neue Verbindung anlegen, als Namen NAME (oder einen eigenen, dann überall im Befehl ersetzen) vergeben, den Dienst wählen und sich im Browser mit dem oben genannten Konto anmelden. Bei einem Ziel auf einem Laufwerk oder im Netz entfällt dieser Schritt.
+2277	https://rclone.org
+2278	Stände auflisten: Den Befehl „snapshots“ von oben eingeben. restic fragt nach dem Kennwort: das Kennwort von diesem Blatt eintippen (es wird beim Tippen nicht angezeigt) und die Eingabetaste drücken. Erscheint eine Liste, stimmen Ziel und Kennwort.
+2279	Letzten Stand zurückholen: Den Befehl „restore“ von oben eingeben, die Frage nach dem Kennwort wie im vorigen Schritt beantworten. Der Zielordner nach „--target“ soll leer sein oder noch nicht existieren (hier {0}); wählen Sie einen Ordner mit genug freiem Platz. restic legt darin den ursprünglichen Pfad der Dateien wieder an: Eine Datei {1} liegt danach in {2}.
+2280	</li>\n</ol>\n
+2281	Meldet restic am Ende „Fatal: There were 1 errors“ mit „failed to restore timestamp“ für einen Ordner wie C:\\Users, sind die Dateien trotzdem vollständig zurückgeholt: Windows erlaubt bei solchen schreibgeschützten Ordnern nur nicht, das Änderungsdatum zu setzen.
+2282	</body>\n</html>\n

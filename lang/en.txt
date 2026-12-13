@@ -1495,3 +1495,21 @@
 2237	{0} files exist only online and are missing from this snapshot. Older snapshots still contain them, as far as they were backed up before.
 2238	Some files could not be read; which ones could not be determined. The next run will try again.
 2239	The number of snapshots could not be saved: {0}
+2240	C:\\Restored
+2247	Emergency sheet for the encrypted backup
+2252	Job
+2253	Created on
+2254	Password
+2256	Type it exactly as shown here: upper and lower case, hyphens and spaces are part of it. Without this password the backed-up data is lost for good; there is no way to reset it.
+2258	Do not store this sheet only in a folder that goes solely into this encrypted backup: the password would then be locked away exactly where it cannot be reached without the password. Print it and keep it in a safe place. Whoever has this sheet can read the backup: do not pass it on.
+2259	Where the encrypted backup is stored
+2265	Commands for this target:
+2266	NAME stands for the name you freely choose when setting up rclone (command “rclone config”); the command must use the same name as there.
+2267	How to get your data back
+2268	The backup was created with restic {0}. Use this version or a newer one.
+2271	Get restic: on {0} choose the download for Windows, unzip the ZIP file and rename the file inside to “restic.exe”. Put it into a folder of its own, for example {1}. Then open the Command Prompt (Windows key, type “cmd”, press Enter) and tell it the folder:
+2273	In PowerShell the line reads instead:
+2276	Only for a cloud target (Dropbox, OneDrive, Google Drive): get rclone. On {0} choose the download for Windows, unzip it and put “rclone.exe” into the same folder. Then enter “rclone config”, create a new connection with “n”, give it the name NAME (or one of your own, then replace it everywhere in the command), choose the service and sign in in the browser with the account named above. For a target on a drive or on the network this step does not apply.
+2278	List the snapshots: enter the “snapshots” command from above. restic asks for the password: type the password from this sheet (it is not shown while you type) and press Enter. If a list appears, target and password are correct.
+2279	Get the latest snapshot back: enter the “restore” command from above and answer the password question as in the previous step. The folder after “--target” should be empty or not exist yet (here {0}); choose a folder with enough free space. restic recreates the original path of the files in it: a file {1} then ends up in {2}.
+2281	If restic ends with “Fatal: There were 1 errors” and “failed to restore timestamp” for a folder such as C:\\Users, the files have still been restored completely: for such read-only folders Windows just does not allow the modification date to be set.
