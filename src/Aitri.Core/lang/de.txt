@@ -2025,3 +2025,95 @@
 2072	{0}: Rechnung bei der Versicherung einreichen
 2073	Regel Einreichen: Gesundheitsrechnung.
 2074	Seite {0}
+2075	_CSV exportieren …
+2076	_Zählerliste einlesen …
+2077	_Fixkostenliste einlesen …
+2078	Übersichten
+2079	bezahlt
+2080	unbekannt
+2081	Übersicht
+2082	Zahlungsstand
+2083	Tabelle der Übersicht
+2084	_Übersicht
+2085	Zahlungs_stand
+2086	Gerechnet aus den gespeicherten Belegdaten – ohne Gewähr. Doppelklick oder F3: Beleg ansehen · F5: neu rechnen · Esc: schließen
+2087	Übersichten gibt es hier nicht (kein Einstellungsort zum Schreiben).
+2088	Die Belegdaten ließen sich nicht lesen: {0}
+2089	Exportiert: {0}
+2090	Die Datei ließ sich nicht schreiben: {0}
+2091	{0} Zähler und {1} Ablesungen eingelesen.
+2092	{0} Fixkosten eingelesen.
+2093	Die Liste ließ sich nicht einlesen: {0}
+2094	Übersprungen: {0}
+2095	CSV für Excel
+2096	*.csv
+2097	text/csv
+2098	Übersicht exportieren
+2099	Tabelle (Excel oder CSV)
+2100	*.xlsx
+2101	Liste einlesen
+2102	rechnungen fixkosten zähler verbrauch ablesung kosten auswertung jahr excel csv export
+2103	overview.open
+2104	Übersichten öffnen
+2105	Keine Kopfzeile mit „Zählernummer“ gefunden (in den ersten zehn Zeilen).
+2106	Zeile {0}: keine Zählernummer.
+2107	Zeile {0}: Ablesung ohne lesbares Datum oder Stand.
+2108	Keine Zähler gefunden.
+2109	Keine Kopfzeile mit „Wer“ bzw. „Empfänger“ gefunden (in den ersten zehn Zeilen).
+2110	Zeile {0}: kein Empfänger.
+2111	Zeile {0}: Summenzeile.
+2112	Zeile {0}: Betrag „{1}“ nicht lesbar – ohne Betrag übernommen.
+2113	Keine Fixkosten gefunden.
+2114	Rechnungen
+2115	Rechnungen je Jahr nach Absender
+2116	Rechnungen je Jahr nach Kostenstelle
+2117	Rechnungen je Jahr nach Objekt
+2118	Rechnungen je Jahr nach Kategorie
+2119	Fixkosten
+2120	Zähler
+2121	Ablesungen
+2122	Verbrauch je Jahr
+2123	Arbeitspreis je Jahr
+2124	Typ
+2125	Stand
+2126	Fällig
+2127	1 Beleg ohne Betrag ist nicht mitgezählt.
+2128	{0} Belege ohne Betrag sind nicht mitgezählt.
+2129	{0} Belege ohne Betrag, Datum oder in anderer Währung als EUR sind nicht mitgezählt.
+2130	Wer
+2131	Wofür
+2132	Rhythmus
+2133	Betrag zuletzt
+2134	Quelle
+2135	Liste + Belege
+2136	Belege
+2137	Liste
+2138	Noch keine Fixkostenliste eingelesen – gezeigt wird, was die Belege als wiederkehrend ausweisen.
+2139	monatlich
+2140	vierteljährlich
+2141	halbjährlich
+2142	jährlich
+2143	seit voriger
+2144	Beleg
+2145	{0} Ablesungen sind kleiner als die vorige (Zählertausch oder Lesefehler?) – markiert.
+2146	Noch keine Ablesungen – sie kommen aus Versorgerabrechnungen und aus der eingelesenen Zählerliste.
+2147	Medium
+2148	Art
+2149	Versorger
+2150	Letzte Ablesung
+2151	Noch keine Zählerliste eingelesen – gezeigt werden die Zähler aus Versorgerabrechnungen.
+2152	Änderung zum Vorjahr
+2153	EUR/{0}
+2154	Markiert: Verbrauch weicht mehr als 30 % vom Vorjahr ab – Abrechnung prüfen.
+2155	Noch keine Versorgerabrechnung mit Zählernummer und Verbrauch.
+2156	(Absender unbekannt)
+2157	(ohne)
+2158	Immobilie
+2159	Energie
+2160	Gesundheit
+2161	Privat
+2162	Wiederkehrend
+2163	Reparatur/Wartung
+2164	Sanierung/Projekte
+2165	Nur .xlsx und .csv lassen sich einlesen – ältere .xls bitte in Excel als .xlsx speichern.
+2166	Die Arbeitsmappe hat kein lesbares Arbeitsblatt.
