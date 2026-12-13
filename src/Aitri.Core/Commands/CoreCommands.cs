@@ -284,6 +284,9 @@ namespace Aitri
             Add(r, "app.queue", "Aufträge anzeigen", AppCat, Always, c => c.Ui.ShowQueueAsync(), kiDirect: true);
             Add(r, "app.quit", "Beenden", AppCat, Always, c => c.Ui.QuitAsync(), keywords: "schließen ende exit", dangerous: true);
             Add(r, "app.info", "Über ai.TRI", AppCat, Always, c => c.Ui.ShowInfoAsync(), keywords: "über version lizenz hilfe");
+            // nur Palette und Info-Fenster; öffnet nur die Seite im Browser, ai.TRI fragt selbst nichts im Netz ab
+            Add(r, "app.checkUpdates", "Nach Updates suchen", AppCat, Always, c => c.Ui.OpenReleasePageAsync(),
+                keywords: "update aktualisierung neue version release download");
             // wie ein Rechtsklick auf die Cursorzeile (Kontextmenü-Taste, Umschalt+F10; Mac: eigene Taste)
             Add(r, "app.contextMenu", "Rechtsklickmenü", AppCat, Always, c => c.Ui.ShowContextMenuAsync(), inPalette: false);
         }

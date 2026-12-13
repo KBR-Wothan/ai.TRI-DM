@@ -43,8 +43,15 @@ namespace Aitri.Dialogs
             HeadingBlock.Text = heading;
             AutomationProperties.SetName(this, heading);
             BodyBox.Text = text;
+            // eine Liste mit je einem Eintrag je Stichpunkt (für Bildschirmleser „Eintrag n von m“, der Name ist der Stichpunkt selbst)
+            var items = new List<TextBlock>();
             foreach (string p in _points)
-                PointsPanel.Children.Add(new TextBlock { Text = @"• " + p, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            {
+                var item = new TextBlock { Text = @"• " + p, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 2) };
+                AutomationProperties.SetName(item, p);
+                items.Add(item);
+            }
+            PointsList.ItemsSource = items;
             if (!string.IsNullOrEmpty(note))
             {
                 NoteBlock.Text = note;
@@ -68,6 +75,7 @@ namespace Aitri.Dialogs
         internal string Heading => HeadingBlock.Text ?? "";
         internal string BodyText => BodyBox.Text ?? "";
         internal IReadOnlyList<string> PointTexts => _points;
+        internal ItemsControl PointItems => PointsList;
         internal string NoteText => NoteBlock.IsVisible ? NoteBlock.Text ?? "" : "";
         internal string SentText => SentBlock.Text ?? "";
 

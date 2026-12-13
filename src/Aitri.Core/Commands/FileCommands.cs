@@ -94,7 +94,7 @@ namespace Aitri
             List<string>? subdirs = tab.IsList ? items.Select(i => i.RelDir ?? "").ToList() : null;
             // eigene Kopie der Optionen: der Dialog darf sie ändern, ohne die Einstellungen zu ändern
             var proposal = new CopyRequest(sources, c.Ws.Inactive.Active.Path, c.Services.Settings.Copy.Clone(), move, StartNow: false,
-                TargetSubdirs: subdirs, FromList: tab.IsList) { ListBaseDir = tab.List?.BaseDir };
+                TargetSubdirs: subdirs, FromList: tab.IsList) { ListBaseDir = tab.List?.BaseDir, FromListKind = tab.List?.Kind };
             CopyRequest? req = await c.Ui.AskCopyAsync(proposal);
             if (req == null) return;
             int skipped = 0;

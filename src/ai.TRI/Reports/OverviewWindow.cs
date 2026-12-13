@@ -163,7 +163,7 @@ namespace Aitri.Reports
             _busy++;
             try
             {
-                _data = await Task.Run(() => new Overviews.Data(docs.All(), docs.Tasks(), docs.Meters(), docs.Readings(), docs.FixedCosts()));
+                _data = await Task.Run(() => new Overviews.Data(docs.All(), docs.Tasks(), docs.Meters(), docs.Readings(), docs.FixedCosts(), docs.PaidShas()));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

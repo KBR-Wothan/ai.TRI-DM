@@ -41,7 +41,9 @@ namespace Aitri
     /// <see cref="RenameBatch"/>, an der Stelle des letzten): ihr Ursprungsort darf auch belegt sein, wenn er das Ziel eines anderen
     /// Renamed-Schritts derselben Aktion ist – er wird im selben Lauf frei (Tausch, Ringe).</item>
     /// <item>Copied/Created: der Eintrag liegt mit gleichem Stempel da und kann in den Papierkorb (<see cref="IShell.CanRecycle"/>) –
-    /// endgültig gelöscht wird bei einer Rücknahme nie.</item>
+    /// endgültig gelöscht wird bei einer Rücknahme nie. Ausnahme (nur <see cref="UndoStepKind.Created"/>, nie Copied/Moved): ein angelegter
+    /// Ordner, in den andere Schritte der Aktion etwas verschoben haben und in dem seither Fremdes liegt, ist kein Hindernis – er bleibt
+    /// samt Fremdem stehen, alle übrigen Schritte laufen (<see cref="UndoCheck.Notes"/> nennt ihn).</item>
     /// <item>Recycled: der Originalpfad ist frei und das Element liegt noch im Papierkorb (<see cref="IShell.CanRestoreFromRecycleBin"/>).</item>
     /// </list>
     /// Ein Schritt ohne Stempel (Ziel war beim Aufzeichnen nicht lesbar) ist nicht prüfbar und damit ein Problem. Der Stempel eines Ordners
@@ -64,15 +66,21 @@ namespace Aitri
         public static UndoCheck Check(IPlatform p, UndoAction a, CancellationToken ct)
         {
             var notes = new List<string>();
-            IReadOnlyList<UndoProblem> problems = Inspect(p, a, notes, ct);
+            var kept = new HashSet<int>();
+            IReadOnlyList<UndoProblem> problems = Inspect(p, a, notes, ct, kept);
+            foreach (int i in kept.Order()) notes.Add(KeptNote(a.Steps[i].To));
             return new UndoCheck(problems.Count == 0, problems.Select(x => x.ToString()).ToArray()) { Notes = notes };
         }
 
         /// <summary>
         /// Die Hindernisse einzeln (Pfad und Grund) – für die Issues des Rücknahme-Auftrags. Mit <paramref name="notes"/> kommen die Hinweise
-        /// für die Rückfrage dazu (sonst werden sie gar nicht erst ermittelt).
+        /// für die Rückfrage dazu (sonst werden sie gar nicht erst ermittelt). Mit <paramref name="kept"/> (Indizes der Schritte) bleibt ein
+        /// angelegter Ordner, in dem seither anderes liegt, kein Hindernis: er steht dort drin und bleibt bei der Rücknahme stehen – nur wenn
+        /// andere Schritte der Aktion in ihm lagen (Ordner angelegt, Dateien hinein verschoben); ein angelegter Ordner mit kopiertem Inhalt
+        /// wanderte samt Fremdem in den Papierkorb und wird weiter abgelehnt.
         /// </summary>
-        internal static IReadOnlyList<UndoProblem> Inspect(IPlatform p, UndoAction a, List<string>? notes = null, CancellationToken ct = default)
+        internal static IReadOnlyList<UndoProblem> Inspect(IPlatform p, UndoAction a, List<string>? notes = null, CancellationToken ct = default,
+            HashSet<int>? kept = null)
         {
             var problems = new List<UndoProblem>();
             var state = new State(p.Fs);
@@ -90,7 +98,7 @@ namespace Aitri
                     renamesChecked = true;
                     continue;
                 }
-                UndoProblem? problem = CheckStep(p, state, a.Steps[i], notes, ct);
+                UndoProblem? problem = CheckStep(p, state, a, i, notes, ct, kept);
                 if (problem != null) problems.Add(problem);
             }
             return problems;
@@ -134,8 +142,75 @@ namespace Aitri
             return problems;
         }
 
-        static UndoProblem? CheckStep(IPlatform p, State state, UndoStep s, List<string>? notes, CancellationToken ct)
+        /// <summary>Hinweis für die Rückfrage und die Meldung des Auftrags: der angelegte Ordner bleibt stehen.</summary>
+        internal static string KeptNote(string folder) => L.F("Ordner {0} bleibt – darin liegt inzwischen anderes", folder);
+
+        /// <summary>
+        /// Orte, an denen andere noch offene Schritte der Aktion etwas im Ordner dieses Schritts hinterlassen haben (Verschobenes, Umbenanntes,
+        /// Kopiertes, Angelegtes unter ihm). Leer: der Ordner war nicht Behälter für Verschobenes, sondern selbst der Inhalt (angelegt beim
+        /// Kopieren in einen neuen Zielordner).
+        /// </summary>
+        static List<string> OtherStepsInside(IFileSystem fs, UndoAction a, int i)
         {
+            string folder = a.Steps[i].To;
+            var done = new HashSet<int>(a.UndoneSteps);
+            var inside = new List<string>();
+            for (int j = 0; j < a.Steps.Count; j++)
+            {
+                if (j == i || done.Contains(j)) continue;
+                UndoStep o = a.Steps[j];
+                string at = o.Kind == UndoStepKind.Recycled ? o.From : o.To;
+                if (!string.IsNullOrEmpty(at) && !fs.NameComparer.Equals(FsPath.Normalize(at), FsPath.Normalize(folder))
+                    && FsPath.IsSameOrInside(folder, at, fs.NameComparer)) inside.Add(at);
+            }
+            return inside;
+        }
+
+        /// <summary>
+        /// Liegt im Ordner etwas, das keiner der <paramref name="known"/> Orte (und kein Ordner auf dem Weg dorthin) erklärt? Das ist Fremdes:
+        /// vom Nutzer oder einem anderen Programm seither hineingelegt. Was unter einem bekannten Ort liegt, zählt zu ihm (verschobener Ordner).
+        /// </summary>
+        static bool HasForeignContent(IFileSystem fs, string folder, IReadOnlyList<string> known, CancellationToken ct)
+        {
+            var pending = new Stack<string>();
+            pending.Push(folder);
+            while (pending.Count > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                string d = pending.Pop();
+                foreach (FileEntry e in fs.Enumerate(d, ct))
+                {
+                    string path = FsPath.Combine(d, e.Name);
+                    if (known.Any(k => FsPath.IsSameOrInside(k, path, fs.NameComparer))) continue;                 // er selbst oder in ihm: bekannt
+                    if (e.IsDir && !e.IsLink && known.Any(k => FsPath.IsSameOrInside(path, k, fs.NameComparer))) pending.Push(path);   // Weg zu einem
+                    else return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Ein angelegter Ordner, der „seither verändert“ ist, bleibt statt abgelehnt zu werden, wenn andere Schritte der Aktion in ihm lagen
+        /// und jetzt Fremdes darin liegt: die Rücknahme holt das Ihre heraus und lässt den Ordner samt Fremdem stehen. Nicht prüfbar (Zugriff
+        /// scheitert): wie bisher abgelehnt.
+        /// </summary>
+        static bool KeepsForeign(IFileSystem fs, UndoAction a, int i, CancellationToken ct)
+        {
+            List<string> known = OtherStepsInside(fs, a, i);
+            if (known.Count == 0) return false;
+            try
+            {
+                return HasForeignContent(fs, a.Steps[i].To, known, ct);
+            }
+            catch (Exception e) when (JobErrors.Classify(e, a.Steps[i].To) != null)
+            {
+                return false;
+            }
+        }
+
+        static UndoProblem? CheckStep(IPlatform p, State state, UndoAction a, int index, List<string>? notes, CancellationToken ct, HashSet<int>? kept)
+        {
+            UndoStep s = a.Steps[index];
             IFileSystem fs = p.Fs;
             switch (s.Kind)
             {
@@ -159,10 +234,22 @@ namespace Aitri
                 case UndoStepKind.Copied:
                 case UndoStepKind.Created:
                 {
-                    if (CheckPresent(state, s) is { } missing) return missing;
+                    UndoProblem? missing = CheckPresent(state, s);
+                    if (missing != null && s.Kind == UndoStepKind.Created && kept != null && s.Stamp is { IsDir: true }
+                        && missing.Reason == L.T("Seither verändert") && KeepsForeign(fs, a, index, ct))
+                    {
+                        kept.Add(index);
+                        return null;
+                    }
+                    if (missing != null) return missing;
                     // die billige Frage zuerst: ohne Papierkorb muss niemand den ganzen Baum (womöglich auf einem NAS) durchlaufen
                     if (!Ask(() => p.Shell.CanRecycle(s.To))) return new UndoProblem(s.To, L.T("Kein Papierkorb – würde endgültig gelöscht"));
-                    if (CheckContent(fs, state, s, notes, ct) is { } changed) return changed;
+                    if (CheckContent(fs, state, s, notes, ct) is { } changed)
+                    {
+                        if (s.Kind != UndoStepKind.Created || kept == null || !KeepsForeign(fs, a, index, ct)) return changed;
+                        kept.Add(index);
+                        return null;
+                    }
                     state.Free(s.To);
                     return null;
                 }

@@ -46,6 +46,7 @@ namespace Aitri.Core.Tests
         public List<string?> SettingsGroups { get; } = new();
         public Task ShowSettingsAsync(string? group = null) { SettingsGroups.Add(group); return Done(nameof(ShowSettingsAsync)); }
         public Task ShowInfoAsync() => Done(nameof(ShowInfoAsync));
+        public Task OpenReleasePageAsync() => Done(nameof(OpenReleasePageAsync));
         public Task ShowKeyMapAsync() => Done(nameof(ShowKeyMapAsync));
         public Task ShowQueueAsync() => Done(nameof(ShowQueueAsync));
         public Task ShowColumnsAsync() => Done(nameof(ShowColumnsAsync));

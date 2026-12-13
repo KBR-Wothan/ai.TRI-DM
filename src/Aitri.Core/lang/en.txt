@@ -2450,3 +2450,10 @@
 2846	Sent: names, size and date of the files and the names of the subfolders – no contents.
 2847	_Get suggestion
 2848	Tidy up folder only works in a folder.
+2849	1 action cannot be undone (no recycle bin).
+2850	The page {0} cannot be opened: {1}
+2852	Check for updates
+2853	update upgrade new version release download
+2854	Folder {0} stays – something else has been put in it since
+2855	Check for _updates
+2856	Bullet points
