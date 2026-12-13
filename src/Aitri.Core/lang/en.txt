@@ -1882,7 +1882,6 @@
 2274	Loans
 2275	Reminders
 2276	Reminder without invoice
-2277	No guarantee: paid is what the document, the payment method or a completed payment task shows.
 2278	{0} chargeable documents without amount or date are not counted.
 2279	Year = end of the service period, otherwise document date. Basis for the statement, not a statement.
 2280	Cost type
@@ -1929,3 +1928,59 @@
 2321	Rule lease end: according to the document{0}.
 2322	{0}: settle reminder{1}
 2323	Rule reminder: reminder level {0} according to the document{1}.
+2324	_Import transactions …
+2325	Re_match
+2326	Re_ject
+2327	View document (F_3)
+2328	As _CSV …
+2329	Match bank transactions
+2330	Bank transactions
+2331	CSV export from online banking (e.g. Commerzbank: transactions → export CSV). No bank access, no booking: ai.TRI only reads. F3: view document · F5: reload · Esc: close
+2332	Payment matching is not possible here (no writable settings location).
+2333	No transactions yet – choose "Import transactions …" and the CSV file from online banking.
+2334	{0} transactions · {1} matched · {2} proposals to check · {3} debits without document
+2335	Transaction of {0}: {1} {2} – {3}
+2336	Creditor ID {0} · Mandate {1}
+2337	Match: {0} – {1}
+2338	{0} could not be imported: {1}
+2339	Rematched: {0} payments matched with certainty, {1} proposals to check
+2340	Transactions (CSV or Excel)
+2341	Import transactions
+2342	bank statement transactions bank csv payment paid matching commerzbank sparkasse direct debit transfer open items
+2343	payments.open
+2344	The file has no header row with booking date and amount – is it a transaction export from online banking?
+2345	{0} new transactions, {1} already known, {2} rows unreadable · {3} payments matched with certainty, {4} proposals to check
+2346	automatic
+2347	confirmed manually
+2348	Reopened: the match of the bank transaction was rejected.
+2349	Payment of {0} for {1} to {2}
+2350	Done by bank transaction: {0}.
+2351	Creditor ID
+2352	Mandate reference
+2353	No guarantee: paid is what the document, the payment method, a completed payment task or a matched bank transaction shows.
+2354	Amount equal
+2355	Amount differs ({0} instead of {1})
+2356	Number {0} in the payment reference
+2357	Creditor ID equal
+2358	Name matches
+2359	Check proposals
+2360	Matched payments
+2361	Debits without document
+2362	Invoices without payment
+2363	All transactions
+2364	Counterparty
+2365	Payment reference
+2366	Document amount
+2367	Certainty
+2368	Reason
+2369	Proposals are not saved: only "Confirm" matches and completes the payment task. No guarantee.
+2370	Confirmed manually or automatically (amount equal and number or creditor ID matches, unique). No guarantee.
+2371	Proposals
+2372	Invoices for which neither the document nor a payment task nor a bank transaction shows a payment. No guarantee.
+2373	Account
+2374	Match
+2375	Debits for which no document was found – is a document missing in the archive, or is it a payment without an invoice?
+2376	Sum of transactions: {0}
+2377	certain
+2378	likely
+2379	uncertain
