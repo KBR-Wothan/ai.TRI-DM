@@ -1,0 +1,63 @@
+﻿# Texte der bis Version 1.3.1 angebotenen Sprachen (fr, uk, pl, sr, es, it) – nur, damit „Rückgängig“
+# Ergebnisdateien aus diesen Sprachen weiter lesen kann. Format: fremder Text <TAB> deutscher Schlüssel.
+Quarantaine	Quarantäne
+Renommé	Umbenannt
+Déplacé	Verschoben
+Ancien chemin	Alter Pfad
+Nouveau chemin	Neuer Pfad
+État	Status
+Taille (octets)	Größe (Bytes)
+(dossier)	(Ordner)
+Référence adaptée	Verweis angepasst
+Карантин	Quarantäne
+Перейменовано	Umbenannt
+Переміщено	Verschoben
+Старий шлях	Alter Pfad
+Новий шлях	Neuer Pfad
+Дія	Aktion
+Стан	Status
+Тип	Typ
+Розмір (байти)	Größe (Bytes)
+(папка)	(Ordner)
+Посилання оновлено	Verweis angepasst
+Kwarantanna	Quarantäne
+Zmieniono nazwę	Umbenannt
+Przeniesiono	Verschoben
+Stara ścieżka	Alter Pfad
+Nowa ścieżka	Neuer Pfad
+Akcja	Aktion
+Stan	Status
+Rozmiar (bajty)	Größe (Bytes)
+Odwołanie dostosowane	Verweis angepasst
+Karantin	Quarantäne
+Preimenovano	Umbenannt
+Premešteno	Verschoben
+Stara putanja	Alter Pfad
+Nova putanja	Neuer Pfad
+Radnja	Aktion
+Stanje	Status
+Tip	Typ
+Veličina (bajtovi)	Größe (Bytes)
+(fascikla)	(Ordner)
+Referenca prilagođena	Verweis angepasst
+Cuarentena	Quarantäne
+Nombre cambiado	Umbenannt
+Movido	Verschoben
+Ruta anterior	Alter Pfad
+Ruta nueva	Neuer Pfad
+Acción	Aktion
+Estado	Status
+Tipo	Typ
+Tamaño (bytes)	Größe (Bytes)
+(carpeta)	(Ordner)
+Referencia ajustada	Verweis angepasst
+Quarantena	Quarantäne
+Rinominato	Umbenannt
+Spostato	Verschoben
+Percorso precedente	Alter Pfad
+Nuovo percorso	Neuer Pfad
+Azione	Aktion
+Stato	Status
+Dimensione (byte)	Größe (Bytes)
+(cartella)	(Ordner)
+Riferimento adattato	Verweis angepasst

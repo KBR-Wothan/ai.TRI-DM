@@ -81,7 +81,7 @@ Prüfzeit des Autors unter Windows. Größen: S ≈ 1 Block, M ≈ 2–3, L ≈ 
 - ArchiveManager: Tag `v1.8.2`, README-Hinweis „wird in ai.TRI DM überführt, nur noch Fehlerbehebungen“.
 - **Geschichte mitnehmen (entschieden):** den ArchiveManager mit `git filter-repo --to-subdirectory-filter` in einen Zweig holen und
   in ai.TRI-DM zusammenführen (`--allow-unrelated-histories`), statt Dateien nur zu kopieren. Dann bleibt `git blame`/`log` für
-  jede Zeile erhalten (nach dem Verschieben in neue Projekte mit `git log --follow`; Herkunft zusätzlich per Tag `archivemanager-1.8.2`). 
+  jede Zeile erhalten (nach dem Verschieben in neue Projekte mit `git log --follow`; Herkunft zusätzlich per Tag `archivemanager-v1.8.2`). 
 - Ordner im neuen Repo: `legacy/ArchiveManager/` (unveränderter Stand, wird nicht gebaut) als Quelle für die folgenden Schritte;
   er wird mit U6 gelöscht.
 
@@ -160,7 +160,7 @@ Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:
   **Ideenspeicher** aus `%LOCALAPPDATA%\CSS ArchiveManager\Woerter` einlesen, falls dort etwas Gepflegtes liegt.
 - `legacy/ArchiveManager/` löschen, Konzept 5.9/6 auf „erledigt“ setzen.
 - **Repository `CSS-ArchiveManager` löschen** (Entscheidung des Autors, 2026-12-13) – erst **nach ausdrücklicher Bestätigung** im
-  Moment der Löschung, weil nicht umkehrbar. Voraussetzung: Geschichte ist per U0 im ai.TRI-DM-Repo, Tag `archivemanager-1.8.2` gesetzt.
+  Moment der Löschung, weil nicht umkehrbar. Voraussetzung: Geschichte ist per U0 im ai.TRI-DM-Repo, Tag `archivemanager-v1.8.2` gesetzt.
 
 **Summe:** etwa 16–22 Arbeitsblöcke plus Prüfungen unter Windows. Oberflächen in der Reihenfolge des Autors: **Prüfen, Verteilen,
 Sichern**. U1 und U2 können nach U1a parallel laufen; U3 braucht U1, U4 braucht U2 (und sinnvollerweise U3), U5 braucht U4, U6 kommt zuletzt.
@@ -236,6 +236,6 @@ Entschieden (2026-12-13):
 - **Altes Repository:** am Ende löschen, nach ausdrücklicher Bestätigung im Moment der Löschung.
 - **Zählung:** Reihe „U0–U6“ vor Stand 5.
 - **Geschichte:** wird mitgenommen – die Git-Historie des Repos `CSS-ArchiveManager` kommt in U0 per `git filter-repo` in das Repo
-  `ai.TRI-DM` (Tag `archivemanager-1.8.2`), bevor das alte Repo gelöscht wird.
+  `ai.TRI-DM` (Tag `archivemanager-v1.8.2`), bevor das alte Repo gelöscht wird.
 
 Keine Entscheidung mehr offen; Umsetzung beginnt mit U0 nach Freigabe dieses Plans.
