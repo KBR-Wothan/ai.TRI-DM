@@ -1,13 +1,13 @@
 # Offene Punkte nach Stufe 2 (Sicherung über die Oberfläche, Cloud-Ziele, Spiegel)
 
 Stand: Abschluss von Stufe 2 am 2026-12-10. Alles hier wurde in den Prüfungen gefunden, bewusst
-zurückgestellt und ist kein Fehler im Normalbetrieb. Diese Liste gehört in die Planung von Stufe 3
-(Verschlüsselung je Ziel) und wird dort abgearbeitet oder ausdrücklich verworfen.
+zurückgestellt und ist kein Fehler im Normalbetrieb. Diese Liste gehörte in die Planung von Stufe 3
+(Verschlüsselung je Ziel). **Fortgeschrieben am Ende von Stufe 3 (1.9.0):** Was dort erledigt wurde, ist mit „erledigt in 1.9.0“ gekennzeichnet; alles Übrige steht unverändert in `2026-12-12-offene-punkte-nach-stufe-3.md` (Abschnitt c).
 
 ## Vor Stufe 3 erledigen – acht von neun erledigt in 1.8.2
 
 Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `MirrorTests.cs` und
-`RemoteRunTests.cs`); offen bleibt RCLONE_CONFIG_PASS, siehe dort.
+`RemoteRunTests.cs`); RCLONE_CONFIG_PASS ist in 1.9.0 umgesetzt, die Prüfung mit echter Anmeldung steht aus, siehe dort.
 
 - **Job Object für rclone-Kindprozesse:** `ChildJob` (Windows-Job-Objekt, KILL_ON_JOB_CLOSE);
   `Rclone` bindet jeden gestarteten Prozess daran. Endet das Programm hart, beendet Windows rclone
@@ -23,7 +23,7 @@ Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `Mirror
   scheitern, bis er ergänzt ist.
 - **TargetCompare:** nutzt `BackupRunner.ScanSources` und `BackupRunner.OpenTarget` gemeinsam mit
   dem Lauf.
-- **RCLONE_CONFIG_PASS – OFFEN, nicht erledigt:** rclone startet den Browser als Kindprozess; der
+- **RCLONE_CONFIG_PASS – umgesetzt in 1.9.0 (Weg b), Prüfung mit echter Anmeldung offen:** Die Anmeldung gibt das Kennwort über `--password-command` aus einer benannten Pipe, nicht mehr über die Umgebung (rclone 1.76.0 schreibt es nicht selbst dorthin; Abweichung 18 im Plan, `docs\Pruefliste-Anmeldung-Kennwort.md`). Ursprünglicher Befund: rclone startet den Browser als Kindprozess; der
   erbt rclones Umgebung (mit dem Kennwort der Konfiguration), wenn noch kein Browser läuft. Die
   Vererbung selbst ließ sich im Test nicht abfangen; sie folgt aus dem Verhalten von Windows.
   Geprüft mit rclone 1.76.0, was nicht geht: `--auth-no-open-browser` kennt nur `rclone authorize`,
@@ -55,13 +55,13 @@ Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `Mirror
 
 ## Konten und Anmeldung
 
-- `Remotes()` liefert bei einem rclone-Fehler eine leere Liste; ein vorübergehender Fehler erscheint
+- **Erledigt in 1.9.0.** `Remotes()` liefert bei einem rclone-Fehler eine leere Liste; ein vorübergehender Fehler erscheint
   dann als „Anmeldung fehlt“.
 - `ConfigStep.Parse`: Option null mit gesetztem Error gilt als Erfolg; reines JSON auf stdout nach
   echter Anmeldung ungeprüft (letzten `{…}`-Block auswerten).
 - Abbruch-Wettlauf in `CloudLogin.Send` (Abbruch vor der Phase prüfen).
 - „Neu anmelden“ nach verlorenem Kennwort verliert die eigene Client-ID für Dropbox/OneDrive.
-- Geheimnis bleibt in verborgenen Eingabefeldern des Assistenten stehen; Fehlertext im
+- Geheimnis bleibt in verborgenen Eingabefeldern des Assistenten stehen (1.9.0: die Kennwortfelder des Kennwort-Schritts werden geleert); Fehlertext im
   Kontenfenster wird überschrieben.
 - Assistent-Regeln (Test-Pflicht, Client-ID-Pflicht) gelten nur im Formular, nicht im Kern.
 - `IsEncrypted` fängt nur IOException; `AccountStore.Save` mit festem Temp-Namen.
@@ -81,7 +81,7 @@ Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `Mirror
 - Spiegel: eigener Spiegel ohne Markierung bleibt gesperrt; `rmdirs` entfernt auch fremde leere
   Unterordner einer entfernten Quelle; verwaiste Quellordner nach Verlust des lokalen Stands;
   Abgleich listet jeden Quellordner zusätzlich rekursiv; Wechsel der Ablageart eines Ziels darf die
-  Oberfläche nicht erlauben.
+  Oberfläche nicht erlauben (Wechsel der Ablageart: erledigt in 1.9.0, gesperrt).
 - Umwandlung älterer Spiegel-Markierung lässt nicht lesbare Quellen aus der Beanspruchung aus.
 - `Normalize` verändert den Auftrag des Aufrufers im Lauf (auch im Probelauf); `NextStamp` listet
   `versionen` je Lauf eine Ebene (wächst mit der Geschichte).
@@ -95,7 +95,7 @@ Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `Mirror
 - IsHeld-Abfrage (bis ca. 0,3 s) und Lesen von jobs.json/verlauf.tsv im UI-Thread (spürbar bei
   umgeleitetem APPDATA auf ein Netzlaufwerk); `Browse`/`SafeExists` prüfen Ordner im UI-Thread
   (tote Netzquelle blockiert).
-- X-Knopf im Auftragsfenster verwirft Änderungen ohne Rückfrage.
+- **Erledigt in 1.9.0.** X-Knopf im Auftragsfenster verwirft Änderungen ohne Rückfrage.
 - Probelauf auf einer Auftragszeile öffnet je Ziel ein Fenster.
 - Vergleichsansicht: „Neu einlesen“ während einer Sicherung verwirft die Anzeige; Tastaturfalle
   Tab; Datei am Ziel unter gleichnamigem Quellordner nicht holbar; Zusammenführen in fremden Ordner
@@ -109,7 +109,7 @@ Acht Punkte sind umgesetzt (Tests: `BeforeStage3Tests.cs`, dazu Tests in `Mirror
   „Format“; `Assert.False(step.Failed)` in RcloneConfigTests; Reconnect ohne Token; Classify mit
   Groß-/Kleinschreibung, null, Texte für Netz/Google/Englisch; Queue-catch; Dispose-Wartezeit;
   ungetestete Spiegel-Zweige (Löschfehler, „Löschung steht aus“); Dialoge nicht automatisiert.
-- en.txt: uneinheitlicher Gedankenstrich („-“ statt „–“).
+- **Erledigt in 1.9.0.** en.txt: uneinheitlicher Gedankenstrich („-“ statt „–“).
 - Prüfliste J: Quellpfad in Fall 1 nicht ausgeschrieben, Formulierung in Fall 2 widersprüchlich.
 - README: „Abbrechen ist gefahrlos“ ist eine starke Aussage (durch Tests gedeckt, sorgfältig halten).
 

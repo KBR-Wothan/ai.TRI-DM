@@ -45,16 +45,27 @@ Der Bereich **Sichern** (Umschaltung `Prüfen | Sichern` oben im Hauptfenster) k
 - **Verlauf** und Protokolle je Ziel, **Ziel öffnen** (Explorer bzw. Webseite des Anbieters), **Verbundene Konten …** (Cloud-Konten neu anmelden oder abmelden).
 - Löschen eines Auftrags löscht nie Daten an den Zielen.
 
-**Zielarten:** lokaler Ordner, Netzlaufwerk (ein Laufwerksbuchstabe wird in den UNC-Pfad umgeschrieben), Dropbox, OneDrive (privat und geschäftlich) und Google Drive. Cloud-Ziele melden sich im Browser an; für Google Drive führt der Assistent durch das Anlegen einer eigenen Client-ID (empfohlen, weil rclones gemeinsame ID 2026 eingestellt wird). Die Anmeldedaten liegen verschlüsselt im Datenordner (Kennwort zufällig, per Windows-Benutzerschutz abgelegt). Es gibt keine Verschlüsselung der Dateien selbst: Bei Cloud-Zielen kann der Anbieter sie lesen.
+**Zielarten:** lokaler Ordner, Netzlaufwerk (ein Laufwerksbuchstabe wird in den UNC-Pfad umgeschrieben), Dropbox, OneDrive (privat und geschäftlich) und Google Drive. Cloud-Ziele melden sich im Browser an; für Google Drive führt der Assistent durch das Anlegen einer eigenen Client-ID (empfohlen, weil rclones gemeinsame ID 2026 eingestellt wird). Die Anmeldedaten liegen verschlüsselt im Datenordner (Kennwort zufällig, per Windows-Benutzerschutz abgelegt). Bei den Ablagearten „mit Zeitreise“ und „Spiegel“ gibt es keine Verschlüsselung der Dateien selbst: Bei Cloud-Zielen kann der Anbieter sie lesen. Wer das nicht will, wählt die Ablageart „verschlüsselt“.
 
 **Ablagearten** (je Ziel wählbar)
 
 - **mit Zeitreise:** das Ziel hält den aktuellen Stand und hebt ältere Fassungen geänderter und gelöschter Dateien auf (Aufbau unten).
 - **Spiegel:** das Ziel ist eine genaue Lesekopie: `<Ziel>\<Quellname>\…`, dazu nur die Datei `_ArchiveManager-Spiegel.txt`. In der Quelle Gelöschtes wird am Ziel gelöscht, es gibt keine Versionen. **Ein Spiegel ist keine Sicherung:** Was in der Quelle gelöscht oder beschädigt wird, ist nach dem nächsten Lauf auch im Spiegel so. Für Cloud-Spiegel den Ordner beim Anbieter nur mit Leserechten teilen. Ein Auftrag ohne Ziel mit Zeitreise zeigt dazu einen Hinweis.
+- **verschlüsselt:** ein Lauf sichert alle Quellen des Auftrags als **einen Stand** in ein [restic](https://restic.net)-Repository, mit einem Kennwort je Auftrag. Am Ziel liegt nur das Repository: gleichförmige, verschlüsselte Datenblöcke, **kein** Protokoll, keine Verwaltungsdatei, kein Auftragsname, keine lesbaren Dateinamen, Ordner oder Größen. Auch bei Cloud-Zielen sieht der Anbieter nichts Lesbares. Gleiche Inhalte werden nur einmal abgelegt, die Daten werden komprimiert. Was gesichert wird (Ausschlüsse, Datenmüll, „nur online“-Dateien), bestimmt das Programm wie bei den anderen Ablagearten; Zähler und Probelauf stammen aus dem lokalen Stand. Ein Auftrag darf Ziele verschiedener Ablagearten haben; alle verschlüsselten Ziele eines Auftrags teilen das Kennwort.
+
+**Verschlüsselte Ablage: Kennwort, Notfallblatt, Zurückholen**
+
+- **Kennwort:** Beim ersten verschlüsselten Ziel eines Auftrags erzeugt das Programm ein Kennwort (zum Abtippen vom Papier gemacht) oder nimmt ein eigenes; ein neues eigenes Kennwort besteht nur aus druckbaren ASCII-Zeichen (keine Umlaute), weil man es im Notfall sicher eintippen können muss. Es liegt, mit dem Windows-Benutzerschutz verschlüsselt, im Datenordner, nie in `jobs.json`, in Protokollen oder in Befehlszeilen. **Ohne das Kennwort ist die Sicherung unwiderruflich unlesbar.**
+- **Notfallblatt:** Ein druckbares Blatt (HTML, in der Sprache der Oberfläche) mit dem Kennwort, dem Ziel und den wörtlichen Befehlen zum Zurückholen ohne ArchiveManager. Das Programm behält keine Kopie. Ein verschlüsseltes Ziel lässt sich erst sichern, wenn bestätigt ist, dass das Blatt gedruckt oder sicher abgelegt ist (Oberfläche, Warteschlange und `--cli job` gleich; Rückgabewert 19). Das Blatt nicht nur in einem Ordner ablegen, der allein in dieses Ziel gesichert wird.
+- **Zurückholen:** Bis zu einer späteren Wiederherstellen-Stufe geht das nur über die Kommandozeile von restic, nach den Befehlen auf dem Notfallblatt (`restic snapshots`, `restic restore latest --target <leerer Ordner>`). restic legt dabei den vollen ursprünglichen Pfad unter dem Zielordner an (aus `C:\Daten\a.txt` wird `<Ordner>\C\Daten\a.txt`). Im Programm gibt es für verschlüsselte Ziele keine Vergleichsansicht, kein „Kopie holen“, keine Aufbewahrungsfristen und keine Schattenkopie.
+- **Vorhandene Sicherung verbinden:** Im Zielassistenten lässt sich ein vorhandenes Repository verbinden (nach einem Rechnerwechsel oder nach dem Löschen und Neuanlegen des Auftrags): Kennwort vom Notfallblatt eingeben, das Programm prüft es lesend am Ziel und setzt die vorhandene Sicherung fort. Das ist ein Rechnerwechsel, kein Parallelbetrieb: Zwei Rechner, die zugleich in dasselbe Repository sichern, sind nicht vorgesehen.
+- **Kein stilles Neuanlegen:** Das Programm merkt sich die Kennung des Repositorys. Fehlt es am Ziel (Ordner geleert, anderes Laufwerk unter demselben Buchstaben), legt es **nicht** still ein neues an, sondern meldet es (Rückgabewert 21). Ein Repository wird nur in einem leeren Zielordner angelegt, der noch keine gemerkte Kennung hat.
+- **Kennwort ändern:** im Auftragsfenster; alle verschlüsselten Ziele des Auftrags müssen erreichbar sein. Danach öffnet das alte Kennwort nichts mehr; neues Notfallblatt und neue Bestätigung nötig.
+- **Grenzen:** Ist eine ganze Quelle nicht erreichbar (Laufwerk fehlt, Netz weg), entsteht **kein** Stand und das Ziel bleibt unberührt. Einzelne nicht lesbare Dateien führen zu einem Stand mit Warnungen. Dateinamen, die auf Punkt oder Leerzeichen enden, kann restic unter Windows nicht lesen: Sie fehlen im Stand und werden bei jedem Lauf erneut als Warnung genannt. Nach hartem Beenden eines Laufs kann ein Ziel bis zu etwa 30 Minuten als „gesperrt“ gemeldet werden.
 
 **Vergleichsansicht:** „Vergleichen …“ auf einer Zielzeile zeigt Quelle und aktuellen Stand am Ziel nebeneinander (gleich, nur Quelle, nur Ziel, verschieden; Größe und Zeit mit 2 s Toleranz, kein Inhaltsvergleich). Die Ansicht liest nur. **Kopie holen** (F5) kopiert markierte Dateien oder Ordner vom Ziel in einen wählbaren lokalen Ordner, der nicht in einer Quelle und nicht im Ziel liegen darf; vorhandene Dateien werden nie überschrieben (neuer Name mit „ (2)“).
 
-**Datenordner:** `%APPDATA%\CSS ArchiveManager` (mit `data=<Ordner>` lässt sich ein anderer nehmen) enthält `jobs.json` (Aufträge), `konten.json` (Cloud-Konten ohne Anmeldedaten), `rclone.conf` und `rclone.pass` (Cloud-Anmeldungen, verschlüsselt), `rclone-lokal.conf`, den lokalen Stand je Ziel (`stand\`) und die Protokolle (`protokolle\<Auftrags-Id>\`). Aufträge lassen sich in der Oberfläche anlegen; die Datei kann auch von Hand geschrieben werden. Beispiel mit Platzhalterpfaden (`Kind`: `Local`, `Network`, `Dropbox`, `OneDrive`, `GoogleDrive`; `Mode`: `TimeTravel` oder `Mirror`; bei Cloud-Zielen ist `Remote` der Name des Kontos in der Konfiguration und `Path` der Ordner beim Anbieter, die Anmeldung selbst gehört in den Assistenten):
+**Datenordner:** `%APPDATA%\CSS ArchiveManager` (mit `data=<Ordner>` lässt sich ein anderer nehmen) enthält `jobs.json` (Aufträge), `konten.json` (Cloud-Konten ohne Anmeldedaten), `rclone.conf` und `rclone.pass` (Cloud-Anmeldungen, verschlüsselt), `rclone-lokal.conf`, den lokalen Stand je Ziel (`stand\`) und die Protokolle (`protokolle\<Auftrags-Id>\`). Aufträge lassen sich in der Oberfläche anlegen; die Datei kann auch von Hand geschrieben werden. Beispiel mit Platzhalterpfaden (`Kind`: `Local`, `Network`, `Dropbox`, `OneDrive`, `GoogleDrive`; `Mode`: `TimeTravel`, `Mirror` oder `Encrypted`; bei Cloud-Zielen ist `Remote` der Name des Kontos in der Konfiguration und `Path` der Ordner beim Anbieter, die Anmeldung selbst gehört in den Assistenten):
 
 ```json
 [
@@ -122,6 +133,17 @@ Aufbau des Ziels mit Zeitreise (die Ordnernamen sind immer deutsch):
 ```
 
 Protokolle liegen außerdem lokal unter `<Datenordner>\protokolle\<Auftrags-Id>\`; bei Spiegeln nur dort. Eine Anleitung zum Prüfen mit echten Cloud-Konten steht in `docs\Pruefliste-Cloud-Ziele.md`.
+
+Eine Anleitung zum Prüfen verschlüsselter Ziele mit echten Cloud-Konten steht in `docs\Pruefliste-Verschluesselte-Ziele.md`.
+
+## Mitgelieferte Werkzeuge
+
+`build.cmd` (bzw. `tools\get-tools.ps1`) lädt zwei fremde Programme von den Seiten der Hersteller, prüft sie per fester Prüfsumme und legt sie neben die exe; sie sind nicht Teil des Repositorys. Die Lizenztexte liegen in `tools\licenses\`.
+
+| Programm | Zweck | Lizenz |
+|----------|-------|--------|
+| [rclone](https://rclone.org) 1.76.0 | Kopieren, Cloud-Zugriff | MIT (`tools\licenses\rclone-LICENSE.txt`) |
+| [restic](https://restic.net) 0.20.0 | verschlüsselte Ablage | BSD 2-Clause (`tools\licenses\restic-LICENSE.txt`) |
 
 ## Sprachdateien
 
