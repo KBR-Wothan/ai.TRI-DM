@@ -154,6 +154,9 @@ namespace Aitri
         /// <summary>Legt <paramref name="text"/> in die Zwischenablage (UI-Thread). Ist sie nicht erreichbar, wirft die Methode mit übersetzter Meldung.</summary>
         Task CopyTextAsync(string text);
 
+        /// <summary>Führt ein KI-Werkzeug von Stand 4.1 aus (Zusammenfassen, Ordner aufräumen, Fehler erklären) – Ablauf, Rückfrage, Dialoge.</summary>
+        Task RunKiToolAsync(KiTool tool);
+
         /// <summary>Kurze Meldung in der Statuszeile; <paramref name="message"/> ist bereits übersetzt.</summary>
         void Notify(string message, bool error = false);
     }

@@ -20,6 +20,7 @@ namespace Aitri.Core.Tests
             UndoCommands.Register(r);
             ViewCommands.Register(r);
             InboxCommands.Register(r);
+            KiCommands.Register(r);
             return r;
         }
 
@@ -190,6 +191,10 @@ namespace Aitri.Core.Tests
                 ["inbox.runNow"] = "",
                 ["inbox.newJob"] = "",
                 ["inbox.editJob"] = "",
+                // KI (Stand 4.1)
+                ["ki.summarize"] = "Ctrl+Shift+Q",
+                ["ki.organize"] = "Ctrl+Shift+O",
+                ["ki.explainError"] = "Ctrl+Shift+E",
             };
             for (int i = 1; i <= 9; i++) expected["nav.favorite" + i] = "Alt+D" + i;
 
@@ -224,6 +229,10 @@ namespace Aitri.Core.Tests
                 ["edit.file"] = "Meta+E",
             };
             foreach (var (id, keys) in files) Assert.True(keys == Keys(m, id), $"{id}: erwartet \"{keys}\", ist \"{Keys(m, id)}\"");
+            // KI (Stand 4.1): Cmd+Alt statt Cmd+Umschalt (Cmd+Umschalt+Q meldet unter macOS ab)
+            Assert.Equal("Alt+Meta+U", Keys(m, "ki.summarize"));
+            Assert.Equal("Alt+Meta+O", Keys(m, "ki.organize"));
+            Assert.Equal("Alt+Meta+E", Keys(m, "ki.explainError"));
             foreach (var d in AllCommands().All)
             {
                 var keys = m.For(d.Id);
@@ -333,7 +342,8 @@ namespace Aitri.Core.Tests
             Assert.Equal("nav.favorite3", m.Lookup(K("Alt+D3")));
             Assert.Equal("nav.parent", m.Lookup(K("Back")));
             Assert.Equal("view.quick", m.Lookup(K("Ctrl+Q")));
-            Assert.Null(m.Lookup(K("Ctrl+Shift+Q")));
+            Assert.Equal("ki.summarize", m.Lookup(K("Ctrl+Shift+Q")));
+            Assert.Null(m.Lookup(K("Ctrl+Shift+F12")));
             Assert.Null(m.Lookup(default));
         }
 

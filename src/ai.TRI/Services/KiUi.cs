@@ -60,6 +60,9 @@ namespace Aitri
             KiFeature.RenameByExample => L.T("Umbenennen nach Beispiel"),
             KiFeature.NameFromContent => L.T("Namen aus dem Inhalt"),
             KiFeature.Inbox => L.T("Belegeingang"),
+            KiFeature.Summarize => L.T("Zusammenfassen"),
+            KiFeature.Organize => L.T("Ordner aufräumen"),
+            KiFeature.ExplainError => L.T("Fehler erklären"),
             _ => f.ToString(),
         };
 

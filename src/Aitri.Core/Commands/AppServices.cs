@@ -1,3 +1,5 @@
+using System;
+
 namespace Aitri
 {
     /// <summary>Gemeinsame Dienste der Befehle; wächst mit späteren Aufgaben (Einstellungen, Warteschlange).</summary>
@@ -35,5 +37,7 @@ namespace Aitri
         /// dorthin, wenn einer läuft; null = Läufe nur hier (<see cref="Host"/>).
         /// </summary>
         public string? JobPipe;
+        /// <summary>Ist die KI-Funktion eingerichtet? Aus dem Zwischenspeicher der Oberfläche (KiUi.IsAvailable, ohne Dateizugriff); null = keine KI.</summary>
+        public Func<KiFeature, bool>? KiAvailable;
     }
 }
