@@ -87,6 +87,25 @@ namespace Aitri.Tests
 
         // ---- Titel und Spalte „Ordner“ ----
 
+        /// <summary>
+        /// S4-R37 (Final-Review Minor 5): in einem Suchergebnis mit Fundstellen fällt „Fundstelle“ zuletzt weg – bei der Vorgabebreite des
+        /// Fensters (1180) bleibt sie sichtbar.
+        /// </summary>
+        [AvaloniaFact]
+        public void ListTab_Hits_DefaultWidth_HitColumnVisible()
+        {
+            using var env = new TestEnv();
+            string a = env.Folder("a", "eins.txt");
+            File(Path.Combine(a, "A"), "Rechnung.pdf");
+            var (w, rt) = Open(env, a, a, width: 1180);
+            ShowList(w, rt, Side.Left, new TestListSource("Suche: rech", a,
+                [TestListSource.Entry(Path.Combine(a, "A"), "Rechnung.pdf", hit: new Snippet("die Rechnung", [(4, 8)], 2))], hits: true));
+            FileListControl list = ListOf(w, "LeftPanel");
+            Pump.Until(() => list.Slots.Length > 0 && HeaderOf(w, "LeftPanel").DrawnTitles.Contains("Name"));
+            Pump.Until(() => list.Slots.Any(s => s.Id == "hit") && HeaderOf(w, "LeftPanel").DrawnTitles.Contains("Fundstelle"));
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void ListTab_ShowsTitleAndFolderColumn()
         {
@@ -147,8 +166,9 @@ namespace Aitri.Tests
             Assert.Equal("Ordner", FileColumns.Title(FileColumns.Folder));
             Assert.Equal(SortKey.Folder, FileColumns.SortKeyOf(FileColumns.Folder));
             Assert.Null(FileColumns.SortKeyOf(FileColumns.Hit));
-            // die Liste lässt erst Attribute, Erstellt, Endung und Fundstelle weg, „Ordner“ zuletzt
-            Assert.Equal(new[] { "attributes", "created", "ext", "hit", "size", "modified", "folder" }, new FileColumns(list: true).HideOrder);
+            // S4-R37: die Liste lässt erst Attribute, Erstellt, Endung, Größe, Geändert und Ordner weg, „Fundstelle“ zuletzt (ohne Fundstellen ist
+            // „Ordner“ damit die letzte)
+            Assert.Equal(new[] { "attributes", "created", "ext", "size", "modified", "folder", "hit" }, new FileColumns(list: true).HideOrder);
             Assert.Equal(new[] { "attributes", "created", "ext", "size", "modified" }, new FileColumns().HideOrder);
             Assert.Equal(FileColumns.All.Concat(["folder", "hit"]), FileColumns.ListAll);
             // „Ordner“ und „Fundstelle“ gibt es nur in der Liste

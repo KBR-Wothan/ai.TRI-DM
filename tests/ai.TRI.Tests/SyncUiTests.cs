@@ -170,7 +170,7 @@ namespace Aitri.Tests
             Assert.DoesNotContain("gelöscht", d.NotUndoableText);
             Assert.DoesNotContain("überschrieben", d.NotUndoableText);
             Assert.Contains("Neu angelegt, bleibt auch nach „Rückgängig“: 1", d.NotUndoableText);
-            Assert.Contains("„Rückgängig“ nimmt danach nur zurück, was auf Seiten mit Papierkorb geschah", d.NotUndoableText);
+            Assert.Contains("Strg+Z nimmt danach nichts davon zurück.", d.NotUndoableText);   // alles endgültig
             Assert.Contains("2 ausgeblendete Zeilen bleiben unverändert.", d.CountsText);
 
             var all = SyncPlanner.Plan([Row(CompareState.LeftOnly, "neu.txt", null), Row(CompareState.LeftNewer, "b.txt", "b.txt"),
@@ -181,6 +181,25 @@ namespace Aitri.Tests
             Assert.Contains("Endgültig überschrieben: 1", d2.NotUndoableText);
             Assert.Contains("Neu angelegt, bleibt auch nach „Rückgängig“: 1", d2.NotUndoableText);
             Assert.DoesNotContain("ausgeblendete", d2.CountsText);
+        }
+
+        /// <summary>
+        /// Final-Review Minor 6: nach einem gemischten Angleichen (eine Seite mit, eine ohne Papierkorb) sagt die Vorschau, was Strg+Z danach noch
+        /// zurücknimmt – nicht nur, dass das Ganze nicht rückgängig zu machen ist.
+        /// </summary>
+        [AvaloniaFact]
+        public void Preview_Mixed_SaysWhatUndoStillRestores()
+        {
+            string l = Path.Combine(Path.GetTempPath(), "links"), r = Path.Combine(Path.GetTempPath(), "rechts");
+            var items = SyncPlanner.Plan([Row(CompareState.LeftOnly, "neu.txt", null), Row(CompareState.RightOnly, null, "a.txt"),
+                Row(CompareState.RightNewer, "b.txt", "b.txt")], SyncTemplate.BothComplete);
+            // links mit Papierkorb, rechts ohne
+            SyncSummary s = SyncPlanner.Summarize(items, l, r, p => p.StartsWith(l, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(1, s.NotUndoable);
+            var d = new SyncPreviewDialog(s, items);
+            Assert.Contains("1 Aktionen lassen sich nicht rückgängig machen (kein Papierkorb)", d.NotUndoableText);
+            Assert.Contains("Strg+Z nimmt danach 2 der 3 Aktionen zurück", d.NotUndoableText);
+            Assert.DoesNotContain("nichts davon", d.NotUndoableText);
         }
 
         [AvaloniaFact]

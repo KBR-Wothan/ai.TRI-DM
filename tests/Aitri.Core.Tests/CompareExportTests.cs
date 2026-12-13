@@ -58,10 +58,10 @@ namespace Aitri.Core.Tests
             Assert.False(csv.StartsWith('\uFEFF'));   // F41: der Inhalt ohne BOM
             string[] lines = csv.Split("\r\n");
             Assert.Equal("Links;Zustand;Rechts;Größe links;Geändert links;Größe rechts;Geändert rechts;Hinweis", lines[0]);
-            Assert.Equal("'=SUMME(1).pdf;◀ links neuer;'=SUMME(1).pdf;10;" + Local(T0) + ";12;" + Local(T0.AddHours(-3)) + ";", lines[1]);
-            Assert.Equal("Steuer;← nur links;;;" + Local(T0) + ";;;", lines[2]);
-            Assert.Equal(P("Steuer", "2023.docx") + ";← nur links;;10;" + Local(T0) + ";;;", lines[3]);
-            Assert.Equal(";→ nur rechts;" + P("Fotos", "IMG_0042.jpg") + ";;;12;" + Local(T0.AddHours(-3)) + ";\"Duplikat von a;b\"", lines[4]);
+            Assert.Equal("'=SUMME(1).pdf;links neuer (◀);'=SUMME(1).pdf;10;" + Local(T0) + ";12;" + Local(T0.AddHours(-3)) + ";", lines[1]);
+            Assert.Equal("Steuer;nur links (←);;;" + Local(T0) + ";;;", lines[2]);
+            Assert.Equal(P("Steuer", "2023.docx") + ";nur links (←);;10;" + Local(T0) + ";;;", lines[3]);
+            Assert.Equal(";nur rechts (→);" + P("Fotos", "IMG_0042.jpg") + ";;;12;" + Local(T0.AddHours(-3)) + ";\"Duplikat von a;b\"", lines[4]);
             Assert.Equal("", lines[5]);
             Assert.DoesNotContain(_t.P(""), csv, StringComparison.OrdinalIgnoreCase);
 
@@ -83,10 +83,10 @@ namespace Aitri.Core.Tests
             };
             string[] lines = CompareExport.ToText(rows).Split(Environment.NewLine);
             Assert.Equal("Links\tZustand\tRechts\tGröße links\tGeändert links\tGröße rechts\tGeändert rechts\tHinweis", lines[0]);
-            Assert.Equal(P("Verträge", "Telekom", "Vertrag.pdf") + "\t⇄ verschoben/umbenannt\t" + P("2024", "Telekom Vertrag.pdf") + "\t10\t" + Local(T0)
+            Assert.Equal(P("Verträge", "Telekom", "Vertrag.pdf") + "\tverschoben/umbenannt (⇄)\t" + P("2024", "Telekom Vertrag.pdf") + "\t10\t" + Local(T0)
                 + "\t12\t" + Local(T0.AddHours(-3)) + "\t", lines[1]);
             // ein Tabulator im Hinweis zerreißt die Spalten nicht
-            Assert.Equal("Gesperrt\t⚠ nicht lesbar\t\t\t" + Local(T0) + "\t\t\tLinks nicht lesbar: Zugriff verweigert", lines[2]);
+            Assert.Equal("Gesperrt\tnicht lesbar (⚠)\t\t\t" + Local(T0) + "\t\t\tLinks nicht lesbar: Zugriff verweigert", lines[2]);
             Assert.Equal(3, lines.Count(l => l.Length > 0));
             L.Init("en");
             Assert.StartsWith("Left\tState\tRight\t", CompareExport.ToText(rows));
@@ -298,13 +298,39 @@ namespace Aitri.Core.Tests
 
         // ---- Kleinigkeiten aus der Prüfung (M1–M3) ----
 
+        /// <summary>
+        /// Final-Review Minor 1: die Zustandsspalte beginnt nie mit = + - @ (Tabellenprogramme läsen „= gleich“ als Formel: #NAME?); das
+        /// Symbol steht dahinter. Namen bleiben neutralisiert.
+        /// </summary>
         [Fact]
-        public void Export_Csv_StateColumnNotEscaped_EqualRow()
+        public void Export_Csv_StateColumn_NoFormula_EqualRow()
         {
             var rows = new List<CompareRow> { Row(CompareState.Equal, "a.txt", "a.txt"), Row(CompareState.Equal, "=b.txt", "=b.txt") };
             string[] lines = CompareExport.ToCsv(rows).Split("\r\n");
-            Assert.StartsWith("a.txt;= gleich;a.txt;", lines[1]);
-            Assert.StartsWith("'=b.txt;= gleich;'=b.txt;", lines[2]);   // Namen bleiben neutralisiert, nur die Zustandsspalte nicht
+            Assert.StartsWith("a.txt;gleich (=);a.txt;", lines[1]);
+            Assert.StartsWith("'=b.txt;gleich (=);'=b.txt;", lines[2]);
+            foreach (CompareState st in Enum.GetValues<CompareState>())
+            {
+                string field = CompareExport.ToCsv([Row(st, "a.txt", "a.txt")]).Split("\r\n")[1].Split(';')[1];
+                Assert.DoesNotContain(field[0], "=+-@'");
+            }
+        }
+
+        /// <summary>Final-Review Minor 1: Strg+C (zum Einfügen in eine Tabelle) neutralisiert Formeln wie die CSV – Namen und Zustand.</summary>
+        [Fact]
+        public void Export_Text_FormulaNeutralized()
+        {
+            var rows = new List<CompareRow>
+            {
+                Row(CompareState.Equal, "-Entwurf.pdf", "+Plan.pdf"),
+                Row(CompareState.LeftOnly, "=SUMME(1).pdf", null),
+                Row(CompareState.RightOnly, null, "@Notiz.txt", note: "=Hinweis"),
+            };
+            string[] lines = CompareExport.ToText(rows).Split(Environment.NewLine);
+            Assert.StartsWith("'-Entwurf.pdf\tgleich (=)\t'+Plan.pdf\t", lines[1]);
+            Assert.StartsWith("'=SUMME(1).pdf\tnur links (←)\t\t", lines[2]);
+            Assert.StartsWith("\tnur rechts (→)\t'@Notiz.txt\t", lines[3]);
+            Assert.EndsWith("\t'=Hinweis", lines[3]);
         }
 
         /// <summary>Review M2: die Teildatei steht vollständig auf dem Datenträger, bevor sie die alte Datei ersetzt (dauerhaftes Umbenennen).</summary>
@@ -319,7 +345,7 @@ namespace Aitri.Core.Tests
             Assert.Equal(path, rename.To);
             Assert.True(rename.Replace);
             Assert.True(rename.Durable);
-            Assert.StartsWith(CompareExport.CsvHeader, File.ReadAllText(path).TrimStart('﻿'));
+            Assert.StartsWith(CompareExport.CsvHeader, File.ReadAllText(path).TrimStart('\uFEFF'));
         }
 
         [Fact]

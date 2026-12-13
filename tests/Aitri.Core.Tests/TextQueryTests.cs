@@ -106,7 +106,7 @@ namespace Aitri.Core.Tests
         [Fact]
         public void Parse_NfcAndSoftHyphen_LikeIndexText()
         {
-            TextQuery q = TextQuery.Parse("Kün­digung", "de");
+            TextQuery q = TextQuery.Parse("Kün\u00ADdigung", "de");
             Assert.Equal("Kündigung", q.Groups[0][0].Text);
         }
 

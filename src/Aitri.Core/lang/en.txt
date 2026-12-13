@@ -1885,9 +1885,12 @@
 2296	Deleted permanently: {0}.
 2297	Overwritten permanently: {0}.
 2298	Newly created, stays even after “Undo”: {0}.
-2299	“Undo” afterwards only reverts what happened on sides with a recycle bin, and the renaming – the sync cannot be reverted as a whole in one step.
 2300	{0} hidden rows stay unchanged.
 2302	The search self-test needs a folder: dir=<empty folder>
 2305	The index of the test could not be opened.
 2307	The compare found {0} equal files instead of {1} and {2} differences.
 2308	The search for {0} found {1} hits instead of {2}.
+2309	Ctrl+Z afterwards reverts {0} of the {1} actions – what happened on sides with a recycle bin, and the renaming; the sync cannot be reverted as a whole.
+2310	Ctrl+Z afterwards reverts none of it.
+2311	Old version is in the recycle bin, the new one was not stored – Ctrl+Z brings the old one back
+2312	{0} is not reachable – hits from the index of the last reconcile, result possibly incomplete

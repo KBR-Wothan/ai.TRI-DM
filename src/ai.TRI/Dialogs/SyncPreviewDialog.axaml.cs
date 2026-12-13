@@ -74,7 +74,7 @@ namespace Aitri.Dialogs
             _needsConsent = s.AnyNotUndoable;
             if (_needsConsent)
             {
-                NotUndoableBlock.Text = NotUndoableHint(s);
+                NotUndoableBlock.Text = NotUndoableHint(s, items);
                 NotUndoableBlock.IsVisible = true;
                 UnderstoodBox.IsVisible = true;
             }
@@ -97,10 +97,13 @@ namespace Aitri.Dialogs
 
         /// <summary>
         /// Hinweis ohne Papierkorb (Review M3): wie viele Aktionen, je Art nur, was zutrifft (endgültig gelöscht, endgültig überschrieben, neu
-        /// angelegt und auch nach „Rückgängig“ noch da), und was „Rückgängig“ danach noch zurücknimmt.
+        /// angelegt und auch nach „Rückgängig“ noch da), und was Strg+Z danach noch zurücknimmt – mit Zahl (Final-Review Minor 6: nach einem
+        /// gemischten Angleichen nimmt Strg+Z nur den Teil auf Seiten mit Papierkorb und das Umbenennen zurück).
         /// </summary>
-        static string NotUndoableHint(SyncSummary s)
+        static string NotUndoableHint(SyncSummary s, IReadOnlyList<SyncItem> items)
         {
+            int total = items.Count(i => i.Action != SyncAction.Ignore);
+            int undoable = Math.Max(0, total - s.NotUndoable);
             int deletes = s.NotUndoableItems.Count(i => i.Action is SyncAction.DeleteLeft or SyncAction.DeleteRight);
             int overwrites = s.NotUndoableItems.Count(SyncPlanner.Overwrites);
             int created = s.NotUndoableItems.Count - deletes - overwrites;
@@ -108,7 +111,9 @@ namespace Aitri.Dialogs
             if (deletes > 0) parts.Add(L.F("Endgültig gelöscht: {0}.", deletes));
             if (overwrites > 0) parts.Add(L.F("Endgültig überschrieben: {0}.", overwrites));
             if (created > 0) parts.Add(L.F("Neu angelegt, bleibt auch nach „Rückgängig“: {0}.", created));
-            parts.Add(L.T("„Rückgängig“ nimmt danach nur zurück, was auf Seiten mit Papierkorb geschah, und das Umbenennen – das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen."));
+            parts.Add(undoable > 0
+                ? L.F("Strg+Z nimmt danach {0} der {1} Aktionen zurück – was auf Seiten mit Papierkorb geschah, und das Umbenennen; das Angleichen lässt sich nicht als Ganzes zurücknehmen.", undoable, total)
+                : L.T("Strg+Z nimmt danach nichts davon zurück."));
             return string.Join(@" ", parts);
         }
 
