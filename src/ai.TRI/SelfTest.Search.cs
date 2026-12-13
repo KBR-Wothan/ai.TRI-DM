@@ -194,6 +194,19 @@ namespace Aitri
                 Console.Error.WriteLine(string.Format(CultureInfo.InvariantCulture,
                     @"info: Roots() {0} ms; FilesUnder = {1} files in {2} ms",
                     (long)rootsTime.TotalMilliseconds, enumerated, (long)enumTime.TotalMilliseconds));
+                part.Restart();
+                int gapRows = store.FilesWithoutText(t.Left, CancellationToken.None).Count();
+                TimeSpan gapTime = part.Elapsed;
+                part.Restart();
+                _ = store.RootStateOf(t.Left);
+                _ = store.RootStates();
+                TimeSpan statesTime = part.Elapsed;
+                part.Restart();
+                int allText = store.AllTextFiles(Array.Empty<string>(), CancellationToken.None).Count;
+                TimeSpan allTextTime = part.Elapsed;
+                Console.Error.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                    @"info: FilesWithoutText {0} rows in {1} ms; RootStateOf+RootStates {2} ms; AllTextFiles {3} in {4} ms",
+                    gapRows, (long)gapTime.TotalMilliseconds, (long)statesTime.TotalMilliseconds, allText, (long)allTextTime.TotalMilliseconds));
                 long wal = FileLength(fs, FsPath.Combine(t.IndexDir, @"index.db-wal"));
                 Console.Error.WriteLine(string.Format(CultureInfo.InvariantCulture,
                     @"info: index built {0} ms; {1} files, {2} docs; {3}: first {4} ms, whole {5} ms; {6}: first {7} ms, whole {8} ms; wal {9} KB",

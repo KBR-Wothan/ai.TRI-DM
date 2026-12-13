@@ -94,6 +94,45 @@ public sealed class IndexStoreTests : IDisposable
         return Convert.ToInt64(cmd.ExecuteScalar());
     }
 
+    // ---- Suche: Zustände ohne Zähler, Kandidaten nach Id, Lücken (Konzept 5.8) ----
+
+    [Fact]
+    public void Store_SearchHelpers_RootStatesByIdsAndGaps_MatchFullListing()
+    {
+        using IndexStore s = Writer();
+        s.AddRoot(_root, []);
+        string a = P("A/a.pdf"), b = P("B/b.pdf"), pending = P("B/neu.pdf"), xlsx = P("A/Tabelle.xlsx"), jpg = P("A/Foto.jpg");
+        Doc(s, a, "Musterstadt eins");
+        Doc(s, b, "Musterstadt zwei");
+        s.UpsertMeta(pending, F("neu.pdf"));                                      // Text noch zu lesen
+        s.UpsertMeta(xlsx, F("Tabelle.xlsx"));                                    // nicht unterstützt
+        s.UpsertMeta(jpg, F("Foto.jpg"));                                         // kein Dokument: keine Lücke
+        s.SetRootState(_root, complete: true, reachable: false);
+
+        // die Zustände ohne Zähler: wie Roots(), nur 0 gezählt
+        IndexRoot state = Assert.Single(s.RootStates());
+        Assert.Equal(_root, state.Path);
+        Assert.True(state.Complete);
+        Assert.False(state.Reachable);
+        Assert.Equal(0, state.Files);
+        Assert.Equal(5, Assert.Single(s.Roots()).Files);
+        IndexRoot? of = s.RootStateOf(P("A"));
+        Assert.NotNull(of);
+        Assert.Equal(_root, of.Path);
+        Assert.Null(s.RootStateOf(_t.P("Anderswo")));
+
+        // Kandidaten nach Id, nach Ordner und Name sortiert
+        long[] ids = s.FilesUnder(_root, Ct).Select(f => f.Id).ToArray();
+        Assert.Equal(PathsUnder(s, _root), s.FilesByIds(ids.Reverse().ToArray(), Ct).Select(f => f.Path));
+        Assert.Empty(s.FilesByIds([], Ct));
+        Assert.Empty(s.FilesByIds([long.MaxValue], Ct));
+
+        // Lücken: alles außer Text und „kein Dokument“, im Suchort und darunter
+        Assert.Equal(new[] { xlsx, pending }, s.FilesWithoutText(_root, Ct).Select(f => f.Path));
+        Assert.Equal(new[] { xlsx }, s.FilesWithoutText(P("A"), Ct).Select(f => f.Path));
+        Assert.Empty(s.FilesWithoutText(_t.P("Anderswo"), Ct));
+    }
+
     // ---- Metadaten und Text ----
 
     [Fact]

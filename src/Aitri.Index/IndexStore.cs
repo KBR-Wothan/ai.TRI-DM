@@ -416,7 +416,7 @@ public sealed partial class IndexStore : ISearchIndex
         return Walk(d, ct);
     }
 
-    IEnumerable<IndexedFile> Walk(string dir, CancellationToken ct)
+    IEnumerable<IndexedFile> Walk(string dir, CancellationToken ct, string extraWhere = @"")
     {
         ct.ThrowIfCancellationRequested();
         using Lease lease = Read();
@@ -433,8 +433,10 @@ public sealed partial class IndexStore : ISearchIndex
         if (rootIds.Count == 0) yield break;
         (string lo, string hi) = Below(dir);
         using SqliteCommand cmd = c.CreateCommand();
-        cmd.CommandText = @"SELECT " + FileColumns + @" FROM files WHERE root_id IN (" + IdList(rootIds)
-            + @") AND (dir = $d OR (dir >= $lo AND dir < $hi)) ORDER BY dir, name";
+        // mit extraWhere (nur die Lücken): ohne Suchort-Bedingung, damit der Teilindex files_gaps (dir, name) allein die Abfrage beantwortet
+        string byRoot = extraWhere.Length == 0 ? @"root_id IN (" + IdList(rootIds) + @") AND " : @"";
+        cmd.CommandText = @"SELECT " + FileColumns + @" FROM files WHERE " + byRoot
+            + @"(dir = $d OR (dir >= $lo AND dir < $hi))" + extraWhere + @" ORDER BY dir, name";
         cmd.Parameters.AddWithValue(@"$d", dir);
         cmd.Parameters.AddWithValue(@"$lo", lo);
         cmd.Parameters.AddWithValue(@"$hi", hi);
@@ -450,6 +452,62 @@ public sealed partial class IndexStore : ISearchIndex
         }
     }
 
+
+    /// <summary>Die Suchorte ohne Zähler (ein Blick in die kleine Tabelle <c>roots</c>, unabhängig von der Zahl der Dateien).</summary>
+    public IReadOnlyList<IndexRoot> RootStates()
+    {
+        using Lease lease = Read();
+        using SqliteCommand cmd = lease.Connection.CreateCommand();
+        cmd.CommandText = @"SELECT path, excluded_json, complete, reachable FROM roots ORDER BY path";
+        var list = new List<IndexRoot>();
+        using SqliteDataReader r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new IndexRoot(r.GetString(0), ParseExcluded(r.GetString(1)), r.GetInt64(2) != 0, r.GetInt64(3) != 0, 0, 0, 0));
+        return list;
+    }
+
+    public IndexRoot? RootStateOf(string path)
+    {
+        string p = N(path);
+        using Lease lease = Read();
+        var roots = new List<RootRow>();
+        using SqliteCommand cmd = lease.Connection.CreateCommand();
+        cmd.CommandText = @"SELECT id, path, excluded_json, complete, reachable FROM roots";
+        using SqliteDataReader r = cmd.ExecuteReader();
+        while (r.Read())
+            roots.Add(new RootRow(r.GetInt64(0), r.GetString(1), ParseExcluded(r.GetString(2)), r.GetInt64(3) != 0, r.GetInt64(4) != 0));
+        return OwnerOf(roots, p) is { } o ? new IndexRoot(o.Path, o.Excluded, o.Complete, o.Reachable, 0, 0, 0) : null;
+    }
+
+    public IReadOnlyList<IndexedFile> FilesByIds(IReadOnlyList<long> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var list = new List<IndexedFile>(ids.Count);
+        if (ids.Count == 0) return list;
+        using Lease lease = Read();
+        SqliteConnection c = lease.Connection;
+        using CancellationTokenRegistration reg = Interruptible(c, ct);
+        for (int i = 0; i < ids.Count; i += TextBatch)
+        {
+            using SqliteCommand cmd = c.CreateCommand();
+            cmd.CommandText = @"SELECT " + FileColumns + @" FROM files WHERE id IN (" + IdList(ids.Skip(i).Take(TextBatch)) + @")";
+            using SqliteDataReader r = Run(cmd, ct);
+            while (Next(r, ct)) list.Add(ReadFile(r));
+        }
+        list.Sort((a, b) =>
+        {
+            int d = _cmp.Compare(FsPath.Parent(a.Path), FsPath.Parent(b.Path));
+            return d != 0 ? d : _cmp.Compare(a.Entry.Name, b.Entry.Name);
+        });
+        return list;
+    }
+
+    public IEnumerable<IndexedFile> FilesWithoutText(string dir, CancellationToken ct)
+    {
+        string d = N(dir);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Walk(d, ct, @" AND state NOT IN ('Indexed', 'None')");
+    }
     public IReadOnlySet<long> FilesContaining(string literal, IReadOnlyList<string> scopes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(literal);
