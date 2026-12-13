@@ -578,6 +578,66 @@ namespace Aitri.Core.Tests
         }
 
         /// <summary>
+        /// Task 9 I1: ein erneuter Lauf (Strg+R), der abgebrochen wird, lässt die Liste des letzten fertigen Laufs stehen – Zahlen und Lücken
+        /// bleiben die dieses Laufs (nie die halben des abgebrochenen neben der alten Liste). Ein abgebrochener erster Lauf zählt seine Teilliste
+        /// und gilt als abgebrochen.
+        /// </summary>
+        [Fact]
+        public async Task SearchSource_CancelledRerun_KeepsFiguresOfShownList()
+        {
+            var hang = new ManualResetEventSlim(false);
+            var entered = new ManualResetEventSlim(false);
+            bool hangNow = false;
+            _fs.Reading = dir =>
+            {
+                if (!Volatile.Read(ref hangNow) || !string.Equals(dir, P("Briefe"), StringComparison.OrdinalIgnoreCase)) return;
+                entered.Set();
+                hang.Wait();
+            };
+            try
+            {
+                var source = new SearchSource(Engine(null), Q("Musterstadt", useIndex: false), "Musterstadt");
+                await source.RunAsync(new Collect(), Ct).WaitAsync(Wait, Ct);
+                int hits = source.HitCount;
+                Assert.True(hits > 0);
+                SearchGaps finished = source.Gaps;
+                TimeSpan elapsed = source.Elapsed;
+                Assert.False(source.LastRunCancelled);
+
+                Volatile.Write(ref hangNow, true);
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+                Task rerun = source.RunAsync(new Collect(), cts.Token);
+                await Until(() => entered.IsSet, "Ordner hängt");
+                Assert.True(source.Running);
+                Assert.Equal(hits, source.HitCount);          // während des Laufs: die gezeigte (alte) Liste
+                Assert.Same(finished, source.Gaps);
+                cts.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rerun.WaitAsync(Wait, Ct));
+                Assert.False(source.Running);
+                Assert.Equal(hits, source.HitCount);
+                Assert.Same(finished, source.Gaps);
+                Assert.Equal(elapsed, source.Elapsed);
+                Assert.False(source.LastRunCancelled);
+
+                // ein abgebrochener erster Lauf: seine Teilliste zählt, als abgebrochen
+                var first = new SearchSource(Engine(null), Q("Musterstadt", useIndex: false), "Musterstadt");
+                using var cts2 = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+                entered.Reset();
+                var sink = new Collect();
+                Task run = first.RunAsync(sink, cts2.Token);
+                await Until(() => entered.IsSet, "Ordner hängt");
+                cts2.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Wait, Ct));
+                Assert.True(first.LastRunCancelled);
+                Assert.Equal(sink.All.Count, first.HitCount);
+            }
+            finally
+            {
+                hang.Set();
+            }
+        }
+
+        /// <summary>
         /// Review Focus 2: kommt ein Ordner <see cref="SearchEngine.ScopeTimeout"/> lang nicht weiter, gilt der Ort als nicht erreichbar – der Lauf
         /// geht mit dem nächsten Ort weiter, nichts Gefundenes geht verloren. Die Uhr treibt der Test.
         /// </summary>

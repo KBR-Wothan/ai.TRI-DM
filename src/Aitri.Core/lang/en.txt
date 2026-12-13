@@ -1673,3 +1673,5 @@
 2065	Sear_ch
 2066	Enter: search · ↓ in the text field: recent searches · Esc: cancel
 2067	Shows the files not searched by reason (also from the command palette: “Files not searched”)
+2068	1 / 2 / 3 / 4: text / hex / image / document text · W: wrap · {0}: find · {1}: find next · N / P: next / previous file · + / − / 0: zoom · Esc: close
+2069	This folder is excluded in the search location “{0}” – the exclusion stays in place, no separate index is created here.
