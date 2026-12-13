@@ -36,6 +36,10 @@ namespace Aitri
         /// </summary>
         public IPdfTools? Pdf;
         /// <summary>
+        /// Ob die Werkzeuge der Texterkennung bereitliegen, aus dem Speicher (im Hintergrund ermittelt, F15); null = ohne (Befehlstests, Infobereich).
+        /// </summary>
+        public PdfToolsStatus? PdfStatus;
+        /// <summary>
         /// Kanal zum Infobereich-Prozess dieses Einstellungsorts (<see cref="JobChannelClient.PipeName"/>): „Jetzt abarbeiten“ übergibt den Lauf
         /// dorthin, wenn einer läuft; null = Läufe nur hier (<see cref="Host"/>).
         /// </summary>

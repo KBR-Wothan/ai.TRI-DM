@@ -247,7 +247,32 @@ namespace Aitri
         }
 
         /// <summary>Die Lückenliste eines Suchergebnisses (Lückenzeile, <c>search.gaps</c>).</summary>
-        public async Task ShowGapsAsync(SearchSource s) => await _window.ShowOverlayAsync(new GapListDialog(s));
+        public async Task ShowGapsAsync(SearchSource s)
+        {
+            // „Text erkennen“: was es jetzt anbietet, kommt aus dem Speicher; ob die Werkzeuge da sind, wird im Hintergrund neu geprüft (F15) und
+            // aktualisiert den Knopf, sobald die Antwort da ist
+            PdfToolsStatus? tools = _rt.Services.PdfStatus;
+            var dialog = new GapListDialog(s, () => SearchCommands.RecognizeFiles(_window.NewContext()));
+            Action changed = () => _dispatcher.Post(() =>
+            {
+                if (!dialog.IsClosed) dialog.RefreshRecognize();
+            });
+            if (tools != null)
+            {
+                tools.Changed += changed;
+                _ = tools.RefreshAsync();
+            }
+            object? answer;
+            try
+            {
+                answer = await _window.ShowOverlayAsync(dialog);
+            }
+            finally
+            {
+                if (tools != null) tools.Changed -= changed;
+            }
+            if (Equals(answer, GapListDialog.RecognizeRequested)) _window.Execute(@"search.recognize");
+        }
 
         /// <summary>searches.json im Hintergrund – erst, wenn die Datei gelesen ist (sonst gingen ältere Suchen verloren).</summary>
         void SaveSearches(RecentSearches searches)

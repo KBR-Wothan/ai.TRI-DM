@@ -2020,3 +2020,17 @@
 2067	Zeigt die nicht durchsuchten Dateien je Grund (auch über die Befehlspalette: „Nicht durchsuchte Dateien“)
 2068	1 / 2 / 3 / 4: Text / Hex / Bild / Dokumenttext · W: Umbruch · {0}: Suchen · {1}: weitersuchen · N / P: nächste / vorige Datei · + / − / 0: Zoom · Esc: schließen
 2069	Dieser Ordner ist im Suchort „{0}“ ausgeschlossen – die Ausnahme bleibt bestehen, hier entsteht kein eigener Index.
+2070	{0} Dateien liegen in keinem Suchort und bleiben aus.
+2072	Text erkennen (Scans im Suchergebnis)
+2073	suche text erkennen ocr texterkennung scan lücken index tesseract
+2074	Text erkennen gibt es nur in einem Suchergebnis.
+2075	Das Suchergebnis hat keine Scans ohne Textebene.
+2076	In diesem Fenster gibt es keine Texterkennung.
+2077	Die Scans liegen in keinem Suchort – zuerst einen Index anlegen.
+2078	Text erkennen: {0} Dateien eingereiht, {1} liegen in keinem Suchort und bleiben aus.
+2079	Text erkennen: {0} Dateien eingereiht.
+2080	Text erkennen ({0} Dateien)
+2081	Die Datei hat sich während der Texterkennung geändert – nicht gemerkt.
+2082	Es wurde kein Text erkannt.
+2083	Die Werkzeuge der Texterkennung lassen sich nicht prüfen: {0}
+2084	Die Werkzeuge der Texterkennung werden noch geprüft.

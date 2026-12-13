@@ -835,6 +835,83 @@ public sealed class IndexerTests : IAsyncLifetime
         Assert.Equal(new[] { "schon erkannt" }, _store.PageTexts(P("Scan.pdf")));
     }
 
+    /// <summary>Läuft der Auftrag „Text erkennen“ für <paramref name="files"/> (echter Auftrag der Warteschlange, Werkzeuge nachgemacht).</summary>
+    async Task<OcrIndexJob> RecognizeAsync(FakePdfTools pdf, params string[] files)
+    {
+        var job = new OcrIndexJob(_fs, pdf, _ocr, files, OcrOptions.Default);
+        new JobQueue(new ScriptedPrompt(), TimeSpan.FromMilliseconds(100)).Enqueue(job);
+        await job.Completion.WaitAsync(Wait, Ct);
+        Assert.Equal(JobState.Done, job.State);
+        return job;
+    }
+
+    /// <summary>
+    /// „Text erkennen“ und dann umbenennen/kopieren: die Kopie unter neuem Namen nutzt den Text über die Prüfsumme – der Indexer nimmt ihn, und
+    /// ein zweiter Auftrag erkennt nicht noch einmal (kein zweiter Tesseract-Lauf).
+    /// </summary>
+    [Fact]
+    public async Task Ocr_RenameAfterRecognition_NotRepeated()
+    {
+        byte[] scan = Encoding.UTF8.GetBytes("scan-inhalt");
+        _fs.AddDir(_root, F("Scan.pdf", scan.Length));
+        _fs.SetContent(P("Scan.pdf"), scan);
+        _reader.Read = _ => new IndexText([], Paged: true, Truncated: false, TextState.NoTextLayer, "ohne Textebene");
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        await ix.ReconcileAsync(null, Ct);
+        Assert.Equal(TextState.NoTextLayer, Entry(P("Scan.pdf"))!.State);
+        var pdf = new FakePdfTools();
+        pdf.Pages("Scan.pdf", "Rechnung aus Musterstadt");
+        await RecognizeAsync(pdf, P("Scan.pdf"));
+        Assert.Equal(1, pdf.Recognized.Count);
+
+        // die Datei bekommt einen neuen Namen (und eine Kopie liegt woanders): gleiche Bytes, gleiche Prüfsumme
+        _fs.AddDir(_root, F("Neuer Name.pdf", scan.Length), F("Kopie.pdf", scan.Length));
+        _fs.SetContent(P("Neuer Name.pdf"), scan);
+        _fs.SetContent(P("Kopie.pdf"), scan);
+        await ix.ReconcileAsync(null, Ct);
+
+        IndexedFile renamed = Entry(P("Neuer Name.pdf"))!;
+        Assert.Equal(TextState.Indexed, renamed.State);
+        Assert.True(renamed.Ocr);
+        Assert.Equal(new[] { "Rechnung aus Musterstadt" }, _store.PageTexts(P("Neuer Name.pdf")));
+        Assert.Equal(new[] { "Rechnung aus Musterstadt" }, _store.PageTexts(P("Kopie.pdf")));
+        // ein zweiter Auftrag über die umbenannten Dateien: nichts mehr zu tun
+        OcrIndexJob again = await RecognizeAsync(pdf, P("Neuer Name.pdf"), P("Kopie.pdf"));
+        Assert.Equal(1, pdf.Recognized.Count);
+        Assert.Equal(2, again.Skipped);
+    }
+
+    /// <summary>Scan mit „Musterstadt“: nach dem Auftrag und der Übernahme durch den Indexer findet die Volltextsuche ihn.</summary>
+    [Fact]
+    public async Task Ocr_SearchFindsRecognizedText()
+    {
+        byte[] scan = Encoding.UTF8.GetBytes("scan-inhalt");
+        _fs.AddDir(_root, F("Scan.pdf", scan.Length));
+        _fs.SetContent(P("Scan.pdf"), scan);
+        _reader.Read = _ => new IndexText([], Paged: true, Truncated: false, TextState.NoTextLayer, "ohne Textebene");
+        Locate(_root);
+        Indexer ix = NewIndexer();
+        ix.Start();
+        await Until(() => _store.RootOf(_root) is { Complete: true }, "Erstaufbau");
+        Assert.Empty(_store.FilesContaining("Musterstadt", [], Ct));          // vorher: eine Lücke, nichts zu finden
+        FakeDirWatcher w = _shell.For(_ocr.Dir).Single();
+        var pdf = new FakePdfTools();
+        pdf.Pages("Scan.pdf", "Deckblatt", "Rechnung R-1043 aus Musterstadt");
+
+        await RecognizeAsync(pdf, P("Scan.pdf"));
+        // der Schreiber sieht die neue Datei im Ordner der erkannten Texte und übernimmt sie
+        string sha = Sha(scan);
+        w.Raise(new DirChange(DirChangeKind.Renamed, sha + ".txt", sha + ".txt.tmp"));
+        await AdvanceWhenWaiting(Indexer.WatchDelay);
+        await Until(() => Entry(P("Scan.pdf"))!.State == TextState.Indexed, "übernommen");
+
+        IndexedFile s = Entry(P("Scan.pdf"))!;
+        Assert.Equal(new[] { s.Id }, _store.FilesContaining("Musterstadt", [], Ct));
+        Assert.True(s.Ocr);
+        Assert.Equal(new[] { "Deckblatt", "Rechnung R-1043 aus Musterstadt" }, _store.PageTexts(P("Scan.pdf")));
+    }
+
     // ---- Suchort aufnehmen ----
 
     /// <summary>

@@ -19,5 +19,7 @@
     <Compile Include="..\Aitri.Core.Tests\FakeFileSystem.cs" Link="FakeFileSystem.cs" />
     <Compile Include="..\Aitri.Core.Tests\TempTree.cs" Link="TempTree.cs" />
     <Compile Include="..\Aitri.Core.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Compile Include="..\Aitri.Core.Tests\FakePdfTools.cs" Link="FakePdfTools.cs" />
+    <Compile Include="..\Aitri.Core.Tests\ScriptedPrompt.cs" Link="ScriptedPrompt.cs" />
   </ItemGroup>
 </Project>
