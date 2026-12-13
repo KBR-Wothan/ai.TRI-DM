@@ -1548,3 +1548,4 @@
 1943	At most {0} levels below the folder.
 1944	Tidy up folder ({0})
 1945	Changed since the proposal
+1946	The name contains a character that looks like a slash.

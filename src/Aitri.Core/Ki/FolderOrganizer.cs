@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -104,7 +105,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
             {
                 list.Add(new JsonObject
                 {
-                    [@"name"] = PatternFromText.NameOnly(f.Name),
+                    [@"name"] = DisplayText.ReplaceLoneSurrogates(PatternFromText.NameOnly(f.Name)),
                     [@"size"] = f.Size,
                     [@"modified"] = f.ModifiedUtc.ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture),
                 });
@@ -112,7 +113,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
             var folders = new List<string>();
             foreach (string s in existingSubfolders)
             {
-                string rel = RelativeOnly(s);
+                string rel = DisplayText.ReplaceLoneSurrogates(RelativeOnly(s));
                 if (rel.Length > 0 && !folders.Contains(rel, StringComparer.Ordinal) && folders.Count < MaxFiles) folders.Add(rel);
             }
             var data = new JsonObject
@@ -153,11 +154,12 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
         /// Liest die Antwort; jede gesendete Datei bekommt genau eine Zeile (nicht genannte: Unchanged), in der Reihenfolge von
         /// <paramref name="files"/>. „file“ muss genau einer gesendeten Datei entsprechen (Ordinal, sonst eindeutig nach NameComparer);
         /// unbekannte werden nicht übernommen und gezählt, eine mehrfach genannte Datei bleibt (mit Hinweis). Danach <see cref="Check"/> mit
-        /// <paramref name="existing"/> (ohne: nichts Vorhandenes bekannt – dann vor dem Zeigen mit den gelesenen Namen neu prüfen).
+        /// <paramref name="existing"/> (Pflicht, damit nichts unbemerkt als frei gilt: <see cref="ExistingNames.Empty"/> nur, wenn danach vor dem
+        /// Zeigen mit den gelesenen Namen neu geprüft wird).
         /// Antwort in falscher Form, mit unbekannten oder fehlenden Feldern oder falschen Typen: null mit <paramref name="problem"/>.
         /// </summary>
         public static OrganizeProposal? Parse(JsonElement json, IReadOnlyList<OrganizeItem> files, bool allowRename, IFileSystem fs,
-            out string? problem, ExistingNames? existing = null)
+            out string? problem, ExistingNames existing)
         {
             ArgumentNullException.ThrowIfNull(files);
             ArgumentNullException.ThrowIfNull(fs);
@@ -177,7 +179,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
                 {
                     CheckObject(a, AssignmentFields);
                     string file = Text(a, @"file"), folder = Text(a, @"folder"), newName = Text(a, @"newName");
-                    int i = Find(files, file, fs.NameComparer);
+                    int i = Find(files, file, Keys(fs));
                     if (i < 0) { unknown++; continue; }
                     mentions[i]++;
                     answers[i] = (folder, newName);
@@ -191,7 +193,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
                     }
                     else if (mentions[i] > 1) rows[i].Hint = L.T("Die KI hat diese Datei mehrfach zugeordnet.");
                 }
-                Check(rows, allowRename, fs, existing ?? ExistingNames.Empty);
+                Check(rows, allowRename, fs, existing);
                 problem = null;
                 return new OrganizeProposal(rows, explanation, unknown);
             }
@@ -208,16 +210,20 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
             }
         }
 
-        /// <summary>Index der gesendeten Datei: genau gleich, sonst eindeutig nach <paramref name="cmp"/>; -1 = unbekannt.</summary>
+        /// <summary>
+        /// Index der gesendeten Datei: genau gleich (auch so, wie sie gesendet wurde – einzelne Ersatzzeichen als U+FFFD), sonst eindeutig nach
+        /// <paramref name="cmp"/>; -1 = unbekannt.
+        /// </summary>
         static int Find(IReadOnlyList<OrganizeItem> files, string name, StringComparer cmp)
         {
             if (name.Length == 0) return -1;
             for (int i = 0; i < files.Count; i++)
-                if (string.Equals(files[i].Name, name, StringComparison.Ordinal)) return i;
+                if (string.Equals(files[i].Name, name, StringComparison.Ordinal)
+                    || string.Equals(DisplayText.ReplaceLoneSurrogates(files[i].Name), name, StringComparison.Ordinal)) return i;
             int found = -1;
             for (int i = 0; i < files.Count; i++)
             {
-                if (!cmp.Equals(files[i].Name, name)) continue;
+                if (!cmp.Equals(files[i].Name, name) && !cmp.Equals(DisplayText.ReplaceLoneSurrogates(files[i].Name), name)) continue;
                 if (found >= 0) return -1;   // mehrdeutig
                 found = i;
             }
@@ -228,7 +234,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
         /// Prüft alle Zeilen neu (nach jeder Änderung von Hand); reine Textprüfung plus <paramref name="existing"/>, darf auf dem UI-Thread
         /// laufen. Je Zeile: Ordner (<see cref="NormalizeFolder"/>, gültige werden normalisiert und Schreibweisen vereinheitlicht – eine vorhandene
         /// gewinnt, sonst die zuerst genannte), neuer Name (Erlaubnis, gültiger Name, gleiche Endung), Ziel gleich Quelle → Unchanged, eine
-        /// Ordnerebene ist eine Datei oder Verknüpfung → Invalid; dann über die gewählten Zeilen doppelte Quellen und Ziele (NameComparer, auch
+        /// Ordnerebene ist eine Datei oder Verknüpfung → Invalid; dann über die gewählten Zeilen doppelte Quellen und Ziele (NameComparer nach Normalform C, <see cref="Keys"/>, auch
         /// eine Datei, die wie ein neuer Ordner heißt) → Duplicate; zuletzt Ziel vorhanden und nicht dieselbe Datei → Exists.
         /// </summary>
         public static void Check(IReadOnlyList<OrganizeRow> rows, bool allowRename, IFileSystem fs, ExistingNames existing)
@@ -236,7 +242,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
             ArgumentNullException.ThrowIfNull(rows);
             ArgumentNullException.ThrowIfNull(fs);
             ArgumentNullException.ThrowIfNull(existing);
-            StringComparer cmp = fs.NameComparer;
+            StringComparer cmp = Keys(fs);
             var canonical = new Dictionary<string, string>(cmp);   // Ordnerpfad (beliebige Schreibweise) → vereinheitlichte Schreibweise
             var pending = new List<OrganizeRow>();
             foreach (OrganizeRow r in rows)
@@ -341,18 +347,50 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
             return dot <= 0 ? "" : name.Substring(dot);
         }
 
-        /// <summary>Ein Name (Datei oder Ordnerebene): Regeln des Dateisystems, kein Pfad, nicht zu lang, kein „:“ (Datenströme), keine Formatzeichen.</summary>
+        /// <summary>
+        /// Zeichen, die wie ein Schräg- oder Rückstrich aussehen, unter Windows aber in einem Namen erlaubt sind: „Rechnungen∕2024“ wäre ein
+        /// Ordner, sähe in der Vorschau aber wie zwei Ebenen oder ein Pfad aus.
+        /// </summary>
+        static readonly char[] LookalikeSeparators =
+        [
+            '\u2215', '\u2044', '\uFF0F', '\u29F8', '\u2571', '\u1735',      // wie „/“
+            '\uFF3C', '\u2216', '\uFE68', '\u29F5', '\u29F9', '\u2572',      // wie „\“
+        ];
+
+        /// <summary>
+        /// Ein Name (Datei oder Ordnerebene): Regeln des Dateisystems, kein Pfad, nicht zu lang, kein „:“ (Datenströme), nichts Unsichtbares
+        /// (<see cref="DisplayText.HasInvisible"/>, auch außerhalb der Grundebene), keine Doppelgänger von „/“ und „\“.
+        /// </summary>
         static string? CheckSegment(IFileSystem fs, string name)
         {
             if (name.Length > MaxNameLength) return L.T("Der Name ist zu lang (höchstens 255 Zeichen)");
             if (FileOps.CheckName(fs, name) is { } invalid) return invalid;
             if (name.Contains(':')) return L.T("Bitte nur einen Namen angeben, keinen Pfad.");
             if (name.Trim().Length == 0) return L.T("Der Zielordner enthält eine leere Ebene.");
-            if (name.Any(IsFormatChar)) return L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen.");
+            if (DisplayText.HasInvisible(name)) return L.T("Der Name enthält unsichtbare Steuer- oder Formatzeichen.");
+            if (name.IndexOfAny(LookalikeSeparators) >= 0) return L.T("Der Name enthält ein Zeichen, das wie ein Schrägstrich aussieht.");
             return null;
         }
 
-        static bool IsFormatChar(char c) => char.GetUnicodeCategory(c) == UnicodeCategory.Format;
+        /// <summary>
+        /// Vergleich von Namen und relativen Pfaden für alle Prüfungen des Vorschlags: wie <see cref="IFileSystem.NameComparer"/>, aber nach
+        /// Unicode-Normalform C – „Ä“ als ein Zeichen und als „A“ mit Trema sind auf NTFS zwei Namen, sehen aber gleich aus; sie gelten hier
+        /// als dasselbe (doppeltes Ziel, vorhandener Name, gleicher Ordner).
+        /// </summary>
+        internal static StringComparer Keys(IFileSystem fs) => new NfcComparer(fs.NameComparer);
+
+        sealed class NfcComparer(StringComparer inner) : StringComparer
+        {
+            static string Nfc(string s)
+            {
+                try { return s.IsNormalized(NormalizationForm.FormC) ? s : s.Normalize(NormalizationForm.FormC); }
+                catch (ArgumentException) { return s; }    // ungültiges UTF-16 (einzelnes Ersatzzeichen): unverändert
+            }
+
+            public override int Compare(string? x, string? y) => inner.Compare(x == null ? null : Nfc(x), y == null ? null : Nfc(y));
+            public override bool Equals(string? x, string? y) => inner.Equals(x == null ? null : Nfc(x), y == null ? null : Nfc(y));
+            public override int GetHashCode(string obj) => inner.GetHashCode(Nfc(obj));
+        }
 
         /// <summary>
         /// Normalisiert einen Ordnerpfad der KI oder des Nutzers ("\" → "/", Leerzeichen außen und "/" am Ende weg; "" = bleibt im Ordner);
@@ -420,7 +458,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
 
         static ExistingNames Read(IFileSystem fs, string root, List<string> relativeFolders, CancellationToken ct)
         {
-            var result = new ExistingNames(fs.NameComparer);
+            var result = new ExistingNames(FolderOrganizer.Keys(fs));
             result._folders[""] = List(fs, root, ct);
             foreach (string raw in relativeFolders)
             {
@@ -447,7 +485,7 @@ Name each file at most once. ""newName"" must be empty unless ""renameAllowed"" 
 
         static Dictionary<string, Known> List(IFileSystem fs, string dir, CancellationToken ct)
         {
-            var d = new Dictionary<string, Known>(fs.NameComparer);
+            var d = new Dictionary<string, Known>(FolderOrganizer.Keys(fs));
             foreach (FileEntry e in fs.Enumerate(dir, ct)) d.TryAdd(e.Name, new Known(e.Name, e.IsDir, e.IsLink));
             return d;
         }
