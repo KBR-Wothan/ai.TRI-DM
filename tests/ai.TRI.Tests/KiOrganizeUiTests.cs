@@ -624,6 +624,70 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>Prüfung Task 5, M1: nach F2 zurück auf den Ausgangszustand bleibt die Zeile änderbar.</summary>
+        [AvaloniaFact]
+        public void Organize_F2_RevertToOriginal_RowStaysEditable()
+        {
+            using var env = new TestEnv();
+            string a = Ablage(env);
+            var fake = new FakeKiProvider().Reply(Standard());
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+
+            var d = Preview(w);
+            OrganizeRow row = Row(d, "Urlaub 2024 001.jpg");
+            GoTo(w, d, "Urlaub 2024 001.jpg");
+            Press(w, Key.F2, PhysicalKey.F2);
+            Pump.Until(() => d.FolderBox.IsFocused);
+            d.FolderBox.Text = "";                                                         // zurück: bleibt, wo sie ist
+            Enter(w);
+            Assert.Equal(OrganizeState.Unchanged, row.State);
+
+            GoTo(w, d, "Urlaub 2024 001.jpg");                                             // jetzt grau am Ende
+            Press(w, Key.F2, PhysicalKey.F2);
+            Pump.Until(() => d.FolderBox.IsFocused);
+            Assert.True(d.Editing);
+            d.FolderBox.Text = "Fotos";
+            Enter(w);
+            Pump.Until(() => !d.Reading);
+            Assert.Equal(OrganizeState.Ok, row.State);
+            Assert.True(row.Selected);
+            Assert.Contains("Fotos (neu)", d.GroupTitles);
+
+            // Leertaste an einer unveränderten Zeile wählt weiter nichts an (Festlegung 9)
+            GoTo(w, d, "Notiz.txt");
+            OrganizeRow note = Row(d, "Notiz.txt");
+            bool before = note.Selected;
+            Space(w);
+            Assert.Equal(before, note.Selected);
+            Assert.Equal(OrganizeState.Unchanged, note.State);
+            w.Close();
+        }
+
+        /// <summary>Prüfung Task 5, M3: auf dem Mac (ohne F-Tasten) öffnet Cmd+R die Felder wie F2.</summary>
+        [AvaloniaFact]
+        public void Organize_CmdR_EditsRow_LikeF2()
+        {
+            using var env = new TestEnv();
+            string a = Ablage(env);
+            var fake = new FakeKiProvider().Reply(Standard());
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+
+            var d = Preview(w);
+            GoTo(w, d, "Urlaub 2024 001.jpg");
+            Press(w, Key.R, PhysicalKey.R, RawInputModifiers.Meta);
+            Pump.Until(() => d.FolderBox.IsFocused);
+            Assert.True(d.Editing);
+            Assert.Equal("Fotos", d.FolderBox.Text);
+            d.FolderBox.Text = "Bilder";
+            Enter(w);
+            Pump.Until(() => !d.Reading);
+            Assert.Equal("Bilder", Row(d, "Urlaub 2024 001.jpg").Folder);
+            Assert.Same(d, Overlays(w).Current);                                           // nichts ausgeführt
+            Assert.Empty(rt.Services.Queue!.Jobs);
+            Esc(w);
+            w.Close();
+        }
+
         [AvaloniaFact]
         public void Organize_KeyboardOnly()
         {

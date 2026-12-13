@@ -1592,3 +1592,4 @@
 1987	Another AI function is running right now.
 1988	Explain (AI)
 1989	Explanation
+1990	↑/↓: row · Space: deselect or select · ⌘A: select all without conflict · ⌘R: change target folder or name (Enter applies, Esc discards) · Enter: run · Esc: cancel

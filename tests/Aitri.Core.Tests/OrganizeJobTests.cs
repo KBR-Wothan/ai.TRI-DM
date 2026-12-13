@@ -135,7 +135,7 @@ namespace Aitri.Core.Tests
             using var e = new Env();
             e.Files("a.pdf");
             string[] before = e.State();
-            foreach (string hidden in new[] { "Rechnung ‮fdp.pdf", "a" + char.ConvertFromUtf32(0xE0041) + ".pdf", "a​.pdf", "a­.pdf" })
+            foreach (string hidden in new[] { "Rechnung \u202Efdp.pdf", "a" + char.ConvertFromUtf32(0xE0041) + ".pdf", "a\u200B.pdf", "a\u00AD.pdf" })
             {
                 var rows = await e.Plan(("a.pdf", "X", ""));
                 Assert.Equal(OrganizeState.Ok, rows[0].State);

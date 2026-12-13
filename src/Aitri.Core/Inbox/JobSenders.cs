@@ -88,7 +88,7 @@ namespace Aitri
         static string CommentLines(string raw)
         {
             var sb = new StringBuilder();
-            foreach (string line in raw.TrimStart('﻿').Split(["\r\n", "\n", "\r"], StringSplitOptions.None))
+            foreach (string line in raw.TrimStart('\uFEFF').Split(["\r\n", "\n", "\r"], StringSplitOptions.None))
             {
                 string t = line.Trim();
                 if (t.Length > 0 && t[0] == '#') sb.Append(t).Append(Environment.NewLine);
