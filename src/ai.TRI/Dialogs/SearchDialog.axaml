@@ -18,7 +18,7 @@
       <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Suchen'}" />
       <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
         <Label x:Name="TextLabel" Content="{l:Tr 'Enthält Te_xt:'}" />
-        <TextBox x:Name="TextInput" Grid.Column="1" Grid.ColumnSpan="3" AutomationProperties.Name="{l:Tr 'Enthält Text'}"
+        <TextBox x:Name="ContainsInput" Grid.Column="1" Grid.ColumnSpan="3" AutomationProperties.Name="{l:Tr 'Enthält Text'}"
                  ToolTip.Tip="{l:Tr 'Wörter müssen alle vorkommen; „…“ für einen genauen Ausdruck, - davor schließt aus, oder zwischen zwei Begriffen: einer genügt'}" />
         <d:PickList x:Name="RecentList" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" MaxHeight="220" IsVisible="False" />
 

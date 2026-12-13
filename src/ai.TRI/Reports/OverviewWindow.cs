@@ -60,9 +60,9 @@ namespace Aitri.Reports
             AutomationProperties.SetName(_clientBox, L.T("Mandant"));
             AutomationProperties.SetName(_stateBox, L.T("Zahlungsstand"));
             AutomationProperties.SetName(_list, L.T("Tabelle der Übersicht"));
-            _kindBox.SelectionChanged += (_, _) => { if (!_updating) Show(); };
-            _clientBox.SelectionChanged += (_, _) => { if (!_updating) Show(); };
-            _stateBox.SelectionChanged += (_, _) => { if (!_updating) Show(); };
+            _kindBox.SelectionChanged += (_, _) => { if (!_updating) ShowSelection(); };
+            _clientBox.SelectionChanged += (_, _) => { if (!_updating) ShowSelection(); };
+            _stateBox.SelectionChanged += (_, _) => { if (!_updating) ShowSelection(); };
             _list.SelectionChanged += (_, _) => UpdateButtons();
             _list.DoubleTapped += (_, _) => Run(ViewAsync);
             _viewButton.Click += (_, _) => Run(ViewAsync);
@@ -184,11 +184,11 @@ namespace Aitri.Reports
             int at = client == null ? 0 : _clientBox.Items.IndexOf(client);
             _clientBox.SelectedIndex = at < 0 ? 0 : at;
             _updating = false;
-            Show();
+            ShowSelection();
             Ready = true;
         }
 
-        void Show()
+        void ShowSelection()
         {
             if (_data == null) return;
             OverviewKind kind = Overviews.Kinds[Math.Max(0, _kindBox.SelectedIndex)].Kind;
