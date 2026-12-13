@@ -122,13 +122,46 @@ namespace Aitri.Core.Tests
                 var rows = await run.WaitAsync(Wait, Ct);
                 CompareRow u = Assert.Single(rows, r => r.State == CompareState.Unreadable);
                 Assert.Equal("a.txt", u.Left);
-                Assert.Equal(L.F("Links nicht erreichbar (keine Antwort seit {0} s) – Vergleich unvollständig", 10), u.Note);
+                Assert.Equal(L.F("Links: keine Antwort beim Lesen seit {0} s", 10), u.Note);
                 Assert.Contains(rows, r => r.State == CompareState.RightOnly && r.Right == "b.txt");
             }
             finally
             {
                 hang.Set();
             }
+        }
+
+        /// <summary>
+        /// Fix-Runde 1 (I1): sehr viele ungepaarte Dateien gleichen Inhalts (Kopien, Vorlagen) – 50.000 je Seite, einmal mit gleichem Namen, einmal
+        /// mit lauter verschiedenen Namen. Keine quadratische Paarliste, kein Überlauf; jede Datei höchstens einmal gepaart, Überzählige mit Verweis.
+        /// </summary>
+        [Fact]
+        public void Moved_50kIdenticalPerSide_NoOverflow_Fast()
+        {
+            FileEntry E(string name) => new() { Name = name, Kind = EntryKind.File, Size = 100 };
+            CompareFile F(string rel, bool left, string hash) => new(rel, E(rel.Split(FsPath.Separator)[^1]), left) { Hash = hash };
+            var left = new System.Collections.Generic.List<CompareFile>();
+            var right = new System.Collections.Generic.List<CompareFile>();
+            for (int i = 0; i < 50_000; i++)
+            {
+                left.Add(F(P("A" + i.ToString("D5"), "Vorlage.docx"), true, "H1"));
+                if (i < 49_000) right.Add(F(P("B" + i.ToString("D5"), "Vorlage.docx"), false, "H1"));
+                left.Add(F(P("Links", "L" + i.ToString("D5") + ".pdf"), true, "H2"));
+                right.Add(F(P("Rechts", "R" + i.ToString("D5") + ".pdf"), false, "H2"));
+            }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            MovedDetector.Pair(left, right);
+            sw.Stop();
+
+            Assert.Equal(99_000, left.Count(f => f.Partner != null));
+            Assert.Equal(99_000, right.Count(f => f.Partner != null));
+            Assert.All(left.Where(f => f.Partner != null), f => Assert.Same(f, f.Partner!.Partner));
+            Assert.All(left.Where(f => f.Partner != null), f => Assert.Equal(f.Hash, f.Partner!.Hash));
+            Assert.All(left.Where(f => f.Hash == "H1" && f.Partner != null), f => Assert.Equal("Vorlage.docx", f.Partner!.Entry.Name));
+            var extra = left.Where(f => f.Partner == null).ToList();
+            Assert.Equal(1_000, extra.Count);
+            Assert.All(extra, f => Assert.NotNull(f.DuplicateOf));
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), "Paarung dauerte " + sw.Elapsed);
         }
 
         [Fact]

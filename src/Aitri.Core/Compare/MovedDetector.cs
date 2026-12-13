@@ -61,28 +61,84 @@ namespace Aitri
             foreach (var (l, r) in groups.Values)
             {
                 if (l.Count == 0 || r.Count == 0) continue;
-                var pairs = new List<(double Score, CompareFile L, CompareFile R)>(l.Count * r.Count);
-                foreach (CompareFile a in l)
-                    foreach (CompareFile b in r)
-                    {
-                        double same = string.Equals(a.Entry.Name, b.Entry.Name, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-                        pairs.Add((same + NameSimilarity.Score(a.Rel, b.Rel), a, b));
-                    }
-                pairs.Sort((x, y) =>
-                {
-                    int c = y.Score.CompareTo(x.Score);
-                    if (c == 0) c = string.CompareOrdinal(x.L.Rel, y.L.Rel);
-                    if (c == 0) c = string.CompareOrdinal(x.R.Rel, y.R.Rel);
-                    return c;
-                });
-                foreach (var (_, a, b) in pairs)
-                {
-                    if (a.Partner != null || b.Partner != null) continue;
-                    a.Partner = b;
-                    b.Partner = a;
-                }
+                // Stufe 1: gleicher Name. Solche Paare haben score ≥ 1,7, alle anderen ≤ 1 – die Regel nimmt sie also zuerst, und je Name
+                // getrennt (die Namensgruppen teilen keine Datei): dasselbe Ergebnis wie eine gemeinsame Liste.
+                var leftByName = new Dictionary<string, List<CompareFile>>(StringComparer.OrdinalIgnoreCase);
+                var rightByName = new Dictionary<string, List<CompareFile>>(StringComparer.OrdinalIgnoreCase);
+                foreach (CompareFile a in l) Bucket(leftByName, a);
+                foreach (CompareFile b in r) Bucket(rightByName, b);
+                foreach (var (name, ls) in leftByName)
+                    if (rightByName.TryGetValue(name, out List<CompareFile>? rs)) Greedy(ls, rs, sameName: 1);
+                // Stufe 2: die übrigen nach der Namensähnlichkeit
+                Greedy(l.Where(f => f.Partner == null).ToList(), r.Where(f => f.Partner == null).ToList(), sameName: 0);
                 MarkDuplicates(l);
                 MarkDuplicates(r);
+            }
+        }
+
+        static void Bucket(Dictionary<string, List<CompareFile>> map, CompareFile f)
+        {
+            if (!map.TryGetValue(f.Entry.Name, out List<CompareFile>? list)) map[f.Entry.Name] = list = [];
+            list.Add(f);
+        }
+
+        /// <summary>Bis zu so vielen Paaren je Gruppe wird jede Kombination bewertet (exakt nach der Regel).</summary>
+        internal const long FullLimit = 250_000;
+
+        /// <summary>Darüber: je linker Datei nur so viele rechte Nachbarn in der Ordinal-Reihenfolge der Pfade (meist dieselben Ordner).</summary>
+        const int Window = 8;
+
+        /// <summary>
+        /// Gierige Paarung zweier Listen (alle gleichen Inhalts) nach score, höchstes zuerst, Gleichstand ordinal. Bis <see cref="FullLimit"/>
+        /// Kombinationen exakt; darüber begrenzt (I1: sonst quadratisch, ab etwa 46.000 je Seite sogar Überlauf): bewertet werden je linker Datei
+        /// nur die <see cref="Window"/> rechten Nachbarn davor und danach in der Ordinal-Reihenfolge; was danach übrig ist, wird in dieser
+        /// Reihenfolge der Reihe nach gepaart. Jedes Paar hat denselben Inhalt – es ist immer eine echte Verschiebung, nur die Zuordnung unter
+        /// Zwillingen ist dann eine Näherung.
+        /// </summary>
+        static void Greedy(List<CompareFile> l, List<CompareFile> r, double sameName)
+        {
+            if (l.Count == 0 || r.Count == 0) return;
+            var pairs = new List<(double Score, CompareFile L, CompareFile R)>();
+            bool full = (long)l.Count * r.Count <= FullLimit;
+            CompareFile[] sortedRight = r.OrderBy(f => f.Rel, StringComparer.Ordinal).ToArray();
+            if (full)
+            {
+                foreach (CompareFile a in l)
+                    foreach (CompareFile b in r)
+                        pairs.Add((sameName + NameSimilarity.Score(a.Rel, b.Rel), a, b));
+            }
+            else
+            {
+                string[] keys = sortedRight.Select(f => f.Rel).ToArray();
+                foreach (CompareFile a in l)
+                {
+                    int at = Array.BinarySearch(keys, a.Rel, StringComparer.Ordinal);
+                    if (at < 0) at = ~at;
+                    for (int i = Math.Max(0, at - Window); i < Math.Min(keys.Length, at + Window); i++)
+                        pairs.Add((sameName + NameSimilarity.Score(a.Rel, sortedRight[i].Rel), a, sortedRight[i]));
+                }
+            }
+            pairs.Sort((x, y) =>
+            {
+                int c = y.Score.CompareTo(x.Score);
+                if (c == 0) c = string.CompareOrdinal(x.L.Rel, y.L.Rel);
+                if (c == 0) c = string.CompareOrdinal(x.R.Rel, y.R.Rel);
+                return c;
+            });
+            foreach (var (_, a, b) in pairs)
+            {
+                if (a.Partner != null || b.Partner != null) continue;
+                a.Partner = b;
+                b.Partner = a;
+            }
+            if (full) return;
+            // Rest der Reihe nach (ordinal) – kein Zwilling bleibt ohne Partner, solange die andere Seite noch einen hat
+            using IEnumerator<CompareFile> rest = sortedRight.Where(f => f.Partner == null).GetEnumerator();
+            foreach (CompareFile a in l.Where(f => f.Partner == null).OrderBy(f => f.Rel, StringComparer.Ordinal))
+            {
+                if (!rest.MoveNext()) break;
+                a.Partner = rest.Current;
+                rest.Current.Partner = a;
             }
         }
 

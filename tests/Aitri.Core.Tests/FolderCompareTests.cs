@@ -273,8 +273,6 @@ namespace Aitri.Core.Tests
                     L().File("a.txt", "1").File(P("Netz", "c.txt"), "3").File(P("Netz", "d.txt"), "4"), right, Opts(), null, null, Ct, clock);
                 await Until(() => entered.IsSet && clock.Waiting(FolderCompare.SideTimeout) >= 1, "rechte Seite hängt, Wächter wartet");
                 clock.Advance(FolderCompare.SideTimeout);
-                await Until(() => run.IsCompleted || clock.Waiting(FolderCompare.SideTimeout) >= 1, "Wächter prüft erneut");
-                if (!run.IsCompleted) clock.Advance(FolderCompare.SideTimeout);
                 var rows = await run.WaitAsync(Wait, Ct);
 
                 Assert.Contains(rows, r => r.State == CompareState.Equal && r.Left == "a.txt");
@@ -287,6 +285,55 @@ namespace Aitri.Core.Tests
             {
                 hang.Set();
             }
+        }
+
+        /// <summary>
+        /// Fix-Runde 1: eine einzelne Datei, deren Lesen 10 s nicht weiterkommt (Cloud-Platzhalter, der erst lädt), wird nur selbst Unreadable
+        /// (mit Grund) – die Seite gilt deshalb nicht als nicht erreichbar, die nächste Datei wird normal verglichen.
+        /// </summary>
+        [Fact]
+        public async Task Hash_OneSlowFile_OnlyThatFileUnreadable()
+        {
+            var hang = new ManualResetEventSlim(false);
+            var entered = new ManualResetEventSlim(false);
+            MemSide left = L().File("a.txt", "abc").File("b.txt", "xyz");
+            left.Opening = rel => { if (rel == "a.txt") { entered.Set(); hang.Wait(); } };
+            FakeClock clock = HeldClock();
+            try
+            {
+                Task<IReadOnlyList<CompareRow>> run = FolderCompare.RunAsync(left, R().File("a.txt", "abc").File("b.txt", "xyz"), Opts(content: true),
+                    null, null, Ct, clock);
+                await Until(() => entered.IsSet && clock.Waiting(FolderCompare.SideTimeout) >= 1, "Lesen von a.txt hängt");
+                clock.Advance(FolderCompare.SideTimeout);
+                var rows = await run.WaitAsync(Wait, Ct);
+                CompareRow a = Assert.Single(rows, r => r.Left == "a.txt");
+                Assert.Equal(CompareState.Unreadable, a.State);
+                Assert.Equal(Aitri.L.F("Links: keine Antwort beim Lesen seit {0} s", 10), a.Note);
+                Assert.Equal(CompareState.Equal, Assert.Single(rows, r => r.Left == "b.txt").State);
+            }
+            finally
+            {
+                hang.Set();
+            }
+        }
+
+        /// <summary>
+        /// Fix-Runde 1: ist die andere Seite nicht ganz gelesen (ein Ordner dort nicht lesbar), tragen „nur links“-Zeilen einen Hinweis – die Datei
+        /// kann im ungelesenen Teil an anderer Stelle liegen.
+        /// </summary>
+        [Fact]
+        public async Task OnlyRows_OtherSideIncomplete_Noted()
+        {
+            MemSide right = R().File("a.txt", "1").File(P("Briefe", "b.txt"), "1");
+            right.FailDir("Briefe");
+            var rows = await Run(L().File("a.txt", "1").File("nur.txt", "22").File(P("Briefe", "b.txt"), "1"), right);
+            CompareRow only = Assert.Single(rows, r => r.State == CompareState.LeftOnly);
+            Assert.Equal("nur.txt", only.Left);
+            Assert.Equal(Aitri.L.T("Die rechte Seite wurde nicht ganz gelesen – die Datei kann dort an anderer Stelle liegen"), only.Note);
+
+            // beide Seiten ganz gelesen: kein Hinweis
+            rows = await Run(L().File("nur.txt", "22"), R().File("a.txt", "1"));
+            Assert.Null(Assert.Single(rows, r => r.State == CompareState.LeftOnly).Note);
         }
 
         /// <summary>Verknüpfungen (Links, Junctions) werden nicht betreten – nie still: der Ordner wird als nicht verglichen gemeldet.</summary>
