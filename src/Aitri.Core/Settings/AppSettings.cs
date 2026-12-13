@@ -54,6 +54,24 @@ namespace Aitri
         }
     }
 
+    /// <summary>
+    /// Vorgaben des Ordnervergleichs (Konzept 5.5), gemerkt, sobald der Nutzer sie im Vergleich ändert: rekursiv, Verschobene erkennen, Inhalt
+    /// vergleichen (SHA-256), eine Stunde Zeitversatz ignorieren und die Ausschlüsse (Muster auf Namen von Dateien und Ordnern).
+    /// </summary>
+    public sealed class CompareSettings
+    {
+        public bool Recursive = true, DetectMoved = true, Content, IgnoreHourOffset;
+        public List<string> Excludes = [@"Thumbs.db", @"desktop.ini", @"~$*"];
+
+        /// <summary>Unabhängige Kopie samt der Ausschlüsse.</summary>
+        public CompareSettings Clone()
+        {
+            var c = (CompareSettings)MemberwiseClone();
+            c.Excludes = Excludes == null ? [] : new List<string>(Excludes);
+            return c;
+        }
+    }
+
     /// <summary>settings.json.</summary>
     public sealed class AppSettings
     {
@@ -81,6 +99,8 @@ namespace Aitri
         public bool TrayAtLogon;
         /// <summary>Suche, Index und flache Ansicht (Stand 4; fehlt in einer alten settings.json: Vorgaben).</summary>
         public SearchSettings Search = new();
+        /// <summary>Ordnervergleich (Stand 4; fehlt in einer alten settings.json: Vorgaben).</summary>
+        public CompareSettings Compare = new();
 
         /// <summary>Unabhängige Kopie (z. B. zum Speichern im Hintergrund, während die Oberfläche weiter ändert).</summary>
         public AppSettings Clone()
@@ -91,6 +111,7 @@ namespace Aitri
             c.Copy = Copy.Clone();
             c.Tools = Tools.Clone();
             c.Search = Search?.Clone() ?? new SearchSettings();
+            c.Compare = Compare?.Clone() ?? new CompareSettings();
             return c;
         }
     }

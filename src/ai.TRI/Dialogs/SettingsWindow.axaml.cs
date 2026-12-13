@@ -399,7 +399,7 @@ namespace Aitri.Dialogs
             foreach (Option o in _options)
             {
                 string text = TextOf(GroupHeaderOf(o.Group)) + " " + TextOf(o.SubHeader) + " " + TextOf(o.Label);
-                o.Row.IsVisible = (o.Shown?.Invoke() ?? true) && words.All(w => compare.IndexOf(text, w, CompareOptions.IgnoreCase) >= 0);
+                o.Row.IsVisible = (o.Shown?.Invoke() ?? true) && words.All(w => compare.IndexOf(text, w, System.Globalization.CompareOptions.IgnoreCase) >= 0);
             }
             foreach (StackPanel g in _groups.Values) g.IsVisible = _options.Any(o => o.Group == g && o.Row.IsVisible);
             CopyHeader.IsVisible = _options.Any(o => o.SubHeader == CopyHeader && o.Row.IsVisible);
