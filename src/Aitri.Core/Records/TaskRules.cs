@@ -32,7 +32,10 @@ namespace Aitri
     /// lässt („3 Monate“, „6 Wochen“, „30 Tage“), sonst zum Termin (unsicher).</item>
     /// <item><b>sonderkuendigung</b>: Beitragserhöhung: Sonderkündigung prüfen bis Belegdatum + 1 Monat (ohne Gewähr).</item>
     /// <item><b>vertragsende</b>: Laufzeit bis … vormerken.</item>
-    /// <item><b>einreichen</b>: Gesundheitsrechnung bei der Versicherung einreichen (ohne Datum).</item>
+    /// <item><b>einreichen</b>: Gesundheitsrechnung bei der Versicherung einreichen (ohne Datum) – nicht, wenn sie als eingereicht oder
+    /// erstattet ausgewiesen ist.</item>
+    /// <item><b>hu</b>, <b>leasingende</b> (Stufe E): Fahrzeugbeleg mit HU-Termin bzw. Leasingende vormerken.</item>
+    /// <item><b>mahnung</b> (Stufe E): Mahnung (Mahnstufe &gt; 0) klären bis zur Frist laut Mahnung.</item>
     /// </list>
     /// Erinnert wird <see cref="RemindDays"/> Tage vor der Fälligkeit (bei Rechtsbehelf und Kündigung früher).
     /// </summary>
@@ -148,10 +151,32 @@ namespace Aitri
             }
 
             // Gesundheit
-            if (d.Type == @"gesundheitsrechnung")
+            if (d.Type == @"gesundheitsrechnung" && d.Value(@"eingereicht") != @"ja" && d.Value(@"erstattet") == null)
             {
                 list.Add(new TaskDraft(@"einreichen:" + key, @"einreichen", L.F("{0}: Rechnung bei der Versicherung einreichen", who), null, null,
                     L.T("Regel Einreichen: Gesundheitsrechnung."), review));
+            }
+
+            // Fahrzeug (Stufe E): Hauptuntersuchung und Leasingende vormerken
+            if (d.Type == @"fahrzeugbeleg")
+            {
+                string car = d.Value(@"kennzeichen") is { } plate ? " " + plate : "";
+                if (Date(d.Value(@"tuevBis")) is { } hu)
+                    list.Add(new TaskDraft(@"hu:" + key, @"hu", L.F("{0}: Hauptuntersuchung{1} bis {2}", who, car, Shown(hu)), hu, hu.AddDays(-RemindDaysContract),
+                        L.F("Regel HU: fällig laut Beleg{0}.", Where(d, @"tuevBis")), review || Low(d, @"tuevBis")));
+                if (Date(d.Value(@"leasingEnde")) is { } end)
+                    list.Add(new TaskDraft(@"leasingende:" + key, @"leasingende", L.F("{0}: Leasingende{1} am {2} vormerken", who, car, Shown(end)), end,
+                        end.AddDays(-90), L.F("Regel Leasingende: laut Beleg{0}.", Where(d, @"leasingEnde")), review || Low(d, @"leasingEnde")));
+            }
+
+            // Mahnung (Stufe E): klären bis zur neuen Frist
+            if (d.Type == @"bestellung" && Dec(d.Value(@"mahnstufe")) is { } level && level > 0)
+            {
+                string reference = d.Value(@"bezugRechnung") ?? d.Value(@"rechnungsnummer") ?? "";
+                DateOnly? due = Date(d.Value(@"faelligAm"));
+                list.Add(new TaskDraft(@"mahnung:" + key, @"mahnung",
+                    L.F("{0}: Mahnung klären{1}", who, reference.Length > 0 ? " " + L.F("(Nr. {0})", reference) : ""), due, due?.AddDays(-3),
+                    L.F("Regel Mahnung: Mahnstufe {0} laut Beleg{1}.", level.ToString(@"0", CultureInfo.InvariantCulture), Where(d, @"mahnstufe")), review));
             }
             return list;
         }

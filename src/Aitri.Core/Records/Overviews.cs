@@ -28,6 +28,8 @@ namespace Aitri
     public enum OverviewKind
     {
         Invoices, InvoicesBySender, InvoicesByCostCenter, InvoicesByObject, InvoicesByCategory, FixedCosts, Meters, Readings, Consumption, UnitPrice,
+        // Stufe E
+        OpenItems, AncillaryCosts, Contracts, Taxes, TaxWages, Vehicles, Loans, Health,
     }
 
     /// <summary>
@@ -36,7 +38,7 @@ namespace Aitri
     /// und Arbeitspreis je Jahr. Gepflegt, nicht einmalig erzeugt: jede Übersicht wird aus den gespeicherten Daten neu gerechnet. Rechnet nur
     /// ai.TRI (die KI liest nur ab); jede Zeile mit Beleg zeigt auf ihn. Rein, ohne Datenbank und Oberfläche.
     /// </summary>
-    public static class Overviews
+    public static partial class Overviews
     {
         static readonly string[] InvoiceTypes = [@"rechnung", @"immobilienrechnung", @"gebuehrenbescheid", @"versorgerabrechnung", @"gesundheitsrechnung", @"fahrzeugbeleg"];
         static readonly string[] NoTransfer = [@"lastschrift", @"bar", @"karte", @"verrechnet"];
@@ -54,6 +56,14 @@ namespace Aitri
             (OverviewKind.Readings, L.T("Ablesungen")),
             (OverviewKind.Consumption, L.T("Verbrauch je Jahr")),
             (OverviewKind.UnitPrice, L.T("Arbeitspreis je Jahr")),
+            (OverviewKind.OpenItems, L.T("Offene Posten")),
+            (OverviewKind.AncillaryCosts, L.T("Nebenkosten (BetrKV) je Jahr")),
+            (OverviewKind.Contracts, L.T("Verträge und Versicherungen")),
+            (OverviewKind.Taxes, L.T("Steuerbescheide")),
+            (OverviewKind.TaxWages, L.T("Lohnanteile § 35a je Jahr")),
+            (OverviewKind.Vehicles, L.T("Fahrzeugkosten je Jahr")),
+            (OverviewKind.Loans, L.T("Darlehen")),
+            (OverviewKind.Health, L.T("Gesundheit")),
         ];
 
         /// <summary>Alles, woraus die Übersichten rechnen.</summary>
@@ -79,7 +89,8 @@ namespace Aitri
                 OverviewKind.Meters => MeterTable(title, docs, data.Meters.Where(m => client == null || Same(m.Client, client)).ToList(), data.Readings),
                 OverviewKind.Readings => ReadingTable(title, AllReadings(docs, data.Readings, data.Meters, client)),
                 OverviewKind.Consumption => MeterYears(title, docs, consumption: true),
-                _ => MeterYears(title, docs, consumption: false),
+                OverviewKind.UnitPrice => MeterYears(title, docs, consumption: false),
+                _ => More(kind, title, docs, data.Tasks, invoices),
             };
         }
 
