@@ -2109,3 +2109,54 @@
 2159	Namensmuster, durch ; getrennt, z. B. Thumbs.db; ~$*
 2160	Ver_gleichen
 2161	nur Unterschiede
+2162	Kopieren → {0} · Kopieren ← {1} · Verschieben {2} · Löschen {3} · Überschreiben {4} · {5}
+2163	{0} Aktionen lassen sich nicht rückgängig machen (kein Papierkorb) – dort wird endgültig gelöscht bzw. überschrieben, und das Angleichen lässt sich nicht als Ganzes in einem Schritt zurücknehmen.
+2164	Leertaste: Aktion wechseln · {0}: Vorlage ({1}) · {2}: angleichen … · {3}: rückgängig
+2165	Rechts wie links
+2166	Beide ergänzen
+2167	Angleichen ist hier nicht verfügbar.
+2168	Das Angleichen läuft noch.
+2169	Angleichen geht erst nach einem vollständig gelaufenen Vergleich.
+2170	Für diese Zeile gibt es keine andere Aktion.
+2171	Vorlage „Rechts wie links“: rechts wird wie links – was nur rechts liegt, wird dort gelöscht (in den Papierkorb).
+2172	Vorlage „Beide ergänzen“: es wird nur kopiert, nichts gelöscht.
+2173	Nichts anzugleichen – alle sichtbaren Zeilen stehen auf „nichts tun“.
+2174	Angleichen abgebrochen – nichts verändert.
+2175	Angleichen abgebrochen: {0} übersprungen
+2176	Angleichen gescheitert: {0}
+2177	Angleichen fertig.
+2178	Angleichen fertig: {0} übersprungen (Grund in der Spalte „Hinweis“)
+2179	Angleichen ({0})
+2180	Seit dem Vergleich geändert
+2181	Ziel ist inzwischen belegt – nichts überschrieben
+2182	Zielordner fehlt (seit dem Vergleich gelöscht)
+2183	Zielordner ließ sich nicht anlegen
+2184	Ordner nicht leer – nicht gelöscht
+2185	Nicht in den Papierkorb gekommen
+2186	Kein Papierkorb – endgültiges Löschen nicht bestätigt
+2187	Ordner darüber übersprungen
+2188	Kein Papierkorb – endgültiges Überschreiben nicht bestätigt
+2189	Nicht kopiert
+2190	Übersprungen: {0}
+2191	→ überschreiben
+2192	→ kopieren
+2193	← überschreiben
+2194	← kopieren
+2195	✕ links löschen
+2196	✕ rechts löschen
+2197	⇄ rechts angleichen
+2198	⇄ links angleichen
+2199	Überschreiben rechts: {0}
+2200	Kopieren nach rechts: {0}
+2201	Überschreiben links: {0}
+2202	Kopieren nach links: {0}
+2203	Löschen links: {0}
+2204	Löschen rechts: {0}
+2205	Rechts umbenennen/verschieben: {0} → {1}
+2206	Links umbenennen/verschieben: {0} → {1}
+2207	endgültig (kein Papierkorb)
+2208	Angleichen – Vorschau
+2209	Aktionen
+2210	_Ich habe verstanden
+2211	_Angleichen
+2212	Aktion

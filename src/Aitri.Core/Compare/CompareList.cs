@@ -123,6 +123,24 @@ namespace Aitri
             _lines = null;
         }
 
+        /// <summary>
+        /// Nach dem Angleichen (<see cref="SyncRefresh.Rebuild"/>): die neuen Zeilen der obersten Ebene, sortiert; aufgeklappte Ordnerzeilen bleiben
+        /// aufgeklappt (<paramref name="replaced"/>: alte → neue Zeile, verglichen nach Referenz).
+        /// </summary>
+        public void Replace(IReadOnlyList<CompareRow> rows, IReadOnlyDictionary<CompareRow, CompareRow?> replaced)
+        {
+            ArgumentNullException.ThrowIfNull(rows);
+            ArgumentNullException.ThrowIfNull(replaced);
+            foreach (var (old, fresh) in replaced)
+                if (_expanded.Remove(old) && fresh != null) _expanded.Add(fresh);
+            _rows.Clear();
+            Array.Clear(_counts);
+            _rows.AddRange(rows);
+            foreach (CompareRow r in rows) Count(r);
+            _rows.Sort(ByPath);
+            _lines = null;
+        }
+
         static int ByPath(CompareRow a, CompareRow b)
         {
             int c = string.Compare(a.Left ?? a.Right, b.Left ?? b.Right, StringComparison.OrdinalIgnoreCase);

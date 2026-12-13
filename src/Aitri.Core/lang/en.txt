@@ -1764,3 +1764,54 @@
 2159	Name patterns separated by ;, e.g. Thumbs.db; ~$*
 2160	Com_pare
 2161	only differences
+2162	Copy → {0} · Copy ← {1} · Move {2} · Delete {3} · Overwrite {4} · {5}
+2163	{0} actions cannot be undone (no recycle bin) – items there are deleted or overwritten permanently, and the sync cannot be undone as a whole in one step.
+2164	Space: change action · {0}: template ({1}) · {2}: sync … · {3}: undo
+2165	Right like left
+2166	Complete both
+2167	Sync is not available here.
+2168	The sync is still running.
+2169	Sync is only possible after a comparison that ran to completion.
+2170	There is no other action for this row.
+2171	Template “Right like left”: the right side becomes like the left – what exists only on the right is deleted there (to the recycle bin).
+2172	Template “Complete both”: only copies, nothing is deleted.
+2173	Nothing to sync – all visible rows are set to “do nothing”.
+2174	Sync cancelled – nothing changed.
+2175	Sync cancelled: {0} skipped
+2176	Sync failed: {0}
+2177	Sync finished.
+2178	Sync finished: {0} skipped (reason in the “Note” column)
+2179	Sync ({0})
+2180	Changed since the comparison
+2181	Target is now occupied – nothing overwritten
+2182	Target folder is missing (deleted since the comparison)
+2183	Target folder could not be created
+2184	Folder not empty – not deleted
+2185	Did not go to the recycle bin
+2186	No recycle bin – permanent deletion not confirmed
+2187	Parent folder skipped
+2188	No recycle bin – permanent overwrite not confirmed
+2189	Not copied
+2190	Skipped: {0}
+2191	→ overwrite
+2192	→ copy
+2193	← overwrite
+2194	← copy
+2195	✕ delete left
+2196	✕ delete right
+2197	⇄ match right
+2198	⇄ match left
+2199	Overwrite right: {0}
+2200	Copy to right: {0}
+2201	Overwrite left: {0}
+2202	Copy to left: {0}
+2203	Delete left: {0}
+2204	Delete right: {0}
+2205	Rename/move right: {0} → {1}
+2206	Rename/move left: {0} → {1}
+2207	permanent (no recycle bin)
+2208	Sync – preview
+2209	Actions
+2210	_I understand
+2211	_Sync
+2212	Action

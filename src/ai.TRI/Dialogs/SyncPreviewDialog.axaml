@@ -1,0 +1,23 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.SyncPreviewDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="720">
+  <!-- Vorschau des Angleichens (Konzept 5.6): Zähler, Liste der Aktionen, Hinweis „nicht rückgängig“ mit Pflicht-Kästchen. Wird gelöscht,
+       überschrieben oder ist etwas nicht rückgängig zu machen, ist „Abbrechen“ der Standardknopf -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" Text="{l:Tr 'Angleichen – Vorschau'}" />
+      <TextBlock x:Name="CountsBlock" TextWrapping="Wrap" />
+      <ListBox x:Name="ActionList" MaxHeight="320" SelectionMode="Single" AutomationProperties.Name="{l:Tr 'Aktionen'}" />
+      <TextBlock x:Name="NotUndoableBlock" TextWrapping="Wrap" IsVisible="False" FontWeight="SemiBold"
+                 Foreground="{DynamicResource AitriDangerBackground}" />
+      <CheckBox x:Name="UnderstoodBox" Content="{l:Tr '_Ich habe verstanden'}" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="RunButtonCtl" MinWidth="120" Content="{l:Tr '_Angleichen'}" />
+        <Button x:Name="CancelButtonCtl" MinWidth="120" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>

@@ -236,6 +236,10 @@ namespace Aitri
             return Task.CompletedTask;
         }
 
+        /// <summary>Vorschau des Angleichens (<see cref="SyncPreviewDialog"/>); true = ausführen.</summary>
+        public async Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items)
+            => await _window.ShowOverlayAsync(new SyncPreviewDialog(s, items)) is true;
+
         /// <summary>
         /// „Für diesen Ordner einen Index anlegen“ (F20, Task 6 M6): nur im Fenster, das den Index pflegt. Erst in die Einstellungen (sie sind
         /// maßgeblich, F21; die Gruppe wird ersetzt, nicht verändert – F9), speichern, dann <see cref="IIndexControl.AddLocationAsync"/> im
