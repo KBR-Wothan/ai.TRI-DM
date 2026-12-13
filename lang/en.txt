@@ -1528,3 +1528,6 @@
 2295	An extra key was left at the target {0}; it does no harm and is removed at the next run.
 2297	If you chose a different folder, enter that folder in these lines instead.
 2298	Please use only letters without umlauts, digits and common punctuation – otherwise the password cannot be typed in reliably in an emergency.
+2299	At the target “{0}” the key of an earlier password could not be removed; nothing was changed: {1}
+2300	The new password is stored. However, the job could not be saved, so the old password still opens the backup as well. Please save the job or start a backup; the old key is then removed: {0}
+2301	Keys not noted: {0}

@@ -216,6 +216,13 @@ namespace ToxArchiv
             return Keys(t, password, p).Any(k => k.Id.StartsWith(keyId, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>Kennungen aller Schlüssel des Repositorys (vor und nach einem Hinzufügen verglichen: was neu ist, gehört zu
+        /// diesem Vorgang).</summary>
+        public static List<string> KeyIds(BackupTarget t, string password, Progress p)
+        {
+            return Keys(t, password, p).Select(k => k.Id).ToList();
+        }
+
         sealed class Key { public string Id = ""; public bool Current; }
 
         static List<Key> Keys(BackupTarget t, string password, Progress p)

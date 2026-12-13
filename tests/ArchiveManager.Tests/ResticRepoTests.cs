@@ -209,6 +209,20 @@ namespace ToxArchiv.Tests
         }
 
         [Fact]
+        public void KeyIds_ListsAllKeys()
+        {
+            var t = Local();
+            ResticRepo.Init(t, Pw, new Progress());
+            var before = ResticRepo.KeyIds(t, Pw, new Progress());
+            Assert.Single(before);
+            string added = ResticRepo.AddKey(t, Pw, NewPw, new Progress());
+            var after = ResticRepo.KeyIds(t, Pw, new Progress());
+            Assert.Equal(2, after.Count);
+            Assert.Contains(added, after);
+            Assert.Contains(before[0], after);
+        }
+
+        [Fact]
         public void RemoveKey_OldNoLongerOpens()
         {
             var t = Local();

@@ -19,6 +19,7 @@ namespace ToxArchiv.Tests
         readonly TestDir dir = new TestDir();
         readonly string src, ziel1, ziel2, data;
         readonly List<Restic> calls = new List<Restic>();
+        readonly List<string> readOnly = new List<string>();   // Dateien, die ein Test schreibgeschützt hat (Dispose hebt es auf)
 
         public PasswordChangeTests()
         {
@@ -40,6 +41,7 @@ namespace ToxArchiv.Tests
         public void Dispose()
         {
             PasswordChange.TestHook = null;
+            foreach (string f in readOnly) { try { File.SetAttributes(f, FileAttributes.Normal); } catch (Exception) { } }
             ResticRepo.Created = null;
             BackupPaths.DataDirOverride = TestData.Default;
             BackupPaths.RcloneOverride = null;
@@ -224,6 +226,120 @@ namespace ToxArchiv.Tests
             Assert.DoesNotContain(NewPw, json);
             Assert.DoesNotContain(Pw, json);
             lock (calls) Assert.DoesNotContain(calls.SelectMany(c => c.CallLog), l => l.Contains(NewPw) || l.Contains(Pw));
+        }
+
+        // ---------- Schritt 1: Prüfung der Ziele ----------
+
+        [Fact]
+        public void Run_RepoIdMismatch_NothingChanged()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            var t2 = j.Targets[1];
+            ResticRepo.WriteBinding(j.Id, t2.Id, new RepoBinding { RepoId = new string('a', 64), Tag = ResticRepo.DefaultTag(j) });
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
+            Assert.Contains("Tresor2", ex.Message);
+            AssertNothingChanged(j);
+        }
+
+        [Fact]
+        public void Run_DamagedBinding_NothingChanged()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            File.WriteAllText(Path.Combine(BackupPaths.TargetState(j.Id, j.Targets[1].Id), "repo.txt"), "kaputt");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
+            Assert.Contains("Tresor2", ex.Message);
+            AssertNothingChanged(j);
+        }
+
+        void AssertNothingChanged(BackupJob j)
+        {
+            Assert.Equal(Pw, JobSecret.Read(j.Id));
+            foreach (var t in Stored(j).Targets)
+            {
+                Assert.True(t.SheetConfirmed);
+                Assert.Equal("", t.OldKeyId);
+                AssertOpens(t, Pw);
+                AssertRejects(t, NewPw);
+            }
+        }
+
+        // ---------- Schritt 3: Ablegen und Speichern scheitern ----------
+
+        void LockFile(string path)
+        {
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            readOnly.Add(path);
+        }
+
+        string PassFile(BackupJob j) { return Path.Combine(data, "kennwort", j.Id + ".pass"); }
+        string JobsFile() { return Path.Combine(data, "jobs.json"); }
+
+        [Fact]
+        public void Step3_WriteFails_OldPasswordStillStoredAndOpensAll()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            PasswordChange.TestHook = (step, t) => { if (step == 3) LockFile(PassFile(j)); };
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
+            Assert.Contains("nichts wurde geändert", ex.Message);
+            AssertNothingChanged(j);
+        }
+
+        [Fact]
+        public void Step3_SaveFails_OldPasswordRestored_NewKeysRolledBack()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            PasswordChange.TestHook = (step, t) => { if (step == 3) LockFile(JobsFile()); };
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
+            Assert.Contains("nichts wurde geändert", ex.Message);
+            AssertNothingChanged(j);
+        }
+
+        [Fact]
+        public void Step3_SaveAndRestoreFail_NewPasswordStored_BothOpenAll()
+        {
+            var j = NewJob(2, ziel1, ziel2);
+            // nach dem Ablegen des neuen Kennworts: weder die Aufträge noch das Kennwort lassen sich noch schreiben
+            PasswordChange.TestHook = (step, t) => { if (step == 33) { LockFile(JobsFile()); LockFile(PassFile(j)); } };
+
+            var ex = Assert.ThrowsAny<InvalidOperationException>(() => PasswordChange.Run(j.Id, NewPw, new Progress()));
+            Assert.Contains("darum öffnet auch das alte Kennwort", ex.Message);
+
+            Assert.Equal(NewPw, JobSecret.Read(j.Id));
+            foreach (var t in Stored(j).Targets)
+            {
+                AssertOpens(t, NewPw);   // das abgelegte Kennwort öffnet jedes Ziel
+                AssertOpens(t, Pw);      // und das alte Kennwort gilt noch, bis der Auftrag gespeichert ist
+            }
+        }
+
+        // ---------- Zweiter Wechsel nach nicht entferntem Schlüssel ----------
+
+        [Fact]
+        public void SecondChange_AfterFailedRemoval_FirstPasswordRejected()
+        {
+            const string NewPw2 = "zwei \"$&^%PATH%\" anders 8";
+            var j = NewJob(2, ziel1, ziel2);
+            string second = j.Targets[1].Id;
+            PasswordChange.TestHook = (step, t) => { if (step == 4 && t.Id == second) throw new InvalidOperationException("Testfehler"); };
+            PasswordChange.Run(j.Id, NewPw, new Progress());
+            Assert.False(string.IsNullOrEmpty(Stored(j).Targets[1].OldKeyId));
+            AssertOpens(Stored(j).Targets[1], Pw);   // der erste Schlüssel steht noch
+
+            PasswordChange.TestHook = null;
+            PasswordChange.Run(j.Id, NewPw2, new Progress());
+
+            Assert.Equal(NewPw2, JobSecret.Read(j.Id));
+            foreach (var t in Stored(j).Targets)
+            {
+                Assert.Equal("", t.OldKeyId);
+                AssertOpens(t, NewPw2);
+                AssertRejects(t, NewPw);
+                AssertRejects(t, Pw);
+            }
         }
 
         // ---------- Blocker ----------
