@@ -307,11 +307,39 @@ namespace Aitri.Platform.Windows.Tests
             Assert.Equal(@"C:\Work", psi.WorkingDirectory);
         }
 
+        /// <summary>„Terminal hier“ ohne Befehl und ohne Windows Terminal: PowerShell, die offen bleibt (Festlegung 6), im Ordner.</summary>
         [Fact]
-        public void BuildTerminalStart_NoCommand_OnlyOpensPrompt()
+        public void TerminalStart_NoCommandNoWt_PowerShellNoExit()
         {
-            Assert.Equal("/k", WinShell.BuildTerminalStart(null, @"C:\Work", null).Arguments);
+            foreach (string? command in new[] { null, "", " " })
+            {
+                var psi = WinShell.BuildTerminalStart(command, @"C:\Work Dir", null);
+                Assert.Equal("powershell.exe", psi.FileName);
+                Assert.Equal("-NoExit", psi.Arguments);
+                Assert.Equal(@"C:\Work Dir", psi.WorkingDirectory);
+                Assert.True(psi.UseShellExecute);   // eigene Konsole
+            }
+            // mit Windows Terminal: nur der Ordner (das Profil des Terminals entscheidet)
             Assert.Equal("-d \"C:\\Work\"", WinShell.BuildTerminalStart(" ", @"C:\Work", @"C:\wt.exe").Arguments);
+        }
+
+        /// <summary>Mit Befehl (Befehlszeile) bleibt es bei cmd /k – mit und ohne Windows Terminal.</summary>
+        [Fact]
+        public void TerminalStart_WithCommand_CmdK_Unchanged()
+        {
+            var psi = WinShell.BuildTerminalStart("dir /b", @"C:\Work", null);
+            Assert.Equal("cmd.exe", psi.FileName);
+            Assert.Equal("/k \"dir /b\"", psi.Arguments);
+            Assert.Equal(@"C:\Work", psi.WorkingDirectory);
+            Assert.Equal("-d \"C:\\Work\" cmd /k \"dir /b\"", WinShell.BuildTerminalStart("dir /b", @"C:\Work", @"C:\wt.exe").Arguments);
+        }
+
+        [Fact]
+        public void Shell_HasPropertiesAndSystemMenu()
+        {
+            IShell s = shell;
+            Assert.True(s.CanShowProperties);
+            Assert.True(s.HasSystemContextMenu);
         }
 
         [Fact]

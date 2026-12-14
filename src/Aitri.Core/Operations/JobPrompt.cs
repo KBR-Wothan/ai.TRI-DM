@@ -34,5 +34,14 @@ namespace Aitri
 
         /// <summary>Am Ziel fehlen <paramref name="missingBytes"/> Byte. True = trotzdem beginnen.</summary>
         Task<bool> AskLowSpaceAsync(Job j, long missingBytes);
+
+        /// <summary>
+        /// Eine Ja/Nein-Frage vor dem Start (z. B. „zip-Bombe“ beim Entpacken); Standard ist Nein. True = <see cref="JobQuestion.Yes"/>.
+        /// Wer sie nicht stellen kann, antwortet Nein.
+        /// </summary>
+        Task<bool> AskYesNoAsync(Job j, JobQuestion q) => Task.FromResult(false);
     }
+
+    /// <summary>Eine Ja/Nein-Frage eines Auftrags (<see cref="IJobPrompt.AskYesNoAsync"/>); alle Texte übersetzt, "_" vor der Zugriffstaste der Knöpfe.</summary>
+    public sealed record JobQuestion(string Heading, string Message, string Yes, string No);
 }

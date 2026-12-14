@@ -98,7 +98,39 @@ namespace Aitri.Tests
             tw.Close();
             w.Close();
         }
-            /// <summary>Übersichten (Stufe C): Rechnungen aus der Datenbank, Langzeitvergleich, CSV-Export und Einlesen der Zählerliste.</summary>
+
+        /// <summary>
+        /// Stand 5: eine Rechnung ohne „bezahlt“ im Beleg, aber mit bestätigtem Kontoumsatz (Stufe F) steht im Übersichtsfenster auf „bezahlt“ –
+        /// wie im Kern (<c>Overviews.Data.Paid</c>), damit eigene Übersichten die gleichen Zahlen zeigen wie das Original.
+        /// </summary>
+        [AvaloniaFact]
+        public void Overview_ConfirmedPayment_InvoiceShownPaid()
+        {
+            var platform = new FakePlatform();
+            var (w, settingsDir) = Open(platform, Path.Combine(_env.Root, "Betrachter", "pdfansicht.exe"));
+            var store = new DocStore(settingsDir);
+            var bill = new DocData { Type = "rechnung", Client = "privat" };
+            bill.Fields.AddRange([F("belegdatum", "2026-03-10"), F("brutto", "640.00"), F("faelligAm", "2026-03-31"), F("zahlungsart", "ueberweisung")]);
+            store.Save("ee01", Path.Combine(_env.Root, "Archiv", "Dach.pdf"), bill, "Dachdecker Krause", "Belege");
+            string csv = Path.Combine(_env.Root, "umsaetze.csv");
+            File.WriteAllText(csv, "Buchungstag;Wertstellung;Umsatzart;Buchungstext;Betrag;Währung;IBAN Kontoinhaber\r\n"
+                + "25.03.2026;25.03.2026;Überweisung;Dachdecker Krause Danke;-640,00;EUR;DE01\r\n", System.Text.Encoding.UTF8);
+            store.ImportPayments(BankStatement.Read(csv), "umsaetze.csv");
+            Assert.DoesNotContain("ee01", store.PaidShas());
+            Assert.True(store.ConfirmPayment(store.Payments().Single().Tx.Id, "ee01"));
+            Assert.Contains("ee01", store.PaidShas());
+
+            _ = w.NewContext().Ui.OpenOverviewsAsync();
+            OverviewWindow? ow = null;
+            Pump.Until(() => (ow = w.OverviewWindow) is { Idle: true });
+            Assert.Equal("Dachdecker Krause", ow!.Table!.Rows[0].Cells[1]);
+            Assert.Equal("bezahlt", ow.Table.Rows[0].Cells[8]);
+
+            ow.Close();
+            w.Close();
+        }
+
+        /// <summary>Übersichten (Stufe C): Rechnungen aus der Datenbank, Langzeitvergleich, CSV-Export und Einlesen der Zählerliste.</summary>
         [AvaloniaFact]
         public void Overviews_InvoicesExportImport()
         {

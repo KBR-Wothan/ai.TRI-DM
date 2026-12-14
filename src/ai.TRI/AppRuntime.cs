@@ -80,6 +80,14 @@ namespace Aitri
         /// </summary>
         public string ExePath { get; internal set; } = AppInfo.ExePath;
 
+        /// <summary>
+        /// Wo nach der Konfiguration von Claude Desktop gesucht wird (<see cref="ClaudeDesktopConfig.Candidates"/>): APPDATA und LOCALAPPDATA des
+        /// Benutzers. Tests setzen Temp-Ordner – nie die echte Konfiguration.
+        /// </summary>
+        public (string AppData, string LocalAppData) ClaudeDirs { get; internal set; } = (
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
         /// <summary>Die geladene Sitzung (Fenster, Spaltenbreiten, Bereich); die Tabs stehen danach im Arbeitsbereich.</summary>
         public SessionState Session { get; }
 

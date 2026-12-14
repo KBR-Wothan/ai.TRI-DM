@@ -47,7 +47,7 @@ namespace Aitri
         public static List<string[]> ReadCsv(byte[] bytes)
         {
             Encoding enc = EncodingDetector.Detect(bytes.AsSpan(0, Math.Min(bytes.Length, 65536)));
-            string text = enc.GetString(bytes).TrimStart('﻿');
+            string text = enc.GetString(bytes).TrimStart('\uFEFF');
             string first = text.Split('\n')[0];
             char sep = new[] { ';', ',', '\t' }.OrderByDescending(c => first.Count(x => x == c)).First();
             var rows = new List<string[]>();

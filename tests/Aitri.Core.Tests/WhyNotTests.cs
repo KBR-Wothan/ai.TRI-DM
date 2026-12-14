@@ -35,6 +35,7 @@ namespace Aitri.Core.Tests
             await ws.Left.Active.NavigateAsync(P("L"));
             await ws.Right.Active.NavigateAsync(P("R"));
             var keys = KeyMap.FromTemplate(KeyMapTemplates.Commander);
+            keys.Set("sel.toggleSize", Array.Empty<KeyChord>());   // der Grund nennt sonst die Leertaste (eigener Test: NothingSelectedReason_NamesSpace)
             keys.Set("sel.toggle", [new KeyChord(Mods.None, "Multiply")]);
             var s = new AppServices { Visits = new VisitStore(), Favorites = new Favorites(), Keys = keys };
             var r = new CommandRegistry();

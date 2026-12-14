@@ -129,14 +129,15 @@ namespace Aitri.Dialogs
 
         /// <summary>
         /// „aus …“: der Ordner der Quellen. Aus einer Liste mit Quellen in mehreren Ordnern (S4-R14): liegen alle unter ihrem Ausgangsordner
-        /// (z. B. flache Ansicht), „aus {Ausgangsordner} und Unterordnern“, sonst „aus {n} Ordnern“. Null bei einer Wurzel als Quelle.
+        /// in der flachen Ansicht, „aus {Ausgangsordner} und Unterordnern“; ein Suchergebnis (und jede andere Liste) sagt immer „aus {n} Ordnern“.
+        /// Null bei einer Wurzel als Quelle.
         /// </summary>
         static string? From(CopyRequest p, StringComparer cmp)
         {
             var dirs = new HashSet<string>(cmp);
             foreach (string s in p.Sources) dirs.Add(FsPath.Normalize(FsPath.Parent(s) ?? s));
             if (!p.FromList || dirs.Count == 1) return FsPath.Parent(p.Sources[0]) is { } dir ? L.F("aus {0}", dir) : null;
-            if (p.ListBaseDir is { } baseDir && p.Sources.All(s => FsPath.IsSameOrInside(baseDir, s, cmp))) return L.F("aus {0} und Unterordnern", baseDir);
+            if (p.FromListKind == ListKind.Flat && p.ListBaseDir is { } baseDir && p.Sources.All(s => FsPath.IsSameOrInside(baseDir, s, cmp))) return L.F("aus {0} und Unterordnern", baseDir);
             return L.F("aus {0} Ordnern", dirs.Count);
         }
 

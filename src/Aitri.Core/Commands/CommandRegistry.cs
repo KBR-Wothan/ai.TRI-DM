@@ -14,8 +14,11 @@ namespace Aitri
     {
         public const int MaxRecent = 10;
 
-        /// <summary>„Markieren“: seine erste Taste nennt der Grund der Auswahlbefehle (<see cref="NothingSelected"/>).</summary>
-        const string MarkCommand = "sel.toggle";
+        /// <summary>
+        /// „Markieren und Ordnergröße“ (die Leertaste): seine erste Taste nennt der Grund der Auswahlbefehle (<see cref="NothingSelected"/>);
+        /// hat er keine wirksame, die von „Markieren“.
+        /// </summary>
+        const string MarkCommand = "sel.toggleSize", MarkFallbackCommand = "sel.toggle";
 
         sealed record Entry(CommandDef Def, Func<CommandContext, bool> CanExecute, Func<CommandContext, Task> Execute,
             Func<CommandContext, string?>? WhyNot);
@@ -70,7 +73,7 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Grund der Auswahlbefehle (Kopieren, Löschen …) auf „..“ bzw. ohne Auswahl. Nennt die erste wirksame Taste von „Markieren“ in der
+        /// Grund der Auswahlbefehle (Kopieren, Löschen …) auf „..“ bzw. ohne Auswahl. Nennt die erste wirksame Taste von „Markieren und Ordnergröße“ (sonst von „Markieren“) in der
         /// geltenden Belegung (<see cref="KeyMap.Effective"/>, Windows: Einfg) – keine, die eine eigene Änderung verdeckt; ohne eine solche
         /// Taste nur den Hinweis auf ↑/↓.
         /// </summary>
@@ -78,6 +81,7 @@ namespace Aitri
         {
             string name = L.T(commandName);
             IReadOnlyList<KeyChord> mark = keys.Effective(MarkCommand);
+            if (mark.Count == 0) mark = keys.Effective(MarkFallbackCommand);
             return mark.Count > 0
                 ? L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit {1} markieren.", name, mark[0].Display(OperatingSystem.IsMacOS()))
                 : L.F("„{0}“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen.", name);

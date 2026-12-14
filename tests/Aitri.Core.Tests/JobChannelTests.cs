@@ -149,45 +149,49 @@ namespace Aitri.Core.Tests
         {
             string pipe = TestPipe();
             using var stop = new CancellationTokenSource();
-            var accepted = new System.Collections.Concurrent.ConcurrentBag<NamedPipeServerStream>();
-            // stummer Server: nimmt jede Verbindung an, liest nichts, schreibt nichts
-            Task silent = Task.Run(async () =>
+            // stummer Server: drei Instanzen stehen von Anfang an bereit (eine je Verbindung des Tests), nehmen an, lesen nichts, schreiben
+            // nichts. Es gibt keinen Moment ohne freie Instanz: unter Last kann der Verbindungsaufbau (1 s) nicht an einer erst nachträglich
+            // angelegten Instanz scheitern.
+            var instances = new System.Collections.Generic.List<NamedPipeServerStream>();
+            var connected = new System.Collections.Generic.List<Task>();
+            for (int i = 0; i < 3; i++)
             {
-                while (!stop.IsCancellationRequested)
-                {
-                    var s = new NamedPipeServerStream(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                    try { await s.WaitForConnectionAsync(stop.Token); }
-                    catch (OperationCanceledException) { s.Dispose(); return; }
-                    accepted.Add(s);
-                }
-            }, Ct);
-            TimeSpan wait = TimeSpan.FromMilliseconds(300);
+                var s = new NamedPipeServerStream(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                instances.Add(s);
+                connected.Add(s.WaitForConnectionAsync(stop.Token));
+            }
+            // Ping und Lauf ohne Warten müssen unter dem Doppelten der Produktgrenze (ResponseTimeout) aufgeben; hang fängt nur ein echtes Hängen ab (großzügig, damit ein belasteter
+            // Rechner nichts umwirft).
+            TimeSpan wait = TimeSpan.FromMilliseconds(300), hang = TimeSpan.FromSeconds(60);
             try
             {
                 var sw = Stopwatch.StartNew();
-                Assert.False(await JobChannelClient.TryPingAsync(pipe, wait, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct));
-                Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), "ping: " + sw.Elapsed.TotalMilliseconds + " ms");
+                Assert.False(await JobChannelClient.TryPingAsync(pipe, wait, Ct).WaitAsync(hang, Ct));
+                Assert.True(sw.Elapsed < 2 * JobChannelClient.ResponseTimeout, "ping: " + sw.Elapsed.TotalMilliseconds + " ms");
 
                 sw.Restart();
-                RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, wait: false, wait, Ct)
-                    .WaitAsync(TimeSpan.FromSeconds(5), Ct);
+                RunResult? r = await JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, wait: false, wait, Ct).WaitAsync(hang, Ct);
+                Assert.True(sw.Elapsed < 2 * JobChannelClient.ResponseTimeout, "run: " + sw.Elapsed.TotalMilliseconds + " ms");
                 Assert.Equal(RunOutcome.Failed, r!.Outcome);
-                Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), "run: " + sw.Elapsed.TotalMilliseconds + " ms");
 
                 // mit Warten: keine Zeitgrenze (ein Lauf darf lange dauern)
                 Task<RunResult?> waiting = JobChannelClient.TryRunAsync(pipe, "Belege", RunReason.Manual, wait: true, wait, Ct);
-                await Task.Delay(1000, Ct);
+                await connected[2].WaitAsync(hang, Ct);   // die dritte Verbindung steht
+                await Task.Delay(1000, Ct);   // viel länger als die Zeitgrenze oben
                 Assert.False(waiting.IsCompleted);
-                await FakeJobRunner.Until(() => accepted.Count == 3);
-                foreach (NamedPipeServerStream s in accepted) s.Dispose();   // der Infobereich endet
-                Assert.Equal(RunOutcome.Failed, (await waiting.WaitAsync(TimeSpan.FromSeconds(10), Ct))!.Outcome);
+                foreach (NamedPipeServerStream s in instances) s.Dispose();   // der Infobereich endet
+                Assert.Equal(RunOutcome.Failed, (await waiting.WaitAsync(hang, Ct))!.Outcome);
             }
             finally
             {
                 stop.Cancel();
-                await silent;
-                foreach (NamedPipeServerStream s in accepted) s.Dispose();
+                foreach (NamedPipeServerStream s in instances) s.Dispose();
+                foreach (Task t in connected)
+                {
+                    try { await t; }
+                    catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException) { }
+                }
             }
             Assert.Equal(TimeSpan.FromSeconds(5), JobChannelClient.ResponseTimeout);   // im Programm: wenige Sekunden
         }

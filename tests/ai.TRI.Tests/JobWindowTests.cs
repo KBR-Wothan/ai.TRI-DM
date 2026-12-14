@@ -1034,9 +1034,29 @@ namespace Aitri.Tests
             Answer(WaitForConfirm(w, L.F("Im {0} „{1}“ liegen noch {2}.", L.T("bisherigen Ordner der Originale"), old, Format.Counts(2, 0))), yes: true);
             Answer(WaitForConfirm(w, Summary), yes: true);
             string moved = Path.Combine(neu, "Scan1.pdf");
+            // Ursache des Wacklers: Originale.json wird unter der Sperre (FileLock) atomar ersetzt; ein Leser ohne Sperre – hier die
+            // Warteschleife des Tests, die laufend las – hält die Datei im ungünstigen Augenblick offen, das Ersetzen scheitert, und der
+            // Vermerk des verschobenen Originals geht verloren (das Programm lässt das Original dann lieber ohne Ablauf liegen). Gelesen wird
+            // deshalb wie vom Programm: unter derselben Sperre.
             Dictionary<string, DateTime> Recorded()
-                => new(System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(ledger))!, StringComparer.OrdinalIgnoreCase);
-            Pump.Until(() => jw.Idle && File.Exists(moved) && File.Exists(Path.Combine(neu, "Fremd.pdf")) && Recorded().ContainsKey(moved));
+            {
+                using (FileLock.Acquire(ledger, TimeSpan.FromSeconds(5)))
+                {
+                    if (!File.Exists(ledger)) return new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                    var read = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(ledger));
+                    return new Dictionary<string, DateTime>(read ?? new Dictionary<string, DateTime>(), StringComparer.OrdinalIgnoreCase);
+                }
+            }
+            try
+            {
+                Pump.Until(() => jw.Idle && File.Exists(moved) && File.Exists(Path.Combine(neu, "Fremd.pdf")) && Recorded().ContainsKey(moved));
+            }
+            catch (TimeoutException)
+            {
+                // sagt, welcher Teil fehlte (ein Fehlschlag allein sagte nur „Bedingung nicht erreicht“)
+                throw new Xunit.Sdk.XunitException($"Zeitgrenze: Idle={jw.Idle}, verschoben={File.Exists(moved)}, fremd={File.Exists(Path.Combine(neu, "Fremd.pdf"))}, "
+                    + $"Vermerke=[{string.Join("; ", Recorded().Keys)}], Status=\"{jw.StatusMessage}\"");
+            }
             Dictionary<string, DateTime> since = Recorded();
             Assert.False(since.ContainsKey(Path.Combine(neu, "Fremd.pdf")));
             Assert.False(since.ContainsKey(mine));

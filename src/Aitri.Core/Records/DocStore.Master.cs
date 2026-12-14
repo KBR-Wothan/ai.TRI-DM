@@ -33,7 +33,7 @@ namespace Aitri
         public IReadOnlyList<MeterInfo> Meters()
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 var list = new List<MeterInfo>();
                 using SqliteCommand q = Cmd(c, null, @"SELECT nummer, mandant, objekt, medium, einheit, versorger, vertragskonto, art, notiz FROM zaehler ORDER BY objekt, nummer;");
@@ -48,7 +48,7 @@ namespace Aitri
         public IReadOnlyList<MeterReading> Readings()
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 var list = new List<MeterReading>();
                 using SqliteCommand q = Cmd(c, null, @"SELECT zaehler, datum, stand, quelle FROM ablesung ORDER BY zaehler, datum;");
@@ -64,7 +64,7 @@ namespace Aitri
         public IReadOnlyList<FixedCost> FixedCosts()
         {
             if (!File.Exists(FilePath)) return [];
-            return Run(write: true, c =>
+            return Run(write: Upgrade, c =>
             {
                 var list = new List<FixedCost>();
                 using SqliteCommand q = Cmd(c, null, @"SELECT mandant, wer, wofuer, objekt, kostenstelle, betrag, rhythmus, notiz FROM fixkosten ORDER BY objekt, wer, wofuer;");

@@ -25,6 +25,8 @@ namespace Aitri.Controls
             public FileEntry? Entry;
             public string? Folder;   // Spalte „Ordner“ (Listen-Tabs: ändert sich, wenn der Eintrag nachgeführt wird)
             public bool Marked;
+            public FolderSize? DirSize;   // Größenzelle eines Ordners: ändert sich, wenn sie berechnet wird
+            public bool DirSizePending;
             public int Version = -1;
             public int Frame;
             public IBrush? Fg;
@@ -45,7 +47,7 @@ namespace Aitri.Controls
         ColumnSlot[] _slots = [];
         double _slotsWidth = -1;
         int _slotsColumnsVersion = -1;
-        bool _slotsHits;
+        bool _slotsHits, _slotsFolders = true;
         bool _splitExt;
         bool _styleReady;
         Typeface _typeface, _markedTypeface;
@@ -173,7 +175,7 @@ namespace Aitri.Controls
                             }
                             if (item.IsParent) DrawGlyph(ctx, ParentGeometry, MutedForeground, null, iconX, iy);
                             // in einer Liste liegt jeder Eintrag in seinem eigenen Ordner
-                            else if ((item.Dir ?? folder) is { } dir && icons?.Get(dir, item, pixels) is { } image)
+                            else if (ShellIcons && (item.Dir ?? folder) is { } dir && icons?.Get(dir, item, pixels) is { } image)
                             {
                                 ctx.DrawImage(image, new Rect(iconX, iy, IconSize, IconSize));
                                 bitmaps++;
@@ -274,12 +276,13 @@ namespace Aitri.Controls
 
         void EnsureSlots(double width)
         {
-            bool hits = ShowHits;
-            if (width == _slotsWidth && _columns.Version == _slotsColumnsVersion && hits == _slotsHits) return;
-            _slots = _columns.Layout(width, hits);
+            bool hits = ShowHits, folders = ShowFolders;
+            if (width == _slotsWidth && _columns.Version == _slotsColumnsVersion && hits == _slotsHits && folders == _slotsFolders) return;
+            _slots = _columns.Layout(width, hits, folders);
             _slotsWidth = width;
             _slotsColumnsVersion = _columns.Version;
             _slotsHits = hits;
+            _slotsFolders = folders;
             _splitExt = Array.Exists(_slots, s => s.Id == FileColumns.Ext);   // nach den gelegten Spalten: fällt "ext" weg, steht die Endung im Namen
             _layoutVersion++;
         }
@@ -304,7 +307,7 @@ namespace Aitri.Controls
                 _rows.Add(item, r);
             }
             if (r.Version != _layoutVersion || !ReferenceEquals(r.Entry, item.Entry) || r.Marked != item.Marked
-                || !ReferenceEquals(r.Folder, item.FolderText)) Build(r, item);
+                || !ReferenceEquals(r.Folder, item.FolderText) || !ReferenceEquals(r.DirSize, item.DirSize) || r.DirSizePending != item.DirSizePending) Build(r, item);
             r.Frame = _frame;
             return r;
         }
@@ -314,6 +317,8 @@ namespace Aitri.Controls
             r.Entry = item.Entry;
             r.Folder = item.FolderText;
             r.Marked = item.Marked;
+            r.DirSize = item.DirSize;
+            r.DirSizePending = item.DirSizePending;
             r.Version = _layoutVersion;
             if (r.Cells.Length != _slots.Length)
             {

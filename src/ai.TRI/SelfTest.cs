@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,6 +31,11 @@ namespace Aitri
     /// Dateien in bis zu 100 Ordnern an (rechts dieselben Namen mit gleicher Zeit), baut daraus einen Index mit n/5 Dokumenten zu je drei
     /// Seiten Text und misst Suche mit Index, flache Ansicht (Lesen, Sortieren, Filtern) und Vergleich ohne Inhalt (Konzept 5.8; siehe
     /// SelfTest.Search.cs). Aufräumen und Exit wie bei <c>perf</c>; Einstellungen und Index des Nutzers bleiben unberührt.</item>
+    /// <item><c>--selftest zip dir=&lt;leerer Ordner&gt; [out=&lt;datei&gt;] [count=&lt;n&gt;]</c> legt dort ein zip mit n (Standard 100.000) Einträgen
+    /// (gespeichert, je 16 Byte, bis zu 100 Ordner) an und misst als flache Liste die ersten Einträge, Sortieren und Filtern (SelfTest.Zip.cs);
+    /// das zip wird danach gelöscht. <c>--selftest overview [out=&lt;datei&gt;] [count=&lt;n&gt;]</c> rechnet drei eigene Übersichten über n
+    /// (Standard 10.000) im Speicher erzeugte Belege (SelfTest.Overview.cs) und schreibt nichts außer der Ausgabedatei. <c>perf</c> misst
+    /// zusätzlich <c>mcpList</c>: <c>list_folder</c> des MCP-Servers (1.000 Einträge) im Testordner als Freigabe, im selben Prozess.</item>
     /// </list>
     /// Fehler (ungültige Angaben, Ordner nicht leer, Ausgabe nicht schreibbar …): Meldung auf stderr, Exit <see cref="ErrorExit"/>.
     /// </summary>
@@ -38,10 +45,14 @@ namespace Aitri
         public const string Start = "start";
         public const string Perf = "perf";
         public const string Search = @"search";
+        public const string Zip = @"zip";
+        public const string Overview = @"overview";
         /// <summary>Exit-Code bei einem Fehler (größer als jede mögliche Zahl überschrittener Grenzen).</summary>
         public const int ErrorExit = 100;
         public const int DefaultCount = 100_000;
         const int DefaultLimitMs = 1000;
+        /// <summary>Zahl der erzeugten Belege von <c>overview</c> (Standard).</summary>
+        public const int DefaultOverviewDocs = 10_000;
         const int MaxCount = 1_000_000;
 
         /// <summary>
@@ -53,6 +64,7 @@ namespace Aitri
             ("first", 100), ("load", 2000),
             ("sortName", 200), ("sortExt", 200), ("sortDate", 200), ("sortSize", 200),
             ("filter", 200), ("filterClear", 200),
+            (@"mcpList", 500),
         };
 
         // Namen der Testdateien: Wort, laufende Nummer (die natürliche Sortierung muss Zahlen vergleichen), Endung. Als @"…": Beispieldaten,
@@ -71,13 +83,13 @@ namespace Aitri
             request = null;
             error = null;
             string kind = args.Length > 1 ? args[1] : "";
-            if (kind != Start && kind != Perf && kind != Search)
+            if (kind != Start && kind != Perf && kind != Search && kind != Zip && kind != Overview)
             {
                 error = L.F("Unbekannter Selbsttest: {0}", kind);
                 return false;
             }
             string? outFile = null, dir = null;
-            int limit = DefaultLimitMs, count = DefaultCount;
+            int limit = DefaultLimitMs, count = kind == Overview ? DefaultOverviewDocs : DefaultCount;
             for (int i = 2; i < args.Length; i++)
             {
                 string a = args[i];
@@ -85,7 +97,7 @@ namespace Aitri
                 string key = eq > 0 ? a[..eq] : a, value = eq > 0 ? a[(eq + 1)..] : "";
                 if (key == "out" && value.Length > 0) outFile = value;
                 else if (kind == Start && key == "limit" && PositiveInt(value, int.MaxValue) is { } ms) limit = ms;
-                else if (kind != Start && key == "dir" && value.Length > 0) dir = value;
+                else if (kind is Perf or Search or Zip && key == "dir" && value.Length > 0) dir = value;
                 else if (kind != Start && key == "count" && PositiveInt(value, MaxCount) is { } n) count = n;
                 else
                 {
@@ -93,9 +105,10 @@ namespace Aitri
                     return false;
                 }
             }
-            if (kind != Start && dir == null)
+            if (kind is Perf or Search or Zip && dir == null)
             {
                 error = kind == Search ? L.T("Für den Selbsttest search fehlt der Ordner: dir=<leerer Ordner>")
+                    : kind == Zip ? L.T("Für den Selbsttest zip fehlt der Ordner: dir=<leerer Ordner>")
                     : L.T("Für den Selbsttest perf fehlt der Ordner: dir=<leerer Ordner>");
                 return false;
             }
@@ -245,7 +258,39 @@ namespace Aitri
             if (view.Visible.Count - parentRows != count)
                 throw new InvalidOperationException(L.F("Der Testordner wurde nicht vollständig gelesen: {0} von {1} Einträgen", view.Visible.Count - parentRows, count));
 
+            times[@"mcpList"] = MeasureMcpList(platform, dir, count);
+
             return PerfLimits.Select(p => Line(p.Name, times[p.Name], p.LimitMs)).ToList();
+        }
+
+        /// <summary>
+        /// <c>list_folder</c> (Grenze 1.000 Einträge) des MCP-Servers im Testordner als Freigabe, im selben Prozess ohne Pipe und Infobereich
+        /// (<see cref="FileTools"/> mit <see cref="ShareGuard"/>); gemessen wird der ganze Aufruf. Nichts wird geschrieben.
+        /// </summary>
+        static TimeSpan MeasureMcpList(IPlatform platform, string dir, int count)
+        {
+            const string ShareName = @"Test";
+            // die Leseprozesse für Dokumenttext braucht list_folder nie: der Pool baut keinen
+            var readers = new ReaderPool(_ => throw new InvalidOperationException());
+            try
+            {
+                var files = new McpFiles(platform, () => null, readers, () => new SearchSettings(), null, SystemClock.Instance);
+                IMcpTool tool = FileTools.Create(files).First(t => t.Name == FileTools.ListFolder);
+                var settings = new McpSettings { Enabled = true };
+                settings.Shares.Add(new McpShare { Path = dir, Name = ShareName, Access = McpAccess.Read });
+                using JsonDocument args = JsonDocument.Parse(
+                    new JsonObject { [@"path"] = ShareName, [@"limit"] = FileTools.DefaultLimit }.ToJsonString());
+
+                var sw = Stopwatch.StartNew();
+                ToolOutcome outcome = tool.CallAsync(args.RootElement, new McpCall(@"selftest", settings, CancellationToken.None)).GetAwaiter().GetResult();
+                TimeSpan elapsed = sw.Elapsed;
+
+                int listed = outcome.Result is JsonObject o && o[@"entries"] is JsonArray a ? a.Count : -1;
+                if (outcome.IsError || listed != Math.Min(count, FileTools.DefaultLimit))
+                    throw new InvalidOperationException(L.F("Der Testordner wurde nicht vollständig gelesen: {0} von {1} Einträgen", Math.Max(listed, 0), Math.Min(count, FileTools.DefaultLimit)));
+                return elapsed;
+            }
+            finally { readers.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
         }
 
         static TimeSpan Time(Action a)

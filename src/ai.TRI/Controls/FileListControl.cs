@@ -191,6 +191,12 @@ namespace Aitri.Controls
         /// <summary>Ordner der Ansicht (für die Symbole der Einträge; in einer Liste hat jeder Eintrag seinen eigenen).</summary>
         public string? Folder { get; set; }
 
+        /// <summary>
+        /// Symbole vom System holen (Vorgabe). Aus: neutrale Symbole – im zip, dessen virtuelle Pfade es auf dem Datenträger nicht gibt und nie
+        /// ans System gehen.
+        /// </summary>
+        public bool ShellIcons { get; set; } = true;
+
         /// <summary>Die gezeigte Liste hat Fundstellen: die Spalte „Fundstelle“ wird gelegt (sonst nicht, auch wenn sie gewählt ist).</summary>
         public bool ShowHits
         {
@@ -205,6 +211,21 @@ namespace Aitri.Controls
         }
 
         bool _showHits;
+
+        /// <summary>Die Einträge der Liste stehen in verschiedenen Ordnern: die Spalte „Ordner“ wird gelegt (die Ordneransicht eines zip nicht).</summary>
+        public bool ShowFolders
+        {
+            get => _showFolders;
+            set
+            {
+                if (_showFolders == value) return;
+                _showFolders = value;
+                InvalidateRows();
+                InvalidateVisual();
+            }
+        }
+
+        bool _showFolders = true;
 
         /// <summary>Doppelklick auf einen Eintrag (der Cursor steht dann darauf).</summary>
         public event Action<FileItem>? ItemActivated;

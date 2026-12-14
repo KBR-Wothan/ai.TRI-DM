@@ -1,0 +1,25 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.UnpackDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Width="640">
+  <!-- Alt+F9 (F5 im zip): was entpackt wird, Zielordner (vorbelegt: anderes Panel), direkt hinein oder in Unterordner; Enter entpackt (Warteschlange) -->
+  <Border Classes="overlay" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock x:Name="HeadingText" FontWeight="SemiBold" />
+      <TextBlock x:Name="SourceBlock" Classes="muted" TextWrapping="Wrap" />
+      <TextBlock x:Name="Summary" TextWrapping="Wrap" />
+      <TextBox x:Name="Target" AutomationProperties.Name="{l:Tr 'Zielordner'}" />
+      <TextBlock x:Name="TargetError" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+      <RadioButton x:Name="DirectRadio" GroupName="UnpackInto" Content="{l:Tr '_Direkt hinein'}" />
+      <RadioButton x:Name="SubfolderRadio" GroupName="UnpackInto" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+        <Button x:Name="UnpackButton" Classes="accent" MinWidth="130" IsDefault="True" Content="{l:Tr '_Entpacken'}" />
+        <Button x:Name="CancelButton" MinWidth="96" IsCancel="True" Content="{l:Tr 'Abbrechen'}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                 Text="{l:Tr 'Eingabe: entpacken (in die Warteschlange) · Alt+D/U: direkt hinein oder in einen Unterordner · Esc: abbrechen'}" />
+    </StackPanel>
+  </Border>
+</d:Overlay>

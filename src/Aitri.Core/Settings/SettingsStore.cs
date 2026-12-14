@@ -80,6 +80,31 @@ namespace Aitri
             }
         }
 
+        /// <summary>
+        /// Liest frisch und ohne Nebenwirkung (keine Sicherung, kein Vermerk „nicht lesbar“): fehlt die Datei, ein neues T (true); ist sie
+        /// gesperrt, nicht lesbar oder kaputt: false – dann darf, wer nur einen Teil ändern will, nichts schreiben.
+        /// </summary>
+        public bool TryLoad<T>(string file, out T value) where T : new()
+        {
+            value = new T();
+            string path = PathOf(file);
+            string text;
+            try
+            {
+                if (!File.Exists(path)) return true;
+                text = File.ReadAllText(path);
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            try
+            {
+                if (JsonSerializer.Deserialize<T>(text, Options) is not { } v) return false;
+                value = v;
+                return true;
+            }
+            catch (JsonException) { return false; }
+        }
+
         /// <summary>Speichert atomar: erst "&lt;name&gt;.tmp" im selben Ordner schreiben und leeren, dann über die Datei verschieben. Bei !CanSave still nichts.</summary>
         public void Save<T>(string file, T value) => WriteText(file, JsonSerializer.Serialize(value, Options));
 

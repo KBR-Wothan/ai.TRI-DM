@@ -1,0 +1,17 @@
+<d:Overlay xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:l="using:Aitri"
+           xmlns:d="using:Aitri.Dialogs"
+           x:Class="Aitri.Dialogs.ZipEntryInfoDialog"
+           HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" Margin="0,16">
+  <!-- Eigenschaften eines Eintrags im zip (Alt+Enter): Name, Pfad im zip, Archiv, Größen, Datum, verschlüsselt; Enter und Esc schließen -->
+  <Border Classes="overlay" Padding="16,14">
+    <StackPanel Spacing="10">
+      <TextBlock x:Name="NameBlock" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <Grid x:Name="Rows" ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="4" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="CloseButtonCtl" Classes="accent" MinWidth="110" IsDefault="True" IsCancel="True" Content="{l:Tr '_Schließen'}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</d:Overlay>

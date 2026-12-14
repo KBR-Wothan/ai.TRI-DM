@@ -9,7 +9,7 @@ using Avalonia.Threading;
 namespace Aitri
 {
     /// <summary>
-    /// Rückfragen der Aufträge (Konflikt, Fehler, zu wenig Platz) als Dialoge über dem Hauptfenster. Nicht modal: eine Frage hält nur
+    /// Rückfragen der Aufträge (Konflikt, Fehler, zu wenig Platz, Ja/Nein vor dem Start) als Dialoge über dem Hauptfenster. Nicht modal: eine Frage hält nur
     /// ihren Auftrag an, die Oberfläche bleibt bedienbar.
     /// <list type="bullet">
     /// <item>Fragen kommen von Hintergrundthreads und werden auf dem UI-Thread der Reihe nach gezeigt – immer nur eine, und nur, wenn
@@ -87,6 +87,9 @@ namespace Aitri
 
 
         public Task<bool> AskLowSpaceAsync(Job j, long missingBytes) => AskAsync<bool>(j, () => new LowSpaceDialog(j, missingBytes));
+
+        /// <summary>Ja/Nein-Frage vor dem Start (z. B. „zip-Bombe“): dieselbe Rückfrage wie bei zu wenig Platz, Standard Nein.</summary>
+        public Task<bool> AskYesNoAsync(Job j, JobQuestion q) => AskAsync<bool>(j, () => new LowSpaceDialog(j, q));
 
         /// <summary>Holt den Dialog der offenen Frage dieses Auftrags nach vorn (UI-Thread). Ohne offene Frage: nichts.</summary>
         public void Reopen(Job j)

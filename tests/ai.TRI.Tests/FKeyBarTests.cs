@@ -91,7 +91,7 @@ namespace Aitri.Tests
             Assert.Contains(bar.Shown, s => s.CommandIds.Contains("file.copy"));
             ClickButton(w, bar.ButtonFor("file.copy"));
             Pump.Until(() => MessageOf(w).Length > 0);
-            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.", MessageOf(w));
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Leertaste markieren.", MessageOf(w));
 
             Press(w, Key.Down, PhysicalKey.ArrowDown);                         // auf eins.txt: Dateibefehle verfügbar
             Pump.Until(() => !bar.IsFaded("file.copy"));
@@ -114,7 +114,7 @@ namespace Aitri.Tests
 
             // auf "..": Kopieren blass, mit Grund; Neuer Ordner ohne
             Assert.True(bar.IsFaded("file.copy"));
-            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Einfg markieren.",
+            Assert.Equal("„Kopieren“: nichts ausgewählt – mit ↑/↓ einen Eintrag wählen oder mit Leertaste markieren.",
                 AutomationProperties.GetHelpText(bar.ButtonFor("file.copy")));
             Assert.True(string.IsNullOrEmpty(AutomationProperties.GetHelpText(bar.ButtonFor("file.mkdir"))));
 

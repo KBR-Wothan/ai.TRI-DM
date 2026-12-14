@@ -126,14 +126,16 @@ namespace Aitri.Controls
         /// Spalten von links nach rechts für eine Gesamtbreite (abzüglich des Platzes der Bildlaufleiste). Der Name hat Vorrang:
         /// reicht der Platz nicht für <see cref="NameComfortWidth"/>, werden zuerst Datum und Größe schmaler (<see cref="ColumnSlot.Compact"/>),
         /// dann Spalten in <see cref="HideOrder"/> weggelassen (sie fehlen im Ergebnis); der Name bekommt den Rest, mindestens
-        /// <see cref="MinNameWidth"/>. Ohne <paramref name="hits"/> (die Liste hat keine Fundstellen) wird „Fundstelle“ nicht gelegt.
+        /// <see cref="MinNameWidth"/>. Ohne <paramref name="hits"/> (die Liste hat keine Fundstellen) wird „Fundstelle“ nicht gelegt, ohne
+        /// <paramref name="folders"/> (Ordneransicht eines zip: alle Einträge in einem Ordner) „Ordner“ nicht.
         /// Gespeicherte Breiten und die Auswahl bleiben unverändert.
         /// </summary>
-        public ColumnSlot[] Layout(double totalWidth, bool hits = true)
+        public ColumnSlot[] Layout(double totalWidth, bool hits = true, bool folders = true)
         {
             double avail = Math.Max(0, totalWidth - ScrollBarReserve);
             var shown = new List<string>(_visible);
             if (!hits) shown.Remove(Hit);
+            if (!folders) shown.Remove(Folder);
             bool compact = false;
             if (avail - FixedSum(shown, false) < NameComfortWidth)
             {
@@ -231,6 +233,7 @@ namespace Aitri.Controls
         /// Text einer Zelle. Ordner zeigen "&lt;Ordner&gt;" als Größe, ".." nur seinen Namen. <paramref name="splitExt"/> (die Spalte
         /// "ext" ist tatsächlich gelegt): der Name einer Datei steht ohne ihre Endung da (Commander-Gewohnheit). <paramref name="compact"/>:
         /// Datumsangaben kurz (<see cref="Format.ShortDate"/>). „Ordner“: <see cref="FileItem.FolderText"/>; „Fundstelle“: <see cref="HitParts"/>.
+        /// Ein verschlüsselter Eintrag eines zip (<see cref="FileItem.Encrypted"/>) hat <see cref="Locked"/> vor dem Namen.
         /// </summary>
         public static string CellText(FileItem item, string id, CultureInfo c, bool splitExt, bool compact = false)
         {
@@ -238,9 +241,9 @@ namespace Aitri.Controls
             FileEntry e = item.Entry;
             return id switch
             {
-                Name => splitExt && item.Ext.Length > 0 ? e.Name.Substring(0, e.Name.Length - item.Ext.Length - 1) : e.Name,
+                Name => (item.Encrypted ? Locked : "") + (splitExt && item.Ext.Length > 0 ? e.Name.Substring(0, e.Name.Length - item.Ext.Length - 1) : e.Name),
                 Ext => item.Ext,
-                Size => e.IsDir ? L.T("<Ordner>") : Format.Size(e.Size, c),
+                Size => e.IsDir ? FolderSizeText(item, c) : Format.Size(e.Size, c),
                 Modified => compact ? Format.ShortDate(e.ModifiedUtc, c) : Format.Date(e.ModifiedUtc, c),
                 Created => compact ? Format.ShortDate(e.CreatedUtc, c) : Format.Date(e.CreatedUtc, c),
                 Attributes => AttributeText(e.Attributes),
@@ -248,6 +251,33 @@ namespace Aitri.Controls
                 Hit => HitParts(item)?.Text ?? "",
                 _ => "",
             };
+        }
+
+        /// <summary>
+        /// Größenzelle eines Ordners: "&lt;Ordner&gt;", solange sie nicht berechnet ist; „…“, solange sie berechnet wird oder wartet; danach die
+        /// Größe, „mind. …“ wenn ein Unterordner nicht lesbar war (<see cref="FolderSize.AtLeast"/>).
+        /// </summary>
+        static string FolderSizeText(FileItem item, CultureInfo c)
+        {
+            if (item.DirSize is not { } size) return item.DirSizePending ? "…" : L.T("<Ordner>");
+            string text = Format.Size(size.Bytes, c);
+            return size.AtLeast ? L.F("mind. {0}", text) : text;
+        }
+
+        /// <summary>Vor dem Namen eines verschlüsselten Eintrags (Schloss und Leerzeichen).</summary>
+        public const string Locked = "\U0001F512 ";
+
+        /// <summary>
+        /// Hinweis beim Zeigen auf eine Zeile (Tooltip der Liste): „verschlüsselt“ bei einem verschlüsselten zip-Eintrag; bei einem Ordner mit
+        /// berechneter Größe die Zahl der Dateien (und, wenn ein Unterordner nicht lesbar war, welcher); sonst null.
+        /// </summary>
+        public static string? TipOf(FileItem? item)
+        {
+            if (item is not { IsParent: false }) return null;
+            if (item.Encrypted) return L.T("verschlüsselt");
+            if (item is not { Entry.IsDir: true, DirSize: { } size }) return null;
+            string files = L.F("Dateien: {0}", size.Files.ToString("N0", Culture));
+            return size.Problem is { Length: > 0 } problem ? files + "\n" + problem : files;
         }
 
         /// <summary>

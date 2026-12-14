@@ -29,7 +29,7 @@ namespace Aitri.Core.Tests
         public void Dispose() => _e.Dispose();
 
         /// <summary>Eingang mit Transfer, Archiv (Ordner Haus\Strom und Versicherung), Job-Ordner, Journal, Ersatz-Papierkorb.</summary>
-        sealed class Env : IDisposable
+        internal sealed class Env : IDisposable
         {
             public readonly TempTree T = new("aitri-filer-");
             public readonly FaultyFileSystem Fs;

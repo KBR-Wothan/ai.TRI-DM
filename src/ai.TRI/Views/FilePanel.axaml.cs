@@ -41,6 +41,7 @@ namespace Aitri.Views
             QuickPane.AddHandler(PointerPressedEvent, (_, _) => FocusList(), RoutingStrategies.Tunnel);
             List.DragRequested += (press, items) => DragRequested?.Invoke(press, items);
             List.ContextMenuRequested += item => MenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
+            List.SystemMenuRequested += item => SystemMenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
             Header.MenuRequested += () => MenuRequested?.Invoke(PanelMenu.Header, null);
             TabBar.TabMenuRequested += index =>
             {
@@ -87,6 +88,9 @@ namespace Aitri.Views
         /// bzw. "..", auf den Spaltenkopf oder auf einen Tab (der dann aktiv ist): das Hauptfenster zeigt das passende Menü.
         /// </summary>
         public event Action<PanelMenu, FileItem?>? MenuRequested;
+
+        /// <summary>Umschalt+Rechtsklick auf eine Zeile (<see cref="PanelMenu.Row"/>) bzw. die freie Fläche: gleich das Windows-Menü.</summary>
+        public event Action<PanelMenu, FileItem?>? SystemMenuRequested;
 
         /// <summary>Strg+Klick wirkt in Liste, Spaltenkopf und Tabs wie ein Rechtsklick (Mac-Vorlage).</summary>
         public bool CtrlClickIsRightClick
@@ -213,7 +217,7 @@ namespace Aitri.Views
             // in einer Liste führen ◀ und ↑ in ihren Ordner zurück, ▶ gibt es dort nicht
             PathLine.SetNavState(tab.IsList || tab.History.CanBack, !tab.IsList && tab.History.CanForward,
                 tab.IsList || FsPath.Parent(tab.Path) != null);
-            // Listen-Tabs haben eigene Spalten („Ordner“, „Fundstelle“ – diese nur, wenn die Liste Fundstellen hat)
+            // Listen-Tabs haben eigene Spalten („Ordner“ – nicht in der Ordneransicht eines zip –, „Fundstelle“ – nur, wenn die Liste Fundstellen hat)
             if (_folderColumns != null && _listColumns != null)
             {
                 FileColumns columns = tab.IsList ? _listColumns : _folderColumns;
@@ -223,7 +227,12 @@ namespace Aitri.Views
             bool hits = tab.List?.HasHits == true;
             List.ShowHits = hits;
             Header.ShowHits = hits;
+            // die Ordneransicht eines zip zeigt eine Ebene wie ein Ordner: keine (leere) Spalte „Ordner“
+            bool folders = tab.List?.HasFolders != false;
+            List.ShowFolders = folders;
+            Header.ShowFolders = folders;
             List.Folder = tab.Path;
+            List.ShellIcons = tab.List is not ZipSource;   // virtuelle Pfade im zip nie ans System
             if (!ReferenceEquals(List.View, tab.View)) List.View = tab.View;
             else if (sameTab && (_shownPath != tab.Path || !ReferenceEquals(_shownList, tab.List))) List.ResetScroll();   // anderer Ordner bzw. andere Liste: von oben
             else List.Refresh();
@@ -362,15 +371,25 @@ namespace Aitri.Views
         {
             if (_tab == null) return;
             FocusList();
+            // ein Abschnitt der Pfadleiste im zip (…\Archiv.zip\Ordner): dieser Ordner im Archiv – den Pfad gibt es auf dem Datenträger nicht
+            if (_tab.List is ZipSource zip && zip.At(path) is { } inZip)
+            {
+                _ = _tab.ShowListAsync(inZip);
+                return;
+            }
             _ = _tab.NavigateAsync(path);
         }
 
-        /// <summary>Esc in der Liste, während der Ordner noch gelesen wird: Laden abbrechen (der alte Inhalt bleibt).</summary>
+        /// <summary>
+        /// Esc in der Liste (der Filter ist dann schon geleert: das Lostippen kam zuerst): wird der Ordner noch gelesen, bricht es das Laden ab
+        /// (der alte Inhalt bleibt); sonst, solange Ordnergrößen berechnet werden, die Berechnung (fertige Größen bleiben).
+        /// </summary>
         void OnKeyDown(object? sender, KeyEventArgs e)
         {
-            if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
-            if (_tab is not { State: LoadState.Loading or LoadState.Slow } || !List.IsFocused) return;
-            _tab.CancelLoad();
+            if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || _tab == null || !List.IsFocused) return;
+            if (_tab.State is LoadState.Loading or LoadState.Slow) _tab.CancelLoad();
+            else if (_tab.Measuring) _tab.CancelMeasure();
+            else return;
             e.Handled = true;
         }
     }

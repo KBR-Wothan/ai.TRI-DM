@@ -14,14 +14,17 @@ namespace Aitri.Core.Tests
         readonly List<ConflictInfo> _conflicts = new();
         readonly List<ErrorInfo> _errors = new();
         readonly List<long> _lowSpace = new();
+        readonly List<JobQuestion> _questions = new();
 
         public Func<ConflictInfo, Task<ConflictAnswer>> OnConflict { get; set; } = c => throw new InvalidOperationException("Unerwartete Konfliktfrage: " + c.TargetPath);
         public Func<ErrorInfo, Task<ErrorAnswer>> OnError { get; set; } = e => throw new InvalidOperationException("Unerwartete Fehlerfrage: " + e.Path + " " + e.Message);
         public Func<long, Task<bool>> OnLowSpace { get; set; } = m => throw new InvalidOperationException("Unerwartete Platzfrage: " + m);
+        public Func<JobQuestion, Task<bool>> OnQuestion { get; set; } = q => throw new InvalidOperationException("Unerwartete Frage: " + q.Message);
 
         public IReadOnlyList<ConflictInfo> Conflicts { get { lock (_lock) return _conflicts.ToArray(); } }
         public IReadOnlyList<ErrorInfo> Errors { get { lock (_lock) return _errors.ToArray(); } }
         public IReadOnlyList<long> LowSpace { get { lock (_lock) return _lowSpace.ToArray(); } }
+        public IReadOnlyList<JobQuestion> Questions { get { lock (_lock) return _questions.ToArray(); } }
 
         public ScriptedPrompt Conflict(ConflictChoice choice, bool forAll = false, string? newName = null)
         {
@@ -43,6 +46,12 @@ namespace Aitri.Core.Tests
             return this;
         }
 
+        public ScriptedPrompt Question(bool yes)
+        {
+            OnQuestion = _ => Task.FromResult(yes);
+            return this;
+        }
+
         public Task<ConflictAnswer> AskConflictAsync(Job j, ConflictInfo c)
         {
             lock (_lock) _conflicts.Add(c);
@@ -59,6 +68,12 @@ namespace Aitri.Core.Tests
         {
             lock (_lock) _lowSpace.Add(missingBytes);
             return OnLowSpace(missingBytes);
+        }
+
+        public Task<bool> AskYesNoAsync(Job j, JobQuestion q)
+        {
+            lock (_lock) _questions.Add(q);
+            return OnQuestion(q);
         }
     }
 }

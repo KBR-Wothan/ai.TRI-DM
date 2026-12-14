@@ -29,7 +29,8 @@ namespace Aitri
                 if (t.IsList)
                 {
                     // ein Favoritenreiter, der gerade eine Liste zeigt, bleibt erhalten: mit dem Ordner, aus dem die Liste kommt
-                    if (t.IsFavorite) saved.Add(new TabState { Path = t.Path, Sort = SortKey.Name, Favorite = true });
+                    // (im zip der Ordner, in dem das Archiv liegt: Path ist dort ein Pfad im Archiv, den es nach einem Neustart nicht gibt)
+                    if (t.IsFavorite) saved.Add(new TabState { Path = t.FolderPath, Sort = SortKey.Name, Favorite = true });
                     continue;
                 }
                 if (i == side.ActiveIndex) active = saved.Count;
@@ -47,7 +48,7 @@ namespace Aitri
             }
             if (saved.Count == 0)
             {
-                saved.Add(new TabState { Path = side.Active.Path, Sort = SortKey.Name });
+                saved.Add(new TabState { Path = side.Active.FolderPath, Sort = SortKey.Name });   // ein zip: der Ordner, in dem es liegt
                 active = 0;
             }
             else if (active < 0) active = before >= 0 ? before : 0;

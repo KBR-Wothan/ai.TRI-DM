@@ -20,7 +20,8 @@ namespace Aitri
     /// ersetzt sie die Zeile ihres Jobs bzw. kommt dazu, und die Zeit beginnt neu (<see cref="Show"/>). Klick, Enter oder Leertaste auf einer
     /// Zeile meldet ihren Job (<see cref="Chosen"/>: Belegeingang öffnen) und schließt; Esc und „✕“ schließen. Per Tastatur bedienbar, sobald es
     /// aktiv ist (z. B. nach einem Klick hinein); dasselbe bietet immer auch „Belegeingang öffnen“ im Menü des Infobereichs bzw. die Palette.
-    /// UI-Thread.
+    /// Dazu je vorgeschlagenem MCP-Plan eine Zeile (<see cref="ShowPlan"/>): sie öffnet das Planfenster (ebenso „Pläne von KI-Programmen
+    /// prüfen“ im Menü des Infobereichs). UI-Thread.
     /// </summary>
     public partial class NotificationWindow : Window
     {
@@ -31,8 +32,15 @@ namespace Aitri
         const double Gap = 12;
 
         readonly DispatcherTimer _timer = new() { Interval = Duration };
-        readonly List<JobNotice> _notices = new();
+        readonly List<Entry> _entries = new();
         readonly List<Button> _buttons = new();
+        bool _chosenSet;
+
+        /// <summary>
+        /// Eine Zeile: Schlüssel (Job bzw. Plan-Nummer), Text, Tooltip und was ein Klick tut. <see cref="Plan"/>: Zeile eines Plans (öffnet das
+        /// Planfenster) – sonst eines Jobs (meldet <see cref="Chosen"/>).
+        /// </summary>
+        sealed record Entry(string Key, string Line, bool Plan, Action? Open);
 
         public NotificationWindow()
         {
@@ -55,7 +63,8 @@ namespace Aitri
         public event Action<string>? Chosen;
 
         // für Tests
-        internal IReadOnlyList<string> Lines => _notices.Select(n => n.Line).ToList();
+        internal IReadOnlyList<string> Lines => _entries.Select(n => n.Line).ToList();
+        internal string Hint => HintText.Text ?? "";
         internal IReadOnlyList<Button> LineButtons => _buttons;
 
         /// <summary>
@@ -66,14 +75,32 @@ namespace Aitri
         {
             ArgumentNullException.ThrowIfNull(notices);
             ArgumentNullException.ThrowIfNull(chosen);
+            return Present(current, chosen, notices.Select(n => new Entry(n.Job, n.Line, false, null)).ToList());
+        }
+
+        /// <summary>
+        /// Zeigt die Meldung zu einem vorgeschlagenen Plan (Konzept 5.6.5) – wie <see cref="Show"/> im stehenden oder einem neuen Fenster, je
+        /// Plan eine Zeile; Klick, Enter oder Leertaste darauf ruft <paramref name="open"/> (Planfenster) und schließt.
+        /// </summary>
+        public static NotificationWindow ShowPlan(NotificationWindow? current, string planId, string line, Action open)
+        {
+            ArgumentNullException.ThrowIfNull(planId);
+            ArgumentNullException.ThrowIfNull(line);
+            ArgumentNullException.ThrowIfNull(open);
+            return Present(current, null, [new Entry(planId, line, true, open)]);
+        }
+
+        static NotificationWindow Present(NotificationWindow? current, Action<string>? chosen, IReadOnlyList<Entry> entries)
+        {
             NotificationWindow w;
             if (current is { IsVisible: true }) w = current;
-            else
+            else w = new NotificationWindow();
+            if (chosen != null && !w._chosenSet)
             {
-                w = new NotificationWindow();
                 w.Chosen += chosen;
+                w._chosenSet = true;
             }
-            w.Add(notices);
+            w.Add(entries);
             if (!w.IsVisible)
             {
                 w.PlaceInCorner();
@@ -84,20 +111,20 @@ namespace Aitri
             return w;
         }
 
-        /// <summary>Je Job eine Zeile: eine neue Meldung ersetzt die bisherige ihres Jobs, sonst kommt sie unten dazu.</summary>
-        void Add(IReadOnlyList<JobNotice> notices)
+        /// <summary>Je Job bzw. Plan eine Zeile: eine neue Meldung ersetzt die bisherige desselben, sonst kommt sie unten dazu.</summary>
+        void Add(IReadOnlyList<Entry> entries)
         {
-            foreach (JobNotice n in notices)
+            foreach (Entry n in entries)
             {
-                int at = _notices.FindIndex(x => string.Equals(x.Job, n.Job, StringComparison.OrdinalIgnoreCase));
-                if (at >= 0) _notices[at] = n;
-                else _notices.Add(n);
+                int at = _entries.FindIndex(x => x.Plan == n.Plan && string.Equals(x.Key, n.Key, StringComparison.OrdinalIgnoreCase));
+                if (at >= 0) _entries[at] = n;
+                else _entries.Add(n);
             }
             LinesPanel.Children.Clear();
             _buttons.Clear();
-            foreach (JobNotice n in _notices)
+            foreach (Entry n in _entries)
             {
-                string job = n.Job;
+                Entry entry = n;
                 var b = new Button
                 {
                     Content = new TextBlock { Text = n.Line, TextWrapping = TextWrapping.Wrap },
@@ -105,17 +132,21 @@ namespace Aitri
                     HorizontalContentAlignment = HorizontalAlignment.Left,
                 };
                 AutomationProperties.SetName(b, n.Line);
-                ToolTip.SetTip(b, L.T("Belegeingang öffnen"));
-                b.Click += (_, _) => Choose(job);
+                ToolTip.SetTip(b, n.Plan ? L.T("Plan prüfen") : L.T("Belegeingang öffnen"));
+                b.Click += (_, _) => Choose(entry);
                 _buttons.Add(b);
                 LinesPanel.Children.Add(b);
             }
+            HintText.Text = _entries.All(e => !e.Plan) ? L.T("Klick oder Enter öffnet den Belegeingang · Esc schließt")
+                : _entries.All(e => e.Plan) ? L.T("Klick oder Enter öffnet den Plan zum Prüfen · Esc schließt")
+                : L.T("Klick oder Enter öffnet Belegeingang bzw. Plan · Esc schließt");
         }
 
-        void Choose(string job)
+        void Choose(Entry entry)
         {
             _timer.Stop();
-            Chosen?.Invoke(job);
+            if (entry.Plan) entry.Open?.Invoke();
+            else Chosen?.Invoke(entry.Key);
             Close();
         }
 

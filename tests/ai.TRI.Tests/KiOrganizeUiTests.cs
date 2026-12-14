@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Aitri.Dialogs;
 using Aitri.Testing;
 using Avalonia.Controls;
@@ -162,6 +163,26 @@ namespace Aitri.Tests
         }
 
         // ---- Anfrage ----
+
+        /// <summary>Stand 5: läuft „Ordner aufräumen“ (Startdialog offen), meldet ein zweites KI-Werkzeug „läuft gerade“ statt still nichts zu tun.</summary>
+        [AvaloniaFact]
+        public void Summary_WhileOrganizeRunning_ShowsBusyMessage()
+        {
+            using var env = new TestEnv();
+            string a = Ablage(env);
+            var fake = new FakeKiProvider().Reply(Standard());
+            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+            CtrlShiftO(w);
+            WaitForOverlay<OrganizeStartDialog>(w);
+
+            Task second = w.Host.RunKiToolAsync(KiTool.Summarize);
+            Pump.Until(() => second.IsCompleted);
+
+            Assert.Equal("Eine andere KI-Funktion läuft gerade.", MessageOf(w));
+            Assert.Empty(fake.Calls);
+            Esc(w);
+            w.Close();
+        }
 
         [AvaloniaFact]
         public void Organize_CtrlShiftO_StartDialog_SendsNamesOnly()
@@ -430,28 +451,40 @@ namespace Aitri.Tests
             w.Close();
         }
 
-        /// <summary>Ruling S41-R4: liegt inzwischen eine eigene Datei in einem neuen Ordner, verweigert die Rücknahme mit Meldung; nichts geht verloren.</summary>
+        /// <summary>
+        /// Ruling S41-R4, ab Stand 5: liegt inzwischen eine eigene Datei in einem neuen Ordner, nimmt Strg+Z alles Übrige zurück – die
+        /// Rückfrage nennt den Ordner als Hinweis, der Ordner bleibt mit der fremden Datei stehen; nichts geht verloren.
+        /// </summary>
         [AvaloniaFact]
-        public void Organize_Undo_ForeignFileInNewFolder_RefusedWithMessage()
+        public void Organize_Undo_ForeignFileInNewFolder_FilesBack_FolderKept()
         {
             using var env = new TestEnv();
             string a = Ablage(env);
+            string[] before = Tree(a);
             var fake = new FakeKiProvider().Reply(Standard());
-            var (w, rt) = Open(env, new FakePlatform(), a, fake);
+            var platform = new FakePlatform { BinDir = Path.Combine(env.Root, "korb") };      // Ersatz-Papierkorb: neue Ordner werden aufgezeichnet und wirklich entfernt
+            var (w, rt) = Open(env, platform, a, fake);
             Preview(w);
             RunAndWait(w, rt);
-            File.WriteAllText(Path.Combine(a, "Fotos", "eigene.txt"), "meins");
-            string[] after = Tree(a);
+            string foreign = Path.Combine(a, "Fotos", "eigene.txt");
+            File.WriteAllText(foreign, "meins");
 
             Press(w, Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
             var confirm = WaitForOverlay<UndoConfirmDialog>(w);
-            Assert.True(confirm.ProblemsVisible);
-            Assert.False(confirm.UndoButton.IsVisible);
+            Assert.False(confirm.ProblemsVisible, confirm.ProblemsText);
+            Assert.True(confirm.UndoButton.IsVisible);
+            Assert.True(confirm.NotesVisible);
+            Assert.Equal("Ordner " + Path.Combine(a, "Fotos") + " bleibt – darin liegt inzwischen anderes", confirm.NotesText);
             Enter(w);
-            Pump.Until(() => Overlays(w).Current == null);
-            Settle();
-            Assert.Single(rt.Services.Queue!.Jobs);
-            Assert.Equal(after, Tree(a));
+            Pump.Until(() => rt.Services.Queue!.Jobs.Count == 2);
+            var undo = Assert.IsType<UndoJob>(rt.Services.Queue!.Jobs[1]);
+            Pump.Until(() => undo.IsFinished, 20000);
+
+            Assert.Equal(JobState.DoneWithIssues, undo.State);
+            Assert.Equal("meins", File.ReadAllText(foreign));
+            // die Dateien an ihren alten Namen zurück; der saubere neue Ordner im Papierkorb, der mit der fremden Datei bleibt stehen
+            Assert.Equal(before.Concat(new[] { "Fotos/", "Fotos/eigene.txt" }).Order(StringComparer.Ordinal), Tree(a));
+            Assert.Equal(new[] { Path.Combine(a, "Verträge") }, platform.Recycled.ToArray());
             w.Close();
         }
 
