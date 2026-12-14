@@ -86,8 +86,7 @@ namespace Aitri.Core.Tests
                 OverviewResult copy = CustomOverviews.Build(def, data, client, Today);
                 Assert.Empty(copy.Problems);
                 Assert.Equal(Shape(builtin), Shape(copy.Table));
-                Assert.Equal(builtin.Columns.Count, copy.Table.Columns.Count);
-                Assert.Equal(builtin.Columns.Take(8), copy.Table.Columns.Take(8));
+                Assert.Equal(builtin.Columns, copy.Table.Columns);   // alle Spalten wie die eingebaute Liste, auch „Stand“ und „Fällig“
             }
             Assert.Equal("bezahlt", CustomOverviews.Build(def, data, null, Today).Table.Rows.Single(r => ShaOf(r) == "p1").Cells[8]);
         }
@@ -115,6 +114,25 @@ namespace Aitri.Core.Tests
                 Assert.Empty(copy.Table.Notes);
                 Assert.True(builtin.Rows.Count >= 3);
             }
+
+            // dazu Rechnungen ohne Betrag (eine spätere beim selben Absender, eine allein und Jahre außerhalb) und eine mit leerem
+            // Gruppierfeld: dieselben Jahre, Zeilen und Belege je Zeile wie das Original; leer heißt in der Kopie „(ohne Angabe)“
+            DocRecord[] more =
+            [
+                .. EurWithDate(),
+                Bill("m1", "Maler Beispiel", "2026-01-01", null, extra: [F("kategorie", "reparatur")]),
+                Bill("m2", "Ohne Betrag GmbH", "2019-05-01", null, obj: "Haus C", extra: [F("kategorie", "sonstiges")]),
+                DocAt("e1", "rechnung", null, "privat", null, F("belegdatum", "2023-02-01"), F("brutto", "60.00")),
+            ];
+            ReportTable original = Overviews.Build(kind, Data(more), null, null);
+            OverviewResult wide = CustomOverviews.Build(Template(kind), Data(more), null, Today);
+            Assert.Empty(wide.Problems);
+            Assert.Equal(original.Columns, wide.Table.Columns);
+            Assert.Equal(["2022", "2023", "2024", "2025"], wide.Table.Columns.Skip(1).SkipLast(1).Select(c => c.Name));   // nicht 2019 bis 2026
+            Assert.Equal(Shape(original).Select(r => (r.Item1.Replace("(ohne)", "(ohne Angabe)"), r.Item2, r.Item3)), Shape(wide.Table));
+            Assert.Contains("2 Belege ohne Betrag nicht summiert.", wide.Table.Notes);
+            Assert.DoesNotContain(wide.Table.Rows, r => r.Cells[0] == "Ohne Betrag GmbH" || ShaOf(r) is "m1" or "m2");
+            if (kind != OverviewKind.InvoicesBySender) Assert.Contains(wide.Table.Rows, r => r.Cells[0] == "(ohne Angabe)" && ShaOf(r) == "e1");
         }
 
         [Fact]
