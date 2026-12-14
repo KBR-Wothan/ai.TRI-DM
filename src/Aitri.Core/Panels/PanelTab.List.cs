@@ -26,6 +26,12 @@ namespace Aitri
 
         public bool IsList => _list != null;
 
+        /// <summary>
+        /// Favoritenreiter (Doppelklick auf den Reiter): steht links, öffnet bei jedem Start wieder – auch wenn er vorher geschlossen wurde –
+        /// und bleibt bei „Andere schließen“ stehen. Nur Ordner-Tabs (<see cref="PanelSide.ToggleFavorite"/>).
+        /// </summary>
+        public bool IsFavorite { get; set; }
+
         /// <summary>Das Einlesen der Liste wurde abgebrochen (Esc): sie ist unvollständig (Teilliste). Gilt bis zum nächsten vollständigen Lauf.</summary>
         public bool Cancelled => _cancelled;
 

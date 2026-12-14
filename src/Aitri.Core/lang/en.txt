@@ -3140,3 +3140,8 @@
 3964	tab register
 3965	“Open in new tab” is for folders.
 3966	This dialog is only available on Windows.
+3967	Favorite tab
+3968	Favorite tab: opens at every start. Double-click to undo.
+3969	Favorite tab on/off
+3970	heart pin remember always open start
+3971	Only a tab showing a folder can be a favorite tab.
