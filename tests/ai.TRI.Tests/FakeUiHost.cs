@@ -52,6 +52,7 @@ namespace Aitri.Tests
         public Task ShowCompareAsync(string left, string right, CompareOptions o) => Done(nameof(ShowCompareAsync));
         public Task<bool> ConfirmSyncAsync(SyncSummary s, IReadOnlyList<SyncItem> items) { Calls.Add(nameof(ConfirmSyncAsync)); return Task.FromResult(false); }
         public Task ShowGapsAsync(SearchSource s) => Done(nameof(ShowGapsAsync));
+        public Task CreateIndexAsync(string folder) => Done(nameof(CreateIndexAsync));
         public Task<bool> ConfirmAsync(string message, string yes, string no, bool yesIsDefault) { Calls.Add(nameof(ConfirmAsync)); return Task.FromResult(false); }
         public Task<KiConsentChoice> ConfirmKiSendAsync(KiFeature f, KiData sends, string description, KiLimit? limitReached, bool canRemember)
         { Calls.Add(nameof(ConfirmKiSendAsync)); return Task.FromResult(KiConsentChoice.Cancel); }

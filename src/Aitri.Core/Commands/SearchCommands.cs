@@ -29,6 +29,10 @@ namespace Aitri
             r.Add(new CommandDef(@"search.locations", "Suchorte verwalten", SearchCat,
                     Keywords: "suchorte suche index orte ordner ausschlüsse verwalten hinzufügen entfernen löschen größe everything"),
                 _ => true, c => c.Ui.ShowSettingsAsync(SettingsGroup));
+            // Index für den aktuellen Ordner (in einem Suchergebnis: dessen Ausgangsordner) – auch aus der Kopfzeile „ohne Index“ und den Einstellungen
+            r.Add(new CommandDef(@"index.create", "Index für diesen Ordner anlegen", SearchCat,
+                    Keywords: "index anlegen erstellen erzeugen aufbauen suchort hinzufügen ordner inhalt volltext schneller suchen"),
+                c => CreateIndexWhyNot(c) == null, c => c.Ui.CreateIndexAsync(Tab(c).Path), CreateIndexWhyNot);
             // im zip: nur nach Namen, im Archiv selbst (ZipCommands.SearchAsync) – dafür braucht es keine Suche des Fensters
             r.Add(new CommandDef(@"search.open", "Suchen", SearchCat, Keywords: "suche finden inhalt volltext text dateien"),
                 c => c.Services.Search != null || c.Ws.Active.Active.List is ZipSource, OpenAsync,
@@ -114,6 +118,26 @@ namespace Aitri
                 ? L.F("Text erkennen: {0} Dateien eingereiht, {1} liegen in keinem Suchort und bleiben aus.", offer.Files.Count, offer.Outside)
                 : L.F("Text erkennen: {0} Dateien eingereiht.", offer.Files.Count));
             return Task.CompletedTask;
+        }
+
+        static PanelTab Tab(CommandContext c) => c.Ws.Active.Active;
+
+        /// <summary><see cref="CreateIndexWhyNot(AppServices, string, StringComparer)"/> für den aktiven Tab; ein zip-Tab hat keinen Ordner dafür.</summary>
+        static string? CreateIndexWhyNot(CommandContext c) => Tab(c).List is ZipSource
+            ? L.T("Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.")
+            : CreateIndexWhyNot(c.Services, Tab(c).Path, c.Platform.Fs.NameComparer);
+
+        /// <summary>
+        /// Warum „Index für diesen Ordner anlegen“ für <paramref name="folder"/> nicht geht; null = geht. Nur Speicher (UI-Thread, billig): der
+        /// Grund des Fensters und der Ausschlüsse (<see cref="SearchForm.CreateIndexWhyNot"/>), dazu: der Ordner liegt schon in einem Suchort.
+        /// </summary>
+        public static string? CreateIndexWhyNot(AppServices s, string folder, StringComparer names)
+        {
+            ArgumentNullException.ThrowIfNull(s);
+            if (SearchForm.IndexWhyNot(s.IndexControl) is { } window) return window;
+            if (string.IsNullOrWhiteSpace(folder) || !FsPath.IsFullyQualified(folder)) return L.T("Hier gibt es keinen Ordner, für den ein Index angelegt werden kann.");
+            if (SearchForm.CreateIndexWhyNot(s.IndexControl, s.Settings.Search, folder, names) is { } why) return why;
+            return SearchForm.HasIndex(s.Settings.Search, folder, names) ? L.T("Dieser Ordner liegt schon in einem Suchort – er hat einen Index.") : null;
         }
 
         /// <summary>Die Suche des aktiven Tabs, wenn er ein Suchergebnis zeigt.</summary>

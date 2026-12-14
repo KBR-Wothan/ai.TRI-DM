@@ -11,7 +11,7 @@ namespace Aitri.Views
     /// Laufwerks; darüber bei Bedarf der Fehler des letzten Ladens und – wenn der Ordner nicht antwortet – der Hinweis mit „Weiter
     /// warten“ (blendet ihn für dieses Laden aus) und „Abbrechen“ (<see cref="CancelRequested"/>). Ist die Liste unvollständig
     /// (<see cref="PanelTab.Partial"/>, nicht während des Lesens), steht dort „Unvollständig – Strg+R lädt neu“ (Taste aus
-    /// <see cref="RefreshKey"/>) – in einer Liste nach Esc „Abgebrochen – Liste unvollständig“, mit nicht lesbaren Ordnern der Grund der Quelle
+    /// <see cref="RefreshKey"/>) – in einer Liste nach Esc oder „Abbrechen“ „Von Ihnen abgebrochen … – Liste unvollständig“, mit nicht lesbaren Ordnern der Grund der Quelle
     /// (<see cref="PanelTab.IncompleteReason"/>).
     /// <para>
     /// Freier Platz: <see cref="IFileSystem.FreeSpace"/> läuft nie auf dem UI-Thread und höchstens einmal gleichzeitig (ein hängendes
@@ -70,7 +70,7 @@ namespace Aitri.Views
             bool partial = tab.Partial && !loading;
             PartialNotice.IsVisible = partial;
             PartialText.Text = !partial ? null
-                : tab.IsList && tab.Cancelled ? L.T("Abgebrochen – Liste unvollständig")   // Esc beim Einlesen einer Liste: die Teilliste bleibt
+                : tab.IsList && tab.Cancelled ? CancelledText()   // Esc oder „Abbrechen“ beim Einlesen einer Liste: die Teilliste bleibt
                 : tab.IsList && tab.IncompleteReason is { } reason ? reason                  // z. B. ein Ordner der flachen Ansicht war nicht lesbar
                 : RefreshKey?.Invoke() is { Length: > 0 } key ? L.F("Unvollständig – {0} lädt neu", key) : L.T("Unvollständig");
 
@@ -85,6 +85,14 @@ namespace Aitri.Views
             }
             RequestFreeSpace(tab.FolderPath, force: false);   // im zip: der Ordner, in dem es liegt (nie der virtuelle Pfad)
         }
+
+        /// <summary>
+        /// Eine von Hand abgebrochene Liste: sagt, wodurch (nur Esc oder „Abbrechen“ brechen ab – es gibt kein Zeit- oder Trefferlimit) und wie
+        /// es weitergeht. Ein Abbruch, den niemand angefordert hat, kommt hier nicht an: er ist ein Fehler mit Grund (<c>PanelTab.Unexpected</c>).
+        /// </summary>
+        string CancelledText() => RefreshKey?.Invoke() is { Length: > 0 } key
+            ? L.F("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig, {0} startet neu", key)
+            : L.T("Von Ihnen abgebrochen (Esc oder „Abbrechen“) – Liste unvollständig");
 
         /// <summary>Freien Platz neu abfragen (z. B. nachdem ein Auftrag fertig ist).</summary>
         public void RefreshFreeSpace()
