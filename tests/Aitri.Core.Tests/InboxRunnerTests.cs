@@ -97,8 +97,8 @@ namespace Aitri.Core.Tests
                 T.File("Archiv/Versicherung/Musterversicherung - Beitrag - 251201.pdf", "alt");
                 Job = new InboxJob { Name = "Belege Test", InputDir = T.Dir("Eingang"), ArchiveRoot = T.P("Archiv") };
                 Store.Save(Job, null);
-                new JobSenders(JobDir).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt");
-                new JobSenders(JobDir).Add("Musterversicherung a.G.", "Musterversicherung");
+                JobSenders.For(new InboxJob(), JobDir).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt");
+                JobSenders.For(new InboxJob(), JobDir).Add("Musterversicherung a.G.", "Musterversicherung");
                 Authorize();
             }
 

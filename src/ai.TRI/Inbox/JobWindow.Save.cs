@@ -436,6 +436,25 @@ namespace Aitri.Inbox
             finally { SetBusy(false); }
         }
 
+        /// <summary>„Benennung für alle Jobs …“: eigenes Fenster (<see cref="NamingSettingsDialog"/>); gespeichert gilt sie sofort auch hier.</summary>
+        async Task EditNamingAsync()
+        {
+            if (_busy > 0 || _host is not { } host || Owner() is not { } owner) return;
+            NamingProfile? saved = await NamingSettingsDialog.EditAsync(owner, new NamingStore(new SettingsStore(host.Jobs.Place)), ShowStatus);
+            if (saved != null && !IsClosed) TakeNaming(saved);
+        }
+
+        /// <summary>Die Benennung für alle Jobs in den Entwurf (sie gehört nicht zum Job: zählt nicht als ungespeicherte Änderung).</summary>
+        void TakeNaming(NamingProfile naming)
+        {
+            bool clean = !Dirty;
+            _draft.Naming = naming.Clone();
+            if (_baseline != null) _baseline.Naming = naming.Clone();
+            if (clean) MarkClean();
+            ShowTemplate();
+            ShowKi();
+        }
+
         /// <summary>Fenster „Gelernt“ des gespeicherten Jobs.</summary>
         async Task ShowLearnedAsync()
         {

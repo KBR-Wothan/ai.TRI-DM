@@ -29,6 +29,7 @@ namespace Aitri
 
         readonly string _dir;
         readonly bool _canSave;
+        readonly SettingsPlace _place;
         readonly object _sync = new();
         IReadOnlyList<string> _problems = [];
 
@@ -41,8 +42,12 @@ namespace Aitri
             ArgumentNullException.ThrowIfNull(place);
             _dir = Path.Combine(place.Dir, FolderName);
             _canSave = place.CanSave;
+            _place = place;
             SettingsDir = place.Dir;
         }
+
+        /// <summary>Der Einstellungsort (darunter naming.json mit der Benennung für alle Jobs, <see cref="NamingStore"/>).</summary>
+        public SettingsPlace Place => _place;
 
         /// <summary>Der Einstellungsort, unter dem die Jobs liegen (für die Datenbank der Belegdaten, <see cref="DocStore.For"/>).</summary>
         public string SettingsDir { get; }
@@ -112,7 +117,27 @@ namespace Aitri
             }
             else r = Scan();
             lock (_sync) _problems = r.problems;
+            ApplyNaming(r.jobs);
             return r.jobs;
+        }
+
+        /// <summary>
+        /// Die Benennung gilt für alle Jobs (naming.json, Fenster „Benennung“): sie ersetzt in jedem Job des Belegeingangs, was in seiner Datei
+        /// steht. Gelesen nach der Sperre der Jobs (naming.json hat ihre eigene); nicht lesbar → die Jobs behalten ihre eigene.
+        /// </summary>
+        void ApplyNaming(List<JobDefinition> jobs)
+        {
+            if (!jobs.Any(j => j is InboxJob)) return;
+            NamingProfile p;
+            try
+            {
+                p = new NamingStore(new SettingsStore(_place)).Load().Profile;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return;
+            }
+            foreach (InboxJob j in jobs.OfType<InboxJob>()) j.Naming = p.Clone();
         }
 
         /// <summary>Liest alle Job-Dateien (unter der Sperre, wo es eine gibt): lesbare Jobs und Gründe für die übrigen.</summary>
@@ -181,6 +206,40 @@ namespace Aitri
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// Die lesbaren Jobs des Belegeingangs unter &lt;<paramref name="settingsDir"/>&gt;\Jobs, nach Namen – ohne Sperre und so, wie sie in
+        /// der Datei stehen (ohne die Benennung für alle Jobs); für die einmalige Übernahme in naming.json (<see cref="NamingStore"/>).
+        /// </summary>
+        internal static IReadOnlyList<(string Name, InboxJob Job)> InboxJobsIn(string settingsDir)
+        {
+            string dir = Path.Combine(settingsDir, FolderName);
+            var found = new List<(string, InboxJob)>();
+            if (!Directory.Exists(dir)) return found;
+            IEnumerable<string> files;
+            try
+            {
+                files = Directory.GetFiles(dir, @"*" + Extension).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return found;
+            }
+            foreach (string file in files)
+            {
+                string name = Path.GetFileNameWithoutExtension(file);
+                if (!IsValidName(name)) continue;
+                try
+                {
+                    if (Read(file) is InboxJob j) found.Add((name, j));
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException || e is NotSupportedException)
+                {
+                    // defekt oder nicht lesbar: nichts zu übernehmen
+                }
+            }
+            return found;
         }
 
         /// <summary>Der Job mit diesem Namen (ohne Groß-/Kleinschreibung) oder null.</summary>

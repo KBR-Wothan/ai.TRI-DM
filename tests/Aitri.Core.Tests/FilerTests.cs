@@ -305,7 +305,7 @@ namespace Aitri.Core.Tests
 
             Assert.Null(r[0].Problem);
             Assert.NotNull(r[1].Problem);
-            SenderList list = new JobSenders(_e.JobDir).Load();
+            SenderList list = JobSenders.For(new InboxJob(), _e.JobDir).Load();
             Assert.Equal("Neue Versicherung", list.ShortFor("Neue Versicherung AG"));
             Assert.Null(list.ShortFor("Andere Aktiengesellschaft"));
         }
@@ -632,7 +632,7 @@ namespace Aitri.Core.Tests
             Assert.Equal(a.SourceSha, s.SourceSha);
             Assert.Empty(_e.Learned.All());
             Assert.Null(_e.Processed.Find(a.SourceSha)!.FinalPath);
-            Assert.Equal("Neue Versicherung", new JobSenders(_e.JobDir).Load().ShortFor("Neue Versicherung AG"));
+            Assert.Equal("Neue Versicherung", JobSenders.For(new InboxJob(), _e.JobDir).Load().ShortFor("Neue Versicherung AG"));
             // vom Nutzer zurückgeholt: nie mehr „sicher“ (kein automatisches Ablegen, nicht vorbelegt), mit Hinweis – R29
             Assert.True(a.Proposal!.Safe);
             Assert.False(s.Proposal.Safe);

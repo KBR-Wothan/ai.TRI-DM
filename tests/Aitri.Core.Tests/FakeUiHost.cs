@@ -207,6 +207,22 @@ namespace Aitri.Core.Tests
             return Task.FromResult(EditJobAnswer(job));
         }
 
+        /// <summary>Jobs, deren Absenderliste geöffnet wurde.</summary>
+        public List<InboxJob> EditedSenders { get; } = new();
+
+        public Task EditNamingAsync()
+        {
+            Calls.Add(nameof(EditNamingAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task EditSendersAsync(InboxJob job)
+        {
+            Calls.Add(nameof(EditSendersAsync));
+            EditedSenders.Add(job);
+            return Task.CompletedTask;
+        }
+
         /// <summary>Geöffnete Belegeingang-Fenster (der gewünschte Job).</summary>
         public List<string?> OpenedInboxes { get; } = new();
 

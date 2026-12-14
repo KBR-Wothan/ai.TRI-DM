@@ -12,31 +12,34 @@
       <TextBlock FontWeight="SemiBold" Text="{l:Tr 'Absenderliste'}" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="{l:Tr 'Langform (auch mehrere Varianten) → Kurzform. Steht ein Absender in der Liste, benutzt die KI seine Kurzform; einen neuen schlägt sie mit Lang- und Kurzform vor.'}" />
-      <ListBox x:Name="EntryList" Height="220" AutomationProperties.Name="{l:Tr 'Einträge der Absenderliste'}" />
+      <ListBox x:Name="EntryList" Height="220" SelectionMode="Multiple" AutomationProperties.Name="{l:Tr 'Einträge der Absenderliste'}"
+               ToolTip.Tip="{l:Tr 'Strg+Klick: weitere Einträge markieren · Umschalt+Klick: Bereich markieren · Löschen bzw. Entf löscht alle markierten'}" />
       <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8">
         <TextBlock VerticalAlignment="Center" Text="{l:Tr 'Langform:'}" />
-        <TextBox x:Name="LongInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Langform'}" />
+        <TextBox x:Name="LongInput" Grid.Column="1" AutomationProperties.Name="{l:Tr 'Langform'}"
+                 ToolTip.Tip="{l:Tr 'Wie der Absender in Belegen oder alten Dateinamen geschrieben ist, z. B. Stadtwerke Musterstadt GmbH'}" />
         <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{l:Tr 'Kurzform:'}" />
-        <TextBox x:Name="ShortInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Kurzform'}" />
+        <TextBox x:Name="ShortInput" Grid.Column="3" AutomationProperties.Name="{l:Tr 'Kurzform'}"
+                 ToolTip.Tip="{l:Tr 'So schreibt die KI den Absender in neue Dateinamen, z. B. Stadtwerke'}" />
       </Grid>
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button x:Name="AddButton" Content="{l:Tr '_Hinzufügen'}" />
-        <Button x:Name="ChangeButton" Content="{l:Tr 'Ä_ndern'}" />
-        <Button x:Name="RemoveButton" Content="{l:Tr '_Löschen'}" />
+      <WrapPanel ItemSpacing="6" LineSpacing="6">
+        <Button x:Name="AddButton" Content="{l:Tr '_Hinzufügen'}" ToolTip.Tip="{l:Tr 'Langform und Kurzform aus den Feldern als neuen Eintrag aufnehmen'}" />
+        <Button x:Name="ChangeButton" Content="{l:Tr 'Ä_ndern'}" ToolTip.Tip="{l:Tr 'Die gewählte Zeile durch die Felder ersetzen'}" />
+        <Button x:Name="RemoveButton" Content="{l:Tr '_Löschen'}" ToolTip.Tip="{l:Tr 'Alle markierten Einträge löschen'}" />
         <Button x:Name="MergeButton" Content="{l:Tr 'Zusammen_führen'}"
                 ToolTip.Tip="{l:Tr 'Alle Einträge mit der Kurzform der gewählten Zeile bekommen die Kurzform aus dem Feld'}" />
-        <Button x:Name="ImportButton" Margin="16,0,0,0" Content="{l:Tr '_Importieren …'}" />
-        <Button x:Name="ExportButton" Content="{l:Tr '_Exportieren …'}" />
+        <Button x:Name="ImportButton" Margin="16,0,0,0" Content="{l:Tr '_Importieren …'}" ToolTip.Tip="{l:Tr 'Einträge aus einer Textdatei „Langform=Kurzform“ ergänzen'}" />
+        <Button x:Name="ExportButton" Content="{l:Tr '_Exportieren …'}" ToolTip.Tip="{l:Tr 'Die Liste als Textdatei „Langform=Kurzform“ speichern'}" />
         <Button x:Name="ArchiveButton" IsVisible="False" Content="{l:Tr 'Aus dem _Archiv …'}"
                 ToolTip.Tip="{l:Tr 'Absender aus den Namen im Archiv vorschlagen – im Archiv wird nichts umbenannt'}" />
-      </StackPanel>
+      </WrapPanel>
       <TextBlock x:Name="HintBlock" TextWrapping="Wrap" MinHeight="18" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button x:Name="OkButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr '_OK'}" />
-        <Button x:Name="CloseButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" />
+        <Button x:Name="OkButton" Classes="accent" MinWidth="96" IsDefault="True" Content="{l:Tr '_OK'}" ToolTip.Tip="{l:Tr 'Änderungen übernehmen und speichern'}" />
+        <Button x:Name="CloseButton" MinWidth="96" Content="{l:Tr 'Abbrechen'}" ToolTip.Tip="{l:Tr 'Änderungen verwerfen'}" />
       </StackPanel>
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                 Text="{l:Tr 'Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Entf in der Liste: löschen · Eingabe sonst: übernehmen · Esc: verwerfen'}" />
+                 Text="{l:Tr 'Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Strg/Umschalt+Klick: mehrere markieren · Entf in der Liste: markierte löschen · Eingabe sonst: übernehmen · Esc: verwerfen'}" />
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Zusammenführen: Zeile wählen und im Feld Kurzform die gültige Kurzform eintragen – alle Einträge mit der bisherigen Kurzform bekommen sie.'}" />
     </StackPanel>
