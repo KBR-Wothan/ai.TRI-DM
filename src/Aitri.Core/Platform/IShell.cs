@@ -70,6 +70,24 @@ namespace Aitri
         /// <summary>Neues Fenster: Windows Terminal, sonst cmd /k. <c>command</c> null = nur eine Eingabeaufforderung im Ordner.</summary>
         void RunInTerminal(string? command, string workingDir);
 
+        /// <summary>
+        /// Gibt es die Dialoge des Systems „Eigenschaften“ und „Öffnen mit“ (<see cref="ShowProperties"/>, <see cref="ShowOpenWith"/>)?
+        /// Nur unter Windows.
+        /// </summary>
+        bool HasSystemDialogs => false;
+
+        /// <summary>
+        /// Zeigt den Eigenschaften-Dialog des Systems für eine Datei oder einen Ordner (wie Alt+Eingabe im Explorer). Kehrt zurück, sobald
+        /// er offen ist. Ohne <see cref="HasSystemDialogs"/>: <see cref="NotSupportedException"/>.
+        /// </summary>
+        void ShowProperties(string path) => throw new NotSupportedException();
+
+        /// <summary>
+        /// Zeigt den Dialog „Öffnen mit“ des Systems für eine Datei: das gewählte Programm öffnet sie. Kehrt zurück, wenn der Dialog zu ist.
+        /// Ohne <see cref="HasSystemDialogs"/>: <see cref="NotSupportedException"/>.
+        /// </summary>
+        void ShowOpenWith(string path) => throw new NotSupportedException();
+
         /// <summary>PNG-Bytes des Symbols; null = kein Symbol.</summary>
         byte[]? IconPng(string path, bool isDir, int size);
 

@@ -235,6 +235,11 @@ namespace Aitri
             Add(r, @"view.sortFolder", "Nach Ordner sortieren", ViewCat, c => Tab(c).IsList, c => Sync(() => View(c).SetSort(SortKey.Folder)),
                 kiDirect: true, keywords: "ordner pfad fundort speicherort",
                 whyNot: _ => L.T("Nach Ordner sortieren geht nur im Suchergebnis und in der flachen Ansicht."));
+            // Richtung ausdrücklich (wie „Aufsteigend“/„Absteigend“ unter „Sortieren nach“ im Explorer); die Befehle oben schalten sie um
+            Add(r, @"view.sortAscending", "Aufsteigend sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(View(c).Sort, false)),
+                kiDirect: true, keywords: "richtung a-z");
+            Add(r, @"view.sortDescending", "Absteigend sortieren", ViewCat, Always, c => Sync(() => View(c).SetSort(View(c).Sort, true)),
+                kiDirect: true, keywords: "richtung z-a umgekehrt");
             Add(r, "view.columns", "Spalten wählen", ViewCat, Always, c => c.Ui.ShowColumnsAsync(), kiDirect: true);
         }
 

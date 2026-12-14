@@ -59,6 +59,7 @@ namespace Aitri
             var commands = new CommandRegistry();
             CoreCommands.Register(commands);
             FileCommands.Register(commands);
+            ShellCommands.Register(commands);
             UndoCommands.Register(commands);
             ViewCommands.Register(commands);
             InboxCommands.Register(commands);

@@ -1142,7 +1142,6 @@
 1186	Duplizieren
 1187	tab.closeOthers
 1188	Andere schließen
-1189	Ausgeblendete Dateien
 1190	Spalten …
 1191	Tab duplizieren
 1192	kopie klonen
@@ -3792,3 +3791,36 @@
 3903	{0}: kein Ordner darüber
 3904	{0}: nicht gefunden
 3905	Pfad
+3906	Änderungsdatum
+3907	view.sortCreated
+3908	Erstelldatum
+3909	Aufsteigend
+3910	Absteigend
+3911	Ausgeblendete Elemente
+3912	Sortieren nach
+3913	Neu
+3914	nav.terminal
+3915	nav.folderProperties
+3916	Eigenschaften
+3917	nav.openInNewTab
+3918	file.openWith
+3919	Als Pfad kopieren
+3920	file.properties
+3921	Aufsteigend sortieren
+3922	richtung a-z
+3923	Absteigend sortieren
+3924	richtung z-a umgekehrt
+3925	details größe attribute sicherheit dateieigenschaften
+3926	Eigenschaften zeigt das System hier nur für ein Element – nur eines wählen.
+3927	Eigenschaften des Ordners
+3928	details größe attribute sicherheit ordnereigenschaften
+3929	Öffnen mit …
+3930	programm auswählen andere app
+3931	„Öffnen mit“ gibt es für Dateien.
+3932	Öffnen mit
+3933	In Terminal öffnen
+3934	konsole eingabeaufforderung powershell cmd shell
+3935	In neuem Tab öffnen
+3936	registerkarte tab
+3937	„In neuem Tab öffnen“ gibt es für Ordner.
+3938	Diesen Dialog gibt es nur unter Windows.

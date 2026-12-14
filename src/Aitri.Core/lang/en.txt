@@ -812,7 +812,6 @@
 1184	Choose columns …
 1186	Duplicate
 1188	Close others
-1189	Hidden files
 1190	Columns …
 1191	Duplicate tab
 1192	copy clone duplicate
@@ -3093,3 +3092,30 @@
 3903	{0}: no parent folder
 3904	{0}: not found
 3905	Path
+3906	Date modified
+3908	Date created
+3909	Ascending
+3910	Descending
+3911	Hidden items
+3912	Sort by
+3913	New
+3916	Properties
+3919	Copy as path
+3921	Sort ascending
+3922	direction a-z
+3923	Sort descending
+3924	direction z-a reverse
+3925	details size attributes security file properties
+3926	The system shows properties here for one item only – select just one.
+3927	Folder properties
+3928	details size attributes security folder properties
+3929	Open with …
+3930	program choose other app
+3931	“Open with” is for files.
+3932	Open with
+3933	Open in Terminal
+3934	console command prompt powershell cmd shell
+3935	Open in new tab
+3936	tab register
+3937	“Open in new tab” is for folders.
+3938	This dialog is only available on Windows.

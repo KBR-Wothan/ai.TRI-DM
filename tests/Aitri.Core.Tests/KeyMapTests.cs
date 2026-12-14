@@ -17,6 +17,7 @@ namespace Aitri.Core.Tests
             var r = new CommandRegistry();
             CoreCommands.Register(r);
             FileCommands.Register(r);
+            ShellCommands.Register(r);
             UndoCommands.Register(r);
             ViewCommands.Register(r);
             InboxCommands.Register(r);
@@ -192,6 +193,14 @@ namespace Aitri.Core.Tests
                 ["tab.duplicate"] = "",
                 ["tab.closeOthers"] = "",
                 ["app.contextMenu"] = "Apps, Shift+F10",
+                // wie im Explorer: Eigenschaften Alt+Eingabe; die übrigen Explorer-Befehle nur über Rechtsklickmenü und Palette
+                ["file.properties"] = "Alt+Enter",
+                ["nav.folderProperties"] = "",
+                ["file.openWith"] = "",
+                ["nav.terminal"] = "",
+                ["nav.openInNewTab"] = "",
+                ["view.sortAscending"] = "",
+                ["view.sortDescending"] = "",
                 // Belegeingang: nur über die Palette (das Hauptfenster hat kein Menü)
                 ["inbox.open"] = "",
                 ["inbox.runNow"] = "",

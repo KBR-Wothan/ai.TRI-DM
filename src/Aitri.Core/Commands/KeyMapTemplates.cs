@@ -87,6 +87,7 @@ view.fileBuiltin    Shift+F3
 view.quick          Ctrl+Q
 edit.file           F4
 app.contextMenu     Apps, Shift+F10
+file.properties     Alt+Enter
 " +
             // KI (Stand 4.1)
             @"
@@ -168,6 +169,7 @@ view.fileBuiltin    Meta+Shift+Y
 view.quick          Meta+Alt+Y
 edit.file           Meta+E
 app.contextMenu     Ctrl+Meta+M
+file.properties     Meta+I
 " +
             // KI (Stand 4.1): Cmd+Alt statt Cmd+Umschalt (Cmd+Umschalt+Q meldet unter macOS ab)
             @"
