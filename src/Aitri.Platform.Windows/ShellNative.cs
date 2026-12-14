@@ -179,6 +179,14 @@ namespace Aitri.Platform.Windows
             return GetClassName(hwnd, sb, sb.Capacity) > 0 && sb.ToString() == DialogClass;
         }
 
+        /// <summary>Gehört das Fenster zu diesem Prozess (0: nein)?</summary>
+        public static bool IsOwnProcessWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            return pid == (uint)Environment.ProcessId;
+        }
+
         /// <summary>
         /// Die Fenster der obersten Ebene, die zu einem Aufruf der Shell gehören können: Dialoge dieses Prozesses (die Shell öffnet ein
         /// Eigenschaftenfenster oft auf einem eigenen Faden) und alle Fenster dieses Fadens. Fenster von Avalonia zählen nicht.
@@ -199,7 +207,7 @@ namespace Aitri.Platform.Windows
         }
     }
 
-    // Reihenfolge wie in der vtable; nur GetUIObjectOf wird benutzt
+    // Reihenfolge wie in der vtable; benutzt werden nur CreateViewObject und GetUIObjectOf
     [ComImport, Guid("000214E6-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IShellFolder
     {
@@ -208,7 +216,7 @@ namespace Aitri.Platform.Windows
         [PreserveSig] int BindToObject(IntPtr pidl, IntPtr pbc, ref Guid riid, out IntPtr ppv);
         [PreserveSig] int BindToStorage(IntPtr pidl, IntPtr pbc, ref Guid riid, out IntPtr ppv);
         [PreserveSig] int CompareIDs(IntPtr lParam, IntPtr pidl1, IntPtr pidl2);
-        [PreserveSig] int CreateViewObject(IntPtr hwndOwner, ref Guid riid, out IntPtr ppv);
+        [PreserveSig] int CreateViewObject(IntPtr hwndOwner, ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object? ppv);
         [PreserveSig] int GetAttributesOf(uint count, IntPtr pidls, ref uint attributes);
         [PreserveSig] int GetUIObjectOf(IntPtr hwndOwner, uint count, [MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] IntPtr[] pidls,
             ref Guid riid, IntPtr reserved, [MarshalAs(UnmanagedType.IUnknown)] out object? ppv);
@@ -231,11 +239,14 @@ namespace Aitri.Platform.Windows
         static extern int SHBindToParent(IntPtr pidl, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object? ppv, out IntPtr last);
         [DllImport("shell32.dll")]
         static extern IntPtr ILFindLastID(IntPtr pidl);
+        [DllImport("shell32.dll")]
+        static extern int SHBindToObject(IntPtr shellFolder, IntPtr pidl, IntPtr bindCtx, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object? ppv);
 
         static readonly Guid IidShellFolder = new("000214E6-0000-0000-C000-000000000046");
 
         readonly List<IntPtr> _pidls = new();
         IShellFolder? _parent;
+        IShellFolder? _self;   // nur ForFolder
         IntPtr[] _children = [];
 
         ShellSelection() { }
@@ -286,10 +297,52 @@ namespace Aitri.Platform.Windows
             return null;
         }
 
+        /// <summary>
+        /// Der Ordner <paramref name="folder"/> selbst (nicht als Eintrag seines übergeordneten Ordners) – für das Menü seiner freien Fläche
+        /// (<see cref="ViewObject"/>); scheitert das Auflösen, ist <see cref="Error"/> gesetzt.
+        /// </summary>
+        public static ShellSelection ForFolder(string folder)
+        {
+            var s = new ShellSelection();
+            int hr = SHParseDisplayName(folder, IntPtr.Zero, out IntPtr pidl, 0, out _);
+            if (hr < 0)
+            {
+                s.Error = hr;
+                return s;
+            }
+            s._pidls.Add(pidl);
+            var iid = IidShellFolder;
+            hr = SHBindToObject(IntPtr.Zero, pidl, IntPtr.Zero, ref iid, out object? self);
+            if (hr < 0 || self is not IShellFolder folderObject)
+            {
+                if (self != null) Marshal.ReleaseComObject(self);
+                s.Error = hr < 0 ? hr : unchecked((int)0x80004002);   // E_NOINTERFACE
+                return s;
+            }
+            s._self = folderObject;
+            return s;
+        }
+
+        /// <summary>
+        /// Ein Objekt der Ansicht des Ordners aus <see cref="ForFolder"/> (<paramref name="iid"/>: IContextMenu = das Menü der freien Fläche);
+        /// null, wenn es keins gibt (HRESULT in <see cref="Error"/>). Freigabe wie bei <see cref="UiObject"/>.
+        /// </summary>
+        public object? ViewObject(IntPtr owner, Guid iid)
+        {
+            if (_self == null) return null;
+            int hr = _self.CreateViewObject(owner, ref iid, out object? o);
+            if (hr >= 0 && o != null) return o;
+            if (o != null) Marshal.ReleaseComObject(o);
+            Error = hr < 0 ? hr : unchecked((int)0x80004005);   // E_FAIL
+            return null;
+        }
+
         public void Dispose()
         {
             if (_parent != null) Marshal.FinalReleaseComObject(_parent);
             _parent = null;
+            if (_self != null) Marshal.FinalReleaseComObject(_self);
+            _self = null;
             foreach (IntPtr p in _pidls) Marshal.FreeCoTaskMem(p);
             _pidls.Clear();
             _children = [];

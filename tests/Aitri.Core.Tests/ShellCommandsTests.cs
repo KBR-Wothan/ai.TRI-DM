@@ -21,7 +21,7 @@ namespace Aitri.Core.Tests
         /// <summary>Aufrufe von <see cref="ShowProperties"/> (Pfade).</summary>
         public List<string[]> PropertiesCalls { get; } = new();
 
-        /// <summary>Aufrufe von <see cref="ShowSystemContextMenuAsync"/> (Pfade).</summary>
+        /// <summary>Aufrufe des Windows-Menüs (Pfade).</summary>
         public List<string[]> MenuCalls { get; } = new();
 
         public bool CanShowProperties => true;
@@ -303,15 +303,17 @@ namespace Aitri.Core.Tests
             Assert.True(await e.Run("shell.systemMenu"));
             Assert.Equal(new[] { e.Zip, e.T.P("Akten/Notiz.txt") }, e.Ui.SystemMenus[^1].Order(StringComparer.Ordinal));
 
-            // Menü der freien Fläche: der Ordner des Tabs, auch wenn etwas markiert ist
+            // Menü der freien Fläche: das Hintergrundmenü des Ordners (nie der Ordner als Eintrag), auch wenn etwas markiert ist
             Assert.True(await e.Run("shell.systemMenu", emptyArea: true));
             Assert.Equal(new[] { e.Akten }, e.Ui.SystemMenus[^1]);
+            Assert.True(e.Ui.SystemMenuBackgrounds[^1]);
 
-            // Cursor auf "..", nichts markiert: der Ordner
+            // Cursor auf "..", nichts markiert: ebenso
             e.Left.View.UnmarkAll();
             e.SelectParent();
             Assert.True(await e.Run("shell.systemMenu"));
             Assert.Equal(new[] { e.Akten }, e.Ui.SystemMenus[^1]);
+            Assert.True(e.Ui.SystemMenuBackgrounds[^1]);
 
             // Listen-Tab, Markierte aus zwei Ordnern: nur die Cursorzeile, mit Hinweis
             await e.ShowFlat();
@@ -323,6 +325,7 @@ namespace Aitri.Core.Tests
             Assert.Equal(new[] { e.T.P("Akten/Rechnungen/R-1043.pdf") }, e.Ui.SystemMenus[^1]);
             Assert.Single(e.Ui.Notes);
             Assert.Equal(4, e.Ui.SystemMenus.Count);
+            Assert.Equal(new[] { false, true, true, false }, e.Ui.SystemMenuBackgrounds);   // Einträge: ihr eigenes Menü
         }
     }
 }

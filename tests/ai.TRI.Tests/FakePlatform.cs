@@ -63,7 +63,7 @@ namespace Aitri.Tests
         public ConcurrentQueue<string[]> PropertiesCalls { get; } = new();
 
         /// <summary>Angeforderte Windows-Menüs: Pfade, Besitzerfenster, Bildschirmstelle (es öffnet sich nichts).</summary>
-        public ConcurrentQueue<(string[] Paths, nint Owner, int X, int Y)> SystemMenuCalls { get; } = new();
+        public ConcurrentQueue<(string[] Paths, nint Owner, int X, int Y, SystemMenuOptions Options)> SystemMenuCalls { get; } = new();
 
         /// <summary>Antwort der Ersatz-Shell auf ein Windows-Menü.</summary>
         public SystemMenuResult SystemMenuAnswer { get; set; } = SystemMenuResult.Dismissed;
@@ -240,8 +240,12 @@ namespace Aitri.Tests
             public bool HasSystemContextMenu => true;
             public System.Threading.Tasks.Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX,
                 int screenY, CancellationToken ct)
+                => ShowSystemContextMenuAsync(paths, ownerWindow, screenX, screenY, SystemMenuOptions.None, ct);
+
+            public System.Threading.Tasks.Task<SystemMenuResult> ShowSystemContextMenuAsync(IReadOnlyList<string> paths, nint ownerWindow, int screenX,
+                int screenY, SystemMenuOptions options, CancellationToken ct)
             {
-                owner.SystemMenuCalls.Enqueue((paths.ToArray(), ownerWindow, screenX, screenY));
+                owner.SystemMenuCalls.Enqueue((paths.ToArray(), ownerWindow, screenX, screenY, options));
                 return System.Threading.Tasks.Task.FromResult(owner.SystemMenuAnswer);
             }
 

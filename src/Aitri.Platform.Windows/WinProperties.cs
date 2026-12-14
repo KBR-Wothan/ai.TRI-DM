@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using ComTypes = System.Runtime.InteropServices.ComTypes;
 using System.Runtime.Versioning;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aitri.Platform.Windows
@@ -51,17 +53,36 @@ namespace Aitri.Platform.Windows
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool ShellExecuteEx(ref SHELLEXECUTEINFO info);
         [DllImport("shell32.dll")]
-        static extern int SHMultiFileProperties([MarshalAs(UnmanagedType.IUnknown)] object dataObject, uint flags);
+        // als IDataObject gereicht (nicht als IUnknown): die Funktion ruft die Methoden über diesen Zeiger auf
+        static extern int SHMultiFileProperties([MarshalAs(UnmanagedType.Interface)] ComTypes.IDataObject dataObject, uint flags);
+
+        /// <summary>Haken für Tests; jeder läuft auf dem STA-Faden.</summary>
+        internal sealed class TestHooks
+        {
+            /// <summary>Vor dem Auflösen der Pfade (Test: eine Shell, die nicht antwortet).</summary>
+            public Action? BeforeRequest;
+            /// <summary>
+            /// Gesetzt: statt das Fenster anzufordern – bekommt bei mehreren Pfaden die Auswahl als IDataObject (bei einem null). Der Faden
+            /// endet danach gleich.
+            /// </summary>
+            public Action<ComTypes.IDataObject?>? Request;
+            /// <summary>Am Ende des Fadens, nachdem alles freigegeben ist.</summary>
+            public Action? Exited;
+        }
 
         /// <summary>
         /// Fordert das Fenster an und kehrt zurück, sobald das geschehen ist (das Fenster bleibt offen). Fehler (Pfad fehlt …):
-        /// <see cref="FsException"/>; antwortet die Shell nicht binnen 5 s, ebenso (der Faden läuft weiter und räumt selbst auf).
+        /// <see cref="FsException"/>; antwortet die Shell nicht binnen 5 s, ebenso – der Faden ist dann aufgegeben: er fordert nichts mehr an
+        /// (hing er schon im Anfordern, kann das Fenster noch erscheinen), ein späterer Fehler kommt nur ins Protokoll; er räumt selbst auf.
         /// </summary>
-        public static void Show(IReadOnlyList<string> paths)
+        public static void Show(IReadOnlyList<string> paths) => Show(paths, hooks: null);
+
+        internal static void Show(IReadOnlyList<string> paths, TestHooks? hooks)
         {
             if (paths.Count == 0) return;
             string[] items = paths.ToArray();
             var requested = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int abandoned = 0;
             ShellNative.StartSta(@"ai.TRI Eigenschaften", () =>
             {
                 HashSet<IntPtr> before = ShellNative.ShellWindows();
@@ -69,29 +90,45 @@ namespace Aitri.Platform.Windows
                 object? data = null;
                 try
                 {
-                    if (items.Length == 1) ShowOne(items[0]);
+                    hooks?.BeforeRequest?.Invoke();
+                    if (Volatile.Read(ref abandoned) != 0) return;   // aufgegeben: nichts mehr anfordern
+                    if (items.Length == 1)
+                    {
+                        if (hooks?.Request is { } request) request(null);
+                        else ShowOne(items[0]);
+                    }
                     else
                     {
                         selection = ShellSelection.Create(items);
                         data = selection.UiObject(IntPtr.Zero, IidDataObject);
-                        int hr = data != null ? SHMultiFileProperties(data, 0) : selection.Error;
-                        if (hr < 0) throw Error(hr, items[0]);
+                        if (data is not ComTypes.IDataObject dataObject) throw Error(data == null ? selection.Error : unchecked((int)0x80004002), items[0]);
+                        if (Volatile.Read(ref abandoned) != 0) return;
+                        if (hooks?.Request is { } request) request(dataObject);
+                        else
+                        {
+                            int hr = SHMultiFileProperties(dataObject, 0);
+                            if (hr < 0) throw Error(hr, items[0]);
+                        }
                     }
                     requested.TrySetResult(null);
-                    ShellNative.PumpWhileShellWindows(before, SheetGrace);
+                    if (hooks?.Request == null) ShellNative.PumpWhileShellWindows(before, SheetGrace);
                 }
                 catch (Exception e)
                 {
-                    if (!requested.TrySetResult(e)) throw;   // nach dem Anfordern: ins Protokoll
+                    if (!requested.TrySetResult(e) || Volatile.Read(ref abandoned) != 0) throw;   // niemand wartet mehr: ins Protokoll
                 }
                 finally
                 {
                     if (data != null) Marshal.FinalReleaseComObject(data);
                     selection?.Dispose();
+                    hooks?.Exited?.Invoke();
                 }
             });
             if (!requested.Task.Wait(RequestTimeout))
+            {
+                Volatile.Write(ref abandoned, 1);
                 throw new FsException(FsError.Other, items[0], L.T("Das Eigenschaftenfenster antwortet nicht (z. B. Netzlaufwerk) – später erneut versuchen."));
+            }
             if (requested.Task.Result is { } error) ExceptionDispatchInfo.Throw(error);
         }
 

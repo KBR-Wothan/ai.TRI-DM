@@ -39,14 +39,16 @@ namespace Aitri.Platform.Windows
     /// <summary>
     /// „Weitere Optionen (Windows)“ (Festlegung 7): das Kontextmenü des Explorers für Einträge eines Ordners. Je Aufruf ein eigener STA-Faden mit
     /// verborgenem Fenster, dessen Fensterprozedur die Menünachrichten an IContextMenu2/3 weiterreicht (Untermenüs wie „Senden an“, „Öffnen
-    /// mit“). Aufbau: SHParseDisplayName → SHBindToParent → IShellFolder.GetUIObjectOf(IContextMenu) → QueryContextMenu(CMF_NORMAL |
-    /// CMF_EXPLORE) mit 5 s Zeitgrenze – danach <see cref="SystemMenuResult.TimedOut"/>, und der Faden wird aufgegeben (nicht abgewartet); ein
+    /// mit“). Aufbau: SHParseDisplayName → SHBindToParent → IShellFolder.GetUIObjectOf(IContextMenu) (freie Fläche: SHBindToObject des Ordners →
+    /// CreateViewObject(IContextMenu)) → QueryContextMenu(CMF_NORMAL | CMF_EXPLORE, mit Umschalt+Rechtsklick dazu CMF_EXTENDEDVERBS)
+    /// mit 5 s Zeitgrenze – danach <see cref="SystemMenuResult.TimedOut"/>, und der Faden wird aufgegeben (nicht abgewartet); ein
     /// aufgegebener Faden zeigt nichts mehr und führt nichts aus, er räumt nur noch auf. Dann TrackPopupMenuEx(TPM_RETURNCMD) und
     /// InvokeCommand; das Ergebnis steht fest, sobald das Menü zu ist (die Ausführung selbst läuft danach weiter auf dem Faden). Alle
     /// COM-Objekte entstehen und sterben auf diesem Faden; der Aufrufer wartet nie (nur über die Aufgabe).
     /// <para>
     /// Das verborgene Fenster hat keinen Besitzer: ein Besitzer auf einem anderen Faden (dem UI-Thread) verbände die Eingabewarteschlangen,
-    /// und eine hängende Erweiterung legte dann die Oberfläche lahm. Das Hauptfenster (<c>owner</c>) wird nach dem Menü nur wieder aktiv gemacht.
+    /// und eine hängende Erweiterung legte dann die Oberfläche lahm. Das Hauptfenster (<c>owner</c>) wird nach dem Menü nur wieder aktiv gemacht
+    /// – und nur, wenn der Nutzer nicht inzwischen in ein anderes Programm gewechselt ist (<see cref="ShouldReactivate"/>).
     /// </para>
     /// </summary>
     [SupportedOSPlatform("windows")]
@@ -59,7 +61,7 @@ namespace Aitri.Platform.Windows
         static readonly TimeSpan AfterInvokeGrace = TimeSpan.FromSeconds(3);
 
         const uint FirstId = 1, LastId = 0x7FFF;
-        const uint CMF_NORMAL = 0, CMF_EXPLORE = 0x4;
+        internal const uint CMF_NORMAL = 0, CMF_EXPLORE = 0x4, CMF_EXTENDEDVERBS = 0x100;
         const uint TPM_RETURNCMD = 0x0100, TPM_RIGHTBUTTON = 0x0002;
         const uint CMIC_MASK_UNICODE = 0x4000, CMIC_MASK_PTINVOKE = 0x20000000;
         const int SW_SHOWNORMAL = 1;
@@ -90,27 +92,38 @@ namespace Aitri.Platform.Windows
             public int ptX, ptY;
         }
 
+        /// <summary>Was aufgebaut wurde: Zahl der Einträge, Menü der freien Fläche eines Ordners, Flags von QueryContextMenu.</summary>
+        internal readonly record struct BuildInfo(int Items, bool Background, uint Flags);
+
         /// <summary>Haken für Tests; jeder läuft auf dem STA-Faden.</summary>
         internal sealed class TestHooks
         {
             /// <summary>Vor dem Aufbau (Test: ein hängender Aufbau).</summary>
             public Action? BeforeBuild;
-            /// <summary>Gesetzt: statt der Anzeige – bekommt die Zahl der Einträge; danach wartet der Faden auf den Abbruch (Ergebnis Dismissed).</summary>
-            public Action<int>? Built;
+            /// <summary>Gesetzt: statt der Anzeige – bekommt, was aufgebaut wurde; danach wartet der Faden auf den Abbruch (Ergebnis Dismissed).</summary>
+            public Action<BuildInfo>? Built;
             /// <summary>Unmittelbar vor der Anzeige (ein aufgegebener Faden kommt nie hierher).</summary>
             public Action? Showing;
             /// <summary>Am Ende des Fadens, nachdem alles freigegeben ist.</summary>
             public Action? Exited;
         }
 
-        public static Task<SystemMenuResult> ShowAsync(IReadOnlyList<string> paths, nint owner, int x, int y, CancellationToken ct)
-            => ShowAsync(paths, owner, x, y, ct, hooks: null);
+        /// <param name="options">
+        /// <see cref="SystemMenuOptions.Background"/>: <paramref name="paths"/> ist genau ein Ordner; gebaut wird das Menü seiner freien Fläche
+        /// (IShellFolder.CreateViewObject(IContextMenu) des Ordners selbst), nie das des Ordners als Eintrag. <see cref="SystemMenuOptions.ExtendedVerbs"/>:
+        /// zusätzlich CMF_EXTENDEDVERBS.
+        /// </param>
+        public static Task<SystemMenuResult> ShowAsync(IReadOnlyList<string> paths, nint owner, int x, int y, SystemMenuOptions options, CancellationToken ct)
+            => ShowAsync(paths, owner, x, y, options, ct, hooks: null);
 
-        internal static async Task<SystemMenuResult> ShowAsync(IReadOnlyList<string> paths, nint owner, int x, int y, CancellationToken ct, TestHooks? hooks)
+        internal static async Task<SystemMenuResult> ShowAsync(IReadOnlyList<string> paths, nint owner, int x, int y, SystemMenuOptions options,
+            CancellationToken ct, TestHooks? hooks)
         {
             if (paths.Count == 0) return SystemMenuResult.Unavailable;
             if (ct.IsCancellationRequested) return SystemMenuResult.Dismissed;
-            var call = new Call(paths.ToArray(), owner, x, y, hooks);
+            bool background = (options & SystemMenuOptions.Background) != 0;
+            uint flags = CMF_NORMAL | CMF_EXPLORE | ((options & SystemMenuOptions.ExtendedVerbs) != 0 ? CMF_EXTENDEDVERBS : 0);
+            var call = new Call(background ? [paths[0]] : paths.ToArray(), background, flags, owner, x, y, hooks);
             ShellNative.StartSta(@"ai.TRI Windows-Menü", call.Run);
             using (var stopWait = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
@@ -124,7 +137,7 @@ namespace Aitri.Platform.Windows
         }
 
         /// <summary>Ein Aufruf: Zustand zwischen dem STA-Faden und dem Aufrufer.</summary>
-        sealed class Call(string[] paths, nint owner, int x, int y, TestHooks? hooks)
+        sealed class Call(string[] paths, bool background, uint flags, nint owner, int x, int y, TestHooks? hooks)
         {
             const int Building = 0, Showing = 1, Abandoned = 2;
             int _state;
@@ -163,11 +176,12 @@ namespace Aitri.Platform.Windows
                     {
                         hwnd = MenuWindow.Create();
                         Volatile.Write(ref _hwnd, hwnd);
-                        selection = ShellSelection.Create(paths);
-                        cm = Gone ? null : selection.UiObject(hwnd, IidContextMenu);
+                        // freie Fläche: die Ansicht des Ordners selbst; sonst die Einträge über ihren Ordner
+                        selection = background ? ShellSelection.ForFolder(paths[0]) : ShellSelection.Create(paths);
+                        cm = Gone ? null : background ? selection.ViewObject(hwnd, IidContextMenu) : selection.UiObject(hwnd, IidContextMenu);
                         menu = CreatePopupMenu();
                         if (cm is IContextMenu built && !Gone && menu != IntPtr.Zero
-                            && built.QueryContextMenu(menu, 0, FirstId, LastId, CMF_NORMAL | CMF_EXPLORE) >= 0 && GetMenuItemCount(menu) > 0)
+                            && built.QueryContextMenu(menu, 0, FirstId, LastId, flags) >= 0 && GetMenuItemCount(menu) > 0)
                             icm = built;
                     }
                     // wer zuerst kommt: fertig gebaut oder vom Aufrufer aufgegeben (dann nichts zeigen, nur aufräumen)
@@ -181,7 +195,7 @@ namespace Aitri.Platform.Windows
                     MenuWindow.Current = cm;
                     if (hooks?.Built is { } onBuilt)
                     {
-                        onBuilt(GetMenuItemCount(menu));
+                        onBuilt(new BuildInfo(GetMenuItemCount(menu), background, flags));
                         ShellNative.PumpUntil(() => _cancelled);
                         _result.TrySetResult(SystemMenuResult.Dismissed);
                         return;
@@ -195,7 +209,7 @@ namespace Aitri.Platform.Windows
                     SetForegroundWindow(hwnd);   // sonst schließt ein Klick daneben das Menü nicht
                     uint id = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, hwnd, IntPtr.Zero);
                     PostMessage(hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
-                    if (owner != 0) SetForegroundWindow(owner);
+                    if (ShouldReactivate(owner, GetForegroundWindow(), hwnd)) SetForegroundWindow(owner);
                     if (id < FirstId || Gone)
                     {
                         _result.TrySetResult(SystemMenuResult.Dismissed);
@@ -225,10 +239,13 @@ namespace Aitri.Platform.Windows
                 }
             }
 
-            /// <summary>Führt den gewählten Eintrag aus (Verb als Nummer, Ordner der Einträge als Arbeitsordner, Stelle des Menüs).</summary>
+            /// <summary>
+            /// Führt den gewählten Eintrag aus (Verb als Nummer, als Arbeitsordner der Ordner der Einträge bzw. bei der freien Fläche der Ordner
+            /// selbst, Stelle des Menüs).
+            /// </summary>
             void Invoke(IContextMenu cm, uint offset, IntPtr hwnd)
             {
-                string dir = System.IO.Path.GetDirectoryName(paths[0]) ?? paths[0];
+                string dir = background ? paths[0] : System.IO.Path.GetDirectoryName(paths[0]) ?? paths[0];
                 IntPtr dirA = Marshal.StringToHGlobalAnsi(dir), dirW = Marshal.StringToHGlobalUni(dir);
                 try
                 {
@@ -346,6 +363,15 @@ namespace Aitri.Platform.Windows
             }
         }
 
+        /// <summary>
+        /// Nach dem Menü das Hauptfenster wieder aktiv machen? Nur, wenn der Nutzer nicht inzwischen in ein anderes Programm gewechselt ist:
+        /// vorn ist niemand, das verborgene Menüfenster oder ein Fenster dieses Prozesses.
+        /// </summary>
+        internal static bool ShouldReactivate(nint owner, IntPtr foreground, IntPtr menuWindow)
+            => owner != 0 && (foreground == IntPtr.Zero || foreground == menuWindow || ShellNative.IsOwnProcessWindow(foreground));
+
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")]
         static extern IntPtr CreatePopupMenu();
         [DllImport("user32.dll")]
