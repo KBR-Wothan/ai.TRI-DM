@@ -3853,3 +3853,8 @@
 3969	Favoritenreiter an/aus
 3970	herz anheften merken immer öffnen start
 3971	Nur ein Tab mit einem Ordner kann Favoritenreiter sein.
+3972	In {0} suchen
+3973	Im Ordner suchen (Suchfeld)
+3974	suchfeld suche finden ordner unterordner name explorer
+3975	Im Ordner suchen
+3976	Auch in Dateiinhalten suchen (mit Suchindex)
