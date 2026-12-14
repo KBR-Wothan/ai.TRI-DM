@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Aitri
 {
     /// <summary>
     /// Die mitgelieferten Tastenbelegungen. "commander": Standard unter Windows (F-Tasten, Strg). "mac": Cmd-Kürzel, keine F-Tasten,
-    /// Cmd+1 … Cmd+3 bleiben frei. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
+    /// Strg+1 … Strg+6 und Cmd+1 … Cmd+6 gehören den Bereichsknöpfen. Befehle ohne Zeile sind nur über die Befehlspalette erreichbar (Ausnahme cmdline.run: Enter in der
     /// Befehlszeile, von der Oberfläche ausgelöst).
     /// <para>
     /// Die Mac-Kürzel aus dem Konzept 5.3 (Cmd+F Suchen, Cmd+Alt+Y Schnellansicht) sind vergeben.
@@ -191,9 +192,9 @@ ki.explainError     Meta+Alt+E
             _ => throw new ArgumentException(L.F("Unbekannte Vorlage für die Tastenbelegung: {0}", name), nameof(name)),
         };
 
-        /// <summary>Zusätzlich zu <see cref="KeyMap.Reserved"/> reservierte Tasten einer Vorlage (Mac: Cmd+1 … Cmd+3 für die Bereiche).</summary>
+        /// <summary>Zusätzlich zu <see cref="KeyMap.Reserved"/> reservierte Tasten einer Vorlage (Mac: Cmd+1 … Cmd+6 für die Bereiche).</summary>
         internal static IReadOnlyList<KeyChord> ExtraReserved(string name) => name == Mac
-            ? new[] { new KeyChord(Mods.Meta, "D1"), new KeyChord(Mods.Meta, "D2"), new KeyChord(Mods.Meta, "D3") }
+            ? Enumerable.Range(1, KeyMap.AreaKeys).Select(n => new KeyChord(Mods.Meta, "D" + n)).ToArray()
             : Array.Empty<KeyChord>();
 
         static IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> ParseTable(string table)

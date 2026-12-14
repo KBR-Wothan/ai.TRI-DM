@@ -13,8 +13,20 @@ namespace Aitri
     /// </summary>
     public sealed class KeyMap
     {
-        /// <summary>Für die Bereichsumschaltung reserviert (Konzept 5.2a); kein Befehl darf sie belegen.</summary>
-        public static readonly KeyChord[] Reserved = { new(Mods.Ctrl, "D1"), new(Mods.Ctrl, "D2"), new(Mods.Ctrl, "D3") };
+        /// <summary>Zahl der Bereichsknöpfe mit Taste (Strg+1 … Strg+6, Mac Cmd+1 … Cmd+6).</summary>
+        public const int AreaKeys = 6;
+
+        /// <summary>
+        /// Für die Bereichsknöpfe reserviert (Konzept 5.2a; Strg+1 … Strg+6 in der Reihenfolge der Bereichsleiste); kein Befehl darf sie belegen.
+        /// </summary>
+        public static readonly KeyChord[] Reserved = Enumerable.Range(1, AreaKeys).Select(n => new KeyChord(Mods.Ctrl, "D" + n)).ToArray();
+
+        /// <summary>Der Bereich (0 = erster), den diese Taste öffnet – Strg+Ziffer, beim Mac auch Cmd+Ziffer; sonst -1.</summary>
+        public int AreaOf(KeyChord k)
+        {
+            if (!IsReserved(k) || k.Key.Length != 2 || k.Key[0] != 'D' || k.Key[1] is < '1' or > '9') return -1;
+            return k.Key[1] - '1';
+        }
 
         readonly IReadOnlyDictionary<string, IReadOnlyList<KeyChord>> _template;
         readonly SortedDictionary<string, KeyChord[]> _overrides = new(StringComparer.Ordinal);
@@ -30,7 +42,7 @@ namespace Aitri
         /// <summary>"commander" oder "mac".</summary>
         public string Template { get; }
 
-        /// <summary>Alle Tasten, die in dieser Belegung nicht vergeben werden dürfen (<see cref="Reserved"/>, beim Mac auch Cmd+1 … Cmd+3).</summary>
+        /// <summary>Alle Tasten, die in dieser Belegung nicht vergeben werden dürfen (<see cref="Reserved"/>, beim Mac auch Cmd+1 … Cmd+6).</summary>
         public IReadOnlyList<KeyChord> ReservedChords { get; }
 
         public bool IsReserved(KeyChord k) => ReservedChords.Contains(k);
