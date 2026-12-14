@@ -2990,3 +2990,109 @@
 3411	{0} proposes a plan ({1} actions)
 3412	The plan has changed since it was shown – nothing executed. Please review it again.
 3413	Loading plan …
+3414	Export as _CSV …
+3415	Cl_ose
+3416	MCP history
+3417	Last 7 days
+3418	Last 30 days
+3419	Last 12 months
+3420	All
+3421	_Program
+3422	_Tool
+3423	Time _range
+3424	Time · Program · Tool · Paths or query · Hits · Duration · Result · Plan · Decision
+3425	Every request of an AI program – without contents.
+3426	Reading history …
+3427	The history could not be read: {0}
+3428	All programs
+3429	All tools
+3430	1 entry
+3431	{0} ms
+3432	proposed
+3433	running
+3434	The Claude Desktop configuration could not be read: {0}
+3435	Claude Desktop was not found.
+3436	Claude Desktop has no configuration yet – “Add” creates it: {0}
+3437	Not added to Claude Desktop ({0}).
+3438	Added to Claude Desktop ({0}).
+3439	The entry in Claude Desktop points to a different ai.TRI.exe – “Add” corrects it ({0}).
+3440	The Claude Desktop configuration is not strictly valid JSON – ai.TRI does not change it ({0}).
+3441	If Claude Desktop is installed, paste this text into its configuration (claude_desktop_config.json):
+3442	Paste this text into the Claude Desktop configuration by hand (ai.TRI does not change the file):
+3443	Claude Desktop was not found – nothing written. Add the text to paste by hand.
+3444	The configuration is not strictly valid JSON – nothing written. Add the text to paste by hand.
+3445	Add ai.TRI to Claude Desktop?\nFile: {0}\nA backup copy is created next to it first; other entries and settings stay unchanged.
+3446	Add ai.TRI to Claude Desktop?\nThe file will be created: {0}
+3447	_Add
+3448	Added to Claude Desktop – restart Claude Desktop for the entry to take effect.
+3449	Remove ai.TRI from Claude Desktop?\nFile: {0}\nOnly the “ai.TRI” entry is removed; a backup copy is created next to it first.
+3450	_Remove
+3451	Removed from Claude Desktop – restart Claude Desktop for this to take effect.
+3452	The Claude Desktop configuration could not be written: {0}
+3453	Backup copy: {0}
+3454	Allow MCP _server
+3455	Reading settings …
+3456	The settings location is not writable – changes are not saved.
+3457	Looking for Claude Desktop …
+3458	_Add to Claude Desktop
+3459	Co_py text to paste
+3460	Copy command li_ne
+3461	Copy _JSON entry
+3462	Folders shared _with AI programs
+3463	No folder shared yet – an AI program sees no files.
+3464	_Browse for folder …
+3465	Add current _folder
+3466	Remo_ve
+3467	Permissions of the selec_ted folder
+3468	Share _document data
+3469	_Let AI programs create and change custom overviews via MCP
+3470	Open _history
+3471	Clear histor_y
+3472	AI programs (MCP)
+3473	read only
+3474	read and propose plans
+3475	Shared folders
+3476	Command line for Claude Code
+3477	Text to paste
+3478	Text to paste copied.
+3479	Command line copied.
+3480	JSON entry copied.
+3481	What an AI program reads through ai.TRI goes to the provider of that program (for Claude Desktop, to Anthropic); ai.TRI itself sends nothing.
+3482	Claude Desktop
+3483	For Claude Code and other programs
+3484	The path to ai.TRI.exe is stored in the AI program's configuration. If the (portable) ai.TRI folder is moved, the entry must be written again – ai.TRI detects an outdated entry in Claude Desktop at startup and offers to correct it.
+3485	Shares
+3486	An AI program only sees what is in these folders. It can only make changes through plans you confirm – never overwriting, never deleting permanently.
+3487	Document data
+3488	An AI program only sees document data once at least one client is ticked – and only that of these clients. Custom overviews only work with shared document data; every change needs a confirmed plan.
+3489	History
+3490	Every request of an AI program is kept in the history (without contents) for twelve months.
+3491	_Allow MCP server
+3492	The MCP server is allowed – AI programs only see the shares below.
+3493	The MCP server is turned off.
+3494	The active panel shows no folder.
+3495	“{0}” is already shared.
+3496	Shared (read only): {0}
+3497	Share removed: {0}
+3498	Reading clients …
+3499	No clients in the document data yet.
+3500	Clients whose document data AI programs see:
+3501	Clients (selectable once “Share document data” is on):
+3502	Delete the whole MCP history? This cannot be undone.
+3503	_Clear history
+3504	The MCP history has been cleared.
+3505	The history could not be cleared completely: {0}
+3506	The entry in Claude Desktop points to a different ai.TRI.exe – correct it?
+3507	File: {0}
+3508	New: {0}
+3509	_Correct
+3510	The Claude Desktop configuration is not strictly valid JSON – ai.TRI does not change it. Settings → AI programs (MCP) shows the text to paste.
+3511	The entry in Claude Desktop has been corrected – restart Claude Desktop for it to take effect.
+3512	The entry in Claude Desktop could not be corrected: {0}
+3513	Export MCP history
+3514	CSV file
+3515	The active panel shows a list or a zip – no folder can be shared there. Open a folder first.
+3516	The AI program (MCP) settings could not be saved: {0}
+3517	mcp claude desktop claude code ai program share history log
+3518	Ad_just AI programs (MCP) …
+3519	Allow MCP server, shared folders, document data per client, add to Claude Desktop, command line for Claude Code, history

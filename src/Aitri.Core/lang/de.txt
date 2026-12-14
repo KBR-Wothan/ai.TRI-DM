@@ -3347,3 +3347,109 @@
 3411	{0} schlägt einen Plan vor ({1} Aktionen)
 3412	Der Plan hat sich seit der Anzeige geändert – nichts ausgeführt. Bitte erneut prüfen.
 3413	Plan wird geladen …
+3414	Als _CSV exportieren …
+3415	Sc_hließen
+3416	MCP-Verlauf
+3417	Letzte 7 Tage
+3418	Letzte 30 Tage
+3419	Letzte 12 Monate
+3420	Alles
+3421	_Programm
+3422	_Werkzeug
+3423	_Zeitraum
+3424	Zeit · Programm · Werkzeug · Pfade bzw. Abfrage · Treffer · Dauer · Ergebnis · Plan · Entscheidung
+3425	Jede Anfrage eines KI-Programms – ohne Inhalte.
+3426	Verlauf wird gelesen …
+3427	Der Verlauf ließ sich nicht lesen: {0}
+3428	Alle Programme
+3429	Alle Werkzeuge
+3430	1 Eintrag
+3431	{0} ms
+3432	vorgeschlagen
+3433	läuft
+3434	Die Konfiguration von Claude Desktop ließ sich nicht lesen: {0}
+3435	Claude Desktop wurde nicht gefunden.
+3436	Claude Desktop hat noch keine Konfiguration – „Eintragen“ legt sie an: {0}
+3437	In Claude Desktop nicht eingetragen ({0}).
+3438	In Claude Desktop eingetragen ({0}).
+3439	Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – „Eintragen“ korrigiert ihn ({0}).
+3440	Die Konfiguration von Claude Desktop ist kein streng gültiges JSON – ai.TRI ändert sie nicht ({0}).
+3441	Ist Claude Desktop installiert, diesen Text in seine Konfiguration (claude_desktop_config.json) einfügen:
+3442	Diesen Text von Hand in die Konfiguration von Claude Desktop einfügen (ai.TRI ändert die Datei nicht):
+3443	Claude Desktop wurde nicht gefunden – nichts geschrieben. Den Text zum Einfügen von Hand eintragen.
+3444	Die Konfiguration ist kein streng gültiges JSON – nichts geschrieben. Den Text zum Einfügen von Hand eintragen.
+3445	ai.TRI in Claude Desktop eintragen?\nDatei: {0}\nVorher entsteht eine Sicherungskopie daneben; andere Einträge und Einstellungen bleiben unverändert.
+3446	ai.TRI in Claude Desktop eintragen?\nDie Datei wird neu angelegt: {0}
+3447	_Eintragen
+3448	In Claude Desktop eingetragen – Claude Desktop neu starten, damit der Eintrag gilt.
+3449	ai.TRI aus Claude Desktop austragen?\nDatei: {0}\nNur der Eintrag „ai.TRI“ wird entfernt; vorher entsteht eine Sicherungskopie daneben.
+3450	_Austragen
+3451	Aus Claude Desktop ausgetragen – Claude Desktop neu starten, damit es gilt.
+3452	Die Konfiguration von Claude Desktop ließ sich nicht schreiben: {0}
+3453	Sicherungskopie: {0}
+3454	MCP-Server e_rlauben
+3455	Einstellungen werden gelesen …
+3456	Der Einstellungsort ist nicht beschreibbar – Änderungen werden nicht gespeichert.
+3457	Claude Desktop wird gesucht …
+3458	In Claude Desktop _eintragen
+3459	Text zum Einfügen _kopieren
+3460	Befehls_zeile kopieren
+3461	_JSON-Eintrag kopieren
+3462	Frei_gegebene Ordner
+3463	Noch kein Ordner freigegeben – ein KI-Programm sieht keine Dateien.
+3464	_Hinzufügen …
+3465	Aktuellen _Ordner hinzufügen
+3466	Ent_fernen
+3467	Rechte des ge_wählten Ordners
+3468	_Belegdaten freigeben
+3469	Eigene Übersichten über MCP anlegen und ändern _lassen
+3470	_Verlauf öffnen
+3471	Verlauf leere_n
+3472	KI-Programme (MCP)
+3473	nur lesen
+3474	lesen und Pläne vorschlagen
+3475	Freigegebene Ordner
+3476	Befehlszeile für Claude Code
+3477	Text zum Einfügen
+3478	Text zum Einfügen kopiert.
+3479	Befehlszeile kopiert.
+3480	JSON-Eintrag kopiert.
+3481	Was ein KI-Programm über ai.TRI liest, geht an den Anbieter dieses Programms (bei Claude Desktop an Anthropic); ai.TRI selbst sendet dabei nichts.
+3482	Claude Desktop
+3483	Für Claude Code und andere Programme
+3484	Der Pfad zur ai.TRI.exe steht in der Konfiguration des KI-Programms. Wird der (portable) Ordner von ai.TRI verschoben, muss der Eintrag neu geschrieben werden – einen veralteten Eintrag in Claude Desktop erkennt ai.TRI beim Start und bietet die Korrektur an.
+3485	Freigaben
+3486	Ein KI-Programm sieht nur, was in diesen Ordnern liegt. Ändern kann es nur über Pläne, die Sie bestätigen – nie überschreiben, nie endgültig löschen.
+3487	Belegdaten
+3488	Erst mit mindestens einem angehakten Mandanten sieht ein KI-Programm Belegdaten – nur die dieser Mandanten. Eigene Übersichten wirken nur mit freigegebenen Belegdaten; jede Änderung braucht einen bestätigten Plan.
+3489	Verlauf
+3490	Jede Anfrage eines KI-Programms steht im Verlauf (ohne Inhalte), zwölf Monate lang.
+3491	MCP-Server _erlauben
+3492	Der MCP-Server ist erlaubt – KI-Programme sehen nur die Freigaben unten.
+3493	Der MCP-Server ist ausgeschaltet.
+3494	Das aktive Panel zeigt keinen Ordner.
+3495	„{0}“ ist schon freigegeben.
+3496	Freigegeben (nur lesen): {0}
+3497	Freigabe entfernt: {0}
+3498	Mandanten werden gelesen …
+3499	Noch keine Mandanten in den Belegdaten.
+3500	Mandanten, deren Belegdaten KI-Programme sehen:
+3501	Mandanten (erst mit „Belegdaten freigeben“ wählbar):
+3502	Den ganzen MCP-Verlauf löschen? Das lässt sich nicht rückgängig machen.
+3503	Verlauf _leeren
+3504	Der MCP-Verlauf ist geleert.
+3505	Der Verlauf ließ sich nicht ganz leeren: {0}
+3506	Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – korrigieren?
+3507	Datei: {0}
+3508	Neu: {0}
+3509	_Korrigieren
+3510	Die Konfiguration von Claude Desktop ist kein streng gültiges JSON – ai.TRI ändert sie nicht. Einstellungen → KI-Programme (MCP) zeigt den Text zum Einfügen.
+3511	Der Eintrag in Claude Desktop ist korrigiert – Claude Desktop neu starten, damit er gilt.
+3512	Der Eintrag in Claude Desktop ließ sich nicht korrigieren: {0}
+3513	MCP-Verlauf exportieren
+3514	CSV-Datei
+3515	Das aktive Panel zeigt eine Liste oder ein zip – dort lässt sich kein Ordner freigeben. Erst einen Ordner öffnen.
+3516	Die Einstellungen der KI-Programme (MCP) konnten nicht gespeichert werden: {0}
+3517	mcp claude desktop claude code ki-programm freigabe verlauf protokoll
+3518	KI-Programme (MCP) ver_walten …
+3519	MCP-Server erlauben, freigegebene Ordner, Belegdaten je Mandant, in Claude Desktop eintragen, Befehlszeile für Claude Code, Verlauf
