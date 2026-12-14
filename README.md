@@ -308,7 +308,7 @@ Datei und in keinem Export.
 - **Lostippen filtert** die Liste: einfach Buchstaben tippen; Rücktaste löscht ein Zeichen, **Esc** leert den Filter.
   Alt+Buchstabe springt zum nächsten Eintrag mit diesem Anfangsbuchstaben, ohne zu filtern.
 - **Markieren** mit Einfg oder Leertaste (der Cursor rückt weiter; die Leertaste berechnet auf einem Ordner zusätzlich seine Größe, siehe
-  *Ordnergrößen*), nach Muster mit Num + / Num -, umkehren mit Num *. In der Vorlage 
+  *Ordnergrößen*), nach Muster mit Num + / Num -, umkehren mit Num *. In der Vorlage „Windows Explorer“ markieren Einfg und Strg+Leertaste, die Leertaste markiert mit Ordnergröße.
   Befehle wirken auf die markierten Einträge, sonst auf den unter dem Cursor.
 - **Befehlspalette Strg+P** (auch über das Feld „Befehl suchen …“ in der Titelleiste): jeden Befehl per Name oder Suchwort finden und
   ausführen; daneben steht seine Taste. Mit eingerichteter KI versteht sie auch ganze Sätze (siehe *KI*).
@@ -346,8 +346,8 @@ Datei und in keinem Export.
   jeder Anmeldung starten), **Suche** (Knopf „Suchorte und Index verwalten …“, siehe *Suche → Einstellungsgruppe „Suche“*), **KI-Programme
   (MCP)** (Knopf „KI-Programme (MCP) verwalten …“, siehe *ai.TRI als MCP-Server*). Spalten wählt der Befehl „Spalten wählen“.
 - **Suchen Alt+F7**, **flache Ansicht Strg+B**, **Ordner vergleichen Umschalt+F2**: siehe die eigenen Abschnitte unten. Das **Suchfeld**
-  oben rechts (Strg+F, Strg+E) sucht im Ordner samt Unterordnern nach Namen bzw. mit 
-- **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): Commander und Mac-tauglich, Export und„Commander“ und „Mac-tauglich“, Export und
+  oben rechts (Strg+F, Strg+E) sucht im Ordner samt Unterordnern nach Namen bzw. mit „Inhalt“ im Dateitext; im zip sucht es nur nach Namen.
+- **Tastenbelegung** (Befehlspalette → „Tastenbelegung“): Vorlagen „Commander“, „Mac-tauglich“ und „Windows Explorer“, Export und
   Import als JSON.
 - **Belegeingang** (Befehlspalette → „Belegeingang öffnen“, „Belegeingang: neuer Job …“): siehe *Belegeingang*.
 
@@ -1468,10 +1468,9 @@ Feldwerte). Eine Datei je Monat im Ordner `MCP-Verlauf`, zwölf Monate lang. Das
 Befehle ohne Taste erreicht man über die Befehlspalette (Strg+P). Strg+1 bis Strg+6 gehören den Bereichsknöpfen unter der Titelleiste
 (sie öffnen deren Menüs) und lassen sich nicht anders belegen.
 
-Mac-tauglich:
+Tasten der neueren Befehle in der Vorlage „Mac-tauglich“:
 
-„Mac-tauglich“:
-
+- Zwischenablage Cmd+X / Cmd+C / Cmd+V, Suchfeld Cmd+Alt+F, Bereichsknöpfe Cmd+1 bis Cmd+6 (öffnen deren Menüs).
 - Stand 5: Als Archiv öffnen Cmd+Alt+↓, Packen Cmd+Alt+P, Entpacken Cmd+Alt+X, Markieren und Ordnergröße Leertaste (Markieren allein
   Cmd+Umschalt+Leertaste), Alle Ordnergrößen Cmd+Alt+S, Eigenschaften Cmd+I (wie „Informationen“ im Finder), In Terminal öffnen Cmd+Alt+T;
   „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht. Im Übersichtsfenster Cmd+N, Cmd+E, Cmd+D, Cmd+R, Cmd+Rücktaste, Cmd+Z, im
