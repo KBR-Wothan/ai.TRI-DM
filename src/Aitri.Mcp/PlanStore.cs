@@ -49,6 +49,25 @@ namespace Aitri
             => id != null && id.Length == Prefix.Length + 6 && id.StartsWith(Prefix, StringComparison.Ordinal)
                && id.Skip(Prefix.Length).All(c => Alphabet.Contains(c, StringComparison.Ordinal));
 
+        /// <summary>
+        /// Fingerabdruck dessen, was ein Plan vorschlägt (SHA-256, Hex): Nummer, Programm, Zeit und je Aktion Art und Daten – nicht Auswahl,
+        /// Ergebnis und Stand. Das Planfenster hält ihn beim Anzeigen fest; <see cref="PlanRunner.ExecuteAsync"/> führt nur aus, was gezeigt wurde.
+        /// </summary>
+        public static string Fingerprint(Plan p)
+        {
+            ArgumentNullException.ThrowIfNull(p);
+            var actions = new JsonArray();
+            foreach (PlanAction a in p.Actions) actions.Add(new JsonObject { [KKind] = a.Kind, [KData] = a.Data.DeepClone() });
+            var root = new JsonObject
+            {
+                [KId] = p.Id,
+                [KClient] = p.Client,
+                [KCreated] = DateTime.SpecifyKind(p.CreatedUtc, DateTimeKind.Utc).ToString(@"O", CultureInfo.InvariantCulture),
+                [KActions] = actions,
+            };
+            return Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(root.ToJsonString())));
+        }
+
         /// <summary>Legt einen wartenden Plan an (mindestens eine, höchstens <see cref="MaxActions"/> Aktionen) und meldet ihn über <see cref="Added"/>.</summary>
         public Plan Add(string client, IReadOnlyList<PlanAction> actions)
         {

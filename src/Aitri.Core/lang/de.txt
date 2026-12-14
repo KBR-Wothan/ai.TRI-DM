@@ -3293,3 +3293,56 @@
 3357	Enthält Verknüpfungen – nicht mitkopiert, die Quelle bleibt
 3358	Enthält Verknüpfungen – nicht mitkopiert
 3359	Darin liegt eine andere Freigabe – über MCP nicht änderbar.
+3360	A_blehnen
+3361	Was sich ändert
+3362	Pläne von KI-Programmen
+3363	Wartende Pläne
+3364	Aktionen des Plans
+3365	↑/↓: Aktion · Leertaste: ab- oder anwählen · ⌘A: alle wählen · Eingabe: ausführen · Esc: schließen (der Plan wartet weiter)
+3366	↑/↓: Aktion · Leertaste: ab- oder anwählen · Strg+A: alle wählen · Eingabe: ausführen · Esc: schließen (der Plan wartet weiter)
+3367	_Pläne
+3368	Quelle → Ziel
+3369	Ergebnis
+3370	A_ktionen
+3371	Vorschau der Tabelle (aktuelle Belegdaten, nur freigegebene Mandanten)
+3372	Die Pläne ließen sich nicht lesen: {0}
+3373	Der Plan hat sich geändert – bitte erneut prüfen.
+3374	Keine Pläne warten auf Bestätigung.
+3375	Kein Plan gewählt.
+3376	von {0} · {1} · {2} Aktionen
+3377	ausgeführt
+3378	teilweise ausgeführt
+3379	abgelehnt
+3380	abgelaufen
+3381	läuft …
+3382	{0} Zeilen – gerechnet aus den aktuellen Belegdaten der freigegebenen Mandanten.
+3383	vorher: {0}
+3384	nachher: {0}
+3385	{0}: vorher {1}, nachher {2}
+3386	Der Plan wird ausgeführt …
+3387	Keine Aktion gewählt.
+3388	Der Plan wird ausgeführt … {0} von {1} Aktionen erledigt
+3389	Fertig: {0} ausgeführt, {1} übersprungen, {2} fehlgeschlagen.
+3390	Plan von {0} abgelehnt – nichts geändert.
+3391	{0} · {1} · {2} Aktionen
+3392	Plan von {0} ({1}) ist abgelaufen und wurde entfernt.
+3393	Ordner anlegen
+3394	Übersicht anlegen
+3395	Übersicht ändern
+3396	Übersicht umbenennen
+3397	Übersicht löschen
+3398	Ohne freigegebene Belegdaten gibt es keine Vorschau.
+3399	Die Belegdaten ließen sich nicht lesen – keine Vorschau.
+3400	Die Übersicht gibt es nicht mehr.
+3401	Die Beschreibung fehlt.
+3402	Belegtypen
+3403	Kennzahlen
+3404	Format
+3405	übersprungen: {0}
+3406	fehlgeschlagen: {0}
+3407	Plan prüfen
+3408	Klick oder Enter öffnet den Plan zum Prüfen · Esc schließt
+3409	Klick oder Enter öffnet Belegeingang bzw. Plan · Esc schließt
+3410	Pläne von KI-Programmen prüfen
+3411	{0} schlägt einen Plan vor ({1} Aktionen)
+3412	Der Plan hat sich seit der Anzeige geändert – nichts ausgeführt. Bitte erneut prüfen.

@@ -81,6 +81,66 @@ namespace Aitri
             return false;
         }
 
+        /// <summary>
+        /// Die Belegdaten aus <paramref name="store"/>, gefiltert auf die freigegebenen Mandanten – dieselbe Regel wie für alle Werkzeuge, auch
+        /// für die Vorschau im Planfenster. <paramref name="master"/>: auch Zähler, Ablesungen, Fixkosten. Liest die Datenbank – nie auf dem
+        /// UI-Thread.
+        /// </summary>
+        public static Overviews.Data SharedData(DocStore store, McpSettings s, bool master = false, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            return SharedData(ReadAll(store, tasks: true, master, ct), s, ct);
+        }
+
+        /// <summary>
+        /// Filtert Belegdaten auf die freigegebenen Mandanten (<see cref="ClientShared"/>): Belege, Aufgaben (ein Verweis auf einen nicht
+        /// freigegebenen Beleg fällt weg), bestätigt bezahlte Belege (nur freigegebene), Zähler mit ihren Ablesungen, Fixkosten.
+        /// </summary>
+        public static Overviews.Data SharedData(Overviews.Data all, McpSettings s, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(all);
+            ArgumentNullException.ThrowIfNull(s);
+            var docs = new List<DocRecord>();
+            var shas = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DocRecord d in all.Docs)
+            {
+                if (!ClientShared(s, d.Client)) continue;
+                docs.Add(d);
+                shas.Add(d.Sha);
+            }
+            ct.ThrowIfCancellationRequested();
+            var tasks = new List<TaskItem>();
+            foreach (TaskItem t in all.Tasks)
+            {
+                if (!ClientShared(s, t.Client)) continue;
+                tasks.Add(t.DocSha != null && !shas.Contains(t.DocSha) ? t with { DocSha = null, DocPath = null } : t);
+            }
+            var paid = new HashSet<string>(StringComparer.Ordinal);
+            if (all.Paid != null)
+                foreach (string sha in all.Paid)
+                    if (shas.Contains(sha)) paid.Add(sha);
+            List<MeterInfo> meters = all.Meters.Where(m => ClientShared(s, m.Client)).ToList();
+            var keys = meters.Select(m => DocStore.MeterKey(m.Number)).ToHashSet(StringComparer.Ordinal);
+            List<MeterReading> readings = all.Readings.Where(r => keys.Contains(DocStore.MeterKey(r.Meter))).ToList();
+            List<FixedCost> fixedCosts = all.FixedCosts.Where(f => ClientShared(s, f.Client)).ToList();
+            ct.ThrowIfCancellationRequested();
+            return new Overviews.Data(docs, tasks, meters, readings, fixedCosts, paid);
+        }
+
+        /// <summary>Was <see cref="SharedData(Overviews.Data, McpSettings, CancellationToken)"/> filtert, aus der Datenbank (ohne <paramref name="tasks"/> bzw. <paramref name="master"/>: leer).</summary>
+        static Overviews.Data ReadAll(DocStore store, bool tasks, bool master, CancellationToken ct)
+        {
+            IReadOnlyList<DocRecord> docs = store.All();
+            ct.ThrowIfCancellationRequested();
+            IReadOnlyList<TaskItem> taskList = tasks ? store.Tasks() : [];
+            IReadOnlyCollection<string> paid = tasks ? store.PaidShas() : [];
+            IReadOnlyList<MeterInfo> meters = master ? store.Meters() : [];
+            IReadOnlyList<MeterReading> readings = master ? store.Readings() : [];
+            IReadOnlyList<FixedCost> fixedCosts = master ? store.FixedCosts() : [];
+            ct.ThrowIfCancellationRequested();
+            return new Overviews.Data(docs, taskList, meters, readings, fixedCosts, paid);
+        }
+
         // ================================================================ Grundlage
 
         sealed record Deps(Func<DocStore?> Docs, Func<OverviewStore?> Overviews, Func<McpSettings, ShareGuard> Guard, IClock Clock);
@@ -104,6 +164,20 @@ namespace Aitri
             public OverviewContext Context => _ctx ??= OverviewContext.Of(Tasks, Paid);
 
             public Overviews.Data Data => new(Docs, Tasks, Meters, Readings, FixedCosts, Paid);
+
+            /// <summary>Aus schon gefilterten Daten (<see cref="SharedData(Overviews.Data, McpSettings, CancellationToken)"/>).</summary>
+            public static Shared Of(Overviews.Data d)
+            {
+                var sh = new Shared();
+                sh.Docs.AddRange(d.Docs);
+                foreach (DocRecord r in d.Docs) sh.BySha[r.Sha] = r;
+                sh.Tasks.AddRange(d.Tasks);
+                sh.Meters.AddRange(d.Meters);
+                sh.Readings.AddRange(d.Readings);
+                sh.FixedCosts.AddRange(d.FixedCosts);
+                if (d.Paid != null) sh.Paid.UnionWith(d.Paid);
+                return sh;
+            }
         }
 
         /// <summary>Ein Aufruf: Abhängigkeiten, Einstellungen, Freigaben (beim ersten Bedarf) und was in den Verlauf kommt.</summary>
@@ -138,35 +212,8 @@ namespace Aitri
             /// <summary>Die Belegdaten, gefiltert auf die freigegebenen Mandanten (<paramref name="master"/>: auch Zähler, Ablesungen, Fixkosten).</summary>
             public Shared Load(bool tasks = true, bool master = false)
             {
-                var sh = new Shared();
-                if (Deps.Docs() is not { } store) return sh;
-                McpSettings s = Settings;
-                foreach (DocRecord d in store.All())
-                {
-                    if (!ClientShared(s, d.Client)) continue;
-                    sh.Docs.Add(d);
-                    sh.BySha[d.Sha] = d;
-                }
-                Ct.ThrowIfCancellationRequested();
-                if (tasks)
-                {
-                    foreach (TaskItem t in store.Tasks())
-                    {
-                        if (!ClientShared(s, t.Client)) continue;
-                        sh.Tasks.Add(t.DocSha != null && !sh.BySha.ContainsKey(t.DocSha) ? t with { DocSha = null, DocPath = null } : t);
-                    }
-                    foreach (string sha in store.PaidShas())
-                        if (sh.BySha.ContainsKey(sha)) sh.Paid.Add(sha);
-                }
-                if (master)
-                {
-                    sh.Meters.AddRange(store.Meters().Where(m => ClientShared(s, m.Client)));
-                    var keys = sh.Meters.Select(m => DocStore.MeterKey(m.Number)).ToHashSet(StringComparer.Ordinal);
-                    sh.Readings.AddRange(store.Readings().Where(r => keys.Contains(DocStore.MeterKey(r.Meter))));
-                    sh.FixedCosts.AddRange(store.FixedCosts().Where(f => ClientShared(s, f.Client)));
-                }
-                Ct.ThrowIfCancellationRequested();
-                return sh;
+                if (Deps.Docs() is not { } store) return new Shared();
+                return Shared.Of(SharedData(ReadAll(store, tasks, master, Ct), Settings, Ct));
             }
 
             /// <summary>Wo die Datei eines Belegs liegt: <c>file</c> und – nur in einer Freigabe – <c>path</c>, sonst <c>fileShared: false</c>.</summary>
