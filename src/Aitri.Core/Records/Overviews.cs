@@ -40,7 +40,8 @@ namespace Aitri
     /// </summary>
     public static partial class Overviews
     {
-        static readonly string[] InvoiceTypes = [@"rechnung", @"immobilienrechnung", @"gebuehrenbescheid", @"versorgerabrechnung", @"gesundheitsrechnung", @"fahrzeugbeleg"];
+        /// <summary>Die Belegtypen der Rechnungsübersichten (auch für deren Vorlagen, <see cref="OverviewTemplates"/>).</summary>
+        internal static readonly string[] InvoiceTypes = [@"rechnung", @"immobilienrechnung", @"gebuehrenbescheid", @"versorgerabrechnung", @"gesundheitsrechnung", @"fahrzeugbeleg"];
         static readonly string[] NoTransfer = [@"lastschrift", @"bar", @"karte", @"verrechnet"];
 
         /// <summary>Die Übersichten in der Reihenfolge der Auswahl, mit Namen.</summary>
@@ -104,23 +105,38 @@ namespace Aitri
         /// </summary>
         public static List<InvoiceRow> Invoices(IEnumerable<DocRecord> docs, IEnumerable<TaskItem> tasks, IReadOnlyCollection<string>? paid = null)
         {
-            ILookup<string, TaskItem> paying = tasks.Where(t => t.DocSha != null && t.Rule is @"zahlung" or @"rate").ToLookup(t => t.DocSha!, StringComparer.Ordinal);
+            ILookup<string, TaskItem> paying = Paying(tasks);
             var list = new List<InvoiceRow>();
             foreach (DocRecord d in docs.Where(x => InvoiceTypes.Contains(x.Type)))
             {
                 string? V(string k) => d.Fields.FirstOrDefault(f => f.Name == k)?.Value;
                 decimal? amount = Dec(V(@"brutto")) ?? (d.Type == @"versorgerabrechnung" ? Dec(V(@"nachzahlung")) : null);
-                PayState state = V(@"bezahlt") == @"ja" || paid?.Contains(d.Sha) == true || NoTransfer.Contains(V(@"zahlungsart") ?? "") ? PayState.Paid
-                    : paying[d.Sha].Any(t => t.State != TaskState.Done) ? PayState.Open
-                    : paying[d.Sha].Any() ? PayState.Paid
-                    : V(@"bezahlt") == @"nein" ? PayState.Open
-                    : PayState.Unknown;
+                PayState state = PayStateOf(d, paying, paid);
                 string what = V(@"betrkvKostenart") ?? V(@"gebuehrenart") ?? DocTypes.TypeName(d.Type);
                 list.Add(new InvoiceRow(d.Sha, d.Path, d.Client, d.Type, Sender(d), Date(V(@"belegdatum")) ?? Date(d.DocDate), V(@"rechnungsnummer") ?? V(@"aktenzeichen") ?? "",
                     Choice(V(@"kostenstelle")), V(@"objekt") ?? V(@"gebaeude") ?? "", Choice(V(@"kategorie")), amount, V(@"waehrung") ?? @"EUR",
                     Date(V(@"faelligAm")), state, what));
             }
             return list.OrderBy(r => r.Date ?? DateOnly.MinValue).ThenBy(r => r.Sender, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        /// <summary>Die Zahlungs- und Ratenaufgaben je Beleg (Prüfsumme) – Grundlage von <see cref="PayStateOf"/>.</summary>
+        internal static ILookup<string, TaskItem> Paying(IEnumerable<TaskItem> tasks)
+            => tasks.Where(t => t.DocSha != null && t.Rule is @"zahlung" or @"rate").ToLookup(t => t.DocSha ?? "", StringComparer.Ordinal);
+
+        /// <summary>
+        /// Zahlungsstand eines Belegs (Regeln siehe <see cref="Invoices"/>): „bezahlt“ laut Beleg, bestätigt zugeordneter Kontoumsatz
+        /// (<paramref name="paid"/>) oder Lastschrift/Karte/bar/verrechnet → bezahlt; offene Zahlungsaufgabe → offen; nur erledigte →
+        /// bezahlt; „bezahlt: nein“ → offen; sonst unbekannt. Auch für die eigenen Übersichten (<c>@zahlungsstand</c>).
+        /// </summary>
+        internal static PayState PayStateOf(DocRecord d, ILookup<string, TaskItem> paying, IReadOnlyCollection<string>? paid)
+        {
+            string? V(string k) => d.Fields.FirstOrDefault(f => f.Name == k)?.Value;
+            return V(@"bezahlt") == @"ja" || paid?.Contains(d.Sha) == true || NoTransfer.Contains(V(@"zahlungsart") ?? "") ? PayState.Paid
+                : paying[d.Sha].Any(t => t.State != TaskState.Done) ? PayState.Open
+                : paying[d.Sha].Any() ? PayState.Paid
+                : V(@"bezahlt") == @"nein" ? PayState.Open
+                : PayState.Unknown;
         }
 
         static ReportTable InvoiceList(string title, List<InvoiceRow> rows)
@@ -370,13 +386,13 @@ namespace Aitri
 
         // ---------- Helfer ----------
 
-        static List<int> Years(IEnumerable<int> years)
+        internal static List<int> Years(IEnumerable<int> years)
         {
             var l = years.Distinct().ToList();
             return l.Count == 0 ? [] : Enumerable.Range(l.Min(), l.Max() - l.Min() + 1).ToList();
         }
 
-        static string Sender(DocRecord d) => string.IsNullOrWhiteSpace(d.Sender) ? L.T("(Absender unbekannt)") : d.Sender!;
+        internal static string Sender(DocRecord d) => string.IsNullOrWhiteSpace(d.Sender) ? L.T("(Absender unbekannt)") : d.Sender!;
 
         static string Or(string s) => string.IsNullOrWhiteSpace(s) ? L.T("(ohne)") : s;
 
@@ -402,17 +418,17 @@ namespace Aitri
         /// <summary>Name des Zahlungsstands.</summary>
         public static string StateName(PayState s) => s switch { PayState.Open => L.T("offen"), PayState.Paid => L.T("bezahlt"), _ => L.T("unbekannt") };
 
-        static DateOnly? Date(string? s)
+        internal static DateOnly? Date(string? s)
             => s != null && DateOnly.TryParseExact(s.Trim(), @"yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly d) ? d : null;
 
-        static decimal? Dec(string? s)
+        internal static decimal? Dec(string? s)
             => s != null && decimal.TryParse(s.Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal v) ? v : null;
 
-        static string Shown(DateOnly? d) => d?.ToString(@"d", CultureInfo.CurrentCulture) ?? "";
+        internal static string Shown(DateOnly? d) => d?.ToString(@"d", CultureInfo.CurrentCulture) ?? "";
 
-        static string Num(decimal v, bool blankZero = false, int decimals = 2)
+        internal static string Num(decimal v, bool blankZero = false, int decimals = 2)
             => blankZero && v == 0 ? "" : v.ToString(@"N" + decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentCulture);
 
-        static string Money(decimal? v, string currency) => v is { } x ? Num(x) + (currency == @"EUR" ? "" : " " + currency) : "";
+        internal static string Money(decimal? v, string currency) => v is { } x ? Num(x) + (currency == @"EUR" ? "" : " " + currency) : "";
     }
 }
