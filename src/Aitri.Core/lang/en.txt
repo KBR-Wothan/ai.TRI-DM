@@ -2869,3 +2869,8 @@
 3290	The tool stopped with an error.
 3291	The tool “{0}” is not responding (over {1} s).
 3292	The response is too large (over {0} bytes).
+3293	Share “{0}”: not a full path
+3294	Share “{0}”: not reachable (missing or no access)
+3295	Share “{0}”: not a folder
+3296	Share “{0}”: {1}
+3297	Share
