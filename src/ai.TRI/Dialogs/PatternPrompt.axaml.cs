@@ -25,6 +25,9 @@ namespace Aitri.Dialogs
     /// </summary>
     public partial class PatternPrompt : Overlay
     {
+        /// <summary>Leichte Auswahl am Ort: das Fenster bleibt hell.</summary>
+        public override bool DimsBackground => false;
+
         const string ErrorClass = "error", MutedClass = "muted";
 
         readonly KiRequestRun _run = new();

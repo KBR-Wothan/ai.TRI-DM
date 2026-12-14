@@ -29,6 +29,8 @@
       <SolidColorBrush x:Key="AitriNoticeBackground" Color="#FFF4CE" />
       <SolidColorBrush x:Key="AitriFilterBackground" Color="#FFF4CE" />
       <SolidColorBrush x:Key="AitriFolderIconBrush" Color="#E3B341" />
+      <!-- hinter einem Dialog (Überlagerung): Fenster abgedunkelt, damit der Dialog sofort als oben liegend erkennbar ist -->
+      <SolidColorBrush x:Key="AitriOverlayDim" Color="#5C000000" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="AitriWindowBackground" Color="#1F1F1F" />
@@ -53,9 +55,12 @@
       <SolidColorBrush x:Key="AitriNoticeBackground" Color="#433519" />
       <SolidColorBrush x:Key="AitriFilterBackground" Color="#3D3517" />
       <SolidColorBrush x:Key="AitriFolderIconBrush" Color="#C9A24A" />
+      <SolidColorBrush x:Key="AitriOverlayDim" Color="#80000000" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
   <!-- Rahmen des aktiven Panels: Akzentfarbe von Windows -->
   <SolidColorBrush x:Key="AitriActivePanelBrush" Color="{DynamicResource SystemAccentColor}" />
+  <!-- Rahmen eines Dialogs (Überlagerung): Akzentfarbe von Windows -->
+  <SolidColorBrush x:Key="AitriOverlayBorderBrush" Color="{DynamicResource SystemAccentColor}" />
 </ResourceDictionary>
