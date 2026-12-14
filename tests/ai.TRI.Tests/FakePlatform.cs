@@ -119,6 +119,10 @@ namespace Aitri.Tests
         /// <summary>Zum Bearbeiten „geöffnete“ Pfade (es startet nichts).</summary>
         public ConcurrentQueue<string> Edited { get; } = new();
 
+        /// <summary>Pfade, für die „Eigenschaften“ bzw. „Öffnen mit“ des Systems gezeigt worden wäre.</summary>
+        public ConcurrentQueue<string> PropertiesShown { get; } = new();
+        public ConcurrentQueue<string> OpenWithShown { get; } = new();
+
         /// <summary>Aufrufe von Enumerate, Stat und OpenRead auf dem UI-Thread ("Methode Pfad"); das Dateisystem gehört nie dorthin.</summary>
         public ConcurrentQueue<string> FsUiThreadCalls { get; } = new();
 
@@ -220,6 +224,10 @@ namespace Aitri.Tests
         sealed class RecordingShell(IShell inner, FakePlatform owner) : IShell
         {
             public void RunInTerminal(string? command, string workingDir) => owner.TerminalRuns.Enqueue((command, workingDir));
+
+            public bool HasSystemDialogs => true;
+            public void ShowProperties(string path) => owner.PropertiesShown.Enqueue(path);
+            public void ShowOpenWith(string path) => owner.OpenWithShown.Enqueue(path);
 
             public bool CanRecycle(string path) => owner.CanRecycleResult ?? inner.CanRecycle(path);
 

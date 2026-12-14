@@ -58,7 +58,7 @@ namespace Aitri
                     currentOnly = !item.Marked;
                     IReadOnlyList<FileItem> items = CommandSelection.Items(NewContext(currentOnly));
                     title = items.Count == 1 ? Format.Shorten(CommandSelection.DisplayName(tab, items[0])) : L.F("{0} markierte Elemente", items.Count);
-                    entries = RowEntries(items.Count > 1, tab.IsList);
+                    entries = RowEntries(items.Count > 1, tab.IsList, items.Count == 1 && items[0].Entry.IsDir);
                     // festhalten, worauf das Menü wirkt: ändert sich die Liste bis zum Klick, trifft der Befehl sonst die Nachbarzeile (R13);
                     // über die vollen Pfade – in einer Liste können gleiche Namen aus verschiedenen Ordnern stehen
                     string cursor = tab.PathOf(item);
@@ -85,17 +85,7 @@ namespace Aitri
                     gone = L.T("Der Tab ist nicht mehr aktiv.");
                     break;
                 default:
-                    entries = new[]
-                    {
-                        new CommandMenuEntry("file.mkdir"),
-                        new CommandMenuEntry("file.newFile"),
-                        Sep,
-                        new CommandMenuEntry("nav.refresh"),
-                        new CommandMenuEntry("check.auditFolder"),
-                        Sep,
-                        new CommandMenuEntry("view.hidden", "Ausgeblendete Dateien", () => tab.View.ShowHidden),
-                        new CommandMenuEntry("view.columns", "Spalten …"),
-                    };
+                    entries = EmptyAreaEntries(tab);
                     break;
             }
             _menu?.Close();
@@ -123,28 +113,80 @@ namespace Aitri
         }
 
         /// <summary>
-        /// Auf einem Eintrag: Öffnen · Ansehen · Bearbeiten | Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den
-        /// Papierkorb · Endgültig löschen | Pfad kopieren · Prüfen (Archivtauglichkeit) | Neuer Ordner – in einer Liste statt „Neuer Ordner“ (dort gibt es keinen
-        /// Zielordner) „Gehe zu Ordner des Eintrags“.
+        /// Freie Fläche, aufgebaut wie im Explorer: Ansicht › · Sortieren nach › | Rückgängig | Neu › | Neu laden · Prüfen | In Terminal öffnen ·
+        /// Eigenschaften (des Ordners). Was es hier (noch) nicht gibt – Symbolansichten, Gruppieren –, fehlt statt ausgegraut zu sein.
         /// </summary>
-        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list) => new[]
+        IReadOnlyList<CommandMenuEntry> EmptyAreaEntries(PanelTab tab)
         {
-            new CommandMenuEntry("nav.open"),
-            new CommandMenuEntry("view.file"),
-            new CommandMenuEntry("edit.file"),
-            Sep,
-            new CommandMenuEntry("file.copy"),
-            new CommandMenuEntry("file.move"),
-            new CommandMenuEntry(several ? "file.multiRename" : "file.rename"),
-            Sep,
-            new CommandMenuEntry("file.delete"),
-            new CommandMenuEntry("file.deletePermanent"),
-            Sep,
-            new CommandMenuEntry("nav.copyPath"),
-            new CommandMenuEntry("check.audit"),
-            Sep,
-            new CommandMenuEntry(list ? @"nav.gotoFolder" : "file.mkdir"),
-        };
+            DirectoryView v = tab.View;
+            CommandMenuEntry Sort(string id, string label, SortKey key) => new(id, label, () => v.Sort == key) { Radio = true };
+            var sort = new List<CommandMenuEntry>
+            {
+                Sort("view.sortName", "Name", SortKey.Name),
+                Sort("view.sortDate", "Änderungsdatum", SortKey.Modified),
+                Sort("view.sortExt", "Typ", SortKey.Ext),
+                Sort("view.sortSize", "Größe", SortKey.Size),
+                Sort("view.sortCreated", "Erstelldatum", SortKey.Created),
+            };
+            if (tab.IsList) sort.Add(Sort(@"view.sortFolder", "Ordner", SortKey.Folder));
+            sort.Add(Sep);
+            sort.Add(new CommandMenuEntry(@"view.sortAscending", "Aufsteigend", () => !v.Descending) { Radio = true });
+            sort.Add(new CommandMenuEntry(@"view.sortDescending", "Absteigend", () => v.Descending) { Radio = true });
+            return new[]
+            {
+                CommandMenuEntry.Sub("Ansicht",
+                    new CommandMenuEntry("view.hidden", "Ausgeblendete Elemente", () => v.ShowHidden),
+                    new CommandMenuEntry(@"view.flat", "Flache Ansicht", () => tab.List is { Kind: ListKind.Flat }),
+                    new CommandMenuEntry("view.quick", "Schnellansicht", () => _rt!.Ws.QuickView),
+                    Sep,
+                    new CommandMenuEntry("view.columns", "Spalten …")),
+                CommandMenuEntry.Sub("Sortieren nach", sort.ToArray()),
+                Sep,
+                new CommandMenuEntry("undo.last"),
+                Sep,
+                CommandMenuEntry.Sub("Neu",
+                    new CommandMenuEntry("file.mkdir", "Ordner"),
+                    new CommandMenuEntry("file.newFile", "Datei")),
+                Sep,
+                new CommandMenuEntry("nav.refresh"),
+                new CommandMenuEntry("check.auditFolder"),
+                Sep,
+                new CommandMenuEntry("nav.terminal"),
+                new CommandMenuEntry("nav.folderProperties", "Eigenschaften"),
+            };
+        }
+
+        /// <summary>
+        /// Auf einem Eintrag, aufgebaut wie im Explorer: Öffnen · Öffnen mit … (Datei) bzw. In neuem Tab öffnen (Ordner) · Ansehen · Bearbeiten |
+        /// Kopieren · Verschieben · Umbenennen (bei mehreren: Mehrfach-Umbenennen) | In den Papierkorb · Endgültig löschen | Als Pfad kopieren ·
+        /// Prüfen (Archivtauglichkeit) | in einer Liste „Gehe zu Ordner des Eintrags“ | Eigenschaften. „Öffnen mit“ und „In neuem Tab öffnen“
+        /// stehen nur bei einem einzelnen Eintrag der passenden Art.
+        /// </summary>
+        static IReadOnlyList<CommandMenuEntry> RowEntries(bool several, bool list, bool folder)
+        {
+            var entries = new List<CommandMenuEntry> { new("nav.open") };
+            if (!several) entries.Add(folder ? new CommandMenuEntry("nav.openInNewTab") : new CommandMenuEntry("file.openWith"));
+            entries.AddRange(new[]
+            {
+                new CommandMenuEntry("view.file"),
+                new CommandMenuEntry("edit.file"),
+                Sep,
+                new CommandMenuEntry("file.copy"),
+                new CommandMenuEntry("file.move"),
+                new CommandMenuEntry(several ? "file.multiRename" : "file.rename"),
+                Sep,
+                new CommandMenuEntry("file.delete"),
+                new CommandMenuEntry("file.deletePermanent"),
+                Sep,
+                new CommandMenuEntry("nav.copyPath", "Als Pfad kopieren"),
+                new CommandMenuEntry("check.audit"),
+                Sep,
+            });
+            if (list) entries.Add(new CommandMenuEntry(@"nav.gotoFolder"));
+            entries.Add(Sep);
+            entries.Add(new CommandMenuEntry("file.properties"));
+            return entries;
+        }
 
         /// <summary>
         /// Ein Eintrag wurde gewählt: erst nach dem Schließen des Menüs ausführen (seine Fokus-Rückgabe nähme einem Dialog sonst gleich den
