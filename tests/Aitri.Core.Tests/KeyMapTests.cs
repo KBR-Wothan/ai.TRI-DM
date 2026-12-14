@@ -192,6 +192,7 @@ namespace Aitri.Core.Tests
                 ["edit.file"] = "F4",
                 ["tab.duplicate"] = "",
                 ["tab.closeOthers"] = "",
+                ["tab.favorite"] = "",
                 ["app.contextMenu"] = "Apps, Shift+F10",
                 // wie im Explorer: Eigenschaften Alt+Eingabe; die übrigen Explorer-Befehle nur über Rechtsklickmenü und Palette
                 ["file.properties"] = "Alt+Enter",

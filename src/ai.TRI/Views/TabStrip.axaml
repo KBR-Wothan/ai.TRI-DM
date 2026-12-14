@@ -24,6 +24,13 @@
       <Setter Property="Foreground" Value="{DynamicResource AitriForeground}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- Favoritenreiter: kleines Herz oben links -->
+    <Style Selector="Border.tab TextBlock.favorite">
+      <Setter Property="Foreground" Value="{DynamicResource AitriMarkedForeground}" />
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Margin" Value="-6,-1,3,0" />
+    </Style>
     <!-- im aktiven Panel trägt der aktive Tab die Akzentfarbe -->
     <Style Selector="Border.tab.active.panelActive">
       <Setter Property="BorderBrush" Value="{DynamicResource AitriActivePanelBrush}" />
