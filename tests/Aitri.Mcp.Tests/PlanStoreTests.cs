@@ -52,7 +52,8 @@ namespace Aitri.Mcp.Tests
         public void Ids_Unique_AndInvalidIdsNeverTouchFiles()
         {
             var store = new PlanStore(_t.Root, _clock);
-            var ids = Enumerable.Range(0, 200).Select(_ => store.Add("T", [Action("a")]).Id).ToList();
+            // entschieden, damit die Grenze der wartenden Pläne nicht greift
+            var ids = Enumerable.Range(0, 200).Select(_ => { Plan p = store.Add("T", [Action("a")]); p.State = PlanState.Rejected; store.Save(p); return p.Id; }).ToList();
             Assert.Equal(ids.Count, ids.Distinct(StringComparer.OrdinalIgnoreCase).Count());
             File.WriteAllText(_t.P("geheim.json"), "{}");
             foreach (string bad in new[] { "..\\geheim", "../geheim", "P-ABCDE", "P-ABCDEF0", "P-ABCDE1", "P-abcdef", "", "P-ABC/EF" })
@@ -117,6 +118,93 @@ namespace Aitri.Mcp.Tests
             Assert.Equal([ok.Id], store.Waiting().Select(p => p.Id));
             store.ExpireAllWaiting();
             Assert.Equal("{ kaputt", File.ReadAllText(Path.Combine(_t.Root, PlanStore.Folder, "P-ABCDEF.json")));
+        }
+
+        [Fact]
+        public void Add_CapPerClientAndTotal_ExpiredDoNotCount()
+        {
+            var store = new PlanStore(_t.Root, _clock);
+            for (int i = 0; i < PlanStore.MaxWaitingPerClient; i++) store.Add("A", [Action("a" + i)]);
+            Assert.True(store.LimitReached("A"));
+            var e = Assert.Throws<PlanLimitException>(() => store.Add("A", [Action("x")]));
+            Assert.Contains("Zu viele offene Pläne", e.Message, StringComparison.Ordinal);
+            Assert.Equal(PlanStore.MaxWaitingPerClient, store.Waiting().Count);
+            // ein anderes Programm darf weiter, bis insgesamt die Grenze erreicht ist
+            for (int i = 0; i < PlanStore.MaxWaitingPerClient; i++) store.Add("B", [Action("b" + i)]);
+            for (int i = 0; i < PlanStore.MaxWaitingTotal - 2 * PlanStore.MaxWaitingPerClient; i++) store.Add("C" + i, [Action("c")]);
+            Assert.Throws<PlanLimitException>(() => store.Add("D", [Action("d")]));
+            Assert.Equal(PlanStore.MaxWaitingTotal, store.Waiting().Count);
+            // entschiedene Pläne zählen nicht
+            Plan first = store.Waiting()[0];
+            first.State = PlanState.Rejected;
+            store.Save(first);
+            Assert.False(store.LimitReached("D"));
+            store.Add("D", [Action("d")]);
+            // abgelaufene zählen nicht
+            _clock.Advance(PlanStore.Expiry);
+            Assert.False(store.LimitReached("A"));
+            store.Add("A", [Action("neu")]);
+        }
+
+        [Fact]
+        public void TrayStart_PurgesDecidedPlansOlderThan30Days()
+        {
+            var store = new PlanStore(_t.Root, _clock);
+            Plan Decided(PlanState s)
+            {
+                Plan p = store.Add("T", [Action("a")]);
+                p.State = s;
+                store.Save(p);
+                return p;
+            }
+            Plan[] old = [Decided(PlanState.Done), Decided(PlanState.Rejected), Decided(PlanState.Partial), Decided(PlanState.Expired)];
+            Plan oldRunning = Decided(PlanState.Running);
+            _clock.Advance(TimeSpan.FromDays(20));
+            Plan recent = Decided(PlanState.Done);
+            Directory.CreateDirectory(Path.Combine(_t.Root, PlanStore.Folder));
+            File.WriteAllText(Path.Combine(_t.Root, PlanStore.Folder, "P-ABCDEF.json"), "{ kaputt");
+            _clock.Advance(TimeSpan.FromDays(10) + TimeSpan.FromMinutes(1));
+
+            new PlanStore(_t.Root, _clock).ExpireAllWaiting();
+            foreach (Plan p in old)
+            {
+                Assert.False(File.Exists(Path.Combine(_t.Root, PlanStore.Folder, p.Id + ".json")));
+                Assert.Null(store.Get(p.Id));
+            }
+            Assert.Equal(PlanState.Done, store.Get(recent.Id)!.State);
+            // laufend beim Ende des Infobereichs: bleibt (wird „teilweise“), erst beim nächsten Start nach 30 Tagen gelöscht
+            Assert.Equal(PlanState.Partial, store.Get(oldRunning.Id)!.State);
+            Assert.Equal("{ kaputt", File.ReadAllText(Path.Combine(_t.Root, PlanStore.Folder, "P-ABCDEF.json")));
+        }
+
+        [Fact]
+        public void Waiting_ReadsOnlyHeadersOfDecidedPlans_FormatStaysReadable()
+        {
+            var store = new PlanStore(_t.Root, _clock);
+            Plan done = store.Add("T", [.. Enumerable.Range(0, 500).Select(i => Action("Ordner/" + i))]);
+            done.State = PlanState.Done;
+            store.Save(done);
+            string file = Path.Combine(_t.Root, PlanStore.Folder, done.Id + ".json");
+            Assert.True(new FileInfo(file).Length > 4096);
+            PlanStore.PlanHeader h = PlanStore.ReadHeader(file)!.Value;
+            Assert.Equal((done.Id, "T", _clock.UtcNow, PlanState.Done), (h.Id, h.Client, h.CreatedUtc, h.State));
+
+            // Kopf lesbar, Aktionen dahinter abgeschnitten: der Kopf allein liefert den Stand, ohne die Aktionen zu lesen
+            string text = File.ReadAllText(file);
+            File.WriteAllText(file, text[..(text.IndexOf("\"actions\"", StringComparison.Ordinal) + 12)]);
+            Assert.Equal(PlanState.Done, PlanStore.ReadHeader(file)!.Value.State);
+            Assert.Empty(store.Waiting());
+
+            // andere Reihenfolge der Schlüssel (von Hand geändert): kein Kopf, aber weiter ganz lesbar
+            Plan w = store.Add("T", [Action("x")]);
+            string wf = Path.Combine(_t.Root, PlanStore.Folder, w.Id + ".json");
+            var root = JsonNode.Parse(File.ReadAllText(wf))!.AsObject();
+            var reordered = new JsonObject { ["actions"] = root["actions"]!.DeepClone() };
+            foreach (var kv in root) if (kv.Key != "actions") reordered[kv.Key] = kv.Value!.DeepClone();
+            File.WriteAllText(wf, reordered.ToJsonString());
+            Assert.Null(PlanStore.ReadHeader(wf));
+            Assert.Equal([w.Id], store.Waiting().Select(p => p.Id));
+            Assert.False(store.LimitReached("T"));
         }
     }
 }

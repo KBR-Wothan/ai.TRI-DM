@@ -25,6 +25,12 @@ namespace Aitri
         public const int MaxActions = 10_000;
         public static readonly TimeSpan Expiry = TimeSpan.FromHours(24);
 
+        /// <summary>Höchstens so viele wartende Pläne je Programm und insgesamt; darüber lehnt <see cref="Add"/> ab (<see cref="PlanLimitException"/>).</summary>
+        public const int MaxWaitingPerClient = 20, MaxWaitingTotal = 50;
+
+        /// <summary>Entschiedene Pläne (erledigt, abgelehnt, teilweise, abgelaufen), die älter sind, löscht <see cref="ExpireAllWaiting"/>.</summary>
+        public static readonly TimeSpan KeepFinished = TimeSpan.FromDays(30);
+
         /// <summary>Zeichen der Nummern (ohne 0/O, 1/I/L – lesbar und diktierbar).</summary>
         public const string Alphabet = @"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -68,7 +74,11 @@ namespace Aitri
             return Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(root.ToJsonString())));
         }
 
-        /// <summary>Legt einen wartenden Plan an (mindestens eine, höchstens <see cref="MaxActions"/> Aktionen) und meldet ihn über <see cref="Added"/>.</summary>
+        /// <summary>
+        /// Legt einen wartenden Plan an (mindestens eine, höchstens <see cref="MaxActions"/> Aktionen) und meldet ihn über <see cref="Added"/>.
+        /// Warten schon <see cref="MaxWaitingPerClient"/> Pläne dieses Programms oder <see cref="MaxWaitingTotal"/> insgesamt:
+        /// <see cref="PlanLimitException"/>.
+        /// </summary>
         public Plan Add(string client, IReadOnlyList<PlanAction> actions)
         {
             ArgumentNullException.ThrowIfNull(client);
@@ -78,6 +88,7 @@ namespace Aitri
             var plan = new Plan { Client = client, CreatedUtc = Now(), State = PlanState.Waiting, Actions = actions.ToList() };
             lock (_sync)
             {
+                if (LimitReached(client)) throw new PlanLimitException();
                 Directory.CreateDirectory(Dir);
                 do plan.Id = NewId();
                 while (File.Exists(FileOf(plan.Id)));
@@ -112,18 +123,38 @@ namespace Aitri
             }
         }
 
-        /// <summary>Die wartenden Pläne, älteste zuerst; abgelaufene werden dabei auf <see cref="PlanState.Expired"/> gesetzt.</summary>
+        /// <summary>
+        /// Die wartenden Pläne, älteste zuerst; abgelaufene werden dabei auf <see cref="PlanState.Expired"/> gesetzt. Liest von jeder Datei zuerst
+        /// nur den Kopf (Nummer, Programm, Zeit und Stand stehen vor den Aktionen): entschiedene Pläne werden dabei nie ganz gelesen.
+        /// </summary>
         public IReadOnlyList<Plan> Waiting()
         {
             lock (_sync)
             {
                 var list = new List<Plan>();
-                foreach (Plan p in All())
+                foreach (Plan p in All(s => s == PlanState.Waiting))
                 {
                     ExpireIfDue(p);
                     if (p.State == PlanState.Waiting) list.Add(p);
                 }
                 return list.OrderBy(p => p.CreatedUtc).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+            }
+        }
+
+        /// <summary>Ist die Grenze der wartenden Pläne für dieses Programm (oder insgesamt) erreicht? Liest nur die Köpfe der Dateien.</summary>
+        public bool LimitReached(string client)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+            lock (_sync)
+            {
+                int total = 0, mine = 0;
+                foreach ((string _, PlanHeader h) in Headers())
+                {
+                    if (h.State != PlanState.Waiting || Now() - h.CreatedUtc >= Expiry) continue;
+                    total++;
+                    if (string.Equals(h.Client, client, StringComparison.Ordinal)) mine++;
+                }
+                return total >= MaxWaitingTotal || mine >= MaxWaitingPerClient;
             }
         }
 
@@ -135,7 +166,8 @@ namespace Aitri
         {
             lock (_sync)
             {
-                foreach (Plan p in All())
+                PurgeFinished();
+                foreach (Plan p in All(s => s is PlanState.Waiting or PlanState.Running))
                 {
                     if (p.State == PlanState.Waiting) Expire(p);
                     else if (p.State == PlanState.Running)
@@ -200,19 +232,116 @@ namespace Aitri
             return Prefix + new string(c);
         }
 
-        /// <summary>Alle lesbaren Pläne des Ordners (Dateien mit gültiger Nummer als Name).</summary>
-        List<Plan> All()
+        /// <summary>Die Plan-Dateien des Ordners (gültige Nummer als Name).</summary>
+        IEnumerable<string> Files()
+        {
+            if (!Directory.Exists(Dir)) yield break;
+            foreach (string f in Directory.EnumerateFiles(Dir, Prefix + @"*" + Extension))
+                if (IsValidId(Path.GetFileNameWithoutExtension(f))) yield return f;
+        }
+
+        /// <summary>
+        /// Die lesbaren Pläne des Ordners, deren Stand <paramref name="want"/> erfüllt. Eine Datei, deren Kopf (<see cref="ReadHeader"/>) einen
+        /// anderen Stand nennt, wird nicht ganz gelesen; ohne lesbaren Kopf wird sie ganz gelesen und danach geprüft.
+        /// </summary>
+        List<Plan> All(Func<PlanState, bool> want)
         {
             var list = new List<Plan>();
-            if (!Directory.Exists(Dir)) return list;
-            foreach (string f in Directory.EnumerateFiles(Dir, Prefix + @"*" + Extension))
+            foreach (string f in Files())
             {
                 string id = Path.GetFileNameWithoutExtension(f);
-                if (!IsValidId(id)) continue;
+                if (ReadHeader(f) is { } h && !want(h.State)) continue;
                 Plan? p = Read(f);
-                if (p != null && string.Equals(p.Id, id, StringComparison.Ordinal)) list.Add(p);
+                if (p != null && want(p.State) && string.Equals(p.Id, id, StringComparison.Ordinal)) list.Add(p);
             }
             return list;
+        }
+
+        /// <summary>Die lesbaren Köpfe aller Plan-Dateien (ohne die Aktionen); eine Datei ohne lesbaren Kopf wird ganz gelesen.</summary>
+        List<(string File, PlanHeader Header)> Headers()
+        {
+            var list = new List<(string, PlanHeader)>();
+            foreach (string f in Files())
+            {
+                string id = Path.GetFileNameWithoutExtension(f);
+                PlanHeader? h = ReadHeader(f);
+                if (h == null && Read(f) is { } p) h = new PlanHeader(p.Id, p.Client, p.CreatedUtc, p.State);
+                if (h is { } ok && string.Equals(ok.Id, id, StringComparison.Ordinal)) list.Add((f, ok));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Löscht die Dateien entschiedener Pläne (erledigt, abgelehnt, teilweise, abgelaufen), die vor mehr als <see cref="KeepFinished"/>
+        /// angelegt wurden; <c>get_plan</c> meldet sie danach „nicht gefunden“. Wartende und laufende bleiben, kaputte Dateien auch.
+        /// </summary>
+        void PurgeFinished()
+        {
+            foreach ((string file, PlanHeader h) in Headers())
+            {
+                if (h.State is PlanState.Waiting or PlanState.Running || Now() - h.CreatedUtc < KeepFinished) continue;
+                try { File.Delete(file); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning(@"PlanStore: purge " + e.GetType().Name);
+                }
+            }
+        }
+
+        /// <summary>Nummer, Programm, Zeit und Stand eines Plans – was <see cref="Write"/> vor die Aktionen schreibt.</summary>
+        internal readonly record struct PlanHeader(string Id, string Client, DateTime CreatedUtc, PlanState State);
+
+        /// <summary>Größe des Dateianfangs, in dem <see cref="ReadHeader"/> den Kopf sucht.</summary>
+        const int HeaderBytes = 4096;
+
+        /// <summary>
+        /// Liest nur den Anfang der Datei (<see cref="HeaderBytes"/>) und daraus Nummer, Programm, Zeit und Stand. Null, wenn der Kopf dort
+        /// nicht vollständig vor den Aktionen steht (etwa bei anderer Reihenfolge) – dann liest der Aufrufer die ganze Datei; das Format bleibt
+        /// also unverändert und frei lesbar.
+        /// </summary>
+        internal static PlanHeader? ReadHeader(string file)
+        {
+            byte[] buf = new byte[HeaderBytes];
+            int n = 0;
+            try
+            {
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+                int r;
+                while (n < buf.Length && (r = fs.Read(buf, n, buf.Length - n)) > 0) n += r;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+            try
+            {
+                var reader = new Utf8JsonReader(buf.AsSpan(0, n), isFinalBlock: n < buf.Length, state: default);
+                string? id = null, client = null, created = null, state = null;
+                if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return null;
+                while (reader.Read())
+                {
+                    if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1) return null;
+                    string key = reader.GetString()!;
+                    if (key == KActions) break;
+                    if (!reader.Read()) return null;
+                    if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) return null;
+                    if (reader.TokenType != JsonTokenType.String) continue;
+                    string v = reader.GetString()!;
+                    if (key == KId) id = v;
+                    else if (key == KClient) client = v;
+                    else if (key == KCreated) created = v;
+                    else if (key == KState) state = v;
+                }
+                if (id == null || client == null || created == null || state == null
+                    || !DateTime.TryParse(created, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime utc)
+                    || !Enum.TryParse(state, out PlanState st) || !Enum.IsDefined(st))
+                    return null;
+                return new PlanHeader(id, client, DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc), st);
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         void Write(Plan p)
@@ -290,4 +419,7 @@ namespace Aitri
             }
         }
     }
+
+    /// <summary>Zu viele offene Pläne (<see cref="PlanStore.MaxWaitingPerClient"/> je Programm bzw. <see cref="PlanStore.MaxWaitingTotal"/> insgesamt).</summary>
+    public sealed class PlanLimitException() : InvalidOperationException(L.T("Zu viele offene Pläne – erst in ai.TRI entscheiden."));
 }
