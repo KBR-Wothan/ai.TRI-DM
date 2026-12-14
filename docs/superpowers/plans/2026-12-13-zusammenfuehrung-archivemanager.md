@@ -172,8 +172,14 @@ hängen an ai.TRI. Bewusst **nicht** umgebaut:
   `check.audit` (Auswahl, **Rechtsklickmenü einer Zeile** – Vorgabe des Urhebers 2026-12-14: ein oder mehrere markierte Ordner/Dateien) und
   `check.auditFolder` (Ordner des Tabs, Rechtsklick auf freie Fläche), Bereichsleiste Resilienz, Prüffenster (Ziele mit Hinweisen,
   Grenzwerte, „Ablage unter“, abbrechbares Einlesen, Kategorie-Filter, In Dateien zeigen, CSV). Ziele/Grenzwerte in `resilienz.ini`.
-  Offen in U3: Bereinigen, Umbenennen/Kürzen samt Abkürzungsfenster und KI, Nachweis, Zurücknehmen über `UndoJournal`,
-  Befundlisten-Cache, Prüfliste, Bildschirmfotos hell/dunkel/en.
+- **Stand Teil 2 (Bereinigen, Umbenennen, Kürzen):** Kern `CheckActions` (Datenmüll, Reparatur, Kürzen je geprüftem Teil, Schritte
+  fürs Journal), Prüffenster mit „Bereinigen …“ (Quarantäne `Pruefen\Quarantaene\<Zeitpunkt>`), „Namen reparieren …“,
+  „Namen kürzen …“, „Pfade kürzen …“, Vorschlagsfenster (abwählen, „Neu“ bearbeiten), optional KI über `NameKi`/`KiService`.
+  Jede Aktion ist **ein** Schritt im `UndoJournal` (Rückgängig im Hauptfenster). **Abkürzungen (Entscheidung des Urhebers 2026-12-14):**
+  kein eigenes Abkürzungsfenster; die 35 Werks-Abkürzungen werden einmalig in die globale Benennung (Begriffe) übernommen, eigene
+  Einträge bleiben; Füllwörter ohne Kurzform bleiben fest im Kürzen. Platzhalter „Bereinigen, Umbenennen, Kürzen“ in der
+  Bereichsleiste entfällt.
+  Offen in U3: Nachweis (Prüfsummenliste), Befundlisten-Cache, Ideenspeicher für Abkürzungen.
 
 ### U4 – „Daten verteilen“: Ziele, Konten, Spiegeln, ein Auftragsmodell (L)
 Hier entsteht alles, was Spiegeln **und** später Sichern brauchen:
