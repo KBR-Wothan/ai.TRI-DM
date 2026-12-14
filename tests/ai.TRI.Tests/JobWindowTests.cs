@@ -29,7 +29,7 @@ namespace Aitri.Tests
     {
         // I3: sagt, dass der Belegeingang mit „Jedes Mal fragen“ nie sendet – auch nicht aus dem Fenster (nicht nur „nicht ohne Fenster“)
         const string AskEveryTimeText = "Mit ‚Jedes Mal fragen‘ sendet der Belegeingang nie an die KI – auch nicht aus dem Fenster. Belege lassen sich von Hand benennen. Zeitplan und automatisches Ablegen sind aus.";
-        const string AutoText = "Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.";
+        const string AutoText = "Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Ablageordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.";
 
         readonly TestEnv _env = new();
 
@@ -194,11 +194,12 @@ namespace Aitri.Tests
             Assert.Equal(L.T("Neuer Job – Belegeingang"), jw.Heading.Text);
             Assert.True(jw.NameBox.IsFocused);
             // Vorgaben
-            Assert.Equal("{Absender} - {Betreff} - {Datum:yyMMdd}", jw.TemplateBox.Text);
-            Assert.Equal(90m, jw.MaxNameBox.Value);
+            Pump.Until(() => jw.Ready);
+            Assert.Contains("{Absender} - {Betreff} - {Datum:yyMMdd}", jw.NamingSummary.Text);   // Benennung für alle Jobs: nur angezeigt
             Assert.Equal(255m, jw.MaxPathBox.Value);
-            Assert.Equal(5m, jw.PagesBox.Value);
-            Assert.Equal("deu+eng", jw.OcrLanguagesBox.Text);
+            Assert.Equal(["deu", "eng"], jw.OcrLanguageEntries);
+            Assert.Empty(jw.ExcludedEntries);
+            Assert.True(jw.ExcludedEmpty.IsVisible);
             Assert.Equal(300m, jw.OcrDpiBox.Value);
             Assert.Equal(true, jw.OcrRotateBox.IsChecked);
             Assert.Equal(true, jw.OcrSkipTextBox.IsChecked);
@@ -222,7 +223,7 @@ namespace Aitri.Tests
             jw.InputBox.Text = _env.Folder("Scan");
             Click(jw.SaveButton);
             Pump.Until(() => jw.Idle);
-            Assert.Equal(L.T("Bitte einen Archivordner angeben."), jw.StatusMessage);
+            Assert.Equal(L.T("Bitte einen Ablageordner angeben."), jw.StatusMessage);
             jw.ArchiveBox.Text = _env.Folder("Archiv");
             Click(jw.SaveButton);
             Pump.Until(() => jw.Idle);
@@ -241,7 +242,7 @@ namespace Aitri.Tests
             Assert.True(jw.SendersButton.IsEnabled);
             InboxJob saved = Load("Belege");
             Assert.Equal(_env.Folder("Scan"), saved.InputDir);
-            Assert.Equal(94, saved.Naming.MaxNameLength);   // gezeigt 90, gespeichert mit Endung
+            Assert.Equal(new NamingProfile().MaxNameLength, saved.Naming.MaxNameLength);   // die gemeinsame Benennung aller Jobs (Vorgabe)
             Close(w, jw);
             Pump.Until(() => result.IsCompleted);
             Assert.Equal(saved.Id, result.Result!.Id);
@@ -293,7 +294,7 @@ namespace Aitri.Tests
             Pump.Until(() => jw.Idle);
             Assert.True(jw.StatusIsError);
             Assert.Equal(L.F("Die Ordner des Jobs widersprechen sich: {0} ({1}) liegt in einem anderen Ordner des Jobs – {2} ({3}).",
-                L.T("der Archivordner"), Path.Combine(scan, "Archiv"), L.T("der Eingang"), scan), jw.StatusMessage);
+                L.T("der Ablageordner"), Path.Combine(scan, "Archiv"), L.T("der Eingang"), scan), jw.StatusMessage);
 
             string archive = _env.Folder("Archiv");
             jw.ArchiveBox.Text = archive;
@@ -307,7 +308,7 @@ namespace Aitri.Tests
             jw.TransferBox.Text = archive;                              // Transfer = Archiv
             Click(jw.SaveButton);
             Pump.Until(() => jw.Idle);
-            Assert.Equal(L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).", L.T("der Transferordner"), L.T("der Archivordner"), archive), jw.StatusMessage);
+            Assert.Equal(L.F("Die Ordner des Jobs widersprechen sich: {0} und {1} sind derselbe Ordner ({2}).", L.T("der Transferordner"), L.T("der Ablageordner"), archive), jw.StatusMessage);
 
             jw.TransferBox.Text = Path.Combine(scan, "Zwischen");        // eigener Unterordner im Eingang: keine Vorgabe
             Click(jw.SaveButton);
@@ -381,22 +382,19 @@ namespace Aitri.Tests
             jw.OriginalsBox.Text = originals;
             jw.KeepOriginalsBox.IsChecked = false;
             jw.KeepDaysBox.Value = 14;
-            jw.ExcludedBox.Text = "_Bilder\nAlt" + Path.DirectorySeparatorChar + "2010";
-            jw.OcrLanguagesBox.Text = "deu";
+            jw.AddExcluded("_Bilder", subfolders: true);
+            jw.AddExcluded("Alt" + Path.DirectorySeparatorChar + "2010", subfolders: true);
+            jw.AddExcluded("Privat", subfolders: false);
+            jw.SetOcrLanguages("deu");
             jw.OcrDpiBox.Value = 400;
             jw.OcrRotateBox.IsChecked = false;
             jw.OcrSkipTextBox.IsChecked = false;
-            jw.TemplateBox.Text = "{Datum:yyyy-MM-dd} {Absender} {Betreff}";
-            jw.HintsBox.Text = "MM = Max Mustermann";
-            jw.MaxNameBox.Value = 80;
             jw.MaxPathBox.Value = 200;
             jw.ProviderBox.SelectedIndex = jw.ProviderIndexOf("lokal");
             jw.ModelBox.Text = "llama3.1";
-            jw.PagesBox.Value = 3;
             jw.MaxMbBox.Value = 50;
             jw.MaxPdfPagesBox.Value = 120;
             jw.MaxExamplesBox.Value = 12;
-            jw.SendersOfBox.SelectedIndex = jw.SendersOfIndexOf("Anderer");
             Pump.Until(() => true);
             // Seitenbilder, Zeitplan, Beim Öffnen prüfen, Automatik: ohne Zeitplan noch keine Erlaubnis nötig, dann je einmal bestätigen
             jw.ImagesBox.IsChecked = true;
@@ -416,17 +414,13 @@ namespace Aitri.Tests
             Assert.False(s.KeepOriginals);
             Assert.Equal(14, s.KeepDays);
             Assert.Equal(["_Bilder", "Alt" + Path.DirectorySeparatorChar + "2010"], s.Excluded);
+            Assert.Equal(["Privat"], s.ExcludedFolderOnly);
             Assert.Equal(("deu", 400, false, false), (s.OcrLanguages, s.OcrDpi, s.OcrRotate, s.OcrSkipText));
-            Assert.Equal("{Datum:yyyy-MM-dd} {Absender} {Betreff}", s.Naming.Template);
-            Assert.Equal("MM = Max Mustermann", s.Naming.Hints);
-            Assert.Equal(84, s.Naming.MaxNameLength);
-            Assert.Equal(3, s.Naming.MaxPages);
             Assert.Equal(200, s.MaxPathLength);
             Assert.Equal(("lokal", "llama3.1", false), (s.Route!.ProviderId, s.Route.Model, s.Route.AskEveryTime));
             Assert.True(s.SendPageImages);
             Assert.Equal(FilingMode.AutoSafe, s.Filing);
             Assert.Equal((50, 120, 12), (s.MaxMb, s.MaxPdfPages, s.MaxExamples));
-            Assert.Equal("Anderer", s.SendersOf);
             Assert.Equal(new Schedule(ScheduleKind.DailyAt, 60, new TimeOnly(7, 45)), s.Schedule);
             Assert.True(s.RunOnAppStart);
             Assert.NotNull(s.Preauth);
@@ -438,28 +432,83 @@ namespace Aitri.Tests
             // neu geöffnet zeigt das Fenster genau das; noch einmal alles zurück (auch die eigene Route auf „wie in den KI-Einstellungen“)
             var (again, _) = Edit(w, s);
             Assert.Equal("Belege privat", again.NameBox.Text);
-            Assert.Equal(80m, again.MaxNameBox.Value);
             Assert.Equal(2, again.ScheduleBox.SelectedIndex);
             Assert.Equal("07:45", again.AtBox.Text);
             Assert.Equal("llama3.1", again.ModelBox.Text);
-            Assert.Equal(again.SendersOfIndexOf("Anderer"), again.SendersOfBox.SelectedIndex);
-            Assert.Equal("_Bilder\nAlt" + Path.DirectorySeparatorChar + "2010", again.ExcludedBox.Text);
+            Assert.Equal([("_Bilder", true), ("Alt" + Path.DirectorySeparatorChar + "2010", true), ("Privat", false)], again.ExcludedEntries);
+            Assert.Equal(["deu"], again.OcrLanguageEntries);
             again.ScheduleBox.SelectedIndex = 1;   // alle N Minuten: Zeitplan bleibt an, gedeckt
             again.MinutesBox.Value = 45;
             again.TransferBox.Text = "";            // zurück zur Vorgabe
             again.ProviderBox.SelectedIndex = 0;    // wie in den KI-Einstellungen: anderes Ziel → neu bestätigen
             Preauth(w, confirm: true);
-            again.SendersOfBox.SelectedIndex = 0;   // eigene Liste
             again.KeepOriginalsBox.IsChecked = true;
             SaveConfirmed(w, again);
             InboxJob t = Load("Belege privat");
             Assert.Equal(new Schedule(ScheduleKind.EveryMinutes, 45, new TimeOnly(7, 45)), t.Schedule);
             Assert.Equal("", t.TransferDir);
             Assert.Null(t.Route);
-            Assert.Null(t.SendersOf);
             Assert.True(t.KeepOriginals);
             Assert.Equal("claude", t.Preauth!.ProviderId);
             Assert.True(t.PreauthCovers(ki));
+            w.Close();
+        }
+
+        /// <summary>
+        /// Ausgeschlossene Ablageordner und Sprachen als Listen: „+“ wählt einen Ordner der Ablage (relativ gespeichert; außerhalb oder ohne
+        /// Ablageordner eine Meldung, doppelt nur einmal), „Unterordner einschließen“ trennt Teilbaum und Einzelordner, „−“ entfernt;
+        /// Sprachen mit „+“ verbunden. Jede Beschriftung hat eine Mouse-over-Hilfe.
+        /// </summary>
+        [AvaloniaFact]
+        public void Lists_ExcludedFoldersAndLanguages()
+        {
+            var (w, _) = Open(new FakePlatform());
+            var (jw, _) = Edit(w, null);
+            string archive = _env.Folder("Ablage"), inside = _env.Folder(Path.Combine("Ablage", "Bilder")), outside = _env.Folder("Woanders");
+            string? next = inside;
+            jw.PickFolder = _ => Task.FromResult<string?>(next);
+
+            Click(jw.ExcludedAdd);   // ohne Ablageordner
+            Pump.Until(() => jw.Idle);
+            Assert.Equal(L.T("Bitte zuerst den Ablageordner angeben – ausgeschlossen werden Ordner darin."), jw.StatusMessage);
+            Assert.Empty(jw.ExcludedEntries);
+
+            jw.ArchiveBox.Text = archive;
+            Click(jw.ExcludedAdd);
+            Pump.Until(() => jw.ExcludedEntries.Count == 1);
+            Assert.Equal(("Bilder", true), jw.ExcludedEntries[0]);
+            Assert.False(jw.ExcludedEmpty.IsVisible);
+            Click(jw.ExcludedAdd);   // schon da
+            Pump.Until(() => jw.StatusMessage == L.F("„{0}“ ist schon ausgeschlossen.", "Bilder"));
+            Assert.Single(jw.ExcludedEntries);
+            next = outside;
+            Click(jw.ExcludedAdd);
+            Pump.Until(() => jw.StatusIsError);
+            Assert.Equal(L.F("„{0}“ liegt nicht im Ablageordner „{1}“ – ausschließen lassen sich nur Ordner darin.", outside, archive), jw.StatusMessage);
+            Assert.Single(jw.ExcludedEntries);
+
+            jw.SetExcludedSubfolders(0, false);
+            Pump.Until(() => true);
+            Assert.Equal((string[])[], jw.Draft.Excluded);
+            Assert.Equal(["Bilder"], jw.Draft.ExcludedFolderOnly);
+            jw.RemoveExcludedAt(0);
+            Pump.Until(() => true);
+            Assert.Empty(jw.Draft.ExcludedFolderOnly);
+            Assert.True(jw.ExcludedEmpty.IsVisible);
+
+            Click(jw.OcrLanguageAdd);
+            Pump.Until(() => jw.OcrLanguageEntries.Count == 3);
+            jw.SetOcrLanguages("deu", "fra", " ");
+            Pump.Until(() => true);
+            Assert.Equal("deu+fra", jw.Draft.OcrLanguages);
+            jw.RemoveOcrLanguageAt(0);
+            Pump.Until(() => true);
+            Assert.Equal("fra", jw.Draft.OcrLanguages);
+
+            // Mouse-over-Hilfe auch auf den Beschriftungen
+            foreach (Control c in new Control[] { jw.InputLabel, jw.TransferLabel, jw.ArchiveLabel, jw.ErrorLabel, jw.ExcludedLabel, jw.OcrLanguagesLabel,
+                jw.KeepOriginalsBox, jw.OriginalsBox, jw.ExcludedAdd, jw.OcrLanguageAdd, jw.SaveButton, jw.CloseButton })
+                Assert.NotNull(ToolTip.GetTip(c));
             w.Close();
         }
 
@@ -815,8 +864,7 @@ namespace Aitri.Tests
             Assert.DoesNotContain("lokal", jw.PrivacyText.Text);
 
             jw.ImagesBox.IsChecked = true;
-            jw.PagesBox.Value = 3;
-            Pump.Until(() => jw.PrivacyText.Text == InboxPrivacy.Describe(remote, 3, true));
+            Pump.Until(() => jw.PrivacyText.Text == InboxPrivacy.Describe(remote, 5, true));
             jw.ProviderBox.SelectedIndex = 1;   // aus
             Pump.Until(() => jw.PrivacyText.Text == L.T("Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand."));
             Assert.True(jw.PrivacyText.IsVisible);
@@ -1094,7 +1142,7 @@ namespace Aitri.Tests
             jw.ArchiveBox.Text = neu;
             Click(jw.SaveButton);
             ConfirmDialog summary = WaitForConfirm(w, Summary);
-            Assert.Contains(L.T("Archivordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht."), summary.Message);
+            Assert.Contains(L.T("Ablageordner geändert: Der Beispielbestand wird neu eingelesen; Gelerntes mit Zielen außerhalb der neuen Wurzel wird nicht mehr verwendet, aber nicht gelöscht."), summary.Message);
             Answer(summary, yes: true);
             Pump.Until(() => jw.Idle && ArchiveIndex.Load(dir) is { } i && i.Files.Any(f => f.Name == "Neu GmbH - Rechnung - 250505"));
             ArchiveIndex index = ArchiveIndex.Load(dir)!;
@@ -1141,14 +1189,89 @@ namespace Aitri.Tests
             sd.ShortBox.Text = "Notar B.";
             Click(sd.ApplyButton);
             Pump.Until(() => !dw.IsVisible);
-            Pump.Until(() => jw.Idle && File.Exists(Path.Combine(JobDir("Belege"), JobSenders.FileName)));
-            SenderList list = new JobSenders(JobDir("Belege")).Load();
+            // die Absenderliste gilt für alle Jobs (Einstellungsort), nicht mehr je Job
+            Pump.Until(() => jw.Idle && JobSenders.For(new InboxJob(), JobDir("Belege")).Load().Entries.Count == 3);
+            SenderList list = JobSenders.For(new InboxJob(), JobDir("Belege")).Load();
             Assert.Equal([("Notar Beispiel", "Notar B."), ("Notar Beispiell", "Notar B."), ("Stadtwerke Musterstadt", "Stadtwerke Musterstadt")],
                 list.Entries.OrderBy(e => e.Long, StringComparer.Ordinal).ToArray());
             // im Archiv wird nichts umbenannt
             Assert.True(File.Exists(Path.Combine(archive, "Notar Beispiell - Kosten - 240401.pdf")));
             Assert.EndsWith(L.F("{0} Absender in die Liste übernommen.", 3), jw.StatusMessage);
             w.Close();
+        }
+
+        /// <summary>
+        /// Erstbefüllung: Haken lassen sich per Klick ab- und wieder anwählen, „Alle aus“/„Alle an“ schalten alle; die Zählzeile sagt, dass
+        /// „Übernehmen“ alle angehakten übernimmt; das Ergebnis enthält nur die angehakten Gruppen.
+        /// </summary>
+        [AvaloniaFact]
+        public void SenderSeed_Checkboxes_ClickAndAll()
+        {
+            var groups = new List<SenderGroup>
+            {
+                new([("Stadtwerke", 3), ("Stadtwerk", 1)], "Stadtwerke"),
+                new([("Notar", 2)], "Notar"),
+            };
+            var sd = new SenderSeedDialog(groups);
+            Assert.All(sd.Rows, r => Assert.StartsWith("☑", r));
+            sd.ClickCheck(1);
+            Assert.StartsWith("☐", sd.Rows[1]);
+            Assert.Equal(L.F("Angehakt: {0} von {1} Gruppen – „Übernehmen“ übernimmt alle angehakten.", 1, 2), sd.CountBlock.Text);
+            Click(sd.AllOffButton);
+            Assert.All(sd.Rows, r => Assert.StartsWith("☐", r));
+            Click(sd.AllOnButton);
+            Assert.All(sd.Rows, r => Assert.StartsWith("☑", r));
+            sd.ClickCheck(0);
+            Assert.StartsWith("☐", sd.Rows[0]);
+            sd.ClickCheck(0);
+            Assert.StartsWith("☑", sd.Rows[0]);
+            Assert.NotNull(ToolTip.GetTip(sd.ApplyButton));
+        }
+
+        /// <summary>Benennung für alle Jobs: Abkürzungen mit + und −, leere Zeilen fallen weg, doppelter Begriff und kaputte Vorlage werden gemeldet.</summary>
+        [AvaloniaFact]
+        public void NamingSettings_TermsAndChecks()
+        {
+            var profile = new NamingProfile { Hints = "MM = Max Mustermann", MaxNameLength = 94 };
+            var d = new NamingSettingsDialog(profile, [("Oberlandesgericht", "OLG")]);
+            Assert.Equal([("Oberlandesgericht", "OLG")], d.TermEntries);
+            Assert.Equal(90m, d.MaxNameBox.Value);
+            d.AddTerm("Amtsgericht", "AG");
+            d.AddTerm("", "");                                     // leer: fällt weg
+            d.AddTerm("oberlandesgericht", "OLG2");
+            d.ClickOk();
+            Assert.False(d.IsClosed);
+            Assert.Equal(L.F("Der Begriff „{0}“ steht doppelt in der Liste.", "oberlandesgericht"), d.HintText);
+            d.RemoveTermAt(3);
+            d.SetTemplate("{Absender");
+            d.ClickOk();
+            Assert.False(d.IsClosed);
+            Assert.StartsWith(L.F("Die Vorlage ist fehlerhaft: {0}", ""), d.HintText);
+            d.SetTemplate("{Absender} {Betreff}");
+            d.ClickOk();
+            var r = Assert.IsType<NamingSettingsDialog.Edited>(d.Result.Result);
+            Assert.Equal([("Oberlandesgericht", "OLG"), ("Amtsgericht", "AG")], r.Terms);
+            Assert.Equal(("{Absender} {Betreff}", "MM = Max Mustermann", 94), (r.Profile.Template, r.Profile.Hints, r.Profile.MaxNameLength));
+        }
+
+        /// <summary>Absenderliste: mehrere markierte Einträge (Strg/Umschalt+Klick) löscht „Löschen“ gemeinsam; einer: mit Namen gemeldet.</summary>
+        [AvaloniaFact]
+        public void SenderList_DeleteSeveralMarked()
+        {
+            var list = new SenderList();
+            list.Add("Alpha GmbH", "Alpha");
+            list.Add("Beta AG", "Beta");
+            list.Add("Gamma KG", "Gamma");
+            list.Add("Delta eG", "Delta");
+            var dialog = new SenderListDialog(list);
+            dialog.Mark(0, 2, 3);
+            Click(dialog.RemoveButton);
+            Assert.Equal(["Beta AG → Beta"], dialog.Lines);
+            Assert.Equal(L.F("{0} Einträge gelöscht.", 3), dialog.HintText);
+            dialog.Mark(0);
+            Click(dialog.RemoveButton);
+            Assert.Empty(dialog.Lines);
+            Assert.Equal(L.F("Gelöscht: {0}", "Beta AG"), dialog.HintText);
         }
 
         /// <summary>Absenderliste: „Zusammenführen“ gibt allen Einträgen der Kurzform der gewählten Zeile die Kurzform aus dem Feld; „Aus dem Archiv …“ ergänzt.</summary>
@@ -1160,7 +1283,7 @@ namespace Aitri.Tests
             File.WriteAllText(Path.Combine(job.ArchiveRoot, "Stadtwerke Musterstadt - Abrechnung - 240505.pdf"), "");
             string dir = JobDir("Belege");
             ArchiveIndex.BuildAsync(platform.Fs, job.ArchiveRoot, [], job.Naming.Template, null, null, TestContext.Current.CancellationToken).Result.Save(dir);
-            var senders = new JobSenders(dir);
+            var senders = JobSenders.For(new InboxJob(), dir);
             senders.Add("Notar Beispiel AG", "Notar Beispiel");
             senders.Add("Notar Beispiell", "Notar Beispiell");
             senders.Add("Notariat Beispiell", "Notar Beispiell");
@@ -1186,8 +1309,8 @@ namespace Aitri.Tests
 
             Click(list.OkButton);
             Pump.Until(() => !dw.IsVisible);
-            Pump.Until(() => jw.Idle && new JobSenders(dir).Load().Entries.Count == 4);
-            Assert.All(new JobSenders(dir).Load().Entries.Where(e => e.Long.StartsWith("Notar", StringComparison.Ordinal)), e => Assert.Equal("Notar Beispiel", e.Short));
+            Pump.Until(() => jw.Idle && JobSenders.For(new InboxJob(), dir).Load().Entries.Count == 4);
+            Assert.All(JobSenders.For(new InboxJob(), dir).Load().Entries.Where(e => e.Long.StartsWith("Notar", StringComparison.Ordinal)), e => Assert.Equal("Notar Beispiel", e.Short));
             w.Close();
         }
 
@@ -1401,7 +1524,7 @@ namespace Aitri.Tests
             Pump.Until(() => sd.Rows[1].StartsWith("☐", StringComparison.Ordinal));
             Press(sw, Key.Enter, PhysicalKey.Enter);
             Pump.Until(() => !sw.IsVisible);
-            Pump.Until(() => jw.Idle && new JobSenders(JobDir("Belege")).Load().Entries.Count == 1);
+            Pump.Until(() => jw.Idle && JobSenders.For(new InboxJob(), JobDir("Belege")).Load().Entries.Count == 1);
 
             // Alt+B: Absenderliste; Umschalt+Tab in die Liste, Pos1 wählt die erste Zeile (in die Felder), Tab Tab zur Kurzform, Strg+A und
             // neu tippen, Alt+F (Zusammenführen), Esc verwirft
@@ -1432,9 +1555,9 @@ namespace Aitri.Tests
             Press(gw, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !gw.IsVisible);
 
-            // Alt+H: Hinweise tippen – ungespeichert geändert, Esc: Rückfrage (Standard: zurück ins Fenster); dann verwerfen
-            Alt(w, Key.H, PhysicalKey.H, "h");
-            Pump.Until(() => jw.HintsBox.IsFocused);
+            // Alt+N: Name tippen – ungespeichert geändert, Esc: Rückfrage (Standard: zurück ins Fenster); dann verwerfen
+            Alt(w, Key.N, PhysicalKey.N, "n");
+            Pump.Until(() => jw.NameBox.IsFocused);
             w.KeyTextInput("geändert");
             Pump.Until(() => jw.Dirty);
             Press(w, Key.Escape, PhysicalKey.Escape);
@@ -1463,6 +1586,7 @@ namespace Aitri.Tests
                 foreach (Control dialog in new Control[]
                 {
                     new JobWindow(), new PreauthDialog(), new SenderSeedDialog(), new LearnedWindow(), new SenderListDialog(new SenderList(), () => Task.FromResult<IReadOnlyList<SenderGroup>?>(null)),
+                    new NamingSettingsDialog(new NamingProfile(), [], () => Task.CompletedTask),
                 })
                 {
                     var keys = dialog.GetLogicalDescendants().OfType<ContentControl>().Select(c => c.Content).OfType<string>()

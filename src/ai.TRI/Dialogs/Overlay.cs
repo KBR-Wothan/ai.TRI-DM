@@ -31,6 +31,12 @@ namespace Aitri.Dialogs
         internal static TimeSpan GuardFor(TimeSpan? doubleClick)
             => doubleClick is { } d && d > MinPromptInputGuard ? d : MinPromptInputGuard;
 
+        /// <summary>
+        /// Dunkelt das Fenster dahinter ab (Dialoge). Leichte Auswahlen am Ort – Befehlspalette, Schnellsprung, Laufwerksmenü,
+        /// Musterabfrage, Umbenennen in der Zeile, Hinweis „beschäftigt“ – lassen es hell.
+        /// </summary>
+        public virtual bool DimsBackground => true;
+
         /// <summary>Die Sperre dieser Überlagerung (für Tests).</summary>
         internal TimeSpan Guard => InputGuard;
 

@@ -14,7 +14,8 @@ namespace Aitri
     /// <summary>
     /// Die feste Aufteilung der F-Tasten-Leiste (A5): alle wichtigen Belegungen auf einmal, in fester Reihenfolge. Der Tastentext kommt
     /// immer aus der geltenden <see cref="KeyMap"/> (erste Taste je Befehl, die auch wirklich auf ihm liegt); ein Befehl ohne Taste hat
-    /// keinen Platz. Doppelte Belegungen (Umschalt+F6 = Umbenennen) und Alt+F4 erscheinen nicht.
+    /// keinen Platz. Doppelte Belegungen (Umschalt+F6 = Umbenennen) und Alt+F4 erscheinen nicht. Die Explorer-Vorlage hat eine eigene
+    /// Aufteilung (Zwischenablage, Umbenennen, Papierkorb, Suchen …).
     /// </summary>
     public static class FKeyBarLayout
     {
@@ -33,6 +34,23 @@ namespace Aitri
                 slots.Add(new FKeySlot(label, bound.Select(b => b.Id).ToArray(), Text(chords, mac), chords[0].Mods));
             }
 
+            if (keys.Template == KeyMapTemplates.Explorer)
+            {
+                // Explorer-Vorlage: die Leiste zeigt die Explorer-Kürzel, die Zwischenablage zuerst
+                Slot(L.T("Ausschneiden"), "clip.cut");
+                Slot(L.T("Kopieren"), "clip.copy");
+                Slot(L.T("Einfügen"), "clip.paste");
+                Slot(L.T("Umbenennen"), "file.rename");
+                Slot(L.T("Papierkorb"), "file.delete");
+                Slot(L.T("Neuer Ordner"), "file.mkdir");
+                Slot(L.T("Suchen"), "search.box");
+                Slot(L.T("Neu laden"), "nav.refresh");
+                Slot(L.T("Eigenschaften"), "file.properties");
+                Slot(L.T("Kopieren nach"), "file.copy");
+                Slot(L.T("Verschieben nach"), "file.move");
+                Slot(L.T("Alle Befehle"), "app.palette");
+                return slots;
+            }
             Slot(L.T("Umbenennen"), "file.rename");
             Slot(L.T("Ansehen"), "view.file");
             Slot(L.T("Bearbeiten"), "edit.file");

@@ -13,6 +13,9 @@ namespace Aitri.Dialogs
     /// </summary>
     public sealed class BusyHint : Overlay
     {
+        /// <summary>Leichte Auswahl am Ort: das Fenster bleibt hell.</summary>
+        public override bool DimsBackground => false;
+
         readonly Button _cancel;
 
         public BusyHint(string text)

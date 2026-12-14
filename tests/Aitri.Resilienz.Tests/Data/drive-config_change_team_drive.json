@@ -1,0 +1,32 @@
+{
+	"State": "teamdrive_ok",
+	"Option": {
+		"Name": "config_change_team_drive",
+		"FieldName": "",
+		"Help": "Configure this as a Shared Drive (Team Drive)?\n",
+		"Default": false,
+		"Value": null,
+		"Examples": [
+			{
+				"Value": "true",
+				"Help": "Yes"
+			},
+			{
+				"Value": "false",
+				"Help": "No"
+			}
+		],
+		"Hide": 0,
+		"Required": false,
+		"IsPassword": false,
+		"NoPrefix": false,
+		"Advanced": false,
+		"Exclusive": true,
+		"Sensitive": false,
+		"DefaultStr": "false",
+		"ValueStr": "false",
+		"Type": "bool"
+	},
+	"Error": "",
+	"Result": ""
+}

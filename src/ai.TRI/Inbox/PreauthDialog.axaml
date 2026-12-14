@@ -14,7 +14,7 @@
       <TextBlock x:Name="ScheduledBlock" TextWrapping="Wrap"
                  Text="{l:Tr 'Ohne Fenster: Der Job läuft nach Zeitplan bzw. beim Öffnen von ai.TRI und sendet dann ohne Rückfrage.'}" />
       <TextBlock x:Name="AutoBlock" TextWrapping="Wrap"
-                 Text="{l:Tr 'Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Archivordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.'}" />
+                 Text="{l:Tr 'Was ohne Rückfrage geändert wird: Sicher erkannte Belege werden umbenannt und in vorhandene Ablageordner verschoben – rückgängig machbar und im Protokoll. Neue Ordner werden nie automatisch angelegt.'}" />
       <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                  Text="{l:Tr 'Die Erlaubnis gilt nur für diesen Job, diesen Anbieter und dieses Modell; sie lässt sich im Job-Fenster jederzeit entziehen.'}" />
       <CheckBox x:Name="AllowBox" Content="{l:Tr 'Ich _erlaube das für diesen Job'}" />

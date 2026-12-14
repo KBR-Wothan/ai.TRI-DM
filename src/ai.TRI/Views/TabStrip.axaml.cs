@@ -18,7 +18,8 @@ namespace Aitri.Views
     /// </summary>
     public partial class TabStrip : UserControl
     {
-        const string TabClass = "tab", ActiveClass = "active", PanelActiveClass = "panelActive";
+        const string TabClass = "tab", ActiveClass = "active", PanelActiveClass = "panelActive", FavoriteClass = @"favorite";
+        const string Heart = "\u2665";
 
         readonly List<Border> _items = new();
         string _signature = "";
@@ -47,6 +48,9 @@ namespace Aitri.Views
 
         public event Action? NewTabRequested;
 
+        /// <summary>Doppelklick auf einen Tab (Index): Favoritenreiter an/aus.</summary>
+        public event Action<int>? TabFavoriteRequested;
+
         /// <summary>Rechtsklick (bzw. Strg+Klick in der Mac-Vorlage) auf einen Tab losgelassen (Index): das Panel zeigt sein Menü.</summary>
         public event Action<int>? TabMenuRequested;
 
@@ -56,7 +60,11 @@ namespace Aitri.Views
         /// <summary>Die Tab-Felder (für Tests).</summary>
         internal IReadOnlyList<Border> Items => _items;
 
-        internal string TitleOf(int i) => (_items[i].Child as StackPanel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text ?? "";
+        internal string TitleOf(int i)
+            => (_items[i].Child as StackPanel)?.Children.OfType<TextBlock>().FirstOrDefault(t => !t.Classes.Contains(FavoriteClass))?.Text ?? "";
+
+        /// <summary>Zeigt der Tab das Herz des Favoritenreiters (für Tests)?</summary>
+        internal bool HasHeart(int i) => (_items[i].Child as StackPanel)?.Children.OfType<TextBlock>().Any(t => t.Classes.Contains(FavoriteClass)) == true;
 
         /// <summary>Quelle der geltenden Tasten (für den Hinweis des ×); ohne Quelle zeigt er nur den Namen.</summary>
         public Func<string, string?>? KeyOf { get; set; }
@@ -67,7 +75,7 @@ namespace Aitri.Views
             var sig = new StringBuilder();
             sig.Append(side.ActiveIndex).Append('|');
             // ein Listen-Tab zeigt seinen Titel („Suche: …“), der sich ändern kann, ohne dass sich der Pfad ändert
-            foreach (PanelTab t in side.Tabs) sig.Append(t.Path).Append('|').Append(t.List?.Title).Append('\n');
+            foreach (PanelTab t in side.Tabs) sig.Append(t.Path).Append('|').Append(t.List?.Title).Append('|').Append(t.IsFavorite).Append('\n');
             string s = sig.ToString();
             if (s != _signature)
             {
@@ -88,6 +96,13 @@ namespace Aitri.Views
                 PanelTab tab = side.Tabs[i];
                 string path = tab.Path;
                 var content = new StackPanel { Orientation = Orientation.Horizontal };
+                if (tab.IsFavorite)
+                {
+                    // kleines Herz oben links: Favoritenreiter (öffnet bei jedem Start)
+                    var heart = new TextBlock { Text = Heart, VerticalAlignment = VerticalAlignment.Top };
+                    heart.Classes.Add(FavoriteClass);
+                    content.Children.Add(heart);
+                }
                 content.Children.Add(new TextBlock { Text = tab.List?.Title ?? Title(path), VerticalAlignment = VerticalAlignment.Center });
                 var item = new Border { Child = content, Tag = i };
                 // × nur, wenn es etwas zu schließen gibt: der letzte Tab bleibt immer
@@ -96,7 +111,9 @@ namespace Aitri.Views
                 item.Classes.Set(ActiveClass, i == side.ActiveIndex);
                 item.Classes.Set(PanelActiveClass, _panelActive);
                 // Hinweis: der Ordner bzw. der Ausgangsordner der Liste (ohne einen – mehrere Orte – ihr Titel)
-                ToolTip.SetTip(item, tab.List is { } list ? list.BaseDir ?? list.Title : path);
+                string tip = tab.List is { } list ? list.BaseDir ?? list.Title : path;
+                if (tab.IsFavorite) tip += Environment.NewLine + L.T("Favoritenreiter: öffnet bei jedem Start. Doppelklick hebt das auf.");
+                ToolTip.SetTip(item, tip);
                 item.PointerPressed += OnTabPressed;
                 item.PointerReleased += OnTabReleased;
                 ItemsHost.Children.Insert(i, item);
@@ -170,7 +187,11 @@ namespace Aitri.Views
                 _menuTab = index;
                 _menuButton = p.IsRightButtonPressed ? MouseButton.Right : MouseButton.Left;
             }
-            else if (p.IsLeftButtonPressed) TabClicked?.Invoke(index);
+            else if (p.IsLeftButtonPressed)
+            {
+                TabClicked?.Invoke(index);
+                if (e.ClickCount == 2) TabFavoriteRequested?.Invoke(index);
+            }
             else if (p.IsMiddleButtonPressed) TabCloseRequested?.Invoke(index);
             else return;
             e.Handled = true;

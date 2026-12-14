@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -259,6 +260,22 @@ namespace Aitri.Core.Tests
             return Task.FromResult(EditJobAnswer(job));
         }
 
+        /// <summary>Jobs, deren Absenderliste geöffnet wurde.</summary>
+        public List<InboxJob> EditedSenders { get; } = new();
+
+        public Task EditNamingAsync()
+        {
+            Calls.Add(nameof(EditNamingAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task EditSendersAsync(InboxJob job)
+        {
+            Calls.Add(nameof(EditSendersAsync));
+            EditedSenders.Add(job);
+            return Task.CompletedTask;
+        }
+
         /// <summary>Geöffnete Belegeingang-Fenster (der gewünschte Job).</summary>
         public List<string?> OpenedInboxes { get; } = new();
 
@@ -284,6 +301,12 @@ namespace Aitri.Core.Tests
         public Task OpenPaymentsAsync()
         {
             Calls.Add(nameof(OpenPaymentsAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task OpenCheckAsync(IReadOnlyList<string> paths)
+        {
+            Calls.Add(nameof(OpenCheckAsync) + ":" + string.Join("|", paths));
             return Task.CompletedTask;
         }
 
@@ -348,6 +371,20 @@ namespace Aitri.Core.Tests
             if (CopyFails) throw new System.InvalidOperationException("Zwischenablage nicht erreichbar");
             Copied.Add(text);
             return Done(nameof(CopyTextAsync));
+        }
+        /// <summary>Datei-Zwischenablage (Strg+X/C/V); null: leer.</summary>
+        public FileClipboard? FileClip { get; set; }
+        public Task SetFileClipboardAsync(IReadOnlyList<string> paths, bool cut)
+        {
+            if (CopyFails) throw new System.InvalidOperationException("Zwischenablage nicht erreichbar");
+            FileClip = new FileClipboard(paths.ToList(), cut);
+            return Done(nameof(SetFileClipboardAsync));
+        }
+        public Task<FileClipboard?> GetFileClipboardAsync() => Task.FromResult(FileClip);
+        public Task ClearClipboardAsync()
+        {
+            FileClip = null;
+            return Done(nameof(ClearClipboardAsync));
         }
         /// <summary>Gestartete KI-Werkzeuge von Stand 4.1, in Reihenfolge.</summary>
         public List<KiTool> KiTools { get; } = new();

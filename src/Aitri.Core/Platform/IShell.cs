@@ -124,6 +124,18 @@ namespace Aitri
                 ? Task.FromResult(SystemMenuResult.Unavailable)
                 : ShowSystemContextMenuAsync(paths, ownerWindow, screenX, screenY, ct);
 
+        /// <summary>
+        /// Gibt es den Dialog „Öffnen mit“ des Systems (<see cref="ShowOpenWith"/>)? Nur unter Windows. Das Eigenschaftenfenster meldet
+        /// <see cref="CanShowProperties"/>.
+        /// </summary>
+        bool HasSystemDialogs => false;
+
+        /// <summary>
+        /// Zeigt den Dialog „Öffnen mit“ des Systems für eine Datei: das gewählte Programm öffnet sie. Kehrt zurück, wenn der Dialog zu ist.
+        /// Ohne <see cref="HasSystemDialogs"/>: <see cref="NotSupportedException"/>.
+        /// </summary>
+        void ShowOpenWith(string path) => throw new NotSupportedException();
+
         /// <summary>PNG-Bytes des Symbols; null = kein Symbol.</summary>
         byte[]? IconPng(string path, bool isDir, int size);
 

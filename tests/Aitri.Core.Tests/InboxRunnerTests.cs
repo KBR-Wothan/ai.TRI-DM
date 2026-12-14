@@ -70,6 +70,15 @@ namespace Aitri.Core.Tests
             public readonly KiGate Gate;
             public readonly KiService Service;
             public readonly JobStore Store;
+
+            /// <summary>Hinweise der Benennung für alle Jobs speichern (naming.json), wie es das Fenster tut.</summary>
+            public void SaveHints(string hints)
+            {
+                var naming = new NamingStore(new SettingsStore(new SettingsPlace(SettingsDir, false, true, null)));
+                var (profile, senders) = naming.Load();
+                profile.Hints = hints;
+                naming.Save(profile, senders);
+            }
             public readonly UndoJournal Undo;
             public readonly InboxJob Job;
             public readonly string SettingsDir;
@@ -97,8 +106,8 @@ namespace Aitri.Core.Tests
                 T.File("Archiv/Versicherung/Musterversicherung - Beitrag - 251201.pdf", "alt");
                 Job = new InboxJob { Name = "Belege Test", InputDir = T.Dir("Eingang"), ArchiveRoot = T.P("Archiv") };
                 Store.Save(Job, null);
-                new JobSenders(JobDir).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt");
-                new JobSenders(JobDir).Add("Musterversicherung a.G.", "Musterversicherung");
+                JobSenders.For(new InboxJob(), JobDir).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt");
+                JobSenders.For(new InboxJob(), JobDir).Add("Musterversicherung a.G.", "Musterversicherung");
                 Authorize();
             }
 
@@ -923,9 +932,7 @@ namespace Aitri.Core.Tests
                 _e.Job.Naming.Template = "{Datum:yyMMdd} {Betreff}";
                 _e.Job.Naming.Hints = "Neuer Hinweis vom Fenster";
                 _e.Job.Filing = FilingMode.AutoSafe;
-                var w = (InboxJob)_e.Store.Get(_e.Job.Name)!;
-                w.Naming.Hints = "Neuer Hinweis vom Fenster";
-                _e.Store.Save(w, w.Name);
+                _e.SaveHints("Neuer Hinweis vom Fenster");   // die Benennung gilt für alle Jobs (naming.json)
                 return new KiResult(Json(Answer()), new KiUsage(100, 20, 0), model, null);
             }).Reply(Answer());
 
@@ -995,9 +1002,9 @@ namespace Aitri.Core.Tests
             _e.Save();
             var stale = (InboxJob)_e.Store.Get(_e.Job.Name)!;
             var window = (InboxJob)_e.Store.Get(_e.Job.Name)!;
-            window.Naming.Hints = "vom Fenster";
             window.Excluded.Add("_Bilder");
             _e.Store.Save(window, window.Name);
+            _e.SaveHints("vom Fenster");                  // die Benennung gilt für alle Jobs (naming.json)
 
             RunResult r = await _e.Run(stale);
 

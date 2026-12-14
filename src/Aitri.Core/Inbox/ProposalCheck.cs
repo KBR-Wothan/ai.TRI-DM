@@ -66,13 +66,13 @@ namespace Aitri
             CheckData(run, p, f.Data?.Copy(), f.DataProblem);
 
             // Absender: die KI schreibt mitunter die Langform oder meldet einen „neuen“, der schon in der Liste steht
-            string? sender = f.Sender;
-            string? listed = (sender != null ? senders.ShortFor(sender) : null) ?? (f.NewSenderLong != null ? senders.ShortFor(f.NewSenderLong) : null);
+            // Begriffe (z. B. „Oberlandesgericht“ → „OLG“) ersetzt der Code selbst, der Rest des Namens bleibt
+            var (listed, sender, newLong) = senders.Resolve(f.Sender, f.NewSenderLong);
             if (listed != null) sender = listed;
-            else if (sender != null && f.NewSenderLong != null)
+            else if (sender != null && newLong != null)
             {
                 run.Marks |= Marks.NewSender;
-                p.NewSenderLong = f.NewSenderLong;
+                p.NewSenderLong = newLong;
                 p.NewSenderShort = sender;
             }
             else if (sender != null) run.Invalid(L.T("Unbekannter Absender ohne Neu-Markierung"));
@@ -255,7 +255,7 @@ namespace Aitri
             /// </summary>
             public Folder ResolveFolder(string? text)
             {
-                ResolvedFolder r = ArchiveFolder.Resolve(_fs, _root, _job.Excluded, text, repair: true, Spelling);
+                ResolvedFolder r = ArchiveFolder.Resolve(_fs, _root, _job.Excluded, text, repair: true, Spelling, _job.ExcludedFolderOnly);
                 if (r.Problem != null) Invalid(r.Problem);
                 if (r.Repaired) Marks |= Marks.CharsReplaced;
                 if (r.State == FolderState.New) Marks |= Marks.NewFolder;

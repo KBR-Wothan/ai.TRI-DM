@@ -183,6 +183,9 @@ namespace Aitri.Core.Tests
                 ["history.clear"] = "",
                 ["file.copy"] = "F5",
                 ["file.move"] = "F6",
+                ["clip.cut"] = "Ctrl+X",
+                ["clip.copy"] = "Ctrl+C",
+                ["clip.paste"] = "Ctrl+V",
                 ["file.delete"] = "F8, Delete",
                 ["file.deletePermanent"] = "Shift+F8, Shift+Delete",
                 ["file.mkdir"] = "F7",
@@ -202,12 +205,23 @@ namespace Aitri.Core.Tests
                 ["edit.file"] = "F4",
                 ["tab.duplicate"] = "",
                 ["tab.closeOthers"] = "",
+                ["tab.favorite"] = "",
                 ["app.contextMenu"] = "Apps, Shift+F10",
+                // wie im Explorer: Eigenschaften Alt+Eingabe; die übrigen Explorer-Befehle nur über Rechtsklickmenü und Palette
+                ["file.properties"] = "Alt+Enter",
+                ["nav.folderProperties"] = "",
+                ["file.openWith"] = "",
+                ["nav.terminal"] = "Ctrl+Shift+T",   // Stand 5: „Terminal hier“ mit Taste
+                ["nav.openInNewTab"] = "",
+                ["view.sortAscending"] = "",
+                ["view.sortDescending"] = "",
                 // Belegeingang: nur über die Palette (das Hauptfenster hat kein Menü)
                 ["inbox.open"] = "",
                 ["inbox.runNow"] = "",
                 ["inbox.newJob"] = "",
                 ["inbox.editJob"] = "",
+                ["inbox.senders"] = "",
+                ["naming.settings"] = "",
                 // KI (Stand 4.1)
                 ["ki.summarize"] = "Ctrl+Shift+Q",
                 ["ki.organize"] = "Ctrl+Shift+O",
@@ -217,6 +231,7 @@ namespace Aitri.Core.Tests
                 ["index.pause"] = "",
                 // Suche: Alt+F7 (Mac Cmd+F); die Lückenliste über die Palette (und Klick auf die Lückenzeile)
                 ["search.open"] = "Alt+F7",
+                ["search.box"] = "Ctrl+F, Ctrl+E",   // Suchfeld oben rechts wie im Explorer
                 ["search.gaps"] = "",
                 ["search.recognize"] = "",
                 ["search.recognizeAgain"] = "",
@@ -227,10 +242,8 @@ namespace Aitri.Core.Tests
                 ["overview.open"] = "",
                 ["bestand.open"] = "",
                 ["payments.open"] = "",
-                // zip (Stand 5): Als Archiv öffnen; Windows-Anbindung: Eigenschaften, Terminal hier, Weitere Optionen (Windows)
+                // zip (Stand 5): Als Archiv öffnen; Windows-Anbindung: Weitere Optionen (Windows) (Eigenschaften und Terminal oben)
                 ["nav.openArchive"] = "Ctrl+PageDown",
-                ["shell.properties"] = "Alt+Enter",
-                ["shell.terminal"] = "Ctrl+Shift+T",
                 ["shell.systemMenu"] = "Ctrl+Shift+F10",
                 // Packen und Entpacken (Stand 5)
                 ["zip.pack"] = "Alt+F5",
@@ -262,6 +275,9 @@ namespace Aitri.Core.Tests
             {
                 ["file.copy"] = "Shift+Meta+C",
                 ["file.move"] = "Shift+Meta+M",
+                ["clip.cut"] = "Meta+X",
+                ["clip.copy"] = "Meta+C",
+                ["clip.paste"] = "Meta+V",
                 ["file.rename"] = "Enter, Meta+R",
                 ["file.multiRename"] = "Shift+Meta+R",
                 ["file.mkdir"] = "Shift+Meta+N",
@@ -289,14 +305,63 @@ namespace Aitri.Core.Tests
             }
         }
 
+        /// <summary>Vorlage „Windows Explorer“: die Kürzel des Explorers; was er nicht kennt, ohne Konflikt daneben.</summary>
+        [Fact]
+        public void Explorer_UsesExplorerShortcuts()
+        {
+            var m = KeyMap.FromTemplate("explorer");
+            Assert.Equal("explorer", m.Template);
+            var expected = new Dictionary<string, string>
+            {
+                ["file.rename"] = "F2",
+                ["search.box"] = "F3, Ctrl+F, Ctrl+E",
+                ["nav.editPath"] = "F4, Ctrl+L, Alt+D",
+                ["nav.refresh"] = "F5, Ctrl+R",
+                ["panel.switch"] = "Tab, F6",
+                ["file.delete"] = "Delete, Ctrl+D",
+                ["file.deletePermanent"] = "Shift+Delete",
+                ["file.mkdir"] = "Ctrl+Shift+N",
+                ["nav.back"] = "Back, Alt+Left",
+                ["nav.parent"] = "Alt+Up, Ctrl+PageUp",
+                ["clip.cut"] = "Ctrl+X",
+                ["clip.copy"] = "Ctrl+C",
+                ["clip.paste"] = "Ctrl+V",
+                ["file.properties"] = "Alt+Enter",
+                ["nav.copyPath"] = "Ctrl+Shift+C",
+                ["view.quick"] = "Alt+P",
+                ["nav.favorites"] = "Ctrl+Shift+D",
+                ["file.copy"] = "Shift+F5",
+                ["file.move"] = "Shift+F6",
+                ["undo.last"] = "Ctrl+Z",
+                ["sel.all"] = "Ctrl+A",
+                // Stand 5 wie im Commander; Strg+Bild↓ als Gegenstück zu Strg+Bild↑ (übergeordneter Ordner)
+                ["nav.openArchive"] = "Ctrl+PageDown",
+                ["sel.toggleSize"] = "Space",
+                ["sel.toggle"] = "Insert, Ctrl+Space",
+                ["zip.pack"] = "Alt+F5",
+                ["zip.unpack"] = "Alt+F9",
+                ["dir.sizesAll"] = "Alt+Shift+Enter",
+            };
+            foreach (var (id, keys) in expected)
+                Assert.True(Canon(keys) == Keys(m, id), $"{id}: erwartet \"{Canon(keys)}\", ist \"{Keys(m, id)}\"");
+            Assert.Null(m.Lookup(K("F7")));   // F7/F8 des Commanders sind hier frei
+            Assert.Null(m.Lookup(K("F8")));
+        }
+
+        static string Canon(string keys) => string.Join(", ", keys.Split(',').Select(k => KeyChord.Parse(k.Trim())));
+
         [Fact]
         public void Templates_SameCommandsHaveKeys()
         {
             var c = KeyMap.FromTemplate("commander");
             var m = KeyMap.FromTemplate("mac");
-            // Ausnahme (Global Constraints): „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht
-            foreach (var d in AllCommands().All.Where(d => d.Id != "shell.systemMenu"))
-                Assert.True(c.For(d.Id).Count > 0 == m.For(d.Id).Count > 0, d.Id);
+            var x = KeyMap.FromTemplate("explorer");
+            foreach (var d in AllCommands().All)
+            {
+                // Ausnahme (Global Constraints): „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht
+                if (d.Id != "shell.systemMenu") Assert.True(c.For(d.Id).Count > 0 == m.For(d.Id).Count > 0, d.Id);
+                Assert.True(c.For(d.Id).Count > 0 == x.For(d.Id).Count > 0, d.Id);
+            }
         }
 
         /// <summary>
@@ -304,21 +369,26 @@ namespace Aitri.Core.Tests
         /// die Mac-Vorlage hat kein <c>shell.systemMenu</c> (es steht in der Palette). Kontextmenü-Taste und Umschalt+F10 bleiben beim eigenen Menü.
         /// </summary>
         [Fact]
-        public void KeyMaps_TerminalPropertiesSystemMenu_BothTemplates_NoConflict()
+        public void KeyMaps_TerminalPropertiesSystemMenu_AllTemplates_NoConflict()
         {
             var c = KeyMap.FromTemplate("commander");
             var m = KeyMap.FromTemplate("mac");
-            Assert.Equal("Alt+Enter", Keys(c, "shell.properties"));
-            Assert.Equal("Ctrl+Shift+T", Keys(c, "shell.terminal"));
+            var x = KeyMap.FromTemplate("explorer");
+            Assert.Equal("Alt+Enter", Keys(c, "file.properties"));
+            Assert.Equal("Ctrl+Shift+T", Keys(c, "nav.terminal"));
             Assert.Equal("Ctrl+Shift+F10", Keys(c, "shell.systemMenu"));
-            Assert.Equal("Meta+I", Keys(m, "shell.properties"));
-            Assert.Equal("Alt+Meta+T", Keys(m, "shell.terminal"));
+            Assert.Equal("Meta+I", Keys(m, "file.properties"));
+            Assert.Equal("Alt+Meta+T", Keys(m, "nav.terminal"));
+            Assert.Equal("Alt+Enter", Keys(x, "file.properties"));
+            Assert.Equal("Ctrl+Shift+T", Keys(x, "nav.terminal"));
+            Assert.Equal("Ctrl+Shift+F10", Keys(x, "shell.systemMenu"));
+            Assert.Equal("Apps, Shift+F10", Keys(x, "app.contextMenu"));
             Assert.Empty(m.For("shell.systemMenu"));
             Assert.Equal("Apps, Shift+F10", Keys(c, "app.contextMenu"));
-            foreach (KeyMap map in new[] { c, m })
+            foreach (KeyMap map in new[] { c, m, x })
             {
                 Assert.Empty(map.Conflicts());
-                foreach (string id in new[] { "shell.properties", "shell.terminal", "shell.systemMenu" })
+                foreach (string id in new[] { "file.properties", "nav.terminal", "shell.systemMenu" })
                     foreach (KeyChord k in map.For(id))
                     {
                         Assert.Equal(id, map.Lookup(k));
@@ -331,6 +401,7 @@ namespace Aitri.Core.Tests
 
         [Theory]
         [InlineData("commander")]
+        [InlineData("explorer")]
         [InlineData("mac")]
         public void Templates_NoConflicts_BothTemplates(string template)
         {
@@ -341,6 +412,7 @@ namespace Aitri.Core.Tests
 
         [Theory]
         [InlineData("commander")]
+        [InlineData("explorer")]
         [InlineData("mac")]
         public void Templates_NoCommandOnReservedCtrl1to3(string template)
         {
@@ -357,10 +429,18 @@ namespace Aitri.Core.Tests
             Assert.True(m.IsReserved(K("Meta+D2")));
             Assert.True(m.IsReserved(K("Ctrl+D1")));
             Assert.False(KeyMap.FromTemplate("commander").IsReserved(K("Meta+D2")));
+            // Bereichsknöpfe: Strg+1 … Strg+6 (Mac auch Cmd+1 … Cmd+6), in der Reihenfolge der Leiste
+            Assert.True(m.IsReserved(K("Meta+D6")));
+            Assert.False(m.IsReserved(K("Meta+D7")));
+            Assert.Equal(5, m.AreaOf(K("Meta+D6")));
+            Assert.Equal(0, KeyMap.FromTemplate("commander").AreaOf(K("Ctrl+D1")));
+            Assert.Equal(-1, KeyMap.FromTemplate("commander").AreaOf(K("Alt+D1")));   // Alt+Ziffer: Favoriten
+            Assert.Equal(-1, KeyMap.FromTemplate("commander").AreaOf(K("Ctrl+D7")));
         }
 
         [Theory]
         [InlineData("commander")]
+        [InlineData("explorer")]
         [InlineData("mac")]
         public void Templates_EveryPaletteLessCommandHasKey(string template)
         {
@@ -400,6 +480,7 @@ namespace Aitri.Core.Tests
 
         [Theory]
         [InlineData("commander")]
+        [InlineData("explorer")]
         [InlineData("mac")]
         public void Templates_ReferToRegisteredCommands(string template)
         {

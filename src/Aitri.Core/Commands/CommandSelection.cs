@@ -107,6 +107,19 @@ namespace Aitri
                 ? L.F("zip-Archive lassen sich nicht ändern – neu packen ({0}).", key)
                 : L.T("zip-Archive lassen sich nicht ändern – neu packen.");
 
+        /// <summary>„Entpacken“: seine Taste nennt <see cref="ZipCopyOutReason"/>.</summary>
+        const string UnpackCommand = @"zip.unpack";
+
+        /// <summary>
+        /// Grund, warum Strg+C (in die Zwischenablage kopieren) im zip nicht geht: die Einträge haben keine Pfade auf dem Datenträger, aus einem
+        /// zip kopiert man durch Entpacken – mit der Taste von <c>zip.unpack</c>. Sonst null.
+        /// </summary>
+        public static string? ZipCopyOutReason(CommandContext c)
+            => c.Ws.Active.Active.List is not ZipSource ? null
+                : KeyOf(c.Services.Keys, UnpackCommand) is { } key
+                    ? L.F("Aus einem zip wird durch Entpacken kopiert ({0}).", key)
+                    : L.T("Aus einem zip wird durch Entpacken kopiert.");
+
         static string? KeyOf(KeyMap keys, string command)
             => keys.Effective(command) is { Count: > 0 } k ? k[0].Display(OperatingSystem.IsMacOS()) : null;
     }

@@ -249,6 +249,25 @@ namespace Aitri.Core.Tests
             string precision = "full", Dictionary<string, Certainty>? certainty = null)
             => new(sender, newLong, subject, date, precision, null, null, null, certainty ?? AllHigh, "Briefkopf");
 
+        /// <summary>Begriff (z. B. „Oberlandesgericht“ → „OLG“): der Code ersetzt ihn im Absendernamen, der Rest bleibt; das ist ein neuer Absender.</summary>
+        [Fact]
+        public void Propose_Term_ReplacedInSender_RestKept_AndSentToKi()
+        {
+            var p = new NamingProfile();
+            SenderList s = Senders();
+            s.Add("Oberlandesgericht", "OLG", term: true);
+            NamingProposal a = ContentNamer.Propose(Fields("Oberlandesgericht Brandenburg"), p, s);
+            Assert.Equal("OLG Brandenburg - Bescheid - 231013", a.Name);
+            Assert.Equal(("Oberlandesgericht Brandenburg", "OLG Brandenburg"), a.NewSender);
+            Assert.True(a.Uncertain);
+
+            KiRequest r = ContentNamer.BuildRequest(p, s, new DocumentContent("Text", [], 1, false), "scan.pdf", includeFolder: false);
+            string setup = string.Join("\n", r.Parts.OfType<KiText>().Select(t => t.Text));
+            Assert.Contains("Term abbreviations", setup);
+            Assert.Contains("Oberlandesgericht", setup);
+            Assert.DoesNotContain("\"long\":\"Oberlandesgericht\",\"short\":\"OLG\"},{\"long\":\"Finanzamt", setup);
+        }
+
         [Fact]
         public void Propose_SenderFromList_NewSender_Notes()
         {

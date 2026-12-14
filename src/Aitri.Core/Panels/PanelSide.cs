@@ -55,10 +55,33 @@ namespace Aitri
         {
             if (Tabs.Count <= 1 || i < 0 || i >= Tabs.Count) return;
             var tab = Tabs[i];
+            // ein geschlossener Favoritenreiter kommt beim nächsten Start wieder (mit dem Ordner, den er zuletzt zeigte)
+            if (tab.IsFavorite && !tab.IsList)
+                ClosedFavorites.Add(new TabState { Path = tab.Path, Sort = tab.View.Sort, Descending = tab.View.Descending, Favorite = true });
             Tabs.RemoveAt(i);
             tab.Dispose();
             if (i < ActiveIndex) ActiveIndex--;
             if (ActiveIndex >= Tabs.Count) ActiveIndex = Tabs.Count - 1;
+        }
+
+        /// <summary>In dieser Sitzung geschlossene Favoritenreiter: sie werden mitgespeichert und öffnen beim nächsten Start wieder.</summary>
+        public List<TabState> ClosedFavorites { get; } = new();
+
+        /// <summary>
+        /// Macht den Tab zum Favoritenreiter bzw. hebt das auf (Listen-Tabs nie). Favoritenreiter stehen links beisammen: ein neuer rückt
+        /// hinter den letzten, ein aufgehobener direkt hinter die verbleibenden. Der aktive Tab bleibt aktiv.
+        /// </summary>
+        public void ToggleFavorite(int i)
+        {
+            if (i < 0 || i >= Tabs.Count || Tabs[i].IsList) return;
+            PanelTab active = Active;
+            PanelTab tab = Tabs[i];
+            tab.IsFavorite = !tab.IsFavorite;
+            Tabs.RemoveAt(i);
+            int at = 0;
+            while (at < Tabs.Count && Tabs[at].IsFavorite) at++;
+            Tabs.Insert(at, tab);
+            ActiveIndex = Tabs.IndexOf(active);
         }
 
         /// <summary>Wechselt zum nächsten (delta &gt; 0) oder vorigen Tab, am Rand rundherum.</summary>

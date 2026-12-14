@@ -270,14 +270,14 @@ namespace Aitri.Tests
             using var env = new TestEnv();
             var rt = env.Start(new FakePlatform());
             Assert.Contains(rt.Commands.All, d => d.Id == "nav.openArchive" && d.KiDirect && d.Keywords.Contains("zip", StringComparison.Ordinal));
-            Assert.Contains(rt.Commands.All, d => d.Id == "shell.properties");
+            Assert.Contains(rt.Commands.All, d => d.Id == "file.properties");
             foreach (string template in KeyMapTemplates.Names)
             {
                 KeyMap m = KeyMap.FromTemplate(template);
                 Assert.Empty(m.Conflicts());
                 bool mac = template == KeyMapTemplates.Mac;
                 Assert.Equal("nav.openArchive", m.Lookup(KeyChord.Parse(mac ? "Meta+Alt+Down" : "Ctrl+PageDown")));
-                Assert.Equal("shell.properties", m.Lookup(KeyChord.Parse(mac ? "Meta+I" : "Alt+Enter")));
+                Assert.Equal("file.properties", m.Lookup(KeyChord.Parse(mac ? "Meta+I" : "Alt+Enter")));
                 Assert.Equal("zip.pack", m.Lookup(KeyChord.Parse(mac ? "Meta+Alt+P" : "Alt+F5")));
             }
         }
