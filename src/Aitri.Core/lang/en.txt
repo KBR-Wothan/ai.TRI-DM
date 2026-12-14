@@ -975,9 +975,6 @@
 1359	Off – this job does not use AI
 1360	local
 1361	{0} (no longer set up)
-1362	this job’s own list
-1363	the list of the job “{0}”
-1364	the list of the job “{0}” (not found)
 1365	The template is invalid: {0}
 1366	Example from the archive: “{0}” becomes “{1}”
 1367	City Utilities
@@ -1432,7 +1429,6 @@
 1834	Maximum target path length
 1835	AI p_rovider
 1836	Ask ever_y time
-1837	Num_ber of AI pages (at most)
 1838	Also send page ima_ges
 1839	What is sent
 1840	Filing and permission
@@ -1444,7 +1440,6 @@
 1846	PDF at most (pages)
 1847	Examples for the AI (at most)
 1848	Sender list and what was learned
-1849	Sender list from _job
 1850	Sen_der list …
 1851	_What was learned …
 1852	St_op reading
@@ -2517,7 +2512,6 @@
 2930	The job does not process larger PDFs; they go to the error folder.
 2931	The job does not process PDFs with more pages; they go to the error folder.
 2932	At most this many existing file names from the filing system go to the AI as examples.
-2933	This job's own sender list – or share the one of another receipt intake job.
 2934	Stop reading the filing system – the next run will read it then.
 2935	Check and save the settings (Enter)
 2936	Close the window (Esc) – asks if there are unsaved changes
@@ -2549,6 +2543,40 @@
 2965	Apply and save the changes
 2966	Discard the changes
 2967	Enter in the fields: add · select a row: into the fields, then Change · Ctrl/Shift+click: mark several · Del in the list: delete marked · Enter elsewhere: apply · Esc: discard
-2968	Ad_just sender list …
-2969	View and edit the sender list of a receipt inbox job: long forms, short forms, merge, delete, add from the archive
-2970	Change later: Settings (gear) → Jobs → “Adjust sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.
+2971	Insert token {0} at the cursor
+2973	Term, e.g. Higher Regional Court
+2974	Term
+2975	The term as it appears in the sender name – replaced wherever it occurs as a whole word
+2976	Short form, e.g. HRC
+2977	Short form of the term
+2978	The file name shows the short form instead
+2979	Remove abbreviation
+2980	Remove this abbreviation
+2981	The term “{0}” appears twice in the list.
+2982	Abbreviation “{0}”: {1}
+2983	The naming settings could not be read: {0}
+2984	Naming for all jobs saved.
+2985	The naming settings could not be saved: {0}
+2987	Template: {0} · name at most {1} characters (without extension) · at most {2} pages to the AI
+2988	with hints for the AI
+2989	naming template file names abbreviations abbreviation terms acronyms hints ai rename sender
+2990	Naming and abbreviations …
+2991	The long form must not start with “*”.
+2992	Naming for all jobs
+2993	Save – applies to all jobs right away
+2994	Applies to all receipt inbox jobs and to “Names from content” in multi-rename.
+2995	Pages to the AI (at most)
+2996	Abbreviations (terms)
+2997	A term is replaced wherever it occurs in the sender name, the rest stays: “Oberlandesgericht → OLG” turns “Oberlandesgericht Brandenburg” into “OLG Brandenburg”. Whole words only, case-insensitive. Whole senders (e.g. “Dentist Peter Miller → Dentist Miller”) belong in the sender list.
+2998	No abbreviations yet.
+2999	Add abbreviation
+3000	Another abbreviation: the term on the left, the short form on the right
+3001	View and edit whole senders and their short form – applies to all jobs
+3006	Naming (for all jobs)
+3007	Edit naming for all jo_bs …
+3008	Template, hints for the AI, maximum length, pages to the AI and abbreviations – applies to all jobs; also under Settings → Naming
+3009	The sender list applies to all jobs.
+3011	Template, hints for the AI, abbreviations and sender list apply to all jobs and to “Names from content”. The sender list opens from the “Naming” window.
+3012	Ad_just naming and abbreviations …
+3013	File name template, hints for the AI, maximum length, pages to the AI, abbreviations such as “Oberlandesgericht → OLG” and the sender list
+3014	Change later: Settings (gear) → Naming → “Adjust naming and abbreviations …” → “Sender list …” – or in the job window at the very bottom “Sender list …”. There entries can be edited, merged, deleted and added again with “From the archive …”.

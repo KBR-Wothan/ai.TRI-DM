@@ -193,8 +193,8 @@ namespace Aitri.Core.Tests
         public void JobSenders_AddDuringDialog_Kept()
         {
             string jobDir = _t.P("Jobs/Belege");
-            var dialog = new JobSenders(jobDir);
-            var elsewhere = new JobSenders(jobDir);
+            var dialog = JobSenders.For(new InboxJob(), jobDir);
+            var elsewhere = JobSenders.For(new InboxJob(), jobDir);
             dialog.Add("Finanzamt Musterstadt", "FA Musterstadt");
             dialog.Add("Musterbank AG", "Musterbank");
 
@@ -206,7 +206,7 @@ namespace Aitri.Core.Tests
             elsewhere.Add("Notar Dr. Beispiel", "Notar Beispiel");   // ein Lauf legt währenddessen ab
             dialog.Save(edited, baseline);
 
-            SenderList result = new JobSenders(jobDir).Load();
+            SenderList result = JobSenders.For(new InboxJob(), jobDir).Load();
             Assert.Equal(new[] { ("Musterbank AG", "MB"), ("Notar Dr. Beispiel", "Notar Beispiel") }, result.Entries.OrderBy(e => e.Long, StringComparer.Ordinal).ToArray());
         }
 
@@ -214,47 +214,82 @@ namespace Aitri.Core.Tests
         public void JobSenders_Missing_Empty_NothingCreated_TwoWriters_NoLostAdd()
         {
             string jobDir = _t.P("Jobs/Belege");
-            Assert.Empty(new JobSenders(jobDir).Load().Entries);
+            Assert.Empty(JobSenders.For(new InboxJob(), jobDir).Load().Entries);
             Assert.False(Directory.Exists(jobDir));
-            JobSenders a = new(jobDir), b = new(jobDir);
+            JobSenders a = JobSenders.For(new InboxJob(), jobDir), b = JobSenders.For(new InboxJob(), jobDir);
             Task.WaitAll(
                 Task.Run(() => { for (int i = 0; i < 50; i++) a.Add("Absender A" + i, "A" + i); }),
                 Task.Run(() => { for (int i = 0; i < 50; i++) b.Add("Absender B" + i, "B" + i); }));
-            Assert.Equal(100, new JobSenders(jobDir).Load().Entries.Count);
-            Assert.Empty(Directory.GetFiles(jobDir, "*.tmp"));
+            Assert.Equal(100, JobSenders.For(new InboxJob(), jobDir).Load().Entries.Count);
+            Assert.Empty(Directory.GetFiles(_t.Root, "*.tmp"));
         }
 
 
+        /// <summary>
+        /// Benennung, Begriffe und Absender gelten für alle Jobs: die frühere Liste je Job (Absender.txt) und die Benennung der Jobs kommen
+        /// beim ersten Lesen einmal in naming.json; die Jobs bekommen danach die gemeinsame Benennung (<see cref="JobStore.All"/>).
+        /// </summary>
         [Fact]
-        public void JobSenders_CommentLines_SurviveAddAndSave()
+        public void Migration_JobListsAndNaming_TakenOverOnce_JobsUseGlobalNaming()
         {
-            string jobDir = _t.Dir("Jobs/Belege");
-            File.WriteAllText(Path.Combine(jobDir, "Absender.txt"), "# Meine Liste\nMusterbank AG=Musterbank\n# Stand 2026\n");
-            var js = new JobSenders(jobDir);
-            js.Add("Notar Dr. Beispiel", "Notar Beispiel");
-            SenderList baseline = js.Load();
-            SenderList edited = baseline.Clone();
-            edited.Remove("Musterbank AG");
-            js.Save(edited, baseline);
+            string root = _t.Dir("Ort");
+            var jobs = new JobStore(root);
+            var a = new InboxJob { Name = "Belege" };
+            a.Naming.Template = "{Datum:yyyy-MM-dd} {Absender} {Betreff}";
+            a.Naming.MaxNameLength = 84;
+            jobs.Save(a, null);
+            jobs.Save(new InboxJob { Name = "Firma" }, null);
+            Directory.CreateDirectory(Path.Combine(root, "Jobs", "Belege"));
+            Directory.CreateDirectory(Path.Combine(root, "Jobs", "Firma"));
+            File.WriteAllText(Path.Combine(root, "Jobs", "Belege", "Absender.txt"), "# Liste\nMusterbank AG=Musterbank\n*Oberlandesgericht=OLG\n");
+            File.WriteAllText(Path.Combine(root, "Jobs", "Firma", "Absender.txt"), "Musterbank AG=MB\nNotar Dr. Beispiel=Notar Beispiel\n");
 
-            string text = File.ReadAllText(Path.Combine(jobDir, "Absender.txt"));
-            Assert.Contains("# Meine Liste", text);
-            Assert.Contains("# Stand 2026", text);
-            Assert.Equal(new[] { "Notar Dr. Beispiel" }, Longs(js.Load()));
-            Assert.Empty(Directory.GetFiles(jobDir, "Absender.txt.defekt-*"));   // Kommentare sind keine Fehler
+            var store = new NamingStore(new SettingsStore(new SettingsPlace(root, false, true, null)));
+            var (profile, list) = store.Load();
+            Assert.Equal(new[] { ("Musterbank AG", "Musterbank"), ("Notar Dr. Beispiel", "Notar Beispiel") }, list.Entries.ToArray());   // der erste Job gewinnt
+            Assert.Equal(new[] { ("Oberlandesgericht", "OLG") }, list.Terms.ToArray());
+            // beide Jobs haben unterschiedliche Benennung, je einmal: die des ersten Jobs nach Namen gilt
+            Assert.Equal("{Datum:yyyy-MM-dd} {Absender} {Betreff}", profile.Template);
+            Assert.Equal(84, profile.MaxNameLength);
+            Assert.True(File.Exists(Path.Combine(root, NamingStore.FileName)));
+            Assert.True(File.Exists(Path.Combine(root, "Jobs", "Belege", "Absender.txt")));   // bleibt liegen
+
+            // einmalig: spätere Änderungen an der alten Datei zählen nicht mehr
+            File.WriteAllText(Path.Combine(root, "Jobs", "Firma", "Absender.txt"), "Neu GmbH=Neu\n");
+            Assert.False(store.Load().Senders.Contains("Neu GmbH"));
+
+            // die Jobs bekommen die gemeinsame Benennung – auch der zweite und auch nach einer Änderung im Fenster „Benennung“
+            profile.Template = "{Absender} {Betreff}";
+            store.Save(profile, list);
+            Assert.All(jobs.All().OfType<InboxJob>(), j => Assert.Equal("{Absender} {Betreff}", j.Naming.Template));
+
+            // Absender eines Laufs landen in der gemeinsamen Liste
+            JobSenders.For(a, jobs.DirOf("Firma")).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke");
+            Assert.Equal("Stadtwerke", store.Load().Senders.ShortFor("Stadtwerke Musterstadt GmbH"));
         }
 
         [Fact]
-        public void JobSenders_ManuallyEditedFile_BadLinesKeptAside_BeforeRewrite()
+        public void NamingStore_Terms_RoundTrip_AndSaveSendersKeepsProfile()
         {
-            string jobDir = _t.Dir("Jobs/Belege");
-            File.WriteAllText(Path.Combine(jobDir, "Absender.txt"), "Musterbank AG=Musterbank\nkaputte Zeile ohne Gleichheitszeichen\n");
-            var js = new JobSenders(jobDir);
-            Assert.Single(js.Load().Entries);
-            js.Add("Notar Dr. Beispiel", "Notar Beispiel");
-            Assert.Equal(2, js.Load().Entries.Count);
-            string kept = Assert.Single(Directory.GetFiles(jobDir, "Absender.txt.defekt-*"));
-            Assert.Contains("kaputte Zeile", File.ReadAllText(kept));
+            var store = Store();
+            var (p, list) = store.Load();
+            p.Hints = "MM = Max Mustermann";
+            list.Add("Oberlandesgericht", "OLG", term: true);
+            list.Add("Zahnarzt Peter Müller", "Zahnarzt Müller");
+            store.Save(p, list);
+
+            var (p2, l2) = Store().Load();
+            Assert.Equal("MM = Max Mustermann", p2.Hints);
+            Assert.Equal(new[] { ("Oberlandesgericht", "OLG") }, l2.Terms.ToArray());
+            Assert.Equal(new[] { ("Zahnarzt Peter Müller", "Zahnarzt Müller") }, l2.Entries.ToArray());
+
+            SenderList edited = l2.Clone();
+            edited.Remove("Zahnarzt Peter Müller");
+            Store().SaveSenders(edited, l2);
+            var (p3, l3) = Store().Load();
+            Assert.Equal("MM = Max Mustermann", p3.Hints);
+            Assert.Empty(l3.Entries);
+            Assert.Single(l3.Terms);
         }
 
         // ---------- SenderList ----------

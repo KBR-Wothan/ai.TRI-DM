@@ -64,7 +64,7 @@ namespace Aitri.Tests
             var j = new InboxJob { Name = name, InputDir = _env.Folder(name + " Eingang"), ArchiveRoot = archive, Excluded = ["_Bilder"] };
             change?.Invoke(j);
             Store().Save(j, null);
-            new JobSenders(Store().DirOf(name)).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt");
+            JobSenders.For(new InboxJob(), Store().DirOf(name)).Add("Stadtwerke Musterstadt GmbH", "Stadtwerke Musterstadt");
             return j;
         }
 
@@ -638,7 +638,7 @@ namespace Aitri.Tests
             Assert.Equal(JobState.Done, filing!.State);
             Assert.True(File.Exists(Path.Combine(j.ArchiveRoot, "Versicherung", "Max Mustermann - Brief - 261201.pdf")));
             Assert.False(File.Exists(a.File));
-            Assert.Equal("Max Mustermann", new JobSenders(JobDir()).Load().ShortFor("Max Mustermann"));
+            Assert.Equal("Max Mustermann", JobSenders.For(new InboxJob(), JobDir()).Load().ShortFor("Max Mustermann"));
             iw.Close();
             w.Close();
         }

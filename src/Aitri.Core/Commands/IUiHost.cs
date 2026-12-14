@@ -171,6 +171,12 @@ namespace Aitri
         Task EditSendersAsync(InboxJob job);
 
         /// <summary>
+        /// Benennung für alle Jobs (Vorlage, Hinweise, Höchstlänge, Seiten an die KI, Abkürzungen) im eigenen Fenster ansehen und ändern;
+        /// gespeichert in naming.json. Fertig, wenn das Fenster zu ist.
+        /// </summary>
+        Task EditNamingAsync();
+
+        /// <summary>
         /// Belegeingang-Fenster (Konzept 5.8) öffnen – oder, ist es schon offen, nach vorn holen – mit dem Job <paramref name="jobName"/> (null =
         /// der schon gewählte bzw. der erste). Fertig, sobald das Fenster offen ist.
         /// </summary>

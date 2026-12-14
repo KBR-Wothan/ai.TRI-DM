@@ -1314,9 +1314,6 @@
 1359	Aus – dieser Job benutzt keine KI
 1360	lokal
 1361	{0} (nicht mehr eingerichtet)
-1362	die eigene Liste dieses Jobs
-1363	die Liste des Jobs „{0}“
-1364	die Liste des Jobs „{0}“ (nicht gefunden)
 1365	Die Vorlage ist fehlerhaft: {0}
 1366	Beispiel aus dem Archiv: „{0}“ wird zu „{1}“
 1367	Stadtwerke Musterstadt
@@ -1777,7 +1774,6 @@
 1834	Höchstlänge ganzer Zielpfad
 1835	KI-Anbiete_r
 1836	_Jedes Mal fragen
-1837	Seiten an die KI (h_öchstens)
 1838	Seitenbil_der zusätzlich senden
 1839	Was gesendet wird
 1840	Ablegen und Erlaubnis
@@ -1789,7 +1785,6 @@
 1846	PDF höchstens (Seiten)
 1847	Beispiele für die KI (höchstens)
 1848	Absenderliste und Gelerntes
-1849	_Welche Absenderliste
 1850	A_bsenderliste …
 1851	_Gelernt …
 1852	E_inlesen abbrechen
@@ -2866,7 +2861,6 @@
 2930	Größere PDFs verarbeitet der Job nicht; sie kommen in den Fehlerordner.
 2931	PDFs mit mehr Seiten verarbeitet der Job nicht; sie kommen in den Fehlerordner.
 2932	So viele vorhandene Dateinamen aus der Ablage gehen höchstens als Beispiele an die KI.
-2933	Eigene Absenderliste dieses Jobs – oder die eines anderen Belegeingangs mitbenutzen.
 2934	Das Einlesen der Ablage abbrechen – der nächste Lauf liest sie dann ein.
 2935	Einstellungen prüfen und speichern (Eingabe)
 2936	Fenster schließen (Esc) – bei ungespeicherten Änderungen wird nachgefragt
@@ -2899,6 +2893,41 @@
 2965	Änderungen übernehmen und speichern
 2966	Änderungen verwerfen
 2967	Eingabe in den Feldern: hinzufügen · Zeile wählen: in die Felder, dann Ändern · Strg/Umschalt+Klick: mehrere markieren · Entf in der Liste: markierte löschen · Eingabe sonst: übernehmen · Esc: verwerfen
-2968	Absenderliste ver_walten …
-2969	Absenderliste eines Belegeingang-Jobs ansehen und bearbeiten: Langformen, Kurzformen, zusammenführen, löschen, aus dem Archiv ergänzen
-2970	Später ändern: Einstellungen (Zahnrad) → Jobs → „Absenderliste verwalten …“ – oder im Job-Fenster ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.
+2971	Baustein {0} an der Schreibmarke einfügen
+2973	Begriff, z. B. Oberlandesgericht
+2974	Begriff
+2975	Der Begriff, wie er im Absendernamen steht – wird überall ersetzt, wo er als ganzes Wort vorkommt
+2976	Kurzform, z. B. OLG
+2977	Kurzform des Begriffs
+2978	Dafür steht im Dateinamen die Kurzform
+2979	Abkürzung entfernen
+2980	Diese Abkürzung entfernen
+2981	Der Begriff „{0}“ steht doppelt in der Liste.
+2982	Abkürzung „{0}“: {1}
+2983	Die Benennung ließ sich nicht lesen: {0}
+2984	Benennung für alle Jobs gespeichert.
+2985	Die Benennung ließ sich nicht speichern: {0}
+2986	naming.settings
+2987	Vorlage: {0} · Name höchstens {1} Zeichen (ohne Endung) · höchstens {2} Seiten an die KI
+2988	mit Hinweisen für die KI
+2989	benennung vorlage dateinamen abkürzungen abkürzung begriffe kürzel hinweise ki umbenennen absender
+2990	Benennung und Abkürzungen …
+2991	Die Langform darf nicht mit „*“ beginnen.
+2992	Benennung für alle Jobs
+2993	Speichern – gilt sofort für alle Jobs
+2994	Gilt für alle Jobs des Belegeingangs und für „Namen aus dem Inhalt“ beim Mehrfach-Umbenennen.
+2995	Seiten an die KI (höchstens)
+2996	Abkürzungen (Begriffe)
+2997	Ein Begriff wird überall im Absendernamen ersetzt, der Rest bleibt: „Oberlandesgericht → OLG“ macht aus „Oberlandesgericht Brandenburg“ „OLG Brandenburg“. Nur ganze Wörter, ohne Groß-/Kleinschreibung. Ganze Absender (z. B. „Zahnarzt Peter Müller → Zahnarzt Müller“) stehen in der Absenderliste.
+2998	Noch keine Abkürzungen.
+2999	Abkürzung hinzufügen
+3000	Eine weitere Abkürzung: links der Begriff, rechts die Kurzform
+3001	Ganze Absender und ihre Kurzform ansehen und bearbeiten – gilt für alle Jobs
+3006	Benennung (für alle Jobs)
+3007	Benennung für alle Jobs _verwalten …
+3008	Vorlage, Hinweise für die KI, Höchstlänge, Seiten an die KI und Abkürzungen – gilt für alle Jobs; auch unter Einstellungen → Benennung
+3009	Die Absenderliste gilt für alle Jobs.
+3011	Vorlage, Hinweise für die KI, Abkürzungen und Absenderliste gelten für alle Jobs und für „Namen aus dem Inhalt“. Die Absenderliste öffnet sich aus dem Fenster „Benennung“.
+3012	Benennung und Abkürzungen ver_walten …
+3013	Vorlage der Dateinamen, Hinweise für die KI, Höchstlänge, Seiten an die KI, Abkürzungen wie „Oberlandesgericht → OLG“ und die Absenderliste
+3014	Später ändern: Einstellungen (Zahnrad) → Benennung → „Benennung und Abkürzungen verwalten …“ → „Absenderliste …“ – oder im Job-Fenster ganz unten „Absenderliste …“. Dort lassen sich Einträge bearbeiten, zusammenführen, löschen und mit „Aus dem Archiv …“ wieder ergänzen.

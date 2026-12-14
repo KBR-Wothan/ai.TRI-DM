@@ -194,10 +194,9 @@ namespace Aitri.Tests
             Assert.Equal(L.T("Neuer Job – Belegeingang"), jw.Heading.Text);
             Assert.True(jw.NameBox.IsFocused);
             // Vorgaben
-            Assert.Equal("{Absender} - {Betreff} - {Datum:yyMMdd}", jw.TemplateBox.Text);
-            Assert.Equal(90m, jw.MaxNameBox.Value);
+            Pump.Until(() => jw.Ready);
+            Assert.Contains("{Absender} - {Betreff} - {Datum:yyMMdd}", jw.NamingSummary.Text);   // Benennung für alle Jobs: nur angezeigt
             Assert.Equal(255m, jw.MaxPathBox.Value);
-            Assert.Equal(5m, jw.PagesBox.Value);
             Assert.Equal(["deu", "eng"], jw.OcrLanguageEntries);
             Assert.Empty(jw.ExcludedEntries);
             Assert.True(jw.ExcludedEmpty.IsVisible);
@@ -390,17 +389,12 @@ namespace Aitri.Tests
             jw.OcrDpiBox.Value = 400;
             jw.OcrRotateBox.IsChecked = false;
             jw.OcrSkipTextBox.IsChecked = false;
-            jw.TemplateBox.Text = "{Datum:yyyy-MM-dd} {Absender} {Betreff}";
-            jw.HintsBox.Text = "MM = Max Mustermann";
-            jw.MaxNameBox.Value = 80;
             jw.MaxPathBox.Value = 200;
             jw.ProviderBox.SelectedIndex = jw.ProviderIndexOf("lokal");
             jw.ModelBox.Text = "llama3.1";
-            jw.PagesBox.Value = 3;
             jw.MaxMbBox.Value = 50;
             jw.MaxPdfPagesBox.Value = 120;
             jw.MaxExamplesBox.Value = 12;
-            jw.SendersOfBox.SelectedIndex = jw.SendersOfIndexOf("Anderer");
             Pump.Until(() => true);
             // Seitenbilder, Zeitplan, Beim Öffnen prüfen, Automatik: ohne Zeitplan noch keine Erlaubnis nötig, dann je einmal bestätigen
             jw.ImagesBox.IsChecked = true;
@@ -422,16 +416,11 @@ namespace Aitri.Tests
             Assert.Equal(["_Bilder", "Alt" + Path.DirectorySeparatorChar + "2010"], s.Excluded);
             Assert.Equal(["Privat"], s.ExcludedFolderOnly);
             Assert.Equal(("deu", 400, false, false), (s.OcrLanguages, s.OcrDpi, s.OcrRotate, s.OcrSkipText));
-            Assert.Equal("{Datum:yyyy-MM-dd} {Absender} {Betreff}", s.Naming.Template);
-            Assert.Equal("MM = Max Mustermann", s.Naming.Hints);
-            Assert.Equal(84, s.Naming.MaxNameLength);
-            Assert.Equal(3, s.Naming.MaxPages);
             Assert.Equal(200, s.MaxPathLength);
             Assert.Equal(("lokal", "llama3.1", false), (s.Route!.ProviderId, s.Route.Model, s.Route.AskEveryTime));
             Assert.True(s.SendPageImages);
             Assert.Equal(FilingMode.AutoSafe, s.Filing);
             Assert.Equal((50, 120, 12), (s.MaxMb, s.MaxPdfPages, s.MaxExamples));
-            Assert.Equal("Anderer", s.SendersOf);
             Assert.Equal(new Schedule(ScheduleKind.DailyAt, 60, new TimeOnly(7, 45)), s.Schedule);
             Assert.True(s.RunOnAppStart);
             Assert.NotNull(s.Preauth);
@@ -443,11 +432,9 @@ namespace Aitri.Tests
             // neu geöffnet zeigt das Fenster genau das; noch einmal alles zurück (auch die eigene Route auf „wie in den KI-Einstellungen“)
             var (again, _) = Edit(w, s);
             Assert.Equal("Belege privat", again.NameBox.Text);
-            Assert.Equal(80m, again.MaxNameBox.Value);
             Assert.Equal(2, again.ScheduleBox.SelectedIndex);
             Assert.Equal("07:45", again.AtBox.Text);
             Assert.Equal("llama3.1", again.ModelBox.Text);
-            Assert.Equal(again.SendersOfIndexOf("Anderer"), again.SendersOfBox.SelectedIndex);
             Assert.Equal([("_Bilder", true), ("Alt" + Path.DirectorySeparatorChar + "2010", true), ("Privat", false)], again.ExcludedEntries);
             Assert.Equal(["deu"], again.OcrLanguageEntries);
             again.ScheduleBox.SelectedIndex = 1;   // alle N Minuten: Zeitplan bleibt an, gedeckt
@@ -455,14 +442,12 @@ namespace Aitri.Tests
             again.TransferBox.Text = "";            // zurück zur Vorgabe
             again.ProviderBox.SelectedIndex = 0;    // wie in den KI-Einstellungen: anderes Ziel → neu bestätigen
             Preauth(w, confirm: true);
-            again.SendersOfBox.SelectedIndex = 0;   // eigene Liste
             again.KeepOriginalsBox.IsChecked = true;
             SaveConfirmed(w, again);
             InboxJob t = Load("Belege privat");
             Assert.Equal(new Schedule(ScheduleKind.EveryMinutes, 45, new TimeOnly(7, 45)), t.Schedule);
             Assert.Equal("", t.TransferDir);
             Assert.Null(t.Route);
-            Assert.Null(t.SendersOf);
             Assert.True(t.KeepOriginals);
             Assert.Equal("claude", t.Preauth!.ProviderId);
             Assert.True(t.PreauthCovers(ki));
@@ -879,8 +864,7 @@ namespace Aitri.Tests
             Assert.DoesNotContain("lokal", jw.PrivacyText.Text);
 
             jw.ImagesBox.IsChecked = true;
-            jw.PagesBox.Value = 3;
-            Pump.Until(() => jw.PrivacyText.Text == InboxPrivacy.Describe(remote, 3, true));
+            Pump.Until(() => jw.PrivacyText.Text == InboxPrivacy.Describe(remote, 5, true));
             jw.ProviderBox.SelectedIndex = 1;   // aus
             Pump.Until(() => jw.PrivacyText.Text == L.T("Ohne KI-Anbieter sendet dieser Job nichts: Die Dateien werden geprüft und texterkannt und warten im Transferordner auf Benennung von Hand."));
             Assert.True(jw.PrivacyText.IsVisible);
@@ -1186,7 +1170,7 @@ namespace Aitri.Tests
             Click(sd.ApplyButton);
             Pump.Until(() => !dw.IsVisible);
             Pump.Until(() => jw.Idle && File.Exists(Path.Combine(JobDir("Belege"), JobSenders.FileName)));
-            SenderList list = new JobSenders(JobDir("Belege")).Load();
+            SenderList list = JobSenders.For(new InboxJob(), JobDir("Belege")).Load();
             Assert.Equal([("Notar Beispiel", "Notar B."), ("Notar Beispiell", "Notar B."), ("Stadtwerke Musterstadt", "Stadtwerke Musterstadt")],
                 list.Entries.OrderBy(e => e.Long, StringComparer.Ordinal).ToArray());
             // im Archiv wird nichts umbenannt
@@ -1223,6 +1207,32 @@ namespace Aitri.Tests
             Assert.NotNull(ToolTip.GetTip(sd.ApplyButton));
         }
 
+        /// <summary>Benennung für alle Jobs: Abkürzungen mit + und −, leere Zeilen fallen weg, doppelter Begriff und kaputte Vorlage werden gemeldet.</summary>
+        [AvaloniaFact]
+        public void NamingSettings_TermsAndChecks()
+        {
+            var profile = new NamingProfile { Hints = "MM = Max Mustermann", MaxNameLength = 94 };
+            var d = new NamingSettingsDialog(profile, [("Oberlandesgericht", "OLG")]);
+            Assert.Equal([("Oberlandesgericht", "OLG")], d.TermEntries);
+            Assert.Equal(90m, d.MaxNameBox.Value);
+            d.AddTerm("Amtsgericht", "AG");
+            d.AddTerm("", "");                                     // leer: fällt weg
+            d.AddTerm("oberlandesgericht", "OLG2");
+            d.ClickOk();
+            Assert.False(d.IsClosed);
+            Assert.Equal(L.F("Der Begriff „{0}“ steht doppelt in der Liste.", "oberlandesgericht"), d.HintText);
+            d.RemoveTermAt(3);
+            d.SetTemplate("{Absender");
+            d.ClickOk();
+            Assert.False(d.IsClosed);
+            Assert.StartsWith(L.F("Die Vorlage ist fehlerhaft: {0}", ""), d.HintText);
+            d.SetTemplate("{Absender} {Betreff}");
+            d.ClickOk();
+            var r = Assert.IsType<NamingSettingsDialog.Edited>(d.Result.Result);
+            Assert.Equal([("Oberlandesgericht", "OLG"), ("Amtsgericht", "AG")], r.Terms);
+            Assert.Equal(("{Absender} {Betreff}", "MM = Max Mustermann", 94), (r.Profile.Template, r.Profile.Hints, r.Profile.MaxNameLength));
+        }
+
         /// <summary>Absenderliste: mehrere markierte Einträge (Strg/Umschalt+Klick) löscht „Löschen“ gemeinsam; einer: mit Namen gemeldet.</summary>
         [AvaloniaFact]
         public void SenderList_DeleteSeveralMarked()
@@ -1252,7 +1262,7 @@ namespace Aitri.Tests
             File.WriteAllText(Path.Combine(job.ArchiveRoot, "Stadtwerke Musterstadt - Abrechnung - 240505.pdf"), "");
             string dir = JobDir("Belege");
             ArchiveIndex.BuildAsync(platform.Fs, job.ArchiveRoot, [], job.Naming.Template, null, null, TestContext.Current.CancellationToken).Result.Save(dir);
-            var senders = new JobSenders(dir);
+            var senders = JobSenders.For(new InboxJob(), dir);
             senders.Add("Notar Beispiel AG", "Notar Beispiel");
             senders.Add("Notar Beispiell", "Notar Beispiell");
             senders.Add("Notariat Beispiell", "Notar Beispiell");
@@ -1278,8 +1288,8 @@ namespace Aitri.Tests
 
             Click(list.OkButton);
             Pump.Until(() => !dw.IsVisible);
-            Pump.Until(() => jw.Idle && new JobSenders(dir).Load().Entries.Count == 4);
-            Assert.All(new JobSenders(dir).Load().Entries.Where(e => e.Long.StartsWith("Notar", StringComparison.Ordinal)), e => Assert.Equal("Notar Beispiel", e.Short));
+            Pump.Until(() => jw.Idle && JobSenders.For(new InboxJob(), dir).Load().Entries.Count == 4);
+            Assert.All(JobSenders.For(new InboxJob(), dir).Load().Entries.Where(e => e.Long.StartsWith("Notar", StringComparison.Ordinal)), e => Assert.Equal("Notar Beispiel", e.Short));
             w.Close();
         }
 
@@ -1493,7 +1503,7 @@ namespace Aitri.Tests
             Pump.Until(() => sd.Rows[1].StartsWith("☐", StringComparison.Ordinal));
             Press(sw, Key.Enter, PhysicalKey.Enter);
             Pump.Until(() => !sw.IsVisible);
-            Pump.Until(() => jw.Idle && new JobSenders(JobDir("Belege")).Load().Entries.Count == 1);
+            Pump.Until(() => jw.Idle && JobSenders.For(new InboxJob(), JobDir("Belege")).Load().Entries.Count == 1);
 
             // Alt+B: Absenderliste; Umschalt+Tab in die Liste, Pos1 wählt die erste Zeile (in die Felder), Tab Tab zur Kurzform, Strg+A und
             // neu tippen, Alt+F (Zusammenführen), Esc verwirft
@@ -1524,9 +1534,9 @@ namespace Aitri.Tests
             Press(gw, Key.Escape, PhysicalKey.Escape);
             Pump.Until(() => !gw.IsVisible);
 
-            // Alt+H: Hinweise tippen – ungespeichert geändert, Esc: Rückfrage (Standard: zurück ins Fenster); dann verwerfen
-            Alt(w, Key.H, PhysicalKey.H, "h");
-            Pump.Until(() => jw.HintsBox.IsFocused);
+            // Alt+N: Name tippen – ungespeichert geändert, Esc: Rückfrage (Standard: zurück ins Fenster); dann verwerfen
+            Alt(w, Key.N, PhysicalKey.N, "n");
+            Pump.Until(() => jw.NameBox.IsFocused);
             w.KeyTextInput("geändert");
             Pump.Until(() => jw.Dirty);
             Press(w, Key.Escape, PhysicalKey.Escape);
@@ -1555,6 +1565,7 @@ namespace Aitri.Tests
                 foreach (Control dialog in new Control[]
                 {
                     new JobWindow(), new PreauthDialog(), new SenderSeedDialog(), new LearnedWindow(), new SenderListDialog(new SenderList(), () => Task.FromResult<IReadOnlyList<SenderGroup>?>(null)),
+                    new NamingSettingsDialog(new NamingProfile(), [], () => Task.CompletedTask),
                 })
                 {
                     var keys = dialog.GetLogicalDescendants().OfType<ContentControl>().Select(c => c.Content).OfType<string>()

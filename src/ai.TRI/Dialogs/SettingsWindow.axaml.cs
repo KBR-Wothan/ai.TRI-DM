@@ -77,7 +77,7 @@ namespace Aitri.Dialogs
             _groups = new Dictionary<string, StackPanel>(StringComparer.Ordinal)
             {
                 ["operation"] = OperationGroup, ["appearance"] = AppearanceGroup, ["language"] = LanguageGroup, ["files"] = FilesGroup, ["programs"] = ProgramsGroup,
-                [@"jobs"] = JobsGroup, ["place"] = PlaceGroup,
+                [@"naming"] = NamingGroup, [@"jobs"] = JobsGroup, ["place"] = PlaceGroup,
             };
             _options.AddRange(new Option[]
             {
@@ -110,7 +110,7 @@ namespace Aitri.Dialogs
             KeyMapButton.Click += (_, _) => RunHub("app.keymap");
             ColumnsButton.Click += (_, _) => RunHub("view.columns");
             FavoritesButton.Click += (_, _) => RunHub("nav.favorites");
-            SendersButton.Click += (_, _) => RunHub("inbox.senders");
+            NamingButton.Click += (_, _) => RunHub("naming.settings");
 
             ThemeBox.SelectionChanged += (_, _) =>
             {

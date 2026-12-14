@@ -188,7 +188,7 @@ namespace Aitri.Core.Tests
             j.Legacy.Error = Path.Combine("Daten", "AlterFehler");
             store.Save(j, null);
             InboxJob window = (InboxJob)store.Get("Belege")!;
-            window.Naming.Hints = "vom Fenster";
+            window.MaxExamples = 17;   // vom Fenster
             window.Name = "Belege neu";
             store.Save(window, "Belege");
 
@@ -198,7 +198,7 @@ namespace Aitri.Core.Tests
                 return true;
             }));
             var back = (InboxJob)Assert.Single(store.All());
-            Assert.Equal(("Belege neu", "vom Fenster"), (back.Name, back.Naming.Hints));
+            Assert.Equal(("Belege neu", 17), (back.Name, back.MaxExamples));
             Assert.Null(back.Legacy.Error);
 
             // nichts geändert: nichts geschrieben

@@ -23,6 +23,7 @@ namespace Aitri
         const string BestandWords = "bestand altbestand archiv auswerten ki nachträglich dubletten prüfliste zählerstände kosten";
         const string PaymentWords = "kontoauszug umsätze bank csv zahlung bezahlt abgleich commerzbank sparkasse lastschrift überweisung offene posten";
         const string SenderWords = "absender absenderliste kurzform langform schreibweise firmen namen belege";
+        const string NamingWords = "benennung vorlage dateinamen abkürzungen abkürzung begriffe kürzel hinweise ki umbenennen absender";
         const string TaskWords = "fristen termine erinnerung zahlen rechnung kündigung widerspruch einspruch kalender ical tickets";
 
         public static void Register(CommandRegistry r)
@@ -32,6 +33,7 @@ namespace Aitri
             r.Add(new CommandDef("inbox.newJob", NewJobName, Cat, Keywords: Words), HasJobs, c => c.Ui.EditJobAsync(null), WhyNot);
             r.Add(new CommandDef("inbox.editJob", "Belegeingang: Job bearbeiten …", Cat, Keywords: Words), HasJobs, EditJobAsync, WhyNot);
             r.Add(new CommandDef("inbox.senders", "Belegeingang: Absenderliste …", Cat, Keywords: SenderWords), HasJobs, EditSendersAsync, WhyNot);
+            r.Add(new CommandDef("naming.settings", "Benennung und Abkürzungen …", "Programm", Keywords: NamingWords), _ => true, c => c.Ui.EditNamingAsync(), _ => null);
             r.Add(new CommandDef("tasks.open", "Aufgaben öffnen", "Aufgaben", Keywords: TaskWords), HasJobs, c => c.Ui.OpenTasksAsync(), WhyNot);
             r.Add(new CommandDef("overview.open", "Übersichten öffnen", "Aufgaben", Keywords: OverviewWords), HasJobs, c => c.Ui.OpenOverviewsAsync(), WhyNot);
             r.Add(new CommandDef("bestand.open", "Bestand auswerten", "Aufgaben", Keywords: BestandWords), HasJobs, c => c.Ui.OpenBestandAsync(), WhyNot);

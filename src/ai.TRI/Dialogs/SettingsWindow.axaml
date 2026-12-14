@@ -147,14 +147,23 @@
             </StackPanel>
           </StackPanel>
 
+          <!-- Benennung: gilt für alle Jobs des Belegeingangs und „Namen aus dem Inhalt“ (naming.json) – eigenes Fenster -->
+          <StackPanel x:Name="NamingGroup" Spacing="4">
+            <TextBlock Classes="group" Text="{l:Tr 'Benennung'}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="{l:Tr 'Vorlage, Hinweise für die KI, Abkürzungen und Absenderliste gelten für alle Jobs und für „Namen aus dem Inhalt“. Die Absenderliste öffnet sich aus dem Fenster „Benennung“.'}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <Button x:Name="NamingButton" Content="{l:Tr 'Benennung und Abkürzungen ver_walten …'}"
+                      ToolTip.Tip="{l:Tr 'Vorlage der Dateinamen, Hinweise für die KI, Höchstlänge, Seiten an die KI, Abkürzungen wie „Oberlandesgericht → OLG“ und die Absenderliste'}" />
+            </WrapPanel>
+          </StackPanel>
+
           <!-- Jobs: Autostart des Infobereichs (Eintrag nur mit einem Job mit Zeitplan); Hinweise erscheinen beim Einschalten -->
           <StackPanel x:Name="JobsGroup" Spacing="4">
             <TextBlock Classes="group" Text="{l:Tr 'Jobs'}" />
             <CheckBox x:Name="TrayAtLogonBox" Content="{l:Tr 'Infobereich bei _jeder Anmeldung starten'}"
                       ToolTip.Tip="{l:Tr 'Startet ai.TRI bei der Anmeldung im Infobereich, damit Jobs nach Zeitplan laufen – der Eintrag besteht nur, solange ein Job einen Zeitplan hat.'}" />
             <TextBlock x:Name="TrayAtLogonHint" Classes="muted" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="False" />
-            <Button x:Name="SendersButton" HorizontalAlignment="Left" Content="{l:Tr 'Absenderliste ver_walten …'}"
-                    ToolTip.Tip="{l:Tr 'Absenderliste eines Belegeingang-Jobs ansehen und bearbeiten: Langformen, Kurzformen, zusammenführen, löschen, aus dem Archiv ergänzen'}" />
           </StackPanel>
 
           <StackPanel x:Name="PlaceGroup" Spacing="4">

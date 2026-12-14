@@ -280,9 +280,9 @@ namespace Aitri.Dialogs
                 string text = await Task.Run(() => ReadText(path));
                 if (IsClosed) return;
                 SenderList imported = SenderList.Import(text, out IReadOnlyList<string> problems);
-                foreach (var (longForm, shortForm) in imported.Entries) _list.Add(longForm, shortForm);
+                foreach (SenderList.Item e in imported.All) _list.Add(e.Long, e.Short, e.Term);   // Begriffe („*“) bleiben Begriffe
                 Refresh(-1);
-                string head = L.F("{0} Einträge übernommen, {1} Zeilen übergangen", imported.Entries.Count, problems.Count);
+                string head = L.F("{0} Einträge übernommen, {1} Zeilen übergangen", imported.All.Count, problems.Count);
                 if (problems.Count == 0)
                 {
                     ShowHint(head, error: false);

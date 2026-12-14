@@ -117,32 +117,16 @@
           <CheckBox x:Name="OcrSkipTextBox" Content="{l:Tr 'Vorhandene Textebene überspringen'}"
                     ToolTip.Tip="{l:Tr 'Seiten, die schon Text enthalten (z. B. digital erzeugte PDFs), nicht noch einmal erkennen.'}" />
 
-          <!-- Benennung: Vorlage mit Bausteinknöpfen und Live-Beispiel aus den ersten Namen der Ablage -->
-          <TextBlock Classes="group" Text="{l:Tr 'Benennung'}" />
+          <!-- Benennung: gilt für alle Jobs (eigenes Fenster); hier nur die geltende Vorlage mit Beispiel aus den ersten Namen der Ablage -->
+          <TextBlock Classes="group" Text="{l:Tr 'Benennung (für alle Jobs)'}" />
           <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="TemplateLabel" Content="{l:Tr '_Vorlage der Benennung'}" />
-            <TextBox x:Name="TemplateBox" Grid.Column="1"
-                     ToolTip.Tip="{l:Tr 'Aufbau der neuen Dateinamen. Die Bausteine in geschweiften Klammern füllt die KI aus; darunter steht ein Beispiel.'}" />
-            <!-- unter der Vorlage, eingerückt wie die Felder: Bausteine, Fehler der Vorlage, Live-Beispiel -->
-            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
-              <WrapPanel x:Name="TokenPanel" />
-              <TextBlock x:Name="TemplateProblem" Classes="error" TextWrapping="Wrap" IsVisible="False" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock x:Name="NamingSummary" TextWrapping="Wrap" />
               <TextBlock x:Name="TemplateExample" Classes="muted" TextWrapping="Wrap" />
+              <Button x:Name="NamingButton" HorizontalAlignment="Left" Content="{l:Tr 'Benennung für alle Jobs _verwalten …'}"
+                      ToolTip.Tip="{l:Tr 'Vorlage, Hinweise für die KI, Höchstlänge, Seiten an die KI und Abkürzungen – gilt für alle Jobs; auch unter Einstellungen → Benennung'}" />
             </StackPanel>
-          </Grid>
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="HintsLabel" VerticalAlignment="Top" Margin="0,6,0,0" Content="{l:Tr '_Hinweise für die KI'}" />
-            <TextBox x:Name="HintsBox" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
-                     PlaceholderText="{l:Tr 'z. B. Personenkürzel: MM = Max Mustermann'}"
-                     ToolTip.Tip="{l:Tr 'Zusätzliche Hinweise, die mit jeder Anfrage an die KI gehen, z. B. Kürzel von Personen oder Objekten.'}" />
-          </Grid>
-          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <TextBlock Classes="label" Text="{l:Tr 'Höchstlänge Name (ohne Endung)'}" />
-            <NumericUpDown x:Name="MaxNameBox" Grid.Column="1" Minimum="16" Maximum="251" AutomationProperties.Name="{l:Tr 'Höchstlänge Name'}"
-                           ToolTip.Tip="{l:Tr 'Längster neuer Dateiname ohne „.pdf“ – längere Vorschläge werden gekürzt.'}" />
             <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr 'Höchstlänge ganzer Zielpfad'}" />
             <NumericUpDown x:Name="MaxPathBox" Grid.Row="1" Grid.Column="1" Minimum="60" Maximum="32000" AutomationProperties.Name="{l:Tr 'Höchstlänge ganzer Zielpfad'}"
                            ToolTip.Tip="{l:Tr 'Längster ganzer Pfad aus Ablageordner, Unterordner und Dateiname – sehr lange Pfade machen unter Windows Probleme.'}" />
@@ -150,7 +134,7 @@
 
           <!-- KI: Anbieter und Modell, was die KI bekommt; „Was gesendet wird“ immer sichtbar -->
           <TextBlock Classes="group" Text="{l:Tr 'KI'}" />
-          <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Label x:Name="ProviderLabel" Content="{l:Tr 'KI-Anbiete_r'}" />
             <ComboBox x:Name="ProviderBox" Grid.Column="1" HorizontalAlignment="Stretch"
@@ -161,9 +145,6 @@
               <CheckBox x:Name="AskEveryTimeBox" Content="{l:Tr '_Jedes Mal fragen'}"
                         ToolTip.Tip="{l:Tr 'Vor jedem Senden fragen – Läufe ohne Fenster senden dann nichts'}" />
             </StackPanel>
-            <Label x:Name="PagesLabel" Grid.Row="2" Content="{l:Tr 'Seiten an die KI (h_öchstens)'}" />
-            <NumericUpDown x:Name="PagesBox" Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="50"
-                           ToolTip.Tip="{l:Tr 'So viele Seiten jedes Belegs gehen höchstens als Text an die KI.'}" />
           </Grid>
           <CheckBox x:Name="ImagesBox" Content="{l:Tr 'Seitenbil_der zusätzlich senden'}"
                     ToolTip.Tip="{l:Tr 'Zusätzlich Bilder der Seiten an die KI senden – hilft bei schlecht erkanntem Text, sendet aber mehr Daten.'}" />
@@ -221,12 +202,7 @@
           </Grid>
 
           <TextBlock Classes="group" Text="{l:Tr 'Absenderliste und Gelerntes'}" />
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource LabelColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Label x:Name="SendersOfLabel" Content="{l:Tr '_Welche Absenderliste'}" />
-            <ComboBox x:Name="SendersOfBox" Grid.Column="1" HorizontalAlignment="Stretch"
-                      ToolTip.Tip="{l:Tr 'Eigene Absenderliste dieses Jobs – oder die eines anderen Belegeingangs mitbenutzen.'}" />
-          </Grid>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{l:Tr 'Die Absenderliste gilt für alle Jobs.'}" />
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
             <Button x:Name="SendersButton" Content="{l:Tr 'A_bsenderliste …'}" />
             <Button x:Name="LearnedButton" Content="{l:Tr '_Gelernt …'}" />

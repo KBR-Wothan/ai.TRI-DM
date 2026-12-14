@@ -210,6 +210,12 @@ namespace Aitri.Core.Tests
         /// <summary>Jobs, deren Absenderliste geöffnet wurde.</summary>
         public List<InboxJob> EditedSenders { get; } = new();
 
+        public Task EditNamingAsync()
+        {
+            Calls.Add(nameof(EditNamingAsync));
+            return Task.CompletedTask;
+        }
+
         public Task EditSendersAsync(InboxJob job)
         {
             Calls.Add(nameof(EditSendersAsync));

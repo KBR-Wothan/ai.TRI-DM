@@ -85,6 +85,13 @@ namespace Aitri
             }
         }
 
+        /// <summary>Benennung für alle Jobs (Befehl „Benennung und Abkürzungen …“, Einstellungen → Benennung): eigenes Fenster über dem Hauptfenster.</summary>
+        public async Task EditNamingAsync()
+        {
+            _window.BringToFront();
+            await NamingSettingsDialog.EditAsync(_window, new NamingStore(_rt.Store), (m, e) => Notify(m, e));
+        }
+
         /// <summary>
         /// Belegeingang öffnen (Befehl, <c>--inbox</c>, Klick auf eine Meldung): holt das Hauptfenster nach vorn und zeigt das Belegeingang-Fenster
         /// davor – ist es schon offen, wird es nach vorn geholt und wechselt zum Job (null: bleibt beim gewählten).
