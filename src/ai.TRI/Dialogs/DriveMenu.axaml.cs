@@ -24,6 +24,9 @@ namespace Aitri.Dialogs
     /// </summary>
     public partial class DriveMenu : Overlay
     {
+        /// <summary>Leichte Auswahl am Ort: das Fenster bleibt hell.</summary>
+        public override bool DimsBackground => false;
+
         const string Loading = "…";
 
         /// <summary>Eine Zeile: Eintrag, Haupttext, Nebentext (gedämpft, rechts).</summary>
