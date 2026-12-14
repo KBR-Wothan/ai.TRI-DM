@@ -97,10 +97,10 @@ namespace Aitri.Resilienz.Tests
 
         static void WordTests(string tmp)
         {
-            // eigener Datenordner, bevor irgendetwas AppPaths.Data liest
+            // eigener Datenordner, bevor irgendetwas ResilienzPaths.Check liest
             string data = Sub(tmp, @"daten");
-            Environment.SetEnvironmentVariable(@"CSSAM_DATA", data);
-            Check(string.Equals(AppPaths.Data, data, StringComparison.OrdinalIgnoreCase), @"AppPaths.Data folgt CSSAM_DATA");
+            Environment.SetEnvironmentVariable(ResilienzPaths.CheckEnv, data);
+            Check(string.Equals(ResilienzPaths.Check, data, StringComparison.OrdinalIgnoreCase), @"ResilienzPaths.Check folgt AITRI_PRUEFEN_DATA");
             WordStats.Reload();
 
             List<string> t = WordStats.Tokens(@"Lohnsteuerbescheinigung 2024-02-21 Müller Beitragsrechnung.pdf", false);
@@ -261,11 +261,11 @@ namespace Aitri.Resilienz.Tests
             // Schreibfehler im Datenordner werden gemeldet
             string bad = Sub(tmp, @"kaputt");
             File.WriteAllText(Path.Combine(bad, @"Woerter"), @"keine Ordner");
-            Environment.SetEnvironmentVariable(@"CSSAM_DATA", bad);
+            Environment.SetEnvironmentVariable(ResilienzPaths.CheckEnv, bad);
             WordStats.Reload();
             WordStats.Reject(@"Schreibfehlerwort", true);
             Check(WordStats.LastWriteError != null, @"Schreibfehler: gemeldet");
-            Environment.SetEnvironmentVariable(@"CSSAM_DATA", data);
+            Environment.SetEnvironmentVariable(ResilienzPaths.CheckEnv, data);
             WordStats.Reload();
             WordStats.Reject(@"Schreibfehlerwort", false);
             Check(WordStats.LastWriteError == null, @"Schreibfehler: nach erfolgreichem Schreiben zurückgesetzt");
@@ -278,7 +278,7 @@ namespace Aitri.Resilienz.Tests
             Dictionary<string, Idea> bc = WordStats.Count(big, new List<Rec>());
             sw.Stop();
             Check(sw.ElapsedMilliseconds < 3000 && bc.Count >= 3, @"Count: 200.000 Einträge in " + sw.ElapsedMilliseconds + @" ms");
-            Environment.SetEnvironmentVariable(@"CSSAM_DATA", null);
+            Environment.SetEnvironmentVariable(ResilienzPaths.CheckEnv, null);
         }
 
         // ---------- Bereich merge: Neuberechnung im Vorschlagsfenster ----------
@@ -410,7 +410,7 @@ namespace Aitri.Resilienz.Tests
         // ---------- Bereich abbr: Abkürzungsliste in der ini ----------
         static void AbbrTests(string tmp)
         {
-            const string oldName = @"abkuerzungen.txt", migratedName = @"abkuerzungen (übernommen).txt", iniName = @"CSS ArchiveManager.ini";
+            const string oldName = @"abkuerzungen.txt", migratedName = @"abkuerzungen (übernommen).txt", iniName = @"resilienz.ini";
 
             // Einträge ab Werk
             List<AbbrEntry> def = Abbr.Defaults();

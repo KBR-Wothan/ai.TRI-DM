@@ -168,7 +168,7 @@ namespace Aitri.Resilienz
         public static string ToText(List<AbbrEntry> list)
         {
             var sb = new StringBuilder();
-            sb.Append("# ").Append(L.T("CSS ArchiveManager – Abkürzungen")).Append("\r\n");
+            sb.Append("# ").Append(L.T("ai.TRI – Abkürzungen")).Append("\r\n");
             sb.Append("# ").Append(L.T("Format: Langform=Kurzform; leere Kurzform = Wort darf beim Kürzen wegfallen")).Append("\r\n");
             foreach (AbbrEntry e in list.Where(x => x.On)) sb.Append(e.Long).Append('=').Append(e.Short).Append("\r\n");
             return sb.ToString();
