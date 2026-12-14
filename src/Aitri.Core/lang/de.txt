@@ -3239,3 +3239,13 @@
 3303	Ungültige Fortsetzung (cursor).
 3304	Kein Ordner erlaubt, nur Dateien: {0}
 3305	Der Leseprozess für Dokumenttext lässt sich gerade nicht starten.
+3306	Mandant nicht gefunden: {0}
+3307	Belegdaten sind nicht freigegeben.
+3308	Die Belegdaten lassen sich gerade nicht lesen (gesperrt, kein Zugriff oder beschädigt).
+3309	Unbekannter Belegtyp: {0}. Gültige Typen: {1}
+3310	Unbekanntes Feld: {0}. Gültige Felder: {1}
+3311	Unbekannter Vergleich: {0}. Gültig: {1}
+3312	Beleg nicht gefunden: {0}
+3313	Der Beleg ist zu groß für eine Antwort.
+3314	Übersicht nicht gefunden: {0}
+3315	Die Übersicht ist zu groß für eine Antwort.

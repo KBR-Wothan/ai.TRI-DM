@@ -2882,3 +2882,13 @@
 3303	Invalid continuation (cursor).
 3304	A folder is not allowed, only files: {0}
 3305	The reader process for document text cannot be started right now.
+3306	Client not found: {0}
+3307	Document data is not shared.
+3308	The document data cannot be read right now (locked, no access or damaged).
+3309	Unknown document type: {0}. Valid types: {1}
+3310	Unknown field: {0}. Valid fields: {1}
+3311	Unknown comparison: {0}. Valid: {1}
+3312	Document not found: {0}
+3313	The document is too large for one answer.
+3314	Overview not found: {0}
+3315	The overview is too large for one answer.

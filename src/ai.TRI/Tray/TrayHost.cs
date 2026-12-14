@@ -144,7 +144,7 @@ namespace Aitri
             ISystemIntegration system = start.Runtime.Platform.Integration;
             string exe = AppInfo.ExePath;
             JobStore jobs = start.Runtime.Jobs;
-            TrayMcp mcp = TrayMcp.ForTray(start.Runtime.SettingsDir, start.Runtime.Platform, () => DocStore.For(jobs));
+            TrayMcp mcp = TrayMcp.ForTray(start.Runtime.SettingsDir, start.Runtime.Platform, jobs);
             return new(jobs, start.Runtime.Host, start.Runtime.SettingsDir, SystemClock.Instance, args => system.StartProgram(exe, args),
                 start.Instance, mcp);
         }

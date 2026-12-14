@@ -375,15 +375,7 @@ namespace Aitri
             if (from > to) Error(L.T("Zeitraum: „von“ liegt nach „bis“."));
             if (d.Period.LastYears is { } n && (n < 1 || n > MaxLastYears)) Error(L.F("Zeitraum: „letzte {0} Jahre“ geht nicht (1 bis {1}).", n, MaxLastYears));
 
-            if (d.Filters.Count > MaxBlocks) Error(L.F("Zu viele Filter (höchstens {0}).", MaxBlocks));
-            foreach (OverviewCondition c in d.Filters)
-            {
-                if (Known(c.Field) is not { } f) continue;
-                if (FilterIssue(c, f, forValidate: true) is { } issue) { Error(issue); continue; }
-                if (f.Kind == DocFieldKind.Choice && c.Op is FilterOp.Eq or FilterOp.Ne or FilterOp.In)
-                    foreach (string v in c.Values)
-                        if (Canonical(f, v) == null) Error(L.F("Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht.", f.Name, Shown(v)));
-            }
+            foreach (string e in ConditionErrors(d.Filters)) Error(e);
 
             if (!Enum.IsDefined(d.Layout)) Error(L.T("Darstellung unbekannt."));
             switch (d.Layout)
@@ -431,6 +423,61 @@ namespace Aitri
                     Error(L.F("Sortierung nach ‚{0}‘ geht hier nur nach einem Gruppierfeld oder der Kennzahl.", f.Name));
             }
             return errors;
+        }
+
+        /// <summary>
+        /// Harte Fehler von Bedingungen (wie die Filter in <see cref="Validate"/>: unbekanntes Feld, Vergleich, Zahl und Art der Werte, unbekannte
+        /// Auswahlwerte, zu viele); leer = gültig. Für Filter einer Beschreibung und für Bedingungen über MCP.
+        /// </summary>
+        public static IReadOnlyList<string> ConditionErrors(IReadOnlyList<OverviewCondition> conditions)
+        {
+            ArgumentNullException.ThrowIfNull(conditions);
+            var errors = new List<string>();
+            void Error(string s) { if (!errors.Contains(s)) errors.Add(s); }
+            if (conditions.Count > MaxBlocks) Error(L.F("Zu viele Filter (höchstens {0}).", MaxBlocks));
+            foreach (OverviewCondition raw in conditions)
+            {
+                if (raw == null) continue;
+                var c = new OverviewCondition { Field = (raw.Field ?? "").Trim(), Op = raw.Op, Values = Clean(raw.Values) };
+                OverviewField? f = OverviewFields.Get(c.Field);
+                if (f == null)
+                {
+                    Error(c.Field.Length == 0 ? L.T("Ein Baustein hat kein Feld.") : L.F("Feld ‚{0}‘ gibt es nicht.", Shown(c.Field)));
+                    continue;
+                }
+                if (FilterIssue(c, f, forValidate: true) is { } issue) { Error(issue); continue; }
+                if (f.Kind == DocFieldKind.Choice && c.Op is FilterOp.Eq or FilterOp.Ne or FilterOp.In)
+                    foreach (string v in c.Values)
+                        if (Canonical(f, v) == null) Error(L.F("Auswahlwert ‚{1}‘ gibt es bei ‚{0}‘ nicht.", f.Name, Shown(v)));
+            }
+            return errors;
+        }
+
+        /// <summary>
+        /// Die Belege, die alle <paramref name="conditions"/> erfüllen – dieselbe Auswertung wie die Filter einer eigenen Übersicht (Werte über
+        /// <see cref="OverviewFields.Value"/>, Vergleiche wie <see cref="FilterOp"/>), Reihenfolge wie <paramref name="docs"/>. Fehlerhafte
+        /// Bedingungen werden übergangen wie in <see cref="Build"/>; wer das nicht will, prüft vorher mit <see cref="ConditionErrors"/>.
+        /// </summary>
+        public static IReadOnlyList<DocRecord> Where(IEnumerable<DocRecord> docs, IReadOnlyList<OverviewCondition> conditions, OverviewContext ctx)
+        {
+            ArgumentNullException.ThrowIfNull(docs);
+            ArgumentNullException.ThrowIfNull(conditions);
+            ArgumentNullException.ThrowIfNull(ctx);
+            var run = new Run();
+            Col currency = run.Must(OverviewFields.Waehrung);
+            List<Cond> conds = Conditions([.. conditions.Where(c => c != null)
+                .Select(c => new OverviewCondition { Field = (c.Field ?? "").Trim(), Op = c.Op, Values = Clean(c.Values) })], run);
+            Col[] cols = [.. run.Cols.Values.OrderBy(c => c.Index)];
+            var list = new List<DocRecord>();
+            foreach (DocRecord doc in docs)
+            {
+                if (doc == null) continue;
+                var values = new Val[cols.Length];
+                foreach (Col c in cols) values[c.Index] = Read(OverviewFields.Value(doc, c.Key, ctx), c.Kind);
+                var row = new Row(doc, values, values[currency.Index].Raw ?? @"EUR", false);
+                if (conds.TrueForAll(c => c.Match(row))) list.Add(doc);
+            }
+            return list;
         }
 
         // ---------- Helfer ----------
