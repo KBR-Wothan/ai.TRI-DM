@@ -70,7 +70,7 @@ namespace Aitri
         /// und Namen und Gründe können von der KI oder aus dem Dokument kommen (Minor 14). Danach RFC 4180: ein Feld mit „;“, Anführungszeichen
         /// oder Zeilenumbruch steht in Anführungszeichen, innere werden verdoppelt.
         /// </summary>
-        internal static string Escape(string? s)
+        public static string Escape(string? s)
         {
             s = Neutralize(s);
             return s.AsSpan().IndexOfAny(";\"\r\n") < 0 ? s : "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";

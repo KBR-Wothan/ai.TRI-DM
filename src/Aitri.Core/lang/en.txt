@@ -2849,3 +2849,23 @@
 3269	Reloading …
 3270	Undo now concerns: {0}
 3271	Changed meanwhile – the change shown is no longer the most recent one. Nothing was undone.
+3272	Usage: ai.TRI.exe --mcp
+3273	The message is too long (at most {0} bytes).
+3274	The message is not valid UTF-8.
+3275	The message is not JSON.
+3276	ai.TRI was closed.
+3277	ai.TRI is not responding – is ai.TRI running? (notification area)
+3278	Another process is already serving the MCP server for this settings location.
+3279	The MCP server is turned off in ai.TRI – Settings → AI programs.
+3280	unknown program
+3282	Invalid request.
+3283	Invalid request: the id must be a string or a number.
+3284	Invalid request: “jsonrpc” must be “2.0”.
+3285	Invalid parameters.
+3286	Invalid request: this id is already being processed.
+3287	Internal error.
+3288	Unknown method: {0}
+3289	Unknown tool: {0}
+3290	The tool stopped with an error.
+3291	The tool “{0}” is not responding (over {1} s).
+3292	The response is too large (over {0} bytes).
