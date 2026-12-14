@@ -101,6 +101,8 @@ namespace Aitri.Views
         ContextMenu? _menu;
         bool _closed;
         Job? _job;   // Endgültig löschen läuft in der Warteschlange des Hauptfensters
+        bool _reopen;   // neue Auswahl kam, während das Fenster beschäftigt war: danach von selbst prüfen
+        IReadOnlyList<string>? _started;   // die Auswahl, für die zuletzt ein Einlesen begonnen hat
 
         const string ContextMenuCommand = @"app.contextMenu", DeleteCommand = @"file.deletePermanent", CopyPathCommand = @"nav.copyPath";
 
@@ -525,6 +527,12 @@ namespace Aitri.Views
                 _timer.Stop();
                 _progress = null;
                 UpdateButtons();
+                // eine neue Auswahl, die währenddessen kam und noch nicht eingelesen wird, jetzt prüfen
+                if (_reopen && !_closed)
+                {
+                    _reopen = false;
+                    Dispatcher.UIThread.Post(() => { if (!ReferenceEquals(_started, _paths)) Run(OpenAsync); }, DispatcherPriority.Background);
+                }
             }
         }
 
@@ -532,7 +540,11 @@ namespace Aitri.Views
         {
             if (_paths.Count == 0) return;
             IReadOnlyList<string> paths = _paths;
-            CheckResult? r = await HoldAsync("Lese ein …", async p => await OptionsMapAsync(paths) is { } options ? await ReadAsync(paths, options, p) : null);
+            CheckResult? r = await HoldAsync("Lese ein …", async p =>
+            {
+                _started = paths;
+                return await OptionsMapAsync(paths, p) is { } options ? await ReadAsync(paths, options, p) : null;
+            });
             if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);   // sonst inzwischen neue Auswahl
         }
 
@@ -546,23 +558,29 @@ namespace Aitri.Views
         /// <summary>
         /// <see cref="OptionsMap"/> für die Auswahl: welche Pfade Ordner sind, fragt das Dateisystem im Hintergrund (ein Netzlaufwerk kann hängen –
         /// nie auf dem UI-Thread, Anti-Freeze), mit Zeitgrenze; danach liest der UI-Thread die Grenzwerte aus den Bedienelementen. Null: die
-        /// Auswahl antwortet nicht (Hinweis in der Statuszeile), dann wird nicht geprüft.
+        /// Auswahl antwortet nicht (Hinweis in der Statuszeile), dann wird nicht geprüft. Abbrechen (<see cref="Progress.Cancel"/> von
+        /// <paramref name="progress"/>: Esc, „Abbrechen“, neue Auswahl) beendet das Warten sofort, ebenfalls mit null („Abgebrochen.“).
         /// </summary>
-        async Task<Func<string, Options>?> OptionsMapAsync(IReadOnlyList<string> paths)
+        async Task<Func<string, Options>?> OptionsMapAsync(IReadOnlyList<string> paths, Progress progress)
         {
             Task<HashSet<string>> probe = Task.Run(() => paths.Where(p => DirExists(p)).ToHashSet(StringComparer.OrdinalIgnoreCase));
-            HashSet<string> dirs;
-            try
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            // in kurzen Schritten warten, damit Abbrechen nicht bis zur Zeitgrenze hängt
+            while (!probe.IsCompleted && !progress.Cancel && waited.Elapsed < DirProbeLimit)
+                await Task.WhenAny(probe, Task.Delay(50));
+            if (!probe.IsCompleted) _ = probe.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);   // läuft weiter, das Ergebnis wird verworfen
+            if (_closed) return null;
+            if (progress.Cancel)
             {
-                dirs = await probe.WaitAsync(DirProbeLimit);
-            }
-            catch (TimeoutException)
-            {
-                _ = probe.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);   // läuft weiter, das Ergebnis wird verworfen
-                if (!_closed) ShowStatus(L.T("Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5)."), error: true);
+                ShowStatus(L.T("Abgebrochen."), error: true);
                 return null;
             }
-            return _closed ? null : OptionsMap(paths, dirs);
+            if (!probe.IsCompleted)
+            {
+                ShowStatus(L.T("Die Auswahl antwortet nicht – nichts geprüft. Später erneut versuchen (F5)."), error: true);
+                return null;
+            }
+            return OptionsMap(paths, await probe);
         }
 
         /// <summary>Grenzwerte je möglichem Prüfordner der Auswahl, auf dem UI-Thread gelesen – für die Arbeit im Hintergrund. <paramref name="dirs"/>: die Pfade der Auswahl, die Ordner sind.</summary>
@@ -595,10 +613,12 @@ namespace Aitri.Views
         async Task OpenAsync()
         {
             if (_paths.Count == 0) return;
+            if (!Idle) { _reopen = true; return; }   // läuft noch etwas (z. B. die Abfrage der vorigen Auswahl): danach von selbst
             IReadOnlyList<string> paths = _paths;
             CheckResult? r = await HoldAsync("Lese ein …", async p =>
             {
-                if (await OptionsMapAsync(paths) is not { } options || _closed || !ReferenceEquals(paths, _paths) || p.Cancel) return null;
+                _started = paths;
+                if (await OptionsMapAsync(paths, p) is not { } options || _closed || !ReferenceEquals(paths, _paths)) return null;
                 return await Task.Run(() => CheckRun.FromCache(paths, options)) ?? await ReadAsync(paths, options, p);
             });
             if (r != null && !_closed && ReferenceEquals(paths, _paths)) ShowResult(r);
@@ -1018,9 +1038,8 @@ namespace Aitri.Views
                     p.Text = L.T(text);
                     ShowStatus(p.Text, error: false);
                 }
-                if (await OptionsMapAsync(paths) is not { } options) return null;
+                if (await OptionsMapAsync(paths, p) is not { } options) return null;   // abgebrochen oder keine Antwort: Hinweis steht da
                 started = true;
-                if (p.Cancel) return null;
                 CheckResult res = await Task.Run(() => work(paths, options, file, p));
                 return p.Cancel ? null : res;
             });

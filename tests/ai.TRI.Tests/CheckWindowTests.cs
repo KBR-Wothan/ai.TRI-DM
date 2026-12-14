@@ -313,6 +313,90 @@ namespace Aitri.Tests
             }
         }
 
+        /// <summary>
+        /// Neue Auswahl aus dem Dateimanager, während die alte Auswahl noch nicht antwortet (hängendes Netzlaufwerk): die alte Abfrage wird
+        /// verworfen, die neue Auswahl wird danach von selbst geprüft – nicht erst mit F5.
+        /// </summary>
+        [AvaloniaFact]
+        public void SetPaths_DuringHangingProbe_NewSelectionChecked()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            string hanging = Sample(env);
+            string other = env.Folder("andere", "a.txt", "b.txt");
+            int calls = 0;
+            CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+            CheckWindow.DirExists = p =>
+            {
+                if (string.Equals(p, hanging, StringComparison.OrdinalIgnoreCase))
+                {
+                    System.Threading.Interlocked.Increment(ref calls);
+                    gate.Task.Wait();
+                }
+                return Directory.Exists(p);
+            };
+            try
+            {
+                var (w, cw, _) = Start(env, hanging);
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1, 20000);
+                Assert.True(cw.Busy);
+
+                cw.SetPaths(new[] { other });
+                Pump.Until(() => cw.Result != null && !cw.Busy, 20000);
+                Assert.Contains(cw.Result!.Sources, s => string.Equals(s.Root.TrimEnd('\\'), other.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+                Assert.Equal(1, System.Threading.Volatile.Read(ref calls));   // die alte Auswahl wurde nicht noch einmal abgefragt
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
+        }
+
+        /// <summary>Esc während die Auswahl nicht antwortet: das Warten endet sofort (nicht erst nach der Zeitgrenze), kein „Lese ein …“ bleibt stehen.</summary>
+        [AvaloniaFact]
+        public void Cancel_DuringHangingProbe_EndsPromptly()
+        {
+            using var env = new TestEnv();
+            Func<string, bool> before = CheckWindow.DirExists;
+            TimeSpan limit = CheckWindow.DirProbeLimit;
+            var gate = new System.Threading.Tasks.TaskCompletionSource();
+            int calls = 0;
+            try
+            {
+                var (w, cw, _) = Open(env, Sample(env));
+                CheckWindow.DirProbeLimit = TimeSpan.FromMinutes(1);
+                CheckWindow.DirExists = p =>
+                {
+                    System.Threading.Interlocked.Increment(ref calls);
+                    gate.Task.Wait();
+                    return Directory.Exists(p);
+                };
+
+                Press(cw, Key.F5, PhysicalKey.F5);
+                Pump.Until(() => System.Threading.Volatile.Read(ref calls) == 1);
+                Assert.True(cw.Busy);
+                Press(cw, Key.Escape, PhysicalKey.Escape);
+                Pump.Until(() => !cw.Busy, 5000);                       // weit unter der Zeitgrenze von einer Minute
+                Assert.DoesNotContain("Lese ein", cw.Status, StringComparison.Ordinal);
+                Assert.StartsWith("Abgebrochen", cw.Status, StringComparison.Ordinal);
+                Assert.True(cw.IsVisible);                              // Esc hat abgebrochen, nicht das Fenster geschlossen
+                cw.Close();
+                w.Close();
+            }
+            finally
+            {
+                gate.TrySetResult();
+                CheckWindow.DirExists = before;
+                CheckWindow.DirProbeLimit = limit;
+            }
+        }
+
         // ---- Mehrfachauswahl ----
 
         [AvaloniaFact]
