@@ -90,6 +90,7 @@ namespace Aitri
                 panel.TabsChanged += SyncPanels;
                 FilePanel menuPanel = panel;
                 panel.MenuRequested += (kind, item) => ShowPanelMenu(menuPanel, kind, item);
+                panel.SystemMenuRequested += (kind, item) => ShowSystemMenuAtMouse(menuPanel, kind, item);
                 panel.RecentFolders = () => RecentFolders(rt, side);
                 panel.KeyOf = id => KeyDisplay.First(Keys, id);
                 panel.CopyTextRequested += text =>
@@ -209,9 +210,12 @@ namespace Aitri
         /// <summary>Kontext für einen Befehl, je Aufruf frisch (auch für die Verfügbarkeit in der Befehlspalette).</summary>
         internal CommandContext NewContext() => NewContext(currentOnly: false);
 
-        /// <summary>Wie <see cref="NewContext()"/>; <paramref name="currentOnly"/>: Auswahlbefehle wirken nur auf die Cursorzeile (Rechtsklickmenü).</summary>
-        internal CommandContext NewContext(bool currentOnly)
-            => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services, CurrentOnly = currentOnly };
+        /// <summary>
+        /// Wie <see cref="NewContext()"/>; <paramref name="currentOnly"/>: Auswahlbefehle wirken nur auf die Cursorzeile (Rechtsklickmenü);
+        /// <paramref name="emptyArea"/>: aus dem Menü der freien Fläche (<see cref="CommandContext.EmptyArea"/>).
+        /// </summary>
+        internal CommandContext NewContext(bool currentOnly, bool emptyArea = false)
+            => new() { Ws = _rt!.Ws, Platform = _rt.Platform, Ui = _ui!, Services = _rt.Services, CurrentOnly = currentOnly, EmptyArea = emptyArea };
 
         // ---- Start ----
 
@@ -499,6 +503,7 @@ namespace Aitri
                 if (!_askingToClose) _ = AskToCloseAsync(q);
                 return;
             }
+            CancelSystemMenu();
             _rt!.SaveAll(this);
         }
 

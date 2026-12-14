@@ -8,7 +8,7 @@ namespace Aitri
     /// zip-Archive wie Ordner (Konzept 5.1) – das Verhalten der Befehle, die im zip anders wirken: öffnen (Enter auf <c>.zip</c>,
     /// <c>nav.openArchive</c> auf jeder Datei), Ordner wechseln und verlassen (<c>nav.parent</c>, <c>nav.back</c>), inneres zip, Ansehen über den
     /// Temp-Ordner (<see cref="ZipTemp"/>), flache Ansicht, Namenssuche, Eigenschaften eines Eintrags. Registriert werden die Befehle bei
-    /// <see cref="CoreCommands"/>, <see cref="ViewCommands"/> und <see cref="SearchCommands"/>; ein zip ist nur lesbar
+    /// <see cref="CoreCommands"/>, <see cref="ViewCommands"/>, <see cref="SearchCommands"/> und <see cref="ShellCommands"/>; ein zip ist nur lesbar
     /// (<see cref="CommandSelection.ZipReadOnlyReason"/>). Entpackt und gelesen wird nur im Hintergrund.
     /// </summary>
     public static class ZipCommands

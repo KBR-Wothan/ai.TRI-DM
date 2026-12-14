@@ -40,6 +40,7 @@ namespace Aitri.Views
             QuickPane.AddHandler(PointerPressedEvent, (_, _) => FocusList(), RoutingStrategies.Tunnel);
             List.DragRequested += (press, items) => DragRequested?.Invoke(press, items);
             List.ContextMenuRequested += item => MenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
+            List.SystemMenuRequested += item => SystemMenuRequested?.Invoke(item is null or { IsParent: true } ? PanelMenu.EmptyArea : PanelMenu.Row, item);
             Header.MenuRequested += () => MenuRequested?.Invoke(PanelMenu.Header, null);
             TabBar.TabMenuRequested += index =>
             {
@@ -85,6 +86,9 @@ namespace Aitri.Views
         /// bzw. "..", auf den Spaltenkopf oder auf einen Tab (der dann aktiv ist): das Hauptfenster zeigt das passende Menü.
         /// </summary>
         public event Action<PanelMenu, FileItem?>? MenuRequested;
+
+        /// <summary>Umschalt+Rechtsklick auf eine Zeile (<see cref="PanelMenu.Row"/>) bzw. die freie Fläche: gleich das Windows-Menü.</summary>
+        public event Action<PanelMenu, FileItem?>? SystemMenuRequested;
 
         /// <summary>Strg+Klick wirkt in Liste, Spaltenkopf und Tabs wie ein Rechtsklick (Mac-Vorlage).</summary>
         public bool CtrlClickIsRightClick

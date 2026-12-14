@@ -2481,7 +2481,6 @@
 2883	Open as archive only works with a file.
 2884	Properties
 2885	properties info details size packed date
-2886	Properties are so far only available for entries in zip archives.
 2887	Files in a zip can only be viewed – extract them first to open them.
 2888	Checking the archive …
 2889	Not a zip file: {0}
@@ -2599,3 +2598,13 @@
 3010	Save as _text …
 3011	Tab: filter, list, buttons · ↑/↓: list · Ctrl+S: save as text · Enter or Esc: close
 3012	… and {0} more unreadable lines
+3013	The Windows menu is not responding (e.g. network drive or an extension) – try again later.
+3014	There is no Windows menu for this selection.
+3015	Terminal here
+3016	terminal console powershell command prompt cmd command line
+3017	More options (Windows)
+3018	context menu windows explorer extensions send to open with more options
+3019	The system does not show properties here.
+3020	There is no Windows menu inside a zip.
+3021	The entries are in different folders – only the row under the cursor is used.
+3025	The properties window is not responding (e.g. network drive) – try again later.

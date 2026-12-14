@@ -11,7 +11,10 @@ namespace Aitri.Core.Tests
     {
         public KeyMapTests() => L.Init("de");   // Sprache selbst setzen: die Reihenfolge der Klassen in der Sammlung ist nicht fest
 
-        /// <summary>Alle Befehle des Programms (Kern-, Datei-, Rückgängig-, Betrachter- und Belegeingang-Befehle).</summary>
+        /// <summary>
+        /// Alle Befehle des Programms (Kern-, Datei-, Rückgängig-, Betrachter- und Belegeingang-Befehle …), die Windows-Anbindung mit einer
+        /// Shell, die das Windows-Menü hat (wie unter Windows).
+        /// </summary>
         internal static CommandRegistry AllCommands()
         {
             var r = new CommandRegistry();
@@ -25,6 +28,7 @@ namespace Aitri.Core.Tests
             CompareCommands.Register(r);
             ArchiveCommands.Register(r);
             ChecksumCommands.Register(r);
+            ShellCommands.Register(r, new MenuShell());
             return r;
         }
 
@@ -222,9 +226,11 @@ namespace Aitri.Core.Tests
                 ["overview.open"] = "",
                 ["bestand.open"] = "",
                 ["payments.open"] = "",
-                // zip (Stand 5): Als Archiv öffnen, Eigenschaften (bisher nur im zip)
+                // zip (Stand 5): Als Archiv öffnen; Windows-Anbindung: Eigenschaften, Terminal hier, Weitere Optionen (Windows)
                 ["nav.openArchive"] = "Ctrl+PageDown",
                 ["shell.properties"] = "Alt+Enter",
+                ["shell.terminal"] = "Ctrl+Shift+T",
+                ["shell.systemMenu"] = "Ctrl+Shift+F10",
                 // Packen und Entpacken (Stand 5)
                 ["zip.pack"] = "Alt+F5",
                 ["zip.unpack"] = "Alt+F9",
@@ -284,8 +290,39 @@ namespace Aitri.Core.Tests
         {
             var c = KeyMap.FromTemplate("commander");
             var m = KeyMap.FromTemplate("mac");
-            foreach (var d in AllCommands().All)
+            // Ausnahme (Global Constraints): „Weitere Optionen (Windows)“ gibt es auf dem Mac nicht
+            foreach (var d in AllCommands().All.Where(d => d.Id != "shell.systemMenu"))
                 Assert.True(c.For(d.Id).Count > 0 == m.For(d.Id).Count > 0, d.Id);
+        }
+
+        /// <summary>
+        /// Terminal hier, Eigenschaften und Weitere Optionen (Windows) mit den Tasten aus Festlegung 10, ohne Konflikt und ohne reservierte Taste;
+        /// die Mac-Vorlage hat kein <c>shell.systemMenu</c> (es steht in der Palette). Kontextmenü-Taste und Umschalt+F10 bleiben beim eigenen Menü.
+        /// </summary>
+        [Fact]
+        public void KeyMaps_TerminalPropertiesSystemMenu_BothTemplates_NoConflict()
+        {
+            var c = KeyMap.FromTemplate("commander");
+            var m = KeyMap.FromTemplate("mac");
+            Assert.Equal("Alt+Enter", Keys(c, "shell.properties"));
+            Assert.Equal("Ctrl+Shift+T", Keys(c, "shell.terminal"));
+            Assert.Equal("Ctrl+Shift+F10", Keys(c, "shell.systemMenu"));
+            Assert.Equal("Meta+I", Keys(m, "shell.properties"));
+            Assert.Equal("Alt+Meta+T", Keys(m, "shell.terminal"));
+            Assert.Empty(m.For("shell.systemMenu"));
+            Assert.Equal("Apps, Shift+F10", Keys(c, "app.contextMenu"));
+            foreach (KeyMap map in new[] { c, m })
+            {
+                Assert.Empty(map.Conflicts());
+                foreach (string id in new[] { "shell.properties", "shell.terminal", "shell.systemMenu" })
+                    foreach (KeyChord k in map.For(id))
+                    {
+                        Assert.Equal(id, map.Lookup(k));
+                        Assert.False(map.IsReserved(k), id);
+                    }
+            }
+            CommandDef systemMenu = Assert.Single(AllCommands().All, d => d.Id == "shell.systemMenu");
+            Assert.True(systemMenu.InPalette);
         }
 
         [Theory]
