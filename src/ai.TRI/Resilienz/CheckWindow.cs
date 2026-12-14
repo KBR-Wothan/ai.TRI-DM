@@ -161,7 +161,7 @@ namespace Aitri.Views
 
             var hint = new TextBlock
             {
-                Text = L.F("Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten; die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
+                Text = L.F("Mehrere Befunde wählen: Strg+Klick, Umschalt+Klick, Strg+A. Alle Aktionen wirken auf die gewählten Befunde – ist nichts gewählt, auf alle angezeigten (Endgültig löschen nur auf markierte); die Zahl steht auf dem Knopf. Bereinigen verschiebt in die Quarantäne; Änderungen lassen sich im Hauptfenster über Rückgängig zurücknehmen, endgültiges Löschen nicht. Enter: in Dateien zeigen · {0}: Menü · F5: neu prüfen · Esc: schließen",
                     KeyDisplay.First(host.Keys, ContextMenuCommand) ?? "–"),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
             };
@@ -180,7 +180,7 @@ namespace Aitri.Views
             ToolTip.SetTip(_kiBox, L.T("Namen, die sich mit den Abkürzungen nicht sinnvoll kürzen lassen, schlägt die KI vor. Gesendet werden nur Namen und der Name des Ordners – keine Inhalte, keine vollständigen Pfade."));
             bottom.Children.Add(_kiBox);
             _cleanButton.Click += (_, _) => { var s = Scope; Run(() => CleanAsync(s.Recs, s.Picked)); };
-            _deleteButton.Click += (_, _) => { var s = Scope; Run(() => DeletePermanentAsync(s.Recs, s.Picked)); };
+            _deleteButton.Click += (_, _) => Run(() => DeletePermanentAsync(Picked));
             _repairButton.Click += (_, _) => { var s = Scope; Run(() => RenameAsync(CheckFix.Repair, s.Recs, s.Picked)); };
             _namesButton.Click += (_, _) => { var s = Scope; Run(() => RenameAsync(CheckFix.ShortNames, s.Recs, s.Picked)); };
             _pathsButton.Click += (_, _) => { var s = Scope; Run(() => RenameAsync(CheckFix.ShortPaths, s.Recs, s.Picked)); };
@@ -372,7 +372,7 @@ namespace Aitri.Views
             if (!inList || AvaloniaKeys.ToChord(e) is not { } chord) return;
             KeyMap keys = _host.Keys;
             if (keys.Effective(ContextMenuCommand).Contains(chord)) { e.Handled = true; ShowMenu(atCursor: true); }
-            else if (keys.Effective(DeleteCommand).Contains(chord)) { e.Handled = true; var s = Scope; Run(() => DeletePermanentAsync(s.Recs, s.Picked)); }
+            else if (keys.Effective(DeleteCommand).Contains(chord)) { e.Handled = true; Run(() => DeletePermanentAsync(Picked)); }
             else if (keys.Effective(CopyPathCommand).Contains(chord)) { e.Handled = true; Run(() => CopyPathsAsync(Scope.Recs)); }
         }
 
@@ -411,7 +411,7 @@ namespace Aitri.Views
                 new(@"check.copyPath", L.T("Pfad kopieren"), KeyDisplay.First(keys, CopyPathCommand), null, Guarded(() => CopyPathsAsync(picked))),
                 null,
                 new(@"check.clean", L.T("Bereinigen …"), null, Fix(CheckFix.Clean), Guarded(() => CleanAsync(picked, true))),
-                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy, Guarded(() => DeletePermanentAsync(picked, true))),
+                new(@"check.deletePermanent", L.T("Endgültig löschen …"), KeyDisplay.First(keys, DeleteCommand), busy, Guarded(() => DeletePermanentAsync(picked))),
                 null,
                 new(@"check.repair", L.T("Namen reparieren …"), null, Fix(CheckFix.Repair), Guarded(() => RenameAsync(CheckFix.Repair, picked, true))),
                 new(@"check.shortNames", L.T("Namen kürzen …"), null, Fix(CheckFix.ShortNames), Guarded(() => RenameAsync(CheckFix.ShortNames, picked, true))),
@@ -440,6 +440,8 @@ namespace Aitri.Views
         }
 
         bool Idle => _progress == null && _job == null;
+
+        static string NothingMarked => L.T("Erst Befunde markieren – endgültig gelöscht wird nur, was markiert ist.");
 
         static string BusyReason => L.T("Erst wenn der laufende Vorgang fertig ist.");
 
@@ -619,9 +621,9 @@ namespace Aitri.Views
             bool isPicked = picked.Count > 0;
             IReadOnlyList<Rec> scope = isPicked ? picked : _shown;
             string on = L.F("Wirkt auf {0}.", ScopeText(scope.Count, isPicked));
-            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", scope.Count);
-            _deleteButton.IsEnabled = idle && scope.Count > 0;
-            ToolTip.SetTip(_deleteButton, scope.Count > 0 ? on : null);
+            _deleteButton.Content = L.F("_Endgültig löschen ({0}) …", picked.Count);
+            _deleteButton.IsEnabled = idle && isPicked;
+            ToolTip.SetTip(_deleteButton, isPicked ? L.F("Wirkt auf {0}.", ScopeText(picked.Count, true)) : NothingMarked);
             int[] counts = CheckActions.Counts(scope);
             bool ready = idle && _result != null;
             void Fix(Button b, CheckFix fix, string label)
@@ -680,10 +682,12 @@ namespace Aitri.Views
         /// Abbrechen, „lässt sich nicht rückgängig machen“), dann <see cref="DeleteJob"/> in der Warteschlange; danach Zusammenfassung mit
         /// den Fehlern je Eintrag und neu prüfen. Was in einem gewählten Ordner liegt, geht mit diesem.
         /// </summary>
-        async Task DeletePermanentAsync(IReadOnlyList<Rec> recs, bool picked)
+        async Task DeletePermanentAsync(IReadOnlyList<Rec> recs)
         {
-            if (_closed || !Idle || recs.Count == 0) return;
-            string? what = recs.Count == 1 ? null : ScopeText(recs.Count, picked);
+            if (_closed || !Idle) return;
+            // nie implizit alle angezeigten: endgültig gelöscht wird nur, was markiert ist (wie im Hauptfenster)
+            if (recs.Count == 0) { ShowStatus(NothingMarked, error: true); return; }
+            string? what = recs.Count == 1 ? null : ScopeText(recs.Count, picked: true);
             string[] full = recs.Select(r => r.FullPath).ToArray();
             IFileSystem fs = _host.Fs;
             (List<string> paths, DeleteSummary summary) = await Task.Run(() =>
