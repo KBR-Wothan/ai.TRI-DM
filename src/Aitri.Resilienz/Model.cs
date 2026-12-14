@@ -357,7 +357,7 @@ namespace Aitri.Resilienz
             if (drive && s.Length == 2) s += "\\";
             if (!unc && !(drive && s[2] == '\\'))
             {
-                r.Issues.Add("Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\NAS\\Freigabe) beginnen.");
+                r.Issues.Add("Der Pfad ist nicht vollständig. Er muss mit einem Laufwerksbuchstaben (z. B. D:\\Daten) oder einem Netzwerkpfad (z. B. \\\\<Server>\\<Freigabe>) beginnen.");
                 return r;
             }
             try { s = System.IO.Path.GetFullPath(s); }
@@ -365,7 +365,7 @@ namespace Aitri.Resilienz
             while (s.Length > 3 && s.EndsWith("\\")) s = s.Substring(0, s.Length - 1);
             if (unc && s.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries).Length < 2)
             {
-                r.Issues.Add("Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\NAS\\Freigabe.");
+                r.Issues.Add("Beim Netzwerkpfad fehlt die Freigabe. Bitte Server und Freigabe angeben, z. B. \\\\<Server>\\<Freigabe>.");
                 return r;
             }
 
