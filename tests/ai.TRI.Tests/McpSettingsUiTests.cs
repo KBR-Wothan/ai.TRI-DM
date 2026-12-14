@@ -453,6 +453,54 @@ namespace Aitri.Tests
             w.Close();
         }
 
+        /// <summary>
+        /// Fix-Runde 1 (I1): „Nein“ auf die Startfrage schreibt nicht das beim Start gelesene mcp.json zurück. Was während der Frage geändert
+        /// wurde (Server aus, eine Freigabe entfernt, eine hinzu, ein Mandant) bleibt, nur der Vermerk kommt dazu; ist die Datei in dem Moment
+        /// kaputt, wird nichts geschrieben.
+        /// </summary>
+        [AvaloniaFact]
+        public void StaleEntry_No_KeepsChangesMadeDuringQuestion_UnreadableNotWritten()
+        {
+            string a = _env.Folder("A"), b = _env.Folder("B"), c = _env.Folder("C");
+            WriteClaude(ClaudeDesktopConfig.WithEntry(null, Path.Combine(_env.Root, "alt", "ai.TRI.exe"))!);
+            var start = new McpSettings
+            {
+                Enabled = true, Explained = true,
+                Shares = [new McpShare { Path = a }, new McpShare { Path = b, Access = McpAccess.Propose }],
+            };
+            var (w, rt) = Open(start, waitStart: false);
+            ConfirmDialog d = WaitForConfirm(w);
+
+            // während die Frage offen ist (z. B. in einem anderen Fenster): Server aus, A entfernt, C hinzu, Mandant gewählt
+            _env.Store.Save(McpSettings.FileName, new McpSettings
+            {
+                Enabled = false, Explained = true, DocsShared = true, Clients = ["Privat"],
+                Shares = [new McpShare { Path = b, Access = McpAccess.Propose }, new McpShare { Path = c }],
+            });
+            Answer(d, yes: false);
+            Pump.Until(() => w.StartJobs!.IsCompleted);
+            McpSettings saved = Saved(rt);
+            Assert.False(saved.Enabled);
+            Assert.Equal([b, c], saved.Shares.Select(s => s.Path));
+            Assert.Equal(McpAccess.Propose, saved.Shares[0].Access);
+            Assert.Equal(["Privat"], saved.Clients);
+            Assert.True(saved.DocsShared);
+            Assert.Equal(Exe, saved.ClaudeStaleDeclined);
+            w.Close();
+
+            // mcp.json ist während der Frage kaputt: „Nein“ schreibt nichts
+            string other = Path.Combine(_env.Root, "anders", "ai.TRI.exe");
+            _env.Store.Save(McpSettings.FileName, start);
+            (w, rt) = Open(exe: other, waitStart: false);
+            d = WaitForConfirm(w);
+            string file = Path.Combine(_env.SettingsDir, McpSettings.FileName);
+            File.WriteAllText(file, "{ \"Enabled\": true, ");
+            Answer(d, yes: false);
+            Pump.Until(() => w.StartJobs!.IsCompleted && rt.Saver.Pending == 0);
+            Assert.Equal("{ \"Enabled\": true, ", File.ReadAllText(file));
+            w.Close();
+        }
+
         // ---- Verlauf ----
 
         /// <summary>Verlauf-Fenster: Filter Programm/Werkzeug/Zeitraum, CSV der gezeigten Zeilen; „Verlauf leeren“ mit Rückfrage, Fehler als Hinweis.</summary>
