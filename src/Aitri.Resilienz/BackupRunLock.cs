@@ -10,7 +10,7 @@ namespace Aitri.Resilienz
     /// gehört dem Benutzer, also sehen alle seine Prozesse dieselbe Datei. Endet der Prozess (auch durch einen Absturz),
     /// gibt Windows die Sperre frei. Die Datei selbst bleibt liegen und ist leer.
     /// </summary>
-    public static class RunLock
+    public static class BackupRunLock
     {
         /// <summary>IsHeld öffnet die Datei zum Prüfen für einen Augenblick. Damit ein Lauf, der genau dann beginnt, nicht
         /// fälschlich „läuft bereits“ meldet, versucht TryAcquire es so oft erneut, im Abstand von RetryDelayMs.

@@ -160,7 +160,7 @@ namespace Aitri.Resilienz.Tests
 
         static void AssertOk(RunReport r)
         {
-            Assert.True(r.Result == RunResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.True(r.Result == BackupResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
         }
 
         static string[] Keys(StateIndex st) { return st.Files.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray(); }
@@ -299,7 +299,7 @@ namespace Aitri.Resilienz.Tests
             Src("d.txt", "d neu", M2);
 
             var r2 = Run(job, 2, failAfter: "move");
-            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(BackupResult.Failed, r2.Result);
             Assert.True(File.Exists(Path.Combine(StateDir(job), "offen.tsv")));
             Assert.False(File.Exists(StandPath(2)));
             Assert.Equal("a alt", File.ReadAllText(Ver(2, @"Docs\a.txt")));
@@ -356,7 +356,7 @@ namespace Aitri.Resilienz.Tests
             var lokal = Bytes(Path.Combine(LocalState, a.Id));
 
             var r = BackupRunner.Run(b, tb, new RunOptions { Now = T(2) }, new Progress());
-            Assert.Equal(RunResult.Failed, r.Result);
+            Assert.Equal(BackupResult.Failed, r.Result);
             Assert.Equal(new[] { L.F("Der Zielordner gehört zum Job „{0}“ ({1}) – bitte einen eigenen Zielordner wählen.", a.Name, a.Id) }, r.Errors.ToArray());
             Assert.True(string.IsNullOrEmpty(r.Stamp));
             Assert.Null(BackupLog.WriteTarget(r, tb));              // auch kein Protokoll am Ziel
@@ -378,7 +378,7 @@ namespace Aitri.Resilienz.Tests
             Src(@"sub\b.txt", "zwei", M1);
             var job = Job();
             var r = Run(job, 1, dry: true);
-            Assert.True(r.Result == RunResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
+            Assert.True(r.Result == BackupResult.Ok, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors.Concat(r.Warnings)));
             Assert.True(r.DryRun);
             Assert.Equal(2, r.New);
             Assert.Equal(new[] { "+ Docs/a.txt", "+ Docs/sub/b.txt" }, r.Planned.OrderBy(x => x, StringComparer.Ordinal).ToArray());
@@ -403,24 +403,24 @@ namespace Aitri.Resilienz.Tests
             var lokal = Bytes(LocalState);
 
             RunReport r;
-            using (var held = RunLock.TryAcquire())
+            using (var held = BackupRunLock.TryAcquire())
             {
                 Assert.NotNull(held);
-                Assert.True(RunLock.IsHeld());
-                Assert.Null(RunLock.TryAcquire());                  // auch im selben Prozess nur einmal
+                Assert.True(BackupRunLock.IsHeld());
+                Assert.Null(BackupRunLock.TryAcquire());                  // auch im selben Prozess nur einmal
                 r = Run(job, 2);
             }
-            Assert.Equal(RunResult.AlreadyRunning, r.Result);
+            Assert.Equal(BackupResult.AlreadyRunning, r.Result);
             Assert.Equal(new[] { L.T("Lauf läuft bereits") }, r.Errors.ToArray());
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.Equal(lokal, Bytes(LocalState));
             Assert.Null(BackupLog.WriteTarget(r, target));
             Assert.Equal(ziel, Bytes(zielDir));
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
 
             // Sperre frei: der nächste Lauf arbeitet normal und gibt sie danach wieder frei
             AssertOk(Run(job, 3));
-            Assert.False(RunLock.IsHeld());
+            Assert.False(BackupRunLock.IsHeld());
             Assert.Equal("v2 länger", File.ReadAllText(Akt(@"Docs\a.txt")));
             Assert.Equal("v1", File.ReadAllText(Ver(3, @"Docs\a.txt")));
         }
@@ -453,7 +453,7 @@ namespace Aitri.Resilienz.Tests
             try { r2 = Run(job, 2); }
             finally { BackupRunner.TestAfterCall = null; }
             Assert.True(fired);
-            Assert.Equal(RunResult.AuthExpired, r2.Result);
+            Assert.Equal(BackupResult.AuthExpired, r2.Result);
             Assert.Single(r2.Errors);
             Assert.StartsWith(L.F("Anmeldung bei {0} abgelaufen – bitte neu anmelden.", "Dropbox"), r2.Errors[0]);
             Assert.Contains("invalid_grant", r2.Errors[0]);
@@ -483,9 +483,9 @@ namespace Aitri.Resilienz.Tests
         // R16: Anmeldung abgelaufen bzw. Speicher voll, von rclone einer Datei zugeordnet (realistische Form: object gesetzt,
         // relativ zur Quelle des copy) – der Lauf endet sofort mit dieser Fehlerart, nichts wird abgeschlossen.
         [Theory]
-        [InlineData("couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with \"rclone config reconnect test:\"", RunResult.AuthExpired)]
-        [InlineData("upload failed: path/insufficient_space/..", RunResult.QuotaFull)]
-        public void AccountErrorOnFile_AfterMove_EndsRun_NextRunResumes(string msg, RunResult expected)
+        [InlineData("couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with \"rclone config reconnect test:\"", BackupResult.AuthExpired)]
+        [InlineData("upload failed: path/insufficient_space/..", BackupResult.QuotaFull)]
+        public void AccountErrorOnFile_AfterMove_EndsRun_NextRunResumes(string msg, BackupResult expected)
         {
             Src("a.txt", "a alt", M1);
             Src("b.txt", "b weg", M1);
@@ -513,7 +513,7 @@ namespace Aitri.Resilienz.Tests
             Assert.Equal(1, hits);                                                  // endet beim ersten solchen Fehler
             Assert.Equal(expected, r2.Result);
             Assert.Single(r2.Errors);
-            var problem = expected == RunResult.AuthExpired ? RcloneProblem.AuthExpired : RcloneProblem.QuotaFull;
+            var problem = expected == BackupResult.AuthExpired ? RcloneProblem.AuthExpired : RcloneProblem.QuotaFull;
             Assert.StartsWith(RcloneErrors.Text(problem, TargetKind.Dropbox), r2.Errors[0]);
             Assert.Contains(msg, r2.Errors[0]);
             // nichts abgeschlossen: kein Stand, lokaler Stand unverändert, Verschiebeliste wartet
@@ -557,7 +557,7 @@ namespace Aitri.Resilienz.Tests
             }
             foreach (var r in new[] { r2, r3 })
             {
-                Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+                Assert.True(r.Result == BackupResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
                 Assert.Empty(r.Errors);
                 Assert.Contains(L.F("Datei nicht übertragen: {0}", "Docs/token expired.docx"), r.Warnings);
                 Assert.Contains(L.F("Datei nicht übertragen: {0}", "Docs/Admin consent.pdf"), r.Warnings);
@@ -585,7 +585,7 @@ namespace Aitri.Resilienz.Tests
 
             // abgebrochen während der Prüfung des Ziels
             var r1 = BackupRunner.Run(job, target, new RunOptions { Now = T(2) }, new Progress { Cancel = true });
-            Assert.Equal(RunResult.Failed, r1.Result);
+            Assert.Equal(BackupResult.Failed, r1.Result);
             Assert.Equal(new[] { L.T("Abgebrochen.") }, r1.Errors.ToArray());
             Assert.Null(r1.Stamp);
             Assert.Null(BackupLog.WriteTarget(r1, target));
@@ -594,7 +594,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r2;
             using (new FileStream(Path.Combine(StateDir(job), "lauf.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 r2 = Run(job, 3);
-            Assert.Equal(RunResult.Failed, r2.Result);
+            Assert.Equal(BackupResult.Failed, r2.Result);
             Assert.Equal(new[] { L.T("Lauf läuft bereits") }, r2.Errors.ToArray());
             Assert.Null(r2.Stamp);
             Assert.Null(BackupLog.WriteTarget(r2, target));
@@ -606,7 +606,7 @@ namespace Aitri.Resilienz.Tests
             var b = new BackupJob { Name = "Fremd" };
             b.AddSource(src2);
             b.Targets.Add(new BackupTarget { Name = "Z", Kind = TargetKind.Dropbox, Remote = TestRemote.Name, Path = "ziel" });
-            JobStore.Save(new List<BackupJob> { job, b });
+            BackupJobStore.Save(new List<BackupJob> { job, b });
             Assert.Equal(13, Cli("Fremd"));
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.False(Directory.Exists(logs));
@@ -627,13 +627,13 @@ namespace Aitri.Resilienz.Tests
             var lokal = Bytes(LocalState);
 
             var r = BackupRunner.Run(job, gone, new RunOptions { Now = T(2) }, new Progress());
-            Assert.Equal(RunResult.AuthMissing, r.Result);
+            Assert.Equal(BackupResult.AuthMissing, r.Result);
             Assert.Equal(new[] { L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", "Dropbox") }, r.Errors.ToArray());
             Assert.Null(BackupLog.WriteTarget(r, gone));
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.Equal(lokal, Bytes(LocalState));
 
-            JobStore.Save(new List<BackupJob> { job });
+            BackupJobStore.Save(new List<BackupJob> { job });
             Assert.Equal(16, Cli(job.Name, "ziel=Weg"));
             Assert.Equal(ziel, Bytes(zielDir));
             // das vorhandene Konto läuft weiter
@@ -656,7 +656,7 @@ namespace Aitri.Resilienz.Tests
             var lokal = Bytes(LocalState);
 
             var r = Run(job, 2);
-            Assert.Equal(RunResult.AuthMissing, r.Result);
+            Assert.Equal(BackupResult.AuthMissing, r.Result);
             Assert.Equal(new[] { L.F("Anmeldung bei {0} fehlt – bitte neu anmelden.", "Dropbox") }, r.Errors.ToArray());
             Assert.Equal(ziel, Bytes(zielDir));
             Assert.Equal(lokal, Bytes(LocalState));
@@ -693,7 +693,7 @@ namespace Aitri.Resilienz.Tests
             RunReport r;
             try { r = Run(job, 2, full: true); }
             finally { BackupRunner.TestAfterCall = null; }
-            Assert.True(r.Result == RunResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
+            Assert.True(r.Result == BackupResult.Warnings, "Ergebnis " + r.Result + ": " + string.Join(" | ", r.Errors));
             Assert.Equal(new[] { L.F("Am Ziel gibt es diesen Namen mehrfach: {0}", "aktuell/Docs/a.txt") }, r.Warnings.ToArray());
             Assert.Equal(new[] { "Docs/a.txt", "Docs/b.txt" }, Keys(Stand(2)));
         }

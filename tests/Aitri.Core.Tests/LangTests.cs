@@ -48,5 +48,19 @@ namespace Aitri.Core.Tests
             L.Init("de");
             Assert.Equal("2 von 14", L.F("{0} von {1}", 2, 14));
         }
+
+        [Fact]
+        public void Canon_EnglishText_ReturnsGermanKey()
+        {
+            Assert.Equal("Kopieren", L.Canon("Copy"));
+            Assert.Equal("Kopieren", L.Canon("Kopieren"));
+        }
+
+        [Fact]
+        public void Canon_UnknownText_ReturnsUnchanged()
+        {
+            Assert.Equal("gibt es nicht", L.Canon("gibt es nicht"));
+            Assert.Equal("", L.Canon(""));
+        }
     }
 }

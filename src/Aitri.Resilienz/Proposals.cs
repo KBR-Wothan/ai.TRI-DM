@@ -15,7 +15,7 @@ namespace Aitri.Resilienz
         /// Übernimmt einen von Hand eingetragenen Namen. track = Herkunft mitführen: der ursprüngliche Vorschlag wird gemerkt,
         /// wer ihn wieder einträgt, bekommt die alte Herkunft zurück; sonst gilt „Von Hand“.
         /// </summary>
-        public static void ApplyEdit(Proposal p, string v, bool track)
+        public static void ApplyEdit(RenameProposal p, string v, bool track)
         {
             if (track && !string.Equals(v, p.NewName, StringComparison.Ordinal))
             {
@@ -35,25 +35,25 @@ namespace Aitri.Resilienz
         /// (auch wenn die neue Planung sie nicht mehr enthält); bei den übrigen gilt der neue Vorschlag mit dem bisherigen Häkchen.
         /// Ein Name, der unverändert bliebe, ist nie angehakt.
         /// </summary>
-        public static List<Proposal> Merge(List<Proposal> old, List<Proposal> fresh)
+        public static List<RenameProposal> Merge(List<RenameProposal> old, List<RenameProposal> fresh)
         {
-            Func<Proposal, string> key = p => (p.Dir ?? "") + "\\" + p.OldName;
-            Func<Proposal, bool> same = p => string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
+            Func<RenameProposal, string> key = p => (p.Dir ?? "") + "\\" + p.OldName;
+            Func<RenameProposal, bool> same = p => string.Equals(p.NewName, p.OldName, StringComparison.Ordinal);
             // ein Schlüssel kann mehrfach vorkommen (Pfad-Modus: Vorschlag und Warnzeile „nicht automatisch kürzbar“) –
             // dann gehört die n-te alte Zeile zur n-ten neuen
-            var byKey = new Dictionary<string, Queue<Proposal>>(StringComparer.OrdinalIgnoreCase);
-            foreach (Proposal f in fresh)
+            var byKey = new Dictionary<string, Queue<RenameProposal>>(StringComparer.OrdinalIgnoreCase);
+            foreach (RenameProposal f in fresh)
             {
-                Queue<Proposal> q;
-                if (!byKey.TryGetValue(key(f), out q)) byKey[key(f)] = q = new Queue<Proposal>();
+                Queue<RenameProposal> q;
+                if (!byKey.TryGetValue(key(f), out q)) byKey[key(f)] = q = new Queue<RenameProposal>();
                 q.Enqueue(f);
             }
-            var used = new HashSet<Proposal>();
-            var result = new List<Proposal>();
-            foreach (Proposal o in old)
+            var used = new HashSet<RenameProposal>();
+            var result = new List<RenameProposal>();
+            foreach (RenameProposal o in old)
             {
-                Queue<Proposal> q;
-                Proposal f = byKey.TryGetValue(key(o), out q) && q.Count > 0 ? q.Dequeue() : null;
+                Queue<RenameProposal> q;
+                RenameProposal f = byKey.TryGetValue(key(o), out q) && q.Count > 0 ? q.Dequeue() : null;
                 if (f == null)
                 {
                     if (o.Origin == Origin.Manual) result.Add(o);
@@ -72,7 +72,7 @@ namespace Aitri.Resilienz
                 f.Checked = !same(f) && (same(o) ? f.Checked : o.Checked);
                 result.Add(f);
             }
-            foreach (Proposal f in fresh)
+            foreach (RenameProposal f in fresh)
             {
                 if (!used.Add(f)) continue;
                 if (same(f)) f.Checked = false;
@@ -88,14 +88,14 @@ namespace Aitri.Resilienz
         }
 
         /// <param name="note">optional: zusätzlicher Hinweis ganz vorn (z. B. ohne Rückfrage an Claude gesendet)</param>
-        public static string RenameHint(List<Proposal> props, string extra, string note)
+        public static string RenameHint(List<RenameProposal> props, string extra, string note)
         {
             string hint = RenameHint(props, extra);
             return string.IsNullOrEmpty(note) ? hint : note + " " + hint;
         }
 
         /// <summary>Hinweis über dem Vorschlagsfenster: zuerst KI-Vorschläge und abgeschnittene Namen, dann die Bedienung. extra = deutscher Zusatztext.</summary>
-        public static string RenameHint(List<Proposal> props, string extra)
+        public static string RenameHint(List<RenameProposal> props, string extra)
         {
             string hint = L.T("Markierte Vorschläge werden ausgeführt. Den neuen Namen können Sie direkt in der gelben Spalte ändern.") + " " + L.T(extra);
             int fromAi = props.Count(x => x.Origin == Origin.Ai), cut = props.Count(x => x.Origin == Origin.Cut);
@@ -129,7 +129,7 @@ namespace Aitri.Resilienz
         }
 
         /// <summary>Wie viele andere Vorschläge das Wort im alten Namen enthalten (ganze Wörter, Groß-/Kleinschreibung egal).</summary>
-        public static int Affected(string word, List<Proposal> all, Proposal except)
+        public static int Affected(string word, List<RenameProposal> all, RenameProposal except)
         {
             word = (word ?? "").Trim();
             if (word.Length == 0) return 0;

@@ -18,7 +18,7 @@ namespace Aitri.Resilienz
     }
 
     /// <summary>
-    /// Führt Sicherungsläufe nacheinander auf einem eigenen Hintergrund-Thread aus (ein Lauf je Windows-Benutzer, siehe RunLock).
+    /// Führt Sicherungsläufe nacheinander auf einem eigenen Hintergrund-Thread aus (ein Lauf je Windows-Benutzer, siehe BackupRunLock).
     /// Vor jedem Lauf wartet sie, solange ein anderer Prozess (z. B. --cli job) die Sperre hält (Zustand WaitingForOther), hält die
     /// Sperre dann selbst über Lauf, Protokolle und Verlauf und gibt sie danach frei.
     /// Threads: Enqueue, Remove, CancelCurrent, Items usw. dürfen von jedem Thread aus aufgerufen werden. Changed kommt vom
@@ -197,7 +197,7 @@ namespace Aitri.Resilienz
             {
                 JobId = it.JobId, JobName = it.JobName, TargetId = it.TargetId, TargetName = it.TargetName,
                 Start = now, End = now, Full = it.Kind == RunKind.Full, DryRun = it.Kind == RunKind.DryRun,
-                Result = RunResult.Failed,
+                Result = BackupResult.Failed,
             };
             rep.Errors.Add(msg);
             return rep;
@@ -207,7 +207,7 @@ namespace Aitri.Resilienz
         static void Warn(RunReport rep, string msg)
         {
             rep.Warnings.Add(msg);
-            if (rep.Result == RunResult.Ok) rep.Result = RunResult.Warnings;
+            if (rep.Result == BackupResult.Ok) rep.Result = BackupResult.Warnings;
         }
 
         /// <summary>null = der Eintrag wurde per Remove aus der Liste genommen (kein Finished).</summary>
@@ -226,9 +226,9 @@ namespace Aitri.Resilienz
                         if (cancelled) return Cancelled(it);
                         p = progress;
                     }
-                    if (!RunLock.IsHeld())
+                    if (!BackupRunLock.IsHeld())
                     {
-                        held = RunLock.TryAcquire();
+                        held = BackupRunLock.TryAcquire();
                         if (held != null)
                         {
                             // Zustand Running nur setzen, wenn weder Remove noch Abbruch dazwischengekommen sind

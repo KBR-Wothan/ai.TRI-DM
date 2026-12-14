@@ -168,14 +168,14 @@ namespace Aitri.Resilienz.Tests
         [Fact]
         public void ExitCode_PicksMostImportant()
         {
-            Assert.Equal(16, BackupCli.ExitCode(new[] { RunResult.Warnings, RunResult.TargetUnreachable, RunResult.AuthExpired }));
-            Assert.Equal(15, BackupCli.ExitCode(new[] { RunResult.Ok, RunResult.AlreadyRunning }));
-            Assert.Equal(0, BackupCli.ExitCode(new[] { RunResult.Ok }));
-            Assert.Equal(16, BackupCli.ExitCode(new[] { RunResult.AuthMissing }));
-            Assert.Equal(17, BackupCli.ExitCode(new[] { RunResult.Failed, RunResult.QuotaFull, RunResult.Blocked }));
-            Assert.Equal(18, BackupCli.ExitCode(new[] { RunResult.Blocked, RunResult.TargetUnreachable }));
-            Assert.Equal(14, BackupCli.ExitCode(new[] { RunResult.Failed, RunResult.TargetUnreachable, RunResult.AlreadyRunning }));
-            Assert.Equal(13, BackupCli.ExitCode(new[] { RunResult.Ok, RunResult.Failed }));
+            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.Warnings, BackupResult.TargetUnreachable, BackupResult.AuthExpired }));
+            Assert.Equal(15, BackupCli.ExitCode(new[] { BackupResult.Ok, BackupResult.AlreadyRunning }));
+            Assert.Equal(0, BackupCli.ExitCode(new[] { BackupResult.Ok }));
+            Assert.Equal(16, BackupCli.ExitCode(new[] { BackupResult.AuthMissing }));
+            Assert.Equal(17, BackupCli.ExitCode(new[] { BackupResult.Failed, BackupResult.QuotaFull, BackupResult.Blocked }));
+            Assert.Equal(18, BackupCli.ExitCode(new[] { BackupResult.Blocked, BackupResult.TargetUnreachable }));
+            Assert.Equal(14, BackupCli.ExitCode(new[] { BackupResult.Failed, BackupResult.TargetUnreachable, BackupResult.AlreadyRunning }));
+            Assert.Equal(13, BackupCli.ExitCode(new[] { BackupResult.Ok, BackupResult.Failed }));
         }
     }
 }
