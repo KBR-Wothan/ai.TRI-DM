@@ -2952,3 +2952,4 @@
 3009	Ergebnisse
 3010	Als _Text speichern …
 3011	Tab: Filter, Liste, Knöpfe · ↑/↓: Liste · Strg+S: als Text speichern · Eingabe oder Esc: schließen
+3012	… und {0} weitere unlesbare Zeilen

@@ -135,6 +135,19 @@ namespace Aitri.Core.Tests
             Assert.Equal(HashKind.Sha256, ChecksumFormat.KindOf("SUMS.txt", expected[0].Hex));   // klein geschrieben: die Länge zählt
         }
 
+        /// <summary>Feindliche Dateien: eine Riesenzeile wird nicht kopiert, eine Flut unlesbarer Zeilen wird genau gezählt, aber nur 100 einzeln genannt.</summary>
+        [Fact]
+        public void Parse_GiantLine_And_BadLineFlood_Bounded()
+        {
+            string text = Sha256Abc + "  gut.txt\n" + new string('x', 5_000_000) + "\n" + string.Concat(Enumerable.Repeat("x\n", 10_000));
+            var lines = ChecksumFormat.Parse(text, out var bad, out int total);
+            Assert.Equal("gut.txt", Assert.Single(lines).Path);
+            Assert.Equal(10_001, total);
+            Assert.Equal(ChecksumFormat.MaxReportedBadLines, bad.Count);
+            Assert.Equal(new[] { 2, 3, 4 }, bad.Take(3));
+            Assert.Equal(1, ChecksumFormat.Parse(Sha256Abc + "  " + new string('a', ChecksumFormat.MaxLineLength), out _, out int one).Count + one);
+        }
+
         [Fact]
         public void Parse_BadLines_Counted()
         {

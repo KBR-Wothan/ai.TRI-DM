@@ -355,6 +355,59 @@ namespace Aitri.Core.Tests
             }
         }
 
+        /// <summary>Jeder feindliche Pfad: nie gelesen (Zerlegung lehnt ab), Zustand Unreadable.</summary>
+        [Theory]
+        [InlineData("a:b")]
+        [InlineData("a.txt:strom")]
+        [InlineData("C:x")]
+        [InlineData("C:/x")]
+        [InlineData(@"\\?\C:\x")]
+        [InlineData("//?/C:/x")]
+        [InlineData("/x")]
+        [InlineData("..")]
+        [InlineData("a/../b")]
+        [InlineData("name.")]
+        [InlineData("dir /x.txt")]
+        [InlineData("a/name /x")]
+        [InlineData("a/NUL")]
+        [InlineData("a/con.txt")]
+        [InlineData("")]
+        public void SplitInside_HostilePaths_Rejected(string path)
+        {
+            string? why = ChecksumVerifyJob.SplitInside(path, TestPlatform.Windows().Fs, out var parts);
+            Assert.False(string.IsNullOrEmpty(why), path);
+        }
+
+        [Theory]
+        [InlineData("a.txt", 1)]
+        [InlineData("a/./b//c.txt", 3)]
+        [InlineData("R 1043 (final).pdf", 1)]
+        public void SplitInside_NormalPaths_Accepted(string path, int count)
+        {
+            Assert.Null(ChecksumVerifyJob.SplitInside(path, TestPlatform.Windows().Fs, out var parts));
+            Assert.Equal(count, parts.Count);
+        }
+
+        /// <summary>Zu große Prüfsummendatei: Auftrag scheitert, nichts wird gelesen oder gesammelt; eine Flut unlesbarer Zeilen bleibt klein.</summary>
+        [Fact]
+        public async Task Verify_OversizeFile_Fails_BadLineFlood_Summarised()
+        {
+            using var t = new TempTree("aitri-sum-");
+            t.File("Musterstadt/a.txt", "abc");
+            string big = t.File("Musterstadt/gross.sha256", new byte[16 * 1024 * 1024 + 1]);
+            var job = new ChecksumVerifyJob(TestPlatform.Windows(), big);
+            await Run(job);
+            Assert.Equal(JobState.Failed, job.State);
+            Assert.Empty(job.Results);
+
+            string flood = t.File("Musterstadt/flut.sha256", Sha256Abc + "  a.txt\n" + string.Concat(Enumerable.Repeat("x\n", 5000)));
+            var floodJob = new ChecksumVerifyJob(TestPlatform.Windows(), flood);
+            await Run(floodJob);
+            Assert.Equal(JobState.Done, floodJob.State);
+            Assert.Equal(1 + 100 + 1, floodJob.Results.Count);
+            Assert.Equal("… und 4900 weitere unlesbare Zeilen", floodJob.Results[^1].Detail);
+        }
+
         [Fact]
         public async Task Verify_ToText()
         {
