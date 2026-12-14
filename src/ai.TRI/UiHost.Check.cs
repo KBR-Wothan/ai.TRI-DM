@@ -53,6 +53,15 @@ namespace Aitri
             public UndoJournal? Undo => ui._rt.Services.Undo;
             public IFileSystem Fs => ui._rt.Platform.Fs;
             public void Changed(IReadOnlyList<PathChange> changes) => ui._rt.Services.Changes.Report(changes);
+            public KeyMap Keys => ui._window.Keys;
+
+            public Job? DeletePermanent(IReadOnlyList<string> paths)
+            {
+                if (ui._rt.Services.Queue is not { } queue) return null;
+                var job = new DeleteJob(ui._rt.Platform, paths, permanent: true, ui._rt.Services.Undo);
+                queue.Enqueue(job);
+                return job;
+            }
         }
 
         /// <summary>
