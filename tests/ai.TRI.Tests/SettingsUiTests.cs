@@ -177,9 +177,12 @@ namespace Aitri.Tests
             Press(w, Key.Space, PhysicalKey.Space);
             Pump.Until(() => rt.Services.Settings.ShowHidden);
 
-            // Tab-Reihenfolge wie gezeigt: Suchfeld, die drei Knöpfe von „Anpassen“, Thema, Schriftart …, zuletzt „Schließen“ (Umschalt+Tab vom Suchfeld aus)
+            // Tab-Reihenfolge wie gezeigt: Suchfeld, Tastenvorlage und die drei Knöpfe von „Anpassen“, Thema, Schriftart …, zuletzt
+            // „Schließen“ (Umschalt+Tab vom Suchfeld aus)
             s.SearchBox.Text = "";
             s.SearchBox.Focus(NavigationMethod.Tab);
+            Press(w, Key.Tab, PhysicalKey.Tab);
+            Pump.Until(() => s.KeysTemplateBox.IsFocused);
             foreach (Button hub in new[] { s.KeyMapButton, s.ColumnsButton, s.FavoritesButton })
             {
                 Press(w, Key.Tab, PhysicalKey.Tab);
@@ -460,7 +463,8 @@ namespace Aitri.Tests
             Assert.Contains(k.Rows, r => r.Id == "app.keymap" && r.Chord == null);          // ohne Taste: eine leere Zeile
 
             w.KeyTextInput("neuer tab");
-            Pump.Until(() => k.Rows.Count == 1 && k.Rows[0].Id == "tab.new");
+            // trifft auch „In neuem Tab öffnen“ (ohne Taste, dahinter)
+            Pump.Until(() => k.Rows.Count == 2 && k.Rows[0].Id == "tab.new" && k.Rows[1].Id == "nav.openInNewTab");
             Assert.Equal("Neuer Tab", k.Rows[0].Name);
             Assert.Equal("Strg+T", k.Rows[0].KeyText);
             Assert.Equal("", k.Rows[0].Conflict);
@@ -473,7 +477,7 @@ namespace Aitri.Tests
             Pump.Until(() => !k.IsRecording);
             Assert.Equal(new[] { Chord("Ctrl+T"), Chord("F5") }, w.Keys.For("tab.new"));
             Assert.Equal("neuer tab", k.SearchBox.Text);
-            Assert.Equal(2, k.Rows.Count);
+            Assert.Equal(3, k.Rows.Count);
             Assert.Equal(1, k.SelectedIndex);                                // die neue Taste ist gewählt
             // Konflikt rot, mit dem Namen des anderen Befehls – auf beiden Seiten
             Assert.Equal(Chord("F5"), k.Rows[1].Chord);
@@ -509,7 +513,7 @@ namespace Aitri.Tests
             var (w, _) = Open(env, a, a);
             var k = OpenKeyMap(w);
             w.KeyTextInput("neuer tab");
-            Pump.Until(() => k.Rows.Count == 1);
+            Pump.Until(() => k.Rows.Count == 2 && k.Rows[0].Id == "tab.new");
 
             Press(w, Key.Enter, PhysicalKey.Enter);
             Assert.True(k.IsRecording);
@@ -652,7 +656,7 @@ namespace Aitri.Tests
             // Strg+P zusätzlich auf einen anderen Befehl: verdeckte die Palette (eigene Änderung geht vor) – abgelehnt
             k.SearchBox.Focus(NavigationMethod.Tab);
             k.SearchBox.Text = "neuer tab";
-            Pump.Until(() => k.Rows.Count == 1 && k.Rows[0].Id == "tab.new");
+            Pump.Until(() => k.Rows.Count == 2 && k.Rows[0].Id == "tab.new");
             Press(w, Key.Enter, PhysicalKey.Enter);
             Press(w, Key.P, PhysicalKey.P, RawInputModifiers.Control);
             Pump.Until(() => !k.IsRecording);
@@ -720,7 +724,7 @@ namespace Aitri.Tests
 
             // eigene Änderung: der Wechsel fragt nach; Nein (Standard) behält alles
             w.KeyTextInput("neuer tab");
-            Pump.Until(() => k.Rows.Count == 1);
+            Pump.Until(() => k.Rows.Count == 2 && k.Rows[0].Id == "tab.new");
             Press(w, Key.Enter, PhysicalKey.Enter);
             Press(w, Key.F9, PhysicalKey.F9);
             Pump.Until(() => w.Keys.HasOverrides);
