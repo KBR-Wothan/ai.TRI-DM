@@ -11,11 +11,21 @@ namespace Aitri.Controls
 {
     /// <summary>
     /// Ein Eintrag eines Rechtsklickmenüs: der Befehl, wahlweise ein eigener Text (deutsch, über <see cref="L.T"/> angezeigt; sonst der
-    /// Name des Befehls) und ein Häkchen (Abfrage beim Aufbau; null = keins). <see cref="Separator"/> trennt Gruppen.
+    /// Name des Befehls) und ein Häkchen (Abfrage beim Aufbau; null = keins; mit <see cref="Radio"/> als Punkt einer Auswahl, etwa
+    /// „Sortieren nach“). <see cref="Separator"/> trennt Gruppen; <see cref="Sub"/> ist ein Untermenü (wie „Ansicht ›“ im Explorer).
     /// </summary>
     public sealed record CommandMenuEntry(string Id, string? Label = null, Func<bool>? IsChecked = null)
     {
         public static readonly CommandMenuEntry Separator = new("-");
+
+        /// <summary>Häkchen als Auswahlpunkt (eine von mehreren Möglichkeiten) statt als Kontrollkästchen.</summary>
+        public bool Radio { get; init; }
+
+        /// <summary>Die Einträge des Untermenüs; null = ein Befehl.</summary>
+        public IReadOnlyList<CommandMenuEntry>? Children { get; init; }
+
+        /// <summary>Ein Untermenü mit dem Text <paramref name="label"/> (deutsch, über <see cref="L.T"/> angezeigt).</summary>
+        public static CommandMenuEntry Sub(string label, params CommandMenuEntry[] children) => new("", label) { Children = children };
     }
 
     /// <summary>
@@ -39,11 +49,25 @@ namespace Aitri.Controls
                 items.Add(head);
                 items.Add(new Separator());
             }
+            items.AddRange(Items(entries, commands, context, keys, run));
+            return new ContextMenu { ItemsSource = items };
+        }
+
+        static List<Control> Items(IReadOnlyList<CommandMenuEntry> entries, CommandRegistry commands, CommandContext context, KeyMap keys,
+            Action<string> run)
+        {
+            var items = new List<Control>();
             foreach (CommandMenuEntry e in entries)
             {
                 if (ReferenceEquals(e, CommandMenuEntry.Separator))
                 {
                     if (items.Count > 0 && items[^1] is not Separator) items.Add(new Separator());
+                    continue;
+                }
+                if (e.Children != null)
+                {
+                    List<Control> children = Items(e.Children, commands, context, keys, run);
+                    if (children.Count > 0) items.Add(new MenuItem { Header = L.T(e.Label ?? ""), ItemsSource = children });
                     continue;
                 }
                 CommandDef? def = commands.All.FirstOrDefault(d => d.Id == e.Id);
@@ -57,15 +81,15 @@ namespace Aitri.Controls
                 }
                 if (e.IsChecked != null)
                 {
-                    item.ToggleType = MenuItemToggleType.CheckBox;
+                    item.ToggleType = e.Radio ? MenuItemToggleType.Radio : MenuItemToggleType.CheckBox;
                     item.IsChecked = e.IsChecked();
                 }
                 string id = e.Id;
                 item.Click += (_, _) => run(id);
                 items.Add(item);
             }
-            if (items.Count > 0 && items[^1] is Separator) items.RemoveAt(items.Count - 1);
-            return new ContextMenu { ItemsSource = items };
+            while (items.Count > 0 && items[^1] is Separator) items.RemoveAt(items.Count - 1);
+            return items;
         }
 
         /// <summary>Name, rechts daneben die Taste (gedämpft); ohne Taste nur der Name.</summary>
@@ -87,13 +111,31 @@ namespace Aitri.Controls
         public static bool IsMenuPress(PointerPointProperties p, KeyModifiers m, bool ctrlClickIsRightClick)
             => p.IsRightButtonPressed || (ctrlClickIsRightClick && p.IsLeftButtonPressed && m == KeyModifiers.Control);
 
-        /// <summary>Die Einträge mit Befehl (ohne Kopf und Trennlinien).</summary>
+        /// <summary>Die Einträge mit Befehl der obersten Ebene (ohne Kopf, Trennlinien und Untermenüs).</summary>
         internal static IReadOnlyList<MenuItem> CommandItems(ContextMenu menu)
             => menu.Items.OfType<MenuItem>().Where(i => i.Tag is string).ToList();
 
+        /// <summary>Alle Einträge mit Befehl, auch die der Untermenüs (in der Reihenfolge des Menüs).</summary>
+        internal static IReadOnlyList<MenuItem> AllCommandItems(ContextMenu menu) => Flatten(menu.Items.OfType<MenuItem>()).ToList();
+
+        static IEnumerable<MenuItem> Flatten(IEnumerable<MenuItem> items)
+        {
+            foreach (MenuItem i in items)
+            {
+                if (i.Tag is string) yield return i;
+                else if (i.ItemsSource is IEnumerable<Control> children) foreach (MenuItem c in Flatten(children.OfType<MenuItem>())) yield return c;
+            }
+        }
+
+        /// <summary>Die Untermenüs der obersten Ebene: ihr Text und die Befehls-Ids darin.</summary>
+        internal static IReadOnlyList<(string Label, string[] Ids)> Submenus(ContextMenu menu)
+            => menu.Items.OfType<MenuItem>().Where(i => i.Tag == null && i.ItemsSource is IEnumerable<Control>)
+                .Select(i => (i.Header as string ?? "", Flatten(((IEnumerable<Control>)i.ItemsSource!).OfType<MenuItem>()).Select(c => (string)c.Tag!).ToArray()))
+                .ToList();
+
         /// <summary>Der Kopf (deaktivierte erste Zeile); null ohne Kopf.</summary>
         internal static string? TitleOf(ContextMenu menu)
-            => menu.Items.OfType<MenuItem>().FirstOrDefault() is { Tag: null, Header: string t } ? t : null;
+            => menu.Items.OfType<MenuItem>().FirstOrDefault() is { Tag: null, Header: string t } head && head.Classes.Contains(TitleClass) ? t : null;
 
         /// <summary>Befehls-Id eines Eintrags.</summary>
         internal static string? IdOf(MenuItem item) => item.Tag as string;
@@ -106,6 +148,6 @@ namespace Aitri.Controls
 
         /// <summary>Löst den Eintrag mit der Befehls-Id aus (für Tests wie ein Klick).</summary>
         internal static void Click(ContextMenu menu, string id)
-            => CommandItems(menu).Single(i => IdOf(i) == id).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            => AllCommandItems(menu).Single(i => IdOf(i) == id).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
 }

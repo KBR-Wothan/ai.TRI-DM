@@ -812,7 +812,6 @@
 1184	Choose columns …
 1186	Duplicate
 1188	Close others
-1189	Hidden files
 1190	Columns …
 1191	Duplicate tab
 1192	copy clone duplicate
@@ -3115,3 +3114,29 @@
 3930	{0} of {1} selected
 3933	Clean up moves to quarantine; every change can be undone via Undo in the main window. Enter: show in files · F5: check again · Esc: close
 3934	Nothing changes until “Rename”; everything can be undone afterwards via Undo in the main window.
+3935	Date modified
+3937	Date created
+3938	Ascending
+3939	Descending
+3940	Hidden items
+3941	Sort by
+3944	Properties
+3947	Copy as path
+3949	Sort ascending
+3950	direction a-z
+3951	Sort descending
+3952	direction z-a reverse
+3953	details size attributes security file properties
+3954	The system shows properties here for one item only – select just one.
+3955	Folder properties
+3956	details size attributes security folder properties
+3957	Open with …
+3958	program choose other app
+3959	“Open with” is for files.
+3960	Open with
+3961	Open in Terminal
+3962	console command prompt powershell cmd shell
+3963	Open in new tab
+3964	tab register
+3965	“Open in new tab” is for folders.
+3966	This dialog is only available on Windows.
