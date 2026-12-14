@@ -30,6 +30,9 @@ namespace Aitri
         /// <summary>Öffnet die Liste der zuletzt besuchten Ordner an der Pfadleiste des aktiven Panels; die Wahl öffnet den Ordner dort.</summary>
         Task ShowRecentFoldersAsync();
 
+        /// <summary>Setzt den Fokus in das Suchfeld oben rechts (alles darin markiert). Ohne Suchfeld: nichts.</summary>
+        Task FocusSearchBoxAsync() => Task.CompletedTask;
+
         /// <summary>Setzt den Fokus in die Befehlszeile und fügt, falls angegeben, Text an der Einfügemarke ein.</summary>
         Task FocusCommandLineAsync(string? insert);
 
