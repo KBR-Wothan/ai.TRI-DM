@@ -635,6 +635,9 @@ namespace Aitri.Resilienz
 
         public void Run() { RunRoots(new[] { o.Root }, true); }
 
+        /// <summary>Liest nur die Ebene von Root ohne Unterordner (Prüfen einzeln gewählter Dateien).</summary>
+        public void RunLevel() { RunRoots(new[] { o.Root }, false); }
+
         /// <summary>Liest die angegebenen Ordner ein – mit allem darunter oder (recurse = false) nur die Ebene selbst.</summary>
         void RunRoots(IEnumerable<string> roots, bool recurse)
         {

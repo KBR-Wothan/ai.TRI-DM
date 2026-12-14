@@ -251,6 +251,12 @@ namespace Aitri.Core.Tests
             return Task.CompletedTask;
         }
 
+        public Task OpenCheckAsync(IReadOnlyList<string> paths)
+        {
+            Calls.Add(nameof(OpenCheckAsync) + ":" + string.Join("|", paths));
+            return Task.CompletedTask;
+        }
+
         public Task OpenTasksAsync()
         {
             Calls.Add(nameof(OpenTasksAsync));

@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
+using System.Threading.Tasks;
+using Aitri.Resilienz;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+
+namespace Aitri.Views
+{
+    /// <summary>
+    /// „Resilienz › Prüfen“ (früher CSS ArchiveManager, Plan U3, erste Scheibe): prüft die im Dateimanager gewählten Ordner und Dateien auf
+    /// Archivtauglichkeit. Oben die Archivziele (OneDrive/SharePoint, Dropbox, …; Hinweis je Ziel als Tooltip) – sie setzen die Grenzwerte,
+    /// die sich von Hand verschärfen oder lockern lassen; „Ablage unter“ zählt den Zielpfad im Archiv mit. „Prüfen“ liest im Hintergrund
+    /// (abbrechbar), danach die Befunde mit Filter nach Kategorie, „In Dateien zeigen“ und CSV-Export. Liest nur, ändert nichts – Bereinigen,
+    /// Umbenennen und Kürzen folgen. Ziele und Grenzwerte merkt sich resilienz.ini.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public sealed class CheckWindow : Window
+    {
+        const string Widths = @"150,220,*,320";
+        const string KeyTargets = "Pruefen.Ziele", KeyLimits = "Pruefen.Grenzen", KeyPrefix = "Pruefen.Ablage";
+
+        readonly Func<string, string, Task> _showInFiles;
+        readonly TextBlock _what = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
+        readonly List<(ArchiveTargetInfo Info, CheckBox Box)> _targets = new();
+        readonly NumericUpDown _maxPath = Number(20, 32767), _maxName = Number(8, 255), _maxSize = Number(1, 1 << 20), _maxDepth = Number(1, 1000), _maxItems = Number(10, 1_000_000);
+        readonly TextBox _prefix = new() { Width = 320, PlaceholderText = L.T("z. B. Firma/Archiv/2026/") };
+        readonly TextBlock _derived = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Classes = { "muted" } };
+        readonly Button _runButton = new() { Content = L.T("_Prüfen") };
+        readonly Button _cancelButton = new() { Content = L.T("Ab_brechen"), IsEnabled = false };
+        readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 18, FontWeight = FontWeight.SemiBold };
+        readonly ComboBox _catBox = new() { MinWidth = 240 };
+        readonly ListBox _list = new();
+        readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 36 };
+        readonly Button _showButton = new() { Content = L.T("In _Dateien zeigen") };
+        readonly Button _exportButton = new() { Content = L.T("Als _CSV …") };
+        readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+        IReadOnlyList<string> _paths = [];
+        CheckResult? _result;
+        IReadOnlyList<Rec> _shown = [];
+        Progress? _progress;
+        bool _loading;
+
+        public CheckWindow(IReadOnlyList<string> paths, Func<string, string, Task> showInFiles, bool autoCheck = true)
+        {
+            _showInFiles = showInFiles ?? throw new ArgumentNullException(nameof(showInFiles));
+            Title = L.T("Prüfen (Archivtauglichkeit)");
+            Width = 1200;
+            Height = 760;
+            MinWidth = 760;
+            MinHeight = 460;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            if (Application.Current?.TryFindResource(@"AitriWindowBackground", out object? bg) == true && bg is IBrush b) Background = b;
+
+            // Archivziele
+            var targets = new WrapPanel();
+            foreach (ArchiveTargetInfo t in ArchiveTargets.All)
+            {
+                var box = new CheckBox { Content = L.T(t.Name), Margin = new Thickness(0, 0, 16, 0) };
+                ToolTip.SetTip(box, L.T(t.Hint));
+                box.IsCheckedChanged += (_, _) => TargetsChanged();
+                _targets.Add((t, box));
+                targets.Children.Add(box);
+            }
+            var targetRow = Row(L.T("Archivziel:"), targets);
+
+            // Grenzwerte
+            _maxItems.Width = 132;
+            var limits = new WrapPanel();
+            AddLimit(limits, L.T("Pfad (Zeichen)"), _maxPath, L.T("Längster erlaubter Pfad im Archiv, ab dem geprüften Ordner gezählt, einschließlich „Ablage unter“."));
+            AddLimit(limits, L.T("Name (Zeichen)"), _maxName, L.T("Längere Datei- und Ordnernamen (ohne Endung) gelten als überlang."));
+            AddLimit(limits, L.T("Datei (GB)"), _maxSize, L.T("Größte erlaubte Datei."));
+            AddLimit(limits, L.T("Ebenen"), _maxDepth, L.T("Tiefste erlaubte Ordnerebene unter dem geprüften Ordner."));
+            AddLimit(limits, L.T("Elemente je Ordner"), _maxItems, L.T("Mehr Einträge in einem Ordner ergeben einen Befund."));
+            var prefixLabel = new Label { Content = L.T("_Ablage unter"), Target = _prefix, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0) };
+            ToolTip.SetTip(_prefix, L.T("Pfad, unter dem der Ordner im Archiv liegen wird – seine Länge zählt zur Pfadgrenze mit."));
+            var prefixRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            prefixRow.Children.Add(prefixLabel);
+            prefixRow.Children.Add(_prefix);
+            _prefix.TextChanged += (_, _) => Remember();
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+            buttons.Children.Add(_runButton);
+            buttons.Children.Add(_cancelButton);
+            _runButton.Click += (_, _) => Run(CheckAsync);
+            _cancelButton.Click += (_, _) => { if (_progress != null) _progress.Cancel = true; };
+
+            var head = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
+            head.Children.Add(_what);
+            head.Children.Add(targetRow);
+            head.Children.Add(limits);
+            head.Children.Add(prefixRow);
+            head.Children.Add(_derived);
+            head.Children.Add(buttons);
+            head.Children.Add(_status);
+            var filter = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            filter.Children.Add(new Label { Content = L.T("_Kategorie"), Target = _catBox, VerticalAlignment = VerticalAlignment.Center });
+            filter.Children.Add(_catBox);
+            head.Children.Add(filter);
+            DockPanel.SetDock(head, Dock.Top);
+
+            var hint = new TextBlock
+            {
+                Text = L.T("Liest nur, ändert nichts. Bereinigen, Umbenennen und Kürzen folgen. Enter: in Dateien zeigen · F5: neu prüfen · Esc: schließen"),
+                TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Classes = { "muted" },
+            };
+            DockPanel.SetDock(hint, Dock.Bottom);
+            var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+            bottom.Children.Add(_showButton);
+            bottom.Children.Add(_exportButton);
+            DockPanel.SetDock(bottom, Dock.Bottom);
+            var detail = new Border { Child = _detail, Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1), BorderBrush = Brushes.Gray };
+            DockPanel.SetDock(detail, Dock.Bottom);
+
+            AutomationProperties.SetName(_list, L.T("Befunde"));
+            AutomationProperties.SetName(_catBox, L.T("Kategorie"));
+            _catBox.SelectionChanged += (_, _) => ShowList();
+            _list.SelectionChanged += (_, _) => ShowDetail();
+            _list.DoubleTapped += (_, _) => Run(ShowInFilesAsync);
+            _showButton.Click += (_, _) => Run(ShowInFilesAsync);
+            _exportButton.Click += (_, _) => Run(ExportAsync);
+
+            var columns = new Grid { ColumnDefinitions = new ColumnDefinitions(Widths), Margin = new Thickness(12, 4, 0, 2) };
+            string[] titles = { L.T("Kategorie"), L.T("Problem"), L.T("Pfad"), L.T("Detail") };
+            for (int i = 0; i < titles.Length; i++)
+            {
+                var tb = new TextBlock { Text = titles[i], FontWeight = FontWeight.SemiBold };
+                Grid.SetColumn(tb, i);
+                columns.Children.Add(tb);
+            }
+            DockPanel.SetDock(columns, Dock.Top);
+
+            var root = new DockPanel { Margin = new Thickness(10) };
+            root.Children.Add(head);
+            root.Children.Add(columns);
+            root.Children.Add(hint);
+            root.Children.Add(bottom);
+            root.Children.Add(detail);
+            root.Children.Add(_list);
+            Content = root;
+
+            _timer.Tick += (_, _) => { if (_progress != null) _status.Text = _progress.Text; };
+            AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+            Opened += (_, _) => _runButton.Focus(NavigationMethod.Tab);
+            Closed += (_, _) => { if (_progress != null) _progress.Cancel = true; _timer.Stop(); };
+
+            LoadRemembered();
+            SetPaths(paths, autoCheck);
+        }
+
+        // ---- für Tests ----
+        internal bool Busy => _progress != null;
+        internal CheckResult? Result => _result;
+        internal IReadOnlyList<Rec> Shown => _shown;
+        internal string Status => _status.Text ?? "";
+        internal Func<Task<string?>>? PickExport { get; set; }
+        internal Task CheckForTestAsync() => CheckAsync();
+        internal void ShowResultForTest(CheckResult r) => ShowResult(r);
+
+        /// <summary>Neue Auswahl aus dem Dateimanager (auch für ein schon offenes Fenster): alte Befunde verwerfen, gleich neu prüfen.</summary>
+        public void SetPaths(IReadOnlyList<string> paths) => SetPaths(paths, check: true);
+
+        void SetPaths(IReadOnlyList<string> paths, bool check)
+        {
+            if (_progress != null) _progress.Cancel = true;
+            _paths = paths.ToList();
+            _what.Text = _paths.Count == 1 ? L.F("Geprüft wird: {0}", _paths[0]) : L.F("Geprüft werden {0} Einträge: {1}", _paths.Count, string.Join(" · ", _paths.Take(4).Select(Path.GetFileName)) + (_paths.Count > 4 ? " …" : ""));
+            ToolTip.SetTip(_what, string.Join("\n", _paths));
+            _result = null;
+            ShowCategories();
+            if (check) Dispatcher.UIThread.Post(() => Run(CheckAsync), DispatcherPriority.Background);
+        }
+
+        static NumericUpDown Number(int min, int max) => new() { Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Width = 112 };
+
+        static Control Row(string label, Control content)
+        {
+            var g = new DockPanel();
+            var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            DockPanel.SetDock(l, Dock.Left);
+            g.Children.Add(l);
+            g.Children.Add(content);
+            return g;
+        }
+
+        void AddLimit(Panel panel, string label, NumericUpDown box, string tip)
+        {
+            var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            ToolTip.SetTip(l, tip);
+            ToolTip.SetTip(box, tip);
+            AutomationProperties.SetName(box, label);
+            box.Margin = new Thickness(0, 0, 16, 4);
+            box.ValueChanged += (_, _) => { Remember(); ShowDerived(); };
+            panel.Children.Add(l);
+            panel.Children.Add(box);
+        }
+
+        ArchiveTarget On => _targets.Where(t => t.Box.IsChecked == true).Aggregate(ArchiveTarget.None, (a, t) => a | t.Info.Target);
+
+        static int Val(NumericUpDown box) => (int)(box.Value ?? box.Minimum);
+
+        /// <summary>Ziele geändert: Pfad, Größe und Ebenen folgen den Zielen (die strengste Grenze); Name und Elemente bleiben.</summary>
+        void TargetsChanged()
+        {
+            if (_loading) return;
+            ArchiveTarget on = On;
+            _loading = true;
+            _maxPath.Value = ArchiveTargets.MaxPath(on).Value;
+            _maxSize.Value = ArchiveTargets.MaxSizeGb(on).Value;
+            _maxDepth.Value = ArchiveTargets.MaxDepth(on).Value;
+            _loading = false;
+            Remember();
+            ShowDerived();
+        }
+
+        void ShowDerived()
+        {
+            ArchiveTarget on = On;
+            string From(DerivedLimit d) => d.From.Count == 0 ? L.T("Vorgabe") : string.Join(", ", d.From.Select(t => L.T(ArchiveTargets.All.First(i => i.Target == t).Name)));
+            DerivedLimit p = ArchiveTargets.MaxPath(on), s = ArchiveTargets.MaxSizeGb(on), d = ArchiveTargets.MaxDepth(on);
+            var parts = new List<string>
+            {
+                L.F("Pfad {0} ({1})", p.Value, From(p)), L.F("Datei {0} GB ({1})", s.Value, From(s)), L.F("Ebenen {0} ({1})", d.Value, From(d)),
+            };
+            if ((on & (ArchiveTarget.MacOs | ArchiveTarget.Linux)) != 0) parts.Add(L.T("Namen über 255 Bytes"));
+            if ((on & ArchiveTarget.ICloud) != 0) parts.Add(L.T("Namen mit Punkt am Anfang"));
+            _derived.Text = L.F("Aus den Archivzielen: {0}", string.Join(" · ", parts));
+        }
+
+        void LoadRemembered()
+        {
+            _loading = true;
+            ArchiveTarget on = int.TryParse(Resilienz.Settings.Get(KeyTargets, ""), out int bits) ? (ArchiveTarget)bits : ArchiveTargets.Default;
+            foreach ((ArchiveTargetInfo info, CheckBox box) in _targets) box.IsChecked = (on & info.Target) != 0;
+            string[] v = Resilienz.Settings.Get(KeyLimits, "").Split('|');
+            int At(int i, int fallback) => i < v.Length && int.TryParse(v[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : fallback;
+            _maxPath.Value = Math.Clamp(At(0, ArchiveTargets.MaxPath(on).Value), 20, 32767);
+            _maxName.Value = Math.Clamp(At(1, ArchiveTargets.DefaultMaxName), 8, 255);
+            _maxSize.Value = Math.Clamp(At(2, ArchiveTargets.MaxSizeGb(on).Value), 1, 1 << 20);
+            _maxDepth.Value = Math.Clamp(At(3, ArchiveTargets.MaxDepth(on).Value), 1, 1000);
+            _maxItems.Value = Math.Clamp(At(4, ArchiveTargets.DefaultMaxItems), 10, 1_000_000);
+            _prefix.Text = Resilienz.Settings.Get(KeyPrefix, "");
+            _loading = false;
+            ShowDerived();
+        }
+
+        void Remember()
+        {
+            if (_loading || Resilienz.Settings.ReadOnly) return;
+            Resilienz.Settings.Set(KeyTargets, ((int)On).ToString(CultureInfo.InvariantCulture));
+            Resilienz.Settings.Set(KeyLimits, string.Join("|", new[] { _maxPath, _maxName, _maxSize, _maxDepth, _maxItems }.Select(x => Val(x).ToString(CultureInfo.InvariantCulture))));
+            Resilienz.Settings.Set(KeyPrefix, _prefix.Text ?? "");
+            Resilienz.Settings.Save();
+        }
+
+        Options OptionsFor(string root)
+        {
+            Options o = ArchiveTargets.Options(root, On, Val(_maxPath), Val(_maxName), Val(_maxItems), Val(_maxDepth), Val(_maxSize));
+            string prefix = (_prefix.Text ?? "").Trim();
+            o.PrefixLen = prefix.Length + (prefix.Length > 0 && !prefix.EndsWith('/') && !prefix.EndsWith('\\') ? 1 : 0);
+            return o;
+        }
+
+        void OnKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyModifiers != KeyModifiers.None) return;
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (_progress != null) _progress.Cancel = true;
+                else Close();
+            }
+            else if (e.Key == Key.F5) { e.Handled = true; Run(CheckAsync); }
+            else if (e.Key == Key.Enter && e.Source is ListBoxItem or ListBox) { e.Handled = true; Run(ShowInFilesAsync); }
+        }
+
+        async void Run(Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception e)
+            {
+                // bewusst jede Ausnahme: das Fenster bleibt bedienbar
+                ShowStatus(e.Message, error: true);
+            }
+        }
+
+        async Task CheckAsync()
+        {
+            if (_progress != null || _paths.Count == 0) return;
+            var p = new Progress();
+            _progress = p;
+            IReadOnlyList<string> paths = _paths;
+            var options = new Dictionary<string, Options>(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in paths)
+            {
+                string dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path;
+                options[dir] = OptionsFor(dir);
+            }
+            ShowStatus(L.T("Lese ein …"), error: false);
+            UpdateButtons();
+            _timer.Start();
+            try
+            {
+                CheckResult r = await Task.Run(() => CheckRun.Run(paths, dir => options.TryGetValue(dir, out Options? o) ? o : OptionsFor(dir), p));
+                if (!ReferenceEquals(paths, _paths)) return;   // inzwischen neue Auswahl
+                ShowResult(r);
+            }
+            finally
+            {
+                _timer.Stop();
+                _progress = null;
+                UpdateButtons();
+            }
+        }
+
+        void ShowResult(CheckResult r)
+        {
+            _result = r;
+            string head = L.F("Geprüft: {0} Dateien, {1} Ordner, {2} · {3} Befunde", r.Files.ToString(@"N0", CultureInfo.CurrentCulture),
+                r.Dirs.ToString(@"N0", CultureInfo.CurrentCulture), Fmt.Size(r.Bytes), r.Recs.Count.ToString(@"N0", CultureInfo.CurrentCulture));
+            if (r.Cancelled) head = L.T("Abgebrochen – die Befunde sind unvollständig.") + " " + head;
+            if (r.Problems.Count > 0) head += "\n" + string.Join("\n", r.Problems);
+            ShowStatus(head, error: r.Cancelled || r.Problems.Count > 0);
+            ShowCategories();
+        }
+
+        void ShowCategories()
+        {
+            string? keep = _catBox.SelectedIndex > 0 ? _cats.ElementAtOrDefault(_catBox.SelectedIndex - 1) : null;
+            _cats = _result == null ? [] : _result.Recs.Select(r => r.Cat).Distinct().OrderBy(c => L.T(c), StringComparer.CurrentCulture).ToList();
+            _catBox.Items.Clear();
+            _catBox.Items.Add(L.F("Alle Kategorien ({0})", _result?.Recs.Count ?? 0));
+            foreach (string c in _cats) _catBox.Items.Add(L.F("{0} ({1})", L.T(c), _result!.Recs.Count(r => r.Cat == c)));
+            int at = keep == null ? 0 : _cats.IndexOf(keep) + 1;
+            _catBox.SelectedIndex = Math.Max(0, at);
+            ShowList();
+        }
+
+        List<string> _cats = [];
+
+        void ShowList()
+        {
+            if (_result == null)
+            {
+                _shown = [];
+                _list.ItemsSource = Array.Empty<Control>();
+                ShowDetail();
+                return;
+            }
+            string? cat = _catBox.SelectedIndex > 0 ? _cats.ElementAtOrDefault(_catBox.SelectedIndex - 1) : null;
+            _shown = cat == null ? _result.Recs : _result.Recs.Where(r => r.Cat == cat).ToList();
+            var items = new List<Control>(_shown.Count);
+            foreach (Rec r in _shown)
+            {
+                var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Widths) };
+                string[] cells = { L.T(r.Cat), L.T(r.Problem), r.FullPath, r.Detail };
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    var tb = new TextBlock { Text = cells[i], TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0) };
+                    Grid.SetColumn(tb, i);
+                    g.Children.Add(tb);
+                }
+                AutomationProperties.SetName(g, string.Join(", ", cells.Where(c => c.Length > 0)));
+                items.Add(g);
+            }
+            _list.ItemsSource = items;
+            _list.SelectedIndex = items.Count > 0 ? 0 : -1;
+            ShowDetail();
+        }
+
+        Rec? Current => _list.SelectedIndex is int i && i >= 0 && i < _shown.Count ? _shown[i] : null;
+
+        void ShowDetail()
+        {
+            UpdateButtons();
+            _detail.Text = Current is { } r
+                ? L.T(r.Cat) + " · " + L.T(r.Problem) + (r.Detail.Length > 0 ? " – " + r.Detail : "") + "\n" + r.FullPath
+                  + (r.IsDir ? "" : "\n" + Fmt.Size(r.Size))
+                : "";
+        }
+
+        void UpdateButtons()
+        {
+            bool idle = _progress == null;
+            _runButton.IsEnabled = idle && _paths.Count > 0;
+            _cancelButton.IsEnabled = !idle;
+            _showButton.IsEnabled = Current != null;
+            _exportButton.IsEnabled = idle && _shown.Count > 0;
+        }
+
+        void ShowStatus(string text, bool error)
+        {
+            _status.Text = text;
+            _status.Classes.Set("error", error);
+        }
+
+        Task ShowInFilesAsync() => Current is { } r ? _showInFiles(r.Dir, r.Name) : Task.CompletedTask;
+
+        async Task ExportAsync()
+        {
+            if (_shown.Count == 0) return;
+            string? path = PickExport != null ? await PickExport() : await PickExportAsync();
+            if (path == null) return;
+            var recs = _shown.ToList();
+            try
+            {
+                await Task.Run(() => Csv.Write(L.T("Prüfen"), recs, null, path));
+                ShowStatus(L.F("Exportiert: {0}", path), error: false);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ShowStatus(L.F("Die Datei ließ sich nicht schreiben: {0}", e.Message), error: true);
+            }
+        }
+
+        async Task<string?> PickExportAsync()
+        {
+            var csv = new FilePickerFileType(L.T("CSV für Excel")) { Patterns = ["*.csv"], MimeTypes = ["text/csv"] };
+            IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = L.T("Befunde exportieren"), SuggestedFileName = L.T("Befunde") + @".csv", DefaultExtension = @"csv", FileTypeChoices = [csv], ShowOverwritePrompt = true,
+            });
+            if (file == null) return null;
+            using (file)
+            {
+                string? path = file.TryGetLocalPath();
+                if (path == null) ShowStatus(L.T("Nur Dateien mit einem lokalen Pfad lassen sich verwenden."), error: true);
+                return path;
+            }
+        }
+    }
+}
