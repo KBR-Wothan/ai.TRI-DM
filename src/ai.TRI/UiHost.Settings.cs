@@ -29,7 +29,7 @@ namespace Aitri
                 return;
             }
             await _window.ShowOverlayAsync(new SettingsWindow(_rt.Services.Settings, _rt.Store.Place, SettingsWindow.InstalledFonts(), ApplySetting,
-                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group));
+                PickProgramAsync, this, AutostartHintsAsync, RunCommandAsync, search, group, keys: this));
         }
 
         /// <summary>Führt einen Befehl über den Router (und damit den CommandRunner) aus – für die Knöpfe der Einstellungen; wartet nicht auf sein Ende.</summary>

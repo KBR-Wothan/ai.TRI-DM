@@ -3858,3 +3858,26 @@
 3974	suchfeld suche finden ordner unterordner name explorer
 3975	Im Ordner suchen
 3976	Auch in Dateiinhalten suchen (mit Suchindex)
+3977	Windows Explorer
+3978	clip.paste
+3979	clip.cut
+3980	clip.copy
+3981	In anderes Panel kopieren
+3982	In anderes Panel verschieben
+3983	Ausschneiden
+3984	zwischenablage verschieben
+3985	In die Zwischenablage kopieren
+3986	zwischenablage kopieren
+3987	Einfügen
+3988	zwischenablage einfügen
+3989	1 Eintrag ausgeschnitten.
+3990	{0} Einträge ausgeschnitten.
+3991	1 Eintrag in die Zwischenablage kopiert.
+3992	{0} Einträge in die Zwischenablage kopiert.
+3993	Die Zwischenablage enthält keine Dateien.
+3994	Die ausgeschnittenen Einträge liegen schon in diesem Ordner.
+3995	search.box
+3996	Kopieren nach
+3997	Verschieben nach
+3998	explorer
+3999	Tast_envorlage
