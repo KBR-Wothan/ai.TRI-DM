@@ -78,8 +78,8 @@ namespace Aitri.Resilienz
 
         // Bewusst nicht übersetzt: muss unabhängig von der Sprache der Oberfläche gleich sein.
         const string ReadmeText =
-"CSS ArchiveManager – Sicherung\r\n" +
-"==============================\r\n" +
+"ai.TRI – Sicherung\r\n" +
+"==================\r\n" +
 "\r\n" +
 "Aufbau dieses Ordners:\r\n" +
 "  aktuell\\<Quelle>\\…                 der aktuelle Stand aller gesicherten Dateien\r\n" +
@@ -98,8 +98,8 @@ namespace Aitri.Resilienz
 "Bitte in diesem Ordner nichts von Hand ändern.\r\n" +
 "\r\n" +
 "\r\n" +
-"CSS ArchiveManager – Backup\r\n" +
-"===========================\r\n" +
+"ai.TRI – Backup\r\n" +
+"===============\r\n" +
 "\r\n" +
 "Layout of this folder:\r\n" +
 "  aktuell\\<source>\\…                 the current state of all backed-up files\r\n" +

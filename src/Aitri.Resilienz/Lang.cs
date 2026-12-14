@@ -10,7 +10,7 @@ namespace Aitri.Resilienz
     // Mehrsprachigkeit: seit U1 die gemeinsame Klasse Aitri.L (Sprachdateien in src\Aitri.Core\lang).
 
     /// <summary>
-    /// Einstellungen in der ini-Datei neben dem Programm (Schlüssel=Wert je Zeile). Mehrere Programmfenster aus demselben Ordner
+    /// Einstellungen des Resilienz-Kerns in resilienz.ini im Einstellungsordner von ai.TRI (Schlüssel=Wert je Zeile). Mehrere Programmfenster aus demselben Ordner
     /// teilen sich die Datei: Speichern trägt nur die in diesem Fenster geänderten Schlüssel in den aktuellen Stand der Datei ein.
     /// Die Werte liegen in einem Wörterbuch, das bei jeder Änderung ersetzt wird – Lesen aus Hintergrund-Threads ist damit sicher.
     /// </summary>
@@ -35,20 +35,23 @@ namespace Aitri.Resilienz
             return r;
         }
 
-        public static void Load(string exeDir)
+        /// <summary>Name der Datei im Einstellungsordner.</summary>
+        public const string FileName = "resilienz.ini";
+
+        /// <summary>Liest resilienz.ini aus <see cref="ResilienzPaths.Root"/>.</summary>
+        public static void Load() { Load(ResilienzPaths.Root); }
+
+        /// <summary>Liest resilienz.ini aus <paramref name="dir"/> (Einstellungsordner; Tests: eigener Ordner).</summary>
+        public static void Load(string dir)
         {
             lock (sync)
             {
-                file = Path.Combine(exeDir, "CSS ArchiveManager.ini");
+                file = Path.Combine(dir, FileName);
                 changed.Clear();
                 d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 try
                 {
-                    // Einstellungen aus der Zeit vor der Umbenennung werden beim ersten Start übernommen
-                    string f = file;
-                    if (!File.Exists(f)) f = Path.Combine(exeDir, "CSS Archivschleuse.ini");
-                    if (!File.Exists(f)) f = Path.Combine(exeDir, "ToxischesArchiv.ini");
-                    if (File.Exists(f)) d = Read(f);
+                    if (File.Exists(file)) d = Read(file);
                 }
                 catch (Exception) { }
             }
@@ -132,6 +135,7 @@ namespace Aitri.Resilienz
                     ApplyPending(disk);
                     var sb = new StringBuilder();
                     foreach (var kv in disk) sb.Append(kv.Key).Append('=').Append(kv.Value).Append("\r\n");
+                    Directory.CreateDirectory(Path.GetDirectoryName(file));
                     File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));
                     d = disk;
                     changed.Clear();

@@ -8,18 +8,43 @@ using System.Text.RegularExpressions;
 
 namespace Aitri.Resilienz
 {
-    /// <summary>Datenordner je Windows-Benutzer (Befundlisten, Ideenspeicher). Für Tests über die Umgebungsvariable CSSAM_DATA umlenkbar.</summary>
-    public static class AppPaths
+    /// <summary>
+    /// Ablageorte des Resilienz-Kerns, alle im Einstellungsordner von ai.TRI (portabel neben der exe oder %APPDATA%\ai.TRI):
+    /// <c>Pruefen\</c> (Befundlisten, Ideenspeicher), <c>Sicherung\</c> (Jobs, Stand je Ziel, rclone-Konfiguration) und
+    /// <c>resilienz.ini</c> (Einstellungen des Kerns). Die Anwendung setzt <see cref="SettingsDir"/> beim Start auf
+    /// <see cref="SettingsPlace.Dir"/> (Plan U3); Tests lenken über <see cref="CheckEnv"/> bzw. <see cref="BackupPaths.DataDirOverride"/> um.
+    /// </summary>
+    public static class ResilienzPaths
     {
-        public static string Data
+        /// <summary>Umgebungsvariable, die den Datenordner von „Prüfen“ umlenkt (Tests).</summary>
+        public const string CheckEnv = "AITRI_PRUEFEN_DATA";
+
+        /// <summary>Einstellungsordner von ai.TRI; null = %APPDATA%\ai.TRI.</summary>
+        public static string SettingsDir;
+
+        public static string Root
         {
             get
             {
-                string env = Environment.GetEnvironmentVariable("CSSAM_DATA");
-                if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CSS ArchiveManager");
+                string d = SettingsDir;
+                return string.IsNullOrEmpty(d)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), SettingsLocation.AppFolder) : d;
             }
         }
+
+        /// <summary>Datenordner von „Prüfen“ (Befundlisten, Ideenspeicher).</summary>
+        public static string Check
+        {
+            get
+            {
+                string env = Environment.GetEnvironmentVariable(CheckEnv);
+                if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
+                return Path.Combine(Root, "Pruefen");
+            }
+        }
+
+        /// <summary>Datenordner der Sicherung, solange <see cref="BackupPaths.DataDirOverride"/> nichts anderes sagt.</summary>
+        public static string Backup { get { return Path.Combine(Root, "Sicherung"); } }
     }
 
     /// <summary>Herkunft eines Vorschlags im Ideenspeicher.</summary>
@@ -44,7 +69,7 @@ namespace Aitri.Resilienz
     }
 
     /// <summary>
-    /// Ideenspeicher: zählt die langen Wörter aller eingelesenen Ordner (je Ordner eine Datei unter AppPaths.Data\Woerter)
+    /// Ideenspeicher: zählt die langen Wörter aller eingelesenen Ordner (je Ordner eine Datei unter ResilienzPaths.Check\Woerter)
     /// und merkt sich die Entscheidungen dazu (verworfen, Entwurf). Liegt ein Ordner in einem schon gezählten, zählt nur der größere.
     /// </summary>
     public static class WordStats
@@ -91,7 +116,7 @@ namespace Aitri.Resilienz
         /// <summary>Meldung des letzten fehlgeschlagenen Schreibens in den Datenordner, null = zuletzt erfolgreich.</summary>
         public static string LastWriteError { get; private set; }
 
-        static string Dir() { return Path.Combine(AppPaths.Data, "Woerter"); }
+        static string Dir() { return Path.Combine(ResilienzPaths.Check, "Woerter"); }
 
         static string Norm(string root)
         {

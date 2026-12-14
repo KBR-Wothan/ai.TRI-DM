@@ -122,13 +122,19 @@ die Prüf-Befehle der Kommandozeile aus `Program.cs` (`toxic`, `deep`, `repair`,
   abbr) ein xUnit-Fall (`SelfTestTests`). Fenster-Logik, die der Selbsttest brauchte, steht jetzt oberflächenfrei in
   `Proposals`/`AbbrEdit` (`src/Aitri.Resilienz/Proposals.cs`); die zwei WinForms-Fensterprüfungen kommen mit U3 zurück.
 - `Settings`/`AppPaths` → `SettingsStore`/`SettingsLocation` (Sektion „Prüfen“); Ideenspeicher in den ai.TRI-Datenordner.
+  *Stand U1 Teil 4:* alle Daten im Einstellungsordner von ai.TRI (`ResilienzPaths`: `Pruefen\`, `Sicherung\`, `resilienz.ini`;
+  portabel wie ai.TRI, Anwendung setzt `ResilienzPaths.SettingsDir` in U3). Das ini-Format bleibt vorerst – die Umstellung auf
+  `SettingsStore` (JSON) gehört zum Einstellungsfenster in U3. Übernahme alter Namen (`CSS Archivschleuse`, `ToxischesArchiv`)
+  entfällt; Produktname in Protokollen, Hinweisdateien und Texten jetzt „ai.TRI“.
 - `Ai.cs` **entfällt**: Kürzen mit KI über `Aitri.Ki` (KiGate, Monatslimit, Nachfrage, ein Schlüssel – Konzept 5.7a); neue `KiFeature`
   „Namen kürzen“, Tests mit dem nachgebauten Anbieter.
   *Stand U1 Teil 3:* erledigt – `NameKi` (Ai.cs) baut `KiRequest`s für `KiFeature.ShortenNames` (`KiData.Names`, Aufwand medium) und
   sendet über `KiService`; eigener Schlüssel (`KISchluessel`), Modellwahl, `KIRueckfrage` und das Anthropic-Paket entfallen;
   Tests `NameKiTests` (laufen auch unter Linux).
 - `Content`: PDF-Teil (schon in Stand 3 übernommen) nicht doppelt halten – auf `Aitri.Documents` zeigen.
-- „Zurücknehmen“: neue Änderungen ins `UndoJournal`; der **CSV-Leser (`Csv`, `Engine.Undo`) bleibt** für alte Ergebnisdateien
+  *Entscheidung U1:* bleibt – `Content` prüft nur Anfangs-/Endbytes (u. a. `/Encrypt` im PDF-Trailer) und braucht keinen
+  abgeschotteten Leseprozess; ein Umweg über `Aitri.Documents`/`Aitri.Pdf` wäre bei tausenden Dateien deutlich langsamer.
+- „Zurücknehmen“ (*verschoben nach U3*, weil es an „Rückgängig“ der Oberfläche hängt): neue Änderungen ins `UndoJournal`; der **CSV-Leser (`Csv`, `Engine.Undo`) bleibt** für alte Ergebnisdateien
   (~~mit `legacy.txt`~~ – entfällt: der ArchiveManager war nie produktiv, Ergebnisdateien in fr/uk/pl/sr/es/it gibt es nicht;
   `L.Canon` in `Aitri.L` deckt de/en ab).
 

@@ -164,9 +164,9 @@ namespace Aitri.Resilienz.Tests
         {
             return "#CSAM-MIRROR 1\r\n" + job.Id + "\r\n" + job.Name + "\r\nstand=" + S(stamp) + "\r\n"
                 + "quellen=" + string.Join("|", job.Sources.Select(s => s.Name)) + "\r\n\r\n"
-                + "Automatisch erstellte Kopie (CSS ArchiveManager, Auftrag „" + job.Name + "“), Stand " + T(stamp).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
+                + "Automatisch erstellte Kopie (ai.TRI, Auftrag „" + job.Name + "“), Stand " + T(stamp).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
                 + ". Nur lesen – Änderungen in diesem Ordner werden beim nächsten Abgleich überschrieben.\r\n\r\n"
-                + "Automatically created copy (CSS ArchiveManager, job \"" + job.Name + "\"), as of " + T(stamp).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                + "Automatically created copy (ai.TRI, job \"" + job.Name + "\"), as of " + T(stamp).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 + ". Read only – changes in this folder are overwritten by the next full run.\r\n";
         }
 

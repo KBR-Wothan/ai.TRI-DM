@@ -8,7 +8,7 @@ namespace Aitri.Resilienz.Tests
 {
     /// <summary>
     /// Sicherheitsnetz: Bevor irgendein Test läuft, zeigt BackupPaths.DataDirOverride auf einen eigenen Temp-Ordner – kein
-    /// Test berührt je den echten Datenordner (%APPDATA%\CSS ArchiveManager), auch nicht einer, der vergisst, einen eigenen
+    /// Test berührt je den echten Datenordner (%APPDATA%\ai.TRI\Sicherung), auch nicht einer, der vergisst, einen eigenen
     /// zu setzen. Tests mit eigenem Ordner setzen danach Default zurück (nie null). Der Ordner wird am Ende entfernt.
     /// </summary>
     public static class TestData
