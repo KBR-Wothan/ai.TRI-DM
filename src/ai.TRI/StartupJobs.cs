@@ -50,9 +50,23 @@ namespace Aitri
 
         /// <summary>
         /// Was die Prüfung des Eintrags in Claude Desktop braucht: Einstellungsort (mcp.json, nur lesend), die laufende exe, wo Claude Desktop
-        /// gesucht wird (Tests: Temp-Ordner) und wie mcp.json gespeichert wird (der Reihe nach mit allen anderen Einstellungen).
+        /// gesucht wird (Tests: Temp-Ordner) und wie mcp.json geschrieben wird: <paramref name="Serialized"/> führt eine Schreibaktion der Reihe
+        /// nach mit allen anderen Einstellungen aus (SettingsSaver).
         /// </summary>
-        internal sealed record ClaudeCheck(SettingsPlace Place, string ExePath, string AppData, string LocalAppData, Func<McpSettings, Task> Save);
+        internal sealed record ClaudeCheck(SettingsPlace Place, string ExePath, string AppData, string LocalAppData, Func<Action, Task> Serialized);
+
+        /// <summary>
+        /// „Nein“ vermerken: mcp.json erst jetzt frisch lesen, nur <see cref="McpSettings.ClaudeStaleDeclined"/> setzen und speichern – alles,
+        /// was während der Frage geändert wurde (Server aus, Freigaben, Mandanten; auch aus einem anderen Fenster), bleibt. Ist die Datei gerade
+        /// nicht lesbar oder kaputt, wird nichts geschrieben. In der Schreibaktion des SettingsSavers aufrufen.
+        /// </summary>
+        internal static void MarkDeclined(SettingsStore store, string exePath)
+        {
+            if (!store.TryLoad(McpSettings.FileName, out McpSettings s)) return;
+            s = McpSettings.Repair(s);
+            s.ClaudeStaleDeclined = exePath;
+            store.Save(McpSettings.FileName, s);
+        }
 
         readonly ClaudeCheck? _claude;
 
@@ -66,28 +80,29 @@ namespace Aitri
             if (!c.Place.CanSave) return;
             try
             {
-                (McpSettings Settings, ClaudeTarget Target)? stale = await Task.Run<(McpSettings, ClaudeTarget)?>(() =>
+                ClaudeTarget? stale = await Task.Run(() =>
                 {
                     McpSettings s = McpSettings.Load(c.Place.Dir);
                     if (!s.Enabled || string.Equals(s.ClaudeStaleDeclined, c.ExePath, StringComparison.OrdinalIgnoreCase)) return null;
                     if (ClaudeDesktopConfig.Target(ClaudeDesktopConfig.Candidates(c.AppData, c.LocalAppData)) is not { Exists: true } target) return null;
-                    return ClaudeDesktopConfig.Inspect(ClaudeDesktopConfig.ReadText(target.File), c.ExePath) == ClaudeEntryState.Stale ? (s, target) : null;
+                    return ClaudeDesktopConfig.Inspect(ClaudeDesktopConfig.ReadText(target.File), c.ExePath) == ClaudeEntryState.Stale ? target : null;
                 });
-                if (stale is not { } found) return;
+                if (stale is not { } target) return;
                 string question = L.T("Der Eintrag in Claude Desktop zeigt auf eine andere ai.TRI.exe – korrigieren?") + "\n"
-                    + L.F("Datei: {0}", found.Target.File) + "\n" + L.F("Neu: {0}", c.ExePath);
+                    + L.F("Datei: {0}", target.File) + "\n" + L.F("Neu: {0}", c.ExePath);
                 if (!await _ui.ConfirmAsync(question, L.T("_Korrigieren"), L.T("_Nein"), yesIsDefault: false))
                 {
-                    found.Settings.ClaudeStaleDeclined = c.ExePath;
-                    await c.Save(found.Settings);
+                    // nicht das beim Start gelesene mcp.json zurückschreiben: die Frage kann lange offen gewesen sein
+                    var store = new SettingsStore(c.Place);
+                    await c.Serialized(() => MarkDeclined(store, c.ExePath));
                     return;
                 }
                 string? backup = null;
                 bool written = await Task.Run(() =>
                 {
-                    string? next = ClaudeDesktopConfig.WithEntry(ClaudeDesktopConfig.ReadText(found.Target.File), c.ExePath);
+                    string? next = ClaudeDesktopConfig.WithEntry(ClaudeDesktopConfig.ReadText(target.File), c.ExePath);
                     if (next == null) return false;
-                    backup = ClaudeDesktopConfig.Write(found.Target.File, next, DateTime.Now);
+                    backup = ClaudeDesktopConfig.Write(target.File, next, DateTime.Now);
                     return true;
                 });
                 if (!written)
